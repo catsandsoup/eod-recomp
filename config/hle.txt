@@ -280,3 +280,13 @@
 001D5B60 wrap     # PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)
 00177288 wrap     # WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)
 00179A08 wrap     # CarGetByParticipantIndex (src/mmo_entity_pools.cpp; EOD_DIFF)
+
+# Wave 3A: Asymmetric event controllers & BattleMaster kill/respawn callees (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00147920 wrap     # GauntletMaster::GauntletMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165D20 wrap     # DetentionMaster::DetentionMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+0013F780 wrap     # KillDerbyMaster::KillDerbyMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+0014B1F0 wrap     # SoccerMaster::SoccerMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001645B0 wrap     # CaptureMaster::CaptureMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001597E8 wrap     # WrangleMaster::WrangleMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166F48 wrap     # BattleMaster::participantKilled (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001675C0 wrap     # BattleMaster::respawn (src/decomp_asymmetric_events.cpp; EOD_DIFF)

@@ -1,0 +1,1155 @@
+// decomp_asymmetric_events.cpp - Behaviorally exact C++ decompilation of
+// SLUS_209.10's asymmetric event controllers and remaining BattleMaster
+// lifecycle callees (Wave 3A: w3a-asymmetric-events):
+//
+//   0x00147920  GauntletMaster::GauntletMaster
+//   0x00165D20  DetentionMaster::DetentionMaster
+//   0x0013F780  KillDerbyMaster::KillDerbyMaster
+//   0x0014B1F0  SoccerMaster::SoccerMaster
+//   0x001645B0  CaptureMaster::CaptureMaster
+//   0x001597E8  WrangleMaster::WrangleMaster
+//   0x00166F48  BattleMaster::participantKilled
+//   0x001675C0  BattleMaster::respawn
+//
+// Every replacement mirrors the exact PS2 EE FPU ops, guest call order, return
+// addresses ($ra), stack frames, and exit registers so EOD_DIFF proves zero
+// mismatches against the recompiled originals.
+#include "decomp_asymmetric_events.h"
+
+#include "core/diff_harness.h"
+#include "core/memory.h"
+#include "ee.h"
+
+#include <cstdint>
+
+extern "C" {
+// ---- Recompiled originals (config/hle.txt `wrap` entries) ----
+void f_00147920_orig(void);
+void f_00165D20_orig(void);
+void f_0013F780_orig(void);
+void f_0014B1F0_orig(void);
+void f_001645B0_orig(void);
+void f_001597E8_orig(void);
+void f_00166F48_orig(void);
+void f_001675C0_orig(void);
+
+// ---- Guest callees (invoked via public symbols so hooks/traces/nested diffs apply) ----
+void f_0012E870(void);  // MemAllocMaster(size, debug_name)
+void f_0012E7D0(void);  // MemAllocTable(size, debug_name)
+void f_00165E10(void);  // DetentionSetupParticipants(master)
+void f_003A5FD0(void);  // memset(dst, val, size)
+void f_003A7068(void);  // sprintf(dst, fmt, ...)
+void f_00151408(void);  // TrackGetSplineCenterXZ(out_xz, spline_handle)
+void f_00151700(void);  // ValCleanup(ctx, flags)
+void f_00151768(void);  // ValOpenSection(ctx, sec_name, sub_name)
+void f_00151878(void);  // TrackIsPointInsideSpline(spline_handle, x, z)
+void f_00151958(void);  // TrackBindConfig(val_handle, flags)
+void f_00151BA0(void);  // TrackFindSplineByName(name)
+void f_00125388(void);  // EventGetValContext(track_handle)
+void f_00176768(void);  // RaceGetActiveEventInfo()
+void f_0013D2F8(void);  // SoccerAssignParticipantSlot(slot_info, name_ptr, slot_idx)
+void f_0014ED38(void);  // SoccerInitBallAndGoals(master)
+void f_0014FE40(void);  // SoccerZoneInit(zone_ptr)
+void f_001D8F58(void);  // TerrainSnapTransformToGround(out_xform, pos_xz, dir_xz)
+void f_00211D88(void);  // TerrainSampleHeightAtXZ(x, z) -> $f0
+void f_00212600(void);  // TrackIsPointOnValidSurface(cache_ptr, pos_vec3) -> bool
+void f_00212778(void);  // GroundQueryCacheInit(cache_ptr)
+void f_00355290(void);  // SceneSpawnPropOrBall(handle, flags)
+void f_00331E48(void);  // DebugPrintf(fmt, ...)
+void f_0039BB28(void);  // cosf($f12) -> $f0
+void f_0039BD68(void);  // sinf($f12) -> $f0
+void f_003A3CC8(void);  // __extendsfdf2($f12) -> $v0/$v1
+void f_00164A78(void);  // CaptureValidateBoundPos(master, cur_xz, sentinel_xz)
+void f_001653D8(void);  // CaptureInitFlagState(master)
+void f_0012A270(void);  // CareerGetDifficulty()
+void f_00159B60(void);  // WrangleComputeSlotRole(idx, count)
+void f_00159BA0(void);  // WrangleInitArenas(master, track_handle)
+void f_0015A678(void);  // WrangleResetEntities(master)
+void f_0012F4F0(void);  // RngNextInt(stream_id, upper_bound)
+void f_00167E30(void);  // BattleMsgQueueAdvanceHead(msg_queue)
+void f_00179A08(void);  // CarGetByParticipantIndex(slot)
+void f_0018A968(void);  // CarMarkWreckedInBattle(car)
+void f_00201368(void);  // HudNotifyBattleKill(victim, attacker, event_type)
+void f_001673B8(void);  // BattleLookupRespawnPose(master, slot) -> pose_ptr
+void f_00189F50(void);  // CarResetForRespawn(car)
+void f_00201848(void);  // HudNotifyBattleRespawn(slot)
+}
+
+namespace {
+
+using namespace decomp_asymmetric;
+
+// ---- Guest register & memory helpers ----
+inline uint32_t reg(int r) { return g_ee.r[r].uw[0]; }
+inline int32_t reg_s32(int r) { return static_cast<int32_t>(g_ee.r[r].uw[0]); }
+inline uint64_t reg64(int r) { return g_ee.r[r].ud[0]; }
+inline void set(int r, int32_t v) { g_ee.r[r].sd[0] = v; }
+inline void setu(int r, uint32_t v) { g_ee.r[r].sd[0] = static_cast<int32_t>(v); }
+inline void set64(int r, uint64_t v) { g_ee.r[r].ud[0] = v; }
+inline int32_t lw(uint32_t a) { return static_cast<int32_t>(MEM_LW(a)); }
+inline uint32_t lwu(uint32_t a) { return MEM_LW(a); }
+inline void sw(uint32_t a, uint32_t v) { MEM_SW(a, v); }
+inline void sh(uint32_t a, uint16_t v) { MEM_SH(a, v); }
+inline float bf(uint32_t u) {
+    FReg f;
+    f.u = u;
+    return f.f;
+}
+inline uint32_t fb(float v) {
+    FReg f;
+    f.f = v;
+    return f.u;
+}
+inline void call(void (*fn)(void), uint32_t ra) {
+    g_ee.r[31].ud[0] = ra;
+    fn();
+}
+inline void call_at(uint32_t fn, uint32_t ra) {
+    setu(2, fn);
+    g_ee.r[31].ud[0] = ra;
+    ee_call(fn);
+}
+
+struct Frame {
+    uint32_t caller_sp;
+    uint64_t ra;
+    explicit Frame(uint32_t size) : caller_sp(reg(29)), ra(reg64(31)) {
+        setu(29, caller_sp - size);
+    }
+    ~Frame() {
+        setu(29, caller_sp);
+        set64(31, ra);
+    }
+};
+
+// Shared helper for GauntletMaster & DetentionMaster: returns the first human
+// participant index (car_type == kCarTypeHuman), or -1 if none exists.
+int32_t find_first_human_slot(uint32_t desc) {
+    const int32_t count = lw(desc + kDescOffCarCount);
+    const uint32_t records = desc + kDescOffRecords;
+    for (int32_t i = 0; i < count; ++i) {
+        if (lwu(records + static_cast<uint32_t>(i) * kCarRecordStride) == kCarTypeHuman) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Copies an 8-byte XZ pair (two 32-bit words) in guest RAM.
+inline void copy_xz(uint32_t dst, uint32_t src) {
+    sw(dst + 0u, lwu(src + 0u));
+    sw(dst + 4u, lwu(src + 4u));
+}
+
+// Pushes one 12-byte entry {fmt_ptr, other_slot, time_bits} into a 4-slot
+// BattleMaster participant kill-feed ring buffer, advancing head if full.
+void push_battle_kill_msg(uint32_t msg_queue, uint32_t fmt_table_addr, int32_t rng_bound,
+                          int32_t other_slot, uint32_t ra_rng, uint32_t ra_adv) {
+    set(4, 3);
+    set(5, rng_bound);
+    call(f_0012F4F0, ra_rng);
+    const int32_t rand_idx = reg_s32(2);
+    const uint32_t fmt_ptr = lwu(fmt_table_addr + static_cast<uint32_t>(rand_idx) * 4u);
+
+    const int32_t head = lw(msg_queue + 48u);
+    int32_t tail = lw(msg_queue + 52u);
+    const int32_t next_tail = (tail + 1) - ((((tail + 1) < 0 ? (tail + 4) : (tail + 1)) >> 2) << 2);
+    if (next_tail == head) {
+        setu(4, msg_queue);
+        call(f_00167E30, ra_adv);
+        tail = lw(msg_queue + 52u);
+    }
+
+    const uint32_t entry = msg_queue + static_cast<uint32_t>(tail) * 12u;
+    const uint32_t sim_time = lwu(kBattleSimTimeAddr);
+    sw(entry + 0u, fmt_ptr);
+    sw(entry + 4u, static_cast<uint32_t>(other_slot));
+    sw(msg_queue + 52u, static_cast<uint32_t>(next_tail));
+    // Recompute offset using pre-update tail (matches original store order).
+    sw(msg_queue + static_cast<uint32_t>(tail) * 12u + 8u, sim_time);
+}
+
+// Evaluates TerrainSampleHeightAtXZ(x, z) via guest $f12/$f13 and returns $f0 bits.
+inline uint32_t sample_ground_y(uint32_t x_bits, uint32_t z_bits, uint32_t ra) {
+    g_ee.fpr[12].u = x_bits;
+    g_ee.fpr[13].u = z_bits;
+    call(f_00211D88, ra);
+    return g_ee.fpr[0].u;
+}
+
+// Evaluates TrackIsPointInsideSpline(spline, x, z).
+inline uint32_t point_in_spline(uint32_t spline, uint32_t x_bits, uint32_t z_bits, uint32_t ra) {
+    setu(4, spline);
+    g_ee.fpr[12].u = x_bits;
+    g_ee.fpr[13].u = z_bits;
+    call(f_00151878, ra);
+    return reg(2);
+}
+
+// ---- Named PS2 String Addresses (SLUS_209.10) ----
+constexpr uint32_t kStrGauntletMaster   = 0x003F49C8u;
+constexpr uint32_t kStrDetentionMaster  = 0x003F73D8u;
+constexpr uint32_t kStrDetentionTab     = 0x003F7340u;
+constexpr uint32_t kStrKillDerbyMaster  = 0x003F3D40u;
+constexpr uint32_t kStrKillDerbyRingout = 0x003F3A78u;
+constexpr uint32_t kStrKillDerbyBound   = 0x003F3A50u;
+constexpr uint32_t kStrSoccerMaster     = 0x003F5218u;
+constexpr uint32_t kStrSoccerMaxCars    = 0x003F4F00u;
+constexpr uint32_t kStrSoccerBound      = 0x003F4F10u;
+constexpr uint32_t kStrSoccerGoal1      = 0x003F4F18u;
+constexpr uint32_t kStrSoccerGoal2      = 0x003F4F20u;
+constexpr uint32_t kStrSoccerGoalPts    = 0x003F4F28u;
+constexpr uint32_t kStrSoccerOverBack   = 0x003F4F48u;
+constexpr uint32_t kStrSoccerTimeLimit  = 0x003F4F88u;
+constexpr uint32_t kStrCaptureMaster    = 0x003F7228u;
+constexpr uint32_t kStrCaptureTab       = 0x003F70A0u;
+constexpr uint32_t kStrCaptureSection   = 0x003F70B0u;
+constexpr uint32_t kStrCapturePoints    = 0x003F70B8u;
+constexpr uint32_t kStrCaptureBoundFmt  = 0x003F70C0u;
+constexpr uint32_t kStrCaptureFailFmt   = 0x003F70C8u;
+constexpr uint32_t kStrCaptureStartPt   = 0x003F7140u;
+constexpr uint32_t kStrWrangleMaster    = 0x003F5E08u;
+constexpr uint32_t kStrWrangleTab       = 0x003F5CD8u;
+constexpr uint32_t kStrWrangleGizmo     = 0x003F5CE8u;
+constexpr uint32_t kStrWrangleStart     = 0x003F5CF8u;
+constexpr uint32_t kStrWrangleBound     = 0x003F5D08u;
+constexpr uint32_t kStrWrangleRingout   = 0x003F5D10u;
+
+// ----------------------------------------------------------------------------
+// 0x00147920  GauntletMaster::GauntletMaster
+// ----------------------------------------------------------------------------
+void decomp_00147920(void) {
+    Frame frame(0x20);
+    const uint32_t desc = reg(4);
+
+    setu(4, kGauntletMasterSize);
+    setu(5, kStrGauntletMaster);
+    call(f_0012E870, 0x00147940u);
+    const uint32_t master = reg(2);
+
+    const uint32_t count = lwu(desc + kDescOffCarCount);
+    sw(master + kGauntletOffCount, count);
+    sw(master + 0x00u, kGauntletVtableAddr);
+
+    const int32_t human_slot = find_first_human_slot(desc);
+    const uint32_t param10 = lwu(kGauntletDefaultLapsAddr);
+
+    sw(kGauntletSlotAddr, static_cast<uint32_t>(human_slot));
+    sw(master + kGauntletOffState, 3u);
+    sw(master + kGauntletOffParam10, param10);
+    sw(master + kGauntletOffParam14, 0u);
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x00165D20  DetentionMaster::DetentionMaster
+// ----------------------------------------------------------------------------
+void decomp_00165D20(void) {
+    Frame frame(0x30);
+    const uint32_t desc = reg(4);
+
+    setu(4, kDetentionMasterSize);
+    setu(5, kStrDetentionMaster);
+    call(f_0012E870, 0x00165D44u);
+    const uint32_t master = reg(2);
+
+    const uint32_t count = lwu(desc + kDescOffCarCount);
+    sw(master + 0x00u, kDetentionVtableAddr);
+    sw(master + kDetentionOffCount, count);
+
+    setu(4, count << 4);
+    setu(5, kStrDetentionTab);
+    call(f_0012E7D0, 0x00165D6Cu);
+    const uint32_t table_ptr = reg(2);
+
+    sw(master + kDetentionOffTablePtr, table_ptr);
+    setu(4, table_ptr);
+    set(5, 0);
+    setu(6, 0x10u);
+    call(f_003A5FD0, 0x00165D80u);
+
+    const int32_t bus_slot = find_first_human_slot(desc);
+    sw(kDetentionBusSlotAddr, static_cast<uint32_t>(bus_slot));
+    sw(master + kDetentionOffState0C, 0u);
+    sw(master + kDetentionOffState20, 0u);
+
+    setu(4, master);
+    call(f_00165E10, 0x00165DF8u);
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x0013F780  KillDerbyMaster::KillDerbyMaster
+// ----------------------------------------------------------------------------
+void decomp_0013F780(void) {
+    Frame frame(0x60);
+    const uint32_t sp = reg(29);
+    const uint32_t desc = reg(4);
+
+    setu(4, kKillDerbyMasterSize);
+    setu(5, kStrKillDerbyMaster);
+    call(f_0012E870, 0x0013F7B4u);
+    const uint32_t master = reg(2);
+
+    sw(master + 0x00u, kKillDerbyVtableAddr);
+    setu(4, kStrKillDerbyRingout);
+    call(f_00151BA0, 0x0013F7D0u);
+    sw(master + kKillDerbyOffRingoutId, reg(2));
+
+    const int32_t count = lw(desc + kDescOffCarCount);
+    sw(master + kKillDerbyOffCount, static_cast<uint32_t>(count));
+
+    setu(4, kStrKillDerbyBound);
+    call(f_00151BA0, 0x0013F7E8u);
+    sw(kKillDerbyBoundIdAddr, reg(2));
+
+    setu(4, lwu(desc + kDescOffValHandle));
+    set(5, 2);
+    call(f_00151958, 0x0013F7F8u);
+
+    setu(4, sp);
+    setu(5, lwu(kKillDerbyBoundIdAddr));
+    call(f_00151408, 0x0013F804u);
+
+    const int32_t n = lw(master + kKillDerbyOffCount);
+    sw(master + kKillDerbyOffHumanCount, 0u);
+    copy_xz(kKillDerbyBoundCenterAddr, sp);
+
+    if (n > 0) {
+        const uint32_t desc_records = desc + kDescOffRecords;
+        const uint32_t derby_records = master + kKillDerbyOffRecords;
+        for (int32_t i = 0; i < n; ++i) {
+            const uint32_t car_type = lwu(desc_records + static_cast<uint32_t>(i) * kCarRecordStride);
+            const uint32_t is_human = (car_type == kCarTypeHuman) ? 1u : 0u;
+            sw(derby_records + static_cast<uint32_t>(i) * kKillDerbyRecordStride, is_human);
+            if (is_human != 0u) {
+                sw(master + kKillDerbyOffHumanCount, lwu(master + kKillDerbyOffHumanCount) + 1u);
+            }
+        }
+    }
+
+    sw(kKillDerbyMasterPtrAddr, master);
+    sw(master + kKillDerbyOffState5B0, 0u);
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x0014B1F0  SoccerMaster::SoccerMaster
+// ----------------------------------------------------------------------------
+void decomp_0014B1F0(void) {
+    Frame frame(0x1C0);
+    const uint32_t sp = reg(29);
+    const uint32_t desc = reg(4);
+
+    setu(4, kSoccerMasterSize);
+    setu(5, kStrSoccerMaster);
+    call(f_0012E870, 0x0014B240u);
+    const uint32_t master = reg(2);
+
+    sw(master + 0x00u, kSoccerVtableAddr);
+
+    // Initialize 5 spawn-slot sub-record handles per team to -1.
+    for (uint32_t team = 0u; team < 2u; ++team) {
+        const uint32_t team_base = master + kSoccerOffTeam0 + team * kSoccerTeamStride;
+        for (uint32_t slot = 0u; slot < 5u; ++slot) {
+            sh(team_base + slot * kSoccerSpawnSlotStride + 0x48u, 0xFFFFu);
+        }
+    }
+
+    sw(kSoccerMasterPtrAddr, master);
+    setu(4, lwu(kSoccerBallHandleAddr));
+    set(5, 0);
+    call(f_00355290, 0x0014B3D0u);
+    sw(kSoccerBallEntityAddr, reg(2));
+
+    setu(4, lwu(desc + kDescOffValHandle));
+    setu(5, desc);
+    call(f_00125388, 0x0014B3E4u);
+    const uint32_t val_obj = lwu(reg(2) + 0x20u);
+
+    const uint32_t val_vt = lwu(val_obj);
+    setu(4, val_obj);
+    setu(5, kStrSoccerMaxCars);
+    set(6, 10);
+    call_at(lwu(val_vt + 0x20u), 0x0014B408u);
+
+    int32_t cap = reg_s32(2);
+    const int32_t desc_count = lw(desc + kDescOffCarCount);
+    if (desc_count < cap) {
+        cap = desc_count;
+    }
+    const int32_t cars_per_team = (cap + (cap < 0 ? 1 : 0)) >> 1;
+    sw(master + kSoccerOffCarsPerTeam, static_cast<uint32_t>(cars_per_team));
+
+    setu(4, kStrSoccerBound);
+    call(f_00151BA0, 0x0014B434u);
+    sw(master + kSoccerOffBoundId, reg(2));
+
+    setu(4, kStrSoccerGoal1);
+    call(f_00151BA0, 0x0014B444u);
+    sw(master + 0x790u, reg(2));
+
+    setu(4, kStrSoccerGoal2);
+    call(f_00151BA0, 0x0014B454u);
+    sw(master + 0xE80u, reg(2));
+
+    // Subdivide both goal polygons (~8m segments) and snap vertices to terrain.
+    for (uint32_t team = 0u; team < 2u; ++team) {
+        const uint32_t goal_off = team * kSoccerTeamStride;
+        const uint32_t goal_poly = lwu(master + 0x790u + goal_off);
+        const int32_t vert_count = lw(goal_poly + 0x800u);
+
+        int32_t total_pts = 0;
+        if (vert_count > 0) {
+            for (int32_t k = 0; k < vert_count; ++k) {
+                const int32_t prev_k = (k + vert_count - 1) % vert_count;
+                const uint32_t p0 = goal_poly + static_cast<uint32_t>(k) * 8u;
+                const uint32_t p1 = goal_poly + static_cast<uint32_t>(prev_k) * 8u;
+                const float dx = fsub_ps2(bf(lwu(p1 + 0u)), bf(lwu(p0 + 0u)));
+                const float dz = fsub_ps2(bf(lwu(p1 + 4u)), bf(lwu(p0 + 4u)));
+                const float dist = fsqrt_ps2(fadd_ps2(fmul_ps2(dx, dx), fmul_ps2(dz, dz)));
+                const int32_t steps = fcvtw_ps2(fmul_ps2(dist, bf(0x3E000000u)));  // * 0.125f
+                total_pts += 1 + steps;
+            }
+        }
+
+        set(4, total_pts * 12);
+        setu(5, kStrSoccerGoalPts);
+        call(f_0012E7D0, 0x0014B530u);
+        sw(master + 0x794u + goal_off, reg(2));
+        sw(master + 0x798u + goal_off, 0u);
+
+        if (vert_count > 0) {
+            for (int32_t k = 0; k < vert_count; ++k) {
+                const int32_t prev_k = (k + vert_count - 1) % vert_count;
+                const uint32_t p0 = goal_poly + static_cast<uint32_t>(k) * 8u;
+                const uint32_t p1 = goal_poly + static_cast<uint32_t>(prev_k) * 8u;
+                const float dx = fsub_ps2(bf(lwu(p1 + 0u)), bf(lwu(p0 + 0u)));
+                const float dz = fsub_ps2(bf(lwu(p1 + 4u)), bf(lwu(p0 + 4u)));
+                const float dist = fsqrt_ps2(fadd_ps2(fmul_ps2(dx, dx), fmul_ps2(dz, dz)));
+                const int32_t n_sub = fcvtw_ps2(fmul_ps2(dist, bf(0x3E000000u))) + 1;
+                const float inv_n = fdiv_ps2(bf(0x3F800000u), static_cast<float>(n_sub));
+
+                if (n_sub > 0) {
+                    for (int32_t i = 0; i < n_sub; ++i) {
+                        const float t = fmul_ps2(static_cast<float>(i), inv_n);
+                        const float x1 = bf(lwu(p1 + 0u));
+                        const float z1 = bf(lwu(p1 + 4u));
+                        const float x0 = bf(lwu(p0 + 0u));
+                        const float z0 = bf(lwu(p0 + 4u));
+                        const float px = fadd_ps2(x1, fmul_ps2(fsub_ps2(x0, x1), t));
+                        const float pz = fadd_ps2(z1, fmul_ps2(fsub_ps2(z0, z1), t));
+
+                        const uint32_t pts_base = lwu(master + 0x794u + goal_off);
+                        const uint32_t pt_idx = lwu(master + 0x798u + goal_off);
+                        const uint32_t dst = pts_base + pt_idx * 12u;
+                        sw(dst + 0u, fb(px));
+                        sw(dst + 4u, 0u);
+                        sw(dst + 8u, fb(pz));
+                        const uint32_t y_bits = sample_ground_y(fb(px), fb(pz), 0x0014B6D8u);
+                        sw(dst + 4u, y_bits);
+                        sw(master + 0x798u + goal_off, lwu(master + 0x798u + goal_off) + 1u);
+                    }
+                }
+            }
+        }
+    }
+
+    // Compute goal centers and snap them to terrain.
+    setu(4, sp + 0x00u);
+    setu(5, lwu(master + 0x790u));
+    call(f_00151408, 0x0014B738u);
+    const uint32_t g1_y = sample_ground_y(lwu(sp + 0x00u), lwu(sp + 0x04u), 0x0014B74Cu);
+    const float g1_x = bf(lwu(sp + 0x00u));
+    const float g1_z = bf(lwu(sp + 0x04u));
+    sw(master + 0x79Cu, fb(g1_x));
+    sw(master + 0x7A0u, g1_y);
+    sw(master + 0x7A4u, fb(g1_z));
+
+    setu(4, sp + 0x10u);
+    setu(5, lwu(master + 0xE80u));
+    call(f_00151408, 0x0014B770u);
+    const uint32_t g2_y = sample_ground_y(lwu(sp + 0x10u), lwu(sp + 0x14u), 0x0014B77Cu);
+    const float g2_x = bf(lwu(sp + 0x10u));
+    const float g2_z = bf(lwu(sp + 0x14u));
+    sw(master + 0xE8Cu, fb(g2_x));
+    sw(master + 0xE90u, g2_y);
+    sw(master + 0xE94u, fb(g2_z));
+
+    const float goal_dx = fsub_ps2(g2_x, g1_x);
+    const float goal_dz = fsub_ps2(g2_z, g1_z);
+
+    // Binary search along goal1 -> goal2 for goal1 front edge.
+    float t1 = bf(0x3F000000u);
+    float step1 = bf(0x3E800000u);
+    float edge1_x = 0.0f;
+    float edge1_z = 0.0f;
+    while (fcmp_lt(bf(0x3A83126Fu), step1)) {
+        edge1_x = fadd_ps2(g1_x, fmul_ps2(goal_dx, t1));
+        edge1_z = fadd_ps2(g1_z, fmul_ps2(goal_dz, t1));
+        if (point_in_spline(lwu(master + 0x790u), fb(edge1_x), fb(edge1_z), 0x0014B7E4u) != 0u) {
+            t1 = fadd_ps2(t1, step1);
+        } else {
+            t1 = fsub_ps2(t1, step1);
+        }
+        step1 = fmul_ps2(step1, bf(0x3F000000u));
+    }
+
+    // Binary search along goal2 -> goal1 for goal2 front edge.
+    float t2 = bf(0x3F000000u);
+    float step2 = bf(0x3E800000u);
+    float edge2_x = 0.0f;
+    float edge2_z = 0.0f;
+    while (fcmp_lt(bf(0x3A83126Fu), step2)) {
+        const float neg_t2 = bf(fb(t2) ^ 0x80000000u);
+        edge2_x = fadd_ps2(g2_x, fmul_ps2(goal_dx, neg_t2));
+        edge2_z = fadd_ps2(g2_z, fmul_ps2(goal_dz, neg_t2));
+        if (point_in_spline(lwu(master + 0xE80u), fb(edge2_x), fb(edge2_z), 0x0014B870u) != 0u) {
+            t2 = fadd_ps2(t2, step2);
+        } else {
+            t2 = fsub_ps2(t2, step2);
+        }
+        step2 = fmul_ps2(step2, bf(0x3F000000u));
+    }
+
+    const float span_x = fsub_ps2(edge2_x, edge1_x);
+    const float span_z = fsub_ps2(edge2_z, edge1_z);
+    const float mid_x = fadd_ps2(edge1_x, fmul_ps2(span_x, bf(0x3F000000u)));
+    const float mid_z = fadd_ps2(edge1_z, fmul_ps2(span_z, bf(0x3F000000u)));
+
+    sw(master + 0x2Cu, fb(span_x));
+    sw(master + 0x30u, fb(span_z));
+    sw(master + 0x24u, fb(mid_x));
+    sw(master + 0x28u, fb(mid_z));
+
+    sw(master + 0x40u, fb(edge1_x));
+    sw(master + 0x44u, fb(edge1_z));
+    sw(master + 0x5Cu, fb(edge2_x));
+    sw(master + 0x60u, fb(edge2_z));
+
+    sw(master + 0x78u, fb(fadd_ps2(edge1_x, fmul_ps2(span_x, bf(0x3E4CCCCDu)))));
+    sw(master + 0x7Cu, fb(fadd_ps2(edge1_z, fmul_ps2(span_z, bf(0x3E4CCCCDu)))));
+    sw(master + 0x94u, fb(fadd_ps2(edge2_x, fmul_ps2(span_x, bf(0xBE4CCCCDu)))));
+    sw(master + 0x98u, fb(fadd_ps2(edge2_z, fmul_ps2(span_z, bf(0xBE4CCCCDu)))));
+
+    const float span_len_sq = fadd_ps2(fmul_ps2(span_x, span_x), fmul_ps2(span_z, span_z));
+    if (fcmp_lt(bf(0x3C23D70Au), span_len_sq)) {
+        const float inv_len = frsqrt_ps2(1.0f, span_len_sq);
+        sw(master + 0x2Cu, fb(fmul_ps2(bf(lwu(master + 0x2Cu)), inv_len)));
+        sw(master + 0x30u, fb(fmul_ps2(bf(lwu(master + 0x30u)), inv_len)));
+    }
+
+    copy_xz(master + 0xB0u, master + 0x2Cu);
+    sw(master + 0xB8u, lwu(master + 0xB0u) ^ 0x80000000u);
+    sw(master + 0xBCu, lwu(master + 0xB4u) ^ 0x80000000u);
+
+    const uint32_t neg_nx = lwu(master + 0x2Cu) ^ 0x80000000u;
+    const uint32_t nz = lwu(master + 0x30u);
+    sw(master + 0x2Cu, nz);
+    sw(master + 0x30u, neg_nx);
+
+    copy_xz(master + 0x9Cu, master + 0x2Cu);
+    copy_xz(master + 0x80u, master + 0x9Cu);
+    copy_xz(master + 0x64u, master + 0x80u);
+    copy_xz(master + 0x48u, master + 0x64u);
+
+    const float perp_x = bf(lwu(master + 0x2Cu));
+    const float perp_z = bf(lwu(master + 0x30u));
+
+    // Binary search perpendicular +/- along "bound" to measure field width.
+    float w_t1 = bf(0x41200000u);
+    float w_step1 = bf(0x41200000u);
+    while (fcmp_lt(bf(0x3C23D70Au), w_step1)) {
+        const float px = fadd_ps2(bf(lwu(master + 0x24u)), fmul_ps2(perp_x, w_t1));
+        const float pz = fadd_ps2(bf(lwu(master + 0x28u)), fmul_ps2(perp_z, w_t1));
+        if (point_in_spline(lwu(master + kSoccerOffBoundId), fb(px), fb(pz), 0x0014BAB8u) != 0u) {
+            w_t1 = fadd_ps2(w_t1, w_step1);
+        } else {
+            w_step1 = fmul_ps2(w_step1, bf(0x3F000000u));
+            w_t1 = fsub_ps2(w_t1, w_step1);
+        }
+    }
+    const float q1_x = fadd_ps2(bf(lwu(master + 0x24u)), fmul_ps2(perp_x, w_t1));
+    const float q1_z = fadd_ps2(bf(lwu(master + 0x28u)), fmul_ps2(perp_z, w_t1));
+
+    float w_t2 = bf(0x41200000u);
+    float w_step2 = bf(0x41200000u);
+    while (fcmp_lt(bf(0x3C23D70Au), w_step2)) {
+        const float neg_wt2 = bf(fb(w_t2) ^ 0x80000000u);
+        const float px = fadd_ps2(bf(lwu(master + 0x24u)), fmul_ps2(perp_x, neg_wt2));
+        const float pz = fadd_ps2(bf(lwu(master + 0x28u)), fmul_ps2(perp_z, neg_wt2));
+        if (point_in_spline(lwu(master + kSoccerOffBoundId), fb(px), fb(pz), 0x0014BB54u) != 0u) {
+            w_t2 = fadd_ps2(w_t2, w_step2);
+        } else {
+            w_step2 = fmul_ps2(w_step2, bf(0x3F000000u));
+            w_t2 = fsub_ps2(w_t2, w_step2);
+        }
+    }
+    const float neg_wt2_final = bf(fb(w_t2) ^ 0x80000000u);
+    const float q2_x = fadd_ps2(bf(lwu(master + 0x24u)), fmul_ps2(perp_x, neg_wt2_final));
+    const float q2_z = fadd_ps2(bf(lwu(master + 0x28u)), fmul_ps2(perp_z, neg_wt2_final));
+
+    const float w_dx = fsub_ps2(q1_x, q2_x);
+    const float w_dz = fsub_ps2(q1_z, q2_z);
+    const float field_width = fsqrt_ps2(fadd_ps2(fmul_ps2(w_dx, w_dx), fmul_ps2(w_dz, w_dz)));
+    sw(master + kSoccerOffFieldWidth, fb(field_width));
+
+    setu(4, master + 0x40u);
+    call(f_0014FE40, 0x0014BBF0u);
+    setu(4, master + 0x5Cu);
+    call(f_0014FE40, 0x0014BBF8u);
+    setu(4, master + 0x78u);
+    call(f_0014FE40, 0x0014BC00u);
+    setu(4, master + 0x94u);
+    call(f_0014FE40, 0x0014BC08u);
+    setu(4, master + 0x24u);
+    call(f_0014FE40, 0x0014BC10u);
+
+    // Ball drop spawn point: field center + 10m above terrain.
+    sw(master + 0x14u, lwu(master + 0x24u));
+    sw(master + 0x18u, 0u);
+    sw(master + 0x1Cu, lwu(master + 0x28u));
+    const uint32_t center_y = sample_ground_y(lwu(master + 0x14u), lwu(master + 0x1Cu), 0x0014BC38u);
+    sw(master + 0x18u, fb(fadd_ps2(bf(center_y), bf(0x41200000u))));
+
+    // Compute normalized goal-to-goal unit direction for spawn formation.
+    const float dir_raw_x = fsub_ps2(bf(lwu(master + 0xE8Cu)), bf(lwu(master + 0x79Cu)));
+    const float dir_raw_z = fsub_ps2(bf(lwu(master + 0xE94u)), bf(lwu(master + 0x7A4u)));
+    const float dir_len = fsqrt_ps2(fadd_ps2(fmul_ps2(dir_raw_x, dir_raw_x), fmul_ps2(dir_raw_z, dir_raw_z)));
+    float dir_x = dir_raw_x;
+    float dir_z = dir_raw_z;
+    if (fcmp_lt(0.0f, dir_len)) {
+        const float inv_d = fdiv_ps2(1.0f, dir_len);
+        dir_x = fmul_ps2(dir_raw_x, inv_d);
+        dir_z = fmul_ps2(dir_raw_z, inv_d);
+    }
+    sw(sp + 0x30u, fb(dir_x));
+    sw(sp + 0x34u, fb(dir_z));
+    sw(sp + 0x38u, fb(dir_x) ^ 0x80000000u);
+    sw(sp + 0x3Cu, fb(dir_z) ^ 0x80000000u);
+
+    // Snap up to 5 formation spawn transforms per team onto terrain.
+    for (uint32_t team = 0u; team < 2u; ++team) {
+        const uint32_t dir_addr = sp + 0x30u + team * 8u;
+        const uint32_t goal_xz_off = (team == 0u) ? 0x79Cu : 0xE8Cu;
+        const float d_x = bf(lwu(dir_addr + 0u));
+        const float d_z = bf(lwu(dir_addr + 4u));
+        const float step_x = fmul_ps2(d_x, bf(0x40800000u));  // 4.0f
+        const float step_z = fmul_ps2(d_z, bf(0x40800000u));
+        const float base_x = fadd_ps2(bf(lwu(master + goal_xz_off + 0u)), step_x);
+        const float base_z = fadd_ps2(bf(lwu(master + goal_xz_off + 8u)), step_z);
+
+        const uint32_t team_off = team * kSoccerTeamStride;
+        int32_t n_team = lw(master + kSoccerOffCarsPerTeam);
+        if (n_team >= 3) {
+            sw(sp + 0x50u, fb(base_x));
+            sw(sp + 0x54u, fb(base_z));
+            setu(4, master + team_off + 0x384u);
+            setu(5, sp + 0x50u);
+            setu(6, dir_addr);
+            call(f_001D8F58, 0x0014BD44u);
+            n_team = lw(master + kSoccerOffCarsPerTeam);
+        }
+
+        const float lat_x = fmul_ps2(bf(lwu(dir_addr + 4u) ^ 0x80000000u), bf(0x40800000u));
+        const float lat_z = fmul_ps2(d_x, bf(0x40800000u));
+        const float row2_x = fadd_ps2(base_x, step_x);
+        const float row2_z = fadd_ps2(base_z, step_z);
+        const float r2p_x = fadd_ps2(row2_x, lat_x);
+        const float r2p_z = fadd_ps2(row2_z, lat_z);
+
+        if (n_team >= 4) {
+            sw(sp + 0x80u, fb(r2p_x));
+            sw(sp + 0x84u, fb(r2p_z));
+            setu(4, master + team_off + 0x4E0u);
+            setu(5, sp + 0x80u);
+            setu(6, dir_addr);
+            call(f_001D8F58, 0x0014BDB8u);
+            n_team = lw(master + kSoccerOffCarsPerTeam);
+        }
+
+        if (n_team > 0) {
+            sw(sp + 0x80u, fb(fadd_ps2(r2p_x, step_x)));
+            sw(sp + 0x84u, fb(fadd_ps2(r2p_z, step_z)));
+            setu(4, master + team_off + 0xCCu);
+            setu(5, sp + 0x80u);
+            setu(6, dir_addr);
+            call(f_001D8F58, 0x0014BDF4u);
+            n_team = lw(master + kSoccerOffCarsPerTeam);
+        }
+
+        const float r2m_x = fsub_ps2(row2_x, lat_x);
+        const float r2m_z = fsub_ps2(row2_z, lat_z);
+        if (n_team >= 5) {
+            sw(sp + 0x80u, fb(r2m_x));
+            sw(sp + 0x84u, fb(r2m_z));
+            setu(4, master + team_off + 0x63Cu);
+            setu(5, sp + 0x80u);
+            setu(6, dir_addr);
+            call(f_001D8F58, 0x0014BE44u);
+            n_team = lw(master + kSoccerOffCarsPerTeam);
+        }
+
+        if (n_team >= 2) {
+            sw(sp + 0x80u, fb(fadd_ps2(r2m_x, step_x)));
+            sw(sp + 0x84u, fb(fadd_ps2(r2m_z, step_z)));
+            setu(4, master + team_off + 0x228u);
+            setu(5, sp + 0x80u);
+            setu(6, dir_addr);
+            call(f_001D8F58, 0x0014BE84u);
+        }
+    }
+
+    // Assign non-AI (human) participants first, then AI participants, alternating teams.
+    sw(master + kSoccerOffAssignedHumans, 0u);
+    setu(4, sp + 0x40u);
+    set(5, 0);
+    setu(6, 8u);
+    call(f_003A5FD0, 0x0014BEA8u);
+
+    int32_t cur_team = 0;
+    const uint32_t records = desc + kDescOffRecords;
+    const int32_t total_slots = lw(master + kSoccerOffCarsPerTeam) << 1;
+
+    for (int32_t pass = 0; pass < 2; ++pass) {
+        const bool want_ai = (pass == 1);
+        for (int32_t i = 0; i < total_slots; ++i) {
+            const uint32_t rec_off = static_cast<uint32_t>(i) * kCarRecordStride;
+            const uint32_t car_type = lwu(records + rec_off);
+            const bool is_ai = (car_type == kCarTypeAi);
+            if (is_ai != want_ai) {
+                continue;
+            }
+            const uint32_t t_idx = static_cast<uint32_t>(cur_team);
+            const uint32_t t_count_addr = sp + 0x40u + t_idx * 4u;
+            const uint32_t slot_in_team = lwu(t_count_addr);
+            if (!want_ai) {
+                sw(master + kSoccerOffAssignedHumans, lwu(master + kSoccerOffAssignedHumans) + 1u);
+            }
+            const uint32_t slot_addr =
+                master + kSoccerOffTeam0 + t_idx * kSoccerTeamStride + slot_in_team * kSoccerSpawnSlotStride;
+            const uint32_t desc_rec = desc + kDescOffRecords + rec_off;
+            sw(slot_addr + 0x00u, desc_rec);
+            sw(slot_addr + 0x04u, static_cast<uint32_t>(i));
+
+            setu(4, slot_addr + 0x4Cu);
+            setu(5, desc_rec + 0x04u);
+            call(f_0013D2F8, want_ai ? 0x0014BFDCu : 0x0014BF34u);
+
+            cur_team = 1 - cur_team;
+            sw(t_count_addr, lwu(t_count_addr) + 1u);
+        }
+    }
+
+    // Reset team runtime stats/scores.
+    for (uint32_t team = 0u; team < 2u; ++team) {
+        const uint32_t tb = master + kSoccerOffTeam0 + team * kSoccerTeamStride;
+        sw(tb + 1764u, 0xFFFFFFFFu);
+        sw(tb + 1768u, 0u);
+        sw(tb + 1772u, 0u);
+        sw(tb + 332u, 0u);
+        sw(tb + 1724u, 0u);
+        sw(tb + 680u, 0u);
+        sw(tb + 1028u, 0u);
+        sw(tb + 1376u, 0u);
+    }
+
+    setu(4, val_obj);
+    setu(5, kStrSoccerOverBack);
+    set(6, 0);
+    call_at(lwu(lwu(val_obj) + 0x30u), 0x0014C074u);
+    sw(master + kSoccerOffOverAndBack, reg(2));
+
+    setu(4, val_obj);
+    setu(5, kStrSoccerTimeLimit);
+    setu(6, lwu(val_obj));
+    g_ee.fpr[12].u = 0x43340000u;  // 180.0f default
+    call_at(lwu(lwu(val_obj) + 0x28u), 0x0014C09Cu);
+    sw(master + kSoccerOffTimeLimit, g_ee.fpr[0].u);
+
+    sw(master + kSoccerOffFinalFlag, 0u);
+    setu(4, master);
+    call(f_0014ED38, 0x0014C0ACu);
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x001645B0  CaptureMaster::CaptureMaster
+// ----------------------------------------------------------------------------
+void decomp_001645B0(void) {
+    Frame frame(0x180);
+    const uint32_t sp = reg(29);
+    const uint32_t desc = reg(4);
+
+    setu(4, kCaptureMasterSize);
+    setu(5, kStrCaptureMaster);
+    call(f_0012E870, 0x00164600u);
+    const uint32_t master = reg(2);
+
+    const int32_t count = lw(desc + kDescOffCarCount);
+    sw(master + 0x00u, kCaptureVtableAddr);
+    sw(master + kCaptureOffState885C, 0u);
+
+    const uint32_t tail_base = master + kCaptureOffTailBase;
+    sw(tail_base + 48u, static_cast<uint32_t>(count));
+
+    set(4, count * 12);
+    setu(5, kStrCaptureTab);
+    call(f_0012E7D0, 0x001646D4u);
+    const uint32_t tab_ptr = reg(2);
+
+    sw(tail_base + 44u, tab_ptr);
+    setu(4, tab_ptr);
+    set(5, 0);
+    setu(6, 12u);
+    call(f_003A5FD0, 0x001646E8u);
+
+    if (count > 0) {
+        for (int32_t i = 0; i < count; ++i) {
+            sw(tab_ptr + static_cast<uint32_t>(i) * 12u, 0xFFFFFFFFu);
+        }
+    }
+
+    sw(tail_base + 52u, 0u);
+    call(f_00176768, 0x00164740u);
+    setu(4, lwu(reg(2) + 0x40u));
+    call(f_00125388, 0x00164748u);
+    const uint32_t event_val = reg(2);
+
+    setu(4, sp + 0x00u);
+    setu(5, kStrCaptureSection);
+    setu(6, kStrCapturePoints);
+    call(f_00151768, 0x00164764u);
+    const uint32_t points_val = lwu(sp + 0x00u);
+
+    sw(master + kCaptureOffBoundCount, 0u);
+    sw(sp + 0x10u, 0xC61C4000u);  // -10000.0f sentinel
+    sw(sp + 0x14u, 0xC61C4000u);
+    copy_xz(sp + 0x20u, sp + 0x10u);
+
+    // Load bound%d points and sample 16 inner/outer perimeter rings on valid terrain.
+    uint32_t idx = lwu(master + kCaptureOffBoundCount);
+    while (true) {
+        setu(4, sp + 0x30u);
+        setu(5, kStrCaptureBoundFmt);
+        setu(6, idx);
+        call(f_003A7068, 0x001647ACu);
+
+        copy_xz(sp + 0x80u, sp + 0x10u);
+        const uint32_t p_vt = lwu(points_val);
+        setu(4, sp + 0x70u);
+        setu(5, points_val);
+        setu(6, sp + 0x30u);
+        setu(7, sp + 0x80u);
+        call_at(lwu(p_vt + 0x40u), 0x001647D8u);
+
+        copy_xz(sp + 0x20u, sp + 0x70u);
+        setu(4, master);
+        setu(5, sp + 0x20u);
+        setu(6, sp + 0x10u);
+        call(f_00164A78, 0x001647F8u);
+        if (reg(2) == 0u) {
+            const uint32_t center_addr = master + kCaptureOffBoundCenters + idx * 8u;
+            copy_xz(center_addr, sp + 0x20u);
+            const float bx = bf(lwu(center_addr + 0u));
+            const float bz = bf(lwu(center_addr + 4u));
+
+            setu(4, sp + 0x90u);
+            call(f_00212778, 0x00164850u);
+
+            const float angle_step = bf(0x3EC90FDBu);  // pi / 8
+            const float radius_outer = bf(0x40D00000u);  // 6.5f
+            const float radius_inner = bf(0x40A00000u);  // 5.0f
+
+            for (int32_t k = 0; k < 16; ++k) {
+                const float angle = fmul_ps2(static_cast<float>(k), angle_step);
+                const uint32_t k_off8 = idx * 128u - static_cast<uint32_t>(k) * 8u;
+                const uint32_t k_off12 = idx * 0xC0u - static_cast<uint32_t>(k) * 12u;
+                const uint32_t outer_x_addr = master + 0x3A0u + k_off8;
+                const uint32_t outer_z_addr = master + 0x3A4u + k_off8;
+                const uint32_t inner_x_addr = master + 0x35DCu + k_off12;
+                const uint32_t inner_z_addr = master + 0x35E4u + k_off12;
+
+                g_ee.fpr[12].u = fb(angle);
+                call(f_0039BB28, 0x0016489Cu);
+                sw(outer_x_addr, fb(fadd_ps2(bx, fmul_ps2(g_ee.fpr[0].f, radius_outer))));
+
+                g_ee.fpr[12].u = fb(angle);
+                call(f_0039BD68, 0x001648B4u);
+                sw(outer_z_addr, fb(fadd_ps2(bz, fmul_ps2(g_ee.fpr[0].f, radius_outer))));
+
+                g_ee.fpr[12].u = fb(angle);
+                call(f_0039BB28, 0x001648CCu);
+                sw(inner_x_addr, fb(fadd_ps2(bx, fmul_ps2(g_ee.fpr[0].f, radius_inner))));
+
+                g_ee.fpr[12].u = fb(angle);
+                call(f_0039BD68, 0x001648E4u);
+                sw(inner_z_addr, fb(fadd_ps2(bz, fmul_ps2(g_ee.fpr[0].f, radius_inner))));
+
+                setu(4, sp + 0x90u);
+                setu(5, inner_x_addr);
+                call(f_00212600, 0x00164900u);
+                if (reg(2) == 0u) {
+                    g_ee.fpr[12].u = lwu(inner_x_addr);
+                    call(f_003A3CC8, 0x00164910u);
+                    const uint32_t dx_arg = reg(2);
+
+                    g_ee.fpr[12].u = lwu(inner_z_addr);
+                    call(f_003A3CC8, 0x0016491Cu);
+                    const uint32_t dz_arg = reg(2);
+
+                    setu(4, kStrCaptureFailFmt);
+                    setu(5, dx_arg);
+                    setu(6, dz_arg);
+                    call(f_00331E48, 0x00164930u);
+
+                    setu(4, sp + 0x90u);
+                    call(f_00212778, 0x00164938u);
+
+                    setu(4, sp + 0x90u);
+                    setu(5, inner_x_addr);
+                    call(f_00212600, 0x00164944u);
+                }
+            }
+
+            idx = lwu(master + kCaptureOffBoundCount) + 1u;
+            sw(master + kCaptureOffBoundCount, idx);
+        }
+
+        setu(4, master);
+        setu(5, sp + 0x20u);
+        setu(6, sp + 0x10u);
+        call(f_00164A78, 0x00164988u);
+        if (reg(2) != 0u) {
+            break;
+        }
+        idx = lwu(master + kCaptureOffBoundCount);
+    }
+
+    const uint32_t ev_obj = lwu(event_val + 0x20u);
+    const uint32_t ev_vt = lwu(ev_obj);
+    setu(4, sp + 0x30u);
+    setu(5, ev_obj);
+    setu(6, kStrCaptureStartPt);
+    call_at(lwu(ev_vt + 0x3Cu), 0x001649B8u);
+
+    copy_xz(kCaptureOffStartPoint + master, sp + 0x30u);
+    sw(master + kCaptureOffState885C, 0x10u);
+
+    setu(4, master);
+    call(f_001653D8, 0x001649D8u);
+
+    setu(4, sp);
+    set(5, 2);
+    call(f_00151700, 0x001649E4u);
+
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x001597E8  WrangleMaster::WrangleMaster
+// ----------------------------------------------------------------------------
+void decomp_001597E8(void) {
+    Frame frame(0xC0);
+    const uint32_t sp = reg(29);
+    const uint32_t desc = reg(4);
+
+    setu(4, kWrangleMasterSize);
+    setu(5, kStrWrangleMaster);
+    call(f_0012E870, 0x0015982Cu);
+    const uint32_t master = reg(2);
+
+    const int32_t count = lw(desc + kDescOffCarCount);
+    sw(master + 0x00u, kWrangleVtableAddr);
+    sw(master + kWrangleOffCount, static_cast<uint32_t>(count));
+
+    set(4, count * 12);
+    setu(5, kStrWrangleTab);
+    call(f_0012E7D0, 0x00159864u);
+    const uint32_t tab_ptr = reg(2);
+    sw(master + kWrangleOffTabPtr, tab_ptr);
+
+    if (count > 0) {
+        for (int32_t i = 0; i < count; ++i) {
+            set(4, i);
+            set(5, count);
+            call(f_00159B60, 0x00159894u);
+            sw(tab_ptr + static_cast<uint32_t>(i) * 12u + 4u, reg(2));
+        }
+    }
+
+    sw(kWrangleMasterPtrAddr, master);
+    sw(master + kWrangleOffState24, 0u);
+
+    call(f_00176768, 0x001598E4u);
+    setu(4, lwu(reg(2) + 0x40u));
+    call(f_00125388, 0x001598ECu);
+    const uint32_t val_wrap = reg(2);
+
+    const uint32_t val_obj1 = lwu(val_wrap + 0x20u);
+    setu(4, sp);
+    setu(5, val_obj1);
+    setu(6, kStrWrangleGizmo);
+    call_at(lwu(lwu(val_obj1) + 0x3Cu), 0x00159908u);
+    copy_xz(master + kWrangleOffGizmoStart, sp);
+
+    const uint32_t val_obj2 = lwu(val_wrap + 0x20u);
+    setu(4, sp);
+    setu(5, val_obj2);
+    setu(6, kStrWrangleStart);
+    call_at(lwu(lwu(val_obj2) + 0x3Cu), 0x00159930u);
+    copy_xz(master + kWrangleOffWranglerStart, sp);
+
+    const float dx = fsub_ps2(bf(lwu(master + kWrangleOffGizmoStart)),
+                              bf(lwu(master + kWrangleOffWranglerStart)));
+    const float dz = fsub_ps2(bf(lwu(master + kWrangleOffGizmoStart + 4u)),
+                              bf(lwu(master + kWrangleOffWranglerStart + 4u)));
+    sw(master + kWrangleOffDirXZ, fb(dx));
+    sw(master + kWrangleOffDirXZ + 4u, fb(dz));
+
+    const float len_sq = fadd_ps2(fmul_ps2(dx, dx), fmul_ps2(dz, dz));
+    if (fcmp_lt(bf(0x3C23D70Au), len_sq)) {
+        const float inv_len = frsqrt_ps2(1.0f, len_sq);
+        sw(master + kWrangleOffDirXZ, fb(fmul_ps2(dx, inv_len)));
+        sw(master + kWrangleOffDirXZ + 4u, fb(fmul_ps2(bf(lwu(master + kWrangleOffDirXZ + 4u)), inv_len)));
+    }
+
+    call(f_0012A270, 0x001599B4u);
+    const int32_t diff = reg_s32(2);
+    sw(master + kWrangleOffState54, 0u);
+    sw(master + kWrangleOffAiFlag, (diff < 2) ? 0u : 1u);
+    if (diff == 3) {
+        sw(master + kWrangleOffTimeLimit, 0x42340000u);  // 45.0f
+    } else if (diff == 4) {
+        sw(master + kWrangleOffTimeLimit, 0x41F00000u);  // 30.0f
+    } else {
+        sw(master + kWrangleOffTimeLimit, 0x42700000u);  // 60.0f
+    }
+
+    setu(4, kStrWrangleBound);
+    setu(5, kStrWrangleRingout);
+    call(f_00151BA0, 0x00159A20u);
+    sw(kWrangleBoundIdAddr, reg(2));
+
+    setu(4, sp);
+    setu(5, reg(2));
+    call(f_00151408, 0x00159A34u);
+    copy_xz(kWrangleBoundCenterAddr, sp);
+
+    const uint32_t val_obj3 = lwu(val_wrap + 0x20u);
+    setu(4, val_obj3);
+    setu(5, kStrWrangleRingout);
+    call_at(lwu(lwu(val_obj3) + 0x54u), 0x00159A60u);
+    if (reg(2) == 0u) {
+        sw(master + kWrangleOffRingoutId, 0u);
+    } else {
+        setu(4, kStrWrangleRingout);
+        call(f_00151BA0, 0x00159A70u);
+        sw(master + kWrangleOffRingoutId, reg(2));
+    }
+
+    setu(4, master);
+    setu(5, lwu(desc + kDescOffTrackHandle));
+    call(f_00159BA0, 0x00159A84u);
+
+    setu(4, master);
+    call(f_0015A678, 0x00159A8Cu);
+
+    setu(2, master);
+}
+
+// ----------------------------------------------------------------------------
+// 0x00166F48  BattleMaster::participantKilled(master, victim, attacker)
+// ----------------------------------------------------------------------------
+void decomp_00166F48(void) {
+    const int32_t victim = reg_s32(5);
+    const int32_t attacker = reg_s32(6);
+    {
+        Frame frame(0xA0);
+        const uint32_t master = reg(4);
+
+        const uint32_t victim_base = master + static_cast<uint32_t>(victim) * kBattlePartStride;
+        const uint32_t sim_time = lwu(kBattleSimTimeAddr);
+        sw(victim_base + kBattlePartDeadOff, 1u);
+        sw(victim_base + kBattlePartDeathTimeOff, sim_time);
+        sw(victim_base + kBattlePartDeathsOff, lwu(victim_base + kBattlePartDeathsOff) + 1u);
+
+        if (victim != attacker) {
+            push_battle_kill_msg(victim_base + kBattlePartMsgQueueOff, kBattleVictimFmtTblAddr, 2,
+                                 attacker, 0x00166FD8u, 0x00167018u);
+            if (attacker >= 0) {
+                const uint32_t attacker_base = master + static_cast<uint32_t>(attacker) * kBattlePartStride;
+                sw(attacker_base + kBattlePartKillsOff, lwu(attacker_base + kBattlePartKillsOff) + 1u);
+                push_battle_kill_msg(attacker_base + kBattlePartMsgQueueOff, kBattleKillFmtTblAddr, 3,
+                                     victim, 0x00167088u, 0x001670C4u);
+            }
+        } else {
+            push_battle_kill_msg(victim_base + kBattlePartMsgQueueOff, kBattleSuicideFmtTblAddr, 1,
+                                 -1, 0x00167110u, 0x00167154u);
+            sw(victim_base + kBattlePartPenaltiesOff, lwu(victim_base + kBattlePartPenaltiesOff) + 1u);
+        }
+
+        set(4, victim);
+        call(f_00179A08, 0x001671A4u);
+        setu(4, reg(2));
+        call(f_0018A968, 0x001671ACu);
+    }
+
+    set(4, victim);
+    set(5, attacker);
+    set(6, 2);
+    f_00201368();
+}
+
+// ----------------------------------------------------------------------------
+// 0x001675C0  BattleMaster::respawn(master, slot)
+// ----------------------------------------------------------------------------
+void decomp_001675C0(void) {
+    const int32_t slot = reg_s32(5);
+    {
+        Frame frame(0x50);
+        const uint32_t master = reg(4);
+
+        sw(master + static_cast<uint32_t>(slot) * kBattlePartStride + kBattlePartDeadOff, 0u);
+
+        set(4, slot);
+        call(f_00179A08, 0x001675F8u);
+        const uint32_t car = reg(2);
+
+        const uint32_t ctrl = lwu(car + 0x260u);
+        const uint32_t ctrl_vt = lwu(ctrl);
+        setu(4, ctrl);
+        call_at(lwu(ctrl_vt + 0x38u), 0x00167610u);
+
+        setu(4, car);
+        call(f_00189F50, 0x00167618u);
+
+        const uint32_t phys = lwu(car + 0x98u);
+        setu(4, master);
+        set(5, slot);
+        call(f_001673B8, 0x00167628u);
+        const uint32_t pose_ptr = reg(2);
+
+        setu(4, car);
+        setu(5, pose_ptr);
+        call_at(lwu(phys + 0x50u), 0x00167638u);
+    }
+
+    set(4, slot);
+    f_00201848();
+}
+
+}  // namespace
+
+extern "C" {
+
+void f_00147920(void) { diff_run(0x00147920u, decomp_00147920, f_00147920_orig); }
+void f_00165D20(void) { diff_run(0x00165D20u, decomp_00165D20, f_00165D20_orig); }
+void f_0013F780(void) { diff_run(0x0013F780u, decomp_0013F780, f_0013F780_orig); }
+void f_0014B1F0(void) { diff_run(0x0014B1F0u, decomp_0014B1F0, f_0014B1F0_orig); }
+void f_001645B0(void) { diff_run(0x001645B0u, decomp_001645B0, f_001645B0_orig); }
+void f_001597E8(void) { diff_run(0x001597E8u, decomp_001597E8, f_001597E8_orig); }
+void f_00166F48(void) { diff_run(0x00166F48u, decomp_00166F48, f_00166F48_orig); }
+void f_001675C0(void) { diff_run(0x001675C0u, decomp_001675C0, f_001675C0_orig); }
+
+}  // extern "C"
