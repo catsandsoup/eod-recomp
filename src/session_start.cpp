@@ -17,6 +17,7 @@
 #include "battle_events.h"
 #include "netplay_hooks.h"
 #include "netplay_impact_fixture.h"
+#include "decomp_hud_audio_cam.h"
 
 #include "core/config.h"
 #include "core/cpu.h"
@@ -1100,7 +1101,7 @@ extern "C" void f_00270C10(void) {
             return;
         }
         netplay_hooks::main_selection_active = true;
-        f_00270C10_orig();
+        eod_menu_00270C10();
         netplay_hooks::main_selection_active = false;
         // The main dispatcher maps result 16 to Arcade, 15 to Career.
         if (P.armed && P.net) ret_s32(16);
@@ -1156,7 +1157,7 @@ extern "C" void f_00270C10(void) {
         if (caller == 0x003861B4 || caller == 0x00383C94) { log("career: note %08x closed", caller); ret_s32(-2); return; }
         if (caller == 0x0036AB8C) { P.career_driving = true; log("career: hub answered Drive Around (4)"); ret_s32(4); return; }
     }
-    arcade_mod_badges_run_menu(caller, f_00270C10_orig);
+    arcade_mod_badges_run_menu(caller, eod_menu_00270C10);
     // Developer (EOD_MENU_RUN_TRACE=1): every native menu screen's caller and the answer it returned, the map
     // a direct start needs to answer a screen without showing it.
     static const bool trace = std::getenv("EOD_MENU_RUN_TRACE") != nullptr;

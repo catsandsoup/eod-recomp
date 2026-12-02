@@ -14,10 +14,10 @@
 #include "core/log.h"
 #include "funcs.h"
 #include "career_upgrades.h"
+#include "decomp_hud_audio_cam.h"
 #include "platform/platform.h"
 
 extern "C" {
-void f_001C31A0_orig(void);
 void f_001D2DC8_orig(void);
 }
 
@@ -329,7 +329,7 @@ bool showroom_populate_garage_lot() {
 extern "C" void f_001C31A0(void) {
     const uint32_t camera_ctx_addr = arg_u32(0);
     const uint32_t director_addr = arg_u32(1);
-    f_001C31A0_orig();
+    eod_cam_001C31A0();
     showroom_inject_camera_orbit(camera_ctx_addr, director_addr);
 }
 

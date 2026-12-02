@@ -7,8 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-extern "C" void f_00119888_orig();
-extern "C" void f_00119F40_orig();
+#include "decomp_hud_audio_cam.h"
 extern "C" void f_0011DC30_orig();
 int eod_presentation_aspect();
 namespace {
@@ -63,8 +62,8 @@ void edge_rows(bool right,void (*original)()) {
     if(change) ee_w32(address,saved); // host locals survive native register changes
 }
 }
-extern "C" void f_00119888() {edge_rows(false,f_00119888_orig);}
-extern "C" void f_00119F40() {edge_rows(true,f_00119F40_orig);}
+extern "C" void f_00119888() {edge_rows(false,eod_hud_00119888);}
+extern "C" void f_00119F40() {edge_rows(true,eod_hud_00119F40);}
 
 // 00128090 draws the skull indicator and its "x%d" count separately from
 // the speed rows. It obtains the right edge at this call before placing both.
