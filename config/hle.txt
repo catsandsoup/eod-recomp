@@ -81,17 +81,17 @@
 001252C0 wrap     # Battle (4 AI)/(8 AI) contest display names; native names otherwise
 0010AFA0 wrap     # event-type name: Battle (4 AI)/(8 AI) only for an added contest in $v0/$s2
 001515B8 wrap     # Battle external table for tracks without c_battle (Welch); native otherwise
-001671E8 wrap     # Battle SELECT respawn: the host validates the native delay and chooses the spawn
-00167A88 wrap     # Battle spawn table construction from a mounted creator map
-001673B8 wrap     # Battle respawn pose lookup in the mounted map
-00167C70 wrap     # Battle initial placement: offset cars beyond the native respawn count
+001671E8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle SELECT respawn: host validates native 2s delay and chooses spawn
+00167A88 wrap     # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
+001673B8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map
+00167C70 wrap     # decomp_battle_ai.cpp (diff_run) + Battle initial placement: offset cars beyond native respawn count
 00119428 wrap     # Battle with AI: kill messages name a slot from its description record, not the 4 profile names
 00166B50 wrap     # Battle kill-message draw: marks the window where 0x119428 resolves a car name
 0012AEF0 wrap     # Battle (N AI): note the contest whose description is resolved next
 001116E0 wrap     # Battle (N AI) only: AI drivers/vehicles from every class; native records otherwise
 00165E10 wrap     # DetentionMasterSetupRole as readable C++ (src/decomp_online_sim.cpp; EOD_DIFF); sets DetentionMaster's online bus role before participant setup
 0020FD48 wrap     # optional Battle bots: create weapons through native scene factory
-001A2D20 wrap     # optional Battle bots: input after native AICar update
+001A2D20 wrap     # decomp_battle_ai.cpp (diff_run) + optional Battle bots: input after native AICar update
 
 0034CEF0 wrap     # optional Cup source fast wheel geometry; exact native fallback
 00220788 wrap     # bounded opt-in Cup actual slow/fast selection trace
@@ -126,7 +126,7 @@
 # Developer: EOD_CAREER_EVE=<n> enters Eve n of the loaded Career directly.
 002D58E8 wrap     # Career free-roam run (developer EOD_CAREER_EVE skips it once)
 0020D220 wrap     # MRAnim create (developer EOD_HEAP_CHECK logs its bone count against the fixed 0x740 block)
-00167D58 wrap     # Battle update (developer EOD_BATTLE_END_AFTER forces a winner)
+00167D58 wrap     # decomp_battle_ai.cpp (diff_run) + Battle update (developer EOD_BATTLE_END_AFTER forces a winner)
 
 # Career unlocks (src/hle_career.cpp, docs/CAREER_UNLOCKS.md): each does nothing unless its [Cheats] setting is on
 002E35F0 wrap     # dealer stock: AutoShopSetAvailable(out[5], mincap); AllCars pages through every car

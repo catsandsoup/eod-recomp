@@ -43,6 +43,7 @@
 #include <random>
 #include <sstream>
 
+#include "decomp_battle_ai.h"
 extern "C" void f_001671E8_orig(void); // BattleMaster::requestRespawn
 extern "C" void f_001675C0(void);      // BattleMaster::respawn
 extern "C" void f_00166F48(void); // BattleMaster::participantKilled(victim, attacker)
@@ -3740,7 +3741,7 @@ bool Session::battle_respawn(uint32_t master, uint32_t slot) {
     if (peer != d.peers.end() && peer->second.alive && peer->second.waiting_event != d.event_id &&
         peer->second.battle_respawn_requested != ee_r32(record + 0x10)) return true;
 
-    f_001671E8_orig(); // native checks its two-second delay, then restores controls, panels and body
+    eod_battle_001671E8(); // native checks its two-second delay, then restores controls, panels and body
     if (!ee_r32(record + 4)) {
         auto &life = d.battle.seats[slot];
         if (netplay_car::read(netplay_car::car_of_slot(slot), life.spawn)) {
@@ -3767,7 +3768,7 @@ bool Session::battle_respawn(uint32_t master, uint32_t slot) {
 }
 
 extern "C" void f_001671E8(void) {
-    if (!session().battle_respawn(g_ee.r[4].uw[0], g_ee.r[5].uw[0])) f_001671E8_orig();
+    if (!session().battle_respawn(g_ee.r[4].uw[0], g_ee.r[5].uw[0])) eod_battle_001671E8();
 }
 
 void Session::battle_frame(uint64_t now) {

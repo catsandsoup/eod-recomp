@@ -1,6 +1,7 @@
 // Native Battle participant and weapon construction bridges. These hooks run
 // during session creation; they do not advance physics, weapons or the clock.
 #include "battle_bots.h"
+#include "decomp_battle_ai.h"
 #include "vfs/custom_map.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
@@ -275,7 +276,7 @@ void write_map_pose(uint32_t out, const eod::vfs::MapSpawn &spawn) {
 // fixed-size guest records. Map spawns live in the host-side, immutable mount.
 extern "C" void f_00167A88(void) {
     auto map = eod::vfs::active_map();
-    if (!map || !map->replace_retail_spawns) { f_00167A88_orig(); return; }
+    if (!map || !map->replace_retail_spawns) { eod_battle_00167A88(); return; }
     uint32_t master = arg_u32(0);
     ee_w32(master + battle_layout::kRespawnCount, 0);
     ee_w32(master + battle_layout::kSpawnIndex, 0);
@@ -283,7 +284,7 @@ extern "C" void f_00167A88(void) {
 
 extern "C" void f_001673B8(void) {
     auto map = eod::vfs::active_map();
-    if (!map || !map->replace_retail_spawns) { f_001673B8_orig(); return; }
+    if (!map || !map->replace_retail_spawns) { eod_battle_001673B8(); return; }
     const auto &poses = map->battle_respawns.empty() ? map->grid_starts : map->battle_respawns;
     uint32_t master = arg_u32(0);
     uint32_t sequence = ee_r32(master + battle_layout::kSpawnIndex);
@@ -310,7 +311,7 @@ extern "C" void f_00167C70(void) {
         g_ee.r[2].ud[0] = 1;
         return;
     }
-    f_00167C70_orig();
+    eod_battle_00167C70();
     if (!ram_object(master, battle_layout::kMasterSize) || ee_r32(master) != battle_layout::kMasterVtable ||
         !ram_object(out, 0x48)) return;
     auto f = [](uint32_t a) { const uint32_t u = ee_r32(a); float v; std::memcpy(&v, &u, 4); return v; };

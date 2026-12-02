@@ -4,6 +4,7 @@
 // Supply its missing input policy after the native AICar update, not
 // at vblank. NullDriver does not join the native driver update list. Native cars retain physics, damage, recovery and weapon ownership.
 #include "battle_driver.h"
+#include "decomp_battle_ai.h"
 #include "battle_bots.h"
 #include "netplay_puppet.h"
 #include "chicken_weapon.h"
@@ -460,7 +461,7 @@ void pie_update_player(uint32_t car) {
 extern "C" void f_001A2D20(){
     uint32_t updated_car=g_ee.r[4].uw[0];
     if(netplay_car::is_puppet(updated_car)) return;  // remote player's car: state comes from the network
-    f_001A2D20_orig();
+    eod_battle_001A2D20();
     if(!valid(updated_car,0x1C34)) return;
     sync_opt_terrain_mask();
     if(ee_r32(0x3CF19C)!=0x18000224) return;

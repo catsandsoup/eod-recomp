@@ -325,6 +325,9 @@ extern "C" void f_00167C70_orig() {
     ee_w32(out + 0x44, 2);
     std::memset(&g_ee, 0x3C, sizeof(g_ee)); g_ee.r[2].ud[0] = 1; g_ee.r[16].ud[0] = 77;
 }
+extern "C" void eod_battle_00167A88(void) { f_00167A88_orig(); }
+extern "C" void eod_battle_001673B8(void) { f_001673B8_orig(); }
+extern "C" void eod_battle_00167C70(void) { f_00167C70_orig(); }
 extern "C" void f_001D8F58() {
     ++grounding; groundOut = arg_u32(0);
     groundX = getf(arg_u32(1)); groundZ = getf(arg_u32(1) + 4);
