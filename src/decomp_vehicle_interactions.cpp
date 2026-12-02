@@ -1054,19 +1054,4 @@ void scale_knockback_impulse(uint32_t car, float impulse_xyz[3]) {
     impulse_xyz[2] *= t.knockback_scale;
 }
 
-struct TractionBaseline {
-    uint32_t tuning_ptr = 0u;
-    float base_grip[4] = {};
-    bool valid = false;
-};
-
-struct DamageBaseline {
-    uint32_t car_ptr = 0u;
-    float base_mult = 0.0f;
-    bool valid = false;
-};
-
-std::array<TractionBaseline, vehicle_interactions::kMaxSlots> g_grip_baselines{};
-std::array<DamageBaseline, vehicle_interactions::kMaxSlots> g_dmg_baselines{};
-
 }  // namespace vehicle_interactions
