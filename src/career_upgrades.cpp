@@ -14,6 +14,7 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "decomp_career_garage.h"
 #include "funcs.h"
 #include "hle_nascar_class.h"
 #include "platform/platform.h"
@@ -24,14 +25,9 @@ void f_002E2708_orig(void);
 void f_002E1870_orig(void);
 void f_002E1960_orig(void);
 void f_002E18E0_orig(void);
-void f_002E1BC0_orig(void);
-void f_002E1BB0_orig(void);
-void f_002E1380_orig(void);
 void f_002E4280_orig(void);
 void f_002E3BC8_orig(void);
 void f_002E3E70_orig(void);
-void f_002DFDF8_orig(void);
-void f_002DED18_orig(void);
 void f_00370AA8_orig(void);
 }
 
@@ -664,7 +660,7 @@ extern "C" void f_002DFDF8(void) {
         g_ee.r[2].sd[0] = (int64_t)(int32_t)0xFFFFFFFF;
         return;
     }
-    f_002DFDF8_orig();
+    decomp_career_part_compat_mask();
 }
 
 // f_002DED18: AutoShop Part Purchase & Validation
@@ -677,7 +673,7 @@ extern "C" void f_002DED18(void) {
         g_ee.r[2].sd[0] = (int64_t)result;
         return;
     }
-    f_002DED18_orig();
+    decomp_career_validate_part_purchase();
 }
 
 // f_002E1BB0: CareerGetGarageCarCount
@@ -687,7 +683,7 @@ extern "C" void f_002E1BB0(void) {
         g_ee.r[2].sd[0] = (int64_t)(int32_t)eod::Garage_GetCarCount();
         return;
     }
-    f_002E1BB0_orig();
+    decomp_career_garage_get_count();
 }
 
 // f_002E1BC0: CareerAddCarToGarage
@@ -699,7 +695,7 @@ extern "C" void f_002E1BC0(void) {
         g_ee.r[2].sd[0] = ok ? 1 : 0;
         return;
     }
-    f_002E1BC0_orig();
+    decomp_career_garage_add_car();
 }
 
 // f_002E1380: CareerGetCarTuningBlock
@@ -716,5 +712,5 @@ extern "C" void f_002E1380(void) {
             return;
         }
     }
-    f_002E1380_orig();
+    decomp_career_garage_get_tuning();
 }
