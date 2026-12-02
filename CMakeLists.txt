@@ -564,6 +564,24 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME DecompHudAudioCam COMMAND eod_decomp_hud_audio_cam_test)
     set_tests_properties(DecompHudAudioCam PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+
+    set(EOD_MMO_ENTITY_PHYSICS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_mmo_entity_physics_test_gen)
+    set(EOD_MMO_ENTITY_PHYSICS_TEST_SOURCES
+      ${EOD_MMO_ENTITY_PHYSICS_TEST_GEN}/rec_020.c
+      ${EOD_MMO_ENTITY_PHYSICS_TEST_GEN}/rec_025.c
+      ${EOD_MMO_ENTITY_PHYSICS_TEST_GEN}/rec_026.c)
+    add_custom_command(OUTPUT ${EOD_MMO_ENTITY_PHYSICS_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 19C110,1A12D8,19C288,19A030,17B708 --out ${EOD_MMO_ENTITY_PHYSICS_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_mmo_entity_physics_test tools/tests/decomp_mmo_entity_physics_test.cpp
+      src/decomp_mmo_entity_physics.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_MMO_ENTITY_PHYSICS_TEST_SOURCES})
+    target_include_directories(eod_decomp_mmo_entity_physics_test PRIVATE runtime runtime/include src)
+    add_test(NAME DecompMmoEntityPhysics COMMAND eod_decomp_mmo_entity_physics_test)
+    set_tests_properties(DecompMmoEntityPhysics PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)

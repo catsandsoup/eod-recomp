@@ -264,3 +264,10 @@
 00227830 wrap     # ScolGetSectorDynamicMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 00217240 wrap     # QueryDynamicOverlayGround (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 00217220 wrap     # GetGlobalDynamicCollisionMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+
+# Wave 2: MMO entity physics / collider narrow-phase & rigid-body impulse callees of DynamicEntitiesPhysicsStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+0019C110 wrap     # SphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+001A12D8 wrap     # WheelSphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+0019C288 wrap     # SphereColliderCollideWith (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+0019A030 wrap     # SphereVsSphereCollide (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+0017B708 wrap     # RigidBodyApplyImpulseAtOffset (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
