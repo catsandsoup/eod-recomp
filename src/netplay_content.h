@@ -137,4 +137,230 @@ inline ContentFingerprint content_fingerprint(const std::string &disc, const std
         return {text,{},gameplay_overlay ? describe_overlay(fs::u8path(overlay)) : ContentProfile{}};
     } catch(const std::exception &e) { return {{},e.what()}; }
 }
+
+// ---------------------------------------------------------------------------
+// Wave 3 FR-LOB-1 / FR-LOB-2 / RT-3 / RT-21: version-based join & clash-safe
+// mod library helpers (zero UI/graphics/EE dependencies).
+// ---------------------------------------------------------------------------
+
+enum class ContentKind : uint8_t {
+    Map = 1,
+    Car = 2,
+    Gametype = 3,
+    Preset = 4,
+    ModPackage = 5,
+};
+
+enum class ContentOrigin : uint8_t {
+    Local = 0,
+    HostStreamed = 1,
+    DiscordImport = 2,
+};
+
+inline const char *content_kind_name(ContentKind kind) {
+    switch (kind) {
+    case ContentKind::Map: return "custom map";
+    case ContentKind::Car: return "custom car";
+    case ContentKind::Gametype: return "custom gametype";
+    case ContentKind::Preset: return "custom game preset";
+    case ContentKind::ModPackage: return "mod package";
+    default: return "custom mod";
+    }
+}
+
+inline const char *content_kind_subdir(ContentKind kind) {
+    switch (kind) {
+    case ContentKind::Map: return "maps";
+    case ContentKind::Car: return "cars";
+    case ContentKind::Gametype:
+    case ContentKind::Preset: return "gametypes";
+    case ContentKind::ModPackage: return "packages";
+    default: return "misc";
+    }
+}
+
+inline const char *content_kind_ext(ContentKind kind) {
+    switch (kind) {
+    case ContentKind::Map: return ".eodmap";
+    case ContentKind::Car: return ".car";
+    case ContentKind::Gametype:
+    case ContentKind::Preset: return ".json";
+    case ContentKind::ModPackage: return ".eodmod";
+    default: return ".bin";
+    }
+}
+
+inline const char *content_origin_tag(ContentOrigin origin) {
+    switch (origin) {
+    case ContentOrigin::HostStreamed: return "host";
+    case ContentOrigin::DiscordImport: return "discord";
+    default: return "local";
+    }
+}
+
+struct HandshakeCompat {
+    bool protocol_ok = false;
+    bool local_mods_differ = false;
+    std::string host_hash;
+    std::string guest_hash;
+};
+
+// FR-LOB-1: Matching protocol/executable versions always admit guests into the
+// lobby even when their local offline mods/ differ from the host.
+inline HandshakeCompat evaluate_join_compatibility(uint16_t host_proto, uint16_t guest_proto,
+                                                   const std::string &host_hash,
+                                                   const std::string &guest_hash) {
+    HandshakeCompat out;
+    out.protocol_ok = (host_proto == guest_proto);
+    out.host_hash = host_hash;
+    out.guest_hash = guest_hash;
+    out.local_mods_differ = (!host_hash.empty() && !guest_hash.empty() && host_hash != guest_hash);
+    return out;
+}
+
+inline bool safe_relative_filename(const std::string &name) {
+    if (name.empty() || name.size() > 128) return false;
+    if (name == "." || name == "..") return false;
+    if (name.find("..") != std::string::npos) return false;
+    for (unsigned char c : name) {
+        if (c < 0x20 || c == 0x7F || c == '/' || c == '\\' || c == ':' ||
+            c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') {
+            return false;
+        }
+    }
+    return name.front() != ' ' && name.back() != ' ' && name.back() != '.';
+}
+
+inline std::string sanitize_slug(const std::string &raw, size_t max_len = 48) {
+    std::string out;
+    out.reserve(std::min(raw.size(), max_len));
+    bool prev_sep = false;
+    for (unsigned char c : raw) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            out.push_back(static_cast<char>(c));
+            prev_sep = false;
+        } else if ((c == '-' || c == '_') && !out.empty() && !prev_sep) {
+            out.push_back(static_cast<char>(c));
+            prev_sep = true;
+        } else if (!out.empty() && !prev_sep) {
+            out.push_back('_');
+            prev_sep = true;
+        }
+        if (out.size() >= max_len) break;
+    }
+    while (!out.empty() && (out.back() == '_' || out.back() == '-')) out.pop_back();
+    if (out.empty()) return "mod";
+    std::string upper = out;
+    for (char &c : upper) if (c >= 'a' && c <= 'z') c -= 32;
+    if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL" ||
+        (upper.size() == 4 && (upper.compare(0, 3, "COM") == 0 || upper.compare(0, 3, "LPT") == 0) &&
+         upper[3] >= '1' && upper[3] <= '9')) {
+        out = "mod_" + out;
+    }
+    return out;
+}
+
+inline std::string tagged_filename(const std::string &stem, const std::string &ext,
+                                   const std::string &version, const std::string &source_tag,
+                                   const std::string &short_hash) {
+    std::string base = sanitize_slug(stem, 48);
+    std::string ver = version.empty() ? std::string() : sanitize_slug(version, 16);
+    std::string src = source_tag.empty() ? std::string() : sanitize_slug(source_tag, 16);
+    std::string h = sanitize_slug(short_hash, 8);
+    std::string result = base + "__";
+    if (!ver.empty()) result += "v" + ver + "_";
+    if (!src.empty()) result += src + "_";
+    result += h.empty() ? "streamed" : h;
+    result += ext;
+    return result;
+}
+
+struct ClashSafeTarget {
+    std::filesystem::path path;
+    bool already_present = false;
+    bool renamed_clash = false;
+    std::string stored_filename;
+};
+
+// RT-3: Never overwrite a guest's existing local mod with the same filename.
+// If an existing file already matches `expected_hash`, reuse it without rewriting.
+// Otherwise save the incoming mod alongside it tagged by version/source/hash.
+template <typename HashFileFn>
+inline bool resolve_keep_both_destination(const std::filesystem::path &library_dir,
+                                          const std::string &preferred_filename,
+                                          const std::string &expected_hash,
+                                          const std::string &version,
+                                          const std::string &source_tag,
+                                          HashFileFn &&hash_file,
+                                          ClashSafeTarget &out,
+                                          std::string &error) {
+    namespace fs = std::filesystem;
+    out = {};
+    if (!safe_relative_filename(preferred_filename) || !checksum_text(expected_hash, 64)) {
+        error = "Invalid mod filename or integrity hash.";
+        return false;
+    }
+    std::error_code ec;
+    fs::create_directories(library_dir, ec);
+    if (ec) {
+        error = "Could not access local mod library folder: " + ec.message();
+        return false;
+    }
+    const fs::path preferred_path = fs::u8path(preferred_filename);
+    const std::string ext = preferred_path.extension().u8string();
+    const std::string stem = preferred_path.stem().u8string();
+
+    // Reuse an already-cached identical file anywhere in library_dir if its SHA-256 matches.
+    for (fs::directory_iterator it(library_dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto &entry = *it;
+        if (!fs::is_regular_file(entry.symlink_status(ec))) continue;
+        if (!ext.empty() && entry.path().extension().u8string() != ext) continue;
+        std::string hash_err;
+        if (hash_file(entry.path(), hash_err) == expected_hash) {
+            out.path = entry.path();
+            out.already_present = true;
+            out.renamed_clash = false;
+            out.stored_filename = entry.path().filename().u8string();
+            return true;
+        }
+    }
+
+    const fs::path direct = library_dir / preferred_path;
+    ec.clear();
+    const auto direct_st = fs::symlink_status(direct, ec);
+    if (direct_st.type() == fs::file_type::not_found) {
+        out.path = direct;
+        out.stored_filename = preferred_filename;
+        return true;
+    }
+
+    const std::string short_hash = expected_hash.substr(0, 8);
+    std::string candidate_name = tagged_filename(stem, ext, version, source_tag, short_hash);
+    for (int attempt = 0; attempt < 64; ++attempt) {
+        const std::string name = attempt == 0
+            ? candidate_name
+            : tagged_filename(stem, ext, version, source_tag, short_hash + "_" + std::to_string(attempt + 1));
+        const fs::path candidate = library_dir / fs::u8path(name);
+        ec.clear();
+        const auto cand_st = fs::symlink_status(candidate, ec);
+        if (cand_st.type() == fs::file_type::not_found) {
+            out.path = candidate;
+            out.already_present = false;
+            out.renamed_clash = true;
+            out.stored_filename = name;
+            return true;
+        }
+        std::string hash_err;
+        if (fs::is_regular_file(cand_st) &&
+            hash_file(candidate, hash_err) == expected_hash) {
+            out.path = candidate;
+            out.already_present = true;
+            out.renamed_clash = true;
+            out.stored_filename = name;
+            return true;
+        }
+    }
+    error = "Too many conflicting versions of '" + preferred_filename + "' in local mod library.";
+    return false;
+}
 }
