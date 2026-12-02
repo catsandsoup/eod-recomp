@@ -148,12 +148,12 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-02 11:10",
+  "generated_at": "2026-12-02 11:48",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 178,
-  "done_game": 178,
+  "done_total": 185,
+  "done_game": 185,
   "symbols_count": 355,
   "hle_count": 229,
   "bands": [
@@ -163,8 +163,8 @@ const DATA = {
       "hi": "0x00130000",
       "is_sdk": false,
       "total": 1020,
-      "done": 6,
-      "in_progress": 2,
+      "done": 8,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 12,
       "raw_recomp": 1000
@@ -199,8 +199,8 @@ const DATA = {
       "hi": "0x001C0000",
       "is_sdk": false,
       "total": 1130,
-      "done": 21,
-      "in_progress": 1,
+      "done": 22,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
       "raw_recomp": 1107
@@ -211,8 +211,8 @@ const DATA = {
       "hi": "0x00200000",
       "is_sdk": false,
       "total": 575,
-      "done": 5,
-      "in_progress": 1,
+      "done": 6,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 2,
       "raw_recomp": 567
@@ -223,8 +223,8 @@ const DATA = {
       "hi": "0x00240000",
       "is_sdk": false,
       "total": 1355,
-      "done": 31,
-      "in_progress": 2,
+      "done": 33,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 9,
       "raw_recomp": 1313
@@ -235,8 +235,8 @@ const DATA = {
       "hi": "0x002E0000",
       "is_sdk": false,
       "total": 3180,
-      "done": 2,
-      "in_progress": 1,
+      "done": 3,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 8,
       "raw_recomp": 3169
@@ -407,13 +407,13 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_00119888",
       "task_id": "T9",
-      "hle_comment": "left position/lap/damage rows in each supported race viewport",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "HudDrawLeftRaceRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen left edge anchor hook",
+      "diff_calls": "4 (unit) + 115/116 (live)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00119F40",
@@ -425,13 +425,13 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_00119F40",
       "task_id": "T9",
-      "hle_comment": "right speed rows in each supported race viewport",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "HudDrawRightSpeedRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen right edge anchor hook",
+      "diff_calls": "4 (unit) + 115/116 (live)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x0011DC30",
@@ -1277,13 +1277,13 @@ const DATA = {
         "mods",
         "physics"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_00186DC8",
       "task_id": "T9",
-      "hle_comment": "dynamic NASCAR track-class .gar transmission & shift-table builder (src/hle_nascar_audio.cpp)",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "CarBuildTransmission as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); dynamic NASCAR track-class .gar transmission hook (src/hle_nascar_audio.cpp)",
+      "diff_calls": "40 (3 unit + 37 live)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00189648",
@@ -1692,13 +1692,13 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_001C31A0",
       "task_id": "T9",
-      "hle_comment": "CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "CameraDirectorUpdate as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); 360 orbit & turntable showroom/garage hook (src/hle_showroom.cpp)",
+      "diff_calls": "969 (4 unit + 965 live)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001D2DC8",
@@ -2525,13 +2525,13 @@ const DATA = {
         "audio",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_0023C400",
       "task_id": "T9",
-      "hle_comment": "native NASCAR ESFX engine audio loader (src/hle_nascar_audio.cpp); retail *.val passthrough",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "CarAudioLoadVal as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX engine audio loader hook (src/hle_nascar_audio.cpp)",
+      "diff_calls": "39 (2 unit + 37 live)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x0023C8D0",
@@ -2543,13 +2543,13 @@ const DATA = {
         "audio",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_0023C8D0",
       "task_id": "T9",
-      "hle_comment": "native NASCAR ESFX per-frame engine mixer (src/hle_nascar_audio.cpp); retail passthrough",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "CarAudioMixFrame as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX per-frame engine mixer hook (src/hle_nascar_audio.cpp)",
+      "diff_calls": "35748 (1437 checked)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00270C10",
@@ -2561,13 +2561,13 @@ const DATA = {
         "online",
         "ui"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_hud_audio_cam.cpp",
+      "cpp_fn": "decomp_00270C10",
       "task_id": "T9",
-      "hle_comment": "MenuRun: the Arcade 'single / multi' prompt is auto-answered (single) for online events",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "MenuRun as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); Arcade 'single / multi' auto-answer, FastBoot & mod badge hooks (src/session_start.cpp)",
+      "diff_calls": "2 (unit) + e2e verified",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x002A1298",
@@ -5672,10 +5672,10 @@ const DATA = {
         "ui",
         "audio"
       ],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Swarm worker @t9-hud-audio-cam active in D:\\eod-worktrees\\t9-hud-audio-cam (branch decomp/t9-hud-audio-cam): widescreen HUD rows, MenuRun modal engine, showroom 360 orbit camera, and NASCAR audio/transmission hooks.",
-      "done_count": 0,
+      "status": "done",
+      "commit": "1ed0eb5 (merged to main @ dca9b7b)",
+      "notes": "Completed & merged on main (11/11 Wave 1 complete): CTest 7/7 PASS (DecompHudAudioCam 0 mismatches across all 7 functions against real rec_004/022/032/052/061.c; HUDEdges, HUDEdgesDisabled, HUDEdgesTrace, ShowroomCamera 8/8, NascarAudioGear, session_start_parser PASS); live run_diff_suite.py 0 mismatches & 0 heap errors (0x186DC8: 37/37, 0x23C400: 37/37, 0x1C31A0: 965/965, 0x23C8D0: 35743 calls / 1432 checked; MenuRun live e2e exit 0; HudDrawLeft/Right 115/116 live + 4/4 isolated bit-exact).",
+      "done_count": 7,
       "total_count": 7,
       "functions": [
         {
@@ -5686,8 +5686,10 @@ const DATA = {
             "mods",
             "ui"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "4 (unit) + 115/116 (live)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x00119F40",
@@ -5697,8 +5699,10 @@ const DATA = {
             "mods",
             "ui"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "4 (unit) + 115/116 (live)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x00270C10",
@@ -5708,8 +5712,10 @@ const DATA = {
             "online",
             "ui"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "2 (unit) + e2e verified",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x001C31A0",
@@ -5719,8 +5725,10 @@ const DATA = {
             "mods",
             "ui"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "969 (4 unit + 965 live)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x0023C400",
@@ -5730,8 +5738,10 @@ const DATA = {
             "mods",
             "audio"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "39 (2 unit + 37 live)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x0023C8D0",
@@ -5741,8 +5751,10 @@ const DATA = {
             "mods",
             "audio"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "35748 (1437 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         },
         {
           "addr": "0x00186DC8",
@@ -5753,8 +5765,10 @@ const DATA = {
             "audio",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "40 (3 unit + 37 live)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_hud_audio_cam.cpp"
         }
       ]
     },

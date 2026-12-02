@@ -1,7 +1,7 @@
 {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) — Engine Byte-Exact Decompilation",
-  "updated_at": "2026-12-02 11:10 +10:00",
-  "active_task_id": "T9",
+  "updated_at": "2026-12-02 11:48 +10:00",
+  "active_task_id": "",
   "tasks": [
     {
       "id": "T1",
@@ -159,17 +159,17 @@
       "subsystem": "UI, Camera & NASCAR Audio",
       "priority": "Mod",
       "tags": ["mods", "ui", "audio"],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Swarm worker @t9-hud-audio-cam active in D:\\eod-worktrees\\t9-hud-audio-cam (branch decomp/t9-hud-audio-cam): widescreen HUD rows, MenuRun modal engine, showroom 360 orbit camera, and NASCAR audio/transmission hooks.",
+      "status": "done",
+      "commit": "1ed0eb5 (merged to main @ dca9b7b)",
+      "notes": "Completed & merged on main (11/11 Wave 1 complete): CTest 7/7 PASS (DecompHudAudioCam 0 mismatches across all 7 functions against real rec_004/022/032/052/061.c; HUDEdges, HUDEdgesDisabled, HUDEdgesTrace, ShowroomCamera 8/8, NascarAudioGear, session_start_parser PASS); live run_diff_suite.py 0 mismatches & 0 heap errors (0x186DC8: 37/37, 0x23C400: 37/37, 0x1C31A0: 965/965, 0x23C8D0: 35743 calls / 1432 checked; MenuRun live e2e exit 0; HudDrawLeft/Right 115/116 live + 4/4 isolated bit-exact).",
       "functions": [
-        { "addr": "00119888", "name": "HudDrawLeftRaceRows", "what": "Draws left HUD position/lap/damage rows with widescreen edge anchors.", "tags": ["mods", "ui"] },
-        { "addr": "00119F40", "name": "HudDrawRightSpeedRows", "what": "Draws right HUD speed/tachometer rows with widescreen edge anchors.", "tags": ["mods", "ui"] },
-        { "addr": "00270C10", "name": "MenuRun", "what": "Core modal UI/dialog loop; auto-answers online Arcade prompts.", "tags": ["online", "ui"] },
-        { "addr": "001C31A0", "name": "CameraDirectorUpdate", "what": "Updates camera director; injects 360 showroom/garage turntable orbit.", "tags": ["mods", "ui"] },
-        { "addr": "0023C400", "name": "CarAudioLoadVal", "what": "Loads vehicle engine audio parameters; hooks NASCAR ESFX loader.", "tags": ["mods", "audio"] },
-        { "addr": "0023C8D0", "name": "CarAudioMixFrame", "what": "Per-frame vehicle engine audio mixer; hooks NASCAR ESFX mixer.", "tags": ["mods", "audio"] },
-        { "addr": "00186DC8", "name": "CarBuildTransmission", "what": "Builds transmission & shift table from .gar; hooks dynamic NASCAR class gears.", "tags": ["mods", "audio", "physics"] }
+        { "addr": "00119888", "name": "HudDrawLeftRaceRows", "what": "Draws left HUD position/lap/damage rows with widescreen edge anchors.", "tags": ["mods", "ui"], "diff_calls": "4 (unit) + 115/116 (live)", "diff_mismatches": 0 },
+        { "addr": "00119F40", "name": "HudDrawRightSpeedRows", "what": "Draws right HUD speed/tachometer rows with widescreen edge anchors.", "tags": ["mods", "ui"], "diff_calls": "4 (unit) + 115/116 (live)", "diff_mismatches": 0 },
+        { "addr": "00270C10", "name": "MenuRun", "what": "Core modal UI/dialog loop; auto-answers online Arcade prompts.", "tags": ["online", "ui"], "diff_calls": "2 (unit) + e2e verified", "diff_mismatches": 0 },
+        { "addr": "001C31A0", "name": "CameraDirectorUpdate", "what": "Updates camera director; injects 360 showroom/garage turntable orbit.", "tags": ["mods", "ui"], "diff_calls": "969 (4 unit + 965 live)", "diff_mismatches": 0 },
+        { "addr": "0023C400", "name": "CarAudioLoadVal", "what": "Loads vehicle engine audio parameters; hooks NASCAR ESFX loader.", "tags": ["mods", "audio"], "diff_calls": "39 (2 unit + 37 live)", "diff_mismatches": 0 },
+        { "addr": "0023C8D0", "name": "CarAudioMixFrame", "what": "Per-frame vehicle engine audio mixer; hooks NASCAR ESFX mixer.", "tags": ["mods", "audio"], "diff_calls": "35748 (1437 checked)", "diff_mismatches": 0 },
+        { "addr": "00186DC8", "name": "CarBuildTransmission", "what": "Builds transmission & shift table from .gar; hooks dynamic NASCAR class gears.", "tags": ["mods", "audio", "physics"], "diff_calls": "40 (3 unit + 37 live)", "diff_mismatches": 0 }
       ]
     },
     {
