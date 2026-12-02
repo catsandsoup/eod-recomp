@@ -630,6 +630,26 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME DecompAsymmetricEvents COMMAND eod_decomp_asymmetric_events_test)
     set_tests_properties(DecompAsymmetricEvents PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+
+    set(EOD_VEHICLE_INTERACTIONS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_vehicle_interactions_test_gen)
+    set(EOD_VEHICLE_INTERACTIONS_TEST_SOURCES
+      ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_022.c
+      ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_023.c
+      ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_036.c
+      ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_043.c
+      ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_081.c)
+    add_custom_command(OUTPUT ${EOD_VEHICLE_INTERACTIONS_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 189D08,18C148,18C6B8,18D878,18DA38,1DA468,202DA8,2E8D20 --out ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_vehicle_interactions_test tools/tests/decomp_vehicle_interactions_test.cpp
+      src/decomp_vehicle_interactions.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_VEHICLE_INTERACTIONS_TEST_SOURCES})
+    target_include_directories(eod_decomp_vehicle_interactions_test PRIVATE runtime runtime/include src)
+    add_test(NAME DecompVehicleInteractions COMMAND eod_decomp_vehicle_interactions_test)
+    set_tests_properties(DecompVehicleInteractions PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)
