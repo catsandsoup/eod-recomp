@@ -1,6 +1,7 @@
 // Native Battle participant and weapon construction bridges. These hooks run
 // during session creation; they do not advance physics, weapons or the clock.
 #include "battle_bots.h"
+#include "decomp_battle_roster.h"
 #include "vfs/custom_map.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
@@ -24,15 +25,10 @@
 #include <cstring>
 
 extern "C" {
-void f_0012C158_orig(void);
-void f_0020FD48_orig(void);
 void f_00167C70_orig(void);
 void f_00167A88_orig(void);
 void f_001673B8_orig(void);
 void f_0012AEF0_orig(void);
-void f_001116E0_orig(void);
-void f_00119428_orig(void);
-void f_00166B50_orig(void);
 void f_001D8F58(void);
 void f_0017DE78(void);
 void f_00227EE8(void);
@@ -105,7 +101,7 @@ extern "C" void f_0012C158(void) {
     const uint32_t ai = battle ? battle_events_ai_for_contest(contest) : 0;
     const bool fill = !ai && battle && g_config.battle_bots;
     const int override_ai = session_ai_override();
-    f_0012C158_orig();
+    eod_battle_0012C158();
     const uint32_t orig_count = g_ee.r[2].uw[0];
     // Explicit EOD_DIRECT_START ai=<0..15> override: works on Battle AND any Race/Derby/Gauntlet
     // template so "Force Free Roam" (ai=0) spawns only the player car on that exact map variation,
@@ -141,7 +137,7 @@ extern "C" void f_0020FD48(void) {
     ai_slots = 0;
     battle_description = description;
     battle_driver_reset();
-    f_0020FD48_orig();
+    eod_battle_0020FD48();
     if (!ram_object(description, 0x9A8)) return;
     const bool battle = ee_r32(description + 0x9A4) == kBattle;
     const uint32_t count = ee_r32(description + 0x98C);
@@ -216,7 +212,7 @@ extern "C" void f_0020FD48(void) {
 // native driver names the races show). Everything else keeps the native lookup.
 extern "C" void f_00166B50(void) {
     drawing_message = true;
-    f_00166B50_orig();
+    eod_battle_00166B50();
     drawing_message = false;
 }
 
@@ -237,7 +233,7 @@ extern "C" void f_00119428(void) {
             return;
         }
     }
-    f_00119428_orig();
+    eod_battle_00119428();
 }
 
 namespace {
@@ -460,6 +456,6 @@ extern "C" void f_001116E0(void) {
         }
     }
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_pre(description);
-    f_001116E0_orig();
+    eod_battle_001116E0();
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_post(description);
 }
