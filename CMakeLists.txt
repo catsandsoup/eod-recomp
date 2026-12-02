@@ -1069,6 +1069,21 @@ if(BUILD_TESTING)
   add_executable(netplay_online_test tests/netplay_online_test.cpp)
   target_include_directories(netplay_online_test PRIVATE src)
   add_test(NAME netplay_online_codec COMMAND netplay_online_test)
+
+  # Cross-platform headless server core (zero Vulkan/D3D11/SDL/ImGui/audio dependencies).
+  add_library(eod_headless_server_core STATIC
+    src/netplay_car.cpp
+    src/netplay_relay.cpp)
+  target_include_directories(eod_headless_server_core PUBLIC src runtime runtime/include)
+  find_package(Threads REQUIRED)
+  target_link_libraries(eod_headless_server_core PUBLIC Threads::Threads)
+  if(WIN32)
+    target_link_libraries(eod_headless_server_core PUBLIC ws2_32)
+  endif()
+  add_executable(netplay_server_core_test tests/netplay_server_core_test.cpp)
+  target_link_libraries(netplay_server_core_test PRIVATE eod_headless_server_core)
+  add_test(NAME netplay_server_core COMMAND netplay_server_core_test)
+  set_tests_properties(netplay_server_core PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   add_executable(remaster_engine_test
     tests/remaster_engine_test.cpp
     runtime/remaster/ee_texture_decoder.cpp
