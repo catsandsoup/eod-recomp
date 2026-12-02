@@ -148,14 +148,14 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-02 16:11",
+  "generated_at": "2026-12-03 09:25",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 197,
-  "done_game": 197,
+  "done_total": 205,
+  "done_game": 205,
   "symbols_count": 355,
-  "hle_count": 241,
+  "hle_count": 249,
   "bands": [
     {
       "label": "0x100k\u201312F \u00b7 Core Loop, Events, HUD, Memory Allocator",
@@ -175,11 +175,11 @@ const DATA = {
       "hi": "0x00160000",
       "is_sdk": false,
       "total": 1125,
-      "done": 0,
+      "done": 4,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1124
+      "raw_recomp": 1120
     },
     {
       "label": "0x160k\u201317F \u00b7 Battle, Race Lifecycle, Chicken Weapons, Contact",
@@ -187,11 +187,11 @@ const DATA = {
       "hi": "0x00180000",
       "is_sdk": false,
       "total": 812,
-      "done": 33,
+      "done": 37,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 4,
-      "raw_recomp": 775
+      "raw_recomp": 771
     },
     {
       "label": "0x180k\u20131BF \u00b7 Vehicle Physics, Damage, Turbo, AI, Recovery",
@@ -642,6 +642,57 @@ const DATA = {
       "diff_mismatches": ""
     },
     {
+      "addr": "0x0013F780",
+      "hex": "0013F780",
+      "name": "decomp_0013F780",
+      "what": "KillDerbyMaster::KillDerbyMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_0013F780",
+      "task_id": "BASE",
+      "hle_comment": "KillDerbyMaster::KillDerbyMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00147920",
+      "hex": "00147920",
+      "name": "decomp_00147920",
+      "what": "GauntletMaster::GauntletMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_00147920",
+      "task_id": "BASE",
+      "hle_comment": "GauntletMaster::GauntletMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0014B1F0",
+      "hex": "0014B1F0",
+      "name": "decomp_0014B1F0",
+      "what": "SoccerMaster::SoccerMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_0014B1F0",
+      "task_id": "BASE",
+      "hle_comment": "SoccerMaster::SoccerMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001515B8",
       "hex": "001515B8",
       "name": "TrackLookupBattleSection",
@@ -658,6 +709,57 @@ const DATA = {
       "hle_comment": "Battle external table for tracks without c_battle (Welch); native otherwise",
       "diff_calls": "",
       "diff_mismatches": ""
+    },
+    {
+      "addr": "0x001597E8",
+      "hex": "001597E8",
+      "name": "decomp_001597E8",
+      "what": "WrangleMaster::WrangleMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_001597E8",
+      "task_id": "BASE",
+      "hle_comment": "WrangleMaster::WrangleMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001645B0",
+      "hex": "001645B0",
+      "name": "decomp_001645B0",
+      "what": "CaptureMaster::CaptureMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_001645B0",
+      "task_id": "BASE",
+      "hle_comment": "CaptureMaster::CaptureMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00165D20",
+      "hex": "00165D20",
+      "name": "decomp_00165D20",
+      "what": "DetentionMaster::DetentionMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_00165D20",
+      "task_id": "BASE",
+      "hle_comment": "DetentionMaster::DetentionMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00165E10",
@@ -695,6 +797,23 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00166F48",
+      "hex": "00166F48",
+      "name": "decomp_00166F48",
+      "what": "BattleMaster::participantKilled (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_00166F48",
+      "task_id": "BASE",
+      "hle_comment": "BattleMaster::participantKilled (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001671E8",
       "hex": "001671E8",
       "name": "BattleSelectRespawn",
@@ -728,6 +847,23 @@ const DATA = {
       "task_id": "T6",
       "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map",
       "diff_calls": "0 (static verified)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001675C0",
+      "hex": "001675C0",
+      "name": "BattleRespawnCar",
+      "what": "BattleMaster::respawn (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_asymmetric_events.cpp",
+      "cpp_fn": "decomp_001675C0",
+      "task_id": "BASE",
+      "hle_comment": "BattleMaster::respawn (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
