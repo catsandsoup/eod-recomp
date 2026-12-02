@@ -678,26 +678,66 @@ static HWAVEIN g_wave_in = nullptr;
 static WAVEHDR g_in_hdr[4] = {};
 static std::vector<int16_t> g_in_buf[4];
 static int g_in_next = 0;
+static int g_in_target_rate = 48000;
+static int g_in_dev_rate = 48000;
+static int g_in_dev_channels = 1;
+static std::vector<int16_t> g_in_resample_fifo;
 
+// Universal Windows USB microphone opener:
+// Many USB microphones (Blue Yeti, HyperX, audio interfaces, headsets) reject
+// 48kHz mono PCM on legacy waveIn with WAVERR_BADFORMAT. Negotiate across
+// (48kHz/44.1kHz/24kHz/16kHz) x (mono/stereo) on WAVE_MAPPER and explicit
+// capture devices, then downmix + resample cleanly to target sample_rate.
 bool platform_mic_open(int sample_rate) {
     if (g_cfg.headless) return false;
     if (g_wave_in) return true;
-    WAVEFORMATEX wf = {};
-    wf.wFormatTag = WAVE_FORMAT_PCM;
-    wf.nChannels = 1;
-    wf.nSamplesPerSec = (DWORD)sample_rate;
-    wf.wBitsPerSample = 16;
-    wf.nBlockAlign = 2;
-    wf.nAvgBytesPerSec = wf.nSamplesPerSec * 2;
-    if (waveInOpen(&g_wave_in, WAVE_MAPPER, &wf, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
-        g_wave_in = nullptr;
-        return false;
+    g_in_target_rate = sample_rate > 0 ? sample_rate : 48000;
+    g_in_resample_fifo.clear();
+
+    struct MicFmt { int rate; int ch; };
+    const MicFmt formats[] = {
+        {g_in_target_rate, 1}, {g_in_target_rate, 2},
+        {48000, 1}, {48000, 2},
+        {44100, 1}, {44100, 2},
+        {24000, 1}, {24000, 2},
+        {16000, 1}, {16000, 2},
+    };
+
+    const UINT num_devs = waveInGetNumDevs();
+    std::vector<UINT> dev_ids;
+    dev_ids.push_back(WAVE_MAPPER);
+    for (UINT d = 0; d < num_devs; ++d) dev_ids.push_back(d);
+
+    bool opened = false;
+    for (UINT dev_id : dev_ids) {
+        for (const MicFmt &fmt : formats) {
+            WAVEFORMATEX wf = {};
+            wf.wFormatTag = WAVE_FORMAT_PCM;
+            wf.nChannels = (WORD)fmt.ch;
+            wf.nSamplesPerSec = (DWORD)fmt.rate;
+            wf.wBitsPerSample = 16;
+            wf.nBlockAlign = (WORD)(fmt.ch * 2);
+            wf.nAvgBytesPerSec = wf.nSamplesPerSec * wf.nBlockAlign;
+            if (waveInOpen(&g_wave_in, dev_id, &wf, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR) {
+                g_in_dev_rate = fmt.rate;
+                g_in_dev_channels = fmt.ch;
+                opened = true;
+                break;
+            }
+            g_wave_in = nullptr;
+        }
+        if (opened) break;
     }
+    if (!opened || !g_wave_in) return false;
+
+    // 20ms per buffer at the negotiated device rate.
+    const int frames_per_buf = std::max(320, g_in_dev_rate / 50);
+    const size_t samples_per_buf = (size_t)frames_per_buf * (size_t)g_in_dev_channels;
     for (int i = 0; i < 4; i++) {
-        g_in_buf[i].assign(960, 0);
+        g_in_buf[i].assign(samples_per_buf, 0);
         memset(&g_in_hdr[i], 0, sizeof(WAVEHDR));
         g_in_hdr[i].lpData = (LPSTR)g_in_buf[i].data();
-        g_in_hdr[i].dwBufferLength = 960 * 2;
+        g_in_hdr[i].dwBufferLength = (DWORD)(samples_per_buf * sizeof(int16_t));
         waveInPrepareHeader(g_wave_in, &g_in_hdr[i], sizeof(WAVEHDR));
         waveInAddBuffer(g_wave_in, &g_in_hdr[i], sizeof(WAVEHDR));
     }
@@ -715,6 +755,7 @@ void platform_mic_close() {
     waveInClose(g_wave_in);
     g_wave_in = nullptr;
     g_in_next = 0;
+    g_in_resample_fifo.clear();
 }
 
 int platform_mic_read(int16_t *samples, int max_samples) {
@@ -722,16 +763,52 @@ int platform_mic_read(int16_t *samples, int max_samples) {
     for (int step = 0; step < 4; step++) {
         int i = (g_in_next + step) & 3;
         if (g_in_hdr[i].dwFlags & WHDR_DONE) {
-            int got = (int)(g_in_hdr[i].dwBytesRecorded / 2);
-            if (got > max_samples) got = max_samples;
-            if (got > 0) memcpy(samples, g_in_buf[i].data(), (size_t)got * 2);
+            const int bytes = (int)g_in_hdr[i].dwBytesRecorded;
+            const int frame_bytes = g_in_dev_channels * 2;
+            const int frames = frame_bytes > 0 ? (bytes / frame_bytes) : 0;
+            if (frames > 0) {
+                // Downmix stereo -> mono if needed.
+                std::vector<int16_t> mono((size_t)frames);
+                const int16_t *src = g_in_buf[i].data();
+                if (g_in_dev_channels == 1) {
+                    memcpy(mono.data(), src, (size_t)frames * sizeof(int16_t));
+                } else {
+                    for (int f = 0; f < frames; ++f) {
+                        int32_t sum = 0;
+                        for (int c = 0; c < g_in_dev_channels; ++c) sum += src[f * g_in_dev_channels + c];
+                        mono[(size_t)f] = (int16_t)(sum / g_in_dev_channels);
+                    }
+                }
+                // Linear resample to target sample_rate if device rate differs (e.g. 44.1kHz -> 48kHz).
+                if (g_in_dev_rate == g_in_target_rate) {
+                    g_in_resample_fifo.insert(g_in_resample_fifo.end(), mono.begin(), mono.end());
+                } else {
+                    const int out_frames = (int)(((int64_t)frames * g_in_target_rate) / g_in_dev_rate);
+                    const double ratio = (double)frames / (double)std::max(1, out_frames);
+                    for (int o = 0; o < out_frames; ++o) {
+                        const double pos = o * ratio;
+                        const int idx0 = std::min((int)pos, frames - 1);
+                        const int idx1 = std::min(idx0 + 1, frames - 1);
+                        const double frac = pos - idx0;
+                        const double v = mono[(size_t)idx0] * (1.0 - frac) + mono[(size_t)idx1] * frac;
+                        int iv = (int)(v >= 0.0 ? (v + 0.5) : (v - 0.5));
+                        if (iv < -32768) iv = -32768;
+                        if (iv > 32767) iv = 32767;
+                        g_in_resample_fifo.push_back((int16_t)iv);
+                    }
+                }
+            }
             g_in_hdr[i].dwBytesRecorded = 0;
             waveInAddBuffer(g_wave_in, &g_in_hdr[i], sizeof(WAVEHDR));
             g_in_next = (i + 1) & 3;
-            if (got > 0) return got;
+            if ((int)g_in_resample_fifo.size() >= 960) break;
         }
     }
-    return 0;
+    if ((int)g_in_resample_fifo.size() < 960) return 0;
+    const int take = std::min(max_samples, (int)g_in_resample_fifo.size());
+    memcpy(samples, g_in_resample_fifo.data(), (size_t)take * sizeof(int16_t));
+    g_in_resample_fifo.erase(g_in_resample_fifo.begin(), g_in_resample_fifo.begin() + take);
+    return take;
 }
 
 // ----------------------------------------------------------------- fibers

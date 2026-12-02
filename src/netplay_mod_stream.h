@@ -289,6 +289,25 @@ bool import_share_bundle(const fs::path &in_file,
                          const MapValidatorFn &map_validator = nullptr);
 
 // ---------------------------------------------------------------------------
+// EoD File Share / Mod Library management APIs (INV-FILE-SHARE-UX, Q3=A).
+// ---------------------------------------------------------------------------
+struct LibraryModEntry {
+    maps::TransferKind kind = maps::TransferKind::Map;
+    std::string filename;
+    std::string display_name;
+    std::string source_tag;   // "Local" or "From <Host>"
+    bool is_streamed = false;
+    bool enabled = true;
+    uint64_t size_bytes = 0;
+    fs::path path;
+};
+
+std::vector<LibraryModEntry> list_library_mods(const fs::path &mods_root);
+bool delete_library_mod(const fs::path &mods_root, const fs::path &mod_path, std::string &error);
+size_t clear_streamed_mods(const fs::path &mods_root, std::string &error);
+uint64_t manifest_total_bytes(const SessionManifest &m);
+
+// ---------------------------------------------------------------------------
 // Wire codecs (Reader / Writer) with strict validation (RT-21).
 // ---------------------------------------------------------------------------
 void put_manifest(Writer &w, const SessionManifest &m);

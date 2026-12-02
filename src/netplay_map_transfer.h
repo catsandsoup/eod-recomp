@@ -11,9 +11,16 @@
 namespace netplay::maps {
 namespace fs = std::filesystem;
 constexpr uint32_t chunk_bytes = 1024;
-constexpr uint32_t archive_limit = 256u << 20;
+constexpr uint32_t relay_transfer_limit = 16u << 20;   // 16 MB cap over Sydney Oracle UDP relay (INV-STREAM-SCOPE-CAP)
+constexpr uint32_t direct_transfer_limit = 64u << 20;  // 64 MB cap over direct P2P / LAN
+constexpr uint32_t archive_limit = direct_transfer_limit;
 constexpr uint32_t window_chunks = 32;
-constexpr uint64_t default_stall_timeout_us = 30000000ull;
+constexpr uint64_t default_stall_timeout_us = 15000000ull;
+
+inline bool exceeds_transport_cap(uint64_t total_bytes, bool via_relay) {
+    return total_bytes > (via_relay ? static_cast<uint64_t>(relay_transfer_limit)
+                                    : static_cast<uint64_t>(direct_transfer_limit));
+}
 
 enum class TransferKind : uint8_t {
     Map = 1,

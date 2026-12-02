@@ -26,6 +26,7 @@
 #include "menu_input.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "../../src/netplay_modes_sync.h"
 #include "../../src/netplay_session.h"
 #include "../../src/mutator_hooks.h"
 #include "../../src/session_start.h"
@@ -1032,6 +1033,21 @@ void overlay_frame() {
         if (!badges.empty()) {
             dl->AddText(g_font_main, sub_px, ImVec2(box_x + (box_w - b_sz.x) * 0.5f, box_y + pad_y + h_sz.y + 4.f * scale),
                         IM_COL32(255, 210, 110, 255), badges.c_str());
+        }
+        // LOG-001: Battle Royale outside-storm damage warning & elimination banner.
+        const auto &br_hud = netplay::modes_sync::engine().br_hud();
+        if (!br_hud.warning_banner.empty()) {
+            const float warn_px = std::clamp(20.f * scale, 13.f, 30.f);
+            const ImVec2 w_sz = g_font_main->CalcTextSizeA(warn_px, (float)w * 0.9f, 0.f, br_hud.warning_banner.c_str());
+            const float wb_w = w_sz.x + 2.f * pad_x;
+            const float wb_h = w_sz.y + 1.5f * pad_y;
+            const float wb_x = ((float)w - wb_w) * 0.5f;
+            const float wb_y = box_y + box_h + 8.f * scale;
+            const ImU32 wb_bg = br_hud.local_eliminated ? IM_COL32(120, 18, 18, 225) : IM_COL32(180, 36, 24, 220);
+            dl->AddRectFilled(ImVec2(wb_x, wb_y), ImVec2(wb_x + wb_w, wb_y + wb_h), wb_bg, 6.f * scale);
+            dl->AddRect(ImVec2(wb_x, wb_y), ImVec2(wb_x + wb_w, wb_y + wb_h), IM_COL32(255, 220, 90, 245), 6.f * scale, 0, 2.f * scale);
+            dl->AddText(g_font_main, warn_px, ImVec2(wb_x + pad_x, wb_y + 0.75f * pad_y),
+                        IM_COL32(255, 250, 235, 255), br_hud.warning_banner.c_str());
         }
         if (!mh.zone_warning.empty()) {
             const float warn_px = 18.f * scale;

@@ -18,8 +18,8 @@ cmake --build "$build"
 ctest --test-dir "$build" -j4 --output-on-failure
 app="$stage/Eve of Destruction.app"
 env -u EOD_BUNDLE_MODS "$python" tools/macos/bundle.py "$app" "$build/eod"
-# Public packages launch with the player's own disc and no personal mod data.
-/usr/libexec/PlistBuddy -c 'Add :LSEnvironment:EOD_NATIVE_ONLY string 1' "$app/Contents/Info.plist"
+# Public packages launch with the player's own disc and no personal mod data
+# (no EOD_NATIVE_ONLY lock so opt-in Integrated/Phantom packs remain usable).
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 [[ ! -e "$app/Contents/Resources/Mods" && ! -e "$app/Contents/Resources/DATA" ]]

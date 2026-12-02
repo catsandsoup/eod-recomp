@@ -25,6 +25,7 @@
 #include "core/cpu.h"
 #include "core/eodsave.h"
 #include "netplay_hooks.h"
+#include "netplay_impacts.h"
 #include "mutator_hooks.h"
 #include "core/log.h"
 #include "core/memory.h"
@@ -391,6 +392,8 @@ extern "C" void f_0017DA58(void) {
         g_ee.fpr[13].f *= force_scale;
     }
     const int authority = netplay_hooks::chicken_authority ? netplay_hooks::chicken_authority() : -1;
+    // PHY-002: Clamp online chicken blast force & radius so 4x-8x mutators never sky-launch cars.
+    netplay::impacts::clamp_chicken_blast_force(g_ee.fpr[12].f, g_ee.fpr[13].f, authority >= 0);
     if (authority == 0) return;
     if (authority == 1 && netplay_hooks::chicken_blast && chicken_weapon::valid(arg_u32(0), 12)) {
         float pos[3];
@@ -436,8 +439,17 @@ extern "C" void f_0018F2A8(void) {
             masked |= 0x09u;
             if ((fb & mutator::FB_CHICKEN_MORTAR) == mutator::FB_CHICKEN_MORTAR) masked |= 0x10u;
             if (fb & mutator::FB_RAIN_CHICKENS) masked |= 0x80u;
+        } else if (netplay_hooks::rule(netplay_hooks::Chickens, false)) {
+            // LOG-002: Keep online Chicken Fight weapon firing enabled even when a preset doesn't set FB_CHICKEN_*.
+            masked |= 0x09u;
         }
         ee_w32(0x003C4190, masked);
+        decomp_human_driver_update();
+        ee_w32(0x003C4190, saved_cheats);
+    } else if (netplay_hooks::rule(netplay_hooks::Chickens, false)) {
+        // LOG-002: Ensure native cheat bitmask 0x09 is active during online Chicken Fight so L2 fires instead of looping Arming.
+        const uint32_t saved_cheats = ee_r32(0x003C4190);
+        ee_w32(0x003C4190, saved_cheats | 0x09u);
         decomp_human_driver_update();
         ee_w32(0x003C4190, saved_cheats);
     } else {
@@ -488,26 +500,14 @@ extern "C" void f_0018F2A8(void) {
             const float scale = slot_st
                 ? std::max(slot_st->traits.top_speed_scale, 1.25f)
                 : netplay_hooks::tuned(netplay_hooks::TurboStrength, g_config.turbo_scale);
-            // Turbo boost while L2 is held:
+            // Turbo boost while L2 is held (PHY-002: clamped speed cap + vertical forward projection):
             if ((slot_st || (cheats & 0x3) == 0x3) && scale > 1.0f) {
-                float fwd_x = ee_rf(car + 0x7C);
-                float fwd_y = ee_rf(car + 0x80);
-                float fwd_z = ee_rf(car + 0x84);
-
-                float vel_x = ee_rf(car + 0x104);
-                float vel_y = ee_rf(car + 0x108);
-                float vel_z = ee_rf(car + 0x10C);
-
-                float forward_speed = vel_x * fwd_x + vel_y * fwd_y + vel_z * fwd_z;
-                float speed_cap = 44.444447f * scale;
-
-                if (forward_speed < speed_cap) {
-                    float extra_accel = (scale - 1.0f) * 20.0f;
-                    float dt = 1.0f / 60.0f;
-                    ee_wf(car + 0x104, vel_x + fwd_x * extra_accel * dt);
-                    ee_wf(car + 0x108, vel_y + fwd_y * extra_accel * dt);
-                    ee_wf(car + 0x10C, vel_z + fwd_z * extra_accel * dt);
-                }
+                float fwd[3] = { ee_rf(car + 0x7C), ee_rf(car + 0x80), ee_rf(car + 0x84) };
+                float vel[3] = { ee_rf(car + 0x104), ee_rf(car + 0x108), ee_rf(car + 0x10C) };
+                netplay::impacts::apply_clamped_turbo_boost(vel, fwd, scale, 1.0f / 60.0f);
+                ee_wf(car + 0x104, vel[0]);
+                ee_wf(car + 0x108, vel[1]);
+                ee_wf(car + 0x10C, vel[2]);
             }
 
         }

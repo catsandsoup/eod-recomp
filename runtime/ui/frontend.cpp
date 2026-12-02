@@ -10,7 +10,9 @@
 
 #include "../app/game_frontend.h"
 #include "../platform/keyboard_input.h"
+#include "../../src/catalog_cache.h"
 #include "../../src/mutator_presets.h"
+#include "../../src/netplay_mod_stream.h"
 
 namespace fs = std::filesystem;
 
@@ -996,6 +998,38 @@ void Menu::rows_mods(std::vector<Row> &r) {
         r.push_back(row);
     }
     if (mods_.empty() && !music_) r.push_back(info("nomods", "NO MODS", ""));
+    // EoD File Share / Streamed Mod Library (Q3=A, INV-FILE-SHARE-UX)
+    {
+        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        const auto lib = netplay::mod_stream::list_library_mods(mods_root);
+        r.push_back(header("EOD FILE SHARE & MOD LIBRARY"));
+        if (lib.empty()) {
+            r.push_back(info("fshare_empty", "NO CUSTOM MAPS / CARS DOWNLOADED", "",
+                             "Custom maps, cars, and presets streamed from online lobbies are saved here automatically."));
+        } else {
+            size_t streamed_count = 0;
+            for (size_t i = 0; i < lib.size(); ++i) {
+                const auto &e = lib[i];
+                if (e.is_streamed) ++streamed_count;
+                char szbuf[32];
+                if (e.size_bytes >= (1024u * 1024u))
+                    std::snprintf(szbuf, sizeof(szbuf), "%.1f MB", static_cast<double>(e.size_bytes) / (1024.0 * 1024.0));
+                else
+                    std::snprintf(szbuf, sizeof(szbuf), "%llu KB", static_cast<unsigned long long>((e.size_bytes + 1023u) / 1024u));
+                const std::string tag = "[" + e.source_tag + "] " + szbuf;
+                const std::string row_id = "fshare_del_" + std::to_string(i);
+                const std::string help_str = "Saved in " + e.path.u8string() + " (" + tag + "). Press Accept to remove.";
+                Row row = action(row_id.c_str(), e.display_name.c_str(), "[ DELETE ]", help_str.c_str());
+                row.note = tag;
+                r.push_back(row);
+            }
+            if (streamed_count > 0) {
+                r.push_back(action("fshare_clear_streamed", "CLEAR ALL STREAMED MODS",
+                                   "[ CLEAR " + std::to_string(streamed_count) + " ]",
+                                   "Deletes all mods downloaded from online lobbies while keeping your [Local] mods intact."));
+            }
+        }
+    }
     // Career unlocks (docs/CAREER_UNLOCKS.md): all on out of the box, saved under [Cheats] in eod.ini
     r.push_back(header(online_connected ? "CAREER UNLOCKS & CHEATS (OFFLINE ONLY)" : "CAREER UNLOCKS & CHEATS"));
     r.push_back(toggle("unlock", "UNLOCK ALL", cfg_.unlock_all, "NEXT LAUNCH",
@@ -1816,6 +1850,26 @@ void Menu::activate(const Row &row, Effects &fx) {
     if (id == "open_mode_browser") { set_sub_screen(SubScreen::ModeBrowser); return; }
     if (id == "open_map_browser") { set_sub_screen(SubScreen::MapBrowser); return; }
     if (id == "open_car_browser") { set_sub_screen(SubScreen::CarBrowser); return; }
+    if (id == "fshare_clear_streamed") {
+        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        std::string err;
+        netplay::mod_stream::clear_streamed_mods(mods_root, err);
+        catalog_cache::global().refresh(mods_root.u8string());
+        fx.sound = Sound::Select;
+        return;
+    }
+    if (id.compare(0, 11, "fshare_del_") == 0) {
+        const size_t idx = static_cast<size_t>(std::atoi(id.c_str() + 11));
+        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        const auto lib = netplay::mod_stream::list_library_mods(mods_root);
+        if (idx < lib.size()) {
+            std::string err;
+            netplay::mod_stream::delete_library_mod(mods_root, lib[idx].path, err);
+            catalog_cache::global().refresh(mods_root.u8string());
+        }
+        fx.sound = Sound::Select;
+        return;
+    }
     if (id == "open_rules_drawer") { set_sub_screen(SubScreen::RulesDrawer); return; }
     if (id == "rules_back") { set_sub_screen(SubScreen::None); fx.sound = Sound::Back; return; }
     if (id == "draft_save_json" && net_) {

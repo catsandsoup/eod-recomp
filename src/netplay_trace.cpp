@@ -4,11 +4,17 @@
 #include "netplay_trace.h"
 #include "netplay_car.h"
 #include "netplay_impact_fixture.h"
+#include "netplay_impacts.h"
+#include "netplay_modes_sync.h"
 #include "netplay_session.h"
+#include "mutator_hooks.h"
 #include "../runtime/core/memory.h"
 #include "../runtime/kernel/kernel.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace {
 FILE *trace() {
@@ -25,6 +31,91 @@ FILE *trace() {
 }
 uint64_t step=0;
 uint32_t race_epoch=0;
+
+// Directive 1 (w3-verify): 20Hz CSV kinematic trace emitter (EOD_NETPLAY_TRACE_CSV=<path>).
+FILE *csv_trace() {
+ static FILE *file = []() -> FILE * {
+  const char *path = std::getenv("EOD_NETPLAY_TRACE_CSV");
+  if (!path || !*path) return nullptr;
+  FILE *f = std::fopen(path, "wb");
+  if (!f) { std::perror("EOD_NETPLAY_TRACE_CSV"); return nullptr; }
+  std::setvbuf(f, nullptr, _IOFBF, 256 * 1024);
+  std::fputs("tick,slot,is_human,control_owner,pos_x,pos_y,pos_z,yaw,trailer_yaw,speed,g_force,ang_vel,hitch_intact,is_dnf,totaled,lap\n", f);
+  return f;
+ }();
+ return file;
+}
+
+struct PrevSlotKinematics {
+ bool valid = false;
+ float vel[3] = {};
+ float peak_impulse_g = 0.0f;
+};
+PrevSlotKinematics g_prev_kin[16] = {};
+
+void record_csv_step() {
+ FILE *f = csv_trace();
+ if (!f) return;
+ // 20Hz cadence (every 3 ticks at 60Hz) — always emit tick 0..60 at 20Hz as well.
+ if ((step % 3) != 0) return;
+ const uint32_t count = netplay_car::slot_count();
+ const uint32_t native_tick = ee_r32(0x3CDA8C);
+ const auto &ms = netplay::modes_sync::engine();
+ for (uint32_t slot = 0; slot < count && slot < 16; ++slot) {
+  const uint32_t car = netplay_car::car_of_slot(slot);
+  if (!car) continue;
+  netplay_car::State st;
+  if (!netplay_car::read(car, st)) continue;
+  const bool human = netplay_car::is_human(car);
+  // Determine active control_owner: HUMAN (1) if driver wrapper points to player (+12), else AI (0).
+  int control_owner = 0;
+  const uint32_t wrapper = ee_r32(car + 0x1C1C);
+  if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
+   const uint32_t active_drv = ee_r32(wrapper + 4);
+   const uint32_t player_drv = ee_r32(wrapper + 12);
+   if (active_drv && active_drv == player_drv) control_owner = 1;
+  } else if (human) {
+   control_owner = 1;
+  }
+  const float yaw = std::atan2(st.pose[6], st.pose[8]); // forward=(pose[6],pose[7],pose[8])
+  const uint32_t trl = netplay_car::attached_trailer(car);
+  int hitch_intact = 0;
+  float trailer_yaw = yaw;
+  if (trl) {
+   netplay_car::State tst;
+   if (netplay_car::read(trl, tst)) {
+    hitch_intact = 1;
+    trailer_yaw = std::atan2(tst.pose[6], tst.pose[8]);
+   }
+  }
+  const float speed = std::sqrt(st.vel[0] * st.vel[0] + st.vel[1] * st.vel[1] + st.vel[2] * st.vel[2]);
+  const float ang_vel = std::sqrt(st.ang[0] * st.ang[0] + st.ang[1] * st.ang[1] + st.ang[2] * st.ang[2]);
+  float dv_g = 0.0f;
+  if (g_prev_kin[slot].valid) {
+   const float dvx = st.vel[0] - g_prev_kin[slot].vel[0];
+   const float dvy = st.vel[1] - g_prev_kin[slot].vel[1];
+   const float dvz = st.vel[2] - g_prev_kin[slot].vel[2];
+   const float dv = std::sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+   dv_g = dv / ((3.0f / 60.0f) * 9.81f);
+  }
+  const float g_force = std::max(dv_g, g_prev_kin[slot].peak_impulse_g);
+  g_prev_kin[slot].valid = true;
+  g_prev_kin[slot].vel[0] = st.vel[0];
+  g_prev_kin[slot].vel[1] = st.vel[1];
+  g_prev_kin[slot].vel[2] = st.vel[2];
+  g_prev_kin[slot].peak_impulse_g = 0.0f;
+
+  const auto &slot_st = ms.slot_state(static_cast<uint8_t>(slot));
+  const int totaled = (st.damage_stage >= 10 || slot_st.totaled) ? 1 : 0;
+  const int is_dnf = slot_st.is_dnf ? 1 : 0;
+  const uint32_t lap = slot_st.lap;
+  std::fprintf(f, "%u,%u,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%u\n",
+               native_tick, slot, human ? 1 : 0, control_owner,
+               st.pose[9], st.pose[10], st.pose[11], yaw, trailer_yaw,
+               speed, g_force, ang_vel, hitch_intact, is_dnf, totaled, lap);
+ }
+ if ((step % 60) == 0) std::fflush(f);
+}
 void record_step() {
  FILE *f=trace(); if(!f)return;
  std::fprintf(f,"{\"event\":\"tick\",\"step\":%llu,\"vblank\":%llu,\"native_frame\":%u,\"clock_bits\":%u,\"phase\":%u,\"cars\":[",
@@ -100,14 +191,34 @@ extern "C" void f_00189648(void) {
     // calls the damage routine only above a second, higher threshold.
     // A light push still needs the same ownership handoff as a hard hit.
     const uint32_t victim = R[4].uw[0], impulse = R[5].uw[0], other = R[8].uw[0];
-    if (netplay::session().event_active() && R[7].uw[0] == 0x6D &&
-        other && !(other & 3) && other <= EE_RAM_SIZE - 0x1E0 &&
+    if (netplay::session().event_active() &&
         impulse && !(impulse & 3) && impulse <= EE_RAM_SIZE - 12) {
         float v[3];
         ee_read_block(impulse, v, sizeof(v));
-        const float strength2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-        if (strength2 > .01f)
-            netplay::session().car_contact(victim, static_cast<int32_t>(ee_r32(other + 0x1DC)), other);
+        const uint32_t native_tick = ee_r32(0x3CDA8C);
+        const bool is_trailer_or_tow =
+            (victim && !(victim & 3) && victim <= EE_RAM_SIZE - 0x1C34 &&
+             (ee_r32(victim + netplay_car::kType) == 0x56 || netplay_car::attached_trailer(victim) != 0));
+        const bool is_stunt = netplay::modes_sync::engine().is_stunt_mode();
+        // PHY-001 / PHY-002: Clamp solved contact impulse before native physics applies it.
+        if (netplay::impacts::clamp_contact_impulse(v, native_tick, is_trailer_or_tow, is_stunt)) {
+            ee_write_block(impulse, v, sizeof(v));
+        }
+        // Record impulse G-force for Directive 1 CSV trace.
+        const float mag = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        const float imp_g = mag / (1500.0f * 9.81f);
+        const uint32_t sc = netplay_car::slot_count();
+        for (uint32_t s = 0; s < sc && s < 16; ++s) {
+            if (netplay_car::car_of_slot(s) == victim) {
+                g_prev_kin[s].peak_impulse_g = std::max(g_prev_kin[s].peak_impulse_g, imp_g);
+                break;
+            }
+        }
+        if (R[7].uw[0] == 0x6D && other && !(other & 3) && other <= EE_RAM_SIZE - 0x1E0) {
+            const float strength2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+            if (strength2 > .01f)
+                netplay::session().car_contact(victim, static_cast<int32_t>(ee_r32(other + 0x1DC)), other);
+        }
     }
     decomp_car_apply_solved_contact();
 }
@@ -118,7 +229,22 @@ extern "C" void f_00177718(void) {
  // still runs, sees session_abort_event's exit flags and performs teardown.
  if (!netplay::session().step_allowed()) return;
  netplay_car::before_step();
- eod_online_sim_00177718(); ++step; record_step();
+ eod_online_sim_00177718(); ++step;
+ // Online post-step safety clamp (PHY-001 / PHY-002 / PHY-005) and 20Hz CSV trace.
+ if (netplay::session().event_active()) {
+  const uint32_t native_tick = ee_r32(0x3CDA8C);
+  const bool is_stunt = netplay::modes_sync::engine().is_stunt_mode();
+  const float grav_scale = mutator_hooks::hud.local_gravity_scale > 0.05f ? mutator_hooks::hud.local_gravity_scale : 1.0f;
+  const uint32_t sc = netplay_car::slot_count();
+  for (uint32_t s = 0; s < sc && s < 16; ++s) {
+   const uint32_t car = netplay_car::car_of_slot(s);
+   if (car && !netplay_car::is_puppet(car)) {
+    netplay::impacts::clamp_native_car_velocities(car, native_tick, is_stunt, grav_scale);
+   }
+  }
+ }
+ record_step();
+ record_csv_step();
  netplay_car::after_step(); netplay::session().step_end();
 }
 
@@ -234,9 +360,28 @@ extern "C" void f_0012F4F0(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];f_00
 // Driver wrapper (car+0x1C1C): a0 = wrapper, a1 = the driver that takes over (wrapper+8 or wrapper+12).
 // Diagnostic: with EOD_NETPLAY_DEBUG each switch is logged with its caller.
 extern "C" void f_00190A38(void) {
+ const uint32_t wrapper = R[4].uw[0];
+ uint32_t driver = R[5].uw[0];
+ // LOG-003 / ASSERT-HUMAN-CONTROL: In active online races after green flag (started != 0),
+ // prevent stale rolling-start or sync flags from handing a non-wrecked local human car to AI autopilot.
+ if (netplay::session().event_active() && ee_r32(0x3cf198) != 0 &&
+     wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
+  const uint32_t car = ee_r32(wrapper + 32);
+  const uint32_t autopilot = ee_r32(wrapper + 8);
+  const uint32_t player = ee_r32(wrapper + 12);
+  if (car && player && driver == autopilot &&
+      netplay_car::is_human(car) && !netplay_car::is_puppet(car)) {
+   netplay_car::State st;
+   if (netplay_car::read(car, st) && st.damage_stage < 10) {
+    driver = player;
+    R[5].ud[0] = player;
+    ee_w32(0x3ce55c, 0); // clear force_auto
+   }
+  }
+ }
  static const bool debug=std::getenv("EOD_NETPLAY_DEBUG")!=nullptr;
  if(debug){
-  const uint32_t wrapper=R[4].uw[0],driver=R[5].uw[0],state=R[17].uw[0],master=ee_r32(0x3cf194);
+  const uint32_t state=R[17].uw[0],master=ee_r32(0x3cf194);
   const bool frame_choice=R[31].uw[0]==0x18e924;
   const uint32_t phase=frame_choice && state && !(state&3) && state<EE_RAM_SIZE-84?ee_r32(state+80):~0u;
   static uint32_t last[6]={~0u,~0u,~0u,~0u,~0u,~0u};

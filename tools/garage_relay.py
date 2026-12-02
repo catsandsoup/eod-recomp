@@ -17,6 +17,8 @@ ADMISSION_SECONDS = 10
 MAX_ROOMS = 1024
 MAX_MEMBERS = 64  # includes temporary join attempts awaiting game admission
 MAX_PAYLOAD = 1500
+ROOM_RATE_BPS = 512 * 1024    # 512 KB/s per-room throttle (Oracle Always Free fairness)
+ROOM_BURST_BYTES = 256 * 1024
 REGISTER = (b"H", b"J", b"j")
 
 
@@ -40,6 +42,19 @@ class Room:
     aliases: set = field(default_factory=set)
     players: int = 1
     generation: bytes = field(default_factory=lambda: os.urandom(4))
+    tokens: float = float(ROOM_BURST_BYTES)
+    last_refill: float = 0.0
+
+    def allow_bytes(self, nbytes: int, now: float) -> bool:
+        if self.last_refill <= 0.0:
+            self.last_refill = now
+        elif now > self.last_refill:
+            self.tokens = min(float(ROOM_BURST_BYTES), self.tokens + (now - self.last_refill) * ROOM_RATE_BPS)
+            self.last_refill = now
+        if self.tokens < nbytes:
+            return False
+        self.tokens -= nbytes
+        return True
 
 
 class Relay:
@@ -200,6 +215,8 @@ class Relay:
         if target is None:
             return
         member.last_seen = now
+        if not room.allow_bytes(len(body), now):
+            return
         self.send(target.addr, b"D", target.token, room.generation + struct.pack("!H", member.route) + body[6:])
 
 

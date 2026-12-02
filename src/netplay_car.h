@@ -46,7 +46,7 @@ State extrapolate(const State &s, float seconds);       // dead reckoning
 // at distance the play-head buffers snapshots to smooth network jitter.
 class Remote {
 public:
-    static constexpr float kExtrapolateMax = 15.f;
+    static constexpr float kExtrapolateMax = 8.f;
     static constexpr unsigned kStallSteps = 30;   // half a second without a newer snapshot
     void push(uint32_t tick, const State &s);
     bool ready() const { return !ring_.empty(); }

@@ -899,8 +899,9 @@ bool GuestModStreamer::apply_manifest(const fs::path &mods_root,
         fail_to_lobby(out_error, nullptr);
         return false;
     }
-    if (remote_manifest.manifest_hash == manifest_.manifest_hash &&
-        verified_manifest_hash_ == remote_manifest.manifest_hash && !failed_) {
+    // Do not wipe an in-progress download when the host re-broadcasts the same manifest!
+    if (remote_manifest.manifest_hash == manifest_.manifest_hash && !failed_ &&
+        (verified_manifest_hash_ == remote_manifest.manifest_hash || download_.active())) {
         out_error.clear();
         return true;
     }
@@ -1503,6 +1504,98 @@ bool get_mod_skip(Reader &r, bool &skipped, std::string &reason) {
     if (!r.ok || r.p != r.e || s > 1) return false;
     skipped = (s != 0);
     return true;
+}
+
+uint64_t manifest_total_bytes(const SessionManifest &m) {
+    uint64_t sum = 0;
+    for (const auto &it : m.items) sum += it.size;
+    return sum;
+}
+
+std::vector<LibraryModEntry> list_library_mods(const fs::path &mods_root) {
+    std::vector<LibraryModEntry> out;
+    struct DirSpec { const char *sub; maps::TransferKind kind; };
+    static constexpr DirSpec kSpecs[] = {
+        {"maps", maps::TransferKind::Map},
+        {"cars", maps::TransferKind::Car},
+        {"gametypes", maps::TransferKind::Gametype},
+        {"packages", maps::TransferKind::ModPackage},
+    };
+    std::error_code ec;
+    for (const auto &sp : kSpecs) {
+        const fs::path dir = mods_root / sp.sub;
+        if (!fs::is_directory(dir, ec)) continue;
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!fs::is_regular_file(it->symlink_status(ec))) continue;
+            const fs::path p = it->path();
+            const std::string fname = p.filename().u8string();
+            if (fname.empty() || fname[0] == '.') continue;
+            LibraryModEntry entry;
+            entry.kind = sp.kind;
+            entry.filename = fname;
+            entry.path = p;
+            entry.size_bytes = fs::file_size(p, ec);
+            if (ec) entry.size_bytes = 0;
+            // Clash-safe streamed mods carry "__v<ver>_<source>_<hash8>" tag.
+            const size_t tag_pos = fname.find("__v");
+            if (tag_pos != std::string::npos) {
+                entry.is_streamed = true;
+                entry.display_name = fname.substr(0, tag_pos);
+                const size_t u1 = fname.find('_', tag_pos + 3);
+                const size_t u2 = (u1 != std::string::npos) ? fname.find('_', u1 + 1) : std::string::npos;
+                if (u1 != std::string::npos && u2 != std::string::npos && u2 > u1 + 1) {
+                    entry.source_tag = "From " + fname.substr(u1 + 1, u2 - (u1 + 1));
+                } else {
+                    entry.source_tag = "From Host";
+                }
+            } else {
+                entry.is_streamed = false;
+                entry.display_name = p.stem().u8string();
+                entry.source_tag = "Local";
+            }
+            out.push_back(std::move(entry));
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const LibraryModEntry &a, const LibraryModEntry &b) {
+        if (a.is_streamed != b.is_streamed) return !a.is_streamed;
+        return a.display_name < b.display_name;
+    });
+    return out;
+}
+
+bool delete_library_mod(const fs::path &mods_root, const fs::path &mod_path, std::string &error) {
+    error.clear();
+    std::error_code ec;
+    const fs::path canon_root = fs::weakly_canonical(mods_root, ec);
+    if (ec) { error = "Invalid mods directory."; return false; }
+    const fs::path canon_target = fs::weakly_canonical(mod_path, ec);
+    if (ec) { error = "Mod file not found."; return false; }
+    // Ensure target is strictly inside mods_root.
+    auto r_it = canon_root.begin();
+    auto t_it = canon_target.begin();
+    for (; r_it != canon_root.end(); ++r_it, ++t_it) {
+        if (t_it == canon_target.end() || *r_it != *t_it) {
+            error = "Refused to delete file outside mods directory.";
+            return false;
+        }
+    }
+    if (!fs::remove(canon_target, ec) || ec) {
+        error = "Could not delete mod file.";
+        return false;
+    }
+    return true;
+}
+
+size_t clear_streamed_mods(const fs::path &mods_root, std::string &error) {
+    error.clear();
+    size_t removed = 0;
+    for (const auto &entry : list_library_mods(mods_root)) {
+        if (!entry.is_streamed) continue;
+        std::string err;
+        if (delete_library_mod(mods_root, entry.path, err)) ++removed;
+        else if (error.empty()) error = err;
+    }
+    return removed;
 }
 
 } // namespace netplay::mod_stream

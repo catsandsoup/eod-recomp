@@ -45,7 +45,21 @@ void text(const D &d, float px, float x, float y, ImU32 col, const char *t, bool
 // fits text into width max_w by shrinking it (condensed caps should stay on one line)
 float fit(const D &d, float px, float max_w, const char *t) {
     const float w = text_size(d, px, t).x;
-    return w > max_w && w > 0 ? std::max(px * 0.6f, px * max_w / w) : px;
+    return w > max_w && w > 0 ? std::max(px * 0.52f, px * max_w / w) : px;
+}
+
+// UI-001: Draw text guaranteed to fit within max_w (shrinks first, then clips/ellipsizes)
+// so left-aligned labels can never collide with right-aligned controls (< ON >, [ SHOW ], [REMOVE]).
+void text_fit_clipped(const D &d, float px, float x, float y, float max_w, ImU32 col, const char *t) {
+    const float fpx = fit(d, px, max_w, t);
+    std::string s(t);
+    if (text_size(d, fpx, s.c_str()).x > max_w && max_w > 12.0f) {
+        while (s.size() > 3 && text_size(d, fpx, (s + "...").c_str()).x > max_w) s.pop_back();
+        s += "...";
+    }
+    d.dl->PushClipRect(ImVec2(x - 2.0f, y - 4.0f), ImVec2(x + max_w + 2.0f, y + px + 10.0f), true);
+    text(d, fpx, x, y, col, s.c_str());
+    d.dl->PopClipRect();
 }
 
 void image(const D &d, Spr s, ImVec2 a, ImVec2 b, ImU32 tint = IM_COL32_WHITE) {
@@ -602,10 +616,11 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             if (r.warn) dl->AddCircleFilled(ImVec2(lx1 + 2 * s, y + rh * 0.5f), 5 * s, kRed);
             continue;
         }
-        const float label_w = (lx1 - lx0) * 0.46f;
-        text(d, fit(d, px, label_w, r.label.c_str()), x, y + 9 * s, lc, r.label.c_str());
+        // UI-001: Allocate 54% width to label (with guaranteed clip/ellipsis) so long labels never overlap right controls.
+        const float label_w = (lx1 - lx0) * 0.54f;
+        text_fit_clipped(d, px, x, y + 9 * s, label_w, lc, r.label.c_str());
         // value: "< value >" for adjustable rows
-        const float vx0 = lx0 + label_w + 8 * s, vx1 = lx1;
+        const float vx0 = lx0 + label_w + 10 * s, vx1 = lx1;
         const bool adjustable = r.kind == frontend::RowKind::Choice || r.kind == frontend::RowKind::Toggle;
         ImU32 vc = !r.enabled ? kDisabled : r.warn ? kRed : r.good ? kGreen : (on ? kOrange : kWhite);
         float vpx = 24 * s;

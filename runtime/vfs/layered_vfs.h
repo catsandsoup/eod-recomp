@@ -15,10 +15,11 @@ enum class Layer : uint8_t {
     RetailBase = 0,
     ActiveProfile = 1,
     ServerSession = 2,
-    EphemeralPie = 3,
+    ServerSessionCars = 3,
+    EphemeralPie = 4,
 };
 
-constexpr size_t kLayerCount = 4;
+constexpr size_t kLayerCount = 5;
 
 class LayeredVfs {
   public:

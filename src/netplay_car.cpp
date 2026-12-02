@@ -149,7 +149,12 @@ State lerp(const State &a, const State &b, float t) {
 }
 State extrapolate(const State &s, float seconds) {
     State o = s;
-    for (int i = 0; i < 3; ++i) o.pose[9 + i] += s.vel[i] * seconds;
+    // PHY-003: Dampen vertical dead-reckoning velocity so small bumps at 167-483ms RTT
+    // never extrapolate remote cars several feet into the air.
+    o.pose[9]  += s.vel[0] * seconds;
+    const float vy_clamped = std::clamp(s.vel[1], -12.0f, 12.0f) * 0.35f;
+    o.pose[10] += vy_clamped * seconds;
+    o.pose[11] += s.vel[2] * seconds;
     float q[4]; matrix_to_quat(s.pose, q);
     // small-angle rotation by angular velocity (world space): q' = q + 0.5 * dt * (0,w) * q
     float wx = s.ang[0] * seconds * .5f, wy = s.ang[1] * seconds * .5f, wz = s.ang[2] * seconds * .5f;
@@ -230,8 +235,14 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     State moved = extrapolate(shown_, 1.f / 60.f);
     float dx = target.pose[9] - moved.pose[9], dy = target.pose[10] - moved.pose[10], dz = target.pose[11] - moved.pose[11];
     float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-    float k = dist < 0.03f ? 1.f : dist > 8.f ? 0.5f : 0.3f;   // beyond 8 m the car still moves half way per step
+    float k = dist < 0.03f ? 1.f : dist > 8.f ? 0.5f : 0.28f;   // smooth lateral blend, no snap
     State out = lerp(moved, target, k);
+    // PHY-003: Spring-damped vertical correction so flat-track jitter never causes hopping.
+    if (std::fabs(dy) < 3.5f) {
+        const float max_dy = 0.25f;
+        const float damped_dy = std::clamp(dy * 0.22f, -max_dy, max_dy);
+        out.pose[10] = moved.pose[10] + damped_dy;
+    }
     out.vel[0] = target.vel[0]; out.vel[1] = target.vel[1]; out.vel[2] = target.vel[2];
     out.ang[0] = target.ang[0]; out.ang[1] = target.ang[1]; out.ang[2] = target.ang[2];
     out.damage = target.damage;

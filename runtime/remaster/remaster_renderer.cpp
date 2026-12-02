@@ -2015,9 +2015,13 @@ bool render_frame(const OutputTarget &target) {
 
                 const PbrMaterial &mat = gt->has_resolved_material ? gt->resolved_material : gm->material;
                 if (mat.is_fake_shadow || gm->material.is_fake_shadow) continue;
-                const bool is_additive = mat.alpha_additive || gt->has_alpha_additive;
-                const bool is_cutout = !is_additive && (mat.alpha_cutout || gt->has_alpha_cutout);
-                const bool is_blend = !is_additive && !is_cutout && (mat.alpha_blend || gt->has_alpha_blend);
+                // GFX-001: PS2 car paint textures store gloss/specular in alpha; never let
+                // texture-heuristic has_alpha_blend kick opaque vehicle chassis parts into the
+                // depth-write-off transparent pass (only explicit glass/window mat.alpha_blend).
+                const bool is_additive = mat.alpha_additive || (!ent.is_vehicle && gt->has_alpha_additive);
+                const bool is_cutout = !is_additive && (mat.alpha_cutout || (!ent.is_vehicle && gt->has_alpha_cutout));
+                const bool is_blend = !is_additive && !is_cutout &&
+                                      (ent.is_vehicle ? mat.alpha_blend : (mat.alpha_blend || gt->has_alpha_blend));
                 const bool is_trans = is_blend || is_additive;
                 if (shadow_pass) {
                     if (is_trans) continue;

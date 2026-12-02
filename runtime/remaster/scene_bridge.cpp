@@ -129,6 +129,14 @@ SceneEnvironment extract_environment_from_ram(const uint8_t *ram, uint32_t ram_s
     if (ram && valid_addr(ee_addr::kSunIsDay, 4, ram_size)) {
         env.is_day = (rd_u32(ram, ee_addr::kSunIsDay) != 0);
     }
+    // GFX-002: Some nighttime arenas keep kSunIsDay==1 while lowering sun intensity or
+    // setting dark night sun/ambient colors; detect night from EE lighting state too.
+    if (env.is_day && ram && valid_addr(ee_addr::kSunIntensity, 4, ram_size)) {
+        const float raw_i = rd_f32(ram, ee_addr::kSunIntensity);
+        if (std::isfinite(raw_i) && raw_i >= 0.0f && raw_i < 0.30f) {
+            env.is_day = false;
+        }
+    }
 
     if (ram && valid_addr(ee_addr::kSunColor, 4, ram_size)) {
         const uint32_t sc = rd_u32(ram, ee_addr::kSunColor) & 0x00FFFFFFu;

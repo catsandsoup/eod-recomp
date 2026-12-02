@@ -5,6 +5,9 @@
 #include <ws2tcpip.h>
 #endif
 #include "netplay_session.h"
+#include "decomp_session_eve.h"
+#include "netplay_impacts.h"
+#include "netplay_modes_sync.h"
 #include "netplay_invariants.h"
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
@@ -870,6 +873,7 @@ struct Session::Impl {
         host_mods.clear();
         guest_mods.reset();
         eod::vfs::global_vfs().unmount(eod::vfs::Layer::ServerSession);
+        eod::vfs::global_vfs().unmount(eod::vfs::Layer::ServerSessionCars);
         relay.stop(fd);
         relay_presence_at = 0;
         online_stop();
@@ -1155,16 +1159,32 @@ struct Session::Impl {
     }
 
     // ---- Wave 3 FR-LOB-2 / RT-3 / RT-21: Mod & Preset Lobby Streaming Helpers
+    // INV-STREAM-SCOPE-CAP: Stream all enabled .car files in mods/cars/ (default ON,
+    // skip .disabled) up to the 16 MB Sydney relay cap or 64 MB direct P2P/LAN cap.
     std::vector<std::filesystem::path> collect_active_custom_cars() const {
         std::vector<std::filesystem::path> cars;
         const std::filesystem::path cars_dir = mods_root() / "cars";
         std::error_code ec;
+        const bool via_relay = relay.active();
+        uint64_t total_bytes = 0;
         for (std::filesystem::directory_iterator it(cars_dir, ec), end; !ec && it != end; it.increment(ec)) {
             const auto &entry = *it;
             if (!std::filesystem::is_regular_file(entry.symlink_status(ec))) continue;
             auto ext = entry.path().extension().u8string();
             for (char &c : ext) if (c >= 'A' && c <= 'Z') c += 32;
-            if (ext == ".car") cars.push_back(entry.path());
+            if (ext != ".car") continue;
+            const std::string fname = entry.path().filename().u8string();
+            if (fname.empty() || fname[0] == '.') continue;
+            // Skip explicitly disabled mods (<name>.car.disabled).
+            if (std::filesystem::exists(entry.path().u8string() + ".disabled", ec)) continue;
+            const uint64_t sz = std::filesystem::file_size(entry.path(), ec);
+            if (ec || maps::exceeds_transport_cap(total_bytes + sz, via_relay)) {
+                std::fprintf(stderr, "[netplay-mod] skipped %s (%llu bytes): exceeds %s cap\n",
+                             fname.c_str(), (unsigned long long)sz, via_relay ? "16MB relay" : "64MB P2P");
+                continue;
+            }
+            total_bytes += sz;
+            cars.push_back(entry.path());
             if (cars.size() >= 8) break;
         }
         std::sort(cars.begin(), cars.end());
@@ -1212,6 +1232,10 @@ struct Session::Impl {
             if (!err.empty()) last_error = err;
             return;
         }
+        std::fprintf(stderr, "[netplay-mod] host manifest items=%zu bytes=%llu hash=%s\n",
+                     host_mods.manifest().items.size(),
+                     (unsigned long long)mod_stream::manifest_total_bytes(host_mods.manifest()),
+                     host_mods.manifest().manifest_hash.c_str());
         last_mod_manifest_send = 0;
         send_mod_manifest();
     }
@@ -1230,15 +1254,18 @@ struct Session::Impl {
             has_host_mutator_draft = true;
             populate_draft_from_config(host_mutator_draft, *guest_mods.active_preset(), lobby_gametype_preset);
         }
-        // Mount guest's ephemeral car overlay only if a custom map isn't occupying ServerSession.
-        if (!guest_mods.session_overlay_dir().empty() &&
-            !eod::vfs::global_vfs().is_mounted(eod::vfs::Layer::ServerSession)) {
+        // INV-VFS-COEXIST: Mount guest's streamed car overlay on its dedicated
+        // ServerSessionCars layer so streamed custom maps and cars coexist cleanly.
+        if (!guest_mods.session_overlay_dir().empty()) {
             const auto car_dir = guest_mods.session_overlay_dir() / "DATA" / "CAR";
             std::error_code ec;
             if (std::filesystem::is_directory(car_dir, ec)) {
-                eod::vfs::global_vfs().mount(eod::vfs::Layer::ServerSession,
+                eod::vfs::global_vfs().mount(eod::vfs::Layer::ServerSessionCars,
                                              guest_mods.session_overlay_dir().u8string(),
-                                             "mod_stream");
+                                             "mod_stream_cars");
+                std::fprintf(stderr, "[netplay-mod] guest mounted streamed cars overlay=%s items=%zu\n",
+                             guest_mods.session_overlay_dir().u8string().c_str(),
+                             guest_mods.persisted_assets().size());
             }
         }
         catalog_cache::global().refresh(mods_root().u8string());
@@ -3887,8 +3914,9 @@ void Session::event_ended() {
         ee_w32(0x003CE55C, d.saved_auto_driver);
         d.native_lap_driver = false;
     }
-    for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
-    d.puppet_cars.clear(); d.remote.clear(); d.shown.clear(); d.bound = false; d.my_phase = P_DONE;
+        for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
+        d.puppet_cars.clear(); d.remote.clear(); d.shown.clear(); d.bound = false; d.my_phase = P_DONE;
+        eod_eve_set_online_slowmo_bypass(0);
     if (d.role == Impl::Role::Host && d.result_event != d.event_id) {
         Writer w; w.u32(d.event_id);
         for (auto &kv : d.peers) d.send_to(kv.second.addr, K_END, 0, w);
@@ -4396,6 +4424,17 @@ void Session::step_begin() {
                                  i, ee_r32(cars[i] + 0x24C), ee_r32(trailer + 0x24C));
             }
         }
+        // FR-SP-1 & Wave 3 Mode Sync: disable SP heavy-hit slow-mo/crash-orbit online
+        // and zero-init per-round mode/trailer/prop flags (LOG-003, LOG-006).
+        eod_eve_set_online_slowmo_bypass(1);
+        const uint32_t native_evt_type = ee_r32(kNativeEventType);
+        auto &ms = netplay::modes_sync::engine();
+        ms.reset(d.event_id, netplay::modes_sync::mode_kind_from_event_type(native_evt_type), native_evt_type);
+        const bool is_trl_evt = (native_evt_type & 0x800u) != 0;
+        for (uint32_t i = 0; i < d.roster.size() && i < 16; ++i) {
+            const bool is_hum = d.roster[i].owner != 0xFF;
+            ms.init_slot(static_cast<uint8_t>(i), is_hum, is_trl_evt);
+        }
         d.my_phase = P_LOADED;
         if (d.role == Impl::Role::Host) {
             d.initial_grid.clear(); d.grid_acks.clear();
@@ -4708,6 +4747,23 @@ void Session::step_end() {
             ++observation.tick;
         }
     }
+    // Update Wave 3 mode sync (green flag lock, trailer hitch->DNF, damage/totaled parity).
+    {
+        auto &ms = netplay::modes_sync::engine();
+        if (ee_r32(0x3cf198) != 0) ms.on_green_flag(d.tick);
+        for (uint32_t i = 0; i < d.roster.size() && i < 16; ++i) {
+            const uint32_t car = netplay_car::car_of_slot(i);
+            if (!car) continue;
+            netplay_car::State cur;
+            if (netplay_car::read(car, cur)) {
+                ms.sync_slot_damage(static_cast<uint8_t>(i), cur.damage, cur.damage_stage, cur.damage_stage >= 10);
+                if (ms.is_trailer_mode()) {
+                    const bool intact = netplay_car::attached_trailer(car) != 0;
+                    ms.update_trailer_hitch(static_cast<uint8_t>(i), intact, d.tick, ms.slot_state(static_cast<uint8_t>(i)).lap);
+                }
+            }
+        }
+    }
     for (auto &kv : d.shown) {
         if (kv.first < 0 || static_cast<size_t>(kv.first) >= d.roster.size()) continue;
         uint32_t car = netplay_car::car_of_slot((uint32_t)kv.first);
@@ -4721,7 +4777,20 @@ void Session::step_end() {
             netplay_car::State native;
             if (netplay_car::read(car, native)) remote->second.follow_native(native);
         } else {
-            netplay_car::write(car, kv.second);
+            // ASSERT-NET-PARITY: Do not zero or clobber puppet velocity if native solver
+            // imparted a collision impulse this tick; preserve post-step velocity while keeping pose synced.
+            netplay_car::State post_step;
+            netplay_car::State to_write = kv.second;
+            if (netplay_car::read(car, post_step)) {
+                const float dvx = post_step.vel[0] - kv.second.vel[0];
+                const float dvz = post_step.vel[2] - kv.second.vel[2];
+                if (dvx * dvx + dvz * dvz > 1.0f) {
+                    to_write.vel[0] = post_step.vel[0];
+                    to_write.vel[1] = std::clamp(post_step.vel[1], -18.0f, 18.0f);
+                    to_write.vel[2] = post_step.vel[2];
+                }
+            }
+            netplay_car::write(car, to_write);
         }
         netplay_car::write_condition(car, kv.second);
     }
