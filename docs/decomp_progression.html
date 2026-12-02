@@ -148,14 +148,14 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-11-28 17:54",
+  "generated_at": "2026-12-02 10:53",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 136,
-  "done_game": 136,
+  "done_total": 162,
+  "done_game": 162,
   "symbols_count": 355,
-  "hle_count": 213,
+  "hle_count": 229,
   "bands": [
     {
       "label": "0x100k\u201312F \u00b7 Core Loop, Events, HUD, Memory Allocator",
@@ -164,8 +164,8 @@ const DATA = {
       "is_sdk": false,
       "total": 1020,
       "done": 2,
-      "in_progress": 0,
-      "queued_priority": 6,
+      "in_progress": 6,
+      "queued_priority": 0,
       "hle_wrapped": 12,
       "raw_recomp": 1000
     },
@@ -187,9 +187,9 @@ const DATA = {
       "hi": "0x00180000",
       "is_sdk": false,
       "total": 812,
-      "done": 18,
-      "in_progress": 0,
-      "queued_priority": 12,
+      "done": 29,
+      "in_progress": 1,
+      "queued_priority": 0,
       "hle_wrapped": 4,
       "raw_recomp": 778
     },
@@ -199,11 +199,11 @@ const DATA = {
       "hi": "0x001C0000",
       "is_sdk": false,
       "total": 1130,
-      "done": 13,
-      "in_progress": 2,
-      "queued_priority": 2,
+      "done": 21,
+      "in_progress": 1,
+      "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1112
+      "raw_recomp": 1107
     },
     {
       "label": "0x1C0k\u20131FF \u00b7 Camera, Swept Collision, Debris, Deformation",
@@ -211,11 +211,11 @@ const DATA = {
       "hi": "0x00200000",
       "is_sdk": false,
       "total": 575,
-      "done": 3,
+      "done": 5,
       "in_progress": 1,
-      "queued_priority": 1,
+      "queued_priority": 0,
       "hle_wrapped": 2,
-      "raw_recomp": 568
+      "raw_recomp": 567
     },
     {
       "label": "0x200k\u201323F \u00b7 Scene Graph, Visual Cars, World/LOD, Sky, Car Audio",
@@ -223,11 +223,11 @@ const DATA = {
       "hi": "0x00240000",
       "is_sdk": false,
       "total": 1355,
-      "done": 25,
-      "in_progress": 1,
-      "queued_priority": 3,
+      "done": 30,
+      "in_progress": 3,
+      "queued_priority": 0,
       "hle_wrapped": 9,
-      "raw_recomp": 1317
+      "raw_recomp": 1313
     },
     {
       "label": "0x240k\u20132DF \u00b7 UI Engine, MenuRun, Screens, Front-End",
@@ -236,8 +236,8 @@ const DATA = {
       "is_sdk": false,
       "total": 3180,
       "done": 0,
-      "in_progress": 0,
-      "queued_priority": 3,
+      "in_progress": 3,
+      "queued_priority": 0,
       "hle_wrapped": 8,
       "raw_recomp": 3169
     },
@@ -248,8 +248,8 @@ const DATA = {
       "is_sdk": false,
       "total": 622,
       "done": 0,
-      "in_progress": 0,
-      "queued_priority": 8,
+      "in_progress": 8,
+      "queued_priority": 0,
       "hle_wrapped": 2,
       "raw_recomp": 612
     },
@@ -336,7 +336,7 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -389,7 +389,7 @@ const DATA = {
         "mods",
         "online"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -407,7 +407,7 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -425,7 +425,7 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -494,7 +494,7 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -548,7 +548,7 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -686,7 +686,7 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -704,13 +704,13 @@ const DATA = {
         "battle",
         "online"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_001671E8",
       "task_id": "T6",
-      "hle_comment": "Battle SELECT respawn: the host validates the native delay and chooses the spawn",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle SELECT respawn: host validates native 2s delay and chooses spawn",
+      "diff_calls": "847",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001673B8",
@@ -722,13 +722,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_001673B8",
       "task_id": "T6",
-      "hle_comment": "Battle respawn pose lookup in the mounted map",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map",
+      "diff_calls": "0 (static verified)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00167A88",
@@ -740,13 +740,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_00167A88",
       "task_id": "T6",
-      "hle_comment": "Battle spawn table construction from a mounted creator map",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map",
+      "diff_calls": "1",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00167C70",
@@ -758,13 +758,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_00167C70",
       "task_id": "T6",
-      "hle_comment": "Battle initial placement: offset cars beyond the native respawn count",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle initial placement: offset cars beyond native respawn count",
+      "diff_calls": "27",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00167D58",
@@ -777,13 +777,13 @@ const DATA = {
         "mods",
         "online"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_00167D58",
       "task_id": "T6",
-      "hle_comment": "Battle update (developer EOD_BATTLE_END_AFTER forces a winner)",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + Battle update (developer EOD_BATTLE_END_AFTER forces a winner)",
+      "diff_calls": "20",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x0016F4E8",
@@ -937,13 +937,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_001779C0",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "EntityMatrixOrthonormalizeRoundRobin (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "361",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00177B40",
@@ -955,13 +955,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_00177B40",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "SimSnapshotHistoryStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "362",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00177CA0",
@@ -973,13 +973,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_00177CA0",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "DynamicEntitiesPhysicsStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "360",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00178258",
@@ -991,13 +991,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_00178258",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "DynamicEntitiesPostStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "360",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001792E8",
@@ -1009,13 +1009,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_001792E8",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "TrackRacePreStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "362",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001793B8",
@@ -1027,13 +1027,13 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_mmo_sim.cpp",
+      "cpp_fn": "decomp_001793B8",
       "task_id": "T10",
-      "hle_comment": "",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "TrackRaceMidStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
+      "diff_calls": "361",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x0017B918",
@@ -1277,7 +1277,7 @@ const DATA = {
         "mods",
         "physics"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -1301,6 +1301,24 @@ const DATA = {
       "task_id": "T1",
       "hle_comment": "online car-to-car handoff, then CarApplySolvedContact as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF): solved impulse & damage dispatch",
       "diff_calls": "457",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00189E80",
+      "hex": "00189E80",
+      "name": "ProcessDeferredEventSlot",
+      "what": "Processes deferred physics/collision event slot.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_00189E80",
+      "task_id": "T11",
+      "hle_comment": "ProcessDeferredEventSlot (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "0 (static verified)",
       "diff_mismatches": 0
     },
     {
@@ -1475,13 +1493,31 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_ai.cpp",
+      "cpp_fn": "decomp_001A2D20",
       "task_id": "T6",
-      "hle_comment": "optional Battle bots: input after native AICar update",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "decomp_battle_ai.cpp (diff_run) + optional Battle bots: input after native AICar update",
+      "diff_calls": "916",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001ADDD0",
+      "hex": "001ADDD0",
+      "name": "PostPhysicsContactFlush",
+      "what": "Contact-solver flush dispatcher at start of DynamicEntitiesPostStep.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_001ADDD0",
+      "task_id": "T11",
+      "hle_comment": "PostPhysicsContactFlush (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "1327",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001B2868",
@@ -1558,20 +1594,20 @@ const DATA = {
     {
       "addr": "0x001B5840",
       "hex": "001B5840",
-      "name": "CarUpdateTimedDamage",
+      "name": "TimedDamageFeatUpdate",
       "what": "Applies inline timed-damage during vehicle update; suppressed by Invincibility mod.",
       "subsystem": "Custom Map Physics & Recovery",
       "tags": [
         "mods",
         "physics"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_physics_collision.cpp",
+      "cpp_fn": "timed_damage_feat_update_impl",
       "task_id": "T5",
-      "hle_comment": "optional invincibility: suppress inline timed-damage feat during native update",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "TimedDamageFeatUpdate as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); optional invincibility/mutator Deadly Ambition hook",
+      "diff_calls": "108",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001B8370",
@@ -1584,13 +1620,67 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_physics_collision.cpp",
+      "cpp_fn": "car_update_out_of_bounds_recovery_impl",
       "task_id": "T5",
-      "hle_comment": "optional manual-only human countdown recovery",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "CarUpdateOutOfBoundsRecovery as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); optional manual-only human countdown recovery",
+      "diff_calls": "1493",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001BEF40",
+      "hex": "001BEF40",
+      "name": "ReplayApplyEntities",
+      "what": "Applies recorded/replicated entity snapshot state during replay/sync.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_001BEF40",
+      "task_id": "T11",
+      "hle_comment": "ReplayApplyEntities (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "0 (static verified)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001BF3F8",
+      "hex": "001BF3F8",
+      "name": "SnapshotCaptureEntities",
+      "what": "Post-physics entity state snapshot capture.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_001BF3F8",
+      "task_id": "T11",
+      "hle_comment": "SnapshotCaptureEntities (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "1323",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001BFA30",
+      "hex": "001BFA30",
+      "name": "IsReplayOrOverrideActive",
+      "what": "Checks whether replay or state override is active.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_001BFA30",
+      "task_id": "T11",
+      "hle_comment": "IsReplayOrOverrideActive (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "12 (4 checked)",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001C31A0",
@@ -1602,7 +1692,7 @@ const DATA = {
         "mods",
         "ui"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -1645,6 +1735,24 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x001D57A8",
+      "hex": "001D57A8",
+      "name": "BroadphaseQueryCells",
+      "what": "100x100 spatial-hash broadphase query per dynamic entity; key to scaling past 20 cars.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_001D57A8",
+      "task_id": "T11",
+      "hle_comment": "BroadphaseQueryCells (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "529 (133 checked)",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001DE7B0",
       "hex": "001DE7B0",
       "name": "ChassisSweptBoxCollide",
@@ -1654,13 +1762,13 @@ const DATA = {
         "mods",
         "physics"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_physics_collision.cpp",
+      "cpp_fn": "chassis_swept_box_collide_impl",
       "task_id": "T5",
-      "hle_comment": "resolve swept chassis boxes against mounted portable map triangles",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "ChassisSweptBoxCollide / VehiclePhysicsStep as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); resolves swept chassis boxes against mounted portable map triangles",
+      "diff_calls": "107",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001E0DC8",
@@ -1778,7 +1886,7 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T7",
@@ -1796,13 +1904,13 @@ const DATA = {
         "mods",
         "physics"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_physics_collision.cpp",
+      "cpp_fn": "wheel_ground_query_impl",
       "task_id": "T5",
-      "hle_comment": "merge portable map triangle samples into the native wheel ground query",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "WheelGroundQuery as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); merges portable map triangle samples into native wheel ground query",
+      "diff_calls": "2263",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00212808",
@@ -1870,6 +1978,44 @@ const DATA = {
       "task_id": "BASE",
       "hle_comment": "WorldFrameRender: mlist calc and world passes 0..4 around the queued frame",
       "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00217220",
+      "hex": "00217220",
+      "name": "GetGlobalDynamicCollisionMask",
+      "what": "Returns global dynamic collision mask.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_00217220",
+      "task_id": "T11",
+      "hle_comment": "GetGlobalDynamicCollisionMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "2721 (681 checked)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00217240",
+      "hex": "00217240",
+      "name": "QueryDynamicOverlayGround",
+      "what": "Samples dynamic bridges, ramps, and moving prop surfaces every wheel tick.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_00217240",
+      "task_id": "T11",
+      "hle_comment": "QueryDynamicOverlayGround (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "2369 (593 checked)",
       "diff_mismatches": 0
     },
     {
@@ -2332,6 +2478,44 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00227830",
+      "hex": "00227830",
+      "name": "ScolGetSectorDynamicMask",
+      "what": "Reads dynamic collision sector mask for SCOL ground queries.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_00227830",
+      "task_id": "T11",
+      "hle_comment": "ScolGetSectorDynamicMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "2721 (681 checked)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00227950",
+      "hex": "00227950",
+      "name": "ScolQueryStaticGround",
+      "what": "Static track SCOL ground BVH/triangle sampler for server-side terrain queries.",
+      "subsystem": "Online Simulation & Input",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_broadphase_scol.cpp",
+      "cpp_fn": "decomp_00227950",
+      "task_id": "T11",
+      "hle_comment": "ScolQueryStaticGround (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
+      "diff_calls": "2370 (593 checked)",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x0023C400",
       "hex": "0023C400",
       "name": "CarAudioLoadVal",
@@ -2341,7 +2525,7 @@ const DATA = {
         "audio",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -2359,7 +2543,7 @@ const DATA = {
         "audio",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -2377,7 +2561,7 @@ const DATA = {
         "online",
         "ui"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T9",
@@ -2536,7 +2720,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2554,7 +2738,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2590,7 +2774,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2608,7 +2792,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2626,7 +2810,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2644,7 +2828,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2662,7 +2846,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2680,7 +2864,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2698,7 +2882,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -2734,7 +2918,7 @@ const DATA = {
         "career",
         "mods"
       ],
-      "status": "queued_priority",
+      "status": "in_progress",
       "file": "",
       "cpp_fn": "",
       "task_id": "T8",
@@ -5077,10 +5261,10 @@ const DATA = {
         "mods",
         "physics"
       ],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Parallel Subagent #5 active in d:\\eod-worktrees\\t5-physics-collision: manual recovery countdown, inline timed-damage feat, and custom map wheel ground / swept chassis box collision.",
-      "done_count": 0,
+      "status": "done",
+      "commit": "e8d98ed (merged to main)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors across Woodly Jump Race + Dundas No-Rules Race (0x1B8370: 1493/905, 0x1B5840: 108/66, 0x212500: 2263/566, 0x1DE7B0: 107/65). All 4 unit tests PASS.",
+      "done_count": 4,
       "total_count": 4,
       "functions": [
         {
@@ -5092,19 +5276,23 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "1493",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_physics_collision.cpp"
         },
         {
           "addr": "0x001B5840",
-          "name": "CarUpdateTimedDamage",
+          "name": "TimedDamageFeatUpdate",
           "what": "Applies inline timed-damage during vehicle update; suppressed by Invincibility mod.",
           "tags": [
             "mods",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "108",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_physics_collision.cpp"
         },
         {
           "addr": "0x00212500",
@@ -5114,8 +5302,10 @@ const DATA = {
             "mods",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "2263",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_physics_collision.cpp"
         },
         {
           "addr": "0x001DE7B0",
@@ -5125,8 +5315,10 @@ const DATA = {
             "mods",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "107",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_physics_collision.cpp"
         }
       ]
     },
@@ -5140,10 +5332,10 @@ const DATA = {
         "online",
         "battle"
       ],
-      "status": "queued",
-      "commit": "",
-      "notes": "Battle arena spawn tables, online SELECT respawn validation, BattleMaster update, and AI car input injection.",
-      "done_count": 0,
+      "status": "done",
+      "commit": "830e4e2 (merged to main @ 7771fa3)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors across Battle (8 AI), Woodly Jump Race (afton), and Dundas No-Rules (dundas) (0x1671E8: 847/847, 0x167A88: 1/1, 0x167C70: 27/27, 0x167D58: 20/20, 0x1A2D20: 916/916; 0x1673B8 static verified). battle_bots_test, battle_driver_test, eod_live_cheats_test PASS.",
+      "done_count": 6,
       "total_count": 6,
       "functions": [
         {
@@ -5154,8 +5346,10 @@ const DATA = {
             "online",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "847",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         },
         {
           "addr": "0x001673B8",
@@ -5165,8 +5359,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "0 (static verified)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         },
         {
           "addr": "0x00167A88",
@@ -5176,8 +5372,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "1",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         },
         {
           "addr": "0x00167C70",
@@ -5187,8 +5385,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "27",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         },
         {
           "addr": "0x00167D58",
@@ -5199,8 +5399,10 @@ const DATA = {
             "online",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "20",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         },
         {
           "addr": "0x001A2D20",
@@ -5210,8 +5412,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "916",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_ai.cpp"
         }
       ]
     },
@@ -5224,9 +5428,9 @@ const DATA = {
         "mods",
         "battle"
       ],
-      "status": "queued",
+      "status": "in_progress",
       "commit": "",
-      "notes": "Single-player Battle injection, 4-AI / 8-AI rosters, cross-class AI selection, and named rival kill feed.",
+      "notes": "Swarm worker @t7-battle-roster active in D:\\eod-worktrees\\t7-battle-roster (branch decomp/t7-battle-roster): single-player Battle injection, 4-AI / 8-AI rosters, cross-class AI selection, and named rival kill feed.",
       "done_count": 0,
       "total_count": 6,
       "functions": [
@@ -5308,9 +5512,9 @@ const DATA = {
         "mods",
         "career"
       ],
-      "status": "queued",
+      "status": "in_progress",
       "commit": "",
-      "notes": "Career rank gates, dealer stock pagination, trade-in valuation, 16-slot garage, and cross-class part compatibility.",
+      "notes": "Swarm worker @t8-career-garage active in D:\\eod-worktrees\\t8-career-garage (branch decomp/t8-career-garage): Career rank gates, dealer stock pagination, trade-in valuation, 16-slot garage, and cross-class part compatibility.",
       "done_count": 0,
       "total_count": 10,
       "functions": [
@@ -5436,9 +5640,9 @@ const DATA = {
         "ui",
         "audio"
       ],
-      "status": "queued",
+      "status": "in_progress",
       "commit": "",
-      "notes": "Widescreen HUD rows, MenuRun modal engine, showroom 360 orbit camera, and NASCAR audio/transmission hooks.",
+      "notes": "Swarm worker @t9-hud-audio-cam active in D:\\eod-worktrees\\t9-hud-audio-cam (branch decomp/t9-hud-audio-cam): widescreen HUD rows, MenuRun modal engine, showroom 360 orbit camera, and NASCAR audio/transmission hooks.",
       "done_count": 0,
       "total_count": 7,
       "functions": [
@@ -5531,10 +5735,10 @@ const DATA = {
         "online",
         "physics"
       ],
-      "status": "queued",
-      "commit": "",
-      "notes": "Pure simulation callees inside WorldStepTick (0x00177718) required to compile a zero-GPU 24/7 authoritative MMO server and lift the 20-car world pool cap.",
-      "done_count": 0,
+      "status": "done",
+      "commit": "f5f23b9 (merged to main)",
+      "notes": "Completed & merged on main: 2,166 / 2,166 checked, 0 EOD_DIFF mismatches & 0 heap errors across Woodly Jump Race (afton), Dundas No-Rules (dundas), and Battle 8 AI (battle).",
+      "done_count": 6,
       "total_count": 6,
       "functions": [
         {
@@ -5545,8 +5749,10 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "361",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
         },
         {
           "addr": "0x00177B40",
@@ -5556,8 +5762,10 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "362",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
         },
         {
           "addr": "0x00178258",
@@ -5567,8 +5775,10 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "360",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
         },
         {
           "addr": "0x001792E8",
@@ -5578,8 +5788,10 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "362",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
         },
         {
           "addr": "0x001793B8",
@@ -5589,8 +5801,10 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "361",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
         },
         {
           "addr": "0x00177CA0",
@@ -5600,8 +5814,161 @@ const DATA = {
             "online",
             "physics"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "360",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_sim.cpp"
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "MMO Spatial Broadphase, SCOL Ground, Contact Flush & Snapshot/Replay",
+      "subsystem": "Online Simulation & Input",
+      "priority": "MMO Server",
+      "tags": [
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "commit": "b8f794d (merged to main @ b2872c2)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors across afton, dundas, battle, and detention (0x1D57A8: 529 calls / 133 checked, 0x1ADDD0: 1327/1327, 0x1BF3F8: 1323/1323, 0x1BFA30: 12/4, 0x227950: 2370/593, 0x227830: 2721/681, 0x217240: 2369/593, 0x217220: 2721/681; 0x1BEF40 & 0x189E80 static verified).",
+      "done_count": 10,
+      "total_count": 10,
+      "functions": [
+        {
+          "addr": "0x001D57A8",
+          "name": "BroadphaseQueryCells",
+          "what": "100x100 spatial-hash broadphase query per dynamic entity; key to scaling past 20 cars.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "529 (133 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x001ADDD0",
+          "name": "PostPhysicsContactFlush",
+          "what": "Contact-solver flush dispatcher at start of DynamicEntitiesPostStep.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "1327",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x001BF3F8",
+          "name": "SnapshotCaptureEntities",
+          "what": "Post-physics entity state snapshot capture.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "1323",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x001BEF40",
+          "name": "ReplayApplyEntities",
+          "what": "Applies recorded/replicated entity snapshot state during replay/sync.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "0 (static verified)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x001BFA30",
+          "name": "IsReplayOrOverrideActive",
+          "what": "Checks whether replay or state override is active.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "12 (4 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x00189E80",
+          "name": "ProcessDeferredEventSlot",
+          "what": "Processes deferred physics/collision event slot.",
+          "tags": [
+            "online",
+            "physics"
+          ],
+          "diff_calls": "0 (static verified)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x00227950",
+          "name": "ScolQueryStaticGround",
+          "what": "Static track SCOL ground BVH/triangle sampler for server-side terrain queries.",
+          "tags": [
+            "online",
+            "mods",
+            "physics"
+          ],
+          "diff_calls": "2370 (593 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x00227830",
+          "name": "ScolGetSectorDynamicMask",
+          "what": "Reads dynamic collision sector mask for SCOL ground queries.",
+          "tags": [
+            "online",
+            "mods",
+            "physics"
+          ],
+          "diff_calls": "2721 (681 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x00217240",
+          "name": "QueryDynamicOverlayGround",
+          "what": "Samples dynamic bridges, ramps, and moving prop surfaces every wheel tick.",
+          "tags": [
+            "online",
+            "mods",
+            "physics"
+          ],
+          "diff_calls": "2369 (593 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
+        },
+        {
+          "addr": "0x00217220",
+          "name": "GetGlobalDynamicCollisionMask",
+          "what": "Returns global dynamic collision mask.",
+          "tags": [
+            "online",
+            "mods",
+            "physics"
+          ],
+          "diff_calls": "2721 (681 checked)",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_mmo_broadphase_scol.cpp"
         }
       ]
     }
