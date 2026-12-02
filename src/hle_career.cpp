@@ -15,19 +15,15 @@
 #include "core/cpu.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "decomp_career_garage.h"
 #include "funcs.h"
 #include "hle_career.h"
 #include "hle_showroom.h"
 #include "platform/platform.h"
 
 extern "C" {
-void f_002E5200_orig(void);
-void f_002E6C78_orig(void);
 void f_002E0F10_orig(void);
 void f_002E5758_orig(void);
-void f_002E3BC8_orig(void);
-void f_002E3E70_orig(void);
-void f_002E35F0_orig(void);
 void decomp_car_can_take_damage(void);  // 0x18AAD0 as readable C++ (src/decomp_vehicle_control.cpp)
 void f_001741C0_orig(void);
 void decomp_car_set_throttle(void);     // 0x18AA70 as readable C++ (src/decomp_vehicle_control.cpp)
@@ -135,7 +131,7 @@ void career_show_page_banner() {
 // AutoShopSetAvailable(out[5], mincap): the native pick, then the paged list over it.
 extern "C" void f_002E35F0(void) {
     const uint32_t out = g_ee.r[4].uw[0];
-    f_002E35F0_orig();
+    decomp_auto_shop_set_available();
     if (!g_config.career_all_cars) return;
     static const char *start = std::getenv("EOD_CAREER_DEALER_PAGE");  // developer: the first page shown (0-based)
     if (!s_visited && start) s_page = std::atoi(start);
@@ -252,7 +248,7 @@ bool eve_unplayed(uint32_t record) {
 
 extern "C" void f_002E5200(void) {
     const uint32_t record = g_ee.r[5].uw[0];
-    f_002E5200_orig();
+    decomp_career_check_eve_rank_gate();
     if (!g_config.career_open || g_ee.r[2].sd[0]) return;
     bool any_unplayed = false;
     for (uint32_t i = 0, n = ee_r32(0x4AB150); i < n && i < 64 && !any_unplayed; i++) any_unplayed = eve_unplayed(i);
@@ -274,7 +270,7 @@ extern "C" void f_002E5758(void) {
 // New rank after an Eve (native: rank - 6 + place, and 0 = champion when it is won at rank 1).
 // With CareerRank the player stays on the list: never below 1.
 extern "C" void f_002E6C78(void) {
-    f_002E6C78_orig();
+    decomp_career_update_rank_after_eve();
     const uint32_t res = ee_r32(kCDBRes);
     if (!g_config.career_rank || !sane(res, 4) || (int32_t)ee_r32(res) < 1) return;
     if ((int32_t)g_ee.r[2].sd[0] < 1) g_ee.r[2].sd[0] = 1;
@@ -324,7 +320,7 @@ extern "C" void f_002E3BC8(void) {
         g_ee.r[2].sd[0] = 0;
         return;
     }
-    f_002E3BC8_orig();
+    decomp_career_calc_depreciation();
 }
 
 // "Used Value" of an owned car (slot in a0): the native sale price is 90 % of the price paid
@@ -335,7 +331,7 @@ extern "C" void f_002E3E70(void) {
         g_ee.r[2].sd[0] = (int32_t)ee_r32(0x4AB0E0 + 0x14 * slot + 8);
         return;
     }
-    f_002E3E70_orig();
+    decomp_career_get_used_value();
 }
 
 // ---- challengers ------------------------------------------------------------------------------

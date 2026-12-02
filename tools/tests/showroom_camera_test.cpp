@@ -44,6 +44,11 @@ extern "C" void f_002DFDF8_orig(void) {}
 extern "C" void f_002E1380_orig(void) {}
 extern "C" void f_002E1BB0_orig(void) {}
 extern "C" void f_002E1BC0_orig(void) {}
+extern "C" void decomp_career_part_compat_mask(void) { f_002DFDF8_orig(); }
+extern "C" void decomp_career_validate_part_purchase(void) { f_002DED18_orig(); }
+extern "C" void decomp_career_garage_get_count(void) { f_002E1BB0_orig(); }
+extern "C" void decomp_career_garage_add_car(void) { f_002E1BC0_orig(); }
+extern "C" void decomp_career_garage_get_tuning(void) { f_002E1380_orig(); }
 
 static HostPadState s_mock_pad{};
 void platform_get_pad(int, HostPadState *out) {

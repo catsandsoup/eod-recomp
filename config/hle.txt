@@ -128,15 +128,15 @@
 0020D220 wrap     # MRAnim create (developer EOD_HEAP_CHECK logs its bone count against the fixed 0x740 block)
 00167D58 wrap     # decomp_battle_ai.cpp (diff_run) + Battle update (developer EOD_BATTLE_END_AFTER forces a winner)
 
-# Career unlocks (src/hle_career.cpp, docs/CAREER_UNLOCKS.md): each does nothing unless its [Cheats] setting is on
-002E35F0 wrap     # dealer stock: AutoShopSetAvailable(out[5], mincap); AllCars pages through every car
-002E5200 wrap     # Eve rank window test (rank, eve): OpenCareer = every Eve open
+# Career unlocks (src/hle_career.cpp, src/decomp_career_garage.cpp, docs/CAREER_UNLOCKS.md): each does nothing unless its [Cheats] setting is on
+002E35F0 wrap     # AutoShopSetAvailable as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); AllCars pages through every car
+002E5200 wrap     # CareerCheckEveRankGate as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); OpenCareer = every Eve open
 002E5758 wrap     # challenges.val / home_challenges.val loader: OpenCareer clears rep_required (Troy's Place)
-002E6C78 wrap     # new rank after an Eve: CareerRank never reaches 0 (champion ends the Career)
+002E6C78 wrap     # CareerUpdateRankAfterEve as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); CareerRank never reaches 0
 002E0F10 wrap     # get Career rank: CareerRank shows 1st on the Career screens that only display it
-002E3BC8 wrap     # depreciation of a car being sold or traded in: FreeSwap = none (full refund)
+002E3BC8 wrap     # CareerCalcDepreciation as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); FreeSwap = none (full refund)
 0018AAD0 wrap     # EOD_CAREER_TRACE probe, then CarCanTakeDamage as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
-002E3E70 wrap     # used value of an owned car (90 % of its price): FreeSwap = the full price
+002E3E70 wrap     # CareerGetUsedValue as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); FreeSwap = the full price
 003702F0 wrap     # dealer car list: per-frame selection details; tells career_vblank the dealer screen is up (page banner)
 0018AA70 wrap     # KillableChallengers throttle clamp, then CarSetThrottle as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
 0018AA68 wrap     # KillableChallengers brake clamp, then CarSetBrake as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
@@ -151,11 +151,11 @@
 
 001C31A0 wrap     # CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage
 001D2DC8 wrap     # CameraDirectorPlayTrack: tracks active clip track
-002DFDF8 wrap     # Career part compatibility bitmask lookup: universal cross-class part fitting
-002DED18 wrap     # Career part purchase validation: multi-stage upgrades and category swapping
-002E1BB0 wrap     # Career garage car count: extended garage slots (up to 16 cars)
-002E1BC0 wrap     # Career add car to garage: routes vehicles 4..15 into extended garage
-002E1380 wrap     # Career get car tuning block: tuning parameters for extended garage slots
+002DFDF8 wrap     # CareerPartCompatMask as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); universal cross-class part fitting
+002DED18 wrap     # CareerValidatePartPurchase as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); multi-stage upgrades and category swapping
+002E1BB0 wrap     # CareerGarageGetCount as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); extended garage slots (up to 16 cars)
+002E1BC0 wrap     # CareerGarageAddCar as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); routes vehicles 4..15 into extended garage
+002E1380 wrap     # CareerGarageGetTuning as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); tuning parameters for extended garage slots
 0034C9F8 wrap     # BonePaletteUpload: skinned pose to VU1 (src/bone_pose.cpp)
 0035DBD8 wrap     # BonePaletteWrite (src/bone_pose.cpp, readable C++; EOD_DIFF checks it)
 0035A810 wrap     # VifWriteUnpackMscal (src/bone_pose.cpp, readable C++; EOD_DIFF checks it)

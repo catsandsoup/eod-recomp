@@ -52,6 +52,14 @@ extern "C" void f_0018AAD0_orig() { s_orig_calls[6]++; g_ee.r[2].sd[0] = 1; }
 extern "C" void f_001741C0_orig() { g_ee.r[2].ud[0] = MEM_LW(0x3CDA24) != 6 ? 1 : 0; }
 extern "C" void f_0018AA70_orig() { MEM_SW(g_ee.r[4].uw[0] + 0x1B70, FPR[12].u); }
 extern "C" void f_0018AA68_orig() { MEM_SW(g_ee.r[4].uw[0] + 0x1B74, FPR[12].u); }
+extern "C" void decomp_car_can_take_damage(void) { f_0018AAD0_orig(); }
+extern "C" void decomp_car_set_throttle(void) { f_0018AA70_orig(); }
+extern "C" void decomp_car_set_brake(void) { f_0018AA68_orig(); }
+extern "C" void decomp_auto_shop_set_available(void) { f_002E35F0_orig(); }
+extern "C" void decomp_career_check_eve_rank_gate(void) { f_002E5200_orig(); }
+extern "C" void decomp_career_update_rank_after_eve(void) { f_002E6C78_orig(); }
+extern "C" void decomp_career_calc_depreciation(void) { f_002E3BC8_orig(); }
+extern "C" void decomp_career_get_used_value(void) { f_002E3E70_orig(); }
 static int s_info_calls;
 extern "C" void f_003702F0_orig() { s_info_calls++; }
 extern "C" void f_00370608_orig() {}
@@ -69,6 +77,11 @@ extern "C" void f_002DED18_orig() { g_ee.r[2].sd[0] = 4; }
 extern "C" void f_002E1BB0_orig() { g_ee.r[2].sd[0] = 4; }
 extern "C" void f_002E1BC0_orig() { g_ee.r[2].sd[0] = 1; }
 extern "C" void f_002E1380_orig() { g_ee.r[2].sd[0] = 1; }
+extern "C" void decomp_career_part_compat_mask(void) { f_002DFDF8_orig(); }
+extern "C" void decomp_career_validate_part_purchase(void) { f_002DED18_orig(); }
+extern "C" void decomp_career_garage_get_count(void) { f_002E1BB0_orig(); }
+extern "C" void decomp_career_garage_add_car(void) { f_002E1BC0_orig(); }
+extern "C" void decomp_career_garage_get_tuning(void) { f_002E1380_orig(); }
 extern "C" void f_0016F4E8_orig() {}
 extern "C" void f_0016F748_orig() {}
 extern "C" void f_0016F4E8();

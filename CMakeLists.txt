@@ -523,6 +523,24 @@ if(BUILD_TESTING)
     add_test(NAME VisualCarListDiff COMMAND eod_visual_car_list_test diff)
     set_tests_properties(VisualCarListNative VisualCarListOriginal PROPERTIES ENVIRONMENT "EOD_DIFF=")
     set_tests_properties(VisualCarListDiff PROPERTIES ENVIRONMENT "EOD_DIFF=218E68")
+
+    set(EOD_CAREER_GARAGE_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_career_garage_test_gen)
+    set(EOD_CAREER_GARAGE_TEST_SOURCES
+      ${EOD_CAREER_GARAGE_TEST_GEN}/rec_079.c
+      ${EOD_CAREER_GARAGE_TEST_GEN}/rec_080.c
+      ${EOD_CAREER_GARAGE_TEST_GEN}/rec_081.c)
+    add_custom_command(OUTPUT ${EOD_CAREER_GARAGE_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 2E35F0,2E5200,2E6C78,2E3BC8,2E3E70,2DFDF8,2DED18,2E1BB0,2E1BC0,2E1380 --out ${EOD_CAREER_GARAGE_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_career_garage_test tools/tests/decomp_career_garage_test.cpp
+      src/decomp_career_garage.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_CAREER_GARAGE_TEST_SOURCES})
+    target_include_directories(eod_decomp_career_garage_test PRIVATE runtime runtime/include src)
+    add_test(NAME DecompCareerGarage COMMAND eod_decomp_career_garage_test)
+    set_tests_properties(DecompCareerGarage PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)
