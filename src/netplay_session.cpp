@@ -8,6 +8,7 @@
 #include "netplay_invariants.h"
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
+#include "netplay_mod_stream.h"
 #include "battle_layout.h"
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
@@ -344,6 +345,7 @@ struct Peer {
     uint32_t heartbeat_serial = 0;
     uint64_t next_map_send = 0;
     std::string verified_map;
+    bool local_mods_differ = false;
     uint32_t vehicle = 0;
     std::string vname;
     uint8_t phase = P_LOBBY;
@@ -375,8 +377,14 @@ struct Session::Impl {
     uint16_t port = 0;
     std::string status, name = default_name();
     maps::LobbyMaps maps;
+    mod_stream::HostModStreamer host_mods;
+    mod_stream::GuestModStreamer guest_mods;
+    uint64_t last_mod_manifest_send = 0;
+    std::filesystem::path mods_root() const {
+        return std::filesystem::u8path(g_config_path).parent_path() / "mods";
+    }
     std::filesystem::path map_directory() const {
-        return std::filesystem::u8path(g_config_path).parent_path() / "mods" / "maps";
+        return mods_root() / "maps";
     }
     // host side
     std::map<uint8_t, Peer> peers;
@@ -857,7 +865,17 @@ struct Session::Impl {
         EOD_CLOSESOCK(fd); fd = -1;
         return false;
     }
-    void close_game() { maps.clear(); relay.stop(fd); relay_presence_at = 0; online_stop(); if (fd >= 0) EOD_CLOSESOCK(fd); fd = -1; }
+    void close_game() {
+        maps.clear();
+        host_mods.clear();
+        guest_mods.reset();
+        eod::vfs::global_vfs().unmount(eod::vfs::Layer::ServerSession);
+        relay.stop(fd);
+        relay_presence_at = 0;
+        online_stop();
+        if (fd >= 0) EOD_CLOSESOCK(fd);
+        fd = -1;
+    }
     void fail_guest_join(std::string message) {
         if (welcomed) { Writer w; send_to(host_addr, K_LEAVE, my_id, w); }
         last_error = std::move(message);
@@ -1136,6 +1154,96 @@ struct Session::Impl {
         }
     }
 
+    // ---- Wave 3 FR-LOB-2 / RT-3 / RT-21: Mod & Preset Lobby Streaming Helpers
+    std::vector<std::filesystem::path> collect_active_custom_cars() const {
+        std::vector<std::filesystem::path> cars;
+        const std::filesystem::path cars_dir = mods_root() / "cars";
+        std::error_code ec;
+        for (std::filesystem::directory_iterator it(cars_dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const auto &entry = *it;
+            if (!std::filesystem::is_regular_file(entry.symlink_status(ec))) continue;
+            auto ext = entry.path().extension().u8string();
+            for (char &c : ext) if (c >= 'A' && c <= 'Z') c += 32;
+            if (ext == ".car") cars.push_back(entry.path());
+            if (cars.size() >= 8) break;
+        }
+        std::sort(cars.begin(), cars.end());
+        return cars;
+    }
+
+    std::optional<mutator::GametypeConfig> active_host_preset_config() const {
+        mutator::GametypeConfig cfg;
+        std::string err;
+        if (has_host_mutator_draft && !host_mutator_draft.custom_json.empty() &&
+            mutator::parse_gametype_json(host_mutator_draft.custom_json, cfg, err)) {
+            return cfg;
+        }
+        if (gametype_preset != mutator::PRESET_STANDARD && mutator::build_preset(gametype_preset, cfg)) {
+            return cfg;
+        }
+        return std::nullopt;
+    }
+
+    void send_mod_manifest(const sockaddr_in *single_peer = nullptr) {
+        if (role != Role::Host) return;
+        Writer w;
+        mod_stream::put_manifest(w, host_mods.manifest());
+        if (single_peer) {
+            send_to(*single_peer, mod_stream::wire::K_MOD_MANIFEST, 0, w);
+        } else {
+            for (auto &kv : peers) {
+                if (kv.second.alive) send_to(kv.second.addr, mod_stream::wire::K_MOD_MANIFEST, 0, w);
+            }
+        }
+    }
+
+    void rebuild_host_mod_manifest() {
+        if (role != Role::Host) return;
+        host_mods.set_source_name(name);
+        std::optional<std::filesystem::path> map_file;
+        if (!maps.id.empty()) {
+            const auto candidate = map_directory() / std::filesystem::u8path(maps.id);
+            std::error_code ec;
+            if (std::filesystem::is_regular_file(candidate, ec)) map_file = candidate;
+        }
+        std::string err;
+        if (!host_mods.set_active_session(mods_root(), map_file, collect_active_custom_cars(),
+                                          active_host_preset_config(), EOD_RELEASE_VERSION, err)) {
+            if (!err.empty()) last_error = err;
+            return;
+        }
+        last_mod_manifest_send = 0;
+        send_mod_manifest();
+    }
+
+    void send_guest_mod_status(const std::string &verified_hash, const std::string &active_hash,
+                               uint8_t pct, uint32_t rx, uint32_t total,
+                               bool failed, const std::string &error) {
+        if (role != Role::Guest || !welcomed) return;
+        Writer w;
+        mod_stream::put_mod_status(w, verified_hash, active_hash, pct, rx, total, failed, error);
+        send_to(host_addr, mod_stream::wire::K_MOD_STATUS, my_id, w);
+    }
+
+    void apply_guest_completed_mods() {
+        if (guest_mods.active_preset().has_value()) {
+            has_host_mutator_draft = true;
+            populate_draft_from_config(host_mutator_draft, *guest_mods.active_preset(), lobby_gametype_preset);
+        }
+        // Mount guest's ephemeral car overlay only if a custom map isn't occupying ServerSession.
+        if (!guest_mods.session_overlay_dir().empty() &&
+            !eod::vfs::global_vfs().is_mounted(eod::vfs::Layer::ServerSession)) {
+            const auto car_dir = guest_mods.session_overlay_dir() / "DATA" / "CAR";
+            std::error_code ec;
+            if (std::filesystem::is_directory(car_dir, ec)) {
+                eod::vfs::global_vfs().mount(eod::vfs::Layer::ServerSession,
+                                             guest_mods.session_overlay_dir().u8string(),
+                                             "mod_stream");
+            }
+        }
+        catalog_cache::global().refresh(mods_root().u8string());
+    }
+
     // ---------------------------------------------------------------- lobby helpers
     std::string mode_name() const { return event_pick; }
     std::string mode_display_name() const {
@@ -1408,14 +1516,26 @@ game_frontend::Snapshot Session::snapshot() const {
         s.custom_map_title = d.maps.offer.title;
         s.lobby_ai_count = s.is_host ? d.ai_count : d.lobby_ai_count;
         s.lobby_capacity = s.is_host ? static_cast<int>(d.capacity()) : static_cast<int>(d.lobby_capacity);
-        s.map_verified = (d.maps.verified == d.maps.offer.hash);
-        s.map_downloading = (d.role == Impl::Role::Guest && !s.map_verified && d.maps.offer.size > 0);
-        s.map_download_pct = s.map_downloading
-            ? static_cast<int>(std::min<uint64_t>(100, 100ULL * d.maps.download.received_bytes() / d.maps.offer.size))
-            : (s.map_verified ? 100 : 0);
+        s.map_verified = (d.maps.verified == d.maps.offer.hash) &&
+                         (d.role != Impl::Role::Guest || d.guest_mods.ready() || d.guest_mods.skipped_by_host());
+        const auto mod_prog = d.guest_mods.progress();
+        const bool map_dl = (d.role == Impl::Role::Guest && d.maps.verified != d.maps.offer.hash && d.maps.offer.size > 0);
+        const bool mod_dl = (d.role == Impl::Role::Guest && mod_prog.active);
+        s.map_downloading = map_dl || mod_dl;
+        if (map_dl) {
+            s.map_download_pct = static_cast<int>(std::min<uint64_t>(100, 100ULL * d.maps.download.received_bytes() / d.maps.offer.size));
+        } else if (mod_dl) {
+            s.map_download_pct = mod_prog.percent();
+        } else {
+            s.map_download_pct = s.map_verified ? 100 : 0;
+        }
         if (d.role == Impl::Role::Host) s.custom_maps = d.maps.catalog;
-        else if (s.map_downloading)
+        else if (map_dl)
             s.status = "Receiving " + d.maps.offer.title + " (" + std::to_string(s.map_download_pct) + "%)";
+        else if (mod_dl)
+            s.status = mod_prog.status_text();
+        else if (d.role == Impl::Role::Guest && d.guest_mods.failed() && !d.guest_mods.last_error().empty())
+            s.status = d.guest_mods.last_error();
         s.can_cancel = true;
         s.invite = d.role == Impl::Role::Host ? d.host_address : "";
         s.address = s.invite;
@@ -1439,21 +1559,31 @@ game_frontend::Snapshot Session::snapshot() const {
                 if (p.id) {
                     const Peer &peer = d.peers.at(p.id);
                     s.players.back().identity = peer.identity;
-                    s.players.back().map_ready = (peer.verified_map == d.maps.offer.hash);
+                    s.players.back().map_ready = (peer.verified_map == d.maps.offer.hash) &&
+                                                 d.host_mods.peer_ready_for_start(p.id);
                 }
             }
             const bool joining = d.relay.has_joining_guest(t_now);
             s.can_start = s.phase == S::Phase::Lobby && !joining && !d.human_battle_wait() && d.in_menu && session_catalog::ready() &&
                           session_catalog::online_vehicle_is_drivable(d.my_vehicle) &&
                           d.all_peers([&](const Peer &p) {
+                              const auto *mst = d.host_mods.peer_state(p.id);
+                              if (mst && mst->skipped) return true;
                               return p.at_menu && p.ready && p.verified_map == d.maps.offer.hash &&
+                                     d.host_mods.peer_ready_for_start(p.id) &&
                                      session_catalog::online_vehicle_is_drivable(p.vehicle);
                           });
             if (!s.can_start && s.phase == S::Phase::Lobby) {
+                const std::string mod_summary = d.host_mods.lobby_progress_summary();
                 if (joining || !d.all_peers([](const Peer &p) { return p.lobby_heartbeat_received; }))
                     s.status = "Waiting for players to finish joining";
+                else if (!mod_summary.empty()) s.status = mod_summary;
                 else if (const char *reason = d.human_battle_wait()) s.status = reason;
                 else s.status = d.in_menu ? "Waiting for game data or players to be ready" : "Waiting for the game main menu";
+            }
+            if (d.host_mods.first_stalled_peer().has_value()) {
+                s.options.push_back({"skip_stuck", "SKIP STUCK DOWNLOADER", "SKIP", s.phase == S::Phase::Lobby,
+                                     "Skip stalled mod downloads so ready players can start immediately."});
             }
             auto ai_label = [](int v) -> std::string {
                 if (v <= 0) return "OFF";
@@ -1747,6 +1877,7 @@ void Session::submit(game_frontend::Command c) {
         d.host_address = local_ip() + ":" + std::to_string(d.port);
         d.role = Impl::Role::Host; d.peers.clear(); d.ensure_defaults(); d.status = "Waiting for friends"; d.my_phase = P_LOBBY;
         d.maps.inventory(d.map_directory());
+        d.rebuild_host_mod_manifest();
         d.my_vehicle = d.my_vehicle ? d.my_vehicle : 0;
         d.code = std::getenv("EOD_NETPLAY_CODE") ? std::getenv("EOD_NETPLAY_CODE") : Impl::new_code();
         d.route_text = "Looking for the best route...";
@@ -1825,6 +1956,7 @@ void Session::submit(game_frontend::Command c) {
             d.ensure_defaults();
         }
         for (auto &entry : d.peers) entry.second.ready = false;
+        d.rebuild_host_mod_manifest();
         d.last_lobby_send = 0;
         break;
     }
@@ -1832,6 +1964,12 @@ void Session::submit(game_frontend::Command c) {
         if (d.role == Impl::Role::Guest && d.lobby_received && !in_event_ && !d.pending_start) {
             if (c.enabled && d.maps.verified != d.maps.offer.hash) {
                 d.last_error = "Waiting for the verified host map.";
+                break;
+            }
+            if (c.enabled && !d.guest_mods.ready() && !d.guest_mods.skipped_by_host()) {
+                d.last_error = d.guest_mods.failed()
+                    ? ("Mod download failed: " + d.guest_mods.last_error())
+                    : "Waiting for host session mods to finish downloading.";
                 break;
             }
             if (c.enabled && !session_catalog::online_vehicle_is_drivable(d.my_vehicle)) {
@@ -1846,12 +1984,26 @@ void Session::submit(game_frontend::Command c) {
         if (d.role != Impl::Role::Host || d.pending_start || in_event_) return;
         if (d.relay.has_joining_guest(now_us())) { d.last_error = "Waiting for players to finish joining"; return; }
         if (!d.in_menu) { d.last_error = "Go back to the game's main menu first (leave the current event), then press START."; return; }
-        for (auto &kv : d.peers) if (kv.second.alive && !kv.second.at_menu) { d.last_error = kv.second.name + " is not at the main menu yet."; return; }
-        if (!d.all_peers([&](const Peer &p) { return p.verified_map == d.maps.offer.hash; })) {
-            d.last_error = "Waiting for players to verify the selected map.";
+        for (auto &kv : d.peers) {
+            const auto *mst = d.host_mods.peer_state(kv.first);
+            if (kv.second.alive && !(mst && mst->skipped) && !kv.second.at_menu) {
+                d.last_error = kv.second.name + " is not at the main menu yet."; return;
+            }
+        }
+        if (!d.all_peers([&](const Peer &p) {
+            const auto *mst = d.host_mods.peer_state(p.id);
+            if (mst && mst->skipped) return true;
+            return p.verified_map == d.maps.offer.hash && d.host_mods.peer_ready_for_start(p.id);
+        })) {
+            d.last_error = "Waiting for players to finish downloading session mods (or Skip/Kick stalled players).";
             return;
         }
-        for (const auto &kv : d.peers) if (kv.second.alive && !kv.second.ready) { d.last_error = kv.second.name + " is not ready."; return; }
+        for (const auto &kv : d.peers) {
+            const auto *mst = d.host_mods.peer_state(kv.first);
+            if (kv.second.alive && !(mst && mst->skipped) && !kv.second.ready) {
+                d.last_error = kv.second.name + " is not ready."; return;
+            }
+        }
         if (!session_catalog::ready() || d.track_name.empty()) { d.last_error = "The game data is still loading. Wait a moment at the main menu, then press START."; return; }
         d.ensure_defaults();
         if (!d.maps.id.empty()) {
@@ -1869,18 +2021,29 @@ void Session::submit(game_frontend::Command c) {
         }
         for (const auto &kv : d.peers) {
             const Peer &peer = kv.second;
-            if (peer.alive && !session_catalog::online_vehicle_is_drivable(peer.vehicle)) {
+            const auto *mst = d.host_mods.peer_state(kv.first);
+            if (peer.alive && !(mst && mst->skipped) && !session_catalog::online_vehicle_is_drivable(peer.vehicle)) {
                 d.last_error = peer.name + " must select a drivable car installed on the host.";
                 return;
             }
         }
+        const uint32_t next_event_id = d.event_id + 1;
         d.event_guest_mask = 0;
-        for (const auto &item : d.peers)
-            if (item.second.alive) d.event_guest_mask |= uint16_t(1u << item.first);
+        for (auto &item : d.peers) {
+            if (!item.second.alive) continue;
+            const auto *mst = d.host_mods.peer_state(item.first);
+            if (mst && mst->skipped &&
+                (item.second.verified_map != d.maps.offer.hash ||
+                 mst->verified_manifest_hash != d.host_mods.manifest().manifest_hash)) {
+                item.second.waiting_event = next_event_id;
+                continue;
+            }
+            d.event_guest_mask |= uint16_t(1u << item.first);
+        }
         d.event_ai_count = resolve_event_ai_count(
             d.human_battle(), d.ai_count, d.capacity(),
             1u + static_cast<uint32_t>(std::bitset<16>(d.event_guest_mask).count()));
-        d.event_id++; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
+        d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
             mutator::GametypeConfig preset_cfg;
             std::string draft_err;
@@ -1960,6 +2123,7 @@ void Session::submit(game_frontend::Command c) {
         Writer notice; notice.str("Removed from the lobby by the host.",80);
         d.send_to(it->second.addr,K_KICK,0,notice);
         it->second.alive = false;
+        d.host_mods.remove_peer(id);
         d.release_driver(it->second);
         d.status = it->second.name + " removed";
         break;
@@ -1967,12 +2131,37 @@ void Session::submit(game_frontend::Command c) {
     case K::Option: {
         if (d.role == Impl::Role::None || d.pending_start || in_event_) return;
         if (d.role == Impl::Role::Guest && !d.lobby_received) return;
+        if (d.role == Impl::Role::Host && c.text == "skip_stuck") {
+            if (auto pid = d.host_mods.first_stalled_peer()) {
+                d.host_mods.set_peer_skipped(*pid, true);
+                auto pit = d.peers.find(*pid);
+                if (pit != d.peers.end() && pit->second.alive) {
+                    Writer sw;
+                    mod_stream::put_mod_skip(sw, true, "Host skipped stalled mod download; waiting in lobby.");
+                    d.send_to(pit->second.addr, mod_stream::wire::K_MOD_SKIP, 0, sw);
+                    d.status = "Skipped " + pit->second.name + "'s stalled download";
+                }
+            }
+            return;
+        }
+        if (d.role == Impl::Role::Host && c.text.compare(0, 9, "skip_mod:") == 0) {
+            const auto pid = static_cast<uint8_t>(std::strtoul(c.text.c_str() + 9, nullptr, 10));
+            auto pit = d.peers.find(pid);
+            if (pid != 0 && pit != d.peers.end() && pit->second.alive && d.host_mods.set_peer_skipped(pid, true)) {
+                Writer sw;
+                mod_stream::put_mod_skip(sw, true, "Host skipped stalled mod download; waiting in lobby.");
+                d.send_to(pit->second.addr, mod_stream::wire::K_MOD_SKIP, 0, sw);
+                d.status = "Skipped " + pit->second.name + "'s stalled download";
+            }
+            return;
+        }
         if (d.role == Impl::Role::Guest && (c.text == "car" || c.text == "paint" || c.text.compare(0, 10, "car_model:") == 0)) {
             d.guest_ready = false;
             d.last_hb = 0;
         }
         if ((c.text == "track" || c.text == "mode") && !d.maps.id.empty()) return;
         d.cycle(c.text, c.value >= 0 ? 1 : -1);
+        if (d.role == Impl::Role::Host && c.text == "mode") d.rebuild_host_mod_manifest();
         break;
     }
     case K::MicrophoneEnabled:
@@ -2031,6 +2220,7 @@ void Session::submit(game_frontend::Command c) {
         ++d.host_mutator_serial;
         if (d.role == Impl::Role::Host && !in_event_) {
             d.send_lobby_mutator_draft();
+            d.rebuild_host_mod_manifest();
             d.last_lobby_send = 0;
         }
         break;
@@ -2312,10 +2502,8 @@ void Session::poll() {
                 }
                 const auto content = r.str();
                 if (!r.ok) continue;
-                if (content != d.checked_content.value) {
-                    w.u8(4); put_required_content(w, d.checked_content);
-                    d.send_to(from, K_REFUSE, 0, w); continue;
-                }
+                const auto compat = evaluate_join_compatibility(kProtocol, static_cast<uint16_t>(proto),
+                                                                d.checked_content.value, content);
                 const auto attempt = r.p < r.e ? r.str() : std::string();
                 if (!r.ok || r.p != r.e || sender != 0 || (!attempt.empty() && attempt.size() != 32)) continue;
                 if (pp && !attempt.empty() && !pp->join_attempt.empty() && pp->join_attempt != attempt) continue;
@@ -2348,11 +2536,18 @@ void Session::poll() {
                     d.remember(nm, p.secret);
                     std::fprintf(stderr, "[netplay] %s joined from %s as player %u\n", nm.c_str(), sockaddr_text(from).c_str(), id);
                 }
+                pp->local_mods_differ = compat.local_mods_differ;
+                if (compat.local_mods_differ) {
+                    std::fprintf(stderr, "[netplay] %s joined with differing local offline mods (FR-LOB-1 admitted; streaming session mods in lobby)\n",
+                                 pp->name.c_str());
+                }
                 w.u8(pp->id);
                 { std::vector<uint8_t> raw; netplay_online::unhex(pp->secret, raw); for (uint8_t b : raw) w.u8(b); }
                 w.str(d.checked_content.value,16);
                 d.relay.admit(attempt, t);
                 d.send_to(from, K_WELCOME, 0, w);
+                d.host_mods.ensure_peer(pp->id, pp->name, t);
+                if (!d.host_mods.manifest().empty()) d.send_mod_manifest(&from);
                 if (!in_event_ && (d.has_host_mutator_draft || d.gametype_preset != mutator::PRESET_STANDARD)) {
                     d.send_lobby_mutator_draft(&from);
                 }
@@ -2377,6 +2572,25 @@ void Session::poll() {
                     packet.b.insert(packet.b.end(), data.begin(), data.end());
                     d.send_to(p.addr, K_MAP_CHUNK, 0, packet);
                 }
+            } else if (kind == mod_stream::wire::K_MOD_REQUEST) {
+                std::string hash; uint32_t first = 0, missing = 0;
+                if (!mod_stream::get_mod_request(r, hash, first, missing) || t < p.next_map_send) continue;
+                p.next_map_send = t + 12000;
+                for (uint32_t i = 0; i < maps::window_chunks; ++i) {
+                    if (!(missing & (uint32_t(1) << i))) continue;
+                    std::vector<uint8_t> data;
+                    if (!d.host_mods.read_chunk(hash, first + i, data)) continue;
+                    Writer packet;
+                    mod_stream::put_mod_chunk(packet, hash, first + i, data);
+                    d.send_to(p.addr, mod_stream::wire::K_MOD_CHUNK, 0, packet);
+                }
+                d.host_mods.on_peer_chunk_served(p.id, t);
+            } else if (kind == mod_stream::wire::K_MOD_STATUS) {
+                std::string verified_hash, active_hash, err_msg;
+                uint8_t pct = 0; uint32_t rx = 0, total = 0; bool failed = false;
+                if (!mod_stream::get_mod_status(r, verified_hash, active_hash, pct, rx, total, failed, err_msg)) continue;
+                d.host_mods.on_peer_status(p.id, verified_hash, active_hash, pct, rx, total, failed, err_msg, t);
+                if (failed) p.ready = false;
             } else if (kind == K_HEARTBEAT) {
                 const auto requested = clean_name(r.str());
                 const bool ready = r.u8();
@@ -2394,7 +2608,7 @@ void Session::poll() {
                 if (requested != p.requested_name) { p.requested_name = requested; p.name = d.available_name(requested, p.id); }
                 p.lobby_heartbeat_received = true;
                 p.verified_map = verified_map;
-                p.ready = ready && verified_map == d.maps.offer.hash; p.vehicle = vehicle; p.vname = std::move(vehicle_name); p.phase = (uint8_t)phase; p.seen_event = seen_event;
+                p.ready = ready && verified_map == d.maps.offer.hash && d.host_mods.peer_ready_for_start(p.id); p.vehicle = vehicle; p.vname = std::move(vehicle_name); p.phase = (uint8_t)phase; p.seen_event = seen_event;
                 p.at_menu = flags & 1; p.got_track = flags & 2; p.got_roster = flags & 4; p.got_go = flags & 8; p.got_start = flags & 16; p.car_done = flags & 32;
                 if ((flags & 64) && seen_event == d.event_id && in_event_ && d.go &&
                     p.waiting_event != d.event_id) {
@@ -2407,6 +2621,7 @@ void Session::poll() {
                 p.alive = false;
                 std::fprintf(stderr, "[netplay] %s left\n", p.name.c_str());
                 d.status = p.name + " left";
+                d.host_mods.remove_peer(p.id);
                 d.release_driver(p);
             } else if (kind == K_CHICKEN || kind == K_CHICKEN_ACK) {
                 if (in_event_ && p.waiting_event != d.event_id)
@@ -2511,9 +2726,8 @@ void Session::poll() {
                 uint8_t raw[16]; for (auto &b : raw) b = (uint8_t)r.u8();
                 const auto content = r.str();
                 if (!r.ok || r.p != r.e || assigned == 0 || assigned >= kMaxPlayers) continue;
-                if (content != d.checked_content.value) {
-                    d.fail_guest_join("Game content does not match the host. Install the same gameplay mods.");
-                    return;
+                if (!content.empty() && content != d.checked_content.value) {
+                    std::fprintf(stderr, "[netplay] admitted to host lobby with differing local offline mods (FR-LOB-1)\n");
                 }
                 d.host_activity.heard();
                 d.my_id = assigned;
@@ -2529,13 +2743,6 @@ void Session::poll() {
                 if (d.welcomed || sender != 0) continue;
                 uint32_t why = r.u8();
                 if (!r.ok) continue;
-                if (why == 4 && r.p != r.e) {
-                    ContentFingerprint required;
-                    if (get_required_content(r, required) && required.value != d.checked_content.value) {
-                        d.content_mismatch(required);
-                        return;
-                    }
-                }
                 if (why == 1) {
                     std::string message = "The host has a different game version. ";
                     if (r.p != r.e) {
@@ -2549,7 +2756,9 @@ void Session::poll() {
                                "). Install the same build and retry.";
                     d.fail_guest_join(std::move(message));
                 } else {
-                    d.fail_guest_join(why == 2 ? "An event is running. You can join when it ends." : why == 4 ? "Game content does not match. Install the same gameplay mods as the host." : "The game is full.");
+                    d.fail_guest_join(why == 2 ? "An event is running. You can join when it ends."
+                                               : why == 4 ? "The host is running an older lobby without mod streaming. Ask the host to update."
+                                                          : "The game is full.");
                 }
                 return;
             } else if (kind == K_KICK) {
@@ -2604,8 +2813,11 @@ void Session::poll() {
                     d.guest_ready = false;
                     std::string error;
                     if (!d.maps.receive_offer(d.map_directory(), remote, error)) {
-                        d.fail_guest_join("Host map unavailable: " + error);
-                        return;
+                        d.maps.clear();
+                        d.last_error = "Host map unavailable: " + error;
+                        d.status = d.last_error;
+                        d.last_hb = 0;
+                        continue;
                     }
                     d.maps.last_progress = now_us();
                     d.last_hb = 0;
@@ -2657,7 +2869,74 @@ void Session::poll() {
                     d.maps.last_progress = now_us();
                     if (d.maps.download.complete() && d.maps.finish_download(error)) d.last_hb = 0;
                 }
-                if (!error.empty()) { d.fail_guest_join("Host map download failed: " + error); return; }
+                if (!error.empty()) {
+                    d.maps.clear();
+                    d.guest_ready = false;
+                    d.last_error = "Host map download failed: " + error + " Returned cleanly to lobby.";
+                    d.status = d.last_error;
+                    d.last_hb = 0;
+                    continue;
+                }
+            } else if (kind == mod_stream::wire::K_MOD_MANIFEST) {
+                if (!d.welcomed || sender != 0 || in_event_ || d.pending_start) continue;
+                mod_stream::SessionManifest remote_manifest;
+                if (!mod_stream::get_manifest(r, remote_manifest)) {
+                    d.guest_ready = false;
+                    d.last_error = "Host sent an invalid mod manifest. Returned cleanly to lobby.";
+                    d.status = d.last_error;
+                    d.send_guest_mod_status("", "", 0, 0, 0, true, d.last_error);
+                    continue;
+                }
+                d.guest_mods.set_map_validator([](const std::filesystem::path &archive, std::string &err) {
+                    return static_cast<bool>(eod::vfs::inspect_map(archive, err));
+                });
+                std::string mod_err;
+                const bool ok = d.guest_mods.apply_manifest(d.mods_root(), remote_manifest, t, mod_err);
+                if (!ok) {
+                    d.guest_ready = false;
+                    d.last_error = mod_err;
+                    d.status = mod_err;
+                    d.send_guest_mod_status("", "", 0, 0, 0, true, mod_err);
+                    continue;
+                }
+                if (d.guest_mods.ready()) {
+                    d.apply_guest_completed_mods();
+                } else {
+                    d.guest_ready = false;
+                }
+                const auto p = d.guest_mods.progress();
+                d.send_guest_mod_status(d.guest_mods.verified_manifest_hash(), d.guest_mods.active_download_hash(),
+                                        static_cast<uint8_t>(p.percent()),
+                                        static_cast<uint32_t>(p.bytes_received),
+                                        static_cast<uint32_t>(p.bytes_total), false, "");
+                d.last_hb = 0;
+            } else if (kind == mod_stream::wire::K_MOD_CHUNK) {
+                if (!d.welcomed || sender != 0 || in_event_ || d.pending_start) continue;
+                std::string hash; uint32_t index = 0; const uint8_t *chunk_data = nullptr; size_t chunk_len = 0;
+                if (!mod_stream::get_mod_chunk(r, hash, index, chunk_data, chunk_len)) continue;
+                d.guest_mods.accept_chunk(hash, index, chunk_data, chunk_len, t,
+                    [&](const std::string &vh, const std::string &ah, uint8_t pct,
+                        uint32_t rx, uint32_t total, bool failed, const std::string &err) {
+                        d.send_guest_mod_status(vh, ah, pct, rx, total, failed, err);
+                    });
+                if (d.guest_mods.failed()) {
+                    d.guest_ready = false;
+                    d.last_error = d.guest_mods.last_error();
+                    d.status = d.last_error;
+                    d.last_hb = 0;
+                } else if (d.guest_mods.ready()) {
+                    d.apply_guest_completed_mods();
+                    d.last_hb = 0;
+                }
+            } else if (kind == mod_stream::wire::K_MOD_SKIP) {
+                if (!d.welcomed || sender != 0) continue;
+                bool skipped = false; std::string reason;
+                if (!mod_stream::get_mod_skip(r, skipped, reason)) continue;
+                d.guest_mods.set_skipped_by_host(skipped);
+                if (skipped) {
+                    d.guest_ready = false;
+                    d.status = reason.empty() ? "Waiting in lobby while mod downloads finish." : reason;
+                }
             } else if (kind == K_START) {
                 if (!d.lobby_received || sender != 0) continue;
                 uint32_t id = r.u32(); std::string ev = r.str(); uint32_t seed = r.u32(); std::string tr = r.str(); uint8_t rules = r.u8();
@@ -2919,7 +3198,18 @@ void Session::poll() {
             if (p.alive && p.activity.expired()) {
                 p.alive = false; d.status = p.name + " lost connection";
                 std::fprintf(stderr, "[netplay] %s timed out\n", p.name.c_str());
+                d.host_mods.remove_peer(p.id);
                 d.release_driver(p);
+            }
+        }
+        d.host_mods.poll_stalls(t);
+        if (!in_event_ && !d.pending_start && !d.host_mods.manifest().empty() &&
+            t - d.last_mod_manifest_send >= 500000) {
+            d.last_mod_manifest_send = t;
+            for (const auto &kv : d.peers) {
+                if (kv.second.alive && !d.host_mods.peer_ready_for_start(kv.first)) {
+                    d.send_mod_manifest(&kv.second.addr);
+                }
             }
         }
         if ((d.pending_start || in_event_) && !d.go && !d.abort_requested) {
@@ -3039,16 +3329,32 @@ void Session::poll() {
     } else if (d.role == Impl::Role::Guest) {
         if (d.lobby_received && d.maps.offer.hash != d.maps.verified) {
             if (t > d.maps.last_progress && t - d.maps.last_progress > 30000000) {
-                d.fail_guest_join("Host map transfer stalled. Rejoin to try again.");
-                return;
+                d.maps.clear();
+                d.guest_ready = false;
+                d.last_error = "Host map transfer stalled. Returned cleanly to lobby.";
+                d.status = d.last_error;
+                d.last_hb = 0;
+            } else {
+                const auto window = d.maps.download.window();
+                if (t >= d.maps.next_request || window.first >= d.maps.last_window + maps::window_chunks) {
+                    Writer request; request.str(d.maps.offer.hash, 64); request.u32(window.first); request.u32(window.missing);
+                    d.send_to(d.host_addr, K_MAP_REQUEST, d.my_id, request);
+                    d.maps.last_window = window.first;
+                    d.maps.next_request = t + 150000;
+                }
             }
-            const auto window = d.maps.download.window();
-            if (t >= d.maps.next_request || window.first >= d.maps.last_window + maps::window_chunks) {
-                Writer request; request.str(d.maps.offer.hash, 64); request.u32(window.first); request.u32(window.missing);
-                d.send_to(d.host_addr, K_MAP_REQUEST, d.my_id, request);
-                d.maps.last_window = window.first;
-                d.maps.next_request = t + 150000;
-            }
+        }
+        if (d.lobby_received && !in_event_ && !d.pending_start && !d.guest_mods.ready() && !d.guest_mods.failed()) {
+            d.guest_mods.poll(t,
+                [&](const std::string &hash, uint32_t first, uint32_t missing) {
+                    Writer req;
+                    mod_stream::put_mod_request(req, hash, first, missing);
+                    d.send_to(d.host_addr, mod_stream::wire::K_MOD_REQUEST, d.my_id, req);
+                },
+                [&](const std::string &vh, const std::string &ah, uint8_t pct,
+                    uint32_t rx, uint32_t total, bool failed, const std::string &err) {
+                    d.send_guest_mod_status(vh, ah, pct, rx, total, failed, err);
+                });
         }
         if (!d.lobby_received && d.relay.ready() && !d.targets.empty() && !GarageRelay::relayed(d.targets.front()) &&
             d.handshake_started && t - d.handshake_started >= 2500000) {

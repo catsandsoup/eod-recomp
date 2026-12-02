@@ -57,5 +57,9 @@ int main() {
     put(profile/"INTEGRATED.MANIFEST", "obsolete marker");
     check(netplay::describe_overlay(profile).source == netplay::ContentSource::Custom, "a stale marker alone cannot identify integrated content");
     check(a.profile.source == netplay::ContentSource::Disc, "stock disc requires no mod overlay");
+    const auto compat = netplay::evaluate_join_compatibility(15, 15, a.value, netplay::content_fingerprint((root/"b").u8string(), (root/"overlay").u8string()).value);
+    check(compat.protocol_ok && compat.local_mods_differ, "FR-LOB-1 matching version admits differing local mods");
+    check(!netplay::safe_relative_filename("../evil.car"), "path traversal rejected");
+    check(netplay::safe_relative_filename("sky_bowl.eodmap"), "clean filename accepted");
     fs::remove_all(root); std::puts("netplay_content_test ok");
 }
