@@ -25,8 +25,8 @@
 003582B8 wrap     # mlist calc: EOD_CULL_TRACE per-test rejection counts (diagnostic)
 
 # Semantic native HUD rows: opt-in edge anchors (EOD_HUD_EDGE_ANCHORS=1), centred UI and world untouched.
-00119888 wrap     # left position/lap/damage rows in each supported race viewport
-00119F40 wrap     # right speed rows in each supported race viewport
+00119888 wrap     # HudDrawLeftRaceRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen left edge anchor hook
+00119F40 wrap     # HudDrawRightSpeedRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen right edge anchor hook
 0011DC30 wrap     # same right edge for the separate skull/count draw in 00128090
 
 003670C8 wrap     # MoviePlay(name) - EOD_SKIP_MOVIES
@@ -95,16 +95,16 @@
 
 0034CEF0 wrap     # optional Cup source fast wheel geometry; exact native fallback
 00220788 wrap     # bounded opt-in Cup actual slow/fast selection trace
-0023C400 wrap     # native NASCAR ESFX engine audio loader (src/hle_nascar_audio.cpp); retail *.val passthrough
-0023C8D0 wrap     # native NASCAR ESFX per-frame engine mixer (src/hle_nascar_audio.cpp); retail passthrough
-00186DC8 wrap     # dynamic NASCAR track-class .gar transmission & shift-table builder (src/hle_nascar_audio.cpp)
+0023C400 wrap     # CarAudioLoadVal as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX engine audio loader hook (src/hle_nascar_audio.cpp)
+0023C8D0 wrap     # CarAudioMixFrame as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX per-frame engine mixer hook (src/hle_nascar_audio.cpp)
+00186DC8 wrap     # CarBuildTransmission as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); dynamic NASCAR track-class .gar transmission hook (src/hle_nascar_audio.cpp)
 
 # Direct session start (src/session_start.cpp, EOD_DIRECT_START): inert unless the variable is set
 002BEC08 wrap     # title screen: passed immediately when EOD_DIRECT_START is set
 002A1298 wrap     # main menu: start the requested Action session when first reached
 002A75E0 wrap     # GameDoSingle car screen: answered once for a direct start
 002C7340 wrap     # GameDoSingle track screen: answered once for a direct start
-00270C10 wrap     # MenuRun: the Arcade 'single / multi' prompt is auto-answered (single) for online events
+00270C10 wrap     # MenuRun as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); Arcade 'single / multi' auto-answer, FastBoot & mod badge hooks (src/session_start.cpp)
 002A8EF0 wrap     # CarChooseWidget label setter: decorate Arcade paint display text for overridden vehicles
 00120650 wrap     # per-event setup: pre-select the requested event once
 00120FB8 wrap     # EveHasMoreEvents as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); returns 0 after an online event completes so GameDoSingle unwinds to the main menu
@@ -149,7 +149,7 @@
 0016F4E8 wrap     # HomebaseGetSlotForCar: maps car index to homebase lot slot safely
 0016F748 wrap     # HomebaseGetBuySlotForCar: maps car to homebase buy slot 0..4 without asserting
 
-001C31A0 wrap     # CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage
+001C31A0 wrap     # CameraDirectorUpdate as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); 360 orbit & turntable showroom/garage hook (src/hle_showroom.cpp)
 001D2DC8 wrap     # CameraDirectorPlayTrack: tracks active clip track
 002DFDF8 wrap     # Career part compatibility bitmask lookup: universal cross-class part fitting
 002DED18 wrap     # Career part purchase validation: multi-stage upgrades and category swapping

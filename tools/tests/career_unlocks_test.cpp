@@ -35,6 +35,7 @@ void platform_get_pad(int, HostPadState *) {}
 static int s_orig_calls[8];
 static int32_t s_orig_result;
 extern "C" void f_001C31A0_orig() {}
+extern "C" void eod_cam_001C31A0() { f_001C31A0_orig(); }
 extern "C" void f_001D2DC8_orig() {}
 extern "C" void f_002E5200_orig() { s_orig_calls[0]++; g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002E6C78_orig() { s_orig_calls[1]++; g_ee.r[2].sd[0] = s_orig_result; }

@@ -316,9 +316,8 @@ size_t active_nascar_voice_count() {
 
 #ifndef EOD_NASCAR_AUDIO_HOST_ONLY
 
-extern "C" void f_0023C400_orig(void);
-extern "C" void f_0023C8D0_orig(void);
-extern "C" void f_00186DC8_orig(void);
+#include "decomp_hud_audio_cam.h"
+
 extern "C" void f_0012E870(void);
 extern "C" void f_00132638(void);
 extern "C" void f_00238440(void);
@@ -594,7 +593,7 @@ extern "C" void f_0023C400(void) {
     }
 
     if (!is_esfx) {
-        f_0023C400_orig();
+        eod_audio_0023C400();
         const uint32_t eng_snd = g_ee.r[2].uw[0];
         if (eng_snd) voice_registry().erase(eng_snd);
         return;
@@ -614,7 +613,7 @@ extern "C" void f_0023C400(void) {
     g_ee = saved;
 
     if (!valid_addr(eng_snd, 0x150)) {
-        f_0023C400_orig();
+        eod_audio_0023C400();
         return;
     }
 
@@ -662,7 +661,7 @@ extern "C" void f_0023C400(void) {
         g_ee.r[5].ud[0] = 1ull;
         f_0023CB10();
         g_ee = s2;
-        f_0023C400_orig();
+        eod_audio_0023C400();
         return;
     }
 
@@ -684,14 +683,14 @@ extern "C" void f_0023C8D0(void) {
     auto it = reg.find(eng_snd);
     if (it == reg.end() || !valid_addr(eng_snd, 0x150) ||
         ee_r32(eng_snd + 320) != it->second.car_ptr) {
-        f_0023C8D0_orig();
+        eod_audio_0023C8D0();
         return;
     }
 
     NascarEngineVoiceState& st = it->second;
     const uint32_t car_ptr = st.car_ptr;
     if (!valid_addr(car_ptr, 7104)) {
-        f_0023C8D0_orig();
+        eod_audio_0023C8D0();
         return;
     }
 
@@ -733,7 +732,7 @@ extern "C" void f_0023C8D0(void) {
 // Hook 0x186DC8: Transmission & Auto-Shift Table Builder
 extern "C" void f_00186DC8(void) {
     const uint32_t car_ptr = arg_u32(0);
-    f_00186DC8_orig();
+    eod_audio_00186DC8();
 
     if (!is_nascar_car(car_ptr)) return;
 

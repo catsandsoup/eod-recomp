@@ -51,6 +51,8 @@ static void native(int draw_side) {
 }
 extern "C" void f_00119888_orig() {native(0);}
 extern "C" void f_00119F40_orig() {native(1);}
+extern "C" void eod_hud_00119888() {f_00119888_orig();}
+extern "C" void eod_hud_00119F40() {f_00119F40_orig();}
 int main(int argc,char **) {
     if(argc>1){setenv("EOD_HUD_EDGE_ANCHORS","0",1);enabled=false;}
     std::vector<uint8_t> ram(0x400000);g_ram=ram.data();

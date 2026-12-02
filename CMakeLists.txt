@@ -523,6 +523,29 @@ if(BUILD_TESTING)
     add_test(NAME VisualCarListDiff COMMAND eod_visual_car_list_test diff)
     set_tests_properties(VisualCarListNative VisualCarListOriginal PROPERTIES ENVIRONMENT "EOD_DIFF=")
     set_tests_properties(VisualCarListDiff PROPERTIES ENVIRONMENT "EOD_DIFF=218E68")
+
+    set(EOD_HUD_AUDIO_CAM_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_hud_audio_cam_test_gen)
+    set(EOD_HUD_AUDIO_CAM_TEST_SOURCES
+      ${EOD_HUD_AUDIO_CAM_TEST_GEN}/rec_004.c
+      ${EOD_HUD_AUDIO_CAM_TEST_GEN}/rec_022.c
+      ${EOD_HUD_AUDIO_CAM_TEST_GEN}/rec_032.c
+      ${EOD_HUD_AUDIO_CAM_TEST_GEN}/rec_052.c
+      ${EOD_HUD_AUDIO_CAM_TEST_GEN}/rec_061.c)
+    add_custom_command(OUTPUT ${EOD_HUD_AUDIO_CAM_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 119888,119F40,270C10,1C31A0,23C400,23C8D0,186DC8 --out ${EOD_HUD_AUDIO_CAM_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_hud_audio_cam_test tools/tests/decomp_hud_audio_cam_test.cpp
+      src/decomp_hud_audio_cam.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_HUD_AUDIO_CAM_TEST_SOURCES})
+    target_include_directories(eod_decomp_hud_audio_cam_test PRIVATE runtime runtime/include src)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(eod_decomp_hud_audio_cam_test PRIVATE -fno-strict-aliasing -fwrapv -ffp-contract=off)
+    endif()
+    add_test(NAME DecompHudAudioCam COMMAND eod_decomp_hud_audio_cam_test)
+    set_tests_properties(DecompHudAudioCam PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)

@@ -38,6 +38,7 @@ bool platform_find_file(const char *, const char *, char *, size_t) { return fal
 
 // Native function orig stubs
 extern "C" void f_001C31A0_orig(void) {}
+extern "C" void eod_cam_001C31A0(void) { f_001C31A0_orig(); }
 extern "C" void f_001D2DC8_orig(void) {}
 extern "C" void f_002DED18_orig(void) {}
 extern "C" void f_002DFDF8_orig(void) {}
