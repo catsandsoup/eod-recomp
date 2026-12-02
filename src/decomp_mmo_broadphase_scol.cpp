@@ -40,6 +40,7 @@
 
 #include "core/diff_harness.h"
 #include "ee.h"
+#include "mmo_entity_pools.h"
 
 #include <cstdint>
 
@@ -223,6 +224,11 @@ void decomp_001D57A8(void) {
     const int32_t z_max = broadphase_coord_to_cell(z, true);
 
     const uint32_t grid_base = lwu(kGlobalBroadphaseGridPtr);
+    if (grid_base == 0u && mmo_pools::lifted_enabled()) {
+        sw(out_count, 0u);
+        set(2, 0);
+        return;
+    }
     const uint32_t row_min = static_cast<uint32_t>(z_min * kBroadphaseGridDim);
     const uint32_t row_max = static_cast<uint32_t>(z_max * kBroadphaseGridDim);
 

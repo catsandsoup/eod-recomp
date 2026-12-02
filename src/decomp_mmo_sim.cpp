@@ -32,8 +32,10 @@
 
 #include "core/diff_harness.h"
 #include "ee.h"
+#include "mmo_entity_pools.h"
 
 #include <cstdint>
+#include <vector>
 
 extern "C" {
 // ---- Recompiled originals (config/hle.txt `wrap` entries) ----
@@ -390,11 +392,15 @@ void decomp_00177CA0(void) {
         const uint32_t sp = reg(29);
 
         // Phase 1: Per-entity collider pre-step (update world bounds/shapes).
-        int32_t active_count = lw(kGlobalActiveDynCount);
+        int32_t active_count = mmo_pools::active_dyn_count();
         for (int32_t i = 0; i < active_count;) {
-            const uint32_t ent = lwu(kGlobalActiveDynEntities + static_cast<uint32_t>(i << 2));
-            int32_t num_cols = lw(ent + kEntityColliderCountOff);
+            const uint32_t ent = mmo_pools::active_dyn_get(i);
             ++i;
+            if (ent == 0u && mmo_pools::lifted_enabled()) {
+                active_count = mmo_pools::active_dyn_count();
+                continue;
+            }
+            int32_t num_cols = lw(ent + kEntityColliderCountOff);
             for (int32_t c = 0; c < num_cols; ++c) {
                 const uint32_t col = (c >= 0 && c < num_cols)
                                          ? lwu(ent + kEntityCollidersArrayOff + static_cast<uint32_t>(c << 2))
@@ -406,18 +412,23 @@ void decomp_00177CA0(void) {
                 call_at(fn, 0x00177D38u);
                 num_cols = lw(ent + kEntityColliderCountOff);
             }
-            active_count = lw(kGlobalActiveDynCount);
+            active_count = mmo_pools::active_dyn_count();
         }
 
         // Phase 2: Collision detection & response against broadphase grid & static quadtrees.
-        active_count = lw(kGlobalActiveDynCount);
+        std::vector<uint32_t> overflow_cell_snapshot;
+        active_count = mmo_pools::active_dyn_count();
         if (active_count <= 0) {
             exit_v0 = active_count;
         } else {
             for (int32_t i = 0; i < active_count;) {
-                const uint32_t ent = lwu(kGlobalActiveDynEntities + static_cast<uint32_t>(i << 2));
-                const int32_t num_cols = lw(ent + kEntityColliderCountOff);
+                const uint32_t ent = mmo_pools::active_dyn_get(i);
                 ++i;
+                if (ent == 0u && mmo_pools::lifted_enabled()) {
+                    active_count = mmo_pools::active_dyn_count();
+                    continue;
+                }
+                const int32_t num_cols = lw(ent + kEntityColliderCountOff);
                 if (num_cols > 0) {
                     const uint32_t ent_pos = ent + kEntityWorldPosOff;
 
@@ -427,56 +438,68 @@ void decomp_00177CA0(void) {
                     set(6, static_cast<int32_t>(ent_pos));
                     call(f_001D57A8, 0x00177DB8u);
 
+                    auto collide_dynamic_pair = [&](uint32_t other) {
+                        if (other == 0u) return;
+
+                        // Pair deduplication: skip if ent >= other AND other is also dynamic.
+                        bool skip_pair = false;
+                        if (!(ent < other)) {
+                            const uint32_t other_vt = lwu(other + kEntityVtablePtrOff);
+                            const uint32_t fn = lwu(other_vt + kEntityVtPreTickOff);
+                            set(4, static_cast<int32_t>(other));
+                            set(2, static_cast<int32_t>(fn));
+                            call_at(fn, 0x00177E04u);
+                            if (reg(2) != 0u) {
+                                skip_pair = true;
+                            }
+                        }
+
+                        if (!skip_pair) {
+                            int32_t other_cols = lw(other + kEntityColliderCountOff);
+                            for (int32_t oc = 0; oc < other_cols; ++oc) {
+                                const uint32_t other_col = (oc >= 0 && oc < other_cols)
+                                                               ? lwu(other + kEntityCollidersArrayOff + static_cast<uint32_t>(oc << 2))
+                                                               : 0u;
+                                int32_t ent_cols = lw(ent + kEntityColliderCountOff);
+                                if (ent_cols > 0) {
+                                    for (int32_t ec = 0; ec < ent_cols; ++ec) {
+                                        const uint32_t ent_col = lwu(ent + kEntityCollidersArrayOff + static_cast<uint32_t>(ec << 2));
+                                        const uint32_t col_vt = lwu(ent_col + kColliderVtablePtrOff);
+                                        const uint32_t fn = lwu(col_vt + kColliderVtCollideWithOff);
+                                        set(4, static_cast<int32_t>(ent_col));
+                                        set(5, static_cast<int32_t>(other_col));
+                                        set(2, static_cast<int32_t>(fn));
+                                        call_at(fn, 0x00177E74u);
+                                        ent_cols = lw(ent + kEntityColliderCountOff);
+                                    }
+                                    other_cols = lw(other + kEntityColliderCountOff);
+                                }
+                            }
+                        }
+                    };
+
                     int32_t cell_count = lw(sp + 0x10u);
                     for (int32_t ci = 0; ci < cell_count; ++ci) {
                         const uint32_t cell_ptr = lwu(sp + static_cast<uint32_t>(ci << 2));
                         uint32_t node = lwu(cell_ptr);
                         while (node != 0u) {
-                            const uint32_t other = lwu(node);
-
-                            // Pair deduplication: skip if ent >= other AND other is also dynamic.
-                            bool skip_pair = false;
-                            if (!(ent < other)) {
-                                const uint32_t other_vt = lwu(other + kEntityVtablePtrOff);
-                                const uint32_t fn = lwu(other_vt + kEntityVtPreTickOff);
-                                set(4, static_cast<int32_t>(other));
-                                set(2, static_cast<int32_t>(fn));
-                                call_at(fn, 0x00177E04u);
-                                if (reg(2) != 0u) {
-                                    skip_pair = true;
-                                }
-                            }
-
-                            if (!skip_pair) {
-                                int32_t other_cols = lw(other + kEntityColliderCountOff);
-                                for (int32_t oc = 0; oc < other_cols; ++oc) {
-                                    const uint32_t other_col = (oc >= 0 && oc < other_cols)
-                                                                   ? lwu(other + kEntityCollidersArrayOff + static_cast<uint32_t>(oc << 2))
-                                                                   : 0u;
-                                    int32_t ent_cols = lw(ent + kEntityColliderCountOff);
-                                    if (ent_cols > 0) {
-                                        for (int32_t ec = 0; ec < ent_cols; ++ec) {
-                                            const uint32_t ent_col = lwu(ent + kEntityCollidersArrayOff + static_cast<uint32_t>(ec << 2));
-                                            const uint32_t col_vt = lwu(ent_col + kColliderVtablePtrOff);
-                                            const uint32_t fn = lwu(col_vt + kColliderVtCollideWithOff);
-                                            set(4, static_cast<int32_t>(ent_col));
-                                            set(5, static_cast<int32_t>(other_col));
-                                            set(2, static_cast<int32_t>(fn));
-                                            call_at(fn, 0x00177E74u);
-                                            ent_cols = lw(ent + kEntityColliderCountOff);
-                                        }
-                                        other_cols = lw(other + kEntityColliderCountOff);
-                                    }
-                                }
-                            }
+                            collide_dynamic_pair(lwu(node));
                             node = lwu(node + 4u);
+                        }
+                        if (mmo_pools::broadphase_has_overflow()) {
+                            mmo_pools::broadphase_cell_overflow_snapshot(cell_ptr, overflow_cell_snapshot);
+                            for (uint32_t other : overflow_cell_snapshot) {
+                                collide_dynamic_pair(other);
+                            }
                         }
                         cell_count = lw(sp + 0x10u);
                     }
 
                     // Pass 2B: Primary static track collision quadtree.
                     const uint32_t main_qt = lwu(kGlobalStaticQuadtreeMain);
-                    collide_entity_against_quadtree(ent, main_qt, 0x00177FC0u);
+                    if (main_qt != 0u || !mmo_pools::lifted_enabled()) {
+                        collide_entity_against_quadtree(ent, main_qt, 0x00177FC0u);
+                    }
 
                     // Pass 2C: Optional secondary static collision quadtree.
                     const uint32_t aux_qt = lwu(kGlobalStaticQuadtreeAux);
@@ -484,7 +507,7 @@ void decomp_00177CA0(void) {
                         collide_entity_against_quadtree(ent, aux_qt, 0x00178158u);
                     }
                 }
-                active_count = lw(kGlobalActiveDynCount);
+                active_count = mmo_pools::active_dyn_count();
             }
             exit_v0 = 0;
         }
@@ -509,16 +532,20 @@ void decomp_00178258(void) {
         if (reg(2) == 0u) {
             call(f_001ADDD0, 0x0017828Cu);
 
-            int32_t active_count = lw(kGlobalActiveDynCount);
+            int32_t active_count = mmo_pools::active_dyn_count();
             for (int32_t i = 0; i < active_count;) {
-                const uint32_t ent = lwu(kGlobalActiveDynEntities + static_cast<uint32_t>(i << 2));
+                const uint32_t ent = mmo_pools::active_dyn_get(i);
+                ++i;
+                if (ent == 0u && mmo_pools::lifted_enabled()) {
+                    active_count = mmo_pools::active_dyn_count();
+                    continue;
+                }
                 const uint32_t vt = lwu(ent + kEntityVtablePtrOff);
                 const uint32_t fn = lwu(vt + kEntityVtPostPhysicsOff);
-                ++i;
                 set(4, static_cast<int32_t>(ent));
                 set(2, static_cast<int32_t>(vt));
                 call_at(fn, 0x001782CCu);
-                active_count = lw(kGlobalActiveDynCount);
+                active_count = mmo_pools::active_dyn_count();
             }
 
             set(4, static_cast<int32_t>(lwu(kGlobalWorldEntityArrayPtr)));
@@ -530,19 +557,23 @@ void decomp_00178258(void) {
             call(f_001BEF40, 0x00178314u);
         }
 
-        int32_t active_count = lw(kGlobalActiveDynCount);
+        int32_t active_count = mmo_pools::active_dyn_count();
         if (active_count <= 0) {
             exit_v0 = active_count;
         } else {
             for (int32_t i = 0; i < active_count;) {
-                const uint32_t ent = lwu(kGlobalActiveDynEntities + static_cast<uint32_t>(i << 2));
+                const uint32_t ent = mmo_pools::active_dyn_get(i);
+                ++i;
+                if (ent == 0u && mmo_pools::lifted_enabled()) {
+                    active_count = mmo_pools::active_dyn_count();
+                    continue;
+                }
                 const uint32_t vt = lwu(ent + kEntityVtablePtrOff);
                 const uint32_t fn = lwu(vt + kEntityVtPostFinalizeOff);
-                ++i;
                 set(4, static_cast<int32_t>(ent));
                 set(2, static_cast<int32_t>(vt));
                 call_at(fn, 0x00178344u);
-                active_count = lw(kGlobalActiveDynCount);
+                active_count = mmo_pools::active_dyn_count();
             }
             exit_v0 = 0;
         }
@@ -625,6 +656,15 @@ void decomp_001793B8(void) {
                         set(4, static_cast<int32_t>(slot_ptr));
                         call(f_00189E80, kSlotCallRa[s]);
                     }
+                }
+            }
+            // In lifted mode, also drain overflow participant car slots [20..N-1].
+            const size_t overflow_slots = mmo_pools::participant_overflow_count();
+            for (size_t oi = 0; oi < overflow_slots; ++oi) {
+                const uint32_t slot_ptr = mmo_pools::participant_overflow_at(oi);
+                if (slot_ptr != 0u) {
+                    set(4, static_cast<int32_t>(slot_ptr));
+                    call(f_00189E80, kSlotCallRa[oi % 10u]);
                 }
             }
             sw(kGlobalDeferredEventPending, 0u);
