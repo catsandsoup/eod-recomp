@@ -148,14 +148,14 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-02 11:48",
+  "generated_at": "2026-12-02 16:11",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 185,
-  "done_game": 185,
+  "done_total": 197,
+  "done_game": 197,
   "symbols_count": 355,
-  "hle_count": 229,
+  "hle_count": 241,
   "bands": [
     {
       "label": "0x100k\u201312F \u00b7 Core Loop, Events, HUD, Memory Allocator",
@@ -187,11 +187,11 @@ const DATA = {
       "hi": "0x00180000",
       "is_sdk": false,
       "total": 812,
-      "done": 30,
+      "done": 33,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 4,
-      "raw_recomp": 778
+      "raw_recomp": 775
     },
     {
       "label": "0x180k\u20131BF \u00b7 Vehicle Physics, Damage, Turbo, AI, Recovery",
@@ -199,11 +199,11 @@ const DATA = {
       "hi": "0x001C0000",
       "is_sdk": false,
       "total": 1130,
-      "done": 22,
+      "done": 26,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1107
+      "raw_recomp": 1103
     },
     {
       "label": "0x1C0k\u20131FF \u00b7 Camera, Swept Collision, Debris, Deformation",
@@ -211,11 +211,11 @@ const DATA = {
       "hi": "0x00200000",
       "is_sdk": false,
       "total": 575,
-      "done": 6,
+      "done": 11,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 2,
-      "raw_recomp": 567
+      "raw_recomp": 562
     },
     {
       "label": "0x200k\u201323F \u00b7 Scene Graph, Visual Cars, World/LOD, Sky, Car Audio",
@@ -910,6 +910,23 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00177288",
+      "hex": "00177288",
+      "name": "decomp_00177288",
+      "what": "WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_00177288",
+      "task_id": "BASE",
+      "hle_comment": "WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00177718",
       "hex": "00177718",
       "name": "WorldStepTick",
@@ -1033,6 +1050,40 @@ const DATA = {
       "task_id": "T10",
       "hle_comment": "TrackRaceMidStep (src/decomp_mmo_sim.cpp; EOD_DIFF)",
       "diff_calls": "361",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00179A08",
+      "hex": "00179A08",
+      "name": "CarGetByParticipantIndex",
+      "what": "CarGetByParticipantIndex (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_00179A08",
+      "task_id": "BASE",
+      "hle_comment": "CarGetByParticipantIndex (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0017B708",
+      "hex": "0017B708",
+      "name": "RigidBodyApplyImpulseAtOffset",
+      "what": "RigidBodyApplyImpulseAtOffset (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_entity_physics.cpp",
+      "cpp_fn": "decomp_0017B708",
+      "task_id": "BASE",
+      "hle_comment": "RigidBodyApplyImpulseAtOffset (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
@@ -1484,6 +1535,74 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x0019A030",
+      "hex": "0019A030",
+      "name": "decomp_0019A030",
+      "what": "SphereVsSphereCollide (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_entity_physics.cpp",
+      "cpp_fn": "decomp_0019A030",
+      "task_id": "BASE",
+      "hle_comment": "SphereVsSphereCollide (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0019C110",
+      "hex": "0019C110",
+      "name": "decomp_0019C110",
+      "what": "SphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_entity_physics.cpp",
+      "cpp_fn": "decomp_0019C110",
+      "task_id": "BASE",
+      "hle_comment": "SphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0019C288",
+      "hex": "0019C288",
+      "name": "decomp_0019C288",
+      "what": "SphereColliderCollideWith (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_entity_physics.cpp",
+      "cpp_fn": "decomp_0019C288",
+      "task_id": "BASE",
+      "hle_comment": "SphereColliderCollideWith (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001A12D8",
+      "hex": "001A12D8",
+      "name": "decomp_001A12D8",
+      "what": "WheelSphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_mmo_entity_physics.cpp",
+      "cpp_fn": "decomp_001A12D8",
+      "task_id": "BASE",
+      "hle_comment": "WheelSphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001A2D20",
       "hex": "001A2D20",
       "name": "AiCarUpdateInput",
@@ -1735,6 +1854,40 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x001D5590",
+      "hex": "001D5590",
+      "name": "decomp_001D5590",
+      "what": "PhobListInit (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_001D5590",
+      "task_id": "BASE",
+      "hle_comment": "PhobListInit (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5768",
+      "hex": "001D5768",
+      "name": "decomp_001D5768",
+      "what": "PhobListShutdown (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_001D5768",
+      "task_id": "BASE",
+      "hle_comment": "PhobListShutdown (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001D57A8",
       "hex": "001D57A8",
       "name": "BroadphaseQueryCells",
@@ -1750,6 +1903,57 @@ const DATA = {
       "task_id": "T11",
       "hle_comment": "BroadphaseQueryCells (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
       "diff_calls": "529 (133 checked)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5A28",
+      "hex": "001D5A28",
+      "name": "decomp_001D5A28",
+      "what": "PhobListRemove (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_001D5A28",
+      "task_id": "BASE",
+      "hle_comment": "PhobListRemove (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5AF0",
+      "hex": "001D5AF0",
+      "name": "decomp_001D5AF0",
+      "what": "PhobListInsert (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_001D5AF0",
+      "task_id": "BASE",
+      "hle_comment": "PhobListInsert (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5B60",
+      "hex": "001D5B60",
+      "name": "decomp_001D5B60",
+      "what": "PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/mmo_entity_pools.cpp",
+      "cpp_fn": "decomp_001D5B60",
+      "task_id": "BASE",
+      "hle_comment": "PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
