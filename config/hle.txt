@@ -271,3 +271,12 @@
 0019C288 wrap     # SphereColliderCollideWith (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
 0019A030 wrap     # SphereVsSphereCollide (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
 0017B708 wrap     # RigidBodyApplyImpulseAtOffset (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+
+# Wave 2: MMO entity / broadphase / participant slot pool lifting (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5590 wrap     # PhobListInit (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5768 wrap     # PhobListShutdown (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5A28 wrap     # PhobListRemove (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5AF0 wrap     # PhobListInsert (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5B60 wrap     # PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)
+00177288 wrap     # WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)
+00179A08 wrap     # CarGetByParticipantIndex (src/mmo_entity_pools.cpp; EOD_DIFF)

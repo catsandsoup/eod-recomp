@@ -582,6 +582,30 @@ if(BUILD_TESTING)
     target_include_directories(eod_decomp_mmo_entity_physics_test PRIVATE runtime runtime/include src)
     add_test(NAME DecompMmoEntityPhysics COMMAND eod_decomp_mmo_entity_physics_test)
     set_tests_properties(DecompMmoEntityPhysics PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+
+    set(EOD_MMO_POOL_LIMITS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/mmo_pool_limits_test_gen)
+    set(EOD_MMO_POOL_LIMITS_TEST_SOURCES
+      ${EOD_MMO_POOL_LIMITS_TEST_GEN}/rec_019.c
+      ${EOD_MMO_POOL_LIMITS_TEST_GEN}/rec_020.c
+      ${EOD_MMO_POOL_LIMITS_TEST_GEN}/rec_022.c
+      ${EOD_MMO_POOL_LIMITS_TEST_GEN}/rec_035.c)
+    add_custom_command(OUTPUT ${EOD_MMO_POOL_LIMITS_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 1D5590,1D5768,1D5A28,1D5AF0,1D5B60,1D57A8,177288,179A08,177718,1779C0,177B40,177CA0,178258,1792E8,1793B8,189E80
+        --out ${EOD_MMO_POOL_LIMITS_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_mmo_pool_limits_test tools/tests/mmo_pool_limits_test.cpp
+      src/mmo_entity_pools.cpp src/decomp_mmo_sim.cpp src/decomp_mmo_broadphase_scol.cpp
+      src/decomp_online_sim.cpp runtime/core/diff_harness.cpp runtime/core/limit_tracker.cpp
+      runtime/core/mmi.c ${EOD_MMO_POOL_LIMITS_TEST_SOURCES})
+    target_include_directories(eod_mmo_pool_limits_test PRIVATE runtime runtime/include src)
+    add_test(NAME MmoPoolLimits-diff COMMAND eod_mmo_pool_limits_test diff)
+    set_tests_properties(MmoPoolLimits-diff PROPERTIES ENVIRONMENT
+      "EOD_DIFF=1D5590,1D5768,1D5A28,1D5AF0,1D5B60,1D57A8,177288,179A08,177718,177CA0,178258,1793B8;EOD_DIFF_RAM_MB=16")
+    add_test(NAME MmoPoolLimits-stress COMMAND eod_mmo_pool_limits_test stress)
+    set_tests_properties(MmoPoolLimits-stress PROPERTIES ENVIRONMENT "EOD_DIFF=;EOD_HEADLESS=1;EOD_MUTE=1")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)

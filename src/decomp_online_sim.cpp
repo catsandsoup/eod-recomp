@@ -29,6 +29,7 @@
 
 #include "core/diff_harness.h"
 #include "ee.h"
+#include "mmo_entity_pools.h"
 
 #include <cstdint>
 
@@ -251,7 +252,7 @@ void decomp_00177718(void) {
             }
 
             // Build active dynamic entity list for this tick's physics and post-step passes.
-            sw(kGlobalActiveDynCount, 0u);
+            mmo_pools::active_dyn_clear();
             int32_t entity_count = lw(kGlobalWorldEntityCount);
             if (entity_count > 0) {
                 uint32_t entities = lwu(kGlobalWorldEntityArrayPtr);
@@ -265,9 +266,7 @@ void decomp_00177718(void) {
                         set(4, static_cast<int32_t>(ent));
                         call_at(lwu(vt1 + kEntityVtIsDynamicOff), 0x001778D4u);
                         if (reg(2) != 0u) {
-                            const int32_t active_idx = lw(kGlobalActiveDynCount);
-                            sw(kGlobalActiveDynEntities + static_cast<uint32_t>(active_idx << 2), ent);
-                            sw(kGlobalActiveDynCount, static_cast<uint32_t>(active_idx + 1));
+                            mmo_pools::active_dyn_push(ent);
                         }
                     }
                     entity_count = lw(kGlobalWorldEntityCount);
@@ -277,6 +276,7 @@ void decomp_00177718(void) {
                     }
                 }
             }
+            mmo_pools::active_dyn_note_tick();
 
             if (replay_or_override == 0u) {
                 call(f_00177CA0, 0x00177928u);
