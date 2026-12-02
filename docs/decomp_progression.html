@@ -148,12 +148,12 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-02 11:06",
+  "generated_at": "2026-12-02 11:10",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 172,
-  "done_game": 172,
+  "done_total": 178,
+  "done_game": 178,
   "symbols_count": 355,
   "hle_count": 229,
   "bands": [
@@ -163,8 +163,8 @@ const DATA = {
       "hi": "0x00130000",
       "is_sdk": false,
       "total": 1020,
-      "done": 2,
-      "in_progress": 6,
+      "done": 6,
+      "in_progress": 2,
       "queued_priority": 0,
       "hle_wrapped": 12,
       "raw_recomp": 1000
@@ -187,8 +187,8 @@ const DATA = {
       "hi": "0x00180000",
       "is_sdk": false,
       "total": 812,
-      "done": 29,
-      "in_progress": 1,
+      "done": 30,
+      "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 4,
       "raw_recomp": 778
@@ -223,8 +223,8 @@ const DATA = {
       "hi": "0x00240000",
       "is_sdk": false,
       "total": 1355,
-      "done": 30,
-      "in_progress": 3,
+      "done": 31,
+      "in_progress": 2,
       "queued_priority": 0,
       "hle_wrapped": 9,
       "raw_recomp": 1313
@@ -336,13 +336,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "roster_resolve_car_descriptions_impl",
       "task_id": "T7",
-      "hle_comment": "Battle (N AI) only: AI drivers/vehicles from every class; native records otherwise",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "RosterResolveCarDescriptions as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle (N AI) only: AI drivers/vehicles from every class; native records otherwise",
+      "diff_calls": "3",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00113FF8",
@@ -389,13 +389,13 @@ const DATA = {
         "mods",
         "online"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "hud_get_participant_display_name_impl",
       "task_id": "T7",
-      "hle_comment": "Battle with AI: kill messages name a slot from its description record, not the 4 profile names",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "HudGetParticipantDisplayName as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle with AI: kill messages name a slot from its description record, not the 4 profile names",
+      "diff_calls": "6",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00119888",
@@ -494,13 +494,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "eve_load_contests_impl",
       "task_id": "T7",
-      "hle_comment": "optional single player battle mode injection into action eves",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "EveLoadContests as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional single player battle mode injection into action eves",
+      "diff_calls": "3",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001252C0",
@@ -548,13 +548,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "roster_build_event_participants_impl",
       "task_id": "T7",
-      "hle_comment": "optional Battle bots: native roster builder fills to four cars",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "RosterBuildEventParticipants as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional Battle bots: native roster builder fills to four cars",
+      "diff_calls": "6",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x0012DB78",
@@ -686,13 +686,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "battle_draw_kill_messages_impl",
       "task_id": "T7",
-      "hle_comment": "Battle kill-message draw: marks the window where 0x119428 resolves a car name",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "BattleDrawKillMessages as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle kill-message draw: marks the window where 0x119428 resolves a car name",
+      "diff_calls": "180",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x001671E8",
@@ -1886,13 +1886,13 @@ const DATA = {
         "battle",
         "mods"
       ],
-      "status": "in_progress",
-      "file": "",
-      "cpp_fn": "",
+      "status": "done",
+      "file": "src/decomp_battle_roster.cpp",
+      "cpp_fn": "scene_create_car_and_weapons_impl",
       "task_id": "T7",
-      "hle_comment": "optional Battle bots: create weapons through native scene factory",
-      "diff_calls": "",
-      "diff_mismatches": ""
+      "hle_comment": "SceneCreateCarAndWeapons as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional Battle bots: create weapons through native scene factory",
+      "diff_calls": "2",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00212500",
@@ -5428,10 +5428,10 @@ const DATA = {
         "mods",
         "battle"
       ],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Swarm worker @t7-battle-roster active in D:\\eod-worktrees\\t7-battle-roster (branch decomp/t7-battle-roster): single-player Battle injection, 4-AI / 8-AI rosters, cross-class AI selection, and named rival kill feed.",
-      "done_count": 0,
+      "status": "done",
+      "commit": "0231d66 (merged to main @ 2cf7859)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors across afton, detention, and battle (0x1244A8: 3/3, 0x12C158: 6/6, 0x1116E0: 3/3, 0x119428: 6/6, 0x166B50: 180/180, 0x20FD48: 2/2). battle_bots_test, battle_events_test, battle_driver_test PASS.",
+      "done_count": 6,
       "total_count": 6,
       "functions": [
         {
@@ -5442,8 +5442,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "3",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         },
         {
           "addr": "0x0012C158",
@@ -5453,8 +5455,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "6",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         },
         {
           "addr": "0x001116E0",
@@ -5464,8 +5468,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "3",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         },
         {
           "addr": "0x00119428",
@@ -5476,8 +5482,10 @@ const DATA = {
             "online",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "6",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         },
         {
           "addr": "0x00166B50",
@@ -5487,8 +5495,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "180",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         },
         {
           "addr": "0x0020FD48",
@@ -5498,8 +5508,10 @@ const DATA = {
             "mods",
             "battle"
           ],
-          "done": false,
-          "file": ""
+          "diff_calls": "2",
+          "diff_mismatches": 0,
+          "done": true,
+          "file": "src/decomp_battle_roster.cpp"
         }
       ]
     },

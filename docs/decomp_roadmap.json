@@ -1,7 +1,7 @@
 {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) — Engine Byte-Exact Decompilation",
-  "updated_at": "2026-12-02 11:06 +10:00",
-  "active_task_id": "T7",
+  "updated_at": "2026-12-02 11:10 +10:00",
+  "active_task_id": "T9",
   "tasks": [
     {
       "id": "T1",
@@ -119,16 +119,16 @@
       "subsystem": "Battle Mode & AI Bots",
       "priority": "Mod",
       "tags": ["mods", "battle"],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Swarm worker @t7-battle-roster active in D:\\eod-worktrees\\t7-battle-roster (branch decomp/t7-battle-roster): single-player Battle injection, 4-AI / 8-AI rosters, cross-class AI selection, and named rival kill feed.",
+      "status": "done",
+      "commit": "0231d66 (merged to main @ 2cf7859)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors across afton, detention, and battle (0x1244A8: 3/3, 0x12C158: 6/6, 0x1116E0: 3/3, 0x119428: 6/6, 0x166B50: 180/180, 0x20FD48: 2/2). battle_bots_test, battle_events_test, battle_driver_test PASS.",
       "functions": [
-        { "addr": "001244A8", "name": "ActionEveInjectBattle", "what": "Builds Action Eve contest list; injects Battle (4 AI)/(8 AI) events.", "tags": ["mods", "battle"] },
-        { "addr": "0012C158", "name": "BattleBuildRoster", "what": "Populates Battle participant roster; extended to fill AI bots.", "tags": ["mods", "battle"] },
-        { "addr": "001116E0", "name": "BattlePickAiDriverVehicle", "what": "Selects AI driver & vehicle records across classes for Battle (N AI).", "tags": ["mods", "battle"] },
-        { "addr": "00119428", "name": "BattleResolveDriverName", "what": "Resolves rival driver display name for kill feed messages.", "tags": ["mods", "online", "battle"] },
-        { "addr": "00166B50", "name": "BattleDrawKillMessage", "what": "Draws Battle kill announcement banner on HUD.", "tags": ["mods", "battle"] },
-        { "addr": "0020FD48", "name": "SceneCreateWeapons", "what": "Creates vehicle weapons through native scene factory for Battle bots.", "tags": ["mods", "battle"] }
+        { "addr": "001244A8", "name": "ActionEveInjectBattle", "what": "Builds Action Eve contest list; injects Battle (4 AI)/(8 AI) events.", "tags": ["mods", "battle"], "diff_calls": "3", "diff_mismatches": 0 },
+        { "addr": "0012C158", "name": "BattleBuildRoster", "what": "Populates Battle participant roster; extended to fill AI bots.", "tags": ["mods", "battle"], "diff_calls": "6", "diff_mismatches": 0 },
+        { "addr": "001116E0", "name": "BattlePickAiDriverVehicle", "what": "Selects AI driver & vehicle records across classes for Battle (N AI).", "tags": ["mods", "battle"], "diff_calls": "3", "diff_mismatches": 0 },
+        { "addr": "00119428", "name": "BattleResolveDriverName", "what": "Resolves rival driver display name for kill feed messages.", "tags": ["mods", "online", "battle"], "diff_calls": "6", "diff_mismatches": 0 },
+        { "addr": "00166B50", "name": "BattleDrawKillMessage", "what": "Draws Battle kill announcement banner on HUD.", "tags": ["mods", "battle"], "diff_calls": "180", "diff_mismatches": 0 },
+        { "addr": "0020FD48", "name": "SceneCreateWeapons", "what": "Creates vehicle weapons through native scene factory for Battle bots.", "tags": ["mods", "battle"], "diff_calls": "2", "diff_mismatches": 0 }
       ]
     },
     {
