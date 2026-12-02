@@ -19,6 +19,7 @@
 // added from the Welch Action Eve section, holding only the two Battle contests.
 #include "battle_events.h"
 #include "battle_layout.h"
+#include "decomp_battle_roster.h"
 
 #include "core/config.h"
 #include "core/cpu.h"
@@ -33,7 +34,6 @@
 #include <string>
 #include <vector>
 
-extern "C" void f_001244A8_orig(void);
 extern "C" void f_001252C0_orig(void);
 extern "C" void f_0010AFA0_orig(void);
 extern "C" void f_001515B8_orig(void);
@@ -517,7 +517,7 @@ void battle_events_set_alternate_root(const char *path) { alternate_root_overrid
 
 extern "C" void f_001244A8(void) {
     ++load_depth;
-    f_001244A8_orig();
+    eod_battle_001244A8();
     --load_depth;
     // Includes call 124870 -> 1244A8 recursively. Wait until all native Eves
     // exist; the caller subsequently sorts/remaps them through 1248E0 and

@@ -314,6 +314,9 @@ extern "C" void f_00166B50_orig() {
 }
 extern "C" void f_00119428_orig() { g_ee.r[2].ud[0] = 0x1119428; }
 extern "C" void f_001116E0_orig() { ++resolveOriginal; resolvedDescription = arg_u32(0); }
+extern "C" void eod_battle_00166B50() { f_00166B50_orig(); }
+extern "C" void eod_battle_00119428() { f_00119428_orig(); }
+extern "C" void eod_battle_001116E0() { f_001116E0_orig(); }
 extern "C" void f_0012AEF0_orig() { ++rosterOriginal; std::memset(&g_ee, 0x11, sizeof(g_ee)); g_ee.r[16].ud[0] = 55; }
 extern "C" void f_00167A88_orig() {}
 extern "C" void f_001673B8_orig() {}
@@ -350,6 +353,8 @@ extern "C" void f_0020FD48_orig() {
     g_ee.r[29].ud[0] = 0x100000;
     nativeWorldReturn = g_ee;
 }
+extern "C" void eod_battle_0012C158() { f_0012C158_orig(); }
+extern "C" void eod_battle_0020FD48() { f_0020FD48_orig(); }
 extern "C" void f_002CE180() {
     ++suppressionCalls; g_ee.r[2].ud[0] = suppressionResult;
     g_ee.fpr[12].f = 1234;

@@ -305,6 +305,7 @@ extern "C" void f_001244A8_orig() {
         require(ee_r32(0x3C4CF8) == 3 && integer_calls == 0, "include return must not append before remaining native Eves");
     }
 }
+extern "C" void eod_battle_001244A8() { f_001244A8_orig(); }
 extern "C" void f_001252C0_orig() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
 extern "C" void f_0010AFA0_orig() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
 extern "C" void f_001515B8_orig() { ++external_calls; }

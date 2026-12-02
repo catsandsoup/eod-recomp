@@ -75,9 +75,9 @@
 0017E718 wrap     # decomp_chicken_weapon.cpp (diff_run) + online replica host-confirmed impact replay
 0017E8C0 wrap     # decomp_chicken_weapon.cpp (diff_run): ChickenWeaponRetire
 0018F2A8 wrap     # per-slot mutator/turbo/weapon hooks, then HumanDriverUpdate as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
-001244A8 wrap     # optional single player battle mode injection into action eves
+001244A8 wrap     # EveLoadContests as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional single player battle mode injection into action eves
 
-0012C158 wrap     # optional Battle bots: native roster builder fills to four cars
+0012C158 wrap     # RosterBuildEventParticipants as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional Battle bots: native roster builder fills to four cars
 001252C0 wrap     # Battle (4 AI)/(8 AI) contest display names; native names otherwise
 0010AFA0 wrap     # event-type name: Battle (4 AI)/(8 AI) only for an added contest in $v0/$s2
 001515B8 wrap     # Battle external table for tracks without c_battle (Welch); native otherwise
@@ -85,12 +85,12 @@
 00167A88 wrap     # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
 001673B8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map
 00167C70 wrap     # decomp_battle_ai.cpp (diff_run) + Battle initial placement: offset cars beyond native respawn count
-00119428 wrap     # Battle with AI: kill messages name a slot from its description record, not the 4 profile names
-00166B50 wrap     # Battle kill-message draw: marks the window where 0x119428 resolves a car name
+00119428 wrap     # HudGetParticipantDisplayName as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle with AI: kill messages name a slot from its description record, not the 4 profile names
+00166B50 wrap     # BattleDrawKillMessages as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle kill-message draw: marks the window where 0x119428 resolves a car name
 0012AEF0 wrap     # Battle (N AI): note the contest whose description is resolved next
-001116E0 wrap     # Battle (N AI) only: AI drivers/vehicles from every class; native records otherwise
+001116E0 wrap     # RosterResolveCarDescriptions as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle (N AI) only: AI drivers/vehicles from every class; native records otherwise
 00165E10 wrap     # DetentionMasterSetupRole as readable C++ (src/decomp_online_sim.cpp; EOD_DIFF); sets DetentionMaster's online bus role before participant setup
-0020FD48 wrap     # optional Battle bots: create weapons through native scene factory
+0020FD48 wrap     # SceneCreateCarAndWeapons as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional Battle bots: create weapons through native scene factory
 001A2D20 wrap     # decomp_battle_ai.cpp (diff_run) + optional Battle bots: input after native AICar update
 
 0034CEF0 wrap     # optional Cup source fast wheel geometry; exact native fallback
