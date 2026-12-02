@@ -49,9 +49,8 @@ extern "C" void f_002D58E8(void) {
 // EOD_BATTLE_END_AFTER=<updates>: after that many Battle updates (0x167D58, once per frame) the second participant
 // is given the winning score (a lead of 5, which 0x167D58 turns into the finished state), so a headless run
 // reaches the end-of-event path without playing a match. Developer only.
-extern "C" {
-void f_00167D58_orig(void);
-}
+#include "decomp_battle_ai.h"
+
 extern "C" void f_00167D58(void) {
     static long updates = 0;
     static const char *text = std::getenv("EOD_BATTLE_END_AFTER");
@@ -62,7 +61,7 @@ extern "C" void f_00167D58(void) {
     }
     const uint32_t master = arg_u32(0);
     const uint16_t eligible = netplay_hooks::eligible_battle_slots ? netplay_hooks::eligible_battle_slots() : UINT16_MAX;
-    if (eligible == UINT16_MAX || ee_r32(master + 4) != 1) { f_00167D58_orig(); return; }
+    if (eligible == UINT16_MAX || ee_r32(master + 4) != 1) { eod_battle_00167D58(); return; }
 
     // Only the host's eligible competitors may trigger a native victory. Keep
     // client combat/HUD updates running, including temporary deaths and respawns.
@@ -78,7 +77,7 @@ extern "C" void f_00167D58(void) {
         masked |= static_cast<uint16_t>(1u << slot);
         ee_w32(record + 0x0C, penalties + 4);
     }
-    f_00167D58_orig();
+    eod_battle_00167D58();
     for (uint32_t slot = 0; masked; ++slot, masked >>= 1) {
         if (masked & 1) ee_w32(master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride + 0x0C,
                               saved_kills[slot]);

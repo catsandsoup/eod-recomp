@@ -17,6 +17,7 @@ extern "C" void ee_write8_slow(uint32_t a,uint8_t v) { g_ram[a]=v; }
 extern "C" void *ee_ptr(uint32_t a) { return g_ram+a; }
 extern "C" void f_001A2D20();
 extern "C" void f_001A2D20_orig() {}
+extern "C" void eod_battle_001A2D20(void) { f_001A2D20_orig(); }
 static int fire_calls, respawn_calls;
 static uint32_t respawn_master,respawn_slot;
 extern "C" void f_001671E8(){++respawn_calls;respawn_master=g_ee.r[4].uw[0];respawn_slot=g_ee.r[5].uw[0];g_ee.r[16].ud[0]=0xBAD;}
