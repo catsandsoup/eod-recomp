@@ -1,6 +1,6 @@
 {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) — Engine Byte-Exact Decompilation",
-  "updated_at": "2026-12-02 10:53 +10:00",
+  "updated_at": "2026-12-02 11:06 +10:00",
   "active_task_id": "T7",
   "tasks": [
     {
@@ -137,20 +137,20 @@
       "subsystem": "Career & Garage Economy",
       "priority": "Mod",
       "tags": ["mods", "career"],
-      "status": "in_progress",
-      "commit": "",
-      "notes": "Swarm worker @t8-career-garage active in D:\\eod-worktrees\\t8-career-garage (branch decomp/t8-career-garage): Career rank gates, dealer stock pagination, trade-in valuation, 16-slot garage, and cross-class part compatibility.",
+      "status": "done",
+      "commit": "49ec895 (merged to main @ dce564d)",
+      "notes": "Completed & merged on main: 0 EOD_DIFF mismatches & 0 heap errors. CTest 4/4 PASS (DecompCareerGarage 55/55 EOD_DIFF checked across all 10 functions against real rec_079/080/081.c with 0 mismatches; CareerUnlocks, ShowroomCamera 8/8, CareerContent PASS); live run_diff_suite.py on career + afton 0 mismatches (0x2E1380: 2/2, 0x2E1BB0: 77/77, 0x2E35F0: 1/1).",
       "functions": [
-        { "addr": "002E35F0", "name": "AutoShopSetAvailable", "what": "Selects dealership available car lineup; extended to page through full roster.", "tags": ["mods", "career"] },
-        { "addr": "002E5200", "name": "CareerCheckEveRankGate", "what": "Tests Career rank eligibility for an Eve; bypassed by OpenCareer mod.", "tags": ["mods", "career"] },
-        { "addr": "002E6C78", "name": "CareerUpdateRankAfterEve", "what": "Computes new Career rank after an Eve; prevents forced Career end.", "tags": ["mods", "career"] },
-        { "addr": "002E3BC8", "name": "CareerCalcDepreciation", "what": "Computes car sale/trade-in depreciation; zeroed by FreeSwap mod.", "tags": ["mods", "career"] },
-        { "addr": "002E3E70", "name": "CareerGetUsedValue", "what": "Returns 90% used value of owned car; full value under FreeSwap mod.", "tags": ["mods", "career"] },
-        { "addr": "002DFDF8", "name": "CareerPartCompatMask", "what": "Looks up upgrade part compatibility bitmask; extended for cross-class parts.", "tags": ["mods", "career"] },
-        { "addr": "002DED18", "name": "CareerValidatePartPurchase", "what": "Validates part purchase & multi-stage upgrade swaps.", "tags": ["mods", "career"] },
-        { "addr": "002E1BB0", "name": "CareerGarageGetCount", "what": "Returns owned garage car count; extended up to 16 cars.", "tags": ["mods", "career"] },
-        { "addr": "002E1BC0", "name": "CareerGarageAddCar", "what": "Adds a purchased car to garage; routes slots 4..15 to extended storage.", "tags": ["mods", "career"] },
-        { "addr": "002E1380", "name": "CareerGarageGetTuning", "what": "Returns tuning block pointer for a garage slot (0..15).", "tags": ["mods", "career"] }
+        { "addr": "002E35F0", "name": "AutoShopSetAvailable", "what": "Selects dealership available car lineup; extended to page through full roster.", "tags": ["mods", "career"], "diff_calls": "8 (7 unit + 1 live)", "diff_mismatches": 0 },
+        { "addr": "002E5200", "name": "CareerCheckEveRankGate", "what": "Tests Career rank eligibility for an Eve; bypassed by OpenCareer mod.", "tags": ["mods", "career"], "diff_calls": "8", "diff_mismatches": 0 },
+        { "addr": "002E6C78", "name": "CareerUpdateRankAfterEve", "what": "Computes new Career rank after an Eve; prevents forced Career end.", "tags": ["mods", "career"], "diff_calls": "15", "diff_mismatches": 0 },
+        { "addr": "002E3BC8", "name": "CareerCalcDepreciation", "what": "Computes car sale/trade-in depreciation; zeroed by FreeSwap mod.", "tags": ["mods", "career"], "diff_calls": "3", "diff_mismatches": 0 },
+        { "addr": "002E3E70", "name": "CareerGetUsedValue", "what": "Returns 90% used value of owned car; full value under FreeSwap mod.", "tags": ["mods", "career"], "diff_calls": "6", "diff_mismatches": 0 },
+        { "addr": "002DFDF8", "name": "CareerPartCompatMask", "what": "Looks up upgrade part compatibility bitmask; extended for cross-class parts.", "tags": ["mods", "career"], "diff_calls": "4", "diff_mismatches": 0 },
+        { "addr": "002DED18", "name": "CareerValidatePartPurchase", "what": "Validates part purchase & multi-stage upgrade swaps.", "tags": ["mods", "career"], "diff_calls": "5", "diff_mismatches": 0 },
+        { "addr": "002E1BB0", "name": "CareerGarageGetCount", "what": "Returns owned garage car count; extended up to 16 cars.", "tags": ["mods", "career"], "diff_calls": "79 (2 unit + 77 live)", "diff_mismatches": 0 },
+        { "addr": "002E1BC0", "name": "CareerGarageAddCar", "what": "Adds a purchased car to garage; routes slots 4..15 to extended storage.", "tags": ["mods", "career"], "diff_calls": "2", "diff_mismatches": 0 },
+        { "addr": "002E1380", "name": "CareerGarageGetTuning", "what": "Returns tuning block pointer for a garage slot (0..15).", "tags": ["mods", "career"], "diff_calls": "5 (3 unit + 2 live)", "diff_mismatches": 0 }
       ]
     },
     {
