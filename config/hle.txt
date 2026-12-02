@@ -280,3 +280,13 @@
 001D5B60 wrap     # PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)
 00177288 wrap     # WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)
 00179A08 wrap     # CarGetByParticipantIndex (src/mmo_entity_pools.cpp; EOD_DIFF)
+
+# Wave 3A: Vehicle interactions, dent/panel commit, damage snapshot, smoke update & contest credit/impair (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+00189D08 wrap     # CarSyncFromRigidBody (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018C148 wrap     # CarCommitVisualDentsAndPanels (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018C6B8 wrap     # CarDentBone (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018D878 wrap     # CarApplyDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018DA38 wrap     # CarCaptureDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+001DA468 wrap     # ContestNotifyCarImpaired (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+00202DA8 wrap     # ContestAwardDamageCredit (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+002E8D20 wrap     # EngineSmokeUpdate (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
