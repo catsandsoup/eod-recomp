@@ -583,6 +583,28 @@ if(BUILD_TESTING)
     add_test(NAME DecompMmoEntityPhysics COMMAND eod_decomp_mmo_entity_physics_test)
     set_tests_properties(DecompMmoEntityPhysics PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
 
+    set(EOD_RACE_TRAILER_CHAIN_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_race_trailer_chain_test_gen)
+    set(EOD_RACE_TRAILER_CHAIN_TEST_SOURCES
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_010.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_019.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_028.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_029.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_036.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_046.c)
+    add_custom_command(OUTPUT ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 13F3F0,13FB08,1402D0,140358,140608,140718,140860,140D38,140E18,141310,141430,1415E8,1418C0,141930,141AA8,141B08,174710,1747D8,174860,174A98,174B20,174BC0,174C40,174D28,174DB8,174FC0,174FD8,175150,175190,1AD7F8,1AE188,1AE2C8,1DAE68,1DB2B0,1DB2D8,1DB300,1DB360,1DB438,1DB9B0,1DB9E0,1DBCD8,2149E8
+        --out ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_race_trailer_chain_test tools/tests/decomp_race_trailer_chain_test.cpp
+      src/decomp_race_trailer_chain.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES})
+    target_include_directories(eod_decomp_race_trailer_chain_test PRIVATE runtime runtime/include src)
+    add_test(NAME DecompRaceTrailerChain COMMAND eod_decomp_race_trailer_chain_test)
+    set_tests_properties(DecompRaceTrailerChain PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+
     set(EOD_MMO_POOL_LIMITS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/mmo_pool_limits_test_gen)
     set(EOD_MMO_POOL_LIMITS_TEST_SOURCES
       ${EOD_MMO_POOL_LIMITS_TEST_GEN}/rec_019.c
