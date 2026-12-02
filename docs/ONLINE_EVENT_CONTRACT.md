@@ -1,139 +1,103 @@
-# Test Drive: Eve of Destruction — Online Event & Multiplayer Contract (Wave 3)
+# Wave 3 Contract (`SLUS_209.10` / `eod-recomp`)
+BASE: `main@08886b3` (`197/11960` game fns, `src/mmo_entity_pools.cpp` lifted pools, Xbox `D:\eod-xbox\ghidra_out` in `tools/decomp_scaffold.py`).
+LOCKED: Hybrid seq (3A+`w3b-mod-join-stream` -> 1.5 lock -> 3B) | Mod streaming=Download&Keep (offline-safe, no unrelated-mod join block) | Single events + 3-5 event Eves (SP slowmo/crash-orbit OFF online) | High-ping=momentum-preserving | Special roles=vanilla defaults + host options (pick/random/rotate/multi-Hearse/multi-Bus/friend-Chains) | Private lobbies (5-char room code + Sydney Oracle relay; clean core for 24/7 server).
 
-> **Baseline:** Post-Wave 2 `main` (`08886b3`, `197 / 11,960` game functions decompiled; lifted >20-car / >512-object pools in [src/mmo_entity_pools.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/mmo_entity_pools.cpp); Xbox `D:\eod-xbox\ghidra_out` dual-binary scaffold active in [tools/decomp_scaffold.py](file:///c:/Users/monty/Documents/GitHub/eod-recomp/tools/decomp_scaffold.py) — **no Xbox ISO needed**).
-> **Target Binary:** `SLUS_209.10` (*Test Drive: Eve of Destruction*, NTSC-U PS2).
-> **Purpose:** Single source of truth connecting plain-English player expectations to **Wave 3A (Decompile the Truth)** and **Wave 3B (Standardize Online MP & Mod Streaming)** `/swarm` workers, built directly on Wave 1 & Wave 2.
-> **Decisions Locked:** **Hybrid** sequencing (Wave 3A decomp + `w3b-mod-join-stream` in parallel, then remaining Wave 3B workers on top of 3A) | **Download & keep** lobby mod streaming (saved to guest's game for offline use too, while activating only the host's chosen lobby rules online and never blocking join on unrelated local offline mods) | **Both** single events (back to lobby) AND 3–5 event Eves/playlists with SP slow-mo & crash pauses **always off** online | **Smooth & momentum-preserving** high-ping impacts | **Vanilla 1:1 defaults + host options** for special roles (pick player / random / rotate / multi-Hearse / multi-Bus / friend-paired Chains) | **Private friend lobbies first** via room codes + Sydney Oracle relay (keeping rules/sim clean for the 24/7 public server next).
+## FR: Vehicle Interactions
+- **FR-INT-1 Vehicle<->Vehicle**
+  - Done: `CarApplySolvedContact(00189648)`, `CarApplyCollisionDamage(0018CA98)`, `CarSetDamage(0018AD20)`, `0019C110..0017B708`, `src/netplay_damage_detail.cpp`.
+  - Targets: `CarCollisionResponse(00189B00/00189CD0)`, `CarSyncFromRigidBody(00189D08)`, `CarUpdateSmokeLevel(0017CF28)`, `CarTriggerTotaledState(0018C9E8)`, `CarDentBone(0018C6B8)`, `0018C990`(dirty panel vis commit), `ContestAwardDamageCredit(00202DA8)`, `ContestNotifyCarImpaired(001DA468)`.
+  - Online: preserve momentum (no puppet vel clobber in `step_end`), bilateral impulse sync, parity for smoke `1..4`, totaled `10..12`, 157-bone `Bone.mvl` dents, 8 panels, 4 wheels, hit/kill credit.
+- **FR-INT-2 Vehicle<->Trailer**
+  - Done: `attached_trailer` (`src/netplay_car.cpp#L25-L39`), `DetachTrailer(002149E8)` decl (`src/mutator_native_bridge.cpp#L24`).
+  - Targets: `TrailerMaster(00174710)`, `DetachTrailer(002149E8)`.
+  - Online: sync `TRLR` (`rb_index=N+slot`) pose(`pos,rot_quat,lin_vel,ang_vel`), hitch intact/broken, detach, egg integrity.
+- **FR-INT-3 Vehicle<->Chained**
+  - Done: `WorldStepTick(00177718)`, broadphase/pools.
+  - Targets: `RaceMaster(0013F3F0)` (`chain_race` ID `37`, flags `0x00008125`, pairs `(2k,2k+1)`, `6.5m` spring-damper).
+  - Online: sync pairs, rest len, tension, break state; allow 2 humans paired without rubber-band spikes.
+- **FR-INT-4 Vehicle<->Chicken/Explosives**
+  - Done: `0017DA58..0017E8C0` (`src/decomp_chicken_weapon.cpp`), `src/netplay_chicken.h`.
+  - Targets (3B): lift `g_WeaponRegistry(003CE3F8)` `16->64` & `SceneCreateCarAndWeapons(0020FD48)` remote attachment.
 
----
+## FR: 26 Vanilla Events + Custom Modes (`ContestControllerFactory 0x001D97B0`)
+- **Races** (`16,5,8,9,10,11,12,13,14,15,18,24,25,31` | `RaceMaster 0x0013F3F0`): host-sync lap, ckpt, dir-flip, flagpole bit, stop-box dwell, last-man mask.
+- **Chain Race** (`37` | `RaceMaster 0x0013F3F0` flags `0x00008125`): LOCKED: host-sync pairs+tension+break; friend-pairable; if either car wrecks, BOTH immediately eliminated.
+- **Trailer/Egg/Fig-8** (`2,4,6` | `TrailerMaster 0x00174710`): LOCKED: sync pose+hitch+egg; losing trailer immediately DNFs car.
+- **Gauntlet** (`20` | `GauntletMaster 0x00147920`): LOCKED: default 1 Hearse + host pick/random/rotate/multi-Hearse (`N`); Hearses win if ANY finishes laps; runners win iff ALL Hearses wrecked; sync health/laps/credit.
+- **Detention** (`35` | `DetentionMaster 0x00165D20`; `00165E10` done): LOCKED: default 1 Bus + host pick/random/rotate/multi-Bus (`netplay_hooks::detention_bus_slot`); sync timers/zones; Bus wreck/drop ends round immediately w/ points (no mid-round role TP).
+- **Derbies/Push-Off/KO** (`30,32,33,1,7,17` | `KillDerbyMaster 0x0013F780`): host-sync alive/ring-out masks, kill/hit credit (`00202DA8`/`001DA468`), `60s` AFK wreck; no SP slow-mo.
+- **Battle** (`36` | `BattleMaster 0x00167F30`; `decomp_battle_ai.cpp`/`decomp_battle_roster.cpp`): `kCapacity` `12->16`, `2s` SELECT respawn, host-confirmed `00166F48`/`001675C0`, chicken sync.
+- **Soccer** (`21` | `SoccerMaster 0x0014B1F0`): host-sync ball pose/vel, last-touch slot, team A/B score, goal reset.
+- **CTF/Downtown** (`34` | `CaptureMaster 0x001645B0`): host-sync carrier (`-1` loose), flag pos, `1.5s` immunity, score.
+- **Wrangling** (`26` | `WrangleMaster 0x001597E8`): LOCKED: host-assign quarry (pick/random/rotate/AI) + capture timers/scores; Quarry wreck/drop ends round immediately w/ points (no mid-round role TP).
+- **Red Rover** (`19` | `RaceMaster 0x0013F3F0` `'FootballMaster'`): sync wave, blocker/runner masks, crossing scores.
+- **KingOfRing/Survival/P2P** (`22,28,23` | `0x00157AA8`, `0x001608F8`, `0x001523B0`): sync ring center/radius/timers, survival elim order, next-beacon index/coords.
+- **Stunt/AccJump/Jump4Dough** (`27,29,3` | `0x0015C708`, `0x00145EE8`, `0x00145B78`): sync turn/simultaneous stunt telemetry & score table.
+- **Free-Roam Hub** (`38` | `HomeMaster 0x0016EF58`): Stage-2 64p MMO AOI foundation.
+- **Custom Modes** (BR, Infected, Fiesta | `src/battle_events.cpp`/`netplay_session.cpp`): LOCKED: host-authoritative rules streamed to guests (Download&Keep).
 
-## 1. Jobs To Be Done (JTBD)
+## FR: Lobby, Mod Streaming & SP Strip-Out
+- **FR-LOB-1**: Drop `R_CONTENT` (`why==4`) block in `src/netplay_session.cpp#L1011-L1017`; allow join on matching exe/protocol version regardless of local `mods/`.
+- **FR-LOB-2**: Extend `src/netplay_map_transfer.h` + `src/netplay_content.h` to stream host active custom maps/cars/gametypes/mods to guests in lobby; save to guest library for offline reuse (**Download&Keep**) without mutating personal offline config; never overwrite same-name local mod (tag version/source); lobby progress bar + host kick/skip.
+- **FR-SP-1**: Bypass all SP time-scale/heavy-hit slow-mo, crash-orbit (`0x001D3FB8` + `kGlobalCrashOrbitSec 0x0048D280` in `src/decomp_hud_audio_cam.cpp#L174`), and cam lockouts online.
+- **FR-SP-2**: Decompile `RaceDayDo(0x0011F640)`, contest loop `0x00114860`, `EventSetupSelectInitial(0x00120650)`, `SelectEvent(0x00120BE8)`, `GameDoSingle(0x002A2C98)`, 7-unique-chassis (`0x00123EE0`). Replace `MenuRun` spoofing & held-black fader (`0x003CDAB4`) in `src/session_start.cpp` with deterministic C++ state machine supporting single events & lockstep Career Eves (`EveHasMoreEvents 0x00120FB8`).
 
-- **JTBD-1 — Zero-Friction Lobby & Mod Streaming:**
-  When I host or join an online EoD lobby, I want any friend on the same build version to join regardless of what local offline mods they have installed, and automatically receive the host's active session mods, maps, and gametypes in the lobby.
-- **JTBD-2 — 1:1 Vanilla Gameplay Without Single-Player Interruptions:**
-  When I play any vanilla EoD event online, I want it to behave 1:1 like the original game, with single-player interruptions (heavy-hit slow-mo, crash-orbit pauses, accidental Eve event-switcher pops) stripped out and zero between-event desyncs or black screens.
-- **JTBD-3 — Crisp High-Ping Physics & Standardized Event Roles:**
-  When I hit another car or detonate a chicken rocket—even over US ↔ AU latency (`150–250 ms` RTT)—I want my vehicle to keep its speed and feel responsive rather than bouncing off brick-wall puppets, with clear, configurable online rules for asymmetric and special modes (Gauntlet Hearses, Detention bus, Trailers, Chains, Battle, Soccer, CTF, Wrangling).
+## Red-Team Rules (RT-1..RT-21, Locked)
+- **RT-1**: Disconnect -> AI takes car until round end; reconnect/late-join -> spectate until next round.
+- **RT-2**: Host disconnect/crash -> clean exit to main menu w/ `"Host disconnected"` (0 freezes/black screens).
+- **RT-3**: Mod name clash -> keep both (version/source tag); lobby progress bar; host kick/skip stuck downloader.
+- **RT-4**: Wrecked players spectate living cars (cycle); Battle respawns & stuck resets get `2.5s` ghosting.
+- **RT-5**: Guests bring own Career garage & upgrades (read-only from save).
+- **RT-6**: Multi-event Eve (3-5 rounds): auto-repair 100% between rounds, free car swap, never mutate SP Career save.
+- **RT-7**: Finish countdown default `30s` (host: `15s`/`30s`/`60s`/Wait-for-All), `60s` Derby AFK wreck, host Kick in pause/lobby.
+- **RT-8**: Multi-Hearse Gauntlet: Hearses win if ANY finishes, runners iff ALL wrecked. Detention/Wrangling: Bus/Quarry wreck/drop ends round immediately w/ points.
+- **RT-9**: Chain: either car wrecked -> BOTH eliminated. Trailer: losing trailer -> immediate DNF.
+- **RT-10**: Name tags occluded behind walls/hills (`src/netplay_names.cpp`); non-freezing live Pause overlay; proximity/lobby voice + quick text chat.
+- **RT-11**: Shuffle full soundtrack in menus/lobbies; separate sliders (Music/SFX/Announcer/Voice); duck music during voice chat.
+- **RT-12**: Modern UI handles all car/track/mode/mod/split-screen/lobby screens -> ZERO PS2 menu flashes (`0x002A75E0` Car, `0x002C7340` Track, `0x002C0BB8` Single/Multi, `0x0011F640` Eve Switcher, `0x002B7710` H2H Join), optional `"Classic PS2 Menus"` toggle.
+- **RT-13**: Up to 2P local split-screen per PC online (`GameDoHeadToHead 0x002A3220` + dual local slots in `netplay_session.cpp`, replacing 1-human assumption in `src/session_start.cpp`).
+- **RT-14**: BR: glowing shrinking danger ring + minimap + `"Players Left"` HUD + outside-ring DPS + optional pickups + last car wins.
+- **RT-15**: Infected: `1`/N alpha w/ green aura/tag + speed boost; tag/wreck converts Survivor (`2s` flash); Survivors win on timer `0`, Infected win if all converted.
+- **RT-16**: Halo-style saveable/shareable Custom Game presets (gravity%, speed%, knockback%, dmg%, weapons, reload, ring shrink, infection boost); Fiesta = between-round randomizer + `30s` HUD countdown popping synced modifiers (LowG/MoonBounce/TurboOverload/MegaChickens/SlipperyIce/GiantKnockback) + optional mid-race car swaps.
+- **RT-17**: Unified Controller+KBM Online Hub: 5-char Room Codes, Recent/Saved Friends (1-click join), optional Public Lobby Browser toggle, Ready-Up + host `"Start Now"` / `5s` countdown.
+- **RT-18**: Modern Post-Race Scoreboard (finish order, wrecks/kills, biggest hit, cumulative Eve pts), `15s` auto-continue in Eves or `"Back to Lobby"`/`"Rematch"` for single events.
+- **RT-19**: Custom maps & presets integrated in normal lobby picker (thumbnail/name/author); auto-download&keep on join; single-file Discord export/import.
+- **RT-20**: P1 KBM/Pad1 + P2 Pad2 `"Press A / Start to Join as P2"` in online lobby; 16:9 widescreen dual HUD + shared P1/P2 engine mix.
+- **RT-21**: Never crash on bad packet or missing/corrupt mod -> clean fallback to lobby w/ plain-English reason, 1-click `"Copy Bug Report / Log"`, optional lightweight replays.
 
----
+## NFR-1..NFR-7
+- **NFR-1**: `EOD_DIFF` 0 mismatches & `EOD_HEAP_CHECK=1` 0 heap errors offline before merge.
+- **NFR-2**: Keep `g_ram`/`config/hle.txt` (`diff_run`) ABI intact (Career, `mutator_native_bridge.cpp`, Battle Bots unbroken).
+- **NFR-3**: `150-250ms` RTT momentum preservation, no brick-wall stops or teleport snaps.
+- **NFR-4**: Lift `16`-car/`32`-entity caps (`src/netplay_car.cpp#L17-L48`), `BattleMaster::kCapacity` `12->16`, `g_WeaponRegistry(0x003CE3F8)` `16->64`.
+- **NFR-5**: Pure rules/physics/protocol free of graphics/audio/UI deps -> linkable into `eod_headless_server_core`.
+- **NFR-6**: Zero CLI flags, zero INI/JSON edits, zero port-forwarding; 100% native Controller+KBM GUI.
+- **NFR-7**: Poka-Yoke frozen `src/netplay_protocol_v3.h`, strict single-owner files, automated headless verifier gates.
 
-## 2. Functional Requirements (FR): Vehicle Interactions Matrix
+## Swarm Ownership & Execution Blueprint
+### Strict File Ownership
+- `src/netplay_protocol_v3.h`: `integrator` only (frozen Phase 1.5; read-only for Phase 2).
+- `src/netplay_session.cpp`: `w3b-mod-join-stream` (Phase 1 surgical handshake/transfer hook) -> `integrator`/`w3b-sp-strip-events` (Phase 2). Other workers expose hooks in own files (`src/netplay_mod_stream.{h,cpp}`, `src/netplay_impacts.{h,cpp}`, `src/netplay_modes_sync.{h,cpp}`, `src/ui_online_hub.{h,cpp}`, `src/ui_mode_huds.{h,cpp}`, `src/audio_lobby_mix.{h,cpp}`, `src/netplay_safety.{h,cpp}`) and NEVER edit `src/netplay_session.cpp`.
+- `src/session_start.cpp`: `w3b-sp-strip-events` (Phase 2) only.
 
-| ID | Interaction | Offline (1:1 Vanilla) | Online MP Target | Already Decompiled / Wired | Wave 3A Decomp Targets (`SLUS_209.10`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **FR-INT-1** | **Vehicle ↔ Vehicle** | Finite-mass rigid-body contact, directional damage zones, smoke stages `1..4`, totaled states `10..12`, 157-bone `Bone.mvl` dents, 8 panels, 4 wheels. | Preserve momentum on impact (stop clobbering puppet velocity in `step_end`); bilateral collision impulse sync + remote smoke/totaled/dent/panel/wheel parity + hit/kill credit. | `CarApplySolvedContact (00189648)`, `CarApplyCollisionDamage (0018CA98)`, `CarSetDamage (0018AD20)`, 5 sphere/impulse callees (`0019C110`..`0017B708`), `netplay_damage_detail.cpp`. | `CarCollisionResponse (00189B00` / `00189CD0)`, `CarSyncFromRigidBody (00189D08)`, `CarUpdateSmokeLevel (0017CF28)`, `CarTriggerTotaledState (0018C9E8)`, `CarDentBone (0018C6B8)`, `0018C990` (dirty panel vis commit), `ContestAwardDamageCredit (00202DA8)`, `ContestNotifyCarImpaired (001DA468)`. |
-| **FR-INT-2** | **Vehicle ↔ Trailer** | Tow car pulls a `TRLR` rigid body (`rb_index = N + slot`) via ball-and-socket hitch; losing trailer or breaking egg cargo blocks lap credit / disqualifies. | Sync trailer rigid-body pose (`pos`, `rot_quat`, `lin_vel`, `ang_vel`), hitch intact/broken state, detachment trigger, and cargo/egg integrity across all clients. | `attached_trailer` lookup in [src/netplay_car.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_car.cpp#L25-L39); `DetachTrailer (002149E8)` declared in [src/mutator_native_bridge.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/mutator_native_bridge.cpp#L24). | `TrailerMaster (00174710)`, `DetachTrailer (002149E8)`. |
-| **FR-INT-3** | **Vehicle ↔ Chained Vehicle** | Paired cars `(2k, 2k+1)` tethered tail-to-nose by a spring-damper chain constraint (`6.5 m` max length). | Sync paired car slots `(2k, 2k+1)`, rest length, bilateral chain tension, and broken state; allow 2 humans to drive a paired chain cleanly. | `WorldStepTick (00177718)` and broadphase/pool lifting done in Wave 1–2. | `RaceMaster (0013F3F0)` (chain tether setup & constraint update for `chain_race` ID `37`, flags `0x00008125`). |
-| **FR-INT-4** | **Vehicle ↔ Chicken / Explosives** | Straight/Mortar/Rain chicken launch, projectile flight, detonation shockwave impulse & blast damage. | Crisp launch/detonation/shockwave reconciliation that preserves vehicle speed under high ping; lift `g_WeaponRegistry` 16-weapon cap (`003CE3F8`) so up to 16+ cars carry dual weapon pods. | All 12 chicken weapon fns (`0017DA58`..`0017E8C0`) in [src/decomp_chicken_weapon.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/decomp_chicken_weapon.cpp); [src/netplay_chicken.h](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_chicken.h). | Relocate/lift `003CE3F8` (`g_WeaponRegistry`) & `0020FD48` remote human weapon attachment in Wave 3B. |
-
----
-
-## 3. Functional Requirements (FR): All 26 Vanilla Events + Custom Modes (Offline vs. Online MP)
-
-All 26 retail contest modes dispatched by `ContestControllerFactory (0x001D97B0)` (from [docs/TRACK_D_MULTIPLAYER_MMO_SPEC.md](file:///c:/Users/monty/Documents/GitHub/eod-recomp/docs/TRACK_D_MULTIPLAYER_MMO_SPEC.md#L200-L221)), plus custom Wave 3B modes:
-
-| Mode Group & Event IDs | Controller (`SLUS_209.10`) | Offline MP Behavior (1:1 Vanilla) | Online MP Standard | Review Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **Standard & Variant Races** (`16, 5, 8, 9, 10, 11, 12, 13, 14, 15, 18, 24, 25, 31`: normal, figure-8, fwd/bwd, bwd, suicide, shortcut, flagpole, reverse, jump, figure-8 jump, stop-and-go, last man, whip-around, school bus) | `RaceMaster` (`0x0013F3F0`) | Lap/checkpoint tracking, direction flips, flagpole orbit check, stop-box dwell timer, last-man lap elimination. | Host-authoritative lap, checkpoint, direction-flip, stop-box timer, flagpole bit, and last-man elimination mask synced across all humans + AI fill. | Standard |
-| **Chain Race** (`37`) | `RaceMaster` (`0x0013F3F0`, flags `0x00008125`) | Paired cars `(2k, 2k+1)` linked by spring-damper chain constraint. | **Vanilla default + host options:** Pair assignments + chain tension/break state synced; host can pair 2 friends together on a chain or mix human+AI pairs without rubber-band spikes. If either car in a pair gets wrecked, **both cars are immediately eliminated**. | Locked |
-| **Trailer / Egg Trailer / Figure-8 Trailer** (`2, 4, 6`) | `TrailerMaster` (`0x00174710`) | Towed trailer rigid body + hitch intact/broken + egg cargo health; crossing finish without trailer denies lap credit. | Host-synced trailer pose, hitch attachment bit, and egg/trailer integrity; strict vanilla — **losing your trailer immediately DNFs you**. | Locked |
-| **Gauntlet** (`20`) | `GauntletMaster` (`0x00147920`) | **1 Hearse** vs. pack of runners trying to wreck it before target laps finish. | **Vanilla default (1 Hearse) + host options:** Host can pick a specific player, random, or rotate each round, AND optionally crank up **1 or *N* human Hearses**; Hearses win if **ANY** Hearse finishes the laps, runners win only if **ALL** Hearses are wrecked; synced Hearse health, lap count, and runner wreck attribution. | Locked |
-| **Detention** (`35`) | `DetentionMaster` (`0x00165D20`; `00165E10` done) | Bus role + detention penalty/zone state & tag/hit standings. | **Vanilla default (1 Bus) + host options:** Host can pick a specific player, random, rotate each round, or crank up multi-Bus (`netplay_hooks::detention_bus_slot`) + synced detention timers/zone state. If the Bus wrecks or drops, the **round ends immediately** with points awarded (no mid-round role teleporting). | Locked |
-| **Derbies / Push-Off / Knock-Out** (`30, 32, 33, 1, 7, 17`) | `KillDerbyMaster` (`0x0013F780`) | Last car running / ring-out elimination, hit score, kill count, 60s inactivity timer. | Host-authoritative alive/eliminated + ring-out masks, kill/hit attribution (`00202DA8`/`001DA468`), and synced inactivity timers (no SP slow-mo on heavy hits). | Standard |
-| **Battle / Chicken Mode** (`36`) | `BattleMaster` (`0x00167F30`; AI/respawn in `decomp_battle_ai.cpp` / `decomp_battle_roster.cpp`) | Arena deathmatch with chicken launchers, 2s SELECT respawn delay, kill feed. | Lifted 16-player `BattleMaster` capacity (`kCapacity` 12 → 16), host-confirmed kills/respawns (`00166F48`, `001675C0`) & chicken projectile/blast sync. | Standard |
-| **Soccer Match** (`21`) | `SoccerMaster` (`0x0014B1F0`) | Giant soccer ball rigid body + Team A / Team B score + goal reset. | Host-authoritative ball rigid-body pose/velocity + last-touch slot + team score & goal reset timer. | Standard |
-| **Capture the Flag / Downtown** (`34`) | `CaptureMaster` (`0x001645B0`) | Single flag carrier, drop/pickup, 1.5s carrier immunity, delivery goal. | Host-authoritative carrier slot (`-1` if loose), loose flag world pos, immunity timer, and score. | Standard |
-| **Wrangling** (`26`) | `WrangleMaster` (`0x001597E8`) | Quarry/prey car(s) chased and tagged/pinned by hunters. | **Vanilla default + host options:** Host can assign quarry (specific player, random, rotate, or AI) + synced capture/tag progress timers and scores. If the Quarry wrecks or drops, the **round ends immediately** with points awarded (no mid-round role teleporting). | Locked |
-| **Red Rover** (`19`) | `RaceMaster` (`0x0013F3F0` / `'FootballMaster'`) | End-zone wave crossings vs. blocker cars. | Synced wave number, blocker/runner team masks, and survival/crossing scores. | Standard |
-| **King of the Ring / Survival / Point-to-Point** (`22, 28, 23`) | `KingOfRingMaster` (`0x00157AA8`), `SaveRingMaster` (`0x001608F8`), `P2PMaster` (`0x001523B0`) | Ring center/radius hold points, shrinking survival ring, random checkpoint beacons. | Host-synced ring geometry/timers, survival elimination order, and identical next-beacon index/coords. | Standard |
-| **Stunt Man / Accuracy Jump / Jump for Dough** (`27, 29, 3`) | `0x0015C708`, `0x00145EE8`, `0x00145B78` | Airborne distance, height, flips, landing target accuracy, stunt score. | Host-validated/synced turn or simultaneous stunt telemetry & final score table. | Standard |
-| **Free-Roam Hub ("Driving Around")** (`38`) | `HomeMaster` (`0x0016EF58`) | Career open-world driving hub. | Foundation for Stage 2 64-player MMO Free-Roam Hub (`HomeMaster` + Wave 2 lifted pools + spatial AOI). | Stage 2 |
-| **Custom Modes** (Battle Royale, Infected, Fiesta / Randomizer) | Native C++ (`src/battle_events.cpp` / `netplay_session.cpp`) | N/A (PC Recomp additions). | Host-authoritative rulesets (shrinking BR zone + eliminations, Infected tag transfer, Fiesta per-round randomizer) streamed to guests (Download & keep). | Locked |
-
----
-
-## 4. Functional Requirements (FR): Lobby, Mod Streaming & Single-Player Strip-Out
-
-- **FR-LOB-1 — Version-Based Join (Drop `R_CONTENT` Hard-Block):**
-  In [src/netplay_session.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_session.cpp#L1011-L1017), remove the `R_CONTENT` (`why == 4`) rejection for guests whose local `mods/` differ from the host. Any client on the matching executable/protocol version can join.
-- **FR-LOB-2 — Host → Guest Session Mod Streaming (Download & Keep):**
-  Extend [src/netplay_map_transfer.h](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_map_transfer.h) (and [src/netplay_content.h](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_content.h)) so the host streams its active custom maps, cars, gametypes, and mods to guests in the lobby. Streamed content is **saved into the guest's local game library** so they can also play it offline afterward, while during the online session only the host's chosen lobby rules/mutators are activated (leaving the guest's personal offline config untouched on lobby exit). **Never overwrite** a guest's existing mod of the same name (save the host's version safely alongside it, tagged by version/source); show a clear download progress bar in the lobby; host starts once downloads finish or can kick/skip a stuck downloader.
-- **FR-SP-1 — Strip Single-Player Interruptions Online:**
-  Audit and bypass all single-player time-scale / heavy-hit slow-mo effects, crash-orbit pauses (`0x001D3FB8` + `kGlobalCrashOrbitSec` `0x0048D280` in [src/decomp_hud_audio_cam.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/decomp_hud_audio_cam.cpp#L174)), and unintended camera lockouts whenever an online session is active.
-- **FR-SP-2 — Lockstep Event Start/End & Eve Switcher Elimination:**
-  Decompile `RaceDayDo (0x0011F640)`, contest loop `0x00114860`, `EventSetupSelectInitial (0x00120650)`, `SelectEvent (0x00120BE8)`, `GameDoSingle (0x002A2C98)`, and the 7-unique-chassis check (`0x00123EE0`). Replace the `MenuRun` return-code spoofing and held-black fader (`0x003CDAB4`) workarounds in [src/session_start.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/session_start.cpp) with a deterministic C++ session state machine so players never accidentally fall into the native Eve event switcher (`0x0011F640`) or desync between events—and multi-event Career Eves (`EveHasMoreEvents 0x00120FB8`) can advance cleanly in lockstep.
-
----
-
-## 5. Red-Team / Edge-Case Decisions (Locked)
-
-| ID | Edge Case / Failure Mode | Locked Rule for All Wave 3 Workers |
-| :--- | :--- | :--- |
-| **RT-1** | **Guest Disconnects & Late Joiners** | AI takes over a disconnected player's car until the round ends (protecting Chains, Gauntlet, Detention, and Races). If they reconnect—or a new friend joins mid-race—they **spectate until the next round starts**. |
-| **RT-2** | **Host Disconnect / Crash** | Cleanly end the match and return everyone to the main menu with a clear `"Host disconnected"` message (**zero freezes or black screens**). Host migration is deferred until the 24/7 Sydney Oracle server. |
-| **RT-3** | **Mod Name Clashes & Slow Downloads** | **Keep both safely:** never overwrite a guest's existing mod of the same name (save the host's version alongside it, tagged by version/source). Show a clear download progress bar in the lobby; host starts once everyone finishes (or can kick/skip a stuck downloader). |
-| **RT-4** | **Wrecked Players & Respawn Ghosting** | Wrecked players **spectate living players** (cycle cameras between friends/bots). Battle respawns and stuck-car resets receive **2.5 seconds of brief ghosting** so nobody gets spawn-trapped or instantly T-boned. |
-| **RT-5** | **Career Garage & Upgrades Online** | Players **always bring their own Career garage & upgrades** (read-only from their save) into online lobbies. |
-| **RT-6** | **Multi-Event Eve Flow (Always Arcade Style)** | Between rounds in a 3–5 event Eve, cars **auto-repair to 100%**, players can **freely swap cars**, and online matches **never modify** the player's single-player Career save. |
-| **RT-7** | **Race Finish Countdown & AFK / Griefing** | **30-second finish countdown** after 1st place crosses (host-configurable: `15s` / `30s` / `60s` / `Wait for All`), vanilla `60s` AFK wreck in Derbies, plus a **host Kick button** in the pause/lobby menu. |
-| **RT-8** | **Asymmetric Mode Edge Cases** | **Multi-Hearse Gauntlet:** Hearses win if **ANY** Hearse finishes the laps; runners win only if **ALL** Hearses are wrecked. **Detention & Wrangling:** if the Bus or Quarry wrecks or drops, the **round ends immediately** with points awarded (no mid-round role teleporting). |
-| **RT-9** | **Chain & Trailer Elimination Rules** | **Chain Race:** if either car in a pair gets wrecked, **both cars are immediately eliminated**. **Trailer Race:** strict vanilla — **losing your trailer immediately DNFs you**. |
-| **RT-10** | **HUD, Name Tags, Pause & Comms** | Floating player name tags over friends' cars **occluded behind walls/hills** ([src/netplay_names.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_names.cpp), preventing wallhacks in Battle/CTF); pressing Pause opens a **non-freezing live overlay** (race continues behind it); keep proximity/lobby voice chat + quick text chat. |
-| **RT-11** | **Audio, Menu Music & Voice Ducking** | Shuffle the full EoD soundtrack across menus & lobbies (never repeat the same menu loop endlessly); provide separate volume sliders for **Music / Engine & Crash SFX / Announcer / Voice Chat**; gently duck music volume when friends talk on voice chat. |
-| **RT-12** | **Modern UI Takeover (Zero PS2 Flashes)** | The new modern UI handles ALL car, track, mode, mod, 2–4P split-screen, and online lobby selection so old PS2 screens (`0x002A75E0` Car, `0x002C7340` Track, `0x002C0BB8` Single/Multi, `0x0011F640` Eve Switcher, `0x002B7710` H2H Join) **never pop up or flash in between**, with an optional **"Classic PS2 Menus"** toggle in Settings for nostalgia. |
-| **RT-13** | **2-Player Local Split-Screen Online** | Support **up to 2 local split-screen players on one PC** joining an online lobby together (requiring `GameDoHeadToHead` `0x002A3220` + dual local human slots in `netplay_session.cpp`, replacing the old 1-human-per-PC assumption in [src/session_start.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/session_start.cpp)). |
-| **RT-14** | **Battle Royale Mode & HUD** | Arena/track shrinking glowing danger ring on the ground + minimap + `"Players Left"` HUD; damage outside the ring; optional chicken/weapon pickups or spawns; last car standing wins (eliminated players spectate). |
-| **RT-15** | **Infection Mode & HUD** | `1` (or host-chosen) car starts Infected with a glowing green aura/name tag + slight speed boost; tagging or wrecking a Survivor instantly turns them Infected (with a `2s` on-screen flash/alert); Survivors win if anyone lasts until timer hits `0`, Infected win if everyone turns. |
-| **RT-16** | **Fiesta & Halo-Style Custom Game Setup** | Saveable/shareable Halo-style Custom Game presets controlling gravity %, speed %, knockback %, damage %, weapons, reload time, ring shrink speed, Infection speed boost, etc. Fiesta combines between-round randomizer + a `30s` live HUD countdown popping synced mid-race chaos modifiers (Low Gravity, Moon Bounce, Turbo Overload, Mega Chickens, Slippery Ice, Giant Knockback) AND optional **mid-race random car swaps**. |
-| **RT-17** | **Online Hub (Codes, Friends, Browser & Ready-Up)** | Unified Online Hub navigable with **both Controller and Mouse/Keyboard**: `5`-character Room Codes, a **Recent / Saved Friends** list (one-click Join when hosting), an optional **Public Lobby Browser** toggle when hosting, plus a lobby **Ready-Up** toggle with host **"Start Now" / 5-second countdown**. |
-| **RT-18** | **Modern Post-Race Scoreboard & Flow** | Clean modern post-race scoreboard showing finish order, wrecks/kills, biggest hit, and cumulative Eve points, skipping the slow PS2 results screens; `15s` auto-continue timer in multi-event playlists, or instant `"Back to Lobby"` / `"Rematch"` buttons for single events. |
-| **RT-19** | **Unified Custom Map & Preset Picker + Discord Sharing** | Custom maps and saved Halo-style Custom Game presets appear right inside the normal lobby event picker (with preview thumbnail/name/author); friends auto-download & keep on join; hosts can also export/import a single shareable file for Discord. |
-| **RT-20** | **2P Local Split-Screen Online Controls & HUD** | Player 1 can use Keyboard or Controller 1 and Player 2 uses Controller 2 with a `"Press A / Start to Join as P2"` prompt right inside the online lobby; auto-scale both split-screen HUDs cleanly for 16:9 widescreen with shared P1/P2 engine audio mix. |
-| **RT-21** | **Crash-Proof Fallback, 1-Click Bug Report & Lightweight Replays** | Never hard-crash a client over a bad packet or missing/corrupt mod—always fall back cleanly to the lobby with a plain-English reason, provide a 1-click `"Copy Bug Report / Log"` button on error, and keep optional lightweight match replays for later. |
-
----
-
-## 6. Non-Functional Requirements (NFR)
-
-- **NFR-1 — Offline 1:1 Fidelity (`EOD_DIFF`):** Every Wave 3A decompiled function must pass `EOD_DIFF` with **0 mismatches** and `EOD_HEAP_CHECK=1` with **0 heap errors** in offline scenes before merging to `main`.
-- **NFR-2 — Zero Big-Bang Mod Rewire:** All Wave 3A C++ replacements keep the existing PS2 `g_ram` / `config/hle.txt` ABI (`diff_run`), so existing Career, Mutator (`mutator_native_bridge.cpp`), and Battle Bot mods continue working untouched.
-- **NFR-3 — High-Ping Playability (`150–250 ms` RTT):** Remote car smoothing and bilateral collision/chicken-blast reconciliation must preserve local player momentum and prevent brick-wall stops or teleport snaps over US ↔ AU connections.
-- **NFR-4 — Pool Parity:** Lift remaining `16`-car / `32`-entity caps in [src/netplay_car.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/netplay_car.cpp#L17-L48), `BattleMaster::kCapacity` (`12 → 16`), and `g_WeaponRegistry` (`0x003CE3F8`, `16 → 64`) to align with Wave 2's [src/mmo_entity_pools.cpp](file:///c:/Users/monty/Documents/GitHub/eod-recomp/src/mmo_entity_pools.cpp).
-- **NFR-5 — Portable Headless Core:** Keep pure event-controller rules and physics structs free of graphics/audio/UI dependencies so they can link into `eod_headless_server_core` for the Oracle Cloud 24/7 server.
-- **NFR-6 — "Beer & Controller" Zero-Friction Standard:** Every feature must serve a player sitting down on the couch with a beer and a controller. Never require command-line flags, launch arguments, manual INI/JSON edits, or port-forwarding rituals to host, join, split-screen, or load streamed mods. 100% of menus, friend joins, preset pickers, and post-race flows must be native GUI, seamless with both Gamepad and Mouse/Keyboard, and verified end-to-end with zero terminal interaction.
-- **NFR-7 — Lean Six Sigma Execution Discipline:** Poka-Yoke error-proofing via a frozen protocol header (`src/netplay_protocol_v3.h`) before Phase 2, strict single-owner file boundaries (zero concurrent edits to `src/netplay_session.cpp` or `src/session_start.cpp`), minimal token/context waste, and automated headless verifier gates.
-
----
-
-## 7. Wave 3 Swarm Execution Blueprint (Phase 1 → Phase 1.5 Protocol Lock → Phase 2)
-
-### Strict File Ownership (Poka-Yoke Anti-Conflict Rule)
-- **`src/netplay_protocol_v3.h`** — Owned solely by `integrator` (frozen in Phase 1.5 before Phase 2 starts; **read-only** for all Phase 2 workers).
-- **`src/netplay_session.cpp`** — Owned solely by `w3b-mod-join-stream` in Phase 1 (minimal lobby handshake/transfer hook only) and `integrator` / `w3b-sp-strip-events` in Phase 2. **All other workers MUST expose clean C++ hooks/callbacks in their own dedicated files** (`src/netplay_mod_stream.{h,cpp}`, `src/netplay_impacts.{h,cpp}`, `src/netplay_modes_sync.{h,cpp}`, `src/ui_online_hub.{h,cpp}`, `src/ui_mode_huds.{h,cpp}`, `src/audio_lobby_mix.{h,cpp}`, `src/netplay_safety.{h,cpp}`) and **NEVER** edit `src/netplay_session.cpp` directly.
-- **`src/session_start.cpp`** — Owned solely by `w3b-sp-strip-events` in Phase 2.
-
-### Phase 1: Decompile the Truth + Mod Streaming in Parallel (5 Parallel Workers + Verifier + Integrator)
-1. **`w3a-vehicle-interactions`**: Decompile `CarCollisionResponse` (`0x00189B00` / `0x00189CD0`), `CarSyncFromRigidBody` (`0x00189D08`), `CarUpdateSmokeLevel` (`0x0017CF28`), `CarTriggerTotaledState` (`0x0018C9E8`), `CarDentBone` (`0x0018C6B8`), dirty panel vis commit (`0x0018C990`), `ContestAwardDamageCredit` (`0x00202DA8`), and `ContestNotifyCarImpaired` (`0x001DA468`), plus real-time mutator hooks for **Halo-style live traits** (live gravity, traction/ice, knockback scale, speed/turbo, and safe mid-race car-swap teardown/respawn via `SceneCreateCarAndWeapons` `0x0020FD48`).
-2. **`w3a-session-slowmo-eve`**: Decompile `RaceDayDo` (`0x0011F640`), contest loop (`0x00114860`), `EventSetupSelectInitial` (`0x00120650`), `SelectEvent` (`0x00120BE8`), `GameDoSingle` (`0x002A2C98`), `GameDoHeadToHead` (`0x002A3220`), `0x002A75E0` (Car), `0x002C7340` (Track), `0x002C0BB8` (Single/Multi), `0x002B7710` (H2H Join), the 7-unique-chassis check (`0x00123EE0`), and audit/decompile all heavy-hit slow-mo / time-scale triggers (enabling zero-PS2-flash modern UI takeover with a Classic PS2 Menus toggle AND **2P local split-screen online**).
-3. **`w3a-race-trailer-chain`**: Decompile `RaceMaster` (`0x0013F3F0` — including Chain Race spring-damper tethers & Red Rover), `TrailerMaster` (`0x00174710`), and `DetachTrailer` (`0x002149E8`).
-4. **`w3a-asymmetric-events`**: Decompile `GauntletMaster` (`0x00147920`), `DetentionMaster` (`0x00165D20`), `KillDerbyMaster` (`0x0013F780`), `SoccerMaster` (`0x0014B1F0`), `CaptureMaster` (`0x001645B0`), `WrangleMaster` (`0x001597E8`), plus `BattleMaster` remaining callees (`0x00166F48`, `0x001675C0`).
-5. **`w3b-mod-join-stream`** *(runs immediately in Phase 1)*: Drop `R_CONTENT` block on matching exe versions; build `src/netplay_mod_stream.{h,cpp}` + extend `netplay_map_transfer.h` / `netplay_content.h` (with minimal surgical hook in `netplay_session.cpp`) so host streams active custom maps/cars/gametypes/mods to guests (**Download & keep** into the guest's local library without overwriting same-name mods, with lobby progress bar, kick/skip controls, single-file Discord export/import, and plain-English corrupt/missing-mod fallback per `RT-3`, `RT-19`, `RT-21`, `NFR-6`).
-
-### Phase 1.5: 15-Minute Protocol Lock Gate (Before Phase 2 Fans Out)
-- **`integrator`** authors, freezes, and lands **`src/netplay_protocol_v3.h`** + **`tools/tests/netplay_protocol_v3_test.cpp`** on `main` (verified by `@verifier`):
-  - Single frozen dictionary of all new Phase 1/2 packet enums (`0x40+` non-overlapping), fixed-layout payload structs, `static_assert` size/offset/uniqueness checks, and binary round-trip tests covering mod chunks/presets, bilateral collisions/chicken blasts, trailer/chain/mode sync, 2P split-screen lobby slots, and live Halo-style traits.
-
-### Phase 2: Standardize Online MP on Top of Frozen Protocol + Merged 3A C++ (6 Focused Workers + Verifier + Integrator)
-1. **`w3b-latency-impacts`** (`src/netplay_impacts.{h,cpp}`): High-ping (`150–250 ms` RTT) interpolation, momentum-preserving bilateral car-to-car collision impulses, chicken blast reconciliation, and full remote damage/smoke/totaled/dent/panel/wheel parity.
-2. **`w3b-sp-strip-events`** (`src/session_start.cpp` + `src/netplay_session.cpp` lifecycle wiring): Strip heavy-hit slow-mo & SP pauses online; replace `MenuRun` spoofing with the clean C++ session start/end/between-event state machine supporting both **single events (back to lobby)** and **3–5 event lockstep Eves/playlists**, plus crash-proof fallback to lobby with plain-English error messages (`RT-2`, `RT-21`).
-3. **`w3b-modes-trailers-chains`** (`src/netplay_modes_sync.{h,cpp}`): Wire full online sync for Trailer Races, Chain Races (incl. friend-paired chains), Gauntlet (1 or *N* human Hearses, host pick/random/rotate), Detention (host pick/random/rotate/multi-Bus), Derby/Soccer/CTF/Wrangling, and custom modes (BR / Infected / Fiesta with live Halo-style traits & optional mid-race car swaps), keeping private friend lobbies clean for the 24/7 Sydney Oracle server next.
-4. **`w3b-ui-hub-split`** (`src/ui_online_hub.{h,cpp}`): Unified Controller + M/KB native GUI Online Hub (Room Codes, Recent/Saved Friends, Public Lobby Browser, Ready-Up / 5s Start countdown — `RT-17`), zero-PS2-flash Modern UI Takeover + Classic PS2 Menus toggle (`RT-12`), Modern Post-Race Scoreboard (`RT-18`), and `"Press A / Start to Join as P2"` + 16:9 2P split-screen online HUD (`RT-13`, `RT-20`, `NFR-6`).
-5. **`w3b-mode-huds-presets`** (`src/ui_mode_huds.{h,cpp}`): Live HUD overlays for Battle Royale (glowing ring + Players Left), Infection (green aura + infected alert + timer), and Fiesta (`30s` modifier/car-swap countdown), plus Halo-style Custom Game preset editor, unified map/preset picker, and single-file Discord share (`RT-14`..`RT-16`, `RT-19`, `NFR-6`).
-6. **`w3b-audio-replays-safe`** (`src/audio_lobby_mix.{h,cpp}`, `src/netplay_safety.{h,cpp}`): Soundtrack shuffle in menus/lobbies + separate volume sliders (Music / SFX / Announcer / Voice) + voice ducking (`RT-11`), crash-proof plain-English lobby fallback, 1-click `"Copy Bug Report / Log"`, and lightweight match replay hooks (`RT-21`, `NFR-6`).
+### Phases
+- **Phase 1**:
+  1. `w3a-vehicle-interactions`: `00189B00`/`00189CD0`, `00189D08`, `0017CF28`, `0018C9E8`, `0018C6B8`, `0018C990`, `00202DA8`, `001DA468` + Halo live-trait hooks & `0020FD48` car-swap teardown.
+  2. `w3a-session-slowmo-eve`: `0011F640`, `00114860`, `00120650`, `00120BE8`, `002A2C98`, `002A3220`, `002A75E0`, `002C7340`, `002C0BB8`, `002B7710`, `00123EE0`, heavy-hit slow-mo audit.
+  3. `w3a-race-trailer-chain`: `RaceMaster(0013F3F0)` (incl. Chain/Red Rover), `TrailerMaster(00174710)`, `DetachTrailer(002149E8)`.
+  4. `w3a-asymmetric-events`: `GauntletMaster(00147920)`, `DetentionMaster(00165D20)`, `KillDerbyMaster(0013F780)`, `SoccerMaster(0014B1F0)`, `CaptureMaster(001645B0)`, `WrangleMaster(001597E8)`, `00166F48`, `001675C0`.
+  5. `w3b-mod-join-stream`: drop `R_CONTENT`, `src/netplay_mod_stream.{h,cpp}`, `netplay_map_transfer.h`/`netplay_content.h`, surgical `netplay_session.cpp` hooks (`0x40..0x47`).
+- **Phase 1.5 (Protocol Lock)**: `integrator` freezes `src/netplay_protocol_v3.h` (`0x40+` non-overlapping) + `tools/tests/netplay_protocol_v3_test.cpp`.
+- **Phase 2**:
+  1. `w3b-latency-impacts` (`src/netplay_impacts.{h,cpp}`): 150-250ms interp, bilateral impacts, chicken blasts, damage/smoke/dent/panel/wheel parity.
+  2. `w3b-sp-strip-events` (`src/session_start.cpp` + `src/netplay_session.cpp`): strip SP slowmo/pauses, deterministic single+Eve state machine, crash-proof lobby fallback.
+  3. `w3b-modes-trailers-chains` (`src/netplay_modes_sync.{h,cpp}`): Trailer/Chain/Gauntlet/Detention/Derby/Soccer/CTF/Wrangling + BR/Infected/Fiesta + car swaps.
+  4. `w3b-ui-hub-split` (`src/ui_online_hub.{h,cpp}`): Online Hub (`RT-17`), Modern UI Takeover + Classic toggle (`RT-12`), Scoreboard (`RT-18`), 2P split-screen join+HUD (`RT-13`,`RT-20`).
+  5. `w3b-mode-huds-presets` (`src/ui_mode_huds.{h,cpp}`): BR/Infected/Fiesta HUDs, Halo preset editor, unified map/preset picker, Discord export/import (`RT-14..16`,`RT-19`).
+  6. `w3b-audio-replays-safe` (`src/audio_lobby_mix.{h,cpp}`, `src/netplay_safety.{h,cpp}`): music shuffle + 4 volume sliders + voice ducking (`RT-11`), plain-English fallback + 1-click bug report + lightweight replays (`RT-21`).
 
 ### Phase 2 Mandatory Headless Verifier Gate
-1. **`netplay_protocol_v3_test`**: `static_assert` packet-ID uniqueness, struct sizes, and binary round-trip serialization.
-2. **`netplay_latency_loopback_test`**: `200 ms` simulated-latency loopback collision & chicken-blast test asserting momentum preservation and zero brick-wall stops (`w3b-latency-impacts`).
-3. **`netplay_fuzz_safety_test`**: Malformed/truncated/oversized/out-of-range packet & corrupt mod fuzz test asserting zero crashes and clean lobby fallback (`RT-21`).
-4. **`ui_hub_zero_cli_test`**: Headless gamepad + KBM navigation state-machine test covering host/join/P2-join/preset-pick/post-race with zero CLI flags (`NFR-6`).
+1. `netplay_protocol_v3_test`: `static_assert` ID uniqueness, struct sizes/offsets, binary round-trip.
+2. `netplay_latency_loopback_test`: 200ms loopback collision & chicken-blast momentum preservation.
+3. `netplay_fuzz_safety_test`: malformed/truncated/oversized packets & corrupt mod fuzz -> 0 crashes, clean fallback.
+4. `ui_hub_zero_cli_test`: headless gamepad+KBM nav state-machine (host/join/P2/preset/post-race, 0 CLI flags).
