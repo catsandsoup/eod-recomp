@@ -148,14 +148,14 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-03 09:29",
+  "generated_at": "2026-12-03 09:34",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 213,
-  "done_game": 213,
+  "done_total": 272,
+  "done_game": 272,
   "symbols_count": 355,
-  "hle_count": 257,
+  "hle_count": 315,
   "bands": [
     {
       "label": "0x100k\u201312F \u00b7 Core Loop, Events, HUD, Memory Allocator",
@@ -163,11 +163,11 @@ const DATA = {
       "hi": "0x00130000",
       "is_sdk": false,
       "total": 1020,
-      "done": 8,
+      "done": 13,
       "in_progress": 0,
       "queued_priority": 0,
-      "hle_wrapped": 12,
-      "raw_recomp": 1000
+      "hle_wrapped": 11,
+      "raw_recomp": 996
     },
     {
       "label": "0x130k\u201315F \u00b7 Config, Options, Track/Event Tables, Util",
@@ -175,11 +175,11 @@ const DATA = {
       "hi": "0x00160000",
       "is_sdk": false,
       "total": 1125,
-      "done": 4,
+      "done": 20,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1120
+      "raw_recomp": 1104
     },
     {
       "label": "0x160k\u201317F \u00b7 Battle, Race Lifecycle, Chicken Weapons, Contact",
@@ -187,11 +187,11 @@ const DATA = {
       "hi": "0x00180000",
       "is_sdk": false,
       "total": 812,
-      "done": 37,
+      "done": 52,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 4,
-      "raw_recomp": 771
+      "raw_recomp": 756
     },
     {
       "label": "0x180k\u20131BF \u00b7 Vehicle Physics, Damage, Turbo, AI, Recovery",
@@ -199,11 +199,11 @@ const DATA = {
       "hi": "0x001C0000",
       "is_sdk": false,
       "total": 1130,
-      "done": 31,
+      "done": 35,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1098
+      "raw_recomp": 1094
     },
     {
       "label": "0x1C0k\u20131FF \u00b7 Camera, Swept Collision, Debris, Deformation",
@@ -211,11 +211,11 @@ const DATA = {
       "hi": "0x00200000",
       "is_sdk": false,
       "total": 575,
-      "done": 12,
+      "done": 25,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 2,
-      "raw_recomp": 561
+      "raw_recomp": 548
     },
     {
       "label": "0x200k\u201323F \u00b7 Scene Graph, Visual Cars, World/LOD, Sky, Car Audio",
@@ -223,11 +223,11 @@ const DATA = {
       "hi": "0x00240000",
       "is_sdk": false,
       "total": 1355,
-      "done": 34,
+      "done": 35,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 9,
-      "raw_recomp": 1312
+      "raw_recomp": 1311
     },
     {
       "label": "0x240k\u20132DF \u00b7 UI Engine, MenuRun, Screens, Front-End",
@@ -235,11 +235,11 @@ const DATA = {
       "hi": "0x002E0000",
       "is_sdk": false,
       "total": 3180,
-      "done": 3,
+      "done": 8,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 8,
-      "raw_recomp": 3169
+      "raw_recomp": 3164
     },
     {
       "label": "0x2E0k\u20132FF \u00b7 Career Progression, Dealership, Garage, Upgrades",
@@ -379,6 +379,23 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00114860",
+      "hex": "00114860",
+      "name": "decomp_00114860",
+      "what": "ContestRun (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00114860",
+      "task_id": "BASE",
+      "hle_comment": "ContestRun (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00119428",
       "hex": "00119428",
       "name": "BattleResolveDriverName",
@@ -451,21 +468,55 @@ const DATA = {
       "diff_mismatches": ""
     },
     {
+      "addr": "0x0011F640",
+      "hex": "0011F640",
+      "name": "decomp_0011F640",
+      "what": "RaceDayDo (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_0011F640",
+      "task_id": "BASE",
+      "hle_comment": "RaceDayDo (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00120650",
       "hex": "00120650",
       "name": "EventSetupSelectInitial",
       "what": "per-event setup: pre-select the requested event once",
-      "subsystem": "Other Engine HLE",
+      "subsystem": "Other Decompiled Engine",
       "tags": [
         "core"
       ],
-      "status": "queued_other",
-      "file": "",
-      "cpp_fn": "",
-      "task_id": "",
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00120650",
+      "task_id": "BASE",
       "hle_comment": "per-event setup: pre-select the requested event once",
       "diff_calls": "",
-      "diff_mismatches": ""
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00120BE8",
+      "hex": "00120BE8",
+      "name": "decomp_00120BE8",
+      "what": "SelectEvent (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00120BE8",
+      "task_id": "BASE",
+      "hle_comment": "SelectEvent (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00120FB8",
@@ -482,6 +533,23 @@ const DATA = {
       "task_id": "T2",
       "hle_comment": "EveHasMoreEvents as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); returns 0 after an online event completes so GameDoSingle unwinds to the main menu",
       "diff_calls": "1",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00123B98",
+      "hex": "00123B98",
+      "name": "decomp_00123B98",
+      "what": "EveLoadContest (src/decomp_session_eve.cpp; EOD_DIFF; contains 00123EE0 7-unique-chassis cap)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00123B98",
+      "task_id": "BASE",
+      "hle_comment": "EveLoadContest (src/decomp_session_eve.cpp; EOD_DIFF; contains 00123EE0 7-unique-chassis cap)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
@@ -642,6 +710,24 @@ const DATA = {
       "diff_mismatches": ""
     },
     {
+      "addr": "0x0013F3F0",
+      "hex": "0013F3F0",
+      "name": "decomp_0013F3F0",
+      "what": "RaceMasterCtor / FootballMaster / DemoDerbyMaster ctor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_0013F3F0",
+      "task_id": "BASE",
+      "hle_comment": "RaceMasterCtor / FootballMaster / DemoDerbyMaster ctor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x0013F780",
       "hex": "0013F780",
       "name": "decomp_0013F780",
@@ -655,6 +741,276 @@ const DATA = {
       "cpp_fn": "decomp_0013F780",
       "task_id": "BASE",
       "hle_comment": "KillDerbyMaster::KillDerbyMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0013FB08",
+      "hex": "0013FB08",
+      "name": "decomp_0013FB08",
+      "what": "FootballMasterInitBounds (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_0013FB08",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterInitBounds (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001402D0",
+      "hex": "001402D0",
+      "name": "decomp_001402D0",
+      "what": "FootballMasterResetCounters (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001402D0",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterResetCounters (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140358",
+      "hex": "00140358",
+      "name": "decomp_00140358",
+      "what": "FootballMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140358",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140608",
+      "hex": "00140608",
+      "name": "decomp_00140608",
+      "what": "FootballMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140608",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140718",
+      "hex": "00140718",
+      "name": "decomp_00140718",
+      "what": "FootballMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140718",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140860",
+      "hex": "00140860",
+      "name": "decomp_00140860",
+      "what": "FootballMasterStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140860",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140D38",
+      "hex": "00140D38",
+      "name": "decomp_00140D38",
+      "what": "FootballMasterWaveReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140D38",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterWaveReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00140E18",
+      "hex": "00140E18",
+      "name": "decomp_00140E18",
+      "what": "FootballMasterOnContact (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00140E18",
+      "task_id": "BASE",
+      "hle_comment": "FootballMasterOnContact (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00141310",
+      "hex": "00141310",
+      "name": "decomp_00141310",
+      "what": "DemoDerbyMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00141310",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00141430",
+      "hex": "00141430",
+      "name": "decomp_00141430",
+      "what": "DemoDerbyMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00141430",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001415E8",
+      "hex": "001415E8",
+      "name": "decomp_001415E8",
+      "what": "DemoDerbyMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001415E8",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001418C0",
+      "hex": "001418C0",
+      "name": "decomp_001418C0",
+      "what": "DemoDerbyMasterReset2 (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001418C0",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterReset2 (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00141930",
+      "hex": "00141930",
+      "name": "decomp_00141930",
+      "what": "DemoDerbyMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00141930",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00141AA8",
+      "hex": "00141AA8",
+      "name": "decomp_00141AA8",
+      "what": "DemoDerbyMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00141AA8",
+      "task_id": "BASE",
+      "hle_comment": "DemoDerbyMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00141B08",
+      "hex": "00141B08",
+      "name": "decomp_00141B08",
+      "what": "RaceMasterBaseDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00141B08",
+      "task_id": "BASE",
+      "hle_comment": "RaceMasterBaseDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
       "diff_calls": "",
       "diff_mismatches": 0
     },
@@ -994,6 +1350,240 @@ const DATA = {
       "diff_mismatches": ""
     },
     {
+      "addr": "0x00174710",
+      "hex": "00174710",
+      "name": "decomp_00174710",
+      "what": "TrailerMasterCtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174710",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterCtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001747D8",
+      "hex": "001747D8",
+      "name": "decomp_001747D8",
+      "what": "TrailerMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001747D8",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174860",
+      "hex": "00174860",
+      "name": "decomp_00174860",
+      "what": "TrailerMasterBuildResults (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174860",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterBuildResults (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174A98",
+      "hex": "00174A98",
+      "name": "decomp_00174A98",
+      "what": "TrailerMasterIsPlayerActiveOrRanked (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174A98",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterIsPlayerActiveOrRanked (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174B20",
+      "hex": "00174B20",
+      "name": "decomp_00174B20",
+      "what": "TrailerMasterIsPlayerVariant (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174B20",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterIsPlayerVariant (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174BC0",
+      "hex": "00174BC0",
+      "name": "decomp_00174BC0",
+      "what": "TrailerMasterOnCollision (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174BC0",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterOnCollision (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174C40",
+      "hex": "00174C40",
+      "name": "decomp_00174C40",
+      "what": "TrailerMasterUpdateHudToast (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174C40",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterUpdateHudToast (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174D28",
+      "hex": "00174D28",
+      "name": "decomp_00174D28",
+      "what": "TrailerMasterDrawEggHud (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174D28",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterDrawEggHud (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174DB8",
+      "hex": "00174DB8",
+      "name": "decomp_00174DB8",
+      "what": "TrailerMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174DB8",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174FC0",
+      "hex": "00174FC0",
+      "name": "decomp_00174FC0",
+      "what": "TrailerMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174FC0",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00174FD8",
+      "hex": "00174FD8",
+      "name": "decomp_00174FD8",
+      "what": "TrailerMasterSortStandings (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00174FD8",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterSortStandings (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00175150",
+      "hex": "00175150",
+      "name": "decomp_00175150",
+      "what": "TrailerMasterOnLap (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00175150",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterOnLap (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00175190",
+      "hex": "00175190",
+      "name": "decomp_00175190",
+      "what": "TrailerMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_00175190",
+      "task_id": "BASE",
+      "hle_comment": "TrailerMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00176698",
       "hex": "00176698",
       "name": "RaceSessionInitPhase",
@@ -1008,6 +1598,40 @@ const DATA = {
       "task_id": "T2",
       "hle_comment": "RaceSessionInitPhase as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); opt-in agreed native race-start phase and RNG epoch",
       "diff_calls": "1024",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001766F8",
+      "hex": "001766F8",
+      "name": "decomp_001766F8",
+      "what": "RequestPhysicsUnpause (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_001766F8",
+      "task_id": "BASE",
+      "hle_comment": "RequestPhysicsUnpause (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00176710",
+      "hex": "00176710",
+      "name": "decomp_00176710",
+      "what": "RequestPhysicsPause (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00176710",
+      "task_id": "BASE",
+      "hle_comment": "RequestPhysicsPause (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
@@ -1749,6 +2373,23 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00190B00",
+      "hex": "00190B00",
+      "name": "decomp_00190B00",
+      "what": "CarCollisionHeavyHitTrigger (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00190B00",
+      "task_id": "BASE",
+      "hle_comment": "CarCollisionHeavyHitTrigger (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00191548",
       "hex": "00191548",
       "name": "HumanReplayRecordTick",
@@ -1852,6 +2493,24 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x001AD7F8",
+      "hex": "001AD7F8",
+      "name": "decomp_001AD7F8",
+      "what": "SpringDamperTetherStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001AD7F8",
+      "task_id": "BASE",
+      "hle_comment": "SpringDamperTetherStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001ADDD0",
       "hex": "001ADDD0",
       "name": "PostPhysicsContactFlush",
@@ -1867,6 +2526,42 @@ const DATA = {
       "task_id": "T11",
       "hle_comment": "PostPhysicsContactFlush (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)",
       "diff_calls": "1327",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001AE188",
+      "hex": "001AE188",
+      "name": "decomp_001AE188",
+      "what": "TetherConstraintInitTwoBody (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001AE188",
+      "task_id": "BASE",
+      "hle_comment": "TetherConstraintInitTwoBody (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001AE2C8",
+      "hex": "001AE2C8",
+      "name": "decomp_001AE2C8",
+      "what": "TetherConstraintInitSingle (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001AE2C8",
+      "task_id": "BASE",
+      "hle_comment": "TetherConstraintInitSingle (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
@@ -2051,6 +2746,23 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x001C6A50",
+      "hex": "001C6A50",
+      "name": "decomp_001C6A50",
+      "what": "CrashOrbitCameraUpdate (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_001C6A50",
+      "task_id": "BASE",
+      "hle_comment": "CrashOrbitCameraUpdate (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001D2DC8",
       "hex": "001D2DC8",
       "name": "CameraDirectorPlayTrack",
@@ -2082,6 +2794,57 @@ const DATA = {
       "task_id": "T2",
       "hle_comment": "StartCrashOrbitPause as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); bypassed during online events",
       "diff_calls": "0 (static verified)",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D4078",
+      "hex": "001D4078",
+      "name": "decomp_001D4078",
+      "what": "CamSuppressCrashOrbitSet (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_001D4078",
+      "task_id": "BASE",
+      "hle_comment": "CamSuppressCrashOrbitSet (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5420",
+      "hex": "001D5420",
+      "name": "decomp_001D5420",
+      "what": "CamMotionBlurRequest (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_001D5420",
+      "task_id": "BASE",
+      "hle_comment": "CamMotionBlurRequest (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001D5438",
+      "hex": "001D5438",
+      "name": "decomp_001D5438",
+      "what": "CamMotionBlurStep (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_001D5438",
+      "task_id": "BASE",
+      "hle_comment": "CamMotionBlurStep (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
@@ -2203,6 +2966,168 @@ const DATA = {
       "cpp_fn": "contest_notify_car_impaired_impl",
       "task_id": "BASE",
       "hle_comment": "ContestNotifyCarImpaired (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DAE68",
+      "hex": "001DAE68",
+      "name": "decomp_001DAE68",
+      "what": "TrailerCarSetupTether (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DAE68",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarSetupTether (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB2B0",
+      "hex": "001DB2B0",
+      "name": "decomp_001DB2B0",
+      "what": "TrailerCarGetPartnerSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB2B0",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarGetPartnerSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB2D8",
+      "hex": "001DB2D8",
+      "name": "decomp_001DB2D8",
+      "what": "TrailerCarToGlobalParticipantSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB2D8",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarToGlobalParticipantSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB300",
+      "hex": "001DB300",
+      "name": "decomp_001DB300",
+      "what": "TrailerCarIsHitchBroken (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB300",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarIsHitchBroken (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB360",
+      "hex": "001DB360",
+      "name": "decomp_001DB360",
+      "what": "TrailerCarBreakHitch (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB360",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarBreakHitch (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB438",
+      "hex": "001DB438",
+      "name": "decomp_001DB438",
+      "what": "TrailerCarStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB438",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB9B0",
+      "hex": "001DB9B0",
+      "name": "decomp_001DB9B0",
+      "what": "TrailerCarReglueReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB9B0",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarReglueReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DB9E0",
+      "hex": "001DB9E0",
+      "name": "decomp_001DB9E0",
+      "what": "TrailerCarInitHitchOrChainAnchors (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DB9E0",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarInitHitchOrChainAnchors (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x001DBCD8",
+      "hex": "001DBCD8",
+      "name": "decomp_001DBCD8",
+      "what": "TrailerCarReglueToPartner (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_001DBCD8",
+      "task_id": "BASE",
+      "hle_comment": "TrailerCarReglueToPartner (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
       "diff_calls": "",
       "diff_mismatches": 0
     },
@@ -2435,6 +3360,24 @@ const DATA = {
       "hle_comment": "GRAF load: optional DrawDistance scales each mlist LOD group final cutoff",
       "diff_calls": "",
       "diff_mismatches": ""
+    },
+    {
+      "addr": "0x002149E8",
+      "hex": "002149E8",
+      "name": "decomp_002149E8",
+      "what": "TrackRenderTeardown / legacy DetachTrailer symbol (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "subsystem": "Online Session & Race Lifecycle",
+      "tags": [
+        "mods",
+        "online"
+      ],
+      "status": "done",
+      "file": "src/decomp_race_trailer_chain.cpp",
+      "cpp_fn": "decomp_002149E8",
+      "task_id": "BASE",
+      "hle_comment": "TrackRenderTeardown / legacy DetachTrailer symbol (src/decomp_race_trailer_chain.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x00214B68",
@@ -3025,6 +3968,57 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00257630",
+      "hex": "00257630",
+      "name": "decomp_00257630",
+      "what": "IncidentMonitorTick (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00257630",
+      "task_id": "BASE",
+      "hle_comment": "IncidentMonitorTick (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00266AD8",
+      "hex": "00266AD8",
+      "name": "decomp_00266AD8",
+      "what": "IncidentEvaluateAndTriggerCrashCam (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00266AD8",
+      "task_id": "BASE",
+      "hle_comment": "IncidentEvaluateAndTriggerCrashCam (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00267310",
+      "hex": "00267310",
+      "name": "decomp_00267310",
+      "what": "IncidentIsHumanCar (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_00267310",
+      "task_id": "BASE",
+      "hle_comment": "IncidentIsHumanCar (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00270C10",
       "hex": "00270C10",
       "name": "MenuRun",
@@ -3059,6 +4053,40 @@ const DATA = {
       "hle_comment": "main menu: start the requested Action session when first reached",
       "diff_calls": "",
       "diff_mismatches": ""
+    },
+    {
+      "addr": "0x002A2C98",
+      "hex": "002A2C98",
+      "name": "decomp_002A2C98",
+      "what": "GameDoSingle (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_002A2C98",
+      "task_id": "BASE",
+      "hle_comment": "GameDoSingle (src/decomp_session_eve.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x002A3220",
+      "hex": "002A3220",
+      "name": "decomp_002A3220",
+      "what": "GameDoHeadToHead (src/decomp_session_eve.cpp; EOD_DIFF; RT-13 2P split-screen online)",
+      "subsystem": "Other Decompiled Engine",
+      "tags": [
+        "core"
+      ],
+      "status": "done",
+      "file": "src/decomp_session_eve.cpp",
+      "cpp_fn": "decomp_002A3220",
+      "task_id": "BASE",
+      "hle_comment": "GameDoHeadToHead (src/decomp_session_eve.cpp; EOD_DIFF; RT-13 2P split-screen online)",
+      "diff_calls": "",
+      "diff_mismatches": 0
     },
     {
       "addr": "0x002A75E0",
