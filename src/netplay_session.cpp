@@ -5,6 +5,7 @@
 #include <ws2tcpip.h>
 #endif
 #include "netplay_session.h"
+#include "netplay_invariants.h"
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
 #include "battle_layout.h"
@@ -1229,7 +1230,7 @@ struct Session::Impl {
     void cycle(const std::string &what, int dir) {
         if (!maps.id.empty() && what == "track") return;
         if (what == "players" && role == Role::Host && !human_battle()) {
-            host_capacity = std::clamp<int>((int)host_capacity + (dir >= 0 ? 1 : -1),1+alive_count(),kMaxPlayers);
+            host_capacity = clamp_lobby_capacity((int)host_capacity + (dir >= 0 ? 1 : -1), alive_count(), kMaxPlayers);
             return;
         }
         if (what == "driver_names" && role == Role::Host) {
@@ -1876,11 +1877,9 @@ void Session::submit(game_frontend::Command c) {
         d.event_guest_mask = 0;
         for (const auto &item : d.peers)
             if (item.second.alive) d.event_guest_mask |= uint16_t(1u << item.first);
-        if (d.human_battle()) d.event_ai_count = -1;
-        else if (d.ai_count >= 16)
-            d.event_ai_count = std::max(0, static_cast<int>(d.capacity()) - static_cast<int>(1 + std::bitset<16>(d.event_guest_mask).count()));
-        else
-            d.event_ai_count = std::clamp(d.ai_count, 0, 15);
+        d.event_ai_count = resolve_event_ai_count(
+            d.human_battle(), d.ai_count, d.capacity(),
+            1u + static_cast<uint32_t>(std::bitset<16>(d.event_guest_mask).count()));
         d.event_id++; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
             mutator::GametypeConfig preset_cfg;
@@ -2660,14 +2659,14 @@ void Session::poll() {
                 }
                 if (!error.empty()) { d.fail_guest_join("Host map download failed: " + error); return; }
             } else if (kind == K_START) {
-                if (!d.lobby_received) continue;
+                if (!d.lobby_received || sender != 0) continue;
                 uint32_t id = r.u32(); std::string ev = r.str(); uint32_t seed = r.u32(); std::string tr = r.str(); uint8_t rules = r.u8();
                 uint8_t tune[netplay_hooks::TuneCount]; for (uint8_t &q : tune) q = (uint8_t)r.u8();
                 const uint16_t participants = (uint16_t)r.u16();
                 const auto event_map = r.p == r.e ? std::string() : r.str();
                 const uint32_t has_mutator_byte = r.p == r.e ? 0u : r.u8();
-                const uint32_t start_ai_byte = r.p == r.e ? 0xFEu : r.u8();
-                if (r.ok && r.p == r.e && has_mutator_byte <= 1u && event_map == d.maps.verified && event_map == d.maps.offer.hash && id > d.event_id && (participants & (1u << d.my_id))) {
+                const uint32_t start_ai_byte = r.p == r.e ? LobbyInvariants::kStartAiLegacyFallback : r.u8();
+                if (r.ok && r.p == r.e && has_mutator_byte <= 1u && valid_start_ai_byte(start_ai_byte) && event_map == d.maps.verified && event_map == d.maps.offer.hash && id > d.event_id && (participants & (1u << d.my_id))) {
                     if (!event_map.empty()) {
                         const auto map = eod::vfs::active_map();
                         auto *arena = map ? session_catalog::track_for_arena(map->base_arena) : nullptr;
@@ -2682,15 +2681,9 @@ void Session::poll() {
                     d.ensure_defaults();
                     for (int i = 0; i < netplay_hooks::TuneCount; ++i) d.tuning[i] = std::clamp(tune[i], netplay_hooks::tune_ranges[i].lo, netplay_hooks::tune_ranges[i].hi);
                     d.rules = rules; d.event_id = id; d.event_name = ev; d.pending_start = true; d.start_info = {ev, tr, id, seed, d.my_vehicle, false};
-                    if (start_ai_byte == 0xFFu) d.event_ai_count = -1;
-                    else if (start_ai_byte <= 15u) d.event_ai_count = static_cast<int>(start_ai_byte);
-                    else {
-                        if (d.event_name == session_catalog::kHumanBattle) d.event_ai_count = -1;
-                        else if (d.lobby_ai_count >= 16)
-                            d.event_ai_count = std::max(0, static_cast<int>(d.lobby_capacity) - static_cast<int>(1 + std::bitset<16>(participants).count()));
-                        else
-                            d.event_ai_count = std::clamp(d.lobby_ai_count, 0, 15);
-                    }
+                    d.event_ai_count = resolve_guest_start_ai_count(
+                        start_ai_byte, d.event_name == session_catalog::kHumanBattle,
+                        d.lobby_ai_count, d.lobby_capacity, participants);
                     d.event_has_mutator = (has_mutator_byte != 0);
                     d.mutator_applied_event = 0;
                     if (!d.event_has_mutator) mutator::engine().clear_config();
@@ -2698,13 +2691,18 @@ void Session::poll() {
                     if (overlay_menu_open()) overlay_toggle();
                 }
             } else if (kind == K_TRACK) {
+                if (sender != 0) continue;
                 uint32_t id = r.u32(); std::string tr = r.str();
-                if (r.ok && id == d.event_id) { d.track = tr; d.have_track = true; }
+                if (r.ok && r.p == r.e && id == d.event_id) { d.track = tr; d.have_track = true; }
             } else if (kind == K_ROSTER) {
+                if (sender != 0) continue;
                 uint32_t id = r.u32(); uint32_t n = r.u8(); std::vector<RosterSlot> v;
+                if (n == 0 || n > kMaxPlayers) continue;
+                v.reserve(n);
                 for (uint32_t i = 0; i < n && r.ok; ++i) { RosterSlot s; s.driver = r.u32(); s.vehicle = r.u32(); s.owner = (uint8_t)r.u8(); v.push_back(s); }
-                if (r.ok && id == d.event_id && !d.have_roster) { d.roster = v; d.have_roster = true; }
+                if (r.ok && r.p == r.e && id == d.event_id && !d.have_roster && validate_guest_roster(v, d.my_id)) { d.roster = std::move(v); d.have_roster = true; }
             } else if (kind == K_GRID) {
+                if (sender != 0) continue;
                 const uint32_t id = r.u32(), count = r.u8();
                 std::vector<netplay_car::State> grid;
                 bool complete = count > 0 && count <= 16;
@@ -3429,7 +3427,12 @@ void Session::roster_pre(uint32_t description) {
     Impl &d = *d_;
     d.content_note.clear();
     const uint32_t count = ee_r32(description + 0x98C);
-    if (count == 0 || count > 16) return;
+    if (count == 0 || count > kMaxPlayers) {
+        error_ = d.last_error = "The event reported an invalid starting grid size.";
+        d.abort_requested = true;
+        session_abort_event();
+        return;
+    }
     auto rec = [&](uint32_t i) { return description + 0x2C + i * 0x78; };
     if (d.role == Impl::Role::Host) {
         if (!session_catalog::online_vehicle_is_drivable(d.my_vehicle)) {
@@ -3502,7 +3505,12 @@ void Session::roster_pre(uint32_t description) {
 void Session::roster_post(uint32_t description) {
     Impl &d = *d_;
     const uint32_t count = ee_r32(description + 0x98C);
-    if (count == 0 || count > 16) return;
+    if (count == 0 || count > kMaxPlayers) {
+        error_ = d.last_error = "The event reported an invalid starting grid size.";
+        d.abort_requested = true;
+        session_abort_event();
+        return;
+    }
     auto rec = [&](uint32_t i) { return description + 0x2C + i * 0x78; };
     if (d.abort_requested) return;
     // 1116E0 appends one 0x56 trailer per driver for event types with the
@@ -4309,6 +4317,7 @@ void Session::step_begin() {
     }
     for (auto &kv : d.remote) {
         if (!kv.second.ready()) continue;
+        if (kv.first < 0 || static_cast<size_t>(kv.first) >= d.roster.size()) continue;
         uint32_t car = netplay_car::car_of_slot((uint32_t)kv.first);
         if (!car || !netplay_car::is_puppet(car)) continue;
         uint32_t route_rtt = d.host_clock.round_trip_ms();
@@ -4362,7 +4371,7 @@ bool Session::step_allowed() const {
 }
 void Session::step_end() {
     Impl &d = *d_;
-    if (!in_event_ || !d.bound || !d.go || d.abort_requested || d.role == Impl::Role::None) return;
+    if (!in_event_ || !d.bound || !d.go || d.abort_requested || d.result_until || d.role == Impl::Role::None) return;
     d.sync_bodywork();
     if (netplay_impact_fixture::enabled()) {
         auto &observation = netplay_impact_fixture::observation;
@@ -4394,6 +4403,7 @@ void Session::step_end() {
         }
     }
     for (auto &kv : d.shown) {
+        if (kv.first < 0 || static_cast<size_t>(kv.first) >= d.roster.size()) continue;
         uint32_t car = netplay_car::car_of_slot((uint32_t)kv.first);
         if (!car || !netplay_car::is_puppet(car)) continue;
         if (d.role == Impl::Role::Host) {
@@ -4430,7 +4440,9 @@ void Session::step_end() {
                 put_car(w, (uint8_t)d.my_slot, d.predicted_impact_at, d.before_contact);
             else
                 put_car(w, (uint8_t)d.my_slot, d.tick, s);
-            if (d.completion_mode == EventCompletionMode::Battle) w.u32(d.battle.seats[d.my_slot].spawn_tick);
+            if (d.completion_mode == EventCompletionMode::Battle &&
+                static_cast<size_t>(d.my_slot) < d.battle.seats.size())
+                w.u32(d.battle.seats[d.my_slot].spawn_tick);
             d.send_to(d.host_addr, K_SNAP, d.my_id, w);
         }
     } else {
