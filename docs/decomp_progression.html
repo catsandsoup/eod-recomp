@@ -148,14 +148,14 @@
 <script>
 const DATA = {
   "project": "Test Drive: Eve of Destruction (SLUS_209.10) \u2014 Engine Byte-Exact Decompilation",
-  "generated_at": "2026-12-03 09:25",
+  "generated_at": "2026-12-03 09:29",
   "total_elf_funcs": 13481,
   "game_elf_funcs": 11960,
   "sdk_elf_funcs": 1521,
-  "done_total": 205,
-  "done_game": 205,
+  "done_total": 213,
+  "done_game": 213,
   "symbols_count": 355,
-  "hle_count": 249,
+  "hle_count": 257,
   "bands": [
     {
       "label": "0x100k\u201312F \u00b7 Core Loop, Events, HUD, Memory Allocator",
@@ -199,11 +199,11 @@ const DATA = {
       "hi": "0x001C0000",
       "is_sdk": false,
       "total": 1130,
-      "done": 26,
+      "done": 31,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 1,
-      "raw_recomp": 1103
+      "raw_recomp": 1098
     },
     {
       "label": "0x1C0k\u20131FF \u00b7 Camera, Swept Collision, Debris, Deformation",
@@ -211,11 +211,11 @@ const DATA = {
       "hi": "0x00200000",
       "is_sdk": false,
       "total": 575,
-      "done": 11,
+      "done": 12,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 2,
-      "raw_recomp": 562
+      "raw_recomp": 561
     },
     {
       "label": "0x200k\u201323F \u00b7 Scene Graph, Visual Cars, World/LOD, Sky, Car Audio",
@@ -223,11 +223,11 @@ const DATA = {
       "hi": "0x00240000",
       "is_sdk": false,
       "total": 1355,
-      "done": 33,
+      "done": 34,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 9,
-      "raw_recomp": 1313
+      "raw_recomp": 1312
     },
     {
       "label": "0x240k\u20132DF \u00b7 UI Engine, MenuRun, Screens, Front-End",
@@ -247,11 +247,11 @@ const DATA = {
       "hi": "0x00300000",
       "is_sdk": false,
       "total": 622,
-      "done": 8,
+      "done": 9,
       "in_progress": 0,
       "queued_priority": 0,
       "hle_wrapped": 2,
-      "raw_recomp": 612
+      "raw_recomp": 611
     },
     {
       "label": "0x300k\u201333F \u00b7 Flares, Water, Fog, Streamer, Timers",
@@ -1491,6 +1491,25 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x00189D08",
+      "hex": "00189D08",
+      "name": "car_sync_from_rigid_body_impl",
+      "what": "CarSyncFromRigidBody (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "car_sync_from_rigid_body_impl",
+      "task_id": "BASE",
+      "hle_comment": "CarSyncFromRigidBody (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x00189E80",
       "hex": "00189E80",
       "name": "ProcessDeferredEventSlot",
@@ -1600,6 +1619,44 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x0018C148",
+      "hex": "0018C148",
+      "name": "car_commit_visual_dents_and_panels_impl",
+      "what": "CarCommitVisualDentsAndPanels (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "car_commit_visual_dents_and_panels_impl",
+      "task_id": "BASE",
+      "hle_comment": "CarCommitVisualDentsAndPanels (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0018C6B8",
+      "hex": "0018C6B8",
+      "name": "car_dent_bone_impl",
+      "what": "CarDentBone (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "car_dent_bone_impl",
+      "task_id": "BASE",
+      "hle_comment": "CarDentBone (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x0018CA98",
       "hex": "0018CA98",
       "name": "CarApplyCollisionDamage",
@@ -1614,6 +1671,44 @@ const DATA = {
       "cpp_fn": "apply_collision_damage",
       "task_id": "BASE",
       "hle_comment": "optional invincibility, then CarApplyCollisionDamage as readable C++ (src/car_damage.cpp; EOD_DIFF): dents, panels, wreck state",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0018D878",
+      "hex": "0018D878",
+      "name": "car_apply_damage_snapshot_impl",
+      "what": "CarApplyDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "car_apply_damage_snapshot_impl",
+      "task_id": "BASE",
+      "hle_comment": "CarApplyDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x0018DA38",
+      "hex": "0018DA38",
+      "name": "car_capture_damage_snapshot_impl",
+      "what": "CarCaptureDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "car_capture_damage_snapshot_impl",
+      "task_id": "BASE",
+      "hle_comment": "CarCaptureDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
       "diff_calls": "",
       "diff_mismatches": 0
     },
@@ -2093,6 +2188,25 @@ const DATA = {
       "diff_mismatches": 0
     },
     {
+      "addr": "0x001DA468",
+      "hex": "001DA468",
+      "name": "contest_notify_car_impaired_impl",
+      "what": "ContestNotifyCarImpaired (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "contest_notify_car_impaired_impl",
+      "task_id": "BASE",
+      "hle_comment": "ContestNotifyCarImpaired (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
       "addr": "0x001DE7B0",
       "hex": "001DE7B0",
       "name": "ChassisSweptBoxCollide",
@@ -2161,6 +2275,25 @@ const DATA = {
       "cpp_fn": "panel_destroy",
       "task_id": "BASE",
       "hle_comment": "panel debris dtor (src/debris_pool.cpp, readable C++; EOD_DIFF)",
+      "diff_calls": "",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x00202DA8",
+      "hex": "00202DA8",
+      "name": "contest_award_damage_credit_impl",
+      "what": "ContestAwardDamageCredit (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "contest_award_damage_credit_impl",
+      "task_id": "BASE",
+      "hle_comment": "ContestAwardDamageCredit (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
       "diff_calls": "",
       "diff_mismatches": 0
     },
@@ -3264,6 +3397,25 @@ const DATA = {
       "task_id": "T8",
       "hle_comment": "CareerUpdateRankAfterEve as readable C++ (src/decomp_career_garage.cpp; EOD_DIFF); CareerRank never reaches 0",
       "diff_calls": "15",
+      "diff_mismatches": 0
+    },
+    {
+      "addr": "0x002E8D20",
+      "hex": "002E8D20",
+      "name": "engine_smoke_update_impl",
+      "what": "EngineSmokeUpdate (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "subsystem": "Vehicle Control & Online Impact",
+      "tags": [
+        "mods",
+        "online",
+        "physics"
+      ],
+      "status": "done",
+      "file": "src/decomp_vehicle_interactions.cpp",
+      "cpp_fn": "engine_smoke_update_impl",
+      "task_id": "BASE",
+      "hle_comment": "EngineSmokeUpdate (src/decomp_vehicle_interactions.cpp; EOD_DIFF)",
+      "diff_calls": "",
       "diff_mismatches": 0
     },
     {
