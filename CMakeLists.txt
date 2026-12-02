@@ -650,6 +650,36 @@ if(BUILD_TESTING)
     target_include_directories(eod_decomp_vehicle_interactions_test PRIVATE runtime runtime/include src)
     add_test(NAME DecompVehicleInteractions COMMAND eod_decomp_vehicle_interactions_test)
     set_tests_properties(DecompVehicleInteractions PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+
+    set(EOD_SESSION_EVE_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_session_eve_test_gen)
+    set(EOD_SESSION_EVE_TEST_SOURCES
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_003.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_005.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_019.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_024.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_033.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_035.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_057.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_059.c
+      ${EOD_SESSION_EVE_TEST_GEN}/rec_069.c)
+    add_custom_command(OUTPUT ${EOD_SESSION_EVE_TEST_SOURCES}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
+        --only 114860,11F640,120650,120BE8,123B98,176710,1766F8,190B00,1C6A50,1D4078,1D5420,1D5438,257630,266AD8,267310,2A2C98,2A3220
+        --out ${EOD_SESSION_EVE_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_session_eve_test tools/tests/decomp_session_eve_test.cpp
+      src/decomp_session_eve.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      ${EOD_SESSION_EVE_TEST_SOURCES})
+    target_include_directories(eod_decomp_session_eve_test PRIVATE runtime runtime/include src)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(eod_decomp_session_eve_test PRIVATE -fno-strict-aliasing -fwrapv -ffp-contract=off)
+    endif()
+    add_test(NAME DecompSessionEve COMMAND eod_decomp_session_eve_test)
+    set_tests_properties(DecompSessionEve PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
+    add_test(NAME DecompSessionEve-hooks COMMAND eod_decomp_session_eve_test hooks)
+    set_tests_properties(DecompSessionEve-hooks PROPERTIES ENVIRONMENT "EOD_DIFF=")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
     src/render_queue.cpp runtime/render/scene_tap.cpp)
