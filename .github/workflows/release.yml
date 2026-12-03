@@ -99,7 +99,6 @@ jobs:
           python tools/analyze.py
           python tools/recomp.py
           python tools/vurecomp.py
-          rm SLUS_209.10
 
       - name: Configure
         run: |
@@ -108,6 +107,7 @@ jobs:
             args="$args -DCMAKE_TOOLCHAIN_FILE=${{ matrix.toolchain }}"
           fi
           cmake -S . -B build -G Ninja $args
+          rm -f SLUS_209.10
 
       - name: Build
         run: cmake --build build --parallel
@@ -169,11 +169,11 @@ jobs:
           python3 tools/analyze.py
           python3 tools/recomp.py
           python3 tools/vurecomp.py
-          rm SLUS_209.10
 
       - name: Configure & Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
+          rm -f SLUS_209.10
           cmake --build build --parallel
 
       - name: Package .app and .dmg
