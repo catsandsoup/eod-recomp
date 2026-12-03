@@ -63,6 +63,24 @@ bool project(const Camera &cam, const Point &world, Tag &out) {
     return out.x >= 0 && out.x <= 1 && out.y >= 0 && out.y <= 1;
 }
 
+void deoverlap_tags(std::vector<Tag> &tags, float min_dx, float min_dy) {
+    // Sort nearest-first so closer cars keep their anchor and farther overlapping tags shift upward.
+    std::sort(tags.begin(), tags.end(), [](const Tag &a, const Tag &b) { return a.distance < b.distance; });
+    for (size_t i = 1; i < tags.size(); ++i) {
+        for (int iter = 0; iter < 8; ++iter) {
+            bool moved = false;
+            for (size_t j = 0; j < i; ++j) {
+                if (std::fabs(tags[i].x - tags[j].x) < min_dx &&
+                    std::fabs(tags[i].y - tags[j].y) < min_dy) {
+                    tags[i].y = std::max(0.02f, tags[j].y - min_dy);
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
+    }
+}
+
 bool intersects(const TerrainFace &face, const Point &from, const Point &to) {
     const float a = dot(face.normal, from) + face.offset;
     const float b = dot(face.normal, to) + face.offset;

@@ -234,7 +234,10 @@ float paragraph(const D &d, float px, float x, float y, float w, ImU32 col, cons
 
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
     hits.clear();
-    D d{dl, c.font ? c.font : ImGui::GetFont(), c.h / 720.0f};
+    // Fit uniformly across all aspect ratios (4:3, 16:9, 16:10, ultrawide, 640x480..4K)
+    // so every menu tab, row, and control stays 100% visible on screen.
+    const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
+    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale};
     const float s = d.s, W = c.w, H = c.h;
     // fit a 16:9 layout box in the window (wider screens keep it centred)
     const float bw = std::min(W, H * 16.0f / 9.0f), bx = (W - bw) * 0.5f;

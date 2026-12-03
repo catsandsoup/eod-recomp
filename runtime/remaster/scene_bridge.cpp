@@ -323,6 +323,188 @@ SceneCamera extract_camera_from_ram(const uint8_t *ram, uint32_t ram_size,
     return cam;
 }
 
+struct CameraObstacleAabb {
+    float min_xyz[3] = {0.0f, 0.0f, 0.0f};
+    float max_xyz[3] = {0.0f, 0.0f, 0.0f};
+};
+
+// GFX-003: Prevent chase camera from clipping inside perimeter walls or adjacent vehicle
+// bounding boxes (e.g. bus interior occlusion) by clamping cam_pos outside obstacle AABBs
+// along the target -> cam ray with safety margin.
+bool clamp_chase_camera_outside_aabbs(const float target_pos[3],
+                                      float cam_pos[3],
+                                      const CameraObstacleAabb *boxes,
+                                      size_t box_count,
+                                      float margin) {
+    if (!target_pos || !cam_pos || !boxes || box_count == 0) return false;
+    for (int k = 0; k < 3; ++k) {
+        if (!std::isfinite(target_pos[k]) || !std::isfinite(cam_pos[k])) return false;
+    }
+    const float pad = std::max(0.0f, std::isfinite(margin) ? margin : 0.25f);
+    const float d[3] = {
+        cam_pos[0] - target_pos[0],
+        cam_pos[1] - target_pos[1],
+        cam_pos[2] - target_pos[2],
+    };
+
+    float best_t = 1.0f;
+    bool clamped = false;
+    for (size_t i = 0; i < box_count; ++i) {
+        float bmin[3], bmax[3];
+        bool box_valid = true;
+        for (int k = 0; k < 3; ++k) {
+            if (!std::isfinite(boxes[i].min_xyz[k]) || !std::isfinite(boxes[i].max_xyz[k])) {
+                box_valid = false;
+                break;
+            }
+            bmin[k] = std::min(boxes[i].min_xyz[k], boxes[i].max_xyz[k]) - pad;
+            bmax[k] = std::max(boxes[i].min_xyz[k], boxes[i].max_xyz[k]) + pad;
+        }
+        if (!box_valid) continue;
+
+        float t_min = 0.0f;
+        float t_max = 1.0f;
+        bool hit = true;
+        for (int k = 0; k < 3; ++k) {
+            if (std::fabs(d[k]) < 1e-6f) {
+                if (target_pos[k] < bmin[k] || target_pos[k] > bmax[k]) {
+                    hit = false;
+                    break;
+                }
+            } else {
+                const float inv_d = 1.0f / d[k];
+                float t0 = (bmin[k] - target_pos[k]) * inv_d;
+                float t1 = (bmax[k] - target_pos[k]) * inv_d;
+                if (t0 > t1) std::swap(t0, t1);
+                t_min = std::max(t_min, t0);
+                t_max = std::min(t_max, t1);
+                if (t_min > t_max) {
+                    hit = false;
+                    break;
+                }
+            }
+        }
+        if (hit && t_min > 0.0f && t_min < best_t) {
+            best_t = std::max(0.0f, t_min - 1e-3f);
+            clamped = true;
+        }
+    }
+
+    if (clamped) {
+        for (int k = 0; k < 3; ++k) {
+            cam_pos[k] = target_pos[k] + d[k] * best_t;
+        }
+    }
+
+    // Fallback safety pass: if target itself overlapped an obstacle AABB so t_min == 0,
+    // push cam_pos out along the minimum-penetration axis so penetration is strictly 0.0m.
+    for (size_t i = 0; i < box_count; ++i) {
+        float bmin[3], bmax[3];
+        bool inside = true;
+        for (int k = 0; k < 3; ++k) {
+            if (!std::isfinite(boxes[i].min_xyz[k]) || !std::isfinite(boxes[i].max_xyz[k])) {
+                inside = false;
+                break;
+            }
+            bmin[k] = std::min(boxes[i].min_xyz[k], boxes[i].max_xyz[k]) - pad;
+            bmax[k] = std::max(boxes[i].min_xyz[k], boxes[i].max_xyz[k]) + pad;
+            if (cam_pos[k] < bmin[k] || cam_pos[k] > bmax[k]) {
+                inside = false;
+                break;
+            }
+        }
+        if (!inside) continue;
+
+        int best_axis = 0;
+        float best_dist = 1e30f;
+        float push_val = bmin[0];
+        for (int k = 0; k < 3; ++k) {
+            const float dl = cam_pos[k] - bmin[k];
+            const float dh = bmax[k] - cam_pos[k];
+            if (dl < best_dist) {
+                best_dist = dl;
+                best_axis = k;
+                push_val = bmin[k] - 1e-3f;
+            }
+            if (dh < best_dist) {
+                best_dist = dh;
+                best_axis = k;
+                push_val = bmax[k] + 1e-3f;
+            }
+        }
+        cam_pos[best_axis] = push_val;
+        clamped = true;
+    }
+
+    return clamped;
+}
+
+struct MinimapBlipProjection {
+    float dir_x = 0.0f;
+    float dir_z = 1.0f;
+    float heading_rad = 0.0f;
+    float map_x = 0.0f;
+    float map_z = 0.0f;
+    bool used_fallback = false;
+};
+
+// GFX-004: Safe minimap blip XZ projection during high-angle pitch/roll (>60deg rollovers).
+// Projects vehicle forward onto XZ; when |forward_xz| < 1e-3f, falls back to signed up_xz
+// (and +Z if both degenerate) so minimap heading & position stay finite and in-bounds.
+MinimapBlipProjection project_minimap_blip_xz(const float vehicle_pos[3],
+                                              const float forward[3],
+                                              const float up[3],
+                                              const float ref_pos[3],
+                                              float map_radius) {
+    MinimapBlipProjection out{};
+    constexpr float kEps = 1e-3f;
+
+    const float fx = (forward && std::isfinite(forward[0])) ? forward[0] : 0.0f;
+    const float fy = (forward && std::isfinite(forward[1])) ? forward[1] : 0.0f;
+    const float fz = (forward && std::isfinite(forward[2])) ? forward[2] : 0.0f;
+    const float fl_xz = std::sqrt(fx * fx + fz * fz);
+    if (std::isfinite(fl_xz) && fl_xz >= kEps) {
+        out.dir_x = fx / fl_xz;
+        out.dir_z = fz / fl_xz;
+        out.used_fallback = false;
+    } else {
+        out.used_fallback = true;
+        const float sign = (fy > 0.0f) ? -1.0f : 1.0f;
+        const float ux = (up && std::isfinite(up[0])) ? (sign * up[0]) : 0.0f;
+        const float uz = (up && std::isfinite(up[2])) ? (sign * up[2]) : 0.0f;
+        const float ul_xz = std::sqrt(ux * ux + uz * uz);
+        if (std::isfinite(ul_xz) && ul_xz >= kEps) {
+            out.dir_x = ux / ul_xz;
+            out.dir_z = uz / ul_xz;
+        } else {
+            out.dir_x = 0.0f;
+            out.dir_z = 1.0f;
+        }
+    }
+    out.heading_rad = std::atan2(out.dir_x, out.dir_z);
+
+    const float radius = (std::isfinite(map_radius) && map_radius > kEps) ? map_radius : 1.0f;
+    const float dx = (vehicle_pos && ref_pos && std::isfinite(vehicle_pos[0]) && std::isfinite(ref_pos[0]))
+                         ? (vehicle_pos[0] - ref_pos[0])
+                         : 0.0f;
+    const float dz = (vehicle_pos && ref_pos && std::isfinite(vehicle_pos[2]) && std::isfinite(ref_pos[2]))
+                         ? (vehicle_pos[2] - ref_pos[2])
+                         : 0.0f;
+    float nx = dx / radius;
+    float nz = dz / radius;
+    const float r = std::sqrt(nx * nx + nz * nz);
+    if (!std::isfinite(r)) {
+        nx = 0.0f;
+        nz = 0.0f;
+    } else if (r > 1.0f) {
+        nx /= r;
+        nz /= r;
+    }
+    out.map_x = nx;
+    out.map_z = nz;
+    return out;
+}
+
 void extract_flare_lights_from_ram(const uint8_t *ram, uint32_t ram_size,
                                    bool is_day, std::vector<DynamicLight> &out_lights) {
     if (!ram || !valid_addr(ee_addr::kFlareCount, 4, ram_size)) return;
@@ -694,6 +876,54 @@ void ee_end_frame(const editor_environment::Override *editor_override) {
             vp.speed = std::sqrt(vp.vel[0] * vp.vel[0] + vp.vel[2] * vp.vel[2]);
             if (vp.speed > 120.0f) continue; // reject uninitialized garbage
             s.building.vehicles.push_back(vp);
+        }
+    }
+
+    // GFX-003: Prevent chase camera from clipping inside adjacent vehicle bounding boxes
+    // (e.g. bus interior occlusion) in the Remaster scene camera as well.
+    constexpr uint32_t kPlayer0CamViewAddr = 0x0048CB8Cu;
+    if (s.building.camera.valid && s.building.vehicles.size() >= 2 &&
+        valid_addr(kPlayer0CamViewAddr, 4u, EE_RAM_SIZE)) {
+        const uint32_t cam_view = rd_u32(g_ram, kPlayer0CamViewAddr);
+        if (cam_view >= 4u && cam_view <= 7u) { // NearChase, Chase, FarChase, RearChase
+            const VehiclePhysics &player = s.building.vehicles[0];
+            const float target_pos[3] = {player.pos[0], player.pos[1] + 1.0f, player.pos[2]};
+            std::vector<CameraObstacleAabb> obs;
+            obs.reserve(s.building.vehicles.size() - 1);
+            for (size_t vi = 1; vi < s.building.vehicles.size(); ++vi) {
+                const VehiclePhysics &vp = s.building.vehicles[vi];
+                const float rx = std::isfinite(vp.right[0]) ? vp.right[0] : 1.0f;
+                const float ry = std::isfinite(vp.right[1]) ? vp.right[1] : 0.0f;
+                const float rz = std::isfinite(vp.right[2]) ? vp.right[2] : 0.0f;
+                const float fx = std::isfinite(vp.forward[0]) ? vp.forward[0] : 0.0f;
+                const float fy = std::isfinite(vp.forward[1]) ? vp.forward[1] : 0.0f;
+                const float fz = std::isfinite(vp.forward[2]) ? vp.forward[2] : 1.0f;
+                // Up = cross(forward, right)
+                const float ux = fy * rz - fz * ry;
+                const float uy = fz * rx - fx * rz;
+                const float uz = fx * ry - fy * rx;
+                constexpr float kHalfW = 1.35f;
+                constexpr float kHalfH = 1.75f;
+                constexpr float kHalfL = 3.10f;
+                const float ex = std::fabs(rx) * kHalfW + std::fabs(ux) * kHalfH + std::fabs(fx) * kHalfL;
+                const float ey = std::fabs(ry) * kHalfW + std::fabs(uy) * kHalfH + std::fabs(fy) * kHalfL;
+                const float ez = std::fabs(rz) * kHalfW + std::fabs(uz) * kHalfH + std::fabs(fz) * kHalfL;
+                const float cx = vp.pos[0];
+                const float cy = vp.pos[1] + 1.4f;
+                const float cz = vp.pos[2];
+                CameraObstacleAabb box{};
+                box.min_xyz[0] = cx - ex; box.min_xyz[1] = cy - ey; box.min_xyz[2] = cz - ez;
+                box.max_xyz[0] = cx + ex; box.max_xyz[1] = cy + ey; box.max_xyz[2] = cz + ez;
+                obs.push_back(box);
+            }
+            if (clamp_chase_camera_outside_aabbs(target_pos, s.building.camera.pos, obs.data(), obs.size(), 0.25f)) {
+                const float *rot = s.building.camera.rotation;
+                const float *P = s.building.camera.pos;
+                s.building.camera.view[3]  = -(rot[0] * P[0] + rot[1] * P[1] + rot[2] * P[2]);
+                s.building.camera.view[7]  = -(rot[3] * P[0] + rot[4] * P[1] + rot[5] * P[2]);
+                s.building.camera.view[11] = -(rot[6] * P[0] + rot[7] * P[1] + rot[8] * P[2]);
+                mul_mat4(s.building.camera.proj, s.building.camera.view, s.building.camera.view_proj);
+            }
         }
     }
 

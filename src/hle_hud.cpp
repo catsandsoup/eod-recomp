@@ -73,3 +73,62 @@ extern "C" void f_0011DC30() {
     else
         f_0011DC30_orig();
 }
+
+// GFX-004: Rollover-safe minimap blip XZ projection (>60deg pitch/roll).
+// Projects vehicle forward onto XZ plane; falls back to signed up_xz (then +Z) when |forward_xz| < 1e-3f.
+void eod_hud_project_minimap_blip(const float vehicle_pos[3],
+                                  const float forward[3],
+                                  const float up[3],
+                                  const float ref_pos[3],
+                                  float map_radius,
+                                  float out_dir_xz[2],
+                                  float *out_heading_rad,
+                                  float out_map_xz[2]) {
+    constexpr float kEps = 1e-3f;
+    float dx_h = 0.0f, dz_h = 1.0f;
+    const float fx = (forward && std::isfinite(forward[0])) ? forward[0] : 0.0f;
+    const float fy = (forward && std::isfinite(forward[1])) ? forward[1] : 0.0f;
+    const float fz = (forward && std::isfinite(forward[2])) ? forward[2] : 0.0f;
+    const float fl_xz = std::sqrt(fx * fx + fz * fz);
+    if (std::isfinite(fl_xz) && fl_xz >= kEps) {
+        dx_h = fx / fl_xz;
+        dz_h = fz / fl_xz;
+    } else {
+        const float sign = (fy > 0.0f) ? -1.0f : 1.0f;
+        const float ux = (up && std::isfinite(up[0])) ? (sign * up[0]) : 0.0f;
+        const float uz = (up && std::isfinite(up[2])) ? (sign * up[2]) : 0.0f;
+        const float ul_xz = std::sqrt(ux * ux + uz * uz);
+        if (std::isfinite(ul_xz) && ul_xz >= kEps) {
+            dx_h = ux / ul_xz;
+            dz_h = uz / ul_xz;
+        }
+    }
+    if (out_dir_xz) {
+        out_dir_xz[0] = dx_h;
+        out_dir_xz[1] = dz_h;
+    }
+    if (out_heading_rad) {
+        *out_heading_rad = std::atan2(dx_h, dz_h);
+    }
+    if (out_map_xz) {
+        const float radius = (std::isfinite(map_radius) && map_radius > kEps) ? map_radius : 1.0f;
+        const float px = (vehicle_pos && ref_pos && std::isfinite(vehicle_pos[0]) && std::isfinite(ref_pos[0]))
+                             ? (vehicle_pos[0] - ref_pos[0])
+                             : 0.0f;
+        const float pz = (vehicle_pos && ref_pos && std::isfinite(vehicle_pos[2]) && std::isfinite(ref_pos[2]))
+                             ? (vehicle_pos[2] - ref_pos[2])
+                             : 0.0f;
+        float nx = px / radius;
+        float nz = pz / radius;
+        const float r = std::sqrt(nx * nx + nz * nz);
+        if (!std::isfinite(r)) {
+            nx = 0.0f;
+            nz = 0.0f;
+        } else if (r > 1.0f) {
+            nx /= r;
+            nz /= r;
+        }
+        out_map_xz[0] = nx;
+        out_map_xz[1] = nz;
+    }
+}

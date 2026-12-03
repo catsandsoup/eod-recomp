@@ -23,6 +23,36 @@
 // Provide g_ram symbol for standalone test linking against scene_bridge.cpp
 uint8_t g_ram[32 * 1024 * 1024] = {};
 
+namespace remaster {
+uint32_t resolve_entity_alpha_mode(const PbrMaterial &mat,
+                                   bool is_vehicle,
+                                   bool tex_has_alpha_cutout,
+                                   bool tex_has_alpha_blend,
+                                   bool tex_has_alpha_additive);
+struct CameraObstacleAabb {
+    float min_xyz[3] = {0.0f, 0.0f, 0.0f};
+    float max_xyz[3] = {0.0f, 0.0f, 0.0f};
+};
+bool clamp_chase_camera_outside_aabbs(const float target_pos[3],
+                                      float cam_pos[3],
+                                      const CameraObstacleAabb *boxes,
+                                      size_t box_count,
+                                      float margin);
+struct MinimapBlipProjection {
+    float dir_x = 0.0f;
+    float dir_z = 1.0f;
+    float heading_rad = 0.0f;
+    float map_x = 0.0f;
+    float map_z = 0.0f;
+    bool used_fallback = false;
+};
+MinimapBlipProjection project_minimap_blip_xz(const float vehicle_pos[3],
+                                              const float forward[3],
+                                              const float up[3],
+                                              const float ref_pos[3],
+                                              float map_radius);
+} // namespace remaster
+
 namespace {
 
 void wr_u32(std::vector<uint8_t> &ram, uint32_t addr, uint32_t v) {
@@ -318,6 +348,134 @@ void test_fake_shadow_and_driver_bone_skinning() {
     assert(near_f(posed[2].pos[0], -2.0f) && near_f(posed[2].pos[1], 5.0f) && near_f(posed[2].pos[2], 2.0f));
 }
 
+void test_gfx_001_to_004_data_proofs() {
+    // GFX-001: Vehicle chassis with texture has_alpha_blend=true & mat.alpha_blend=false stays opaque (alpha_mode==0),
+    // while explicit vehicle glass mat.alpha_blend=true stays blend (alpha_mode==2).
+    {
+        remaster::PbrMaterial chassis_mat{};
+        chassis_mat.alpha_blend = false;
+        chassis_mat.alpha_cutout = false;
+        chassis_mat.alpha_additive = false;
+        const uint32_t chassis_mode = remaster::resolve_entity_alpha_mode(
+            chassis_mat, /*is_vehicle=*/true, /*cutout=*/false, /*blend=*/true, /*additive=*/false);
+        assert(chassis_mode == 0u);
+
+        remaster::PbrMaterial glass_mat{};
+        glass_mat.alpha_blend = true;
+        const uint32_t glass_mode = remaster::resolve_entity_alpha_mode(
+            glass_mat, /*is_vehicle=*/true, /*cutout=*/false, /*blend=*/true, /*additive=*/false);
+        assert(glass_mode == 2u);
+
+        // Non-vehicle prop with texture has_alpha_blend=true still uses blend (alpha_mode==2)
+        const uint32_t prop_mode = remaster::resolve_entity_alpha_mode(
+            chassis_mat, /*is_vehicle=*/false, /*cutout=*/false, /*blend=*/true, /*additive=*/false);
+        assert(prop_mode == 2u);
+        std::printf("GFX-001 proof: vehicle_chassis_alpha_mode=%u vehicle_glass_alpha_mode=%u prop_alpha_mode=%u\n",
+                    chassis_mode, glass_mode, prop_mode);
+    }
+
+    // GFX-002: scene_bridge night env with kSunIsDay=1 & kSunIntensity=0.20f resolves env.is_day==false & dark night ambient.
+    {
+        std::vector<uint8_t> ram(6 * 1024 * 1024, 0);
+        wr_f32(ram, remaster::ee_addr::kSunDir + 0, 0.0f);
+        wr_f32(ram, remaster::ee_addr::kSunDir + 4, -0.8f);
+        wr_f32(ram, remaster::ee_addr::kSunDir + 8, 0.6f);
+        wr_u32(ram, remaster::ee_addr::kSunColor, 0x00506080u);
+        wr_u32(ram, remaster::ee_addr::kSunIsDay, 1u);
+        wr_f32(ram, remaster::ee_addr::kSunIntensity, 0.20f);
+        wr_u32(ram, remaster::ee_addr::kAmbientColor, 0xFF202838u);
+
+        const auto env = remaster::extract_environment_from_ram(ram.data(), static_cast<uint32_t>(ram.size()), nullptr);
+        assert(!env.is_day);
+        assert(env.ambient_sky[0] < 0.30f && env.ambient_sky[1] < 0.35f && env.ambient_sky[2] > env.ambient_sky[0]);
+        assert(env.ambient_ground[0] < 0.18f && env.ambient_ground[1] < 0.18f);
+        assert(env.sun_intensity <= 0.80f);
+        std::printf("GFX-002 proof: is_day=%d sun_intensity=%.2f ambient_sky=(%.3f,%.3f,%.3f) ambient_ground=(%.3f,%.3f,%.3f)\n",
+                    env.is_day ? 1 : 0, env.sun_intensity,
+                    env.ambient_sky[0], env.ambient_sky[1], env.ambient_sky[2],
+                    env.ambient_ground[0], env.ambient_ground[1], env.ambient_ground[2]);
+    }
+
+    // GFX-003: camera-vs-vehicle AABB collision pushes camera outside box (penetration == 0.0m).
+    {
+        auto box_penetration = [](const float p[3], const remaster::CameraObstacleAabb &b) -> float {
+            const float dx = std::min(p[0] - b.min_xyz[0], b.max_xyz[0] - p[0]);
+            const float dy = std::min(p[1] - b.min_xyz[1], b.max_xyz[1] - p[1]);
+            const float dz = std::min(p[2] - b.min_xyz[2], b.max_xyz[2] - p[2]);
+            if (dx <= 0.0f || dy <= 0.0f || dz <= 0.0f) return 0.0f;
+            return std::min(dx, std::min(dy, dz));
+        };
+
+        remaster::CameraObstacleAabb bus{};
+        bus.min_xyz[0] = -2.0f; bus.min_xyz[1] = 0.0f; bus.min_xyz[2] = -8.0f;
+        bus.max_xyz[0] =  2.0f; bus.max_xyz[1] = 3.5f; bus.max_xyz[2] = -4.0f;
+
+        const float target[3] = {0.0f, 1.0f, 0.0f};
+        float cam[3] = {0.0f, 1.5f, -6.0f}; // Initially 1.5m inside adjacent bus interior
+        const float pen_before = box_penetration(cam, bus);
+        assert(pen_before > 1.0f);
+
+        const bool clamped = remaster::clamp_chase_camera_outside_aabbs(target, cam, &bus, 1, 0.25f);
+        assert(clamped);
+        const float pen_after = box_penetration(cam, bus);
+        assert(pen_after == 0.0f);
+        assert(cam[2] >= bus.max_xyz[2] + 0.25f);
+
+        // Also verify fallback push-out when target overlaps box
+        const float target_in[3] = {0.0f, 1.5f, -5.0f};
+        float cam_in[3] = {0.0f, 1.5f, -6.0f};
+        const bool clamped_in = remaster::clamp_chase_camera_outside_aabbs(target_in, cam_in, &bus, 1, 0.25f);
+        assert(clamped_in);
+        const float pen_in_after = box_penetration(cam_in, bus);
+        assert(pen_in_after == 0.0f);
+        std::printf("GFX-003 proof: pen_before=%.3fm pen_after=%.3fm cam_z=%.3f bus_max_z=%.3f fallback_pen=%.3fm\n",
+                    pen_before, pen_after, cam[2], bus.max_xyz[2], pen_in_after);
+    }
+
+    // GFX-004: minimap XZ heading/pos stays finite & in-bounds at pitch=89deg, roll=179deg
+    // and triggers safe up_xz fallback when |forward_xz| < 1e-3f.
+    {
+        constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
+        auto eval_pose = [&](float pitch_deg, float roll_deg, float yaw_deg) {
+            const float p = pitch_deg * kDegToRad;
+            const float r = roll_deg * kDegToRad;
+            const float y = yaw_deg * kDegToRad;
+            // Forward vector pitched by p around X, then yawed by y around Y
+            const float fx0 = 0.0f, fy0 = std::sin(p), fz0 = std::cos(p);
+            const float cy = std::cos(y), sy = std::sin(y);
+            const float forward[3] = {fx0 * cy + fz0 * sy, fy0, -fx0 * sy + fz0 * cy};
+            // Up vector rolled by r around local forward, pitched by p, yawed by y
+            const float ux0 = -std::sin(r), uy0 = std::cos(r) * std::cos(p), uz0 = -std::cos(r) * std::sin(p);
+            const float up[3] = {ux0 * cy + uz0 * sy, uy0, -ux0 * sy + uz0 * cy};
+            const float veh_pos[3] = {180.0f, 12.0f, -95.0f};
+            const float ref_pos[3] = {0.0f, 0.0f, 0.0f};
+            return remaster::project_minimap_blip_xz(veh_pos, forward, up, ref_pos, 100.0f);
+        };
+
+        const auto proj89 = eval_pose(89.0f, 179.0f, 35.0f);
+        assert(std::isfinite(proj89.dir_x) && std::isfinite(proj89.dir_z) && std::isfinite(proj89.heading_rad));
+        assert(std::isfinite(proj89.map_x) && std::isfinite(proj89.map_z));
+        const float hlen89 = std::sqrt(proj89.dir_x * proj89.dir_x + proj89.dir_z * proj89.dir_z);
+        const float r89 = std::sqrt(proj89.map_x * proj89.map_x + proj89.map_z * proj89.map_z);
+        assert(near_f(hlen89, 1.0f, 1e-4f));
+        assert(r89 <= 1.0001f);
+
+        // Degenerate vertical pitch (89.99deg, roll=179deg) where |forward_xz| < 1e-3f -> triggers up_xz fallback
+        const auto proj90 = eval_pose(89.99f, 179.0f, 35.0f);
+        assert(proj90.used_fallback);
+        assert(std::isfinite(proj90.dir_x) && std::isfinite(proj90.dir_z) && std::isfinite(proj90.heading_rad));
+        assert(std::isfinite(proj90.map_x) && std::isfinite(proj90.map_z));
+        const float hlen90 = std::sqrt(proj90.dir_x * proj90.dir_x + proj90.dir_z * proj90.dir_z);
+        const float r90 = std::sqrt(proj90.map_x * proj90.map_x + proj90.map_z * proj90.map_z);
+        assert(near_f(hlen90, 1.0f, 1e-4f));
+        assert(r90 <= 1.0001f);
+
+        std::printf("GFX-004 proof: p89=(dir=(%.3f,%.3f) h=%.3f map=(%.3f,%.3f) r=%.3f) p89.99_fallback=%d(dir=(%.3f,%.3f) h=%.3f r=%.3f)\n",
+                    proj89.dir_x, proj89.dir_z, proj89.heading_rad, proj89.map_x, proj89.map_z, r89,
+                    proj90.used_fallback ? 1 : 0, proj90.dir_x, proj90.dir_z, proj90.heading_rad, r90);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -325,6 +483,7 @@ int main() {
     test_smooth_normals_and_csm_and_tonemap();
     test_asset_registry_injection();
     test_fake_shadow_and_driver_bone_skinning();
+    test_gfx_001_to_004_data_proofs();
     std::printf("remaster_engine_test: ALL PASSED\n");
     return 0;
 }

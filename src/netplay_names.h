@@ -40,6 +40,8 @@ inline void (*on_world_view)() = nullptr;
 Camera read_world_camera();
 Point roof_anchor(uint32_t car);
 bool project(const Camera &camera, const Point &world, Tag &out);
+// UI-002: Separate overlapping 3D floating nametags vertically so converging cars stay legible.
+void deoverlap_tags(std::vector<Tag> &tags, float min_dx = 0.08f, float min_dy = 0.032f);
 bool intersects(const Box &box, const Point &from, const Point &to);
 bool intersects(const Tube &tube, const Point &from, const Point &to);
 bool intersects(const TerrainFace &face, const Point &from, const Point &to);

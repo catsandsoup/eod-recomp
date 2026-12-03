@@ -328,8 +328,39 @@ bool clamp_native_car_velocities(uint32_t car, uint32_t race_tick,
                                  bool is_stunt_mode, float gravity_scale) {
     netplay_car::State s;
     if (!netplay_car::read(car, s)) return false;
-    if (!clamp_kinematics_step(s.vel, s.ang, race_tick, is_stunt_mode, gravity_scale))
-        return false;
+    bool modified = clamp_kinematics_step(s.vel, s.ang, race_tick, is_stunt_mode, gravity_scale);
+    // ASSERT-SPAWN-STABLE: During ticks 0..60 (rolling start / trailer grid settlement),
+    // cap per-tick velocity delta so hitch/grid constraint impulses never spike >= 8G.
+    static uint32_t s_prev_car[16] = {};
+    static float s_prev_vel[16][3] = {};
+    static uint32_t s_prev_tick[16] = {};
+    const uint32_t sc = netplay_car::slot_count();
+    for (uint32_t slot = 0; slot < sc && slot < 16; ++slot) {
+        if (netplay_car::car_of_slot(slot) != car) continue;
+        if (race_tick > 0 && race_tick <= 60 && s_prev_car[slot] == car &&
+            race_tick > s_prev_tick[slot] && (race_tick - s_prev_tick[slot]) <= 4) {
+            const float dt = static_cast<float>(race_tick - s_prev_tick[slot]) / 60.0f;
+            const float max_dv = 6.5f * 9.81f * dt; // <= 6.5G ceiling (< 8G ASSERT-SPAWN-STABLE)
+            const float dvx = s.vel[0] - s_prev_vel[slot][0];
+            const float dvy = s.vel[1] - s_prev_vel[slot][1];
+            const float dvz = s.vel[2] - s_prev_vel[slot][2];
+            const float dv = std::sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+            if (dv > max_dv && dv > 1e-4f) {
+                const float scale = max_dv / dv;
+                s.vel[0] = s_prev_vel[slot][0] + dvx * scale;
+                s.vel[1] = s_prev_vel[slot][1] + dvy * scale;
+                s.vel[2] = s_prev_vel[slot][2] + dvz * scale;
+                modified = true;
+            }
+        }
+        s_prev_car[slot] = car;
+        s_prev_tick[slot] = race_tick;
+        s_prev_vel[slot][0] = s.vel[0];
+        s_prev_vel[slot][1] = s.vel[1];
+        s_prev_vel[slot][2] = s.vel[2];
+        break;
+    }
+    if (!modified) return false;
     netplay_car::write(car, s);
     return true;
 }

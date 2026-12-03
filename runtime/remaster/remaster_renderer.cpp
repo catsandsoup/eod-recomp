@@ -202,6 +202,21 @@ CsmCascadeSet compute_csm_cascades(const SceneCamera &cam, const SceneEnvironmen
     return out;
 }
 
+uint32_t resolve_entity_alpha_mode(const PbrMaterial &mat,
+                                   bool is_vehicle,
+                                   bool tex_has_alpha_cutout,
+                                   bool tex_has_alpha_blend,
+                                   bool tex_has_alpha_additive) {
+    // GFX-001: PS2 car paint textures store gloss/specular in alpha; never let
+    // texture-heuristic has_alpha_blend kick opaque vehicle chassis parts into the
+    // depth-write-off transparent pass (only explicit glass/window mat.alpha_blend).
+    const bool is_additive = mat.alpha_additive || (!is_vehicle && tex_has_alpha_additive);
+    const bool is_cutout = !is_additive && (mat.alpha_cutout || (!is_vehicle && tex_has_alpha_cutout));
+    const bool is_blend = !is_additive && !is_cutout &&
+                          (is_vehicle ? mat.alpha_blend : (mat.alpha_blend || tex_has_alpha_blend));
+    return is_additive ? 3u : (is_cutout ? 1u : (is_blend ? 2u : 0u));
+}
+
 std::array<float, 3> khronos_pbr_neutral_cpu(float r, float g, float b) {
     constexpr float kStartCompression = 0.8f - 0.04f;
     constexpr float kDesaturation = 0.15f;
@@ -2018,10 +2033,11 @@ bool render_frame(const OutputTarget &target) {
                 // GFX-001: PS2 car paint textures store gloss/specular in alpha; never let
                 // texture-heuristic has_alpha_blend kick opaque vehicle chassis parts into the
                 // depth-write-off transparent pass (only explicit glass/window mat.alpha_blend).
-                const bool is_additive = mat.alpha_additive || (!ent.is_vehicle && gt->has_alpha_additive);
-                const bool is_cutout = !is_additive && (mat.alpha_cutout || (!ent.is_vehicle && gt->has_alpha_cutout));
-                const bool is_blend = !is_additive && !is_cutout &&
-                                      (ent.is_vehicle ? mat.alpha_blend : (mat.alpha_blend || gt->has_alpha_blend));
+                const uint32_t alpha_mode = resolve_entity_alpha_mode(
+                    mat, ent.is_vehicle, gt->has_alpha_cutout, gt->has_alpha_blend, gt->has_alpha_additive);
+                const bool is_additive = (alpha_mode == 3u);
+                const bool is_cutout = (alpha_mode == 1u);
+                const bool is_blend = (alpha_mode == 2u);
                 const bool is_trans = is_blend || is_additive;
                 if (shadow_pass) {
                     if (is_trans) continue;

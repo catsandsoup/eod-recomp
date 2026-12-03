@@ -67,15 +67,24 @@ void record_csv_step() {
   netplay_car::State st;
   if (!netplay_car::read(car, st)) continue;
   const bool human = netplay_car::is_human(car);
-  // Determine active control_owner: HUMAN (1) if driver wrapper points to player (+12), else AI (0).
+  // Determine active control_owner: HUMAN (1) if remote human puppet or if local
+  // driver wrapper active driver (+0x10) points to player (+0x0C), else AI (0).
   int control_owner = 0;
-  const uint32_t wrapper = ee_r32(car + 0x1C1C);
-  if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
-   const uint32_t active_drv = ee_r32(wrapper + 4);
-   const uint32_t player_drv = ee_r32(wrapper + 12);
-   if (active_drv && active_drv == player_drv) control_owner = 1;
-  } else if (human) {
+  if (human && netplay_car::is_puppet(car)) {
    control_owner = 1;
+  } else {
+   const uint32_t wrapper = ee_r32(car + 0x1C1C);
+   if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
+    const uint32_t active_drv = ee_r32(wrapper + 0x10);
+    const uint32_t player_drv = ee_r32(wrapper + 0x0C);
+    const uint32_t auto_drv   = ee_r32(wrapper + 0x08);
+    if ((active_drv && active_drv == player_drv) ||
+        (human && active_drv != auto_drv)) {
+     control_owner = 1;
+    }
+   } else if (human) {
+    control_owner = 1;
+   }
   }
   const float yaw = std::atan2(st.pose[6], st.pose[8]); // forward=(pose[6],pose[7],pose[8])
   const uint32_t trl = netplay_car::attached_trailer(car);
@@ -238,8 +247,45 @@ extern "C" void f_00177718(void) {
   const uint32_t sc = netplay_car::slot_count();
   for (uint32_t s = 0; s < sc && s < 16; ++s) {
    const uint32_t car = netplay_car::car_of_slot(s);
-   if (car && !netplay_car::is_puppet(car)) {
+   if (!car) continue;
+   if (!netplay_car::is_puppet(car) || native_tick <= 60) {
     netplay::impacts::clamp_native_car_velocities(car, native_tick, is_stunt, grav_scale);
+   }
+   if (!netplay_car::is_puppet(car)) {
+    // LOG-003 / ASSERT-HUMAN-CONTROL: Once race is green (0x3cf198 != 0) or past countdown,
+    // ensure no non-wrecked local human car remains stuck in rolling-start autopilot (+0x08).
+    if (netplay_car::is_human(car) && (ee_r32(0x3cf198) != 0 || native_tick >= 60)) {
+     const uint32_t wrapper = ee_r32(car + 0x1C1C);
+     if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
+      const uint32_t active_drv = ee_r32(wrapper + 0x10);
+      const uint32_t auto_drv   = ee_r32(wrapper + 0x08);
+      const uint32_t player_drv = ee_r32(wrapper + 0x0C);
+      netplay_car::State hst;
+      if (player_drv && active_drv == auto_drv && netplay_car::read(car, hst) && hst.damage_stage < 10) {
+       ee_w32(wrapper + 0x10, player_drv);
+       ee_w32(0x3ce55c, 0); // clear force_auto
+      }
+     }
+    }
+   }
+   if (native_tick <= 60) {
+    if (const uint32_t trl = netplay_car::attached_trailer(car)) {
+     netplay::impacts::clamp_native_car_velocities(trl, native_tick, is_stunt, grav_scale);
+     // ASSERT-SPAWN-STABLE: Keep trailer yaw within 10deg of tow car during rolling start.
+     netplay_car::State cst, tst;
+     if (netplay_car::read(car, cst) && netplay_car::read(trl, tst)) {
+      const float cy = std::atan2(cst.pose[6], cst.pose[8]);
+      const float ty = std::atan2(tst.pose[6], tst.pose[8]);
+      float dy = ty - cy;
+      while (dy > 3.14159265f) dy -= 6.2831853f;
+      while (dy < -3.14159265f) dy += 6.2831853f;
+      if (std::fabs(dy) > 0.14f) { // > ~8 deg
+       netplay_car::State aligned = netplay_car::lerp(tst, cst, 0.70f);
+       aligned.pose[9] = tst.pose[9]; aligned.pose[10] = tst.pose[10]; aligned.pose[11] = tst.pose[11];
+       netplay_car::write(trl, aligned);
+      }
+     }
+    }
    }
   }
  }
