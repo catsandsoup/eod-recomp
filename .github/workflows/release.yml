@@ -80,7 +80,7 @@ jobs:
           code=$(curl -sSL -o SLUS_209.10 -w '%{http_code}' \
             -H "Authorization: Bearer $TOKEN" \
             -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/pareidolico/eod-decomp/contents/SLUS_209.10?ref=main")
+            "https://api.github.com/repos/${{ vars.EOD_DECOMP_REPO || 'catsandsoup/TDEOD-RECOMP' }}/contents/SLUS_209.10?ref=main")
           if [ "$code" != 200 ]; then
             repo=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
               https://api.github.com/repos/pareidolico/eod-decomp)
@@ -157,7 +157,7 @@ jobs:
           code=$(curl -sSL -o SLUS_209.10 -w '%{http_code}' \
             -H "Authorization: Bearer $TOKEN" \
             -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/pareidolico/eod-decomp/contents/SLUS_209.10?ref=main")
+            "https://api.github.com/repos/${{ vars.EOD_DECOMP_REPO || 'catsandsoup/TDEOD-RECOMP' }}/contents/SLUS_209.10?ref=main")
           if [ "$code" != 200 ]; then
             echo "::error::Downloading SLUS_209.10 failed (HTTP $code)."
             exit 1

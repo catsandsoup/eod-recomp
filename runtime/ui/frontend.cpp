@@ -1411,6 +1411,10 @@ void Menu::rows_online(std::vector<Row> &r) {
         }
         r.push_back(ready);
     }
+    if (connected && s.phase == P::Lobby) {
+        r.push_back(toggle("online_split_p2", "2P SPLIT-SCREEN ONLINE (PAD 2)", s.local_split_p2, "LIVE",
+                           "Join this online race with 2 local players on one PC (Pad 1 + Pad 2 split-screen)."));
+    }
     if (s.is_host && (s.phase == P::Racing || s.phase == P::Loading)) {
         r.push_back(action("end_event", "BACK TO LOBBY", s.phase == P::Loading ? "[ CANCEL START ]" : "[ END RACE ]",
                            "Ends the race for everyone. Keeps the lobby open."));
@@ -1849,6 +1853,16 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     if (id == "open_mode_browser") { set_sub_screen(SubScreen::ModeBrowser); return; }
     if (id == "open_map_browser") { set_sub_screen(SubScreen::MapBrowser); return; }
+    if (id == "online_split_p2") {
+        if (net_) {
+            game_frontend::Command c;
+            c.kind = game_frontend::Command::Kind::ToggleSplitP2;
+            c.enabled = !net_->snapshot().local_split_p2;
+            net_->submit(std::move(c));
+        }
+        fx.sound = Sound::Select;
+        return;
+    }
     if (id == "open_car_browser") { set_sub_screen(SubScreen::CarBrowser); return; }
     if (id == "fshare_clear_streamed") {
         const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);

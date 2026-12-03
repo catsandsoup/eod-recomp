@@ -458,7 +458,8 @@ struct Session::Impl {
     uint64_t last_battle_state = 0, last_respawn_request = 0;
     uint32_t respawn_request = 0;
     uint32_t tick = 0;       // world steps since GO
-    int my_slot = -1; bool bound = false;
+    int my_slot = -1; int my_slot_p2 = -1; bool bound = false;
+    bool local_split_p2 = (std::getenv("EOD_NETPLAY_SPLIT_P2") != nullptr);
     std::map<int, netplay_car::Remote> remote;
     std::map<int, netplay_car::State> shown;
     uint32_t impact_received = 0, impact_applied = 0;
@@ -1576,6 +1577,7 @@ game_frontend::Snapshot Session::snapshot() const {
             detention = event != track->events.end() && track->event_types[event - track->events.begin()] == kDetention;
         }
         const uint64_t t_now = now_us();
+        s.local_split_p2 = d.local_split_p2;
         const uint8_t local_id = d.role == Impl::Role::Host ? 0 : d.my_id;
         if (d.role == Impl::Role::Host) {
             for (auto &p : d.make_lobby()) {
@@ -2279,6 +2281,11 @@ void Session::submit(game_frontend::Command c) {
             tr.offline = d.last_offline_match;
             session_request_transition(tr);
         }
+        break;
+    }
+    case K::ToggleSplitP2: {
+        d.local_split_p2 = c.enabled;
+        std::fprintf(stderr, "[netplay] 2P split-screen online %s\n", d.local_split_p2 ? "ENABLED (Pad 1 + Pad 2)" : "DISABLED");
         break;
     }
     default: break;
@@ -3678,6 +3685,7 @@ std::vector<names::Tag> Session::driver_tags() {
             tags.push_back(std::move(tag));
         }
     }
+    names::deoverlap_tags(tags);
     return tags;
 }
 
@@ -4356,7 +4364,7 @@ void Session::step_begin() {
         // Ownership comes from the shared roster, never from whichever native
         // Human happens to be visited last. Validate the constructed world.
         const uint8_t local_id = d.role == Impl::Role::Host ? 0 : d.my_id;
-        int owned_slot = -1; uint32_t humans = 0;
+        int owned_slot = -1, owned_slot_p2 = -1; uint32_t humans = 0;
         if (d.roster.empty() || d.roster.size() != netplay_car::slot_count()) {
             fail_grid("The event did not create every starting seat."); return;
         }
@@ -4374,19 +4382,25 @@ void Session::step_begin() {
                 std::fprintf(stderr, "[netplay] Detention owner=%u slot=%u vehicle=%u bus_slot=%u damage_factor=%.6f\n",
                              d.roster[i].owner, i, ee_r32(car + 0x24C), ee_r32(0x003CD8F4), native_float(car + 0x4B0));
             if (d.roster[i].owner == local_id) {
-                if (owned_slot >= 0 || !netplay_car::human_controller_of(car) || (ee_r8(car + 0x250) & 3)) {
+                const uint32_t pad = ee_r8(car + 0x250) & 3u;
+                if (owned_slot < 0 && pad == 0 && netplay_car::human_controller_of(car)) {
+                    owned_slot = (int)i;
+                } else if (d.local_split_p2 && owned_slot_p2 < 0 && pad == 1 && netplay_car::is_human(car)) {
+                    owned_slot_p2 = (int)i;
+                } else {
                     fail_grid("Your selected car did not receive the local controller."); return;
                 }
-                owned_slot = (int)i;
             }
             std::fprintf(stderr, "[netplay] bind slot=%u owner=%u car=%08x type=%x pad=%u grid=%u body=%08x driver=%08x human=%08x\n",
                          i, d.roster[i].owner, car, ee_r32(car + netplay_car::kType),
                          ee_r8(car + 0x250) & 3, ee_r8(car + 0x252), body, ee_r32(car + 0x1C1C), netplay_car::human_controller_of(car));
         }
-        if (owned_slot < 0 || humans != 1 || ee_r32(0x4473C8) != (uint32_t)owned_slot) {
-            fail_grid("The event did not bind exactly one local human driver."); return;
+        const uint32_t expected_humans = (d.local_split_p2 && owned_slot_p2 >= 0) ? 2u : 1u;
+        if (owned_slot < 0 || humans != expected_humans || ee_r32(0x4473C8) != (uint32_t)owned_slot) {
+            fail_grid("The event did not bind local human driver(s)."); return;
         }
         d.my_slot = owned_slot;
+        d.my_slot_p2 = owned_slot_p2;
         d.remote.clear(); d.shown.clear();
         d.battle = {}; d.received_battle = {};
         d.host_chickens = {}; d.chicken_serial = {}; d.chicken_flying = {}; d.chicken_last_blast = {}; d.prop_wait_tick = 0;
@@ -4403,7 +4417,7 @@ void Session::step_begin() {
             kv.second.impact_feedback = {};
         }
         for (uint32_t i = 0; i < d.roster.size(); ++i) {
-            if ((int)i == d.my_slot) continue;
+            if ((int)i == d.my_slot || (int)i == d.my_slot_p2) continue;
             const bool remote_human = d.roster[i].owner != 0xFF && d.roster[i].owner != local_id;
             if (d.role == Impl::Role::Guest || remote_human) {
                 netplay_car::set_puppet(cars[i], true);
@@ -4809,12 +4823,16 @@ void Session::step_end() {
     if (d.role == Impl::Role::Guest) {
         netplay_car::State s;
         if (d.my_slot >= 0 && netplay_car::read(netplay_car::car_of_slot((uint32_t)d.my_slot), s)) {
+            netplay_car::State s2;
+            const bool have_p2 = d.my_slot_p2 >= 0 && netplay_car::read(netplay_car::car_of_slot((uint32_t)d.my_slot_p2), s2);
             Writer w; w.u32(d.event_id); w.u32(d.impact_applied);
-            w.u8(1);
+            w.u8(have_p2 ? 2 : 1);
             if (d.predicted_impact_at)
                 put_car(w, (uint8_t)d.my_slot, d.predicted_impact_at, d.before_contact);
             else
                 put_car(w, (uint8_t)d.my_slot, d.tick, s);
+            if (have_p2)
+                put_car(w, (uint8_t)d.my_slot_p2, d.tick, s2);
             if (d.completion_mode == EventCompletionMode::Battle &&
                 static_cast<size_t>(d.my_slot) < d.battle.seats.size())
                 w.u32(d.battle.seats[d.my_slot].spawn_tick);

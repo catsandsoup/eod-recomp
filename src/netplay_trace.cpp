@@ -48,6 +48,7 @@ FILE *csv_trace() {
 
 struct PrevSlotKinematics {
  bool valid = false;
+ uint32_t last_tick = 0;
  float vel[3] = {};
  float peak_impulse_g = 0.0f;
 };
@@ -100,15 +101,19 @@ void record_csv_step() {
   const float speed = std::sqrt(st.vel[0] * st.vel[0] + st.vel[1] * st.vel[1] + st.vel[2] * st.vel[2]);
   const float ang_vel = std::sqrt(st.ang[0] * st.ang[0] + st.ang[1] * st.ang[1] + st.ang[2] * st.ang[2]);
   float dv_g = 0.0f;
-  if (g_prev_kin[slot].valid) {
+  // Reset velocity diff across persistent-lobby Eve event transitions (native_tick wraps to 0).
+  if (g_prev_kin[slot].valid && native_tick > g_prev_kin[slot].last_tick &&
+      (native_tick - g_prev_kin[slot].last_tick) <= 6) {
+   const float dt = static_cast<float>(native_tick - g_prev_kin[slot].last_tick) / 60.0f;
    const float dvx = st.vel[0] - g_prev_kin[slot].vel[0];
    const float dvy = st.vel[1] - g_prev_kin[slot].vel[1];
    const float dvz = st.vel[2] - g_prev_kin[slot].vel[2];
    const float dv = std::sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
-   dv_g = dv / ((3.0f / 60.0f) * 9.81f);
+   dv_g = dv / (dt * 9.81f);
   }
   const float g_force = std::max(dv_g, g_prev_kin[slot].peak_impulse_g);
   g_prev_kin[slot].valid = true;
+  g_prev_kin[slot].last_tick = native_tick;
   g_prev_kin[slot].vel[0] = st.vel[0];
   g_prev_kin[slot].vel[1] = st.vel[1];
   g_prev_kin[slot].vel[2] = st.vel[2];
