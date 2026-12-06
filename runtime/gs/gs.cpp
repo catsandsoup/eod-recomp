@@ -2408,16 +2408,27 @@ static void gs_worker() {
                                   g_has_presented.load(std::memory_order_relaxed) &&
                                   platform_native_window() != nullptr;
             if (uncapped && g_q.empty() && !g_gs_stop) {
+                const bool behind = g_frames_done < g_frames;
+                if (behind) {
+                    // EE has a live frame in flight: wait briefly for its chunks instead of
+                    // blocking the single Vulkan queue in a redundant hw::redraw().
+                    g_q_cv.wait_for(lk, std::chrono::microseconds(1000),
+                                    [] { return g_gs_stop || !g_q.empty(); });
+                    continue;
+                }
                 lk.unlock();
                 const uint64_t before = presentation::total_presents.load(std::memory_order_relaxed);
                 hw::redraw();
                 const uint64_t after = presentation::total_presents.load(std::memory_order_relaxed);
                 if (after > before) {
                     frame_pacing::global_pacer().note_present();
-                } else {
-                    std::unique_lock<std::mutex> wlk(g_q_mtx);
-                    g_q_cv.wait_for(wlk, std::chrono::milliseconds(1), [] { return g_gs_stop || !g_q.empty(); });
                 }
+                // Yield ~5ms between redundant redraws so real game chunks wake immediately
+                // and the single Vulkan queue / 4-core CPU isn't starved, while still keeping
+                // decoupled VSync-Off presentation >= 140-200 FPS.
+                std::unique_lock<std::mutex> wlk(g_q_mtx);
+                g_q_cv.wait_for(wlk, std::chrono::microseconds(after > before ? 5000 : 1000),
+                                [] { return g_gs_stop || !g_q.empty(); });
                 continue;
             }
             g_q_cv.wait(lk, [] {
@@ -3085,43 +3096,47 @@ void gs_vblank() {
         }
     }
     {
-        // speed in the window title, every second (honest game/drawn FPS)
-        static uint64_t tt0, tf0, tg0, tv0;
+        // Clean PC FPS in window title, updated every second (no emulator "% speed" wording).
+        static uint64_t tt0, tf0, tp0;
         uint64_t tnow = platform_time_us();
-        if (!tt0) tt0 = tnow, tf0 = g_flips, tg0 = g_game_flips, tv0 = g_frames;
+        const uint64_t cur_presents = presentation::total_presents.load(std::memory_order_relaxed);
+        if (!tt0) tt0 = tnow, tf0 = g_flips, tp0 = cur_presents;
         if (tnow - tt0 >= 1000000) {
             double sec = (double)(tnow - tt0) / 1e6;
-            const double vb_fps = (double)(g_frames - tv0) / sec;
-            const double game_fps = (double)(g_game_flips - tg0) / sec;
             const double drawn_fps = (double)(g_flips - tf0) / sec;
-            const double eff_fps = game_fps >= 1.0 ? std::min(vb_fps, game_fps) : vb_fps;
-            const double speed_pct = eff_fps * (100.0 / 59.94);
-            char buf[96];
-            if (game_fps >= 1.0 && drawn_fps + 1.5 < game_fps) {
-                snprintf(buf, sizeof buf, "%.0f%% speed, %.0f/%.0f fps", speed_pct, drawn_fps, game_fps);
-            } else {
-                snprintf(buf, sizeof buf, "%.0f%% speed, %.0f fps", speed_pct, drawn_fps);
-            }
+            const double pres_fps = (double)(cur_presents - tp0) / sec;
+            const double display_fps = (!g_config.vsync && pres_fps > drawn_fps) ? pres_fps : drawn_fps;
+            char buf[64];
+            snprintf(buf, sizeof buf, "%.0f fps", display_fps);
             platform_set_status(buf);
-            tt0 = tnow, tf0 = g_flips, tg0 = g_game_flips, tv0 = g_frames;
+            tt0 = tnow, tf0 = g_flips, tp0 = cur_presents;
         }
     }
     {
         // EOD_FPS=1: print the game's frame rate every 5 seconds
         static bool show = getenv("EOD_FPS") != nullptr;
-        static uint64_t t0, f0, g0, v0, i0;
+        static uint64_t t0, f0, g0, v0, i0, p0;
         if (show) {
             extern std::atomic<uint64_t> g_ee_idle_us;
             uint64_t now = platform_time_us();
-            if (!t0) t0 = now, f0 = g_flips, g0 = g_game_flips, v0 = g_frames, i0 = g_ee_idle_us;
+            const uint64_t cur_pres = presentation::total_presents.load(std::memory_order_relaxed);
+            if (!t0) t0 = now, f0 = g_flips, g0 = g_game_flips, v0 = g_frames, i0 = g_ee_idle_us, p0 = cur_pres;
             if (now - t0 >= 5000000) {
                 double sec = (double)(now - t0) / 1e6;
                 fprintf(stderr,
-                        "fps: %.1f vblank/s, game %.1f frames/s, drawn %.1f frames/s, EE busy %.0f%%, GS busy %.0f%%, "
-                        "EE waiting %.0f%% (%.0f%% in syncs)\n",
+                        "fps: %.1f vblank/s, game %.1f frames/s, drawn %.1f frames/s, presented %.1f frames/s, "
+                        "EE busy %.0f%%, GS busy %.0f%%, EE waiting %.0f%% (%.0f%% in syncs)\n",
                         (double)(g_frames - v0) / sec, (double)(g_game_flips - g0) / sec, (double)(g_flips - f0) / sec,
+                        (double)(cur_pres - p0) / sec,
                         100.0 - (double)(g_ee_idle_us - i0) / (sec * 1e4), g_gs_busy_us / (sec * 1e4),
                         g_ee_wait_us / (sec * 1e4), g_ee_sync_us / (sec * 1e4));
+                LOG(LOG_CORE,
+                    "fps: %.1f vblank/s, game %.1f frames/s, drawn %.1f frames/s, presented %.1f frames/s, "
+                    "EE busy %.0f%%, GS busy %.0f%%, EE waiting %.0f%% (%.0f%% in syncs)",
+                    (double)(g_frames - v0) / sec, (double)(g_game_flips - g0) / sec, (double)(g_flips - f0) / sec,
+                    (double)(cur_pres - p0) / sec,
+                    100.0 - (double)(g_ee_idle_us - i0) / (sec * 1e4), g_gs_busy_us / (sec * 1e4),
+                    g_ee_wait_us / (sec * 1e4), g_ee_sync_us / (sec * 1e4));
                 char ee[256], gsl[256];
                 prof_report(ee, sizeof ee, gsl, sizeof gsl);
                 fprintf(stderr, "%s\n%s\n", ee, gsl);
@@ -3133,6 +3148,7 @@ void gs_vblank() {
                 g0 = g_game_flips;
                 v0 = g_frames;
                 i0 = g_ee_idle_us;
+                p0 = cur_pres;
             }
         }
     }

@@ -294,6 +294,7 @@ void adma_sample(Core &c, int ch, int &l, int &r) {
 }
 
 void mix(int16_t *out, int frames) {
+    if (frames <= 0) return;
     custom_music::host_begin_block();  // publishes a custom song the loader thread finished
     const int eff_menu_music_vol = std::clamp(g_config.menu_music_volume, 0, 100);
     const int eff_music_vol = std::clamp(
@@ -301,62 +302,117 @@ void mix(int16_t *out, int frames) {
     const int eff_engine_vol = std::clamp(g_config.engine_volume, 0, 100);
     const int eff_sfx_vol = std::clamp(g_config.sfx_volume, 0, 100);
     const int eff_announcer_vol = std::clamp(g_config.announcer_volume, 0, 100);
-    for (int n = 0; n < frames; n++) {
-        int64_t out_l = 0, out_r = 0;
-        for (int ci = 0; ci < 2; ci++) {
-            Core &c = g_core[ci];
-            int32_t dl = 0, dr = 0;
-            for (int i = 0; i < 24; i++) {
-                Voice &v = c.v[i];
-                if (v.phase == OFF) continue;
-                const bool is_stream_voice = (ci == 0 && i < 2);
-                // Stream channel 1 (core 0 voice 1, ring 0x1F4000..0x1FC000) is exclusively the game's
-                // music channel; music_blocks also tracks any song blocks tagged on either stream voice.
-                const bool stock_music =
-                    is_stream_voice &&
-                    (music_blocks::contains(v.cur) || (i == 1 && v.cur >= 0x1F4000u && v.cur < 0x1FC000u));
-                int s = voice_sample(c, ci, i);
-                update_envelope(v);
-                // A custom song bound to a stream voice (core 0 voice 0/1, stream.cpp): its host
-                // PCM replaces the voice's ADPCM samples; envelope, volumes and the master path
-                // stay the game's, so music volume, spotter ducking and stop/start still apply.
-                int hl, hr;
-                if (is_stream_voice && custom_music::host_frame(i, hl, hr)) {
-                    const int ml = eff_music_vol == 0 ? 0 : (hl * eff_music_vol / 100);
-                    const int mr = eff_music_vol == 0 ? 0 : (hr * eff_music_vol / 100);
-                    music::host_voice_mix(ml, mr, v.env.level, vol_value(v.voll, v.fixed_l),
-                                          vol_value(v.volr, v.fixed_r), (c.vmixl & (1u << i)) != 0,
-                                          (c.vmixr & (1u << i)) != 0, dl, dr);
-                    continue;
+
+    static std::vector<int64_t> out_l_buf, out_r_buf;
+    static std::vector<int32_t> dl_buf, dr_buf;
+    out_l_buf.assign((size_t)frames, 0);
+    out_r_buf.assign((size_t)frames, 0);
+    dl_buf.resize((size_t)frames);
+    dr_buf.resize((size_t)frames);
+
+    for (int ci = 0; ci < 2; ci++) {
+        Core &c = g_core[ci];
+        std::memset(dl_buf.data(), 0, (size_t)frames * sizeof(int32_t));
+        std::memset(dr_buf.data(), 0, (size_t)frames * sizeof(int32_t));
+        int32_t *dl_p = dl_buf.data();
+        int32_t *dr_p = dr_buf.data();
+
+        for (int i = 0; i < 24; i++) {
+            Voice &v = c.v[i];
+            if (v.phase == OFF) continue;
+            const int vl = vol_value(v.voll, v.fixed_l);
+            const int vr = vol_value(v.volr, v.fixed_r);
+            const bool mix_l = (c.vmixl & (1u << i)) != 0;
+            const bool mix_r = (c.vmixr & (1u << i)) != 0;
+            const bool is_stream_voice = (ci == 0 && i < 2);
+            const uint32_t ssa_idx = (v.ssa & (kRamSize - 1)) >> 4;
+            const bool is_menu_music = g_menu_music_ssa.test(ssa_idx);
+
+            if (is_stream_voice) {
+                for (int n = 0; n < frames; n++) {
+                    if (v.phase == OFF) break;
+                    // Stream channel 1 (core 0 voice 1, ring 0x1F4000..0x1FC000) is exclusively the game's
+                    // music channel; music_blocks also tracks any song blocks tagged on either stream voice.
+                    const bool stock_music =
+                        music_blocks::contains(v.cur) || (i == 1 && v.cur >= 0x1F4000u && v.cur < 0x1FC000u);
+                    int s = voice_sample(c, ci, i);
+                    update_envelope(v);
+                    // A custom song bound to a stream voice (core 0 voice 0/1, stream.cpp): its host
+                    // PCM replaces the voice's ADPCM samples; envelope, volumes and the master path
+                    // stay the game's, so music volume, spotter ducking and stop/start still apply.
+                    int hl, hr;
+                    if (custom_music::host_frame(i, hl, hr)) {
+                        const int ml = eff_music_vol == 0 ? 0 : (hl * eff_music_vol / 100);
+                        const int mr = eff_music_vol == 0 ? 0 : (hr * eff_music_vol / 100);
+                        music::host_voice_mix(ml, mr, v.env.level, (int16_t)vl, (int16_t)vr, mix_l, mix_r,
+                                              dl_p[n], dr_p[n]);
+                        continue;
+                    }
+                    const int cat_vol = is_menu_music ? eff_menu_music_vol
+                                                      : (stock_music ? eff_music_vol : eff_announcer_vol);
+                    if (cat_vol == 0) continue;
+                    if (cat_vol != 100) s = s * cat_vol / 100;
+                    s = (s * v.env.level) >> 15;
+                    if (mix_l) dl_p[n] += (s * vl) >> 15;
+                    if (mix_r) dr_p[n] += (s * vr) >> 15;
                 }
-                const uint32_t ssa_idx = (v.ssa & (kRamSize - 1)) >> 4;
-                int cat_vol = eff_sfx_vol;
-                if (g_menu_music_ssa.test(ssa_idx)) {
-                    cat_vol = eff_menu_music_vol;
-                } else if (stock_music) {
-                    cat_vol = eff_music_vol;
-                } else if (is_stream_voice) {
-                    cat_vol = eff_announcer_vol;
-                } else if (g_engine_ssa.test(ssa_idx)) {
-                    cat_vol = eff_engine_vol;
+            } else {
+                const int cat_vol = is_menu_music ? eff_menu_music_vol
+                                                  : (g_engine_ssa.test(ssa_idx) ? eff_engine_vol : eff_sfx_vol);
+                if (cat_vol == 0 || (!mix_l && !mix_r)) {
+                    for (int n = 0; n < frames; n++) {
+                        if (v.phase == OFF) break;
+                        (void)voice_sample(c, ci, i);
+                        update_envelope(v);
+                    }
+                } else if (cat_vol == 100) {
+                    for (int n = 0; n < frames; n++) {
+                        if (v.phase == OFF) break;
+                        int s = voice_sample(c, ci, i);
+                        update_envelope(v);
+                        s = (s * v.env.level) >> 15;
+                        if (mix_l) dl_p[n] += (s * vl) >> 15;
+                        if (mix_r) dr_p[n] += (s * vr) >> 15;
+                    }
+                } else {
+                    const int cat_q15 = (cat_vol * 32768 + 50) / 100;
+                    for (int n = 0; n < frames; n++) {
+                        if (v.phase == OFF) break;
+                        int s = voice_sample(c, ci, i);
+                        update_envelope(v);
+                        s = (((s * cat_q15) >> 15) * v.env.level) >> 15;
+                        if (mix_l) dl_p[n] += (s * vl) >> 15;
+                        if (mix_r) dr_p[n] += (s * vr) >> 15;
+                    }
                 }
-                if (cat_vol == 0) s = 0;
-                else if (cat_vol != 100) s = s * cat_vol / 100;
-                s = (s * v.env.level) >> 15;
-                int vl = vol_value(v.voll, v.fixed_l), vr = vol_value(v.volr, v.fixed_r);
-                if (c.vmixl & (1u << i)) dl += (s * vl) >> 15;
-                if (c.vmixr & (1u << i)) dr += (s * vr) >> 15;
             }
-            int al, ar;
-            adma_sample(c, ci, al, ar);
-            dl += (al * (int16_t)c.bvoll) >> 15;
-            dr += (ar * (int16_t)c.bvolr) >> 15;
-            int16_t fl = 0, fr = 0;
-            out_l += ((int64_t)dl * vol_value(c.mvoll, fl)) >> 15;
-            out_r += ((int64_t)dr * vol_value(c.mvolr, fr)) >> 15;
         }
-        out[n * 2] = (int16_t)std::min<int64_t>(std::max<int64_t>(out_l, -32768), 32767);
-        out[n * 2 + 1] = (int16_t)std::min<int64_t>(std::max<int64_t>(out_r, -32768), 32767);
+
+        if (c.adma.active && c.adma.size >= 1024) {
+            const int bvl = (int16_t)c.bvoll;
+            const int bvr = (int16_t)c.bvolr;
+            for (int n = 0; n < frames; n++) {
+                int al, ar;
+                adma_sample(c, ci, al, ar);
+                dl_p[n] += (al * bvl) >> 15;
+                dr_p[n] += (ar * bvr) >> 15;
+            }
+        }
+
+        int16_t fl = 0, fr = 0;
+        const int64_t mvl = vol_value(c.mvoll, fl);
+        const int64_t mvr = vol_value(c.mvolr, fr);
+        if (mvl != 0 || mvr != 0) {
+            for (int n = 0; n < frames; n++) {
+                out_l_buf[n] += ((int64_t)dl_p[n] * mvl) >> 15;
+                out_r_buf[n] += ((int64_t)dr_p[n] * mvr) >> 15;
+            }
+        }
+    }
+
+    for (int n = 0; n < frames; n++) {
+        out[n * 2] = (int16_t)std::min<int64_t>(std::max<int64_t>(out_l_buf[n], -32768), 32767);
+        out[n * 2 + 1] = (int16_t)std::min<int64_t>(std::max<int64_t>(out_r_buf[n], -32768), 32767);
     }
 }
 

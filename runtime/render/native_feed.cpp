@@ -316,8 +316,32 @@ struct CacheEntry {
     int32_t k_delta = 0;  // the decoded mesh's TEX1.K delta (Mesh::k_delta), for the transient copies
     bool k_kick = false, k_mixed = false;
     std::vector<Mesh::KRun> k_runs;
+    // Cached posed dent meshes keyed by exact referenced VU1 dent qwords (100% bit-exact)
+    bool dent_qwords_ready = false;
+    bool dent_has_matrix = false;
+    std::vector<uint32_t> dent_qwords;
+    struct PosedDentCache {
+        uint64_t hash = 0;
+        std::vector<uint32_t> words;
+        std::shared_ptr<Mesh> mesh;
+    };
+    std::vector<PosedDentCache> posed_cache;
+    uint32_t posed_cache_next = 0;
 };
 std::unordered_map<uint32_t, CacheEntry> g_cache;
+struct CacheDmSlot {
+    uint32_t batch = ~0u;
+    CacheEntry *entry = nullptr;
+};
+constexpr uint32_t kCacheDmMask = 4095u;
+CacheDmSlot g_cache_dm[kCacheDmMask + 1];
+
+void clear_cache_dm() {
+    for (auto &s : g_cache_dm) {
+        s.batch = ~0u;
+        s.entry = nullptr;
+    }
+}
 
 uint64_t update_track_gen() {
     const uint32_t graf = ee_r32(0x003D1C18);  // 0x214678: loaded track.grf data
@@ -336,6 +360,7 @@ uint64_t update_track_gen() {
                      ? g_cache.erase(it)
                      : std::next(it);
         }
+        clear_cache_dm();
     }
     return g_track_gen.load(std::memory_order_acquire);
 }
@@ -351,16 +376,63 @@ vifmesh::Decoder *g_decoder;
 vifmesh::Mesh g_scratch;
 std::vector<uint8_t> g_bytes;
 
-// ---- shared EE <-> VIF1 (g_mutex) ----
+// ---- shared EE <-> VIF1 (g_mutex; lock skipped when EOD_VU1_THREAD offload is off) ----
 std::mutex g_mutex;
+struct FeedLock {
+    std::unique_lock<std::mutex> lk;
+    FeedLock() {
+        if (offload_active()) lk = std::unique_lock<std::mutex>(g_mutex);
+    }
+};
 struct CustomWorldDraw {
     Packet packet;
     std::shared_ptr<const eod::vfs::CustomMap> map;
 };
-std::map<uint32_t, CustomWorldDraw> g_custom_world_packets;
-std::map<uint32_t, SceneClear> g_scene_clear_packets;
-std::map<uint32_t, DisplayCopy> g_display_copy_packets;
-std::map<uint32_t, ShadowPass> g_shadow_pass_packets;
+template <typename T>
+struct SmallPacketMap {
+    std::vector<std::pair<uint32_t, T>> items;
+    bool empty() const { return items.empty(); }
+    template <typename SpanFn>
+    void erase_overlap(uint32_t addr, uint32_t end, SpanFn &&span_bytes) {
+        if (items.empty()) return;
+        for (size_t i = 0; i < items.size();) {
+            const uint32_t a = items[i].first;
+            if (a < end && a + span_bytes(items[i].second) > addr) {
+                if (i + 1 < items.size()) items[i] = std::move(items.back());
+                items.pop_back();
+            } else {
+                ++i;
+            }
+        }
+    }
+    void insert_or_assign(uint32_t addr, T val) {
+        for (auto &kv : items) {
+            if (kv.first == addr) {
+                kv.second = std::move(val);
+                return;
+            }
+        }
+        items.emplace_back(addr, std::move(val));
+    }
+    template <typename Pred>
+    bool take(uint32_t addr, Pred &&pred, T &out) {
+        if (items.empty()) return false;
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (items[i].first == addr) {
+                if (!pred(items[i].second)) return false;
+                out = std::move(items[i].second);
+                if (i + 1 < items.size()) items[i] = std::move(items.back());
+                items.pop_back();
+                return true;
+            }
+        }
+        return false;
+    }
+};
+SmallPacketMap<CustomWorldDraw> g_custom_world_packets;
+SmallPacketMap<SceneClear> g_scene_clear_packets;
+SmallPacketMap<DisplayCopy> g_display_copy_packets;
+SmallPacketMap<ShadowPass> g_shadow_pass_packets;
 struct Tagged {
     uint32_t end;
     Packet packet;
@@ -372,7 +444,320 @@ struct Tagged {
     std::shared_ptr<Mesh> geometry{};  // immutable transient geometry owned by this DMA range
     bool empty_bypass = false;  // committed DMA packet with 0 drawable triangles (e.g. empty ImmediateBegin/End)
 };
-std::map<uint32_t, Tagged> g_tags;     // batch packet start -> record; latest writer wins
+// Cache-friendly 2-level chunked sorted flat map (B=64 leaf blocks) + Tagged slot pool.
+// Eliminates per-packet std::map heap allocations, RB-tree pointer chasing, and scales O(1)
+// with reservation span (large PacketReserve qwc + trim_prev is a single integer write).
+struct TagTable {
+    static constexpr uint32_t kLeafCap = 64;
+    static constexpr uint32_t kLeafHalf = 32;
+
+    struct Leaf {
+        uint32_t count = 0;
+        uint32_t keys[kLeafCap];
+        uint32_t ends[kLeafCap];
+        uint32_t slots[kLeafCap];
+    };
+
+    struct Slot {
+        uint32_t start = 0;
+        bool alive = false;
+        Tagged val{};
+    };
+
+    std::vector<Slot> pool;
+    std::vector<uint32_t> free_slots;
+    std::vector<uint32_t> block_min;  // first key of each leaf (L1-resident)
+    std::vector<Leaf *> leaves;
+    std::vector<Leaf *> free_leaves;
+    uint32_t live_count = 0;
+    uint32_t last_bi = 0;
+    uint32_t last_ei = 0;
+
+    TagTable() {
+        pool.reserve(4096);
+        pool.emplace_back();  // slot 0 unused
+        block_min.reserve(128);
+        leaves.reserve(128);
+    }
+
+    ~TagTable() {
+        for (Leaf *l : leaves) delete l;
+        for (Leaf *l : free_leaves) delete l;
+    }
+
+    bool empty() const { return live_count == 0; }
+
+    Leaf *alloc_leaf() {
+        if (!free_leaves.empty()) {
+            Leaf *l = free_leaves.back();
+            free_leaves.pop_back();
+            l->count = 0;
+            return l;
+        }
+        return new Leaf();
+    }
+
+    uint32_t alloc_slot(uint32_t addr, Tagged &&val) {
+        uint32_t slot = 0;
+        if (!free_slots.empty()) {
+            slot = free_slots.back();
+            free_slots.pop_back();
+        } else {
+            slot = (uint32_t)pool.size();
+            pool.emplace_back();
+        }
+        Slot &s = pool[slot];
+        s.start = addr;
+        s.alive = true;
+        s.val = std::move(val);
+        ++live_count;
+        return slot;
+    }
+
+    void free_slot(uint32_t slot) {
+        Slot &s = pool[slot];
+        s.val = Tagged{};
+        s.start = 0;
+        s.alive = false;
+        free_slots.push_back(slot);
+        --live_count;
+    }
+
+    // Returns index of leaf that could contain addr (or leaves.size() if addr > all keys).
+    uint32_t locate_leaf(uint32_t addr) const {
+        const uint32_t n = (uint32_t)block_min.size();
+        if (n == 0) return 0;
+        uint32_t lo = 0, hi = n;
+        while (lo < hi) {
+            const uint32_t mid = (lo + hi) >> 1;
+            if (block_min[mid] <= addr) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo == 0 ? 0 : lo - 1;
+    }
+
+    static uint32_t leaf_lower_bound(const Leaf *l, uint32_t addr) {
+        uint32_t lo = 0, hi = l->count;
+        while (lo < hi) {
+            const uint32_t mid = (lo + hi) >> 1;
+            if (l->keys[mid] < addr) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+
+    void remove_at(uint32_t bi, uint32_t ei) {
+        Leaf *l = leaves[bi];
+        free_slot(l->slots[ei]);
+        const uint32_t tail = l->count - ei - 1;
+        if (tail) {
+            std::memmove(l->keys + ei, l->keys + ei + 1, tail * sizeof(uint32_t));
+            std::memmove(l->ends + ei, l->ends + ei + 1, tail * sizeof(uint32_t));
+            std::memmove(l->slots + ei, l->slots + ei + 1, tail * sizeof(uint32_t));
+        }
+        --l->count;
+        if (l->count == 0) {
+            free_leaves.push_back(l);
+            leaves.erase(leaves.begin() + bi);
+            block_min.erase(block_min.begin() + bi);
+        } else if (ei == 0) {
+            block_min[bi] = l->keys[0];
+        }
+    }
+
+    void erase_overlap(uint32_t addr, uint32_t end, bool trim_prev) {
+        if (live_count == 0) return;
+        uint32_t bi = locate_leaf(addr);
+        Leaf *l = leaves[bi];
+        uint32_t ei = leaf_lower_bound(l, addr);
+
+        // Check predecessor entry (largest key < addr)
+        if (ei > 0) {
+            const uint32_t pei = ei - 1;
+            if (l->ends[pei] > addr) {
+                if (trim_prev) {
+                    l->ends[pei] = addr;
+                    pool[l->slots[pei]].val.end = addr;
+                } else {
+                    remove_at(bi, pei);
+                    if (bi >= leaves.size()) return;
+                    l = leaves[bi];
+                    ei = pei;
+                }
+            }
+        } else if (bi > 0) {
+            Leaf *pl = leaves[bi - 1];
+            const uint32_t pei = pl->count - 1;
+            if (pl->ends[pei] > addr) {
+                if (trim_prev) {
+                    pl->ends[pei] = addr;
+                    pool[pl->slots[pei]].val.end = addr;
+                } else {
+                    const uint32_t prev_blocks = (uint32_t)leaves.size();
+                    remove_at(bi - 1, pei);
+                    if (leaves.size() < prev_blocks) --bi;
+                    if (bi >= leaves.size()) return;
+                    l = leaves[bi];
+                }
+            }
+        }
+
+        // Erase all entries with key in [addr, end)
+        while (bi < leaves.size()) {
+            l = leaves[bi];
+            if (ei >= l->count) {
+                ++bi;
+                ei = 0;
+                continue;
+            }
+            if (l->keys[ei] >= end) break;
+            uint32_t erase_end = ei;
+            while (erase_end < l->count && l->keys[erase_end] < end) {
+                free_slot(l->slots[erase_end]);
+                ++erase_end;
+            }
+            const uint32_t removed = erase_end - ei;
+            const uint32_t tail = l->count - erase_end;
+            if (tail) {
+                std::memmove(l->keys + ei, l->keys + erase_end, tail * sizeof(uint32_t));
+                std::memmove(l->ends + ei, l->ends + erase_end, tail * sizeof(uint32_t));
+                std::memmove(l->slots + ei, l->slots + erase_end, tail * sizeof(uint32_t));
+            }
+            l->count -= removed;
+            if (l->count == 0) {
+                free_leaves.push_back(l);
+                leaves.erase(leaves.begin() + bi);
+                block_min.erase(block_min.begin() + bi);
+                ei = 0;
+            } else {
+                if (ei == 0) block_min[bi] = l->keys[0];
+                if (erase_end == l->count + removed) {
+                    ++bi;
+                    ei = 0;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+
+    Tagged &insert(uint32_t addr, Tagged &&val) {
+        const uint32_t end_val = val.end;
+        if (leaves.empty()) {
+            Leaf *l = alloc_leaf();
+            const uint32_t slot = alloc_slot(addr, std::move(val));
+            l->keys[0] = addr;
+            l->ends[0] = end_val;
+            l->slots[0] = slot;
+            l->count = 1;
+            leaves.push_back(l);
+            block_min.push_back(addr);
+            return pool[slot].val;
+        }
+        uint32_t bi = locate_leaf(addr);
+        Leaf *l = leaves[bi];
+        uint32_t ei = leaf_lower_bound(l, addr);
+        if (ei < l->count && l->keys[ei] == addr) {
+            const uint32_t slot = l->slots[ei];
+            l->ends[ei] = end_val;
+            pool[slot].val = std::move(val);
+            return pool[slot].val;
+        }
+        if (l->count == kLeafCap) {
+            Leaf *r = alloc_leaf();
+            const uint32_t move_n = kLeafCap - kLeafHalf;
+            std::memcpy(r->keys, l->keys + kLeafHalf, move_n * sizeof(uint32_t));
+            std::memcpy(r->ends, l->ends + kLeafHalf, move_n * sizeof(uint32_t));
+            std::memcpy(r->slots, l->slots + kLeafHalf, move_n * sizeof(uint32_t));
+            r->count = move_n;
+            l->count = kLeafHalf;
+            leaves.insert(leaves.begin() + bi + 1, r);
+            block_min.insert(block_min.begin() + bi + 1, r->keys[0]);
+            if (ei > kLeafHalf) {
+                ++bi;
+                l = r;
+                ei -= kLeafHalf;
+            }
+        }
+        const uint32_t slot = alloc_slot(addr, std::move(val));
+        const uint32_t tail = l->count - ei;
+        if (tail) {
+            std::memmove(l->keys + ei + 1, l->keys + ei, tail * sizeof(uint32_t));
+            std::memmove(l->ends + ei + 1, l->ends + ei, tail * sizeof(uint32_t));
+            std::memmove(l->slots + ei + 1, l->slots + ei, tail * sizeof(uint32_t));
+        }
+        l->keys[ei] = addr;
+        l->ends[ei] = end_val;
+        l->slots[ei] = slot;
+        ++l->count;
+        if (ei == 0) block_min[bi] = addr;
+        return pool[slot].val;
+    }
+
+    Tagged *find_exact(uint32_t addr) {
+        if (live_count == 0) return nullptr;
+        const uint32_t bi = locate_leaf(addr);
+        const Leaf *l = leaves[bi];
+        const uint32_t ei = leaf_lower_bound(l, addr);
+        if (ei < l->count && l->keys[ei] == addr) return &pool[l->slots[ei]].val;
+        return nullptr;
+    }
+
+    void erase_exact(uint32_t addr) {
+        if (live_count == 0) return;
+        const uint32_t bi = locate_leaf(addr);
+        const Leaf *l = leaves[bi];
+        const uint32_t ei = leaf_lower_bound(l, addr);
+        if (ei < l->count && l->keys[ei] == addr) remove_at(bi, ei);
+    }
+
+    Tagged *find_containing(uint32_t tag, uint32_t *out_start = nullptr) {
+        if (live_count == 0) return nullptr;
+        // Fast O(1) MRU cursor check (vu1_bypass_dma_tag -> vu1_start hits same tag, or sequential next)
+        if (last_bi < leaves.size()) {
+            const Leaf *cl = leaves[last_bi];
+            if (last_ei < cl->count) {
+                if (tag >= cl->keys[last_ei] && tag < cl->ends[last_ei]) {
+                    if (out_start) *out_start = cl->keys[last_ei];
+                    return &pool[cl->slots[last_ei]].val;
+                }
+                const uint32_t nxt = last_ei + 1;
+                if (nxt < cl->count && tag >= cl->keys[nxt] && tag < cl->ends[nxt]) {
+                    last_ei = nxt;
+                    if (out_start) *out_start = cl->keys[nxt];
+                    return &pool[cl->slots[nxt]].val;
+                }
+            }
+        }
+        const uint32_t bi = locate_leaf(tag);
+        const Leaf *l = leaves[bi];
+        if (tag < l->keys[0]) return nullptr;
+        // upper_bound(tag) - 1 inside leaf
+        uint32_t lo = 0, hi = l->count;
+        while (lo < hi) {
+            const uint32_t mid = (lo + hi) >> 1;
+            if (l->keys[mid] <= tag) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo == 0) return nullptr;
+        const uint32_t ei = lo - 1;
+        if (tag < l->ends[ei]) {
+            last_bi = bi;
+            last_ei = ei;
+            if (out_start) *out_start = l->keys[ei];
+            return &pool[l->slots[ei]].val;
+        }
+        return nullptr;
+    }
+
+    template <typename Fn>
+    void for_each(Fn &&fn) const {
+        for (size_t i = 1; i < pool.size(); ++i) {
+            if (pool[i].alive) fn(pool[i].start, pool[i].val);
+        }
+    }
+};
+TagTable g_tags;                       // batch packet start -> record; latest writer wins
 std::vector<Mesh *> g_new_meshes;      // decoded, not yet in the GS stream
 
 // An immediate draw can reserve several DMA ranges. Keep their keys until
@@ -384,16 +769,16 @@ struct TransientTags {
 
     void finish(const Packet &packet, bool committed, const std::shared_ptr<Mesh> &geometry) {
         for (uint32_t address : starts) {
-            auto it = g_tags.find(address);
-            if (it == g_tags.end() || !it->second.range || it->second.packet.mesh != packet.mesh) continue;
+            Tagged *t = g_tags.find_exact(address);
+            if (!t || !t->range || t->packet.mesh != packet.mesh) continue;
             if (!committed) {
-                g_tags.erase(it);
+                g_tags.erase_exact(address);
             } else if (!geometry || geometry->indices.empty()) {
-                it->second.empty_bypass = true;
-                it->second.packet.mesh = 0;
+                t->empty_bypass = true;
+                t->packet.mesh = 0;
             } else {
-                it->second.packet.itop = packet.itop;
-                it->second.geometry = geometry;
+                t->packet.itop = packet.itop;
+                t->geometry = geometry;
             }
         }
         starts.clear();
@@ -486,7 +871,7 @@ struct SkinTotals {
 };
 SkinTotals g_st;
 void apply_material();
-std::shared_ptr<Mesh> posed_mesh(const CacheEntry &c, const Packet &p);
+std::shared_ptr<Mesh> posed_mesh(CacheEntry &c, const Packet &p);
 std::shared_ptr<Mesh> facing_queue_mesh(const CacheEntry &c, uint32_t batch);
 
 // ---- VIF1 state ----
@@ -510,7 +895,15 @@ bool read_guest(void *, uint64_t addr, void *dst, size_t n) {
 // World parts (track.grf, prelit V4-5) decode with raw strip winding (fix_winding = false); they
 // are drawn without culling.
 uint32_t mesh_for(uint32_t batch, uint64_t vb, bool world = false, CacheEntry **entry = nullptr) {
-    CacheEntry &c = g_cache[batch];
+    CacheDmSlot &dm = g_cache_dm[(batch >> 4) & kCacheDmMask];
+    CacheEntry *cp = (dm.batch == batch) ? dm.entry : nullptr;
+    if (!cp) {
+        if (g_cache.bucket_count() < 8192) g_cache.reserve(8192);
+        cp = &g_cache[batch];
+        dm.batch = batch;
+        dm.entry = cp;
+    }
+    CacheEntry &c = *cp;
     if (entry) *entry = &c;
     if (c.checked == vb && c.id) return c.id;
     const uint64_t tgen = world ? g_track_gen.load(std::memory_order_acquire) : 0;
@@ -522,15 +915,27 @@ uint32_t mesh_for(uint32_t batch, uint64_t vb, bool world = false, CacheEntry **
         return c.id;
     }
     const uint32_t bytes = 0x38 + qwc * 16;
-    g_bytes.resize(bytes);
-    ee_read_block(batch, g_bytes.data(), bytes);
-    const uint64_t h = XXH3_64bits(g_bytes.data(), bytes);
+    const uint32_t phys = batch & 0x1FFFFFFFu;
+    const uint8_t *src = nullptr;
+    if (phys <= EE_RAM_SIZE && bytes <= EE_RAM_SIZE - phys) {
+        src = g_ram + phys;
+    } else {
+        g_bytes.resize(bytes);
+        ee_read_block(batch, g_bytes.data(), bytes);
+        src = g_bytes.data();
+    }
+    const uint64_t h = XXH3_64bits(src, bytes);
     c.checked = vb;
     if (c.id && c.hash == h) return c.id;
     c.base.clear();
     c.indices.clear();
     c.facing.clear();
     c.skin.clear();
+    c.dent_qwords_ready = false;
+    c.dent_has_matrix = false;
+    c.dent_qwords.clear();
+    c.posed_cache.clear();
+    c.posed_cache_next = 0;
     if (!g_decoder) g_decoder = new vifmesh::Decoder();
     g_scratch.clear();
     vifmesh::Options opt;
@@ -542,7 +947,7 @@ uint32_t mesh_for(uint32_t batch, uint64_t vb, bool world = false, CacheEntry **
 #endif
     opt.keep_shadow_extrusion_faces = true;
     opt.keep_camera_facing_faces = true;
-    const vifmesh::Status st = g_decoder->decode_vif(g_bytes.data() + 0x38, qwc * 16, g_scratch, opt);
+    const vifmesh::Status st = g_decoder->decode_vif(src + 0x38, qwc * 16, g_scratch, opt);
     c.dent.reset();
     if (!g_scratch.dent_chunks.empty())
         c.dent = std::make_shared<const DentPart>(std::move(g_scratch.dent_chunks));
@@ -722,7 +1127,7 @@ uint32_t mesh_for(uint32_t batch, uint64_t vb, bool world = false, CacheEntry **
     }
     g_meshes_decoded++;
     {
-        std::lock_guard<std::mutex> lk(g_mutex);
+        FeedLock lk;
         g_new_meshes.push_back(m);
     }
     return c.id;
@@ -1020,78 +1425,57 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
     const bool part = g_in_particle && ra == kPartReserveRa;
     const bool spr = g_in_sprite && (ra == kSpriteReserveRa || ra == kAtlasReserveRa);
     const uint32_t end = addr + (qwc ? qwc : 1) * 16;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     if (!g_custom_world_packets.empty())
-        g_custom_world_packets.erase(g_custom_world_packets.lower_bound(addr), g_custom_world_packets.lower_bound(end));
-    auto clear_it = g_scene_clear_packets.lower_bound(addr);
-    if (clear_it != g_scene_clear_packets.begin()) {
-        auto prev = std::prev(clear_it);
-        if (prev->first + (scene_clear_qwc(prev->second.target) + 1) * 16 > addr)
-            g_scene_clear_packets.erase(prev);
-    }
-    while (clear_it != g_scene_clear_packets.end() && clear_it->first < end)
-        clear_it = g_scene_clear_packets.erase(clear_it);
-    if (clear) g_scene_clear_packets.emplace(addr, *clear);
-    auto copy_it = g_display_copy_packets.lower_bound(addr);
-    if (copy_it != g_display_copy_packets.begin()) {
-        auto prev = std::prev(copy_it);
-        if (prev->first + (kDisplayCopyDirectQwc + 1) * 16 > addr)
-            g_display_copy_packets.erase(prev);
-    }
-    while (copy_it != g_display_copy_packets.end() && copy_it->first < end)
-        copy_it = g_display_copy_packets.erase(copy_it);
+        g_custom_world_packets.erase_overlap(addr, end, [](const CustomWorldDraw &) { return 16u; });
+    if (!g_scene_clear_packets.empty())
+        g_scene_clear_packets.erase_overlap(addr, end, [](const SceneClear &sc) {
+            return (scene_clear_qwc(sc.target) + 1u) * 16u;
+        });
+    if (clear) g_scene_clear_packets.insert_or_assign(addr, *clear);
+    if (!g_display_copy_packets.empty())
+        g_display_copy_packets.erase_overlap(addr, end, [](const DisplayCopy &) {
+            return (kDisplayCopyDirectQwc + 1u) * 16u;
+        });
     if (shadow_pass_enabled() && !diff_in_original_side()) {
-        auto shadow_it = g_shadow_pass_packets.lower_bound(addr);
-        if (shadow_it != g_shadow_pass_packets.begin()) {
-            auto prev = std::prev(shadow_it);
-            if (prev->first + (shadow_direct_qwc(prev->second) + 1) * 16 > addr)
-                g_shadow_pass_packets.erase(prev);
-        }
-        while (shadow_it != g_shadow_pass_packets.end() && shadow_it->first < end)
-            shadow_it = g_shadow_pass_packets.erase(shadow_it);
+        if (!g_shadow_pass_packets.empty())
+            g_shadow_pass_packets.erase_overlap(addr, end, [](const ShadowPass &sp) {
+                return (shadow_direct_qwc(sp) + 1u) * 16u;
+            });
         const ShadowPass pass = shadow_reservation(ra, qwc);
-        if (pass != ShadowPass::None) g_shadow_pass_packets.emplace(addr, pass);
+        if (pass != ShadowPass::None) g_shadow_pass_packets.insert_or_assign(addr, pass);
     }
     if (!batch && !water && !flare && !imm && !part && !spr && g_tags.empty()) return;
     // trim or drop older entries this range overlaps (trimming preserves a committed packet whose
     // unused reserved tail was reclaimed by the next PacketReserve at `addr > prev->first`)
-    auto it = g_tags.lower_bound(addr);
-    if (it != g_tags.begin()) {
-        auto prev = std::prev(it);
-        if (prev->second.end > addr) {
-            if (prev->first < addr) prev->second.end = addr;
-            else g_tags.erase(prev);
-        }
-    }
-    it = g_tags.lower_bound(addr);
-    while (it != g_tags.end() && it->first < end) it = g_tags.erase(it);
+    g_tags.erase_overlap(addr, end, true);
     if (water) {  // every VU1 start under this packet's DMA tags draws the water surface
-        g_tags[addr] = Tagged{end, g_water, true};
+        g_tags.insert(addr, Tagged{end, g_water, true});
         g_water_tags.starts.push_back(addr);
         return;
     }
     if (flare) {  // every VU1 start under this packet's DMA tags draws the flare bucket
-        g_tags[addr] = Tagged{end, g_flare, true};
+        g_tags.insert(addr, Tagged{end, g_flare, true});
         g_flare_tags.starts.push_back(addr);
         return;
     }
     if (imm) {  // general immediate geometry or cockpit quad
-        g_tags[addr] = Tagged{end, g_imm, true};
+        g_tags.insert(addr, Tagged{end, g_imm, true});
         g_imm_tags.starts.push_back(addr);
         return;
     }
     if (part) {  // particle stream
-        g_tags[addr] = Tagged{end, g_particle, true};
+        g_tags.insert(addr, Tagged{end, g_particle, true});
         g_particle_tags.starts.push_back(addr);
         return;
     }
     if (spr) {  // simple or atlas effect sprite stream
-        g_tags[addr] = Tagged{end, g_sprite, true};
+        g_tags.insert(addr, Tagged{end, g_sprite, true});
         g_sprite_tags.starts.push_back(addr);
         return;
     }
     if (!batch) return;  // any other packet there replaces a record's tag
-    auto &tag = g_tags[addr] = Tagged{end, g_current, false, false, {}, g_current_dent};
+    auto &tag = g_tags.insert(addr, Tagged{end, g_current, false, false, {}, g_current_dent});
     tag.geometry = g_current_geometry;
     if (tag.dent && tag.dent->size() >= 4)
         tag.queue_material = queue_material(tag.packet, *tag.dent);
@@ -1100,39 +1484,33 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
 
 bool take_scene_clear(uint32_t dma_tag, uint32_t qwc, SceneClear &clear) {
     if ((qwc != kSceneClearDirectQwc && qwc != 6) || !scene_clear_enabled()) return false;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    const auto found = g_scene_clear_packets.find(dma_tag);
-    if (found == g_scene_clear_packets.end() || qwc != scene_clear_qwc(found->second.target)) return false;
-    clear = found->second;
-    g_scene_clear_packets.erase(found);
-    return true;
+    FeedLock lk;
+    return g_scene_clear_packets.take(dma_tag, [&](const SceneClear &sc) {
+        return qwc == scene_clear_qwc(sc.target);
+    }, clear);
 }
 
 void ee_tag_display_copy(uint32_t addr, const DisplayCopy &copy) {
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     g_display_copy_packets.insert_or_assign(addr, copy);
 }
 
 bool take_display_copy(uint32_t dma_tag, uint32_t qwc, DisplayCopy &copy) {
     if (qwc != kDisplayCopyDirectQwc || !display_copy_enabled()) return false;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_display_copy_packets.find(dma_tag);
-    if (it == g_display_copy_packets.end()) return false;
-    copy = it->second;
-    g_display_copy_packets.erase(it);
-    return true;
+    FeedLock lk;
+    return g_display_copy_packets.take(dma_tag, [](const DisplayCopy &) { return true; }, copy);
 }
 
 ShadowPass take_shadow_pass(uint32_t dma_tag, uint32_t qwc) {
     if ((qwc != kShadowPrepareDirectQwc && qwc != shadow_composite_qwc(640) &&
          qwc != shadow_composite_qwc(320)) || !shadow_pass_enabled())
         return ShadowPass::None;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    const auto found = g_shadow_pass_packets.find(dma_tag);
-    if (found == g_shadow_pass_packets.end() || shadow_direct_qwc(found->second) != qwc)
+    FeedLock lk;
+    ShadowPass pass = ShadowPass::None;
+    if (!g_shadow_pass_packets.take(dma_tag, [&](const ShadowPass &sp) {
+        return shadow_direct_qwc(sp) == qwc;
+    }, pass))
         return ShadowPass::None;
-    const ShadowPass pass = found->second;
-    g_shadow_pass_packets.erase(found);
     return pass;
 }
 
@@ -1190,19 +1568,16 @@ void ee_custom_world(uint32_t tag, std::shared_ptr<const eod::vfs::CustomMap> ma
     fill_camera(p);
     p.flags = 0x2C0; // opaque colour, depth test and depth write
     p.fge = 0;
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_custom_world_packets[tag] = {p, std::move(map)};
+    FeedLock lock;
+    g_custom_world_packets.insert_or_assign(tag, {p, std::move(map)});
     if (enabled()) ++g_wc.leaves;
 }
 
 void vif_custom_world(uint32_t tag) {
     CustomWorldDraw draw;
     {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        const auto found = g_custom_world_packets.find(tag);
-        if (found == g_custom_world_packets.end()) return;
-        draw = std::move(found->second);
-        g_custom_world_packets.erase(found);
+        FeedLock lock;
+        if (!g_custom_world_packets.take(tag, [](const CustomWorldDraw &) { return true; }, draw)) return;
     }
     // Upload once per selected map, even if several split-screen cameras draw it.
     static uint32_t last_mesh;
@@ -1316,25 +1691,77 @@ std::map<uint64_t, UsedQwords> g_used;  // (frame << 32 | serial) -> qwords
 
 // A skinned batch as this record poses it: a transient mesh, or the bind-pose mesh when every dent
 // it reads is zero (p + 0 = p).
-std::shared_ptr<Mesh> posed_mesh(const CacheEntry &c, const Packet &p) {
+std::shared_ptr<Mesh> posed_mesh(CacheEntry &c, const Packet &p) {
     apply_material();
     g_sc.records++;
     if (!g_uploads.count(g_applied)) g_sc.no_upload++;
-    bool any = false, matrix = false;
-    for (const SkinVertex &k : c.skin) {
-        if (k.matrix) {
-            any = matrix = true;
-            break;
+    if (!c.dent_qwords_ready) {
+        c.dent_qwords_ready = true;
+        c.dent_has_matrix = false;
+        c.dent_qwords.clear();
+        for (const SkinVertex &k : c.skin) {
+            if (k.matrix) {
+                c.dent_has_matrix = true;
+                c.dent_qwords.clear();
+                break;
+            }
+            for (int j = 0; j < 2; j++) {
+                c.dent_qwords.push_back((k.bone[j] + 143u) % kVuQwords);
+            }
         }
-        for (int j = 0; j < 2; j++) {
-            const uint32_t q = (k.bone[j] + 143u) % kVuQwords;
-            if (!g_vu_from[q]) g_sc.uncovered++;
-            if ((g_vu[q][0] | g_vu[q][1] | g_vu[q][2]) & 0x7FFFFFFFu) any = true;
+        if (!c.dent_qwords.empty()) {
+            std::sort(c.dent_qwords.begin(), c.dent_qwords.end());
+            c.dent_qwords.erase(std::unique(c.dent_qwords.begin(), c.dent_qwords.end()), c.dent_qwords.end());
         }
     }
-    if (!any) {
-        g_sc.undented++;
-        return {};
+    bool any = false, matrix = c.dent_has_matrix;
+    uint64_t dent_hash = 0;
+    static std::vector<uint32_t> dent_key_words;
+    const bool can_cache_dent = !matrix && !skin_check() && !look_modern() && !c.dent_qwords.empty();
+    if (can_cache_dent) {
+        const size_t nq = c.dent_qwords.size();
+        dent_key_words.resize(nq * 3);
+        uint32_t *kw = dent_key_words.data();
+        for (size_t qi = 0; qi < nq; ++qi) {
+            const uint32_t q = c.dent_qwords[qi];
+            if (!g_vu_from[q]) g_sc.uncovered++;
+            if (g_vu_comps[q] == 3) {
+                const uint32_t w0 = g_vu[q][0], w1 = g_vu[q][1], w2 = g_vu[q][2];
+                kw[qi * 3 + 0] = w0;
+                kw[qi * 3 + 1] = w1;
+                kw[qi * 3 + 2] = w2;
+                if ((w0 | w1 | w2) & 0x7FFFFFFFu) any = true;
+            } else {
+                kw[qi * 3 + 0] = 0;
+                kw[qi * 3 + 1] = 0;
+                kw[qi * 3 + 2] = 0;
+            }
+        }
+        if (!any) {
+            g_sc.undented++;
+            return {};
+        }
+        dent_hash = XXH3_64bits(kw, nq * 3 * sizeof(uint32_t));
+        for (const auto &ce : c.posed_cache) {
+            if (ce.hash == dent_hash && ce.words.size() == nq * 3 &&
+                std::memcmp(ce.words.data(), kw, nq * 3 * sizeof(uint32_t)) == 0) {
+                g_sc.offset++;
+                g_sc.posed++;
+                return ce.mesh;
+            }
+        }
+    } else if (!matrix) {
+        for (const SkinVertex &k : c.skin) {
+            for (int j = 0; j < 2; j++) {
+                const uint32_t q = (k.bone[j] + 143u) % kVuQwords;
+                if (!g_vu_from[q]) g_sc.uncovered++;
+                if ((g_vu[q][0] | g_vu[q][1] | g_vu[q][2]) & 0x7FFFFFFFu) any = true;
+            }
+        }
+        if (!any) {
+            g_sc.undented++;
+            return {};
+        }
     }
     auto m = std::make_shared<Mesh>();
     m->id = g_next_mesh++;
@@ -1452,6 +1879,16 @@ std::shared_ptr<Mesh> posed_mesh(const CacheEntry &c, const Packet &p) {
     if (matrix) g_sc.matrix++;
     else g_sc.offset++;
     g_sc.posed++;
+    if (can_cache_dent) {
+        constexpr size_t kMaxPosedCache = 24;
+        CacheEntry::PosedDentCache entry{dent_hash, dent_key_words, m};
+        if (c.posed_cache.size() < kMaxPosedCache) {
+            c.posed_cache.push_back(std::move(entry));
+        } else {
+            c.posed_cache[c.posed_cache_next % kMaxPosedCache] = std::move(entry);
+            c.posed_cache_next++;
+        }
+    }
     if (skin_check()) {
         std::lock_guard<std::mutex> lk(g_used_mutex);
         g_used[p.frame << 32 | p.serial] = std::move(used);
@@ -1898,21 +2335,15 @@ void ee_world_record(bool committed) {
     }
     static const char *retire = std::getenv("EOD_NATIVE_WORLD_RETIRE");
     const bool retire_enabled = (!retire || retire[0] != '0') && !diff_in_original_side();
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     for (auto &l : g_leaves) {
         const uint32_t a = l.address;
-        auto it = g_tags.lower_bound(a);
-        if (it != g_tags.begin()) {
-            auto prev = std::prev(it);
-            if (prev->second.end > a) g_tags.erase(prev);
-        }
-        it = g_tags.lower_bound(a);
-        while (it != g_tags.end() && it->first < a + 16) it = g_tags.erase(it);
+        g_tags.erase_overlap(a, a + 16, false);
         const Packet &leaf = l.packet;
         const bool eligible = retire_enabled && leaf.itop == 0x80 && leaf.mesh != 0;
-        g_tags[a] = Tagged{a + 16, leaf, false, eligible,
-                           leaf.world_texture.index_version ? g_world_indices : nullptr};
-        g_tags[a].geometry = std::move(l.geometry);
+        Tagged &t = g_tags.insert(a, Tagged{a + 16, leaf, false, eligible,
+                                            leaf.world_texture.index_version ? g_world_indices : nullptr});
+        t.geometry = std::move(l.geometry);
         g_wc.leaves++;
     }
     g_leaves.clear();
@@ -1977,7 +2408,7 @@ void ee_water_vertex(const float xyz[3], const float st[2], uint32_t colour, uin
 void ee_water_end(bool drawn) {
     if (!g_in_water) return;
     g_in_water = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     // the tags this draw's packets got stay (they only match VU1 starts inside those packets)
     auto geometry = std::move(g_water_mesh);
     g_water_tags.finish(g_water, drawn, geometry);
@@ -2100,16 +2531,10 @@ void ee_shadow_batch(uint32_t batch, uint32_t pass, uint32_t clip_flag, uint32_t
     const uint32_t base_id = mesh_for(batch, g_frame_vb, false, &c);
     auto geometry = c && base_id ? shadow_extruded_mesh(*c, p) : nullptr;
     p.mesh = geometry ? geometry->id : 0;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_tags.lower_bound(ref_qword);
-    if (it != g_tags.begin()) {
-        auto prev = std::prev(it);
-        if (prev->second.end > ref_qword) g_tags.erase(prev);
-    }
-    it = g_tags.lower_bound(ref_qword);
-    while (it != g_tags.end() && it->first < ref_qword + 16) it = g_tags.erase(it);
-    g_tags[ref_qword] = Tagged{ref_qword + 16, p, false};
-    g_tags[ref_qword].geometry = std::move(geometry);
+    FeedLock lk;
+    g_tags.erase_overlap(ref_qword, ref_qword + 16, false);
+    Tagged &t = g_tags.insert(ref_qword, Tagged{ref_qword + 16, p, false});
+    t.geometry = std::move(geometry);
     g_wc.shadow_batches++;
 }
 
@@ -2173,7 +2598,7 @@ void ee_flare_vertex(const float xyz[3], const float st[2], uint32_t colour, uin
 void ee_flare_end(bool drawn) {
     if (!g_in_flare) return;
     g_in_flare = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     auto geometry = std::move(g_flare_mesh);
     g_flare_tags.finish(g_flare, drawn, geometry);
     if (!drawn || !geometry || geometry->indices.empty()) return;
@@ -2267,7 +2692,7 @@ void ee_particle_add(int32_t col_rgb, int32_t col_alpha, float size, float x, fl
 void ee_particle_end(bool drawn) {
     if (!g_in_particle) return;
     g_in_particle = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     auto geometry = std::move(g_particle_mesh);
     g_particle_tags.finish(g_particle, drawn, geometry);
     if (!drawn || !geometry || geometry->indices.empty()) return;
@@ -2371,7 +2796,7 @@ void ee_atlas_sprite_add(const uint32_t col[4], int32_t tile, int32_t grid_shift
 void ee_sprite_end(bool drawn) {
     if (!g_in_sprite) return;
     g_in_sprite = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     auto geometry = std::move(g_sprite_mesh);
     g_sprite_tags.finish(g_sprite, drawn, geometry);
     if (!drawn || !geometry || geometry->indices.empty()) return;
@@ -2445,7 +2870,7 @@ void ee_imm_vertex(const float xyz[3], const float st[2], uint32_t colour, uint3
 void ee_imm_end(bool drawn) {
     if (!g_in_imm) return;
     g_in_imm = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
+    FeedLock lk;
     auto geometry = std::move(g_imm_mesh);
     g_imm_tags.finish(g_imm, drawn, geometry);
     if (!drawn || !geometry || geometry->indices.empty()) return;
@@ -2512,18 +2937,12 @@ void ee_sphere_imm(uint32_t buf_obj, uint32_t ref_qword) {
         p += uint32_t(chunk.bytes);
     }
     if (m->indices.empty()) {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        auto it = g_tags.lower_bound(ref_qword);
-        if (it != g_tags.begin()) {
-            auto prev = std::prev(it);
-            if (prev->second.end > ref_qword) g_tags.erase(prev);
-        }
-        it = g_tags.lower_bound(ref_qword);
-        while (it != g_tags.end() && it->first < ref_qword + 16) it = g_tags.erase(it);
+        FeedLock lk;
+        g_tags.erase_overlap(ref_qword, ref_qword + 16, false);
         Tagged empty_tag{ref_qword + 16, Packet{}, true};
         empty_tag.packet.kind = KIND_IMMEDIATE;
         empty_tag.empty_bypass = true;
-        g_tags[ref_qword] = std::move(empty_tag);
+        g_tags.insert(ref_qword, std::move(empty_tag));
         return;
     }
     Packet pkt{};
@@ -2537,16 +2956,10 @@ void ee_sphere_imm(uint32_t buf_obj, uint32_t ref_qword) {
     pkt.layer = -1;
     fill_camera(pkt);
     pkt.mesh = m->id;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_tags.lower_bound(ref_qword);
-    if (it != g_tags.begin()) {
-        auto prev = std::prev(it);
-        if (prev->second.end > ref_qword) g_tags.erase(prev);
-    }
-    it = g_tags.lower_bound(ref_qword);
-    while (it != g_tags.end() && it->first < ref_qword + 16) it = g_tags.erase(it);
-    g_tags[ref_qword] = Tagged{ref_qword + 16, pkt, true};
-    g_tags[ref_qword].geometry = std::move(m);
+    FeedLock lk;
+    g_tags.erase_overlap(ref_qword, ref_qword + 16, false);
+    Tagged &t = g_tags.insert(ref_qword, Tagged{ref_qword + 16, pkt, true});
+    t.geometry = std::move(m);
     g_wc.sphere_imm_draws++;
 }
 
@@ -2559,12 +2972,12 @@ void ee_finish_submissions() {
 Expected ee_pending_at_shutdown(uint64_t frame, const std::vector<bool> &received) {
     Expected pending;
     std::vector<bool> counted = received;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    for (const auto &[address, tag] : g_tags) {
+    FeedLock lk;
+    g_tags.for_each([&](uint32_t, const Tagged &tag) {
         const Packet &p = tag.packet;
-        if (tag.empty_bypass || p.frame != frame) continue;
+        if (tag.empty_bypass || p.frame != frame) return;
         if (p.serial >= counted.size()) counted.resize(size_t(p.serial) + 1);
-        if (counted[p.serial]) continue;
+        if (counted[p.serial]) return;
         counted[p.serial] = true;
         switch (p.kind) {
         case KIND_QUEUE: ++pending.queue; break;
@@ -2578,7 +2991,7 @@ Expected ee_pending_at_shutdown(uint64_t frame, const std::vector<bool> &receive
         case KIND_COCKPIT: ++pending.cockpit; break;
         case KIND_HUD: ++pending.hud; break;
         }
-    }
+    });
     return pending;
 }
 
@@ -2780,13 +3193,13 @@ void check_queue_dent_input(uint32_t top, size_t launch_word, bool continuation)
     std::shared_ptr<const DentPart> part;
     uint32_t batch = 0;
     {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        const auto found = g_tags.find(g_vif1_dma_tag);
-        if (found == g_tags.end() || found->second.packet.kind != KIND_QUEUE || found->second.range)
+        FeedLock lk;
+        Tagged *found = g_tags.find_exact(g_vif1_dma_tag);
+        if (!found || found->packet.kind != KIND_QUEUE || found->range)
             return;
-        batch = found->second.packet.batch;
+        batch = found->packet.batch;
         if (MEM_LW(g_vif1_dma_tag + 4) != batch + 0x38) return;
-        part = found->second.dent;
+        part = found->dent;
     }
     if (!part) {
         ++g_dent_checks.unknown;
@@ -2867,19 +3280,17 @@ bool vu1_bypass_enabled() {
 
 bool vu1_bypass_dma_tag(uint32_t tag) {
     if (!vu1_bypass_enabled()) return false;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_tags.upper_bound(tag);
-    if (it == g_tags.begin()) return false;
-    --it;
-    if (tag >= it->second.end) return false;
-    if (it->second.range) {
+    FeedLock lk;
+    Tagged *t = g_tags.find_containing(tag);
+    if (!t) return false;
+    if (t->range) {
         // Range tags (imm/hud/water/flare/particle/sprite/sphere_imm) only contain draw UNPACKs
         // for VU1 0x0270/0x08E0/0x01B8/0x05E0, never 0x2538 A+D state packets.
-        return it->second.empty_bypass ||
-               (it->second.packet.mesh != 0 && it->second.packet.kind < KIND_COUNT);
+        return t->empty_bypass ||
+               (t->packet.mesh != 0 && t->packet.kind < KIND_COUNT);
     }
-    if ((MEM_LW(tag + 4) & 0x7FFFFFFFu) != it->second.packet.batch + 0x38) return false;
-    return it->second.packet.mesh != 0 && it->second.packet.kind < KIND_COUNT;
+    if ((MEM_LW(tag + 4) & 0x7FFFFFFFu) != t->packet.batch + 0x38) return false;
+    return t->packet.mesh != 0 && t->packet.kind < KIND_COUNT;
 }
 
 // A reservation is spatial provenance, not permission to skip another VU
@@ -2911,41 +3322,40 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     bool retire_world_leaf = false;
     std::shared_ptr<Mesh> geometry;
     {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        auto it = g_tags.upper_bound(tag);
-        if (it != g_tags.begin()) {
-            --it;
+        FeedLock lk;
+        uint32_t tag_start = 0;
+        Tagged *t = g_tags.find_containing(tag, &tag_start);
+        if (t) {
             // the tag VIF1 reads must still be the record's DMA REF to its batch data
-            if (tag < it->second.end &&
-                (it->second.range ? continuation || range_draw_program(it->second.packet.kind, program)
-                                  : (MEM_LW(tag + 4) & 0x7FFFFFFF) == it->second.packet.batch + 0x38)) {
-                if (it->second.empty_bypass) {
+            if (t->range ? continuation || range_draw_program(t->packet.kind, program)
+                         : (MEM_LW(tag + 4) & 0x7FFFFFFF) == t->packet.batch + 0x38) {
+                if (t->empty_bypass) {
                     empty_bypass = true;
                 } else {
-                    p = it->second.packet;
-                    geometry = it->second.geometry;
+                    p = t->packet;
+                    geometry = t->geometry;
                     if (program == 0x0618 && itop == 0x280 && p.itop == itop &&
-                        p.kind == KIND_WORLD && tag == it->first && !it->second.range &&
+                        p.kind == KIND_WORLD && tag == tag_start && !t->range &&
                         !diff_in_original_side())
                         clipped_world_continuation = true;
-                    if (p.kind == KIND_QUEUE && program == 0x02E0 && itop == 0x80 && tag == it->first) {
-                        indexed_queue = std::move(it->second.queue_material);
+                    if (p.kind == KIND_QUEUE && program == 0x02E0 && itop == 0x80 && tag == tag_start) {
+                        indexed_queue = std::move(t->queue_material);
                         if (indexed_queue && indexed_queue->readiness && !diff_in_original_side()) {
                             static const bool hooked = (diff_add_exit_report(queue_candidate_report), true);
                             (void)hooked;
-                            g_queue_candidate = {it->second.dent, indexed_queue->readiness, p.frame, p.serial, tag};
+                            g_queue_candidate = {t->dent, indexed_queue->readiness, p.frame, p.serial, tag};
                             ++g_queue_candidates;
                             g_queue_ready += indexed_queue->readiness->ready.load(std::memory_order_acquire);
                         }
                     }
                     if (program == 0x0270 && itop == 0x80) {
-                        world_indices = std::move(it->second.world_indices);
+                        world_indices = std::move(t->world_indices);
                         if (!world_indices) p.world_texture.index_version = 0;
                     }
-                    if (tag == it->first && it->second.retire_world_leaf) {
+                    if (tag == tag_start && t->retire_world_leaf) {
                         // Consume the commit at its first MSCAL. A continuation or stale
                         // reference may still use the marker but cannot retire another leaf.
-                        it->second.retire_world_leaf = false;
+                        t->retire_world_leaf = false;
                         retire_world_leaf = program == 0x0270 && itop == 0x80;
                     }
                     found = true;

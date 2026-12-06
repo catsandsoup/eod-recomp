@@ -252,13 +252,31 @@ bool config_load(const std::string &path, Config &c) {
         if (c.render_scale >= 6) c.render_scale = 0;
         c.frame_skip = true;
         c.modern_renderer = false;
-#ifdef EOD_PLUME
-        c.native_renderer = true;
-        if (c.renderer == "d3d11") c.renderer = "vulkan";
-#endif
     }
+#ifdef EOD_PLUME
+    // Always enforce Plume Classic + auto render scale + display aspect on EOD_PLUME builds
+    // regardless of whether Look was already Classic, so legacy eod.ini files (e.g.
+    // NativeRenderer=0, RenderScale=8, AspectRatio=auto, Renderer=d3d11) upgrade cleanly.
+    c.remaster_engine = false;
+    c.plume_modern = false;
+    c.modern_renderer = false;
+    c.native_renderer = true;
+    c.render_scale = 0;
+    c.aspect = "display";
+    if (c.renderer == "d3d11") c.renderer = "vulkan";
+#endif
 
     // Environment variable overrides apply even on first launch without an ini.
+    if (const char *e = getenv("EOD_NATIVE")) c.native_renderer = to_bool(e);
+    if (const char *e = getenv("EOD_ASPECT")) {
+        std::string av(e);
+        if (ieq(av, "display")) c.aspect = "display";
+        else if (ieq(av, "auto")) c.aspect = "auto";
+        else if (ieq(av, "4:3")) c.aspect = "4:3";
+        else if (ieq(av, "16:9")) c.aspect = "16:9";
+        else if (ieq(av, "16:10")) c.aspect = "16:10";
+        else if (ieq(av, "stretch")) c.aspect = "stretch";
+    }
     if (const char *e = getenv("EOD_UNLOCK_ALL")) c.unlock_all = to_bool(e);
     if (const char *e = getenv("EOD_CAREER_CHEATS")) c.career_cheats = to_bool(e);
     if (const char *e = getenv("EOD_TURBO")) c.cheat_turbo = to_bool(e);

@@ -132,6 +132,57 @@ void test_config_classic_lock_and_migration() {
     CHECK(!mod.remaster_engine);
     CHECK(!mod.plume_modern);
 
+    // 4. Legacy Look=Classic with NativeRenderer=0, RenderScale=8, AspectRatio=auto, Renderer=d3d11
+    // must STILL migrate to Plume Classic + auto render scale + display aspect + vulkan.
+    {
+        std::ofstream f(tmp);
+        f << "[Video]\n"
+          << "Renderer=d3d11\n"
+          << "Look=Classic\n"
+          << "NativeRenderer=0\n"
+          << "RenderScale=8\n"
+          << "AspectRatio=auto\n"
+          << "ModernRenderer=1\n";
+    }
+    Config legacy_classic;
+    CHECK(config_load(tmp.u8string(), legacy_classic));
+    CHECK(!legacy_classic.remaster_engine);
+    CHECK(!legacy_classic.plume_modern);
+#ifdef EOD_PLUME
+    CHECK(!legacy_classic.modern_renderer);
+    CHECK(legacy_classic.native_renderer);
+    CHECK(legacy_classic.render_scale == 0);
+    CHECK(legacy_classic.aspect == "display");
+    CHECK(legacy_classic.renderer == "vulkan");
+#endif
+
+    // 5. Explicit env overrides (EOD_NATIVE=0, EOD_RENDER_SCALE=2, EOD_ASPECT=4:3) still honored
+    {
+#ifdef _WIN32
+        _putenv_s("EOD_NATIVE", "0");
+        _putenv_s("EOD_RENDER_SCALE", "2");
+        _putenv_s("EOD_ASPECT", "4:3");
+#else
+        setenv("EOD_NATIVE", "0", 1);
+        setenv("EOD_RENDER_SCALE", "2", 1);
+        setenv("EOD_ASPECT", "4:3", 1);
+#endif
+        Config env_over;
+        CHECK(config_load(tmp.u8string(), env_over));
+        CHECK(!env_over.native_renderer);
+        CHECK(env_over.render_scale == 2);
+        CHECK(env_over.aspect == "4:3");
+#ifdef _WIN32
+        _putenv_s("EOD_NATIVE", "");
+        _putenv_s("EOD_RENDER_SCALE", "");
+        _putenv_s("EOD_ASPECT", "");
+#else
+        unsetenv("EOD_NATIVE");
+        unsetenv("EOD_RENDER_SCALE");
+        unsetenv("EOD_ASPECT");
+#endif
+    }
+
     std::error_code ec;
     std::filesystem::remove(tmp, ec);
 }

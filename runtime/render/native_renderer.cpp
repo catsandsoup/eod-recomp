@@ -216,6 +216,7 @@ struct GpuMesh {
     bool has_bounds = false;
     uint64_t world_track_gen = 0;
     uint64_t world_chunk_key = 0;
+    uint64_t last_used_vb = 0;
 };
 
 struct Texture {
@@ -432,6 +433,43 @@ struct Renderer {
     std::unordered_map<uint64_t, std::unique_ptr<plume::RenderTexture>> wrappers;
     std::map<std::pair<uint64_t, uint64_t>, std::unique_ptr<plume::RenderFramebuffer>> framebuffers;
     std::deque<Trash> trash;
+    struct ProjBufferSlot {
+        std::unique_ptr<plume::RenderBuffer> buf;
+        void *mapped = nullptr;
+        uint32_t capacity = 0;
+        uint32_t cursor = 0;
+        uint64_t vb = ~0ull;
+        ProjBufferSlot() = default;
+        ProjBufferSlot(ProjBufferSlot &&o) noexcept
+            : buf(std::move(o.buf)), mapped(o.mapped), capacity(o.capacity), cursor(o.cursor), vb(o.vb) {
+            o.mapped = nullptr;
+            o.capacity = 0;
+            o.cursor = 0;
+        }
+        ProjBufferSlot &operator=(ProjBufferSlot &&o) noexcept {
+            if (this != &o) {
+                if (buf && mapped) buf->unmap();
+                buf = std::move(o.buf);
+                mapped = o.mapped;
+                capacity = o.capacity;
+                cursor = o.cursor;
+                vb = o.vb;
+                o.mapped = nullptr;
+                o.capacity = 0;
+                o.cursor = 0;
+            }
+            return *this;
+        }
+        ~ProjBufferSlot() {
+            if (buf && mapped) buf->unmap();
+        }
+    };
+    std::vector<ProjBufferSlot> proj_pool;
+    struct ShadowZSetSlot {
+        std::unique_ptr<plume::RenderDescriptorSet> set;
+        uint64_t last_vb = 0;
+    };
+    std::vector<ShadowZSetSlot> shadow_zset_pool;
     std::deque<std::pair<uint64_t, uint64_t>> submission_vblanks; // last vblank recorded per submission
     uint64_t first_uncompleted_vblank = 0;
     std::deque<std::pair<uint64_t, std::shared_ptr<GpuMesh>>> retired_meshes;
@@ -1658,7 +1696,7 @@ plume::RenderTexture *wrapper(uint64_t image, uint32_t w, uint32_t h, bool depth
     if (!slot) slot = make_wrapper(image, w, h, depth);
     auto *t = static_cast<plume::VulkanTexture *>(slot.get());
     t->textureLayout = plume::RenderTextureLayout::GENERAL;  // the backend keeps every image there
-    t->barrierStages = plume::RenderBarrierStage::ALL;
+    t->barrierStages = plume::RenderBarrierStage::GRAPHICS | plume::RenderBarrierStage::COPY;
     return t;
 }
 
@@ -2235,11 +2273,23 @@ void flush_shadows(bool ordered_composite = false) {
     plume::RenderTexture *color = wrapper(s.color, s.width, s.height, false);
     plume::RenderTexture *depth = wrapper(s.depth, s.width, s.height, true);
     plume::RenderTexture *smask = g_r.shadow_mask.tex.get();
-    // the main depth, read by the volume pass as 0x362968's Z copy
-    std::unique_ptr<plume::RenderDescriptorSet> zset = g_r.dev->createDescriptorSet(texture_desc());
+    // the main depth, read by the volume pass as 0x362968's Z copy (reused from persistent pool)
+    plume::RenderDescriptorSet *zset = nullptr;
+    for (auto &slot : g_r.shadow_zset_pool) {
+        if (slot.last_vb + 8 <= g_r.vb && slot.last_vb < g_r.first_uncompleted_vblank) {
+            zset = slot.set.get();
+            slot.last_vb = g_r.vb;
+            break;
+        }
+    }
+    if (!zset) {
+        auto ds = g_r.dev->createDescriptorSet(texture_desc());
+        ds->setTexture(2, g_r.white.tex.get(), plume::RenderTextureLayout::SHADER_READ);
+        ds->setSampler(1, g_r.samplers[2 | 4].get());
+        zset = ds.get();
+        g_r.shadow_zset_pool.push_back({std::move(ds), g_r.vb});
+    }
     zset->setTexture(0, depth, plume::RenderTextureLayout::SHADER_READ);
-    zset->setTexture(2, g_r.white.tex.get(), plume::RenderTextureLayout::SHADER_READ);
-    zset->setSampler(1, g_r.samplers[2 | 4].get());
     const uint32_t geo = S_ON | (uint32_t)(sc & 63) << 24 | (sh_ext.eff_rt_h & 0xFFF) << 12 | (sh_ext.eff_rt_w & 0xFFF);
     const uint32_t view_xy = (uint32_t)(vx & 0xFFFF) | (uint32_t)(vy & 0xFFFF) << 16;
     const uint32_t view_wh = (uint32_t)(vw & 0xFFFF) | (uint32_t)(vh & 0xFFFF) << 16;
@@ -2264,7 +2314,7 @@ void flush_shadows(bool ordered_composite = false) {
     cl->setScissors(plume::RenderRect(0, 0, (int32_t)sh_ext.tex_w, (int32_t)sh_ext.tex_h));
     cl->clearColor(0, plume::RenderColor(0, 0, 0, 0));  // 0x362968's Z write clears the target to 0
     cl->setGraphicsPipelineLayout(g_r.scene.layout());
-    cl->setGraphicsDescriptorSet(zset.get(), 0);
+    cl->setGraphicsDescriptorSet(zset, 0);
     uint32_t bound = ~0u;
     uint32_t intensity = 0;
     int32_t comp_sc[4] = {g_r.main_sc[0], g_r.main_sc[1], g_r.main_sc[2], g_r.main_sc[3]};
@@ -2305,11 +2355,6 @@ void flush_shadows(bool ordered_composite = false) {
         fs.k_drawn[KIND_SHADOW]++;
     }
     cl->setFramebuffer(nullptr);
-    {
-        Trash t{g_r.vb};
-        t.sets[0] = std::move(zset);
-        g_r.trash.push_back(std::move(t));
-    }
 
     // Pass 2: composite onto the main colour (0x362E70)
     // diagnostic: EOD_NATIVE_SHADOW_OFF=1 no composite, =2 white mask (A/B against the replay's nortt mask)
@@ -2352,7 +2397,7 @@ void flush_shadows(bool ordered_composite = false) {
     gpu_timer_end((VkCommandBuffer)s.cmd, gpu_q, sh_draws);
     plume::RenderTextureBarrier out[2] = {plume::RenderTextureBarrier(color, plume::RenderTextureLayout::GENERAL),
                                           plume::RenderTextureBarrier(depth, plume::RenderTextureLayout::GENERAL)};
-    cl->barriers(plume::RenderBarrierStage::ALL, out, 2);
+    cl->barriers(plume::RenderBarrierStage::GRAPHICS | plume::RenderBarrierStage::COPY, out, 2);
     vl->vk = own;
     gs::hw::native_end();
     g_r.shadow_pending.clear();
@@ -2882,10 +2927,10 @@ void r6_lowconf(const Item &it, double gw, double gh) {
                  it.pc.mode[0]);
 }
 
-// One instance record per participating draw, uploaded as a contiguous stream.
-std::unique_ptr<plume::RenderBuffer> bind_static_queue_projections(plume::RenderCommandList &cl,
-                                                                  double gw, double gh) {
-    std::vector<scene::StaticQueueProjection> projections;
+// One instance record per participating draw, uploaded into a persistent pooled ring buffer.
+bool bind_static_queue_projections(plume::RenderCommandList &cl, double gw, double gh) {
+    static std::vector<scene::StaticQueueProjection> projections;
+    projections.clear();
     for (const Item &it : g_r.pending) {
         if (!it.mesh || !it.mesh->buf || !uses_static_queue_projection(it.p, *it.mesh->cpu)) continue;
         double a[4][4];
@@ -2902,26 +2947,64 @@ std::unique_ptr<plume::RenderBuffer> bind_static_queue_projections(plume::Render
         p.viewport[3] = (float)(2.0 / gh);
         projections.push_back(p);
     }
-    if (projections.empty()) return nullptr;
+    if (projections.empty()) return false;
 
     const uint32_t bytes = (uint32_t)(projections.size() * sizeof(projections[0]));
-    auto buffer = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(bytes, plume::RenderBufferFlag::VERTEX));
-    void *mapped = buffer ? buffer->map() : nullptr;
-    if (!mapped) {
-        static const bool reported = [] {
-            std::fprintf(stderr, "[native] Classic static queue projection upload failed\n");
-            return true;
-        }();
-        (void)reported;
-        return nullptr;
+    auto *chosen = (decltype(g_r.proj_pool)::value_type *)nullptr;
+    for (auto &slot : g_r.proj_pool) {
+        if (slot.vb == g_r.vb) {
+            chosen = &slot;
+            break;
+        }
     }
-    std::memcpy(mapped, projections.data(), bytes);
-    buffer->unmap();
-    const plume::RenderVertexBufferView view(buffer->at(0), bytes);
+    if (!chosen) {
+        for (auto &slot : g_r.proj_pool) {
+            if (slot.vb != ~0ull && slot.vb + 8 <= g_r.vb && slot.vb < g_r.first_uncompleted_vblank) {
+                slot.vb = g_r.vb;
+                slot.cursor = 0;
+                chosen = &slot;
+                break;
+            }
+        }
+    }
+    if (!chosen) {
+        g_r.proj_pool.emplace_back();
+        chosen = &g_r.proj_pool.back();
+        chosen->vb = g_r.vb;
+        chosen->cursor = 0;
+    }
+    uint32_t offset = (chosen->cursor + 15u) & ~15u;
+    if (!chosen->buf || !chosen->mapped || offset + bytes > chosen->capacity) {
+        const uint32_t new_cap = std::max<uint32_t>(bytes, std::max<uint32_t>(65536u, chosen->capacity * 2u));
+        auto new_buf = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(new_cap, plume::RenderBufferFlag::VERTEX));
+        void *new_mapped = new_buf ? new_buf->map() : nullptr;
+        if (!new_mapped) {
+            static const bool reported = [] {
+                std::fprintf(stderr, "[native] Classic static queue projection upload failed\n");
+                return true;
+            }();
+            (void)reported;
+            return false;
+        }
+        if (chosen->buf) {
+            if (chosen->mapped) chosen->buf->unmap();
+            Trash retired{g_r.vb};
+            retired.buf = std::move(chosen->buf);
+            g_r.trash.push_back(std::move(retired));
+        }
+        chosen->buf = std::move(new_buf);
+        chosen->mapped = new_mapped;
+        chosen->capacity = new_cap;
+        chosen->cursor = 0;
+        offset = 0;
+    }
+    std::memcpy(static_cast<uint8_t *>(chosen->mapped) + offset, projections.data(), bytes);
+    chosen->cursor = offset + bytes;
+    const plume::RenderVertexBufferView view(chosen->buf->at(offset), bytes);
     const plume::RenderInputSlot slot(1, sizeof(scene::StaticQueueProjection),
                                      plume::RenderInputSlotClassification::PER_INSTANCE_DATA);
     cl.setVertexBuffers(1, &view, 1, &slot);
-    return buffer;
+    return true;
 }
 
 void flush() {
@@ -2959,7 +3042,7 @@ void flush() {
     auto use_attachment = [](const plume::VulkanTexture *attachment) -> plume::RenderTexture * {
         auto *texture = const_cast<plume::VulkanTexture *>(attachment);
         texture->textureLayout = plume::RenderTextureLayout::GENERAL;
-        texture->barrierStages = plume::RenderBarrierStage::ALL;
+        texture->barrierStages = plume::RenderBarrierStage::GRAPHICS | plume::RenderBarrierStage::COPY;
         return texture;
     };
     auto *prepared = static_cast<plume::VulkanFramebuffer *>(strip_fb);
@@ -3005,10 +3088,10 @@ void flush() {
     cl->setGraphicsPipelineLayout(g_r.scene.layout());
     if (modern) cl->setGraphicsDescriptorSet(g_r.environment_set.get(), 1);
     const double gw = s.gs_width, gh = s.gs_height;
+    const double inv_gw2 = 2.0 / gw, inv_gh2 = 2.0 / gh;
     const int sc = s.scale;
-    auto static_projections = !modern && g_r.static_queue_projection
-                                  ? bind_static_queue_projections(*cl, gw, gh)
-                                  : nullptr;
+    const bool static_projections = !modern && g_r.static_queue_projection &&
+                                    bind_static_queue_projections(*cl, gw, gh);
     uint32_t static_projection_index = 0;
     uint64_t bound = ~0ull;
     plume::RenderDescriptorSet *bound_tex_set = nullptr;
@@ -3023,7 +3106,8 @@ void flush() {
         const char *v = std::getenv("EOD_FRUSTUM_CULL");
         return !v || v[0] != '0';
     }();
-    std::vector<uint8_t> culled_flags;
+    static std::vector<uint8_t> culled_flags;
+    culled_flags.clear();
     if (frustum_cull_on && !g_r.pending.empty()) {
         bool any_world = false;
         for (const Item &cand : g_r.pending) {
@@ -3042,13 +3126,13 @@ void flush() {
                 if (cand.p.kind != KIND_WORLD || !cand.mesh || !cand.mesh->buf ||
                     !cand.mesh->has_bounds || cand.mesh->cpu->transient)
                     continue;
-                const double kx = (0.5 - cand.ox) * 2.0 / gw - 1.0;
-                const double ky = (0.5 - cand.oy) * 2.0 / gh - 1.0;
+                const double kx = (0.5 - cand.ox) * inv_gw2 - 1.0;
+                const double ky = (0.5 - cand.oy) * inv_gh2 - 1.0;
                 const double ws = cand.p.w_scale > 0 ? (double)cand.p.w_scale : 1.0;
                 float cx[4], cy[4], cz[4], cw[4];
                 for (int c = 0; c < 4; ++c) {
-                    cx[c] = (float)((cand.a[0][c] * 2.0 / gw + cand.a[3][c] * kx) * ws);
-                    cy[c] = (float)((cand.a[1][c] * 2.0 / gh + cand.a[3][c] * ky) * ws);
+                    cx[c] = (float)((cand.a[0][c] * inv_gw2 + cand.a[3][c] * kx) * ws);
+                    cy[c] = (float)((cand.a[1][c] * inv_gh2 + cand.a[3][c] * ky) * ws);
                     cz[c] = (float)(cand.a[2][c] * cand.zscale * ws);
                     cw[c] = (float)(cand.a[3][c] * ws);
                 }
@@ -3070,9 +3154,15 @@ void flush() {
         }
     }
     const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+    uint64_t last_fs_frame = ~0ull;
+    FrameStats *last_fs = nullptr;
     for (size_t item_idx = 0; item_idx < g_r.pending.size(); ++item_idx) {
         Item &it = g_r.pending[item_idx];
-        FrameStats &fs = g_frames[it.p.frame];
+        if (it.p.frame != last_fs_frame) {
+            last_fs_frame = it.p.frame;
+            last_fs = &g_frames[last_fs_frame];
+        }
+        FrameStats &fs = *last_fs;
         if (!culled_flags.empty() && culled_flags[item_idx]) {
             if (it.world_strip.texture) ++g_world_strip_recorded_by_view[it.sc[1]];
             if (capture_sun) observe_sun_caster(it, tg, s);
@@ -3094,12 +3184,12 @@ void flush() {
         if (!tg.depth) it.pipeline &= ~0xF0u;
         // GS screen -> this surface's clip space (the backend's convention: ndc = (p + 0.5) * 2 / size - 1)
         PushConstants &pc = it.pc;
-        const double kx = (0.5 - it.ox) * 2.0 / gw - 1.0, ky = (0.5 - it.oy) * 2.0 / gh - 1.0;
+        const double kx = (0.5 - it.ox) * inv_gw2 - 1.0, ky = (0.5 - it.oy) * inv_gh2 - 1.0;
         // clip = screen * w_scale (a uniform scale draws the same pixels): clip w is the VU1 w, 1 / GS Q
         const double ws = it.p.w_scale > 0 ? (double)it.p.w_scale : 1.0;
         for (int c = 0; c < 4; c++) {
-            pc.cx[c] = (float)((it.a[0][c] * 2.0 / gw + it.a[3][c] * kx) * ws);
-            pc.cy[c] = (float)((it.a[1][c] * 2.0 / gh + it.a[3][c] * ky) * ws);
+            pc.cx[c] = (float)((it.a[0][c] * inv_gw2 + it.a[3][c] * kx) * ws);
+            pc.cy[c] = (float)((it.a[1][c] * inv_gh2 + it.a[3][c] * ky) * ws);
             pc.cz[c] = (float)(it.a[2][c] * it.zscale * ws);
             pc.cw[c] = (float)(it.a[3][c] * ws);
         }
@@ -3110,12 +3200,12 @@ void flush() {
             !(pc.mode[0] & M_SPEC) && gw > 0 && gw < 4096 && gh > 0 && gh < 4096) {
             pc.mode[3] = 0x20000000u | (uint32_t)gw | (uint32_t)gh << 12;
         }
-        r6_observe(it);
+        if (modern) r6_observe(it);
         if (!it.second) {
             g_draws_all++;
             if (it.tex) g_draws_textured++;
             if (it.tex && it.tex->mat >= 0) g_draws_material++;
-            r6_lowconf(it, gw, gh);
+            if (modern) r6_lowconf(it, gw, gh);
         }
         const bool eligible = g_r.static_queue_projection && uses_static_queue_projection(it.p, *it.mesh->cpu);
         // Warm the Classic variant if the object first appears while Modern is active.
@@ -3205,14 +3295,6 @@ void flush() {
                     }
                 }
             }
-        } else if (stage != SceneStage::Count) {
-            // Prepare this material's Modern variant before the player switches looks.
-            g_r.scene.pipeline(it.pipeline | K_MODERN | K_SCENE_INPUTS);
-        }
-        if (!modern && depth && vfx_fade_mode(it, pc) && vfx_profile(it) != VFX_LEGACY) {
-            const uint32_t modern_key = it.pipeline | K_MODERN |
-                (it.mesh->billboard_offset ? K_VFX_BILLBOARD : 0u);
-            g_r.scene.pipeline(modern_key | K_SCENE_INPUTS);
         }
         const auto &strip = it.world_strip;
         if (strip.texture &&
@@ -3263,12 +3345,13 @@ void flush() {
             cl->setPipeline(p);
             bound = pipe_id;
         }
-        plume::RenderDescriptorSet *tex_set = strip.texture ? strip.sets[strip_set_idx] : texture_set(t, samp);
+        plume::RenderDescriptorSet *tex_set = strip.texture
+            ? strip.sets[strip_set_idx]
+            : (t->sets[samp] ? t->sets[samp].get() : texture_set(t, samp));
         if (tex_set != bound_tex_set) {
             cl->setGraphicsDescriptorSet(tex_set, 0);
             bound_tex_set = tex_set;
         }
-        cl->setGraphicsPushConstants(0, modern ? &mpc : &pc, 0, sizeof pc);
         const int32_t x0 = std::max(0, it.sc[0]) * sc, y0 = std::max(0, it.sc[1]) * sc;
         const int32_t x1 = std::max(x0, std::min((int32_t)gw, it.sc[2] + 1) * sc);
         const int32_t y1 = std::max(y0, std::min((int32_t)gh, it.sc[3] + 1) * sc);
@@ -3278,6 +3361,7 @@ void flush() {
         }
         const GpuMesh &m = *it.mesh;
         if (vfx_billboard) {
+            cl->setGraphicsPushConstants(0, modern ? &mpc : &pc, 0, sizeof pc);
             const auto count = (uint32_t)m.cpu->billboards.size();
             const plume::RenderVertexBufferView view(m.buf->at(m.billboard_offset), count * sizeof(EffectBillboard));
             const plume::RenderInputSlot slot(0, sizeof(EffectBillboard),
@@ -3297,45 +3381,66 @@ void flush() {
                 bound_was_billboard = false;
             }
             static const bool no_runs = std::getenv("EOD_R5A2_OFF") && (std::strtoul(std::getenv("EOD_R5A2_OFF"), nullptr, 0) & 8);
-            if (!modern && !no_runs && !it.run_k.empty() && it.run_k.size() == m.cpu->k_runs.size()) {
-                // one draw per VU1 run: each has its own TEX1.K
-                for (size_t r = 0; r < it.run_k.size(); r++) {
+            // When pc.mode[2] & 0x80000000u (hardware aniso / car mip0 / replacement), native_shaders.hlsl
+            // uses tex.Sample(smp, i.uv) and ignores TEX1.K, so splitting per VU1 run is unnecessary.
+            const bool split_runs = !modern && !no_runs && !(pc.mode[2] & 0x80000000u) &&
+                                    !it.run_k.empty() && it.run_k.size() == m.cpu->k_runs.size();
+            if (split_runs) {
+                // Coalesce adjacent contiguous VU1 runs that share the same TEX1.K
+                const size_t n_runs = it.run_k.size();
+                const size_t n_idx = m.cpu->indices.size();
+                for (size_t r = 0; r < n_runs; ) {
                     const Mesh::KRun &kr = m.cpu->k_runs[r];
-                    if (kr.first + kr.count > m.cpu->indices.size()) break;
-                    pc.mode[2] = (pc.mode[2] & ~(0xFFFu << Z_K_SHIFT)) | ((uint32_t)it.run_k[r] & 0xFFF) << Z_K_SHIFT;
+                    if (kr.first + kr.count > n_idx) break;
+                    const int32_t kv = it.run_k[r];
+                    uint32_t first = kr.first, count = kr.count;
+                    ++r;
+                    while (r < n_runs && it.run_k[r] == kv &&
+                           m.cpu->k_runs[r].first == first + count &&
+                           first + count + m.cpu->k_runs[r].count <= n_idx) {
+                        count += m.cpu->k_runs[r].count;
+                        ++r;
+                    }
+                    pc.mode[2] = (pc.mode[2] & ~(0xFFFu << Z_K_SHIFT)) | ((uint32_t)kv & 0xFFF) << Z_K_SHIFT;
                     cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
-                    cl->drawIndexedInstanced(kr.count, 1, kr.first, 0, first_instance);
+                    cl->drawIndexedInstanced(count, 1, first, 0, first_instance);
                     pass_draws++;
                 }
             } else {
+                cl->setGraphicsPushConstants(0, modern ? &mpc : &pc, 0, sizeof pc);
                 cl->drawIndexedInstanced((uint32_t)m.cpu->indices.size(), 1, 0, 0, first_instance);
                 pass_draws++;
             }
         }
         if (strip.texture) ++g_world_strip_recorded_by_view[it.sc[1]];
         if (it.queue_ready && !it.second) {
-            const bool ready = fb && depth && t && t->tex && !t->pending_upload &&
-                               g_queue_resources.count(it.queue_ready);
-            if (!ready && (it.queue_omitted || it.queue_reference))
-                fatal("queue dent draw lost a prepared resource");
-            if (ready) {
-                auto *classic = g_r.scene.pipeline(it.pipeline);
-                auto *modern_variant = g_r.scene.pipeline(it.pipeline | K_MODERN);
-                auto *classic_set = texture_set(t, it.sampler);
-                const uint32_t mx = pc.mode[0];
-                auto *modern_set = texture_set(t, 8 | (((mx >> M_WMS_SHIFT) & 3) ? 2u : 0u) |
-                                                        (((mx >> M_WMT_SHIFT) & 3) ? 4u : 0u));
-                const bool valid = classic && modern_variant && classic_set && modern_set &&
-                    static_cast<plume::VulkanGraphicsPipeline *>(classic)->vk &&
-                    static_cast<plume::VulkanGraphicsPipeline *>(modern_variant)->vk &&
-                    static_cast<plume::VulkanDescriptorSet *>(classic_set)->vk &&
-                    static_cast<plume::VulkanDescriptorSet *>(modern_set)->vk;
-                if (!valid && (it.queue_omitted || it.queue_reference))
-                    fatal("prepared queue dent pipeline or sampler became unavailable");
-                if (valid) {
-                    if (!it.queue_ready->ready.exchange(true, std::memory_order_acq_rel)) ++g_queue_draws_ready;
-                    g_queue_draws_omitted += it.queue_omitted;
-                    g_queue_draws_reference += it.queue_reference;
+            if (it.queue_ready->ready.load(std::memory_order_relaxed)) {
+                g_queue_draws_omitted += it.queue_omitted;
+                g_queue_draws_reference += it.queue_reference;
+            } else {
+                const bool ready = fb && depth && t && t->tex && !t->pending_upload &&
+                                   g_queue_resources.count(it.queue_ready);
+                if (!ready && (it.queue_omitted || it.queue_reference))
+                    fatal("queue dent draw lost a prepared resource");
+                if (ready) {
+                    auto *classic = g_r.scene.pipeline(it.pipeline);
+                    auto *modern_variant = g_r.scene.pipeline(it.pipeline | K_MODERN);
+                    auto *classic_set = texture_set(t, it.sampler);
+                    const uint32_t mx = pc.mode[0];
+                    auto *modern_set = texture_set(t, 8 | (((mx >> M_WMS_SHIFT) & 3) ? 2u : 0u) |
+                                                            (((mx >> M_WMT_SHIFT) & 3) ? 4u : 0u));
+                    const bool valid = classic && modern_variant && classic_set && modern_set &&
+                        static_cast<plume::VulkanGraphicsPipeline *>(classic)->vk &&
+                        static_cast<plume::VulkanGraphicsPipeline *>(modern_variant)->vk &&
+                        static_cast<plume::VulkanDescriptorSet *>(classic_set)->vk &&
+                        static_cast<plume::VulkanDescriptorSet *>(modern_set)->vk;
+                    if (!valid && (it.queue_omitted || it.queue_reference))
+                        fatal("prepared queue dent pipeline or sampler became unavailable");
+                    if (valid) {
+                        if (!it.queue_ready->ready.exchange(true, std::memory_order_acq_rel)) ++g_queue_draws_ready;
+                        g_queue_draws_omitted += it.queue_omitted;
+                        g_queue_draws_reference += it.queue_reference;
+                    }
                 }
             }
         }
@@ -3362,14 +3467,9 @@ void flush() {
     }
     cl->setFramebuffer(nullptr);  // ends the render pass
     gpu_timer_end((VkCommandBuffer)s.cmd, gpu_q, pass_draws);
-    if (static_projections) {
-        Trash retired{g_r.vb};
-        retired.buf = std::move(static_projections);
-        g_r.trash.push_back(std::move(retired));
-    }
     plume::RenderTextureBarrier out[2] = {plume::RenderTextureBarrier(color, plume::RenderTextureLayout::GENERAL),
                                           plume::RenderTextureBarrier(depth, plume::RenderTextureLayout::GENERAL)};
-    cl->barriers(plume::RenderBarrierStage::ALL, out, depth ? 2 : 1);
+    cl->barriers(plume::RenderBarrierStage::GRAPHICS | plume::RenderBarrierStage::COPY, out, depth ? 2 : 1);
     vl->vk = own;
     gs::hw::native_end();
     g_r.pending.clear();
@@ -4183,13 +4283,17 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         g_r.pending.push_back(it);
         return;
     }
-    // Modern-only exact alpha-bounds culling (Classic stays byte-identical):
+    // Exact alpha-bounds culling (preserves PS2 alpha-test parity on both Classic & Modern):
     // when texel [alpha_min, alpha_max] + constant vertex alpha provably make 100% of fragments
     // pass or fail the alpha test, omit the provably-empty pass and strip M_ATE so the surviving
     // pass runs on the zero-discard Early-Z/HSR pipeline.
-    if (g_config.plume_modern && !g_config.remaster_engine && !(m & M_SPEC) && pc.ambient[3] >= 0.0f &&
+    // Note: for TFX=DECAL(1) or HIGHLIGHT2(3) with TCC=1, fragment alpha depends ONLY on texel alpha
+    // (vertex alpha / M_SPEC does not enter alpha), so M_SPEC draws with opaque textures also cull cleanly.
+    const uint32_t tfx_cull = (m >> M_TFX_SHIFT) & 3u;
+    const bool tex_alpha_only = it.tex && (m & M_TCC) && (tfx_cull == 1u || tfx_cull == 3u);
+    if (!g_config.remaster_engine && (tex_alpha_only || (!(m & M_SPEC) && pc.ambient[3] >= 0.0f)) &&
         kind != KIND_WATER && kind != KIND_PARTICLE && kind != KIND_SPRITE) {
-        const uint32_t va = std::min<uint32_t>((uint32_t)std::floor(pc.ambient[3]), 255u);
+        const uint32_t va = pc.ambient[3] >= 0.0f ? std::min<uint32_t>((uint32_t)std::floor(pc.ambient[3]), 255u) : 0u;
         uint32_t a_lo = va, a_hi = va;
         if (it.tex && (m & M_TCC)) {
             const uint32_t tfx = (m >> M_TFX_SHIFT) & 3u;
@@ -4368,12 +4472,17 @@ void end_vblank(uint64_t vb) {
            g_r.trash.front().vb < g_r.first_uncompleted_vblank) g_r.trash.pop_front();
     // A later replay of the DMA tag supplies its own CPU source and can re-upload this mesh.
     while (!g_r.transient.empty() && g_r.transient.front().second + 8 <= vb) {
-        auto it = g_r.meshes.find(g_r.transient.front().first);
-        if (it != g_r.meshes.end()) {
-            g_r.retired_meshes.emplace_back(vb, it->second);
-            g_r.meshes.erase(it);
-        }
+        const uint32_t id = g_r.transient.front().first;
         g_r.transient.pop_front();
+        auto it = g_r.meshes.find(id);
+        if (it != g_r.meshes.end()) {
+            if (it->second->last_used_vb + 8 <= vb) {
+                g_r.retired_meshes.emplace_back(vb, it->second);
+                g_r.meshes.erase(it);
+            } else {
+                g_r.transient.emplace_back(id, it->second->last_used_vb);
+            }
+        }
     }
 }
 // ---- P2 vertex check (EOD_NATIVE_SKIN_CHECK=1, stage R3) ----
@@ -4916,6 +5025,7 @@ void invalidate_surface_wrappers() {
 #ifdef EOD_PLUME
     g_r.framebuffers.clear();
     g_r.wrappers.clear();
+    g_r.shadow_zset_pool.clear();
     g_r.trash.clear();
 #endif
 }
@@ -5248,11 +5358,15 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
         std::unique_ptr<std::shared_ptr<Mesh>> owner(source);
 #ifdef EOD_PLUME
         const uint32_t id = (*source)->id;
-        if (!g_r.meshes.count(id)) {
+        auto it = g_r.meshes.find(id);
+        if (it == g_r.meshes.end()) {
             auto mesh = std::make_shared<GpuMesh>();
             mesh->cpu = std::move(*source);
+            mesh->last_used_vb = g_r.vb;
             g_r.meshes.emplace(id, std::move(mesh));
             g_r.transient.emplace_back(id, g_r.vb);
+        } else {
+            it->second->last_used_vb = g_r.vb;
         }
 #endif
         break;

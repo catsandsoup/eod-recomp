@@ -91,8 +91,10 @@ static uint8_t *direct_w(uint32_t a, uint32_t &phys, Region &r) {
 
 static void bad_access(const char *what, uint32_t a) {
     static int count;
-    if (count++ < 64)
-        WARN("unmapped %s at %08x (last function %08x)", what, a, g_ee.pc);
+    // Log only the first unmapped access so bursts during multi-car collisions
+    // never stall the EE thread on synchronous log/stderr flushes.
+    if (count++ < 1)
+        WARN("unmapped %s at %08x (last function %08x) [further unmapped logs suppressed]", what, a, g_ee.pc);
 }
 
 extern "C" {
