@@ -21,11 +21,11 @@ Config::Config() {
 #ifdef EOD_PLUME
     native_renderer = true;
 #endif
+    plume_modern = false;
+    remaster_engine = false;
+    render_scale = 0;  // 0 = auto (derived from active resolution height)
+    frame_skip = true;
 #ifdef EOD_R7_RELEASE
-    plume_modern = true;
-    remaster_engine = true;
-    render_scale = 6;
-    frame_skip = false;
     fullscreen = true;
     detail = "maximum";
     draw_distance = 8.0f;
@@ -98,6 +98,7 @@ bool config_load(const std::string &path, Config &c) {
     std::ifstream file(std::filesystem::u8path(path));
     const bool file_loaded = file.is_open();
     int input_defaults = 0;  // [Input] InputDefaults: 2 = written after triggers became the default
+    bool saw_legacy_remaster_look = false;
     std::string section, l;
     while (std::getline(file, l)) {
         l = trim(l);
@@ -133,21 +134,19 @@ bool config_load(const std::string &path, Config &c) {
             }
             else if (ieq(k, "Adapter")) c.adapter = num(0, 15);
             else if (ieq(k, "Fullscreen")) c.fullscreen = to_bool(v);
-            else if (ieq(k, "Width")) c.width = num(320, 16384);
-            else if (ieq(k, "Height")) c.height = num(240, 16384);
+            else if (ieq(k, "Width")) { c.width = num(320, 16384); c.resolution_explicit = true; }
+            else if (ieq(k, "Height")) { c.height = num(240, 16384); c.resolution_explicit = true; }
             else if (ieq(k, "VSync")) c.vsync = to_bool(v);
             else if (ieq(k, "AspectRatio")) c.aspect = ieq(v, "display") ? "display" : ieq(v, "16:9") ? "16:9" : ieq(v, "16:10") ? "16:10" : ieq(v, "stretch") ? "stretch" : ieq(v, "4:3") ? "4:3" : "auto";
-#ifdef __APPLE__
-            else if (ieq(k, "RenderScale")) c.render_scale = num(0, kMaxRenderScale);  // 0 = auto (Vulkan)
-#else
-            else if (ieq(k, "RenderScale")) c.render_scale = num(1, kMaxRenderScale);
-#endif
+            else if (ieq(k, "RenderScale")) c.render_scale = num(0, kMaxRenderScale);
             else if (ieq(k, "SmoothDisplay")) c.smooth_display = to_bool(v);
             else if (ieq(k, "FrameSkip")) c.frame_skip = to_bool(v);
             else if (ieq(k, "ShowFps")) c.show_fps = to_bool(v);
             else if (ieq(k, "Look") && (ieq(v, "Classic") || ieq(v, "Modern") || ieq(v, "Remaster"))) {
-                c.remaster_engine = ieq(v, "Remaster");
-                c.plume_modern = ieq(v, "Modern") || c.remaster_engine;
+                // v1.1.3: Remaster/Modern graphics stripped; coerce legacy Look=Remaster/Modern to Classic.
+                if (ieq(v, "Remaster") || ieq(v, "Modern")) saw_legacy_remaster_look = true;
+                c.remaster_engine = false;
+                c.plume_modern = false;
             }
             else if (ieq(k, "ModernRenderer")) c.modern_renderer = to_bool(v);
             else if (ieq(k, "NativeRenderer")) c.native_renderer = to_bool(v);
@@ -165,7 +164,11 @@ bool config_load(const std::string &path, Config &c) {
             if (ieq(k, "Enabled")) c.audio = to_bool(v);
             else if (ieq(k, "VoiceVolume")) c.voice_volume = num(0, 200);
             else if (ieq(k, "LowerGameDuringVoice")) c.lower_game_during_voice = num(0, 1) != 0;
+            else if (ieq(k, "MenuMusicVolume")) c.menu_music_volume = num(0, 100);
             else if (ieq(k, "MusicVolume")) c.music_volume = num(0, 100);
+            else if (ieq(k, "EngineVolume")) c.engine_volume = num(0, 100);
+            else if (ieq(k, "SfxVolume")) c.sfx_volume = num(0, 100);
+            else if (ieq(k, "AnnouncerVolume")) c.announcer_volume = num(0, 100);
             else if (ieq(k, "Volume")) c.volume = num(0, 100);
         } else if (ieq(section, "Input")) {
             if (ieq(k, "Vibration")) c.vibration = to_bool(v);
@@ -234,6 +237,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "FastBoot")) c.fast_boot = to_bool(v);
             else if (ieq(k, "SkipIntros")) c.skip_intros = to_bool(v);
             else if (ieq(k, "SkipMemcard")) c.skip_memcard = to_bool(v);
+            else if (ieq(k, "VerboseLogging")) c.verbose_logging = to_bool(v);
         }
     }
 #ifndef _WIN32
@@ -241,6 +245,17 @@ bool config_load(const std::string &path, Config &c) {
     // trigger gas/brake is the default now (an explicit choice is kept once the file is rewritten).
     if (file_loaded && input_defaults < 2) c.controller_layout = "modern";
 #endif
+    // v1.1.3: Migrate stale R7-poisoned eod.ini files (Look=Remaster/Modern persisted RenderScale=6
+    // and FrameSkip=0 from EOD_R7_RELEASE, causing 7-11 FPS stalls on upgrade).
+    if (saw_legacy_remaster_look) {
+        if (c.render_scale >= 6) c.render_scale = 0;
+        c.frame_skip = true;
+        c.modern_renderer = false;
+#ifdef EOD_PLUME
+        c.native_renderer = true;
+        if (c.renderer == "d3d11") c.renderer = "vulkan";
+#endif
+    }
 
     // Environment variable overrides apply even on first launch without an ini.
     if (const char *e = getenv("EOD_UNLOCK_ALL")) c.unlock_all = to_bool(e);
@@ -276,6 +291,7 @@ bool config_load(const std::string &path, Config &c) {
     }
     if (const char *e = getenv("EOD_VSYNC")) c.vsync = to_bool(e);
     if (const char *e = getenv("EOD_MEMCARD_DIR")) if (*e) c.memcard_dir = e;
+    if (const char *e = getenv("EOD_VERBOSE")) c.verbose_logging = to_bool(e);
 
     return file_loaded;
 }
@@ -299,11 +315,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "VSync=%d\n", c.vsync ? 1 : 0);
     fprintf(f, "AspectRatio=%s      ; display (match drawable), auto (game option), 4:3, 16:9, 16:10 or stretch\n",
             c.aspect.c_str());
-#ifdef __APPLE__
-    fprintf(f, "RenderScale=%d        ; internal resolution: 0 = auto, 1 = 640x448 (PS2), 2 = 1280x896, ...\n", c.render_scale);
-#else
-    fprintf(f, "RenderScale=%d        ; internal resolution: 1 = 640x448 (PS2), 2 = 1280x896, ...\n", c.render_scale);
-#endif
+    fprintf(f, "RenderScale=%d        ; internal resolution: 0 = auto (matches active resolution), 1 = 640x448 (PS2), ...\n", c.render_scale);
     fprintf(f, "SmoothDisplay=%d\n", c.smooth_display ? 1 : 0);
     fprintf(f, "FrameSkip=%d\n", c.frame_skip ? 1 : 0);
     fprintf(f, "ShowFps=%d\n", c.show_fps ? 1 : 0);
@@ -320,7 +332,8 @@ bool config_save(const std::string &path, const Config &c) {
             c.modern_exposure, c.modern_haze, c.modern_grade);
     fprintf(f, "\n[Audio]\n");
     fprintf(f, "Enabled=%d\n", c.audio ? 1 : 0);
-    fprintf(f, "Volume=%d\nMusicVolume=%d\n", c.volume, c.music_volume);
+    fprintf(f, "Volume=%d\nMenuMusicVolume=%d\nMusicVolume=%d\n", c.volume, c.menu_music_volume, c.music_volume);
+    fprintf(f, "EngineVolume=%d\nSfxVolume=%d\nAnnouncerVolume=%d\n", c.engine_volume, c.sfx_volume, c.announcer_volume);
     fprintf(f, "VoiceVolume=%d\nLowerGameDuringVoice=%d\n", c.voice_volume, c.lower_game_during_voice);
     fprintf(f, "\n[Input]\n; keyboard keys for each PS2 button, separated by commas\n");
     for (int i = 0; i < KEY_COUNT; i++) fprintf(f, "%s=%s\n", kPadKeyNames[i], c.keys[i].c_str());
@@ -387,6 +400,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "FastBoot=%d           ; 1: skip intros, title screen, memcard & loading screen hold delays\n", c.fast_boot ? 1 : 0);
     fprintf(f, "SkipIntros=%d         ; 1: skip startup .PSS intro movies\n", c.skip_intros ? 1 : 0);
     fprintf(f, "SkipMemcard=%d        ; 1: skip PS2 memory card boot hold/prompt delays (save still loads)\n", c.skip_memcard ? 1 : 0);
+    fprintf(f, "VerboseLogging=%d     ; 1: emit detailed runtime diagnostics to the session log\n", c.verbose_logging ? 1 : 0);
     const bool wrote_settings = !ferror(f);
     return fclose(f) == 0 && wrote_settings;
 }

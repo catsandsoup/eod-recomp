@@ -47,6 +47,8 @@ bool look_modern();
 bool sun_cascades_enabled();  // opt-in for the validated ordered scene path
 // Prepare native pipelines after GS device creation and before the guest starts.
 bool prepare();
+// Release all cached Plume surface wrappers/framebuffers after vkQueueWaitIdle before GS target recreation.
+void invalidate_surface_wrappers();
 bool plume_ready();
 bool vu1_bypass_enabled();
 bool vu1_bypass_dma_tag(uint32_t tag);

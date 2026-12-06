@@ -40,6 +40,7 @@
 #include "app/macos_vulkan.h"
 #endif
 #include "core/cpu.h"
+#include "core/crash_handler.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "core/eodsave.h"
@@ -176,6 +177,8 @@ static bool g_game_started = false;
     }
     eod_profile::report("exit");
     eod_profile::flush_chrome_trace();
+    LOG(LOG_CORE, "shutting down cleanly (exit code %d)", code);
+    log_close();
     fflush(nullptr);
     _exit(code);
 }
@@ -266,6 +269,63 @@ static void on_signal(int sig) {
     log_write(LOG_CORE, "signal %d - state dump:", sig);
     cpu_dump_state();
     _Exit(1);
+}
+
+static void dump_ee_state_to_file(FILE *out) {
+    if (!out) return;
+    static const char *const names[32] = {
+        "zero", "at", "v0", "v1", "a0", "a1", "a2", "a3",
+        "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+        "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7",
+        "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra",
+    };
+    for (int i = 0; i < 32; i += 4) {
+        std::fprintf(out, "  ");
+        for (int j = i; j < i + 4; ++j) {
+            std::fprintf(out, "%4s=%016llx ", names[j], (unsigned long long)g_ee.r[j].ud[0]);
+        }
+        std::fprintf(out, "\n");
+    }
+    std::fprintf(out, "  HI=%016llx LO=%016llx FCR31=%08x\n",
+                 (unsigned long long)g_ee.hi.ud[0], (unsigned long long)g_ee.lo.ud[0],
+                 (unsigned)g_ee.fcr31);
+}
+
+static void resolve_diagnostics_dirs(const std::string &exe_dir, std::string &log_dir, std::string &crash_dir) {
+    namespace fs = std::filesystem;
+    fs::path base;
+#ifdef _WIN32
+    base = windows_support_folder();
+    if (base.empty()) base = fs::u8path(exe_dir);
+    if (const wchar_t *env_log = _wgetenv(L"EOD_LOG_DIR"); env_log && *env_log)
+        log_dir = fs::path(env_log).u8string();
+    else
+        log_dir = (base / "logs").u8string();
+
+    if (const wchar_t *env_crash = _wgetenv(L"EOD_CRASH_DIR"); env_crash && *env_crash)
+        crash_dir = fs::path(env_crash).u8string();
+    else
+        crash_dir = (base / "crashes").u8string();
+#else
+#ifdef __APPLE__
+    const std::string support = mac_app_support();
+    base = support.empty() ? fs::u8path(exe_dir) : fs::u8path(support);
+#else
+    if (const char *env_sup = getenv("EOD_APP_SUPPORT"); env_sup && *env_sup)
+        base = fs::u8path(env_sup);
+    else
+        base = fs::u8path(exe_dir);
+#endif
+    if (const char *env_log = getenv("EOD_LOG_DIR"); env_log && *env_log)
+        log_dir = env_log;
+    else
+        log_dir = (base / "logs").u8string();
+
+    if (const char *env_crash = getenv("EOD_CRASH_DIR"); env_crash && *env_crash)
+        crash_dir = env_crash;
+    else
+        crash_dir = (base / "crashes").u8string();
+#endif
 }
 
 #ifdef __APPLE__
@@ -378,6 +438,17 @@ int main(int argc, char **argv) {
 #endif
     }
     config_load(config_path);
+    if (!g_config.resolution_explicit) {
+        const DisplayMode native = platform_native_resolution();
+        if (native.width >= 320 && native.height >= 240) {
+            g_config.width = native.width;
+            g_config.height = native.height;
+        }
+    }
+    // Phase 4A: always derive viewport, projection aspect, and internal render target scale
+    // from active resolution (zero letterboxing; EOD_RENDER_SCALE env var still allowed for diagnostics).
+    g_config.aspect = "display";
+    if (!getenv("EOD_RENDER_SCALE")) g_config.render_scale = 0;
     if (const char *look = getenv("EOD_LOOK")) {
         if (*look == 'r' || *look == 'R') { g_config.remaster_engine = true; g_config.plume_modern = true; }
         else if (*look == 'm' || *look == 'M') { g_config.remaster_engine = false; g_config.plume_modern = true; }
@@ -394,6 +465,7 @@ int main(int argc, char **argv) {
         data_dir = std::filesystem::path(env_data).u8string();
 #endif
     const char *log_spec = getenv("EOD_LOG");
+    const char *explicit_log_file = nullptr;
     const char *replay = nullptr;
     const char *vu_bench_file = nullptr;
     const char *import_card = nullptr;
@@ -430,7 +502,9 @@ int main(int argc, char **argv) {
         else if (a == "--fullscreen") cfg.fullscreen = true;
         else if (a == "--windowed") cfg.fullscreen = false;
         else if (a == "--log") log_spec = next();
-        else if (a == "--log-file") log_set_file(next());
+        else if (a == "--log-file") explicit_log_file = next();
+        else if (a == "--verbose") g_config.verbose_logging = true;
+        else if (a == "--no-verbose") g_config.verbose_logging = false;
         else if (a == "--headless") cfg.headless = true;
         else if (a == "--invincible" || a == "--godmode") g_config.cheat_invincible = true;
         else if (a == "--frames") g_opt_frames = atoi(next());
@@ -453,20 +527,20 @@ int main(int argc, char **argv) {
         else if (a == "--help" || a == "-h") {
 #ifdef _WIN32
             printf("usage: %s [--data DIR] [--config eod.ini] [--map COURSE.eodmap] [--renderer d3d11|software] [--fullscreen|--windowed]\n"
-                   "          [--scale N] [--log cats] [--log-file PATH] [--headless] [--invincible] [--frames N]\n"
+                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--invincible] [--frames N]\n"
                    "          [--screenshot-every N] [--screenshot-dir DIR] [--gs-replay FILE [--repeat N]]\n"
                    "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2] [--require-plume] [--modern|--classic]\n"
                    "          [--save-edit SAVEFILE [money=N] [rep=A,B,POINTS] [option=value]...]\n"
-                   "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game all\n",
+                   "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game diag all\n",
                    argv[0]);
 #else
             printf("usage: %s [--data DIR] [--config eod.ini] [--map COURSE.eodmap] [--renderer vulkan|software] [--fullscreen|--windowed]\n"
-                   "          [--scale N] [--log cats] [--log-file PATH] [--headless] [--invincible] [--frames N]\n"
+                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--invincible] [--frames N]\n"
                    "          [--screenshot-every N] [--screenshot-dir DIR] [--gs-replay FILE [--repeat N]]\n"
                    "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2] [--require-plume] [--modern|--classic]\n"
                    "          [--save-edit SAVEFILE [money=N] [rep=A,B,POINTS] [option=value]...]\n"
                    "       %s --list-pads [--watch SECONDS]   (controllers; no game data needed)\n"
-                   "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game all\n",
+                   "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game diag all\n",
                    argv[0], argv[0]);
 #endif
             return 0;
@@ -493,6 +567,9 @@ int main(int argc, char **argv) {
 #endif
     }
     frame_pacing::global_pacer().configure_from_env();
+    if (!getenv("EOD_TARGET_FPS") && !g_config.vsync) {
+        frame_pacing::global_pacer().configure(0.0);
+    }
     if (frame_pacing::global_pacer().interpolation_enabled()) {
         const double hz = frame_pacing::global_pacer().target_fps();
         if (hz > 0.0)
@@ -500,7 +577,32 @@ int main(int argc, char **argv) {
         else
             std::fprintf(stderr, "[pacing] decoupled presentation active: sim=60Hz target=uncapped\n");
     }
+    std::string log_dir, crash_dir;
+    resolve_diagnostics_dirs(dir_of(argv[0]), log_dir, crash_dir);
+    if (explicit_log_file && *explicit_log_file) {
+        log_set_file(explicit_log_file);
+    } else {
+        const char *disable_log = getenv("EOD_LOG_FILE_DISABLE");
+        if (!disable_log || disable_log[0] != '1') {
+            log_open_session(log_dir, 10);
+        }
+    }
     log_init(log_spec);
+    if (g_config.verbose_logging) log_set_verbose(true);
+#ifndef EOD_RECOMP_VERSION
+#define EOD_RECOMP_VERSION "dev"
+#endif
+    {
+        CrashHandlerConfig ccfg;
+        ccfg.crash_dir = crash_dir;
+        ccfg.log_path = log_file_path();
+        ccfg.app_version = EOD_RECOMP_VERSION;
+        ccfg.max_dumps = 10;
+        ccfg.ee_state_callback = dump_ee_state_to_file;
+        crash_handler_init(ccfg);
+    }
+    log_write_startup_header(g_config, EOD_RECOMP_VERSION, argv[0], config_path.c_str(),
+                             data_dir.c_str(), crash_dir.c_str());
 #ifndef _WIN32
     if (list_pads || watch_pads > 0) return platform_list_pads(watch_pads);
 #endif

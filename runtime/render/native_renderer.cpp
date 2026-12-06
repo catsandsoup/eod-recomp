@@ -4888,6 +4888,14 @@ bool prepare() {
 #endif
 }
 
+void invalidate_surface_wrappers() {
+#ifdef EOD_PLUME
+    g_r.framebuffers.clear();
+    g_r.wrappers.clear();
+    g_r.trash.clear();
+#endif
+}
+
 bool plume_ready() {
 #ifdef EOD_PLUME
     return g_r.ok.load(std::memory_order_acquire);
@@ -5730,13 +5738,12 @@ void r6_report() {
 }
 }  // namespace
 
-// any thread (F9 on the window thread): only flips the look; gs_vblank does the bookkeeping
-bool look_available() { return g_r.ok.load(std::memory_order_acquire); }
+// v1.1.3: Remaster/Modern look switching disabled; locked to Native Plume Classic.
+bool look_available() { return false; }
 bool toggle_look() {
-    const bool modern = g_config.plume_modern.toggle();
-    g_config.remaster_engine = modern;
-    ++g_look_toggles;
-    return modern;
+    g_config.plume_modern = false;
+    g_config.remaster_engine = false;
+    return false;
 }
 namespace {
 void toggled(uint32_t n) {  // GS thread

@@ -28,6 +28,8 @@
 00119888 wrap     # HudDrawLeftRaceRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen left edge anchor hook
 00119F40 wrap     # HudDrawRightSpeedRows as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); widescreen right edge anchor hook
 0011DC30 wrap     # same right edge for the separate skull/count draw in 00128090
+00381D40 wrap     # live PS2 minimap/radar draw: rollover-safe XZ projection & bounds capture (BUG-014)
+00382228 wrap     # live PS2 minimap/radar icon draw: strict bounding-box clamping (BUG-014)
 
 003670C8 wrap     # MoviePlay(name) - EOD_SKIP_MOVIES
 00113FF8 wrap     # scope the generic session draw; loading states never establish readiness

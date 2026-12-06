@@ -3,7 +3,9 @@
 #include "session_start.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "platform/keyboard_input.h"
 #include <cstdio>
+#include <cstring>
 int battle_events_begin_blank_map(uint32_t) { return -1; }
 void battle_events_end_blank_map() {}
 EEState g_ee{};
@@ -16,20 +18,25 @@ uint32_t ee_read32_slow(uint32_t) { return 0; }
 uint8_t ee_read8_slow(uint32_t) { std::abort(); }
 void ee_write32_slow(uint32_t, uint32_t) {}
 void ee_write8_slow(uint32_t, uint8_t) { std::abort(); }
-// Hook entry points are not exercised here; satisfy the linker.
+// Hook entry points / minimal H2H test stubs.
+static int g_stub_selected_pos = -1;
+static uint32_t g_stub_join_next = 0x00500000;
+static uint32_t g_stub_contest_names[4] = {};
 void f_002A3220() { std::abort(); }
-void f_002B9858() { std::abort(); }
-void f_002E66B8() { std::abort(); }
-void f_002E66D8() { std::abort(); }
-void f_002E66F8() { std::abort(); }
-void f_00335110() { std::abort(); }
-void f_003356D0() { std::abort(); }
+void f_002B9858() { g_ee.r[2].ud[0] = g_stub_join_next; g_stub_join_next += 0x40; }
+void f_002E66B8() { g_ee.r[2].ud[0] = g_ee.r[4].uw[0]; }
+void f_002E66D8() { g_ee.r[2].ud[0] = 0x00501000; }
+void f_002E66F8() { g_ee.r[2].ud[0] = 4; }
+void f_00335110() { g_ee.r[2].ud[0] = 0; }
+void f_003356D0() { uint32_t p = g_ee.r[4].uw[0]; g_ee.r[2].ud[0] = (p == 0 || p == 4) ? 1u : 0u; }
 void f_00114358_orig() {}
 void eod_race_00114358(void) { f_00114358_orig(); }
 void f_002A1298_orig(void) {} void f_002BEC08_orig(void) {} void f_002A75E0_orig(void) {}
 void f_002C7340_orig(void) {} void f_00270C10_orig(void) {} void eod_menu_00270C10(void) { f_00270C10_orig(); } void f_00120650_orig(void) {} void f_00120FB8_orig(void) {} void eod_race_00120FB8(void) { f_00120FB8_orig(); } void f_002A2C98(void) {}
-void f_00119428(void) {} void f_00128CB0(void) {} void f_002C1338(void) {} void f_00120BE8(void) {}
-void f_001252C0(void) {} void f_00123958(void) {}
+void f_00119428(void) {} void f_00128CB0(void) {} void f_002C1338(void) {}
+void f_00120BE8(void) { g_stub_selected_pos = (int)g_ee.r[4].uw[0]; }
+void f_001252C0(void) { uint32_t c = g_ee.r[4].uw[0]; g_ee.r[2].ud[0] = c < 4 ? g_stub_contest_names[c] : 0; }
+void f_00123958(void) {}
 void f_0012CC40() { std::abort(); }
 void f_002E06A0() { std::abort(); }
 void f_002E0AF8() { std::abort(); }
@@ -42,6 +49,7 @@ extern "C" {
 }
 extern "C" {
 void f_00270C10(void);
+void f_00120650(void);
 }
 int main() {
     using session_catalog::is_online_driver_choice;
@@ -147,6 +155,160 @@ int main() {
     f_00270C10();
     CHECK(g_ee.r[2].sw[0] == 15);
     session_cancel_transition();
+
+    // Populate minimal Action Eve #0 ("Anoka") + Contest #0 for offline Solo/SplitScreen tests
+    ee_w32(0x003C4C04, 0x12F); // kActionMode
+    ee_w32(0x003C4CF4, 1);     // kEveCount
+    ee_w32(0x003C4CF8, 1);     // kContestCount
+    std::memcpy(ram.data() + 0x003C4D08 + 0x28, "Anoka", 6);
+
+    // Offline SplitScreen (humans=2..4): 0x002A16D8 -> 16, 0x002C1108 -> 0, 0x002C0DC8 -> 4 (never 0),
+    // and second call to 0x002C0DC8 / 0x002C1108 returns -1 (no menu bounce loop).
+    for (int humans = 2; humans <= 4; ++humans) {
+        SessionTransition go_split;
+        go_split.target = TransitionTarget::SplitScreen;
+        go_split.offline.active = true;
+        go_split.offline.track = "Anoka";
+        go_split.offline.event = "Demolition Derby";
+        go_split.offline.humans = humans;
+        go_split.offline.seat_vehicles[0] = 1;
+        session_request_transition(go_split);
+
+        g_ee.r[31].ud[0] = 0x002A16D8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 16);
+        CHECK(session_pending_offline().active);
+
+        // Arcade menu (0x002C1108): 0 = Race on first entry
+        g_ee.r[31].ud[0] = 0x002C1108;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 0);
+
+        // Single/Multi prompt (0x002C0DC8): 4 = Multi (Head-to-Head), never 0
+        g_ee.r[31].ud[0] = 0x002C0DC8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 4);
+        CHECK(g_ee.r[2].sw[0] != 0);
+
+        // Second call (return from Head-to-Head or modal): must return -1 (no bounce loop)
+        g_ee.r[31].ud[0] = 0x002C0DC8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == -1);
+
+        // Arcade menu return: must return -1 (exit back to MainMenu)
+        g_ee.r[31].ud[0] = 0x002C1108;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == -1);
+
+        // Arrival at MainMenu (f_002A1298) must clear stale g_pending_offline even when only mode_answered was set
+        f_002A1298();
+        CHECK(!session_pending_offline().active);
+    }
+
+    // Offline Solo (humans=1): 0x002C0DC8 returns 1 (Single, never 0), then -1 on return
+    {
+        SessionTransition go_solo;
+        go_solo.target = TransitionTarget::Solo;
+        go_solo.offline.active = true;
+        go_solo.offline.track = "Anoka";
+        go_solo.offline.event = "#0";
+        go_solo.offline.humans = 1;
+        go_solo.offline.seat_vehicles[0] = 1;
+        session_request_transition(go_solo);
+
+        g_ee.r[31].ud[0] = 0x002A16D8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 16);
+
+        g_ee.r[31].ud[0] = 0x002C1108;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 0);
+
+        g_ee.r[31].ud[0] = 0x002C0DC8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 1);
+        CHECK(g_ee.r[2].sw[0] != 0);
+
+        g_ee.r[31].ud[0] = 0x002C0DC8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == -1);
+
+        g_ee.r[31].ud[0] = 0x002C1108;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == -1);
+
+        f_002A1298();
+        CHECK(!session_pending_offline().active);
+    }
+
+    // Head-to-Head Battle fallback: Unified Play Hub preset/Battle with ai_bots=0 produces
+    // wanted="Battle (0 AI)"; f_00120650 must resolve to tracker's "Battle (8 AI)" instead of
+    // dropping to native event lobby, and preserve session_ai_override()==0.
+    {
+        std::memcpy(ram.data() + 0x00501000, "Player", 7);
+        std::memcpy(ram.data() + 0x00501100, "Demolition Derby", 17);
+        std::memcpy(ram.data() + 0x00501140, "Battle (8 AI)", 14);
+        g_stub_contest_names[0] = 0x00501100;
+        g_stub_contest_names[1] = 0x00501140;
+        // Minimal vehicle table with 2 vehicles (1 and 145)
+        ee_w32(0x003CBEE4, 0x00502000);
+        ee_w32(0x00439704, 2);
+        ee_w32(0x00502000 + 0, 0); ee_w32(0x00502000 + 4, 1);
+        ee_w32(0x00502000 + 0x54 + 0, 1); ee_w32(0x00502000 + 0x54 + 4, 145);
+        // Minimal EveTracker at 0x00504000 with 2 contests: [0]="Demolition Derby", [1]="Battle (8 AI)"
+        ee_w32(0x003C4BF8, 0x00504000);
+        ee_w32(0x00504000 + 0xC, 2);
+        ee_w32(0x00504000 + 0x1798 + 0, 0);
+        ee_w32(0x00504000 + 0x1798 + 4, 1);
+
+        SessionTransition go_h2h_battle;
+        go_h2h_battle.target = TransitionTarget::SplitScreen;
+        go_h2h_battle.offline.active = true;
+        go_h2h_battle.offline.track = "Anoka";
+        go_h2h_battle.offline.event = "Battle";
+        go_h2h_battle.offline.humans = 2;
+        go_h2h_battle.offline.ai_bots = 0;
+        go_h2h_battle.offline.seat_vehicles[0] = 1;
+        go_h2h_battle.offline.seat_vehicles[1] = 145;
+        session_request_transition(go_h2h_battle);
+
+        g_ee.r[31].ud[0] = 0x002A16D8; f_00270C10(); CHECK(g_ee.r[2].sw[0] == 16);
+        g_ee.r[31].ud[0] = 0x002C1108; f_00270C10(); CHECK(g_ee.r[2].sw[0] == 0);
+        g_ee.r[31].ud[0] = 0x002C0DC8; f_00270C10(); CHECK(g_ee.r[2].sw[0] == 4);
+        // Head-to-head join screen (0x002B8120): joins 2 seats and returns 0 (play)
+        g_stub_join_next = 0x00500000;
+        g_ee.r[31].ud[0] = 0x002B8120; f_00270C10(); CHECK(g_ee.r[2].sw[0] == 0);
+        // Event setup (f_00120650): resolves "Battle (0 AI)" -> tracker pos 1 ("Battle (8 AI)")
+        g_stub_selected_pos = -1;
+        g_ee.r[4].ud[0] = 0;
+        f_00120650();
+        CHECK(g_stub_selected_pos == 1);
+        CHECK(session_ai_override() == 0);
+        // Second call to 0x002B8120 unwinds back to front end (returns 1)
+        g_ee.r[31].ud[0] = 0x002B8120; f_00270C10(); CHECK(g_ee.r[2].sw[0] == 1);
+        f_002A1298();
+        CHECK(!session_pending_offline().active);
+    }
+
+    // Win32 controller-first keyboard-on-P2 ownership logic
+    using keyboard_input::port_uses_keyboard;
+    // 0 controllers: keyboard owns P1 (port 0) only -> 1 player
+    CHECK(port_uses_keyboard(0, false, false));
+    CHECK(!port_uses_keyboard(1, false, false));
+    CHECK(!port_uses_keyboard(2, false, false));
+    CHECK(!port_uses_keyboard(3, false, false));
+    // 1 controller on P1 (XInput0 connected, XInput1 disconnected): keyboard moves to P2 (port 1) -> 2 players
+    CHECK(!port_uses_keyboard(0, true, true));
+    CHECK(port_uses_keyboard(1, false, true));
+    CHECK(!port_uses_keyboard(2, false, true));
+    CHECK(!port_uses_keyboard(3, false, true));
+    // 1 controller on P2 (XInput0 disconnected, XInput1 connected): keyboard stays on P1 -> 2 players
+    CHECK(port_uses_keyboard(0, false, false));
+    CHECK(!port_uses_keyboard(1, true, false));
+    // 2 controllers (XInput0 + XInput1 connected): neither port uses keyboard -> 2 players
+    CHECK(!port_uses_keyboard(0, true, true));
+    CHECK(!port_uses_keyboard(1, true, true));
+
     g_ram = nullptr;
     return failures ? 1 : 0;
 }

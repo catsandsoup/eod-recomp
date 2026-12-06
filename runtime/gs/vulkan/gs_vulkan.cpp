@@ -80,6 +80,7 @@ HRESULT check(HRESULT hr, int line) {
 ID3D11Device *g_dev;
 ID3D11DeviceContext *g_ctx;
 int g_scale = 1; // internal resolution multiplier
+int g_max_scale = kLegacyMaxRenderScale;
 
 #ifndef EOD_R7_RELEASE
 ID3D11VertexShader *g_vs_draw, *g_vs_pass;
@@ -2610,19 +2611,14 @@ bool start(bool with_window) {
         vkgs::ctx = g_dev;
         if (!g_dev->init(with_window))
             throw std::runtime_error("Vulkan context setup failed");
-        // Auto (RenderScale=0): the scale nearest the display's pixel height
-        // (e.g. 1800-pixel Retina 1440x900: 4, 2560x1792), not the next one up,
-        // which would render ~1.6x the pixels only to downsample them.
-        const int automatic_scale = with_window ? ((int)g_dev->extent.height + 224) / 448 : 1;
-        g_scale = std::clamp(automatic_scale, 1, kLegacyMaxRenderScale);
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(g_dev->physical, &properties);
+        // GS color/depth surfaces can grow to 2048 native pixels per axis.
+        g_max_scale = std::clamp((int)(properties.limits.maxImageDimension2D / 2048),
+                                 kLegacyMaxRenderScale, kMaxRenderScale);
+        g_scale = with_window ? scale_for_display_height((int)g_dev->extent.height, g_max_scale) : 1;
         if (g_config.render_scale > 0) {
-            VkPhysicalDeviceProperties properties{};
-            vkGetPhysicalDeviceProperties(g_dev->physical, &properties);
-            // GS color/depth surfaces can grow to 2048 native pixels per axis.
-            // Keep existing scale choices while guarding the new 7x and 8x modes.
-            const int max_scale = std::clamp((int)(properties.limits.maxImageDimension2D / 2048),
-                                             kLegacyMaxRenderScale, kMaxRenderScale);
-            g_scale = std::min(g_config.render_scale, max_scale);
+            g_scale = std::min(g_config.render_scale, g_max_scale);
             if (g_scale < g_config.render_scale)
                 std::fprintf(stderr, "[vulkan] RenderScale=%d limited to %dx by max image dimension %u\n",
                              g_config.render_scale, g_scale, properties.limits.maxImageDimension2D);
@@ -3376,20 +3372,77 @@ void present(bool vsync) {
     show(vsync, true);
 }
 
-// Presents the last composed image again (upstream's in-game menu pauses the game).
+// Presents the last composed image again (in-game menu or decoupled uncapped presentation).
 void redraw() {
     if (!g_on)
         return;
     flush();
     g_state_valid = false;
-    show(true);
+    show(g_config.vsync);
 }
 
 namespace {
+void resize_internal_targets(int new_scale) {
+    if (new_scale == g_scale || new_scale < 1) return;
+    flush();
+    // Preserve any GPU-owned pages into gs::vram before recreating targets so there is zero blank frame.
+    for (Surface *s : g_surfaces) {
+        bool need_rb = false;
+        for (uint32_t p = 0; p < kPages; ++p) {
+            if (g_owner[p] == s && !g_vram_ok[p]) { need_rb = true; break; }
+        }
+        if (need_rb) readback_rect(s, 0, 0, s->w, s->h);
+    }
+    unbind_all();
+    g_dev->submit();
+    {
+        vkgs::Context::QueueLock lock(g_dev->queueMutex);
+        vkQueueWaitIdle(g_dev->queue);
+    }
+    native::invalidate_surface_wrappers();
+    for (Surface *s : g_surfaces) {
+        release(s->srv);
+        release(s->rtv);
+        release(s->dsv);
+        release(s->tex);
+        delete s;
+    }
+    g_surfaces.clear();
+    g_pending_uploads.clear();
+    for (uint32_t p = 0; p < kPages && g_deferred_count; ++p)
+        if (g_deferred[p]) deferred_free(p);
+    memset(g_owner, 0, sizeof g_owner);
+    memset(g_vram_ok, 0, sizeof g_vram_ok);
+    memset(g_cpu_valid_blocks, 0, sizeof g_cpu_valid_blocks);
+    memset(g_diag_draw_blocks, 0, sizeof g_diag_draw_blocks);
+    g_bound_rt = g_bound_ds = nullptr;
+    g_state_valid = false;
+    for (TempTex &t : g_temp) {
+        release(t.srv);
+        release(t.rtv);
+        release(t.tex);
+        t.w = t.h = 0;
+        t.src = nullptr;
+    }
+    g_scale = new_scale;
+    LOG(LOG_GS, "vulkan: live internal render scale -> %dx", g_scale);
+}
+
 void show(bool vsync, bool fresh_scanout) {
     EOD_ZONE("gs.show");
     g_dev->gpu_report();
     if (g_dev->surface) {
+        if (g_config.render_scale == 0) {
+            int pw = 0, ph = 0;
+            vkgs::window_pixels(g_dev->window, pw, ph);
+            if (ph > 0) {
+                const int target_h = (platform_fullscreen() && g_config.height > 0)
+                                         ? std::min(ph, g_config.height)
+                                         : ph;
+                const int want_scale = scale_for_display_height(target_h, g_max_scale);
+                if (want_scale != g_scale) resize_internal_targets(want_scale);
+            }
+        }
         if (auto *back = g_dev->acquire(vsync)) {
             float black[4] = {0, 0, 0, 1};
             g_ctx->ClearRenderTargetView(back, black);
@@ -3404,6 +3457,8 @@ void show(bool vsync, bool fresh_scanout) {
             }
             draw_overlay(back, g_dev->extent.width, g_dev->extent.height);
             const bool accepted = g_dev->present();
+            if (accepted)
+                presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
             if (accepted && fresh_scanout && g_have_last)
                 presentation::fresh_game_presents.fetch_add(1, std::memory_order_relaxed);
             if (accepted && g_dev->logPresents)

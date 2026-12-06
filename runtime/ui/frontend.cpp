@@ -577,6 +577,8 @@ void Menu::open() {
     status_.clear();
     rebind_ = -1;
     text_id_.clear();
+    pending_width_ = cfg_.width;
+    pending_height_ = cfg_.height;
     rescan_mods();
 }
 
@@ -666,11 +668,6 @@ Row action(const char *id, const char *label, const std::string &value, const ch
     return r;
 }
 
-const char *kScales[] = {"AUTO (WINDOW)", "1X 640x448 (PS2)", "2X 1280x896", "3X 1920x1344", "4X 2560x1792",
-                         "5X 3200x2240", "6X 3840x2688", "7X 4480x3136", "8X 5120x3584"};
-static_assert(sizeof(kScales) / sizeof(kScales[0]) == kMaxRenderScale + 1);
-const char *kAspects[] = {"display", "4:3", "16:9", "16:10", "stretch", "auto"};
-const char *kAspectLabels[] = {"MATCH DISPLAY", "4:3 (ORIGINAL)", "16:9 WIDESCREEN", "16:10 WIDESCREEN", "STRETCH", "AUTO (GAME OPTION)"};
 const char *kDetails[] = {"original", "high", "maximum"};
 
 int index_of(const char *const *list, int n, const std::string &v) {
@@ -735,34 +732,42 @@ std::string curve_label(int v) {
 }
 }  // namespace
 
+std::vector<std::pair<int, int>> Menu::available_resolutions() const {
+    std::vector<std::pair<int, int>> modes = host_.resolutions;
+    if (modes.empty()) {
+        modes = {{1280, 720}, {1920, 1080}, {1920, 1200}, {2560, 1080}, {2560, 1440}, {3840, 2160}};
+    }
+    if (cfg_.width >= 320 && cfg_.height >= 240) {
+        const std::pair<int, int> cur{cfg_.width, cfg_.height};
+        if (std::find(modes.begin(), modes.end(), cur) == modes.end()) modes.push_back(cur);
+    }
+    std::sort(modes.begin(), modes.end());
+    modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
+    return modes;
+}
+
 void Menu::rows_graphics(std::vector<Row> &r) {
-#ifdef _WIN32
-    const char *scale_note = "NEXT LAUNCH";
-    const char *vsync_note = "LIVE";
-#else
-    const char *scale_note = "NEXT LAUNCH";
-    const char *vsync_note = "NEXT LAUNCH";
-#endif
-    int sc = std::clamp(cfg_.render_scale, 0, kMaxRenderScale);
-#ifdef _WIN32
-    if (sc == 0) sc = 1;
-#endif
-    r.push_back(choice("scale", "RENDER SCALE", kScales[sc], scale_note,
-                       "Internal resolution the 3D is drawn at. Higher is sharper and needs a faster GPU; it also "
-                       "supersamples (the anti-aliasing of this renderer). AUTO matches the display's pixel height. "
-                       "7X and 8X require a compatible Vulkan GPU."));
-    r.push_back(choice("aspect", "ASPECT RATIO", kAspectLabels[index_of(kAspects, 6, cfg_.aspect)], "NEXT LAUNCH",
-                       "Match Display adjusts the camera and HUD to the window or fullscreen display. "
-                       "Movies retain their original 4:3 composition."));
+    if (pending_width_ <= 0 || pending_height_ <= 0) {
+        pending_width_ = cfg_.width;
+        pending_height_ = cfg_.height;
+    }
+    const bool res_pending = (pending_width_ != cfg_.width || pending_height_ != cfg_.height);
+    const std::string res_label = std::to_string(pending_width_) + " x " + std::to_string(pending_height_);
+    r.push_back(choice("resolution", "RESOLUTION", res_label, "LIVE",
+                       "Display resolution. Use Left/Right to choose and Apply to switch immediately."));
+    Row apply_row = action("apply_resolution", "APPLY RESOLUTION", res_pending ? "[ APPLY ]" : "[ ACTIVE ]",
+                           "Applies the selected display resolution immediately.");
+    apply_row.enabled = res_pending;
+    r.push_back(apply_row);
     r.push_back(toggle("fullscreen", "FULLSCREEN", cfg_.fullscreen, "LIVE", "Borderless window over the whole screen."));
-    r.push_back(toggle("vsync", "VSYNC", cfg_.vsync, vsync_note, "Waits for the display between frames: no tearing."));
+    r.push_back(toggle("vsync", "VSYNC", cfg_.vsync, "LIVE",
+                       "Sync presentation to display refresh rate. Off unlocks uncapped FPS."));
     r.push_back(choice("smooth", "SCREEN FILTERING", cfg_.smooth_display ? "SMOOTH (BILINEAR)" : "SHARP (NEAREST)", "LIVE",
                        "How the finished image is scaled to the window."));
     r.push_back(toggle("frameskip", "FRAME SKIPPING", cfg_.frame_skip, "LIVE",
-                       "When drawing falls behind, whole frames are skipped so the game keeps its native speed. "
-                       "There is no frame-rate cap option: the game runs at its native 60 Hz."));
+                       "When drawing falls behind, frames are skipped so simulation keeps native speed."));
     r.push_back(choice("detail", "DETAIL PRESET", upper(kDetails[index_of(kDetails, 3, cfg_.detail)]), "NEXT LAUNCH",
-                       "Optional car and scenery level-of-detail preset (docs/DETAIL_PRESETS.md)."));
+                       "Optional car and scenery level-of-detail preset."));
     r.push_back(toggle("fps", "SHOW FRAME RATE", cfg_.show_fps, "LIVE", "Frame counter in the top right corner."));
     if (host_.plume_look != PlumeLook::Unavailable) {
         r.push_back(choice("plume_look", "PLUME LOOK", host_.plume_look == PlumeLook::Modern ? "MODERN" : "CLASSIC",
@@ -797,10 +802,22 @@ void Menu::rows_graphics(std::vector<Row> &r) {
 void Menu::rows_settings(std::vector<Row> &r) {
     r.push_back(header("AUDIO"));
     r.push_back(toggle("audio", "SOUND", cfg_.audio, "LIVE", "All game sound on or off."));
-    r.push_back(choice("volume", "MASTER VOLUME", percent(cfg_.volume), "LIVE",
-                       "Overall game and voice volume."));
-    r.push_back(choice("musicvolume", "MUSIC VOLUME", percent(cfg_.music_volume), "LIVE",
-                       "Turn down or mute your soundtrack independently of engines, effects and voice."));
+    auto vol_row = [&](const char *id, const char *label, int val, const char *help) {
+        r.push_back(choice(id, label, percent(val), "LIVE", help));
+        r.back().slider_fraction = std::clamp(val, 0, 100) / 100.0f;
+    };
+    vol_row("volume", "MASTER VOLUME", cfg_.volume,
+            "Overall game and voice volume.");
+    vol_row("menumusicvolume", "MENU MUSIC", cfg_.menu_music_volume,
+            "Music in menus, hubs, and garages. Off (0%) by default; independent of Race Music.");
+    vol_row("musicvolume", "RACE MUSIC", cfg_.music_volume,
+            "In-race and custom soundtrack volume (independent of Menu Music, engines, SFX, and announcer).");
+    vol_row("enginevolume", "ENGINE SOUNDS", cfg_.engine_volume,
+            "Vehicle engine audio volume (independent of SFX, announcer, and music).");
+    vol_row("sfxvolume", "SOUND EFFECTS", cfg_.sfx_volume,
+            "Collisions, tires, explosions, crowd, and UI effects volume.");
+    vol_row("announcervolume", "ANNOUNCER", cfg_.announcer_volume,
+            "Race announcer and speech volume (independent of engines, SFX, and music).");
     incoming_voice_rows(r, cfg_);
     r.push_back(header("FRONT END & BOOT"));
     r.push_back(toggle("unified_fe", "UNIFIED PLAY HUB", cfg_.unified_frontend, "LIVE",
@@ -829,6 +846,16 @@ void Menu::rows_settings(std::vector<Row> &r) {
     r.push_back(nick);
     r.push_back(choice("snapshot_buffer", "REMOTE CAR SMOOTHING", std::to_string(cfg_.snapshot_buffer_ms) + " ms", "LIVE",
                        "Longer buffering smooths uneven packet arrivals. Shorter buffering shows recent movement sooner."));
+    r.push_back(header("DIAGNOSTICS"));
+    r.push_back(toggle("verbose_logging", "VERBOSE LOGGING", cfg_.verbose_logging, "LIVE",
+                       "Records detailed runtime diagnostics (frame pacing, rendering, audio, I/O) to the session log. "
+                       "Can also be enabled with --verbose or EOD_VERBOSE=1."));
+    r.push_back(info("log_path", "SESSION LOG",
+                     host_.log_path.empty() ? "AUTO (APP SUPPORT / LOGS)" : host_.log_path,
+                     "Persistent session logs are written automatically on every launch with automatic rotation."));
+    r.push_back(info("crash_dir", "CRASH DUMPS",
+                     host_.crash_dir.empty() ? "AUTO (APP SUPPORT / CRASHES)" : host_.crash_dir,
+                     "Crash dumps (.dmp on Windows) and crash reports (.txt) are saved here automatically on a crash."));
 }
 
 void Menu::rows_inputs(std::vector<Row> &r) {
@@ -1584,8 +1611,9 @@ void Menu::reset_tab(Tab t) {
     const Config d;
     switch (t) {
     case Tab::Graphics:
-        cfg_.render_scale = d.render_scale; cfg_.aspect = d.aspect; cfg_.fullscreen = d.fullscreen; cfg_.vsync = d.vsync;
+        cfg_.render_scale = 0; cfg_.aspect = "display"; cfg_.fullscreen = d.fullscreen; cfg_.vsync = d.vsync;
         cfg_.smooth_display = d.smooth_display; cfg_.frame_skip = d.frame_skip; cfg_.detail = d.detail; cfg_.show_fps = d.show_fps;
+        pending_width_ = cfg_.width; pending_height_ = cfg_.height;
         if (host_.legacy_modern_available && host_.plume_look == PlumeLook::Unavailable) {
             cfg_.modern_shadows = d.modern_shadows; cfg_.modern_soft_shadows = d.modern_soft_shadows;
             cfg_.modern_reflections = d.modern_reflections; cfg_.modern_ao = d.modern_ao; cfg_.modern_bloom = d.modern_bloom;
@@ -1594,12 +1622,16 @@ void Menu::reset_tab(Tab t) {
         }
         break;
     case Tab::Settings:
-        cfg_.audio = d.audio; cfg_.volume = d.volume; cfg_.music_volume = d.music_volume; cfg_.voice_volume = d.voice_volume; cfg_.lower_game_during_voice = d.lower_game_during_voice; cfg_.pause_in_menu = d.pause_in_menu; cfg_.unlock_all = d.unlock_all;
+        cfg_.audio = d.audio; cfg_.volume = d.volume; cfg_.menu_music_volume = d.menu_music_volume;
+        cfg_.music_volume = d.music_volume; cfg_.engine_volume = d.engine_volume;
+        cfg_.sfx_volume = d.sfx_volume; cfg_.announcer_volume = d.announcer_volume;
+        cfg_.voice_volume = d.voice_volume; cfg_.lower_game_during_voice = d.lower_game_during_voice; cfg_.pause_in_menu = d.pause_in_menu; cfg_.unlock_all = d.unlock_all;
         cfg_.career_cheats = d.career_cheats; cfg_.battle_bots = d.battle_bots; cfg_.sp_battle_mode = d.sp_battle_mode;
         cfg_.manual_recovery = d.manual_recovery; cfg_.car_durability = d.car_durability; cfg_.cheat_turbo = d.cheat_turbo;
         cfg_.cheat_chickens = d.cheat_chickens; cfg_.cheat_invincible = d.cheat_invincible;
         cfg_.turbo_scale = d.turbo_scale; cfg_.chicken_reload = d.chicken_reload;
         cfg_.chicken_force_scale = d.chicken_force_scale; cfg_.chicken_radius_scale = d.chicken_radius_scale;
+        cfg_.verbose_logging = d.verbose_logging;
         break;
     case Tab::Inputs:
         for (int i = 0; i < KEY_COUNT; i++) cfg_.keys[i] = d.keys[i];
@@ -1646,16 +1678,24 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     // cheat tuning moves in quarter steps, the same units a lobby shares
     auto stepq = [&](float &v, float lo, float hi) { v = std::clamp(std::round(v * 4.0f + (dir >= 0 ? 1 : -1)) / 4.0f, lo, hi); };
     auto cycle = [&](const char *const *list, int n, std::string &v) { v = list[(index_of(list, n, v) + dir + n) % n]; };
-    if (id == "scale") {
-#ifdef _WIN32
-        cfg_.render_scale = std::clamp(cfg_.render_scale + dir, 1, kMaxRenderScale);
-#else
-        const int count = kMaxRenderScale + 1;
-        cfg_.render_scale = (cfg_.render_scale + dir + count) % count;
-#endif
-    } else if (id == "aspect") cycle(kAspects, 6, cfg_.aspect);
-    else if (id == "fullscreen") { cfg_.fullscreen = !cfg_.fullscreen; fx.fullscreen = true; }
-    else if (id == "vsync") cfg_.vsync = !cfg_.vsync;
+    if (id == "resolution") {
+        const auto modes = available_resolutions();
+        if (!modes.empty()) {
+            const std::pair<int, int> cur{pending_width_ > 0 ? pending_width_ : cfg_.width,
+                                          pending_height_ > 0 ? pending_height_ : cfg_.height};
+            int idx = 0;
+            for (size_t i = 0; i < modes.size(); ++i) {
+                if (modes[i] == cur) { idx = (int)i; break; }
+            }
+            const int n = (int)modes.size();
+            const int next = (idx + dir + n) % n;
+            pending_width_ = modes[next].first;
+            pending_height_ = modes[next].second;
+        }
+        fx.sound = Sound::Move;
+        return;
+    } else if (id == "fullscreen") { cfg_.fullscreen = !cfg_.fullscreen; fx.fullscreen = true; }
+    else if (id == "vsync") { cfg_.vsync = !cfg_.vsync; fx.vsync = true; fx.save = true; }
     else if (id == "smooth") cfg_.smooth_display = !cfg_.smooth_display;
     else if (id == "frameskip") cfg_.frame_skip = !cfg_.frame_skip;
     else if (id == "detail") cycle(kDetails, 3, cfg_.detail);
@@ -1679,12 +1719,17 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     else if (id == "audio") { cfg_.audio = !cfg_.audio; fx.audio = true; }
     else if (id == "voicevolume") step(cfg_.voice_volume, 0, 200, 5);
     else if (id == "voicefocus") cfg_.lower_game_during_voice = !cfg_.lower_game_during_voice;
+    else if (id == "menumusicvolume") { step(cfg_.menu_music_volume, 0, 100, 5); fx.audio = true; }
     else if (id == "musicvolume") { step(cfg_.music_volume, 0, 100, 5); fx.audio = true; }
+    else if (id == "enginevolume") { step(cfg_.engine_volume, 0, 100, 5); fx.audio = true; }
+    else if (id == "sfxvolume") { step(cfg_.sfx_volume, 0, 100, 5); fx.audio = true; }
+    else if (id == "announcervolume") { step(cfg_.announcer_volume, 0, 100, 5); fx.audio = true; }
     else if (id == "volume") { step(cfg_.volume, 0, 100, 5); fx.audio = true; }
     else if (id == "pause") cfg_.pause_in_menu = !cfg_.pause_in_menu;
     else if (id == "unified_fe") cfg_.unified_frontend = !cfg_.unified_frontend;
     else if (id == "fast_boot") cfg_.fast_boot = !cfg_.fast_boot;
     else if (id == "skip_memcard") cfg_.skip_memcard = !cfg_.skip_memcard;
+    else if (id == "verbose_logging") { cfg_.verbose_logging = !cfg_.verbose_logging; fx.verbose_logging = true; }
     else if (id == "play_session") {
         const int next = ((int)session_kind_ + (dir >= 0 ? 1 : 3)) % 4;
         session_kind_ = (game_frontend::SessionKind)next;
@@ -1825,6 +1870,23 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
 void Menu::activate(const Row &row, Effects &fx) {
     const std::string &id = row.id;
     if (!row.enabled) { fx.sound = Sound::Error; return; }
+    if (id == "resolution" || id == "apply_resolution") {
+        if (pending_width_ >= 320 && pending_height_ >= 240 &&
+            (pending_width_ != cfg_.width || pending_height_ != cfg_.height)) {
+            cfg_.width = pending_width_;
+            cfg_.height = pending_height_;
+            cfg_.aspect = "display";
+            cfg_.render_scale = 0;
+            cfg_.resolution_explicit = true;
+            dirty_ = true;
+            fx.resolution = true;
+            fx.save = true;
+            fx.sound = Sound::Select;
+        } else {
+            fx.sound = Sound::Move;
+        }
+        return;
+    }
     if (row.kind == RowKind::Toggle || row.kind == RowKind::Choice) { change(row, +1, fx); fx.sound = Sound::Select; return; }
     fx.sound = Sound::Select;
     if (id == "music") { music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; return; }
@@ -2149,9 +2211,22 @@ Effects Menu::update(const Input &in) {
     rows = rows_for(t);
     sel = std::clamp(sel, 0, (int)rows.size() - 1);
     const Row row = rows[sel];
-    if (row.enabled && row.id == "voicevolume" && in.slider_fraction >= 0) {
-        const int level = int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 40)) * 5;
-        if (cfg_.voice_volume != level) { cfg_.voice_volume = level; dirty_ = true; }
+    if (row.enabled && in.slider_fraction >= 0) {
+        if (row.id == "voicevolume") {
+            const int level = int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 40)) * 5;
+            if (cfg_.voice_volume != level) { cfg_.voice_volume = level; dirty_ = true; }
+        } else {
+            auto set_pct = [&](int &target) {
+                const int level = int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 20)) * 5;
+                if (target != level) { target = level; dirty_ = true; fx.audio = true; }
+            };
+            if (row.id == "volume") set_pct(cfg_.volume);
+            else if (row.id == "menumusicvolume") set_pct(cfg_.menu_music_volume);
+            else if (row.id == "musicvolume") set_pct(cfg_.music_volume);
+            else if (row.id == "enginevolume") set_pct(cfg_.engine_volume);
+            else if (row.id == "sfxvolume") set_pct(cfg_.sfx_volume);
+            else if (row.id == "announcervolume") set_pct(cfg_.announcer_volume);
+        }
     }
     if (in.dx && row.enabled && (row.kind == RowKind::Choice || row.kind == RowKind::Toggle)) change(row, in.dx, fx);
     if (in.accept && !(in.dx && row.slider_fraction >= 0)) activate(row, fx);
@@ -2167,7 +2242,10 @@ Effects Menu::update(const Input &in) {
         reset_tab(tab_);
         dirty_ = true;
         fx.sound = Sound::Select;
-        fx.audio = fx.keys = fx.input_layout = true;
+        fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
+        if (tab_ == Tab::Graphics) {
+            fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
+        }
         set_status(std::string(tab_name(tab_)) + " reset to defaults");
     }
     if (in.move && tab_ == Tab::Mods && !err && row.id.compare(0, 3, "mod") == 0) {

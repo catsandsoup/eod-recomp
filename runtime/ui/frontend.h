@@ -108,8 +108,11 @@ struct Effects {
     bool close = false;
     bool save = false;           // write eod.ini now (the menu also saves on close when dirty)
     bool fullscreen = false;     // apply cfg.fullscreen to the window
+    bool resolution = false;     // apply cfg.width x cfg.height live (zero restart)
+    bool vsync = false;          // apply cfg.vsync live (zero restart)
     bool toggle_plume_look = false;
     bool audio = false;          // volume / sound on-off changed
+    bool verbose_logging = false; // verbose logging toggled live
     bool keys = false;           // keyboard bindings changed
     bool input_layout = false;   // controller/keyboard layout, keyboard port, deadzones
     bool swap_ports = false;     // exchange P1 and P2 controllers
@@ -126,9 +129,12 @@ struct HostInfo {
     std::string version = "0.0.0";
     std::string device[4];          // "DualShock 4", "Keyboard", "None" (ports 0..3)
     std::string mods_root;          // where discover_mods looks
+    std::string log_path;           // active persistent session log file (or log dir)
+    std::string crash_dir;          // directory where automatic crash dumps are saved
     bool pause_supported = true;
     PlumeLook plume_look = PlumeLook::Unavailable;
     bool legacy_modern_available = false;
+    std::vector<std::pair<int, int>> resolutions;  // enumerated OS display modes (WxH, sorted)
 };
 
 class Menu {
@@ -262,11 +268,14 @@ private:
     void launch_career(bool classic_hub, bool new_career);
     void change(const Row &row, int dir, Effects &fx);
     void activate(const Row &row, Effects &fx);
+    std::vector<std::pair<int, int>> available_resolutions() const;
     void move_selection(int dy);
     void browse_into(const std::string &dir);
 
     Config &cfg_;
     HostInfo host_;
+    int pending_width_ = 0;
+    int pending_height_ = 0;
     std::shared_ptr<game_frontend::Network> net_;
     std::unique_ptr<game_frontend::Command> join_attempt_;
     enum class OnlineDialog { None, Connecting, Failure } online_dialog_ = OnlineDialog::None;

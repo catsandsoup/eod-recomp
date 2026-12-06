@@ -16,6 +16,7 @@
 #include <string>
 
 #include "../core/config.h"
+#include "../platform/keyboard_input.h"
 #include "../platform/platform.h"
 #include "../platform/pad_script.h"
 
@@ -81,7 +82,9 @@ std::string overlay_platform_device(int port, bool *xbox) {
     platform_get_controller(port, &s);
     if (xbox) *xbox = s.connected;  // XInput controllers
     if (s.connected) return "XInput controller";
-    return port == 0 ? "Keyboard" : "";
+    HostPadState p0;
+    if (port == 1) platform_get_controller(0, &p0);
+    return keyboard_input::port_uses_keyboard(port, s.connected, p0.connected) ? "Keyboard" : "";
 }
 
 void overlay_platform_apply() { build_key_map(); }

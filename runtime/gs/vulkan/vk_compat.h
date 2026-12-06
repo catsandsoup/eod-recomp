@@ -498,7 +498,7 @@ struct Context {
 #endif
     }
     uint64_t presentation_deadline() {
-        if (!displayTiming)
+        if (!displayTiming || !wantVsync)
             return 0;
 #ifdef __APPLE__
         if (schedulePresents)
@@ -1868,7 +1868,7 @@ inline bool Context::resize(bool checkChanges) {
     if (!size.width || !size.height) return false; // minimized surface, even if the window still has a size
     VkSwapchainCreateInfoKHR s{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     s.surface = surface;
-    s.minImageCount = std::max(2u, caps.minImageCount);
+    s.minImageCount = std::max(wantVsync ? 2u : 3u, caps.minImageCount);
     if (caps.maxImageCount)
         s.minImageCount = std::min(s.minImageCount, caps.maxImageCount);
     s.imageFormat = format.format;
@@ -1885,11 +1885,20 @@ inline bool Context::resize(bool checkChanges) {
         vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &count, nullptr);
         std::vector<VkPresentModeKHR> modes(count);
         vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &count, modes.data());
-        for (auto mode : modes)
-            if (mode == VK_PRESENT_MODE_IMMEDIATE_KHR || mode == VK_PRESENT_MODE_MAILBOX_KHR) {
+        for (auto mode : modes) {
+            if (mode == VK_PRESENT_MODE_IMMEDIATE_KHR) {
                 s.presentMode = mode;
                 break;
             }
+        }
+        if (s.presentMode == VK_PRESENT_MODE_FIFO_KHR) {
+            for (auto mode : modes) {
+                if (mode == VK_PRESENT_MODE_MAILBOX_KHR) {
+                    s.presentMode = mode;
+                    break;
+                }
+            }
+        }
     }
     s.clipped = VK_TRUE;
     // SUBOPTIMAL still permits presentation. Some compositors report it every
@@ -1951,18 +1960,21 @@ inline bool Context::resize(bool checkChanges) {
     return true;
 }
 inline Texture *Context::acquire(bool /*frameVsync*/) {
-    // gs.cpp may disable frame pacing transiently while catching up. A Vulkan
-    // present-mode change requires swapchain replacement and a queue drain:
-    // rebuilding on every late/on-time oscillation is more costly than the
-    // missed frame. Honor the user's launch VSync setting for this swapchain;
-    // frame skipping and the game's clock remain under the existing GS policy.
+    // Honor live VSync and resolution changes by recreating the swapchain on demand.
     int w, h;
     window_pixels(window, w, h);
     if (w <= 0 || h <= 0)
         return nullptr;
+    const bool desiredVsync = g_config.vsync;
+    const bool prevVsync = wantVsync;
+    const bool vsyncChanged = desiredVsync != prevVsync;
+    if (vsyncChanged) wantVsync = desiredVsync;
     const bool sizeChanged = w != windowWidthAtResize || h != windowHeightAtResize;
-    if (!swap || sizeChanged || swapStatus != VK_SUCCESS) {
-        if (!resize(swap && !sizeChanged && swapStatus == VK_SUBOPTIMAL_KHR)) return nullptr;
+    if (!swap || sizeChanged || vsyncChanged || swapStatus != VK_SUCCESS) {
+        if (!resize(swap && !sizeChanged && !vsyncChanged && swapStatus == VK_SUBOPTIMAL_KHR)) {
+            wantVsync = prevVsync;
+            return nullptr;
+        }
         swapStatus = VK_SUCCESS;
     }
     // Submit the offscreen scene before waiting for the drawable. Otherwise

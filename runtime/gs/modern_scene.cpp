@@ -59,7 +59,7 @@ bool live() {
     return g_config.modern_renderer;
 }
 #endif
-bool look_switch_available() { return native::look_available() || available(); }
+bool look_switch_available() { return false; }
 #ifndef EOD_R7_RELEASE
 void disable() {
     if (!g_failed.exchange(true)) fprintf(stderr, "[modern] renderer unavailable: original\n");
@@ -68,17 +68,11 @@ void disable() {
 #endif
 namespace {
 std::optional<RendererLook> toggle_look() {
-    if (native::look_available())
-        return native::toggle_look() ? RendererLook::Modern : RendererLook::Classic;
-#ifdef EOD_R7_RELEASE
+    // v1.1.3: F9 / L1+R1+R3 look switching disabled; stay locked on Native Plume Classic.
+    g_config.plume_modern = false;
+    g_config.remaster_engine = false;
+    g_config.modern_renderer = false;
     return std::nullopt;
-#else
-    if (!available()) return std::nullopt;
-    env_start();
-    const bool enabled = g_config.modern_renderer.toggle();
-    fprintf(stderr, "[modern] renderer: %s\n", enabled ? "modern" : "original");
-    return enabled ? RendererLook::Modern : RendererLook::Original;
-#endif
 }
 }  // namespace
 

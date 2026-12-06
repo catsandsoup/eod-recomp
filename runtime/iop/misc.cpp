@@ -3,6 +3,7 @@
 
 #include "../core/log.h"
 #include "../platform/pad_script.h"
+#include "../platform/platform.h"
 #include "iop.h"
 
 namespace {
@@ -13,10 +14,17 @@ uint32_t rd32(const uint8_t *p) {
 }
 void wr32(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
 
-bool g_tap_open;
+bool g_tap_opened;
 }  // namespace
 
-bool iop_port_has_multitap(unsigned port) { return port == 0 && g_tap_open; }
+bool iop_port_has_multitap(unsigned port) {
+    if (port != 0 || !g_tap_opened) return false;
+    if (pad_script_spec(2) || pad_script_spec(3) || pad_script_spec(4)) return true;
+    HostPadState p2{}, p3{};
+    platform_get_pad(2, &p2);
+    platform_get_pad(3, &p3);
+    return p2.connected || p3.connected;
+}
 
 void iop_misc_init() {
     // iopheap: sceSifAllocIopHeap / sceSifFreeIopHeap / sceSifLoadIopHeap
@@ -41,7 +49,7 @@ void iop_misc_init() {
 
     // Retail libmtap (EE 0x390D20–0x391178) sends 128-byte blocks, fno 1.
     // MTAPMAN.IRX's port open succeeds even if its subsequent connection query is false.
-    g_tap_open = false;
+    g_tap_opened = false;
     constexpr uint32_t open = 0x80000901, close = 0x80000902, connection = 0x80000903;
     constexpr uint32_t priority = 0x80000904, version = 0x80000905;
     auto mtap = [](const RpcCall &c, uint8_t *buf) -> uint32_t {
@@ -53,13 +61,16 @@ void iop_misc_init() {
         switch (c.sid) {
         case open:
             if (port == 0) {
-                g_tap_open = pad_script_spec(2) || pad_script_spec(3) || pad_script_spec(4);
-                LOG(LOG_PAD, "multitap port 0 %s", g_tap_open ? "connected (scripted)" : "absent");
+                g_tap_opened = true;
+                const bool scripted_tap = pad_script_spec(2) || pad_script_spec(3) || pad_script_spec(4);
+                const bool attached = iop_port_has_multitap(0);
+                LOG(LOG_PAD, "multitap port 0 %s",
+                    scripted_tap ? "connected (scripted)" : (attached ? "connected (3P/4P)" : "absent"));
             }
             result = port < 4;
             break;
         case close:
-            if (port == 0) g_tap_open = false;
+            if (port == 0) g_tap_opened = false;
             result = port < 4;
             break;
         case connection:

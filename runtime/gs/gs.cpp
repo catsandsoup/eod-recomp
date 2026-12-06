@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -30,6 +31,7 @@
 #endif
 
 #include "../core/config.h"
+#include "../core/frame_pacing.h"
 #include "../core/log.h"
 #include "../hw/hw.h"
 #include "../hw/offload.h"
@@ -60,6 +62,7 @@ bool g_native_scene_clear_active;
 // Game frames: the display buffer starts being drawn after other buffers
 // were (a flip, or a copy of the finished frame into a fixed display buffer).
 std::atomic<uint64_t> g_flips{0};
+std::atomic<bool> g_has_presented{false};
 // all game frames, drawn or skipped
 std::atomic<uint64_t> g_game_flips{0};
 // frame skipping: vblanks issued by the EE and composed by the GS thread
@@ -1745,6 +1748,8 @@ void gs_frame_end(uint64_t frame, int aspect) {
             // No vsync wait while the GS thread trails the EE.
             uint64_t lag = g_ee_vblanks.load() - frame;
             hw::present(g_config.vsync && lag < 2);
+            g_has_presented.store(true, std::memory_order_relaxed);
+            frame_pacing::global_pacer().note_present();
             editor_preview_capture(frame, platform_native_window() == nullptr, false);
         } else if (overlay_dirty) {
             // An overlay update uses the last game image. Keep it out of the
@@ -2399,8 +2404,29 @@ static void gs_worker() {
         {
             ProfScope prof(P_GS_IDLE);
             std::unique_lock<std::mutex> lk(g_q_mtx);
-            g_q_cv.wait(lk, [] { return g_gs_stop || !g_q.empty(); });
+            const bool uncapped = hw::g_on && !g_config.vsync &&
+                                  g_has_presented.load(std::memory_order_relaxed) &&
+                                  platform_native_window() != nullptr;
+            if (uncapped && g_q.empty() && !g_gs_stop) {
+                lk.unlock();
+                const uint64_t before = presentation::total_presents.load(std::memory_order_relaxed);
+                hw::redraw();
+                const uint64_t after = presentation::total_presents.load(std::memory_order_relaxed);
+                if (after > before) {
+                    frame_pacing::global_pacer().note_present();
+                } else {
+                    std::unique_lock<std::mutex> wlk(g_q_mtx);
+                    g_q_cv.wait_for(wlk, std::chrono::milliseconds(1), [] { return g_gs_stop || !g_q.empty(); });
+                }
+                continue;
+            }
+            g_q_cv.wait(lk, [] {
+                return g_gs_stop || !g_q.empty() ||
+                       (hw::g_on && !g_config.vsync && g_has_presented.load(std::memory_order_relaxed) &&
+                        platform_native_window() != nullptr);
+            });
             if (g_gs_stop && g_q.empty()) break;
+            if (g_q.empty()) continue;
             c = std::move(g_q.front());
             g_q.pop_front();
         }
@@ -2964,6 +2990,10 @@ void gs_editor_preview_software_frame(bool offscreen) {
 }
 
 uint64_t gs_drawn_frames() {
+    if (hw::g_on) {
+        const uint64_t presents = presentation::total_presents.load(std::memory_order_relaxed);
+        if (presents > 0) return presents;
+    }
 #ifdef EOD_R7_RELEASE
     return presentation::fresh_game_presents.load(std::memory_order_relaxed);
 #else
@@ -2998,6 +3028,13 @@ void gs_overlay_redraw() {
     } else {
         hw::redraw();
     }
+}
+
+void gs_notify_display_change() {
+    if (g_threaded) {
+        g_q_cv.notify_one();
+    }
+    gs_overlay_redraw();
 }
 
 void gs_menu_hold_frame(uint64_t n) {

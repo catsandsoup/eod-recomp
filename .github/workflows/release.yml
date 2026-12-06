@@ -172,7 +172,7 @@ jobs:
 
       - name: Configure & Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_PLUME=ON -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
           rm -f SLUS_209.10
           cmake --build build --parallel
 

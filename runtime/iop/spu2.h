@@ -30,3 +30,14 @@ void spu2_set_callbacks(void (*trans_done)(int channel), void (*irq)(int core));
 
 // Produces the audio due since the last call (wall clock driven).
 void spu2_update();
+
+// Audio mixing context & voice classification for granular volume controls.
+// in_race == false selects Menu Music volume (0% by default); true selects Race Music volume.
+void spu2_set_in_race(bool in_race);
+bool spu2_is_in_race();
+// Marks/clears a 16-byte-aligned SPU2 Sound RAM sample start address (ssa) as an engine sound.
+void spu2_mark_engine_ssa(uint32_t ssa, bool is_engine);
+bool spu2_is_engine_ssa(uint32_t ssa);
+// Marks/clears a 16-byte-aligned SPU2 Sound RAM sample start address (ssa) as menu music (e.g. song.sfx).
+void spu2_mark_menu_music_ssa(uint32_t ssa, bool is_menu_music);
+bool spu2_is_menu_music_ssa(uint32_t ssa);

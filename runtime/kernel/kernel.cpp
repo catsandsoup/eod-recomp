@@ -7,6 +7,7 @@
 // recompiled code (IRQ_CHECK), syscalls and the idle loop.
 #include "kernel.h"
 #include "vblank_input.h"
+#include "vblank_pacing.h"
 
 #include <atomic>
 #include <cstdlib>
@@ -355,16 +356,15 @@ void service_events(bool run_alarms) {
         if (timing_trace) {
             auto &s = eod_timing::state();
             s.vblank_debt_max = std::max(s.vblank_debt_max, now - g_next_vblank_us);
-            if (now > g_next_vblank_us + 13 * (uint64_t)kVblankPeriodUs) ++s.resyncs;
             if (g_next_vblank_us + (uint64_t)kVblankPeriodUs <= now) ++s.catchups;
         }
         g_vblank_count++;
         EOD_PLOT("kernel.vblank", g_vblank_count);
-        // Vblanks missed while the EE was busy are delivered back to back (the
-        // game counts them as time), up to a few frames; beyond that, resync.
-        g_next_vblank_us += (uint64_t)kVblankPeriodUs;
-        bool behind = g_next_vblank_us <= now;
-        if (now > g_next_vblank_us + 12 * (uint64_t)kVblankPeriodUs) g_next_vblank_us = now + (uint64_t)kVblankPeriodUs;
+        // Vblanks missed while the EE was busy are capped to kMaxVblankCatchupFrames
+        // (<= 2 consecutive frames); beyond that, resync immediately (BUG-004).
+        bool pre_resync = false;
+        bool behind = vblank_schedule_advance(now, (uint64_t)kVblankPeriodUs, g_next_vblank_us, &pre_resync);
+        if (timing_trace && pre_resync) ++eod_timing::state().resyncs;
         g_vblank_end_us = behind ? now : now + 1400;
         g_vblank_end_pending = true;
         static const bool input_timing = getenv("EOD_INPUT_TIMING") != nullptr;
@@ -375,6 +375,18 @@ void service_events(bool run_alarms) {
             game_patches_vblank();
             gs_begin = (input_timing || timing_trace) ? platform_time_us() : 0;
             gs_vblank();
+            // Optional test hook for automated BUG-004 synthetic stall verification.
+            static const uint64_t synth_stall_ms = [] {
+                const char *e = getenv("EOD_TEST_VBLANK_STALL_MS");
+                return (e && *e) ? (uint64_t)strtoull(e, nullptr, 10) : 0ull;
+            }();
+            static const uint64_t synth_stall_at = [] {
+                const char *e = getenv("EOD_TEST_VBLANK_STALL_AT");
+                return (e && *e) ? (uint64_t)strtoull(e, nullptr, 10) : 0ull;
+            }();
+            if (synth_stall_ms > 0 && synth_stall_at > 0 && g_vblank_count == synth_stall_at) {
+                platform_sleep_us(synth_stall_ms * 1000ull);
+            }
             gs_end = (input_timing || timing_trace) ? platform_time_us() : 0;
 #ifndef _WIN32
             input_begin = input_timing ? platform_time_us() : 0;
@@ -393,6 +405,11 @@ void service_events(bool run_alarms) {
         }
         input_end = input_timing ? platform_time_us() : 0;
 #endif
+        // Resync after gs_vblank() if presentation stalled for multiple frames (BUG-004).
+        const uint64_t after_gs = platform_time_us();
+        if (vblank_resync_after_stall(after_gs, (uint64_t)kVblankPeriodUs, g_next_vblank_us)) {
+            if (timing_trace) ++eod_timing::state().resyncs;
+        }
         if (timing_trace) {
             auto &s = eod_timing::state();
             s.gs_block_max = std::max(s.gs_block_max, gs_end - gs_begin);

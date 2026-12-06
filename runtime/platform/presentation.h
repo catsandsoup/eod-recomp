@@ -6,6 +6,7 @@
 #include <cstdint>
 namespace presentation {
 inline std::atomic<uint64_t> fresh_game_presents{0};
+inline std::atomic<uint64_t> total_presents{0};
 // The displayed aspect the game wants now: set by platform_set_aspect (from
 // src/game_patches.cpp, EE thread) on all platforms; -1 = the
 // launch setting.

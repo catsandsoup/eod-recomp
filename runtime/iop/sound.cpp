@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "../core/log.h"
+#include "../core/memory.h"
 #include "iop.h"
 #include "spu2.h"
 
@@ -198,7 +199,35 @@ void iop_sound_init() {
 
 void iop_stream_update();  // stream.cpp
 
+namespace {
+
+bool valid_ee_ptr(uint32_t addr, uint32_t size) {
+    return addr >= 0x00100000u && (addr & 3u) == 0 && ee_ptr(addr) != nullptr && ee_ptr(addr + size - 1) != nullptr;
+}
+
+// Track the retail menu music voice (Music::Play f_0023CE80 -> song.sfx).
+// Unlike RaceMusic (MGI_Streamer channel 1), menu music plays as a regular SPU2
+// SRAM voice whose active SoundVoice* is stored at 0x004966A8 (voice->backend->sample->ssa).
+void sync_menu_music_ssa() {
+    if (!g_ram) return;
+    const uint32_t voice = ee_r32(0x004966A8);
+    if (!valid_ee_ptr(voice, 16)) return;
+    const uint32_t backend = ee_r32(voice + 8);
+    if (!valid_ee_ptr(backend, 16)) return;
+    const uint32_t sample_ptr = ee_r32(backend + 12);
+    if (!valid_ee_ptr(sample_ptr, 44)) return;
+    const uint32_t ssa = ee_r32(sample_ptr + 40);
+    if (ssa) spu2_mark_menu_music_ssa(ssa, true);
+}
+
+}  // namespace
+
 void iop_sound_update() {
+    // 0x00437BB8: active race frame loop; 0x003CDA04: active Career Free Roam HomeDriver.
+    // Outside both, the game is in Boot/Title/Main Menu/Hub/Garage/Showroom (Menu Music).
+    const bool in_race = (g_ram != nullptr) && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
+    spu2_set_in_race(in_race);
+    sync_menu_music_ssa();
     iop_stream_update();
     spu2_update();
 }

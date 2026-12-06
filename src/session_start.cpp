@@ -989,7 +989,8 @@ extern "C" void f_002A1298(void) {
         if (ee_r32(kMode) != kActionMode) native(f_00123958);
         P = Plan{};
     }
-    if (P.armed && !P.net && (P.car_done || P.players_done || P.event_done)) {
+    if ((P.armed && !P.net && (P.mode_answered || P.car_done || P.players_done || P.event_done)) ||
+        (!P.armed && g_pending_offline.active)) {
         battle_events_end_blank_map();
         session_clear_pending_offline();
         P = Plan{};
@@ -1125,8 +1126,8 @@ extern "C" void f_00270C10(void) {
         if (P.armed && g_pending_offline.active) {
             if (!P.mode_answered) {
                 P.mode_answered = true;
-                ret_s32(P.req.humans > 1 ? 0 : 1); // 1 = Single, 0 = Multi (Head-to-Head)
-                log("offline: single/multi prompt answered %u", P.req.humans > 1 ? 0u : 1u);
+                ret_s32(P.req.humans > 1 ? 4 : 1); // 1 = Single, 4 = Multi (Head-to-Head; gen/rec_074.c:5467)
+                log("offline: single/multi prompt answered %u", P.req.humans > 1 ? 4u : 1u);
             } else {
                 ret_s32(-1);
             }
@@ -1385,11 +1386,20 @@ extern "C" void f_00120650(void) {
                 pos = (int)requested_pos;
         } else {
             const std::string canonical = canonical_contest_alias(wanted);
+            int battle_8 = -1, battle_4 = -1, first_battle = -1;
             for (uint32_t i = 0; i < count && i < 64; ++i) {
                 const uint32_t contest = ee_r32(tracker + kTrackerList + 4 * i);
                 const std::string name = guest_text(native(f_001252C0, {contest}), 40);
                 if (ieq(name, wanted)) { pos = (int)i; break; }
                 if (pos < 0 && ieq(canonical_contest_alias(name), canonical)) pos = (int)i;
+                if (ieq(name, "Battle (8 AI)")) battle_8 = (int)i;
+                else if (ieq(name, "Battle (4 AI)")) battle_4 = (int)i;
+                else if (ieq(name, "Battle") && first_battle < 0) first_battle = (int)i;
+            }
+            if (pos < 0 && (is_battle_request_name(wanted) || is_battle_request_name(canonical))) {
+                if (battle_8 >= 0) pos = battle_8;
+                else if (battle_4 >= 0) pos = battle_4;
+                else if (first_battle >= 0) pos = first_battle;
             }
         }
         if (pos >= 0) {

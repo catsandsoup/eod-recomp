@@ -51,14 +51,11 @@ struct Config {
 #endif
     int adapter = 0;                 // DXGI adapter index
     bool fullscreen = false;         // borderless window covering the monitor
-    int width = 1280, height = 960;  // window client size (windowed mode; SDL logical points on macOS)
+    int width = 1280, height = 960;  // window client size (auto-detected to native OS desktop on first launch)
+    bool resolution_explicit = false; // true when Width/Height was loaded from eod.ini
     bool vsync = true;
-    std::string aspect = "display";  // match the drawable | auto (game option) | 4:3 | 16:9 | 16:10 | stretch
-#ifdef __APPLE__
-    int render_scale = 0;  // 0 = auto (Vulkan: the scale nearest the window pixel height)
-#else
-    int render_scale = 2;            // internal resolution multiplier (d3d11 renderer)
-#endif
+    std::string aspect = "display";  // always derived automatically from active resolution (Width x Height)
+    int render_scale = 0;            // 0 = auto (derived from active resolution height)
     bool smooth_display = true;      // bilinear filtering when scaling the image to the window
     bool frame_skip = true;          // drop frames when drawing can't keep up (the game keeps its speed)
     bool show_fps = false;           // frame rate in a corner (d3d11 renderer)
@@ -82,10 +79,14 @@ struct Config {
     int modern_grade = 100;          // colour grade (saturation and contrast)
     // [Audio]
     bool audio = true;
-    int music_volume = 100;
-    int voice_volume = 100;  // incoming chat, 0–200 percent
+    int menu_music_volume = 0;   // music in menus, hubs, and garages (0 = OFF by default)
+    int music_volume = 100;      // in-race and custom soundtrack volume (0-100 percent)
+    int engine_volume = 100;     // vehicle engine audio (0-100 percent)
+    int sfx_volume = 100;        // collisions, tires, explosions, crowd, UI effects (0-100 percent)
+    int announcer_volume = 100;  // race announcer and speech (0-100 percent)
+    int voice_volume = 100;      // incoming chat, 0-200 percent
     bool lower_game_during_voice = true;
-    int volume = 100;  // percent
+    int volume = 100;            // master volume, percent
     // [Input] keyboard bindings: key names separated by commas (see key_code)
     std::string keys[KEY_COUNT];
     bool vibration = true;
@@ -110,6 +111,7 @@ struct Config {
     bool fast_boot = true;      // instant PC boot: skip intros, title screen, memcard & loading holds
     bool skip_intros = true;    // skip startup .PSS intro movies (Atari / Infogrames / Monster Games)
     bool skip_memcard = true;   // skip PS2 memory card boot hold/prompt delays (save still loads)
+    bool verbose_logging = false; // emit detailed runtime diagnostics to the session log
     // [Gameplay] each car's damage_scale (from its file; the game ignores it,
     // its menu durability ratings follow it) multiplies the damage it takes
     bool car_durability = false;

@@ -546,6 +546,14 @@ bool platform_pump() {
 }
 
 void platform_display_rect(int cw, int ch, int *x, int *y, int *w, int *h) {
+    if (cw <= 0 || ch <= 0) { *x = *y = *w = *h = 0; return; }
+    if (g_config.aspect == "display") {
+        // Active-resolution-derived viewport: 0px black bars on all edges (Hor+ projection matches cw:ch).
+        const int active = drawable_aspect(cw, ch);
+        const DisplayRect rect = display_rect(active, cw, ch);
+        *x = rect.x; *y = rect.y; *w = rect.width; *h = rect.height;
+        return;
+    }
     const DisplayRect rect=display_rect(presentation::current(g_cfg.aspect),cw,ch);
     *x=rect.x;*y=rect.y;*w=rect.width;*h=rect.height;
 }
@@ -826,6 +834,84 @@ void platform_set_fullscreen(bool on) {
     if (g_window) SDL_SetWindowFullscreen(g_window, on);
 }
 bool platform_fullscreen() { return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0; }
+
+static void ensure_sdl_video_for_display_query() {
+    if (SDL_WasInit(SDL_INIT_VIDEO)) return;
+    const char *h = getenv("EOD_HEADLESS");
+    if (g_headless || (h && h[0] == '1')) return;
+    SDL_InitSubSystem(SDL_INIT_VIDEO);
+}
+
+DisplayMode platform_native_resolution() {
+    ensure_sdl_video_for_display_query();
+    SDL_DisplayID disp = g_window ? SDL_GetDisplayForWindow(g_window) : SDL_GetPrimaryDisplay();
+    if (const SDL_DisplayMode *dm = disp ? SDL_GetDesktopDisplayMode(disp) : nullptr) {
+        const float scale = dm->pixel_density > 0.0f ? dm->pixel_density : 1.0f;
+        const int w = int(dm->w * scale + 0.5f);
+        const int h = int(dm->h * scale + 0.5f);
+        const int hz = dm->refresh_rate >= 1.0f ? int(dm->refresh_rate + 0.5f) : 60;
+        if (w >= 320 && h >= 240) return {w, h, hz};
+    }
+    return {1920, 1080, 60};
+}
+
+std::vector<DisplayMode> platform_list_resolutions() {
+    ensure_sdl_video_for_display_query();
+    std::vector<DisplayMode> out;
+    SDL_DisplayID disp = g_window ? SDL_GetDisplayForWindow(g_window) : SDL_GetPrimaryDisplay();
+    int count = 0;
+    SDL_DisplayMode **modes = disp ? SDL_GetFullscreenDisplayModes(disp, &count) : nullptr;
+    if (modes) {
+        for (int i = 0; i < count; ++i) {
+            if (!modes[i]) continue;
+            const float scale = modes[i]->pixel_density > 0.0f ? modes[i]->pixel_density : 1.0f;
+            const int w = int(modes[i]->w * scale + 0.5f);
+            const int h = int(modes[i]->h * scale + 0.5f);
+            const int hz = modes[i]->refresh_rate >= 1.0f ? int(modes[i]->refresh_rate + 0.5f) : 60;
+            if (w < 640 || h < 480) continue;
+            auto it = std::find_if(out.begin(), out.end(), [&](const DisplayMode &m) {
+                return m.width == w && m.height == h;
+            });
+            if (it == out.end()) out.push_back({w, h, hz});
+            else if (hz > it->refresh_hz) it->refresh_hz = hz;
+        }
+        SDL_free(modes);
+    }
+    const DisplayMode native = platform_native_resolution();
+    if (native.width >= 320 && native.height >= 240) {
+        auto it = std::find_if(out.begin(), out.end(), [&](const DisplayMode &m) {
+            return m.width == native.width && m.height == native.height;
+        });
+        if (it == out.end()) out.push_back(native);
+    }
+    std::sort(out.begin(), out.end(), [](const DisplayMode &a, const DisplayMode &b) {
+        return a.width != b.width ? a.width < b.width : a.height < b.height;
+    });
+    return out;
+}
+
+bool platform_set_resolution(int width, int height) {
+    if (width < 320 || height < 240 || width > 16384 || height > 16384) return false;
+    g_cfg.width = width;
+    g_cfg.height = height;
+    const bool is_fs = g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (!is_fs) {
+        g_cfg.aspect = drawable_aspect(width, height);
+        presentation::set_drawable_size(width, height);
+        presentation::swapchain_aspect.store(g_cfg.aspect, std::memory_order_relaxed);
+    }
+    if (g_window && !is_fs) {
+        const float d = SDL_GetWindowPixelDensity(g_window);
+        const int lw = d > 0.0f ? std::max(320, int(width / d + 0.5f)) : width;
+        const int lh = d > 0.0f ? std::max(240, int(height / d + 0.5f)) : height;
+        SDL_SetWindowSize(g_window, lw, lh);
+    }
+    return true;
+}
+
+void platform_set_vsync(bool on) {
+    if (g_renderer) SDL_SetRenderVSync(g_renderer, on ? 1 : 0);
+}
 
 // ------------------------------------------------------------------ audio
 bool platform_audio_open(int sample_rate) {

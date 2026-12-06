@@ -98,28 +98,58 @@ int main() {
     in.dy = -1; m.update(in); m.update(in);
     CHECK(m.selected() == (int)m.rows().size() - 1);
 
-    // < value > rows change the config, and mark dirty
-    m.select(find(m, "aspect"));
-    in = none(); in.dx = 1; m.update(in);
-    CHECK(cfg.aspect == "4:3");
-    m.update(in); m.update(in);
-    CHECK(cfg.aspect == "16:10");
-    CHECK(m.dirty());
+    // Phase 4A: Render Scale and Aspect Ratio rows are removed; Resolution + Apply + LIVE VSync replace them.
+    CHECK(find(m, "scale") < 0 && find(m, "aspect") < 0);
+    const int res_row = find(m, "resolution");
+    const int apply_row = find(m, "apply_resolution");
+    const int vsync_row = find(m, "vsync");
+    CHECK(res_row >= 0 && apply_row >= 0 && vsync_row >= 0);
+    CHECK(m.rows()[res_row].note == "LIVE" && m.rows()[vsync_row].note == "LIVE");
+    CHECK(!m.rows()[apply_row].enabled);
+    m.select(res_row);
+    const int orig_w = cfg.width, orig_h = cfg.height;
+    in = none(); in.dx = 1; fx = m.update(in);
+    CHECK(cfg.width == orig_w && cfg.height == orig_h && !fx.resolution); // staged, not applied yet
+    CHECK(m.rows()[apply_row].enabled);
+    in = none(); in.accept = true; fx = m.update(in);
+    CHECK((cfg.width != orig_w || cfg.height != orig_h) && fx.resolution && fx.save && m.dirty());
+    CHECK(!m.rows()[apply_row].enabled);
+    m.select(vsync_row);
+    in = none(); in.accept = true; fx = m.update(in);
+    CHECK(!cfg.vsync && fx.vsync && fx.save);
     m.select(find(m, "fullscreen"));
     in = none(); in.accept = true; fx = m.update(in);
     CHECK(cfg.fullscreen && fx.fullscreen);
     // Triangle resets the tab
     in = none(); in.reset = true; m.update(in);
-    CHECK(cfg.aspect == Config().aspect && !cfg.fullscreen);
+    CHECK(cfg.vsync == Config().vsync && !cfg.fullscreen && cfg.aspect == "display");
 
-    // settings: volume steps by 5 and clamps
+    // settings: volume steps by 5 and clamps; granular audio channels are independent
     m.set_tab(Tab::Settings);
     CHECK(m.rows()[m.selected()].kind != RowKind::Header || true);
+    CHECK(cfg.menu_music_volume == 0 && cfg.music_volume == 100 &&
+          cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
     m.select(find(m, "volume"));
     in = none(); in.dx = 1; fx = m.update(in);
     CHECK(cfg.volume == 100 && fx.audio);
     in.dx = -1; m.update(in);
     CHECK(cfg.volume == 95);
+    m.select(find(m, "menumusicvolume"));
+    CHECK(m.rows()[m.selected()].value == "0%" && m.rows()[m.selected()].slider_fraction == 0.0f);
+    in = none(); in.dx = -1; m.update(in);
+    CHECK(cfg.menu_music_volume == 0);
+    in.dx = 1; fx = m.update(in);
+    CHECK(cfg.menu_music_volume == 5 && fx.audio && cfg.music_volume == 100);
+    m.select(find(m, "enginevolume"));
+    in = none(); in.dx = -1; fx = m.update(in);
+    CHECK(cfg.engine_volume == 95 && fx.audio && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
+    m.select(find(m, "sfxvolume"));
+    in = none(); in.slider_fraction = 0.40f; fx = m.update(in);
+    CHECK(cfg.sfx_volume == 40 && fx.audio && cfg.engine_volume == 95 && cfg.announcer_volume == 100);
+    m.select(find(m, "announcervolume"));
+    in = none(); in.slider_fraction = 0.0f; fx = m.update(in);
+    CHECK(cfg.announcer_volume == 0 && fx.audio && cfg.engine_volume == 95 && cfg.sfx_volume == 40 && cfg.music_volume == 100);
+    in = none(); in.dx = -1;
     CHECK(cfg.voice_volume == 100 && cfg.lower_game_during_voice);
     m.select(find(m, "voicevolume"));
     for (int i = 0; i < 25; ++i) m.update(in);
@@ -193,10 +223,14 @@ int main() {
         CHECK(loaded.mods.empty() && config_load(ini, loaded));
         CHECK(loaded.mods == cfg.mods);
         CHECK(loaded.voice_volume == 200 && !loaded.lower_game_during_voice);
+        CHECK(loaded.menu_music_volume == 5 && loaded.music_volume == 100 &&
+              loaded.engine_volume == 95 && loaded.sfx_volume == 40 && loaded.announcer_volume == 0);
         std::ofstream(root / "old.ini") << "[Audio]\nMusicVolume=35\nVolume=70\n";
         Config old;
         CHECK(config_load((root / "old.ini").string(), old));
-        CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.music_volume == 35 && old.volume == 70);
+        CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.menu_music_volume == 0 &&
+              old.music_volume == 35 && old.engine_volume == 100 && old.sfx_volume == 100 &&
+              old.announcer_volume == 100 && old.volume == 70);
         Menu again(loaded);
         again.set_host(h);
         again.open();
@@ -274,6 +308,8 @@ int main() {
     CHECK(m.rows()[find(m, "voicevolume")].value == "195%");
     in = none(); in.reset = true; m.update(in);
     CHECK(cfg.voice_volume == 100 && cfg.lower_game_during_voice);
+    CHECK(cfg.menu_music_volume == 0 && cfg.music_volume == 100 &&
+          cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
     m.set_tab(Tab::Play);
     net->snap.custom_maps = {{"bridge.eodmap", "Woodly Bridge"}};
     m.select(find(m, "custom_map"));
@@ -809,6 +845,41 @@ int main() {
             const auto found_mods = discover_mods(tmp_mods.string());
             CHECK(found_mods.empty());
             fs::remove_all(tmp_mods, ec);
+        }
+    }
+
+    // Settings tab Diagnostics section: live Verbose Logging toggle + session log & crash dump paths
+    {
+        Config dcfg;
+        CHECK(!dcfg.verbose_logging);
+        Menu dm(dcfg);
+        HostInfo hi;
+        hi.log_path = "C:/Users/test/AppData/Local/TDEODRecomp/logs/eod_test.log";
+        hi.crash_dir = "C:/Users/test/AppData/Local/TDEODRecomp/crashes";
+        dm.set_host(hi);
+        dm.set_tab(Tab::Settings);
+        dm.open();
+        const int v_idx = find(dm, "verbose_logging");
+        const int l_idx = find(dm, "log_path");
+        const int c_idx = find(dm, "crash_dir");
+        CHECK(v_idx >= 0 && l_idx >= 0 && c_idx >= 0);
+        if (v_idx >= 0 && l_idx >= 0 && c_idx >= 0) {
+            CHECK(dm.rows()[v_idx].value == "OFF");
+            CHECK(dm.rows()[l_idx].value == hi.log_path);
+            CHECK(dm.rows()[c_idx].value == hi.crash_dir);
+            dm.select(v_idx);
+            Input toggle_in = none();
+            toggle_in.accept = true;
+            Effects vfx = dm.update(toggle_in);
+            CHECK(dcfg.verbose_logging == true);
+            CHECK(vfx.verbose_logging == true);
+            CHECK(dm.rows()[v_idx].value == "ON");
+            // Reset Settings tab turns verbose_logging back to default (OFF) and fires fx.verbose_logging
+            Input reset_in = none();
+            reset_in.reset = true;
+            Effects rfx = dm.update(reset_in);
+            CHECK(dcfg.verbose_logging == false);
+            CHECK(rfx.verbose_logging == true);
         }
     }
 

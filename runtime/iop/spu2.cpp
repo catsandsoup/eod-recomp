@@ -12,6 +12,8 @@
 #include "music_core.h"
 
 #include <algorithm>
+#include <atomic>
+#include <bitset>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +33,32 @@ constexpr uint32_t kRamSize = 2 * 1024 * 1024;
 constexpr int kRate = 48000;
 
 uint8_t g_sram[kRamSize];
+std::atomic<bool> g_in_race{false};
+std::bitset<kRamSize / 16> g_engine_ssa;
+std::bitset<kRamSize / 16> g_menu_music_ssa;
+
+void clear_ssa_range(std::bitset<kRamSize / 16> &bits, uint32_t addr, uint32_t bytes) {
+    if (!bytes) return;
+    if (bytes >= kRamSize) {
+        bits.reset();
+        return;
+    }
+    addr &= kRamSize - 1;
+    auto clear_span = [&](uint32_t lo, uint32_t hi) {
+        for (uint32_t b = lo & ~15u; b < hi; b += 16) bits.reset(b >> 4);
+    };
+    if (bytes <= kRamSize - addr) {
+        clear_span(addr, addr + bytes);
+    } else {
+        clear_span(addr, kRamSize);
+        clear_span(0, bytes - (kRamSize - addr));
+    }
+}
+
+void clear_ssa_marks(uint32_t addr, uint32_t bytes) {
+    clear_ssa_range(g_engine_ssa, addr, bytes);
+    clear_ssa_range(g_menu_music_ssa, addr, bytes);
+}
 
 struct Envelope {
     int32_t level = 0;
@@ -267,6 +295,12 @@ void adma_sample(Core &c, int ch, int &l, int &r) {
 
 void mix(int16_t *out, int frames) {
     custom_music::host_begin_block();  // publishes a custom song the loader thread finished
+    const int eff_menu_music_vol = std::clamp(g_config.menu_music_volume, 0, 100);
+    const int eff_music_vol = std::clamp(
+        g_in_race.load(std::memory_order_relaxed) ? g_config.music_volume : g_config.menu_music_volume, 0, 100);
+    const int eff_engine_vol = std::clamp(g_config.engine_volume, 0, 100);
+    const int eff_sfx_vol = std::clamp(g_config.sfx_volume, 0, 100);
+    const int eff_announcer_vol = std::clamp(g_config.announcer_volume, 0, 100);
     for (int n = 0; n < frames; n++) {
         int64_t out_l = 0, out_r = 0;
         for (int ci = 0; ci < 2; ci++) {
@@ -275,19 +309,39 @@ void mix(int16_t *out, int frames) {
             for (int i = 0; i < 24; i++) {
                 Voice &v = c.v[i];
                 if (v.phase == OFF) continue;
-                const bool stock_music = ci == 0 && i < 2 && music_blocks::contains(v.cur);
+                const bool is_stream_voice = (ci == 0 && i < 2);
+                // Stream channel 1 (core 0 voice 1, ring 0x1F4000..0x1FC000) is exclusively the game's
+                // music channel; music_blocks also tracks any song blocks tagged on either stream voice.
+                const bool stock_music =
+                    is_stream_voice &&
+                    (music_blocks::contains(v.cur) || (i == 1 && v.cur >= 0x1F4000u && v.cur < 0x1FC000u));
                 int s = voice_sample(c, ci, i);
                 update_envelope(v);
                 // A custom song bound to a stream voice (core 0 voice 0/1, stream.cpp): its host
                 // PCM replaces the voice's ADPCM samples; envelope, volumes and the master path
                 // stay the game's, so music volume, spotter ducking and stop/start still apply.
                 int hl, hr;
-                if (ci == 0 && i < 2 && custom_music::host_frame(i, hl, hr)) {
-                    music::host_voice_mix(hl * g_config.music_volume / 100, hr * g_config.music_volume / 100, v.env.level, vol_value(v.voll, v.fixed_l), vol_value(v.volr, v.fixed_r),
-                                          (c.vmixl & (1u << i)) != 0, (c.vmixr & (1u << i)) != 0, dl, dr);
+                if (is_stream_voice && custom_music::host_frame(i, hl, hr)) {
+                    const int ml = eff_music_vol == 0 ? 0 : (hl * eff_music_vol / 100);
+                    const int mr = eff_music_vol == 0 ? 0 : (hr * eff_music_vol / 100);
+                    music::host_voice_mix(ml, mr, v.env.level, vol_value(v.voll, v.fixed_l),
+                                          vol_value(v.volr, v.fixed_r), (c.vmixl & (1u << i)) != 0,
+                                          (c.vmixr & (1u << i)) != 0, dl, dr);
                     continue;
                 }
-                if (stock_music && g_config.music_volume != 100) s = s * g_config.music_volume / 100;
+                const uint32_t ssa_idx = (v.ssa & (kRamSize - 1)) >> 4;
+                int cat_vol = eff_sfx_vol;
+                if (g_menu_music_ssa.test(ssa_idx)) {
+                    cat_vol = eff_menu_music_vol;
+                } else if (stock_music) {
+                    cat_vol = eff_music_vol;
+                } else if (is_stream_voice) {
+                    cat_vol = eff_announcer_vol;
+                } else if (g_engine_ssa.test(ssa_idx)) {
+                    cat_vol = eff_engine_vol;
+                }
+                if (cat_vol == 0) s = 0;
+                else if (cat_vol != 100) s = s * cat_vol / 100;
                 s = (s * v.env.level) >> 15;
                 int vl = vol_value(v.voll, v.fixed_l), vr = vol_value(v.volr, v.fixed_r);
                 if (c.vmixl & (1u << i)) dl += (s * vl) >> 15;
@@ -348,6 +402,9 @@ bool g_audio_open;
 void spu2_init() {
     memset(g_sram, 0, sizeof g_sram);
     music_blocks::reset();
+    g_in_race.store(false, std::memory_order_relaxed);
+    g_engine_ssa.reset();
+    g_menu_music_ssa.reset();
     for (Core &c : g_core) c = Core();
     // The game never sets the SPU2 master volume itself outside its SDK sound init
     // (0x33C060: MVOL 0x3FFF on both cores), and that init only runs inside MoviePlay
@@ -505,6 +562,7 @@ uint16_t spu2_get_core_attr(uint16_t entry) { return g_core[entry & 1].attr[(ent
 
 void spu2_sram_write(uint32_t spu_addr, const uint8_t *src, uint32_t size) {
     music_blocks::clear(spu_addr, size);
+    clear_ssa_marks(spu_addr, size);
     for (uint32_t i = 0; i < size; i++) g_sram[(spu_addr + i) & (kRamSize - 1)] = src[i];
 }
 
@@ -516,6 +574,7 @@ int spu2_voice_trans(int channel, int mode, uint32_t iop_addr, uint32_t spu_addr
         memcpy(g_iop_ram + iop_addr, g_sram + spu_addr, size);
     else {
         music_blocks::clear(spu_addr, size);
+        clear_ssa_marks(spu_addr, size);
         memcpy(g_sram + spu_addr, g_iop_ram + iop_addr, size);
     }
     LOG(LOG_SND, "spu2: voice transfer ch%d %s iop %06x spu %06x size %x", channel, (mode & 1) ? "read" : "write",
@@ -565,6 +624,34 @@ uint32_t spu2_block_trans_status(int channel) {
     if (!t.active) return 0;
     uint32_t half = t.pos >= t.size / 8 ? 1 : 0;
     return (half << 24) | ((t.base + t.pos / 256 * 1024) & 0xFFFFFF);
+}
+
+void spu2_set_in_race(bool in_race) {
+    g_in_race.store(in_race, std::memory_order_relaxed);
+}
+
+bool spu2_is_in_race() {
+    return g_in_race.load(std::memory_order_relaxed);
+}
+
+void spu2_mark_engine_ssa(uint32_t ssa, bool is_engine) {
+    const uint32_t idx = (ssa & (kRamSize - 1)) >> 4;
+    if (is_engine) g_engine_ssa.set(idx);
+    else g_engine_ssa.reset(idx);
+}
+
+bool spu2_is_engine_ssa(uint32_t ssa) {
+    return g_engine_ssa.test((ssa & (kRamSize - 1)) >> 4);
+}
+
+void spu2_mark_menu_music_ssa(uint32_t ssa, bool is_menu_music) {
+    const uint32_t idx = (ssa & (kRamSize - 1)) >> 4;
+    if (is_menu_music) g_menu_music_ssa.set(idx);
+    else g_menu_music_ssa.reset(idx);
+}
+
+bool spu2_is_menu_music_ssa(uint32_t ssa) {
+    return g_menu_music_ssa.test((ssa & (kRamSize - 1)) >> 4);
 }
 
 void spu2_update() {

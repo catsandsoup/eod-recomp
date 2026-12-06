@@ -18,6 +18,13 @@ inline bool reserved(int k) {
     return k == 'W' || k == 'A' || k == 'S' || k == 'D' || k == 0x0d || k == 0x1b || k == 0x20 ||
            (k >= 0x25 && k <= 0x28);
 }
+// Controller-first keyboard ownership (matches SDL3): keyboard owns port 0 (P1) when no
+// controller is on port 0, and moves to port 1 (P2) when a controller is on port 0 and
+// port 1 has no controller (enabling 1-pad + keyboard 2-player split-screen).
+inline bool port_uses_keyboard(int port, bool port_controller_connected, bool port0_controller_connected) {
+    return (port == 0 && !port_controller_connected) ||
+           (port == 1 && !port_controller_connected && port0_controller_connected);
+}
 class Mapper {
     Keys previous_{}, blocked_{};
     Context previous_context_ = Context::Menu;

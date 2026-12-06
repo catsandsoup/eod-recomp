@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <cstring>
@@ -444,9 +445,16 @@ void platform_get_pad(int port, HostPadState *out) {
         }
         return;
     }
-    const keyboard_input::Context ctx = win32_keyboard_context();
-    if (port == 0) {
-        // keyboard (always available on port 0)
+    HostPadState c;
+    platform_get_controller(port, &c);
+    // Match SDL3 controller-first ownership: Keyboard is P1 when no XInput controller is on
+    // port 0, and automatically moves to P2 when XInput 0 is connected (enabling 1-pad + keyboard
+    // 2-player split-screen without hitting the PS2 "2 controllers required" modal).
+    HostPadState c0;
+    if (port == 1) platform_get_controller(0, &c0);
+    const bool use_keyboard = keyboard_input::port_uses_keyboard(port, c.connected, c0.connected);
+    if (use_keyboard) {
+        const keyboard_input::Context ctx = win32_keyboard_context();
         keyboard_input::Keys snap{};
         for (int vk = 1; vk < 256; ++vk) snap[vk] = key(vk);
         const bool racing_layout = true;
@@ -464,8 +472,6 @@ void platform_get_pad(int port, HostPadState *out) {
             if (snap['V']) out->buttons |= PAD_SELECT;
         }
     }
-    HostPadState c;
-    platform_get_controller(port, &c);
     if (c.connected) {
         out->connected = true;
         out->buttons |= c.buttons;
@@ -479,8 +485,9 @@ void platform_get_pad(int port, HostPadState *out) {
     }
     // the in-game menu has the input
     if (overlay_captures_input()) {
+        const bool was_connected = out->connected;
         *out = HostPadState();
-        out->connected = true;
+        out->connected = was_connected;
     }
     // EOD_PAD_SCRIPT / EOD_PAD_SCRIPT1 (automated testing) replace the port's input, sticks and
     // pressures included (as on SDL3), so 2-player split screen can be driven by two scripts
@@ -571,9 +578,92 @@ void platform_get_controller(int port, HostPadState *out) {
 void platform_set_aspect(int aspect) { presentation::requested.store(aspect, std::memory_order_relaxed); }
 
 void platform_display_rect(int cw, int ch, int *x, int *y, int *w, int *h) {
+    if (cw <= 0 || ch <= 0) { *x = *y = *w = *h = 0; return; }
+    if (g_config.aspect == "display") {
+        // Active-resolution-derived viewport: 0px black bars on all edges (Hor+ projection matches cw:ch).
+        const int active = drawable_aspect(cw, ch);
+        const auto rect = display_rect(active, cw, ch);
+        *x = rect.x; *y = rect.y; *w = rect.width; *h = rect.height;
+        return;
+    }
     const int requested = presentation::requested.load(std::memory_order_relaxed);
     const auto rect = display_rect(presentation::current(requested < 0 ? g_cfg.aspect : requested), cw, ch);
     *x=rect.x; *y=rect.y; *w=rect.width; *h=rect.height;
+}
+
+DisplayMode platform_native_resolution() {
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) && dm.dmPelsWidth >= 320 && dm.dmPelsHeight >= 240) {
+        return {static_cast<int>(dm.dmPelsWidth), static_cast<int>(dm.dmPelsHeight),
+                static_cast<int>(dm.dmDisplayFrequency)};
+    }
+    const int w = GetSystemMetrics(SM_CXSCREEN);
+    const int h = GetSystemMetrics(SM_CYSCREEN);
+    if (w >= 320 && h >= 240) return {w, h, 60};
+    return {1920, 1080, 60};
+}
+
+std::vector<DisplayMode> platform_list_resolutions() {
+    std::vector<DisplayMode> modes;
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &dm); ++i) {
+        const int w = static_cast<int>(dm.dmPelsWidth);
+        const int h = static_cast<int>(dm.dmPelsHeight);
+        const int hz = static_cast<int>(dm.dmDisplayFrequency);
+        if (w < 640 || h < 480) continue;
+        auto it = std::find_if(modes.begin(), modes.end(), [&](const DisplayMode &m) {
+            return m.width == w && m.height == h;
+        });
+        if (it == modes.end()) {
+            modes.push_back({w, h, hz});
+        } else if (hz > it->refresh_hz) {
+            it->refresh_hz = hz;
+        }
+    }
+    const DisplayMode native = platform_native_resolution();
+    if (native.width >= 320 && native.height >= 240) {
+        auto it = std::find_if(modes.begin(), modes.end(), [&](const DisplayMode &m) {
+            return m.width == native.width && m.height == native.height;
+        });
+        if (it == modes.end()) modes.push_back(native);
+    }
+    std::sort(modes.begin(), modes.end(), [](const DisplayMode &a, const DisplayMode &b) {
+        return a.width != b.width ? a.width < b.width : a.height < b.height;
+    });
+    return modes;
+}
+
+bool platform_set_resolution(int width, int height) {
+    if (width < 320 || height < 240 || width > 16384 || height > 16384) return false;
+    g_cfg.width = width;
+    g_cfg.height = height;
+    if (!g_hwnd || !g_fullscreen) {
+        g_cfg.aspect = drawable_aspect(width, height);
+        presentation::set_drawable_size(width, height);
+        presentation::swapchain_aspect.store(g_cfg.aspect, std::memory_order_relaxed);
+    }
+    if (g_hwnd) {
+        RECT r = {0, 0, width, height};
+        DWORD style = (DWORD)GetWindowLong(g_hwnd, GWL_STYLE);
+        if (!g_fullscreen) {
+            AdjustWindowRect(&r, style, FALSE);
+            SetWindowPos(g_hwnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+        } else {
+            // Preserve the new windowed size so exiting fullscreen applies it cleanly.
+            AdjustWindowRect(&r, style | WS_OVERLAPPEDWINDOW, FALSE);
+            g_prev_placement.length = sizeof(g_prev_placement);
+            g_prev_placement.rcNormalPosition.right = g_prev_placement.rcNormalPosition.left + (r.right - r.left);
+            g_prev_placement.rcNormalPosition.bottom = g_prev_placement.rcNormalPosition.top + (r.bottom - r.top);
+        }
+    }
+    return true;
+}
+
+void platform_set_vsync(bool /*on*/) {
+    // Hardware backends (Vulkan vk_compat.h / D3D11 Present) read live g_config.vsync directly.
 }
 
 void *platform_native_window() { return g_hwnd; }

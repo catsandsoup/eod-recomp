@@ -405,15 +405,25 @@ static bool scene_clear_inputs(uint32_t qwc, uint32_t caller, native::SceneClear
         return false;
     const bool depth_only = g_ee.r[21].ud[0] == 0;
     if (depth_only) {
-#ifndef EOD_R7_RELEASE
-        static const bool frontend_depth_clear = [] {
-            const char *v = std::getenv("EOD_NATIVE_FRONTEND_DEPTH_CLEAR");
-            return v && v[0] == '1';
-        }();
-        if (!frontend_depth_clear || !native::native_only()) return false;
-#endif
-        // 0x35BBAC -> 0x35B9F8 -> 0x365228. The helper at 0x361318
-        // tail-calls the aligned clear, so check the saved callers.
+        static const bool dc_trace = std::getenv("EOD_DEPTH_CLEAR_TRACE") != nullptr;
+        if (dc_trace) {
+            static unsigned logged = 0;
+            if (logged < 32) {
+                ++logged;
+                const uint32_t sp = g_ee.r[29].uw[0];
+                std::fprintf(stderr,
+                    "[depth-clear] caller=%08x qwc=%u sp=%08x sp+176=%08x sp+208=%08x sp+256=%08x "
+                    "x=%d y0=%d y1=%d zbuf=%08x native_only=%d\n",
+                    caller, qwc, sp, MEM_LW(sp + 176), MEM_LW(sp + 208), MEM_LW(sp + 256),
+                    g_ee.r[18].sw[0], g_ee.r[19].sw[0], g_ee.r[20].sw[0],
+                    (MEM_LW(0x4D8BD0) & 0x1ff) | ((MEM_LW(0x4D8BD4) & 0xf) << 24),
+                    native::native_only() ? 1 : 0);
+            }
+        }
+        // v1.1.3 (BUG-008): Accept aligned 20-strip depth_only clears from
+        // 0x35BBAC -> 0x35B9F8 -> 0x365228 (used by both the front-end and the
+        // in-race cockpit pass) so Native Plume Classic executes clearDepth cleanly
+        // under EOD_NATIVE_ONLY=1 instead of dropping them and rendering black windows.
         const uint32_t sp = g_ee.r[29].uw[0];
         if (MEM_LW(sp + 176) != 0x365228 || MEM_LW(sp + 208) != 0x35B9F8 ||
             MEM_LW(sp + 256) != 0x35BBAC)

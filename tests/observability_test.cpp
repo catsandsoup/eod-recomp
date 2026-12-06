@@ -1,0 +1,411 @@
+// observability_test.cpp - automated tests for Phase 0:
+//   0.1 Default persistent session logging, rotation, timestamps, thread safety, startup header
+//   0.2 Automatic crash dumps (.dmp on Windows + .txt report with backtrace & EE state) via real subprocess crashes
+//   0.3 Verbose mode persistence (eod.ini), env override (EOD_VERBOSE), and live runtime toggling
+#include "core/config.h"
+#include "core/crash_handler.h"
+#include "core/log.h"
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#else
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
+// Stub required by log.cpp::fatal() when linking without platform_*.cpp.
+void platform_fatal_message(const char *) {}
+
+namespace fs = std::filesystem;
+
+static int g_failures = 0;
+#define CHECK(cond)                                                                         \
+    do {                                                                                    \
+        if (!(cond)) {                                                                      \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+            ++g_failures;                                                                   \
+        }                                                                                   \
+    } while (0)
+
+static std::string read_all(const fs::path &p) {
+    std::ifstream in(p, std::ios::binary);
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+static void fake_ee_state_dump(FILE *out) {
+    std::fprintf(out, "  zero=0000000000000000 ra=0000000000123456 sp=0000000001ffff00\n");
+}
+
+static int run_crash_child(const std::string &mode, const std::string &crash_dir, const std::string &log_path) {
+    log_set_file(log_path.c_str());
+    log_init(nullptr);
+    log_write(LOG_CORE, "child process starting crash mode=%s", mode.c_str());
+
+    CrashHandlerConfig ccfg;
+    ccfg.crash_dir = crash_dir;
+    ccfg.log_path = log_path;
+    ccfg.app_version = "1.1.3-test";
+    ccfg.max_dumps = 10;
+    ccfg.ee_state_callback = fake_ee_state_dump;
+    crash_handler_init(ccfg);
+
+    if (mode == "seh") {
+        volatile int *p = nullptr;
+        *p = 0xDEADBEEF;
+        return 0;
+    }
+    if (mode == "abort") {
+        std::abort();
+    }
+    if (mode == "terminate") {
+        std::terminate();
+    }
+    return 0;
+}
+
+static int spawn_self(const char *exe, const char *flag, const std::string &crash_dir, const std::string &log_path) {
+#ifdef _WIN32
+    std::string cmd = "\"";
+    cmd += exe;
+    cmd += "\" ";
+    cmd += flag;
+    cmd += " \"";
+    cmd += crash_dir;
+    cmd += "\" \"";
+    cmd += log_path;
+    cmd += "\"";
+
+    std::wstring wcmd;
+    int len = MultiByteToWideChar(CP_UTF8, 0, cmd.c_str(), -1, nullptr, 0);
+    wcmd.resize((size_t)len);
+    MultiByteToWideChar(CP_UTF8, 0, cmd.c_str(), -1, wcmd.data(), len);
+
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, wcmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        return -1;
+    }
+    const DWORD wait_rc = WaitForSingleObject(pi.hProcess, 15000);
+    DWORD exit_code = 0;
+    if (wait_rc == WAIT_OBJECT_0) {
+        GetExitCodeProcess(pi.hProcess, &exit_code);
+    } else {
+        TerminateProcess(pi.hProcess, 99);
+        exit_code = 99;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)exit_code;
+#else
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        execl(exe, exe, flag, crash_dir.c_str(), log_path.c_str(), (char *)nullptr);
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) return -1;
+    if (WIFEXITED(status)) return WEXITSTATUS(status);
+    if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+    return -1;
+#endif
+}
+
+static std::vector<fs::path> list_ext(const fs::path &dir, const std::string &ext) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    for (const auto &e : fs::directory_iterator(dir, ec)) {
+        if (e.is_regular_file(ec) && e.path().extension().u8string() == ext) {
+            out.push_back(e.path());
+        }
+    }
+    return out;
+}
+
+static void test_persistent_logging_and_rotation(const fs::path &root) {
+    const fs::path log_dir = root / "logs";
+
+    // Edge case: empty path returns empty cleanly.
+    CHECK(log_open_session("", 3).empty());
+
+    // Open 5 sessions with max_files = 3 -> rotation keeps at most 3 logs.
+    std::string last_path;
+    for (int i = 0; i < 5; ++i) {
+        last_path = log_open_session(log_dir.u8string(), 3);
+        CHECK(!last_path.empty());
+        log_init(nullptr);
+        log_write(LOG_CORE, "session #%d started", i);
+        if (i < 4) log_close();
+    }
+    const auto logs = list_ext(log_dir, ".log");
+    CHECK(logs.size() == 3);
+    CHECK(log_file_path() == last_path);
+    CHECK(!log_dir_path().empty());
+
+    // Startup header with config, env, and mods.
+    Config cfg;
+    cfg.renderer = "vulkan";
+    cfg.width = 1920;
+    cfg.height = 1080;
+    cfg.mods.push_back({"TestModA", true});
+    cfg.mods.push_back({"TestModB", false});
+    log_write_startup_header(cfg, "1.1.3-test", "eod.exe", "eod.ini", "C:/disc", (root / "crashes").u8string().c_str());
+
+    // Thread-safe concurrent writes: 4 threads x 50 messages = 200 messages.
+    std::vector<std::thread> workers;
+    for (int t = 0; t < 4; ++t) {
+        workers.emplace_back([t] {
+            for (int k = 0; k < 50; ++k) {
+                log_write(LOG_CORE, "thread_msg t=%d k=%d", t, k);
+            }
+        });
+    }
+    for (auto &w : workers) w.join();
+
+    log_close();
+
+    const std::string content = read_all(fs::u8path(last_path));
+    CHECK(content.find("Test Drive: Eve of Destruction Recomp v1.1.3-test") != std::string::npos);
+    CHECK(content.find("Video: renderer=vulkan") != std::string::npos);
+    CHECK(content.find("1920x1080") != std::string::npos);
+    CHECK(content.find("Mods: TestModA=on, TestModB=off") != std::string::npos);
+    // Structured timestamp format check: [YYYY-MM-DD HH:MM:SS.mmm]
+    CHECK(content.find("[20") != std::string::npos);
+    CHECK(content.find("[core] session #4 started") != std::string::npos);
+
+    int found_thread_msgs = 0;
+    for (int t = 0; t < 4; ++t) {
+        for (int k = 0; k < 50; ++k) {
+            char needle[64];
+            std::snprintf(needle, sizeof needle, "thread_msg t=%d k=%d", t, k);
+            if (content.find(needle) != std::string::npos) ++found_thread_msgs;
+        }
+    }
+    CHECK(found_thread_msgs == 200);
+}
+
+static void test_verbose_mode(const fs::path &root) {
+    // 1. Persistence in eod.ini
+    const fs::path ini = root / "verbose_test.ini";
+    Config save_cfg;
+    save_cfg.verbose_logging = true;
+    CHECK(config_save(ini.u8string(), save_cfg));
+
+    Config loaded;
+    CHECK(config_load(ini.u8string(), loaded));
+    CHECK(loaded.verbose_logging == true);
+
+    save_cfg.verbose_logging = false;
+    CHECK(config_save(ini.u8string(), save_cfg));
+    Config loaded_off;
+    CHECK(config_load(ini.u8string(), loaded_off));
+    CHECK(loaded_off.verbose_logging == false);
+
+    // 2. Environment variable override EOD_VERBOSE=1 overrides VerboseLogging=0
+#ifdef _WIN32
+    _putenv_s("EOD_VERBOSE", "1");
+#else
+    setenv("EOD_VERBOSE", "1", 1);
+#endif
+    Config env_cfg;
+    CHECK(config_load(ini.u8string(), env_cfg));
+    CHECK(env_cfg.verbose_logging == true);
+#ifdef _WIN32
+    _putenv_s("EOD_VERBOSE", "");
+#else
+    unsetenv("EOD_VERBOSE");
+#endif
+
+    // 3. Live runtime toggle changes active verbosity and restores baseline on OFF
+    const fs::path vlog = root / "verbose_runtime.log";
+    log_set_file(vlog.u8string().c_str());
+    log_init(nullptr);
+    log_set_verbose(false);
+    CHECK(!log_is_verbose());
+    CHECK(!g_log_enabled[LOG_DIAG]);
+    CHECK(!g_log_enabled[LOG_GS]);
+
+    LOG_V("marker_before_verbose_off");
+    log_set_verbose(true);
+    CHECK(log_is_verbose());
+    CHECK(g_log_enabled[LOG_DIAG]);
+    CHECK(g_log_enabled[LOG_GS]);
+    LOG_V("marker_during_verbose_on");
+    log_frame(1);
+    log_frame(301);
+
+    log_set_verbose(false);
+    CHECK(!log_is_verbose());
+    CHECK(!g_log_enabled[LOG_DIAG]);
+    CHECK(!g_log_enabled[LOG_GS]);
+    LOG_V("marker_after_verbose_off");
+
+    log_close();
+
+    const std::string content = read_all(vlog);
+    CHECK(content.find("marker_before_verbose_off") == std::string::npos);
+    CHECK(content.find("verbose logging enabled") != std::string::npos);
+    CHECK(content.find("marker_during_verbose_on") != std::string::npos);
+    CHECK(content.find("frame=301") != std::string::npos);
+    CHECK(content.find("verbose logging disabled") != std::string::npos);
+    CHECK(content.find("marker_after_verbose_off") == std::string::npos);
+}
+
+static void test_crash_dump_mode(const char *exe, const fs::path &root, const char *mode_name,
+                                 const char *flag, const char *expected_text) {
+    const fs::path crash_dir = root / (std::string("crash_") + mode_name);
+    const fs::path log_path = root / (std::string("crash_") + mode_name + ".log");
+    fs::create_directories(crash_dir);
+
+    const int rc = spawn_self(exe, flag, crash_dir.u8string(), log_path.u8string());
+    CHECK(rc != 0);
+
+    const auto txts = list_ext(crash_dir, ".txt");
+    CHECK(txts.size() == 1);
+    if (!txts.empty()) {
+        const std::string report = read_all(txts[0]);
+        CHECK(report.find("Test Drive: Eve of Destruction Recomp Crash Report") != std::string::npos);
+        CHECK(report.find("1.1.3-test") != std::string::npos);
+        CHECK(report.find(expected_text) != std::string::npos);
+        CHECK(report.find("Native Stack Backtrace") != std::string::npos);
+        CHECK(report.find("EE CPU State") != std::string::npos);
+        CHECK(report.find("ra=0000000000123456") != std::string::npos);
+        CHECK(report.find(log_path.filename().u8string()) != std::string::npos);
+#ifdef _WIN32
+        CHECK(report.find("FaultAddress:  0x0000000000000000") == std::string::npos);
+#endif
+    }
+
+#ifdef _WIN32
+    const auto dmps = list_ext(crash_dir, ".dmp");
+    CHECK(dmps.size() == 1);
+    if (!dmps.empty()) {
+        std::error_code ec;
+        const auto sz = fs::file_size(dmps[0], ec);
+        CHECK(!ec && sz > 1024);
+        std::ifstream f(dmps[0], std::ios::binary);
+        char magic[4] = {};
+        f.read(magic, 4);
+        CHECK(std::memcmp(magic, "MDMP", 4) == 0);
+    }
+#endif
+}
+
+static void test_crash_rotation(const fs::path &root) {
+    const fs::path crash_dir = root / "crash_rotate";
+    fs::create_directories(crash_dir);
+    for (int i = 0; i < 5; ++i) {
+        char name[64];
+        std::snprintf(name, sizeof name, "crash_2026010%d_120000_100.txt", i + 1);
+        std::ofstream(crash_dir / name) << "old report " << i;
+        std::snprintf(name, sizeof name, "crash_2026010%d_120000_100.dmp", i + 1);
+        std::ofstream(crash_dir / name) << "old dump " << i;
+    }
+    CrashHandlerConfig ccfg;
+    ccfg.crash_dir = crash_dir.u8string();
+    ccfg.max_dumps = 2;
+    crash_handler_init(ccfg);
+    crash_handler_shutdown();
+
+    CHECK(list_ext(crash_dir, ".txt").size() == 2);
+    CHECK(list_ext(crash_dir, ".dmp").size() == 2);
+}
+
+static void test_unicode_and_invalid_utf8(const char *exe, const fs::path &root) {
+    // 1. Malformed UTF-8 must fail gracefully without throwing an uncaught exception.
+    const std::string bad_utf8 = "bad_\xFF\xFE_path";
+    CHECK(log_open_session(bad_utf8, 3).empty());
+    {
+        CrashHandlerConfig ccfg;
+        ccfg.crash_dir = bad_utf8;
+        ccfg.max_dumps = 2;
+        crash_handler_init(ccfg);
+        crash_handler_shutdown();
+    }
+
+    // 2. Non-ASCII Unicode path: "café_テスト" for both persistent logging and SEH crash dump.
+    const fs::path uni_root = root / fs::u8path("uni_caf\xC3\xA9_\xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88");
+    const fs::path uni_logs = uni_root / "logs";
+    const std::string lp = log_open_session(uni_logs.u8string(), 3);
+    CHECK(!lp.empty());
+    log_write(LOG_CORE, "unicode_log_marker");
+    log_close();
+    CHECK(read_all(fs::u8path(lp)).find("unicode_log_marker") != std::string::npos);
+
+#ifdef _WIN32
+    test_crash_dump_mode(exe, uni_root, "seh_unicode", "--trigger-seh-crash", "EXCEPTION_ACCESS_VIOLATION");
+#else
+    test_crash_dump_mode(exe, uni_root, "seh_unicode", "--trigger-seh-crash", "SIGSEGV");
+#endif
+}
+
+int main(int argc, char **argv) {
+    std::vector<std::string> utf8_args;
+#ifdef _WIN32
+    {
+        int wargc = 0;
+        if (LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc)) {
+            for (int i = 0; i < wargc; ++i) {
+                utf8_args.push_back(fs::path(wargv[i]).u8string());
+            }
+            LocalFree(wargv);
+        }
+    }
+#endif
+    if (utf8_args.empty()) {
+        for (int i = 0; i < argc; ++i) utf8_args.emplace_back(argv[i]);
+    }
+    if (utf8_args.size() == 4) {
+        if (utf8_args[1] == "--trigger-seh-crash")
+            return run_crash_child("seh", utf8_args[2], utf8_args[3]);
+        if (utf8_args[1] == "--trigger-abort-crash")
+            return run_crash_child("abort", utf8_args[2], utf8_args[3]);
+        if (utf8_args[1] == "--trigger-terminate-crash")
+            return run_crash_child("terminate", utf8_args[2], utf8_args[3]);
+    }
+
+    const fs::path root = fs::temp_directory_path() / "eod_observability_test";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root, ec);
+
+    test_persistent_logging_and_rotation(root);
+    test_verbose_mode(root);
+    test_crash_rotation(root);
+#ifdef _WIN32
+    test_crash_dump_mode(utf8_args[0].c_str(), root, "seh", "--trigger-seh-crash", "EXCEPTION_ACCESS_VIOLATION");
+#else
+    test_crash_dump_mode(utf8_args[0].c_str(), root, "seh", "--trigger-seh-crash", "SIGSEGV");
+#endif
+    test_crash_dump_mode(utf8_args[0].c_str(), root, "abort", "--trigger-abort-crash", "Fatal signal");
+    test_crash_dump_mode(utf8_args[0].c_str(), root, "terminate", "--trigger-terminate-crash", "std::terminate");
+    test_unicode_and_invalid_utf8(utf8_args[0].c_str(), root);
+
+    fs::remove_all(root, ec);
+
+    if (g_failures) {
+        std::fprintf(stderr, "observability_test: %d failure(s)\n", g_failures);
+        return 1;
+    }
+    std::printf("observability_test: all checks passed\n");
+    return 0;
+}

@@ -26,6 +26,7 @@
 #define NOMINMAX
 #endif
 #include "../../core/r7_audit.h"
+#include "../../platform/presentation.h"
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi.h>
@@ -1586,13 +1587,18 @@ bool start(bool with_window) {
         release(factory);
         return false;
     }
-    g_scale = std::max(1, std::min(kLegacyMaxRenderScale, g_config.render_scale));
+    g_scale = g_config.render_scale > 0
+                  ? std::max(1, std::min(kLegacyMaxRenderScale, g_config.render_scale))
+                  : 2;
     if (with_window) {
         g_hwnd = (HWND)platform_native_window();
         RECT rc;
         GetClientRect(g_hwnd, &rc);
         g_back_w = std::max(1L, rc.right - rc.left);
         g_back_h = std::max(1L, rc.bottom - rc.top);
+        if (g_config.render_scale == 0)
+            g_scale = scale_for_display_height(g_back_h, kLegacyMaxRenderScale);
+        presentation::swapchain_aspect.store(drawable_aspect(g_back_w, g_back_h), std::memory_order_relaxed);
         DXGI_SWAP_CHAIN_DESC sd = {};
         sd.BufferDesc.Width = (UINT)g_back_w;
         sd.BufferDesc.Height = (UINT)g_back_h;
@@ -2134,6 +2140,40 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
     g_bound_rt = g_bound_ds = nullptr;
 }
 
+void resize_internal_targets(int new_scale) {
+    if (new_scale == g_scale || new_scale < 1) return;
+    flush();
+    for (Surface *s : g_surfaces) {
+        bool need_rb = false;
+        for (uint32_t p = 0; p < kPages; ++p) {
+            if (g_owner[p] == s && !g_vram_ok[p]) { need_rb = true; break; }
+        }
+        if (need_rb) readback_rect(s, 0, 0, s->w, s->h);
+    }
+    unbind_all();
+    g_ctx->Flush();
+    for (Surface *s : g_surfaces) {
+        release(s->srv);
+        release(s->rtv);
+        release(s->dsv);
+        release(s->tex);
+        delete s;
+    }
+    g_surfaces.clear();
+    memset(g_owner, 0, sizeof g_owner);
+    memset(g_vram_ok, 0, sizeof g_vram_ok);
+    g_state_valid = false;
+    for (TempTex &t : g_temp) {
+        release(t.srv);
+        release(t.rtv);
+        release(t.tex);
+        t.w = t.h = 0;
+        t.src = nullptr;
+    }
+    g_scale = new_scale;
+    LOG(LOG_GS, "d3d11: live internal render scale -> %dx", g_scale);
+}
+
 // Composes the last display image (and the overlay) into the window and presents it.
 void show(bool vsync) {
     if (g_swap) {
@@ -2148,6 +2188,7 @@ void show(bool vsync) {
                 if (SUCCEEDED(CHECK(g_swap->ResizeBuffers(0, (UINT)cw, (UINT)ch, DXGI_FORMAT_UNKNOWN, 0)))) {
                     g_back_w = cw;
                     g_back_h = ch;
+                    presentation::swapchain_aspect.store(drawable_aspect(cw, ch), std::memory_order_relaxed);
                 }
                 ID3D11Texture2D *bb = nullptr;
                 CHECK(g_swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&bb));
@@ -2156,6 +2197,13 @@ void show(bool vsync) {
                     bb->Release();
                 }
             }
+            if (g_config.render_scale == 0 && g_back_h > 0) {
+                const int target_h = (platform_fullscreen() && g_config.height > 0)
+                                         ? std::min(g_back_h, g_config.height)
+                                         : g_back_h;
+                const int want_scale = scale_for_display_height(target_h, kLegacyMaxRenderScale);
+                if (want_scale != g_scale) resize_internal_targets(want_scale);
+            }
             float black[4] = {0, 0, 0, 1};
             g_ctx->ClearRenderTargetView(g_back_rtv, black);
             int x, y, w, h;
@@ -2163,6 +2211,8 @@ void show(bool vsync) {
             if (g_have_last) compose(g_back_rtv, g_back_w, g_back_h, x, y, w, h, g_config.smooth_display);
             draw_overlay(g_back_rtv, g_back_w, g_back_h);
             HRESULT hr = CHECK(g_swap->Present(vsync ? 1 : 0, 0));
+            if (SUCCEEDED(hr))
+                presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
             g_stats.presents++;
             if (FAILED(hr) && g_fails_logged < 50)
                 WARN("d3d11: device removed reason %08lx", (unsigned long)g_dev->GetDeviceRemovedReason());
@@ -2188,7 +2238,7 @@ void redraw() {
     if (!g_on) return;
     flush();
     g_state_valid = false;
-    show(true);
+    show(g_config.vsync);
 }
 
 bool read_display(std::vector<uint32_t> &rgba, int &w, int &h) {

@@ -3,6 +3,14 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <vector>
+
+struct DisplayMode {
+    int width = 0;
+    int height = 0;
+    int refresh_hz = 0;
+    bool operator==(const DisplayMode &o) const { return width == o.width && height == o.height; }
+};
 
 struct PlatformConfig {
     int width = 1280, height = 960;  // window client size
@@ -40,6 +48,11 @@ void platform_window_pixels(int *w, int *h);
 // Borderless fullscreen (window thread).
 void platform_set_fullscreen(bool on);
 bool platform_fullscreen();
+// Native OS display resolution enumeration, auto-detection, and live resize (zero restart).
+std::vector<DisplayMode> platform_list_resolutions();
+DisplayMode platform_native_resolution();
+bool platform_set_resolution(int width, int height);
+void platform_set_vsync(bool on);
 // Short status text shown after the window title (speed statistics).
 void platform_set_status(const char *text);
 // High-visibility in-game HUD notification banner and mod guide overlay.
@@ -141,7 +154,6 @@ struct DirEntryInfo {
     uint64_t size;
 };
 // Lists a directory (without "." and ".."). Returns false if it can't be read.
-#include <vector>
 bool platform_list_dir(const char *path, std::vector<DirEntryInfo> &out);
 
 #ifdef _WIN32

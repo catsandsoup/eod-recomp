@@ -653,8 +653,14 @@ void game_patches_vblank() {
     const int want = forced_aspect();
     static int previous = -1;
     if (!g_movie_playing) {
-        if (want >= 0 && (want != previous || ee_r32(kDisplayMode) != uint32_t(want != 0)))
-            set_mode(want);
+        if (want >= 0) {
+            const uint32_t want_scale = fbits(projection_x_scale(want));
+            const uint32_t want_y = fbits(1.0f);
+            if (want != previous || ee_r32(kDisplayMode) != uint32_t(want != 0) ||
+                ee_r32(kAspectScale) != want_scale || ee_r32(kViewScaleY) != want_y ||
+                ee_r32(kLetterboxFlag) != 0)
+                set_mode(want);
+        }
         previous = want;
     } else {
         // The movie restores a saved retail mode. Reapply the selected
@@ -839,7 +845,9 @@ void game_patches_vblank() {
     trace_cheats(cheats);
 
     int aspect;
-    if (g_config.aspect == "stretch")
+    if (g_config.aspect == "display")
+        aspect = want >= 0 ? want : presentation::active_drawable();
+    else if (g_config.aspect == "stretch")
         aspect = 2;
     else if (g_movie_playing)
         aspect = 0;

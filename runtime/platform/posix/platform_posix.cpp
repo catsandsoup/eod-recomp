@@ -1,5 +1,6 @@
 #include "../display_rect.h"
 #include "../presentation.h"
+#include "../../core/config.h"
 // platform_posix.cpp - Linux/macOS backend used for development and
 // automated testing.  Runs headless (frames can be dumped to disk).
 #include <dirent.h>
@@ -78,6 +79,13 @@ void platform_audio_feedback(bool) {}
 void platform_set_aspect(int aspect) { presentation::requested.store(aspect, std::memory_order_relaxed); }
 
 void platform_display_rect(int cw, int ch, int *x, int *y, int *w, int *h) {
+    if (cw <= 0 || ch <= 0) { *x = *y = *w = *h = 0; return; }
+    if (g_config.aspect == "display") {
+        const int active = drawable_aspect(cw, ch);
+        const DisplayRect rect = display_rect(active, cw, ch);
+        *x = rect.x; *y = rect.y; *w = rect.width; *h = rect.height;
+        return;
+    }
     const DisplayRect rect=display_rect(presentation::current(g_cfg.aspect),cw,ch);
     *x=rect.x;*y=rect.y;*w=rect.width;*h=rect.height;
 }
@@ -85,6 +93,19 @@ void platform_display_rect(int cw, int ch, int *x, int *y, int *w, int *h) {
 void *platform_native_window() { return nullptr; }
 void platform_set_fullscreen(bool) {}
 bool platform_fullscreen() { return false; }
+DisplayMode platform_native_resolution() { return {1920, 1080, 60}; }
+std::vector<DisplayMode> platform_list_resolutions() {
+    return {{1280, 720, 60}, {1920, 1080, 60}, {1920, 1200, 60}, {2560, 1080, 60}, {2560, 1440, 60}, {3840, 2160, 60}};
+}
+bool platform_set_resolution(int width, int height) {
+    if (width < 320 || height < 240 || width > 16384 || height > 16384) return false;
+    g_cfg.width = width;
+    g_cfg.height = height;
+    g_cfg.aspect = drawable_aspect(width, height);
+    presentation::set_drawable_size(width, height);
+    return true;
+}
+void platform_set_vsync(bool) {}
 void platform_get_controller(int, HostPadState *out) { *out = HostPadState(); }
 
 bool platform_audio_open(int) { return true; }

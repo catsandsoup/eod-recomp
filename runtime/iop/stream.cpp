@@ -417,11 +417,13 @@ void read_bank() {
 }
 
 // 0: play the queued song; otherwise the virtual id of the custom song replacing it.
-uint32_t custom_for(uint32_t lsn, uint32_t bytes, bool &song) {
+// When allow_custom is false (e.g. flags&1 channel-clear requests), only classifies `song`
+// without consuming an entry from the custom music shuffle bag.
+uint32_t custom_for(uint32_t lsn, uint32_t bytes, bool &song, bool allow_custom) {
     if (!g_bank_read) read_bank();
     const music::BankRecord *r = music::find_music_record(g_music_recs, g_bank_lsn, lsn, bytes);
     song = r != nullptr;
-    if (!r) return 0;
+    if (!r || !allow_custom) return 0;
     const uint32_t v = custom_music::pick_for_native();
     LOG(LOG_SND, "stream: song %u queued -> %s%x", r->id, v ? "custom song id " : "native, bag says ", v);
     return v;
@@ -514,7 +516,13 @@ void iop_stream_init() {
                 }
                 if (lsn != 0xFFFFFFFFu && bytes && bytes != 0xFFFFFFFFu) {
                     StreamChannel::Req rq{lsn, bytes};
-                    if (!(flags & 1)) rq.host = custom_for(lsn, bytes, rq.song);
+                    bool matched_song = false;
+                    const bool allow_custom = !(flags & 1);
+                    const uint32_t custom_id = custom_for(lsn, bytes, matched_song, allow_custom);
+                    // Stream channel 1 is exclusively the game's music channel (menus & races).
+                    // Always classify it as music even if flags&1 was set or the record is shorter than kMusicMinBytes.
+                    rq.song = (ch == 1) || matched_song;
+                    rq.host = custom_id;
                     sc.queue.push_back(rq);
                 }
                 if (!sc.running && !sc.queue.empty()) start_channel(sc);

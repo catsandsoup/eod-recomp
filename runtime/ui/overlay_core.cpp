@@ -17,9 +17,12 @@
 #include "../../third_party/imgui/imgui.h"
 #include "../app/game_frontend.h"
 #include "../core/config.h"
+#include "../core/crash_handler.h"
+#include "../core/log.h"
 #include "../gs/modern_scene.h"
 #include "../platform/platform.h"
 #include "../platform/presentation.h"
+#include "../core/frame_pacing.h"
 #include "../render/native_renderer.h"
 #include "frontend.h"
 #include "frontend_draw.h"
@@ -37,6 +40,7 @@ extern uint64_t kernel_menu_hold_frames();
 [[noreturn]] void app_exit(int code);
 uint64_t gs_drawn_frames();
 void gs_overlay_redraw();
+void gs_notify_display_change();
 extern std::string g_game_root;
 
 #ifndef EOD_RECOMP_VERSION
@@ -263,10 +267,15 @@ void refresh_host() {
         hi.device[p] = overlay_platform_device(p, &xbox);
     }
     hi.mods_root = overlay_platform_mods_root();
+    hi.log_path = log_file_path();
+    hi.crash_dir = crash_handler_dir();
     if (native::look_available())
         hi.plume_look = native::look_modern() ? frontend::PlumeLook::Modern : frontend::PlumeLook::Classic;
     else
         hi.legacy_modern_available = modern::available();
+    for (const DisplayMode &dm : platform_list_resolutions()) {
+        hi.resolutions.emplace_back(dm.width, dm.height);
+    }
     g_menu->set_host(hi);
 }
 
@@ -397,6 +406,19 @@ void apply(const frontend::Effects &fx) {
         refresh_host();
     }
     if (fx.fullscreen) platform_set_fullscreen(g_config.fullscreen);
+    if (fx.resolution) {
+        platform_set_resolution(g_config.width, g_config.height);
+        gs_notify_display_change();
+    }
+    if (fx.vsync) {
+        platform_set_vsync(g_config.vsync);
+        if (!getenv("EOD_TARGET_FPS")) {
+            if (g_config.vsync) frame_pacing::global_pacer().configure(60.0, false, true);
+            else frame_pacing::global_pacer().configure(0.0);
+        }
+        gs_notify_display_change();
+    }
+    if (fx.verbose_logging) log_set_verbose(g_config.verbose_logging);
     if (fx.audio || fx.keys || fx.input_layout) overlay_platform_apply();
     if (fx.swap_ports) overlay_platform_swap_ports();
     if (fx.save) config_save(g_config_path);
@@ -788,7 +810,10 @@ void overlay_frame() {
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     if (!g_open && !tags.empty()) {
         const int requested = presentation::requested.load(std::memory_order_relaxed);
-        const auto rect = display_rect(requested >= 0 ? requested : display_aspect(g_config.aspect, presentation::active_drawable()), w, h);
+        const int eff_aspect = g_config.aspect == "display"
+                                   ? drawable_aspect(w, h)
+                                   : (requested >= 0 ? requested : display_aspect(g_config.aspect, presentation::active_drawable()));
+        const auto rect = display_rect(eff_aspect, w, h);
         const float scale = rect.height / 720.f;
         for (const auto &tag : tags) {
             const float size = scale * (15.f + 12.f / (1.f + tag.distance / 18.f));
@@ -1175,7 +1200,7 @@ void overlay_mix_audio(int16_t *stereo, int frames) {
     std::lock_guard<std::mutex> lk(g_snd_mtx);
     if (g_snd.empty()) return;
     const double step = (double)g_snd_rate / 48000.0;
-    const int vol = std::clamp(g_config.volume, 0, 100) * 180 / 100;  // menu sounds a little under full scale
+    const int vol = std::clamp(g_config.volume, 0, 100) * std::clamp(g_config.sfx_volume, 0, 100) * 180 / 10000;  // menu sounds a little under full scale
     for (int i = 0; i < frames; i++) {
         const size_t k = (size_t)g_snd_pos;
         if (k + 1 >= g_snd.size()) { g_snd.clear(); break; }

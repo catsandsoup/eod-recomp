@@ -17,6 +17,7 @@
 #include <cstring>
 
 #include "../core/log.h"
+#include "../platform/pad_script.h"
 #include "../platform/platform.h"
 #include "iop.h"
 
@@ -79,10 +80,18 @@ void read_actuator_dma(int port, int slot) {
 void write_pad_data(int port, int slot) {
     Port &p = g_ports[port][slot];
     HostPadState hs;
-    // Host indices 0 and 1 are the standalone pads. The three extra
-    // scripted seats on physical port 0 use host indices 2 through 4.
-    if (slot == 0) platform_get_pad(port, &hs);
-    else if (iop_port_has_multitap(port)) platform_get_pad(slot + 1, &hs);
+    // Host indices 0 and 1 are the standalone pads. With a scripted multitap
+    // (EOD_PAD_SCRIPT_SLOT1..3), slots 1..3 on port 0 use host indices 2..4.
+    // With physical 3P/4P controllers on a multitap, port 0 slots 0..3 map
+    // directly to host indices 0..3 so all 4 controllers appear in the lobby.
+    const bool scripted_tap = pad_script_spec(2) || pad_script_spec(3) || pad_script_spec(4);
+    if (iop_port_has_multitap(0) && !scripted_tap) {
+        if (port == 0) platform_get_pad(slot, &hs);
+    } else if (slot == 0) {
+        platform_get_pad(port, &hs);
+    } else if (iop_port_has_multitap(port)) {
+        platform_get_pad(slot + 1, &hs);
+    }
     uint8_t d[128] = {};
     uint8_t mode = !p.analog ? 0x41 : p.pressure ? 0x79 : 0x73;
     static chord_guard::Guard chord[2];   // Start+Select opens the in-game menu: the game never sees that chord
@@ -137,9 +146,16 @@ void set_actuators(int port, int slot, const uint8_t *data) {
         if (p.act_align[i] == 0) small = data[i];
         else if (p.act_align[i] == 1) large = data[i];
     }
-    if (slot != 0) return;  // extra seats are scripted and have no physical motor
-    LOG(LOG_PAD, "pad %d vibration small %d large %d", port, small, large);
-    platform_set_vibration(port, small ? 1 : 0, large);
+    const bool scripted_tap = pad_script_spec(2) || pad_script_spec(3) || pad_script_spec(4);
+    int host_port = -1;
+    if (iop_port_has_multitap(0) && !scripted_tap) {
+        if (port == 0 && slot >= 0 && slot < 4) host_port = slot;
+    } else if (slot == 0) {
+        host_port = port;
+    }
+    if (host_port < 0) return;
+    LOG(LOG_PAD, "pad %d vibration small %d large %d", host_port, small, large);
+    platform_set_vibration(host_port, small ? 1 : 0, large);
 }
 
 }  // namespace

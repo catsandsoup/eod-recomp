@@ -35,6 +35,16 @@ inline float projection_x_scale(int aspect) {
     const auto ratio = aspect_ratio(aspect);
     return (4.0f * ratio.height) / (3.0f * ratio.width);
 }
+inline float projection_aspect_ratio(int aspect) {
+    const auto ratio = aspect_ratio(aspect);
+    return float(ratio.width) / float(ratio.height);
+}
+inline int scale_for_display_height(int height, int max_scale) {
+    if (height <= 0) return 1;
+    const int needed = (height + 447) / 448;
+    const int hi = max_scale > 1 ? max_scale : 1;
+    return needed < 1 ? 1 : (needed > hi ? hi : needed);
+}
 inline int display_aspect(const std::string &aspect, int drawable = 0) {
     if (aspect == "display") return drawable;
     return aspect == "16:9" ? 1 : aspect == "stretch" ? 2 : aspect == "16:10" ? 3 : 0;

@@ -15,6 +15,7 @@
 #ifndef EOD_NASCAR_AUDIO_HOST_ONLY
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "iop/spu2.h"
 #endif
 
 namespace eod::nascar_audio_hle {
@@ -574,6 +575,24 @@ bool is_nascar_car(uint32_t car_ptr) {
     return false;
 }
 
+void mark_voice_as_engine(uint32_t voice) {
+    if (!valid_addr(voice, 16)) return;
+    const uint32_t backend = ee_r32(voice + 8);
+    if (!valid_addr(backend, 16)) return;
+    const uint32_t sample_ptr = ee_r32(backend + 12);
+    if (!valid_addr(sample_ptr, 44)) return;
+    const uint32_t ssa = ee_r32(sample_ptr + 40);
+    if (ssa) spu2_mark_engine_ssa(ssa, true);
+}
+
+void mark_eng_snd_voices_as_engine(uint32_t eng_snd) {
+    if (!valid_addr(eng_snd, 320)) return;
+    const uint32_t count = std::min<uint32_t>(ee_r32(eng_snd + 316), 6u);
+    for (uint32_t i = 0; i < count; ++i) {
+        mark_voice_as_engine(ee_r32(eng_snd + 4u + i * 0x34u));
+    }
+}
+
 } // namespace
 
 // Hook 0x23C400: Engine Sound Loader
@@ -595,7 +614,10 @@ extern "C" void f_0023C400(void) {
     if (!is_esfx) {
         eod_audio_0023C400();
         const uint32_t eng_snd = g_ee.r[2].uw[0];
-        if (eng_snd) voice_registry().erase(eng_snd);
+        if (eng_snd) {
+            voice_registry().erase(eng_snd);
+            mark_eng_snd_voices_as_engine(eng_snd);
+        }
         return;
     }
 
@@ -614,6 +636,7 @@ extern "C" void f_0023C400(void) {
 
     if (!valid_addr(eng_snd, 0x150)) {
         eod_audio_0023C400();
+        mark_eng_snd_voices_as_engine(g_ee.r[2].uw[0]);
         return;
     }
 
@@ -650,6 +673,7 @@ extern "C" void f_0023C400(void) {
         st.voice_handles.push_back(h);
         if (h) {
             ++bound_main;
+            mark_voice_as_engine(h);
             bind_guest_slot(h);
         }
     }
@@ -662,10 +686,12 @@ extern "C" void f_0023C400(void) {
         f_0023CB10();
         g_ee = s2;
         eod_audio_0023C400();
+        mark_eng_snd_voices_as_engine(g_ee.r[2].uw[0]);
         return;
     }
 
     st.idle_voice = create_sfx_voice_with_fallback("nseng1i.sfx", 3u, car_ptr);
+    if (st.idle_voice) mark_voice_as_engine(st.idle_voice);
     bind_guest_slot(st.idle_voice);
 
     st.backfire_voice = create_sfx_voice("backfire.sfx", 5u, car_ptr);
