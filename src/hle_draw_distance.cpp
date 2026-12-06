@@ -10,15 +10,18 @@
 //    feeds the CPU sphere test 0034E308 and the VU0 mlist frustum test. The
 //    fog range written by the same call is put back to its native values.
 // EOD_CULL_TRACE=1 logs, for sampled frames, which mlist test rejected what.
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "detail_fov_policy.h"
 #include "draw_distance.h"
 #include "mutator_hooks.h"
 #include "netplay_names.h"
@@ -40,20 +43,30 @@ void storef(uint32_t a, float f) { uint32_t u; std::memcpy(&u, &f, 4); ee_w32(a,
 bool trace() { static const bool on = std::getenv("EOD_CULL_TRACE") != nullptr; return on; }
 
 float configured() {
-    static const float value = [] {
+    static const bool has_env = std::getenv("EOD_DRAW_DISTANCE") != nullptr;
+    static const float env_val = [] {
         float v = 1;
         if (const char *env = std::getenv("EOD_DRAW_DISTANCE")) {
-            if (!eod_draw::parse(env, v)) { std::fprintf(stderr, "[draw] invalid EOD_DRAW_DISTANCE '%s'; using 1\n", env); v = 1; }
-        } else {
-            v = g_config.draw_distance;
-            if (!std::isfinite(v) || v < eod_draw::kMin || v > eod_draw::kMax) v = 1;
-            if (g_config.detail == "maximum") v = std::max(v, eod_draw::kMax);
+            if (!eod_draw::parse(env, v)) {
+                std::fprintf(stderr, "[draw] invalid EOD_DRAW_DISTANCE '%s'; using 1\n", env);
+                v = 1;
+            }
         }
-        if (v != 1) std::fprintf(stderr, "[draw] draw distance x%.9g\n", double(v));
         return v;
     }();
-    return value;
+    if (has_env) return env_val;
+    return eod_detail::policy(g_config.detail, g_config.draw_distance).draw_distance_mult;
 }
+
+struct SavedMlist {
+    uint32_t groups_addr = 0;
+    uint32_t ng = 0;
+    std::vector<std::array<float, 3>> orig_t;
+    std::vector<uint8_t> occupied_masks;
+    float applied_k = -1.0f;
+    bool applied_max = false;
+};
+std::unordered_map<uint32_t, SavedMlist> g_saved_mlists;
 
 struct Mlist { uint32_t base, spheres, ns, groups, ng, models, nm; };
 bool mlist(uint32_t m, Mlist &out) {
@@ -91,6 +104,39 @@ bool in_view(const float c[3], float r) {
         if (std::fabs(d[0] * row[k][0] + d[1] * row[k][1] + d[2] * row[k][2]) > bound) return false;
     return true;
 }
+void apply_mlist_live(const Mlist &m, SavedMlist &saved, float k, bool maximum, char which_label, bool verbose) {
+    unsigned scaled = 0, maximum_groups = 0;
+    for (uint32_t g = 0; g < m.ng; ++g) {
+        const uint32_t rec = m.groups + g * 32;
+        float t[3] = {saved.orig_t[g][0], saved.orig_t[g][1], saved.orig_t[g][2]};
+        const int last = maximum ? last_lod_transition(t, saved.occupied_masks[g]) : 0;
+        const int slot = eod_draw::scale_cutoff(t, k);
+        if (slot >= 0) ++scaled;
+        if (last > 0) {
+            for (int i = 0; i < last; ++i) t[i] = t[last];
+            ++maximum_groups;
+        }
+        for (int i = 0; i < 3; ++i) storef(rec + i * 4, t[i]);
+    }
+    saved.applied_k = k;
+    saved.applied_max = maximum;
+    if (verbose) {
+        std::fprintf(stderr, "[draw] mlist%c detail=%s groups=%u cutoff_scaled=%u maximum_lod_groups=%u factor=%.9g\n",
+                     which_label, g_config.detail.c_str(), m.ng, scaled, maximum_groups, double(k));
+    }
+}
+
+void sync_mlist_for_live_detail(uint32_t m0) {
+    auto it = g_saved_mlists.find(m0);
+    if (it == g_saved_mlists.end()) return;
+    const float k = configured();
+    const bool maximum = eod_detail::policy(g_config.detail, g_config.draw_distance).force_max_world_lod;
+    SavedMlist &saved = it->second;
+    if (saved.applied_k == k && saved.applied_max == maximum) return;
+    Mlist m;
+    if (!mlist(m0, m) || m.groups != saved.groups_addr || m.ng != saved.ng) return;
+    apply_mlist_live(m, saved, k, maximum, '?', true);
+}
 }  // namespace
 
 float eod_draw_distance() { return configured(); }
@@ -110,48 +156,44 @@ void eod_draw_distance_native_fog(float source) {
 extern "C" void f_00214678() {
     const uint32_t frame = g_ee.r[29].uw[0] - 0xd0;
     f_00214678_orig();
-    const float k = configured();
-    const bool maximum = g_config.detail == "maximum";
-    if (k == 1 && !maximum) return;
     const uint32_t graf = ee_r32(kGraf);
     if (!ram(graf, 12)) return;
     // f_00132638 writes the GRAF version and the fresh-resource flag to this
     // call's stack frame. 0x214768 skips native relocation for resident GRAF
-    // bytes. Use the same flag so those mlist thresholds are only patched once.
+    // bytes. Use the same flag so original mlist thresholds are snapshotted once.
     if (!ram(frame, 0x40) || ee_r32(frame + 0x30) != 18 || ee_r32(frame + 0x3c) != 1) return;
+    const float k = configured();
+    const bool maximum = eod_detail::policy(g_config.detail, g_config.draw_distance).force_max_world_lod;
+    g_saved_mlists.clear();
     for (unsigned which = 1; which <= 2; ++which) {
         const uint32_t address = ee_r32(graf + which * 4);
         if (which == 2 && address == ee_r32(graf + 4)) continue;
         Mlist m;
         if (!mlist(address, m)) continue;
-        std::vector<uint8_t> occupied_masks;
-        if (maximum) {
-            occupied_masks.resize(m.ng);
-            const uint32_t first_group = 1 + m.ns;
-            for (uint32_t i = 0; i < m.nm; ++i) {
-                const uint32_t condition = ee_r32(m.models + i * 32 + 16);
-                const uint32_t parent = condition & 0xffff, mask = condition >> 16;
-                if (parent >= first_group && parent < first_group + m.ng)
-                    occupied_masks[parent - first_group] |= mask <= 5 ? 1u << mask : 0x80;
-            }
+        SavedMlist saved{};
+        saved.groups_addr = m.groups;
+        saved.ng = m.ng;
+        saved.orig_t.resize(m.ng);
+        saved.occupied_masks.resize(m.ng, 0);
+        const uint32_t first_group = 1 + m.ns;
+        for (uint32_t i = 0; i < m.nm; ++i) {
+            const uint32_t condition = ee_r32(m.models + i * 32 + 16);
+            const uint32_t parent = condition & 0xffff, mask = condition >> 16;
+            if (parent >= first_group && parent < first_group + m.ng)
+                saved.occupied_masks[parent - first_group] |= mask <= 5 ? 1u << mask : 0x80;
         }
-        unsigned scaled = 0, maximum_groups = 0;
         for (uint32_t g = 0; g < m.ng; ++g) {
             const uint32_t rec = m.groups + g * 32;
-            float t[3] = {loadf(rec), loadf(rec + 4), loadf(rec + 8)};
-            const int last = maximum ? last_lod_transition(t, occupied_masks[g]) : 0;
-            const int slot = eod_draw::scale_cutoff(t, k);
-            if (slot >= 0) {
-                storef(rec + slot * 4, t[slot]);
-                ++scaled;
-            }
-            if (last > 0) {
-                for (int i = 0; i < last; ++i) storef(rec + i * 4, t[last]);
-                ++maximum_groups;
-            }
+            saved.orig_t[g] = {loadf(rec), loadf(rec + 4), loadf(rec + 8)};
         }
-        std::fprintf(stderr, "[draw] mlist%c groups=%u cutoff_scaled=%u maximum_lod_groups=%u factor=%.9g\n",
-                     which == 1 ? 'A' : 'B', m.ng, scaled, maximum_groups, double(k));
+        auto &slot_entry = g_saved_mlists[address];
+        slot_entry = std::move(saved);
+        if (k != 1.0f || maximum) {
+            apply_mlist_live(m, slot_entry, k, maximum, which == 1 ? 'A' : 'B', true);
+        } else {
+            slot_entry.applied_k = 1.0f;
+            slot_entry.applied_max = false;
+        }
     }
 }
 
@@ -180,6 +222,7 @@ extern "C" void f_003582B8() {
     if (netplay::names::on_world_view) netplay::names::on_world_view();
     if (mutator_hooks::on_world_view) mutator_hooks::on_world_view();
     const uint32_t m0 = g_ee.r[4].uw[0];
+    sync_mlist_for_live_detail(m0);
     FILE *csv = frame_log();
     const bool sampled_trace = trace();
     const uint64_t t0 = csv ? now_us() : 0;

@@ -3,9 +3,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <array>
+#include <unordered_map>
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "core/config.h"
+#include "detail_fov_policy.h"
 #include "lod_thresholds.h"
 #include "visual_car_list.h"
 
@@ -41,18 +44,68 @@ void selected(const char *where, uint32_t object, uint32_t ra) {
         index<t.count ? ee_r32(t.handles+index*4) : 0xffffffffu,double(loadf(0x4cd370)),double(loadf(0x4cd374)),ee_r32(0x3d1a74));
 }
 bool maximum() {
-    static const bool enabled = !std::getenv("EOD_CAR_LOD_MULTIPLIER") && g_config.detail=="maximum";
-    return enabled;
+    static const bool has_env = std::getenv("EOD_CAR_LOD_MULTIPLIER") != nullptr;
+    if (has_env) return false;
+    return eod_detail::policy(g_config.detail, g_config.draw_distance).force_max_car_lod;
 }
 float multiplier() {
-    static const float value=[] {
-        if (!std::getenv("EOD_CAR_LOD_MULTIPLIER")) return g_config.detail=="high" ? 3.0f : 1.0f;
-        float v;
-        if (!eod_lod::parse_multiplier(std::getenv("EOD_CAR_LOD_MULTIPLIER"),v))
-            std::fprintf(stderr,"[lod] invalid EOD_CAR_LOD_MULTIPLIER; using 1\n");
+    static const bool has_env = std::getenv("EOD_CAR_LOD_MULTIPLIER") != nullptr;
+    static const float env_val = [] {
+        float v = 1.0f;
+        if (const char *env = std::getenv("EOD_CAR_LOD_MULTIPLIER")) {
+            if (!eod_lod::parse_multiplier(env, v))
+                std::fprintf(stderr, "[lod] invalid EOD_CAR_LOD_MULTIPLIER; using 1\n");
+        }
         return v;
     }();
-    return value;
+    if (has_env) return env_val;
+    return eod_detail::policy(g_config.detail, g_config.draw_distance).car_lod_mult;
+}
+
+struct SavedCarLod {
+    uint32_t object = 0;
+    uint32_t records = 0;
+    uint32_t count = 0;
+    uint32_t min_idx = 0;
+    std::array<float, eod_lod::max_levels> orig{};
+    eod_detail::Tier applied_tier = eod_detail::Tier::Original;
+    bool applied = false;
+};
+// Keyed by records address (loader's embedded table at object+0xf8) so clones aliasing the same table stay in sync.
+std::unordered_map<uint32_t, SavedCarLod> g_saved_car_lods;
+eod_detail::Tier g_last_synced_car_tier = eod_detail::Tier::Original;
+bool g_car_tier_initialized = false;
+
+void apply_car_lod_live(SavedCarLod &saved, bool force_max, float factor, eod_detail::Tier tier) {
+    Table t{};
+    if (!table(saved.object, t) || t.records != saved.records || t.count != saved.count) return;
+    float effective_factor = factor;
+    if (force_max && saved.min_idx < saved.count) {
+        const float first = saved.orig[saved.min_idx];
+        if (std::isfinite(first) && first > 0.0f)
+            effective_factor = std::max(1.0f, 1000000.0f / first);
+    }
+    float after[eod_lod::max_levels]{};
+    if (effective_factor == 1.0f) {
+        for (unsigned i = 0; i < saved.count; ++i) storef(t.records + i * 16, saved.orig[i]);
+    } else if (eod_lod::scale(saved.orig.data(), after, saved.count, effective_factor)) {
+        for (unsigned i = 0; i < saved.count; ++i) storef(t.records + i * 16, after[i]);
+    }
+    saved.applied_tier = tier;
+    saved.applied = true;
+}
+
+void sync_all_car_lods_if_needed() {
+    const auto tier = eod_detail::parse_tier(g_config.detail);
+    if (g_car_tier_initialized && g_last_synced_car_tier == tier) return;
+    g_car_tier_initialized = true;
+    g_last_synced_car_tier = tier;
+    const bool force_max = maximum();
+    const float factor = multiplier();
+    for (auto &kv : g_saved_car_lods) {
+        if (!kv.second.applied || kv.second.applied_tier != tier)
+            apply_car_lod_live(kv.second, force_max, factor, tier);
+    }
 }
 }
 extern "C" void f_0021ABF8() {
@@ -68,11 +121,10 @@ extern "C" void f_0021ABF8() {
     }
     f_0021ABF8_orig();
     float factor=multiplier();
-    if (!trace() && factor==1 && !maximum()) return;
     static unsigned errors;
     Table t{};
     if (!table(object,t)) {
-        if (errors++<64) std::fprintf(stderr,"[lod] load invalid object=%08x ra=%08x\n",object,ra);
+        if (trace() && errors++<64) std::fprintf(stderr,"[lod] load invalid object=%08x ra=%08x\n",object,ra);
         return;
     }
     // Constructor 00217DF0 sets embedded storage. 0021C130 aliases it for
@@ -84,6 +136,18 @@ extern "C" void f_0021ABF8() {
         before[i]=loadf(t.records+i*16);
         valid=valid && ee_r32(object+0x74+i*4)!=0xffffffffu;
     }
+    if (valid) {
+        SavedCarLod saved{};
+        saved.object = object;
+        saved.records = t.records;
+        saved.count = t.count;
+        saved.min_idx = ee_r32(object + 0x550);
+        for (unsigned i = 0; i < t.count; ++i) saved.orig[i] = before[i];
+        saved.applied_tier = eod_detail::parse_tier(g_config.detail);
+        saved.applied = true;
+        g_saved_car_lods[t.records] = saved;
+    }
+    if (!trace() && factor==1 && !maximum()) return;
     // Keep the native minimum model (usually 1, not the incomplete model 0).
     // One million scaled distance units is > 800x the largest native far plane
     // (1150); retain ordered finite thresholds, handles and capability flags.
@@ -127,6 +191,7 @@ void hist_print() {
 }
 extern "C" void f_0021C6E0() {
     const uint32_t object=arg_u32(0),ra=g_ee.r[31].uw[0];
+    sync_all_car_lods_if_needed();
     diff_run(0x0021C6E0, eod_visual_car_select_lod_index, f_0021C6E0_orig);
     // P10: Detail=maximum draws the highest level at every visible distance (the minimum index
     // +0x550; level 0 is the parts-only cockpit model). Original and Classic keep 0x21C6E0's value.
@@ -136,6 +201,7 @@ extern "C" void f_0021C6E0() {
     if (trace() && lines<128 && (++calls<=16 || calls%120==0)) { ++lines; selected("single",object,ra); }
 }
 extern "C" void f_00218E68() {
+    sync_all_car_lods_if_needed();
     if (visual_car_adaptive_enabled() && eod_visual_car_batch_owner_slot(arg_u32(0))) {
         f_00218E68_orig();
         return;
@@ -216,7 +282,8 @@ extern "C" void f_00212B58() {
     const float distance=loadf(0x495d58);
     const uint32_t views=ee_r32(0x3d1a74); // 0x211378, divisor clamped to 1..4 by 0x212B58
     const bool valid=std::isfinite(distance) && distance>0;
-    const bool extend=maximum() && views>=2 && views<=4 && valid && distance<=1150;
+    const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+    const bool extend=detail_pol.extend_split_far && views>=2 && views<=4 && valid && distance<=1150;
     const float source=extend ? distance*float(views) : distance;
     const float far=eod_draw_distance();
     const bool farther=far>1 && valid && distance<=1150*2;

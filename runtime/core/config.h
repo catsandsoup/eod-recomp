@@ -40,8 +40,9 @@ private:
 
 struct Config {
     // [Video]
-    std::string detail = "original"; // optional car/detail preset; restart to apply
-    float draw_distance = 1.0f;      // track draw distance multiplier 1..8 (1 = original); restart to apply
+    std::string detail = "original"; // car/scenery/filtering detail preset (original | high | maximum); LIVE
+    float draw_distance = 1.0f;      // track draw distance multiplier 1..8 (1 = original)
+    int fov = 75;                    // 3D camera field of view in degrees (60..120, default 75 = native); LIVE
 #if defined(__APPLE__) && defined(EOD_VULKAN)
     std::string renderer = "vulkan";  // vulkan | software (macOS)
 #elif defined(__APPLE__)

@@ -11,6 +11,7 @@
 #include "../app/game_frontend.h"
 #include "../platform/keyboard_input.h"
 #include "../../src/catalog_cache.h"
+#include "../../src/detail_fov_policy.h"
 #include "../../src/mutator_presets.h"
 #include "../../src/netplay_mod_stream.h"
 
@@ -766,8 +767,17 @@ void Menu::rows_graphics(std::vector<Row> &r) {
                        "How the finished image is scaled to the window."));
     r.push_back(toggle("frameskip", "FRAME SKIPPING", cfg_.frame_skip, "LIVE",
                        "When drawing falls behind, frames are skipped so simulation keeps native speed."));
-    r.push_back(choice("detail", "DETAIL PRESET", upper(kDetails[index_of(kDetails, 3, cfg_.detail)]), "NEXT LAUNCH",
-                       "Optional car and scenery level-of-detail preset."));
+    r.push_back(choice("detail", "DETAIL PRESET", upper(kDetails[index_of(kDetails, 3, cfg_.detail)]), "LIVE",
+                       "ORIGINAL: PS2 LODs & filtering. HIGH: extended draw/LODs tuned for 2P split-screen. "
+                       "MAXIMUM: 4K/widescreen max draw distance, 16x anisotropic filtering, zero edge pop-in."));
+    const int fov_clamped = eod_fov::clamp_fov_deg(cfg_.fov);
+    const std::string fov_label = fov_clamped == eod_fov::kDefaultFovDeg
+                                      ? (std::to_string(fov_clamped) + " DEG (DEFAULT)")
+                                      : (std::to_string(fov_clamped) + " DEG");
+    r.push_back(choice("fov", "FIELD OF VIEW", fov_label, "LIVE",
+                       "3D camera field of view (60-120 deg). Updates projection and frustum culling live; HUD/minimap unaffected."));
+    r.back().slider_fraction = float(fov_clamped - eod_fov::kMinFovDeg) /
+                               float(eod_fov::kMaxFovDeg - eod_fov::kMinFovDeg);
     r.push_back(toggle("fps", "SHOW FRAME RATE", cfg_.show_fps, "LIVE", "Frame counter in the top right corner."));
     if (host_.plume_look != PlumeLook::Unavailable) {
         r.push_back(choice("plume_look", "PLUME LOOK", host_.plume_look == PlumeLook::Modern ? "MODERN" : "CLASSIC",
@@ -1612,7 +1622,7 @@ void Menu::reset_tab(Tab t) {
     switch (t) {
     case Tab::Graphics:
         cfg_.render_scale = 0; cfg_.aspect = "display"; cfg_.fullscreen = d.fullscreen; cfg_.vsync = d.vsync;
-        cfg_.smooth_display = d.smooth_display; cfg_.frame_skip = d.frame_skip; cfg_.detail = d.detail; cfg_.show_fps = d.show_fps;
+        cfg_.smooth_display = d.smooth_display; cfg_.frame_skip = d.frame_skip; cfg_.detail = d.detail; cfg_.fov = d.fov; cfg_.show_fps = d.show_fps;
         pending_width_ = cfg_.width; pending_height_ = cfg_.height;
         if (host_.legacy_modern_available && host_.plume_look == PlumeLook::Unavailable) {
             cfg_.modern_shadows = d.modern_shadows; cfg_.modern_soft_shadows = d.modern_soft_shadows;
@@ -1698,7 +1708,8 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     else if (id == "vsync") { cfg_.vsync = !cfg_.vsync; fx.vsync = true; fx.save = true; }
     else if (id == "smooth") cfg_.smooth_display = !cfg_.smooth_display;
     else if (id == "frameskip") cfg_.frame_skip = !cfg_.frame_skip;
-    else if (id == "detail") cycle(kDetails, 3, cfg_.detail);
+    else if (id == "detail") { cycle(kDetails, 3, cfg_.detail); fx.save = true; }
+    else if (id == "fov") { step(cfg_.fov, eod_fov::kMinFovDeg, eod_fov::kMaxFovDeg, eod_fov::kFovStepDeg); fx.save = true; }
     else if (id.compare(0, 4, "opt:") == 0 && net_) { game_frontend::Command c{}; c.kind = game_frontend::Command::Kind::Option; c.text = id.substr(4); c.value = (float)dir; net_->submit(c); fx.sound = Sound::Move; return; }
     else if (id == "ready" && net_) { game_frontend::Command c{}; c.kind = game_frontend::Command::Kind::Ready; c.enabled = !row.checked; net_->submit(c); fx.sound = Sound::Move; return; }
     else if (id == "mic" && net_) { game_frontend::Command c{}; c.kind = game_frontend::Command::Kind::MicrophoneEnabled; c.enabled = !row.checked; net_->submit(c); fx.sound = Sound::Move; return; }

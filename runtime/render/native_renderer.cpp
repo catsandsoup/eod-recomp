@@ -2,6 +2,7 @@
 // belong to native objects, the objects' GS state, and the plume renderer that draws them.
 #include "../core/r7_audit.h"
 #include "../core/frame_pacing.h"
+#include "../../src/detail_fov_policy.h"
 #include "core/diff_harness.h"
 #include "core/config.h"
 #include "core/eod_tracy.h"
@@ -3063,6 +3064,7 @@ void flush() {
             }
         }
     }
+    const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
     for (size_t item_idx = 0; item_idx < g_r.pending.size(); ++item_idx) {
         Item &it = g_r.pending[item_idx];
         FrameStats &fs = g_frames[it.p.frame];
@@ -3120,6 +3122,17 @@ void flush() {
         SceneStage stage = depth ? scene_surface_stage(it) : SceneStage::Count;
         Texture *t = it.tex ? it.tex : &g_r.white;
         uint32_t samp = it.tex ? it.sampler : 0;
+        const uint32_t wms_mode = (pc.mode[0] >> M_WMS_SHIFT) & 3u;
+        const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
+        const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
+        const bool classic_hw_aniso = eod_detail::use_classic_hw_aniso(
+            modern, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
+            is_hud_or_shadow, (pc.mode[3] & 0x80000000u) != 0, wms_mode, wmt_mode);
+        if (classic_hw_aniso) {
+            samp = 8u | (wms_mode ? 2u : 0u) | (wmt_mode ? 4u : 0u);
+            pc.mode[2] |= 0x80000000u;
+        }
+        const uint32_t strip_set_idx = eod_detail::world_strip_set_index(modern, classic_hw_aniso);
         bool vfx_billboard = false;
         if (modern) {
             const uint32_t mx = pc.mode[0];
@@ -3193,10 +3206,10 @@ void flush() {
         const auto &strip = it.world_strip;
         if (strip.texture &&
             (it.tex != strip.texture || it.mesh != strip.mesh || key != (strip.pipeline | (modern ? K_MODERN : 0)) ||
-             t->sets[samp].get() != strip.sets[modern] || vfx_billboard || !it.run_k.empty()))
+             t->sets[samp].get() != strip.sets[strip_set_idx] || vfx_billboard || !it.run_k.empty()))
             fatal("prepared world strip draw route changed before recording");
         if (it.world_strip_reference &&
-            (g_r.scene.pipeline(key) != strip.pipelines[modern] || texture_set(t, samp) != strip.sets[modern]))
+            (g_r.scene.pipeline(key) != strip.pipelines[modern] || texture_set(t, samp) != strip.sets[strip_set_idx]))
             fatal("original world strip recording selected different resources");
         uint32_t fast_variant = MF_NONE;
         if (modern && g_r.modern_fast.ready && !vfx_billboard && !strip.texture && !it.world_strip_reference) {
@@ -3239,7 +3252,7 @@ void flush() {
             cl->setPipeline(p);
             bound = pipe_id;
         }
-        plume::RenderDescriptorSet *tex_set = strip.texture ? strip.sets[modern] : texture_set(t, samp);
+        plume::RenderDescriptorSet *tex_set = strip.texture ? strip.sets[strip_set_idx] : texture_set(t, samp);
         if (tex_set != bound_tex_set) {
             cl->setGraphicsDescriptorSet(tex_set, 0);
             bound_tex_set = tex_set;

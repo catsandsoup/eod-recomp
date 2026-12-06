@@ -132,6 +132,7 @@ bool config_load(const std::string &path, Config &c) {
                 const float d = strtof(v.c_str(), &end);
                 if (end != v.c_str() && !*end && d >= 1 && d <= 8) c.draw_distance = d;
             }
+            else if (ieq(k, "Fov")) c.fov = num(60, 120);
             else if (ieq(k, "Adapter")) c.adapter = num(0, 15);
             else if (ieq(k, "Fullscreen")) c.fullscreen = to_bool(v);
             else if (ieq(k, "Width")) { c.width = num(320, 16384); c.resolution_explicit = true; }
@@ -290,6 +291,23 @@ bool config_load(const std::string &path, Config &c) {
         c.render_scale = rs;
     }
     if (const char *e = getenv("EOD_VSYNC")) c.vsync = to_bool(e);
+    if (const char *e = getenv("EOD_FOV")) {
+        if (*e) {
+            char *end = nullptr;
+            long fv = strtol(e, &end, 10);
+            if (end != e && *end == '\0') {
+                if (fv < 60) fv = 60;
+                if (fv > 120) fv = 120;
+                c.fov = static_cast<int>(fv);
+            }
+        }
+    }
+    if (const char *e = getenv("EOD_DETAIL")) {
+        std::string dv(e);
+        if (ieq(dv, "maximum")) c.detail = "maximum";
+        else if (ieq(dv, "high")) c.detail = "high";
+        else if (ieq(dv, "original")) c.detail = "original";
+    }
     if (const char *e = getenv("EOD_MEMCARD_DIR")) if (*e) c.memcard_dir = e;
     if (const char *e = getenv("EOD_VERBOSE")) c.verbose_logging = to_bool(e);
 
@@ -303,6 +321,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "[Video]\n");
     fprintf(f, "Detail=%s\n", c.detail.c_str());
     if (c.draw_distance != 1.0f) fprintf(f, "DrawDistance=%g\n", double(c.draw_distance));
+    fprintf(f, "Fov=%d                 ; 3D camera field of view in degrees (60..120, default 75)\n", c.fov);
 #ifdef _WIN32
     fprintf(f, "Renderer=%s        ; vulkan, d3d11, software or warp (Direct3D 11 without the graphics driver)\n", c.renderer.c_str());
 #else

@@ -23,6 +23,7 @@
 #include "core/diff_harness.h"
 #include "core/limit_tracker.h"
 #include "core/memory.h"
+#include "detail_fov_policy.h"
 #include "kernel/kernel.h"
 #include "mutator_warp.h"
 #include "remaster/scene_bridge.h"
@@ -589,7 +590,15 @@ void sky_draw() {
     if (lw(sky + 8) == 1) {
         set(4, -1);
         call(f_002111D0, 0x2238F0);
-        const float cone = fmul_ps2(bitsf(g_ee.fpr[0].u), bitsf(0x3F200000));  // 0.625 x fov
+        const float raw_fov = bitsf(g_ee.fpr[0].u);
+        float cone = fmul_ps2(raw_fov, bitsf(0x3F200000));  // 0.625 x fov
+        if (!diff_in_original_side()) {
+            const float xscale = lf(0x3DD658);
+            const int fov_deg = eod_fov::clamp_fov_deg(g_config.fov);
+            if (fov_deg != eod_fov::kDefaultFovDeg || (std::isfinite(xscale) && xscale > 0.25f && xscale < 0.999f)) {
+                cone = std::max(cone, eod_fov::compute_sky_cone_rad(raw_fov, fov_deg, xscale));
+            }
+        }
         sw(sp, sky + 0xC);
         mask = 1;
         uint32_t centre = parts + 0x2C;

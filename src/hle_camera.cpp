@@ -18,6 +18,7 @@
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "detail_fov_policy.h"
 #include "platform/display_rect.h"
 #include "platform/platform.h"
 #include "platform/presentation.h"
@@ -202,23 +203,63 @@ static void apply_free_cam_override() {
 }
 } // namespace
 
-// Diagnostic only (EOD_CAMERA_TRACE): the native projection calculation is unchanged.
+// Live 3D FOV, widescreen frustum guard, and shadow/LOD scale compensation.
 extern "C" void f_0034E530() {
-    static const bool trace=std::getenv("EOD_CAMERA_TRACE") != nullptr;
+    static const bool trace = std::getenv("EOD_CAMERA_TRACE") != nullptr;
     if (trace) camera_view_trace();
     if (trace) camera_keys();
+
+    const uint32_t special_proj = ee_r32(0x4CD474);
+    const float orig_fov = g_ee.fpr[14].f;
+    const float xscale = cam_rf(0x3DD658);
+    const int fov_deg = eod_fov::clamp_fov_deg(g_config.fov);
+    const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+    const bool apply_main_3d =
+        special_proj == 0 && std::isfinite(orig_fov) && orig_fov > 0.05f && orig_fov < 3.0f;
+
+    if (apply_main_3d && fov_deg != eod_fov::kDefaultFovDeg) {
+        g_ee.fpr[14].f = eod_fov::apply_fov_radians(orig_fov, fov_deg, xscale);
+    }
+
     static unsigned count;
     static float last[3];
     const bool changed = g_ee.fpr[12].f != last[0] || g_ee.fpr[13].f != last[1] || g_ee.fpr[14].f != last[2];
     if (trace && (count < 16 || (changed && count < 512))) {  // every view change (near/far/fov) after the first 16
         ++count;
         last[0] = g_ee.fpr[12].f, last[1] = g_ee.fpr[13].f, last[2] = g_ee.fpr[14].f;
-        float xscale,base;uint32_t xb=ee_r32(0x3dd658),bb=ee_r32(0x3dd65c);
-        std::memcpy(&xscale,&xb,sizeof xscale);std::memcpy(&base,&bb,sizeof base);
-        std::fprintf(stderr,"[camera] projection ra=%08x near=%.9g far=%.9g fov=%.9g xscale=%.9g base=%.9g mode=%u wide=%u letterbox=%u\n",
-            g_ee.r[31].uw[0],double(g_ee.fpr[12].f),double(g_ee.fpr[13].f),double(g_ee.fpr[14].f),
-            double(xscale),double(base),ee_r32(0x3dd660),ee_r32(0x3dd64c),ee_r32(0x3dd650));
+        const float base = cam_rf(0x3DD65C);
+        std::fprintf(stderr,
+                     "[camera] projection ra=%08x near=%.9g far=%.9g fov=%.9g (cfg=%d) xscale=%.9g base=%.9g mode=%u wide=%u letterbox=%u\n",
+                     g_ee.r[31].uw[0], double(g_ee.fpr[12].f), double(g_ee.fpr[13].f), double(g_ee.fpr[14].f),
+                     fov_deg, double(xscale), double(base), ee_r32(0x3DD660), ee_r32(0x3DD64C), ee_r32(0x3DD650));
     }
+
     f_0034E530_orig();
+
+    if (apply_main_3d) {
+        // Restore unscaled base FOV at 0x4CD488 so NearFarScale (0x34E4D8) and
+        // NearFarRestore (0x34E518) never double-scale FOV during reflection passes.
+        cam_wf(0x4CD488, orig_fov);
+
+        // Widen CPU/VU0 frustum culling bounds on High/Maximum to eliminate widescreen
+        // left/right edge object and shadow cutoffs while keeping behind-camera culling exact.
+        if (detail_pol.frustum_edge_margin > 1.0f) {
+            const float tan_wide = cam_rf(0x4CD378);
+            const auto fb = eod_fov::compute_frustum_bounds(tan_wide, detail_pol.frustum_edge_margin);
+            cam_wf(0x4CD378, fb.tan_half);
+            cam_wf(0x4CD37C, fb.sin_half);
+            cam_wf(0x4CD380, fb.inv_cos_half);
+        }
+
+        // Prevent widescreen aspect ratios and wider FOV from inflating ProjectionGetFovLodScale
+        // (0x3DD638), which would prematurely fade projected shadows (0x30A608) and drop car LODs.
+        const float native_lod_scale = cam_rf(0x3DD638);
+        const float comp_lod_scale = eod_fov::compensate_lod_scale(
+            native_lod_scale, xscale, fov_deg, detail_pol.shadow_distance_mult);
+        if (comp_lod_scale != native_lod_scale) {
+            cam_wf(0x3DD638, comp_lod_scale);
+        }
+    }
+
     apply_free_cam_override();
 }

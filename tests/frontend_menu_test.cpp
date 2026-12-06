@@ -883,6 +883,36 @@ int main() {
         }
     }
 
+    // Phase 4B Graphics tab: LIVE Detail Preset + LIVE FOV slider (60..120 deg) + Reset
+    {
+        Config fcfg;
+        CHECK(fcfg.fov == 75);
+        Menu fm(fcfg);
+        fm.set_tab(Tab::Graphics);
+        fm.open();
+        const int d_idx = find(fm, "detail");
+        const int f_idx = find(fm, "fov");
+        CHECK(d_idx >= 0 && f_idx >= 0);
+        if (d_idx >= 0 && f_idx >= 0) {
+            CHECK(fm.rows()[d_idx].note == "LIVE");
+            CHECK(fm.rows()[f_idx].note == "LIVE");
+            CHECK(fm.rows()[f_idx].slider_fraction >= 0.0f && fm.rows()[f_idx].slider_fraction <= 1.0f);
+            fm.select(d_idx);
+            Input right = none(); right.dx = 1;
+            fm.update(right);
+            CHECK(fcfg.detail == "high");
+            fm.update(right);
+            CHECK(fcfg.detail == "maximum");
+            fm.select(f_idx);
+            fm.update(right);
+            CHECK(fcfg.fov == 80);
+            Input reset_in = none(); reset_in.reset = true;
+            fm.update(reset_in);
+            CHECK(fcfg.fov == 75);
+            CHECK(fcfg.detail == "original");
+        }
+    }
+
     std::printf("%s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }
