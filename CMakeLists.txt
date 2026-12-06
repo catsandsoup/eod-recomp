@@ -507,6 +507,11 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME phase4b_culling_lod_fov COMMAND phase4b_culling_lod_fov_test)
   set_tests_properties(phase4b_culling_lod_fov PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+  # Phase 6.6: Trigger-driving chicken/turbo bumper binding (zero conflict with RT/LT)
+  add_executable(phase6_input_mapping_test tests/phase6_input_mapping_test.cpp)
+  target_include_directories(phase6_input_mapping_test PRIVATE runtime runtime/include)
+  add_test(NAME phase6_input_mapping COMMAND phase6_input_mapping_test)
+  set_tests_properties(phase6_input_mapping PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Custom music: decoder wrapper, shuffle ID mapping, mixer substitution, library scan
   add_executable(custom_music_test tests/custom_music_test.cpp runtime/iop/music_core.cpp runtime/iop/music_decode.cpp
                  runtime/iop/custom_music.cpp)

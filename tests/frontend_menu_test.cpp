@@ -252,24 +252,34 @@ int main() {
         CHECK(part.mods()[a].enabled && part.mods()[a + 1].enabled && part.dirty());
         for (const auto &e : partial.mods) CHECK(e.second);
     }
-    // Career unlocks (docs/CAREER_UNLOCKS.md): all on by default, live rows in MODS, saved under [Cheats]
+    // Phase 6.5: Career unlocks & cheats live in the dedicated CHEATS tab (NOT in MODS), saved under [Cheats]
     {
         CHECK(cfg.career_money && cfg.career_rank && cfg.career_open && cfg.career_all_cars && cfg.career_free_swap &&
               cfg.career_killable);
         m.set_tab(Tab::Mods);
-        for (const char *id : {"cu_money", "cu_rank", "cu_open", "cu_cars", "cu_swap", "cu_kill"}) CHECK(find(m, id) >= 0);
+        for (const char *id : {"unlock", "career_cheats", "cu_money", "cu_rank", "cu_open", "cu_cars", "cu_swap", "cu_kill", "turbo", "chickens", "invincible"})
+            CHECK(find(m, id) < 0);
+        m.set_tab(Tab::Cheats);
+        CHECK(std::string(tab_name(Tab::Cheats)) == "CHEATS");
+        for (const char *id : {"unlock", "career_cheats", "cu_money", "cu_rank", "cu_open", "cu_cars", "cu_swap", "cu_kill", "turbo", "chickens", "invincible"})
+            CHECK(find(m, id) >= 0);
         Input go = none(); go.accept = true;
-        m.select(find(m, "cu_money")); m.update(go);
+        m.select(find(m, "cu_money")); Effects c1 = m.update(go); CHECK(c1.save);
         m.select(find(m, "cu_swap")); m.update(go);
         m.select(find(m, "cu_kill")); m.update(go);
-        CHECK(!cfg.career_money && !cfg.career_free_swap && !cfg.career_killable && cfg.career_rank && cfg.career_open && m.dirty());
+        m.select(find(m, "chickens")); Effects c2 = m.update(go); CHECK(c2.save);
+        m.select(find(m, "turbo")); m.update(go);
+        CHECK(!cfg.career_money && !cfg.career_free_swap && !cfg.career_killable && cfg.career_rank && cfg.career_open &&
+              cfg.cheat_chickens && cfg.cheat_turbo && m.dirty());
         const std::string ini = (root / "career.ini").string();
         CHECK(config_save(ini, cfg));
         Config loaded;
         CHECK(config_load(ini, loaded) && !loaded.career_money && !loaded.career_free_swap && !loaded.career_killable &&
-              loaded.career_rank && loaded.career_open && loaded.career_all_cars);
-        Input r = none(); r.reset = true; m.update(r);
-        CHECK(cfg.career_money && cfg.career_free_swap && cfg.career_killable);
+              loaded.career_rank && loaded.career_open && loaded.career_all_cars &&
+              loaded.cheat_chickens && loaded.cheat_turbo);
+        Input r = none(); r.reset = true; Effects rf = m.update(r);
+        CHECK(rf.save && cfg.career_money && cfg.career_free_swap && cfg.career_killable &&
+              !cfg.cheat_chickens && !cfg.cheat_turbo);
     }
     in = none(); in.details = true; m.update(in);
     CHECK(m.details_open());
@@ -522,7 +532,7 @@ int main() {
         input_host.device[0] = "Gamepad";
         turbo_menu.set_host(input_host);
         turbo = turbo_menu.rows()[find(turbo_menu, "opt:rule_turbo")];
-        CHECK(turbo.label.find("RIGHT STICK CLICK") != std::string::npos && turbo.kind == RowKind::Info);
+        CHECK(turbo.label.find("RB / R1") != std::string::npos && turbo.kind == RowKind::Info);
 #ifndef _WIN32
         input_cfg.controller_layout = "original";
         turbo = turbo_menu.rows()[find(turbo_menu, "opt:rule_turbo")];
@@ -747,12 +757,17 @@ int main() {
             CHECK(snet->got.back().transition.target == 3 && snet->got.back().transition.humans == 1);
         }
 
-        // Classic PS2 Menus toggle flips UnifiedFrontEnd off and saves
+        // Phase 6.1: Classic PS2 Menus switch is removed from Session UI (Career, Solo, Split-Screen),
+        // and Unified Play Hub defaults to ON and persists across restarts.
         hub.set_quick_rail(false);
-        hub.set_session_kind(game_frontend::SessionKind::Solo);
-        hub.select(find(hub, "classic_ps2_toggle"));
-        Effects cfx = hub.update(act);
-        CHECK(!hub_cfg.unified_frontend && cfx.save && cfx.close);
+        for (auto sk : {game_frontend::SessionKind::Career, game_frontend::SessionKind::Solo, game_frontend::SessionKind::SplitScreen}) {
+            hub.set_session_kind(sk);
+            CHECK(find(hub, "classic_ps2_toggle") < 0);
+            for (const auto &row : hub.rows()) {
+                CHECK(row.label.find("CLASSIC PS2 MENU") == std::string::npos);
+            }
+        }
+        CHECK(hub_cfg.unified_frontend);
 
         // Visual Car Browser: class categories (ALL..MODDED), Trailers/Caravans, and Modded cars
         {
@@ -911,6 +926,196 @@ int main() {
             CHECK(fcfg.fov == 75);
             CHECK(fcfg.detail == "original");
         }
+    }
+
+    // Phase 6 comprehensive verification (6.1 - 6.5):
+    // 6.1 Unified Hub default & persistence, 6.2 Unified Match Setup (no duplicate mode slider,
+    // vanilla + modded modes/cars in Solo & Split-Screen), 6.3 Plain-English copy audit,
+    // 6.4 Mods tab toggle/persistence & no "Listed Only" / Phantom jargon, 6.5 Cheats tab separation.
+    {
+        namespace fs = std::filesystem;
+        const fs::path p6_root = fs::temp_directory_path() / "eod_phase6_frontend_test";
+        std::error_code ec;
+        fs::remove_all(p6_root, ec);
+        fs::create_directories(p6_root / "custom_muscle", ec);
+        std::ofstream(p6_root / "custom_muscle" / "mod.json")
+            << "{\"name\": \"Iron Beast\", \"version\": \"1.0\", \"kind\": \"car\", \"description\": \"Custom muscle car.\"}";
+
+        // 6.1: Fresh launch & restart both boot with unified_frontend == true
+        Config fresh_cfg;
+        CHECK(fresh_cfg.unified_frontend == true);
+        const std::string p6_ini = (p6_root / "eod.ini").string();
+        CHECK(config_save(p6_ini, fresh_cfg));
+        Config restarted_cfg;
+        restarted_cfg.unified_frontend = false;
+        CHECK(config_load(p6_ini, restarted_cfg));
+        CHECK(restarted_cfg.unified_frontend == true);
+
+        // 6.2 & 6.3: Unified Match Setup + Plain-English audit in Solo and Split-Screen
+        Menu p6(restarted_cfg);
+        HostInfo p6h;
+        p6h.mods_root = p6_root.string();
+        p6.set_host(p6h);
+        p6.open();
+
+        auto lower_str = [](std::string s) {
+            for (char &ch : s) if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+            return s;
+        };
+
+        for (auto sk : {game_frontend::SessionKind::Solo, game_frontend::SessionKind::SplitScreen}) {
+            p6.set_tab(Tab::Play);
+            p6.set_session_kind(sk);
+            // No duplicate mode or track slider
+            CHECK(find(p6, "play_mode") < 0);
+            CHECK(find(p6, "play_track") < 0);
+            CHECK(find(p6, "open_mode_browser") >= 0);
+            CHECK(find(p6, "open_map_browser") >= 0);
+            CHECK(find(p6, "open_car_browser") >= 0);
+            if (sk == game_frontend::SessionKind::Solo) {
+                CHECK(find(p6, "seat0_car") < 0);
+            } else {
+                const int sp_idx = find(p6, "split_players");
+                CHECK(sp_idx >= 0);
+                CHECK(p6.rows()[sp_idx].value == "2 PLAYER");
+                p6.select(sp_idx);
+                Input right = none(); right.dx = 1;
+                p6.update(right);
+                CHECK(p6.rows()[find(p6, "split_players")].value == "3 PLAYER");
+                p6.update(right);
+                CHECK(p6.rows()[find(p6, "split_players")].value == "4 PLAYER");
+                p6.update(right);
+                CHECK(p6.rows()[find(p6, "split_players")].value == "2 PLAYER");
+            }
+            // 6.3: Zero chassis / strip / 4-seat / couch / multitap jargon in Play/Session/Split-Screen UI
+            for (const auto &row : p6.rows()) {
+                const std::string blob = lower_str(row.label + " " + row.value + " " + row.help);
+                CHECK(blob.find("chassis") == std::string::npos);
+                CHECK(blob.find("strip") == std::string::npos);
+                CHECK(blob.find("4-seat") == std::string::npos);
+                CHECK(blob.find("couch") == std::string::npos);
+                CHECK(blob.find("multitap") == std::string::npos);
+            }
+            // 6.2: Mode browser exposes BOTH vanilla retail modes AND party/modded modes
+            p6.set_sub_screen(Menu::SubScreen::ModeBrowser);
+            p6.set_browser_category(0); // ALL
+            const auto modes = p6.browser_items();
+            bool has_vanilla_mode = false, has_party_mode = false;
+            for (const auto &it : modes) {
+                if (it.id.compare(0, 7, "retail:") == 0) has_vanilla_mode = true;
+                if (it.id.compare(0, 7, "preset:") == 0) has_party_mode = true;
+            }
+            CHECK(has_vanilla_mode && has_party_mode);
+
+            // 6.2: Car browser exposes BOTH vanilla AND modded cars (including Phantom, Cup Car, and enabled user car mod)
+            p6.set_sub_screen(Menu::SubScreen::CarBrowser);
+            p6.set_browser_category(0); // ALL
+            const auto cars = p6.browser_items();
+            bool has_vanilla_car = false, has_modded_car = false, has_user_car_mod = false;
+            for (const auto &it : cars) {
+                if (it.is_car && !it.is_modded && !it.is_trailer) has_vanilla_car = true;
+                if (it.is_car && it.is_modded) has_modded_car = true;
+                if (it.id == "car:Iron Beast") has_user_car_mod = true;
+            }
+            CHECK(has_vanilla_car && has_modded_car && has_user_car_mod);
+            p6.set_sub_screen(Menu::SubScreen::None);
+        }
+
+        // 6.4: Mods tab cleanup (zero "LISTED ONLY", zero Phantom jargon, working toggle + eod.ini persistence)
+        p6.set_tab(Tab::Mods);
+        const auto mrows = p6.rows();
+        for (const auto &row : mrows) {
+            CHECK(lower_str(row.note).find("listed only") == std::string::npos);
+            CHECK(lower_str(row.help).find("action car list") == std::string::npos);
+            CHECK(lower_str(row.help).find("native record") == std::string::npos);
+            CHECK(lower_str(row.help).find("chassis") == std::string::npos);
+            CHECK(lower_str(row.help).find("welch respawn") == std::string::npos);
+        }
+        CHECK(p6.active_mod_ids().size() == 1 && p6.active_mod_ids()[0] == "custom_muscle");
+        const int user_mod_row = find(p6, "mod" + std::to_string(builtin_mods().size()));
+        CHECK(user_mod_row >= 0);
+        p6.select(user_mod_row);
+        Input tog = none(); tog.dx = 1;
+        Effects mfx = p6.update(tog);
+        CHECK(mfx.save);
+        CHECK(p6.active_mod_ids().empty());
+        CHECK(config_save(p6_ini, restarted_cfg));
+        Config mod_reloaded;
+        CHECK(config_load(p6_ini, mod_reloaded));
+        Menu p6_reloaded(mod_reloaded);
+        p6_reloaded.set_host(p6h);
+        p6_reloaded.open();
+        CHECK(p6_reloaded.active_mod_ids().empty());
+        // Toggle back ON via accept
+        p6_reloaded.set_tab(Tab::Mods);
+        p6_reloaded.select(find(p6_reloaded, "mod" + std::to_string(builtin_mods().size())));
+        Input acc = none(); acc.accept = true;
+        Effects mfx2 = p6_reloaded.update(acc);
+        CHECK(mfx2.save);
+        CHECK(p6_reloaded.active_mod_ids().size() == 1 && p6_reloaded.active_mod_ids()[0] == "custom_muscle");
+
+        // Regression: CarBrowser category 6 (MODDED) must reset to 0 (ALL) when opening MapBrowser/ModeBrowser
+        p6_reloaded.set_tab(Tab::Play);
+        p6_reloaded.set_session_kind(game_frontend::SessionKind::SplitScreen);
+        p6_reloaded.set_sub_screen(Menu::SubScreen::CarBrowser);
+        p6_reloaded.set_browser_category(6); // MODDED
+        CHECK(p6_reloaded.browser_category() == 6);
+        p6_reloaded.set_sub_screen(Menu::SubScreen::MapBrowser);
+        CHECK(p6_reloaded.browser_category() == 0);
+        CHECK(!p6_reloaded.browser_items().empty());
+        p6_reloaded.set_sub_screen(Menu::SubScreen::ModeBrowser);
+        CHECK(p6_reloaded.browser_category() == 0);
+        CHECK(!p6_reloaded.browser_items().empty());
+        p6_reloaded.set_sub_screen(Menu::SubScreen::None);
+
+        // Regression: Split-Screen seat1_car opens CarBrowser for Player 2 without touching Player 1
+        {
+            const std::string p1_before = p6_reloaded.split_seats()[0].car_model;
+            const int s1_row = find(p6_reloaded, "seat1_car");
+            CHECK(s1_row >= 0);
+            p6_reloaded.select(s1_row);
+            p6_reloaded.update(acc);
+            CHECK(p6_reloaded.sub_screen() == Menu::SubScreen::CarBrowser);
+            p6_reloaded.set_browser_category(6); // MODDED
+            const auto mod_cars = p6_reloaded.browser_items();
+            int phantom_idx = -1;
+            for (int i = 0; i < (int)mod_cars.size(); ++i)
+                if (mod_cars[i].id == "car:Phantom") { phantom_idx = i; break; }
+            CHECK(phantom_idx >= 0);
+            p6_reloaded.set_browser_selected(phantom_idx);
+            p6_reloaded.update(acc);
+            CHECK(p6_reloaded.sub_screen() == Menu::SubScreen::None);
+            CHECK(p6_reloaded.split_seats()[1].car_model == "Phantom");
+            CHECK(p6_reloaded.split_seats()[0].car_model == p1_before);
+        }
+
+        // Regression: Mod reorder with Custom Music attached keeps cursor on moved mod and sets fx.save
+        {
+            fs::create_directories(p6_root / "mods" / "z_second_mod", ec);
+            {
+                std::ofstream jf(p6_root / "mods" / "z_second_mod" / "mod.json");
+                jf << R"({"name":"Track Pack","version":"1.0","author":"Tester","kind":"track","description":"Extra track."})";
+            }
+            struct StubMusic : MusicSource {
+                std::vector<MusicSong> songs() override { return {}; }
+                void progress(int &d, int &t, bool &s) override { d = t = 0; s = false; }
+                void set_enabled(const std::string &, bool) override {}
+                std::string folder() override { return ""; }
+                void rescan() override {}
+            };
+            p6_reloaded.set_music(std::make_shared<StubMusic>());
+            p6_reloaded.open();
+            p6_reloaded.set_tab(Tab::Mods);
+            const int first_user_row = find(p6_reloaded, "mod" + std::to_string(builtin_mods().size()));
+            CHECK(first_user_row == (int)builtin_mods().size() + 1); // row 0 is Custom Music
+            p6_reloaded.select(first_user_row);
+            Input mv = none(); mv.move = +1;
+            Effects mvfx = p6_reloaded.update(mv);
+            CHECK(mvfx.save);
+            CHECK(p6_reloaded.selected() == first_user_row + 1);
+        }
+
+        fs::remove_all(p6_root, ec);
     }
 
     std::printf("%s\n", failures ? "FAILED" : "ok");

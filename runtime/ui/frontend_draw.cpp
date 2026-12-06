@@ -420,9 +420,10 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             for (int i = 0; i < n; i++) {
                 const char *name = frontend::tab_name((frontend::Tab)i);
                 const bool on = (int)m.tab() == i;
-                float px = 30 * s;
                 const float x0 = a.x + tw * i;
-                text(d, px, x0 + (tw - text_size(d, px, name).x) * 0.5f, a.y + 7 * s, on ? kOrange : kWhite, name);
+                const float px = fit(d, 30 * s, tw - 12 * s, name);
+                const ImVec2 sz = text_size(d, px, name);
+                text(d, px, x0 + (tw - sz.x) * 0.5f, a.y + (b.y - a.y - sz.y) * 0.5f, on ? kOrange : kWhite, name);
                 if (i) dl->AddLine(ImVec2(x0, a.y + 10 * s), ImVec2(x0, b.y - 10 * s), IM_COL32(150, 140, 130, 200), 2 * s);
                 hits.push_back({x0, a.y, x0 + tw, b.y, HitTab, i});
             }
@@ -765,7 +766,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             }
         } else if (m.session_kind() == SK::SplitScreen) {
             char hdr[64];
-            snprintf(hdr, sizeof hdr, "4-SEAT COUCH STRIP (%d / 6 CHASSIS)", m.distinct_chassis_count());
+            snprintf(hdr, sizeof hdr, "LOCAL PLAYERS (%d PLAYER)", m.split_players());
             text(d, fit(d, 20 * s, rx1 - rx0, hdr), rx0, ry, kOrange, hdr);
             ry += 32 * s;
             const auto &seats = m.split_seats();
@@ -775,10 +776,10 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                 dl->AddRectFilled(sa, sb, act ? IM_COL32(28, 24, 20, 220) : IM_COL32(16, 14, 13, 140), 4 * s);
                 dl->AddRect(sa, sb, act ? kOrange : IM_COL32(70, 64, 58, 180), 4 * s, 0, 1.5f * s);
                 char ptitle[64];
-                const std::string dev = m.host().device[i].empty() ? "CONNECT PAD" : upper(m.host().device[i]);
-                snprintf(ptitle, sizeof ptitle, "SEAT %d  •  %s", i + 1, dev.c_str());
+                const std::string dev = m.host().device[i].empty() ? "CONNECT CONTROLLER" : upper(m.host().device[i]);
+                snprintf(ptitle, sizeof ptitle, "PLAYER %d  •  %s", i + 1, dev.c_str());
                 text(d, fit(d, 19 * s, rx1 - rx0 - 16 * s, ptitle), sa.x + 10 * s, sa.y + 8 * s, act ? kOrange : kGrey, ptitle);
-                const std::string car_line = act ? (upper(seats[i].car_model) + "  (PAINT " + std::to_string(seats[i].paint + 1) + ")") : "INACTIVE SEAT";
+                const std::string car_line = act ? (upper(seats[i].car_model) + "  (PAINT " + std::to_string(seats[i].paint + 1) + ")") : "NOT PLAYING";
                 text(d, fit(d, 20 * s, rx1 - rx0 - 16 * s, car_line.c_str()), sa.x + 10 * s, sa.y + 38 * s, act ? kWhite : kDisabled, car_line.c_str());
                 ry += 88 * s;
             }
@@ -853,7 +854,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                mod.enabled ? kGreen : kGrey);
             if (!mod.builtin) {
                 paragraph(d, 19 * s, x0, y, x1 - x0, kGrey,
-                          "Listed from the mods folder. Loading mods is a later step: toggles and order are kept for it.");
+                          "Installed mod. Press Accept or Left/Right to enable or disable, or L2/R2 to change load order.");
                 y += 50 * s;
             }
             if (!mod.conflict.empty()) {

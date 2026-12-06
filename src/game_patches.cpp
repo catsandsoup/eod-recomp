@@ -724,7 +724,7 @@ void game_patches_vblank() {
         s_select_hold_frames++;
         if (s_select_hold_frames == 30) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[HOLD SELECT] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -742,7 +742,7 @@ void game_patches_vblank() {
 
         if (pressed & PAD_UP) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[MOD COMBO] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -791,7 +791,7 @@ void game_patches_vblank() {
         }
         if (pressed & PAD_SELECT) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[MOD COMBO L1+R1+SELECT] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -810,7 +810,7 @@ void game_patches_vblank() {
     } else if (!online_guest && (pressed & (PAD_L3 | PAD_R3)) && (b & (PAD_L3 | PAD_R3)) == (PAD_L3 | PAD_R3)) {
         s_suppressed_pad0_buttons |= (PAD_L3 | PAD_R3);
         g_config.cheat_chickens = !g_config.cheat_chickens;
-        platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+        platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
         platform_haptic_pulse(0, 150, 1, 180);
         platform_audio_feedback(g_config.cheat_chickens);
         LOG(LOG_CORE, "[STICK CLICK] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");

@@ -1,5 +1,6 @@
 // sdl_input.cpp - SDL3 game controllers on the two player ports (see sdl_input.h).
 #include "sdl_input.h"
+#include "../trigger_driving_map.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -286,38 +287,9 @@ static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused
     out->connected = true;
     for (const auto &m : map)
         if (SDL_GetGamepadButton(gp, m.b)) out->buttons |= m.btn;
-    // Original mirrors PS2 L2/R2. Modern feeds the game's classic analog
-    // throttle/brake channels (Cross/Square) and leaves L2/R2 released so
-    // pulling a trigger cannot also invoke its original shoulder action.
     uint8_t lt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
     uint8_t rt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-    int left_pressure = modern ? 7 : 10;
-    int right_pressure = modern ? 6 : 11;
-    uint16_t left_button = modern ? PAD_SQUARE : PAD_L2;
-    uint16_t right_button = modern ? PAD_CROSS : PAD_R2;
-    // Physical face buttons and a keyboard sharing this player are full
-    // travel; a partial trigger must not reduce their existing pressure.
-    if (modern) {
-        if (out->buttons & PAD_CROSS) out->pressure[6] = 255;
-        if (out->buttons & PAD_SQUARE) out->pressure[7] = 255;
-    }
-    if (modern) {
-        // The triggers now carry gas/brake, so the native L2/R2 actions move to the stick clicks:
-        // right stick click = L2 (Battle weapon "Use the L2 button to fire", Look Back in the
-        // default scheme), left stick click = R2 (Reverse, also on Triangle). L1/R1 stay on the
-        // bumpers and every face button keeps its PS2 meaning, so no native action is lost.
-        const uint16_t clicks = out->buttons & (PAD_L3 | PAD_R3);
-        out->buttons &= ~(PAD_L3 | PAD_R3);
-        if (clicks & PAD_R3) {
-            if (graphics_chord && (out->buttons & (PAD_L1 | PAD_R1)) == (PAD_L1 | PAD_R1)) out->buttons |= PAD_R3;
-            else { out->buttons |= PAD_L2; out->pressure[10] = 255; }
-        }
-        if (clicks & PAD_L3) { out->buttons |= PAD_R2; out->pressure[11] = 255; }
-    }
-    if (lt > kTriggerDigital) out->buttons |= left_button;
-    if (rt > kTriggerDigital) out->buttons |= right_button;
-    if (lt > out->pressure[left_pressure]) out->pressure[left_pressure] = lt;
-    if (rt > out->pressure[right_pressure]) out->pressure[right_pressure] = rt;
+    pad_mapping::apply_gamepad_driving_layout(*out, lt, rt, modern, graphics_chord, kTriggerDigital);
     // SDL's Y axes point down like the DualShock's (0 = up); a centred stick
     // leaves the keyboard's steering alone when both share a port
     uint8_t lx = stick_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX));

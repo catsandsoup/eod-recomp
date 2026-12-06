@@ -30,6 +30,7 @@
 #include "../presentation.h"
 #include "../keyboard_input.h"
 #include "../pad_script.h"
+#include "../trigger_driving_map.h"
 #include "../../gs/modern_scene.h"
 
 void build_key_map();
@@ -508,8 +509,10 @@ void platform_get_controller(int port, HostPadState *out) {
     // (asked by the game and by the in-game menu every vblank: XInput is read once)
     static HostPadState last[4];
     static uint64_t when[4];
+    static bool last_menu_open[4];
+    const bool menu_open = overlay_menu_open();
     uint64_t now = platform_time_us();
-    if (port >= 0 && port < 4 && when[port] && now - when[port] < 4000) {
+    if (port >= 0 && port < 4 && when[port] && last_menu_open[port] == menu_open && now - when[port] < 4000) {
         *out = last[port];
         return;
     }
@@ -531,32 +534,13 @@ void platform_get_controller(int port, HostPadState *out) {
             for (const XMap &m : xm)
                 if (b & m.x) out->buttons |= m.btn;
             const bool driving = win32_keyboard_context() == keyboard_input::Context::Driving;
-            const bool modern_pad = driving;
-            if (modern_pad) {
-                // Modern analog triggers for driving: RT = Gas (PAD_CROSS), LT = Brake (PAD_SQUARE)
-                if (out->buttons & PAD_CROSS) out->pressure[6] = 255;
-                if (out->buttons & PAD_SQUARE) out->pressure[7] = 255;
-                const uint16_t clicks = out->buttons & (PAD_L3 | PAD_R3);
-                out->buttons &= ~(PAD_L3 | PAD_R3);
-                if (clicks & PAD_R3) {
-                    const bool graphics_chord = port == 0 &&
-                        (out->buttons & (PAD_L1 | PAD_R1)) == (PAD_L1 | PAD_R1) &&
-                        (!netplay_hooks::event_active || !netplay_hooks::event_active()) &&
-                        modern::look_switch_available();
-                    if (graphics_chord) out->buttons |= PAD_R3;
-                    else { out->buttons |= PAD_L2; out->pressure[10] = 255; }
-                }
-                if (clicks & PAD_L3) { out->buttons |= PAD_R2; out->pressure[11] = 255; }
-                if (xs.Gamepad.bRightTrigger > 30) out->buttons |= PAD_CROSS;
-                if (xs.Gamepad.bLeftTrigger > 30) out->buttons |= PAD_SQUARE;
-                if (xs.Gamepad.bRightTrigger > out->pressure[6]) out->pressure[6] = xs.Gamepad.bRightTrigger;
-                if (xs.Gamepad.bLeftTrigger > out->pressure[7]) out->pressure[7] = xs.Gamepad.bLeftTrigger;
-            } else {
-                if (xs.Gamepad.bLeftTrigger > 30) out->buttons |= PAD_L2;
-                if (xs.Gamepad.bRightTrigger > 30) out->buttons |= PAD_R2;
-                out->pressure[10] = xs.Gamepad.bLeftTrigger;
-                out->pressure[11] = xs.Gamepad.bRightTrigger;
-            }
+            const bool modern_pad = pad_mapping::should_use_modern_triggers(driving, menu_open);
+            const bool graphics_chord = port == 0 &&
+                (!netplay_hooks::event_active || !netplay_hooks::event_active()) &&
+                modern::look_switch_available();
+            pad_mapping::apply_gamepad_driving_layout(
+                *out, xs.Gamepad.bLeftTrigger, xs.Gamepad.bRightTrigger,
+                modern_pad, graphics_chord, 30);
             auto axis = [](SHORT v, bool invert) {
                 int a = (v + 32768) >> 8;
                 if (invert) a = 255 - a;
@@ -572,6 +556,7 @@ void platform_get_controller(int port, HostPadState *out) {
     if (port >= 0 && port < 4) {
         last[port] = *out;
         when[port] = now;
+        last_menu_open[port] = menu_open;
     }
 }
 

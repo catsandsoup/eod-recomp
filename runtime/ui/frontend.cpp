@@ -23,6 +23,7 @@ const char *tab_name(Tab t) {
     switch (t) {
     case Tab::Play: return "PLAY";
     case Tab::Mods: return "MODS";
+    case Tab::Cheats: return "CHEATS";
     case Tab::Graphics: return "GRAPHICS";
     case Tab::Inputs: return "INPUTS";
     case Tab::Settings: return "SETTINGS";
@@ -67,13 +68,12 @@ std::vector<ModEntry> builtin_mods() {
         e.description = desc; e.builtin = true; e.enabled = true;
         m.push_back(e);
     };
-    add("phantom", "Phantom", "car",
-        "The Phantom (vehicles 775/776) in the Action car list, with every native record preserved.");
-    add("cupcar", "NASCAR Cup car", "car",
-        "The NASCAR Cup car (vehicles 777-779) with its own chassis, wheels and engine audio.");
-    add("battle", "Battle content", "events",
-        "Battle 1v1 (multiplayer), Battle 4 AI and Battle 8 AI on every map in Action and Multiplayer, "
-        "Career Battles, the Welch respawn table and the Battle bots.");
+    add("phantom", "The Phantom", "car",
+        "Bonus muscle car available in Solo, Split-Screen, and Online matches.");
+    add("cupcar", "NASCAR Cup Car", "car",
+        "Bonus stock car with custom wheels and engine audio.");
+    add("battle", "Battle Mode", "events",
+        "Battle arenas for Solo, Split-Screen, Online, and Career with AI opponents.");
     return m;
 }
 
@@ -156,6 +156,7 @@ void Menu::set_session_kind(game_frontend::SessionKind k) {
 
 void Menu::set_sub_screen(SubScreen s) {
     sub_screen_ = s;
+    browser_cat_ = 0;
     browser_sel_ = 0;
     if (s == SubScreen::RulesDrawer) {
         sel_[(int)Tab::Play] = 0;
@@ -189,6 +190,23 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
                 {"Phantom", "MODDED", 2, 775, 2, false, true},
                 {"Cup Car", "MODDED", 4, 777, 3, false, true},
             };
+        } else {
+            auto has_model = [&](const std::string &name) {
+                const std::string u = upper(name);
+                for (const auto &e : cars) if (upper(e.model) == u) return true;
+                return false;
+            };
+            // Ensure built-in modded vehicles are always exposed alongside vanilla cars.
+            if (!has_model("Phantom")) cars.push_back({"Phantom", "MODDED", 2, 775, 2, false, true});
+            if (!has_model("Cup Car")) cars.push_back({"Cup Car", "MODDED", 4, 777, 3, false, true});
+        }
+        // Merge enabled user-installed car mods so both Solo and Split-Screen expose them.
+        for (const auto &m : mods_) {
+            if (m.builtin || !m.enabled || upper(m.kind) != "CAR") continue;
+            const std::string u = upper(m.name);
+            bool exists = false;
+            for (const auto &e : cars) if (upper(e.model) == u) { exists = true; break; }
+            if (!exists) cars.push_back({m.name, "MODDED", 4, 800, 1, false, true});
         }
         for (const auto &c : cars) {
             if (browser_cat_ > 0 && c.category != kCatNames[browser_cat_]) continue;
@@ -223,11 +241,24 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             }
         }
         if (browser_cat_ == 0 || browser_cat_ == 2) {
+            std::vector<std::string> seen_maps;
             for (const auto &cm : snap.custom_maps) {
                 BrowserItem it;
                 it.id = "cmap:" + cm.id;
                 it.title = upper(cm.title.empty() ? cm.id : cm.title);
                 it.subtitle = cm.author.empty() ? cm.id : ("BY " + upper(cm.author));
+                it.badge = "CUSTOM MAP";
+                it.track_art = cm.base_arena.empty() ? "Anoka" : cm.base_arena;
+                it.is_custom_map = true;
+                seen_maps.push_back(cm.id);
+                out.push_back(std::move(it));
+            }
+            for (const auto &cm : catalog_cache::global().maps()) {
+                if (std::find(seen_maps.begin(), seen_maps.end(), cm.filename) != seen_maps.end()) continue;
+                BrowserItem it;
+                it.id = "cmap:" + cm.filename;
+                it.title = upper(cm.title.empty() ? cm.filename : cm.title);
+                it.subtitle = cm.author.empty() ? cm.filename : ("BY " + upper(cm.author));
                 it.badge = "CUSTOM MAP";
                 it.track_art = cm.base_arena.empty() ? "Anoka" : cm.base_arena;
                 it.is_custom_map = true;
@@ -281,6 +312,7 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
         }
     }
     if (browser_cat_ == 0 || browser_cat_ == 3) {
+        std::vector<std::string> seen_modes;
         for (const auto &m : snap.modes) {
             if (!m.is_custom_json) continue;
             BrowserItem it;
@@ -289,6 +321,18 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             it.subtitle = m.description;
             it.badge = "CUSTOM JSON";
             it.track_art = m.default_track.empty() ? "Anoka" : m.default_track;
+            it.is_custom_mode = true;
+            seen_modes.push_back(m.id);
+            out.push_back(std::move(it));
+        }
+        for (const auto &g : catalog_cache::global().gametypes()) {
+            if (std::find(seen_modes.begin(), seen_modes.end(), g.config.id) != seen_modes.end()) continue;
+            BrowserItem it;
+            it.id = "custom:" + g.config.id;
+            it.title = upper(g.config.name.empty() ? g.config.id : g.config.name);
+            it.subtitle = g.filename;
+            it.badge = "CUSTOM JSON";
+            it.track_art = g.config.default_track.empty() ? "Anoka" : g.config.default_track;
             it.is_custom_mode = true;
             out.push_back(std::move(it));
         }
@@ -324,10 +368,11 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     if (sub_screen_ == SubScreen::CarBrowser) {
         if (it.is_car && it.id.compare(0, 4, "car:") == 0) {
             const std::string model = it.id.substr(4);
-            split_seats_[0].car_model = model;
-            split_seats_[0].vehicle_num = it.car_num;
-            split_seats_[0].paint = 0;
-            pic_car_ = it.car_num;
+            const int seat = std::clamp(car_browser_seat_, 0, 3);
+            split_seats_[seat].car_model = model;
+            split_seats_[seat].vehicle_num = it.car_num;
+            split_seats_[seat].paint = 0;
+            if (seat == 0) pic_car_ = it.car_num;
             if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
                 game_frontend::Command opt{};
                 opt.kind = game_frontend::Command::Kind::Option;
@@ -335,6 +380,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
                 net_->submit(std::move(opt));
             }
         }
+        car_browser_seat_ = 0;
         sub_screen_ = SubScreen::None;
         return;
     }
@@ -555,6 +601,14 @@ void Menu::rescan_mods() {
     mods_ = next;
 }
 
+std::vector<std::string> Menu::active_mod_ids() const {
+    std::vector<std::string> out;
+    for (const ModEntry &m : mods_) {
+        if (!m.builtin && m.enabled) out.push_back(m.id);
+    }
+    return out;
+}
+
 void Menu::store_mods() {
     std::vector<std::pair<std::string, bool>> out;
     for (const ModEntry &m : mods_)
@@ -632,6 +686,7 @@ void Menu::rebuild(Tab t) {
         break;
     }
     case Tab::Mods: rows_mods(r); break;
+    case Tab::Cheats: rows_cheats(r); break;
     case Tab::Graphics: rows_graphics(r); break;
     case Tab::Inputs: rows_inputs(r); break;
     case Tab::Settings: rows_settings(r); break;
@@ -715,7 +770,7 @@ std::string turbo_label(const Config &cfg, const HostInfo &host) {
         append_key('F');
 #endif
     }
-    if (controller) append(modern ? "RIGHT STICK CLICK" : "LEFT TRIGGER");
+    if (controller) append(modern ? "RB / R1" : "LEFT TRIGGER");
     return "TURBO BOOST [" + (binding.empty() ? "NO P1 BINDING" : binding) + "]";
 }
 std::string percent(int v) { return std::to_string(v) + "%"; }
@@ -882,8 +937,8 @@ void Menu::rows_inputs(std::vector<Row> &r) {
     r.push_back(choice("kbport", "KEYBOARD & MOUSE", kb[k], "LIVE",
                        "AUTO: the keyboard is P1 alone, or P2 next to a P1 controller."));
     r.push_back(choice("padlayout", "CONTROLLER LAYOUT", cfg_.controller_layout == "modern" ? "TRIGGERS (DEFAULT)" : "ORIGINAL (PS2)",
-                       "LIVE", "TRIGGERS: RT is analog gas and LT analog brake (proportional travel); the native L2/R2 "
-                       "actions move to the stick clicks. ORIGINAL: the PS2 mapping, triggers are L2/R2."));
+                       "LIVE", "TRIGGERS: RT is analog gas and LT analog brake (proportional travel); RB/R1 (and R3) fire "
+                       "chickens and turbo boost (L2). ORIGINAL: the PS2 mapping, triggers are L2/R2."));
     r.push_back(choice("kblayout", "KEYBOARD LAYOUT", cfg_.keyboard_layout == "racing" ? "RACING (WASD/ARROWS)" : "ORIGINAL (KEYS BELOW)",
                        "LIVE", "Racing: context-aware WASD and arrows. Original: the PS2 keys below."));
 #endif
@@ -903,7 +958,7 @@ void Menu::rows_inputs(std::vector<Row> &r) {
     r.push_back(header("CONTROLLER BINDINGS (READ-ONLY)"));
     {
 #ifdef _WIN32
-        const bool modern = false; // XInput maps the triggers to native L2/R2.
+        const bool modern = true;  // Driving uses analog triggers (RT/LT = gas/brake); RB/R1 = chicken launch / turbo.
 #else
         const bool modern = cfg_.controller_layout == "modern";
 #endif
@@ -913,11 +968,11 @@ void Menu::rows_inputs(std::vector<Row> &r) {
             {"B / CIRCLE", "CIRCLE", "back / change view"},
             {"X / SQUARE", "SQUARE", "brake (digital)"},
             {"Y / TRIANGLE", "TRIANGLE", "reverse"},
-            {"LB / L1", "L1", "L1 (native)"},
-            {"RB / R1", "R1", "R1 (native)"},
+            {"LB / L1", "L1", "L1 (native; hold LB+RB for cheat combos)"},
+            {"RB / R1", modern ? "L2" : "R1", modern ? "chicken launch / turbo boost" : "R1 (native)"},
             {modern ? "RT" : "RT / R2", modern ? "CROSS PRESSURE" : "R2", modern ? "analog gas" : "R2 (native)"},
             {modern ? "LT" : "LT / L2", modern ? "SQUARE PRESSURE" : "L2", modern ? "analog brake" : "L2: weapon (Battle) / look back"},
-            {modern ? "RIGHT STICK CLICK" : "R3", modern ? "L2" : "R3", modern ? "weapon (Battle) / look back" : "R3"},
+            {modern ? "RIGHT STICK CLICK" : "R3", modern ? "L2" : "R3", modern ? "chicken launch / turbo / look back" : "R3"},
             {modern ? "LEFT STICK CLICK" : "L3", modern ? "R2" : "L3", modern ? "R2 (reverse)" : "L3"},
             {"BACK / SELECT", "SELECT", "recover car"},
             {"START", "START", "pause; START+SELECT opens this menu"},
@@ -1029,7 +1084,7 @@ void Menu::rows_mods(std::vector<Row> &r) {
         row.label = m.name;
         row.value = m.version.empty() || m.builtin ? "" : "(v" + m.version + ")";
         row.checked = m.enabled;
-        row.note = m.builtin ? "BUILT-IN" : "LISTED ONLY";
+        row.note = m.builtin ? "BUILT-IN" : (m.enabled ? "ENABLED" : "DISABLED");
         row.warn = !m.conflict.empty() && !m.builtin;
         row.help = m.description.empty() ? "No description." : m.description;
         r.push_back(row);
@@ -1067,8 +1122,27 @@ void Menu::rows_mods(std::vector<Row> &r) {
             }
         }
     }
-    // Career unlocks (docs/CAREER_UNLOCKS.md): all on out of the box, saved under [Cheats] in eod.ini
-    r.push_back(header(online_connected ? "CAREER UNLOCKS & CHEATS (OFFLINE ONLY)" : "CAREER UNLOCKS & CHEATS"));
+}
+
+void Menu::rows_cheats(std::vector<Row> &r) {
+    bool online_connected = false;
+    if (net_) {
+        const auto p = net_->snapshot().phase;
+        online_connected = (p != game_frontend::Snapshot::Phase::Offline &&
+                            p != game_frontend::Snapshot::Phase::Disconnected &&
+                            p != game_frontend::Snapshot::Phase::Error);
+    }
+    auto fmt_x = [](float v) {
+        char buf[32];
+        snprintf(buf, sizeof buf, "%.2fX", v);
+        return std::string(buf);
+    };
+    auto fmt_s = [](float v) {
+        char buf[32];
+        snprintf(buf, sizeof buf, "%.2f S", v);
+        return std::string(buf);
+    };
+    r.push_back(header(online_connected ? "CAREER UNLOCKS (OFFLINE ONLY)" : "CAREER UNLOCKS"));
     r.push_back(toggle("unlock", "UNLOCK ALL", cfg_.unlock_all, "NEXT LAUNCH",
                        "All tracks, cars, dares and feat prizes unlocked out of the box."));
     r.push_back(toggle("career_cheats", "CHEATS IN CAREER", cfg_.career_cheats, "LIVE",
@@ -1080,11 +1154,29 @@ void Menu::rows_mods(std::vector<Row> &r) {
     r.push_back(toggle("cu_open", "ALL SHOPS AND EVES OPEN", cfg_.career_open, "LIVE",
                        "Upgrades, Time Challenges, Troy's Place, the dealer and every Eve are open from the start."));
     r.push_back(toggle("cu_cars", "DEALER SELLS EVERY CAR", cfg_.career_all_cars, "NEXT VISIT",
-                       "The dealer shows a new page of cars on every visit and covers every car, Phantom, the Cup car and the special vehicles included."));
+                       "The dealer shows a new page of cars on every visit and covers every car, The Phantom, the Cup Car and special vehicles."));
     r.push_back(toggle("cu_swap", "FREE CAR SWAPPING", cfg_.career_free_swap, "LIVE",
                        "Selling or trading a car refunds its full price, so you can try every car at no loss."));
     r.push_back(toggle("cu_kill", "KILLABLE CHALLENGERS", cfg_.career_killable, "LIVE",
                        "Highway and Malt Shop challengers in Career free roam can take full damage and be wrecked."));
+
+    r.push_back(header(online_connected ? "GAMEPLAY CHEATS (OFFLINE ONLY)" : "GAMEPLAY CHEATS"));
+    r.push_back(toggle("turbo", "TURBO BOOST", cfg_.cheat_turbo, "LIVE",
+                       "Press RB / R1 (or L2 in classic controls) while driving for a burst of turbo speed."));
+    r.push_back(toggle("chickens", "CHICKEN FIGHT", cfg_.cheat_chickens, "LIVE",
+                       "Press RB / R1 (or L2 in classic controls) while driving to launch explosive chickens."));
+    r.push_back(toggle("invincible", "INVINCIBILITY", cfg_.cheat_invincible, "LIVE",
+                       "Your car takes no wreck damage. AI opponents still take normal damage."));
+
+    r.push_back(header("CHEAT TUNING"));
+    r.push_back(choice("turbo_scale", "TURBO POWER", fmt_x(cfg_.turbo_scale), "LIVE",
+                       "Turbo boost thrust and top speed multiplier."));
+    r.push_back(choice("chicken_reload", "CHICKEN RELOAD", fmt_s(cfg_.chicken_reload), "LIVE",
+                       "Seconds between chicken shots."));
+    r.push_back(choice("chicken_force", "CHICKEN BLAST FORCE", fmt_x(cfg_.chicken_force_scale), "LIVE",
+                       "Explosion knockback force multiplier."));
+    r.push_back(choice("chicken_size", "CHICKEN BLAST SIZE", fmt_x(cfg_.chicken_radius_scale), "LIVE",
+                       "Explosion blast radius multiplier."));
 }
 
 const char *Menu::online_modal_title() const {
@@ -1138,9 +1230,9 @@ void Menu::rows_play(std::vector<Row> &r) {
         rows_online(r);
         return;
     }
-    static const char *kSessionLabels[4] = {"CAREER", "SOLO QUICK PLAY", "2P-4P SPLIT-SCREEN", "ONLINE MULTIPLAYER"};
+    static const char *kSessionLabels[4] = {"CAREER", "SOLO PLAY", "SPLIT-SCREEN", "ONLINE MULTIPLAYER"};
     r.push_back(choice("play_session", "SESSION", kSessionLabels[(int)session_kind_], "LIVE",
-                       "Switch seamlessly between Career, Solo Quick Play, 2-4P Local Split-Screen, and 16P Online Multiplayer."));
+                       "Switch between Career, Solo Play, local Split-Screen (2 to 4 players), and Online Multiplayer."));
     if (session_kind_ == SK::Online) {
         rows_online(r);
         return;
@@ -1162,35 +1254,37 @@ void Menu::rows_play(std::vector<Row> &r) {
                            "Enter the native PS2 Career Homebase menu directly."));
         r.push_back(action("career_new", "NEW CAREER", "[ START NEW ]",
                            "Begin a fresh Career from rank 100."));
-        r.push_back(action("classic_ps2_toggle", "CLASSIC PS2 MENUS", "[ SWITCH ]",
-                           "Return to the original PS2 main menu shell (press F1 anytime to come back)."));
         return;
     }
     const bool split = (session_kind_ == SK::SplitScreen);
-    r.push_back(header(split ? "LOCAL SPLIT-SCREEN SETUP" : "SOLO MATCH SETUP"));
+    r.push_back(header(split ? "SPLIT-SCREEN MATCH SETUP" : "SOLO MATCH SETUP"));
     if (split) {
-        r.push_back(choice("split_players", "PLAYERS", std::to_string(split_players_) + "P", "NEXT MATCH",
-                           "Number of local split-screen seats (2P, 3P, or 4P multitap)."));
+        r.push_back(choice("split_players", "PLAYERS", std::to_string(split_players_) + " PLAYER", "NEXT MATCH",
+                           "Choose how many local players share the screen (2 Player, 3 Player, or 4 Player)."));
     }
     const std::string mode_val = offline_preset_ > 0 ? mutator::preset_label(offline_preset_) : upper(offline_event_);
-    r.push_back(choice("play_mode", "MODE", mode_val, "NEXT MATCH",
-                       "Cycle retail events or Party & Arena mutator modes. Press X/Square for Visual Mode Browser."));
-    r.push_back(choice("play_track", "MAP", offline_custom_map_.empty() ? upper(offline_track_) : upper(offline_custom_map_), "NEXT MATCH",
-                       "Choose any of the 17 retail tracks or an installed .eodmap custom arena."));
+    const std::string map_val = offline_custom_map_.empty() ? upper(offline_track_) : upper(offline_custom_map_);
+    r.push_back(action("open_mode_browser", "BROWSE MODES", mode_val,
+                       "Browse all default game modes, party modes, and custom modes."));
+    r.push_back(action("open_map_browser", "BROWSE MAPS", map_val,
+                       "Browse all retail tracks and installed custom maps."));
     if (!split) {
-        r.push_back(choice("seat0_car", "CAR", upper(split_seats_[0].car_model), "NEXT MATCH",
-                           "Choose your vehicle model."));
+        r.push_back(action("open_car_browser", "BROWSE CARS", upper(split_seats_[0].car_model),
+                           "Browse all vanilla and modded cars sorted by class."));
         r.push_back(choice("seat0_paint", "PAINT", "PAINT " + std::to_string(split_seats_[0].paint + 1), "NEXT MATCH",
                            "Cycle paint schemes for your selected car."));
     } else {
         for (int i = 0; i < split_players_ && i < 4; ++i) {
             const std::string id = "seat" + std::to_string(i) + "_car";
-            const std::string lbl = "P" + std::to_string(i + 1) + " CAR";
+            const std::string lbl = "PLAYER " + std::to_string(i + 1) + " CAR";
+            const std::string help = "Choose a car for Player " + std::to_string(i + 1) +
+                                     " (Left/Right cycles all cars; Accept opens the car browser).";
             r.push_back(choice(id.c_str(), lbl.c_str(),
                                upper(split_seats_[i].car_model) + " (#" + std::to_string(split_seats_[i].paint + 1) + ")",
-                               "NEXT MATCH",
-                               "Independent per-seat car selection (up to 6 distinct chassis across all 16 cars)."));
+                               "NEXT MATCH", help.c_str()));
         }
+        r.push_back(action("open_car_browser", "BROWSE CARS", upper(split_seats_[0].car_model),
+                           "Browse all vanilla and modded cars sorted by class."));
     }
     r.push_back(choice("play_laps", "LAPS", std::to_string(offline_laps_) + " LAPS", "NEXT MATCH",
                        "Lap count override for lap-based races (1-50)."));
@@ -1199,12 +1293,6 @@ void Menu::rows_play(std::vector<Row> &r) {
                              : std::to_string(offline_ai_bots_) + " BOTS";
     r.push_back(choice("play_ai", "AI BOTS", ai_str, "NEXT MATCH",
                        "Number of AI opponents to spawn (up to 16 total cars)."));
-    r.push_back(action("open_mode_browser", "BROWSE MODES", "[ VISUAL BROWSER ]",
-                       "Open the Trackmania-style Visual Mode Browser (Hero Cards + Categorized Grid)."));
-    r.push_back(action("open_map_browser", "BROWSE MAPS", "[ TRACKS & .EODMAP ]",
-                       "Browse all 17 retail tracks and installed .eodmap custom maps."));
-    r.push_back(action("open_car_browser", "BROWSE CARS", "[ BY CLASS & MODS ]",
-                       "Visual Car Selector sorted by class (Compact, Midsize, Muscle, Special, Trailers & Modded)."));
     r.push_back(action("open_rules_drawer", "CUSTOMIZE RULES", "[ X / CONFIGURE ]",
                        "Tune mode rules, weapons/feats, physics traits, and save custom JSON gametypes."));
     Row launch = action(split ? "launch_split" : "launch_solo",
@@ -1213,8 +1301,6 @@ void Menu::rows_play(std::vector<Row> &r) {
                         "Launch directly into the configured match.");
     launch.good = true;
     r.push_back(launch);
-    r.push_back(action("classic_ps2_toggle", "CLASSIC PS2 MENUS", "[ SWITCH ]",
-                       "Close the Unified PLAY Hub and use the native PS2 menus."));
 }
 
 void Menu::rows_rules_drawer(std::vector<Row> &r) {
@@ -1254,7 +1340,7 @@ void Menu::rows_rules_drawer(std::vector<Row> &r) {
     } else if (rules_tab_ == 1) {
         const bool wp_ok = draft.uses_weapons;
         r.push_back(ro_toggle("draft_turbo", "TURBO BOOST", (draft.feat_bits & mutator::FB_TURBO) != 0, "LIVE",
-                              "Enable L2 / Right-Stick Turbo Boost."));
+                              "Enable RB / R1 (or L2 in classic controls) Turbo Boost."));
         Row ch = ro_toggle("draft_chickens", "CHICKEN FIGHT", (draft.feat_bits & mutator::FB_CHICKEN_STRAIGHT) != 0,
                            wp_ok ? "LIVE" : "NO WEAPONS MODE", "Enable straight-shot explosive chickens.");
         if (!guest_ro) ch.enabled = wp_ok;
@@ -1345,8 +1431,8 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     }
     r.push_back(action("qr_jump_hub", "RETURN TO PLAY HUB", "[ HUB ]",
                        "Exit current session cleanly and return to the Unified PLAY Hub."));
-    r.push_back(action("qr_full_menu", "FULL MENU (MODS / GRAPHICS)", "[ OPEN ]",
-                       "Open the full tabbed menu for Mods, Graphics, Inputs, and Settings."));
+    r.push_back(action("qr_full_menu", "FULL MENU (MODS / CHEATS / GRAPHICS)", "[ OPEN ]",
+                       "Open the full tabbed menu for Mods, Cheats, Graphics, Inputs, and Settings."));
 }
 
 void Menu::rows_online(std::vector<Row> &r) {
@@ -1635,12 +1721,10 @@ void Menu::reset_tab(Tab t) {
         cfg_.audio = d.audio; cfg_.volume = d.volume; cfg_.menu_music_volume = d.menu_music_volume;
         cfg_.music_volume = d.music_volume; cfg_.engine_volume = d.engine_volume;
         cfg_.sfx_volume = d.sfx_volume; cfg_.announcer_volume = d.announcer_volume;
-        cfg_.voice_volume = d.voice_volume; cfg_.lower_game_during_voice = d.lower_game_during_voice; cfg_.pause_in_menu = d.pause_in_menu; cfg_.unlock_all = d.unlock_all;
-        cfg_.career_cheats = d.career_cheats; cfg_.battle_bots = d.battle_bots; cfg_.sp_battle_mode = d.sp_battle_mode;
-        cfg_.manual_recovery = d.manual_recovery; cfg_.car_durability = d.car_durability; cfg_.cheat_turbo = d.cheat_turbo;
-        cfg_.cheat_chickens = d.cheat_chickens; cfg_.cheat_invincible = d.cheat_invincible;
-        cfg_.turbo_scale = d.turbo_scale; cfg_.chicken_reload = d.chicken_reload;
-        cfg_.chicken_force_scale = d.chicken_force_scale; cfg_.chicken_radius_scale = d.chicken_radius_scale;
+        cfg_.voice_volume = d.voice_volume; cfg_.lower_game_during_voice = d.lower_game_during_voice;
+        cfg_.unified_frontend = d.unified_frontend; cfg_.pause_in_menu = d.pause_in_menu;
+        cfg_.fast_boot = d.fast_boot; cfg_.skip_memcard = d.skip_memcard;
+        cfg_.manual_recovery = d.manual_recovery; cfg_.car_durability = d.car_durability;
         cfg_.verbose_logging = d.verbose_logging;
         break;
     case Tab::Inputs:
@@ -1657,9 +1741,16 @@ void Menu::reset_tab(Tab t) {
     case Tab::Mods:
         for (ModEntry &m : mods_) m.enabled = true;
         store_mods();
+        break;
+    case Tab::Cheats:
+        cfg_.unlock_all = d.unlock_all; cfg_.career_cheats = d.career_cheats;
         cfg_.career_money = d.career_money; cfg_.career_rank = d.career_rank; cfg_.career_open = d.career_open;
         cfg_.career_all_cars = d.career_all_cars; cfg_.career_free_swap = d.career_free_swap;
         cfg_.career_killable = d.career_killable;
+        cfg_.cheat_turbo = d.cheat_turbo; cfg_.cheat_chickens = d.cheat_chickens; cfg_.cheat_invincible = d.cheat_invincible;
+        cfg_.turbo_scale = d.turbo_scale; cfg_.chicken_reload = d.chicken_reload;
+        cfg_.chicken_force_scale = d.chicken_force_scale; cfg_.chicken_radius_scale = d.chicken_radius_scale;
+        cfg_.battle_bots = d.battle_bots; cfg_.sp_battle_mode = d.sp_battle_mode;
         break;
     default: break;
     }
@@ -1737,7 +1828,7 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     else if (id == "announcervolume") { step(cfg_.announcer_volume, 0, 100, 5); fx.audio = true; }
     else if (id == "volume") { step(cfg_.volume, 0, 100, 5); fx.audio = true; }
     else if (id == "pause") cfg_.pause_in_menu = !cfg_.pause_in_menu;
-    else if (id == "unified_fe") cfg_.unified_frontend = !cfg_.unified_frontend;
+    else if (id == "unified_fe") { cfg_.unified_frontend = !cfg_.unified_frontend; fx.save = true; }
     else if (id == "fast_boot") cfg_.fast_boot = !cfg_.fast_boot;
     else if (id == "skip_memcard") cfg_.skip_memcard = !cfg_.skip_memcard;
     else if (id == "verbose_logging") { cfg_.verbose_logging = !cfg_.verbose_logging; fx.verbose_logging = true; }
@@ -1774,8 +1865,25 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     } else if (id.compare(0, 4, "seat") == 0 && id.size() >= 9 && id.compare(5, 4, "_car") == 0) {
         const int seat = std::clamp(id[4] - '0', 0, 3);
         std::vector<std::string> cars;
-        if (net_) cars = net_->snapshot().retail_cars;
-        if (cars.empty()) cars = {"Gladiator", "Outlaw", "Bulldog", "Bus", "Phantom", "Algar", "Hearse", "Raven"};
+        auto add_unique = [&](const std::string &name) {
+            if (name.empty()) return;
+            if (std::find(cars.begin(), cars.end(), name) == cars.end()) cars.push_back(name);
+        };
+        if (net_) {
+            const auto snap = net_->snapshot();
+            for (const auto &c : snap.retail_cars) add_unique(c);
+            for (const auto &ce : snap.car_catalog) add_unique(ce.model);
+        }
+        if (cars.empty()) {
+            for (const char *c : {"Gladiator", "Outlaw", "Bulldog", "Bus", "Phantom", "Cup Car", "Algar", "Hearse", "Raven"})
+                add_unique(c);
+        } else {
+            add_unique("Phantom");
+            add_unique("Cup Car");
+        }
+        for (const auto &m : mods_) {
+            if (!m.builtin && m.enabled && upper(m.kind) == "CAR") add_unique(m.name);
+        }
         int idx = 0;
         for (size_t i = 0; i < cars.size(); ++i) if (cars[i] == split_seats_[seat].car_model) { idx = (int)i; break; }
         split_seats_[seat].car_model = cars[(idx + (dir >= 0 ? 1 : (int)cars.size() - 1)) % cars.size()];
@@ -1836,8 +1944,8 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         else if (id == "draft_dmg") { mutator_draft_.damage_taken_scale = std::clamp(mutator_draft_.damage_taken_scale + dir * 0.10f, 0.0f, 5.0f); push_mutator_draft(); fx.sound = Sound::Move; return; }
         return;
     }
-    else if (id == "unlock") cfg_.unlock_all = !cfg_.unlock_all;
-    else if (id == "career_cheats") cfg_.career_cheats = !cfg_.career_cheats;
+    else if (id == "unlock") { cfg_.unlock_all = !cfg_.unlock_all; fx.save = true; }
+    else if (id == "career_cheats") { cfg_.career_cheats = !cfg_.career_cheats; fx.save = true; }
     else if (id == "bots") cfg_.battle_bots = !cfg_.battle_bots;
     else if (id == "spbattle") cfg_.sp_battle_mode = !cfg_.sp_battle_mode;
     else if (id == "offline_gametype") {
@@ -1849,20 +1957,20 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     }
     else if (id == "recovery") cfg_.manual_recovery = !cfg_.manual_recovery;
     else if (id == "durability") cfg_.car_durability = !cfg_.car_durability;
-    else if (id == "turbo") cfg_.cheat_turbo = !cfg_.cheat_turbo;
-    else if (id == "chickens") cfg_.cheat_chickens = !cfg_.cheat_chickens;
-    else if (id == "turbo_scale") stepq(cfg_.turbo_scale, 1.0f, 4.0f);
-    else if (id == "chicken_reload") stepq(cfg_.chicken_reload, 0.25f, 10.0f);
-    else if (id == "chicken_force") stepq(cfg_.chicken_force_scale, 0.25f, 8.0f);
-    else if (id == "chicken_size") stepq(cfg_.chicken_radius_scale, 0.25f, 4.0f);
-    else if (id == "invincible") cfg_.cheat_invincible = !cfg_.cheat_invincible;
+    else if (id == "turbo") { cfg_.cheat_turbo = !cfg_.cheat_turbo; fx.save = true; }
+    else if (id == "chickens") { cfg_.cheat_chickens = !cfg_.cheat_chickens; fx.save = true; }
+    else if (id == "turbo_scale") { stepq(cfg_.turbo_scale, 1.0f, 4.0f); fx.save = true; }
+    else if (id == "chicken_reload") { stepq(cfg_.chicken_reload, 0.25f, 10.0f); fx.save = true; }
+    else if (id == "chicken_force") { stepq(cfg_.chicken_force_scale, 0.25f, 8.0f); fx.save = true; }
+    else if (id == "chicken_size") { stepq(cfg_.chicken_radius_scale, 0.25f, 4.0f); fx.save = true; }
+    else if (id == "invincible") { cfg_.cheat_invincible = !cfg_.cheat_invincible; fx.save = true; }
     else if (id == "vibration") cfg_.vibration = !cfg_.vibration;
-    else if (id == "cu_money") cfg_.career_money = !cfg_.career_money;
-    else if (id == "cu_rank") cfg_.career_rank = !cfg_.career_rank;
-    else if (id == "cu_open") cfg_.career_open = !cfg_.career_open;
-    else if (id == "cu_cars") cfg_.career_all_cars = !cfg_.career_all_cars;
-    else if (id == "cu_swap") cfg_.career_free_swap = !cfg_.career_free_swap;
-    else if (id == "cu_kill") cfg_.career_killable = !cfg_.career_killable;
+    else if (id == "cu_money") { cfg_.career_money = !cfg_.career_money; fx.save = true; }
+    else if (id == "cu_rank") { cfg_.career_rank = !cfg_.career_rank; fx.save = true; }
+    else if (id == "cu_open") { cfg_.career_open = !cfg_.career_open; fx.save = true; }
+    else if (id == "cu_cars") { cfg_.career_all_cars = !cfg_.career_all_cars; fx.save = true; }
+    else if (id == "cu_swap") { cfg_.career_free_swap = !cfg_.career_free_swap; fx.save = true; }
+    else if (id == "cu_kill") { cfg_.career_killable = !cfg_.career_killable; fx.save = true; }
 #ifndef _WIN32
     else if (id == "kbport") { cfg_.keyboard_port = (cfg_.keyboard_port + 1 + dir + 4) % 4 - 1; fx.input_layout = true; }
     else if (id == "padlayout") { cfg_.controller_layout = cfg_.controller_layout == "modern" ? "original" : "modern"; fx.input_layout = true; }
@@ -1898,6 +2006,12 @@ void Menu::activate(const Row &row, Effects &fx) {
         }
         return;
     }
+    if (id.compare(0, 4, "seat") == 0 && id.size() >= 9 && id.compare(5, 4, "_car") == 0) {
+        car_browser_seat_ = std::clamp(id[4] - '0', 0, 3);
+        set_sub_screen(SubScreen::CarBrowser);
+        fx.sound = Sound::Select;
+        return;
+    }
     if (row.kind == RowKind::Toggle || row.kind == RowKind::Choice) { change(row, +1, fx); fx.sound = Sound::Select; return; }
     fx.sound = Sound::Select;
     if (id == "music") { music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; return; }
@@ -1913,6 +2027,7 @@ void Menu::activate(const Row &row, Effects &fx) {
         if (!m.conflict.empty() && !m.enabled) { set_status(m.conflict); }
         m.enabled = !m.enabled;
         store_mods();
+        fx.save = true;
         return;
     }
     if (id.compare(0, 3, "key") == 0 && id.size() > 3) { rebind_ = std::stoi(id.substr(3)); return; }
@@ -1936,7 +2051,7 @@ void Menu::activate(const Row &row, Effects &fx) {
         fx.sound = Sound::Select;
         return;
     }
-    if (id == "open_car_browser") { set_sub_screen(SubScreen::CarBrowser); return; }
+    if (id == "open_car_browser") { car_browser_seat_ = 0; set_sub_screen(SubScreen::CarBrowser); return; }
     if (id == "fshare_clear_streamed") {
         const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
         std::string err;
@@ -1973,13 +2088,6 @@ void Menu::activate(const Row &row, Effects &fx) {
     if (id == "career_continue") { launch_career(false, false); fx.close = true; return; }
     if (id == "career_classic_hub") { launch_career(true, false); fx.close = true; return; }
     if (id == "career_new") { launch_career(false, true); fx.close = true; return; }
-    if (id == "classic_ps2_toggle") {
-        cfg_.unified_frontend = false;
-        dirty_ = true;
-        fx.save = true;
-        fx.close = true;
-        return;
-    }
     // Screen D Quick Rail actions
     if (id == "qr_resume") { quick_rail_ = false; fx.close = true; return; }
     if (id == "qr_scoreboard") { quick_scoreboard_ = !quick_scoreboard_; return; }
@@ -2240,6 +2348,7 @@ Effects Menu::update(const Input &in) {
         }
     }
     if (in.dx && row.enabled && (row.kind == RowKind::Choice || row.kind == RowKind::Toggle)) change(row, in.dx, fx);
+    else if (in.dx && row.enabled && row.kind == RowKind::Check && row.id.compare(0, 3, "mod") == 0) activate(row, fx);
     if (in.accept && !(in.dx && row.slider_fraction >= 0)) activate(row, fx);
     if (in.details && !err && !online_modal_title()) {
         if (tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::None) {
@@ -2256,6 +2365,8 @@ Effects Menu::update(const Input &in) {
         fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
         if (tab_ == Tab::Graphics) {
             fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
+        } else if (tab_ == Tab::Mods || tab_ == Tab::Cheats || tab_ == Tab::Settings) {
+            fx.save = true;
         }
         set_status(std::string(tab_name(tab_)) + " reset to defaults");
     }
@@ -2264,7 +2375,8 @@ Effects Menu::update(const Input &in) {
         if (j >= 0 && j < (int)mods_.size() && !mods_[i].builtin && !mods_[j].builtin) {
             std::swap(mods_[i], mods_[j]);
             store_mods();
-            sel = j;
+            sel += in.move;
+            fx.save = true;
             fx.sound = Sound::Move;
         } else fx.sound = Sound::Error;
     }

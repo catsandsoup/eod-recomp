@@ -23,7 +23,7 @@
 
 namespace frontend {
 
-enum class Tab { Play, Mods, Graphics, Inputs, Settings, Count };
+enum class Tab { Play, Mods, Cheats, Graphics, Inputs, Settings, Count };
 const char *tab_name(Tab t);
 
 // Which prompts to draw: follows the last device that pressed something.
@@ -174,6 +174,7 @@ public:
 
     // Mods tab state
     std::vector<ModEntry> &mods() { return mods_; }
+    std::vector<std::string> active_mod_ids() const;
     void rescan_mods();
     void store_mods();  // cfg().mods <- the discovered mods' toggles and order; marks the menu dirty
 
@@ -253,6 +254,7 @@ private:
     void rows_play(std::vector<Row> &r);
     void rows_graphics(std::vector<Row> &r);
     void rows_mods(std::vector<Row> &r);
+    void rows_cheats(std::vector<Row> &r);
     void rows_settings(std::vector<Row> &r);
     void rows_inputs(std::vector<Row> &r);
     void rows_online(std::vector<Row> &r);
@@ -296,6 +298,7 @@ private:
     SubScreen sub_screen_ = SubScreen::None;
     int browser_cat_ = 0;
     int browser_sel_ = 0;
+    int car_browser_seat_ = 0;
     int rules_tab_ = 0;
     bool quick_rail_ = false;
     bool quick_scoreboard_ = false;
