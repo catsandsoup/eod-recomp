@@ -1031,8 +1031,13 @@ plume::RenderDescriptorSet *texture_set(Texture *t, uint32_t sampler) {
     // stage R6: a texture's Modern sets (8..15, one per CLAMP.WMS / WMT pair: the Modern look
     // addresses with the sampler) are made with its first set, so a look toggle creates none (P5)
     if (g_look_toggles.load() && !t->sets[sampler] && t->sets[0] && t->sets[8]) g_sets_late++;  // P5: must stay 0
-    if (t != &g_r.shadow_mask && !t->sets[sampler])
+    if (t != &g_r.shadow_mask && !t->sets[sampler]) {
         for (uint32_t i = sampler >= 8 ? 0 : 8; i < 16; i += 2) make(i == 0 ? 0 : i);  // and the Classic set 0
+        if (sampler >= 8) {
+            // Also pre-warm Classic linear mip-0 car body samplers (1,3,5,7) so look toggles stay late-free.
+            for (uint32_t i = 1; i < 8; i += 2) make(i);
+        }
+    }
     return make(sampler);
 }
 
@@ -3125,10 +3130,16 @@ void flush() {
         const uint32_t wms_mode = (pc.mode[0] >> M_WMS_SHIFT) & 3u;
         const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
         const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
-        const bool classic_hw_aniso = eod_detail::use_classic_hw_aniso(
+        const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
+        const bool car_mip0 = eod_detail::use_car_mip0_sampler(
+            modern, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
+        const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
             modern, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
             is_hud_or_shadow, (pc.mode[3] & 0x80000000u) != 0, wms_mode, wmt_mode);
-        if (classic_hw_aniso) {
+        if (car_mip0) {
+            samp = eod_detail::car_mip0_sampler_index(wms_mode, wmt_mode);
+            pc.mode[2] |= 0x80000000u;
+        } else if (classic_hw_aniso) {
             samp = 8u | (wms_mode ? 2u : 0u) | (wmt_mode ? 4u : 0u);
             pc.mode[2] |= 0x80000000u;
         }

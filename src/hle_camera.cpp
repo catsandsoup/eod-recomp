@@ -241,23 +241,41 @@ extern "C" void f_0034E530() {
         // NearFarRestore (0x34E518) never double-scale FOV during reflection passes.
         cam_wf(0x4CD488, orig_fov);
 
-        // Widen CPU/VU0 frustum culling bounds on High/Maximum to eliminate widescreen
-        // left/right edge object and shadow cutoffs while keeping behind-camera culling exact.
-        if (detail_pol.frustum_edge_margin > 1.0f) {
+        // Widen CPU/VU0 frustum culling bounds across all detail tiers in widescreen/high-FOV
+        // (and on High/Maximum) to eliminate left/right edge object and shadow cutoffs while
+        // keeping behind-camera & far-plane culling exact. Also update 0x4CD384 (guardband ratio).
+        const float edge_margin = eod_fov::effective_frustum_margin(
+            detail_pol.frustum_edge_margin, xscale, fov_deg);
+        if (edge_margin > 1.0f) {
             const float tan_wide = cam_rf(0x4CD378);
-            const auto fb = eod_fov::compute_frustum_bounds(tan_wide, detail_pol.frustum_edge_margin);
+            const auto fb = eod_fov::compute_frustum_bounds(tan_wide, edge_margin);
             cam_wf(0x4CD378, fb.tan_half);
             cam_wf(0x4CD37C, fb.sin_half);
             cam_wf(0x4CD380, fb.inv_cos_half);
+            cam_wf(0x4CD384, fb.inv_cos_guard_ratio);
         }
 
-        // Prevent widescreen aspect ratios and wider FOV from inflating ProjectionGetFovLodScale
-        // (0x3DD638), which would prematurely fade projected shadows (0x30A608) and drop car LODs.
+        // Prevent widescreen aspect ratios, wider FOV, and 3P/4P ViewGetLodDistanceFactor (2.0)
+        // from inflating ProjectionGetFovLodScale (0x3DD638), which would prematurely fade
+        // projected shadows (0x30A608/0x230830) and drop car/prop/crowd LODs.
+        const int views = static_cast<int>(ee_r32(0x3D1A74));
         const float native_lod_scale = cam_rf(0x3DD638);
         const float comp_lod_scale = eod_fov::compensate_lod_scale(
-            native_lod_scale, xscale, fov_deg, detail_pol.shadow_distance_mult);
+            native_lod_scale, xscale, fov_deg, detail_pol.shadow_distance_mult,
+            views, detail_pol.extend_split_far);
         if (comp_lod_scale != native_lod_scale) {
             cam_wf(0x3DD638, comp_lod_scale);
+        }
+
+        // Compensate *0x3DD6CC (f_00353A20: 2 * tan_half / viewport_w) so widescreen, high FOV,
+        // and split-screen half-width viewports never starve .tm0 hi-res mip0 car/world streaming.
+        const float native_mip_scale = cam_rf(0x3DD6CC);
+        const int vp_w = static_cast<int>(ee_r32(0x4CD390));
+        const int scr_w = static_cast<int>(ee_r32(0x3DC978));
+        const float comp_mip_scale = eod_fov::compensate_tex_mip_dist_scale(
+            native_mip_scale, xscale, fov_deg, vp_w, scr_w);
+        if (comp_mip_scale != native_mip_scale) {
+            cam_wf(0x3DD6CC, comp_mip_scale);
         }
     }
 

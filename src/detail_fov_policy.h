@@ -90,6 +90,26 @@ inline uint32_t world_strip_set_index(bool modern, bool classic_hw_aniso) {
     return (modern || classic_hw_aniso) ? 1u : 0u;
 }
 
+// Phase 4C (4.6): Classic Plume car body (VU1 0x2E0, M_SPEC) mip-0 lock.
+// Guarantees player & visible car bodies always sample mip-0 with linear filtering
+// (samplers[1|3|5|7]: min/mag LINEAR, maxLOD=0), never downscaling to blurry mip levels.
+inline bool use_car_mip0_sampler(bool modern, bool has_tex, bool is_car_body_spec,
+                                 uint32_t wms, uint32_t wmt) {
+    return !modern && has_tex && is_car_body_spec && wms <= 1u && wmt <= 1u;
+}
+
+inline uint32_t car_mip0_sampler_index(uint32_t wms, uint32_t wmt) {
+    return 1u | (wms ? 2u : 0u) | (wmt ? 4u : 0u);
+}
+
+// Phase 4C (4.6): Pin .tm0 hi-res mip0 textures for all active player cars (slots 0..views-1)
+// across all detail tiers & split-screen counts, and for all visible cars on Detail=Maximum.
+inline bool should_pin_car_tex_mip0(uint32_t car_slot, uint32_t active_views, const Policy &p) {
+    if (p.force_max_car_lod) return true;
+    const uint32_t player_count = std::clamp(active_views, 1u, 4u);
+    return car_slot < player_count;
+}
+
 }  // namespace eod_detail
 
 namespace eod_fov {
@@ -130,10 +150,33 @@ inline float apply_fov_radians(float base_fov_rad, int fov_deg, float aspect_x_s
 }
 
 struct FrustumBounds {
-    float tan_half;     // 0x4CD378: horizontal/vertical frustum tangent
-    float sin_half;     // 0x4CD37C: sin(half_angle) for VU0/MlistVisibilityCalc radius_scale
-    float inv_cos_half; // 0x4CD380: 1/cos(half_angle) for CPU FrustumTestSphere sphere radius
+    float tan_half;            // 0x4CD378: horizontal/vertical frustum tangent
+    float sin_half;            // 0x4CD37C: sin(half_angle) for VU0/MlistVisibilityCalc radius_scale
+    float inv_cos_half;        // 0x4CD380: 1/cos(half_angle) for CPU FrustumTestSphere sphere radius
+    float inv_cos_guard_ratio; // 0x4CD384: (1/cos(guard_half)) / (1/cos(half)) for clipFlag guardband
 };
+
+// Phase 4C (4.6): Widescreen & FOV frustum edge guard across ALL detail tiers.
+// Native 4:3 at 75 deg keeps tier_margin (1.0 / 1.08 / 1.15). Widescreen (16:10, 16:9, 21:9)
+// or wider FOV always applies a minimum edge guard (>= 1.08, scaling up for ultrawide) so
+// zero assets pop out at left/right edges while behind-camera & far-plane culling stay exact.
+inline float effective_frustum_margin(float tier_margin, float aspect_x_scale, int fov_deg) {
+    float m = (std::isfinite(tier_margin) && tier_margin >= 1.0f) ? tier_margin : 1.0f;
+    const bool wide = std::isfinite(aspect_x_scale) && aspect_x_scale > 0.25f && aspect_x_scale < 0.999f;
+    const bool wide_fov = clamp_fov_deg(fov_deg) > kDefaultFovDeg;
+    if (wide || wide_fov) {
+        float widescreen_floor = 1.08f;
+        if (wide && aspect_x_scale < 0.70f) {
+            // Ultrawide (e.g., 21:9 -> xscale ~0.571): stronger horizontal edge guard.
+            widescreen_floor = 1.14f;
+        } else if (wide && aspect_x_scale < 0.80f) {
+            // 16:9 (xscale 0.75)
+            widescreen_floor = 1.10f;
+        }
+        m = std::max(m, widescreen_floor);
+    }
+    return m;
+}
 
 // Widen CPU/VU0 frustum culling bounds by edge_margin (>= 1.0) without altering the
 // 3D projection matrix or disabling behind-camera / outside-frustum culling.
@@ -144,15 +187,45 @@ inline FrustumBounds compute_frustum_bounds(float tan_wide, float edge_margin) {
     const double tc = std::min(t0 * m, max_tan);
     const double half = std::atan(tc);
     const double c = std::max(std::cos(half), 1e-4);
-    return FrustumBounds{float(tc), float(std::sin(half)), float(1.0 / c)};
+    // Exact guardband clip ratio from f_0034E530_orig (0x40CCC000 = 6.3984375f):
+    // 0x4CD384 = (1 / cos(atan(tc * 6.3984375))) / (1 / cos(half)) = cos(half) / cos(guard_half).
+    const double guard_half = std::atan(tc * 6.3984375);
+    const double c_guard = std::max(std::cos(guard_half), 1e-5);
+    return FrustumBounds{float(tc), float(std::sin(half)), float(1.0 / c), float(c / c_guard)};
+}
+
+// Phase 4C (4.6): Projected shadow volume frustum culling sphere radius padding.
+// Extruded shadow volumes of off-edge casters (cars, barriers, trees, poles) can cast
+// diagonally into the visible left/right widescreen edges; pad the culling sphere radius
+// without disabling behind-camera or far-outside-frustum rejection.
+inline float shadow_cull_radius(float model_radius, float half_extrude, float aspect_x_scale,
+                                int fov_deg, eod_detail::Tier tier) {
+    const float base_r = (std::isfinite(model_radius) && model_radius > 0.0f ? model_radius : 0.0f) +
+                         (std::isfinite(half_extrude) && half_extrude > 0.0f ? half_extrude : 0.0f);
+    const bool wide = std::isfinite(aspect_x_scale) && aspect_x_scale > 0.25f && aspect_x_scale < 0.999f;
+    const bool wide_fov = clamp_fov_deg(fov_deg) > kDefaultFovDeg;
+    float mult = 1.0f;
+    float pad = 0.0f;
+    if (tier == eod_detail::Tier::Maximum) {
+        mult = 1.35f;
+        pad = 2.0f;
+    } else if (tier == eod_detail::Tier::High) {
+        mult = 1.28f;
+        pad = 1.5f;
+    } else if (wide || wide_fov) {
+        mult = 1.25f;
+        pad = 1.5f;
+    }
+    return base_r * mult + pad;
 }
 
 // Native ProjectionGetFovLodScale (0x3DD638) = tan(fov_wide / 2) / tan(0.85085).
-// Wider aspect (16:9, 16:10, 21:9) and higher user FOV inflate tan(fov_wide / 2),
-// which causes projected shadows (0x30A608) and car LODs to fade/drop prematurely.
-// Undo that inflation and apply the detail tier's shadow distance multiplier.
+// Wider aspect (16:9, 16:10, 21:9), higher user FOV, and 3P/4P ViewGetLodDistanceFactor (2.0)
+// inflate effective LOD distance, causing projected shadows (0x30A608/0x230830) and car/prop LODs
+// to fade/drop prematurely. Undo that inflation and apply the detail tier's shadow distance multiplier.
 inline float compensate_lod_scale(float native_lod_scale, float aspect_x_scale,
-                                  int fov_deg, float shadow_distance_mult) {
+                                  int fov_deg, float shadow_distance_mult,
+                                  int view_count = 1, bool extend_split_far = false) {
     if (!std::isfinite(native_lod_scale) || native_lod_scale <= 0.0f) return native_lod_scale;
     const double xscale = (std::isfinite(aspect_x_scale) && aspect_x_scale > 0.25f && aspect_x_scale < 1.0f)
                               ? double(aspect_x_scale)
@@ -161,8 +234,27 @@ inline float compensate_lod_scale(float native_lod_scale, float aspect_x_scale,
     const double tier_div = (std::isfinite(shadow_distance_mult) && shadow_distance_mult > 1.0f)
                                 ? double(shadow_distance_mult)
                                 : 1.0;
-    const double compensated = double(native_lod_scale) * xscale / (fov_scale * tier_div);
+    const double split_div = (extend_split_far && view_count >= 3) ? 2.0 : 1.0;
+    const double compensated = double(native_lod_scale) * xscale / (fov_scale * tier_div * split_div);
     return float(std::clamp(compensated, 0.05, double(native_lod_scale)));
+}
+
+// Phase 4C (4.6): Compensate *0x3DD6CC (f_00353A20: 2 * tan_half / viewport_w) for widescreen,
+// wider FOV, and split-screen half-width viewports so the .tm0 hi-res mip0 streamer never treats
+// car/world textures as 2x-6x farther away than native 4:3 1P.
+inline float compensate_tex_mip_dist_scale(float native_scale, float aspect_x_scale,
+                                           int fov_deg, int viewport_w, int screen_w) {
+    if (!std::isfinite(native_scale) || native_scale <= 0.0f) return native_scale;
+    const double xscale = (std::isfinite(aspect_x_scale) && aspect_x_scale > 0.25f && aspect_x_scale < 1.0f)
+                              ? double(aspect_x_scale)
+                              : 1.0;
+    const double fov_scale = std::max(1.0, double(tangent_scale(fov_deg)));
+    double vp_ratio = 1.0;
+    if (viewport_w > 0 && screen_w > 0 && viewport_w < screen_w) {
+        vp_ratio = std::clamp(double(viewport_w) / double(screen_w), 0.25, 1.0);
+    }
+    const double compensated = double(native_scale) * xscale * vp_ratio / fov_scale;
+    return float(std::clamp(compensated, 1e-6, double(native_scale)));
 }
 
 // Widened sky-dome visibility half-cone (radians) for SkyDraw (0x223858).

@@ -15,6 +15,7 @@
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
+#include "detail_fov_policy.h"
 #include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
 
@@ -234,7 +235,14 @@ bool shadow_cull_sphere(uint32_t sp, uint32_t model_id, uint32_t mat_ptr, uint32
     wf(sp + 8, wz);
     sw(sp + 16, 1);  // clipFlag = 1
 
-    const float radius = fadd_ps2(half_len, rf(hdr + 24));
+    float radius = fadd_ps2(half_len, rf(hdr + 24));
+    // Phase 4C (4.6): Pad projected shadow volume culling sphere in widescreen / high-FOV /
+    // High / Maximum so off-edge casters casting into left/right edges never pop out.
+    if (!diff_in_original_side()) {
+        const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+        radius = eod_fov::shadow_cull_radius(rf(hdr + 24), half_len, rf(0x3DD658),
+                                             g_config.fov, detail_pol.tier);
+    }
     set(4, (int32_t)sp);
     set(5, (int32_t)(sp + 16));
     set_f(12, fu(radius));
@@ -567,6 +575,10 @@ void viewport_render_finish_parity() {
         set(7, vh);
         call(f_0034D8A0, 0x20F398);
     }
+
+    // Phase 4C (4.6): Keep .tm0 hi-res mip0 texture streaming enabled in 2P-4P split-screen
+    // (retail 0x20F1F4 disables *0x3DD6C4 when views >= 3).
+    sw(0x3DD6C4, 1);
 
     set(4, (int32_t)cam);
     call(f_0034D7D0, 0x20F3A0);

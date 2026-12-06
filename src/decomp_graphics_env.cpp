@@ -11,9 +11,11 @@
 // Full instruction-level proofs and struct maps: docs/DECOMP_GRAPHICS_LEDGER.md.
 #include "decomp_graphics_env.h"
 
+#include "core/config.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
+#include "detail_fov_policy.h"
 
 #include <cstdint>
 
@@ -854,6 +856,18 @@ void viewport_set() {
     set(29, static_cast<int32_t>(f.caller_sp));
     set64(31, f.ra);
     f_00353A20();
+    // Phase 4C (4.6): Compensate *0x3DD6CC after ViewportSet so widescreen, high FOV, and
+    // 2P/3P/4P split-screen viewports never inflate .tm0 hi-res mip0 streaming distance.
+    if (!diff_in_original_side()) {
+        const float native_mip_scale = lf(kTexMipDistScale);
+        const float xscale = lf(kDisplayAspectXScale);
+        const int scr_w = lw(kScreenWidth);
+        const float comp = eod_fov::compensate_tex_mip_dist_scale(
+            native_mip_scale, xscale, g_config.fov, w, scr_w);
+        if (comp != native_mip_scale) {
+            sf(kTexMipDistScale, comp);
+        }
+    }
 }
 
 // ---- 0x35E200 Vu1SetViewport(x, y, w, h) ----------------------------------------------------

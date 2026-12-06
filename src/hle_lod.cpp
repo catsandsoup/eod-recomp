@@ -8,6 +8,7 @@
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "core/config.h"
+#include "core/diff_harness.h"
 #include "detail_fov_policy.h"
 #include "lod_thresholds.h"
 #include "visual_car_list.h"
@@ -107,6 +108,39 @@ void sync_all_car_lods_if_needed() {
             apply_car_lod_live(kv.second, force_max, factor, tier);
     }
 }
+
+// Phase 4C (4.6): Guarantee player car(s) (and all visible cars on Detail=Maximum) keep their
+// .tm0 hi-res mip0 paint textures pinned in the EE texture streamer across 1P/2P/3P/4P.
+// Mirrors f_003539B8 (TexturePinHiResMip0) without clobbering EE call state.
+void pin_car_hires_mip0_textures(const VisualCarTraversal &cars) {
+    if (diff_in_original_side()) return;
+    const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+    const uint32_t views = ee_r32(0x3D1A74);
+    if (g_config.split_screen_parity && views >= 2) {
+        // Lift the PS2 3P/4P disable (0x20F1F4 -> f_00353958(views < 3)) so .tm0 mip0 stays active.
+        ee_w32(0x3DD6C4, 1);
+    }
+    const uint32_t slot_table = ee_r32(0x4D2D30);
+    if (!ram(slot_table, 512u * 0x44u)) return;
+    for (unsigned i = 0; const uint32_t object = cars.entry(i); ++i) {
+        if (!ram(object, 0x554)) continue;
+        const uint32_t car_slot = ee_r32(object + 0x40);
+        if (!eod_detail::should_pin_car_tex_mip0(car_slot, views, detail_pol)) continue;
+        const uint32_t paint_slot = ee_r32(object + 0x4FC);
+        if (paint_slot >= 512u) continue;
+        const uint32_t entry = slot_table + paint_slot * 0x44u;
+        if (ee_r32(entry + 0x34) == 0) continue;  // no .tm0 hi-res mip0 attached
+        const float cur_metric = loadf(entry + 0x30);
+        constexpr float kPinMetric = 1e-5f;
+        if (!std::isfinite(cur_metric) || cur_metric > kPinMetric) {
+            storef(entry + 0x30, kPinMetric);
+        }
+        const int32_t used = static_cast<int32_t>(ee_r32(entry + 0x40));
+        if (used < 1000000) {
+            ee_w32(entry + 0x40, 1000000u);
+        }
+    }
+}
 }
 extern "C" void f_0021ABF8() {
     const uint32_t object=arg_u32(0),ra=g_ee.r[31].uw[0];
@@ -167,7 +201,6 @@ extern "C" void f_0021ABF8() {
     if (!valid && factor!=1 && errors++<64) std::fprintf(stderr,"[lod] multiplier rejected object=%08x (layout/count/min/handles/thresholds)\n",object);
 }
 void eod_visual_car_select_lod_index();  // src/native_lod.cpp (0x21C6E0, readable)
-#include "core/diff_harness.h"
 namespace {
 // LOD index histograms per view count (EOD_LOD_HIST=1): every car of every batch selection
 // (0x218E68) and every single selection (0x21C6E0), printed every 600 frames and at exit
@@ -219,6 +252,7 @@ extern "C" void f_00218E68() {
         f_00218E68_cars(&cars);
     else
         f_00218E68_orig();
+    pin_car_hires_mip0_textures(cars);
     if (log) {
         ++lines;
         for (unsigned i = 0; const uint32_t object = cars.entry(i); ++i)
