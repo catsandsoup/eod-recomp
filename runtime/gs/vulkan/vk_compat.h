@@ -172,8 +172,11 @@ inline void window_pixels(SDL_Window *win, int &w, int &h) { SDL_GetWindowSizeIn
 inline const bool asyncMoltenVKSubmits = [] { return setenv("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "0", 0) == 0; }();
 #endif
 inline void require(VkResult r, const char *what) {
-    if (r != VK_SUCCESS)
+    if (r != VK_SUCCESS) {
+        ::log_write(LOG_CORE, "[vkgs] fatal: %s VkResult=%d", what, (int)r);
+        std::fprintf(stderr, "[vkgs] fatal: %s VkResult=%d\n", what, (int)r);
         throw std::runtime_error(std::string(what) + " VkResult=" + std::to_string(r));
+    }
 }
 struct HostBuffer {
     VkBuffer buffer{};
@@ -1991,7 +1994,12 @@ inline Texture *Context::acquire(bool /*frameVsync*/) {
     if (early_scene_submit && recording && !waitAcquire) submit(false, false);
     auto r = vkAcquireNextImageKHR(device, swap, UINT64_MAX, acquired, VK_NULL_HANDLE, &backIndex);
     swapStatus = r;
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
+    if (r == VK_ERROR_OUT_OF_DATE_KHR
+#ifdef VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+        || r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+#endif
+    ) {
+        swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
         return nullptr;
     }
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
@@ -2040,8 +2048,15 @@ inline bool Context::present() {
     // Consume the acquired image before processing either WSI status. Check
     // again on the next acquire, when the drawable may have been restored.
     if (r != VK_SUCCESS) {
-        if (r != VK_ERROR_OUT_OF_DATE_KHR && r != VK_SUBOPTIMAL_KHR) require(r, "present");
-        swapStatus = r;
+        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR
+#ifdef VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+            || r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+#endif
+        ) {
+            swapStatus = (r == VK_SUBOPTIMAL_KHR) ? r : VK_ERROR_OUT_OF_DATE_KHR;
+        } else {
+            require(r, "present");
+        }
     }
     return r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR;
 }

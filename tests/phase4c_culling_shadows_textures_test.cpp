@@ -1,7 +1,9 @@
-// Phase 4C (4.6) automated test:
-//   Exhaustive Asset-by-Asset Culling, Shadows, Player Car Max-Res Textures & Widescreen Frustum Audit
+// Phase 4C (4.6) + BUG-025 (4.7) automated test:
+//   Exhaustive Asset-by-Asset Culling, Shadows, Player Car Max-Res Textures, Widescreen Frustum Audit
+//   & 100% Shadow/Composite/Display Target Coverage Across RenderScale 1..8 + Resize/Maximize/Fullscreen
 #include "detail_fov_policy.h"
 #include "platform/display_rect.h"
+#include "render/plume_budget.h"
 #include "render/world_visibility.h"
 
 #include <cmath>
@@ -272,6 +274,89 @@ void test_edge_and_invalid_inputs() {
     CHECK(std::isfinite(ms) && ms > 0.0f);
 }
 
+// 6. BUG-025 (P0 Hard Build Gate):
+//    Assert shadow target Pass 1 viewport/depth-lookup, Pass 2 composite viewport/scissor/UV
+//    coverage == 100% of main target across RenderScale 1..8, max_shadow_scale 1..8, and
+//    1P / 2P / 4P split-screen viewports (0 sub-rect seam), plus display-history spare target
+//    dimension parity across 1080p/1440p/4K/5K windowed -> maximized -> fullscreen transitions.
+void test_bug025_shadow_and_display_target_coverage_scales_1_to_8() {
+    struct ViewCase {
+        uint32_t rt_w, rt_h;
+        int32_t vx, vy, vw, vh;
+    };
+    const ViewCase views[] = {
+        {320, 448, 0, 0, 640, 448},     // 1P full screen
+        {320, 224, 0, 0, 640, 224},     // 2P top
+        {320, 224, 0, 224, 640, 224},   // 2P bottom
+        {320, 224, 0, 0, 320, 224},     // 4P top-left
+        {320, 224, 320, 0, 320, 224},   // 4P top-right
+        {320, 224, 0, 224, 320, 224},   // 4P bottom-left
+        {320, 224, 320, 224, 320, 224}, // 4P bottom-right
+    };
+    constexpr uint32_t kGsW = 640u, kGsH = 448u;
+
+    for (uint32_t sc = 1u; sc <= 8u; ++sc) {
+        for (uint32_t cap = 1u; cap <= 8u; ++cap) {
+            for (const auto &v : views) {
+                const auto cov = native::compute_shadow_pass_coverage(
+                    v.rt_w, v.rt_h, v.vx, v.vy, v.vw, v.vh, kGsW, kGsH, sc, cap);
+                CHECK(cov.extent.tex_w == cov.extent.eff_rt_w * sc);
+                CHECK(cov.extent.tex_h == cov.extent.eff_rt_h * sc);
+                CHECK(cov.extent.tex_w > 0u && cov.extent.tex_h > 0u);
+
+                // Pass 2 composite viewport covers 100% of main target
+                CHECK(cov.pass2_vp_w == kGsW * sc);
+                CHECK(cov.pass2_vp_h == kGsH * sc);
+                // Pass 2 composite scissor covers 100% of active viewport (0 sub-rect crop)
+                CHECK(cov.pass2_sc_x0 == v.vx * static_cast<int32_t>(sc));
+                CHECK(cov.pass2_sc_y0 == v.vy * static_cast<int32_t>(sc));
+                CHECK(cov.pass2_sc_x1 == (v.vx + v.vw) * static_cast<int32_t>(sc));
+                CHECK(cov.pass2_sc_y1 == (v.vy + v.vh) * static_cast<int32_t>(sc));
+
+                // Pass 1 depth lookup at bottom-right shadow texel reaches the bottom-right of active view
+                const double expect_depth_x = static_cast<double>((v.vx + v.vw) * static_cast<int32_t>(sc));
+                const double expect_depth_y = static_cast<double>((v.vy + v.vh) * static_cast<int32_t>(sc));
+                const double max_step_x = static_cast<double>(v.vw) / static_cast<double>(cov.extent.eff_rt_w);
+                const double max_step_y = static_cast<double>(v.vh) / static_cast<double>(cov.extent.eff_rt_h);
+                CHECK(cov.pass1_depth_max_x >= expect_depth_x - max_step_x - 1.0);
+                CHECK(cov.pass1_depth_max_x <= expect_depth_x + max_step_x + 1.0);
+                CHECK(cov.pass1_depth_max_y >= expect_depth_y - max_step_y - 1.0);
+                CHECK(cov.pass1_depth_max_y <= expect_depth_y + max_step_y + 1.0);
+
+                // Pass 2 UV at bottom-right main pixel reaches 100% of shadow_mask extent
+                CHECK(cov.pass2_uv_max_x >= static_cast<double>(cov.extent.tex_w) - 1.5);
+                CHECK(cov.pass2_uv_max_x <= static_cast<double>(cov.extent.tex_w) + 1.5);
+                CHECK(cov.pass2_uv_max_y >= static_cast<double>(cov.extent.tex_h) - 1.5);
+                CHECK(cov.pass2_uv_max_y <= static_cast<double>(cov.extent.tex_h) + 1.5);
+            }
+        }
+    }
+
+    // Display-history spare target (640x512 GS scanout surface) across resize/maximize/fullscreen
+    const int heights[] = {720, 1080, 1440, 2160, 2880, 3584};
+    uint32_t spare_w = 0, spare_h = 0;
+    uint32_t prev_sc = 0;
+    for (int h : heights) {
+        const uint32_t sc = static_cast<uint32_t>(scale_for_display_height(h, 8));
+        CHECK(sc >= 1u && sc <= 8u);
+        if (prev_sc != 0u && sc != prev_sc) {
+            // Stale spare from previous scale MUST be detected as mismatched (prevents 57%x66% flicker)
+            CHECK(!native::display_spare_matches_target(spare_w, spare_h, 640u, 512u, sc));
+        }
+        // After resize_internal_targets() / recreate, spare matches 100% of main target
+        spare_w = 640u * sc;
+        spare_h = 512u * sc;
+        CHECK(native::display_spare_matches_target(spare_w, spare_h, 640u, 512u, sc));
+        prev_sc = sc;
+    }
+    // Reverse transition (5K fullscreen -> 1080p windowed -> 5K maximized)
+    const uint32_t sc_5k = static_cast<uint32_t>(scale_for_display_height(2880, 8));
+    const uint32_t sc_1440 = static_cast<uint32_t>(scale_for_display_height(1440, 8));
+    CHECK(sc_5k == 7u && sc_1440 == 4u);
+    CHECK(!native::display_spare_matches_target(640u * sc_1440, 512u * sc_1440, 640u, 512u, sc_5k));
+    CHECK(native::display_spare_matches_target(640u * sc_5k, 512u * sc_5k, 640u, 512u, sc_5k));
+}
+
 }  // namespace
 
 int main() {
@@ -280,6 +365,7 @@ int main() {
     test_split_screen_lod_and_shadow_parity();
     test_player_car_max_res_textures();
     test_edge_and_invalid_inputs();
+    test_bug025_shadow_and_display_target_coverage_scales_1_to_8();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "phase4c_culling_shadows_textures_test: %d failures\n", g_failures);

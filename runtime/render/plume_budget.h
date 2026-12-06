@@ -79,6 +79,60 @@ inline ShadowTargetExtent compute_shadow_target_extent(
     return out;
 }
 
+// Pure-C++ model of Pass 1 (shadow volume -> shadow_mask) & Pass 2 (shadow_mask -> main color)
+// viewport, scissor, and UV coverage, plus display-history spare target dimension parity (BUG-025).
+struct ShadowPassCoverage {
+    ShadowTargetExtent extent{};
+    double pass1_vp_x = 0.0, pass1_vp_y = 0.0, pass1_vp_w = 0.0, pass1_vp_h = 0.0;
+    uint32_t pass2_vp_w = 0, pass2_vp_h = 0;
+    int32_t pass2_sc_x0 = 0, pass2_sc_y0 = 0, pass2_sc_x1 = 0, pass2_sc_y1 = 0;
+    double pass1_depth_max_x = 0.0, pass1_depth_max_y = 0.0;
+    double pass2_uv_max_x = 0.0, pass2_uv_max_y = 0.0;
+};
+
+inline ShadowPassCoverage compute_shadow_pass_coverage(
+    uint32_t rt_w, uint32_t rt_h, int32_t vx, int32_t vy, int32_t vw, int32_t vh,
+    uint32_t gs_w, uint32_t gs_h, uint32_t render_scale,
+    uint32_t max_shadow_scale = kDefaultMaxShadowScale) {
+    ShadowPassCoverage cov{};
+    const uint32_t sc = std::max(1u, render_scale);
+    cov.extent = compute_shadow_target_extent(rt_w, rt_h, sc, max_shadow_scale);
+    if (vw <= 0 || vh <= 0 || cov.extent.eff_rt_w == 0 || cov.extent.eff_rt_h == 0) return cov;
+    const double kx = static_cast<double>(cov.extent.eff_rt_w) / static_cast<double>(vw);
+    const double ky = static_cast<double>(cov.extent.eff_rt_h) / static_cast<double>(vh);
+    cov.pass1_vp_x = -static_cast<double>(vx) * kx * sc;
+    cov.pass1_vp_y = -static_cast<double>(vy) * ky * sc;
+    cov.pass1_vp_w = static_cast<double>(gs_w) * kx * sc;
+    cov.pass1_vp_h = static_cast<double>(gs_h) * ky * sc;
+    cov.pass2_vp_w = gs_w * sc;
+    cov.pass2_vp_h = gs_h * sc;
+    cov.pass2_sc_x0 = std::max(0, vx) * static_cast<int32_t>(sc);
+    cov.pass2_sc_y0 = std::max(0, vy) * static_cast<int32_t>(sc);
+    cov.pass2_sc_x1 = std::min(static_cast<int32_t>(gs_w), vx + vw) * static_cast<int32_t>(sc);
+    cov.pass2_sc_y1 = std::min(static_cast<int32_t>(gs_h), vy + vh) * static_cast<int32_t>(sc);
+    // Max sampled main-depth pixel at shadow_mask's bottom-right pixel (shadow_ps Pass 1)
+    cov.pass1_depth_max_x = static_cast<double>(vx) * sc +
+                            (static_cast<double>(cov.extent.tex_w - 1u) + 0.9375) *
+                                static_cast<double>(vw) / static_cast<double>(cov.extent.eff_rt_w);
+    cov.pass1_depth_max_y = static_cast<double>(vy) * sc +
+                            (static_cast<double>(cov.extent.tex_h - 1u) + 0.9375) *
+                                static_cast<double>(vh) / static_cast<double>(cov.extent.eff_rt_h);
+    // Max sampled shadow_mask texel at main viewport's bottom-right pixel (shadow_ps Pass 2)
+    const double px_max = static_cast<double>((vx + vw) * static_cast<int32_t>(sc) - 1);
+    const double py_max = static_cast<double>((vy + vh) * static_cast<int32_t>(sc) - 1);
+    cov.pass2_uv_max_x = (px_max - static_cast<double>(vx) * sc + 0.9375) *
+                         static_cast<double>(cov.extent.eff_rt_w) / static_cast<double>(vw);
+    cov.pass2_uv_max_y = (py_max - static_cast<double>(vy) * sc + 0.9375) *
+                         static_cast<double>(cov.extent.eff_rt_h) / static_cast<double>(vh);
+    return cov;
+}
+
+inline bool display_spare_matches_target(uint32_t spare_w, uint32_t spare_h,
+                                         uint32_t gs_w, uint32_t gs_h, uint32_t render_scale) {
+    const uint32_t sc = std::max(1u, render_scale);
+    return spare_w == gs_w * sc && spare_h == gs_h * sc;
+}
+
 // ---- Bounded Sun Cascade & Scene-Capture Budgets --------------------------------------------
 inline constexpr uint32_t kDefaultSunCascadeRes = 2048u;
 inline constexpr uint32_t kMinSunCascadeRes = 512u;

@@ -3381,6 +3381,10 @@ void redraw() {
     show(g_config.vsync);
 }
 
+#ifdef EOD_PLUME
+void release_display_spare();
+#endif
+
 namespace {
 void resize_internal_targets(int new_scale) {
     if (new_scale == g_scale || new_scale < 1) return;
@@ -3400,6 +3404,12 @@ void resize_internal_targets(int new_scale) {
         vkQueueWaitIdle(g_dev->queue);
     }
     native::invalidate_surface_wrappers();
+#ifdef EOD_PLUME
+    // BUG-025: Release display-history rotation spare before changing g_scale; otherwise
+    // native_display_copy() alternates the old-scale spare with the new-scale target every frame.
+    release_display_spare();
+#endif
+    g_native_display_history = false;
     for (Surface *s : g_surfaces) {
         release(s->srv);
         release(s->rtv);
@@ -3432,6 +3442,7 @@ void show(bool vsync, bool fresh_scanout) {
     EOD_ZONE("gs.show");
     g_dev->gpu_report();
     if (g_dev->surface) {
+        int want_scale = g_scale;
         if (g_config.render_scale == 0) {
             int pw = 0, ph = 0;
             vkgs::window_pixels(g_dev->window, pw, ph);
@@ -3439,10 +3450,12 @@ void show(bool vsync, bool fresh_scanout) {
                 const int target_h = (platform_fullscreen() && g_config.height > 0)
                                          ? std::min(ph, g_config.height)
                                          : ph;
-                const int want_scale = scale_for_display_height(target_h, g_max_scale);
-                if (want_scale != g_scale) resize_internal_targets(want_scale);
+                want_scale = scale_for_display_height(target_h, g_max_scale);
             }
+        } else {
+            want_scale = std::clamp(g_config.render_scale, 1, g_max_scale);
         }
+        if (want_scale != g_scale) resize_internal_targets(want_scale);
         if (auto *back = g_dev->acquire(vsync)) {
             float black[4] = {0, 0, 0, 1};
             g_ctx->ClearRenderTargetView(back, black);

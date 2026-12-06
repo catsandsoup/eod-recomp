@@ -12,6 +12,14 @@
 // texture and its views alternate; GS page ownership stays on the Surface.
 static Surface g_display_spare{};
 
+void release_display_spare() {
+    release(g_display_spare.srv);
+    release(g_display_spare.rtv);
+    release(g_display_spare.dsv);
+    release(g_display_spare.tex);
+    g_display_spare = {};
+}
+
 bool native_display_copy(const Env &e) {
     // The scaled sprite path fills the lower edge when it reaches the scissor.
     if (g_scale > 1 && e.scy1 != 447) return false;
@@ -54,6 +62,19 @@ bool native_display_copy(const Env &e) {
         return value && value[0] == '1';
     }();
     const bool rotate = !snapshot && dst->w == width && dst->h == 512;
+    const UINT expected_spare_w = (UINT)(dst->w * g_scale);
+    const UINT expected_spare_h = (UINT)(dst->h * g_scale);
+    if (rotate && g_display_spare.tex &&
+        (g_display_spare.tex->desc.Width != expected_spare_w ||
+         g_display_spare.tex->desc.Height != expected_spare_h)) {
+        // Defensive guard (BUG-025): never alternate a stale-scale spare with dst->tex.
+        g_dev->submit();
+        {
+            vkgs::Context::QueueLock lock(g_dev->queueMutex);
+            vkQueueWaitIdle(g_dev->queue);
+        }
+        release_display_spare();
+    }
     if (rotate && !g_display_spare.tex) {
         g_display_spare.psm = PSMCT32;
         g_display_spare.w = dst->w;

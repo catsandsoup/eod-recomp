@@ -2162,6 +2162,7 @@ void resize_internal_targets(int new_scale) {
     g_surfaces.clear();
     memset(g_owner, 0, sizeof g_owner);
     memset(g_vram_ok, 0, sizeof g_vram_ok);
+    g_bound_rt = g_bound_ds = nullptr;
     g_state_valid = false;
     for (TempTex &t : g_temp) {
         release(t.srv);
@@ -2197,13 +2198,16 @@ void show(bool vsync) {
                     bb->Release();
                 }
             }
+            int want_scale = g_scale;
             if (g_config.render_scale == 0 && g_back_h > 0) {
                 const int target_h = (platform_fullscreen() && g_config.height > 0)
                                          ? std::min(g_back_h, g_config.height)
                                          : g_back_h;
-                const int want_scale = scale_for_display_height(target_h, kLegacyMaxRenderScale);
-                if (want_scale != g_scale) resize_internal_targets(want_scale);
+                want_scale = scale_for_display_height(target_h, kLegacyMaxRenderScale);
+            } else if (g_config.render_scale > 0) {
+                want_scale = std::clamp(g_config.render_scale, 1, kLegacyMaxRenderScale);
             }
+            if (want_scale != g_scale) resize_internal_targets(want_scale);
             float black[4] = {0, 0, 0, 1};
             g_ctx->ClearRenderTargetView(g_back_rtv, black);
             int x, y, w, h;

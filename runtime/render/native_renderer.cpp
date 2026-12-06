@@ -5026,6 +5026,34 @@ void invalidate_surface_wrappers() {
     g_r.framebuffers.clear();
     g_r.wrappers.clear();
     g_r.shadow_zset_pool.clear();
+    g_r.strip_color = 0;
+    g_r.strip_depth = 0;
+    g_r.strip_framebuffer = nullptr;
+    g_r.shadow_fb.reset();
+    g_r.shadow_fb_depth = 0;
+    g_r.shadow_mask.tex.reset();
+    for (auto &s : g_r.shadow_mask.sets) s.reset();
+    g_r.shadow_mask.w = 0;
+    g_r.shadow_mask.h = 0;
+    g_r.sun_view.reset();
+    g_r.sun_maps.receiver_set.reset();
+    g_r.sun_maps.scene_framebuffer.reset();
+    g_r.sun_maps.scene_color.reset();
+    g_r.sun_maps.scene_depth.reset();
+    g_r.sun_maps.shadow_mask.reset();
+    g_r.sun_maps.mask_fb.reset();
+    g_r.sun_maps.color_image = 0;
+    g_r.sun_maps.depth_image = 0;
+    g_r.sun_maps.size[0] = g_r.sun_maps.size[1] = 0;
+    g_r.sun_maps.mask_size[0] = g_r.sun_maps.mask_size[1] = 0;
+    g_r.sun_maps.mask_valid_vb = ~0ull;
+    for (auto &view : g_r.scene_views) {
+        view.color_source = 0;
+        view.depth_source = 0;
+        view.world_drawn = false;
+        view.blocked = false;
+        for (auto &snapshot : view.inputs) snapshot.reset();
+    }
     g_r.trash.clear();
 #endif
 }
