@@ -3388,6 +3388,10 @@ void release_display_spare();
 namespace {
 void resize_internal_targets(int new_scale) {
     if (new_scale == g_scale || new_scale < 1) return;
+#ifdef EOD_PLUME
+    // Flush any pending Plume world/shadow draws onto the current-scale targets before readback & destroy.
+    native::gs_barrier();
+#endif
     flush();
     // Preserve any GPU-owned pages into gs::vram before recreating targets so there is zero blank frame.
     for (Surface *s : g_surfaces) {

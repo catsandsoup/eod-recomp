@@ -1994,11 +1994,8 @@ inline Texture *Context::acquire(bool /*frameVsync*/) {
     if (early_scene_submit && recording && !waitAcquire) submit(false, false);
     auto r = vkAcquireNextImageKHR(device, swap, UINT64_MAX, acquired, VK_NULL_HANDLE, &backIndex);
     swapStatus = r;
-    if (r == VK_ERROR_OUT_OF_DATE_KHR
-#ifdef VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-        || r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-#endif
-    ) {
+    constexpr VkResult kFullScreenExclusiveLost = static_cast<VkResult>(-1000255000);  // VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == kFullScreenExclusiveLost) {
         swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
         return nullptr;
     }
@@ -2048,11 +2045,8 @@ inline bool Context::present() {
     // Consume the acquired image before processing either WSI status. Check
     // again on the next acquire, when the drawable may have been restored.
     if (r != VK_SUCCESS) {
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR
-#ifdef VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-            || r == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-#endif
-        ) {
+        constexpr VkResult kFullScreenExclusiveLost = static_cast<VkResult>(-1000255000);  // VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
+        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR || r == kFullScreenExclusiveLost) {
             swapStatus = (r == VK_SUBOPTIMAL_KHR) ? r : VK_ERROR_OUT_OF_DATE_KHR;
         } else {
             require(r, "present");
