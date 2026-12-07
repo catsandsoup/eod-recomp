@@ -3408,6 +3408,15 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
         auto *source = new std::shared_ptr<Mesh>(std::move(geometry));
         post(CMD_TRANSIENT_MESH, &source, sizeof source);
     }
+    if (do_bypass && !indexed_queue) {
+        post(CMD_OBJ_FINALIZE, &p, sizeof p);
+        g_obj_active = true;
+        g_obj_bypassed = true;
+        g_sent_key = key;
+        clipped_world_continuation = false;
+        *bypass_vu1 = true;
+        return false;
+    }
     post(CMD_OBJ, &p, sizeof p);
     if (indexed_queue) {
         auto *owned = indexed_queue.release();

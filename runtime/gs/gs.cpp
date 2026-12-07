@@ -3409,6 +3409,7 @@ void gs_vblank() {
                 char ee[256], gsl[256];
                 prof_report(ee, sizeof ee, gsl, sizeof gsl);
                 fprintf(stderr, "%s\n%s\n", ee, gsl);
+                LOG(LOG_CORE, "%s | %s", ee, gsl);
                 if (shadow_vram_enabled()) {
                     const auto &svs = shadow_stats();
                     LOG(LOG_CORE,

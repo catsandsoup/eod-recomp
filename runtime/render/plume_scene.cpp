@@ -55,9 +55,77 @@ plume::RenderPipeline *PipelineCache::pipeline(uint32_t key) {
         pipeline(key & ~K_SCENE_INPUTS);
         return make_pipeline(key);
     }
-    if ((key & 15) != B_SHADOW && !(key & (K_BOOTSTRAP_QUAD | K_VFX_BILLBOARD)))
+    if ((key & 15) != B_SHADOW && !(key & (K_BOOTSTRAP_QUAD | K_VFX_BILLBOARD)) && !prewarming_)
         make_pipeline((key ^ K_MODERN) & ~K_STATIC_QUEUE);
     return make_pipeline(key);
+}
+
+uint32_t PipelineCache::prewarm_classic_pipelines(bool with_modern_twin) {
+    if (!device_) return 0;
+    prewarming_ = true;
+    const size_t before = pipelines_.size();
+    auto warm = [&](uint32_t key) {
+        make_pipeline(key);
+        if (with_modern_twin && (key & 15) != B_SHADOW && !(key & (K_BOOTSTRAP_QUAD | K_VFX_BILLBOARD)))
+            make_pipeline((key ^ K_MODERN) & ~K_STATIC_QUEUE);
+    };
+    // Common Classic 3D world/car/prop/water/particle pipelines (depth GEQUAL/GREATER/ALWAYS, zwrite 0/1, RGBA/RGB masks).
+    constexpr uint32_t kBlends[] = {B_OPAQUE, B_MIX, B_ADD, B_REVSUB, B_SCALE, B_DST_ADD};
+    constexpr uint32_t kMasks[] = {0xFu, 0x7u};
+    for (uint32_t blend : kBlends) {
+        for (uint32_t mask : kMasks) {
+            // Depth-tested 3D (GEQUAL zf=1, zwrite=1 and zwrite=0)
+            warm(blend | (1u << 4) | (1u << 6) | (1u << 7) | (mask << 8));
+            warm(blend | (1u << 4) | (0u << 6) | (1u << 7) | (mask << 8));
+            // Depth ALWAYS (zf=0, zwrite=0/1)
+            warm(blend | (0u << 4) | (0u << 6) | (1u << 7) | (mask << 8));
+            warm(blend | (0u << 4) | (1u << 6) | (1u << 7) | (mask << 8));
+            // 2D / HUD (no depth attachment)
+            warm(blend | (mask << 8));
+        }
+    }
+    // Depth-only pass (mask=0, GEQUAL, zwrite=1)
+    warm(B_OPAQUE | (1u << 4) | (1u << 6) | (1u << 7));
+    // Static queue projection variants (0x02A8 track props, Classic)
+    warm(B_OPAQUE | (1u << 4) | (1u << 6) | (1u << 7) | (0xFu << 8) | K_STATIC_QUEUE);
+    warm(B_OPAQUE | (1u << 4) | (1u << 6) | (1u << 7) | (0x7u << 8) | K_STATIC_QUEUE);
+    warm(B_MIX | (1u << 4) | (1u << 6) | (1u << 7) | (0xFu << 8) | K_STATIC_QUEUE);
+    warm(B_MIX | (1u << 4) | (0u << 6) | (1u << 7) | (0xFu << 8) | K_STATIC_QUEUE);
+    // Projected shadow volume passes (front B_ADD cull BACK, back B_REVSUB cull FRONT, composite B_SHADOW)
+    warm(B_ADD | (0xFu << 8) | (1u << 12) | (1u << 14) | K_NOCLIP);
+    warm(B_REVSUB | (0xFu << 8) | (2u << 12) | (1u << 14) | K_NOCLIP);
+    warm(B_SHADOW | (0x7u << 8));
+    // Common K_GENERIC blend classes (opaque sf=1/df=0, SRC1_ALPHA/INV_SRC1_ALPHA, SRC1_ALPHA/ONE)
+    constexpr uint32_t kGenBlends[] = {
+        K_GENERIC | (1u << 16),                  // opaque (!abe)
+        K_GENERIC | (2u << 16) | (3u << 18),     // SRC1_ALPHA / INV_SRC1_ALPHA
+        K_GENERIC | (2u << 16) | (1u << 18),     // SRC1_ALPHA / ONE (additive)
+        K_GENERIC | (2u << 16) | (1u << 18) | (2u << 20), // REV_SUBTRACT
+        K_GENERIC | (2u << 16) | (0u << 18),     // SRC1_ALPHA / ZERO
+        K_GENERIC | (1u << 16) | (2u << 18),     // ONE / SRC1_ALPHA
+    };
+    for (uint32_t gen : kGenBlends) {
+        for (uint32_t mask : kMasks) {
+            warm(gen | (1u << 4) | (1u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (1u << 4) | (0u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (2u << 4) | (1u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (2u << 4) | (0u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (0u << 4) | (0u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (0u << 4) | (1u << 6) | (1u << 7) | (mask << 8));
+            warm(gen | (mask << 8));
+        }
+        // Depth-only pass (mask=0)
+        warm(gen | (1u << 4) | (1u << 6) | (1u << 7));
+        // Static queue projection variant (0x02A8)
+        warm(gen | (1u << 4) | (1u << 6) | (1u << 7) | (0xFu << 8) | K_STATIC_QUEUE);
+        warm(gen | (1u << 4) | (0u << 6) | (1u << 7) | (0xFu << 8) | K_STATIC_QUEUE);
+        warm(gen | (1u << 4) | (1u << 6) | (1u << 7) | (0x7u << 8) | K_STATIC_QUEUE);
+        warm(gen | (1u << 4) | (0u << 6) | (1u << 7) | (0x7u << 8) | K_STATIC_QUEUE);
+    }
+    prewarming_ = false;
+    const uint32_t added = static_cast<uint32_t>(pipelines_.size() - before);
+    prewarmed_count_ += added;
+    return added;
 }
 plume::RenderPipeline *PipelineCache::make_pipeline(uint32_t key) {
     auto &slot = pipelines_[key];
@@ -189,6 +257,7 @@ plume::RenderPipeline *PipelineCache::make_pipeline(uint32_t key) {
     if (key & K_STRAIGHT_ALPHA) b = plume::RenderBlendDesc::AlphaBlend();
     b.renderTargetWriteMask = (uint8_t)mask;
     slot = device_->createGraphicsPipeline(d);
+    if (slot && !prewarming_) ++runtime_compiles_;
     return slot.get();
 }
 

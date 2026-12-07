@@ -35,13 +35,19 @@ public:
                     plume::RenderFormat format = plume::RenderFormat::R8G8B8A8_UNORM);
     plume::RenderPipelineLayout *layout() const { return layout_.get(); }
     plume::RenderPipeline *pipeline(uint32_t key);
+    uint32_t prewarm_classic_pipelines(bool with_modern_twin = false);
     size_t size() const { return pipelines_.size(); }
+    uint32_t prewarmed_count() const { return prewarmed_count_; }
+    uint32_t runtime_compiles() const { return runtime_compiles_; }
 
 private:
     plume::RenderPipeline *make_pipeline(uint32_t key);
 
     plume::RenderDevice *device_ = nullptr;
     plume::RenderFormat format_ = plume::RenderFormat::UNKNOWN;
+    bool prewarming_ = false;
+    uint32_t prewarmed_count_ = 0;
+    uint32_t runtime_compiles_ = 0;
     std::unique_ptr<plume::RenderPipelineLayout> layout_;
     std::unique_ptr<plume::RenderShader> vs_, ps_, vs_modern_, ps_modern_, ps_modern_scene_, vs_static_queue_;
     std::unique_ptr<plume::RenderShader> vs_bootstrap_quad_, ps_bootstrap_quad_;

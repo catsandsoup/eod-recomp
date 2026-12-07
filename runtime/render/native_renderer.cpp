@@ -11,6 +11,7 @@
 #include "core/host_file.h"
 #include "core/trace.h"
 #include "native_renderer.h"
+#include "draw_batcher.h"
 #include "gs/resident_vram.h"
 #include "editor_environment.h"
 #include "../remaster/remaster_renderer.h"
@@ -219,6 +220,10 @@ struct GpuMesh {
     uint64_t world_track_gen = 0;
     uint64_t world_chunk_key = 0;
     uint64_t last_used_vb = 0;
+    // R0.2b: Static Mega-VBO placement (shared vertex buffer + pre-rebased indices)
+    uint32_t mega_page = ~0u;
+    uint32_t mega_base_vertex = 0;
+    std::vector<uint32_t> mega_indices;
 };
 
 struct Texture {
@@ -470,6 +475,112 @@ struct Renderer {
         }
     };
     std::vector<ProjBufferSlot> proj_pool;
+    // R0.2b: Static Mega-VBO pages (shared across static world & car/prop chunks)
+    struct MegaVbPage {
+        std::unique_ptr<plume::RenderBuffer> buf;
+        void *mapped = nullptr;
+        uint32_t capacity_verts = 0;
+        uint32_t used_verts = 0;
+        uint32_t flushed_verts = 0;
+        MegaVbPage() = default;
+        MegaVbPage(MegaVbPage &&o) noexcept
+            : buf(std::move(o.buf)), mapped(o.mapped), capacity_verts(o.capacity_verts),
+              used_verts(o.used_verts), flushed_verts(o.flushed_verts) {
+            o.mapped = nullptr; o.capacity_verts = o.used_verts = o.flushed_verts = 0;
+        }
+        MegaVbPage &operator=(MegaVbPage &&o) noexcept {
+            if (this != &o) {
+                if (buf && mapped) buf->unmap();
+                buf = std::move(o.buf);
+                mapped = o.mapped;
+                capacity_verts = o.capacity_verts;
+                used_verts = o.used_verts;
+                flushed_verts = o.flushed_verts;
+                o.mapped = nullptr; o.capacity_verts = o.used_verts = o.flushed_verts = 0;
+            }
+            return *this;
+        }
+        ~MegaVbPage() {
+            if (buf && mapped) buf->unmap();
+        }
+    };
+    std::vector<MegaVbPage> mega_vb_pages;
+    // R0.2b: Per-vblank ring of merged index buffers for batched drawIndexedInstanced
+    struct BatchIbSlot {
+        std::unique_ptr<plume::RenderBuffer> buf;
+        void *mapped = nullptr;
+        uint32_t capacity_indices = 0;
+        uint32_t cursor = 0;
+        uint64_t vb = ~0ull;
+        BatchIbSlot() = default;
+        BatchIbSlot(BatchIbSlot &&o) noexcept
+            : buf(std::move(o.buf)), mapped(o.mapped), capacity_indices(o.capacity_indices),
+              cursor(o.cursor), vb(o.vb) {
+            o.mapped = nullptr; o.capacity_indices = o.cursor = 0;
+        }
+        BatchIbSlot &operator=(BatchIbSlot &&o) noexcept {
+            if (this != &o) {
+                if (buf && mapped) buf->unmap();
+                buf = std::move(o.buf);
+                mapped = o.mapped;
+                capacity_indices = o.capacity_indices;
+                cursor = o.cursor;
+                vb = o.vb;
+                o.mapped = nullptr; o.capacity_indices = o.cursor = 0;
+            }
+            return *this;
+        }
+        ~BatchIbSlot() {
+            if (buf && mapped) buf->unmap();
+        }
+    };
+    std::vector<BatchIbSlot> batch_ib_pool;
+    struct PreparedDraw {
+        uint32_t item_idx = 0;
+        uint32_t key = 0;
+        uint32_t fast_variant = 0;
+        uint32_t material = 0;
+        uint64_t pipe_id = 0;
+        uint32_t first_instance = 0;
+        uint32_t samp = 0;
+        uint32_t strip_set_idx = 0;
+        SceneStage stage = SceneStage::Count;
+        Texture *tex = nullptr;
+        plume::RenderDescriptorSet *tex_set = nullptr;
+        int32_t sc[4] = {0, 0, 0, 0};
+        PushConstants pc{};
+        PushConstants mpc{};
+        bool static_queue = false;
+        bool vfx_billboard = false;
+        bool split_runs = false;
+    };
+    std::vector<PreparedDraw> prepared_draws;
+    std::vector<batch::BatchItemMeta> batch_meta;
+    std::vector<batch::BatchRun> batch_runs;
+    batch::BatchScratch batch_scratch;
+    struct MergedSlice {
+        uint32_t first_index = 0;
+        uint32_t index_count = 0;
+        bool valid = false;
+    };
+    std::vector<MergedSlice> merged_slices;
+    // R0.2b telemetry
+    uint64_t r02b_items_total = 0;
+    uint64_t r02b_draws_total = 0;
+    uint64_t r02b_merged_runs = 0;
+    uint64_t r02b_shadow_items_total = 0;
+    uint64_t r02b_shadow_draws_total = 0;
+    uint64_t cmd_obj_finalize_total = 0;
+    uint64_t cmd_direct_finalize_total = 0;
+    uint64_t r02b_win_items = 0, r02b_win_draws = 0;
+    uint64_t r02b_win_world_items = 0, r02b_win_world_draws = 0;
+    uint64_t r02b_win_queue_items = 0, r02b_win_queue_draws = 0;
+    uint64_t r02b_win_shadow_items = 0, r02b_win_shadow_draws = 0;
+    uint64_t r02b_win_frames = 0;
+    uint64_t r02b_win_obj_fin = 0, r02b_win_dir_fin = 0;
+    uint64_t r02b_last_log_us = 0;
+    uint64_t prof_obj_fin_us = 0, prof_flush_prep_us = 0, prof_flush_vk_us = 0;
+    uint64_t prof_native_begin_us = 0, prof_shadow_us = 0, prof_flushes = 0;
     struct ShadowZSetSlot {
         std::unique_ptr<plume::RenderDescriptorSet> set;
         uint64_t last_vb = 0;
@@ -986,6 +1097,9 @@ bool init() {
         std::fprintf(stderr, "[native] plume setup failed: the GS draws everything\n");
         return false;
     }
+    const uint32_t prewarmed = g_r.scene.prewarm_classic_pipelines(g_config.plume_modern);
+    LOG(LOG_CORE, "[R02B_PSO] prewarmed %u Classic pipelines at init (total=%zu)",
+        prewarmed, g_r.scene.size());
     float environment[8]{};
     if (const auto *authored = environment_override()) {
         std::copy(authored->fog_color.begin(), authored->fog_color.end(), environment);
@@ -1656,6 +1770,124 @@ uint8_t *map_mesh_upload(GpuMesh &mesh, uint64_t bytes) {
     return mesh.buf ? static_cast<uint8_t *>(mesh.buf->map()) : nullptr;
 }
 
+// R0.2b: Static Mega-VBO + Merged Index Buffer ring helpers
+void append_to_mega_vb(GpuMesh &m) {
+    if (!g_r.dev || !m.cpu || m.cpu->transient || !m.cpu->billboards.empty() ||
+        m.cpu->vertices.empty() || m.cpu->indices.empty() || m.mega_page != ~0u)
+        return;
+    constexpr uint32_t kMegaPageVerts = 524288u; // ~14.6 MB per page
+    const uint32_t vcount = static_cast<uint32_t>(m.cpu->vertices.size());
+    if (vcount > kMegaPageVerts) return;
+    uint32_t page_idx = ~0u;
+    if (!g_r.mega_vb_pages.empty()) {
+        auto &last = g_r.mega_vb_pages.back();
+        if (last.buf && last.mapped && last.used_verts + vcount <= last.capacity_verts)
+            page_idx = static_cast<uint32_t>(g_r.mega_vb_pages.size() - 1);
+    }
+    if (page_idx == ~0u) {
+        Renderer::MegaVbPage page;
+        const uint64_t bytes = uint64_t(kMegaPageVerts) * sizeof(Vertex);
+        page.buf = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(
+            bytes, plume::RenderBufferFlag::VERTEX));
+        if (!page.buf || !static_cast<plume::VulkanBuffer *>(page.buf.get())->vk) return;
+        page.mapped = page.buf->map();
+        if (!page.mapped) return;
+        page.capacity_verts = kMegaPageVerts;
+        page_idx = static_cast<uint32_t>(g_r.mega_vb_pages.size());
+        g_r.mega_vb_pages.push_back(std::move(page));
+    }
+    auto &page = g_r.mega_vb_pages[page_idx];
+    const uint32_t base = page.used_verts;
+    std::memcpy(static_cast<uint8_t *>(page.mapped) + uint64_t(base) * sizeof(Vertex),
+                m.cpu->vertices.data(), uint64_t(vcount) * sizeof(Vertex));
+    page.used_verts = base + vcount;
+    m.mega_page = page_idx;
+    m.mega_base_vertex = base;
+    m.mega_indices.resize(m.cpu->indices.size());
+    const uint32_t *src_idx = m.cpu->indices.data();
+    uint32_t *dst_idx = m.mega_indices.data();
+    const size_t icount = m.cpu->indices.size();
+    for (size_t k = 0; k < icount; ++k) dst_idx[k] = src_idx[k] + base;
+}
+
+void flush_mega_vb_dirty() {
+    if (!g_r.dev) return;
+    const uint64_t atom = std::max<uint64_t>(16, g_r.dev->physicalDeviceProperties.limits.nonCoherentAtomSize);
+    for (auto &page : g_r.mega_vb_pages) {
+        if (!page.buf || page.flushed_verts >= page.used_verts) continue;
+        const uint64_t start_byte = (uint64_t(page.flushed_verts) * sizeof(Vertex)) & ~(atom - 1);
+        const uint64_t end_byte = uint64_t(page.used_verts) * sizeof(Vertex);
+        const uint64_t total_bytes = uint64_t(page.capacity_verts) * sizeof(Vertex);
+        uint64_t flush_len = ((end_byte - start_byte) + atom - 1) & ~(atom - 1);
+        if (start_byte + flush_len > total_bytes) flush_len = VK_WHOLE_SIZE;
+        auto *vbuf = static_cast<plume::VulkanBuffer *>(page.buf.get());
+        vmaFlushAllocation(g_r.dev->allocator, vbuf->allocation, start_byte, flush_len);
+        page.flushed_verts = page.used_verts;
+    }
+}
+
+Renderer::BatchIbSlot *acquire_batch_ib_slot(uint32_t min_indices) {
+    if (!g_r.dev) return nullptr;
+    for (auto &slot : g_r.batch_ib_pool) {
+        if (slot.vb == g_r.vb && slot.buf && slot.mapped &&
+            slot.cursor + min_indices <= slot.capacity_indices)
+            return &slot;
+    }
+    Renderer::BatchIbSlot *reuse = nullptr;
+    for (auto &slot : g_r.batch_ib_pool) {
+        if (slot.vb != g_r.vb && slot.vb + 8 <= g_r.vb && slot.vb < g_r.first_uncompleted_vblank) {
+            reuse = &slot;
+            break;
+        }
+    }
+    const uint32_t want = std::max<uint32_t>(524288u, min_indices * 2u);
+    if (reuse) {
+        if (reuse->capacity_indices < want || !reuse->buf || !reuse->mapped) {
+            if (reuse->buf && reuse->mapped) { reuse->buf->unmap(); reuse->mapped = nullptr; }
+            if (reuse->buf) {
+                Trash t{g_r.vb};
+                t.buf = std::move(reuse->buf);
+                g_r.trash.push_back(std::move(t));
+            }
+            reuse->buf = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(
+                uint64_t(want) * sizeof(uint32_t), plume::RenderBufferFlag::INDEX));
+            if (!reuse->buf || !static_cast<plume::VulkanBuffer *>(reuse->buf.get())->vk) {
+                reuse->buf.reset();
+                reuse->capacity_indices = 0;
+                return nullptr;
+            }
+            reuse->mapped = reuse->buf->map();
+            reuse->capacity_indices = reuse->mapped ? want : 0;
+        }
+        reuse->vb = g_r.vb;
+        reuse->cursor = 0;
+        return reuse->mapped ? reuse : nullptr;
+    }
+    Renderer::BatchIbSlot slot;
+    slot.buf = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(
+        uint64_t(want) * sizeof(uint32_t), plume::RenderBufferFlag::INDEX));
+    if (!slot.buf || !static_cast<plume::VulkanBuffer *>(slot.buf.get())->vk) return nullptr;
+    slot.mapped = slot.buf->map();
+    if (!slot.mapped) return nullptr;
+    slot.capacity_indices = want;
+    slot.cursor = 0;
+    slot.vb = g_r.vb;
+    g_r.batch_ib_pool.push_back(std::move(slot));
+    return &g_r.batch_ib_pool.back();
+}
+
+void flush_batch_ib_range(Renderer::BatchIbSlot &slot, uint32_t first_idx, uint32_t end_idx) {
+    if (!g_r.dev || !slot.buf || end_idx <= first_idx) return;
+    const uint64_t atom = std::max<uint64_t>(16, g_r.dev->physicalDeviceProperties.limits.nonCoherentAtomSize);
+    const uint64_t start_byte = (uint64_t(first_idx) * sizeof(uint32_t)) & ~(atom - 1);
+    const uint64_t end_byte = uint64_t(end_idx) * sizeof(uint32_t);
+    const uint64_t total_bytes = uint64_t(slot.capacity_indices) * sizeof(uint32_t);
+    uint64_t flush_len = ((end_byte - start_byte) + atom - 1) & ~(atom - 1);
+    if (start_byte + flush_len > total_bytes) flush_len = VK_WHOLE_SIZE;
+    auto *vbuf = static_cast<plume::VulkanBuffer *>(slot.buf.get());
+    vmaFlushAllocation(g_r.dev->allocator, vbuf->allocation, start_byte, flush_len);
+}
+
 GpuMesh *gpu_mesh(uint32_t id) {
     auto it = g_r.meshes.find(id);
     if (it == g_r.meshes.end()) return nullptr;
@@ -1690,6 +1922,7 @@ GpuMesh *gpu_mesh(uint32_t id) {
         m.buf->unmap();
         m.index_offset += m.vertex_offset;
         if (m.billboard_offset) m.billboard_offset += m.vertex_offset;
+        append_to_mega_vb(m);
         if (!m.cpu->vertices.empty() && (!m.cpu->transient || sun_cascades_enabled())) {
             for (size_t k = 0; k < 3; ++k) m.bmin[k] = m.bmax[k] = m.cpu->vertices.front().p[k];
             for (const Vertex &v : m.cpu->vertices) {
@@ -2285,6 +2518,7 @@ void flush_shadows(bool ordered_composite = false) {
         g_r.shadow_pending.clear();
         return;
     }
+    const uint64_t t_sh0 = platform_time_us();
     const Target &tg = g_r.main_target;
     gs::Env e{};
     e.fbp = tg.fbp, e.fbw = tg.fbw, e.fpsm_mem = tg.fpsm, e.zbp = tg.zbp, e.zpsm = tg.zpsm, e.scy1 = (int)tg.rows - 1;
@@ -2385,7 +2619,11 @@ void flush_shadows(bool ordered_composite = false) {
     uint32_t bound = ~0u;
     uint32_t intensity = 0;
     int32_t comp_sc[4] = {g_r.main_sc[0], g_r.main_sc[1], g_r.main_sc[2], g_r.main_sc[3]};
-    for (Item &it : g_r.shadow_pending) {
+    static const uint32_t test_variant = std::getenv("EOD_NATIVE_SHADOW_TEST") ? (uint32_t)std::atoi(std::getenv("EOD_NATIVE_SHADOW_TEST")) & 3u : 0u;
+    g_r.batch_meta.clear();
+    g_r.batch_meta.reserve(g_r.shadow_pending.size());
+    for (uint32_t idx = 0; idx < (uint32_t)g_r.shadow_pending.size(); ++idx) {
+        Item &it = g_r.shadow_pending[idx];
         FrameStats &fs = g_frames[it.p.frame];
         intensity = it.p.pass;
         if (!it.mesh || !it.mesh->buf) {
@@ -2402,25 +2640,110 @@ void flush_shadows(bool ordered_composite = false) {
             pc.cz[c] = (float)(it.a[2][c] * it.zscale);
             pc.cw[c] = (float)it.a[3][c];
         }
-        static const uint32_t test_variant = std::getenv("EOD_NATIVE_SHADOW_TEST") ? (uint32_t)std::atoi(std::getenv("EOD_NATIVE_SHADOW_TEST")) & 3u : 0u;
         pc.mode[0] = test_variant;  // diagnostic only (native_shaders.hlsl shadow_ps)
         pc.mode[1] = view_xy;
         pc.mode[2] = view_wh;
         pc.mode[3] = geo;
-        if (it.pipeline != bound) {
-            cl->setPipeline(g_r.scene.pipeline(it.pipeline));
-            bound = it.pipeline;
-        }
-        cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
-        const GpuMesh &m = *it.mesh;
-        bind_indexed_mesh(*cl, *m.buf, (uint32_t)(m.cpu->vertices.size() * sizeof(Vertex)), m.index_offset,
-                          (uint32_t)(m.cpu->indices.size() * sizeof(uint32_t)), m.vertex_offset);
-        cl->drawIndexedInstanced((uint32_t)m.cpu->indices.size(), 1, 0, 0, 0);
-        sh_draws++;
-        fs.recorded++;
-        fs.drawn++;
-        fs.k_drawn[KIND_SHADOW]++;
+        batch::BatchItemMeta meta{};
+        meta.item_index = idx;
+        meta.pipe_id = it.pipeline;
+        meta.mega_page = it.mesh->mega_page;
+        std::memcpy(meta.pc_words, &pc, sizeof pc);
+        meta.batch_eligible = (it.mesh->mega_page != ~0u && !it.mesh->mega_indices.empty());
+        // Shadow volume pass 1 is purely additive/subtractive (B_ADD / B_REVSUB, no depth write),
+        // so grouping identical (pipeline, mega_page, pc) chunks is mathematically commutative.
+        meta.opaque_reorderable = meta.batch_eligible;
+        meta.key_hash = batch::compute_batch_key_hash(meta);
+        g_r.batch_meta.push_back(meta);
     }
+    flush_mega_vb_dirty();
+    batch::build_draw_batches(g_r.batch_meta, g_r.batch_runs, g_r.batch_scratch);
+    uint32_t sh_merged_indices = 0;
+    for (const auto &run : g_r.batch_runs) {
+        if (!run.merged) continue;
+        for (uint32_t k = 0; k < run.count; ++k)
+            sh_merged_indices += (uint32_t)g_r.shadow_pending[g_r.batch_meta[run.first_meta + k].item_index].mesh->mega_indices.size();
+    }
+    Renderer::BatchIbSlot *sh_ib = sh_merged_indices ? acquire_batch_ib_slot(sh_merged_indices) : nullptr;
+    const uint32_t sh_ib_start = sh_ib ? sh_ib->cursor : 0;
+    g_r.merged_slices.assign(g_r.batch_runs.size(), {});
+    if (sh_ib && sh_merged_indices) {
+        auto *dst = static_cast<uint32_t *>(sh_ib->mapped);
+        for (size_t ri = 0; ri < g_r.batch_runs.size(); ++ri) {
+            const auto &run = g_r.batch_runs[ri];
+            if (!run.merged) continue;
+            uint32_t total = 0;
+            for (uint32_t k = 0; k < run.count; ++k)
+                total += (uint32_t)g_r.shadow_pending[g_r.batch_meta[run.first_meta + k].item_index].mesh->mega_indices.size();
+            if (sh_ib->cursor + total > sh_ib->capacity_indices) continue;
+            const uint32_t first_idx = sh_ib->cursor;
+            uint32_t off = first_idx;
+            for (uint32_t k = 0; k < run.count; ++k) {
+                const auto &mi = g_r.shadow_pending[g_r.batch_meta[run.first_meta + k].item_index].mesh->mega_indices;
+                std::memcpy(dst + off, mi.data(), mi.size() * sizeof(uint32_t));
+                off += (uint32_t)mi.size();
+            }
+            sh_ib->cursor = off;
+            g_r.merged_slices[ri] = {first_idx, total, true};
+        }
+        flush_batch_ib_range(*sh_ib, sh_ib_start, sh_ib->cursor);
+    }
+    const plume::RenderBuffer *sh_bound_vb = nullptr;
+    const plume::RenderBuffer *sh_bound_ib = nullptr;
+    for (size_t ri = 0; ri < g_r.batch_runs.size(); ++ri) {
+        const auto &run = g_r.batch_runs[ri];
+        const auto &slice = g_r.merged_slices[ri];
+        const Item &it0 = g_r.shadow_pending[g_r.batch_meta[run.first_meta].item_index];
+        if (it0.pipeline != bound) {
+            cl->setPipeline(g_r.scene.pipeline(it0.pipeline));
+            bound = it0.pipeline;
+        }
+        if (slice.valid) {
+            const auto &pg = g_r.mega_vb_pages[it0.mesh->mega_page];
+            if (sh_bound_vb != pg.buf.get()) {
+                const plume::RenderVertexBufferView vbv(pg.buf->at(0), pg.capacity_verts * sizeof(Vertex));
+                const plume::RenderInputSlot slot(0, sizeof(Vertex));
+                cl->setVertexBuffers(0, &vbv, 1, &slot);
+                sh_bound_vb = pg.buf.get();
+            }
+            if (sh_bound_ib != sh_ib->buf.get()) {
+                const plume::RenderIndexBufferView ibv(sh_ib->buf->at(0), sh_ib->capacity_indices * sizeof(uint32_t),
+                                                       plume::RenderFormat::R32_UINT);
+                cl->setIndexBuffer(&ibv);
+                sh_bound_ib = sh_ib->buf.get();
+            }
+            cl->setGraphicsPushConstants(0, &it0.pc, 0, sizeof it0.pc);
+            cl->drawIndexedInstanced(slice.index_count, 1, slice.first_index, 0, 0);
+            sh_draws++;
+            for (uint32_t k = 0; k < run.count; ++k) {
+                const Item &it = g_r.shadow_pending[g_r.batch_meta[run.first_meta + k].item_index];
+                FrameStats &fs = g_frames[it.p.frame];
+                fs.recorded++;
+                fs.drawn++;
+                fs.k_drawn[KIND_SHADOW]++;
+            }
+        } else {
+            for (uint32_t k = 0; k < run.count; ++k) {
+                const Item &it = g_r.shadow_pending[g_r.batch_meta[run.first_meta + k].item_index];
+                cl->setGraphicsPushConstants(0, &it.pc, 0, sizeof it.pc);
+                const GpuMesh &m = *it.mesh;
+                bind_indexed_mesh(*cl, *m.buf, (uint32_t)(m.cpu->vertices.size() * sizeof(Vertex)), m.index_offset,
+                                  (uint32_t)(m.cpu->indices.size() * sizeof(uint32_t)), m.vertex_offset);
+                sh_bound_vb = sh_bound_ib = nullptr;
+                cl->drawIndexedInstanced((uint32_t)m.cpu->indices.size(), 1, 0, 0, 0);
+                sh_draws++;
+                FrameStats &fs = g_frames[it.p.frame];
+                fs.recorded++;
+                fs.drawn++;
+                fs.k_drawn[KIND_SHADOW]++;
+            }
+        }
+    }
+    g_r.r02b_shadow_items_total += g_r.batch_meta.size();
+    g_r.r02b_shadow_draws_total += sh_draws;
+    g_r.r02b_win_shadow_items += g_r.batch_meta.size();
+    g_r.r02b_win_shadow_draws += sh_draws;
+    g_r.prof_shadow_us += platform_time_us() - t_sh0;
     cl->setFramebuffer(nullptr);
 
     // Pass 2: composite onto the main colour (0x362E70)
@@ -3088,6 +3411,7 @@ void flush() {
             color != g_r.strip_color || depth != g_r.strip_depth)
             fatal("prepared world strip target changed before recording");
     }
+    const uint64_t t_nb0 = platform_time_us();
     if (!gs::hw::native_begin(e, tg.depth, s)) {
         if (strip_fb) fatal("prepared world strip target became unavailable");
         if (std::any_of(g_r.pending.begin(), g_r.pending.end(), [](const Item &it) {
@@ -3100,6 +3424,8 @@ void flush() {
     }
     if (strip_fb && (s.color != g_r.strip_color || s.depth != g_r.strip_depth))
         fatal("prepared world strip target changed before recording");
+    g_r.prof_native_begin_us += platform_time_us() - t_nb0;
+    ++g_r.prof_flushes;
     g_frames[g_r.pending.front().p.frame].flushes++;
     auto *vl = static_cast<plume::VulkanCommandList *>(g_r.list.get());
     plume::RenderCommandList *cl = vl;
@@ -3223,6 +3549,328 @@ void flush() {
     const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
     uint64_t last_fs_frame = ~0ull;
     FrameStats *last_fs = nullptr;
+    if (!modern) {
+        // R0.2b Classic Fast Path: prepare surviving items, coalesce static world/car/prop VU1 chunks
+        // via StaticMegaVB + FrameBatchIB while preserving exact culling, ordering, and AFAIL parity.
+        const uint64_t t_prep0 = platform_time_us();
+        static const bool no_runs = std::getenv("EOD_R5A2_OFF") && (std::strtoul(std::getenv("EOD_R5A2_OFF"), nullptr, 0) & 8);
+        g_r.prepared_draws.clear();
+        g_r.batch_meta.clear();
+        g_r.prepared_draws.reserve(g_r.pending.size());
+        g_r.batch_meta.reserve(g_r.pending.size());
+        for (size_t item_idx = 0; item_idx < g_r.pending.size(); ++item_idx) {
+            Item &it = g_r.pending[item_idx];
+            if (it.p.frame != last_fs_frame) {
+                last_fs_frame = it.p.frame;
+                last_fs = &g_frames[last_fs_frame];
+            }
+            FrameStats &fs = *last_fs;
+            if (!culled_flags.empty() && culled_flags[item_idx]) {
+                if (it.world_strip.texture) ++g_world_strip_recorded_by_view[it.sc[1]];
+                if (!it.second) {
+                    fs.culled++;
+                    fs.drawn++;
+                    fs.k_drawn[it.p.kind % KIND_COUNT]++;
+                }
+                continue;
+            }
+            if (!it.mesh || !it.mesh->buf) {
+                if (it.world_strip.texture) fatal("prepared world strip mesh changed before recording");
+                if (it.second) continue;
+                fs.drawn++;
+                fs.k_drawn[it.p.kind % KIND_COUNT]++;
+                fs.empty++;
+                continue;
+            }
+            if (!tg.depth) it.pipeline &= ~0xF0u;
+            PushConstants &pc = it.pc;
+            const double kx = (0.5 - it.ox) * inv_gw2 - 1.0, ky = (0.5 - it.oy) * inv_gh2 - 1.0;
+            const double ws = it.p.w_scale > 0 ? (double)it.p.w_scale : 1.0;
+            for (int c = 0; c < 4; c++) {
+                pc.cx[c] = (float)((it.a[0][c] * inv_gw2 + it.a[3][c] * kx) * ws);
+                pc.cy[c] = (float)((it.a[1][c] * inv_gh2 + it.a[3][c] * ky) * ws);
+                pc.cz[c] = (float)(it.a[2][c] * it.zscale * ws);
+                pc.cw[c] = (float)(it.a[3][c] * ws);
+            }
+            if (sc == 1 && it.p.kind == KIND_WORLD && !(it.p.itop & 0x200) &&
+                it.tex && !it.tex->replacement_id && it.tex->levels > 1 && (pc.mode[0] & M_ATE) &&
+                !(pc.mode[0] & M_SPEC) && gw > 0 && gw < 4096 && gh > 0 && gh < 4096) {
+                pc.mode[3] = 0x20000000u | (uint32_t)gw | (uint32_t)gh << 12;
+            }
+            if (!it.second) {
+                g_draws_all++;
+                if (it.tex) g_draws_textured++;
+                if (it.tex && it.tex->mat >= 0) g_draws_material++;
+            }
+            const bool eligible = g_r.static_queue_projection && uses_static_queue_projection(it.p, *it.mesh->cpu);
+            const bool static_queue = static_projections && eligible;
+            const uint32_t first_instance = static_queue ? static_projection_index++ : 0;
+            const uint32_t key = static_queue ? (it.pipeline | scene::K_STATIC_QUEUE) : it.pipeline;
+            Texture *t = it.tex ? it.tex : &g_r.white;
+            uint32_t samp = it.tex ? it.sampler : 0;
+            const uint32_t wms_mode = (pc.mode[0] >> M_WMS_SHIFT) & 3u;
+            const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
+            const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
+            const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
+            const bool car_mip0 = eod_detail::use_car_mip0_sampler(
+                false, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
+            const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
+                false, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
+                is_hud_or_shadow, (pc.mode[3] & 0x80000000u) != 0, wms_mode, wmt_mode);
+            if (car_mip0) {
+                samp = eod_detail::car_mip0_sampler_index(wms_mode, wmt_mode);
+                pc.mode[2] = (pc.mode[2] & ~(0xFFFu << Z_K_SHIFT)) | 0x80000000u;
+            } else if (classic_hw_aniso) {
+                samp = 8u | (wms_mode ? 2u : 0u) | (wmt_mode ? 4u : 0u);
+                pc.mode[2] = (pc.mode[2] & ~(0xFFFu << Z_K_SHIFT)) | 0x80000000u;
+            } else if (pc.mode[2] & 0x80000000u) {
+                pc.mode[2] &= ~(0xFFFu << Z_K_SHIFT);
+            }
+            const uint32_t strip_set_idx = eod_detail::world_strip_set_index(false, classic_hw_aniso);
+            const auto &strip = it.world_strip;
+            if (strip.texture &&
+                (it.tex != strip.texture || it.mesh != strip.mesh || key != strip.pipeline ||
+                 t->sets[samp].get() != strip.sets[strip_set_idx] || !it.run_k.empty()))
+                fatal("prepared world strip draw route changed before recording");
+            if (it.world_strip_reference &&
+                (g_r.scene.pipeline(key) != strip.pipelines[0] || texture_set(t, samp) != strip.sets[strip_set_idx]))
+                fatal("original world strip recording selected different resources");
+            plume::RenderDescriptorSet *tex_set = strip.texture
+                ? strip.sets[strip_set_idx]
+                : (t->sets[samp] ? t->sets[samp].get() : texture_set(t, samp));
+            const int32_t x0 = std::max(0, it.sc[0]) * sc, y0 = std::max(0, it.sc[1]) * sc;
+            const int32_t x1 = std::max(x0, std::min((int32_t)gw, it.sc[2] + 1) * sc);
+            const int32_t y1 = std::max(y0, std::min((int32_t)gh, it.sc[3] + 1) * sc);
+            const bool split_runs = !no_runs && !(pc.mode[2] & 0x80000000u) &&
+                                    !it.run_k.empty() && it.run_k.size() == it.mesh->cpu->k_runs.size();
+
+            Renderer::PreparedDraw pd{};
+            pd.item_idx = (uint32_t)item_idx;
+            pd.key = key;
+            pd.pipe_id = key;
+            pd.first_instance = first_instance;
+            pd.samp = samp;
+            pd.strip_set_idx = strip_set_idx;
+            pd.tex = t;
+            pd.tex_set = tex_set;
+            pd.sc[0] = x0; pd.sc[1] = y0; pd.sc[2] = x1; pd.sc[3] = y1;
+            pd.pc = pc;
+            pd.static_queue = static_queue;
+            pd.split_runs = split_runs;
+            const uint32_t pd_idx = (uint32_t)g_r.prepared_draws.size();
+            g_r.prepared_draws.push_back(pd);
+
+            batch::BatchItemMeta meta{};
+            meta.item_index = pd_idx;
+            meta.pipe_id = key;
+            meta.tex_set = reinterpret_cast<uintptr_t>(tex_set);
+            meta.mega_page = it.mesh->mega_page;
+            meta.sc[0] = x0; meta.sc[1] = y0; meta.sc[2] = x1; meta.sc[3] = y1;
+            std::memcpy(meta.pc_words, &pc, sizeof pc);
+            meta.first_instance = first_instance;
+            meta.static_queue = static_queue;
+            meta.is_second = it.second;
+            meta.batch_eligible = (it.mesh->mega_page != ~0u && !it.mesh->mega_indices.empty() &&
+                                   !split_runs && !strip.texture && !it.world_strip_reference);
+            const uint32_t blend_cls = key & 15u;
+            const uint32_t zf = (key >> 4) & 3u;
+            const bool is_opaque_blend = (key & K_GENERIC)
+                ? (((key >> 16) & 0x3Fu) == 1u)
+                : (!(key & K_STRAIGHT_ALPHA) && blend_cls == B_OPAQUE);
+            const bool opaque_depth = is_opaque_blend && ((key & 0xC0u) == 0xC0u) && (zf == 1u || zf == 2u);
+            meta.opaque_reorderable = meta.batch_eligible && opaque_depth && !it.second &&
+                                      (it.p.kind == KIND_WORLD || it.p.kind == KIND_QUEUE);
+            meta.key_hash = batch::compute_batch_key_hash(meta);
+            g_r.batch_meta.push_back(meta);
+        }
+        flush_mega_vb_dirty();
+        batch::build_draw_batches(g_r.batch_meta, g_r.batch_runs, g_r.batch_scratch);
+        uint32_t merged_indices_needed = 0;
+        for (const auto &run : g_r.batch_runs) {
+            if (!run.merged) continue;
+            for (uint32_t k = 0; k < run.count; ++k) {
+                const uint32_t pd_idx = g_r.batch_meta[run.first_meta + k].item_index;
+                merged_indices_needed += (uint32_t)g_r.pending[g_r.prepared_draws[pd_idx].item_idx].mesh->mega_indices.size();
+            }
+        }
+        Renderer::BatchIbSlot *ib_slot = merged_indices_needed ? acquire_batch_ib_slot(merged_indices_needed) : nullptr;
+        const uint32_t ib_flush_start = ib_slot ? ib_slot->cursor : 0;
+        g_r.merged_slices.assign(g_r.batch_runs.size(), {});
+        if (ib_slot && merged_indices_needed) {
+            auto *ib_dst = static_cast<uint32_t *>(ib_slot->mapped);
+            for (size_t ri = 0; ri < g_r.batch_runs.size(); ++ri) {
+                const auto &run = g_r.batch_runs[ri];
+                if (!run.merged) continue;
+                uint32_t total = 0;
+                for (uint32_t k = 0; k < run.count; ++k) {
+                    const uint32_t pd_idx = g_r.batch_meta[run.first_meta + k].item_index;
+                    total += (uint32_t)g_r.pending[g_r.prepared_draws[pd_idx].item_idx].mesh->mega_indices.size();
+                }
+                if (ib_slot->cursor + total > ib_slot->capacity_indices) continue;
+                const uint32_t first_idx = ib_slot->cursor;
+                uint32_t off = first_idx;
+                for (uint32_t k = 0; k < run.count; ++k) {
+                    const uint32_t pd_idx = g_r.batch_meta[run.first_meta + k].item_index;
+                    const auto &mi = g_r.pending[g_r.prepared_draws[pd_idx].item_idx].mesh->mega_indices;
+                    std::memcpy(ib_dst + off, mi.data(), mi.size() * sizeof(uint32_t));
+                    off += (uint32_t)mi.size();
+                }
+                ib_slot->cursor = off;
+                g_r.merged_slices[ri] = {first_idx, total, true};
+            }
+            flush_batch_ib_range(*ib_slot, ib_flush_start, ib_slot->cursor);
+        }
+        const uint64_t t_vk0 = platform_time_us();
+        g_r.prof_flush_prep_us += t_vk0 - t_prep0;
+        const plume::RenderBuffer *bound_mega_vb = nullptr;
+        const plume::RenderBuffer *bound_mega_ib = nullptr;
+        last_fs_frame = ~0ull;
+        last_fs = nullptr;
+        for (size_t ri = 0; ri < g_r.batch_runs.size(); ++ri) {
+            const auto &run = g_r.batch_runs[ri];
+            const auto &slice = g_r.merged_slices[ri];
+            const auto &pd0 = g_r.prepared_draws[g_r.batch_meta[run.first_meta].item_index];
+            Item &it0 = g_r.pending[pd0.item_idx];
+            if (pd0.pipe_id != bound) {
+                plume::RenderPipeline *p = it0.world_strip.texture ? it0.world_strip.pipelines[0] : g_r.scene.pipeline(pd0.key);
+                cl->setPipeline(p);
+                bound = pd0.pipe_id;
+            }
+            if (pd0.tex_set != bound_tex_set) {
+                cl->setGraphicsDescriptorSet(pd0.tex_set, 0);
+                bound_tex_set = pd0.tex_set;
+            }
+            if (pd0.sc[0] != bound_sc[0] || pd0.sc[1] != bound_sc[1] || pd0.sc[2] != bound_sc[2] || pd0.sc[3] != bound_sc[3]) {
+                cl->setScissors(plume::RenderRect(pd0.sc[0], pd0.sc[1], pd0.sc[2], pd0.sc[3]));
+                std::copy_n(pd0.sc, 4, bound_sc);
+            }
+            if (slice.valid) {
+                const auto &pg = g_r.mega_vb_pages[it0.mesh->mega_page];
+                if (bound_was_billboard || bound_mega_vb != pg.buf.get()) {
+                    const plume::RenderVertexBufferView vbv(pg.buf->at(0), pg.capacity_verts * sizeof(Vertex));
+                    const plume::RenderInputSlot slot(0, sizeof(Vertex));
+                    cl->setVertexBuffers(0, &vbv, 1, &slot);
+                    bound_mega_vb = pg.buf.get();
+                    bound_mesh_buf = nullptr;
+                    bound_was_billboard = false;
+                }
+                if (bound_mega_ib != ib_slot->buf.get()) {
+                    const plume::RenderIndexBufferView ibv(ib_slot->buf->at(0), ib_slot->capacity_indices * sizeof(uint32_t),
+                                                           plume::RenderFormat::R32_UINT);
+                    cl->setIndexBuffer(&ibv);
+                    bound_mega_ib = ib_slot->buf.get();
+                    bound_mesh_buf = nullptr;
+                }
+                cl->setGraphicsPushConstants(0, &pd0.pc, 0, sizeof pd0.pc);
+                cl->drawIndexedInstanced(slice.index_count, 1, slice.first_index, 0, pd0.first_instance);
+                pass_draws++;
+                g_r.r02b_merged_runs++;
+                if (it0.p.kind == KIND_WORLD) { g_r.r02b_win_world_draws++; g_r.r02b_win_world_items += run.count; }
+                else if (it0.p.kind == KIND_QUEUE) { g_r.r02b_win_queue_draws++; g_r.r02b_win_queue_items += run.count; }
+            } else {
+                for (uint32_t k = 0; k < run.count; ++k) {
+                    const auto &pd = g_r.prepared_draws[g_r.batch_meta[run.first_meta + k].item_index];
+                    Item &it = g_r.pending[pd.item_idx];
+                    const GpuMesh &m = *it.mesh;
+                    if (bound_was_billboard || bound_mesh_buf != m.buf.get() || bound_mesh_idx_off != m.index_offset) {
+                        bind_indexed_mesh(*cl, *m.buf, (uint32_t)(m.cpu->vertices.size() * sizeof(Vertex)), m.index_offset,
+                                          (uint32_t)(m.cpu->indices.size() * sizeof(uint32_t)), m.vertex_offset);
+                        bound_mesh_buf = m.buf.get();
+                        bound_mesh_idx_off = m.index_offset;
+                        bound_mega_vb = bound_mega_ib = nullptr;
+                        bound_was_billboard = false;
+                    }
+                    if (pd.split_runs) {
+                        PushConstants pc_run = pd.pc;
+                        const size_t n_runs = it.run_k.size();
+                        const size_t n_idx = m.cpu->indices.size();
+                        for (size_t r = 0; r < n_runs; ) {
+                            const Mesh::KRun &kr = m.cpu->k_runs[r];
+                            if (kr.first + kr.count > n_idx) break;
+                            const int32_t kv = it.run_k[r];
+                            uint32_t first = kr.first, count = kr.count;
+                            ++r;
+                            while (r < n_runs && it.run_k[r] == kv &&
+                                   m.cpu->k_runs[r].first == first + count &&
+                                   first + count + m.cpu->k_runs[r].count <= n_idx) {
+                                count += m.cpu->k_runs[r].count;
+                                ++r;
+                            }
+                            pc_run.mode[2] = (pc_run.mode[2] & ~(0xFFFu << Z_K_SHIFT)) | ((uint32_t)kv & 0xFFF) << Z_K_SHIFT;
+                            cl->setGraphicsPushConstants(0, &pc_run, 0, sizeof pc_run);
+                            cl->drawIndexedInstanced(count, 1, first, 0, pd.first_instance);
+                            pass_draws++;
+                            if (it.p.kind == KIND_WORLD) g_r.r02b_win_world_draws++;
+                            else if (it.p.kind == KIND_QUEUE) g_r.r02b_win_queue_draws++;
+                        }
+                    } else {
+                        cl->setGraphicsPushConstants(0, &pd.pc, 0, sizeof pd.pc);
+                        cl->drawIndexedInstanced((uint32_t)m.cpu->indices.size(), 1, 0, 0, pd.first_instance);
+                        pass_draws++;
+                        if (it.p.kind == KIND_WORLD) g_r.r02b_win_world_draws++;
+                        else if (it.p.kind == KIND_QUEUE) g_r.r02b_win_queue_draws++;
+                    }
+                    if (it.p.kind == KIND_WORLD) g_r.r02b_win_world_items++;
+                    else if (it.p.kind == KIND_QUEUE) g_r.r02b_win_queue_items++;
+                }
+            }
+            for (uint32_t k = 0; k < run.count; ++k) {
+                const auto &pd = g_r.prepared_draws[g_r.batch_meta[run.first_meta + k].item_index];
+                Item &it = g_r.pending[pd.item_idx];
+                const GpuMesh &m = *it.mesh;
+                if (it.world_strip.texture) ++g_world_strip_recorded_by_view[it.sc[1]];
+                if (it.queue_ready && !it.second) {
+                    if (it.queue_ready->ready.load(std::memory_order_relaxed)) {
+                        g_queue_draws_omitted += it.queue_omitted;
+                        g_queue_draws_reference += it.queue_reference;
+                    } else {
+                        const bool ready = fb && depth && pd.tex && pd.tex->tex && !pd.tex->pending_upload &&
+                                           g_queue_resources.count(it.queue_ready);
+                        if (!ready && (it.queue_omitted || it.queue_reference))
+                            fatal("queue dent draw lost a prepared resource");
+                        if (ready) {
+                            auto *classic = g_r.scene.pipeline(it.pipeline);
+                            auto *modern_variant = g_r.scene.pipeline(it.pipeline | K_MODERN);
+                            auto *classic_set = texture_set(pd.tex, it.sampler);
+                            const uint32_t mx = pd.pc.mode[0];
+                            auto *modern_set = texture_set(pd.tex, 8 | (((mx >> M_WMS_SHIFT) & 3) ? 2u : 0u) |
+                                                                        (((mx >> M_WMT_SHIFT) & 3) ? 4u : 0u));
+                            const bool valid = classic && modern_variant && classic_set && modern_set &&
+                                static_cast<plume::VulkanGraphicsPipeline *>(classic)->vk &&
+                                static_cast<plume::VulkanGraphicsPipeline *>(modern_variant)->vk &&
+                                static_cast<plume::VulkanDescriptorSet *>(classic_set)->vk &&
+                                static_cast<plume::VulkanDescriptorSet *>(modern_set)->vk;
+                            if (!valid && (it.queue_omitted || it.queue_reference))
+                                fatal("prepared queue dent pipeline or sampler became unavailable");
+                            if (valid) {
+                                if (!it.queue_ready->ready.exchange(true, std::memory_order_acq_rel)) ++g_queue_draws_ready;
+                                g_queue_draws_omitted += it.queue_omitted;
+                                g_queue_draws_reference += it.queue_reference;
+                            }
+                        }
+                    }
+                }
+                if (it.second) continue;
+                if (it.p.frame != last_fs_frame) {
+                    last_fs_frame = it.p.frame;
+                    last_fs = &g_frames[last_fs_frame];
+                }
+                FrameStats &fs = *last_fs;
+                fs.recorded++;
+                fs.drawn++;
+                fs.k_drawn[it.p.kind % KIND_COUNT]++;
+                if (it.p.kind == KIND_WATER) water_view_drawn(m.cpu->indices.size() / 3, it.sc, it.ox, it.oy);
+                if (it.tex) fs.textured++;
+                if (m.cpu->skinned) fs.skinned++;
+                if (m.cpu->posed) fs.posed++;
+            }
+        }
+        g_r.prof_flush_vk_us += platform_time_us() - t_vk0;
+        g_r.r02b_items_total += g_r.batch_meta.size();
+        g_r.r02b_draws_total += pass_draws;
+        g_r.r02b_win_items += g_r.batch_meta.size();
+        g_r.r02b_win_draws += pass_draws;
+    } else
     for (size_t item_idx = 0; item_idx < g_r.pending.size(); ++item_idx) {
         Item &it = g_r.pending[item_idx];
         if (it.p.frame != last_fs_frame) {
@@ -4503,6 +5151,42 @@ void end_vblank(uint64_t vb) {
         }
     }
     gpu_timer_end_vblank(vb);
+    {
+        static const bool fps_on = std::getenv("EOD_FPS") != nullptr;
+        if (fps_on && g_r.ok) {
+            ++g_r.r02b_win_frames;
+            const uint64_t now_us = platform_time_us();
+            if (!g_r.r02b_last_log_us) g_r.r02b_last_log_us = now_us;
+            if (now_us - g_r.r02b_last_log_us >= 5000000ull && g_r.r02b_win_frames > 0) {
+                const double inv_f = 1.0 / double(g_r.r02b_win_frames);
+                uint64_t mega_bytes = 0;
+                for (const auto &pg : g_r.mega_vb_pages) mega_bytes += uint64_t(pg.used_verts) * sizeof(Vertex);
+                LOG(LOG_CORE,
+                    "[R02B_BATCH] items/f=%.1f -> draws/f=%.1f (world %.0f->%.0f, queue %.0f->%.0f, shadow %.0f->%.0f) "
+                    "obj_fin=%llu dir_fin=%llu mega_vb=%.1fMB(%zu pg) pso_pre=%u pso_rt=%u | "
+                    "GS_ms(obj=%.1f prep=%.1f vk=%.1f nb=%.1f sh=%.1f flushes=%llu)",
+                    g_r.r02b_win_items * inv_f, g_r.r02b_win_draws * inv_f,
+                    g_r.r02b_win_world_items * inv_f, g_r.r02b_win_world_draws * inv_f,
+                    g_r.r02b_win_queue_items * inv_f, g_r.r02b_win_queue_draws * inv_f,
+                    g_r.r02b_win_shadow_items * inv_f, g_r.r02b_win_shadow_draws * inv_f,
+                    (unsigned long long)g_r.r02b_win_obj_fin, (unsigned long long)g_r.r02b_win_dir_fin,
+                    mega_bytes / (1024.0 * 1024.0), g_r.mega_vb_pages.size(),
+                    g_r.scene.prewarmed_count(), g_r.scene.runtime_compiles(),
+                    g_r.prof_obj_fin_us / 1000.0, g_r.prof_flush_prep_us / 1000.0,
+                    g_r.prof_flush_vk_us / 1000.0, g_r.prof_native_begin_us / 1000.0,
+                    g_r.prof_shadow_us / 1000.0, (unsigned long long)g_r.prof_flushes);
+                g_r.r02b_last_log_us = now_us;
+                g_r.r02b_win_items = g_r.r02b_win_draws = 0;
+                g_r.r02b_win_world_items = g_r.r02b_win_world_draws = 0;
+                g_r.r02b_win_queue_items = g_r.r02b_win_queue_draws = 0;
+                g_r.r02b_win_shadow_items = g_r.r02b_win_shadow_draws = 0;
+                g_r.r02b_win_frames = 0;
+                g_r.r02b_win_obj_fin = g_r.r02b_win_dir_fin = 0;
+                g_r.prof_obj_fin_us = g_r.prof_flush_prep_us = g_r.prof_flush_vk_us = 0;
+                g_r.prof_native_begin_us = g_r.prof_shadow_us = g_r.prof_flushes = 0;
+            }
+        }
+    }
     for (auto it = g_queue_resources.begin(); it != g_queue_resources.end();) {
         if (it->first.expired()) {
             // The token can outlive cache replacement and then be used by a later item.
@@ -5415,6 +6099,19 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
 #endif
         break;
     }
+    case CMD_OBJ_FINALIZE: {
+        Packet p;
+        if (size < sizeof p) return;
+        std::memcpy(&p, data, sizeof p);
+        ++g_r.cmd_obj_finalize_total;
+        ++g_r.r02b_win_obj_fin;
+        const uint64_t t0 = platform_time_us();
+        begin_object(p);
+        finalize();
+        g_active = false;
+        g_r.prof_obj_fin_us += platform_time_us() - t0;
+        break;
+    }
     case CMD_OBJ: {
         Packet p;
         if (size < sizeof p) return;
@@ -5423,7 +6120,12 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
         break;
     }
     case CMD_OFF:
+        finalize();
+        g_active = false;
+        break;
     case CMD_DIRECT_FINALIZE:
+        ++g_r.cmd_direct_finalize_total;
+        ++g_r.r02b_win_dir_fin;
         finalize();
         g_active = false;
         break;
@@ -5944,6 +6646,15 @@ void r6_report() {
         const double ms = g_gpu.frames[1] ? g_gpu.shadow_ms[1] / g_gpu.frames[1] : 0.0;
         const double cd = g_gpu.frames[0] ? (double)g_gpu.draws[0] / g_gpu.frames[0] : 0.0;
         const double md = g_gpu.frames[1] ? (double)g_gpu.draws[1] / g_gpu.frames[1] : 0.0;
+        LOG(LOG_CORE,
+            "[R02B_SUMMARY] total_items=%llu -> total_draws=%llu (merged_runs=%llu, shadow %llu->%llu) "
+            "obj_fin=%llu dir_fin=%llu mega_pages=%zu pso_pre=%u pso_rt=%u | Classic %.3f ms (%.0f draws/f, %llu f)",
+            (unsigned long long)g_r.r02b_items_total, (unsigned long long)g_r.r02b_draws_total,
+            (unsigned long long)g_r.r02b_merged_runs,
+            (unsigned long long)g_r.r02b_shadow_items_total, (unsigned long long)g_r.r02b_shadow_draws_total,
+            (unsigned long long)g_r.cmd_obj_finalize_total, (unsigned long long)g_r.cmd_direct_finalize_total,
+            g_r.mega_vb_pages.size(), g_r.scene.prewarmed_count(), g_r.scene.runtime_compiles(),
+            cm, cd, (unsigned long long)g_gpu.frames[0]);
         std::fprintf(stderr,
                      "[r6] GPU timing: Classic mean %.3f ms (max %.3f, shadow %.3f, %llu frames, %.0f draws/f) | "
                      "Modern mean %.3f ms (max %.3f, shadow %.3f, %llu frames, %.0f draws/f) | delta %+.3f ms\n",
