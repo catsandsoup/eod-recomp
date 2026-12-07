@@ -36,6 +36,7 @@
 #include "gs_mem.h"
 #include "gs_state.h"
 #include "gs_swizzle.h"
+#include "resident_vram.h"
 #include "texture_replacements.h"
 #include "../vu/scene_capture.h"
 #include "../vu/scene_emit.h"
@@ -315,6 +316,54 @@ void emit_texture(const Env &e, bool four, bool eight, uint32_t attr) {
 }
 #endif
 
+struct ShadowClutState {
+    const uint8_t *linear_bytes = nullptr;
+    uint64_t ckey = 0;
+    uint32_t cpsm = 0, off = 0, stride = 0, store_epoch = 0;
+    bool eight = false;
+    bool flushed_to_st = false;
+};
+static ShadowClutState g_shadow_clut;
+static uint64_t g_last_clut_shadow_key = 0;
+
+struct CachedPalEntry {
+    uint64_t key = 0;
+    uint64_t pal_hash = 0;
+    uint32_t pal[256];
+};
+static CachedPalEntry g_pal_cache[256];
+
+static void write_linear_clut_to_st(const uint8_t *src, uint32_t cpsm, uint32_t off, uint32_t stride, bool eight) {
+    const uint32_t n = eight ? 256u : 16u;
+    const uint32_t rpsm = cpsm == PSMCT24 ? PSMCT32 : cpsm;
+    const uint32_t bpp_bytes = (rpsm == PSMCT32) ? 4u : 2u;
+    for (uint32_t i = 0; i < n; i++) {
+        const int x = eight ? int((i & 7) | ((i & 0x10) >> 1)) : int(i & 7);
+        const int y = eight ? int(((i & 8) >> 3) | ((i & 0xE0) >> 4)) : int(i >> 3);
+        uint32_t c = 0;
+        memcpy(&c, src + (size_t(y) * stride + size_t(x)) * bpp_bytes, bpp_bytes);
+        if (cpsm == PSMCT32 || cpsm == PSMCT24) {
+            uint32_t k = (off + i) & 255;
+            st.clut[k] = (uint16_t)c;
+            st.clut[k + 256] = (uint16_t)(c >> 16);
+        } else {
+            st.clut[(off + i) & 511] = (uint16_t)c;
+        }
+    }
+}
+
+static void flush_shadow_clut_to_st() {
+    if (!g_shadow_clut.linear_bytes || g_shadow_clut.flushed_to_st) return;
+    if (g_shadow_clut.store_epoch != shadow_store_epoch()) {
+        g_shadow_clut.linear_bytes = nullptr;
+        g_last_clut_shadow_key = 0;
+        return;
+    }
+    write_linear_clut_to_st(g_shadow_clut.linear_bytes, g_shadow_clut.cpsm, g_shadow_clut.off,
+                            g_shadow_clut.stride, g_shadow_clut.eight);
+    g_shadow_clut.flushed_to_st = true;
+}
+
 void setup_env(uint32_t attr) {
     attr &= ~7u;  // the primitive type doesn't matter here
     if (attr == g_env_attr && g_reg_gen == g_env_gen) return;
@@ -452,9 +501,9 @@ void setup_env(uint32_t attr) {
     e.fogb = bits(fogcol, 16, 8);
     // A depth format used as the frame buffer keeps its own memory layout
     // but stores colours like the matching colour format.
-    e.fbT = swizzle_table(e.fpsm, e.fbw);
     e.fpsm_mem = e.fpsm;
-    {
+    if (!hw::g_on) {
+        e.fbT = swizzle_table(e.fpsm, e.fbw);
         uint32_t first, count;
         page_range(e.fbp, e.fbw, e.fpsm, 0, 0, (int)e.fbw * 64, e.scy1 + 1, first, count);
         e.fb_ps.clear();
@@ -483,7 +532,7 @@ void setup_env(uint32_t attr) {
     e.pix_kind = (e.tme ? 1 : 0) | (e.ztst >= 2 ? 2 : 0) | (!e.zmsk && e.ztst != 0 ? 4 : 0);
     e.need_dst = e.date || (e.abe && (e.ba == 1 || e.bb == 1 || e.bd == 1 || e.bc == 1)) || e.fbmsk;
     e.need_z = e.ztst != 1 || !e.zmsk;
-    e.zT = swizzle_table(e.zpsm, e.fbw);
+    if (!hw::g_on) e.zT = swizzle_table(e.zpsm, e.fbw);
     if (e.tme) {
         int levels = (e.mmin >= 2 && e.mxl > 0) ? e.mxl : 0;
         for (int i = 0; i <= levels && i < 7; i++) e.texT[i] = swizzle_table(e.tpsm, e.mip_tbw[i]);
@@ -499,13 +548,38 @@ void setup_env(uint32_t attr) {
                 pal_gen = g_clut_gen;
                 pal_sel = sel;
                 uint32_t n = four ? 16 : 256;
-                uint64_t h = 0x9E3779B97F4A7C15ull;
-                for (uint32_t i = 0; i < n; i++) {
-                    e.pal[i] = clut_lookup(i, e, four);
-                    h = (h ^ e.pal[i]) * 0x100000001B3ull;
-                    h ^= h >> 29;
+                if (g_shadow_clut.linear_bytes && g_shadow_clut.eight == eight &&
+                    g_shadow_clut.store_epoch == shadow_store_epoch()) {
+                    const uint64_t pkey = g_shadow_clut.ckey ^ (sel * 0x9E3779B97F4A7C15ull);
+                    CachedPalEntry &ce = g_pal_cache[(pkey ^ (pkey >> 16)) & 255u];
+                    if (ce.key == pkey && pkey != 0) {
+                        e.pal_hash = ce.pal_hash;
+                        memcpy(e.pal, ce.pal, n * sizeof(uint32_t));
+                    } else {
+                        flush_shadow_clut_to_st();
+                        uint64_t h = 0x9E3779B97F4A7C15ull;
+                        for (uint32_t i = 0; i < n; i++) {
+                            e.pal[i] = clut_lookup(i, e, four);
+                            h = (h ^ e.pal[i]) * 0x100000001B3ull;
+                            h ^= h >> 29;
+                        }
+                        e.pal_hash = h;
+                        ce.key = pkey;
+                        ce.pal_hash = h;
+                        memcpy(ce.pal, e.pal, n * sizeof(uint32_t));
+                    }
+                } else {
+                    // Ensure any deferred 8-bit shadow CLUT is materialized into st.clut
+                    // before cross-format (e.g. 4-bit texture reading 8-bit CLUT) lookup.
+                    flush_shadow_clut_to_st();
+                    uint64_t h = 0x9E3779B97F4A7C15ull;
+                    for (uint32_t i = 0; i < n; i++) {
+                        e.pal[i] = clut_lookup(i, e, four);
+                        h = (h ^ e.pal[i]) * 0x100000001B3ull;
+                        h ^= h >> 29;
+                    }
+                    e.pal_hash = h;
                 }
-                e.pal_hash = h;
             }
         }
         if (scene_capture::g_on && scene_capture::gs_active()) capture_texture(e, four, eight);
@@ -2077,9 +2151,44 @@ void clut_load(uint64_t tex0) {
 #endif
     if (g_trace)
         log_write(LOG_GS, "CLUT load cld=%u cbp=%x cpsm=%x csm=%u csa=%u psm=%x", cld, cbp, cpsm, csm, csa, psm);
+    uint32_t off = four ? csa * 16 : 0;
+    const uint32_t rpsm = cpsm == PSMCT24 ? PSMCT32 : cpsm;
+    const ShadowSlot *ss = (csm == 0 && !g_pclut.snap && shadow_vram_enabled()) ? shadow_lookup_slot(cbp) : nullptr;
+    const uint32_t req_w = eight ? 16u : 8u;
+    const uint32_t req_h = eight ? 16u : 2u;
+    if (ss && ss->linear_bytes && ss->meta.dpsm == rpsm && ss->meta.w >= req_w && ss->meta.h >= req_h &&
+        (rpsm == PSMCT32 || rpsm == PSMCT16)) {
+        if (!eight) {
+            // 4-bit partial CLUT load: flush any pending 8-bit shadow CLUT first so untouched
+            // st.clut entries remain coherent, then apply the 16 entries directly to st.clut.
+            flush_shadow_clut_to_st();
+            write_linear_clut_to_st(ss->linear_bytes, cpsm, off, ss->meta.w, false);
+            g_last_clut_shadow_key = 0;
+            g_shadow_clut.linear_bytes = nullptr;
+            g_clut_gen++;
+            g_reg_gen++;
+            return;
+        }
+        const uint32_t epoch = shadow_store_epoch();
+        const uint64_t ckey = ss->upload_hash ^ (uint64_t(cpsm) << 56) ^ (uint64_t(off) << 40) ^
+                              (uint64_t(eight) << 32) ^ 0x434C5554ull;
+        if (ckey == g_last_clut_shadow_key && g_shadow_clut.linear_bytes != nullptr &&
+            g_shadow_clut.store_epoch == epoch) {
+            shadow_stats().clut_fast_skips++;
+            return;
+        }
+        g_last_clut_shadow_key = ckey;
+        g_shadow_clut = {ss->linear_bytes, ckey, cpsm, off, ss->meta.w, epoch, true, false};
+        g_clut_gen++;
+        g_reg_gen++;
+        return;
+    }
+    // Partial non-shadow CLUT load needs any deferred 8-bit shadow CLUT in st.clut first.
+    if (!eight) flush_shadow_clut_to_st();
+    g_last_clut_shadow_key = 0;
+    g_shadow_clut.linear_bytes = nullptr;
     g_clut_gen++;
     g_reg_gen++;  // the drawing state uses the CLUT
-    uint32_t off = four ? csa * 16 : 0;
     uint32_t cbw = bits(st.texclut, 0, 6), cou = bits(st.texclut, 6, 6), cov = bits(st.texclut, 12, 10);
     if (g_pclut.snap) {
         // An earlier lazy load: dropped when this one rewrites all its entries,
@@ -2091,8 +2200,13 @@ void clut_load(uint64_t tex0) {
         if (covered) clut_drop();
         else clut_resolve();
     }
+    {
+        uint32_t cf, cc;
+        if (csm == 0) page_range(cbp, 1, rpsm, 0, 0, (int)req_w, (int)req_h, cf, cc);
+        else page_range(cbp, cbw, rpsm, (int)cou * 16, (int)cov, eight ? 256 : 16, 1, cf, cc);
+        shadow_materialize_pages(cf, cc);
+    }
     if (hw::g_on) {  // the CLUT may have been rendered
-        const uint32_t rpsm = cpsm == PSMCT24 ? PSMCT32 : cpsm;
         const bool snapshot_format = rpsm == PSMCT32 || rpsm == PSMCT16 || rpsm == PSMCT16S;
         hw::ClutSnapshot *snap = nullptr;
         if (!snapshot_format) {
@@ -2156,6 +2270,12 @@ void raster_shutdown() {
 #endif
 }
 
+void shadow_clut_flush_before_store_clear() {
+    flush_shadow_clut_to_st();
+    g_shadow_clut.linear_bytes = nullptr;
+    g_last_clut_shadow_key = 0;
+}
+
 void raster_reset() {
 #ifndef EOD_R7_RELEASE
     barrier();
@@ -2164,6 +2284,10 @@ void raster_reset() {
     g_env_attr = ~0u;
     g_draw_dirty = false;
     g_skip_frame = false;
+    g_shadow_clut = ShadowClutState{};
+    g_last_clut_shadow_key = 0;
+    memset(g_pal_cache, 0, sizeof(g_pal_cache));
+    shadow_reset();
     uint32_t c = ++g_vram_clock;
     for (auto &g : g_page_gen) g = c;
 }

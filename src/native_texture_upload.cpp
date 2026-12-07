@@ -1,6 +1,7 @@
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "gs/texture_upload.h"
+#include "render/native_renderer.h"
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -69,7 +70,7 @@ bool native_texture_uploads_enabled() {
 #ifdef EOD_R7_RELEASE
         const bool requested = !v || *v != '0';
 #else
-        const bool requested = v && *v == '1';
+        const bool requested = v ? (*v != '0') : native::enabled();
 #endif
         return requested && !std::getenv("EOD_GS_DUMP") && !std::getenv("EOD_GS_DUMP_COLD_START") &&
                !std::getenv("EOD_SCENE_CAPTURE") &&

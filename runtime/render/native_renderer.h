@@ -390,7 +390,8 @@ enum : uint32_t { CMD_OBJ = 0, CMD_OFF = 1, CMD_MESH = 2, CMD_SCENE_CLEAR = 3, C
                   CMD_BOOTSTRAP_QUAD = 5, CMD_WORLD_TEXTURE_LOD = 6, CMD_WORLD_TEXTURE_INDICES = 7,
                   CMD_WORLD_STRIP_CHECK = 8, CMD_QUEUE_MATERIAL = 9, CMD_QUEUE_STRIP = 10,
                   CMD_DIRECT_FINALIZE = 11, CMD_TEXTURE_UPLOAD = 12, CMD_MATERIAL_STATE = 13, CMD_SHADOW_BLEND = 14, CMD_TEXTURE_FENCE = 15,
-                  CMD_TRANSIENT_MESH = 16, CMD_CUSTOM_WORLD = 17, CMD_CUSTOM_WORLD_MESH = 18 };
+                  CMD_TRANSIENT_MESH = 16, CMD_CUSTOM_WORLD = 17, CMD_CUSTOM_WORLD_MESH = 18,
+                  CMD_TEXTURE_UPLOAD_REF = 19 };
 
 // Model space -> GS screen (x, y in GS primitive coordinates, z in GS depth units, w) as
 // a[row][col] for column vectors: the camera packet 0x35B3D0 (viewport x projection, VU1 q5..8),

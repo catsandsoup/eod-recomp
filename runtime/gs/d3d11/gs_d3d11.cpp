@@ -928,10 +928,12 @@ void acquire(Surface *s, int x0, int y0, int x1, int y1) {
         for_rects(c.second, [&](int x, int y, int w, int h) {
             convert_rect(c.first, s->rtv, s->dsv, s->psm, s->bw, s->w, s->h, x, y, w, h, false, nullptr);
         });
+    for (const PageRect &p : up) shadow_materialize_pages(p.page, 1);
     for_rects(up, [&](int x, int y, int w, int h) { upload_rect(s, x, y, w, h); });
     for (const PageRect &p : pages) {
         g_owner[p.page] = s;
         g_vram_ok[p.page] = false;  // about to be drawn: the CPU copy goes stale
+        shadow_invalidate_pages(p.page, 1, false);
     }
 }
 
@@ -1015,6 +1017,11 @@ void block_dims(uint32_t psm, int &bw, int &bh, int &unit_bits) {
 
 // hash of the GS memory blocks holding a w x h texture level
 uint64_t hash_level(uint32_t tbp, uint32_t tbw, uint32_t psm, int w, int h) {
+    {
+        uint32_t first, count;
+        page_range(tbp, tbw, psm, 0, 0, w, h, first, count);
+        shadow_materialize_pages(first, count);
+    }
     const SwizzleTab *T = swizzle_table(psm, tbw);
     int bw, bh, ub;
     block_dims(psm, bw, bh, ub);
@@ -1039,6 +1046,11 @@ uint64_t hash_level(uint32_t tbp, uint32_t tbw, uint32_t psm, int w, int h) {
 void decode_level(const Env &e, int lvl, int w, int h, std::vector<uint32_t> &out) {
     out.resize((size_t)w * h);
     uint32_t bp = e.mip_tbp[lvl], bw = e.mip_tbw[lvl];
+    {
+        uint32_t first, count;
+        page_range(bp, bw, e.tpsm, 0, 0, w, h, first, count);
+        shadow_materialize_pages(first, count);
+    }
     const SwizzleTab *T = swizzle_table(e.tpsm, bw);
     for (int y = 0; y < h; y++) {
         uint32_t rb = T->row_base(bp, y), rc = T->rowC[y & 2047];
@@ -1871,6 +1883,11 @@ ID3D11ShaderResourceView *circuit_source(int n, const Circuit &c, float &x0, flo
     }
     // rendered by another surface (other format) or written by the CPU: read gs::vram
     g_rb_reason = 3;
+    {
+        uint32_t first, count;
+        page_range(c.fbp, c.fbw ? c.fbw : 1, c.psm, c.x, c.y, c.w, c.lines, first, count);
+        shadow_materialize_pages(first, count);
+    }
     readback_pages(c.fbp, c.fbw ? c.fbw : 1, c.psm, c.x, c.y, c.w, c.lines);
     if (!g_disp_tex[n]) {
         D3D11_TEXTURE2D_DESC td = {};

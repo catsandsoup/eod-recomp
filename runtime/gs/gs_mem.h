@@ -70,4 +70,17 @@ inline int bits_per_pixel(uint32_t psm) {
     }
 }
 
+// R0.2a Resident Native GPU Texture & Shadow GS VRAM bridge (implemented in gs.cpp).
+struct ShadowSlot;
+struct ShadowVramStats;
+bool shadow_vram_enabled();
+const ShadowSlot *shadow_lookup_slot(uint32_t dbp);
+void shadow_materialize_slot(uint32_t dbp);
+void shadow_materialize_pages(uint32_t first, uint32_t count);
+void shadow_invalidate_pages(uint32_t first, uint32_t count, bool materialize_before_drop = true);
+void shadow_reset();
+uint32_t shadow_store_epoch();
+void shadow_clut_flush_before_store_clear();
+ShadowVramStats &shadow_stats();
+
 }  // namespace gs

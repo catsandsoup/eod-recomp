@@ -346,6 +346,33 @@ const SwizzleTab *swizzle_table(uint32_t psm, uint32_t bw) {
         t.colB[x] = (x / L.pw) * 32 + L.bt[c];
         t.colC[x] = (uint16_t)(x % L.bw);
     }
+    // Precompute xfer_layout fast-path predicates once per (psm, bw) instead of per transfer.
+    if (bits_per_pixel(key) == 32 && key != PSMCT24 && key != PSMZ24) {
+        bool ok = t.colB[0] == t.colB[7];
+        for (int r = 0; r < 8 && ok; r++)
+            for (int m = 0; m < 8; m += 2) {
+                uint32_t a = t.colT[t.rowC[r] + t.colC[m]], b = t.colT[t.rowC[r] + t.colC[m + 1]];
+                if ((a & 1) || b != a + 1 || t.colC[m] != (uint16_t)m || t.colC[m + 1] != (uint16_t)(m + 1)) ok = false;
+            }
+        t.xfer_pairs = ok;
+        for (int y = 0; y < 64 && ok; y += 2) {
+            ok = t.rowB[y] == t.rowB[y + 1];
+            for (int m = 0; m < 8 && ok; m += 2) {
+                uint32_t a = t.colT[t.rowC[y] + t.colC[m]], b = t.colT[t.rowC[y + 1] + t.colC[m]];
+                ok = (a & 3) == 0 && b == a + 2;
+            }
+        }
+        t.xfer_quads = ok;
+    } else if (key == PSMCT16 || key == PSMCT16S || key == PSMZ16 || key == PSMZ16S || key == PSMT8 ||
+               key == PSMT4) {
+        bool ok = true;
+        for (int y = 0; y < 64 && ok; y++)
+            for (int x = 0; x < 128 && ok; x += 2) {
+                uint32_t a = t.addr(0, x, y);
+                ok = (a & 1) == 0 && t.addr(0, x + 1, y) == a + 1;
+            }
+        t.xfer_pairs = ok;
+    }
     return &t;
 }
 

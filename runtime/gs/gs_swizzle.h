@@ -12,6 +12,8 @@ namespace gs {
 struct SwizzleTab {
     uint32_t psm, bw;
     int shift;
+    bool xfer_pairs = false;
+    bool xfer_quads = false;
     const uint16_t *colT;
     int32_t rowB[2048];
     int32_t colB[2048];

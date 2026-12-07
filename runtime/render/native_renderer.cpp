@@ -7,9 +7,11 @@
 #include "core/config.h"
 #include "core/eod_tracy.h"
 #include "core/log.h"
+#include "platform/platform.h"
 #include "core/host_file.h"
 #include "core/trace.h"
 #include "native_renderer.h"
+#include "gs/resident_vram.h"
 #include "editor_environment.h"
 #include "../remaster/remaster_renderer.h"
 
@@ -426,6 +428,9 @@ struct Renderer {
     std::unordered_map<uint64_t, std::shared_ptr<Texture>> textures;  // by content
     std::unordered_map<uint64_t, Texture *> replacements;  // by package entry, material and alpha domain
     std::unordered_map<uint64_t, AddrEntry> by_addr;
+    std::unordered_map<uint64_t, Texture *> resident_textures;  // R0.2a: O(1) resident GPU textures by shadow upload hash
+    struct ResidentFastSlot { uint64_t key = 0; Texture *tex = nullptr; };
+    std::array<ResidentFastSlot, 512> resident_fast{};
     VramTexMemoCache vram_memo;
     XXH3_state_t *hash_state = XXH3_createState();
     uint64_t texture_bytes = 0, decoded = 0, tex_evictions = 0;
@@ -1215,14 +1220,71 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
     }
     const auto base = [&](uint32_t level) { return binding ? uint32_t(binding->bases[level]) : e.mip_tbp[level]; };
     const auto pitch = [&](uint32_t level) { return binding ? uint32_t(binding->pitches[level]) : e.mip_tbw[level]; };
+    const bool indexed = e.tpsm == gs::PSMT8 || e.tpsm == gs::PSMT4 || e.tpsm == gs::PSMT8H ||
+                         e.tpsm == gs::PSMT4HL || e.tpsm == gs::PSMT4HH;
+    const uint32_t *palette = queue ? queue->colors.data() : binding ? binding->colors : e.pal;
+    const uint64_t palette_hash = queue ? queue->palette_hash : binding ? binding->hash : e.pal_hash;
+    // R0.2a Resident Native GPU Texture O(1) fast path: resolve directly from shadow
+    // slot linear upload hashes + palette hash without touching gs::vram[] or page_range().
+    uint64_t res_key = 0;
+    bool have_res_key = false;
+    if (!queue && !indices && !exact_region && gs::shadow_vram_enabled()) {
+        const gs::ShadowSlot *mips[7]{};
+        uint32_t mip_tbw[7]{};
+        bool all_shadow = true;
+        const uint32_t bpp = uint32_t(gs::bits_per_pixel(e.tpsm));
+        for (uint32_t l = 0; l <= levels; ++l) {
+            const gs::ShadowSlot *s = gs::shadow_lookup_slot(base(l));
+            const uint32_t lw = std::max(1u, e.tw >> l), lh = std::max(1u, e.th >> l);
+            const uint32_t tbw = pitch(l);
+            const uint32_t need_bytes = uint32_t((uint64_t(lw) * lh * bpp + 7u) >> 3);
+            if (!s || s->meta.byte_size < need_bytes) {
+                all_shadow = false;
+                break;
+            }
+            const gs::SwizzleTab *T = gs::swizzle_table(e.tpsm, tbw);
+            const int32_t max_off = T->rowB[(lh - 1) & 2047] + T->colB[(lw - 1) & 2047];
+            if (max_off < 0 || s->block_count < uint32_t(max_off) + 1u) {
+                all_shadow = false;
+                break;
+            }
+            mips[l] = s;
+            mip_tbw[l] = tbw;
+        }
+        if (all_shadow) {
+            const uint32_t texa_bits = e.tpsm == gs::PSMCT32 ? 0u : (e.ta0 | (e.ta1 << 8) | (uint32_t(e.aem) << 16));
+            res_key = gs::resident_texture_key(mips, mip_tbw, levels + 1, e.tpsm, e.tw, e.th,
+                                               indexed ? palette_hash : 0ull, texa_bits);
+            have_res_key = true;
+            auto &fslot = g_r.resident_fast[(res_key ^ (res_key >> 16)) & 511u];
+            if (fslot.key == res_key && fslot.tex) {
+                gs::shadow_stats().resident_tex_hits++;
+                fslot.tex->last_use = g_r.vb;
+                return fslot.tex;
+            }
+            if (const auto rit = g_r.resident_textures.find(res_key); rit != g_r.resident_textures.end()) {
+                gs::shadow_stats().resident_tex_hits++;
+                fslot = {res_key, rit->second};
+                rit->second->last_use = g_r.vb;
+                return rit->second;
+            }
+            gs::shadow_stats().resident_tex_misses++;
+            if (cached_only) return nullptr;
+            // First-time miss: materialize the linear upload bytes into gs::vram[] once.
+            for (uint32_t l = 0; l <= levels; ++l) gs::shadow_materialize_slot(base(l));
+        }
+    }
     // Preserve the compatibility draw's available mip range while its GS bank is live.
     uint32_t first = 0, count = 0;
-    if (!queue) {
+    const bool skip_vram_checks = (queue != nullptr) ||
+                                  (indices != nullptr && gs::shadow_vram_enabled() && gs::shadow_lookup_slot(base(0)) != nullptr);
+    if (!skip_vram_checks) {
         gs::page_range(base(0), pitch(0), e.tpsm, 0, 0, (int)e.tw, (int)e.th, first, count);
         if (!(exact_region ? gs::hw::native_texture_region_on_cpu(e) : gs::hw::native_texture_on_cpu(first, count))) {
             if (!cached_only) fs.untextured_rt++;
             return nullptr;
         }
+        if (!indices && !have_res_key) gs::shadow_materialize_pages(first, count);
         for (uint32_t l = 1; l <= levels; l++) {
             uint32_t f2, c2;
             gs::page_range(base(l), pitch(l), e.tpsm, 0, 0, std::max(1, (int)e.tw >> l), std::max(1, (int)e.th >> l), f2, c2);
@@ -1231,12 +1293,9 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
                 levels = l - 1;
                 break;
             }
+            if (!indices && !have_res_key) gs::shadow_materialize_pages(f2, c2);
         }
     }
-    const bool indexed = e.tpsm == gs::PSMT8 || e.tpsm == gs::PSMT4 || e.tpsm == gs::PSMT8H ||
-                         e.tpsm == gs::PSMT4HL || e.tpsm == gs::PSMT4HH;
-    const uint32_t *palette = queue ? queue->colors.data() : binding ? binding->colors : e.pal;
-    const uint64_t palette_hash = queue ? queue->palette_hash : binding ? binding->hash : e.pal_hash;
     const auto read_index = [&](uint32_t u, uint32_t v, uint32_t level) -> uint8_t {
         if (queue) return queue->indices[queue_texture_offset(level) + v * (kQueueTextureWidth >> level) + u];
         if (indices) return world_index(*indices, u, v, level);
@@ -1359,6 +1418,10 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
         Texture *cached = it->second.get();
         if (address) address->tex = cached;
         if (have_memo_key) g_r.vram_memo.insert_direct(memo_key, key, cached);
+        if (have_res_key) {
+            g_r.resident_textures[res_key] = cached;
+            g_r.resident_fast[(res_key ^ (res_key >> 16)) & 511u] = {res_key, cached};
+        }
         cached->last_use = g_r.vb;
         return cached;
     }
@@ -1403,6 +1466,7 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
         if (const auto it = g_r.replacements.find(replacement_id); it != g_r.replacements.end()) {
             if (address) address->tex = it->second;
             if (have_memo_key) g_r.vram_memo.insert_direct(memo_key, key, it->second);
+            if (have_res_key) g_r.resident_textures[res_key] = it->second;
             it->second->last_use = g_r.vb;
             return it->second;
         }
@@ -1477,6 +1541,7 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
     g_r.textures.emplace(key, std::move(next));
     if (address) address->tex = &t;
     if (have_memo_key) g_r.vram_memo.insert_direct(memo_key, key, &t);
+    if (have_res_key) g_r.resident_textures[res_key] = &t;
     if (levels) g_mip_textures.fetch_add(1);
     g_r.decoded++;
     return &t;
@@ -1530,6 +1595,8 @@ void evict_textures() {
     if (evicted > 0) {
         g_r.tex_evictions += evicted;
         g_r.vram_memo.clear();
+        g_r.resident_textures.clear();
+        g_r.resident_fast.fill({});
     }
 }
 
@@ -3972,9 +4039,11 @@ const gs::Env &synthesize_direct_env(const Packet &p, const EeState &rs, uint64_
     if (rs.k_known) {
         const uint64_t tex1 = 0x120ull | (uint64_t(rs.mxl & 7u) << 2) |
                               (uint64_t(rs.k & 0xFFFu) << 32);
-        if (gs::st.ctx[0].tex1 != tex1) {
+        const uint64_t prev = gs::st.ctx[0].tex1;
+        if (prev != tex1) {
             gs::st.ctx[0].tex1 = tex1;
-            gs::g_reg_gen++;
+            // Only bump g_reg_gen if MXL/MMIN/MMAG changed; K-only changes don't affect texture decoding.
+            if (((prev ^ tex1) & ~(0xFFFull << 32)) != 0) gs::g_reg_gen++;
         }
     }
     gs::st.prim = attr;
@@ -4061,11 +4130,7 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     static const bool state_hooked = (diff_add_exit_report(state_report), true);
     (void)state_hooked;
     const EeState rs = ee_state(g_cur, mesh ? mesh->cpu.get() : nullptr);
-    if (!g_have_env) {
-        g_env = synthesize_direct_env(g_cur, rs, g_xyoffset);
-        g_have_env = true;
-    }
-    const gs::Env &e = g_env;
+    const gs::Env &e = g_have_env ? g_env : synthesize_direct_env(g_cur, rs, g_xyoffset);
     const uint64_t xy = g_xyoffset;
     if (mesh && mesh->cpu->k_mixed && !mesh->cpu->k_runs.empty() && !g_gs_k.empty()) {
         std::vector<int32_t> rk;
@@ -4081,7 +4146,7 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     const DrawSurface reference = reference_surface(e, xy);
     const bool queue_admitted = g_queue_omitted || g_queue_reference;
     const DrawSurface &surface = queue_admitted ? g_queue_material->surface :
-                                 draw_surface(g_cur, reference, g_have_env);
+                                 draw_surface(g_cur, reference, true);
     const int32_t *scissor = surface.scissor;
     Target tg{surface.color_base, surface.color_pitch, surface.color_format, surface.depth_base,
               surface.depth_format, uint32_t(scissor[3]) + 1, zwrite || ztest};
@@ -4097,29 +4162,35 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     it.p = g_cur;
     it.mesh = mesh;
     if (strip) it.world_strip = *strip;
-    const Packet *proj_pkt = &g_cur;
-    Packet interp_pkt;
     if (frame_pacing::global_pacer().interpolation_enabled() &&
         (kind == KIND_QUEUE || kind == KIND_WORLD || kind == KIND_WATER ||
          kind == KIND_PARTICLE || kind == KIND_SPRITE)) {
-        interp_pkt = g_cur;
         if (g_r.entity_occ_frame != g_cur.frame) {
             g_r.entity_occ.clear();
             g_r.entity_occ_frame = g_cur.frame;
         }
         g_r.pose_interp.submit_camera(g_cur.rotation, g_cur.position, g_cur.frame);
         const float alpha = static_cast<float>(frame_pacing::global_pacer().alpha());
-        g_r.pose_interp.evaluate_camera(alpha, interp_pkt.rotation, interp_pkt.position);
-        if (kind == KIND_QUEUE && (!mesh || !mesh->cpu->skinned)) {
+        float saved_rot[9], saved_pos[3], saved_model[12];
+        std::memcpy(saved_rot, it.p.rotation, sizeof saved_rot);
+        std::memcpy(saved_pos, it.p.position, sizeof saved_pos);
+        g_r.pose_interp.evaluate_camera(alpha, it.p.rotation, it.p.position);
+        const bool interp_ent = (kind == KIND_QUEUE && (!mesh || !mesh->cpu->skinned));
+        if (interp_ent) {
+            std::memcpy(saved_model, it.p.model, sizeof saved_model);
             const uint64_t base_key = (uint64_t(g_cur.batch) << 32) | uint32_t(g_cur.texture_key);
             const uint32_t occ = g_r.entity_occ[base_key]++;
             const uint64_t entity_id = base_key ^ (uint64_t(occ) * 0x9E3779B97F4A7C15ull);
             g_r.pose_interp.submit_entity_matrix3x4(entity_id, g_cur.model, g_cur.frame);
-            g_r.pose_interp.evaluate_entity_matrix3x4(entity_id, alpha, interp_pkt.model);
+            g_r.pose_interp.evaluate_entity_matrix3x4(entity_id, alpha, it.p.model);
         }
-        proj_pkt = &interp_pkt;
+        screen_matrix(it.p, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
+        std::memcpy(it.p.rotation, saved_rot, sizeof saved_rot);
+        std::memcpy(it.p.position, saved_pos, sizeof saved_pos);
+        if (interp_ent) std::memcpy(it.p.model, saved_model, sizeof saved_model);
+    } else {
+        screen_matrix(it.p, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
     }
-    screen_matrix(*proj_pkt, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
     it.ox = float(surface.origin_x) / 16.0f;
     it.oy = float(surface.origin_y) / 16.0f;
     it.zscale = (float)(1.0 / depth_range(surface.depth_format));
@@ -4267,7 +4338,7 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         fatal("prepared queue dent draw did not cover the complete ordered part");
     if (!rs.ate || rs.atst == 1) {
         it.pc.mode[0] &= ~(M_ATE | M_AFAIL_DISCARD);
-        g_r.pending.push_back(it);
+        g_r.pending.push_back(std::move(it));
         return;
     }
     uint32_t fail_mask = 0;

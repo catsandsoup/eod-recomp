@@ -44,6 +44,7 @@
 #include "gs_capture_io.h"
 #include <memory>
 #include "gs_transfer_chunk.h"
+#include "resident_vram.h"
 #include "texture_upload.h"
 #include "material_state.h"
 #include "gs_state.h"
@@ -96,38 +97,19 @@ constexpr bool kChunkedHostWrites = false;
 constexpr bool kChunkedHostWrites = true;
 #endif
 
-// Which fast paths the destination's swizzle allows (xfer_small, the 32-bit pair/quad stores).
+// R0.2a Resident Native GPU Texture & Shadow GS VRAM Registry.
+static ShadowVram g_shadow_vram;
+static std::atomic<uint32_t> g_shadow_store_epoch{1};
+static void xfer_swizzle_raw(const ShadowUploadMeta &meta, const uint8_t *p);
+
+struct TextureUploadRef {
+    TextureUpload u;
+    uint64_t upload_hash;
+};
+
 void xfer_layout(Transfer &t) {
-    t.pairs = false;
-    t.quads = false;
-    if (bits_per_pixel(t.dpsm) == 32 && t.dpsm != PSMCT24 && t.dpsm != PSMZ24) {
-        const SwizzleTab *T = t.T;
-        bool ok = T->colB[0] == T->colB[7];
-        for (int r = 0; r < 8 && ok; r++)
-            for (int m = 0; m < 8; m += 2) {
-                uint32_t a = T->colT[T->rowC[r] + T->colC[m]], b = T->colT[T->rowC[r] + T->colC[m + 1]];
-                if ((a & 1) || b != a + 1 || T->colC[m] != (uint16_t)m || T->colC[m + 1] != (uint16_t)(m + 1)) ok = false;
-            }
-        t.pairs = ok;
-        for (int y = 0; y < 64 && ok; y += 2) {
-            ok = T->rowB[y] == T->rowB[y + 1];
-            for (int m = 0; m < 8 && ok; m += 2) {
-                uint32_t a = T->colT[T->rowC[y] + T->colC[m]], b = T->colT[T->rowC[y + 1] + T->colC[m]];
-                ok = (a & 3) == 0 && b == a + 2;
-            }
-        }
-        t.quads = ok;
-    } else if (t.dpsm == PSMCT16 || t.dpsm == PSMCT16S || t.dpsm == PSMZ16 || t.dpsm == PSMZ16S || t.dpsm == PSMT8 ||
-               t.dpsm == PSMT4) {
-        const SwizzleTab *T = t.T;
-        bool ok = true;
-        for (int y = 0; y < 64 && ok; y++)
-            for (int x = 0; x < 128 && ok; x += 2) {
-                uint32_t a = T->addr(0, x, y);
-                ok = (a & 1) == 0 && T->addr(0, x + 1, y) == a + 1;
-            }
-        t.pairs = ok;
-    }
+    t.pairs = (t.dpsm != PSMCT24 && t.dpsm != PSMZ24) ? t.T->xfer_pairs : false;
+    t.quads = (t.dpsm == PSMCT32 || t.dpsm == PSMZ32) ? t.T->xfer_quads : false;
 }
 
 void xfer_start() {
@@ -171,6 +153,13 @@ void xfer_start() {
         LOG(LOG_GSXFER, "transfer host->local bp=%x bw=%d psm=%x at %d,%d size %dx%d", dbp, dbw, dpsm, dx, dy, w, h);
     } else if (dir == 2) {
         LOG(LOG_GSXFER, "transfer local->local %x(%x)->%x(%x) %dx%d", sbp, spsm, dbp, dpsm, w, h);
+        {
+            uint32_t sf, sc, df, dc;
+            page_range(sbp, sbw, spsm, sx, sy, w, h, sf, sc);
+            shadow_materialize_pages(sf, sc);
+            page_range(dbp, dbw, dpsm, dx, dy, w, h, df, dc);
+            shadow_invalidate_pages(df, dc, true);
+        }
         // overlapping copies: go through a temporary buffer
         std::vector<uint32_t> tmp((size_t)w * h);
         for (int y = 0; y < h; y++)
@@ -181,6 +170,9 @@ void xfer_start() {
                 write_pixel(dpsm, (dx + x) & 2047, (dy + y) & 2047, dbp, dbw, tmp[(size_t)y * w + x]);
         if (hw::g_on) hw::vram_write_complete();
     } else if (dir == 1) {
+        uint32_t sf, sc;
+        page_range(sbp, sbw, spsm, sx, sy, w, h, sf, sc);
+        shadow_materialize_pages(sf, sc);
         static unsigned n;
         if (++n <= 8 || g_log_enabled[LOG_GSXFER])
             LOG(LOG_GS, "transfer local->host requested (%dx%d) - not supported yet", w, h);
@@ -251,10 +243,119 @@ void xfer_small(Transfer &t, const uint8_t *p, uint32_t n) {
     if (t.y >= t.h) t.active = false;
 }
 
+static void xfer_swizzle_raw(const ShadowUploadMeta &meta, const uint8_t *p) {
+    Transfer lt{};
+    lt.active = true;
+    lt.dbp = meta.dbp;
+    lt.dbw = meta.dbw;
+    lt.dpsm = meta.dpsm;
+    lt.x0 = 0;
+    lt.y0 = 0;
+    lt.w = (int)meta.w;
+    lt.h = (int)meta.h;
+    lt.T = swizzle_table(meta.dpsm, meta.dbw);
+    lt.ry = -1;
+    xfer_layout(lt);
+    const uint32_t n = meta.byte_size;
+    vram_mark(meta.dbp, meta.dbw, meta.dpsm, 0, 0, (int)meta.w, (int)meta.h);
+    switch (lt.dpsm) {
+    case PSMCT16: case PSMCT16S: case PSMZ16: case PSMZ16S: xfer_small<16>(lt, p, n & ~1u); return;
+    case PSMT8: xfer_small<8>(lt, p, n); return;
+    case PSMT4: xfer_small<4>(lt, p, n); return;
+    default: break;
+    }
+    if (lt.dpsm == PSMCT32 || lt.dpsm == PSMZ32) {
+        uint32_t i = 0;
+        while (i + 4 <= n && lt.y < lt.h) {
+            int py = lt.y & 2047;
+#if defined(__SSE2__)
+            if (lt.quads && lt.x == 0 && !(py & 1) && !(lt.w & 7) && lt.y + 1 < lt.h &&
+                n - i >= (uint32_t)lt.w * 8) {
+                uint32_t rb = lt.T->row_base(lt.dbp, py);
+                const uint16_t *ct = lt.T->colT + lt.T->rowC[py];
+                const uint8_t *r0 = p + i, *r1 = p + i + lt.w * 4;
+                for (int x = 0; x < lt.w; x += 8) {
+                    uint32_t base = (rb + (uint32_t)lt.T->colB[x & 2047]) << lt.T->shift;
+                    for (int m = 0; m < 8; m += 2) {
+                        __m128i a = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(r0 + (x + m) * 4));
+                        __m128i b = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(r1 + (x + m) * 4));
+                        _mm_storeu_si128(reinterpret_cast<__m128i *>(vram + (((base + ct[m]) & 0xFFFFF) << 2)),
+                                         _mm_unpacklo_epi64(a, b));
+                    }
+                }
+                i += (uint32_t)lt.w * 8;
+                lt.y += 2;
+                continue;
+            }
+#endif
+            if (py != lt.ry) {
+                lt.ry = py;
+                lt.rb = lt.T->row_base(lt.dbp, py);
+                lt.rc = lt.T->rowC[py];
+            }
+            int run = std::min<int>(lt.w - lt.x, (int)((n - i) / 4));
+            for (int k = 0; k < run;) {
+                int px = (lt.x + k) & 2047;
+                if (lt.pairs && (px & 7) == 0 && run - k >= 8) {
+                    uint32_t base = ((lt.rb + (uint32_t)lt.T->colB[px]) << lt.T->shift);
+                    const uint16_t *ct = lt.T->colT + lt.rc;
+                    uint64_t *v64 = reinterpret_cast<uint64_t *>(vram);
+                    for (int m = 0; m < 8; m += 2) {
+                        uint64_t d;
+                        memcpy(&d, p + i + m * 4, 8);
+                        v64[((base + ct[m]) & 0xFFFFF) >> 1] = d;
+                    }
+                    k += 8;
+                    i += 32;
+                    continue;
+                }
+                uint32_t v;
+                memcpy(&v, p + i, 4);
+                word(lt.T->addr_row(lt.rb, lt.rc, px)) = v;
+                k++;
+                i += 4;
+            }
+            lt.x += run;
+            if (lt.x >= lt.w) {
+                lt.x = 0;
+                lt.y++;
+            }
+        }
+    }
+}
+
 void xfer_data(const uint8_t *p, uint32_t n) {
     EOD_ZONE("gs.xfer_data");
     Transfer &t = g_xfer;
     if (!t.active) return;
+    // R0.2a Resident Native GPU Texture Shadow VRAM fast path:
+    // Complete origin-aligned uploads into CPU-owned texture VRAM are fingerprinted
+    // by linear content hash and tracked per 14-bit dbp without eagerly swizzling
+    // into 4 MB gs::vram[]. Native Plume resolves resident textures in O(1).
+    if (shadow_vram_enabled() && t.x0 == 0 && t.y0 == 0 && t.x == 0 && t.y == 0 &&
+        t.w > 0 && t.h > 0 && t.pend_n == 0 &&
+        (t.dpsm == PSMCT32 || t.dpsm == PSMCT16 || t.dpsm == PSMT8 || t.dpsm == PSMT4)) {
+        const uint64_t expected_bytes = (uint64_t(t.w) * uint64_t(t.h) * uint64_t(bits_per_pixel(t.dpsm)) + 7u) >> 3;
+        if (expected_bytes > 0 && expected_bytes <= 256u * 1024u && n >= expected_bytes) {
+            uint32_t first, count;
+            page_range(t.dbp, t.dbw, t.dpsm, 0, 0, t.w, t.h, first, count);
+            if (!hw::g_on || hw::native_texture_on_cpu(first, count)) {
+                const int32_t max_off = t.T->rowB[(t.h - 1) & 2047] + t.T->colB[(t.w - 1) & 2047];
+                if (max_off >= 0 && uint32_t(max_off) + 1u <= kShadowBlocks) {
+                    const uint64_t prev_evict = g_shadow_vram.store().evictions();
+                    const ShadowUploadMeta meta{t.dbp, t.dbw, t.dpsm, uint32_t(t.w), uint32_t(t.h),
+                                                uint32_t(expected_bytes)};
+                    if (g_shadow_vram.store().would_exceed_budget(meta.byte_size))
+                        shadow_clut_flush_before_store_clear();
+                    g_shadow_vram.record_upload(meta, p, uint32_t(max_off) + 1u, ++g_vram_clock, xfer_swizzle_raw);
+                    if (g_shadow_vram.store().evictions() != prev_evict)
+                        g_shadow_store_epoch.fetch_add(1, std::memory_order_release);
+                    t.active = false;
+                    return;
+                }
+            }
+        }
+    }
     // Source bytes are available now, unlike TRXREG's promised transfer size.
     // Preserve partial GPU pages before writing, and invalidate caches/raster
     // dependencies for every chunk (including an interrupted IMAGE packet).
@@ -264,10 +365,17 @@ void xfer_data(const uint8_t *p, uint32_t n) {
         const auto regions = transfer_write_regions(t.x0, t.y0, t.w, t.h, t.x, t.y, pixels);
         for (unsigned i = 0; i < regions.count; ++i) {
             const auto &r = regions.rects[i];
+            uint32_t sf, sc;
+            page_range(t.dbp, t.dbw, t.dpsm, r.x, r.y, r.w, r.h, sf, sc);
+            shadow_invalidate_pages(sf, sc, true);
             if (hw::g_on) hw::vram_written(t.dbp, t.dbw, t.dpsm, r.x, r.y, r.w, r.h);
             raster_vram_write(t.dbp, t.dbw, t.dpsm, r.x, r.y, r.w, r.h);
             vram_mark(t.dbp, t.dbw, t.dpsm, r.x, r.y, r.w, r.h);
         }
+    } else {
+        uint32_t sf, sc;
+        page_range(t.dbp, t.dbw, t.dpsm, t.x0, t.y0, t.w, t.h, sf, sc);
+        shadow_invalidate_pages(sf, sc, true);
     }
     bool small = true;
     switch (t.dpsm) {
@@ -405,8 +513,11 @@ struct TaintReport {
 } g_taint_report;
 
 void write_reg(uint32_t reg, uint64_t v) {
-    // vertex data, image transfer words and the drawing state registers (below) don't count as changes here
-    if (reg >= 0x3F && reg != 0x54 && !(reg >= 0x40 && reg <= 0x4F)) g_reg_gen++;
+    // vertex data, image transfer registers/words, TEXFLUSH, SIGNAL/FINISH/LABEL and
+    // drawing state registers (set_state bumps g_reg_gen on actual change) don't invalidate Env.
+    if (reg >= 0x3F && reg != 0x3F && reg != 0x54 && !(reg >= 0x40 && reg <= 0x4F) &&
+        !(reg >= 0x50 && reg <= 0x53) && !(reg >= 0x60 && reg <= 0x62))
+        g_reg_gen++;
     switch (reg) {
     case 0x00:  // PRIM
         st.prim = v;
@@ -1009,6 +1120,46 @@ void apply_texture_upload(const TextureUpload &u, const uint8_t *bytes) {
         gif_process(GIF_PATH3, bytes, u.qwc);
         return;
     }
+    if (shadow_vram_enabled() && !u.bootstrap && u.y == 0 && u.width > 0 && u.height > 0 &&
+        (u.psm == PSMCT32 || u.psm == PSMCT16 || u.psm == PSMT8 || u.psm == PSMT4)) {
+        const uint64_t expected_bytes = (uint64_t(u.width) * uint64_t(u.height) * uint64_t(bits_per_pixel(u.psm)) + 7u) >> 3;
+        if (expected_bytes > 0 && expected_bytes <= 256u * 1024u && uint64_t(u.qwc) * 16u >= expected_bytes) {
+            const SwizzleTab *T = swizzle_table(u.psm, u.pitch);
+            const int32_t max_off = T->rowB[(u.height - 1) & 2047] + T->colB[(u.width - 1) & 2047];
+            if (max_off >= 0 && uint32_t(max_off) + 1u <= kShadowBlocks) {
+                const ShadowUploadMeta meta{u.dbp, u.pitch, u.psm, u.width, u.height, uint32_t(expected_bytes)};
+                uint32_t first, count;
+                page_range(u.dbp, u.pitch, u.psm, 0, 0, u.width, u.height, first, count);
+                if (!hw::g_on || hw::native_texture_on_cpu(first, count)) {
+                    const uint64_t prev_evict = g_shadow_vram.store().evictions();
+                    if (g_shadow_vram.store().would_exceed_budget(meta.byte_size))
+                        shadow_clut_flush_before_store_clear();
+                    g_shadow_vram.record_upload(meta, bytes, uint32_t(max_off) + 1u, ++g_vram_clock, xfer_swizzle_raw);
+                    if (g_shadow_vram.store().evictions() != prev_evict)
+                        g_shadow_store_epoch.fetch_add(1, std::memory_order_release);
+                    st.bitbltbuf = u.bitbltbuf();
+                    st.trxreg = u.trxreg();
+                    st.trxpos = u.trxpos();
+                    st.trxdir = 0;
+                    g_xfer.active = false;
+                    stats.transfers++;
+                    path = PathState{true, u.image_tag(), 0, 0, 16, 0, 2, false};
+                    ++g_typed_uploads;
+                    g_typed_upload_qwc += u.qwc;
+                    return;
+                }
+                // Destination currently overlaps a GPU-owned page: still cache linear bytes
+                // so any future EE upload ref for this content can resolve safely.
+                const uint64_t prev_evict = g_shadow_vram.store().evictions();
+                if (g_shadow_vram.store().would_exceed_budget(meta.byte_size))
+                    shadow_clut_flush_before_store_clear();
+                g_shadow_vram.cache_linear_bytes(hash_linear_upload(meta, bytes), bytes, meta.byte_size,
+                                                 xfer_swizzle_raw);
+                if (g_shadow_vram.store().evictions() != prev_evict)
+                    g_shadow_store_epoch.fetch_add(1, std::memory_order_release);
+            }
+        }
+    }
     write_reg(0x50, u.bitbltbuf());
     if (u.bootstrap) write_reg(0x51, u.trxpos());
     write_reg(0x52, u.trxreg());
@@ -1016,6 +1167,42 @@ void apply_texture_upload(const TextureUpload &u, const uint8_t *bytes) {
     write_reg(0x53, 0);
     xfer_data(bytes, u.qwc * 16);
     path = PathState{!u.bootstrap, u.image_tag(), 0, 0, 16, 0, 2, u.bootstrap};
+    ++g_typed_uploads;
+    g_typed_upload_qwc += u.qwc;
+}
+
+void apply_texture_upload_ref(const TextureUploadRef &ref) {
+    const TextureUpload &u = ref.u;
+    const uint64_t expected_bytes = (uint64_t(u.width) * uint64_t(u.height) * uint64_t(bits_per_pixel(u.psm)) + 7u) >> 3;
+    const uint8_t *linear = g_shadow_vram.find_linear(ref.upload_hash, uint32_t(expected_bytes));
+    if (!linear) {
+        static uint32_t s_miss_warns = 0;
+        if (++s_miss_warns <= 8)
+            LOG(LOG_GS, "[R02A_SHADOW] upload_ref store miss dbp=%x %ux%u psm=%x hash=%llx",
+                u.dbp, u.width, u.height, u.psm, (unsigned long long)ref.upload_hash);
+        return;
+    }
+    if (hw::g_on) {
+        uint32_t first, count;
+        page_range(u.dbp, u.pitch, u.psm, 0, 0, u.width, u.height, first, count);
+        if (!hw::native_texture_on_cpu(first, count)) {
+            apply_texture_upload(u, linear);
+            return;
+        }
+    }
+    auto &path = g_path[GIF_PATH3];
+    const SwizzleTab *T = swizzle_table(u.psm, u.pitch);
+    const int32_t max_off = T->rowB[(u.height - 1) & 2047] + T->colB[(u.width - 1) & 2047];
+    const ShadowUploadMeta meta{u.dbp, u.pitch, u.psm, u.width, u.height, uint32_t(expected_bytes)};
+    g_shadow_vram.record_upload_ref_ptr(meta, ref.upload_hash, linear, uint32_t(max_off) + 1u, ++g_vram_clock,
+                                        xfer_swizzle_raw);
+    st.bitbltbuf = u.bitbltbuf();
+    st.trxreg = u.trxreg();
+    st.trxpos = u.trxpos();
+    st.trxdir = 0;
+    g_xfer.active = false;
+    stats.transfers++;
+    path = PathState{true, u.image_tag(), 0, 0, 16, 0, 2, false};
     ++g_typed_uploads;
     g_typed_upload_qwc += u.qwc;
 }
@@ -1598,6 +1785,37 @@ void taint_attributes() {
 }
 }  // namespace gs
 
+namespace gs {
+bool shadow_vram_enabled() {
+    static const bool allow = [] {
+        const char *v = std::getenv("EOD_SHADOW_VRAM");
+        if (v && v[0] == '0') return false;
+        if (std::getenv("EOD_GS_DUMP") || std::getenv("EOD_GS_DUMP_COLD_START") || std::getenv("EOD_GS_CENSUS"))
+            return false;
+        return true;
+    }();
+    if (!allow || !native::enabled()) return false;
+#ifndef EOD_R7_RELEASE
+    if (scene_capture::g_on || scene_emit::capture_requested() || (modern::g_on && modern::live())) return false;
+#endif
+    return true;
+}
+const ShadowSlot *shadow_lookup_slot(uint32_t dbp) { return g_shadow_vram.lookup_slot(dbp); }
+void shadow_materialize_slot(uint32_t dbp) { g_shadow_vram.materialize_slot(dbp, xfer_swizzle_raw); }
+void shadow_materialize_pages(uint32_t first, uint32_t count) {
+    g_shadow_vram.materialize_pages(first, count, xfer_swizzle_raw);
+}
+void shadow_invalidate_pages(uint32_t first, uint32_t count, bool materialize_before_drop) {
+    g_shadow_vram.invalidate_pages(first, count, materialize_before_drop, xfer_swizzle_raw);
+}
+void shadow_reset() {
+    g_shadow_vram.reset();
+    g_shadow_store_epoch.fetch_add(1, std::memory_order_release);
+}
+uint32_t shadow_store_epoch() { return g_shadow_store_epoch.load(std::memory_order_acquire); }
+ShadowVramStats &shadow_stats() { return g_shadow_vram.stats(); }
+}  // namespace gs
+
 using namespace gs;
 
 extern int g_opt_frames;
@@ -2052,6 +2270,10 @@ uint64_t run_cmds(const uint8_t *c, size_t size, bool live) {
                     MaterialState state;
                     memcpy(&state, d, sizeof state);
                     apply_material_state(state);
+                } else if (h[1] == native::CMD_TEXTURE_UPLOAD_REF && h[3] == sizeof(TextureUploadRef)) {
+                    TextureUploadRef ref;
+                    memcpy(&ref, d, sizeof ref);
+                    apply_texture_upload_ref(ref);
                 } else if (h[1] == native::CMD_TEXTURE_UPLOAD) {
                     TextureUpload upload;
                     if (h[3] < sizeof upload) fatal("short native texture upload");
@@ -2085,7 +2307,7 @@ uint64_t run_cmds(const uint8_t *c, size_t size, bool live) {
             priv_apply(h[1], v);
             break;
         }
-        case CMD_VBLANK:
+        case CMD_VBLANK: {
             g_gs_vblanks = h[1];
             { EOD_ZONE("gs.frame_end"); gs_frame_end(h[1], presentation::from_tag(h[2])); }
             EOD_FRAME_MARK_NAMED("GS vblank");
@@ -2145,6 +2367,7 @@ uint64_t run_cmds(const uint8_t *c, size_t size, bool live) {
                 }
             }
             break;
+        }
         case CMD_PATH_RESET:
             for (auto &ps : g_path) ps = PathState();
             break;
@@ -2691,10 +2914,52 @@ void submit_fence(bool eop) {
     else apply_texture_fence(eop);
 }
 
+struct EeUploadCacheEntry {
+    uint32_t epoch = 0;
+    uint32_t source = 0, qwc = 0;
+    uint16_t width = 0, height = 0;
+    uint8_t pitch = 0, psm = 0;
+    uint64_t full_hash = 0;
+};
+struct EeUploadCacheSet {
+    EeUploadCacheEntry ways[4]{};
+    uint8_t next = 0;
+};
+static std::array<EeUploadCacheSet, 2048> g_ee_upload_cache{};
+
 void submit_texture(const TextureUpload &u, const uint8_t *bytes) {
     // The texture chain leaves EOP to the following fence. The SDK page
     // transfer ends its packet on its final IMAGE qword.
     g_p3track = {!u.bootstrap, 0, u.bootstrap};
+    if (shadow_vram_enabled() && !u.bootstrap && u.y == 0 && u.width > 0 && u.height > 0 &&
+        (u.psm == PSMCT32 || u.psm == PSMCT16 || u.psm == PSMT8 || u.psm == PSMT4)) {
+        const uint64_t expected_bytes = (uint64_t(u.width) * uint64_t(u.height) * uint64_t(bits_per_pixel(u.psm)) + 7u) >> 3;
+        if (expected_bytes > 0 && expected_bytes <= 256u * 1024u && uint64_t(u.qwc) * 16u >= expected_bytes) {
+            const uint32_t stride_pages = u.pitch ? u.pitch : 1u;
+            const uint32_t max_blocks_est =
+                ((uint32_t(u.height) + 31u) / 32u) * stride_pages * 32u + ((uint32_t(u.width) + 63u) / 64u) * 32u;
+            if (max_blocks_est <= kShadowBlocks) {
+                const uint32_t epoch = g_shadow_store_epoch.load(std::memory_order_acquire);
+                const ShadowUploadMeta meta{u.dbp, u.pitch, u.psm, u.width, u.height, uint32_t(expected_bytes)};
+                const uint64_t full_hash = hash_linear_upload(meta, bytes);
+                auto &set = g_ee_upload_cache[((u.source >> 4) * 2654435761u) >> 21];
+                for (auto &slot : set.ways) {
+                    if (slot.epoch == epoch && slot.source == u.source && slot.qwc == u.qwc &&
+                        slot.pitch == u.pitch && slot.width == u.width && slot.height == u.height &&
+                        slot.psm == u.psm && slot.full_hash == full_hash) {
+                        const TextureUploadRef ref{u, full_hash};
+                        if (g_threaded)
+                            push_cmd(CMD_NATIVE, native::CMD_TEXTURE_UPLOAD_REF, 0, &ref, sizeof ref);
+                        else
+                            apply_texture_upload_ref(ref);
+                        return;
+                    }
+                }
+                set.ways[set.next++ & 3u] =
+                    EeUploadCacheEntry{epoch, u.source, u.qwc, u.width, u.height, u.pitch, u.psm, full_hash};
+            }
+        }
+    }
     if (g_threaded)
         push_cmd(CMD_NATIVE, native::CMD_TEXTURE_UPLOAD, 0, bytes, u.qwc * 16, &u, sizeof u);
     else
@@ -2704,7 +2969,11 @@ void submit_texture(const TextureUpload &u, const uint8_t *bytes) {
 
 namespace {
 bool observe_path3_upload() {
-    return scene_capture::g_on || scene_emit::capture_requested() || scene_emit::g_on || modern::g_on;
+#ifndef EOD_R7_RELEASE
+    return scene_capture::g_on || scene_emit::capture_requested() || (modern::g_on && modern::live());
+#else
+    return false;
+#endif
 }
 }
 
@@ -3140,6 +3409,17 @@ void gs_vblank() {
                 char ee[256], gsl[256];
                 prof_report(ee, sizeof ee, gsl, sizeof gsl);
                 fprintf(stderr, "%s\n%s\n", ee, gsl);
+                if (shadow_vram_enabled()) {
+                    const auto &svs = shadow_stats();
+                    LOG(LOG_CORE,
+                        "[R02A_SHADOW] shadowed=%llu ref_fast=%llu mat=%llu skipped_MB=%.1f "
+                        "res_tex_hits=%llu res_tex_miss=%llu clut_skips=%llu store_MB=%.1f (%zu entries)",
+                        (unsigned long long)svs.uploads_shadowed, (unsigned long long)svs.uploads_ref_fast,
+                        (unsigned long long)svs.materializations, svs.bytes_skipped / 1048576.0,
+                        (unsigned long long)svs.resident_tex_hits, (unsigned long long)svs.resident_tex_misses,
+                        (unsigned long long)svs.clut_fast_skips, g_shadow_vram.store().bytes() / 1048576.0,
+                        g_shadow_vram.store().size());
+                }
                 g_ee_sync_us = 0;
                 g_gs_busy_us = 0;
                 g_ee_wait_us = 0;

@@ -1567,12 +1567,14 @@ void acquire(Surface *s, int x0, int y0, int x1, int y1) {
         for_rects(c.second, [&](int x, int y, int w, int h) {
             convert_rect(c.first, s->rtv, s->dsv, s->psm, s->bw, s->w, s->h, x, y, w, h, false, nullptr);
         });
+    for (const PageRect &p : up) shadow_materialize_pages(p.page, 1);
     for_rects(up, [&](int x, int y, int w, int h) { upload_rect(s, x, y, w, h); });
     if (reacquired) s->ownership = ++g_surface_ownership;
     for (const PageRect &p : pages) {
         g_owner[p.page] = s;
         g_vram_ok[p.page] = false; // about to be drawn: the CPU copy goes stale
         g_cpu_valid_blocks[p.page] = 0;
+        shadow_invalidate_pages(p.page, 1, false);
     }
     if (readback_trace_enabled())
         diagnostic_blocks(s->bp,s->bw,s->psm,x0,y0,x1-x0,y1-y0,
@@ -1719,6 +1721,11 @@ void block_dims(uint32_t psm, int &bw, int &bh, int &unit_bits) {
 #ifndef EOD_R7_RELEASE
 // hash of the GS memory blocks holding a w x h texture level
 uint64_t hash_level(uint32_t tbp, uint32_t tbw, uint32_t psm, int w, int h) {
+    {
+        uint32_t first, count;
+        page_range(tbp, tbw, psm, 0, 0, w, h, first, count);
+        shadow_materialize_pages(first, count);
+    }
     const SwizzleTab *T = swizzle_table(psm, tbw);
     int bw, bh, ub;
     block_dims(psm, bw, bh, ub);
@@ -1746,6 +1753,11 @@ void decode_level(const Env &e, int lvl, int w, int h, std::vector<uint32_t> &ou
     EOD_ZONE("gs.decode_level");
     out.resize((size_t)w * h);
     uint32_t bp = e.mip_tbp[lvl], bw = e.mip_tbw[lvl];
+    {
+        uint32_t first, count;
+        page_range(bp, bw, e.tpsm, 0, 0, w, h, first, count);
+        shadow_materialize_pages(first, count);
+    }
     const SwizzleTab *T = swizzle_table(e.tpsm, bw);
     for (int y = 0; y < h; y++) {
         uint32_t rb = T->row_base(bp, y), rc = T->rowC[y & 2047];
@@ -2796,6 +2808,17 @@ void vram_written(uint32_t bp, uint32_t bw, uint32_t psm, int x, int y, int w, i
     EOD_ZONE("gs.vram_written");
     if (!g_on)
         return;
+    // Fast path: if no GPU-owned surface or deferred preserve covers these pages and no
+    // Vulkan GS primitives are queued, avoid allocating/zeroing 5 KB PageCoverage.
+    if (!g_deferred_count && g_verts.empty()) {
+        uint32_t first, count;
+        page_range(bp, bw, psm, x, y, w, h, first, count);
+        bool any_owner = false;
+        for (uint32_t i = 0; i < count; ++i) {
+            if (g_owner[(first + i) % kPages]) { any_owner = true; break; }
+        }
+        if (!any_owner) return;
+    }
     // All prior GPU primitives precede these actual CPU bytes. Do not invalidate
     // ownership while a queued batch could later redraw older pixels over them.
     flush();
@@ -3022,6 +3045,11 @@ ID3D11ShaderResourceView *circuit_source(int n, const Circuit &c, float &x0, flo
     // rendered by another surface (other format) or written by the CPU: read
     // gs::vram
     g_rb_reason = 3;
+    {
+        uint32_t first, count;
+        page_range(c.fbp, c.fbw ? c.fbw : 1, c.psm, c.x, c.y, c.w, c.lines, first, count);
+        shadow_materialize_pages(first, count);
+    }
     readback_pages(c.fbp, c.fbw ? c.fbw : 1, c.psm, c.x, c.y, c.w, c.lines);
     if (!g_disp_tex[n]) {
         D3D11_TEXTURE2D_DESC td = {};
