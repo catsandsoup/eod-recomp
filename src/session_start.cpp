@@ -790,7 +790,7 @@ bool session_parse(const char *text, SessionRequest &out, std::string &err) {
         else if (key == "car") r.car = val;
         else if (key == "paint") { if (!number(val, v) || v < 0 || v > 63) { err = "bad paint '" + val + "'"; return false; } r.paint = (int)v; }
         else if (key == "humans") { if (!number(val, v) || v < 1 || v > 4) { err = "bad humans '" + val + "'"; return false; } r.humans = (int)v; }
-        else if (key == "ai") { if (!number(val, v) || v < 0 || v > 15) { err = "bad ai '" + val + "'"; return false; } r.ai = (int)v; }
+        else if (key == "ai") { if (!number(val, v) || v < 0 || v > 127) { err = "bad ai '" + val + "'"; return false; } r.ai = (int)v; }
         else if (key == "laps") { if (!number(val, v) || v < 1 || v > 50) { err = "bad laps '" + val + "'"; return false; } r.laps = (int)v; }
         else if (key == "place") r.place = val;
         else if (key == "eve") { if (!number(val, v) || v < 0 || v > 63) { err = "bad eve '" + val + "'"; return false; } r.eve = (int)v; }

@@ -25,6 +25,11 @@ static_assert(kRanking == 0x954 && kSpawnIndex == 0x994 && kCount == 0x998 && kM
 
 // Most cars a Battle may hold (lifted to 16 for full online multiplayer parity).
 constexpr uint32_t kMaxCars = 16;
+// Most cars a race/derby grid may hold: the race setup (records of 0x78 at +0, count at +0x960,
+// pitstall 0x112408; embedded at +0x2C of the world description, count +0x98C) and the visual car
+// scene table hold twenty. Measured: 20 cars on Dundas at 60 fps; 24 overruns the setup table
+// (garbage car names, Exit(2)). Past 20 needs that struct relocated (recompiler site patches).
+constexpr uint32_t kMaxRaceCars = 20;
 
 // Runtime-owned guest memory in EE kernel RAM (0x00083000-0x000FE000 is never
 // touched by the game or the HLE kernel: syscall table 0x10000, thread-exit

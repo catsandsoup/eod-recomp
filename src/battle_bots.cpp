@@ -96,7 +96,8 @@ extern "C" void f_0012C158(void) {
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
     const bool trailer_race = (event_type & netplay::LobbyInvariants::kTrailerEventFlag) != 0;
-    const uint32_t max_drivers = netplay::max_drivers_for_event(event_type, battle_layout::kMaxCars);
+    const uint32_t max_drivers = netplay::max_drivers_for_event(
+        event_type, event_type == kBattle ? battle_layout::kMaxCars : battle_layout::kMaxRaceCars);
     // "Battle (4 AI)" / "Battle (8 AI)": the humans plus that many AI, within the
     // ten cars native 0x12C158 already allows two humans. Their participant
     // records fit the enlarged BattleMaster (battle_layout.h).
@@ -110,7 +111,8 @@ extern "C" void f_0012C158(void) {
     // and ai=1..15 spawns the requested AI count.
     if (override_ai >= 0 && humans >= 1 && humans <= 4) {
         const uint32_t remote = netplay_hooks::remote_humans ? netplay_hooks::remote_humans() : 0;
-        const uint32_t total = netplay::resolve_grid_driver_count(humans, remote, override_ai, event_type, battle_layout::kMaxCars);
+        const uint32_t total = netplay::resolve_grid_driver_count(
+            humans, remote, override_ai, event_type, event_type == kBattle ? battle_layout::kMaxCars : battle_layout::kMaxRaceCars);
         ret_s32(static_cast<int32_t>(total));
         return;
     }

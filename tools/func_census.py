@@ -111,7 +111,7 @@ SCENARIOS = [
                   EOD_PAD_SCRIPT=pad_timeline(1000, 2700), EOD_CAMERA_KEYS=camera_keys(1200, 170))),
     # Hastings (night): burning barrels (.trk fire1 objects)
     dict(label="arcade_fire", res="2560x1440", frames=2700, start=1500, length=900,
-         env=dict(DRIVE, EOD_DIRECT_START=action(os.environ.get("EOD_CENSUS_TRACK", "Hastings"), os.environ.get("EOD_CENSUS_EVENT", "#0"), "Taxi", ai=6),
+         env=dict(DRIVE, EOD_DIRECT_START=action(os.environ.get("EOD_CENSUS_TRACK", "Hastings"), os.environ.get("EOD_CENSUS_EVENT", "#0"), os.environ.get("EOD_CENSUS_CAR", "Taxi"), ai=int(os.environ.get("EOD_CENSUS_AI", "6"))),
                   EOD_PAD_SCRIPT=pad_timeline(1000, 2700))),
     dict(label="online_lobby", res="1920x1080", frames=2400, start=1300, length=900,
          online=dict(event="No-Rules Race", track="Hampton", cars=("Limo",), guests=0)),
