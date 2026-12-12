@@ -77,7 +77,22 @@ bool overlay_platform_keys_held() {
     return false;
 }
 
+#ifdef EOD_WIN_SDL_PADS
+std::string win32_sdl_device(int port, bool *xbox);  // platform_win32.cpp; "\x01" = SDL not running
+void win32_sdl_swap_ports();
+#endif
 std::string overlay_platform_device(int port, bool *xbox) {
+#ifdef EOD_WIN_SDL_PADS
+    {
+        std::string d = win32_sdl_device(port, xbox);
+        if (d != "\x01") {
+            if (!d.empty()) return d;
+            HostPadState p0;
+            if (port == 1) platform_get_controller(0, &p0);
+            return keyboard_input::port_uses_keyboard(port, false, p0.connected) ? "Keyboard" : "";
+        }
+    }
+#endif
     HostPadState s;
     platform_get_controller(port, &s);
     if (xbox) *xbox = s.connected;  // XInput controllers
@@ -88,7 +103,11 @@ std::string overlay_platform_device(int port, bool *xbox) {
 }
 
 void overlay_platform_apply() { build_key_map(); }
-void overlay_platform_swap_ports() {}
+void overlay_platform_swap_ports() {
+#ifdef EOD_WIN_SDL_PADS
+    win32_sdl_swap_ports();
+#endif
+}
 
 bool overlay_platform_display(int *w, int *h) {
     RECT rc = {0, 0, 0, 0};

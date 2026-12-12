@@ -264,6 +264,23 @@ void apply_active_profile_if_unset(bool headless) {
 }  // namespace
 
 int g_opt_frames = 0;           // exit after N frames (testing)
+namespace frame_pacing {
+// VSync on: 60 Hz, presents paced by FIFO. VSync off: decoupled, interpolated presentation capped by
+// fps_limit (-1 = refresh - 3 so a G-SYNC/FreeSync display stays in its VRR range; 0 = uncapped).
+void apply_config() {
+    if (getenv("EOD_TARGET_FPS") || getenv("EOD_INTERPOLATE")) return;
+    if (g_config.vsync) { global_pacer().configure(60.0, false, true); return; }
+    global_pacer().configure(g_config.fps_limit > 0 ? g_config.fps_limit : 0.0);
+}
+
+double present_cap_hz() {
+    if (getenv("EOD_TARGET_FPS")) return global_pacer().target_fps();
+    if (g_config.fps_limit >= 0) return g_config.fps_limit;
+    const int refresh = platform_display_refresh_hz();  // read once the window exists
+    return refresh > 63 ? refresh - 3 : 0.0;  // unknown or 60 Hz display: uncapped
+}
+}  // namespace frame_pacing
+
 int g_opt_screenshot_every = 0; // dump a screenshot every N frames
 std::string g_opt_screenshot_dir = ".";
 
@@ -568,10 +585,11 @@ int main(int argc, char **argv) {
         return 2;
 #endif
     }
+    // EOD_SCREENSHOT_EVERY / EOD_SCREENSHOT_DIR: --screenshot-every / --screenshot-dir for scripted runs.
+    if (const char *e = getenv("EOD_SCREENSHOT_EVERY"); e && !g_opt_screenshot_every) g_opt_screenshot_every = atoi(e);
+    if (const char *e = getenv("EOD_SCREENSHOT_DIR"); e && *e) g_opt_screenshot_dir = e;
     frame_pacing::global_pacer().configure_from_env();
-    if (!getenv("EOD_TARGET_FPS") && !g_config.vsync) {
-        frame_pacing::global_pacer().configure(0.0);
-    }
+    frame_pacing::apply_config();
     if (frame_pacing::global_pacer().interpolation_enabled()) {
         const double hz = frame_pacing::global_pacer().target_fps();
         if (hz > 0.0)

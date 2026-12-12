@@ -91,6 +91,26 @@ if(WIN32)
       ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_tables.cpp ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_widgets.cpp)
   set_source_files_properties(${IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
   list(APPEND PLATFORM_SOURCES ${IMGUI_SOURCES})
+  # SDL3 for game controllers only (window, audio and video stay Win32/Vulkan): PS4/PS5,
+  # Switch and generic HID pads plus hot-plug, besides XInput. Static, pinned release.
+  option(EOD_WIN_SDL_PADS "Windows: SDL3 gamepads (PlayStation, Switch, HID) over XInput" ON)
+  if(EOD_WIN_SDL_PADS)
+    include(FetchContent)
+    set(EOD_SDL_VERSION 3.4.18)
+    foreach(opt SDL_SHARED SDL_TEST_LIBRARY SDL_TESTS SDL_EXAMPLES SDL_INSTALL SDL_AUDIO SDL_VIDEO SDL_RENDER
+                SDL_GPU SDL_CAMERA SDL_DIALOG SDL_TRAY)
+      set(${opt} OFF CACHE BOOL "" FORCE)
+    endforeach()
+    foreach(opt SDL_STATIC SDL_JOYSTICK SDL_HAPTIC SDL_HIDAPI SDL_HIDAPI_JOYSTICK SDL_SENSOR)
+      set(${opt} ON CACHE BOOL "" FORCE)
+    endforeach()
+    FetchContent_Declare(SDL3
+      URL https://github.com/libsdl-org/SDL/releases/download/release-${EOD_SDL_VERSION}/SDL3-${EOD_SDL_VERSION}.tar.gz
+      URL_HASH SHA256=9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(SDL3)
+    list(APPEND PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/sdl3/sdl_input.cpp)
+  endif()
 else()
   file(GLOB PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/posix/*.cpp)
   # SDL3: window, audio and controllers (required on macOS; optional elsewhere,
@@ -298,6 +318,10 @@ if(EOD_PUBLIC_VU_INTERPRETER)
   target_compile_definitions(eod PRIVATE EOD_PUBLIC_VU_INTERPRETER=1)
 endif()
 target_include_directories(eod PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${CMAKE_SOURCE_DIR}/runtime ${GEN_DIR})
+if(WIN32 AND EOD_WIN_SDL_PADS)
+  target_compile_definitions(eod PRIVATE EOD_WIN_SDL_PADS)
+  target_link_libraries(eod PRIVATE SDL3::SDL3-static)
+endif()
 
 if(WIN32)
   target_link_libraries(eod PRIVATE bcrypt)

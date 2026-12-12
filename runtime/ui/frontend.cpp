@@ -818,6 +818,15 @@ void Menu::rows_graphics(std::vector<Row> &r) {
     r.push_back(toggle("fullscreen", "FULLSCREEN", cfg_.fullscreen, "LIVE", "Borderless window over the whole screen."));
     r.push_back(toggle("vsync", "VSYNC", cfg_.vsync, "LIVE",
                        "Sync presentation to display refresh rate. Off unlocks uncapped FPS."));
+    {
+        const std::string v = cfg_.fps_limit < 0 ? "MATCH DISPLAY" : cfg_.fps_limit == 0 ? "UNCAPPED"
+                                                                    : std::to_string(cfg_.fps_limit) + " FPS";
+        Row row = choice("fps_limit", "FPS LIMIT", v, "LIVE",
+                         "With VSync off, motion is smoothed above 60 FPS. MATCH DISPLAY caps just under the "
+                         "refresh rate so G-SYNC / FreeSync stays active.");
+        row.enabled = !cfg_.vsync;
+        r.push_back(row);
+    }
     r.push_back(choice("smooth", "SCREEN FILTERING", cfg_.smooth_display ? "SMOOTH (BILINEAR)" : "SHARP (NEAREST)", "LIVE",
                        "How the finished image is scaled to the window."));
     r.push_back(toggle("frameskip", "FRAME SKIPPING", cfg_.frame_skip, "LIVE",
@@ -1797,6 +1806,14 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         return;
     } else if (id == "fullscreen") { cfg_.fullscreen = !cfg_.fullscreen; fx.fullscreen = true; }
     else if (id == "vsync") { cfg_.vsync = !cfg_.vsync; fx.vsync = true; fx.save = true; }
+    else if (id == "fps_limit") {
+        static const int kLimits[] = {-1, 0, 60, 120, 144, 165, 240};
+        int i = 0;
+        while (i < 7 && kLimits[i] != cfg_.fps_limit) ++i;
+        cfg_.fps_limit = kLimits[(i + 1) % 7];
+        fx.vsync = true;
+        fx.save = true;
+    }
     else if (id == "smooth") cfg_.smooth_display = !cfg_.smooth_display;
     else if (id == "frameskip") cfg_.frame_skip = !cfg_.frame_skip;
     else if (id == "detail") { cycle(kDetails, 3, cfg_.detail); fx.save = true; }

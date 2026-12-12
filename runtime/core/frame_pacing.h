@@ -149,6 +149,11 @@ struct EntityPosePair {
     bool has_prev = false;
 };
 
+// Applies g_config.vsync / fps_limit (EOD_TARGET_FPS wins); runtime/main.cpp.
+void apply_config();
+// VSync-off present cap in Hz (0 = uncapped), for the GS thread's redraw loop (runtime/gs/gs.cpp).
+double present_cap_hz();
+
 class FramePacer {
 public:
     static constexpr double kSimHz = 60.0;

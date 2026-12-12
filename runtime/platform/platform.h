@@ -53,6 +53,7 @@ std::vector<DisplayMode> platform_list_resolutions();
 DisplayMode platform_native_resolution();
 bool platform_set_resolution(int width, int height);
 void platform_set_vsync(bool on);
+int platform_display_refresh_hz();  // the game window's monitor refresh rate; 0 = unknown
 // Short status text shown after the window title (speed statistics).
 void platform_set_status(const char *text);
 // High-visibility in-game HUD notification banner and mod guide overlay.

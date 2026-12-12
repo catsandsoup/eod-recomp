@@ -106,6 +106,7 @@ bool platform_set_resolution(int width, int height) {
     return true;
 }
 void platform_set_vsync(bool) {}
+int platform_display_refresh_hz() { return 0; }
 void platform_get_controller(int, HostPadState *out) { *out = HostPadState(); }
 
 bool platform_audio_open(int) { return true; }

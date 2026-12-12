@@ -138,6 +138,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "Width")) { c.width = num(320, 16384); c.resolution_explicit = true; }
             else if (ieq(k, "Height")) { c.height = num(240, 16384); c.resolution_explicit = true; }
             else if (ieq(k, "VSync")) c.vsync = to_bool(v);
+            else if (ieq(k, "FpsLimit")) c.fps_limit = ieq(v, "display") ? -1 : num(0, 1000);
             else if (ieq(k, "AspectRatio")) c.aspect = ieq(v, "display") ? "display" : ieq(v, "16:9") ? "16:9" : ieq(v, "16:10") ? "16:10" : ieq(v, "stretch") ? "stretch" : ieq(v, "4:3") ? "4:3" : "auto";
             else if (ieq(k, "RenderScale")) c.render_scale = num(0, kMaxRenderScale);
             else if (ieq(k, "SmoothDisplay")) c.smooth_display = to_bool(v);
@@ -350,6 +351,8 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "Width=%d\n", c.width);
     fprintf(f, "Height=%d\n", c.height);
     fprintf(f, "VSync=%d\n", c.vsync ? 1 : 0);
+    if (c.fps_limit < 0) fprintf(f, "FpsLimit=display    ; VSync off: display (refresh - 3, for G-SYNC/FreeSync), 0 = uncapped, or a rate\n");
+    else fprintf(f, "FpsLimit=%d    ; VSync off: display (refresh - 3, for G-SYNC/FreeSync), 0 = uncapped, or a rate\n", c.fps_limit);
     fprintf(f, "AspectRatio=%s      ; display (match drawable), auto (game option), 4:3, 16:9, 16:10 or stretch\n",
             c.aspect.c_str());
     fprintf(f, "RenderScale=%d        ; internal resolution: 0 = auto (matches active resolution), 1 = 640x448 (PS2), ...\n", c.render_scale);

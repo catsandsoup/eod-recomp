@@ -412,10 +412,7 @@ void apply(const frontend::Effects &fx) {
     }
     if (fx.vsync) {
         platform_set_vsync(g_config.vsync);
-        if (!getenv("EOD_TARGET_FPS")) {
-            if (g_config.vsync) frame_pacing::global_pacer().configure(60.0, false, true);
-            else frame_pacing::global_pacer().configure(0.0);
-        }
+        frame_pacing::apply_config();
         gs_notify_display_change();
     }
     if (fx.verbose_logging) log_set_verbose(g_config.verbose_logging);

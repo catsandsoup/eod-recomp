@@ -32,6 +32,11 @@
 #include "../pad_script.h"
 #include "../trigger_driving_map.h"
 #include "../../gs/modern_scene.h"
+#ifdef EOD_WIN_SDL_PADS
+#include "../sdl3/sdl_input.h"
+#include "../../ui/frontend.h"
+#include <mutex>
+#endif
 
 void build_key_map();
 
@@ -137,6 +142,7 @@ void paint(HDC dc) {
 
 std::vector<DisplayMode> g_mode_cache;  // platform_list_resolutions
 bool g_mode_cache_valid = false;
+std::atomic<int> g_refresh_hz{-1};  // -1 = not read since the last WM_DISPLAYCHANGE
 
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (overlay_wndproc(h, msg, wp, lp)) return 0;  // the in-game menu
@@ -165,6 +171,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_DISPLAYCHANGE:
         g_mode_cache_valid = false;
+        g_refresh_hz.store(-1, std::memory_order_relaxed);
         if (g_fullscreen) {
             MONITORINFO monitor{sizeof(MONITORINFO)};
             if (GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &monitor))
@@ -541,6 +548,79 @@ void platform_get_pad(int port, HostPadState *out) {
         if ((out->buttons & order[i]) && out->pressure[i] == 0) out->pressure[i] = 255;
 }
 
+#ifdef EOD_WIN_SDL_PADS
+// SDL3 gamepads (CMake EOD_WIN_SDL_PADS): PlayStation, Switch and HID pads plus XInput ones, with
+// hot-plug; ports fill P1, P2, ... (sdl_input.h). XInput below is the fallback when SDL fails to
+// start or EOD_SDL_PADS=0. Pad reads come from the EE thread and the overlay: one lock.
+namespace {
+std::mutex g_sdl_pad_mutex;
+bool sdl_pads_active() {
+    static const bool on = [] {
+        if (const char *e = getenv("EOD_SDL_PADS"); e && e[0] == '0') return false;
+        sdl_input::set_hints();
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+        sdl_input::set_keyboard_port(-1, false);  // the Win32 keyboard path owns the keyboard
+        if (!SDL_Init(SDL_INIT_GAMEPAD)) {
+            fprintf(stderr, "[pads] SDL3 gamepads unavailable (%s): XInput only\n", SDL_GetError());
+            return false;
+        }
+        fprintf(stderr, "[pads] SDL3 %d.%d.%d gamepads (PlayStation, Switch, XInput, HID)\n",
+                SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
+                SDL_VERSIONNUM_MICRO(SDL_GetVersion()));
+        return true;
+    }();
+    return on;
+}
+void sdl_pads_pump() {
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_EVENT_GAMEPAD_ADDED) sdl_input::on_added(e.gdevice.which);
+        else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) sdl_input::on_removed(e.gdevice.which);
+    }
+    sdl_input::assign_waiting();
+    sdl_input::update_rumble();
+}
+bool sdl_read_controller(int port, HostPadState *out, bool menu_open) {
+    if (!sdl_pads_active()) return false;
+    std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
+    sdl_pads_pump();
+    *out = HostPadState();
+    SDL_Gamepad *gp = port >= 0 && port < sdl_input::kPorts ? sdl_input::port_gamepad(port) : nullptr;
+    if (!gp) return true;
+    const bool focused = window_has_input_focus();
+    if (menu_open) {
+        sdl_input::read_menu_gamepad(gp, out, focused);
+        return true;
+    }
+    const bool graphics_chord = port == 0 &&
+        (!netplay_hooks::event_active || !netplay_hooks::event_active()) && modern::look_switch_available();
+    sdl_input::read_gamepad(gp, out, focused, graphics_chord);
+    const int p = port & 1;  // per-player stick shaping and trigger response (front end INPUTS tab)
+    out->lx = frontend::shape_axis(out->lx, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
+    out->ly = frontend::shape_axis(out->ly, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
+    for (int i : {6, 7, 10, 11})
+        out->pressure[i] = frontend::shape_trigger(out->pressure[i], g_config.trigger_deadzone[p], g_config.trigger_curve[p]);
+    return true;
+}
+}  // namespace
+bool win32_sdl_rumble(int port, uint8_t small_motor, uint8_t large_motor) {
+    if (!sdl_pads_active()) return false;
+    std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
+    sdl_input::rumble(port, small_motor, large_motor);
+    return true;
+}
+std::string win32_sdl_device(int port, bool *xbox) {
+    if (!sdl_pads_active()) return std::string("\x01");
+    std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
+    return sdl_input::port_description(port, xbox);
+}
+void win32_sdl_swap_ports() {
+    if (!sdl_pads_active()) return;
+    std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
+    sdl_input::swap_ports();
+}
+#endif
+
 void platform_get_controller(int port, HostPadState *out) {
     // (asked by the game and by the in-game menu every vblank: XInput is read once)
     static HostPadState last[4];
@@ -553,6 +633,16 @@ void platform_get_controller(int port, HostPadState *out) {
         return;
     }
     *out = HostPadState();
+#ifdef EOD_WIN_SDL_PADS
+    if (sdl_read_controller(port, out, menu_open)) {
+        if (port >= 0 && port < 4) {
+            last[port] = *out;
+            when[port] = now;
+            last_menu_open[port] = menu_open;
+        }
+        return;
+    }
+#endif
     // XInputGetState on an empty slot enumerates devices and can block the EE thread for 100+ ms
     // (EOD_STALL_SAMPLE_MS): re-probe empty slots once a second, as SDL does.
     static uint64_t empty_until[4];
@@ -701,6 +791,21 @@ bool platform_set_resolution(int width, int height) {
     return true;
 }
 
+int platform_display_refresh_hz() {
+    int hz = g_refresh_hz.load(std::memory_order_relaxed);
+    if (hz >= 0) return hz;
+    hz = 0;
+    MONITORINFOEXW mi{};
+    mi.cbSize = sizeof mi;
+    DEVMODEW dm{};
+    dm.dmSize = sizeof dm;
+    if (g_hwnd && GetMonitorInfoW(MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST), &mi) &&
+        EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
+        hz = (int)dm.dmDisplayFrequency;
+    if (g_hwnd) g_refresh_hz.store(hz, std::memory_order_relaxed);
+    return hz;
+}
+
 void platform_set_vsync(bool /*on*/) {
     // Hardware backends (Vulkan vk_compat.h / D3D11 Present) read live g_config.vsync directly.
 }
@@ -743,8 +848,12 @@ void platform_set_mod_overlay(bool visible) {
 static uint64_t g_haptic_pulse_until = 0;
 
 void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8_t large_motor) {
-    if (!pXInputSetState || !g_config.vibration) return;
+    if (!g_config.vibration) return;
     g_haptic_pulse_until = platform_time_us() + (uint64_t)duration_ms * 1000;
+#ifdef EOD_WIN_SDL_PADS
+    if (win32_sdl_rumble(port, small_motor, large_motor)) return;
+#endif
+    if (!pXInputSetState) return;
     XINPUT_VIBRATION_ v;
     v.wLeftMotorSpeed = (WORD)(large_motor * 257);
     v.wRightMotorSpeed = small_motor ? 0xFFFF : 0;
@@ -752,10 +861,13 @@ void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8
 }
 
 void platform_set_vibration(int port, uint8_t small_motor, uint8_t large_motor) {
-    if (!pXInputSetState) return;
     uint64_t now_us = platform_time_us();
     if (now_us < g_haptic_pulse_until) return; // protect timed haptic pulse
     if (!g_config.vibration) small_motor = large_motor = 0;
+#ifdef EOD_WIN_SDL_PADS
+    if (win32_sdl_rumble(port, small_motor, large_motor)) return;
+#endif
+    if (!pXInputSetState) return;
     XINPUT_VIBRATION_ v;
     v.wLeftMotorSpeed = (WORD)(large_motor * 257);
     v.wRightMotorSpeed = small_motor ? 0xFFFF : 0;

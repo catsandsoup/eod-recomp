@@ -3386,7 +3386,39 @@ void vblank() {
     }
 }
 
-namespace { void show(bool vsync, bool fresh_scanout = false); }
+namespace {
+void show(bool vsync, bool fresh_scanout = false);
+// EOD_PRESENT_STATS=1: every 5 s, accepted presents/s, fresh game frames/s, the gap between fresh
+// frames (p50/p99/max ms) and gaps longer than 1.5x the median (visible hitches / repeated frames).
+void present_stats_note(bool fresh) {
+    static const bool on = [] { const char *e = getenv("EOD_PRESENT_STATS"); return e && *e == '1'; }();
+    if (!on) return;
+    static uint64_t t0, last_fresh, presents, fresh_n;
+    static std::vector<uint32_t> gaps;
+    const uint64_t now = platform_time_us();
+    if (!t0) t0 = now;
+    ++presents;
+    if (fresh) {
+        if (last_fresh) gaps.push_back(uint32_t(std::min<uint64_t>(now - last_fresh, 10000000)));
+        last_fresh = now;
+        ++fresh_n;
+    }
+    if (now - t0 < 5000000) return;
+    const double sec = double(now - t0) / 1e6;
+    double p50 = 0, p99 = 0, mx = 0;
+    unsigned long long long_gaps = 0;
+    if (!gaps.empty()) {
+        std::sort(gaps.begin(), gaps.end());
+        p50 = gaps[gaps.size() / 2] / 1000.0;
+        p99 = gaps[std::min(gaps.size() - 1, gaps.size() * 99 / 100)] / 1000.0;
+        mx = gaps.back() / 1000.0;
+        for (uint32_t g : gaps) long_gaps += g > gaps[gaps.size() / 2] * 3 / 2;
+    }
+    std::fprintf(stderr, "[present-stats] presents/s=%.1f fresh/s=%.1f gap_ms p50=%.2f p99=%.2f max=%.2f long=%llu\n",
+                 presents / sec, fresh_n / sec, p50, p99, mx, long_gaps);
+    t0 = now; presents = fresh_n = 0; gaps.clear();
+}
+}
 void present(bool vsync) {
     EOD_ZONE("gs.present");
     if (!g_on)
@@ -3551,6 +3583,7 @@ void show(bool vsync, bool fresh_scanout) {
                 presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
             if (accepted && fresh_scanout && g_have_last)
                 presentation::fresh_game_presents.fetch_add(1, std::memory_order_relaxed);
+            if (accepted) present_stats_note(fresh_scanout && g_have_last);
             if (accepted && g_dev->logPresents)
                 std::fprintf(stderr, "[scanout] id=%u frame=%llu fresh=%d composed=%d\n",
                              g_dev->presentSequence, (unsigned long long)g_frame_no, fresh_scanout, g_have_last);

@@ -55,6 +55,7 @@ struct Config {
     int width = 1280, height = 960;  // window client size (auto-detected to native OS desktop on first launch)
     bool resolution_explicit = false; // true when Width/Height was loaded from eod.ini
     bool vsync = true;
+    int fps_limit = -1;              // VSync off only: 0 = uncapped, -1 = display refresh - 3 (stays in VRR range), else Hz
     std::string aspect = "display";  // always derived automatically from active resolution (Width x Height)
     int render_scale = 0;            // 0 = auto (derived from active resolution height)
     bool smooth_display = true;      // bilinear filtering when scaling the image to the window

@@ -2644,15 +2644,34 @@ static void gs_worker() {
                     continue;
                 }
                 lk.unlock();
+                // FpsLimit (frame_pacing::present_cap_hz): no redraw before the cap's period since
+                // the last present of any kind; game chunks still wake the wait at once.
+                static uint64_t last_seen_presents = 0, last_present_us = 0;
+                {
+                    const uint64_t n = presentation::total_presents.load(std::memory_order_relaxed);
+                    if (n != last_seen_presents) last_seen_presents = n, last_present_us = platform_time_us();
+                }
+                const double cap = frame_pacing::present_cap_hz();
+                if (cap > 0.0) {
+                    const uint64_t period = uint64_t(1e6 / cap), now = platform_time_us();
+                    if (now - last_present_us < period) {
+                        std::unique_lock<std::mutex> wlk(g_q_mtx);
+                        g_q_cv.wait_for(wlk, std::chrono::microseconds(period - (now - last_present_us)),
+                                        [] { return g_gs_stop || !g_q.empty(); });
+                        continue;
+                    }
+                }
                 const uint64_t before = presentation::total_presents.load(std::memory_order_relaxed);
                 hw::redraw();
                 const uint64_t after = presentation::total_presents.load(std::memory_order_relaxed);
                 if (after > before) {
                     frame_pacing::global_pacer().note_present();
+                    last_seen_presents = after;
+                    last_present_us = platform_time_us();
                 }
-                // Yield ~5ms between redundant redraws so real game chunks wake immediately
-                // and the single Vulkan queue / 4-core CPU isn't starved, while still keeping
-                // decoupled VSync-Off presentation >= 140-200 FPS.
+                if (cap > 0.0 && after > before) continue;  // the cap paces the next redraw
+                // Uncapped: yield ~5ms between redundant redraws so real game chunks wake immediately
+                // and the single Vulkan queue / 4-core CPU isn't starved (~200 FPS).
                 std::unique_lock<std::mutex> wlk(g_q_mtx);
                 g_q_cv.wait_for(wlk, std::chrono::microseconds(after > before ? 5000 : 1000),
                                 [] { return g_gs_stop || !g_q.empty(); });

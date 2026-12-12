@@ -909,6 +909,11 @@ bool platform_set_resolution(int width, int height) {
     return true;
 }
 
+int platform_display_refresh_hz() {
+    const auto *mode = g_window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_window)) : nullptr;
+    return mode && mode->refresh_rate > 0 ? (int)(mode->refresh_rate + 0.5f) : 0;
+}
+
 void platform_set_vsync(bool on) {
     if (g_renderer) SDL_SetRenderVSync(g_renderer, on ? 1 : 0);
 }
