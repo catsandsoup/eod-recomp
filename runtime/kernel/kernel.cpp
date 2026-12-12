@@ -18,6 +18,7 @@
 #include "../core/cpu.h"
 #include "../core/config.h"
 #include "../core/eod_tracy.h"
+#include "../core/func_census.h"
 #include "../core/timing_trace.h"
 #include "../core/log.h"
 #include "../core/memory.h"
@@ -359,6 +360,7 @@ void service_events(bool run_alarms) {
             if (g_next_vblank_us + (uint64_t)kVblankPeriodUs <= now) ++s.catchups;
         }
         g_vblank_count++;
+        func_census_vblank(g_vblank_count);  // EOD_FUNC_CENSUS: one null test when unset
         EOD_PLOT("kernel.vblank", g_vblank_count);
         // Vblanks missed while the EE was busy are capped to kMaxVblankCatchupFrames
         // (<= 2 consecutive frames); beyond that, resync immediately (BUG-004).

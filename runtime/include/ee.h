@@ -402,11 +402,29 @@ extern uint32_t g_ee_trace_pos;
 extern volatile uint32_t *g_ee_watch_ptr;
 extern uint32_t g_ee_watch_val;
 void ee_func_watch_hit(void);
-#define EE_FUNC_ENTRY(a) (g_ee_trace[(g_ee_trace_pos++) & 255] = (a), \
+#define EE_FUNC_TRACE_ENTRY(a) (g_ee_trace[(g_ee_trace_pos++) & 255] = (a), \
     (EE_UNLIKELY(g_ee_watch_ptr && *g_ee_watch_ptr != g_ee_watch_val) ? ee_func_watch_hit() : (void)0))
 #else
-#define EE_FUNC_ENTRY(a) ((void)0)
+#define EE_FUNC_TRACE_ENTRY(a) ((void)0)
 #endif
+
+/* Guest function census (cmake -DEOD_FUNC_CENSUS=ON, the default outside R7 release builds;
+ * runtime/core/func_census.cpp). EOD_FUNC_CENSUS=<path> allocates g_ee_census and counts every
+ * generated function entry in 0x00100000..0x003FFFFF. Unset, the pointer stays null and each
+ * entry costs one predicted-not-taken test. `replace` HLE functions have no generated body and
+ * are never counted; a `wrap` is counted only when its wrapper calls f_<addr>_orig. */
+#ifdef EE_FUNC_CENSUS
+#define EE_CENSUS_BASE 0x00100000u
+#define EE_CENSUS_SLOTS (0x00300000u >> 2)
+extern uint32_t *g_ee_census;
+#define EE_FUNC_CENSUS_ENTRY(a) \
+    ((EE_UNLIKELY(g_ee_census != 0) && (uint32_t)((a) - EE_CENSUS_BASE) < (EE_CENSUS_SLOTS << 2)) \
+         ? (void)(g_ee_census[(uint32_t)((a) - EE_CENSUS_BASE) >> 2]++) : (void)0)
+#else
+#define EE_FUNC_CENSUS_ENTRY(a) ((void)0)
+#endif
+
+#define EE_FUNC_ENTRY(a) (EE_FUNC_TRACE_ENTRY(a), EE_FUNC_CENSUS_ENTRY(a))
 
 typedef void (*EEFunc)(void);
 typedef struct EEFuncEntry {

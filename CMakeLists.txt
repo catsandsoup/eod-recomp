@@ -272,6 +272,18 @@ add_library(eod_gen OBJECT ${GEN_SOURCES})
 if(EOD_TRACE_CALLS)
   add_compile_definitions(EE_TRACE_CALLS)
 endif()
+# EOD_FUNC_CENSUS=<path> guest function census (runtime/core/func_census.h). The hook is a
+# null test per generated function entry; R7 release builds leave it out entirely.
+if(EOD_R7_RELEASE)
+  set(_eod_census_default OFF)
+else()
+  set(_eod_census_default ON)
+endif()
+option(EOD_FUNC_CENSUS "compile the EOD_FUNC_CENSUS guest function census hook" ${_eod_census_default})
+if(EOD_FUNC_CENSUS)
+  target_compile_definitions(eod_gen PRIVATE EE_FUNC_CENSUS)
+  set_property(SOURCE ${CMAKE_SOURCE_DIR}/runtime/core/func_census.cpp APPEND PROPERTY COMPILE_DEFINITIONS EE_FUNC_CENSUS)
+endif()
 target_include_directories(eod_gen PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${GEN_DIR})
 
 add_executable(eod ${RUNTIME_SOURCES} ${PLATFORM_SOURCES} $<TARGET_OBJECTS:eod_gen>)

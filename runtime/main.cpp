@@ -12,6 +12,7 @@
 #include "core/frame_pacing.h"
 #include "core/eod_tracy.h"
 #include "core/diff_harness.h"
+#include "core/func_census.h"
 #include "core/host_file.h"
 #include <csignal>
 #ifdef _WIN32
@@ -169,6 +170,7 @@ static bool g_game_started = false;
         }
     }
     platform_shutdown();
+    func_census_flush();  // EOD_FUNC_CENSUS (runtime/core/func_census.h)
     diff_report();
     if (g_game_started && code == 0) {
         vu_report_world_strip_transport();
