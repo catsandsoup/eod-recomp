@@ -7,7 +7,7 @@
 // participant records at +0x454, a four-word ranking at +0x594, the spawn
 // rotation at +0x5A4 and the participant count at +0x5A8. Only the Battle class
 // methods (0x166B00-0x168000) touch these fields. The recompiler moves the
-// ranking/spawn/count words past a twelve-record participant array and grows
+// ranking/spawn/count words past a kCapacity-record participant array and grows
 // the allocation; record offsets and every other field keep their native place.
 #include <cstdint>
 
@@ -16,20 +16,19 @@ constexpr uint32_t kMasterVtable = 0x003F7770;
 constexpr uint32_t kRespawnCount = 0x450;
 constexpr uint32_t kParticipants = 0x454;
 constexpr uint32_t kParticipantStride = 0x50;
-constexpr uint32_t kCapacity = 16;
+constexpr uint32_t kCapacity = 20;  // = kMaxCars: every grid car can be a Battle participant
 constexpr uint32_t kRanking = kParticipants + kCapacity * kParticipantStride;  // 0x954
 constexpr uint32_t kSpawnIndex = kRanking + kCapacity * 4;                     // 0x994
 constexpr uint32_t kCount = kSpawnIndex + 4;                                   // 0x998
 constexpr uint32_t kMasterSize = kCount + 4;                                   // 0x99C
-static_assert(kRanking == 0x954 && kSpawnIndex == 0x994 && kCount == 0x998 && kMasterSize == 0x99C);
+static_assert(kRanking == 0xA94 && kSpawnIndex == 0xAE4 && kCount == 0xAE8 && kMasterSize == 0xAEC);
 
-// Most cars a Battle may hold (lifted to 16 for full online multiplayer parity).
-constexpr uint32_t kMaxCars = 16;
-// Most cars a race/derby grid may hold: the race setup (records of 0x78 at +0, count at +0x960,
+// Most cars any grid may hold (race, derby, battle): the race setup (records of 0x78 at +0, count at +0x960,
 // pitstall 0x112408; embedded at +0x2C of the world description, count +0x98C) and the visual car
 // scene table hold twenty. Measured: 20 cars on Dundas at 60 fps; 24 overruns the setup table
 // (garbage car names, Exit(2)). Past 20 needs that struct relocated (recompiler site patches).
 constexpr uint32_t kMaxRaceCars = 20;
+constexpr uint32_t kMaxCars = kMaxRaceCars;  // Battle too (participants above)
 
 // Runtime-owned guest memory in EE kernel RAM (0x00083000-0x000FE000 is never
 // touched by the game or the HLE kernel: syscall table 0x10000, thread-exit

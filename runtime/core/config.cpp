@@ -412,7 +412,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "BattleBots=%d         ; 1: fill Battle to four participants; restart event to apply\n", c.battle_bots ? 1 : 0);
     fprintf(f, "SinglePlayerBattle=%d ; 1: inject Battle Mode into single player action menus with AI\n", c.sp_battle_mode ? 1 : 0);
     fprintf(f, "OfflineGametype=%d    ; 0: Standard (Vanilla), 1..7: offline Mutator Gametype preset\n", c.offline_gametype);
-    fprintf(f, "OfflineAIBots=%d      ; 0: Auto, 1..19: explicit offline AI bot count (races 20 cars, battles 16)\n", c.offline_ai_bots);
+    fprintf(f, "OfflineAIBots=%d      ; 0: Auto, 1..19: explicit offline AI bot count (20 cars max)\n", c.offline_ai_bots);
     fprintf(f, "CareerMoney=%d        ; 1: Career money never drops below $10,000 (winnings still add)\n", c.career_money ? 1 : 0);
     fprintf(f, "CareerRank=%d         ; 1: Career rank held at the top (shown 1st) without ending the Career\n", c.career_rank ? 1 : 0);
     fprintf(f, "OpenCareer=%d         ; 1: every Career shop, upgrade, time challenge, Troy's Place and Eve open from the start\n", c.career_open ? 1 : 0);

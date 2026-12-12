@@ -1301,7 +1301,7 @@ void Menu::rows_play(std::vector<Row> &r) {
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
     r.push_back(choice("play_ai", "AI BOTS", ai_str, "NEXT MATCH",
-                       "Number of AI opponents to spawn (races up to 20 cars, battles 16)."));
+                       "Number of AI opponents to spawn (up to 20 cars in any event)."));
     r.push_back(action("open_rules_drawer", "CUSTOMIZE RULES", "[ X / CONFIGURE ]",
                        "Tune mode rules, weapons/feats, physics traits, and save custom JSON gametypes."));
     Row launch = action(split ? "launch_split" : "launch_solo",
@@ -1916,7 +1916,7 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_ai") {
-        offline_ai_bots_ = std::clamp(offline_ai_bots_ + dir, -1, 19);  // races 20 cars, battles 16 (battle_layout.h)
+        offline_ai_bots_ = std::clamp(offline_ai_bots_ + dir, -1, 19);  // 20 cars in any event (battle_layout::kMaxCars)
         fx.sound = Sound::Move;
         return;
     } else if (id == "rules_subtab") {
