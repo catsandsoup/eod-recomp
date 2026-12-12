@@ -57,6 +57,9 @@ MONITOR_ENV = dict(EOD_TIMING_TRACE="1", EOD_GPU_PROF="1", EOD_PRESENT_TIMING="1
                    EOD_HUD_TRACE="1", EOD_CAMERA_TRACE="1", EOD_CATALOG_DUMP="1", EOD_SKIP_MOVIES="1")
 
 
+VIEW_EVERY = int(os.environ.get("EOD_CENSUS_VIEW_EVERY", "240"))  # Triangle (view button) period
+
+
 def pad_timeline(start, end, fire=True, camera=True, throttle=True, menu=None):
     """EOD_PAD_SCRIPT value: from `start`, hold X (throttle), tap L2 every 30 vblanks and Triangle
     (view cycle) every 240; `menu` is a list of button names tapped every 45 vblanks instead."""
@@ -72,7 +75,7 @@ def pad_timeline(start, end, fire=True, camera=True, throttle=True, menu=None):
                 m |= BTN["x"]
             if fire and (t - start) % 30 < 10:
                 m |= BTN["l2"]
-            if camera and (t - start) % 240 < 10:
+            if camera and (t - start) % VIEW_EVERY < 10:
                 m |= BTN["triangle"]
         if m != last:
             rows.append(f"{t}:{m:x}")
@@ -109,7 +112,7 @@ SCENARIOS = [
     # Hastings (night): burning barrels (.trk fire1 objects)
     dict(label="arcade_fire", res="2560x1440", frames=2700, start=1500, length=900,
          env=dict(DRIVE, EOD_DIRECT_START=action(os.environ.get("EOD_CENSUS_TRACK", "Hastings"), os.environ.get("EOD_CENSUS_EVENT", "#0"), "Taxi", ai=6),
-                  EOD_PAD_SCRIPT=pad_timeline(1000, 2700), EOD_CAMERA_KEYS=camera_keys(1300))),
+                  EOD_PAD_SCRIPT=pad_timeline(1000, 2700))),
     dict(label="online_lobby", res="1920x1080", frames=2400, start=1300, length=900,
          online=dict(event="No-Rules Race", track="Hampton", cars=("Limo",), guests=0)),
     dict(label="online_race", res="2560x1440", frames=4200, start=2700, length=900,

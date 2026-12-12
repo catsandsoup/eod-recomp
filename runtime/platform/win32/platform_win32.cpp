@@ -927,6 +927,13 @@ static int g_in_target_rate = 48000;
 static int g_in_dev_rate = 48000;
 static int g_in_dev_channels = 1;
 static std::vector<int16_t> g_in_resample_fifo;
+// Hot-plug: platform_mic_read reopens when no buffer completes for 1 s (device pulled), when the
+// waveIn device count changes (headset/BT mic added: WAVE_MAPPER follows the default), and retries
+// every 2 s while voice wants a mic but none opened.
+static int g_mic_wanted_rate = 0;
+static UINT g_mic_dev_count = 0;
+static uint64_t g_mic_last_data_us = 0, g_mic_last_probe_us = 0;
+static bool mic_open_device(int sample_rate);
 
 // Universal Windows USB microphone opener:
 // Many USB microphones (Blue Yeti, HyperX, audio interfaces, headsets) reject
@@ -935,7 +942,15 @@ static std::vector<int16_t> g_in_resample_fifo;
 // capture devices, then downmix + resample cleanly to target sample_rate.
 bool platform_mic_open(int sample_rate) {
     if (g_cfg.headless) return false;
+    g_mic_wanted_rate = sample_rate > 0 ? sample_rate : 48000;
+    g_mic_last_probe_us = platform_time_us();
+    return mic_open_device(sample_rate);
+}
+
+static bool mic_open_device(int sample_rate) {
     if (g_wave_in) return true;
+    g_mic_dev_count = waveInGetNumDevs();
+    g_mic_last_data_us = platform_time_us();
     g_in_target_rate = sample_rate > 0 ? sample_rate : 48000;
     g_in_resample_fifo.clear();
 
@@ -991,7 +1006,13 @@ bool platform_mic_open(int sample_rate) {
     return true;
 }
 
+static void mic_close_device();
 void platform_mic_close() {
+    g_mic_wanted_rate = 0;
+    mic_close_device();
+}
+
+static void mic_close_device() {
     if (!g_wave_in) return;
     waveInReset(g_wave_in);
     for (int i = 0; i < 4; i++)
@@ -1004,6 +1025,19 @@ void platform_mic_close() {
 }
 
 int platform_mic_read(int16_t *samples, int max_samples) {
+    if (g_mic_wanted_rate) {
+        const uint64_t now = platform_time_us();
+        if (now - g_mic_last_probe_us >= 2000000) {
+            g_mic_last_probe_us = now;
+            const UINT devs = waveInGetNumDevs();
+            const bool stalled = g_wave_in && now - g_mic_last_data_us >= 1000000;
+            if (stalled || (g_wave_in && devs != g_mic_dev_count) || !g_wave_in) {
+                if (g_wave_in) mic_close_device();
+                if (mic_open_device(g_mic_wanted_rate) && (stalled || devs != g_mic_dev_count))
+                    fprintf(stderr, "[mic] reopened (%u capture devices)\n", devs);
+            }
+        }
+    }
     if (!g_wave_in || max_samples < 960) return 0;
     for (int step = 0; step < 4; step++) {
         int i = (g_in_next + step) & 3;
@@ -1044,6 +1078,7 @@ int platform_mic_read(int16_t *samples, int max_samples) {
                 }
             }
             g_in_hdr[i].dwBytesRecorded = 0;
+            g_mic_last_data_us = platform_time_us();
             waveInAddBuffer(g_wave_in, &g_in_hdr[i], sizeof(WAVEHDR));
             g_in_next = (i + 1) & 3;
             if ((int)g_in_resample_fifo.size() >= 960) break;

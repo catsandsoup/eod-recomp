@@ -10,6 +10,7 @@
 002C2188 wrap     # LoadingScreenMenuProgress: rate-limits 3-vblank per-chunk wait for NVMe speed
 00337718 wrap     # TimerGetMs: skips artificial 2-4s post-load and memory card banner hold loops
 0034E530 wrap     # opt-in bounded projection trace, native calculation unchanged
+001151B0 wrap     # CameraViewKey: pad view button cycles every race view (src/hle_camera.cpp)
 00212500 wrap     # WheelGroundQuery as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); merges portable map triangle samples into native wheel ground query
 00176798 wrap     # RaceGetModeState as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); solo editor map preview countdown hook
 001DE7B0 wrap     # ChassisSweptBoxCollide / VehiclePhysicsStep as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); resolves swept chassis boxes against mounted portable map triangles

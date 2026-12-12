@@ -78,6 +78,28 @@ static void camera_view_trace() {
 // 0x173 {9, 7, 8} (tables 0x3EDC00..0x3EDC2C). The pad's "view" input (Triangle) is pad event 0
 // (0x184280 -> 0x179608 -> 0x1136C0), which cycles 0x3EDC30 = {1, 0, 4, 5, 2}.
 extern "C" void f_0033C168(void);
+
+// 0x1151B0 CameraViewKey(port a0, key a1, view* a2) -> 1. Key 0 is the pad's view button: retail
+// cycles the five views at 0x3EDC30 {Bumper, Cockpit, NearChase, Chase, Chassis}, remembering the
+// pick at 0x3C4130 + 0x1C port and writing it to *a2. Here the same button cycles every race view
+// the game has (the rest were only on development keys): FarChase, RearChase, Overhead (top-down),
+// TV (cinematic). Aerial (10) and Blimp (11) draw an empty world in a race (replay cameras, measured
+// on Hastings): left out. EOD_CAMERA_RETAIL=1 keeps the retail five. Other keys: original.
+extern "C" void f_001151B0_orig(void);
+extern "C" void f_001151B0(void) {
+    static const bool retail = [] { const char *e = std::getenv("EOD_CAMERA_RETAIL"); return e && *e == '1'; }();
+    const uint32_t port = g_ee.r[4].uw[0], key = g_ee.r[5].uw[0], view_ptr = g_ee.r[6].uw[0];
+    if (retail || key != 0 || port > 3 || !view_ptr) { f_001151B0_orig(); return; }
+    static const uint32_t kCycle[] = {1, 0, 4, 5, 2, 6, 7, 8, 9};
+    constexpr size_t n = sizeof kCycle / sizeof kCycle[0];
+    const uint32_t cur = ee_r32(view_ptr);
+    size_t i = 0;
+    while (i < n && kCycle[i] != cur) i++;
+    const uint32_t next = kCycle[i < n ? (i + 1) % n : 0];
+    ee_w32(0x3C4130 + 0x1C * port, next);
+    ee_w32(view_ptr, next);
+    g_ee.r[2].ud[0] = 1;
+}
 static void camera_keys() {
     static std::vector<std::pair<uint64_t, uint32_t>> keys = [] {
         std::vector<std::pair<uint64_t, uint32_t>> k;

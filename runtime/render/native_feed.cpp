@@ -842,7 +842,7 @@ bool g_imm_alpha_set = false;
 struct WorldCounts {
     uint32_t passes = 0, leaves = 0, facing = 0, no_quad = 0, nomesh = 0, dropped_records = 0, dropped_leaves = 0;
     uint32_t water_draws = 0, water_vertices = 0, water_tris = 0;
-    uint32_t shadow_batches = 0, flare_draws = 0, flare_vertices = 0, flare_tris = 0;
+    uint32_t shadow_batches = 0, shadow_inside_skips = 0, flare_draws = 0, flare_vertices = 0, flare_tris = 0;
     uint32_t particle_draws = 0, particle_quads = 0, sprite_draws = 0, sprite_quads = 0;
     uint32_t imm_draws = 0, imm_verts = 0, imm_tris = 0, cockpit_draws = 0, sphere_imm_draws = 0, hud_draws = 0;
 };
@@ -1163,10 +1163,10 @@ void roll(uint64_t vb) {
         std::fprintf(stderr,
                      "[native] ee vb %llu world passes %u leaves %u (camera-facing %u, no sun quad %u, no mesh %u) "
                      "dropped (no packet space) records %u leaves %u | water draws %u vertices %u triangles %u | "
-                     "shadows %u flares %u (verts %u tris %u) | particles %u (%u) sprites %u (%u) imm %u+%u cockpit %u hud %u\n",
+                     "shadows %u (camera inside %u) flares %u (verts %u tris %u) | particles %u (%u) sprites %u (%u) imm %u+%u cockpit %u hud %u\n",
                      (unsigned long long)g_frame_vb, g_wc.passes, g_wc.leaves, g_wc.facing, g_wc.no_quad, g_wc.nomesh,
                      g_wc.dropped_records, g_wc.dropped_leaves, g_wc.water_draws, g_wc.water_vertices, g_wc.water_tris,
-                     g_wc.shadow_batches, g_wc.flare_draws, g_wc.flare_vertices, g_wc.flare_tris,
+                     g_wc.shadow_batches, g_wc.shadow_inside_skips, g_wc.flare_draws, g_wc.flare_vertices, g_wc.flare_tris,
                      g_wc.particle_draws, g_wc.particle_quads, g_wc.sprite_draws, g_wc.sprite_quads,
                      g_wc.imm_draws, g_wc.sphere_imm_draws, g_wc.cockpit_draws, g_wc.hud_draws);
     }
@@ -2523,6 +2523,31 @@ std::shared_ptr<Mesh> shadow_extruded_mesh(const CacheEntry &c, const Packet &p)
 }
 }  // namespace
 
+namespace {
+// Camera position (Packet::position, world) in the volume's model space (Packet::model, row-major
+// 3x4 model -> world), tested against the extruded volume's box shrunk by 2%: only clearly inside.
+bool camera_inside_volume(const Mesh &m, const Packet &p) {
+    if (m.vertices.empty()) return false;
+    const float *M = p.model;
+    const double a = M[0], b = M[1], c = M[2], d = M[4], e = M[5], f = M[6], g = M[8], h = M[9], i = M[10];
+    const double det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    if (std::fabs(det) < 1e-12) return false;
+    const double wx = p.position[0] - M[3], wy = p.position[1] - M[7], wz = p.position[2] - M[11];
+    const double lx = ((e * i - f * h) * wx - (b * i - c * h) * wy + (b * f - c * e) * wz) / det;
+    const double ly = (-(d * i - f * g) * wx + (a * i - c * g) * wy - (a * f - c * d) * wz) / det;
+    const double lz = ((d * h - e * g) * wx - (a * h - b * g) * wy + (a * e - b * d) * wz) / det;
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    for (const Vertex &v : m.vertices)
+        for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], v.p[k]), hi[k] = std::max(hi[k], v.p[k]);
+    const double l[3] = {lx, ly, lz};
+    for (int k = 0; k < 3; k++) {
+        const double pad = (hi[k] - lo[k]) * 0.02;
+        if (l[k] <= lo[k] + pad || l[k] >= hi[k] - pad) return false;
+    }
+    return true;
+}
+}  // namespace
+
 void ee_shadow_batch(uint32_t batch, uint32_t pass, uint32_t clip_flag, uint32_t mat_pkt, uint32_t ref_qword) {
     if (!enabled() || !g_in_shadow || !ref_qword) return;
     roll(kernel_vblank_count());
@@ -2544,6 +2569,13 @@ void ee_shadow_batch(uint32_t batch, uint32_t pass, uint32_t clip_flag, uint32_t
     CacheEntry *c = nullptr;
     const uint32_t base_id = mesh_for(batch, g_frame_vb, false, &c);
     auto geometry = c && base_id ? shadow_extruded_mesh(*c, p) : nullptr;
+    if (geometry && camera_inside_volume(*geometry, p)) {
+        // Camera inside this car's shadow volume (low views such as Rear/Bumper on a tall car): a
+        // z-pass volume counts inverted there and the whole screen region goes black. Draw nothing
+        // for this volume (degenerate triangles keep the native bypass of the VU1 packet).
+        for (Vertex &v : geometry->vertices) v.p[0] = v.p[1] = v.p[2] = 0.0f;
+        g_wc.shadow_inside_skips++;
+    }
     p.mesh = geometry ? geometry->id : 0;
     FeedLock lk;
     g_tags.erase_overlap(ref_qword, ref_qword + 16, false);
