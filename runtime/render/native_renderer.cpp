@@ -12,6 +12,7 @@
 #include "core/trace.h"
 #include "native_renderer.h"
 #include "draw_batcher.h"
+#include "hud_trace.h"
 #include "gs/resident_vram.h"
 #include "editor_environment.h"
 #include "../remaster/remaster_renderer.h"
@@ -5574,6 +5575,7 @@ void begin_object(const Packet &p) {
     g_queue_omitted = g_queue_reference = false;
     g_queue_first_suppressed = g_frames[p.frame].suppressed;
 #endif
+    if (p.kind == KIND_HUD) hud_trace::on_hud_object();
     auto &stats = g_frames[p.frame];
     stats.objects++;
     stats.k_objects[p.kind % KIND_COUNT]++;

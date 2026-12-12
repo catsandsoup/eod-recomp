@@ -123,10 +123,14 @@ bool native_display_copy(const Env &e) {
     ++dst->version;
     g_native_display_history = true;
     native_end();
+    hud_trace::on_display_copy(true);
     return true;
 }
 
-void native_display_copy_fallback() { g_native_display_history = false; }
+void native_display_copy_fallback() {
+    g_native_display_history = false;
+    hud_trace::on_display_copy(false);
+}
 
 // A full physical page has no surviving texels after a clear. Discard its
 // previous owner and any pending readback before recording the overwrite.

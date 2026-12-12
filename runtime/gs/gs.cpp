@@ -4,6 +4,7 @@
 #include "../vu/scene_capture.h"
 #include "../vu/scene_emit.h"
 #include "modern_scene.h"
+#include "../render/hud_trace.h"
 #include "../render/native_renderer.h"
 #include "../render/plume_device.h"
 #include "gs.h"
@@ -1975,6 +1976,7 @@ void gs_frame_end(uint64_t frame, int aspect) {
             hw::redraw();
         }
         hw::vblank();
+        hud_trace::on_frame_end(frame);
     } else if (compose_display()) {
         std::lock_guard<std::mutex> lk(g_pub_mtx);
         g_pub.swap(g_frame);

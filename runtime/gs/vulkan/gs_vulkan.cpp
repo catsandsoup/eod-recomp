@@ -38,6 +38,7 @@
 #include "../gs_swizzle.h"
 #include "../texture_replacements.h"
 #include "../../render/native_renderer.h"
+#include "../../render/hud_trace.h"
 #include "vk_compat.h"
 #include "../../ui/overlay.h"
 #include "gs_page_coverage.h"
@@ -3470,6 +3471,49 @@ void resize_internal_targets(int new_scale) {
     LOG(LOG_GS, "vulkan: live internal render scale -> %dx", g_scale);
 }
 
+// BUG-013 HUD trace: classify a present against the GS-thread HUD/display-copy order and,
+// with EOD_HUD_TRACE_SHOTS, read back exactly what was composed (at 1x, no overlay).
+void hud_trace_present(bool fresh_scanout) {
+    if (!hud_trace::enabled() || !g_have_last) return;
+    const Circuit &c = g_last[0].on ? g_last[0] : g_last[1];
+    const bool native_src = (!g_native_display_history || c.fbp != 0) && native::enabled() &&
+                            native::native_only() && native::native_only_level() == 1;
+    const int kind = hud_trace::on_present(fresh_scanout, g_native_display_history, c.fbp, native_src);
+    if (!hud_trace::shots_dir() || c.w <= 0 || c.h <= 0 || c.w > 2048 || c.h > 2048) return;
+    TempTex *t = temp_texture(c.w, c.h);
+    if (!t) return;
+    compose(t->rtv, t->w * g_scale, t->h * g_scale, 0, 0, c.w, c.h, false);
+    static ID3D11Texture2D *stg;
+    static int stg_w, stg_h;
+    if (!stg || stg_w != c.w || stg_h != c.h) {
+        if (stg) stg->Release();
+        stg = nullptr;
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = (UINT)c.w;
+        td.Height = (UINT)c.h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_STAGING;
+        td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(CHECK(g_dev->CreateTexture2D(&td, nullptr, &stg)))) { stg = nullptr; return; }
+        stg_w = c.w;
+        stg_h = c.h;
+    }
+    D3D11_BOX box = {0, 0, 0, (UINT)c.w, (UINT)c.h, 1};
+    g_ctx->CopySubresourceRegion(stg, 0, 0, 0, 0, t->tex, 0, &box);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(CHECK(g_ctx->Map(stg, 0, D3D11_MAP_READ, 0, &m)))) return;
+    static std::vector<uint32_t> px;
+    px.resize((size_t)c.w * c.h);
+    for (int y = 0; y < c.h; y++)
+        memcpy(&px[(size_t)y * c.w], (const uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)c.w * 4);
+    g_ctx->Unmap(stg, 0);
+    g_state_valid = false;
+    hud_trace::on_present_pixels(kind, fresh_scanout, px.data(), c.w, c.h);
+}
+
 void show(bool vsync, bool fresh_scanout) {
     EOD_ZONE("gs.show");
     g_dev->gpu_report();
@@ -3502,6 +3546,7 @@ void show(bool vsync, bool fresh_scanout) {
             }
             draw_overlay(back, g_dev->extent.width, g_dev->extent.height);
             const bool accepted = g_dev->present();
+            if (accepted) hud_trace_present(fresh_scanout);
             if (accepted)
                 presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
             if (accepted && fresh_scanout && g_have_last)
