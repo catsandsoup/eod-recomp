@@ -528,12 +528,16 @@ static void trace_battle() {
     for (uint32_t i = 0; i < count && i < battle_layout::kCapacity; ++i) {
         uint32_t car = ee_r32(0x00447458 + i * 4);
         if (!car || (car & 3) || car > EE_RAM_SIZE - 0x1C34) continue;
-        LOG(LOG_CORE, "[BATTLE_CAR] slot=%u car=%08x pos=%.3f,%.3f,%.3f vel=%.3f,%.3f,%.3f steer=%.3f gas=%.3f gear=%d dead=%u score=%d damage=%.6f",
+        LOG(LOG_CORE, "[BATTLE_CAR] slot=%u car=%08x pos=%.3f,%.3f,%.3f vel=%.3f,%.3f,%.3f steer=%.3f gas=%.3f brake=%.3f gear=%d dead=%u score=%d damage=%.6f wreck=%u wheels=%x,%x,%x,%x panels=%u%u%u%u%u%u%u%u type=%x",
             i, car, ee_rf(car+0x88), ee_rf(car+0x8C), ee_rf(car+0x90),
             ee_rf(car+0x104), ee_rf(car+0x108), ee_rf(car+0x10C),
-            ee_rf(car+0x1B6C), ee_rf(car+0x1B70), (int)ee_r32(car+0x1B90),
+            ee_rf(car+0x1B6C), ee_rf(car+0x1B70), ee_rf(car+0x1B74), (int)ee_r32(car+0x1B90),
             ee_r32(master+0x458+i*0x50), (int)ee_r32(master+0x460+i*0x50)-(int)ee_r32(master+0x468+i*0x50),
-            ee_rf(car+0x1BEC));
+            ee_rf(car+0x1BEC), ee_r32(car+0x1BE8),
+            ee_r32(car+0x1A50), ee_r32(car+0x1AA4), ee_r32(car+0x1AF8), ee_r32(car+0x1B4C),
+            ee_r32(car+0x13FC), ee_r32(car+0x1414), ee_r32(car+0x142C), ee_r32(car+0x1444),
+            ee_r32(car+0x145C), ee_r32(car+0x1474), ee_r32(car+0x148C), ee_r32(car+0x14A4),
+            ee_r32(car+0x1E0));
     }
     for (uint32_t i = 0; i < ee_r32(0x003CE4B8) && i < 16; ++i) {
         uint32_t row = 0x003CE3F8 + i * 12, iface = ee_r32(row + 8);
@@ -656,8 +660,14 @@ void game_patches_vblank() {
         if (want >= 0) {
             const uint32_t want_scale = fbits(projection_x_scale(want));
             const uint32_t want_y = fbits(1.0f);
+            // Re-force only a retail scale (1.0 / 0.75 written by the game's own
+            // mode code). Any other value is a temporary offscreen projection
+            // pushed via setter 0x34F488 (callers ~0x363524..0x363678) and is
+            // restored by the game itself.
+            const uint32_t cur_scale = ee_r32(kAspectScale);
+            const bool retail_scale = cur_scale == fbits(1.0f) || cur_scale == fbits(0.75f);
             if (want != previous || ee_r32(kDisplayMode) != uint32_t(want != 0) ||
-                ee_r32(kAspectScale) != want_scale || ee_r32(kViewScaleY) != want_y ||
+                (retail_scale && cur_scale != want_scale) || ee_r32(kViewScaleY) != want_y ||
                 ee_r32(kLetterboxFlag) != 0)
                 set_mode(want);
         }
@@ -845,12 +855,12 @@ void game_patches_vblank() {
     trace_cheats(cheats);
 
     int aspect;
-    if (g_config.aspect == "display")
-        aspect = want >= 0 ? want : presentation::active_drawable();
-    else if (g_config.aspect == "stretch")
+    if (g_config.aspect == "stretch")
         aspect = 2;
     else if (g_movie_playing)
-        aspect = 0;
+        aspect = 0;  // FMV is 4:3 in every mode
+    else if (g_config.aspect == "display")
+        aspect = want >= 0 ? want : presentation::active_drawable();
     else
         aspect = ee_r32(kDisplayMode) == 1 ? (want > 0 ? want : 1) : 0;  // (letterbox is drawn inside a 4:3 picture)
     static int last = -1;

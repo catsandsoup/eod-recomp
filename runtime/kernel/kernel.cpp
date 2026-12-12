@@ -19,6 +19,7 @@
 #include "../core/config.h"
 #include "../core/eod_tracy.h"
 #include "../core/func_census.h"
+#include "../core/stall_sampler.h"
 #include "../core/timing_trace.h"
 #include "../core/log.h"
 #include "../core/memory.h"
@@ -26,6 +27,7 @@
 #include "../hw/hw.h"
 #include "../iop/iop.h"
 #include "../iop/sif.h"
+#include "../iop/spu2.h"
 #include "../platform/platform.h"
 #include "../core/prof.h"
 #include "../ui/overlay.h"
@@ -120,7 +122,11 @@ std::atomic<uint32_t> g_dmac_pending{0};
 static void ee_sleep_us(uint32_t us) {
     ProfScope prof(P_EE_IDLE);
     uint64_t t = platform_time_us();
-    platform_sleep_us(us);
+    // Precise and cheap: block on the high-resolution timer until ~0.7 ms before the event (it
+    // wakes up to ~0.8 ms late), then yield-spin the rest as before (vblank lateness stays ~20 us).
+    static const bool spin = [] { const char *e = std::getenv("EOD_EE_SPIN_IDLE"); return e && e[0] == '1'; }();
+    if (us > 900 && !spin) platform_sleep_us_wakeable(us - 700);
+    else platform_sleep_us(us);
     g_ee_idle_us += platform_time_us() - t;
 }
 
@@ -147,7 +153,7 @@ Thread *thread_by_id(int id) {
     return &g_threads[id];
 }
 
-void ticker_cb() { g_ee_irq_pending = 1; }
+void ticker_cb() { g_ee_irq_pending = 1; platform_wake_sleeper(); }
 
 void delete_zombies() {
     for (HostFiber *f : g_zombies) fiber_delete(f);
@@ -211,7 +217,7 @@ void idle_until_runnable() {
             if (a.used && a.due_us < next) next = a.due_us;
         if (next > now && !(g_intc_new.load() & g_intc_mask) && !g_dmac_pending.load()) {
             uint64_t d = next - now;
-            ee_sleep_us((uint32_t)(d > 2000 ? 2000 : d));
+            ee_sleep_us((uint32_t)(d > 4000 ? 4000 : d));
         }
         bool saved = g_ints_enabled;
         g_ints_enabled = true;  // the idle thread runs with interrupts on
@@ -326,6 +332,7 @@ static void hold_for_menu() {
     ProfScope prof(P_EE_IDLE);
     while (overlay_paused()) {
         ++g_menu_hold_frames;
+        stall_sampler_tick();  // held on purpose, not a stall
         gs_overlay_redraw();
         gs_menu_hold_frame(g_menu_hold_frames);
         platform_sleep_us(16000);
@@ -336,6 +343,7 @@ static void hold_for_menu() {
         overlay_frame();
     }
     g_next_vblank_us = platform_time_us() + (uint64_t)kVblankPeriodUs;
+    spu2_skip_held_time();
 }
 
 // Generates the timed events (vblank start/end set INTC_STAT even while
@@ -345,6 +353,7 @@ void service_events(bool run_alarms) {
     uint64_t now = platform_time_us();
     const bool timing_trace = eod_timing::enabled();
     if (timing_trace) eod_timing::service(now);
+    stall_sampler_tick();
     iop_sound_update();
     debug_watch();
     if (!g_next_vblank_us) g_next_vblank_us = now + (uint64_t)kVblankPeriodUs;
@@ -1129,7 +1138,7 @@ extern "C" void ee_idle_poll(void) {
             if (a.used && a.due_us < next) next = a.due_us;
         if (next > now && !(g_intc_new.load() & g_intc_mask) && !g_dmac_pending.load()) {
             uint64_t d = next - now;
-            ee_sleep_us((uint32_t)(d > 500 ? 500 : d));
+            ee_sleep_us((uint32_t)(d > 4000 ? 4000 : d));  // wakeable: other threads' interrupts end it
         }
     }
     ee_service_interrupts();
@@ -1139,11 +1148,13 @@ void intc_raise(int cause) {
     g_intc_stat |= 1u << cause;
     g_intc_new |= 1u << cause;
     g_ee_irq_pending = 1;
+    platform_wake_sleeper();
 }
 
 void dmac_raise(int channel) {
     g_dmac_pending |= 1u << channel;
     g_ee_irq_pending = 1;
+    platform_wake_sleeper();
 }
 
 uint32_t intc_stat() { return g_intc_stat.load(); }
@@ -1186,7 +1197,12 @@ void kernel_yield() {
     g_ee_irq_pending = 1;
     ee_service_interrupts();
     g_ints_enabled = saved;
-    ee_sleep_us(100);
+    // HLE busy waits poll state other threads change without raising an interrupt: keep the old
+    // yield (Sleep(0) on Windows), not the wakeable idle sleep.
+    ProfScope prof(P_EE_IDLE);
+    const uint64_t t = platform_time_us();
+    platform_sleep_us(100);
+    g_ee_idle_us += platform_time_us() - t;
 }
 
 void kernel_dump_threads() {

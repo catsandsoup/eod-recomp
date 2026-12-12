@@ -257,7 +257,9 @@ void sun_init() {
     sw(self + 0x04, px);
     sw(self + 0x08, py);
     sw(self + 0x0C, pz);
-    set(2, static_cast<int32_t>(px));
+    // v0 = the 8 bytes chunk+0x30..+0x37 (ldl/ldr pair): px low, py high.
+    set64(2, (static_cast<uint64_t>(py) << 32) | px);
+    set(3, static_cast<int32_t>(pz));
 }
 
 // ---- 0x2236B0 SunApply(Sun* self) -----------------------------------------------------------
@@ -665,7 +667,7 @@ void flare_source_append() {
         sw(kPointFlareCount, static_cast<uint32_t>(count + 1));
         set(2, static_cast<int32_t>(entry));
     } else {
-        set(2, 0);
+        set(2, 0x2C);  // full (24 sources): the branch-delay li v0, 0x2C survives
     }
 }
 
@@ -856,18 +858,8 @@ void viewport_set() {
     set(29, static_cast<int32_t>(f.caller_sp));
     set64(31, f.ra);
     f_00353A20();
-    // Phase 4C (4.6): Compensate *0x3DD6CC after ViewportSet so widescreen, high FOV, and
-    // 2P/3P/4P split-screen viewports never inflate .tm0 hi-res mip0 streaming distance.
-    if (!diff_in_original_side()) {
-        const float native_mip_scale = lf(kTexMipDistScale);
-        const float xscale = lf(kDisplayAspectXScale);
-        const int scr_w = lw(kScreenWidth);
-        const float comp = eod_fov::compensate_tex_mip_dist_scale(
-            native_mip_scale, xscale, g_config.fov, w, scr_w);
-        if (comp != native_mip_scale) {
-            sf(kTexMipDistScale, comp);
-        }
-    }
+    // (0x3DD6CC widescreen/FOV mip compensation is applied by src/hle_camera.cpp:271 each camera
+    // frame; doing it here too would compound it and break EOD_DIFF parity.)
 }
 
 // ---- 0x35E200 Vu1SetViewport(x, y, w, h) ----------------------------------------------------

@@ -364,3 +364,43 @@
 001DB9E0 wrap     # TrailerCarInitHitchOrChainAnchors (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DBCD8 wrap     # TrailerCarReglueToPartner (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 002149E8 wrap     # TrackRenderTeardown / legacy DetachTrailer symbol (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+
+# GRAF environment/lighting, camera/viewport and texture-slot distance as readable C++ (src/decomp_graphics_env.cpp; EOD_DIFF)
+00221DC8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002237D8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002236B0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002236A8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E880 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E868 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E3F0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E8A8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E388 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0030AA10 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+003053C0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00305350 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D88 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223678 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223638 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034F5A0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E420 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D48 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002235F8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002235D8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0030AA00 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D08 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223548 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223520 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00305360 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034F570 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221CC8 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002234E0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223488 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E848 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221E00 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00223A50 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00221B18 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+002224C0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+003052F0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0034D8A0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E200 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+00353470 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF

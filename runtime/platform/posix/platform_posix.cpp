@@ -174,6 +174,8 @@ uint64_t platform_time_us() {
 }
 
 void platform_sleep_us(uint32_t us) { usleep(us / (uint32_t)time_scale()); }
+void platform_sleep_us_wakeable(uint32_t us) { platform_sleep_us(us); }
+void platform_wake_sleeper() {}
 
 void platform_thread_fast() {
 #if defined(__APPLE__)

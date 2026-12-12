@@ -1782,6 +1782,24 @@ std::shared_ptr<Mesh> posed_mesh(CacheEntry &c, const Packet &p) {
             if (u.first == q) return;
         used.q.push_back({q, {g_vu[q][0], g_vu[q][1], g_vu[q][2]}});
     };
+    // Matrix palettes: each bone's 4 qwords read once per pose, not per vertex (was the hottest
+    // loop in ee_object). `uncovered` now counts per bone, not per vertex.
+    static float bone_rows[kVuQwords][4][3];
+    static uint32_t bone_gen[kVuQwords];
+    static uint32_t gen = 0;
+    if (++gen == 0) std::memset(bone_gen, 0, sizeof bone_gen), gen = 1;
+    auto bone = [&](uint32_t b) -> const float (*)[3] {
+        const uint32_t s = b % kVuQwords;
+        if (bone_gen[s] != gen) {
+            bone_gen[s] = gen;
+            for (uint32_t cc = 0; cc < 4; cc++) {
+                note(b + cc);
+                if (!g_vu_from[(b + cc) % kVuQwords]) g_sc.uncovered++;
+                for (int i = 0; i < 3; i++) bone_rows[s][cc][i] = vf(b + cc, i);
+            }
+        }
+        return bone_rows[s];
+    };
     for (const SkinVertex &k : c.skin) {
         Vertex &v = m->vertices[k.vertex];
         const float x = v.p[0], y = v.p[1], z = v.p[2], w = k.w;
@@ -1789,16 +1807,12 @@ std::shared_ptr<Mesh> posed_mesh(CacheEntry &c, const Packet &p) {
         if (k.matrix) {
             float P[2][3], N[2][3];
             for (int j = 0; j < 2; j++) {
-                const uint32_t b = k.bone[j] + 144u;
-                for (uint32_t cc = 0; cc < 4; cc++) {
-                    note(b + cc);
-                    if (!g_vu_from[(b + cc) % kVuQwords]) g_sc.uncovered++;
-                }
+                const float (*r)[3] = bone(k.bone[j] + 144u);
                 // mulax / madday / maddaz / maddw: c0 x + c1 y + c2 z + c3 w
                 for (int i = 0; i < 3; i++) {
-                    P[j][i] = vf(b, i) * x + vf(b + 1, i) * y + vf(b + 2, i) * z + vf(b + 3, i) * w;
-                    N[j][i] = vf(b, i) * (k.n[0] / 128.0f) + vf(b + 1, i) * (k.n[1] / 128.0f) +
-                              vf(b + 2, i) * (k.n[2] / 128.0f);
+                    P[j][i] = r[0][i] * x + r[1][i] * y + r[2][i] * z + r[3][i] * w;
+                    N[j][i] = r[0][i] * (k.n[0] / 128.0f) + r[1][i] * (k.n[1] / 128.0f) +
+                              r[2][i] * (k.n[2] / 128.0f);
                 }
             }
             // mulaz / maddw: wa Pa + wb Pb
@@ -3291,6 +3305,80 @@ bool vu1_bypass_dma_tag(uint32_t tag) {
     }
     if ((MEM_LW(tag + 4) & 0x7FFFFFFFu) != t->packet.batch + 0x38) return false;
     return t->packet.mesh != 0 && t->packet.kind < KIND_COUNT;
+}
+
+namespace {
+// First VU1 start of a batch VIF stream: MSCAL/MSCALF program (imm * 8) and the ITOP in effect.
+// False on MSCNT first, STCYCL fill mode, or an unknown command.
+bool scan_batch_start(const uint32_t *w, uint32_t words, uint32_t &program, uint32_t &itop) {
+    int cl = 1, wl = 1;  // retail streams never use fill mode (vif_mesh.h FillMode); some UNPACK before STCYCL
+    for (uint32_t i = 0; i < words;) {
+        const uint32_t code = w[i], cmd = (code >> 24) & 0x7F, imm = code & 0xFFFF;
+        uint32_t size = 1;
+        if (cmd >= 0x60) {
+            if (wl > cl) return false;
+            const uint32_t num = ((code >> 16) & 0xFF) ? ((code >> 16) & 0xFF) : 256;
+            const uint32_t bits = (32u >> (cmd & 3)) * (((cmd >> 2) & 3) + 1);
+            size += (num * bits + 31) / 32;
+        } else {
+            switch (cmd) {
+            case 0x00: case 0x02: case 0x03: case 0x05: case 0x06: case 0x07:
+            case 0x10: case 0x11: case 0x13: break;
+            case 0x01: cl = imm & 0xFF; wl = (imm >> 8) & 0xFF; break;
+            case 0x04: itop = imm & 0x3FF; break;
+            case 0x14: case 0x15: program = imm * 8; return true;
+            case 0x20: size = 2; break;
+            case 0x30: case 0x31: size = 5; break;
+            default: return false;  // MSCNT, MPG, DIRECT...: leave it to the VIF
+            }
+        }
+        i += size;
+    }
+    return false;
+}
+}  // namespace
+
+uint64_t g_batch_ref[8];  // calls, off, untagged, not-queue, no-mesh, scan-fail, not-bypassed, skipped
+void batch_ref_report() {
+    std::fprintf(stderr, "[native] dma batch ref: calls=%llu off=%llu untagged=%llu other_kind=%llu no_mesh=%llu "
+                 "scan_fail=%llu not_bypassed=%llu skipped=%llu\n",
+                 (unsigned long long)g_batch_ref[0], (unsigned long long)g_batch_ref[1], (unsigned long long)g_batch_ref[2],
+                 (unsigned long long)g_batch_ref[3], (unsigned long long)g_batch_ref[4], (unsigned long long)g_batch_ref[5],
+                 (unsigned long long)g_batch_ref[6], (unsigned long long)g_batch_ref[7]);
+}
+
+bool dma_batch_ref(uint32_t tag, uint32_t addr, uint32_t qwc) {
+    static const bool on = [] { const char *e = std::getenv("EOD_DMA_BATCH_SKIP"); return !e || e[0] != '0'; }();
+    static const bool hooked = (diff_add_exit_report(batch_ref_report), true);
+    (void)hooked;
+    ++g_batch_ref[0];
+    if (!on || !qwc || !vu1_bypass_enabled() || diff_in_original_side()) { ++g_batch_ref[1]; return false; }
+    {
+        FeedLock lk;
+        uint32_t start = 0;
+        const Tagged *t = g_tags.find_containing(tag, &start);
+        if (!t || t->range || t->empty_bypass || start != tag || t->packet.batch + 0x38 != addr) {
+            ++g_batch_ref[2];
+            return false;
+        }
+        static const bool world = [] { const char *e = std::getenv("EOD_DMA_WORLD_SKIP"); return !e || e[0] != '0'; }();
+        if (t->packet.kind != KIND_QUEUE && !(world && t->packet.kind == KIND_WORLD)) { ++g_batch_ref[3]; return false; }
+        if (t->packet.mesh == 0) { ++g_batch_ref[4]; return false; }
+    }
+    uint32_t program = 0, itop = 0;
+    const uint32_t *tag_vif = reinterpret_cast<const uint32_t *>(g_ram + (tag & (EE_RAM_SIZE - 1)) + 8);
+    for (int i = 0; i < 2; i++)
+        if (((tag_vif[i] >> 24) & 0x7F) == 0x04) itop = tag_vif[i] & 0x3FF;
+    if ((addr & 0x80000000u) || addr + qwc * 16 > EE_RAM_SIZE) return false;
+    if (!scan_batch_start(reinterpret_cast<const uint32_t *>(g_ram + addr), qwc * 4, program, itop)) {
+        ++g_batch_ref[5];
+        return false;
+    }
+    WorldTextureLod lod{};
+    bool continuation = false, bypass = false;
+    vu1_start(program, itop, false, lod, continuation, &bypass);
+    ++g_batch_ref[bypass ? 7 : 6];
+    return bypass;
 }
 
 // A reservation is spatial provenance, not permission to skip another VU

@@ -1,4 +1,5 @@
 // gs.cpp - GIF front end, GS registers, local memory transfers and display.
+#include "../core/stall_sampler.h"
 #include "../core/r7_audit.h"
 #include "core/trace.h"
 #include "../vu/scene_capture.h"
@@ -2618,6 +2619,7 @@ int gs_replay(const char *path, int repeat) {
 
 static void gs_worker() {
     platform_thread_fast();
+    stall_sampler_profile_this_thread("EOD_GS_PROFILE");
 #if defined(__linux__)
     pthread_setname_np(pthread_self(), "eod-gs");
 #endif

@@ -135,6 +135,9 @@ void paint(HDC dc) {
     }
 }
 
+std::vector<DisplayMode> g_mode_cache;  // platform_list_resolutions
+bool g_mode_cache_valid = false;
+
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (overlay_wndproc(h, msg, wp, lp)) return 0;  // the in-game menu
     switch (msg) {
@@ -161,6 +164,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DISPLAYCHANGE:
+        g_mode_cache_valid = false;
         if (g_fullscreen) {
             MONITORINFO monitor{sizeof(MONITORINFO)};
             if (GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &monitor))
@@ -386,6 +390,28 @@ void platform_sleep_us(uint32_t us) {
         Sleep(0);
 }
 
+// The EE idle wait (runtime/kernel/kernel.cpp ee_idle_poll) used Sleep(0) for sub-millisecond waits:
+// a spinning core. A high-resolution waitable timer sleeps precisely; interrupts raised by other
+// threads (GS, DMA, IPU, ticker) set the wake event.
+static HANDLE g_wake_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+static std::atomic<bool> g_sleeper{false};
+void platform_sleep_us_wakeable(uint32_t us) {
+    static thread_local HANDLE timer = CreateWaitableTimerExW(
+        nullptr, nullptr, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+    if (!timer || !g_wake_event || us < 50) return platform_sleep_us(us);
+    LARGE_INTEGER due;
+    due.QuadPart = -(LONGLONG)us * 10;
+    if (!SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) return platform_sleep_us(us);
+    g_sleeper.store(true, std::memory_order_seq_cst);
+    HANDLE handles[2] = {timer, g_wake_event};
+    WaitForMultipleObjects(2, handles, FALSE, (us + 999) / 1000 + 2);
+    g_sleeper.store(false, std::memory_order_relaxed);
+    CancelWaitableTimer(timer);
+}
+void platform_wake_sleeper() {
+    if (g_sleeper.load(std::memory_order_seq_cst) && g_wake_event) SetEvent(g_wake_event);
+}
+
 // ------------------------------------------------------------------ input
 static bool window_has_input_focus() {
     if (!g_hwnd) return false;
@@ -456,13 +482,23 @@ void platform_get_pad(int port, HostPadState *out) {
     const bool use_keyboard = keyboard_input::port_uses_keyboard(port, c.connected, c0.connected);
     if (use_keyboard) {
         const keyboard_input::Context ctx = win32_keyboard_context();
-        keyboard_input::Keys snap{};
-        for (int vk = 1; vk < 256; ++vk) snap[vk] = key(vk);
+        // One snapshot (focus check + 255 GetAsyncKeyState) per 2 ms: the pad is read several
+        // times per vblank and per-key focus checks cost ~6% of the EE thread (EOD_EE_PROFILE).
+        static keyboard_input::Keys snap{};
+        static bool focused = false;
+        static uint64_t snap_at = 0;
+        const uint64_t snap_now = platform_time_us();
+        if (!snap_at || snap_now - snap_at >= 2000) {
+            snap_at = snap_now;
+            const bool has_focus = window_has_input_focus();
+            bool any_held = false;
+            for (int vk = 1; vk < 256; ++vk) {
+                snap[vk] = g_keys[vk] || (has_focus && (GetAsyncKeyState(vk) & 0x8000) != 0);
+                any_held |= g_keys[vk] != 0;
+            }
+            focused = has_focus || any_held;
+        }
         const bool racing_layout = true;
-        const bool focused = window_has_input_focus() || [&]() {
-            for (int vk = 1; vk < 256; ++vk) if (g_keys[vk]) return true;
-            return false;
-        }();
         *out = g_keyboard.read(snap, ctx, racing_layout, g_key_map, focused);
         // When driving in racing layout, also allow Q/F for weapon (L2) and R/Shift for reverse (R2)
         if (focused && racing_layout && ctx == keyboard_input::Context::Driving) {
@@ -517,9 +553,15 @@ void platform_get_controller(int port, HostPadState *out) {
         return;
     }
     *out = HostPadState();
-    if (pXInputGetState) {
+    // XInputGetState on an empty slot enumerates devices and can block the EE thread for 100+ ms
+    // (EOD_STALL_SAMPLE_MS): re-probe empty slots once a second, as SDL does.
+    static uint64_t empty_until[4];
+    const bool probe = port < 0 || port >= 4 || now >= empty_until[port];
+    if (pXInputGetState && probe) {
         XINPUT_STATE_ xs;
-        if (pXInputGetState((DWORD)port, &xs) == 0) {
+        const DWORD rc = pXInputGetState((DWORD)port, &xs);
+        if (rc != 0 && port >= 0 && port < 4) empty_until[port] = now + 1000000;
+        if (rc == 0) {
             out->connected = true;
             WORD b = xs.Gamepad.wButtons;
             struct XMap {
@@ -589,7 +631,11 @@ DisplayMode platform_native_resolution() {
     return {1920, 1080, 60};
 }
 
-std::vector<DisplayMode> platform_list_resolutions() {
+// EnumDisplaySettingsW enumeration takes 100-400 ms on some drivers (Radeon, 5K) and the overlay
+// asks every frame (runtime/ui/overlay_core.cpp refresh_host), freezing the EE thread and dropping
+// audio. Enumerate once; WM_DISPLAYCHANGE invalidates (g_mode_cache_valid).
+
+static std::vector<DisplayMode> enumerate_resolutions() {
     std::vector<DisplayMode> modes;
     DEVMODEW dm{};
     dm.dmSize = sizeof(dm);
@@ -618,6 +664,14 @@ std::vector<DisplayMode> platform_list_resolutions() {
         return a.width != b.width ? a.width < b.width : a.height < b.height;
     });
     return modes;
+}
+
+std::vector<DisplayMode> platform_list_resolutions() {
+    if (!g_mode_cache_valid) {
+        g_mode_cache = enumerate_resolutions();
+        g_mode_cache_valid = true;
+    }
+    return g_mode_cache;
 }
 
 bool platform_set_resolution(int width, int height) {
@@ -670,6 +724,10 @@ void platform_set_status(const char *text) {
     if (!g_hwnd) return;
     char buf[256];
     snprintf(buf, sizeof buf, "%s - %s", g_cfg.title, text);
+    // SetWindowTextA enters win32k and can block for 100+ ms on the EE thread: only on change.
+    static char last[256];
+    if (!strcmp(buf, last)) return;
+    memcpy(last, buf, sizeof buf);
     SetWindowTextA(g_hwnd, buf);
 }
 

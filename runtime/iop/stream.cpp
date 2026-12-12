@@ -21,6 +21,8 @@
 // The "disc" is the game directory: SLUS_209.10, SYSTEM.CNF and DATA/.
 // Sectors are assigned to files in TOC order.
 #include "../core/host_file.h"
+#include <unordered_map>
+#include <mutex>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -255,12 +257,17 @@ void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
         if (!f.synthetic.empty()) {
             memcpy(out + (a - pos), f.synthetic.data() + (a - fs), chunk);
         } else {
-            FILE *h = host_fopen(f.host_path.c_str(), "rb");
+            // Disc files stay open (read-only): an open per streamed chunk cost ~3% of the EE
+            // thread in races (EOD_EE_PROFILE).
+            static std::mutex open_mutex;
+            static std::unordered_map<std::string, FILE *> open_files;
+            std::lock_guard<std::mutex> lock(open_mutex);
+            FILE *&h = open_files[f.host_path];
+            if (!h) h = host_fopen(f.host_path.c_str(), "rb");
             if (!h) continue;
             fseek(h, (long)(a - fs), SEEK_SET);
             size_t got = fread(out + (a - pos), 1, chunk, h);
             (void)got;
-            fclose(h);
         }
         if (t0) {
             const eod_profile::Phase ph = is_trk ? eod_profile::PHASE_TRK_LOAD : eod_profile::PHASE_CAR_LOAD;

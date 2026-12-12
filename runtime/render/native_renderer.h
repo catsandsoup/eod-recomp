@@ -52,6 +52,11 @@ void invalidate_surface_wrappers();
 bool plume_ready();
 bool vu1_bypass_enabled();
 bool vu1_bypass_dma_tag(uint32_t tag);
+// DMA chain REF at `tag` to `qwc` qwords at `addr` (runtime/hw/hw.cpp dma_run_chain, VIF1): when it
+// is a draw-queue batch or track world leaf whose native draw is fully bypassed, start that draw here
+// and return true so the DMAC skips the VIF stream (no UNPACK parsing, no VU1). EOD_DMA_BATCH_SKIP=0
+// disables; EOD_DMA_WORLD_SKIP=0 keeps world leaves on the VIF.
+bool dma_batch_ref(uint32_t tag, uint32_t addr, uint32_t qwc);
 const editor_environment::Override *environment_override();
 void ee_environment_world(bool drawing);
 

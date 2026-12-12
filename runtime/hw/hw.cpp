@@ -19,6 +19,9 @@
 #include "offload.h"
 #include "vu.h"
 #include "ipu.h"
+#include "../render/native_renderer.h"
+
+extern void (*g_vu1_start_hook)(uint32_t addr);  // runtime/vu/vif.cpp
 
 // EE address of the DMA tag (chain mode) or data (normal mode) VIF1 is reading now; 0xFFFFFFF0 for
 // EE writes to the VIF1 FIFO. Read by EOD_RENDER_TRACE (src/render_trace.cpp) to attribute VU1 starts.
@@ -251,6 +254,11 @@ void dma_run_chain(int ch) {
             break;
         case 3:  // ref
         case 4:  // refs
+            // Draw-queue batch already captured natively: skip its VIF stream (render/native_feed.cpp).
+            if (ch == DMA_VIF1 && id == 3 && !g_vu1_start_hook && native::dma_batch_ref(c.tadr, addr, qwc)) {
+                c.madr = addr + qwc * 16;
+                break;
+            }
             dma_sink(ch, dma_ptr(addr), qwc);
             c.madr = addr + qwc * 16;
             break;

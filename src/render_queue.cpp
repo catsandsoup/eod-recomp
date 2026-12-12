@@ -22,6 +22,7 @@
 //
 // Live native rendering extends each bucket with host records after the guest pool fills. Original
 // and EOD_DIFF use the guest layout and its original limit so the recompiled code can compare state.
+#include "core/prof.h"
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
@@ -452,6 +453,7 @@ void flush_layer_9() {
 
 // ---------------------------------------------------------------------------------------------
 void emit_record(DrawRecord record, int32_t key, int32_t layer) {
+    ProfScope pack(P_EE_PACK);
     if (record.matrix != lwu(kCachedMatrix)) {
         set(4, (int32_t)record.matrix);
         call(f_0035E018, 0x34B07C);
@@ -462,8 +464,11 @@ void emit_record(DrawRecord record, int32_t key, int32_t layer) {
         call(f_0035DDC8, 0x34B0A8);
         sw(kCachedMaterial, record.material);
     }
-    scene_tap::object(record.batch, record.clip, record.matrix, record.material, key, layer);
-    native::ee_object(record.batch);
+    {
+        ProfScope native_side(P_EE_GAME);
+        scene_tap::object(record.batch, record.clip, record.matrix, record.material, key, layer);
+        native::ee_object(record.batch);
+    }
     set(4, (int32_t)record.clip);
     call(f_00365288, 0x34B0B4);
     set(4, (int32_t)record.batch);

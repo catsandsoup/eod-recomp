@@ -612,6 +612,13 @@ void start() {
                      eve, track.c_str(), contest, event.c_str(), car, P.req.humans);
     }
     P.armed = true;
+    // Developer: EOD_DIRECT_HUB=1 marks the start as a unified-hub offline launch (g_pending_offline),
+    // so hub-only paths (car/track/Eve unwind, f_00120FB8) run without driving the hub UI.
+    if (const char *hub = std::getenv("EOD_DIRECT_HUB"); hub && *hub == '1') {
+        PendingOfflineMatch m;
+        m.track = P.req.track; m.event = event; m.humans = P.req.humans; m.ai_bots = P.req.ai; m.laps = P.req.laps;
+        session_set_pending_offline(m);
+    }
     // MenuDoRace's "single" branch (0x2C0E4C-0x2C0E74), minus the menu: bit 0 of the global
     // flags is held while the session runs, the profile name goes to human 0, then the
     // single player driver (which sets the human count and pad map itself).
@@ -1492,12 +1499,15 @@ extern "C" void f_00120650(void) {
 }
 
 // EveHasMoreEvents (0x120FB8) is checked before each contest in GameDoSingle's inner loop
-// (0x2A2FC4). Once the single online event has run (P.event_done is true), returning 0 exits
-// the inner Eve loop instead of opening the native in-world Eve event selection screen (0x11F640).
+// (0x2A2FC4). Online: once the single event has run (P.event_done), returning 0 leaves the Eve
+// (f_00114358 below also sets 0x437BA8, so the RaceDayDo wheel 0x11F640 never opens).
+// Offline hub launches (g_pending_offline) defer to the native answer: after event 1 the
+// contest loop (0x114860) opens the RaceDayDo wheel; a pick returns to this loop and must
+// run 0x120650 -> 0x114860 for the picked event, a quit makes the native tracker answer 0.
 #include "decomp_race_lifecycle.h"
 
 extern "C" void f_00120FB8(void) {
-    if (g_unwind_active || (P.armed && (P.net || g_pending_offline.active) && P.event_done)) {
+    if (g_unwind_active || (P.armed && P.net && P.event_done)) {
         log("event finished / unwind -> leave Eve inner loop");
         ret_s32(0);
         return;

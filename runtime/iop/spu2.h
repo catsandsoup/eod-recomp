@@ -30,6 +30,8 @@ void spu2_set_callbacks(void (*trans_done)(int channel), void (*irq)(int core));
 
 // Produces the audio due since the last call (wall clock driven).
 void spu2_update();
+// Forget the audio due while the game was held (in-game menu): resume without a drop.
+void spu2_skip_held_time();
 
 // Audio mixing context & voice classification for granular volume controls.
 // in_race == false selects Menu Music volume (0% by default); true selects Race Music volume.

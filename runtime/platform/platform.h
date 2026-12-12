@@ -70,6 +70,9 @@ int platform_cpu_count();
 // Physical cores among them (fewer than platform_cpu_count() with hyper-threading).
 int platform_core_count();
 void platform_sleep_us(uint32_t us);
+// Sleeps up to `us` without spinning; platform_wake_sleeper() (any thread) ends it early.
+void platform_sleep_us_wakeable(uint32_t us);
+void platform_wake_sleeper();
 // Asks the OS to run the calling thread on a fast core (macOS: user-interactive
 // QoS, so the EE, GS and raster threads are not parked on efficiency cores).
 #ifndef _WIN32

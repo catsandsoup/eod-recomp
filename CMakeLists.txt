@@ -82,8 +82,6 @@ file(GLOB_RECURSE RUNTIME_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/src/*.c)
 # The optional standalone Plume scene library owns this source.
 list(REMOVE_ITEM RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/render/plume_scene.cpp)
-# decomp_graphics_env.cpp awaits config/hle.txt wrap entries before linking into eod.
-list(REMOVE_ITEM RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/src/decomp_graphics_env.cpp)
 list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_DIR}/runtime/app/online_profile.cpp)
 if(WIN32)
   file(GLOB PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/win32/*.cpp ${CMAKE_SOURCE_DIR}/runtime/gs/d3d11/*.cpp
@@ -413,8 +411,9 @@ if(BUILD_TESTING)
   target_include_directories(eod_recovery_test PRIVATE runtime runtime/include)
   add_test(NAME ManualRecovery COMMAND eod_recovery_test)
   set_tests_properties(ManualRecovery PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
-  add_executable(eod_live_cheats_test tools/tests/live_cheats_test.cpp src/game_patches.cpp src/battle_driver.cpp src/battle_navigation.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
+  add_executable(eod_live_cheats_test tools/tests/live_cheats_test.cpp src/game_patches.cpp src/battle_driver.cpp src/battle_navigation.cpp src/netplay_impacts.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
   target_include_directories(eod_live_cheats_test PRIVATE runtime runtime/include src gen)
+  target_compile_definitions(eod_live_cheats_test PRIVATE EOD_IMPACTS_PURE_TEST)
   add_test(NAME LiveCheats COMMAND eod_live_cheats_test)
   add_executable(eod_career_unlocks_test tools/tests/career_unlocks_test.cpp src/hle_career.cpp src/hle_showroom.cpp src/career_upgrades.cpp src/hle_nascar_class.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
   target_include_directories(eod_career_unlocks_test PRIVATE runtime runtime/include src gen)

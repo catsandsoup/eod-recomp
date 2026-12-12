@@ -41,6 +41,7 @@ void eod_r4_0034C208(void);  // projected shadow (src/native_shadows_flares.cpp)
 void eod_r4_0034C4B0(void);  // projected shadow (layer mask, src/native_shadows_flares.cpp)
 void f_0035CB88_orig(void);  // emit one batch
 void f_0035B3D0_orig(void);  // camera packet (VU1 q1..16)
+void eod_env_0035B3D0(void);  // readable camera packet (src/decomp_graphics_env.cpp; EOD_DIFF)
 void f_0035CD28_orig(void);  // matrix packet (TOPS+0..6)
 void eod_r4_0035D298(void);  // shadow batch emit (src/native_shadows_flares.cpp)
 void f_0034B140_orig(void);  // append a model's batches to the queue (from 0x34BDA8 and 0x34CC98)
@@ -345,14 +346,14 @@ extern "C" void f_0035CB88(void) {
 }
 
 extern "C" void f_0035B3D0(void) {
-    if (!g_on) return f_0035B3D0_orig();
+    if (!g_on) return eod_env_0035B3D0();
     const bool log = tick();
     g_c.cam++;
     const Ctx ctx("camera");
     EV("CameraPacket ra %08x near %g far %g viewport %g,%g %gx%g\n", VB, ra(), (double)MEM_LF(0x4D7C10),
        (double)MEM_LF(0x4D7C14), (double)MEM_LF(0x4D7C20), (double)MEM_LF(0x4D7C24), (double)MEM_LF(0x4D7C28),
        (double)MEM_LF(0x4D7C2C));
-    f_0035B3D0_orig();
+    eod_env_0035B3D0();
 }
 
 extern "C" void f_0035CD28(void) {

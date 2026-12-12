@@ -710,6 +710,10 @@ bool spu2_is_menu_music_ssa(uint32_t ssa) {
     return g_menu_music_ssa.test((ssa & (kRamSize - 1)) >> 4);
 }
 
+void spu2_skip_held_time() {
+    if (g_t0) g_produced = (platform_time_us() - g_t0) * kRate / 1000000;
+}
+
 void spu2_update() {
     ProfScope prof(P_EE_SOUND);
     uint64_t now = platform_time_us();

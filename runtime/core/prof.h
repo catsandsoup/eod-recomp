@@ -38,6 +38,7 @@ enum ProfCat {
     P_EE_GIF,    // GIF paths: packets to the GS thread
     P_EE_SOUND,  // SPU2 / IOP sound
     P_EE_IPU,    // movie decoding
+    P_EE_PACK,   // guest PS2 packet building for queue records (src/render_queue.cpp emit_record)
     P_EE_WAIT,   // waiting for the GS thread
     P_EE_IDLE,   // asleep: nothing to do until the next event
     // GS thread

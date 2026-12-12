@@ -8,7 +8,7 @@ ProfCounter g_prof[P_COUNT];
 thread_local ProfThread t_prof;
 
 void prof_report(char *ee, int ee_size, char *gs, int gs_size) {
-    static const char *names[P_COUNT] = {"game code", "VU", "VIF", "GIF", "sound", "movies", "waiting for GS", "idle",
+    static const char *names[P_COUNT] = {"game code", "VU", "VIF", "GIF", "sound", "movies", "PS2 packets", "waiting for GS", "idle",
                                          "commands", "state", "draws", "textures", "new textures", "uploads", "readbacks", "conversions",
                                          "present", "idle"};
     uint64_t v[P_COUNT];

@@ -1634,8 +1634,21 @@ inline bool Context::init(bool withWindow) {
     physical = devices[std::min<size_t>(std::max(0, g_config.adapter), n - 1)];
     VkPhysicalDeviceProperties prop;
     vkGetPhysicalDeviceProperties(physical, &prop);
-    fprintf(stderr, "[vulkan] %s API %u.%u.%u\n", prop.deviceName, VK_API_VERSION_MAJOR(prop.apiVersion),
-            VK_API_VERSION_MINOR(prop.apiVersion), VK_API_VERSION_PATCH(prop.apiVersion));
+    {
+        // Vendor and driver for player bug reports (the dev box is Radeon; players mostly NVIDIA).
+        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        p2.pNext = &drv;
+        if (prop.apiVersion >= VK_API_VERSION_1_2 && vkGetPhysicalDeviceProperties2)
+            vkGetPhysicalDeviceProperties2(physical, &p2);
+        const char *vendor = prop.vendorID == 0x10DE ? "NVIDIA" : prop.vendorID == 0x1002 ? "AMD"
+                           : prop.vendorID == 0x8086 ? "Intel" : prop.vendorID == 0x106B ? "Apple"
+                           : prop.vendorID == 0x13B5 ? "ARM" : prop.vendorID == 0x5143 ? "Qualcomm" : "other";
+        fprintf(stderr, "[vulkan] %s API %u.%u.%u | vendor %s 0x%04X device 0x%04X | driver %s %s (raw 0x%08X) | %u GPU(s)\n",
+                prop.deviceName, VK_API_VERSION_MAJOR(prop.apiVersion), VK_API_VERSION_MINOR(prop.apiVersion),
+                VK_API_VERSION_PATCH(prop.apiVersion), vendor, prop.vendorID, prop.deviceID,
+                drv.driverName[0] ? drv.driverName : "?", drv.driverInfo, prop.driverVersion, n);
+    }
     vkGetPhysicalDeviceMemoryProperties(physical, &memories);
     vkGetPhysicalDeviceQueueFamilyProperties(physical, &n, nullptr);
     std::vector<VkQueueFamilyProperties> queues(n);
@@ -1871,7 +1884,15 @@ inline bool Context::resize(bool checkChanges) {
     if (!size.width || !size.height) return false; // minimized surface, even if the window still has a size
     VkSwapchainCreateInfoKHR s{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     s.surface = surface;
-    s.minImageCount = std::max(wantVsync ? 2u : 3u, caps.minImageCount);
+    // Vsync used 2 images: at 5K (GPU ~13.5 ms/frame) the render thread then blocked 64% of the time in
+    // vkAcquireNextImageKHR and missed refreshes (battle 48 fps). 3 lets one frame queue behind the shown
+    // one. EOD_SWAP_IMAGES=n overrides.
+    static const uint32_t want_images = [] {
+        const char *e = getenv("EOD_SWAP_IMAGES");
+        const int n = e ? atoi(e) : 0;
+        return n >= 2 && n <= 8 ? (uint32_t)n : 3u;
+    }();
+    s.minImageCount = std::max(want_images, caps.minImageCount);
     if (caps.maxImageCount)
         s.minImageCount = std::min(s.minImageCount, caps.maxImageCount);
     s.imageFormat = format.format;
