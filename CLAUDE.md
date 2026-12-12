@@ -1,7 +1,32 @@
-Read and follow docs/MASTER_SPEC.md strictly.
+# EOD recomp: agent rules
+Audience: LLM agents only. The owner does not read docs.
 
-Subagent and context-budget rules (full text: docs/MASTER_SPEC.md §6, rules 8–10):
-- No upfront bulk reads: `git status --short` + `git diff --stat` first, then only the needed line ranges of the 2–4 files the micro-task touches.
-- Every stage is two runs: Phase A (spec, decompile, Plume feed, compile, one headless EOD_DIFF smoke test, findings on disk) and Phase B (multi-scene headless suite, success/STAR docs, commit to main, install with backup).
-- Delta-only resumes: after a usage limit, check `git diff` and `docs/`, list the unfinished delta in <= 5 bullets, do only that.
-- Runtime cap: a subagent runs <= ~45 min / ~200k context tokens; split phases small enough to fit, otherwise stop it and resume delta-only in a fresh agent.
+## Goals (owner-set, 2026-12-12). Anything outside these needs the owner's OK.
+1. An ultra-performant PC port that runs on any Vulkan 1.3-class GPU.
+2. A modern, optimized UI that covers every game function: cheats, mods, online play, local multiplayer and career.
+3. Online play.
+
+Graphics upgrades (remaster/modern look) are postponed. The renderer stays Native Plume Classic.
+Do not invent priority orderings or "blocks X" gates. If priority is unclear, ask the owner.
+
+## Talking to the owner
+- Give TLDR answers in plain English. No jargon walls.
+- Ask before big or irreversible choices.
+
+## Testing
+- Test fullscreen with audio, not headless. Visual and audio checks happen in the real game window.
+- Unit tests and ctests are fine to keep, but a test must earn its place.
+- Throwaway test scripts, captures and logs get deleted once used.
+
+## Docs
+- Write docs only for LLM agents: dense, with file:line references, addresses and invariants. No prose for humans.
+- Add a doc only when the code can't carry the information (a comment beside the code is preferred).
+- Delete docs once they are obsolete or used up.
+- Old docs, including the former MASTER_SPEC, decomp ledgers and renderer specs, are removed from the tree. They are recoverable with `git show docs-archive:docs/<NAME>.md` (tag `docs-archive` = ac4d471). Code comments that cite `docs/*.md` refer to that tag.
+- Kept docs: `docs/` modding docs served by `tools/eod_mcp/content.py` DOCS, `docs/img/` (README screenshots), and `dist/*.md` (read by `.github/workflows/release.yml` and `tools/publish_release.sh`).
+
+## Working
+- Before reading code, run `git status --short` and `git diff --stat`. Then read only the line ranges you need; no bulk reads of `gen/rec_*.c`.
+- Commit only when the owner asks.
+- A subagent runs at most ~45 min or ~200k tokens. Split the work, and after a limit resume delta-only.
+- Byte parity for decomp work: `EOD_DIFF=1` (`runtime/core/diff_harness.cpp`).

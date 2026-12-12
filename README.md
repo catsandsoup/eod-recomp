@@ -2,9 +2,9 @@
 
 **A native x64/ARM64 static recompilation and modern remaster of the 2004 demolition derby classic (*SLUS_209.10*) — now featuring a hardware-accelerated 3D World Editor with Unreal-style Play-In-Editor (PIE), full track & collision sculpting, AI pathfinding tools, live 4K texture swapping, and online multiplayer.**
 
-[**Download the remaster (Windows x64 & macOS)**](https://github.com/catsandsoup/eod-recomp/releases) · [**Step-by-Step Modding Tutorials**](docs/TUTORIALS.md) · [**World Editor Guide**](docs/WORLD_EDITOR.md) · [**Technical Wiki**](docs/wiki/Home.md) · [**Engine Documentation Index**](docs/INDEX.md)
+[**Download the remaster (Windows x64 & macOS)**](https://github.com/catsandsoup/eod-recomp/releases)
 
-> For a test build, select the entry marked **Pre-release** on the Releases page and download its player archive under **Assets**. [Renderer development status](docs/NATIVE_RENDERER_SUCCESS.md)
+> For a test build, select the entry marked **Pre-release** on the Releases page and download its player archive under **Assets**.
 
 ![A yellow school bus leans into Mankato’s banked turn alongside the field](docs/img/gallery/eod-mankato-bus.jpg)
 
@@ -80,15 +80,6 @@ Press **`F5`** (*Play Free Roam*) or **`Shift+F5`** (*Play Event / Race*) to com
 * **Click-to-Swap 4K Textures (`HOSTTEX`) & Skyboxes:** Click any 3D object in the viewport to inspect its native PS2 `.tex`/`.tm0` materials and swap in high-resolution PNGs up to **4096×4096** (compiled to `.eodhtx` + `HOSTTEX/replacements.tsv`), or borrow skyboxes and fog profiles across any of the 15 tracks.
 * **NASCAR: Dirt to Daytona Vehicle Importer & Live `SETU` / `VALT` Tuning:** Import stock cars, sprint cars, and trucks from *NASCAR: Dirt to Daytona* (`tools/import_nascar_cars.py`) with full damage deformation, custom engine audio, and live suspension/gearing tuning.
 * **Delta-Only `.eodmod` Packaging:** Export compact, conflict-checked `.eodmod` packages (`tools/mod_package.py`) that store only binary deltas and custom assets — 100% legal to share online with zero retail disc data included.
-
-### World Editor & Architecture Documentation
-
-* [**Modding & World Editor Step-by-Step Tutorials (`docs/TUTORIALS.md`)**](docs/TUTORIALS.md) — 7 visual tutorials from ISO setup to track sculpting, barrier removal, car scatter, AI pathfinding, 4K textures, and `.eodmod` publishing.
-* [**EOD World Editor User Guide (`docs/WORLD_EDITOR.md`)**](docs/WORLD_EDITOR.md) — quick launch, module table, and keyboard shortcuts.
-* [**World Editor Product & JTBD Roadmap (`docs/WORLD_EDITOR_ROADMAP.md`)**](docs/WORLD_EDITOR_ROADMAP.md) — complete 72-archive / 24-format moddable asset matrix and Jobs-To-Be-Done specifications.
-* [**World Editor Systems Architecture (`docs/WORLD_EDITOR_ARCHITECTURE.md`)**](docs/WORLD_EDITOR_ARCHITECTURE.md) — ADRs, multi-tier process model, Plume render core, and incremental build graph.
-* [**World Editor UX & Zero-Friction Flows (`docs/WORLD_EDITOR_FRICTION_AND_UX.md`)**](docs/WORLD_EDITOR_FRICTION_AND_UX.md) — onboarding, latency budgets, and human-factors design.
-* [**GitHub Wiki (`docs/wiki/Home.md`)**](docs/wiki/Home.md) — complete decompilation, file-format encyclopedia, Plume renderer breakdown, and modding reference.
 
 ---
 
@@ -185,7 +176,6 @@ Drop your own **MP3, AAC, FLAC, or WAV** files into your custom music folder and
 
 * **From a Release Bundle (`EOD-Recomp-Windows-x64`):** Double-click **`Launch EOD World Editor.bat`** in the root folder.
 * **From a Source Checkout:** Double-click **`tools\world_editor\launch_editor.bat`** (or run `tools\world_editor\launch_editor_console.bat` to auto-create the `.venv` environment with `PySide6`, `numpy`, `Pillow`, and `PyOpenGL`).
-* Follow [**Tutorial 1 & Tutorial 2 in `docs/TUTORIALS.md`**](docs/TUTORIALS.md) to sculpt your first jump ramp, flatten invisible barriers, and test it live with **`F5` Play-In-Editor (PIE)**.
 
 ### Building & Packaging a Standalone Windows Release
 
@@ -198,18 +188,6 @@ python tools/package_windows_release.py --verify-only
 # Build dist/EOD-Recomp-Windows-x64/ and dist/EOD-Recomp-Windows-x64.zip:
 python tools/package_windows_release.py --zip
 ```
-
----
-
-## Technical Documentation & Repository Map
-
-The repository includes comprehensive reverse-engineering notes, symbol maps, format specifications, and verification harnesses:
-
-* [**GitHub Wiki Home (`docs/wiki/Home.md`)**](docs/wiki/Home.md) — structured encyclopedic overview of the engine, Plume renderer, file formats, and modding tools.
-* [**Step-by-Step Modding & World Editor Tutorials (`docs/TUTORIALS.md`)**](docs/TUTORIALS.md) — 7 hands-on tutorials with screenshots and shortcut tables.
-* [**Engine Documentation Index (`docs/INDEX.md`)**](docs/INDEX.md) & [**Repository Map (`docs/REPOSITORY_MAP.md`)**](docs/REPOSITORY_MAP.md) — complete guide to all decompiled subsystems and documentation files.
-* [**Native Plume Renderer Specification (`docs/NATIVE_RENDERER.md`)**](docs/NATIVE_RENDERER.md) — VIF mesh decoding, world/sky/water pipelines, per-vertex fog, unthrottled P10 LOD, and `EOD_DIFF` parity verification.
-* [**File Formats & World Specs:**](docs/FORMAT_COVERAGE.md) [`WORLD_FORMAT.md`](docs/WORLD_FORMAT.md) · [`COLLISION_AND_BOUNDARIES.md`](docs/COLLISION_AND_BOUNDARIES.md) · [`ILIN_RACING_LINES.md`](docs/ILIN_RACING_LINES.md) · [`VALT_TABLES.md`](docs/VALT_TABLES.md) · [`SETU_CAR_SETUP.md`](docs/SETU_CAR_SETUP.md) · [`HOST_TEXTURE_REPLACEMENT.md`](docs/HOST_TEXTURE_REPLACEMENT.md) · [`CUSTOM_VEHICLE_PIPELINE.md`](docs/CUSTOM_VEHICLE_PIPELINE.md).
 
 ---
 

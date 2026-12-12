@@ -6,7 +6,7 @@ containing:
   - `eod.exe` (and `eodsetup.exe` if present in `build/`)
   - `Launch EOD World Editor.bat` (1-click root launcher with auto-venv bootstrap or PyInstaller runtime)
   - `tools/world_editor/` + all required `tools/*.py` and `tools/formats/*` modules
-  - `README.md`, `docs/TUTORIALS.md`, `docs/WORLD_EDITOR.md`, companion specs, and `docs/img/` screenshots
+  - `README.md` and `docs/img/` screenshots
   - Strict safety check guaranteeing zero retail disc assets (`DATA/`, `.TRK`, `.CAR`, `.RES`, `.ISO`, `SLUS_209.10`).
 
 Usage:
@@ -98,23 +98,9 @@ REQUIRED_WORLD_EDITOR_FILES: tuple[str, ...] = (
     "world_loader.py",
 )
 
-REQUIRED_DOCS: tuple[str, ...] = (
-    "docs/WORLD_EDITOR.md",
-    "docs/WORLD_EDITOR_ROADMAP.md",
-    "docs/WORLD_EDITOR_ARCHITECTURE.md",
-    "docs/WORLD_EDITOR_FRICTION_AND_UX.md",
-)
+REQUIRED_DOCS: tuple[str, ...] = ()
 
-OPTIONAL_DOCS: tuple[str, ...] = (
-    "docs/TUTORIALS.md",
-    "docs/NATIVE_RENDERER.md",
-    "docs/FORMAT_COVERAGE.md",
-    "docs/WORLD_FORMAT.md",
-    "docs/COLLISION_AND_BOUNDARIES.md",
-    "docs/ILIN_RACING_LINES.md",
-    "docs/HOST_TEXTURE_REPLACEMENT.md",
-    "docs/CUSTOM_VEHICLE_PIPELINE.md",
-)
+OPTIONAL_DOCS: tuple[str, ...] = ()
 
 REQUIRED_CURATED_SCREENSHOTS: tuple[str, ...] = (
     "docs/img/world_editor/world_editor_overview.jpg",
