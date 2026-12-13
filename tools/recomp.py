@@ -287,11 +287,13 @@ INJECT_BEFORE = {
     # Awards eve_info records keep kAwardsEntries entries per event (battle_layout.h).
     0x00200B8C: (0x18400027, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
     0x00200CE0: (0x18400026, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
+    0x00200C2C: (0xDFBF0070, "eod_awards_fix_humans(R[19].uw[0]);", []),
+    0x00200D7C: (0xDFBF0070, "eod_awards_fix_humans(R[19].uw[0]);", []),
     0x00201BB8: (0x3C02003D, "if (R[5].sw[0] > %d) R[5].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
     # DAVMap generic drivers (0x12AEF0): the retail roster holds fewer named drivers than a big grid needs
     # and the best-ranked search (0x12B530) fails forever once every one is used. Clear the used flags
     # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.
-    0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) { eod_davmap_dbg(R[29].uw[0], R[21].uw[0], R[20].sw[0]); if (g_davmap_last == R[20].sw[0]) g_davmap_fallback = 1;"
+    0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) { if (g_davmap_last == R[20].sw[0]) g_davmap_fallback = 1;"
                  " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + 0x19C); int any = 0;"
                  " for (int32_t n = 0; n < R[7].sw[0]; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
                  " if (any) goto L_0012B530; } }", [0x0012B530]),
@@ -388,6 +390,22 @@ WORD_PATCHES[0x00137FD0] = (0x24130013, 0x24130000 | _AIC_LAST)
 # Grid-sized locals: 0x15F7E8 copies each record's driver to sp+0 (room for 20); 0x15ED10 keeps 0xC per car at
 # sp+0x5B0 (room for 20).
 FRAME_GROW[0x0015F7E8] = (0x80, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
+for _va in (0x143100, 0x143140, 0x145654):
+    ABS_SITES[_va] = (None, BATTLE["kAiDriverState"])
+for _va in (0x16913C, 0x16918C, 0x169C40, 0x169E78, 0x16BC3C, 0x16BFD0, 0x16CB1C, 0x16E328, 0x16E380, 0x16E46C,
+            0x16E528, 0x16E570, 0x191A10, 0x191FF0, 0x192358, 0x1923F0, 0x195BAC, 0x195BE8, 0x195C2C, 0x1964A8,
+            0x196718, 0x19697C, 0x196FDC, 0x198788, 0x1987B0, 0x1987E0, 0x198830, 0x19204C, 0x194E58):
+    ABS_SITES[_va] = (None, BATTLE["kDriverObjs"])
+WORD_PATCHES[0x00194F34] = (0x2A220014, 0x2A220000 | BATTLE["kMaxCars"])
+_DL = ((BATTLE["kMaxCars"] - 23) * 4 + 15) & ~15   # 0x194E18 stack driver lists (23 each native)
+FRAME_GROW[0x00194E18] = (0x130, [(0x60, _DL), (0xC0, 2 * _DL)])
+for _va in (0x220C38, 0x220E98, 0x220FE0, 0x221048, 0x2210A0, 0x2210D8):
+    ABS_SITES[_va] = (None, BATTLE["kWheelTable"])
+WORD_PATCHES[0x00220C40] = (0x24060280, 0x24060000 | (BATTLE["kWheelEntries"] * 4))
+WORD_PATCHES[0x002210C8] = (0x2412009F, 0x24120000 | (BATTLE["kWheelEntries"] - 1))
+for _va in (0x227E3C, 0x227F60, 0x228180):
+    ABS_SITES[_va] = (None, BATTLE["kWeaponObjs"])
+WORD_PATCHES[0x00227ECC] = (0x2CC20014, 0x2CC20000 | BATTLE["kWeaponObjSlots"])
 FRAME_GROW[0x0015ED10] = (0x760, [(0x6A0, ((BATTLE["kMaxCars"] - 20) * 0xC + 15) & ~15)])
 IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
                    0x001B469C: (0x8C430050, BATTLE["kMaxCars"] * 4), 0x001B46D0: (0x8E220050, BATTLE["kMaxCars"] * 4),
@@ -422,6 +440,7 @@ IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
                    0x001B07BC: (0x8E6209A4, BATTLE["kRaceRecordCount"]),
                    0x001B1670: (0x8C8209A4, BATTLE["kRaceRecordCount"]),
                    0x001B16AC: (0x8CE209A4, BATTLE["kRaceRecordCount"]),
+                   0x00192054: (0x261E0050, BATTLE["kMaxCars"] * 4),  # 0x191F58 driver objs end ptr
                    0x001B42A4: (0x244C004C, (BATTLE["kContestSlots"] - 1) * 4)}  # order init: end pointer  # driver flag store through sp + i*4
 for _va, _word in _BATTLE_SITES.items():
     WORD_PATCHES[_va] = (_word, (_word & 0xFFFF0000) | _BATTLE_OFFSET[_word & 0xFFFF])
@@ -489,7 +508,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

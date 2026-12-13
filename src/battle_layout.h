@@ -122,7 +122,18 @@ constexpr uint32_t kRaceStandings = 0x000A7400;
 constexpr uint32_t kRacePairs = 0x000A7800;
 // Awards eve_info event records hold 20 entries / finish slots (0x200B10, 0x200C68, 0x201BB8): capped there.
 constexpr uint32_t kAwardsEntries = 20;
-constexpr uint32_t kGuestEnd = 0x000A8000;
+// AI driver state int[20] (native 0x003CD528; 0x145648 set, 0x142D38 walk).
+constexpr uint32_t kAiDriverState = 0x000A8000;
+// Driver/AI controller object per participant (native 0x003CE718, 20 ptrs; walks 0x191F58 end ptr, 0x194E18 slti).
+constexpr uint32_t kDriverObjs = 0x000A8200;
+// wheelmod Wheel* [slot*4 + wheel] (native 0x003D1E10, 160 = 40 slots; 0x2210B8 checks ten at a time).
+constexpr uint32_t kWheelEntries = (kMaxCars * 4 + 9) / 10 * 10;
+constexpr uint32_t kWheelTable = 0x000A8400;
+// Weapon/chicken scene object per car slot (native 0x003D20A8, 20 ptrs; count stays native 0x003D20F8;
+// 0x227E30 clears ten at a time).
+constexpr uint32_t kWeaponObjSlots = (kMaxCars + 9) / 10 * 10;
+constexpr uint32_t kWeaponObjs = 0x000A8C40;
+constexpr uint32_t kGuestEnd = 0x000A9000;
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at
@@ -141,6 +152,9 @@ static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriv
               kContestObjs + (kMaxCars + 1) * 4 <= kRaceRecords &&
               kRaceRecords + kRaceRecordCount + 4 <= kCarObjList &&
               kCarObjList + kMaxCars * 4 <= kRaceStandings &&
-              kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kGuestEnd);
+              kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kAiDriverState &&
+              kAiDriverState + kMaxCars * 4 <= kDriverObjs && kDriverObjs + kMaxCars * 4 <= kWheelTable &&
+              kWheelTable + kWheelEntries * 4 <= kWeaponObjs && kWeaponObjs + kWeaponObjSlots * 4 <= kGuestEnd &&
+              kMaxCars % 2 == 0);
 static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout
