@@ -7,6 +7,7 @@
 #include "funcs.h"
 #include "session_start.h"
 #include "battle_layout.h"
+#include "match_rules.h"
 #include "netplay_hooks.h"
 
 #include <array>
@@ -47,7 +48,7 @@ extern "C" void f_002D58E8(void) {
 }
 
 // EOD_BATTLE_END_AFTER=<updates>: after that many Battle updates (0x167D58, once per frame) the second participant
-// is given the winning score (a lead of 5, which 0x167D58 turns into the finished state), so a headless run
+// is given the winning score (a lead of match_rules::kill_target(), which 0x167D58 turns into the finished state), so a headless run
 // reaches the end-of-event path without playing a match. Developer only.
 #include "decomp_battle_ai.h"
 
@@ -56,7 +57,7 @@ extern "C" void f_00167D58(void) {
     static const char *text = std::getenv("EOD_BATTLE_END_AFTER");
     if (text && *text && ee_r32(arg_u32(0) + 4) == 1 && ++updates == std::atol(text)) {
         const uint32_t master = arg_u32(0);
-        ee_w32(master + 0x460 + 0x50 * 1, ee_r32(master + 0x468 + 0x50 * 1) + 5);
+        ee_w32(master + 0x460 + 0x50 * 1, ee_r32(master + 0x468 + 0x50 * 1) + match_rules::kill_target());
         std::fprintf(stderr, "[BATTLE_END] gave participant 1 a winning lead after %ld updates\n", updates);
     }
     const uint32_t master = arg_u32(0);
@@ -72,10 +73,10 @@ extern "C" void f_00167D58(void) {
         if (netplay::slot_in(eligible, slot)) continue;
         const uint32_t record = master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride;
         const uint32_t kills = ee_r32(record + 0x0C), penalties = ee_r32(record + 0x14);
-        if (static_cast<int32_t>(kills - penalties) < 5) continue;
+        if (static_cast<int32_t>(kills - penalties) < match_rules::kill_target()) continue;
         saved_kills[slot] = kills;
         masked[slot] = true;
-        ee_w32(record + 0x0C, penalties + 4);
+        ee_w32(record + 0x0C, penalties + match_rules::kill_target() - 1);
     }
     eod_battle_00167D58();
     for (uint32_t slot = 0; slot < saved_kills.size(); ++slot) {

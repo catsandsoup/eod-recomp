@@ -291,6 +291,7 @@
 0014B1F0 wrap     # SoccerMaster::SoccerMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001645B0 wrap     # CaptureMaster::CaptureMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001597E8 wrap     # WrangleMaster::WrangleMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00164E60 wrap     # CaptureMaster::update, host time limit / flags to win (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00166F48 wrap     # BattleMaster::participantKilled (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001675C0 wrap     # BattleMaster::respawn (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 
@@ -413,3 +414,4 @@
 002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
 0016C7C8 wrap     # TEMP probe
 001699B0 wrap     # TEMP probe
+00117CF0 wrap     # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots

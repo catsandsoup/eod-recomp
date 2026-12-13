@@ -19,6 +19,7 @@
 // menu is answered with its Career result (15), the Career driver (0x112298) runs natively, its tutorial
 // notes are dismissed and its hub answers Drive Around; then src/career_warp.cpp teleports once the
 // free-roam Home Driver is running. See docs/CAREER_WARP.md.
+#include "match_rules.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -35,6 +36,7 @@ struct SessionRequest {
     int humans = 1;                // 1..4: head-to-head split screen when > 1 (GameDoHeadToHead)
     int ai = -1;                   // Battle/Action AI count override (0..15), or -1 for native default
     int laps = -1;                 // 1..50: race lap override, or -1 for native rules
+    match_rules::Rules rules{};    // kills= / time= / flags=: match end rules (0 = game default)
     std::string place;             // career: free-roam place (career_place_index); default home
     int eve = -1;                  // career: run this Career Eve (index) as soon as free roam starts
     // Per-seat split-screen overrides (seats 0..3):
@@ -58,6 +60,7 @@ struct PendingOfflineMatch {
     int humans = 1;                 // 1..4
     int ai_bots = -1;               // -1 = native default, 0..15 = explicit count
     int laps = -1;                  // -1 = native default, 1..50
+    match_rules::Rules rules{};     // host-chosen match end rules (0 = game default)
     std::array<uint32_t, 4> seat_vehicles{};
     std::array<int, 4> seat_paints{};
     std::array<std::string, 4> seat_cars{};

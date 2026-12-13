@@ -3,6 +3,7 @@
 // tests) need no link dependency on the netplay session. netplay_session.cpp fills it in.
 #include <cstdint>
 #include "netplay_slot_mask.h"
+#include "match_rules.h"
 #include <string>
 namespace netplay_hooks {
 enum RaceRule { Turbo = 1, Chickens = 2, Invincible = 4, Durability = 8, ManualRecovery = 16 };
@@ -41,7 +42,7 @@ inline uint32_t online_cheats(uint32_t native, bool battle, bool turbo, bool chi
     if (battle && (native & 0x08u)) native |= 0x01u;
     return native;
 }
-struct StartInfo { std::string event, track; uint32_t event_id = 0, seed = 0, car = 0; bool host = false; };   // track/car set: direct start
+struct StartInfo { std::string event, track; uint32_t event_id = 0, seed = 0, car = 0; bool host = false; match_rules::Rules rules{}; };   // track/car set: direct start
 inline bool title_screen = false;
 inline bool main_selection_active = false;
 inline void (*menu_enter)() = nullptr;                        // the native main menu loop starts / ends

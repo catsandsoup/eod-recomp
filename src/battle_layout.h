@@ -140,6 +140,11 @@ constexpr uint32_t kStreamReqCap = 1024;
 constexpr uint32_t kStreamReqStride = 0x40 + kStreamReqCap * 0x10;
 constexpr uint32_t kStreamReqs = 0x000A9000;
 constexpr uint32_t kGuestEnd = kStreamReqs + 2 * kStreamReqStride;
+// Ghost race per-slot ghost index (native int[20] at 0x00437DD4 in the ghost block 0x00437DA8, followed by
+// its count +124): slots >= kGhostNative live here, indexed by grid slot (src/decomp_ghost_race.cpp).
+constexpr uint32_t kGhostNative = 20;
+constexpr uint32_t kGhostSlots = 0x000B2000;
+static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= 0x000FE000);
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at

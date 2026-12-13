@@ -2,6 +2,7 @@
 #include "disc_import.h"
 #include "../platform/platform.h"
 #include "../../src/battle_layout.h"
+#include "../../src/match_rules.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -146,6 +147,7 @@ struct TransitionRequest {
     int humans = 1;
     int ai_bots = -1;
     int laps = -1;
+    match_rules::Rules rules{};  // host-chosen kills / time limit / flags (0 = game default)
     std::array<uint32_t, 4> seat_vehicles{};
     std::array<int, 4> seat_paints{};
     std::array<std::string, 4> seat_cars{};

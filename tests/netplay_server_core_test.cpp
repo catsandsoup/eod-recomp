@@ -262,7 +262,7 @@ void test_headless_wire_and_relay_smoke() {
 // Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
 void test_wide_grid_wire() {
     using namespace netplay;
-    static_assert(kProtocol == 16 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(kProtocol == 17 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
     static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
     for (int n : {17, 32, 64, kMaxPlayers}) {
         // K_START participant mask: every guest slot survives, nothing else is set.
@@ -317,9 +317,38 @@ void test_wide_grid_wire() {
     }
 }
 
+// Host match rules (lobby option + K_START trailer): wire round-trip, clamping and GAME DEFAULT wrap.
+void test_match_rules_wire() {
+    using namespace netplay;
+    match_rules::Rules in;
+    in.kills = 999; in.time_limit_s = 600; in.flags = 12; in.laps = 7;
+    Writer w;
+    put_rules(w, in);
+    Reader r(w.b.data(), w.b.size());
+    require(get_rules(r) == in && r.p == r.e, "match rules round-trip");
+    Reader short_r(w.b.data(), 3);
+    require(get_rules(short_r) == match_rules::Rules{}, "truncated match rules fall back to game defaults");
+    match_rules::Rules wild;
+    wild.kills = 5000; wild.time_limit_s = 5; wild.flags = -3; wild.laps = 80;
+    const match_rules::Rules c = match_rules::clamp(wild);
+    require(c.kills == match_rules::kMaxKills && c.time_limit_s == match_rules::kMinTime && c.flags == 0 &&
+            c.laps == match_rules::kMaxLaps, "match rules clamp");
+    require(match_rules::step_kills(0, +1) == 1 && match_rules::step_kills(1, -1) == 0 &&
+            match_rules::step_kills(0, -1) == match_rules::kMaxKills && match_rules::step_kills(match_rules::kMaxKills, +1) == 0,
+            "kills step wraps through GAME DEFAULT");
+    require(match_rules::step_kills(20, +1) == 25 && match_rules::step_kills(25, -1) == 20, "kills coarse steps are symmetric");
+    match_rules::set_active({});
+    require(match_rules::kill_target() == match_rules::kNativeKills, "default kill target is the native 5");
+    match_rules::Rules k; k.kills = 40;
+    match_rules::set_active(k);
+    require(match_rules::kill_target() == 40, "host kill target applies");
+    match_rules::set_active({});
+}
+
 } // namespace
 
 int main() {
+    test_match_rules_wire();
     test_wide_grid_wire();
     test_lobby_capacity_invariants();
     test_bot_count_and_grid_size_invariants();

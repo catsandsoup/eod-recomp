@@ -18,6 +18,7 @@
 #include "netplay_hooks.h"
 #include "netplay_impact_fixture.h"
 #include "decomp_hud_audio_cam.h"
+#include "match_rules.h"
 
 #include "core/config.h"
 #include "core/cpu.h"
@@ -579,6 +580,7 @@ void start() {
         if (P.req.car.empty()) P.req.car = "Algar";
     }
     P.requested = true;
+    match_rules::set_active(P.req.rules);
     if (P.req.mode == "career") {
         P.career = true;
         std::fprintf(stderr, "[SESSION] career start (the Career on the memory card, or a new one), then %s%s\n",
@@ -617,7 +619,7 @@ void start() {
     // so hub-only paths (car/track/Eve unwind, f_00120FB8) run without driving the hub UI.
     if (const char *hub = std::getenv("EOD_DIRECT_HUB"); hub && *hub == '1') {
         PendingOfflineMatch m;
-        m.track = P.req.track; m.event = event; m.humans = P.req.humans; m.ai_bots = P.req.ai; m.laps = P.req.laps;
+        m.track = P.req.track; m.event = event; m.humans = P.req.humans; m.ai_bots = P.req.ai; m.laps = P.req.laps; m.rules = P.req.rules;
         session_set_pending_offline(m);
     }
     // MenuDoRace's "single" branch (0x2C0E4C-0x2C0E74), minus the menu: bit 0 of the global
@@ -646,6 +648,9 @@ void start() {
 void arm_net(const netplay_hooks::StartInfo &info) {
     P = Plan{};
     P.net = true;
+    P.req.rules = info.rules;
+    if (info.rules.laps > 0) P.req.laps = info.rules.laps;
+    match_rules::set_active(info.rules);
     P.req.event = info.event;
     if (info.event == session_catalog::kHumanBattle) {
         for (const auto &track : session_catalog::tracks())
@@ -681,6 +686,8 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     P.req.humans = std::clamp(m.humans, 1, 4);
     P.req.ai = m.ai_bots;
     P.req.laps = m.laps;
+    P.req.rules = m.rules;
+    match_rules::set_active(m.rules);
     P.req.seat_vehicles = m.seat_vehicles;
     P.req.seat_paints = m.seat_paints;
     P.req.seat_cars = m.seat_cars;
@@ -866,7 +873,7 @@ void session_set_pending_offline(const PendingOfflineMatch &m) {
 
 const PendingOfflineMatch &session_pending_offline() { return g_pending_offline; }
 
-void session_clear_pending_offline() { g_pending_offline = PendingOfflineMatch{}; }
+void session_clear_pending_offline() { g_pending_offline = PendingOfflineMatch{}; match_rules::set_active({}); }
 
 void session_set_online_transition_handler(void (*fn)(const SessionTransition &)) {
     g_online_transition_handler = fn;
@@ -1485,7 +1492,10 @@ extern "C" void f_00120650(void) {
         }
     }
     if (laps < 0 || ee_r32(session + kSessionContest) != selected_contest) return;
-    if (!(ee_r32(session + kSessionEventType) & kLapRaceFlag)) {
+    // Gauntlet (type 20) and Detention (type 35) also run on the lap count (0x48501C: Hearse / bus laps).
+    const uint32_t event_code = ee_r32(session + kSessionEventType);
+    const uint32_t event_type = event_code & 0xFFu;
+    if (!(event_code & kLapRaceFlag) && event_type != 20u && event_type != 35u) {
         log("laps= ignored for contest %u (no lap race)", selected_contest);
         return;
     }

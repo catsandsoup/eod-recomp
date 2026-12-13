@@ -10,6 +10,7 @@
 
 #include "../app/game_frontend.h"
 #include "../../src/battle_layout.h"
+#include "../../src/match_rules.h"
 #include "../platform/keyboard_input.h"
 #include "../../src/catalog_cache.h"
 #include "../../src/detail_fov_policy.h"
@@ -551,6 +552,7 @@ void Menu::launch_offline_match(bool split) {
     cmd.transition.humans = split ? std::clamp(split_players_, 2, 4) : 1;
     cmd.transition.ai_bots = offline_ai_bots_;
     cmd.transition.laps = offline_laps_;
+    cmd.transition.rules = offline_rules_;
     for (int i = 0; i < 4; ++i) {
         cmd.transition.seat_cars[i] = split_seats_[i].car_model;
         cmd.transition.seat_paints[i] = split_seats_[i].paint;
@@ -1296,8 +1298,14 @@ void Menu::rows_play(std::vector<Row> &r) {
         r.push_back(action("open_car_browser", "BROWSE CARS", upper(split_seats_[0].car_model),
                            "Browse all vanilla and modded cars sorted by class."));
     }
-    r.push_back(choice("play_laps", "LAPS", std::to_string(offline_laps_) + " LAPS", "NEXT MATCH",
-                       "Lap count override for lap-based races (1-50)."));
+    r.push_back(choice("play_laps", "LAPS", offline_laps_ < 1 ? std::string("GAME DEFAULT") : std::to_string(offline_laps_) + " LAPS",
+                       "NEXT MATCH", "Races, Gauntlet and Detention: number of laps (1-50)."));
+    r.push_back(choice("play_kills", "KILLS TO WIN", match_rules::kills_label(offline_rules_.kills), "NEXT MATCH",
+                       "Battle: net kills a driver needs to win (1-999)."));
+    r.push_back(choice("play_time", "TIME LIMIT", match_rules::time_label(offline_rules_.time_limit_s), "NEXT MATCH",
+                       "Soccer, Capture the Flag and Wrangling: match length."));
+    r.push_back(choice("play_flags", "FLAGS TO WIN", match_rules::flags_label(offline_rules_.flags), "NEXT MATCH",
+                       "Capture the Flag: captures a driver needs to win."));
     const std::string ai_str = offline_ai_bots_ < 0 ? "FILL (AUTO)"
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
@@ -1912,8 +1920,16 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         split_seats_[0].paint = (split_seats_[0].paint + (dir >= 0 ? 1 : 5)) % 6;
         fx.sound = Sound::Move;
         return;
+    } else if (id == "play_kills" || id == "play_time" || id == "play_flags") {
+        if (id == "play_kills") offline_rules_.kills = match_rules::step_kills(offline_rules_.kills, dir);
+        else if (id == "play_time") offline_rules_.time_limit_s = match_rules::step_time(offline_rules_.time_limit_s, dir);
+        else offline_rules_.flags = match_rules::step_flags(offline_rules_.flags, dir);
+        fx.sound = Sound::Move;
+        return;
     } else if (id == "play_laps") {
-        offline_laps_ = std::clamp(offline_laps_ + dir, 1, 50);
+        // GAME DEFAULT (-1) sits below 1 and wraps with 50.
+        offline_laps_ = offline_laps_ < 1 ? (dir >= 0 ? 1 : 50) : offline_laps_ + (dir >= 0 ? 1 : -1);
+        if (offline_laps_ < 1 || offline_laps_ > 50) offline_laps_ = -1;
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_ai") {

@@ -8,7 +8,6 @@
 // stack frames, callee return addresses ($ra), and $v0/$a* exit state so EOD_DIFF
 // achieves 0 mismatches against the recompiled originals.
 
-#include <cstdio>
 #include "battle_layout.h"
 #include "decomp_session_eve.h"
 
@@ -501,7 +500,6 @@ void decomp_00114860(void) {
     sd(sp + 64u, reg64(16));
 
     const uint32_t contest = reg(4);
-    std::fprintf(stderr, "[wddbg] 114860 contest=%x sp=%x\n", contest, sp);  // TEMP
     const uint32_t contest_info = contest + 0x2Cu;
     sw(sp + 48u, contest_info);
     set(4, static_cast<int32_t>(contest));
@@ -565,7 +563,6 @@ void decomp_00114860(void) {
     }
 
     set(4, static_cast<int32_t>(contest));
-    std::fprintf(stderr, "[wddbg] 114860 -> 20E7B0 a0=%x\n", reg(4));  // TEMP
     call(f_0020E7B0, 0x00114A58u);
     call(f_0011F9C0, 0x00114A60u);
 

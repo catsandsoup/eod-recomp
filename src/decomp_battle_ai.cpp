@@ -45,9 +45,11 @@
 #include "decomp_battle_ai.h"
 
 #include "battle_layout.h"
+#include "match_rules.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
 #include "ee.h"
+#include <cstdio>
 
 #include <cstdint>
 
@@ -157,7 +159,7 @@ constexpr uint32_t kRespawnScoreComparAddr  = 0x00167B98u;  // qsort comparator 
 constexpr uint32_t kValKeyPtAddr            = 0x003F7690u;  // "pt"
 constexpr uint32_t kValKeyDirAddr           = 0x003F7698u;  // "dir"
 constexpr uint32_t kPanicTooFewSpawnsAddr   = 0x003F76C0u;  // panic format string (< 4 spawns)
-constexpr int32_t  kBattleWinLead           = 5;            // kills - penalties >= 5 wins match
+// Native win rule: kills - penalties >= 5 (match_rules::kNativeKills); the host may change it.
 
 // Car / AICar offsets
 constexpr uint32_t kCarPosForSpawnDistOff   = 0x58u;    // Vec3 position read by BattleLookupRespawnPose
@@ -402,7 +404,10 @@ void decomp_00167D58(void) {
         const int32_t penalties = lw(rec_base + kPartPenaltiesOff);
         const int32_t net_score =
             static_cast<int32_t>(static_cast<uint32_t>(kills) - static_cast<uint32_t>(penalties));
-        if (net_score >= kBattleWinLead) {
+        if (net_score >= match_rules::kill_target()) {
+            if (lw(master + kMasterStateOff) != 2)
+                std::fprintf(stderr, "[battle] participant %d reached %d net kills (target %d): match finished\n", i, net_score,
+                    match_rules::kill_target());
             sw(master + kMasterStateOff, 2u);
         }
 

@@ -17,7 +17,6 @@ static_assert(EOD_SETUP_SPAN == battle_layout::kSetupEnd - battle_layout::kSetup
 
 extern "C" {
 int32_t g_davmap_fallback = 0, g_davmap_last = -1;
-uint32_t g_r17e;  // TEMP
 uint32_t g_setup_live_n = 0;
 uint32_t g_setup_live[EOD_SETUP_MAX_LIVE];
 

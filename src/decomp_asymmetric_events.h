@@ -135,6 +135,7 @@ void f_0013F780(void);  // KillDerbyMaster::KillDerbyMaster
 void f_0014B1F0(void);  // SoccerMaster::SoccerMaster
 void f_001645B0(void);  // CaptureMaster::CaptureMaster
 void f_001597E8(void);  // WrangleMaster::WrangleMaster
+void f_00164E60(void);  // CaptureMaster::update (match clock / flags to win)
 void f_00166F48(void);  // BattleMaster::participantKilled
 void f_001675C0(void);  // BattleMaster::respawn
 

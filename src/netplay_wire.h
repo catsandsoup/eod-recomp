@@ -9,9 +9,10 @@
 #include "netplay_car.h"
 #include "netplay_event_completion.h"
 #include "netplay_slot_mask.h"
+#include "match_rules.h"
 namespace netplay {
 // 16: player/slot cap 16 -> battle_layout::kMaxCars, slot masks u16 -> SlotMask (netplay_slot_mask.h).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 16;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 17;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 enum Kind : uint8_t {
     K_JOIN = 1, K_WELCOME, K_REFUSE, K_HEARTBEAT, K_LOBBY, K_START, K_TRACK, K_ROSTER, K_GO, K_END, K_LEAVE,
@@ -56,6 +57,15 @@ struct Reader {
     float i16(float scale) { return (float)(int16_t)u16() / scale; }
     std::string str() { size_t n = u8(); if (size_t(e - p) < n) { ok = false; return {}; } std::string s((const char *)p, n); p += n; return s; }
 };
+// Match end rules (lobby trailer and K_START trailer): kills u16, time limit seconds u16, flags u8, laps u8.
+inline void put_rules(Writer &w, const match_rules::Rules &r) {
+    w.u16(static_cast<uint32_t>(r.kills)); w.u16(static_cast<uint32_t>(r.time_limit_s)); w.u8(static_cast<uint32_t>(r.flags)); w.u8(static_cast<uint32_t>(r.laps));
+}
+inline match_rules::Rules get_rules(Reader &r) {
+    match_rules::Rules out;
+    out.kills = static_cast<int>(r.u16()); out.time_limit_s = static_cast<int>(r.u16()); out.flags = static_cast<int>(r.u8()); out.laps = static_cast<int>(r.u8());
+    return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
+}
 inline void put_event_results(Writer &w, const std::vector<EventResultRow> &rows) {
     w.u8(rows.size());
     for (const auto &row : rows) {

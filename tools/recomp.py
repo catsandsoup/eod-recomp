@@ -335,19 +335,6 @@ INJECT_BEFORE[0x0012ADB0] = (0x26B50001, "{ static int32_t picked_at_clear = -1;
                              " if (n > 0 && R[21].sw[0] >= 20 * n && R[20].sw[0] != picked_at_clear) {"
                              " picked_at_clear = R[20].sw[0]; for (int32_t i = 0; i < n; ++i) MEM_SW(R[19].uw[0] + 4u * i, 0);"
                              " R[21].sd[0] = 0; } }", [])
-INJECT_BEFORE[0x00118574] = (0x28620002, "{ static int dbgg; if (R[3].sw[0] > 1 && dbgg++ < 2) { const int32_t n = MEM_LW(eod_setup_fix(R[17].uw[0] + 2444)); __builtin_printf(\"[ghostdbg] wd=%x live=%u top=%x n=%d recs=%x:\", R[17].uw[0], g_setup_live_n, g_setup_live_n ? g_setup_live[g_setup_live_n-1] : 0, n, R[16].uw[0]); for (int32_t i = 0; i < n; ++i) __builtin_printf(\" %x\", MEM_LW(R[16].uw[0] + 0x78u * i)); __builtin_printf(\"\\n\"); } }", [])  # TEMP
-# TEMP r17 probe
-INJECT_BEFORE[0x117600] = (0x3c02003c, "g_r17e = MEM_LW(R[29].uw[0] + 144);", [])
-INJECT_BEFORE[0x11761c] = (0x34500100, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11761c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x11762c] = (0x3c030005, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11762c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x117664] = (0x14400008, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117664 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x11769c] = (0x3c05003f, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11769c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x1176b0] = (0xc04f81c, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1176b0 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x1176b8] = (0x40902d, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1176b8 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x117724] = (0x200202d, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117724 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x117738] = (0x26837da8, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117738 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x1177ec] = (0x26647db8, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1177ec %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
-INJECT_BEFORE[0x11781c] = (0xdfbf00e0, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11781c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
 _dav = INJECT_BEFORE[0x0012B594]
 INJECT_BEFORE[0x0012B594] = (_dav[0], _dav[1].replace("0x19C)", "%s)" % hex(0x19C + 2 * _FW)), _dav[2])
 # The Eve's DAVMap global (native 0x439578, 0xF8 bytes) lives at kDavmapGlobal in the grown layout.

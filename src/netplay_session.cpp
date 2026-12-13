@@ -49,6 +49,7 @@
 #include <sstream>
 
 #include "decomp_battle_ai.h"
+#include "match_rules.h"
 extern "C" void f_001671E8_orig(void); // BattleMaster::requestRespawn
 extern "C" void f_001675C0(void);      // BattleMaster::respawn
 extern "C" void f_00166F48(void); // BattleMaster::participantKilled(victim, attacker)
@@ -222,7 +223,7 @@ bool read_battle_standings(size_t count, const SlotMask &eligible, BattleStandin
     if (!master || (master & 3u) || master > EE_RAM_SIZE - battle_layout::kMasterSize ||
         ee_r32(master) != battle_layout::kMasterVtable || ee_r32(master + 4) != 2 ||
         !count || count > battle_layout::kCapacity || ee_r32(master + battle_layout::kCount) != count) return false;
-    // 0x167D58 enters phase 2 at five net kills, then 0x167658 orders all
+    // 0x167D58 enters phase 2 at match_rules::kill_target() net kills, then 0x167658 orders all
     // slots by net points, kills, and deaths. Keep its native tie ordering.
     SlotMask seen;
     uint8_t rank = 0;
@@ -234,7 +235,7 @@ bool read_battle_standings(size_t count, const SlotMask &eligible, BattleStandin
         const uint32_t record = master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride;
         standings.points[slot] = static_cast<int32_t>(ee_r32(record + 0x0C) - ee_r32(record + 0x14));
         standings.place[slot] = ++rank;
-        if (rank == 1 && standings.points[slot] < 5) return false;
+        if (rank == 1 && standings.points[slot] < match_rules::kill_target()) return false;
     }
     return rank > 0;
 }
@@ -402,6 +403,9 @@ struct Session::Impl {
     uint64_t next_peer_identity = 0;
     int ai_count = 0;       // 0 = OFF (humans only), 1..kMaxExplicitAiBots = explicit AI bots, kAiFillToMax = FILL TO MAX
     int lobby_ai_count = 0; // replicated host ai_count for guests
+    match_rules::Rules match{};       // host's match end rules (lobby options kills / time_limit / flags)
+    match_rules::Rules lobby_match{}; // replicated host rules for guests
+    match_rules::Rules event_match{}; // the running event's rules (host pick at START)
     // lobby picks: the host owns TRACK and MODE (event), every player owns CAR and PAINT
     std::string track_name, event_pick, lobby_track;
     std::string my_model; int my_paint = 0;
@@ -1373,6 +1377,10 @@ struct Session::Impl {
             rules ^= names::toggle_bit(mode_name());
             return;
         }
+        if (what == "kills" && role == Role::Host) { match.kills = match_rules::step_kills(match.kills, dir); return; }
+        if (what == "time_limit" && role == Role::Host) { match.time_limit_s = match_rules::step_time(match.time_limit_s, dir); return; }
+        if (what == "laps" && role == Role::Host) { match.laps = match_rules::step_laps(match.laps, dir); return; }
+        if (what == "flags" && role == Role::Host) { match.flags = match_rules::step_flags(match.flags, dir); return; }
         if (what == "ai_bots" && role == Role::Host && !human_battle()) {
             ai_count = (ai_count + (dir >= 0 ? 1 : LobbyInvariants::kAiFillToMax)) % (LobbyInvariants::kAiFillToMax + 1);
             return;
@@ -1460,6 +1468,7 @@ struct Session::Impl {
         for (uint8_t q : tuning) w.u8(q);
         w.str(maps.offer.hash, 64); w.u32(maps.offer.size); w.str(maps.offer.title, 160);
         w.u8(gametype_preset);
+        put_rules(w, match);
     }
     template <typename Predicate> bool all_peers(Predicate pred) const { for (auto &kv : peers) if (kv.second.alive && !pred(kv.second)) return false; return true; }
     void release_driver(Peer &peer) {
@@ -1620,6 +1629,11 @@ game_frontend::Snapshot Session::snapshot() const {
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.capacity()),s.phase == S::Phase::Lobby && !d.human_battle(),"Includes the host. Race capacity depends on the event."});
+            const bool lobby = s.phase == S::Phase::Lobby;
+            s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.match.kills),lobby,"Battle: net kills a driver needs to win (1-" + std::to_string(match_rules::kMaxKills) + ")."});
+            s.options.push_back({"laps","LAPS",match_rules::laps_label(d.match.laps),lobby,"Races, Gauntlet and Detention: number of laps."});
+            s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.match.time_limit_s),lobby,"Soccer, Capture the Flag and Wrangling: match length."});
+            s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.match.flags),lobby,"Capture the Flag: captures a driver needs to win."});
             s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
@@ -1642,6 +1656,10 @@ game_frontend::Snapshot Session::snapshot() const {
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.lobby_capacity),false,"Host only."});
+            s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.lobby_match.kills),false,"Host only."});
+            s.options.push_back({"laps","LAPS",match_rules::laps_label(d.lobby_match.laps),false,"Host only."});
+            s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.lobby_match.time_limit_s),false,"Host only."});
+            s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.lobby_match.flags),false,"Host only."});
             s.options.push_back({"ai_bots","AI BOTS",ai_label(d.lobby_ai_count),false,"Host only."});
             s.options.push_back({"track", "TRACK", d.lobby_track, false, "Host only."});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), false,
@@ -2096,6 +2114,7 @@ void Session::submit(game_frontend::Command c) {
         d.mutator_round_acks.clear();
         d.last_mutator_round_send = 0;
         d.last_mutator_trigger_send = 0;
+        d.event_match = d.match;
         d.event_name = d.mode_name(); d.pending_start = true; d.have_track = false; d.have_roster = false; d.go = false; d.grid_event = d.applied_grid_event = 0; d.initial_grid.clear(); d.grid_acks.clear(); d.car_done = false; d.loaded_sent = false;
         for (auto &kv : d.peers) { Peer &p = kv.second; p.got_start = p.got_track = p.got_roster = p.got_go = p.car_done = false; p.seen_event = 0; p.phase = P_LOBBY; }
         d.status = "Starting event";
@@ -2225,6 +2244,7 @@ void Session::submit(game_frontend::Command c) {
         tr.offline.humans = c.transition.humans;
         tr.offline.ai_bots = c.transition.ai_bots;
         tr.offline.laps = c.transition.laps;
+        tr.offline.rules = c.transition.rules;
         tr.offline.seat_vehicles = c.transition.seat_vehicles;
         tr.offline.seat_paints = c.transition.seat_paints;
         tr.offline.seat_cars = c.transition.seat_cars;
@@ -2835,9 +2855,11 @@ void Session::poll() {
                 uint8_t tune[netplay_hooks::TuneCount]; for (uint8_t &q : tune) q = (uint8_t)r.u8();
                 maps::Offer remote;
                 uint8_t remote_preset = mutator::PRESET_STANDARD;
+                match_rules::Rules remote_rules{};
                 if (r.p != r.e) {
                     remote.hash = r.str(); remote.size = r.u32(); remote.title = r.str();
                     if (r.p != r.e) remote_preset = static_cast<uint8_t>(r.u8());
+                    if (r.p != r.e) remote_rules = get_rules(r);
                 }
                 if (!r.ok || r.p != r.e || !remote.valid() || remote_preset >= mutator::preset_count() || capacity < count || capacity > kMaxPlayers) continue;
                 if (d.lobby_received && static_cast<int32_t>(stamp - d.last_host_ts) < 0) continue;
@@ -2877,6 +2899,7 @@ void Session::poll() {
                 d.lobby_track = std::move(track);
                 d.lobby_gametype_preset = remote_preset;
                 d.lobby_ai_count = static_cast<int>(remote_ai);
+                d.lobby_match = remote_rules;
                 if (!in_event_ && !d.pending_start) {
                     d.rules = rules;
                     for (int i = 0; i < netplay_hooks::TuneCount; ++i)
@@ -2980,6 +3003,7 @@ void Session::poll() {
                 const auto event_map = r.p == r.e ? std::string() : r.str();
                 const uint32_t has_mutator_byte = r.p == r.e ? 0u : r.u8();
                 const uint32_t start_ai_byte = r.p == r.e ? LobbyInvariants::kStartAiLegacyFallback : r.u8();
+                const match_rules::Rules start_rules = r.p == r.e ? match_rules::Rules{} : get_rules(r);
                 if (participants_ok && r.ok && r.p == r.e && has_mutator_byte <= 1u && valid_start_ai_byte(start_ai_byte) && event_map == d.maps.verified && event_map == d.maps.offer.hash && id > d.event_id && slot_in(participants, d.my_id)) {
                     if (!event_map.empty()) {
                         const auto map = eod::vfs::active_map();
@@ -2999,6 +3023,7 @@ void Session::poll() {
                         start_ai_byte, d.event_name == session_catalog::kHumanBattle,
                         d.lobby_ai_count, d.lobby_capacity, participants);
                     d.event_has_mutator = (has_mutator_byte != 0);
+                    d.event_match = start_rules;
                     d.mutator_applied_event = 0;
                     if (!d.event_has_mutator) mutator::engine().clear_config();
                     d.have_track = false; d.have_roster = false; d.go = false; d.grid_event = d.applied_grid_event = 0; d.initial_grid.clear(); d.grid_acks.clear(); d.car_done = false; d.loaded_sent = false; d.my_phase = P_LOBBY;
@@ -3272,7 +3297,7 @@ void Session::poll() {
             for (auto &kv : d.peers) {
                 Peer &p = kv.second; if (!p.alive || p.waiting_event == d.event_id) continue;
                 if (!p.got_start || p.seen_event != d.event_id) {
-                    Writer w; w.u32(d.event_id); w.str(d.event_name, 40); w.u32(d.start_info.seed); w.str(d.start_info.track, 40); w.u8(d.rules); for (uint8_t q : d.tuning) w.u8(q); put_slot_mask(w, d.event_guest_mask); w.str(d.maps.offer.hash, 64); w.u8(d.event_has_mutator ? 1u : 0u); w.u8(d.event_ai_count < 0 ? 0xFFu : static_cast<uint32_t>(d.event_ai_count)); d.send_to(p.addr, K_START, 0, w);
+                    Writer w; w.u32(d.event_id); w.str(d.event_name, 40); w.u32(d.start_info.seed); w.str(d.start_info.track, 40); w.u8(d.rules); for (uint8_t q : d.tuning) w.u8(q); put_slot_mask(w, d.event_guest_mask); w.str(d.maps.offer.hash, 64); w.u8(d.event_has_mutator ? 1u : 0u); w.u8(d.event_ai_count < 0 ? 0xFFu : static_cast<uint32_t>(d.event_ai_count)); put_rules(w, d.event_match); d.send_to(p.addr, K_START, 0, w);
                 }
                 if (d.event_has_mutator && d.mutator_acks[p.id] != d.event_id) {
                     Writer mw; mw.u32(d.event_id); mutator::put_mutator_config(mw, mutator::engine().config());
@@ -3568,6 +3593,7 @@ bool Session::take_start(StartInfo &out) {
     if (!d.pending_start || d.role == Impl::Role::None) return false;
     d.pending_start = false;
     out = d.start_info;
+    out.rules = d.event_match;
     in_event_ = true;
     d.completion_mode = EventCompletionMode::Native;
     d.completion.reset(d.completion_mode, 0);

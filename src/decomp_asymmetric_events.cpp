@@ -17,6 +17,7 @@
 #include "decomp_asymmetric_events.h"
 
 #include "core/diff_harness.h"
+#include "match_rules.h"
 #include "core/memory.h"
 #include "ee.h"
 
@@ -30,6 +31,7 @@ void f_0013F780_orig(void);
 void f_0014B1F0_orig(void);
 void f_001645B0_orig(void);
 void f_001597E8_orig(void);
+void f_00164E60_orig(void);
 void f_00166F48_orig(void);
 void f_001675C0_orig(void);
 
@@ -73,6 +75,9 @@ void f_00201368(void);  // HudNotifyBattleKill(victim, attacker, event_type)
 void f_001673B8(void);  // BattleLookupRespawnPose(master, slot) -> pose_ptr
 void f_00189F50(void);  // CarResetForRespawn(car)
 void f_00201848(void);  // HudNotifyBattleRespawn(slot)
+void f_001657D0(void);  // CaptureUpdateFlags(master)
+void f_00165B80(void);  // CaptureFinishResults(master)
+void f_002018E0(void);  // RaceSetParticipantResult(index, participant)
 }
 
 namespace {
@@ -1059,6 +1064,57 @@ void decomp_001597E8(void) {
 }
 
 // ----------------------------------------------------------------------------
+// 0x00164E60  CaptureMaster::update(master): CTF / Downtown match clock and win check.
+// Tail block at master+0x8000: +0x28 state (1 playing, 2 finished), +0x2C participant table (12-byte rows:
+// +0 participant, +4 flags captured, +8 cooldown ticks), +0x30 row count, +0x3C start time, +0x40 elapsed,
+// +0x44 final time. Native rule: finished after 240 s or when a driver holds 4 flags; the host may change
+// both (match_rules::active()).
+// ----------------------------------------------------------------------------
+void decomp_00164E60(void) {
+    Frame frame(0x40);
+    const uint32_t sp = reg(29);
+    MEM_SD(sp + 32u, reg64(18));
+    MEM_SD(sp + 0u, reg64(16));
+    MEM_SD(sp + 48u, frame.ra);
+    MEM_SD(sp + 16u, reg64(17));
+    const uint32_t master = reg(4);
+    const uint32_t tail = master + 0x8000u;
+    const uint64_t s16 = reg64(16), s17 = reg64(17), s18 = reg64(18);
+    const match_rules::Rules &rules = match_rules::active();
+    const float time_limit = rules.time_limit_s > 0 ? static_cast<float>(rules.time_limit_s) : 240.0f;
+    const int32_t flags_to_win = rules.flags > 0 ? rules.flags : match_rules::kNativeFlags;
+
+    if (lw(tail + 0x28u) == 1) {
+        sw(tail + 0x40u, fb(fsub_ps2(bf(lwu(0x003CDACCu)), bf(lwu(tail + 0x3Cu)))));
+        setu(4, master);
+        call(f_001657D0, 0x00164EA8u);
+        const float elapsed = bf(lwu(tail + 0x40u));
+        if (fcmp_lt(time_limit, elapsed)) {
+            sw(tail + 0x44u, fb(elapsed));
+            sw(tail + 0x28u, 2u);
+        } else {
+            for (int32_t i = 0; i < lw(tail + 0x30u); ++i) {
+                const uint32_t row = lwu(tail + 0x2Cu) + static_cast<uint32_t>(i) * 12u;
+                if (lw(row + 4u) >= flags_to_win) sw(tail + 0x28u, 2u);
+                sw(row + 8u, static_cast<uint32_t>(lw(row + 8u) - 1));
+            }
+        }
+        if (lw(tail + 0x28u) == 2) {
+            setu(4, master);
+            call(f_00165B80, 0x00164F4Cu);
+            for (int32_t i = 0; i < lw(tail + 0x30u); ++i) {
+                setu(4, static_cast<uint32_t>(i));
+                setu(5, lwu(lwu(tail + 0x2Cu) + static_cast<uint32_t>(i) * 12u));
+                call(f_002018E0, 0x00164F78u);
+            }
+        }
+    }
+    set64(16, s16);
+    set64(17, s17);
+    set64(18, s18);
+}
+
+// ----------------------------------------------------------------------------
 // 0x00166F48  BattleMaster::participantKilled(master, victim, attacker)
 // ----------------------------------------------------------------------------
 void decomp_00166F48(void) {
@@ -1146,9 +1202,18 @@ extern "C" {
 void f_00147920(void) { diff_run(0x00147920u, decomp_00147920, f_00147920_orig); }
 void f_00165D20(void) { diff_run(0x00165D20u, decomp_00165D20, f_00165D20_orig); }
 void f_0013F780(void) { diff_run(0x0013F780u, decomp_0013F780, f_0013F780_orig); }
-void f_0014B1F0(void) { diff_run(0x0014B1F0u, decomp_0014B1F0, f_0014B1F0_orig); }
+// Host time limit overrides the track's "time_limit" (Soccer) / difficulty clock (Wrangling) after the
+// native constructor ran, so EOD_DIFF still compares the unmodified construction.
+void f_0014B1F0(void) {
+    diff_run(0x0014B1F0u, decomp_0014B1F0, f_0014B1F0_orig);
+    if (const int s = match_rules::active().time_limit_s; s > 0) sw(reg(2) + kSoccerOffTimeLimit, fb(static_cast<float>(s)));
+}
 void f_001645B0(void) { diff_run(0x001645B0u, decomp_001645B0, f_001645B0_orig); }
-void f_001597E8(void) { diff_run(0x001597E8u, decomp_001597E8, f_001597E8_orig); }
+void f_001597E8(void) {
+    diff_run(0x001597E8u, decomp_001597E8, f_001597E8_orig);
+    if (const int s = match_rules::active().time_limit_s; s > 0) sw(reg(2) + kWrangleOffTimeLimit, fb(static_cast<float>(s)));
+}
+void f_00164E60(void) { diff_run(0x00164E60u, decomp_00164E60, f_00164E60_orig); }
 void f_00166F48(void) { diff_run(0x00166F48u, decomp_00166F48, f_00166F48_orig); }
 void f_001675C0(void) { diff_run(0x001675C0u, decomp_001675C0, f_001675C0_orig); }
 
