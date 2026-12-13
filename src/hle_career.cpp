@@ -2,6 +2,7 @@
 // whole Career is open from the start. Every wrapper does nothing unless its [Cheats] setting is on
 // (all on by default), and none changes damage or physics values. The per-frame money / rank / gate
 // patches are in game_patches.cpp (game_patches_vblank).
+#include "battle_layout.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -285,10 +286,10 @@ static void can_damage_probe() {
     static int calls;
     if (++calls % 60 != 0 || calls > 60 * 12) return;
     const uint32_t n = ee_r32(0x48522C);
-    if (n < 1 || n > 20) return;
+    if (n < 1 || n > (int)battle_layout::kMaxCars) return;
     const EEState saved = g_ee;
     for (uint32_t i = 0; i < n; i++) {
-        const uint32_t car = ee_r32(0x447458 + 4 * i);
+        const uint32_t car = ee_r32(battle_layout::kParticipantTable + 4 * i);
         if (!sane(car, 0x270)) continue;
         g_ee.r[4].ud[0] = car;
         decomp_car_can_take_damage();
@@ -412,11 +413,11 @@ static void crash_probe() {
     static int frame;
     frame++;
     const uint32_t n = ee_r32(0x48522C);
-    if (n < 2 || n > 20) return;
-    const uint32_t target = ee_r32(0x447458 + 4 * (uint32_t)std::atoi(text));
+    if (n < 2 || n > (int)battle_layout::kMaxCars) return;
+    const uint32_t target = ee_r32(battle_layout::kParticipantTable + 4 * (uint32_t)std::atoi(text));
     uint32_t player = 0;
     for (uint32_t i = 0; i < n; i++) {
-        const uint32_t c = ee_r32(0x447458 + 4 * i);
+        const uint32_t c = ee_r32(battle_layout::kParticipantTable + 4 * i);
         if (sane(c, 0x1C34) && ee_r32(c + 0x1E0) == 0x50) player = c;
     }
     if (!sane(target, 0x1C34) || !player) return;
@@ -463,8 +464,8 @@ void career_vblank(uint16_t pressed) {
         static int f;
         if (wt && ++f >= std::atoi(wt)) {
             const uint32_t n = ee_r32(0x48522C);
-            for (uint32_t i = 0; n <= 20 && i < n; i++) {
-                const uint32_t c = ee_r32(0x447458 + 4 * i);
+            for (uint32_t i = 0; n <= battle_layout::kMaxCars && i < n; i++) {
+                const uint32_t c = ee_r32(battle_layout::kParticipantTable + 4 * i);
                 if (!sane(c, 0x1C34) || ee_r32(c + 0x1E0) == 0x50) continue;
                 if (f == std::atoi(wt)) wf(c + 0x1BEC, 1.0f);
                 if ((f - std::atoi(wt)) % 60 == 0)
@@ -495,8 +496,8 @@ void career_vblank(uint16_t pressed) {
         const uint32_t entry = ee_r32(0x3CDA78);
         if ((hwy_state == 0 || hwy_state == 1) && sane(entry, 12)) {
             const uint32_t idx = ee_r32(entry + 8);
-            if (idx < 20) {
-                const uint32_t car = ee_r32(0x447458 + 4 * idx);
+            if (idx < battle_layout::kMaxCars) {
+                const uint32_t car = ee_r32(battle_layout::kParticipantTable + 4 * idx);
                 if (sane(car, 0x1C00) && rf(car + 0x1BEC) >= 1.0f) ee_w32(0x3CDA24, 6);
             }
         }

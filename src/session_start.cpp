@@ -73,11 +73,12 @@ constexpr uint32_t kTrackerPtr = 0x003C4BF8, kTrackerCount = 0xC, kTrackerList =
 constexpr uint32_t kFlags = 0x003C4190;  // bit 0 is held set for the duration of a single player session
 constexpr uint32_t kActionMode = 0x12F;
 constexpr uint32_t kHeadToHeadMode = 0x131;
-constexpr uint32_t kSessionEventType = 0x9A4, kSessionLaps = 0x9B0, kSessionContest = 0x9D0;
+constexpr uint32_t kSessionEventType = battle_layout::setup_off(0x9A4), kSessionLaps = battle_layout::setup_off(0x9B0),
+                   kSessionContest = battle_layout::setup_off(0x9D0);
 constexpr uint32_t kLapRaceFlag = 0x100;
 // World initialization copies session+0x990 to 0x495BE0. The retail AI
 // strength lookup at 0x15F4D8 reads offset 0x28 and accepts levels 0..4.
-constexpr uint32_t kSessionAIStrength = 0x990 + 0x28;
+constexpr uint32_t kSessionAIStrength = battle_layout::setup_off(0x990) + 0x28;
 constexpr uint32_t kHardAIStrength = 4;
 
 bool ieq(const std::string &a, const std::string &b) {
@@ -1466,8 +1467,8 @@ extern "C" void f_00120650(void) {
     f_00120650_orig();
     if (override_car >= 0) {
         const uint32_t v = apply_human_vehicle_override((uint32_t)override_car);
-        if (v && session && !(session & 3) && session <= EE_RAM_SIZE - 0x9A8) {
-            const uint32_t pcount = ee_r32(session + 0x98C);
+        if (v && session && !(session & 3) && session <= EE_RAM_SIZE - battle_layout::setup_off(0x9A8)) {
+            const uint32_t pcount = ee_r32(session + battle_layout::setup_off(0x98C));
             for (uint32_t i = 0; i < pcount && i < battle_layout::kCapacity; ++i) {
                 const uint32_t rec = session + 0x2C + i * 0x78;
                 if (ee_r32(rec) == 0x50 && (ee_r8(rec + 0x70) & 3) == 0) {

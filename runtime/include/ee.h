@@ -426,6 +426,34 @@ extern uint32_t *g_ee_census;
 
 #define EE_FUNC_ENTRY(a) (EE_FUNC_TRACE_ENTRY(a), EE_FUNC_CENSUS_ENTRY(a))
 
+/* Race setup / world description relocation (src/battle_layout.h kSetup*, tools/recomp.py
+ * SETUP_OWNERS). Owner frames register their WD (sp+0) while they exist; a callee address inside a
+ * live WD's native tail [WD+0x98C, WD+0x9E0] moves up by the record-array growth. */
+/* DAVMap generic driver repeat (tools/recomp.py INJECT_BEFORE 0x12AEF0..0x12B68C; src/race_setup.cpp). */
+extern int32_t g_davmap_fallback, g_davmap_last;
+void eod_davmap_dbg(uint32_t sp, uint32_t s5, int32_t s4);
+#define EOD_SETUP_TAIL 0x98Cu
+#define EOD_SETUP_SPAN 0x54u   /* 0x9E0 - 0x98C, inclusive end */
+#define EOD_SETUP_GROWTH 0x32A0u /* (kSetupCapacity - 20) * 0x78; checked by src/race_setup.cpp */
+#define EOD_SETUP_MAX_LIVE 8
+extern uint32_t g_setup_live_n;
+extern uint32_t g_setup_live[EOD_SETUP_MAX_LIVE];
+void eod_setup_enter(uint32_t wd);
+void eod_setup_leave(uint32_t wd);
+#define EOD_SETUP_GLOBAL 0x0009B000u /* battle_layout::kSetupGlobal */
+EE_INLINE uint32_t eod_setup_fix(uint32_t a) {
+    if ((uint32_t)(a - (EOD_SETUP_GLOBAL + EOD_SETUP_TAIL)) <= EOD_SETUP_SPAN) return a + EOD_SETUP_GROWTH;
+    for (uint32_t i = 0; i < g_setup_live_n; ++i)
+        if ((uint32_t)(a - (g_setup_live[i] + EOD_SETUP_TAIL)) <= EOD_SETUP_SPAN) return a + EOD_SETUP_GROWTH;
+    return a;
+}
+EE_INLINE int eod_setup_is_wd(uint32_t wd) {
+    if (wd == EOD_SETUP_GLOBAL) return 1;
+    for (uint32_t i = 0; i < g_setup_live_n; ++i)
+        if (g_setup_live[i] == wd) return 1;
+    return 0;
+}
+
 typedef void (*EEFunc)(void);
 typedef struct EEFuncEntry {
     uint32_t addr;

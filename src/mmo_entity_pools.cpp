@@ -12,6 +12,7 @@
 //
 // See docs/PS2_LIMITS.md and docs/TRACK_D_MULTIPLAYER_MMO_SPEC.md.
 #include "mmo_entity_pools.h"
+#include "battle_layout.h"
 
 #include "core/diff_harness.h"
 #include "core/limit_tracker.h"
@@ -81,7 +82,7 @@ constexpr uint32_t kGlobalActiveDynEntities   = 0x003CDBE8u;  // uint32[512] act
 constexpr uint32_t kGlobalBroadphaseNodeCap   = 0x003CF134u;  // int32 broadphase node pool count (512 retail)
 
 constexpr uint32_t kGlobalHumanSlotTable      = 0x004473C8u;  // uint32[4] pad -> participant slot
-constexpr uint32_t kGlobalParticipantSlots    = 0x00447458u;  // uint32[20] participant car pointers
+constexpr uint32_t kGlobalParticipantSlots    = battle_layout::kParticipantTable;  // relocated g_ParticipantCarTable (native 0x447458)
 
 constexpr uint32_t kGlobalBroadphaseNodePool  = 0x0048D2B0u;  // uint32* phobnode_pool allocation
 constexpr uint32_t kGlobalBroadphaseGridPtr   = 0x0048D2B4u;  // uint32* 100x100 cell head array

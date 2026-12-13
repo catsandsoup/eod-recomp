@@ -17,15 +17,16 @@
 // graphics/audio/UI dependencies (NFR-5).
 #pragma once
 
+#include "battle_layout.h"
 #include <cstdint>
 
 namespace decomp_asymmetric {
 
 // ---- Shared session/contest description layout (SLUS_209.10) ----
 inline constexpr uint32_t kDescOffRecords          = 0x02Cu;  // CarDescription[16], stride 0x78
-inline constexpr uint32_t kDescOffCarCount         = 0x98Cu;  // int32_t participant count (records + 2400)
-inline constexpr uint32_t kDescOffTrackHandle      = 0x9B8u;  // int32_t passed to WrangleMaster setup (2488)
-inline constexpr uint32_t kDescOffValHandle        = 0x9D0u;  // int32_t VAL/event config handle (2512)
+inline constexpr uint32_t kDescOffCarCount         = battle_layout::setup_off(0x98Cu);  // int32_t participant count (records + 2400)
+inline constexpr uint32_t kDescOffTrackHandle      = battle_layout::setup_off(0x9B8u);  // int32_t passed to WrangleMaster setup (2488)
+inline constexpr uint32_t kDescOffValHandle        = battle_layout::setup_off(0x9D0u);  // int32_t VAL/event config handle (2512)
 inline constexpr uint32_t kCarRecordStride         = 0x78u;   // 120 bytes per CarDescription
 inline constexpr uint32_t kCarTypeHuman            = 0x50u;   // Human driver CarType
 inline constexpr uint32_t kCarTypeAi               = 0x51u;   // AI driver CarType

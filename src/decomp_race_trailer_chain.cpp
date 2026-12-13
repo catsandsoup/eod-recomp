@@ -6,6 +6,7 @@
 //
 // All wrapped functions run through diff_run() so EOD_DIFF verifies 0 mismatches
 // against the recompiled SLUS_209.10 originals.
+#include "battle_layout.h"
 #include "decomp_race_trailer_chain.h"
 
 #include "core/diff_harness.h"
@@ -317,7 +318,7 @@ void update_race_master_common(uint32_t master, bool is_football) {
 void decomp_0013F3F0(void) {
     Frame frame(0xC0);
     const uint32_t session = reg(4);
-    const uint32_t event_type = lwu(session + 2468);
+    const uint32_t event_type = lwu(session + battle_layout::setup_off(2468));
     const uint32_t sp = sp_addr();
 
     if (event_type == eod::race_trailer_chain::kFlagRedRoverEventType) {
@@ -325,7 +326,7 @@ void decomp_0013F3F0(void) {
         setu(5, 0x003F3D20u); // "FootballMaster"
         call(f_0012E870, 0x0013F444u);
         const uint32_t obj = reg(2);
-        const int32_t num_cars = lw(session + 2444);
+        const int32_t num_cars = lw(session + battle_layout::setup_off(2444));
         sw(obj, eod::race_trailer_chain::kVtableRaceMasterBase);
         sw(obj + 12, static_cast<uint32_t>(num_cars));
 
@@ -334,11 +335,11 @@ void decomp_0013F3F0(void) {
         call(f_0012E7D0, 0x0013F46Cu);
         sw(obj + 8, reg(2));
 
-        if (lwu(session + 2468) != eod::race_trailer_chain::kFlagRedRoverEventType) {
+        if (lwu(session + battle_layout::setup_off(2468)) != eod::race_trailer_chain::kFlagRedRoverEventType) {
             setu(4, 0x003F3A50u);
             call(f_00151BA0, 0x0013F48Cu);
             sw(kRaceBound, reg(2));
-            setu(4, lwu(session + 2512));
+            setu(4, lwu(session + battle_layout::setup_off(2512)));
             set(5, 2);
             call(f_00151958, 0x0013F49Cu);
             setu(4, sp);
@@ -388,7 +389,7 @@ void decomp_0013F3F0(void) {
         }
 
         sw(kFootballMasterGlob, obj);
-        sw(obj + 60, lwu(session + 2444));
+        sw(obj + 60, lwu(session + battle_layout::setup_off(2444)));
         sw(obj + 4, 1u);
         setu(4, sp + 0x10);
         set(5, 2);
@@ -402,7 +403,7 @@ void decomp_0013F3F0(void) {
     setu(5, 0x003F3D30u); // "DemoDerbyMaster"
     call(f_0012E870, 0x0013F62Cu);
     const uint32_t obj = reg(2);
-    const int32_t num_cars = lw(session + 2444);
+    const int32_t num_cars = lw(session + battle_layout::setup_off(2444));
     sw(obj, eod::race_trailer_chain::kVtableRaceMasterBase);
     sw(obj + 12, static_cast<uint32_t>(num_cars));
 
@@ -411,11 +412,11 @@ void decomp_0013F3F0(void) {
     call(f_0012E7D0, 0x0013F654u);
     sw(obj + 8, reg(2));
 
-    if (lwu(session + 2468) != eod::race_trailer_chain::kFlagRedRoverEventType) {
+    if (lwu(session + battle_layout::setup_off(2468)) != eod::race_trailer_chain::kFlagRedRoverEventType) {
         setu(4, 0x003F3A50u);
         call(f_00151BA0, 0x0013F674u);
         sw(kRaceBound, reg(2));
-        setu(4, lwu(session + 2512));
+        setu(4, lwu(session + battle_layout::setup_off(2512)));
         set(5, 2);
         call(f_00151958, 0x0013F684u);
         setu(4, sp);
@@ -434,7 +435,7 @@ void decomp_0013F3F0(void) {
     setu(4, 0x003F3A78u);
     call(f_00151BA0, 0x0013F740u);
     sw(obj + 40, reg(2));
-    sw(obj + 204, lwu(session + 2444));
+    sw(obj + 204, lwu(session + battle_layout::setup_off(2444)));
     setu(2, obj);
 }
 
@@ -1029,7 +1030,7 @@ void decomp_00174710(void) {
     call(f_0012E870, 0x00174734u);
     const uint32_t obj = reg(2);
 
-    const uint32_t total_slots = lwu(session + 2444);
+    const uint32_t total_slots = lwu(session + battle_layout::setup_off(2444));
     sw(obj + 8, total_slots);
     sw(obj, eod::race_trailer_chain::kVtableTrailerMaster);
     sw(obj + 572, static_cast<uint32_t>(-1));

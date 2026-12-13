@@ -16,18 +16,46 @@ constexpr uint32_t kMasterVtable = 0x003F7770;
 constexpr uint32_t kRespawnCount = 0x450;
 constexpr uint32_t kParticipants = 0x454;
 constexpr uint32_t kParticipantStride = 0x50;
-constexpr uint32_t kCapacity = 20;  // = kMaxCars: every grid car can be a Battle participant
+constexpr uint32_t kCapacity = 128;  // = kMaxCars (kSetupCapacity): every grid car can be a Battle participant
 constexpr uint32_t kRanking = kParticipants + kCapacity * kParticipantStride;  // 0x954
 constexpr uint32_t kSpawnIndex = kRanking + kCapacity * 4;                     // 0x994
 constexpr uint32_t kCount = kSpawnIndex + 4;                                   // 0x998
 constexpr uint32_t kMasterSize = kCount + 4;                                   // 0x99C
-static_assert(kRanking == 0xA94 && kSpawnIndex == 0xAE4 && kCount == 0xAE8 && kMasterSize == 0xAEC);
+static_assert(kCount + 4 == kMasterSize && kMasterSize < 0x8000);  // 16-bit immediates in recomp.py
 
-// Most cars any grid may hold (race, derby, battle): the race setup (records of 0x78 at +0, count at +0x960,
-// pitstall 0x112408; embedded at +0x2C of the world description, count +0x98C) and the visual car
-// scene table hold twenty. Measured: 20 cars on Dundas at 60 fps; 24 overruns the setup table
-// (garbage car names, Exit(2)). Past 20 needs that struct relocated (recompiler site patches).
-constexpr uint32_t kMaxRaceCars = 20;
+// Race setup / world description (WD, 0x9E0 bytes native): header 0x2C, setup records of 0x78 at +0x2C
+// (native 20), count at +0x98C, event setup E at +0x990..+0x9E0 (event type +0x9A4, laps +0x9B0,
+// contest +0x9D0). WD lives at sp+0 of owner frames (tools/recomp.py SETUP_OWNERS, GameDoSingle C++).
+// The recompiler grows the record array to kSetupCapacity: every native tail offset >= kSetupTail
+// (and every owner-frame sp offset >= kSetupTail) moves up by kSetupGrowth. Native callee sites with
+// an immediate in [0x960, kSetupEnd] are checked at run time against the live owner WDs (ee.h
+// eod_setup_fix), so unrelated structs keep their offsets. C++ code uses setup_off().
+constexpr uint32_t kSetupRecords = 0x2C;
+constexpr uint32_t kSetupStride = 0x78;
+constexpr uint32_t kSetupNative = 20;
+constexpr uint32_t kSetupCapacity = 128;
+constexpr uint32_t kSetupTail = 0x98C;
+constexpr uint32_t kSetupEnd = 0x9E0;
+constexpr uint32_t kSetupGrowth = (kSetupCapacity - kSetupNative) * kSetupStride;
+static_assert(kSetupRecords + kSetupNative * kSetupStride == kSetupTail && kSetupGrowth % 16 == 0);
+constexpr uint32_t setup_off(uint32_t native) { return native >= kSetupTail ? native + kSetupGrowth : native; }
+// DAVMap struct (0x12A700 arg a0, in the setup owner frames right after the WD): n +0, driver ids +4,
+// m +0x7C, chassis ids +0x80, native room for 30 each (0x12AB38 panics above). Grown to kChassisCapacity: owner-frame
+// offsets at or above the struct's +0xF8 move up by kChassisGrowth as well (tools/recomp.py SETUP_OWNERS).
+constexpr uint32_t kChassisNative = 30;
+constexpr uint32_t kChassisCapacity = kSetupCapacity;
+constexpr uint32_t kChassisArrayEnd = 0x80 + kChassisNative * 4;
+constexpr uint32_t kDavmapShift = (kChassisCapacity - kChassisNative) * 4;  // m and chassis[] move up by this
+constexpr uint32_t kChassisGrowth = (2 * kDavmapShift + 15) & ~15;
+constexpr uint32_t kDavmapSize = 0xF8 + 2 * kDavmapShift;
+// Offset in an owner frame whose chassis request sits at native sp+chassis (GameDoSingle: 0x9E0).
+constexpr uint32_t owner_off(uint32_t native, uint32_t chassis = 0x9E0) {
+    return setup_off(native) + (native >= chassis + kChassisArrayEnd ? kChassisGrowth : 0);
+}
+
+// Most cars any grid may hold (race, derby, battle).
+constexpr uint32_t kMaxRaceCars = kSetupCapacity;
+static_assert(kCapacity == kSetupCapacity);
 constexpr uint32_t kMaxCars = kMaxRaceCars;  // Battle too (participants above)
 
 // Runtime-owned guest memory in EE kernel RAM (0x00083000-0x000FE000 is never
@@ -45,5 +73,40 @@ constexpr uint32_t kSections = 0x00097000;     // synthesized VAL sections
 constexpr uint32_t kExternalTable = 0x00098000; // alternate c_battle.va0 for tracks without one
 constexpr uint32_t kExternalTableSize = 0x2000;
 constexpr uint32_t kScratch = 0x0009A000;      // native call arguments
-constexpr uint32_t kGuestEnd = 0x0009B000;
+// The world's own race setup (native 0x00495250, 0x9D8 bytes cleared, copied from the owner WD by
+// world init 0x20E360, written to replays by 0x2116A8) lives here in the grown layout.
+constexpr uint32_t kSetupGlobal = 0x0009B000;
+constexpr uint32_t kSetupGlobalNative = 0x00495250;
+constexpr uint32_t kSetupClear = 0x9D8;  // native memset size of a WD (0x210E50, 0x210D28)
+// Participant car table (native g_ParticipantCarTable 0x00447458, 20 pointers): one pointer per grid
+// slot. 130 words because the native clear (0x176BD0) and drain (0x1793DC) loops step ten at a time.
+constexpr uint32_t kParticipantTable = 0x0009F000;
+constexpr uint32_t kParticipantWords = 130;
+// g_DriverTable (native 0x00485230, 20 Driver*; count 0x0048522C): tools/recomp.py DRIVER_SITES.
+constexpr uint32_t kDriverTable = 0x0009F400;
+// AI chase target per driver (native 0x003CD968, int[20]; 0x16C0B0 writes, 0x16CB10 walks the chain).
+constexpr uint32_t kAiChaseTable = 0x0009F600;
+// MotiveTG ctor 0x1699B0 rolls one float per car into element+0x1C (room for 20, overruns the subobject at
+// +0x6C) only to pick the best; the rolls go here instead (0x169B3C).
+constexpr uint32_t kMotiveRolls = 0x0009F800;
+// The Eve's DAVMap (native 0x00439578, 0xF8 bytes), grown like the owner copies (tools/recomp.py DAVMAP_GLOBAL_SITES).
+constexpr uint32_t kDavmapGlobal = 0x000A0000;
+// AI skill per grid slot (native 0x003CD768, 21 x 0xC: 0x15ED10 fills, 0x15F310..0x15F7A8 read; the native
+// fields from +0xFC on stay put). tools/recomp.py ABS_SITES.
+constexpr uint32_t kAiSkillTable = 0x000A1000;
+constexpr uint32_t kGuestEnd = 0x000A2000;
+
+// CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
+// 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at
+// +0x17C8. Grown: kMaxCars records, then the counters and two kMaxCars-word tables.
+constexpr uint32_t kCarMgrStride = 0x12C;
+constexpr uint32_t kCarMgrCounters = kMaxCars * kCarMgrStride;   // native 0x1770
+constexpr uint32_t kCarMgrTableA = kCarMgrCounters + 8;          // native 0x1778
+constexpr uint32_t kCarMgrTableB = kCarMgrTableA + kMaxCars * 4; // native 0x17C8
+constexpr uint32_t kCarMgrSize = kCarMgrTableB + kMaxCars * 4;   // native 0x1818
+static_assert(kSetupGlobal + kSetupEnd + kSetupGrowth <= kParticipantTable);
+static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kMaxCars * 4 <= kAiChaseTable &&
+              kAiChaseTable + kMaxCars * 4 <= kMotiveRolls && kMotiveRolls + kMaxCars * 4 <= kDavmapGlobal &&
+              kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kGuestEnd);
+static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout

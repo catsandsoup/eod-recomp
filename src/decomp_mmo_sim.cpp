@@ -28,6 +28,7 @@
 // originals.
 //
 // Full ledger, struct maps & STAR handoff: docs/DECOMP_MMO_SIM.md.
+#include "battle_layout.h"
 #include "decomp_mmo_sim.h"
 
 #include "core/diff_harness.h"
@@ -126,7 +127,7 @@ constexpr uint32_t kGlobalWorldEntityArrayPtr  = 0x00447404u;  // uint32* world 
 constexpr uint32_t kGlobalWorldEntityCount     = 0x00447408u;  // int32 total registered world entities
 constexpr uint32_t kGlobalOrthonormalizeCursor = 0x00447428u;  // int32 round-robin index for matrix ortho
 constexpr uint32_t kGlobalDeferredEventPending = 0x0044743Cu;  // int32 non-zero if deferred queue active
-constexpr uint32_t kGlobalDeferredEventSlots   = 0x00447458u;  // uint32[20] deferred event pointers
+constexpr uint32_t kGlobalDeferredEventSlots   = battle_layout::kParticipantTable;  // relocated 0x447458 (kParticipantWords)
 constexpr uint32_t kGlobalSimSnapshotHistory   = 0x0044A4C0u;  // 8 x 0x108-byte snapshot history ring
 constexpr uint32_t kGlobalSimSnapshotTailSlot  = 0x0044ABF8u;  // slot 7 base (0x0044A4C0 + 7 * 0x108)
 
@@ -648,7 +649,7 @@ void decomp_001793B8(void) {
                 0x00179460u, 0x00179474u, 0x00179488u, 0x0017949Cu, 0x001794B0u
             };
             set(2, 0x00440000);
-            for (int32_t batch = 0; batch < 2; ++batch) {
+            for (int32_t batch = 0; batch < static_cast<int32_t>(battle_layout::kParticipantWords / 10); ++batch) {
                 const uint32_t base = kGlobalDeferredEventSlots + static_cast<uint32_t>(batch * 40);
                 for (int32_t s = 0; s < 10; ++s) {
                     const uint32_t slot_ptr = lwu(base + static_cast<uint32_t>(s << 2));

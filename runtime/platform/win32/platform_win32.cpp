@@ -318,7 +318,8 @@ void platform_fatal_message(const char *msg) {
         }
     }
     const char *h = getenv("EOD_HEADLESS");
-    if (g_cfg.headless || (h && h[0] == '1')) return;
+    const char *nd = getenv("EOD_NO_FATAL_DIALOG");  // automated live runs
+    if (g_cfg.headless || (h && h[0] == '1') || (nd && nd[0] == '1')) return;
     MessageBoxA(g_hwnd, detail.c_str(), "Eve of Destruction - fatal error", MB_OK | MB_ICONERROR);
 }
 

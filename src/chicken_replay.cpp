@@ -1,5 +1,6 @@
 // Online launchers are ordinary native scene objects. The host simulates contacts.
 // Replicas play the native flight, particles, sound and retirement once per host event.
+#include "battle_layout.h"
 #include "battle_driver.h"
 #include "chicken_prop.h"
 #include "chicken_weapon.h"
@@ -49,7 +50,7 @@ struct NativeCall {
 bool battle_chicken_replay_launch(uint32_t slot, float pos[3], float vel[3]) {
     using namespace chicken_weapon;
     if (!usable_stack() || !finite3(pos) || !finite3(vel) || slot >= 16) return false;
-    const uint32_t iface = interface_for(slot), car = ee_r32(0x447458 + slot * 4);
+    const uint32_t iface = interface_for(slot), car = ee_r32(battle_layout::kParticipantTable + slot * 4);
     if (!iface || !valid(car, 0x1C34) || (ee_r32(0x3C4190) & 9) != 9) return false;
     const uint32_t body = iface - kInterface;
     const int authority = netplay_hooks::chicken_authority ? netplay_hooks::chicken_authority() : -1;
@@ -133,7 +134,7 @@ constexpr uint32_t kPanelPool = 0x494D60, kWheelPool = 0x484E68;
 uint32_t participant(uint32_t slot) {
     const uint32_t count = ee_r32(0x48522C);
     if (count > 16 || slot >= count) return 0;
-    const uint32_t car = ee_r32(0x447458 + slot * 4);
+    const uint32_t car = ee_r32(battle_layout::kParticipantTable + slot * 4);
     return chicken_weapon::valid(car, 0x1C34) ? car : 0;
 }
 

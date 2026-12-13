@@ -95,6 +95,7 @@ static void bad_access(const char *what, uint32_t a) {
     // never stall the EE thread on synchronous log/stderr flushes.
     if (count++ < 1)
         WARN("unmapped %s at %08x (last function %08x) [further unmapped logs suppressed]", what, a, g_ee.pc);
+    if (count < 4) { WARN("TMPDBG ra=%08x sp=%08x a0=%08x a1=%08x a2=%08x s0=%08x s1=%08x s2=%08x s5=%08x", g_ee.r[31].uw[0], g_ee.r[29].uw[0], g_ee.r[4].uw[0], g_ee.r[5].uw[0], g_ee.r[6].uw[0], g_ee.r[16].uw[0], g_ee.r[17].uw[0], g_ee.r[18].uw[0], g_ee.r[21].uw[0]); }
 }
 
 extern "C" {

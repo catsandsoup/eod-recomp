@@ -83,7 +83,7 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
     auto opponent=[&](uint32_t index)->uint32_t {
         if(index>=count || index==slot || ee_r32(master+0x458+index*0x50)) return 0;
         if(tips_mode && (mutator_hooks::hud.eliminated_mask & (1u << index))) return 0;
-        uint32_t c=ee_r32(0x447458+index*4);
+        uint32_t c=ee_r32(battle_layout::kParticipantTable+index*4);
         if(!valid(c,0x1C34) || !std::isfinite(rf(c+0x88)) || !std::isfinite(rf(c+0x90))) return 0;
         if(tips_mode && ee_r32(c+0x1BE8)>=10u) return 0;
         return c;
@@ -92,7 +92,7 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
     float flee_dx = 0.0f, flee_dz = 0.0f;
     uint32_t target = 0;
     if (tips_mode && tips_in < count && slot != tips_in) {
-        const uint32_t it_car = ee_r32(0x447458 + tips_in * 4);
+        const uint32_t it_car = ee_r32(battle_layout::kParticipantTable + tips_in * 4);
         if (valid(it_car, 0x1C34) && std::isfinite(rf(it_car + 0x88)) && std::isfinite(rf(it_car + 0x90))) {
             tips_fleeing = true;
             target = it_car;
@@ -371,7 +371,7 @@ void apply_live_car_tuner_and_arcade(uint32_t player_car) {
         ee_w32(0x48CB90, (uint32_t)g_pie_ctrl.camera_view);
     }
     const bool is_it = g_pie_ctrl.arcade_mode == 1 &&
-        ee_r32(0x447458 + g_pie_ctrl.it_slot * 4) == player_car;
+        ee_r32(battle_layout::kParticipantTable + g_pie_ctrl.it_slot * 4) == player_car;
     const bool is_juggernaut = (g_pie_ctrl.arcade_mode == 3);
     const float boost = g_pie_ctrl.speed_boost * (is_it ? 1.18f : (is_juggernaut ? 1.10f : 1.0f));
     if (std::fabs(boost - 1.0f) > 0.02f) {
@@ -414,12 +414,12 @@ void apply_live_car_tuner_and_arcade(uint32_t player_car) {
     if (g_pie_ctrl.arcade_mode == 1) {
         const float now = rf(0x3CDACC);
         if (now - g_pie_ctrl.last_tag_time > 2.0f) {
-            const uint32_t it_car = ee_r32(0x447458 + g_pie_ctrl.it_slot * 4);
+            const uint32_t it_car = ee_r32(battle_layout::kParticipantTable + g_pie_ctrl.it_slot * 4);
             if (valid(it_car, 0x1C34)) {
                 const float ix = rf(it_car + 0x88), iz = rf(it_car + 0x90);
                 for (uint32_t s = 0; s < battle_layout::kCapacity; ++s) {
                     if (s == g_pie_ctrl.it_slot) continue;
-                    const uint32_t oc = ee_r32(0x447458 + s * 4);
+                    const uint32_t oc = ee_r32(battle_layout::kParticipantTable + s * 4);
                     if (!valid(oc, 0x1C34)) continue;
                     const float d = std::hypot(rf(oc + 0x88) - ix, rf(oc + 0x90) - iz);
                     if (d > 0.1f && d < 5.2f) {
@@ -471,7 +471,7 @@ extern "C" void f_001A2D20(){
     if(count<2 || count>battle_layout::kCapacity) return;
     for(uint32_t i=0;i<count;++i) {
         if(!battle_bots_is_ai_slot(i)) continue;
-        uint32_t car=ee_r32(0x447458+i*4);
+        uint32_t car=ee_r32(battle_layout::kParticipantTable+i*4);
         if(car==updated_car){drive(i,car,master,count);return;}
     }
 }

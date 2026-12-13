@@ -342,7 +342,7 @@ extern "C" void f_001B5840(void) {
     // The inline feat targets the selected driver, not every world car:
     // 1B5C00 indexes 485230 by 485280; driver+4 is its car.
     const uint32_t index = ee_r32(0x00485280), count = ee_r32(0x0048522C);
-    const uint32_t driver = index < count && count <= 16 ? ee_r32(0x00485230 + index * 4) : 0;
+    const uint32_t driver = index < count && count <= battle_layout::kMaxCars ? ee_r32(battle_layout::kDriverTable + index * 4) : 0;
     const uint32_t car = driver && !(driver & 3) && driver <= EE_RAM_SIZE - 8 ? ee_r32(driver + 4) : 0;
     uint32_t desired = flags;
     if (const auto *slot_st = mutator_hooks::state_for_car(car)) {
@@ -526,7 +526,7 @@ static void trace_battle() {
         ee_rf(0x003CDACC), ee_r32(master + 4), ee_r32(0x003C41AC), count,
         ee_r32(0x0044744C), ee_r32(0x00447454), ee_r32(0x003CD580), ee_r32(0x003C4190));
     for (uint32_t i = 0; i < count && i < battle_layout::kCapacity; ++i) {
-        uint32_t car = ee_r32(0x00447458 + i * 4);
+        uint32_t car = ee_r32(battle_layout::kParticipantTable + i * 4);
         if (!car || (car & 3) || car > EE_RAM_SIZE - 0x1C34) continue;
         LOG(LOG_CORE, "[BATTLE_CAR] slot=%u car=%08x pos=%.3f,%.3f,%.3f vel=%.3f,%.3f,%.3f steer=%.3f gas=%.3f brake=%.3f gear=%d dead=%u score=%d damage=%.6f wreck=%u wheels=%x,%x,%x,%x panels=%u%u%u%u%u%u%u%u type=%x",
             i, car, ee_rf(car+0x88), ee_rf(car+0x8C), ee_rf(car+0x90),

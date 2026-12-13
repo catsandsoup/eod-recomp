@@ -405,3 +405,13 @@
 0034D8A0 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
 0035E200 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
 00353470 wrap     # src/decomp_graphics_env.cpp; EOD_DIFF
+# Growable native pools (src/guest_pool.cpp; EOD_DIFF on alloc): no "out of memory in pool" caps.
+0012FBE0 wrap     # PoolAlloc: grows by another native-sized block when empty
+0012FB58 wrap     # PoolReset: re-threads the grown blocks
+0012F718 wrap     # PoolDestroy: frees the grown blocks
+0012F690 wrap     # PoolInit: forgets grown blocks of a reused pool address
+002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
+0016C7C8 wrap     # TEMP probe
+001699B0 wrap     # TEMP probe
+0013D9A8 wrap     # TEMP probe
+0013E358 wrap     # TEMP probe

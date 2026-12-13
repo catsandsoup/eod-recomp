@@ -1,3 +1,4 @@
+#include "battle_layout.h"
 #include "mutator_warp.h"
 #include "mutator_engine.h"
 #include "mutator_hooks.h"
@@ -16,7 +17,7 @@ constexpr uint32_t kBodyArrayAddr = 0x00494D30;
 constexpr uint32_t kWheelArrayAddr = 0x00494D34;
 constexpr uint32_t kEntityListAddr = 0x003CE4F8;
 constexpr uint32_t kEntityCountAddr = 0x003CE548;
-constexpr uint32_t kDriverTableAddr = 0x00485230;
+constexpr uint32_t kDriverTableAddr = battle_layout::kDriverTable;
 constexpr uint32_t kDriverCountAddr = 0x0048522C;
 
 constexpr float kPi = 3.14159265358979323846f;

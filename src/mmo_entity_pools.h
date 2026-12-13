@@ -31,7 +31,7 @@ namespace mmo_pools {
 
 // Verified PS2 guest constants for this limit family.
 inline constexpr uint32_t kLegacyActiveDynCap      = 512u;        // 0x003CDBE8..0x003CE3E4 (0x800 bytes)
-inline constexpr uint32_t kLegacyParticipantSlots  = 20u;         // 0x00447458..0x004474A4 (80 bytes)
+inline constexpr uint32_t kLegacyParticipantSlots  = 130u;        // guest table battle_layout::kParticipantTable (kParticipantWords)
 inline constexpr uint32_t kLegacyBroadphaseNodes   = 512u;        // *(0x003CF134) retail default
 inline constexpr int32_t  kBroadphaseGridDim       = 100;         // 100x100 grid (20m cells over [-1000, +1000)m)
 inline constexpr uint32_t kBroadphaseGridCellCount = 10000u;      // 100 * 100 cells (0x9C40 bytes)

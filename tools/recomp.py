@@ -140,6 +140,206 @@ ASCARLIST_NATIVE_BYTES, ASCARLIST_RECORD_BYTES, ASCARLIST_CAPACITY = 0xA28, 0x14
 assert ASCARLIST_NATIVE_BYTES == 130 * ASCARLIST_RECORD_BYTES
 WORD_PATCHES[ASCARLIST_ALLOC_SITE] = (0x24040000 | ASCARLIST_NATIVE_BYTES,
                                       0x24040000 | (ASCARLIST_CAPACITY * ASCARLIST_RECORD_BYTES))
+# Race setup / world description (battle_layout.h kSetup*): owner functions keep the WD at sp+0 of
+# their frame. Their frame grows by kSetupGrowth and every sp offset >= kSetupTail moves up with it;
+# the WD is registered live while the frame exists (ee.h eod_setup_enter/leave). Callee sites with an
+# immediate in [0x960, kSetupEnd] go through eod_setup_fix, which moves only addresses inside a live
+# WD tail. 0x2A2C98 GameDoSingle is also C++ (src/decomp_session_eve.cpp, same layout).
+SETUP_OWNERS = {0x002A2C98: 0x1930, 0x002A30B0: 0xB50, 0x002A34E0: 0xBA0, 0x002B7380: 0xC60,
+                0x002C9A60: 0x1810, 0x002DDC08: 0x2250, 0x003694D0: 0xB40, 0x00114CE8: 0xAE0}
+# Native sp offset of the DAVMap chassis request each owner passes to 0x12A700 (battle_layout kChassis*).
+SETUP_CHASSIS = {0x002A2C98: 0x9E0, 0x002A30B0: 0x9E0, 0x002A34E0: 0xA00, 0x002B7380: 0xAE0,
+                 0x002C9A60: 0x9E0, 0x002DDC08: 0x9E0, 0x003694D0: 0x9E0}
+SETUP_FIX_LO, SETUP_FIX_HI = 0x960, BATTLE["kSetupEnd"]
+SETUP_LS = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E,
+            0x1A, 0x1B, 0x1E, 0x1F, 0x31, 0x37, 0x39, 0x3F, 0x36, 0x3E}
+# The world's global WD (0x495250) moves to kSetupGlobal (grown layout). Its only references are these
+# base-pointer sites (scan: lui 0x49 + imm in [0x5250, 0x5C28)); later accesses go through the pointer.
+SETUP_GLOBAL_SITES = {0x0020E414: 0x24495250, 0x0020F7C0: 0x24635250, 0x00210D48: 0x26305250,
+                      0x00210DA8: 0xAE235250, 0x002110A0: 0x8C625258, 0x00211158: 0x24425BE0,
+                      0x00211168: 0x2442525C, 0x002116EC: 0x24A55250}
+# WD clear / replay sizes: 0x210E5C memset(WD) (owner frame or global), 0x210D90 memset(global),
+# 0x2116F4/0x20EBEC replay writes, 0x2115C4/0x211658 replay reads (whole grown WD; 0x210E90 checks +4 == 0x9D8, kept).
+SETUP_SIZE_SITES = {0x00210E5C: 0x240609D8, 0x00210D90: 0x240609D8, 0x002116F4: 0x240609D8,
+                    0x002115C4: 0x240609D8, 0x00211658: 0x240609D8, 0x0020EBEC: 0x240609D8}  # replay read/write
+# Participant car table 0x447458 (20 pointers) -> kParticipantTable (kParticipantWords). Every native
+# reference is one of these lui+addiu base sites; loop bounds follow the larger table.
+PARTICIPANT_SITES = {0x00176BD4: 0x24427458, 0x001772C0: 0x24427458, 0x00178AD0: 0x24427458,
+                     0x00179A10: 0x24427458, 0x00178BF8: 0x24547458, 0x0017748C: 0x26E77458,
+                     0x001793E0: 0x24507458}
+_PW = BATTLE["kParticipantWords"]
+WORD_PATCHES[0x00176BD0] = (0x24030013, 0x24030000 | (_PW - 1))        # clear: counter (10 per pass)
+WORD_PATCHES[0x00176BD8] = (0x2442004C, 0x24420000 | ((_PW - 1) * 4))  # clear: top word
+WORD_PATCHES[0x001793DC] = (0x24110013, 0x24110000 | (_PW - 1))        # deferred-event drain
+WORD_PATCHES[0x00178D68] = (0x2A620014, 0x2A620000 | _PW)              # per-slot loop bound
+# Immediate remaps (new immediates may exceed 16 bits; emitted in C). va -> (native word, new imm).
+IMM_REMAP = {}
+# CarMgr::info (battle_layout.h kCarMgr*): counters and index tables follow kMaxCars records.
+_CM = {0x1770: BATTLE["kCarMgrCounters"], 0x1774: BATTLE["kCarMgrCounters"] + 4,
+       0x1778: BATTLE["kCarMgrTableA"], 0x17C8: BATTLE["kCarMgrTableB"]}
+for _va, _word in {0x002130CC: 0x8C431770, 0x002130E0: 0x8CC21770, 0x00213114: 0xAC891778,
+                   0x0021311C: 0xACC917C8, 0x002131FC: 0x8C8217C8, 0x00213224: 0x8C821778,
+                   0x0021325C: 0x8C621770, 0x0021326C: 0x8C621774, 0x002133E4: 0x8C621770,
+                   0x002133F8: 0xAC621770, 0x00213410: 0x8C621774, 0x00213424: 0xAC621774}.items():
+    IMM_REMAP[_va] = (_word, _CM[_word & 0xFFFF])
+# Engine smoke manager (heap 0xFC, ptr 0x3D9458, ctor 0x2ED840): 20 car records of 0xC then three
+# words at +0xF0/+0xF4/+0xF8. Grown to kMaxCars records; the three words follow them.
+_SM = BATTLE["kMaxCars"] * 0xC
+WORD_PATCHES[0x002E8804] = (0x240400FC, 0x24040000 | (_SM + 0xC))   # MemAllocNamed size
+for _va, _word in {
+    0x002E8C5C: 0x8E0400F8,
+    0x002E8C78: 0x8E0400F4,
+    0x002E8C80: 0xAE0000F8,
+    0x002E8C94: 0x8E0400F0,
+    0x002E8C9C: 0xAE0000F4,
+    0x002E8CB8: 0xAE0000F0,
+    0x002E8CFC: 0x8E0400F0,
+    0x002E8D04: 0x8E0400F4,
+    0x002E8D08: 0x8E0400F8,
+    0x002E8E58: 0x8E2400F0,
+    0x002E8F80: 0x8E2400F4,
+    0x002E90F0: 0x8E2400F8,
+    0x002E92C8: 0xAE2200F0,
+    0x002E9470: 0xAE2200F4,
+    0x002E961C: 0xAE2200F8,
+    0x002ED960: 0x8E0400F0,
+    0x002ED978: 0x8E0400F4,
+    0x002ED98C: 0x8E0400F8,
+    0x002ED9C8: 0x8E0400F0,
+    0x002ED9DC: 0x8E0400F4,
+    0x002ED9F0: 0x8E0400F8,
+}.items():
+    IMM_REMAP[_va] = (_word, _SM + (_word & 0xFFFF) - 0xF0)
+# Exhaust smoke manager (heap 0x198, ptr 0x3D945C, ctor 0x2ED808): 20 car records of 0x14 then two
+# words at +0x190/+0x194. Grown like the engine smoke manager.
+_XM = BATTLE["kMaxCars"] * 0x14
+WORD_PATCHES[0x002E8868] = (0x24040198, 0x24040000 | (_XM + 8))
+for _va, _word in {
+    0x002E9664: 0x8E040194,
+    0x002E9680: 0x8E040190,
+    0x002E9688: 0xAE000194,
+    0x002E96A4: 0xAE000190,
+    0x002E96EC: 0x8E040190,
+    0x002E96F0: 0x8E040194,
+    0x002E9854: 0xAE220190,
+    0x002E99B0: 0xAE220194,
+    0x002ED688: 0x8C850194,
+    0x002ED724: 0x8C850190,
+    0x002ED778: 0x8E040190,
+    0x002ED790: 0x8E040194,
+    0x002ED7CC: 0x8E040190,
+    0x002ED7E0: 0x8E040194,
+}.items():
+    IMM_REMAP[_va] = (_word, _XM + (_word & 0xFFFF) - 0x190)
+# Per-car manager structs: N native records then tail fields. (sites, tail lo, tail hi, new tail lo);
+# words are read from the ELF in check_patch_sites, which checks each is a load/store into [lo, hi).
+STRUCT_GROW = [
+    # ExhaustTorchMan (0x4CC, made by BackfireMan ctor 0x30F400): 20 car records of 0x3C, tail +0x4B0..+0x4CC.
+    ([0x30E32C, 0x30E334, 0x30E37C, 0x30E398, 0x30E3C0, 0x30E3CC, 0x30E3FC, 0x30E400, 0x30E84C, 0x30E86C,
+      0x30E878, 0x30E8C0, 0x30E8C4, 0x30E8CC, 0x30EAE4, 0x30EAE8, 0x30EAF0, 0x30F3E0, 0x30F62C, 0x30F63C,
+      0x30F640, 0x30F6C4, 0x30F6D4, 0x30F740, 0x30F764, 0x30F774, 0x30F78C, 0x30F790, 0x30F7A0, 0x30F7A4,
+      0x30F7AC, 0x30F7D8, 0x30F7E4, 0x30F7F0, 0x30F81C], 0x4B0, 0x4CC, BATTLE["kMaxCars"] * 0x3C),
+    # NoRulesSubtaskMgr (0xAC, ptr 0x3CD94C, ctor 0x1689E0): +4 cursor, +8 20 car records of 8, count at
+    # +0xA8 (= records +0xA0, set by 0x168DF8).
+    ([0x168E18], 0xA0, 0xA4, BATTLE["kMaxCars"] * 8),
+    ([0x1690CC], 0xA8, 0xAC, 8 + BATTLE["kMaxCars"] * 8),
+]
+WORD_PATCHES[0x001689EC] = (0x240400AC, 0x24040000 | (0xC + BATTLE["kMaxCars"] * 8))
+_TM = BATTLE["kMaxCars"] * 0x3C
+WORD_PATCHES[0x0030F41C] = (0x240404CC, 0x24040000 | (_TM + 0x1C))  # ExhaustTorchMan size
+WORD_PATCHES[0x0030F3D4] = (0x240604B0, 0x24060000 | _TM)           # record clears
+WORD_PATCHES[0x0030F80C] = (0x240604B0, 0x24060000 | _TM)
+# BackfireMan (ptr 0x3DC098): +0 torch manager, then 20 car records of 0x14 and no tail.
+WORD_PATCHES[0x0030ACC8] = (0x24040194, 0x24040000 | (4 + BATTLE["kMaxCars"] * 0x14))
+# Physics mass/contact lists (0x1DD050 MassListInit(n), called once by 0x185300 with n = 20): size them
+# for the grid. dmg_car_info (0x495118, 0x202BE0): 20 car records of 0x30 and no tail.
+WORD_PATCHES[0x0018530C] = (0x24040014, 0x24040000 | BATTLE["kMaxCars"])
+WORD_PATCHES[0x00202BEC] = (0x240403C0, 0x24040000 | (BATTLE["kMaxCars"] * 0x30))
+WORD_PATCHES[0x002031AC] = (0x28A20014, 0x28A20000 | BATTLE["kMaxCars"])
+WORD_PATCHES[0x00203138] = (0x28620014, 0x28620000 | BATTLE["kMaxCars"])
+# g_DriverTable 0x485230 (20 Driver*, count 0x48522C) -> kDriverTable (kMaxCars). Every native reference
+# is a lui 0x48 + addiu/load with immediate 0x5230 (checked in check_patch_sites).
+DRIVER_SITES = [
+    0x001B4350, 0x001B46FC, 0x001B4714, 0x001B4834, 0x001B4D38, 0x001B4FB8, 0x001B511C, 0x001B524C,
+    0x001B53EC, 0x001B5578, 0x001B55CC, 0x001B5698, 0x001B5700, 0x001B5930, 0x001B5A2C, 0x001B5A7C,
+    0x001B5ADC, 0x001B5B54, 0x001B5BAC, 0x001B5C04, 0x001B5CE8, 0x001B5E18, 0x001B5F3C, 0x001B5FFC,
+    0x001B6030, 0x001B60EC, 0x001B6150, 0x001B6224, 0x001B6250, 0x001B63F4, 0x001B66CC, 0x001B6908,
+    0x001B6B08, 0x001B6CAC, 0x001B6E34, 0x001B7208, 0x001B741C, 0x001B75B8, 0x001B7780, 0x001B781C,
+    0x001B7904, 0x001B7938, 0x001B7A78, 0x001B7AFC, 0x001B7C6C, 0x001B7CB0, 0x001B8C48, 0x001B8DEC,
+    0x001B8F04, 0x001B9028, 0x001B916C, 0x001B9298, 0x001B96D4, 0x001B97AC, 0x001B9B2C, 0x001B9E44,
+    0x001B9F2C, 0x001B9FDC, 0x001BA040, 0x001BA304, 0x001BA364, 0x001BA3B0, 0x001BA49C, 0x001BA658,
+    0x001BA6A8, 0x001BA7B0, 0x001BA89C, 0x001BAAAC, 0x001BAC68, 0x001BAD8C, 0x001BAE34, 0x001BB050,
+    0x001BB134, 0x001BB188, 0x001BB5C0, 0x001BB688, 0x001BB8C4, 0x001BBAA8, 0x001BBB38, 0x001BBB6C,
+    0x001BBBCC, 0x001BBCB4, 0x001BBD94, 0x001BBEF0, 0x001BBF18, 0x001BBF74, 0x001BC048, 0x001BC14C,
+    0x001BC190, 0x001BC210, 0x001BC22C, 0x001BC268, 0x001BC28C, 0x001BC2C8, 0x001BC330,
+]
+DRIVER_SITE_SET = set(DRIVER_SITES)
+# AI chase targets 0x3CD968 (int[20]) -> kAiChaseTable; the chain walk at 0x16CD04 stops after kMaxCars.
+PARTICIPANT_SITES_AI = {0x0016C0BC: 0x2463D968, 0x0016CC28: 0x2447D968}
+MOTIVE_ROLL_SITE = {0x00169B3C: 0x26B10004}
+WORD_PATCHES[0x0016CD04] = (0x28A20014, 0x28A20000 | BATTLE["kMaxCars"])
+# DAVMap chassis cap 30 (0x12A700) -> kChassisCapacity (request struct grown, battle_layout.h).
+WORD_PATCHES[0x0012AB20] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
+WORD_PATCHES[0x0012AB38] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
+WORD_PATCHES[0x0012AB5C] = (0x2408001E, 0x24080000 | BATTLE["kChassisCapacity"])
+# C inserted before an instruction: (code, extra local label targets). Native word checked like a patch.
+INJECT_BEFORE = {
+    # DAVMap generic drivers (0x12AEF0): the retail roster holds fewer named drivers than a big grid needs
+    # and the best-ranked search (0x12B530) fails forever once every one is used. Clear the used flags
+    # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.
+    0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) { eod_davmap_dbg(R[29].uw[0], R[21].uw[0], R[20].sw[0]); if (g_davmap_last == R[20].sw[0]) g_davmap_fallback = 1;"
+                 " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + 0x19C); int any = 0;"
+                 " for (int32_t n = 0; n < R[7].sw[0]; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
+                 " if (any) goto L_0012B530; } }", [0x0012B530]),
+    # A whole pass of repeated drivers matched no free chassis (its car is not one any driver owns): in that
+    # pass a driver takes any free chassis entry.
+    0x0012B68C: (0x54820014, "if (g_davmap_fallback) R[2].ud[0] = R[4].ud[0];", []),
+    0x0012B664: (0x10400027, "if (g_davmap_fallback) R[2].ud[0] = 1;", []),  # and skip the class check (12BEB8)
+    0x0012AEF0: (0x27BDFD80, "g_davmap_fallback = 0; g_davmap_last = -1;", []),
+}
+# DAVMap struct {n; driver[30] +4; m +0x7C; chassis[30] +0x80} (0x12A700 a0, RosterSelectContest
+# 0x12AEF0 in/out): both arrays grown to kChassisCapacity, so m and chassis[] move up by kDavmapShift.
+STRUCT_GROW.append(([0x12AB7C, 0x12AC2C, 0x12AD6C, 0x12AE34, 0x12AE60,
+                     0x12B098, 0x12B0A8, 0x12B0E8, 0x12B1C0, 0x12B1D4, 0x12B240, 0x12B330, 0x12B360, 0x12B3E8,
+                     0x12B454, 0x12B47C, 0x12B498, 0x12B66C, 0x12B678, 0x12B6D4, 0x12B6D8, 0x12B734, 0x12B7FC,
+                     0x12B80C, 0x12B834, 0x12B848, 0x12B864, 0x12B8C0, 0x12B900,
+                     0x12C4B8, 0x12C508, 0x12C518, 0x12C548, 0x12BC70, 0x12BE60,
+                     # struct users via the Eve's DAVMap global (relocated below) or an owner copy
+                     0x11FA58, 0x11FAC4, 0x11FB4C, 0x11FB58, 0x11FB84, 0x11FD94, 0x11FE94, 0x11FEB0,
+                     0x11FFA8, 0x120018, 0x12008C, 0x1200B4, 0x1200CC,
+                     0x120190, 0x120194, 0x120200, 0x120204, 0x12027C, 0x120294, 0x1202BC, 0x1202CC, 0x1202DC,
+                     0x1202E8, 0x120314, 0x120418, 0x120520, 0x120534, 0x1221EC, 0x122230, 0x122248,
+                     0x369928, 0x36993C, 0x111E14, 0x111E28] + [_va for _va in range(0x12BBD8, 0x12BC6C, 4)],
+                    0x7C, 0xF8, 0x7C + BATTLE["kDavmapShift"]))
+# RosterSelectContest frame (0x280): chassis-used flags sp+0x50 and driver-used flags sp+0xD0 hold 32 each.
+_FW = max(0, (BATTLE["kChassisCapacity"] - 32) * 4)
+FRAME_GROW = {0x0012AEF0: (0x280, [(0xD0, _FW), (0x150, 2 * _FW)])}
+_dav = INJECT_BEFORE[0x0012B594]
+INJECT_BEFORE[0x0012B594] = (_dav[0], _dav[1].replace("0x19C)", "%s)" % hex(0x19C + 2 * _FW)), _dav[2])
+# The Eve's DAVMap global (native 0x439578, 0xF8 bytes) lives at kDavmapGlobal in the grown layout.
+DAVMAP_GLOBAL_SITES = {0x0011FA38: (0x24639578, 0), 0x0011FF88: (0x24459578, 0), 0x00120170: (0x24659578, 0),
+                       0x00120548: (0x24439578, 0), 0x001206F8: (0x24C69578, 0), 0x001221E4: (0x24539578, 0),
+                       0x001207C8: (0x248495F8, 0x80 + BATTLE["kDavmapShift"])}
+# Inline 0xF8-byte struct copies (0x20-byte loop to +0xE0, then a 0x18 tail): at the tail, copy the whole
+# grown struct from (src - 0xE0) to (dst - 0xE0); the native tail then rewrites the same bytes.
+for _va, _w, _d, _s in ((0x0011FAFC, 0x68820007, 3, 4), (0x0012005C, 0x68A20007, 4, 5),
+                        (0x00120240, 0x68A30007, 2, 5), (0x001205EC, 0x68C80007, 3, 6)):
+    INJECT_BEFORE[_va] = (_w, "{ const uint32_t d = R[%d].uw[0] - 0xE0u, s = R[%d].uw[0] - 0xE0u;"
+                              " for (uint32_t i = 0; i < %#xu; i += 4) MEM_SW(d + i, MEM_LW(s + i)); }"
+                              % (_d, _s, BATTLE["kDavmapSize"]), [])
+# Absolute retargets {va: (word, new address)}: addiu sets rt, a load/store uses the address.
+_SK = BATTLE["kAiSkillTable"]
+ABS_SITES = {0x0015EE24: (0xE6E1D768, _SK), 0x0015EFB4: (None, _SK), 0x0015EFB8: (None, _SK),
+             0x0015F074: (None, _SK), 0x0015F078: (None, _SK), 0x0015F0A8: (None, _SK), 0x0015F0AC: (None, _SK),
+             0x0015F3A8: (None, _SK), 0x0015F3B4: (None, _SK + 0xC), 0x0015F5AC: (None, _SK),
+             0x0015F630: (None, _SK), 0x0015F63C: (None, _SK + 0xC), 0x0015F6A0: (None, _SK), 0x0015F6B0: (None, _SK + 0xC),
+             0x0015F718: (None, _SK), 0x0015F728: (None, _SK + 0xC), 0x0015F788: (None, _SK), 0x0015F794: (None, _SK + 0xC),
+             0x0015F7C0: (None, _SK), 0x0015F7CC: (None, _SK + 0xC)}
+# Grid-sized locals: 0x15F7E8 copies each record's driver to sp+0 (room for 20); 0x15ED10 keeps 0xC per car at
+# sp+0x5B0 (room for 20).
+FRAME_GROW[0x0015F7E8] = (0x80, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
+FRAME_GROW[0x0015ED10] = (0x760, [(0x6A0, ((BATTLE["kMaxCars"] - 20) * 0xC + 15) & ~15)])
+IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW)}  # driver flag store through sp + i*4
 for _va, _word in _BATTLE_SITES.items():
     WORD_PATCHES[_va] = (_word, (_word & 0xFFFF0000) | _BATTLE_OFFSET[_word & 0xFFFF])
 
@@ -197,15 +397,49 @@ VISUAL_CAR_PATCH_SITES = {
 
 def check_patch_sites(elf):
     """Refuse to translate a different executable with these addresses."""
+    for va in DRIVER_SITES:
+        w = elf.read32(va)
+        if w & 0xFFFF != 0x5230 or ((w >> 26) != 0x09 and (w >> 26) not in SETUP_LS):
+            raise SystemExit("driver table site %08x: %08x" % (va, w))
+    for va, (old, _c, _l) in INJECT_BEFORE.items():
+        if elf.read32(va) != old:
+            raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
+    for va, (old, new) in list(ABS_SITES.items()):
+        w = elf.read32(va)
+        if (w & 0xFFFF) not in (0xD768, 0xD774) or (old is not None and w != old):
+            raise SystemExit("abs site %08x: %08x" % (va, w))
+        ABS_SITES[va] = (w, new)
+    for va, (old, new) in IMM_REMAP_EXTRA.items():
+        if elf.read32(va) != old:
+            raise SystemExit("imm site %08x" % va)
+        IMM_REMAP[va] = (old, new)
+    for sites, lo, hi, new_lo in STRUCT_GROW:
+        for va in sites:
+            w = elf.read32(va)
+            if lo == 0x7C and hi == 0xF8 and 0x12BBD8 <= va < 0x12BC6C and (((w >> 21) & 31) == 29 or not (((w >> 26) in SETUP_LS or (w >> 26) == 0x09) and lo <= (w & 0xFFFF) < hi)):
+                continue  # 12BBD8 copy prologue: only its struct tail accesses
+
+            imm = w & 0xFFFF
+            if ((w >> 26) not in SETUP_LS and (w >> 26) != 0x09) or not lo <= imm < hi:
+                raise SystemExit("struct grow site %08x: %08x is not a load/store in [%x, %x)" % (va, w, lo, hi))
+            IMM_REMAP[va] = (w, new_lo + imm - lo)
     for va, (old, _new) in WORD_PATCHES.items():
         if elf.read32(va) != old:
             raise SystemExit("patch site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, old in VISUAL_CAR_PATCH_SITES.items():
         if elf.read32(va) != old:
             raise SystemExit("visual car site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
+    for va, old in {**SETUP_GLOBAL_SITES, **SETUP_SIZE_SITES, **PARTICIPANT_SITES, **PARTICIPANT_SITES_AI, **MOTIVE_ROLL_SITE, **{k: v[0] for k, v in DAVMAP_GLOBAL_SITES.items()},
+                    **{k: v[0] for k, v in IMM_REMAP.items()}}.items():
+        if elf.read32(va) != old:
+            raise SystemExit("race setup site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, old in CONTEST_TABLE_SITES.items():
         if elf.read32(va) != old:
             raise SystemExit("contest site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
+
+
+def m_ls(gen, name, w, va, rs, rt, rd, sa, imm, si, ea):
+    return getattr(gen, "i_" + name)(w, va, rs, rt, rd, sa, imm, si, ea)
 
 
 class Gen:
@@ -227,7 +461,7 @@ class Gen:
             return "R[%d].uw[0]" % base
         return "(R[%d].uw[0] + %s)" % (base, simm(off))
 
-    def op(self, va, davmap_stack=False):
+    def op(self, va, davmap_stack=False, setup_owner=None):
         """Return C for one non-control-flow instruction."""
         w = self.word(va)
         i = rz.Instruction(w, va, CAT)
@@ -238,6 +472,8 @@ class Gen:
         sa = (w >> 6) & 31
         imm = w & 0xFFFF
         si = sx16(imm)
+        if va in IMM_REMAP:
+            si = IMM_REMAP[va][1]
         ea = self.addr_expr(rs, si)
         if va in CONTEST_TABLE_SITES:
             # Absolute runtime-owned table: the paired lui of 0x003C0000 may be
@@ -261,6 +497,69 @@ class Gen:
             if va == VISUAL_CAR_UNREGISTER:
                 return f"eod_visual_car_unregister({ea}, {U32(16)});"
             return "eod_visual_car_reset(); " + self.i_sw(w, va, rs, rt, rd, sa, imm, si, ea)
+        if va in PARTICIPANT_SITES:
+            return set_s32(rt, hx(BATTLE["kParticipantTable"]))
+        if va in PARTICIPANT_SITES_AI:
+            return set_s32(rt, hx(BATTLE["kAiChaseTable"]))
+        if va in DAVMAP_GLOBAL_SITES:
+            return set_s32(rt, hx(BATTLE["kDavmapGlobal"] + DAVMAP_GLOBAL_SITES[va][1]))
+        if va in ABS_SITES:
+            if name in ("addiu", "daddiu"):
+                return set_s32(rt, hx(ABS_SITES[va][1]))
+            return m_ls(self, name, w, va, rs, rt, rd, sa, imm, si, hx(ABS_SITES[va][1]))
+        if va in MOTIVE_ROLL_SITE:
+            return set_s32(rt, hx(BATTLE["kMotiveRolls"]))
+        if va in DRIVER_SITE_SET:
+            if name in ("addiu", "daddiu"):
+                return set_s32(rt, hx(BATTLE["kDriverTable"]))
+            return m_ls(self, name, w, va, rs, rt, rd, sa, imm, si, hx(BATTLE["kDriverTable"]))
+        if va in SETUP_GLOBAL_SITES:
+            native = BATTLE["kSetupGlobalNative"]
+            target = (0x00490000 + si) - native
+            moved = hx(BATTLE["kSetupGlobal"] + (target + BATTLE["kSetupGrowth"] if target >= BATTLE["kSetupTail"] else target))
+            if name in ("addiu", "daddiu"):
+                return set_s32(rt, moved)
+            ea = moved
+            return m_ls(self, name, w, va, rs, rt, rd, sa, imm, si, ea)
+        if va in SETUP_SIZE_SITES:
+            size = BATTLE["kSetupClear"] + BATTLE["kSetupGrowth"]
+            if va == 0x00210E5C:  # a0 = the WD being cleared
+                return set_s32(rt, "(eod_setup_is_wd(%s) ? %s : %s)" % (U32(4), hx(size), hx(BATTLE["kSetupClear"])))
+            return set_s32(rt, hx(size))
+        if setup_owner is not None and rs == 29:
+            chassis = SETUP_CHASSIS.get(getattr(self, 'cur_func', None))
+            cgrow = BATTLE["kChassisGrowth"] if chassis is not None else 0
+            growth = BATTLE["kSetupGrowth"] + cgrow
+            if name in ("addiu", "daddiu", "addi") and rt == 29 and si in (-setup_owner, setup_owner):
+                if si < 0:
+                    return set_s32(29, "%s - %s" % (U32(29), hx(setup_owner + growth))) + " eod_setup_enter(R[29].uw[0]);"
+                return "eod_setup_leave(R[29].uw[0]); " + set_s32(29, "%s + %s" % (U32(29), hx(setup_owner + growth)))
+            if si >= BATTLE["kSetupTail"]:
+                shift = BATTLE["kSetupGrowth"]
+                if chassis is not None and si >= chassis + BATTLE["kChassisArrayEnd"]:
+                    shift += cgrow
+                ea = "(%s + %s)" % (U32(29), hx(si + shift))
+                if name in ("addiu", "daddiu", "addi"):
+                    return set_s32(rt, ea)
+        elif rs not in (0, 29) and SETUP_FIX_LO <= si <= SETUP_FIX_HI:
+            if name in ("addiu", "daddiu", "addi"):
+                return set_s32(rt, "eod_setup_fix(%s + %s)" % (U32(rs), hx(si)))
+            if (w >> 26) in SETUP_LS:
+                ea = "eod_setup_fix(%s)" % ea
+        grow = FRAME_GROW.get(getattr(self, 'cur_func', None))
+        if grow and grow[1][-1][1] and rs == 29:
+            frame, steps = grow
+            total = steps[-1][1]
+            if name in ("addiu", "daddiu", "addi") and rt == 29 and si in (-frame, frame):
+                return set_s32(29, "%s %s %s" % (U32(29), "-" if si < 0 else "+", hx(frame + total)))
+            shift = 0
+            for at, sh in steps:
+                if si >= at:
+                    shift = sh
+            if shift:
+                ea = "(%s + %s)" % (U32(29), hx(si + shift))
+                if name in ("addiu", "daddiu", "addi"):
+                    return set_s32(rt, ea)
         if davmap_stack and rs == 29:
             # DAVMapMakeForEve's used-vehicle array begins at sp+A00 and
             # occupies320 words before locals at sp+F00. With >320 vehicle
@@ -868,6 +1167,8 @@ class FuncEmitter:
                 t = i.getBranchVramGeneric() if i.isBranch() else i.getInstrIndexAsVram()
                 if self.local(t):
                     self.labels.add(t)
+            if va in INJECT_BEFORE:
+                self.labels.update(INJECT_BEFORE[va][2])
             if va in self.g.tables:
                 for t in self.g.tables[va]["targets"]:
                     if self.local(t):
@@ -886,7 +1187,9 @@ class FuncEmitter:
         # COP2 macro instructions (CO bit set)
         if (w >> 26) == 0x12 and (w >> 25) & 1:
             return self.g.vu_macro(w, va)
-        return self.g.op(va, davmap_stack=self.start == 0x0012A700)
+        frame = SETUP_OWNERS.get(self.start, 0)
+        self.g.cur_func = self.start
+        return self.g.op(va, davmap_stack=self.start == 0x0012A700, setup_owner=frame if frame else None)
 
     def branch_cond(self, i, w):
         name = i.getOpcodeName()
@@ -942,6 +1245,8 @@ class FuncEmitter:
             lab = ("L_%08X:; /* %s */" % (va, g.syms[va][0]) if va in g.syms else "L_%08X:;" % va) if va in self.labels else None
             if lab:
                 body.append(lab)
+            if va in INJECT_BEFORE:
+                body.append("  " + INJECT_BEFORE[va][1])
             if va in NATIVE_MATRIX_BLOCKS:
                 expected, call = NATIVE_MATRIX_BLOCKS[va]
                 span = list(range(va, va + len(expected) * 4, 4))

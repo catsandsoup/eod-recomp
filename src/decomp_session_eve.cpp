@@ -8,6 +8,7 @@
 // stack frames, callee return addresses ($ra), and $v0/$a* exit state so EOD_DIFF
 // achieves 0 mismatches against the recompiled originals.
 
+#include "battle_layout.h"
 #include "decomp_session_eve.h"
 
 #include "core/diff_harness.h"
@@ -518,7 +519,7 @@ void decomp_00114860(void) {
         for (int sub = 0; sub < 2; ++sub) {
             const uint32_t idx = static_cast<uint32_t>(pair * 2 + sub);
             const uint32_t row = 0x003C4118u + idx * 0x1Cu;
-            const uint32_t def_type = (lwu(contest + 2468u) & 0x8800u) ? 5u : 4u;
+            const uint32_t def_type = (lwu(contest + battle_layout::setup_off(2468u)) & 0x8800u) ? 5u : 4u;
             sw(sp + 32u, def_type);
             call(f_00120C50, hud_ras[sub][0]);
             uint32_t chosen = lwu(sp + 32u);
@@ -549,7 +550,7 @@ void decomp_00114860(void) {
     const uint64_t bail_a = reg64(2);
 
     uint64_t bail_b = 0ull;
-    if (lw(contest + 2484u) == 4) {
+    if (lw(contest + battle_layout::setup_off(2484u)) == 4) {
         bail_b = 1ull;
     } else if ((call(f_002CBCC8, 0x00114A14u), reg64(2)) != 0ull) {
         bail_b = 1ull;
@@ -557,7 +558,7 @@ void decomp_00114860(void) {
         bail_b = 1ull;
     } else if ((call(f_002E2D28, 0x00114A34u), reg64(2)) != 0ull) {
         bail_b = 1ull;
-    } else if (lw(contest + 2468u) == 0x127) {
+    } else if (lw(contest + battle_layout::setup_off(2468u)) == 0x127) {
         bail_b = 1ull;
     }
 
@@ -587,7 +588,7 @@ void decomp_00114860(void) {
     }
 
     set(4, lw(sp + 48u));
-    set(5, lw(contest + 2480u));
+    set(5, lw(contest + battle_layout::setup_off(2480u)));
     call(f_00120E08, 0x00114AC0u);
 
     sw(0x00437BC4u, lwu(sp + 48u));
@@ -721,7 +722,7 @@ void decomp_00120650(void) {
             }
             set64(4, a1);
             set64(5, contest_idx);
-            set(6, 0x00439578);
+            set(6, static_cast<int32_t>(battle_layout::kDavmapGlobal));
             set64(7, sub_idx);
             call(f_0012AEF0, 0x00120708u);
             set64(4, a0);
@@ -753,19 +754,26 @@ void decomp_00120BE8(void) {
     sw(0x003C4BE8u, 1u);
 }
 
+struct SetupOwner {  // registers a C++ owner frame's race setup (ee.h eod_setup_fix)
+    uint32_t wd;
+    explicit SetupOwner(uint32_t sp) : wd(sp) { eod_setup_enter(wd); }
+    ~SetupOwner() { eod_setup_leave(wd); }
+};
+
 // ---- 5. 0x002A2C98: GameDoSingle ----
 void decomp_002A2C98(void) {
-    Frame frame(0x1930);
+    Frame frame(0x1930 + battle_layout::kSetupGrowth + battle_layout::kChassisGrowth);
     const uint32_t sp = reg(29);
-    sd(sp + 6416u, reg64(30));
-    sd(sp + 6400u, reg64(23));
-    sd(sp + 6384u, reg64(22));
-    sd(sp + 6368u, reg64(21));
-    sd(sp + 6352u, reg64(20));
-    sd(sp + 6336u, reg64(19));
-    sd(sp + 6320u, reg64(18));
-    sd(sp + 6304u, reg64(17));
-    sd(sp + 6288u, reg64(16));
+    const SetupOwner setup_owner(sp);  // WD at sp+0 (battle_layout.h kSetup*)
+    sd(sp + battle_layout::owner_off(6416u), reg64(30));
+    sd(sp + battle_layout::owner_off(6400u), reg64(23));
+    sd(sp + battle_layout::owner_off(6384u), reg64(22));
+    sd(sp + battle_layout::owner_off(6368u), reg64(21));
+    sd(sp + battle_layout::owner_off(6352u), reg64(20));
+    sd(sp + battle_layout::owner_off(6336u), reg64(19));
+    sd(sp + battle_layout::owner_off(6320u), reg64(18));
+    sd(sp + battle_layout::owner_off(6304u), reg64(17));
+    sd(sp + battle_layout::owner_off(6288u), reg64(16));
 
     set(4, 1);
     call(f_0013D2B8, 0x002A2CCCu);
@@ -777,7 +785,7 @@ void decomp_002A2C98(void) {
     call(f_0013D448, 0x002A2CE8u);
     set(4, 0);
     call(f_0012A608, 0x002A2CF0u);
-    sw(sp + 6280u, lwu(reg(2) + 4u));
+    sw(sp + battle_layout::owner_off(6280u), lwu(reg(2) + 4u));
 
     const HudPlayerSetupRas init_ras = {
         0x002A2D08u, 0x002A2D1Cu, 0x002A2D24u, 0x002A2D30u, 0x002A2D44u,
@@ -790,17 +798,17 @@ void decomp_002A2C98(void) {
         {0x002A2EE8u, 0x002A2F20u}, {0x002A2EF4u, 0x002A2F2Cu},
     };
 
-    const uint32_t event_setup = sp + 0x990u;
+    const uint32_t event_setup = sp + battle_layout::owner_off(0x990u);
     const uint32_t car_name_buf = sp + 0xCu;
-    const uint32_t event_name_buf = sp + 0x9E0u;
-    const uint32_t track_name_buf = sp + 0xBA0u;
+    const uint32_t event_name_buf = sp + battle_layout::owner_off(0x9E0u);
+    const uint32_t track_name_buf = sp + battle_layout::owner_off(0xBA0u);
     uint32_t custom_car_loaded = 0u;
 
     for (;;) {
-        set(4, static_cast<int32_t>(sp + 0x1888u));
+        set(4, static_cast<int32_t>(sp + battle_layout::owner_off(0x1888u)));
         set(5, 0);
         call(f_002A75E0, 0x002A3074u);
-        uint32_t selected_car = lwu(sp + 6280u);
+        uint32_t selected_car = lwu(sp + battle_layout::owner_off(6280u));
         if (reg64(2) == 0ull) break;
 
         // Car select confirmed: configure player 0 car and open track select
@@ -808,20 +816,20 @@ void decomp_002A2C98(void) {
 
         set64(4, sp);
         call(f_00210E50, 0x002A2DB0u);
-        sw(sp + 6272u, 0xFFFFFFFFu);
+        sw(sp + battle_layout::owner_off(6272u), 0xFFFFFFFFu);
         set(4, static_cast<int32_t>(event_setup));
         call(f_002A3478, 0x002A2DC4u);
-        sw(sp + 6276u, 0u);
+        sw(sp + battle_layout::owner_off(6276u), 0u);
 
         bool first_track_iter = true;
         for (;;) {
             if (!first_track_iter && custom_car_loaded != 0u) {
-                set(4, static_cast<int32_t>(sp + 0x1880u));
+                set(4, static_cast<int32_t>(sp + battle_layout::owner_off(0x1880u)));
                 call(f_002D60C0, 0x002A3048u);
             }
             first_track_iter = false;
-            set(4, static_cast<int32_t>(sp + 0x1880u));
-            set(5, static_cast<int32_t>(sp + 0x1884u));
+            set(4, static_cast<int32_t>(sp + battle_layout::owner_off(0x1880u)));
+            set(5, static_cast<int32_t>(sp + battle_layout::owner_off(0x1884u)));
             set(6, static_cast<int32_t>(event_setup));
             call(f_002C7340, 0x002A3058u);
             if (reg64(2) == 0ull) {
@@ -831,13 +839,13 @@ void decomp_002A2C98(void) {
             }
 
             // Track/event selected: build event descriptor and run contest or quick race
-            set(4, lw(sp + 6272u));
+            set(4, lw(sp + battle_layout::owner_off(6272u)));
             call(f_00125558, 0x002A2DE8u);
             set(4, static_cast<int32_t>(car_name_buf));
             set(5, static_cast<int32_t>(reg(2) + 8u));
             call(f_003A778C, 0x002A2DF4u);
 
-            const uint32_t ev_idx = lwu(sp + 6272u);
+            const uint32_t ev_idx = lwu(sp + battle_layout::owner_off(6272u));
             set(4, static_cast<int32_t>(ev_idx));
             call(f_00125558, 0x002A2E00u);
             const uint32_t ev_info = reg(2);
@@ -865,10 +873,10 @@ void decomp_002A2C98(void) {
             sw(event_setup + 32u, reg(2));
 
             set(4, static_cast<int32_t>(event_name_buf));
-            set(5, lw(sp + 6272u));
+            set(5, lw(sp + battle_layout::owner_off(6272u)));
             call(f_0012A700, 0x002A2E68u);
 
-            set(4, lw(sp + 2512u));
+            set(4, lw(sp + battle_layout::owner_off(2512u)));
             call(f_002C18B8, 0x002A2E70u);
 
             if (custom_car_loaded != 0u) {
@@ -876,13 +884,13 @@ void decomp_002A2C98(void) {
                 call(f_0013D2D0, 0x002A2E80u);
                 set(4, 0);
                 call(f_002D5B50, 0x002A2E88u);
-                selected_car = lwu(sp + 6280u);
+                selected_car = lwu(sp + battle_layout::owner_off(6280u));
                 setup_player_car_slot(0u, selected_car, track_ras);
             }
 
             set64(4, sp);
             set(5, static_cast<int32_t>(event_name_buf));
-            set(6, lw(sp + 6276u));
+            set(6, lw(sp + battle_layout::owner_off(6276u)));
             call(f_002A2BB0, 0x002A2F40u);
 
             uint32_t use_career_flow = 0u;
@@ -893,20 +901,20 @@ void decomp_002A2C98(void) {
                 call(f_0033C2B0, 0x002A2F58u);
                 if (reg64(2) != 0ull) use_career_flow = 1u;
             }
-            set(4, static_cast<int32_t>(sp + 0xAE0u));
+            set(4, static_cast<int32_t>(sp + battle_layout::owner_off(0xAE0u)));
             set(5, 0);
             call(f_003332D0, 0x002A2F70u);
-            if (reg64(2) != 0ull && lw(sp + 2836u) != 0) {
+            if (reg64(2) != 0ull && lw(sp + battle_layout::owner_off(2836u)) != 0) {
                 use_career_flow = 1u;
             }
 
             if (use_career_flow == 0u) {
-                sw(sp + 2976u, 0x00414620u);
+                sw(sp + battle_layout::owner_off(2976u), 0x00414620u);
                 call(f_0012EA98, 0x002A2F90u);
-                sw(sp + 2980u, reg(2));
+                sw(sp + battle_layout::owner_off(2980u), reg(2));
                 call(f_002CE198, 0x002A2F98u);
-                sw(sp + 2984u, reg(2));
-                const uint32_t result_buf = sp + 0xBB0u;
+                sw(sp + battle_layout::owner_off(2984u), reg(2));
+                const uint32_t result_buf = sp + battle_layout::owner_off(0xBB0u);
                 for (;;) {
                     call(f_00120FB8, 0x002A2FCCu);
                     if (reg64(2) == 0ull) break;
@@ -922,8 +930,8 @@ void decomp_002A2C98(void) {
                 }
                 set(4, static_cast<int32_t>(result_buf));
                 call(f_00120FF8, 0x002A2FE0u);
-                set(4, lw(sp + 3004u));
-                set(5, lw(sp + 3008u));
+                set(4, lw(sp + battle_layout::owner_off(3004u)));
+                set(5, lw(sp + battle_layout::owner_off(3008u)));
                 set(6, 0);
                 call(f_0012D0C0, 0x002A2FF0u);
                 set(4, static_cast<int32_t>(track_name_buf));
@@ -931,7 +939,7 @@ void decomp_002A2C98(void) {
                 call(f_002A3910, 0x002A2FFCu);
             } else {
                 set(4, static_cast<int32_t>(car_name_buf));
-                set(5, lw(sp + 2512u));
+                set(5, lw(sp + battle_layout::owner_off(2512u)));
                 set(6, static_cast<int32_t>(event_name_buf));
                 call(f_0012AEE8, 0x002A3010u);
                 set64(4, sp);
@@ -951,15 +959,15 @@ void decomp_002A2C98(void) {
         IRQ_CHECK();
     }
 
-    set64(30, ld(sp + 6416u));
-    set64(23, ld(sp + 6400u));
-    set64(22, ld(sp + 6384u));
-    set64(21, ld(sp + 6368u));
-    set64(20, ld(sp + 6352u));
-    set64(19, ld(sp + 6336u));
-    set64(18, ld(sp + 6320u));
-    set64(17, ld(sp + 6304u));
-    set64(16, ld(sp + 6288u));
+    set64(30, ld(sp + battle_layout::owner_off(6416u)));
+    set64(23, ld(sp + battle_layout::owner_off(6400u)));
+    set64(22, ld(sp + battle_layout::owner_off(6384u)));
+    set64(21, ld(sp + battle_layout::owner_off(6368u)));
+    set64(20, ld(sp + battle_layout::owner_off(6352u)));
+    set64(19, ld(sp + battle_layout::owner_off(6336u)));
+    set64(18, ld(sp + battle_layout::owner_off(6320u)));
+    set64(17, ld(sp + battle_layout::owner_off(6304u)));
+    set64(16, ld(sp + battle_layout::owner_off(6288u)));
 }
 
 // ---- 6. 0x002A3220: GameDoHeadToHead ----

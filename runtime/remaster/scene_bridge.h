@@ -4,6 +4,7 @@
 // live car dents, skeletal bone palettes, and 2D HUD overlays directly from EE RAM & C++ hooks.
 #pragma once
 
+#include "../../src/battle_layout.h"
 #include "graf_loader.h"
 #include "scene_types.h"
 #include <cstdint>
@@ -20,8 +21,8 @@ namespace remaster {
 namespace ee_addr {
 constexpr uint32_t kGrafPtr         = 0x003D1C18; // Resident GRAF pointer (track.grf)
 constexpr uint32_t kGrafCondFlag    = 0x003D1B34; // u32 GRAF 0x101/0x103 condition flag (0x214468)
-constexpr uint32_t kSessionPtr      = 0x00495BE0; // Active session STRUCT directly (0x211150 returns &0x495BE0)
-constexpr uint32_t kSessionEventMask= 0x00495C1C; // u32 active event mode bitmask = *(0x495BE0 + 0x3C) (0x223090)
+constexpr uint32_t kSessionPtr      = battle_layout::kSetupGlobal + battle_layout::setup_off(0x990); // event setup of the world WD (0x211150; native 0x495BE0)
+constexpr uint32_t kSessionEventMask= kSessionPtr + 0x3C; // u32 active event mode bitmask (0x223090; native 0x495C1C)
 constexpr uint32_t kCameraRotation  = 0x003E57A8; // float[9] row-major (right, down, forward)
 constexpr uint32_t kCameraPosition  = 0x003E57CC; // float[3] world-space camera position
 constexpr uint32_t kNearZ           = 0x004D7C10; // float near plane

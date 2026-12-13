@@ -29,6 +29,7 @@
 //
 // Full ledger, struct maps & MMO dedicated-server notes:
 // docs/DECOMP_PHYSICS_COLLISION.md.
+#include "battle_layout.h"
 #include "decomp_physics_collision.h"
 
 #include "core/diff_harness.h"
@@ -167,7 +168,7 @@ constexpr uint32_t kCountdownStarted         = 0x00485094u;  // 0x480000 + 20628
 constexpr uint32_t kFeatEnabledFlag          = 0x004850A0u;  // 0x480000 + 20640
 constexpr uint32_t kRaceStartHookPtr         = 0x004850B8u;  // 0x480000 + 20664
 constexpr uint32_t kDriverCount              = 0x0048522Cu;  // 0x480000 + 21036
-constexpr uint32_t kDriverArrayBase          = 0x00485230u;
+constexpr uint32_t kDriverArrayBase          = battle_layout::kDriverTable;
 constexpr uint32_t kSelectedDriverIndex      = 0x00485280u;  // 0x480000 + 21120
 constexpr uint32_t kHumanPlayerCount         = 0x004852A0u;  // 0x480000 + 21152
 constexpr uint32_t kCountdownBannerActive    = 0x004852A4u;  // 0x480000 + 21156

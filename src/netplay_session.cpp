@@ -188,7 +188,7 @@ EventFinishState native_outcome(uint32_t slot, EventCompletionMode mode) {
     if (mode != EventCompletionMode::Race) return EventFinishState::Active;
     // The native lap completion path sets driver+0x34. Use the lap target as
     // well so a different mid-race native exit cannot qualify as a line finish.
-    const auto driver = ee_r32(0x00485230 + 4 * slot);
+    const auto driver = ee_r32(battle_layout::kDriverTable + 4 * slot);
     const auto laps = ee_r32(0x0048501C);
     if (driver && driver <= EE_RAM_SIZE - 0x44 && !(driver & 3) && laps &&
         ee_r32(driver + 4) == car && ee_r32(driver + 0x34) && ee_r32(driver + 0x40) >= laps)
@@ -298,7 +298,7 @@ void test_terminal_records(uint32_t event_id, uint32_t tick, size_t local_slot,
             const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i));
             if (!car || car > EE_RAM_SIZE - 0x1BF0) continue;
             if (action == "finish") {
-                const auto driver = ee_r32(0x00485230 + 4 * i);
+                const auto driver = ee_r32(battle_layout::kDriverTable + 4 * i);
                 const auto laps = ee_r32(0x0048501C);
                 if (!driver || driver > EE_RAM_SIZE - 0x44 || !laps || ee_r32(driver + 4) != car)
                     continue;
@@ -3767,7 +3767,7 @@ std::vector<std::string> Session::speakers() const {
 void Session::roster_pre(uint32_t description) {
     Impl &d = *d_;
     d.content_note.clear();
-    const uint32_t count = ee_r32(description + 0x98C);
+    const uint32_t count = ee_r32(description + battle_layout::setup_off(0x98C));
     if (count == 0 || count > kMaxPlayers) {
         error_ = d.last_error = "The event reported an invalid starting grid size.";
         d.abort_requested = true;
@@ -3796,7 +3796,7 @@ void Session::roster_pre(uint32_t description) {
         // Reserve exactly one host seat, by native pad-zero identity. Duplicate
         // vehicle selections are valid and must not consume additional seats.
         uint32_t host_slot = count;
-        const bool detention = ee_r32(description + 0x9A4) == kDetention;
+        const bool detention = ee_r32(description + battle_layout::setup_off(0x9A4)) == kDetention;
         for (uint32_t i = 0; i < count; ++i) {
             if (ee_r32(rec(i) + 0x68) == d.my_vehicle &&
                 (!detention || vehicle_name(ee_r32(rec(i) + 0x6C)) == "Bus")) {
@@ -3845,7 +3845,7 @@ void Session::roster_pre(uint32_t description) {
 }
 void Session::roster_post(uint32_t description) {
     Impl &d = *d_;
-    const uint32_t count = ee_r32(description + 0x98C);
+    const uint32_t count = ee_r32(description + battle_layout::setup_off(0x98C));
     if (count == 0 || count > kMaxPlayers) {
         error_ = d.last_error = "The event reported an invalid starting grid size.";
         d.abort_requested = true;
@@ -3863,7 +3863,7 @@ void Session::roster_post(uint32_t description) {
         error_ = d.last_error = "Both drivers must be connected to start a 1v1 Battle.";
         d.abort_requested = true; session_abort_event(); return;
     }
-    bool trailer_grid = drivers && count == 2 * drivers && (ee_r32(description + 0x9A4) & 0x800);
+    bool trailer_grid = drivers && count == 2 * drivers && (ee_r32(description + battle_layout::setup_off(0x9A4)) & 0x800);
     for (uint32_t i = drivers; trailer_grid && i < count; ++i) {
         trailer_grid = ee_r32(rec(i)) == 0x56;
     }
@@ -3880,7 +3880,7 @@ void Session::roster_post(uint32_t description) {
             d.roster[i].vehicle = ee_r32(rec(i) + 0x6C);
         }
         const bool mine = d.roster[i].owner == local_id;
-        if (ee_r32(description + 0x9A4) == kDetention && d.roster[i].owner == 0)
+        if (ee_r32(description + battle_layout::setup_off(0x9A4)) == kDetention && d.roster[i].owner == 0)
             netplay_hooks::detention_bus_slot = static_cast<int>(i);
         if (mine && d.my_slot >= 0) {
             error_ = d.last_error = "The starting grid assigned your controller to more than one car.";
@@ -3964,7 +3964,7 @@ void Session::race_frame() {
             d.local_finish = EventFinishState::Completed;
         if (d.local_finish != EventFinishState::Active) {
             if (d.native_lap_driver && d.local_finish == EventFinishState::Finished) {
-                const auto driver = ee_r32(0x00485230 + 4 * d.my_slot);
+                const auto driver = ee_r32(battle_layout::kDriverTable + 4 * d.my_slot);
                 std::fprintf(stderr, "[netplay-test] native crossing event=%u slot=%d tick=%u lap=%u target=%u finished=%u\n",
                              d.event_id, d.my_slot, d.tick, ee_r32(driver + 0x40), ee_r32(0x0048501C), ee_r32(driver + 0x34));
             }
@@ -4523,7 +4523,7 @@ void Session::step_begin() {
             ee_w32(0x003CE55C, 1);
             // The native skill, catch-up and steering logic reads this live descriptor.
             std::fprintf(stderr, "[netplay-test] retail CPU event=%u owner=%u slot=%d strength=%u\n",
-                         d.event_id, d.my_id, d.my_slot, ee_r32(0x00495BE0 + 0x28));
+                         d.event_id, d.my_id, d.my_slot, ee_r32(battle_layout::kSetupGlobal + battle_layout::setup_off(0x990) + 0x28));
         }
         if (std::getenv("EOD_NETPLAY_TEST_TERMINAL"))
             std::fprintf(stderr, "[netplay-test] active type=%08x mode=%u participant_mask=%04x\n",

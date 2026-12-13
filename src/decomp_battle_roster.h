@@ -13,6 +13,7 @@
 // Battle (4 AI / 8 AI), custom-map, mutator, and online netplay hooks.
 #pragma once
 
+#include "battle_layout.h"
 #include <cstdint>
 
 namespace decomp_battle {
@@ -49,10 +50,10 @@ inline constexpr uint32_t kSceneCarList2Ptr      = 0x00495CB8u; // uint32_t* sec
 // ---- Session description & participant record layout ----
 inline constexpr uint32_t kDescOffHeader         = 0x00Cu; // passed to finalize f_00112408
 inline constexpr uint32_t kDescOffRecords        = 0x02Cu; // CarDescription[] base
-inline constexpr uint32_t kDescOffCarCount       = 0x98Cu; // int32_t participant count (records + 2400)
-inline constexpr uint32_t kDescOffEventType      = 0x9A4u; // int32_t event type bitmask / ID
-inline constexpr uint32_t kDescOffGhostOrder     = 0x9A8u; // int32_t 0 = ghost before trailers, nonzero = after
-inline constexpr uint32_t kDescOffHasGhost       = 0x9B4u; // int32_t nonzero to append GhostCar
+inline constexpr uint32_t kDescOffCarCount       = battle_layout::setup_off(0x98Cu); // int32_t participant count (records + 2400)
+inline constexpr uint32_t kDescOffEventType      = battle_layout::setup_off(0x9A4u); // int32_t event type bitmask / ID
+inline constexpr uint32_t kDescOffGhostOrder     = battle_layout::setup_off(0x9A8u); // int32_t 0 = ghost before trailers, nonzero = after
+inline constexpr uint32_t kDescOffHasGhost       = battle_layout::setup_off(0x9B4u); // int32_t nonzero to append GhostCar
 
 inline constexpr uint32_t kCarRecordStride       = 0x78u;  // 120 bytes per CarDescription
 inline constexpr uint32_t kCarOffType            = 0x00u;  // CarType (0x50=Human, 0x51=AI, 0x53=Ghost, ...)

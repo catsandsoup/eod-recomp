@@ -1,5 +1,6 @@
 // Default-off native diagnostics; separate explicit test controls/seed options
 // modify native inputs only when requested. Normal offline behavior is retained.
+#include "battle_layout.h"
 #include "decomp_online_sim.h"
 #include "netplay_trace.h"
 #include "netplay_car.h"
@@ -150,7 +151,7 @@ void record_step() {
  }
  if(count>16) { std::fprintf(stderr,"netplay trace invalid driver count %u\n",count); std::abort(); }
  for(uint32_t i=0;i<count;++i) {
-  uint32_t driver=ee_r32(0x485230+4*i);
+  uint32_t driver=ee_r32(battle_layout::kDriverTable+4*i);
   uint32_t car=(driver && driver<EE_RAM_SIZE-8 && !(driver&3))?ee_r32(driver+4):0;
   std::fprintf(f,"%s{\"driver\":%u,\"car\":%u,\"blocks\":[",i?",":"",driver,car);
   if(car && !(car&3) && car<EE_RAM_SIZE-0x1c00) {
@@ -337,7 +338,7 @@ extern "C" void f_00191548(void) {
   const uint32_t count=ee_r32(0x48522c);
   if(count>16)std::abort();
   for(uint32_t i=0;i<count;++i) {
-   const uint32_t d=ee_r32(0x485230+i*4);
+   const uint32_t d=ee_r32(battle_layout::kDriverTable+i*4);
    if(!d || d>=EE_RAM_SIZE-8 || (d&3))std::abort();
    const uint32_t c=ee_r32(d+4);
    if(c==car)break;

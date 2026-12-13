@@ -8,6 +8,7 @@
 // preview hooks in their original wrapper files.
 //
 // Full ledger & struct offsets: docs/DECOMP_RACE_LIFECYCLE.md.
+#include "battle_layout.h"
 #include "decomp_race_lifecycle.h"
 
 #include "core/diff_harness.h"
@@ -155,7 +156,7 @@ constexpr uint32_t kEveTrackerVtableHasMoreOff = 0x2C;   // int32 HasMoreEvents(
 
 // Contest lifecycle globals, tables & struct offsets (0x00114358)
 constexpr uint32_t kSessionContestInfoOff = 0x2C;        // contest info/result descriptor
-constexpr uint32_t kSessionTrackIdOff = 0x9A4;           // track/event ID (2468)
+constexpr uint32_t kSessionTrackIdOff = battle_layout::setup_off(0x9A4);           // track/event ID (2468)
 constexpr uint32_t kStrOverlaysRes = 0x003EDB20;         // "overlays.res"
 constexpr uint32_t kOverlayObjectTable = 0x003EDB30;     // uint32_t[9] overlay object pointers
 constexpr uint32_t kOverlayObjectCount = 9;

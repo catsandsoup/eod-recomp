@@ -141,10 +141,11 @@ extern "C" void f_0020FD48(void) {
     ai_slots = 0;
     battle_description = description;
     battle_driver_reset();
+    if (getenv("EOD_SETUP_TRACE")) fprintf(stderr, "[setup] 20FD48 desc %08X live_n=%u top=%08X\n", description, g_setup_live_n, g_setup_live_n ? g_setup_live[g_setup_live_n-1] : 0);
     eod_battle_0020FD48();
-    if (!ram_object(description, 0x9A8)) return;
-    const bool battle = ee_r32(description + 0x9A4) == kBattle;
-    const uint32_t count = ee_r32(description + 0x98C);
+    if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const bool battle = ee_r32(description + battle_layout::setup_off(0x9A4)) == kBattle;
+    const uint32_t count = ee_r32(description + battle_layout::setup_off(0x98C));
     const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
     // Run offline mutator construction BEFORE want_weapons evaluation so custom JSON
     // and launch-scoped PendingOfflineMatch modes set mutator_hooks::suppress_weapons in time.
@@ -223,8 +224,8 @@ extern "C" void f_00166B50(void) {
 extern "C" void f_00119428(void) {
     const uint32_t slot = arg_u32(0);
     if (drawing_message && ai_slots && ee_r32(kEvent) == kBattle && slot < battle_layout::kCapacity &&
-        ram_object(battle_description, 0x9A8) && ee_r32(battle_description + 0x9A4) == kBattle &&
-        slot < ee_r32(battle_description + 0x98C)) {
+        ram_object(battle_description, battle_layout::setup_off(0x9A8)) && ee_r32(battle_description + battle_layout::setup_off(0x9A4)) == kBattle &&
+        slot < ee_r32(battle_description + battle_layout::setup_off(0x98C))) {
         const uint32_t name = battle_description + 0x2C + slot * 0x78 + 4;
         if (ee_r8(name)) {
             static const bool trace = std::getenv("EOD_BATTLE_TRACE") != nullptr;
@@ -366,8 +367,8 @@ bool same_text(uint32_t a, uint32_t b, uint32_t size) {
 // class. Humans, record order and count, the DAVMap and every native event are
 // untouched; each vehicle keeps its own physics and damage.
 void battle_bots_mix_classes(uint32_t description) {
-    if (!ram_object(description, 0x9A8)) return;
-    const uint32_t count = ee_r32(description + 0x98C);
+    if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const uint32_t count = ee_r32(description + battle_layout::setup_off(0x98C));
     const uint32_t vehicles = ee_r32(kVehicleTable), vehicle_count = ee_r32(kVehicleCount);
     const uint32_t drivers = ee_r32(kDriverTable), driver_count = ee_r32(kDriverCount);
     const uint32_t humans = ee_r32(kHumanCount);
@@ -432,7 +433,18 @@ namespace { uint32_t pending_mix = 0; }
 
 extern "C" void f_0012AEF0(void) {
     const uint32_t contest = arg_u32(1);
+    const uint32_t tmp_out = arg_u32(0), tmp_in = arg_u32(2);
     f_0012AEF0_orig();
+    {   // TMPDBG
+        const uint32_t D = battle_layout::kDavmapShift;
+        for (uint32_t st : {tmp_in, tmp_out}) {
+            std::fprintf(stderr, "[davout] %08x n=%d m=%d d:", st, (int)ee_r32(st), (int)ee_r32(st + 0x7C + D));
+            for (uint32_t i = 0; i < 12; ++i) std::fprintf(stderr, " %x", ee_r32(st + 4 + 4 * i));
+            std::fprintf(stderr, " c:");
+            for (uint32_t i = 0; i < 12; ++i) std::fprintf(stderr, " %x", ee_r32(st + 0x80 + D + 4 * i));
+            std::fprintf(stderr, "\n");
+        }
+    }
     mix_seed ^= ee_r32(0x003CDACC) ^ (contest * 0x9E3779B9u);
     // The description for this roster is resolved next (0x112D48 -> 0x111E10 ->
     // 0x1116E0); any other roster build cancels a pending mix.
@@ -452,9 +464,9 @@ extern "C" void f_001116E0(void) {
         battle_bots_mix_classes(description);
         g_ee = saved;
         static const bool trace = std::getenv("EOD_BATTLE_TRACE") != nullptr;
-        if (trace && ram_object(description, 0x9A8)) {
+        if (trace && ram_object(description, battle_layout::setup_off(0x9A8))) {
             std::fprintf(stderr, "[BATTLE_ROSTER] mixed:");
-            for (uint32_t i = 0; i < ee_r32(description + 0x98C) && i < battle_layout::kCapacity; ++i)
+            for (uint32_t i = 0; i < ee_r32(description + battle_layout::setup_off(0x98C)) && i < battle_layout::kCapacity; ++i)
                 std::fprintf(stderr, " %u", ee_r32(description + 0x2C + i * 0x78 + 0x68));
             std::fprintf(stderr, "\n");
         }

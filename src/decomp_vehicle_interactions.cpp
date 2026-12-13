@@ -15,6 +15,7 @@
 // fdiv_ps2, fsqrt_ps2, fmin_ps2, fmax_ps2, fcvtw_ps2, fcmp_lt, fcmp_le), guest
 // call order, return addresses ($ra), stack frames, and $v0 exit values so
 // EOD_DIFF proves 0 mismatches against the recompiled originals.
+#include "battle_layout.h"
 #include "decomp_vehicle_interactions.h"
 
 #include "core/diff_harness.h"
@@ -133,7 +134,7 @@ constexpr uint32_t kPanelTableAddr          = 0x0044AE68u;
 constexpr uint32_t kDamageCreditTablePtr    = 0x00495118u;
 constexpr uint32_t kActiveContestPtrAddr    = 0x003CF194u;
 constexpr uint32_t kSmokeGlobalUnknown16    = 0x00406408u;
-constexpr uint32_t kParticipantTableAddr    = 0x00447458u;
+constexpr uint32_t kParticipantTableAddr    = battle_layout::kParticipantTable;
 constexpr uint32_t kParticipantCountAddr    = 0x0048522Cu;
 constexpr uint32_t kWorldEntitiesCountAddr  = 0x003CE548u;
 constexpr uint32_t kWorldEntitiesTableAddr  = 0x003CE4F8u;
@@ -810,12 +811,14 @@ void engine_smoke_update_impl(void) {
 
     uint32_t emitter_off = 0u;
     uint32_t call_ra = 0x002E8FC8u;
+    // Emitters follow the per-car offsets (native 20 x 0xC at +0xF0; grown, tools/recomp.py engine smoke).
+    const uint32_t emitters = battle_layout::kMaxCars * 12u;
     if (smoke_level == 2u) {
-        emitter_off = 240u;
+        emitter_off = emitters;
     } else if (smoke_level - 6u < 2u) {
-        emitter_off = 244u;
+        emitter_off = emitters + 4u;
     } else if (smoke_level - 10u < 2u) {
-        emitter_off = 248u;
+        emitter_off = emitters + 8u;
         call_ra = 0x002E9138u;
     } else {
         set(2, 0);

@@ -105,11 +105,11 @@ void host_show_hud_banner(const char *text, int duration_ms) {
 }
 
 void host_offline_world_construct(uint32_t description) {
-    if (!g_ram || !description || (description & 3u) || description > EE_RAM_SIZE - 0x9A8u) return;
+    if (!g_ram || !description || (description & 3u) || description > EE_RAM_SIZE - battle_layout::setup_off(0x9A8u)) return;
     // Arena custom modes (Tips, Battle Royale, Infection, DestructionWare, Fiesta, Chain Gang)
     // require the Battle event template (0x18000224) for open-field respawns, AI, and weapons.
     // Never apply them onto retail Races, Derbies, or Career events.
-    if (ee_r32(description + 0x9A4u) != 0x18000224u) {
+    if (ee_r32(description + battle_layout::setup_off(0x9A4u)) != 0x18000224u) {
         mutator::engine().clear_config();
         return;
     }
@@ -131,7 +131,7 @@ void host_offline_world_construct(uint32_t description) {
     if (have_cfg) {
         mutator::engine().set_config(preset_cfg);
         mutator_hooks::suppress_weapons = !mutator::config_uses_weapons(preset_cfg);
-        const uint32_t count = std::min<uint32_t>(ee_r32(description + 0x98Cu), mutator::kMaxSlots);
+        const uint32_t count = std::min<uint32_t>(ee_r32(description + battle_layout::setup_off(0x98Cu)), mutator::kMaxSlots);
         int local_slot = 0;
         for (uint32_t i = 0; i < count; ++i) {
             if (ee_r32(description + 0x2Cu + i * 0x78u) == 0x50u) {

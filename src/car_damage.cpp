@@ -33,6 +33,7 @@
 //   +0x1A00 wheels [4] x 0x54: [0] radius, +0x20 hub, +0x50 flags (0x80 tossed)
 //   +0x1BE8 wreck state (0 intact, 1..4 damaged, 10/11/12 wrecked)   +0x1BEC damage 0..1
 //   +0x1BF4 damage flash   +0x1BF8 cleared each call   +0x1C04 the side a wheel came off
+#include "battle_layout.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/limit_tracker.h"
@@ -819,8 +820,8 @@ extern "C" void f_0017B918(void) {
         netplay_hooks::chicken_prop_contact(ee_r32(reg(10) + 0x1DC), reg(4), reg(7), reg(6));
     if (reg(31) == 0x17DCD8 && netplay_hooks::chicken_victim) {
         const uint32_t count = ee_r32(0x48522C), car = reg(4);
-        for (uint32_t slot = 0; count <= 16 && slot < count; ++slot) {
-            if (ee_r32(0x447458 + 4 * slot) != car) continue;
+        for (uint32_t slot = 0; count <= battle_layout::kMaxCars && slot < count; ++slot) {
+            if (ee_r32(battle_layout::kParticipantTable + 4 * slot) != car) continue;
             netplay_hooks::chicken_victim(slot);
             if (chicken_weapon::tracing()) {
                 float impulse[3];
