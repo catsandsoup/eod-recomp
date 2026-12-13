@@ -246,7 +246,8 @@ std::shared_ptr<const CustomMap> inspect_map(const fs::path &archive, std::strin
     }
 }
 
-bool mount_map(const fs::path &archive, Layer layer, std::string &error, const std::string &expected_hash) {
+std::shared_ptr<const CustomMap> prepare_map(const fs::path &archive, std::string &error,
+                                             const std::string &expected_hash) {
     try {
         auto bytes = read_archive(archive);
         if (!expected_hash.empty()) require(sha256(bytes) == expected_hash, "Archive SHA-256 mismatch");
@@ -262,12 +263,32 @@ bool mount_map(const fs::path &archive, Layer layer, std::string &error, const s
             out.close();
             require(bool(out), "Cannot stage map member");
         }
-        require(global_vfs().mount(layer, root.string(), map->sha256, map), "Cannot activate map mount");
+        error.clear();
+        return map;
+    } catch (const std::exception &e) {
+        error = e.what();
+        return {};
+    }
+}
+
+bool mount_prebuilt(std::shared_ptr<const CustomMap> map, Layer layer, std::string &error) {
+    try {
+        require(bool(map), "Missing custom map");
+        const auto *mounted = dynamic_cast<const MountedMap *>(map.get());
+        const std::string root = (mounted && !mounted->root.empty()) ? mounted->root.string() : std::string(".");
+        const std::string hash = map->sha256;
+        require(global_vfs().mount(layer, root, hash, std::move(map)), "Cannot activate map mount");
         error.clear();
         return true;
     } catch (const std::exception &e) {
         error = e.what();
         return false;
     }
+}
+
+bool mount_map(const fs::path &archive, Layer layer, std::string &error, const std::string &expected_hash) {
+    auto map = prepare_map(archive, error, expected_hash);
+    if (!map) return false;
+    return mount_prebuilt(std::move(map), layer, error);
 }
 }

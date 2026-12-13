@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include "netplay_slot_mask.h"
 
 namespace netplay {
 
@@ -76,21 +77,21 @@ struct EventResultRow {
 
 class EventCompletion {
 public:
-    static constexpr std::size_t kSlots = 16;
+    static constexpr std::size_t kSlots = kMaxSlotBits;  // battle_layout::kMaxCars
     static constexpr uint64_t kCountdownUs = 30000000;
     // Finish reports repeat every 100 ms. Allow lost retries and a high
     // one-way delay while still presenting the outcome within two seconds.
     static constexpr uint64_t kReportSettleUs = 750000;
     static constexpr uint64_t kDerbySettleUs = 250000;
 
-    void reset(EventCompletionMode mode, uint16_t participants) {
+    void reset(EventCompletionMode mode, const SlotMask &participants) {
         *this = {};
         mode_ = mode;
         participants_ = participants;
     }
 
     bool participates(std::size_t slot) const {
-        return slot < kSlots && ((participants_ >> slot) & 1);
+        return slot_in(participants_, slot);
     }
 
     void record(std::size_t slot, EventFinishState state, uint64_t now, uint64_t observed_at = 0) {
@@ -173,7 +174,7 @@ public:
 
 private:
     EventCompletionMode mode_ = EventCompletionMode::Native;
-    uint16_t participants_ = 0;
+    SlotMask participants_;
     uint64_t deadline_ = 0;
     uint64_t derby_settle_until_ = 0;
     bool complete_ = false;

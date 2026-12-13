@@ -44,9 +44,18 @@
 
 // The Career unlocks (hle_career.cpp); standalone unit tests that do not link it get this no-op.
 __attribute__((weak)) void career_vblank(uint16_t) {}
+// Live Link (src/live_link.cpp); standalone unit tests without live_link get no-ops.
+extern "C" __attribute__((weak)) void live_link_init() {}
+extern "C" __attribute__((weak)) void live_link_pump() {}
+extern "C" __attribute__((weak)) void live_link_shutdown() {}
 
 void game_patches_init(const Config &) {
     // Config parameters are accessed directly via g_config
+    live_link_init();
+}
+
+void game_patches_shutdown() {
+    live_link_shutdown();
 }
 
 static float ee_rf(uint32_t a) {
@@ -652,6 +661,7 @@ uint16_t game_patches_suppressed_buttons() {
 }
 
 void game_patches_vblank() {
+    live_link_pump();
     // a forced mode the game hasn't applied (the setting changed while running):
     // set it (not during a movie, which restores the view it saved when it ends)
     const int want = forced_aspect();

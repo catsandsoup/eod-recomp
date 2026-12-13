@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "../app/game_frontend.h"
+#include "../../src/battle_layout.h"
 #include "../platform/keyboard_input.h"
 #include "../../src/catalog_cache.h"
 #include "../../src/detail_fov_policy.h"
@@ -1300,8 +1301,8 @@ void Menu::rows_play(std::vector<Row> &r) {
     const std::string ai_str = offline_ai_bots_ < 0 ? "FILL (AUTO)"
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
-    r.push_back(choice("play_ai", "AI BOTS", ai_str, "NEXT MATCH",
-                       "Number of AI opponents to spawn (up to 20 cars in any event)."));
+    const std::string ai_help = "Number of AI opponents to spawn (up to " + std::to_string(battle_layout::kMaxCars) + " cars in any event).";
+    r.push_back(choice("play_ai", "AI BOTS", ai_str, "NEXT MATCH", ai_help.c_str()));
     r.push_back(action("open_rules_drawer", "CUSTOMIZE RULES", "[ X / CONFIGURE ]",
                        "Tune mode rules, weapons/feats, physics traits, and save custom JSON gametypes."));
     Row launch = action(split ? "launch_split" : "launch_solo",
@@ -1383,11 +1384,11 @@ void Menu::rows_rules_drawer(std::vector<Row> &r) {
                               "Scales collision damage received."));
     } else {
         const int shown_ai = online_connected ? snap.lobby_ai_count : offline_ai_bots_;
-        const std::string ai_str = shown_ai < 0 || shown_ai >= 16 ? "FILL (AUTO)"
+        const std::string ai_str = shown_ai < 0 || shown_ai >= static_cast<int>(battle_layout::kMaxCars) ? "FILL (AUTO)"
                                  : shown_ai == 0 ? "OFF (0 BOTS)"
                                  : std::to_string(shown_ai) + " BOTS";
-        r.push_back(ro_choice("play_ai", "AI BOT FILL", ai_str, "NEXT MATCH",
-                              "Control AI opponent fill count up to 16 total cars."));
+        const std::string ai_help = "Control AI opponent fill count up to " + std::to_string(battle_layout::kMaxCars) + " total cars.";
+        r.push_back(ro_choice("play_ai", "AI BOT FILL", ai_str, "NEXT MATCH", ai_help.c_str()));
         if (!guest_ro) {
             r.push_back(action("draft_save_json", "SAVE AS CUSTOM JSON", "[ SAVE TO MODS/GAMETYPES ]",
                                "Auto-slugs and saves this ruleset to mods/gametypes/<id>.json (no keyboard required)."));
@@ -1414,7 +1415,7 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     r.push_back(header("QUICK PAUSE"));
     r.push_back(action("qr_resume", "RESUME DRIVING", "[ PLAY ]", "Close the quick rail and return to the action."));
     r.push_back(action("qr_scoreboard", "LIVE SCOREBOARD & RULES", quick_scoreboard_ ? "[ HIDE ]" : "[ SHOW ]",
-                       "View live 16-slot roster, scores, roles, and active mutator rules."));
+                       "View the live roster, scores, roles, and active mutator rules."));
     if (in_career) {
         r.push_back(header("CAREER QUICK ACTIONS"));
         r.push_back(action("qr_career_save", "SAVE CAREER NOW", "[ SAVE ]",
@@ -1916,7 +1917,9 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_ai") {
-        offline_ai_bots_ = std::clamp(offline_ai_bots_ + dir, -1, 19);  // 20 cars in any event (battle_layout::kMaxCars)
+        // -1 = fill, else 0..kMaxCars - humans (every event type, solo and split screen).
+        const int humans = session_kind_ == game_frontend::SessionKind::SplitScreen ? std::clamp(split_players_, 2, 4) : 1;
+        offline_ai_bots_ = std::clamp(offline_ai_bots_ + dir, -1, static_cast<int>(battle_layout::kMaxCars) - humans);
         fx.sound = Sound::Move;
         return;
     } else if (id == "rules_subtab") {
@@ -1970,7 +1973,8 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         cfg_.offline_gametype = (std::clamp(cfg_.offline_gametype, 0, n - 1) + (dir >= 0 ? 1 : n - 1)) % n;
     }
     else if (id == "offline_ai_bots") {
-        cfg_.offline_ai_bots = (std::clamp(cfg_.offline_ai_bots, 0, 19) + (dir >= 0 ? 1 : 19)) % 20;
+        const int n = static_cast<int>(battle_layout::kMaxCars);  // 0 = auto, 1..kMaxCars-1 explicit
+        cfg_.offline_ai_bots = (std::clamp(cfg_.offline_ai_bots, 0, n - 1) + (dir >= 0 ? 1 : n - 1)) % n;
     }
     else if (id == "recovery") cfg_.manual_recovery = !cfg_.manual_recovery;
     else if (id == "durability") cfg_.car_durability = !cfg_.car_durability;

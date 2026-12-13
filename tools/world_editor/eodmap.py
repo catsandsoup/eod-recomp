@@ -104,6 +104,34 @@ def export_eodmap(world, title, output, *, author="", replace_retail_spawns=True
     if replace_retail_spawns and not (spawns["grid_starts"] or spawns["battle_respawns"]):
         raise ValueError("Place a start gate or a respawn before exporting.")
     points, colors, faces = geometry(world)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if len(faces) > 0:
+        try:
+            import native_kit
+        except ImportError:
+            native_kit = None  # type: ignore[assignment]
+        if native_kit is not None and native_kit.is_available():
+            with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
+                tmp = Path(temp.name)
+            try:
+                sha = native_kit.compile_eodmap(
+                    tmp,
+                    title=title,
+                    author=author,
+                    base_arena=world.track_name,
+                    replace_retail_spawns=replace_retail_spawns,
+                    positions_xyz=points,
+                    colors_rgb=colors,
+                    indices=faces.reshape(-1),
+                    spawns=spawns,
+                )
+                if token is None or not token.is_cancelled:
+                    if tmp.stat().st_size > 256 * 1024 * 1024:
+                        raise ValueError("Map exceeds the 256 MiB package limit.")
+                    os.replace(tmp, output)
+                return {"eodmap": str(output), "sha256": sha}
+            finally:
+                tmp.unlink(missing_ok=True)
     members = {
         "spawns.json": json_bytes(spawns),
         "scene.glb": scene_glb(points, colors, faces),
@@ -119,7 +147,6 @@ def export_eodmap(world, title, output, *, author="", replace_retail_spawns=True
         digest.update(data)
     manifest["sha256"] = digest.hexdigest()
     members = {"manifest.json": json_bytes(manifest), **members}
-    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
         tmp = Path(temp.name)
     try:

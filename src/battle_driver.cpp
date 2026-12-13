@@ -82,7 +82,7 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
     const uint8_t tips_in = mutator_hooks::tips_tagger_slot();
     auto opponent=[&](uint32_t index)->uint32_t {
         if(index>=count || index==slot || ee_r32(master+0x458+index*0x50)) return 0;
-        if(tips_mode && (mutator_hooks::hud.eliminated_mask & (1u << index))) return 0;
+        if(tips_mode && netplay::slot_in(mutator_hooks::hud.eliminated_mask, index)) return 0;
         uint32_t c=ee_r32(battle_layout::kParticipantTable+index*4);
         if(!valid(c,0x1C34) || !std::isfinite(rf(c+0x88)) || !std::isfinite(rf(c+0x90))) return 0;
         if(tips_mode && ee_r32(c+0x1BE8)>=10u) return 0;
@@ -256,6 +256,8 @@ void poll_pie_live_control() {
             g_pie_ctrl.arcade_mode = parse_arcade_mode_value(am);
         }
     }
+    static char prev_buf[512] = {};
+    static size_t prev_len = 0;
     const char *ctrl_path = std::getenv("EOD_PIE_CONTROL_FILE");
     if (!ctrl_path || !*ctrl_path) return;
     if ((++g_pie_poll_counter & 15) != 0) return;
@@ -264,7 +266,9 @@ void poll_pie_live_control() {
     char buf[512] = {};
     const size_t n = std::fread(buf, 1, sizeof(buf) - 1, fp);
     std::fclose(fp);
-    if (!n) return;
+    if (!n || (n == prev_len && std::memcmp(buf, prev_buf, n) == 0)) return;
+    prev_len = n;
+    std::memcpy(prev_buf, buf, n);
     auto parse_kv = [&](const char *key) -> const char * {
         const char *p = std::strstr(buf, key);
         if (!p) return nullptr;
@@ -444,6 +448,42 @@ void battle_driver_reset(){
 bool battle_driver_is_free_cam() {
     poll_pie_live_control();
     return g_pie_ctrl.free_cam;
+}
+
+void battle_driver_set_live_control(const PieLiveControlUpdate &u) {
+    poll_pie_live_control();
+    if (u.has_ai_autodrive) g_pie_ctrl.ai_autodrive = u.ai_autodrive;
+    if (u.has_free_cam) g_pie_ctrl.free_cam = u.free_cam;
+    if (u.has_camera_view) g_pie_ctrl.camera_view = u.camera_view;
+    if (u.has_speed_boost && std::isfinite(u.speed_boost)) {
+        g_pie_ctrl.speed_boost = std::clamp(u.speed_boost, 0.3f, 3.0f);
+    }
+    if (u.has_grip_boost && std::isfinite(u.grip_boost)) {
+        g_pie_ctrl.grip_boost = std::clamp(u.grip_boost, 0.3f, 3.0f);
+    }
+    if (u.has_ride_height_delta && std::isfinite(u.ride_height_delta)) {
+        g_pie_ctrl.ride_height_delta = std::clamp(u.ride_height_delta, -1.5f, 2.5f);
+    }
+    if (u.has_arcade_mode) g_pie_ctrl.arcade_mode = std::clamp(u.arcade_mode, 0, 3);
+}
+
+PieLiveControlUpdate battle_driver_get_live_control() {
+    PieLiveControlUpdate out{};
+    out.has_ai_autodrive = true;
+    out.ai_autodrive = g_pie_ctrl.ai_autodrive;
+    out.has_free_cam = true;
+    out.free_cam = g_pie_ctrl.free_cam;
+    out.has_camera_view = true;
+    out.camera_view = g_pie_ctrl.camera_view;
+    out.has_speed_boost = true;
+    out.speed_boost = g_pie_ctrl.speed_boost;
+    out.has_grip_boost = true;
+    out.grip_boost = g_pie_ctrl.grip_boost;
+    out.has_ride_height_delta = true;
+    out.ride_height_delta = g_pie_ctrl.ride_height_delta;
+    out.has_arcade_mode = true;
+    out.arcade_mode = g_pie_ctrl.arcade_mode;
+    return out;
 }
 
 void pie_update_player(uint32_t car) {

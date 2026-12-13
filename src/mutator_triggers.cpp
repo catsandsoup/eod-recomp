@@ -145,7 +145,7 @@ void TriggerSystem::reset() {
     for (auto &row : dwell_) row.fill(0.0f);
     tag_cooldown_.fill(0.0f);
     tips_fuse_.fill(0.0f);
-    eliminated_mask_ = 0;
+    eliminated_mask_.reset();
     tips_in_slot_ = 0xFF;
     tips_fuse_remaining_ = 0.0f;
     tips_rng_ = 0;
@@ -169,7 +169,7 @@ void TriggerSystem::init_tips(uint32_t seed, uint32_t slot_count, float fuse_sec
     tips_fuse_.fill(clamped_fuse);
     tag_cooldown_.fill(0.0f);
     mutator_hooks::tips_immune.fill(false);
-    eliminated_mask_ = 0;
+    eliminated_mask_.reset();
     tips_winner_announced_ = false;
     tips_rng_ = mix32_tips(seed ^ 0x71B57A6u);
     tips_in_slot_ = 0xFF;
@@ -272,7 +272,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                         wf(car + 0x1BECu, next_dmg);
                         if (next_dmg >= 1.0f) {
                             wreck_car_now(car);
-                            eliminated_mask_ |= static_cast<uint16_t>(1u << slot);
+                            eliminated_mask_[slot] = true;
                             res.triggers_dirty = true;
                             if (mutator_hooks::play_sfx_cue) mutator_hooks::play_sfx_cue("arena_horn.sfx");
                         }
@@ -281,7 +281,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                         if (dwell_[ti][slot] >= def.dwell_sec) {
                             dwell_[ti][slot] = 0.0f;
                             wreck_car_now(car);
-                            eliminated_mask_ |= static_cast<uint16_t>(1u << slot);
+                            eliminated_mask_[slot] = true;
                             res.triggers_dirty = true;
                             if (mutator_hooks::play_sfx_cue) mutator_hooks::play_sfx_cue("arena_horn.sfx");
                         }
@@ -431,7 +431,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
         std::vector<uint8_t> alive_list;
         alive_list.reserve(count);
         for (uint32_t i = 0; i < count; ++i) {
-            if (eliminated_mask_ & static_cast<uint16_t>(1u << i)) continue;
+            if (eliminated_mask_[i]) continue;
             if (car_alive(netplay_car::car_of_slot(i))) {
                 alive_list.push_back(static_cast<uint8_t>(i));
             }
@@ -466,7 +466,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                 mutator_hooks::slots[in].feat_bits &= ~FB_INVINCIBLE;
                 mutator_hooks::slots[in].role = RoleId::Default;
                 wreck_car_now(netplay_car::car_of_slot(in));
-                eliminated_mask_ |= static_cast<uint16_t>(1u << in);
+                eliminated_mask_[in] = true;
                 tag_cooldown_[in] = 0.0f;
                 mutator_hooks::tips_immune[in] = false;
                 if (mutator_hooks::play_sfx_cue) mutator_hooks::play_sfx_cue("arena_horn.sfx");
@@ -497,7 +497,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                     constexpr float kTipsTagRadiusSq = 5.2f * 5.2f;
                     for (uint32_t b = 0; b < count; ++b) {
                         if (b == in) continue;
-                        if (eliminated_mask_ & static_cast<uint16_t>(1u << b)) continue;
+                        if (eliminated_mask_[b]) continue;
                         if (!mutator_hooks::slots[b].active || mutator_hooks::slots[b].role != RoleId::Survivor)
                             continue;
                         if (tag_cooldown_[b] > 0.0f) continue;
@@ -555,7 +555,7 @@ void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, u
         uint8_t alive = 0;
         const uint32_t lim = std::min<uint32_t>(slot_count, kMaxSlots);
         for (uint32_t i = 0; i < lim; ++i) {
-            if ((eliminated_mask_ & static_cast<uint16_t>(1u << i)) == 0 &&
+            if (!eliminated_mask_[i] &&
                 car_alive(netplay_car::car_of_slot(i))) {
                 ++alive;
             }
@@ -590,7 +590,7 @@ void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, u
 }
 
 TriggerSyncPacket TriggerSystem::build_packet(
-    uint32_t sim_tick, const std::vector<ChainPair> &chains, uint16_t hitch_mask) const {
+    uint32_t sim_tick, const std::vector<ChainPair> &chains, const netplay::SlotMask &hitch_mask) const {
     TriggerSyncPacket pkt;
     pkt.sim_tick = sim_tick;
     pkt.hitch_mask = hitch_mask;

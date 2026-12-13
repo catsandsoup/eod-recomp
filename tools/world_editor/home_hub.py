@@ -329,7 +329,7 @@ class HomeHubDialog(QDialog):
         self.recents = load_recent_projects(self._recents_file)
 
         # Structured output populated when user picks an action
-        self.result_action: str | None = None  # "new_project" | "open_project" | "quick_free_roam" | "vehicle_importer"
+        self.result_action: str | None = None  # "new_project" | "open_project" | "quick_free_roam" | "blank_test_track" | "vehicle_importer"
         self.selected_project_name: str = "Afton Studio Mod"
         self.selected_track_path: Path | None = self.tracks[0] if self.tracks else None
         self.selected_event_template: str = "Battle (Free Roam)"
@@ -402,6 +402,17 @@ class HomeHubDialog(QDialog):
         )
         self.btn_quick_free_roam.clicked.connect(self._on_quick_free_roam)
         qa_lay.addWidget(self.btn_quick_free_roam)
+
+        self.btn_blank_test_track = QPushButton(svg_icon("road", "#38bdf8"), " Blank Test Track")
+        self.btn_blank_test_track.setMinimumHeight(32)
+        self.btn_blank_test_track.setToolTip("Open an instant 500x500m flat sandbox arena with starting grid & oval")
+        self.btn_blank_test_track.setStyleSheet(
+            "QPushButton { background: #14324a; border: 1px solid #38bdf8; color: #e0f2fe; "
+            "border-radius: 5px; padding: 4px 12px; font-weight: 600; }"
+            "QPushButton:hover { background: #1b4464; }"
+        )
+        self.btn_blank_test_track.clicked.connect(self._on_blank_test_track)
+        qa_lay.addWidget(self.btn_blank_test_track)
 
         self.btn_vehicle_importer = QPushButton(svg_icon("car", "#fbbf24"), " Vehicle / NASCAR Importer")
         self.btn_vehicle_importer.setMinimumHeight(32)
@@ -698,6 +709,14 @@ class HomeHubDialog(QDialog):
         self.selected_event_template = "Battle (Free Roam)"
         self._commit_selected_track_pref()
         self.result_action = "quick_free_roam"
+        self.accept()
+
+    def _on_blank_test_track(self) -> None:
+        self.selected_project_name = self.txt_project_name.text().strip() or "Blank Test Track"
+        if self.selected_project_name.endswith(" Studio Mod"):
+            self.selected_project_name = "Blank Test Track"
+        self.selected_event_template = "Battle (Free Roam)"
+        self.result_action = "blank_test_track"
         self.accept()
 
     def _on_vehicle_importer(self) -> None:

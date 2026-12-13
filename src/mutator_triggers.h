@@ -26,11 +26,11 @@ public:
     void apply_remote(const TriggerSyncPacket &pkt, int local_slot, uint32_t slot_count);
 
     TriggerSyncPacket build_packet(uint32_t sim_tick, const std::vector<ChainPair> &chains,
-                                   uint16_t hitch_mask) const;
+                                   const netplay::SlotMask &hitch_mask) const;
 
     bool has_triggers() const { return !states_.empty(); }
     const std::vector<ActiveTriggerState> &triggers() const { return states_; }
-    uint16_t eliminated_mask() const { return eliminated_mask_; }
+    const netplay::SlotMask &eliminated_mask() const { return eliminated_mask_; }
     uint8_t tips_in_slot() const { return tips_in_slot_; }
     float tips_fuse_remaining() const { return tips_fuse_remaining_; }
     float tips_slot_fuse(uint32_t slot) const { return slot < kMaxSlots ? tips_fuse_[slot] : 0.0f; }
@@ -41,7 +41,7 @@ private:
     std::array<std::array<float, kMaxSlots>, kMaxTriggersPerRound> dwell_{};
     std::array<float, kMaxSlots> tag_cooldown_{};
     std::array<float, kMaxSlots> tips_fuse_{};
-    uint16_t eliminated_mask_ = 0;
+    netplay::SlotMask eliminated_mask_;
     uint8_t tips_in_slot_ = 0xFF;
     float tips_fuse_remaining_ = 0.0f;
     uint32_t tips_rng_ = 0;

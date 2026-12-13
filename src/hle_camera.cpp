@@ -225,6 +225,18 @@ static void apply_free_cam_override() {
 }
 } // namespace
 
+extern "C" void eod_camera_set_free_pose(const float pos[3], const float *yaw, const float *pitch) {
+    g_free_cam.active = true;
+    g_free_cam.last_vblank = kernel_vblank_count();
+    if (pos && std::isfinite(pos[0]) && std::isfinite(pos[1]) && std::isfinite(pos[2])) {
+        g_free_cam.pos[0] = pos[0];
+        g_free_cam.pos[1] = pos[1];
+        g_free_cam.pos[2] = pos[2];
+    }
+    if (yaw && std::isfinite(*yaw)) g_free_cam.yaw = *yaw;
+    if (pitch && std::isfinite(*pitch)) g_free_cam.pitch = std::clamp(*pitch, -1.45f, 1.45f);
+}
+
 // Live 3D FOV, widescreen frustum guard, and shadow/LOD scale compensation.
 extern "C" void f_0034E530() {
     static const bool trace = std::getenv("EOD_CAMERA_TRACE") != nullptr;

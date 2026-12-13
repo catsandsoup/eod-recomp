@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.20)
+project(eod_native_kit LANGUAGES CXX)
+
+get_filename_component(EOD_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+
+set(NK_CORE_SOURCES
+  0tsr.cpp
+  tex_decode.cpp
+  graf_vif.cpp
+  asset_library.cpp
+  eodmap_compiler.cpp
+  ${EOD_REPO_ROOT}/src/custom_map_collision.cpp
+)
+
+add_library(eod_native_kit_core STATIC ${NK_CORE_SOURCES})
+target_compile_features(eod_native_kit_core PUBLIC cxx_std_17)
+target_include_directories(eod_native_kit_core PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}
+  ${EOD_REPO_ROOT}/src
+  ${EOD_REPO_ROOT}/runtime
+  ${EOD_REPO_ROOT}/runtime/include
+)
+set_target_properties(eod_native_kit_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+find_package(Threads REQUIRED)
+target_link_libraries(eod_native_kit_core PUBLIC Threads::Threads)
+if(WIN32)
+  target_link_libraries(eod_native_kit_core PUBLIC bcrypt)
+elseif(NOT APPLE)
+  find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+  target_link_libraries(eod_native_kit_core PUBLIC OpenSSL::Crypto)
+endif()
+
+add_library(eod_native_kit SHARED native_kit_api.cpp)
+target_link_libraries(eod_native_kit PRIVATE eod_native_kit_core)
+set_target_properties(eod_native_kit PROPERTIES
+  PREFIX ""
+  POSITION_INDEPENDENT_CODE ON
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools/native_kit"
+)
+
+add_executable(eod_kit_cli eod_kit_cli.cpp)
+target_link_libraries(eod_kit_cli PRIVATE eod_native_kit_core)
+
+if(BUILD_TESTING)
+  add_executable(native_kit_test
+    native_kit_test.cpp
+    ${EOD_REPO_ROOT}/runtime/vfs/custom_map.cpp
+    ${EOD_REPO_ROOT}/runtime/vfs/layered_vfs.cpp
+  )
+  target_link_libraries(native_kit_test PRIVATE eod_native_kit eod_native_kit_core)
+  add_test(NAME NativeKit COMMAND native_kit_test)
+endif()

@@ -13,7 +13,7 @@
 
 namespace netplay::modes_sync {
 
-static constexpr uint8_t kMaxSlots = 16;
+static constexpr uint8_t kMaxSlots = static_cast<uint8_t>(netplay::kMaxSlotBits);  // battle_layout::kMaxCars
 
 struct TrailerSlotSync {
     uint8_t slot = 0;

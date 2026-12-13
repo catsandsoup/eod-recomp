@@ -51,6 +51,7 @@ const uint32_t body = 0x500000, wheel = 0x510000, frozen = 0x520000, car = 0x530
 const uint32_t sample = 0x550000, normal = 0x550010, material = 0x550020;
 float base_height = 0;
 bool base_hit = true;
+uint32_t active_multi_cars = 0;
 P probe{}, destination{}, speed{};
 void store(uint32_t addr, P p) {
     ee_write_block(addr, p.data(), sizeof p);
@@ -81,6 +82,17 @@ extern "C" void f_001DE7B0_orig() {
     g_ee.r[6].uw[0] = normal;
     g_ee.r[7].uw[0] = material;
     f_00212500();
+    if (active_multi_cars > 1) {
+        const uint32_t bodies = ee_r32(0x494D30);
+        const uint32_t wheels = ee_r32(0x494D34);
+        for (uint32_t i = 0; i < active_multi_cars; ++i) {
+            store(bodies + i * 0xB0, destination);
+            store(bodies + i * 0xB0 + 0x50, speed);
+            store(bodies + i * 0xB0 + 0x60, {});
+            store(wheels + i * 0x1F0 + 0x40, destination);
+        }
+        return;
+    }
     store(body, destination);
     store(body + 0x50, speed);
     store(body + 0x60, {});
@@ -199,6 +211,40 @@ int main() {
     vfs.unmount(eod::vfs::Layer::EphemeralPie);
     step({0, 0, 0}, {6, 0, 0}, {30, 0, 0}, {0, 3.3f, 0});
     CHECK(near(load(body)[0], 6) && near(load(sample)[1], 0) && ee_r32(material) == 2);
+
+    // Verify battle_layout::kMaxCars (128) vehicles all receive custom mesh collision (regression for old kMaxCars=20 cap).
+    CHECK(vfs.mount(eod::vfs::Layer::EphemeralPie, ".", "", map));
+    const uint32_t n128 = battle_layout::kMaxCars;
+    const uint32_t mbodies = 0x600000, mwheels = 0x620000, mfrozen = 0x650000, mcars = 0x660000;
+    ee_w32(0x494D28, n128);
+    ee_w32(0x3CE548, n128);
+    ee_w32(0x494D30, mbodies);
+    ee_w32(0x494D34, mwheels);
+    ee_w32(0x494D3C, mfrozen);
+    for (uint32_t i = 0; i < n128; ++i) {
+        const uint32_t bi = mbodies + i * 0xB0;
+        const uint32_t ci = mcars + i * 0x300;
+        if (i < 20) ee_w32(0x3CE4F8 + i * 4, ci);
+        ee_w32(battle_layout::kParticipantTable + i * 4, ci);
+        ee_w32(ci + 0x25C, model);
+        ee_w32(mfrozen + i * 4, 0);
+        store(bi, {0, 0, 0});
+        for (int d = 0; d < 3; ++d)
+            store(bi + 0x10 * (1 + d), axes[d]);
+        ee_write_block(bi + 0x80, inverse, sizeof inverse);
+    }
+    active_multi_cars = n128;
+    destination = {6, 0, 1};
+    speed = {30, 0, 5};
+    probe = {0, 3.3f, 0};
+    f_001DE7B0();
+    active_multi_cars = 0;
+    for (uint32_t idx : {0u, 20u, 64u, n128 - 1}) {
+        const uint32_t bi = mbodies + idx * 0xB0;
+        CHECK(near(load(bi)[0], 1.999f) && near(load(bi)[2], 1));
+    }
+    vfs.unmount(eod::vfs::Layer::EphemeralPie);
+
     std::free(g_ram);
     return failures ? 1 : 0;
 }

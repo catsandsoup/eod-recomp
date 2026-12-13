@@ -22,8 +22,8 @@ public:
 
     // Mid-match trailer detach & hitch replication helpers
     static bool detach_trailer_for_slot(uint32_t slot);
-    static uint16_t snapshot_hitch_mask(uint32_t slot_count);
-    static void apply_remote_hitch_mask(uint16_t host_hitch_mask, uint32_t slot_count);
+    static netplay::SlotMask snapshot_hitch_mask(uint32_t slot_count);
+    static void apply_remote_hitch_mask(const netplay::SlotMask &host_hitch_mask, uint32_t slot_count);
 
 private:
     std::vector<ChainPair> pairs_;

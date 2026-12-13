@@ -2,6 +2,7 @@
 // Function-pointer registry the native hooks call into, so hook files (and their unit
 // tests) need no link dependency on the netplay session. netplay_session.cpp fills it in.
 #include <cstdint>
+#include "netplay_slot_mask.h"
 #include <string>
 namespace netplay_hooks {
 enum RaceRule { Turbo = 1, Chickens = 2, Invincible = 4, Durability = 8, ManualRecovery = 16 };
@@ -51,7 +52,7 @@ inline void (*car_chosen)(uint32_t) = nullptr;
 inline void (*track_chosen)(const std::string &) = nullptr;
 inline bool (*wait_track)(std::string &) = nullptr;
 inline bool (*remote_driver_car)(uint32_t car) = nullptr;
-inline uint16_t (*eligible_battle_slots)() = nullptr;
+inline netplay::SlotMask (*eligible_battle_slots)() = nullptr;  // all bits set = no restriction
 // Native weapon callbacks use participant-table slots on every machine.
 inline int (*chicken_authority)() = nullptr; // -1 offline, 0 guest visual simulation, 1 host simulation
 inline bool (*chicken_player_slot)(uint32_t slot) = nullptr;

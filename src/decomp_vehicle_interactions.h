@@ -31,6 +31,7 @@
 
 #include <array>
 #include <cstdint>
+#include "battle_layout.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -50,7 +51,7 @@ void f_002E8D20(void);  // EngineSmokeUpdate
 
 namespace vehicle_interactions {
 
-constexpr uint32_t kMaxSlots = 16;
+constexpr uint32_t kMaxSlots = battle_layout::kMaxCars;  // one per grid car
 
 // Real-time Halo-style trait multipliers (RT-16).
 // Completely inert offline (active == false) so EOD_DIFF remains 100% bit-exact.

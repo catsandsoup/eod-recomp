@@ -1,4 +1,5 @@
 #include "netplay_impacts.h"
+#include "battle_layout.h"
 #ifndef EOD_IMPACTS_PURE_TEST
 #include "netplay_car.h"
 #include "../runtime/core/memory.h"
@@ -331,11 +332,11 @@ bool clamp_native_car_velocities(uint32_t car, uint32_t race_tick,
     bool modified = clamp_kinematics_step(s.vel, s.ang, race_tick, is_stunt_mode, gravity_scale);
     // ASSERT-SPAWN-STABLE: During ticks 0..60 (rolling start / trailer grid settlement),
     // cap per-tick velocity delta so hitch/grid constraint impulses never spike >= 8G.
-    static uint32_t s_prev_car[16] = {};
-    static float s_prev_vel[16][3] = {};
-    static uint32_t s_prev_tick[16] = {};
+    static uint32_t s_prev_car[battle_layout::kMaxCars] = {};
+    static float s_prev_vel[battle_layout::kMaxCars][3] = {};
+    static uint32_t s_prev_tick[battle_layout::kMaxCars] = {};
     const uint32_t sc = netplay_car::slot_count();
-    for (uint32_t slot = 0; slot < sc && slot < 16; ++slot) {
+    for (uint32_t slot = 0; slot < sc && slot < battle_layout::kMaxCars; ++slot) {
         if (netplay_car::car_of_slot(slot) != car) continue;
         if (race_tick > 0 && race_tick <= 60 && s_prev_car[slot] == car &&
             race_tick > s_prev_tick[slot] && (race_tick - s_prev_tick[slot]) <= 4) {

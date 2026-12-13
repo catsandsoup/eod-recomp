@@ -25,7 +25,7 @@ namespace mutator {
 // at 7 (src/battle_bots.cpp:302 uses 6 to leave headroom for trailers/specials).
 // Tier 1 Fiesta swaps stay within loaded chassis; Tier 2 reloads between rounds.
 constexpr uint32_t kMaxLoadedChassis = 6;
-constexpr uint32_t kMaxSlots = 16;
+constexpr uint32_t kMaxSlots = static_cast<uint32_t>(netplay::kMaxSlotBits);  // battle_layout::kMaxCars
 constexpr uint32_t kMaxRoles = 8;
 constexpr uint32_t kMaxWarpZones = 16;
 constexpr uint32_t kMaxTriggersPerRound = 16;
@@ -601,12 +601,12 @@ struct ChainPair {
     float damping = 1800.0f;
 };
 
-constexpr uint32_t kMaxChainPairs = 8;
+constexpr uint32_t kMaxChainPairs = kMaxSlots / 2;
 
 struct TriggerSyncPacket {
     uint32_t sim_tick = 0;
-    uint16_t hitch_mask = 0;
-    uint16_t eliminated_mask = 0;
+    netplay::SlotMask hitch_mask;
+    netplay::SlotMask eliminated_mask;
     uint8_t tips_in_slot = 0xFF;     // Current "IN" tagger slot (0xFF = none)
     float tips_fuse_remaining = 0.0f; // Seconds remaining on current "IN" player's fuse
     std::vector<ActiveTriggerState> triggers;
@@ -615,8 +615,8 @@ struct TriggerSyncPacket {
 
 inline void put_mutator_triggers(netplay::Writer &w, const TriggerSyncPacket &p) {
     w.u32(p.sim_tick);
-    w.u16(p.hitch_mask);
-    w.u16(p.eliminated_mask);
+    netplay::put_slot_mask(w, p.hitch_mask);
+    netplay::put_slot_mask(w, p.eliminated_mask);
     w.u8(p.tips_in_slot);
     w.f32(std::isfinite(p.tips_fuse_remaining) ? std::max(0.0f, p.tips_fuse_remaining) : 0.0f);
     const size_t tc = std::min<size_t>(p.triggers.size(), kMaxTriggersPerRound);
@@ -648,12 +648,12 @@ inline void put_mutator_triggers(netplay::Writer &w, const TriggerSyncPacket &p)
 inline bool get_mutator_triggers(netplay::Reader &r, TriggerSyncPacket &out) {
     TriggerSyncPacket p;
     p.sim_tick = r.u32();
-    p.hitch_mask = static_cast<uint16_t>(r.u16());
-    p.eliminated_mask = static_cast<uint16_t>(r.u16());
+    bool masks_ok = netplay::get_slot_mask(r, p.hitch_mask);
+    masks_ok = netplay::get_slot_mask(r, p.eliminated_mask) && masks_ok;
     p.tips_in_slot = static_cast<uint8_t>(r.u8());
     p.tips_fuse_remaining = r.f32();
     const uint32_t tc = r.u8();
-    if (!r.ok || tc > kMaxTriggersPerRound ||
+    if (!masks_ok || !r.ok || tc > kMaxTriggersPerRound ||
         (p.tips_in_slot != 0xFF && p.tips_in_slot >= kMaxSlots) ||
         !std::isfinite(p.tips_fuse_remaining) || p.tips_fuse_remaining < 0.0f || p.tips_fuse_remaining > 300.0f)
         return false;

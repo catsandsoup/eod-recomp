@@ -55,7 +55,7 @@ public:
     void step_begin();                            // world-step hooks
     void step_end();
     bool remote_driver_car(uint32_t car) const;
-    uint16_t eligible_battle_slots() const;
+    SlotMask eligible_battle_slots() const;
     bool battle_respawn(uint32_t master, uint32_t slot);
     int chicken_authority() const;
     bool chicken_player_slot(uint32_t slot) const;

@@ -43,6 +43,7 @@
 #include "core/cpu.h"
 #include "core/crash_handler.h"
 #include "core/log.h"
+#include "../../src/game_patches.h"
 #include "core/memory.h"
 #include "core/eodsave.h"
 #include "core/ps2mc.h"
@@ -756,6 +757,8 @@ int main(int argc, char **argv) {
     debug_watch_init();
 #endif
     g_game_started = true;
+    game_patches_init(g_config);
     kernel_run(entry);
+    game_patches_shutdown();
     app_exit(0);
 }

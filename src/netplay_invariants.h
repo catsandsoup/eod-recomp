@@ -11,14 +11,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include "netplay_slot_mask.h"
 
 namespace netplay {
 
 struct LobbyInvariants {
     static constexpr int kMinLobbyCapacity = 2;
-    static constexpr int kMaxLobbyCapacity = 16;
-    static constexpr int kMaxExplicitAiBots = 15;
-    static constexpr int kAiFillToMax = 16;
+    static constexpr int kMaxLobbyCapacity = static_cast<int>(kMaxSlotBits);  // battle_layout::kMaxCars
+    static constexpr int kMaxExplicitAiBots = kMaxLobbyCapacity - 1;
+    static constexpr int kAiFillToMax = kMaxLobbyCapacity;  // AI byte value meaning "fill to lobby capacity"
     static constexpr uint32_t kTrailerEventFlag = 0x800u;
     static constexpr uint8_t kAiOwner = 0xFFu;
     static constexpr uint8_t kStartAiEventDefault = 0xFFu;
@@ -34,7 +35,7 @@ inline unsigned clamp_lobby_capacity(int desired, int connected_guests, int max_
 }
 
 // Maximum driver slots for an event type (trailer races pair 1 trailer per
-// driver inside the same 16-vehicle grid, halving driver capacity to 8).
+// driver inside the same grid, halving driver capacity).
 inline uint32_t max_drivers_for_event(uint32_t event_type, uint32_t max_vehicles = LobbyInvariants::kMaxLobbyCapacity) {
     const bool trailer_race = (event_type & LobbyInvariants::kTrailerEventFlag) != 0;
     return trailer_race ? (max_vehicles / 2u) : max_vehicles;
@@ -42,7 +43,7 @@ inline uint32_t max_drivers_for_event(uint32_t event_type, uint32_t max_vehicles
 
 // Canonical event AI bot count shared between host K::Start and guest K_START:
 //   -1      = event default (e.g. 1v1 human Battle)
-//   0..15   = explicit AI count, clamped so humans + AI <= max_capacity
+//   0..kMaxExplicitAiBots = explicit AI count, clamped so humans + AI <= max_capacity
 inline int resolve_event_ai_count(bool human_battle, int lobby_ai_count, unsigned lobby_capacity, uint32_t human_count) {
     if (human_battle) return -1;
     const int clamped_humans = std::clamp(static_cast<int>(human_count), 1, LobbyInvariants::kMaxLobbyCapacity);
@@ -63,8 +64,8 @@ inline bool valid_start_ai_byte(uint32_t start_ai_byte) {
 
 // Resolve guest event_ai_count from K_START wire byte + lobby fallback.
 inline int resolve_guest_start_ai_count(uint32_t start_ai_byte, bool human_battle, int lobby_ai_count,
-                                        unsigned lobby_capacity, uint16_t participant_mask) {
-    const uint32_t humans = 1u + static_cast<uint32_t>(std::bitset<16>(participant_mask).count());
+                                        unsigned lobby_capacity, const SlotMask &participant_mask) {
+    const uint32_t humans = 1u + static_cast<uint32_t>(participant_mask.count());
     if (start_ai_byte == LobbyInvariants::kStartAiEventDefault) return -1;
     if (start_ai_byte <= static_cast<uint32_t>(LobbyInvariants::kMaxExplicitAiBots)) {
         const int remaining = std::max(0, LobbyInvariants::kMaxLobbyCapacity - static_cast<int>(humans));

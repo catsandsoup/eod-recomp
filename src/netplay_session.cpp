@@ -217,20 +217,20 @@ struct BattleStandings {
     std::array<uint8_t, battle_layout::kCapacity> place{};
 };
 
-bool read_battle_standings(size_t count, uint16_t eligible, BattleStandings &standings) {
+bool read_battle_standings(size_t count, const SlotMask &eligible, BattleStandings &standings) {
     const uint32_t master = ee_r32(0x003CF194);
     if (!master || (master & 3u) || master > EE_RAM_SIZE - battle_layout::kMasterSize ||
         ee_r32(master) != battle_layout::kMasterVtable || ee_r32(master + 4) != 2 ||
         !count || count > battle_layout::kCapacity || ee_r32(master + battle_layout::kCount) != count) return false;
     // 0x167D58 enters phase 2 at five net kills, then 0x167658 orders all
     // slots by net points, kills, and deaths. Keep its native tie ordering.
-    uint16_t seen = 0;
+    SlotMask seen;
     uint8_t rank = 0;
     for (size_t i = 0; i < count; ++i) {
         const uint32_t slot = ee_r32(master + battle_layout::kRanking + 4 * i);
-        if (slot >= count || (seen & (1u << slot))) return false;
-        seen |= static_cast<uint16_t>(1u << slot);
-        if (!(eligible & (1u << slot))) continue;
+        if (slot >= count || slot_in(seen, slot)) return false;
+        slot_set(seen, slot);
+        if (!slot_in(eligible, slot)) continue;
         const uint32_t record = master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride;
         standings.points[slot] = static_cast<int32_t>(ee_r32(record + 0x0C) - ee_r32(record + 0x14));
         standings.place[slot] = ++rank;
@@ -400,7 +400,7 @@ struct Session::Impl {
     uint8_t tuning[netplay_hooks::TuneCount] = {7, 4, 4, 12};   // lobby cheat tuning in quarter units (netplay_hooks::Tune)
     unsigned host_capacity = kMaxPlayers;
     uint64_t next_peer_identity = 0;
-    int ai_count = 0;       // 0 = OFF (humans only), 1..15 = explicit AI bots, 16 = FILL TO MAX
+    int ai_count = 0;       // 0 = OFF (humans only), 1..kMaxExplicitAiBots = explicit AI bots, kAiFillToMax = FILL TO MAX
     int lobby_ai_count = 0; // replicated host ai_count for guests
     // lobby picks: the host owns TRACK and MODE (event), every player owns CAR and PAINT
     std::string track_name, event_pick, lobby_track;
@@ -421,7 +421,7 @@ struct Session::Impl {
     bool guest_ready = false;
     // common event state
     uint32_t event_id = 0, waiting_event = 0;
-    uint16_t event_guest_mask = 0;
+    SlotMask event_guest_mask;
     int event_ai_count = -1;
     bool pending_start = false; StartInfo start_info;
     std::string event_name, track;
@@ -885,7 +885,7 @@ struct Session::Impl {
         if (welcomed) { Writer w; send_to(host_addr, K_LEAVE, my_id, w); }
         last_error = std::move(message);
         role = Role::None;
-        event_guest_mask = 0;
+        event_guest_mask.reset();
         event_ai_count = -1;
         welcomed = lobby_received = joining_online = false;
         lobby_players.clear();
@@ -1374,7 +1374,7 @@ struct Session::Impl {
             return;
         }
         if (what == "ai_bots" && role == Role::Host && !human_battle()) {
-            ai_count = (ai_count + (dir >= 0 ? 1 : 16)) % 17;
+            ai_count = (ai_count + (dir >= 0 ? 1 : LobbyInvariants::kAiFillToMax)) % (LobbyInvariants::kAiFillToMax + 1);
             return;
         }
         for (const auto &opt : rule_options) if (what == opt.id) {
@@ -1466,7 +1466,7 @@ struct Session::Impl {
         peer.has_latest = false;
         peer.impact_through = peer.impact_revision = 0;
         // Keep a departed duel opponent under network control until event teardown.
-        if (event_name == session_catalog::kHumanBattle && go && (event_guest_mask & (1u << peer.id))) {
+        if (event_name == session_catalog::kHumanBattle && go && slot_in(event_guest_mask, peer.id)) {
             if (!result_until && !abort_requested) {
                 abort_requested = true;
                 strip = "Opponent left the 1v1 Battle. Returning to lobby.";
@@ -1616,11 +1616,11 @@ game_frontend::Snapshot Session::snapshot() const {
             }
             auto ai_label = [](int v) -> std::string {
                 if (v <= 0) return "OFF";
-                if (v >= 16) return "FILL TO MAX";
+                if (v >= LobbyInvariants::kAiFillToMax) return "FILL TO MAX";
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.capacity()),s.phase == S::Phase::Lobby && !d.human_battle(),"Includes the host. Race capacity depends on the event."});
-            s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: OFF (humans only), 1-15, or FILL TO MAX."});
+            s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
                                  d.gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.gametype_preset) : ""});
@@ -1638,7 +1638,7 @@ game_frontend::Snapshot Session::snapshot() const {
             else if (s.phase == S::Phase::Lobby && s.ready) s.status = "Waiting for host";
             auto ai_label = [](int v) -> std::string {
                 if (v <= 0) return "OFF";
-                if (v >= 16) return "FILL TO MAX";
+                if (v >= LobbyInvariants::kAiFillToMax) return "FILL TO MAX";
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.lobby_capacity),false,"Host only."});
@@ -1786,12 +1786,12 @@ game_frontend::Snapshot Session::snapshot() const {
             Impl::populate_draft_from_config(s.mutator_draft, pcfg, active_preset);
         }
     }
-    // Build 16-slot fixed roster
-    s.roster_16.resize(16);
-    for (uint8_t i = 0; i < 16; ++i) s.roster_16[i].slot = i;
+    // Fixed roster, one row per grid slot (kMaxPlayers = battle_layout::kMaxCars)
+    s.roster_slots.resize(kMaxPlayers);
+    for (int i = 0; i < kMaxPlayers; ++i) s.roster_slots[i].slot = static_cast<uint8_t>(i);
     for (const auto &pl : s.players) {
-        if (pl.slot < 16) {
-            auto &sl = s.roster_16[pl.slot];
+        if (pl.slot < kMaxPlayers) {
+            auto &sl = s.roster_slots[pl.slot];
             sl.occupied = true;
             sl.is_ai = false;
             sl.is_host = (pl.slot == 0);
@@ -1805,14 +1805,14 @@ game_frontend::Snapshot Session::snapshot() const {
         }
     }
     if (mutator_hooks::active) {
-        for (uint8_t i = 0; i < 16; ++i) {
+        for (uint32_t i = 0; i < mutator::kMaxSlots; ++i) {
             if (!mutator_hooks::slots[i].active) continue;
             game_frontend::ScoreboardRow row;
             row.slot = i;
-            row.name = (i < s.roster_16.size() && s.roster_16[i].occupied) ? s.roster_16[i].name : ("CAR " + std::to_string(i + 1));
+            row.name = (i < s.roster_slots.size() && s.roster_slots[i].occupied) ? s.roster_slots[i].name : ("CAR " + std::to_string(i + 1));
             row.role = mutator::role_id_name(mutator_hooks::slots[i].role);
             row.score = mutator_hooks::slots[i].score;
-            row.alive = (mutator_hooks::hud.eliminated_mask & (1u << i)) == 0;
+            row.alive = !netplay::slot_in(mutator_hooks::hud.eliminated_mask, i);
             row.is_tagger = (mutator_hooks::hud.tips_in_slot == i);
             row.fuse_sec = row.is_tagger ? mutator_hooks::hud.tips_fuse_sec : 0.0f;
             s.scoreboard.push_back(std::move(row));
@@ -1890,7 +1890,7 @@ void Session::submit(game_frontend::Command c) {
             d.tuning[ChickenReload] = tune_quarters(ChickenReload, g_config.chicken_reload);
         }
         d.event_id = d.waiting_event = 0;
-        d.event_guest_mask = 0;
+        d.event_guest_mask.reset();
         d.event_ai_count = -1;
         d.pending_start = false;
         d.abort_requested = false;
@@ -2057,7 +2057,7 @@ void Session::submit(game_frontend::Command c) {
             }
         }
         const uint32_t next_event_id = d.event_id + 1;
-        d.event_guest_mask = 0;
+        d.event_guest_mask.reset();
         for (auto &item : d.peers) {
             if (!item.second.alive) continue;
             const auto *mst = d.host_mods.peer_state(item.first);
@@ -2067,11 +2067,11 @@ void Session::submit(game_frontend::Command c) {
                 item.second.waiting_event = next_event_id;
                 continue;
             }
-            d.event_guest_mask |= uint16_t(1u << item.first);
+            slot_set(d.event_guest_mask, item.first);
         }
         d.event_ai_count = resolve_event_ai_count(
             d.human_battle(), d.ai_count, d.capacity(),
-            1u + static_cast<uint32_t>(std::bitset<16>(d.event_guest_mask).count()));
+            1u + static_cast<uint32_t>(d.event_guest_mask.count()));
         d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
             mutator::GametypeConfig preset_cfg;
@@ -2118,7 +2118,7 @@ void Session::submit(game_frontend::Command c) {
         for (auto &kv : d.peers) if (kv.second.alive) d.send_to(kv.second.addr, K_END, 0, w);
         if (d.pending_start) {
             d.pending_start = false;
-            d.event_guest_mask = 0;
+            d.event_guest_mask.reset();
             d.event_ai_count = -1;
             d.status = "Back in the lobby";
             overlay_show_online();
@@ -2136,7 +2136,7 @@ void Session::submit(game_frontend::Command c) {
         for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
         d.puppet_cars.clear(); d.remote.clear(); d.shown.clear();
         if (in_event_) { d.abort_requested = true; session_abort_event(); }
-        d.pending_start = false; d.event_guest_mask = 0; d.event_ai_count = -1; d.role = Impl::Role::None; d.peers.clear(); d.close_game(); d.status.clear(); d.welcomed = d.lobby_received = false; d.lobby_players.clear();
+        d.pending_start = false; d.event_guest_mask.reset(); d.event_ai_count = -1; d.role = Impl::Role::None; d.peers.clear(); d.close_game(); d.status.clear(); d.welcomed = d.lobby_received = false; d.lobby_players.clear();
         d.joining_online = false; d.code.clear(); d.route_text.clear(); d.crew.clear(); d.content_note.clear();
         d.sync_voice();
         break;
@@ -2367,7 +2367,7 @@ void Session::auto_drive(uint64_t t) {
         Command end{}; end.kind = Command::Kind::EndEvent; s.submit(end);
     }
     const auto *minimum = std::getenv("EOD_NETPLAY_TEST_PEERS");
-    const int required = std::getenv("EOD_NETPLAY_TEST_SOLO") ? 0 : minimum ? std::clamp(std::atoi(minimum), 1, 15) : 1;
+    const int required = std::getenv("EOD_NETPLAY_TEST_SOLO") ? 0 : minimum ? std::clamp(std::atoi(minimum), 1, kMaxPlayers - 1) : 1;
     if (d.role == Impl::Role::Host && !s.event_active() && !d.pending_start &&
         (!d.event_id || ((repeat || repeat_natural) && d.event_id == 1)) && d.alive_count() >= required && d.in_menu) {
         if (!ready_since) ready_since = t;
@@ -2559,7 +2559,7 @@ void Session::poll() {
                     const bool round_active = in_event_ || d.pending_start || d.abort_requested;
                     uint8_t id = 1;
                     while (id < kMaxPlayers && ((d.peers.count(id) && d.peers[id].alive) ||
-                           (round_active && (d.event_guest_mask & (1u << id))))) ++id;
+                           (round_active && slot_in(d.event_guest_mask, id)))) ++id;
                     if (id >= kMaxPlayers || 1 + d.alive_count() >= (int)d.capacity()) { w.u8(3); d.send_to(from, K_REFUSE, 0, w); continue; }
                     Peer p; p.identity = ++d.next_peer_identity; p.addr = from; p.id = id; p.requested_name = nm; p.name = d.available_name(nm,id);
                     p.join_attempt = attempt;
@@ -2810,9 +2810,9 @@ void Session::poll() {
                 const auto phase_flags = r.u8();
                 const auto phase = phase_flags & 0x3f;
                 std::string event = r.str();
-                const uint32_t remote_ai = r.u8(); // host AI count (0=OFF, 1..15, 16=FILL TO MAX)
+                const uint32_t remote_ai = r.u8(); // host AI count (0=OFF, 1..kMaxExplicitAiBots, kAiFillToMax=FILL TO MAX)
                 const uint32_t count = r.u8();
-                if (!r.ok || phase > P_DONE || remote_ai > 16u || count < 2 || count > kMaxPlayers) continue;
+                if (!r.ok || phase > P_DONE || remote_ai > static_cast<uint32_t>(LobbyInvariants::kAiFillToMax) || count < 2 || count > kMaxPlayers) continue;
                 std::vector<LobbyPlayer> players;
                 players.reserve(count);
                 bool seen[kMaxPlayers] = {};
@@ -2975,11 +2975,12 @@ void Session::poll() {
                 if (!d.lobby_received || sender != 0) continue;
                 uint32_t id = r.u32(); std::string ev = r.str(); uint32_t seed = r.u32(); std::string tr = r.str(); uint8_t rules = r.u8();
                 uint8_t tune[netplay_hooks::TuneCount]; for (uint8_t &q : tune) q = (uint8_t)r.u8();
-                const uint16_t participants = (uint16_t)r.u16();
+                SlotMask participants;
+                const bool participants_ok = get_slot_mask(r, participants);
                 const auto event_map = r.p == r.e ? std::string() : r.str();
                 const uint32_t has_mutator_byte = r.p == r.e ? 0u : r.u8();
                 const uint32_t start_ai_byte = r.p == r.e ? LobbyInvariants::kStartAiLegacyFallback : r.u8();
-                if (r.ok && r.p == r.e && has_mutator_byte <= 1u && valid_start_ai_byte(start_ai_byte) && event_map == d.maps.verified && event_map == d.maps.offer.hash && id > d.event_id && (participants & (1u << d.my_id))) {
+                if (participants_ok && r.ok && r.p == r.e && has_mutator_byte <= 1u && valid_start_ai_byte(start_ai_byte) && event_map == d.maps.verified && event_map == d.maps.offer.hash && id > d.event_id && slot_in(participants, d.my_id)) {
                     if (!event_map.empty()) {
                         const auto map = eod::vfs::active_map();
                         auto *arena = map ? session_catalog::track_for_arena(map->base_arena) : nullptr;
@@ -3018,7 +3019,7 @@ void Session::poll() {
                 if (sender != 0) continue;
                 const uint32_t id = r.u32(), count = r.u8();
                 std::vector<netplay_car::State> grid;
-                bool complete = count > 0 && count <= 16;
+                bool complete = count > 0 && count <= static_cast<uint32_t>(kMaxPlayers);
                 for (uint32_t i = 0; i < count && complete; ++i) {
                     uint8_t slot; uint32_t tick; netplay_car::State state;
                     complete = get_car(r, slot, tick, state) && slot == i && tick == 0;
@@ -3248,7 +3249,7 @@ void Session::poll() {
         }
         if ((d.pending_start || in_event_) && !d.go && !d.abort_requested) {
             for (const auto &item : d.peers) {
-                if ((d.event_guest_mask & (1u << item.first)) && !item.second.alive) {
+                if (slot_in(d.event_guest_mask, item.first) && !item.second.alive) {
                     submit({game_frontend::Command::Kind::EndEvent});
                     d.last_error = item.second.name + " left during loading. Start again with the remaining drivers.";
                     break;
@@ -3271,7 +3272,7 @@ void Session::poll() {
             for (auto &kv : d.peers) {
                 Peer &p = kv.second; if (!p.alive || p.waiting_event == d.event_id) continue;
                 if (!p.got_start || p.seen_event != d.event_id) {
-                    Writer w; w.u32(d.event_id); w.str(d.event_name, 40); w.u32(d.start_info.seed); w.str(d.start_info.track, 40); w.u8(d.rules); for (uint8_t q : d.tuning) w.u8(q); w.u16(d.event_guest_mask); w.str(d.maps.offer.hash, 64); w.u8(d.event_has_mutator ? 1u : 0u); w.u8(d.event_ai_count < 0 ? 0xFFu : static_cast<uint32_t>(d.event_ai_count)); d.send_to(p.addr, K_START, 0, w);
+                    Writer w; w.u32(d.event_id); w.str(d.event_name, 40); w.u32(d.start_info.seed); w.str(d.start_info.track, 40); w.u8(d.rules); for (uint8_t q : d.tuning) w.u8(q); put_slot_mask(w, d.event_guest_mask); w.str(d.maps.offer.hash, 64); w.u8(d.event_has_mutator ? 1u : 0u); w.u8(d.event_ai_count < 0 ? 0xFFu : static_cast<uint32_t>(d.event_ai_count)); d.send_to(p.addr, K_START, 0, w);
                 }
                 if (d.event_has_mutator && d.mutator_acks[p.id] != d.event_id) {
                     Writer mw; mw.u32(d.event_id); mutator::put_mutator_config(mw, mutator::engine().config());
@@ -3715,7 +3716,7 @@ int Session::online_rules() const { return in_event_ ? d_->rules : -1; }
 const uint8_t *Session::online_tuning() const { return in_event_ ? d_->tuning : nullptr; }
 bool Session::active() const { return in_event_ || d_->role != Impl::Role::None; }
 bool Session::is_host() const { return d_->role == Impl::Role::Host; }
-uint32_t Session::remote_humans() const { return in_event_ ? std::bitset<16>(d_->event_guest_mask).count() : 0; }
+uint32_t Session::remote_humans() const { return in_event_ ? static_cast<uint32_t>(d_->event_guest_mask.count()) : 0; }
 
 void Session::mix_voice(int16_t *stereo, int frames) {
     Impl &d = *d_;
@@ -3930,7 +3931,7 @@ void Session::event_ended() {
         for (auto &kv : d.peers) d.send_to(kv.second.addr, K_END, 0, w);
     }
     d.my_phase = P_LOBBY; d.go = false; d.strip.clear();
-    d.event_guest_mask = 0;
+    d.event_guest_mask.reset();
     d.event_ai_count = -1;
     d.status = "Back in the lobby";
     d.guest_ready = false;
@@ -4045,16 +4046,16 @@ void Session::race_frame() {
     if (ee_r32(kNativeRaceState) == 3) ee_w32(kNativeRaceState, 1);
 }
 
-uint16_t Session::eligible_battle_slots() const {
-    if (!in_event_ || !d_->bound || d_->completion_mode != EventCompletionMode::Battle) return UINT16_MAX;
-    if (d_->role != Impl::Role::Host) return 0;
-    uint16_t eligible = 0;
+SlotMask Session::eligible_battle_slots() const {
+    if (!in_event_ || !d_->bound || d_->completion_mode != EventCompletionMode::Battle) return SlotMask().set();
+    if (d_->role != Impl::Role::Host) return {};
+    SlotMask eligible;
     for (size_t i = 0; i < d_->roster.size(); ++i) {
         const uint8_t owner = d_->roster[i].owner;
         const auto peer = d_->peers.find(owner);
         if (owner == 0 || owner == 0xFF ||
             (peer != d_->peers.end() && peer->second.alive && peer->second.waiting_event != d_->event_id))
-            eligible |= static_cast<uint16_t>(1u << i);
+            slot_set(eligible, i);
     }
     return eligible;
 }
@@ -4445,7 +4446,7 @@ void Session::step_begin() {
         auto &ms = netplay::modes_sync::engine();
         ms.reset(d.event_id, netplay::modes_sync::mode_kind_from_event_type(native_evt_type), native_evt_type);
         const bool is_trl_evt = (native_evt_type & 0x800u) != 0;
-        for (uint32_t i = 0; i < d.roster.size() && i < 16; ++i) {
+        for (uint32_t i = 0; i < d.roster.size() && i < netplay::modes_sync::kMaxSlots; ++i) {
             const bool is_hum = d.roster[i].owner != 0xFF;
             ms.init_slot(static_cast<uint8_t>(i), is_hum, is_trl_evt);
         }
@@ -4506,11 +4507,11 @@ void Session::step_begin() {
         if (d.completion_mode == EventCompletionMode::Battle && d.roster.size() > battle_layout::kCapacity) {
             fail_grid("The starting grid exceeds Battle's participant limit."); return;
         }
-        uint16_t participants = 0;
+        SlotMask participants;
         for (size_t i = 0; i < d.roster.size(); ++i) {
             if (d.completion_mode == EventCompletionMode::Derby || d.completion_mode == EventCompletionMode::Battle ||
                 d.roster[i].owner != 0xFF)
-                participants |= static_cast<uint16_t>(1u << i);
+                slot_set(participants, i);
         }
         d.completion.reset(d.completion_mode, participants);
         d.event_started_at = now_us();
@@ -4526,8 +4527,9 @@ void Session::step_begin() {
                          d.event_id, d.my_id, d.my_slot, ee_r32(battle_layout::kSetupGlobal + battle_layout::setup_off(0x990) + 0x28));
         }
         if (std::getenv("EOD_NETPLAY_TEST_TERMINAL"))
-            std::fprintf(stderr, "[netplay-test] active type=%08x mode=%u participant_mask=%04x\n",
-                         active_event, static_cast<unsigned>(d.completion_mode), participants);
+            std::fprintf(stderr, "[netplay-test] active type=%08x mode=%u participant_mask=%llx\n",
+                         active_event, static_cast<unsigned>(d.completion_mode),
+                         static_cast<unsigned long long>(slot_mask_low64(participants)));
         d.my_phase = P_RACING; d.bound = true; d.tick = 0;
         mutator::engine().on_world_bound(d.event_id, d.start_info.seed, d.role == Impl::Role::Host, d.my_slot);
         if (netplay_impact_fixture::enabled() && (cars.size() == 2 || cars.size() == 3)) {
@@ -4765,7 +4767,7 @@ void Session::step_end() {
     {
         auto &ms = netplay::modes_sync::engine();
         if (ee_r32(0x3cf198) != 0) ms.on_green_flag(d.tick);
-        for (uint32_t i = 0; i < d.roster.size() && i < 16; ++i) {
+        for (uint32_t i = 0; i < d.roster.size() && i < netplay::modes_sync::kMaxSlots; ++i) {
             const uint32_t car = netplay_car::car_of_slot(i);
             if (!car) continue;
             netplay_car::State cur;
@@ -4897,7 +4899,7 @@ void Session::step_end() {
 int Session::online_ai_override() const {
     const Impl &d = *d_;
     if (!in_event_ || d.event_ai_count < 0) return -1;
-    return std::clamp(d.event_ai_count, 0, 15);
+    return std::clamp(d.event_ai_count, 0, LobbyInvariants::kMaxExplicitAiBots);
 }
 
 Session &session() { static Session s; return s; }

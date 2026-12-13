@@ -114,23 +114,23 @@ bool ChainSystem::detach_trailer_for_slot(uint32_t slot) {
     return true;
 }
 
-uint16_t ChainSystem::snapshot_hitch_mask(uint32_t slot_count) {
-    uint16_t mask = 0;
+netplay::SlotMask ChainSystem::snapshot_hitch_mask(uint32_t slot_count) {
+    netplay::SlotMask mask;
     const uint32_t count = std::min<uint32_t>(slot_count, kMaxSlots);
     for (uint32_t slot = 0; slot < count; ++slot) {
         const uint32_t car = netplay_car::car_of_slot(slot);
         if (car && netplay_car::attached_trailer(car) != 0) {
-            mask |= static_cast<uint16_t>(1u << slot);
+            mask[slot] = true;
         }
     }
     mutator_hooks::active_hitch_mask = mask;
     return mask;
 }
 
-void ChainSystem::apply_remote_hitch_mask(uint16_t host_hitch_mask, uint32_t slot_count) {
+void ChainSystem::apply_remote_hitch_mask(const netplay::SlotMask &host_hitch_mask, uint32_t slot_count) {
     const uint32_t count = std::min<uint32_t>(slot_count, kMaxSlots);
     for (uint32_t slot = 0; slot < count; ++slot) {
-        if (!(host_hitch_mask & (1u << slot))) {
+        if (!host_hitch_mask[slot]) {
             detach_trailer_for_slot(slot);
         }
     }

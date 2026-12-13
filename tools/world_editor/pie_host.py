@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -35,7 +36,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from live_link import LiveLinkClient
 from theme import ACCENT_GREEN, BG_ROOT, BORDER, TEXT_PRIMARY, TEXT_SECONDARY, svg_icon
+
+
+def pick_free_live_port() -> int:
+    """Pick an unused localhost TCP port for EOD_LIVE_PORT."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
 
 
 class _PlaybackControls(QLayout):
@@ -486,6 +495,7 @@ def build_pie_launch_spec(
     laps: int | None = None,
     pie_render_scale: int = 2,
     map_path: Path | None = None,
+    live_port: int | None = None,
 ) -> dict[str, Any]:
     """Build exact process args and environment variables for PIE launch.
 
@@ -583,6 +593,8 @@ def build_pie_launch_spec(
     env["EOD_ARCADE_MODE"] = (arcade_mode or "free_roam").strip().lower()
     env["EOD_AI_AUTODRIVE"] = "1" if ai_autodrive else "0"
     env["EOD_FREE_CAM"] = "1" if free_cam else "0"
+    chosen_live_port = int(live_port) if live_port is not None else pick_free_live_port()
+    env["EOD_LIVE_PORT"] = str(chosen_live_port)
     env.pop("EOD_NATIVE_ONLY", None)
     env["EOD_MODERN"] = "0"
     args = [str(exe), "--windowed", "--data", str(gdir), "--config", str(pie_ini)]
@@ -619,6 +631,7 @@ def build_pie_launch_spec(
         "ai_autodrive": bool(ai_autodrive),
         "free_cam": bool(free_cam),
         "map_test": map_path is not None,
+        "live_port": chosen_live_port,
         "label": label,
         "env": env,
     }
@@ -778,6 +791,8 @@ class PieHostWidget(QWidget):
             "arcade_mode": "free_roam",
         }
         self._app_filter_installed = False
+        self._live_port: int | None = None
+        self._live_client: LiveLinkClient | None = None
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -833,6 +848,34 @@ class PieHostWidget(QWidget):
         self.btn_restart.setIcon(svg_icon("rotate"))
         self.btn_restart.clicked.connect(self.pieRestartRequested.emit)
 
+        self.btn_reset_car = QPushButton("Reset Car")
+        self.btn_reset_car.setIcon(svg_icon("car"))
+        self.btn_reset_car.setToolTip("Reset player car to track via Live Link")
+        self.btn_reset_car.clicked.connect(lambda: self.live_reset_car(0))
+
+        self.btn_live_pause = QPushButton("Pause")
+        self.btn_live_pause.setCheckable(True)
+        self.btn_live_pause.setToolTip("Pause / Resume simulation over Live Link")
+        self.btn_live_pause.toggled.connect(self._on_pause_toggled)
+
+        self.btn_live_step = QPushButton("Step")
+        self.btn_live_step.setToolTip("Step simulation forward 1 tick while paused (Live Link)")
+        self.btn_live_step.clicked.connect(lambda: self.live_step_frame(1))
+
+        self.cmb_live_speed = QComboBox()
+        self.cmb_live_speed.setToolTip("Simulation speed multiplier via Live Link")
+        for lbl, spd in (("1x Speed", 1.0), ("0.5x Slow", 0.5), ("2x Fast", 2.0)):
+            self.cmb_live_speed.addItem(lbl, spd)
+        self.cmb_live_speed.currentIndexChanged.connect(self._on_speed_changed)
+
+        self.cmb_aspect_ratio = QComboBox()
+        self.cmb_aspect_ratio.setToolTip("Game View preview aspect ratio")
+        for ar in ("Free Aspect", "16:9", "16:10", "21:9", "32:9", "4:3"):
+            self.cmb_aspect_ratio.addItem(ar, ar)
+        self.cmb_aspect_ratio.currentIndexChanged.connect(self._on_aspect_changed)
+        self._aspect_ratio_mode = "Free Aspect"
+        self._live_paused = False
+
         self.btn_popout = QPushButton(" Pop Out")
         self.btn_popout.setIcon(svg_icon("popout"))
         self.btn_popout.clicked.connect(self.pop_out_window)
@@ -845,7 +888,9 @@ class PieHostWidget(QWidget):
 
         state_row.addWidget(self.lbl_state)
         state_row.addWidget(self.lbl_detail, 1)
-        for button in (self.btn_stop, self.btn_restart, self.btn_free_cam, self.btn_ai_drive, self.cmb_arcade,
+        for button in (self.btn_stop, self.btn_restart, self.btn_reset_car,
+                       self.btn_live_pause, self.btn_live_step, self.cmb_live_speed, self.cmb_aspect_ratio,
+                       self.btn_free_cam, self.btn_ai_drive, self.cmb_arcade,
                        self.btn_focus_game, self.btn_popout):
             controls.addWidget(button)
         if sys.platform != "win32":
@@ -855,8 +900,11 @@ class PieHostWidget(QWidget):
             self.btn_popout.setToolTip("On this platform the game opens in a separate window.")
         root.addWidget(self.bar)
 
-        # Native Win32 embed surface
-        self.embed_container = QWidget()
+        # Aspect-ratio stage around native Win32 embed surface
+        self.embed_stage = QWidget()
+        self.embed_stage.setStyleSheet("background-color: #090b10; border: none;")
+        self.embed_stage.installEventFilter(self)
+        self.embed_container = QWidget(self.embed_stage)
         self.embed_container.setAttribute(Qt.WidgetAttribute.WA_NativeWindow, True)
         self.embed_container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.embed_container.setContentsMargins(0, 0, 0, 0)
@@ -870,7 +918,7 @@ class PieHostWidget(QWidget):
         self.lbl_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_placeholder.setStyleSheet(f"color: {TEXT_PRIMARY}; font-size: 11pt; background: transparent;")
         c_lay.addWidget(self.lbl_placeholder)
-        root.addWidget(self.embed_container, 1)
+        root.addWidget(self.embed_stage, 1)
 
         self._embed_timer = QTimer(self)
         self._embed_timer.setInterval(60)
@@ -879,6 +927,125 @@ class PieHostWidget(QWidget):
     @property
     def is_running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
+
+    @property
+    def live_client(self) -> LiveLinkClient | None:
+        return self._live_client
+
+    @live_client.setter
+    def live_client(self, client: LiveLinkClient | None) -> None:
+        if self._live_client is not None and self._live_client is not client:
+            try:
+                self._live_client.close()
+            except Exception:
+                pass
+        self._live_client = client
+        self._live_port = int(client.port) if client is not None else None
+
+    def set_live_pause(self, paused: bool) -> dict[str, Any] | None:
+        """Pause or resume the running eod.exe simulation over Live Link."""
+        self._live_paused = bool(paused)
+        self.btn_live_pause.blockSignals(True)
+        self.btn_live_pause.setChecked(self._live_paused)
+        self.btn_live_pause.setText("Resume" if self._live_paused else "Pause")
+        self.btn_live_pause.blockSignals(False)
+        client = self._live_client
+        if client is None:
+            return None
+        try:
+            resp = client.set_pause(bool(paused))
+            self.pieStatusChanged.emit(f"Live Link simulation: {'PAUSED' if paused else 'RESUMED'}")
+            return resp
+        except Exception as exc:
+            self.pieLogLine.emit(f"[LiveLink] set_pause({paused}) failed: {exc}")
+            return None
+
+    def _on_pause_toggled(self, checked: bool) -> None:
+        self.set_live_pause(checked)
+
+    def live_step_frame(self, steps: int = 1) -> dict[str, Any] | None:
+        """Advance the paused simulation by `steps` frames over Live Link."""
+        client = self._live_client
+        if client is None:
+            return None
+        try:
+            resp = client.step(int(steps))
+            self._live_paused = True
+            self.btn_live_pause.blockSignals(True)
+            self.btn_live_pause.setChecked(True)
+            self.btn_live_pause.setText("Resume")
+            self.btn_live_pause.blockSignals(False)
+            self.pieStatusChanged.emit(f"Live Link: stepped +{int(steps)} frame(s)")
+            return resp
+        except Exception as exc:
+            self.pieLogLine.emit(f"[LiveLink] step({steps}) failed: {exc}")
+            return None
+
+    def _on_speed_changed(self) -> None:
+        spd = float(self.cmb_live_speed.currentData() or 1.0)
+        client = self._live_client
+        if client is not None:
+            try:
+                client.set_ctl(speed_boost=spd)
+            except Exception as exc:
+                self.pieLogLine.emit(f"[LiveLink] set_ctl(speed_boost={spd}) failed: {exc}")
+
+    def set_aspect_ratio_mode(self, mode: str) -> None:
+        idx = self.cmb_aspect_ratio.findData(mode)
+        if idx >= 0 and self.cmb_aspect_ratio.currentIndex() != idx:
+            self.cmb_aspect_ratio.setCurrentIndex(idx)
+        else:
+            self._aspect_ratio_mode = mode
+            self._apply_aspect_ratio_layout()
+
+    def _on_aspect_changed(self) -> None:
+        self._aspect_ratio_mode = str(self.cmb_aspect_ratio.currentData() or "Free Aspect")
+        self._apply_aspect_ratio_layout()
+        self._sync_embedded_geometry()
+
+    def _apply_aspect_ratio_layout(self) -> None:
+        st_w = max(1, self.embed_stage.width())
+        st_h = max(1, self.embed_stage.height())
+        ratios = {"16:9": 16.0 / 9.0, "16:10": 16.0 / 10.0, "21:9": 21.0 / 9.0, "32:9": 32.0 / 9.0, "4:3": 4.0 / 3.0}
+        target_ratio = ratios.get(self._aspect_ratio_mode)
+        if target_ratio is None:
+            self.embed_container.setGeometry(0, 0, st_w, st_h)
+            return
+        if st_w / st_h > target_ratio:
+            h = st_h
+            w = max(1, int(round(h * target_ratio)))
+        else:
+            w = st_w
+            h = max(1, int(round(w / target_ratio)))
+        x = (st_w - w) // 2
+        y = (st_h - h) // 2
+        self.embed_container.setGeometry(x, y, w, h)
+
+    def live_reset_car(self, slot: int = 0) -> dict[str, Any] | None:
+        """Reset a car slot back onto the track over Live Link."""
+        client = self._live_client
+        if client is None:
+            return None
+        try:
+            resp = client.reset_car(int(slot))
+            self.pieStatusChanged.emit(f"Live Link: reset car slot {int(slot)}")
+            return resp
+        except Exception as exc:
+            self.pieLogLine.emit(f"[LiveLink] reset_car({slot}) failed: {exc}")
+            return None
+
+    def live_hotload_map(self, eodmap_path: str | Path, sha: str = "") -> dict[str, Any] | None:
+        """Hot-reload an exported .eodmap archive in the running eod.exe over Live Link."""
+        client = self._live_client
+        if client is None:
+            return None
+        try:
+            resp = client.load_map(eodmap_path, expect_sha=sha)
+            self.pieStatusChanged.emit(f"Live Link: hot-loaded {Path(eodmap_path).name}")
+            return resp
+        except Exception as exc:
+            self.pieLogLine.emit(f"[LiveLink] load_map({eodmap_path}) failed: {exc}")
+            return None
 
     def write_live_control(self, **updates: Any) -> None:
         """Atomically persist live PIE toggle / car-tuner settings to `EOD_PIE_CONTROL_FILE`."""
@@ -963,6 +1130,18 @@ class PieHostWidget(QWidget):
         self._attached_tid = 0
         self._poll_attempts = 0
         self._control_file = Path(spec["control_file"]) if spec.get("control_file") else (Path(spec["mod_dir"]) / "pie_live_control.ini")
+        raw_port = spec.get("live_port") or (spec.get("env") or {}).get("EOD_LIVE_PORT")
+        if raw_port is None:
+            raw_port = pick_free_live_port()
+            spec.setdefault("env", dict(os.environ))["EOD_LIVE_PORT"] = str(raw_port)
+            spec["live_port"] = int(raw_port)
+        self._live_port = int(raw_port)
+        self._live_client = LiveLinkClient(
+            self._live_port,
+            timeout=1.5,
+            auto_reconnect=True,
+            reconnect_attempts=1,
+        )
 
         # Sync bar widgets with initial spec state without spamming signals
         self.btn_free_cam.blockSignals(True)
@@ -1049,6 +1228,13 @@ class PieHostWidget(QWidget):
             code = self._proc.returncode
             self._proc = None
             self._child_hwnd = 0
+            if self._live_client is not None:
+                try:
+                    self._live_client.close()
+                except Exception:
+                    pass
+                self._live_client = None
+            self._live_port = None
             if self._plume_ready is not None and not self._plume_ready.is_set():
                 self.pieStatusChanged.emit(f"Plume HQ failed to initialize (exit {code}). See the Output Log.")
             else:
@@ -1326,6 +1512,13 @@ class PieHostWidget(QWidget):
         self._embed_timer.stop()
         self._detach_thread_input()
         self._remove_app_filter()
+        if self._live_client is not None:
+            try:
+                self._live_client.close()
+            except Exception:
+                pass
+            self._live_client = None
+        self._live_port = None
         if sys.platform == "win32" and self._child_hwnd:
             try:
                 user32 = _win32_user32()
@@ -1351,6 +1544,8 @@ class PieHostWidget(QWidget):
             self.pieStopped.emit()
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        if obj is self.embed_stage and event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+            self._apply_aspect_ratio_layout()
         if (event.type() == QEvent.Type.KeyPress and isinstance(event, QKeyEvent)
                 and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_F5)
                 and self.is_running and self._last_spec and self._last_spec.get("map_test")):
@@ -1371,6 +1566,8 @@ class PieHostWidget(QWidget):
                 fw = QApplication.focusWidget()
                 if isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox)):
                     return super().eventFilter(obj, event)
+                if etype == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_F4:
+                    return super().eventFilter(obj, event)
                 if etype == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
                     if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                         self.stop_pie()
@@ -1387,6 +1584,7 @@ class PieHostWidget(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._apply_aspect_ratio_layout()
         self._sync_embedded_geometry()
         QTimer.singleShot(0, self._sync_embedded_geometry)
 

@@ -14,19 +14,22 @@ from typing import Any
 
 from perf_profiler import get_profiler
 
-from PySide6.QtCore import QByteArray, QMimeData, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QDrag, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListView,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPushButton,
     QTabWidget,
     QTreeWidget,
@@ -121,6 +124,11 @@ class ExplorerPanel(QWidget):
     replaceSelectedRequested = Signal(str)  # model_key -> Replace Selection With this model
     layerToggled = Signal(str, bool)     # layer_key, visible
     carsRequested = Signal()             # user clicked Cars filter before car library loaded
+    universalCatalogRequested = Signal() # user clicked All Disc library toggle
+    objectVisibilityToggled = Signal(str, bool)  # obj_id, visible
+    objectFrozenToggled = Signal(str, bool)      # obj_id, frozen
+    objectRenamed = Signal(str, str)             # obj_id, new_name
+    sceneContextActionRequested = Signal(str, str)  # obj_id, action
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -128,6 +136,9 @@ class ExplorerPanel(QWidget):
         self.setMaximumWidth(420)
         self.world: TrackWorld | None = None
         self.event_starts: list[WorldMarker] = []
+        self._universal_catalog: list[dict[str, Any]] = []
+        self._universal_by_key: dict[str, dict[str, Any]] = {}
+        self._rebuilding_tree: bool = False
         self.thumb_cache = ThumbnailCache()
         self._thumb_gen: int = 0
         self._thumb_token: CancelToken | None = None
@@ -209,9 +220,19 @@ class ExplorerPanel(QWidget):
         lay.addWidget(self.scene_search)
 
         self.scene_tree = QTreeWidget()
-        self.scene_tree.setHeaderLabels(["Item", "Info"])
-        self.scene_tree.setColumnWidth(0, 175)
+        self.scene_tree.setHeaderLabels(["Item", "Info", "V", "F"])
+        hdr = self.scene_tree.header()
+        hdr.setStretchLastSection(False)
+        hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.scene_tree.setColumnWidth(1, 62)
+        self.scene_tree.setColumnWidth(2, 24)
+        self.scene_tree.setColumnWidth(3, 24)
+        self.scene_tree.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.scene_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.scene_tree.customContextMenuRequested.connect(self._on_scene_tree_context_menu)
         self.scene_tree.itemClicked.connect(self._on_scene_tree_click)
+        self.scene_tree.itemChanged.connect(self._on_scene_tree_item_changed)
+        self.scene_tree.installEventFilter(self)
         lay.addWidget(self.scene_tree, 1)
 
         self.tabs.addTab(w, "Tree")
@@ -242,8 +263,14 @@ class ExplorerPanel(QWidget):
         self.btn_cars_quick.setToolTip("Show retail Cars & Wrecks (DATA/CAR/*.CAR)")
         self.btn_cars_quick.toggled.connect(self._on_cars_quick_toggled)
 
+        self.btn_universal_lib = QPushButton("All Disc")
+        self.btn_universal_lib.setCheckable(True)
+        self.btn_universal_lib.setToolTip("Browse Universal Retail EOD Asset Library across all 72 .TRK/.CAR/.RES archives")
+        self.btn_universal_lib.toggled.connect(self._on_universal_lib_toggled)
+
         filter_row.addWidget(self.model_filter, 1)
         filter_row.addWidget(self.btn_cars_quick)
+        filter_row.addWidget(self.btn_universal_lib)
         lay.addLayout(filter_row)
 
         self.chk_only_placed = QCheckBox("Only models the map places")
@@ -504,46 +531,98 @@ class ExplorerPanel(QWidget):
         self._refresh_scene_tree()
         self._refresh_spawns()
 
+    def set_universal_catalog(self, entries: list[dict[str, Any]]) -> None:
+        """Install pre-scanned Universal Retail Asset Library catalog entries (native C++ NativeKit)."""
+        self._universal_catalog = list(entries)
+        self._universal_by_key = {str(e["key"]): e for e in self._universal_catalog if e.get("key")}
+        self.btn_universal_lib.setText(f"All Disc ({len(self._universal_catalog):,})" if self._universal_catalog else "All Disc")
+        if self.btn_universal_lib.isChecked():
+            self._rebuild_model_grid()
+
+    def focus_asset_search(self) -> None:
+        """Switch to Models tab and focus the search input (WF2 Ctrl+F)."""
+        self.tabs.setCurrentIndex(1)
+        self.model_search.setFocus()
+        self.model_search.selectAll()
+
+    def begin_rename_selected_tree_item(self) -> bool:
+        """Begin inline F2 rename on the active Scene Hierarchy object row."""
+        item = self.scene_tree.currentItem()
+        if item is None:
+            return False
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data or data[0] != "obj":
+            return False
+        self.tabs.setCurrentIndex(0)
+        self.scene_tree.setFocus()
+        self.scene_tree.editItem(item, 0)
+        return True
+
+    def _on_universal_lib_toggled(self, checked: bool) -> None:
+        if checked and not self._universal_catalog:
+            self.universalCatalogRequested.emit()
+        self._rebuild_model_grid()
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.scene_tree and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_F2:
+                if self.begin_rename_selected_tree_item():
+                    return True
+        return super().eventFilter(watched, event)
+
     def _refresh_scene_tree(self) -> None:
-        self.scene_tree.clear()
-        if self.world is None:
-            return
-        q = self.scene_search.text().strip().lower()
+        self._rebuilding_tree = True
+        try:
+            self.scene_tree.blockSignals(True)
+            self.scene_tree.clear()
+            if self.world is None:
+                return
+            q = self.scene_search.text().strip().lower()
 
-        # Group placed objects by category
-        groups: dict[str, list[WorldObject]] = {}
-        for o in self.world.objects:
-            if o.deleted:
-                continue
-            if q and q not in o.name.lower() and q not in o.obj_id.lower() and q not in o.category.lower():
-                continue
-            grp_name = "Placed by Editor" if o.source != "Retail" else o.category
-            groups.setdefault(grp_name, []).append(o)
-
-        for grp_name, objs in sorted(groups.items()):
-            parent = QTreeWidgetItem([f"{grp_name}", f"{len(objs)}"])
-            self.scene_tree.addTopLevelItem(parent)
-            for o in objs[:250]:
-                child = QTreeWidgetItem([o.name, f"{o.tri_count} tris"])
-                child.setData(0, Qt.ItemDataRole.UserRole, ("obj", o.obj_id))
-                parent.addChild(child)
-            if len(objs) > 250:
-                more = QTreeWidgetItem([f"... +{len(objs) - 250} more (use search)", ""])
-                parent.addChild(more)
-            if grp_name in ("Placed by Editor", "dyno", "event-prop"):
-                parent.setExpanded(True)
-
-        # Markers & Cars
-        if self.world.markers:
-            m_parent = QTreeWidgetItem(["Markers & Cars", str(len(self.world.markers))])
-            self.scene_tree.addTopLevelItem(m_parent)
-            for m in self.world.markers:
-                if q and q not in m.name.lower() and q not in m.kind.lower():
+            # Group placed objects by category
+            groups: dict[str, list[WorldObject]] = {}
+            for o in self.world.objects:
+                if o.deleted:
                     continue
-                child = QTreeWidgetItem([m.name, m.kind])
-                child.setData(0, Qt.ItemDataRole.UserRole, ("marker", m.marker_id))
-                m_parent.addChild(child)
-            m_parent.setExpanded(True)
+                if q and q not in o.name.lower() and q not in o.obj_id.lower() and q not in o.category.lower():
+                    continue
+                grp_name = "Placed by Editor" if o.source != "Retail" else o.category
+                groups.setdefault(grp_name, []).append(o)
+
+            for grp_name, objs in sorted(groups.items()):
+                parent = QTreeWidgetItem([f"{grp_name}", f"{len(objs)}", "", ""])
+                self.scene_tree.addTopLevelItem(parent)
+                for o in objs[:250]:
+                    v_txt = "👁" if o.visible else "·"
+                    f_txt = "🔒" if getattr(o, "frozen", False) else ""
+                    child = QTreeWidgetItem([o.name, f"{o.tri_count}t", v_txt, f_txt])
+                    child.setFlags(child.flags() | Qt.ItemFlag.ItemIsEditable)
+                    child.setTextAlignment(2, Qt.AlignmentFlag.AlignCenter)
+                    child.setTextAlignment(3, Qt.AlignmentFlag.AlignCenter)
+                    child.setData(0, Qt.ItemDataRole.UserRole, ("obj", o.obj_id))
+                    child.setToolTip(2, "Click to toggle Visibility (H)")
+                    child.setToolTip(3, "Click to toggle Freeze lock")
+                    parent.addChild(child)
+                if len(objs) > 250:
+                    more = QTreeWidgetItem([f"... +{len(objs) - 250} more (use search)", "", "", ""])
+                    parent.addChild(more)
+                if grp_name in ("Placed by Editor", "dyno", "event-prop"):
+                    parent.setExpanded(True)
+
+            # Markers & Cars
+            if self.world.markers:
+                m_parent = QTreeWidgetItem(["Markers & Cars", str(len(self.world.markers)), "", ""])
+                self.scene_tree.addTopLevelItem(m_parent)
+                for m in self.world.markers:
+                    if q and q not in m.name.lower() and q not in m.kind.lower():
+                        continue
+                    child = QTreeWidgetItem([m.name, m.kind, "", ""])
+                    child.setData(0, Qt.ItemDataRole.UserRole, ("marker", m.marker_id))
+                    m_parent.addChild(child)
+                m_parent.setExpanded(True)
+        finally:
+            self.scene_tree.blockSignals(False)
+            self._rebuilding_tree = False
 
     def _cancel_thumb_worker(self) -> None:
         if self._thumb_token is not None:
@@ -566,8 +645,13 @@ class ExplorerPanel(QWidget):
             self.btn_cars_quick.setChecked(cat == "car-wreck")
             self.btn_cars_quick.blockSignals(False)
 
-            matched: list[WorldModel] = []
+            matched: list[tuple[bool, Any]] = []
+            seen_keys: set[str] = set()
+            seen_hashes: set[str] = set()
             for m in self.world.models.values():
+                seen_keys.add(m.key)
+                if m.hash_hex:
+                    seen_hashes.add(str(m.hash_hex))
                 if only_placed and not m.placed_by_map:
                     continue
                 if cat != "all" and m.category != cat:
@@ -576,11 +660,27 @@ class ExplorerPanel(QWidget):
                     hay = f"{m.name} {m.category} {m.subtype} {' '.join(m.textures)}".lower()
                     if q not in hay:
                         continue
-                matched.append(m)
+                matched.append((False, m))
+
+            if self.btn_universal_lib.isChecked() and self._universal_catalog and not only_placed:
+                for ce in self._universal_catalog:
+                    k = str(ce.get("key", ""))
+                    gh = str(ce.get("geometry_hash", ""))
+                    if not k or k in seen_keys or (gh and gh in seen_hashes):
+                        continue
+                    ce_cat = str(ce.get("category", "props"))
+                    if cat != "all" and ce_cat != cat:
+                        continue
+                    if q:
+                        tex_s = " ".join(ce.get("textures") or ())
+                        hay = f"{ce.get('name', '')} {ce_cat} {ce.get('archive_rel', '')} {ce.get('member', '')} {tex_s}".lower()
+                        if q not in hay:
+                            continue
+                    matched.append((True, ce))
 
             # Put Cars & Wrecks first when viewing that category or searching
             if cat == "car-wreck":
-                matched.sort(key=lambda m: m.name.lower())
+                matched.sort(key=lambda pair: (pair[1]["name"] if pair[0] else pair[1].name).lower())
 
             to_render: list[tuple[str, WorldModel]] = []
             page_size = 400
@@ -591,21 +691,40 @@ class ExplorerPanel(QWidget):
             self.prev_assets.setEnabled(start > 0)
             self.next_assets.setEnabled(end < len(matched))
             self.asset_pages.setVisible(len(matched) > page_size)
-            for m in matched[start:end]:
-                label = f"{m.name}\n{m.tri_count} tris"
-                item = QListWidgetItem(self._placeholder_icon, label)
-                item.setData(Qt.ItemDataRole.UserRole, m.key)
-                item.setToolTip(
-                    f"{m.name}\nStore: {m.model_store}\nCategory: {m.category} ({m.subtype})\n"
-                    f"Triangles: {m.tri_count} | Textures: {len(m.textures)}\n"
-                    f"Hash: {m.hash_hex}"
-                )
-                cached = self.thumb_cache._cache.get(m.key)
-                if cached is not None:
-                    item.setIcon(QIcon(cached))
+            for is_univ, entry in matched[start:end]:
+                if not is_univ:
+                    m = entry
+                    label = f"{m.name}\n{m.tri_count} tris"
+                    item = QListWidgetItem(self._placeholder_icon, label)
+                    item.setData(Qt.ItemDataRole.UserRole, m.key)
+                    item.setToolTip(
+                        f"{m.name}\nStore: {m.model_store}\nCategory: {m.category} ({m.subtype})\n"
+                        f"Triangles: {m.tri_count} | Textures: {len(m.textures)}\n"
+                        f"Hash: {m.hash_hex}"
+                    )
+                    cached = self.thumb_cache._cache.get(m.key)
+                    if cached is not None:
+                        item.setIcon(QIcon(cached))
+                    else:
+                        self._thumb_item_map[m.key] = item
+                        to_render.append((m.key, m))
                 else:
-                    self._thumb_item_map[m.key] = item
-                    to_render.append((m.key, m))
+                    ukey = str(entry["key"])
+                    uname = str(entry.get("name", ukey))
+                    tri_cnt = int(entry.get("tri_count", 0))
+                    akind = str(entry.get("archive_kind", "TRK"))
+                    ucat = str(entry.get("category", "props"))
+                    label = f"{uname}\n{tri_cnt}t · {akind}"
+                    item = QListWidgetItem(self._placeholder_icon, label)
+                    item.setData(Qt.ItemDataRole.UserRole, ukey)
+                    item.setToolTip(
+                        f"{uname}\nUniversal Disc: {entry.get('archive_rel', '')}\n"
+                        f"Member: {entry.get('member', '')} @ 0x{int(entry.get('model_offset', 0)):x}\n"
+                        f"Category: {ucat} | Triangles: {tri_cnt}"
+                    )
+                    cached = self.thumb_cache._cache.get(ukey)
+                    if cached is not None:
+                        item.setIcon(QIcon(cached))
                 self.model_grid.addItem(item)
 
             # Render thumbnails off the UI thread on QThreadPool (prioritize visible viewport items first!)
@@ -714,15 +833,78 @@ class ExplorerPanel(QWidget):
         if lname:
             self.roadLineSelected.emit(str(lname))
 
-    def _on_scene_tree_click(self, item: QTreeWidgetItem, _col: int) -> None:
+    def _on_scene_tree_click(self, item: QTreeWidgetItem, col: int) -> None:
         data = item.data(0, Qt.ItemDataRole.UserRole)
         if not data:
             return
         kind, ident = data
         if kind == "obj":
+            if col == 2 and self.world is not None:
+                obj = self.world.object_by_id(ident)
+                if obj is not None:
+                    new_vis = not obj.visible
+                    obj.visible = new_vis
+                    self.scene_tree.blockSignals(True)
+                    item.setText(2, "👁" if new_vis else "·")
+                    self.scene_tree.blockSignals(False)
+                    self.objectVisibilityToggled.emit(ident, new_vis)
+                return
+            if col == 3 and self.world is not None:
+                obj = self.world.object_by_id(ident)
+                if obj is not None:
+                    new_frz = not getattr(obj, "frozen", False)
+                    obj.frozen = new_frz
+                    self.scene_tree.blockSignals(True)
+                    item.setText(3, "🔒" if new_frz else "")
+                    self.scene_tree.blockSignals(False)
+                    self.objectFrozenToggled.emit(ident, new_frz)
+                return
             self.objectPicked.emit(ident)
         elif kind == "marker":
             self.markerPicked.emit(ident)
+
+    def _on_scene_tree_item_changed(self, item: QTreeWidgetItem, col: int) -> None:
+        if self._rebuilding_tree or col != 0 or self.world is None:
+            return
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data or data[0] != "obj":
+            return
+        ident = str(data[1])
+        new_name = item.text(0).strip()
+        obj = self.world.object_by_id(ident)
+        if obj is None or not new_name or new_name == obj.name:
+            if obj is not None and not new_name:
+                self.scene_tree.blockSignals(True)
+                item.setText(0, obj.name)
+                self.scene_tree.blockSignals(False)
+            return
+        obj.name = new_name
+        self.objectRenamed.emit(ident, new_name)
+
+    def _on_scene_tree_context_menu(self, pos) -> None:
+        item = self.scene_tree.itemAt(pos)
+        if item is None:
+            return
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data or data[0] != "obj" or self.world is None:
+            return
+        ident = str(data[1])
+        obj = self.world.object_by_id(ident)
+        if obj is None:
+            return
+        menu = QMenu(self)
+        vis_lbl = "Hide (H)" if obj.visible else "Show (H)"
+        frz_lbl = "Unfreeze" if getattr(obj, "frozen", False) else "Freeze"
+        menu.addAction(vis_lbl, lambda: self.sceneContextActionRequested.emit(ident, "toggle_vis"))
+        menu.addAction(frz_lbl, lambda: self.sceneContextActionRequested.emit(ident, "toggle_freeze"))
+        menu.addSeparator()
+        menu.addAction("Move Pivot to Origin", lambda: self.sceneContextActionRequested.emit(ident, "pivot_origin"))
+        menu.addAction("Adjust to Ground (G)", lambda: self.sceneContextActionRequested.emit(ident, "ground"))
+        menu.addAction("Rename (F2)", lambda: self.begin_rename_selected_tree_item())
+        menu.addSeparator()
+        menu.addAction("Duplicate (Ctrl+D)", lambda: self.sceneContextActionRequested.emit(ident, "duplicate"))
+        menu.addAction("Delete (Del)", lambda: self.sceneContextActionRequested.emit(ident, "delete"))
+        menu.exec(self.scene_tree.viewport().mapToGlobal(pos))
 
     def _on_cars_quick_toggled(self, checked: bool) -> None:
         want = "car-wreck" if checked else "all"

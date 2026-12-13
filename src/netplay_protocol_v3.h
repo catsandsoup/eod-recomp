@@ -335,9 +335,9 @@ struct ModeObjectivePacket {
     uint8_t wave_or_round    = 0;
     uint8_t carrier_slot     = kNoSlot;
     uint8_t flags            = 0; // bit0=ring_active
-    uint16_t alive_mask      = 0;
-    uint16_t infected_mask   = 0;
-    uint16_t eliminated_mask = 0;
+    netplay::SlotMask alive_mask;      // one bit per grid slot (kMaxCars), wire: put_slot_mask
+    netplay::SlotMask infected_mask;
+    netplay::SlotMask eliminated_mask;
     uint16_t team_score_a    = 0;
     uint16_t team_score_b    = 0;
     uint16_t immunity_ms     = 0;
@@ -348,12 +348,7 @@ struct ModeObjectivePacket {
     float ball_vel[3]        = {};
 };
 static_assert(std::is_trivially_copyable_v<ModeObjectivePacket>);
-static_assert(sizeof(ModeObjectivePacket) == 68);
 static_assert(offsetof(ModeObjectivePacket, mode_kind) == 8);
-static_assert(offsetof(ModeObjectivePacket, alive_mask) == 12);
-static_assert(offsetof(ModeObjectivePacket, timer_ms) == 24);
-static_assert(offsetof(ModeObjectivePacket, ring_center) == 32);
-static_assert(offsetof(ModeObjectivePacket, ball_vel) == 56);
 
 struct LobbySlotWire {
     uint8_t slot_index      = 0;
@@ -557,7 +552,7 @@ struct RoleAssignMessage {
     ModeSyncKind mode_kind = ModeSyncKind::Race;
     SelectionPolicy policy = SelectionPolicy::VanillaDefault;
     std::array<uint8_t, netplay::kMaxPlayers> slot_roles{};
-    uint16_t primary_role_mask = 0; // Hearse(s) in Gauntlet, Bus(es) in Detention, Quarry in Wrangling
+    netplay::SlotMask primary_role_mask; // Hearse(s) in Gauntlet, Bus(es) in Detention, Quarry in Wrangling
 };
 
 struct RaceProgressRow {
@@ -1172,7 +1167,7 @@ inline void put_role_assign(Writer &w, const RoleAssignMessage &m) {
     w.u8(static_cast<uint8_t>(m.mode_kind));
     w.u8(static_cast<uint8_t>(m.policy));
     for (uint8_t role : m.slot_roles) w.u8(role);
-    w.u16(m.primary_role_mask);
+    netplay::put_slot_mask(w, m.primary_role_mask);
 }
 
 inline bool get_role_assign(Reader &r, RoleAssignMessage &out) {
@@ -1182,8 +1177,8 @@ inline bool get_role_assign(Reader &r, RoleAssignMessage &out) {
     const uint32_t mk = r.u8();
     const uint32_t pol = r.u8();
     for (uint8_t &role : m.slot_roles) role = static_cast<uint8_t>(r.u8());
-    m.primary_role_mask = static_cast<uint16_t>(r.u16());
-    if (!r.ok || r.p != r.e || mk < static_cast<uint32_t>(ModeSyncKind::Race) ||
+    const bool mask_ok = netplay::get_slot_mask(r, m.primary_role_mask);
+    if (!mask_ok || !r.ok || r.p != r.e || mk < static_cast<uint32_t>(ModeSyncKind::Race) ||
         mk > static_cast<uint32_t>(ModeSyncKind::Fiesta) ||
         pol > static_cast<uint32_t>(SelectionPolicy::Rotate))
         return false;
@@ -1200,9 +1195,9 @@ inline void put_mode_objective(Writer &w, const ModeObjectivePacket &p) {
     w.u8(p.wave_or_round);
     w.u8(p.carrier_slot);
     w.u8(p.flags);
-    w.u16(p.alive_mask);
-    w.u16(p.infected_mask);
-    w.u16(p.eliminated_mask);
+    netplay::put_slot_mask(w, p.alive_mask);
+    netplay::put_slot_mask(w, p.infected_mask);
+    netplay::put_slot_mask(w, p.eliminated_mask);
     w.u16(p.team_score_a);
     w.u16(p.team_score_b);
     w.u16(p.immunity_ms);
@@ -1221,9 +1216,9 @@ inline bool get_mode_objective(Reader &r, ModeObjectivePacket &out) {
     p.wave_or_round = static_cast<uint8_t>(r.u8());
     p.carrier_slot = static_cast<uint8_t>(r.u8());
     p.flags = static_cast<uint8_t>(r.u8());
-    p.alive_mask = static_cast<uint16_t>(r.u16());
-    p.infected_mask = static_cast<uint16_t>(r.u16());
-    p.eliminated_mask = static_cast<uint16_t>(r.u16());
+    bool masks_ok = netplay::get_slot_mask(r, p.alive_mask);
+    masks_ok = netplay::get_slot_mask(r, p.infected_mask) && masks_ok;
+    masks_ok = netplay::get_slot_mask(r, p.eliminated_mask) && masks_ok;
     p.team_score_a = static_cast<uint16_t>(r.u16());
     p.team_score_b = static_cast<uint16_t>(r.u16());
     p.immunity_ms = static_cast<uint16_t>(r.u16());
@@ -1232,7 +1227,7 @@ inline bool get_mode_objective(Reader &r, ModeObjectivePacket &out) {
     for (float &v : p.ring_center) v = r.f32();
     for (float &v : p.ball_pos) v = r.f32();
     for (float &v : p.ball_vel) v = r.f32();
-    if (!r.ok || r.p != r.e || p.mode_kind < static_cast<uint8_t>(ModeSyncKind::Race) ||
+    if (!masks_ok || !r.ok || r.p != r.e || p.mode_kind < static_cast<uint8_t>(ModeSyncKind::Race) ||
         p.mode_kind > static_cast<uint8_t>(ModeSyncKind::Fiesta) ||
         !detail::valid_slot_or_none(p.carrier_slot) ||
         !detail::finite_f32(p.ring_radius, 100000.f) || p.ring_radius < 0.f ||
@@ -1267,7 +1262,7 @@ inline bool get_race_progress(Reader &r, RaceProgressMessage &out) {
     m.tick = r.u32();
     const uint32_t count = r.u8();
     if (!r.ok || count > netplay::kMaxPlayers) return false;
-    uint16_t seen = 0;
+    netplay::SlotMask seen;
     m.rows.reserve(count);
     for (uint32_t i = 0; i < count; ++i) {
         RaceProgressRow row;
@@ -1278,10 +1273,10 @@ inline bool get_race_progress(Reader &r, RaceProgressMessage &out) {
         row.flagpole_bits = static_cast<uint8_t>(r.u8());
         row.stop_dwell_ms = static_cast<uint16_t>(r.u16());
         row.finished_rank = static_cast<uint8_t>(r.u8());
-        if (!detail::valid_slot(row.slot) || (seen & (1u << row.slot)) ||
+        if (!detail::valid_slot(row.slot) || seen[row.slot] ||
             (row.dir_sign != 1 && row.dir_sign != -1) || row.finished_rank > netplay::kMaxPlayers)
             return false;
-        seen |= static_cast<uint16_t>(1u << row.slot);
+        seen[row.slot] = true;
         m.rows.push_back(row);
     }
     if (!r.ok || r.p != r.e) return false;
@@ -1373,7 +1368,7 @@ inline bool get_lobby_v3(Reader &r, LobbyV3Message &out) {
         return false;
     m.public_listed = pub != 0;
     m.classic_ps2_menus_allowed = classic != 0;
-    uint16_t seen = 0;
+    netplay::SlotMask seen;
     m.slots.reserve(count);
     for (uint32_t i = 0; i < count; ++i) {
         LobbySlotWire s;
@@ -1386,10 +1381,10 @@ inline bool get_lobby_v3(Reader &r, LobbyV3Message &out) {
         s.role_id = static_cast<uint8_t>(r.u8());
         s.ping_ms = static_cast<uint16_t>(r.u16());
         const std::string name = r.str();
-        if (!detail::valid_slot(s.slot_index) || (seen & (1u << s.slot_index)) ||
+        if (!detail::valid_slot(s.slot_index) || seen[s.slot_index] ||
             s.local_pad_index > 1 || s.download_pct > 100 || name.empty() || name.size() > 19)
             return false;
-        seen |= static_cast<uint16_t>(1u << s.slot_index);
+        seen[s.slot_index] = true;
         detail::copy_fixed_str(s.name, name);
         m.slots.push_back(s);
     }
@@ -1508,7 +1503,7 @@ inline bool get_scoreboard_v3(Reader &r, ScoreboardV3Message &out) {
     if (!r.ok || !m.eve_total || m.eve_index >= m.eve_total || count == 0 ||
         count > netplay::kMaxPlayers)
         return false;
-    uint16_t seen = 0;
+    netplay::SlotMask seen;
     m.rows.reserve(count);
     for (uint32_t i = 0; i < count; ++i) {
         ScoreboardRowWire row;
@@ -1520,12 +1515,12 @@ inline bool get_scoreboard_v3(Reader &r, ScoreboardV3Message &out) {
         row.eve_total_points = r.u32();
         row.biggest_hit = r.f32();
         const std::string name = r.str();
-        if (!detail::valid_slot(row.slot) || (seen & (1u << row.slot)) ||
+        if (!detail::valid_slot(row.slot) || seen[row.slot] ||
             row.finish_order > netplay::kMaxPlayers ||
             !detail::finite_f32(row.biggest_hit, 1000000.f) || row.biggest_hit < 0.f ||
             name.empty() || name.size() > 23)
             return false;
-        seen |= static_cast<uint16_t>(1u << row.slot);
+        seen[row.slot] = true;
         detail::copy_fixed_str(row.name, name);
         m.rows.push_back(row);
     }

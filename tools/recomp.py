@@ -335,6 +335,11 @@ ABS_SITES = {0x0015EE24: (0xE6E1D768, _SK), 0x0015EFB4: (None, _SK), 0x0015EFB8:
              0x0015F630: (None, _SK), 0x0015F63C: (None, _SK + 0xC), 0x0015F6A0: (None, _SK), 0x0015F6B0: (None, _SK + 0xC),
              0x0015F718: (None, _SK), 0x0015F728: (None, _SK + 0xC), 0x0015F788: (None, _SK), 0x0015F794: (None, _SK + 0xC),
              0x0015F7C0: (None, _SK), 0x0015F7CC: (None, _SK + 0xC)}
+for _va in (0x137E14, 0x137F04, 0x137FE0, 0x1380E0, 0x138114, 0x138E9C, 0x138EB4, 0x138ED0):
+    ABS_SITES[_va] = (None, BATTLE["kAiCarInfoTable"])
+_AIC_LAST = BATTLE["kAiCarInfoSlots"] - 1  # five-at-a-time walks count down from here
+WORD_PATCHES[0x00137EF4] = (0x24110013, 0x24110000 | _AIC_LAST)
+WORD_PATCHES[0x00137FD0] = (0x24130013, 0x24130000 | _AIC_LAST)
 # Grid-sized locals: 0x15F7E8 copies each record's driver to sp+0 (room for 20); 0x15ED10 keeps 0xC per car at
 # sp+0x5B0 (room for 20).
 FRAME_GROW[0x0015F7E8] = (0x80, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
@@ -406,7 +411,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

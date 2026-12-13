@@ -5,6 +5,7 @@
 // version, an L1 | tabs | R1 strip, two riveted rust-metal panels (rows on the left,
 // details on the right) and a bottom prompt bar with glyphs for the active device.
 #include "frontend_draw.h"
+#include "../../src/battle_layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -747,7 +748,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             }
         }
 
-        // Right Column: 16-Slot Roster / 4-Seat Couch Strip / Career Destinations
+        // Right Column: Roster / 4-Seat Couch Strip / Career Destinations
         const float rx0 = ra.x + pad, rx1 = rb.x - pad;
         float ry = ra.y + pad;
         if (is_career) {
@@ -784,28 +785,39 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                 ry += 88 * s;
             }
         } else {
-            // Fixed 16-slot Roster (all 16 slots visible without paging at 720p/1080p)
+            // Roster: one row per grid slot up to battle_layout::kMaxCars; rows that do not fit are summarised.
             const bool is_online = (m.session_kind() == SK::Online);
-            const int cap = is_online ? std::clamp(snap.lobby_capacity, 2, 16) : 16;
+            const int max_cars = static_cast<int>(battle_layout::kMaxCars);
+            const int cap = is_online ? std::clamp(snap.lobby_capacity, 2, max_cars) : max_cars;
             const int humans = is_online ? std::max(1, (int)snap.players.size()) : 1;
             const int ai_n = is_online
-                ? (snap.lobby_ai_count >= 16 ? std::max(0, cap - humans) : std::min(std::max(0, cap - humans), std::max(0, snap.lobby_ai_count)))
-                : (m.offline_ai_bots() < 0 ? (16 - humans) : std::min(16 - humans, m.offline_ai_bots()));
+                ? (snap.lobby_ai_count >= max_cars ? std::max(0, cap - humans) : std::min(std::max(0, cap - humans), std::max(0, snap.lobby_ai_count)))
+                : (m.offline_ai_bots() < 0 ? (cap - humans) : std::min(cap - humans, m.offline_ai_bots()));
             char rhdr[64];
             snprintf(rhdr, sizeof rhdr, "ROSTER    %d / %d SLOTS", std::min(cap, humans + ai_n), cap);
             text(d, 21 * s, rx0, ry, kOrange, rhdr);
             ry += 28 * s;
-            const float slot_h = std::max(18.0f * s, (rb.y - pad - ry) / 16.0f);
-            for (int i = 0; i < 16; ++i) {
+            const float avail = std::max(0.0f, rb.y - pad - ry);
+            const int fit_rows = std::max(1, (int)(avail / (18.0f * s)));
+            const int shown = is_online ? cap : std::max(16, std::min(cap, humans + ai_n));
+            const int rows_n = std::min(shown, fit_rows);
+            const float slot_h = std::max(18.0f * s, avail / std::max(16, rows_n));
+            for (int i = 0; i < rows_n; ++i) {
+                if (i == rows_n - 1 && rows_n < shown) {
+                    char more[64];
+                    snprintf(more, sizeof more, "   +%d MORE SLOTS", shown - i);
+                    text(d, fit(d, 16.5f * s, rx1 - rx0, more), rx0, ry + i * slot_h, kGrey, more);
+                    break;
+                }
                 std::string tag, name;
                 ImU32 col = kDisabled;
-                if (i < (int)snap.roster_16.size() && snap.roster_16[i].occupied) {
-                    tag = snap.roster_16[i].is_host ? "[HOST]"
-                        : !snap.roster_16[i].map_ready ? "[SYNC]"
-                        : snap.roster_16[i].ready ? "[RDY]" : "[WAIT]";
-                    name = upper(snap.roster_16[i].name);
-                    col = !snap.roster_16[i].map_ready ? kOrange
-                        : (snap.roster_16[i].ready || snap.roster_16[i].is_host ? kGreen : kWhite);
+                if (i < (int)snap.roster_slots.size() && snap.roster_slots[i].occupied) {
+                    tag = snap.roster_slots[i].is_host ? "[HOST]"
+                        : !snap.roster_slots[i].map_ready ? "[SYNC]"
+                        : snap.roster_slots[i].ready ? "[RDY]" : "[WAIT]";
+                    name = upper(snap.roster_slots[i].name);
+                    col = !snap.roster_slots[i].map_ready ? kOrange
+                        : (snap.roster_slots[i].ready || snap.roster_slots[i].is_host ? kGreen : kWhite);
                 } else if (m.session_kind() == SK::Solo && i == 0) {
                     tag = "[P1]";
                     name = upper(m.cfg().nickname.empty() ? "PLAYER 1" : m.cfg().nickname) + "  " + upper(m.split_seats()[0].car_model);

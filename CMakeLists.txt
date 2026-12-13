@@ -1277,6 +1277,18 @@ if(BUILD_TESTING)
   add_executable(netplay_content_test tests/netplay_content_test.cpp)
   target_include_directories(netplay_content_test PRIVATE src)
   add_test(NAME netplay_content COMMAND netplay_content_test)
+  add_executable(live_link_test tests/live_link_test.cpp src/live_link.cpp
+                 runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
+  target_include_directories(live_link_test PRIVATE runtime runtime/include src)
+  if(WIN32)
+    target_link_libraries(live_link_test PRIVATE ws2_32 bcrypt)
+  elseif(NOT APPLE)
+    target_link_libraries(live_link_test PRIVATE OpenSSL::Crypto Threads::Threads)
+  else()
+    target_link_libraries(live_link_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME LiveLink COMMAND live_link_test)
+  set_tests_properties(LiveLink PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   add_executable(netplay_mod_stream_test tests/netplay_mod_stream_test.cpp src/netplay_mod_stream.cpp)
   target_include_directories(netplay_mod_stream_test PRIVATE src runtime runtime/include)
   add_test(NAME netplay_mod_stream COMMAND netplay_mod_stream_test)
@@ -1381,6 +1393,9 @@ if(BUILD_TESTING)
     target_link_libraries(netplay_online_probe PRIVATE Threads::Threads)
   endif()
 endif()
+
+# ---------------------------------------------------------------- Native Creation Kit
+add_subdirectory(tools/native_kit)
 
 # ---------------------------------------------------------------- Modding Editor
 option(EOD_BUILD_EDITOR "Build legacy experimental C++ editor (independent of game)" OFF)

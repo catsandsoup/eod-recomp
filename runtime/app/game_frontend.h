@@ -1,6 +1,7 @@
 #pragma once
 #include "disc_import.h"
 #include "../platform/platform.h"
+#include "../../src/battle_layout.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -180,7 +181,7 @@ struct Snapshot {
     int map_download_pct = 0;
     bool map_verified = true;
     int lobby_ai_count = 0;
-    int lobby_capacity = 16;
+    int lobby_capacity = static_cast<int>(battle_layout::kMaxCars);
     std::vector<LanGame> lan;
     std::string strip;          // short text shown over the game while players choose
     std::string track_pic;      // lobby: the track whose picture to show (display name)
@@ -198,7 +199,7 @@ struct Snapshot {
     std::vector<GameModeEntry> modes;
     CareerSummary career;
     MutatorDraft mutator_draft;
-    std::vector<LobbySlot> roster_16;
+    std::vector<LobbySlot> roster_slots;  // one per grid slot (battle_layout::kMaxCars)
     std::vector<ScoreboardRow> scoreboard;
 };
 

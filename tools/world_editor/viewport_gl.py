@@ -31,17 +31,23 @@ import OpenGL
 OpenGL.ERROR_CHECKING = False
 OpenGL.ERROR_LOGGING = False
 from OpenGL import GL
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QNativeGestureEvent, QPainter, QWheelEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QMouseEvent, QNativeGestureEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QDoubleSpinBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QMenu,
+    QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -340,6 +346,19 @@ def lh_perspective(fov_y_deg: float, aspect: float, near: float, far: float) -> 
     return m
 
 
+def lh_ortho(half_height: float, aspect: float, near: float, far: float) -> np.ndarray:
+    """Row-major 4x4 LH orthographic projection for OpenGL NDC z in [-1, 1]."""
+    hh = max(1.0, float(half_height))
+    hw = hh * max(aspect, 0.01)
+    m = np.zeros((4, 4), dtype=np.float32)
+    m[0, 0] = 1.0 / hw
+    m[1, 1] = 1.0 / hh
+    m[2, 2] = 2.0 / (far - near)
+    m[2, 3] = -(far + near) / (far - near)
+    m[3, 3] = 1.0
+    return m
+
+
 # ---------------------------------------------------------------------------
 # Raycasting Helpers
 # ---------------------------------------------------------------------------
@@ -442,6 +461,10 @@ def _point_segment_distance(pt: np.ndarray, a: np.ndarray, b: np.ndarray) -> tup
 class ModePillOverlay(QFrame):
     modeChanged = Signal(str)  # "object" | "edit"
     shieldToggled = Signal(bool)
+    orthoToggled = Signal()
+    snapPopoverToggled = Signal()
+    selectionDisplayToggled = Signal()
+    rulerToggled = Signal(bool)
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
@@ -468,23 +491,54 @@ class ModePillOverlay(QFrame):
         self.btn_shield.setToolTip("Toggle Terrain & Barrier Collision Overlay")
         self.btn_shield.setCursor(Qt.CursorShape.PointingHandCursor)
 
+        self.btn_ortho = QPushButton("Persp")
+        self.btn_ortho.setToolTip("Toggle Perspective / Orthographic viewport projection")
+        self.btn_ortho.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self.btn_snap = QPushButton("Snap (K)")
+        self.btn_snap.setToolTip("Open Move/Rotate/Scale Snap Settings popover (K toggles snap)")
+        self.btn_snap.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self.btn_selectable = QPushButton("Selectable ▾")
+        self.btn_selectable.setToolTip("Filter which object categories can be clicked/box-selected")
+        self.btn_selectable.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self.btn_sel_display = QPushButton("Sel: Full")
+        self.btn_sel_display.setToolTip("Toggle Selection Outline Display (Full / None)")
+        self.btn_sel_display.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self.btn_ruler = QPushButton("Ruler")
+        self.btn_ruler.setCheckable(True)
+        self.btn_ruler.setToolTip("Multi-point 3D Terrain Distance Ruler")
+        self.btn_ruler.setCursor(Qt.CursorShape.PointingHandCursor)
+
         pill_css = (
             "QPushButton { background: transparent; border: 1px solid transparent; "
-            "border-radius: 5px; padding: 4px 10px; color: #c7ccd8; font-weight: 600; font-size: 8.5pt; }"
+            "border-radius: 5px; padding: 4px 8px; color: #c7ccd8; font-weight: 600; font-size: 8.5pt; }"
             "QPushButton:hover { background: rgba(255,255,255,0.08); color: #ffffff; }"
             f"QPushButton:checked {{ background: {ACCENT_BLUE}; border-color: {ACCENT_BLUE_HOVER}; color: #ffffff; }}"
         )
-        for b in (self.btn_object, self.btn_edit, self.btn_shield):
+        for b in (self.btn_object, self.btn_edit, self.btn_shield, self.btn_ortho,
+                  self.btn_snap, self.btn_selectable, self.btn_sel_display, self.btn_ruler):
             b.setStyleSheet(pill_css)
 
         # Hide legacy Potemkin Object/Edit mode toggles until real vertex editing is wired
         self.btn_object.hide()
         self.btn_edit.hide()
         layout.addWidget(self.btn_shield)
+        layout.addWidget(self.btn_ortho)
+        layout.addWidget(self.btn_snap)
+        layout.addWidget(self.btn_selectable)
+        layout.addWidget(self.btn_sel_display)
+        layout.addWidget(self.btn_ruler)
 
         self.btn_object.clicked.connect(lambda: self.set_mode("object", emit=True))
         self.btn_edit.clicked.connect(lambda: self.set_mode("edit", emit=True))
         self.btn_shield.toggled.connect(self.shieldToggled.emit)
+        self.btn_ortho.clicked.connect(self.orthoToggled.emit)
+        self.btn_snap.clicked.connect(self.snapPopoverToggled.emit)
+        self.btn_sel_display.clicked.connect(self.selectionDisplayToggled.emit)
+        self.btn_ruler.toggled.connect(self.rulerToggled.emit)
         self.adjustSize()
 
     def set_mode(self, mode: str, emit: bool = False) -> None:
@@ -492,6 +546,65 @@ class ModePillOverlay(QFrame):
         self.btn_edit.setChecked(mode == "edit")
         if emit:
             self.modeChanged.emit(mode)
+
+
+class SnapPopoverOverlay(QFrame):
+    """Compact non-modal WF2 Snapping settings popover (Move X/Y/Z, Rotate deg, Scale)."""
+
+    snapChanged = Signal()
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setProperty("hud", True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(10, 8, 10, 8)
+        grid.setSpacing(6)
+
+        self.chk_grid = QCheckBox("Move Snap (K)")
+        self.spn_x = QDoubleSpinBox()
+        self.spn_y = QDoubleSpinBox()
+        self.spn_z = QDoubleSpinBox()
+        for sp in (self.spn_x, self.spn_y, self.spn_z):
+            sp.setRange(0.05, 100.0)
+            sp.setValue(1.0)
+            sp.setSingleStep(0.25)
+            sp.setSuffix(" m")
+            sp.setFixedWidth(70)
+            sp.valueChanged.connect(lambda _v: self.snapChanged.emit())
+
+        self.chk_angle = QCheckBox("Rotate Snap")
+        self.spn_angle = QDoubleSpinBox()
+        self.spn_angle.setRange(1.0, 90.0)
+        self.spn_angle.setValue(15.0)
+        self.spn_angle.setSuffix("°")
+        self.spn_angle.setFixedWidth(70)
+        self.spn_angle.valueChanged.connect(lambda _v: self.snapChanged.emit())
+
+        self.chk_scale = QCheckBox("Scale Snap")
+        self.spn_scale = QDoubleSpinBox()
+        self.spn_scale.setRange(0.05, 5.0)
+        self.spn_scale.setValue(0.25)
+        self.spn_scale.setSingleStep(0.05)
+        self.spn_scale.setFixedWidth(70)
+        self.spn_scale.valueChanged.connect(lambda _v: self.snapChanged.emit())
+
+        for chk in (self.chk_grid, self.chk_angle, self.chk_scale):
+            chk.toggled.connect(lambda _c: self.snapChanged.emit())
+
+        grid.addWidget(self.chk_grid, 0, 0)
+        grid.addWidget(QLabel("X"), 0, 1)
+        grid.addWidget(self.spn_x, 0, 2)
+        grid.addWidget(QLabel("Y"), 0, 3)
+        grid.addWidget(self.spn_y, 0, 4)
+        grid.addWidget(QLabel("Z"), 0, 5)
+        grid.addWidget(self.spn_z, 0, 6)
+        grid.addWidget(self.chk_angle, 1, 0)
+        grid.addWidget(self.spn_angle, 1, 2)
+        grid.addWidget(self.chk_scale, 2, 0)
+        grid.addWidget(self.spn_scale, 2, 2)
+        self.adjustSize()
+        self.hide()
 
 
 class RoadToolHudOverlay(QFrame):
@@ -745,6 +858,8 @@ class ViewportGL(QOpenGLWidget):
         self.cam_pitch = -22.0
         self.cam_fov = 58.0
         self.fly_speed = 45.0
+        self.projection_mode: str = "perspective"
+        self.ortho_half_height: float = 65.0
         self._native_camera_anchor: np.ndarray | None = None
         self._scroll_camera_anchor: np.ndarray | None = None
         self._drag_camera_anchor: np.ndarray | None = None
@@ -752,7 +867,8 @@ class ViewportGL(QOpenGLWidget):
 
         # Active mode & tool
         self.edit_mode = "object"     # "object" | "edit"
-        self.active_tool = "move"     # "select" | "move" | "rotate" | "scale" | "place" | "scatter" | "road"
+        self.active_tool = "move"     # "select" | "move" | "rotate" | "scale" | "place" | "scatter" | "road" | "ruler"
+        self.gizmo_space = "world"    # "world" | "local"
         self.road_chain_last_node: int | None = None
         self.road_hover_kind: str | None = None   # "join" | "split" | "new"
         self.road_hover_pos: np.ndarray | None = None
@@ -761,8 +877,17 @@ class ViewportGL(QOpenGLWidget):
         # Lumion / Twinmotion / UE Ghost Placement, Scatter Brush & Snapping state
         self.grid_snap_enabled: bool = False
         self.grid_snap_step: float = 1.0
+        self.grid_snap_steps: list[float] = [1.0, 1.0, 1.0]
         self.angle_snap_enabled: bool = False
         self.angle_snap_step: float = 15.0
+        self.scale_snap_enabled: bool = False
+        self.scale_snap_step: float = 0.25
+        self.selectable_categories: set[str] | None = None
+        self.selection_display_mode: str = "full"  # "full" | "none"
+        self._ruler_points: list[np.ndarray] = []
+        self._last_pick_screen: tuple[int, int] | None = None
+        self._last_pick_cycle_ids: set[str] = set()
+        self._pending_drop_rot: tuple[float, float, float] | None = None
 
         self.ghost_model_key: str | None = None
         self.place_marker_kind = "Practice start"
@@ -822,6 +947,7 @@ class ViewportGL(QOpenGLWidget):
         # Interaction state
         self._keys_down: set[int] = set()
         self._rmb_down = False
+        self._rmb_used_fly = False
         self._rmb_press_pos = QPoint()
         self._lmb_down = False
         self._body_drag: BodyDrag | None = None
@@ -830,8 +956,16 @@ class ViewportGL(QOpenGLWidget):
         self._gizmo_hover_axis: int = -1   # 0=X, 1=Y, 2=Z
         self._gizmo_drag_axis: int = -1
         self._gizmo_drag_target: str = ""  # "obj" | "marker"
+        self._gizmo_drag_axes: np.ndarray = np.eye(3, dtype=np.float32)
         self._gizmo_drag_start_t: float = 0.0
+        self._marquee_pending: bool = False
+        self._marquee_active: bool = False
+        self._marquee_start: QPoint = QPoint()
+        self._marquee_end: QPoint = QPoint()
         self._gizmo_drag_start_angle: float = 0.0
+        self._gizmo_drag_angle_delta: float = 0.0
+        self._gizmo_drag_plane_orig_hit: np.ndarray = np.zeros(3, dtype=np.float32)
+        self._gizmo_live_label: str = ""
         self._gizmo_drag_orig_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self._gizmo_drag_orig_rot: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self._gizmo_drag_orig_scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
@@ -873,9 +1007,11 @@ class ViewportGL(QOpenGLWidget):
         self._pick_aabb_rows: dict[str, int] = {}
         self._pick_aabb_sig: Any = None
         self._pick_aabb_dirty: bool = True
+        self._obj_id_to_pick_id: dict[str, int] = {}
+        self._pick_id_to_obj_id: dict[int, str] = {}
+        self._next_pick_id: int = 1
         self.__static_dirty: bool = False
-        self.__dynamic_dirty: bool = False
-        self._dynamic_dirty = False
+        self._dynamic_dirty: bool = False
         self._last_batch_rebuild_ms: float = 0.0
         self._active_obj_count: int = 0
         self._sel_batches: list[dict[str, Any]] = []
@@ -910,6 +1046,13 @@ class ViewportGL(QOpenGLWidget):
 
         # Floating Qt overlays
         self.mode_pill = ModePillOverlay(self)
+        self.mode_pill.orthoToggled.connect(self.toggle_projection_mode)
+        self.mode_pill.snapPopoverToggled.connect(self.toggle_snap_popover)
+        self.mode_pill.selectionDisplayToggled.connect(self.toggle_selection_display)
+        self.mode_pill.rulerToggled.connect(lambda on: self.set_tool("ruler" if on else "move"))
+        self.mode_pill.btn_selectable.clicked.connect(self._show_selectable_filter_menu)
+        self.snap_popover = SnapPopoverOverlay(self)
+        self.snap_popover.snapChanged.connect(self._apply_snap_popover)
         self.mode_pill.modeChanged.connect(self._on_pill_mode)
         self.mode_pill.shieldToggled.connect(self._on_shield_toggled)
 
@@ -952,6 +1095,20 @@ class ViewportGL(QOpenGLWidget):
         self._pick_aabb_rows = {}
         self._pick_aabb_sig = None
 
+    def _reset_pick_ids(self) -> None:
+        self._obj_id_to_pick_id.clear()
+        self._pick_id_to_obj_id.clear()
+        self._next_pick_id = 1
+
+    def _ensure_pick_id(self, obj_id: str) -> int:
+        pid = self._obj_id_to_pick_id.get(obj_id)
+        if pid is None:
+            pid = self._next_pick_id
+            self._next_pick_id += 1
+            self._obj_id_to_pick_id[obj_id] = pid
+            self._pick_id_to_obj_id[pid] = obj_id
+        return pid
+
     def set_render_mode(self, mode: str) -> None:
         """Switch viewport shading mode: 'ps2' (fast power-sipping) or 'plume' (high quality)."""
         self.render_mode = "plume" if mode == "plume" else "ps2"
@@ -983,9 +1140,13 @@ class ViewportGL(QOpenGLWidget):
         self._plume_dirty = True
         self.selected_obj = None
         self.selected_objects = []
+        self.drag_objects_sig = set()
         self.selected_road_node_id = None
         self.selected_marker = None
         self.road_chain_last_node = None
+        self._ruler_points.clear()
+        self._last_pick_screen = None
+        self._last_pick_cycle_ids.clear()
 
         cx, cy, cz = world.world_center
         r = min(max(world.world_radius * 0.65, 65.0), 260.0)
@@ -997,6 +1158,7 @@ class ViewportGL(QOpenGLWidget):
         self._dynamic_obj_ids.clear()
         self._static_obj_spans.clear()
         self._last_baked_obj_state.clear()
+        self._reset_pick_ids()
         self._static_filter_sig = None
         self._force_full_static_rebuild = True
         self._active_obj_count = sum(1 for o in world.objects if not o.deleted)
@@ -1064,11 +1226,16 @@ class ViewportGL(QOpenGLWidget):
         self.scatter_hud.setVisible(tool == "scatter")
         self.place_hud.setVisible(tool in ("place", "place_marker"))
         self.place_hud.chk_align.setVisible(tool == "place")
+        if tool != "ruler" and self.mode_pill.btn_ruler.isChecked():
+            self.mode_pill.btn_ruler.setChecked(False)
         if tool == "road":
             self.show_roads = True
             self.mode_pill.set_mode("edit", emit=False)
             self.edit_mode = "edit"
             self.statusMessage.emit("Road Tool active — Click terrain to place node, Cyan to split, Green to join")
+        elif tool == "ruler":
+            self.mode_pill.btn_ruler.setChecked(True)
+            self.statusMessage.emit("3D Ruler active — Click terrain points to measure path distance · Backspace undo · Esc clear")
         elif tool == "place_marker":
             self.mode_pill.set_mode("object", emit=False)
             self.edit_mode = "object"
@@ -1275,7 +1442,7 @@ class ViewportGL(QOpenGLWidget):
         if drag is not None and drag.moved and all(o.obj_id in drag.excluded for o in objs if o is not None):
             # Support rays exclude the moving selection. The stationary objects'
             # bounds remain valid throughout the gesture.
-            self.__dynamic_dirty = True
+            self._dynamic_dirty = True
         else:
             self._dynamic_dirty = True
         self._sel_dirty = True
@@ -1399,16 +1566,193 @@ class ViewportGL(QOpenGLWidget):
             self.fly_speed = float(st["fly_speed"])
         self.update()
 
+    def is_object_pickable(self, obj: WorldObject) -> bool:
+        if obj.deleted or not obj.visible or getattr(obj, "frozen", False):
+            return False
+        if not self.layer_visibility.get(obj.category, True):
+            return False
+        if self.world is not None and not self.world.object_visible_in_event_template(obj):
+            return False
+        if self.selectable_categories is not None and obj.category not in self.selectable_categories:
+            return False
+        return True
+
+    def current_projection_matrix(self, aspect: float) -> np.ndarray:
+        if self.projection_mode == "ortho":
+            return lh_ortho(self.ortho_half_height, aspect, -1500.0, 4500.0)
+        return lh_perspective(self.cam_fov, aspect, 0.4, 4500.0)
+
+    def toggle_projection_mode(self) -> str:
+        mode = "ortho" if self.projection_mode == "perspective" else "perspective"
+        return self.set_projection_mode(mode)
+
+    def set_projection_mode(self, mode: str) -> str:
+        self.projection_mode = "ortho" if mode == "ortho" else "perspective"
+        self.mode_pill.btn_ortho.setText("Ortho" if self.projection_mode == "ortho" else "Persp")
+        self.statusMessage.emit(f"Viewport Projection: {self.projection_mode.upper()}")
+        self.update()
+        return self.projection_mode
+
+    def toggle_selection_display(self) -> str:
+        self.selection_display_mode = "none" if self.selection_display_mode == "full" else "full"
+        self.mode_pill.btn_sel_display.setText("Sel: None" if self.selection_display_mode == "none" else "Sel: Full")
+        self.statusMessage.emit(f"Selection Display: {self.selection_display_mode.upper()}")
+        self.update()
+        return self.selection_display_mode
+
+    def set_selectable_categories(self, cats: set[str] | None) -> None:
+        self.selectable_categories = set(cats) if cats is not None else None
+        self._invalidate_pick_aabb_cache()
+        lbl = "Selectable ▾" if self.selectable_categories is None else f"Select ({len(self.selectable_categories)}) ▾"
+        self.mode_pill.btn_selectable.setText(lbl)
+        self.update()
+
+    def _show_selectable_filter_menu(self) -> None:
+        menu = QMenu(self)
+        act_all = menu.addAction("All Categories")
+        act_all.setCheckable(True)
+        act_all.setChecked(self.selectable_categories is None)
+        act_all.triggered.connect(lambda: self.set_selectable_categories(None))
+        menu.addSeparator()
+        cats = sorted({o.category for o in self.world.objects if not o.deleted}) if self.world else [
+            "static", "dyno", "event-prop", "car-wreck", "optional-terrain", "display-object"
+        ]
+        for c in cats:
+            act = menu.addAction(c)
+            act.setCheckable(True)
+            act.setChecked(self.selectable_categories is None or c in self.selectable_categories)
+            def _toggle(_chk=False, cat_name=c):
+                cur = set(cats) if self.selectable_categories is None else set(self.selectable_categories)
+                if cat_name in cur:
+                    cur.discard(cat_name)
+                else:
+                    cur.add(cat_name)
+                self.set_selectable_categories(None if cur == set(cats) else cur)
+            act.triggered.connect(_toggle)
+        pos = self.mode_pill.btn_selectable.mapToGlobal(QPoint(0, self.mode_pill.btn_selectable.height()))
+        menu.exec(pos)
+
+    def toggle_snap_popover(self) -> bool:
+        vis = self.snap_popover.isHidden()
+        if vis:
+            self.snap_popover.chk_grid.blockSignals(True)
+            self.snap_popover.spn_x.blockSignals(True)
+            self.snap_popover.spn_y.blockSignals(True)
+            self.snap_popover.spn_z.blockSignals(True)
+            self.snap_popover.chk_angle.blockSignals(True)
+            self.snap_popover.spn_angle.blockSignals(True)
+            self.snap_popover.chk_scale.blockSignals(True)
+            self.snap_popover.spn_scale.blockSignals(True)
+            self.snap_popover.chk_grid.setChecked(self.grid_snap_enabled)
+            self.snap_popover.spn_x.setValue(self.grid_snap_steps[0])
+            self.snap_popover.spn_y.setValue(self.grid_snap_steps[1])
+            self.snap_popover.spn_z.setValue(self.grid_snap_steps[2])
+            self.snap_popover.chk_angle.setChecked(self.angle_snap_enabled)
+            self.snap_popover.spn_angle.setValue(self.angle_snap_step)
+            self.snap_popover.chk_scale.setChecked(self.scale_snap_enabled)
+            self.snap_popover.spn_scale.setValue(self.scale_snap_step)
+            for w in (self.snap_popover.chk_grid, self.snap_popover.spn_x, self.snap_popover.spn_y,
+                      self.snap_popover.spn_z, self.snap_popover.chk_angle, self.snap_popover.spn_angle,
+                      self.snap_popover.chk_scale, self.snap_popover.spn_scale):
+                w.blockSignals(False)
+            self.snap_popover.adjustSize()
+            self.snap_popover.show()
+            self._position_overlays()
+        else:
+            self.snap_popover.hide()
+        return vis
+
+    def _apply_snap_popover(self) -> None:
+        self.grid_snap_enabled = self.snap_popover.chk_grid.isChecked()
+        self.grid_snap_steps = [
+            float(self.snap_popover.spn_x.value()),
+            float(self.snap_popover.spn_y.value()),
+            float(self.snap_popover.spn_z.value()),
+        ]
+        self.grid_snap_step = self.grid_snap_steps[0]
+        self.angle_snap_enabled = self.snap_popover.chk_angle.isChecked()
+        self.angle_snap_step = float(self.snap_popover.spn_angle.value())
+        self.scale_snap_enabled = self.snap_popover.chk_scale.isChecked()
+        self.scale_snap_step = float(self.snap_popover.spn_scale.value())
+        self.update()
+
+    def drop_selection_to_ground(self, *, align_normal: bool = False) -> int:
+        """Drop selected object(s) onto terrain/mesh surface below (G / Alt+G align slope)."""
+        if self.world is None:
+            return 0
+        targets = [o for o in self.selected_objects if not o.deleted]
+        if not targets and self.selected_obj is not None and not self.selected_obj.deleted:
+            targets = [self.selected_obj]
+        if not targets:
+            return 0
+        changes: list[Any] = []
+        down = np.array([0.0, -1.0, 0.0], dtype=np.float32)
+        excl = frozenset(o.obj_id for o in targets)
+        for obj in targets:
+            op, orot, oscl = obj.position, obj.rotation_hpr, obj.scale
+            ray_o = np.array([op[0], max(op[1] + 20.0, 400.0), op[2]], dtype=np.float32)
+            hit_obj, hit_t, hit_n = self._pick_mesh_surface(ray_o, down, excluded=excl)
+            if hit_obj is not None:
+                gy = float(ray_o[1] - hit_t)
+                gn = tuple(map(float, hit_n)) if hit_n is not None else (0.0, 1.0, 0.0)
+            else:
+                gy = self.world.collision.ground_height(op[0], op[2])
+                gn = (0.0, 1.0, 0.0)
+            model = self.world.models.get(obj.model_key)
+            min_y_off = float(model.bbox_min[1]) * float(oscl[1]) if model is not None else 0.0
+            new_p = (op[0], gy - min_y_off, op[2])
+            new_r = normal_to_pitch_roll(gn, orot[0]) if align_normal else orot
+            if new_p != op or new_r != orot:
+                changes.append((obj, op, orot, oscl, new_p, new_r, oscl))
+        if not changes:
+            return 0
+        if len(changes) == 1:
+            o, op, orot, oscl, np_, nrot, nscl = changes[0]
+            self.objectTransformed.emit(o, op, orot, oscl, np_, nrot, nscl,
+                                        "Align to Ground (Alt+G)" if align_normal else "Drop to Ground (G)")
+        else:
+            self.multiObjectTransformed.emit(changes,
+                                             "Align Selection to Ground" if align_normal else "Drop Selection to Ground")
+        self.update()
+        return len(changes)
+
     def screen_ray(self, sx: float, sy: float) -> tuple[np.ndarray, np.ndarray]:
         w = max(1, self.width())
         h = max(1, self.height())
         nx = (2.0 * sx / w) - 1.0
         ny = 1.0 - (2.0 * sy / h)
         aspect = w / h
-        tan_half = math.tan(math.radians(self.cam_fov) * 0.5)
         fwd, right, up = self.camera_vectors()
+        if self.projection_mode == "ortho":
+            hh = max(1.0, float(self.ortho_half_height))
+            ro = self.cam_pos + right * (nx * aspect * hh) + up * (ny * hh)
+            return ro, fwd
+        tan_half = math.tan(math.radians(self.cam_fov) * 0.5)
         rd = _normalize(fwd + right * (nx * aspect * tan_half) + up * (ny * tan_half))
         return self.cam_pos.copy(), rd
+
+    def world_to_screen(self, pt: tuple[float, float, float] | np.ndarray) -> tuple[float, float] | None:
+        """Project a 3D world-space point into widget pixel coordinates (exact inverse of screen_ray)."""
+        p = np.asarray(pt, dtype=np.float32)
+        rel = p - self.cam_pos
+        fwd, right, up = self.camera_vectors()
+        w = max(1, self.width())
+        h = max(1, self.height())
+        aspect = w / h
+        if self.projection_mode == "ortho":
+            hh = max(1.0, float(self.ortho_half_height))
+            nx = float(np.dot(rel, right)) / (aspect * hh)
+            ny = float(np.dot(rel, up)) / hh
+            return ((nx + 1.0) * 0.5 * w, (1.0 - ny) * 0.5 * h)
+        z = float(np.dot(rel, fwd))
+        if z <= 0.05:
+            return None
+        tan_half = math.tan(math.radians(self.cam_fov) * 0.5)
+        nx = float(np.dot(rel, right)) / (z * aspect * tan_half)
+        ny = float(np.dot(rel, up)) / (z * tan_half)
+        sx = (nx + 1.0) * 0.5 * w
+        sy = (1.0 - ny) * 0.5 * h
+        return (sx, sy)
 
     # -----------------------------------------------------------------------
     # OpenGL 3.3 Core lifecycle
@@ -1481,6 +1825,10 @@ class ViewportGL(QOpenGLWidget):
         self._plume_error.setGeometry(self.rect())
         self.mode_pill.adjustSize()
         self.mode_pill.move(12, 12)
+        if self.snap_popover.isVisible():
+            self.snap_popover.adjustSize()
+            sx = max(12, self.mode_pill.x() + self.mode_pill.width() - self.snap_popover.width())
+            self.snap_popover.move(sx, self.mode_pill.y() + self.mode_pill.height() + 6)
         min_x = self.mode_pill.x() + self.mode_pill.width() + 12
         for hud in (self.road_hud, self.scatter_hud, self.place_hud):
             if hud.isVisible():
@@ -1773,7 +2121,7 @@ class ViewportGL(QOpenGLWidget):
         blend_spans: dict[str, list[tuple[str, int, int]]] = {}
 
         active_cnt = 0
-        for obj_idx, obj in enumerate(self.world.objects):
+        for obj in self.world.objects:
             if not obj.deleted:
                 active_cnt += 1
             self._last_baked_obj_state[obj.obj_id] = (
@@ -1800,7 +2148,7 @@ class ViewportGL(QOpenGLWidget):
                 obj.rotation_hpr == (0.0, 0.0, 0.0) and obj.scale == (1.0, 1.0, 1.0)
             )
             is_terrain = obj.category in ("static", "optional-terrain")
-            pick_id = float(obj_idx + 1)
+            pick_id = float(self._ensure_pick_id(obj.obj_id))
             for part in model.parts:
                 nv = len(part.vertices)
                 v = np.empty((nv, 9), dtype=np.float32)
@@ -1885,7 +2233,7 @@ class ViewportGL(QOpenGLWidget):
 
         # Build fast id->index lookup only for dynamic IDs
         dyn_set = self._dynamic_obj_ids
-        for obj_idx, obj in enumerate(self.world.objects):
+        for obj in self.world.objects:
             if obj.obj_id not in dyn_set:
                 continue
             if not self.world.object_visible_in_event_template(obj):
@@ -1898,7 +2246,7 @@ class ViewportGL(QOpenGLWidget):
             m4 = obj.world_matrix()
             rot3 = m4[:3, :3]
             t3 = m4[:3, 3]
-            pick_id = float(obj_idx + 1)
+            pick_id = float(self._ensure_pick_id(obj.obj_id))
             for part in model.parts:
                 nv = len(part.vertices)
                 v = np.empty((nv, 9), dtype=np.float32)
@@ -1990,7 +2338,7 @@ class ViewportGL(QOpenGLWidget):
 
             fwd, right, up = self.camera_vectors()
             view = lh_look_matrix(self.cam_pos, fwd, right, up)
-            proj = lh_perspective(self.cam_fov, w / h, 0.4, 4500.0)
+            proj = self.current_projection_matrix(w / h)
             view_proj = proj @ view
             ident = np.eye(4, dtype=np.float32)
 
@@ -2053,16 +2401,14 @@ class ViewportGL(QOpenGLWidget):
                 for dx_p in range(rw):
                     if (dy_p, dx_p) != (cy, cx):
                         order.append((dy_p, dx_p))
-            n_objs = len(self.world.objects)
             for yy, xx in order:
                 r, g, b_c = int(arr[yy, xx, 0]), int(arr[yy, xx, 1]), int(arr[yy, xx, 2])
                 encoded = r | (g << 8) | (b_c << 16)
                 if encoded > 0:
-                    idx = encoded - 1
-                    if 0 <= idx < n_objs:
-                        obj = self.world.objects[idx]
-                        if not obj.deleted and obj.visible:
-                            return obj
+                    oid = self._pick_id_to_obj_id.get(encoded)
+                    obj = self.world.object_by_id(oid) if oid else None
+                    if obj is not None and self.is_object_pickable(obj):
+                        return obj
             return None
         except Exception:
             try:
@@ -2191,6 +2537,30 @@ class ViewportGL(QOpenGLWidget):
         GL.glBindVertexArray(0)
         return 1
 
+    def _gizmo_axes(self) -> np.ndarray:
+        """Return 3x3 row-major unit basis [X, Y, Z] for gizmo draw & drag (world or selected_obj local)."""
+        if (
+            self.gizmo_space == "local"
+            and self.selected_obj is not None
+            and not self.selected_obj.deleted
+        ):
+            rot = compose_transform((0.0, 0.0, 0.0), self.selected_obj.rotation_hpr, (1.0, 1.0, 1.0))[:3, :3]
+            return np.vstack(
+                (
+                    _normalize(rot[:, 0]),
+                    _normalize(rot[:, 1]),
+                    _normalize(rot[:, 2]),
+                )
+            ).astype(np.float32)
+        return np.eye(3, dtype=np.float32)
+
+    def toggle_gizmo_space(self) -> str:
+        """Toggle gizmo transform coordinate space between world and local."""
+        self.gizmo_space = "local" if self.gizmo_space == "world" else "world"
+        self.statusMessage.emit(f"Gizmo Space: {self.gizmo_space.upper()}")
+        self.update()
+        return self.gizmo_space
+
     def _gizmo_scale(self, origin: np.ndarray) -> float:
         dist = float(np.linalg.norm(self.cam_pos - origin))
         return max(1.5, dist * 0.14)
@@ -2201,10 +2571,11 @@ class ViewportGL(QOpenGLWidget):
         never needs glLineWidth > 1.0 and gizmos render bold and crisp.
         """
         s = self._gizmo_scale(origin)
+        basis = self._gizmo_axes()
         axes = [
-            (np.array([1.0, 0.0, 0.0], dtype=np.float32), [0.95, 0.25, 0.25, 1.0]),
-            (np.array([0.0, 1.0, 0.0], dtype=np.float32), [0.22, 0.88, 0.42, 1.0]),
-            (np.array([0.0, 0.0, 1.0], dtype=np.float32), [0.26, 0.56, 1.00, 1.0]),
+            (basis[0], [0.95, 0.25, 0.25, 1.0]),
+            (basis[1], [0.22, 0.88, 0.42, 1.0]),
+            (basis[2], [0.26, 0.56, 1.00, 1.0]),
         ]
         lines: list[list[float]] = []
         tris: list[list[float]] = []
@@ -2241,10 +2612,30 @@ class ViewportGL(QOpenGLWidget):
                     b0 = base_c + r * (math.cos(a0) * u + math.sin(a0) * v)
                     b1 = base_c + r * (math.cos(a1) * u + math.sin(a1) * v)
                     tris.extend([[*tip, *c], [*b0, *c], [*b1, *c]])
+            # 3 planar squares: 3=XY (blue-ish tint), 4=XZ (green-ish tint), 5=YZ (red-ish tint)
+            plane_defs = (
+                (3, basis[0], basis[1], [0.26, 0.56, 1.00, 0.45]),
+                (4, basis[0], basis[2], [0.22, 0.88, 0.42, 0.45]),
+                (5, basis[1], basis[2], [0.95, 0.25, 0.25, 0.45]),
+            )
+            lo_f, hi_f = s * 0.20, s * 0.44
+            for pid, u_ax, v_ax, pcol in plane_defs:
+                pc = [1.0, 0.92, 0.20, 0.72] if pid in (self._gizmo_hover_axis, self._gizmo_drag_axis) else pcol
+                q0 = origin + u_ax * lo_f + v_ax * lo_f
+                q1 = origin + u_ax * hi_f + v_ax * lo_f
+                q2 = origin + u_ax * hi_f + v_ax * hi_f
+                q3 = origin + u_ax * lo_f + v_ax * hi_f
+                tris.extend([[*q0, *pc], [*q1, *pc], [*q2, *pc], [*q0, *pc], [*q2, *pc], [*q3, *pc]])
+                bc = [pc[0], pc[1], pc[2], 1.0]
+                lines.extend([[*q0, *bc], [*q1, *bc], [*q1, *bc], [*q2, *bc], [*q2, *bc], [*q3, *bc], [*q3, *bc], [*q0, *bc]])
+            # Center screen-plane cube handle (6)
+            cc = [1.0, 0.92, 0.20, 1.0] if 6 in (self._gizmo_hover_axis, self._gizmo_drag_axis) else [0.92, 0.94, 0.98, 0.95]
+            self._append_cube_tris(tris, origin, s * 0.085, cc)
         elif self.active_tool == "rotate":
             segs = 44
             r_in = s * 0.96
             r_out = s * 1.04
+            to_cam = _normalize(self.cam_pos - origin)
             for idx, (ax, col) in enumerate(axes):
                 c = [1.0, 0.92, 0.20, 1.0] if idx in (self._gizmo_hover_axis, self._gizmo_drag_axis) else col
                 u = np.array([0.0, 1.0, 0.0], dtype=np.float32) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0], dtype=np.float32)
@@ -2255,8 +2646,28 @@ class ViewportGL(QOpenGLWidget):
                     a1 = 2.0 * math.pi * (k + 1) / segs
                     d0 = math.cos(a0) * u + math.sin(a0) * v
                     d1 = math.cos(a1) * u + math.sin(a1) * v
+                    # Front-facing half-ring culling for clean WF2 arc readability
+                    if float(np.dot(d0 + d1, to_cam)) < -0.15:
+                        continue
                     q0, q1, q2, q3 = origin + r_in * d0, origin + r_out * d0, origin + r_out * d1, origin + r_in * d1
                     tris.extend([[*q0, *c], [*q1, *c], [*q2, *c], [*q0, *c], [*q2, *c], [*q3, *c]])
+            # Active orange angle-sector pie wedge while dragging Rotate gizmo
+            if self._gizmo_drag_axis in (0, 1, 2) and abs(self._gizmo_drag_angle_delta) > 1e-4:
+                d_axes = self._gizmo_drag_axes if self._gizmo_drag_axes is not None else basis
+                d_ax = d_axes[self._gizmo_drag_axis]
+                ref = np.array([0.0, 1.0, 0.0], dtype=np.float32) if abs(float(d_ax[1])) < 0.9 else np.array([1.0, 0.0, 0.0], dtype=np.float32)
+                ru = _normalize(np.cross(d_ax, ref))
+                rv = _normalize(np.cross(d_ax, ru))
+                a_start = self._gizmo_drag_start_angle
+                a_sweep = math.radians(self._gizmo_drag_angle_delta)
+                pie_segs = max(4, min(36, int(abs(self._gizmo_drag_angle_delta) / 5.0) + 1))
+                pie_col = [1.0, 0.58, 0.12, 0.42]
+                for k in range(pie_segs):
+                    t0 = a_start + a_sweep * (k / pie_segs)
+                    t1 = a_start + a_sweep * ((k + 1) / pie_segs)
+                    p_a = origin + s * (math.cos(t0) * ru + math.sin(t0) * rv)
+                    p_b = origin + s * (math.cos(t1) * ru + math.sin(t1) * rv)
+                    tris.extend([[*origin, *pie_col], [*p_a, *pie_col], [*p_b, *pie_col]])
         elif self.active_tool == "scale":
             for idx, (ax, col) in enumerate(axes):
                 c = [1.0, 0.92, 0.20, 1.0] if idx in (self._gizmo_hover_axis, self._gizmo_drag_axis) else col
@@ -2265,6 +2676,9 @@ class ViewportGL(QOpenGLWidget):
                 add_cylinder(p0, p1, ax, s * 0.026, c, segs=6)
                 hs = s * 0.085
                 self._append_cube_tris(tris, p1, hs, c)
+            # Uniform center scale cube (6)
+            cc = [1.0, 0.92, 0.20, 1.0] if 6 in (self._gizmo_hover_axis, self._gizmo_drag_axis) else [0.92, 0.94, 0.98, 0.95]
+            self._append_cube_tris(tris, origin, s * 0.11, cc)
 
         return (
             np.array(lines, dtype=np.float32) if lines else np.zeros((0, 7), dtype=np.float32),
@@ -2814,7 +3228,7 @@ class ViewportGL(QOpenGLWidget):
             child.upload_overlay(top_v, depth_v)
             fwd, right, up = self.camera_vectors()
             view = lh_look_matrix(self.cam_pos, fwd, right, up)
-            proj = lh_perspective(self.cam_fov, max(1, self.width()) / max(1, self.height()), 0.4, 4500.0)
+            proj = self.current_projection_matrix(max(1, self.width()) / max(1, self.height()))
             first = child.presented == 0
             if child.draw(proj @ view, self.world.environment):
                 self._plume_retry = False
@@ -2868,7 +3282,7 @@ class ViewportGL(QOpenGLWidget):
 
         fwd, right, up = self.camera_vectors()
         view = lh_look_matrix(self.cam_pos, fwd, right, up)
-        proj = lh_perspective(self.cam_fov, aspect, 0.4, 4500.0)
+        proj = self.current_projection_matrix(aspect)
         view_proj = proj @ view
         ident = np.eye(4, dtype=np.float32)
 
@@ -3017,8 +3431,8 @@ class ViewportGL(QOpenGLWidget):
             GL.glDisable(GL.GL_BLEND)
         self.gpu_timer.end_pass("water")
 
-        # 4. Selected object(s) with bright translucent green highlight
-        if self.selected_obj is not None and not self.selected_obj.deleted and self._sel_batches:
+        # 4. Selected object(s) with bright translucent green highlight (respects Sel Display)
+        if self.selected_obj is not None and not self.selected_obj.deleted and self._sel_batches and self.selection_display_mode != "none":
             is_world_baked = bool(self._sel_batches[0].get("world_baked", False))
             m4 = ident if is_world_baked else self.selected_obj.world_matrix()
             GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
@@ -3142,14 +3556,81 @@ class ViewportGL(QOpenGLWidget):
             self._position_overlays()
         self._emit_stats()
 
-        # Optional 2D screen-space labels overlay (isolate GL state before QPainter!)
-        if self.show_labels and self.world is not None:
+        # Optional 2D screen-space overlays (labels, marquee, ruler, live gizmo tooltip; isolate GL state before QPainter!)
+        has_2d = (
+            (self.show_labels and self.world is not None)
+            or self._marquee_active
+            or bool(self._gizmo_live_label)
+            or len(self._ruler_points) > 0
+        )
+        if has_2d:
             GL.glUseProgram(0)
             GL.glBindVertexArray(0)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
             GL.glBindTexture(GL.GL_TEXTURE_2D, 0)
             GL.glDisable(GL.GL_DEPTH_TEST)
-            self._paint_labels(view_proj)
+            if self.show_labels and self.world is not None:
+                self._paint_labels(view_proj)
+            if self._marquee_active:
+                self._paint_marquee()
+            if len(self._ruler_points) > 0:
+                self._paint_ruler_overlay()
+            if self._gizmo_live_label:
+                self._paint_gizmo_readout()
+
+    def _paint_ruler_overlay(self) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pts_2d: list[tuple[float, float]] = []
+        for p in self._ruler_points:
+            sp = self.world_to_screen(p)
+            if sp is not None:
+                pts_2d.append(sp)
+        pen = QPen(QColor(250, 204, 21, 235), 2.2)
+        painter.setPen(pen)
+        total = 0.0
+        for i in range(1, len(self._ruler_points)):
+            seg = float(np.linalg.norm(self._ruler_points[i] - self._ruler_points[i - 1]))
+            total += seg
+            s0 = self.world_to_screen(self._ruler_points[i - 1])
+            s1 = self.world_to_screen(self._ruler_points[i])
+            if s0 and s1:
+                painter.drawLine(int(s0[0]), int(s0[1]), int(s1[0]), int(s1[1]))
+                mx, my = int((s0[0] + s1[0]) * 0.5), int((s0[1] + s1[1]) * 0.5)
+                painter.drawText(mx + 6, my - 4, f"{seg:.1f}m")
+        for sx, sy in pts_2d:
+            painter.setBrush(QColor(56, 189, 248))
+            painter.drawEllipse(int(sx) - 4, int(sy) - 4, 8, 8)
+        if len(self._ruler_points) >= 1:
+            painter.setPen(QColor(248, 250, 252))
+            painter.fillRect(14, self.height() - 36, 260, 24, QColor(15, 23, 42, 200))
+            painter.drawText(22, self.height() - 19, f"3D Ruler: {len(self._ruler_points)} pts · Total {total:.2f} m")
+        painter.end()
+
+    def _paint_gizmo_readout(self) -> None:
+        origin, _k = self._active_gizmo_origin()
+        if origin is None or not self._gizmo_live_label:
+            return
+        sp = self.world_to_screen(origin)
+        if sp is None:
+            return
+        painter = QPainter(self)
+        sx, sy = int(sp[0]) + 18, int(sp[1]) - 22
+        box = QRect(sx, sy, 145, 22)
+        painter.fillRect(box, QColor(15, 23, 42, 215))
+        painter.setPen(QColor(250, 204, 21))
+        painter.drawRect(box)
+        painter.drawText(box.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, self._gizmo_live_label)
+        painter.end()
+
+    def _paint_marquee(self) -> None:
+        painter = QPainter(self)
+        rect = QRect(self._marquee_start, self._marquee_end).normalized()
+        painter.fillRect(rect, QColor(56, 189, 248, 42))
+        pen = QPen(QColor(56, 189, 248, 220), 1.5, Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.drawRect(rect)
+        painter.end()
 
     def _paint_labels(self, view_proj: np.ndarray) -> None:
         painter = QPainter(self)
@@ -3230,25 +3711,40 @@ class ViewportGL(QOpenGLWidget):
         if origin is None:
             return -1
         s = self._gizmo_scale(origin)
-        axes = [
-            np.array([1.0, 0.0, 0.0], dtype=np.float32),
-            np.array([0.0, 1.0, 0.0], dtype=np.float32),
-            np.array([0.0, 0.0, 1.0], dtype=np.float32),
-        ]
+        axes = self._gizmo_axes()
         best_axis = -1
         best_dist = s * 0.16
 
         if self.active_tool == "rotate":
+            to_cam = _normalize(self.cam_pos - origin)
             for idx, ax in enumerate(axes):
                 hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
                 if hit is None:
                     continue
-                rad = float(np.linalg.norm(hit - origin))
+                rad_vec = hit - origin
+                rad = float(np.linalg.norm(rad_vec))
                 err = abs(rad - s)
-                if err < best_dist:
+                if err < best_dist and (rad < 1e-4 or float(np.dot(rad_vec / rad, to_cam)) >= -0.15):
                     best_dist = err
                     best_axis = idx
             return best_axis
+
+        if self.active_tool in ("move", "select", "scale"):
+            t_ctr, dist_ctr = closest_point_ray_to_line(ray_o, ray_d, origin, _normalize(ray_d))
+            if float(np.linalg.norm((ray_o + ray_d * float(np.dot(origin - ray_o, ray_d))) - origin)) <= s * 0.14:
+                return 6
+
+        if self.active_tool in ("move", "select"):
+            lo_f, hi_f = s * 0.18, s * 0.46
+            for pid, u_i, v_i, n_i in ((3, 0, 1, 2), (4, 0, 2, 1), (5, 1, 2, 0)):
+                hit = ray_plane_intersect(ray_o, ray_d, origin, axes[n_i])
+                if hit is None:
+                    continue
+                rel = hit - origin
+                cu = float(np.dot(rel, axes[u_i]))
+                cv = float(np.dot(rel, axes[v_i]))
+                if lo_f <= cu <= hi_f and lo_f <= cv <= hi_f:
+                    return pid
 
         for idx, ax in enumerate(axes):
             t_axis, dist = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
@@ -3282,7 +3778,7 @@ class ViewportGL(QOpenGLWidget):
 
     def _raycast_terrain_point(self, ray_o: np.ndarray, ray_d: np.ndarray) -> np.ndarray | None:
         """March ray against SCOL terrain heightfield (fallback y=0 plane)."""
-        if self.world is not None and self.world.collision.terrain is not None:
+        if self.world is not None and self.world.collision is not None and self.world.collision.terrain is not None:
             terr = self.world.collision.terrain
             prev_t = 0.0
             prev_diff = float(ray_o[1]) - terr.ground(float(ray_o[0]), float(ray_o[2]))["y"]
@@ -3403,14 +3899,13 @@ class ViewportGL(QOpenGLWidget):
             id(world),
             world.active_event_template,
             tuple(sorted(self.layer_visibility.items())),
+            tuple(sorted(self.selectable_categories)) if self.selectable_categories is not None else None,
             len(world.objects),
         )
         if not self._pick_aabb_dirty and self._pick_aabb_sig == sig and self._pick_aabb_lo is not None:
             return
 
         models = world.models
-        layer_vis = self.layer_visibility
-        vis_fn = world.object_visible_in_event_template
         objs: list[WorldObject] = []
         local_lo_list: list[np.ndarray] = []
         local_hi_list: list[np.ndarray] = []
@@ -3419,9 +3914,7 @@ class ViewportGL(QOpenGLWidget):
         scl_list: list[tuple[float, float, float]] = []
 
         for obj in world.objects:
-            if not vis_fn(obj):
-                continue
-            if not layer_vis.get(obj.category, True):
+            if not self.is_object_pickable(obj):
                 continue
             model = models.get(obj.model_key)
             if model is None:
@@ -3622,6 +4115,7 @@ class ViewportGL(QOpenGLWidget):
 
         if event.button() == Qt.MouseButton.RightButton:
             self._rmb_down = True
+            self._rmb_used_fly = False
             self._rmb_press_pos = self._last_mouse
             if event.modifiers() & Qt.KeyboardModifier.AltModifier:
                 self._drag_camera_anchor = self._camera_anchor(event.position())
@@ -3692,23 +4186,36 @@ class ViewportGL(QOpenGLWidget):
                         rn = self.world.road_graph.nodes.get(self.selected_road_node_id)
                         if rn is not None:
                             self._gizmo_drag_orig_pos = (rn.x, rn.y, rn.z)
-                    ax = np.eye(3, dtype=np.float32)[ax_idx]
-                    if self.active_tool == "rotate":
+                    self._gizmo_drag_axes = self._gizmo_axes().copy()
+                    self._gizmo_drag_angle_delta = 0.0
+                    self._gizmo_live_label = ""
+                    if self.active_tool == "rotate" and ax_idx in (0, 1, 2):
+                        ax = self._gizmo_drag_axes[ax_idx]
                         hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
                         if hit is not None:
-                            u = _normalize(np.cross(ax, np.array([0, 1, 0], dtype=np.float32) if ax_idx != 1 else np.array([1, 0, 0], dtype=np.float32)))
+                            ref = np.array([0, 1, 0], dtype=np.float32) if abs(float(ax[1])) < 0.9 else np.array([1, 0, 0], dtype=np.float32)
+                            u = _normalize(np.cross(ax, ref))
                             v = _normalize(np.cross(ax, u))
                             rel = hit - origin
                             self._gizmo_drag_start_angle = math.atan2(float(np.dot(rel, v)), float(np.dot(rel, u)))
+                    elif ax_idx >= 3:
+                        n_map = {3: self._gizmo_drag_axes[2], 4: self._gizmo_drag_axes[1], 5: self._gizmo_drag_axes[0]}
+                        fwd, right, _up = self.camera_vectors()
+                        p_norm = n_map.get(ax_idx, -fwd)
+                        hit = ray_plane_intersect(ray_o, ray_d, origin, p_norm)
+                        self._gizmo_drag_plane_orig_hit = hit.copy() if hit is not None else origin.copy()
+                        t_axis, _ = closest_point_ray_to_line(ray_o, ray_d, origin, right)
+                        self._gizmo_drag_start_t = t_axis
                     else:
+                        ax = self._gizmo_drag_axes[ax_idx]
                         t_axis, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
                         self._gizmo_drag_start_t = t_axis
                     return
 
-            # 2. Road node drag if clicking selected road node
-            if self.edit_mode == "edit" and self.selected_road_node_id is not None and self.world is not None:
+            # 2. Road node drag if clicking an already-selected road node
+            if self.show_roads and self.selected_road_node_id is not None and self.world is not None and self.active_tool != "road":
                 hit_nid = self._pick_road_node(ray_o, ray_d, max_rad=3.2)
-                if hit_nid == self.selected_road_node_id and self.active_tool != "road":
+                if hit_nid == self.selected_road_node_id:
                     n = self.world.road_graph.nodes[hit_nid]
                     self._dragging_road_node = True
                     self._drag_road_orig_pos = (n.x, n.y, n.z)
@@ -3717,10 +4224,26 @@ class ViewportGL(QOpenGLWidget):
             if free_move:
                 obj, distance = self._pick_object_with_t(ray_o, ray_d)
                 marker, marker_t = self._pick_marker_with_t(ray_o, ray_d)
-                if marker is not None and marker.kind != "Event reference" and marker_t <= distance + 3.0:
+                hit_nid, road_t = (
+                    self._pick_road_node_with_t(ray_o, ray_d, max_rad=2.4)
+                    if (self.show_roads and not duplicate) else (None, 1e9)
+                )
+                road_ok = hit_nid is not None and road_t <= distance + 3.0
+                marker_ok = marker is not None and marker.kind != "Event reference" and marker_t <= distance + 3.0
+                if road_ok and (not marker_ok or road_t <= marker_t):
+                    self.select_road_node(hit_nid)
+                    n = self.world.road_graph.nodes[hit_nid]
+                    self._dragging_road_node = True
+                    self._drag_road_orig_pos = (n.x, n.y, n.z)
+                    return
+                if marker_ok:
                     self._start_marker_drag(marker, ray_o, ray_d, marker_t, duplicate)
                     return
-                if obj is None:
+                if obj is None or obj.category == "terrain":
+                    self._marquee_pending = True
+                    self._marquee_active = False
+                    self._marquee_start = self._press_mouse
+                    self._marquee_end = self._press_mouse
                     return
                 if obj in self.selected_objects:
                     primary, targets = self.selected_obj, self.selected_objects
@@ -3838,7 +4361,9 @@ class ViewportGL(QOpenGLWidget):
 
     def _handle_gizmo_drag_move(self, event: QMouseEvent, ray_o: np.ndarray, ray_d: np.ndarray) -> bool:
         ax_idx = self._gizmo_drag_axis
-        ax = np.eye(3, dtype=np.float32)[ax_idx]
+        basis = self._gizmo_drag_axes if self._gizmo_drag_axes is not None else self._gizmo_axes()
+        fwd, right, _up = self.camera_vectors()
+        ax = basis[ax_idx] if ax_idx in (0, 1, 2) else right
         origin = np.array(self._gizmo_drag_orig_pos, dtype=np.float32)
 
         if self._gizmo_drag_target == "obj" and self.selected_obj is not None:
@@ -3852,20 +4377,55 @@ class ViewportGL(QOpenGLWidget):
                 )
             ]
             if self.active_tool in ("move", "select"):
-                t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
-                delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), self.grid_snap_step, self.grid_snap_enabled)
-                for so, sop, _sor, _sos, _bmy in drag_list:
-                    new_p = list(sop)
-                    new_p[ax_idx] = self._snap_val(new_p[ax_idx] + delta, self.grid_snap_step, self.grid_snap_enabled)
-                    so.position = (new_p[0], new_p[1], new_p[2])
-            elif self.active_tool == "rotate":
+                if ax_idx >= 3:
+                    n_map = {3: basis[2], 4: basis[1], 5: basis[0]}
+                    p_norm = n_map.get(ax_idx, -fwd)
+                    hit = ray_plane_intersect(ray_o, ray_d, origin, p_norm)
+                    if hit is not None:
+                        move_vec = hit - self._gizmo_drag_plane_orig_hit
+                        if self.grid_snap_enabled:
+                            move_vec = np.array([
+                                self._snap_val(float(move_vec[k]), self.grid_snap_steps[k], True)
+                                for k in range(3)
+                            ], dtype=np.float32)
+                        for so, sop, _sor, _sos, _bmy in drag_list:
+                            so.position = (
+                                float(sop[0] + move_vec[0]),
+                                float(sop[1] + move_vec[1]),
+                                float(sop[2] + move_vec[2]),
+                            )
+                        self._gizmo_live_label = f"Δ ({move_vec[0]:+.2f}, {move_vec[1]:+.2f}, {move_vec[2]:+.2f}) m"
+                else:
+                    t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
+                    step = self.grid_snap_steps[ax_idx]
+                    delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), step, self.grid_snap_enabled)
+                    if self.gizmo_space == "local":
+                        move_vec = ax * delta
+                        for so, sop, _sor, _sos, _bmy in drag_list:
+                            so.position = (
+                                float(sop[0] + move_vec[0]),
+                                float(sop[1] + move_vec[1]),
+                                float(sop[2] + move_vec[2]),
+                            )
+                    else:
+                        for so, sop, _sor, _sos, _bmy in drag_list:
+                            new_p = list(sop)
+                            new_p[ax_idx] = self._snap_val(new_p[ax_idx] + delta, step, self.grid_snap_enabled)
+                            so.position = (new_p[0], new_p[1], new_p[2])
+                    axis_lbl = ("X", "Y", "Z")[ax_idx]
+                    self._gizmo_live_label = f"{axis_lbl}: {delta:+.2f} m"
+            elif self.active_tool == "rotate" and ax_idx in (0, 1, 2):
                 hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
                 if hit is not None:
-                    u = _normalize(np.cross(ax, np.array([0, 1, 0], dtype=np.float32) if ax_idx != 1 else np.array([1, 0, 0], dtype=np.float32)))
+                    ref = np.array([0, 1, 0], dtype=np.float32) if abs(float(ax[1])) < 0.9 else np.array([1, 0, 0], dtype=np.float32)
+                    u = _normalize(np.cross(ax, ref))
                     v = _normalize(np.cross(ax, u))
                     rel = hit - origin
                     ang = math.atan2(float(np.dot(rel, v)), float(np.dot(rel, u)))
                     da_deg = self._snap_val(math.degrees(ang - self._gizmo_drag_start_angle), self.angle_snap_step, self.angle_snap_enabled)
+                    self._gizmo_drag_angle_delta = da_deg
+                    axis_lbl = ("Pitch X", "Yaw Y", "Roll Z")[ax_idx]
+                    self._gizmo_live_label = f"{axis_lbl}: {da_deg:+.1f}°"
                     hpr_idx = {1: 0, 0: 1, 2: 2}[ax_idx]
                     for so, _sop, sor, _sos, _bmy in drag_list:
                         new_r = list(sor)
@@ -3874,13 +4434,15 @@ class ViewportGL(QOpenGLWidget):
             elif self.active_tool == "scale":
                 t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
                 s_ref = max(1.0, self._gizmo_scale(origin))
-                factor = max(0.05, 1.0 + (t_now - self._gizmo_drag_start_t) / s_ref)
-                uniform = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                raw_factor = max(0.05, 1.0 + (t_now - self._gizmo_drag_start_t) / s_ref)
+                factor = max(0.05, self._snap_val(raw_factor, self.scale_snap_step, self.scale_snap_enabled))
+                uniform = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier) or ax_idx == 6
+                self._gizmo_live_label = f"{'Scale' if uniform else ('SX', 'SY', 'SZ')[ax_idx]}: {factor:.2f}×"
                 if len(drag_list) > 1:
                     pivot = np.array(self._gizmo_drag_orig_pos, dtype=np.float32)
                     group_base_min_y = min(bmy for _so, _sop, _sor, _sos, bmy in drag_list)
                     sf = np.array([factor, factor, factor], dtype=np.float32) if uniform else np.array([1.0, 1.0, 1.0], dtype=np.float32)
-                    if not uniform:
+                    if not uniform and ax_idx in (0, 1, 2):
                         sf[ax_idx] = factor
                     new_group_min_y = 1e9
                     for so, sop, _sor, sos, _bmy in drag_list:
@@ -3900,7 +4462,7 @@ class ViewportGL(QOpenGLWidget):
                 else:
                     for so, sop, _sor, sos, base_min_y in drag_list:
                         new_s = [v * factor for v in sos] if uniform else list(sos)
-                        if not uniform:
+                        if not uniform and ax_idx in (0, 1, 2):
                             new_s[ax_idx] = sos[ax_idx] * factor
                         so.scale = (new_s[0], new_s[1], new_s[2])
                         if (uniform or ax_idx == 1) and self.world is not None and so.model_key in self.world.models:
@@ -3963,6 +4525,8 @@ class ViewportGL(QOpenGLWidget):
             return
 
         if self._rmb_down:
+            if dx != 0 or dy != 0:
+                self._rmb_used_fly = True
             if self._drag_camera_anchor is not None:
                 self._orbit_camera(dx * 0.22, -dy * 0.22, self._drag_camera_anchor)
                 return
@@ -3978,6 +4542,14 @@ class ViewportGL(QOpenGLWidget):
                 self._begin_body_move()
             if self._body_drag.moved:
                 self._move_body_drag(ray_o, ray_d)
+            return
+
+        if self._marquee_pending or self._marquee_active:
+            self._marquee_end = pos
+            if not self._marquee_active and (pos - self._marquee_start).manhattanLength() > 5:
+                self._marquee_active = True
+            if self._marquee_active:
+                self.update()
             return
 
         # Active Scatter Brush dragging
@@ -4012,8 +4584,11 @@ class ViewportGL(QOpenGLWidget):
                 else:
                     tp = self._raycast_terrain_point(ray_o, ray_d)
                     if tp is not None:
-                        orig_gnd = self.world.collision.ground_height(self._drag_road_orig_pos[0], self._drag_road_orig_pos[2])
-                        elev_offset = max(0.35, float(self._drag_road_orig_pos[1]) - orig_gnd)
+                        if self.world.collision is not None and self.world.collision.terrain is not None:
+                            orig_gnd = self.world.collision.ground_height(self._drag_road_orig_pos[0], self._drag_road_orig_pos[2])
+                            elev_offset = max(0.35, float(self._drag_road_orig_pos[1]) - orig_gnd)
+                        else:
+                            elev_offset = float(self._drag_road_orig_pos[1]) - float(tp[1])
                         n.x, n.y, n.z = float(tp[0]), float(tp[1]) + elev_offset, float(tp[2])
                         self._roads_dirty = True
                         self.roadNodeSelected.emit(n)
@@ -4051,11 +4626,17 @@ class ViewportGL(QOpenGLWidget):
             return
         if event.button() == Qt.MouseButton.RightButton:
             self._rmb_down = False
+            move_keys = {Qt.Key.Key_W, Qt.Key.Key_S, Qt.Key.Key_A, Qt.Key.Key_D, Qt.Key.Key_Q, Qt.Key.Key_E}
+            self._keys_down.difference_update(move_keys)
+            if not (self._keys_down & move_keys) and self._timer.isActive():
+                self._timer.stop()
             orbited = self._drag_camera_anchor is not None
+            used_fly = self._rmb_used_fly
+            self._rmb_used_fly = False
             self._drag_camera_anchor = None
             self.unsetCursor()
             moved = (event.position().toPoint() - self._rmb_press_pos).manhattanLength()
-            if not orbited and moved <= 4 and self.world is not None:
+            if not orbited and not used_fly and moved <= 4 and self.world is not None:
                 self.contextMenuRequested.emit(event.globalPosition().toPoint())
             return
 
@@ -4064,6 +4645,14 @@ class ViewportGL(QOpenGLWidget):
                 return
             self._lmb_down = False
             self._end_plume_drag()
+
+            if self._marquee_active:
+                self._marquee_end = event.position().toPoint()
+                self._marquee_active = False
+                self._marquee_pending = False
+                self._finish_marquee_select(bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+                return
+            self._marquee_pending = False
 
             if self._finish_body_drag(commit=True):
                 return
@@ -4083,6 +4672,8 @@ class ViewportGL(QOpenGLWidget):
                 target = self._gizmo_drag_target
                 self._gizmo_drag_axis = -1
                 self._gizmo_drag_target = ""
+                self._gizmo_drag_angle_delta = 0.0
+                self._gizmo_live_label = ""
                 drag_list = list(self._gizmo_drag_multi)
                 self._gizmo_drag_multi = []
                 alt_clones = list(self._alt_drag_clones)
@@ -4152,6 +4743,18 @@ class ViewportGL(QOpenGLWidget):
 
             ray_o, ray_d = self.screen_ray(event.position().x(), event.position().y())
 
+            if self.active_tool == "ruler" and self.world is not None:
+                tp = self._raycast_terrain_point(ray_o, ray_d)
+                if tp is not None:
+                    self._ruler_points.append(np.asarray(tp, dtype=np.float32))
+                    total = sum(
+                        float(np.linalg.norm(self._ruler_points[i] - self._ruler_points[i - 1]))
+                        for i in range(1, len(self._ruler_points))
+                    )
+                    self.statusMessage.emit(f"3D Ruler: {len(self._ruler_points)} pts · Total {total:.2f} m")
+                    self.update()
+                return
+
             if self.active_tool in ("place", "place_marker") and self.world is not None:
                 surface = self._stamp_surface(ray_o, ray_d)
                 if surface is not None:
@@ -4209,14 +4812,17 @@ class ViewportGL(QOpenGLWidget):
             if hit_obj is None:
                 hit_obj = cpu_obj
 
-            if self.edit_mode == "edit" and self.show_roads:
-                hit_nid, road_t = self._pick_road_node_with_t(ray_o, ray_d, max_rad=2.4)
-                if hit_nid is not None and (hit_obj is None or road_t <= obj_t + 3.0):
-                    self.select_road_node(hit_nid)
-                    return
-
+            hit_nid, road_t = (
+                self._pick_road_node_with_t(ray_o, ray_d, max_rad=2.4)
+                if self.show_roads else (None, 1e9)
+            )
             hit_marker, marker_t = self._pick_marker_with_t(ray_o, ray_d)
-            if hit_marker is not None and (hit_obj is None or marker_t <= obj_t + 3.0):
+            road_ok = hit_nid is not None and (hit_obj is None or road_t <= obj_t + 3.0)
+            marker_ok = hit_marker is not None and (hit_obj is None or marker_t <= obj_t + 3.0)
+            if road_ok and (not marker_ok or road_t <= marker_t):
+                self.select_road_node(hit_nid)
+                return
+            if marker_ok:
                 self.select_marker(hit_marker)
                 return
 
@@ -4227,6 +4833,22 @@ class ViewportGL(QOpenGLWidget):
                     return
 
             if hit_obj is not None:
+                click_pt = (int(event.position().x()), int(event.position().y()))
+                same_spot = (
+                    self._last_pick_screen is not None
+                    and abs(click_pt[0] - self._last_pick_screen[0]) <= 2
+                    and abs(click_pt[1] - self._last_pick_screen[1]) <= 2
+                )
+                if same_spot and self.selected_obj is not None and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                    self._last_pick_cycle_ids.add(self.selected_obj.obj_id)
+                    nxt, _nt, _nn = self._pick_mesh_surface(ray_o, ray_d, excluded=frozenset(self._last_pick_cycle_ids))
+                    if nxt is not None:
+                        hit_obj = nxt
+                    else:
+                        self._last_pick_cycle_ids = {hit_obj.obj_id}
+                else:
+                    self._last_pick_screen = click_pt
+                    self._last_pick_cycle_ids = {hit_obj.obj_id}
                 gid = self.world.get_active_group_id(hit_obj) if self.world is not None else ""
                 if self._drilled_group_id and gid != self._drilled_group_id:
                     self._drilled_group_id = ""
@@ -4390,8 +5012,14 @@ class ViewportGL(QOpenGLWidget):
         if dx == 0.0 and dy == 0.0:
             return
         if self._rmb_down:
-            self.fly_speed = min(400.0, max(2.0, self.fly_speed * 1.18 ** (dy / 40)))
+            self._rmb_used_fly = True
+            step_mul = 1.1 if dy > 0 else (1.0 / 1.1)
+            self.fly_speed = min(600.0, max(1.0, self.fly_speed * (step_mul ** (abs(dy) / 40.0))))
             self._emit_stats()
+            return
+        if self.projection_mode == "ortho" and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+            self.ortho_half_height = max(2.0, min(1500.0, self.ortho_half_height * (0.9 ** (dy / 40.0))))
+            self.update()
             return
         if self._scroll_camera_anchor is None:
             self._scroll_camera_anchor = self._camera_anchor(event.position())
@@ -4406,9 +5034,52 @@ class ViewportGL(QOpenGLWidget):
         else:
             self._pan_camera(dx, dy, anchor)
 
+    def _finish_marquee_select(self, additive: bool = False) -> list[WorldObject]:
+        """Select all visible, non-deleted non-terrain objects whose projected center lies inside the marquee box."""
+        if self.world is None:
+            self.update()
+            return []
+        x0 = min(self._marquee_start.x(), self._marquee_end.x())
+        x1 = max(self._marquee_start.x(), self._marquee_end.x())
+        y0 = min(self._marquee_start.y(), self._marquee_end.y())
+        y1 = max(self._marquee_start.y(), self._marquee_end.y())
+        hits: list[WorldObject] = []
+        for obj in self.world.objects:
+            if not self.is_object_pickable(obj) or obj.category == "terrain":
+                continue
+            model = self.world.models.get(obj.model_key)
+            if model is not None:
+                lo, hi = obj.world_aabb(model)
+                center = (lo + hi) * 0.5
+            else:
+                center = np.array(obj.position, dtype=np.float32)
+            sp = self.world_to_screen(center)
+            if sp is not None and x0 <= sp[0] <= x1 and y0 <= sp[1] <= y1:
+                hits.append(obj)
+        if additive:
+            merged = list(self.selected_objects)
+            for h in hits:
+                if h not in merged:
+                    merged.append(h)
+            hits = merged
+        self.select_objects(hits, emit=True)
+        self.statusMessage.emit(f"Marquee selected {len(hits)} object(s)")
+        self.update()
+        return hits
+
     def keyPressEvent(self, event) -> None:
         key = event.key()
         mods = event.modifiers()
+        # Never steal typing from text/number inputs
+        fw = QApplication.focusWidget()
+        if isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox)):
+            super().keyPressEvent(event)
+            return
+        # Alt+G aligns & drops selection to terrain slope before menu Alt bail-out
+        if key == Qt.Key.Key_G and (mods & Qt.KeyboardModifier.AltModifier):
+            if self.drop_selection_to_ground(align_normal=True):
+                event.accept()
+                return
         # Never hijack OS/menu modifier chords (Ctrl+S, Cmd+Shift+S, Ctrl+Shift+S, Alt+...) for camera fly!
         if mods & (
             Qt.KeyboardModifier.ControlModifier
@@ -4421,26 +5092,89 @@ class ViewportGL(QOpenGLWidget):
             self.drawersToggleRequested.emit()
             event.accept()
             return
-        self._keys_down.add(key)
         move_keys = {Qt.Key.Key_W, Qt.Key.Key_S, Qt.Key.Key_A, Qt.Key.Key_D, Qt.Key.Key_Q, Qt.Key.Key_E}
-        if key in move_keys and not self._timer.isActive():
-            self._last_tick = time.perf_counter()
-            self._timer.start()
+        if self._rmb_down:
+            self._keys_down.add(key)
+            if key in move_keys:
+                self._rmb_used_fly = True
+                if not self._timer.isActive():
+                    self._last_tick = time.perf_counter()
+                    self._timer.start()
+            event.accept()
+            return
+        # WF2 Scene View hotkeys (when not in text input and not RMB fly-cam)
+        if key == Qt.Key.Key_Q:
+            self.set_tool("select")
+            self.toolCycled.emit("select")
+            event.accept()
+            return
+        if key == Qt.Key.Key_W:
+            self.set_tool("move")
+            self.toolCycled.emit("move")
+            event.accept()
+            return
+        if key == Qt.Key.Key_E:
+            self.set_tool("rotate")
+            self.toolCycled.emit("rotate")
+            event.accept()
+            return
+        if key == Qt.Key.Key_R:
+            if self.active_tool in ("place", "place_marker"):
+                step = -self.angle_snap_step if (mods & Qt.KeyboardModifier.ShiftModifier) else self.angle_snap_step
+                self.ghost_yaw = (self.ghost_yaw + step) % 360.0
+                self.statusMessage.emit(f"Ghost rotation: {self.ghost_yaw:.0f}°")
+                self.update()
+            else:
+                self.set_tool("scale")
+                self.toolCycled.emit("scale")
+            event.accept()
+            return
+        if key == Qt.Key.Key_X:
+            self.toggle_gizmo_space()
+            event.accept()
+            return
+        if key == Qt.Key.Key_K:
+            self.grid_snap_enabled = not self.grid_snap_enabled
+            self.statusMessage.emit(f"Grid Snap: {'ON' if self.grid_snap_enabled else 'OFF'}")
+            self.update()
+            event.accept()
+            return
+        if key == Qt.Key.Key_H:
+            targets = [o for o in self.selected_objects if not o.deleted]
+            if not targets and self.selected_obj is not None and not self.selected_obj.deleted:
+                targets = [self.selected_obj]
+            if targets:
+                for obj in targets:
+                    obj.visible = False
+                self.select_object(None)
+                self.mark_scene_dirty()
+                self.statusMessage.emit(f"Hidden {len(targets)} selected object(s)")
+                self.update()
+            event.accept()
+            return
+        self._keys_down.add(key)
         if key == Qt.Key.Key_Return or key == Qt.Key.Key_Enter:
             if self.active_tool == "road":
                 self.end_current_road_chain()
                 return
-        if key == Qt.Key.Key_R and self.active_tool in ("place", "place_marker"):
-            step = -self.angle_snap_step if (mods & Qt.KeyboardModifier.ShiftModifier) else self.angle_snap_step
-            self.ghost_yaw = (self.ghost_yaw + step) % 360.0
-            self.statusMessage.emit(f"Ghost rotation: {self.ghost_yaw:.0f}°")
+        if key == Qt.Key.Key_G:
+            self.drop_selection_to_ground(align_normal=False)
+            event.accept()
+            return
+        if key == Qt.Key.Key_Backspace and self.active_tool == "ruler" and self._ruler_points:
+            self._ruler_points.pop()
             self.update()
+            event.accept()
             return
         if key == Qt.Key.Key_End:
             self.dropToGroundRequested.emit()
             return
         if key == Qt.Key.Key_Escape:
             if self._cancel_pointer_gesture():
+                return
+            if self.active_tool == "ruler":
+                self._ruler_points.clear()
+                self.set_tool("move")
                 return
             if self.active_tool in ("road", "place", "scatter", "place_marker"):
                 self._close_road_tool()
@@ -4491,11 +5225,14 @@ class ViewportGL(QOpenGLWidget):
         self._alt_drag_sources = []
         self._gizmo_drag_axis = -1
         self._gizmo_drag_target = ""
+        self._gizmo_drag_angle_delta = 0.0
+        self._gizmo_live_label = ""
         self._end_plume_drag()
         self._dragging_road_node = self._scatter_painting = False
         self._scatter_stroke_items.clear()
         self._last_scatter_pt = None
-        self._lmb_down = self._rmb_down = self._pan_dragging = False
+        self._lmb_down = self._rmb_down = self._rmb_used_fly = self._pan_dragging = False
+        self._marquee_pending = self._marquee_active = False
         self._native_camera_anchor = self._scroll_camera_anchor = self._drag_camera_anchor = None
         self._keys_down.clear()
         self.unsetCursor()
@@ -4536,10 +5273,16 @@ class ViewportGL(QOpenGLWidget):
         model_key = bytes(event.mimeData().data(MIME_MODEL_KEY)).decode("utf-8")
         pt = event.position()
         ray_o, ray_d = self.screen_ray(pt.x(), pt.y())
-        surface = self.placement_surface(ray_o, ray_d, free_space=True)
+        surface = self.placement_surface(ray_o, ray_d, free_space=False)
         if surface is None:
-            return
-        hit, _ = surface
+            hit = ray_o + ray_d * 20.0
+            nrm = (0.0, 1.0, 0.0)
+        else:
+            hit, nrm = surface
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self._pending_drop_rot = normal_to_pitch_roll(nrm, 0.0)
+        else:
+            self._pending_drop_rot = None
         self.modelDropped.emit(model_key, float(hit[0]), float(hit[1]), float(hit[2]))
         event.acceptProposedAction()
 
@@ -4571,6 +5314,8 @@ class ViewportGL(QOpenGLWidget):
             vel[1] -= 1.0
         n = float(np.linalg.norm(vel))
         if n > 1e-5:
+            if self._rmb_down:
+                self._rmb_used_fly = True
             boost = 2.8 if Qt.Key.Key_Shift in self._keys_down else 1.0
             self.cam_pos += (vel / n) * (self.fly_speed * boost * dt)
             self.update()

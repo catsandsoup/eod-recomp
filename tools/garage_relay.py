@@ -15,7 +15,8 @@ MAGIC = b"EOR1"
 LEASE = 30
 ADMISSION_SECONDS = 10
 MAX_ROOMS = 1024
-MAX_MEMBERS = 64  # includes temporary join attempts awaiting game admission
+MAX_PLAYERS = 128  # = battle_layout::kMaxCars (src/battle_layout.h); tests/test_garage_relay.py checks they match
+MAX_MEMBERS = 2 * MAX_PLAYERS  # includes temporary join attempts awaiting game admission
 MAX_PAYLOAD = 1500
 ROOM_RATE_BPS = 512 * 1024    # 512 KB/s per-room throttle (Oracle Always Free fairness)
 ROOM_BURST_BYTES = 256 * 1024
@@ -187,7 +188,7 @@ class Relay:
         if kind == b"A" and 1 <= len(body) <= 241 and (len(body) - 1) % 20 == 0:
             room = self.rooms[member.key]
             if member is room.host:
-                room.players = min(16, max(1, body[0]))
+                room.players = min(MAX_PLAYERS, max(1, body[0]))
                 keys = {body[i:i + 20] for i in range(1, len(body), 20)}
                 for key in room.aliases - keys:
                     self.aliases.pop(key, None)

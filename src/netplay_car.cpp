@@ -14,7 +14,7 @@ float rf(uint32_t a) { uint32_t u = ee_r32(a); float f; std::memcpy(&f, &u, 4); 
 void wf(uint32_t a, float f) { uint32_t u; std::memcpy(&u, &f, 4); ee_w32(a, u); }
 }  // namespace
 
-uint32_t slot_count() { uint32_t n = ee_r32(0x48522C); return n > 16 ? 0 : n; }
+uint32_t slot_count() { uint32_t n = ee_r32(0x48522C); return n > battle_layout::kMaxCars ? 0 : n; }
 uint32_t car_of_slot(uint32_t slot) {
     if (slot >= slot_count()) return 0;
     uint32_t c = ee_r32(kParticipantTable + 4 * slot);

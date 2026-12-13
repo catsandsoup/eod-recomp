@@ -291,7 +291,7 @@ private:
     std::string offline_event_ = "Battle (8 AI)";
     std::string offline_custom_map_;
     uint8_t offline_preset_ = 0;
-    int offline_ai_bots_ = -1; // -1 = Fill/Auto, 0..15 explicit
+    int offline_ai_bots_ = -1; // -1 = Fill/Auto, 0..kMaxCars-humans explicit
     int offline_laps_ = 3;
     int career_warp_idx_ = 0;  // 0 = Home Base .. 7 = Troy's Place
     game_frontend::MutatorDraft mutator_draft_{};

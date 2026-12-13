@@ -53,7 +53,7 @@ struct PrevSlotKinematics {
  float vel[3] = {};
  float peak_impulse_g = 0.0f;
 };
-PrevSlotKinematics g_prev_kin[16] = {};
+PrevSlotKinematics g_prev_kin[battle_layout::kMaxCars] = {};
 
 void record_csv_step() {
  FILE *f = csv_trace();
@@ -63,7 +63,7 @@ void record_csv_step() {
  const uint32_t count = netplay_car::slot_count();
  const uint32_t native_tick = ee_r32(0x3CDA8C);
  const auto &ms = netplay::modes_sync::engine();
- for (uint32_t slot = 0; slot < count && slot < 16; ++slot) {
+ for (uint32_t slot = 0; slot < count && slot < battle_layout::kMaxCars; ++slot) {
   const uint32_t car = netplay_car::car_of_slot(slot);
   if (!car) continue;
   netplay_car::State st;
@@ -223,7 +223,7 @@ extern "C" void f_00189648(void) {
         const float mag = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         const float imp_g = mag / (1500.0f * 9.81f);
         const uint32_t sc = netplay_car::slot_count();
-        for (uint32_t s = 0; s < sc && s < 16; ++s) {
+        for (uint32_t s = 0; s < sc && s < battle_layout::kMaxCars; ++s) {
             if (netplay_car::car_of_slot(s) == victim) {
                 g_prev_kin[s].peak_impulse_g = std::max(g_prev_kin[s].peak_impulse_g, imp_g);
                 break;
@@ -251,7 +251,7 @@ extern "C" void f_00177718(void) {
   const bool is_stunt = netplay::modes_sync::engine().is_stunt_mode();
   const float grav_scale = mutator_hooks::hud.local_gravity_scale > 0.05f ? mutator_hooks::hud.local_gravity_scale : 1.0f;
   const uint32_t sc = netplay_car::slot_count();
-  for (uint32_t s = 0; s < sc && s < 16; ++s) {
+  for (uint32_t s = 0; s < sc && s < battle_layout::kMaxCars; ++s) {
    const uint32_t car = netplay_car::car_of_slot(s);
    if (!car) continue;
    if (!netplay_car::is_puppet(car) || native_tick <= 60) {

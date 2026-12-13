@@ -1,0 +1,84 @@
+WF2_EDITOR_PARITY_SUMMARY
+total_capabilities=85
+source_pages_covered=23_html+4_yt_transcripts
+
+[STATUS_COUNTS]
+have=2
+partial=39
+missing=44
+
+[NEEDS_COUNTS]
+editor_only=53
+runtime_decomp=24
+renderer=5
+format_re=3
+
+[STATUS_X_NEEDS]
+have: editor_only=1 runtime_decomp=1 renderer=0 format_re=0
+partial: editor_only=27 runtime_decomp=9 renderer=1 format_re=2
+missing: editor_only=25 runtime_decomp=14 renderer=4 format_re=1
+
+[PRIORITY_COUNTS]
+P0=34
+P1=37
+P2=14
+P3=0
+
+[AREA_COUNTS]
+bend=2
+decals=3
+fbx_import=5
+foliage=6
+hotkeys=2
+layers=2
+library=5
+mods=3
+navigation=12
+placer=4
+properties=5
+scene_view=14
+splines=3
+surfaces=3
+terrain=3
+terrain_paint=2
+test_publish=3
+ui=8
+
+[MILESTONE_COUNTS]
+DONE=2
+M1_SceneUX=23
+M2_SplinePlacerBend=11
+M3_NavAI=15
+M4_FBXSurfaces=9
+M5_TerrainDecals=10
+M6_FoliageInstancing=6
+M7_PublishMods=9
+
+[TOP_15_RUNTIME_DECOMP_DEPENDENCIES]
+01. FBX-03 [P0|missing|M4_FBXSurfaces] area=fbx_import :: FBX Node Naming conventions (#lod1..7, #col1..7, $damaged/$piece)
+02. NAV-01 [P0|partial|M3_NavAI] area=navigation :: Navigation Road Spline -> Sector generator & edge width handles
+03. NAV-03 [P0|partial|M3_NavAI] area=navigation :: Start/Finish line & Checkpoints (Add evenly, per-CP width/offset, narrow check)
+04. NAV-04 [P0|partial|M3_NavAI] area=navigation :: Alternative Routes & Start Route (up to 32 routes, AI split %, pink junction diamonds)
+05. NAV-05 [P0|missing|M3_NavAI] area=navigation :: Sector Flags (AI slow down, AI full speed, Reset forward/backward, Height from neighbours)
+06. NAV-07 [P0|partial|M3_NavAI] area=navigation :: Parametric Start Grid generator & manual start points (Race & Derby)
+07. SRF-01 [P0|missing|M4_FBXSurfaces] area=surfaces :: Data-driven Surface file schema (.srfc) & hot-reload physics
+08. TER-03 [P0|missing|M5_TerrainDecals] area=terrain :: Runtime Terrain paint surface-ID lookup under vehicle wheels
+09. FBX-04 [P1|partial|M4_FBXSurfaces] area=fbx_import :: Dynamic Object Type (.dntp) physics presets & runtime breakables
+10. FOL-05 [P1|missing|M6_FoliageInstancing] area=foliage :: Foliage runtime collision slots & budget tracking
+11. NAV-10 [P1|missing|M3_NavAI] area=navigation :: Navigation Heightmap (.lnhm) auto-build & Advanced route batch tools
+12. NAV-11 [P1|partial|M3_NavAI] area=navigation :: Live In-Scene-View AI Race testing (1x/2x/4x speed, AI drives my car, Lap times, Car follow)
+13. NAV-12 [P1|missing|M3_NavAI] area=navigation :: Navigation Obstacles checklist & direct Scene View handles + Derby Arena outline
+14. PROP-04 [P1|missing|M3_NavAI] area=properties :: Track Obstacle component (AI avoidance Circle/Rectangle/Polygon)
+15. PUB-01 [P1|partial|M7_PublishMods] area=test_publish :: Hotload Track, Open Mod Event & Change Number of Cars live test
+
+[RENDERER_DEPENDENCIES]
+- FBX-05 [P0|M4_FBXSurfaces] Material (.mtrl) auto-creation, Shader selection & Texture suffix compression pipeline
+- FOL-01 [P0|M6_FoliageInstancing] GPU-Instanced Foliage renderer + distance LOD & grass culling
+- TER-02 [P0|M5_TerrainDecals] Multi-layer blended Terrain shader (Blend / RVT terrain pipeline)
+- DEC-01 [P1|M5_TerrainDecals] Terrain Decals renderer (projected/conforming ground decals w/ priority & edge fade)
+- DEC-03 [P2|M5_TerrainDecals] Non-terrain Object Decal shader (dirt/cracks/markings on buildings & props)
+
+[FORMAT_RE_DEPENDENCIES]
+- FBX-01 [P0|M4_FBXSurfaces] FBX Model Importer dialog (Basic Object, Terrain, Foliage Paint Object)
+- FBX-02 [P0|M4_FBXSurfaces] FBX Node Custom Properties (col, vis, dyn) & Blender/3dsMax parsing
+- TER-01 [P0|M5_TerrainDecals] Custom Terrain mesh import & Set Terrain Scene assignment

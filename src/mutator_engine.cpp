@@ -163,9 +163,9 @@ bool Engine::has_live_sync_state() const {
 }
 
 TriggerSyncPacket Engine::build_trigger_packet(uint32_t sim_tick) const {
-    const uint16_t hitch = (mutator_hooks::active_rule_flags & RF_TRAILER)
+    const netplay::SlotMask hitch = (mutator_hooks::active_rule_flags & RF_TRAILER)
         ? ChainSystem::snapshot_hitch_mask(active_slot_count())
-        : 0u;
+        : netplay::SlotMask{};
     return triggers_.build_packet(sim_tick, chains_.pairs(), hitch);
 }
 

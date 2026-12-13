@@ -14,9 +14,10 @@ from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFontDatabase, QKeySequence, QUndoStack
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFontDatabase, QKeySequence, QShortcut, QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -37,13 +38,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import blank_track
+import native_kit
 from creator_props import ensure_creator_prop
 from dialogs import CustomRaceDialog, PackageModDialog, ReplaceModelDialog, VehicleTunerDialog
 from eodmap import export_eodmap, snapshot_for_export, spawn_data
 from explorer_panel import ExplorerPanel
 from home_hub import (
     HomeHubDialog,
+    editor_appdata_dir,
+    load_editor_prefs,
     record_recent_project,
+    save_editor_prefs,
     thumbnail_path_for_project,
 )
 from perf_profiler import get_profiler
@@ -183,6 +189,10 @@ class EodWorldEditorWindow(QMainWindow):
         self._active_token: CancelToken | None = None
         self._car_job_gen = 0
         self._car_token: CancelToken | None = None
+        self._universal_job_gen = 0
+        self._universal_catalog_by_key: dict[str, dict[str, Any]] = {}
+        self._scene_edited_since_live_sync: bool = False
+        self._live_hotload_tmpdir: tempfile.TemporaryDirectory | None = None
 
         self.resize(1540, 930)
         self.setMinimumSize(800, 540)
@@ -227,8 +237,61 @@ class EodWorldEditorWindow(QMainWindow):
         c_lay = QVBoxLayout(self._center_container)
         c_lay.setContentsMargins(0, 0, 0, 0)
         c_lay.setSpacing(0)
+
+        # WF2 5-mode Track-Edit switcher bar + dirty '*' badge
+        self.TRACK_EDIT_MODES = (
+            "Scene Edit",
+            "Terrain Paint",
+            "Terrain Decals",
+            "Foliage Paint",
+            "Navigation",
+        )
+        self.active_track_edit_mode = "Scene Edit"
+        self.track_edit_bar = QFrame()
+        self.track_edit_bar.setObjectName("TrackEditModeBar")
+        self.track_edit_bar.setStyleSheet(
+            "QFrame#TrackEditModeBar { background: #141923; border-bottom: 1px solid #263142; }"
+            "QFrame#TrackEditModeBar QPushButton { background: transparent; color: #cbd5e1; border: 1px solid transparent; "
+            "border-radius: 4px; padding: 3px 10px; font-weight: 600; font-size: 8.5pt; }"
+            "QFrame#TrackEditModeBar QPushButton:hover { background: #1e293b; color: #f8fafc; }"
+            "QFrame#TrackEditModeBar QPushButton:checked { background: #2563eb; color: #ffffff; border-color: #3b82f6; }"
+        )
+        te_lay = QHBoxLayout(self.track_edit_bar)
+        te_lay.setContentsMargins(8, 4, 8, 4)
+        te_lay.setSpacing(4)
+        self.track_mode_group = QButtonGroup(self)
+        self.track_mode_group.setExclusive(True)
+        self.track_mode_buttons: dict[str, QPushButton] = {}
+        for mode_name in self.TRACK_EDIT_MODES:
+            btn = QPushButton(mode_name)
+            btn.setCheckable(True)
+            btn.setChecked(mode_name == self.active_track_edit_mode)
+            btn.clicked.connect(lambda _checked=False, m=mode_name: self.set_track_edit_mode(m))
+            self.track_mode_group.addButton(btn)
+            self.track_mode_buttons[mode_name] = btn
+            te_lay.addWidget(btn)
+        te_lay.addStretch(1)
+        self.track_dirty_badge = QLabel("")
+        self.track_dirty_badge.setObjectName("TrackDirtyBadge")
+        self.track_dirty_badge.setToolTip("Unsaved track changes")
+        self.track_dirty_badge.setStyleSheet(
+            "color: #fbbf24; font-weight: 800; font-size: 11pt; padding: 0 6px; background: transparent;"
+        )
+        te_lay.addWidget(self.track_dirty_badge)
+
+        c_lay.addWidget(self.track_edit_bar)
         c_lay.addWidget(self.autosave_banner)
         c_lay.addWidget(self.center_stack, 1)
+
+        # F4 toggles Scene View <-> Game View (pauses/resumes Live Link simulation)
+        self.shortcut_toggle_view = QShortcut(QKeySequence(Qt.Key.Key_F4), self)
+        self.shortcut_toggle_view.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.shortcut_toggle_view.activated.connect(self.toggle_scene_game_view)
+
+        # Ctrl+F focuses Asset Library search (WF2 LIB-01 / KEY-01)
+        self.shortcut_find_asset = QShortcut(QKeySequence("Ctrl+F"), self)
+        self.shortcut_find_asset.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.shortcut_find_asset.activated.connect(self.focus_asset_library_search)
 
         self.properties = PropertiesPanel()
 
@@ -346,6 +409,9 @@ class EodWorldEditorWindow(QMainWindow):
         self.explorer._cancel_thumb_worker()
         self.pie_host.stop_pie(emit_signal=False)
         self._cleanup_profile_pie_overlay()
+        if self._live_hotload_tmpdir is not None:
+            self._live_hotload_tmpdir.cleanup()
+            self._live_hotload_tmpdir = None
         super().closeEvent(event)
 
     # -----------------------------------------------------------------------
@@ -359,6 +425,12 @@ class EodWorldEditorWindow(QMainWindow):
         self.act_package_mod.setEnabled(self.world is not None)
         self.setWindowTitle(f"{self.project_name}{dirty_mark} — EOD World Editor")
         self.world_badge.setText(f"World: {self.project_name}{dirty_mark}")
+        if hasattr(self, "track_dirty_badge"):
+            dirty = self._is_dirty()
+            self.track_dirty_badge.setText("*" if dirty else "")
+            self.track_dirty_badge.setToolTip(
+                f"Unsaved changes: {self.project_path or self.project_name}" if dirty else "All changes saved"
+            )
         if self.world:
             self.lbl_zone.setText(f"Track: {self.world.display_name} ({self.world.track_name})")
 
@@ -387,6 +459,11 @@ class EodWorldEditorWindow(QMainWindow):
         m_file.addAction("Save Project As...", self.save_project_as)
         m_file.addAction("New From Saved Template...", lambda: self.open_project_dialog(as_template=True))
         m_file.addAction("New Blank Canvas", self.new_blank_canvas)
+        self.act_new_blank_test_track = m_file.addAction(
+            svg_icon("new_world", "#38bdf8"),
+            "New Blank Test Track",
+            self.new_blank_test_track,
+        )
         m_file.addSeparator()
         self.act_export_map = m_file.addAction(svg_icon("save", "#2ecc71"), "Export .eodmap",
                                                self.export_map_dialog, QKeySequence("Ctrl+Shift+E"))
@@ -423,6 +500,8 @@ class EodWorldEditorWindow(QMainWindow):
         )
         m_edit.addSeparator()
         m_edit.addAction("Select All Similar", self.select_similar_objects)
+        m_edit.addSeparator()
+        m_edit.addAction("Editor Settings / Preferences...", self.open_editor_settings_dialog)
 
         # 3. World
         m_world = mb.addMenu("&World")
@@ -489,7 +568,7 @@ class EodWorldEditorWindow(QMainWindow):
         m_obj.addAction(svg_icon("trash", "#ff99a2"), "Delete All Similar", self.delete_similar_objects)
         m_obj.addAction(svg_icon("ground"), "Snap Selected to Ground", self.snap_selected_to_ground, QKeySequence("Ctrl+G"))
         m_obj.addAction("Duplicate Selected", self.duplicate_selected_object)
-        m_obj.addAction(svg_icon("blender"), "Export Selected to Blender (OBJ)...", self.edit_selected_in_blender, QKeySequence("F2"))
+        m_obj.addAction(svg_icon("blender"), "Export Selected to Blender (OBJ)...", self.edit_selected_in_blender, QKeySequence("Ctrl+Shift+B"))
         m_obj.addAction(svg_icon("blender"), "Import / Sync Mesh From Blender (OBJ)...", self.import_mesh_from_blender_dialog)
         m_obj.addAction(svg_icon("shield"), "Make Collision for Selected", self.make_collision_for_selected)
         m_obj.addSeparator()
@@ -577,7 +656,15 @@ class EodWorldEditorWindow(QMainWindow):
         m_col.addAction("Make Collision Volume for Selected", self.make_collision_for_selected)
         m_col.addAction("Show Collision Statistics...", self._show_collision_stats)
 
-        # 14. Help
+        # 14. Window
+        m_win = mb.addMenu("&Window")
+        self._window_menu = m_win
+        m_win.addAction(self.act_panel_explorer)
+        m_win.addAction(self.act_panel_inspector)
+        m_win.addSeparator()
+        m_win.addAction("Reset Default Layout", self.reset_default_layout)
+
+        # 15. Help
         m_help = mb.addMenu("&Help")
         m_help.addAction("Controls && Keybindings...", self._show_controls_dialog)
         m_help.addAction("About EOD World Editor...", self._show_about_dialog)
@@ -892,7 +979,15 @@ class EodWorldEditorWindow(QMainWindow):
         self.lbl_status = ElidedLabel("Ready")
         self.lbl_status.setContentsMargins(6, 0, 6, 0)
         self.lbl_status.setStyleSheet(f"color: {TEXT_PRIMARY};")
+        self.lbl_status.setToolTip("Click Output Log or press Console button to inspect detailed logs")
         sb.addWidget(self.lbl_status, 2)
+
+        self.btn_console_bar = QPushButton("Console: Ready")
+        self.btn_console_bar.setFixedHeight(18)
+        self.btn_console_bar.setStyleSheet("font-size: 7.5pt; padding: 0px 8px; text-align: left;")
+        self.btn_console_bar.setToolTip("Open / close expandable Console & Output Log drawer")
+        self.btn_console_bar.clicked.connect(lambda: self._toggle_output_log(not self.log_dock.isVisible()))
+        sb.addPermanentWidget(self.btn_console_bar)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -932,7 +1027,7 @@ class EodWorldEditorWindow(QMainWindow):
         self._build_output_log_dock()
 
     def _build_output_log_dock(self) -> None:
-        from PySide6.QtWidgets import QCheckBox, QDockWidget, QHBoxLayout, QPlainTextEdit, QVBoxLayout
+        from PySide6.QtWidgets import QCheckBox, QDockWidget, QHBoxLayout, QListWidget, QPlainTextEdit, QVBoxLayout
 
         self.log_dock = QDockWidget("Output Log", self)
         self.log_dock.setObjectName("EodOutputLogDock")
@@ -946,6 +1041,10 @@ class EodWorldEditorWindow(QMainWindow):
         hdr.setSpacing(8)
         self.chk_log_verbose = QCheckBox("Verbose Output")
         self.chk_log_verbose.setChecked(True)
+        self.txt_log_filter = QLineEdit()
+        self.txt_log_filter.setPlaceholderText("Filter console log...")
+        self.txt_log_filter.setFixedWidth(180)
+        self.txt_log_filter.textChanged.connect(self._apply_log_filter)
         self.btn_dump_cprofile = QPushButton("Dump cProfile Trace")
         self.btn_dump_cprofile.setFixedHeight(22)
         self.btn_dump_cprofile.setToolTip("Capture & save a Python cProfile trace + GPU/CPU phase report to Output Log")
@@ -955,14 +1054,16 @@ class EodWorldEditorWindow(QMainWindow):
         self.btn_copy_log.clicked.connect(self._copy_output_log)
         self.btn_clear_log = QPushButton("Clear")
         self.btn_clear_log.setFixedHeight(22)
-        self.btn_clear_log.clicked.connect(lambda: self.log_text.clear())
+        self.btn_clear_log.clicked.connect(self._clear_output_log)
         hdr.addWidget(self.chk_log_verbose)
+        hdr.addWidget(self.txt_log_filter)
         hdr.addStretch(1)
         hdr.addWidget(self.btn_dump_cprofile)
         hdr.addWidget(self.btn_copy_log)
         hdr.addWidget(self.btn_clear_log)
         lay.addLayout(hdr)
 
+        self._raw_log_lines: list[str] = []
         self.log_text = QPlainTextEdit()
         self.log_text.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log_text.setReadOnly(True)
@@ -976,6 +1077,39 @@ class EodWorldEditorWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.log_dock)
         self.log_dock.hide()
         self.log_dock.visibilityChanged.connect(lambda vis: self.btn_output_log.setChecked(vis))
+
+        # Undo History Dock Panel (WF2 UI-04)
+        self.undo_dock = QDockWidget("Undo History", self)
+        self.undo_dock.setObjectName("EodUndoHistoryDock")
+        self.undo_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
+        u_cont = QWidget(self.undo_dock)
+        u_lay = QVBoxLayout(u_cont)
+        u_lay.setContentsMargins(6, 6, 6, 6)
+        u_lay.setSpacing(4)
+        u_top = QHBoxLayout()
+        self.txt_undo_filter = QLineEdit()
+        self.txt_undo_filter.setPlaceholderText("Filter history...")
+        self.txt_undo_filter.textChanged.connect(self._refresh_undo_history)
+        self.chk_undo_case = QCheckBox("Aa")
+        self.chk_undo_case.setToolTip("Case-sensitive filter")
+        self.chk_undo_case.toggled.connect(self._refresh_undo_history)
+        u_top.addWidget(self.txt_undo_filter, 1)
+        u_top.addWidget(self.chk_undo_case)
+        u_lay.addLayout(u_top)
+        self.lst_undo_history = QListWidget()
+        self.lst_undo_history.itemClicked.connect(self._on_undo_history_clicked)
+        u_lay.addWidget(self.lst_undo_history, 1)
+        self.undo_dock.setWidget(u_cont)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.undo_dock)
+        self.undo_dock.hide()
+
+        self.act_panel_log = self.log_dock.toggleViewAction()
+        self.act_panel_undo = self.undo_dock.toggleViewAction()
+        if hasattr(self, "_window_menu"):
+            acts = self._window_menu.actions()
+            before = acts[2] if len(acts) > 2 else None
+            self._window_menu.insertAction(before, self.act_panel_undo)
+            self._window_menu.insertAction(before, self.act_panel_log)
 
     def _toggle_output_log(self, checked: bool) -> None:
         if hasattr(self, "log_dock"):
@@ -1007,9 +1141,128 @@ class EodWorldEditorWindow(QMainWindow):
             return
         import datetime
         ts = datetime.datetime.now().strftime("%H:%M:%S")
-        self.log_text.appendPlainText(f"[{ts}] {msg}")
+        line = f"[{ts}] {msg}"
+        self._raw_log_lines.append(line)
+        max_blocks = max(100, int(self.log_text.maximumBlockCount() or 4000))
+        if len(self._raw_log_lines) > max_blocks:
+            del self._raw_log_lines[: len(self._raw_log_lines) - max_blocks]
+        flt = self.txt_log_filter.text().strip().lower() if hasattr(self, "txt_log_filter") else ""
+        if not flt or flt in line.lower():
+            self.log_text.appendPlainText(line)
+        if hasattr(self, "btn_console_bar"):
+            short = msg.splitlines()[0][:52]
+            self.btn_console_bar.setText(f"Console: {short}")
         if force_open and not self.log_dock.isVisible():
             self.log_dock.show()
+
+    def _clear_output_log(self) -> None:
+        self._raw_log_lines.clear()
+        self.log_text.clear()
+        if hasattr(self, "btn_console_bar"):
+            self.btn_console_bar.setText("Console: Ready")
+
+    def _apply_log_filter(self) -> None:
+        flt = self.txt_log_filter.text().strip().lower()
+        self.log_text.clear()
+        lines = [ln for ln in self._raw_log_lines if not flt or flt in ln.lower()]
+        if lines:
+            self.log_text.setPlainText("\n".join(lines))
+
+    def _refresh_undo_history(self) -> None:
+        if not hasattr(self, "lst_undo_history"):
+            return
+        from PySide6.QtWidgets import QListWidgetItem
+        flt = self.txt_undo_filter.text().strip()
+        cs = self.chk_undo_case.isChecked()
+        self.lst_undo_history.clear()
+        cur_idx = self.undo_stack.index()
+        init_item = QListWidgetItem(f"{'▶ ' if cur_idx == 0 else '  '}[Initial State]")
+        init_item.setData(Qt.ItemDataRole.UserRole, 0)
+        self.lst_undo_history.addItem(init_item)
+        for i in range(self.undo_stack.count()):
+            txt = self.undo_stack.text(i) or f"Action {i + 1}"
+            if flt:
+                match = (flt in txt) if cs else (flt.lower() in txt.lower())
+                if not match:
+                    continue
+            prefix = "▶ " if (i + 1) == cur_idx else "  "
+            it = QListWidgetItem(f"{prefix}{txt}")
+            it.setData(Qt.ItemDataRole.UserRole, i + 1)
+            self.lst_undo_history.addItem(it)
+
+    def _on_undo_history_clicked(self, item) -> None:
+        target = item.data(Qt.ItemDataRole.UserRole)
+        if target is not None:
+            self.undo_stack.setIndex(int(target))
+
+    def focus_asset_library_search(self) -> None:
+        self._request_side_panel("explorer", True)
+        self.explorer.focus_asset_search()
+
+    def reset_default_layout(self) -> None:
+        self._side_panel_requests = {"explorer": True, "inspector": True}
+        self._fit_side_panels()
+        self.splitter.setSizes([308, 902, 330])
+        if hasattr(self, "log_dock"):
+            self.log_dock.hide()
+        if hasattr(self, "undo_dock"):
+            self.undo_dock.hide()
+        self.set_action_status("Window layout reset to default")
+
+    def open_editor_settings_dialog(self) -> None:
+        from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QSpinBox
+        prefs = load_editor_prefs()
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Editor Settings & Preferences")
+        form = QFormLayout(dlg)
+
+        spn_fly = QDoubleSpinBox()
+        spn_fly.setRange(2.0, 600.0)
+        spn_fly.setValue(float(prefs.get("fly_speed", self.viewport.fly_speed)))
+        spn_fly.setSuffix(" m/s")
+        form.addRow("Camera Fly Speed:", spn_fly)
+
+        spn_grid = QDoubleSpinBox()
+        spn_grid.setRange(0.05, 100.0)
+        spn_grid.setValue(float(prefs.get("grid_snap_step", self.viewport.grid_snap_step)))
+        spn_grid.setSuffix(" m")
+        form.addRow("Default Grid Snap:", spn_grid)
+
+        spn_ang = QDoubleSpinBox()
+        spn_ang.setRange(1.0, 90.0)
+        spn_ang.setValue(float(prefs.get("angle_snap_step", self.viewport.angle_snap_step)))
+        spn_ang.setSuffix("°")
+        form.addRow("Default Angle Snap:", spn_ang)
+
+        spn_log = QSpinBox()
+        spn_log.setRange(100, 50000)
+        spn_log.setValue(int(prefs.get("console_max_lines", self.log_text.maximumBlockCount() or 4000)))
+        form.addRow("Console Max Lines:", spn_log)
+
+        chk_skip = QCheckBox("Skip Home Hub on Startup")
+        chk_skip.setChecked(bool(prefs.get("skip_home_hub", False)))
+        form.addRow("", chk_skip)
+
+        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        form.addRow(btns)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.viewport.fly_speed = float(spn_fly.value())
+            step = float(spn_grid.value())
+            self.viewport.grid_snap_step = step
+            self.viewport.grid_snap_steps = [step, step, step]
+            self.viewport.angle_snap_step = float(spn_ang.value())
+            self.log_text.setMaximumBlockCount(int(spn_log.value()))
+            prefs.update({
+                "fly_speed": self.viewport.fly_speed,
+                "grid_snap_step": step,
+                "angle_snap_step": self.viewport.angle_snap_step,
+                "console_max_lines": int(spn_log.value()),
+                "skip_home_hub": chk_skip.isChecked(),
+            })
+            save_editor_prefs(prefs)
+            self.set_action_status("Saved Editor Settings")
 
     def set_action_status(self, msg: str) -> None:
         self.lbl_status.setText(msg)
@@ -1056,6 +1309,11 @@ class EodWorldEditorWindow(QMainWindow):
         self.explorer.replaceSelectedRequested.connect(self._replace_selected_with_key)
         self.explorer.layerToggled.connect(self._on_layer_toggled)
         self.explorer.carsRequested.connect(self._start_background_car_scan)
+        self.explorer.universalCatalogRequested.connect(self._start_universal_library_scan)
+        self.explorer.objectVisibilityToggled.connect(self._on_scene_obj_visibility_toggled)
+        self.explorer.objectFrozenToggled.connect(self._on_scene_obj_frozen_toggled)
+        self.explorer.objectRenamed.connect(self._on_scene_obj_renamed)
+        self.explorer.sceneContextActionRequested.connect(self._on_scene_hierarchy_context_action)
 
         # Viewport -> MainWindow & Properties
         self.viewport.objectSelected.connect(self._on_viewport_obj_selected)
@@ -1165,6 +1423,8 @@ class EodWorldEditorWindow(QMainWindow):
 
         if not world.car_catalog_loaded:
             self._start_background_car_scan()
+        if native_kit.is_available() and (self.game_dir / "DATA").is_dir() and not self._universal_catalog_by_key:
+            self._start_universal_library_scan()
 
         if self._pending_vehicle_drive:
             track, vehicle = self._pending_vehicle_drive
@@ -1266,6 +1526,84 @@ class EodWorldEditorWindow(QMainWindow):
         merge_car_catalog_into_world(self.world, c_models, c_tex)
         self.viewport.ensure_gl_textures()
         self.explorer.refresh_model_categories()
+
+    def _start_universal_library_scan(self) -> None:
+        if not native_kit.is_available() or not (self.game_dir / "DATA").is_dir():
+            return
+        self._universal_job_gen += 1
+        cache_dir = editor_appdata_dir() / "native_kit_cache"
+
+        def _scan(*, token=None, progress=None):
+            res = native_kit.scan_library(self.game_dir, cache_dir, threads=0)
+            cat = res.get("catalog") or {}
+            return cat.get("entries") or []
+
+        worker = FunctionWorker(_scan, token=CancelToken(self._universal_job_gen), label="Scanning Universal EOD Library")
+        worker.signals.finished.connect(self._on_universal_catalog_loaded)
+        start_worker(worker, priority=-1)
+
+    def _on_universal_catalog_loaded(self, gen: int, entries: list[dict[str, Any]]) -> None:
+        if gen != self._universal_job_gen:
+            return
+        self._universal_catalog_by_key = {str(e["key"]): e for e in entries if e.get("key")}
+        self.explorer.set_universal_catalog(entries)
+        self.append_log(f"[NativeKit] Indexed {len(entries):,} unique models across retail archives", verbose=True)
+
+    def ensure_model_materialized(self, model_key: str) -> WorldModel | None:
+        """Ensure retail/universal catalog `model_key` + its textures are loaded into `self.world`."""
+        if self.world is None:
+            return None
+        existing = self.world.models.get(model_key)
+        if existing is not None:
+            return existing
+        if model_key.startswith("creator:"):
+            try:
+                ensure_creator_prop(self.world, model_key)
+                self.viewport.ensure_gl_textures()
+                return self.world.models.get(model_key)
+            except Exception:
+                return None
+        ce = self._universal_catalog_by_key.get(model_key) or self.explorer._universal_by_key.get(model_key)
+        if ce is None or not native_kit.is_available():
+            return None
+        arc_path = self.game_dir / str(ce["archive_rel"])
+        if not arc_path.is_file():
+            return None
+        try:
+            wm = native_kit.extract_archive_model(
+                arc_path,
+                str(ce["member"]),
+                model_key=model_key,
+                name=str(ce.get("name", model_key)),
+                category=str(ce.get("category", "props")),
+                model_offset=int(ce.get("model_offset", 0)),
+                subtype=int(ce.get("subtype", 0)),
+                hash_hex=str(ce.get("geometry_hash", model_key)),
+            )
+        except Exception as exc:
+            self.append_log(f"[NativeKit] Failed extracting {model_key}: {exc}", force_open=True)
+            return None
+
+        # Decode referenced textures from source archive (then fallback .RES if needed)
+        fallback_arcs: list[Path] = [arc_path]
+        res_dir = self.game_dir / "DATA" / "RES"
+        if res_dir.is_dir():
+            fallback_arcs.extend(sorted(res_dir.glob("*.RES")))
+        for tex_name in wm.textures:
+            if not tex_name or tex_name in self.world.textures:
+                continue
+            member_cand = tex_name if tex_name.lower().endswith(".tex") else f"{tex_name}.tex"
+            for candidate_arc in fallback_arcs:
+                try:
+                    ta = native_kit.decode_archive_texture(candidate_arc, member_cand)
+                    self.world.textures[tex_name] = ta
+                    break
+                except Exception:
+                    continue
+
+        self.world.models[model_key] = wm
+        self.viewport.ensure_gl_textures()
+        return wm
         self.explorer.refresh_counts()
         self.explorer._rebuild_model_grid()
         self.set_action_status(f"Loaded {self.world.car_count} retail Cars & Wrecks from DATA/CAR/")
@@ -1304,6 +1642,10 @@ class EodWorldEditorWindow(QMainWindow):
         action = hub.result_action
         if action == "open_project" and hub.selected_project_file and hub.selected_project_file.is_file():
             self.open_project_file(hub.selected_project_file, background=True)
+            return
+
+        if action == "blank_test_track":
+            self.new_blank_test_track(prompt_discard=False)
             return
 
         if action == "vehicle_importer":
@@ -1354,9 +1696,11 @@ class EodWorldEditorWindow(QMainWindow):
     def _on_undo_index_changed(self, _idx: int) -> None:
         if self.world is not None:
             self._autosave_dirty = True
+            self._scene_edited_since_live_sync = True
             if hasattr(self.properties, "set_project_dirty"):
                 self.properties.set_project_dirty(self._is_dirty())
             self._update_window_chrome()
+        self._refresh_undo_history()
 
     def trigger_background_autosave(self, *, force: bool = False, synchronous: bool = False) -> Path | None:
         """Silently write atomic crash-safe autosave (`<project>.autosave.tmp` -> `os.replace`) off the UI thread."""
@@ -1505,6 +1849,67 @@ class EodWorldEditorWindow(QMainWindow):
         if self._confirm_discard_changes("open the blank canvas"):
             self.load_track_async(canvas)
             self._pending_blank_gen = self._job_gen
+
+    def new_blank_test_track(self, *, prompt_discard: bool = True) -> TrackWorld | None:
+        """Create and attach a procedural Blank Test Track (512m grid, road oval, 12+4 markers)."""
+        if prompt_discard and not self._confirm_discard_changes("create a new blank test track"):
+            return None
+        world = blank_track.create_blank_test_track()
+        self.project_name = world.display_name
+        self.project_path = None
+        self._mod_output_dir = None
+        self._attach_loaded_world(world)
+        self.set_action_status(
+            f"Created Blank Test Track ({len(world.road_graph.nodes)} road nodes, {len(world.markers)} markers)"
+        )
+        return world
+
+    def set_track_edit_mode(self, mode: str) -> None:
+        """Switch active WF2 Track-Edit mode."""
+        if mode not in self.TRACK_EDIT_MODES:
+            return
+        self.active_track_edit_mode = mode
+        btn = self.track_mode_buttons.get(mode)
+        if btn is not None and not btn.isChecked():
+            btn.setChecked(True)
+        if mode == "Navigation":
+            self.viewport.show_roads = True
+            self.viewport.update()
+        elif mode == "Scene Edit":
+            if self.viewport.active_tool not in ("select", "move", "rotate", "scale"):
+                self.viewport.set_tool("move")
+        self.set_action_status(f"Track-Edit mode: {mode}")
+
+    def toggle_scene_game_view(self) -> str:
+        """Toggle Scene View <-> Game View (F4), syncing edits via Live Link and pausing/resuming simulation."""
+        if self.center_stack.currentWidget() is self.pie_host:
+            self.center_stack.setCurrentWidget(self.viewport)
+            self.pie_host.set_live_pause(True)
+            self.viewport.setFocus()
+            self.set_action_status("Scene View (F4) — simulation paused")
+            return "scene"
+        self.center_stack.setCurrentWidget(self.pie_host)
+        if self.pie_host.live_client is not None and self.world is not None and self._scene_edited_since_live_sync:
+            try:
+                if self._live_hotload_tmpdir is None:
+                    self._live_hotload_tmpdir = tempfile.TemporaryDirectory(prefix="eod-live-sync-")
+                hot_path = Path(self._live_hotload_tmpdir.name) / "live_sync.eodmap"
+                sp = spawn_data(self.world)
+                has_spawns = bool(sp["grid_starts"] or sp["battle_respawns"])
+                res = export_eodmap(
+                    snapshot_for_export(self.world),
+                    self.project_name,
+                    hot_path,
+                    replace_retail_spawns=has_spawns,
+                )
+                self.pie_host.live_hotload_map(hot_path, sha=res["sha256"])
+                self._scene_edited_since_live_sync = False
+            except Exception as exc:
+                self.append_log(f"[LiveLink] Scene sync on F4 skipped: {exc}")
+        self.pie_host.set_live_pause(False)
+        self.pie_host.focus_embedded_game()
+        self.set_action_status("Game View (F4) — simulation resumed")
+        return "game"
 
     def open_project_dialog(self, *, as_template: bool = False) -> None:
         if not self._confirm_discard_changes("open another project"):
@@ -2379,7 +2784,11 @@ class EodWorldEditorWindow(QMainWindow):
         menu.addAction(svg_icon("replace", "#93c5fd"), "Replace Selection With...", lambda: self.replace_object_with_dialog(obj))
         menu.addAction("Select All Similar", lambda: self.select_similar_objects(obj))
         menu.addAction(svg_icon("trash", "#ff99a2"), "Delete All Similar", lambda: self.delete_similar_objects(obj))
-        menu.addAction(svg_icon("ground"), "Snap to Ground (End / Ctrl+G)", lambda: self.snap_object_to_ground(obj))
+        menu.addAction("Hide (H)", lambda: self._on_scene_hierarchy_context_action(obj.obj_id, "toggle_vis"))
+        menu.addAction("Unfreeze" if getattr(obj, "frozen", False) else "Freeze", lambda: self._on_scene_hierarchy_context_action(obj.obj_id, "toggle_freeze"))
+        menu.addAction("Move Pivot to Origin", lambda: self._on_scene_hierarchy_context_action(obj.obj_id, "pivot_origin"))
+        menu.addAction(svg_icon("ground"), "Snap to Ground (G / End)", lambda: self.snap_object_to_ground(obj))
+        menu.addAction("Align to Slope (Alt+G)", lambda: self.viewport.drop_selection_to_ground(align_normal=True))
         menu.addAction("Duplicate (Ctrl+D)", self.duplicate_selected_object)
         menu.addSeparator()
         menu.addAction(svg_icon("blender"), "Edit in Blender (OBJ)...", lambda: self.edit_object_in_blender(obj))
@@ -2441,13 +2850,16 @@ class EodWorldEditorWindow(QMainWindow):
     # Explorer -> Ghost Place / Scatter / Replace Wiring
     # -----------------------------------------------------------------------
     def _on_explorer_model_selected(self, model_key: str) -> None:
+        self.ensure_model_materialized(model_key)
         self.viewport.set_ghost_model(model_key)
 
     def _activate_ghost_place_for(self, model_key: str) -> None:
+        self.ensure_model_materialized(model_key)
         self.viewport.set_ghost_model(model_key)
         self.select_tool("place")
 
     def _activate_scatter_for(self, model_key: str) -> None:
+        self.ensure_model_materialized(model_key)
         self.viewport.set_ghost_model(model_key)
         self.select_tool("scatter")
 
@@ -2455,7 +2867,65 @@ class EodWorldEditorWindow(QMainWindow):
         if self.viewport.selected_obj is None:
             self.set_action_status("Select an object in the 3D viewport first to swap it")
             return
+        self.ensure_model_materialized(model_key)
         self.replace_object_model(self.viewport.selected_obj, model_key)
+
+    def _on_scene_obj_visibility_toggled(self, obj_id: str, visible: bool) -> None:
+        if self.world is None:
+            return
+        obj = self.world.object_by_id(obj_id)
+        if obj is not None:
+            obj.visible = bool(visible)
+            self.viewport.mark_scene_dirty()
+            self.set_action_status(f"{'Shown' if visible else 'Hidden'}: {obj.name}")
+
+    def _on_scene_obj_frozen_toggled(self, obj_id: str, frozen: bool) -> None:
+        if self.world is None:
+            return
+        obj = self.world.object_by_id(obj_id)
+        if obj is not None:
+            obj.frozen = bool(frozen)
+            self.viewport._invalidate_pick_aabb_cache()
+            self.set_action_status(f"{'Frozen' if frozen else 'Unfrozen'}: {obj.name}")
+
+    def _on_scene_obj_renamed(self, obj_id: str, new_name: str) -> None:
+        if self.world is None:
+            return
+        obj = self.world.object_by_id(obj_id)
+        if obj is not None:
+            self._nonundo_dirty = self._autosave_dirty = self._scene_edited_since_live_sync = True
+            self._update_window_chrome()
+            if self.viewport.selected_obj is obj:
+                self.properties.show_object(obj, self.world)
+            self.set_action_status(f"Renamed to '{new_name}'")
+
+    def _on_scene_hierarchy_context_action(self, obj_id: str, action: str) -> None:
+        if self.world is None:
+            return
+        obj = self.world.object_by_id(obj_id)
+        if obj is None:
+            return
+        self.viewport.select_object(obj)
+        if action == "toggle_vis":
+            self._on_scene_obj_visibility_toggled(obj_id, not obj.visible)
+            self.explorer.refresh_counts()
+        elif action == "toggle_freeze":
+            self._on_scene_obj_frozen_toggled(obj_id, not getattr(obj, "frozen", False))
+            self.explorer.refresh_counts()
+        elif action == "pivot_origin":
+            self.undo_stack.push(
+                TransformObjectCommand(
+                    obj, obj.position, obj.rotation_hpr, obj.scale,
+                    (0.0, 0.0, 0.0), obj.rotation_hpr, obj.scale,
+                    self._refresh_after_edit, "Move Pivot to Origin",
+                )
+            )
+        elif action == "ground":
+            self.viewport.drop_selection_to_ground(align_normal=False)
+        elif action == "duplicate":
+            self.duplicate_selected_object()
+        elif action == "delete":
+            self.delete_selected_item()
 
     # -----------------------------------------------------------------------
     # Object Operations (Move, Rotate, Scale, Replace With, Ghost, Scatter)
@@ -2677,9 +3147,11 @@ class EodWorldEditorWindow(QMainWindow):
         rot: tuple[float, float, float] = (0.0, 0.0, 0.0),
         scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ) -> WorldObject | None:
-        if self.world is None or model_key not in self.world.models:
+        if self.world is None:
             return None
-        wm = self.world.models[model_key]
+        wm = self.ensure_model_materialized(model_key)
+        if wm is None:
+            return None
         obj_id = self._next_placed_id()
         y_adj = y - float(wm.bbox_min[1]) * scale[1]
         cat = wm.category if wm.category != "prop-catalog" else "dyno"
@@ -2718,9 +3190,12 @@ class EodWorldEditorWindow(QMainWindow):
         x: float,
         y: float,
         z: float,
-        rot: tuple[float, float, float] = (0.0, 0.0, 0.0),
+        rot: tuple[float, float, float] | None = None,
         scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ) -> WorldObject | None:
+        if rot is None:
+            rot = self.viewport._pending_drop_rot or (0.0, 0.0, 0.0)
+            self.viewport._pending_drop_rot = None
         obj = self._build_placed_object(model_key, x, y, z, rot=rot, scale=scale)
         if obj is None or self.world is None:
             return None

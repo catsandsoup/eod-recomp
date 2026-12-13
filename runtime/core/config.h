@@ -137,7 +137,7 @@ struct Config {
     bool battle_bots = true;          // fill Battle to four cars with AI; restart event to apply
     bool sp_battle_mode = true;        // inject Battle Mode into single player action menus with AI
     int offline_gametype = 0;          // 0 = Standard (Vanilla), 1..7 = offline Mutator preset
-    int offline_ai_bots = 0;           // 0 = Auto (event default), 1..15 = explicit offline AI bots
+    int offline_ai_bots = 0;           // 0 = Auto (event default), 1..kMaxCars-1 = explicit offline AI bots
     // Career unlocks (docs/CAREER_UNLOCKS.md); all on out of the box, each live in the MODS tab
     bool career_money = true;          // Career money never below a floor (raise-to-floor on an idle frame)
     bool career_rank = true;           // Career rank held at the top (stored 1, shown 1st) without ending the Career

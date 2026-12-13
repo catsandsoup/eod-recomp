@@ -4,6 +4,7 @@
 // src/netplay_hooks.h so standalone unit tests need no link dependency on
 // mutator_engine.cpp.
 #include "mutator_schema.h"
+#include "battle_layout.h"
 #include "core/memory.h"
 #include <array>
 #include <cstdint>
@@ -51,7 +52,7 @@ struct HudSnapshot {
     uint8_t survivors_alive = 0;
     uint8_t infected_count = 0;
     float storm_radius_m = 0.0f;
-    uint16_t eliminated_mask = 0;
+    netplay::SlotMask eliminated_mask;
     uint8_t tips_in_slot = 0xFF;
     float tips_fuse_sec = 0.0f;
     uint8_t tips_alive_count = 0;
@@ -66,7 +67,7 @@ inline std::array<bool, mutator::kMaxSlots> tips_immune{};
 inline HudSnapshot hud{};
 inline std::vector<mutator::ActiveTriggerState> active_triggers{};
 inline std::vector<mutator::ChainPair> active_chains{};
-inline uint16_t active_hitch_mask = 0;
+inline netplay::SlotMask active_hitch_mask{};
 inline WorldCamera world_camera{};
 
 // Optional per-frame tick hook installed by MutatorEngine (null in unit tests)
@@ -93,22 +94,23 @@ inline void reset() {
     hud = HudSnapshot{};
     active_triggers.clear();
     active_chains.clear();
-    active_hitch_mask = 0;
+    active_hitch_mask.reset();
     world_camera = WorldCamera{};
 }
 
-// Resolve participant slot [0..15] from a guest Car pointer via 0x00447458
+// Resolve participant slot [0..kMaxSlots) from a guest Car pointer via the relocated participant
+// table battle_layout::kParticipantTable (native 0x00447458, 20 entries)
 // (falling back to car+0x1DC participant index when in range).
 inline int slot_for_car(uint32_t car) {
     if (!car || (car & 3) || car > EE_RAM_SIZE - 0x1E4) return -1;
     const uint32_t count = ee_r32(0x0048522C);
     const uint32_t limit = (count > 0 && count <= mutator::kMaxSlots) ? count : mutator::kMaxSlots;
     for (uint32_t i = 0; i < limit; ++i) {
-        if (ee_r32(0x00447458 + i * 4) == car) return static_cast<int>(i);
+        if (ee_r32(battle_layout::kParticipantTable + i * 4) == car) return static_cast<int>(i);
     }
     const uint32_t idx = ee_r32(car + 0x1DC);
-    if (idx < mutator::kMaxSlots && ee_r32(0x00447458 + idx * 4) == 0) {
-        // Standalone test fixture without populated 0x447458 table
+    if (idx < mutator::kMaxSlots && ee_r32(battle_layout::kParticipantTable + idx * 4) == 0) {
+        // Standalone test fixture without a populated participant table
         return static_cast<int>(idx);
     }
     return -1;

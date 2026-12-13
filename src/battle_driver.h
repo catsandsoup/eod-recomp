@@ -7,8 +7,27 @@ void battle_driver_reset();
 // Apply World Editor controls after the native HumanDriver has produced its input.
 void pie_update_player(uint32_t car);
 
-// True when PIE 6-DOF Free Cam is active (EOD_FREE_CAM=1 or pie_live_control.ini free_cam=1).
+// True when PIE 6-DOF Free Cam is active (EOD_FREE_CAM=1 or pie_live_control.ini free_cam=1 or live_link).
 bool battle_driver_is_free_cam();
+
+struct PieLiveControlUpdate {
+    bool has_ai_autodrive = false, ai_autodrive = false;
+    bool has_free_cam = false, free_cam = false;
+    bool has_camera_view = false;
+    int camera_view = -1;
+    bool has_speed_boost = false;
+    float speed_boost = 1.0f;
+    bool has_grip_boost = false;
+    float grip_boost = 1.0f;
+    bool has_ride_height_delta = false;
+    float ride_height_delta = 0.0f;
+    bool has_arcade_mode = false;
+    int arcade_mode = 0;
+};
+
+// Direct EE-thread control updates (used by src/live_link.cpp without 16-frame INI polling lag).
+void battle_driver_set_live_control(const PieLiveControlUpdate &u);
+PieLiveControlUpdate battle_driver_get_live_control();
 
 // Replay onto the native, per-participant launcher. Host replay returns the
 // muzzle position and launch velocity it used, for transmission to spectators.

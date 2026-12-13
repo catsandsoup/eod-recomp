@@ -4,6 +4,8 @@
 #include "mutator_hooks.h"
 #include "mutator_engine.h"
 #include "mutator_presets.h"
+#include "live_link.h"
+#include "battle_driver.h"
 #include "netplay_names.h"
 #include "battle_layout.h"
 #include "session_start.h"
@@ -22,6 +24,12 @@ void f_00189F50(void); // CarRepair(car)
 void f_0017AF80(void); // SceneObjectSetPose(obj, pose_4x3)
 void f_00201848(void); // Reset participant HUD/camera wreck latch(slot)
 void f_002149E8(void); // DetachTrailer(trailer)
+void f_001675C0(void); // BattleRespawnCar(master, slot)
+void f_00176710(void); // RequestPhysicsPause()
+void f_001766F8(void); // RequestPhysicsUnpause()
+void f_002393B8(void); // AudioPause()
+void f_002393A8(void); // AudioResume()
+void eod_camera_set_free_pose(const float pos[3], const float *yaw, const float *pitch);
 }
 
 namespace {
@@ -92,6 +100,48 @@ void ee_detach_trailer(uint32_t trailer) {
     const EEState saved = g_ee;
     g_ee.r[4].ud[0] = trailer;
     f_002149E8();
+    g_ee = saved;
+}
+
+bool ee_battle_respawn(uint32_t master, uint32_t slot) {
+    if (!g_ram || !master || (master & 3u) || master > EE_RAM_SIZE - battle_layout::kMasterSize) return false;
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = master;
+    g_ee.r[5].ud[0] = slot;
+    f_001675C0();
+    g_ee = saved;
+    return true;
+}
+
+void ee_pause_sim() {
+    if (!g_ram) return;
+    const EEState saved = g_ee;
+    f_00176710();
+    g_ee = saved;
+}
+
+void ee_unpause_sim() {
+    if (!g_ram) return;
+    const EEState saved = g_ee;
+    f_001766F8();
+    g_ee = saved;
+}
+
+void ee_pause_audio() {
+    if (!g_ram) return;
+    const uint32_t aud = ee_r32(0x003D21B8u);
+    if (!aud || (aud & 3u) || aud > EE_RAM_SIZE - 16u) return;
+    const EEState saved = g_ee;
+    f_002393B8();
+    g_ee = saved;
+}
+
+void ee_resume_audio() {
+    if (!g_ram) return;
+    const uint32_t aud = ee_r32(0x003D21B8u);
+    if (!aud || (aud & 3u) || aud > EE_RAM_SIZE - 16u) return;
+    const EEState saved = g_ee;
+    f_002393A8();
     g_ee = saved;
 }
 
@@ -180,3 +230,20 @@ struct MutatorNativeBridgeInstaller {
 static MutatorNativeBridgeInstaller g_mutator_native_bridge{};
 
 } // namespace
+
+extern "C" void eod_live_link_bind_guest() {
+    eod::live_link::GuestOps ops{};
+    ops.repair_car = ee_repair_car;
+    ops.set_car_pose = ee_set_car_pose;
+    ops.reset_slot_hud = ee_reset_slot_hud;
+    ops.battle_respawn = ee_battle_respawn;
+    ops.ground_snap_y = ee_ground_snap_y;
+    ops.pause_sim = ee_pause_sim;
+    ops.unpause_sim = ee_unpause_sim;
+    ops.pause_audio = ee_pause_audio;
+    ops.resume_audio = ee_resume_audio;
+    ops.set_live_ctrl = battle_driver_set_live_control;
+    ops.get_live_ctrl = battle_driver_get_live_control;
+    ops.set_free_cam_pose = eod_camera_set_free_pose;
+    eod::live_link::set_guest_ops(ops);
+}

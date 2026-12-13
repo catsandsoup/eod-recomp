@@ -1,0 +1,523 @@
+// live_link_test.cpp - Integration test for src/live_link.cpp loopback TCP JSON protocol,
+// sim pause/step determinism, off-thread map.load + mount_prebuilt hot-swap, 128-car pose/reset,
+// camera/freecam/ctl sync, and bounds-checked peek/poke.
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <bcrypt.h>
+#elif defined(__APPLE__)
+#include <CommonCrypto/CommonDigest.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#else
+#include <openssl/sha.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
+#include "../tools/editor/third_party/nlohmann/json.hpp"
+#include "../src/battle_driver.h"
+#include "../src/battle_layout.h"
+#include "../src/live_link.h"
+#include "core/memory.h"
+#include "vfs/custom_map.h"
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+EEState g_ee{};
+uint8_t *g_ram = nullptr;
+extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
+extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
+extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
+extern "C" void ee_write8_slow(uint32_t, uint8_t) { std::abort(); }
+extern "C" void *ee_ptr(uint32_t ptr) { return g_ram + ptr; }
+
+namespace {
+
+using Json = nlohmann::json;
+namespace fs = std::filesystem;
+
+int g_failures = 0;
+#define CHECK(expr)                                                                     \
+    do {                                                                                \
+        if (!(expr)) {                                                                  \
+            std::fprintf(stderr, "line %d CHECK FAILED: %s\n", __LINE__, #expr);        \
+            ++g_failures;                                                               \
+        }                                                                               \
+    } while (0)
+
+bool nearf(float a, float b, float eps = 1e-3f) {
+    return std::fabs(a - b) < eps;
+}
+
+void wf(uint32_t addr, float v) {
+    uint32_t u = 0;
+    std::memcpy(&u, &v, 4);
+    ee_w32(addr, u);
+}
+
+float rf(uint32_t addr) {
+    const uint32_t u = ee_r32(addr);
+    float v = 0.0f;
+    std::memcpy(&v, &u, 4);
+    return v;
+}
+
+std::string sha256_hex(const std::string &in) {
+    unsigned char out[32] = {};
+#ifdef _WIN32
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) throw std::runtime_error("bcrypt alg");
+    NTSTATUS st = BCryptCreateHash(alg, &hash, nullptr, 0, nullptr, 0, 0);
+    if (st == 0) st = BCryptHashData(hash, reinterpret_cast<PUCHAR>(const_cast<char *>(in.data())), static_cast<ULONG>(in.size()), 0);
+    if (st == 0) st = BCryptFinishHash(hash, out, sizeof(out), 0);
+    if (hash) BCryptDestroyHash(hash);
+    BCryptCloseAlgorithmProvider(alg, 0);
+    if (st != 0) throw std::runtime_error("bcrypt hash");
+#elif defined(__APPLE__)
+    CC_SHA256(in.data(), static_cast<CC_LONG>(in.size()), out);
+#else
+    SHA256(reinterpret_cast<const unsigned char *>(in.data()), in.size(), out);
+#endif
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string s;
+    s.reserve(64);
+    for (unsigned char b : out) {
+        s.push_back(kHex[b >> 4]);
+        s.push_back(kHex[b & 15]);
+    }
+    return s;
+}
+
+void append_u32(std::string &out, uint32_t v) {
+    out.push_back(char(v & 0xFF));
+    out.push_back(char((v >> 8) & 0xFF));
+    out.push_back(char((v >> 16) & 0xFF));
+    out.push_back(char((v >> 24) & 0xFF));
+}
+
+void append_f32(std::string &out, float f) {
+    uint32_t v = 0;
+    std::memcpy(&v, &f, 4);
+    append_u32(out, v);
+}
+
+std::string make_ustar_header(const std::string &name, size_t size) {
+    std::string h(512, '\0');
+    std::memcpy(h.data(), name.data(), std::min<size_t>(name.size(), 99));
+    std::snprintf(h.data() + 100, 8, "%07o", 0644);
+    std::snprintf(h.data() + 108, 8, "%07o", 0);
+    std::snprintf(h.data() + 116, 8, "%07o", 0);
+    std::snprintf(h.data() + 124, 12, "%011llo", static_cast<unsigned long long>(size));
+    std::snprintf(h.data() + 136, 12, "%011o", 0);
+    std::memset(h.data() + 148, ' ', 8);
+    h[156] = '0';
+    std::memcpy(h.data() + 257, "ustar", 6);
+    std::memcpy(h.data() + 263, "00", 2);
+    unsigned sum = 0;
+    for (unsigned char c : h) sum += c;
+    std::snprintf(h.data() + 148, 7, "%06o", sum);
+    h[154] = '\0';
+    h[155] = ' ';
+    return h;
+}
+
+std::string write_test_eodmap(const fs::path &path, float deck_y) {
+    // 1. Valid GLB (4 vertices, 2 triangles forming a deck quad at y = deck_y) matching collision.eodcol
+    constexpr uint32_t kVerts = 4u, kIndices = 6u;
+    const float verts[12] = {-30.f, deck_y, -30.f, 30.f, deck_y, -30.f, 30.f, deck_y, 30.f, -30.f, deck_y, 30.f};
+    const uint32_t tris[6] = {0u, 1u, 2u, 0u, 2u, 3u};
+
+    std::string bin;
+    for (float f : verts) append_f32(bin, f);                // POSITION: 48 bytes
+    for (uint32_t i = 0; i < kVerts * 3u; ++i) append_f32(bin, 0.8f); // COLOR_0: 48 bytes
+    for (uint32_t idx : tris) append_u32(bin, idx);          // INDICES: 24 bytes
+
+    Json glb_doc = {
+        {"asset", {{"version", "2.0"}}},
+        {"buffers", {{{"byteLength", bin.size()}}}},
+        {"bufferViews", {
+            {{"buffer", 0}, {"byteOffset", 0}, {"byteLength", kVerts * 12u}},
+            {{"buffer", 0}, {"byteOffset", kVerts * 12u}, {"byteLength", kVerts * 12u}},
+            {{"buffer", 0}, {"byteOffset", kVerts * 24u}, {"byteLength", kIndices * 4u}},
+        }},
+        {"accessors", {
+            {{"bufferView", 0}, {"componentType", 5126}, {"count", kVerts}, {"type", "VEC3"}},
+            {{"bufferView", 1}, {"componentType", 5126}, {"count", kVerts}, {"type", "VEC3"}},
+            {{"bufferView", 2}, {"componentType", 5125}, {"count", kIndices}, {"type", "SCALAR"}},
+        }},
+        {"meshes", {{
+            {"primitives", {{
+                {"attributes", {{"POSITION", 0}, {"COLOR_0", 1}}},
+                {"indices", 2},
+            }}}
+        }}},
+    };
+    std::string glb_json = glb_doc.dump();
+    while (glb_json.size() % 4 != 0) glb_json.push_back(' ');
+    std::string glb;
+    glb += "glTF";
+    append_u32(glb, 2u);
+    append_u32(glb, static_cast<uint32_t>(20 + glb_json.size() + 8 + bin.size()));
+    append_u32(glb, static_cast<uint32_t>(glb_json.size()));
+    glb += "JSON";
+    glb += glb_json;
+    append_u32(glb, static_cast<uint32_t>(bin.size()));
+    glb.append("BIN\0", 4);
+    glb += bin;
+
+    // 2. Matching collision.eodcol
+    std::string col("EODCOL1\0", 8);
+    append_u32(col, kVerts);
+    append_u32(col, kIndices);
+    for (float f : verts) append_f32(col, f);
+    for (uint32_t idx : tris) append_u32(col, idx);
+
+    // 3. spawns.json
+    Json spawns = {
+        {"grid_starts", {{{"position", {0.f, deck_y, 0.f}}, {"normal", {0.f, 1.f, 0.f}}, {"heading_deg", 0.f}}}},
+        {"battle_respawns", Json::array()},
+        {"checkpoints", Json::array()},
+        {"finish_gates", Json::array()},
+        {"ai_waypoints", Json::array()},
+    };
+    const std::string spawns_s = spawns.dump(-1, ' ', true);
+
+    // 4. manifest.json + canonical digest
+    Json manifest = {
+        {"version", 1},
+        {"title", "LiveLinkDeck"},
+        {"author", "Test"},
+        {"base_arena", "AFTON"},
+        {"replace_retail_spawns", false},
+        {"validated", false},
+    };
+    const std::string man_canon = manifest.dump(-1, ' ', true);
+    std::string digest_in;
+    auto push_part = [&](const std::string &s) {
+        uint64_t sz = s.size();
+        for (int i = 0; i < 8; ++i) digest_in.push_back(char((sz >> (8 * i)) & 0xFF));
+        digest_in += s;
+    };
+    push_part(man_canon);
+    push_part(spawns_s);
+    push_part(glb);
+    push_part(col);
+    const std::string content_sha = sha256_hex(digest_in);
+    manifest["sha256"] = content_sha;
+    const std::string man_s = manifest.dump(-1, ' ', true);
+
+    std::string tar;
+    auto add_member = [&](const std::string &name, const std::string &body) {
+        tar += make_ustar_header(name, body.size());
+        tar += body;
+        while (tar.size() % 512 != 0) tar.push_back('\0');
+    };
+    add_member("manifest.json", man_s);
+    add_member("spawns.json", spawns_s);
+    add_member("scene.glb", glb);
+    add_member("collision.eodcol", col);
+    tar.append(1024, '\0');
+
+    std::ofstream out(path, std::ios::binary);
+    out.write(tar.data(), static_cast<std::streamsize>(tar.size()));
+    out.close();
+    return content_sha;
+}
+
+#ifdef _WIN32
+using ClientSock = SOCKET;
+void close_client(ClientSock s) { closesocket(s); }
+#else
+using ClientSock = int;
+void close_client(ClientSock s) { close(s); }
+#endif
+
+ClientSock connect_localhost(uint16_t port) {
+#ifdef _WIN32
+    WSADATA wsa{};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+    ClientSock s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(port);
+    if (connect(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0) {
+        throw std::runtime_error("connect_localhost failed");
+    }
+    return s;
+}
+
+Json rpc(ClientSock s, const Json &req) {
+    const std::string body = req.dump();
+    uint8_t hdr[4] = {
+        uint8_t(body.size() & 0xFF),
+        uint8_t((body.size() >> 8) & 0xFF),
+        uint8_t((body.size() >> 16) & 0xFF),
+        uint8_t((body.size() >> 24) & 0xFF),
+    };
+    if (send(s, reinterpret_cast<const char *>(hdr), 4, 0) != 4) throw std::runtime_error("send hdr");
+    size_t sent = 0;
+    while (sent < body.size()) {
+        int n = send(s, body.data() + sent, static_cast<int>(body.size() - sent), 0);
+        if (n <= 0) throw std::runtime_error("send body");
+        sent += static_cast<size_t>(n);
+    }
+    uint8_t rhdr[4] = {};
+    size_t got = 0;
+    while (got < 4) {
+        int n = recv(s, reinterpret_cast<char *>(rhdr) + got, static_cast<int>(4 - got), 0);
+        if (n <= 0) throw std::runtime_error("recv hdr");
+        got += static_cast<size_t>(n);
+    }
+    const uint32_t rlen = uint32_t(rhdr[0]) | (uint32_t(rhdr[1]) << 8) |
+                          (uint32_t(rhdr[2]) << 16) | (uint32_t(rhdr[3]) << 24);
+    std::string rbody(rlen, '\0');
+    got = 0;
+    while (got < rlen) {
+        int n = recv(s, rbody.data() + got, static_cast<int>(rlen - got), 0);
+        if (n <= 0) throw std::runtime_error("recv body");
+        got += static_cast<size_t>(n);
+    }
+    return Json::parse(rbody);
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    bool serve_mode = false;
+    uint16_t serve_port = 0;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--serve") == 0) {
+            serve_mode = true;
+            if (i + 1 < argc) serve_port = static_cast<uint16_t>(std::atoi(argv[++i]));
+        }
+    }
+    g_ram = static_cast<uint8_t *>(std::calloc(1, EE_RAM_SIZE));
+    if (!g_ram) return 1;
+
+    // Populate simulated EE car/body/wheel/driver structures for slots 0..127
+    const uint32_t kCarsCount = battle_layout::kMaxCars; // 128
+    const uint32_t kBodies = 0x00600000u;
+    const uint32_t kWheels = 0x00620000u;
+    const uint32_t kCarsBase = 0x00660000u;
+    const uint32_t kDriversBase = 0x00800000u;
+
+    ee_w32(0x00494D28u, kCarsCount);
+    ee_w32(0x003CE548u, 20u); // first 20 in entity list
+    ee_w32(0x00494D30u, kBodies);
+    ee_w32(0x00494D34u, kWheels);
+    ee_w32(0x0048522Cu, kCarsCount);
+    ee_w32(0x003CF19Cu, 0u); // non-battle so car.reset exercises universal in-place repair+upright
+
+    for (uint32_t i = 0; i < kCarsCount; ++i) {
+        const uint32_t car = kCarsBase + i * 0x1D00u;
+        const uint32_t drv = kDriversBase + i * 0x100u;
+        ee_w32(battle_layout::kParticipantTable + i * 4u, car);
+        ee_w32(battle_layout::kDriverTable + i * 4u, drv);
+        if (i < 20u) ee_w32(0x003CE4F8u + i * 4u, car);
+        // Initially flipped upside-down (up.y = -1), damaged (0.85), wrecked (1), moving
+        wf(car + 0x64u, 1.f); wf(car + 0x70u, 0.f); wf(car + 0x74u, -1.f); wf(car + 0x84u, -1.f);
+        wf(car + 0x88u, float(i)); wf(car + 0x8Cu, 2.0f); wf(car + 0x90u, 0.0f);
+        wf(car + 0x104u, 15.f);
+        wf(car + 0x1BECu, 0.85f);
+        ee_w32(car + 0x1BE8u, 1u);
+        ee_w32(car + 0x1A50u, 0x80u);
+        ee_w32(car + 0x13E8u + 0x14u, 2u);
+        ee_w32(drv + 192u, 1u);
+        wf(drv + 196u, 5.0f);
+    }
+
+    PieLiveControlUpdate mock_ctl{};
+    float mock_fc_pos[3] = {0.f, 0.f, 0.f};
+    float mock_fc_yaw = 0.f, mock_fc_pitch = 0.f;
+    bool mock_fc_set = false;
+    std::atomic<int> audio_pauses{0}, audio_resumes{0};
+
+    eod::live_link::GuestOps ops{};
+    static PieLiveControlUpdate *s_ctl = &mock_ctl;
+    static float *s_fc_pos = mock_fc_pos;
+    static float *s_fc_yaw = &mock_fc_yaw;
+    static float *s_fc_pitch = &mock_fc_pitch;
+    static bool *s_fc_set = &mock_fc_set;
+    static std::atomic<int> *s_ap = &audio_pauses;
+    static std::atomic<int> *s_ar = &audio_resumes;
+    ops.set_live_ctrl = [](const PieLiveControlUpdate &u) {
+        if (u.has_ai_autodrive) s_ctl->ai_autodrive = u.ai_autodrive;
+        if (u.has_free_cam) s_ctl->free_cam = u.free_cam;
+        if (u.has_camera_view) s_ctl->camera_view = u.camera_view;
+        if (u.has_speed_boost) s_ctl->speed_boost = u.speed_boost;
+        if (u.has_grip_boost) s_ctl->grip_boost = u.grip_boost;
+        if (u.has_ride_height_delta) s_ctl->ride_height_delta = u.ride_height_delta;
+        if (u.has_arcade_mode) s_ctl->arcade_mode = u.arcade_mode;
+    };
+    ops.get_live_ctrl = []() -> PieLiveControlUpdate { return *s_ctl; };
+    ops.set_free_cam_pose = [](const float pos[3], const float *yaw, const float *pitch) {
+        *s_fc_set = true;
+        if (pos) std::memcpy(s_fc_pos, pos, 12);
+        if (yaw) *s_fc_yaw = *yaw;
+        if (pitch) *s_fc_pitch = *pitch;
+    };
+    ops.pause_audio = []() { ++(*s_ap); };
+    ops.resume_audio = []() { ++(*s_ar); };
+    eod::live_link::set_guest_ops(ops);
+
+    CHECK(eod::live_link::start_on_port(serve_mode ? serve_port : uint16_t{0}));
+    const uint16_t port = eod::live_link::bound_port();
+    CHECK(port > 0);
+
+    std::atomic<bool> ee_stop{false};
+    std::thread ee_thread([&] {
+        while (!ee_stop.load()) {
+            live_link_pump();
+            ee_w32(0x003E579Cu, ee_r32(0x003E579Cu) + 1u);
+            if (ee_r32(0x003CDAC4u) == 0u) {
+                ee_w32(0x003CDA8Cu, ee_r32(0x003CDA8Cu) + 1u);
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        }
+    });
+
+    const fs::path map_path = fs::temp_directory_path() / "live_link_test_deck.eodmap";
+    if (serve_mode) {
+        std::printf("LIVE_LINK_READY %u\n", static_cast<unsigned>(port));
+        std::fflush(stdout);
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            if (line == "quit") break;
+        }
+        ee_stop.store(true);
+        if (ee_thread.joinable()) ee_thread.join();
+        eod::live_link::stop();
+        std::free(g_ram);
+        return 0;
+    }
+    const std::string content_sha = write_test_eodmap(map_path, 4.0f);
+
+    try {
+        ClientSock cli = connect_localhost(port);
+
+        // 1. hello + state
+        Json r_hello = rpc(cli, {{"id", 1}, {"cmd", "hello"}});
+        CHECK(r_hello.value("ok", false));
+        CHECK(r_hello.value("id", 0) == 1);
+        CHECK(r_hello.value("max_cars", 0) == 128);
+        CHECK(r_hello["state"]["car_count"] == 128);
+
+        // 2. sim.pause -> race_tick freezes while vblank advances
+        Json r_pause = rpc(cli, {{"id", 2}, {"cmd", "sim"}, {"op", "pause"}});
+        CHECK(r_pause.value("ok", false) && r_pause.value("paused", false));
+        const uint32_t tick_paused = r_pause.value("race_tick", 0u);
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        Json r_state2 = rpc(cli, {{"id", 3}, {"cmd", "state"}});
+        CHECK(r_state2["state"]["race_tick"] == tick_paused);
+        CHECK(r_state2["state"]["vblank"].get<uint32_t>() > r_pause.value("vblank", 0u));
+
+        // 3. sim.step(frames=4) -> advances race_tick by exact 4 ticks and re-pauses
+        Json r_step = rpc(cli, {{"id", 4}, {"cmd", "sim"}, {"op", "step"}, {"frames", 4}});
+        CHECK(r_step.value("ok", false) && r_step.value("paused", false));
+        CHECK(r_step.value("race_tick", 0u) == tick_paused + 4u);
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        Json r_after_step = rpc(cli, {{"id", 5}, {"cmd", "state"}});
+        CHECK(r_after_step["state"]["race_tick"] == tick_paused + 4u);
+
+        // 4. map.load (reject bad expect_sha first, then load valid map)
+        Json r_bad_map = rpc(cli, {{"id", 6}, {"cmd", "map.load"}, {"path", map_path.string()}, {"expect_sha", "0000"}});
+        CHECK(!r_bad_map.value("ok", true));
+        CHECK(!eod::vfs::active_map());
+
+        Json r_map = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()}});
+        if (!r_map.value("ok", false)) std::fprintf(stderr, "map.load reply: %s\n", r_map.dump().c_str());
+        CHECK(r_map.value("ok", false));
+        CHECK(r_map.value("sha256", "") == content_sha);
+        CHECK(r_map.value("triangles", 0) == 2);
+        auto active = eod::vfs::active_map();
+        CHECK(active && active->sha256 == content_sha);
+        eod::physics::MapContact hit;
+        CHECK(active && active->collision.ground({0.f, 10.f, 0.f}, -50.f, hit) && nearf(hit.point[1], 4.0f));
+
+        // 5. car.pose + car.reset across slot 0 and slot 127 (well past 20!)
+        for (uint32_t slot : {0u, 127u}) {
+            Json r_pose = rpc(cli, {{"id", 8}, {"cmd", "car.pose"}, {"slot", slot},
+                                    {"pos", {5.0f, 1.5f, -2.0f}}, {"yaw", 1.25f}});
+            CHECK(r_pose.value("ok", false));
+            const uint32_t car = ee_r32(battle_layout::kParticipantTable + slot * 4u);
+            CHECK(nearf(rf(car + 0x88u), 5.0f) && nearf(rf(car + 0x8Cu), 1.5f) && nearf(rf(car + 0x90u), -2.0f));
+            CHECK(nearf(rf(car + 0x104u), 0.0f));
+
+            // Slot 0 & 127 were damaged + panel-detached + flipped before; car.reset repairs & lifts to deck_y(4.0) + 0.65
+            // First flip car upside down again to test uprighting + ground lift from y=1.5 to deck y=4.0:
+            wf(car + 0x74u, -1.0f);
+            Json r_rst = rpc(cli, {{"id", 9}, {"cmd", "car.reset"}, {"slot", slot}});
+            CHECK(r_rst.value("ok", false));
+            CHECK(nearf(rf(car + 0x1BECu), 0.0f)); // damage cleared
+            CHECK(ee_r32(car + 0x1BE8u) == 0u);    // wreck cleared
+            CHECK(ee_r32(car + 0x13E8u + 0x14u) == 0u); // panels reattached
+            CHECK((ee_r32(car + 0x1A50u) & 0x80u) == 0u); // wheel-tossed cleared
+            CHECK(rf(car + 0x74u) > 0.99f);        // upright (+Y)
+            CHECK(rf(car + 0x8Cu) > 4.2f);         // raised safely onto 4.0m deck!
+            const uint32_t body = kBodies + slot * 0xB0u;
+            CHECK(nearf(rf(body + 4u), rf(car + 0x8Cu)));
+        }
+
+        // 6. ctl, freecam, cam, peek, poke
+        Json r_ctl = rpc(cli, {{"id", 10}, {"cmd", "ctl"}, {"speed_boost", 1.8f}, {"grip_boost", 1.35f}, {"ai_autodrive", true}});
+        CHECK(r_ctl.value("ok", false) && nearf(r_ctl.value("speed_boost", 0.f), 1.8f) && r_ctl.value("ai_autodrive", false));
+
+        Json r_fc = rpc(cli, {{"id", 11}, {"cmd", "freecam"}, {"on", true}, {"pos", {1.f, 22.f, -15.f}}, {"yaw", 0.4f}, {"pitch", -0.15f}});
+        CHECK(r_fc.value("ok", false) && r_fc.value("free_cam", false));
+        CHECK(mock_ctl.free_cam && mock_fc_set && nearf(mock_fc_pos[1], 22.0f));
+
+        Json r_cam = rpc(cli, {{"id", 12}, {"cmd", "cam"}, {"view", 6}, {"pos", {2.f, 24.f, -10.f}}, {"yaw", 0.2f}, {"pitch", -0.1f}});
+        CHECK(r_cam.value("ok", false));
+        CHECK(ee_r32(0x003C411Cu) == 6u && nearf(rf(0x003E57CCu + 4u), 24.0f));
+
+        Json r_bad_poke = rpc(cli, {{"id", 13}, {"cmd", "poke"}, {"addr", 0x00010000u}, {"values", {123}}});
+        CHECK(!r_bad_poke.value("ok", true));
+        Json r_poke = rpc(cli, {{"id", 14}, {"cmd", "poke"}, {"addr", 0x00500000u}, {"values", {0x12345678u}}});
+        CHECK(r_poke.value("ok", false));
+        Json r_peek = rpc(cli, {{"id", 15}, {"cmd", "peek"}, {"addr", 0x00500000u}, {"count", 1}});
+        CHECK(r_peek.value("ok", false) && r_peek["values"][0].get<uint32_t>() == 0x12345678u);
+
+        Json r_unload = rpc(cli, {{"id", 16}, {"cmd", "map.unload"}});
+        CHECK(r_unload.value("ok", false) && !eod::vfs::active_map());
+
+        close_client(cli);
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "Exception in live_link_test: %s\n", e.what());
+        ++g_failures;
+    }
+
+    ee_stop.store(true);
+    if (ee_thread.joinable()) ee_thread.join();
+    eod::live_link::stop();
+    std::error_code ec;
+    fs::remove(map_path, ec);
+    std::free(g_ram);
+    return g_failures ? 1 : 0;
+}

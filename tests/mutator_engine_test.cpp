@@ -264,8 +264,8 @@ void test_per_body_gravity_and_live_physics() {
     constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000;
     constexpr uint32_t kBodies = 0x00150000, kTunings = 0x00152000;
     ee_w32(0x0048522C, 2);
-    ee_w32(0x00447458, kCar0);
-    ee_w32(0x0044745C, kCar1);
+    ee_w32(battle_layout::kParticipantTable, kCar0);
+    ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(0x003CE548, 2);
     ee_w32(0x003CE4F8, kCar0);
     ee_w32(0x003CE4FC, kCar1);
@@ -366,7 +366,7 @@ void test_atomic_warp_and_puppet_snap() {
     constexpr uint32_t kBodies = 0x00150000, kWheels = 0x00154000, kTunings = 0x00152000;
     constexpr uint32_t kPerson0 = 0x00160100, kPerson1 = 0x00160300;
     ee_w32(0x0048522C, 2);
-    ee_w32(0x00447458, kCar0); ee_w32(0x0044745C, kCar1);
+    ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(0x00485230, kPerson0); ee_w32(0x00485234, kPerson1);
     ee_w32(0x003CE548, 2);
     ee_w32(0x003CE4F8, kCar0); ee_w32(0x003CE4FC, kCar1);
@@ -442,7 +442,7 @@ void test_micro_rounds_and_round_packet() {
     wf(kMaster + 0x10 + 0 * 0x44 + 0x24, 0.0f); wf(kMaster + 0x10 + 0 * 0x44 + 0x28, 1.0f); wf(kMaster + 0x10 + 0 * 0x44 + 0x2C, 0.0f);
     wf(kMaster + 0x10 + 1 * 0x44 + 0x24, 20.0f); wf(kMaster + 0x10 + 1 * 0x44 + 0x28, 1.0f); wf(kMaster + 0x10 + 1 * 0x44 + 0x2C, 0.0f);
     ee_w32(0x0048522C, 2);
-    ee_w32(0x00447458, kCar0); ee_w32(0x0044745C, kCar1);
+    ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
 
     mutator::GametypeConfig cfg;
     cfg.id = "destructionware_3r";
@@ -560,6 +560,8 @@ void test_presets_and_trigger_wire_codec() {
     pkt.sim_tick = 1234;
     pkt.hitch_mask = 0x0005u;
     pkt.eliminated_mask = 0x0002u;
+    pkt.hitch_mask[mutator::kMaxSlots - 1] = true;  // bits past the old 16-slot cap survive the wire
+    pkt.eliminated_mask[17] = true;
     mutator::ActiveTriggerState tr;
     tr.id = 7; tr.kind = mutator::TriggerKind::RingOut;
     tr.center[0] = 10.0f; tr.center[1] = 1.0f; tr.center[2] = -5.0f;
@@ -574,7 +576,7 @@ void test_presets_and_trigger_wire_codec() {
     netplay::Reader trd(tw.b.data(), tw.b.size());
     mutator::TriggerSyncPacket dec_pkt;
     require(mutator::get_mutator_triggers(trd, dec_pkt) && trd.p == trd.e, "K_MUTATOR_TRIGGER wire round-trip");
-    require(dec_pkt.sim_tick == 1234 && dec_pkt.hitch_mask == 0x0005u && dec_pkt.eliminated_mask == 0x0002u,
+    require(dec_pkt.sim_tick == 1234 && dec_pkt.hitch_mask == pkt.hitch_mask && dec_pkt.eliminated_mask == pkt.eliminated_mask && dec_pkt.hitch_mask.count() == 3,
             "K_MUTATOR_TRIGGER header fields preserved");
     require(dec_pkt.triggers.size() == 1 && near(dec_pkt.triggers[0].radius, 42.5f), "trigger radius preserved");
     require(dec_pkt.chains.size() == 1 && dec_pkt.chains[0].slot_b == 1, "chain pair preserved");
@@ -594,7 +596,7 @@ void test_battle_royale_shrinking_storm() {
     ee_w32(kMaster + battle_layout::kRespawnCount, 1);
     wf(kMaster + 0x10 + 0x24, 0.0f); wf(kMaster + 0x10 + 0x28, 0.0f); wf(kMaster + 0x10 + 0x2C, 0.0f);
     ee_w32(0x0048522C, 2);
-    ee_w32(0x00447458, kCar0); ee_w32(0x0044745C, kCar1);
+    ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
 
     // Slot 0 inside safe zone (5, 0, 0), Slot 1 outside safe zone (120, 0, 0)
     wf(kCar0 + 0x88, 5.0f); wf(kCar0 + 0x8C, 0.0f); wf(kCar0 + 0x90, 0.0f);
@@ -615,7 +617,7 @@ void test_battle_royale_shrinking_storm() {
     const float shrunk_r = eng.triggers().triggers()[0].radius;
     require(shrunk_r < initial_r - 8.0f && shrunk_r >= 12.0f, "Battle Royale storm shrinks monotonically");
     require(near(rf(kCar0 + 0x1BEC), 0.0f) && ee_r32(kCar0 + 0x1BE8) == 0u, "car inside safe zone takes zero storm damage");
-    require(ee_r32(kCar1 + 0x1BE8) >= 10u && (eng.triggers().eliminated_mask() & 2u) != 0u,
+    require(ee_r32(kCar1 + 0x1BE8) >= 10u && eng.triggers().eliminated_mask()[1],
             "car outside storm wrecks and is marked eliminated");
 
     eng.clear_config();
@@ -625,7 +627,7 @@ void test_halo_infection_tag() {
     std::memset(g_ram, 0, EE_RAM_SIZE);
     constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000, kCar2 = 0x00148000;
     ee_w32(0x0048522C, 3);
-    ee_w32(0x00447458, kCar0); ee_w32(0x0044745C, kCar1); ee_w32(0x00447460, kCar2);
+    ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1); ee_w32(battle_layout::kParticipantTable + 8, kCar2);
 
     // Slot 0 = Alpha Infected at (0,0,0), Slot 1 = Survivor at (3,0,0) (within 5m tag range), Slot 2 = Survivor at (80,0,0)
     wf(kCar0 + 0x88, 0.0f); wf(kCar1 + 0x88, 3.0f); wf(kCar2 + 0x88, 80.0f);
@@ -665,7 +667,7 @@ void test_ctf_flag_and_stop_and_go() {
     std::memset(g_ram, 0, EE_RAM_SIZE);
     constexpr uint32_t kCar0 = 0x00140000;
     ee_w32(0x0048522C, 1);
-    ee_w32(0x00447458, kCar0);
+    ee_w32(battle_layout::kParticipantTable, kCar0);
 
     mutator::GametypeConfig cfg;
     cfg.id = "flag_and_stop";
@@ -717,7 +719,7 @@ void test_chain_tether_and_trailer_detach() {
     constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000, kTrailer0 = 0x00148000;
     constexpr uint32_t kBodies = 0x00220000;
     ee_w32(0x0048522C, 2);
-    ee_w32(0x00447458, kCar0); ee_w32(0x0044745C, kCar1);
+    ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(0x003CE548, 3); ee_w32(0x00494D28, 3);
     ee_w32(0x003CE4F8, kCar0); ee_w32(0x003CE4FC, kCar1); ee_w32(0x003CE500, kTrailer0);
     ee_w32(0x00494D30, kBodies);
@@ -834,7 +836,7 @@ void test_tips_hot_potato_tag() {
     // Separate cars and drain remaining ~23s on `other` -> eliminates `other` at 0.0s & picks new surviving IN
     wf(kCars[other] + 0x88, 500.0f);
     for (uint32_t t = 422; t <= 1900; ++t) eng.tick(t);
-    require((eng.triggers().eliminated_mask() & static_cast<uint16_t>(1u << other)) != 0u,
+    require(eng.triggers().eliminated_mask()[other],
             "slot whose fuse hits 0s is marked eliminated");
     require(ee_r32(kCars[other] + 0x1BE8) >= 10u && near(rf(kCars[other] + 0x1BEC), 1.0f),
             "eliminated slot is wrecked (damage=1.0, stage=10)");

@@ -589,6 +589,7 @@ class WorldObject:
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     written: bool = True
     visible: bool = True
+    frozen: bool = False
     deleted: bool = False
     has_custom_collision: bool = False
     # Retail provenance for mod write-back

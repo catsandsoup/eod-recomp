@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 #include "netplay_puppet.h"
+#include "battle_layout.h"
 namespace netplay_car {
 struct State {
     float pose[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};   // rows right/up/forward, then position
@@ -21,7 +22,7 @@ struct State {
 };
 constexpr uint32_t kPose = 0x64, kVel = 0x104, kAngVel = 0x110, kSteer = 0x1B6C, kGas = 0x1B70,
                    kBrake = 0x1B74, kHandbrake = 0x1B7C, kGear = 0x1B90, kDamage = 0x1BEC, kType = 0x1E0;
-constexpr uint32_t kParticipantTable = 0x447458;   // car by description slot (0x179A08)
+constexpr uint32_t kParticipantTable = battle_layout::kParticipantTable;  // car by description slot (0x179A08; native 0x447458, relocated)
 uint32_t slot_count();
 uint32_t car_of_slot(uint32_t slot);        // 0 when absent
 bool is_human(uint32_t car);                // type 0x50

@@ -94,6 +94,10 @@ constexpr uint32_t kDavmapGlobal = 0x000A0000;
 // AI skill per grid slot (native 0x003CD768, 21 x 0xC: 0x15ED10 fills, 0x15F310..0x15F7A8 read; the native
 // fields from +0xFC on stay put). tools/recomp.py ABS_SITES.
 constexpr uint32_t kAiSkillTable = 0x000A1000;
+// AI::AICarInfo* per grid slot (native 0x003CD110, 20; filled by 0x137BB8, walked by 0x137ED8/0x137FC0 five at
+// a time, so the slot count is a multiple of 5 >= kMaxCars). tools/recomp.py ABS_SITES.
+constexpr uint32_t kAiCarInfoTable = 0x000A1800;
+constexpr uint32_t kAiCarInfoSlots = (kMaxCars + 4) / 5 * 5;
 constexpr uint32_t kGuestEnd = 0x000A2000;
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
@@ -107,6 +111,7 @@ constexpr uint32_t kCarMgrSize = kCarMgrTableB + kMaxCars * 4;   // native 0x181
 static_assert(kSetupGlobal + kSetupEnd + kSetupGrowth <= kParticipantTable);
 static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kMaxCars * 4 <= kAiChaseTable &&
               kAiChaseTable + kMaxCars * 4 <= kMotiveRolls && kMotiveRolls + kMaxCars * 4 <= kDavmapGlobal &&
-              kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kGuestEnd);
+              kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kAiCarInfoTable &&
+              kAiCarInfoTable + kAiCarInfoSlots * 4 <= kGuestEnd);
 static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout

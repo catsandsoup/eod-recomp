@@ -8,9 +8,11 @@
 #include <vector>
 #include "netplay_car.h"
 #include "netplay_event_completion.h"
+#include "netplay_slot_mask.h"
 namespace netplay {
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 15;
-constexpr int kMaxPlayers = 16;
+// 16: player/slot cap 16 -> battle_layout::kMaxCars, slot masks u16 -> SlotMask (netplay_slot_mask.h).
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 16;
+constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 enum Kind : uint8_t {
     K_JOIN = 1, K_WELCOME, K_REFUSE, K_HEARTBEAT, K_LOBBY, K_START, K_TRACK, K_ROSTER, K_GO, K_END, K_LEAVE,
     K_SNAP, K_BEACON, K_KICK,
@@ -67,7 +69,7 @@ inline void put_event_results(Writer &w, const std::vector<EventResultRow> &rows
 inline bool get_event_results(Reader &r, std::vector<EventResultRow> &rows) {
     const uint32_t count = r.u8();
     if (!count || count > kMaxPlayers) return false;
-    uint16_t slots = 0, ranks = 0;
+    SlotMask slots, ranks;
     std::vector<EventResultRow> decoded;
     for (uint32_t i = 0; i < count && r.ok; ++i) {
         const auto slot = static_cast<uint8_t>(r.u8());
@@ -77,11 +79,11 @@ inline bool get_event_results(Reader &r, std::vector<EventResultRow> &rows) {
         const auto score = state == EventFinishState::BattleScore ? static_cast<int32_t>(r.u32()) : 0;
         const bool placed = state == EventFinishState::Finished || state == EventFinishState::Survivor ||
                             state == EventFinishState::BattleScore;
-        if (slot >= kMaxPlayers || (slots & (1u << slot)) || state <= EventFinishState::Active ||
+        if (slot >= kMaxPlayers || slots[slot] || state <= EventFinishState::Active ||
             state > EventFinishState::BattleScore || rank > count || placed != (rank != 0) ||
-            (rank && (ranks & (1u << (rank - 1)))) || name.empty() || name.size() > 16) return false;
-        slots |= static_cast<uint16_t>(1u << slot);
-        if (rank) ranks |= static_cast<uint16_t>(1u << (rank - 1));
+            (rank && ranks[rank - 1]) || name.empty() || name.size() > 16) return false;
+        slots[slot] = true;
+        if (rank) ranks[rank - 1] = true;
         decoded.push_back({slot, state, rank, std::move(name), score});
     }
     if (!r.ok || r.p != r.e) return false;

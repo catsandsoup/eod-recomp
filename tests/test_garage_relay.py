@@ -9,7 +9,8 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from garage_relay import ADMISSION_SECONDS, LEASE, MAGIC, Relay
+import re
+from garage_relay import ADMISSION_SECONDS, LEASE, MAGIC, MAX_PLAYERS, Relay
 
 
 class Capture:
@@ -62,6 +63,15 @@ class RelayTest(unittest.TestCase):
         self.packet(1, b"X")
         self.assertFalse(self.relay.addresses)
         self.assertFalse(self.relay.rooms)
+
+    def test_player_cap_matches_grid(self):
+        header = (Path(__file__).resolve().parents[1] / "src" / "battle_layout.h").read_text()
+        cap = int(re.search(r"kSetupCapacity = (\d+);", header).group(1))
+        self.assertEqual(MAX_PLAYERS, cap)
+        self.admit(1, b"H", self.room)
+        for want, sent in ((MAX_PLAYERS, MAX_PLAYERS), (MAX_PLAYERS, 255), (17, 17), (1, 0)):
+            self.packet(1, b"A", bytes([sent]))
+            self.assertEqual(self.relay.rooms[self.room].players, want)
 
     def test_remembered_friend_and_expiry(self):
         key = b"f" * 20

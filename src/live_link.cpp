@@ -1,0 +1,1254 @@
+// live_link.cpp - Localhost length-prefixed JSON-over-TCP Live Link server for PIE.
+// Protocol: [uint32_t LE payload_len][UTF-8 JSON], bound strictly to 127.0.0.1:EOD_LIVE_PORT.
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <cerrno>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
+#include "../tools/editor/third_party/nlohmann/json.hpp"
+#include "live_link.h"
+#include "battle_layout.h"
+#include "core/memory.h"
+#include "vfs/custom_map.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+using Json = nlohmann::json;
+namespace fs = std::filesystem;
+
+#ifdef _WIN32
+using Sock = SOCKET;
+constexpr Sock kInvalidSock = INVALID_SOCKET;
+void close_sock(Sock s) {
+    if (s != INVALID_SOCKET) closesocket(s);
+}
+bool sock_would_block() {
+    int e = WSAGetLastError();
+    return e == WSAEWOULDBLOCK || e == WSAEINTR;
+}
+#else
+using Sock = int;
+constexpr Sock kInvalidSock = -1;
+void close_sock(Sock s) {
+    if (s >= 0) close(s);
+}
+bool sock_would_block() {
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+}
+#endif
+
+constexpr size_t kMaxFrameBytes = 16u << 20; // 16 MiB safety limit
+
+// Verified EE RAM addresses
+constexpr uint32_t kAddrVblank        = 0x003E579Cu;
+constexpr uint32_t kAddrRaceTick      = 0x003CDA8Cu;
+constexpr uint32_t kAddrPauseState    = 0x003CDAC4u;
+constexpr uint32_t kAddrPauseRequest  = 0x003CDAC8u;
+constexpr uint32_t kAddrMode          = 0x003CF19Cu;
+constexpr uint32_t kAddrBattleMaster  = 0x003CF194u;
+constexpr uint32_t kModeBattle        = 0x18000224u;
+constexpr uint32_t kAddrCarCountPhys  = 0x00494D28u;
+constexpr uint32_t kAddrBodyArray     = 0x00494D30u;
+constexpr uint32_t kAddrWheelArray    = 0x00494D34u;
+constexpr uint32_t kAddrEntityList    = 0x003CE4F8u;
+constexpr uint32_t kAddrEntityCount   = 0x003CE548u;
+constexpr uint32_t kAddrDriverCount   = 0x0048522Cu;
+constexpr uint32_t kAddrCamRot        = 0x003E57A8u;
+constexpr uint32_t kAddrCamPos        = 0x003E57CCu;
+constexpr uint32_t kAddrPlayer0View   = 0x003C411Cu;
+constexpr uint32_t kAddrReqCamView    = 0x0048CB90u;
+
+// Car offsets (0x1C34 bytes)
+constexpr uint32_t kCarSize   = 0x1C34u;
+constexpr uint32_t kCarPose   = 0x64u;
+constexpr uint32_t kCarVel    = 0x104u;
+constexpr uint32_t kCarAngVel = 0x110u;
+constexpr uint32_t kCarWreck  = 0x1BE8u;
+constexpr uint32_t kCarDamage = 0x1BECu;
+
+bool valid_ram(uint32_t addr, uint32_t bytes) {
+    return g_ram && addr && !(addr & 3u) && bytes <= EE_RAM_SIZE && addr <= EE_RAM_SIZE - bytes;
+}
+
+float rf(uint32_t addr) {
+    if (!valid_ram(addr, 4u)) return 0.0f;
+    const uint32_t u = ee_r32(addr);
+    float f = 0.0f;
+    std::memcpy(&f, &u, sizeof(f));
+    return f;
+}
+
+void wf(uint32_t addr, float f) {
+    if (!valid_ram(addr, 4u) || !std::isfinite(f)) return;
+    uint32_t u = 0;
+    std::memcpy(&u, &f, sizeof(u));
+    ee_w32(addr, u);
+}
+
+void matrix_to_quat(const float m[9], float q[4]) {
+    const float trace = m[0] + m[4] + m[8];
+    if (trace > 0.0f) {
+        const float s = std::sqrt(trace + 1.0f) * 2.0f;
+        q[0] = (m[5] - m[7]) / s;
+        q[1] = (m[6] - m[2]) / s;
+        q[2] = (m[1] - m[3]) / s;
+        q[3] = 0.25f * s;
+    } else if (m[0] > m[4] && m[0] > m[8]) {
+        const float s = std::sqrt(1.0f + m[0] - m[4] - m[8]) * 2.0f;
+        q[0] = 0.25f * s;
+        q[1] = (m[3] + m[1]) / s;
+        q[2] = (m[6] + m[2]) / s;
+        q[3] = (m[5] - m[7]) / s;
+    } else if (m[4] > m[8]) {
+        const float s = std::sqrt(1.0f + m[4] - m[0] - m[8]) * 2.0f;
+        q[0] = (m[3] + m[1]) / s;
+        q[1] = 0.25f * s;
+        q[2] = (m[7] + m[5]) / s;
+        q[3] = (m[6] - m[2]) / s;
+    } else {
+        const float s = std::sqrt(1.0f + m[8] - m[0] - m[4]) * 2.0f;
+        q[0] = (m[6] + m[2]) / s;
+        q[1] = (m[7] + m[5]) / s;
+        q[2] = 0.25f * s;
+        q[3] = (m[1] - m[3]) / s;
+    }
+}
+
+uint32_t resolve_car(uint32_t slot) {
+    if (slot >= battle_layout::kMaxCars || !g_ram) return 0u;
+    uint32_t car = ee_r32(battle_layout::kParticipantTable + slot * 4u);
+    if (valid_ram(car, kCarSize)) return car;
+    if (slot < 20u) {
+        car = ee_r32(kAddrEntityList + slot * 4u);
+        if (valid_ram(car, kCarSize)) return car;
+        car = ee_r32(0x00447458u + slot * 4u);
+        if (valid_ram(car, kCarSize)) return car;
+    }
+    return 0u;
+}
+
+int find_body_index(uint32_t car, uint32_t hint_slot) {
+    if (!valid_ram(car, kCarSize)) return -1;
+    const uint32_t bcount = ee_r32(kAddrCarCountPhys);
+    if (!bcount || bcount > battle_layout::kMaxCars) return -1;
+    const uint32_t ecount = std::min<uint32_t>(ee_r32(kAddrEntityCount), 20u);
+    for (uint32_t i = 0; i < ecount; ++i) {
+        if (ee_r32(kAddrEntityList + i * 4u) == car) return static_cast<int>(i);
+    }
+    for (uint32_t i = 0; i < bcount; ++i) {
+        if (ee_r32(battle_layout::kParticipantTable + i * 4u) == car) return static_cast<int>(i);
+    }
+    if (hint_slot < bcount) return static_cast<int>(hint_slot);
+    return -1;
+}
+
+void fallback_repair_car(uint32_t car) {
+    if (!valid_ram(car, kCarSize)) return;
+    wf(car + kCarDamage, 0.0f);
+    ee_w32(car + kCarWreck, 0u);
+    wf(car + 0x1BF4u, 0.0f);
+    ee_w32(car + 0x1C04u, 0xFFFFFFFFu);
+    for (uint32_t off : {0x1A50u, 0x1AA4u, 0x1AF8u, 0x1B4Cu}) {
+        ee_w32(car + off, ee_r32(car + off) & ~0x80u);
+    }
+    for (uint32_t i = 0; i < 8u; ++i) {
+        ee_w32(car + 0x13E8u + i * 0x18u + 0x14u, 0u);
+    }
+}
+
+void zero_wheel_set(uint32_t body_idx) {
+    const uint32_t base = ee_r32(kAddrWheelArray);
+    if (!base) return;
+    const uint32_t w = base + body_idx * 0x1F0u;
+    if (!valid_ram(w, 0x1F0u)) return;
+    for (uint32_t off : {0x00u, 0x20u, 0x30u, 0x90u, 0xA0u, 0xB0u, 0xC0u}) {
+        for (uint32_t lane = 0; lane < 4u; ++lane) wf(w + off + lane * 4u, 0.0f);
+    }
+}
+
+void clear_recovery_timers(uint32_t slot) {
+    const uint32_t count = ee_r32(kAddrDriverCount);
+    if (slot >= count || count > battle_layout::kMaxCars) return;
+    const uint32_t person = ee_r32(battle_layout::kDriverTable + slot * 4u);
+    if (!valid_ram(person, 200u)) return;
+    ee_w32(person + 192u, 0u);
+    wf(person + 196u, -1.0f);
+}
+
+void make_yaw_rot(float yaw, float rot[9]) {
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    rot[0] = c;    rot[1] = 0.0f; rot[2] = -s;
+    rot[3] = 0.0f; rot[4] = 1.0f; rot[5] = 0.0f;
+    rot[6] = s;    rot[7] = 0.0f; rot[8] = c;
+}
+
+void apply_car_pose(uint32_t slot, uint32_t car, const float pose_4x3[12],
+                    const float vel[3], const float angvel[3],
+                    const eod::live_link::GuestOps &ops) {
+    const int body_idx = find_body_index(car, slot);
+    if (body_idx >= 0) {
+        const uint32_t bodies = ee_r32(kAddrBodyArray);
+        const uint32_t B = bodies + static_cast<uint32_t>(body_idx) * 0xB0u;
+        if (valid_ram(B, 0xB0u)) {
+            for (int i = 0; i < 3; ++i) wf(B + static_cast<uint32_t>(i) * 4u, pose_4x3[9 + i]);
+            for (int r = 0; r < 3; ++r) {
+                for (int i = 0; i < 3; ++i) {
+                    wf(B + 0x10u + static_cast<uint32_t>(r) * 0x10u + static_cast<uint32_t>(i) * 4u,
+                       pose_4x3[r * 3 + i]);
+                }
+            }
+            float q[4] = {};
+            matrix_to_quat(pose_4x3, q);
+            for (int i = 0; i < 4; ++i) wf(B + 0x40u + static_cast<uint32_t>(i) * 4u, q[i]);
+            for (int i = 0; i < 3; ++i) {
+                wf(B + 0x50u + static_cast<uint32_t>(i) * 4u, vel[i]);
+                wf(B + 0x60u + static_cast<uint32_t>(i) * 4u, angvel[i]);
+                wf(B + 0x90u + static_cast<uint32_t>(i) * 4u, 0.0f);
+                wf(B + 0xA0u + static_cast<uint32_t>(i) * 4u, 0.0f);
+            }
+        }
+        zero_wheel_set(static_cast<uint32_t>(body_idx));
+    }
+    for (int i = 0; i < 12; ++i) wf(car + kCarPose + static_cast<uint32_t>(i) * 4u, pose_4x3[i]);
+    for (int i = 0; i < 3; ++i) {
+        wf(car + kCarVel + static_cast<uint32_t>(i) * 4u, vel[i]);
+        wf(car + kCarAngVel + static_cast<uint32_t>(i) * 4u, angvel[i]);
+    }
+    if (ops.set_car_pose) ops.set_car_pose(car, pose_4x3);
+}
+
+struct PendingReq {
+    Json req;
+    std::shared_ptr<const eod::vfs::CustomMap> prebuilt_map;
+    std::string prepare_error;
+    std::mutex mu;
+    std::condition_variable cv;
+    bool done = false;
+    Json reply;
+};
+
+struct LiveLinkServer {
+    std::mutex ops_mu;
+    eod::live_link::GuestOps ops{};
+
+    std::mutex state_mu;
+    Sock listen_sock = kInvalidSock;
+    uint16_t port = 0;
+    std::atomic<bool> running{false};
+    std::atomic<bool> stop_flag{false};
+    std::thread worker;
+    bool init_attempted = false;
+
+    std::mutex queue_mu;
+    std::deque<std::shared_ptr<PendingReq>> queue;
+
+    // EE-thread-only simulation stepping state
+    bool pause_hold = false;
+    int step_remaining = 0;
+    std::shared_ptr<PendingReq> step_pending;
+};
+
+LiveLinkServer &server() {
+    static LiveLinkServer s;
+    return s;
+}
+
+Json make_base_reply(const Json &req, bool ok) {
+    Json r = Json::object();
+    r["ok"] = ok;
+    if (req.contains("id")) r["id"] = req["id"];
+    if (req.contains("t")) r["t"] = req["t"];
+    else if (req.contains("cmd")) r["t"] = req["cmd"];
+    return r;
+}
+
+Json make_err_reply(const Json &req, const std::string &msg) {
+    Json r = make_base_reply(req, false);
+    r["err"] = msg;
+    r["error"] = msg;
+    return r;
+}
+
+bool read_boolish(const Json &j, const char *key, bool def) {
+    if (!j.contains(key)) return def;
+    const Json &v = j[key];
+    if (v.is_boolean()) return v.get<bool>();
+    if (v.is_number_integer()) return v.get<int64_t>() != 0;
+    if (v.is_number_float()) return v.get<double>() != 0.0;
+    return def;
+}
+
+std::string get_cmd_name(const Json &req) {
+    if (req.contains("t") && req["t"].is_string()) return req["t"].get<std::string>();
+    if (req.contains("cmd") && req["cmd"].is_string()) return req["cmd"].get<std::string>();
+    return "";
+}
+
+Json build_state_json(const eod::live_link::GuestOps &ops) {
+    Json s = Json::object();
+    s["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+    s["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+    s["paused"] = g_ram ? (ee_r32(kAddrPauseState) != 0u || server().pause_hold) : server().pause_hold;
+    s["mode"] = g_ram ? ee_r32(kAddrMode) : 0u;
+    const uint32_t phys_cnt = g_ram ? ee_r32(kAddrCarCountPhys) : 0u;
+    s["car_count"] = std::min<uint32_t>(phys_cnt, battle_layout::kMaxCars);
+
+    if (const uint32_t car = resolve_car(0u)) {
+        Json p0 = Json::object();
+        p0["ptr"] = car;
+        p0["pos"] = {rf(car + kCarPose + 36u), rf(car + kCarPose + 40u), rf(car + kCarPose + 44u)};
+        p0["vel"] = {rf(car + kCarVel), rf(car + kCarVel + 4u), rf(car + kCarVel + 8u)};
+        p0["right"] = {rf(car + kCarPose), rf(car + kCarPose + 4u), rf(car + kCarPose + 8u)};
+        p0["up"] = {rf(car + kCarPose + 12u), rf(car + kCarPose + 16u), rf(car + kCarPose + 20u)};
+        p0["fwd"] = {rf(car + kCarPose + 24u), rf(car + kCarPose + 28u), rf(car + kCarPose + 32u)};
+        p0["damage"] = rf(car + kCarDamage);
+        p0["wrecked"] = (ee_r32(car + kCarWreck) != 0u);
+        s["player_car"] = std::move(p0);
+    } else {
+        s["player_car"] = nullptr;
+    }
+
+    if (g_ram) {
+        Json cam = Json::object();
+        cam["pos"] = {rf(kAddrCamPos), rf(kAddrCamPos + 4u), rf(kAddrCamPos + 8u)};
+        Json rot = Json::array();
+        for (uint32_t i = 0; i < 9u; ++i) rot.push_back(rf(kAddrCamRot + i * 4u));
+        cam["rot"] = std::move(rot);
+        cam["view"] = ee_r32(kAddrPlayer0View);
+        cam["requested_view"] = ee_r32(kAddrReqCamView);
+        s["cam"] = std::move(cam);
+    }
+
+    if (ops.get_live_ctrl) {
+        const auto c = ops.get_live_ctrl();
+        s["ctl"] = {
+            {"ai_autodrive", c.ai_autodrive},
+            {"free_cam", c.free_cam},
+            {"camera_view", c.camera_view},
+            {"speed_boost", c.speed_boost},
+            {"grip_boost", c.grip_boost},
+            {"ride_height_delta", c.ride_height_delta},
+            {"arcade_mode", c.arcade_mode},
+        };
+    }
+
+    if (const auto m = eod::vfs::active_map()) {
+        s["map"] = {
+            {"loaded", true},
+            {"sha256", m->sha256},
+            {"title", m->title},
+            {"vertices", m->vertices.size()},
+            {"triangles", m->indices.size() / 3u},
+        };
+    } else {
+        s["map"] = {{"loaded", false}, {"sha256", ""}};
+    }
+    return s;
+}
+
+void finish_req(const std::shared_ptr<PendingReq> &req, Json reply) {
+    {
+        std::lock_guard<std::mutex> lk(req->mu);
+        req->reply = std::move(reply);
+        req->done = true;
+    }
+    req->cv.notify_all();
+}
+
+void do_pause_sim(const eod::live_link::GuestOps &ops) {
+    auto &srv = server();
+    srv.pause_hold = true;
+    if (g_ram) {
+        ee_w32(kAddrPauseState, 1u);
+        ee_w32(kAddrPauseRequest, 0u);
+    }
+    if (ops.pause_audio) ops.pause_audio();
+}
+
+void do_resume_sim(const eod::live_link::GuestOps &ops) {
+    auto &srv = server();
+    srv.pause_hold = false;
+    if (g_ram) {
+        ee_w32(kAddrPauseState, 0u);
+        ee_w32(kAddrPauseRequest, 2u);
+    }
+    if (ops.unpause_sim) ops.unpause_sim();
+    if (ops.resume_audio) ops.resume_audio();
+}
+
+bool read_vec3(const Json &j, const char *key, float out[3]) {
+    if (!j.contains(key) || !j[key].is_array() || j[key].size() != 3) return false;
+    for (size_t i = 0; i < 3; ++i) {
+        if (!j[key][i].is_number()) return false;
+        const float v = j[key][i].get<float>();
+        if (!std::isfinite(v)) return false;
+        out[i] = v;
+    }
+    return true;
+}
+
+void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
+    auto &srv = server();
+    eod::live_link::GuestOps ops;
+    {
+        std::lock_guard<std::mutex> lk(srv.ops_mu);
+        ops = srv.ops;
+    }
+
+    const Json &req = pr->req;
+    const std::string cmd = get_cmd_name(req);
+
+    if (cmd == "hello") {
+        Json r = make_base_reply(req, true);
+        Json st = build_state_json(ops);
+        r["protocol"] = 1;
+        r["ver"] = 1;
+        r["port"] = srv.port;
+        r["max_cars"] = battle_layout::kMaxCars;
+        r["vblank"] = st["vblank"];
+        r["paused"] = st["paused"].get<bool>() ? 1 : 0;
+        r["cars"] = st["car_count"];
+        r["state"] = std::move(st);
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "state") {
+        Json r = make_base_reply(req, true);
+        Json st = build_state_json(ops);
+        r["vblank"] = st["vblank"];
+        r["race_tick"] = st["race_tick"];
+        r["paused"] = st["paused"].get<bool>() ? 1 : 0;
+        if (!st["player_car"].is_null()) {
+            Json car0 = st["player_car"];
+            car0["slot"] = 0;
+            r["cars"] = Json::array({std::move(car0)});
+        } else {
+            r["cars"] = Json::array();
+        }
+        r["state"] = std::move(st);
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "sim") {
+        std::string op = req.value("op", "");
+        int step_frames = -1;
+        if (op.empty()) {
+            if (req.contains("step") && req["step"].is_number_integer()) {
+                op = "step";
+                step_frames = req["step"].get<int>();
+            } else if (req.contains("pause")) {
+                op = read_boolish(req, "pause", false) ? "pause" : "resume";
+            }
+        } else if (op == "step") {
+            step_frames = req.contains("frames") ? req.value("frames", 1) : req.value("step", 1);
+        }
+        if (op == "pause") {
+            if (srv.step_pending) {
+                finish_req(srv.step_pending, make_err_reply(srv.step_pending->req, "Interrupted by pause"));
+                srv.step_pending.reset();
+                srv.step_remaining = 0;
+            }
+            do_pause_sim(ops);
+            Json r = make_base_reply(req, true);
+            r["paused"] = true;
+            r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+            r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (op == "resume" || op == "run") {
+            if (srv.step_pending) {
+                finish_req(srv.step_pending, make_err_reply(srv.step_pending->req, "Interrupted by resume"));
+                srv.step_pending.reset();
+                srv.step_remaining = 0;
+            }
+            do_resume_sim(ops);
+            Json r = make_base_reply(req, true);
+            r["paused"] = false;
+            r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+            r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (op == "step") {
+            const int frames = std::clamp(step_frames >= 0 ? step_frames : 1, 0, 240);
+            if (srv.step_pending) {
+                finish_req(srv.step_pending, make_err_reply(srv.step_pending->req, "Superseded by newer step request"));
+                srv.step_pending.reset();
+                srv.step_remaining = 0;
+            }
+            if (frames == 0) {
+                do_pause_sim(ops);
+                Json r = make_base_reply(req, true);
+                r["paused"] = true;
+                r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+                r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+                finish_req(pr, std::move(r));
+                return;
+            }
+            do_resume_sim(ops);
+            srv.pause_hold = true; // Re-pause automatically when step_remaining reaches 0
+            srv.step_remaining = frames;
+            srv.step_pending = pr;
+            return;
+        }
+        finish_req(pr, make_err_reply(req, "Unknown sim op (expected pause|resume|step)"));
+        return;
+    }
+
+    if (cmd == "map.load") {
+        if (!pr->prebuilt_map) {
+            finish_req(pr, make_err_reply(req, pr->prepare_error.empty() ? "Map prepare failed" : pr->prepare_error));
+            return;
+        }
+        std::string err;
+        const bool mounted = eod::vfs::mount_prebuilt(pr->prebuilt_map, eod::vfs::Layer::EphemeralPie, err);
+        if (!mounted) {
+            finish_req(pr, make_err_reply(req, err));
+            return;
+        }
+        Json r = make_base_reply(req, true);
+        r["sha256"] = pr->prebuilt_map->sha256;
+        r["title"] = pr->prebuilt_map->title;
+        r["vertices"] = pr->prebuilt_map->vertices.size();
+        r["triangles"] = pr->prebuilt_map->indices.size() / 3u;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "map.unload") {
+        eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
+        finish_req(pr, make_base_reply(req, true));
+        return;
+    }
+
+    if (cmd == "car.pose") {
+        const uint32_t slot = req.value("slot", 0u);
+        const uint32_t car = resolve_car(slot);
+        if (!car) {
+            finish_req(pr, make_err_reply(req, "No active car at requested slot"));
+            return;
+        }
+        float pose[12] = {};
+        for (int i = 0; i < 12; ++i) pose[i] = rf(car + kCarPose + static_cast<uint32_t>(i) * 4u);
+
+        bool teleported = false;
+        float new_pos[3] = {};
+        if (read_vec3(req, "pos", new_pos)) {
+            pose[9] = new_pos[0]; pose[10] = new_pos[1]; pose[11] = new_pos[2];
+            teleported = true;
+        }
+        if (req.contains("rot") && req["rot"].is_array() && req["rot"].size() == 9) {
+            bool rot_ok = true;
+            float rot[9] = {};
+            for (size_t i = 0; i < 9; ++i) {
+                if (!req["rot"][i].is_number() || !std::isfinite(req["rot"][i].get<float>())) rot_ok = false;
+                else rot[i] = req["rot"][i].get<float>();
+            }
+            if (rot_ok) {
+                std::memcpy(pose, rot, sizeof(rot));
+                teleported = true;
+            }
+        } else if (req.contains("yaw") && req["yaw"].is_number()) {
+            const float yaw = req["yaw"].get<float>();
+            if (std::isfinite(yaw)) {
+                make_yaw_rot(yaw, pose);
+                teleported = true;
+            }
+        } else if (req.value("upright", false)) {
+            const float fx = pose[6], fz = pose[8];
+            const float yaw = (std::hypot(fx, fz) > 1e-4f) ? std::atan2(fx, fz) : 0.0f;
+            make_yaw_rot(yaw, pose);
+        }
+
+        float vel[3] = {rf(car + kCarVel), rf(car + kCarVel + 4u), rf(car + kCarVel + 8u)};
+        float angvel[3] = {rf(car + kCarAngVel), rf(car + kCarAngVel + 4u), rf(car + kCarAngVel + 8u)};
+        if (req.value("zero_vel", teleported)) {
+            vel[0] = vel[1] = vel[2] = 0.0f;
+            angvel[0] = angvel[1] = angvel[2] = 0.0f;
+        }
+        read_vec3(req, "vel", vel);
+        read_vec3(req, "angvel", angvel);
+
+        apply_car_pose(slot, car, pose, vel, angvel, ops);
+        Json r = make_base_reply(req, true);
+        r["slot"] = slot;
+        r["pos"] = {pose[9], pose[10], pose[11]};
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "car.reset") {
+        const uint32_t slot = req.value("slot", 0u);
+        const std::string mode = req.value("mode", "auto");
+        const uint32_t car = resolve_car(slot);
+        if (!car) {
+            finish_req(pr, make_err_reply(req, "No active car at requested slot"));
+            return;
+        }
+
+        if (mode == "respawn" && g_ram && ee_r32(kAddrMode) == kModeBattle && ops.battle_respawn) {
+            const uint32_t master = ee_r32(kAddrBattleMaster);
+            if (valid_ram(master, battle_layout::kMasterSize) &&
+                ee_r32(master) == battle_layout::kMasterVtable &&
+                slot < ee_r32(master + battle_layout::kCount)) {
+                if (ops.battle_respawn(master, slot)) {
+                    clear_recovery_timers(slot);
+                    Json r = make_base_reply(req, true);
+                    r["slot"] = slot;
+                    r["method"] = "battle_respawn";
+                    r["pos"] = {rf(car + kCarPose + 36u), rf(car + kCarPose + 40u), rf(car + kCarPose + 44u)};
+                    finish_req(pr, std::move(r));
+                    return;
+                }
+            }
+        }
+
+        if (ops.repair_car) ops.repair_car(car);
+        else fallback_repair_car(car);
+        if (ops.reset_slot_hud) ops.reset_slot_hud(slot);
+        clear_recovery_timers(slot);
+
+        float pose[12] = {};
+        for (int i = 0; i < 12; ++i) pose[i] = rf(car + kCarPose + static_cast<uint32_t>(i) * 4u);
+        float px = pose[9], py = pose[10], pz = pose[11];
+        float fx = pose[6], fz = pose[8];
+        float yaw = (std::hypot(fx, fz) > 1e-4f) ? std::atan2(fx, fz) : 0.0f;
+
+        bool explicit_pos = false;
+        float req_pos[3] = {};
+        if (read_vec3(req, "pos", req_pos)) {
+            px = req_pos[0]; py = req_pos[1]; pz = req_pos[2];
+            explicit_pos = true;
+        } else if (mode == "spawn" || !std::isfinite(py) || py < -400.0f) {
+            if (const auto m = eod::vfs::active_map()) {
+                const auto &spawns = !m->grid_starts.empty() ? m->grid_starts : m->battle_respawns;
+                if (!spawns.empty()) {
+                    const auto &sp = spawns[slot % spawns.size()];
+                    px = sp.position[0]; py = sp.position[1] + 0.65f; pz = sp.position[2];
+                    yaw = sp.heading;
+                    explicit_pos = true;
+                }
+            }
+        }
+        if (req.contains("yaw") && req["yaw"].is_number() && std::isfinite(req["yaw"].get<float>())) {
+            yaw = req["yaw"].get<float>();
+        }
+
+        if (!explicit_pos) {
+            const float up_y = pose[4];
+            float ground_y = py;
+            bool has_ground = false;
+            if (const auto m = eod::vfs::active_map()) {
+                eod::physics::MapContact hit;
+                if (m->collision.ground({px, py + 25.0f, pz}, py - 100.0f, hit)) {
+                    ground_y = hit.point[1];
+                    has_ground = true;
+                }
+            }
+            if (!has_ground && ops.ground_snap_y) {
+                float gy = py;
+                if (ops.ground_snap_y(px, pz, gy)) {
+                    ground_y = gy;
+                    has_ground = true;
+                }
+            }
+            if (!std::isfinite(py)) py = has_ground ? ground_y + 0.75f : 1.0f;
+            else if (up_y < 0.6f) py = std::max(py + 0.65f, has_ground ? ground_y + 0.75f : py + 0.65f);
+            else if (has_ground && py < ground_y + 0.25f) py = ground_y + 0.65f;
+        }
+
+        make_yaw_rot(yaw, pose);
+        pose[9] = px; pose[10] = py; pose[11] = pz;
+        const float zero[3] = {0.0f, 0.0f, 0.0f};
+        apply_car_pose(slot, car, pose, zero, zero, ops);
+
+        Json r = make_base_reply(req, true);
+        r["slot"] = slot;
+        r["method"] = "repair_upright";
+        r["pos"] = {px, py, pz};
+        r["damage"] = rf(car + kCarDamage);
+        r["wrecked"] = (ee_r32(car + kCarWreck) != 0u);
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "cam") {
+        if (!g_ram) {
+            finish_req(pr, make_err_reply(req, "Guest RAM not initialized"));
+            return;
+        }
+        if (req.contains("view") && req["view"].is_number_integer()) {
+            const int view = req["view"].get<int>();
+            if (view >= 0 && view < 19) {
+                ee_w32(kAddrPlayer0View, static_cast<uint32_t>(view));
+                ee_w32(kAddrReqCamView, static_cast<uint32_t>(view));
+                if (ops.set_live_ctrl) {
+                    PieLiveControlUpdate u{};
+                    u.has_camera_view = true;
+                    u.camera_view = view;
+                    ops.set_live_ctrl(u);
+                }
+            }
+        }
+        float pos[3] = {rf(kAddrCamPos), rf(kAddrCamPos + 4u), rf(kAddrCamPos + 8u)};
+        const bool has_pos = read_vec3(req, "pos", pos);
+        if (has_pos) {
+            for (int i = 0; i < 3; ++i) wf(kAddrCamPos + static_cast<uint32_t>(i) * 4u, pos[i]);
+        }
+        float yaw = 0.0f, pitch = 0.0f;
+        const bool has_yaw = req.contains("yaw") && req["yaw"].is_number() && std::isfinite(req["yaw"].get<float>());
+        const bool has_pitch = req.contains("pitch") && req["pitch"].is_number() && std::isfinite(req["pitch"].get<float>());
+        if (has_yaw) yaw = req["yaw"].get<float>();
+        if (has_pitch) pitch = std::clamp(req["pitch"].get<float>(), -1.45f, 1.45f);
+        if (req.contains("rot") && req["rot"].is_array() && req["rot"].size() == 9) {
+            bool ok = true;
+            float rot[9] = {};
+            for (size_t i = 0; i < 9; ++i) {
+                if (!req["rot"][i].is_number() || !std::isfinite(req["rot"][i].get<float>())) ok = false;
+                else rot[i] = req["rot"][i].get<float>();
+            }
+            if (ok) {
+                for (uint32_t i = 0; i < 9u; ++i) wf(kAddrCamRot + i * 4u, rot[i]);
+            }
+        } else if (has_yaw || has_pitch) {
+            const float cy = std::cos(yaw), sy = std::sin(yaw);
+            const float cp = std::cos(pitch), sp = std::sin(pitch);
+            const float rot[9] = {
+                cy, 0.0f, -sy,
+                -sy * sp, cp, -cy * sp,
+                sy * cp, sp, cy * cp,
+            };
+            for (uint32_t i = 0; i < 9u; ++i) wf(kAddrCamRot + i * 4u, rot[i]);
+        }
+        if ((has_pos || has_yaw || has_pitch) && ops.set_free_cam_pose) {
+            ops.set_free_cam_pose(has_pos ? pos : nullptr, has_yaw ? &yaw : nullptr, has_pitch ? &pitch : nullptr);
+        }
+        Json r = make_base_reply(req, true);
+        r["pos"] = {rf(kAddrCamPos), rf(kAddrCamPos + 4u), rf(kAddrCamPos + 8u)};
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "freecam") {
+        const bool on = read_boolish(req, "on", true);
+        if (ops.set_live_ctrl) {
+            PieLiveControlUpdate u{};
+            u.has_free_cam = true;
+            u.free_cam = on;
+            ops.set_live_ctrl(u);
+        }
+        float pos[3] = {};
+        const bool has_pos = read_vec3(req, "pos", pos);
+        float yaw = 0.0f, pitch = 0.0f;
+        const bool has_yaw = req.contains("yaw") && req["yaw"].is_number() && std::isfinite(req["yaw"].get<float>());
+        const bool has_pitch = req.contains("pitch") && req["pitch"].is_number() && std::isfinite(req["pitch"].get<float>());
+        if (has_yaw) yaw = req["yaw"].get<float>();
+        if (has_pitch) pitch = std::clamp(req["pitch"].get<float>(), -1.45f, 1.45f);
+        if (ops.set_free_cam_pose && (has_pos || has_yaw || has_pitch)) {
+            ops.set_free_cam_pose(has_pos ? pos : nullptr, has_yaw ? &yaw : nullptr, has_pitch ? &pitch : nullptr);
+        }
+        Json r = make_base_reply(req, true);
+        r["free_cam"] = on;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "ctl") {
+        PieLiveControlUpdate u{};
+        if (req.contains("ai_autodrive")) {
+            u.has_ai_autodrive = true;
+            u.ai_autodrive = read_boolish(req, "ai_autodrive", false);
+        }
+        if (req.contains("free_cam")) {
+            u.has_free_cam = true;
+            u.free_cam = read_boolish(req, "free_cam", false);
+        }
+        if (req.contains("camera_view") && req["camera_view"].is_number_integer()) {
+            u.has_camera_view = true;
+            u.camera_view = req["camera_view"].get<int>();
+        }
+        if (req.contains("speed_boost") && req["speed_boost"].is_number()) {
+            u.has_speed_boost = true;
+            u.speed_boost = req["speed_boost"].get<float>();
+        }
+        if (req.contains("grip_boost") && req["grip_boost"].is_number()) {
+            u.has_grip_boost = true;
+            u.grip_boost = req["grip_boost"].get<float>();
+        } else if (req.contains("grip") && req["grip"].is_number()) {
+            u.has_grip_boost = true;
+            u.grip_boost = req["grip"].get<float>();
+        }
+        if (req.contains("ride_height_delta") && req["ride_height_delta"].is_number()) {
+            u.has_ride_height_delta = true;
+            u.ride_height_delta = req["ride_height_delta"].get<float>();
+        }
+        if (req.contains("arcade_mode") && req["arcade_mode"].is_number_integer()) {
+            u.has_arcade_mode = true;
+            u.arcade_mode = req["arcade_mode"].get<int>();
+        }
+        if (ops.set_live_ctrl) ops.set_live_ctrl(u);
+        Json r = make_base_reply(req, true);
+        if (ops.get_live_ctrl) {
+            const auto cur = ops.get_live_ctrl();
+            r["ai_autodrive"] = cur.ai_autodrive;
+            r["free_cam"] = cur.free_cam;
+            r["camera_view"] = cur.camera_view;
+            r["speed_boost"] = cur.speed_boost;
+            r["grip_boost"] = cur.grip_boost;
+            r["ride_height_delta"] = cur.ride_height_delta;
+            r["arcade_mode"] = cur.arcade_mode;
+        }
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "peek") {
+        const uint32_t addr = req.value("addr", 0u);
+        const uint32_t count = std::clamp(req.value("count", 1u), 1u, 256u);
+        const std::string kind = req.value("type", "u32");
+        if (!valid_ram(addr, count * 4u)) {
+            finish_req(pr, make_err_reply(req, "Address out of aligned EE RAM range"));
+            return;
+        }
+        Json vals = Json::array();
+        for (uint32_t i = 0; i < count; ++i) {
+            if (kind == "f32") vals.push_back(rf(addr + i * 4u));
+            else vals.push_back(ee_r32(addr + i * 4u));
+        }
+        Json r = make_base_reply(req, true);
+        r["addr"] = addr;
+        r["values"] = std::move(vals);
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "poke") {
+        const uint32_t addr = req.value("addr", 0u);
+        const std::string kind = req.value("type", "u32");
+        if (!req.contains("values") || !req["values"].is_array() || req["values"].empty() ||
+            req["values"].size() > 256u) {
+            finish_req(pr, make_err_reply(req, "Expected non-empty values array (max 256)"));
+            return;
+        }
+        const uint32_t count = static_cast<uint32_t>(req["values"].size());
+        // Protect low kernel/vectors [0, 0x100000); allow game data/heap/globals >= 0x100000.
+        if (addr < 0x00100000u || !valid_ram(addr, count * 4u)) {
+            finish_req(pr, make_err_reply(req, "Poke address must be 4-byte aligned in [0x00100000, EE_RAM_SIZE)"));
+            return;
+        }
+        for (uint32_t i = 0; i < count; ++i) {
+            if (!req["values"][i].is_number()) continue;
+            if (kind == "f32") wf(addr + i * 4u, req["values"][i].get<float>());
+            else ee_w32(addr + i * 4u, req["values"][i].get<uint32_t>());
+        }
+        Json r = make_base_reply(req, true);
+        r["addr"] = addr;
+        r["count"] = count;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    finish_req(pr, make_err_reply(req, "Unknown command: " + cmd));
+}
+
+bool send_all(Sock s, const void *buf, size_t len) {
+    const char *p = static_cast<const char *>(buf);
+    size_t sent = 0;
+    while (sent < len && !server().stop_flag.load()) {
+#ifdef _WIN32
+        const int n = send(s, p + sent, static_cast<int>(len - sent), 0);
+#else
+        const ssize_t n = send(s, p + sent, len - sent, 0);
+#endif
+        if (n > 0) {
+            sent += static_cast<size_t>(n);
+            continue;
+        }
+        if (n < 0 && sock_would_block()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
+        return false;
+    }
+    return sent == len;
+}
+
+bool recv_exact(Sock s, void *buf, size_t len) {
+    char *p = static_cast<char *>(buf);
+    size_t got = 0;
+    while (got < len && !server().stop_flag.load()) {
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(s, &rfds);
+        timeval tv{0, 25000};
+        const int rc = select(static_cast<int>(s) + 1, &rfds, nullptr, nullptr, &tv);
+        if (rc == 0) continue;
+        if (rc < 0) {
+            if (sock_would_block()) continue;
+            return false;
+        }
+#ifdef _WIN32
+        const int n = recv(s, p + got, static_cast<int>(len - got), 0);
+#else
+        const ssize_t n = recv(s, p + got, len - got, 0);
+#endif
+        if (n > 0) {
+            got += static_cast<size_t>(n);
+            continue;
+        }
+        if (n == 0) return false;
+        if (sock_would_block()) continue;
+        return false;
+    }
+    return got == len;
+}
+
+bool write_frame(Sock s, const Json &j) {
+    const std::string body = j.dump(-1, ' ', false, Json::error_handler_t::replace);
+    if (body.size() > kMaxFrameBytes) return false;
+    uint8_t hdr[4] = {
+        static_cast<uint8_t>(body.size() & 0xFFu),
+        static_cast<uint8_t>((body.size() >> 8) & 0xFFu),
+        static_cast<uint8_t>((body.size() >> 16) & 0xFFu),
+        static_cast<uint8_t>((body.size() >> 24) & 0xFFu),
+    };
+    return send_all(s, hdr, 4) && send_all(s, body.data(), body.size());
+}
+
+void serve_client(Sock client) {
+    int yes = 1;
+    setsockopt(client, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&yes), sizeof(yes));
+
+    auto &srv = server();
+    while (!srv.stop_flag.load()) {
+        // Also peek listen socket so a newer editor reconnect cleanly supersedes an abandoned client.
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(client, &rfds);
+        Sock maxfd = client;
+        const Sock ls = srv.listen_sock;
+        if (ls != kInvalidSock) {
+            FD_SET(ls, &rfds);
+            if (ls > maxfd) maxfd = ls;
+        }
+        timeval tv{0, 25000};
+        const int rc = select(static_cast<int>(maxfd) + 1, &rfds, nullptr, nullptr, &tv);
+        if (rc < 0) {
+            if (sock_would_block()) continue;
+            break;
+        }
+        if (rc == 0) continue;
+        if (!FD_ISSET(client, &rfds)) {
+            if (ls != kInvalidSock && FD_ISSET(ls, &rfds)) {
+                break; // Yield cleanly to incoming reconnect
+            }
+            continue;
+        }
+
+        uint8_t hdr[4] = {};
+        if (!recv_exact(client, hdr, 4)) break;
+        const uint32_t len = uint32_t(hdr[0]) | (uint32_t(hdr[1]) << 8) |
+                             (uint32_t(hdr[2]) << 16) | (uint32_t(hdr[3]) << 24);
+        if (len == 0 || len > kMaxFrameBytes) break;
+
+        std::string payload(len, '\0');
+        if (!recv_exact(client, payload.data(), len)) break;
+
+        Json req = Json::parse(payload, nullptr, false);
+        if (req.is_discarded() || !req.is_object()) {
+            write_frame(client, {{"ok", false}, {"error", "Invalid JSON payload"}});
+            continue;
+        }
+
+        auto pr = std::make_shared<PendingReq>();
+        pr->req = std::move(req);
+
+        // Heavy archive decode / BVH build runs OFF the EE thread.
+        const std::string req_cmd = get_cmd_name(pr->req);
+        if (req_cmd == "map.load") {
+            const std::string path = pr->req.value("path", "");
+            const std::string expect_sha = pr->req.value("expect_sha", "");
+            if (path.empty()) {
+                if (!write_frame(client, make_err_reply(pr->req, "Missing path for map.load"))) break;
+                continue;
+            }
+            std::string err;
+            pr->prebuilt_map = eod::vfs::prepare_map(fs::u8path(path), err, "");
+            if (!pr->prebuilt_map) {
+                if (!write_frame(client, make_err_reply(pr->req, err.empty() ? "Failed to prepare custom map" : err))) break;
+                continue;
+            }
+            if (!expect_sha.empty() && pr->prebuilt_map->sha256 != expect_sha) {
+                std::string sha_err;
+                const std::string arc_sha = eod::vfs::map_archive_sha256(fs::u8path(path), sha_err);
+                if (arc_sha != expect_sha) {
+                    pr->prebuilt_map.reset();
+                    if (!write_frame(client, make_err_reply(pr->req, "Archive SHA-256 mismatch"))) break;
+                    continue;
+                }
+            }
+        }
+
+        const bool fire_and_forget = pr->req.value("async", false);
+        int wait_ms = 3000;
+        if (req_cmd == "sim") {
+            const std::string op = pr->req.value("op", "");
+            if (op == "step" || pr->req.contains("step")) {
+                const int frames = std::clamp(
+                    pr->req.contains("step") ? pr->req.value("step", 1) : pr->req.value("frames", 1),
+                    0, 240);
+                wait_ms = std::max(3000, frames * 40 + 2000);
+            }
+        }
+
+        {
+            std::lock_guard<std::mutex> lk(srv.queue_mu);
+            srv.queue.push_back(pr);
+        }
+
+        if (fire_and_forget) {
+            Json ack = make_base_reply(pr->req, true);
+            ack["queued"] = true;
+            if (!write_frame(client, ack)) break;
+            continue;
+        }
+
+        std::unique_lock<std::mutex> ulk(pr->mu);
+        const bool ok = pr->cv.wait_for(ulk, std::chrono::milliseconds(wait_ms), [&] {
+            return pr->done || srv.stop_flag.load();
+        });
+        Json reply;
+        if (ok && pr->done) {
+            reply = std::move(pr->reply);
+        } else {
+            reply = make_base_reply(pr->req, false);
+            reply["error"] = srv.stop_flag.load() ? "Live Link shutting down" : "EE thread timeout";
+        }
+        ulk.unlock();
+
+        if (!write_frame(client, reply)) break;
+    }
+    close_sock(client);
+}
+
+void accept_loop() {
+    auto &srv = server();
+    while (!srv.stop_flag.load()) {
+        const Sock ls = srv.listen_sock;
+        if (ls == kInvalidSock) break;
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(ls, &rfds);
+        timeval tv{0, 25000};
+        const int rc = select(static_cast<int>(ls) + 1, &rfds, nullptr, nullptr, &tv);
+        if (rc <= 0) continue;
+        sockaddr_in peer{};
+        socklen_t peer_len = sizeof(peer);
+        Sock client = accept(ls, reinterpret_cast<sockaddr *>(&peer), &peer_len);
+        if (client == kInvalidSock) continue;
+        serve_client(client);
+    }
+}
+
+void init_sockets() {
+#ifdef _WIN32
+    static bool wsa_ok = [] {
+        WSADATA wsa{};
+        return WSAStartup(MAKEWORD(2, 2), &wsa) == 0;
+    }();
+    (void)wsa_ok;
+#endif
+}
+
+} // namespace
+
+// Overridden strongly by src/mutator_native_bridge.cpp when linked into full `eod`.
+extern "C" __attribute__((weak)) void eod_live_link_bind_guest() {}
+
+namespace eod::live_link {
+
+void set_guest_ops(const GuestOps &ops) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.ops = ops;
+}
+
+GuestOps guest_ops() {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    return srv.ops;
+}
+
+bool start_on_port(uint16_t port) {
+    stop();
+    init_sockets();
+    eod_live_link_bind_guest();
+
+    Sock ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (ls == kInvalidSock) return false;
+#ifndef _WIN32
+    int reuse = 1;
+    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char *>(&reuse), sizeof(reuse));
+#endif
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(port);
+
+    if (bind(ls, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 || listen(ls, 4) != 0) {
+        close_sock(ls);
+        return false;
+    }
+    sockaddr_in bound{};
+    socklen_t bound_len = sizeof(bound);
+    if (getsockname(ls, reinterpret_cast<sockaddr *>(&bound), &bound_len) != 0) {
+        close_sock(ls);
+        return false;
+    }
+
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.state_mu);
+    srv.listen_sock = ls;
+    srv.port = ntohs(bound.sin_port);
+    srv.stop_flag.store(false);
+    srv.running.store(true);
+    srv.worker = std::thread(accept_loop);
+    std::fprintf(stderr, "[live_link] listening on 127.0.0.1:%u\n", unsigned(srv.port));
+    return true;
+}
+
+void stop() {
+    auto &srv = server();
+    srv.stop_flag.store(true);
+    {
+        std::lock_guard<std::mutex> lk(srv.state_mu);
+        if (srv.listen_sock != kInvalidSock) {
+            close_sock(srv.listen_sock);
+            srv.listen_sock = kInvalidSock;
+        }
+    }
+    if (srv.worker.joinable()) srv.worker.join();
+    {
+        std::lock_guard<std::mutex> lk(srv.queue_mu);
+        while (!srv.queue.empty()) {
+            auto pr = std::move(srv.queue.front());
+            srv.queue.pop_front();
+            Json r = make_base_reply(pr->req, false);
+            r["error"] = "Live Link stopped";
+            finish_req(pr, std::move(r));
+        }
+    }
+    if (srv.step_pending) {
+        Json r = make_base_reply(srv.step_pending->req, false);
+        r["error"] = "Live Link stopped";
+        finish_req(srv.step_pending, std::move(r));
+        srv.step_pending.reset();
+    }
+    srv.step_remaining = 0;
+    srv.pause_hold = false;
+    srv.port = 0;
+    srv.running.store(false);
+}
+
+uint16_t bound_port() {
+    return server().port;
+}
+
+bool is_running() {
+    return server().running.load();
+}
+
+} // namespace eod::live_link
+
+extern "C" void live_link_init() {
+    auto &srv = server();
+    if (srv.running.load() || srv.init_attempted) return;
+    srv.init_attempted = true;
+    const char *env = std::getenv("EOD_LIVE_PORT");
+    if (!env || !*env) return;
+    const long val = std::strtol(env, nullptr, 10);
+    if (val <= 0 || val > 65535) return;
+    eod::live_link::start_on_port(static_cast<uint16_t>(val));
+}
+
+extern "C" void live_link_pump() {
+    auto &srv = server();
+    if (!srv.init_attempted) live_link_init();
+    if (!srv.running.load()) return;
+
+    eod::live_link::GuestOps ops;
+    {
+        std::lock_guard<std::mutex> lk(srv.ops_mu);
+        ops = srv.ops;
+    }
+
+    // Complete any N-frame single-step window that just finished its Nth simulation tick.
+    if (srv.step_remaining > 0) {
+        --srv.step_remaining;
+        if (srv.step_remaining == 0) {
+            do_pause_sim(ops);
+            if (srv.step_pending) {
+                auto done_req = std::move(srv.step_pending);
+                Json r = make_base_reply(done_req->req, true);
+                r["paused"] = true;
+                r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+                r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+                finish_req(done_req, std::move(r));
+            }
+        }
+    } else if (srv.pause_hold && g_ram) {
+        if (ee_r32(kAddrPauseState) == 0u) {
+            ee_w32(kAddrPauseState, 1u);
+            ee_w32(kAddrPauseRequest, 0u);
+        }
+    }
+
+    std::deque<std::shared_ptr<PendingReq>> local;
+    {
+        std::lock_guard<std::mutex> lk(srv.queue_mu);
+        local.swap(srv.queue);
+    }
+    while (!local.empty()) {
+        auto pr = std::move(local.front());
+        local.pop_front();
+        execute_on_ee(pr);
+    }
+}
+
+extern "C" void live_link_shutdown() {
+    eod::live_link::stop();
+}
