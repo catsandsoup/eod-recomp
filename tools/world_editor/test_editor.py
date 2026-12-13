@@ -20,6 +20,7 @@ Verifies:
 
 from __future__ import annotations
 
+import os
 import hashlib
 import json
 import random
@@ -222,21 +223,20 @@ class TestPieLaunchSpec(unittest.TestCase):
                 self.assertEqual(pie_host.resolve_eod_exe("."), binary.resolve())
 
     def test_renderer_options_select_native_looks(self) -> None:
-        with patch.dict("os.environ", {"EOD_NATIVE_ONLY": "1", "EOD_NATIVE": "0", "EOD_PLUME": "0", "EOD_LOOK": "modern"}, clear=True):
+        with patch.dict("os.environ", {"EOD_NATIVE_ONLY": "1", "EOD_NATIVE": "0", "EOD_PLUME": "0", "EOD_LOOK": "modern",
+                                     **{k: os.environ[k] for k in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA") if k in os.environ}},
+                        clear=True):
             classic = pie_host.build_pie_launch_spec(".", "test", "Afton", renderer_mode="ps2")
             plume = pie_host.build_pie_launch_spec(".", "test", "Afton", renderer_mode="plume")
 
-        self.assertNotIn("EOD_NATIVE", classic["env"])
-        self.assertEqual(classic["env"]["EOD_PLUME"], "1")
-        self.assertEqual(classic["env"]["EOD_MODERN"], "0")
-        self.assertNotIn("EOD_NATIVE_ONLY", classic["env"])
-        self.assertEqual(classic["env"]["EOD_LOOK"], "classic")
+        # Both modes run the shipped game's Native Plume Classic path (game_caps.apply_base_game_render_env).
+        for spec in (classic, plume):
+            self.assertNotIn("EOD_NATIVE", spec["env"])
+            self.assertNotIn("EOD_MODERN", spec["env"])
+            self.assertNotIn("EOD_NATIVE_ONLY", spec["env"])
+            self.assertEqual(spec["env"]["EOD_PLUME"], "1")
+            self.assertEqual(spec["env"]["EOD_LOOK"], "classic")
         self.assertNotIn("--require-plume", classic["args"])
-        self.assertEqual(plume["env"]["EOD_NATIVE"], "1")
-        self.assertEqual(plume["env"]["EOD_LOOK"], "modern")
-        self.assertEqual(plume["env"]["EOD_MODERN"], "0")
-        self.assertEqual(plume["env"]["EOD_PLUME"], "1")
-        self.assertNotIn("EOD_NATIVE_ONLY", plume["env"])
         self.assertEqual(plume["args"][-3:], ["--renderer", "vulkan", "--require-plume"])
 
     def test_pie_scale_matches_ini_and_process_environment(self) -> None:
@@ -728,12 +728,11 @@ class TestEodWorldEditor(unittest.TestCase):
         spec_ps2 = build_pie_launch_spec(self.game_dir, self.game_dir / "mods" / "Test", "Afton", mode="free_roam", ai_count=0, renderer_mode="ps2")
         spec_plume = build_pie_launch_spec(self.game_dir, self.game_dir / "mods" / "Test", "Afton", mode="event", event_name="No-Rules Race", car_name="Bus", renderer_mode="plume")
         self.assertNotIn("EOD_NATIVE", spec_ps2["env"])
-        self.assertEqual(spec_ps2["env"]["EOD_MODERN"], "0")
+        self.assertNotIn("EOD_MODERN", spec_ps2["env"])
         self.assertIn("event=Battle", spec_ps2["direct_start"])
         self.assertIn("ai=0", spec_ps2["direct_start"])
-        self.assertEqual(spec_plume["env"]["EOD_MODERN"], "0")
-        self.assertEqual(spec_plume["env"]["EOD_NATIVE"], "1")
-        self.assertEqual(spec_plume["env"]["EOD_LOOK"], "modern")
+        self.assertNotIn("EOD_MODERN", spec_plume["env"])
+        self.assertEqual(spec_plume["env"]["EOD_LOOK"], "classic")  # PIE = base game Native Plume Classic
         self.assertIn("event=No-Rules Race", spec_plume["direct_start"])
         self.assertIn("car=Bus", spec_plume["direct_start"])
 

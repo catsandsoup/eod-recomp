@@ -141,7 +141,6 @@ extern "C" void f_0020FD48(void) {
     ai_slots = 0;
     battle_description = description;
     battle_driver_reset();
-    if (getenv("EOD_SETUP_TRACE")) fprintf(stderr, "[setup] 20FD48 desc %08X live_n=%u top=%08X\n", description, g_setup_live_n, g_setup_live_n ? g_setup_live[g_setup_live_n-1] : 0);
     eod_battle_0020FD48();
     if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
     const bool battle = ee_r32(description + battle_layout::setup_off(0x9A4)) == kBattle;
@@ -433,18 +432,7 @@ namespace { uint32_t pending_mix = 0; }
 
 extern "C" void f_0012AEF0(void) {
     const uint32_t contest = arg_u32(1);
-    const uint32_t tmp_out = arg_u32(0), tmp_in = arg_u32(2);
     f_0012AEF0_orig();
-    {   // TMPDBG
-        const uint32_t D = battle_layout::kDavmapShift;
-        for (uint32_t st : {tmp_in, tmp_out}) {
-            std::fprintf(stderr, "[davout] %08x n=%d m=%d d:", st, (int)ee_r32(st), (int)ee_r32(st + 0x7C + D));
-            for (uint32_t i = 0; i < 12; ++i) std::fprintf(stderr, " %x", ee_r32(st + 4 + 4 * i));
-            std::fprintf(stderr, " c:");
-            for (uint32_t i = 0; i < 12; ++i) std::fprintf(stderr, " %x", ee_r32(st + 0x80 + D + 4 * i));
-            std::fprintf(stderr, "\n");
-        }
-    }
     mix_seed ^= ee_r32(0x003CDACC) ^ (contest * 0x9E3779B9u);
     // The description for this roster is resolved next (0x112D48 -> 0x111E10 ->
     // 0x1116E0); any other roster build cancels a pending mix.

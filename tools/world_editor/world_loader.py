@@ -961,7 +961,7 @@ class CustomRaceConfig:
         cfg.event_name = str(d.get("event_name", cfg.event_name))
         cfg.event_type = str(d.get("event_type", cfg.event_type))
         cfg.laps = int(d.get("laps", cfg.laps))
-        cfg.ai_count = int(d.get("ai_count", cfg.ai_count))
+        cfg.ai_count = max(0, min(127, int(d.get("ai_count", cfg.ai_count))))  # game_caps.MAX_AI
         cfg.player_car = str(d.get("player_car", cfg.player_car))
         cfg.ai_speed_scale = float(d.get("ai_speed_scale", cfg.ai_speed_scale))
         cfg.ilin_line = str(d.get("ilin_line", cfg.ilin_line))

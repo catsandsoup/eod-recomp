@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game_caps import CAMERA_VIEWS, MAX_DRAW_DIST, apply_base_game_render_env, clamp_ai
 from live_link import LiveLinkClient
 from theme import ACCENT_GREEN, BG_ROOT, BORDER, TEXT_PRIMARY, TEXT_SECONDARY, svg_icon
 
@@ -469,7 +470,7 @@ def _render_pie_ini(pie_memcard_dir: Path, render_scale: int) -> str:
         "FrameSkip=0\n"
         "AspectRatio=display\n"
         f"RenderScale={render_scale}\n"
-        "DrawDistance=2\n\n"
+        f"DrawDistance={MAX_DRAW_DIST}\n\n"
         "[System]\n"
         f"MemoryCard={pie_memcard_dir}\n"
         "FastBoot=1\n"
@@ -550,11 +551,11 @@ def build_pie_launch_spec(
             direct = f"mode=action;track={trk_up};event={canon_ev};car={clean_car};paint=0;humans=1;ai={roam_ai}"
             label = f"Free Roam ({canon_ev}, Solo) — {trk_up} ({clean_car}) [{rtag}]"
         else:
-            roam_ai = max(0, min(12, int(ai_count))) if ai_count is not None else 0
+            roam_ai = clamp_ai(ai_count, 0)
             direct = f"mode=action;track={trk_up};event=Battle;car={clean_car};paint=0;humans=1;ai={roam_ai}"
             label = f"Free Roam (Battle, {roam_ai} AI) — {trk_up} ({clean_car}) [{rtag}]"
     else:
-        ev_ai = max(0, min(12, int(ai_count))) if ai_count is not None else 8
+        ev_ai = clamp_ai(ai_count, 8)
         parts = [
             "mode=action",
             f"track={trk_up}",
@@ -595,8 +596,8 @@ def build_pie_launch_spec(
     env["EOD_FREE_CAM"] = "1" if free_cam else "0"
     chosen_live_port = int(live_port) if live_port is not None else pick_free_live_port()
     env["EOD_LIVE_PORT"] = str(chosen_live_port)
-    env.pop("EOD_NATIVE_ONLY", None)
-    env["EOD_MODERN"] = "0"
+    # Base-game render path (GS/VU1/VIF1 silenced, Native Plume Classic) in both editor modes.
+    apply_base_game_render_env(env)
     args = [str(exe), "--windowed", "--data", str(gdir), "--config", str(pie_ini)]
     if map_path is not None:
         env["EOD_EDITOR_MAP_TEST"] = "1"
@@ -604,15 +605,9 @@ def build_pie_launch_spec(
         args.extend(["--map", str(map_path)])
     if sync_all_events:
         env["EOD_OPT_TERRAIN_MASK"] = "0xFFFF"
-    env["EOD_PLUME"] = "1"
     if rmode == "plume":
-        env["EOD_NATIVE"] = "1"
-        env["EOD_LOOK"] = "modern"
+        # "Plume HQ" only changes the editor viewport; PIE requires Plume but keeps the Classic look.
         args.extend(["--renderer", "vulkan", "--require-plume"])
-    else:
-        # Plume builds default to native Classic. Other builds retain their compiled renderer.
-        env.pop("EOD_NATIVE", None)
-        env["EOD_LOOK"] = "classic"
 
     return {
         "exe": str(exe),
@@ -868,6 +863,13 @@ class PieHostWidget(QWidget):
             self.cmb_live_speed.addItem(lbl, spd)
         self.cmb_live_speed.currentIndexChanged.connect(self._on_speed_changed)
 
+        self.cmb_camera_view = QComboBox()
+        self.cmb_camera_view.setToolTip("Race camera view (same views as the in-game view button)")
+        self.cmb_camera_view.addItem("Game Camera", -1)
+        for view, name in CAMERA_VIEWS:
+            self.cmb_camera_view.addItem(name, view)
+        self.cmb_camera_view.currentIndexChanged.connect(self._on_camera_view_changed)
+
         self.cmb_aspect_ratio = QComboBox()
         self.cmb_aspect_ratio.setToolTip("Game View preview aspect ratio")
         for ar in ("Free Aspect", "16:9", "16:10", "21:9", "32:9", "4:3"):
@@ -890,7 +892,7 @@ class PieHostWidget(QWidget):
         state_row.addWidget(self.lbl_detail, 1)
         for button in (self.btn_stop, self.btn_restart, self.btn_reset_car,
                        self.btn_live_pause, self.btn_live_step, self.cmb_live_speed, self.cmb_aspect_ratio,
-                       self.btn_free_cam, self.btn_ai_drive, self.cmb_arcade,
+                       self.cmb_camera_view, self.btn_free_cam, self.btn_ai_drive, self.cmb_arcade,
                        self.btn_focus_game, self.btn_popout):
             controls.addWidget(button)
         if sys.platform != "win32":
@@ -1069,6 +1071,17 @@ class PieHostWidget(QWidget):
     def _on_ai_drive_toggled(self, checked: bool) -> None:
         self.write_live_control(ai_autodrive=1 if checked else 0)
         self.pieStatusChanged.emit(f"PIE AI Auto-Drive (ILIN): {'ON' if checked else 'OFF'}")
+        self.focus_embedded_game()
+
+    def _on_camera_view_changed(self, _index: int) -> None:
+        view = int(self.cmb_camera_view.currentData())
+        self.write_live_control(camera_view=view)
+        if view >= 0 and self._live_client is not None:
+            try:
+                self._live_client.set_cam(view)
+            except Exception as exc:
+                self.pieLogLine.emit(f"[LiveLink] cam({view}) failed: {exc}")
+        self.pieStatusChanged.emit(f"PIE Camera: {self.cmb_camera_view.currentText()}")
         self.focus_embedded_game()
 
     def _on_arcade_changed(self, _index: int) -> None:

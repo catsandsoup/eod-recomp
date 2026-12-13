@@ -107,7 +107,22 @@ constexpr uint32_t kContestRankB = 0x000A2800;
 // Contest object per participant (native 0x004850F0, 20 ptrs + count at +0x50; 0x1B4630/0x1B47E8/0x1BB968/
 // 0x1BBED0). Count moves to +kMaxCars*4.
 constexpr uint32_t kContestObjs = 0x000A2C00;
-constexpr uint32_t kGuestEnd = 0x000A3000;
+// Race record manager (native 0x00483F30: WD event block copy 0x44, 20 records of 0x78 at +0x44 filled from the
+// WD by 0x1B0018, count at +0x9A4). Relocated with kMaxCars records; count follows them. 0x4848D8 stays native.
+constexpr uint32_t kRaceRecords = 0x000A3000;
+constexpr uint32_t kRaceRecordCount = 0x44 + kMaxCars * 0x78;
+// Heap CarLapTable (native 20 ptrs + capacity at +0x50) and RaceResults (20 x 0x1C) capacity; 0x1B1900 frees
+// five at a time, so a multiple of 5.
+constexpr uint32_t kLapTableSlots = (kMaxCars + 4) / 5 * 5;
+// Live car object list (native 0x003CE4F8, 20 ptrs; count stays at native 0x003CE548). Appended by 0x185390,
+// walked by 0x187BE8.
+constexpr uint32_t kCarObjList = 0x000A7000;
+// Race record standings order int[20] (native 0x004848E0) and per-car float[20][2] (native 0x00483E90).
+constexpr uint32_t kRaceStandings = 0x000A7400;
+constexpr uint32_t kRacePairs = 0x000A7800;
+// Awards eve_info event records hold 20 entries / finish slots (0x200B10, 0x200C68, 0x201BB8): capped there.
+constexpr uint32_t kAwardsEntries = 20;
+constexpr uint32_t kGuestEnd = 0x000A8000;
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at
@@ -123,6 +138,9 @@ static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriv
               kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kAiCarInfoTable &&
               kAiCarInfoTable + kAiCarInfoSlots * 4 <= kContestOrder && kContestOrder + kContestSlots * 4 <= kContestRankA &&
               kContestRankA + kContestSlots * 4 <= kContestRankB && kContestRankB + kContestSlots * 4 <= kContestObjs &&
-              kContestObjs + (kMaxCars + 1) * 4 <= kGuestEnd);
+              kContestObjs + (kMaxCars + 1) * 4 <= kRaceRecords &&
+              kRaceRecords + kRaceRecordCount + 4 <= kCarObjList &&
+              kCarObjList + kMaxCars * 4 <= kRaceStandings &&
+              kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kGuestEnd);
 static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout

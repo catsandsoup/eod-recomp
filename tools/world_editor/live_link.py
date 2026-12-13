@@ -271,8 +271,13 @@ class LiveLinkClient:
             }
         )
 
-    def reset_car(self, slot: int) -> dict[str, Any]:
-        return self.request({"t": "car.reset", "slot": int(slot)})
+    def reset_car(self, slot: int, mode: str = "auto") -> dict[str, Any]:
+        """mode: auto | respawn (Battle respawn record) | spawn (map grid start), src/live_link.cpp car.reset."""
+        return self.request({"t": "car.reset", "slot": int(slot), "mode": str(mode)})
+
+    def unload_map(self) -> dict[str, Any]:
+        """Unmount the hot-loaded PIE map layer (src/live_link.cpp map.unload)."""
+        return self.request({"t": "map.unload"})
 
     def set_cam(self, view: int) -> dict[str, Any]:
         return self.request({"t": "cam", "view": int(view)})

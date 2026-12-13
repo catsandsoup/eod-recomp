@@ -53,8 +53,50 @@ CRC_TABLE = [
 STREAM_ALIGN = 0x800  # sector size: streamed (extractable) entries start on one
 
 
+def _native_crc():
+    """nk_crc32 from eod_native_kit (tools/native_kit/0tsr.cpp eod_crc32, same algorithm), or None."""
+    # Same search as tools/world_editor/native_kit.py find_library/_get_lib (not imported: it imports
+    # world_loader, which imports this module).
+    import ctypes
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)
+    if os.name == "nt":
+        name = "eod_native_kit.dll"
+    else:
+        name = "libeod_native_kit.dylib" if os.uname().sysname == "Darwin" else "libeod_native_kit.so"
+    paths = [os.environ.get("EOD_NATIVE_KIT_DLL", "").strip(),
+             os.path.join(root, "build", "tools", "native_kit", name), os.path.join(root, "build", name),
+             os.path.join(here, "world_editor", name), os.path.join(here, name)]
+    for p in paths:
+        if not p or not os.path.isfile(p):
+            continue
+        if os.name == "nt":
+            for d in [os.path.dirname(p), *os.environ.get("PATH", "").split(os.pathsep)]:
+                if d and os.path.isdir(d):
+                    try:
+                        _DLL_DIRS.append(os.add_dll_directory(d))  # handle must stay alive
+                    except OSError:
+                        pass
+        try:
+            lib = ctypes.CDLL(p)
+            # bytes passed directly: no copy (native_kit.crc32 copies into a ctypes buffer)
+            return ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint64)(("nk_crc32", lib))
+        except (OSError, AttributeError):
+            continue
+    return None
+
+
+_DLL_DIRS: list = []
+
+
+_NK_CRC = None if os.environ.get("EOD_PY_CRC") == "1" else _native_crc()
+
+
 def eod_crc(data: bytes) -> int:
     """Computes the game's exact CRC32 value (SLUS_209.10 f_00135FC8)."""
+    if _NK_CRC is not None:
+        b = data if isinstance(data, bytes) else bytes(data)
+        return int(_NK_CRC(b, len(b)))
     if len(data) < 4:
         # f_00135FC8 at L_00136018 loads MEM_LW(0x3F2798) == CRC_TABLE[0x80] (0x690CE0EE);
         # for 0-byte members (e.g. roadrace.ili), ~0x690CE0EE == 0x96F31F11!

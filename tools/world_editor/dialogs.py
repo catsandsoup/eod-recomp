@@ -39,6 +39,7 @@ from car_studio_graphs import CarTelemetryGraphsPanel
 from car_studio_handling import CarHandlingSheet
 from car_studio_showroom import CarShowroomPanel
 from nascar_import_panel import NascarImportPanel
+from game_caps import MAX_AI, MAX_CARS, clamp_ai
 from pie_host import ARCADE_MODES
 from theme import TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, enable_windows_dark_titlebar, svg_icon
 from thumbnails import THUMB_H, THUMB_W, ThumbnailCache
@@ -279,8 +280,9 @@ class CustomRaceDialog(QDialog):
         form.addRow("Laps:", self.spn_laps)
 
         self.spn_ai = QSpinBox()
-        self.spn_ai.setRange(0, 12)
-        self.spn_ai.setValue(cfg.ai_count)
+        self.spn_ai.setRange(0, MAX_AI)
+        self.spn_ai.setValue(clamp_ai(cfg.ai_count))
+        self.spn_ai.setToolTip(f"AI opponents: up to {MAX_AI} ({MAX_CARS} cars with you) in every event type.")
         form.addRow("AI Opponents:", self.spn_ai)
 
         self.spn_speed = QDoubleSpinBox()

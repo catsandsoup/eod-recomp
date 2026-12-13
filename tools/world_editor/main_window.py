@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 import blank_track
 import native_kit
 from creator_props import ensure_creator_prop
+from game_caps import MAX_AI, MAX_CARS, clamp_ai
 from dialogs import CustomRaceDialog, PackageModDialog, ReplaceModelDialog, VehicleTunerDialog
 from eodmap import export_eodmap, snapshot_for_export, spawn_data
 from explorer_panel import ExplorerPanel
@@ -822,10 +823,13 @@ class EodWorldEditorWindow(QMainWindow):
         settings.addWidget(self.cmb_pie_car)
 
         self.spn_pie_ai = QSpinBox()
-        self.spn_pie_ai.setRange(0, 12)
+        self.spn_pie_ai.setRange(0, MAX_AI)
         self.spn_pie_ai.setValue(0)
         self.spn_pie_ai.setPrefix("AI: ")
-        self.spn_pie_ai.setToolTip("AI opponent count (0 = solo open-track Free Roam)")
+        self.spn_pie_ai.setToolTip(
+            f"AI opponent count, 0..{MAX_AI} ({MAX_CARS} cars with you) in races, derbies and Battle.\n"
+            "0 = solo open-track Free Roam. Custom .eodmap tests run solo Battle (game rule)."
+        )
         self.spn_pie_ai.valueChanged.connect(self._on_pie_picker_changed)
         settings.addWidget(self.spn_pie_ai)
 
@@ -841,8 +845,9 @@ class EodWorldEditorWindow(QMainWindow):
         self.cmb_renderer_mode.addItem("Plume HQ", "plume")
         self.cmb_renderer_mode.setToolTip(
             "Renderer Quality for Viewport & Play-In-Editor (PIE):\n"
-            "• Classic uses the lightweight editor preview and original shading in PIE.\n"
-            "• Plume HQ: Enhanced shading preview and native Plume Modern in PIE (Vulkan required)"
+            "• Classic: lightweight editor preview.\n"
+            "• Plume HQ: enhanced editor preview; PIE requires the Plume Vulkan build.\n"
+            "PIE always runs the game's own Native Plume Classic path (GS/VU work silenced)."
         )
         self.cmb_renderer_mode.setCurrentIndex(self.cmb_renderer_mode.findData(self.viewport.render_mode))
         self.cmb_renderer_mode.currentIndexChanged.connect(self._on_renderer_mode_changed)
@@ -2634,7 +2639,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.cmb_pie_car.blockSignals(False)
 
         self.spn_pie_ai.blockSignals(True)
-        self.spn_pie_ai.setValue(max(0, min(12, int(self.world.custom_race.ai_count))))
+        self.spn_pie_ai.setValue(clamp_ai(self.world.custom_race.ai_count))
         self.spn_pie_ai.blockSignals(False)
 
         if hasattr(self, "act_sync_events"):

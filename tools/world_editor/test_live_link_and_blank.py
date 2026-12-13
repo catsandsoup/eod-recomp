@@ -214,6 +214,8 @@ class TestLiveLinkClient(unittest.TestCase):
             r_reset = client.reset_car(3)
             self.assertEqual(r_reset["echo"]["t"], "car.reset")
             self.assertEqual(r_reset["echo"]["slot"], 3)
+            self.assertEqual(r_reset["echo"]["mode"], "auto")
+            self.assertEqual(client.unload_map()["echo"]["t"], "map.unload")
 
             r_cam = client.set_cam(5)
             self.assertEqual(r_cam["echo"]["t"], "cam")
@@ -489,6 +491,42 @@ class TestLiveLinkCppInterop(unittest.TestCase):
                 proc.stderr.close()
             rc = proc.wait(timeout=5)
             self.assertEqual(rc, 0, stderr_txt)
+
+
+class GameCapsTest(unittest.TestCase):
+    """Editor caps and PIE env must match the game (src/battle_layout.h, native_feed.cpp silencing)."""
+
+    def test_max_cars_matches_battle_layout(self) -> None:
+        import re
+        import game_caps
+        hdr = Path(_HERE).parents[1] / "src" / "battle_layout.h"
+        if not hdr.is_file():
+            self.skipTest("source tree not present")
+        text = hdr.read_text(encoding="utf-8")
+        m = re.search(r"constexpr uint32_t kSetupCapacity = (\d+)", text) or re.search(r"constexpr uint32_t kCapacity = (\d+)", text)
+        self.assertIsNotNone(m)
+        self.assertEqual(game_caps.MAX_CARS, int(m.group(1)))
+
+    def test_pie_env_keeps_gs_vu_silenced(self) -> None:
+        import os
+        from unittest import mock
+        import game_caps
+        from pie_host import build_pie_launch_spec
+        dirty = {k: "1" for k in game_caps.SILENCING_OVERRIDES}
+        dirty["EOD_LOG"] = "vu,gs"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, dirty), \
+                mock.patch("pie_host.resolve_eod_exe", return_value=Path(tmp) / "eod.exe"):
+            for rmode in ("ps2", "plume"):
+                spec = build_pie_launch_spec(tmp, tmp, "Anoka", mode="event", event_name="Race",
+                                             ai_count=500, renderer_mode=rmode)
+                env = spec["env"]
+                for k in game_caps.SILENCING_OVERRIDES:
+                    self.assertNotIn(k, env)
+                self.assertNotIn("EOD_LOG", env)
+                self.assertNotIn("EOD_NATIVE", env)
+                self.assertEqual(env["EOD_LOOK"], "classic")
+                self.assertIn(f"ai={game_caps.MAX_AI}", spec["direct_start"])
+                self.assertIn(f"DrawDistance={game_caps.MAX_DRAW_DIST}", spec["pie_ini_text"])
 
 
 if __name__ == "__main__":

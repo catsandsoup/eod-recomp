@@ -284,6 +284,10 @@ WORD_PATCHES[0x0012AB38] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"]
 WORD_PATCHES[0x0012AB5C] = (0x2408001E, 0x24080000 | BATTLE["kChassisCapacity"])
 # C inserted before an instruction: (code, extra local label targets). Native word checked like a patch.
 INJECT_BEFORE = {
+    # Awards eve_info records keep kAwardsEntries entries per event (battle_layout.h).
+    0x00200B8C: (0x18400027, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
+    0x00200CE0: (0x18400026, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
+    0x00201BB8: (0x3C02003D, "if (R[5].sw[0] > %d) R[5].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
     # DAVMap generic drivers (0x12AEF0): the retail roster holds fewer named drivers than a big grid needs
     # and the best-ranked search (0x12B530) fails forever once every one is used. Clear the used flags
     # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.
@@ -347,12 +351,37 @@ for _va in (0x1B5244, 0x1B7874, 0x1BAC64, 0x1BC2E8, 0x1BB720):
 for _va in (0x1B4698, 0x1B4744, 0x1B4AA8, 0x1BB974, 0x1BBED8):
     ABS_SITES[_va] = (None, BATTLE["kContestObjs"])
 WORD_PATCHES[0x001B4750] = (0x24060054, 0x24060000 | ((BATTLE["kMaxCars"] + 1) * 4))  # memset objs + count
+_RR = BATTLE["kRaceRecords"]
+for _va in (0x1AF400, 0x1AF44C, 0x1AF460, 0x1AF490, 0x1AF538, 0x1AF5DC, 0x1AF5E4, 0x1AF660, 0x1AF690, 0x1AF6A0,
+            0x1AF6B4, 0x1AF880, 0x1AF8C4, 0x1AF928, 0x1B00D4, 0x1B0194, 0x1B034C, 0x1B04BC, 0x1B052C, 0x1B0540,
+            0x1B05F8, 0x1B0688, 0x1B06C4, 0x1B06FC, 0x1B0774, 0x1B08C8, 0x1B15E8, 0x1B1668, 0x1B1688, 0x1B16D0,
+            0x1B16E4):
+    ABS_SITES[_va] = (None, _RR)
+for _va in (0x1AF678, 0x1AFBEC, 0x1B01E4, 0x1B0F3C, 0x1B1138, 0x1B171C):
+    ABS_SITES[_va] = (None, _RR + 0x44)
+ABS_SITES[0x1B0D0C] = (None, _RR + 0x28)
+for _va in (0x1AF648, 0x1B1730):
+    ABS_SITES[_va] = (None, _RR + BATTLE["kRaceRecordCount"])
+for _va in (0x18543C, 0x187C80, 0x187E70):
+    ABS_SITES[_va] = (None, BATTLE["kCarObjList"])
+for _va in (0x1B02DC, 0x1B06C8, 0x1B06EC, 0x1B078C, 0x1B1700):
+    ABS_SITES[_va] = (None, BATTLE["kRaceStandings"])
+for _va in (0x1B037C, 0x1B0394, 0x1B068C, 0x1B14F4, 0x1B150C):
+    ABS_SITES[_va] = (None, BATTLE["kRacePairs"])
+ABS_SITES[0x1B061C] = (None, BATTLE["kRacePairs"] + 4)
+WORD_PATCHES[0x001B4360] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))  # memset driver table (DRIVER_SITES)
+WORD_PATCHES[0x001B4720] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))
+_LT = BATTLE["kLapTableSlots"]
+WORD_PATCHES[0x001B003C] = (0x24040054, 0x24040000 | ((_LT + 1) * 4))  # CarLapTable alloc
+WORD_PATCHES[0x001B0084] = (0x24060050, 0x24060000 | (_LT * 4))        # CarLapTable clear
+WORD_PATCHES[0x001B0054] = (0x24110014, 0x24110000 | _LT)              # capacity / RaceResults count
+WORD_PATCHES[0x001B00B8] = (0x24040230, 0x24040000 | (_LT * 0x1C))     # RaceResults alloc
+WORD_PATCHES[0x001AFFD0] = (0x2C620014, 0x2C620000 | _LT)
+WORD_PATCHES[0x001B19A4] = (0x2E220014, 0x2E220000 | _LT)
 _CS = BATTLE["kContestSlots"]
 WORD_PATCHES[0x001B42E0] = (0x240B0013, 0x240B0000 | (_CS - 1))   # order init: last slot (ten per pass)
 WORD_PATCHES[0x001BB830] = (0x28C20014, 0x28C20000 | _CS)         # rank rebuild: five per pass
 WORD_PATCHES[0x001B43B0] = (0x24060050, 0x24060000 | (_CS * 4))   # memset rank A
-WORD_PATCHES[0x001B4360] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))  # memset driver table
-WORD_PATCHES[0x001B4720] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))
 _AIC_LAST = BATTLE["kAiCarInfoSlots"] - 1  # five-at-a-time walks count down from here
 WORD_PATCHES[0x00137EF4] = (0x24110013, 0x24110000 | _AIC_LAST)
 WORD_PATCHES[0x00137FD0] = (0x24130013, 0x24130000 | _AIC_LAST)
@@ -364,6 +393,35 @@ IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
                    0x001B469C: (0x8C430050, BATTLE["kMaxCars"] * 4), 0x001B46D0: (0x8E220050, BATTLE["kMaxCars"] * 4),
                    0x001B46E4: (0x8E220050, BATTLE["kMaxCars"] * 4), 0x001B4AB0: (0x8CA40050, BATTLE["kMaxCars"] * 4),
                    0x001B4AD8: (0xACA40050, BATTLE["kMaxCars"] * 4),
+                   0x001B0098: (0xAE110050, BATTLE["kLapTableSlots"] * 4), 0x001B057C: (0x8C430050, BATTLE["kLapTableSlots"] * 4),
+                   0x001B05B4: (0x8C620050, BATTLE["kLapTableSlots"] * 4), 0x001B0EDC: (0x8C430050, BATTLE["kLapTableSlots"] * 4),
+                   0x001B0F18: (0x8C620050, BATTLE["kLapTableSlots"] * 4), 0x001B1548: (0x8CC20050, BATTLE["kLapTableSlots"] * 4),
+                   0x001AF418: (0x8C6409A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF498: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF53C: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF5EC: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF664: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF6BC: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF888: (0x8CE309A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF8A4: (0x8CE409A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF8C8: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001AF930: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B019C: (0xAC8009A4, BATTLE["kRaceRecordCount"]),
+                   0x001B02E8: (0x8EA209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B02F4: (0xAEA209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B0350: (0x8C4209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B04E4: (0x8E0209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B04F0: (0x8E0209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B0554: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B05FC: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B0690: (0x8C4409A4, BATTLE["kRaceRecordCount"]),
+                   0x001B06CC: (0x8E0509A4, BATTLE["kRaceRecordCount"]),
+                   0x001B06D8: (0x8E0209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B070C: (0x8CA309A4, BATTLE["kRaceRecordCount"]),
+                   0x001B0778: (0x8C6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B07BC: (0x8E6209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B1670: (0x8C8209A4, BATTLE["kRaceRecordCount"]),
+                   0x001B16AC: (0x8CE209A4, BATTLE["kRaceRecordCount"]),
                    0x001B42A4: (0x244C004C, (BATTLE["kContestSlots"] - 1) * 4)}  # order init: end pointer  # driver flag store through sp + i*4
 for _va, _word in _BATTLE_SITES.items():
     WORD_PATCHES[_va] = (_word, (_word & 0xFFFF0000) | _BATTLE_OFFSET[_word & 0xFFFF])
@@ -431,7 +489,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

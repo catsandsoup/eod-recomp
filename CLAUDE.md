@@ -26,6 +26,8 @@ Do not invent priority orderings or "blocks X" gates. If priority is unclear, as
 - Kept docs: `docs/` modding docs served by `tools/eod_mcp/content.py` DOCS, `docs/img/` (README screenshots), and `dist/*.md` (read by `.github/workflows/release.yml` and `tools/publish_release.sh`).
 
 ## Working
+- Work autonomously; verify with builds, ctests and live runs rather than self-assessment. Split big work across parallel sessions/subagents with separate file ownership and one shared `build/`.
+- Static analysis before live runs: find every affected site in the code first, then launch once.
 - Before reading code, run `git status --short` and `git diff --stat`. Then read only the line ranges you need; no bulk reads of `gen/rec_*.c`.
 - Commit only when the owner asks.
 - A subagent runs at most ~45 min or ~200k tokens. Split the work, and after a limit resume delta-only.
