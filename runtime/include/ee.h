@@ -431,6 +431,7 @@ extern uint32_t *g_ee_census;
  * live WD's native tail [WD+0x98C, WD+0x9E0] moves up by the record-array growth. */
 /* DAVMap generic driver repeat (tools/recomp.py INJECT_BEFORE 0x12AEF0..0x12B68C; src/race_setup.cpp). */
 extern int32_t g_davmap_fallback, g_davmap_last;
+extern uint32_t g_r17e; /* TEMP */
 void eod_awards_fix_humans(uint32_t rec);  // src/race_setup.cpp
 #define EOD_SETUP_TAIL 0x98Cu
 #define EOD_SETUP_SPAN 0x54u   /* 0x9E0 - 0x98C, inclusive end */

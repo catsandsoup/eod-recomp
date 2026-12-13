@@ -43,7 +43,7 @@ constexpr uint32_t setup_off(uint32_t native) { return native >= kSetupTail ? na
 // m +0x7C, chassis ids +0x80, native room for 30 each (0x12AB38 panics above). Grown to kChassisCapacity: owner-frame
 // offsets at or above the struct's +0xF8 move up by kChassisGrowth as well (tools/recomp.py SETUP_OWNERS).
 constexpr uint32_t kChassisNative = 30;
-constexpr uint32_t kChassisCapacity = kSetupCapacity;
+constexpr uint32_t kChassisCapacity = kSetupCapacity + 16;  // every grid car plus the special requests (cops, targets)
 constexpr uint32_t kChassisArrayEnd = 0x80 + kChassisNative * 4;
 constexpr uint32_t kDavmapShift = (kChassisCapacity - kChassisNative) * 4;  // m and chassis[] move up by this
 constexpr uint32_t kChassisGrowth = (2 * kDavmapShift + 15) & ~15;
@@ -133,7 +133,13 @@ constexpr uint32_t kWheelTable = 0x000A8400;
 // 0x227E30 clears ten at a time).
 constexpr uint32_t kWeaponObjSlots = (kMaxCars + 9) / 10 * 10;
 constexpr uint32_t kWeaponObjs = 0x000A8C40;
-constexpr uint32_t kGuestEnd = 0x000A9000;
+// Streaming (IOP strm) request buffers (native 0x004B8240, two of 0x140: count +0, 16 requests of 0x10 at +0x40;
+// 0x33D350/0x33DB80 append and panic when full, 0x33D218 sends one per tick by RPC 3). Every car's engine/voice
+// streams can land in one tick, so a big grid needs far more than 16. runtime/iop/stream.cpp reads the RPC size.
+constexpr uint32_t kStreamReqCap = 1024;
+constexpr uint32_t kStreamReqStride = 0x40 + kStreamReqCap * 0x10;
+constexpr uint32_t kStreamReqs = 0x000A9000;
+constexpr uint32_t kGuestEnd = kStreamReqs + 2 * kStreamReqStride;
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at
@@ -154,7 +160,8 @@ static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriv
               kCarObjList + kMaxCars * 4 <= kRaceStandings &&
               kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kAiDriverState &&
               kAiDriverState + kMaxCars * 4 <= kDriverObjs && kDriverObjs + kMaxCars * 4 <= kWheelTable &&
-              kWheelTable + kWheelEntries * 4 <= kWeaponObjs && kWeaponObjs + kWeaponObjSlots * 4 <= kGuestEnd &&
+              kWheelTable + kWheelEntries * 4 <= kWeaponObjs && kWeaponObjs + kWeaponObjSlots * 4 <= kStreamReqs && kStreamReqStride < 0x8000 &&
+              kGuestEnd <= 0x000FE000 &&
               kMaxCars % 2 == 0);
 static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout

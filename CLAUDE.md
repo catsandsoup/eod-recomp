@@ -1,34 +1,62 @@
-# EOD recomp: agent rules
+# Eve of Destruction PC: agent rules
 Audience: LLM agents only. The owner does not read docs.
 
-## Goals (owner-set, 2026-12-12). Anything outside these needs the owner's OK.
-1. An ultra-performant PC port that runs on any Vulkan 1.3-class GPU.
-2. A modern, optimized UI that covers every game function: cheats, mods, online play, local multiplayer and career.
-3. Online play.
-
-Graphics upgrades (remaster/modern look) are postponed. The renderer stays Native Plume Classic.
-Do not invent priority orderings or "blocks X" gates. If priority is unclear, ask the owner.
+## North Star & Locked Rules (owner-set, 2026-12-13)
+Every design must move toward this; flag conflicts before coding.
+- **Pure native PC game:** Read legacy console files solely as reference input to rebuild the game from the ground up as a native PC remake/remaster. Strip all PlayStation 2 code, limits, naming, throwbacks, and hardware references from rebuilt source, UI, configs, file names, and shipped builds. Move rebuilt subsystems into clean PC game modules and delete dead PS2/recomp scaffolding so the GitHub repo reads as a clean PC game codebase.
+- **PC hardware abundance & rebuilt rendering:** The entire original game fits inside a small fraction of modern PC VRAM and RAM (baseline: 8 GB VRAM, 16 GB RAM). Load and keep the entire active track, every vehicle, prop, and texture resident in VRAM at full resolution and maximum detail for the whole race. Rebuild rendering and visibility from scratch for modern GPUs: draw the full world at max detail out to full far-clip with simple GPU frustum checks for off-screen objects (optional distance scaling solely for 10,000+ instanced mod foliage), and delete legacy cell culling, PVS splits, distance pop-in, aggressive LOD drop-offs, VRAM paging, and tiny geometry chunking.
+- **Total VU/GS elimination & Native Plume pipeline:** Run Native Plume Classic (`native_renderer=true`, `plume_modern=false`, `remaster_engine=false`; keep the `F9` remaster toggle disabled and graphics remaster postponed) on Windows and macOS (`EOD_PLUME=ON`) for retail assets; unlock Plume Vulkan 1.3 features (4K/8K textures, high-poly meshes, HDR skyboxes, terrain splat, decals, GPU foliage) for mod and editor content. Treat VU0, VU1, VIF, GIF, and GS simulation (`runtime/gs/`, DMA packet building, lifted `gen/rec_*.c` render/math loops) as temporary scaffolding to delete completely. Rebuild upstream functions straight into native C++ and Plume draw calls (target `<600` draws/f, `<35%` CPU busy via Tracy profiling) rather than adding band-aid caches, bypass hacks, or fast-paths inside legacy GS/VU (patch legacy GS/VU solely if the owner explicitly requests a short-term fix).
+- **Double-click executables & zero CLI friction:** Build every application as a self-contained Windows `.exe` (primary) or macOS `.app` (`eod.exe` for the game, `EOD_World_Editor.exe` for the editor). Expose every feature, mode, setting, and debug option directly in the graphical UI so the owner and testers launch and use everything by double-clicking the `.exe`—with zero `.bat`, `.command`, shell scripts, terminal commands, CLI flags, or standalone test `.exe`s.
+- **Single build updated in place:** Maintain one shared `build/` directory on the machine (zero extra `build_*`, `out_*`, or `temp_*` folders) and bake every feature directly into the main `eod.exe` on every pass. If a pass breaks `eod.exe`, fix `eod.exe` directly on the next pass. Keep optional rollback snapshots as self-contained `.exe` copies in one dedicated archive folder.
+- **C++ and Rust first:** Write engine code, rendering, physics, asset pipelines, and tooling in native C++ or Rust for maximum speed and low file count. Keep Python strictly where it is genuinely superior, packaged cleanly inside the standalone `.exe`. Consolidate code into sturdy, cohesive deep modules rather than sprawling micro-files.
+- **Decomp parity scope:** Verify rebuilt gameplay, physics, AI, and math logic with `EOD_DIFF=1` (`runtime/core/diff_harness.cpp`) before lifting limits (32–128 cars, unbounded maps). Replace legacy DMA/VIF/GIF/GS packet submission directly with native Plume meshes, materials, and draw calls.
+- **Unified Play Hub & Catalog Parity:** Boot into Unified Play Hub by default as the sole settings source of truth (remove `eodsetup.exe`). Expose 100% of original cars, maps, and eligible modes per track (including Detention, Wrangling, Red Rover) plus AI Difficulty across Solo, 2–4P Split-Screen, Online, and Dare Mode (enforced by ctest). Use plain-English UI labels (replacing jargon like "chassis" or "strip"), keep Cheats in a dedicated tab separate from Mods, default Menu Music to `0%` with independent audio sliders, and render exclusively implemented, verified controls.
+- **Complete legacy menu elimination:** Users must never reach or see any legacy retail menu (main, settings, race/car/track select, post-race, pause, career, split-screen) from any flow. Before replacing any legacy menu, map its entire state graph: every entry point, exit transition, call chain, side-effect (race start, car/map selection, teleports, saves, unlocks), and memory/display cap. Reimplement those actions natively in the Unified UI and remove the legacy menu execution path completely—never silence, hide, or puppet a legacy menu in the background. Every game transition (finishing a race, quitting mid-match, starting/exiting Career, changing settings) must route straight back into the Unified UI.
+- **Online & modes:** Support 32–128 car grids, Battle Royale (shrinking circle, survival AI, 0 HP elimination), text and voice chat, synced ground debris, Custom Games, Online Career, and bundled NASCAR + Phantom plus hosted mod packs.
+- **Scope & naming:** Ask the owner before expanding beyond these goals or choosing open priorities. Name features in plain English, skipping invented priority orderings, "blocks X" gates, or phase/release codes (`R0.2`, `Phase 4C`, `M3`).
+- **World Editor:** Follow `tools/world_editor/CLAUDE.md` when working on editor files.
+- **PC display & frame pacing:** Maintain native OS resolution detection with live restart-free switching, zero letterboxing or black bars on any widescreen aspect ratio, live FOV scaling with zero HUD/minimap shift, true uncapped VSync-Off frame rates (`120–240+ FPS`), and deterministic frame pacing with zero VBlank debt-burn or sub-rect flicker at `1080p–5K`.
+- **Hybrid mod distribution:** Stream small mods (`<20 MB`) directly over netplay/P2P on join and serve large 4K/8K packs via SHA-256 content-addressed HTTP mirrors; reference retail assets by archive+hash ID and bundle only custom assets.
+- **Default observability:** Keep persistent structured logging, automatic crash dumps (Windows `.dmp`/`.txt`, macOS crash reports), and the in-game Verbose Mode toggle active and working.
+- **UI resilience & hard recovery:** The Unified UI must remain responsive and capable of force-resetting the game state (exiting a race, aborting a stuck load, or returning to the hub) even if the underlying game loop glitches or stalls.
 
 ## Talking to the owner
-- Give TLDR answers in plain English. No jargon walls.
-- Ask before big or irreversible choices.
+- Give TLDR answers in plain English—skipping jargon walls, terminal instructions for the owner, and invented phase/milestone codes.
+- Ask before big, irreversible, or ambiguous choices; confirm ambiguity instead of guessing silently.
+- **AI-native estimates only:** Estimate task effort in LLM execution time (minutes, hours, or agent passes), never in human developer days or weeks.
+- **Mandatory Pre-Implementation Grill:** Before coding any non-trivial feature, menu, renderer change, editor tool, or online system, actively hunt for blind spots and grill the owner with direct, concrete questions in plain English. Surface trade-offs and edge cases instead of assuming the answer. Explicitly check and ask about:
+  1. **Cross-app parity:** Does this affect both `eod.exe` and `EOD_World_Editor.exe` (e.g., texture blending, shaders, physics, Play-in-Editor running the latest `eod.exe`)?
+  2. **Transitions & crash/freeze recovery:** What happens on race end, quit, disconnect, or if the underlying game engine hangs on a loading screen? Can the Unified UI always force-reset the game state cleanly?
+  3. **Depth of replacement:** Does this completely remove the legacy path, or could any edge case still drop the player into an old screen or legacy cap?
+  4. **Language & perf justification:** If proposing Python or a simpler shortcut, explicitly state why C++ or Rust isn't being used and ask the owner to sign off on the trade-off.
+  5. **Online & scale:** How does this behave with 32–128 players, host/client sync, and custom modded assets?
 
-## Testing
-- Test fullscreen with audio, not headless. Visual and audio checks happen in the real game window.
+## Testing & Cleanup
+- Verify features inside the real rebuilt `eod.exe` in `build/`. Test fullscreen with audio (`--fullscreen`), doing visual and audio checks in the real game window rather than headless (`>=60 FPS`, `>=0.98x` real-time, clean output at 1080p–5K, full-detail world rendering with zero pop-in or missing geometry). Label GUI/GPU/audio feel checks `"Awaiting Human Visual/Feel Sign-Off"`.
+- Verify UI and flow changes across every transition boundary (launch, match start, pause/quit mid-match, race finish, career start/exit, settings, split-screen, online) to confirm zero legacy menu fallthroughs or background legacy menu execution.
+- Run multi-map aggressive-AI soaks across `>=3` distinct maps (beyond Anoka) in Solo and 2–4P Split-Screen with AI driving all human slots.
 - Unit tests and ctests are fine to keep, but a test must earn its place.
-- Throwaway test scripts, captures and logs get deleted once used.
+- Delete scratch files, temp files, throwaway test sources/scripts/executables, captures, and logs (including stray binaries outside kept targets) as soon as they are redundant or the feature is baked into `eod.exe` and verified; confirm clean `git status --short`. Keep solely tools actively required for ongoing decompilation, asset indexing, or mod tooling.
+- No task is done until: (1) main `eod.exe` in `build/` is rebuilt with the change live and clickable in-game, (2) every PASS criterion is proven by executed tests with zero FAIL criteria, and (3) `git status --short` shows zero untracked scratch, temp, capture, log, or stray `.exe`/script files (saving disk space and preventing repo slop).
+- For logic, physics, and protocol changes, write or run the failing test/check first, then implement in small testable steps.
 
 ## Docs
-- Write docs only for LLM agents: dense, with file:line references, addresses and invariants. No prose for humans.
-- Add a doc only when the code can't carry the information (a comment beside the code is preferred).
-- Delete docs once they are obsolete or used up.
-- Old docs, including the former MASTER_SPEC, decomp ledgers and renderer specs, are removed from the tree. They are recoverable with `git show docs-archive:docs/<NAME>.md` (tag `docs-archive` = ac4d471). Code comments that cite `docs/*.md` refer to that tag.
-- Kept docs: `docs/` modding docs served by `tools/eod_mcp/content.py` DOCS, `docs/img/` (README screenshots), and `dist/*.md` (read by `.github/workflows/release.yml` and `tools/publish_release.sh`).
+- Write docs exclusively for LLM agents: dense, with `file:line` references, addresses, and invariants.
+- Add a doc only when code cannot carry the information (a comment beside the code is preferred). Delete docs once obsolete or used up.
+- Old docs, including the former `MASTER_SPEC`, decomp ledgers, and renderer specs, are removed from the tree. They are recoverable with `git show docs-archive:docs/<NAME>.md` (tag `docs-archive` = `ac4d471`). Code comments that cite `docs/*.md` refer to that tag.
+- Kept docs: `docs/` modding docs served by `tools/eod_mcp/content.py` `DOCS`, `docs/img/` (README screenshots), and `dist/*.md` (read by `.github/workflows/release.yml` and `tools/publish_release.sh`).
+- Also keep `docs/WORLD_EDITOR_SPEC.md` (and its active recon files in `docs/` while in use). No prose for humans in any agent doc.
 
 ## Working
-- Work autonomously; verify with builds, ctests and live runs rather than self-assessment. Split big work across parallel sessions/subagents with separate file ownership and one shared `build/`.
-- Static analysis before live runs: find every affected site in the code first, then launch once.
-- Before reading code, run `git status --short` and `git diff --stat`. Then read only the line ranges you need; no bulk reads of `gen/rec_*.c`.
+- Work autonomously; verify with builds, ctests, and live runs rather than self-assessment. Split big work across parallel sessions/subagents with separate file ownership and the single shared `build/`.
+- Static analysis before edits and live runs: find every affected site in the code first—and for high-pain changes (engine limits, struct/packet/memory layouts, shared interfaces), lock exact types and invariants before editing—then build and launch once.
+- Fix root causes behind small, cohesive interfaces (replacing scattered shallow wrappers, blind null-check crash-masking fallbacks, warning-silencing unsafe casts, or weakened ctests/`EOD_DIFF=1` checks with proper root-cause fixes).
+- Scope deletions to the subsystem you are actively rebuilding; keep untouched legacy paths compiling until it is their turn to be replaced.
+- Before reading code, run `git status --short` and `git diff --stat`. Read only the line ranges needed; read `gen/rec_*.c` strictly in small slices.
+- Use subagents for noisy searches/disassembly (returning concise `file:line`, addresses, and invariants). After 2 failed fix attempts on the same bug, pause patching, compact verified facts and dead ends, and reset context.
 - Commit only when the owner asks.
 - A subagent runs at most ~45 min or ~200k tokens. Split the work, and after a limit resume delta-only.
 - Byte parity for decomp work: `EOD_DIFF=1` (`runtime/core/diff_harness.cpp`).
+- Keep main-session context inside the ~40% smart zone: compact verified findings (`file:line`, addresses, invariants) into a clean handoff and start fresh before context bloats.
+- For high-pain changes, lock concrete function signatures, call graphs, and ordered vertical slices before editing; use existing repo terminology (no invented synonyms) and place speculative or risky features behind a toggle/flag rather than mutating stable paths.
+- Compound recurring lessons: when a bug or anti-pattern surfaces, add a deterministic linter rule, ctest gate, or concise `CLAUDE.md` line so it does not recur.

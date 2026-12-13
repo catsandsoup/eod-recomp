@@ -293,13 +293,15 @@ INJECT_BEFORE = {
     # DAVMap generic drivers (0x12AEF0): the retail roster holds fewer named drivers than a big grid needs
     # and the best-ranked search (0x12B530) fails forever once every one is used. Clear the used flags
     # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.
-    0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) { if (g_davmap_last == R[20].sw[0]) g_davmap_fallback = 1;"
+    # A fallback pass that still placed nobody (no free chassis left) ends the fill instead of spinning.
+    0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) {"
+                 " if (g_davmap_last == R[20].sw[0]) { if (g_davmap_fallback) goto L_0012B718; g_davmap_fallback = 1; }"
                  " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + 0x19C); int any = 0;"
                  " for (int32_t n = 0; n < R[7].sw[0]; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
-                 " if (any) goto L_0012B530; } }", [0x0012B530]),
+                 " if (any) goto L_0012B530; } }", [0x0012B530, 0x0012B718]),
     # A whole pass of repeated drivers matched no free chassis (its car is not one any driver owns): in that
     # pass a driver takes any free chassis entry.
-    0x0012B68C: (0x54820014, "if (g_davmap_fallback) R[2].ud[0] = R[4].ud[0];", []),
+    0x0012B68C: (0x54820014, "if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + 0x50u + R[5].uw[0])) R[2].ud[0] = R[4].ud[0];", []),
     0x0012B664: (0x10400027, "if (g_davmap_fallback) R[2].ud[0] = 1;", []),  # and skip the class check (12BEB8)
     0x0012AEF0: (0x27BDFD80, "g_davmap_fallback = 0; g_davmap_last = -1;", []),
 }
@@ -320,6 +322,32 @@ STRUCT_GROW.append(([0x12AB7C, 0x12AC2C, 0x12AD6C, 0x12AE34, 0x12AE60,
 # RosterSelectContest frame (0x280): chassis-used flags sp+0x50 and driver-used flags sp+0xD0 hold 32 each.
 _FW = max(0, (BATTLE["kChassisCapacity"] - 32) * 4)
 FRAME_GROW = {0x0012AEF0: (0x280, [(0xD0, _FW), (0x150, 2 * _FW)])}
+# DAVMap chassis pick (0x12B9B8): draws a2 chassis without repeats from the sp+0 used flags of n = s4 candidates;
+# with more cars than candidates the probe loop (0x12BB40) spins forever. Clear the flags once all are used so
+# chassis repeat; no candidates at all ends the picks.
+INJECT_BEFORE[0x0012BB18] = (0x24040001, "{ const uint32_t f = R[29].uw[0]; const int32_t n = R[20].sw[0];"
+                             " if (n <= 0) goto L_0012BB90; int32_t i = 0; while (i < n && MEM_LW(f + 4u * i)) ++i;"
+                             " if (i == n) for (i = 0; i < n; ++i) MEM_SW(f + 4u * i, 0); }", [0x0012BB90])
+# DAVMap random fill (0x12ADB0 loop): picks unused eligible vehicles (flags sp+0xA00, n = s6) and panics after
+# 100*n tries. A grid bigger than the eligible set needs repeats: after 20*n fruitless tries clear the flags
+# (only if a vehicle was picked since the last clear, so an empty eligible set still reaches the panic).
+INJECT_BEFORE[0x0012ADB0] = (0x26B50001, "{ static int32_t picked_at_clear = -1; const int32_t n = R[22].sw[0];"
+                             " if (n > 0 && R[21].sw[0] >= 20 * n && R[20].sw[0] != picked_at_clear) {"
+                             " picked_at_clear = R[20].sw[0]; for (int32_t i = 0; i < n; ++i) MEM_SW(R[19].uw[0] + 4u * i, 0);"
+                             " R[21].sd[0] = 0; } }", [])
+INJECT_BEFORE[0x00118574] = (0x28620002, "{ static int dbgg; if (R[3].sw[0] > 1 && dbgg++ < 2) { const int32_t n = MEM_LW(eod_setup_fix(R[17].uw[0] + 2444)); __builtin_printf(\"[ghostdbg] wd=%x live=%u top=%x n=%d recs=%x:\", R[17].uw[0], g_setup_live_n, g_setup_live_n ? g_setup_live[g_setup_live_n-1] : 0, n, R[16].uw[0]); for (int32_t i = 0; i < n; ++i) __builtin_printf(\" %x\", MEM_LW(R[16].uw[0] + 0x78u * i)); __builtin_printf(\"\\n\"); } }", [])  # TEMP
+# TEMP r17 probe
+INJECT_BEFORE[0x117600] = (0x3c02003c, "g_r17e = MEM_LW(R[29].uw[0] + 144);", [])
+INJECT_BEFORE[0x11761c] = (0x34500100, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11761c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x11762c] = (0x3c030005, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11762c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x117664] = (0x14400008, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117664 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x11769c] = (0x3c05003f, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11769c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x1176b0] = (0xc04f81c, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1176b0 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x1176b8] = (0x40902d, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1176b8 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x117724] = (0x200202d, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117724 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x117738] = (0x26837da8, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 117738 %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x1177ec] = (0x26647db8, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 1177ec %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
+INJECT_BEFORE[0x11781c] = (0xdfbf00e0, "{ static int k; if (MEM_LW(R[29].uw[0] + 144) != g_r17e && !k++) __builtin_printf(\"[r17] 11781c %x was %x a0=%x\\n\", MEM_LW(R[29].uw[0] + 144), g_r17e, R[18].uw[0]); }", [])
 _dav = INJECT_BEFORE[0x0012B594]
 INJECT_BEFORE[0x0012B594] = (_dav[0], _dav[1].replace("0x19C)", "%s)" % hex(0x19C + 2 * _FW)), _dav[2])
 # The Eve's DAVMap global (native 0x439578, 0xF8 bytes) lives at kDavmapGlobal in the grown layout.
@@ -406,6 +434,14 @@ WORD_PATCHES[0x002210C8] = (0x2412009F, 0x24120000 | (BATTLE["kWheelEntries"] - 
 for _va in (0x227E3C, 0x227F60, 0x228180):
     ABS_SITES[_va] = (None, BATTLE["kWeaponObjs"])
 WORD_PATCHES[0x00227ECC] = (0x2CC20014, 0x2CC20000 | BATTLE["kWeaponObjSlots"])
+# Streaming request buffers (battle_layout.h kStreamReqs): base, stride, RPC size and the full check.
+for _va in (0x33D238, 0x33D30C, 0x33D400, 0x33DBA4):
+    ABS_SITES[_va] = (None, BATTLE["kStreamReqs"])
+for _va, _w in ((0x33D21C, 0x24030140), (0x33D2D4, 0x24080140), (0x33D308, 0x24030140), (0x33D3F0, 0x24060140),
+                (0x33DB84, 0x24060140)):
+    WORD_PATCHES[_va] = (_w, (_w & 0xFFFF0000) | BATTLE["kStreamReqStride"])
+for _va in (0x33D418, 0x33DBBC):
+    WORD_PATCHES[_va] = (0x28620010, 0x28620000 | BATTLE["kStreamReqCap"])
 FRAME_GROW[0x0015ED10] = (0x760, [(0x6A0, ((BATTLE["kMaxCars"] - 20) * 0xC + 15) & ~15)])
 IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
                    0x001B469C: (0x8C430050, BATTLE["kMaxCars"] * 4), 0x001B46D0: (0x8E220050, BATTLE["kMaxCars"] * 4),
@@ -508,7 +544,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():
