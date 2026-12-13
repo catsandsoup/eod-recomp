@@ -196,6 +196,7 @@ struct Snapshot {
     bool catalog_ready = false;
     int ee_state = 0; // Mirrors EEStateKind
     std::vector<std::string> retail_tracks;
+    std::vector<std::vector<std::string>> retail_track_events;  // parallel to retail_tracks
     std::vector<std::string> retail_cars;
     std::vector<CarEntry> car_catalog;
     std::vector<GameModeEntry> modes;

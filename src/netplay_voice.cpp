@@ -61,24 +61,68 @@ struct Session::Impl {
     bool running=false,transmit=false,mic_muted=false,deafen=false;
     uint64_t nonce=0;uint32_t epoch=0,sequence=0;uint8_t local=0;
     struct Entry {bool used=false;uint32_t seq=0;size_t size=0;std::array<uint8_t,MaxPayloadBytes> payload{};};
+    using Queue = std::array<Entry,JitterFrames>;
     struct Peer {
         bool muted=false,started=false;uint32_t next=0;unsigned priming=0, missing=0;
         float gain = 1.0f;
-        std::array<Entry,JitterFrames> queue{};
+        std::unique_ptr<Queue> queue;
+    };
+    struct DecoderSlot {
+        int owner = -1;
+        uint64_t last_used = 0;
 #ifdef EOD_HAVE_OPUS
-        OpusDecoder* decoder=nullptr;
+        OpusDecoder* decoder = nullptr;
 #endif
     };
     std::array<Peer,MaxPeers> peers{};
+    std::array<DecoderSlot,DecoderPoolSize> decoder_pool{};
+    uint64_t lru_clock = 0;
 #ifdef EOD_HAVE_OPUS
     OpusEncoder* encoder=nullptr;
+    OpusDecoder* acquire_decoder(uint8_t peer) {
+        DecoderSlot *victim = &decoder_pool[0];
+        for (auto &slot : decoder_pool) {
+            if (slot.owner == int(peer) && slot.decoder) {
+                slot.last_used = ++lru_clock;
+                return slot.decoder;
+            }
+            if (slot.owner < 0 && victim->owner >= 0) victim = &slot;
+            else if ((slot.owner < 0) == (victim->owner < 0) && slot.last_used < victim->last_used) victim = &slot;
+        }
+        if (!victim->decoder) {
+            int error = 0;
+            victim->decoder = opus_decoder_create(SampleRate, 1, &error);
+            if (!victim->decoder || error != OPUS_OK) {
+                if (victim->decoder) opus_decoder_destroy(victim->decoder);
+                victim->decoder = nullptr;
+                victim->owner = -1;
+                victim->last_used = 0;
+                return nullptr;
+            }
+        } else if (victim->owner != int(peer)) {
+            opus_decoder_ctl(victim->decoder, OPUS_RESET_STATE);
+        }
+        victim->owner = int(peer);
+        victim->last_used = ++lru_clock;
+        return victim->decoder;
+    }
+    void release_decoder(uint8_t peer) {
+        for (auto &slot : decoder_pool) {
+            if (slot.owner == int(peer)) {
+                if (slot.decoder) opus_decoder_ctl(slot.decoder, OPUS_RESET_STATE);
+                slot.owner = -1;
+                slot.last_used = 0;
+            }
+        }
+    }
 #endif
-    void flush(Peer& p) {
-        p.queue={};
+    void flush(uint8_t peer) {
+        auto &p = peers[peer];
+        if (p.queue) *p.queue = {};
         p.missing=0;
         p.gain=1.0f;
 #ifdef EOD_HAVE_OPUS
-        if(p.decoder)opus_decoder_ctl(p.decoder,OPUS_RESET_STATE);
+        release_decoder(peer);
 #endif
     }
 };
@@ -101,28 +145,27 @@ bool Session::start(uint64_t nonce,uint32_t epoch,uint8_t local){
        opus_encoder_ctl(s.encoder,OPUS_SET_VBR(0))!=OPUS_OK ||
        opus_encoder_ctl(s.encoder,OPUS_SET_COMPLEXITY(5))!=OPUS_OK ||
        opus_encoder_ctl(s.encoder,OPUS_SET_DTX(0))!=OPUS_OK){stop();return false;}
-    for(unsigned i=0;i<MaxPeers;++i)if(i!=local){
-        s.peers[i].decoder=opus_decoder_create(SampleRate,1,&error);
-        if(!s.peers[i].decoder||error!=OPUS_OK){stop();return false;}
-    }
     s.nonce=nonce;s.epoch=epoch;s.local=local;s.running=true;return true;
 #else
     (void)epoch;return false;
 #endif
 }
 void Session::stop(){
-    auto& s=*impl_;s.running=false;s.transmit=false;s.sequence=0;s.nonce=0;s.epoch=0;
+    auto& s=*impl_;s.running=false;s.transmit=false;s.sequence=0;s.nonce=0;s.epoch=0;s.lru_clock=0;
 #ifdef EOD_HAVE_OPUS
     if(s.encoder)opus_encoder_destroy(s.encoder);
     s.encoder=nullptr;
 #endif
-    for(auto& p:s.peers){
+    for(auto& slot:s.decoder_pool){
 #ifdef EOD_HAVE_OPUS
-        if(p.decoder)opus_decoder_destroy(p.decoder);
-        p.decoder=nullptr;
+        if(slot.decoder)opus_decoder_destroy(slot.decoder);
+        slot.decoder=nullptr;
 #endif
-        p.queue={};
-        p.started=false;p.next=0;p.priming=0;p.missing=0;p.muted=false;
+        slot.owner=-1;slot.last_used=0;
+    }
+    for(auto& p:s.peers){
+        p.queue.reset();
+        p.started=false;p.next=0;p.priming=0;p.missing=0;p.muted=false;p.gain=1.0f;
     }
 }
 bool Session::active()const{return impl_->running;}
@@ -140,8 +183,8 @@ void Session::set_microphone_muted(bool v){
 #endif
     s.mic_muted=v;
 }
-void Session::set_deafened(bool v){auto& s=*impl_;if(s.deafen!=v)for(auto& p:s.peers)s.flush(p);s.deafen=v;}
-void Session::set_peer_muted(uint8_t peer,bool v){if(peer>=MaxPeers)return;auto& p=impl_->peers[peer];if(p.muted!=v)impl_->flush(p);p.muted=v;}
+void Session::set_deafened(bool v){auto& s=*impl_;if(s.deafen!=v)for(uint8_t i=0;i<MaxPeers;++i)s.flush(i);s.deafen=v;}
+void Session::set_peer_muted(uint8_t peer,bool v){if(peer>=MaxPeers)return;auto& p=impl_->peers[peer];if(p.muted!=v)impl_->flush(peer);p.muted=v;}
 bool Session::transmit_enabled()const{return impl_->transmit;}
 bool Session::microphone_muted()const{return impl_->mic_muted;}
 bool Session::deafened()const{return impl_->deafen;}
@@ -174,9 +217,10 @@ Receive Session::receive(uint8_t sender,const uint8_t* data,size_t size){
         if(distance>=0x80000000u)return Receive::Stale;
         if(distance>=JitterFrames)return Receive::OutsideWindow;
     }
-    for(const auto& e:p.queue)if(e.used&&e.seq==seq)return Receive::Duplicate;
-    auto slot=std::find_if(p.queue.begin(),p.queue.end(),[](const Impl::Entry& e){return !e.used;});
-    if(slot==p.queue.end())return Receive::OutsideWindow;
+    if(!p.queue) p.queue = std::make_unique<Impl::Queue>();
+    for(const auto& e:*p.queue)if(e.used&&e.seq==seq)return Receive::Duplicate;
+    auto slot=std::find_if(p.queue->begin(),p.queue->end(),[](const Impl::Entry& e){return !e.used;});
+    if(slot==p.queue->end())return Receive::OutsideWindow;
     if(!p.started){p.started=true;p.next=seq;p.priming=StartupFrames;}
     slot->used=true;slot->seq=seq;slot->size=size-HeaderBytes;std::copy_n(payload,slot->size,slot->payload.begin());
     return Receive::Accepted;
@@ -188,16 +232,18 @@ Playback Session::playout(uint8_t peer,Frame& pcm,bool *speaking){
     if (speaking) *speaking = false;
     pcm.fill(0);auto& s=*impl_;if(!s.running||peer>=MaxPeers||peer==s.local)return Playback::Silence;
 #ifdef EOD_HAVE_OPUS
-    auto& p=s.peers[peer];if(!p.started)return Playback::Silence;
+    auto& p=s.peers[peer];if(!p.started||!p.queue)return Playback::Silence;
     if(p.priming){--p.priming;return Playback::Priming;}
-    auto slot=std::find_if(p.queue.begin(),p.queue.end(),[&](const Impl::Entry& e){return e.used&&e.seq==p.next;});
+    OpusDecoder *decoder = s.acquire_decoder(peer);
+    if (!decoder) return Playback::Silence;
+    auto slot=std::find_if(p.queue->begin(),p.queue->end(),[&](const Impl::Entry& e){return e.used&&e.seq==p.next;});
     ++p.next;
     int samples;Playback result;
-    if(slot!=p.queue.end()){
-        samples=opus_decode(p.decoder,slot->payload.data(),int(slot->size),pcm.data(),FrameSamples,0);
+    if(slot!=p.queue->end()){
+        samples=opus_decode(decoder,slot->payload.data(),int(slot->size),pcm.data(),FrameSamples,0);
         p.missing=0;*slot={};result=Playback::Decoded;
-        if(samples<0){samples=opus_decode(p.decoder,nullptr,0,pcm.data(),FrameSamples,0);result=Playback::Concealed;}
-    }else{if(++p.missing>JitterFrames){s.flush(p);p.started=false;p.priming=0;return Playback::Silence;}samples=opus_decode(p.decoder,nullptr,0,pcm.data(),FrameSamples,0);result=Playback::Concealed;}
+        if(samples<0){samples=opus_decode(decoder,nullptr,0,pcm.data(),FrameSamples,0);result=Playback::Concealed;}
+    }else{if(++p.missing>JitterFrames){s.flush(peer);p.started=false;p.priming=0;return Playback::Silence;}samples=opus_decode(decoder,nullptr,0,pcm.data(),FrameSamples,0);result=Playback::Concealed;}
     if(samples!=int(FrameSamples)||p.muted||s.deafen) {
         pcm.fill(0);
     } else {

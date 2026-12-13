@@ -100,6 +100,7 @@ bool config_load(const std::string &path, Config &c) {
     const bool file_loaded = file.is_open();
     int input_defaults = 0;  // [Input] InputDefaults: 2 = written after triggers became the default
     bool saw_legacy_remaster_look = false;
+    int settings_version = 0;  // [Video] SettingsVersion
     std::string section, l;
     while (std::getline(file, l)) {
         l = trim(l);
@@ -139,6 +140,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "Width")) { c.width = num(320, 16384); c.resolution_explicit = true; }
             else if (ieq(k, "Height")) { c.height = num(240, 16384); c.resolution_explicit = true; }
             else if (ieq(k, "VSync")) c.vsync = to_bool(v);
+            else if (ieq(k, "SettingsVersion")) settings_version = num(0, 1000);
             else if (ieq(k, "FpsLimit")) c.fps_limit = ieq(v, "display") ? -1 : num(0, 1000);
             else if (ieq(k, "AspectRatio")) c.aspect = ieq(v, "display") ? "display" : ieq(v, "16:9") ? "16:9" : ieq(v, "16:10") ? "16:10" : ieq(v, "stretch") ? "stretch" : ieq(v, "4:3") ? "4:3" : "auto";
             else if (ieq(k, "RenderScale")) c.render_scale = num(0, kMaxRenderScale);
@@ -268,68 +270,9 @@ bool config_load(const std::string &path, Config &c) {
     if (c.renderer == "d3d11") c.renderer = "vulkan";
 #endif
 
-    // Environment variable overrides apply even on first launch without an ini.
-    if (const char *e = getenv("EOD_NATIVE")) c.native_renderer = to_bool(e);
-    if (const char *e = getenv("EOD_ASPECT")) {
-        std::string av(e);
-        if (ieq(av, "display")) c.aspect = "display";
-        else if (ieq(av, "auto")) c.aspect = "auto";
-        else if (ieq(av, "4:3")) c.aspect = "4:3";
-        else if (ieq(av, "16:9")) c.aspect = "16:9";
-        else if (ieq(av, "16:10")) c.aspect = "16:10";
-        else if (ieq(av, "stretch")) c.aspect = "stretch";
-    }
-    if (const char *e = getenv("EOD_UNLOCK_ALL")) c.unlock_all = to_bool(e);
-    if (const char *e = getenv("EOD_CAREER_CHEATS")) c.career_cheats = to_bool(e);
-    if (const char *e = getenv("EOD_TURBO")) c.cheat_turbo = to_bool(e);
-    if (const char *e = getenv("EOD_CHICKENS")) c.cheat_chickens = to_bool(e);
-    if (const char *e = getenv("EOD_INVINCIBLE")) c.cheat_invincible = to_bool(e);
-    if (const char *e = getenv("EOD_GODMODE")) c.cheat_invincible = to_bool(e);
-    if (const char *e = getenv("EOD_TURBO_SCALE")) c.turbo_scale = (float)atof(e);
-    if (const char *e = getenv("EOD_CHICKEN_FORCE")) c.chicken_force_scale = (float)atof(e);
-    if (const char *e = getenv("EOD_CHICKEN_RADIUS")) c.chicken_radius_scale = (float)atof(e);
-    if (const char *e = getenv("EOD_BATTLE_BOTS")) c.battle_bots = to_bool(e);
-    if (const char *e = getenv("EOD_SP_BATTLE")) c.sp_battle_mode = to_bool(e);
-    if (const char *e = getenv("EOD_CAREER_MONEY")) c.career_money = to_bool(e);
-    if (const char *e = getenv("EOD_CAREER_RANK")) c.career_rank = to_bool(e);
-    if (const char *e = getenv("EOD_OPEN_CAREER")) c.career_open = to_bool(e);
-    if (const char *e = getenv("EOD_ALL_CARS")) c.career_all_cars = to_bool(e);
-    if (const char *e = getenv("EOD_FREE_SWAP")) c.career_free_swap = to_bool(e);
-    if (const char *e = getenv("EOD_KILLABLE_CHALLENGERS")) c.career_killable = to_bool(e);
-    if (const char *e = getenv("EOD_UNIVERSAL_PARTS")) c.career_universal_parts = to_bool(e);
-    if (const char *e = getenv("EOD_MULTISTAGE_UPGRADES")) c.career_multistage_upgrades = to_bool(e);
-    if (const char *e = getenv("EOD_GARAGE_EXPANSION")) c.career_garage_expansion = to_bool(e);
-    if (const char *e = getenv("EOD_UNIFIED_FRONTEND")) c.unified_frontend = to_bool(e);
-    if (const char *e = getenv("EOD_FAST_BOOT")) c.fast_boot = to_bool(e);
-    if (const char *e = getenv("EOD_SKIP_INTROS")) c.skip_intros = to_bool(e);
-    if (const char *e = getenv("EOD_SKIP_MOVIES")) c.skip_intros = to_bool(e);
-    if (const char *e = getenv("EOD_SKIP_MEMCARD")) c.skip_memcard = to_bool(e);
-    if (const char *e = getenv("EOD_RENDER_SCALE")) {
-        int rs = atoi(e);
-        if (rs < 0) rs = 0;
-        if (rs > kMaxRenderScale) rs = kMaxRenderScale;
-        c.render_scale = rs;
-    }
-    if (const char *e = getenv("EOD_VSYNC")) c.vsync = to_bool(e);
-    if (const char *e = getenv("EOD_FOV")) {
-        if (*e) {
-            char *end = nullptr;
-            long fv = strtol(e, &end, 10);
-            if (end != e && *end == '\0') {
-                if (fv < 60) fv = 60;
-                if (fv > 120) fv = 120;
-                c.fov = static_cast<int>(fv);
-            }
-        }
-    }
-    if (const char *e = getenv("EOD_DETAIL")) {
-        std::string dv(e);
-        if (ieq(dv, "maximum")) c.detail = "maximum";
-        else if (ieq(dv, "high")) c.detail = "high";
-        else if (ieq(dv, "original")) c.detail = "original";
-    }
-    if (const char *e = getenv("EOD_MEMCARD_DIR")) if (*e) c.memcard_dir = e;
-    if (const char *e = getenv("EOD_VERBOSE")) c.verbose_logging = to_bool(e);
+    // Settings files older than SettingsVersion 2 (60 Hz VSync default): move to the uncapped
+    // high-refresh default once; the file is rewritten with the current version on save.
+    if (file_loaded && settings_version < 2) c.vsync = false;
 
     return file_loaded;
 }
@@ -339,6 +282,7 @@ bool config_save(const std::string &path, const Config &c) {
     if (!f) return false;
     fprintf(f, "; Test Drive: Eve of Destruction - PC port settings (written by eodsetup and the in-game menu)\n\n");
     fprintf(f, "[Video]\n");
+    fprintf(f, "SettingsVersion=2\n");
     fprintf(f, "Detail=%s\n", c.detail.c_str());
     if (c.draw_distance != 1.0f) fprintf(f, "DrawDistance=%g\n", double(c.draw_distance));
     fprintf(f, "Fov=%d                 ; 3D camera field of view in degrees (60..120, default 75)\n", c.fov);

@@ -137,7 +137,7 @@ constexpr uint32_t kSmokeGlobalUnknown16    = 0x00406408u;
 constexpr uint32_t kParticipantTableAddr    = battle_layout::kParticipantTable;
 constexpr uint32_t kParticipantCountAddr    = 0x0048522Cu;
 constexpr uint32_t kWorldEntitiesCountAddr  = 0x003CE548u;
-constexpr uint32_t kWorldEntitiesTableAddr  = 0x003CE4F8u;
+constexpr uint32_t kWorldEntitiesTableAddr  = battle_layout::kCarObjList;
 constexpr uint32_t kBodyCountAddr           = 0x00494D28u;
 constexpr uint32_t kTuningArrayPtrAddr      = 0x00494D38u;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "battle_layout.h"
 #include "core/memory.h"
 #include <cmath>
 #include <cstdint>
@@ -14,9 +15,9 @@ inline bool valid(uint32_t a, uint32_t bytes) {
 }
 inline uint32_t interface_for(uint32_t owner) {
     const uint32_t count = ee_r32(0x3CE4B8);
-    if (count > 16) return 0;
+    if (count > battle_layout::kMaxCars) return 0;
     for (uint32_t i = 0; i < count; ++i) {
-        const uint32_t row = 0x3CE3F8 + i * 12, iface = ee_r32(row + 8);
+        const uint32_t row = battle_layout::kWeaponRegistry + i * 12, iface = ee_r32(row + 8);
         if (ee_r32(row) == owner && ee_r32(row + 4) == 0 && iface > kInterface &&
             valid(iface - kInterface, 0x228) && ee_r32(iface) == 0x3F9528 &&
             ee_r32(iface + 12) == owner) return iface;

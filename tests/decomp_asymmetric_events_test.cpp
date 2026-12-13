@@ -1,0 +1,573 @@
+// tests/decomp_asymmetric_events_test.cpp - Unit tests for multi-target modes
+// (Gauntlet multi-hearse, Detention multi-bus, Wrangling multi-quarry, Soccer
+// >10-car overflow cap + multi-ball metadata, and shared siren dispatch 0x1DA018).
+#include "core/cpu.h"
+#include "core/diff_harness.h"
+#include "core/memory.h"
+#include "decomp_asymmetric_events.h"
+#include "ee.h"
+#include "match_rules.h"
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <utility>
+#include <vector>
+
+EEState g_ee{};
+VUState g_vu0{};
+uint8_t *g_ram = nullptr;
+uint8_t g_scratchpad[0x4000] = {};
+volatile int g_ee_irq_pending = 0;
+int g_ee_irq_hold = 0;
+
+static uint8_t s_vu0_mem[0x4000] = {};
+static int s_failures = 0;
+
+uint64_t platform_time_us() { return 123456ull; }
+
+static void check(bool ok, const char *msg) {
+    if (!ok) {
+        std::fprintf(stderr, "FAIL: %s\n", msg);
+        ++s_failures;
+    }
+}
+
+// Guest RAM layout for unit test fixtures.
+static constexpr uint32_t kHeapCursorAddr = 0x0010F800u;
+static constexpr uint32_t kHeapBase       = 0x00110000u;
+static constexpr uint32_t kDescBase       = 0x00101000u;
+static constexpr uint32_t kValWrapBase    = 0x00103000u;
+static constexpr uint32_t kValObjBase     = 0x00103100u;
+static constexpr uint32_t kValObjVt       = 0x00103200u;
+static constexpr uint32_t kSplineGoal1    = 0x00104000u;
+static constexpr uint32_t kSplineGoal2    = 0x00105000u;
+static constexpr uint32_t kSplineBound    = 0x00106000u;
+static constexpr uint32_t kCarsBase       = 0x00107000u;
+static constexpr uint32_t kCtrlVt         = 0x0010A000u;
+static constexpr uint32_t kMasterVt       = 0x0010A100u;
+static constexpr uint32_t kStatusBase     = 0x0010B000u;
+
+// Configurable mock states for stubs.
+static int32_t s_wrangle_diff = 2;
+static int32_t s_soccer_max_cars = 10;
+static int32_t s_detention_runners_won = 0;
+static int32_t s_detention_vt36 = 1;
+static std::array<int32_t, 16> s_car_finished{};
+static std::array<int32_t, 16> s_car_wrecked{};
+static std::array<int32_t, 16> s_car_busted{};
+static std::vector<std::pair<int32_t, int32_t>> s_results;
+
+static inline uint32_t f_bits(float v) {
+    uint32_t u;
+    std::memcpy(&u, &v, 4);
+    return u;
+}
+static inline void swf(uint32_t addr, float v) { MEM_SW(addr, f_bits(v)); }
+
+static uint32_t guest_alloc(uint32_t size) {
+    uint32_t cur = MEM_LW(kHeapCursorAddr);
+    if (cur == 0u) cur = kHeapBase;
+    const uint32_t aligned = (size + 15u) & ~15u;
+    MEM_SW(kHeapCursorAddr, cur + (aligned ? aligned : 16u));
+    return cur;
+}
+
+static void reset_regs() {
+    std::memset(&g_ee, 0, sizeof g_ee);
+    g_ee.r[29].sd[0] = 0x007F0000;
+    g_ee.r[31].sd[0] = 0x00112230;
+}
+
+static void setup_desc(int32_t count, const uint32_t *types) {
+    std::memset(g_ram + kDescBase, 0, battle_layout::setup_off(0x9E0u));
+    MEM_SW(kDescBase + decomp_asymmetric::kDescOffCarCount, static_cast<uint32_t>(count));
+    MEM_SW(kDescBase + decomp_asymmetric::kDescOffTrackHandle, 0x0010E000u);
+    MEM_SW(kDescBase + decomp_asymmetric::kDescOffValHandle, 0x0010E100u);
+    for (int32_t i = 0; i < count; ++i) {
+        const uint32_t rec = kDescBase + decomp_asymmetric::kDescOffRecords +
+                             static_cast<uint32_t>(i) * decomp_asymmetric::kCarRecordStride;
+        MEM_SW(rec + 0x00u, types[i]);
+        std::snprintf(reinterpret_cast<char *>(g_ram + rec + 0x04u), 64, "Car_%d", i);
+    }
+}
+
+extern "C" {
+
+void ee_service_interrupts(void) { std::abort(); }
+
+uint8_t ee_read8_slow(uint32_t a) { return a < EE_RAM_SIZE ? g_ram[a] : 0; }
+uint16_t ee_read16_slow(uint32_t a) {
+    uint16_t v = 0;
+    if (a + 2 <= EE_RAM_SIZE) std::memcpy(&v, g_ram + a, 2);
+    return v;
+}
+uint32_t ee_read32_slow(uint32_t a) {
+    uint32_t v = 0;
+    if (a + 4 <= EE_RAM_SIZE) std::memcpy(&v, g_ram + a, 4);
+    return v;
+}
+uint64_t ee_read64_slow(uint32_t a) {
+    uint64_t v = 0;
+    if (a + 8 <= EE_RAM_SIZE) std::memcpy(&v, g_ram + a, 8);
+    return v;
+}
+void ee_write8_slow(uint32_t a, uint8_t v) { if (a < EE_RAM_SIZE) g_ram[a] = v; }
+void ee_write16_slow(uint32_t a, uint16_t v) { if (a + 2 <= EE_RAM_SIZE) std::memcpy(g_ram + a, &v, 2); }
+void ee_write32_slow(uint32_t a, uint32_t v) { if (a + 4 <= EE_RAM_SIZE) std::memcpy(g_ram + a, &v, 4); }
+void ee_write64_slow(uint32_t a, uint64_t v) { if (a + 8 <= EE_RAM_SIZE) std::memcpy(g_ram + a, &v, 8); }
+void ee_write128_slow(uint32_t a, const R128 *p) { if (a + 16 <= EE_RAM_SIZE) std::memcpy(g_ram + a, p, 16); }
+void ee_read128_slow(uint32_t a, R128 *p) {
+    if (a + 16 <= EE_RAM_SIZE) std::memcpy(p, g_ram + a, 16);
+    else std::memset(p, 0, 16);
+}
+void *ee_ptr(uint32_t a) { return a < EE_RAM_SIZE ? (g_ram + a) : nullptr; }
+
+void ee_call(uint32_t target) {
+    if (target == 0x00310000u) {
+        g_ee.r[2].sd[0] = s_soccer_max_cars;
+    } else if (target == 0x00310004u) {
+        g_ee.fpr[0].u = f_bits(180.0f);
+    } else if (target == 0x00310008u) {
+        g_ee.r[2].sd[0] = 0;
+    } else if (target == 0x00320010u) {
+        // ctrl vt+60: is_finished(ctrl) / obj vt+60: is_busted(obj)
+        const uint32_t ctrl = g_ee.r[4].uw[0];
+        const int32_t slot = static_cast<int32_t>(MEM_LW(ctrl + 4u));
+        g_ee.r[2].sd[0] = (slot >= 0 && slot < 16) ? s_car_finished[static_cast<size_t>(slot)] : 0;
+    } else if (target == 0x00320014u) {
+        // ctrl vt+16: get_status(ctrl) -> status ptr
+        const uint32_t ctrl = g_ee.r[4].uw[0];
+        const int32_t slot = static_cast<int32_t>(MEM_LW(ctrl + 4u));
+        const uint32_t st = kStatusBase + static_cast<uint32_t>(slot) * 0x80u;
+        MEM_SW(st + 80u, (slot >= 0 && slot < 16 && s_car_wrecked[static_cast<size_t>(slot)]) ? 3u : 0u);
+        MEM_SW(st + 88u, (slot >= 0 && slot < 16 && s_car_busted[static_cast<size_t>(slot)]) ? 1u : 0u);
+        g_ee.r[2].sd[0] = static_cast<int32_t>(st);
+    } else if (target == 0x00320020u) {
+        // DetentionMaster vt+36
+        g_ee.r[2].sd[0] = s_detention_vt36;
+    } else if (target == 0x0031000Cu || target == 0x00310010u) {
+        g_ee.r[2].sd[0] = 0;
+    } else if (target == 0x00320030u) {
+        // EventMaster vt+136 native HasFlashingLight fallback
+        g_ee.r[2].sd[0] = 0;
+    } else {
+        std::fprintf(stderr, "Unexpected ee_call target %08x ra=%08x\n", target, g_ee.r[31].uw[0]);
+        std::abort();
+    }
+}
+
+// ---- Stubs for _orig (not exercised when EOD_DIFF is off, required for link) ----
+void f_00147920_orig(void) {}
+void f_00147AF0_orig(void) {}
+void f_00149A10_orig(void) {}
+void f_00149BF8_orig(void) {}
+void f_00149C20_orig(void) {}
+void f_00149F08_orig(void) {}
+void f_00149F90_orig(void) {}
+void f_0014A0E8_orig(void) {}
+void f_00165D20_orig(void) {}
+void f_00165E88_orig(void) {}
+void f_00165F08_orig(void) {}
+void f_00166468_orig(void) {}
+void f_00166480_orig(void) {}
+void f_00166708_orig(void) {}
+void f_0013F780_orig(void) {}
+void f_0014B1F0_orig(void) {}
+void f_001645B0_orig(void) {}
+void f_001597E8_orig(void) {}
+void f_00159B60_orig(void) {}
+void f_00164E60_orig(void) {}
+void f_00166F48_orig(void) {}
+void f_001675C0_orig(void) {}
+void f_001DA018_orig(void) {}
+
+// ---- Guest callee stubs ----
+void f_0012E870(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(guest_alloc(g_ee.r[4].uw[0])); }
+void f_0012E7D0(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(guest_alloc(g_ee.r[4].uw[0])); }
+void f_00165E10(void) { g_ee.r[2].sd[0] = 0; }
+void f_003A5FD0(void) {
+    std::memset(g_ram + g_ee.r[4].uw[0], static_cast<uint8_t>(g_ee.r[5].uw[0]), g_ee.r[6].uw[0]);
+    g_ee.r[2].sd[0] = static_cast<int32_t>(g_ee.r[4].uw[0]);
+}
+void f_003A7068(void) { g_ee.r[2].sd[0] = 0; }
+void f_00151408(void) {
+    const uint32_t out = g_ee.r[4].uw[0];
+    const uint32_t sp = g_ee.r[5].uw[0];
+    if (sp == kSplineGoal1) { swf(out, -50.0f); swf(out + 4u, 0.0f); }
+    else if (sp == kSplineGoal2) { swf(out, 50.0f); swf(out + 4u, 0.0f); }
+    else { swf(out, 0.0f); swf(out + 4u, 0.0f); }
+    g_ee.r[2].sd[0] = 0;
+}
+void f_00151700(void) { g_ee.r[2].sd[0] = 0; }
+void f_00151768(void) { g_ee.r[2].sd[0] = 0; }
+void f_00151878(void) {
+    const uint32_t sp = g_ee.r[4].uw[0];
+    const float x = g_ee.fpr[12].f, z = g_ee.fpr[13].f;
+    if (sp == kSplineGoal1) g_ee.r[2].sd[0] = (x < -40.0f) ? 1 : 0;
+    else if (sp == kSplineGoal2) g_ee.r[2].sd[0] = (x > 40.0f) ? 1 : 0;
+    else g_ee.r[2].sd[0] = (std::fabs(x) < 35.0f && std::fabs(z) < 25.0f) ? 1 : 0;
+}
+void f_00151958(void) { g_ee.r[2].sd[0] = 1; }
+void f_00151BA0(void) {
+    const uint32_t key = g_ee.r[4].uw[0];
+    if (key == 0x003F4F18u) g_ee.r[2].sd[0] = static_cast<int32_t>(kSplineGoal1);
+    else if (key == 0x003F4F20u) g_ee.r[2].sd[0] = static_cast<int32_t>(kSplineGoal2);
+    else g_ee.r[2].sd[0] = static_cast<int32_t>(kSplineBound);
+}
+void f_00125388(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(kValWrapBase); }
+void f_00176768(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(kValWrapBase + 0x100u); }
+void f_0013D2F8(void) { g_ee.r[2].sd[0] = 0; }
+void f_0014ED38(void) { g_ee.r[2].sd[0] = 0; }
+void f_0014FE40(void) { g_ee.r[2].sd[0] = 0; }
+void f_001D8F58(void) { g_ee.r[2].sd[0] = 0; }
+void f_00211D88(void) { g_ee.fpr[0].f = 1.0f; }
+void f_00212600(void) { g_ee.r[2].sd[0] = 1; }
+void f_00212778(void) { g_ee.r[2].sd[0] = 0; }
+void f_00355290(void) { g_ee.r[2].sd[0] = 0x0010F100; }
+void f_00331E48(void) { g_ee.r[2].sd[0] = 0; }
+void f_0039BB28(void) { g_ee.fpr[0].f = std::cos(g_ee.fpr[12].f); }
+void f_0039BD68(void) { g_ee.fpr[0].f = std::sin(g_ee.fpr[12].f); }
+void f_003A3CC8(void) { g_ee.r[2].sd[0] = 0; }
+void f_00164A78(void) { g_ee.r[2].sd[0] = 1; }
+void f_001653D8(void) { g_ee.r[2].sd[0] = 0; }
+void f_0012A270(void) { g_ee.r[2].sd[0] = s_wrangle_diff; }
+void f_00159BA0(void) { g_ee.r[2].sd[0] = 0; }
+void f_0015A678(void) { g_ee.r[2].sd[0] = 0; }
+void f_0012F4F0(void) { g_ee.r[2].sd[0] = 0; }
+void f_00167E30(void) { g_ee.r[2].sd[0] = 0; }
+void f_00179A08(void) {
+    const int32_t slot = g_ee.r[4].sw[0];
+    const uint32_t car = kCarsBase + static_cast<uint32_t>(slot) * 0x300u;
+    const uint32_t ctrl = car + 0x280u;
+    MEM_SW(car + 608u, ctrl);
+    MEM_SW(ctrl + 0u, kCtrlVt);
+    MEM_SW(ctrl + 4u, static_cast<uint32_t>(slot));
+    g_ee.r[2].sd[0] = static_cast<int32_t>(car);
+}
+void f_0018A968(void) { g_ee.r[2].sd[0] = 0; }
+void f_00201368(void) { g_ee.r[2].sd[0] = 0; }
+void f_001673B8(void) { g_ee.r[2].sd[0] = 0; }
+void f_00189F50(void) { g_ee.r[2].sd[0] = 0; }
+void f_00201848(void) { g_ee.r[2].sd[0] = 0; }
+void f_001657D0(void) { g_ee.r[2].sd[0] = 0; }
+void f_00165B80(void) { g_ee.r[2].sd[0] = 0; }
+void f_002018E0(void) {
+    s_results.emplace_back(g_ee.r[4].sw[0], g_ee.r[5].sw[0]);
+    g_ee.r[2].sd[0] = 0;
+}
+void f_00178DB0(void) { g_ee.r[2].sd[0] = 0x0010D000; }
+void f_00138178(void) { g_ee.fpr[0].f = 100.0f; }
+void f_001D95D0(void) { g_ee.r[2].sd[0] = 0; }
+void f_0014A1C8(void) { g_ee.r[2].sd[0] = 100; }
+void f_001DA528(void) { g_ee.r[2].sd[0] = 7; }
+void f_0013EA08(void) { g_ee.fpr[0].f = 4.0f; }
+void f_0013ABF0(void) { g_ee.r[2].sd[0] = 0x0010D100; }
+void f_0013A950(void) { MEM_SW(g_ee.r[4].uw[0], 0u); g_ee.r[2].sd[0] = 0; }
+void f_001BC2B0(void) { g_ee.r[2].sd[0] = 3; }
+void f_001BC2C0(void) { g_ee.r[2].sd[0] = 1; }
+void f_001BBED0(void) {
+    const int32_t slot = g_ee.r[4].sw[0];
+    const uint32_t obj = kCarsBase + static_cast<uint32_t>(slot) * 0x300u + 0x280u;
+    MEM_SW(obj + 0u, kCtrlVt);
+    MEM_SW(obj + 4u, static_cast<uint32_t>(slot));
+    g_ee.r[2].sd[0] = static_cast<int32_t>(obj);
+}
+void f_001BC328(void) {
+    const int32_t slot = g_ee.r[4].sw[0];
+    g_ee.r[2].sd[0] = (slot >= 0 && slot < 16) ? s_car_finished[static_cast<size_t>(slot)] : 0;
+}
+void f_00166A38(void) { g_ee.r[2].sd[0] = s_detention_runners_won; }
+
+}  // extern "C"
+
+int main() {
+    g_ram = static_cast<uint8_t *>(std::calloc(1, EE_RAM_SIZE));
+    if (!g_ram) return 1;
+    g_vu0.mem = s_vu0_mem;
+    g_vu0.mem_mask = sizeof(s_vu0_mem) - 1;
+
+    MEM_SW(kCtrlVt + 60u, 0x00320010u);
+    MEM_SW(kCtrlVt + 16u, 0x00320014u);
+    MEM_SW(kMasterVt + 36u, 0x00320020u);
+    MEM_SW(kMasterVt + 136u, 0x00320030u);
+
+    // -------------------------------------------------------------------------
+    // 1. match_rules::target_count
+    // -------------------------------------------------------------------------
+    {
+        match_rules::Rules r{};
+        r.targets = 0;
+        match_rules::set_active(r);
+        check(match_rules::target_count(6, 1) == 1, "target_count default=1");
+        check(match_rules::target_count(6, 3) == 3, "target_count default=3");
+        check(match_rules::target_count(2, 5) == 1, "target_count default clamped to grid-1");
+
+        r.targets = match_rules::kTargetsAllVs1;
+        match_rules::set_active(r);
+        check(match_rules::target_count(12, 4) == 1, "target_count ALL VS 1 == 1");
+
+        r.targets = 3;
+        match_rules::set_active(r);
+        check(match_rules::target_count(6, 1) == 3, "target_count explicit 3 on 6");
+        check(match_rules::target_count(3, 1) == 2, "target_count explicit 3 clamped to 2 on 3");
+        check(match_rules::target_count(3, 1, true) == 3, "target_count allow_equal_grid=true");
+        check(match_rules::target_count(1, 1) == 1, "target_count grid=1 returns 1");
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Gauntlet multi-hearse (3 hearses vs 3 hunters)
+    // -------------------------------------------------------------------------
+    {
+        decomp_asymmetric::clear_multitarget_state();
+        match_rules::Rules r{};
+        r.targets = 3;
+        match_rules::set_active(r);
+
+        const uint32_t types[] = {0x50u, 0x51u, 0x51u, 0x51u, 0x51u, 0x51u};
+        setup_desc(6, types);
+        MEM_SW(kHeapCursorAddr, kHeapBase);
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
+        f_00147920();
+        const uint32_t master = g_ee.r[2].uw[0];
+
+        check(decomp_asymmetric::gauntlet_target_count() == 3, "gauntlet 3 targets");
+        for (int32_t s = 0; s < 6; ++s) {
+            const bool want = (s < 3);
+            check(decomp_asymmetric::is_gauntlet_target(s) == want, "gauntlet is_gauntlet_target");
+
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+            g_ee.r[5].sd[0] = s;
+            f_00147AF0();
+            check(g_ee.r[2].sw[0] == (want ? 1 : 0), "gauntlet 0x147AF0");
+
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+            g_ee.r[5].sd[0] = s;
+            f_00149A10();
+            check(g_ee.r[2].sw[0] == (want ? 1 : 0), "gauntlet 0x149A10");
+
+            const uint32_t params = 0x0010C000u;
+            MEM_SW(params + 56u, 0x3F800000u);  // 1.0f
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+            g_ee.r[5].sd[0] = s;
+            g_ee.r[6].sd[0] = static_cast<int32_t>(params);
+            f_00149BF8();
+            check(MEM_LW(params + 56u) == (want ? 0x3F800000u : 0x3F000000u), "gauntlet dmg_scale");
+        }
+
+        // Shared siren dispatch 0x1DA018 for Gauntlet
+        MEM_SW(decomp_asymmetric::kEventMasterPtrAddr, master);
+        for (int32_t s = 0; s < 6; ++s) {
+            reset_regs();
+            g_ee.r[4].sd[0] = s;
+            f_001DA018();
+            check(g_ee.r[2].sw[0] == (s < 3 ? 1 : 0), "0x1DA018 gauntlet siren");
+        }
+
+        // Hearse 0 wrecked, hearses 1 & 2 alive -> still running, lead slot updated to 1
+        s_car_finished.fill(0);
+        s_car_wrecked.fill(0);
+        s_car_wrecked[0] = 1;
+        MEM_SW(master + decomp_asymmetric::kGauntletOffState, 2u);
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+        f_0014A0E8();
+        check(MEM_LW(master + decomp_asymmetric::kGauntletOffState) == 2u, "gauntlet still running with 2 alive");
+        check(MEM_LW(decomp_asymmetric::kGauntletSlotAddr) == 1u, "gauntlet lead updated to live slot 1");
+
+        // Hearse 1 finishes -> hearses win (state 0), update awards rank 1 to 0,1,2 and rank 2 to 3,4,5
+        s_car_finished[1] = 1;
+        s_results.clear();
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+        f_00149F90();
+        check(MEM_LW(master + decomp_asymmetric::kGauntletOffState) == 0u, "gauntlet hearse finished -> state 0");
+        check(MEM_LW(decomp_asymmetric::kGauntletSlotAddr) == 1u, "gauntlet winner slot 1");
+        check(s_results.size() == 6u, "gauntlet 6 results posted");
+        for (const auto &pr : s_results) {
+            check(pr.second == (pr.first < 3 ? 1 : 2), "gauntlet hearses win ranks");
+        }
+
+        // All hearses wrecked -> hunters win (state 1)
+        s_car_finished.fill(0);
+        s_car_wrecked[0] = 1;
+        s_car_wrecked[1] = 1;
+        s_car_wrecked[2] = 1;
+        MEM_SW(master + decomp_asymmetric::kGauntletOffState, 2u);
+        s_results.clear();
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+        f_00149F90();
+        check(MEM_LW(master + decomp_asymmetric::kGauntletOffState) == 1u, "gauntlet all wrecked -> state 1");
+        for (const auto &pr : s_results) {
+            check(pr.second == (pr.first < 3 ? 2 : 1), "gauntlet hunters win ranks");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Detention multi-bus (2 buses vs 4 runners)
+    // -------------------------------------------------------------------------
+    {
+        decomp_asymmetric::clear_multitarget_state();
+        match_rules::Rules r{};
+        r.targets = 2;
+        match_rules::set_active(r);
+
+        const uint32_t types[] = {0x51u, 0x50u, 0x51u, 0x51u, 0x51u, 0x51u};
+        setup_desc(6, types);
+        MEM_SW(kHeapCursorAddr, kHeapBase);
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
+        f_00165D20();
+        const uint32_t master = g_ee.r[2].uw[0];
+
+        check(decomp_asymmetric::detention_target_count() == 2, "detention 2 buses");
+        // Native human at slot 1 + next slot 0 => slots 0 and 1 are buses!
+        for (int32_t s = 0; s < 6; ++s) {
+            const bool is_bus = (s == 0 || s == 1);
+            check(decomp_asymmetric::is_detention_target(s) == is_bus, "detention is_detention_target");
+
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+            g_ee.r[5].sd[0] = s;
+            f_00165E88();
+            check(g_ee.r[2].sw[0] == (is_bus ? 0 : 7), "detention 0x165E88 role");
+
+            const uint32_t params = 0x0010C100u;
+            MEM_SW(params + 56u, 0x3F800000u);
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+            g_ee.r[5].sd[0] = s;
+            g_ee.r[6].sd[0] = static_cast<int32_t>(params);
+            f_00166468();
+            check(MEM_LW(params + 56u) == (is_bus ? 0u : 0x3F800000u), "detention bus invincible");
+        }
+
+        // Shared siren dispatch 0x1DA018 for Detention
+        MEM_SW(decomp_asymmetric::kEventMasterPtrAddr, master);
+        for (int32_t s = 0; s < 6; ++s) {
+            reset_regs();
+            g_ee.r[4].sd[0] = s;
+            f_001DA018();
+            check(g_ee.r[2].sw[0] == ((s == 0 || s == 1) ? 1 : 0), "0x1DA018 detention siren");
+        }
+
+        // Mark all 4 runners (slots 2..5) as busted -> Detention update finishes and awards buses rank 1
+        const uint32_t tab = MEM_LW(master + decomp_asymmetric::kDetentionOffTablePtr);
+        for (int32_t s = 2; s < 6; ++s) {
+            MEM_SW(tab + static_cast<uint32_t>(s) * 16u + 4u, 2u);
+        }
+        MEM_SW(master + 16u, 0u);
+        s_detention_runners_won = 0;
+        s_results.clear();
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(master);
+        f_00166708();
+        check(MEM_LW(master + 16u) == 1u, "detention done when all 4 runners resolved");
+        check(s_results.size() == 6u, "detention 6 results posted");
+        for (const auto &pr : s_results) {
+            const bool is_bus = (pr.first == 0 || pr.first == 1);
+            check(pr.second == (is_bus ? 1 : 2), "detention buses win ranks");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Wrangling multi-quarry (0x159B60) + 0x1DA018
+    // -------------------------------------------------------------------------
+    {
+        match_rules::Rules r{};
+        r.targets = 3;
+        match_rules::set_active(r);
+        for (int32_t i = 0; i < 6; ++i) {
+            reset_regs();
+            g_ee.r[4].sd[0] = i;
+            g_ee.r[5].sd[0] = 6;
+            f_00159B60();
+            check(g_ee.r[2].sw[0] == (i < 3 ? 1 : 0), "wrangling 3 quarries on 6");
+        }
+
+        r.targets = match_rules::kTargetsAllVs1;
+        match_rules::set_active(r);
+        for (int32_t i = 0; i < 6; ++i) {
+            reset_regs();
+            g_ee.r[4].sd[0] = i;
+            g_ee.r[5].sd[0] = 6;
+            f_00159B60();
+            check(g_ee.r[2].sw[0] == (i == 0 ? 1 : 0), "wrangling ALL VS 1");
+        }
+
+        // 0x1DA018 reads WrangleMaster tab[slot].role
+        const uint32_t wmaster = 0x0010C400u;
+        const uint32_t wtab = 0x0010C500u;
+        MEM_SW(wmaster + 0x00u, decomp_asymmetric::kWrangleVtableAddr);
+        MEM_SW(wmaster + decomp_asymmetric::kWrangleOffTabPtr, wtab);
+        MEM_SW(wmaster + decomp_asymmetric::kWrangleOffCount, 6u);
+        for (uint32_t i = 0; i < 6u; ++i) {
+            MEM_SW(wtab + i * 12u + 4u, (i < 3u) ? 1u : 0u);
+        }
+        MEM_SW(decomp_asymmetric::kEventMasterPtrAddr, wmaster);
+        r.targets = 3;
+        match_rules::set_active(r);
+        for (int32_t s = 0; s < 6; ++s) {
+            reset_regs();
+            g_ee.r[4].sd[0] = s;
+            f_001DA018();
+            check(g_ee.r[2].sw[0] == (s < 3 ? 1 : 0), "0x1DA018 wrangling siren");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Soccer >10-car overflow cap + multi-ball metadata (0x14B1F0)
+    // -------------------------------------------------------------------------
+    {
+        match_rules::Rules r{};
+        r.targets = 3;
+        match_rules::set_active(r);
+
+        uint32_t types14[14];
+        for (int i = 0; i < 14; ++i) types14[i] = (i == 0) ? 0x50u : 0x51u;
+        s_soccer_max_cars = 14;
+        setup_desc(14, types14);
+        MEM_SW(kValWrapBase + 0x20u, kValObjBase);
+        MEM_SW(kValObjBase + 0x00u, kValObjVt);
+        MEM_SW(kValObjVt + 0x20u, 0x00310000u);
+        MEM_SW(kValObjVt + 0x28u, 0x00310004u);
+        MEM_SW(kValObjVt + 0x30u, 0x00310008u);
+        MEM_SW(kValObjVt + 0x3Cu, 0x0031000Cu);
+        MEM_SW(kValObjVt + 0x54u, 0x00310010u);
+        auto write_rect = [](uint32_t base, float x0, float x1, float z0, float z1) {
+            MEM_SW(base + 0x800u, 4u);
+            swf(base + 0u, x0); swf(base + 4u, z0);
+            swf(base + 8u, x1); swf(base + 12u, z0);
+            swf(base + 16u, x1); swf(base + 20u, z1);
+            swf(base + 24u, x0); swf(base + 28u, z1);
+        };
+        write_rect(kSplineGoal1, -60.0f, -40.0f, -10.0f, 10.0f);
+        write_rect(kSplineGoal2, 40.0f, 60.0f, -10.0f, 10.0f);
+        MEM_SW(kHeapCursorAddr, kHeapBase);
+        reset_regs();
+        g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
+        f_0014B1F0();
+        const uint32_t soc = g_ee.r[2].uw[0];
+
+        check(MEM_LW(soc + decomp_asymmetric::kSoccerOffCarsPerTeam) == 5u, "soccer inline capped at 5/team");
+        check(MEM_LW(soc + 0x790u) == kSplineGoal1, "soccer goal_1 not corrupted");
+        check(MEM_LW(soc + 0xE80u) == kSplineGoal2, "soccer goal_2 not corrupted");
+        check(decomp_asymmetric::soccer_extra_slots().size() == 4u, "soccer 4 overflow slots tracked");
+        check(decomp_asymmetric::soccer_ball_count() == 3, "soccer 3 balls tracked");
+    }
+
+    if (s_failures != 0) {
+        std::fprintf(stderr, "tests/decomp_asymmetric_events_test: %d failure(s)\n", s_failures);
+        return 1;
+    }
+    std::puts("tests/decomp_asymmetric_events_test: ALL MULTI-TARGET TESTS PASS");
+    return 0;
+}

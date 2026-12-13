@@ -763,6 +763,11 @@ if(BUILD_TESTING)
     add_test(NAME DecompAsymmetricEvents COMMAND eod_decomp_asymmetric_events_test)
     set_tests_properties(DecompAsymmetricEvents PROPERTIES ENVIRONMENT "EOD_DIFF=all;EOD_DIFF_RAM_MB=8")
 
+    add_executable(multitarget_asymmetric_events_test tests/decomp_asymmetric_events_test.cpp
+      src/decomp_asymmetric_events.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c)
+    target_include_directories(multitarget_asymmetric_events_test PRIVATE runtime runtime/include src)
+    add_test(NAME MultiTargetAsymmetricEvents COMMAND multitarget_asymmetric_events_test)
+
     set(EOD_VEHICLE_INTERACTIONS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_vehicle_interactions_test_gen)
     set(EOD_VEHICLE_INTERACTIONS_TEST_SOURCES
       ${EOD_VEHICLE_INTERACTIONS_TEST_GEN}/rec_022.c

@@ -5,6 +5,7 @@
 // Include Winsock/POSIX socket headers before EE register macros (`#define R g_ee.r`).
 #include "netplay_relay.h"
 #include "core/memory.h"
+#include "netplay_battle.h"
 #include "netplay_car.h"
 #include "netplay_event_completion.h"
 #include "netplay_invariants.h"
@@ -262,7 +263,7 @@ void test_headless_wire_and_relay_smoke() {
 // Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
 void test_wide_grid_wire() {
     using namespace netplay;
-    static_assert(kProtocol == 17 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(kProtocol == 18 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
     static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
     for (int n : {17, 32, 64, kMaxPlayers}) {
         // K_START participant mask: every guest slot survives, nothing else is set.
@@ -320,19 +321,36 @@ void test_wide_grid_wire() {
 // Host match rules (lobby option + K_START trailer): wire round-trip, clamping and GAME DEFAULT wrap.
 void test_match_rules_wire() {
     using namespace netplay;
-    match_rules::Rules in;
-    in.kills = 999; in.time_limit_s = 600; in.flags = 12; in.laps = 7;
-    Writer w;
-    put_rules(w, in);
-    Reader r(w.b.data(), w.b.size());
-    require(get_rules(r) == in && r.p == r.e, "match rules round-trip");
-    Reader short_r(w.b.data(), 3);
-    require(get_rules(short_r) == match_rules::Rules{}, "truncated match rules fall back to game defaults");
+    for (int t : {match_rules::kTargetsAllVs1, 0, 1, match_rules::kMaxTargets}) {
+        match_rules::Rules in;
+        in.kills = 999; in.time_limit_s = 600; in.flags = 12; in.laps = 7; in.targets = t;
+        Writer w;
+        put_rules(w, in);
+        Reader r(w.b.data(), w.b.size());
+        require(get_rules(r) == in && r.p == r.e, "match rules round-trip including targets");
+        if (t == match_rules::kMaxTargets) {
+            // Backward-safe 6-byte payload (without targets byte) decodes with targets == 0.
+            Reader legacy_r(w.b.data(), 6);
+            match_rules::Rules legacy = get_rules(legacy_r);
+            require(legacy.kills == 999 && legacy.time_limit_s == 600 && legacy.flags == 12 &&
+                    legacy.laps == 7 && legacy.targets == 0, "6-byte rules payload defaults targets to 0");
+            Reader short_r(w.b.data(), 3);
+            require(get_rules(short_r) == match_rules::Rules{}, "truncated match rules fall back to game defaults");
+        }
+    }
     match_rules::Rules wild;
-    wild.kills = 5000; wild.time_limit_s = 5; wild.flags = -3; wild.laps = 80;
+    wild.kills = 5000; wild.time_limit_s = 5; wild.flags = -3; wild.laps = 80; wild.targets = 200;
     const match_rules::Rules c = match_rules::clamp(wild);
     require(c.kills == match_rules::kMaxKills && c.time_limit_s == match_rules::kMinTime && c.flags == 0 &&
-            c.laps == match_rules::kMaxLaps, "match rules clamp");
+            c.laps == match_rules::kMaxLaps && c.targets == match_rules::kMaxTargets, "match rules clamp hi");
+    wild.targets = -5;
+    require(match_rules::clamp(wild).targets == match_rules::kTargetsAllVs1, "match rules clamp lo targets");
+    require(match_rules::step_targets(0, +1) == match_rules::kTargetsAllVs1 &&
+            match_rules::step_targets(match_rules::kTargetsAllVs1, +1) == 2 &&
+            match_rules::step_targets(match_rules::kTargetsAllVs1, -1) == 0 &&
+            match_rules::step_targets(0, -1) == match_rules::kMaxTargets &&
+            match_rules::step_targets(match_rules::kMaxTargets, +1) == 0,
+            "targets step cycles GAME DEFAULT <-> ALL VS 1 <-> 2..kMaxTargets");
     require(match_rules::step_kills(0, +1) == 1 && match_rules::step_kills(1, -1) == 0 &&
             match_rules::step_kills(0, -1) == match_rules::kMaxKills && match_rules::step_kills(match_rules::kMaxKills, +1) == 0,
             "kills step wraps through GAME DEFAULT");
@@ -345,10 +363,179 @@ void test_match_rules_wire() {
     match_rules::set_active({});
 }
 
+// Verify all 128-car / 128-player online packets stay strictly <= kMaxDatagramBytes (1200B).
+void test_mtu_chunking_128_cars() {
+    using namespace netplay;
+    constexpr size_t N = static_cast<size_t>(kMaxPlayers);
+    static_assert(N == 128);
+
+    auto make_car = [](size_t i) {
+        netplay_car::State s{};
+        s.pose[9] = float(i) * 3.5f; s.pose[10] = 0.5f; s.pose[11] = -float(i) * 2.0f;
+        s.vel[0] = 12.0f; s.vel[2] = -5.0f;
+        s.gas = 0.75f; s.gear = 2; s.damage = 0.25f; s.damage_stage = 1; s.warp_gen = uint8_t(i & 7);
+        return s;
+    };
+
+    // 1. K_SNAP: chunked into <= kMaxSnapCarsPerPacket cars per datagram.
+    {
+        size_t max_pkt = 0, decoded_slots = 0;
+        for (size_t start = 0; start < N; start += kMaxSnapCarsPerPacket) {
+            const size_t end = std::min(N, start + kMaxSnapCarsPerPacket);
+            Writer w;
+            w.u32(77u);
+            w.u8(static_cast<uint32_t>(end - start));
+            for (size_t i = start; i < end; ++i) put_car(w, static_cast<uint8_t>(i), 500u, make_car(i));
+            const size_t total_bytes = kOuterHeaderBytes + w.b.size();
+            max_pkt = std::max(max_pkt, total_bytes);
+            require(total_bytes <= kMaxDatagramBytes, "K_SNAP 128-car chunk exceeds 1200B MTU");
+            Reader r(w.b.data(), w.b.size());
+            require(r.u32() == 77u && r.u8() == (end - start), "K_SNAP header round-trip");
+            for (size_t i = start; i < end; ++i) {
+                uint8_t slot = 0; uint32_t tick = 0; netplay_car::State st{};
+                require(get_car(r, slot, tick, st) && slot == i && tick == 500u, "K_SNAP car round-trip");
+                ++decoded_slots;
+            }
+            require(r.ok && r.p == r.e, "K_SNAP chunk exact read");
+        }
+        require(decoded_slots == N && max_pkt <= kMaxDatagramBytes, "K_SNAP 128-car chunking complete");
+    }
+
+    // 2. K_GRID: paginated <= kMaxGridCarsPerPacket cars per datagram + out-of-order reassembly.
+    {
+        std::vector<netplay_car::State> grid;
+        grid.reserve(N);
+        for (size_t i = 0; i < N; ++i) grid.push_back(make_car(i));
+        const uint8_t pages = grid_page_count(N);
+        require(pages > 1, "128-car K_GRID spans multiple pages");
+        std::vector<netplay_car::State> reassembled(N);
+        SlotMask seen;
+        for (int pg = int(pages) - 1; pg >= 0; --pg) {
+            Writer w;
+            put_grid_page(w, 99u, grid, static_cast<uint8_t>(pg));
+            require(kOuterHeaderBytes + w.b.size() <= kMaxDatagramBytes, "K_GRID 128-car page exceeds 1200B MTU");
+            Reader r(w.b.data(), w.b.size());
+            uint32_t eid = 0; uint8_t total = 0, got_pg = 0, got_pages = 0;
+            std::vector<std::pair<uint8_t, netplay_car::State>> cars;
+            require(get_grid_page(r, eid, total, got_pg, got_pages, cars) &&
+                    eid == 99u && total == N && got_pg == pg && got_pages == pages, "K_GRID page decode");
+            for (const auto &entry : cars) {
+                reassembled[entry.first] = entry.second;
+                slot_set(seen, entry.first);
+            }
+        }
+        require(seen.count() == N && std::fabs(reassembled[N - 1].pose[9] - grid[N - 1].pose[9]) < 0.01f,
+                "K_GRID 128-car reassembly");
+    }
+
+    // 3. K_BATTLE_STATE: worst-case 128 seats ALL with active respawn car payloads.
+    {
+        BattleFrame src{};
+        src.tick = 1234u;
+        for (size_t i = 0; i < N; ++i) {
+            src.seats[i].kills = static_cast<uint32_t>(i);
+            src.seats[i].deaths = 2u;
+            src.seats[i].penalties = 1u;
+            src.seats[i].dead = (i & 1u) != 0;
+            src.seats[i].spawn_tick = 1200u;
+            src.seats[i].spawn = make_car(i);
+        }
+        const uint8_t pages = battle_frame_page_count(N);
+        require(pages > 1, "128-car K_BATTLE_STATE spans multiple pages");
+        BattleFrame dst{};
+        uint32_t mask = 0;
+        for (uint8_t pg = 0; pg < pages; ++pg) {
+            Writer w;
+            w.u32(42u); // event_id
+            put_battle_frame_page(w, src, N, pg);
+            require(kOuterHeaderBytes + w.b.size() <= kMaxDatagramBytes, "K_BATTLE_STATE 128-car worst-case page exceeds 1200B MTU");
+            Reader r(w.b.data(), w.b.size());
+            require(r.u32() == 42u, "K_BATTLE_STATE event_id");
+            BattleFramePage decoded{};
+            require(get_battle_frame_page(r, N, decoded) && decoded.tick == src.tick && decoded.page == pg && decoded.pages == pages,
+                    "K_BATTLE_STATE page decode");
+            dst.tick = decoded.tick;
+            for (uint8_t k = 0; k < decoded.count; ++k) dst.seats[decoded.start + k] = decoded.seats[k];
+            mask |= (1u << pg);
+        }
+        require(mask == ((1u << pages) - 1u) && dst.seats[N - 1].kills == N - 1 && dst.seats[N - 1].spawn_tick == 1200u,
+                "K_BATTLE_STATE 128-car reassembly");
+    }
+
+    // 4. K_EVENT_RESULTS: worst-case 128 BattleScore rows with 16-char names.
+    {
+        std::vector<EventResultRow> rows;
+        rows.reserve(N);
+        for (size_t i = 0; i < N; ++i) {
+            rows.push_back({static_cast<uint8_t>(i), EventFinishState::BattleScore, static_cast<uint8_t>(i + 1),
+                            "DriverName123456", static_cast<int32_t>(128 - i)});
+        }
+        const uint8_t pages = event_results_page_count(N);
+        require(pages > 1, "128-car K_EVENT_RESULTS spans multiple pages");
+        std::vector<EventResultRow> assembled;
+        for (uint8_t pg = 0; pg < pages; ++pg) {
+            Writer w;
+            w.u32(55u); w.u32(9999u); // event_id, show_ms
+            put_event_results_page(w, rows, pg);
+            require(kOuterHeaderBytes + w.b.size() <= kMaxDatagramBytes, "K_EVENT_RESULTS 128-car page exceeds 1200B MTU");
+            Reader r(w.b.data(), w.b.size());
+            require(r.u32() == 55u && r.u32() == 9999u, "K_EVENT_RESULTS header");
+            uint8_t total = 0, got_pg = 0, got_pages = 0;
+            std::vector<EventResultRow> page_rows;
+            require(get_event_results_page(r, total, got_pg, got_pages, page_rows) &&
+                    total == N && got_pg == pg && got_pages == pages, "K_EVENT_RESULTS page decode");
+            for (auto &row : page_rows) assembled.push_back(std::move(row));
+        }
+        require(assembled.size() == N && validate_assembled_event_results(assembled) &&
+                assembled.back().slot == N - 1 && assembled.back().score == 1,
+                "K_EVENT_RESULTS 128-car reassembly");
+    }
+
+    // 5. K_LOBBY: worst-case 128 human players + max-length mode/track/map metadata.
+    {
+        std::vector<LobbyPlayerWire> players;
+        players.reserve(N);
+        for (size_t i = 0; i < N; ++i) {
+            players.push_back({static_cast<uint8_t>(i), "PlayerName123456", (i & 1u) != 0,
+                               std::string(48, 'V'), static_cast<uint16_t>(10 + i), (i & 2u) != 0});
+        }
+        const uint8_t pages = lobby_page_count(N);
+        require(pages > 1, "128-player K_LOBBY spans multiple pages");
+        std::vector<LobbyPlayerWire> assembled;
+        for (uint8_t pg = 0; pg < pages; ++pg) {
+            Writer w;
+            w.u32(12345u); w.u32(7u); w.u8(0u); w.str(std::string(40, 'M'), 40); w.u8(0u);
+            put_lobby_players_page(w, players, pg);
+            w.str(std::string(40, 'T'), 40); w.u8(0xFFu); w.u8(static_cast<uint32_t>(N));
+            for (int q = 0; q < 4; ++q) w.u8(4u);
+            w.str(std::string(64, 'H'), 64); w.u32(1024u); w.str(std::string(160, 'X'), 160);
+            w.u8(0u);
+            match_rules::Rules mr; mr.targets = match_rules::kTargetsAllVs1;
+            put_rules(w, mr);
+            require(kOuterHeaderBytes + w.b.size() <= kMaxDatagramBytes, "K_LOBBY 128-player worst-case page exceeds 1200B MTU");
+            Reader r(w.b.data(), w.b.size());
+            (void)r.u32(); (void)r.u32(); (void)r.u8(); (void)r.str(); (void)r.u8();
+            uint8_t total = 0, got_pg = 0, got_pages = 0;
+            std::vector<LobbyPlayerWire> page_players;
+            require(get_lobby_players_page(r, total, got_pg, got_pages, page_players) &&
+                    total == N && got_pg == pg && got_pages == pages, "K_LOBBY page decode");
+            (void)r.str(); (void)r.u8(); (void)r.u8();
+            for (int q = 0; q < 4; ++q) (void)r.u8();
+            (void)r.str(); (void)r.u32(); (void)r.str(); (void)r.u8();
+            const match_rules::Rules got_mr = get_rules(r);
+            require(r.ok && r.p == r.e && got_mr.targets == match_rules::kTargetsAllVs1, "K_LOBBY trailer round-trip");
+            for (auto &pl : page_players) assembled.push_back(std::move(pl));
+        }
+        require(assembled.size() == N && assembled.front().id == 0 && assembled.back().id == N - 1,
+                "K_LOBBY 128-player reassembly");
+    }
+}
+
 } // namespace
 
 int main() {
     test_match_rules_wire();
+    test_mtu_chunking_128_cars();
     test_wide_grid_wire();
     test_lobby_capacity_invariants();
     test_bot_count_and_grid_size_invariants();

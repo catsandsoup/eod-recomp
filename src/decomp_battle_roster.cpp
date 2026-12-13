@@ -43,6 +43,7 @@ void f_0012A270(void);  // RosterGetHumanCount()
 void f_00112408(void);  // RosterFinalizeDescriptions(header, records)
 void f_0012A220(void);  // DriverIsHumanPad(driver_id, pad_idx)
 void f_0012A2F0(void);  // RosterGetTrailerEntry(kind, idx)
+void f_0012A368(void);  // RosterGetTrailerCount(kind)
 void f_0012A460(void);  // VehicleInfoGetById(vehicle_id)
 void f_0012A560(void);  // DriverInfoGetById(driver_id)
 void f_0013D460(void);  // GetHumanPlayerCount()
@@ -444,10 +445,11 @@ void roster_resolve_car_descriptions_impl() {
     }
 
     // 4. Event type 0x8000 flag: mark the second half of the roster as Trailer type (0x56).
+    // For odd total, start at ceil(total/2) so floor(total/2) pairs are chained and the odd car runs solo.
     const uint32_t event_type = lwu(desc + kDescOffEventType);
     if ((event_type & 0x8000u) != 0u) {
         const int32_t total = lw(desc + kDescOffCarCount);
-        const int32_t half = total / 2;
+        const int32_t half = (total + 1) / 2;
         for (int32_t k = half; k < total; ++k) {
             sw(records + static_cast<uint32_t>(k) * kCarRecordStride + kCarOffType, kCarTypeTrailer);
         }
@@ -455,13 +457,16 @@ void roster_resolve_car_descriptions_impl() {
 
     // 5. Event type 0x800 flag (Trailer Race): append one trailer record per initial participant.
     if ((event_type & 0x800u) != 0u) {
+        set(4, 1);
+        call(f_0012A368, 0x00111C70u);
+        const int32_t trailer_pool = static_cast<int32_t>(reg(2)) > 0 ? static_cast<int32_t>(reg(2)) : 1;
         for (int32_t t = 0; t < initial_count; ++t) {
             const int32_t idx = lw(desc + kDescOffCarCount);
             sw(desc + kDescOffCarCount, static_cast<uint32_t>(idx + 1));
             const uint32_t rec = records + static_cast<uint32_t>(idx) * kCarRecordStride;
 
             set(4, 1);
-            set(5, t);
+            set(5, t % trailer_pool);
             call(f_0012A2F0, 0x00111C78u);
             const int32_t trailer_veh_id = lw(reg(2) + 4u);
 

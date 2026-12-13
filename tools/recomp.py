@@ -249,6 +249,17 @@ _TM = BATTLE["kMaxCars"] * 0x3C
 WORD_PATCHES[0x0030F41C] = (0x240404CC, 0x24040000 | (_TM + 0x1C))  # ExhaustTorchMan size
 WORD_PATCHES[0x0030F3D4] = (0x240604B0, 0x24060000 | _TM)           # record clears
 WORD_PATCHES[0x0030F80C] = (0x240604B0, 0x24060000 | _TM)
+# SkidDustMan (0x154, ptr 0x3D9464, ctor 0x2ED0D0): 20 cars x 4 wheel floats at +0, five particle-system
+# pointers at +0x140..+0x154. 0x2ED068 halves CarCount()*4 floats every update, so past 20 cars it halved the
+# tail pointers and the draw queue (0x2F00B8) called through garbage.
+STRUCT_GROW.append(([0x2EACC4, 0x2EACE0, 0x2EACE8, 0x2EACFC, 0x2EAD04, 0x2EAD18, 0x2EAD20, 0x2EAD34, 0x2EAD90,
+                     0x2EADA4, 0x2EADB8, 0x2EADCC, 0x2EADE0, 0x2EAE20, 0x2EAE38, 0x2EAE4C, 0x2EAE60, 0x2EAE74,
+                     0x2EAEB4, 0x2EAEBC, 0x2EAEC4, 0x2EAECC, 0x2EAED0, 0x2EB16C, 0x2EB334, 0x2EB4EC, 0x2EB698,
+                     0x2EB82C, 0x2EB99C, 0x2EB9C8, 0x2EBC84, 0x2EBCA0, 0x2EBCA4], 0x140, 0x154, BATTLE["kMaxCars"] * 0x10))
+WORD_PATCHES[0x002E88A0] = (0x24040154, 0x24040000 | (BATTLE["kMaxCars"] * 0x10 + 0x14))  # SkidDustMan size
+WORD_PATCHES[0x002EAFF0] = (0x24060140, 0x24060000 | (BATTLE["kMaxCars"] * 0x10))         # record clear
+# Exhaust smoke manager (already sized for kMaxCars at 0x2E8868) cleared only 20 records of 0x14.
+WORD_PATCHES[0x002ED524] = (0x24060190, 0x24060000 | (BATTLE["kMaxCars"] * 0x14))
 # BackfireMan (ptr 0x3DC098): +0 torch manager, then 20 car records of 0x14 and no tail.
 WORD_PATCHES[0x0030ACC8] = (0x24040194, 0x24040000 | (4 + BATTLE["kMaxCars"] * 0x14))
 # Physics mass/contact lists (0x1DD050 MassListInit(n), called once by 0x185300 with n = 20): size them
@@ -295,15 +306,29 @@ INJECT_BEFORE = {
     # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.
     # A fallback pass that still placed nobody (no free chassis left) ends the fill instead of spinning.
     0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) {"
-                 " if (g_davmap_last == R[20].sw[0]) { if (g_davmap_fallback) goto L_0012B718; g_davmap_fallback = 1; }"
+                 " if (g_davmap_last == R[20].sw[0]) {"
+                 "   const int32_t m = (int32_t)MEM_LW(R[21].uw[0] + %#xu); int any_c = 0;"
+                 "   for (int32_t k = 0; k < m; ++k) if (MEM_LW(R[29].uw[0] + 0x50u + 4u * k)) { any_c = 1; MEM_SW(R[29].uw[0] + 0x50u + 4u * k, 0); }"
+                 "   if (g_davmap_fallback && !any_c) goto L_0012B718; g_davmap_fallback = 1;"
+                 " }"
                  " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + 0x19C); int any = 0;"
-                 " for (int32_t n = 0; n < R[7].sw[0]; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
-                 " if (any) goto L_0012B530; } }", [0x0012B530, 0x0012B718]),
+                 " const int32_t lim = R[7].sw[0] - (int32_t)MEM_LW(R[29].uw[0] + %#xu);"
+                 " for (int32_t n = 0; n < lim; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
+                 " if (any) goto L_0012B530; } }" % (0x7C + BATTLE["kDavmapShift"], 0x16C + 2 * max(0, (BATTLE["kChassisCapacity"] - 32) * 4)), [0x0012B530, 0x0012B718]),
     # A whole pass of repeated drivers matched no free chassis (its car is not one any driver owns): in that
     # pass a driver takes any free chassis entry.
     0x0012B68C: (0x54820014, "if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + 0x50u + R[5].uw[0])) R[2].ud[0] = R[4].ud[0];", []),
     0x0012B664: (0x10400027, "if (g_davmap_fallback) R[2].ud[0] = 1;", []),  # and skip the class check (12BEB8)
     0x0012AEF0: (0x27BDFD80, "g_davmap_fallback = 0; g_davmap_last = -1;", []),
+    # Chain Race odd car count (0x1116E0): native half = floor(n/2) marks ceil(n/2) TrailerCars, so the extra
+    # TrailerCar pairs with TrailerCar[0] (or self-tethers if n==1). Advance start to ceil(n/2) so floor(n/2)
+    # pairs are chained and the odd car runs cleanly as a solo unchained racer.
+    0x00111BAC: (0x0245182A, "if (R[5].sw[0] & 1) R[18].sd[0] = (int64_t)(R[18].sw[0] + 1);", []),
+    # ModelLoad (0x34BB10): retail .mod files bake max_instances (e.g. 49 for Arrow.car/low1.mod) at proto+16.
+    # On 64/128-car grids, wrap instance_id (a2) modulo max_instances so slots >= max_instances share an existing
+    # texture-set instance via its native refcount instead of panicking.
+    0x0034BB10: (0x27BDFE70, "{ const int32_t mx = (R[5].uw[0] >= 0x100000u) ? (int32_t)MEM_LW(R[5].uw[0] + 16u) : 0;"
+                 " if (mx > 0 && R[6].sw[0] >= mx) R[6].sd[0] = (int64_t)(R[6].sw[0] % mx); }", []),
 }
 # DAVMap struct {n; driver[30] +4; m +0x7C; chassis[30] +0x80} (0x12A700 a0, RosterSelectContest
 # 0x12AEF0 in/out): both arrays grown to kChassisCapacity, so m and chassis[] move up by kDavmapShift.
@@ -322,6 +347,78 @@ STRUCT_GROW.append(([0x12AB7C, 0x12AC2C, 0x12AD6C, 0x12AE34, 0x12AE60,
 # RosterSelectContest frame (0x280): chassis-used flags sp+0x50 and driver-used flags sp+0xD0 hold 32 each.
 _FW = max(0, (BATTLE["kChassisCapacity"] - 32) * 4)
 FRAME_GROW = {0x0012AEF0: (0x280, [(0xD0, _FW), (0x150, 2 * _FW)])}
+# Particle update 0x2E8A70 keeps one int per car at sp+0 (room for 20) and memsets CarCount()*4 of it.
+FRAME_GROW[0x002E8A70] = (0xD0, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
+# HUD standings 0x105510 keeps 20 x 0xC entries at sp+0x100..0x1F0 before count at sp+0x1F0 and saved regs.
+FRAME_GROW[0x00105510] = (0x300, [(0x1F0, ((BATTLE["kMaxCars"] - 20) * 0xC + 15) & ~15)])
+# Physics contact pool (0x176CA8 -> 0x17D3A8 MassList/ext_imp_tab: 512 -> 4096) & Phob list (0x176B8C: 512 -> 2048).
+WORD_PATCHES[0x00176CA8] = (0x24040200, 0x24041000)
+WORD_PATCHES[0x00176B8C] = (0x24040800, 0x24042000)
+# SoundManager: snd_tab 304 -> 2048 Sound* (0x239730), DestroyWhenStopped queue 32 -> 256 (STRUCT_GROW +0x1E4..+0x20C).
+WORD_PATCHES[0x00239730] = (0x240404C0, 0x24042000)
+WORD_PATCHES[0x00237680] = (0x2404020C, 0x2404058C)  # SoundManager size 0x20C + (256-32)*4
+WORD_PATCHES[0x0023A8FC] = (0x2C620020, 0x2C620100)  # sltiu 32 -> 256
+STRUCT_GROW.append(([
+    0x239764, 0x23979C, 0x2397E8, 0x2398C0, 0x2398CC, 0x2398F0, 0x239908, 0x2399F0, 0x239A00, 0x239A44,
+    0x239A70, 0x239B80, 0x239C0C, 0x239C30, 0x239C34, 0x239C5C, 0x239D88, 0x239D90, 0x239D94, 0x239D9C,
+    0x239DA0, 0x239DB0, 0x239DB4, 0x239DB8, 0x239E00, 0x239E08, 0x239E0C, 0x239E44, 0x239E50, 0x239E64,
+    0x239E80, 0x239E90, 0x239EA4, 0x239EB0, 0x239EDC, 0x239EF0, 0x23A614, 0x23A734, 0x23A798, 0x23A894,
+    0x23A8A8, 0x23A8F4, 0x23A8F8, 0x23A918, 0x23A928, 0x23A974, 0x23A97C, 0x23AA88, 0x23AA8C, 0x23AA98,
+    0x23AAA4, 0x23AAA8, 0x23AAB4, 0x23AABC, 0x23AAC8, 0x23AB1C, 0x23AB24, 0x23AC30, 0x23AC34, 0x23AC40,
+    0x23AC4C, 0x23AC50, 0x23AC5C, 0x23AC64, 0x23AC70, 0x23ACD8, 0x23AD08, 0x23AD14, 0x23AD20, 0x23AD34,
+    0x23AD38, 0x23AD48, 0x23AD50, 0x23AD6C, 0x23AD78, 0x23ADAC, 0x23ADB0, 0x23ADB4, 0x23ADC0, 0x23ADCC,
+    0x23ADD0, 0x23ADDC, 0x23ADE4, 0x23ADF0, 0x23AF7C, 0x23AF80, 0x23AFB4, 0x23AFC8, 0x23AFCC, 0x23B224,
+    0x23B230, 0x23B25C, 0x23B270, 0x23B2BC, 0x23B2C0, 0x23B2F4, 0x23B308, 0x23B30C,
+], 0x1E4, 0x20C, 0x1E4 + (256 - 32) * 4))
+# Tire list 32 -> 128 unique tire specs (0x1B24C0 init unrolled x16, 0x1B23D0 search cap).
+WORD_PATCHES[0x001B24CC] = (0x24040C80, 0x24043200)  # 128 * 0x64
+WORD_PATCHES[0x001B24E4] = (0x2403001F, 0x2403007F)  # 127
+WORD_PATCHES[0x001B24E8] = (0x24420C6C, 0x244231EC)  # 127 * 0x64 + 0x50
+WORD_PATCHES[0x001B23D0] = (0x28C20020, 0x28C20080)  # slti 128
+# SPU samples 256 -> 512 (0x7000 < 0x8000 signed 16-bit imm; 0x33AE14 unrolled x4).
+WORD_PATCHES[0x0033A668] = (0x24043800, 0x24047000)
+WORD_PATCHES[0x0033A6B8] = (0x24063800, 0x24067000)
+WORD_PATCHES[0x0033AE14] = (0x2A220100, 0x2A220200)
+# CarFlag tables (0x32C348): 20 -> kMaxCars (mesh 0x68, tab 0x38, frame 0x30).
+WORD_PATCHES[0x0032C368] = (0x24040820, 0x24040000 | (BATTLE["kMaxCars"] * 0x68))
+WORD_PATCHES[0x0032C374] = (0x24030013, 0x24030000 | (BATTLE["kMaxCars"] - 1))
+WORD_PATCHES[0x0032C3F8] = (0x24040460, 0x24040000 | (BATTLE["kMaxCars"] * 0x38))
+WORD_PATCHES[0x0032C400] = (0x24030013, 0x24030000 | (BATTLE["kMaxCars"] - 1))
+WORD_PATCHES[0x0032C430] = (0x240403C0, 0x24040000 | (BATTLE["kMaxCars"] * 0x30))
+WORD_PATCHES[0x0032C444] = (0x24030013, 0x24030000 | (BATTLE["kMaxCars"] - 1))
+# CarChunkSys (0x3068D0, size 0x137C): car_tex[20] at +4..+0x54, tail +0x54..+0x137C; 0x306470 frees x10.
+_CC_SLOTS = BATTLE["kCarChunkSlots"]
+_CC_SHIFT = (_CC_SLOTS - 20) * 4
+STRUCT_GROW.append(([
+    0x306368, 0x306380, 0x306408, 0x306414, 0x306418, 0x30641C, 0x306434,
+    0x30667C, 0x306688, 0x3066A8, 0x306704, 0x306708, 0x306710, 0x306740,
+    0x306744, 0x306754, 0x306760, 0x306774, 0x3067D4, 0x3067E0, 0x3067F8,
+    0x306828, 0x30685C, 0x3068B8,
+], 0x54, 0x137C, 0x54 + _CC_SHIFT))
+WORD_PATCHES[0x003068EC] = (0x2404137C, 0x24040000 | (0x137C + _CC_SHIFT))
+WORD_PATCHES[0x0030647C] = (0x24120013, 0x24120000 | (_CC_SLOTS - 1))
+WORD_PATCHES[0x00306600] = (0x2A020014, 0x2A020000 | _CC_SLOTS)
+WORD_PATCHES[0x00306614] = (0x2A020014, 0x2A020000 | _CC_SLOTS)
+WORD_PATCHES[0x0030663C] = (0x2A030014, 0x2A030000 | _CC_SLOTS)
+# StuntMaster (0x15C708, size 0x5B0): +0x508 rank[20], +0x558 order[20], +0x5A8 timer_obj*, +0x5AC done_flag.
+STRUCT_GROW.append(([0x15D630, 0x15D674], 0x558, 0x5A8, 0x508 + BATTLE["kMaxCars"] * 4))
+STRUCT_GROW.append(([
+    0x15C850, 0x15CCB4, 0x15CDB8, 0x15CDDC, 0x15CDE8, 0x15D270, 0x15D284, 0x15D2C8, 0x15D2DC, 0x15D364,
+    0x15D3F4, 0x15D410, 0x15D470, 0x15D488, 0x15D4BC, 0x15D4DC, 0x15D5F8, 0x15D838, 0x15D954,
+], 0x5A8, 0x5B0, 0x508 + 2 * BATTLE["kMaxCars"] * 4))
+WORD_PATCHES[0x0015C71C] = (0x240405B0, 0x24040000 | (0x508 + 2 * BATTLE["kMaxCars"] * 4 + 8))
+# KillDerbyMaster (0x13F780, size 0x5C4): +8 rec[20] stride 0x48, tail +0x5A8..+0x5C4.
+STRUCT_GROW.append(([
+    0x13F7E4, 0x13F804, 0x13F808, 0x13F868, 0x13F870, 0x13F898, 0x1407B4, 0x1407C0, 0x1407F0, 0x1407FC,
+    0x140838, 0x14088C, 0x140898, 0x140974, 0x140984, 0x140988, 0x140990, 0x1409F0, 0x1409F4, 0x140A2C,
+    0x140A60, 0x140A84, 0x140AE8, 0x140AEC, 0x140B08, 0x140B1C, 0x140B5C, 0x140B80, 0x140BB0, 0x140CDC,
+    0x140D14, 0x140D5C, 0x140D6C, 0x140D78, 0x140D84, 0x140D90, 0x140D9C, 0x140DA8, 0x140DB4, 0x140DC0,
+    0x140DCC, 0x140DE4, 0x140DE8, 0x140DEC, 0x140DF0, 0x140DF4, 0x140DF8, 0x140EE8, 0x140EEC, 0x14113C,
+    0x143E68, 0x143EAC, 0x143FB8, 0x143FBC, 0x1440F0, 0x1440F4, 0x144378, 0x1443E8, 0x1443EC, 0x144400,
+    0x14440C, 0x144428, 0x144434, 0x144458, 0x144470, 0x144588, 0x1445D8, 0x144664, 0x1446B4, 0x144764,
+    0x144770,
+], 0x5A8, 0x5C4, BATTLE["kKillDerbyTail"]))
+WORD_PATCHES[0x0013F79C] = (0x240405C4, 0x24040000 | BATTLE["kKillDerbySize"])
 # DAVMap chassis pick (0x12B9B8): draws a2 chassis without repeats from the sp+0 used flags of n = s4 candidates;
 # with more cars than candidates the probe loop (0x12BB40) spins forever. Clear the flags once all are used so
 # chassis repeat; no candidates at all ends the picks.
@@ -416,6 +513,26 @@ _DL = ((BATTLE["kMaxCars"] - 23) * 4 + 15) & ~15   # 0x194E18 stack driver lists
 FRAME_GROW[0x00194E18] = (0x130, [(0x60, _DL), (0xC0, 2 * _DL)])
 for _va in (0x220C38, 0x220E98, 0x220FE0, 0x221048, 0x2210A0, 0x2210D8):
     ABS_SITES[_va] = (None, BATTLE["kWheelTable"])
+# Interlude / rolling-start cars 0x494F50 (20 x 0x14) -> kInterludeCars (kMaxCars x 0x14).
+for _va in (0x1E8A48, 0x1E9698, 0x1E96CC, 0x1E99D4):
+    ABS_SITES[_va] = (None, BATTLE["kInterludeCars"])
+WORD_PATCHES[0x001E8A50] = (0x24060190, 0x24060000 | (BATTLE["kMaxCars"] * 0x14))
+WORD_PATCHES[0x001E9DFC] = (0x2AE20014, 0x2AE20000 | BATTLE["kMaxCars"])
+# Weapon registry 0x3CE3F8 (16 x 0xC) -> kWeaponRegistry (kMaxCars x 0xC).
+for _va in (0x17DDB4, 0x17DE38, 0x17DE7C, 0x17DEBC):
+    ABS_SITES[_va] = (None, BATTLE["kWeaponRegistry"])
+# TrailerCar* table 0x3CF1A8 (20 ptrs) -> kTrailerCars (kMaxCars ptrs).
+for _va in (0x1DAE7C, 0x1DB194, 0x1DB3E8, 0x1DBCB0):
+    ABS_SITES[_va] = (None, BATTLE["kTrailerCars"])
+# SPU command batch 0x4B2780 (200x0xC) & 0x4B3100 (200x8) -> kSpuCmdBatchA/B (kSpuCmdCap=1024).
+for _va in (0x33B8BC, 0x33B8F4, 0x33B904, 0x33B954, 0x33BA8C):
+    ABS_SITES[_va] = (None, BATTLE["kSpuCmdBatchA"])
+for _va in (0x33B944, 0x33B9A0):
+    ABS_SITES[_va] = (None, BATTLE["kSpuCmdBatchB"])
+WORD_PATCHES[0x0033BA6C] = (0x288200C8, 0x28820000 | BATTLE["kSpuCmdCap"])
+# Eve chassis handle scratch table 0x439500 (30 words) -> kEveChassisHandles (kChassisCapacity words).
+for _va in (0x11FB78, 0x1200A0, 0x1202A8, 0x120308):
+    ABS_SITES[_va] = (None, BATTLE["kEveChassisHandles"])
 WORD_PATCHES[0x00220C40] = (0x24060280, 0x24060000 | (BATTLE["kWheelEntries"] * 4))
 WORD_PATCHES[0x002210C8] = (0x2412009F, 0x24120000 | (BATTLE["kWheelEntries"] - 1))
 for _va in (0x227E3C, 0x227F60, 0x228180):
@@ -531,7 +648,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

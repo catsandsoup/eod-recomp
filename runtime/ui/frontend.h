@@ -193,7 +193,7 @@ public:
     int scroll() const { return scroll_[error_active() ? (int)Tab::Count : (int)tab_]; }
     void set_scroll(int s) { scroll_[error_active() ? (int)Tab::Count : (int)tab_] = s; }
 
-    // PLAY Hub state (Screen A: Career / Solo / 2-4P Split-Screen / 16P Online)
+    // PLAY Hub state (Screen A: Career / Solo / 2-4P Split-Screen / Online)
     game_frontend::SessionKind session_kind() const { return session_kind_; }
     void set_session_kind(game_frontend::SessionKind k);
     int split_players() const { return split_players_; }
@@ -233,6 +233,7 @@ public:
         bool featured = false;
     };
     std::vector<BrowserItem> browser_items() const;
+    bool retail_track_offers(const std::string &track, const std::string &event) const;
     void activate_browser_item(int idx, Effects &fx);
     int rules_tab() const { return rules_tab_; } // 0=MODE RULES, 1=FEATS & WEAPONS, 2=PHYSICS & SCALE, 3=BOTS & ROLES
     void set_rules_tab(int t);
@@ -288,12 +289,12 @@ private:
     int split_players_ = 2;
     std::array<game_frontend::SplitSeatConfig, 4> split_seats_{};
     std::string offline_track_ = "Anoka";
-    std::string offline_event_ = "Battle (8 AI)";
+    std::string offline_event_ = "Battle";
     std::string offline_custom_map_;
     uint8_t offline_preset_ = 0;
     int offline_ai_bots_ = -1; // -1 = Fill/Auto, 0..kMaxCars-humans explicit
     int offline_laps_ = -1;  // -1 = game default, 1..50
-    match_rules::Rules offline_rules_{};  // KILLS TO WIN / TIME LIMIT / FLAGS TO WIN (0 = game default)
+    match_rules::Rules offline_rules_{};  // KILLS TO WIN / TIME LIMIT / FLAGS TO WIN / TARGETS (0 = game default)
     int career_warp_idx_ = 0;  // 0 = Home Base .. 7 = Troy's Place
     game_frontend::MutatorDraft mutator_draft_{};
     SubScreen sub_screen_ = SubScreen::None;

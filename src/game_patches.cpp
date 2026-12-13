@@ -426,15 +426,15 @@ extern "C" void f_0018F2A8(void) {
         if (trace && valid) {
             const uint32_t owner = ee_r32(controller + 0x40), count = ee_r32(0x003CE4B8);
             uint32_t found = 0;
-            for (uint32_t i = 0; i < count && i < 16; ++i)
-                if (ee_r32(0x003CE3F8 + i * 12) == owner && ee_r32(0x003CE3F8 + i * 12 + 4) == 0) { found = ee_r32(0x003CE3F8 + i * 12 + 8); break; }
+            for (uint32_t i = 0; i < count && i < battle_layout::kMaxCars; ++i)
+                if (ee_r32(battle_layout::kWeaponRegistry + i * 12) == owner && ee_r32(battle_layout::kWeaponRegistry + i * 12 + 4) == 0) { found = ee_r32(battle_layout::kWeaponRegistry + i * 12 + 8); break; }
             static uint32_t last_key = ~0u;
             const uint32_t key = controller ^ (owner << 24) ^ (count << 16) ^ found;
             if (key != last_key) {
                 last_key = key;
                 LOG(LOG_CORE, "[CHEAT] vblank=%u human=%08x car=%08x weapon owner=%u registry=%u launcher=%08x", ee_r32(0x003E579C), controller, car, owner, count, found);
-                for (uint32_t i = 0; i < count && i < 16; ++i)
-                    LOG(LOG_CORE, "[CHEAT]   registry %u: owner=%u slot=%u iface=%08x", i, ee_r32(0x003CE3F8 + i * 12), ee_r32(0x003CE3F8 + i * 12 + 4), ee_r32(0x003CE3F8 + i * 12 + 8));
+                for (uint32_t i = 0; i < count && i < battle_layout::kMaxCars; ++i)
+                    LOG(LOG_CORE, "[CHEAT]   registry %u: owner=%u slot=%u iface=%08x", i, ee_r32(battle_layout::kWeaponRegistry + i * 12), ee_r32(battle_layout::kWeaponRegistry + i * 12 + 4), ee_r32(battle_layout::kWeaponRegistry + i * 12 + 8));
             }
         }
     }
@@ -548,8 +548,8 @@ static void trace_battle() {
             ee_r32(car+0x145C), ee_r32(car+0x1474), ee_r32(car+0x148C), ee_r32(car+0x14A4),
             ee_r32(car+0x1E0));
     }
-    for (uint32_t i = 0; i < ee_r32(0x003CE4B8) && i < 16; ++i) {
-        uint32_t row = 0x003CE3F8 + i * 12, iface = ee_r32(row + 8);
+    for (uint32_t i = 0; i < ee_r32(0x003CE4B8) && i < battle_layout::kMaxCars; ++i) {
+        uint32_t row = battle_layout::kWeaponRegistry + i * 12, iface = ee_r32(row + 8);
         if (iface < 0x1DC || (iface & 3) || iface > EE_RAM_SIZE - 0x4C) continue;
         uint32_t body = iface - 0x1DC;
         LOG(LOG_CORE, "[BATTLE_SHOT] slot=%u iface=%08x state=%u flight=%u pos=%.3f,%.3f,%.3f vel=%.3f,%.3f,%.3f effects=%08x,%08x",

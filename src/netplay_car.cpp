@@ -24,10 +24,10 @@ bool is_human(uint32_t car) { return valid(car, 0x1C34) && ee_r32(car + kType) =
 
 uint32_t attached_trailer(uint32_t tow_car) {
     const uint32_t entities = ee_r32(0x3CE548);
-    if (!valid(tow_car, 0x1C34) || entities > 32) return 0;
+    if (!valid(tow_car, 0x1C34) || entities > battle_layout::kMaxCars * 2) return 0;
     uint32_t found = 0;
     for (uint32_t i = 0; i < entities; ++i) {
-        const uint32_t entity = ee_r32(0x3CE4F8 + 4 * i);
+        const uint32_t entity = ee_r32(battle_layout::kCarObjList + 4 * i);
         // The native TRLR entity stores its tow-car pointer at +0x1C18.
         if (valid(entity, 0x1C34) && ee_r32(entity + kType) == 0x56 &&
             ee_r32(entity + 0x1C18) == tow_car) {
@@ -45,9 +45,9 @@ uint32_t body_of(uint32_t car) {
     // pointer table. The old address scan could find only body zero.
     const uint32_t count = ee_r32(0x3CE548), body_count = ee_r32(0x494D28);
     const uint32_t base = ee_r32(0x494D30);
-    if (!count || count > 32 || body_count != count || !valid(base, count * 0xB0)) return 0;
+    if (!count || count > battle_layout::kMaxCars * 2 || body_count != count || !valid(base, count * 0xB0)) return 0;
     for (uint32_t i = 0; i < count; ++i)
-        if (ee_r32(0x3CE4F8 + 4 * i) == car) return base + i * 0xB0;
+        if (ee_r32(battle_layout::kCarObjList + 4 * i) == car) return base + i * 0xB0;
     return 0;
 }
 uint32_t human_controller_of(uint32_t car) {

@@ -78,7 +78,7 @@ void write_cstr(uint32_t addr, const char *s) {
 }
 
 void test_json_and_wire_codec() {
-    require(netplay::kProtocol == 17, "kProtocol bumped cleanly to 17");
+    require(netplay::kProtocol == 18, "kProtocol bumped cleanly to 18");
     require(netplay::K_MUTATOR_CONFIG != netplay::K_MUTATOR_CONFIG_ACK, "distinct mutator packet IDs");
 
     const std::string json = R"({
@@ -267,8 +267,8 @@ void test_per_body_gravity_and_live_physics() {
     ee_w32(battle_layout::kParticipantTable, kCar0);
     ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(0x003CE548, 2);
-    ee_w32(0x003CE4F8, kCar0);
-    ee_w32(0x003CE4FC, kCar1);
+    ee_w32(battle_layout::kCarObjList, kCar0);
+    ee_w32(battle_layout::kCarObjList + 4, kCar1);
     ee_w32(0x00494D28, 2);
     ee_w32(0x00494D30, kBodies);
     ee_w32(0x00494D38, kTunings);
@@ -369,7 +369,7 @@ void test_atomic_warp_and_puppet_snap() {
     ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(battle_layout::kDriverTable, kPerson0); ee_w32(battle_layout::kDriverTable + 4, kPerson1);
     ee_w32(0x003CE548, 2);
-    ee_w32(0x003CE4F8, kCar0); ee_w32(0x003CE4FC, kCar1);
+    ee_w32(battle_layout::kCarObjList, kCar0); ee_w32(battle_layout::kCarObjList + 4, kCar1);
     ee_w32(0x00494D28, 2);
     ee_w32(0x00494D30, kBodies);
     ee_w32(0x00494D34, kWheels);
@@ -721,7 +721,7 @@ void test_chain_tether_and_trailer_detach() {
     ee_w32(0x0048522C, 2);
     ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
     ee_w32(0x003CE548, 3); ee_w32(0x00494D28, 3);
-    ee_w32(0x003CE4F8, kCar0); ee_w32(0x003CE4FC, kCar1); ee_w32(0x003CE500, kTrailer0);
+    ee_w32(battle_layout::kCarObjList, kCar0); ee_w32(battle_layout::kCarObjList + 4, kCar1); ee_w32(battle_layout::kCarObjList + 8, kTrailer0);
     ee_w32(0x00494D30, kBodies);
 
     // Trailer attached to Car0

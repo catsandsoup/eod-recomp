@@ -122,8 +122,13 @@ extern "C" void f_0012DDB8(void) {
 
 // MemFree(ptr)
 extern "C" void f_0012DB78(void) {
-    if (!mode()) { f_0012DB78_orig(); return; }
     const uint32_t ptr = arg_u32(0);
+    if (ptr != 0 && ptr < 0x100000u) {
+        fprintf(stderr, "[HEAPCHECK] MemFree invalid low ptr=0x%08x (hdr=0x%08x) ra=0x%08x sp=0x%08x\n",
+                ptr, ptr - kHeader, g_ee.r[31].uw[0], g_ee.r[29].uw[0]);
+        fflush(stderr);
+    }
+    if (!mode()) { f_0012DB78_orig(); return; }
     ++g_ops;
     verify("MemFree", ptr, kPool);
     if (mode() >= 2) fprintf(stderr, "[HEAPCHECK] free  %08x ra=%08x\n", ptr, g_ee.r[31].uw[0]);

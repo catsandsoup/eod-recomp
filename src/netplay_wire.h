@@ -2,18 +2,26 @@
 // Netplay v2 wire format (state sync). Plain UDP datagrams, big endian, no host structs.
 // Car snapshots are disposable. Chicken events have an ordered, acknowledged stream
 // per event and peer because multiple shots can occur between snapshots.
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 #include "netplay_car.h"
 #include "netplay_event_completion.h"
 #include "netplay_slot_mask.h"
 #include "match_rules.h"
 namespace netplay {
-// 16: player/slot cap 16 -> battle_layout::kMaxCars, slot masks u16 -> SlotMask (netplay_slot_mask.h).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 17;
+// 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 18;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
+constexpr size_t kMaxDatagramBytes = 1200;
+constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
+constexpr size_t kMaxSnapCarsPerPacket = 18;
+constexpr size_t kMaxGridCarsPerPacket = 18;
+constexpr size_t kMaxResultRowsPerPacket = 40;
+constexpr size_t kMaxLobbyPlayersPerPacket = 12;
 enum Kind : uint8_t {
     K_JOIN = 1, K_WELCOME, K_REFUSE, K_HEARTBEAT, K_LOBBY, K_START, K_TRACK, K_ROSTER, K_GO, K_END, K_LEAVE,
     K_SNAP, K_BEACON, K_KICK,
@@ -57,13 +65,19 @@ struct Reader {
     float i16(float scale) { return (float)(int16_t)u16() / scale; }
     std::string str() { size_t n = u8(); if (size_t(e - p) < n) { ok = false; return {}; } std::string s((const char *)p, n); p += n; return s; }
 };
-// Match end rules (lobby trailer and K_START trailer): kills u16, time limit seconds u16, flags u8, laps u8.
+// Match end rules (lobby trailer and K_START trailer): kills u16, time limit seconds u16, flags u8, laps u8, targets i8.
 inline void put_rules(Writer &w, const match_rules::Rules &r) {
-    w.u16(static_cast<uint32_t>(r.kills)); w.u16(static_cast<uint32_t>(r.time_limit_s)); w.u8(static_cast<uint32_t>(r.flags)); w.u8(static_cast<uint32_t>(r.laps));
+    const match_rules::Rules c = match_rules::clamp(r);
+    w.u16(static_cast<uint32_t>(c.kills)); w.u16(static_cast<uint32_t>(c.time_limit_s));
+    w.u8(static_cast<uint32_t>(c.flags)); w.u8(static_cast<uint32_t>(c.laps));
+    w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.targets)));
 }
 inline match_rules::Rules get_rules(Reader &r) {
     match_rules::Rules out;
-    out.kills = static_cast<int>(r.u16()); out.time_limit_s = static_cast<int>(r.u16()); out.flags = static_cast<int>(r.u8()); out.laps = static_cast<int>(r.u8());
+    out.kills = static_cast<int>(r.u16()); out.time_limit_s = static_cast<int>(r.u16());
+    out.flags = static_cast<int>(r.u8()); out.laps = static_cast<int>(r.u8());
+    if (!r.ok) return match_rules::Rules{};
+    if (r.p < r.e) out.targets = static_cast<int>(static_cast<int8_t>(r.u8()));
     return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
 }
 inline void put_event_results(Writer &w, const std::vector<EventResultRow> &rows) {
@@ -100,6 +114,134 @@ inline bool get_event_results(Reader &r, std::vector<EventResultRow> &rows) {
     rows = std::move(decoded);
     return true;
 }
+inline uint8_t event_results_page_count(size_t total_rows) {
+    return total_rows ? static_cast<uint8_t>((total_rows + kMaxResultRowsPerPacket - 1) / kMaxResultRowsPerPacket) : 0;
+}
+inline void put_event_results_page(Writer &w, const std::vector<EventResultRow> &rows, uint8_t page) {
+    const uint8_t pages = event_results_page_count(rows.size());
+    const size_t start = static_cast<size_t>(page) * kMaxResultRowsPerPacket;
+    const size_t end = start < rows.size() ? std::min(rows.size(), start + kMaxResultRowsPerPacket) : start;
+    w.u8(static_cast<uint32_t>(rows.size()));
+    w.u8(page);
+    w.u8(pages);
+    w.u8(static_cast<uint32_t>(end - start));
+    for (size_t i = start; i < end; ++i) {
+        const auto &row = rows[i];
+        w.u8(row.slot);
+        w.u8(static_cast<uint8_t>(row.state));
+        w.u8(row.rank);
+        w.str(row.name, 16);
+        if (row.state == EventFinishState::BattleScore) w.u32(static_cast<uint32_t>(row.score));
+    }
+}
+inline bool get_event_results_page(Reader &r, uint8_t &total_rows, uint8_t &page, uint8_t &pages,
+                                   std::vector<EventResultRow> &page_rows) {
+    const uint32_t total = r.u8(), pg = r.u8(), pg_count = r.u8(), count = r.u8();
+    if (!r.ok || !total || total > static_cast<uint32_t>(kMaxPlayers)) return false;
+    const uint8_t expected_pages = event_results_page_count(total);
+    if (pg_count != expected_pages || pg >= pg_count) return false;
+    const size_t start = static_cast<size_t>(pg) * kMaxResultRowsPerPacket;
+    const size_t expected_count = std::min(static_cast<size_t>(total) - start, kMaxResultRowsPerPacket);
+    if (count != expected_count) return false;
+    SlotMask slots, ranks;
+    std::vector<EventResultRow> decoded;
+    decoded.reserve(count);
+    for (uint32_t i = 0; i < count && r.ok; ++i) {
+        const auto slot = static_cast<uint8_t>(r.u8());
+        const auto state = static_cast<EventFinishState>(r.u8());
+        const auto rank = static_cast<uint8_t>(r.u8());
+        auto name = r.str();
+        const auto score = state == EventFinishState::BattleScore ? static_cast<int32_t>(r.u32()) : 0;
+        const bool placed = state == EventFinishState::Finished || state == EventFinishState::Survivor ||
+                            state == EventFinishState::BattleScore;
+        if (slot >= kMaxPlayers || slots[slot] || state <= EventFinishState::Active ||
+            state > EventFinishState::BattleScore || rank > total || placed != (rank != 0) ||
+            (rank && ranks[rank - 1]) || name.empty() || name.size() > 16) return false;
+        slots[slot] = true;
+        if (rank) ranks[rank - 1] = true;
+        decoded.push_back({slot, state, rank, std::move(name), score});
+    }
+    if (!r.ok || r.p != r.e) return false;
+    total_rows = static_cast<uint8_t>(total);
+    page = static_cast<uint8_t>(pg);
+    pages = static_cast<uint8_t>(pg_count);
+    page_rows = std::move(decoded);
+    return true;
+}
+inline bool validate_assembled_event_results(const std::vector<EventResultRow> &rows) {
+    if (rows.empty() || rows.size() > static_cast<size_t>(kMaxPlayers)) return false;
+    SlotMask slots, ranks;
+    for (const auto &row : rows) {
+        const bool placed = row.state == EventFinishState::Finished || row.state == EventFinishState::Survivor ||
+                            row.state == EventFinishState::BattleScore;
+        if (row.slot >= kMaxPlayers || slots[row.slot] || row.state <= EventFinishState::Active ||
+            row.state > EventFinishState::BattleScore || row.rank > rows.size() || placed != (row.rank != 0) ||
+            (row.rank && ranks[row.rank - 1]) || row.name.empty() || row.name.size() > 16) return false;
+        slots[row.slot] = true;
+        if (row.rank) ranks[row.rank - 1] = true;
+    }
+    return true;
+}
+struct LobbyPlayerWire {
+    uint8_t id = 0;
+    std::string name;
+    bool ready = false;
+    std::string vname;
+    uint16_t ping = 0;
+    bool waiting = false;
+};
+inline uint8_t lobby_page_count(size_t total_players) {
+    return total_players ? static_cast<uint8_t>((total_players + kMaxLobbyPlayersPerPacket - 1) / kMaxLobbyPlayersPerPacket) : 0;
+}
+inline void put_lobby_players_page(Writer &w, const std::vector<LobbyPlayerWire> &players, uint8_t page) {
+    const uint8_t pages = lobby_page_count(players.size());
+    const size_t start = static_cast<size_t>(page) * kMaxLobbyPlayersPerPacket;
+    const size_t end = start < players.size() ? std::min(players.size(), start + kMaxLobbyPlayersPerPacket) : start;
+    w.u8(static_cast<uint32_t>(players.size()));
+    w.u8(page);
+    w.u8(pages);
+    w.u8(static_cast<uint32_t>(end - start));
+    for (size_t i = start; i < end; ++i) {
+        const auto &p = players[i];
+        w.u8(p.id);
+        w.str(p.name, 16);
+        w.u8((p.ready ? 1u : 0u) | (p.waiting ? 2u : 0u));
+        w.str(p.vname, 48);
+        w.u16(p.ping);
+    }
+}
+inline bool get_lobby_players_page(Reader &r, uint8_t &total_players, uint8_t &page, uint8_t &pages,
+                                   std::vector<LobbyPlayerWire> &page_players) {
+    const uint32_t total = r.u8(), pg = r.u8(), pg_count = r.u8(), count = r.u8();
+    if (!r.ok || total < 2 || total > static_cast<uint32_t>(kMaxPlayers)) return false;
+    const uint8_t expected_pages = lobby_page_count(total);
+    if (pg_count != expected_pages || pg >= pg_count) return false;
+    const size_t start = static_cast<size_t>(pg) * kMaxLobbyPlayersPerPacket;
+    const size_t expected_count = std::min(static_cast<size_t>(total) - start, kMaxLobbyPlayersPerPacket);
+    if (count != expected_count) return false;
+    SlotMask seen;
+    std::vector<LobbyPlayerWire> decoded;
+    decoded.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        LobbyPlayerWire player;
+        player.id = static_cast<uint8_t>(r.u8());
+        if (player.id >= kMaxPlayers || seen[player.id]) { r.ok = false; return false; }
+        seen[player.id] = true;
+        player.name = r.str();
+        const unsigned flags = r.u8();
+        player.ready = (flags & 1u) != 0;
+        player.waiting = (flags & 2u) != 0;
+        player.vname = r.str();
+        player.ping = static_cast<uint16_t>(r.u16());
+        if (!r.ok) return false;
+        decoded.push_back(std::move(player));
+    }
+    total_players = static_cast<uint8_t>(total);
+    page = static_cast<uint8_t>(pg);
+    pages = static_cast<uint8_t>(pg_count);
+    page_players = std::move(decoded);
+    return true;
+}
 inline void put_car(Writer &w, uint8_t slot, uint32_t tick, const netplay_car::State &s) {
     w.u8(slot); w.u32(tick);
     for (int i = 9; i < 12; ++i) w.f32(s.pose[i]);
@@ -121,5 +263,43 @@ inline bool get_car(Reader &r, uint8_t &slot, uint32_t &tick, netplay_car::State
     s.steer = r.i16(30000.f); s.gas = r.i16(30000.f); s.brake = r.i16(30000.f); s.handbrake = r.u8() ? 1.f : 0.f; s.gear = (int8_t)r.u8();
     s.warp_gen = static_cast<uint8_t>(r.u8()); s.damage = r.f32(); s.damage_stage = r.u8();
     return r.ok && s.damage >= 0 && s.damage <= 4 && s.damage_stage <= 12 && netplay_car::valid_state(s);
+}
+inline uint8_t grid_page_count(size_t total_cars) {
+    return total_cars ? static_cast<uint8_t>((total_cars + kMaxGridCarsPerPacket - 1) / kMaxGridCarsPerPacket) : 0;
+}
+inline void put_grid_page(Writer &w, uint32_t event_id, const std::vector<netplay_car::State> &grid, uint8_t page) {
+    const uint8_t pages = grid_page_count(grid.size());
+    const size_t start = static_cast<size_t>(page) * kMaxGridCarsPerPacket;
+    const size_t end = start < grid.size() ? std::min(grid.size(), start + kMaxGridCarsPerPacket) : start;
+    w.u32(event_id);
+    w.u8(static_cast<uint32_t>(grid.size()));
+    w.u8(page);
+    w.u8(pages);
+    w.u8(static_cast<uint32_t>(end - start));
+    for (size_t i = start; i < end; ++i) put_car(w, static_cast<uint8_t>(i), 0, grid[i]);
+}
+inline bool get_grid_page(Reader &r, uint32_t &event_id, uint8_t &total_cars, uint8_t &page, uint8_t &pages,
+                          std::vector<std::pair<uint8_t, netplay_car::State>> &cars) {
+    const uint32_t id = r.u32(), total = r.u8(), pg = r.u8(), pg_count = r.u8(), count = r.u8();
+    if (!r.ok || !total || total > static_cast<uint32_t>(kMaxPlayers)) return false;
+    const uint8_t expected_pages = grid_page_count(total);
+    if (pg_count != expected_pages || pg >= pg_count) return false;
+    const size_t start = static_cast<size_t>(pg) * kMaxGridCarsPerPacket;
+    const size_t expected_count = std::min(static_cast<size_t>(total) - start, kMaxGridCarsPerPacket);
+    if (count != expected_count) return false;
+    std::vector<std::pair<uint8_t, netplay_car::State>> decoded;
+    decoded.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t slot = 0; uint32_t tick = 0; netplay_car::State st{};
+        if (!get_car(r, slot, tick, st) || slot != static_cast<uint8_t>(start + i) || tick != 0) return false;
+        decoded.emplace_back(slot, st);
+    }
+    if (!r.ok || r.p != r.e) return false;
+    event_id = id;
+    total_cars = static_cast<uint8_t>(total);
+    page = static_cast<uint8_t>(pg);
+    pages = static_cast<uint8_t>(pg_count);
+    cars = std::move(decoded);
+    return true;
 }
 }  // namespace netplay

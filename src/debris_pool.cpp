@@ -92,7 +92,7 @@ constexpr uint32_t kPanelSize = 0x264, kPanelName = 0x400ED8, kPanelVtable = 0x4
 // their car until they are taken again). The guest arrays stay a 16-word window the recompiled
 // readers (0x1E0DC8, 0x1B2868) see; with ExpandDebris every other phob sits in `reserve`.
 constexpr uint32_t kPhobList = 0x447408;        // phob_list count; base *(0x447404)
-constexpr uint32_t kPhobListSize = 0x800 / 4;   // MemAlloc(0x800) at 0x1769A8: 512 entries
+constexpr uint32_t kPhobListSize = 0x2000 / 4;  // MemAlloc(0x2000) patched at 0x176B8C: 2048 entries
 constexpr uint32_t kHeapPermit = 0x3CC458;      // MemAlloc 0x12E870 panics if 0 while 0x3CC460 locks
 constexpr uint32_t kPanelRecord = 0x50616E6C, kPanelRecordSize = 8;  // 'Panl', 8 (0x2100C0 at 0x210444)
 

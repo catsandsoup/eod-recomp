@@ -144,7 +144,36 @@ constexpr uint32_t kGuestEnd = kStreamReqs + 2 * kStreamReqStride;
 // its count +124): slots >= kGhostNative live here, indexed by grid slot (src/decomp_ghost_race.cpp).
 constexpr uint32_t kGhostNative = 20;
 constexpr uint32_t kGhostSlots = 0x000B2000;
-static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= 0x000FE000);
+// Interlude / rolling-start car array (native 0x00494F50, 20 x 0x14, followed by car_count 0x4950E0).
+constexpr uint32_t kInterludeCars = 0x000B3000;
+// Weapon registry (native 0x003CE3F8, 16 x 0xC; count stays native 0x003CE4B8).
+constexpr uint32_t kWeaponRegistry = 0x000B4000;
+// TrailerCar* table (native 0x003CF1A8, 20 ptrs; count stays native 0x003CF1F8).
+constexpr uint32_t kTrailerCars = 0x000B4800;
+// SPU command batch buffers (native 0x004B2780 200x0xC and 0x004B3100 200x8; count stays native 0x004B277C).
+constexpr uint32_t kSpuCmdCap = 1024;
+constexpr uint32_t kSpuCmdBatchA = 0x000B5000;
+constexpr uint32_t kSpuCmdBatchB = 0x000B8000;
+// Eve chassis handle scratch table (native 0x00439500, 30 words before old kDavmapGlobal 0x439578;
+// at 128+ cars f_0011F9E8 overflowed into g_DriverCount 0x439700 and g_VehicleCount 0x439704).
+constexpr uint32_t kEveChassisHandles = 0x000BA000;
+// CarChunkSys car_tex slot count (0x306470 frees ten at a time, so a multiple of 10 >= kMaxCars).
+constexpr uint32_t kCarChunkSlots = (kMaxCars + 9) / 10 * 10;
+// KillDerbyMaster (native 0x5C4: 20 x 0x48 at +8, tail +0x5A8..+0x5C4).
+constexpr uint32_t kKillDerbyNative = 20;
+constexpr uint32_t kKillDerbyTail = 0x8 + kMaxCars * 0x48;
+constexpr uint32_t kKillDerbySize = kKillDerbyTail + 0x1C;
+// TrailerMaster (native 0x250: 20 x 0x1C at +0xC, tail +0x23C..+0x250).
+constexpr uint32_t kTrailerMasterTail = 0xC + kMaxCars * 0x1C;
+constexpr uint32_t kTrailerMasterSize = kTrailerMasterTail + 0x14;
+static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterludeCars &&
+              kInterludeCars + kMaxCars * 0x14 <= kWeaponRegistry &&
+              kWeaponRegistry + kMaxCars * 0xC <= kTrailerCars &&
+              kTrailerCars + kMaxCars * 4 <= kSpuCmdBatchA &&
+              kSpuCmdBatchA + kSpuCmdCap * 0xC <= kSpuCmdBatchB &&
+              kSpuCmdBatchB + kSpuCmdCap * 8 <= kEveChassisHandles &&
+              kEveChassisHandles + kChassisCapacity * 4 <= 0x000FE000 &&
+              kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000);
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at

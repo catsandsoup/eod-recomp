@@ -269,13 +269,11 @@ namespace frame_pacing {
 // VSync on: 60 Hz, presents paced by FIFO. VSync off: decoupled, interpolated presentation capped by
 // fps_limit (-1 = refresh - 3 so a G-SYNC/FreeSync display stays in its VRR range; 0 = uncapped).
 void apply_config() {
-    if (getenv("EOD_TARGET_FPS") || getenv("EOD_INTERPOLATE")) return;
     if (g_config.vsync) { global_pacer().configure(60.0, false, true); return; }
     global_pacer().configure(g_config.fps_limit > 0 ? g_config.fps_limit : 0.0);
 }
 
 double present_cap_hz() {
-    if (getenv("EOD_TARGET_FPS")) return global_pacer().target_fps();
     if (g_config.fps_limit >= 0) return g_config.fps_limit;
     const int refresh = platform_display_refresh_hz();  // read once the window exists
     return refresh > 63 ? refresh - 3 : 0.0;  // unknown or 60 Hz display: uncapped
@@ -469,11 +467,6 @@ int main(int argc, char **argv) {
     // from active resolution (zero letterboxing; EOD_RENDER_SCALE env var still allowed for diagnostics).
     g_config.aspect = "display";
     if (!getenv("EOD_RENDER_SCALE")) g_config.render_scale = 0;
-    if (const char *look = getenv("EOD_LOOK")) {
-        if (*look == 'r' || *look == 'R') { g_config.remaster_engine = true; g_config.plume_modern = true; }
-        else if (*look == 'm' || *look == 'M') { g_config.remaster_engine = false; g_config.plume_modern = true; }
-        else if (*look == 'c' || *look == 'C') { g_config.remaster_engine = false; g_config.plume_modern = false; }
-    }
     cfg.width = g_config.width;
     cfg.height = g_config.height;
     cfg.fullscreen = g_config.fullscreen;
@@ -490,7 +483,6 @@ int main(int argc, char **argv) {
     const char *vu_bench_file = nullptr;
     const char *import_card = nullptr;
     int repeat = 3;
-    bool require_plume = false;
 #ifndef _WIN32
     bool list_pads = false;
     int watch_pads = 0;
@@ -508,17 +500,6 @@ int main(int argc, char **argv) {
         else if (a == "--map") map_path = next();
         else if (a == "--config") next();
         else if (a == "--renderer") g_config.renderer = next();
-        else if (a == "--require-plume") require_plume = true;
-        else if (a == "--remaster") {
-            require_plume = true;
-            g_config.remaster_engine = true;
-            g_config.plume_modern = true;
-        }
-        else if (a == "--modern" || a == "--classic") {
-            require_plume = true;
-            g_config.remaster_engine = false;
-            g_config.plume_modern = a == "--modern";
-        }
         else if (a == "--fullscreen") cfg.fullscreen = true;
         else if (a == "--windowed") cfg.fullscreen = false;
         else if (a == "--log") log_spec = next();
@@ -526,7 +507,6 @@ int main(int argc, char **argv) {
         else if (a == "--verbose") g_config.verbose_logging = true;
         else if (a == "--no-verbose") g_config.verbose_logging = false;
         else if (a == "--headless") cfg.headless = true;
-        else if (a == "--invincible" || a == "--godmode") g_config.cheat_invincible = true;
         else if (a == "--frames") g_opt_frames = atoi(next());
         else if (a == "--scale") {
             int n = atoi(next());
@@ -547,17 +527,17 @@ int main(int argc, char **argv) {
         else if (a == "--help" || a == "-h") {
 #ifdef _WIN32
             printf("usage: %s [--data DIR] [--config eod.ini] [--map COURSE.eodmap] [--renderer d3d11|software] [--fullscreen|--windowed]\n"
-                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--invincible] [--frames N]\n"
+                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--frames N]\n"
                    "          [--screenshot-every N] [--screenshot-dir DIR] [--gs-replay FILE [--repeat N]]\n"
-                   "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2] [--require-plume] [--modern|--classic]\n"
+                   "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2]\n"
                    "          [--save-edit SAVEFILE [money=N] [rep=A,B,POINTS] [option=value]...]\n"
                    "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game diag all\n",
                    argv[0]);
 #else
             printf("usage: %s [--data DIR] [--config eod.ini] [--map COURSE.eodmap] [--renderer vulkan|software] [--fullscreen|--windowed]\n"
-                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--invincible] [--frames N]\n"
+                   "          [--scale N] [--log cats] [--log-file PATH] [--verbose] [--headless] [--frames N]\n"
                    "          [--screenshot-every N] [--screenshot-dir DIR] [--gs-replay FILE [--repeat N]]\n"
-                   "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2] [--require-plume] [--modern|--classic]\n"
+                   "          [--vu-bench FILE [--repeat N]] [--import-save PCSX2_CARD.ps2]\n"
                    "          [--save-edit SAVEFILE [money=N] [rep=A,B,POINTS] [option=value]...]\n"
                    "       %s --list-pads [--watch SECONDS]   (controllers; no game data needed)\n"
                    "log categories: core kernel thread hw dma gs vif vu sif iop file pad mc snd game diag all\n",
@@ -576,20 +556,16 @@ int main(int argc, char **argv) {
 #ifdef EOD_R7_RELEASE
     // SDL must select a Vulkan-capable window even with an older renderer setting.
     g_config.renderer = "vulkan";
-    require_plume = true;
-#endif
-    if (require_plume) {
 #ifdef EOD_PLUME
-        g_config.native_renderer = true;
+    g_config.native_renderer = true;
 #else
-        std::fprintf(stderr, "[native] Plume is required but was not compiled into this build\n");
-        return 2;
+    std::fprintf(stderr, "[native] Plume is required but was not compiled into this build\n");
+    return 2;
 #endif
-    }
+#endif
     // EOD_SCREENSHOT_EVERY / EOD_SCREENSHOT_DIR: --screenshot-every / --screenshot-dir for scripted runs.
     if (const char *e = getenv("EOD_SCREENSHOT_EVERY"); e && !g_opt_screenshot_every) g_opt_screenshot_every = atoi(e);
     if (const char *e = getenv("EOD_SCREENSHOT_DIR"); e && *e) g_opt_screenshot_dir = e;
-    frame_pacing::global_pacer().configure_from_env();
     frame_pacing::apply_config();
     if (frame_pacing::global_pacer().interpolation_enabled()) {
         const double hz = frame_pacing::global_pacer().target_fps();
@@ -742,10 +718,12 @@ int main(int argc, char **argv) {
         vif_init();
         ipu_init();
         gs_init();
-        if (require_plume && !native::prepare()) {
+#ifdef EOD_R7_RELEASE
+        if (!native::prepare()) {
             std::fprintf(stderr, "[native] Plume is required but could not initialize on the active Vulkan device\n");
             app_exit(2);
         }
+#endif
         sif_init();
         kernel_init(argc, argv);
         entry = load_elf(elf);

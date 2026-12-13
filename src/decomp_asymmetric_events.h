@@ -18,7 +18,10 @@
 #pragma once
 
 #include "battle_layout.h"
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace decomp_asymmetric {
 
@@ -50,8 +53,8 @@ inline constexpr uint32_t kDetentionOffCount       = 0x08u;       // participant
 inline constexpr uint32_t kDetentionOffState0C     = 0x0Cu;       // cleared to 0 before 0x00165E10
 inline constexpr uint32_t kDetentionOffState20     = 0x20u;       // cleared to 0 before 0x00165E10
 
-// ---- KillDerbyMaster (0x0013F780, size 0x5C4, vtable 0x003F3DF0) ----
-inline constexpr uint32_t kKillDerbyMasterSize     = 0x5C4u;
+// ---- KillDerbyMaster (0x0013F780, grown from native 0x5C4, vtable 0x003F3DF0) ----
+inline constexpr uint32_t kKillDerbyMasterSize     = battle_layout::kKillDerbySize;
 inline constexpr uint32_t kKillDerbyVtableAddr     = 0x003F3DF0u;
 inline constexpr uint32_t kKillDerbyMasterPtrAddr  = 0x003CD57Cu; // KillDerbyMaster*
 inline constexpr uint32_t kKillDerbyBoundIdAddr    = 0x003CD580u; // int32_t "bound" handle
@@ -59,9 +62,9 @@ inline constexpr uint32_t kKillDerbyBoundCenterAddr= 0x003CD208u; // 8-byte XZ c
 inline constexpr uint32_t kKillDerbyOffRingoutId   = 0x004u;      // "ringout" handle
 inline constexpr uint32_t kKillDerbyOffRecords     = 0x038u;      // per-car records, stride 0x48
 inline constexpr uint32_t kKillDerbyRecordStride   = 0x48u;
-inline constexpr uint32_t kKillDerbyOffCount       = 0x5A8u;      // participant count (1448)
-inline constexpr uint32_t kKillDerbyOffState5B0    = 0x5B0u;      // cleared to 0 (1456)
-inline constexpr uint32_t kKillDerbyOffHumanCount  = 0x5B8u;      // human participant count (1464)
+inline constexpr uint32_t kKillDerbyOffCount       = battle_layout::kKillDerbyTail + 0x00u; // participant count (native 0x5A8)
+inline constexpr uint32_t kKillDerbyOffState5B0    = battle_layout::kKillDerbyTail + 0x08u; // cleared to 0 (native 0x5B0)
+inline constexpr uint32_t kKillDerbyOffHumanCount  = battle_layout::kKillDerbyTail + 0x10u; // human participant count (native 0x5B8)
 
 // ---- SoccerMaster (0x0014B1F0, size 0xF18, vtable 0x003F5238) ----
 inline constexpr uint32_t kSoccerMasterSize        = 0xF18u;
@@ -123,6 +126,59 @@ inline constexpr uint32_t kBattlePartDeathsOff     = 0x464u;      // 1124
 inline constexpr uint32_t kBattlePartPenaltiesOff  = 0x468u;      // 1128
 inline constexpr uint32_t kBattlePartMsgQueueOff   = 0x46Cu;      // 1132
 
+// ---- Shared EventMaster pointer (SLUS_209.10) ----
+inline constexpr uint32_t kEventMasterPtrAddr      = 0x003CF194u; // g_EventMaster*
+
+// ---- Soccer inline slot capacity ----
+inline constexpr uint32_t kSoccerInlineSlotsPerTeam = 5u;
+
+// ---- Multi-target runtime state (header-only inline so hle_lod.cpp / tests have zero extra link deps) ----
+inline std::array<bool, battle_layout::kMaxCars> &gauntlet_targets() {
+    static std::array<bool, battle_layout::kMaxCars> t{};
+    return t;
+}
+inline std::array<bool, battle_layout::kMaxCars> &detention_targets() {
+    static std::array<bool, battle_layout::kMaxCars> t{};
+    return t;
+}
+inline int32_t &gauntlet_target_count() {
+    static int32_t n = 0;
+    return n;
+}
+inline int32_t &detention_target_count() {
+    static int32_t n = 0;
+    return n;
+}
+struct SoccerExtraSlot {
+    int32_t participant_slot = -1;
+    uint32_t team = 0;
+    uint32_t desc_rec = 0;
+};
+inline std::vector<SoccerExtraSlot> &soccer_extra_slots() {
+    static std::vector<SoccerExtraSlot> v;
+    return v;
+}
+inline int32_t &soccer_ball_count() {
+    static int32_t n = 1;
+    return n;
+}
+inline void clear_multitarget_state() {
+    gauntlet_targets().fill(false);
+    detention_targets().fill(false);
+    gauntlet_target_count() = 0;
+    detention_target_count() = 0;
+    soccer_extra_slots().clear();
+    soccer_ball_count() = 1;
+}
+inline bool is_gauntlet_target(int32_t slot) {
+    if (slot < 0 || static_cast<uint32_t>(slot) >= battle_layout::kMaxCars) return false;
+    return gauntlet_targets()[static_cast<size_t>(slot)];
+}
+inline bool is_detention_target(int32_t slot) {
+    if (slot < 0 || static_cast<uint32_t>(slot) >= battle_layout::kMaxCars) return false;
+    return detention_targets()[static_cast<size_t>(slot)];
+}
+
 }  // namespace decomp_asymmetric
 
 #ifdef __cplusplus
@@ -130,14 +186,28 @@ extern "C" {
 #endif
 
 void f_00147920(void);  // GauntletMaster::GauntletMaster
+void f_00147AF0(void);  // GauntletAI::isTargetSlot
+void f_00149A10(void);  // GauntletMaster::HasFlashingLight
+void f_00149BF8(void);  // GauntletMaster::dmgScale
+void f_00149C20(void);  // GauntletMaster::spawnPose
+void f_00149F08(void);  // GauntletMaster::canFinish
+void f_00149F90(void);  // GauntletMaster::update
+void f_0014A0E8(void);  // GauntletMaster::checkState
 void f_00165D20(void);  // DetentionMaster::DetentionMaster
+void f_00165E88(void);  // DetentionMaster::spawnOrRole
+void f_00165F08(void);  // DetentionMaster::isHunter
+void f_00166468(void);  // DetentionMaster::dmgScale
+void f_00166480(void);  // DetentionMaster::spawnPose
+void f_00166708(void);  // DetentionMaster::update
 void f_0013F780(void);  // KillDerbyMaster::KillDerbyMaster
 void f_0014B1F0(void);  // SoccerMaster::SoccerMaster
 void f_001645B0(void);  // CaptureMaster::CaptureMaster
 void f_001597E8(void);  // WrangleMaster::WrangleMaster
+void f_00159B60(void);  // WrangleComputeSlotRole
 void f_00164E60(void);  // CaptureMaster::update (match clock / flags to win)
 void f_00166F48(void);  // BattleMaster::participantKilled
 void f_001675C0(void);  // BattleMaster::respawn
+void f_001DA018(void);  // EventMaster::HasFlashingLight dispatch
 
 #ifdef __cplusplus
 }

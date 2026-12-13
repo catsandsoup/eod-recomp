@@ -116,13 +116,13 @@ int main() {
     CHECK(!m.rows()[apply_row].enabled);
     m.select(vsync_row);
     in = none(); in.accept = true; fx = m.update(in);
-    CHECK(!cfg.vsync && fx.vsync && fx.save);
+    CHECK(cfg.vsync && fx.vsync && fx.save);
     m.select(find(m, "fullscreen"));
     in = none(); in.accept = true; fx = m.update(in);
-    CHECK(cfg.fullscreen && fx.fullscreen);
+    CHECK(!cfg.fullscreen && fx.fullscreen);
     // Triangle resets the tab
     in = none(); in.reset = true; m.update(in);
-    CHECK(cfg.vsync == Config().vsync && !cfg.fullscreen && cfg.aspect == "display");
+    CHECK(cfg.vsync == Config().vsync && cfg.fullscreen == Config().fullscreen && cfg.aspect == "display");
 
     // settings: volume steps by 5 and clamps; granular audio channels are independent
     m.set_tab(Tab::Settings);
@@ -600,14 +600,28 @@ int main() {
         CHECK(hub.tab() == Tab::Play);
         CHECK(hub.session_kind() == game_frontend::SessionKind::Solo);
 
-        // Solo launch emits LaunchTransition (target=3)
+        // Solo play_targets stepping: GAME DEFAULT -> ALL VS 1 -> 2 TARGETS, propagated in LaunchTransition.rules
+        const int tgt_row = find(hub, "play_targets");
+        CHECK(tgt_row >= 0 && hub.rows()[tgt_row].label == "TARGETS / ROLES" &&
+              hub.rows()[tgt_row].value == "GAME DEFAULT");
+        if (tgt_row >= 0) {
+            hub.select(tgt_row);
+            Input step_r = none(); step_r.dx = 1;
+            hub.update(step_r);
+            CHECK(hub.rows()[find(hub, "play_targets")].value == "ALL VS 1");
+            hub.update(step_r);
+            CHECK(hub.rows()[find(hub, "play_targets")].value == "2 TARGETS");
+        }
+
+        // Solo launch emits LaunchTransition (target=3) with rules.targets propagated
         hub.select(find(hub, "launch_solo"));
         Input act = none(); act.accept = true;
         Effects hfx = hub.update(act);
         CHECK(hfx.close && !hnet->got.empty() &&
               hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
               hnet->got.back().transition.target == 3 &&
-              hnet->got.back().transition.humans == 1);
+              hnet->got.back().transition.humans == 1 &&
+              hnet->got.back().transition.rules.targets == 2);
 
         // Split-Screen 4P launch emits LaunchTransition (target=4, humans=4)
         hub.set_session_kind(game_frontend::SessionKind::SplitScreen);
@@ -915,16 +929,16 @@ int main() {
             fm.select(d_idx);
             Input right = none(); right.dx = 1;
             fm.update(right);
-            CHECK(fcfg.detail == "high");
+            CHECK(fcfg.detail == "original");
             fm.update(right);
-            CHECK(fcfg.detail == "maximum");
+            CHECK(fcfg.detail == "high");
             fm.select(f_idx);
             fm.update(right);
             CHECK(fcfg.fov == 80);
             Input reset_in = none(); reset_in.reset = true;
             fm.update(reset_in);
             CHECK(fcfg.fov == 75);
-            CHECK(fcfg.detail == "original");
+            CHECK(fcfg.detail == Config().detail);
         }
     }
 

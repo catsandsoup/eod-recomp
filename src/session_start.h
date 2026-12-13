@@ -34,9 +34,9 @@ struct SessionRequest {
     std::string car;               // vehicle model name ("Phantom") or vehicle number
     int paint = 0;                 // 0-based paint index among the model's vehicle records
     int humans = 1;                // 1..4: head-to-head split screen when > 1 (GameDoHeadToHead)
-    int ai = -1;                   // Battle/Action AI count override (0..15), or -1 for native default
+    int ai = -1;                   // Battle/Action AI count override (0..127), or -1 for native default
     int laps = -1;                 // 1..50: race lap override, or -1 for native rules
-    match_rules::Rules rules{};    // kills= / time= / flags=: match end rules (0 = game default)
+    match_rules::Rules rules{};    // kills= / time= / flags= / targets=: match end rules (0 = game default)
     std::string place;             // career: free-roam place (career_place_index); default home
     int eve = -1;                  // career: run this Career Eve (index) as soon as free roam starts
     // Per-seat split-screen overrides (seats 0..3):
@@ -58,7 +58,7 @@ struct PendingOfflineMatch {
     bool has_custom_mutator = false;
     std::string mutator_json;       // Serialized mutator::GametypeConfig
     int humans = 1;                 // 1..4
-    int ai_bots = -1;               // -1 = native default, 0..15 = explicit count
+    int ai_bots = -1;               // -1 = native default, 0..127 = explicit count
     int laps = -1;                  // -1 = native default, 1..50
     match_rules::Rules rules{};     // host-chosen match end rules (0 = game default)
     std::array<uint32_t, 4> seat_vehicles{};
@@ -141,7 +141,7 @@ void session_set_hub_arrival_handler(void (*fn)());
 bool session_parse(const char *text, SessionRequest &out, std::string &err);
 // Canonical contest name for the request ("Battle (8 AI)" for event=Battle;ai=8).
 std::string session_event_name(const SessionRequest &r);
-// Explicit AI count override from EOD_DIRECT_START (0..12), or -1 if unspecified.
+// Explicit AI count override from EOD_DIRECT_START (0..127), or -1 if unspecified.
 int session_ai_override();
 // Active single-event contest ID when a direct/online/offline single-event launch is armed,
 // or 0xFFFFFFFFu for multi-event Eves (Career / native Arcade).

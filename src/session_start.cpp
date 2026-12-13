@@ -639,6 +639,7 @@ void start() {
     }
     ee_w32(kFlags, (ee_r32(kFlags) & ~1u) | old);
     P.armed = false;
+    match_rules::set_active({});
     std::fprintf(stderr, "[SESSION] session returned to the front end\n");
 }
 // Online event (lobby START): the next GameDoSingle (reached through the native main menu's
@@ -702,6 +703,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     if (!split && eve < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: unknown track '%s'\n", P.req.track.c_str());
         P = Plan{};
+        match_rules::set_active({});
         return;
     }
     const std::string event = session_event_name(P.req);
@@ -710,6 +712,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     if (!split && contest < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: track '%s' has no event '%s'\n", P.req.track.c_str(), event.c_str());
         P = Plan{};
+        match_rules::set_active({});
         return;
     }
     long car = m.seat_vehicles[0] ? static_cast<long>(m.seat_vehicles[0]) : find_car(P.req.car, P.req.paint);
@@ -722,6 +725,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     if (car < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: no valid vehicle found\n");
         P = Plan{};
+        match_rules::set_active({});
         return;
     }
     P.car = static_cast<uint32_t>(car);
@@ -741,6 +745,7 @@ int consume_main_menu_transition() {
     switch (tr.target) {
     case TransitionTarget::Career:
         P = Plan{};
+        match_rules::set_active({});
         P.career = true;
         P.career_entered = true;
         P.career_classic_hub = tr.classic_career_hub;
@@ -769,6 +774,7 @@ int consume_main_menu_transition() {
         if (g_online_transition_handler) g_online_transition_handler(tr);
         return 0;
     case TransitionTarget::Hub:
+        match_rules::set_active({});
         if (g_hub_arrival_handler) g_hub_arrival_handler();
         return 0;
     case TransitionTarget::None:
@@ -800,6 +806,10 @@ bool session_parse(const char *text, SessionRequest &out, std::string &err) {
         else if (key == "humans") { if (!number(val, v) || v < 1 || v > 4) { err = "bad humans '" + val + "'"; return false; } r.humans = (int)v; }
         else if (key == "ai") { if (!number(val, v) || v < 0 || v > 127) { err = "bad ai '" + val + "'"; return false; } r.ai = (int)v; }
         else if (key == "laps") { if (!number(val, v) || v < 1 || v > 50) { err = "bad laps '" + val + "'"; return false; } r.laps = (int)v; }
+        else if (key == "kills") { if (!number(val, v) || v < 0 || v > match_rules::kMaxKills) { err = "bad kills '" + val + "'"; return false; } r.rules.kills = (int)v; }
+        else if (key == "time") { if (!number(val, v) || (v != 0 && (v < match_rules::kMinTime || v > match_rules::kMaxTime))) { err = "bad time '" + val + "'"; return false; } r.rules.time_limit_s = (int)v; }
+        else if (key == "flags") { if (!number(val, v) || v < 0 || v > match_rules::kMaxFlags) { err = "bad flags '" + val + "'"; return false; } r.rules.flags = (int)v; }
+        else if (key == "targets") { if (!number(val, v) || v < match_rules::kTargetsAllVs1 || v > match_rules::kMaxTargets) { err = "bad targets '" + val + "'"; return false; } r.rules.targets = (int)v; }
         else if (key == "place") r.place = val;
         else if (key == "eve") { if (!number(val, v) || v < 0 || v > 63) { err = "bad eve '" + val + "'"; return false; } r.eve = (int)v; }
         else { err = "unknown key '" + key + "'"; return false; }
@@ -1002,6 +1012,7 @@ extern "C" void f_002A1298(void) {
         battle_events_end_blank_map();
         eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
         if (ee_r32(kMode) != kActionMode) native(f_00123958);
+        match_rules::set_active({});
         P = Plan{};
     }
     if ((P.armed && !P.net && (P.mode_answered || P.car_done || P.players_done || P.event_done)) ||
@@ -1031,6 +1042,7 @@ extern "C" void f_002A1298(void) {
     }
     if (P.net) {   // the online event that was running has returned to the main menu
         battle_events_end_blank_map();
+        match_rules::set_active({});
         P = Plan{};
         if (netplay_hooks::event_ended) netplay_hooks::event_ended();
     }

@@ -9,8 +9,11 @@
 #include "core/memory.h"
 #include "core/config.h"
 #include "core/diff_harness.h"
+#include "battle_layout.h"
+#include "decomp_asymmetric_events.h"
 #include "detail_fov_policy.h"
 #include "lod_thresholds.h"
+#include "match_rules.h"
 #include "visual_car_list.h"
 
 extern "C" void f_0021ABF8_orig();
@@ -153,7 +156,27 @@ extern "C" void f_0021ABF8() {
             car[i]=c>=32 && c<127 ? char(c) : '?';
         }
     }
+    uint32_t detention_flags_addr = 0u;
+    uint32_t detention_flags_orig = 0u;
+    if (!diff_in_original_side() && match_rules::active().targets != 0 && ram(object, 0x44)) {
+        const int32_t car_slot = static_cast<int32_t>(ee_r32(object + 0x40));
+        if (decomp_asymmetric::is_detention_target(car_slot)) {
+            const uint32_t contest_idx = ee_r32(battle_layout::kSetupGlobal + battle_layout::setup_off(0x9D0u));
+            if (contest_idx < battle_layout::kContestCapacity) {
+                const uint32_t entry = battle_layout::kContestTable + contest_idx * battle_layout::kContestStride;
+                const uint32_t flags = ee_r32(entry + 8u);
+                if ((flags == 0x09002223u || (flags & 0xFFu) == 35u) && !(flags & 0x4000u)) {
+                    detention_flags_addr = entry + 8u;
+                    detention_flags_orig = flags;
+                    ee_w32(detention_flags_addr, flags | 0x4000u);
+                }
+            }
+        }
+    }
     f_0021ABF8_orig();
+    if (detention_flags_addr != 0u) {
+        ee_w32(detention_flags_addr, detention_flags_orig);
+    }
     float factor=multiplier();
     static unsigned errors;
     Table t{};

@@ -48,9 +48,8 @@ struct BodyBox {
     P center, half;
 };
 bool chassis_box(uint32_t index, BodyBox& box) {
-    // CarBase constructor 0x185390 appends cars in 0x3CE4F8 (20 slots, ended by count at 0x3CE548);
-    // larger grids populate battle_layout::kParticipantTable cleanly without colliding with 0x3CE548.
-    uint32_t car = (index < 20) ? ee_r32(0x3CE4F8 + 4 * index) : 0;
+    // CarBase constructor 0x185390 appends cars in battle_layout::kCarObjList (count at 0x3CE548).
+    uint32_t car = (index < kMaxCars) ? ee_r32(battle_layout::kCarObjList + 4 * index) : 0;
     if (!car && index < kMaxCars) car = ee_r32(battle_layout::kParticipantTable + 4 * index);
     if (!ram(car, 0x260)) return false;
     const uint32_t model = ee_r32(car + 0x25C);

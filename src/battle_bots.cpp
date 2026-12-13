@@ -42,12 +42,12 @@ constexpr uint32_t kBattle = 0x18000224;
 constexpr uint32_t kEvent = 0x003CF19C;
 constexpr uint32_t kHumanCount = 0x00439858;
 constexpr uint32_t kWeaponCount = 0x003CE4B8;
-constexpr uint32_t kWeaponScenes = 0x003D20A8;
+constexpr uint32_t kWeaponScenes = battle_layout::kWeaponObjs;
 constexpr uint32_t kWorldCount = 0x00495CAC;
 constexpr uint32_t kWorldVisibleCount = 0x00495CB0;
 constexpr uint32_t kWorldObjects = 0x00495CB4;
 constexpr uint32_t kWorldVisibleObjects = 0x00495CB8;
-uint32_t ai_slots = 0;
+bool ai_slots[battle_layout::kCapacity] = {};
 uint32_t battle_description = 0; // session description of the Battle world built last
 bool drawing_message = false;     // inside the native kill-message draw (0x166B50)
 
@@ -67,20 +67,25 @@ bool is_special_chassis_event(uint32_t event_type) {
 
 bool world_has_weapon_capacity() {
     // 20E360 allocates each object pointer array with 0x12C0 bytes (1200
-    // entries); 2110D8 appends without checking capacity. 17DE30 likewise
-    // appends to sixteen 12-byte weapon records before its count at +0xC0.
-    return ee_r32(kWeaponCount) < 16 &&
+    // entries); 2110D8 appends without checking capacity. Weapon registry is
+    // relocated to battle_layout::kWeaponRegistry (kMaxCars x 12).
+    return ee_r32(kWeaponCount) < battle_layout::kMaxCars &&
            ee_r32(kWorldCount) < 1200 && ee_r32(kWorldVisibleCount) < 1200 &&
            ram_object(ee_r32(kWorldObjects), 0x12C0) &&
            ram_object(ee_r32(kWorldVisibleObjects), 0x12C0);
 }
 } // namespace
 
+bool any_ai_slot() {
+    for (bool b : ai_slots) if (b) return true;
+    return false;
+}
+
 bool battle_bots_is_ai_slot(uint32_t slot) {
     // Ownership is established at world construction. The settings UI promises
     // changes on the next event; disabling live must not strand latched inputs.
     return slot < battle_layout::kCapacity && ee_r32(kEvent) == kBattle &&
-           (ai_slots & (1u << slot)) &&
+           ai_slots[slot] &&
            !(netplay_hooks::chicken_player_slot && netplay_hooks::chicken_player_slot(slot));
 }
 
@@ -138,7 +143,7 @@ extern "C" void f_0012C158(void) {
 
 extern "C" void f_0020FD48(void) {
     const uint32_t description = arg_u32(0);
-    ai_slots = 0;
+    std::fill(std::begin(ai_slots), std::end(ai_slots), false);
     battle_description = description;
     battle_driver_reset();
     eod_battle_0020FD48();
@@ -158,8 +163,8 @@ extern "C" void f_0020FD48(void) {
     const bool online_weapons = online && want_weapons && (battle || netplay_hooks::rule(netplay_hooks::Chickens, false));
     const bool battle_ai = battle && count <= battle_layout::kCapacity &&
         (g_config.battle_bots || (!online && g_config.offline_ai_bots > 0) || count > 4 || session_ai_override() > 0 || online);
-    // Trailer rows have no launchers. The native scene table holds twenty slots.
-    if (count && count <= kLegacyVisualCarSlots && (battle_ai || online_weapons)) {
+    // Trailer rows have no launchers. Visual car and weapon scene tables hold kCapacity slots.
+    if (count && count <= battle_layout::kCapacity && (battle_ai || online_weapons)) {
         // Keep the original function's complete return context. Constructor calls
         // use its restored stack and preserve their native memory side effects.
         const EEState saved = g_ee;
@@ -168,21 +173,21 @@ extern "C" void f_0020FD48(void) {
         g_ee = saved;
         // 227EE8 creates the scene now, but 213578/1758B8 queues physical creation.
         // Registry count may not grow until after this bridge returns, so each
-        // queued constructor must reserve one of its sixteen entries here.
+        // queued constructor must reserve one of its kCapacity entries here.
         uint32_t reserved_weapon_count = ee_r32(kWeaponCount);
         uint32_t scenes = 0;
-        for (uint32_t slot = 0; slot < kLegacyVisualCarSlots; ++slot)
+        for (uint32_t slot = 0; slot < battle_layout::kCapacity; ++slot)
             if (ee_r32(kWeaponScenes + 4 * slot)) ++scenes;
         reserved_weapon_count = std::max(reserved_weapon_count, scenes);
         for (uint32_t slot = 0; slot < count; ++slot) {
             const uint32_t record = description + 0x2C + slot * 0x78;
             if (ee_r32(record) != 0x51) continue;
-            if (battle_ai) ai_slots |= 1u << slot;
+            if (battle_ai) ai_slots[slot] = true;
             if (!want_weapons) continue;
             // A remote human uses an AI-type car on this machine; the original
             // constructor skips it even when Chicken Fight is enabled.
             if (!battle_ai && !(netplay_hooks::chicken_player_slot && netplay_hooks::chicken_player_slot(slot))) continue;
-            if (suppressed || reserved_weapon_count >= 16 ||
+            if (suppressed || reserved_weapon_count >= battle_layout::kCapacity ||
                 !ram_object(eod_visual_car_slot_read(kVisualCarSlots + 4 * slot), 0x654) ||
                 ee_r32(kWeaponScenes + 4 * slot) || !world_has_weapon_capacity()) continue;
 
@@ -222,7 +227,7 @@ extern "C" void f_00166B50(void) {
 
 extern "C" void f_00119428(void) {
     const uint32_t slot = arg_u32(0);
-    if (drawing_message && ai_slots && ee_r32(kEvent) == kBattle && slot < battle_layout::kCapacity &&
+    if (drawing_message && any_ai_slot() && ee_r32(kEvent) == kBattle && slot < battle_layout::kCapacity &&
         ram_object(battle_description, battle_layout::setup_off(0x9A8)) && ee_r32(battle_description + battle_layout::setup_off(0x9A4)) == kBattle &&
         slot < ee_r32(battle_description + battle_layout::setup_off(0x98C))) {
         const uint32_t name = battle_description + 0x2C + slot * 0x78 + 4;

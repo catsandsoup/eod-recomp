@@ -40,7 +40,7 @@ private:
 
 struct Config {
     // [Video]
-    std::string detail = "original"; // car/scenery/filtering detail preset (original | high | maximum); LIVE
+    std::string detail = "maximum";  // car/scenery/filtering detail preset (original | high | maximum); LIVE
     float draw_distance = 1.0f;      // track draw distance multiplier 1..8 (1 = original)
     int fov = 75;                    // 3D camera field of view in degrees (60..120, default 75 = native); LIVE
 #if defined(__APPLE__) && defined(EOD_VULKAN)
@@ -51,10 +51,10 @@ struct Config {
     std::string renderer = "vulkan";  // vulkan | d3d11 | software | warp (Direct3D 11 in software)
 #endif
     int adapter = 0;                 // DXGI adapter index
-    bool fullscreen = false;         // borderless window covering the monitor
+    bool fullscreen = true;          // borderless window covering the monitor
     int width = 1280, height = 960;  // window client size (auto-detected to native OS desktop on first launch)
     bool resolution_explicit = false; // true when Width/Height was loaded from eod.ini
-    bool vsync = true;
+    bool vsync = false;              // off: decoupled 60 Hz sim, presents at display refresh - 3 (fps_limit)
     int fps_limit = -1;              // VSync off only: 0 = uncapped, -1 = display refresh - 3 (stays in VRR range), else Hz
     std::string aspect = "display";  // always derived automatically from active resolution (Width x Height)
     int render_scale = 0;            // 0 = auto (derived from active resolution height)

@@ -9,6 +9,7 @@
 // Portable C++ only (no graphics, audio, UI, or OS dependencies; FR-INT-2/3, NFR-5).
 #pragma once
 
+#include "battle_layout.h"
 #include <cstdint>
 
 namespace eod::race_trailer_chain {
@@ -28,7 +29,7 @@ inline constexpr uint32_t kVtableTrailerCar        = 0x004008B0u;
 // Allocation sizes
 inline constexpr uint32_t kSizeFootballMaster      = 0x0094u;
 inline constexpr uint32_t kSizeDemoDerbyMaster     = 0x00D0u;
-inline constexpr uint32_t kSizeTrailerMaster       = 0x0250u;
+inline constexpr uint32_t kSizeTrailerMaster       = battle_layout::kTrailerMasterSize;
 inline constexpr uint32_t kSizeTrailerCar          = 0x1C6Cu;
 
 // Spring-damper tether parameters (IEEE-754 bit patterns matching SLUS_209.10)

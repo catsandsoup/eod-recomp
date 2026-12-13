@@ -3089,7 +3089,7 @@ bool native_only() {
 #ifdef EOD_R7_RELEASE
             std::fprintf(stderr, "[native] EOD_R7_RELEASE: Plume native-only active (legacy GS rasterizer excluded)\n");
 #else
-            std::fprintf(stderr, "[native] EOD_NATIVE_ONLY: the GS emulator draws nothing\n");
+            std::fprintf(stderr, "[native] native-only: the GS emulator and VU1 draw nothing (Plume draws the frame)\n");
 #endif
             return true;
         }();

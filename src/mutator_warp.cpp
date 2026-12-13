@@ -15,7 +15,7 @@ namespace {
 constexpr uint32_t kBodyCountAddr = 0x00494D28;
 constexpr uint32_t kBodyArrayAddr = 0x00494D30;
 constexpr uint32_t kWheelArrayAddr = 0x00494D34;
-constexpr uint32_t kEntityListAddr = 0x003CE4F8;
+constexpr uint32_t kEntityListAddr = battle_layout::kCarObjList;
 constexpr uint32_t kEntityCountAddr = 0x003CE548;
 constexpr uint32_t kDriverTableAddr = battle_layout::kDriverTable;
 constexpr uint32_t kDriverCountAddr = 0x0048522C;

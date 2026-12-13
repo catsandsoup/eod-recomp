@@ -8,6 +8,7 @@
 // against the recompiled SLUS_209.10 originals.
 #include "battle_layout.h"
 #include "decomp_race_trailer_chain.h"
+#include <vector>
 
 #include "core/diff_harness.h"
 #include "ee.h"
@@ -212,7 +213,19 @@ constexpr uint32_t kEndzoneB           = 0x003CD398u; // 0x3D0000 - 11368
 constexpr uint32_t kFootballMasterGlob = 0x003CD578u; // 0x3D0000 - 10888
 constexpr uint32_t kRaceBound          = 0x003CD580u; // 0x3D0000 - 10880
 constexpr uint32_t kFrameTick          = 0x003CDA8Cu; // 0x3D0000 - 9588
-constexpr uint32_t kTrailerCars        = 0x003CF1A8u; // 0x3D0000 + 0xFFFFF1A8
+constexpr uint32_t kTrailerCars        = battle_layout::kTrailerCars;
+constexpr uint32_t kKdCount            = battle_layout::kKillDerbyTail + 0x00u; // native 1448 (0x5A8)
+constexpr uint32_t kKdDone             = battle_layout::kKillDerbyTail + 0x04u; // native 1452 (0x5AC)
+constexpr uint32_t kKdState5B0         = battle_layout::kKillDerbyTail + 0x08u; // native 1456 (0x5B0)
+constexpr uint32_t kKdAliveHumans      = battle_layout::kKillDerbyTail + 0x0Cu; // native 1460 (0x5B4)
+constexpr uint32_t kKdHumanCount       = battle_layout::kKillDerbyTail + 0x10u; // native 1464 (0x5B8)
+constexpr uint32_t kKdOutCount         = battle_layout::kKillDerbyTail + 0x14u; // native 1468 (0x5BC)
+constexpr uint32_t kKdFlag5C0          = battle_layout::kKillDerbyTail + 0x18u; // native 1472 (0x5C0)
+constexpr uint32_t kTmLeader           = battle_layout::kTrailerMasterTail + 0x00u; // native 572 (0x23C)
+constexpr uint32_t kTmRank             = battle_layout::kTrailerMasterTail + 0x04u; // native 576 (0x240)
+constexpr uint32_t kTmActive           = battle_layout::kTrailerMasterTail + 0x08u; // native 580 (0x244)
+constexpr uint32_t kTmFinished         = battle_layout::kTrailerMasterTail + 0x0Cu; // native 584 (0x248)
+constexpr uint32_t kTmMode             = battle_layout::kTrailerMasterTail + 0x10u; // native 588 (0x24C)
 
 // Shared RaceMaster car-slot init loop used by both FootballMaster (Red Rover) and DemoDerbyMaster.
 void init_race_master_car_slots(uint32_t master, uint32_t session) {
@@ -664,14 +677,11 @@ void decomp_00140718(void) {
         0x00140748u, 0x00140758u, 0x00140768u, 0x00140778u, 0x0014078Cu
     };
     uint32_t p = reg(4) + 8u;
-    for (uint32_t i = 0; i < 20; i += 5) {
-        for (uint32_t k = 0; k < 5; ++k) {
-            setu(4, p + k * 0x48u);
-            set(5, -1);
-            set(6, 0);
-            call(f_00144878, kCallRas[k]);
-        }
-        p += 0x168u;
+    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+        setu(4, p + i * 0x48u);
+        set(5, -1);
+        set(6, 0);
+        call(f_00144878, kCallRas[i % 5]);
     }
     set(2, 0);
 }
@@ -682,8 +692,8 @@ void decomp_00140860(void) {
     const uint32_t obj = reg(4);
     int32_t any_score = 0;
 
-    if (lw(obj + 1452) == 0) {
-        const int32_t num_cars = lw(obj + 1448);
+    if (lw(obj + kKdDone) == 0) {
+        const int32_t num_cars = lw(obj + kKdCount);
         for (int32_t i = 0; i < num_cars; ++i) {
             set(4, i);
             call(f_00179A08, 0x001408B0u);
@@ -732,10 +742,10 @@ void decomp_00140860(void) {
             icall(lwu(ai_vt + 52), 0x00140964u);
 
             sw(entry + 52, 1u);
-            const int32_t out_cnt = lw(obj + 1468) + 1;
-            sw(obj + 1468, static_cast<uint32_t>(out_cnt));
+            const int32_t out_cnt = lw(obj + kKdOutCount) + 1;
+            sw(obj + kKdOutCount, static_cast<uint32_t>(out_cnt));
             if (lw(entry + 56) != 0) {
-                sw(obj + 1460, static_cast<uint32_t>(lw(obj + 1460) - 1));
+                sw(obj + kKdAliveHumans, static_cast<uint32_t>(lw(obj + kKdAliveHumans) - 1));
             }
 
             const int32_t raw_attacker = lw(entry + 12);
@@ -750,16 +760,16 @@ void decomp_00140860(void) {
                 }
             }
 
-            const int32_t cur_nc = lw(obj + 1448);
-            if (lw(obj + 1468) == cur_nc - 2 && cur_nc > 0) {
-                for (int32_t j = 0; j < lw(obj + 1448); ++j) {
+            const int32_t cur_nc = lw(obj + kKdCount);
+            if (lw(obj + kKdOutCount) == cur_nc - 2 && cur_nc > 0) {
+                for (int32_t j = 0; j < lw(obj + kKdCount); ++j) {
                     setu(4, obj + static_cast<uint32_t>(j) * 0x48u + 8u);
                     call(f_00144868, 0x00140A2Cu);
                 }
             }
 
             const uint32_t cur_state = lwu(entry + 0x3Cu);
-            if (cur_state == 1u && (cur_nc - lw(obj + 1468)) < 3) {
+            if (cur_state == 1u && (cur_nc - lw(obj + kKdOutCount)) < 3) {
                 set(4, i);
                 set(5, attacker_for_hud);
                 set(6, 5);
@@ -781,14 +791,14 @@ void decomp_00140860(void) {
 
         setu(4, obj);
         call(f_001443E8, 0x00140B08u);
-        if (lw(obj + 1452) != 0) {
+        if (lw(obj + kKdDone) != 0) {
             setu(4, obj);
             any_score = 1;
             call(f_001440B8, 0x00140B1Cu);
         }
     }
 
-    const int32_t n_final = lw(obj + 1448);
+    const int32_t n_final = lw(obj + kKdCount);
     for (int32_t i = 0; i < n_final; ++i) {
         const uint32_t slot_off = static_cast<uint32_t>(i) * 0x48u;
         const int32_t atk = lw(obj + 0xCu + slot_off);
@@ -803,7 +813,7 @@ void decomp_00140860(void) {
     setu(4, obj);
     call(f_00144418, 0x00140B78u);
     if (any_score != 0) {
-        const int32_t n_cars2 = lw(obj + 1448);
+        const int32_t n_cars2 = lw(obj + kKdCount);
         for (int32_t i = 0; i < n_cars2; ++i) {
             set(4, i);
             setu(5, lwu(obj + 0x2Cu + static_cast<uint32_t>(i) * 0x48u));
@@ -825,20 +835,17 @@ void decomp_00140D38(void) {
     call(f_00144640, 0x00140D5Cu);
 
     uint32_t p = obj + 8u;
-    for (uint32_t i = 0; i < 20; i += 10) {
-        for (uint32_t k = 0; k < 10; ++k) {
-            setu(4, p + k * 0x48u);
-            setu(5, lwu(obj + 1456));
-            call(f_001448D8, kCallRas[k]);
-        }
-        p += 0x2D0u;
+    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+        setu(4, p + i * 0x48u);
+        setu(5, lwu(obj + kKdState5B0));
+        call(f_001448D8, kCallRas[i % 10]);
     }
 
-    const uint32_t start_cnt = lwu(obj + 1464);
-    sw(obj + 1472, 0u);
-    sw(obj + 1460, start_cnt);
-    sw(obj + 1468, 0u);
-    sw(obj + 1452, 0u);
+    const uint32_t start_cnt = lwu(obj + kKdHumanCount);
+    sw(obj + kKdFlag5C0, 0u);
+    sw(obj + kKdAliveHumans, start_cnt);
+    sw(obj + kKdOutCount, 0u);
+    sw(obj + kKdDone, 0u);
     setu(2, start_cnt);
 }
 
@@ -883,7 +890,7 @@ void decomp_00140E18(void) {
     setu(6, strong);
     call(f_00144878, 0x00140EE8u);
 
-    if (lw(obj + 1448) - lw(obj + 1468) < 3) {
+    if (lw(obj + kKdCount) - lw(obj + kKdOutCount) < 3) {
         set(2, 1);
         return;
     }
@@ -1033,7 +1040,7 @@ void decomp_00174710(void) {
     const uint32_t total_slots = lwu(session + battle_layout::setup_off(2444));
     sw(obj + 8, total_slots);
     sw(obj, eod::race_trailer_chain::kVtableTrailerMaster);
-    sw(obj + 572, static_cast<uint32_t>(-1));
+    sw(obj + kTmLeader, static_cast<uint32_t>(-1));
     sw(obj + 4, static_cast<uint32_t>(-1));
 
     call(f_00120C50, 0x0017475Cu);
@@ -1044,12 +1051,12 @@ void decomp_00174710(void) {
         for (int32_t i = 0; i < count; ++i) {
             const uint32_t item = sp + static_cast<uint32_t>(i) * 16u;
             if (lw(item + 4) == 1) {
-                sw(obj + 572, lwu(item));
+                sw(obj + kTmLeader, lwu(item));
             }
         }
     }
 
-    sw(obj + 588, 0u);
+    sw(obj + kTmMode, 0u);
     setu(4, obj);
     call(f_001747D8, 0x001747C0u);
     setu(2, obj);
@@ -1067,9 +1074,9 @@ void decomp_001747D8(void) {
         sw(entry + 20, 0u);
         sw(entry, 1u);
     }
-    sw(master + 584, 0u);
-    sw(master + 576, 1u);
-    sw(master + 580, 0u);
+    sw(master + kTmFinished, 0u);
+    sw(master + kTmRank, 1u);
+    sw(master + kTmActive, 0u);
     set(2, 1);
 }
 
@@ -1078,14 +1085,13 @@ void decomp_00174860(void) {
     Frame frame(0x80);
     const uint32_t master = reg(4);
     const uint32_t out = reg(5);
-    const uint32_t sp = sp_addr();
 
     setu(4, out);
     set(5, 0);
     set(6, 0x100);
     call(f_003A5FD0, 0x00174888u);
 
-    if (lwu(master + 580) == 0u) {
+    if (lwu(master + kTmActive) == 0u) {
         sw(out + 12, 0u);
         sw(out, 0u);
         sw(out + 4, 0u);
@@ -1093,21 +1099,22 @@ void decomp_00174860(void) {
         return;
     }
 
-    sw(out, lwu(master + 8));
+    const int32_t total_raw = lw(master + 8);
+    const int32_t out_cap = static_cast<int32_t>(battle_layout::kAwardsEntries);
+    sw(out, static_cast<uint32_t>(total_raw > out_cap ? out_cap : total_raw));
     call(f_0012A270, 0x001748A0u);
     sw(out + 4, reg(2));
     sb(out + 8, 0u);
-    sw(out + 12, lwu(master + 584));
+    sw(out + 12, lwu(master + kTmFinished));
 
     int32_t num_cars = lw(master + 4);
-    for (int32_t i = 0; i < num_cars; ++i) {
-        sw(sp + static_cast<uint32_t>(i) * 4u, 0u);
-    }
+    if (num_cars < 0) num_cars = 0;
+    std::vector<uint8_t> used(static_cast<size_t>(num_cars), 0u);
 
     for (int32_t rank = 0; rank < num_cars; ++rank) {
         int32_t best = -1;
         for (int32_t idx = 0; idx < num_cars; ++idx) {
-            if (lwu(sp + static_cast<uint32_t>(idx) * 4u) != 0u) continue;
+            if (used[static_cast<size_t>(idx)] != 0u) continue;
             if (best == -1) {
                 best = idx;
                 continue;
@@ -1126,12 +1133,12 @@ void decomp_00174860(void) {
                 }
             }
         }
-        sw(out + 0x10u + static_cast<uint32_t>(best) * 0xCu, static_cast<uint32_t>(rank + 1));
-        sw(sp + static_cast<uint32_t>(best) * 4u, 1u);
-        num_cars = lw(master + 4);
+        if (best >= 0 && best < out_cap)
+            sw(out + 0x10u + static_cast<uint32_t>(best) * 0xCu, static_cast<uint32_t>(rank + 1));
+        if (best >= 0) used[static_cast<size_t>(best)] = 1u;
     }
 
-    const int32_t total = lw(master + 8);
+    const int32_t total = total_raw > out_cap ? out_cap : total_raw;
     uint32_t last_write = 0u;
     if (num_cars < total) {
         for (int32_t i = num_cars; i < total; ++i) {
@@ -1184,18 +1191,18 @@ void decomp_00174B20(void) {
     set(4, slot);
     call(f_00213238, 0x00174B4Cu);
     const uint32_t car = reg(2);
-    set(2, (lw(car + 284) == lw(master + 572)) ? 1 : 0);
+    set(2, (lw(car + 284) == lw(master + kTmLeader)) ? 1 : 0);
 }
 
 // 0x00174BC0: TrailerMasterOnCollision(master, car_a, car_b)
 void decomp_00174BC0(void) {
     Frame frame(0x40);
     const uint32_t master = reg(4);
-    if (lwu(master + 580) == 0u) {
+    if (lwu(master + kTmActive) == 0u) {
         set(2, 0);
         return;
     }
-    const uint32_t finished = lwu(master + 584);
+    const uint32_t finished = lwu(master + kTmFinished);
     if (finished != 0u) {
         setu(2, finished);
         return;
@@ -1277,11 +1284,11 @@ void decomp_00174D28(void) {
 void decomp_00174DB8(void) {
     Frame frame(0x70);
     const uint32_t master = reg(4);
-    if (lwu(master + 580) == 0u) {
+    if (lwu(master + kTmActive) == 0u) {
         set(2, 0);
         return;
     }
-    const uint32_t finished = lwu(master + 584);
+    const uint32_t finished = lwu(master + kTmFinished);
     if (finished != 0u) {
         setu(2, finished);
         return;
@@ -1295,7 +1302,7 @@ void decomp_00174DB8(void) {
             set(2, num_cars);
             return;
         }
-        sw(master + 584, 1u);
+        sw(master + kTmFinished, 1u);
         setu(4, master);
         frame.release_for_tailcall();
         f_00174FD8();
@@ -1304,7 +1311,7 @@ void decomp_00174DB8(void) {
 
     for (int32_t i = 0; i < num_cars; ++i) {
         const uint32_t stride_off = static_cast<uint32_t>(i) * 0x1Cu;
-        if (lwu(master + 588) == 0u) {
+        if (lwu(master + kTmMode) == 0u) {
             const uint32_t hits_ptr = master + 0x20u + stride_off;
             const int32_t lap_hits = lw(hits_ptr);
             if (lap_hits > 0 && lw(kFrameTick) >= lw(master + stride_off + 36)) {
@@ -1342,17 +1349,17 @@ void decomp_00174DB8(void) {
                 setu(4, master);
                 set(5, i);
                 call(f_00175150, 0x00174F00u);
-                if (lwu(master + 588) == 0u) {
+                if (lwu(master + kTmMode) == 0u) {
                     const uint32_t score_ptr = master + 0x10u + stride_off;
                     const uint32_t entry = master + stride_off;
                     sw(score_ptr, static_cast<uint32_t>(lw(score_ptr) + 1));
-                    const uint32_t rank = lwu(master + 576);
+                    const uint32_t rank = lwu(master + kTmRank);
                     sw(entry + 20, rank);
                     if (rank == 1u) {
                         sw(score_ptr, static_cast<uint32_t>(lw(score_ptr) + 1));
                     }
                 }
-                sw(master + 576, static_cast<uint32_t>(lw(master + 576) + 1));
+                sw(master + kTmRank, static_cast<uint32_t>(lw(master + kTmRank) + 1));
             } else {
                 any_alive = 1;
             }
@@ -1363,7 +1370,7 @@ void decomp_00174DB8(void) {
         set(2, 0);
         return;
     }
-    sw(master + 584, 1u);
+    sw(master + kTmFinished, 1u);
     setu(4, master);
     frame.release_for_tailcall();
     f_00174FD8();
@@ -1379,20 +1386,20 @@ void decomp_00174FC0(void) {
 void decomp_00174FD8(void) {
     Frame frame(0xA0);
     const uint32_t master = reg(4);
-    const uint32_t sp = sp_addr();
 
-    const uint32_t mode_flag = lwu(master + 588);
+    const uint32_t mode_flag = lwu(master + kTmMode);
     if (mode_flag != 0u) {
         setu(2, mode_flag);
         return;
     }
 
     const int32_t num_cars = lw(master + 4);
+    std::vector<int32_t> laps(num_cars > 0 ? static_cast<size_t>(num_cars) : 0u, 0);
     int32_t any_finished = 0;
     for (int32_t i = 0; i < num_cars; ++i) {
         set(4, i);
         call(f_001BC2C0, 0x00175020u);
-        sw(sp + static_cast<uint32_t>(i) * 4u, reg(2));
+        laps[static_cast<size_t>(i)] = sreg(2);
         if (lwu(master + 0x14u + static_cast<uint32_t>(i) * 0x1Cu) == 1u) {
             any_finished = 1;
         }
@@ -1403,7 +1410,7 @@ void decomp_00174FD8(void) {
         for (int32_t i = 0; i < num_cars; ++i) {
             if (lwu(master + 0xCu + static_cast<uint32_t>(i) * 0x1Cu) == 0u) continue;
             if (winner == -1 ||
-                lw(sp + static_cast<uint32_t>(winner) * 4u) < lw(sp + static_cast<uint32_t>(i) * 4u)) {
+                laps[static_cast<size_t>(winner)] < laps[static_cast<size_t>(i)]) {
                 winner = i;
             }
         }
@@ -1431,7 +1438,7 @@ void decomp_00175150(void) {
     const uint32_t off = slot * 0x1Cu;
     const uint32_t entry = master + off;
     sw(entry + 12, 0u);
-    if (lwu(master + 588) == 0u) {
+    if (lwu(master + kTmMode) == 0u) {
         const uint32_t score_ptr = master + 0x10u + off;
         const int32_t new_score = lw(score_ptr) + lw(entry + 32);
         sw(score_ptr, static_cast<uint32_t>(new_score));
@@ -1766,7 +1773,10 @@ void attach_tether_constraint(uint32_t car, uint32_t sp, uint32_t ra_single, uin
 // 0x001DAE68: TrailerCarSetupTether(slot_idx)
 void decomp_001DAE68(void) {
     Frame frame(0xC0);
-    const uint32_t car = lwu(kTrailerCars + (reg(4) << 2));
+    const uint32_t slot_idx = reg(4);
+    if (slot_idx >= battle_layout::kMaxCars || slot_idx >= lwu(0x003CF1F8u)) return;
+    const uint32_t car = lwu(kTrailerCars + (slot_idx << 2));
+    if (!car) return;
     const uint32_t sp = sp_addr();
 
     setu(4, car);

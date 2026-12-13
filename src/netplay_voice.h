@@ -1,11 +1,12 @@
 #pragma once
+#include "battle_layout.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 
 namespace netplay::voice {
-constexpr unsigned SampleRate=48000, FrameSamples=960, MaxPeers=16;
+constexpr unsigned SampleRate=48000, FrameSamples=960, MaxPeers=battle_layout::kMaxCars, DecoderPoolSize=16;
 constexpr unsigned HeaderBytes=19, MaxPayloadBytes=400, MaxPacketBytes=HeaderBytes+MaxPayloadBytes;
 constexpr unsigned JitterFrames=16, StartupFrames=3;
 using Frame=std::array<int16_t,FrameSamples>;

@@ -172,6 +172,19 @@ void Menu::set_browser_category(int c) {
     browser_sel_ = 0;
 }
 
+// True when the retail track offers the contest (or the catalog is not loaded yet).
+bool Menu::retail_track_offers(const std::string &track, const std::string &event) const {
+    if (!net_) return true;
+    const auto snap = net_->snapshot();
+    for (size_t t = 0; t < snap.retail_tracks.size() && t < snap.retail_track_events.size(); ++t) {
+        if (snap.retail_tracks[t] != track) continue;
+        for (const auto &e : snap.retail_track_events[t])
+            if (e == event || (event == "Battle" && e.compare(0, 6, "Battle") == 0)) return true;
+        return false;
+    }
+    return true;
+}
+
 std::vector<Menu::BrowserItem> Menu::browser_items() const {
     std::vector<BrowserItem> out;
     game_frontend::Snapshot snap;
@@ -293,22 +306,36 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
         }
     }
     if (browser_cat_ == 0 || browser_cat_ == 1) {
-        static const struct { const char *name; const char *art; const char *desc; } kRetail[] = {
-            {"Battle (8 AI)",       "Anoka",       "Open-arena combat with 8 AI opponents."},
-            {"Battle (4 AI)",       "Welch",       "Classic 4-AI Battle arena."},
-            {"No-Rules Race",       "Woodly",      "Full-contact oval & dirt racing."},
-            {"Figure-8 Jump Race",  "Hastings",    "High-speed intersection mayhem."},
-            {"Demolition Derby",    "Dennison",    "Last car running in the pit."},
-            {"School Bus",          "Springfield", "Heavyweight bus carnage."},
-            {"Trailer Race",        "Mankato",     "Tow trailers through traffic."},
+        // Every retail contest the game defines, one entry per name; the art shows the selected
+        // track when it offers the mode, else the first track that does. Battle (4 AI)/(8 AI)
+        // collapse to one "Battle": AI BOTS sets the car count.
+        static const struct { const char *name; const char *desc; } kDesc[] = {
+            {"Battle", "Open-arena combat. Set AI BOTS and KILLS TO WIN below."},
+            {"No-Rules Race", "Full-contact oval & dirt racing."},
+            {"Figure-8 Jump Race", "High-speed intersection mayhem."},
+            {"Demolition Derby", "Last car running in the pit."},
         };
-        for (const auto &rt : kRetail) {
+        auto norm = [](const std::string &e) { return e.compare(0, 8, "Battle (") == 0 ? std::string("Battle") : e; };
+        std::vector<std::string> names, arts;
+        const size_t nt = std::min(snap.retail_tracks.size(), snap.retail_track_events.size());
+        for (size_t t = 0; t < nt; ++t) {
+            for (const auto &raw : snap.retail_track_events[t]) {
+                if (raw == "Battle (1v1, humans only)") continue;
+                const std::string e = norm(raw);
+                auto f = std::find(names.begin(), names.end(), e);
+                if (f == names.end()) { names.push_back(e); arts.push_back(snap.retail_tracks[t]); }
+                else if (snap.retail_tracks[t] == offline_track_) arts[f - names.begin()] = offline_track_;
+            }
+        }
+        if (names.empty()) { names = {"Battle", "No-Rules Race"}; arts = {"Anoka", "Woodly"}; }
+        for (size_t i = 0; i < names.size(); ++i) {
             BrowserItem it;
-            it.id = std::string("retail:") + rt.name;
-            it.title = upper(rt.name);
-            it.subtitle = rt.desc;
+            it.id = "retail:" + names[i];
+            it.title = upper(names[i]);
+            it.subtitle = "On " + arts[i] + " and more.";
+            for (const auto &d : kDesc) if (names[i] == d.name) it.subtitle = d.desc;
             it.badge = "RETAIL";
-            it.track_art = rt.art;
+            it.track_art = arts[i];
             it.preset_id = mutator::PRESET_STANDARD;
             out.push_back(std::move(it));
         }
@@ -396,6 +423,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
         } else {
             offline_custom_map_.clear();
             offline_track_ = it.id.substr(6);
+            if (!retail_track_offers(offline_track_, offline_event_)) offline_event_ = "Battle";
             if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
                 net_->submit({game_frontend::Command::Kind::SelectCustomMap, ""});
             }
@@ -412,6 +440,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     } else if (it.id.compare(0, 7, "retail:") == 0) {
         offline_preset_ = mutator::PRESET_STANDARD;
         offline_event_ = it.id.substr(7);
+        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art; offline_custom_map_.clear(); }
         sync_draft_from_preset(mutator::PRESET_STANDARD);
         push_mutator_draft();
     } else if (it.is_custom_mode) {
@@ -545,7 +574,7 @@ void Menu::launch_offline_match(bool split) {
     cmd.kind = game_frontend::Command::Kind::LaunchTransition;
     cmd.transition.target = split ? 4 : 3; // SplitScreen = 4, Solo = 3
     cmd.transition.track = offline_track_.empty() ? "Anoka" : offline_track_;
-    cmd.transition.event = offline_preset_ > 0 ? "Battle" : (offline_event_.empty() ? "Battle (8 AI)" : offline_event_);
+    cmd.transition.event = offline_preset_ > 0 ? "Battle" : (offline_event_.empty() ? "Battle" : offline_event_);
     cmd.transition.custom_map_id = offline_custom_map_;
     cmd.transition.gametype_preset = offline_preset_;
     cmd.transition.mutator_json = offline_preset_ > 0 ? mutator_draft_.custom_json : "";
@@ -1306,6 +1335,8 @@ void Menu::rows_play(std::vector<Row> &r) {
                        "Soccer, Capture the Flag and Wrangling: match length."));
     r.push_back(choice("play_flags", "FLAGS TO WIN", match_rules::flags_label(offline_rules_.flags), "NEXT MATCH",
                        "Capture the Flag: captures a driver needs to win."));
+    r.push_back(choice("play_targets", "TARGETS / ROLES", match_rules::targets_label(offline_rules_.targets), "NEXT MATCH",
+                       "Gauntlet, Detention, Wrangling and Soccer: hearses, buses, quarries, or balls (GAME DEFAULT, ALL VS 1, or 2-127)."));
     const std::string ai_str = offline_ai_bots_ < 0 ? "FILL (AUTO)"
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
@@ -1920,10 +1951,11 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         split_seats_[0].paint = (split_seats_[0].paint + (dir >= 0 ? 1 : 5)) % 6;
         fx.sound = Sound::Move;
         return;
-    } else if (id == "play_kills" || id == "play_time" || id == "play_flags") {
+    } else if (id == "play_kills" || id == "play_time" || id == "play_flags" || id == "play_targets") {
         if (id == "play_kills") offline_rules_.kills = match_rules::step_kills(offline_rules_.kills, dir);
         else if (id == "play_time") offline_rules_.time_limit_s = match_rules::step_time(offline_rules_.time_limit_s, dir);
-        else offline_rules_.flags = match_rules::step_flags(offline_rules_.flags, dir);
+        else if (id == "play_flags") offline_rules_.flags = match_rules::step_flags(offline_rules_.flags, dir);
+        else offline_rules_.targets = match_rules::step_targets(offline_rules_.targets, dir);
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_laps") {
