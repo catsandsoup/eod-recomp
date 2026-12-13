@@ -39,7 +39,7 @@ static void reset() {
     std::fill(ram.begin(),ram.end(),0);g_ram=ram.data();g_ee={};g_config=Config{};
     MEM_SW(0x3C4190,9);MEM_SW(0x3CF19C,0x18000224);MEM_SW(0x3CF194,bm);MEM_SW(bm,0x3F7770);
     MEM_SW(bm+4,1);MEM_SW(bm+battle_layout::kCount,2);MEM_SW(0x3CF198,1);MEM_SW(0x3C41AC,1);
-    MEM_SW(0x447458,human);MEM_SW(0x44745C,bot);MEM_SW(bot+0x1C1C,ctrl);
+    MEM_SW(battle_layout::kParticipantTable,human);MEM_SW(battle_layout::kParticipantTable+4,bot);MEM_SW(bot+0x1C1C,ctrl);
     MEM_SW(ctrl,0x3F2FB0);putf(bot+0x64,1);putf(bot+0x84,1);putf(human+0x90,25);
     MEM_SW(0x3CE4B8,1);MEM_SW(0x3CE3F8,1);MEM_SW(0x3CE3FC,0);
     MEM_SW(0x3CE400,weapon+0x1DC);MEM_SW(weapon+0x1DC,0x3F9528);MEM_SW(weapon+0x1E0,2);

@@ -127,7 +127,7 @@ from theme import (
     svg_icon,
 )
 from viewport_gl import ViewportGL
-from workers import CancelToken, FunctionWorker, start_worker
+from workers import CancelToken, FunctionWorker, editor_thread_pool, start_worker
 from world_loader import (
     EnvironmentState,
     RoadNode,
@@ -183,6 +183,7 @@ class EodWorldEditorWindow(QMainWindow):
         self._autosave_gen = 0
         self._autosave_token: CancelToken | None = None
         self._pending_recovery_path: Path | None = None
+        self._session_autosave_paths: set[Path] = set()
 
         # Non-blocking background job state
         self._job_gen = 0
@@ -238,8 +239,12 @@ class EodWorldEditorWindow(QMainWindow):
         c_lay.setContentsMargins(0, 0, 0, 0)
         c_lay.setSpacing(0)
 
-        # WF2 5-mode Track-Edit switcher bar + dirty '*' badge
+        # Track-Edit switcher bar (Anti-Potemkin UI: only working modes visible) + dirty '*' badge
         self.TRACK_EDIT_MODES = (
+            "Scene Edit",
+            "Navigation",
+        )
+        _mode_slots = (
             "Scene Edit",
             "Terrain Paint",
             "Terrain Decals",
@@ -247,6 +252,7 @@ class EodWorldEditorWindow(QMainWindow):
             "Navigation",
         )
         self.active_track_edit_mode = "Scene Edit"
+        self._roads_before_navigation = False
         self.track_edit_bar = QFrame()
         self.track_edit_bar.setObjectName("TrackEditModeBar")
         self.track_edit_bar.setStyleSheet(
@@ -262,14 +268,19 @@ class EodWorldEditorWindow(QMainWindow):
         self.track_mode_group = QButtonGroup(self)
         self.track_mode_group.setExclusive(True)
         self.track_mode_buttons: dict[str, QPushButton] = {}
-        for mode_name in self.TRACK_EDIT_MODES:
-            btn = QPushButton(mode_name)
-            btn.setCheckable(True)
-            btn.setChecked(mode_name == self.active_track_edit_mode)
-            btn.clicked.connect(lambda _checked=False, m=mode_name: self.set_track_edit_mode(m))
-            self.track_mode_group.addButton(btn)
+        for mode_name in _mode_slots:
+            btn = QPushButton(mode_name, self.track_edit_bar)
+            if mode_name in self.TRACK_EDIT_MODES:
+                btn.setCheckable(True)
+                btn.setChecked(mode_name == self.active_track_edit_mode)
+                btn.clicked.connect(lambda _checked=False, m=mode_name: self.set_track_edit_mode(m))
+                self.track_mode_group.addButton(btn)
+                te_lay.addWidget(btn)
+            else:
+                btn.setVisible(False)
+                btn.setEnabled(False)
+                btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.track_mode_buttons[mode_name] = btn
-            te_lay.addWidget(btn)
         te_lay.addStretch(1)
         self.track_dirty_badge = QLabel("")
         self.track_dirty_badge.setObjectName("TrackDirtyBadge")
@@ -400,6 +411,7 @@ class EodWorldEditorWindow(QMainWindow):
             return
         if hasattr(self, "_autosave_timer"):
             self._autosave_timer.stop()
+        had_autosave_worker = self._autosave_token is not None
         if self._autosave_token is not None:
             self._autosave_token.cancel()
         self._cancel_active_job()
@@ -407,6 +419,9 @@ class EodWorldEditorWindow(QMainWindow):
         if self._car_token is not None:
             self._car_token.cancel()
         self.explorer._cancel_thumb_worker()
+        if had_autosave_worker:
+            editor_thread_pool().waitForDone(1500)
+        self.clear_session_autosaves()
         self.pie_host.stop_pie(emit_signal=False)
         self._cleanup_profile_pie_overlay()
         if self._live_hotload_tmpdir is not None:
@@ -536,7 +551,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.act_v_markers = self._add_toggle_action(m_view, "Markers & Start Grid", True, self._toggle_markers)
         self.act_v_light = self._add_toggle_action(m_view, "Lighting", True, self._toggle_lighting)
         self.act_v_labels = self._add_toggle_action(m_view, "Model Labels", False, self._toggle_labels)
-        self.act_v_roads = self._add_toggle_action(m_view, "Racing Lines (ILIN)", True, self._toggle_roads)
+        self.act_v_roads = self._add_toggle_action(m_view, "Racing Lines (ILIN)", False, self._toggle_roads)
         self.act_v_grid = self._add_toggle_action(m_view, "Grid", True, self._toggle_grid)
         m_view.addSeparator()
         self.act_v_perf_hud = self._add_toggle_action(
@@ -1337,6 +1352,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.viewport.contextMenuRequested.connect(self._show_viewport_context_menu)
         self.viewport.statsUpdated.connect(self._on_viewport_stats)
         self.viewport.statusMessage.connect(self.set_action_status)
+        self.viewport.plumeFallbackTriggered.connect(self._on_plume_fallback)
         self.viewport.mode_pill.shieldToggled.connect(self._sync_collision_toggles)
 
         # PIE Host -> MainWindow
@@ -1713,6 +1729,7 @@ class EodWorldEditorWindow(QMainWindow):
         if self.pie_host.is_running and not force:
             return None
         target = autosave_path_for(self.project_path, self.world.track_name, self.project_name)
+        self._session_autosave_paths.add(Path(target))
         doc = build_project_overlay_dict(self.project_name, self.world, self.viewport.camera_state())
         self._autosave_dirty = False
         self._cancel_pending_autosave()
@@ -1760,6 +1777,7 @@ class EodWorldEditorWindow(QMainWindow):
         newer = find_newer_autosave(p_ref, self.world.track_name, self.project_name)
         if newer is not None:
             self._pending_recovery_path = newer
+            self._session_autosave_paths.add(Path(newer))
             self.lbl_autosave_msg.setText(
                 f"Crash-recovery autosave detected ({newer.name}) — newer than last manual save."
             )
@@ -1808,6 +1826,26 @@ class EodWorldEditorWindow(QMainWindow):
         self._pending_recovery_path = None
         self.autosave_banner.hide()
         self.set_action_status("Discarded crash-recovery autosave")
+
+    def clear_session_autosaves(self) -> None:
+        """Remove stale crash-recovery autosave files created/detected during this session on clean shutdown."""
+        self._cancel_pending_autosave()
+        if self.world is not None:
+            clear_autosave(self.project_path, self.world.track_name, self.project_name)
+        paths = set(self._session_autosave_paths)
+        if self._pending_recovery_path is not None:
+            paths.add(Path(self._pending_recovery_path))
+        for p in paths:
+            for cand in (p, p.with_name(p.name + ".autosave.tmp")):
+                try:
+                    if cand.is_file():
+                        cand.unlink()
+                except OSError:
+                    pass
+        self._session_autosave_paths.clear()
+        self._pending_recovery_path = None
+        self._autosave_dirty = False
+        self.autosave_banner.hide()
 
     # -----------------------------------------------------------------------
     # Project & Non-Destructive Mod Layer Management
@@ -1868,14 +1906,18 @@ class EodWorldEditorWindow(QMainWindow):
         """Switch active WF2 Track-Edit mode."""
         if mode not in self.TRACK_EDIT_MODES:
             return
+        prev_mode = self.active_track_edit_mode
         self.active_track_edit_mode = mode
         btn = self.track_mode_buttons.get(mode)
         if btn is not None and not btn.isChecked():
             btn.setChecked(True)
         if mode == "Navigation":
-            self.viewport.show_roads = True
-            self.viewport.update()
+            if prev_mode != "Navigation":
+                self._roads_before_navigation = bool(self.viewport.show_roads)
+            self._set_roads_visible(True)
         elif mode == "Scene Edit":
+            if prev_mode == "Navigation":
+                self._set_roads_visible(self._roads_before_navigation)
             if self.viewport.active_tool not in ("select", "move", "rotate", "scale"):
                 self.viewport.set_tool("move")
         self.set_action_status(f"Track-Edit mode: {mode}")
@@ -2526,7 +2568,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.act_tool_scatter.setChecked(tool == "scatter")
         self.act_tool_road.setChecked(tool == "road")
         if tool == "road":
-            self.act_v_roads.setChecked(True)
+            self._set_roads_visible(True)
 
     def _on_pie_picker_changed(self, *_args: Any) -> None:
         if self.world is None:
@@ -2608,9 +2650,22 @@ class EodWorldEditorWindow(QMainWindow):
     def _on_renderer_mode_changed(self, _index: int) -> None:
         rmode = str(self.cmb_renderer_mode.currentData() or "ps2")
         self.viewport.set_render_mode(rmode)
-        label = "Plume HQ (native Vulkan)" if rmode == "plume" else "Classic (Original)"
+        actual = self.viewport.render_mode
+        if rmode == "plume" and actual != "plume":
+            return
+        label = "Plume HQ (native Vulkan)" if actual == "plume" else "Classic (Original)"
         self.append_log(f"[Renderer] Switched to {label}", verbose=True)
         self.set_action_status(f"Renderer mode: {label}")
+
+    def _on_plume_fallback(self, reason: str) -> None:
+        if hasattr(self, "cmb_renderer_mode"):
+            idx = self.cmb_renderer_mode.findData("ps2")
+            if idx >= 0 and self.cmb_renderer_mode.currentIndex() != idx:
+                self.cmb_renderer_mode.blockSignals(True)
+                self.cmb_renderer_mode.setCurrentIndex(idx)
+                self.cmb_renderer_mode.blockSignals(False)
+        self.append_log(f"[Renderer] {reason} — fell back to Classic OpenGL preview")
+        self.set_action_status(f"{reason} — using Classic OpenGL preview")
 
     def _toggle_grid_snap(self, on: bool) -> None:
         self.viewport.grid_snap_enabled = on
@@ -2660,9 +2715,22 @@ class EodWorldEditorWindow(QMainWindow):
         self.viewport.show_labels = on
         self.viewport.update()
 
-    def _toggle_roads(self, on: bool) -> None:
+    def _set_roads_visible(self, on: bool) -> None:
+        on = bool(on)
         self.viewport.show_roads = on
+        self.act_v_roads.blockSignals(True)
+        self.act_v_roads.setChecked(on)
+        self.act_v_roads.blockSignals(False)
+        if "roads" in self.explorer.layer_checks:
+            self.explorer.layer_checks["roads"].blockSignals(True)
+            self.explorer.layer_checks["roads"].setChecked(on)
+            self.explorer.layer_checks["roads"].blockSignals(False)
         self.viewport.update()
+
+    def _toggle_roads(self, on: bool) -> None:
+        self._set_roads_visible(on)
+        if self.active_track_edit_mode == "Scene Edit":
+            self._roads_before_navigation = bool(on)
 
     def _toggle_grid(self, on: bool) -> None:
         self.viewport.show_grid = on
@@ -2674,7 +2742,7 @@ class EodWorldEditorWindow(QMainWindow):
 
     def _on_layer_toggled(self, key: str, visible: bool) -> None:
         if key == "roads":
-            self.act_v_roads.setChecked(visible)
+            self._toggle_roads(visible)
         elif key == "collision":
             self.act_v_col.setChecked(visible)
         elif key == "markers":
@@ -4182,7 +4250,7 @@ class EodWorldEditorWindow(QMainWindow):
         node_id, message = issue
         if node_id is not None:
             self.select_tool("road")
-            self.act_v_roads.setChecked(True)
+            self._set_roads_visible(True)
             self.viewport.select_road_node(node_id)
             self.viewport.frame_selection()
         self.set_action_status(f"{graph.line_name} • {message}")

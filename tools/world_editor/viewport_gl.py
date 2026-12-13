@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from plume_viewport import PlumeViewport
+from plume_viewport import PlumeViewport, register_windows_dll_directories
 
 from perf_profiler import GpuPassTimer, PerfHudOverlay, get_profiler
 from project_state import build_eodhtx_from_rgba
@@ -843,6 +843,7 @@ class ViewportGL(QOpenGLWidget):
     selectionChanged = Signal(list)                  # list[WorldObject]
     statsUpdated = Signal(dict)
     statusMessage = Signal(str)
+    plumeFallbackTriggered = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -904,13 +905,32 @@ class ViewportGL(QOpenGLWidget):
 
         # View toggles & renderer mode ("ps2" = fast power-sipping PS2 mode, "plume" = high-quality mode)
         self._plume_viewport: PlumeViewport | None = None
+        self._plume_discovery_reason: str = ""
         self._plume_module = self._discover_plume_library()
         self.render_mode = "plume" if self._plume_module else "ps2"
+        self._pending_plume_startup_warning: str = (
+            "" if self._plume_module else (self._plume_discovery_reason or "Native Plume viewport library unavailable")
+        )
         self._plume_error = QLabel(self)
         self._plume_error.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._plume_error.setWordWrap(True)
         self._plume_error.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._plume_error.hide()
+        self._plume_toast = QLabel(self)
+        self._plume_toast.setObjectName("PlumeFallbackToast")
+        self._plume_toast.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._plume_toast.setWordWrap(True)
+        self._plume_toast.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._plume_toast.setStyleSheet(
+            "QLabel#PlumeFallbackToast { background: rgba(34, 27, 16, 232); color: #fde68a; "
+            "border: 1px solid #f59e0b; border-radius: 6px; padding: 6px 14px; "
+            "font-size: 8.5pt; font-weight: 600; }"
+        )
+        self._plume_toast.hide()
+        self._plume_toast_timer = QTimer(self)
+        self._plume_toast_timer.setSingleShot(True)
+        self._plume_toast_timer.setInterval(9000)
+        self._plume_toast_timer.timeout.connect(self._plume_toast.hide)
         self._plume_dirty = True
         self._plume_retry = False
         self._plume_drag_objects = {}
@@ -921,7 +941,7 @@ class ViewportGL(QOpenGLWidget):
         self.event_starts: list[WorldMarker] = []
         self.show_lighting = True
         self.show_labels = False
-        self.show_roads = True
+        self.show_roads = False
         self.show_grid = True
         self.layer_visibility: dict[str, bool] = {
             "static": True,
@@ -1111,13 +1131,24 @@ class ViewportGL(QOpenGLWidget):
 
     def set_render_mode(self, mode: str) -> None:
         """Switch viewport shading mode: 'ps2' (fast power-sipping) or 'plume' (high quality)."""
-        self.render_mode = "plume" if mode == "plume" else "ps2"
         self._plume_error.hide()
-        if self.render_mode == "plume" and self._plume_module is None:
-            self._plume_module = self._discover_plume_library()
-        if self.render_mode == "ps2" and self._plume_viewport:
-            self._plume_viewport.close_surface()
+        if mode == "plume":
+            if self._plume_module is None:
+                self._plume_module = self._discover_plume_library()
+            if self._plume_module is None:
+                self._fallback_to_classic(
+                    self._plume_discovery_reason or "Native Plume viewport library unavailable"
+                )
+                self.update()
+                return
+            self.render_mode = "plume"
+            self._plume_toast.hide()
             self._plume_dirty = True
+        else:
+            self.render_mode = "ps2"
+            if self._plume_viewport:
+                self._plume_viewport.close_surface()
+                self._plume_dirty = True
         self.update()
 
     def set_perf_hud_visible(self, visible: bool) -> None:
@@ -1839,6 +1870,17 @@ class ViewportGL(QOpenGLWidget):
             self.perf_hud.adjustSize()
             px = max(12, self.width() - self.perf_hud.width() - 12)
             self.perf_hud.move(px, 12)
+        if self._plume_toast.isVisible():
+            max_w = min(640, max(220, self.width() - 32))
+            fm = self._plume_toast.fontMetrics()
+            ideal_w = min(max_w, max(180, fm.horizontalAdvance(self._plume_toast.text()) + 36))
+            h_for_w = self._plume_toast.heightForWidth(ideal_w)
+            ideal_h = max(30, h_for_w if h_for_w > 0 else self._plume_toast.sizeHint().height())
+            self._plume_toast.resize(ideal_w, ideal_h)
+            tx = max(12, (self.width() - ideal_w) // 2)
+            ty = max(12, self.height() - ideal_h - 14)
+            self._plume_toast.move(tx, ty)
+            self._plume_toast.raise_()
 
     # -----------------------------------------------------------------------
     # GPU Resource Management
@@ -2970,36 +3012,44 @@ class ViewportGL(QOpenGLWidget):
 
     @staticmethod
     def _discover_plume_library() -> str | None:
+        if sys.platform == "win32":
+            register_windows_dll_directories()
         override = os.environ.get("EOD_EDITOR_PLUME_LIBRARY")
-        if override and Path(override).expanduser().is_file():
-            return str(Path(override).expanduser().resolve())
+        if override is not None and override.strip():
+            raw = override.strip()
+            if raw.lower() in ("0", "none", "off", "disabled"):
+                return None
+            p = Path(raw).expanduser()
+            return str(p.resolve()) if p.is_file() else None
         here = Path(__file__).resolve()
         bundle_root = here.parents[1]
         repo_root = here.parents[2]
         if sys.platform == "darwin":
-            name = "eod_editor_plume.dylib"
-            candidates = [
-                here.parent / name,
-                bundle_root / name,
-                bundle_root / "Frameworks" / name,
-                repo_root / "build-mac-plume" / name,
-                repo_root / "build-mac" / name,
-                repo_root / "build" / name,
-            ]
+            names = ("eod_editor_plume.dylib",)
+            roots = (
+                here.parent,
+                bundle_root,
+                bundle_root / "Frameworks",
+                repo_root / "build-mac-plume",
+                repo_root / "build-mac",
+                repo_root / "build",
+            )
         elif sys.platform == "win32":
-            name = "eod_editor_plume.dll"
-            candidates = [
-                here.parent / name,
-                bundle_root / name,
-                repo_root / "build" / name,
-                repo_root / "build-win" / name,
-            ]
+            names = ("eod_editor_plume.dll", "world_editor_plume.dll")
+            roots = (
+                here.parent,
+                bundle_root,
+                repo_root / "build",
+                repo_root / "build-win",
+            )
         else:
-            name = "eod_editor_plume.so"
-            candidates = [here.parent / name, bundle_root / name, repo_root / "build" / name]
-        for c in candidates:
-            if c.is_file():
-                return str(c)
+            names = ("eod_editor_plume.so",)
+            roots = (here.parent, bundle_root, repo_root / "build")
+        for r in roots:
+            for name in names:
+                c = r / name
+                if c.is_file():
+                    return str(c)
         return None
 
     @staticmethod
@@ -3204,9 +3254,8 @@ class ViewportGL(QOpenGLWidget):
         if self.render_mode != "plume" or self.world is None or not self.isVisible():
             return False
         if self._plume_module is None:
-            if not self._plume_error.isVisible():
-                self._show_plume_error("Native Plume viewport library unavailable")
-            return True
+            self._fallback_to_classic("Native Plume viewport library unavailable")
+            return False
         with get_profiler().zone("viewport.plume_paint", "render"):
             return self._paint_plume_impl()
 
@@ -3241,22 +3290,51 @@ class ViewportGL(QOpenGLWidget):
                 return True
             raise RuntimeError("Vulkan swapchain did not present")
         except (OSError, RuntimeError, AttributeError) as error:
-            if self._plume_viewport:
+            self._fallback_to_classic(f"Native Plume viewport unavailable ({error})")
+            return False
+
+    def _show_plume_warning_toast(self, message: str) -> None:
+        self._plume_error.hide()
+        self._plume_toast.setText(f"⚠ {message}")
+        self._plume_toast.show()
+        self._position_overlays()
+        self._plume_toast.raise_()
+        self._plume_toast_timer.start()
+
+    def _emit_plume_fallback_notice(self, reason: str) -> None:
+        msg = f"{reason} — using Classic OpenGL preview"
+        toast_msg = (
+            "Native Plume unavailable — using Classic OpenGL preview (see Console)"
+            if len(msg) > 105 or "\n" in msg
+            else msg
+        )
+        self._show_plume_warning_toast(toast_msg)
+        self.statusMessage.emit(msg)
+        self.plumeFallbackTriggered.emit(reason)
+
+    def _fallback_to_classic(self, reason: str) -> None:
+        """Auto-fallback to Classic OpenGL preview with a non-blocking warning toast (never a blank dark screen)."""
+        if self._plume_viewport:
+            try:
                 self._plume_viewport.close_surface()
-            self._plume_module = None
-            if self._plume_viewport:
-                self._plume_viewport.deleteLater()
+            except Exception:
+                pass
+            self._plume_viewport.deleteLater()
             self._plume_viewport = None
-            self._show_plume_error(f"Native Plume viewport unavailable ({error})")
-            return True
+        self._plume_module = None
+        self._plume_retry = False
+        self._pending_plume_startup_warning = ""
+        self.render_mode = "ps2"
+        self._plume_error.hide()
+        self._emit_plume_fallback_notice(reason)
 
     def _show_plume_error(self, reason: str) -> None:
-        self._plume_error.setText(f"{reason}. Select Classic for the OpenGL preview.")
-        self._plume_error.setGeometry(self.rect())
-        self._plume_error.setStyleSheet("background: #1c2129; color: #ddd; padding: 24px")
-        self._plume_error.show()
-        self._plume_error.raise_()
-        self.statusMessage.emit(reason)
+        self._fallback_to_classic(reason)
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if not self._gl_ready and self.render_mode == "plume" and self.world is not None and self.isVisible():
+            self._paint_plume()
 
     def paintGL(self) -> None:
         if self._paint_plume():
@@ -5244,6 +5322,13 @@ class ViewportGL(QOpenGLWidget):
     def focusOutEvent(self, event) -> None:
         self._cancel_pointer_gesture()
         super().focusOutEvent(event)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._pending_plume_startup_warning:
+            reason = self._pending_plume_startup_warning
+            self._pending_plume_startup_warning = ""
+            self._emit_plume_fallback_notice(reason)
 
     def hideEvent(self, event) -> None:
         self._cancel_pointer_gesture()

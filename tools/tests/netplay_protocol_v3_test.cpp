@@ -270,6 +270,33 @@ void test_trailer_chain_and_modes() {
     roundtrip_ok(obj, put_mode_objective, get_mode_objective, obj_out);
     assert(obj_out.alive_mask == 0x00FF && std::abs(obj_out.ring_radius - 48.5f) < 1e-5f);
 
+    // Wide grids (protocol 16): masks and per-slot tables reach battle_layout::kMaxCars.
+    for (int n : {17, 32, 64, netplay::kMaxPlayers}) {
+        ModeObjectivePacket wide = obj;
+        wide.alive_mask.reset();
+        for (int i = 0; i < n; ++i) wide.alive_mask[i] = true;
+        wide.eliminated_mask.reset();
+        wide.eliminated_mask[n - 1] = true;
+        wide.carrier_slot = static_cast<uint8_t>(n - 1);
+        ModeObjectivePacket wide_out{};
+        roundtrip_ok(wide, put_mode_objective, get_mode_objective, wide_out);
+        assert(wide_out.alive_mask.count() == size_t(n) && wide_out.eliminated_mask[n - 1] && wide_out.carrier_slot == n - 1);
+
+        RoleAssignMessage wr = roles;
+        wr.slot_roles[n - 1] = 3;
+        wr.primary_role_mask[n - 1] = true;
+        RoleAssignMessage wr_out;
+        roundtrip_ok(wr, put_role_assign, get_role_assign, wr_out);
+        assert(wr_out.primary_role_mask[n - 1] && wr_out.slot_roles[n - 1] == 3);
+
+        RaceProgressMessage wp;
+        wp.event_id = 32;
+        for (int i = 0; i < n; ++i) wp.rows.push_back({static_cast<uint8_t>(i), 1, 0, 1, 0, 0, static_cast<uint8_t>(i + 1)});
+        RaceProgressMessage wp_out;
+        roundtrip_ok(wp, put_race_progress, get_race_progress, wp_out);
+        assert(wp_out.rows.size() == size_t(n) && wp_out.rows.back().finished_rank == n);
+    }
+
     RaceProgressMessage rp;
     rp.event_id = 31;
     rp.tick = 1505;

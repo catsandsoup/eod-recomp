@@ -25,6 +25,9 @@ Build a **1:1 feature-parity, zero-limitations** Eve of Destruction World Editor
    - Also solve WF2's documented user pain points (see `docs/wf2_ui_ux_and_user_feedback.txt`): add obvious **Reset/Repair Car** button in Game View, **auto-save & Recycle Bin** protection, **60+ FPS instanced foliage budget guardrails**, **in-editor terrain sculpting/banking**, **flood-fill & square paint brushes**, **live animated-prop preview in Scene View**, and **Track Doctor**-grade actionable errors with per-row `[Auto fix]`, click-to-jump camera, and clear "What to do" tooltips.
    - Ship a **Blank Test Track** template (flat checkerboard grid + Sand/Gravel/Asphalt/Grass layers + instant drive-test in Game View) AND a **Universal Retail EOD Asset Library** (every prop, building, barrier, tire, sign, ramp, foliage, sky, texture, material, and car across ALL retail `.TRK`/archives, searchable with thumbnails and auto-collision).
    - Ship **pre-built, immediately drivable road presets** (asphalt, dirt, mud, banked oval, bridge, jump) so laying down spline nodes immediately builds textured mesh + surface physics + collision + barriers with zero manual texture-layering boilerplate.
+6. **ZERO Repo Clutter / Scratchpad Waste**:
+   - Do NOT dump scratchpad screenshots, stray `.png`/`.ppm` captures, or throwaway temp files around the repo or scratch folders.
+   - Do NOT create scattered test `.exe`s or extra `test_*` build folders everywhere — keep all build outputs strictly inside the single existing `build/` directory and reuse existing test targets.
 
 ---
 
@@ -73,7 +76,9 @@ Build a **1:1 feature-parity, zero-limitations** Eve of Destruction World Editor
 
 ---
 
-## 2. Ordered Implementation Milestones (Orchestrator Backlog)
+## 2. Ordered Implementation Milestones (Fun, Longevity & Virality Priority Order)
+> **Priority Rule**: Ship features that maximize fun mods, game longevity, and YouTube virality FIRST. Heavy external importers/8K pipelines (M4) and GPU-instanced foliage/grass paint (M6) are explicitly **LAST / lowest priority**.
+> **Execution Order**: Fix A (running) → Fix B (Zero Pop-In & Free Cam) → M2 (Drivable Spline Roads/Ramps/Loops + Universal EOD & NASCAR Library) → M3 (All EOD Game Modes + AI + Custom Volume-Trigger Rules + 128-Car Chaos + Unbounded Maps) → M7 (Standalone Windows `.exe` + 1-Click Share/Mod Browser + Live Forge Co-op Multiplayer) → M5 (Terrain Sculpt/Paint/Decals) → **LAST**: M4 (FBX/KN5/BeamNG, 4K/8K BC7, `.srfc`, Reverb) → **LAST**: M6 (GPU-Instanced Foliage/Grass Paint).
 
 ### M1 — Live Link, Core Runtime Fixes, Native Asset Tooling & Scene View UX (23 items)
 1. **Runtime (`src/custom_map_physics.cpp`)**: Fix `kMaxCars=20` → `battle_layout::kMaxCars` (128).

@@ -2,13 +2,88 @@
 from __future__ import annotations
 
 import ctypes
+import os
+import shutil
+import sys
 from pathlib import Path
+from typing import Iterable
 
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from project_state import build_eodhtx_from_rgba
+
+_DLL_DIR_HANDLES: list[object] = []
+_REGISTERED_DLL_DIRS: set[str] = set()
+
+
+def register_windows_dll_directories(extra_dirs: Iterable[Path | str] = ()) -> list[Path]:
+    """Register Windows DLL search directories for Plume & MinGW/Vulkan runtime dependencies."""
+    if os.name != "nt" or not hasattr(os, "add_dll_directory"):
+        return []
+
+    here = Path(__file__).resolve()
+    repo_root = here.parents[2]
+    candidates: list[Path] = []
+
+    for raw in extra_dirs:
+        if raw:
+            candidates.append(Path(raw).expanduser())
+
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.extend([exe_dir, exe_dir.parent])
+
+    candidates.extend([
+        here.parent,
+        here.parents[1],
+        repo_root / "build",
+        repo_root / "build-win",
+    ])
+
+    for env_key in ("EOD_VULKAN_SDK", "VULKAN_SDK"):
+        sdk = os.environ.get(env_key, "").strip()
+        if sdk:
+            candidates.append(Path(sdk) / "Bin")
+
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if entry:
+            candidates.append(Path(entry))
+
+    # Only fall back to scanning toolchains for libc++.dll if none of the direct/PATH dirs provide it.
+    has_libcpp = any((d / "libc++.dll").is_file() for d in candidates if d.is_dir())
+    if not has_libcpp:
+        for tool in ("clang++", "llvm-objdump"):
+            found = shutil.which(tool)
+            if found:
+                candidates.append(Path(found).resolve().parent)
+                break
+        winget_root = Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+        if winget_root.is_dir():
+            for bin_dir in sorted(winget_root.glob("MartinStorsjo.LLVM-MinGW*/*/bin")):
+                candidates.append(bin_dir)
+                break
+
+    added: list[Path] = []
+    for raw_dir in candidates:
+        try:
+            if not raw_dir.is_dir():
+                continue
+            resolved = raw_dir.resolve()
+        except OSError:
+            continue
+        key = os.path.normcase(str(resolved))
+        if key in _REGISTERED_DLL_DIRS:
+            continue
+        try:
+            handle = os.add_dll_directory(str(resolved))
+        except OSError:
+            continue
+        _DLL_DIR_HANDLES.append(handle)
+        _REGISTERED_DLL_DIRS.add(key)
+        added.append(resolved)
+    return added
 
 VERTEX = np.dtype([("xyz", "<f4", 3), ("uv", "<f4", 2), ("normal", "i1", 4), ("color", "u1", 4)])
 BATCH = np.dtype([("first", "<u4"), ("count", "<u4"), ("slot", "<u4"), ("center", "<f4", 3)])
@@ -72,7 +147,12 @@ def clip_matrix(view_proj):
 class PlumeViewport(QWidget):
     def __init__(self, parent: QWidget, module_path: str):
         super().__init__(parent)
-        self.lib = ctypes.CDLL(str(Path(module_path).expanduser().resolve(strict=True)))
+        resolved_module = Path(module_path).expanduser().resolve(strict=True)
+        register_windows_dll_directories([resolved_module.parent])
+        try:
+            self.lib = ctypes.CDLL(str(resolved_module))
+        except OSError as exc:
+            raise OSError(f"Failed to load Plume DLL '{resolved_module}': {exc}") from exc
         ptr, u32 = ctypes.c_void_p, ctypes.c_uint32
         self.lib.eod_plume_view_create.argtypes = [ptr]
         self.lib.eod_plume_view_create.restype = ptr

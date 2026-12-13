@@ -98,7 +98,16 @@ constexpr uint32_t kAiSkillTable = 0x000A1000;
 // a time, so the slot count is a multiple of 5 >= kMaxCars). tools/recomp.py ABS_SITES.
 constexpr uint32_t kAiCarInfoTable = 0x000A1800;
 constexpr uint32_t kAiCarInfoSlots = (kMaxCars + 4) / 5 * 5;
-constexpr uint32_t kGuestEnd = 0x000A2000;
+// Contest scoring per-slot tables (native 20 words each: order 0x00485030 (init 0x1B4088 ten at a time),
+// 0x004852F0 and 0x00485340 (0x1BB708 five at a time)); slot count a multiple of 10 >= kMaxCars.
+constexpr uint32_t kContestSlots = (kMaxCars + 9) / 10 * 10;
+constexpr uint32_t kContestOrder = 0x000A2000;
+constexpr uint32_t kContestRankA = 0x000A2400;
+constexpr uint32_t kContestRankB = 0x000A2800;
+// Contest object per participant (native 0x004850F0, 20 ptrs + count at +0x50; 0x1B4630/0x1B47E8/0x1BB968/
+// 0x1BBED0). Count moves to +kMaxCars*4.
+constexpr uint32_t kContestObjs = 0x000A2C00;
+constexpr uint32_t kGuestEnd = 0x000A3000;
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at
@@ -112,6 +121,8 @@ static_assert(kSetupGlobal + kSetupEnd + kSetupGrowth <= kParticipantTable);
 static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kMaxCars * 4 <= kAiChaseTable &&
               kAiChaseTable + kMaxCars * 4 <= kMotiveRolls && kMotiveRolls + kMaxCars * 4 <= kDavmapGlobal &&
               kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kAiCarInfoTable &&
-              kAiCarInfoTable + kAiCarInfoSlots * 4 <= kGuestEnd);
+              kAiCarInfoTable + kAiCarInfoSlots * 4 <= kContestOrder && kContestOrder + kContestSlots * 4 <= kContestRankA &&
+              kContestRankA + kContestSlots * 4 <= kContestRankB && kContestRankB + kContestSlots * 4 <= kContestObjs &&
+              kContestObjs + (kMaxCars + 1) * 4 <= kGuestEnd);
 static_assert(kParticipantWords % 10 == 0 && kParticipantWords >= kMaxCars && kParticipantTable + kParticipantWords * 4 <= kGuestEnd);
 } // namespace battle_layout

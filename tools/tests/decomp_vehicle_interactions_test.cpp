@@ -536,7 +536,7 @@ int main() {
         const uint32_t car = 0x00101000u;
         const uint32_t tuning = 0x00138000u;
         MEM_SW(0x0048522Cu, 1u);
-        MEM_SW(0x00447458u, car);
+        MEM_SW(battle_layout::kParticipantTable, car);
         MEM_SW(0x003CE548u, 1u);
         MEM_SW(0x00494D28u, 1u);
         MEM_SW(0x003CE4F8u, car);

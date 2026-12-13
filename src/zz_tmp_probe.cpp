@@ -50,13 +50,3 @@ extern "C" void f_001699B0(void) {
         fprintf(stderr, "[watch] armed\n");
     }
 }
-extern "C" void f_0013D9A8_orig(void);
-extern "C" void f_0013D9A8(void) {
-    static int n; if (n++ < 40) fprintf(stderr, "[ideal] a0=%x g188=%x ra=%x\n", g_ee.r[4].uw[0], ee_r32(0x3CD188), g_ee.r[31].uw[0]);
-    f_0013D9A8_orig();
-}
-extern "C" void f_0013E358_orig(void);
-extern "C" void f_0013E358(void) {
-    fprintf(stderr, "[ideal-set] a0=%x ra=%x\n", g_ee.r[4].uw[0], g_ee.r[31].uw[0]);
-    f_0013E358_orig();
-}

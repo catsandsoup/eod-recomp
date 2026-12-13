@@ -19,11 +19,30 @@ from PySide6.QtWidgets import QApplication
 from home_hub import load_editor_prefs
 from main_window import EodWorldEditorWindow
 from perf_profiler import get_profiler
+from plume_viewport import register_windows_dll_directories
 from theme import apply_dark_theme
 from workers import shutdown_editor_workers
 
 
 def configure_bundled_runtime() -> None:
+    if sys.platform == "win32":
+        extra: list[Path] = []
+        if getattr(sys, "frozen", False):
+            exe_dir = Path(sys.executable).resolve().parent
+            extra.extend([exe_dir, exe_dir.parent])
+            for cand in (exe_dir / "eod.exe", exe_dir.parent / "eod.exe"):
+                if cand.is_file():
+                    os.environ.setdefault("EOD_PIE_EXE", str(cand))
+                    break
+            for name in ("eod_editor_plume.dll", "world_editor_plume.dll"):
+                for cand in (exe_dir / name, exe_dir.parent / name, EDITOR_DIR / name):
+                    if cand.is_file():
+                        os.environ.setdefault("EOD_EDITOR_PLUME_LIBRARY", str(cand))
+                        break
+                if "EOD_EDITOR_PLUME_LIBRARY" in os.environ:
+                    break
+        register_windows_dll_directories(extra)
+        return
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         return
     contents = Path(sys.executable).resolve().parent.parent

@@ -78,7 +78,7 @@ void write_cstr(uint32_t addr, const char *s) {
 }
 
 void test_json_and_wire_codec() {
-    require(netplay::kProtocol == 15, "kProtocol bumped cleanly to 15");
+    require(netplay::kProtocol == 16, "kProtocol bumped cleanly to 16");
     require(netplay::K_MUTATOR_CONFIG != netplay::K_MUTATOR_CONFIG_ACK, "distinct mutator packet IDs");
 
     const std::string json = R"({
@@ -367,7 +367,7 @@ void test_atomic_warp_and_puppet_snap() {
     constexpr uint32_t kPerson0 = 0x00160100, kPerson1 = 0x00160300;
     ee_w32(0x0048522C, 2);
     ee_w32(battle_layout::kParticipantTable, kCar0); ee_w32(battle_layout::kParticipantTable + 4, kCar1);
-    ee_w32(0x00485230, kPerson0); ee_w32(0x00485234, kPerson1);
+    ee_w32(battle_layout::kDriverTable, kPerson0); ee_w32(battle_layout::kDriverTable + 4, kPerson1);
     ee_w32(0x003CE548, 2);
     ee_w32(0x003CE4F8, kCar0); ee_w32(0x003CE4FC, kCar1);
     ee_w32(0x00494D28, 2);
@@ -751,11 +751,12 @@ void test_chain_tether_and_trailer_detach() {
 }
 
 void test_16_player_battle_layout() {
-    require(battle_layout::kCapacity == 16u && battle_layout::kMaxCars == 16u,
-            "BattleMaster lifted to 16-player capacity");
-    require(battle_layout::kRanking == 0x954u && battle_layout::kSpawnIndex == 0x994u &&
-            battle_layout::kCount == 0x998u && battle_layout::kMasterSize == 0x99Cu,
-            "BattleMaster 16-slot offsets verified");
+    require(battle_layout::kCapacity == battle_layout::kMaxCars && mutator::kMaxSlots == battle_layout::kMaxCars &&
+            battle_layout::kMaxCars > 16u, "BattleMaster and mutator slots sized by kMaxCars (no 16-player cap)");
+    require(battle_layout::kRanking == battle_layout::kParticipants + battle_layout::kCapacity * battle_layout::kParticipantStride &&
+            battle_layout::kSpawnIndex == battle_layout::kRanking + battle_layout::kCapacity * 4 &&
+            battle_layout::kCount == battle_layout::kSpawnIndex + 4 && battle_layout::kMasterSize == battle_layout::kCount + 4,
+            "BattleMaster grown offsets consistent");
 }
 
 void test_tips_hot_potato_tag() {
@@ -763,7 +764,7 @@ void test_tips_hot_potato_tag() {
     constexpr uint32_t kCars[4] = {0x00140000, 0x00144000, 0x00148000, 0x0014C000};
     ee_w32(0x0048522C, 4);
     for (uint32_t i = 0; i < 4; ++i) {
-        ee_w32(0x00447458 + i * 4, kCars[i]);
+        ee_w32(battle_layout::kParticipantTable + i * 4, kCars[i]);
         wf(kCars[i] + 0x88, static_cast<float>(i) * 40.0f);
         wf(kCars[i] + 0x8C, 0.0f);
         wf(kCars[i] + 0x90, 0.0f);

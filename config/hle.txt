@@ -413,5 +413,3 @@
 002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
 0016C7C8 wrap     # TEMP probe
 001699B0 wrap     # TEMP probe
-0013D9A8 wrap     # TEMP probe
-0013E358 wrap     # TEMP probe

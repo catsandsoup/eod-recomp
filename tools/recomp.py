@@ -337,6 +337,22 @@ ABS_SITES = {0x0015EE24: (0xE6E1D768, _SK), 0x0015EFB4: (None, _SK), 0x0015EFB8:
              0x0015F7C0: (None, _SK), 0x0015F7CC: (None, _SK + 0xC)}
 for _va in (0x137E14, 0x137F04, 0x137FE0, 0x1380E0, 0x138114, 0x138E9C, 0x138EB4, 0x138ED0):
     ABS_SITES[_va] = (None, BATTLE["kAiCarInfoTable"])
+for _va in (0x1B429C, 0x1B4E74, 0x1B5D60, 0x1B7050, 0x1BB724, 0x1BBAB4, 0x1BBB44, 0x1BC318):
+    ABS_SITES[_va] = (None, BATTLE["kContestOrder"])
+for _va in (0x1B43A8, 0x1B523C, 0x1B5800, 0x1B5974, 0x1B726C, 0x1B75B4, 0x1B770C, 0x1B77BC, 0x1B7810, 0x1B7B9C,
+            0x1B98EC, 0x1BAA7C, 0x1BC300, 0x1BB710):
+    ABS_SITES[_va] = (None, BATTLE["kContestRankA"])
+for _va in (0x1B5244, 0x1B7874, 0x1BAC64, 0x1BC2E8, 0x1BB720):
+    ABS_SITES[_va] = (None, BATTLE["kContestRankB"])
+for _va in (0x1B4698, 0x1B4744, 0x1B4AA8, 0x1BB974, 0x1BBED8):
+    ABS_SITES[_va] = (None, BATTLE["kContestObjs"])
+WORD_PATCHES[0x001B4750] = (0x24060054, 0x24060000 | ((BATTLE["kMaxCars"] + 1) * 4))  # memset objs + count
+_CS = BATTLE["kContestSlots"]
+WORD_PATCHES[0x001B42E0] = (0x240B0013, 0x240B0000 | (_CS - 1))   # order init: last slot (ten per pass)
+WORD_PATCHES[0x001BB830] = (0x28C20014, 0x28C20000 | _CS)         # rank rebuild: five per pass
+WORD_PATCHES[0x001B43B0] = (0x24060050, 0x24060000 | (_CS * 4))   # memset rank A
+WORD_PATCHES[0x001B4360] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))  # memset driver table
+WORD_PATCHES[0x001B4720] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))
 _AIC_LAST = BATTLE["kAiCarInfoSlots"] - 1  # five-at-a-time walks count down from here
 WORD_PATCHES[0x00137EF4] = (0x24110013, 0x24110000 | _AIC_LAST)
 WORD_PATCHES[0x00137FD0] = (0x24130013, 0x24130000 | _AIC_LAST)
@@ -344,7 +360,11 @@ WORD_PATCHES[0x00137FD0] = (0x24130013, 0x24130000 | _AIC_LAST)
 # sp+0x5B0 (room for 20).
 FRAME_GROW[0x0015F7E8] = (0x80, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
 FRAME_GROW[0x0015ED10] = (0x760, [(0x6A0, ((BATTLE["kMaxCars"] - 20) * 0xC + 15) & ~15)])
-IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW)}  # driver flag store through sp + i*4
+IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
+                   0x001B469C: (0x8C430050, BATTLE["kMaxCars"] * 4), 0x001B46D0: (0x8E220050, BATTLE["kMaxCars"] * 4),
+                   0x001B46E4: (0x8E220050, BATTLE["kMaxCars"] * 4), 0x001B4AB0: (0x8CA40050, BATTLE["kMaxCars"] * 4),
+                   0x001B4AD8: (0xACA40050, BATTLE["kMaxCars"] * 4),
+                   0x001B42A4: (0x244C004C, (BATTLE["kContestSlots"] - 1) * 4)}  # order init: end pointer  # driver flag store through sp + i*4
 for _va, _word in _BATTLE_SITES.items():
     WORD_PATCHES[_va] = (_word, (_word & 0xFFFF0000) | _BATTLE_OFFSET[_word & 0xFFFF])
 
@@ -411,7 +431,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

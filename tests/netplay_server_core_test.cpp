@@ -11,6 +11,7 @@
 #include "netplay_wire.h"
 
 #include <array>
+#include <string>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -46,65 +47,85 @@ struct TestRosterSlot {
 
 void test_lobby_capacity_invariants() {
     using namespace netplay;
+    constexpr int M = LobbyInvariants::kMaxLobbyCapacity;  // battle_layout::kMaxCars
+    static_assert(M == static_cast<int>(battle_layout::kMaxCars) && M > 16);
     // Solo host in lobby must never lower capacity below 2 (otherwise no guest can join).
     require(clamp_lobby_capacity(1, 0) == 2u, "solo host floor is 2");
     require(clamp_lobby_capacity(0, 0) == 2u, "zero desired clamps to 2");
     require(clamp_lobby_capacity(-5, 0) == 2u, "negative desired clamps to 2");
     require(clamp_lobby_capacity(2, 0) == 2u, "exact 2 preserved");
-    require(clamp_lobby_capacity(16, 0) == 16u, "max 16 preserved");
-    require(clamp_lobby_capacity(24, 0) == 16u, "above 16 clamps to 16");
+    for (int n : {16, 17, 32, 64, M}) require(clamp_lobby_capacity(n, 0) == unsigned(n), "capacity up to kMaxCars preserved");
+    require(clamp_lobby_capacity(M + 1, 0) == unsigned(M), "above kMaxCars clamps to kMaxCars");
 
     // With connected guests, floor is 1 + connected_guests.
     require(clamp_lobby_capacity(2, 3) == 4u, "3 guests require capacity >= 4");
     require(clamp_lobby_capacity(10, 3) == 10u, "capacity above connected count preserved");
-    require(clamp_lobby_capacity(5, 15) == 16u, "full 16-player lobby clamps to 16");
-    require(clamp_lobby_capacity(20, 20) == 16u, "excessive guests still cap at 16");
+    require(clamp_lobby_capacity(5, 31) == 32u, "31 guests require capacity >= 32");
+    require(clamp_lobby_capacity(5, M - 1) == unsigned(M), "full lobby clamps to kMaxCars");
+    require(clamp_lobby_capacity(M + 4, M + 4) == unsigned(M), "excessive guests still cap at kMaxCars");
 }
 
 void test_bot_count_and_grid_size_invariants() {
     using namespace netplay;
+    constexpr int M = LobbyInvariants::kMaxLobbyCapacity;
+    constexpr int FILL = LobbyInvariants::kAiFillToMax;
+    static_assert(FILL == M && LobbyInvariants::kMaxExplicitAiBots == M - 1 && FILL < 0xFE);
     // 1v1 human battle always returns -1 (event default).
     require(resolve_event_ai_count(true, 0, 2, 2) == -1, "human battle returns -1");
-    require(resolve_event_ai_count(true, 16, 16, 2) == -1, "human battle ignores FILL TO MAX");
+    require(resolve_event_ai_count(true, FILL, M, 2) == -1, "human battle ignores FILL TO MAX");
 
     // OFF (0) -> 0 AI bots.
-    require(resolve_event_ai_count(false, 0, 16, 4) == 0, "OFF returns 0 bots");
+    require(resolve_event_ai_count(false, 0, M, 4) == 0, "OFF returns 0 bots");
 
-    // Explicit 1..15 clamped to remaining seats (16 - humans).
-    require(resolve_event_ai_count(false, 4, 16, 2) == 4, "2 humans + 4 AI fits");
-    require(resolve_event_ai_count(false, 15, 16, 4) == 12, "4 humans + 15 AI clamps to 12");
-    require(resolve_event_ai_count(false, 8, 16, 16) == 0, "16 humans leaves 0 AI seats");
+    // Explicit AI clamped to remaining seats (kMaxCars - humans); no 16-car cap.
+    require(resolve_event_ai_count(false, 4, M, 2) == 4, "2 humans + 4 AI fits");
+    require(resolve_event_ai_count(false, 19, M, 1) == 19, "1 human + 19 AI (20 cars) fits");
+    require(resolve_event_ai_count(false, 63, M, 1) == 63, "1 human + 63 AI (64 cars) fits");
+    require(resolve_event_ai_count(false, M - 1, M, 4) == M - 4, "4 humans + max AI clamps to kMaxCars - 4");
+    require(resolve_event_ai_count(false, 8, M, M) == 0, "full grid of humans leaves 0 AI seats");
 
-    // FILL TO MAX (16) respects host lobby_capacity.
-    require(resolve_event_ai_count(false, 16, 8, 3) == 5, "FILL TO MAX with cap 8 and 3 humans -> 5 AI");
-    require(resolve_event_ai_count(false, 16, 16, 1) == 15, "FILL TO MAX with cap 16 and 1 human -> 15 AI");
-    require(resolve_event_ai_count(false, 16, 4, 4) == 0, "FILL TO MAX with full cap 4 -> 0 AI");
+    // FILL TO MAX respects host lobby_capacity.
+    require(resolve_event_ai_count(false, FILL, 8, 3) == 5, "FILL TO MAX with cap 8 and 3 humans -> 5 AI");
+    require(resolve_event_ai_count(false, FILL, 32, 1) == 31, "FILL TO MAX with cap 32 and 1 human -> 31 AI");
+    require(resolve_event_ai_count(false, FILL, M, 1) == M - 1, "FILL TO MAX with cap kMaxCars -> kMaxCars-1 AI");
+    require(resolve_event_ai_count(false, FILL, 4, 4) == 0, "FILL TO MAX with full cap 4 -> 0 AI");
 
     // Wire byte validation for K_START.
-    for (uint32_t b = 0; b <= 15; ++b) require(valid_start_ai_byte(b), "0..15 valid start AI byte");
-    for (uint32_t b = 16; b <= 253; ++b) require(!valid_start_ai_byte(b), "16..253 invalid start AI byte");
+    for (uint32_t b = 0; b < uint32_t(M); ++b) require(valid_start_ai_byte(b), "0..kMaxCars-1 valid start AI byte");
+    for (uint32_t b = M; b <= 253; ++b) require(!valid_start_ai_byte(b), "kMaxCars..253 invalid start AI byte");
     require(valid_start_ai_byte(0xFEu), "0xFE legacy fallback valid");
     require(valid_start_ai_byte(0xFFu), "0xFF event default valid");
 
     // Host and guest must compute identical event_ai_count for all valid configs.
-    const uint16_t mask_3_guests = (1u << 1) | (1u << 2) | (1u << 3); // 4 humans total
-    const int host_fill = resolve_event_ai_count(false, 16, 12, 4);
-    const int guest_explicit = resolve_guest_start_ai_count(static_cast<uint32_t>(host_fill), false, 16, 12, mask_3_guests);
-    const int guest_legacy = resolve_guest_start_ai_count(0xFEu, false, 16, 12, mask_3_guests);
+    const SlotMask mask_3_guests = slot_mask_from64((1u << 1) | (1u << 2) | (1u << 3)); // 4 humans total
+    const int host_fill = resolve_event_ai_count(false, FILL, 12, 4);
+    const int guest_explicit = resolve_guest_start_ai_count(static_cast<uint32_t>(host_fill), false, FILL, 12, mask_3_guests);
+    const int guest_legacy = resolve_guest_start_ai_count(0xFEu, false, FILL, 12, mask_3_guests);
     require(host_fill == 8 && guest_explicit == 8 && guest_legacy == 8, "host/guest FILL TO MAX parity");
-    require(resolve_guest_start_ai_count(0xFFu, true, 0, 2, 1u << 1) == -1, "guest 0xFF -> -1");
-    require(resolve_guest_start_ai_count(15u, false, 15, 16, mask_3_guests) == 12, "guest explicit byte clamped to remaining seats");
+    require(resolve_guest_start_ai_count(0xFFu, true, 0, 2, slot_mask_from64(1u << 1)) == -1, "guest 0xFF -> -1");
+    // Guests in slots past the old 16-bit mask count as humans.
+    SlotMask wide;
+    for (int i = 1; i < 40; ++i) wide[i] = true;  // 40 humans
+    require(resolve_guest_start_ai_count(uint32_t(M - 1), false, 0, M, wide) == M - 40, "guest explicit byte clamped to remaining seats");
+    for (int humans : {17, 32, 64, M}) {
+        SlotMask g;
+        for (int i = 1; i < humans; ++i) g[i] = true;
+        const int host = resolve_event_ai_count(false, FILL, M, humans);
+        require(host == M - humans && resolve_guest_start_ai_count(uint32_t(host), false, FILL, M, g) == host,
+                "host/guest AI parity at 17/32/64/kMaxCars humans");
+    }
 
-    // Event grid driver caps: normal/Battle = 16, trailer race (0x800) = 8 drivers (+ 8 trailers = 16 vehicles).
+    // Event grid driver caps: normal/Battle = kMaxCars, trailer race (0x800) = half (one trailer per driver).
     constexpr uint32_t kNormalRace = 0x00002110u;
     constexpr uint32_t kBattle = 0x18000224u;
     constexpr uint32_t kTrailerRace = 0x00002B02u;
-    require(max_drivers_for_event(kNormalRace) == 16u, "normal race cap 16");
-    require(max_drivers_for_event(kBattle) == 16u, "battle cap 16");
-    require(max_drivers_for_event(kTrailerRace) == 8u, "trailer race driver cap 8");
+    require(max_drivers_for_event(kNormalRace) == uint32_t(M), "normal race cap kMaxCars");
+    require(max_drivers_for_event(kBattle) == uint32_t(M), "battle cap kMaxCars");
+    require(max_drivers_for_event(kTrailerRace) == uint32_t(M / 2), "trailer race driver cap kMaxCars/2");
     require(resolve_grid_driver_count(1, 3, 12, kBattle) == 16u, "1+3+12=16 in battle");
-    require(resolve_grid_driver_count(1, 3, 15, kBattle) == 16u, "battle clamped to 16");
-    require(resolve_grid_driver_count(1, 3, 10, kTrailerRace) == 8u, "trailer race clamped to 8 drivers");
+    require(resolve_grid_driver_count(1, 3, 60, kBattle) == 64u, "1+3+60=64 in battle");
+    require(resolve_grid_driver_count(1, 3, M, kBattle) == uint32_t(M), "battle clamped to kMaxCars");
+    require(resolve_grid_driver_count(1, 3, M, kTrailerRace) == uint32_t(M / 2), "trailer race clamped to kMaxCars/2 drivers");
     require(resolve_grid_driver_count(1, 1, 0, kNormalRace) == 2u, "2 humans 0 AI = 2");
 }
 
@@ -114,10 +135,15 @@ void test_roster_validation() {
     std::vector<TestRosterSlot> empty;
     require(!validate_guest_roster(empty, 1), "empty roster rejected");
 
-    std::vector<TestRosterSlot> too_large(17);
+    std::vector<TestRosterSlot> too_large(LobbyInvariants::kMaxLobbyCapacity + 1);
     too_large[0].owner = 0;
     too_large[1].owner = 1;
-    require(!validate_guest_roster(too_large, 1), ">16 roster rejected");
+    require(!validate_guest_roster(too_large, 1), ">kMaxCars roster rejected");
+
+    // Full kMaxCars roster of distinct humans accepted (owner ids past 16).
+    std::vector<TestRosterSlot> full(LobbyInvariants::kMaxLobbyCapacity);
+    for (size_t i = 0; i < full.size(); ++i) full[i].owner = static_cast<uint8_t>(i);
+    require(validate_guest_roster(full, static_cast<uint8_t>(full.size() - 1)), "kMaxCars human roster accepted");
 
     // Valid 4-slot mixed human + AI roster.
     std::vector<TestRosterSlot> ok(4);
@@ -141,8 +167,8 @@ void test_roster_validation() {
 
     // Out-of-range non-AI owner rejected.
     auto bad_owner = ok;
-    bad_owner[3].owner = 16;
-    require(!validate_guest_roster(bad_owner, 2), "owner >= 16 rejected");
+    bad_owner[3].owner = static_cast<uint8_t>(LobbyInvariants::kMaxLobbyCapacity);
+    require(!validate_guest_roster(bad_owner, 2), "owner >= kMaxCars rejected");
 }
 
 void test_deterministic_tick_boundaries() {
@@ -233,9 +259,68 @@ void test_headless_wire_and_relay_smoke() {
     require(GarageRelay::relayed(relayed_peer), "GarageRelay tags synthetic relayed sockaddr");
 }
 
+// Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
+void test_wide_grid_wire() {
+    using namespace netplay;
+    static_assert(kProtocol == 16 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
+    for (int n : {17, 32, 64, kMaxPlayers}) {
+        // K_START participant mask: every guest slot survives, nothing else is set.
+        SlotMask guests;
+        for (int i = 1; i < n; ++i) guests[i] = true;
+        Writer w;
+        put_slot_mask(w, guests);
+        require(w.b.size() == kSlotMaskBytes, "slot mask wire size");
+        Reader r(w.b.data(), w.b.size());
+        SlotMask back;
+        require(get_slot_mask(r, back) && r.ok && r.p == r.e && back == guests && back.count() == size_t(n - 1),
+                "slot mask round-trip at 17/32/64/kMaxCars players");
+        require(slot_in(back, n - 1) && !slot_in(back, n) && !slot_in(back, 0) && !slot_in(back, kMaxPlayers + 5),
+                "slot_in bounds");
+
+        // K_EVENT_RESULTS with n distinct slots and ranks.
+        std::vector<EventResultRow> rows;
+        for (int i = 0; i < n; ++i)
+            rows.push_back({static_cast<uint8_t>(n - 1 - i), EventFinishState::Finished, static_cast<uint8_t>(i + 1),
+                            "P" + std::to_string(i), 0});
+        Writer rw;
+        put_event_results(rw, rows);
+        Reader rr(rw.b.data(), rw.b.size());
+        std::vector<EventResultRow> got;
+        require(get_event_results(rr, got) && got.size() == size_t(n) && got.back().slot == 0 && got.front().rank == 1,
+                "event results round-trip at 17/32/64/kMaxCars players");
+        // Duplicate slot still rejected.
+        rows[1].slot = rows[0].slot;
+        Writer dw;
+        put_event_results(dw, rows);
+        Reader dr(dw.b.data(), dw.b.size());
+        require(!get_event_results(dr, got), "duplicate result slot rejected");
+
+        // Completion tracks every participant slot.
+        EventCompletion c;
+        c.reset(EventCompletionMode::Race, guests);
+        require(c.participates(size_t(n - 1)) && !c.participates(0) && !c.participates(size_t(n)), "completion participants");
+    }
+    // A slot id at kMaxCars is rejected on the wire.
+    std::vector<EventResultRow> bad{{static_cast<uint8_t>(kMaxPlayers), EventFinishState::Finished, 1, "X", 0}};
+    Writer bw;
+    put_event_results(bw, bad);
+    Reader br(bw.b.data(), bw.b.size());
+    std::vector<EventResultRow> out;
+    require(!get_event_results(br, out), "slot >= kMaxCars rejected");
+    // Mask bytes with a bit past kMaxCars are rejected (only possible when kMaxCars is not a multiple of 8).
+    if (kMaxSlotBits % 8) {
+        std::vector<uint8_t> raw(kSlotMaskBytes, 0xFF);
+        Reader mr(raw.data(), raw.size());
+        SlotMask m;
+        require(!get_slot_mask(mr, m), "out-of-range mask bit rejected");
+    }
+}
+
 } // namespace
 
 int main() {
+    test_wide_grid_wire();
     test_lobby_capacity_invariants();
     test_bot_count_and_grid_size_invariants();
     test_roster_validation();

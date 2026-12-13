@@ -9,6 +9,7 @@ Contains:
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,38 @@ from thumbnails import THUMB_H, THUMB_W, ThumbnailCache, render_model_thumbnail_
 from viewport_gl import MIME_MODEL_KEY
 from workers import CancelToken, ThumbnailBatchWorker, start_worker
 from world_loader import event_start_references, TrackWorld, WorldMarker, WorldModel, WorldObject
+
+
+_RAW_SUBMESH_TAG_RE = re.compile(r"\s+\[[^\]]+\]$")
+_RAW_SUBMESH_RE = re.compile(
+    r"^(?:\d+)?shadow(?:[_.-]|$)"
+    r"|^branch(?:[_.-]|$)"
+    r"|^lod(?:[_-]|$|\d)"
+    r"|[_-]lod(?:\d*|[_.-]|$)"
+    r"|[_-]col(?:\d*|[_.-]|$)"
+    r"|[_-]sh(?:d|ad)?(?:[_.-]|$)"
+)
+
+
+def is_raw_submesh_model(name: str, model_key: str = "") -> bool:
+    """Return True for internal raw sub-mesh fragments (shadow_*, branch_*, *_lod*, *_col*, etc.)."""
+    s = (name or "").strip().lower()
+    if s:
+        if s.endswith("]") and "[" in s:
+            s = _RAW_SUBMESH_TAG_RE.sub("", s)
+        if s.endswith((".tex", ".mod")):
+            s = s[:-4]
+        if _RAW_SUBMESH_RE.search(s):
+            return True
+    if model_key:
+        k = model_key.strip().lower()
+        if k.startswith("mod:"):
+            stem = k[4:]
+            if stem.endswith((".mod", ".tex")):
+                stem = stem[:-4]
+            if _RAW_SUBMESH_RE.search(stem):
+                return True
+    return False
 
 
 class ModelGridWidget(QListWidget):
@@ -278,6 +311,14 @@ class ExplorerPanel(QWidget):
         self.chk_only_placed.toggled.connect(self._rebuild_model_grid)
         lay.addWidget(self.chk_only_placed)
 
+        self.chk_show_raw_submeshes = QCheckBox("Show Raw Sub-Meshes")
+        self.chk_show_raw_submeshes.setChecked(False)
+        self.chk_show_raw_submeshes.setToolTip(
+            "Include internal sub-mesh fragments (shadow_*, branch_*, *_lod*, *_col*)"
+        )
+        self.chk_show_raw_submeshes.toggled.connect(self._on_raw_submeshes_toggled)
+        lay.addWidget(self.chk_show_raw_submeshes, 0, Qt.AlignmentFlag.AlignLeft)
+
         self.model_grid = ModelGridWidget()
         self.model_grid.modelPlaceRequested.connect(self.modelPlaceRequested.emit)
         self.model_grid.currentItemChanged.connect(self._on_model_item_changed)
@@ -419,7 +460,7 @@ class ExplorerPanel(QWidget):
             ("billboard", "Billboards / Sprites", True),
             ("optional-terrain", "Optional Terrain", True),
             ("display-object", "Display Objects", True),
-            ("roads", "Racing Lines (ILIN)", True),
+            ("roads", "Racing Lines (ILIN)", False),
             ("collision", "Collision (SCOL + SOBL)", False),
             ("markers", "Markers / Spawns / Cars", True),
         ]
@@ -469,18 +510,27 @@ class ExplorerPanel(QWidget):
         self._rebuild_model_grid()
         self._refresh_sections_tree()
 
+    def _on_raw_submeshes_toggled(self, _checked: bool) -> None:
+        self.refresh_model_categories()
+        self._rebuild_model_grid()
+
     def refresh_model_categories(self) -> None:
         """Rebuild model category dropdown (keeping current selection & pinning Cars & Wrecks)."""
         if self.world is None:
             return
+        show_raw = hasattr(self, "chk_show_raw_submeshes") and self.chk_show_raw_submeshes.isChecked()
         prev_cat = self.model_filter.currentData() or "all"
         self.model_filter.blockSignals(True)
         self.model_filter.clear()
         cat_counts: dict[str, int] = {}
+        total_visible = 0
         for m in self.world.models.values():
+            if not show_raw and is_raw_submesh_model(m.name, m.key):
+                continue
+            total_visible += 1
             cat_counts[m.category] = cat_counts.get(m.category, 0) + 1
         car_cnt = cat_counts.get("car-wreck", 0)
-        self.model_filter.addItem(f"All models ({len(self.world.models)})", "all")
+        self.model_filter.addItem(f"All models ({total_visible})", "all")
         if car_cnt > 0:
             self.model_filter.addItem(f"Cars & Wrecks ({car_cnt})", "car-wreck")
             self.btn_cars_quick.setText(f" Cars ({car_cnt})")
@@ -640,6 +690,7 @@ class ExplorerPanel(QWidget):
             q = self.model_search.text().strip().lower()
             cat = self.model_filter.currentData() or "all"
             only_placed = self.chk_only_placed.isChecked()
+            show_raw = self.chk_show_raw_submeshes.isChecked()
 
             self.btn_cars_quick.blockSignals(True)
             self.btn_cars_quick.setChecked(cat == "car-wreck")
@@ -652,6 +703,8 @@ class ExplorerPanel(QWidget):
                 seen_keys.add(m.key)
                 if m.hash_hex:
                     seen_hashes.add(str(m.hash_hex))
+                if not show_raw and is_raw_submesh_model(m.name, m.key):
+                    continue
                 if only_placed and not m.placed_by_map:
                     continue
                 if cat != "all" and m.category != cat:
@@ -668,12 +721,15 @@ class ExplorerPanel(QWidget):
                     gh = str(ce.get("geometry_hash", ""))
                     if not k or k in seen_keys or (gh and gh in seen_hashes):
                         continue
+                    ce_name = str(ce.get("name", ""))
+                    if not show_raw and is_raw_submesh_model(ce_name, k):
+                        continue
                     ce_cat = str(ce.get("category", "props"))
                     if cat != "all" and ce_cat != cat:
                         continue
                     if q:
                         tex_s = " ".join(ce.get("textures") or ())
-                        hay = f"{ce.get('name', '')} {ce_cat} {ce.get('archive_rel', '')} {ce.get('member', '')} {tex_s}".lower()
+                        hay = f"{ce_name} {ce_cat} {ce.get('archive_rel', '')} {ce.get('member', '')} {tex_s}".lower()
                         if q not in hay:
                             continue
                     matched.append((True, ce))
