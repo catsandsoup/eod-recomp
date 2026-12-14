@@ -7,10 +7,9 @@ Audience: LLM agents. Owner-set 2026-12-14. Authoritative where `CLAUDE.md` is s
 
 ## Owner decisions (2026-12-14)
 - C++20 only; `CLAUDE.md` updated (Rust dropped).
-- Qt/PySide editor frozen; new editor work goes in-engine (Plume overlay in `eod`). The handoff's Qt C++ widgets (`tools/world_editor/native/`) stay buildable until replaced.
+- Python/Qt editor deleted 2026-12-14 (owner: "no python, get rid of it"); editor work goes in-engine (Plume overlay in `eod`).
 - Order (revised 2026-12-14): rewrite first — Phase 1 cooker + Phase 2 `eod_core` in parallel, then `eod` loads cooked tracks, then Phases 3/4. Stock-opponent live route handoff waits until `eod_core` owns route data natively (its WIP is parked in a git stash). FBX last.
 - Gates: verify macOS arm64 locally; Windows/Linux gates pending via CI (`.github/workflows/fork-windows-check.yml`) or owner.
-- Known env issue (not fixed, Python frozen): PySide6 6.12 `QDir` lists no plugin files in `.venv/.../PySide6/Qt/plugins/platforms` on macOS 27 (works with `QDir::Hidden|System`) → offscreen/cocoa plugin not found; Qt-widget editor pytest aborts. Native-kit, gizmo, spline pytest pass.
 - No graphics scope creep: Native Plume Classic (Vulkan 1.3 / MoltenVK) only; no PBR remaster.
 - No build clutter: one exe per platform; no standalone CLI test bins, dup build dirs, throwaway glue scripts after a phase lands.
 
@@ -18,6 +17,10 @@ Audience: LLM agents. Owner-set 2026-12-14. Authoritative where `CLAUDE.md` is s
 - Cooked contract locked: `src/assets/cooked_format.h` (schema 1; FileHeader + SectionEntry table, 128 B sections, 28 B Plume vertex, SoA object sections).
 - Owner rule 2026-12-14: native PC port (Windows/macOS/Linux), not a console simulation. Only `eod_cooker` touches retail source assets. `eod_core`, renderer and editor never call into, wrap, cache for, or key off lifted code (`gen/rec_*.c`), guest RAM/registers or `runtime/gs/` / VU/VIF/GIF simulation; native systems own cooked data and the lifted paths they replace get deleted, not fed. No console naming/limits in new code, configs or file names.
 - Targets: `eod_cooker` STATIC (`src/cooker/`, sole retail parser home; `tools/native_kit` links it), `eod_core` STATIC (`src/core/` + `src/platform/`). Both cxx_std_20; top-level `CMakeLists.txt` adds them before `tools/native_kit`.
+- Done 2026-12-14 (`59b1468`, `67090a3`): cooker cooks the whole disc (15 tracks, 37 cars, 2,656 textures, 311 MB) in ~0.5 s on 10 cores, staging swap + stable disc SHA verified; `eod_kit_cli cook <disc> <out>` drives it. `eod_core` loads every cooked track in 6–12 ms; all-object overlap pass 4–15 ms per track (old Python editor: 1.7 s cold load, ~4.4 s overlap pass on ANOKA); 0 hot-path heap allocs. Python world editor deleted (290→199 files, 115k→53k lines).
+- Cooker gaps: car paint/livery resolution; NamedPoint/attachment markers stored as EventStart (needs `MarkerKind::NamedPoint`); barriers reduced to segments (needs box/tube kind + oriented footprint, schema 2 — `src/core/spatial.cpp` barrier overlap approximates until then); BPPT tree nodes not stored; shared textures duplicated per file; sky leaves skipped; dynamic ramp collision not ported. Cooker still uses its `thread_fan_out` fallback (`src/cooker/cook.cpp`) until `eod` injects the `eod_core` `JobSystem`.
+- Core gaps: Windows/Linux file I/O compiled only by CI; `TrackWorld` cannot add objects (fixed count); event visibility = mask & bits only; no Tracy zones yet.
+- Next: link `eod_core`/`eod_cooker` into `eod` (C++20), cook on first launch/schema change from the Unified UI with progress, own the active track in a `TrackCache`, then Phase 3 native world draw from `TrackWorld` (retire `src/native_world.cpp` guest feed + `runtime/render/vif_mesh.cpp` world decode). Known unrelated link failures: `eod_native_texture_upload_test`, `eod_lod_runtime_test`.
 
 ## Paradigm: cook once, run native + in-engine editor
 - Retail disc/ISO = read-only input to `eod_cooker` only. Game and editor never parse PS2 formats or unswizzle at runtime.
