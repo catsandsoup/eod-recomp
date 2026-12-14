@@ -3,10 +3,13 @@
 #
 # The C translation in gen/ is generated from the game's executable, which is
 # not part of this repository. The build downloads SLUS_209.10 from the
-# private pareidolico/eod-decomp repository with the EOD_DECOMP_TOKEN secret
-# (a fine-grained personal access token with read-only "Contents" access to
-# that repository) and deletes it again after generating the code. Neither the
-# executable nor the generated sources are uploaded anywhere.
+# private catsandsoup/TDEOD-RECOMP repository (vars.EOD_DECOMP_REPO overrides
+# it) with the EOD_DECOMP_TOKEN secret (a fine-grained personal access token
+# with read-only "Contents" access to that repository) and deletes it after
+# the build. Neither the executable nor the generated sources are uploaded.
+#
+# An empty tag publishes a build-<n> prerelease (eod.exe zip + macOS .app zip
+# and .dmg) whose notes carry the built commit's message.
 #
 # Run it from the Actions tab ("Run workflow"; a tag such as v1.0 makes a
 # version release with dist/release-v1.0.md, an empty tag a build-<n>
@@ -72,6 +75,7 @@ jobs:
       - name: Fetch SLUS_209.10
         env:
           TOKEN: ${{ secrets.EOD_DECOMP_TOKEN }}
+          DECOMP_REPO: ${{ vars.EOD_DECOMP_REPO || 'catsandsoup/TDEOD-RECOMP' }}
         run: |
           if [ -z "$TOKEN" ]; then
             echo "::error::The EOD_DECOMP_TOKEN secret is not set (see the comment at the top of this workflow)."
@@ -83,11 +87,11 @@ jobs:
             "https://api.github.com/repos/${{ vars.EOD_DECOMP_REPO || 'catsandsoup/TDEOD-RECOMP' }}/contents/SLUS_209.10?ref=main")
           if [ "$code" != 200 ]; then
             repo=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
-              https://api.github.com/repos/pareidolico/eod-decomp)
+              https://api.github.com/repos/$DECOMP_REPO)
             case "$code/$repo" in
               401/*) echo "::error::EOD_DECOMP_TOKEN is invalid or expired (HTTP 401).";;
-              */404) echo "::error::EOD_DECOMP_TOKEN cannot see pareidolico/eod-decomp. Give the token access to that repository (fine-grained: Repository access -> eod-decomp; classic: the 'repo' scope).";;
-              */200) echo "::error::EOD_DECOMP_TOKEN can see eod-decomp but not its files (HTTP $code). Give it the 'Contents: Read-only' permission.";;
+              */404) echo "::error::EOD_DECOMP_TOKEN cannot see $DECOMP_REPO. Give the token access to that repository (fine-grained: Repository access; classic: the 'repo' scope).";;
+              */200) echo "::error::EOD_DECOMP_TOKEN can see $DECOMP_REPO but not its files (HTTP $code). Give it the 'Contents: Read-only' permission.";;
               *) echo "::error::Downloading SLUS_209.10 failed (HTTP $code, repository check HTTP $repo).";;
             esac
             exit 1
@@ -107,10 +111,13 @@ jobs:
             args="$args -DCMAKE_TOOLCHAIN_FILE=${{ matrix.toolchain }}"
           fi
           cmake -S . -B build -G Ninja $args
-          rm -f SLUS_209.10
 
+      # SLUS_209.10 is a gen/ input (tools/gen_inputs.py): removing it before the
+      # build makes ninja's re-configure see gen/ as stale and fail to regenerate.
       - name: Build
-        run: cmake --build build --parallel
+        run: |
+          cmake --build build --parallel
+          rm -f SLUS_209.10
 
       - name: Package
         run: |
@@ -173,8 +180,8 @@ jobs:
       - name: Configure & Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_PLUME=ON -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
-          rm -f SLUS_209.10
           cmake --build build --parallel
+          rm -f SLUS_209.10
 
       - name: Package .app and .dmg
         run: |
@@ -183,18 +190,23 @@ jobs:
           codesign --force --sign - "out/Eve of Destruction.app"
           codesign --verify --deep --strict "out/Eve of Destruction.app"
           bash tools/make_dmg.sh "out/Eve of Destruction.app" out/eod-macos-arm64.dmg
+          ditto -c -k --sequesterRsrc --keepParent "out/Eve of Destruction.app" out/eod-macos-arm64-app.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm64
-          path: out/eod-macos-arm64.dmg
+          path: |
+            out/eod-macos-arm64.dmg
+            out/eod-macos-arm64-app.zip
           retention-days: 3
 
   release:
     needs: [build, build-macos-arm64]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4  # dist/release-v1.0.md
+      - uses: actions/checkout@v4  # dist/release-v1.0.md, commit history for the notes
+        with:
+          fetch-depth: 20
 
       - uses: actions/download-artifact@v4
         with:
@@ -214,8 +226,8 @@ jobs:
             tag="build-$GITHUB_RUN_NUMBER"
           fi
           cd out
-          sha256sum eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg > SHA256SUMS
-          files="eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg SHA256SUMS"
+          sha256sum eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64-app.zip eod-macos-arm64.dmg > SHA256SUMS
+          files="eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64-app.zip eod-macos-arm64.dmg SHA256SUMS"
           case "$tag" in
             v1.1.1|v1.1.1-*)
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
@@ -227,13 +239,26 @@ jobs:
                 --title "Eve of Destruction Remaster ${tag#v}" --notes-file notes.md --latest
               ;;
             *)
-              cat > notes.md <<EOF
+              {
+                echo "## ${GITHUB_SHA::7}: $(git -C .. log -1 --format=%s "$GITHUB_SHA")"
+                echo
+                git -C .. log -1 --format=%b "$GITHUB_SHA" | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:' || true
+                echo
+                echo "Full commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+                echo
+                echo "### Recent commits"
+                git -C .. log -8 --format='- %h %s' "$GITHUB_SHA"
+                echo
+              } > notes.md
+              cat >> notes.md <<EOF
           Development build of the native PC port, from commit ${GITHUB_SHA::7}.
 
           The game is **not** included: you need your own copy of the NTSC-U disc (SLUS_209.10, v1.00). Choose your game ISO when the Windows app asks. See README.txt inside the archive.
 
           * \`eod-win64.zip\`: Windows 7 or later, 64-bit (recommended)
           * \`eod-win32.zip\`: Windows 7 or later, 32-bit
+          * \`eod-macos-arm64-app.zip\`: macOS on Apple silicon, the .app (unzip and double-click)
+          * \`eod-macos-arm64.dmg\`: the same .app as a disk image
           * \`eod-linux-x86_64.tar.gz\`: headless Linux test build
           EOF
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
