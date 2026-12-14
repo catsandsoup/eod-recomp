@@ -430,6 +430,7 @@ struct SmallPacketMap {
     }
 };
 SmallPacketMap<CustomWorldDraw> g_custom_world_packets;
+SmallPacketMap<CookedWorldCmd> g_cooked_world_packets;
 SmallPacketMap<SceneClear> g_scene_clear_packets;
 SmallPacketMap<DisplayCopy> g_display_copy_packets;
 SmallPacketMap<ShadowPass> g_shadow_pass_packets;
@@ -437,8 +438,6 @@ struct Tagged {
     uint32_t end;
     Packet packet;
     bool range;  // any DMA tag in [start, end) (immediate geometry); else the REF to batch + 0x38
-    bool retire_world_leaf = false;
-    std::shared_ptr<const WorldTextureIndices> world_indices{};
     std::shared_ptr<const DentPart> dent{};
     std::unique_ptr<QueueMaterial> queue_material{};
     std::shared_ptr<Mesh> geometry{};  // immutable transient geometry owned by this DMA range
@@ -815,13 +814,6 @@ bool g_imm_cockpit = false;
 bool g_imm_hud = false;
 int32_t g_shadow_intensity = 0;
 Packet g_shadow_cam;
-int32_t g_world_pass = 0;
-struct WorldLeaf {
-    uint32_t address;
-    Packet packet;
-    std::shared_ptr<Mesh> geometry;
-};
-std::vector<WorldLeaf> g_leaves;  // this texture record's REFs, until its commit
 Packet g_water;
 std::shared_ptr<Mesh> g_water_mesh;
 Packet g_flare;
@@ -1022,69 +1014,6 @@ uint32_t mesh_for(uint32_t batch, uint64_t vb, bool world = false, CacheEntry **
     for (const vifmesh::Part &p : g_scratch.parts)
         for (uint32_t i = 0; i < p.index_count; i++)
             m->indices.push_back(p.first_vertex + g_scratch.indices[p.first_index + i]);
-    // 2026 Remaster: compute smooth area-weighted vertex normals (with 45-deg crease split) for
-    // prelit world geometry (n[3] == 0). Classic ignores n[0..2] when n[3] == 0; Modern uses them
-    // to eliminate flat-shaded facets on hills, banked turns and curved walls.
-    if (world && m->indices.size() >= 3 && !m->vertices.empty()) {
-        const size_t nv = m->vertices.size();
-        const size_t nt = m->indices.size() / 3;
-        struct FaceN { float x, y, z; };
-        std::vector<FaceN> fn(nt);
-        std::vector<float> vnx(nv, 0.0f), vny(nv, 0.0f), vnz(nv, 0.0f);
-        // Hash coincident positions (quantized to 1 cm) so adjacent strips weld smoothly
-        auto pos_key = [](const float p[3]) -> uint64_t {
-            const int64_t ix = (int64_t)std::llround(p[0] * 100.0f);
-            const int64_t iy = (int64_t)std::llround(p[1] * 100.0f);
-            const int64_t iz = (int64_t)std::llround(p[2] * 100.0f);
-            return ((uint64_t)(ix & 0x1FFFFF) << 42) | ((uint64_t)(iy & 0x1FFFFF) << 21) | (uint64_t)(iz & 0x1FFFFF);
-        };
-        std::unordered_map<uint64_t, FaceN> weld;
-        weld.reserve(nv);
-        for (size_t t = 0; t < nt; ++t) {
-            const uint32_t i0 = m->indices[t * 3], i1 = m->indices[t * 3 + 1], i2 = m->indices[t * 3 + 2];
-            if (i0 >= nv || i1 >= nv || i2 >= nv) continue;
-            const auto &v0 = m->vertices[i0], &v1 = m->vertices[i1], &v2 = m->vertices[i2];
-            const float e1x = v1.p[0] - v0.p[0], e1y = v1.p[1] - v0.p[1], e1z = v1.p[2] - v0.p[2];
-            const float e2x = v2.p[0] - v0.p[0], e2y = v2.p[1] - v0.p[1], e2z = v2.p[2] - v0.p[2];
-            const float nx = e1y * e2z - e1z * e2y;
-            const float ny = e1z * e2x - e1x * e2z;
-            const float nz = e1x * e2y - e1y * e2x;
-            fn[t] = {nx, ny, nz};
-            const uint32_t idx[3] = {i0, i1, i2};
-            for (uint32_t vi : idx) {
-                vnx[vi] += nx; vny[vi] += ny; vnz[vi] += nz;
-                auto &w = weld[pos_key(m->vertices[vi].p)];
-                // Flip-consistent accumulation if strip winding alternates
-                const float d = w.x * nx + w.y * ny + w.z * nz;
-                const float s = (d < 0.0f) ? -1.0f : 1.0f;
-                w.x += nx * s; w.y += ny * s; w.z += nz * s;
-            }
-        }
-        for (size_t vi = 0; vi < nv; ++vi) {
-            Vertex &v = m->vertices[vi];
-            if (v.n[3] != 0) continue;
-            const float l_loc = std::sqrt(vnx[vi] * vnx[vi] + vny[vi] * vny[vi] + vnz[vi] * vnz[vi]);
-            if (l_loc < 1e-6f) continue;
-            const float lx = vnx[vi] / l_loc, ly = vny[vi] / l_loc, lz = vnz[vi] / l_loc;
-            const auto it = weld.find(pos_key(v.p));
-            float rx = lx, ry = ly, rz = lz;
-            if (it != weld.end()) {
-                const float lw = std::sqrt(it->second.x * it->second.x + it->second.y * it->second.y + it->second.z * it->second.z);
-                if (lw > 1e-6f) {
-                    const float wx = it->second.x / lw, wy = it->second.y / lw, wz = it->second.z / lw;
-                    const float cos_a = std::fabs(lx * wx + ly * wy + lz * wz);
-                    // Only smooth across angles < 45 deg (preserve sharp 90-deg curbs, hay bales, walls!)
-                    if (cos_a > 0.707f) {
-                        const float s = (lx * wx + ly * wy + lz * wz) < 0.0f ? -1.0f : 1.0f;
-                        rx = wx * s; ry = wy * s; rz = wz * s;
-                    }
-                }
-            }
-            v.n[0] = (int8_t)std::lround(std::fmax(-127.0f, std::fmin(127.0f, rx * 127.0f)));
-            v.n[1] = (int8_t)std::lround(std::fmax(-127.0f, std::fmin(127.0f, ry * 127.0f)));
-            v.n[2] = (int8_t)std::lround(std::fmax(-127.0f, std::fmin(127.0f, rz * 127.0f)));
-        }
-    }
     c.hash = h;
     c.id = m->id;
     c.k_delta = m->k_delta;
@@ -1428,6 +1357,8 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
     FeedLock lk;
     if (!g_custom_world_packets.empty())
         g_custom_world_packets.erase_overlap(addr, end, [](const CustomWorldDraw &) { return 16u; });
+    if (!g_cooked_world_packets.empty())
+        g_cooked_world_packets.erase_overlap(addr, end, [](const CookedWorldCmd &) { return 16u; });
     if (!g_scene_clear_packets.empty())
         g_scene_clear_packets.erase_overlap(addr, end, [](const SceneClear &sc) {
             return (scene_clear_qwc(sc.target) + 1u) * 16u;
@@ -1514,8 +1445,8 @@ ShadowPass take_shadow_pass(uint32_t dma_tag, uint32_t qwc) {
     return pass;
 }
 
-// ---- track world (0x358BD0, src/native_world.cpp) --------------------------------------------
-void ee_world_pass(int32_t pass, uint32_t) {
+// ---- track world (cooked TrackWorld + custom map, src/native_world.cpp) ----------------------
+void ee_cooked_world(uint32_t tag, uint32_t pass, uint32_t event_mask) {
     if (!enabled()) return;
     roll(kernel_vblank_count());
 #ifdef EOD_TRACY
@@ -1533,20 +1464,44 @@ void ee_world_pass(int32_t pass, uint32_t) {
             TracyPlot("World camera height", double(camera_y));
             TracyPlot("Camera above player", double(camera_y - car_y));
             EOD_PLOT("Player camera view", ee_r32(0x48CB8C));
-            static const bool log = std::getenv("EOD_CAMERA_MOTION_LOG") != nullptr;
-            if (log) std::fprintf(stderr, "[camera-motion] vb=%llu car=%.4f,%.4f,%.4f camera=%.4f,%.4f,%.4f view=%u\n",
-                                  (unsigned long long)g_frame_vb, rf(car + 0x88), car_y, rf(car + 0x90),
-                                  rf(kCameraPosition), camera_y, rf(kCameraPosition + 8), ee_r32(0x48CB8C));
             break;
         }
     }
 #endif
-    update_track_gen();
-    g_world_pass = pass;
-    g_leaves.clear();
-    g_wc.passes++;
-    static const bool describe = std::getenv("EOD_NATIVE_WORLD_LIST") != nullptr;
-    if (describe && MEM_LW(kMlist)) describe_mlist(MEM_LW(kMlist));
+    Packet p{};
+    read_matrix_packet(MEM_LW(0x4D7C48), p);
+    std::memset(p.model, 0, sizeof p.model);
+    p.model[0] = p.model[5] = p.model[10] = 1.0f;
+    p.kind = KIND_WORLD;
+    p.pass = pass;
+    p.frame = g_frame_vb;
+    p.serial = g_serial++;
+    p.itop = 0x80;
+    p.texture_key = p.layer = -1;
+    fill_camera(p);
+    p.world_surface = {
+        (ee_r32(0x4D8B90) & 0x1FF) * 32,
+        (ee_r32(0x4D8B98) >> 6) & 0x3F,
+        ee_r32(0x4D8B94) & 0x3F,
+        0,
+        (ee_r32(0x4D8BD0) & 0x1FF) * 32,
+        (ee_r32(0x4D8BD4) & 0xF) | 0x30,
+        {int32_t(ee_r32(0x4D8B9C) & 0x7FF), int32_t(ee_r32(0x4D8BA4) & 0x7FF),
+         int32_t(ee_r32(0x4D8BA0) & 0x7FF), int32_t(ee_r32(0x4D8BA8) & 0x7FF)},
+        0x6BFF, 0x71FF,
+    };
+    FeedLock lock;
+    g_cooked_world_packets.insert_or_assign(tag, CookedWorldCmd{p, event_mask});
+    ++g_wc.passes;
+}
+
+void vif_cooked_world(uint32_t tag) {
+    CookedWorldCmd cmd{};
+    {
+        FeedLock lock;
+        if (!g_cooked_world_packets.take(tag, [](const CookedWorldCmd &) { return true; }, cmd)) return;
+    }
+    post(CMD_COOKED_WORLD, &cmd, sizeof cmd);
 }
 
 void ee_custom_world(uint32_t tag, std::shared_ptr<const eod::vfs::CustomMap> map) {
@@ -1601,11 +1556,6 @@ void vif_custom_world(uint32_t tag) {
         post(CMD_CUSTOM_WORLD_MESH, &owned, sizeof owned);
     }
     post(CMD_CUSTOM_WORLD, &draw.packet, sizeof draw.packet);
-}
-
-void ee_world_pass_end() {
-    g_leaves.clear();
-    if (g_leaves.capacity() > 4096) g_leaves.shrink_to_fit();  // released when unused
 }
 
 namespace {
@@ -1968,63 +1918,6 @@ void ee_pose_check(uint32_t packet, uint32_t bones, uint32_t count) {
             }
 }
 
-static WorldTextureBinding g_world_texture;
-static std::shared_ptr<const WorldTextureIndices> g_world_indices;
-
-static std::shared_ptr<const WorldTextureIndices> snapshot_world_indices(uint32_t texture, uint32_t levels) {
-    static const bool enabled = [] {
-        const char *value = std::getenv("EOD_NATIVE_WORLD_INDICES");
-        return (!value || value[0] != '0') || std::getenv("EOD_NATIVE_WORLD_INDICES_CHECK");
-    }();
-    if (!enabled) return {};
-
-    // Own a version of each load. A relocated heap address is reusable across tracks.
-    uint32_t source[kWorldTextureLevels];
-    for (uint32_t level = 0; level < levels; ++level) {
-        const uint32_t bytes = world_texture_index_bytes(level + 1) - world_texture_index_bytes(level);
-        source[level] = ee_r32(texture + 0x24 + 4 * level);
-        if (!source[level] || (source[level] & 15) || source[level] > EE_RAM_SIZE - bytes) return {};
-    }
-    struct WorldSnapshotEntry {
-        uint64_t last_use = 0;
-        std::shared_ptr<const WorldTextureIndices> indices;
-    };
-    static uint64_t use_seq = 0;
-    static std::unordered_map<uint32_t, WorldSnapshotEntry> snapshots;
-    if (snapshots.size() >= 4096 && !snapshots.count(texture)) {
-        auto oldest = snapshots.begin();
-        for (auto it = snapshots.begin(); it != snapshots.end(); ++it) {
-            if (it->second.last_use < oldest->second.last_use) oldest = it;
-        }
-        snapshots.erase(oldest);
-    }
-    auto &slot = snapshots[texture];
-    slot.last_use = ++use_seq;
-    auto &cached = slot.indices;
-    if (cached && cached->levels == levels) {
-        bool equal = true;
-        for (uint32_t level = 0; level < levels && equal; ++level) {
-            const uint32_t offset = world_texture_index_bytes(level);
-            const uint32_t bytes = world_texture_index_bytes(level + 1) - offset;
-            equal = !std::memcmp(cached->data + offset, g_ram + source[level], bytes);
-        }
-        if (equal) return cached;
-    }
-    static uint64_t next_version = 0;
-    auto snapshot = std::make_shared<WorldTextureIndices>();
-    snapshot->version = ++next_version;
-    snapshot->levels = levels;
-    for (uint32_t level = 0; level < levels; ++level) {
-        const uint32_t offset = world_texture_index_bytes(level);
-        const uint32_t end = world_texture_index_bytes(level + 1);
-        std::memcpy(snapshot->data + offset, g_ram + source[level], end - offset);
-        snapshot->mip_hashes[level] = XXH3_64bits(snapshot->data, end);
-    }
-    cached = snapshot;
-    return snapshot;
-}
-
-
 namespace {
 
 // Map the CT32 transfer words to the original linear eight-bit asset bytes.
@@ -2247,121 +2140,6 @@ std::unique_ptr<QueueMaterial> queue_material(const Packet &p, const DentPart &c
 }
 
 }  // namespace
-
-void ee_world_material(int32_t slot) {
-    g_world_texture = {};
-    g_world_indices.reset();
-    if (!enabled() || slot < 0 || ee_r32(0x4D2D38) != uint32_t(slot)) return;
-    const uint32_t table = ee_r32(0x4D2D30);
-    constexpr uint32_t stride = 0x44;
-    if (!table || table >= EE_RAM_SIZE || uint32_t(slot) >= (EE_RAM_SIZE - table) / stride) return;
-    const uint32_t entry = table + uint32_t(slot) * stride;
-    uint32_t texture = ee_r32(entry + 0x38);
-    if (!texture) texture = ee_r32(entry + 0x18);
-    if (!texture || texture > EE_RAM_SIZE - 0x44 || (texture & 3)) return;
-    if (MEM_LB(texture + 0xC) || ee_r32(texture + 0x10) != 8 || ee_r32(texture + 0x14) != 0 ||
-        ee_r32(texture + 0x18) != 0x00070007)
-        return;
-    const uint32_t levels = MEM_LB(texture + 0x1C);
-    const uint32_t palette = ee_r32(texture + 0x40);
-    if (!levels || levels > 7 || !palette || palette > EE_RAM_SIZE - 24 * sizeof(uint32_t) || (palette & 3))
-        return;
-
-    const uint32_t next_bank = ee_r32(0x3E5820);
-    if (next_bank >= 2) return;
-    // 0x35F4F4 selected this bank and 0x35F57C advanced the cursor.
-    uint32_t base = ee_r32(0x4D7D64 + (1 - next_bank) * 12);
-    if (base >= 0x4000) return;
-    for (uint32_t level = 0; level < levels; ++level) {
-        const uint32_t side = 128u >> level;
-        g_world_texture.bases[level] = uint16_t(base & 0x3FFF);
-        g_world_texture.pitches[level] = uint8_t((side + 63) / 64);
-        base += (side * side + 511) / 512;  // 0x35F350: 4-bit image in 256-byte blocks
-    }
-    g_world_texture.levels = uint8_t(levels);
-    g_world_texture.function = ee_r32(texture + 8) ? 3 : 0;
-    uint64_t hash = 0x9E3779B97F4A7C15ull;
-    for (uint32_t i = 0; i < 16; ++i) {
-        const uint32_t color = ee_r32(palette + 4 * (i + (i & 8)));
-        g_world_texture.colors[i] = color;
-        hash = (hash ^ color) * 0x100000001B3ull;
-        hash ^= hash >> 29;
-    }
-    g_world_texture.hash = hash;
-    g_world_indices = snapshot_world_indices(texture, levels);
-    if (g_world_indices) g_world_texture.index_version = g_world_indices->version;
-}
-
-void ee_world_leaf(uint32_t ref_qword, uint32_t part, uint32_t matrix_packet, uint32_t itop) {
-    if (!enabled()) return;
-    apply_material();  // WorldPacketBegin (0x35BA10) sent the material in effect before these REFs
-    const uint64_t vb = kernel_vblank_count();
-    Packet p;
-    std::memset(&p, 0, sizeof p);
-    read_matrix_packet(matrix_packet, p);
-    p.kind = KIND_WORLD;
-    p.pass = (uint32_t)g_world_pass;
-    p.frame = g_frame_vb;
-    p.serial = g_serial++;
-    p.batch = part;
-    p.itop = itop;  // ITOP the EE wrote in the REF's VIF codes (vertex alpha = its low byte)
-    p.texture_key = -1;
-    p.layer = -1;
-    fill_camera(p);
-    if (itop == 0x80) p.world_texture = g_world_texture;
-    // The world packet's 0x35BA10 call has committed these EE render-state
-    // inputs through 0x3620A8. Bases here use the renderer's 256-byte units.
-    p.world_surface = {
-        (ee_r32(0x4D8B90) & 0x1FF) * 32,
-        (ee_r32(0x4D8B98) >> 6) & 0x3F,
-        ee_r32(0x4D8B94) & 0x3F,
-        0,
-        (ee_r32(0x4D8BD0) & 0x1FF) * 32,
-        (ee_r32(0x4D8BD4) & 0xF) | 0x30,
-        {int32_t(ee_r32(0x4D8B9C) & 0x7FF), int32_t(ee_r32(0x4D8BA4) & 0x7FF),
-         int32_t(ee_r32(0x4D8BA0) & 0x7FF), int32_t(ee_r32(0x4D8BA8) & 0x7FF)},
-        0x6BFF, 0x71FF,
-    };
-    CacheEntry *c = nullptr;
-    p.mesh = mesh_for(part, vb, true, &c);
-    if (p.mesh && c && c->k_kick && !c->k_mixed)
-        p.world_lod = {uint16_t(p.tex_k + c->k_delta), uint8_t(p.tex_mxl & 7), true};
-    if (!p.mesh) g_wc.nomesh++;
-    std::shared_ptr<Mesh> geometry;
-    if (c && !c->facing.empty() && p.mesh) {
-        uint32_t alpha = 0x80;
-        geometry = facing_mesh(*c, part, alpha);
-        if (geometry) p.mesh = geometry->id;
-        p.itop = (itop & ~0xFFu) | alpha;
-        g_wc.facing++;
-    }
-    g_leaves.push_back({ref_qword, p, std::move(geometry)});
-}
-
-// The texture record's packet commit: its REFs are what VIF1 will read; tag each with its leaf.
-void ee_world_record(bool committed) {
-    if (!enabled()) return;
-    if (!committed) {
-        g_wc.dropped_records++;
-        g_wc.dropped_leaves += (uint32_t)g_leaves.size();
-        g_leaves.clear();
-        return;
-    }
-    static const char *retire = std::getenv("EOD_NATIVE_WORLD_RETIRE");
-    const bool retire_enabled = (!retire || retire[0] != '0') && !diff_in_original_side();
-    FeedLock lk;
-    for (auto &l : g_leaves) {
-        const uint32_t a = l.address;
-        g_tags.erase_overlap(a, a + 16, false);
-        const Packet &leaf = l.packet;
-        const bool eligible = retire_enabled && leaf.itop == 0x80 && leaf.mesh != 0;
-        Tagged &t = g_tags.insert(a, Tagged{a + 16, leaf, false, eligible,
-                                            leaf.world_texture.index_version ? g_world_indices : nullptr});
-        t.geometry = std::move(l.geometry);
-        g_wc.leaves++;
-    }
-    g_leaves.clear();
-}
 
 // ---- water surface (0x325728): immediate geometry 0x35DF10 / 0x361708 / 0x361BC8 -------------
 // begin runs before ImmediateBegin, so the packets it reserves are the water's
@@ -3435,11 +3213,9 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     const uint32_t tag = g_vif1_dma_tag;
     std::vector<Mesh *> meshes;
     Packet p;
-    std::shared_ptr<const WorldTextureIndices> world_indices;
     std::unique_ptr<QueueMaterial> indexed_queue;
     bool found = false;
     bool empty_bypass = false;
-    bool retire_world_leaf = false;
     std::shared_ptr<Mesh> geometry;
     {
         FeedLock lk;
@@ -3467,16 +3243,6 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
                             ++g_queue_candidates;
                             g_queue_ready += indexed_queue->readiness->ready.load(std::memory_order_acquire);
                         }
-                    }
-                    if (program == 0x0270 && itop == 0x80) {
-                        world_indices = std::move(t->world_indices);
-                        if (!world_indices) p.world_texture.index_version = 0;
-                    }
-                    if (tag == tag_start && t->retire_world_leaf) {
-                        // Consume the commit at its first MSCAL. A continuation or stale
-                        // reference may still use the marker but cannot retire another leaf.
-                        t->retire_world_leaf = false;
-                        retire_world_leaf = program == 0x0270 && itop == 0x80;
                     }
                     found = true;
                 }
@@ -3516,12 +3282,6 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     if (p.kind == KIND_QUEUE) p.itop = itop;  // world, water, shadow, flare carry the ITOP their EE packet sets
     p.program = program;
     if (p.kind != KIND_SHADOW && p.kind != KIND_PARTICLE && p.kind != KIND_SPRITE) check(p);  // shadow uses main-viewport cam; particles/sprites use vf2..vf5
-    static uint64_t sent_index_version;
-    if (world_indices && sent_index_version != world_indices->version) {
-        post(CMD_WORLD_TEXTURE_INDICES, world_indices.get(),
-             offsetof(WorldTextureIndices, data) + world_texture_index_bytes(world_indices->levels));
-        sent_index_version = world_indices->version;
-    }
     const bool do_bypass = bypass_vu1 != nullptr && vu1_bypass_enabled() &&
                            p.mesh != 0 && p.kind < KIND_COUNT;
     if (geometry) {
@@ -3554,8 +3314,8 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     g_obj_active = true;
     g_obj_bypassed = false;
     g_sent_key = key;
-    if (retire_world_leaf) world_lod = p.world_lod;
-    return retire_world_leaf;
+    (void)world_lod;
+    return false;
 }
 
 }  // namespace native

@@ -101,6 +101,12 @@ std::string guest_text(uint32_t a, size_t limit = 40) {
     while (a && a < EE_RAM_SIZE && out.size() < limit) { char c = (char)ee_r8(a++); if (!c) break; out.push_back(c); }
     return out;
 }
+std::string eve_track_name(uint32_t eve) {
+    if (!g_ram || eve >= ee_r32(kEveCount)) return {};
+    const uint32_t rec = kEves + eve * kEveStride;
+    std::string stem = guest_text(rec + 8, 32);
+    return !stem.empty() ? stem : guest_text(rec + 0x28, 40);
+}
 bool number(const std::string &s, long &v) {
     if (s.empty()) return false;
     char *end; v = std::strtol(s.c_str(), &end, 0);
@@ -584,6 +590,7 @@ void start() {
     match_rules::set_active(P.req.rules);
     if (P.req.mode == "career") {
         P.career = true;
+        eod::engine::request_track("HomeBase");
         std::fprintf(stderr, "[SESSION] career start (the Career on the memory card, or a new one), then %s%s\n",
                      lower(P.req.place) == "here" ? "where it was saved" : career_place_name(career_place_index(P.req.place)),
                      P.req.eve >= 0 ? (", then Eve " + std::to_string(P.req.eve)).c_str() : "");
@@ -753,6 +760,7 @@ int consume_main_menu_transition() {
         P.career = true;
         P.career_entered = true;
         P.career_classic_hub = tr.classic_career_hub;
+        eod::engine::request_track("HomeBase");
         if (tr.career_warp.active || tr.career_warp.target_eve >= 0) {
             career_warp_arm(tr.career_warp.target_place, tr.career_warp.target_eve, tr.career_warp.delay_frames);
         } else {
@@ -1343,6 +1351,8 @@ extern "C" void f_002C7340(void) {
                 P.track_done = true;
                 P.eve = ee_r32(eve_ptr);
                 track = guest_text(kEves + P.eve * kEveStride + 0x28, 40);
+                const std::string stem = eve_track_name(P.eve);
+                eod::engine::request_track(!stem.empty() ? stem : track);
                 if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(track);
                 const int c = find_contest(P.eve, P.req.event);
                 P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
@@ -1354,6 +1364,10 @@ extern "C" void f_002C7340(void) {
         const int eve = find_eve(track);
         if (eve < 0) { std::fprintf(stderr, "[SESSION] unknown track '%s'\n", track.c_str()); ret_s32(0); return; }
         P.track_done = true; P.eve = (uint32_t)eve;
+        {
+            const std::string stem = eve_track_name(P.eve);
+            eod::engine::request_track(!stem.empty() ? stem : track);
+        }
         const int c = find_contest(P.eve, P.req.event);
         P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
         ee_w32(eve_ptr, P.eve); ee_w32(aux_ptr, 5); ee_w32(options + 0x28, 1);
@@ -1368,7 +1382,12 @@ extern "C" void f_002C7340(void) {
                 std::fprintf(stderr, "[SESSION] head-to-head: track '%s' %s, using native track picker\n",
                              P.req.track.c_str(), reason);
                 P.armed = false;
+                const uint32_t eve_ptr = arg_u32(0);
                 f_002C7340_orig();
+                if (g_ee.r[2].uw[0] && eve_ptr) {
+                    const std::string picked = eve_track_name(ee_r32(eve_ptr));
+                    if (!picked.empty()) eod::engine::request_track(picked);
+                }
                 return;
             }
             P.eve = (uint32_t)eve;
@@ -1383,7 +1402,12 @@ extern "C" void f_002C7340(void) {
         ret_s32(1);
         return;
     }
+    const uint32_t eve_ptr = arg_u32(0);
     f_002C7340_orig();
+    if (g_ee.r[2].uw[0] && eve_ptr) {
+        const std::string picked = eve_track_name(ee_r32(eve_ptr));
+        if (!picked.empty()) eod::engine::request_track(picked);
+    }
 }
 
 // First event setup of the session: put the chosen event in the native tracker's pending slot
@@ -1392,6 +1416,22 @@ extern "C" void f_00120650(void) {
     const uint32_t session = g_ee.r[4].uw[0];
     int laps = -1;
     uint32_t selected_contest = 0;
+    if (!P.armed) {
+        const uint32_t tracker = ee_r32(kTrackerPtr);
+        const uint32_t count = tracker ? ee_r32(tracker + kTrackerCount) : 0;
+        std::string track_name;
+        if (count > 0) {
+            const uint32_t contest0 = ee_r32(tracker + kTrackerList);
+            if (contest0 < battle_layout::kContestCapacity) {
+                const uint32_t eve = ee_r32(battle_layout::kContestTable + contest0 * battle_layout::kContestStride + 4);
+                track_name = eve_track_name(eve);
+            }
+        }
+        if (track_name.empty() && ee_r32(0x004AAFCC) != 0) {
+            track_name = eve_track_name(ee_r32(0x004AAFC8));
+        }
+        if (!track_name.empty()) eod::engine::request_track(track_name);
+    }
     if (P.event_done) {
         clear_held_black_fader_for_menu();
     }

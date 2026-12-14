@@ -1,4 +1,5 @@
 #include "core/jobs.h"
+#include "trace.h"
 
 #include <cstdio>
 
@@ -230,6 +231,7 @@ void JobSystem::foreground_main(unsigned index) {
     char name[16];
     std::snprintf(name, sizeof name, "eod-job-%u", index);
     platform::set_current_thread_name(name);
+    EOD_THREAD_NAME(name);
     platform::set_current_thread_qos(Priority::Foreground);
     int idle = 0;
     while (!stop_.load(std::memory_order_acquire)) {
@@ -261,6 +263,7 @@ void JobSystem::background_main(unsigned index) {
     char name[16];
     std::snprintf(name, sizeof name, "eod-bg-%u", index);
     platform::set_current_thread_name(name);
+    EOD_THREAD_NAME(name);
     platform::set_current_thread_qos(Priority::Background);
     while (!stop_.load(std::memory_order_acquire)) {
         std::uint32_t idx;

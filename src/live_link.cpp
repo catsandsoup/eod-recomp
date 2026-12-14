@@ -23,6 +23,7 @@
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "live_link.h"
 #include "battle_layout.h"
+#include "core/engine.h"
 #include "core/memory.h"
 #include "vfs/custom_map.h"
 
@@ -541,6 +542,9 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         if (!mounted) {
             finish_req(pr, make_err_reply(req, err));
             return;
+        }
+        if (!pr->prebuilt_map->base_arena.empty()) {
+            eod::engine::request_track(pr->prebuilt_map->base_arena);
         }
         Json r = make_base_reply(req, true);
         r["sha256"] = pr->prebuilt_map->sha256;

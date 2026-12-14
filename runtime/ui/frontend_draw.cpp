@@ -1013,20 +1013,46 @@ void draw_fps(ImDrawList *dl, const Ctx &c, const char *t) {
     dl->AddText(d.font, px, p, IM_COL32(255, 255, 255, 235), t);
 }
 
-void draw_status_banner(ImDrawList *dl, const Ctx &c, const char *t, float progress) {
-    if (!t || !t[0]) return;
+Rect draw_status_banner(ImDrawList *dl, const Ctx &c, const char *t, float progress,
+                        const char *action_label, float mx, float my) {
+    if (!t || !t[0]) return {};
     D d{dl, c.font ? c.font : ImGui::GetFont(), std::max(0.5f, c.h / 720.0f)};
     const float s = d.s, px = 20 * s, pad = 10 * s;
     const ImVec2 sz = text_size(d, px, t);
-    const ImVec2 a(16 * s, 16 * s), b(a.x + sz.x + pad * 2, a.y + sz.y + pad * 2 + (progress >= 0 ? 6 * s : 0));
+    const bool has_action = action_label && action_label[0];
+    const float gap = has_action ? 12 * s : 0.0f;
+    const float btn_pad_x = 12 * s, btn_pad_y = 4 * s;
+    const ImVec2 asz = has_action ? text_size(d, px, action_label) : ImVec2(0, 0);
+    const float btn_w = has_action ? (asz.x + btn_pad_x * 2) : 0.0f;
+    const float btn_h = has_action ? (asz.y + btn_pad_y * 2) : 0.0f;
+    const float content_h = std::max(sz.y, btn_h);
+    const ImVec2 a(16 * s, 16 * s);
+    const ImVec2 b(a.x + pad + sz.x + gap + btn_w + pad,
+                   a.y + pad + content_h + pad + (progress >= 0 ? 6 * s : 0));
     dl->AddRectFilled(a, b, IM_COL32(14, 12, 11, 225), 6 * s);
-    dl->AddRect(a, b, IM_COL32(110, 96, 84, 235), 6 * s, 0, 1.5f * s);
-    text(d, px, a.x + pad, a.y + pad, kOrange, t);
+    dl->AddRect(a, b, has_action ? kRed : IM_COL32(110, 96, 84, 235), 6 * s, 0, 1.5f * s);
+    text(d, px, a.x + pad, a.y + pad + (content_h - sz.y) * 0.5f, has_action ? kWhite : kOrange, t);
+    Rect action_rect{};
+    if (has_action) {
+        const float bx0 = a.x + pad + sz.x + gap;
+        const float by0 = a.y + pad + (content_h - btn_h) * 0.5f;
+        const float bx1 = bx0 + btn_w;
+        const float by1 = by0 + btn_h;
+        action_rect = {bx0, by0, bx1, by1};
+        const bool hovered = action_rect.contains(mx, my);
+        const ImU32 fill = hovered ? kOrange : IM_COL32(180, 96, 12, 230);
+        const ImU32 border = hovered ? kWhite : kOrange;
+        const ImU32 label_col = hovered ? IM_COL32(18, 14, 10, 255) : kWhite;
+        dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx1, by1), fill, 4 * s);
+        dl->AddRect(ImVec2(bx0, by0), ImVec2(bx1, by1), border, 4 * s, 0, 1.5f * s);
+        text(d, px, bx0 + btn_pad_x, by0 + btn_pad_y, label_col, action_label, !hovered);
+    }
     if (progress >= 0) {
         const float x0 = a.x + pad, x1 = b.x - pad, y = b.y - pad * 0.5f - 3 * s;
         dl->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + 3 * s), kOrangeDim, 1.5f * s);
         dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + (x1 - x0) * std::clamp(progress, 0.0f, 1.0f), y + 3 * s), kOrange, 1.5f * s);
     }
+    return action_rect;
 }
 
 }  // namespace frontend_draw

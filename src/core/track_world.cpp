@@ -1,4 +1,5 @@
 #include "core/track_world.h"
+#include "trace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -267,6 +268,7 @@ std::string_view TrackWorld::model_primary_texture(std::uint32_t model) const {
 }
 
 bool TrackWorld::load(const char* path, TrackArena& arena, std::string& err) {
+    EOD_ZONE("eod::core::TrackWorld::load");
     unload();
     if (!file_.open(path, FileKind::Track, err)) return false;
     arena_ = &arena;
@@ -434,6 +436,7 @@ void TrackWorld::unload() {
 }
 
 bool TrackWorld::build_bvh(TrackArena& arena) {
+    EOD_ZONE("eod::core::TrackWorld::build_bvh");
     const std::uint32_t nt = std::uint32_t(collision_tris.size());
     auto idx = arena.alloc<std::uint32_t>(nt);
     auto cent = arena.alloc<Vec3>(nt);
@@ -499,6 +502,7 @@ const XzGrid& TrackWorld::object_grid() const {
     if (!object_grid_dirty_.load(std::memory_order_acquire)) return object_grid_;
     std::lock_guard lk(object_grid_mu_);
     if (!object_grid_dirty_.load(std::memory_order_relaxed)) return object_grid_;
+    EOD_ZONE("eod::core::TrackWorld::object_grid_rebuild");
     // Footprint = XZ AABB united with the pivot position (twin queries match on either).
     std::uint32_t k = 0;
     for (std::uint32_t i = 0; i < std::uint32_t(model_ids.size()); ++i) {
@@ -576,6 +580,7 @@ TrackWorld* TrackCache::find(const char* path) {
 }
 
 TrackWorld* TrackCache::acquire(const char* path, std::string& err) {
+    EOD_ZONE("eod::core::TrackCache::acquire");
     if (TrackWorld* w = find(path)) return w;
     if (std::strlen(path) >= sizeof(Slot::path)) {
         err = "track path too long";

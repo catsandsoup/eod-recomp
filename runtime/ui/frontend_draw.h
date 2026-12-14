@@ -20,6 +20,12 @@ struct Hit {
     int index;
 };
 
+struct Rect {
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool empty() const { return x1 <= x0 || y1 <= y0; }
+    bool contains(float x, float y) const { return !empty() && x >= x0 && x < x1 && y >= y0 && y < y1; }
+};
+
 struct Ctx {
     ImFont *font = nullptr;
     float w = 1280, h = 720;
@@ -31,6 +37,9 @@ struct Ctx {
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits);
 void draw_fps(ImDrawList *dl, const Ctx &c, const char *text);
 // Small top-left status pill (e.g. "Preparing game files... 42%"); progress < 0 hides the bar.
-void draw_status_banner(ImDrawList *dl, const Ctx &c, const char *text, float progress);
+// When action_label is non-empty (e.g. "Retry"), draws a clickable button inside the pill
+// (highlighted on hover at mx, my) and returns its screen rect.
+Rect draw_status_banner(ImDrawList *dl, const Ctx &c, const char *text, float progress,
+                        const char *action_label = nullptr, float mx = -1.0f, float my = -1.0f);
 
 }  // namespace frontend_draw

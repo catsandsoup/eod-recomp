@@ -116,20 +116,15 @@ constexpr uint32_t shadow_direct_qwc(ShadowPass pass) {
 }
 ShadowPass take_shadow_pass(uint32_t dma_tag, uint32_t qwc);
 
-// ---- EE thread, track world (src/native_world.cpp, stage R2) --------------------------------
-// WorldRenderPass 0x358BD0: the pass starts (its identity matrix packet), each world batch REF it
-// writes (the REF qword, the 4SPS part, the matrix packet, ITOP 0x80 / 0x280), the texture
-// record's packet commit (0x35CBB8 result: false = no packet space, nothing is drawn), the end.
-void ee_world_pass(int32_t pass, uint32_t identity_packet);
-void ee_world_leaf(uint32_t ref_qword, uint32_t part, uint32_t matrix_packet, uint32_t itop);
-void ee_world_record(bool committed);
-void ee_world_material(int32_t slot);
-void ee_world_pass_end();
-// A zero-length DMA CNT carrying this VIF NOP places the authored world draw
-// in the same ordered stream as the retail view. Only a tagged reservation draws.
+// ---- EE thread, track world (src/native_world.cpp) ------------------------------------------
+// Zero-length DMA CNT carrying these VIF1 NOPs places custom or cooked world draws
+// in the exact ordered stream as the retail view. Only a tagged reservation draws.
 inline constexpr uint32_t kCustomWorldNop = 0x00454F44;
+inline constexpr uint32_t kCookedWorldNop = 0x00454F45;
 void ee_custom_world(uint32_t dma_tag, std::shared_ptr<const eod::vfs::CustomMap> map);
 void vif_custom_world(uint32_t dma_tag);
+void ee_cooked_world(uint32_t dma_tag, uint32_t pass, uint32_t event_mask);
+void vif_cooked_world(uint32_t dma_tag);
 // WaterDraw 0x325728: begin (before ImmediateBegin 0x35DF10, whose packets are the water's), each
 // vertex ImmediateVertex 0x361708 accepted (colour word, strip flag = draws a triangle, guest
 // address of {xyz, colour, -, st}), end (after ImmediateEnd 0x361BC8; drawn = false when
@@ -274,32 +269,6 @@ struct DrawSurface {
     uint16_t origin_x, origin_y; // 12.4 screen origin
 };
 
-struct WorldTextureBinding {
-    uint32_t colors[16];
-    uint64_t hash;
-    uint64_t index_version;
-    uint16_t bases[7];
-    uint8_t pitches[7];
-    uint8_t levels, function;
-};
-
-constexpr uint32_t kWorldTextureSide = 128;
-constexpr uint32_t kWorldTextureLevels = 7;
-constexpr uint32_t world_texture_index_bytes(uint32_t levels) {
-    uint32_t bytes = 0;
-    for (uint32_t level = 0; level < levels; ++level) {
-        const uint32_t side = kWorldTextureSide >> level;
-        bytes += side * side / 2;
-    }
-    return bytes;
-}
-
-struct WorldTextureIndices {
-    uint64_t version, mip_hashes[kWorldTextureLevels];
-    uint32_t levels;
-    uint8_t data[world_texture_index_bytes(kWorldTextureLevels)];
-};
-
 constexpr uint32_t kQueueTextureWidth = 256;
 constexpr uint32_t kQueueTextureHeight = 128;
 constexpr uint32_t kQueueTextureLevels = 6;
@@ -358,9 +327,12 @@ struct Packet {
     // projected shadow target (stage R5 A3), as 0x363218 left it: width *0x4D8BD8, height *0x4D8BDC
     // (0x35DA30: min(view w, 320), min(view h, 512)) and the main view *0x4D8C00..0x4D8C0C (x, y, w, h)
     int32_t shadow_rt[6];
-    DrawSurface world_surface;  // EE RenderStateCommit inputs, sampled at the world REF
-    WorldTextureLod world_lod;
-    WorldTextureBinding world_texture;
+    DrawSurface world_surface;  // EE RenderStateCommit inputs, sampled at world/cooked emit
+};
+
+struct CookedWorldCmd {
+    Packet packet;
+    uint32_t event_mask;
 };
 
 using Vertex = scene::Vertex;
@@ -392,11 +364,11 @@ struct Mesh {                  // a decoded batch (EE -> GS; the GS owns it)
 };
 
 enum : uint32_t { CMD_OBJ = 0, CMD_OFF = 1, CMD_MESH = 2, CMD_SCENE_CLEAR = 3, CMD_DISPLAY_COPY = 4,
-                  CMD_BOOTSTRAP_QUAD = 5, CMD_WORLD_TEXTURE_LOD = 6, CMD_WORLD_TEXTURE_INDICES = 7,
+                  CMD_BOOTSTRAP_QUAD = 5, CMD_WORLD_TEXTURE_LOD = 6,
                   CMD_WORLD_STRIP_CHECK = 8, CMD_QUEUE_MATERIAL = 9, CMD_QUEUE_STRIP = 10,
                   CMD_DIRECT_FINALIZE = 11, CMD_TEXTURE_UPLOAD = 12, CMD_MATERIAL_STATE = 13, CMD_SHADOW_BLEND = 14, CMD_TEXTURE_FENCE = 15,
                   CMD_TRANSIENT_MESH = 16, CMD_CUSTOM_WORLD = 17, CMD_CUSTOM_WORLD_MESH = 18,
-                  CMD_TEXTURE_UPLOAD_REF = 19, CMD_OBJ_FINALIZE = 20 };
+                  CMD_TEXTURE_UPLOAD_REF = 19, CMD_OBJ_FINALIZE = 20, CMD_COOKED_WORLD = 21 };
 
 // Model space -> GS screen (x, y in GS primitive coordinates, z in GS depth units, w) as
 // a[row][col] for column vectors: the camera packet 0x35B3D0 (viewport x projection, VU1 q5..8),

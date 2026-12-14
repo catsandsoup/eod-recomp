@@ -21,6 +21,7 @@
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
+#include "core/engine.h"
 #include "core/limit_tracker.h"
 #include "core/memory.h"
 #include "detail_fov_policy.h"
@@ -209,6 +210,65 @@ bool split_parity() {
     return on;
 }
 
+uint32_t cooked_event_mask(const eod::core::TrackWorld &world) {
+    // Active event word: 0x08000226 (Career Free Roam) / 0x18000224 (Battle) map to template 0.
+    const uint32_t ev = lwu(0x3CF19C);
+    if (!world.event_templates.empty() && (ev == 0x08000226u || ev == 0x18000224u)) {
+        const uint32_t bit = world.event_templates[0].bit;
+        if (bit < 32u) return 1u << bit;
+    }
+    return 0xFFFFFFFFu;
+}
+
+void emit_cooked_world_pass(uint32_t pass, uint32_t event_mask) {
+    set(4, 1);
+    call(f_0035DEE0, 0x214BE4);
+    const uint32_t tag = reg(2);
+    if (tag) {
+        sq(tag, 0x10000000u, native::kCookedWorldNop);
+        set(4, 1);
+        call(f_0035CBB8, 0x214BE4);
+        if (reg(2)) native::ee_cooked_world(tag, pass, event_mask);
+    }
+}
+
+void run_mlist_display_objects_calc(uint32_t mlist) {
+    if (!mlist) return;
+    sw(kMlist, mlist);
+    // Keep scratchpad visibility bytes non-zero so display objects (Sky, Water, Sun) stay active.
+    std::memset(g_ee.scratchpad, 0x81, 0x1C00);
+    call(f_0034FC68, 0x3584E8);
+    const uint32_t cam = reg(2);
+    sq3(0x4D2EA0, lwu(cam + 0x0C), lwu(cam + 0x10), lwu(cam + 0x14));
+    sq3(0x4D2E90, lwu(cam + 0x00), lwu(cam + 0x04), lwu(cam + 0x08));
+    sq3(0x4D2EB0, lwu(cam + 0x18), lwu(cam + 0x1C), lwu(cam + 0x20));
+    sq3(0x4D2EC0, lwu(cam + 0x24), lwu(cam + 0x28), lwu(cam + 0x2C));
+    for (int32_t k = 0; k < lw(mlist + 0x88);) {
+        const uint32_t obj = lwu(lwu(mlist + 0x90) + (uint32_t)k * 4);
+        const uint32_t fn = lwu(lwu(obj) + 0xC);
+        set(4, (int32_t)obj);
+        set(5, (int32_t)mlist);
+        k++;
+        call_at(fn, 0x358B70);
+        if (k < lw(mlist + 0x88)) IRQ_CHECK();
+    }
+}
+
+void run_mlist_display_objects_pass(uint32_t mlist, int32_t pass) {
+    if (!mlist) return;
+    const uint32_t pr = mlist + 0x40 + (uint32_t)pass * 16;
+    const int32_t first = lw(pr), last = lw(pr + 4);
+    for (int32_t k = first; k < last;) {
+        const uint32_t obj = lwu(lwu(mlist + 0x90) + (uint32_t)k * 4);
+        const uint32_t fn = lwu(lwu(obj) + 0x14);
+        set(4, (int32_t)obj);
+        set(5, (int32_t)mlist);
+        k++;
+        call_at(fn, 0x358F10);
+        IRQ_CHECK();
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 0x214B68 WorldFrameRender
 void world_frame_render() {
@@ -238,7 +298,51 @@ void world_frame_render() {
                          (unsigned long long)calls, (unsigned long long)split_calls);
     }
     const uint32_t graf = lwu(0x3D1C18);
-    set(4, lw(graf + (split ? 8 : 4)));
+    const uint32_t mlist = lwu(graf + (split ? 8 : 4));
+    auto custom_map = eod::vfs::active_map();
+    const bool has_custom = custom_map && !custom_map->indices.empty();
+    const eod::core::TrackWorld *cooked =
+        (!g_config.remaster_engine && !has_custom && native::enabled() && !diff_in_original_side())
+            ? eod::engine::active_track()
+            : nullptr;
+
+    if (cooked) {
+        const uint32_t event_mask = cooked_event_mask(*cooked);
+        run_mlist_display_objects_calc(mlist);
+        emit_cooked_world_pass(0, event_mask);
+        run_mlist_display_objects_pass(mlist, 0);
+        if (!split) {
+            set(4, 8);
+            call(f_0034DFE0, 0x214BF4);
+            set(4, 4);
+            call(f_0034DEC0, 0x214BFC);
+            set_f(12, 0x3F8CCCCD);
+            call(f_0034E4D8, 0x214C10);
+            run_mlist_display_objects_pass(mlist, 1);
+            call(f_0032E638, 0x214C20);
+            call(f_0034E518, 0x214C28);
+            set(4, 8);
+            call(f_0034DEC0, 0x214C30);
+            run_mlist_display_objects_pass(mlist, 2);
+            set(4, 0);
+            call(f_002E7300, 0x214C40);
+        }
+        call(f_0022D7F0, 0x214C48);
+        set(4, (int32_t)sp);
+        call(f_0034C1F0, 0x214C50);
+        emit_cooked_world_pass(1, event_mask);
+        run_mlist_display_objects_pass(mlist, 3);
+        if (!split) {
+            set(4, 0);
+            call(f_0030A580, 0x214C68);
+            call(f_002283D0, 0x214C70);
+            run_mlist_display_objects_pass(mlist, 4);
+        }
+        call(f_00359238, 0x214C80);
+        return;
+    }
+
+    set(4, (int32_t)mlist);
     set_f(12, lwu(0x3D1B28));
     set_f(13, lwu(0x3D1B2C));
     set(6, 0);
@@ -247,7 +351,7 @@ void world_frame_render() {
     call(f_003582B8, 0x214BDC);
     set(4, 0);
     call(f_00358BD0, 0x214BE4);
-    if (auto map = eod::vfs::active_map(); map && !map->indices.empty()) {
+    if (has_custom) {
         set(4, 1);
         call(f_0035DEE0, 0x214BE4);
         const uint32_t tag = reg(2);
@@ -255,7 +359,7 @@ void world_frame_render() {
             sq(tag, 0x10000000u, native::kCustomWorldNop);
             set(4, 1);
             call(f_0035CBB8, 0x214BE4);
-            if (reg(2)) native::ee_custom_world(tag, std::move(map));
+            if (reg(2)) native::ee_custom_world(tag, std::move(custom_map));
         }
     }
     if (!split) {
@@ -459,7 +563,6 @@ void world_render_pass() {
     call(f_0035E018, 0x358CBC);
     sw(kMatrixTable, identity);
     call(f_0034F760, 0x358CCC);
-    native::ee_world_pass(pass, identity);
 
     int32_t i = lw(sp + 0x10);
     if (i < lw(sp + 0x14)) {
@@ -490,10 +593,8 @@ void world_render_pass() {
                     if (!out) {  // no packet space: the rest of this record is not drawn
                         open = false;
                         call(f_0034F888, 0x358EA0);
-                        native::ee_world_record(false);
                         break;
                     }
-                    native::ee_world_material(static_cast<int32_t>(slot));
                 }
                 const uint32_t matrix = lwu(kMatrixTable + lhu(sp + 0x34) * 4);
                 if (lwu(sp + 0x60) != matrix) {
@@ -507,7 +608,6 @@ void world_render_pass() {
                 qwords++;
                 sq_v0(out, (uint64_t)(lhu(sp + 0x36) | 0x30000000u) | (uint64_t)((part + 0x38) & 0x7FFFFFFFu) << 32,
                    sx(itop | 0x04000000u) | 0x0500000000000000ull);
-                native::ee_world_leaf(out, part, matrix, itop);
                 set(4, (int32_t)slot);
                 set_f(12, lwu(kModelDepth + index * 4));
                 set_f(13, lwu(part + 0x20));
@@ -518,7 +618,6 @@ void world_render_pass() {
             if (open) {
                 set(4, (int32_t)qwords);
                 call(f_0035CBB8, 0x358EB0);
-                native::ee_world_record(reg(2) != 0);
                 call(f_0034F888, 0x358EB8);
             }
             i = lw(sp + 0x70);
@@ -537,7 +636,6 @@ void world_render_pass() {
         call_at(fn, 0x358F10);
         IRQ_CHECK();
     }
-    native::ee_world_pass_end();
     set(2, 0);
 }
 

@@ -3,6 +3,7 @@
 // free-roam drive (0x2D58E8), as if the player had just driven into the Eve. Once per run; when
 // the Eve ends the game carries on with the normal free roam. Off unless the variable is set.
 #include "core/cpu.h"
+#include "core/engine.h"
 #include "core/memory.h"
 #include "funcs.h"
 #include "session_start.h"
@@ -13,6 +14,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 extern "C" {
 void f_002D58E8_orig(void);
@@ -37,6 +39,22 @@ extern "C" void f_002D58E8(void) {
         const uint32_t eve = static_cast<uint32_t>(target_eve);
         ee_w32(0x004AAFC8, eve);  // chosen Eve (read by 0x2E2F28)
         ee_w32(0x004AAFCC, 1);    // its "chosen" flag (set by 0x2E2F38)
+        constexpr uint32_t kEveCount = 0x003C4CF4u, kEves = 0x003C4D08u, kEveStride = 0x84u;
+        if (eve < ee_r32(kEveCount)) {
+            auto read_str = [](uint32_t addr, size_t max_len) {
+                std::string s;
+                while (addr && addr < EE_RAM_SIZE && s.size() < max_len) {
+                    const char c = static_cast<char>(ee_r8(addr++));
+                    if (!c) break;
+                    s.push_back(c);
+                }
+                return s;
+            };
+            const uint32_t rec = kEves + eve * kEveStride;
+            std::string track = read_str(rec + 8u, 32u);
+            if (track.empty()) track = read_str(rec + 0x28u, 40u);
+            if (!track.empty()) eod::engine::request_track(track);
+        }
         std::fprintf(stderr, "[CAREER_EVE] entering Eve %u\n", eve);
         const EEState saved = g_ee;
         g_ee.r[4].ud[0] = eve;

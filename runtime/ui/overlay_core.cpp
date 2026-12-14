@@ -77,6 +77,7 @@ std::string g_paste;
 float g_mx = -1, g_my = -1, g_wheel;
 bool g_mouse_moved, g_click, g_mouse_down, g_dragging_slider;
 frontend_draw::Hit g_slider_track{};
+frontend_draw::Rect g_status_retry_rect{};
 bool g_shift;
 
 // error screen
@@ -603,6 +604,13 @@ void overlay_mouse_move(float x, float y) {
 void overlay_mouse_button(bool down) {
     g_mouse_down = down;
     if (!down && g_dragging_slider) g_mouse_moved = true;
+    if (down && g_status_retry_rect.contains(g_mx, g_my)) {
+        if (eod::engine::retry_cook()) {
+            g_status_retry_rect = {};
+            play(frontend::Sound::Select);
+        }
+        return;
+    }
     if (down && g_open) {
         g_click = true;
         g_glyphs = frontend::Glyphs::Keyboard;
@@ -736,7 +744,7 @@ void overlay_frame() {
             if (g_pads[p].update(s).toggle) toggled = true;
         }
         if (toggled || g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
-        if (!g_open && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
+        if (!g_open && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
     }
     ensure_context();
     refresh_host();
@@ -782,6 +790,7 @@ void overlay_frame() {
     const eod::engine::Status engine_state = eod::engine::status();
     const std::vector<std::string> speakers = netplay::session().speakers();
     if (!g_open && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+        g_status_retry_rect = {};
         if (g_published_any) {
             g_published_any = false;
             std::lock_guard<std::mutex> lk(g_pub_mtx);
@@ -1153,9 +1162,15 @@ void overlay_frame() {
             y += bh + 6.f;
         }
     }
-    if (!engine_status.empty())
-        frontend_draw::draw_status_banner(dl, c, engine_status.c_str(),
-                                          engine_state.state == eod::engine::CookState::Cooking ? engine_state.progress : -1.0f);
+    if (!engine_status.empty()) {
+        const bool can_retry = engine_state.state == eod::engine::CookState::Failed;
+        g_status_retry_rect = frontend_draw::draw_status_banner(
+            dl, c, engine_status.c_str(),
+            engine_state.state == eod::engine::CookState::Cooking ? engine_state.progress : -1.0f,
+            can_retry ? "Retry" : nullptr, g_mx, g_my);
+    } else {
+        g_status_retry_rect = {};
+    }
     if (g_config.show_fps) {
         char t[32];
         fps_text(t, sizeof t);

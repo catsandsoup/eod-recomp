@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "core/track_world.h"
+#include "trace.h"
 
 namespace eod::core {
 
@@ -39,6 +40,7 @@ std::size_t XzGrid::candidate_bound(float x0, float z0, float x1, float z1) cons
 }
 
 bool build_xz_grid(XzGrid& g, std::span<const XzRect> rects, std::span<const GridItem> payload, float cell_size, Arena& arena) {
+    EOD_ZONE("eod::core::build_xz_grid");
     g.cell_size = cell_size > 0.f ? cell_size : 16.f;
     float x0 = FLT_MAX, z0 = FLT_MAX, x1 = -FLT_MAX, z1 = -FLT_MAX;
     for (const XzRect& r : rects) {
@@ -286,6 +288,7 @@ bool is_facing_subtype(std::uint32_t st) { return st == 1 || st == 2 || st == 5;
 
 // ------------------------------------------------------------------ object queries
 std::span<std::uint32_t> query_objects_aabb(const TrackWorld& w, const Aabb& box, Arena& out) {
+    EOD_ZONE("eod::core::query_objects_aabb");
     const XzGrid& g = w.object_grid();
     const std::size_t bound = std::min<std::size_t>(g.candidate_bound(box.min[0], box.min[2], box.max[0], box.max[2]), w.object_count());
     if (bound == 0) return {};
@@ -305,6 +308,7 @@ std::span<std::uint32_t> query_objects_point(const TrackWorld& w, Vec3 p, Arena&
 }
 
 std::span<std::uint32_t> query_objects_ray(const TrackWorld& w, Vec3 o, Vec3 d, float tmax, Arena& out) {
+    EOD_ZONE("eod::core::query_objects_ray");
     const XzGrid& g = w.object_grid();
     const std::size_t n = w.object_count();
     if (n == 0) return {};
@@ -327,6 +331,7 @@ std::span<std::uint32_t> query_objects_ray(const TrackWorld& w, Vec3 o, Vec3 d, 
 }
 
 bool pick_object(const TrackWorld& w, Vec3 o, Vec3 d, float tmax, std::uint32_t event_bits, RayHit& hit) {
+    EOD_ZONE("eod::core::pick_object");
     const XzGrid& g = w.object_grid();
     hit = RayHit{};
     hit.t = tmax;
@@ -391,16 +396,19 @@ std::span<std::uint32_t> query_static(const TrackWorld& w, GridItemKind kind, st
 }  // namespace
 
 std::span<std::uint32_t> query_collision_tris(const TrackWorld& w, const Aabb& box, Arena& out) {
+    EOD_ZONE("eod::core::query_collision_tris");
     return query_static(w, GridItemKind::CollisionTri, w.collision_tris.size(), box, out,
                         [&](std::uint32_t i) { return overlap3(tri_box(w.collision_tris[i]), box); });
 }
 
 std::span<std::uint32_t> query_barriers(const TrackWorld& w, const Aabb& box, Arena& out) {
+    EOD_ZONE("eod::core::query_barriers");
     return query_static(w, GridItemKind::Barrier, w.barriers.size(), box, out,
                         [&](std::uint32_t i) { return overlap3(barrier_box(w.barriers[i]), box); });
 }
 
 bool raycast_collision(const TrackWorld& w, Vec3 o, Vec3 d, float tmax, RayHit& hit) {
+    EOD_ZONE("eod::core::raycast_collision");
     hit = RayHit{};
     hit.t = tmax;
     const auto nodes = w.bvh_nodes;
@@ -450,6 +458,7 @@ std::optional<float> ground_height(const TrackWorld& w, float x, float z, float 
 //   Model::subtype in {1,2,5}; obj.source == "Retail" -> every cooked object; obj.deleted ->
 //   EDIT_DELETED; SOBL box footprint -> XZ bounds of Barrier a/b; above_ground -> Barrier::height.
 std::span<std::uint32_t> find_similar_objects(const TrackWorld& w, std::uint32_t seed, std::uint32_t event_bits, Arena& out) {
+    EOD_ZONE("eod::core::find_similar_objects");
     const std::uint32_t n = w.object_count();
     if (seed >= n || (w.edit_flags[seed] & EDIT_DELETED)) return {};
     const std::uint32_t seed_model = w.model_ids[seed];
@@ -478,6 +487,7 @@ std::span<std::uint32_t> find_similar_objects(const TrackWorld& w, std::uint32_t
 }
 
 TwinsAndBarriers find_overlapping_lod_twins_and_barriers(const TrackWorld& w, std::span<const std::uint32_t> targets, Arena& out) {
+    EOD_ZONE("eod::core::find_overlapping_lod_twins_and_barriers");
     TwinsAndBarriers r;
     const std::uint32_t n = w.object_count();
     if (n == 0 || targets.empty()) return r;
@@ -574,6 +584,7 @@ TwinsAndBarriers find_overlapping_lod_twins_and_barriers(const TrackWorld& w, st
 }
 
 StaticOverlap static_overlap_counts(const TrackWorld& w, std::uint32_t obj, bool use_initial, Arena& out) {
+    EOD_ZONE("eod::core::static_overlap_counts");
     StaticOverlap r;
     if (obj >= w.object_count() || w.model_ids[obj] >= w.models.size()) return r;
     double lo[3], hi[3];

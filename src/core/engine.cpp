@@ -10,6 +10,7 @@
 
 #include "cooker/cooker.h"
 #include "platform/file_io.h"
+#include "trace.h"
 
 namespace eod::engine {
 
@@ -51,6 +52,7 @@ const fs::path kEmptyPath;
 
 // Takes the latest pending request (older ones are superseded) and makes it the active world.
 void acquire_pending(Engine& e) {
+    EOD_ZONE("eod::engine::acquire_track");
     fs::path path;
     {
         std::lock_guard lock(e.pending_mu);
@@ -73,6 +75,7 @@ void acquire_pending(Engine& e) {
 }
 
 void run_cook(Engine& e) {
+    EOD_ZONE("eod::engine::run_cook");
     const std::uint64_t t0 = platform::monotonic_ns();
     e.state.store(CookState::Checking, std::memory_order_release);
     assets::Manifest man{};
@@ -120,6 +123,25 @@ std::string lower(std::string_view s) {
     return out;
 }
 
+fs::path expected_track_path(const Engine& e, std::string_view track) {
+    std::string t = lower(track);
+    while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
+    t.erase(0, std::min(t.size(), t.find_first_not_of(" \t")));
+    if (const auto slash = t.find_last_of("/\\"); slash != std::string::npos) t.erase(0, slash + 1);
+    for (std::string_view ext : {".eodtrack", ".trk"})
+        if (t.size() > ext.size() && t.compare(t.size() - ext.size(), ext.size(), ext) == 0) t.resize(t.size() - ext.size());
+    // Player-facing names whose disc file stem differs (8.3 names on the retail disc).
+    static constexpr struct { std::string_view name, stem; } kAliases[] = {
+        {"woodly", "afton"},      {"springfield", "spring_1"}, {"emptytrack", "emptyt_1"}, {"homeba_1", "homebase"},
+        {"dennis_1", "dennison"}, {"hastin_1", "hastings"},    {"mankat_1", "mankato"},    {"bemidj_1", "bemidji"},
+    };
+    for (const auto& a : kAliases)
+        if (t == a.name) t = a.stem;
+    if (t.empty()) return {};
+    for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
+    return e.cooked / "tracks" / (t + ".eodtrack");
+}
+
 }  // namespace
 
 void boot(const BootOptions& opt) {
@@ -161,57 +183,55 @@ std::string status_line() {
     }
 }
 
+bool retry_cook() {
+    if (!g) return false;
+    {
+        std::lock_guard lock(g->pending_mu);
+        const CookState st = g->state.load(std::memory_order_acquire);
+        if (st != CookState::Failed && st != CookState::Cancelled) return false;
+        g->cancel.store(false, std::memory_order_release);
+        g->progress.store(0, std::memory_order_relaxed);
+        g->state.store(CookState::Checking, std::memory_order_release);
+    }
+    core::log_info("[engine] retrying game file preparation");
+    Engine* e = g.get();
+    g->jobs.submit([e] { run_cook(*e); }, &g->group);
+    return true;
+}
+
 fs::path cooked_track_path(std::string_view track) {
     if (!g) return {};
-    std::string t = lower(track);
-    while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
-    t.erase(0, std::min(t.size(), t.find_first_not_of(" \t")));
-    if (const auto slash = t.find_last_of("/\\"); slash != std::string::npos) t.erase(0, slash + 1);
-    for (std::string_view ext : {".eodtrack", ".trk"})
-        if (t.size() > ext.size() && t.compare(t.size() - ext.size(), ext.size(), ext) == 0) t.resize(t.size() - ext.size());
-    // Player-facing names whose disc file stem differs (8.3 names on the retail disc).
-    static constexpr struct { std::string_view name, stem; } kAliases[] = {
-        {"woodly", "afton"},      {"springfield", "spring_1"}, {"emptytrack", "emptyt_1"}, {"homeba_1", "homebase"},
-        {"dennis_1", "dennison"}, {"hastin_1", "hastings"},    {"mankat_1", "mankato"},    {"bemidj_1", "bemidji"},
-    };
-    for (const auto& a : kAliases)
-        if (t == a.name) t = a.stem;
-    if (t.empty()) return {};
-    for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-    fs::path p = g->cooked / "tracks" / (t + ".eodtrack");
+    fs::path p = expected_track_path(*g, track);
+    if (p.empty()) return {};
     std::error_code ec;
     return fs::is_regular_file(p, ec) ? p : fs::path{};
 }
 
 void request_track(std::string_view track) {
     if (!g || track.empty()) return;
-    const CookState st = g->state.load(std::memory_order_acquire);
-    if (st == CookState::Failed || st == CookState::Cancelled) {
-        core::log_error("[engine] cooked assets unavailable; '%.*s' not loaded", int(track.size()), track.data());
-        return;
-    }
-    // Mid-cook the file may not exist yet: keep the expected path; acquire validates it.
-    fs::path path = cooked_track_path(track);
-    if (path.empty() && st == CookState::Ready) {
-        core::log_error("[engine] no cooked track for '%.*s'", int(track.size()), track.data());
-        return;
-    }
-    if (path.empty()) {
-        std::string stem = lower(track);
-        for (char& c : stem) c = char(std::toupper(static_cast<unsigned char>(c)));
-        path = g->cooked / "tracks" / (stem + ".eodtrack");
-    }
-    bool ready;
+    fs::path path = expected_track_path(*g, track);
+    if (path.empty()) return;
+    CookState st;
     {
         std::lock_guard lock(g->pending_mu);
+        st = g->state.load(std::memory_order_acquire);
+        if (st == CookState::Ready) {
+            std::error_code ec;
+            if (!fs::is_regular_file(path, ec)) {
+                core::log_error("[engine] no cooked track for '%.*s'", int(track.size()), track.data());
+                return;
+            }
+        }
         g->pending_path = std::move(path);
-        ready = g->state.load(std::memory_order_acquire) == CookState::Ready;
     }
-    core::log_info("[engine] track '%.*s' requested%s", int(track.size()), track.data(),
-                   ready ? "" : " (waiting for the cook)");
-    if (ready) {
+    if (st == CookState::Ready) {
+        core::log_info("[engine] track '%.*s' requested", int(track.size()), track.data());
         Engine* e = g.get();
         g->jobs.submit([e] { acquire_pending(*e); }, &g->group);
+    } else if (st == CookState::Failed || st == CookState::Cancelled) {
+        core::log_error("[engine] cooked assets unavailable; '%.*s' queued for retry", int(track.size()), track.data());
+    } else {
+        core::log_info("[engine] track '%.*s' requested (waiting for the cook)", int(track.size()), track.data());
     }
 }
 

@@ -43,6 +43,8 @@ void shutdown();
 Status status();
 // Plain-English one-line status for the UI ("Preparing game files... 42%"), or "" when idle/ready.
 std::string status_line();
+// Retries a failed or cancelled cook on the foreground job queue; returns true if queued.
+bool retry_cook();
 
 // Queues an acquire of the cooked world for a track the player picked ("Anoka", "Woodly",
 // "ANOKA.TRK", ...). Unknown names are logged and ignored.

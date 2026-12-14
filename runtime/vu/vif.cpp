@@ -513,7 +513,10 @@ size_t run(Vif &v, const uint32_t *w, size_t n) {
         v.code = c;
         switch (cmd) {
         case 0x00: // NOP
-            if (c == native::kCustomWorldNop && v.n == 1) native::vif_custom_world(g_vif1_dma_tag);
+            if (v.n == 1) {
+                if (c == native::kCustomWorldNop) native::vif_custom_world(g_vif1_dma_tag);
+                else if (c == native::kCookedWorldNop) native::vif_cooked_world(g_vif1_dma_tag);
+            }
             break;
         case 0x01: v.cycle = imm; break;  // STCYCL
         case 0x02:  // OFFSET
