@@ -1,5 +1,3 @@
-diff --git a/plume_render_interface_types.h b/plume_render_interface_types.h
-index ad63e0e..2534eba 100644
 --- a/plume_render_interface_types.h
 +++ b/plume_render_interface_types.h
 @@ -20,7 +20,7 @@

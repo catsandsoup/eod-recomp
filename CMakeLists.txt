@@ -225,6 +225,8 @@ if(EOD_VULKAN AND (WIN32 OR APPLE))
     # The Plume Vulkan translation unit supplies the one volk implementation.
     if(EOD_PLUME)
       # GitHub tarballs omit submodules: VMA is fetched at the revision plume pins.
+      # Patches must be plain unified diffs (no 'diff --git'/'index' lines): build/ sits inside this
+      # repo, and git apply silently skips git-format hunks for paths outside the repo-relative cwd.
       FetchContent_Declare(eod_plume
         URL https://codeload.github.com/renderbag/plume/tar.gz/b619e50125fca1631dddbf8b5d8e8eee8734bcec
         URL_HASH SHA256=f8367cab0cb2ccdb3804410a501eec3e6df4c3ccd2a86b5b92426e3c27545b45
