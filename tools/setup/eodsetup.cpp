@@ -22,6 +22,7 @@
 #include "../../runtime/app/windows_disc.h"
 #include "../../runtime/app/windows_settings.h"
 #include "../../runtime/core/eodsave.h"
+#include "../../runtime/core/host_file.h"
 #include "../../runtime/core/ps2mc.h"
 
 namespace {
@@ -85,7 +86,7 @@ std::string text_of(HWND parent, int id) {
         const HWND edit = GetDlgItem(parent, id);
         std::wstring text(GetWindowTextLengthW(edit) + 1, L'\0');
         text.resize(GetWindowTextW(edit, text.data(), static_cast<int>(text.size())));
-        return fs::path(text).u8string();
+        return host_path_utf8(fs::path(text));
     }
     char buf[1024] = {};
     GetDlgItemTextA(parent, id, buf, sizeof buf);
@@ -791,7 +792,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show) {
     wchar_t path[32768];
     const DWORD length = GetModuleFileNameW(nullptr, path, 32768);
     if (!length || length == 32768) return 1;
-    g_dir = fs::path(path).parent_path().u8string();
+    g_dir = host_path_utf8(fs::path(path).parent_path());
     g_settings_path = windows_settings_path(g_dir);
     config_load(g_settings_path, g_cfg);
     g_saved_data = g_cfg.data_dir;

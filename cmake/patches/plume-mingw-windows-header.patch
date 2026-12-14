@@ -1,0 +1,13 @@
+diff --git a/plume_render_interface_types.h b/plume_render_interface_types.h
+index ad63e0e..2534eba 100644
+--- a/plume_render_interface_types.h
++++ b/plume_render_interface_types.h
+@@ -20,7 +20,7 @@
+ #endif
+ 
+ #if defined(_WIN32)
+-#include <Windows.h>
++#include <windows.h>
+ #elif defined(__ANDROID__)
+ #include "android/native_window.h"
+ #elif defined(__linux__) && !defined(PLUME_SDL_VULKAN_ENABLED)

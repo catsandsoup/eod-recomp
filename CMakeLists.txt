@@ -229,6 +229,7 @@ if(EOD_VULKAN AND (WIN32 OR APPLE))
         URL https://codeload.github.com/renderbag/plume/tar.gz/b619e50125fca1631dddbf8b5d8e8eee8734bcec
         URL_HASH SHA256=f8367cab0cb2ccdb3804410a501eec3e6df4c3ccd2a86b5b92426e3c27545b45
         PATCH_COMMAND git apply --whitespace=nowarn ${CMAKE_SOURCE_DIR}/cmake/patches/plume-create-options.patch
+                      ${CMAKE_SOURCE_DIR}/cmake/patches/plume-mingw-windows-header.patch
         SOURCE_SUBDIR none
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
       FetchContent_Declare(eod_vma

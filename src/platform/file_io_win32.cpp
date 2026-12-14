@@ -43,7 +43,12 @@ bool set_current_thread_qos(Priority p) {
 }
 
 void set_current_thread_name(const char* name) {
-    SetThreadDescription(GetCurrentThread(), widen(name));
+    // SetThreadDescription is Windows 10 1607+ (and absent from MinGW's Win7-targeted
+    // headers); a static import would stop eod.exe from loading on Windows 7/8.
+    using SetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PCWSTR);
+    static const auto fn = reinterpret_cast<SetThreadDescriptionFn>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription")));
+    if (fn) fn(GetCurrentThread(), widen(name));
 }
 
 std::uint64_t monotonic_ns() {

@@ -1,4 +1,4 @@
-# Builds the Windows (64/32-bit) and Linux binaries and publishes them as a
+# Builds the Windows x64 eod.exe and the macOS .app and publishes them as a
 # GitHub release.
 #
 # The C translation in gen/ is generated from the game's executable, which is
@@ -48,14 +48,6 @@ jobs:
             toolchain: cmake/mingw-x86_64.cmake
             strip: x86_64-w64-mingw32-strip
             archive: eod-win64.zip
-          - target: win32
-            toolchain: cmake/mingw-i686.cmake
-            strip: i686-w64-mingw32-strip
-            archive: eod-win32.zip
-          - target: linux-x86_64
-            toolchain: ""
-            strip: strip
-            archive: eod-linux-x86_64.tar.gz
     steps:
       - uses: actions/checkout@v4
 
@@ -67,9 +59,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build
-          if [ "${{ matrix.target }}" != linux-x86_64 ]; then
-            sudo apt-get install -y --no-install-recommends mingw-w64
-          fi
+          sudo apt-get install -y --no-install-recommends mingw-w64
           python -m pip install rabbitizer==1.16.2
 
       - name: Fetch SLUS_209.10
@@ -124,13 +114,8 @@ jobs:
           mkdir -p pkg out
           cp dist/README.txt pkg/
           cp -R dist/licenses pkg/
-          if [ "${{ matrix.target }}" = linux-x86_64 ]; then
-            ${{ matrix.strip }} -o pkg/eod build/eod
-            tar czf out/${{ matrix.archive }} -C pkg eod README.txt licenses
-          else
-            ${{ matrix.strip }} -o pkg/eod.exe build/eod.exe
-            (cd pkg && zip -9 -q ../out/${{ matrix.archive }} eod.exe README.txt licenses/*)
-          fi
+          ${{ matrix.strip }} -o pkg/eod.exe build/eod.exe
+          (cd pkg && zip -9 -q ../out/${{ matrix.archive }} eod.exe README.txt licenses/*)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -226,8 +211,8 @@ jobs:
             tag="build-$GITHUB_RUN_NUMBER"
           fi
           cd out
-          sha256sum eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64-app.zip eod-macos-arm64.dmg > SHA256SUMS
-          files="eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64-app.zip eod-macos-arm64.dmg SHA256SUMS"
+          sha256sum eod-win64.zip eod-macos-arm64-app.zip eod-macos-arm64.dmg > SHA256SUMS
+          files="eod-win64.zip eod-macos-arm64-app.zip eod-macos-arm64.dmg SHA256SUMS"
           case "$tag" in
             v1.1.1|v1.1.1-*)
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
@@ -256,10 +241,8 @@ jobs:
           The game is **not** included: you need your own copy of the NTSC-U disc (SLUS_209.10, v1.00). Choose your game ISO when the Windows app asks. See README.txt inside the archive.
 
           * \`eod-win64.zip\`: Windows 7 or later, 64-bit (recommended)
-          * \`eod-win32.zip\`: Windows 7 or later, 32-bit
           * \`eod-macos-arm64-app.zip\`: macOS on Apple silicon, the .app (unzip and double-click)
           * \`eod-macos-arm64.dmg\`: the same .app as a disk image
-          * \`eod-linux-x86_64.tar.gz\`: headless Linux test build
           EOF
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
                 --title "$tag" --notes-file notes.md --prerelease
