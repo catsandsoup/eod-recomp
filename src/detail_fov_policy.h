@@ -268,4 +268,32 @@ inline float compute_sky_cone_rad(float view_fov_rad, int fov_deg, float aspect_
     return float(std::min(wide_fov * 0.625, kPi));
 }
 
+// Returns true for 2D HUD / minimap / UI / special projections so live 3D FOV scaling
+// never shifts or shrinks 2D HUD elements or the minimap on any aspect ratio.
+inline bool is_2d_hud_or_special_projection(uint32_t special_proj, uint32_t fov_bits,
+                                            float near_z, float far_z,
+                                            const float cam_rot[9], const float cam_pos[3]) {
+    if (special_proj != 0) return true;
+    // Constant 2D HUD / minimap / UI / special FOV bit patterns:
+    // 0x3FB84E8A (82.5 deg 2D HUD/UI), 0x3FB844D1 (82.48 deg HUD/minimap),
+    // 0x3FC90FDC (90 deg pi/2 special), 0x3FF5BE0D (110 deg 256x256 envmap).
+    if (fov_bits == 0x3FB84E8Au || fov_bits == 0x3FB844D1u ||
+        fov_bits == 0x3FC90FDCu || fov_bits == 0x3FF5BE0Du) {
+        return true;
+    }
+    // 3P/4P split-screen 2D HUD + minimap projection
+    if (fov_bits == 0x3F53858Au && near_z == 1.0f && far_z == 1000.0f) {
+        return true;
+    }
+    // 2D screen-plane camera (identity rotation, pos = (0, 0, -365))
+    if (cam_rot && cam_pos &&
+        cam_pos[0] == 0.0f && cam_pos[1] == 0.0f && cam_pos[2] == -365.0f &&
+        cam_rot[0] == 1.0f && cam_rot[1] == 0.0f && cam_rot[2] == 0.0f &&
+        cam_rot[3] == 0.0f && cam_rot[4] == 1.0f && cam_rot[5] == 0.0f &&
+        cam_rot[6] == 0.0f && cam_rot[7] == 0.0f && cam_rot[8] == 1.0f) {
+        return true;
+    }
+    return false;
+}
+
 }  // namespace eod_fov

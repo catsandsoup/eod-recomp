@@ -211,13 +211,26 @@ bool split_parity() {
 }
 
 uint32_t cooked_event_mask(const eod::core::TrackWorld &world) {
-    // Active event word: 0x08000226 (Career Free Roam) / 0x18000224 (Battle) map to template 0.
-    const uint32_t ev = lwu(0x3CF19C);
-    if (!world.event_templates.empty() && (ev == 0x08000226u || ev == 0x18000224u)) {
-        const uint32_t bit = world.event_templates[0].bit;
-        if (bit < 32u) return 1u << bit;
+    if (world.event_templates.empty()) return 0u;
+    auto lower_sv = [](std::string_view s) {
+        std::string out;
+        out.reserve(s.size());
+        for (unsigned char c : s) out.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
+        return out;
+    };
+    const std::string active = lower_sv(eod::engine::active_event());
+    if (!active.empty()) {
+        for (const auto &tpl : world.event_templates) {
+            const std::string tn = lower_sv(world.str(tpl.name));
+            if (!tn.empty() && (tn == active || tn.find(active) != std::string::npos || active.find(tn) != std::string::npos)) {
+                if (tpl.bit < 32u) return 1u << tpl.bit;
+            }
+        }
     }
-    return 0xFFFFFFFFu;
+    // Never return 0xFFFFFFFFu (which would enable every track combo simultaneously).
+    // Default to template 0 (Battle / base layout) when no specific template matched.
+    const uint32_t bit = world.event_templates[0].bit;
+    return bit < 32u ? (1u << bit) : 0u;
 }
 
 void emit_cooked_world_pass(uint32_t pass, uint32_t event_mask) {
@@ -236,7 +249,7 @@ void run_mlist_display_objects_calc(uint32_t mlist) {
     if (!mlist) return;
     sw(kMlist, mlist);
     // Keep scratchpad visibility bytes non-zero so display objects (Sky, Water, Sun) stay active.
-    std::memset(g_ee.scratchpad, 0x81, 0x1C00);
+    for (uint32_t i = 0; i < 0x1C00; i += 4) sw(kScratch + i, 0x81818181u);
     call(f_0034FC68, 0x3584E8);
     const uint32_t cam = reg(2);
     sq3(0x4D2EA0, lwu(cam + 0x0C), lwu(cam + 0x10), lwu(cam + 0x14));
@@ -309,8 +322,8 @@ void world_frame_render() {
     if (cooked) {
         const uint32_t event_mask = cooked_event_mask(*cooked);
         run_mlist_display_objects_calc(mlist);
-        emit_cooked_world_pass(0, event_mask);
         run_mlist_display_objects_pass(mlist, 0);
+        emit_cooked_world_pass(0, event_mask);
         if (!split) {
             set(4, 8);
             call(f_0034DFE0, 0x214BF4);

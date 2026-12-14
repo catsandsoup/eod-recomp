@@ -14,7 +14,7 @@
 
 namespace eod::assets {
 
-inline constexpr uint32_t kAssetSchemaVersion = 1;  // EOD_ASSET_SCHEMA_VERSION
+inline constexpr uint32_t kAssetSchemaVersion = 6;  // EOD_ASSET_SCHEMA_VERSION (v6: dirt/grass overlay blend tokens)
 inline constexpr uint32_t kSectionAlign = 128;      // arm64 cache-line pair; x86 64 divides it
 inline constexpr char kFileMagic[8] = {'E', 'O', 'D', 'C', 'O', 'O', 'K', '\0'};
 inline constexpr char kManifestMagic[8] = {'E', 'O', 'D', 'M', 'A', 'N', 'I', '\0'};

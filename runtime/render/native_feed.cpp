@@ -1406,7 +1406,7 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
         return;
     }
     if (!batch) return;  // any other packet there replaces a record's tag
-    auto &tag = g_tags.insert(addr, Tagged{end, g_current, false, false, {}, g_current_dent});
+    auto &tag = g_tags.insert(addr, Tagged{end, g_current, false, g_current_dent});
     tag.geometry = g_current_geometry;
     if (tag.dent && tag.dent->size() >= 4)
         tag.queue_material = queue_material(tag.packet, *tag.dent);

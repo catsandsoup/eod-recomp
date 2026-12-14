@@ -6,15 +6,70 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 from r7_audit import FIELDS, SUMMARY
-from tex import read_png
+
+
+def read_png(path: str | Path) -> tuple[int, int, bytes]:
+    data = Path(path).read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{path} is not a valid PNG")
+    pos, width, height, depth, ctype, idat = 8, 0, 0, 0, 0, bytearray()
+    while pos + 8 <= len(data):
+        length, tag = struct.unpack(">I4s", data[pos : pos + 8])
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if tag == b"IHDR":
+            width, height, depth, ctype, comp, filt, interlace = struct.unpack(">IIBBBBB", chunk[:13])
+            if depth != 8 or ctype not in (2, 6) or comp or filt or interlace:
+                raise ValueError(f"unsupported PNG format: depth={depth} ctype={ctype} interlace={interlace}")
+        elif tag == b"IDAT":
+            idat.extend(chunk)
+        elif tag == b"IEND":
+            break
+    if not width or not height:
+        raise ValueError("PNG missing IHDR")
+    bpp = 4 if ctype == 6 else 3
+    stride = width * bpp
+    raw = zlib.decompress(bytes(idat))
+    if len(raw) != height * (stride + 1):
+        raise ValueError("invalid PNG scanline length")
+    rgba, prev = bytearray(width * height * 4), bytearray(stride)
+    for y in range(height):
+        ft = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1 : (y + 1) * (stride + 1)])
+        if ft == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ft == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ft == 3:
+            for i in range(stride):
+                row[i] = (row[i] + (((row[i - bpp] if i >= bpp else 0) + prev[i]) >> 1)) & 0xFF
+        elif ft == 4:
+            for i in range(stride):
+                a, b, c = (row[i - bpp] if i >= bpp else 0), prev[i], (prev[i - bpp] if i >= bpp else 0)
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 0xFF
+        elif ft != 0:
+            raise ValueError(f"unsupported PNG filter {ft}")
+        if bpp == 4:
+            rgba[y * width * 4 : (y + 1) * width * 4] = row
+        else:
+            dst = y * width * 4
+            for x in range(width):
+                rgba[dst + x * 4 : dst + x * 4 + 4] = (row[x * 3], row[x * 3 + 1], row[x * 3 + 2], 255)
+        prev = row
+    return width, height, bytes(rgba)
 
 DEFAULT_SCENES = (
     "menu",

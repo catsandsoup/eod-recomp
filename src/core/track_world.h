@@ -17,6 +17,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "assets/cooked_format.h"
 #include "core/arena.h"
@@ -79,6 +80,19 @@ private:
 
 enum EditFlags : std::uint8_t { EDIT_DELETED = 1u << 0, EDIT_HIDDEN = 1u << 1, EDIT_TRANSFORMED = 1u << 2 };
 
+// Immutable snapshot of TrackWorld's mutable hot SoA arrays for instant in-process PIE restore
+// and background autosave serialization.
+struct HotSnapshot {
+    std::vector<Mat4> world_matrices;
+    std::vector<Vec3> positions;
+    std::vector<Vec3> rot_hpr;
+    std::vector<Vec3> scales;
+    std::vector<assets::Aabb> world_aabbs;
+    std::vector<std::uint32_t> visibility_event_masks;
+    std::vector<std::uint8_t> edit_flags;
+    bool valid() const { return !positions.empty(); }
+};
+
 class TrackWorld {
 public:
     TrackWorld() = default;
@@ -132,6 +146,10 @@ public:
     void set_transform(std::uint32_t obj, Vec3 pos, Vec3 hpr_deg, Vec3 scale);
     void set_world_matrix(std::uint32_t obj, const Mat4& m);
     void set_deleted(std::uint32_t obj, bool deleted);
+    void set_hidden(std::uint32_t obj, bool hidden);
+    void set_visibility_mask(std::uint32_t obj, std::uint32_t mask);
+    HotSnapshot snapshot_hot() const;
+    bool restore_hot(const HotSnapshot& snap);
     std::uint64_t edit_epoch() const { return edit_epoch_.load(std::memory_order_acquire); }
 
     // ---- spatial (see spatial.h)

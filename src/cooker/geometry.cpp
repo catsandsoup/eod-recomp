@@ -164,12 +164,20 @@ void decode_part_stream(const uint8_t *buf, size_t start, size_t end, DecodedPar
             sv.v.pos[2] = (std::isfinite(pz) ? pz : 0.0f) + offset[2];
 
             if (q_nrm < kSlots && (raw_valid[q_nrm] & 1u)) {
-                sv.adc = (raw_data[q_nrm][3] & 0x80u) != 0;
-                if (slot_vl[q_nrm] == 2u) {
+                sv.adc = ((raw_valid[q_nrm] & 8u) != 0) && ((raw_data[q_nrm][3] & 0x80u) != 0);
+                if ((slot_data[q_nrm][0] & 0xFFFFFF00u) == 0x47800000u) {
+                    // V4-8 normal unpacked with STROW = 0x47800000
+                    sv.v.has_color = false;
                     sv.v.normal[0] = (static_cast<float>(raw_data[q_nrm][0] & 0xFFu) - 128.0f) / 127.0f;
                     sv.v.normal[1] = (static_cast<float>(raw_data[q_nrm][1] & 0xFFu) - 128.0f) / 127.0f;
                     sv.v.normal[2] = (static_cast<float>(raw_data[q_nrm][2] & 0xFFu) - 128.0f) / 127.0f;
                 } else {
+                    // Baked RGB vertex color (V4-5 shifted <<3 or V4-8 byte)
+                    sv.v.color[0] = static_cast<uint8_t>(raw_data[q_nrm][0] & 0xFFu);
+                    sv.v.color[1] = static_cast<uint8_t>(raw_data[q_nrm][1] & 0xFFu);
+                    sv.v.color[2] = static_cast<uint8_t>(raw_data[q_nrm][2] & 0xFFu);
+                    sv.v.color[3] = 0x80u;
+                    sv.v.has_color = true;
                     sv.v.normal[0] = 0.0f;
                     sv.v.normal[1] = 1.0f;
                     sv.v.normal[2] = 0.0f;
@@ -260,8 +268,9 @@ void decode_part_stream(const uint8_t *buf, size_t start, size_t end, DecodedPar
         } else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) {
             if (cmd != 0x17) last_program = static_cast<int32_t>(imm);
             flush_batch();
-            std::fill(slot_valid.begin(), slot_valid.end(), 0);
-            std::fill(raw_valid.begin(), raw_valid.end(), 0);
+            // Clear per-batch vertex slots (0..197) while preserving part-level UV/position offsets in 198..199.
+            std::fill(slot_valid.begin(), slot_valid.begin() + 198, 0);
+            std::fill(raw_valid.begin(), raw_valid.begin() + 198, 0);
         } else if (cmd == 0x4A) {
             cursor += size_t(num ? num : 256u) * 8u;
         } else if (cmd == 0x50 || cmd == 0x51) {

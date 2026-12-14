@@ -54,6 +54,8 @@ struct MeshVertex {
     float pos[3];
     float normal[3];
     float uv[2];
+    uint8_t color[4] = {0x80, 0x80, 0x80, 0x80};
+    bool has_color = false;
 };
 
 struct DecodedPart {

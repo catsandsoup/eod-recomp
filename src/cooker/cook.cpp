@@ -295,7 +295,7 @@ void decompose(const M4 &m, float pos[3], float hpr[3], float scl[3]) {
 
 // ---------------------------------------------------------------- textures
 const char *const kWaterTokens[] = {"sween", "water", "h2o", "pond", "puddle", "river", "lake"};
-const char *const kDecalTokens[] = {"rdwr", "wear", "skid", "decal", "tire", "shadow", "shad", "shd"};
+const char *const kDecalTokens[] = {"rdwr", "wear", "skid", "decal", "tire", "shadow", "shad", "shd", "dirtov", "ovl", "grsov"};
 
 struct CookedTexture {
     std::string name;
@@ -356,13 +356,22 @@ bool cook_texture(const std::string &name, const uint8_t *raw, size_t size, bool
         zeros += a == 0;
     }
     const double avg_a = n ? double(sum_a) / double(n) : 255.0;
+    const uint8_t semi_hi = max_a > 128 ? 239 : 112;
+    bool has_semi_alpha = false;
+    for (size_t i = 0; i < n; ++i) {
+        const uint8_t a = px[i * 4 + 3];
+        if (a > 16 && a < semi_hi) {
+            has_semi_alpha = true;
+            break;
+        }
+    }
     const std::string low = lower(name);
     bool water = false, decal_name = false;
     for (const char *t : kWaterTokens) water |= has(low, t);
     for (const char *t : kDecalTokens) decal_name |= has(low, t);
     if (!track_rules) water = decal_name = false;
     const bool decal_blend = min_a < 120 && avg_a < 170.0 && decal_name;
-    const bool blend = track_rules && (water || (max_a > 0 && max_a <= 128 && min_a < 120) || decal_blend);
+    const bool blend = track_rules && (water || decal_blend || (has_semi_alpha && min_a < 120));
     if (blend) {
         out.alpha = A::AlphaKind::Blend;
         if (water) {
@@ -386,7 +395,8 @@ bool cook_texture(const std::string &name, const uint8_t *raw, size_t size, bool
         if (decal_name) out.flags |= A::MAT_ROAD_WEAR;
     } else if (n && double(zeros) / double(n) >= 0.01) {
         out.alpha = A::AlphaKind::Cutout;
-        for (size_t i = 0; i < n; ++i) px[i * 4 + 3] = px[i * 4 + 3] ? 255 : 0;
+        const uint8_t cut_thresh = max_a <= 128 ? 64 : 128;
+        for (size_t i = 0; i < n; ++i) px[i * 4 + 3] = px[i * 4 + 3] >= cut_thresh ? 255 : 0;
     } else {
         out.alpha = A::AlphaKind::Opaque;
         for (size_t i = 0; i < n; ++i) px[i * 4 + 3] = 255;
@@ -519,7 +529,7 @@ void smooth_normals(const std::vector<std::array<float, 3>> &p, const std::vecto
 }
 
 // Pack decoded parts (vertices minus `pivot`); false when the model has no triangles.
-bool pack_model(const DecodedModel &dm, const float pivot[3], PendingModel &out) {
+bool pack_model(const DecodedModel &dm, const float pivot[3], PendingModel &out, bool prelit = false) {
     std::set<std::string> texs;
     for (int k = 0; k < 3; ++k) { out.lo[k] = INFINITY; out.hi[k] = -INFINITY; }
     out.hash = 0xCBF29CE484222325ull;
@@ -541,10 +551,18 @@ bool pack_model(const DecodedModel &dm, const float pivot[3], PendingModel &out)
                 out.lo[k] = std::min(out.lo[k], pos[i][k]);
                 out.hi[k] = std::max(out.hi[k], pos[i][k]);
             }
-            v.n[3] = 1;
+            const bool use_color = prelit && part.vertices[i].has_color;
+            v.n[3] = use_color ? 0 : 1;
             v.uv[0] = part.vertices[i].uv[0];
             v.uv[1] = part.vertices[i].uv[1];
-            v.c[0] = v.c[1] = v.c[2] = v.c[3] = 0x80;
+            if (use_color) {
+                v.c[0] = part.vertices[i].color[0];
+                v.c[1] = part.vertices[i].color[1];
+                v.c[2] = part.vertices[i].color[2];
+                v.c[3] = part.vertices[i].color[3];
+            } else {
+                v.c[0] = v.c[1] = v.c[2] = v.c[3] = 0x80;
+            }
         }
         out.tris += uint32_t(pp.idx.size() / 3);
         out.hash = fnv1a64(&part.geometry_hash, 8, out.hash);
@@ -1294,10 +1312,10 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
                 ok = decode_scene_model(gd, graf->size, leaf.model_offset, leaf.subtype, leaf.subtype_name, bb, err, true);
                 if (ok) {
                     rebuild_facing_sprite(bb);
-                    ok = pack_model(bb, pivot, pm);
+                    ok = pack_model(bb, pivot, pm, true);
                 }
             } else {
-                ok = pack_model(hdr, pivot, pm);
+                ok = pack_model(hdr, pivot, pm, true);
             }
             if (!ok) continue;
             for (int k = 0; k < 3; ++k) pm.pivot[k] = hdr.header_center[k];

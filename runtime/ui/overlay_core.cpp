@@ -35,6 +35,7 @@
 #include "../../src/session_start.h"
 #include "../../src/catalog_cache.h"
 #include "../../src/core/engine.h"
+#include "../../src/editor/editor_ui.h"
 extern uint64_t kernel_vblank_count();
 extern uint64_t kernel_menu_hold_frames();
 
@@ -78,7 +79,33 @@ float g_mx = -1, g_my = -1, g_wheel;
 bool g_mouse_moved, g_click, g_mouse_down, g_dragging_slider;
 frontend_draw::Hit g_slider_track{};
 frontend_draw::Rect g_status_retry_rect{};
+frontend_draw::Rect g_editor_hub_rect{};
 bool g_shift;
+bool g_ctrl;
+
+ImGuiKey vk_to_imgui_key(int vk) {
+    if (vk >= 'A' && vk <= 'Z') return static_cast<ImGuiKey>(ImGuiKey_A + (vk - 'A'));
+    if (vk >= '0' && vk <= '9') return static_cast<ImGuiKey>(ImGuiKey_0 + (vk - '0'));
+    switch (vk) {
+    case 0x08: return ImGuiKey_Backspace;
+    case 0x09: return ImGuiKey_Tab;
+    case 0x0D: return ImGuiKey_Enter;
+    case 0x10: return ImGuiKey_LeftShift;
+    case 0x11: return ImGuiKey_LeftCtrl;
+    case 0x1B: return ImGuiKey_Escape;
+    case 0x20: return ImGuiKey_Space;
+    case 0x23: return ImGuiKey_End;
+    case 0x24: return ImGuiKey_Home;
+    case 0x25: return ImGuiKey_LeftArrow;
+    case 0x26: return ImGuiKey_UpArrow;
+    case 0x27: return ImGuiKey_RightArrow;
+    case 0x28: return ImGuiKey_DownArrow;
+    case 0x2E: return ImGuiKey_Delete;
+    case 0xBD: return ImGuiKey_Minus;
+    case 0xBE: return ImGuiKey_Period;
+    default: return ImGuiKey_None;
+    }
+}
 
 // error screen
 OverlayDiscHandler g_disc_handler;
@@ -551,13 +578,15 @@ void overlay_show_renderer_look(RendererLook look) {
     g_renderer_notice.store((until << kRendererLookBits) | uint64_t(look), std::memory_order_relaxed);
 }
 bool overlay_menu_open() { return g_open; }
-bool overlay_captures_input() { return g_open || g_release_wait; }
+bool overlay_captures_input() { return g_open || g_release_wait || eod::editor::captures_input(); }
 // Never hold the game when an online session is active (Hosting, Connecting, Lobby, or Racing): holding the EE
 // thread freezes the local simulation, which desyncs multiplayer. Which tab is on screen never matters, so
 // switching tabs never resumes a held game or its music; the network pump keeps running while the game is
 // held (hold_for_menu draws the menu through overlay_frame, which polls the session).
 bool overlay_paused() {
-    return g_open && g_config.pause_in_menu && !netplay::session().active() && !(g_menu && g_menu->error_active());
+    if (netplay::session().active()) return false;
+    if (eod::editor::captures_input()) return true;
+    return g_open && g_config.pause_in_menu && !(g_menu && g_menu->error_active());
 }
 void overlay_toggle() { open_menu(!g_open); }
 bool overlay_in_screenshots() {
@@ -567,7 +596,27 @@ bool overlay_in_screenshots() {
 
 bool overlay_key(int vk, bool down) {
     if (vk == 0x10) g_shift = down;
+    if (vk == 0x11) g_ctrl = down;
     if (!g_available) return false;
+    // F10 toggles the native C++20 In-Engine World Editor.
+    if (down && vk == 0x79) {
+        if (!g_context) ensure_context();
+        if (g_open) open_menu(false);
+        eod::editor::toggle();
+        play(eod::editor::is_open() ? frontend::Sound::Select : frontend::Sound::Back);
+        return true;
+    }
+    if (eod::editor::is_open()) {
+        if (g_context) {
+            ImGuiIO &io = ImGui::GetIO();
+            io.AddKeyEvent(ImGuiMod_Ctrl, g_ctrl);
+            io.AddKeyEvent(ImGuiMod_Shift, g_shift);
+            const ImGuiKey ik = vk_to_imgui_key(vk);
+            if (ik != ImGuiKey_None) io.AddKeyEvent(ik, down);
+        }
+        if (down && eod::editor::handle_key(vk, g_ctrl, g_shift)) return true;
+        if (eod::editor::captures_input()) return true;
+    }
     // F1 (and Cmd+, on the Mac) opens/closes the full menu. During gameplay (online or Unified Front-End
     // Career/Solo/Split-Screen), Esc opens the Screen D translucent Quick Pause Rail.
     const bool in_gameplay = netplay::session().event_active() ||
@@ -592,10 +641,17 @@ bool overlay_key(int vk, bool down) {
     g_keys.push_back({vk, down});
     return true;
 }
-void overlay_char(unsigned c) { if (g_open) g_chars.push_back(c); }
+void overlay_char(unsigned c) {
+    if (g_context && eod::editor::captures_input()) {
+        ImGui::GetIO().AddInputCharacter(c);
+        return;
+    }
+    if (g_open) g_chars.push_back(c);
+}
 void overlay_paste(const char *utf8) { if (g_open && utf8) g_paste.append(utf8, strnlen(utf8, 256)); }
 std::string overlay_copy_text() { return g_open && g_menu ? g_menu->copy_text() : std::string(); }
 void overlay_mouse_move(float x, float y) {
+    if (g_context && eod::editor::is_open()) ImGui::GetIO().AddMousePosEvent(x, y);
     if (x == g_mx && y == g_my) return;
     g_mx = x;
     g_my = y;
@@ -603,7 +659,18 @@ void overlay_mouse_move(float x, float y) {
 }
 void overlay_mouse_button(bool down) {
     g_mouse_down = down;
+    if (g_context && eod::editor::is_open()) {
+        ImGui::GetIO().AddMouseButtonEvent(0, down);
+        return;
+    }
     if (!down && g_dragging_slider) g_mouse_moved = true;
+    if (down && g_open && g_editor_hub_rect.contains(g_mx, g_my)) {
+        g_editor_hub_rect = {};
+        open_menu(false);
+        eod::editor::open_home();
+        play(frontend::Sound::Select);
+        return;
+    }
     if (down && g_status_retry_rect.contains(g_mx, g_my)) {
         if (eod::engine::retry_cook()) {
             g_status_retry_rect = {};
@@ -616,7 +683,13 @@ void overlay_mouse_button(bool down) {
         g_glyphs = frontend::Glyphs::Keyboard;
     }
 }
-void overlay_mouse_wheel(float dy) { if (g_open) g_wheel += dy; }
+void overlay_mouse_wheel(float dy) {
+    if (g_context && eod::editor::captures_input()) {
+        ImGui::GetIO().AddMouseWheelEvent(0.0f, dy);
+        return;
+    }
+    if (g_open) g_wheel += dy;
+}
 
 void overlay_show_error(const std::string &title, const std::string &message, bool offer_disc, OverlayDiscHandler handler) {
     g_available = true;
@@ -744,7 +817,7 @@ void overlay_frame() {
             if (g_pads[p].update(s).toggle) toggled = true;
         }
         if (toggled || g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
-        if (!g_open && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
+        if (!g_open && !eod::editor::is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
     }
     ensure_context();
     refresh_host();
@@ -789,8 +862,9 @@ void overlay_frame() {
     const std::string engine_status = eod::engine::status_line();
     const eod::engine::Status engine_state = eod::engine::status();
     const std::vector<std::string> speakers = netplay::session().speakers();
-    if (!g_open && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    if (!g_open && !eod::editor::is_open() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
+        g_editor_hub_rect = {};
         if (g_published_any) {
             g_published_any = false;
             std::lock_guard<std::mutex> lk(g_pub_mtx);
@@ -837,8 +911,34 @@ void overlay_frame() {
             dl->PopClipRect();
         }
     }
-    if (g_open) frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
-    else g_hits.clear();
+    if (eod::editor::is_open()) {
+        g_hits.clear();
+        g_editor_hub_rect = {};
+        eod::editor::draw_overlay((float)w, (float)h);
+    } else if (g_open) {
+        frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
+        // Clickable World Editor pill in the Unified Hub top-right (also accessible via F10).
+        if (!g_menu->error_active() && !g_menu->online_modal_title()) {
+            const float sc = (float)h / 720.f;
+            const float px = 16.f * sc;
+            const char *lbl = "WORLD EDITOR [F10]";
+            const ImVec2 sz = g_font_main->CalcTextSizeA(px, (float)w, 0.f, lbl);
+            const float bw = sz.x + 22.f * sc, bh = sz.y + 10.f * sc;
+            const float bx = (float)w - bw - 18.f * sc, by = 14.f * sc;
+            g_editor_hub_rect = {bx, by, bx + bw, by + bh};
+            const bool hov = g_editor_hub_rect.contains(g_mx, g_my);
+            dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + bw, by + bh),
+                              hov ? IM_COL32(232, 122, 30, 245) : IM_COL32(30, 30, 30, 225), 4.f * sc);
+            dl->AddRect(ImVec2(bx, by), ImVec2(bx + bw, by + bh), IM_COL32(232, 122, 30, 255), 4.f * sc, 0, 1.5f * sc);
+            dl->AddText(g_font_main, px, ImVec2(bx + 11.f * sc, by + 5.f * sc),
+                        hov ? IM_COL32(18, 18, 18, 255) : IM_COL32(240, 240, 240, 255), lbl);
+        } else {
+            g_editor_hub_rect = {};
+        }
+    } else {
+        g_hits.clear();
+        g_editor_hub_rect = {};
+    }
     if (!g_open && mutator_hud_visible) {
         const auto &mh = mutator_hooks::hud;
         const bool tips_beacon = ((mh.active_rule_flags & mutator::RF_TIPS_TAG) != 0) &&

@@ -49,6 +49,8 @@ bool retry_cook();
 // Queues an acquire of the cooked world for a track the player picked ("Anoka", "Woodly",
 // "ANOKA.TRK", ...). Unknown names are logged and ignored.
 void request_track(std::string_view track);
+void set_active_event(std::string_view event_name);
+std::string active_event();
 const core::TrackWorld* active_track();
 std::uint64_t active_generation();
 

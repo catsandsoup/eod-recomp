@@ -3,6 +3,8 @@
 #include "../core/r7_audit.h"
 #include "../core/frame_pacing.h"
 #include "../../src/detail_fov_policy.h"
+#include "../../src/core/engine.h"
+#include "../../src/core/track_world.h"
 #include "core/diff_harness.h"
 #include "core/config.h"
 #include "core/eod_tracy.h"
@@ -72,7 +74,6 @@ std::atomic<uint64_t> g_fge_draws{0};
 std::atomic<uint64_t> g_mip_clamped{0};   // EE TEX1.MXL above the levels the GS state decodes
 std::atomic<uint64_t> g_mip_textures{0};  // textures decoded with mip levels
 std::atomic<uint64_t> g_mip_rt{0};        // lookups whose level n lies in GPU-rendered pages (levels < n used)
-std::atomic<uint64_t> g_world_indices_used{0};
 uint64_t g_runk_ok = 0, g_runk_bad = 0;  // EE per-run TEX1.K against the GS K sequence (run_k_check)
 std::atomic<uint64_t> g_afail_second{0};
 std::atomic<uint64_t> g_k_mixed{0};       // batches whose VU1 runs have different K deltas (first used)  // objects drawn with an alpha-test-failed second pass
@@ -408,25 +409,31 @@ struct Renderer {
     std::shared_ptr<plume::RenderBuffer> transient_upload;
     uint64_t transient_upload_used = 0;
     uint64_t transient_upload_meshes = 0, transient_upload_pages = 0;
-    struct WorldChunkVboKey {
-        uint64_t track_gen = 0;
-        uint64_t chunk_key = 0;
-        bool operator==(const WorldChunkVboKey &o) const {
-            return track_gen == o.track_gen && chunk_key == o.chunk_key;
-        }
+    struct CookedDraw {
+        uint64_t sort_key;   // (pipe_key << 32) | tex_idx
+        uint32_t obj_idx;
+        uint32_t part_idx;
+        uint32_t pipe_key;
+        uint32_t tex_idx;
+        uint32_t mode_x;
+        uint32_t mode_y;
     };
-    struct WorldChunkVboKeyHash {
-        size_t operator()(const WorldChunkVboKey &k) const noexcept {
-            uint64_t h = (k.track_gen * 0x9E3779B97F4A7C15ull) ^ k.chunk_key;
-            h ^= h >> 30;
-            h *= 0xBF58476D1CE4E5B9ull;
-            return static_cast<size_t>(h ^ (h >> 27));
-        }
-    };
-    std::unordered_map<WorldChunkVboKey, std::shared_ptr<GpuMesh>, WorldChunkVboKeyHash> world_chunk_vbos;
-    uint64_t active_world_track_gen = 0;
+    struct CookedTrackGpu {
+        uint64_t generation = 0;
+        const eod::core::TrackWorld *world = nullptr;
+        std::unique_ptr<plume::RenderBuffer> vb;
+        std::unique_ptr<plume::RenderBuffer> ib;
+        uint64_t vb_bytes = 0;
+        uint64_t ib_bytes = 0;
+        std::vector<std::unique_ptr<Texture>> textures;
+        std::vector<CookedDraw> draws;
+        uint64_t frames_drawn = 0;
+        uint64_t total_objects_tested = 0;
+        uint64_t total_objects_visible = 0;
+        uint64_t total_draws = 0;
+        double upload_ms = 0.0;
+    } cooked_track;
     uint64_t frustum_tested_total = 0, frustum_culled_total = 0;
-    uint64_t chunk_vbo_hits_total = 0, chunk_vbo_misses_total = 0;
     frame_pacing::PoseInterpolator pose_interp;
     std::unordered_map<uint64_t, uint32_t> entity_occ;
     uint64_t entity_occ_frame = ~0ull;
@@ -1199,52 +1206,6 @@ plume::RenderDescriptorSet *texture_set(Texture *t, uint32_t sampler) {
     return make(sampler);
 }
 
-// The converted form of a square indexed upload, from a source nibble to
-// each sampled index. The address functions supply layouts only.
-struct WorldIndexLayout {
-    std::array<uint16_t, world_texture_index_bytes(kWorldTextureLevels) * 2> lanes{};
-    bool valid = false;
-
-    WorldIndexLayout() {
-        std::array<uint16_t, kWorldTextureSide * kWorldTextureSide / 8> source_words;
-        for (uint32_t level = 0; level < kWorldTextureLevels; ++level) {
-            const uint32_t side = kWorldTextureSide >> level;
-            const uint32_t first = world_texture_index_bytes(level) * 2;
-            if (side < 32) {
-                for (uint32_t i = 0; i < side * side; ++i) lanes[first + i] = uint16_t(first + i);
-                continue;
-            }
-            const uint32_t w = side / 2, h = side / 4;
-            source_words.fill(UINT16_MAX);
-            for (uint32_t y = 0; y < h; ++y)
-                for (uint32_t x = 0; x < w; ++x) {
-                    const uint32_t word = gs::addr32(x, y, 0, 1);
-                    if (word >= source_words.size()) return;
-                    source_words[word] = uint16_t(first + (y * w + x) * 8);
-                }
-            for (uint32_t y = 0; y < side; ++y)
-                for (uint32_t x = 0; x < side; ++x) {
-                    const uint32_t nibble = gs::addr4(x, y, 0, (side + 63) / 64);
-                    const uint32_t word = nibble / 8;
-                    if (word >= source_words.size() || source_words[word] == UINT16_MAX) return;
-                    lanes[first + y * side + x] = uint16_t(source_words[word] + nibble % 8);
-                }
-        }
-        valid = true;
-    }
-};
-
-const WorldIndexLayout &world_index_layout() {
-    static const WorldIndexLayout layout;
-    return layout;
-}
-
-uint8_t world_index(const WorldTextureIndices &indices, uint32_t x, uint32_t y, uint32_t level) {
-    const uint32_t first = world_texture_index_bytes(level) * 2;
-    const uint32_t lane = world_index_layout().lanes[first + y * (kWorldTextureSide >> level) + x];
-    return (indices.data[lane / 2] >> ((lane & 1) * 4)) & 15;
-}
-
 uint8_t *prepare_upload(Texture &t, uint32_t w, uint32_t h, uint32_t mip_count) {
     const uint32_t max_side = g_r.dev->physicalDeviceProperties.limits.maxImageDimension2D;
     if (w > max_side || h > max_side || mip_count > std::size(t.offset)) return nullptr;
@@ -1324,7 +1285,6 @@ Texture *stock_material_map(int32_t id) {
 // `levels`: the mip levels beyond the base the draw's TEX1.MXL selects (stage R5 A2), each read at
 // its MIPTBP address (0x35F9A0 writes MIPTBP1/2 from the level offsets 0x35F278 computes).
 Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_region = false,
-                 const WorldTextureBinding *binding = nullptr, const WorldTextureIndices *indices = nullptr,
                  bool cached_only = false, const QueueTexture *queue = nullptr) {
     if (!e.tme || e.tw == 0 || e.th == 0 || e.tw > 1024 || e.th > 1024) return nullptr;
     // the GS state decodes levels only as far as its own TEX1 asks (gs_draw.cpp setup_env)
@@ -1333,17 +1293,17 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
         g_mip_clamped.fetch_add(1);
         levels = decodable;
     }
-    const auto base = [&](uint32_t level) { return binding ? uint32_t(binding->bases[level]) : e.mip_tbp[level]; };
-    const auto pitch = [&](uint32_t level) { return binding ? uint32_t(binding->pitches[level]) : e.mip_tbw[level]; };
+    const auto base = [&](uint32_t level) { return e.mip_tbp[level]; };
+    const auto pitch = [&](uint32_t level) { return e.mip_tbw[level]; };
     const bool indexed = e.tpsm == gs::PSMT8 || e.tpsm == gs::PSMT4 || e.tpsm == gs::PSMT8H ||
                          e.tpsm == gs::PSMT4HL || e.tpsm == gs::PSMT4HH;
-    const uint32_t *palette = queue ? queue->colors.data() : binding ? binding->colors : e.pal;
-    const uint64_t palette_hash = queue ? queue->palette_hash : binding ? binding->hash : e.pal_hash;
+    const uint32_t *palette = queue ? queue->colors.data() : e.pal;
+    const uint64_t palette_hash = queue ? queue->palette_hash : e.pal_hash;
     // R0.2a Resident Native GPU Texture O(1) fast path: resolve directly from shadow
     // slot linear upload hashes + palette hash without touching gs::vram[] or page_range().
     uint64_t res_key = 0;
     bool have_res_key = false;
-    if (!queue && !indices && !exact_region && gs::shadow_vram_enabled()) {
+    if (!queue && !exact_region && gs::shadow_vram_enabled()) {
         const gs::ShadowSlot *mips[7]{};
         uint32_t mip_tbw[7]{};
         bool all_shadow = true;
@@ -1391,15 +1351,14 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
     }
     // Preserve the compatibility draw's available mip range while its GS bank is live.
     uint32_t first = 0, count = 0;
-    const bool skip_vram_checks = (queue != nullptr) ||
-                                  (indices != nullptr && gs::shadow_vram_enabled() && gs::shadow_lookup_slot(base(0)) != nullptr);
+    const bool skip_vram_checks = (queue != nullptr);
     if (!skip_vram_checks) {
         gs::page_range(base(0), pitch(0), e.tpsm, 0, 0, (int)e.tw, (int)e.th, first, count);
         if (!(exact_region ? gs::hw::native_texture_region_on_cpu(e) : gs::hw::native_texture_on_cpu(first, count))) {
             if (!cached_only) fs.untextured_rt++;
             return nullptr;
         }
-        if (!indices && !have_res_key) gs::shadow_materialize_pages(first, count);
+        if (!have_res_key) gs::shadow_materialize_pages(first, count);
         for (uint32_t l = 1; l <= levels; l++) {
             uint32_t f2, c2;
             gs::page_range(base(l), pitch(l), e.tpsm, 0, 0, std::max(1, (int)e.tw >> l), std::max(1, (int)e.th >> l), f2, c2);
@@ -1408,16 +1367,15 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
                 levels = l - 1;
                 break;
             }
-            if (!indices && !have_res_key) gs::shadow_materialize_pages(f2, c2);
+            if (!have_res_key) gs::shadow_materialize_pages(f2, c2);
         }
     }
     const auto read_index = [&](uint32_t u, uint32_t v, uint32_t level) -> uint8_t {
         if (queue) return queue->indices[queue_texture_offset(level) + v * (kQueueTextureWidth >> level) + u];
-        if (indices) return world_index(*indices, u, v, level);
         return uint8_t(gs::read_pixel(e.tpsm, int(u), int(v), base(level), pitch(level)));
     };
     const auto texel = [&](uint32_t u, uint32_t v, uint32_t level) {
-        if (queue || binding) return palette[read_index(u, v, level)];
+        if (queue) return palette[read_index(u, v, level)];
         return gs::tex_fetch(e, int(u), int(v), int(level));
     };
     AddrEntry *address = nullptr;
@@ -1427,12 +1385,6 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
     if (queue) {
         const uint64_t identity[] = {queue->content_hash, palette_hash, levels};
         key = XXH3_64bits_withSeed(identity, sizeof identity, 0x50534D5438ull);
-    } else if (indices) {
-        static const bool report_use = std::getenv("EOD_NATIVE_WORLD_INDICES_CHECK") || std::getenv("EOD_R7_AUDIT");
-        if (report_use && !cached_only) g_world_indices_used.fetch_add(1, std::memory_order_relaxed);
-        // Equal asset bytes in either upload bank share the same native texture.
-        const uint64_t identity[] = {indices->mip_hashes[levels], palette_hash, levels};
-        key = XXH3_64bits_withSeed(identity, sizeof identity, 0x50534D5434ull);
     } else {
         uint64_t mip_hash = 0;
         uint32_t max_page_gen = 0;
@@ -1942,43 +1894,6 @@ GpuMesh *gpu_mesh(uint32_t id) {
         }
     }
     return &m;
-}
-
-void sync_world_chunk_vbo(uint32_t mesh_id, GpuMesh *mesh) {
-    if (!mesh || !mesh->buf || !mesh->cpu || mesh->cpu->transient) return;
-    const uint64_t tgen = std::max<uint64_t>(1ull, g_track_gen.load(std::memory_order_acquire));
-    if (g_r.active_world_track_gen != 0 && g_r.active_world_track_gen != tgen) {
-        for (auto &kv : g_r.world_chunk_vbos) {
-            if (kv.second) g_r.retired_meshes.emplace_back(g_r.vb, std::move(kv.second));
-        }
-        g_r.world_chunk_vbos.clear();
-        g_r.active_world_track_gen = tgen;
-    } else if (g_r.active_world_track_gen == 0) {
-        g_r.active_world_track_gen = tgen;
-    }
-    if (mesh->world_track_gen == tgen && mesh->world_chunk_key != 0) {
-        ++g_r.chunk_vbo_hits_total;
-        r7_audit::add(r7_audit::Counter::ChunkVboHits);
-        return;
-    }
-    const uint64_t chunk_key = (uint64_t(mesh->cpu->batch) << 32) ^
-                               (uint64_t(mesh->cpu->vertices.size()) << 16) ^
-                               uint64_t(mesh->cpu->indices.size());
-    const Renderer::WorldChunkVboKey key{tgen, chunk_key};
-    if (g_r.world_chunk_vbos.find(key) != g_r.world_chunk_vbos.end()) {
-        mesh->world_track_gen = tgen;
-        mesh->world_chunk_key = chunk_key;
-        ++g_r.chunk_vbo_hits_total;
-        r7_audit::add(r7_audit::Counter::ChunkVboHits);
-        return;
-    }
-    if (auto mit = g_r.meshes.find(mesh_id); mit != g_r.meshes.end()) {
-        mesh->world_track_gen = tgen;
-        mesh->world_chunk_key = chunk_key;
-        g_r.world_chunk_vbos.emplace(key, mit->second);
-        ++g_r.chunk_vbo_misses_total;
-        r7_audit::add(r7_audit::Counter::ChunkVboMisses);
-    }
 }
 
 std::unique_ptr<plume::VulkanTexture> make_wrapper(uint64_t image, uint32_t w, uint32_t h, bool depth) {
@@ -4374,93 +4289,6 @@ uint64_t g_st_n[KIND_COUNT], g_st_mis[KIND_COUNT][6];
 std::mutex g_st_mutex;
 struct SurfaceCheck { uint64_t matched, mismatched, unobserved; };
 std::map<std::array<int32_t, 4>, SurfaceCheck> g_world_surfaces;
-uint64_t g_world_texture_matches, g_world_texture_mismatches, g_world_texture_used;
-std::map<std::pair<int32_t, uint16_t>, std::unordered_set<uint64_t>> g_world_texture_slots;
-WorldTextureIndices g_world_indices{};
-uint64_t g_world_indices_mismatches, g_world_indices_compared, g_world_indices_unobserved;
-std::map<std::tuple<uint64_t, uint16_t, int32_t>, bool> g_world_index_checks;
-
-const WorldTextureIndices *draw_world_indices(const WorldTextureBinding *binding, const gs::Env &e) {
-    if (!binding || !binding->index_version || binding->index_version != g_world_indices.version ||
-        binding->levels != g_world_indices.levels)
-        return nullptr;
-    static const bool enabled = [] {
-        const char *value = std::getenv("EOD_NATIVE_WORLD_INDICES");
-        return !value || value[0] != '0';
-    }();
-    static const bool check = std::getenv("EOD_NATIVE_WORLD_INDICES_CHECK") != nullptr;
-    if (!world_index_layout().valid) return nullptr;
-    if (check) {
-        std::lock_guard<std::mutex> lock(g_st_mutex);
-        const auto key = std::make_tuple(g_world_indices.version, binding->bases[0], e.scy0);
-        auto found = g_world_index_checks.find(key);
-        if (found == g_world_index_checks.end()) {
-            gs::Env mip{};
-            mip.tpsm = gs::PSMT4;
-            for (uint32_t level = 0; level < binding->levels; ++level) {
-                mip.tw = mip.th = kWorldTextureSide >> level;
-                mip.tbp = binding->bases[level];
-                mip.tbw = binding->pitches[level];
-                if (!gs::hw::native_texture_region_on_cpu(mip)) {
-                    ++g_world_indices_unobserved;
-                    return nullptr;
-                }
-            }
-            bool equal = true;
-            for (uint32_t level = 0; level < binding->levels; ++level) {
-                const uint32_t side = kWorldTextureSide >> level;
-                for (uint32_t y = 0; y < side; ++y)
-                    for (uint32_t x = 0; x < side; ++x) {
-                        const uint8_t source = world_index(g_world_indices, x, y, level);
-                        const uint32_t reference = gs::read_pixel(gs::PSMT4, x, y, binding->bases[level], binding->pitches[level]);
-                        ++g_world_indices_compared;
-                        if (source != reference) {
-                            if (g_world_indices_mismatches++ < 4)
-                                std::fprintf(stderr, "[native] world index mismatch slot %x level %u pixel %u,%u: EE %u GS %u\n",
-                                             binding->bases[0], level, x, y, source, reference);
-                            equal = false;
-                        }
-                    }
-            }
-            found = g_world_index_checks.emplace(key, equal).first;
-        }
-        if (!found->second) return nullptr;
-    }
-    return enabled ? &g_world_indices : nullptr;
-}
-
-const WorldTextureBinding *draw_world_texture(const Packet &p, const gs::Env &e, bool report = true) {
-    if (!p.world_texture.levels || p.kind != KIND_WORLD ||
-        p.program != 0x0270 || p.itop != 0x80)
-        return nullptr;
-    const WorldTextureBinding &binding = p.world_texture;
-    bool descriptor_matches =
-        e.tme && e.tpsm == gs::PSMT4 && e.cpsm == gs::PSMCT32 && e.csa == 0 &&
-        e.tw == 128 && e.th == 128 && e.tcc && e.tfx == binding.function &&
-        e.mxl + 1 == binding.levels;
-    for (uint32_t l = 0; l < binding.levels && descriptor_matches; ++l)
-        descriptor_matches = binding.bases[l] == e.mip_tbp[l] && binding.pitches[l] == e.mip_tbw[l];
-    const bool matches = descriptor_matches && binding.hash == e.pal_hash &&
-        std::equal(std::begin(binding.colors), std::end(binding.colors), e.pal);
-    static const bool enabled = [] {
-        const char *value = std::getenv("EOD_NATIVE_WORLD_TEXTURE");
-        return !value || value[0] != '0';
-    }();
-    static const bool check = std::getenv("EOD_NATIVE_WORLD_TEXTURE_CHECK") != nullptr;
-    if (check && report) {
-        std::lock_guard<std::mutex> lock(g_st_mutex);
-        if (matches) {
-            ++g_world_texture_matches;
-            if (enabled) ++g_world_texture_used;
-            g_world_texture_slots[{e.scy0, binding.bases[0]}].insert(binding.hash);
-        } else if (g_world_texture_mismatches++ < 4) {
-            std::fprintf(stderr, "[native] world texture mismatch: GS %u/%u/%u %ux%u %d levels, EE %u levels and function %u, GS/EE base %x/%x palette %016llx/%016llx\n",
-                         e.tpsm, e.cpsm, e.csa, e.tw, e.th, e.mxl + 1, binding.levels, binding.function,
-                         e.tbp, binding.bases[0], (unsigned long long)e.pal_hash, (unsigned long long)binding.hash);
-        }
-    }
-    return enabled && matches ? &binding : nullptr;
-}
 
 DrawSurface reference_surface(const gs::Env &e, uint64_t xy) {
     return {e.fbp, e.fbw, e.fpsm_mem, e.fbmsk, e.zbp, e.zpsm, {e.scx0, e.scy0, e.scx1, e.scy1},
@@ -4582,27 +4410,6 @@ void state_report() {
                                          "sprite", "immediate", "cockpit", "hud"};
     static_assert(names.size() == KIND_COUNT, "every native draw kind needs a state report name");
     std::lock_guard<std::mutex> lk(g_st_mutex);
-    const uint64_t indices_used = g_world_indices_used.load(std::memory_order_relaxed);
-    if (g_world_indices_compared || g_world_indices_unobserved || indices_used) {
-        std::fprintf(stderr, "[native] world EE indices: %zu version/bank/view checks, %llu texels compared, %llu mismatched, %llu draws used, %llu unobserved draw checks\n",
-                     g_world_index_checks.size(), (unsigned long long)g_world_indices_compared,
-                     (unsigned long long)g_world_indices_mismatches, (unsigned long long)indices_used,
-                     (unsigned long long)g_world_indices_unobserved);
-        std::map<std::pair<int32_t, uint16_t>, size_t> matched;
-        for (const auto &[key, equal] : g_world_index_checks)
-            if (equal) ++matched[{std::get<2>(key), std::get<1>(key)}];
-        for (const auto &[slot, versions] : matched)
-            std::fprintf(stderr, "[native] world EE indices view y=%d slot %x: %zu matched source versions\n",
-                         slot.first, slot.second, versions);
-    }
-    if (g_world_texture_matches || g_world_texture_mismatches) {
-        std::fprintf(stderr, "[native] world EE texture: %llu matched, %llu mismatched, %llu used\n",
-                     (unsigned long long)g_world_texture_matches, (unsigned long long)g_world_texture_mismatches,
-                     (unsigned long long)g_world_texture_used);
-        for (const auto &[slot, palettes] : g_world_texture_slots)
-            std::fprintf(stderr, "[native] world EE texture view y=%d slot %x: %zu palette contents\n",
-                         slot.first, slot.second, palettes.size());
-    }
     for (const auto &[rect, result] : g_world_surfaces)
         std::fprintf(stderr, "[native] world EE surface %d,%d-%d,%d: %llu matched, %llu mismatched, %llu unobserved\n",
                      rect[0], rect[1], rect[2], rect[3],
@@ -4745,7 +4552,6 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         fs.k_lost[kind]++;
         return;
     }
-    if (kind == KIND_WORLD && mesh && mesh->buf) sync_world_chunk_vbo(g_cur.mesh, mesh);
     if (kind == KIND_SHADOW) {
         // Flush any pending opaque world/queue draws so s.depth is populated before shadow volumes
         if (!g_r.pending.empty()) flush();
@@ -4870,27 +4676,22 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         std::memcpy(&pc.mode[3], &hz, 4);
     }
     static const uint32_t ab = std::getenv("EOD_R5A2_OFF") ? (uint32_t)std::strtoul(std::getenv("EOD_R5A2_OFF"), nullptr, 0) : 0u;
-    const WorldTextureBinding *world_texture = g_have_env ? draw_world_texture(g_cur, e) : nullptr;
-    const WorldTextureIndices *world_indices = draw_world_indices(world_texture, e);
     const QueueTexture *queue_texture = draw_queue_material(e);
     if (g_queue_omitted && (!queue_texture || pinned == g_queue_resources.end()))
         fatal("queue dent omitted before its native inputs were ready");
     if (strip) {
         it.tex = strip->texture;
-        static const bool report_use = std::getenv("EOD_NATIVE_WORLD_INDICES_CHECK") || std::getenv("EOD_R7_AUDIT");
-        if (report_use) g_world_indices_used.fetch_add(1, std::memory_order_relaxed);
     } else if (queue_texture && pinned != g_queue_resources.end()) {
         it.tex = pinned->second.texture.get();
         it.tex->last_use = g_r.vb;
     } else {
-        it.tex = texture(e, fs, rs.mmin >= 2 && !(ab & 1) ? rs.mxl : 0, false, world_texture, world_indices,
-                         false, queue_texture);
+        it.tex = texture(e, fs, rs.mmin >= 2 && !(ab & 1) ? rs.mxl : 0, false, false, queue_texture);
     }
     const bool replacement = it.tex && it.tex->replacement_id;
     uint32_t m = 0;
     if (it.tex) {
         // TEX0 TCC/TFX as the texture manager's TEX0 (0x35F9A0) left them; size from the decoded texture
-        m |= M_TME | (e.tcc ? M_TCC : 0) | uint32_t(world_texture ? world_texture->function : (e.tfx & 3)) << M_TFX_SHIFT;
+        m |= M_TME | (e.tcc ? M_TCC : 0) | uint32_t(e.tfx & 3) << M_TFX_SHIFT;
         uint32_t lw = 0, lh = 0;
         while ((1u << lw) < it.tex->w) lw++;
         while ((1u << lh) < it.tex->h) lh++;
@@ -6063,6 +5864,372 @@ static void raster_custom_world(const Packet &p, const Mesh &mesh) {
 }
 #endif
 
+#ifdef EOD_PLUME
+bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
+    if (!world || !g_r.ok || !g_r.dev) return false;
+    auto &ct = g_r.cooked_track;
+    if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
+
+    EOD_TRACE_ZONE("cooked_track_gpu_upload");
+    const uint64_t t0 = platform_time_us();
+
+    // Retire previous track GPU buffers and textures safely after in-flight vblanks.
+    if (ct.vb) {
+        Trash tr{g_r.vb};
+        tr.buf = std::move(ct.vb);
+        g_r.trash.push_back(std::move(tr));
+    }
+    if (ct.ib) {
+        Trash tr{g_r.vb};
+        tr.buf = std::move(ct.ib);
+        g_r.trash.push_back(std::move(tr));
+    }
+    for (auto &tp : ct.textures) {
+        if (!tp) continue;
+        Trash tr{g_r.vb};
+        tr.tex = std::move(tp->tex);
+        for (int s = 0; s < 16; ++s) tr.sets[s] = std::move(tp->sets[s]);
+        if (tp->staging) tr.buf = std::move(tp->staging);
+        g_r.trash.push_back(std::move(tr));
+    }
+    ct.textures.clear();
+    ct.draws.clear();
+    ct.generation = 0;
+    ct.world = nullptr;
+    ct.vb_bytes = 0;
+    ct.ib_bytes = 0;
+    ct.frames_drawn = 0;
+    ct.total_objects_tested = 0;
+    ct.total_objects_visible = 0;
+    ct.total_draws = 0;
+
+    const auto verts = world->file().get<eod::assets::Vertex>(eod::assets::Section::Vertices);
+    const auto indices = world->file().get<uint32_t>(eod::assets::Section::Indices);
+    if (verts.empty() || indices.empty()) return false;
+    static_assert(sizeof(eod::assets::Vertex) == sizeof(Vertex), "Cooked vertex must match Plume vertex stride");
+
+    const uint64_t vb_bytes = uint64_t(verts.size()) * sizeof(eod::assets::Vertex);
+    const uint64_t ib_bytes = uint64_t(indices.size()) * sizeof(uint32_t);
+    auto vb = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(vb_bytes, plume::RenderBufferFlag::VERTEX));
+    auto ib = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(ib_bytes, plume::RenderBufferFlag::INDEX));
+    if (!vb || !ib) return false;
+    if (void *dst = vb->map()) {
+        std::memcpy(dst, verts.data(), vb_bytes);
+        vb->unmap();
+    } else {
+        return false;
+    }
+    if (void *dst = ib->map()) {
+        std::memcpy(dst, indices.data(), ib_bytes);
+        ib->unmap();
+    } else {
+        return false;
+    }
+
+    const auto texels = world->file().raw(eod::assets::Section::TexelData);
+    ct.textures.resize(world->textures.size());
+    uint32_t uploaded_tex = 0;
+    for (size_t i = 0; i < world->textures.size(); ++i) {
+        const auto &td = world->textures[i];
+        if (!td.width || !td.height || !td.mip_levels || td.texel_offset + td.texel_bytes > texels.size())
+            continue;
+        const uint32_t mips = std::min<uint32_t>(td.mip_levels, 10u);
+        auto t = std::make_unique<Texture>();
+        uint8_t *dst = prepare_upload(*t, td.width, td.height, mips);
+        if (!dst) continue;
+        size_t src_off = td.texel_offset;
+        for (uint32_t l = 0; l < t->levels; ++l) {
+            const uint32_t lw = std::max(1u, td.width >> l);
+            const uint32_t lh = std::max(1u, td.height >> l);
+            const uint32_t src_row = lw * 4u;
+            const uint32_t dst_row = (src_row + 255u) & ~255u;
+            const size_t mip_bytes = size_t(src_row) * lh;
+            if (src_off + mip_bytes > texels.size()) break;
+            const uint8_t *src = reinterpret_cast<const uint8_t *>(texels.data()) + src_off;
+            uint8_t *out = dst + t->offset[l];
+            for (uint32_t y = 0; y < lh; ++y)
+                std::memcpy(out + size_t(y) * dst_row, src + size_t(y) * src_row, src_row);
+            src_off = (src_off + mip_bytes + (eod::assets::kSectionAlign - 1u)) & ~(size_t(eod::assets::kSectionAlign) - 1u);
+        }
+        t->staging->unmap();
+        t->pending_upload = true;
+        t->last_use = g_r.vb;
+        g_r.uploads.push_back(t.get());
+        ct.textures[i] = std::move(t);
+        ++uploaded_tex;
+    }
+
+    ct.vb = std::move(vb);
+    ct.ib = std::move(ib);
+    ct.vb_bytes = vb_bytes;
+    ct.ib_bytes = ib_bytes;
+    ct.generation = gen;
+    ct.world = world;
+    ct.upload_ms = double(platform_time_us() - t0) / 1000.0;
+    std::fprintf(stderr,
+                 "[native] cooked track uploaded in %.2f ms: %zu verts (%.1f MB), %zu indices (%.1f MB), %u/%zu textures, %u objects (gen=%llu)\n",
+                 ct.upload_ms, verts.size(), double(vb_bytes) / (1024.0 * 1024.0),
+                 indices.size(), double(ib_bytes) / (1024.0 * 1024.0),
+                 uploaded_tex, world->textures.size(), world->object_count(), (unsigned long long)gen);
+    return true;
+}
+
+void draw_cooked_world(const CookedWorldCmd &cmd) {
+    if (!enabled() || !plume_ready()) return;
+    const uint64_t gen = eod::engine::active_generation();
+    const eod::core::TrackWorld *world = eod::engine::active_track();
+    if (!world || !gen) return;
+
+    // Preserve exact draw order against cars/sky/water/effects around Pass 0 and Pass 1.
+    finalize();
+    g_active = false;
+    if (!g_r.pending.empty()) flush();
+
+    if (!ensure_cooked_track_gpu(world, gen)) return;
+    auto &ct = g_r.cooked_track;
+
+    EOD_TRACE_ZONE("cooked_world_draw");
+    const DrawSurface &surf = cmd.packet.world_surface;
+    gs::Env e{};
+    if (surf.color_pitch) {
+        e.fbp = surf.color_base;
+        e.fbw = surf.color_pitch;
+        e.fpsm_mem = surf.color_format;
+        e.zbp = surf.depth_base;
+        e.zpsm = surf.depth_format;
+        e.scy1 = surf.scissor[3];
+    } else {
+        e.fbp = gs::st.ctx[0].frame & 0x1FFu;
+        e.fbw = (gs::st.ctx[0].frame >> 16) & 0x3Fu;
+        e.fpsm_mem = (gs::st.ctx[0].frame >> 24) & 0x3Fu;
+        e.zbp = gs::st.ctx[0].zbuf & 0x1FFu;
+        e.zpsm = ((gs::st.ctx[0].zbuf >> 24) & 0xFu) | 0x30u;
+        e.scy1 = int((gs::st.ctx[0].scissor >> 48) & 0x7FFu);
+    }
+
+    gs::hw::NativeSurfaces s{};
+    if (!gs::hw::native_begin(e, true, s)) return;
+
+    auto *vl = static_cast<plume::VulkanCommandList *>(g_r.list.get());
+    plume::RenderCommandList *cl = vl;
+    const VkCommandBuffer own = vl->vk;
+    vl->vk = (VkCommandBuffer)s.cmd;
+
+    record_uploads(cl);
+
+    plume::RenderTexture *color = wrapper(s.color, s.width, s.height, false);
+    plume::RenderTexture *depth = s.depth ? wrapper(s.depth, s.width, s.height, true) : nullptr;
+    plume::RenderTextureBarrier in[2] = {
+        plume::RenderTextureBarrier(color, plume::RenderTextureLayout::COLOR_WRITE),
+        plume::RenderTextureBarrier(depth, plume::RenderTextureLayout::DEPTH_WRITE)
+    };
+    cl->barriers(plume::RenderBarrierStage::GRAPHICS, in, depth ? 2 : 1);
+
+    auto &cached_fb = g_r.framebuffers[{s.color, s.depth}];
+    if (!cached_fb) {
+        const plume::RenderTexture *ca[1] = {color};
+        cached_fb = g_r.dev->createFramebuffer(plume::RenderFramebufferDesc(ca, 1, depth));
+    }
+    cl->setFramebuffer(cached_fb.get());
+    cl->setViewports(plume::RenderViewport(0, 0, (float)s.width, (float)s.height));
+    const int sc = s.scale;
+    const int32_t sx0 = surf.color_pitch ? surf.scissor[0] : 0;
+    const int32_t sy0 = surf.color_pitch ? surf.scissor[1] : 0;
+    const int32_t sx1 = surf.color_pitch ? surf.scissor[2] : (int32_t)s.gs_width - 1;
+    const int32_t sy1 = surf.color_pitch ? surf.scissor[3] : (int32_t)s.gs_height - 1;
+    cl->setScissors(plume::RenderRect(sx0 * sc, sy0 * sc, (sx1 + 1) * sc, (sy1 + 1) * sc));
+
+    if (native_only() && native_only_level() == 1) {
+        auto cit = g_only_clears.find(e.fbp);
+        if (cit != g_only_clears.end()) {
+            if (cit->second.color)
+                cl->clearColor(0, plume::RenderColor(cit->second.r, cit->second.g, cit->second.b, cit->second.a));
+            if (depth && cit->second.depth)
+                cl->clearDepth(true, cit->second.z);
+            g_only_clears.erase(cit);
+        }
+    }
+
+    // Build world-space -> Vulkan clip-space rows once per pass (model = identity in cmd.packet).
+    double a[4][4];
+    screen_matrix(cmd.packet, a);
+    const double gw = s.gs_width, gh = s.gs_height;
+    const double inv_gw2 = 2.0 / gw, inv_gh2 = 2.0 / gh;
+    const double ox = (surf.color_pitch ? surf.origin_x : (gs::st.ctx[0].xyoffset & 0xFFFFu)) / 16.0;
+    const double oy = (surf.color_pitch ? surf.origin_y : ((gs::st.ctx[0].xyoffset >> 32) & 0xFFFFu)) / 16.0;
+    const double zscale = 1.0 / depth_range(e.zpsm);
+    const double kx = (0.5 - ox) * inv_gw2 - 1.0;
+    const double ky = (0.5 - oy) * inv_gh2 - 1.0;
+    const double ws = cmd.packet.w_scale > 0 ? double(cmd.packet.w_scale) : 1.0;
+    float vp_cx[4], vp_cy[4], vp_cz[4], vp_cw[4];
+    for (int c = 0; c < 4; ++c) {
+        vp_cx[c] = float((a[0][c] * inv_gw2 + a[3][c] * kx) * ws);
+        vp_cy[c] = float((a[1][c] * inv_gh2 + a[3][c] * ky) * ws);
+        vp_cz[c] = float(a[2][c] * zscale * ws);
+        vp_cw[c] = float(a[3][c] * ws);
+    }
+    const world_visibility::Frustum6 frustum =
+        world_visibility::frustum6_from_clip_rows(vp_cx, vp_cy, vp_cz, vp_cw);
+
+    // Collect visible (object, MeshPart) draws for this pass (0 = opaque/cutout, 1 = blend).
+    const bool blend_pass = (cmd.packet.pass != 0);
+    const uint32_t color_mask = (e.fpsm_mem & 0xFu) == 1u ? 7u : 15u;
+    const uint32_t pipe_opaque = uint32_t(B_OPAQUE) | (1u << 4) | (1u << 6) | (1u << 7) | (color_mask << 8);
+    const uint32_t pipe_blend = K_STRAIGHT_ALPHA | (1u << 4) | (0u << 6) | (1u << 7) | (color_mask << 8);
+
+    ct.draws.clear();
+    const size_t n_obj = world->object_count();
+    uint64_t tested = 0, visible = 0;
+    {
+        EOD_TRACE_ZONE("cooked_world_frustum_cull");
+        for (size_t i = 0; i < n_obj; ++i) {
+            if (!world->object_alive(i)) continue;
+            if ((world->visibility_event_masks[i] & cmd.event_mask) == 0) continue;
+            if (i < world->cold.size()) {
+                const auto &cold = world->cold[i];
+                if (cold.flags & eod::assets::OBJ_EVENT_MEMBER) continue;
+                if (cold.lod_level > 0) continue;
+            }
+            const uint32_t mid = world->model_ids[i];
+            if (mid >= world->models.size()) continue;
+            const auto &mdl = world->models[mid];
+            // Static track geometry only: Simple Model (0), Point-Facing (1), Axis-Facing (2),
+            // Optional Terrain (20). Animated drones, rotators, flares, etc. run via display objects.
+            if (mdl.subtype != 0 && mdl.subtype != 1 && mdl.subtype != 2 && mdl.subtype != 20) continue;
+            const uint32_t p_begin = blend_pass ? mdl.first_blend_part : mdl.first_part;
+            const uint32_t p_end = blend_pass ? (mdl.first_part + mdl.part_count) : mdl.first_blend_part;
+            if (p_begin >= p_end) continue;
+            ++tested;
+            static const bool cooked_cull = [] {
+                const char *v = std::getenv("EOD_FRUSTUM_CULL");
+                return !v || v[0] != '0';
+            }();
+            if (cooked_cull && frustum.valid) {
+                const auto &bb = world->world_aabbs[i];
+                if (world_visibility::aabb_outside_frustum_simd(frustum, bb.min, bb.max)) continue;
+            }
+            ++visible;
+            for (uint32_t pi = p_begin; pi < p_end && pi < world->mesh_parts.size(); ++pi) {
+                const auto &part = world->mesh_parts[pi];
+                if (!part.index_count) continue;
+                uint32_t tex_idx = UINT32_MAX;
+                uint32_t mode_x = 0;
+                uint32_t mode_y = 0;
+                uint32_t pipe_key = blend_pass ? pipe_blend : pipe_opaque;
+                if (part.material < world->materials.size()) {
+                    const auto &mat = world->materials[part.material];
+                    tex_idx = mat.texture;
+                    if (tex_idx < ct.textures.size() && ct.textures[tex_idx]) {
+                        mode_x |= M_TME;
+                        if (mat.alpha == eod::assets::AlphaKind::Cutout) {
+                            mode_x |= M_TCC | M_ATE | (5u << M_ATST_SHIFT) | M_AFAIL_DISCARD;
+                            mode_y = 192u;
+                        } else if (mat.alpha == eod::assets::AlphaKind::Blend) {
+                            mode_x |= M_TCC;
+                            pipe_key = pipe_blend;
+                        }
+                    } else {
+                        tex_idx = UINT32_MAX;
+                    }
+                }
+                const uint64_t sort_key = (uint64_t(pipe_key) << 32) | uint64_t(tex_idx);
+                ct.draws.push_back({sort_key, uint32_t(i), pi, pipe_key, tex_idx, mode_x, mode_y});
+            }
+        }
+    }
+    if (tested) {
+        g_r.frustum_tested_total += tested;
+        g_r.frustum_culled_total += (tested - visible);
+        ct.total_objects_tested += tested;
+        ct.total_objects_visible += visible;
+    }
+
+    if (!ct.draws.empty()) {
+        std::sort(ct.draws.begin(), ct.draws.end(), [](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
+            return a.sort_key < b.sort_key;
+        });
+
+        cl->setGraphicsPipelineLayout(g_r.scene.layout());
+        const plume::RenderVertexBufferView vbv(ct.vb->at(0), ct.vb_bytes);
+        const plume::RenderInputSlot slot(0, sizeof(Vertex));
+        cl->setVertexBuffers(0, &vbv, 1, &slot);
+        const plume::RenderIndexBufferView ibv(ct.ib->at(0), ct.ib_bytes, plume::RenderFormat::R32_UINT);
+        cl->setIndexBuffer(&ibv);
+
+        // Clean overhead + ambient world lighting (ensures ground/track faces are never pitch-black).
+        const float lw[3] = {0.25f, 0.94f, 0.25f};
+        const float amb[3] = {92.0f, 92.0f, 92.0f};
+        const float dif[3] = {36.0f, 36.0f, 36.0f};
+
+        uint64_t bound_pipe = ~0ull;
+        plume::RenderDescriptorSet *bound_set = nullptr;
+        plume::RenderDescriptorSet *white_set = texture_set(&g_r.white, 8);
+
+        for (const auto &d : ct.draws) {
+            if (d.pipe_key != bound_pipe) {
+                auto *pl = g_r.scene.pipeline(d.pipe_key);
+                if (!pl) continue;
+                cl->setPipeline(pl);
+                bound_pipe = d.pipe_key;
+            }
+            Texture *tex = (d.tex_idx < ct.textures.size() && ct.textures[d.tex_idx]) ? ct.textures[d.tex_idx].get() : &g_r.white;
+            plume::RenderDescriptorSet *ds = (tex == &g_r.white) ? white_set : texture_set(tex, 8);
+            if (ds != bound_set) {
+                cl->setGraphicsDescriptorSet(ds, 0);
+                bound_set = ds;
+            }
+
+            const float *M = world->world_matrices[d.obj_idx].m;
+            PushConstants pc{};
+            for (int c = 0; c < 4; ++c) {
+                const float *col = M + c * 4;
+                pc.cx[c] = vp_cx[0] * col[0] + vp_cx[1] * col[1] + vp_cx[2] * col[2] + vp_cx[3] * col[3];
+                pc.cy[c] = vp_cy[0] * col[0] + vp_cy[1] * col[1] + vp_cy[2] * col[2] + vp_cy[3] * col[3];
+                pc.cz[c] = vp_cz[0] * col[0] + vp_cz[1] * col[1] + vp_cz[2] * col[2] + vp_cz[3] * col[3];
+                pc.cw[c] = vp_cw[0] * col[0] + vp_cw[1] * col[1] + vp_cw[2] * col[2] + vp_cw[3] * col[3];
+            }
+            // Transform world sun direction into object local space via M^T.
+            float ll[3] = {
+                M[0] * lw[0] + M[1] * lw[1] + M[2] * lw[2],
+                M[4] * lw[0] + M[5] * lw[1] + M[6] * lw[2],
+                M[8] * lw[0] + M[9] * lw[1] + M[10] * lw[2]
+            };
+            const float ll_len = std::sqrt(ll[0] * ll[0] + ll[1] * ll[1] + ll[2] * ll[2]);
+            if (ll_len > 1e-4f) {
+                pc.light[0] = ll[0] / ll_len;
+                pc.light[1] = ll[1] / ll_len;
+                pc.light[2] = ll[2] / ll_len;
+            } else {
+                pc.light[0] = lw[0]; pc.light[1] = lw[1]; pc.light[2] = lw[2];
+            }
+            pc.diffuse[0] = dif[0]; pc.diffuse[1] = dif[1]; pc.diffuse[2] = dif[2];
+            pc.ambient[0] = amb[0]; pc.ambient[1] = amb[1]; pc.ambient[2] = amb[2];
+            pc.ambient[3] = 128.0f;
+            pc.mode[0] = d.mode_x;
+            pc.mode[1] = d.mode_y;
+            pc.mode[2] = 0x80000000u;  // hardware tex.Sample(smp, uv) with full GPU mipmaps + aniso
+            pc.mode[3] = 0;
+
+            cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
+            const auto &part = world->mesh_parts[d.part_idx];
+            cl->drawIndexedInstanced(part.index_count, 1, part.first_index, int32_t(part.base_vertex), 0);
+        }
+        ct.total_draws += ct.draws.size();
+        EOD_PLOT("CookedWorldDraws", (int64_t)ct.draws.size());
+    }
+    if (!blend_pass) ++ct.frames_drawn;
+
+    cl->setFramebuffer(nullptr);
+    plume::RenderTextureBarrier out[2] = {
+        plume::RenderTextureBarrier(color, plume::RenderTextureLayout::GENERAL),
+        plume::RenderTextureBarrier(depth, plume::RenderTextureLayout::GENERAL)
+    };
+    cl->barriers(plume::RenderBarrierStage::ALL, out, depth ? 2 : 1);
+    vl->vk = own;
+    gs::hw::native_end();
+}
+#endif
+
 void gs_command(uint32_t kind, const void *data, uint32_t size) {
 #ifndef EOD_PLUME
     static std::unique_ptr<Mesh> custom_mesh;
@@ -6142,16 +6309,12 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
 #endif
         break;
     }
-    case CMD_WORLD_TEXTURE_INDICES: {
+    case CMD_COOKED_WORLD: {
 #ifdef EOD_PLUME
-        constexpr uint32_t header = offsetof(WorldTextureIndices, data);
-        if (size < header) return;
-        uint32_t levels;
-        std::memcpy(&levels, static_cast<const uint8_t *>(data) + offsetof(WorldTextureIndices, levels), sizeof levels);
-        if (!levels || levels > kWorldTextureLevels || size != header + world_texture_index_bytes(levels))
-            return;
-        finalize();
-        std::memcpy(&g_world_indices, data, size);
+        CookedWorldCmd cmd{};
+        if (size != sizeof cmd) return;
+        std::memcpy(&cmd, data, sizeof cmd);
+        draw_cooked_world(cmd);
 #endif
         break;
     }
@@ -6192,12 +6355,6 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
                         flush_shadows();
                         break;
                     }
-                if (it->second->world_track_gen && it->second->world_chunk_key) {
-                    const Renderer::WorldChunkVboKey wkey{it->second->world_track_gen, it->second->world_chunk_key};
-                    auto wit = g_r.world_chunk_vbos.find(wkey);
-                    if (wit != g_r.world_chunk_vbos.end() && wit->second.get() == it->second.get())
-                        g_r.world_chunk_vbos.erase(wit);
-                }
                 g_r.retired_meshes.emplace_back(g_r.vb, it->second);
                 g_r.meshes.erase(it);
             }
@@ -6237,138 +6394,16 @@ bool gs_queue_dent_accepted(const QueueStripOmission &omission, const gs::Env &e
 #endif
 }
 
-bool gs_world_strip_ready() {
-#ifdef EOD_PLUME
-    static const bool diagnostic = std::getenv("EOD_NATIVE_PASSES") || std::getenv("EOD_NATIVE_QCHECK") ||
-                                   std::getenv("EOD_R5A2_OFF") || std::getenv("EOD_GS_SKIPALL");
-    if (!g_active || g_finalized || g_have_env || !g_r.ok || gs::g_skip_frame ||
-        native_only() || diagnostic || vertex_check_on() || g_cur.kind != KIND_WORLD ||
-        g_cur.program != 0x0270 || g_cur.itop != 0x80)
-        return decline_world_strip(StripDecline::Object);
-    if ((g_cur.flags & 0x2C1) != 0x2C0 || g_cur.fge || !g_cur.world_lod.valid || !g_cur.world_texture.levels)
-        return decline_world_strip(StripDecline::Material);
-    if (g_r.pending.empty() || !g_r.shadow_pending.empty())
-        return decline_world_strip(StripDecline::Target);
-    return true;
-#else
-    return false;
-#endif
-}
+bool gs_world_strip_ready() { return false; }
 
-int world_strip_mode() {
-#ifdef EOD_PLUME
-    static const int mode = [] {
-        const char *v = std::getenv("EOD_NATIVE_WORLD_STRIP");
-        return v && (v[0] == '0' || v[0] == '2') && !v[1] ? int(v[0] - '0') : 1;
-    }();
-    return mode;
-#else
-    return 0;
-#endif
-}
+int world_strip_mode() { return 0; }
 
 bool gs_submit_world_strip(const gs::Env &env, uint64_t xy, uint32_t triangles, bool reference) {
-#ifdef EOD_PLUME
-    const auto &lod = g_cur.world_lod;
-    if (gs::g_skip_frame || env.ate || env.abe || env.date || env.fge || env.fst || !env.iip ||
-        env.fbmsk || env.zmsk || env.ztst != 2 || env.lcm || env.l || env.mmin != 4 || !env.bilinear_mag ||
-        env.wms != int(((g_cur.flags >> 4) ^ 1) & 1) || env.wmt != int(((g_cur.flags >> 5) ^ 1) & 1) ||
-        env.mxl != lod.max_level || std::lround(env.k * 16.0f) != sext12(lod.bias) ||
-        !same_surface(g_cur.world_surface, reference_surface(env, xy)))
-        return decline_world_strip(StripDecline::State);
-
-    const auto mesh = g_r.meshes.find(g_cur.mesh);
-    if (mesh == g_r.meshes.end() || !mesh->second->buf || !mesh->second->cpu ||
-        !static_cast<plume::VulkanBuffer *>(mesh->second->buf.get())->vk ||
-        mesh->second->cpu->indices.size() != size_t(triangles) * 3 || !mesh->second->cpu->k_kick ||
-        mesh->second->cpu->k_mixed)
-        return decline_world_strip(StripDecline::Mesh);
-    if (sext12((g_cur.tex_k & 0xFFF) + mesh->second->cpu->k_delta) != sext12(lod.bias) ||
-        (g_cur.tex_mxl & 7) != lod.max_level)
-        return decline_world_strip(StripDecline::State);
-
-    const DrawSurface &surface = g_cur.world_surface;
-    const Target target{surface.color_base, surface.color_pitch, surface.color_format,
-                        surface.depth_base, surface.depth_format, uint32_t(surface.scissor[3]) + 1, true};
-    uint64_t color, depth;
-    if (!(target == g_r.target) ||
-        !gs::hw::native_cached_targets(env, color, depth, !g_r.strip_framebuffer))
-        return decline_world_strip(StripDecline::Target);
-    const auto fb = g_r.framebuffers.find({color, depth});
-    const auto *framebuffer = fb == g_r.framebuffers.end() ? nullptr :
-                              static_cast<plume::VulkanFramebuffer *>(fb->second.get());
-    if (!framebuffer || !framebuffer->vk || !framebuffer->renderPass ||
-        framebuffer->colorAttachments.size() != 1 || !framebuffer->depthAttachment)
-        return decline_world_strip(StripDecline::Framebuffer);
-
-    const auto *binding = draw_world_texture(g_cur, env, false);
-    const auto *indices = draw_world_indices(binding, env);
-    if (!indices) return decline_world_strip(StripDecline::Indices);
-    FrameStats preflight{};
-    auto *tex = texture(env, preflight, lod.max_level, false, binding, indices, true);
-    if (!tex || !tex->tex || tex->pending_upload ||
-        !static_cast<plume::VulkanTexture *>(tex->tex.get())->imageView)
-        return decline_world_strip(StripDecline::Texture);
-    const uint32_t classic_sampler = !tex->replacement_id ? 0 : 1 | (env.wms ? 2 : 0) | (env.wmt ? 4 : 0);
-    const uint32_t modern_sampler = 8 | (env.wms ? 2 : 0) | (env.wmt ? 4 : 0);
-    for (uint32_t sampler : {classic_sampler, modern_sampler})
-        if (!tex->sets[sampler] || !static_cast<plume::VulkanDescriptorSet *>(tex->sets[sampler].get())->vk)
-            return decline_world_strip(StripDecline::Sampler);
-    // Opaque, GEQUAL, full writable channels, with the typed target depth buffer.
-    const uint32_t mask = (surface.color_format & 0xF) == 1 ? 7 : 15;
-    const uint32_t key = blend_classes(false, 0, 0, 0, 0) | 0xD0u | (mask << 8);
-    PreparedWorldStrip strip{tex, mesh->second.get(), {}, {tex->sets[classic_sampler].get(), tex->sets[modern_sampler].get()},
-                             key, classic_sampler};
-    for (bool modern : {false, true}) {
-        auto *pipeline = g_r.scene.pipeline(key | (modern ? K_MODERN : 0));
-        if (!pipeline || !static_cast<plume::VulkanGraphicsPipeline *>(pipeline)->vk)
-            return decline_world_strip(StripDecline::Pipeline);
-        strip.pipelines[modern] = pipeline;
-    }
-    if (!g_r.environment_set || !static_cast<plume::VulkanDescriptorSet *>(g_r.environment_set.get())->vk)
-        return decline_world_strip(StripDecline::Sampler);
-    if (!g_r.scene.layout() || !static_cast<const plume::VulkanPipelineLayout *>(g_r.scene.layout())->vk)
-        return decline_world_strip(StripDecline::Pipeline);
-    if (g_r.pending.size() == g_r.pending.capacity()) {
-        try {
-            g_r.pending.reserve(g_r.pending.size() * 2);
-        } catch (const std::bad_alloc &) {
-            return decline_world_strip(StripDecline::Queue);
-        }
-    }
-    // The exact framebuffer and its extent are invariant until this GS-worker batch
-    // flushes. The worker orders conflicting transfers, draws and resets behind it.
-    if (g_r.strip_framebuffer && (g_r.strip_framebuffer != fb->second.get() ||
-        g_r.strip_color != color || g_r.strip_depth != depth))
-        fatal("prepared world strip batch attachments changed");
-    g_r.strip_color = color;
-    g_r.strip_depth = depth;
-    g_r.strip_framebuffer = fb->second.get();
-    if (reference) {
-        if (g_world_strip_reference.texture) fatal("world strip reference was not finalized");
-        g_world_strip_reference = strip;
-        g_world_strip_reference_prims = g_frames[g_cur.frame].suppressed;
-        g_world_strip_reference_env = gs::g_env_serial;
-        return true;
-    }
-    // No later setup or batching operation may resample the first-draw state.
-    g_env = env;
-    g_xyoffset = xy;
-    g_have_env = true;
-    const size_t before = g_r.pending.size();
-    finalize(&strip);
-    g_frames[g_cur.frame].suppressed += triangles;
-    if (g_r.pending.size() != before + 1 || g_r.pending.back().tex != tex ||
-        g_r.pending.back().pipeline != key || g_r.pending.back().sampler != classic_sampler)
-        fatal("world strip admission failed to enqueue its verified draw");
-    return true;
-#else
     (void)env;
     (void)xy;
     (void)triangles;
     (void)reference;
     return false;
-#endif
 }
 
 bool gs_check_world_strip_draw(uint64_t xy, uint32_t triangles) {
@@ -6623,17 +6658,19 @@ void r6_report() {
                      (unsigned long long)(g_r.texture_bytes >> 20), g_r.textures.size(),
                      (unsigned long long)g_r.tex_evictions);
     }
-    if (g_r.frustum_tested_total || g_r.chunk_vbo_hits_total || g_r.chunk_vbo_misses_total) {
+    if (g_r.cooked_track.frames_drawn) {
+        const auto &ct = g_r.cooked_track;
         std::fprintf(stderr,
-                     "[plume-4p2] frustum(%s) culled=%llu/%llu (%.1f%%), chunk_vbo hits=%llu misses=%llu (persistent=%zu, track_gen=%llu)\n",
+                     "[native] cooked world summary: upload=%.2f ms, frames=%llu, avg_vis=%llu/%llu objects, avg_draws=%llu/f, frustum(%s) culled=%llu/%llu (%.1f%%)\n",
+                     ct.upload_ms,
+                     (unsigned long long)ct.frames_drawn,
+                     (unsigned long long)(ct.total_objects_visible / ct.frames_drawn),
+                     (unsigned long long)(ct.total_objects_tested / ct.frames_drawn),
+                     (unsigned long long)(ct.total_draws / ct.frames_drawn),
                      world_visibility::simd_backend_name(),
                      (unsigned long long)g_r.frustum_culled_total,
                      (unsigned long long)g_r.frustum_tested_total,
-                     g_r.frustum_tested_total ? 100.0 * g_r.frustum_culled_total / g_r.frustum_tested_total : 0.0,
-                     (unsigned long long)g_r.chunk_vbo_hits_total,
-                     (unsigned long long)g_r.chunk_vbo_misses_total,
-                     g_r.world_chunk_vbos.size(),
-                     (unsigned long long)g_r.active_world_track_gen);
+                     g_r.frustum_tested_total ? 100.0 * g_r.frustum_culled_total / g_r.frustum_tested_total : 0.0);
     }
     if (g_vfx_billboards || g_vfx_volume_draws[VFX_FIRE] || g_vfx_volume_draws[VFX_EXHAUST] || g_vfx_volume_draws[VFX_EMBER])
         std::fprintf(stderr, "[r6] volume VFX fire %llu smoke %llu exhaust %llu ember %llu, "

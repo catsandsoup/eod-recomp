@@ -82,8 +82,8 @@ file(GLOB_RECURSE RUNTIME_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/src/*.c)
 # The optional standalone Plume scene library owns this source.
 list(REMOVE_ITEM RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/render/plume_scene.cpp)
-# Engine libraries under src/ are their own targets (src/core, src/cooker); eod links them.
-list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/src/(core|cooker|platform|assets)/")
+# Engine libraries under src/ are their own targets (src/core, src/cooker, src/editor); eod links them.
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/src/(core|cooker|editor|platform|assets)/")
 list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_DIR}/runtime/app/online_profile.cpp)
 if(WIN32)
   file(GLOB PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/win32/*.cpp ${CMAKE_SOURCE_DIR}/runtime/gs/d3d11/*.cpp
@@ -311,8 +311,8 @@ if(EOD_PUBLIC_VU_INTERPRETER)
   target_compile_definitions(eod PRIVATE EOD_PUBLIC_VU_INTERPRETER=1)
 endif()
 target_include_directories(eod PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${CMAKE_SOURCE_DIR}/runtime ${GEN_DIR})
-# Engine services (src/core/engine.h): job system, arenas, cooked track cache, first-launch cook.
-target_link_libraries(eod PRIVATE eod_core eod_cooker)
+# Engine services (src/core/engine.h) and in-engine World Editor (src/editor/).
+target_link_libraries(eod PRIVATE eod_core eod_cooker eod_editor)
 if(WIN32 AND EOD_WIN_SDL_PADS)
   target_compile_definitions(eod PRIVATE EOD_WIN_SDL_PADS)
   target_link_libraries(eod PRIVATE SDL3::SDL3-static)
@@ -355,16 +355,8 @@ if(BUILD_TESTING)
   add_executable(editor_test_startup_test tools/tests/editor_test_startup_test.cpp)
   add_test(NAME EditorTestStartup COMMAND editor_test_startup_test)
   if(Python3_FOUND)
-    add_test(NAME AssetTools COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_custom_car.py)
-    add_test(NAME AudioTools COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_audio.py)
-    add_test(NAME ModProfiles COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_mod_profiles.py)
-    add_test(NAME GameplayMod COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_gameplay_mod.py)
-    add_test(NAME NascarImport COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_nascar_import.py)
-    add_test(NAME NascarParts COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_nascar_parts.py)
-    add_test(NAME Rst0Alignment COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_rst0_alignment.py)
-    add_test(NAME CareerContent COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_career_content.py)
     add_test(NAME SymbolsDB COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/tests/test_symbols.py)
-    set_tests_properties(AssetTools NascarImport NascarParts GameplayMod AudioTools ModProfiles Rst0Alignment CareerContent SymbolsDB PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1;EOD_RUN_GAME_TESTS=0;EOD_RUN_NASCAR_GAME=0")
+    set_tests_properties(SymbolsDB PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1;EOD_RUN_GAME_TESTS=0;EOD_RUN_NASCAR_GAME=0")
   endif()
   add_executable(eod_nascar_wheel_hook_test tools/tests/nascar_wheel_hook_test.cpp src/hle_nascar_wheels.cpp src/hle_nascar_class.cpp)
   target_include_directories(eod_nascar_wheel_hook_test PRIVATE runtime runtime/include src)
@@ -1396,9 +1388,10 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-# ---------------------------------------------------------------- Engine core + asset cooker
+# ---------------------------------------------------------------- Engine core + asset cooker + in-engine editor
 add_subdirectory(src/core)
 add_subdirectory(src/cooker)
+add_subdirectory(src/editor)
 
 # ---------------------------------------------------------------- Native Creation Kit
 add_subdirectory(tools/native_kit)

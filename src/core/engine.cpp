@@ -42,6 +42,7 @@ struct Engine {
 
     std::mutex pending_mu;          // pending_path + the Ready transition
     fs::path pending_path;
+    std::string current_event;
     std::mutex track_mu;            // TrackCache is single-writer
     std::atomic<const core::TrackWorld*> active{nullptr};
     std::atomic<std::uint64_t> generation{0};
@@ -233,6 +234,18 @@ void request_track(std::string_view track) {
     } else {
         core::log_info("[engine] track '%.*s' requested (waiting for the cook)", int(track.size()), track.data());
     }
+}
+
+void set_active_event(std::string_view event_name) {
+    if (!g) return;
+    std::lock_guard lock(g->pending_mu);
+    g->current_event.assign(event_name);
+}
+
+std::string active_event() {
+    if (!g) return {};
+    std::lock_guard lock(g->pending_mu);
+    return g->current_event;
 }
 
 const core::TrackWorld* active_track() { return g ? g->active.load(std::memory_order_acquire) : nullptr; }

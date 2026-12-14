@@ -597,6 +597,7 @@ void start() {
         return;
     }
     eod::engine::request_track(P.req.track);
+    eod::engine::set_active_event(session_event_name(P.req));
     if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) {
         log("mode is %x with %u Eves: selecting Action (0x123958)", ee_r32(kMode), ee_r32(kEveCount));
         native(f_00123958);
@@ -707,6 +708,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     else if (m.seat_vehicles[0] != 0) P.req.car = std::to_string(m.seat_vehicles[0]);
     P.req.paint = m.seat_paints[0];
     eod::engine::request_track(m.track);
+    eod::engine::set_active_event(m.event);
 
     if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
     const bool split = P.req.humans > 1;

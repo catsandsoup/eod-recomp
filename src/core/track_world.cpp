@@ -560,9 +560,58 @@ void TrackWorld::set_world_matrix(std::uint32_t obj, const Mat4& m) {
 }
 
 void TrackWorld::set_deleted(std::uint32_t obj, bool deleted) {
+    if (obj >= edit_flags.size()) return;
     if (deleted) edit_flags[obj] |= EDIT_DELETED;
     else edit_flags[obj] &= std::uint8_t(~EDIT_DELETED);
     mark_spatial_dirty();
+}
+
+void TrackWorld::set_hidden(std::uint32_t obj, bool hidden) {
+    if (obj >= edit_flags.size()) return;
+    if (hidden) edit_flags[obj] |= EDIT_HIDDEN;
+    else edit_flags[obj] &= std::uint8_t(~EDIT_HIDDEN);
+    edit_epoch_.fetch_add(1, std::memory_order_acq_rel);
+}
+
+void TrackWorld::set_visibility_mask(std::uint32_t obj, std::uint32_t mask) {
+    if (obj >= visibility_event_masks.size()) return;
+    visibility_event_masks[obj] = mask;
+    edit_epoch_.fetch_add(1, std::memory_order_acq_rel);
+}
+
+HotSnapshot TrackWorld::snapshot_hot() const {
+    EOD_ZONE("eod::core::TrackWorld::snapshot_hot");
+    HotSnapshot snap;
+    const std::size_t n = model_ids.size();
+    if (n == 0) return snap;
+    snap.world_matrices.assign(world_matrices.begin(), world_matrices.end());
+    snap.positions.assign(positions.begin(), positions.end());
+    snap.rot_hpr.assign(rot_hpr.begin(), rot_hpr.end());
+    snap.scales.assign(scales.begin(), scales.end());
+    snap.world_aabbs.assign(world_aabbs.begin(), world_aabbs.end());
+    snap.visibility_event_masks.assign(visibility_event_masks.begin(), visibility_event_masks.end());
+    snap.edit_flags.assign(edit_flags.begin(), edit_flags.end());
+    return snap;
+}
+
+bool TrackWorld::restore_hot(const HotSnapshot& snap) {
+    EOD_ZONE("eod::core::TrackWorld::restore_hot");
+    const std::size_t n = model_ids.size();
+    if (n == 0) return snap.positions.empty();
+    if (snap.world_matrices.size() != n || snap.positions.size() != n || snap.rot_hpr.size() != n ||
+        snap.scales.size() != n || snap.world_aabbs.size() != n || snap.visibility_event_masks.size() != n ||
+        snap.edit_flags.size() != n) {
+        return false;
+    }
+    std::memcpy(world_matrices.data(), snap.world_matrices.data(), n * sizeof(Mat4));
+    std::memcpy(positions.data(), snap.positions.data(), n * sizeof(Vec3));
+    std::memcpy(rot_hpr.data(), snap.rot_hpr.data(), n * sizeof(Vec3));
+    std::memcpy(scales.data(), snap.scales.data(), n * sizeof(Vec3));
+    std::memcpy(world_aabbs.data(), snap.world_aabbs.data(), n * sizeof(Aabb));
+    std::memcpy(visibility_event_masks.data(), snap.visibility_event_masks.data(), n * sizeof(std::uint32_t));
+    std::memcpy(edit_flags.data(), snap.edit_flags.data(), n * sizeof(std::uint8_t));
+    mark_spatial_dirty();
+    return true;
 }
 
 // ------------------------------------------------------------------ TrackCache

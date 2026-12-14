@@ -244,12 +244,20 @@ extern "C" void f_0034E530() {
     if (trace) camera_keys();
 
     const uint32_t special_proj = ee_r32(0x4CD474);
+    const float near_z = g_ee.fpr[12].f;
+    const float far_z = g_ee.fpr[13].f;
     const float orig_fov = g_ee.fpr[14].f;
+    const uint32_t fov_bits = g_ee.fpr[14].u;
+    float cam_rot[9], cam_pos[3];
+    for (int i = 0; i < 9; ++i) cam_rot[i] = cam_rf(0x3E57A8 + uint32_t(i) * 4u);
+    for (int i = 0; i < 3; ++i) cam_pos[i] = cam_rf(0x3E57CC + uint32_t(i) * 4u);
     const float xscale = cam_rf(0x3DD658);
     const int fov_deg = eod_fov::clamp_fov_deg(g_config.fov);
     const auto detail_pol = eod_detail::policy(g_config.detail, g_config.draw_distance);
+    const bool is_2d_or_special = eod_fov::is_2d_hud_or_special_projection(
+        special_proj, fov_bits, near_z, far_z, cam_rot, cam_pos);
     const bool apply_main_3d =
-        special_proj == 0 && std::isfinite(orig_fov) && orig_fov > 0.05f && orig_fov < 3.0f;
+        !is_2d_or_special && std::isfinite(orig_fov) && orig_fov > 0.05f && orig_fov < 3.0f;
 
     if (apply_main_3d && fov_deg != eod_fov::kDefaultFovDeg) {
         g_ee.fpr[14].f = eod_fov::apply_fov_radians(orig_fov, fov_deg, xscale);
