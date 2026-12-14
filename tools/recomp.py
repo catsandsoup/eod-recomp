@@ -293,6 +293,11 @@ WORD_PATCHES[0x0016CD04] = (0x28A20014, 0x28A20000 | BATTLE["kMaxCars"])
 WORD_PATCHES[0x0012AB20] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
 WORD_PATCHES[0x0012AB38] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
 WORD_PATCHES[0x0012AB5C] = (0x2408001E, 0x24080000 | BATTLE["kChassisCapacity"])
+# RosterSelectContest (0x12AEF0) frame (0x280) growth constants:
+# sp+0x00 special-chassis string pointers (20 -> kChassisCapacity),
+# sp+0x50 chassis-used flags (32 -> kChassisCapacity), sp+0xD0 driver-used flags (32 -> kChassisCapacity).
+_FS = (max(0, (BATTLE["kChassisCapacity"] - 20) * 4) + 15) & ~15
+_FW = max(0, (BATTLE["kChassisCapacity"] - 32) * 4)
 # C inserted before an instruction: (code, extra local label targets). Native word checked like a patch.
 INJECT_BEFORE = {
     # Awards eve_info records keep kAwardsEntries entries per event (battle_layout.h).
@@ -308,16 +313,21 @@ INJECT_BEFORE = {
     0x0012B594: (0x2402FFFF, "{ if (R[19].sw[0] == -1) {"
                  " if (g_davmap_last == R[20].sw[0]) {"
                  "   const int32_t m = (int32_t)MEM_LW(R[21].uw[0] + %#xu); int any_c = 0;"
-                 "   for (int32_t k = 0; k < m; ++k) if (MEM_LW(R[29].uw[0] + 0x50u + 4u * k)) { any_c = 1; MEM_SW(R[29].uw[0] + 0x50u + 4u * k, 0); }"
+                 "   for (int32_t k = 0; k < m; ++k) if (MEM_LW(R[29].uw[0] + %#xu + 4u * k)) { any_c = 1; MEM_SW(R[29].uw[0] + %#xu + 4u * k, 0); }"
                  "   if (g_davmap_fallback && !any_c) goto L_0012B718; g_davmap_fallback = 1;"
                  " }"
-                 " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + 0x19C); int any = 0;"
+                 " g_davmap_last = R[20].sw[0]; const uint32_t f = MEM_LW(R[29].uw[0] + %#xu); int any = 0;"
                  " const int32_t lim = R[7].sw[0] - (int32_t)MEM_LW(R[29].uw[0] + %#xu);"
                  " for (int32_t n = 0; n < lim; ++n) if (MEM_LW(f + 4u * n)) { any = 1; MEM_SW(f + 4u * n, 0); }"
-                 " if (any) goto L_0012B530; } }" % (0x7C + BATTLE["kDavmapShift"], 0x16C + 2 * max(0, (BATTLE["kChassisCapacity"] - 32) * 4)), [0x0012B530, 0x0012B718]),
+                 " if (any) goto L_0012B530; } }" % (
+                     0x7C + BATTLE["kDavmapShift"],
+                     0x50 + _FS, 0x50 + _FS,
+                     0x19C + _FS + 2 * _FW,
+                     0x16C + _FS + 2 * _FW,
+                 ), [0x0012B530, 0x0012B718]),
     # A whole pass of repeated drivers matched no free chassis (its car is not one any driver owns): in that
     # pass a driver takes any free chassis entry.
-    0x0012B68C: (0x54820014, "if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + 0x50u + R[5].uw[0])) R[2].ud[0] = R[4].ud[0];", []),
+    0x0012B68C: (0x54820014, "if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + %#xu + R[5].uw[0])) R[2].ud[0] = R[4].ud[0];" % (0x50 + _FS), []),
     0x0012B664: (0x10400027, "if (g_davmap_fallback) R[2].ud[0] = 1;", []),  # and skip the class check (12BEB8)
     0x0012AEF0: (0x27BDFD80, "g_davmap_fallback = 0; g_davmap_last = -1;", []),
     # Chain Race odd car count (0x1116E0): native half = floor(n/2) marks ceil(n/2) TrailerCars, so the extra
@@ -344,9 +354,8 @@ STRUCT_GROW.append(([0x12AB7C, 0x12AC2C, 0x12AD6C, 0x12AE34, 0x12AE60,
                      0x1202E8, 0x120314, 0x120418, 0x120520, 0x120534, 0x1221EC, 0x122230, 0x122248,
                      0x369928, 0x36993C, 0x111E14, 0x111E28] + [_va for _va in range(0x12BBD8, 0x12BC6C, 4)],
                     0x7C, 0xF8, 0x7C + BATTLE["kDavmapShift"]))
-# RosterSelectContest frame (0x280): chassis-used flags sp+0x50 and driver-used flags sp+0xD0 hold 32 each.
-_FW = max(0, (BATTLE["kChassisCapacity"] - 32) * 4)
-FRAME_GROW = {0x0012AEF0: (0x280, [(0xD0, _FW), (0x150, 2 * _FW)])}
+# RosterSelectContest frame (0x280): special-chassis ptrs sp+0x00 (20), chassis-used sp+0x50 (32), driver-used sp+0xD0 (32).
+FRAME_GROW = {0x0012AEF0: (0x280, [(0x50, _FS), (0xD0, _FS + _FW), (0x150, _FS + 2 * _FW)])}
 # Particle update 0x2E8A70 keeps one int per car at sp+0 (room for 20) and memsets CarCount()*4 of it.
 FRAME_GROW[0x002E8A70] = (0xD0, [(0x50, (BATTLE["kMaxCars"] - 20) * 4)])
 # HUD standings 0x105510 keeps 20 x 0xC entries at sp+0x100..0x1F0 before count at sp+0x1F0 and saved regs.
@@ -419,6 +428,41 @@ STRUCT_GROW.append(([
     0x144770,
 ], 0x5A8, 0x5C4, BATTLE["kKillDerbyTail"]))
 WORD_PATCHES[0x0013F79C] = (0x240405C4, 0x24040000 | BATTLE["kKillDerbySize"])
+# DemoDerbyMaster (0x13F3F0, native size 0xD0): +0x2C has 20 x 8-byte hit timers, num_cars at +0xCC.
+_DDM_NUM_CARS = 0x2C + BATTLE["kMaxCars"] * 8
+STRUCT_GROW.append(([
+    0x13F748, 0x14122C, 0x141268, 0x14127C, 0x14129C, 0x1412D8, 0x141588, 0x1449A0,
+], 0xCC, 0xD0, _DDM_NUM_CARS))
+WORD_PATCHES[0x0013F620] = (0x240400D0, 0x24040000 | (_DDM_NUM_CARS + 4))
+# DAVMap special-chassis unique-paint loop (0x12A700 L_0012AC78): when all retail paints for a chassis
+# (e.g. School Bus ~12, Hearse ~2) are used, the loop exits with R[18] == 0 leaving DAVMap->chassis[i] unset.
+# Wrap/repeat a valid paint via f_00128BE8(name, (i + k) % R[17]) so the slot is never 0/garbage.
+INJECT_BEFORE[0x0012ACF8] = (
+    0x0203102A,
+    "{ if (R[18].ud[0] == 0ull && R[17].sw[0] > 0) {"
+    " const uint64_t saved_v1 = R[3].ud[0];"
+    " const uint32_t name = MEM_LW(R[29].uw[0] + R[23].uw[0]);"
+    " const uint32_t n = R[17].uw[0];"
+    " const uint32_t base_i = (R[16].uw[0] > 0u) ? (R[16].uw[0] - 1u) : 0u;"
+    " for (uint32_t k = 0; k < n; ++k) {"
+    "   R[4].sd[0] = (int64_t)(int32_t)name;"
+    "   R[5].sd[0] = (int64_t)(int32_t)((base_i + k) % n);"
+    "   f_00128BE8();"
+    "   const uint32_t info = R[2].uw[0];"
+    "   if (info) {"
+    "     const int32_t vid = (int32_t)MEM_LW(info + 4u);"
+    "     MEM_SW(R[30].uw[0] + R[20].uw[0], (uint32_t)vid);"
+    "     if (vid < 800) break;"
+    "   }"
+    " }"
+    " R[3].ud[0] = saved_v1; } }",
+    [],
+)
+# EveTracker inline driver_ids[30] (+0x1820..+0x1897 before eve_id at +0x1898) copy loops in
+# f_0011F9E8 and f_00120150: clamp count to 30 so >30-car matches never overwrite eve_id.
+for _va, _w in ((0x0011FC44, 0x1840000D), (0x0011FD38, 0x1840000E), (0x0011FE48, 0x1840000E),
+                (0x001203D4, 0x1840000D), (0x001204C8, 0x1840000E)):
+    INJECT_BEFORE[_va] = (_w, "if (R[2].sw[0] > 30) R[2].sd[0] = 30;", [])
 # DAVMap chassis pick (0x12B9B8): draws a2 chassis without repeats from the sp+0 used flags of n = s4 candidates;
 # with more cars than candidates the probe loop (0x12BB40) spins forever. Clear the flags once all are used so
 # chassis repeat; no candidates at all ends the picks.
@@ -432,8 +476,6 @@ INJECT_BEFORE[0x0012ADB0] = (0x26B50001, "{ static int32_t picked_at_clear = -1;
                              " if (n > 0 && R[21].sw[0] >= 20 * n && R[20].sw[0] != picked_at_clear) {"
                              " picked_at_clear = R[20].sw[0]; for (int32_t i = 0; i < n; ++i) MEM_SW(R[19].uw[0] + 4u * i, 0);"
                              " R[21].sd[0] = 0; } }", [])
-_dav = INJECT_BEFORE[0x0012B594]
-INJECT_BEFORE[0x0012B594] = (_dav[0], _dav[1].replace("0x19C)", "%s)" % hex(0x19C + 2 * _FW)), _dav[2])
 # The Eve's DAVMap global (native 0x439578, 0xF8 bytes) lives at kDavmapGlobal in the grown layout.
 DAVMAP_GLOBAL_SITES = {0x0011FA38: (0x24639578, 0), 0x0011FF88: (0x24459578, 0), 0x00120170: (0x24659578, 0),
                        0x00120548: (0x24439578, 0), 0x001206F8: (0x24C69578, 0), 0x001221E4: (0x24539578, 0),

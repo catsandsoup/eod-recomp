@@ -79,7 +79,7 @@ float g_mx = -1, g_my = -1, g_wheel;
 bool g_mouse_moved, g_click, g_mouse_down, g_dragging_slider;
 frontend_draw::Hit g_slider_track{};
 frontend_draw::Rect g_status_retry_rect{};
-frontend_draw::Rect g_editor_hub_rect{};
+bool g_editor_return_to_menu = false;
 bool g_shift;
 bool g_ctrl;
 
@@ -261,7 +261,7 @@ void ensure_context() {
     io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
     io.BackendPlatformName = "eod";
     io.BackendRendererName = "eod_overlay";
-    load_font(io, 56.0f);  // drawn at any size from one atlas (linear sampling)
+    load_font(io, 96.0f);  // drawn at any size from one atlas (razor-sharp on Retina & 4K)
     unsigned char *pixels;
     int fw, fh;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &fw, &fh);
@@ -419,6 +419,15 @@ frontend::Input gather_input(bool &toggled) {
                 g_menu->set_browser_category(h.index);
             } else if (h.kind == frontend_draw::HitSubTab && g_click && g_menu) {
                 g_menu->set_rules_tab(h.index);
+            } else if (h.kind == frontend_draw::HitHomeCard && g_menu) {
+                if (g_mouse_moved || g_click) g_menu->set_home_selected(h.index);
+                if (g_click) in.accept = true;
+            } else if (h.kind == frontend_draw::HitMultiCard && g_menu) {
+                if (g_mouse_moved || g_click) g_menu->set_multi_selected(h.index);
+                if (g_click) in.accept = true;
+            } else if (h.kind == frontend_draw::HitHomeNav && g_click && g_menu) {
+                g_menu->select_home_nav(h.index);
+                play(frontend::Sound::Tab);
             }
         }
         if (g_wheel != 0 && g_menu) in.dy = g_wheel > 0 ? -1 : 1;
@@ -447,6 +456,11 @@ void apply(const frontend::Effects &fx) {
     if (fx.verbose_logging) log_set_verbose(g_config.verbose_logging);
     if (fx.audio || fx.keys || fx.input_layout) overlay_platform_apply();
     if (fx.swap_ports) overlay_platform_swap_ports();
+    if (fx.open_editor) {
+        open_menu(false);
+        g_editor_return_to_menu = true;
+        eod::editor::open_home();
+    }
     if (fx.save) config_save(g_config_path);
     if (fx.close) open_menu(false);
     if (fx.quit) {
@@ -664,13 +678,6 @@ void overlay_mouse_button(bool down) {
         return;
     }
     if (!down && g_dragging_slider) g_mouse_moved = true;
-    if (down && g_open && g_editor_hub_rect.contains(g_mx, g_my)) {
-        g_editor_hub_rect = {};
-        open_menu(false);
-        eod::editor::open_home();
-        play(frontend::Sound::Select);
-        return;
-    }
     if (down && g_status_retry_rect.contains(g_mx, g_my)) {
         if (eod::engine::retry_cook()) {
             g_status_retry_rect = {};
@@ -723,12 +730,12 @@ int overlay_error_result() { return g_error_result; }
 void overlay_show_online() {
     if (!g_available) return;
     ensure_context();
+    if (!g_open) { open_menu(true); play(frontend::Sound::Select); }
     if (g_menu) {
         g_menu->set_quick_rail(false);
         g_menu->set_tab(frontend::Tab::Play);
         g_menu->set_session_kind(game_frontend::SessionKind::Online);
     }
-    if (!g_open) { open_menu(true); play(frontend::Sound::Select); }
 }
 
 void overlay_resume_join(const game_frontend::Command &command) {
@@ -797,6 +804,11 @@ void overlay_frame() {
         fprintf(stderr, "[menu] STALL: network pump held the game thread %llu ms\n", (unsigned long long)((platform_time_us() - poll_t0) / 1000));
     static const bool trace_names = std::getenv("EOD_NETPLAY_TEST_NAMES") != nullptr;
     if (!g_available && !trace_names) return;
+    if (g_available && g_editor_return_to_menu && !eod::editor::is_open()) {
+        g_editor_return_to_menu = false;
+        ensure_context();
+        open_menu(true);
+    }
     if (g_available && g_resumed_invite) {
         overlay_show_online();
         g_menu->remember_join(*g_resumed_invite);
@@ -864,7 +876,6 @@ void overlay_frame() {
     const std::vector<std::string> speakers = netplay::session().speakers();
     if (!g_open && !eod::editor::is_open() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
-        g_editor_hub_rect = {};
         if (g_published_any) {
             g_published_any = false;
             std::lock_guard<std::mutex> lk(g_pub_mtx);
@@ -888,6 +899,7 @@ void overlay_frame() {
     c.font = g_font_main;
     c.w = (float)w;
     c.h = (float)h;
+    c.dt = io.DeltaTime;
     c.glyphs = g_glyphs;
     c.version = EOD_RECOMP_VERSION;
     if (g_import_state == 1) c.busy = "INSTALLING YOUR DISC...";
@@ -913,31 +925,11 @@ void overlay_frame() {
     }
     if (eod::editor::is_open()) {
         g_hits.clear();
-        g_editor_hub_rect = {};
         eod::editor::draw_overlay((float)w, (float)h);
     } else if (g_open) {
         frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
-        // Clickable World Editor pill in the Unified Hub top-right (also accessible via F10).
-        if (!g_menu->error_active() && !g_menu->online_modal_title()) {
-            const float sc = (float)h / 720.f;
-            const float px = 16.f * sc;
-            const char *lbl = "WORLD EDITOR [F10]";
-            const ImVec2 sz = g_font_main->CalcTextSizeA(px, (float)w, 0.f, lbl);
-            const float bw = sz.x + 22.f * sc, bh = sz.y + 10.f * sc;
-            const float bx = (float)w - bw - 18.f * sc, by = 14.f * sc;
-            g_editor_hub_rect = {bx, by, bx + bw, by + bh};
-            const bool hov = g_editor_hub_rect.contains(g_mx, g_my);
-            dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + bw, by + bh),
-                              hov ? IM_COL32(232, 122, 30, 245) : IM_COL32(30, 30, 30, 225), 4.f * sc);
-            dl->AddRect(ImVec2(bx, by), ImVec2(bx + bw, by + bh), IM_COL32(232, 122, 30, 255), 4.f * sc, 0, 1.5f * sc);
-            dl->AddText(g_font_main, px, ImVec2(bx + 11.f * sc, by + 5.f * sc),
-                        hov ? IM_COL32(18, 18, 18, 255) : IM_COL32(240, 240, 240, 255), lbl);
-        } else {
-            g_editor_hub_rect = {};
-        }
     } else {
         g_hits.clear();
-        g_editor_hub_rect = {};
     }
     if (!g_open && mutator_hud_visible) {
         const auto &mh = mutator_hooks::hud;

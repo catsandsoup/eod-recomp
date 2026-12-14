@@ -38,9 +38,9 @@ enum class TransformSpace : std::uint8_t {
 };
 
 enum class PieLaunchMode : std::uint8_t {
-    FreeRoam = 0,    // F5
-    FromCamera,      // Ctrl+Shift+F5
-    Event,           // Shift+F5
+    FreeRoam = 0,
+    FromCamera,
+    Event,
 };
 
 enum class SkyPreset : std::uint8_t {
@@ -185,7 +185,7 @@ struct EditorState {
     bool show_profiler_hud = false;
     int hub_nav = 0;           // 0=Home, 1=New Project, 2=My Projects
     int explorer_tab = 0;      // 0=Tree, 1=Models, 2=Track, 3=Layers, 4=Spawns
-    int bottom_tab = 0;        // 0=Output Log, 1=Undo History, 2=F3 Profiler
+    int bottom_tab = 0;        // 0=Output Log, 1=Undo History, 2=Profiler
     int active_hotbar_slot = 0;
 
     // Snapping & toolbar settings
@@ -260,6 +260,14 @@ struct EditorState {
     bool layer_show_barriers = true;
     bool layer_show_routes = true;
     bool layer_show_markers = true;
+
+    // 3D Viewport interaction state
+    bool viewport_rmb_dragging = false;
+    bool viewport_mmb_dragging = false;
+    bool viewport_lmb_down = false;
+    float viewport_lmb_down_x = 0.f;
+    float viewport_lmb_down_y = 0.f;
+    bool preserve_camera_on_load = false;
 };
 
 // Singleton editor state accessor (UI / main thread).

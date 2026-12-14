@@ -1598,11 +1598,18 @@ game_frontend::Snapshot Session::snapshot() const {
         s.track_pic = d.role == Impl::Role::Host ? d.track_name : d.lobby_track; s.car_pic = d.my_vehicle;
         s.route = d.route_text;
         const auto *track = d.find_track(s.track_pic);
-        bool detention = false;
+        const std::string &active_event = s.is_host ? d.event_pick : d.lobby_event;
+        const uint8_t active_preset = s.is_host ? d.gametype_preset : d.lobby_gametype_preset;
+        uint32_t event_type_code = 0;
         if (track) {
-            const auto event = std::find(track->events.begin(), track->events.end(), s.is_host ? d.event_pick : d.lobby_event);
-            detention = event != track->events.end() && track->event_types[event - track->events.begin()] == kDetention;
+            const auto event = std::find(track->events.begin(), track->events.end(), active_event);
+            if (event != track->events.end()) {
+                const size_t idx = static_cast<size_t>(event - track->events.begin());
+                if (idx < track->event_types.size()) event_type_code = track->event_types[idx];
+            }
         }
+        const bool detention = (event_type_code == kDetention);
+        const auto mode_group = match_rules::classify_mode(active_event, event_type_code, active_preset);
         const uint64_t t_now = now_us();
         s.local_split_p2 = d.local_split_p2;
         const uint8_t local_id = d.role == Impl::Role::Host ? 0 : d.my_id;
@@ -1648,11 +1655,16 @@ game_frontend::Snapshot Session::snapshot() const {
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.capacity()),s.phase == S::Phase::Lobby && !d.human_battle(),"Includes the host. Race capacity depends on the event."});
             const bool lobby = s.phase == S::Phase::Lobby;
-            s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.match.kills),lobby,"Battle: net kills a driver needs to win (1-" + std::to_string(match_rules::kMaxKills) + ")."});
-            s.options.push_back({"laps","LAPS",match_rules::laps_label(d.match.laps),lobby,"Races, Gauntlet and Detention: number of laps."});
-            s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.match.time_limit_s),lobby,"Soccer, Capture the Flag and Wrangling: match length."});
-            s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.match.flags),lobby,"Capture the Flag: captures a driver needs to win."});
-            s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.match.targets),lobby,"Gauntlet, Detention, Wrangling and Soccer: target count (ALL VS 1 or 2-" + std::to_string(match_rules::kMaxTargets) + ")."});
+            if (match_rules::mode_uses_kills(mode_group, active_preset))
+                s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.match.kills),lobby,"Battle: net kills a driver needs to win (1-" + std::to_string(match_rules::kMaxKills) + ")."});
+            if (match_rules::mode_uses_laps(mode_group))
+                s.options.push_back({"laps","LAPS",match_rules::laps_label(d.match.laps),lobby,"Races, Gauntlet and Detention: number of laps."});
+            if (match_rules::mode_uses_time_limit(mode_group))
+                s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.match.time_limit_s),lobby,"Soccer, Capture the Flag and Wrangling: match length."});
+            if (match_rules::mode_uses_flags(mode_group))
+                s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.match.flags),lobby,"Capture the Flag: captures a driver needs to win."});
+            if (match_rules::mode_uses_targets(mode_group))
+                s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.match.targets),lobby,"Gauntlet, Detention, Wrangling and Soccer: target count (ALL VS 1 or 2-" + std::to_string(match_rules::kMaxTargets) + ")."});
             s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
@@ -1675,11 +1687,16 @@ game_frontend::Snapshot Session::snapshot() const {
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.lobby_capacity),false,"Host only."});
-            s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.lobby_match.kills),false,"Host only."});
-            s.options.push_back({"laps","LAPS",match_rules::laps_label(d.lobby_match.laps),false,"Host only."});
-            s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.lobby_match.time_limit_s),false,"Host only."});
-            s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.lobby_match.flags),false,"Host only."});
-            s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.lobby_match.targets),false,"Host only."});
+            if (match_rules::mode_uses_kills(mode_group, active_preset))
+                s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.lobby_match.kills),false,"Host only."});
+            if (match_rules::mode_uses_laps(mode_group))
+                s.options.push_back({"laps","LAPS",match_rules::laps_label(d.lobby_match.laps),false,"Host only."});
+            if (match_rules::mode_uses_time_limit(mode_group))
+                s.options.push_back({"time_limit","TIME LIMIT",match_rules::time_label(d.lobby_match.time_limit_s),false,"Host only."});
+            if (match_rules::mode_uses_flags(mode_group))
+                s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.lobby_match.flags),false,"Host only."});
+            if (match_rules::mode_uses_targets(mode_group))
+                s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.lobby_match.targets),false,"Host only."});
             s.options.push_back({"ai_bots","AI BOTS",ai_label(d.lobby_ai_count),false,"Host only."});
             s.options.push_back({"track", "TRACK", d.lobby_track, false, "Host only."});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), false,
@@ -1702,7 +1719,13 @@ game_frontend::Snapshot Session::snapshot() const {
         for (const auto &opt : Impl::rule_options)
             s.options.push_back({opt.id,opt.label,(d.rules & opt.bit) ? "ON" : "OFF",s.is_host,
                                  "Applies to all players. Locked during the race."});
+        const bool show_turbo_tune = (d.rules & netplay_hooks::Turbo) != 0;
+        const bool show_chicken_tune = (d.rules & netplay_hooks::Chickens) != 0 ||
+                                       (active_preset != mutator::PRESET_STANDARD && mutator::preset_uses_weapons(active_preset));
         for (const auto &opt : Impl::tune_options) {
+            if (opt.tune == netplay_hooks::TurboStrength && !show_turbo_tune) continue;
+            if ((opt.tune == netplay_hooks::ChickenReload || opt.tune == netplay_hooks::ChickenForce ||
+                 opt.tune == netplay_hooks::ChickenSize) && !show_chicken_tune) continue;
             char value[24]; std::snprintf(value, sizeof value, "%.2f%s", d.tuning[opt.tune] * 0.25, opt.unit);
             s.options.push_back({opt.id, opt.label, value, s.is_host, "Applies to all players. Locked during the race."});
         }
@@ -1715,7 +1738,11 @@ game_frontend::Snapshot Session::snapshot() const {
     // Unified Front-End persistent catalog & live state (Phases 2-5)
     s.catalog_ready = session_catalog::ready();
     s.ee_state = static_cast<int>(session_ee_state());
-    for (const auto &tr : session_catalog::tracks()) { s.retail_tracks.push_back(tr.name); s.retail_track_events.push_back(tr.events); }
+    for (const auto &tr : session_catalog::tracks()) {
+        s.retail_tracks.push_back(tr.name);
+        s.retail_track_events.push_back(tr.events);
+        s.retail_track_event_types.push_back(tr.event_types);
+    }
     s.retail_cars = session_catalog::models();
     // Build full class-sorted Car Catalog (Compact -> Midsize -> Muscle -> Special -> Trailers -> Modded)
     {

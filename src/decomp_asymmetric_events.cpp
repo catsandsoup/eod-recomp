@@ -408,7 +408,12 @@ void decomp_0014B1F0(void) {
 
     int32_t cap = reg_s32(2);
     const int32_t desc_count = lw(desc + kDescOffCarCount);
+    const int32_t max_inline = static_cast<int32_t>(kSoccerInlineSlotsPerTeam * 2u);
     if (desc_count < cap) {
+        cap = desc_count;
+    } else if (desc_count > cap && desc_count <= max_inline) {
+        // User/custom setup requested more cars than the track's default SoccerMaxCars (e.g. 6 on Baxter);
+        // expand up to the 5v5 (10-car) inline team capacity so all spawned cars (0..desc_count-1) are assigned.
         cap = desc_count;
     }
     const int32_t raw_per_team = (cap + (cap < 0 ? 1 : 0)) >> 1;
@@ -1900,7 +1905,7 @@ void f_0014B1F0(void) {
     const uint32_t desc = reg(4);
     const int32_t desc_count = lw(desc + kDescOffCarCount);
     soccer_extra_slots().clear();
-    if (desc_count <= static_cast<int32_t>(kSoccerInlineSlotsPerTeam * 2u)) {
+    if (desc_count <= 6) {
         diff_run(0x0014B1F0u, decomp_0014B1F0, f_0014B1F0_orig);
     } else {
         decomp_0014B1F0();

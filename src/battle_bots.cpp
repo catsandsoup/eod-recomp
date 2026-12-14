@@ -101,8 +101,18 @@ extern "C" void f_0012C158(void) {
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
     const bool trailer_race = (event_type & netplay::LobbyInvariants::kTrailerEventFlag) != 0;
-    const uint32_t max_drivers = netplay::max_drivers_for_event(
+    const bool flag_event = ((event_type & 0xFFu) == 34u) || (event_type == 0x08000217u);
+    const bool soccer_event = ((event_type & 0xFFu) == 21u);
+    constexpr uint32_t kFlagMasterMaxCars = 20u;
+    constexpr uint32_t kSoccerMasterMaxCars = 10u; // SoccerMaster embeds two fixed 5-car team arrays (stride 0x15C)
+    uint32_t max_drivers = netplay::max_drivers_for_event(
         event_type, battle_layout::kMaxCars);
+    if (flag_event) {
+        max_drivers = std::min(max_drivers, kFlagMasterMaxCars);
+    }
+    if (soccer_event) {
+        max_drivers = std::min(max_drivers, kSoccerMasterMaxCars);
+    }
     // "Battle (4 AI)" / "Battle (8 AI)": the humans plus that many AI, within the
     // ten cars native 0x12C158 already allows two humans. Their participant
     // records fit the enlarged BattleMaster (battle_layout.h).
@@ -111,19 +121,39 @@ extern "C" void f_0012C158(void) {
     const int override_ai = session_ai_override();
     eod_battle_0012C158();
     const uint32_t orig_count = g_ee.r[2].uw[0];
-    // Explicit EOD_DIRECT_START ai=<0..15> override: works on Battle AND any Race/Derby/Gauntlet
+    // Explicit EOD_DIRECT_START ai=<0..127|255> override: works on Battle AND any Race/Derby/Gauntlet
     // template so "Force Free Roam" (ai=0) spawns only the player car on that exact map variation,
-    // and ai=1..15 spawns the requested AI count.
+    // ai=1..127 spawns the requested AI count, and ai=255 (fill-to-max) fills the grid with 2-slot
+    // headroom for Pace/Ghost cars.
     if (override_ai >= 0 && humans >= 1 && humans <= 4) {
         const uint32_t remote = netplay_hooks::remote_humans ? netplay_hooks::remote_humans() : 0;
-        const uint32_t total = netplay::resolve_grid_driver_count(
-            humans, remote, override_ai, event_type, battle_layout::kMaxCars);
+        uint32_t total = 0;
+        if (override_ai == 255) {
+            const uint32_t fill_cap = netplay::max_drivers_for_event(
+                event_type, battle_layout::kMaxCars - 2u);
+            total = std::max(std::min(humans + remote, max_drivers), std::min(fill_cap, max_drivers));
+        } else {
+            total = std::min(
+                netplay::resolve_grid_driver_count(
+                    humans, remote, override_ai, event_type, battle_layout::kMaxCars),
+                max_drivers);
+        }
+        if (target == 0xFFFFFFFFu && (trailer_race || is_special_chassis_event(event_type))) {
+            total = std::min(total, orig_count);
+        }
         ret_s32(static_cast<int32_t>(total));
         return;
     }
     const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
     if (!online && g_config.offline_ai_bots > 0 && humans >= 1 && humans <= 4) {
-        uint32_t total = std::min(humans + static_cast<uint32_t>(g_config.offline_ai_bots), max_drivers);
+        uint32_t total = 0;
+        if (g_config.offline_ai_bots == 255) {
+            const uint32_t fill_cap = netplay::max_drivers_for_event(
+                event_type, battle_layout::kMaxCars - 2u);
+            total = std::max(std::min(humans, max_drivers), std::min(fill_cap, max_drivers));
+        } else {
+            total = std::min(humans + static_cast<uint32_t>(g_config.offline_ai_bots), max_drivers);
+        }
         if (target == 0xFFFFFFFFu && (trailer_race || is_special_chassis_event(event_type))) {
             total = std::min(total, orig_count);
         }

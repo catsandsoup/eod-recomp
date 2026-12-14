@@ -163,8 +163,8 @@ static int save_edit(int argc, char **argv) {
 static bool g_game_started = false;
 
 [[noreturn]] void app_exit(int code) {
+    gs_shutdown();  // drains and joins the GS worker BEFORE engine::shutdown unmaps TrackWorld
     eod::engine::shutdown();  // cancels a running cook (cooked/ stays intact) and joins engine jobs
-    gs_shutdown();  // drains and joins the GS worker (docs/WORKER_SHUTDOWN.md)
     if (const char *path = getenv("EOD_DUMP_RAM")) {  // EE main memory at exit (debugging)
         if (FILE *f = host_fopen(path, "wb")) {
             std::vector<uint8_t> buf(32u << 20);

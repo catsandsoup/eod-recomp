@@ -1167,7 +1167,7 @@ void fill_camera(Packet &p) {
 // The model matrix and colours of a matrix packet (0x35CD28; layout as scene_tap::object).
 void read_matrix_packet(uint32_t packet, Packet &p) {
     std::memset(p.model, 0, sizeof p.model);
-    if (!packet) {
+    if (!packet || packet == 0xFFFFFFFFu || packet >= EE_RAM_SIZE - 0x80u) {
         p.model[0] = p.model[5] = p.model[10] = 1;
         return;
     }

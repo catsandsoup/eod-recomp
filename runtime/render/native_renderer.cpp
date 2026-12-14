@@ -426,6 +426,7 @@ struct Renderer {
         uint64_t vb_bytes = 0;
         uint64_t ib_bytes = 0;
         std::vector<std::unique_ptr<Texture>> textures;
+        std::vector<uint8_t> tex_additive;
         std::vector<CookedDraw> draws;
         uint64_t frames_drawn = 0;
         uint64_t total_objects_tested = 0;
@@ -5893,6 +5894,7 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
         g_r.trash.push_back(std::move(tr));
     }
     ct.textures.clear();
+    ct.tex_additive.clear();
     ct.draws.clear();
     ct.generation = 0;
     ct.world = nullptr;
@@ -5928,9 +5930,20 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
 
     const auto texels = world->file().raw(eod::assets::Section::TexelData);
     ct.textures.resize(world->textures.size());
+    ct.tex_additive.assign(world->textures.size(), 0u);
     uint32_t uploaded_tex = 0;
     for (size_t i = 0; i < world->textures.size(); ++i) {
         const auto &td = world->textures[i];
+        {
+            std::string_view sv = world->str(td.name);
+            std::string low;
+            low.reserve(sv.size());
+            for (unsigned char c : sv) low.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
+            if (low == "light.tex" || low == "light2.tex" || low.find("flare") != std::string::npos ||
+                low.find("glow") != std::string::npos) {
+                ct.tex_additive[i] = 1u;
+            }
+        }
         if (!td.width || !td.height || !td.mip_levels || td.texel_offset + td.texel_bytes > texels.size())
             continue;
         const uint32_t mips = std::min<uint32_t>(td.mip_levels, 10u);
@@ -5999,10 +6012,10 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
         e.zpsm = surf.depth_format;
         e.scy1 = surf.scissor[3];
     } else {
-        e.fbp = gs::st.ctx[0].frame & 0x1FFu;
+        e.fbp = (gs::st.ctx[0].frame & 0x1FFu) * 32u;
         e.fbw = (gs::st.ctx[0].frame >> 16) & 0x3Fu;
         e.fpsm_mem = (gs::st.ctx[0].frame >> 24) & 0x3Fu;
-        e.zbp = gs::st.ctx[0].zbuf & 0x1FFu;
+        e.zbp = (gs::st.ctx[0].zbuf & 0x1FFu) * 32u;
         e.zpsm = ((gs::st.ctx[0].zbuf >> 24) & 0xFu) | 0x30u;
         e.scy1 = int((gs::st.ctx[0].scissor >> 48) & 0x7FFu);
     }
@@ -6051,8 +6064,14 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     }
 
     // Build world-space -> Vulkan clip-space rows once per pass (model = identity in cmd.packet).
+    Packet cam_pkt = cmd.packet;
+    if (frame_pacing::global_pacer().interpolation_enabled()) {
+        g_r.pose_interp.submit_camera(cam_pkt.rotation, cam_pkt.position, cam_pkt.frame);
+        const float alpha = static_cast<float>(frame_pacing::global_pacer().alpha());
+        g_r.pose_interp.evaluate_camera(alpha, cam_pkt.rotation, cam_pkt.position);
+    }
     double a[4][4];
-    screen_matrix(cmd.packet, a);
+    screen_matrix(cam_pkt, a);
     const double gw = s.gs_width, gh = s.gs_height;
     const double inv_gw2 = 2.0 / gw, inv_gh2 = 2.0 / gh;
     const double ox = (surf.color_pitch ? surf.origin_x : (gs::st.ctx[0].xyoffset & 0xFFFFu)) / 16.0;
@@ -6061,21 +6080,27 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     const double kx = (0.5 - ox) * inv_gw2 - 1.0;
     const double ky = (0.5 - oy) * inv_gh2 - 1.0;
     const double ws = cmd.packet.w_scale > 0 ? double(cmd.packet.w_scale) : 1.0;
-    float vp_cx[4], vp_cy[4], vp_cz[4], vp_cw[4];
+    double vp_cx[4], vp_cy[4], vp_cz[4], vp_cw[4];
+    float vp_cx_f[4], vp_cy_f[4], vp_cz_f[4], vp_cw_f[4];
     for (int c = 0; c < 4; ++c) {
-        vp_cx[c] = float((a[0][c] * inv_gw2 + a[3][c] * kx) * ws);
-        vp_cy[c] = float((a[1][c] * inv_gh2 + a[3][c] * ky) * ws);
-        vp_cz[c] = float(a[2][c] * zscale * ws);
-        vp_cw[c] = float(a[3][c] * ws);
+        vp_cx[c] = (a[0][c] * inv_gw2 + a[3][c] * kx) * ws;
+        vp_cy[c] = (a[1][c] * inv_gh2 + a[3][c] * ky) * ws;
+        vp_cz[c] = a[2][c] * zscale * ws;
+        vp_cw[c] = a[3][c] * ws;
+        vp_cx_f[c] = float(vp_cx[c]);
+        vp_cy_f[c] = float(vp_cy[c]);
+        vp_cz_f[c] = float(vp_cz[c]);
+        vp_cw_f[c] = float(vp_cw[c]);
     }
     const world_visibility::Frustum6 frustum =
-        world_visibility::frustum6_from_clip_rows(vp_cx, vp_cy, vp_cz, vp_cw);
+        world_visibility::frustum6_from_clip_rows(vp_cx_f, vp_cy_f, vp_cz_f, vp_cw_f);
 
     // Collect visible (object, MeshPart) draws for this pass (0 = opaque/cutout, 1 = blend).
     const bool blend_pass = (cmd.packet.pass != 0);
     const uint32_t color_mask = (e.fpsm_mem & 0xFu) == 1u ? 7u : 15u;
     const uint32_t pipe_opaque = uint32_t(B_OPAQUE) | (1u << 4) | (1u << 6) | (1u << 7) | (color_mask << 8);
     const uint32_t pipe_blend = K_STRAIGHT_ALPHA | (1u << 4) | (0u << 6) | (1u << 7) | (color_mask << 8);
+    const uint32_t pipe_add = uint32_t(B_ADD) | (1u << 4) | (0u << 6) | (1u << 7) | (color_mask << 8);
 
     ct.draws.clear();
     const size_t n_obj = world->object_count();
@@ -6084,7 +6109,6 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
         EOD_TRACE_ZONE("cooked_world_frustum_cull");
         for (size_t i = 0; i < n_obj; ++i) {
             if (!world->object_alive(i)) continue;
-            if ((world->visibility_event_masks[i] & cmd.event_mask) == 0) continue;
             if (i < world->cold.size()) {
                 const auto &cold = world->cold[i];
                 if (cold.flags & eod::assets::OBJ_EVENT_MEMBER) continue;
@@ -6093,9 +6117,15 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
             const uint32_t mid = world->model_ids[i];
             if (mid >= world->models.size()) continue;
             const auto &mdl = world->models[mid];
-            // Static track geometry only: Simple Model (0), Point-Facing (1), Axis-Facing (2),
-            // Optional Terrain (20). Animated drones, rotators, flares, etc. run via display objects.
-            if (mdl.subtype != 0 && mdl.subtype != 1 && mdl.subtype != 2 && mdl.subtype != 20) continue;
+            // Static track geometry only: Simple Model (0) and Optional Terrain (20).
+            // Point-Facing (1), Axis-Facing (2), animated drones, rotators, flares, etc.
+            // run via display objects (run_mlist_display_objects_pass).
+            if (mdl.subtype != 0 && mdl.subtype != 20) continue;
+            if (mdl.subtype == 20) {
+                if (i >= world->cold.size()) continue;
+                const int32_t cm = world->cold[i].cond_mode;
+                if (cm <= 0 || (cmd.event_mask & (1u << (uint32_t(cm - 1) & 31u))) == 0) continue;
+            }
             const uint32_t p_begin = blend_pass ? mdl.first_blend_part : mdl.first_part;
             const uint32_t p_end = blend_pass ? (mdl.first_part + mdl.part_count) : mdl.first_blend_part;
             if (p_begin >= p_end) continue;
@@ -6121,7 +6151,9 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
                     tex_idx = mat.texture;
                     if (tex_idx < ct.textures.size() && ct.textures[tex_idx]) {
                         mode_x |= M_TME;
-                        if (mat.alpha == eod::assets::AlphaKind::Cutout) {
+                        if (tex_idx < ct.tex_additive.size() && ct.tex_additive[tex_idx]) {
+                            pipe_key = pipe_add;
+                        } else if (mat.alpha == eod::assets::AlphaKind::Cutout) {
                             mode_x |= M_TCC | M_ATE | (5u << M_ATST_SHIFT) | M_AFAIL_DISCARD;
                             mode_y = 192u;
                         } else if (mat.alpha == eod::assets::AlphaKind::Blend) {
@@ -6183,10 +6215,15 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
             PushConstants pc{};
             for (int c = 0; c < 4; ++c) {
                 const float *col = M + c * 4;
-                pc.cx[c] = vp_cx[0] * col[0] + vp_cx[1] * col[1] + vp_cx[2] * col[2] + vp_cx[3] * col[3];
-                pc.cy[c] = vp_cy[0] * col[0] + vp_cy[1] * col[1] + vp_cy[2] * col[2] + vp_cy[3] * col[3];
-                pc.cz[c] = vp_cz[0] * col[0] + vp_cz[1] * col[1] + vp_cz[2] * col[2] + vp_cz[3] * col[3];
-                pc.cw[c] = vp_cw[0] * col[0] + vp_cw[1] * col[1] + vp_cw[2] * col[2] + vp_cw[3] * col[3];
+                const double c0 = col[0], c1 = col[1], c2 = col[2], c3 = col[3];
+                pc.cx[c] = float(vp_cx[0] * c0 + vp_cx[1] * c1 + vp_cx[2] * c2 + vp_cx[3] * c3);
+                pc.cy[c] = float(vp_cy[0] * c0 + vp_cy[1] * c1 + vp_cy[2] * c2 + vp_cy[3] * c3);
+                pc.cz[c] = float(vp_cz[0] * c0 + vp_cz[1] * c1 + vp_cz[2] * c2 + vp_cz[3] * c3);
+                pc.cw[c] = float(vp_cw[0] * c0 + vp_cw[1] * c1 + vp_cw[2] * c2 + vp_cw[3] * c3);
+            }
+            if (blend_pass) {
+                constexpr float kDecalZBias = 2e-5f;
+                for (int c = 0; c < 4; ++c) pc.cz[c] += kDecalZBias * pc.cw[c];
             }
             // Transform world sun direction into object local space via M^T.
             float ll[3] = {

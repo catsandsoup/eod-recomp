@@ -178,6 +178,7 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
         return false;
     }
     s_orbit_state.active = true;
+    if (!s_orbit_state.user_controlling) return false;
 
     Vector3f center = s_orbit_state.center;
     if (ctx->target_pos.length_sq() > 0.01f) {
@@ -187,7 +188,7 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
         if (sane(mgr_ptr, sizeof(CarMgrTable))) {
             auto* mgr = reinterpret_cast<CarMgrTable*>(ee_ptr(mgr_ptr));
             int slot = ctx->participant_slot;
-            if (slot >= 0 && slot < 20 && mgr->actors[slot].active) {
+            if (slot >= 0 && slot < static_cast<int>(battle_layout::kMaxCars) && mgr->actors[slot].active) {
                 center = mgr->actors[slot].position + Vector3f(0.0f, 0.65f, 0.0f);
             }
         }
@@ -241,7 +242,7 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
 }
 
 bool showroom_spawn_yard_car(int slot_id, int vehicle_id, int paint_index, float rot_y) {
-    if (slot_id < 0 || slot_id >= 20) return false;
+    if (slot_id < 0 || slot_id >= static_cast<int>(battle_layout::kMaxCars)) return false;
     const uint32_t mgr_ptr = ee_r32(0x00495D80);
     if (!sane(mgr_ptr, sizeof(CarMgrTable))) return false;
     auto* mgr = reinterpret_cast<CarMgrTable*>(ee_ptr(mgr_ptr));
@@ -287,7 +288,7 @@ bool showroom_spawn_yard_car(int slot_id, int vehicle_id, int paint_index, float
 }
 
 void showroom_update_turntable(float dt) {
-    if (!s_orbit_state.turntable_enabled) return;
+    if (!s_orbit_state.active || !s_orbit_state.turntable_enabled) return;
     s_orbit_state.turntable_angle += s_orbit_state.turntable_speed * dt;
     const float two_pi = 2.0f * static_cast<float>(M_PI);
     while (s_orbit_state.turntable_angle >= two_pi) {

@@ -449,6 +449,10 @@ bool platform_pump() {
     }();
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+#ifdef __APPLE__
+        if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_Q && (e.key.mod & SDL_KMOD_GUI))
+            return false;
+#endif
         if (scripted_input_only && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP ||
             e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP ||
             e.type == SDL_EVENT_MOUSE_WHEEL || e.type == SDL_EVENT_MOUSE_MOTION)) continue;

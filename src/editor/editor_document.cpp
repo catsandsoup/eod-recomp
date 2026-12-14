@@ -382,6 +382,52 @@ core::TrackWorld* sync_active_world() {
             st.barrier_heights[i] = w->barriers[i].height;
         }
         st.selected_event_template = 0;
+        if (!st.preserve_camera_on_load) {
+            // Auto-frame camera onto the track start / markers / object centroid.
+            const auto route_nodes = w->file().get<assets::RouteNode>(assets::Section::RouteNodes);
+            const auto markers = w->file().get<assets::Marker>(assets::Section::Markers);
+            if (route_nodes.size() >= 2) {
+                const auto& n0 = route_nodes[0];
+                const auto& n1 = route_nodes[1];
+                float dx = n1.pos[0] - n0.pos[0];
+                float dz = n1.pos[2] - n0.pos[2];
+                const float len = std::sqrt(dx * dx + dz * dz);
+                if (len > 1e-3f) {
+                    dx /= len;
+                    dz /= len;
+                } else {
+                    dx = 0.f;
+                    dz = 1.f;
+                }
+                st.camera.pos = {n0.pos[0] - dx * 48.f, n0.pos[1] + 36.f, n0.pos[2] - dz * 48.f};
+                st.camera.yaw_deg = std::atan2(dx, dz) * (180.f / 3.14159265f);
+                st.camera.pitch_deg = -26.f;
+            } else if (!markers.empty()) {
+                const auto& m0 = markers[0];
+                st.camera.pos = {m0.pos[0], m0.pos[1] + 36.f, m0.pos[2] - 48.f};
+                st.camera.yaw_deg = 0.f;
+                st.camera.pitch_deg = -26.f;
+            } else if (w->object_count() > 0) {
+                double sx = 0.0, sy = 0.0, sz = 0.0;
+                std::size_t cnt = 0;
+                const std::uint32_t step = std::max<std::uint32_t>(1u, w->object_count() / 256u);
+                for (std::uint32_t i = 0; i < w->object_count(); i += step) {
+                    const core::Vec3 p = w->positions[i];
+                    if (std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z)) {
+                        sx += p.x;
+                        sy += p.y;
+                        sz += p.z;
+                        ++cnt;
+                    }
+                }
+                if (cnt > 0) {
+                    st.camera.pos = {float(sx / cnt), float(sy / cnt) + 48.f, float(sz / cnt) - 64.f};
+                    st.camera.yaw_deg = 0.f;
+                    st.camera.pitch_deg = -30.f;
+                }
+            }
+        }
+        st.preserve_camera_on_load = false;
         log_msg(0, "Loaded track '%s' (%u objects, %zu models, %zu barriers, %zu collision tris)",
                 st.active_track_stem.c_str(), w->object_count(), w->models.size(),
                 w->barriers.size(), w->collision_tris.size());
@@ -536,6 +582,7 @@ bool load_project_json(const fs::path& path) {
             st.camera.yaw_deg = cam[3];
             st.camera.pitch_deg = cam[4];
             st.camera.fly_speed = std::clamp(cam[5], 5.f, 400.f);
+            st.preserve_camera_on_load = true;
         }
     }
 

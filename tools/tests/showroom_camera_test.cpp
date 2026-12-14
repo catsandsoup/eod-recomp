@@ -93,8 +93,8 @@ static bool vec3_approx(const Vector3f& a, const Vector3f& b, float eps = 1e-3f)
 // Test 1: Struct Layouts, Sizes, and Byte Offsets
 // -----------------------------------------------------------------------------
 static void test_struct_layouts() {
-    TEST_ASSERT(sizeof(YardActorEntry) == 0x12C, "YardActorEntry must be exactly 0x12C (300) bytes");
-    TEST_ASSERT(sizeof(CarMgrTable) == 0x1818, "CarMgrTable must be exactly 0x1818 (6168) bytes");
+    TEST_ASSERT(sizeof(YardActorEntry) == battle_layout::kCarMgrStride, "YardActorEntry must be exactly 0x12C (300) bytes");
+    TEST_ASSERT(sizeof(CarMgrTable) == battle_layout::kCarMgrSize, "CarMgrTable must match battle_layout::kCarMgrSize");
     TEST_ASSERT(sizeof(CameraTrackEntry) == 0x48, "CameraTrackEntry must be exactly 0x48 (72) bytes");
     TEST_ASSERT(sizeof(Matrix4x4f) == 0x40, "Matrix4x4f must be 0x40 (64) bytes");
     TEST_ASSERT(sizeof(Matrix3x4f) == 0x30, "Matrix3x4f must be 0x30 (48) bytes");
@@ -117,10 +117,10 @@ static void test_struct_layouts() {
 
     // Offsets in CarMgrTable
     TEST_ASSERT(offsetof(CarMgrTable, actors) == 0x00, "CarMgrTable::actors at +0x00");
-    TEST_ASSERT(offsetof(CarMgrTable, active_count) == 0x1770, "CarMgrTable::active_count at +0x1770");
-    TEST_ASSERT(offsetof(CarMgrTable, total_yard_count) == 0x1774, "CarMgrTable::total_yard_count at +0x1774");
-    TEST_ASSERT(offsetof(CarMgrTable, slot_map) == 0x1778, "CarMgrTable::slot_map at +0x1778");
-    TEST_ASSERT(offsetof(CarMgrTable, slot_order) == 0x17C8, "CarMgrTable::slot_order at +0x17C8");
+    TEST_ASSERT(offsetof(CarMgrTable, active_count) == battle_layout::kCarMgrCounters, "CarMgrTable::active_count at kCarMgrCounters");
+    TEST_ASSERT(offsetof(CarMgrTable, total_yard_count) == battle_layout::kCarMgrCounters + 4, "CarMgrTable::total_yard_count at kCarMgrCounters + 4");
+    TEST_ASSERT(offsetof(CarMgrTable, slot_map) == battle_layout::kCarMgrCounters + 8, "CarMgrTable::slot_map at kCarMgrCounters + 8");
+    TEST_ASSERT(offsetof(CarMgrTable, slot_order) == battle_layout::kCarMgrCounters + 8 + battle_layout::kMaxCars * 4, "CarMgrTable::slot_order after slot_map");
 
     // Offsets in RenderCameraContext
     TEST_ASSERT(offsetof(RenderCameraContext, view_matrix) == 0x00, "RenderCameraContext::view_matrix at +0x00");
@@ -139,6 +139,8 @@ static void test_struct_layouts() {
 static void test_orbit_camera_math() {
     auto& state = showroom_get_orbit_state();
     showroom_reset_orbit();
+    state.enabled = true;
+    state.user_controlling = true;
 
     state.center = {0.0f, 0.65f, 0.0f};
     state.yaw = 0.0f;
@@ -189,6 +191,8 @@ static void test_orbit_camera_math() {
 static void test_input_and_clamping() {
     auto& state = showroom_get_orbit_state();
     showroom_reset_orbit();
+    state.enabled = true;
+    state.user_controlling = true;
 
     // 1. Right stick horizontal deflection (rx = 255)
     s_mock_pad = {};
@@ -228,6 +232,8 @@ static void test_input_and_clamping() {
 static void test_auto_recentering() {
     auto& state = showroom_get_orbit_state();
     showroom_reset_orbit();
+    state.enabled = true;
+    state.user_controlling = true;
 
     // Deflect camera
     showroom_on_mouse_drag(100.0f, 50.0f);
@@ -303,6 +309,7 @@ static void test_yard_actor_spawner() {
 // -----------------------------------------------------------------------------
 static void test_turntable_rotation() {
     auto& state = showroom_get_orbit_state();
+    state.active = true;
     state.turntable_enabled = true;
     state.turntable_angle = 0.0f;
     state.turntable_speed = 0.35f; // ~0.35 rad/s

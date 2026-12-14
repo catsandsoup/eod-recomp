@@ -9,8 +9,10 @@
 //                0 = GAME DEFAULT, -1 = ALL VS 1 (single target), 1..kMaxTargets = N targets
 #pragma once
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace match_rules {
 
@@ -105,6 +107,116 @@ inline int step_targets(int v, int dir) {
         if (v <= 2) return kTargetsAllVs1;
         return v <= 16 ? v - 1 : std::max(16, v - 4);
     }
+}
+
+// ---- Adaptive mode-rule classification (Halo-style custom setup menus) ----
+enum class ModeRuleGroup : uint8_t {
+    Race,
+    Battle,
+    Derby,
+    Gauntlet,
+    Detention,
+    CaptureFlag,
+    Wrangling,
+    Soccer,
+    PartyPreset
+};
+
+inline ModeRuleGroup classify_mode(std::string_view event_name, uint32_t event_type_code = 0, uint8_t preset_id = 0) {
+    // Non-standard mutator presets (1..7) use party/custom rules rather than retail event settings.
+    if (preset_id != 0) return ModeRuleGroup::PartyPreset;
+
+    // Prefer exact retail event_type low-byte classification when available.
+    if (event_type_code != 0) {
+        switch (event_type_code & 0xFFu) {
+        case 36: return ModeRuleGroup::Battle;       // 0x18000224 Battle
+        case 20: return ModeRuleGroup::Gauntlet;     // Gauntlet
+        case 35: return ModeRuleGroup::Detention;    // 0x09002223 Detention
+        case 34: return ModeRuleGroup::CaptureFlag;  // Capture the Flag (Downtown)
+        case 26: return ModeRuleGroup::Wrangling;    // Wrangling / Wrangler
+        case 21: return ModeRuleGroup::Soccer;       // Soccer
+        case 1:
+        case 3:
+        case 7:
+        case 17:
+        case 19:
+        case 22:
+        case 27:
+        case 28:
+        case 29:
+        case 30: // 0x1880221E Demolition Derby
+        case 32:
+        case 33:
+            return ModeRuleGroup::Derby;
+        default:
+            return ModeRuleGroup::Race;
+        }
+    }
+
+    // Fallback: case-insensitive name matching when catalog event_type_code is unavailable.
+    std::string low;
+    low.reserve(event_name.size());
+    for (unsigned char c : event_name) low.push_back(static_cast<char>(std::tolower(c)));
+    auto has = [&](std::string_view needle) { return low.find(needle) != std::string::npos; };
+
+    if (has("battle") || has("free roam")) return ModeRuleGroup::Battle;
+    if (has("gauntlet")) return ModeRuleGroup::Gauntlet;
+    if (has("detention")) return ModeRuleGroup::Detention;
+    if (has("capture") || has("downtown") || has("ctf")) return ModeRuleGroup::CaptureFlag;
+    if (has("wrangl")) return ModeRuleGroup::Wrangling;
+    if (has("soccer")) return ModeRuleGroup::Soccer;
+    if (has("derby") || has("knockout") || has("push-off") || has("pushoff") ||
+        has("red rover") || has("red_rover") || has("daredevil") || has("stunt") ||
+        has("king of") || has("survival ring")) {
+        return ModeRuleGroup::Derby;
+    }
+    return ModeRuleGroup::Race;
+}
+
+inline bool mode_uses_laps(ModeRuleGroup g) {
+    return g == ModeRuleGroup::Race || g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention;
+}
+
+inline bool mode_uses_kills(ModeRuleGroup g, uint8_t preset_id = 0) {
+    constexpr uint8_t kPresetCustomJson = 7; // mutator::PRESET_CUSTOM_JSON
+    return g == ModeRuleGroup::Battle || preset_id == kPresetCustomJson;
+}
+
+inline bool mode_uses_time_limit(ModeRuleGroup g) {
+    return g == ModeRuleGroup::CaptureFlag || g == ModeRuleGroup::Wrangling || g == ModeRuleGroup::Soccer;
+}
+
+inline bool mode_uses_flags(ModeRuleGroup g) {
+    return g == ModeRuleGroup::CaptureFlag;
+}
+
+inline bool mode_uses_targets(ModeRuleGroup g) {
+    return g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention ||
+           g == ModeRuleGroup::Wrangling || g == ModeRuleGroup::Soccer;
+}
+
+inline bool mode_uses_tips_fuse(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetTipsTag = 2;       // mutator::PRESET_TIPS_TAG
+    constexpr uint32_t kRfTipsTag = 0x40000000u; // mutator::RF_TIPS_TAG
+    return preset_id == kPresetTipsTag || (rule_flags & kRfTipsTag) != 0;
+}
+
+inline bool mode_is_battle_royale(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetBattleRoyale = 1;  // mutator::PRESET_BATTLE_ROYALE
+    constexpr uint32_t kRfPushOff = 0x04000000u; // mutator::RF_PUSH_OFF
+    return preset_id == kPresetBattleRoyale || (rule_flags & kRfPushOff) != 0;
+}
+
+inline bool mode_uses_fiesta_interval(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetFiestaRoulette = 5;        // mutator::PRESET_FIESTA_ROULETTE
+    constexpr uint32_t kRfFiestaRoulette = 0x20000000u; // mutator::RF_FIESTA_ROULETTE
+    return preset_id == kPresetFiestaRoulette || (rule_flags & kRfFiestaRoulette) != 0;
+}
+
+inline bool mode_uses_shuffle_rounds(uint8_t preset_id) {
+    constexpr uint8_t kPresetDestructionWare = 4; // mutator::PRESET_DESTRUCTIONWARE
+    constexpr uint8_t kPresetCustomJson = 7;      // mutator::PRESET_CUSTOM_JSON
+    return preset_id == kPresetDestructionWare || preset_id == kPresetCustomJson;
 }
 
 } // namespace match_rules

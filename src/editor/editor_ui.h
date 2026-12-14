@@ -21,7 +21,7 @@ void open_home();
 // Renders the active World Editor shell into the current ImGui frame (call between NewFrame and Render).
 void draw_overlay(float width, float height);
 
-// Handles keyboard shortcuts (Windows VK codes: F10, F5, Esc, Tab, Ctrl+Z/Y/S, G/R/T/P/B, 1-9, F3).
+// Handles keyboard shortcuts (Esc, Tab, Ctrl+Z/Y/S/G, G/R/T/P/B, 1-9, End).
 // Returns true if the editor consumed the key.
 bool handle_key(int sdl_key, bool ctrl, bool shift);
 

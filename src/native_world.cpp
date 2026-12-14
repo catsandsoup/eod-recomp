@@ -210,30 +210,9 @@ bool split_parity() {
     return on;
 }
 
-uint32_t cooked_event_mask(const eod::core::TrackWorld &world) {
-    if (world.event_templates.empty()) return 0u;
-    auto lower_sv = [](std::string_view s) {
-        std::string out;
-        out.reserve(s.size());
-        for (unsigned char c : s) out.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
-        return out;
-    };
-    const std::string active = lower_sv(eod::engine::active_event());
-    if (!active.empty()) {
-        for (const auto &tpl : world.event_templates) {
-            const std::string tn = lower_sv(world.str(tpl.name));
-            if (!tn.empty() && (tn == active || tn.find(active) != std::string::npos || active.find(tn) != std::string::npos)) {
-                if (tpl.bit < 32u) return 1u << tpl.bit;
-            }
-        }
-    }
-    // Never return 0xFFFFFFFFu (which would enable every track combo simultaneously).
-    // Default to template 0 (Battle / base layout) when no specific template matched.
-    const uint32_t bit = world.event_templates[0].bit;
-    return bit < 32u ? (1u << bit) : 0u;
-}
-
 void emit_cooked_world_pass(uint32_t pass, uint32_t event_mask) {
+    set(4, (int32_t)lwu(kMatrixTable));
+    call(f_0035E018, 0x358CBC);
     set(4, 1);
     call(f_0035DEE0, 0x214BE4);
     const uint32_t tag = reg(2);
@@ -243,28 +222,7 @@ void emit_cooked_world_pass(uint32_t pass, uint32_t event_mask) {
         call(f_0035CBB8, 0x214BE4);
         if (reg(2)) native::ee_cooked_world(tag, pass, event_mask);
     }
-}
-
-void run_mlist_display_objects_calc(uint32_t mlist) {
-    if (!mlist) return;
-    sw(kMlist, mlist);
-    // Keep scratchpad visibility bytes non-zero so display objects (Sky, Water, Sun) stay active.
-    for (uint32_t i = 0; i < 0x1C00; i += 4) sw(kScratch + i, 0x81818181u);
-    call(f_0034FC68, 0x3584E8);
-    const uint32_t cam = reg(2);
-    sq3(0x4D2EA0, lwu(cam + 0x0C), lwu(cam + 0x10), lwu(cam + 0x14));
-    sq3(0x4D2E90, lwu(cam + 0x00), lwu(cam + 0x04), lwu(cam + 0x08));
-    sq3(0x4D2EB0, lwu(cam + 0x18), lwu(cam + 0x1C), lwu(cam + 0x20));
-    sq3(0x4D2EC0, lwu(cam + 0x24), lwu(cam + 0x28), lwu(cam + 0x2C));
-    for (int32_t k = 0; k < lw(mlist + 0x88);) {
-        const uint32_t obj = lwu(lwu(mlist + 0x90) + (uint32_t)k * 4);
-        const uint32_t fn = lwu(lwu(obj) + 0xC);
-        set(4, (int32_t)obj);
-        set(5, (int32_t)mlist);
-        k++;
-        call_at(fn, 0x358B70);
-        if (k < lw(mlist + 0x88)) IRQ_CHECK();
-    }
+    call(f_0035E000, 0x358EB0);
 }
 
 void run_mlist_display_objects_pass(uint32_t mlist, int32_t pass) {
@@ -320,10 +278,16 @@ void world_frame_render() {
             : nullptr;
 
     if (cooked) {
-        const uint32_t event_mask = cooked_event_mask(*cooked);
-        run_mlist_display_objects_calc(mlist);
-        run_mlist_display_objects_pass(mlist, 0);
+        const uint32_t event_mask = lwu(remaster::ee_addr::kSessionEventMask);
+        set(4, (int32_t)mlist);
+        set_f(12, lwu(0x3D1B28));
+        set_f(13, lwu(0x3D1B2C));
+        set(6, 0);
+        set(5, lw(0x3D1B30));
+        set(7, 0);
+        call(f_003582B8, 0x214BDC);
         emit_cooked_world_pass(0, event_mask);
+        run_mlist_display_objects_pass(mlist, 0);
         if (!split) {
             set(4, 8);
             call(f_0034DFE0, 0x214BF4);

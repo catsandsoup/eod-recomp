@@ -3373,7 +3373,21 @@ void gs_vblank() {
         ProfScope prof(P_EE_WAIT);
         uint64_t t = platform_time_us();
         std::unique_lock<std::mutex> lk(g_q_mtx);
-        g_q_cv_done.wait(lk, [] { return g_frames_done + g_gs_max_lag >= g_frames; });
+        while (g_frames_done + g_gs_max_lag < g_frames) {
+            if (g_q_cv_done.wait_for(lk, std::chrono::milliseconds(50),
+                                     [] { return g_frames_done + g_gs_max_lag >= g_frames; })) {
+                break;
+            }
+#ifndef _WIN32
+            lk.unlock();
+            const bool keep_going = platform_pump();
+            lk.lock();
+            if (!keep_going) {
+                lk.unlock();
+                app_exit(0);
+            }
+#endif
+        }
         g_ee_wait_us += platform_time_us() - t;
     } else {
         if (scene_capture::g_on) offload_run([f = g_frames] { scene_capture::vblank(f); });

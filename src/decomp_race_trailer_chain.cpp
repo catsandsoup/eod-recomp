@@ -448,7 +448,7 @@ void decomp_0013F3F0(void) {
     setu(4, 0x003F3A78u);
     call(f_00151BA0, 0x0013F740u);
     sw(obj + 40, reg(2));
-    sw(obj + 204, lwu(session + battle_layout::setup_off(2444)));
+    sw(obj + eod::race_trailer_chain::kOffDemoDerbyNumCars, lwu(session + battle_layout::setup_off(2444)));
     setu(2, obj);
 }
 
@@ -906,13 +906,10 @@ void decomp_00140E18(void) {
 // 0x00141310: DemoDerbyMasterInitSlots(obj)
 void decomp_00141310(void) {
     Frame frame(0x30);
-    uint32_t p = reg(4) + 0x2Cu;
-    for (uint32_t i = 0; i < 20; i += 10) {
-        for (uint32_t k = 0; k < 10; ++k) {
-            setu(4, p + k * 8u);
-            call(f_00144AB0, 0x00141334u + k * 8u);
-        }
-        p += 0x50u;
+    const uint32_t base = reg(4) + 0x2Cu;
+    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+        setu(4, base + i * 8u);
+        call(f_00144AB0, 0x00141334u + (i % 10u) * 8u);
     }
     set(2, 0);
 }
@@ -931,13 +928,10 @@ void decomp_00141430(void) {
     sw(obj + 24, lwu(obj + 28));
     sw(obj + 20, 0u);
 
-    uint32_t p = obj + 0x2Cu;
-    for (uint32_t i = 0; i < 20; i += 10) {
-        for (uint32_t k = 0; k < 10; ++k) {
-            setu(4, p + k * 8u);
-            call(f_00144AB0, 0x001414A4u + k * 8u);
-        }
-        p += 0x50u;
+    const uint32_t base = obj + 0x2Cu;
+    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+        setu(4, base + i * 8u);
+        call(f_00144AB0, 0x001414A4u + (i % 10u) * 8u);
     }
     set(2, 0);
 }

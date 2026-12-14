@@ -687,12 +687,12 @@ extern "C" void f_002E1BB0(void) {
 }
 
 // f_002E1BC0: CareerAddCarToGarage
-// Intercepted to route cars 4..15 into extended slots
+// Intercepted to route cars 4..15 into extended slots; slots 0..3 delegate directly to native decomp
 extern "C" void f_002E1BC0(void) {
-    if (g_config.career_garage_expansion) {
+    if (g_config.career_garage_expansion && eod::Garage_GetCarCount() >= 4) {
         const uint32_t vehicle_id = g_ee.r[4].uw[0];
         bool ok = eod::Garage_AddCar(vehicle_id);
-        g_ee.r[2].sd[0] = ok ? 1 : 0;
+        g_ee.r[2].sd[0] = ok ? static_cast<int64_t>(eod::Garage_GetCarCount()) : 0;
         return;
     }
     decomp_career_garage_add_car();

@@ -600,7 +600,56 @@ int main() {
         CHECK(hub.tab() == Tab::Play);
         CHECK(hub.session_kind() == game_frontend::SessionKind::Solo);
 
-        // Solo play_targets stepping: GAME DEFAULT -> ALL VS 1 -> 2 TARGETS, propagated in LaunchTransition.rules
+        // Populate retail track catalog with event_types for Halo-style adaptive visibility checks
+        hnet->snap.retail_tracks = {"Anoka", "Woodly"};
+        hnet->snap.retail_track_events = {
+            {"Battle", "Figure-8", "Downtown", "Gauntlet"},
+            {"No-Rules Race", "Battle"}
+        };
+        hnet->snap.retail_track_event_types = {
+            {0x18000224u, 0x01002105u, 0x00000022u, 0x00000014u},
+            {0x00002110u, 0x18000224u}
+        };
+        Input act = none(); act.accept = true;
+        auto select_retail_mode = [&](const std::string &ev_name) {
+            hub.select(find(hub, "open_mode_browser"));
+            hub.update(act);
+            hub.set_browser_category(1); // RETAIL
+            const auto items = hub.browser_items();
+            int found = -1;
+            for (int i = 0; i < (int)items.size(); ++i) {
+                if (items[i].id == "retail:" + ev_name) { found = i; break; }
+            }
+            CHECK(found >= 0);
+            if (found >= 0) {
+                hub.set_browser_selected(found);
+                hub.update(act);
+            }
+        };
+
+        // Adaptive visibility: Battle shows play_kills, hides laps/flags/targets/time
+        CHECK(find(hub, "play_kills") >= 0 && find(hub, "play_laps") < 0 &&
+              find(hub, "play_flags") < 0 && find(hub, "play_targets") < 0 && find(hub, "play_time") < 0);
+
+        // Adaptive visibility: Race (Figure-8 / No-Rules Race) shows play_laps, hides kills/flags/targets/time
+        select_retail_mode("Figure-8");
+        CHECK(find(hub, "play_laps") >= 0 && find(hub, "play_kills") < 0 &&
+              find(hub, "play_flags") < 0 && find(hub, "play_targets") < 0 && find(hub, "play_time") < 0);
+        select_retail_mode("No-Rules Race");
+        CHECK(find(hub, "play_laps") >= 0 && find(hub, "play_kills") < 0 &&
+              find(hub, "play_flags") < 0 && find(hub, "play_targets") < 0 && find(hub, "play_time") < 0);
+
+        // Adaptive visibility: Capture the Flag (Downtown) shows play_flags + play_time, hides laps/kills/targets
+        select_retail_mode("Downtown");
+        CHECK(find(hub, "play_flags") >= 0 && find(hub, "play_time") >= 0 &&
+              find(hub, "play_laps") < 0 && find(hub, "play_kills") < 0 && find(hub, "play_targets") < 0);
+
+        // Adaptive visibility: Gauntlet shows play_laps + play_targets, hides kills/flags/time
+        select_retail_mode("Gauntlet");
+        CHECK(find(hub, "play_laps") >= 0 && find(hub, "play_targets") >= 0 &&
+              find(hub, "play_kills") < 0 && find(hub, "play_flags") < 0 && find(hub, "play_time") < 0);
+
+        // Solo play_targets stepping on Gauntlet: GAME DEFAULT -> ALL VS 1 -> 2 TARGETS, propagated in LaunchTransition.rules
         const int tgt_row = find(hub, "play_targets");
         CHECK(tgt_row >= 0 && hub.rows()[tgt_row].label == "TARGETS / ROLES" &&
               hub.rows()[tgt_row].value == "GAME DEFAULT");
@@ -613,14 +662,14 @@ int main() {
             CHECK(hub.rows()[find(hub, "play_targets")].value == "2 TARGETS");
         }
 
-        // Solo launch emits LaunchTransition (target=3) with rules.targets propagated
+        // Solo launch emits LaunchTransition (target=3) with rules.targets propagated and FILL (AUTO) filling grid
         hub.select(find(hub, "launch_solo"));
-        Input act = none(); act.accept = true;
         Effects hfx = hub.update(act);
         CHECK(hfx.close && !hnet->got.empty() &&
               hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
               hnet->got.back().transition.target == 3 &&
               hnet->got.back().transition.humans == 1 &&
+              hnet->got.back().transition.ai_bots == static_cast<int>(battle_layout::kMaxCars) - 1 &&
               hnet->got.back().transition.rules.targets == 2);
 
         // Split-Screen 4P launch emits LaunchTransition (target=4, humans=4)
@@ -646,16 +695,21 @@ int main() {
               hnet->got.back().transition.target == 2 &&
               hnet->got.back().transition.career_place == 3);
 
-        // Customize Rules Drawer: Tips (Tag) locks Chicken Fight with NO WEAPONS MODE
+        // Customize Rules Drawer: adaptive Tab 0 (Battle Royale storm vs Tips fuse) & Tab 1 (weapon hiding)
         hub.set_session_kind(game_frontend::SessionKind::Solo);
         hub.set_sub_screen(Menu::SubScreen::RulesDrawer);
         hub.select(find(hub, "draft_preset"));
-        hub.update(rt); hub.update(rt); // Standard -> Battle Royale -> Tips (Tag)
+        hub.update(rt); // Standard -> Battle Royale
+        CHECK(hub.mutator_draft().preset_id == 1);
+        CHECK(find(hub, "draft_storm_r") >= 0 && find(hub, "draft_storm_s") >= 0 && find(hub, "draft_storm_dps") >= 0 &&
+              find(hub, "draft_fuse") < 0 && find(hub, "draft_fiesta") < 0 && find(hub, "draft_shuffle") < 0);
+        hub.select(find(hub, "draft_preset"));
+        hub.update(rt); // Battle Royale -> Tips (Tag)
         CHECK(hub.mutator_draft().preset_id == 2 && !hub.mutator_draft().uses_weapons);
+        CHECK(find(hub, "draft_fuse") >= 0 && find(hub, "draft_storm_r") < 0 && find(hub, "draft_fiesta") < 0);
         CHECK(hnet->got.back().kind == game_frontend::Command::Kind::UpdateMutatorDraft);
-        hub.set_rules_tab(1); // FEATS & WEAPONS
-        const int ch_idx = find(hub, "draft_chickens");
-        CHECK(ch_idx >= 0 && !hub.rows()[ch_idx].enabled && hub.rows()[ch_idx].note == "NO WEAPONS MODE");
+        hub.set_rules_tab(1); // FEATS & WEAPONS: Tips (Tag) hides chicken options when !uses_weapons
+        CHECK(find(hub, "draft_chickens") < 0 && find(hub, "draft_chicken_reload") < 0 && find(hub, "draft_chicken_force") < 0);
         // L1/R1 inside RulesDrawer switches sub-tabs (1 -> 2 PHYSICS & SCALE -> 3 BOTS & ROLES)
         Input r1_rules = none(); r1_rules.next_tab = true;
         hub.update(r1_rules);

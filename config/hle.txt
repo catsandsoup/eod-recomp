@@ -151,6 +151,8 @@
 00370608 wrap     # dealer: buy the highlighted car (trade screen); a page turn ends the list menu through it without buying
 0016F4E8 wrap     # HomebaseGetSlotForCar: maps car index to homebase lot slot safely
 0016F748 wrap     # HomebaseGetBuySlotForCar: maps car to homebase buy slot 0..4 without asserting
+002E2420 wrap     # dealer buy -> drive-out: handles off-page purchased cars cleanly without soft-locking
+0012BEB8 wrap     # Career Eve vehicle eligibility: allows all drivable non-trailer cars in non-car-locked Eves
 
 001C31A0 wrap     # CameraDirectorUpdate as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); 360 orbit & turntable showroom/garage hook (src/hle_showroom.cpp)
 001D2DC8 wrap     # CameraDirectorPlayTrack: tracks active clip track

@@ -958,7 +958,7 @@ int session_ai_override() {
 }
 
 uint32_t session_single_event_contest() {
-    if (P.armed && P.contest != 0xFFFFFFFFu &&
+    if (P.armed && !P.event_done && P.contest != 0xFFFFFFFFu &&
         (P.net || g_pending_offline.active || P.req.mode == "action")) {
         return P.contest;
     }

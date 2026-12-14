@@ -310,6 +310,9 @@ void roster_build_event_participants_impl() {
 // Helper: append an empty GhostCar record (type 0x53, driver_id -20) to `records`.
 void append_ghost_car_record(uint32_t desc, uint32_t records) {
     const int32_t idx = lw(desc + kDescOffCarCount);
+    if (idx < 0 || idx >= static_cast<int32_t>(battle_layout::kSetupCapacity)) {
+        return;
+    }
     sw(desc + kDescOffCarCount, static_cast<uint32_t>(idx + 1));
     const uint32_t rec = records + static_cast<uint32_t>(idx) * kCarRecordStride;
     sw(rec + kCarOffType, kCarTypeGhost);
@@ -439,9 +442,11 @@ void roster_resolve_car_descriptions_impl() {
 
     if (pace_count > 0) {
         const int32_t idx = lw(desc + kDescOffCarCount);
-        const uint32_t dst = records + static_cast<uint32_t>(idx) * kCarRecordStride;
-        copy_bytes(dst, pace_tpl, kCarRecordStride);
-        sw(desc + kDescOffCarCount, static_cast<uint32_t>(idx + 1));
+        if (idx >= 0 && idx < static_cast<int32_t>(battle_layout::kSetupCapacity)) {
+            const uint32_t dst = records + static_cast<uint32_t>(idx) * kCarRecordStride;
+            copy_bytes(dst, pace_tpl, kCarRecordStride);
+            sw(desc + kDescOffCarCount, static_cast<uint32_t>(idx + 1));
+        }
     }
 
     // 4. Event type 0x8000 flag: mark the second half of the roster as Trailer type (0x56).
@@ -462,6 +467,9 @@ void roster_resolve_car_descriptions_impl() {
         const int32_t trailer_pool = static_cast<int32_t>(reg(2)) > 0 ? static_cast<int32_t>(reg(2)) : 1;
         for (int32_t t = 0; t < initial_count; ++t) {
             const int32_t idx = lw(desc + kDescOffCarCount);
+            if (idx < 0 || idx >= static_cast<int32_t>(battle_layout::kSetupCapacity)) {
+                break;
+            }
             sw(desc + kDescOffCarCount, static_cast<uint32_t>(idx + 1));
             const uint32_t rec = records + static_cast<uint32_t>(idx) * kCarRecordStride;
 

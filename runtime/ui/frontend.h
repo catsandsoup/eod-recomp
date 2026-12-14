@@ -116,6 +116,7 @@ struct Effects {
     bool keys = false;           // keyboard bindings changed
     bool input_layout = false;   // controller/keyboard layout, keyboard port, deadzones
     bool swap_ports = false;     // exchange P1 and P2 controllers
+    bool open_editor = false;    // open the Track / World Editor (flicker-free return to menu)
     bool quit = false;           // the error screen's Quit
     bool choose_disc = false;    // the error screen's disc chooser was confirmed: path in disc_path
     bool retry = false;          // the error screen's Retry
@@ -209,9 +210,18 @@ public:
     int distinct_chassis_count() const;
 
     // Screen B (Visual Mode, Map & Car Browser) & Screen C (Customize Rules Drawer) state
-    enum class SubScreen : uint8_t { None = 0, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer };
+    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer };
     SubScreen sub_screen() const { return sub_screen_; }
     void set_sub_screen(SubScreen s);
+    bool home_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::HomeHub; }
+    bool multiplayer_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::MultiplayerHub; }
+    int home_selected() const { return home_sel_; }
+    void set_home_selected(int idx);
+    int multi_selected() const { return multi_sel_; }
+    void set_multi_selected(int idx);
+    void activate_home_card(int idx, Effects &fx);
+    void activate_multi_card(int idx, Effects &fx);
+    void select_home_nav(int nav_idx);
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
     int browser_selected() const { return browser_sel_; }
@@ -298,6 +308,8 @@ private:
     int career_warp_idx_ = 0;  // 0 = Home Base .. 7 = Troy's Place
     game_frontend::MutatorDraft mutator_draft_{};
     SubScreen sub_screen_ = SubScreen::None;
+    int home_sel_ = 0;
+    int multi_sel_ = 0;
     int browser_cat_ = 0;
     int browser_sel_ = 0;
     int car_browser_seat_ = 0;

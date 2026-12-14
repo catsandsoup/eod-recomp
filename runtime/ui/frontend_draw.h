@@ -13,7 +13,7 @@ struct ImFont;
 
 namespace frontend_draw {
 
-enum HitKind { HitRow, HitTab, HitLeft, HitRight, HitSlider, HitBrowserTile, HitBrowserCat, HitSubTab };
+enum HitKind { HitRow, HitTab, HitLeft, HitRight, HitSlider, HitBrowserTile, HitBrowserCat, HitSubTab, HitHomeCard, HitMultiCard, HitHomeNav };
 struct Hit {
     float x0, y0, x1, y1;
     HitKind kind;
@@ -29,6 +29,7 @@ struct Rect {
 struct Ctx {
     ImFont *font = nullptr;
     float w = 1280, h = 720;
+    float dt = 1.0f / 60.0f;
     frontend::Glyphs glyphs = frontend::Glyphs::PlayStation;
     std::string version;
     std::string busy;  // e.g. "INSTALLING YOUR DISC..." (drawn over the panels)

@@ -167,6 +167,126 @@ void Menu::set_sub_screen(SubScreen s) {
     }
 }
 
+void Menu::set_home_selected(int idx) {
+    home_sel_ = std::clamp(idx, 0, 4);
+}
+
+void Menu::set_multi_selected(int idx) {
+    multi_sel_ = std::clamp(idx, 0, 2);
+}
+
+void Menu::activate_home_card(int idx, Effects &fx) {
+    fx.sound = Sound::Select;
+    switch (std::clamp(idx, 0, 4)) {
+    case 0: // CONTINUE CAREER
+        tab_ = Tab::Play;
+        session_kind_ = game_frontend::SessionKind::Career;
+        sub_screen_ = SubScreen::None;
+        sel_[(int)Tab::Play] = 0;
+        scroll_[(int)Tab::Play] = 0;
+        break;
+    case 1: // MULTIPLAYER -> 3-card Multiplayer Hub
+        tab_ = Tab::Play;
+        sub_screen_ = SubScreen::MultiplayerHub;
+        multi_sel_ = 0;
+        break;
+    case 2: // QUICK RACE -> Solo / Split-Screen / Custom Events
+        tab_ = Tab::Play;
+        session_kind_ = game_frontend::SessionKind::Solo;
+        sub_screen_ = SubScreen::None;
+        sel_[(int)Tab::Play] = 0;
+        scroll_[(int)Tab::Play] = 0;
+        break;
+    case 3: // TRACK EDITOR
+        fx.open_editor = true;
+        break;
+    case 4: // SETTINGS & GRAPHICS
+        set_tab(Tab::Graphics);
+        break;
+    }
+}
+
+void Menu::activate_multi_card(int idx, Effects &fx) {
+    fx.sound = Sound::Select;
+    tab_ = Tab::Play;
+    session_kind_ = game_frontend::SessionKind::Online;
+    sub_screen_ = SubScreen::None;
+    scroll_[(int)Tab::Play] = 0;
+    const auto &r = rows_for(Tab::Play);
+    auto focus_id = [&](const char *id) -> bool {
+        for (size_t i = 0; i < r.size(); ++i) {
+            if (r[i].id == id) { sel_[(int)Tab::Play] = (int)i; return true; }
+        }
+        return false;
+    };
+    auto focus_prefix = [&](const char *prefix) -> bool {
+        const size_t len = std::char_traits<char>::length(prefix);
+        for (size_t i = 0; i < r.size(); ++i) {
+            if (r[i].id.compare(0, len, prefix) == 0) { sel_[(int)Tab::Play] = (int)i; return true; }
+        }
+        return false;
+    };
+    switch (std::clamp(idx, 0, 2)) {
+    case 0: // QUICK MATCH: ready to join open LAN/Crew room or Garage Code
+        if (!focus_prefix("crew:") && !focus_prefix("lan:") && !focus_id("code")) focus_id("host");
+        break;
+    case 1: // SERVER BROWSER: focus on LAN/Friends/Code + direct address
+        online_advanced_ = true;
+        rows_for(Tab::Play);
+        if (!focus_prefix("lan:") && !focus_prefix("crew:") && !focus_id("code")) focus_id("addr");
+        break;
+    case 2: // CREATE SERVER: focus on Host Game
+        focus_id("host");
+        break;
+    }
+}
+
+void Menu::select_home_nav(int nav_idx) {
+    if (online_modal_title()) return;
+    details_ = false;
+    status_.clear();
+    switch (nav_idx) {
+    case 0: // HOME
+        close_map_picker();
+        tab_ = Tab::Play;
+        sub_screen_ = SubScreen::HomeHub;
+        break;
+    case 1: // CAREER
+        close_map_picker();
+        tab_ = Tab::Play;
+        session_kind_ = game_frontend::SessionKind::Career;
+        sub_screen_ = SubScreen::None;
+        sel_[(int)Tab::Play] = 0;
+        scroll_[(int)Tab::Play] = 0;
+        break;
+    case 2: // QUICK RACE
+        close_map_picker();
+        tab_ = Tab::Play;
+        session_kind_ = game_frontend::SessionKind::Solo;
+        sub_screen_ = SubScreen::None;
+        sel_[(int)Tab::Play] = 0;
+        scroll_[(int)Tab::Play] = 0;
+        break;
+    case 3: // MULTIPLAYER
+        close_map_picker();
+        tab_ = Tab::Play;
+        sub_screen_ = SubScreen::MultiplayerHub;
+        multi_sel_ = 0;
+        break;
+    case 4: // MODS
+        set_tab(Tab::Mods);
+        break;
+    case 5: // SETTINGS
+        set_tab(Tab::Settings);
+        break;
+    case 6: // CHEATS
+        set_tab(Tab::Cheats);
+        break;
+    default:
+        break;
+    }
+}
+
 void Menu::set_browser_category(int c) {
     const int max_c = sub_screen_ == SubScreen::CarBrowser ? 6 : sub_screen_ == SubScreen::MapBrowser ? 2 : 3;
     browser_cat_ = std::clamp(c, 0, max_c);
@@ -580,7 +700,8 @@ void Menu::launch_offline_match(bool split) {
     cmd.transition.gametype_preset = offline_preset_;
     cmd.transition.mutator_json = offline_preset_ > 0 ? mutator_draft_.custom_json : "";
     cmd.transition.humans = split ? std::clamp(split_players_, 2, 4) : 1;
-    cmd.transition.ai_bots = offline_ai_bots_;
+    const int cap = static_cast<int>(battle_layout::kMaxCars);
+    cmd.transition.ai_bots = offline_ai_bots_ < 0 ? std::max(0, cap - cmd.transition.humans) : offline_ai_bots_;
     cmd.transition.laps = offline_laps_;
     cmd.transition.rules = offline_rules_;
     for (int i = 0; i < 4; ++i) {
@@ -668,12 +789,24 @@ void Menu::open() {
     pending_width_ = cfg_.width;
     pending_height_ = cfg_.height;
     rescan_mods();
+    bool net_active = false;
+    if (net_) {
+        const auto p = net_->snapshot().phase;
+        net_active = (p != game_frontend::Snapshot::Phase::Offline &&
+                      p != game_frontend::Snapshot::Phase::Disconnected &&
+                      p != game_frontend::Snapshot::Phase::Error);
+    }
+    if (!quick_rail_ && !error_active() && tab_ == Tab::Play && !net_active) {
+        sub_screen_ = SubScreen::HomeHub;
+    }
 }
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && online_modal_title()) return;
     if (t != Tab::Play) {
         close_map_picker();
+        sub_screen_ = SubScreen::None;
+    } else if (sub_screen_ == SubScreen::HomeHub || sub_screen_ == SubScreen::MultiplayerHub) {
         sub_screen_ = SubScreen::None;
     }
     tab_ = t;
@@ -682,6 +815,9 @@ void Menu::set_tab(Tab t) {
 }
 
 void Menu::select(int row) {
+    if (sub_screen_ == SubScreen::HomeHub || sub_screen_ == SubScreen::MultiplayerHub) {
+        sub_screen_ = SubScreen::None;
+    }
     std::vector<Row> &r = rows_for(error_active() ? Tab::Count : tab_);
     if (row >= 0 && row < (int)r.size() && r[row].kind != RowKind::Header) sel_[error_active() ? (int)Tab::Count : (int)tab_] = row;
 }
@@ -1328,16 +1464,37 @@ void Menu::rows_play(std::vector<Row> &r) {
         r.push_back(action("open_car_browser", "BROWSE CARS", upper(split_seats_[0].car_model),
                            "Browse all vanilla and modded cars sorted by class."));
     }
-    r.push_back(choice("play_laps", "LAPS", offline_laps_ < 1 ? std::string("GAME DEFAULT") : std::to_string(offline_laps_) + " LAPS",
-                       "NEXT MATCH", "Races, Gauntlet and Detention: number of laps (1-50)."));
-    r.push_back(choice("play_kills", "KILLS TO WIN", match_rules::kills_label(offline_rules_.kills), "NEXT MATCH",
-                       "Battle: net kills a driver needs to win (1-999)."));
-    r.push_back(choice("play_time", "TIME LIMIT", match_rules::time_label(offline_rules_.time_limit_s), "NEXT MATCH",
-                       "Soccer, Capture the Flag and Wrangling: match length."));
-    r.push_back(choice("play_flags", "FLAGS TO WIN", match_rules::flags_label(offline_rules_.flags), "NEXT MATCH",
-                       "Capture the Flag: captures a driver needs to win."));
-    r.push_back(choice("play_targets", "TARGETS / ROLES", match_rules::targets_label(offline_rules_.targets), "NEXT MATCH",
-                       "Gauntlet, Detention, Wrangling and Soccer: hearses, buses, quarries, or balls (GAME DEFAULT, ALL VS 1, or 2-127)."));
+    uint32_t event_type_code = 0;
+    for (size_t ti = 0; ti < s.retail_tracks.size() && ti < s.retail_track_events.size() && ti < s.retail_track_event_types.size(); ++ti) {
+        if (s.retail_tracks[ti] != offline_track_) continue;
+        const auto &evs = s.retail_track_events[ti];
+        const auto &types = s.retail_track_event_types[ti];
+        for (size_t ei = 0; ei < evs.size() && ei < types.size(); ++ei) {
+            if (evs[ei] == offline_event_) { event_type_code = types[ei]; break; }
+        }
+        break;
+    }
+    const auto mode_group = match_rules::classify_mode(offline_event_, event_type_code, offline_preset_);
+    if (match_rules::mode_uses_laps(mode_group)) {
+        r.push_back(choice("play_laps", "LAPS", offline_laps_ < 1 ? std::string("GAME DEFAULT") : std::to_string(offline_laps_) + " LAPS",
+                           "NEXT MATCH", "Races, Gauntlet and Detention: number of laps (1-50)."));
+    }
+    if (match_rules::mode_uses_kills(mode_group, offline_preset_)) {
+        r.push_back(choice("play_kills", "KILLS TO WIN", match_rules::kills_label(offline_rules_.kills), "NEXT MATCH",
+                           "Battle: net kills a driver needs to win (1-999)."));
+    }
+    if (match_rules::mode_uses_time_limit(mode_group)) {
+        r.push_back(choice("play_time", "TIME LIMIT", match_rules::time_label(offline_rules_.time_limit_s), "NEXT MATCH",
+                           "Soccer, Capture the Flag and Wrangling: match length."));
+    }
+    if (match_rules::mode_uses_flags(mode_group)) {
+        r.push_back(choice("play_flags", "FLAGS TO WIN", match_rules::flags_label(offline_rules_.flags), "NEXT MATCH",
+                           "Capture the Flag: captures a driver needs to win."));
+    }
+    if (match_rules::mode_uses_targets(mode_group)) {
+        r.push_back(choice("play_targets", "TARGETS / ROLES", match_rules::targets_label(offline_rules_.targets), "NEXT MATCH",
+                           "Gauntlet, Detention, Wrangling and Soccer: hearses, buses, quarries, or balls (GAME DEFAULT, ALL VS 1, or 2-127)."));
+    }
     const std::string ai_str = offline_ai_bots_ < 0 ? "FILL (AUTO)"
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
@@ -1375,34 +1532,42 @@ void Menu::rows_rules_drawer(std::vector<Row> &r) {
     if (rules_tab_ == 0) {
         r.push_back(ro_choice("draft_preset", "BASE PRESET", mutator::preset_label(draft.preset_id), "LIVE",
                               mutator::preset_description(draft.preset_id)));
-        r.push_back(ro_choice("draft_fuse", "TIPS FUSE", fmt(draft.tips_fuse_sec, " S"), "LIVE",
-                              "Personal Hot Potato fuse duration in Tips (Tag) mode."));
-        r.push_back(ro_choice("draft_storm_r", "STORM START RADIUS", fmt(draft.storm_radius_m, " M"), "LIVE",
-                              "Initial safe-zone storm radius in Battle Royale."));
-        r.push_back(ro_choice("draft_storm_s", "STORM SHRINK RATE", fmt(draft.storm_shrink_mps, " M/S"), "LIVE",
-                              "How fast the Battle Royale storm closes in."));
-        r.push_back(ro_choice("draft_storm_dps", "STORM DAMAGE", fmt(draft.storm_dps * 100.0f, "%/S"), "LIVE",
-                              "Damage per second outside the safe zone."));
-        r.push_back(ro_choice("draft_fiesta", "FIESTA INTERVAL", fmt(draft.fiesta_interval_sec, " S"), "LIVE",
-                              "Seconds between trait & weapon rerolls in Fiesta Roulette."));
-        r.push_back(ro_toggle("draft_shuffle", "SHUFFLE MICRO-ROUNDS", draft.shuffle_rounds, "LIVE",
-                              "Randomize DestructionWare micro-round order."));
+        if (match_rules::mode_uses_tips_fuse(draft.preset_id, draft.rule_flags)) {
+            r.push_back(ro_choice("draft_fuse", "TIPS FUSE", fmt(draft.tips_fuse_sec, " S"), "LIVE",
+                                  "Personal Hot Potato fuse duration in Tips (Tag) mode."));
+        }
+        if (match_rules::mode_is_battle_royale(draft.preset_id, draft.rule_flags)) {
+            r.push_back(ro_choice("draft_storm_r", "STORM START RADIUS", fmt(draft.storm_radius_m, " M"), "LIVE",
+                                  "Initial safe-zone storm radius in Battle Royale."));
+            r.push_back(ro_choice("draft_storm_s", "STORM SHRINK RATE", fmt(draft.storm_shrink_mps, " M/S"), "LIVE",
+                                  "How fast the Battle Royale storm closes in."));
+            r.push_back(ro_choice("draft_storm_dps", "STORM DAMAGE", fmt(draft.storm_dps * 100.0f, "%/S"), "LIVE",
+                                  "Damage per second outside the safe zone."));
+        }
+        if (match_rules::mode_uses_fiesta_interval(draft.preset_id, draft.rule_flags)) {
+            r.push_back(ro_choice("draft_fiesta", "FIESTA INTERVAL", fmt(draft.fiesta_interval_sec, " S"), "LIVE",
+                                  "Seconds between trait & weapon rerolls in Fiesta Roulette."));
+        }
+        if (match_rules::mode_uses_shuffle_rounds(draft.preset_id)) {
+            r.push_back(ro_toggle("draft_shuffle", "SHUFFLE MICRO-ROUNDS", draft.shuffle_rounds, "LIVE",
+                                  "Randomize DestructionWare micro-round order."));
+        }
     } else if (rules_tab_ == 1) {
         const bool wp_ok = draft.uses_weapons;
+        constexpr uint32_t kChickenBits = mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR | mutator::FB_RAIN_CHICKENS;
+        const bool chickens_on = wp_ok && (draft.feat_bits & kChickenBits) != 0;
         r.push_back(ro_toggle("draft_turbo", "TURBO BOOST", (draft.feat_bits & mutator::FB_TURBO) != 0, "LIVE",
                               "Enable RB / R1 (or L2 in classic controls) Turbo Boost."));
-        Row ch = ro_toggle("draft_chickens", "CHICKEN FIGHT", (draft.feat_bits & mutator::FB_CHICKEN_STRAIGHT) != 0,
-                           wp_ok ? "LIVE" : "NO WEAPONS MODE", "Enable straight-shot explosive chickens.");
-        if (!guest_ro) ch.enabled = wp_ok;
-        r.push_back(ch);
-        Row cr = ro_choice("draft_chicken_reload", "CHICKEN RELOAD", fmt(draft.chicken_reload_sec, " S"),
-                           wp_ok ? "LIVE" : "NO WEAPONS MODE", "Seconds between chicken shots.");
-        if (!guest_ro) cr.enabled = wp_ok;
-        r.push_back(cr);
-        Row cf = ro_choice("draft_chicken_force", "CHICKEN BLAST FORCE", fmt(draft.chicken_force_scale, "X"),
-                           wp_ok ? "LIVE" : "NO WEAPONS MODE", "Explosion knockback impulse multiplier.");
-        if (!guest_ro) cf.enabled = wp_ok;
-        r.push_back(cf);
+        if (wp_ok) {
+            r.push_back(ro_toggle("draft_chickens", "CHICKEN FIGHT", (draft.feat_bits & mutator::FB_CHICKEN_STRAIGHT) != 0,
+                                  "LIVE", "Enable straight-shot explosive chickens."));
+        }
+        if (chickens_on) {
+            r.push_back(ro_choice("draft_chicken_reload", "CHICKEN RELOAD", fmt(draft.chicken_reload_sec, " S"),
+                                  "LIVE", "Seconds between chicken shots."));
+            r.push_back(ro_choice("draft_chicken_force", "CHICKEN BLAST FORCE", fmt(draft.chicken_force_scale, "X"),
+                                  "LIVE", "Explosion knockback impulse multiplier."));
+        }
         r.push_back(ro_toggle("draft_ohk", "ONE-HIT KILLS", (draft.feat_bits & mutator::FB_ONE_HIT_KILLS) != 0, "LIVE",
                               "Qualifying impacts instantly wreck opponents."));
         r.push_back(ro_toggle("draft_deadly", "DEADLY AMBITION", (draft.feat_bits & mutator::FB_DEADLY_AMBITION) != 0, "LIVE",
@@ -2213,6 +2378,7 @@ void Menu::activate(const Row &row, Effects &fx) {
         jc.transition = req;
         net_->submit(std::move(jc));
         quick_rail_ = false;
+        if (id == "qr_jump_hub") { tab_ = Tab::Play; sub_screen_ = SubScreen::HomeHub; }
         if (id == "qr_jump_career") fx.close = true;
         return;
     }
@@ -2340,6 +2506,62 @@ Effects Menu::update(const Input &in) {
             }
             text_id_.clear();
             fx.sound = Sound::Select;
+        }
+        return fx;
+    }
+    // HomeHub: Wreckfest 2-style 5-card asymmetric photo-card landing screen
+    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::HomeHub) {
+        if (in.close || in.back) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        if (in.prev_tab || in.next_tab) {
+            int n = (int)Tab::Count;
+            sub_screen_ = SubScreen::None;
+            tab_ = (Tab)(((int)tab_ + (in.next_tab ? 1 : -1) + n) % n);
+            details_ = false;
+            status_.clear();
+            fx.sound = Sound::Tab;
+            return fx;
+        }
+        // Spatial 2D bento grid navigation:
+        // [0: Left tall] | [1: Center-top] | [3: Right-top]
+        //                | [2: Center-bot] | [4: Right-bot]
+        if (in.dx != 0) {
+            static const int kRight[5] = {1, 3, 4, 0, 0};
+            static const int kLeft[5]  = {3, 0, 0, 1, 2};
+            home_sel_ = in.dx > 0 ? kRight[home_sel_] : kLeft[home_sel_];
+            fx.sound = Sound::Move;
+        }
+        if (in.dy != 0) {
+            static const int kDown[5] = {2, 2, 1, 4, 3};
+            static const int kUp[5]   = {1, 2, 1, 4, 3};
+            home_sel_ = in.dy > 0 ? kDown[home_sel_] : kUp[home_sel_];
+            fx.sound = Sound::Move;
+        }
+        if (in.accept) {
+            activate_home_card(home_sel_, fx);
+            return fx;
+        }
+        return fx;
+    }
+    // MultiplayerHub: Wreckfest 2-style 3-card photo sub-menu (Quick Match / Server Browser / Create Server)
+    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::MultiplayerHub) {
+        if (in.close) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        if (in.back) { sub_screen_ = SubScreen::HomeHub; fx.sound = Sound::Back; return fx; }
+        if (in.prev_tab || in.next_tab) {
+            int n = (int)Tab::Count;
+            sub_screen_ = SubScreen::None;
+            tab_ = (Tab)(((int)tab_ + (in.next_tab ? 1 : -1) + n) % n);
+            details_ = false;
+            status_.clear();
+            fx.sound = Sound::Tab;
+            return fx;
+        }
+        if (in.dx != 0) {
+            multi_sel_ = (multi_sel_ + in.dx + 3) % 3;
+            fx.sound = Sound::Move;
+        }
+        if (in.accept) {
+            activate_multi_card(multi_sel_, fx);
+            return fx;
         }
         return fx;
     }

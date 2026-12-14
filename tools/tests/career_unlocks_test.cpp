@@ -11,6 +11,7 @@
 #include "core/cpu.h"
 #include "core/log.h"
 #include "hle_career.h"
+#include "battle_layout.h"
 #include "career_upgrades.h"
 #include "platform/platform.h"
 
@@ -85,6 +86,12 @@ extern "C" void decomp_career_garage_add_car(void) { f_002E1BC0_orig(); }
 extern "C" void decomp_career_garage_get_tuning(void) { f_002E1380_orig(); }
 extern "C" void f_0016F4E8_orig() {}
 extern "C" void f_0016F748_orig() {}
+extern "C" void f_0012BEB8_orig() { g_ee.r[2].sd[0] = 0; }
+extern "C" void f_0016F480() {}
+extern "C" void f_002DE250() { g_ee.r[2].sd[0] = 0; }
+extern "C" void f_002E2318() {}
+extern "C" void f_002E23A8() {}
+extern "C" void f_002E2420_orig() {}
 extern "C" void f_0016F4E8();
 extern "C" void f_0016F748();
 extern "C" void f_002DFDF8();
@@ -290,11 +297,11 @@ int main() {
     check(s_info_calls == 1, "the selection callback still runs the native code");
 
     // ---- live dealer Buy screen paging (L2 / R2, L1 / R1, Q / E, 1 / 3, Left / Right)
-    const uint32_t yard_table = 0x64000;
+    const uint32_t yard_table = 0x80000;
     MEM_SW(0x495D80, yard_table);
-    MEM_SW(yard_table + 0x1774, 5);
+    MEM_SW(yard_table + battle_layout::kCarMgrCounters + 4, 5);
     for (int i = 0; i < 5; i++)
-        MEM_SW(yard_table + i * 0x12C + 0x120, 800 + i);
+        MEM_SW(yard_table + i * battle_layout::kCarMgrStride + 0x120, 800 + i);
 
     const uint32_t simulated_sp = 0x50000;
     const uint32_t simulated_widgets[5] = {0x52000, 0x52020, 0x52040, 0x52060, 0x52080};
@@ -396,7 +403,7 @@ int main() {
     MEM_SW(0x3CF19C, 0x8000226);
     MEM_SW(0x3CDA78, 0x3CDA48);
     MEM_SW(0x3CDA48 + 8, 0);
-    MEM_SW(0x447458, ai_car);
+    MEM_SW(battle_layout::kParticipantTable, ai_car);
     MEM_SW(ai_car + 0x1BEC, 0x3F800000);  // 1.0f = wrecked
     career_vblank(0);
     check(MEM_LW(0x3CDA24) == 6, "wrecked Highway challenger retires the challenge prompt");

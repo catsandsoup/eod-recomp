@@ -35,6 +35,8 @@ void f_0036E9C0_orig(void);
 void f_00370DD8_orig(void);
 void f_0016F4E8_orig(void);
 void f_0016F748_orig(void);
+void f_002E2420_orig(void);
+void f_0012BEB8_orig(void);
 }
 
 namespace {
@@ -48,8 +50,21 @@ const uint32_t kASCarList = 0x3D93C0;     // 0x14-byte records: +0 index, +4 veh
 const uint32_t kASCarCount = 0x3D93C4;
 const uint32_t kShopSlots = 0x4AB130;     // the five dealer slots: indices into ASCarList
 const uint32_t kShopCount = 0x3D93D0;     // 5
+const uint32_t kVehicleTable = 0x003CBEE4; // pointer to 0x54-byte vehicle records
+const uint32_t kVehicleCount = 0x00439704; // vehicle count
+const uint32_t kOwnedCarList = 0x004AB0E0; // owned car records (0x14 bytes each, +4 = vehicle_id)
 
 bool sane(uint32_t p, uint32_t span) { return p && !(p & 3) && p <= EE_RAM_SIZE - span; }
+bool sane_str(uint32_t p) { return p != 0 && p < EE_RAM_SIZE - 64; }
+bool same_chassis_name(uint32_t a, uint32_t b) {
+    if (a == b) return true;
+    if (!sane_str(a) || !sane_str(b)) return false;
+    return std::strcmp(reinterpret_cast<const char *>(ee_ptr(a)),
+                       reinterpret_cast<const char *>(ee_ptr(b))) == 0;
+}
+bool is_drivable_non_trailer(uint32_t veh_id, uint32_t flags) {
+    return veh_id != 0 && (flags & 1u) == 0 && (veh_id < 400u || veh_id > 413u);
+}
 
 // ---- dealer ---------------------------------------------------------------------------------
 // The native dealer offers five cars picked by wealth tier and chance. With AllCars the five
@@ -70,8 +85,50 @@ struct Offer {
     uint32_t vehicle; // vehicle number
 };
 
+void append_all_drivable_vehicles_to_ascarlist() {
+    const uint32_t cars = ee_r32(kASCarList);
+    uint32_t ncar = ee_r32(kASCarCount);
+    if (!sane(cars, 0x14 * 512) || ncar > 512) return;
+    const uint32_t vtable = ee_r32(kVehicleTable);
+    const uint32_t vcount = ee_r32(kVehicleCount);
+    if (vcount == 0 || vcount > 4096 || !sane(vtable, vcount * 0x54)) return;
+
+    for (uint32_t vi = 0; vi < vcount && ncar < 512; ++vi) {
+        const uint32_t v = vtable + vi * 0x54;
+        const uint32_t veh_id = ee_r32(v + 4);
+        const uint32_t flags = ee_r32(v + 0x44);
+        if (!is_drivable_non_trailer(veh_id, flags)) continue;
+
+        bool exists = false;
+        for (uint32_t j = 0; j < ncar; ++j) {
+            if (ee_r32(cars + 0x14 * j + 4) == veh_id) {
+                exists = true;
+                break;
+            }
+        }
+        if (exists) continue;
+
+        const uint32_t car_class = ee_r32(v + 0x40);
+        uint32_t price = 1500u;
+        if (car_class == 0) price = 500u;
+        else if (car_class == 1) price = 1500u;
+        else if (car_class == 2) price = 3000u;
+        else price = 5000u;
+
+        const uint32_t dst = cars + 0x14 * ncar;
+        ee_w32(dst + 0x00, ncar);
+        ee_w32(dst + 0x04, veh_id);
+        ee_w32(dst + 0x08, price);
+        ee_w32(dst + 0x0C, v + 8);
+        ee_w32(dst + 0x10, car_class);
+        ncar++;
+    }
+    ee_w32(kASCarCount, ncar);
+}
+
 std::vector<Offer> dealer_catalog() {
     std::vector<Offer> out;
+    append_all_drivable_vehicles_to_ascarlist();
     const uint32_t chassis = ee_r32(kASChassisList), nch = ee_r32(kASChassisCount);
     const uint32_t cars = ee_r32(kASCarList), ncar = ee_r32(kASCarCount);
     if (!sane(chassis, 8 * 64) || !sane(cars, 0x14) || nch == 0 || nch > 64 || ncar == 0 || ncar > 512) return out;
@@ -80,8 +137,17 @@ std::vector<Offer> dealer_catalog() {
     for (uint32_t i = 0; i < nch; i++) ch.push_back({ee_r32(chassis + 8 * i), ee_r32(chassis + 8 * i + 4), {}});
     for (uint32_t i = 0; i < ncar; i++) {
         const uint32_t name = ee_r32(cars + 0x14 * i + 0xC);
-        for (Ch &c : ch)
-            if (c.name == name) { c.idx.push_back(i); break; }
+        bool matched = false;
+        for (Ch &c : ch) {
+            if (same_chassis_name(c.name, name)) {
+                c.idx.push_back(i);
+                matched = true;
+                break;
+            }
+        }
+        if (!matched && sane_str(name)) {
+            ch.push_back({name, ee_r32(cars + 0x14 * i + 8), {i}});
+        }
     }
     std::stable_sort(ch.begin(), ch.end(), [](const Ch &a, const Ch &b) { return a.price < b.price; });
     for (const Ch &c : ch) {
@@ -121,7 +187,7 @@ constexpr uint32_t kMenuDone = 0x004A1AC0, kMenuResult = 0x004A1AC4;   // the ru
 void career_show_page_banner() {
     char text[96];
     if (s_pages > 1)
-        std::snprintf(text, sizeof text, "PAGE %d OF %d   L1 / R1: MORE CARS", s_page + 1, s_pages);
+        std::snprintf(text, sizeof text, "PAGE %d OF %d   Q/E or L1/R1: MORE CARS", s_page + 1, s_pages);
     else
         std::snprintf(text, sizeof text, "DEALER LOT: STOCK UNLOCKED");
     platform_show_hud_banner(text, 3000);
@@ -216,9 +282,10 @@ extern "C" void f_0016F4E8(void) {
 extern "C" void f_00370DD8(void) {
     const uint32_t vehicle_id = g_ee.r[4].uw[0];
     const uint32_t yard_table = ee_r32(0x00495D80);
-    const uint32_t yard_count = sane(yard_table, 0x1778) ? ee_r32(yard_table + 0x1774) : 0;
-    for (uint32_t i = 0; i < yard_count && i < 16; i++) {
-        const uint32_t entry = yard_table + i * 0x12C;
+    const uint32_t yard_count = sane(yard_table, battle_layout::kCarMgrSize)
+        ? ee_r32(yard_table + battle_layout::kCarMgrCounters + 4) : 0;
+    for (uint32_t i = 0; i < yard_count && i < battle_layout::kMaxCars; i++) {
+        const uint32_t entry = yard_table + i * battle_layout::kCarMgrStride;
         if (sane(entry, 0x124) && ee_r32(entry + 0x120) == vehicle_id) {
             f_00370DD8_orig();
             return;
@@ -230,6 +297,68 @@ extern "C" void f_00370DD8(void) {
     if (sel >= 5) sel = 0;
     uint32_t slot = (yard_count > 0) ? (sel % yard_count) : sel;
     g_ee.r[2].sd[0] = (int64_t)(int32_t)(slot % 5);
+}
+
+// dealer buy -> drive-out: handles off-page purchases without passing -1 to f_001767B8/f_0016F478
+extern "C" void f_002E2420(void) {
+    const uint32_t vehicle_id = g_ee.r[4].uw[0];
+    const uint32_t yard_table = ee_r32(0x00495D80);
+    const uint32_t yard_count = sane(yard_table, battle_layout::kCarMgrSize)
+        ? ee_r32(yard_table + battle_layout::kCarMgrCounters + 4) : 0;
+    for (uint32_t i = 0; i < yard_count && i < battle_layout::kMaxCars; i++) {
+        const uint32_t entry = yard_table + i * battle_layout::kCarMgrStride;
+        if (sane(entry, 0x124) && ee_r32(entry + 0x120) == vehicle_id) {
+            f_002E2420_orig();
+            return;
+        }
+    }
+
+    // Off-page purchase: vehicle is not spawned in CarMgr yard.
+    // Activate the newly bought car from the owned list and exit Sweeny's Garage cleanly.
+    const uint64_t saved_ra = g_ee.r[31].ud[0];
+    f_002E1BB0();  // CareerGetGarageCarCount
+    const int32_t owned_count = (int32_t)g_ee.r[2].sd[0];
+    int32_t owned_slot = -1;
+    for (int32_t i = 0; i < owned_count && i < 16; i++) {
+        if (ee_r32(kOwnedCarList + 0x14 * (uint32_t)i + 4) == vehicle_id) {
+            owned_slot = i;
+            break;
+        }
+    }
+    if (owned_slot >= 0) {
+        f_002E23A8();
+        g_ee.r[4].sd[0] = (int64_t)owned_slot;
+        f_002E2318();
+    }
+    f_0016F480();
+    g_ee.r[31].ud[0] = saved_ra;
+}
+
+// Career Mode Eve vehicle eligibility: allow all drivable non-trailer cars in non-car-locked Eves
+extern "C" void f_0012BEB8(void) {
+    const uint32_t veh = g_ee.r[4].uw[0];
+    const uint32_t eve_rec = g_ee.r[5].uw[0];
+    const uint64_t saved_a0 = g_ee.r[4].ud[0];
+    const uint64_t saved_a1 = g_ee.r[5].ud[0];
+    const uint64_t saved_ra = g_ee.r[31].ud[0];
+
+    f_002DE250();
+    const bool in_career = (g_ee.r[2].uw[0] != 0);
+
+    if (in_career && sane(eve_rec, 0x80) && ee_r32(eve_rec + 0x7C) == 0 && sane(veh, 0x54)) {
+        const uint32_t veh_id = ee_r32(veh + 4);
+        const uint32_t flags = ee_r32(veh + 0x44);
+        if (is_drivable_non_trailer(veh_id, flags)) {
+            g_ee.r[31].ud[0] = saved_ra;
+            g_ee.r[2].sd[0] = 1;
+            return;
+        }
+    }
+
+    g_ee.r[4].ud[0] = saved_a0;
+    g_ee.r[5].ud[0] = saved_a1;
+    g_ee.r[31].ud[0] = saved_ra;
+    f_0012BEB8_orig();
 }
 
 // ---- Eves, gates, Troy's Place -----------------------------------------------------------

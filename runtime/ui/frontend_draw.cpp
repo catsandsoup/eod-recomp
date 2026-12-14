@@ -231,6 +231,281 @@ float paragraph(const D &d, float px, float x, float y, float w, ImU32 col, cons
     return d.font->CalcTextSizeA(px, 1e9f, w, t.c_str()).y;
 }
 
+// ---------------------------------------------------------------------------
+// AAA Wreckfest 2 Home Hub & Multiplayer Hub Helpers (120Hz animated)
+// ---------------------------------------------------------------------------
+struct HubAnimState {
+    float hover_t[8] = {};
+    float fade_t = 1.0f;
+    int last_screen_id = -1;
+};
+HubAnimState g_anim;
+
+ImU32 mul_alpha(ImU32 col, float a) {
+    const int alpha = std::clamp((int)std::lround(((col >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(a, 0.0f, 1.0f)), 0, 255);
+    return (col & ~(0xFFu << IM_COL32_A_SHIFT)) | ((ImU32)alpha << IM_COL32_A_SHIFT);
+}
+
+ImU32 lerp_col(ImU32 a, ImU32 b, float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    auto ch = [&](int shift) -> int {
+        const int ca = (a >> shift) & 0xFF;
+        const int cb = (b >> shift) & 0xFF;
+        return std::clamp((int)std::lround(ca + (cb - ca) * t), 0, 255);
+    };
+    return IM_COL32(ch(IM_COL32_R_SHIFT), ch(IM_COL32_G_SHIFT), ch(IM_COL32_B_SHIFT), ch(IM_COL32_A_SHIFT));
+}
+
+void draw_hub_backdrop(ImDrawList *dl, float W, float H, float s) {
+    // Deep gritty charcoal base (#181A1F)
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(24, 26, 31, 252));
+    // Subtle warm motorsport radial/corner vignette
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H * 0.55f),
+                                IM_COL32(14, 15, 19, 180), IM_COL32(20, 18, 16, 120),
+                                IM_COL32(36, 30, 24, 90), IM_COL32(24, 22, 20, 130));
+    dl->AddRectFilledMultiColor(ImVec2(0, H * 0.55f), ImVec2(W, H),
+                                IM_COL32(24, 22, 20, 130), IM_COL32(36, 30, 24, 90),
+                                IM_COL32(10, 11, 14, 220), IM_COL32(10, 11, 14, 220));
+    // Subtle diagonal hazard accent lines in top-right and bottom-left
+    const ImU32 stripe_col = IM_COL32(234, 179, 8, 16);
+    const float sw = 22.0f * s;
+    const float step = 54.0f * s;
+    for (int i = 0; i < 8; ++i) {
+        const float ox = W - (i * step) - 40.0f * s;
+        ImVec2 q[4] = {
+            ImVec2(ox, 0),
+            ImVec2(ox + sw, 0),
+            ImVec2(ox + sw - 220.0f * s, 220.0f * s),
+            ImVec2(ox - 220.0f * s, 220.0f * s),
+        };
+        dl->AddConvexPolyFilled(q, 4, stripe_col);
+    }
+    for (int i = 0; i < 6; ++i) {
+        const float ox = i * step - 60.0f * s;
+        ImVec2 q[4] = {
+            ImVec2(ox, H),
+            ImVec2(ox + sw, H),
+            ImVec2(ox + sw + 180.0f * s, H - 180.0f * s),
+            ImVec2(ox + 180.0f * s, H - 180.0f * s),
+        };
+        dl->AddConvexPolyFilled(q, 4, IM_COL32(234, 88, 12, 13));
+    }
+}
+
+void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int active_nav, std::vector<Hit> &hits) {
+    const float s = d.s;
+    const float W = c.w;
+    const float bar_h = 68.0f * s;
+    const ImU32 kYellow = IM_COL32(234, 179, 8, 255);
+    const ImU32 kDarkInk = IM_COL32(16, 18, 22, 255);
+
+    // Header bar background
+    d.dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, bar_h), IM_COL32(16, 18, 22, 245));
+    d.dl->AddLine(ImVec2(0, bar_h), ImVec2(W, bar_h), IM_COL32(234, 179, 8, 120), 2.0f * s);
+
+    // Left: Bold condensed EVE OF DESTRUCTION branding
+    const float brand_x = bx + 42.0f * k;
+    d.dl->AddRectFilled(ImVec2(brand_x, 15.0f * s), ImVec2(brand_x + 5.0f * s, bar_h - 15.0f * s), kYellow, 2.0f * s);
+    const float bpx = 32.0f * s;
+    const char *brand = "EVE OF DESTRUCTION";
+    text(d, bpx, brand_x + 14.0f * s, (bar_h - bpx) * 0.5f - 1.0f * s, IM_COL32(248, 250, 252, 255), brand);
+    const float brand_w = text_size(d, bpx, brand).x;
+    if (!c.version.empty()) {
+        const std::string ver = "v" + c.version;
+        text(d, 15.0f * s, brand_x + 22.0f * s + brand_w, (bar_h - 15.0f * s) * 0.5f + 4.0f * s, IM_COL32(148, 163, 184, 210), ver.c_str(), false);
+    }
+
+    // Right/Center: Clickable / Q-E nav tabs
+    static const char *kNavNames[7] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
+    const float nav_px = 20.0f * s;
+    const float pill_h = 34.0f * s;
+    const float pill_y = (bar_h - pill_h) * 0.5f;
+    const float pad_x = 14.0f * s;
+    const float gap = 6.0f * s;
+    const float gh = 22.0f * s;
+
+    float nav_total = 0.0f;
+    float pill_w[7] = {};
+    for (int i = 0; i < 7; ++i) {
+        pill_w[i] = text_size(d, nav_px, kNavNames[i]).x + pad_x * 2.0f;
+        nav_total += pill_w[i] + (i ? gap : 0.0f);
+    }
+    const float nav_right = bx + bw - 42.0f * k;
+    const float glyph_gap = 10.0f * s;
+    const float prev_w = gh * 1.4f;
+    const float next_w = gh * 1.4f;
+    float nx = std::max(brand_x + brand_w + 80.0f * s, nav_right - nav_total - next_w - glyph_gap);
+
+    glyph(d, c.glyphs, G::PrevTab, nx - prev_w - glyph_gap, (bar_h - gh) * 0.5f, gh);
+    for (int i = 0; i < 7; ++i) {
+        const bool on = (i == active_nav);
+        const ImVec2 p0(nx, pill_y), p1(nx + pill_w[i], pill_y + pill_h);
+        if (on) {
+            d.dl->AddRectFilled(p0, p1, kYellow, 4.0f * s);
+        } else {
+            d.dl->AddRectFilled(p0, p1, IM_COL32(30, 34, 42, 180), 4.0f * s);
+            d.dl->AddRect(p0, p1, IM_COL32(71, 85, 105, 110), 4.0f * s, 0, 1.0f * s);
+        }
+        const ImVec2 tsz = text_size(d, nav_px, kNavNames[i]);
+        text(d, nav_px, p0.x + (pill_w[i] - tsz.x) * 0.5f, p0.y + (pill_h - tsz.y) * 0.5f,
+             on ? kDarkInk : IM_COL32(226, 232, 240, 240), kNavNames[i], !on);
+        hits.push_back({p0.x, p0.y, p1.x, p1.y, HitHomeNav, i});
+        nx += pill_w[i] + gap;
+    }
+    glyph(d, c.glyphs, G::NextTab, nx + 2.0f * s, (bar_h - gh) * 0.5f, gh);
+}
+
+struct PhotoCardSpec {
+    const char *track_key;
+    const char *title;
+    const char *subtitle;
+    const char *badge;
+    ImU32 banner_col;
+    bool tall;
+};
+
+void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, float hover_t, float fade_alpha,
+                     HitKind hit_kind, int index, std::vector<Hit> &hits) {
+    const float s = d.s;
+    const float ht = std::clamp(hover_t, 0.0f, 1.0f);
+    const float lift = -5.0f * s * ht;
+    const ImVec2 p0(a.x, a.y + lift), p1(b.x, b.y + lift);
+    const float cw = p1.x - p0.x, ch = p1.y - p0.y;
+    const float radius = 6.0f * s;
+
+    // Hit-test original unlifted bounds so hover never oscillates on the bottom edge
+    hits.push_back({a.x, a.y, b.x, b.y, hit_kind, index});
+
+    // Drop shadow underneath card
+    const float sh_off = (6.0f + 8.0f * ht) * s;
+    d.dl->AddRectFilled(ImVec2(p0.x + 3.0f * s, p0.y + sh_off), ImVec2(p1.x + 3.0f * s, p1.y + sh_off),
+                        mul_alpha(IM_COL32(0, 0, 0, (int)(110 + 70 * ht)), fade_alpha), radius + 2.0f * s);
+
+    // Outer animated glow when hovered/selected
+    if (ht > 0.01f) {
+        const ImU32 glow_col = mul_alpha(lerp_col(IM_COL32(234, 179, 8, 95), IM_COL32(255, 245, 200, 120), ht), fade_alpha * ht);
+        d.dl->AddRect(ImVec2(p0.x - 3.0f * s, p0.y - 3.0f * s), ImVec2(p1.x + 3.0f * s, p1.y + 3.0f * s),
+                      glow_col, radius + 3.0f * s, 0, 4.5f * s);
+    }
+
+    // Card interior clipped to rounded rect bounds
+    d.dl->PushClipRect(p0, p1, true);
+    // Rich dark fallback fill
+    d.dl->AddRectFilledMultiColor(p0, p1,
+                                  mul_alpha(IM_COL32(42, 46, 54, 255), fade_alpha),
+                                  mul_alpha(IM_COL32(34, 37, 44, 255), fade_alpha),
+                                  mul_alpha(IM_COL32(18, 20, 24, 255), fade_alpha),
+                                  mul_alpha(IM_COL32(22, 24, 30, 255), fade_alpha));
+
+    // Real GPU track photography with smooth 1.00 -> 1.06 UV zoom
+    const auto pic = ui_preview::track(spec.track_key);
+    const float banner_h = (spec.tall ? 96.0f : 76.0f) * s;
+    const ImVec2 img_p1(p1.x, p1.y - banner_h + 6.0f * s);
+    if (pic.ok()) {
+        const float img_w = img_p1.x - p0.x;
+        const float img_h = std::max(1.0f, img_p1.y - p0.y);
+        const float card_aspect = img_w / img_h;
+        float u0 = pic.u0, v0 = pic.v0, u1 = pic.u1, v1 = pic.v1;
+        const float du = u1 - u0, dv = v1 - v0;
+        const float uc = (u0 + u1) * 0.5f, vc = (v0 + v1) * 0.5f;
+        // Aspect-preserving cover crop so photos never stretch
+        float half_u = du * 0.5f, half_v = dv * 0.5f;
+        if (pic.aspect > 0.01f) {
+            if (card_aspect > pic.aspect) {
+                half_v *= (pic.aspect / card_aspect);
+            } else {
+                half_u *= (card_aspect / pic.aspect);
+            }
+        }
+        const float zoom = 1.0f + 0.06f * ht;
+        half_u /= zoom;
+        half_v /= zoom;
+        const ImU32 img_tint = mul_alpha(lerp_col(IM_COL32(215, 215, 220, 255), IM_COL32(255, 255, 255, 255), ht), fade_alpha);
+        d.dl->AddImage((ImTextureID)pic.tex, p0, img_p1,
+                       ImVec2(uc - half_u, vc - half_v), ImVec2(uc + half_u, vc + half_v), img_tint);
+    }
+
+    // Crisp dark gradient scrim over photo for contrast & depth
+    d.dl->AddRectFilledMultiColor(p0, ImVec2(p1.x, p0.y + (img_p1.y - p0.y) * 0.35f),
+                                  mul_alpha(IM_COL32(10, 12, 16, 150), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 150), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 0), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 0), fade_alpha));
+    d.dl->AddRectFilledMultiColor(ImVec2(p0.x, img_p1.y - 68.0f * s), img_p1,
+                                  mul_alpha(IM_COL32(10, 12, 16, 0), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 0), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 210), fade_alpha),
+                                  mul_alpha(IM_COL32(10, 12, 16, 210), fade_alpha));
+
+    // Top-left category badge pill
+    if (spec.badge && spec.badge[0]) {
+        const float bpx = 14.5f * s;
+        const ImVec2 bsz = text_size(d, bpx, spec.badge);
+        const ImVec2 bg0(p0.x + 14.0f * s, p0.y + 14.0f * s);
+        const ImVec2 bg1(bg0.x + bsz.x + 16.0f * s, bg0.y + bsz.y + 8.0f * s);
+        d.dl->AddRectFilled(bg0, bg1, mul_alpha(IM_COL32(14, 16, 20, 215), fade_alpha), 3.0f * s);
+        d.dl->AddRectFilled(bg0, ImVec2(bg0.x + 3.5f * s, bg1.y), mul_alpha(spec.banner_col, fade_alpha), 1.5f * s);
+        text(d, bpx, bg0.x + 9.0f * s, bg0.y + 4.0f * s, mul_alpha(IM_COL32(244, 246, 250, 255), fade_alpha), spec.badge, false);
+    }
+
+    // Bold Wreckfest 2 color-block bottom banner
+    const ImVec2 bn0(p0.x, p1.y - banner_h), bn1(p1.x, p1.y);
+    const ImU32 banner_fill = mul_alpha(lerp_col(spec.banner_col, IM_COL32(255, 255, 255, 255), 0.08f * ht), fade_alpha);
+    d.dl->AddRectFilled(bn0, bn1, banner_fill);
+    // Subtle dark angled sheen on right side of banner
+    ImVec2 sheen[4] = {
+        ImVec2(bn1.x - 46.0f * s, bn0.y),
+        ImVec2(bn1.x, bn0.y),
+        ImVec2(bn1.x, bn1.y),
+        ImVec2(bn1.x - 76.0f * s, bn1.y),
+    };
+    d.dl->AddConvexPolyFilled(sheen, 4, mul_alpha(IM_COL32(0, 0, 0, 28), fade_alpha));
+    // Crisp dark top edge separating photo & banner
+    d.dl->AddLine(bn0, ImVec2(bn1.x, bn0.y), mul_alpha(IM_COL32(14, 16, 20, 220), fade_alpha), 2.0f * s);
+
+    // Dark condensed bold title + subtitle inside color-block banner
+    const float pad_x = 18.0f * s;
+    const float max_tw = cw - pad_x * 2.0f;
+    const float tpx = fit(d, (spec.tall ? 42.0f : 32.0f) * s, max_tw, spec.title);
+    const float spx = fit(d, (spec.tall ? 18.0f : 16.0f) * s, max_tw, spec.subtitle);
+    const float title_y = bn0.y + (spec.tall ? 14.0f : 10.0f) * s;
+    const float sub_y = title_y + tpx + 3.0f * s;
+    const ImU32 ink_title = mul_alpha(IM_COL32(15, 17, 21, 255), fade_alpha);
+    const ImU32 ink_sub = mul_alpha(IM_COL32(28, 32, 40, 230), fade_alpha);
+    d.dl->AddText(d.font, tpx, ImVec2(bn0.x + pad_x, title_y), ink_title, spec.title);
+    d.dl->AddText(d.font, spx, ImVec2(bn0.x + pad_x, sub_y), ink_sub, spec.subtitle);
+    d.dl->PopClipRect();
+
+    // Animated crisp border highlight (3.0 * s yellow/white on active card)
+    const ImU32 idle_border = mul_alpha(IM_COL32(255, 255, 255, 42), fade_alpha);
+    const ImU32 active_border = mul_alpha(lerp_col(IM_COL32(234, 179, 8, 255), IM_COL32(255, 252, 230, 255), 0.45f * ht), fade_alpha);
+    d.dl->AddRect(p0, p1, lerp_col(idle_border, active_border, ht), radius, 0, (1.5f + 1.5f * ht) * s);
+}
+
+void draw_hub_footer(const D &d, const Ctx &c, float bx, float bw, float k, bool show_back_home) {
+    const float s = d.s;
+    const float H = c.h;
+    const ImVec2 a(bx + 42.0f * k, H - 62.0f * s), b(bx + bw - 42.0f * k, H - 18.0f * s);
+    d.dl->AddRectFilled(a, b, IM_COL32(14, 16, 20, 230), 6.0f * s);
+    d.dl->AddRect(a, b, IM_COL32(71, 85, 105, 110), 6.0f * s, 0, 1.5f * s);
+    struct P { G g; const char *label; };
+    std::vector<P> ps = {
+        {G::Navigate, "NAVIGATE"},
+        {G::Accept, "SELECT"},
+        {G::Back, show_back_home ? "BACK" : "CLOSE"},
+    };
+    const float gh = 26.0f * s, px = 20.0f * s;
+    float total = 0.0f;
+    for (const P &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 32.0f * s;
+    float x = (a.x + b.x - total) * 0.5f;
+    const float y = (a.y + b.y - gh) * 0.5f;
+    for (const P &p : ps) {
+        x += glyph(d, c.glyphs, p.g, x, y, gh) + 8.0f * s;
+        text(d, px, x, y + (gh - px) * 0.5f + 1.0f * s, IM_COL32(241, 245, 249, 255), p.label);
+        x += text_size(d, px, p.label).x + 32.0f * s;
+    }
+}
+
 }  // namespace
 
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
@@ -248,6 +523,139 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
     const bool err = m.error_active();
     const auto &rows = m.rows();
     const char *online_modal = m.online_modal_title();
+
+    // 120Hz screen transition animation (0..1 over 0.16s ease-out cubic + 18*s vertical slide)
+    const float dt = std::clamp(c.dt > 0.0f ? c.dt : (1.0f / 60.0f), 0.0005f, 0.05f);
+    const int screen_id = err ? 999
+                        : m.quick_rail_open() ? 998
+                        : m.home_hub_open() ? 0
+                        : m.multiplayer_hub_open() ? 1
+                        : (2 + (int)m.tab() * 16 + (int)m.sub_screen());
+    if (screen_id != g_anim.last_screen_id) {
+        g_anim.last_screen_id = screen_id;
+        g_anim.fade_t = 0.0f;
+        for (float &ht : g_anim.hover_t) ht = 0.0f;
+    }
+    g_anim.fade_t = std::min(1.0f, g_anim.fade_t + dt / 0.16f);
+    const float inv_t = 1.0f - g_anim.fade_t;
+    const float ease = 1.0f - inv_t * inv_t * inv_t;
+    const float slide_y = 18.0f * s * (1.0f - ease);
+
+    // -----------------------------------------------------------------------
+    // Wreckfest 2 Home Hub Landing Screen (5 Animated Photo Cards)
+    // -----------------------------------------------------------------------
+    if (!err && !online_modal && m.home_hub_open()) {
+        draw_hub_backdrop(dl, W, H, s);
+        draw_hub_top_nav(d, c, bx, bw, k, /*active_nav=*/0, hits);
+
+        const int active_card = m.home_selected();
+        for (int i = 0; i < 5; ++i) {
+            const float target = (i == active_card) ? 1.0f : 0.0f;
+            g_anim.hover_t[i] += (target - g_anim.hover_t[i]) * std::clamp(10.0f * dt, 0.0f, 1.0f);
+        }
+
+        const float pad_x = 42.0f * k;
+        const float grid_x0 = bx + pad_x;
+        const float grid_x1 = bx + bw - pad_x;
+        const float grid_y0 = 94.0f * s + slide_y;
+        const float grid_y1 = H - 80.0f * s + slide_y;
+        const float gap = 18.0f * s;
+        const float grid_w = grid_x1 - grid_x0;
+        const float grid_h = std::max(120.0f * s, grid_y1 - grid_y0);
+
+        const float col0_w = (grid_w - gap * 2.0f) * 0.36f;
+        const float col1_w = (grid_w - gap * 2.0f) * 0.34f;
+        const float col2_w = (grid_w - gap * 2.0f) * 0.30f;
+        const float c0x = grid_x0;
+        const float c1x = c0x + col0_w + gap;
+        const float c2x = c1x + col1_w + gap;
+        const float top_h = (grid_h - gap) * 0.52f;
+        const float bot_y = grid_y0 + top_h + gap;
+
+        const PhotoCardSpec cards[5] = {
+            {"HOMEBASE", "CONTINUE CAREER", "Free Roam, Career Events & Garage", "CAREER", IM_COL32(234, 179, 8, 255), true},
+            {"BAXTER", "MULTIPLAYER", "Quick Match, Server Browser & Host Lobby", "ONLINE", IM_COL32(234, 88, 12, 255), false},
+            {"GILROY", "QUICK RACE", "Solo, 2-4P Split-Screen & Custom Events", "OFFLINE", IM_COL32(6, 182, 212, 255), false},
+            {"MANKATO", "TRACK EDITOR", "Build Tracks, Routes & Instant Play Test", "CREATE", IM_COL32(236, 72, 153, 255), false},
+            {"DUNDAS", "SETTINGS & GRAPHICS", "Display, Resolution, FOV, Audio & Controls", "CONFIG", IM_COL32(245, 158, 11, 255), false},
+        };
+        const ImVec2 rects_a[5] = {
+            ImVec2(c0x, grid_y0),
+            ImVec2(c1x, grid_y0),
+            ImVec2(c1x, bot_y),
+            ImVec2(c2x, grid_y0),
+            ImVec2(c2x, bot_y),
+        };
+        const ImVec2 rects_b[5] = {
+            ImVec2(c0x + col0_w, grid_y1),
+            ImVec2(c1x + col1_w, grid_y0 + top_h),
+            ImVec2(c1x + col1_w, grid_y1),
+            ImVec2(c2x + col2_w, grid_y0 + top_h),
+            ImVec2(c2x + col2_w, grid_y1),
+        };
+        // Draw inactive cards first, then active card on top so its glow/lift sits above neighbors
+        for (int i = 0; i < 5; ++i) {
+            if (i == active_card) continue;
+            draw_photo_card(d, rects_a[i], rects_b[i], cards[i], g_anim.hover_t[i], ease, HitHomeCard, i, hits);
+        }
+        if (active_card >= 0 && active_card < 5) {
+            draw_photo_card(d, rects_a[active_card], rects_b[active_card], cards[active_card], g_anim.hover_t[active_card], ease, HitHomeCard, active_card, hits);
+        }
+
+        draw_hub_footer(d, c, bx, bw, k, /*show_back_home=*/false);
+        return;
+    }
+
+    // -----------------------------------------------------------------------
+    // Wreckfest 2 Multiplayer 3-Card Photo Sub-Menu
+    // -----------------------------------------------------------------------
+    if (!err && !online_modal && m.multiplayer_hub_open()) {
+        draw_hub_backdrop(dl, W, H, s);
+        draw_hub_top_nav(d, c, bx, bw, k, /*active_nav=*/3, hits);
+
+        const int active_card = m.multi_selected();
+        for (int i = 0; i < 3; ++i) {
+            const float target = (i == active_card) ? 1.0f : 0.0f;
+            g_anim.hover_t[i] += (target - g_anim.hover_t[i]) * std::clamp(10.0f * dt, 0.0f, 1.0f);
+        }
+
+        const float pad_x = 42.0f * k;
+        const float hx = bx + pad_x;
+        const float hy = 86.0f * s + slide_y;
+        const float hdr_px = 46.0f * s;
+        const char *crumb = "MAIN MENU / ";
+        const char *title = "MULTIPLAYER";
+        const float crumb_w = text_size(d, hdr_px, crumb).x;
+        text(d, hdr_px, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb);
+        text(d, hdr_px, hx + crumb_w, hy, mul_alpha(IM_COL32(250, 204, 21, 255), ease), title);
+        dl->AddRectFilled(ImVec2(hx, hy + hdr_px + 4.0f * s), ImVec2(hx + 110.0f * s, hy + hdr_px + 8.0f * s),
+                          mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
+
+        const float grid_x0 = bx + pad_x;
+        const float grid_x1 = bx + bw - pad_x;
+        const float grid_y0 = hy + hdr_px + 24.0f * s;
+        const float grid_y1 = H - 82.0f * s + slide_y;
+        const float gap = 22.0f * s;
+        const float card_w = (grid_x1 - grid_x0 - gap * 2.0f) / 3.0f;
+
+        const PhotoCardSpec mcards[3] = {
+            {"ANOKA", "QUICK MATCH", "Join an open session or enter a Garage Code", "PLAY NOW", IM_COL32(234, 179, 8, 255), true},
+            {"HASTINGS", "SERVER BROWSER", "Browse LAN rooms, friends hosting & direct IP", "BROWSE", IM_COL32(234, 88, 12, 255), true},
+            {"GILROY", "CREATE SERVER", "Host a custom lobby & share your Garage Code", "HOST", IM_COL32(6, 182, 212, 255), true},
+        };
+        for (int i = 0; i < 3; ++i) {
+            if (i == active_card) continue;
+            const float x0 = grid_x0 + i * (card_w + gap);
+            draw_photo_card(d, ImVec2(x0, grid_y0), ImVec2(x0 + card_w, grid_y1), mcards[i], g_anim.hover_t[i], ease, HitMultiCard, i, hits);
+        }
+        if (active_card >= 0 && active_card < 3) {
+            const float x0 = grid_x0 + active_card * (card_w + gap);
+            draw_photo_card(d, ImVec2(x0, grid_y0), ImVec2(x0 + card_w, grid_y1), mcards[active_card], g_anim.hover_t[active_card], ease, HitMultiCard, active_card, hits);
+        }
+
+        draw_hub_footer(d, c, bx, bw, k, /*show_back_home=*/true);
+        return;
+    }
 
     // Screen D: Translucent In-Match Quick Pause Rail (~32% left rail over live 3D gameplay)
     if (!err && m.quick_rail_open()) {
@@ -371,7 +779,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                           m.sub_screen() == frontend::Menu::SubScreen::RulesDrawer;
 
     // panels' geometry
-    const float top = ((play_3col || is_rules) ? 174 : 150) * s, bottom = H - 96 * s;
+    const float top = ((play_3col || is_rules) ? 174 : 150) * s + slide_y, bottom = H - 96 * s + slide_y;
     const ImVec2 la(bx + (play_3col ? 42 : 70) * k, top), lb(bx + (play_3col ? 422 : 668) * k, bottom);
     const ImVec2 ca(bx + 436 * k, top), cb(bx + 866 * k, bottom);
     const ImVec2 ra(bx + (play_3col ? 880 : 690) * k, top), rb(bx + (play_3col ? 1238 : 1210) * k, bottom);
@@ -431,6 +839,15 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             const float gh = 30 * s;
             glyph(d, c.glyphs, G::PrevTab, a.x - 70 * s, a.y + 7 * s, gh);
             glyph(d, c.glyphs, G::NextTab, b.x + 14 * s, a.y + 7 * s, gh);
+            // Clickable "< HOME" pill on the far left of the inner tab strip to return to the Home Hub
+            const ImVec2 ha(bx + 42 * k, a.y + 2 * s), hb(bx + 152 * k, b.y - 2 * s);
+            dl->AddRectFilled(ha, hb, IM_COL32(234, 179, 8, 235), 5 * s);
+            const char *hlbl = "< HOME";
+            const float hpx = fit(d, 22 * s, (hb.x - ha.x) - 12 * s, hlbl);
+            const ImVec2 hsz = text_size(d, hpx, hlbl);
+            d.dl->AddText(d.font, hpx, ImVec2(ha.x + (hb.x - ha.x - hsz.x) * 0.5f, ha.y + (hb.y - ha.y - hsz.y) * 0.5f),
+                          IM_COL32(16, 18, 22, 255), hlbl);
+            hits.push_back({ha.x, ha.y, hb.x, hb.y, HitHomeNav, 0});
         }
     }
 

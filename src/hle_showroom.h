@@ -1,10 +1,13 @@
 // hle_showroom.h - 3D Showroom, Yard Scene Actor Table & Camera Systems Modernization
 // Decompiled reverse-engineering structures and modern 360-degree turntable orbit controls.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <cmath>
 #include <vector>
 #include <string>
+
+#include "battle_layout.h"
 
 // -----------------------------------------------------------------------------
 // 3D Math Fundamentals
@@ -86,15 +89,17 @@ struct YardActorEntry {
 };
 static_assert(sizeof(YardActorEntry) == 0x12C, "YardActorEntry must be exactly 0x12C (300) bytes");
 
-// CarMgr Global Table (size 0x1818 = 6168 bytes, allocated in CarMgrInit f_002134A0)
+// CarMgr Global Table (grown to battle_layout::kMaxCars = 128 in CarMgrInit f_002134A0)
 struct CarMgrTable {
-    YardActorEntry actors[20];    // +0x0000..+0x176F: 20 actor entries (20 * 0x12C = 0x1770 B)
-    int32_t active_count;         // +0x1770: number of active scene cars
-    int32_t total_yard_count;     // +0x1774: total registered yard slots (up to 16/20)
-    int32_t slot_map[20];         // +0x1778..+0x17C7: slot-to-actor mapping table (80 B)
-    int32_t slot_order[20];       // +0x17C8..+0x1817: display/priority order table (80 B)
+    YardActorEntry actors[battle_layout::kMaxCars];     // +0x0000..+0x95FF: 128 actor entries (128 * 0x12C = 0x9600 B)
+    int32_t active_count;                               // +0x9600: battle_layout::kCarMgrCounters
+    int32_t total_yard_count;                           // +0x9604: battle_layout::kCarMgrCounters + 4
+    int32_t slot_map[battle_layout::kMaxCars];          // +0x9608: battle_layout::kCarMgrTableA
+    int32_t slot_order[battle_layout::kMaxCars];        // +0x9808: battle_layout::kCarMgrTableB
 };
-static_assert(sizeof(CarMgrTable) == 0x1818, "CarMgrTable must be exactly 0x1818 (6168) bytes");
+static_assert(offsetof(CarMgrTable, active_count) == battle_layout::kCarMgrCounters, "CarMgrTable::active_count offset mismatch");
+static_assert(offsetof(CarMgrTable, total_yard_count) == battle_layout::kCarMgrCounters + 4, "CarMgrTable::total_yard_count offset mismatch");
+static_assert(sizeof(CarMgrTable) == battle_layout::kCarMgrSize, "CarMgrTable size must match battle_layout::kCarMgrSize");
 
 // Camera Track Entry in 0x0048BD90 table (stride 0x48 = 72 bytes)
 struct CameraTrackEntry {
@@ -142,10 +147,10 @@ struct RenderCameraContext {
 // -----------------------------------------------------------------------------
 
 struct ShowroomOrbitState {
-    bool enabled = true;          // master feature toggle
+    bool enabled = false;         // master feature toggle
     bool active = false;          // true when camera is in showroom/garage mode
     bool user_controlling = false;// true when user is actively moving stick or mouse
-    bool turntable_enabled = true;// true when automatic turntable rotation is on
+    bool turntable_enabled = false;// true when automatic turntable rotation is on
 
     // Angles & distances (spherical coordinate system around pivot)
     float yaw = 0.0f;             // azimuth angle (radians)
