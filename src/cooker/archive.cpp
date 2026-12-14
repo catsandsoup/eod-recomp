@@ -1,10 +1,10 @@
-#include "0tsr.h"
+#include "cooker/retail_formats.h"
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <fstream>
 
-namespace nk {
+namespace eod::cooker {
 namespace {
 
 constexpr uint32_t kCrcTable[256] = {
@@ -60,7 +60,7 @@ bool ieq(const std::string &a, const std::string &b) {
 
 } // namespace
 
-uint32_t eod_crc32(const uint8_t *data, size_t len) {
+uint32_t archive_crc32(const uint8_t *data, size_t len) {
     uint32_t c;
     size_t i = 0;
     if (len < 4) {
@@ -78,7 +78,7 @@ uint32_t eod_crc32(const uint8_t *data, size_t len) {
     return ~c;
 }
 
-bool Archive0TSR::open(const std::filesystem::path &path, std::string &error, bool verify_crc) {
+bool Archive::open(const std::filesystem::path &path, std::string &error, bool verify_crc) {
     entries_.clear();
     bytes_.clear();
     version_ = 0;
@@ -111,7 +111,7 @@ bool Archive0TSR::open(const std::filesystem::path &path, std::string &error, bo
     dir_offset_ = u32_le(bytes_.data() + 20);
     const uint32_t entry_count = u32_le(bytes_.data() + 24);
     const uint32_t hdr_crc = u32_le(bytes_.data() + 0x24);
-    if (verify_crc && eod_crc32(bytes_.data(), 0x24) != hdr_crc) {
+    if (verify_crc && archive_crc32(bytes_.data(), 0x24) != hdr_crc) {
         error = "0TSR header CRC mismatch";
         return false;
     }
@@ -141,7 +141,7 @@ bool Archive0TSR::open(const std::filesystem::path &path, std::string &error, bo
         }
         rec.abs_offset = dir_offset_ + rec.rel_offset;
         if (verify_crc) {
-            const uint32_t actual = eod_crc32(bytes_.data() + rec.abs_offset, rec.size);
+            const uint32_t actual = archive_crc32(bytes_.data() + rec.abs_offset, rec.size);
             if (actual != rec.crc) {
                 error = "CRC mismatch on member: " + rec.name;
                 return false;
@@ -153,19 +153,19 @@ bool Archive0TSR::open(const std::filesystem::path &path, std::string &error, bo
     return true;
 }
 
-const ArchiveEntry *Archive0TSR::find(const std::string &name) const {
+const ArchiveEntry *Archive::find(const std::string &name) const {
     for (const auto &e : entries_) {
         if (ieq(e.name, name)) return &e;
     }
     return nullptr;
 }
 
-const uint8_t *Archive0TSR::member_ptr(const ArchiveEntry &entry) const {
+const uint8_t *Archive::member_ptr(const ArchiveEntry &entry) const {
     if (uint64_t(entry.abs_offset) + uint64_t(entry.size) > bytes_.size()) return nullptr;
     return bytes_.data() + entry.abs_offset;
 }
 
-bool Archive0TSR::read_member(const std::string &name, std::vector<uint8_t> &out) const {
+bool Archive::read_member(const std::string &name, std::vector<uint8_t> &out) const {
     const auto *e = find(name);
     if (!e) return false;
     const uint8_t *p = member_ptr(*e);
@@ -174,4 +174,4 @@ bool Archive0TSR::read_member(const std::string &name, std::vector<uint8_t> &out
     return true;
 }
 
-} // namespace nk
+} // namespace eod::cooker

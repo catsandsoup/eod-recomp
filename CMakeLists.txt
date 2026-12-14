@@ -1400,6 +1400,10 @@ if(BUILD_TESTING)
   endif()
 endif()
 
+# ---------------------------------------------------------------- Engine core + asset cooker
+add_subdirectory(src/core)
+add_subdirectory(src/cooker)
+
 # ---------------------------------------------------------------- Native Creation Kit
 add_subdirectory(tools/native_kit)
 

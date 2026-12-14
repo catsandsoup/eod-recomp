@@ -1,0 +1,182 @@
+// eod_core cooked-asset reader + TrackWorld SoA + TrackCache.
+// Spec: docs/CPP20_ARCHITECTURE_SPEC.md "eod_core memory/CPU"; format: src/assets/cooked_format.h.
+// Invariants:
+//  - CookedFile validates everything it exposes on open (magic, schema, kind, file size, section
+//    bounds/alignment/stride/overlap, cross-references); accessors never re-check.
+//  - Hot object arrays are copied into the TrackArena (mutable by the editor); cold arrays,
+//    geometry and texels are read in place from the mapping (zero copy, GPU upload source).
+//  - Every hot-array mutation goes through set_transform()/set_world_matrix(), which keep
+//    world_matrices, world_aabbs and the object grid consistent.
+//  - Matrices are column-major float[16]: element (row r, col c) = m[c * 4 + r]; p_world = M * p_local.
+#pragma once
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "assets/cooked_format.h"
+#include "core/memory.h"
+#include "core/spatial.h"
+#include "platform/file_io.h"
+
+namespace eod::core {
+
+struct Mat4 {
+    float m[16];
+    float at(int r, int c) const { return m[c * 4 + r]; }
+    float& at(int r, int c) { return m[c * 4 + r]; }
+};
+static_assert(sizeof(Mat4) == 64);
+
+// Ry(h) * Rx(p) * Rz(r) with columns scaled by `scale`, translation `pos`; degrees.
+// Left-handed: +X right, +Y up, +Z forward. Port of world_loader.py compose_transform.
+Mat4 compose_transform(Vec3 pos, Vec3 rot_hpr_deg, Vec3 scale);
+struct Decomposed {
+    Vec3 pos, rot_hpr, scale;
+};
+// Port of world_loader.py decompose_matrix_hpr (scales within 1e-4 of 1 snap to 1).
+Decomposed decompose_matrix_hpr(const Mat4& m);
+// World AABB of the 8 transformed corners of `local` (port of WorldObject.world_aabb).
+assets::Aabb transform_aabb(const assets::Aabb& local, const Mat4& m);
+
+class CookedFile {
+public:
+    static constexpr std::size_t kSectionSlots = std::size_t(assets::Section::CarParams) + 1;
+
+    // Maps and validates `path`. On failure returns false with a one-line reason in `error`.
+    bool open(const char* path, assets::FileKind kind, std::string& error);
+    void close();
+    bool is_open() const { return !bytes_.empty(); }
+    // Validation only (no mapping); used by open() and by tools checking in-memory buffers.
+    static bool validate(std::span<const std::byte> bytes, assets::FileKind kind, std::string& error);
+
+    const assets::FileHeader& header() const { return *reinterpret_cast<const assets::FileHeader*>(bytes_.data()); }
+    std::span<const std::byte> bytes() const { return bytes_; }
+    bool has(assets::Section s) const { return entry(s) != nullptr; }
+    const assets::SectionEntry* entry(assets::Section s) const { return table_[std::size_t(s)]; }
+    std::span<const std::byte> raw(assets::Section s) const;
+    template <class T>
+    std::span<const T> get(assets::Section s) const {
+        const assets::SectionEntry* e = entry(s);
+        if (!e) return {};
+        return {reinterpret_cast<const T*>(bytes_.data() + e->offset), std::size_t(e->count)};
+    }
+    // Strings-section lookup; out-of-range offsets were rejected at validate time for known
+    // fields, so this only guards against caller misuse (returns "").
+    std::string_view str(std::uint32_t offset) const;
+    void prefetch(assets::Section s) const;
+
+private:
+    platform::MappedFile map_;
+    std::span<const std::byte> bytes_;
+    std::array<const assets::SectionEntry*, kSectionSlots> table_{};
+    std::span<const char> strings_;
+};
+
+enum EditFlags : std::uint8_t { EDIT_DELETED = 1u << 0, EDIT_HIDDEN = 1u << 1, EDIT_TRANSFORMED = 1u << 2 };
+
+class TrackWorld {
+public:
+    TrackWorld() = default;
+    TrackWorld(const TrackWorld&) = delete;
+    TrackWorld& operator=(const TrackWorld&) = delete;
+
+    // Opens + validates `path`, copies hot arrays into `arena`, builds spatial indices.
+    bool load(const char* path, TrackArena& arena, std::string& error);
+    // Closes the mapping. The caller resets the arena (O(1)).
+    void unload();
+    bool loaded() const { return file_.is_open(); }
+
+    const CookedFile& file() const { return file_; }
+    std::string_view name() const;
+    std::uint32_t object_count() const { return std::uint32_t(model_ids.size()); }
+
+    // ---- hot SoA (TrackArena, mutable)
+    std::span<Mat4> world_matrices;
+    std::span<Vec3> positions;
+    std::span<Vec3> rot_hpr;
+    std::span<Vec3> scales;
+    std::span<assets::Aabb> world_aabbs;
+    std::span<std::uint32_t> model_ids;
+    std::span<std::uint32_t> visibility_event_masks;
+    std::span<std::uint32_t> group_ids;
+    std::span<std::uint8_t> edit_flags;  // EditFlags, editor runtime state (not cooked)
+
+    // ---- cold + static (in the mapping, zero copy)
+    std::span<const assets::ObjectCold> cold;
+    std::span<const Vec3> initial_positions;  // as cooked; static_overlap_counts(use_initial)
+    std::span<const assets::Model> models;
+    std::span<const assets::MeshPart> mesh_parts;
+    std::span<const assets::Material> materials;
+    std::span<const assets::TextureDesc> textures;
+    std::span<const assets::CompoundGroup> compound_groups;
+    std::span<const std::uint32_t> group_members;
+    std::span<const assets::EventTemplate> event_templates;
+    std::span<const assets::CollisionTri> collision_tris;
+    std::span<const assets::Barrier> barriers;
+    std::span<const assets::BvhNode> bvh_nodes;        // cooked, or built at load if absent
+    std::span<const std::uint32_t> bvh_tri_indices;
+
+    std::string_view str(std::uint32_t offset) const { return file_.str(offset); }
+    std::string_view object_name(std::uint32_t obj) const { return str(cold[obj].name); }
+    std::string_view model_category(std::uint32_t model) const;
+    // Name of the material on the model's first mesh part ("" if none).
+    std::string_view model_primary_texture(std::uint32_t model) const;
+    bool object_alive(std::uint32_t obj) const { return (edit_flags[obj] & (EDIT_DELETED | EDIT_HIDDEN)) == 0; }
+
+    // ---- mutation (single writer thread; spatial index rebuilt lazily on next query)
+    void set_transform(std::uint32_t obj, Vec3 pos, Vec3 hpr_deg, Vec3 scale);
+    void set_world_matrix(std::uint32_t obj, const Mat4& m);
+    void set_deleted(std::uint32_t obj, bool deleted);
+    std::uint64_t edit_epoch() const { return edit_epoch_.load(std::memory_order_acquire); }
+
+    // ---- spatial (see spatial.h)
+    const XzGrid& object_grid() const;  // syncs lazily after edits
+    const XzGrid& static_grid() const { return static_grid_; }
+
+private:
+    void mark_spatial_dirty();
+    bool build_bvh(TrackArena& arena);
+
+    CookedFile file_;
+    TrackArena* arena_ = nullptr;
+    XzGrid static_grid_;                 // collision tris + barriers (cooked or built)
+    mutable XzGrid object_grid_;         // objects, rebuilt from hot AABBs after edits
+    std::span<XzRect> obj_rects_;        // rebuild scratch (capacity = object count)
+    std::span<assets::GridItem> obj_payload_;
+    mutable std::atomic<bool> object_grid_dirty_{true};
+    mutable std::mutex object_grid_mu_;
+    std::atomic<std::uint64_t> edit_epoch_{0};
+};
+
+// LRU of decoded tracks, one TrackArena per slot; eviction = unload + O(1) arena reset.
+class TrackCache {
+public:
+    static constexpr std::size_t kSlots = 3;
+    explicit TrackCache(std::size_t arena_reserve_bytes = std::size_t(1) << 30);
+
+    // Returns the loaded world for `path` (most recently used), loading/evicting as needed.
+    // Pointers stay valid until that slot is evicted; compare slot_generation() to detect it.
+    TrackWorld* acquire(const char* path, std::string& error);
+    TrackWorld* find(const char* path);
+    void evict_all();
+    std::uint64_t slot_generation(const TrackWorld* w) const;
+
+private:
+    struct Slot {
+        TrackArena arena;
+        TrackWorld world;
+        char path[1024] = {};
+        std::uint64_t last_use = 0;
+        std::uint64_t generation = 0;
+        explicit Slot(std::size_t reserve) : arena(reserve) {}
+    };
+    std::array<std::unique_ptr<Slot>, kSlots> slots_;
+    std::uint64_t clock_ = 0;
+};
+
+}  // namespace eod::core

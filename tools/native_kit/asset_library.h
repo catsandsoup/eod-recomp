@@ -1,5 +1,5 @@
 #pragma once
-#include "graf_vif.h"
+#include "cooker/retail_formats.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -7,6 +7,8 @@
 #include <vector>
 
 namespace nk {
+using namespace eod::cooker;  // retail-format readers live in src/cooker
+
 
 struct CatalogEntry {
     std::string key;          // Canonical unique key (e.g., "univ/TRK/AFTON/graf_0x12340" or "univ/CAR/MUSC01/car.mod")
@@ -15,7 +17,7 @@ struct CatalogEntry {
     std::string archive_rel;  // e.g. DATA/TRACKS/AFTON.TRK
     std::string archive_kind; // TRK | CAR | RES
     std::string member;       // e.g. track.grf or car.mod
-    uint32_t model_offset = 0; // non-zero for embedded GRAF mrModel
+    uint32_t model_offset = 0; // non-zero for a model embedded in the scene graph
     uint32_t subtype = 0;
     uint32_t tri_count = 0;
     uint64_t geometry_hash = 0;

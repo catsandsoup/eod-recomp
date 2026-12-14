@@ -1,9 +1,7 @@
-#include "0tsr.h"
+#include "cooker/retail_formats.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
-#include "graf_vif.h"
 #include "native_kit_api.h"
-#include "tex_decode.h"
 #include "../../runtime/vfs/custom_map.h"
 #include "../../tools/editor/third_party/nlohmann/json.hpp"
 
@@ -131,7 +129,7 @@ std::vector<uint8_t> build_0tsr_v6(const std::vector<ArchiveMember> &members) {
         std::memcpy(e + 0x20, m.fourcc_rev.data(), 4);
         const uint32_t ver = 9u;
         const uint32_t sz = static_cast<uint32_t>(m.data.size());
-        const uint32_t crc = nk::eod_crc32(m.data.data(), m.data.size());
+        const uint32_t crc = nk::archive_crc32(m.data.data(), m.data.size());
         std::memcpy(e + 0x24, &ver, 4);
         std::memcpy(e + 0x28, &sz, 4);
         std::memcpy(e + 0x2C, &rel, 4);
@@ -147,7 +145,7 @@ std::vector<uint8_t> build_0tsr_v6(const std::vector<ArchiveMember> &members) {
     std::memcpy(out.data() + 12, &total, 4);
     std::memcpy(out.data() + 20, &dir_off, 4);
     std::memcpy(out.data() + 24, &cnt, 4);
-    const uint32_t hcrc = nk::eod_crc32(out.data(), 0x24u);
+    const uint32_t hcrc = nk::archive_crc32(out.data(), 0x24u);
     std::memcpy(out.data() + 0x24, &hcrc, 4);
     out.insert(out.end(), dir.begin(), dir.end());
     out.insert(out.end(), body.begin(), body.end());
@@ -157,11 +155,11 @@ std::vector<uint8_t> build_0tsr_v6(const std::vector<ArchiveMember> &members) {
 } // namespace
 
 int main() {
-    // 1. Exact SLUS_209.10 eod_crc32 vectors (verified against tools/rst0.py)
-    CHECK(nk::eod_crc32(nullptr, 0) == 0x96F31F11u);
+    // 1. Exact SLUS_209.10 archive_crc32 vectors (verified against tools/rst0.py)
+    CHECK(nk::archive_crc32(nullptr, 0) == 0x96F31F11u);
     const uint8_t four[4] = {'0', 'T', 'S', 'R'};
-    CHECK(::nk_crc32(four, 4) == nk::eod_crc32(four, 4));
-    const uint32_t c4 = nk::eod_crc32(four, 4);
+    CHECK(::nk_crc32(four, 4) == nk::archive_crc32(four, 4));
+    const uint32_t c4 = nk::archive_crc32(four, 4);
     const uint32_t w = (uint32_t('0') << 24) | (uint32_t('T') << 16) | (uint32_t('S') << 8) | uint32_t('R');
     CHECK(c4 == w); // Since loop skips 0 bytes after ~w and returns ~(~w) == w!
 
@@ -169,7 +167,7 @@ int main() {
     auto tex_4k = make_tex_rgba32(4096u, 16u);
     nk::DecodedTexture dec_4k;
     std::string err;
-    CHECK(nk::decode_tex_blob(tex_4k.data(), tex_4k.size(), dec_4k, err));
+    CHECK(nk::decode_texture(tex_4k.data(), tex_4k.size(), dec_4k, err));
     CHECK(dec_4k.width == 4096u && dec_4k.height == 16u && dec_4k.average_rgb[0] == 200u);
 
     // 3. Synthetic 0TSR v6 + MODL + 4SPS VIF + CRC check + DLL C-API check
@@ -200,7 +198,7 @@ int main() {
         f.write(reinterpret_cast<const char *>(car_bytes.data()), car_bytes.size());
     }
 
-    nk::Archive0TSR arc;
+    nk::Archive arc;
     CHECK(arc.open(trk_path, err, true));
     CHECK(arc.entries().size() == 2u);
 
@@ -212,7 +210,7 @@ int main() {
         std::ofstream f(bad_path, std::ios::binary);
         f.write(reinterpret_cast<const char *>(bad_trk.data()), bad_trk.size());
     }
-    nk::Archive0TSR bad_arc;
+    nk::Archive bad_arc;
     CHECK(!bad_arc.open(bad_path, err, true));
 
     // C-ABI model & texture extraction

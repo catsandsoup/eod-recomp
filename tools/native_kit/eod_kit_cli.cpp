@@ -1,8 +1,7 @@
-#include "0tsr.h"
+#include "cooker/cooker.h"
+#include "cooker/retail_formats.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
-#include "graf_vif.h"
-#include "tex_decode.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -16,14 +15,32 @@ int main(int argc, char **argv) {
                      "  %s scan-library <disc_dir> <cache_dir> [threads]\n"
                      "  %s decode-modl <archive> <member>\n"
                      "  %s decode-tex <archive> <member>\n"
-                     "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
+                     "  %s cook <disc_root> <cooked_dir>\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
     const std::string cmd = argv[1];
+    if (cmd == "cook" && argc >= 4) {
+        eod::cooker::CookOptions opt;
+        opt.disc_root = std::filesystem::u8path(argv[2]);
+        opt.cooked_dir = std::filesystem::u8path(argv[3]);
+        const auto rep = eod::cooker::cook_disc(opt);
+        if (!rep.ok) {
+            std::fprintf(stderr, "error: %s\n", rep.error.c_str());
+            return 1;
+        }
+        eod::assets::Manifest man{};
+        const bool current = eod::cooker::manifest_is_current(opt.cooked_dir, &man);
+        std::printf("ok=1 tracks=%u cars=%u textures=%u bytes=%llu seconds=%.3f manifest_current=%d disc_sha256=",
+                    rep.tracks, rep.cars, rep.textures, (unsigned long long)rep.bytes_written, rep.seconds, current ? 1 : 0);
+        for (uint8_t b : man.disc_sha256) std::printf("%02x", b);
+        std::printf("\n");
+        return 0;
+    }
     if (cmd == "list-archive" && argc >= 3) {
-        nk::Archive0TSR arc;
+        nk::Archive arc;
         std::string err;
         if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
@@ -52,7 +69,7 @@ int main(int argc, char **argv) {
     }
 
     if (cmd == "decode-modl" && argc >= 4) {
-        nk::Archive0TSR arc;
+        nk::Archive arc;
         std::string err;
         if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
@@ -64,7 +81,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         nk::DecodedModel m;
-        if (!nk::decode_modl(arc.member_ptr(*e), e->size, m, err)) {
+        if (!nk::decode_model_file(arc.member_ptr(*e), e->size, m, err)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
             return 1;
         }
@@ -76,7 +93,7 @@ int main(int argc, char **argv) {
     }
 
     if (cmd == "decode-tex" && argc >= 4) {
-        nk::Archive0TSR arc;
+        nk::Archive arc;
         std::string err;
         if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
@@ -88,7 +105,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         nk::DecodedTexture t;
-        if (!nk::decode_tex_blob(arc.member_ptr(*e), e->size, t, err)) {
+        if (!nk::decode_texture(arc.member_ptr(*e), e->size, t, err)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
             return 1;
         }

@@ -1,9 +1,7 @@
 #include "native_kit_api.h"
-#include "0tsr.h"
+#include "cooker/retail_formats.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
-#include "graf_vif.h"
-#include "tex_decode.h"
 #include "../../tools/editor/third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -31,7 +29,7 @@ void write_cstr(char *dst, uint32_t cap, const std::string &src) {
 uint32_t nk_version(void) { return 2u; }
 
 uint32_t nk_crc32(const uint8_t *data, uint64_t len) {
-    return nk::eod_crc32(data, static_cast<size_t>(len));
+    return nk::archive_crc32(data, static_cast<size_t>(len));
 }
 
 int nk_scan_library(const char *disc_dir, const char *cache_dir, int threads,
@@ -70,7 +68,7 @@ NkTextureHandle *nk_decode_archive_texture(const char *archive_path, const char 
         write_cstr(err_buf, err_cap, "Null archive or member");
         return nullptr;
     }
-    nk::Archive0TSR arc;
+    nk::Archive arc;
     std::string err;
     if (!arc.open(std::filesystem::u8path(archive_path), err, false)) {
         write_cstr(err_buf, err_cap, err);
@@ -83,7 +81,7 @@ NkTextureHandle *nk_decode_archive_texture(const char *archive_path, const char 
     }
     const uint8_t *ptr = arc.member_ptr(*e);
     auto *h = new NkTextureHandle();
-    if (!ptr || !nk::decode_tex_blob(ptr, e->size, h->tex, err)) {
+    if (!ptr || !nk::decode_texture(ptr, e->size, h->tex, err)) {
         delete h;
         write_cstr(err_buf, err_cap, err.empty() ? "Texture decode failed" : err);
         return nullptr;
@@ -116,7 +114,7 @@ NkModelHandle *nk_extract_archive_model(const char *archive_path, const char *me
         write_cstr(err_buf, err_cap, "Null archive or member");
         return nullptr;
     }
-    nk::Archive0TSR arc;
+    nk::Archive arc;
     std::string err;
     if (!arc.open(std::filesystem::u8path(archive_path), err, false)) {
         write_cstr(err_buf, err_cap, err);
@@ -136,13 +134,13 @@ NkModelHandle *nk_extract_archive_model(const char *archive_path, const char *me
     bool ok = false;
     if (model_offset > 0u || e->fourcc == "GRAF") {
         if (model_offset > 0u) {
-            ok = nk::decode_embedded_mrmodel(ptr, e->size, model_offset, 0u, "Simple Model", h->model, err);
+            ok = nk::decode_scene_model(ptr, e->size, model_offset, 0u, "Simple Model", h->model, err);
             if (ok && recenter_static != 0) nk::recenter_model_to_base_origin(h->model);
         } else {
             err = "Expected non-zero model_offset for GRAF member";
         }
     } else {
-        ok = nk::decode_modl(ptr, e->size, h->model, err);
+        ok = nk::decode_model_file(ptr, e->size, h->model, err);
     }
     if (!ok) {
         delete h;

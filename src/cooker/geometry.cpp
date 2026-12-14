@@ -1,11 +1,11 @@
-#include "graf_vif.h"
+#include "cooker/retail_formats.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
 
-namespace nk {
+namespace eod::cooker {
 namespace {
 
 constexpr uint32_t kEmptySlot = 0xE3E3E3E3u;
@@ -100,14 +100,14 @@ void recompute_hashes_after_shift(DecodedModel &m) {
     uint64_t mh = 0xCBF29CE484222325ull;
     for (auto &part : m.parts) {
         uint64_t h = fnv1a64(part.texture.data(), part.texture.size());
-        h = fnv1a64(part.vertices.data(), part.vertices.size() * sizeof(VifVertex), h);
+        h = fnv1a64(part.vertices.data(), part.vertices.size() * sizeof(MeshVertex), h);
         part.geometry_hash = fnv1a64(part.indices.data(), part.indices.size() * sizeof(uint32_t), h);
         mh = fnv1a64(&part.geometry_hash, sizeof(part.geometry_hash), mh);
     }
     m.geometry_hash = mh;
 }
 
-void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart &part) {
+void decode_part_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart &part) {
     constexpr size_t kSlots = 1024;
     std::vector<std::array<uint32_t, 4>> slot_data(kSlots, {0, 0, 0, 0});
     std::vector<std::array<uint32_t, 4>> raw_data(kSlots, {0, 0, 0, 0});
@@ -118,11 +118,11 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
     uint32_t cl = 1, wl = 1, mode = 0, mask = 0;
     uint32_t row_reg[4] = {0, 0, 0, 0};
     uint32_t col_reg[4] = {0, 0, 0, 0};
-    int32_t last_mscal = -1;
+    int32_t last_program = -1;
 
     auto flush_batch = [&]() {
         if (!slot_valid[0]) return;
-        if (last_mscal == 4) return; // Skip extruded shadow-volume proxy batches
+        if (last_program == 4) return; // program 4 = extruded shadow-volume proxy batches, never drawn
 
         const uint32_t nverts = slot_data[0][0] & 0x7FFFu;
         if (nverts < 3 || nverts > 256) return;
@@ -143,7 +143,7 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
         }
 
         struct StripV {
-            VifVertex v;
+            MeshVertex v;
             bool adc = false;
         };
         std::vector<StripV> strip;
@@ -191,6 +191,7 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
         if (strip.size() < 3) return;
 
         const uint32_t base_v = static_cast<uint32_t>(part.vertices.size());
+        part.batch_starts.push_back(base_v);
         for (const auto &sv : strip) part.vertices.push_back(sv.v);
 
         uint32_t run_start = 0;
@@ -199,6 +200,11 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
             if (i >= 2 && !strip[i].adc) {
                 uint32_t a = i - 2, b = i - 1, c = i;
                 if (((i - run_start) & 1u) != 0) std::swap(a, b);
+                if (part.keep_strip_triangles) {
+                    part.strip_indices.push_back(base_v + a);
+                    part.strip_indices.push_back(base_v + b);
+                    part.strip_indices.push_back(base_v + c);
+                }
                 const auto &pa = strip[a].v.pos, &pb = strip[b].v.pos, &pc = strip[c].v.pos;
                 if ((pa[0] == pb[0] && pa[1] == pb[1] && pa[2] == pb[2]) ||
                     (pb[0] == pc[0] && pb[1] == pc[1] && pb[2] == pc[2]) ||
@@ -252,7 +258,7 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
             for (int k = 0; k < 4; ++k) col_reg[k] = rd_u32(buf, cursor + k * 4);
             cursor += 16;
         } else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) {
-            if (cmd != 0x17) last_mscal = static_cast<int32_t>(imm);
+            if (cmd != 0x17) last_program = static_cast<int32_t>(imm);
             flush_batch();
             std::fill(slot_valid.begin(), slot_valid.end(), 0);
             std::fill(raw_valid.begin(), raw_valid.end(), 0);
@@ -335,7 +341,7 @@ void decode_vif_stream(const uint8_t *buf, size_t start, size_t end, DecodedPart
 
 } // namespace
 
-const char *graf_subtype_name(uint32_t subtype) {
+const char *scene_subtype_name(uint32_t subtype) {
     static constexpr const char *kNames[] = {
         "Simple Model", "Point-Facing", "Axis-Facing", "Dyno", "Sky", "Multi-Facing", "Old Flag",
         "Rotator", "Crowd", "Sun", "People", "People-Zone", "Animation", "Pit-Arm", "Unknown",
@@ -346,22 +352,28 @@ const char *graf_subtype_name(uint32_t subtype) {
     return subtype < (sizeof(kNames) / sizeof(kNames[0])) ? kNames[subtype] : "Unknown";
 }
 
-bool decode_4sps_part(const uint8_t *data, size_t size, uint32_t part_offset, DecodedPart &out) {
+static bool decode_mesh_part_impl(const uint8_t *data, size_t size, uint32_t part_offset, DecodedPart &out,
+                                  bool keep_strip_triangles) {
     out = DecodedPart{};
+    out.keep_strip_triangles = keep_strip_triangles;
     if (!data || size_t(part_offset) + 0x38u > size) return false;
     if (std::memcmp(data + part_offset, "4SPS", 4) != 0) return false;
     const uint32_t part_size = rd_u32(data, part_offset + 4);
     if (part_size < 0x38u || size_t(part_offset) + part_size > size) return false;
     out.texture = read_cstr(data + part_offset + 8, 16);
     out.group = rd_u32(data, part_offset + 24);
-    decode_vif_stream(data, size_t(part_offset) + 0x38u, size_t(part_offset) + part_size, out);
+    decode_part_stream(data, size_t(part_offset) + 0x38u, size_t(part_offset) + part_size, out);
     uint64_t h = fnv1a64(out.texture.data(), out.texture.size());
-    h = fnv1a64(out.vertices.data(), out.vertices.size() * sizeof(VifVertex), h);
+    h = fnv1a64(out.vertices.data(), out.vertices.size() * sizeof(MeshVertex), h);
     out.geometry_hash = fnv1a64(out.indices.data(), out.indices.size() * sizeof(uint32_t), h);
     return true;
 }
 
-bool decode_modl(const uint8_t *data, size_t size, DecodedModel &out, std::string &error) {
+bool decode_mesh_part(const uint8_t *data, size_t size, uint32_t part_offset, DecodedPart &out) {
+    return decode_mesh_part_impl(data, size, part_offset, out, false);
+}
+
+bool decode_model_file(const uint8_t *data, size_t size, DecodedModel &out, std::string &error) {
     out = DecodedModel{};
     if (!data || size < 0x58u) {
         error = "Truncated MODL header";
@@ -376,6 +388,9 @@ bool decode_modl(const uint8_t *data, size_t size, DecodedModel &out, std::strin
     for (int k = 0; k < 3; ++k) out.center[k] = rd_f32(data, 0x1C + k * 4);
     out.bbox_min = {rd_f32(data, 0x28), rd_f32(data, 0x30), rd_f32(data, 0x38)};
     out.bbox_max = {rd_f32(data, 0x2C), rd_f32(data, 0x34), rd_f32(data, 0x3C)};
+    out.header_center = out.center;
+    out.header_bbox_min = out.bbox_min;
+    out.header_bbox_max = out.bbox_max;
 
     const uint32_t nslots = (rec_tbl - 0x58u) / 4u;
     for (uint32_t i = 0; i < nslots; ++i) {
@@ -383,7 +398,7 @@ bool decode_modl(const uint8_t *data, size_t size, DecodedModel &out, std::strin
         if (o == kEmptySlot || size_t(o) + 8u > size) continue;
         if (std::memcmp(data + o, "4SPS", 4) == 0) {
             DecodedPart p;
-            if (decode_4sps_part(data, size, o, p) && (!p.indices.empty() || !p.vertices.empty())) {
+            if (decode_mesh_part(data, size, o, p) && (!p.indices.empty() || !p.vertices.empty())) {
                 out.parts.push_back(std::move(p));
             }
         } else if (std::memcmp(data + o, "TJRM", 4) == 0) {
@@ -405,15 +420,15 @@ bool decode_modl(const uint8_t *data, size_t size, DecodedModel &out, std::strin
     return true;
 }
 
-bool decode_embedded_mrmodel(const uint8_t *data, size_t size, uint32_t model_offset,
+bool decode_scene_model(const uint8_t *data, size_t size, uint32_t model_offset,
                              uint32_t subtype, const std::string &subtype_name,
-                             DecodedModel &out, std::string &error) {
+                        DecodedModel &out, std::string &error, bool keep_strip_triangles) {
     out = DecodedModel{};
     out.model_offset = model_offset;
     out.subtype = subtype;
     out.subtype_name = subtype_name;
     if (!data || size_t(model_offset) + 0x40u > size) {
-        error = "Embedded mrModel header out of range";
+        error = "Scene model header out of range";
         return false;
     }
     const uint32_t n_parts = rd_u32(data, model_offset + 0x00);
@@ -421,24 +436,27 @@ bool decode_embedded_mrmodel(const uint8_t *data, size_t size, uint32_t model_of
     const uint32_t n_extra = rd_u32(data, model_offset + 0x08);
     const uint32_t n_inst  = rd_u32(data, model_offset + 0x10);
     if (n_parts > 4096u || n_extra > 256u || n_inst > 8192u) {
-        error = "Implausible mrModel header";
+        error = "Implausible scene model header";
         return false;
     }
     if (size_t(model_offset) + part_tbl + size_t(n_parts) * 4u > size) {
-        error = "mrModel part table OOB";
+        error = "Scene model part table out of range";
         return false;
     }
     out.radius = rd_f32(data, model_offset + 0x18);
     for (int k = 0; k < 3; ++k) out.center[k] = rd_f32(data, model_offset + 0x1C + k * 4);
     out.bbox_min = {rd_f32(data, model_offset + 0x28), rd_f32(data, model_offset + 0x30), rd_f32(data, model_offset + 0x38)};
     out.bbox_max = {rd_f32(data, model_offset + 0x2C), rd_f32(data, model_offset + 0x34), rd_f32(data, model_offset + 0x3C)};
+    out.header_center = out.center;
+    out.header_bbox_min = out.bbox_min;
+    out.header_bbox_max = out.bbox_max;
 
     out.parts.reserve(n_parts);
     for (uint32_t i = 0; i < n_parts; ++i) {
         const uint32_t rel = rd_u32(data, size_t(model_offset) + part_tbl + i * 4u);
         if (rel == 0u || rel == kEmptySlot) continue;
         DecodedPart part;
-        if (decode_4sps_part(data, size, model_offset + rel, part) &&
+        if (decode_mesh_part_impl(data, size, model_offset + rel, part, keep_strip_triangles) &&
             (!part.indices.empty() || !part.vertices.empty())) {
             out.parts.push_back(std::move(part));
         }
@@ -448,11 +466,11 @@ bool decode_embedded_mrmodel(const uint8_t *data, size_t size, uint32_t model_of
     return true;
 }
 
-bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string &error,
+bool parse_scene_graph(const uint8_t *data, size_t size, DecodedScene &out, std::string &error,
                 bool include_lod_siblings) {
-    out = DecodedGraf{};
+    out = DecodedScene{};
     if (!data || size < 12u) {
-        error = "GRAF payload too short";
+        error = "Scene graph payload too short";
         return false;
     }
     const uint32_t root = rd_u32(data, 0);
@@ -472,9 +490,11 @@ bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string 
         uint32_t node;
         int32_t lod_level;
         int32_t cond_mode;
+        bool lod_primary;
+        uint32_t sphere;
     };
     std::vector<StackItem> stack;
-    if (root) stack.push_back({root, -1, -1});
+    if (root) stack.push_back({root, -1, -1, true, 0u});
     std::unordered_set<uint32_t> visited;
     std::unordered_map<uint32_t, size_t> model_by_offset;
 
@@ -494,7 +514,7 @@ bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string 
                     if (!include_lod_siblings && i > 0) break;
                     const uint32_t child = rd_u32(data, n + 0x1Cu + i * 8u);
                     const int32_t lod = (count > 1) ? static_cast<int32_t>(i) : top.lod_level;
-                    if (child) chain.push_back({child, lod, top.cond_mode});
+                    if (child) chain.push_back({child, lod, top.cond_mode, top.lod_primary && (count <= 1 || i == 0), top.sphere});
                 }
             } else if (t == kNodeCondA || t == kNodeSphere || t == kNodeCondB) {
                 if (size_t(n) + 0x20u > size) break;
@@ -502,11 +522,11 @@ bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string 
                 int32_t cm = top.cond_mode;
                 if (t == kNodeCondA) cm = rd_s32(data, n + 0xC);
                 else if (t == kNodeCondB) cm = rd_s32(data, n + 0x1C);
-                if (child) chain.push_back({child, top.lod_level, cm});
+                if (child) chain.push_back({child, top.lod_level, cm, top.lod_primary, t == kNodeSphere ? n : top.sphere});
             } else if (t == kNodeLeaf) {
                 const uint32_t m = rd_u32(data, n + 8);
                 if (m && size_t(m) + 0x18u <= size) {
-                    GrafLeafRef ref{};
+                    SceneLeaf ref{};
                     ref.node_offset = n;
                     ref.record_offset = m;
                     ref.kind = rd_u32(data, m);
@@ -514,9 +534,12 @@ bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string 
                     ref.model_offset = m + mod_rel;
                     ref.lod_level = top.lod_level;
                     ref.cond_mode = top.cond_mode;
+                    ref.lod_primary = top.lod_primary;
+                    ref.last_sphere_node = top.sphere;
                     if (ref.kind == 1u) {
                         ref.subtype = rd_u32(data, m + 0x10);
-                        ref.subtype_name = graf_subtype_name(ref.subtype);
+                        ref.subtype_name = scene_subtype_name(ref.subtype);
+                        if (ref.subtype == 3u && size_t(m) + 0x30u <= size) ref.dyno_mode = rd_s32(data, m + 0x2C);
                         if (ref.subtype == 3u && size_t(m) + 0x74u <= size && rd_s32(data, m + 0x2C) != -1) {
                             ref.has_dyno_matrix = true;
                             for (int k = 0; k < 12; ++k) ref.dyno_matrix[k] = rd_f32(data, m + 0x38 + k * 4);
@@ -531,7 +554,7 @@ bool parse_graf(const uint8_t *data, size_t size, DecodedGraf &out, std::string 
                         if (model_by_offset.find(ref.model_offset) == model_by_offset.end()) {
                             DecodedModel dm;
                             std::string merr;
-                            if (decode_embedded_mrmodel(data, size, ref.model_offset,
+                            if (decode_scene_model(data, size, ref.model_offset,
                                                         ref.subtype, ref.subtype_name, dm, merr) &&
                                 !dm.parts.empty()) {
                                 model_by_offset[ref.model_offset] = out.unique_models.size();
@@ -587,4 +610,4 @@ void recenter_model_to_base_origin(DecodedModel &model) {
     model.geometry_hash = mh;
 }
 
-} // namespace nk
+} // namespace eod::cooker

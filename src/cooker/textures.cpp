@@ -1,9 +1,9 @@
-#include "tex_decode.h"
+#include "cooker/retail_formats.h"
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
 
-namespace nk {
+namespace eod::cooker {
 namespace {
 
 constexpr uint32_t kBlockTable32[4][8] = {
@@ -124,9 +124,10 @@ void classify_and_avg(DecodedTexture &out) {
 
 bool decode_indexed_lanes(uint32_t width, uint32_t height, uint32_t bits,
                           const uint8_t *src, size_t src_bytes,
-                          const uint8_t *pal_argb, std::vector<uint8_t> &rgba_out, std::string &error) {
+                          const uint8_t *pal_argb, std::vector<uint8_t> &rgba_out,
+                          std::vector<uint8_t> &indices, std::string &error) {
     const size_t npx = size_t(width) * size_t(height);
-    std::vector<uint8_t> indices(npx);
+    indices.assign(npx, 0);
 
     if (height < 32u) {
         if (bits == 8u) {
@@ -194,11 +195,7 @@ bool decode_indexed_lanes(uint32_t width, uint32_t height, uint32_t bits,
     rgba_out.resize(npx * 4u);
     for (size_t i = 0; i < npx; ++i) {
         const size_t p = size_t(indices[i]) * 4u;
-        // Native TEX palette is stored [A, R, G, B] per entry (matching texture_preview.py:175 lanes (1,2,3,0)).
-        // Notice Python texture_preview retains raw byte 0 for alpha preview while GPU scales 0..128->255;
-        // expand 0..128 alpha only if max_alpha <= 128? Keep exact match to texture_preview.py (raw pal[0] byte) OR check:
-        // texture_preview.py line 175 uses raw [1,2,3,0]! Wait: let's expand PS2 alpha cleanly ONLY if <= 128 or keep raw?
-        // Actually in EOD, palette alpha byte is 0x80 (= 128 = 1.0 in PS2 GS) or 0xFF in newer assets; min(255, a*2) when max<=128 matches PS2!
+        // Palette entries are stored [A, R, G, B].
         rgba_out[i * 4 + 0] = pal_argb[p + 1];
         rgba_out[i * 4 + 1] = pal_argb[p + 2];
         rgba_out[i * 4 + 2] = pal_argb[p + 3];
@@ -209,7 +206,8 @@ bool decode_indexed_lanes(uint32_t width, uint32_t height, uint32_t bits,
 
 } // namespace
 
-bool decode_tex_blob(const uint8_t *data, size_t size, DecodedTexture &out, std::string &error) {
+bool decode_texture(const uint8_t *data, size_t size, DecodedTexture &out, std::string &error,
+                    bool expand_half_alpha) {
     if (!data || size < 32u) {
         error = "Truncated TEX header";
         return false;
@@ -274,15 +272,15 @@ bool decode_tex_blob(const uint8_t *data, size_t size, DecodedTexture &out, std:
             error = "Truncated or overlapping TEX palette/image extent";
             return false;
         }
-        if (!decode_indexed_lanes(width, height, bits, data + mip, data_bytes, data + pal, out.rgba, error)) {
+        if (!decode_indexed_lanes(width, height, bits, data + mip, data_bytes, data + pal, out.rgba, out.indices, error)) {
             return false;
         }
-        // Normalize PS2 GS 0..128 alpha cleanly to 0..255 if max alpha is <= 128
+        // Indexed palettes use 0x80 as full opacity: expand 0..128 to 0..255 when nothing exceeds 0x80.
         uint8_t max_a = 0;
         for (size_t i = 3; i < out.rgba.size(); i += 4) {
             if (out.rgba[i] > max_a) max_a = out.rgba[i];
         }
-        if (max_a <= 128u) {
+        if (expand_half_alpha && max_a <= 128u) {
             for (size_t i = 3; i < out.rgba.size(); i += 4) {
                 const uint32_t v = uint32_t(out.rgba[i]) * 2u;
                 out.rgba[i] = static_cast<uint8_t>(v > 255u ? 255u : v);
@@ -328,4 +326,4 @@ std::vector<uint8_t> downsample_rgba_box(const uint8_t *rgba, uint32_t src_w, ui
     return out;
 }
 
-} // namespace nk
+} // namespace eod::cooker

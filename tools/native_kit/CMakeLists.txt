@@ -3,17 +3,19 @@ project(eod_native_kit LANGUAGES CXX)
 
 get_filename_component(EOD_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 
+# Retail-format readers live in src/cooker (eod_cooker); the kit links them, never copies them.
+if(NOT TARGET eod_cooker)
+  add_subdirectory(${EOD_REPO_ROOT}/src/cooker ${CMAKE_CURRENT_BINARY_DIR}/eod_cooker)
+endif()
+
 set(NK_CORE_SOURCES
-  0tsr.cpp
-  tex_decode.cpp
-  graf_vif.cpp
   asset_library.cpp
   eodmap_compiler.cpp
   ${EOD_REPO_ROOT}/src/custom_map_collision.cpp
 )
 
 add_library(eod_native_kit_core STATIC ${NK_CORE_SOURCES})
-target_compile_features(eod_native_kit_core PUBLIC cxx_std_17)
+target_compile_features(eod_native_kit_core PUBLIC cxx_std_20)
 target_include_directories(eod_native_kit_core PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${EOD_REPO_ROOT}/src
@@ -21,8 +23,7 @@ target_include_directories(eod_native_kit_core PUBLIC
   ${EOD_REPO_ROOT}/runtime/include
 )
 set_target_properties(eod_native_kit_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-find_package(Threads REQUIRED)
-target_link_libraries(eod_native_kit_core PUBLIC Threads::Threads)
+target_link_libraries(eod_native_kit_core PUBLIC eod_cooker)
 if(WIN32)
   target_link_libraries(eod_native_kit_core PUBLIC bcrypt)
 elseif(NOT APPLE)

@@ -1,8 +1,6 @@
 #include "asset_preview.h"
 
-#include "0tsr.h"
-#include "graf_vif.h"
-#include "tex_decode.h"
+#include "cooker/retail_formats.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -62,7 +60,7 @@ QImage copyPreviewImage(const std::uint8_t *rgba, int width, int height) {
     return source.copy();
 }
 
-MeshPreview sampleMesh(const nk::DecodedModel &model, QString label) {
+MeshPreview sampleMesh(const eod::cooker::DecodedModel &model, QString label) {
     size_t triangleCount = 0;
     for (const auto &part : model.parts) {
         triangleCount += part.indices.size() / 3;
@@ -100,7 +98,7 @@ MeshPreview sampleMesh(const nk::DecodedModel &model, QString label) {
 }
 
 Preview decodePreview(const Selection &selection) {
-    nk::Archive0TSR archive;
+    eod::cooker::Archive archive;
     std::string error;
     if (!archive.open(selection.archivePath, error)) {
         return {QObject::tr("Could not open archive: %1").arg(QString::fromStdString(error)), {}, {}};
@@ -114,8 +112,8 @@ Preview decodePreview(const Selection &selection) {
     const auto name = QString::fromStdString(entry->name);
 
     if (kind == QLatin1String("TEX") || name.endsWith(QLatin1String(".tm0"), Qt::CaseInsensitive)) {
-        nk::DecodedTexture texture;
-        if (!nk::decode_tex_blob(bytes, entry->size, texture, error)) {
+        eod::cooker::DecodedTexture texture;
+        if (!eod::cooker::decode_texture(bytes, entry->size, texture, error)) {
             return {QObject::tr("Texture could not be decoded: %1").arg(QString::fromStdString(error)), {}, {}};
         }
         return {QObject::tr("%1 × %2 pixels  ·  %3-bit  ·  %4 mip levels")
@@ -124,8 +122,8 @@ Preview decodePreview(const Selection &selection) {
     }
 
     if (kind == QLatin1String("MODL")) {
-        nk::DecodedModel model;
-        if (!nk::decode_modl(bytes, entry->size, model, error)) {
+        eod::cooker::DecodedModel model;
+        if (!eod::cooker::decode_model_file(bytes, entry->size, model, error)) {
             return {QObject::tr("Model could not be decoded: %1").arg(QString::fromStdString(error)), {}, {}};
         }
         Preview preview{QObject::tr("%1 parts  ·  %2 triangles  ·  %3 markers")
@@ -135,8 +133,8 @@ Preview decodePreview(const Selection &selection) {
     }
 
     if (kind == QLatin1String("GRAF")) {
-        nk::DecodedGraf graf;
-        if (!nk::parse_graf(bytes, entry->size, graf, error)) {
+        eod::cooker::DecodedScene graf;
+        if (!eod::cooker::parse_scene_graph(bytes, entry->size, graf, error)) {
             return {QObject::tr("Scene graph could not be decoded: %1").arg(QString::fromStdString(error)), {}, {}};
         }
         Preview preview{QObject::tr("Scene graph  ·  %1 models  ·  %2 leaf references  ·  %3 texture references")

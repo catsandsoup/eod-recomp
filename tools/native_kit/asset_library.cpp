@@ -1,6 +1,5 @@
 #include "asset_library.h"
-#include "0tsr.h"
-#include "tex_decode.h"
+#include "cooker/retail_formats.h"
 #include "../../tools/editor/third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -68,7 +67,7 @@ struct WorkerOutput {
 };
 
 void process_archive(const ArchiveTask &task, WorkerOutput &out) {
-    Archive0TSR arc;
+    Archive arc;
     std::string err;
     if (!arc.open(task.abs_path, err, false)) return;
 
@@ -82,9 +81,9 @@ void process_archive(const ArchiveTask &task, WorkerOutput &out) {
         if (!ptr) continue;
 
         if (e.fourcc == "GRAF" || nl == "track.grf") {
-            DecodedGraf g;
+            DecodedScene g;
             std::string gerr;
-            if (!parse_graf(ptr, e.size, g, gerr, false)) continue;
+            if (!parse_scene_graph(ptr, e.size, g, gerr, false)) continue;
             for (auto dm : g.unique_models) {
                 if (dm.tri_count == 0u || dm.parts.empty()) continue;
                 // Skip Sky domes/planes & full giant terrain tiles (>280m span) so Asset Library stays focused on placeable objects
@@ -128,7 +127,7 @@ void process_archive(const ArchiveTask &task, WorkerOutput &out) {
             // Skip damage morph overlay / wheel shadow tiny files if tri_count==0
             DecodedModel dm;
             std::string merr;
-            if (!decode_modl(ptr, e.size, dm, merr) || dm.tri_count == 0u) continue;
+            if (!decode_model_file(ptr, e.size, dm, merr) || dm.tri_count == 0u) continue;
             ++out.raw_models;
             CatalogEntry ce{};
             ce.key = "univ/" + task.kind + "/" + task.stem + "/" + e.name;

@@ -8,11 +8,16 @@ Audience: LLM agents. Owner-set 2026-12-14. Authoritative where `CLAUDE.md` is s
 ## Owner decisions (2026-12-14)
 - C++20 only; `CLAUDE.md` updated (Rust dropped).
 - Qt/PySide editor frozen; new editor work goes in-engine (Plume overlay in `eod`). The handoff's Qt C++ widgets (`tools/world_editor/native/`) stay buildable until replaced.
-- Order: stock-opponent live route handoff first, then Phase 1 cooker.
+- Order (revised 2026-12-14): rewrite first — Phase 1 cooker + Phase 2 `eod_core` in parallel, then `eod` loads cooked tracks, then Phases 3/4. Stock-opponent live route handoff waits until `eod_core` owns route data natively (its WIP is parked in a git stash). FBX last.
 - Gates: verify macOS arm64 locally; Windows/Linux gates pending via CI (`.github/workflows/fork-windows-check.yml`) or owner.
 - Known env issue (not fixed, Python frozen): PySide6 6.12 `QDir` lists no plugin files in `.venv/.../PySide6/Qt/plugins/platforms` on macOS 27 (works with `QDir::Hidden|System`) → offscreen/cocoa plugin not found; Qt-widget editor pytest aborts. Native-kit, gizmo, spline pytest pass.
 - No graphics scope creep: Native Plume Classic (Vulkan 1.3 / MoltenVK) only; no PBR remaster.
 - No build clutter: one exe per platform; no standalone CLI test bins, dup build dirs, throwaway glue scripts after a phase lands.
+
+## Progress log (resume here)
+- Cooked contract locked: `src/assets/cooked_format.h` (schema 1; FileHeader + SectionEntry table, 128 B sections, 28 B Plume vertex, SoA object sections).
+- Owner rule 2026-12-14: native PC port (Windows/macOS/Linux), not a console simulation. Only `eod_cooker` touches retail source assets. `eod_core`, renderer and editor never call into, wrap, cache for, or key off lifted code (`gen/rec_*.c`), guest RAM/registers or `runtime/gs/` / VU/VIF/GIF simulation; native systems own cooked data and the lifted paths they replace get deleted, not fed. No console naming/limits in new code, configs or file names.
+- Targets: `eod_cooker` STATIC (`src/cooker/`, sole retail parser home; `tools/native_kit` links it), `eod_core` STATIC (`src/core/` + `src/platform/`). Both cxx_std_20; top-level `CMakeLists.txt` adds them before `tools/native_kit`.
 
 ## Paradigm: cook once, run native + in-engine editor
 - Retail disc/ISO = read-only input to `eod_cooker` only. Game and editor never parse PS2 formats or unswizzle at runtime.
