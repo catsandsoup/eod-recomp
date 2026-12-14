@@ -1625,12 +1625,13 @@ class TestEodWorldEditor(unittest.TestCase):
         world = wl.load_track_world(self.afton_world.trk_path, self.game_dir, include_cars=False)
         win._attach_loaded_world(world)
         win.project_name = "Track Package Test"
-        file_menu = next(action.menu() for action in win.menuBar().actions() if action.text() == "&File")
+        file_action = next(action for action in win.menuBar().actions() if action.text() == "&File")
+        file_menu = file_action.menu()
         actions = {action.text(): action for action in file_menu.actions()}
         try:
             self.assertIn("Package Mod as .eodmod...", actions)
             action = actions["Package Mod as .eodmod..."]
-            self.assertEqual(action.shortcut().toString(), "Ctrl+Shift+E")
+            self.assertEqual(win.act_export_map.shortcut().toString(), "Ctrl+Shift+E")
             barrier = next(rec for rec in world.collision.sobl_records if rec.get("vertical"))
             win.apply_barrier_height(barrier["index"], -0.5)
             graph = world.road_graph

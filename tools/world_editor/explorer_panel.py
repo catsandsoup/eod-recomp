@@ -2,20 +2,26 @@
 
 Contains:
   - Track selector QComboBox (all retail .TRK files in DATA/TRACKS)
-  - Icon tabs: Scene Tree, Models, Sections/Mlists, Layers (with live counts)
-  - Models tab: Search box, 'All models (N)' category filter, 'Only models the map places'
-    checkbox, and 2-column visual 3D thumbnail QListWidget with drag-and-drop & double-click placement.
+  - Scene tree, track sections, layers and spawns
+  - Asset library with search, categories, thumbnail browsing and placement. It can live
+    in the Models tab or in a separate dock without duplicating the selection or catalog.
 """
 
 from __future__ import annotations
 
+import ctypes
 import re
+import shlex
+from contextlib import ExitStack, contextmanager
+from fnmatch import fnmatchcase
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 
+from foliage import is_foliage_asset, matches_foliage
 from perf_profiler import get_profiler
 
-from PySide6.QtCore import QByteArray, QEvent, QMimeData, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEvent, QItemSelectionModel, QMimeData, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QDrag, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -62,6 +68,150 @@ _RAW_SUBMESH_RE = re.compile(
     r"|[_-]col(?:\d*|[_.-]|$)"
     r"|[_-]sh(?:d|ad)?(?:[_.-]|$)"
 )
+def _asset_search_terms(query: str) -> list[tuple[str, str, bool]]:
+    lexer = shlex.shlex(query, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    lexer.escape = ""
+    try:
+        words = list(lexer)
+    except ValueError as exc:
+        raise ValueError("Close the quotation mark in the asset search.") from exc
+
+    terms = []
+    for word in words:
+        excluded = word.startswith("-")
+        word = word[1:] if excluded else word
+        field, separator, value = word.casefold().partition(":")
+        if not separator:
+            field, value = "text", field
+        elif field not in ("tag", "file", "mod"):
+            raise ValueError(f"Unknown filter '{field}:'. Use tag:, file: or mod:.")
+
+        value = value.strip()
+        if field == "mod":
+            if value:
+                raise ValueError("Use mod: or -mod: without a value to filter project assets.")
+        elif not value:
+            prompt = {"text": "Enter a word after -.", "tag": "Enter a category or subtype after tag:.",
+                      "file": "Enter a file name prefix or pattern after file:."}
+            raise ValueError(prompt[field])
+
+        if field == "file":
+            value = value.replace("\\", "/")
+            if not any(wildcard in value for wildcard in "*?["):
+                value += "*"
+        terms.append((field, value, excluded))
+    return terms
+
+
+def _asset_matches_search(terms: list[tuple[str, str, bool]], *, name: str, category: str, subtype: str,
+                          files: tuple[str, ...], textures: list[str], project_asset: bool) -> bool:
+    tags = (category.casefold(), subtype.casefold())
+    searchable_text = " ".join((name, category, subtype, *files, *textures)).casefold()
+    filenames = set()
+    if any(field == "file" for field, _, _ in terms):
+        for file in files:
+            if file:
+                path = file.replace("\\", "/").casefold()
+                base = path.rsplit("/", 1)[-1]
+                filenames.update((path, base, base.rsplit(".", 1)[0]))
+
+    for field, value, excluded in terms:
+        if field == "tag":
+            matches = value in tags
+        elif field == "file":
+            matches = any(fnmatchcase(filename, value) for filename in filenames)
+        elif field == "mod":
+            matches = project_asset
+        else:
+            matches = value in searchable_text
+        if matches == excluded:
+            return False
+    return True
+
+
+class _AssetSearchTerm(ctypes.Structure):
+    _fields_ = [("field", ctypes.c_uint8), ("excluded", ctypes.c_uint8), ("value", ctypes.c_char_p)]
+
+
+@lru_cache(maxsize=1)
+def _asset_search_api():
+    from native_kit import _get_lib
+
+    library = _get_lib()
+    if library is None:
+        return None
+    try:
+        create = library.nk_asset_search_create
+        matches = library.nk_asset_search_matches
+        destroy = library.nk_asset_search_destroy
+    except AttributeError:
+        return None
+    create.argtypes = [ctypes.POINTER(_AssetSearchTerm), ctypes.c_uint32]
+    create.restype = ctypes.c_void_p
+    matches.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p,
+                        ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32, ctypes.c_int]
+    matches.restype = ctypes.c_int
+    destroy.argtypes = [ctypes.c_void_p]
+    destroy.restype = None
+    return create, matches, destroy
+
+
+@contextmanager
+def _asset_search_matcher(terms: list[tuple[str, str, bool]]):
+    fallback = partial(_asset_matches_search, terms)
+    api = _asset_search_api() if terms else None
+    if api is None or any("\0" in value for _, value, _ in terms):
+        yield fallback
+        return
+
+    create, match, destroy = api
+    fields = {"text": 0, "tag": 1, "file": 2, "mod": 3}
+    try:
+        packed = (_AssetSearchTerm * len(terms))(*(
+            _AssetSearchTerm(fields[field], excluded, value.encode("utf-8"))
+            for field, value, excluded in terms
+        ))
+    except UnicodeEncodeError:
+        yield fallback
+        return
+    search = create(packed, len(packed))
+    if not search:
+        yield fallback
+        return
+
+    match_text = any(field == "text" for field, _, _ in terms)
+    match_tags = any(field == "tag" for field, _, _ in terms)
+    match_files = any(field == "file" for field, _, _ in terms)
+
+    def matches(*, name, category, subtype, files, textures, project_asset):
+        try:
+            text = " ".join((name, category, subtype, *files, *textures)).casefold().encode() if match_text else b""
+            tag = category.casefold().encode() if match_tags else b""
+            kind = subtype.casefold().encode() if match_tags else b""
+            paths = [path.casefold().encode() for path in files] if match_files else []
+            if not any(b"\0" in part for part in (text, tag, kind, *paths)):
+                packed_paths = (ctypes.c_char_p * len(paths))(*paths) if paths else None
+                result = match(search, text, tag, kind, packed_paths, len(paths), project_asset)
+                if result >= 0:
+                    return bool(result)
+        except UnicodeEncodeError:
+            pass
+        return fallback(name=name, category=category, subtype=subtype, files=files,
+                        textures=textures, project_asset=project_asset)
+
+    try:
+        yield matches
+    finally:
+        destroy(search)
+
+
+def _model_source_files(model_store: str) -> tuple[str, ...]:
+    if model_store.startswith("univ:"):
+        return tuple(model_store.split(":", 2)[1:])
+    archive, separator, member = model_store.partition("::")
+    return (archive, member) if separator else ()
 
 
 def is_raw_submesh_model(name: str, model_key: str = "") -> bool:
@@ -86,7 +236,7 @@ def is_raw_submesh_model(name: str, model_key: str = "") -> bool:
 
 
 class ModelGridWidget(QListWidget):
-    """2-column IconMode thumbnail grid supporting drag-and-drop onto the 3D viewport."""
+    """Responsive thumbnail grid supporting drag-and-drop onto the 3D viewport."""
 
     modelPlaceRequested = Signal(str)
 
@@ -154,6 +304,7 @@ class ExplorerPanel(QWidget):
     modelSelected = Signal(str)          # model_key (single click -> updates Ghost/Scatter target)
     ghostPlaceRequested = Signal(str)    # model_key -> activate Ghost Place Mode
     scatterModeRequested = Signal(str)   # model_key -> activate Scatter Brush Mode
+    foliageScatterRequested = Signal(list)
     replaceSelectedRequested = Signal(str)  # model_key -> Replace Selection With this model
     layerToggled = Signal(str, bool)     # layer_key, visible
     carsRequested = Signal()             # user clicked Cars filter before car library loaded
@@ -163,10 +314,11 @@ class ExplorerPanel(QWidget):
     objectRenamed = Signal(str, str)             # obj_id, new_name
     sceneContextActionRequested = Signal(str, str)  # obj_id, action
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, *, asset_library_docked: bool = False):
         super().__init__(parent)
         self.setMinimumWidth(275)
         self.setMaximumWidth(420)
+        self._asset_library_docked = asset_library_docked
         self.world: TrackWorld | None = None
         self.event_starts: list[WorldMarker] = []
         self._universal_catalog: list[dict[str, Any]] = []
@@ -194,7 +346,7 @@ class ExplorerPanel(QWidget):
         trk_row.addWidget(self.track_combo, 1)
         root.addLayout(trk_row)
 
-        # Icon tabs: Scene Tree, Models, Sections/Mlists, Layers
+        # The hierarchy stays in the explorer when assets are shown below the viewport.
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(False)
         self.tabs.setUsesScrollButtons(True)
@@ -202,18 +354,14 @@ class ExplorerPanel(QWidget):
         self.tabs.tabBar().setElideMode(Qt.TextElideMode.ElideNone)
         root.addWidget(self.tabs, 1)
 
-        # Tab 0: Scene Tree
         self._build_scene_tab()
-        # Tab 1: Models (2-column visual thumbnail grid)
-        self._build_models_tab()
-        # Tab 2: Sections / Mlists
+        self._build_asset_library(asset_library_docked)
         self._build_sections_tab()
-        # Tab 3: Layers
         self._build_layers_tab()
         self._build_spawns_tab()
 
-        # Default to Models tab (matches clean-room workflow with 2-col preview grid!)
-        self.tabs.setCurrentIndex(1)
+        if not asset_library_docked:
+            self.tabs.setCurrentWidget(self.asset_library)
 
     @staticmethod
     def _make_placeholder_pixmap() -> QPixmap:
@@ -243,6 +391,7 @@ class ExplorerPanel(QWidget):
     # -----------------------------------------------------------------------
     def _build_scene_tab(self) -> None:
         w = QWidget()
+        self.scene_tab = w
         lay = QVBoxLayout(w)
         lay.setContentsMargins(4, 6, 4, 4)
         lay.setSpacing(5)
@@ -270,8 +419,8 @@ class ExplorerPanel(QWidget):
 
         self.tabs.addTab(w, "Tree")
 
-    def _build_models_tab(self) -> None:
-        w = QWidget()
+    def _build_asset_library(self, docked: bool) -> None:
+        self.asset_library = w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(4, 6, 4, 4)
         lay.setSpacing(5)
@@ -279,16 +428,25 @@ class ExplorerPanel(QWidget):
         self._asset_page = 0
         self.model_search = QLineEdit()
         self.model_search.setPlaceholderText("Search assets")
-        self.model_search.setToolTip("Search models, cars, wrecks and textures")
-        self.model_search.textChanged.connect(self._rebuild_model_grid)
-        lay.addWidget(self.model_search)
-
+        self.model_search.setToolTip(
+            'Search by words or a quoted phrase.\n'
+            'tag:car-wreck filters by category or subtype.\n'
+            'file:barrel matches archive or member name prefixes. Use * for a wildcard.\n'
+            'mod: shows assets authored in this project. -mod: hides them.\n'
+            'Prefix a word or filter with - to exclude matching assets.'
+        )
+        self.model_search.textChanged.connect(self._reset_asset_search)
         filter_row = QHBoxLayout()
         filter_row.setSpacing(4)
+        if docked:
+            filter_row.addWidget(self.model_search, 2)
+        else:
+            lay.addWidget(self.model_search)
         self.model_filter = QComboBox()
         self.model_filter.addItem("All models (0)", "all")
         self.model_filter.addItem("Cars & Wrecks (0)", "car-wreck")
-        self.model_filter.currentIndexChanged.connect(self._rebuild_model_grid)
+        self.model_filter.addItem("Foliage", "foliage")
+        self.model_filter.currentIndexChanged.connect(self._reset_asset_search)
 
         self.btn_cars_quick = QPushButton(" Cars")
         self.btn_cars_quick.setIcon(svg_icon("car", "#ff8a8a"))
@@ -306,18 +464,27 @@ class ExplorerPanel(QWidget):
         filter_row.addWidget(self.btn_universal_lib)
         lay.addLayout(filter_row)
 
+        self.asset_search_error = QLabel()
+        self.asset_search_error.setWordWrap(True)
+        self.asset_search_error.hide()
+        lay.addWidget(self.asset_search_error)
+
         self.chk_only_placed = QCheckBox("Only models the map places")
         self.chk_only_placed.setChecked(False)
-        self.chk_only_placed.toggled.connect(self._rebuild_model_grid)
-        lay.addWidget(self.chk_only_placed)
-
+        self.chk_only_placed.toggled.connect(self._reset_asset_search)
         self.chk_show_raw_submeshes = QCheckBox("Show Raw Sub-Meshes")
         self.chk_show_raw_submeshes.setChecked(False)
         self.chk_show_raw_submeshes.setToolTip(
             "Include internal sub-mesh fragments (shadow_*, branch_*, *_lod*, *_col*)"
         )
         self.chk_show_raw_submeshes.toggled.connect(self._on_raw_submeshes_toggled)
-        lay.addWidget(self.chk_show_raw_submeshes, 0, Qt.AlignmentFlag.AlignLeft)
+        option_row = QHBoxLayout() if docked else QVBoxLayout()
+        option_row.setSpacing(6 if docked else 4)
+        option_row.addWidget(self.chk_only_placed)
+        option_row.addWidget(self.chk_show_raw_submeshes)
+        if docked:
+            option_row.addStretch()
+        lay.addLayout(option_row)
 
         self.model_grid = ModelGridWidget()
         self.model_grid.modelPlaceRequested.connect(self.modelPlaceRequested.emit)
@@ -329,15 +496,18 @@ class ExplorerPanel(QWidget):
         page_row.setContentsMargins(0, 0, 0, 0)
         self.prev_assets = QPushButton("Previous")
         self.next_assets = QPushButton("Next")
-        self.asset_range = QLabel()
+        self.asset_range = QLabel("Load a track to browse assets")
         self.asset_range.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.prev_assets.clicked.connect(lambda: self._rebuild_model_grid(page=self._asset_page - 1))
         self.next_assets.clicked.connect(lambda: self._rebuild_model_grid(page=self._asset_page + 1))
         page_row.addWidget(self.prev_assets)
         page_row.addWidget(self.asset_range, 1)
         page_row.addWidget(self.next_assets)
-        self.asset_pages.hide()
-        lay.addWidget(self.asset_pages)
+        self.asset_pages.setVisible(docked)
+        self.prev_assets.hide()
+        self.next_assets.hide()
+        if not docked:
+            lay.addWidget(self.asset_pages)
 
         act_row = QGridLayout()
         act_row.setSpacing(4)
@@ -346,10 +516,10 @@ class ExplorerPanel(QWidget):
         btn_ghost.setToolTip("Click on terrain to place copies of the selected model (R rotates preview)")
         btn_ghost.clicked.connect(self._ghost_place_selected_model)
 
-        btn_scat = QPushButton("Scatter")
-        btn_scat.setIcon(svg_icon("scatter"))
-        btn_scat.setToolTip("Paint / Scatter selected model or wrecked car across terrain")
-        btn_scat.clicked.connect(self._scatter_selected_model)
+        self.btn_scatter = QPushButton("Scatter")
+        self.btn_scatter.setIcon(svg_icon("scatter"))
+        self.btn_scatter.setToolTip("Paint the selected asset across the terrain")
+        self.btn_scatter.clicked.connect(self._scatter_selected_model)
 
         btn_rep = QPushButton("Replace")
         btn_rep.setIcon(svg_icon("replace"))
@@ -360,16 +530,26 @@ class ExplorerPanel(QWidget):
         btn_place.setToolTip("Instantly spawn one copy in front of the camera")
         btn_place.clicked.connect(self._place_selected_model)
 
-        act_row.addWidget(btn_ghost, 0, 0)
-        act_row.addWidget(btn_scat, 0, 1)
-        act_row.addWidget(btn_rep, 1, 0)
-        act_row.addWidget(btn_place, 1, 1)
-        lay.addLayout(act_row)
+        columns = 4 if docked else 2
+        self._asset_action_buttons = (btn_ghost, self.btn_scatter, btn_rep, btn_place)
+        self.model_grid.itemSelectionChanged.connect(self._update_scatter_button)
+        for index, button in enumerate(self._asset_action_buttons):
+            act_row.addWidget(button, index // columns, index % columns)
+            button.setEnabled(False)
+        if docked:
+            footer = QHBoxLayout()
+            footer.addWidget(self.asset_pages, 1)
+            footer.addLayout(act_row)
+            lay.addLayout(footer)
+        else:
+            lay.addLayout(act_row)
 
-        self.tabs.addTab(w, "Models")
+        if not docked:
+            self.tabs.addTab(w, "Models")
 
     def _build_sections_tab(self) -> None:
         w = QWidget()
+        self.sections_tab = w
         lay = QVBoxLayout(w)
         lay.setContentsMargins(4, 6, 4, 4)
         lay.setSpacing(6)
@@ -443,6 +623,7 @@ class ExplorerPanel(QWidget):
 
     def _build_layers_tab(self) -> None:
         w = QWidget()
+        self.layers_tab = w
         lay = QVBoxLayout(w)
         lay.setContentsMargins(6, 8, 6, 6)
         lay.setSpacing(6)
@@ -490,6 +671,12 @@ class ExplorerPanel(QWidget):
         self.track_combo.blockSignals(False)
 
     def set_world(self, world: TrackWorld) -> None:
+        self.model_grid.clear()
+        self._asset_page = 0
+        self.asset_range.setText("0 assets")
+        self.asset_pages.setVisible(self._asset_library_docked)
+        self.prev_assets.hide()
+        self.next_assets.hide()
         self.world = world
         self.event_starts = event_start_references(world)
         self.thumb_cache.clear()
@@ -512,7 +699,7 @@ class ExplorerPanel(QWidget):
 
     def _on_raw_submeshes_toggled(self, _checked: bool) -> None:
         self.refresh_model_categories()
-        self._rebuild_model_grid()
+        self._reset_asset_search()
 
     def refresh_model_categories(self) -> None:
         """Rebuild model category dropdown (keeping current selection & pinning Cars & Wrecks)."""
@@ -537,8 +724,9 @@ class ExplorerPanel(QWidget):
         else:
             self.model_filter.addItem("Cars & Wrecks (loading...)", "car-wreck")
             self.btn_cars_quick.setText(" Cars (...)")
+        self.model_filter.addItem("Foliage", "foliage")
         for cat, cnt in sorted(cat_counts.items()):
-            if cat == "car-wreck":
+            if cat == "car-wreck" or cat.casefold() == "foliage":
                 continue
             self.model_filter.addItem(f"{cat} ({cnt})", cat)
         idx = self.model_filter.findData(prev_cat)
@@ -550,14 +738,11 @@ class ExplorerPanel(QWidget):
             return
         active_objs = [o for o in self.world.objects if not o.deleted]
         mlist_cnt = sum(1 for m in self.world.mlist_info if m is not None)
-        self.tabs.setTabText(0, "Tree")
-        self.tabs.setTabToolTip(0, f"Scene Tree ({len(active_objs)} instances)")
-        self.tabs.setTabText(1, "Models")
-        self.tabs.setTabToolTip(1, f"Models ({len(self.world.models)})")
-        self.tabs.setTabText(2, "Track")
-        self.tabs.setTabToolTip(2, f"Racing Lines & Track Sections ({mlist_cnt})")
-        self.tabs.setTabText(3, "Layers")
-        self.tabs.setTabToolTip(3, "Visibility Layers (9)")
+        self.tabs.setTabToolTip(self.tabs.indexOf(self.scene_tab), f"Scene Tree ({len(active_objs)} instances)")
+        if (models_tab := self.tabs.indexOf(self.asset_library)) >= 0:
+            self.tabs.setTabToolTip(models_tab, f"Models ({len(self.world.models)})")
+        self.tabs.setTabToolTip(self.tabs.indexOf(self.sections_tab), f"Racing Lines & Track Sections ({mlist_cnt})")
+        self.tabs.setTabToolTip(self.tabs.indexOf(self.layers_tab), "Visibility Layers (9)")
 
         # Update layer checkbox counts
         by_cat: dict[str, int] = {}
@@ -590,8 +775,9 @@ class ExplorerPanel(QWidget):
             self._rebuild_model_grid()
 
     def focus_asset_search(self) -> None:
-        """Switch to Models tab and focus the search input (WF2 Ctrl+F)."""
-        self.tabs.setCurrentIndex(1)
+        """Focus the shared asset search, selecting Models if it is a tab."""
+        if self.tabs.indexOf(self.asset_library) >= 0:
+            self.tabs.setCurrentWidget(self.asset_library)
         self.model_search.setFocus()
         self.model_search.selectAll()
 
@@ -603,7 +789,7 @@ class ExplorerPanel(QWidget):
         data = item.data(0, Qt.ItemDataRole.UserRole)
         if not data or data[0] != "obj":
             return False
-        self.tabs.setCurrentIndex(0)
+        self.tabs.setCurrentWidget(self.scene_tab)
         self.scene_tree.setFocus()
         self.scene_tree.editItem(item, 0)
         return True
@@ -611,7 +797,7 @@ class ExplorerPanel(QWidget):
     def _on_universal_lib_toggled(self, checked: bool) -> None:
         if checked and not self._universal_catalog:
             self.universalCatalogRequested.emit()
-        self._rebuild_model_grid()
+        self._reset_asset_search()
 
     def eventFilter(self, watched, event) -> bool:
         if watched is self.scene_tree and event.type() == QEvent.Type.KeyPress:
@@ -680,15 +866,36 @@ class ExplorerPanel(QWidget):
         self._thumb_gen += 1
         self._thumb_item_map.clear()
 
-    def _rebuild_model_grid(self, *_filter_change, page: int = 0) -> None:
-        with get_profiler().zone("explorer.rebuild_grid", "ui"):
-            self._cancel_thumb_worker()
-            self.model_grid.clear()
+    def _reset_asset_search(self, *_change: Any) -> None:
+        self._rebuild_model_grid(page=0)
+
+    def _rebuild_model_grid(self, *, page: int | None = None) -> None:
+        with get_profiler().zone("explorer.rebuild_grid", "ui"), ExitStack() as stack:
             if self.world is None:
                 return
+            try:
+                terms = _asset_search_terms(self.model_search.text())
+            except ValueError as exc:
+                self.asset_search_error.setText(str(exc))
+                self.asset_search_error.show()
+                return
+            matches_search = stack.enter_context(_asset_search_matcher(terms))
+            self.asset_search_error.hide()
+            current_key = self.current_model_key()
+            selected_keys = set(self._selected_model_keys())
+            self._cancel_thumb_worker()
+            self.model_grid.clear()
 
-            q = self.model_search.text().strip().lower()
             cat = self.model_filter.currentData() or "all"
+            foliage = cat == "foliage"
+            self.model_grid.setSelectionMode(
+                QAbstractItemView.SelectionMode.ExtendedSelection if foliage
+                else QAbstractItemView.SelectionMode.SingleSelection
+            )
+            self.btn_scatter.setToolTip(
+                "Use the selected plants in one brush" if foliage
+                else "Paint the selected asset across the terrain"
+            )
             only_placed = self.chk_only_placed.isChecked()
             show_raw = self.chk_show_raw_submeshes.isChecked()
 
@@ -707,12 +914,17 @@ class ExplorerPanel(QWidget):
                     continue
                 if only_placed and not m.placed_by_map:
                     continue
-                if cat != "all" and m.category != cat:
-                    continue
-                if q:
-                    hay = f"{m.name} {m.category} {m.subtype} {' '.join(m.textures)}".lower()
-                    if q not in hay:
+                if cat == "foliage":
+                    if not is_foliage_asset(m):
                         continue
+                elif cat != "all" and m.category != cat:
+                    continue
+                if terms and not matches_search(
+                    name=m.name, category=m.category, subtype=m.subtype,
+                    files=_model_source_files(m.model_store), textures=m.textures,
+                    project_asset=m.model_store.partition(":")[0] == "procedural",
+                ):
+                    continue
                 matched.append((False, m))
 
             if self.btn_universal_lib.isChecked() and self._universal_catalog and not only_placed:
@@ -725,13 +937,19 @@ class ExplorerPanel(QWidget):
                     if not show_raw and is_raw_submesh_model(ce_name, k):
                         continue
                     ce_cat = str(ce.get("category", "props"))
-                    if cat != "all" and ce_cat != cat:
-                        continue
-                    if q:
-                        tex_s = " ".join(ce.get("textures") or ())
-                        hay = f"{ce_name} {ce_cat} {ce.get('archive_rel', '')} {ce.get('member', '')} {tex_s}".lower()
-                        if q not in hay:
+                    textures = ce.get("textures") or []
+                    if cat == "foliage":
+                        if not matches_foliage(ce_cat, textures, retail=True):
                             continue
+                    elif cat != "all" and ce_cat != cat:
+                        continue
+                    subtype = ce.get("subtype")
+                    if terms and not matches_search(
+                        name=ce_name, category=ce_cat, subtype=subtype if isinstance(subtype, str) else "",
+                        files=(str(ce.get("archive_rel", "")), str(ce.get("member", ""))),
+                        textures=textures, project_asset=False,
+                    ):
+                        continue
                     matched.append((True, ce))
 
             # Put Cars & Wrecks first when viewing that category or searching
@@ -740,13 +958,18 @@ class ExplorerPanel(QWidget):
 
             to_render: list[tuple[str, WorldModel]] = []
             page_size = 400
-            self._asset_page = min(max(0, page), max(0, (len(matched) - 1) // page_size))
+            requested_page = self._asset_page if page is None else page
+            self._asset_page = min(max(0, requested_page), max(0, (len(matched) - 1) // page_size))
             start = self._asset_page * page_size
             end = min(start + page_size, len(matched))
             self.asset_range.setText(f"{start + 1}–{end} of {len(matched)}" if matched else "0 assets")
             self.prev_assets.setEnabled(start > 0)
             self.next_assets.setEnabled(end < len(matched))
-            self.asset_pages.setVisible(len(matched) > page_size)
+            has_pages = len(matched) > page_size
+            self.prev_assets.setVisible(has_pages)
+            self.next_assets.setVisible(has_pages)
+            self.asset_pages.setVisible(self._asset_library_docked or has_pages)
+            selected_item = None
             for is_univ, entry in matched[start:end]:
                 if not is_univ:
                     m = entry
@@ -782,6 +1005,18 @@ class ExplorerPanel(QWidget):
                     if cached is not None:
                         item.setIcon(QIcon(cached))
                 self.model_grid.addItem(item)
+                key = item.data(Qt.ItemDataRole.UserRole)
+                if current_key and key == current_key:
+                    selected_item = item
+                if foliage and key in selected_keys:
+                    item.setSelected(True)
+
+            if selected_item is not None:
+                if foliage:
+                    self.model_grid.setCurrentItem(selected_item, QItemSelectionModel.SelectionFlag.NoUpdate)
+                else:
+                    self.model_grid.setCurrentItem(selected_item)
+            self._update_scatter_button()
 
             # Render thumbnails off the UI thread on QThreadPool (prioritize visible viewport items first!)
             if to_render:
@@ -934,7 +1169,6 @@ class ExplorerPanel(QWidget):
                 item.setText(0, obj.name)
                 self.scene_tree.blockSignals(False)
             return
-        obj.name = new_name
         self.objectRenamed.emit(ident, new_name)
 
     def _on_scene_tree_context_menu(self, pos) -> None:
@@ -973,10 +1207,22 @@ class ExplorerPanel(QWidget):
             self.model_filter.setCurrentIndex(idx)
 
     def _on_model_item_changed(self, current: QListWidgetItem | None, _prev: QListWidgetItem | None) -> None:
-        if current is not None:
-            mkey = current.data(Qt.ItemDataRole.UserRole)
-            if mkey:
-                self.modelSelected.emit(str(mkey))
+        model_key = current.data(Qt.ItemDataRole.UserRole) if current is not None else None
+        for button in self._asset_action_buttons:
+            button.setEnabled(bool(model_key))
+        self._update_scatter_button()
+        if model_key:
+            self.modelSelected.emit(str(model_key))
+
+    def _selected_model_keys(self) -> list[str]:
+        return [str(key) for item in self.model_grid.selectedItems()
+                if (key := item.data(Qt.ItemDataRole.UserRole))]
+
+    def _update_scatter_button(self) -> None:
+        if self.model_filter.currentData() == "foliage":
+            self.btn_scatter.setEnabled(bool(self._selected_model_keys()))
+        else:
+            self.btn_scatter.setEnabled(bool(self.current_model_key()))
 
     def current_model_key(self) -> str | None:
         item = self.model_grid.currentItem()
@@ -997,6 +1243,11 @@ class ExplorerPanel(QWidget):
             self.ghostPlaceRequested.emit(mkey)
 
     def _scatter_selected_model(self) -> None:
+        if self.model_filter.currentData() == "foliage":
+            keys = self._selected_model_keys()
+            if keys:
+                self.foliageScatterRequested.emit(keys)
+            return
         mkey = self.current_model_key()
         if mkey:
             self.scatterModeRequested.emit(mkey)

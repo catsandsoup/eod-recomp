@@ -370,6 +370,7 @@ Json build_state_json(const eod::live_link::GuestOps &ops) {
             {"title", m->title},
             {"vertices", m->vertices.size()},
             {"triangles", m->indices.size() / 3u},
+            {"navigation_nodes", m->navigation_route.size()},
         };
     } else {
         s["map"] = {{"loaded", false}, {"sha256", ""}};
@@ -545,6 +546,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         r["title"] = pr->prebuilt_map->title;
         r["vertices"] = pr->prebuilt_map->vertices.size();
         r["triangles"] = pr->prebuilt_map->indices.size() / 3u;
+        r["navigation_nodes"] = pr->prebuilt_map->navigation_route.size();
         finish_req(pr, std::move(r));
         return;
     }
@@ -1007,19 +1009,11 @@ void serve_client(Sock client) {
                 continue;
             }
             std::string err;
-            pr->prebuilt_map = eod::vfs::prepare_map(fs::u8path(path), err, "");
+            pr->prebuilt_map = eod::vfs::prepare_map(fs::u8path(path), err, expect_sha,
+                                                      eod::vfs::MapHashPolicy::ContentOrArchive);
             if (!pr->prebuilt_map) {
                 if (!write_frame(client, make_err_reply(pr->req, err.empty() ? "Failed to prepare custom map" : err))) break;
                 continue;
-            }
-            if (!expect_sha.empty() && pr->prebuilt_map->sha256 != expect_sha) {
-                std::string sha_err;
-                const std::string arc_sha = eod::vfs::map_archive_sha256(fs::u8path(path), sha_err);
-                if (arc_sha != expect_sha) {
-                    pr->prebuilt_map.reset();
-                    if (!write_frame(client, make_err_reply(pr->req, "Archive SHA-256 mismatch"))) break;
-                    continue;
-                }
             }
         }
 

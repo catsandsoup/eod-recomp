@@ -10,6 +10,7 @@ Pages:
   4. Environment / Skybox: Live presets, Borrow Sky From Track, Sun Azimuth/Elevation,
      Ambient intensity, Fog color/start/end/density with live OpenGL 3.3 Core updates.
   5. SOBL Collision Barrier selected: Height above ground editor, Flatten Barrier, Flatten All.
+  6. Navigation checks: Active racing line and authored race markers.
 """
 
 from __future__ import annotations
@@ -37,6 +38,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from eodmap import spawn_data
+from native_preview import (
+    create_navigation_panel,
+    create_object_transform_editor,
+    create_preview,
+    show_texture,
+    update_navigation_panel,
+)
 from theme import (
     ACCENT_AMBER,
     ACCENT_BLUE,
@@ -57,6 +66,7 @@ from world_loader import (
     RoadGraph,
     RoadNode,
     TextureAsset,
+    TrackWorld,
     WorldMarker,
     WorldObject,
 )
@@ -114,6 +124,7 @@ class PropertiesPanel(QWidget):
     roadLaneDeltaRequested = Signal(int, int)      # node_id, +1/-1
     roadSplitExitRequested = Signal(int)           # node_id
     roadSplitTwoWayRequested = Signal(int)         # node_id
+    navigationNodeFocusRequested = Signal(int)     # node_id
 
     # Marker signals
     markerTransformEdited = Signal(object, tuple, float)  # marker, pos, heading
@@ -143,6 +154,7 @@ class PropertiesPanel(QWidget):
         self._current_marker: WorldMarker | None = None
         self._current_env: EnvironmentState | None = None
         self._current_barrier_idx: int = -1
+        self._navigation_issue_node_id: int | None = None
         self._updating = False
 
         outer = QVBoxLayout(self)
@@ -171,6 +183,8 @@ class PropertiesPanel(QWidget):
         self._build_marker_page()       # 3
         self._build_environment_page()  # 4
         self._build_barrier_page()      # 5
+        self._navigation_checks_index = self.stack.count()
+        self._build_navigation_checks_page()
 
         self.show_nothing()
 
@@ -274,30 +288,28 @@ class PropertiesPanel(QWidget):
         t_hdr.setStyleSheet("background: transparent;")
         t_lay.addWidget(t_hdr)
 
-        lbl_pos = QLabel("Position (m)")
-        lbl_pos.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.5pt; background: transparent;")
-        self.obj_pos_ed = Vec3Editor(("X", "Y", "Z"), decimals=4, step=0.5)
-        self.obj_pos_ed.editingFinished.connect(self._on_obj_transform_edited)
+        self._native_transform = create_object_transform_editor(t_card)
+        if self._native_transform is not None:
+            self.obj_pos_ed = self._native_transform.position
+            self.obj_rot_ed = self._native_transform.rotation
+            self.obj_scl_ed = self._native_transform.scale
+            self._native_transform.editing_finished.connect(self._on_obj_transform_edited)
+            t_lay.addWidget(self._native_transform.widget)
+        else:
+            self.obj_pos_ed = Vec3Editor(("X", "Y", "Z"), decimals=4, step=0.5)
+            self.obj_rot_ed = Vec3Editor(("H", "P", "R"), decimals=2, step=5.0, minimum=-360.0, maximum=360.0)
+            self.obj_scl_ed = Vec3Editor(("X", "Y", "Z"), decimals=4, step=0.1, minimum=0.05, maximum=200.0)
+            for label, editor in (("Position (m)", self.obj_pos_ed),
+                                  ("Rotation (H / P / R deg)", self.obj_rot_ed),
+                                  ("Scale", self.obj_scl_ed)):
+                caption = QLabel(label)
+                caption.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.5pt; background: transparent;")
+                editor.editingFinished.connect(self._on_obj_transform_edited)
+                t_lay.addWidget(caption)
+                t_lay.addWidget(editor)
         self.pos_edit = self.obj_pos_ed
-
-        lbl_rot = QLabel("Rotation (H / P / R deg)")
-        lbl_rot.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.5pt; background: transparent;")
-        self.obj_rot_ed = Vec3Editor(("H", "P", "R"), decimals=2, step=5.0, minimum=-360.0, maximum=360.0)
-        self.obj_rot_ed.editingFinished.connect(self._on_obj_transform_edited)
         self.rot_edit = self.obj_rot_ed
-
-        lbl_scl = QLabel("Scale")
-        lbl_scl.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.5pt; background: transparent;")
-        self.obj_scl_ed = Vec3Editor(("X", "Y", "Z"), decimals=4, step=0.1, minimum=0.05, maximum=200.0)
-        self.obj_scl_ed.editingFinished.connect(self._on_obj_transform_edited)
         self.scale_edit = self.obj_scl_ed
-
-        t_lay.addWidget(lbl_pos)
-        t_lay.addWidget(self.obj_pos_ed)
-        t_lay.addWidget(lbl_rot)
-        t_lay.addWidget(self.obj_rot_ed)
-        t_lay.addWidget(lbl_scl)
-        t_lay.addWidget(self.obj_scl_ed)
         lay.addWidget(t_card)
 
         # Texture / Material Inspector card (live PNG swap -> OpenGL + HOSTTEX!)
@@ -306,6 +318,11 @@ class PropertiesPanel(QWidget):
         tx_hdr.setProperty("sectionTitle", True)
         tx_hdr.setStyleSheet("background: transparent;")
         tx_lay.addWidget(tx_hdr)
+        self._native_texture_preview = create_preview(tx_card)
+        self._native_texture = None
+        if self._native_texture_preview is not None:
+            self._native_texture_preview.hide()
+            tx_lay.addWidget(self._native_texture_preview)
         self.tex_rows_container = QVBoxLayout()
         self.tex_rows_container.setContentsMargins(0, 0, 0, 0)
         self.tex_rows_container.setSpacing(5)
@@ -376,6 +393,13 @@ class PropertiesPanel(QWidget):
         self.stack.addWidget(page)
 
     def _rebuild_texture_inspector(self, obj: WorldObject) -> None:
+        if self._native_texture_preview is not None:
+            texture = next((self._current_textures[name] for name in obj.textures
+                            if name in self._current_textures), None)
+            if texture is not self._native_texture:
+                show_texture(self._native_texture_preview, texture)
+                self._native_texture = texture
+            self._native_texture_preview.setVisible(texture is not None)
         while self.tex_rows_container.count():
             item = self.tex_rows_container.takeAt(0)
             w = item.widget()
@@ -811,9 +835,110 @@ class PropertiesPanel(QWidget):
         lay.addStretch(1)
         self._add_scrolling_page(page)
 
+    def _build_navigation_checks_page(self) -> None:
+        self._native_navigation_panel: QWidget | None = None
+        native = create_navigation_panel(self.stack)
+        if native is not None:
+            self._native_navigation_panel, self.navigation_focus_button = native
+            self.navigation_focus_button.clicked.connect(self._focus_navigation_issue)
+            self._add_scrolling_page(self._native_navigation_panel)
+            return
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        route_card, route_layout = _make_card()
+        title = QLabel("Navigation Checks")
+        title.setProperty("sectionTitle", True)
+        route_layout.addWidget(title)
+        self.navigation_line = QLabel()
+        self.navigation_line.setTextFormat(Qt.TextFormat.PlainText)
+        self.navigation_line.setWordWrap(True)
+        route_layout.addWidget(self.navigation_line)
+        self.navigation_route_result = QLabel()
+        self.navigation_route_result.setWordWrap(True)
+        route_layout.addWidget(self.navigation_route_result)
+        self.navigation_focus_button = QPushButton("Frame Issue Waypoint")
+        self.navigation_focus_button.clicked.connect(self._focus_navigation_issue)
+        route_layout.addWidget(self.navigation_focus_button)
+        layout.addWidget(route_card)
+
+        markers_card, markers_layout = _make_card()
+        markers_title = QLabel("Authored Race Markers")
+        markers_title.setProperty("sectionTitle", True)
+        markers_layout.addWidget(markers_title)
+        grid = QGridLayout()
+        self.navigation_marker_counts = {
+            "grid_starts": _make_kv_row(grid, 0, "Starting positions"),
+            "checkpoints": _make_kv_row(grid, 1, "Checkpoints"),
+            "finish_gates": _make_kv_row(grid, 2, "Finish markers"),
+        }
+        markers_layout.addLayout(grid)
+        marker_help = QLabel("Add Start Grid or Practice start markers to define custom starting positions. "
+                             "Checkpoint and Finish markers are stored with the map.")
+        marker_help.setWordWrap(True)
+        marker_help.setStyleSheet(f"color: {TEXT_MUTED};")
+        markers_layout.addWidget(marker_help)
+        layout.addWidget(markers_card)
+        layout.addStretch(1)
+        self._add_scrolling_page(page)
+
+    def _focus_navigation_issue(self) -> None:
+        if self._navigation_issue_node_id is not None:
+            self.navigationNodeFocusRequested.emit(self._navigation_issue_node_id)
+
     # -----------------------------------------------------------------------
     # Context Switching API
     # -----------------------------------------------------------------------
+    def show_navigation_checks(self, world: TrackWorld | None) -> None:
+        self._current_obj = None
+        self._current_node = None
+        self._current_graph = None
+        self._current_marker = None
+        self._current_barrier_idx = -1
+        self.stack.setCurrentIndex(self._navigation_checks_index)
+        self.refresh_navigation_checks(world)
+
+    def refresh_navigation_checks(self, world: TrackWorld | None) -> None:
+        if self.stack.currentIndex() != self._navigation_checks_index:
+            return
+
+        self._navigation_issue_node_id = None
+        spawns = {}
+        color = TEXT_SECONDARY
+        if world is None:
+            line = "No track loaded"
+            message = "Open a track to check its racing line."
+        else:
+            graph = world.road_graph
+            line = f"AI line: {graph.line_name}"
+            issue = graph.lap_route_issue()
+            if issue is None:
+                count = sum(not node.is_side for node in graph.nodes.values())
+                message = f"Closed lap with {count} main waypoints."
+                color = ACCENT_GREEN
+            else:
+                node_id, message = issue
+                node = graph.nodes.get(node_id) if node_id is not None else None
+                if node is not None and all(math.isfinite(value) for value in (node.x, node.y, node.z)):
+                    self._navigation_issue_node_id = node.node_id
+                color = ACCENT_AMBER
+            spawns = spawn_data(world)
+
+        can_focus = self._navigation_issue_node_id is not None
+        if self._native_navigation_panel is not None:
+            counts = tuple(len(spawns[role]) if role in spawns else -1
+                           for role in ("grid_starts", "checkpoints", "finish_gates"))
+            update_navigation_panel(self._native_navigation_panel, line, message, color, counts, can_focus)
+            return
+
+        self.navigation_line.setText(line)
+        self.navigation_route_result.setText(message)
+        self.navigation_route_result.setStyleSheet(f"color: {color};")
+        self.navigation_focus_button.setVisible(can_focus)
+        for role, label in self.navigation_marker_counts.items():
+            label.setText(str(len(spawns[role])) if role in spawns else "—")
+
     def show_nothing(self) -> None:
         self._current_obj = None
         self._current_node = None
@@ -878,9 +1003,12 @@ class PropertiesPanel(QWidget):
             f"color: {col_color}; font-size: 8.5pt; font-weight: 600; background: transparent;"
         )
 
-        self.obj_pos_ed.setValues(*obj.position)
-        self.obj_rot_ed.setValues(*obj.rotation_hpr)
-        self.obj_scl_ed.setValues(*obj.scale)
+        if self._native_transform is not None:
+            self._native_transform.set_values(obj.position, obj.rotation_hpr, obj.scale)
+        else:
+            self.obj_pos_ed.setValues(*obj.position)
+            self.obj_rot_ed.setValues(*obj.rotation_hpr)
+            self.obj_scl_ed.setValues(*obj.scale)
         self.btn_collision.setText(" Collision Ready" if obj.has_custom_collision else " Make collision")
         self._rebuild_texture_inspector(obj)
 
@@ -1014,10 +1142,10 @@ class PropertiesPanel(QWidget):
         """Flush any in-progress spinbox/text edits so Save/Write Mod/PIE never misses uncommitted values."""
         if self._updating:
             return
+        object_editors = ((self._native_transform,) if self._native_transform is not None
+                          else (self.pos_edit, self.rot_edit, self.scale_edit))
         for ed in (
-            getattr(self, "pos_edit", None),
-            getattr(self, "rot_edit", None),
-            getattr(self, "scale_edit", None),
+            *object_editors,
             getattr(self, "road_pos_edit", None),
             getattr(self, "marker_pos_edit", None),
             getattr(self, "mk_hdg_ed", None),

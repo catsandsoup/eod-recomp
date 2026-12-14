@@ -14,9 +14,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import numpy as np
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +48,73 @@ class TestCreatorRaceLoop(unittest.TestCase):
         g.nodes[2].x = 8
         g.edges.pop()
         self.assertEqual(g.lap_route_issue()[0], 3)
+
+    def test_native_map_geometry_matches_reference_and_rejects_invalid_faces(self):
+        from eodmap import _geometry_numpy
+        from native_kit import pack_map_geometry
+
+        part = wl.MeshPart("sample.tex", np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=np.float32),
+                           np.array([0, 1, 2], dtype=np.uint32), 1)
+
+        def placement(x, source):
+            return SimpleNamespace(
+                name="Sample", source=source, deleted=False, model_key="sample",
+                world_matrix=lambda: wl.compose_transform((x, 12, 80), (40, -20, 15), (2, 3, 1)),
+            )
+
+        world = SimpleNamespace(
+            objects=[placement(4, "Editor"), placement(12, "Retail"), placement(24, "Editor")],
+            models={"sample": SimpleNamespace(parts=[part])},
+            textures={"sample.tex": SimpleNamespace(average_rgb=(51, 120, 0))},
+        )
+        native = pack_map_geometry(world)
+        if native is None:
+            self.skipTest("Rebuild eod_native_kit with native map packing")
+        expected = _geometry_numpy(world)
+        np.testing.assert_allclose(native[0], expected[0], rtol=1e-6, atol=1e-5)
+        np.testing.assert_array_equal(native[1], expected[1])
+        np.testing.assert_array_equal(native[2], np.arange(6, dtype=np.uint32))
+        part.indices[-1] = 3
+        with self.assertRaisesRegex(ValueError, "Invalid mesh in Sample"):
+            pack_map_geometry(world)
+
+    def test_native_lap_checks_keep_diagnostic_order_and_messages(self):
+        from native_kit import _get_lib
+
+        if getattr(_get_lib(), "nk_check_lap_route", None) is None:
+            self.skipTest("Native route checks require a rebuilt asset toolkit")
+
+        def check(graph):
+            main = {nid: node for nid, node in graph.nodes.items() if not node.is_side}
+            start = next((node.node_id for node in main.values() if node.retail_index == 0), min(main))
+            native = graph._native_lap_route_issue(main, start)
+            self.assertIsNot(native, NotImplemented)
+            with patch.object(graph, "_native_lap_route_issue", return_value=NotImplemented):
+                self.assertEqual(native, graph.lap_route_issue())
+
+        graph = wl.RoadGraph("test.ild")
+        for x, z in [(0, 0), (8, 0), (0, 8), (20, 0), (24, 6), (30, 0)]:
+            graph.add_node(x, 0, z)
+        graph.nodes[4].retail_index = 0
+        graph.edges = [wl.RoadEdge(a, b) for a, b in [(1, 2), (2, 3), (3, 1), (4, 5), (5, 6), (6, 4)]]
+        check(graph)  # A separate loop precedes the retail start in editor order.
+
+        for node_id in [4, 5, 6]:
+            graph.remove_node(node_id)
+        side = graph.add_node(-8, 0, 8, is_side=True)
+        graph.add_edge(2, side.node_id)
+        check(graph)  # Side branches leave a valid main lap.
+
+        graph.nodes[2].x = math.nan
+        check(graph)
+        graph.nodes[2].x = math.nextafter(0.01, 0.0)
+        check(graph)
+        graph.nodes[2].x = 8
+
+        graph.edges.append(wl.RoadEdge(1, 2))
+        check(graph)  # Repeated forward links still count.
+        graph.edges = [wl.RoadEdge(a, b) for a, b in [(1, 2), (2, 3), (3, 2)]]
+        check(graph)  # The route loops before reaching its start.
 
     def test_place_reopen_package_install_and_race(self):
         disc = wl.default_game_dir()

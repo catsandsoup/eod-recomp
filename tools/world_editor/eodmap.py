@@ -3,6 +3,7 @@ from copy import copy
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import struct
@@ -17,8 +18,9 @@ def json_bytes(value):
 
 
 def snapshot_for_export(world):
-    """Freeze authored transforms and markers, sharing immutable model buffers with the editor."""
+    """Freeze authored transforms, markers and the active lap for the export worker."""
     snapshot = copy(world)
+    snapshot._eodmap_navigation = _navigation_route(world)
     snapshot.objects = [copy(obj) for obj in world.objects if not obj.deleted and obj.source != "Retail"]
     snapshot.markers = [copy(m) for m in world.markers if m.source != "Retail"]
     snapshot.models = {obj.model_key: world.models[obj.model_key] for obj in snapshot.objects}
@@ -28,6 +30,15 @@ def snapshot_for_export(world):
 
 
 def geometry(world):
+    from native_kit import pack_map_geometry
+
+    packed = pack_map_geometry(world)
+    if packed is not None:
+        return packed
+    return _geometry_numpy(world)
+
+
+def _geometry_numpy(world):
     positions, colors, indices = [], [], []
     vertex_count = 0
     for obj in world.objects:
@@ -97,10 +108,36 @@ def spawn_data(world, preview_start=None):
     return groups
 
 
+def _navigation_route(world):
+    from spline_placement import placement_route_points
+
+    graph = getattr(world, "road_graph", None)
+    if graph is None or graph.lap_route_issue() is not None:
+        return ()
+    points, _ = placement_route_points(graph)
+    if len(points) > 4096:
+        return ()
+
+    route = []
+    for index, (x, y, z) in enumerate(points):
+        next_x, _, next_z = points[(index + 1) % len(points)]
+        dx, dz = next_x - x, next_z - z
+        if math.hypot(dx, dz) < 0.01:
+            return ()
+        route.append({"position": [x, y, z], "normal": [0, 1, 0],
+                      "heading_deg": math.degrees(math.atan2(dx, dz))})
+    return tuple(route)
+
+
 def export_eodmap(world, title, output, *, author="", replace_retail_spawns=True,
                   preview_start=None, token=None, progress=None):
     output = Path(output)
     spawns = spawn_data(world, preview_start)
+    navigation = getattr(world, "_eodmap_navigation", None)
+    if navigation is None:
+        navigation = _navigation_route(world)
+    if navigation:
+        spawns["navigation_route"] = navigation
     if replace_retail_spawns and not (spawns["grid_starts"] or spawns["battle_respawns"]):
         raise ValueError("Place a start gate or a respawn before exporting.")
     points, colors, faces = geometry(world)
@@ -110,7 +147,8 @@ def export_eodmap(world, title, output, *, author="", replace_retail_spawns=True
             import native_kit
         except ImportError:
             native_kit = None  # type: ignore[assignment]
-        if native_kit is not None and native_kit.is_available():
+        if (native_kit is not None and native_kit.is_available()
+                and (not navigation or native_kit.supports_navigation_routes())):
             with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
                 tmp = Path(temp.name)
             try:

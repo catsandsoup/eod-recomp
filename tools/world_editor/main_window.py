@@ -17,7 +17,8 @@ from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFontDatabase, QKeySequence, QShortcut, QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
-    QButtonGroup,
+    QDialog,
+    QDockWidget,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -42,9 +43,12 @@ import blank_track
 import native_kit
 from creator_props import ensure_creator_prop
 from game_caps import MAX_AI, MAX_CARS, clamp_ai
-from dialogs import CustomRaceDialog, PackageModDialog, ReplaceModelDialog, VehicleTunerDialog
+from dialogs import (REMOVE_SPLINE_PLACEMENT, CustomRaceDialog, ReplaceModelDialog, VehicleTunerDialog,
+                     create_package_mod_dialog, create_spline_placement_dialog, package_mod_values,
+                     spline_placement_values)
 from eodmap import export_eodmap, snapshot_for_export, spawn_data
 from explorer_panel import ExplorerPanel
+from foliage import is_erasable_foliage
 from home_hub import (
     HomeHubDialog,
     editor_appdata_dir,
@@ -53,11 +57,13 @@ from home_hub import (
     save_editor_prefs,
     thumbnail_path_for_project,
 )
+from native_preview import SplinePlacementOption, create_track_mode_bar
 from perf_profiler import get_profiler
 from pie_host import (
     GAME_EXE_LABEL,
     MAX_PIE_RENDER_SCALE,
     PieHostWidget,
+    request_confirmed_map_load,
     build_pie_launch_spec,
     resolve_eod_exe,
     pie_staging_root,
@@ -77,7 +83,6 @@ from project_state import (
     MakeCollisionCommand,
     ModifyBarrierCommand,
     ModifyRoadLanesCommand,
-    MoveRoadNodeCommand,
     MultiDeleteObjectsCommand,
     MultiTransformObjectsCommand,
     PlaceObjectCommand,
@@ -98,13 +103,17 @@ from project_state import (
     export_object_obj,
     find_newer_autosave,
     load_png_rgba,
+    make_move_road_node_command,
+    make_spline_placement_command,
     package_world_mod,
     plan_clamp_sky_walls_to_assets,
     rebuild_procedural_entry,
+    remove_spline_placement_command,
     save_autosave_snapshot,
     save_project_overlay,
     scan_import_texture_folder,
     snapshot_world_for_bake,
+    spline_placements,
 )
 from properties_panel import PropertiesPanel
 from road_builder import (
@@ -143,6 +152,22 @@ from world_loader import (
     load_track_world,
     merge_car_catalog_into_world,
 )
+
+
+
+def _export_and_sync_live_map(snapshot, name, preview_start, client, *, token, progress):
+    spawns = spawn_data(snapshot, preview_start=preview_start)
+    has_spawns = bool(spawns["grid_starts"] or spawns["battle_respawns"])
+    with tempfile.TemporaryDirectory(prefix="eod-live-sync-") as folder:
+        path = Path(folder) / "live_sync.eodmap"
+        start = time.perf_counter()
+        result = export_eodmap(snapshot, name, path, replace_retail_spawns=has_spawns,
+                               preview_start=preview_start)
+        export_ms = (time.perf_counter() - start) * 1000
+        if token.is_cancelled:
+            return None
+        _, ack_ms = request_confirmed_map_load(client, path, result["sha256"])
+    return export_ms, ack_ms
 
 
 class EodWorldEditorWindow(QMainWindow):
@@ -194,13 +219,21 @@ class EodWorldEditorWindow(QMainWindow):
         self._universal_job_gen = 0
         self._universal_catalog_by_key: dict[str, dict[str, Any]] = {}
         self._scene_edited_since_live_sync: bool = False
-        self._live_hotload_tmpdir: tempfile.TemporaryDirectory | None = None
+        self._live_session_world: TrackWorld | None = None
+        self._live_revision = 0
+        self._pending_pie_revision = 0
+        self._live_sync_token: CancelToken | None = None
+        self._live_sync_timer = QTimer(self)
+        self._live_sync_timer.setSingleShot(True)
+        self._live_sync_timer.setInterval(250)
+        self._live_sync_timer.timeout.connect(self.request_live_sync)
+        self._live_preview_start: tuple[float, float, float, float] | None = None
 
         self.resize(1540, 930)
         self.setMinimumSize(800, 540)
 
-        # Core panels: Left Explorer | Center (Autosave Banner + OpenGL Viewport / Embedded PIE) | Right Properties
-        self.explorer = ExplorerPanel()
+        # The explorer, viewport and inspector stay independent of the bottom asset library.
+        self.explorer = ExplorerPanel(asset_library_docked=True)
         self.viewport = ViewportGL()
         self._pie_render_scale = 2
         self.pie_host = PieHostWidget()
@@ -240,60 +273,27 @@ class EodWorldEditorWindow(QMainWindow):
         c_lay.setContentsMargins(0, 0, 0, 0)
         c_lay.setSpacing(0)
 
-        # Track-Edit switcher bar (Anti-Potemkin UI: only working modes visible) + dirty '*' badge
-        self.TRACK_EDIT_MODES = (
-            "Scene Edit",
-            "Navigation",
-        )
-        _mode_slots = (
-            "Scene Edit",
-            "Terrain Paint",
-            "Terrain Decals",
-            "Foliage Paint",
-            "Navigation",
-        )
+        self.TRACK_EDIT_MODES = ("Scene Edit", "Foliage", "Navigation")
         self.active_track_edit_mode = "Scene Edit"
         self._roads_before_navigation = False
-        self.track_edit_bar = QFrame()
-        self.track_edit_bar.setObjectName("TrackEditModeBar")
-        self.track_edit_bar.setStyleSheet(
-            "QFrame#TrackEditModeBar { background: #141923; border-bottom: 1px solid #263142; }"
-            "QFrame#TrackEditModeBar QPushButton { background: transparent; color: #cbd5e1; border: 1px solid transparent; "
-            "border-radius: 4px; padding: 3px 10px; font-weight: 600; font-size: 8.5pt; }"
-            "QFrame#TrackEditModeBar QPushButton:hover { background: #1e293b; color: #f8fafc; }"
-            "QFrame#TrackEditModeBar QPushButton:checked { background: #2563eb; color: #ffffff; border-color: #3b82f6; }"
+        track_mode_bar = create_track_mode_bar(
+            self._center_container, self.TRACK_EDIT_MODES, self.active_track_edit_mode
         )
-        te_lay = QHBoxLayout(self.track_edit_bar)
-        te_lay.setContentsMargins(8, 4, 8, 4)
-        te_lay.setSpacing(4)
-        self.track_mode_group = QButtonGroup(self)
-        self.track_mode_group.setExclusive(True)
-        self.track_mode_buttons: dict[str, QPushButton] = {}
-        for mode_name in _mode_slots:
-            btn = QPushButton(mode_name, self.track_edit_bar)
-            if mode_name in self.TRACK_EDIT_MODES:
-                btn.setCheckable(True)
-                btn.setChecked(mode_name == self.active_track_edit_mode)
-                btn.clicked.connect(lambda _checked=False, m=mode_name: self.set_track_edit_mode(m))
-                self.track_mode_group.addButton(btn)
-                te_lay.addWidget(btn)
-            else:
-                btn.setVisible(False)
-                btn.setEnabled(False)
-                btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            self.track_mode_buttons[mode_name] = btn
-        te_lay.addStretch(1)
-        self.track_dirty_badge = QLabel("")
-        self.track_dirty_badge.setObjectName("TrackDirtyBadge")
-        self.track_dirty_badge.setToolTip("Unsaved track changes")
-        self.track_dirty_badge.setStyleSheet(
-            "color: #fbbf24; font-weight: 800; font-size: 11pt; padding: 0 6px; background: transparent;"
-        )
-        te_lay.addWidget(self.track_dirty_badge)
-
+        self.track_edit_bar = track_mode_bar.widget
+        self.track_mode_group = track_mode_bar.group
+        self.track_mode_buttons = track_mode_bar.buttons
+        for mode_name, btn in self.track_mode_buttons.items():
+            btn.clicked.connect(lambda _checked=False, m=mode_name: self.set_track_edit_mode(m))
+        self.btn_control = track_mode_bar.drive
+        self.btn_control.clicked.connect(self.toggle_scene_game_view)
+        self.center_stack.currentChanged.connect(self._on_center_view_changed)
+        self.btn_navigation_checks = track_mode_bar.check_route
+        self.btn_navigation_checks.clicked.connect(self._show_navigation_checks)
+        self.track_dirty_badge = track_mode_bar.dirty_badge
         c_lay.addWidget(self.track_edit_bar)
         c_lay.addWidget(self.autosave_banner)
         c_lay.addWidget(self.center_stack, 1)
+        self._center_layout = c_lay
 
         # F4 toggles Scene View <-> Game View (pauses/resumes Live Link simulation)
         self.shortcut_toggle_view = QShortcut(QKeySequence(Qt.Key.Key_F4), self)
@@ -316,10 +316,11 @@ class EodWorldEditorWindow(QMainWindow):
         self.splitter.setStretchFactor(2, 0)
         self.splitter.setSizes([308, 902, 330])
         self.splitter.setChildrenCollapsible(False)
-        self._side_panel_requests = {"explorer": False, "inspector": False}
+        self._side_panel_requests = {"explorer": True, "inspector": True}
         self._compact_panel = "explorer"
         self.setCentralWidget(self.splitter)
 
+        self._build_asset_library_dock()
         self._build_menu_bar()
         self._build_toolbar()
         self._fit_side_panels()
@@ -415,6 +416,7 @@ class EodWorldEditorWindow(QMainWindow):
         had_autosave_worker = self._autosave_token is not None
         if self._autosave_token is not None:
             self._autosave_token.cancel()
+        self._cancel_live_sync()
         self._cancel_active_job()
         self._car_job_gen += 1
         if self._car_token is not None:
@@ -424,10 +426,8 @@ class EodWorldEditorWindow(QMainWindow):
             editor_thread_pool().waitForDone(1500)
         self.clear_session_autosaves()
         self.pie_host.stop_pie(emit_signal=False)
+        self.pie_host.restore_controls()
         self._cleanup_profile_pie_overlay()
-        if self._live_hotload_tmpdir is not None:
-            self._live_hotload_tmpdir.cleanup()
-            self._live_hotload_tmpdir = None
         super().closeEvent(event)
 
     # -----------------------------------------------------------------------
@@ -546,6 +546,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.act_panel_inspector.setIcon(svg_icon("layers"))
         self.act_panel_explorer.setToolTip("Show or hide Explorer")
         self.act_panel_inspector.setToolTip("Show or hide Inspector")
+        m_view.addAction(self.act_panel_assets)
         m_view.addSeparator()
         self.act_v_wire = self._add_toggle_action(m_view, "Wireframe", False, self._toggle_wireframe)
         self.act_v_col = self._add_toggle_action(m_view, "Collision Overlay (SCOL + SOBL)", False, self._toggle_collision)
@@ -572,12 +573,13 @@ class EodWorldEditorWindow(QMainWindow):
 
         # 5. Objects
         m_obj = mb.addMenu("&Objects")
-        m_obj.addAction(svg_icon("move"), "Move Tool", lambda: self.select_tool("move"), QKeySequence("G"))
+        m_obj.addAction(svg_icon("move"), "Move Tool", lambda: self.select_tool("move"))
         m_obj.addAction(svg_icon("rotate"), "Rotate Tool (or Rotate Ghost)", self._shortcut_rotate_or_ghost, QKeySequence("R"))
         m_obj.addAction(svg_icon("scale"), "Scale Tool", lambda: self.select_tool("scale"), QKeySequence("T"))
         m_obj.addAction("Cycle Move / Rotate / Scale", self.viewport.cycle_transform_tool)
         m_obj.addAction(svg_icon("place"), "Place Mode (Cursor Preview)", lambda: self.select_tool("place"), QKeySequence("P"))
         m_obj.addAction(svg_icon("scatter"), "Scatter / Paint Brush", lambda: self.select_tool("scatter"), QKeySequence("B"))
+        m_obj.addAction("Place Along Route…", self.open_spline_placement)
         m_obj.addSeparator()
         m_obj.addAction(svg_icon("replace", "#93c5fd"), "Replace Selection With...", self.replace_selected_with_dialog)
         m_obj.addAction("Select All Similar", self.select_similar_objects)
@@ -593,7 +595,7 @@ class EodWorldEditorWindow(QMainWindow):
         # 6. Markers
         m_mk = mb.addMenu("&Markers")
         m_mk.addAction(svg_icon("marker"), "Place Marker at View Target", lambda: self.add_marker_at_camera("Marker"))
-        m_mk.addAction("Browse Spawn Points", lambda: self.explorer.tabs.setCurrentWidget(self.explorer.spawns_tab))
+        m_mk.addAction("Browse Spawn Points", self._show_spawn_browser)
         m_mk.addAction("Place Race Grid Guide", lambda: self.add_marker_at_camera("Start Grid", prefix="StartGrid"))
         m_mk.addAction("Place Battle Respawn", lambda: self.add_marker_at_camera("Spawn"))
         m_mk.addAction("Place Chicken Marker", lambda: self.add_marker_at_camera("Chicken"))
@@ -677,6 +679,7 @@ class EodWorldEditorWindow(QMainWindow):
         self._window_menu = m_win
         m_win.addAction(self.act_panel_explorer)
         m_win.addAction(self.act_panel_inspector)
+        m_win.addAction(self.act_panel_assets)
         m_win.addSeparator()
         m_win.addAction("Reset Default Layout", self.reset_default_layout)
 
@@ -710,6 +713,10 @@ class EodWorldEditorWindow(QMainWindow):
         if show:
             self._compact_panel = panel
         self._fit_side_panels()
+
+    def _show_spawn_browser(self) -> None:
+        self._request_side_panel("explorer", True)
+        self.explorer.tabs.setCurrentWidget(self.explorer.spawns_tab)
 
     def _fit_side_panels(self) -> None:
         panels = (("explorer", self.explorer, self.act_panel_explorer),
@@ -761,6 +768,9 @@ class EodWorldEditorWindow(QMainWindow):
         self.addToolBar(settings)
 
         tb.addAction(self.act_test_map)
+        self.act_sync_live = tb.addAction("Sync Now", self.request_live_sync)
+        self.act_sync_live.setToolTip("Sync placed objects and spawn points")
+        self.act_sync_live.setEnabled(False)
         tb.addAction(self.act_export_map)
         self.act_pie_roam = self.act_test_map
         tb.addAction(svg_icon("layers"), "Drawers (Tab)", self.toggle_drawers)
@@ -775,6 +785,14 @@ class EodWorldEditorWindow(QMainWindow):
             tb.addWidget(menu_button)
             self.menuBar().hide()
         self._view_menu.addAction(settings.toggleViewAction())
+        self.act_live_unpaused = self._view_menu.addAction("Keep Game Running While Editing")
+        self.act_live_unpaused.setCheckable(True)
+        self.act_live_unpaused.setChecked(True)
+        self.act_auto_live_sync = self._view_menu.addAction("Auto Sync")
+        self.act_auto_live_sync.setCheckable(True)
+        self.act_auto_live_sync.setChecked(True)
+        self.act_auto_live_sync.toggled.connect(self._schedule_live_sync)
+        self.act_live_unpaused.toggled.connect(self._set_live_while_editing)
         settings.hide()
 
         self.act_pie_from_cam = settings.addAction(svg_icon("launch", "#38bdf8"), "Play Here", self.play_from_camera)
@@ -880,7 +898,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.act_tool_move = QAction(svg_icon("move"), "Move", self)
         self.act_tool_move.setCheckable(True)
         self.act_tool_move.setChecked(True)
-        self.act_tool_move.setToolTip("Move (G): drag a selected piece to slide it, scroll while dragging to lift, or drag an axis for precision. Esc cancels a body drag.")
+        self.act_tool_move.setToolTip("Move (W)")
         self.act_tool_move.triggered.connect(lambda: self.select_tool("move"))
 
         self.act_tool_rotate = QAction(svg_icon("rotate"), "Rotate", self)
@@ -900,7 +918,7 @@ class EodWorldEditorWindow(QMainWindow):
 
         self.act_tool_scatter = QAction(svg_icon("scatter", "#4ade80"), "Scatter", self)
         self.act_tool_scatter.setCheckable(True)
-        self.act_tool_scatter.setToolTip("Lumion/Twinmotion Scatter & Paint Brush (B)")
+        self.act_tool_scatter.setToolTip("Scatter the selected asset (B)")
         self.act_tool_scatter.triggered.connect(lambda: self.select_tool("scatter"))
 
         self.act_tool_road = QAction(svg_icon("road"), "Road", self)
@@ -999,7 +1017,6 @@ class EodWorldEditorWindow(QMainWindow):
         self.lbl_status = ElidedLabel("Ready")
         self.lbl_status.setContentsMargins(6, 0, 6, 0)
         self.lbl_status.setStyleSheet(f"color: {TEXT_PRIMARY};")
-        self.lbl_status.setToolTip("Click Output Log or press Console button to inspect detailed logs")
         sb.addWidget(self.lbl_status, 2)
 
         self.btn_console_bar = QPushButton("Console: Ready")
@@ -1035,8 +1052,14 @@ class EodWorldEditorWindow(QMainWindow):
         self.lbl_cam = perm_lbl("Cam 0.0, 0.0, 0.0  speed 45")
         self.lbl_prof = perm_lbl("mlists 0  objs 0  inst 0  tris 0  draws 0  0.0 ms")
         self.lbl_hints = perm_lbl("Two fingers pan · Pinch zoom · RMB look · WASD fly", TEXT_MUTED)
+        diagnostics = (self.btn_console_bar, self.lbl_zone, self.lbl_cam, self.lbl_prof, self.lbl_hints)
+        for widget in diagnostics:
+            widget.hide()
+        self.act_view_diagnostics = self._view_menu.addAction("Viewport Diagnostics")
+        self.act_view_diagnostics.setCheckable(True)
+        for widget in diagnostics:
+            self.act_view_diagnostics.toggled.connect(widget.setVisible)
 
-        # UE5-style collapsible Output Log toggle button in status bar
         self.btn_output_log = QPushButton("Output Log")
         self.btn_output_log.setCheckable(True)
         self.btn_output_log.setFixedHeight(18)
@@ -1046,8 +1069,20 @@ class EodWorldEditorWindow(QMainWindow):
 
         self._build_output_log_dock()
 
+    def _build_asset_library_dock(self) -> None:
+        self.asset_library_dock = QDockWidget("Asset Library", self)
+        self.asset_library_dock.setObjectName("EodAssetLibraryDock")
+        self.asset_library_dock.setAllowedAreas(Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.asset_library_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        self.asset_library_dock.setWidget(self.explorer.asset_library)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.asset_library_dock)
+        self.act_panel_assets = self.asset_library_dock.toggleViewAction()
+        self.act_panel_assets.setIcon(svg_icon("search"))
+        self.act_panel_assets.setToolTip("Show or hide Asset Library")
+        self.resizeDocks([self.asset_library_dock], [250], Qt.Orientation.Vertical)
+
     def _build_output_log_dock(self) -> None:
-        from PySide6.QtWidgets import QCheckBox, QDockWidget, QHBoxLayout, QListWidget, QPlainTextEdit, QVBoxLayout
+        from PySide6.QtWidgets import QCheckBox, QListWidget, QPlainTextEdit
 
         self.log_dock = QDockWidget("Output Log", self)
         self.log_dock.setObjectName("EodOutputLogDock")
@@ -1215,8 +1250,12 @@ class EodWorldEditorWindow(QMainWindow):
         if target is not None:
             self.undo_stack.setIndex(int(target))
 
+    def _show_asset_library(self) -> None:
+        self.asset_library_dock.show()
+        self.asset_library_dock.raise_()
+
     def focus_asset_library_search(self) -> None:
-        self._request_side_panel("explorer", True)
+        self._show_asset_library()
         self.explorer.focus_asset_search()
 
     def reset_default_layout(self) -> None:
@@ -1227,6 +1266,8 @@ class EodWorldEditorWindow(QMainWindow):
             self.log_dock.hide()
         if hasattr(self, "undo_dock"):
             self.undo_dock.hide()
+        self._show_asset_library()
+        self.resizeDocks([self.asset_library_dock], [250], Qt.Orientation.Vertical)
         self.set_action_status("Window layout reset to default")
 
     def open_editor_settings_dialog(self) -> None:
@@ -1326,6 +1367,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.explorer.modelSelected.connect(self._on_explorer_model_selected)
         self.explorer.ghostPlaceRequested.connect(self._activate_ghost_place_for)
         self.explorer.scatterModeRequested.connect(self._activate_scatter_for)
+        self.explorer.foliageScatterRequested.connect(self._activate_foliage_palette)
         self.explorer.replaceSelectedRequested.connect(self._replace_selected_with_key)
         self.explorer.layerToggled.connect(self._on_layer_toggled)
         self.explorer.carsRequested.connect(self._start_background_car_scan)
@@ -1353,6 +1395,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.viewport.modelDropped.connect(self._place_model_at)
         self.viewport.modelStamped.connect(self._on_ghost_stamped)
         self.viewport.scatterStrokeCompleted.connect(self._on_scatter_stroke)
+        self.viewport.foliageEraseStrokeCompleted.connect(self._on_foliage_erased)
         self.viewport.dropToGroundRequested.connect(self.snap_selected_to_ground)
         self.viewport.contextMenuRequested.connect(self._show_viewport_context_menu)
         self.viewport.statsUpdated.connect(self._on_viewport_stats)
@@ -1362,7 +1405,10 @@ class EodWorldEditorWindow(QMainWindow):
 
         # PIE Host -> MainWindow
         self.pie_host.pieStopped.connect(self._on_pie_stopped)
+        self.pie_host.liveReady.connect(self._on_live_ready)
+        self.pie_host.presentationChanged.connect(self._show_external_playtest)
         self.pie_host.pieStatusChanged.connect(self.set_action_status)
+        self.pie_host.pieStatusChanged.connect(self._refresh_live_sync_action)
         self.pie_host.pieLogLine.connect(lambda line: self.append_log(line))
         self.pie_host.pieRestartRequested.connect(
             lambda: self.start_pie(self._last_pie_mode, profile=self._last_pie_profile,
@@ -1401,16 +1447,20 @@ class EodWorldEditorWindow(QMainWindow):
 
         self.properties.barrierHeightApplyRequested.connect(self.apply_barrier_height)
         self.properties.clampSkyWallsRequested.connect(self.clamp_sky_walls_to_assets)
+        self.properties.navigationNodeFocusRequested.connect(self._focus_navigation_node)
 
     # -----------------------------------------------------------------------
     # Track Loading (Synchronous + Non-Blocking QThreadPool Background Worker)
     # -----------------------------------------------------------------------
     def _attach_loaded_world(self, world: TrackWorld) -> None:
+        self._cancel_live_sync()
+        self._live_revision += 1
         self.world = world
         self._cancel_pending_autosave()
         self.undo_stack.clear()
         self._nonundo_dirty = False
         self._autosave_dirty = False
+        self._scene_edited_since_live_sync = False
         self.autosave_banner.hide()
         self._pending_recovery_path = None
         if self._pending_event_template:
@@ -1423,6 +1473,9 @@ class EodWorldEditorWindow(QMainWindow):
         self._on_explorer_tab_changed(self.explorer.tabs.currentIndex())
         self.explorer.set_available_tracks(self.available_tracks, world.trk_path)
         self.properties.show_nothing()
+        if self.active_track_edit_mode == "Navigation":
+            self._show_navigation_checks()
+        self._refresh_live_sync_action()
         self._update_window_chrome()
         self._sync_pie_pickers_from_world()
 
@@ -1717,7 +1770,8 @@ class EodWorldEditorWindow(QMainWindow):
     def _on_undo_index_changed(self, _idx: int) -> None:
         if self.world is not None:
             self._autosave_dirty = True
-            self._scene_edited_since_live_sync = True
+            self._mark_live_scene_edited()
+            self.properties.refresh_navigation_checks(self.world)
             if hasattr(self.properties, "set_project_dirty"):
                 self.properties.set_project_dirty(self._is_dirty())
             self._update_window_chrome()
@@ -1913,6 +1967,8 @@ class EodWorldEditorWindow(QMainWindow):
             return
         prev_mode = self.active_track_edit_mode
         self.active_track_edit_mode = mode
+        self._focus_scene_for_asset_edit()
+        self.viewport.set_foliage_brush_enabled(mode == "Foliage")
         btn = self.track_mode_buttons.get(mode)
         if btn is not None and not btn.isChecked():
             btn.setChecked(True)
@@ -1920,43 +1976,150 @@ class EodWorldEditorWindow(QMainWindow):
             if prev_mode != "Navigation":
                 self._roads_before_navigation = bool(self.viewport.show_roads)
             self._set_roads_visible(True)
-        elif mode == "Scene Edit":
+            self._show_navigation_checks()
+        else:
             if prev_mode == "Navigation":
                 self._set_roads_visible(self._roads_before_navigation)
-            if self.viewport.active_tool not in ("select", "move", "rotate", "scale"):
-                self.viewport.set_tool("move")
-        self.set_action_status(f"Track-Edit mode: {mode}")
+                self.properties.show_nothing()
+            if mode == "Foliage":
+                self._filter_explorer_category("foliage")
+                self.select_tool("scatter")
+            elif self.viewport.active_tool not in ("select", "move", "rotate", "scale"):
+                self.select_tool("move")
+        self.btn_navigation_checks.setVisible(mode == "Navigation")
+        self.set_action_status(f"{mode}")
+
+    def _show_navigation_checks(self) -> None:
+        if self.world is not None:
+            self._request_side_panel("inspector", True)
+            self.properties.show_navigation_checks(self.world)
+
+    def _focus_navigation_node(self, node_id: int) -> None:
+        node = self.world.road_graph.nodes.get(node_id) if self.world is not None else None
+        if node is None or not all(math.isfinite(axis) for axis in (node.x, node.y, node.z)):
+            return
+        self._select_center_view(self.viewport)
+        self._set_roads_visible(True)
+        self.viewport.select_road_node(node_id, emit=False)
+        self.viewport.frame_selection()
+
+    def _can_sync_live_scene(self) -> bool:
+        return (self.pie_host.ready_for_live_sync and self.world is not None
+                and (self._live_session_world is None or self._live_session_world is self.world))
+
+    def _refresh_live_sync_action(self) -> None:
+        self.act_sync_live.setEnabled(self._can_sync_live_scene() and self._live_sync_token is None)
+        self._on_center_view_changed(self.center_stack.currentIndex())
+
+    def _on_live_ready(self, client) -> None:
+        if client is not self.pie_host.live_client:
+            return
+        self._refresh_live_sync_action()
+        if self.pie_host.uses_external_game_window and not self.act_live_unpaused.isChecked():
+            self.pie_host.set_live_pause(True)
+        self._schedule_live_sync()
+
+    def _schedule_live_sync(self) -> None:
+        if self.act_auto_live_sync.isChecked() and self._scene_edited_since_live_sync and self._can_sync_live_scene():
+            self._live_sync_timer.start()
+        else:
+            self._live_sync_timer.stop()
+
+    def _mark_live_scene_edited(self) -> None:
+        self._live_revision += 1
+        self._scene_edited_since_live_sync = True
+        self._schedule_live_sync()
+
+    def _cancel_live_sync(self) -> None:
+        self._live_sync_timer.stop()
+        if self._live_sync_token is not None:
+            self._live_sync_token.cancel()
+            self._live_sync_token = None
+
+    def request_live_sync(self) -> None:
+        if not self._can_sync_live_scene() or self._live_sync_token is not None:
+            return
+        self._live_sync_timer.stop()
+        self._scene_edited_since_live_sync = True
+        try:
+            snapshot = snapshot_for_export(self.world)
+        except Exception as exc:
+            self._report_live_sync_failure(str(exc))
+            return
+        token = CancelToken(self._live_revision)
+        self._live_sync_token = token
+        worker = FunctionWorker(
+            _export_and_sync_live_map, snapshot, self.project_name, self._live_preview_start,
+            self.pie_host.live_client, token=token, label="Syncing",
+        )
+        worker.signals.finished.connect(self._on_live_sync_finished)
+        worker.signals.failed.connect(self._on_live_sync_failed)
+        self._refresh_live_sync_action()
+        self.set_action_status("Syncing…")
+        start_worker(worker, priority=5)
+
+    def _on_live_sync_finished(self, revision: int, result: tuple[float, float]) -> None:
+        if not self._finish_live_sync(revision):
+            return
+        export_ms, ack_ms = result
+        self.profiler.record_phase("live_map_export", export_ms)
+        self.profiler.record_phase("live_map_ack", ack_ms)
+        if revision == self._live_revision:
+            self._scene_edited_since_live_sync = False
+            self.set_action_status("Synced")
+
+    def _on_live_sync_failed(self, revision: int, error: str) -> None:
+        if self._finish_live_sync(revision):
+            self._report_live_sync_failure(error)
+
+    def _finish_live_sync(self, revision: int) -> bool:
+        if self._live_sync_token is None or revision != self._live_sync_token.generation:
+            return False
+        self._live_sync_token = None
+        self._refresh_live_sync_action()
+        if revision != self._live_revision:
+            self._schedule_live_sync()
+        return True
+
+    def _report_live_sync_failure(self, error: str) -> None:
+        self.append_log(f"[LiveLink] Sync failed: {error}")
+        self.set_action_status("Sync failed. Use Sync Now to retry.")
+
+    def _set_live_while_editing(self, keep_running: bool) -> None:
+        if self.pie_host.live_client is not None and self.center_stack.currentWidget() is self.viewport:
+            self.pie_host.set_live_pause(not keep_running)
 
     def toggle_scene_game_view(self) -> str:
         """Toggle Scene View <-> Game View (F4), syncing edits via Live Link and pausing/resuming simulation."""
         if self.center_stack.currentWidget() is self.pie_host:
             self.center_stack.setCurrentWidget(self.viewport)
-            self.pie_host.set_live_pause(True)
+            keep_running = self.act_live_unpaused.isChecked()
+            if not keep_running:
+                self.pie_host.set_live_pause(True)
             self.viewport.setFocus()
-            self.set_action_status("Scene View (F4) — simulation paused")
+            self.set_action_status("Editing" if keep_running else "Game paused")
+            return "scene"
+        if self.pie_host.uses_external_game_window or not (
+            self.pie_host.is_running or self.pie_host.live_client is not None
+        ):
             return "scene"
         self.center_stack.setCurrentWidget(self.pie_host)
-        if self.pie_host.live_client is not None and self.world is not None and self._scene_edited_since_live_sync:
-            try:
-                if self._live_hotload_tmpdir is None:
-                    self._live_hotload_tmpdir = tempfile.TemporaryDirectory(prefix="eod-live-sync-")
-                hot_path = Path(self._live_hotload_tmpdir.name) / "live_sync.eodmap"
-                sp = spawn_data(self.world)
-                has_spawns = bool(sp["grid_starts"] or sp["battle_respawns"])
-                res = export_eodmap(
-                    snapshot_for_export(self.world),
-                    self.project_name,
-                    hot_path,
-                    replace_retail_spawns=has_spawns,
-                )
-                self.pie_host.live_hotload_map(hot_path, sha=res["sha256"])
-                self._scene_edited_since_live_sync = False
-            except Exception as exc:
-                self.append_log(f"[LiveLink] Scene sync on F4 skipped: {exc}")
-        self.pie_host.set_live_pause(False)
+        if self._scene_edited_since_live_sync:
+            self.request_live_sync()
+        if not self.act_live_unpaused.isChecked():
+            self.pie_host.set_live_pause(False)
         self.pie_host.focus_embedded_game()
-        self.set_action_status("Game View (F4) — simulation resumed")
         return "game"
+
+    def _select_center_view(self, page: QWidget) -> None:
+        if self.center_stack.currentWidget() is not page:
+            self.toggle_scene_game_view()
+
+    def _on_center_view_changed(self, _index: int) -> None:
+        driving = self.center_stack.currentWidget() is self.pie_host
+        self.btn_control.setText("Edit" if driving else "Drive")
+        can_drive = self.pie_host.is_running or self.pie_host.live_client is not None
+        self.btn_control.setVisible(can_drive and not self.pie_host.uses_external_game_window)
 
     def open_project_dialog(self, *, as_template: bool = False) -> None:
         if not self._confirm_discard_changes("open another project"):
@@ -2213,10 +2376,13 @@ class EodWorldEditorWindow(QMainWindow):
         if self._active_token is not None:
             self.set_action_status("A background job is running. Package the mod when it finishes.")
             return
-        dialog = PackageModDialog(self.project_name, self)
-        if not dialog.exec():
-            return
-        package_id, name, version = dialog.values()
+        dialog = create_package_mod_dialog(self.project_name, self, game_dir=self.world.game_dir)
+        try:
+            if not dialog.exec():
+                return
+            package_id, name, version = package_mod_values(dialog)
+        finally:
+            dialog.deleteLater()
         folder = self.project_path.parent if self.project_path else Path.home()
         filename, _ = QFileDialog.getSaveFileName(
             self, "Save .eodmod Package", str(folder / f"{package_id}-{version}.eodmod"), "EOD Mod (*.eodmod)"
@@ -2419,6 +2585,7 @@ class EodWorldEditorWindow(QMainWindow):
         self._active_token = token
         self._pending_pie_mod_dir = mod_dir
         self._pending_pie_mode = mode
+        self._pending_pie_revision = self._live_revision
         self._pending_pie_profile = profile
         self._show_progress(10, "Preparing playtest…")
 
@@ -2437,7 +2604,8 @@ class EodWorldEditorWindow(QMainWindow):
                 try:
                     root = Path(overlay.name)
                     result = export_eodmap(world, title, root / "test.eodmap", preview_start=pose, **kwargs)
-                    return dict(result, pie_overlay=overlay, pie_layer=root, bake_mode="eodmap")
+                    return dict(result, pie_overlay=overlay, pie_layer=root, bake_mode="eodmap",
+                                pie_preview_start=pose)
                 except BaseException:
                     overlay.cleanup()
                     raise
@@ -2489,18 +2657,32 @@ class EodWorldEditorWindow(QMainWindow):
         if report.get("pie_profile"):
             spec["label"] += f" · Profile {report['pie_profile']}"
         self.append_log(f"[PIE] Opening {report.get('eodmap') or spec['direct_start']}", verbose=True)
-        self.center_stack.setCurrentWidget(self.pie_host)
+        self._cancel_live_sync()
+        self._scene_edited_since_live_sync = self._live_revision != self._pending_pie_revision
+        self._live_revision += 1
         self.act_pie_stop.setEnabled(True)
         self.profiler.begin_phase("pie_launch")
         ok = self.pie_host.start_pie(spec)
         self._cleanup_profile_pie_overlay()
         if ok:
+            self._live_session_world = self.world
+            self._live_preview_start = report.get("pie_preview_start")
+            if self.pie_host.uses_external_game_window or self.pie_host.has_embedded_frame_stream:
+                self._center_layout.insertWidget(1, self.pie_host.bar)
+                self.pie_host.bar.show()
+            if self.pie_host.uses_external_game_window:
+                self.center_stack.setCurrentWidget(self.viewport)
+            else:
+                self.center_stack.setCurrentWidget(self.pie_host)
+                self.pie_host.focus_embedded_game()
+            self.explorer.resume_thumbnails()
             self._profile_pie_overlay = report.get("pie_overlay")
             self._last_pie_mode = mode
             self._last_pie_profile = self._pending_pie_profile
             self._last_pie_vehicle = vehicle
         elif report.get("pie_overlay"):
             report["pie_overlay"].cleanup()
+        self._refresh_live_sync_action()
         pie_ms = self.profiler.end_phase("pie_launch", detail=mode)
         self.append_log(f"[PIE] Process spawn handed off in {pie_ms:.1f} ms", verbose=True)
         if not ok:
@@ -2528,9 +2710,23 @@ class EodWorldEditorWindow(QMainWindow):
             self._profile_pie_overlay.cleanup()
             self._profile_pie_overlay = None
 
+    def _show_external_playtest(self) -> None:
+        self._center_layout.insertWidget(1, self.pie_host.bar)
+        self.pie_host.bar.show()
+        self.center_stack.setCurrentWidget(self.viewport)
+        self._refresh_live_sync_action()
+        if self.pie_host.ready_for_live_sync and not self.act_live_unpaused.isChecked():
+            self.pie_host.set_live_pause(True)
+
     def _on_pie_stopped(self) -> None:
+        self._cancel_live_sync()
+        self._live_revision += 1
+        self._live_session_world = None
+        self._live_preview_start = None
+        self._refresh_live_sync_action()
         self._cleanup_profile_pie_overlay()
         self.act_pie_stop.setEnabled(False)
+        self.pie_host.restore_controls()
         self.center_stack.setCurrentWidget(self.viewport)
         self.activateWindow()
         self.viewport.setFocus()
@@ -2557,7 +2753,9 @@ class EodWorldEditorWindow(QMainWindow):
         self.select_tool("rotate")
 
     def select_tool(self, tool: str) -> None:
-        if tool in ("place", "scatter") and not self.viewport.ghost_model_key:
+        if tool in ("place", "scatter") and not self.viewport.ghost_model_key and not (
+            tool == "scatter" and self.active_track_edit_mode == "Foliage"
+        ):
             cur = self.explorer.current_model_key()
             if cur:
                 self.viewport.set_ghost_model(cur)
@@ -2902,10 +3100,12 @@ class EodWorldEditorWindow(QMainWindow):
     def _switch_road_line(self, line_name: str) -> None:
         if self.world is None or line_name not in self.world.all_road_graphs:
             return
-        if self.world.road_graph.line_name != line_name:
-            self._nonundo_dirty = self._autosave_dirty = True
+        route_changed = self.world.road_graph.line_name != line_name
         self.world.road_graph = self.world.all_road_graphs[line_name]
         self.world.custom_race.ilin_line = line_name
+        if route_changed:
+            self._nonundo_dirty = self._autosave_dirty = True
+            self._mark_live_scene_edited()
         self.viewport.selected_road_node_id = None
         self.viewport.road_chain_last_node = None
         self.viewport._roads_dirty = True
@@ -2917,6 +3117,7 @@ class EodWorldEditorWindow(QMainWindow):
                 self.explorer.road_line_combo.setCurrentIndex(idx)
                 self.explorer.road_line_combo.blockSignals(False)
         self.explorer.refresh_counts()
+        self.properties.refresh_navigation_checks(self.world)
         self.set_action_status(f"Switched active ILIN line to {line_name} ({len(self.world.road_graph.nodes)} nodes)")
 
     # -----------------------------------------------------------------------
@@ -2927,21 +3128,41 @@ class EodWorldEditorWindow(QMainWindow):
         self.viewport.set_ghost_model(model_key)
 
     def _activate_ghost_place_for(self, model_key: str) -> None:
+        self._focus_scene_for_asset_edit()
         self.ensure_model_materialized(model_key)
         self.viewport.set_ghost_model(model_key)
         self.select_tool("place")
 
     def _activate_scatter_for(self, model_key: str) -> None:
+        self._focus_scene_for_asset_edit()
+        self.viewport.set_foliage_palette(())
         self.ensure_model_materialized(model_key)
         self.viewport.set_ghost_model(model_key)
         self.select_tool("scatter")
+
+    def _activate_foliage_palette(self, model_keys: list[str]) -> None:
+        if self.world is None:
+            return
+        if self.active_track_edit_mode != "Foliage":
+            self.set_track_edit_mode("Foliage")
+        self._focus_scene_for_asset_edit()
+        loaded = [key for key in model_keys if self.ensure_model_materialized(key) is not None]
+        self.viewport.set_foliage_palette(loaded)
+        self.viewport.set_ghost_model(loaded[0] if loaded else None)
+        if loaded:
+            self.select_tool("scatter")
 
     def _replace_selected_with_key(self, model_key: str) -> None:
         if self.viewport.selected_obj is None:
             self.set_action_status("Select an object in the 3D viewport first to swap it")
             return
+        self._focus_scene_for_asset_edit()
         self.ensure_model_materialized(model_key)
         self.replace_object_model(self.viewport.selected_obj, model_key)
+
+    def _focus_scene_for_asset_edit(self) -> None:
+        self._select_center_view(self.viewport)
+        self.viewport.setFocus()
 
     def _on_scene_obj_visibility_toggled(self, obj_id: str, visible: bool) -> None:
         if self.world is None:
@@ -2966,10 +3187,11 @@ class EodWorldEditorWindow(QMainWindow):
             return
         obj = self.world.object_by_id(obj_id)
         if obj is not None:
-            self._nonundo_dirty = self._autosave_dirty = self._scene_edited_since_live_sync = True
+            obj.name = new_name
+            self._nonundo_dirty = self._autosave_dirty = True
             self._update_window_chrome()
             if self.viewport.selected_obj is obj:
-                self.properties.show_object(obj, self.world)
+                self._on_viewport_obj_selected(obj)
             self.set_action_status(f"Renamed to '{new_name}'")
 
     def _on_scene_hierarchy_context_action(self, obj_id: str, action: str) -> None:
@@ -3219,6 +3441,8 @@ class EodWorldEditorWindow(QMainWindow):
         z: float,
         rot: tuple[float, float, float] = (0.0, 0.0, 0.0),
         scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
+        *,
+        show_layer: bool = True,
     ) -> WorldObject | None:
         if self.world is None:
             return None
@@ -3229,7 +3453,7 @@ class EodWorldEditorWindow(QMainWindow):
         y_adj = y - float(wm.bbox_min[1]) * scale[1]
         cat = wm.category if wm.category != "prop-catalog" else "dyno"
         layer = self.explorer.layer_checks.get(cat)
-        if layer is not None and not layer.isChecked():
+        if show_layer and layer is not None and not layer.isChecked():
             layer.setChecked(True)
         return WorldObject(
             obj_id=obj_id,
@@ -3252,6 +3476,7 @@ class EodWorldEditorWindow(QMainWindow):
     def _place_model_in_front_of_camera(self, model_key: str) -> None:
         if self.world is None:
             return
+        self._focus_scene_for_asset_edit()
         fwd, _, _ = self.viewport.camera_vectors()
         p = self.viewport.cam_pos + fwd * 28.0
         gy = self.world.collision.ground_height(float(p[0]), float(p[2]))
@@ -3301,6 +3526,82 @@ class EodWorldEditorWindow(QMainWindow):
             self.undo_stack.push(ScatterPlaceCommand(self.world, objs, self._refresh_after_edit))
             self.set_action_status(f"Scattered {len(objs)} instances of {objs[0].name}")
         return objs
+
+    def _on_foliage_erased(self, candidates: list[WorldObject]) -> None:
+        if self.world is None:
+            return
+        objects = [obj for obj in candidates if is_erasable_foliage(self.world, obj)]
+        if not objects:
+            return
+        removed = {obj.obj_id for obj in objects}
+        self.viewport.select_objects([obj for obj in self.viewport.selected_objects if obj.obj_id not in removed])
+        self.undo_stack.push(MultiDeleteObjectsCommand(
+            self.world, objects, on_change=self._refresh_after_edit, label="Erase Foliage",
+        ))
+        self.set_action_status(f"Erased {len(objects)} plants")
+
+    def open_spline_placement(self) -> None:
+        if self.world is None:
+            return
+        asset_key = self.explorer.current_model_key()
+        selected = self.viewport.selected_obj
+        creation_key = asset_key or (selected.model_key if selected else None)
+        components = spline_placements(self.world)
+        options = []
+        component_ids = [None]
+        current_index = 0
+        for component in components.values():
+            model = self.world.models.get(component.model_key)
+            name = model.name if model is not None else component.model_key
+            label = f"{name} · {component.line_name} · {len(component.instance_ids)}"
+            options.append(SplinePlacementOption(label, component.spacing_m, component.offset_m,
+                                                 component.specified_count))
+            component_ids.append(component.component_id)
+            if selected and selected.obj_id in component.instance_ids:
+                current_index = len(component_ids) - 1
+
+        dialog = create_spline_placement_dialog(self, options, current_index, bool(creation_key))
+        try:
+            result = dialog.exec()
+            index, spacing, offset, count = spline_placement_values(dialog)
+            component_id = component_ids[index]
+        finally:
+            dialog.deleteLater()
+        if result == REMOVE_SPLINE_PLACEMENT and component_id is not None:
+            self.undo_stack.push(remove_spline_placement_command(self.world, component_id, self._refresh_after_edit))
+            self.set_action_status("Spline placement removed")
+        elif result == QDialog.DialogCode.Accepted:
+            component = components.get(component_id)
+            model_key = component.model_key if component else creation_key
+            if model_key:
+                self.place_assets_along_route(model_key, spacing, offset, specified_count=count,
+                                              component_id=component_id)
+
+    def _build_spline_instance(self, model_key, position, heading, *, show_layer=True):
+        return self._build_placed_object(model_key, *position, rot=(heading, 0.0, 0.0), show_layer=show_layer)
+
+    def place_assets_along_route(self, model_key: str, spacing_m: float, offset_m: float = 0.0,
+                                 *, specified_count: int | None = None,
+                                 component_id: str | None = None) -> list[WorldObject]:
+        if self.world is None:
+            return []
+
+        try:
+            command = make_spline_placement_command(
+                self.world, self._refresh_after_edit, self._build_spline_instance, model_key=model_key,
+                spacing_m=spacing_m, offset_m=offset_m, specified_count=specified_count, component_id=component_id,
+                start_node_id=self.viewport.selected_road_node_id,
+            )
+        except (ValueError, RuntimeError) as exc:
+            self.set_action_status(str(exc))
+            return []
+        self._focus_scene_for_asset_edit()
+        self.viewport.ensure_gl_textures()
+        self.undo_stack.push(command)
+        if command.objects:
+            self.viewport.select_object(command.objects[-1])
+        self.set_action_status(f"{len(command.objects)} objects along route")
+        return command.objects
 
     def make_collision_for_object(self, obj: WorldObject) -> None:
         if self.world is None:
@@ -3947,19 +4248,20 @@ class EodWorldEditorWindow(QMainWindow):
     # Road Tool / ILIN Node Operations (Undoable)
     # -----------------------------------------------------------------------
     def _on_viewport_road_moved(self, node: RoadNode, old_pos, new_pos) -> None:
-        if self.world is None:
+        if self.world is None or old_pos == new_pos:
             return
-        self.undo_stack.push(MoveRoadNodeCommand(self.world.road_graph, node, old_pos, new_pos, self._refresh_after_edit))
-        self.set_action_status(f"Moved Road node {node.node_id} to ({new_pos[0]:.1f}, {new_pos[1]:.1f}, {new_pos[2]:.1f})")
+
+        def build_instance(key, position, heading):
+            return self._build_spline_instance(key, position, heading, show_layer=False)
+
+        command = make_move_road_node_command(
+            self.world, node, old_pos, new_pos, self._refresh_after_edit, build_instance,
+        )
+        self.undo_stack.push(command)
+        self.set_action_status(f"Moved waypoint {node.node_id}")
 
     def _on_prop_road_pos(self, node: RoadNode, new_pos) -> None:
-        if self.world is None:
-            return
-        old_pos = (node.x, node.y, node.z)
-        if old_pos == new_pos:
-            return
-        self.undo_stack.push(MoveRoadNodeCommand(self.world.road_graph, node, old_pos, new_pos, self._refresh_after_edit))
-        self.set_action_status(f"Moved Road node {node.node_id}")
+        self._on_viewport_road_moved(node, (node.x, node.y, node.z), new_pos)
 
     def _on_road_action(self, action: str, data: dict[str, Any]) -> None:
         if self.world is None:
@@ -4206,8 +4508,7 @@ class EodWorldEditorWindow(QMainWindow):
         self.set_action_status(f"Camera fly speed set to {spd:.0f} m/s")
 
     def _filter_explorer_category(self, cat: str) -> None:
-        self._request_side_panel("explorer", True)
-        self.explorer.tabs.setCurrentIndex(1)
+        self._show_asset_library()
         idx = self.explorer.model_filter.findData(cat)
         if idx >= 0:
             self.explorer.model_filter.setCurrentIndex(idx)

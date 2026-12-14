@@ -2,6 +2,7 @@
 #include "battle_driver.h"
 #include "battle_layout.h"
 #include "core/cpu.h"
+#include "vfs/custom_map.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -47,7 +48,48 @@ static void reset() {
     g_ee.r[29].ud[0]=0x100000;g_ee.r[16].ud[0]=123;
 }
 static void tick(float time){putf(0x3CDACC,time);g_ee.r[4].ud[0]=bot;f_001A2D20();}
-int main(){
+static int test_live_navigation() {
+    reset();
+    putf(human+0x64,1);
+    putf(human+0x84,1);
+    PieLiveControlUpdate drive{};
+    drive.has_ai_autodrive = true;
+    drive.ai_autodrive = true;
+    battle_driver_set_live_control(drive);
+    auto &vfs = eod::vfs::global_vfs();
+    const auto mount_route = [&vfs](float x) {
+        auto map = std::make_shared<eod::vfs::CustomMap>();
+        map->navigation_route = {{x, 0, 0}, {x, 0, 30}, {2 * x, 0, 20}};
+        return vfs.mount(eod::vfs::Layer::EphemeralPie, ".", "live-route", map);
+    };
+    require(mount_route(5), "mount the positive-X navigation route");
+    pie_update_player(human);
+    require(getf(human+0x1B6C)>0.1f, "editor route supplies player steering while AI Driver is enabled");
+    require(mount_route(-5), "mount a revised navigation route");
+    pie_update_player(human);
+    require(getf(human+0x1B6C)<-0.1f, "next simulation update follows new route without a restart");
+
+    auto short_route = std::make_shared<eod::vfs::CustomMap>();
+    short_route->navigation_route = {{0, 0, 0}, {0, 0, 2}, {2, 0, 0}};
+    require(vfs.mount(eod::vfs::Layer::EphemeralPie, ".", "short-live-route", short_route),
+            "mount a navigation loop shorter than the look-ahead distance");
+    putf(human + 0x90, 0);
+    putf(human + 0x10C, 4.5f);
+    pie_update_player(human);
+    require(getf(human + 0x1B6C) > 0.5f, "look-ahead wraps into the next lap of a short route");
+
+    vfs.unmount(eod::vfs::Layer::EphemeralPie);
+    pie_update_player(human);
+    require(getf(human+0x1B6C)==0, "unmounting restores the existing no-route behavior");
+    std::puts("PASS: AI Driver hot-swaps the player's authored steering route");
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--navigation-route") == 0) {
+        return test_live_navigation();
+    }
+
     reset();tick(1);require(getf(bot+0x1B70)>0.5f,"bot accelerates toward opponent");
     require((int)MEM_LW(bot+0x1B90)==-10,"forward drive uses native automatic gearing");
     require(getf(bot+0x1B78)==1 && getf(bot+0x1B7C)==0,"drive coupling stays engaged with rear brake released");

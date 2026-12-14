@@ -40,59 +40,179 @@ from car_studio_handling import CarHandlingSheet
 from car_studio_showroom import CarShowroomPanel
 from nascar_import_panel import NascarImportPanel
 from game_caps import MAX_AI, MAX_CARS, clamp_ai
+from native_preview import SplinePlacementOption, create_native_spline_placement_dialog, create_package_dialog
 from pie_host import ARCADE_MODES
 from theme import TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, enable_windows_dark_titlebar, svg_icon
 from thumbnails import THUMB_H, THUMB_W, ThumbnailCache
 from world_loader import CustomRaceConfig, TrackWorld
-from mod_package import ID_RE, semver_key
+from mod_package import ID_RE, disc_root, semver_key
+
+
+REMOVE_SPLINE_PLACEMENT = 2
+
+
+def create_spline_placement_dialog(parent: QWidget, options: list[SplinePlacementOption],
+                                   active_index: int, can_place: bool) -> QDialog:
+    dialog = create_native_spline_placement_dialog(parent, options, active_index, can_place)
+    if dialog is not None:
+        return dialog
+
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Spline Placement")
+    form = QFormLayout(dialog)
+    placement = QComboBox(dialog)
+    placement.setObjectName("splinePlacement")
+    placement.addItem("New Placement")
+    for option in options:
+        placement.addItem(option.label)
+    placement.setCurrentIndex(active_index)
+    distribution = QComboBox(dialog)
+    distribution.setObjectName("splineDistribution")
+    distribution.addItems(["Fixed distance", "Specified amount"])
+    spacing = QDoubleSpinBox(dialog)
+    spacing.setObjectName("splineSpacing")
+    spacing.setRange(0.25, 1000)
+    spacing.setSuffix(" m")
+    count = QSpinBox(dialog)
+    count.setObjectName("splineCount")
+    count.setRange(1, 512)
+    offset = QDoubleSpinBox(dialog)
+    offset.setObjectName("splineOffset")
+    offset.setRange(-100, 100)
+    offset.setSuffix(" m")
+    offset.setToolTip("Positive values offset to the right.")
+    form.addRow("Placement", placement)
+    form.addRow("Distribution", distribution)
+    form.addRow("Spacing", spacing)
+    form.addRow("Object count", count)
+    form.addRow("Side offset", offset)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    apply = buttons.button(QDialogButtonBox.StandardButton.Ok)
+    remove = buttons.addButton("Remove", QDialogButtonBox.ButtonRole.DestructiveRole)
+    remove.setObjectName("splineRemove")
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    remove.clicked.connect(lambda: dialog.done(REMOVE_SPLINE_PLACEMENT))
+    form.addRow(buttons)
+
+    def refresh_placement(index: int) -> None:
+        option = options[index - 1] if index > 0 else None
+        specified_count = option.specified_count if option else None
+        distribution.setCurrentIndex(int(specified_count is not None))
+        spacing.setValue(option.spacing_m if option else 10)
+        offset.setValue(option.offset_m if option else 0)
+        count.setValue(specified_count if specified_count is not None else 20)
+        apply.setText("Update" if option else "Place")
+        apply.setEnabled(bool(option or can_place))
+        remove.setVisible(option is not None)
+        spacing.setEnabled(specified_count is None)
+        count.setEnabled(specified_count is not None)
+
+    placement.currentIndexChanged.connect(refresh_placement)
+    distribution.currentIndexChanged.connect(lambda index: spacing.setEnabled(index == 0))
+    distribution.currentIndexChanged.connect(lambda index: count.setEnabled(index == 1))
+    refresh_placement(active_index)
+    return dialog
+
+
+def spline_placement_values(dialog: QDialog) -> tuple[int, float, float, int | None]:
+    index = dialog.findChild(QComboBox, "splinePlacement").currentIndex()
+    spacing = dialog.findChild(QDoubleSpinBox, "splineSpacing").value()
+    offset = dialog.findChild(QDoubleSpinBox, "splineOffset").value()
+    counted = dialog.findChild(QComboBox, "splineDistribution").currentIndex() == 1
+    count = dialog.findChild(QSpinBox, "splineCount").value() if counted else None
+    return index, spacing, offset, count
+
+
+def create_package_mod_dialog(name: str, parent: QWidget, *, game_dir: Path | None = None) -> QDialog:
+    dialog = create_package_dialog(parent, name, game_dir)
+    return dialog if dialog is not None else PackageModDialog(name, parent, game_dir=game_dir)
+
+
+def package_mod_values(dialog: QDialog) -> tuple[str, str, str]:
+    package_id = dialog.findChild(QLineEdit, "packageId").text().strip()
+    name = dialog.findChild(QLineEdit, "packageName").text().strip()
+    version = dialog.findChild(QLineEdit, "packageVersion").text().strip()
+    return package_id, name, version
 
 
 class PackageModDialog(QDialog):
-    """Collect the metadata supported by the EOD package format."""
+    """Package dialog fallback for editor installations with an older native library."""
 
-    def __init__(self, name: str, parent: QWidget | None = None) -> None:
+    def __init__(self, name: str, parent: QWidget | None = None, *, game_dir: Path | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Package Mod as .eodmod")
+        self._game_dir = game_dir
         package_id = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:64] or "world-mod"
         self.id_edit = QLineEdit(package_id)
         self.name_edit = QLineEdit(name)
         self.version_edit = QLineEdit("1.0.0")
-        self.error = QLabel()
-        self.error.setWordWrap(True)
-        form = QFormLayout()
-        form.addRow("Mod ID", self.id_edit)
-        form.addRow("Display name", self.name_edit)
-        form.addRow("Version", self.version_edit)
+        self.id_edit.setObjectName("packageId")
+        self.name_edit.setObjectName("packageName")
+        self.version_edit.setObjectName("packageVersion")
+        self.filename = QLabel()
+        self.filename.setObjectName("packageFilename")
+        self.filename.setTextFormat(Qt.TextFormat.PlainText)
+        self.filename.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.filename.setWordWrap(True)
+        self.checks = QLabel()
+        self.checks.setObjectName("packageErrors")
+        self.checks.setTextFormat(Qt.TextFormat.PlainText)
+        self.checks.setWordWrap(True)
+        self.form = QFormLayout()
+        self.form.addRow("Mod ID", self.id_edit)
+        self.form.addRow("Display name", self.name_edit)
+        self.form.addRow("Version", self.version_edit)
+        self.form.addRow("Suggested filename", self.filename)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Build .eodmod Package")
+        self.build_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.build_button.setObjectName("packageBuild")
+        self.build_button.setText("Build .eodmod Package")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        scope = QLabel("Includes changed retail archive members and indexed HOSTTEX textures.")
-        scope.setWordWrap(True)
-        layout.addWidget(scope)
-        layout.addLayout(form)
-        layout.addWidget(self.error)
+        layout.addLayout(self.form)
+        layout.addWidget(self.checks)
         layout.addWidget(buttons)
+        for field in (self.id_edit, self.name_edit, self.version_edit):
+            field.textChanged.connect(self._refresh_checks)
+        self._refresh_checks()
 
     def values(self) -> tuple[str, str, str]:
-        return self.id_edit.text().strip(), self.name_edit.text().strip(), self.version_edit.text().strip()
+        return package_mod_values(self)
 
-    def accept(self) -> None:
+    def _refresh_checks(self) -> bool:
         package_id, name, version = self.values()
-        if not ID_RE.fullmatch(package_id):
-            self.error.setText("Use 1 to 64 lowercase letters, numbers, dots, underscores, or hyphens for the ID. Start with a letter or number.")
-            return
+        errors = []
+        valid_id = bool(ID_RE.fullmatch(package_id))
+        if not valid_id:
+            errors.append("Use 1 to 64 lowercase letters, numbers, dots, underscores, or hyphens for the ID. Start with a letter or number.")
         if not name:
-            self.error.setText("Enter a display name.")
-            return
+            errors.append("Enter a display name.")
         try:
             semver_key(version)
-        except ValueError as exc:
-            self.error.setText(str(exc))
-            return
-        super().accept()
+        except ValueError:
+            valid_version = False
+            errors.append("Enter a semantic version, such as 1.0.0.")
+        else:
+            valid_version = True
+        if self._game_dir is not None:
+            try:
+                disc_root(self._game_dir)
+            except (OSError, RuntimeError, ValueError):
+                errors.append("Game data is missing. Select the extracted game folder in the editor and try again.")
+
+        self.form.setRowVisible(self.filename, valid_id and valid_version)
+        self.filename.setText(f"{package_id}-{version}.eodmod" if valid_id and valid_version else "")
+        self.build_button.setEnabled(not errors)
+        self.checks.setText("\n".join(errors))
+        self.checks.setVisible(bool(errors))
+        return not errors
+
+    def accept(self) -> None:
+        if self._refresh_checks():
+            super().accept()
 
 
 class ReplaceModelDialog(QDialog):

@@ -23,6 +23,7 @@
 #include <xxhash.h>
 
 #include "../../core/config.h"
+#include "../../core/editor_frame_stream.h"
 #include "../../core/log.h"
 #include "../../platform/platform.h"
 #include "../../platform/screenshot_size.h"
@@ -3546,9 +3547,72 @@ void hud_trace_present(bool fresh_scanout) {
     hud_trace::on_present_pixels(kind, fresh_scanout, px.data(), c.w, c.h);
 }
 
+// Reuse one output image and one asynchronous GPU readback. An outstanding
+// transfer is never waited on here, nor overwritten by the next frame.
+void stream_editor_frame(bool fresh_scanout) {
+    static ID3D11Texture2D *target, *staging;
+    static uint64_t pending_serial, next_capture;
+    static bool pending_fresh;
+    constexpr int width = editor_frame_stream::kWidth;
+    constexpr int height = editor_frame_stream::kHeight;
+    constexpr uint64_t interval = 1'000'000 / 60;
+
+    auto &startup = editor_test_startup::state();
+    if (pending_serial) {
+        g_dev->retire(0);
+        if (pending_serial <= g_dev->completed) {
+            if (editor_frame_stream::publish(static_cast<const uint32_t *>(staging->host.map), width, height)) {
+                if (startup.hardware_presented())
+                    std::fprintf(stderr, "[editor-test] first native race frame delivered to editor\n");
+                presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
+                if (pending_fresh)
+                    presentation::fresh_game_presents.fetch_add(1, std::memory_order_relaxed);
+                present_stats_note(pending_fresh);
+                g_stats.presents++;
+            }
+            pending_serial = 0;
+        }
+    }
+    if (fresh_scanout && g_have_last) startup.hardware_composed();
+    const uint64_t now = platform_time_us();
+    if (!pending_serial && now >= next_capture && startup.frame_stream_ready() && g_have_last) {
+        if (!target) {
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = width;
+            desc.Height = height;
+            desc.MipLevels = 1;
+            desc.ArraySize = 1;
+            desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+            g_dev->CreateTexture2D(&desc, nullptr, &target);
+            desc.BindFlags = 0;
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            g_dev->CreateTexture2D(&desc, nullptr, &staging);
+        }
+        int x, y, w, h;
+        platform_display_rect(width, height, &x, &y, &w, &h);
+        const float black[4] = {0, 0, 0, 1};
+        g_ctx->ClearRenderTargetView(target, black);
+        compose(target, width, height, x, y, w, h, g_config.smooth_display);
+        draw_overlay(target, width, height);
+        g_ctx->CopyResource(staging, target);
+        g_ctx->host_read_barrier();
+        pending_serial = g_dev->serial;
+        pending_fresh = fresh_scanout;
+        next_capture = now + interval;
+    }
+    g_dev->submit(false, false);
+}
+
 void show(bool vsync, bool fresh_scanout) {
     EOD_ZONE("gs.show");
     g_dev->gpu_report();
+    if (editor_frame_stream::enabled()) {
+        stream_editor_frame(fresh_scanout);
+        return;
+    }
     if (g_dev->surface) {
         int want_scale = g_scale;
         if (g_config.render_scale == 0) {

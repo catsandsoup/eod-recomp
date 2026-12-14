@@ -44,6 +44,10 @@ extern char **environ;
 #include "../../gs/gs_hw.h"
 
 #include "../../core/memory.h"
+#ifndef EOD_DISPLAY_BACKEND_TEST
+#include "../../core/editor_frame_stream.h"
+#include "../../core/editor_input.h"
+#endif
 #include "../keyboard_input.h"
 #include "../pad_script.h"
 #include "../platform.h"
@@ -72,6 +76,7 @@ namespace {
 PlatformConfig g_cfg;
 bool g_headless;
 bool g_editor_window_hidden = false;
+bool g_embedded_playtest = false;
 bool g_vulkan_window;
 SDL_Window *g_window;
 std::thread::id g_main_thread;  // the thread that ran platform_init (the EE runs on it)
@@ -104,6 +109,12 @@ uint64_t g_key_event_ns;
 unsigned g_key_timing_lines;
 bool g_key_timing_pending;
 bool input_timing() { static const bool enabled = getenv("EOD_INPUT_TIMING") != nullptr; return enabled; }
+bool input_focused() {
+#ifndef EOD_DISPLAY_BACKEND_TEST
+    if (g_embedded_playtest && g_vulkan_window && gs::hw::g_on) return editor_input::driving();
+#endif
+    return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS);
+}
 void time_key_event(const SDL_KeyboardEvent &event) {
     if (!input_timing() || event.repeat) return;
     g_key_event_ns = event.timestamp;
@@ -236,11 +247,18 @@ keyboard_input::Context keyboard_context() {
 void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
     out->connected = true;
     if (g_headless) return;
-    const bool *physical = SDL_GetKeyboardState(nullptr);
     keyboard_input::Keys keys{};
-    for (const auto &m : g_keyboard_scancodes) keys[m.first] = physical[m.second];
+    bool embedded_input = false;
+#ifndef EOD_DISPLAY_BACKEND_TEST
+    if (g_embedded_playtest && g_vulkan_window && gs::hw::g_on)
+        embedded_input = editor_input::read_keys(keys);
+#endif
+    if (!embedded_input) {
+        const bool *physical = SDL_GetKeyboardState(nullptr);
+        for (const auto &m : g_keyboard_scancodes) keys[m.first] = physical[m.second];
+    }
     *out = g_keyboard.read(keys, ctx, g_config.keyboard_layout == "racing", g_key_map,
-        g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS));
+                           input_focused());
     if (g_key_timing_pending && g_key_timing_lines < 256) {
         uint64_t now = SDL_GetTicksNS();
         fprintf(stderr, "[input-timing] keyboard_sample buttons=%04x event_age_us=%llu\n", out->buttons,
@@ -289,6 +307,16 @@ bool platform_init(const PlatformConfig &cfg) {
     // Use SDL's borderless desktop fullscreen. AppKit fullscreen Spaces put
     // the entire game below the camera housing, shrinking the drawable.
     SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+#if defined(EOD_VULKAN) && !defined(EOD_DISPLAY_BACKEND_TEST)
+    g_embedded_playtest = !g_headless && g_config.renderer == "vulkan" && editor_frame_stream::enabled();
+    if (const char *stream_path = std::getenv("EOD_EDITOR_FRAME_STREAM");
+        stream_path && *stream_path && g_config.renderer != "vulkan")
+        std::fputs("[editor] frame stream unavailable: gameplay renderer is not Vulkan\n", stderr);
+    if (g_embedded_playtest) {
+        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    }
+#endif
 #endif
     SDL_InitFlags flags = SDL_INIT_GAMEPAD | SDL_INIT_EVENTS;
     if (!g_headless) flags |= SDL_INIT_VIDEO;
@@ -301,12 +329,12 @@ bool platform_init(const PlatformConfig &cfg) {
 
     if (!g_headless) {
         SDL_WindowFlags wf = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-        g_editor_window_hidden = editor_test_startup::state().hide_window(g_headless);
+        g_editor_window_hidden = g_embedded_playtest || editor_test_startup::state().hide_window(g_headless);
         if (g_editor_window_hidden) wf |= SDL_WINDOW_HIDDEN;
 #ifdef EOD_VULKAN
         if (g_config.renderer == "vulkan") { wf |= SDL_WINDOW_VULKAN; g_vulkan_window=true; }
 #endif
-        if (cfg.fullscreen) wf |= SDL_WINDOW_FULLSCREEN;
+        if (cfg.fullscreen && !g_embedded_playtest) wf |= SDL_WINDOW_FULLSCREEN;
         g_window = SDL_CreateWindow(cfg.title, cfg.width, cfg.height, wf);
         if (!g_window) {
             fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
@@ -405,7 +433,8 @@ void platform_fatal_message(const char *msg) {
 bool platform_pump() {
     // Window operations stay on the main/EE thread. The GS worker only publishes
     // the readiness acknowledgement after a real race image has been presented.
-    if (g_window && g_editor_window_hidden && editor_test_startup::state().ready()) {
+    if (g_window && g_editor_window_hidden && !(g_embedded_playtest && g_vulkan_window) &&
+        (editor_test_startup::state().ready() || !editor_test_startup::state().enabled())) {
         if (SDL_ShowWindow(g_window)) {
             SDL_RaiseWindow(g_window);
             g_editor_window_hidden = false;
@@ -562,6 +591,10 @@ void platform_present(const uint32_t *pixels, int width, int height, int stride)
     // Hardware initialization can fail after SDL created its Vulkan window.
     // Recreate that window for the software presenter on this main thread.
     if (!g_headless && !g_renderer && g_vulkan_window && !gs::hw::g_on) {
+        if (g_embedded_playtest) {
+            g_embedded_playtest = false;
+            std::fputs("[editor] frame stream unavailable: Vulkan initialization fell back to software\n", stderr);
+        }
         SDL_DestroyWindow(g_window);
         SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (g_editor_window_hidden) flags |= SDL_WINDOW_HIDDEN;
@@ -706,10 +739,16 @@ void overlay_platform_pad(int port, HostPadState *out) {
     if (port < 0 || port >= kPorts) return;
     if (pad_script_state(port, out)) return;
     if (SDL_Gamepad *gp = sdl_input::port_gamepad(port))
-        sdl_input::read_menu_gamepad(gp, out, g_headless || (g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)));
+        sdl_input::read_menu_gamepad(gp, out, g_headless || input_focused());
 }
 bool overlay_platform_keys_held() {
     if (g_headless) return false;
+    keyboard_input::Keys forwarded{};
+    if (g_embedded_playtest && g_vulkan_window && gs::hw::g_on && editor_input::read_keys(forwarded)) {
+        for (bool pressed : forwarded)
+            if (pressed) return true;
+        return false;
+    }
     int n = 0;
     const bool *keys = SDL_GetKeyboardState(&n);
     for (int i = 0; keys && i < n; i++)
@@ -755,7 +794,7 @@ void platform_get_pad(int port, HostPadState *out) {
     auto ctx = keyboard_context(); // also observed in headless/scripted tests
     if (port == sdl_input::keyboard_port()) read_keyboard(out, ctx);
     if (SDL_Gamepad *gp = sdl_input::port_gamepad(port)) {
-        const bool focused = g_headless || (g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS));
+        const bool focused = g_headless || input_focused();
         bool graphics_chord = false;
 #ifndef EOD_DISPLAY_BACKEND_TEST
         graphics_chord = port == 0 && (!netplay_hooks::event_active || !netplay_hooks::event_active()) &&
@@ -788,8 +827,7 @@ void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8
 void platform_set_vibration(int port, uint8_t small_motor, uint8_t large_motor) {
     uint64_t now_us = platform_time_us();
     if (now_us < g_haptic_pulse_until) return; // protect timed haptic pulse
-    if (!g_config.vibration || (!g_headless &&
-        (!g_window || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)))) small_motor = large_motor = 0;
+    if (!g_config.vibration || (!g_headless && !input_focused())) small_motor = large_motor = 0;
     sdl_input::rumble(port, small_motor, large_motor);
 }
 
@@ -821,8 +859,8 @@ int platform_list_pads(int watch_seconds) { return sdl_input::list_pads(watch_se
 void platform_get_controller(int port, HostPadState *out) {
     *out = HostPadState();
     if (port < 0 || port >= kPorts) return;
-    if (SDL_Gamepad *gp = sdl_input::port_gamepad(port)) sdl_input::read_gamepad(gp, out, g_headless ||
-        (g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)));
+    if (SDL_Gamepad *gp = sdl_input::port_gamepad(port))
+        sdl_input::read_gamepad(gp, out, g_headless || input_focused());
 }
 
 // The game's display mode (src/game_patches.cpp, EE thread). The GS command

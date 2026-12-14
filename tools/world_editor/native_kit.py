@@ -6,6 +6,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import random
 from typing import Any
 
 import numpy as np
@@ -28,12 +29,34 @@ class _NkPartView(ctypes.Structure):
     ]
 
 
+class _NkMapMesh(ctypes.Structure):
+    _fields_ = [
+        ("vertices", ctypes.POINTER(ctypes.c_float)),
+        ("indices", ctypes.POINTER(ctypes.c_uint32)),
+        ("vertex_count", ctypes.c_uint32),
+        ("vertex_stride", ctypes.c_uint32),
+        ("index_count", ctypes.c_uint32),
+        ("transform", ctypes.c_float * 12),
+        ("color", ctypes.c_float * 3),
+    ]
+
+
 class _NkSpawnSpec(ctypes.Structure):
     _fields_ = [
         ("role", ctypes.c_char_p),
         ("position", ctypes.c_double * 3),
         ("normal", ctypes.c_double * 3),
         ("heading_deg", ctypes.c_double),
+    ]
+
+
+class _NkScatterSample(ctypes.Structure):
+    _fields_ = [
+        ("species", ctypes.c_size_t),
+        ("x", ctypes.c_double),
+        ("z", ctypes.c_double),
+        ("yaw", ctypes.c_double),
+        ("scale", ctypes.c_double),
     ]
 
 
@@ -123,6 +146,37 @@ def _bind_api(lib: ctypes.CDLL) -> None:
     ]
     lib.nk_compile_blank_test_track.restype = ctypes.c_int
 
+    if hasattr(lib, "nk_pack_map_geometry"):
+        lib.nk_pack_map_geometry.argtypes = [
+            ctypes.POINTER(_NkMapMesh), ctypes.c_size_t,
+            f32_p, f32_p, ctypes.c_uint32, u32_p, ctypes.c_size_t,
+        ]
+        lib.nk_pack_map_geometry.restype = ctypes.c_int
+
+    if hasattr(lib, "nk_pick_gizmo_handle"):
+        lib.nk_pick_gizmo_handle.argtypes = [ctypes.c_int, f32_p, f32_p, f32_p, f32_p, f32_p, ctypes.c_float]
+        lib.nk_pick_gizmo_handle.restype = ctypes.c_int
+
+    if hasattr(lib, "nk_sample_gizmo_drag"):
+        lib.nk_sample_gizmo_drag.argtypes = [ctypes.c_int, f32_p, f32_p, f32_p, f32_p,
+                                            ctypes.POINTER(ctypes.c_double)]
+        lib.nk_sample_gizmo_drag.restype = ctypes.c_int
+
+    if hasattr(lib, "nk_sample_scatter_brush"):
+        lib.nk_sample_scatter_brush.argtypes = [
+            ctypes.c_double, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.c_size_t,
+            ctypes.c_double, ctypes.c_uint32, ctypes.c_uint64, ctypes.c_int, ctypes.c_double,
+            ctypes.c_double, ctypes.POINTER(_NkScatterSample), ctypes.POINTER(ctypes.c_size_t),
+        ]
+        lib.nk_sample_scatter_brush.restype = ctypes.c_size_t
+
+    if hasattr(lib, "nk_swept_scatter_indices"):
+        lib.nk_swept_scatter_indices.argtypes = [
+            ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.POINTER(ctypes.c_size_t),
+        ]
+        lib.nk_swept_scatter_indices.restype = ctypes.c_size_t
+
 
 def _get_lib() -> ctypes.CDLL | None:
     global _LIB, _LIB_LOAD_ATTEMPTED
@@ -159,6 +213,127 @@ def _require_lib() -> ctypes.CDLL:
     if lib is None:
         raise NativeKitError("eod_native_kit shared library not found")
     return lib
+
+
+def sample_scatter_brush(
+    center: tuple[float, float], spacing: tuple[float, ...], *, radius: float, density: int,
+    random_yaw: bool, yaw: float, jitter: float, rng: random.Random | None = None,
+) -> tuple[list[tuple[int, float, float, float, float]], int] | None:
+    sample = getattr(_get_lib(), "nk_sample_scatter_brush", None)
+    if sample is None:
+        return None
+    distances = (ctypes.c_double * len(spacing))(*spacing)
+    samples = (_NkScatterSample * density)()
+    next_species = ctypes.c_size_t()
+    seed = (rng or random).getrandbits(64)
+    count = sample(*center, distances, len(distances), radius, density, seed, random_yaw, yaw,
+                   jitter, samples, ctypes.byref(next_species))
+    return [(s.species, s.x, s.z, s.yaw, s.scale) for s in samples[:count]], next_species.value
+
+
+def swept_scatter_indices(
+    points_xz: np.ndarray, start: np.ndarray, end: np.ndarray, radius: float,
+) -> np.ndarray | None:
+    sweep = getattr(_get_lib(), "nk_swept_scatter_indices", None)
+    if sweep is None:
+        return None
+    points = np.ascontiguousarray(points_xz, dtype=np.float64)
+    indices = np.empty(len(points), dtype=np.uintp)
+    count = sweep(points.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), len(points), *start, *end, radius,
+                  indices.ctypes.data_as(ctypes.POINTER(ctypes.c_size_t)))
+    return indices[:count]
+
+
+_GIZMO_MODE = {"move": 0, "select": 0, "rotate": 1, "scale": 2}
+_GIZMO_DRAG_MODE = {"axis": 0, "plane": 1, "rotate": 2, "heading": 3}
+_F32_VEC3 = ctypes.c_float * 3
+_F32_MAT3 = ctypes.c_float * 9
+_F64_VEC3 = ctypes.c_double * 3
+
+
+def pick_gizmo_handle(
+    tool: str, ray_o: np.ndarray, ray_d: np.ndarray, origin: np.ndarray,
+    axes: np.ndarray, camera: np.ndarray, size: float,
+) -> int | None:
+    """Return a handle index, -1 for a miss, or None when the native picker is unavailable."""
+    pick = getattr(_get_lib(), "nk_pick_gizmo_handle", None)
+    if pick is None:
+        return None
+    return pick(_GIZMO_MODE[tool], _F32_VEC3(*ray_o), _F32_VEC3(*ray_d), _F32_VEC3(*origin),
+                _F32_MAT3(*axes.flat), _F32_VEC3(*camera), size)
+
+
+def sample_gizmo_drag(
+    mode: str, ray_o: np.ndarray, ray_d: np.ndarray, origin: np.ndarray, axis: np.ndarray,
+) -> tuple[float, ...] | None:
+    """Return a sample, an empty tuple for a miss, or None for an older library."""
+    sample = getattr(_get_lib(), "nk_sample_gizmo_drag", None)
+    if sample is None:
+        return None
+    result = _F64_VEC3()
+    status = sample(_GIZMO_DRAG_MODE[mode], _F32_VEC3(*ray_o), _F32_VEC3(*ray_d),
+                    _F32_VEC3(*origin), _F32_VEC3(*axis), result)
+    if status != 1:
+        return () if status == 0 else None
+    return tuple(result) if mode == "plane" else (result[0],)
+
+
+def pack_map_geometry(world) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    pack = getattr(_get_lib(), "nk_pack_map_geometry", None)
+    if pack is None:
+        return None
+
+    meshes = {}
+    records = []
+    names = []
+    vertex_count = index_count = 0
+    for obj in world.objects:
+        if obj.deleted or obj.source == "Retail":
+            continue
+        transform = (ctypes.c_float * 12)(*obj.world_matrix()[:3, :].flat)
+        for part in world.models[obj.model_key].parts:
+            if not part.indices.size:
+                continue
+            mesh_id = id(part)
+            cached = meshes.get(mesh_id)
+            if cached is None:
+                points = np.ascontiguousarray(part.vertices, dtype=np.float32)
+                faces = np.asarray(part.indices)
+                if (points.ndim != 2 or points.shape[1] < 3 or
+                        faces.size > 0xffffffff or points.shape[0] > 0xffffffff):
+                    raise ValueError(f"Invalid mesh in {obj.name}")
+                if faces.dtype != np.uint32 and (faces.min() < 0 or faces.max() >= len(points)):
+                    raise ValueError(f"Invalid mesh in {obj.name}")
+                faces = np.ascontiguousarray(faces, dtype=np.uint32)
+                asset = world.textures.get(part.texture)
+                color = _F32_VEC3(*(v / 255 for v in (asset.average_rgb if asset else (176, 181, 184))))
+                cached = meshes[mesh_id] = (points, faces, color)
+            points, faces, color = cached
+            vertex_count += len(points)
+            index_count += faces.size
+            if vertex_count > 0xffffffff:
+                raise ValueError(f"Invalid mesh in {obj.name}")
+            records.append(_NkMapMesh(
+                points.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                faces.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+                len(points), points.shape[1], faces.size, transform, color,
+            ))
+            names.append(obj.name)
+
+    shape = (vertex_count, 3) if records else (0,)
+    positions = np.empty(shape, dtype="<f4")
+    colors = np.empty_like(positions)
+    indices = np.empty(index_count, dtype="<u4")
+    if records:
+        failed = pack(
+            (_NkMapMesh * len(records))(*records), len(records),
+            positions.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            colors.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), vertex_count,
+            indices.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)), index_count,
+        )
+        if failed:
+            raise ValueError(f"Invalid mesh in {names[failed - 1]}")
+    return positions, colors, indices
 
 
 def crc32(data: bytes) -> int:
@@ -308,6 +483,11 @@ def extract_archive_model(
         lib.nk_free_model(handle)
 
 
+def supports_navigation_routes() -> bool:
+    library = _get_lib()
+    return library is not None and library.nk_version() >= 2
+
+
 def compile_eodmap(
     output_path: Path | str,
     *,
@@ -332,7 +512,7 @@ def compile_eodmap(
 
     spawn_items: list[_NkSpawnSpec] = []
     role_keepalive: list[bytes] = []
-    for role in ("grid_starts", "battle_respawns", "checkpoints", "finish_gates", "ai_waypoints"):
+    for role in ("grid_starts", "battle_respawns", "checkpoints", "finish_gates", "ai_waypoints", "navigation_route"):
         rb = role.encode("utf-8")
         role_keepalive.append(rb)
         for item in spawns.get(role, ()) or ():

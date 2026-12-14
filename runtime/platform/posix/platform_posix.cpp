@@ -1,3 +1,9 @@
+// Darwin's Intel fiber backend uses the explicit POSIX ucontext declarations.
+#if defined(__APPLE__) && defined(__x86_64__) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#define _DARWIN_C_SOURCE
+#endif
+
 #include "../display_rect.h"
 #include "../presentation.h"
 #include "../../core/config.h"

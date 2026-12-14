@@ -53,6 +53,8 @@ from PySide6.QtWidgets import (
 )
 from plume_viewport import PlumeViewport, register_windows_dll_directories
 
+from foliage import is_erasable_foliage, is_foliage_asset, sample_scatter_brush, swept_scatter_indices
+from native_kit import pick_gizmo_handle, sample_gizmo_drag
 from perf_profiler import GpuPassTimer, PerfHudOverlay, get_profiler
 from project_state import build_eodhtx_from_rgba
 from theme import (
@@ -75,6 +77,7 @@ from world_loader import (
 import world_collision as wc
 
 MIME_MODEL_KEY = "application/x-eod-model-key"
+_ROAD_NODE_GIZMO_HEIGHT = 0.65
 
 
 # ---------------------------------------------------------------------------
@@ -445,6 +448,26 @@ def ray_plane_intersect(
     return ray_o + t * ray_d
 
 
+def _gizmo_drag_sample(mode, ray_o, ray_d, origin, axis) -> tuple[float, ...]:
+    sample = sample_gizmo_drag(mode, ray_o, ray_d, origin, axis)
+    if sample is not None:
+        return sample
+    if mode == "axis":
+        return (closest_point_ray_to_line(ray_o, ray_d, origin, axis)[0],)
+    hit = ray_plane_intersect(ray_o, ray_d, origin, axis)
+    if hit is None:
+        return ()
+    if mode == "plane":
+        return tuple(hit)
+    offset = hit - origin
+    if mode == "heading":
+        return (math.atan2(float(offset[0]), float(offset[2])),)
+    ref = np.array([0, 1, 0], dtype=np.float32) if abs(float(axis[1])) < 0.9 else np.array([1, 0, 0], dtype=np.float32)
+    u = _normalize(np.cross(axis, ref))
+    v = _normalize(np.cross(axis, u))
+    return (math.atan2(float(np.dot(offset, v)), float(np.dot(offset, u))),)
+
+
 def _point_segment_distance(pt: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[float, np.ndarray]:
     ab = b - a
     ab2 = float(np.dot(ab, ab))
@@ -685,7 +708,7 @@ class RoadToolHudOverlay(QFrame):
 
 
 class ScatterHudOverlay(QFrame):
-    """Lumion / Twinmotion floating Scatter & Paint Brush HUD."""
+    """Controls for painting instances and erasing authored foliage."""
 
     closeToolClicked = Signal()
 
@@ -700,8 +723,8 @@ class ScatterHudOverlay(QFrame):
 
         row1 = QHBoxLayout()
         row1.setSpacing(8)
-        title = QLabel("<b>Scatter / Paint Brush</b>")
-        title.setStyleSheet("color: #ffffff; background: transparent; font-size: 9.5pt;")
+        self.title = QLabel("<b>Scatter</b>")
+        self.title.setStyleSheet("color: #ffffff; background: transparent; font-size: 9.5pt;")
         self.model_lbl = QLabel("Select a model or car in Explorer")
         self.model_lbl.setStyleSheet(
             "color: #6ee7b7; background: rgba(46, 204, 113, 0.16); "
@@ -711,8 +734,13 @@ class ScatterHudOverlay(QFrame):
         btn_close = QPushButton("Close (Esc)")
         btn_close.setFixedHeight(22)
         btn_close.clicked.connect(self.closeToolClicked.emit)
-        row1.addWidget(title)
+        self.btn_erase = QPushButton("Erase")
+        self.btn_erase.setCheckable(True)
+        self.btn_erase.setToolTip("Erase placed foliage inside the brush")
+        self.btn_erase.hide()
+        row1.addWidget(self.title)
         row1.addWidget(self.model_lbl, 1)
+        row1.addWidget(self.btn_erase)
         row1.addWidget(btn_close)
         outer.addLayout(row1)
 
@@ -757,13 +785,13 @@ class ScatterHudOverlay(QFrame):
         self.chk_rand_yaw.setChecked(True)
         self.chk_align_normal = QCheckBox("Align to Normal")
         self.chk_align_normal.setChecked(True)
-        hint = QLabel("LMB click/drag to paint")
-        hint.setStyleSheet("color: #94a3b8; background: transparent; font-size: 8pt;")
         row3.addWidget(self.chk_rand_yaw)
         row3.addWidget(self.chk_align_normal)
         row3.addStretch(1)
-        row3.addWidget(hint)
         outer.addLayout(row3)
+
+        for control in (self.spn_density, self.spn_jitter, self.chk_rand_yaw, self.chk_align_normal):
+            self.btn_erase.toggled.connect(control.setDisabled)
 
         self.setMinimumWidth(420)
         self.adjustSize()
@@ -834,6 +862,7 @@ class ViewportGL(QOpenGLWidget):
     modelDropped = Signal(str, float, float, float)
     modelStamped = Signal(str, tuple, tuple, tuple)  # model_key, pos, rot_hpr, scale
     scatterStrokeCompleted = Signal(list)            # list of {"model_key", "pos", "rot_hpr", "scale"}
+    foliageEraseStrokeCompleted = Signal(list)
     dropToGroundRequested = Signal()
     contextMenuRequested = Signal(object)            # QPoint global pos
     multiObjectTransformed = Signal(list, str)       # [(obj, old_p, old_r, old_s, new_p, new_r, new_s), ...], label
@@ -899,9 +928,15 @@ class ViewportGL(QOpenGLWidget):
         self._ghost_dirty: bool = False
 
         self.scatter_hover_pos: np.ndarray | None = None
+        self.foliage_brush_enabled = False
+        self._foliage_palette: tuple[str, ...] = ()
+        self._foliage_palette_index = 0
         self._scatter_painting: bool = False
         self._scatter_stroke_items: list[dict[str, Any]] = []
         self._last_scatter_pt: np.ndarray | None = None
+        self._foliage_erase_targets: list[WorldObject] = []
+        self._foliage_erase_xz: np.ndarray | None = None
+        self._foliage_erase_touched: dict[str, WorldObject] = {}
 
         # View toggles & renderer mode ("ps2" = fast power-sipping PS2 mode, "plume" = high-quality mode)
         self._plume_viewport: PlumeViewport | None = None
@@ -1082,6 +1117,7 @@ class ViewportGL(QOpenGLWidget):
 
         self.scatter_hud = ScatterHudOverlay(self)
         self.scatter_hud.closeToolClicked.connect(self._close_road_tool)
+        self.scatter_hud.btn_erase.toggled.connect(self._update_foliage_erase_mode)
 
         self.place_hud = PlaceHudOverlay(self)
         self.place_hud.closeToolClicked.connect(self._close_road_tool)
@@ -1166,6 +1202,9 @@ class ViewportGL(QOpenGLWidget):
     def set_world(self, world: TrackWorld) -> None:
         self._cancel_pointer_gesture()
         self.world = world
+        self._foliage_palette = ()
+        self._foliage_palette_index = 0
+        self._update_scatter_model_label()
         self._barrier_segments = None
         self.selected_barrier_idx = -1
         self._plume_dirty = True
@@ -1287,13 +1326,8 @@ class ViewportGL(QOpenGLWidget):
         elif tool == "scatter":
             self.mode_pill.set_mode("object", emit=False)
             self.edit_mode = "object"
-            mname = (
-                self.world.models[self.ghost_model_key].name
-                if (self.world and self.ghost_model_key in self.world.models)
-                else "Select a model or car in Explorer"
-            )
-            self.scatter_hud.set_model_label(mname)
-            self.statusMessage.emit(f"Scatter Brush active ({mname}) — Click/drag on terrain to paint")
+            self._update_scatter_model_label()
+            self.statusMessage.emit("Foliage brush" if self.foliage_brush_enabled else "Scatter brush")
         else:
             self.road_chain_last_node = None
             self.road_hover_kind = None
@@ -1303,12 +1337,57 @@ class ViewportGL(QOpenGLWidget):
         self._position_overlays()
         self.update()
 
+    def set_foliage_brush_enabled(self, enabled: bool) -> None:
+        if self.foliage_brush_enabled == enabled:
+            return
+        self._cancel_pointer_gesture()
+        self.foliage_brush_enabled = enabled
+        self.scatter_hud.title.setText("<b>Foliage Brush</b>" if enabled else "<b>Scatter</b>")
+        if not enabled:
+            self._foliage_palette = ()
+            self._foliage_palette_index = 0
+            self.scatter_hud.btn_erase.setChecked(False)
+        self.scatter_hud.btn_erase.setVisible(enabled)
+        self._update_scatter_model_label()
+        self._position_overlays()
+        self.update()
+
+    def set_foliage_palette(self, model_keys: list[str] | tuple[str, ...]) -> None:
+        models = self.world.models if self.world is not None else {}
+        palette = tuple(key for key in dict.fromkeys(model_keys) if key in models and is_foliage_asset(models[key]))
+        if palette != self._foliage_palette:
+            self._cancel_pointer_gesture()
+            self._foliage_palette = palette
+            self._foliage_palette_index = 0
+            self._update_scatter_model_label()
+            self.update()
+
+    def _update_foliage_erase_mode(self, enabled: bool) -> None:
+        self._cancel_pointer_gesture()
+        self._update_scatter_model_label()
+        self.statusMessage.emit("Erase foliage" if enabled else "Foliage brush")
+        self.update()
+
+    def _update_scatter_model_label(self) -> None:
+        primary_key = self._foliage_palette[0] if self.foliage_brush_enabled and self._foliage_palette else self.ghost_model_key
+        model = self.world.models.get(primary_key) if self.world else None
+        if self.scatter_hud.btn_erase.isChecked():
+            text = "Placed foliage"
+        elif self.foliage_brush_enabled:
+            if len(self._foliage_palette) > 1:
+                text = f"{len(self._foliage_palette)} plant types"
+            else:
+                text = model.name if model and is_foliage_asset(model) else "Choose a foliage asset"
+        else:
+            text = model.name if model else ""
+        self.scatter_hud.set_model_label(text)
+
     def set_ghost_model(self, model_key: str | None) -> None:
         self.ghost_model_key = model_key
         self._ghost_dirty = True
+        self._update_scatter_model_label()
         if self.world and model_key and model_key in self.world.models:
             mname = self.world.models[model_key].name
-            self.scatter_hud.set_model_label(mname)
             self.place_hud.lbl.setText(f"<b>Place Mode (Ghost):</b> {mname} — LMB stamp · R rotate +15° · Esc exit")
             self._position_overlays()
         self.update()
@@ -1523,46 +1602,69 @@ class ViewportGL(QOpenGLWidget):
         """Generate terrain-snapped scatter placements around (cx, cz) honoring Scatter HUD params."""
         if self.world is None:
             return []
-        mkey = model_key or self.ghost_model_key
-        if not mkey or mkey not in self.world.models:
-            return []
-        wm = self.world.models[mkey]
-        gen = rng or random
-        radius = float(self.scatter_hud.spn_radius.value())
-        count = int(self.scatter_hud.spn_density.value())
-        rand_yaw = self.scatter_hud.chk_rand_yaw.isChecked()
-        align_nrm = self.scatter_hud.chk_align_normal.isChecked()
-        jitter = float(self.scatter_hud.spn_jitter.value()) / 100.0
-
-        ext = wm.bbox_max - wm.bbox_min
-        min_sep = max(1.2, float(max(ext[0], ext[2])) * 0.75)
-        placed_xz: list[tuple[float, float]] = []
-        items: list[dict[str, Any]] = []
-
-        attempts = max(count * 6, 12)
-        for _ in range(attempts):
-            if len(items) >= count:
-                break
-            ang = gen.uniform(0.0, 2.0 * math.pi)
-            dist = radius * math.sqrt(gen.uniform(0.0, 1.0))
-            px = cx + math.cos(ang) * dist
-            pz = cz + math.sin(ang) * dist
-            if any(math.hypot(px - ox, pz - oz) < min_sep for ox, oz in placed_xz):
+        palette = self._foliage_palette if self.foliage_brush_enabled and model_key is None else ()
+        model_keys = palette or (model_key or self.ghost_model_key,)
+        candidates = []
+        for key in model_keys:
+            model = self.world.models.get(key)
+            if model is None or (self.foliage_brush_enabled and not is_foliage_asset(model)):
                 continue
-            placed_xz.append((px, pz))
+            ext = model.bbox_max - model.bbox_min
+            candidates.append((key, max(1.2, float(max(ext[0], ext[2])) * 0.75)))
+        if not candidates:
+            return []
+        if palette:
+            index = self._foliage_palette_index % len(candidates)
+            candidates = candidates[index:] + candidates[:index]
+        samples, next_candidate = sample_scatter_brush(
+            (cx, cz), tuple(separation for _, separation in candidates),
+            radius=self.scatter_hud.spn_radius.value(), density=self.scatter_hud.spn_density.value(),
+            rng=rng, random_yaw=self.scatter_hud.chk_rand_yaw.isChecked(),
+            yaw=self.ghost_yaw, jitter=self.scatter_hud.spn_jitter.value() / 100.0,
+        )
+        align_nrm = self.scatter_hud.chk_align_normal.isChecked()
+        items = []
+        for species, px, pz, yaw, scale in samples:
             gy, nrm = self.world.collision.ground_sample(px, pz)
-            yaw = gen.uniform(0.0, 360.0) if rand_yaw else self.ghost_yaw
             rot = normal_to_pitch_roll(nrm, yaw) if align_nrm else (yaw, 0.0, 0.0)
-            s = max(0.35, 1.0 + gen.uniform(-jitter, jitter)) if jitter > 0.0 else 1.0
             items.append(
                 {
-                    "model_key": mkey,
-                    "pos": (float(px), float(gy), float(pz)),
+                    "model_key": candidates[species][0],
+                    "pos": (px, float(gy), pz),
                     "rot_hpr": rot,
-                    "scale": (s, s, s),
+                    "scale": (scale, scale, scale),
                 }
             )
+        if palette:
+            self._foliage_palette_index += next_candidate
         return items
+
+    def _start_foliage_erase(self) -> None:
+        self._foliage_erase_targets = [
+            obj for obj in self.world.objects
+            if is_erasable_foliage(self.world, obj) and self.is_object_pickable(obj)
+        ]
+        self._foliage_erase_xz = np.asarray(
+            [(obj.position[0], obj.position[2]) for obj in self._foliage_erase_targets], dtype=np.float64,
+        ).reshape(-1, 2)
+
+    def _collect_foliage_erase(self, point: np.ndarray) -> None:
+        end = point[[0, 2]]
+        last = self._last_scatter_pt
+        start = last[[0, 2]] if last is not None else end
+        radius = float(self.scatter_hud.spn_radius.value())
+        for index in swept_scatter_indices(self._foliage_erase_xz, start, end, radius):
+            obj = self._foliage_erase_targets[index]
+            self._foliage_erase_touched[obj.obj_id] = obj
+        self._last_scatter_pt = point.copy()
+
+    def _clear_scatter_stroke(self) -> None:
+        self._scatter_painting = False
+        self._scatter_stroke_items.clear()
+        self._last_scatter_pt = None
+        self._foliage_erase_targets.clear()
+        self._foliage_erase_xz = None
+        self._foliage_erase_touched.clear()
 
     def camera_vectors(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         yaw_r = math.radians(self.cam_yaw)
@@ -2958,7 +3060,7 @@ class ViewportGL(QOpenGLWidget):
         rad = float(self.scatter_hud.spn_radius.value())
         segs = 48
         pts: list[list[float]] = []
-        col = [0.22, 0.96, 0.65, 0.95]
+        col = self._scatter_brush_color()
         prev = None
         for i in range(segs + 1):
             a = 2.0 * math.pi * (i / segs)
@@ -2975,6 +3077,9 @@ class ViewportGL(QOpenGLWidget):
         pts.extend([[cx - 1.5, cy, cz, *col], [cx + 1.5, cy, cz, *col]])
         pts.extend([[cx, cy, cz - 1.5, *col], [cx, cy, cz + 1.5, *col]])
         return self._draw_flat_verts(np.array(pts, dtype=np.float32), GL.GL_LINES, view_proj)
+
+    def _scatter_brush_color(self) -> tuple[float, float, float, float]:
+        return (0.98, 0.35, 0.32, 0.95) if self.scatter_hud.btn_erase.isChecked() else (0.22, 0.96, 0.65, 0.95)
 
     def _draw_selected_barrier(self, view_proj: np.ndarray) -> int:
         if self.world is None or self.selected_barrier_idx < 0:
@@ -3219,13 +3324,14 @@ class ViewportGL(QOpenGLWidget):
         if self.active_tool == "scatter" and self.scatter_hover_pos is not None:
             sp = self.scatter_hover_pos
             rad = float(self.scatter_hud.spn_radius.value())
+            color = self._scatter_brush_color()
             segs = 28
             for k in range(segs):
                 a0 = 2.0 * math.pi * k / segs
                 a1 = 2.0 * math.pi * (k + 1) / segs
                 p0 = np.array([sp[0] + math.cos(a0) * rad, sp[1] + 0.5, sp[2] + math.sin(a0) * rad], dtype=np.float32)
                 p1 = np.array([sp[0] + math.cos(a1) * rad, sp[1] + 0.5, sp[2] + math.sin(a1) * rad], dtype=np.float32)
-                self._append_ribbon_seg(top_pts, p0, p1, cam, 0.25, (0.2, 0.95, 0.55, 0.95))
+                self._append_ribbon_seg(top_pts, p0, p1, cam, 0.25, color)
 
         # 6. Collision SOBL barriers when Collision overlay is ON
         if self.show_collision and self.world.collision.sobl_records:
@@ -3764,7 +3870,7 @@ class ViewportGL(QOpenGLWidget):
         if self.selected_road_node_id is not None and self.world is not None:
             n = self.world.road_graph.nodes.get(self.selected_road_node_id)
             if n is not None:
-                return np.array([n.x, n.y + 0.65, n.z], dtype=np.float32), "road_node"
+                return np.array([n.x, n.y + _ROAD_NODE_GIZMO_HEIGHT, n.z], dtype=np.float32), "road_node"
         return None, ""
 
     def _marker_grab_distance(self, marker, ray_o, ray_d):
@@ -3790,11 +3896,22 @@ class ViewportGL(QOpenGLWidget):
             return -1
         s = self._gizmo_scale(origin)
         axes = self._gizmo_axes()
+        axis = pick_gizmo_handle(self.active_tool, ray_o, ray_d, origin, axes, self.cam_pos, s)
+        if axis is not None:
+            return axis
+        return self._pick_gizmo_axis_python(self.active_tool, ray_o, ray_d, origin, axes, self.cam_pos, s)
+
+    @staticmethod
+    def _gizmo_drag_plane_normal(handle, basis, forward):
+        return basis[(2, 1, 0)[handle - 3]] if 3 <= handle <= 5 else -forward
+
+    @staticmethod
+    def _pick_gizmo_axis_python(tool, ray_o, ray_d, origin, axes, camera, s) -> int:
         best_axis = -1
         best_dist = s * 0.16
 
-        if self.active_tool == "rotate":
-            to_cam = _normalize(self.cam_pos - origin)
+        if tool == "rotate":
+            to_cam = _normalize(camera - origin)
             for idx, ax in enumerate(axes):
                 hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
                 if hit is None:
@@ -3807,12 +3924,10 @@ class ViewportGL(QOpenGLWidget):
                     best_axis = idx
             return best_axis
 
-        if self.active_tool in ("move", "select", "scale"):
-            t_ctr, dist_ctr = closest_point_ray_to_line(ray_o, ray_d, origin, _normalize(ray_d))
-            if float(np.linalg.norm((ray_o + ray_d * float(np.dot(origin - ray_o, ray_d))) - origin)) <= s * 0.14:
-                return 6
+        if float(np.linalg.norm((ray_o + ray_d * float(np.dot(origin - ray_o, ray_d))) - origin)) <= s * 0.14:
+            return 6
 
-        if self.active_tool in ("move", "select"):
+        if tool in ("move", "select"):
             lo_f, hi_f = s * 0.18, s * 0.46
             for pid, u_i, v_i, n_i in ((3, 0, 1, 2), (4, 0, 2, 1), (5, 1, 2, 0)):
                 hit = ray_plane_intersect(ray_o, ray_d, origin, axes[n_i])
@@ -4204,14 +4319,17 @@ class ViewportGL(QOpenGLWidget):
             self._lmb_down = True
             ray_o, ray_d = self.screen_ray(event.position().x(), event.position().y())
 
-            # 0. Scatter / Paint Brush stroke start
             if self.active_tool == "scatter" and self.world is not None:
                 tp = self._raycast_terrain_point(ray_o, ray_d)
                 if tp is not None:
                     self.scatter_hover_pos = tp
                     self._scatter_painting = True
-                    self._scatter_stroke_items = self.scatter_at_point(float(tp[0]), float(tp[2]))
-                    self._last_scatter_pt = tp.copy()
+                    if self.scatter_hud.btn_erase.isChecked():
+                        self._start_foliage_erase()
+                        self._collect_foliage_erase(tp)
+                    else:
+                        self._scatter_stroke_items = self.scatter_at_point(float(tp[0]), float(tp[2]))
+                        self._last_scatter_pt = tp.copy()
                     self.update()
                 return
 
@@ -4269,25 +4387,18 @@ class ViewportGL(QOpenGLWidget):
                     self._gizmo_live_label = ""
                     if self.active_tool == "rotate" and ax_idx in (0, 1, 2):
                         ax = self._gizmo_drag_axes[ax_idx]
-                        hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
-                        if hit is not None:
-                            ref = np.array([0, 1, 0], dtype=np.float32) if abs(float(ax[1])) < 0.9 else np.array([1, 0, 0], dtype=np.float32)
-                            u = _normalize(np.cross(ax, ref))
-                            v = _normalize(np.cross(ax, u))
-                            rel = hit - origin
-                            self._gizmo_drag_start_angle = math.atan2(float(np.dot(rel, v)), float(np.dot(rel, u)))
+                        sample = _gizmo_drag_sample("rotate", ray_o, ray_d, origin, ax)
+                        if sample:
+                            self._gizmo_drag_start_angle = sample[0]
                     elif ax_idx >= 3:
-                        n_map = {3: self._gizmo_drag_axes[2], 4: self._gizmo_drag_axes[1], 5: self._gizmo_drag_axes[0]}
                         fwd, right, _up = self.camera_vectors()
-                        p_norm = n_map.get(ax_idx, -fwd)
-                        hit = ray_plane_intersect(ray_o, ray_d, origin, p_norm)
-                        self._gizmo_drag_plane_orig_hit = hit.copy() if hit is not None else origin.copy()
-                        t_axis, _ = closest_point_ray_to_line(ray_o, ray_d, origin, right)
-                        self._gizmo_drag_start_t = t_axis
+                        p_norm = self._gizmo_drag_plane_normal(ax_idx, self._gizmo_drag_axes, fwd)
+                        hit = _gizmo_drag_sample("plane", ray_o, ray_d, origin, p_norm)
+                        self._gizmo_drag_plane_orig_hit = np.array(hit, dtype=np.float32) if hit else origin.copy()
+                        self._gizmo_drag_start_t = _gizmo_drag_sample("axis", ray_o, ray_d, origin, right)[0]
                     else:
                         ax = self._gizmo_drag_axes[ax_idx]
-                        t_axis, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
-                        self._gizmo_drag_start_t = t_axis
+                        self._gizmo_drag_start_t = _gizmo_drag_sample("axis", ray_o, ray_d, origin, ax)[0]
                     return
 
             # 2. Road node drag if clicking an already-selected road node
@@ -4443,6 +4554,21 @@ class ViewportGL(QOpenGLWidget):
         fwd, right, _up = self.camera_vectors()
         ax = basis[ax_idx] if ax_idx in (0, 1, 2) else right
         origin = np.array(self._gizmo_drag_orig_pos, dtype=np.float32)
+        plane_delta = None
+        if ax_idx >= 3 and self.active_tool in ("move", "select"):
+            plane_origin = origin.copy()
+            if self._gizmo_drag_target == "road_node":
+                plane_origin[1] += _ROAD_NODE_GIZMO_HEIGHT
+            normal = self._gizmo_drag_plane_normal(ax_idx, basis, fwd)
+            hit = _gizmo_drag_sample("plane", ray_o, ray_d, plane_origin, normal)
+            if hit:
+                plane_delta = np.asarray(hit, dtype=np.float32) - self._gizmo_drag_plane_orig_hit
+                if self.grid_snap_enabled:
+                    plane_delta = np.array([
+                        self._snap_val(float(plane_delta[k]), self.grid_snap_steps[k], True)
+                        for k in range(3)
+                    ], dtype=np.float32)
+                self._gizmo_live_label = f"Δ ({plane_delta[0]:+.2f}, {plane_delta[1]:+.2f}, {plane_delta[2]:+.2f}) m"
 
         if self._gizmo_drag_target == "obj" and self.selected_obj is not None:
             drag_list = self._gizmo_drag_multi or [
@@ -4456,25 +4582,15 @@ class ViewportGL(QOpenGLWidget):
             ]
             if self.active_tool in ("move", "select"):
                 if ax_idx >= 3:
-                    n_map = {3: basis[2], 4: basis[1], 5: basis[0]}
-                    p_norm = n_map.get(ax_idx, -fwd)
-                    hit = ray_plane_intersect(ray_o, ray_d, origin, p_norm)
-                    if hit is not None:
-                        move_vec = hit - self._gizmo_drag_plane_orig_hit
-                        if self.grid_snap_enabled:
-                            move_vec = np.array([
-                                self._snap_val(float(move_vec[k]), self.grid_snap_steps[k], True)
-                                for k in range(3)
-                            ], dtype=np.float32)
+                    if plane_delta is not None:
                         for so, sop, _sor, _sos, _bmy in drag_list:
                             so.position = (
-                                float(sop[0] + move_vec[0]),
-                                float(sop[1] + move_vec[1]),
-                                float(sop[2] + move_vec[2]),
+                                float(sop[0] + plane_delta[0]),
+                                float(sop[1] + plane_delta[1]),
+                                float(sop[2] + plane_delta[2]),
                             )
-                        self._gizmo_live_label = f"Δ ({move_vec[0]:+.2f}, {move_vec[1]:+.2f}, {move_vec[2]:+.2f}) m"
                 else:
-                    t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
+                    t_now = _gizmo_drag_sample("axis", ray_o, ray_d, origin, ax)[0]
                     step = self.grid_snap_steps[ax_idx]
                     delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), step, self.grid_snap_enabled)
                     if self.gizmo_space == "local":
@@ -4493,14 +4609,9 @@ class ViewportGL(QOpenGLWidget):
                     axis_lbl = ("X", "Y", "Z")[ax_idx]
                     self._gizmo_live_label = f"{axis_lbl}: {delta:+.2f} m"
             elif self.active_tool == "rotate" and ax_idx in (0, 1, 2):
-                hit = ray_plane_intersect(ray_o, ray_d, origin, ax)
-                if hit is not None:
-                    ref = np.array([0, 1, 0], dtype=np.float32) if abs(float(ax[1])) < 0.9 else np.array([1, 0, 0], dtype=np.float32)
-                    u = _normalize(np.cross(ax, ref))
-                    v = _normalize(np.cross(ax, u))
-                    rel = hit - origin
-                    ang = math.atan2(float(np.dot(rel, v)), float(np.dot(rel, u)))
-                    da_deg = self._snap_val(math.degrees(ang - self._gizmo_drag_start_angle), self.angle_snap_step, self.angle_snap_enabled)
+                sample = _gizmo_drag_sample("rotate", ray_o, ray_d, origin, ax)
+                if sample:
+                    da_deg = self._snap_val(math.degrees(sample[0] - self._gizmo_drag_start_angle), self.angle_snap_step, self.angle_snap_enabled)
                     self._gizmo_drag_angle_delta = da_deg
                     axis_lbl = ("Pitch X", "Yaw Y", "Roll Z")[ax_idx]
                     self._gizmo_live_label = f"{axis_lbl}: {da_deg:+.1f}°"
@@ -4510,7 +4621,7 @@ class ViewportGL(QOpenGLWidget):
                         new_r[hpr_idx] = (new_r[hpr_idx] + da_deg) % 360.0
                         so.rotation_hpr = (new_r[0], new_r[1], new_r[2])
             elif self.active_tool == "scale":
-                t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
+                t_now = _gizmo_drag_sample("axis", ray_o, ray_d, origin, ax)[0]
                 s_ref = max(1.0, self._gizmo_scale(origin))
                 raw_factor = max(0.05, 1.0 + (t_now - self._gizmo_drag_start_t) / s_ref)
                 factor = max(0.05, self._snap_val(raw_factor, self.scale_snap_step, self.scale_snap_enabled))
@@ -4558,20 +4669,25 @@ class ViewportGL(QOpenGLWidget):
             self.update()
             return True
 
+        position = None
+        if plane_delta is not None:
+            position = tuple(float(p) + float(d) for p, d in zip(self._gizmo_drag_orig_pos, plane_delta))
+        elif ax_idx < 3:
+            t_now = _gizmo_drag_sample("axis", ray_o, ray_d, origin, ax)[0]
+            delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), self.grid_snap_step, self.grid_snap_enabled)
+            new_p = list(self._gizmo_drag_orig_pos)
+            new_p[ax_idx] = self._snap_val(new_p[ax_idx] + delta, self.grid_snap_step, self.grid_snap_enabled)
+            position = tuple(new_p)
+
         if self._gizmo_drag_target == "marker" and self.selected_marker is not None:
             if self.active_tool == "rotate":
-                hit = ray_plane_intersect(ray_o, ray_d, origin, np.array([0.0, 1.0, 0.0], dtype=np.float32))
-                if hit is not None:
-                    rel = hit - origin
-                    hdg = math.degrees(math.atan2(float(rel[0]), float(rel[2]))) % 360.0
+                heading = _gizmo_drag_sample("heading", ray_o, ray_d, origin, np.array([0, 1, 0], dtype=np.float32))
+                if heading:
+                    hdg = math.degrees(heading[0]) % 360.0
                     hdg = self._snap_val(hdg, self.angle_snap_step, self.angle_snap_enabled)
                     self.selected_marker.heading_deg = hdg
-            else:
-                t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
-                delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), self.grid_snap_step, self.grid_snap_enabled)
-                new_p = list(self._gizmo_drag_orig_pos)
-                new_p[ax_idx] = self._snap_val(new_p[ax_idx] + delta, self.grid_snap_step, self.grid_snap_enabled)
-                self.selected_marker.position = (new_p[0], new_p[1], new_p[2])
+            elif position is not None:
+                self.selected_marker.position = position
             self.markerSelected.emit(self.selected_marker)
             self._markers_dirty = True
             self.update()
@@ -4579,12 +4695,8 @@ class ViewportGL(QOpenGLWidget):
 
         if self._gizmo_drag_target == "road_node" and self.selected_road_node_id is not None and self.world is not None:
             rn = self.world.road_graph.nodes.get(self.selected_road_node_id)
-            if rn is not None:
-                t_now, _ = closest_point_ray_to_line(ray_o, ray_d, origin, ax)
-                delta = self._snap_val(float(t_now - self._gizmo_drag_start_t), self.grid_snap_step, self.grid_snap_enabled)
-                new_p = list(self._gizmo_drag_orig_pos)
-                new_p[ax_idx] = self._snap_val(new_p[ax_idx] + delta, self.grid_snap_step, self.grid_snap_enabled)
-                rn.x, rn.y, rn.z = float(new_p[0]), float(new_p[1]), float(new_p[2])
+            if rn is not None and position is not None:
+                rn.x, rn.y, rn.z = position
                 self._roads_dirty = True
                 self.roadNodeSelected.emit(rn)
                 self.update()
@@ -4630,16 +4742,20 @@ class ViewportGL(QOpenGLWidget):
                 self.update()
             return
 
-        # Active Scatter Brush dragging
         if self._scatter_painting and self.active_tool == "scatter" and self.world is not None:
             tp = self._raycast_terrain_point(ray_o, ray_d)
-            if tp is not None:
-                self.scatter_hover_pos = tp
+            self.scatter_hover_pos = tp
+            if self._foliage_erase_xz is not None:
+                if tp is not None:
+                    self._collect_foliage_erase(tp)
+                else:
+                    self._last_scatter_pt = None
+            elif tp is not None:
                 step_dist = max(3.0, float(self.scatter_hud.spn_radius.value()) * 0.65)
                 if self._last_scatter_pt is None or float(np.linalg.norm(tp - self._last_scatter_pt)) >= step_dist:
                     self._scatter_stroke_items.extend(self.scatter_at_point(float(tp[0]), float(tp[2])))
                     self._last_scatter_pt = tp.copy()
-                self.update()
+            self.update()
             return
 
         # Active gizmo dragging (Object OR Marker, with Grid & Angle Snap!)
@@ -4735,12 +4851,19 @@ class ViewportGL(QOpenGLWidget):
             if self._finish_body_drag(commit=True):
                 return
 
-            # Finish Scatter Brush stroke -> single undoable batch!
             if self._scatter_painting:
-                self._scatter_painting = False
+                if self._foliage_erase_xz is not None:
+                    ray_o, ray_d = self.screen_ray(event.position().x(), event.position().y())
+                    point = self._raycast_terrain_point(ray_o, ray_d)
+                    if point is not None:
+                        self._collect_foliage_erase(point)
+                    objects = list(self._foliage_erase_touched.values())
+                    self._clear_scatter_stroke()
+                    if objects:
+                        self.foliageEraseStrokeCompleted.emit(objects)
+                    return
                 items = list(self._scatter_stroke_items)
-                self._scatter_stroke_items.clear()
-                self._last_scatter_pt = None
+                self._clear_scatter_stroke()
                 if items:
                     self.scatterStrokeCompleted.emit(items)
                 return
@@ -5306,9 +5429,8 @@ class ViewportGL(QOpenGLWidget):
         self._gizmo_drag_angle_delta = 0.0
         self._gizmo_live_label = ""
         self._end_plume_drag()
-        self._dragging_road_node = self._scatter_painting = False
-        self._scatter_stroke_items.clear()
-        self._last_scatter_pt = None
+        self._dragging_road_node = False
+        self._clear_scatter_stroke()
         self._lmb_down = self._rmb_down = self._rmb_used_fly = self._pan_dragging = False
         self._marquee_pending = self._marquee_active = False
         self._native_camera_anchor = self._scroll_camera_anchor = self._drag_camera_anchor = None

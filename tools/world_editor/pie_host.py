@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -38,7 +39,8 @@ from PySide6.QtWidgets import (
 
 from game_caps import CAMERA_VIEWS, MAX_DRAW_DIST, apply_base_game_render_env, clamp_ai
 from live_link import LiveLinkClient
-from theme import ACCENT_GREEN, BG_ROOT, BORDER, TEXT_PRIMARY, TEXT_SECONDARY, svg_icon
+from native_preview import create_playtest_controls, create_playtest_surface
+from theme import ACCENT_GREEN, BG_ROOT, TEXT_PRIMARY, TEXT_SECONDARY, svg_icon
 
 
 def pick_free_live_port() -> int:
@@ -47,6 +49,20 @@ def pick_free_live_port() -> int:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
 
+
+
+def request_confirmed_map_load(client, path: str | Path, sha: str) -> tuple[dict[str, Any], float]:
+    sha = sha.lower()
+    if len(sha) != 64 or any(char not in "0123456789abcdef" for char in sha):
+        raise ValueError("A SHA-256 map content hash is required to confirm the sync.")
+    start = time.perf_counter()
+    reply = client.load_map(path, expect_sha=sha)
+    round_trip_ms = (time.perf_counter() - start) * 1000
+    if reply.get("ok") is not True:
+        raise RuntimeError(str(reply.get("err") or reply.get("error") or "The game did not confirm the map load."))
+    if reply.get("sha256") != sha:
+        raise RuntimeError("The game acknowledged a different map revision.")
+    return reply, round_trip_ms
 
 class _PlaybackControls(QLayout):
     """Wrap the live controls to their natural size in a narrow viewport."""
@@ -105,6 +121,56 @@ class _PlaybackControls(QLayout):
             x += width + self.spacing()
             row_height = max(row_height, hint.height())
         return y + row_height
+
+
+def _fallback_playtest_controls(parent: QWidget) -> QFrame:
+    bar = QFrame(parent)
+    bar.setStyleSheet("QFrame { background: #142219; border-bottom: 1px solid #2b6e44; }")
+    layout = QVBoxLayout(bar)
+    layout.setContentsMargins(10, 5, 10, 5)
+    layout.setSpacing(6)
+    status_row = QHBoxLayout()
+    layout.addLayout(status_row)
+    state = QLabel("Ready", bar)
+    state.setObjectName("lbl_state")
+    state.setStyleSheet(f"color: {ACCENT_GREEN}; font-weight: 700; font-size: 9pt; background: transparent;")
+    status_row.addWidget(state)
+    detail = QLabel(bar)
+    detail.setObjectName("lbl_detail")
+    detail.setWordWrap(True)
+    detail.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.2pt; background: transparent;")
+    status_row.addWidget(detail, 1)
+
+    controls = _PlaybackControls()
+    layout.addLayout(controls)
+    for name, label, hint in (
+        ("btn_stop", "Stop", "Stop playtest (Shift+Esc)"),
+        ("btn_restart", "Restart", ""),
+        ("btn_reset_car", "Reset Car", "Reset the player car"),
+        ("btn_live_pause", "Pause", "Pause or resume the simulation"),
+        ("btn_live_step", "Step", "Advance one tick while paused"),
+        ("cmb_live_speed", None, "Simulation speed"),
+        ("cmb_aspect_ratio", None, "Game view aspect ratio"),
+        ("cmb_camera_view", None, "Race camera view"),
+        ("btn_free_cam", "Free Camera", "Toggle the free camera"),
+        ("btn_ai_drive", "AI Driver", "Let AI drive the player car along the racing line"),
+        ("cmb_arcade", None, "Arcade mode"),
+        ("btn_focus_game", "Focus Game", "Give keyboard and controller focus to the game"),
+        ("btn_popout", "Pop Out", ""),
+    ):
+        if label is None:
+            widget = QComboBox(bar)
+            if name == "cmb_arcade":
+                widget.setMinimumWidth(128)
+        else:
+            widget = QPushButton(label, bar)
+            widget.setCheckable(name in ("btn_live_pause", "btn_free_cam", "btn_ai_drive"))
+            if name == "btn_stop":
+                widget.setProperty("danger", True)
+        widget.setObjectName(name)
+        widget.setToolTip(hint)
+        controls.addWidget(widget)
+    return bar
 
 
 # Win32 window style & message constants
@@ -699,9 +765,9 @@ def _win32_kernel32():
     return k32
 
 
-def _qt_key_to_vk(event: QKeyEvent) -> int:
+def _qt_key_to_vk(event: QKeyEvent, *, native: bool = True) -> int:
     """Resolve Win32 virtual-key code from a Qt key event (with fallback map for synthetic events)."""
-    vk = int(event.nativeVirtualKey())
+    vk = int(event.nativeVirtualKey()) if native else 0
     if vk:
         return vk
     k = event.key()
@@ -716,6 +782,11 @@ def _qt_key_to_vk(event: QKeyEvent) -> int:
         Qt.Key.Key_Escape: 0x1B,
         Qt.Key.Key_Tab: 0x09,
         Qt.Key.Key_Backspace: 0x08,
+        Qt.Key.Key_Delete: 0x2E,
+        Qt.Key.Key_PageUp: 0x21,
+        Qt.Key.Key_PageDown: 0x22,
+        Qt.Key.Key_Home: 0x24,
+        Qt.Key.Key_End: 0x23,
         Qt.Key.Key_Left: 0x25,
         Qt.Key.Key_Up: 0x26,
         Qt.Key.Key_Right: 0x27,
@@ -761,6 +832,9 @@ class PieHostWidget(QWidget):
     pieStatusChanged = Signal(str)
     pieRestartRequested = Signal()
     pieLogLine = Signal(str)
+    liveReady = Signal(object)
+    presentationChanged = Signal()
+    frameStreamUnavailable = Signal(object)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -788,6 +862,17 @@ class PieHostWidget(QWidget):
         self._app_filter_installed = False
         self._live_port: int | None = None
         self._live_client: LiveLinkClient | None = None
+        self._ready_live_client: LiveLinkClient | None = None
+        self._frame_surface: QWidget | None = None
+        self._frame_dir: tempfile.TemporaryDirectory | None = None
+        self._input_socket: socket.socket | None = None
+        self._input_path = ""
+        self._pressed_keys: set[int] = set()
+        self._input_timer = QTimer(self)
+        self._input_timer.setInterval(100)
+        self._input_timer.timeout.connect(self._send_embedded_input)
+        self.liveReady.connect(self._set_live_ready)
+        self.frameStreamUnavailable.connect(self._use_external_game_window)
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -795,111 +880,68 @@ class PieHostWidget(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # Top Unreal-style PIE control bar
-        self.bar = QFrame()
-        self.bar.setStyleSheet(
-            f"QFrame {{ background: #142219; border-bottom: 1px solid #2b6e44; }}"
-        )
-        bar_lay = QVBoxLayout(self.bar)
-        bar_lay.setContentsMargins(10, 5, 10, 5)
-        bar_lay.setSpacing(6)
-        state_row = QHBoxLayout()
-        bar_lay.addLayout(state_row)
-        controls = _PlaybackControls()
-        bar_lay.addLayout(controls)
+        self.bar = create_playtest_controls(self) or _fallback_playtest_controls(self)
+        self.lbl_state = self.bar.findChild(QLabel, "lbl_state")
+        self.lbl_detail = self.bar.findChild(QLabel, "lbl_detail")
 
-        self.lbl_state = QLabel("● PIE READY")
-        self.lbl_state.setStyleSheet(
-            f"color: {ACCENT_GREEN}; font-weight: 700; font-size: 9pt; background: transparent;"
-        )
-        self.lbl_detail = QLabel("")
-        self.lbl_detail.setWordWrap(True)
-        self.lbl_detail.setStyleSheet(f"color: {TEXT_SECONDARY}; font-size: 8.2pt; background: transparent;")
-
-        self.btn_free_cam = QPushButton(" Free Cam (6-DOF)")
-        self.btn_free_cam.setCheckable(True)
-        self.btn_free_cam.setToolTip(
-            "Toggle true 6-DOF Free Camera inside PIE (F4 in-game, WASD + Q/E + arrows/mouse to fly)"
-        )
+        self.btn_free_cam = self.bar.findChild(QPushButton, "btn_free_cam")
         self.btn_free_cam.toggled.connect(self._on_free_cam_toggled)
 
-        self.btn_ai_drive = QPushButton(" AI Auto-Drive")
-        self.btn_ai_drive.setCheckable(True)
-        self.btn_ai_drive.setToolTip("Let AI drive your player car along the edited ILIN racing line live!")
+        self.btn_ai_drive = self.bar.findChild(QPushButton, "btn_ai_drive")
         self.btn_ai_drive.toggled.connect(self._on_ai_drive_toggled)
 
-        self.cmb_arcade = QComboBox()
-        self.cmb_arcade.setMinimumWidth(128)
-        self.cmb_arcade.setToolTip("Live Arcade / Custom Game Mode overlay")
+        self.cmb_arcade = self.bar.findChild(QComboBox, "cmb_arcade")
         for key, title in ARCADE_MODES:
             self.cmb_arcade.addItem(title, key)
         self.cmb_arcade.currentIndexChanged.connect(self._on_arcade_changed)
 
-        self.btn_focus_game = QPushButton(" Focus Controls")
-        self.btn_focus_game.setToolTip(f"Give keyboard & controller focus to embedded {GAME_EXE_LABEL}")
+        self.btn_focus_game = self.bar.findChild(QPushButton, "btn_focus_game")
         self.btn_focus_game.clicked.connect(self.focus_embedded_game)
 
-        self.btn_restart = QPushButton(" Restart")
+        self.btn_restart = self.bar.findChild(QPushButton, "btn_restart")
         self.btn_restart.setIcon(svg_icon("rotate"))
         self.btn_restart.clicked.connect(self.pieRestartRequested.emit)
 
-        self.btn_reset_car = QPushButton("Reset Car")
+        self.btn_reset_car = self.bar.findChild(QPushButton, "btn_reset_car")
         self.btn_reset_car.setIcon(svg_icon("car"))
-        self.btn_reset_car.setToolTip("Reset player car to track via Live Link")
         self.btn_reset_car.clicked.connect(lambda: self.live_reset_car(0))
 
-        self.btn_live_pause = QPushButton("Pause")
-        self.btn_live_pause.setCheckable(True)
-        self.btn_live_pause.setToolTip("Pause / Resume simulation over Live Link")
+        self.btn_live_pause = self.bar.findChild(QPushButton, "btn_live_pause")
         self.btn_live_pause.toggled.connect(self._on_pause_toggled)
 
-        self.btn_live_step = QPushButton("Step")
-        self.btn_live_step.setToolTip("Step simulation forward 1 tick while paused (Live Link)")
+        self.btn_live_step = self.bar.findChild(QPushButton, "btn_live_step")
         self.btn_live_step.clicked.connect(lambda: self.live_step_frame(1))
 
-        self.cmb_live_speed = QComboBox()
-        self.cmb_live_speed.setToolTip("Simulation speed multiplier via Live Link")
+        self.cmb_live_speed = self.bar.findChild(QComboBox, "cmb_live_speed")
         for lbl, spd in (("1x Speed", 1.0), ("0.5x Slow", 0.5), ("2x Fast", 2.0)):
             self.cmb_live_speed.addItem(lbl, spd)
         self.cmb_live_speed.currentIndexChanged.connect(self._on_speed_changed)
 
-        self.cmb_camera_view = QComboBox()
-        self.cmb_camera_view.setToolTip("Race camera view (same views as the in-game view button)")
+        self.cmb_camera_view = self.bar.findChild(QComboBox, "cmb_camera_view")
         self.cmb_camera_view.addItem("Game Camera", -1)
         for view, name in CAMERA_VIEWS:
             self.cmb_camera_view.addItem(name, view)
         self.cmb_camera_view.currentIndexChanged.connect(self._on_camera_view_changed)
 
-        self.cmb_aspect_ratio = QComboBox()
-        self.cmb_aspect_ratio.setToolTip("Game View preview aspect ratio")
+        self.cmb_aspect_ratio = self.bar.findChild(QComboBox, "cmb_aspect_ratio")
         for ar in ("Free Aspect", "16:9", "16:10", "21:9", "32:9", "4:3"):
             self.cmb_aspect_ratio.addItem(ar, ar)
         self.cmb_aspect_ratio.currentIndexChanged.connect(self._on_aspect_changed)
         self._aspect_ratio_mode = "Free Aspect"
         self._live_paused = False
 
-        self.btn_popout = QPushButton(" Pop Out")
+        self.btn_popout = self.bar.findChild(QPushButton, "btn_popout")
         self.btn_popout.setIcon(svg_icon("popout"))
         self.btn_popout.clicked.connect(self.pop_out_window)
 
-        self.btn_stop = QPushButton("Stop PIE")
-        self.btn_stop.setToolTip("Stop Play In Editor (Shift+Esc)")
+        self.btn_stop = self.bar.findChild(QPushButton, "btn_stop")
         self.btn_stop.setIcon(svg_icon("stop", "#ff99a2"))
-        self.btn_stop.setProperty("danger", True)
-        self.btn_stop.clicked.connect(self.stop_pie)
+        self.btn_stop.clicked.connect(lambda: self.stop_pie())
 
-        state_row.addWidget(self.lbl_state)
-        state_row.addWidget(self.lbl_detail, 1)
-        for button in (self.btn_stop, self.btn_restart, self.btn_reset_car,
-                       self.btn_live_pause, self.btn_live_step, self.cmb_live_speed, self.cmb_aspect_ratio,
-                       self.cmb_camera_view, self.btn_free_cam, self.btn_ai_drive, self.cmb_arcade,
-                       self.btn_focus_game, self.btn_popout):
-            controls.addWidget(button)
         if sys.platform != "win32":
-            self.btn_focus_game.setEnabled(False)
-            self.btn_popout.setEnabled(False)
-            self.btn_focus_game.setToolTip("Switch to the game window to give it keyboard focus.")
-            self.btn_popout.setToolTip("On this platform the game opens in a separate window.")
+            self.btn_focus_game.hide()
+            self.btn_popout.hide()
+            self.cmb_aspect_ratio.hide()
         root.addWidget(self.bar)
 
         # Aspect-ratio stage around native Win32 embed surface
@@ -931,6 +973,101 @@ class PieHostWidget(QWidget):
         return self._proc is not None and self._proc.poll() is None
 
     @property
+    def uses_external_game_window(self) -> bool:
+        return self.is_running and sys.platform != "win32" and self._frame_surface is None
+
+    @property
+    def has_embedded_frame_stream(self) -> bool:
+        return self._frame_surface is not None
+
+    def _open_frame_stream(self, env: dict[str, str]) -> None:
+        if sys.platform != "darwin":
+            return
+        # A short private path fits the Unix socket address even when the repository path does not.
+        folder = tempfile.TemporaryDirectory(prefix="eod-play-")
+        path = Path(folder.name)
+        frames = path / "frames"
+        keys = str(path / "keys")
+        if len(os.fsencode(keys)) >= 104:
+            folder.cleanup()
+            return
+        surface = None
+        try:
+            surface = create_playtest_surface(self.embed_container, frames)
+            if surface is None:
+                folder.cleanup()
+                return
+            channel = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            channel.setblocking(False)
+        except OSError:
+            if surface is not None:
+                surface.deleteLater()
+            folder.cleanup()
+            return
+        self._frame_dir = folder
+        self._frame_surface = surface
+        self._input_socket = channel
+        self._input_path = keys
+        self.embed_container.layout().addWidget(surface, 1)
+        env["EOD_EDITOR_FRAME_STREAM"] = str(frames)
+        env["EOD_EDITOR_INPUT_SOCKET"] = keys
+        self._input_timer.start()
+
+    def _close_frame_stream(self) -> None:
+        self._input_timer.stop()
+        self._send_embedded_input(focused=False)
+        if self._input_socket is not None:
+            self._input_socket.close()
+            self._input_socket = None
+        if self._frame_surface is not None:
+            surface = self._frame_surface
+            self._frame_surface = None
+            self.embed_container.layout().removeWidget(surface)
+            surface.hide()
+            surface.deleteLater()
+        if self._frame_dir is not None:
+            self._frame_dir.cleanup()
+            self._frame_dir = None
+
+    def _send_embedded_input(self, *, focused: bool | None = None) -> None:
+        if self._input_socket is None:
+            return
+        surface = self._frame_surface
+        if focused is None:
+            focused = surface is not None and surface.hasFocus() and self.window().isActiveWindow()
+        packet = bytearray(33)
+        if focused:
+            packet[0] = 1
+            for key in self._pressed_keys:
+                packet[1 + key // 8] |= 1 << (key % 8)
+        else:
+            self._pressed_keys.clear()
+        try:
+            self._input_socket.sendto(packet, self._input_path)
+        except OSError:
+            # The game may not have bound the socket yet. The next tick retries.
+            pass
+
+    def _use_external_game_window(self, client: LiveLinkClient) -> None:
+        if client is not self._live_client or self._frame_surface is None:
+            return
+        self._close_frame_stream()
+        self.presentationChanged.emit()
+
+    def restore_controls(self) -> None:
+        if self.bar.parentWidget() is not self:
+            self.layout().insertWidget(0, self.bar)
+            self.bar.show()
+
+    def _set_live_ready(self, client: LiveLinkClient) -> None:
+        if self._live_client is client:
+            self._ready_live_client = client
+
+    @property
+    def ready_for_live_sync(self) -> bool:
+        return self._live_client is not None and self._ready_live_client is self._live_client
+
+    @property
     def live_client(self) -> LiveLinkClient | None:
         return self._live_client
 
@@ -942,6 +1079,7 @@ class PieHostWidget(QWidget):
             except Exception:
                 pass
         self._live_client = client
+        self._ready_live_client = client
         self._live_port = int(client.port) if client is not None else None
 
     def set_live_pause(self, paused: bool) -> dict[str, Any] | None:
@@ -956,7 +1094,7 @@ class PieHostWidget(QWidget):
             return None
         try:
             resp = client.set_pause(bool(paused))
-            self.pieStatusChanged.emit(f"Live Link simulation: {'PAUSED' if paused else 'RESUMED'}")
+            self.pieStatusChanged.emit("Paused" if paused else "Running")
             return resp
         except Exception as exc:
             self.pieLogLine.emit(f"[LiveLink] set_pause({paused}) failed: {exc}")
@@ -1038,16 +1176,41 @@ class PieHostWidget(QWidget):
 
     def live_hotload_map(self, eodmap_path: str | Path, sha: str = "") -> dict[str, Any] | None:
         """Hot-reload an exported .eodmap archive in the running eod.exe over Live Link."""
-        client = self._live_client
-        if client is None:
+        if self._live_client is None:
             return None
         try:
-            resp = client.load_map(eodmap_path, expect_sha=sha)
-            self.pieStatusChanged.emit(f"Live Link: hot-loaded {Path(eodmap_path).name}")
-            return resp
+            reply, _ = self._request_live_map(eodmap_path, sha)
+            return reply
         except Exception as exc:
             self.pieLogLine.emit(f"[LiveLink] load_map({eodmap_path}) failed: {exc}")
             return None
+
+    def live_hotload_map_confirmed(self, eodmap_path: str | Path, *, sha: str) -> dict[str, Any]:
+        """Return the matching map-content acknowledgement, or raise if unconfirmed."""
+        client = self._live_client
+        if client is None:
+            raise RuntimeError("Live Link is not connected to a running game.")
+        reply, round_trip_ms = request_confirmed_map_load(client, eodmap_path, sha)
+        if client is not self._live_client:
+            raise RuntimeError("The game session changed during the map sync.")
+        self.pieStatusChanged.emit(f"Synced ({round_trip_ms:.0f} ms)")
+        return {**reply, "round_trip_ms": round_trip_ms}
+
+    def _request_live_map(
+        self, eodmap_path: str | Path, sha: str,
+    ) -> tuple[dict[str, Any], float]:
+        client = self._live_client
+        if client is None:
+            raise RuntimeError("Live Link is not connected to a running game.")
+        start = time.perf_counter()
+        reply = client.load_map(eodmap_path, expect_sha=sha)
+        round_trip_ms = (time.perf_counter() - start) * 1000
+        if client is not self._live_client:
+            raise RuntimeError("The running game session changed during the map sync.")
+        if reply.get("ok") is not True:
+            raise RuntimeError(str(reply.get("err") or reply.get("error") or "The running game did not confirm the map load."))
+        self.pieStatusChanged.emit(f"Live Link: mounted {Path(eodmap_path).name} ({round_trip_ms:.0f} ms)")
+        return reply, round_trip_ms
 
     def write_live_control(self, **updates: Any) -> None:
         """Atomically persist live PIE toggle / car-tuner settings to `EOD_PIE_CONTROL_FILE`."""
@@ -1176,11 +1339,9 @@ class PieHostWidget(QWidget):
         )
 
         self.btn_popout.setEnabled(sys.platform == "win32")
-        self.lbl_state.setText("● PIE STARTING")
-        self.lbl_detail.setText(f"{spec['label']}  |  EOD_MOD_DIR={Path(spec['mod_dir']).name}")
-        self.lbl_placeholder.setText(
-            f"Starting {exe_label} in viewport...\n\n{spec['label']}\nEOD_DIRECT_START = {spec['direct_start']}"
-        )
+        self.lbl_state.setText("Starting…")
+        self.lbl_detail.setText(str(spec["label"]))
+        self.lbl_placeholder.setText("Starting playtest…")
         self.lbl_placeholder.show()
 
         launch_args = list(spec.get("args") or [str(exe), "--windowed"])
@@ -1188,11 +1349,13 @@ class PieHostWidget(QWidget):
             f"[PIE] Launching {' '.join(launch_args)} | cwd={spec['cwd']} | renderer={spec.get('renderer_mode')} "
             f"| EOD_DIRECT_START={spec['direct_start']} | EOD_MOD_DIR={spec['mod_dir']}"
         )
+        env = dict(spec["env"])
+        self._open_frame_stream(env)
         try:
             self._proc = subprocess.Popen(
                 launch_args,
                 cwd=spec["cwd"],
-                env=spec["env"],
+                env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -1205,10 +1368,13 @@ class PieHostWidget(QWidget):
             self.pieLogLine.emit(f"[PIE][ERROR] Failed to launch {exe_label}: {exc}")
             self.pieStatusChanged.emit(f"PIE launch error: {exc}")
             self._proc = None
+            self._close_frame_stream()
             return False
 
         # Stream game stdout/stderr on a lightweight daemon thread into Output Log
         proc_ref = self._proc
+        client_ref = self._live_client
+        live_ready_line = f"[live_link] listening on 127.0.0.1:{self._live_port}"
 
         def _pump_stdout() -> None:
             try:
@@ -1218,6 +1384,10 @@ class PieHostWidget(QWidget):
                         if line:
                             if plume_ready is not None and line.startswith("[native] plume renderer ready ("):
                                 plume_ready.set()
+                            if line == live_ready_line:
+                                self.liveReady.emit(client_ref)
+                            if line.startswith("[editor] frame stream unavailable:"):
+                                self.frameStreamUnavailable.emit(client_ref)
                             self.pieLogLine.emit(f"[{exe_label}] {line}")
             except Exception:
                 pass
@@ -1227,7 +1397,7 @@ class PieHostWidget(QWidget):
         self._install_app_filter()
         self._embed_timer.start()
         self.pieLogLine.emit(f"[PIE] Started PID {self._proc.pid}; polling for game window...")
-        self.pieStatusChanged.emit(f"PIE launched PID {self._proc.pid}: {spec['label']}")
+        self.pieStatusChanged.emit("Playtest started")
         return True
 
     def _poll_embed_and_alive(self) -> None:
@@ -1241,12 +1411,14 @@ class PieHostWidget(QWidget):
             code = self._proc.returncode
             self._proc = None
             self._child_hwnd = 0
+            self._close_frame_stream()
             if self._live_client is not None:
                 try:
                     self._live_client.close()
                 except Exception:
                     pass
                 self._live_client = None
+            self._ready_live_client = None
             self._live_port = None
             if self._plume_ready is not None and not self._plume_ready.is_set():
                 self.pieStatusChanged.emit(f"Plume HQ failed to initialize (exit {code}). See the Output Log.")
@@ -1264,10 +1436,14 @@ class PieHostWidget(QWidget):
                 self.pieStopped.emit()
             return
 
-        if sys.platform != "win32":
+        if self._frame_surface is not None:
+            if self._frame_surface.property("frameSequence") and not self.lbl_placeholder.isHidden():
+                self.lbl_placeholder.hide()
+                self.lbl_state.setText("Running")
+        elif sys.platform != "win32":
             if not self._popped_out:
                 self._popped_out = True
-                self.lbl_state.setText("● PIE RUNNING")
+                self.lbl_state.setText("Running")
                 self.lbl_placeholder.setText("Play In Editor is running in the game window.\nClick Stop PIE to return.")
         elif not self._popped_out:
             if not self._child_hwnd:
@@ -1301,6 +1477,9 @@ class PieHostWidget(QWidget):
 
     def focus_embedded_game(self) -> bool:
         """Attach Win32 thread input and transfer keyboard focus + active state to embedded eod.exe."""
+        if self._frame_surface is not None:
+            self._frame_surface.setFocus()
+            return True
         if sys.platform != "win32" or not self._child_hwnd or self._popped_out:
             return False
         try:
@@ -1352,7 +1531,7 @@ class PieHostWidget(QWidget):
             self._child_hwnd = hwnd
             self._last_embedded_size = (0, 0)
             self.lbl_placeholder.hide()
-            self.lbl_state.setText("● PIE RUNNING")
+            self.lbl_state.setText("Running")
             self._sync_embedded_geometry()
             self.focus_embedded_game()
             # Re-sync after Vulkan swapchain creation so client rect & HUD never clip on left/right edges
@@ -1531,6 +1710,7 @@ class PieHostWidget(QWidget):
             except Exception:
                 pass
             self._live_client = None
+        self._ready_live_client = None
         self._live_port = None
         if sys.platform == "win32" and self._child_hwnd:
             try:
@@ -1549,9 +1729,10 @@ class PieHostWidget(QWidget):
                     except Exception:
                         pass
             self._proc = None
+        self._close_frame_stream()
         self._child_hwnd = 0
         self._popped_out = False
-        self.lbl_state.setText("● PIE STOPPED")
+        self.lbl_state.setText("Stopped")
         if emit_signal:
             self.pieStatusChanged.emit("PIE stopped — returned to OpenGL 3D Editor")
             self.pieStopped.emit()
@@ -1559,9 +1740,35 @@ class PieHostWidget(QWidget):
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if obj is self.embed_stage and event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
             self._apply_aspect_ratio_layout()
-        if (event.type() == QEvent.Type.KeyPress and isinstance(event, QKeyEvent)
+        kind = event.type()
+        surface = self._frame_surface
+        if surface is not None:
+            if obj is surface and kind in (QEvent.Type.FocusOut, QEvent.Type.Hide):
+                self._send_embedded_input(focused=False)
+            if obj is self.window() and kind == QEvent.Type.WindowDeactivate:
+                self._send_embedded_input(focused=False)
+            if QApplication.focusWidget() is surface and isinstance(event, QKeyEvent):
+                stop = event.key() == Qt.Key.Key_Escape and event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+                if stop and kind == QEvent.Type.KeyPress:
+                    self.stop_pie()
+                    return True
+                key = _qt_key_to_vk(event, native=False)
+                shortcut = event.modifiers() & Qt.KeyboardModifier.MetaModifier
+                if key and not shortcut:
+                    if kind == QEvent.Type.ShortcutOverride:
+                        event.accept()
+                        return True
+                    if kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                        if not event.isAutoRepeat():
+                            if kind == QEvent.Type.KeyPress:
+                                self._pressed_keys.add(key)
+                            else:
+                                self._pressed_keys.discard(key)
+                            self._send_embedded_input()
+                        return True
+        if (kind == QEvent.Type.KeyPress and isinstance(event, QKeyEvent)
                 and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_F5)
-                and self.is_running and self._last_spec and self._last_spec.get("map_test")):
+                and self.isVisible() and self.is_running and self._last_spec and self._last_spec.get("map_test")):
             self.stop_pie()
             return True
         if self.is_running and not self._popped_out and self._child_hwnd:

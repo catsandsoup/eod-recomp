@@ -30,13 +30,15 @@ elseif(NOT APPLE)
   target_link_libraries(eod_native_kit_core PUBLIC OpenSSL::Crypto)
 endif()
 
-add_library(eod_native_kit SHARED native_kit_api.cpp)
+add_library(eod_native_kit SHARED native_kit_api.cpp asset_search.cpp navigation_checks.cpp spline_placement.cpp gizmo_geometry.cpp map_geometry.cpp scatter_brush.cpp)
 target_link_libraries(eod_native_kit PRIVATE eod_native_kit_core)
 set_target_properties(eod_native_kit PROPERTIES
-  PREFIX ""
   POSITION_INDEPENDENT_CODE ON
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools/native_kit"
 )
+if(WIN32)
+  set_target_properties(eod_native_kit PROPERTIES PREFIX "")
+endif()
 
 add_executable(eod_kit_cli eod_kit_cli.cpp)
 target_link_libraries(eod_kit_cli PRIVATE eod_native_kit_core)

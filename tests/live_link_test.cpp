@@ -146,7 +146,7 @@ std::string make_ustar_header(const std::string &name, size_t size) {
     return h;
 }
 
-std::string write_test_eodmap(const fs::path &path, float deck_y) {
+std::string write_test_eodmap(const fs::path &path, float deck_y, float route_x = 4.f, bool overlap = false) {
     // 1. Valid GLB (4 vertices, 2 triangles forming a deck quad at y = deck_y) matching collision.eodcol
     constexpr uint32_t kVerts = 4u, kIndices = 6u;
     const float verts[12] = {-30.f, deck_y, -30.f, 30.f, deck_y, -30.f, 30.f, deck_y, 30.f, -30.f, deck_y, 30.f};
@@ -205,6 +205,10 @@ std::string write_test_eodmap(const fs::path &path, float deck_y) {
         {"finish_gates", Json::array()},
         {"ai_waypoints", Json::array()},
     };
+    for (const auto &p : std::array<eod::vfs::MapPoint, 3>{{
+            {route_x, deck_y, 0.f}, {route_x, deck_y, overlap ? 0.f : 10.f}, {2 * route_x, deck_y, 5.f}}}) {
+        spawns["navigation_route"].push_back({{"position", p}, {"normal", {0.f, 1.f, 0.f}}, {"heading_deg", 0.f}});
+    }
     const std::string spawns_s = spawns.dump(-1, ' ', true);
 
     // 4. manifest.json + canonical digest
@@ -418,6 +422,16 @@ int main(int argc, char **argv) {
         return 0;
     }
     const std::string content_sha = write_test_eodmap(map_path, 4.0f);
+    std::string digest_error;
+    const std::string archive_sha = eod::vfs::map_archive_sha256(map_path, digest_error);
+    CHECK(!archive_sha.empty() && archive_sha != content_sha);
+    // Live edits accept either digest. Regular mounts still require archive hashes.
+    CHECK(!eod::vfs::prepare_map(map_path, digest_error, content_sha));
+    CHECK(digest_error == "Archive SHA-256 mismatch");
+    auto prepared = eod::vfs::prepare_map(map_path, digest_error, content_sha,
+                                           eod::vfs::MapHashPolicy::ContentOrArchive);
+    CHECK(prepared && prepared->sha256 == content_sha);
+    prepared.reset();
 
     try {
         ClientSock cli = connect_localhost(port);
@@ -456,10 +470,36 @@ int main(int argc, char **argv) {
         CHECK(r_map.value("ok", false));
         CHECK(r_map.value("sha256", "") == content_sha);
         CHECK(r_map.value("triangles", 0) == 2);
+        CHECK(r_map.value("navigation_nodes", 0) == 3);
         auto active = eod::vfs::active_map();
         CHECK(active && active->sha256 == content_sha);
         eod::physics::MapContact hit;
         CHECK(active && active->collision.ground({0.f, 10.f, 0.f}, -50.f, hit) && nearf(hit.point[1], 4.0f));
+
+        write_test_eodmap(map_path, 4.0f, -4.f, true);
+        Json invalid_route = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()}});
+        CHECK(!invalid_route.value("ok", true));
+        CHECK(eod::vfs::active_map() == active);
+        const auto new_sha = write_test_eodmap(map_path, 4.0f, -4.f);
+        Json route_edit = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()}, {"expect_sha", new_sha}});
+        CHECK(route_edit.value("ok", false) && route_edit.value("navigation_nodes", 0) == 3);
+        const auto updated = eod::vfs::active_map();
+        CHECK(updated && updated->navigation_route.size() == 3 && nearf(updated->navigation_route[0][0], -4.f));
+        for (const auto &stale_sha : {content_sha, archive_sha}) {
+            Json stale = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()},
+                                   {"expect_sha", stale_sha}});
+            CHECK(!stale.value("ok", true));
+            CHECK(stale.value("error", "") == "Archive SHA-256 mismatch");
+            CHECK(eod::vfs::active_map() == updated);
+        }
+        const auto new_archive_sha = eod::vfs::map_archive_sha256(map_path, digest_error);
+        CHECK(!new_archive_sha.empty() && new_archive_sha != new_sha);
+        Json archive_edit = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()},
+                                      {"expect_sha", new_archive_sha}});
+        CHECK(archive_edit.value("ok", false) && archive_edit.value("sha256", "") == new_sha);
+        Json route_state = rpc(cli, {{"id", 7}, {"cmd", "state"}});
+        CHECK(route_state["state"]["map"]["navigation_nodes"] == 3);
+        CHECK(route_state["state"]["race_tick"] == tick_paused + 4u);
 
         // 5. car.pose + car.reset across slot 0 and slot 127 (well past 20!)
         for (uint32_t slot : {0u, 127u}) {

@@ -14,6 +14,7 @@ Never modifies retail .TRK files on disk.
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import math
@@ -23,6 +24,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import NotImplementedType
 from typing import Any
 
 import numpy as np
@@ -727,6 +729,9 @@ class RoadGraph:
         main = {nid: n for nid, n in self.nodes.items() if not n.is_side}
         if len(main) < 3:
             return next(iter(main), None), "A lap needs at least three main waypoints."
+        start = next((n.node_id for n in main.values() if n.retail_index == 0), min(main))
+        if (issue := self._native_lap_route_issue(main, start)) is not NotImplemented:
+            return issue
         successors = {nid: [] for nid in main}
         for edge in self.edges:
             if edge.a in main and edge.b in main:
@@ -738,7 +743,6 @@ class RoadGraph:
             length = math.dist((a.x, a.y, a.z), (b.x, b.y, b.z))
             if not math.isfinite(length) or length < 0.01:
                 return nid, f"Waypoint {nid} has a missing position or overlaps the next waypoint."
-        start = next((n.node_id for n in main.values() if n.retail_index == 0), min(main))
         visited = set()
         current = start
         while current not in visited:
@@ -750,6 +754,44 @@ class RoadGraph:
             missing = next(nid for nid in main if nid not in visited)
             return missing, f"Waypoint {missing} belongs to a separate loop. Connect it to the starting loop."
         return None
+
+    def _native_lap_route_issue(
+        self, main: dict[int, RoadNode], start: int,
+    ) -> tuple[int, str] | None | NotImplementedType:
+        try:
+            from native_kit import _get_lib
+        except ImportError:
+            return NotImplemented
+
+        check = getattr(_get_lib(), "nk_check_lap_route", None)
+        if check is None or start not in main:
+            return NotImplemented
+        node_ids = tuple(main)
+        indices = {nid: i for i, nid in enumerate(node_ids)}
+        xyz = np.asarray([(n.x, n.y, n.z) for n in main.values()], dtype=np.float64)
+        edges = np.asarray([(indices[e.a], indices[e.b]) for e in self.edges
+                            if e.a in indices and e.b in indices], dtype=np.uint32)
+        issue_index = ctypes.c_uint32()
+        detail = ctypes.c_uint32()
+        doubles = ctypes.POINTER(ctypes.c_double)
+        indices_ptr = ctypes.POINTER(ctypes.c_uint32)
+        check.argtypes = [doubles, ctypes.c_uint32, indices_ptr, ctypes.c_uint32,
+                          ctypes.c_uint32, indices_ptr, indices_ptr]
+        check.restype = ctypes.c_int
+        status = check(xyz.ctypes.data_as(doubles), len(main), edges.ctypes.data_as(indices_ptr),
+                       len(edges), indices[start], ctypes.byref(issue_index), ctypes.byref(detail))
+        if status == 0:
+            return None
+        if not 1 <= status <= 4 or issue_index.value >= len(node_ids):
+            return NotImplemented
+        waypoint = node_ids[issue_index.value]
+        if status == 1:
+            return waypoint, f"Waypoint {waypoint} has {detail.value} forward main links. A lap needs one."
+        if status == 2:
+            return waypoint, f"Waypoint {waypoint} has a missing position or overlaps the next waypoint."
+        if status == 3:
+            return waypoint, f"The racing line loops back to waypoint {waypoint} before reaching the start."
+        return waypoint, f"Waypoint {waypoint} belongs to a separate loop. Connect it to the starting loop."
 
     def node_kind(self, node_id: int) -> str:
         deg = len(self.neighbors(node_id))

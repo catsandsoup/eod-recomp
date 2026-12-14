@@ -13,12 +13,14 @@
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "vfs/custom_map.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 
 extern "C" void f_001A2D20_orig();
 extern "C" void f_0017E000();
@@ -305,45 +307,98 @@ void sync_opt_terrain_mask() {
     }
 }
 
+bool route_target(const std::vector<eod::vfs::MapPoint> &route, float x, float z, float fx, float fz,
+                  float speed, float &tx, float &tz) {
+    if (route.size() < 3) return false;
+    size_t nearest = 0;
+    double fraction = 0.0;
+    double best = std::numeric_limits<double>::infinity();
+    double lap_length = 0.0;
+    for (size_t i = 0; i < route.size(); ++i) {
+        const auto &a = route[i];
+        const auto &b = route[(i + 1) % route.size()];
+        const double dx = double(b[0]) - a[0], dz = double(b[2]) - a[2];
+        const double length_squared = dx * dx + dz * dz;
+        if (length_squared <= 0.0) continue;
+        const double length = std::sqrt(length_squared);
+        lap_length += length;
+        const double off_x = double(x) - a[0], off_z = double(z) - a[2];
+        const double t = std::clamp((off_x * dx + off_z * dz) / length_squared, 0.0, 1.0);
+        const double side_x = off_x - t * dx, side_z = off_z - t * dz;
+        const double forward = std::clamp((dx * fx + dz * fz) / length, -1.0, 1.0);
+        // Use car direction to disambiguate nearby parallel segments and crossings.
+        const double score = side_x * side_x + side_z * side_z + 16.0 * (1.0 - forward);
+        if (score < best) {
+            best = score;
+            nearest = i;
+            fraction = t;
+        }
+    }
+    if (!std::isfinite(best) || !std::isfinite(lap_length) || lap_length <= 0.0) return false;
+
+    double lead = std::clamp(8.0 + 0.45 * speed, 8.0, 32.0);
+    // Whole laps return to the projected position. Walk only the remaining arc.
+    if (lead >= lap_length) lead = std::fmod(lead, lap_length);
+    for (size_t offset = 0; offset <= route.size(); ++offset) {
+        const size_t i = (nearest + offset) % route.size();
+        const auto &a = route[i];
+        const auto &b = route[(i + 1) % route.size()];
+        const double dx = double(b[0]) - a[0], dz = double(b[2]) - a[2];
+        const double length = std::hypot(dx, dz);
+        if (length <= 0.0) continue;
+        const double remaining = (1.0 - fraction) * length;
+        const double t = std::min(1.0, fraction + lead / length);
+        tx = float(a[0] + t * dx);
+        tz = float(a[2] + t * dz);
+        if (lead <= remaining) break;
+        lead -= remaining;
+        fraction = 0.0;
+    }
+    return true;
+}
+
 void drive_player_along_ilin(uint32_t car) {
     const float x = rf(car + 0x88), z = rf(car + 0x90);
     const float vx = rf(car + 0x104), vz = rf(car + 0x10C), speed = std::hypot(vx, vz);
     const float rx = rf(car + 0x64), rz = rf(car + 0x6C), fx = rf(car + 0x7C), fz = rf(car + 0x84);
     if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(fx) || !std::isfinite(fz)) return;
 
-    // Locate active ILIN resource in cache table 0x3CD190..0x3CD1B4
-    const uint32_t entries = ee_r32(0x3CD1B4);
-    uint32_t resource = 0;
-    if (entries >= 1 && entries <= 8) {
-        for (uint32_t i = 0; i < entries; ++i) {
-            const uint32_t p = 0x3CD190 + i * 12;
-            const uint32_t cand = ee_r32(p);
-            if (valid(cand, 48) && ee_r32(cand) == 0x104F128B && ee_r32(cand + 8) == 60) {
-                resource = cand;
-                if (ee_r32(p + 4) == 0x101) break;
-            }
-        }
-    }
     float tx = x + fx * 25.0f, tz = z + fz * 25.0f;
-    if (resource) {
-        const uint32_t count = ee_r32(resource + 28) >> 16;
-        const uint32_t root = ee_r32(resource + 32);
-        if (count >= 3 && count <= 4096 && valid(root, count * 60)) {
-            uint32_t best_idx = 0;
-            float best_score = 1e30f;
-            for (uint32_t i = 0; i < count; ++i) {
-                const uint32_t np = root + i * 60;
-                const float nx = rf(np), nz = rf(np + 4);
-                const float d2 = (nx - x) * (nx - x) + (nz - z) * (nz - z);
-                if (d2 < best_score) {
-                    best_score = d2;
-                    best_idx = i;
+    uint32_t resource = 0;
+    const auto map = eod::vfs::active_map();
+    if (!map || !route_target(map->navigation_route, x, z, fx, fz, speed, tx, tz)) {
+        // Locate active ILIN resource in cache table 0x3CD190..0x3CD1B4
+        const uint32_t entries = ee_r32(0x3CD1B4);
+        if (entries >= 1 && entries <= 8) {
+            for (uint32_t i = 0; i < entries; ++i) {
+                const uint32_t p = 0x3CD190 + i * 12;
+                const uint32_t cand = ee_r32(p);
+                if (valid(cand, 48) && ee_r32(cand) == 0x104F128B && ee_r32(cand + 8) == 60) {
+                    resource = cand;
+                    if (ee_r32(p + 4) == 0x101) break;
                 }
             }
-            const uint32_t target_idx = (best_idx + 2) % count;
-            const uint32_t tp = root + target_idx * 60;
-            tx = rf(tp);
-            tz = rf(tp + 4);
+        }
+        if (resource) {
+            const uint32_t count = ee_r32(resource + 28) >> 16;
+            const uint32_t root = ee_r32(resource + 32);
+            if (count >= 3 && count <= 4096 && valid(root, count * 60)) {
+                uint32_t best_idx = 0;
+                float best_score = 1e30f;
+                for (uint32_t i = 0; i < count; ++i) {
+                    const uint32_t np = root + i * 60;
+                    const float nx = rf(np), nz = rf(np + 4);
+                    const float d2 = (nx - x) * (nx - x) + (nz - z) * (nz - z);
+                    if (d2 < best_score) {
+                        best_score = d2;
+                        best_idx = i;
+                    }
+                }
+                const uint32_t target_idx = (best_idx + 2) % count;
+                const uint32_t tp = root + target_idx * 60;
+                tx = rf(tp);
+                tz = rf(tp + 4);
+            }
         }
     }
     const float dx = tx - x, dz = tz - z;

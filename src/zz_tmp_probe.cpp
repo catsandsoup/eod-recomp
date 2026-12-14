@@ -1,3 +1,17 @@
+// The generated runtime calls these wrappers on every platform. The debug
+// watchpoint implementation uses Win32 exception handling.
+#ifndef _WIN32
+extern "C" void f_0016C7C8_orig(void);
+extern "C" void f_001699B0_orig(void);
+
+extern "C" void f_0016C7C8(void) {
+    f_0016C7C8_orig();
+}
+
+extern "C" void f_001699B0(void) {
+    f_001699B0_orig();
+}
+#else
 // TEMP probe (delete before commit)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -50,3 +64,4 @@ extern "C" void f_001699B0(void) {
         fprintf(stderr, "[watch] armed\n");
     }
 }
+#endif

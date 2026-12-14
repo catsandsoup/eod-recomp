@@ -227,6 +227,9 @@ CompileResult compile_eodmap(const CompileInput &in, const std::filesystem::path
         {"ai_waypoints", Json::array()},
     };
     for (const auto &sp : in.spawns) {
+        if (sp.role == "navigation_route" && !spawns.contains(sp.role)) {
+            spawns[sp.role] = Json::array();
+        }
         if (!spawns.contains(sp.role)) continue;
         double len = std::hypot(sp.normal[0], sp.normal[1], sp.normal[2]);
         std::array<double, 3> n = sp.normal;
@@ -241,6 +244,23 @@ CompileResult compile_eodmap(const CompileInput &in, const std::filesystem::path
         spawns["grid_starts"].empty() && spawns["battle_respawns"].empty()) {
         res.error = "Place a start gate or respawn before compiling a replacement .eodmap";
         return res;
+    }
+
+    if (spawns.contains("navigation_route")) {
+        const auto &route = spawns["navigation_route"];
+        if (route.size() < 3 || route.size() > 4096) {
+            res.error = "A navigation route needs 3 to 4096 waypoints";
+            return res;
+        }
+        for (size_t i = 0; i < route.size(); ++i) {
+            const auto a = route[i]["position"].get<std::array<double, 3>>();
+            const auto b = route[(i + 1) % route.size()]["position"].get<std::array<double, 3>>();
+            if (!std::isfinite(a[1]) || !std::isfinite(a[0]) || !std::isfinite(a[2]) ||
+                std::hypot(a[0] - b[0], a[2] - b[2]) < 0.01) {
+                res.error = "Invalid waypoint in the navigation route";
+                return res;
+            }
+        }
     }
 
     const std::string spawns_s = spawns.dump(-1, ' ', true);

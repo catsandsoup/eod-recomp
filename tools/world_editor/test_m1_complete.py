@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import QApplication
 
 from app import configure_opengl_format
 import blank_track
+from eodmap import export_eodmap
 from home_hub import HomeHubDialog
 from live_link import LiveLinkClient
 from main_window import EodWorldEditorWindow
@@ -122,8 +124,12 @@ class TestM1Complete(unittest.TestCase):
             entries = summary["catalog"]["entries"]
             win._on_universal_catalog_loaded(win._universal_job_gen, entries)
             win.explorer.btn_universal_lib.setChecked(True)
+            hierarchy_tab = win.explorer.tabs.currentIndex()
+            win.asset_library_dock.close()
             win.focus_asset_library_search()
-            self.assertEqual(win.explorer.tabs.currentIndex(), 1)
+            self.assertEqual(win.explorer.tabs.currentIndex(), hierarchy_tab)
+            self.assertFalse(win.asset_library_dock.isHidden())
+            self.assertEqual(win.dockWidgetArea(win.asset_library_dock), Qt.DockWidgetArea.BottomDockWidgetArea)
             self.assertGreater(win.explorer.model_grid.count(), 0)
 
             # Pick one retail TRK prop and one retail CAR vehicle from universal catalog
@@ -182,24 +188,49 @@ class TestM1Complete(unittest.TestCase):
             client = LiveLinkClient(port, host="127.0.0.1", timeout=3.0)
             self.win.pie_host.live_client = client
 
-            # Switch to Game View (F4) -> Live Link resumes simulation
+            def wait_until(predicate):
+                for _ in range(150):
+                    if predicate():
+                        return
+                    QTest.qWait(20)
+                self.fail("Timed out waiting for live sync")
+
+            self.assertTrue(self.win.act_auto_live_sync.isChecked())
+            self.assertTrue(self.win.act_live_unpaused.isChecked())
+            self.assertIs(self.win.center_stack.currentWidget(), self.win.viewport)
+            self.win._place_model_at("creator:cone", 4.0, 0.0, 6.0)
+            self.assertTrue(self.win._scene_edited_since_live_sync)
+            wait_until(lambda: not self.win._scene_edited_since_live_sync)
+            st = client.state()["state"]
+            self.assertTrue(st["map"]["loaded"])
+            self.assertFalse(st["paused"])
+            self.assertIs(self.win.center_stack.currentWidget(), self.win.viewport)
+
+            # Failed update keeps the loaded revision and leaves the edit pending.
+            self.win.act_auto_live_sync.setChecked(False)
+            self.win._place_model_at("creator:cone", 8.0, 0.0, 6.0)
+            with patch("main_window.request_confirmed_map_load", side_effect=RuntimeError("Timed out")):
+                self.win.request_live_sync()
+                self.assertIsNotNone(self.win._live_sync_token)
+                wait_until(lambda: self.win._live_sync_token is None)
+            self.assertTrue(self.win._scene_edited_since_live_sync)
+            self.assertEqual(client.state()["state"]["map"]["sha256"], st["map"]["sha256"])
+            self.win._live_preview_start = (7.0, 3.0, 22.0, 45.0)
+            with patch("main_window.export_eodmap", wraps=export_eodmap) as export:
+                self.win.request_live_sync()
+                wait_until(lambda: not self.win._scene_edited_since_live_sync)
+                self.assertEqual(export.call_args.kwargs["preview_start"], self.win._live_preview_start)
+            self.assertNotEqual(client.state()["state"]["map"]["sha256"], st["map"]["sha256"])
+            self.assertFalse(client.state()["paused"])
+
             self.assertEqual(self.win.toggle_scene_game_view(), "game")
             self.assertIs(self.win.center_stack.currentWidget(), self.win.pie_host)
             self.assertFalse(client.state()["paused"])
-
-            # Toggle back to Scene View (F4) -> pauses simulation
+            self.win.act_live_unpaused.setChecked(False)
             self.assertEqual(self.win.toggle_scene_game_view(), "scene")
-            self.assertIs(self.win.center_stack.currentWidget(), self.win.viewport)
             self.assertTrue(client.state()["paused"])
-
-            # Place a box while paused, then toggle F4 -> Game View hot-swaps .eodmap into C++ server
-            self.win._place_model_at("creator:cone", 4.0, 0.0, 6.0)
-            self.assertTrue(self.win._scene_edited_since_live_sync)
             self.assertEqual(self.win.toggle_scene_game_view(), "game")
-            self.assertFalse(self.win._scene_edited_since_live_sync)
-            st = client.state()
-            self.assertTrue(st["map"]["loaded"])
-            self.assertFalse(st["paused"])
+            self.assertFalse(client.state()["paused"])
 
             # Pause -> Step 1 -> Speed -> Reset Car buttons in Game View
             self.win.pie_host.btn_live_pause.setChecked(True)
@@ -221,6 +252,9 @@ class TestM1Complete(unittest.TestCase):
             self.win.pie_host.set_aspect_ratio_mode("Free Aspect")
             rect_free = self.win.pie_host.embed_container.geometry()
             self.assertEqual((rect_free.width(), rect_free.height()), (1600, 900))
+
+            self.win.pie_host.btn_stop.click()
+            self.assertIs(self.win.center_stack.currentWidget(), self.win.viewport)
         finally:
             self.win.pie_host.live_client = None
             if proc.stdin:
@@ -235,6 +269,23 @@ class TestM1Complete(unittest.TestCase):
             if proc.stderr:
                 proc.stderr.close()
             self.assertEqual(proc.wait(timeout=5), 0)
+
+    def test_place_assets_along_route_is_one_undoable_edit(self) -> None:
+        from native_kit import _get_lib
+
+        if not hasattr(_get_lib(), "nk_spline_placements_counted"):
+            self.skipTest("Build the native asset toolkit with counted spline placement first.")
+        world = self.win.world
+        before = {obj.obj_id for obj in world.active_objects}
+        undo_index = self.win.undo_stack.index()
+        placed = self.win.place_assets_along_route("creator:cone", spacing_m=80.0, offset_m=2.0, specified_count=7)
+        self.assertEqual(len(placed), 7)
+        self.assertEqual(self.win.undo_stack.index(), undo_index + 1)
+        self.assertEqual({obj.obj_id for obj in world.active_objects} - before, {obj.obj_id for obj in placed})
+        self.win.undo_stack.undo()
+        self.assertEqual({obj.obj_id for obj in world.active_objects}, before)
+        self.win.undo_stack.redo()
+        self.assertEqual({obj.obj_id for obj in world.active_objects} - before, {obj.obj_id for obj in placed})
 
     def test_docks_undo_history_console_and_window_reset(self) -> None:
         self.win._place_model_at("creator:cone", 1.0, 0.0, 1.0)
@@ -334,16 +385,21 @@ class TestM1Complete(unittest.TestCase):
         self.assertIn("Δ", vp._gizmo_live_label)
         self.assertNotEqual(o1.position, vp._gizmo_drag_orig_pos)
 
+        vp._gizmo_drag_axis = -1
         vp.set_tool("rotate")
         vp._gizmo_drag_axis = 1
+        vp._gizmo_drag_target = "obj"
+        vp._gizmo_drag_orig_pos = o1.position
         vp._gizmo_drag_orig_rot = (0.0, 0.0, 0.0)
         vp._gizmo_drag_start_angle = 0.0
         ro_rot = np.array([o1.position[0], o1.position[1] + 10.0, o1.position[2] + 5.0], dtype=np.float32)
         vp._handle_gizmo_drag_move(ev_mv, ro_rot, np.array([0.0, -1.0, 0.0], dtype=np.float32))
         self.assertIn("°", vp._gizmo_live_label)
 
+        vp._gizmo_drag_axis = -1
         vp.set_tool("scale")
         vp._gizmo_drag_axis = 6  # Center uniform cube
+        vp._gizmo_drag_target = "obj"
         vp._gizmo_drag_orig_pos = o1.position
         vp._gizmo_drag_orig_scale = (1.0, 1.0, 1.0)
         vp._gizmo_drag_start_t = 0.0

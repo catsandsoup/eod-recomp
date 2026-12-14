@@ -568,9 +568,10 @@ class TestRedTeamE2E(unittest.TestCase):
                 self.assertFalse(vp._timer.isActive(), f"Modifier chord latched flight timer for key={key}")
                 np.testing.assert_allclose(vp.cam_pos, cam_before, atol=1e-6)
 
-            # Tab opens and closes drawers
+            # The drawers open by default. Tab closes and reopens them.
             win.select_tool("move")
-            for drawers_open in (True, False):
+            self.assertTrue(all(win._side_panel_requests.values()))
+            for drawers_open in (False, True):
                 ev_tab = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier)
                 self.app.sendEvent(vp, ev_tab)
                 self.assertEqual(any(win._side_panel_requests.values()), drawers_open)

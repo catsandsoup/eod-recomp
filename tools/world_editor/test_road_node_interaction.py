@@ -184,6 +184,62 @@ class TestRoadNodeInteraction(unittest.TestCase):
         _nid, old_p, new_p = moved_events[0]
         self.assertGreater(new_p[1], old_p[1] + 2.0)
 
+    def test_planar_and_center_gizmos_move_markers_and_road_nodes(self):
+        for kind in ("marker", "road node"):
+            for handle in (3, 6):
+                with self.subTest(kind=kind, handle=handle):
+                    vp, world, graph = self._make_vp()
+                    vp.set_tool("move")
+                    vp.show_markers = True
+                    vp.grid_snap_enabled = True
+                    vp.grid_snap_steps = [1., 2., .5]
+                    events = []
+                    mods = Qt.KeyboardModifier.NoModifier
+                    if kind == "marker":
+                        target = wl.WorldMarker("start", "Start", "Start Grid", (30., 0., 20.), 35.)
+                        world.markers.append(target)
+                        vp.select_marker(target)
+                        vp.markerTransformed.connect(lambda _m, old, _h, new, _nh, _label, _n:
+                                                     events.append((old, new)))
+                        mods = Qt.KeyboardModifier.ShiftModifier  # Use the center gizmo over surface drag.
+                    else:
+                        target = graph.nodes[2]
+                        vp.select_road_node(target.node_id)
+                        vp.roadNodeMoved.connect(lambda _node, old, new: events.append((old, new)))
+                    pivot, _ = vp._active_gizmo_origin()
+                    vp.cam_pos = pivot + np.array([0, 0, -45], dtype=np.float32)
+                    vp.look_at(pivot)
+                    point = pivot + vp._gizmo_scale(pivot) * np.array([.3, .3, 0] if handle == 3 else [0, 0, 0])
+                    start = self.screen_of(vp, point)
+                    end = start + QPoint(32, -24)
+                    left = Qt.MouseButton.LeftButton
+                    QTest.mousePress(vp, left, mods, start)
+                    self.assertEqual(vp._gizmo_drag_axis, handle)
+                    ev = QMouseEvent(QEvent.Type.MouseMove, QPointF(end), QPointF(end),
+                                     Qt.MouseButton.NoButton, left, mods)
+                    vp.mouseMoveEvent(ev)
+                    QTest.keyClick(vp, Qt.Key.Key_Escape)
+                    QTest.mouseRelease(vp, left, mods, end)
+                    self.assertEqual(events, [])
+                    if kind == "marker":
+                        self.assertEqual(target.position, tuple(pivot))
+                    else:
+                        np.testing.assert_allclose([target.x, target.y + .65, target.z], pivot)
+
+                    QTest.mousePress(vp, left, mods, start)
+                    self.assertEqual(vp._gizmo_drag_axis, handle)
+                    vp.mouseMoveEvent(ev)
+                    QTest.mouseRelease(vp, left, mods, end)
+                    self.assertEqual(len(events), 1)
+                    old, new = events[0]
+                    self.assertGreater(new[0] - old[0], 1.)
+                    self.assertGreater(new[1] - old[1], 1.)
+                    self.assertAlmostEqual((new[0] - old[0]) % 1., 0.)
+                    self.assertAlmostEqual((new[1] - old[1]) % 2., 0.)
+                    self.assertAlmostEqual(new[2], old[2], places=4)
+                    if kind == "marker":
+                        self.assertEqual(target.heading_deg, 35.)
+
     def test_hidden_roads_cannot_be_picked(self):
         vp, _w, g = self._make_vp(with_floor_mesh=False)
         vp.set_tool("move")

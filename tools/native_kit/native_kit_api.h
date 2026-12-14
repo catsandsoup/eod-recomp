@@ -1,4 +1,5 @@
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef _WIN32
@@ -20,6 +21,39 @@ typedef struct NkPartView {
     const uint32_t *indices;
 } NkPartView;
 
+typedef struct NkMapMesh {
+    const float *vertices;
+    const uint32_t *indices;
+    uint32_t vertex_count;
+    uint32_t vertex_stride;
+    uint32_t index_count;
+    float transform[12];
+    float color[3];
+} NkMapMesh;
+
+// Pack authored instances into one mesh. Zero indicates success, otherwise the one-based invalid part.
+NK_EXPORT int nk_pack_map_geometry(const NkMapMesh *parts, size_t part_count,
+                                   float *positions, float *colors, uint32_t vertex_capacity,
+                                   uint32_t *indices, size_t index_capacity);
+
+typedef struct NkScatterSample {
+    size_t species;
+    double x;
+    double z;
+    double yaw;
+    double scale;
+} NkScatterSample;
+
+// Write at most density samples. The species index refers to the supplied palette order.
+NK_EXPORT size_t nk_sample_scatter_brush(double x, double z, const double *spacing_m, size_t species_count,
+                                         double radius_m, uint32_t density, uint64_t seed, int random_yaw,
+                                         double yaw, double jitter, NkScatterSample *samples, size_t *next_species);
+
+// Write the ascending indices of points within radius_m of the segment. Allocate point_count indices.
+NK_EXPORT size_t nk_swept_scatter_indices(const double *points_xz, size_t point_count, double start_x,
+                                          double start_z, double end_x, double end_z, double radius_m,
+                                          size_t *indices);
+
 typedef struct NkModelHandle NkModelHandle;
 typedef struct NkTextureHandle NkTextureHandle;
 
@@ -32,6 +66,12 @@ typedef struct NkSpawnSpec {
 
 NK_EXPORT uint32_t nk_version(void);
 NK_EXPORT uint32_t nk_crc32(const uint8_t *data, uint64_t len);
+
+// Sample a gizmo drag. Modes 0 (axis), 2 (rotation), and 3 (heading) return a
+// scalar in result[0]; mode 1 (plane) returns the world-space intersection.
+// Return 1 for a sample, 0 for a missed plane, and -1 for invalid arguments.
+NK_EXPORT int nk_sample_gizmo_drag(int mode, const float *ray_origin, const float *ray_direction,
+                                  const float *origin, const float *axis, double *result);
 
 // Scan discDATA into cache_dir/universal_catalog.json and write compact JSON summary into out_json.
 // Returns 1 on success, 0 on error.

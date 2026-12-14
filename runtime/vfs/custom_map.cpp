@@ -218,6 +218,17 @@ std::shared_ptr<MountedMap> parse_map(const std::array<View, 4> &members) {
     map->checkpoints = poses(spawns.at("checkpoints"));
     map->finish_gates = poses(spawns.at("finish_gates"));
     map->ai_waypoints = poses(spawns.at("ai_waypoints"));
+    if (spawns.contains("navigation_route")) {
+        const auto &route = spawns.at("navigation_route");
+        require(route.is_array() && route.size() >= 3 && route.size() <= 4096, "Invalid navigation route size");
+        for (const MapSpawn &pose : poses(route)) map->navigation_route.push_back(pose.position);
+        for (size_t i = 0; i < map->navigation_route.size(); ++i) {
+            const auto &a = map->navigation_route[i];
+            const auto &b = map->navigation_route[(i + 1) % map->navigation_route.size()];
+            require(std::hypot(double(a[0]) - b[0], double(a[2]) - b[2]) >= 0.01,
+                    "Navigation route contains overlapping waypoints");
+        }
+    }
     require(!map->replace_retail_spawns || !map->grid_starts.empty() || !map->battle_respawns.empty(),
             "A replacement map needs a starting pose");
     geometry(*map, members[2], members[3]);
@@ -247,12 +258,17 @@ std::shared_ptr<const CustomMap> inspect_map(const fs::path &archive, std::strin
 }
 
 std::shared_ptr<const CustomMap> prepare_map(const fs::path &archive, std::string &error,
-                                             const std::string &expected_hash) {
+                                             const std::string &expected_hash, MapHashPolicy hash_policy) {
     try {
         auto bytes = read_archive(archive);
-        if (!expected_hash.empty()) require(sha256(bytes) == expected_hash, "Archive SHA-256 mismatch");
+        if (!expected_hash.empty() && hash_policy == MapHashPolicy::ArchiveOnly)
+            require(sha256(bytes) == expected_hash, "Archive SHA-256 mismatch");
         auto members = read_members(bytes);
         auto map = parse_map(members);
+        // Live Link accepts either digest, but the archive digest must describe the same
+        // bytes as the parsed map. The editor may replace its export while staging it.
+        if (!expected_hash.empty() && hash_policy == MapHashPolicy::ContentOrArchive && map->sha256 != expected_hash)
+            require(sha256(bytes) == expected_hash, "Archive SHA-256 mismatch");
         auto root = fs::temp_directory_path() / ("eodmap-" + std::to_string(std::random_device{}())
                                                  + "-" + std::to_string(std::random_device{}()));
         require(fs::create_directory(root), "Cannot create map mount");

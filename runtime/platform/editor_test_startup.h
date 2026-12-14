@@ -41,6 +41,10 @@ public:
     explicit State(bool enabled) : enabled_(enabled) {}
     bool enabled() const { return enabled_; }
     bool ready() const { return phase_.load() == Presented; }
+    bool frame_stream_ready() const {
+        const Phase phase = phase_.load();
+        return !enabled_ || phase == Composed || phase == Presented;
+    }
     bool hide_window(bool headless) const { return enabled_ && !headless && !ready(); }
     // GS command consumer, after the native race draw commands ahead of it.
     bool race_submitted(uint64_t drawn) {

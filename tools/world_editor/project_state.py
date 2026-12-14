@@ -17,8 +17,10 @@ import tempfile
 import threading
 import time
 from copy import deepcopy
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Callable
+from uuid import uuid4
 
 import numpy as np
 from PIL import Image
@@ -258,6 +260,8 @@ class MoveRoadNodeCommand(QUndoCommand):
         old_pos: tuple[float, float, float],
         new_pos: tuple[float, float, float],
         on_change: Callable[[], None],
+        *,
+        spline_updates: tuple[QUndoCommand, ...] = (),
     ):
         super().__init__(f"Move road node {node.node_id}")
         self.graph = graph
@@ -265,14 +269,19 @@ class MoveRoadNodeCommand(QUndoCommand):
         self.old_pos = old_pos
         self.new_pos = new_pos
         self.on_change = on_change
+        self._spline_updates = spline_updates
 
     def redo(self) -> None:
         self.node.x, self.node.y, self.node.z = self.new_pos
         self.graph.dirty = True
+        for update in self._spline_updates:
+            update.redo()
         self.on_change()
 
     def undo(self) -> None:
         self.node.x, self.node.y, self.node.z = self.old_pos
+        for update in reversed(self._spline_updates):
+            update.undo()
         self.on_change()
 
 
@@ -659,6 +668,261 @@ class ScatterPlaceCommand(QUndoCommand):
         for obj in self.objs:
             obj.deleted = True
         self.on_change()
+
+
+@dataclass(frozen=True)
+class SplinePlacementComponent:
+    component_id: str
+    line_name: str
+    start_node_id: int | None
+    model_key: str
+    spacing_m: float
+    offset_m: float
+    specified_count: int | None
+    instance_ids: tuple[str, ...]
+
+
+def spline_placements(world: TrackWorld) -> dict[str, SplinePlacementComponent]:
+    """Return authored placements stored alongside the editor overlay."""
+    placements = getattr(world, "_spline_placements", None)
+    if placements is None:
+        placements = world._spline_placements = {}
+    return placements
+
+
+class SetSplinePlacementCommand(QUndoCommand):
+    """Swap one component and its generated objects in a single undo entry."""
+
+    def __init__(
+        self, world: TrackWorld, component_id: str, component: SplinePlacementComponent | None,
+        objects: list[WorldObject], on_change: Callable[[], None],
+        *, retain_ids: tuple[str, ...] = (),
+    ):
+        self.world = world
+        self.component_id = component_id
+        self.previous = spline_placements(world).get(component_id)
+        label = ("Remove Spline Placement" if component is None else
+                 "Update Spline Placement" if self.previous else "Place Objects Along Route")
+        super().__init__(label)
+        self.component = component
+        self.objects = objects
+        self.on_change = on_change
+        old_ids = set(self.previous.instance_ids if self.previous else ()).difference(retain_ids)
+        self._previous_objects = [(index, obj, obj.deleted) for index, obj in enumerate(world.objects)
+                                  if obj.obj_id in old_ids and obj.source != "Retail"] if old_ids else []
+        self._old_ids = old_ids - {obj.obj_id for obj in world.objects if obj.source == "Retail"} if old_ids else set()
+        self._previous_boxes = [(index, box) for index, box in enumerate(world.collision.custom_boxes)
+                                if box.get("obj_id") in self._old_ids]
+        self._previous_groups = {key: list(ids) for key, ids in world.user_groups.items()
+                                 if self._old_ids.intersection(ids)}
+
+    def _set_component(self, component: SplinePlacementComponent | None) -> None:
+        placements = spline_placements(self.world)
+        if component is None:
+            placements.pop(self.component_id, None)
+        else:
+            placements[self.component_id] = component
+
+    def redo(self) -> None:
+        for _, obj, _ in self._previous_objects:
+            obj.deleted = True
+        if self._old_ids:
+            self.world.objects[:] = [obj for obj in self.world.objects if obj.obj_id not in self._old_ids]
+            self.world.collision.custom_boxes[:] = [box for box in self.world.collision.custom_boxes
+                                                   if box.get("obj_id") not in self._old_ids]
+        for key, ids in self._previous_groups.items():
+            remaining = [obj_id for obj_id in ids if obj_id not in self._old_ids]
+            if remaining:
+                self.world.user_groups[key] = remaining
+            else:
+                self.world.user_groups.pop(key, None)
+        for obj in self.objects:
+            obj.deleted = False
+        self.world.objects.extend(self.objects)
+        self._set_component(self.component)
+        self.on_change()
+
+    def undo(self) -> None:
+        new_ids = {obj.obj_id for obj in self.objects}
+        for obj in self.objects:
+            obj.deleted = True
+        if new_ids:
+            self.world.objects[:] = [obj for obj in self.world.objects if obj.obj_id not in new_ids]
+        for index, obj, was_deleted in self._previous_objects:
+            obj.deleted = was_deleted
+            self.world.objects.insert(index, obj)
+        for index, box in self._previous_boxes:
+            self.world.collision.custom_boxes.insert(index, box)
+        self.world.user_groups.update({key: list(ids) for key, ids in self._previous_groups.items()})
+        self._set_component(self.previous)
+        self.on_change()
+
+
+def make_spline_placement_command(
+    world: TrackWorld,
+    on_change: Callable[[], None],
+    build_object: Callable[[str, tuple[float, float, float], float], WorldObject | None],
+    *, model_key: str, spacing_m: float, offset_m: float = 0.0, specified_count: int | None = None,
+    component_id: str | None = None, line_name: str | None = None, start_node_id: int | None = None,
+) -> SetSplinePlacementCommand:
+    """Resolve and sample the referenced route before changing the editable scene."""
+    from spline_placement import placement_route_points, sample_spline_placements
+
+    if component_id is not None:
+        previous = spline_placements(world).get(component_id)
+        if previous is None:
+            raise ValueError("This spline placement no longer exists.")
+        if line_name is None:
+            line_name = previous.line_name
+            start_node_id = previous.start_node_id
+    else:
+        component_id = f"spline_{uuid4().hex}"
+    line_name = line_name if line_name is not None else world.road_graph.line_name
+    graph = world.road_graph if line_name == world.road_graph.line_name else world.all_road_graphs.get(line_name)
+    if graph is None:
+        raise ValueError(f"Route {line_name!r} was not found.")
+    points, closed = placement_route_points(graph, start_node_id=start_node_id)
+    placements = sample_spline_placements(points, spacing_m, closed=closed, lateral_offset_m=offset_m,
+                                          specified_count=specified_count)
+    generation_id = uuid4().hex
+    objects = []
+    for index, placement in enumerate(placements):
+        obj = build_object(model_key, placement.position, placement.heading_deg)
+        if obj is None:
+            raise ValueError(f"Asset {model_key!r} could not be loaded.")
+        obj.obj_id = f"spline_{generation_id}_{index}"
+        objects.append(obj)
+    component = SplinePlacementComponent(component_id, line_name, start_node_id, model_key, spacing_m,
+                                         offset_m, specified_count, tuple(obj.obj_id for obj in objects))
+    return SetSplinePlacementCommand(world, component_id, component, objects, on_change)
+
+
+def make_move_road_node_command(
+    world: TrackWorld, node: RoadNode, old_pos: tuple[float, float, float], new_pos: tuple[float, float, float],
+    on_change: Callable[[], None],
+    build_object: Callable[[str, tuple[float, float, float], float], WorldObject | None],
+) -> MoveRoadNodeCommand:
+    """Commit the waypoint and its regenerated placements in one undo entry."""
+    graph = world.road_graph
+    components = [component for component in spline_placements(world).values()
+                  if component.line_name == graph.line_name]
+    updates = []
+    if components and old_pos != new_pos:
+        old_node = replace(node, x=old_pos[0], y=old_pos[1], z=old_pos[2])
+        new_node = replace(node, x=new_pos[0], y=new_pos[1], z=new_pos[2])
+        old_graph = replace(graph, nodes={**graph.nodes, node.node_id: old_node})
+        new_graph = replace(graph, nodes={**graph.nodes, node.node_id: new_node})
+        by_id = {obj.obj_id: obj for obj in world.objects if obj.source != "Retail" and not obj.deleted}
+        for component in components:
+            updates.extend(_plan_spline_reflow(world, component, old_graph, new_graph, by_id, build_object))
+    return MoveRoadNodeCommand(graph, node, old_pos, new_pos, on_change, spline_updates=tuple(updates))
+
+
+def _plan_spline_reflow(
+    world: TrackWorld, component: SplinePlacementComponent, old_graph: RoadGraph, new_graph: RoadGraph,
+    by_id: dict[str, WorldObject], build_object: Callable[[str, tuple[float, float, float], float], WorldObject | None],
+) -> list[QUndoCommand]:
+    from spline_placement import placement_route_points, sample_spline_placements
+
+    def sample(route):
+        points, closed = route
+        return sample_spline_placements(points, component.spacing_m, closed=closed,
+                                        lateral_offset_m=component.offset_m, specified_count=component.specified_count)
+
+    try:
+        new_route = placement_route_points(new_graph, start_node_id=component.start_node_id)
+    except ValueError:
+        return []
+    try:
+        old_route = placement_route_points(old_graph, start_node_id=component.start_node_id)
+        if old_route == new_route:
+            return []
+        previous = sample(old_route)
+    except (ValueError, RuntimeError):
+        previous = []
+    try:
+        samples = sample(new_route)
+    except (ValueError, RuntimeError):
+        return []
+    if len(previous) != len(component.instance_ids):
+        previous = []
+
+    retained_ids = component.instance_ids[:len(samples)]
+    entries = []
+    for index, obj_id in enumerate(retained_ids):
+        obj = by_id.get(obj_id)
+        if obj is None:  # Authored deletions remain deleted when their route moves.
+            continue
+        pose = samples[index]
+        if previous:
+            old_pose = previous[index]
+            position = tuple(value + (after - before) for value, before, after in
+                             zip(obj.position, old_pose.position, pose.position))
+            heading_delta = pose.heading_deg - old_pose.heading_deg
+            heading = (obj.rotation_hpr[0] + heading_delta) % 360 if heading_delta else obj.rotation_hpr[0]
+        else:
+            # A repaired route has no previous sample to measure the offset against.
+            rebuilt = build_object(obj.model_key, pose.position, pose.heading_deg)
+            if rebuilt is None:
+                return []
+            position, heading = rebuilt.position, pose.heading_deg
+        rotation = (heading, *obj.rotation_hpr[1:])
+        if (position, rotation) != (obj.position, obj.rotation_hpr):
+            entries.append((obj, obj.position, obj.rotation_hpr, obj.scale, position, rotation, obj.scale))
+
+    new_objects = []
+    if len(samples) > len(retained_ids):
+        generation_id = uuid4().hex
+        for index, pose in enumerate(samples[len(retained_ids):]):
+            obj = build_object(component.model_key, pose.position, pose.heading_deg)
+            if obj is None:
+                return []
+            obj.obj_id = f"spline_{generation_id}_{index}"
+            new_objects.append(obj)
+
+    commands = []
+    if entries:
+        commands.append(_MoveSplineInstancesCommand(world, entries))
+    new_ids = retained_ids + tuple(obj.obj_id for obj in new_objects)
+    if new_ids != component.instance_ids:
+        updated = replace(component, instance_ids=new_ids)
+        commands.append(SetSplinePlacementCommand(world, component.component_id, updated, new_objects,
+                                                   lambda: None, retain_ids=retained_ids))
+    return commands
+
+
+class _MoveSplineInstancesCommand(MultiTransformObjectsCommand):
+    def __init__(self, world, entries):
+        super().__init__(entries, lambda: None)
+        poses = {obj.obj_id: (obj, position, rotation) for obj, _, _, _, position, rotation, _ in entries}
+        self.boxes = []
+        for box in world.collision.custom_boxes:
+            pose = poses.get(box.get("obj_id"))
+            if pose is None:
+                continue
+            obj, position, rotation = pose
+            model = world.models.get(obj.model_key)
+            if model is not None and "min" in box and "max" in box:
+                low, high = replace(obj, position=position, rotation_hpr=rotation).world_aabb(model)
+                self.boxes.append((box, [box["min"], box["max"]], [low.tolist(), high.tolist()]))
+
+    def redo(self) -> None:
+        super().redo()
+        for box, _, new_bounds in self.boxes:
+            box["min"], box["max"] = new_bounds
+
+    def undo(self) -> None:
+        super().undo()
+        for box, old_bounds, _ in self.boxes:
+            box["min"], box["max"] = old_bounds
+
+
+def remove_spline_placement_command(
+    world: TrackWorld, component_id: str, on_change: Callable[[], None],
+) -> SetSplinePlacementCommand:
+    if component_id not in spline_placements(world):
+        raise ValueError("This spline placement no longer exists.")
+    return SetSplinePlacementCommand(world, component_id, None, [], on_change)
 
 
 class ReplaceTextureCommand(QUndoCommand):
@@ -1590,6 +1854,7 @@ def build_project_overlay_dict(
         "deleted_object_ids": deleted_ids,
         "custom_collision_boxes": list(world.collision.custom_boxes),
         "procedural_roads": list(world.procedural_roads),
+        "spline_placements": [asdict(component) for component in spline_placements(world).values()],
         "roads": roads_doc,
         "markers": markers_doc,
         "default_practice_start": world.default_practice_start,
@@ -1818,10 +2083,14 @@ def apply_project_overlay(world: TrackWorld, path: Path | str) -> dict[str, Any]
 
     for add in doc.get("added_objects", []):
         mkey = add["model_key"]
+        obj_id = add["obj_id"]
+        existing = by_id.get(obj_id)
+        if existing is not None and existing.source == "Retail":
+            continue
         ensure_creator_prop(world, mkey)
         wm = world.models.get(mkey)
-        obj = WorldObject(
-            obj_id=add["obj_id"],
+        fields = dict(
+            obj_id=obj_id,
             name=add.get("name", wm.name if wm else mkey),
             model_key=mkey,
             source="Placed by the editor",
@@ -1838,7 +2107,13 @@ def apply_project_overlay(world: TrackWorld, path: Path | str) -> dict[str, Any]
             written=bool(add.get("written", False)),
             has_custom_collision=bool(add.get("has_custom_collision", False)),
         )
-        world.objects.append(obj)
+        if existing is None:
+            by_id[obj_id] = obj = WorldObject(**fields)
+            world.objects.append(obj)
+        else:
+            for key, value in fields.items():
+                setattr(existing, key, value)
+            existing.deleted = False
 
     world.collision.custom_boxes = list(doc.get("custom_collision_boxes", []))
     world.all_walls_noclip = bool(doc.get("all_walls_noclip", False))
@@ -1925,6 +2200,21 @@ def apply_project_overlay(world: TrackWorld, path: Path | str) -> dict[str, Any]
     active_line = doc.get("active_road_line")
     if active_line and active_line in world.all_road_graphs:
         world.road_graph = world.all_road_graphs[active_line]
+
+    components = spline_placements(world)
+    components.clear()
+    for entry in doc.get("spline_placements", []):
+        component = SplinePlacementComponent(
+            component_id=entry["component_id"],
+            line_name=entry["line_name"],
+            start_node_id=entry["start_node_id"],
+            model_key=entry["model_key"],
+            spacing_m=float(entry["spacing_m"]),
+            offset_m=float(entry["offset_m"]),
+            specified_count=entry["specified_count"],
+            instance_ids=tuple(entry["instance_ids"]),
+        )
+        components[component.component_id] = component
 
     world.default_practice_start = doc.get("default_practice_start")
     if "markers" in doc:

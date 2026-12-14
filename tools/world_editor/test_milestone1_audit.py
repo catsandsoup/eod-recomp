@@ -394,7 +394,8 @@ class TestMilestone1Audit(unittest.TestCase):
                 win.select_tool("move")
                 self.assertEqual(win.viewport.active_tool, "move")
 
-                for drawers_open in (True, False):
+                self.assertTrue(all(win._side_panel_requests.values()))
+                for drawers_open in (False, True):
                     ev_tab = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier)
                     app.sendEvent(win.viewport, ev_tab)
                     self.assertEqual(any(win._side_panel_requests.values()), drawers_open)

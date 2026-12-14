@@ -364,6 +364,7 @@ class TestWF2SceneUX(unittest.TestCase):
             self.assertIn("EOD_LIVE_PORT", spec["env"])
             self.assertGreater(int(spec["env"]["EOD_LIVE_PORT"]), 0)
 
+            self.win.act_live_unpaused.setChecked(False)
             self.win.pie_host.live_client = LiveLinkClient(srv.port, timeout=2.0)
             self.win.show()
             self.app.processEvents()
@@ -394,6 +395,16 @@ class TestWF2SceneUX(unittest.TestCase):
             self.assertEqual(msgs[1]["slot"], 0)
             self.assertEqual(msgs[2]["t"], "sim")
             self.assertEqual(msgs[2]["pause"], 1)
+
+            # The mode bar button uses the same view switch and follows its current state.
+            self.assertTrue(self.win.btn_control.isVisible())
+            self.assertEqual(self.win.btn_control.text(), "Drive")
+            QTest.mouseClick(self.win.btn_control, Qt.MouseButton.LeftButton)
+            self.assertIs(self.win.center_stack.currentWidget(), self.win.pie_host)
+            self.assertEqual(self.win.btn_control.text(), "Edit")
+            QTest.mouseClick(self.win.btn_control, Qt.MouseButton.LeftButton)
+            self.assertIs(self.win.center_stack.currentWidget(), self.win.viewport)
+            self.assertEqual(self.win.btn_control.text(), "Drive")
         finally:
             self.win.pie_host.live_client = None
             srv.close()
@@ -413,11 +424,18 @@ class TestWF2SceneUX(unittest.TestCase):
         self.assertTrue(any(o.model_key == "blank_ground_grid" for o in world.objects))
         self.assertIs(self.win.viewport.world, world)
 
-        # Verify 5-mode Track-Edit switcher bar + dirty '*' badge
-        expected_modes = ("Scene Edit", "Terrain Paint", "Terrain Decals", "Foliage Paint", "Navigation")
-        self.assertEqual(tuple(self.win.track_mode_buttons.keys()), expected_modes)
+        expected_modes = ("Scene Edit", "Foliage", "Navigation")
+        self.assertEqual(tuple(self.win.track_mode_buttons), expected_modes)
+        self.assertTrue(self.win.track_mode_buttons["Scene Edit"].isChecked())
+        self.assertTrue(self.win.btn_navigation_checks.isHidden())
+        QTest.mouseClick(self.win.track_mode_buttons["Foliage"], Qt.MouseButton.LeftButton)
+        self.assertEqual(self.win.active_track_edit_mode, "Foliage")
+        self.assertEqual(self.win.explorer.model_filter.currentData(), "foliage")
         QTest.mouseClick(self.win.track_mode_buttons["Navigation"], Qt.MouseButton.LeftButton)
         self.assertEqual(self.win.active_track_edit_mode, "Navigation")
+        self.assertTrue(self.win.track_mode_buttons["Navigation"].isChecked())
+        self.assertFalse(self.win.track_mode_buttons["Foliage"].isChecked())
+        self.assertFalse(self.win.btn_navigation_checks.isHidden())
         self.assertEqual(self.win.track_dirty_badge.text(), "")
         self.win._nonundo_dirty = True
         self.win._update_window_chrome()

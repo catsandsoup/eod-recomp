@@ -28,7 +28,7 @@ void write_cstr(char *dst, uint32_t cap, const std::string &src) {
 }
 } // namespace
 
-uint32_t nk_version(void) { return 1u; }
+uint32_t nk_version(void) { return 2u; }
 
 uint32_t nk_crc32(const uint8_t *data, uint64_t len) {
     return nk::eod_crc32(data, static_cast<size_t>(len));
