@@ -24,8 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 _TOOLS_DIR = Path(__file__).resolve().parent
-_EDITOR_DIR = _TOOLS_DIR / "world_editor"
-for _p in (str(_TOOLS_DIR), str(_EDITOR_DIR)):
+for _p in (str(_TOOLS_DIR),):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

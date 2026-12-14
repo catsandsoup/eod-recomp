@@ -1,6 +1,6 @@
-# Test Drive: Eve of Destruction — Native PC & Mac Remaster + 3D World Editor
+# Test Drive: Eve of Destruction — Native PC & Mac Remaster
 
-**A native x64/ARM64 static recompilation and modern remaster of the 2004 demolition derby classic (*SLUS_209.10*) — now featuring a hardware-accelerated 3D World Editor with Unreal-style Play-In-Editor (PIE), full track & collision sculpting, AI pathfinding tools, live 4K texture swapping, and online multiplayer.**
+**A native x64/ARM64 static recompilation and modern remaster of the 2004 demolition derby classic (*SLUS_209.10*), with online multiplayer.**
 
 [**Download the remaster (Windows x64 & macOS)**](https://github.com/catsandsoup/eod-recomp/releases)
 
@@ -27,61 +27,15 @@
 |---|---|
 | **Native Static Recompilation** | Compiled ahead of time from PS2 MIPS R5900 (`SLUS_209.10`) + VU1 microcode into native **Windows x64 (Vulkan)** and **Apple Silicon macOS (Metal / MoltenVK)** executables — not running inside a traditional emulator. |
 | **Instant Classic PS2 ↔ Modern Toggle (`F9`)** | Switch live mid-race between **1:1 Classic PS2** fidelity and the **Modern Native Plume Renderer** with **1×–8×+ internal resolution**, true widescreen (`16:9` / `21:9`) or `4:3`, unthrottled car & world LOD at any distance, and removed PS2 object/debris caps. |
-| **3D World Editor & Creation Kit (`< 2 ms`)** | Hardware-accelerated **Qt 6 + OpenGL 3.3 Core** 3D studio running at `< 2 ms` frame times (`500+ FPS` viewport) with **Unreal-style Play-In-Editor (PIE)** embedded directly inside the viewport. |
 | **Full Track, Collision & AI Modding** | Sculpt and scale ramps/structures (`track.grf` VIF + `SCOL` drivable terrain collision), flatten 16 m invisible walls (`SOBL`), scatter all 37 retail vehicles & wrecks, redraw `ILIN` AI racing lines, and invent custom game modes (**Free Roam**, **Tag**, **Cat & Mouse**, **Fat Kid / Juggernaut**). |
 | **Online Netplay & Split-Screen** | Deterministic rollback/state-sync online lobbies with Garage Codes, up to 16-player room limits, voice chat, content-manifest verification, and hot-plug 2-player local split screen. |
 | **1-Click Retail `.ISO` Onboarding & Legal `.eodmod` Sharing** | Point `eod.exe` at your North American PS2 `SLUS_209.10` `.ISO` once on first launch. All mods package as **delta-only `.eodmod` archives** containing zero copyrighted retail assets. |
 
 ---
 
-## EOD 3D World Editor & Creation Kit
+## World Editor
 
-The **EOD World Editor** (`tools/world_editor/`) turns *Test Drive: Eve of Destruction* into a non-destructive creative sandbox inspired by **Unreal Engine**, **Lumion**, and **Twinmotion**. Every edit writes to an isolated mod layer (`mods/<Project>/`) without ever touching a single byte of your retail game files.
-
-![EOD World Editor on Woodly with the Cars & Wrecks library, a placed school bus and wrecks, collision wireframe and a selected racing-line node](docs/img/world_editor/world_editor_overview.jpg)
-
-*The World Editor on Woodly (`AFTON.TRK`): Cars & Wrecks library, a placed school bus and wrecks, collision wireframe, and a selected `ILIN` racing-line node.*
-
-### Unreal-Style Play-In-Editor (PIE)
-
-Press **`F5`** (*Play Free Roam*) or **`Shift+F5`** (*Play Event / Race*) to compile your changes in milliseconds and launch `eod.exe` **directly inside the editor's central viewport**. Drive over a ramp you just scaled, test an AI jump line, and press **`Esc`** to pop immediately back to the exact 3D camera position in the editor.
-
-![Live 58 FPS Play-In-Editor running eod.exe embedded directly inside the EOD World Editor viewport](docs/img/world_editor/world_editor_pie.jpg)
-
-*Live **Play-In-Editor (PIE)** running `eod.exe` at ~60 FPS inside the Qt 6 viewport with one-click Stop (`Esc`), Restart, and Pop-Out controls.*
-
-### Lumion / Twinmotion Placement, Scatter & 37 Cars / Wrecks Library
-
-* **3D Thumbnail Browser:** Browse every track building, jump ramp, barn, fence, and a dedicated **Cars & Wrecks (37)** catalog featuring all 31 playable vehicles, 5 trailers, and the School Bus with studio-lit 3D thumbnails rendered off-thread.
-* **Ghost Normal-Snapped Placement (`P`):** Hover over any hill or dirt bank to see a translucent 3D ghost preview automatically aligned to the `SCOL` terrain height and surface normal before clicking to stamp.
-* **Scatter / Paint Brush (`B`):** Paint forests, tire barriers, or junkyard car wrecks across the terrain with adjustable radius, density, and random yaw/scale.
-* **"Replace Selection With…":** Right-click any tree, sign, or prop (or use **Select All Similar**) and swap it into a wrecked police cruiser, school bus jump, or ramp while preserving world transforms.
-
-### AI Pathfinding (`ILIN`) & Custom Game Mode Builder
-
-![Interactive ILIN AI racing-line node editing and placed police cars in the dirt ring](docs/img/world_editor/world_editor_ilin_and_cars.jpg)
-
-*Interactive `ILIN` AI racing-line spline editing with directional chevrons alongside placed police cruisers inside the dirt ring.*
-
-* **Interactive `ILIN` Road Tool:** Drag, split, insert, or branch AI racing-line nodes in 3D space. The editor automatically recomputes `dirX`/`dirZ` curve tangents, segment lengths, and cumulative lap distances so AI drivers steer cleanly over new custom routes.
-* **Event Template & Custom Game Mode Builder:** Switch between retail event layouts (`Jump Race`, `Figure 8`, `Battle`, `Gauntlet`, `Suicide`, `Trailer`, `Push Off`) or configure custom rulesets:
-  * **Free Roam on Any Map:** Drive solo or with AI anywhere on any race or demolition track.
-  * **AI Auto-Drive & Free Cam:** Let the AI pilot your car while you inspect battles with the free camera.
-  * **Tag, Cat & Mouse, and Fat Kid / Juggernaut:** Custom asymmetric mass, speed, and durability rulesets playable immediately in PIE.
-
-### Full Track & Collision Sculpting + Live 4K Texture Inspector
-
-![3D gizmo object selection with live HOSTTEX texture swapper and properties inspector](docs/img/world_editor/world_editor_inspector.jpg)
-
-*3D transform gizmo selection with the context-sensitive Properties & `HOSTTEX` Texture Inspector for live PNG texture replacement.*
-
-* **Visual Mesh + `SCOL` Collision Baking:** Move, rotate, and scale static scenery, optional terrain ramps, and event props (`c_<event>.va0`). Baking transforms patches both the hardware `track.grf` `4SPS` VIF vertices/bounding spheres and the underlying `SCOL` (`track.bsc`) drivable collision triangles so you can physically launch off reshaped ramps.
-* **Invisible Wall (`SOBL`) Removal:** Visualize `track.sol` collision barriers color-coded by height (Red ≥ 10 m invisible ceilings) and lower individual barriers or click **Flatten All Track Barriers** to open the entire map for boundary-free exploration.
-* **Click-to-Swap 4K Textures (`HOSTTEX`) & Skyboxes:** Click any 3D object in the viewport to inspect its native PS2 `.tex`/`.tm0` materials and swap in high-resolution PNGs up to **4096×4096** (compiled to `.eodhtx` + `HOSTTEX/replacements.tsv`), or borrow skyboxes and fog profiles across any of the 15 tracks.
-* **NASCAR: Dirt to Daytona Vehicle Importer & Live `SETU` / `VALT` Tuning:** Import stock cars, sprint cars, and trucks from *NASCAR: Dirt to Daytona* (`tools/import_nascar_cars.py`) with full damage deformation, custom engine audio, and live suspension/gearing tuning.
-* **Delta-Only `.eodmod` Packaging:** Export compact, conflict-checked `.eodmod` packages (`tools/mod_package.py`) that store only binary deltas and custom assets — 100% legal to share online with zero retail disc data included.
-
----
+The World Editor is being rebuilt in C++ inside `eod` itself, on the same renderer as the game, with Play-In-Editor running in the same process. The old Python editor has been removed.
 
 ## Native PC & Mac Remaster Features
 
@@ -172,23 +126,6 @@ Drop your own **MP3, AAC, FLAC, or WAV** files into your custom music folder and
 
 **Updating an existing installation.** Close the game and unzip the new release into a fresh folder. Start that folder’s `eod.exe` (Windows) or `Eve of Destruction.app` (Mac). `eodsetup.exe` opens Windows settings. Press **F1** in the running game to check the version in the remaster menu header. If a shortcut still opens the older build, point it at the newly extracted game.
 
-### Launching the 3D World Editor (Windows 11)
-
-* **From a Release Bundle (`EOD-Recomp-Windows-x64`):** Double-click **`Launch EOD World Editor.bat`** in the root folder.
-* **From a Source Checkout:** Double-click **`tools\world_editor\launch_editor.bat`** (or run `tools\world_editor\launch_editor_console.bat` to auto-create the `.venv` environment with `PySide6`, `numpy`, `Pillow`, and `PyOpenGL`).
-
-### Building & Packaging a Standalone Windows Release
-
-To assemble a clean, self-contained Windows x64 release folder (`dist/EOD-Recomp-Windows-x64/`) and `.zip` archive containing `eod.exe`, the 3D World Editor (`tools/world_editor/` + required format modules), `Launch EOD World Editor.bat`, and user documentation — verified free of any retail `DATA/` assets or personal paths:
-
-```powershell
-# Verify release inputs and safety guards without writing files:
-python tools/package_windows_release.py --verify-only
-
-# Build dist/EOD-Recomp-Windows-x64/ and dist/EOD-Recomp-Windows-x64.zip:
-python tools/package_windows_release.py --zip
-```
-
 ---
 
 ## Frequently Asked Questions
@@ -200,10 +137,7 @@ No. The PS2 Emotion Engine MIPS R5900 executable (`SLUS_209.10`) and VU1 microco
 No. **Zero retail game data (`DATA/`, `.TRK`, `.CAR`, `.RES`, or `.ISO`) is included or redistributed.** You must supply your own legally obtained North American PS2 copy (`SLUS_209.10`). All exported `.eodmod` packages are delta-only overlays.
 
 **Which platforms are supported?**
-The game runs natively on **Windows 10/11 x64** (Vulkan) and **Apple Silicon macOS** (Metal via MoltenVK). The 3D World Editor (`tools/world_editor/`) with embedded Play-In-Editor (PIE) targets **Windows 11 x64** (Qt 6 + OpenGL 3.3 Core + Vulkan PIE), while the Swift Creation Kit preview targets **Apple Silicon macOS**.
-
-**What can I mod with the World Editor today?**
-You can inspect and edit all 15 retail tracks and 37 vehicles: move, rotate, scale, and duplicate scenery and jump ramps (patching both `track.grf` visual VIF meshes and `SCOL` drivable terrain collision), flatten or adjust `SOBL` invisible barriers, place or scatter any of the 37 retail cars/wrecks, redraw `ILIN` AI racing lines, create custom game modes (Free Roam, Tag, Cat & Mouse, Fat Kid / Juggernaut), swap any texture up to 4K (`HOSTTEX`), borrow skyboxes across tracks, import *NASCAR: Dirt to Daytona* vehicles, and test everything immediately via **Play-In-Editor (`F5`)**.
+The game runs natively on **Windows 10/11 x64** (Vulkan) and **Apple Silicon macOS** (Metal via MoltenVK).
 
 ---
 

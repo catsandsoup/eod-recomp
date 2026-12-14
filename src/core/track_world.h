@@ -19,7 +19,7 @@
 #include <string_view>
 
 #include "assets/cooked_format.h"
-#include "core/memory.h"
+#include "core/arena.h"
 #include "core/spatial.h"
 #include "platform/file_io.h"
 

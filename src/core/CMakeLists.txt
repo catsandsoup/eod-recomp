@@ -3,7 +3,7 @@
 find_package(Threads REQUIRED)
 
 set(EOD_CORE_SOURCES
-  memory.cpp
+  arena.cpp
   jobs.cpp
   track_world.cpp
   spatial.cpp)

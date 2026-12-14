@@ -10,7 +10,7 @@
 #include <span>
 
 #include "assets/cooked_format.h"
-#include "core/memory.h"
+#include "core/arena.h"
 
 namespace eod::core {
 
