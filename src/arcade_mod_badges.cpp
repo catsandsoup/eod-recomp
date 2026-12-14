@@ -1,4 +1,5 @@
 // SLUS_209.10 display hooks and their inputs are documented in UI_MENU_ENGINE.md.
+#include "../runtime/core/host_file.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "gs/texture_replacements.h"
@@ -47,7 +48,7 @@ struct Archive {
     std::map<std::string, Member> members;
     bool valid = false;
 
-    explicit Archive(const std::string &filename) : path(std::filesystem::u8path(filename)) {
+    explicit Archive(const std::string &filename) : path(host_path(filename)) {
         if (filename.empty()) return;
         std::ifstream file(path, std::ios::binary | std::ios::ate);
         const auto file_size = file.tellg();

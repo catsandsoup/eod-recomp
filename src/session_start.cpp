@@ -12,6 +12,7 @@
 //   0x120650  per-event setup (EveTracker at 0x3C4BF8 -> contest -> roster -> session description)
 //   0x120BE8  SelectEvent(pos): tracker vtable +0x14 (0x121850: pending = pos) then 0x3C4BE8 = 1, the flag the in-world event list sets
 #include "vfs/custom_map.h"
+#include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
 #include "battle_layout.h"
 #include "battle_events.h"
@@ -588,6 +589,7 @@ void start() {
                      P.req.eve >= 0 ? (", then Eve " + std::to_string(P.req.eve)).c_str() : "");
         return;
     }
+    eod::engine::request_track(P.req.track);
     if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) {
         log("mode is %x with %u Eves: selecting Action (0x123958)", ee_r32(kMode), ee_r32(kEveCount));
         native(f_00123958);
@@ -673,6 +675,7 @@ void arm_net(const netplay_hooks::StartInfo &info) {
             std::fprintf(stderr, "[SESSION] online direct start impossible (track '%s' event '%s'): native screens\n", info.track.c_str(), info.event.c_str());
         }
     }
+    eod::engine::request_track(info.track);
     std::fprintf(stderr, "[SESSION] online event %u: %s on %s, vehicle %u (%s, %s)\n", info.event_id, info.event.c_str(), info.track.c_str(), info.car,
                  info.host ? "host" : "guest", P.direct ? "direct" : "native screens");
 }
@@ -696,6 +699,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     if (!m.seat_cars[0].empty()) P.req.car = m.seat_cars[0];
     else if (m.seat_vehicles[0] != 0) P.req.car = std::to_string(m.seat_vehicles[0]);
     P.req.paint = m.seat_paints[0];
+    eod::engine::request_track(m.track);
 
     if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
     const bool split = P.req.humans > 1;

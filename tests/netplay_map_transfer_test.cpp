@@ -1,3 +1,4 @@
+#include "../runtime/core/host_file.h"
 #include "../src/netplay_lobby_maps.h"
 #include <iostream>
 #include <stdexcept>
@@ -10,7 +11,7 @@ int main(int argc, char **argv) {
     using namespace netplay::maps;
     if (argc != 2) return 2;
     try {
-        const fs::path root = fs::u8path(argv[1]);
+        const fs::path root = host_path(argv[1]);
         LobbyMaps host, guest;
         std::string error;
         host.inventory(root / "host/mods/maps");

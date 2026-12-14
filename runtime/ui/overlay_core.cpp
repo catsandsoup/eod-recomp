@@ -34,6 +34,7 @@
 #include "../../src/mutator_hooks.h"
 #include "../../src/session_start.h"
 #include "../../src/catalog_cache.h"
+#include "../../src/core/engine.h"
 extern uint64_t kernel_vblank_count();
 extern uint64_t kernel_menu_hold_frames();
 
@@ -776,8 +777,11 @@ void overlay_frame() {
     }
     const std::string strip = netplay::session().strip();
     const auto *event_results = netplay::session().event_results();
+    // First-launch cook / cooked-file check (src/core/engine.h), drawn over the hub and the game.
+    const std::string engine_status = eod::engine::status_line();
+    const eod::engine::Status engine_state = eod::engine::status();
     const std::vector<std::string> speakers = netplay::session().speakers();
-    if (!g_open && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    if (!g_open && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         if (g_published_any) {
             g_published_any = false;
             std::lock_guard<std::mutex> lk(g_pub_mtx);
@@ -1149,6 +1153,9 @@ void overlay_frame() {
             y += bh + 6.f;
         }
     }
+    if (!engine_status.empty())
+        frontend_draw::draw_status_banner(dl, c, engine_status.c_str(),
+                                          engine_state.state == eod::engine::CookState::Cooking ? engine_state.progress : -1.0f);
     if (g_config.show_fps) {
         char t[32];
         fps_text(t, sizeof t);

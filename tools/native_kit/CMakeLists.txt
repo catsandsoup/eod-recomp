@@ -7,6 +7,10 @@ get_filename_component(EOD_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUT
 if(NOT TARGET eod_cooker)
   add_subdirectory(${EOD_REPO_ROOT}/src/cooker ${CMAKE_CURRENT_BINARY_DIR}/eod_cooker)
 endif()
+# The cook fans out on the eod_core job system.
+if(NOT TARGET eod_core)
+  add_subdirectory(${EOD_REPO_ROOT}/src/core ${CMAKE_CURRENT_BINARY_DIR}/eod_core)
+endif()
 
 set(NK_CORE_SOURCES
   asset_library.cpp
@@ -42,7 +46,7 @@ if(WIN32)
 endif()
 
 add_executable(eod_kit_cli eod_kit_cli.cpp)
-target_link_libraries(eod_kit_cli PRIVATE eod_native_kit_core)
+target_link_libraries(eod_kit_cli PRIVATE eod_native_kit_core eod_core)
 
 if(BUILD_TESTING)
   add_executable(native_kit_test

@@ -1013,4 +1013,20 @@ void draw_fps(ImDrawList *dl, const Ctx &c, const char *t) {
     dl->AddText(d.font, px, p, IM_COL32(255, 255, 255, 235), t);
 }
 
+void draw_status_banner(ImDrawList *dl, const Ctx &c, const char *t, float progress) {
+    if (!t || !t[0]) return;
+    D d{dl, c.font ? c.font : ImGui::GetFont(), std::max(0.5f, c.h / 720.0f)};
+    const float s = d.s, px = 20 * s, pad = 10 * s;
+    const ImVec2 sz = text_size(d, px, t);
+    const ImVec2 a(16 * s, 16 * s), b(a.x + sz.x + pad * 2, a.y + sz.y + pad * 2 + (progress >= 0 ? 6 * s : 0));
+    dl->AddRectFilled(a, b, IM_COL32(14, 12, 11, 225), 6 * s);
+    dl->AddRect(a, b, IM_COL32(110, 96, 84, 235), 6 * s, 0, 1.5f * s);
+    text(d, px, a.x + pad, a.y + pad, kOrange, t);
+    if (progress >= 0) {
+        const float x0 = a.x + pad, x1 = b.x - pad, y = b.y - pad * 0.5f - 3 * s;
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + 3 * s), kOrangeDim, 1.5f * s);
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + (x1 - x0) * std::clamp(progress, 0.0f, 1.0f), y + 3 * s), kOrange, 1.5f * s);
+    }
+}
+
 }  // namespace frontend_draw

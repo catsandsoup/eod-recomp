@@ -19,6 +19,7 @@
 #include <unistd.h>
 #endif
 
+#include "../runtime/core/host_file.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "live_link.h"
 #include "battle_layout.h"
@@ -1009,7 +1010,7 @@ void serve_client(Sock client) {
                 continue;
             }
             std::string err;
-            pr->prebuilt_map = eod::vfs::prepare_map(fs::u8path(path), err, expect_sha,
+            pr->prebuilt_map = eod::vfs::prepare_map(host_path(path), err, expect_sha,
                                                       eod::vfs::MapHashPolicy::ContentOrArchive);
             if (!pr->prebuilt_map) {
                 if (!write_frame(client, make_err_reply(pr->req, err.empty() ? "Failed to prepare custom map" : err))) break;

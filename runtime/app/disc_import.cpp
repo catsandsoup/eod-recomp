@@ -1,4 +1,5 @@
 // disc_import.cpp - see disc_import.h.
+#include "../core/host_file.h"
 #include "disc_import.h"
 
 #ifdef _WIN32
@@ -89,7 +90,7 @@ bool ci_equal(const std::string &a, const std::string &b) {
 
 FILE *open_read(const std::string &path) {
 #ifdef _WIN32
-    return _wfopen(fs::u8path(path).c_str(), L"rb");
+    return _wfopen(host_path(path).c_str(), L"rb");
 #else
     return fopen(path.c_str(), "rb");
 #endif
@@ -132,8 +133,8 @@ public:
 std::string ci_child(const std::string &dir, const std::string &name) {
     std::error_code ec;
     std::string hit;
-    for (fs::directory_iterator it(fs::u8path(dir), ec), end; !ec && it != end; it.increment(ec)) {
-        auto child = it->path().filename().u8string();
+    for (fs::directory_iterator it(host_path(dir), ec), end; !ec && it != end; it.increment(ec)) {
+        auto child = host_path_utf8(it->path().filename());
         if (ci_equal(child, name)) { hit = child; if (hit == name) break; }
     }
     return hit;
@@ -156,7 +157,7 @@ class FolderSource : public Source {
             out += (out.empty() ? "" : "/") + r;
         }
         std::error_code ec;
-        auto path = fs::u8path(cur);
+        auto path = host_path(cur);
         is_dir = fs::is_directory(path, ec);
         if (ec) return false;
         size = is_dir ? 0 : fs::file_size(path, ec);
@@ -169,10 +170,10 @@ class FolderSource : public Source {
         if (depth_ >= 64) return false;
         DepthGuard guard(depth_);
         std::error_code ec;
-        auto path = fs::u8path(root_) / fs::u8path(dir);
+        auto path = host_path(root_) / host_path(dir);
         for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
             const auto &entry = *it;
-            auto name = entry.path().filename().u8string();
+            auto name = host_path_utf8(entry.path().filename());
             if (name == ".DS_Store") continue;
             if (entry.is_symlink(ec)) continue;
             if (ec) return false;
@@ -297,7 +298,7 @@ std::string bin_of_cue(const std::string &cue) {
     }
     fclose(f);
     if (bin.empty()) return "";
-    return (fs::u8path(cue).parent_path() / fs::u8path(bin)).u8string();
+    return host_path_utf8(host_path(cue).parent_path() / host_path(bin));
 }
 
 DiscResult check_elf(Source &src, const DiscId &id, const std::string &source_path, SrcFile &elf) {
@@ -353,10 +354,10 @@ uint32_t disc_crc32(const uint8_t *p, size_t n, uint32_t crc) {
 }
 
 DiscResult disc_recover_install(const std::string &dest) try {
-    const auto path = fs::absolute(fs::u8path(dest));
-    const auto old = fs::u8path(path.u8string() + ".old");
+    const auto path = fs::absolute(host_path(dest));
+    const auto old = host_path(host_path_utf8(path) + ".old");
     if (fs::exists(path) || !fs::exists(old)) return {};
-    ImportLock lock(fs::u8path(path.u8string() + ".import-lock"));
+    ImportLock lock(host_path(host_path_utf8(path) + ".import-lock"));
     if (!lock.acquired()) return result(DiscStatus::IoError, "Another copy may be installing the game disc. Try again when it finishes.");
     if (!fs::exists(path) && fs::exists(old)) fs::rename(old, path);
     return {};
@@ -366,7 +367,7 @@ DiscResult disc_recover_install(const std::string &dest) try {
 
 DiscResult disc_check_folder(const std::string &dir, const DiscId &id) {
     std::error_code ec;
-    if (dir.empty() || !fs::is_directory(fs::u8path(dir), ec))
+    if (dir.empty() || !fs::is_directory(host_path(dir), ec))
         return result(DiscStatus::NotFound, "No game disc has been set up yet.");
     FolderSource src(dir);
     SrcFile elf;
@@ -383,20 +384,20 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
                        const DiscProgress &progress) try {
     std::string source = source0;
     while (source.size() > 1 && source.back() == '/') source.pop_back();
-    if (!fs::exists(fs::u8path(source)))
+    if (!fs::exists(host_path(source)))
         return result(DiscStatus::NotFound, curly(source) + " could not be found.");
 
     std::unique_ptr<Source> src;
     std::string ext = lower_ext(source);
-    if (fs::is_directory(fs::u8path(source))) {
+    if (fs::is_directory(host_path(source))) {
         // A folder: the disc's files, or a folder holding a single disc image.
         std::string elf = ci_child(source, "SLUS_209.10");
         if (elf.empty()) {
             std::vector<std::string> images;
-            for (const auto &entry : fs::directory_iterator(fs::u8path(source))) {
-                const auto name = entry.path().filename().u8string();
+            for (const auto &entry : fs::directory_iterator(host_path(source))) {
+                const auto name = host_path_utf8(entry.path().filename());
                 if (!name.empty() && name[0] != '.' && lower_ext(name) == "iso" && entry.is_regular_file())
-                    images.push_back(entry.path().u8string());
+                    images.push_back(host_path_utf8(entry.path()));
             }
             if (images.size() == 1) return disc_import(images[0], dest, id, progress);
         }
@@ -409,7 +410,7 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
         std::string image = source;
         if (ext == "cue") {
             image = bin_of_cue(source);
-            if (image.empty() || !fs::exists(fs::u8path(image)))
+            if (image.empty() || !fs::exists(host_path(image)))
                 return result(DiscStatus::NotFound, "The .bin file named in " + curly(source) + " was not found.");
         }
         auto iso = std::make_unique<IsoSource>();
@@ -440,22 +441,22 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
     for (const SrcFile &f : files) total += f.size;
 
     // room for the copy (and a little slack)
-    fs::path dest_path = fs::absolute(fs::u8path(dest));
+    fs::path dest_path = fs::absolute(host_path(dest));
     std::error_code ec;
     fs::create_directories(dest_path.parent_path(), ec);
     if (ec) return result(DiscStatus::IoError, "Could not create the installation folder: " + ec.message());
-    ImportLock lock(fs::u8path(dest_path.u8string() + ".import-lock"));
+    ImportLock lock(host_path(host_path_utf8(dest_path) + ".import-lock"));
     if (!lock.acquired()) return result(DiscStatus::IoError,
         "Could not open the installation folder for writing. Another copy may be installing the disc; close it and try again, or check folder permissions.");
-    const fs::path old = fs::u8path(dest_path.u8string() + ".old");
+    const fs::path old = host_path(host_path_utf8(dest_path) + ".old");
     // Recover a prior process interrupted between the two final renames.
     if (!fs::exists(dest_path) && fs::exists(old)) fs::rename(old, dest_path);
     // A killed import can leave its uniquely named temporary copy. The lock
     // proves no writer is using these reserved paths, so reclaim it before the
     // free-space check rather than making the next attempt need twice the room.
-    const std::string partial_prefix = dest_path.filename().u8string() + ".partial.";
+    const std::string partial_prefix = host_path_utf8(dest_path.filename()) + ".partial.";
     for (const auto &entry : fs::directory_iterator(dest_path.parent_path())) {
-        if (entry.path().filename().u8string().compare(0, partial_prefix.size(), partial_prefix) == 0)
+        if (host_path_utf8(entry.path().filename()).compare(0, partial_prefix.size(), partial_prefix) == 0)
             fs::remove_all(entry.path());
     }
     const auto space = fs::space(dest_path.parent_path(), ec);
@@ -469,7 +470,7 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
     fs::path tmp_path;
     for (unsigned attempt = 0; attempt < 100; ++attempt) {
         auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-        tmp_path = fs::u8path(dest_path.u8string() + ".partial." + std::to_string(nonce) + "." + std::to_string(attempt));
+        tmp_path = host_path(host_path_utf8(dest_path) + ".partial." + std::to_string(nonce) + "." + std::to_string(attempt));
         if (fs::create_directory(tmp_path, ec)) break;
         if (ec) return result(DiscStatus::IoError, "Could not create import folder: " + ec.message());
         tmp_path.clear();
@@ -486,7 +487,7 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
     bool cancelled = false;
     if (progress && !progress(0, total, files[0].rel)) return fail(DiscStatus::Cancelled, "Cancelled.");
     for (const SrcFile &f : files) {
-        fs::path out_path = tmp_path / fs::u8path(f.rel);
+        fs::path out_path = tmp_path / host_path(f.rel);
         fs::create_directories(out_path.parent_path(), ec);
 #ifdef _WIN32
         FILE *out = _wfopen(out_path.c_str(), L"wb");
@@ -494,7 +495,7 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
         FILE *out = fopen(out_path.c_str(), "wb");
 #endif
         if (!out)
-            return fail(DiscStatus::IoError, "Could not write " + out_path.u8string() + ": " + strerror(errno));
+            return fail(DiscStatus::IoError, "Could not write " + host_path_utf8(out_path) + ": " + strerror(errno));
         bool write_ok = true;
         uint32_t crc = 0;
         bool ok = src->read_file(f, [&](const uint8_t *p, size_t n) {
@@ -513,7 +514,7 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
         if (fclose(out) != 0) write_ok = false;
         if (cancelled) return fail(DiscStatus::Cancelled, "Cancelled.");
         if (!write_ok)
-            return fail(DiscStatus::IoError, "Could not write " + out_path.u8string() + " (is the disk full?).");
+            return fail(DiscStatus::IoError, "Could not write " + host_path_utf8(out_path) + " (is the disk full?).");
         if (!ok) return fail(DiscStatus::IoError, "Could not read " + f.rel + " from " + curly(source) + ".");
         if (&f == &files[0] && crc != id.elf_crc32)
             return fail(DiscStatus::IoError, "SLUS_209.10 changed while it was being copied. Try again.");

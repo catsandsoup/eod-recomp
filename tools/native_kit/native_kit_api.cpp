@@ -1,3 +1,4 @@
+#include "../../runtime/core/host_file.h"
 #include "native_kit_api.h"
 #include "cooker/retail_formats.h"
 #include "asset_library.h"
@@ -40,8 +41,8 @@ int nk_scan_library(const char *disc_dir, const char *cache_dir, int threads,
         return 0;
     }
     const auto res = nk::scan_universal_library(
-        std::filesystem::u8path(disc_dir),
-        cache_dir ? std::filesystem::u8path(cache_dir) : std::filesystem::path(),
+        host_path(disc_dir),
+        cache_dir ? host_path(cache_dir) : std::filesystem::path(),
         threads);
     if (!res.ok) {
         write_cstr(err_buf, err_cap, res.error);
@@ -70,7 +71,7 @@ NkTextureHandle *nk_decode_archive_texture(const char *archive_path, const char 
     }
     nk::Archive arc;
     std::string err;
-    if (!arc.open(std::filesystem::u8path(archive_path), err, false)) {
+    if (!arc.open(host_path(archive_path), err, false)) {
         write_cstr(err_buf, err_cap, err);
         return nullptr;
     }
@@ -116,7 +117,7 @@ NkModelHandle *nk_extract_archive_model(const char *archive_path, const char *me
     }
     nk::Archive arc;
     std::string err;
-    if (!arc.open(std::filesystem::u8path(archive_path), err, false)) {
+    if (!arc.open(host_path(archive_path), err, false)) {
         write_cstr(err_buf, err_cap, err);
         return nullptr;
     }
@@ -202,7 +203,7 @@ int nk_compile_eodmap(const char *output_path, const char *title, const char *au
             in.spawns.push_back(std::move(sp));
         }
     }
-    const auto res = nk::compile_eodmap(in, std::filesystem::u8path(output_path));
+    const auto res = nk::compile_eodmap(in, host_path(output_path));
     if (!res.ok) {
         write_cstr(err_buf, err_cap, res.error);
         return 0;
@@ -221,7 +222,7 @@ int nk_compile_blank_test_track(const char *output_path, float half_extent_m,
         return 0;
     }
     const auto res = nk::compile_blank_test_track(
-        std::filesystem::u8path(output_path),
+        host_path(output_path),
         half_extent_m > 0.f ? half_extent_m : 500.f,
         title ? title : "Blank Test Track",
         base_arena ? base_arena : "EMPTYT_1");

@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#include "../core/host_file.h"
 #include "macos_app.h"
 #include "../core/config.h"
 #include <filesystem>
@@ -173,7 +174,7 @@ static DiscResult select_disc(const std::string &source, std::string &data, cons
     std::error_code ec;
     std::string selected;
     if (disc_check_folder(source, id).ok()) {
-        selected = fs::absolute(fs::u8path(source), ec).lexically_normal().u8string();
+        selected = host_path_utf8(fs::absolute(host_path(source), ec).lexically_normal());
         if (ec) return {DiscStatus::IoError, "Could not resolve the selected disc folder."};
     } else {
         selected = mac_app_support() + "/disc";

@@ -3,6 +3,7 @@
 //   2.2: VBlank catchup debt cap & post-stall resync (BUG-004)
 //   2.5b: Live PS2 minimap wrapper (f_00381D40 / f_00382228) rollover-safe XZ projection
 //         and strict bounding-box clamping (BUG-014)
+#include "../runtime/core/host_file.h"
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
@@ -111,7 +112,7 @@ void test_config_classic_lock_and_migration() {
           << "ModernRenderer=1\n";
     }
     Config loaded;
-    CHECK(config_load(tmp.u8string(), loaded));
+    CHECK(config_load(host_path_utf8(tmp), loaded));
     CHECK(!loaded.remaster_engine);
     CHECK(!loaded.plume_modern);
     CHECK(!loaded.modern_renderer);
@@ -128,7 +129,7 @@ void test_config_classic_lock_and_migration() {
         f << "[Video]\nLook=Modern\n";
     }
     Config mod;
-    CHECK(config_load(tmp.u8string(), mod));
+    CHECK(config_load(host_path_utf8(tmp), mod));
     CHECK(!mod.remaster_engine);
     CHECK(!mod.plume_modern);
 
@@ -145,7 +146,7 @@ void test_config_classic_lock_and_migration() {
           << "ModernRenderer=1\n";
     }
     Config legacy_classic;
-    CHECK(config_load(tmp.u8string(), legacy_classic));
+    CHECK(config_load(host_path_utf8(tmp), legacy_classic));
     CHECK(!legacy_classic.remaster_engine);
     CHECK(!legacy_classic.plume_modern);
 #ifdef EOD_PLUME
@@ -168,7 +169,7 @@ void test_config_classic_lock_and_migration() {
         setenv("EOD_ASPECT", "4:3", 1);
 #endif
         Config env_over;
-        CHECK(config_load(tmp.u8string(), env_over));
+        CHECK(config_load(host_path_utf8(tmp), env_over));
         CHECK(!env_over.native_renderer);
         CHECK(env_over.render_scale == 2);
         CHECK(env_over.aspect == "4:3");

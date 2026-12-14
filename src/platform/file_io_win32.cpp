@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 
 namespace eod::platform {
@@ -246,6 +247,18 @@ bool AsyncFile::read(std::uint64_t offset, std::span<std::byte> dst, ReadCallbac
         }
     }
     return true;
+}
+
+std::string app_data_dir() {
+    auto utf8 = [](const wchar_t* w) {
+        const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+        std::string s(n > 0 ? std::size_t(n - 1) : 0, '\0');
+        if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+        return s;
+    };
+    if (const wchar_t* o = _wgetenv(L"EOD_APP_SUPPORT"); o && *o) return utf8(o);
+    if (const wchar_t* l = _wgetenv(L"LOCALAPPDATA"); l && *l) return utf8(l) + "\\TDEODRecomp";
+    return {};
 }
 
 }  // namespace eod::platform

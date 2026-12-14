@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
@@ -330,6 +331,17 @@ bool AsyncFile::read(std::uint64_t offset, std::span<std::byte> dst, ReadCallbac
     impl_->cv.notify_one();
 #endif
     return true;
+}
+
+std::string app_data_dir() {
+    if (const char* o = std::getenv("EOD_APP_SUPPORT"); o && *o) return o;
+#if defined(__APPLE__)
+    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/Library/Application Support/TDEODRecomp";
+#else
+    if (const char* x = std::getenv("XDG_DATA_HOME"); x && *x) return std::string(x) + "/TDEODRecomp";
+    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/.local/share/TDEODRecomp";
+#endif
+    return {};
 }
 
 }  // namespace eod::platform

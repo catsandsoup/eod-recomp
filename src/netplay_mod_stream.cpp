@@ -1,3 +1,4 @@
+#include "../runtime/core/host_file.h"
 #include "netplay_mod_stream.h"
 
 #include <algorithm>
@@ -140,23 +141,23 @@ bool read_file_bytes(const fs::path &path, std::vector<uint8_t> &out, std::strin
     std::error_code ec;
     const auto st = fs::symlink_status(path, ec);
     if (ec || !fs::is_regular_file(st)) {
-        error = "Mod file '" + path.filename().u8string() + "' is missing or not a regular file.";
+        error = "Mod file '" + host_path_utf8(path.filename()) + "' is missing or not a regular file.";
         return false;
     }
     const auto sz = fs::file_size(path, ec);
     if (ec || sz == 0 || sz > maps::archive_limit) {
-        error = "Mod file '" + path.filename().u8string() + "' is empty or exceeds the 256 MB limit.";
+        error = "Mod file '" + host_path_utf8(path.filename()) + "' is empty or exceeds the 256 MB limit.";
         return false;
     }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        error = "Could not open mod file '" + path.filename().u8string() + "'.";
+        error = "Could not open mod file '" + host_path_utf8(path.filename()) + "'.";
         return false;
     }
     out.resize(static_cast<size_t>(sz));
     if (!in.read(reinterpret_cast<char *>(out.data()), static_cast<std::streamsize>(sz))) {
         out.clear();
-        error = "Could not read mod file '" + path.filename().u8string() + "'.";
+        error = "Could not read mod file '" + host_path_utf8(path.filename()) + "'.";
         return false;
     }
     return true;
@@ -166,15 +167,15 @@ bool write_file_atomic(const fs::path &target, const void *data, size_t size, st
     std::error_code ec;
     fs::create_directories(target.parent_path(), ec);
     if (ec) {
-        error = "Cannot create folder '" + target.parent_path().u8string() + "': " + ec.message();
+        error = "Cannot create folder '" + host_path_utf8(target.parent_path()) + "': " + ec.message();
         return false;
     }
     const fs::path tmp = target.parent_path() /
-                         (".tmp-" + std::to_string(std::random_device{}()) + "-" + target.filename().u8string());
+                         (".tmp-" + std::to_string(std::random_device{}()) + "-" + host_path_utf8(target.filename()));
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         if (!out) {
-            error = "Cannot open '" + target.filename().u8string() + "' for writing.";
+            error = "Cannot open '" + host_path_utf8(target.filename()) + "' for writing.";
             return false;
         }
         if (size > 0) {
@@ -183,14 +184,14 @@ bool write_file_atomic(const fs::path &target, const void *data, size_t size, st
         out.close();
         if (!out) {
             fs::remove(tmp, ec);
-            error = "Failed writing '" + target.filename().u8string() + "'.";
+            error = "Failed writing '" + host_path_utf8(target.filename()) + "'.";
             return false;
         }
     }
     fs::rename(tmp, target, ec);
     if (ec) {
         fs::remove(tmp, ec);
-        error = "Failed saving '" + target.filename().u8string() + "': " + ec.message();
+        error = "Failed saving '" + host_path_utf8(target.filename()) + "': " + ec.message();
         return false;
     }
     return true;
@@ -460,7 +461,7 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         std::vector<uint8_t> bytes;
         if (!read_file_bytes(*custom_map_file, bytes, error)) return false;
         if (!validate_ustar_map_basic(bytes, error)) return false;
-        const std::string fname = custom_map_file->filename().u8string();
+        const std::string fname = host_path_utf8(custom_map_file->filename());
         if (!safe_relative_filename(fname)) {
             error = "Custom map filename contains unsupported characters.";
             return false;
@@ -468,7 +469,7 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         maps::ContentOffer offer;
         offer.kind = maps::TransferKind::Map;
         offer.id = fname;
-        offer.title = custom_map_file->stem().u8string().substr(0, 160);
+        offer.title = host_path_utf8(custom_map_file->stem()).substr(0, 160);
         offer.version = ver;
         offer.source = next.source_name;
         offer.hash = sha256_bytes(bytes);
@@ -493,7 +494,7 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         std::vector<uint8_t> bytes;
         if (!read_file_bytes(car_path, bytes, error)) return false;
         if (!validate_car_0tsr(bytes, error)) return false;
-        const std::string fname = car_path.filename().u8string();
+        const std::string fname = host_path_utf8(car_path.filename());
         if (!safe_relative_filename(fname)) {
             error = "Custom car filename contains unsupported characters.";
             return false;
@@ -501,7 +502,7 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         maps::ContentOffer offer;
         offer.kind = maps::TransferKind::Car;
         offer.id = fname;
-        offer.title = car_path.stem().u8string().substr(0, 160);
+        offer.title = host_path_utf8(car_path.stem()).substr(0, 160);
         offer.version = ver;
         offer.source = next.source_name;
         offer.hash = sha256_bytes(bytes);
@@ -761,11 +762,11 @@ bool GuestModStreamer::try_satisfy_from_library(const maps::ContentOffer &offer,
     std::error_code ec;
     if (!fs::is_directory(lib_dir, ec)) return false;
 
-    const std::string want_ext = lower_ascii(fs::u8path(offer.id).extension().u8string());
+    const std::string want_ext = lower_ascii(host_path_utf8(host_path(offer.id).extension()));
     for (fs::directory_iterator it(lib_dir, ec), end; !ec && it != end; it.increment(ec)) {
         const auto &entry = *it;
         if (!fs::is_regular_file(entry.symlink_status(ec))) continue;
-        if (!want_ext.empty() && lower_ascii(entry.path().extension().u8string()) != want_ext) continue;
+        if (!want_ext.empty() && lower_ascii(host_path_utf8(entry.path().extension())) != want_ext) continue;
         if (entry.file_size(ec) != offer.size) continue;
         std::string hash_err;
         if (sha256_file(entry.path(), hash_err) != offer.hash) continue;
@@ -786,7 +787,7 @@ bool GuestModStreamer::try_satisfy_from_library(const maps::ContentOffer &offer,
         out.renamed_clash = false;
 
         if (offer.kind == maps::TransferKind::Car && !session_overlay_dir_.empty()) {
-            const fs::path overlay_car = session_overlay_dir_ / "DATA" / "CAR" / fs::u8path(offer.id);
+            const fs::path overlay_car = session_overlay_dir_ / "DATA" / "CAR" / host_path(offer.id);
             if (!write_file_atomic(overlay_car, bytes.data(), bytes.size(), val_err)) {
                 return false;
             }
@@ -852,7 +853,7 @@ bool GuestModStreamer::persist_and_stage(const maps::ContentOffer &offer,
     out.renamed_clash = target.renamed_clash;
 
     if (offer.kind == maps::TransferKind::Car && !session_overlay_dir_.empty()) {
-        const fs::path overlay_car = session_overlay_dir_ / "DATA" / "CAR" / fs::u8path(offer.id);
+        const fs::path overlay_car = session_overlay_dir_ / "DATA" / "CAR" / host_path(offer.id);
         if (!write_file_atomic(overlay_car, bytes.data(), bytes.size(), error)) return false;
         out.session_overlay_path = overlay_car;
     }
@@ -1183,8 +1184,8 @@ bool export_session_for_discord(const std::string &title,
     if (custom_map_file && !custom_map_file->empty()) {
         ShareAsset asset;
         asset.kind = maps::TransferKind::Map;
-        asset.filename = custom_map_file->filename().u8string();
-        asset.title = custom_map_file->stem().u8string();
+        asset.filename = host_path_utf8(custom_map_file->filename());
+        asset.title = host_path_utf8(custom_map_file->stem());
         asset.version = bundle.version;
         if (!read_file_bytes(*custom_map_file, asset.bytes, error)) return false;
         bundle.map = std::move(asset);
@@ -1193,8 +1194,8 @@ bool export_session_for_discord(const std::string &title,
         if (car_path.empty()) continue;
         ShareAsset asset;
         asset.kind = maps::TransferKind::Car;
-        asset.filename = car_path.filename().u8string();
-        asset.title = car_path.stem().u8string();
+        asset.filename = host_path_utf8(car_path.filename());
+        asset.title = host_path_utf8(car_path.stem());
         asset.version = bundle.version;
         if (!read_file_bytes(car_path, asset.bytes, error)) return false;
         bundle.cars.push_back(std::move(asset));
@@ -1218,7 +1219,7 @@ bool import_share_bundle(const fs::path &in_file,
     if (!read_file_bytes(in_file, raw, error)) return false;
 
     const std::string effective_source = source_tag.empty() ? "discord" : sanitize_slug(source_tag, 24);
-    const std::string ext = lower_ascii(in_file.extension().u8string());
+    const std::string ext = lower_ascii(host_path_utf8(in_file.extension()));
 
     // Convenience: allow importing a standalone .eodmap or .json preset directly.
     if (raw.size() < sizeof(kShareMagic) || std::memcmp(raw.data(), kShareMagic, sizeof(kShareMagic)) != 0) {
@@ -1231,7 +1232,7 @@ bool import_share_bundle(const fs::path &in_file,
             const fs::path lib_dir = mods_root / content_kind_subdir(static_cast<ContentKind>(kind));
             ClashSafeTarget target;
             auto hasher = [](const fs::path &p, std::string &err) { return sha256_file(p, err); };
-            if (!resolve_keep_both_destination(lib_dir, in_file.filename().u8string(), hash, "1.0",
+            if (!resolve_keep_both_destination(lib_dir, host_path_utf8(in_file.filename()), hash, "1.0",
                                                effective_source, hasher, target, error)) {
                 return false;
             }
@@ -1250,8 +1251,8 @@ bool import_share_bundle(const fs::path &in_file,
             }
             PersistedAsset saved;
             saved.kind = kind;
-            saved.id = in_file.filename().u8string();
-            saved.title = in_file.stem().u8string();
+            saved.id = host_path_utf8(in_file.filename());
+            saved.title = host_path_utf8(in_file.stem());
             saved.version = "1.0";
             saved.source = effective_source;
             saved.hash = hash;
@@ -1528,7 +1529,7 @@ std::vector<LibraryModEntry> list_library_mods(const fs::path &mods_root) {
         for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
             if (!fs::is_regular_file(it->symlink_status(ec))) continue;
             const fs::path p = it->path();
-            const std::string fname = p.filename().u8string();
+            const std::string fname = host_path_utf8(p.filename());
             if (fname.empty() || fname[0] == '.') continue;
             LibraryModEntry entry;
             entry.kind = sp.kind;
@@ -1550,7 +1551,7 @@ std::vector<LibraryModEntry> list_library_mods(const fs::path &mods_root) {
                 }
             } else {
                 entry.is_streamed = false;
-                entry.display_name = p.stem().u8string();
+                entry.display_name = host_path_utf8(p.stem());
                 entry.source_tag = "Local";
             }
             out.push_back(std::move(entry));

@@ -27,6 +27,7 @@ namespace eod::core {
 using LogFn = void (*)(const char* msg);
 void set_log_sink(LogFn fn);
 void log_error(const char* fmt, ...);
+void log_info(const char* fmt, ...);
 
 class Arena {
 public:

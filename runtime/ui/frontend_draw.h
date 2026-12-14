@@ -30,5 +30,7 @@ struct Ctx {
 
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits);
 void draw_fps(ImDrawList *dl, const Ctx &c, const char *text);
+// Small top-left status pill (e.g. "Preparing game files... 42%"); progress < 0 hides the bar.
+void draw_status_banner(ImDrawList *dl, const Ctx &c, const char *text, float progress);
 
 }  // namespace frontend_draw

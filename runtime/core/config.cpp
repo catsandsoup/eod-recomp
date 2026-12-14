@@ -96,7 +96,7 @@ std::string g_config_path = "eod.ini";
 
 bool config_load(const std::string &path, Config &c) {
     if (&c == &g_config) g_config_path = path;
-    std::ifstream file(std::filesystem::u8path(path));
+    std::ifstream file(host_path(path));
     const bool file_loaded = file.is_open();
     int input_defaults = 0;  // [Input] InputDefaults: 2 = written after triggers became the default
     bool saw_legacy_remaster_look = false;

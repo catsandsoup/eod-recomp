@@ -89,8 +89,8 @@ inline ContentFingerprint content_fingerprint(const std::string &disc, const std
         auto inventory = [&](const std::string &root, bool required, const char *tree, const std::string &prefix) {
             if(root.empty()) return;
             fs::path data;
-            for(const auto &e:fs::directory_iterator(fs::u8path(root)))
-                if(upper(e.path().filename().u8string())==upper(tree)) {
+            for(const auto &e:fs::directory_iterator(host_path(root)))
+                if(upper(host_path_utf8(e.path().filename()))==upper(tree)) {
                     if(!data.empty()) throw std::runtime_error("Ambiguous DATA folders.");
                     if(e.is_symlink() || !e.is_directory()) throw std::runtime_error("DATA must be a real folder.");
                     data=e.path();
@@ -100,14 +100,14 @@ inline ContentFingerprint content_fingerprint(const std::string &disc, const std
             std::map<std::string,bool> layer_types;
             for(const auto &e:fs::recursive_directory_iterator(data)) {
                 if(e.is_symlink()) throw std::runtime_error("Linked game content cannot be checked.");
-                const std::string rel=prefix+upper(e.path().lexically_relative(data).generic_u8string());
+                const std::string rel=prefix+upper(host_path_generic_utf8(e.path().lexically_relative(data)));
                 const bool directory=e.is_directory();
                 if(!directory && !e.is_regular_file()) throw std::runtime_error("Unsupported game content entry.");
                 if(!layer_types.emplace(rel,directory).second) throw std::runtime_error("Ambiguous game content names.");
                 auto previous=types.find(rel);
                 if(previous!=types.end() && previous->second!=directory) throw std::runtime_error("Game overlay file/folder collision.");
                 if(directory) continue;
-                const auto ext=upper(e.path().extension().u8string());
+                const auto ext=upper(host_path_utf8(e.path().extension()));
                 if(rel.compare(0,6,"VIDEO/")==0 || ext==".BNK" || ext==".MP3" || ext==".AAC" || ext==".FLAC" || ext==".WAV") continue;
                 if(!layer.emplace(rel,e.path()).second) throw std::runtime_error("Ambiguous game content filenames.");
             }
@@ -126,7 +126,7 @@ inline ContentFingerprint content_fingerprint(const std::string &disc, const std
             const auto size=fs::file_size(entry.second);
             const auto stamp=fs::last_write_time(entry.second);
             number(entry.first.size()); bytes(entry.first.data(),entry.first.size()); number(size);
-            std::unique_ptr<FILE,decltype(&fclose)> f(host_fopen(entry.second.u8string().c_str(),"rb"),fclose);
+            std::unique_ptr<FILE,decltype(&fclose)> f(host_fopen(host_path_utf8(entry.second).c_str(),"rb"),fclose);
             if(!f) throw std::runtime_error("A game content file could not be read.");
             uint64_t read=0; size_t n;
             while((n=fread(buffer->data(),1,buffer->size(),f.get()))!=0) { bytes(buffer->data(),n); read+=n; }
@@ -134,7 +134,7 @@ inline ContentFingerprint content_fingerprint(const std::string &disc, const std
                 throw std::runtime_error("Game content changed while checking it. Try again.");
         }
         char text[17]; std::snprintf(text,sizeof text,"%016llx",(unsigned long long)hash);
-        return {text,{},gameplay_overlay ? describe_overlay(fs::u8path(overlay)) : ContentProfile{}};
+        return {text,{},gameplay_overlay ? describe_overlay(host_path(overlay)) : ContentProfile{}};
     } catch(const std::exception &e) { return {{},e.what()}; }
 }
 
@@ -306,21 +306,21 @@ inline bool resolve_keep_both_destination(const std::filesystem::path &library_d
         error = "Could not access local mod library folder: " + ec.message();
         return false;
     }
-    const fs::path preferred_path = fs::u8path(preferred_filename);
-    const std::string ext = preferred_path.extension().u8string();
-    const std::string stem = preferred_path.stem().u8string();
+    const fs::path preferred_path = host_path(preferred_filename);
+    const std::string ext = host_path_utf8(preferred_path.extension());
+    const std::string stem = host_path_utf8(preferred_path.stem());
 
     // Reuse an already-cached identical file anywhere in library_dir if its SHA-256 matches.
     for (fs::directory_iterator it(library_dir, ec), end; !ec && it != end; it.increment(ec)) {
         const auto &entry = *it;
         if (!fs::is_regular_file(entry.symlink_status(ec))) continue;
-        if (!ext.empty() && entry.path().extension().u8string() != ext) continue;
+        if (!ext.empty() && host_path_utf8(entry.path().extension()) != ext) continue;
         std::string hash_err;
         if (hash_file(entry.path(), hash_err) == expected_hash) {
             out.path = entry.path();
             out.already_present = true;
             out.renamed_clash = false;
-            out.stored_filename = entry.path().filename().u8string();
+            out.stored_filename = host_path_utf8(entry.path().filename());
             return true;
         }
     }
@@ -340,7 +340,7 @@ inline bool resolve_keep_both_destination(const std::filesystem::path &library_d
         const std::string name = attempt == 0
             ? candidate_name
             : tagged_filename(stem, ext, version, source_tag, short_hash + "_" + std::to_string(attempt + 1));
-        const fs::path candidate = library_dir / fs::u8path(name);
+        const fs::path candidate = library_dir / host_path(name);
         ec.clear();
         const auto cand_st = fs::symlink_status(candidate, ec);
         if (cand_st.type() == fs::file_type::not_found) {

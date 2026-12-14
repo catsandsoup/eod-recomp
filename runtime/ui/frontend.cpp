@@ -1,4 +1,5 @@
 // frontend.cpp - the front end's model (see frontend.h).
+#include "../core/host_file.h"
 #include "frontend.h"
 
 #include <algorithm>
@@ -1133,7 +1134,7 @@ void Menu::rows_mods(std::vector<Row> &r) {
     if (mods_.empty() && !music_) r.push_back(info("nomods", "NO MODS", ""));
     // EoD File Share / Streamed Mod Library (Q3=A, INV-FILE-SHARE-UX)
     {
-        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        const std::filesystem::path mods_root = host_path(host_.mods_root);
         const auto lib = netplay::mod_stream::list_library_mods(mods_root);
         r.push_back(header("EOD FILE SHARE & MOD LIBRARY"));
         if (lib.empty()) {
@@ -1151,7 +1152,7 @@ void Menu::rows_mods(std::vector<Row> &r) {
                     std::snprintf(szbuf, sizeof(szbuf), "%llu KB", static_cast<unsigned long long>((e.size_bytes + 1023u) / 1024u));
                 const std::string tag = "[" + e.source_tag + "] " + szbuf;
                 const std::string row_id = "fshare_del_" + std::to_string(i);
-                const std::string help_str = "Saved in " + e.path.u8string() + " (" + tag + "). Press Accept to remove.";
+                const std::string help_str = "Saved in " + host_path_utf8(e.path) + " (" + tag + "). Press Accept to remove.";
                 Row row = action(row_id.c_str(), e.display_name.c_str(), "[ DELETE ]", help_str.c_str());
                 row.note = tag;
                 r.push_back(row);
@@ -2122,21 +2123,21 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     if (id == "open_car_browser") { car_browser_seat_ = 0; set_sub_screen(SubScreen::CarBrowser); return; }
     if (id == "fshare_clear_streamed") {
-        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        const std::filesystem::path mods_root = host_path(host_.mods_root);
         std::string err;
         netplay::mod_stream::clear_streamed_mods(mods_root, err);
-        catalog_cache::global().refresh(mods_root.u8string());
+        catalog_cache::global().refresh(host_path_utf8(mods_root));
         fx.sound = Sound::Select;
         return;
     }
     if (id.compare(0, 11, "fshare_del_") == 0) {
         const size_t idx = static_cast<size_t>(std::atoi(id.c_str() + 11));
-        const std::filesystem::path mods_root = std::filesystem::u8path(host_.mods_root);
+        const std::filesystem::path mods_root = host_path(host_.mods_root);
         const auto lib = netplay::mod_stream::list_library_mods(mods_root);
         if (idx < lib.size()) {
             std::string err;
             netplay::mod_stream::delete_library_mod(mods_root, lib[idx].path, err);
-            catalog_cache::global().refresh(mods_root.u8string());
+            catalog_cache::global().refresh(host_path_utf8(mods_root));
         }
         fx.sound = Sound::Select;
         return;

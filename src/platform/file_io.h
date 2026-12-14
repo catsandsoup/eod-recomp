@@ -18,6 +18,11 @@ bool set_current_thread_qos(Priority p);
 void set_current_thread_name(const char* name);  // <= 15 chars kept on Linux
 std::uint64_t monotonic_ns();
 
+// Per-user app data dir, UTF-8 ("" if unknown). EOD_APP_SUPPORT overrides. macOS
+// ~/Library/Application Support/TDEODRecomp, Windows %LOCALAPPDATA%\TDEODRecomp,
+// Linux $XDG_DATA_HOME/TDEODRecomp (else ~/.local/share/TDEODRecomp).
+std::string app_data_dir();
+
 // Virtual memory. reserve = address space only; commit = backed pages (zero-filled on first touch).
 std::size_t vm_page_size();
 void* vm_reserve(std::size_t bytes);                    // nullptr on failure

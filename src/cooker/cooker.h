@@ -2,6 +2,7 @@
 #pragma once
 #include "assets/cooked_format.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -17,7 +18,8 @@ using ParallelFor = std::function<void(std::size_t count, const std::function<vo
 struct CookOptions {
     std::filesystem::path disc_root;   // contains DATA/ (never written)
     std::filesystem::path cooked_dir;  // replaced atomically via <cooked_dir>.staging
-    ParallelFor parallel_for;          // empty = built-in std::thread fan-out
+    ParallelFor parallel_for;          // required: the host job system (eod::core::JobSystem::parallel_for)
+    const std::atomic<bool>* cancel = nullptr;  // optional: set => stop early, discard staging, error "cancelled"
     std::function<void(float, std::string_view)> progress;  // 0..1, called from one thread at a time
 };
 

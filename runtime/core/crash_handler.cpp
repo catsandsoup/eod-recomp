@@ -78,7 +78,7 @@ void rotate_crash_files(const std::filesystem::path &dir, const char *ext, int m
     for (const auto &entry : fs::directory_iterator(dir, ec)) {
         if (ec) break;
         if (!entry.is_regular_file(ec)) continue;
-        const std::string name = entry.path().filename().u8string();
+        const std::string name = host_path_utf8(entry.path().filename());
         if (name.rfind("crash_", 0) == 0 && name.size() > 6 + ext_len &&
             name.compare(name.size() - ext_len, ext_len, ext) == 0) {
             files.push_back(entry.path());
@@ -87,7 +87,7 @@ void rotate_crash_files(const std::filesystem::path &dir, const char *ext, int m
     const size_t keep = (size_t)max_files;
     if (files.size() <= keep) return;
     std::sort(files.begin(), files.end(), [](const fs::path &a, const fs::path &b) {
-        return a.filename().u8string() > b.filename().u8string();
+        return host_path_utf8(a.filename()) > host_path_utf8(b.filename());
     });
     for (size_t i = keep; i < files.size(); ++i) {
         fs::remove(files[i], ec);
@@ -544,7 +544,7 @@ void crash_handler_init(const CrashHandlerConfig &cfg) {
     if (g_crash_dir[0]) {
         std::error_code ec;
         try {
-            const fs::path dir = fs::u8path(g_crash_dir);
+            const fs::path dir = host_path(g_crash_dir);
             fs::create_directories(dir, ec);
             if (!ec && cfg.max_dumps > 0) {
                 rotate_crash_files(dir, ".txt", cfg.max_dumps);

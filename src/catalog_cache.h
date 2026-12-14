@@ -2,6 +2,7 @@
 // Persistent host-side CatalogCache for custom maps (mods/maps/*.eodmap) and
 // custom gametypes (mods/gametypes/*.json). Header-only so both the runtime
 // and standalone unit tests can scan and save custom content without EE RAM.
+#include "../runtime/core/host_file.h"
 #include "mutator_schema.h"
 #include "vfs/custom_map.h"
 
@@ -38,14 +39,14 @@ public:
         namespace fs = std::filesystem;
         std::error_code ec;
 
-        const fs::path maps_dir = fs::u8path(mods_root) / "maps";
+        const fs::path maps_dir = host_path(mods_root) / "maps";
         for (fs::directory_iterator it(maps_dir, ec), end; !ec && it != end; it.increment(ec)) {
             const auto &entry = *it;
             if (entry.path().extension() != ".eodmap" || !fs::is_regular_file(entry.symlink_status(ec))) continue;
             std::string err;
             if (auto m = eod::vfs::inspect_map(entry.path(), err)) {
                 CustomMapEntry item;
-                item.filename = entry.path().filename().u8string();
+                item.filename = host_path_utf8(entry.path().filename());
                 item.title = m->title.empty() ? item.filename : m->title;
                 item.base_arena = m->base_arena;
                 item.author = m->author;
@@ -57,7 +58,7 @@ public:
         });
 
         ec.clear();
-        const fs::path gt_dir = fs::u8path(mods_root) / "gametypes";
+        const fs::path gt_dir = host_path(mods_root) / "gametypes";
         for (fs::directory_iterator it(gt_dir, ec), end; !ec && it != end; it.increment(ec)) {
             const auto &entry = *it;
             if (entry.path().extension() != ".json" || !fs::is_regular_file(entry.symlink_status(ec))) continue;
@@ -69,8 +70,8 @@ public:
             std::string err;
             if (mutator::parse_gametype_json(ss.str(), cfg, err)) {
                 CustomGametypeEntry item;
-                item.filename = entry.path().filename().u8string();
-                item.path = entry.path().u8string();
+                item.filename = host_path_utf8(entry.path().filename());
+                item.path = host_path_utf8(entry.path());
                 item.config = std::move(cfg);
                 gametypes_.push_back(std::move(item));
             }
@@ -88,7 +89,7 @@ public:
         }
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path gt_dir = fs::u8path(mods_root) / "gametypes";
+        const fs::path gt_dir = host_path(mods_root) / "gametypes";
         fs::create_directories(gt_dir, ec);
         if (ec) {
             err = "Could not create mods/gametypes directory: " + ec.message();
@@ -102,17 +103,17 @@ public:
         fs::path target = gt_dir / (slug + ".json");
         std::ofstream out(target, std::ios::binary | std::ios::trunc);
         if (!out) {
-            err = "Could not open " + target.u8string() + " for writing";
+            err = "Could not open " + host_path_utf8(target) + " for writing";
             return false;
         }
         const std::string text = mutator::serialize_gametype_json(copy);
         out.write(text.data(), static_cast<std::streamsize>(text.size()));
         if (!out) {
-            err = "Failed writing " + target.u8string();
+            err = "Failed writing " + host_path_utf8(target);
             return false;
         }
         out.close();
-        out_path = target.u8string();
+        out_path = host_path_utf8(target);
         refresh(mods_root);
         return true;
     }

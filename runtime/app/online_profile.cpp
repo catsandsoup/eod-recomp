@@ -1,3 +1,4 @@
+#include "../core/host_file.h"
 #include "online_profile.h"
 #include <algorithm>
 #include <cstdlib>
@@ -30,8 +31,8 @@ std::optional<Command> resume;
 
 std::string env_utf8(const char *key) {
 #ifdef _WIN32
-    const wchar_t *value = _wgetenv(fs::u8path(key).c_str());
-    return value ? fs::path(value).u8string() : std::string{};
+    const wchar_t *value = _wgetenv(host_path(key).c_str());
+    return value ? host_path_utf8(fs::path(value)) : std::string{};
 #else
     const char *value = std::getenv(key);
     return value ? value : "";
@@ -40,22 +41,22 @@ std::string env_utf8(const char *key) {
 
 fs::path support_dir() {
     const auto override_dir = env_utf8("EOD_APP_SUPPORT");
-    if (!override_dir.empty()) return fs::u8path(override_dir);
+    if (!override_dir.empty()) return host_path(override_dir);
 #ifdef __APPLE__
-    return fs::u8path(mac_app_support());
+    return host_path(mac_app_support());
 #elif defined(_WIN32)
     const auto local = env_utf8("LOCALAPPDATA");
-    if (!local.empty()) return fs::u8path(local) / "TDEODRecomp";
+    if (!local.empty()) return host_path(local) / "TDEODRecomp";
 #else
-    if (const char *p = std::getenv("XDG_DATA_HOME"); p && *p) return fs::u8path(p) / "TDEODRecomp";
-    if (const char *p = std::getenv("HOME"); p && *p) return fs::u8path(p) / ".local/share/TDEODRecomp";
+    if (const char *p = std::getenv("XDG_DATA_HOME"); p && *p) return host_path(p) / "TDEODRecomp";
+    if (const char *p = std::getenv("HOME"); p && *p) return host_path(p) / ".local/share/TDEODRecomp";
 #endif
     return {};
 }
 
 bool environment(const char *key, const std::string &value) {
 #ifdef _WIN32
-    return _wputenv_s(fs::u8path(key).c_str(), fs::u8path(value).c_str()) == 0;
+    return _wputenv_s(host_path(key).c_str(), host_path(value).c_str()) == 0;
 #else
     return (value.empty() ? unsetenv(key) : setenv(key, value.c_str(), 1)) == 0;
 #endif
@@ -103,13 +104,13 @@ std::string standalone_overlay() try {
     if (!std::getline(input, line) || line.size() > 4096) return {};
     const auto first = line.find_first_not_of(" \t\r");
     if (first == line.npos || line.find('\0') != line.npos) return {};
-    fs::path target = fs::u8path(line.substr(first, line.find_last_not_of(" \t\r") - first + 1));
+    fs::path target = host_path(line.substr(first, line.find_last_not_of(" \t\r") - first + 1));
     if (target.is_relative()) target = folder / target;
     if (!fs::is_directory(target, ec)) return {};
     for (fs::directory_iterator it(target, ec), end; !ec && it != end; it.increment(ec)) {
-        auto name = it->path().filename().u8string();
+        auto name = host_path_utf8(it->path().filename());
         for (char &c : name) if (c >= 'a' && c <= 'z') c -= 32;
-        if (name == "DATA" && it->is_directory(ec)) return target.u8string();
+        if (name == "DATA" && it->is_directory(ec)) return host_path_utf8(target);
     }
     return {};
 } catch (const fs::filesystem_error &) {
@@ -120,7 +121,7 @@ std::vector<std::string> installed_overlays() {
     const auto support = support_dir();
     std::vector<fs::path> paths;
     if (startup_args) {
-        const auto exe = fs::u8path(startup_args[0]).parent_path();
+        const auto exe = host_path(startup_args[0]).parent_path();
         paths.push_back(exe / "Mods/integrated");
 #ifdef __APPLE__
         paths.push_back(exe.parent_path() / "Resources/Mods/integrated");
@@ -131,12 +132,12 @@ std::vector<std::string> installed_overlays() {
         paths.push_back(support / "bundle-mods/integrated");
     }
     const auto active = standalone_overlay();
-    if (!active.empty()) paths.push_back(fs::u8path(active));
+    if (!active.empty()) paths.push_back(host_path(active));
     std::vector<std::string> result;
     for (const auto &path : paths) {
         std::error_code ec;
         if (!fs::is_directory(path, ec)) continue;
-        const auto real = fs::canonical(path, ec).u8string();
+        const auto real = host_path_utf8(fs::canonical(path, ec));
         if (!ec && std::find(result.begin(), result.end(), real) == result.end()) result.push_back(real);
     }
     return result;

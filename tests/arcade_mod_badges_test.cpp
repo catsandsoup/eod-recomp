@@ -1,3 +1,4 @@
+#include "../runtime/core/host_file.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 
@@ -27,13 +28,13 @@ extern "C" void *ee_ptr(uint32_t address) { return address < EE_RAM_SIZE ? g_ram
 extern "C" void f_002A8EF0_orig() { ee_w32(g_ee.r[4].uw[0] + 4, g_ee.r[5].uw[0]); }
 
 bool platform_find_file(const char *root, const char *rel, char *out, size_t size) {
-    auto path = fs::u8path(root);
-    for (const auto &component : fs::u8path(rel)) {
+    auto path = host_path(root);
+    for (const auto &component : host_path(rel)) {
         if (!fs::is_directory(path)) return false;
         fs::path match;
-        const auto want = component.u8string();
+        const auto want = host_path_utf8(component);
         for (const auto &entry : fs::directory_iterator(path)) {
-            const auto have = entry.path().filename().u8string();
+            const auto have = host_path_utf8(entry.path().filename());
             if (std::equal(want.begin(), want.end(), have.begin(), have.end(), [](unsigned char a, unsigned char b) {
                     return std::tolower(a) == std::tolower(b);
                 })) {
@@ -44,7 +45,7 @@ bool platform_find_file(const char *root, const char *rel, char *out, size_t siz
         if (match.empty()) return false;
         path = match;
     }
-    return std::snprintf(out, size, "%s", path.u8string().c_str()) < static_cast<int>(size);
+    return std::snprintf(out, size, "%s", host_path_utf8(path).c_str()) < static_cast<int>(size);
 }
 
 static int failures;
@@ -87,11 +88,11 @@ static void archive(const fs::path &path, const char *member, char payload, uint
 
 int main(int argc, char **argv) {
     if (argc != 2) return 1;
-    const fs::path root = fs::u8path(argv[1]);
+    const fs::path root = host_path(argv[1]);
     fs::remove_all(root);
     const auto retail = root / "retail", active = root / "active";
-    g_game_root = retail.u8string();
-    set_env("EOD_MOD_DIR", active.u8string());
+    g_game_root = host_path_utf8(retail);
+    set_env("EOD_MOD_DIR", host_path_utf8(active));
     set_env("EOD_HOST_TEXTURES", "1");
     archive(retail / "DATA/TRACKS/AFTON.TRK", "ground.tex", 'A');
     archive(active / "DATA/TRACKS/AFTON.TRK", "ground.tex", 'B');

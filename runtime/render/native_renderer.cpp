@@ -880,8 +880,8 @@ void load_materials() {
             // Optional column 14 names a linear packed HTX map relative to the custom table.
             if (m.stock != STOCK_NONE && f.size() >= 14 && !f[13].empty() && f[13] != "-") {
                 if (const char *table = std::getenv("EOD_MATERIALS"))
-                    m.map_path = (std::filesystem::u8path(table).parent_path() /
-                                  std::filesystem::u8path(f[13])).u8string();
+                    m.map_path = host_path_utf8(host_path(table).parent_path() /
+                                  host_path(f[13]));
             }
             idx = (int32_t)g_mats.size();
             g_mats.push_back(m);

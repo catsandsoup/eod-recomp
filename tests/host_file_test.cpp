@@ -15,11 +15,11 @@ uint64_t kernel_menu_hold_frames() { return 0; }
 #endif
 namespace fs = std::filesystem;
 int main() {
-    const auto root = fs::temp_directory_path() / fs::u8path("EOD Montréal 日本語-" +
+    const auto root = fs::temp_directory_path() / host_path("EOD Montréal 日本語-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     struct Cleanup { fs::path p; ~Cleanup() { std::error_code ec; fs::remove_all(p, ec); } } cleanup{root};
     fs::create_directories(root);
-    const auto name = (root / fs::u8path("disc 日本語.bin")).u8string();
+    const auto name = host_path_utf8(root / host_path("disc 日本語.bin"));
     FILE *file = host_fopen(name.c_str(), "wb");
     if (!file) return 1;
     const char bytes[] = "owner disc data";
@@ -32,15 +32,15 @@ int main() {
     if (host_fopen((name + ".missing").c_str(), "rb")) return 5;
 #ifdef EOD_TEST_WIN_PLATFORM
     char found[1024];
-    if (!platform_find_file(root.u8string().c_str(), "disc 日本語.bin", found, sizeof found)) return 6;
+    if (!platform_find_file(host_path_utf8(root).c_str(), "disc 日本語.bin", found, sizeof found)) return 6;
     file = host_fopen(found, "rb");
     if (!file) return 7;
     fclose(file);
     char tiny[2];
-    if (platform_find_file(root.u8string().c_str(), "disc 日本語.bin", tiny, sizeof tiny)) return 8;
-    if (!platform_mkdir((root / fs::u8path("cards 日本語")).u8string().c_str())) return 9;
+    if (platform_find_file(host_path_utf8(root).c_str(), "disc 日本語.bin", tiny, sizeof tiny)) return 8;
+    if (!platform_mkdir(host_path_utf8(root / host_path("cards 日本語")).c_str())) return 9;
     std::vector<DirEntryInfo> entries;
-    if (!platform_list_dir(root.u8string().c_str(), entries)) return 10;
+    if (!platform_list_dir(host_path_utf8(root).c_str(), entries)) return 10;
     bool saw_file = false, saw_dir = false;
     for (const auto &e : entries) {
         if (!strcmp(e.name, "disc 日本語.bin")) saw_file = !e.is_dir && e.size == sizeof bytes;
@@ -48,9 +48,9 @@ int main() {
     }
     if (!saw_file || !saw_dir) return 11;
     Config written, loaded;
-    written.data_dir = root.u8string();
-    written.memcard_dir = (root / fs::u8path("cards 日本語")).u8string();
-    const auto config = (root / fs::u8path("réglages 日本語.ini")).u8string();
+    written.data_dir = host_path_utf8(root);
+    written.memcard_dir = host_path_utf8(root / host_path("cards 日本語"));
+    const auto config = host_path_utf8(root / host_path("réglages 日本語.ini"));
     if (!config_save(config, written) || !config_load(config, loaded)) return 12;
     if (loaded.data_dir != written.data_dir || loaded.memcard_dir != written.memcard_dir) return 13;
 #endif

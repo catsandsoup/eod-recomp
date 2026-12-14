@@ -4,6 +4,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #endif
+#include "../runtime/core/host_file.h"
 #include "netplay_session.h"
 #include "decomp_session_eve.h"
 #include "netplay_impacts.h"
@@ -385,7 +386,7 @@ struct Session::Impl {
     mod_stream::GuestModStreamer guest_mods;
     uint64_t last_mod_manifest_send = 0;
     std::filesystem::path mods_root() const {
-        return std::filesystem::u8path(g_config_path).parent_path() / "mods";
+        return host_path(g_config_path).parent_path() / "mods";
     }
     std::filesystem::path map_directory() const {
         return mods_root() / "maps";
@@ -1193,13 +1194,13 @@ struct Session::Impl {
         for (std::filesystem::directory_iterator it(cars_dir, ec), end; !ec && it != end; it.increment(ec)) {
             const auto &entry = *it;
             if (!std::filesystem::is_regular_file(entry.symlink_status(ec))) continue;
-            auto ext = entry.path().extension().u8string();
+            auto ext = host_path_utf8(entry.path().extension());
             for (char &c : ext) if (c >= 'A' && c <= 'Z') c += 32;
             if (ext != ".car") continue;
-            const std::string fname = entry.path().filename().u8string();
+            const std::string fname = host_path_utf8(entry.path().filename());
             if (fname.empty() || fname[0] == '.') continue;
             // Skip explicitly disabled mods (<name>.car.disabled).
-            if (std::filesystem::exists(entry.path().u8string() + ".disabled", ec)) continue;
+            if (std::filesystem::exists(host_path_utf8(entry.path()) + ".disabled", ec)) continue;
             const uint64_t sz = std::filesystem::file_size(entry.path(), ec);
             if (ec || maps::exceeds_transport_cap(total_bytes + sz, via_relay)) {
                 std::fprintf(stderr, "[netplay-mod] skipped %s (%llu bytes): exceeds %s cap\n",
@@ -1245,7 +1246,7 @@ struct Session::Impl {
         host_mods.set_source_name(name);
         std::optional<std::filesystem::path> map_file;
         if (!maps.id.empty()) {
-            const auto candidate = map_directory() / std::filesystem::u8path(maps.id);
+            const auto candidate = map_directory() / host_path(maps.id);
             std::error_code ec;
             if (std::filesystem::is_regular_file(candidate, ec)) map_file = candidate;
         }
@@ -1284,14 +1285,14 @@ struct Session::Impl {
             std::error_code ec;
             if (std::filesystem::is_directory(car_dir, ec)) {
                 eod::vfs::global_vfs().mount(eod::vfs::Layer::ServerSessionCars,
-                                             guest_mods.session_overlay_dir().u8string(),
+                                             host_path_utf8(guest_mods.session_overlay_dir()),
                                              "mod_stream_cars");
                 std::fprintf(stderr, "[netplay-mod] guest mounted streamed cars overlay=%s items=%zu\n",
-                             guest_mods.session_overlay_dir().u8string().c_str(),
+                             host_path_utf8(guest_mods.session_overlay_dir()).c_str(),
                              guest_mods.persisted_assets().size());
             }
         }
-        catalog_cache::global().refresh(mods_root().u8string());
+        catalog_cache::global().refresh(host_path_utf8(mods_root()));
     }
 
     // ---------------------------------------------------------------- lobby helpers

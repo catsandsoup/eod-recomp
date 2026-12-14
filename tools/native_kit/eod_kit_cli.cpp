@@ -1,10 +1,13 @@
+#include "../../runtime/core/host_file.h"
 #include "cooker/cooker.h"
 #include "cooker/retail_formats.h"
+#include "core/jobs.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
 
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <string>
 
 int main(int argc, char **argv) {
@@ -24,8 +27,14 @@ int main(int argc, char **argv) {
     const std::string cmd = argv[1];
     if (cmd == "cook" && argc >= 4) {
         eod::cooker::CookOptions opt;
-        opt.disc_root = std::filesystem::u8path(argv[2]);
-        opt.cooked_dir = std::filesystem::u8path(argv[3]);
+        opt.disc_root = host_path(argv[2]);
+        opt.cooked_dir = host_path(argv[3]);
+        eod::core::JobSystem jobs;
+        opt.parallel_for = [&jobs](std::size_t count, const std::function<void(std::size_t)> &body) {
+            jobs.parallel_for(count, 1, [&body](std::size_t b, std::size_t e) {
+                for (std::size_t i = b; i < e; ++i) body(i);
+            });
+        };
         const auto rep = eod::cooker::cook_disc(opt);
         if (!rep.ok) {
             std::fprintf(stderr, "error: %s\n", rep.error.c_str());
@@ -42,7 +51,7 @@ int main(int argc, char **argv) {
     if (cmd == "list-archive" && argc >= 3) {
         nk::Archive arc;
         std::string err;
-        if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
+        if (!arc.open(host_path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
             return 1;
         }
@@ -55,8 +64,8 @@ int main(int argc, char **argv) {
     if (cmd == "scan-library" && argc >= 4) {
         const int threads = argc >= 5 ? std::atoi(argv[4]) : 0;
         const auto res = nk::scan_universal_library(
-            std::filesystem::u8path(argv[2]),
-            std::filesystem::u8path(argv[3]),
+            host_path(argv[2]),
+            host_path(argv[3]),
             threads);
         if (!res.ok) {
             std::fprintf(stderr, "error: %s\n", res.error.c_str());
@@ -71,7 +80,7 @@ int main(int argc, char **argv) {
     if (cmd == "decode-modl" && argc >= 4) {
         nk::Archive arc;
         std::string err;
-        if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
+        if (!arc.open(host_path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
             return 1;
         }
@@ -95,7 +104,7 @@ int main(int argc, char **argv) {
     if (cmd == "decode-tex" && argc >= 4) {
         nk::Archive arc;
         std::string err;
-        if (!arc.open(std::filesystem::u8path(argv[2]), err, false)) {
+        if (!arc.open(host_path(argv[2]), err, false)) {
             std::fprintf(stderr, "error: %s\n", err.c_str());
             return 1;
         }
@@ -117,7 +126,7 @@ int main(int argc, char **argv) {
 
     if (cmd == "build-blank-eodmap" && argc >= 3) {
         const float half = argc >= 4 ? static_cast<float>(std::atof(argv[3])) : 500.0f;
-        const auto res = nk::compile_blank_test_track(std::filesystem::u8path(argv[2]), half);
+        const auto res = nk::compile_blank_test_track(host_path(argv[2]), half);
         if (!res.ok) {
             std::fprintf(stderr, "error: %s\n", res.error.c_str());
             return 1;

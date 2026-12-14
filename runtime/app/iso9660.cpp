@@ -1,4 +1,5 @@
 // iso9660.cpp - see iso9660.h.
+#include "../core/host_file.h"
 #include "iso9660.h"
 
 #include <cctype>
@@ -34,7 +35,7 @@ const uint8_t kSync[12] = {0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x
 Iso9660::~Iso9660() = default;
 
 bool Iso9660::open_file(const std::string &path, std::string *err) {
-    auto file = std::make_shared<std::ifstream>(std::filesystem::u8path(path), std::ios::binary | std::ios::ate);
+    auto file = std::make_shared<std::ifstream>(host_path(path), std::ios::binary | std::ios::ate);
     const auto size = file->tellg();
     if (size < 0) {
         if (err) *err = "Cannot open the selected disc image.";

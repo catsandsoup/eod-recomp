@@ -14,6 +14,8 @@
 #include "core/diff_harness.h"
 #include "core/func_census.h"
 #include "core/host_file.h"
+#include "core/engine.h"  // src/core: job system, arenas, cooked tracks
+#include "platform/file_io.h"  // src/platform: app_data_dir
 #include <csignal>
 #ifdef _WIN32
 #include <process.h>
@@ -161,6 +163,7 @@ static int save_edit(int argc, char **argv) {
 static bool g_game_started = false;
 
 [[noreturn]] void app_exit(int code) {
+    eod::engine::shutdown();  // cancels a running cook (cooked/ stays intact) and joins engine jobs
     gs_shutdown();  // drains and joins the GS worker (docs/WORKER_SHUTDOWN.md)
     if (const char *path = getenv("EOD_DUMP_RAM")) {  // EE main memory at exit (debugging)
         if (FILE *f = host_fopen(path, "wb")) {
@@ -314,35 +317,35 @@ static void resolve_diagnostics_dirs(const std::string &exe_dir, std::string &lo
     fs::path base;
 #ifdef _WIN32
     base = windows_support_folder();
-    if (base.empty()) base = fs::u8path(exe_dir);
+    if (base.empty()) base = host_path(exe_dir);
     if (const wchar_t *env_log = _wgetenv(L"EOD_LOG_DIR"); env_log && *env_log)
-        log_dir = fs::path(env_log).u8string();
+        log_dir = host_path_utf8(fs::path(env_log));
     else
-        log_dir = (base / "logs").u8string();
+        log_dir = host_path_utf8(base / "logs");
 
     if (const wchar_t *env_crash = _wgetenv(L"EOD_CRASH_DIR"); env_crash && *env_crash)
-        crash_dir = fs::path(env_crash).u8string();
+        crash_dir = host_path_utf8(fs::path(env_crash));
     else
-        crash_dir = (base / "crashes").u8string();
+        crash_dir = host_path_utf8(base / "crashes");
 #else
 #ifdef __APPLE__
     const std::string support = mac_app_support();
-    base = support.empty() ? fs::u8path(exe_dir) : fs::u8path(support);
+    base = support.empty() ? host_path(exe_dir) : host_path(support);
 #else
     if (const char *env_sup = getenv("EOD_APP_SUPPORT"); env_sup && *env_sup)
-        base = fs::u8path(env_sup);
+        base = host_path(env_sup);
     else
-        base = fs::u8path(exe_dir);
+        base = host_path(exe_dir);
 #endif
     if (const char *env_log = getenv("EOD_LOG_DIR"); env_log && *env_log)
         log_dir = env_log;
     else
-        log_dir = (base / "logs").u8string();
+        log_dir = host_path_utf8(base / "logs");
 
     if (const char *env_crash = getenv("EOD_CRASH_DIR"); env_crash && *env_crash)
         crash_dir = env_crash;
     else
-        crash_dir = (base / "crashes").u8string();
+        crash_dir = host_path_utf8(base / "crashes");
 #endif
 }
 
@@ -475,7 +478,7 @@ int main(int argc, char **argv) {
     if (!g_config.data_dir.empty()) data_dir = g_config.data_dir;
 #ifdef _WIN32
     if (const wchar_t *env_data = _wgetenv(L"EOD_DATA"); env_data && *env_data)
-        data_dir = std::filesystem::path(env_data).u8string();
+        data_dir = host_path_utf8(std::filesystem::path(env_data));
 #endif
     const char *log_spec = getenv("EOD_LOG");
     const char *explicit_log_file = nullptr;
@@ -548,7 +551,7 @@ int main(int argc, char **argv) {
     }
     if (!map_path.empty()) {
         std::string error;
-        if (!eod::vfs::mount_map(std::filesystem::u8path(map_path), eod::vfs::Layer::EphemeralPie, error)) {
+        if (!eod::vfs::mount_map(host_path(map_path), eod::vfs::Layer::EphemeralPie, error)) {
             std::fprintf(stderr, "Cannot load custom map: %s\n", error.c_str());
             return 2;
         }
@@ -709,6 +712,9 @@ int main(int argc, char **argv) {
     {
         EOD_ZONE_SCOPED_N("eod.boot_init");
         if (!platform_init(cfg)) fatal("platform initialisation failed");
+        // Window is up: engine services start and check/cook game files on worker threads.
+        eod::engine::boot({host_path(g_game_root), host_path(eod::platform::app_data_dir()),
+                           [](const char *msg) { LOG(LOG_CORE, "%s", msg); }});
         platform_thread_fast();  // the EE runs on this thread
         EOD_THREAD_NAME("EE");
         mem_init();

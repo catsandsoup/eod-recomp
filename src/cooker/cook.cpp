@@ -1848,18 +1848,6 @@ void sync_dir(const fs::path &p) {
 #endif
 }
 
-// Fallback fan-out when no pool is injected (to be replaced by the eod_core work-stealing pool).
-void thread_fan_out(std::size_t count, const std::function<void(std::size_t)> &body) {
-    const unsigned workers = std::max(1u, std::min<unsigned>(std::thread::hardware_concurrency(), unsigned(count)));
-    std::atomic<std::size_t> next{0};
-    std::vector<std::thread> pool;
-    for (unsigned w = 0; w < workers; ++w)
-        pool.emplace_back([&] {
-            for (std::size_t i; (i = next.fetch_add(1)) < count;) body(i);
-        });
-    for (auto &t : pool) t.join();
-}
-
 // Single writer: jobs enqueue finished files; one thread writes and syncs them.
 class Writer {
 public:
@@ -1930,7 +1918,12 @@ CookReport cook_disc(const CookOptions &opt) {
         std::lock_guard lock(*mu);
         opt.progress(f, what);
     };
-    const ParallelFor pfor = opt.parallel_for ? opt.parallel_for : ParallelFor(thread_fan_out);
+    if (!opt.parallel_for) {
+        rep.error = "no parallel_for injected (the engine job system drives the cook)";
+        return rep;
+    }
+    const ParallelFor &pfor = opt.parallel_for;
+    auto cancelled = [&] { return opt.cancel && opt.cancel->load(std::memory_order_acquire); };
 
     std::error_code ec;
     const fs::path disc_root = fs::absolute(opt.disc_root, ec);
@@ -1970,6 +1963,7 @@ CookReport cook_disc(const CookOptions &opt) {
     std::vector<std::array<uint8_t, 32>> shas(inputs.size());
     std::vector<uint64_t> sizes(inputs.size());
     pfor(inputs.size(), [&](std::size_t i) {
+        if (cancelled()) return;
         std::vector<uint8_t> bytes;
         read_file(inputs[i], bytes);
         sizes[i] = bytes.size();
@@ -1977,6 +1971,10 @@ CookReport cook_disc(const CookOptions &opt) {
         h.update(bytes.data(), bytes.size());
         h.finish(shas[i].data());
     });
+    if (cancelled()) {
+        rep.error = "cancelled";
+        return rep;
+    }
     std::vector<size_t> order(inputs.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = i;
     std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return rel[a] < rel[b]; });
@@ -2008,6 +2006,7 @@ CookReport cook_disc(const CookOptions &opt) {
     {
         Writer writer(staging);
         pfor(jobs, [&](std::size_t j) {
+            if (cancelled()) return;
             JobResult r = j < tracks.size() ? cook_track(disc, tracks[j], shas[j].data())
                                             : cook_car(disc, cars[j - tracks.size()], shas[j].data());
             if (r.ok) writer.push(r.rel_path, std::move(r.bytes));
@@ -2022,6 +2021,11 @@ CookReport cook_disc(const CookOptions &opt) {
             return rep;
         }
         rep.bytes_written = writer.bytes();
+    }
+    if (cancelled()) {
+        rep.error = "cancelled";
+        fs::remove_all(staging, ec);
+        return rep;
     }
     for (const auto &r : results) {
         if (!r.ok) {
@@ -2095,6 +2099,11 @@ CookReport cook_disc(const CookOptions &opt) {
     sync_dir(staging / "cars");
     sync_dir(staging);
 
+    if (cancelled()) {
+        rep.error = "cancelled";
+        fs::remove_all(staging, ec);
+        return rep;
+    }
     // Atomic swap: cooked -> cooked.old, staging -> cooked, drop cooked.old.
     progress(0.97f, "Swapping cooked assets");
     fs::remove_all(old, ec);

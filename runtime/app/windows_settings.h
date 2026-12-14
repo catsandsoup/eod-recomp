@@ -1,5 +1,6 @@
 // The game and setup share one settings file across versioned installation folders.
 #pragma once
+#include "../core/host_file.h"
 #include "../core/config.h"
 #include <windows.h>
 #include <shlobj.h>
@@ -19,10 +20,10 @@ inline std::filesystem::path windows_support_folder() {
 inline std::string windows_settings_path(const std::string &exe_dir) {
     namespace fs = std::filesystem;
     if (const auto *override_file = _wgetenv(L"EOD_CONFIG_PATH"); override_file && *override_file)
-        return fs::path(override_file).u8string();
-    const auto legacy = fs::u8path(exe_dir) / L"eod.ini";
+        return host_path_utf8(fs::path(override_file));
+    const auto legacy = host_path(exe_dir) / L"eod.ini";
     const auto support = windows_support_folder();
-    if (support.empty()) return legacy.u8string();
+    if (support.empty()) return host_path_utf8(legacy);
     const auto target = support / L"eod.ini";
     std::error_code ec;
     fs::create_directories(support, ec);
@@ -32,24 +33,24 @@ inline std::string windows_settings_path(const std::string &exe_dir) {
         const auto temp = support / (L"eod.ini.migrate-" + std::to_wstring(GetCurrentProcessId()));
         if (fs::copy_file(legacy, temp, fs::copy_options::overwrite_existing, ec)) {
             Config migrated;
-            bool ready = config_load(temp.u8string(), migrated);
+            bool ready = config_load(host_path_utf8(temp), migrated);
             bool relative = false;
             for (std::string *value : {&migrated.data_dir, &migrated.memcard_dir}) {
-                const auto old = fs::u8path(*value);
+                const auto old = host_path(*value);
                 if (!old.empty() && old.is_relative()) {
-                    *value = fs::absolute(legacy.parent_path() / old, ec).lexically_normal().u8string();
+                    *value = host_path_utf8(fs::absolute(legacy.parent_path() / old, ec).lexically_normal());
                     if (ec) ready = false;
                     relative = true;
                 }
             }
-            if (ready && (!relative || config_save(temp.u8string(), migrated)))
+            if (ready && (!relative || config_save(host_path_utf8(temp), migrated)))
                 MoveFileExW(temp.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH);
             fs::remove(temp, ec);
         }
         if (!fs::is_regular_file(target, ec)) {
             std::fprintf(stderr, "Could not migrate settings to the user profile. Using the existing settings for this launch.\n");
-            return legacy.u8string();
+            return host_path_utf8(legacy);
         }
     }
-    return target.u8string();
+    return host_path_utf8(target);
 }

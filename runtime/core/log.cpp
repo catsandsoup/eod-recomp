@@ -141,7 +141,7 @@ void rotate_session_logs(const std::filesystem::path &dir, int max_files) {
     for (const auto &entry : fs::directory_iterator(dir, ec)) {
         if (ec) break;
         if (!entry.is_regular_file(ec)) continue;
-        const std::string name = entry.path().filename().u8string();
+        const std::string name = host_path_utf8(entry.path().filename());
         if (name.rfind("eod_", 0) == 0 && name.size() > 8 && name.substr(name.size() - 4) == ".log") {
             logs.push_back(entry.path());
         }
@@ -150,7 +150,7 @@ void rotate_session_logs(const std::filesystem::path &dir, int max_files) {
     if (logs.size() <= keep_existing) return;
     // Filenames contain YYYYMMDD_HHMMSS_PID; descending lexicographic order puts newest first.
     std::sort(logs.begin(), logs.end(), [](const fs::path &a, const fs::path &b) {
-        return a.filename().u8string() > b.filename().u8string();
+        return host_path_utf8(a.filename()) > host_path_utf8(b.filename());
     });
     for (size_t i = keep_existing; i < logs.size(); ++i) {
         fs::remove(logs[i], ec);
@@ -235,8 +235,8 @@ void log_set_file(const char *path) {
     g_log_mirror_stderr = false;
     g_log_path = path;
     try {
-        const auto parent = std::filesystem::u8path(path).parent_path();
-        if (!parent.empty()) g_log_dir = parent.u8string();
+        const auto parent = host_path(path).parent_path();
+        if (!parent.empty()) g_log_dir = host_path_utf8(parent);
     } catch (...) {
     }
 }
@@ -247,7 +247,7 @@ std::string log_open_session(const std::string &log_dir, int max_files) {
     std::error_code ec;
     fs::path dir;
     try {
-        dir = fs::u8path(log_dir);
+        dir = host_path(log_dir);
     } catch (...) {
         return {};
     }
@@ -267,7 +267,7 @@ std::string log_open_session(const std::string &log_dir, int max_files) {
             std::snprintf(fname, sizeof fname, "eod_%s_%d.log", ts, pid);
         else
             std::snprintf(fname, sizeof fname, "eod_%s_%d_%03d.log", ts, pid, seq);
-        fs::path cand = dir / fs::u8path(fname);
+        fs::path cand = dir / host_path(fname);
         if (!fs::exists(cand, ec)) {
             chosen = cand;
             break;
@@ -275,7 +275,7 @@ std::string log_open_session(const std::string &log_dir, int max_files) {
     }
     if (chosen.empty()) return {};
 
-    const std::string path_str = chosen.u8string();
+    const std::string path_str = host_path_utf8(chosen);
     FILE *f = host_fopen(path_str.c_str(), "w");
     if (!f) return {};
 
@@ -285,7 +285,7 @@ std::string log_open_session(const std::string &log_dir, int max_files) {
     g_log_owned = true;
     g_log_mirror_stderr = true;
     g_log_path = path_str;
-    g_log_dir = dir.u8string();
+    g_log_dir = host_path_utf8(dir);
     return g_log_path;
 }
 
@@ -414,7 +414,7 @@ void log_write_startup_header(const Config &cfg, const char *version, const char
 #ifdef _WIN32
         std::wstring wk(k, k + std::strlen(k));
         if (const wchar_t *wv = _wgetenv(wk.c_str()); wv && *wv) {
-            val = std::filesystem::path(wv).u8string();
+            val = host_path_utf8(std::filesystem::path(wv));
         }
 #else
         if (const char *v = std::getenv(k); v && *v) val = v;

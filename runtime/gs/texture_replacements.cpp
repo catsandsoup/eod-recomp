@@ -1,4 +1,5 @@
 // texture_replacements.cpp - see texture_replacements.h.
+#include "../core/host_file.h"
 #include "texture_replacements.h"
 
 #include <algorithm>
@@ -181,7 +182,7 @@ bool Store::open_file(Entry &e, std::string &why) {
     const size_t max_bytes = htx_total_bytes(kHtxMaxSide, kHtxMaxSide, full_chain_levels(kHtxMaxSide, kHtxMaxSide));
     HtxHeader h;
     if (metadata_only_) {
-        std::ifstream f(std::filesystem::u8path(e.path), std::ios::binary | std::ios::ate);
+        std::ifstream f(host_path(e.path), std::ios::binary | std::ios::ate);
         const auto size = f.tellg();
         if (size < (std::streamoff)kHtxHeaderBytes || size > (std::streamoff)max_bytes) {
             why = "file size outside supported bounds";
@@ -292,7 +293,7 @@ size_t Store::load(const std::string &root, const LogFn &log, const FindFn &find
         log("host textures: no manifest " + hosttex + "/replacements.tsv");
         return 0;
     }
-    std::ifstream f(std::filesystem::u8path(manifest), std::ios::binary);
+    std::ifstream f(host_path(manifest), std::ios::binary);
     if (!f) {
         log("host textures: no manifest " + manifest);
         return 0;

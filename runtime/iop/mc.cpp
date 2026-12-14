@@ -47,7 +47,7 @@ std::string g_cwd[2] = {"/", "/"};
 
 bool exists(const std::string &p, bool *is_dir = nullptr) {
     std::error_code ec;
-    const auto status = std::filesystem::status(std::filesystem::u8path(p), ec);
+    const auto status = std::filesystem::status(host_path(p), ec);
     if (ec || !std::filesystem::exists(status)) return false;
     if (is_dir) *is_dir = std::filesystem::is_directory(status);
     return true;
@@ -71,10 +71,10 @@ std::string port_root(int port) {
         bool d;
         if (exists(old_dir, &d) && d && !exists(new_dir)) {
             std::error_code ec;
-            std::filesystem::rename(std::filesystem::u8path(old_dir + "/US-20910DRIVEN"),
-                                    std::filesystem::u8path(old_dir + "/BASLUS-20910DRIVEN"), ec);
+            std::filesystem::rename(host_path(old_dir + "/US-20910DRIVEN"),
+                                    host_path(old_dir + "/BASLUS-20910DRIVEN"), ec);
             ec.clear();
-            std::filesystem::rename(std::filesystem::u8path(old_dir), std::filesystem::u8path(new_dir), ec);
+            std::filesystem::rename(host_path(old_dir), host_path(new_dir), ec);
             if (!ec)
                 LOG(LOG_MC, "memory card: moved the save in %s to %s", old_dir.c_str(), new_dir.c_str());
         }
@@ -225,7 +225,7 @@ void iop_mc_init() {
             memcpy(name, buf + 0x14, 1023);
             std::string p = host_path(port, name);
             std::error_code ec;
-            r = std::filesystem::remove(std::filesystem::u8path(p), ec) ? 0 : MC_NOENTRY;
+            r = std::filesystem::remove(host_path(p), ec) ? 0 : MC_NOENTRY;
             LOG(LOG_MC, "mc delete '%s' -> %d", name, r);
             break;
         }

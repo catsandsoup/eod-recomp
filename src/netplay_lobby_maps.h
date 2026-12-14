@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../runtime/core/host_file.h"
 #include "netplay_map_transfer.h"
 #include "../runtime/vfs/custom_map.h"
 #include "../runtime/app/game_frontend.h"
@@ -23,7 +24,7 @@ public:
             if (entry.path().extension() != ".eodmap" || !fs::is_regular_file(entry.symlink_status(ec))) continue;
             std::string error;
             if (auto map = eod::vfs::inspect_map(entry.path(), error))
-                catalog.push_back({entry.path().filename().u8string(), map->title, map->base_arena, ""});
+                catalog.push_back({host_path_utf8(entry.path().filename()), map->title, map->base_arena, ""});
         }
         std::sort(catalog.begin(), catalog.end(), [](const auto &a, const auto &b) { return a.id < b.id; });
     }
@@ -32,7 +33,7 @@ public:
         if (filename.empty()) { clear(); return true; }
         auto item = std::find_if(catalog.begin(), catalog.end(), [&](const auto &o) { return o.id == filename; });
         if (item == catalog.end()) { error = "Choose an installed map"; return false; }
-        auto file = cache_ / fs::u8path(item->id);
+        auto file = cache_ / host_path(item->id);
         std::error_code ec;
         auto size = fs::file_size(file, ec);
         if (ec || !size || size > archive_limit || !fs::is_regular_file(fs::symlink_status(file, ec))) {

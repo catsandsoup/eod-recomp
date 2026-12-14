@@ -23,14 +23,27 @@ std::uint64_t hash_str(std::string_view s) {
 
 void set_log_sink(LogFn fn) { g_log.store(fn, std::memory_order_release); }
 
-void log_error(const char* fmt, ...) {
+namespace {
+void vlog(const char* fmt, va_list ap) {
     char buf[512];
-    va_list ap;
-    va_start(ap, fmt);
     std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
     if (LogFn fn = g_log.load(std::memory_order_acquire)) fn(buf);
     else std::fprintf(stderr, "[eod_core] %s\n", buf);
+}
+}  // namespace
+
+void log_error(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
+}
+
+void log_info(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
 }
 
 // ------------------------------------------------------------------ Arena
