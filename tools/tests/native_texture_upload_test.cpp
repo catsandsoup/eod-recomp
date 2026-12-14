@@ -27,6 +27,7 @@ void ee_write64_slow(uint32_t, uint64_t) { std::abort(); }
 }
 void diff_run(uint32_t, void (*replacement)(), void (*)(), unsigned) { replacement(); }
 bool diff_in_original_side() { return false; }
+namespace native { bool enabled() { return false; } }  // EOD_NATIVE_TEXTURE_UPLOAD=1 decides
 
 static bool admit_boot;
 static unsigned boot_calls;
