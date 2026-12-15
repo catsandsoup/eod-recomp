@@ -2687,7 +2687,7 @@ Effects Menu::watch_match(const Input &in, bool split_gameplay) {
     return fx;
 }
 
-// FILE SHARE "Export to file": the selected custom map (if any), the active mode preset and enabled car mods.
+// SHARED WITH ME "Export to file": the selected custom map (if any), the active mode preset and enabled car mods.
 void Menu::export_share(Effects &fx) {
     namespace ms = netplay::mod_stream;
     const fs::path root = host_path(host_.mods_root);
