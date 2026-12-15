@@ -98,11 +98,11 @@ SeatJoin::Result SeatJoin::update(const SeatFrame &f, std::string &toast) {
         const uint16_t b = f.pressed[p];
         const int seat = seat_of(p);
         if (b & PAD_START) return start();
-        if (b & PAD_CROSS) {
+        if (b & f.accept) {
             if (seat < 0) return join(p);
             continue;
         }
-        if (b & PAD_CIRCLE) {
+        if (b & f.back) {
             if (seat >= 0) { seats_[seat] = {}; return Result::Left; }
             return Result::Exit;
         }
@@ -143,7 +143,7 @@ void SeatWatch::begin(const std::vector<int> &devices) {
     lost_ = -1;
 }
 
-SeatWatch::Out SeatWatch::update(const bool connected[4], const uint16_t pressed[4]) {
+SeatWatch::Out SeatWatch::update(const bool connected[4], const uint16_t pressed[4], uint16_t accept) {
     Out o;
     if (seats_.empty()) return o;
     if (lost_ < 0) {
@@ -154,7 +154,7 @@ SeatWatch::Out SeatWatch::update(const bool connected[4], const uint16_t pressed
     const int port = seats_[lost_];
     if (connected[port]) { lost_ = -1; o.resumed = true; return o; }
     for (int p = 0; p < 4; ++p) {
-        if (!connected[p] || !(pressed[p] & PAD_CROSS)) continue;
+        if (!connected[p] || !(pressed[p] & accept)) continue;
         bool drives_seat = false;
         for (int s : seats_) drives_seat |= s == p;
         if (drives_seat) continue;

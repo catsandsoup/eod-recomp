@@ -198,6 +198,20 @@ int main() {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         CHECK(custom_music::host_finished(1));
+        // an enabled music mod: its songs join the list under "@<mod id>/", and leave when it is disabled
+        fs::create_directories(dir / "pack" / "content");
+        write_wav(dir / "pack" / "content" / "drive.wav", 48000, 2, 1.0, 330, 0.3);
+        custom_music::set_packs({{"rock-pack", (dir / "pack" / "content").string()}});
+        auto has_pack_song = [] {
+            for (auto &s : custom_music::songs())
+                if (s.rel == "@rock-pack/drive.wav" && s.state == custom_music::State::Ready && s.name == "drive") return true;
+            return false;
+        };
+        for (int i = 0; i < 400 && !has_pack_song(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        CHECK(has_pack_song() && custom_music::songs().size() == 5);
+        custom_music::set_packs({});
+        for (int i = 0; i < 400 && has_pack_song(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        CHECK(!has_pack_song() && custom_music::songs().size() == 4);
         custom_music::shutdown();
     }
     fs::remove_all(dir);

@@ -14,7 +14,7 @@ struct ImFont;
 namespace frontend_draw {
 
 enum HitKind { HitRow, HitTab, HitLeft, HitRight, HitSlider, HitBrowserTile, HitBrowserCat, HitSubTab, HitHomeCard, HitMultiCard, HitHomeNav,
-               HitModCard, HitModSection, HitModFilter };
+               HitModCard, HitModSection, HitModFilter, HitConfirm };
 struct Hit {
     float x0, y0, x1, y1;
     HitKind kind;

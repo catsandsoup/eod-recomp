@@ -27,6 +27,7 @@ struct SeatFrame {
     bool connected[4] = {};
     uint16_t pressed[4] = {};
     bool kb_accept = false, kb_back = false;  // Enter (join, then start once seated) / Esc
+    uint16_t accept = 0x4000, back = 0x2000;  // the player's menu Accept / Back buttons (Config::menu_pad)
 };
 
 class SeatJoin {
@@ -72,7 +73,7 @@ public:
         std::pair<int, int> swap{-1, -1};  // takeover: exchange these ports so the new pad drives the seat
     };
     // pressed: A on a connected controller that drives no other seat takes the lost seat over.
-    Out update(const bool connected[4], const uint16_t pressed[4]);
+    Out update(const bool connected[4], const uint16_t pressed[4], uint16_t accept = 0x4000);
 
 private:
     std::vector<int> seats_;  // port per seat, -1 = keyboard

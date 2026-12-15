@@ -357,13 +357,13 @@ void Library::gc_locked() {
     }
 }
 
-std::vector<fs::path> Library::stack_locked(bool music_only) const {
+std::vector<fs::path> Library::stack_locked() const {
     std::vector<fs::path> out;
     if (!open_ || !use_local_) return out;
     for (const auto &id : order_) {
         if (!enabled_locked(id)) continue;
         const Entry &e = active_.at(id);
-        if (music_only ? e.m.kind != Kind::Music : (!allow_gameplay_ && !is_cosmetic(e.m.kind))) continue;
+        if (!allow_gameplay_ && !is_cosmetic(e.m.kind)) continue;
         out.push_back(e.dir / "content");
     }
     return out;
@@ -371,12 +371,16 @@ std::vector<fs::path> Library::stack_locked(bool music_only) const {
 
 std::vector<fs::path> Library::local_mount_stack() const {
     std::lock_guard lk(mu_);
-    return stack_locked(false);
+    return stack_locked();
 }
 
-std::vector<fs::path> Library::music_roots() const {
+std::vector<std::pair<std::string, fs::path>> Library::music_packs() const {
     std::lock_guard lk(mu_);
-    return stack_locked(true);
+    std::vector<std::pair<std::string, fs::path>> out;
+    if (!open_ || !use_local_) return out;
+    for (const auto &id : order_)
+        if (enabled_locked(id) && active_.at(id).m.kind == Kind::Music) out.push_back({id, active_.at(id).dir / "content"});
+    return out;
 }
 
 bool Library::migrate_legacy(std::string &err) {

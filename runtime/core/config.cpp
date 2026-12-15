@@ -18,6 +18,23 @@ const char *const kPadKeyLabels[KEY_COUNT] = {"Up / steer", "Down", "Left / stee
                                               "Cross (X)", "Circle", "Square", "Triangle",
                                               "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select"};
 
+const uint16_t kMenuPadButtons[MENU_ACTION_COUNT] = {0x4000, 0x2000, 0x8000, 0x1000, 0x0400, 0x0800, 0x0100, 0x0200};
+
+const char *menu_button_name(uint16_t bit, bool xbox) {
+    static const char *const ps[MENU_ACTION_COUNT] = {"CROSS", "CIRCLE", "SQUARE", "TRIANGLE", "L1", "R1", "L2", "R2"};
+    static const char *const xb[MENU_ACTION_COUNT] = {"A", "B", "X", "Y", "LB", "RB", "LT", "RT"};
+    for (int i = 0; i < MENU_ACTION_COUNT; ++i)
+        if (kMenuPadButtons[i] == bit) return xbox ? xb[i] : ps[i];
+    return "";
+}
+
+void menu_pad_assign(uint16_t (&pad)[MENU_ACTION_COUNT], int a, uint16_t bit) {
+    if (a < 0 || a >= MENU_ACTION_COUNT || !*menu_button_name(bit, false)) return;
+    for (int i = 0; i < MENU_ACTION_COUNT; ++i)
+        if (i != a && pad[i] == bit) pad[i] = pad[a];
+    pad[a] = bit;
+}
+
 Config::Config() {
 #ifdef EOD_PLUME
     native_renderer = true;
@@ -165,6 +182,27 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "ModernExposure")) c.modern_exposure = num(25, 200);
             else if (ieq(k, "ModernHaze")) c.modern_haze = num(0, 200);
             else if (ieq(k, "ModernGrade")) c.modern_grade = num(0, 200);
+        } else if (ieq(section, "Accessibility")) {
+            if (ieq(k, "TextSize")) c.text_size = num(100, 200);
+            else if (ieq(k, "HighContrast")) c.high_contrast = to_bool(v);
+            else if (ieq(k, "FirstRunDone")) c.first_run_done = to_bool(v);
+            else if (ieq(k, "MenuButtons")) {
+                // eight PadButton bits as decimal, comma separated; kept only when it is a full permutation
+                uint16_t pad[MENU_ACTION_COUNT] = {};
+                int n = 0;
+                for (size_t p = 0; p <= v.size() && n < MENU_ACTION_COUNT;) {
+                    const size_t q = v.find(',', p);
+                    pad[n++] = (uint16_t)atoi(v.substr(p, q == std::string::npos ? std::string::npos : q - p).c_str());
+                    if (q == std::string::npos) break;
+                    p = q + 1;
+                }
+                bool ok = n == MENU_ACTION_COUNT;
+                for (int i = 0; ok && i < MENU_ACTION_COUNT; ++i) {
+                    ok = *menu_button_name(pad[i], false) != 0;
+                    for (int j = 0; ok && j < i; ++j) ok = pad[j] != pad[i];
+                }
+                if (ok) for (int i = 0; i < MENU_ACTION_COUNT; ++i) c.menu_pad[i] = pad[i];
+            }
         } else if (ieq(section, "Audio")) {
             if (ieq(k, "Enabled")) c.audio = to_bool(v);
             else if (ieq(k, "VoiceVolume")) c.voice_volume = num(0, 200);
@@ -315,6 +353,12 @@ bool config_save(const std::string &path, const Config &c) {
             c.modern_shadows, c.modern_soft_shadows ? 1 : 0, c.modern_reflections, c.modern_ao, c.modern_bloom);
     fprintf(f, "ModernVignette=%d\nModernExposure=%d\nModernHaze=%d\nModernGrade=%d\n", c.modern_vignette,
             c.modern_exposure, c.modern_haze, c.modern_grade);
+    fprintf(f, "\n[Accessibility]\n");
+    fprintf(f, "TextSize=%d          ; smallest menu text, percent of 26 px at 1080p (100..200)\n", c.text_size);
+    fprintf(f, "HighContrast=%d\nFirstRunDone=%d\n", c.high_contrast ? 1 : 0, c.first_run_done ? 1 : 0);
+    fprintf(f, "MenuButtons=");
+    for (int i = 0; i < MENU_ACTION_COUNT; ++i) fprintf(f, i ? ",%u" : "%u", (unsigned)c.menu_pad[i]);
+    fprintf(f, "  ; pad button per menu action: accept, back, details, reset, tab left/right, section left/right\n");
     fprintf(f, "\n[Audio]\n");
     fprintf(f, "Enabled=%d\n", c.audio ? 1 : 0);
     fprintf(f, "Volume=%d\nMenuMusicVolume=%d\nMusicVolume=%d\n", c.volume, c.menu_music_volume, c.music_volume);

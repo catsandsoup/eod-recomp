@@ -24,6 +24,7 @@
 #include <bitset>
 #include "netplay_content.h"
 #include "../runtime/app/online_profile.h"
+#include "../runtime/mods/mod_library.h"
 #include "netplay_impact_fixture.h"
 #include "netplay_damage_detail.h"
 #include "../runtime/core/config.h"
@@ -892,6 +893,7 @@ struct Session::Impl {
         return false;
     }
     void close_game() {
+        eod::mods::set_online_session_active(false);  // leaving: the player's own local mods come back
         maps.clear();
         host_mods.clear();
         guest_mods.reset();
@@ -1969,7 +1971,8 @@ void Session::submit(game_frontend::Command c) {
         if (!d.open(ephemeral_port ? 0 : kGamePort, !ephemeral_port)) { d.last_error = "Could not open the network port. Another copy of the game may already be hosting; close it and try again."; return; }
         d.load_friends();
         d.host_address = local_ip() + ":" + std::to_string(d.port);
-        d.role = Impl::Role::Host; d.peers.clear(); d.ensure_defaults(); d.status = "Waiting for friends"; d.my_phase = P_LOBBY;
+        d.role = Impl::Role::Host; d.peers.clear(); d.ensure_defaults();
+        eod::mods::set_online_session_active(true);  // online: the host's rules and session mods, never local ones d.status = "Waiting for friends"; d.my_phase = P_LOBBY;
         d.maps.inventory(d.map_directory());
         d.rebuild_host_mod_manifest();
         d.my_vehicle = d.my_vehicle ? d.my_vehicle : 0;
@@ -1989,6 +1992,7 @@ void Session::submit(game_frontend::Command c) {
         if (d.role != Impl::Role::None) return;
         if (!d.open(0, false)) { d.last_error = "Could not open the network port."; return; }
         d.role = Impl::Role::Guest; d.host_addr = d.addr_of(ip, port); d.welcomed = false; d.last_join = 0;
+        eod::mods::set_online_session_active(true);
         d.joining_online = false; d.join_tag = 0; d.targets.clear(); d.join_note.clear(); d.remembered = false; d.join_started = now_us();
         d.status = "Connecting..."; d.guest_ready = false;
         std::fprintf(stderr, "[netplay] joining %s from local port %d\n", c.text.c_str(), [&] { sockaddr_in me{}; socklen_t ml = sizeof me; getsockname(d.fd, (sockaddr *)&me, &ml); return (int)ntohs(me.sin_port); }());
@@ -2012,6 +2016,7 @@ void Session::submit(game_frontend::Command c) {
         // keep the watcher's socket (its router mapping is what the host just opened a path to)
         if (d.fd < 0 && !d.open(0, false)) { d.last_error = "Could not open the network port."; return; }
         d.role = Impl::Role::Guest; d.welcomed = false; d.last_join = 0; d.host_addr = sockaddr_in{};
+        eod::mods::set_online_session_active(true);
         d.code = c.kind == K::JoinCode ? secret : std::string();
         d.join_secret = secret; d.join_tag = netplay_online::join_tag(secret);
         d.joining_online = true; d.targets.clear(); d.remembered = false; d.join_started = now_us(); d.guest_ready = false;

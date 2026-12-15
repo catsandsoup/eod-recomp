@@ -33,6 +33,10 @@ void init(const std::string &root, const std::string &cache_dir);
 void init_default();
 void shutdown();
 void rescan();
+// Enabled Music mods from the mod library (read-only folders, scanned after the player's own folder).
+// Their songs' keys are "@<mod id>/<path>". Setting a different list rescans; safe before init().
+struct Pack { std::string id, dir; };
+void set_packs(std::vector<Pack> packs);
 
 std::vector<Song> songs();
 Progress progress();

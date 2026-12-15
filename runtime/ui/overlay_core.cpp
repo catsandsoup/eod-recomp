@@ -17,6 +17,7 @@
 #include "../../third_party/imgui/imgui.h"
 #include "../app/game_frontend.h"
 #include "../core/config.h"
+#include "../core/host_file.h"
 #include "../core/crash_handler.h"
 #include "../core/log.h"
 #include "../gs/modern_scene.h"
@@ -344,15 +345,17 @@ frontend::Input gather_input(bool &toggled) {
             overlay_platform_device(p, &xbox);
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
-        if ((pr & PAD_CROSS) && in.source < 0) in.source = p;
-        in.accept |= (pr & PAD_CROSS) != 0;
-        in.back |= (pr & PAD_CIRCLE) != 0;
-        in.details |= (pr & PAD_SQUARE) != 0;
-        in.reset |= (pr & PAD_TRIANGLE) != 0;
-        in.prev_tab |= (pr & PAD_L1) != 0;
-        in.next_tab |= (pr & PAD_R1) != 0;
-        if (pr & PAD_L2) in.section = -1;
-        if (pr & PAD_R2) in.section = 1;
+        // menu actions follow the player's remap (Config::menu_pad, a permutation of the eight face/shoulder buttons)
+        const uint16_t *mp = g_config.menu_pad;
+        if ((pr & mp[MENU_ACCEPT]) && in.source < 0) in.source = p;
+        in.accept |= (pr & mp[MENU_ACCEPT]) != 0;
+        in.back |= (pr & mp[MENU_BACK]) != 0;
+        in.details |= (pr & mp[MENU_DETAILS]) != 0;
+        in.reset |= (pr & mp[MENU_RESET]) != 0;
+        in.prev_tab |= (pr & mp[MENU_TAB_LEFT]) != 0;
+        in.next_tab |= (pr & mp[MENU_TAB_RIGHT]) != 0;
+        if (pr & mp[MENU_SECTION_LEFT]) in.section = -1;
+        if (pr & mp[MENU_SECTION_RIGHT]) in.section = 1;
         if ((pr & PAD_START) && !(f.held & PAD_SELECT)) in.close = true;
         if (!dx) dx = f.dx;
         if (!dy) dy = f.dy;
@@ -446,6 +449,13 @@ frontend::Input gather_input(bool &toggled) {
                 g_menu->mod_manager().set_section((frontend::ModSection)h.index);
             } else if (h.kind == frontend_draw::HitModFilter && g_click && g_menu) {
                 g_menu->mod_manager().set_filter((frontend::ModFilter)h.index);
+            } else if (h.kind == frontend_draw::HitConfirm && g_menu) {
+                // confirm dialogs (RESET DEFAULTS, mod uninstall): hover picks, click confirms
+                if (g_mouse_moved || g_click) {
+                    g_menu->set_reset_choice(h.index);
+                    g_menu->mod_manager().set_confirm_choice(h.index);
+                }
+                if (g_click) in.accept = true;
             } else if (h.kind == frontend_draw::HitHomeNav && g_click && g_menu) {
                 g_menu->select_home_nav(h.index);
                 play(frontend::Sound::Tab);
@@ -481,6 +491,7 @@ void apply(const frontend::Effects &fx) {
     if (fx.remount_mods) {
         const char *overlay = getenv("EOD_MOD_DIR");
         eod::mods::apply_local_mounts(eod::mods::global_library(), overlay ? overlay : "");
+        overlay_sync_music_packs();
     }
     if (fx.pick_mod_file && !overlay_platform_pick_file()) g_menu->set_status("No file picker here: use the import folder");
     if (fx.open) open_menu(true);
@@ -583,6 +594,12 @@ void pump_paused_audio() {
 }
 
 }  // namespace
+
+void overlay_sync_music_packs() {
+    std::vector<custom_music::Pack> packs;
+    for (const auto &[id, dir] : eod::mods::global_library().music_packs()) packs.push_back({id, host_path_utf8(dir)});
+    custom_music::set_packs(std::move(packs));
+}
 
 // --------------------------------------------------------------------------- API
 void overlay_enable() {

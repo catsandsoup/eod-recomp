@@ -242,6 +242,10 @@ public:
     static constexpr int kNavCount = 7;
     int nav_index() const;
     void step_nav(int dir);
+    bool first_run() const { return first_run_; }
+    // RESET DEFAULTS asks first: -1 closed, 0 = KEEP (the default), 1 = RESET. A confirms, B keeps.
+    int reset_confirm() const { return reset_confirm_; }
+    void set_reset_choice(int c) { if (reset_confirm_ >= 0) reset_confirm_ = c ? 1 : 0; }
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
     int browser_selected() const { return browser_sel_; }
@@ -277,6 +281,7 @@ public:
 
     // The menu's own defaults per tab (Triangle / Y); exposed for tests.
     void reset_tab(Tab t);
+    void reset_current_tab(Effects &fx);
 
 private:
     std::string pic_track_;
@@ -356,6 +361,8 @@ private:
     std::shared_ptr<MusicSource> music_;
     std::vector<MusicSong> music_songs_;  // as of the last rows_mods()
     bool music_open_ = false;
+    int reset_confirm_ = -1;
+    bool first_run_ = false;  // this open is the first launch: SETTINGS shows the accessibility setup first
     int map_return_row_ = -1;
     std::string remove_player_;
     bool details_ = false;

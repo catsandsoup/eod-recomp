@@ -253,12 +253,12 @@ int main() {
         require(lib.list()[0].m.id == idB, "move to front");
         auto stack = lib.local_mount_stack();
         require(stack.size() == 3 && stack[0] == find_mod(lib.list(), idB)->dir / "content", "stack in load order");
-        require(lib.music_roots().size() == 1, "music roots");
+        require(lib.music_packs().size() == 1 && lib.music_packs()[0].second.filename() == "content", "music packs");
         lib.set_allow_gameplay(false);
         stack = lib.local_mount_stack();
         require(stack.size() == 2 && stack[0] == find_mod(lib.list(), idB)->dir / "content", "gameplay kinds filtered");
         lib.set_use_local(false);
-        require(lib.local_mount_stack().empty() && lib.music_roots().empty(), "use_local off -> nothing");
+        require(lib.local_mount_stack().empty() && lib.music_packs().empty(), "use_local off -> nothing");
         Library reopened(root);
         require(reopened.open(err) && reopened.list()[0].m.id == idB && !reopened.use_local() &&
                     !reopened.allow_gameplay(),

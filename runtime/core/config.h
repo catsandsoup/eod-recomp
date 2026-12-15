@@ -38,6 +38,15 @@ private:
     std::atomic<bool> value_{false};
 };
 
+// Menu actions a player can move to another pad button (Config::menu_pad).
+enum MenuAction { MENU_ACCEPT, MENU_BACK, MENU_DETAILS, MENU_RESET, MENU_TAB_LEFT, MENU_TAB_RIGHT, MENU_SECTION_LEFT,
+                  MENU_SECTION_RIGHT, MENU_ACTION_COUNT };
+// The remappable buttons, in menu order, and their names (PlayStation / Xbox).
+extern const uint16_t kMenuPadButtons[MENU_ACTION_COUNT];
+const char *menu_button_name(uint16_t bit, bool xbox);  // "CROSS" / "A"; "" for a bit outside kMenuPadButtons
+// Moves action `a` to `bit`, swapping with whichever action held it (the table stays a permutation).
+void menu_pad_assign(uint16_t (&pad)[MENU_ACTION_COUNT], int a, uint16_t bit);
+
 struct Config {
     // [Video]
     std::string detail = "maximum";  // car/scenery/filtering detail preset (original | high | maximum); LIVE
@@ -79,6 +88,13 @@ struct Config {
     int modern_exposure = 100;
     int modern_haze = 100;           // distance haze
     int modern_grade = 100;          // colour grade (saturation and contrast)
+    // [Accessibility]
+    int text_size = 100;         // smallest menu text, percent of 26 px at 1080p (Xbox XAG 101 minimum); 100..200
+    bool high_contrast = false;  // menu theme with >= 7:1 text contrast and no photos behind text (XAG 102)
+    // Pad button (PadButton bit) for each menu action (MenuAction). Always a permutation of the eight remappable
+    // buttons (cross circle square triangle L1 R1 L2 R2), so no action can be left without a button.
+    uint16_t menu_pad[8] = {0x4000, 0x2000, 0x8000, 0x1000, 0x0400, 0x0800, 0x0100, 0x0200};
+    bool first_run_done = false; // the first menu open shows the accessibility settings before HOME
     // [Audio]
     bool audio = true;
     int menu_music_volume = 0;   // music in menus, hubs, and garages (0 = OFF by default)

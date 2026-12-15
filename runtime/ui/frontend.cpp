@@ -172,6 +172,7 @@ void Menu::activate_multi_card(int idx, Effects &fx) {
 
 void Menu::select_home_nav(int nav_idx) {
     if (online_modal_title()) return;
+    if (first_run_) { first_run_ = false; cfg_.first_run_done = true; dirty_ = true; }
     details_ = false;
     status_.clear();
     switch (nav_idx) {
@@ -702,6 +703,13 @@ void Menu::open() {
     if (!quick_rail_ && !error_active() && tab_ == Tab::Play && !net_active) {
         sub_screen_ = SubScreen::HomeHub;
     }
+    // First launch: text size, contrast and menu buttons before anything else (Game Accessibility Guidelines).
+    if (!cfg_.first_run_done && !quick_rail_ && !error_active() && !net_active) {
+        first_run_ = true;
+        set_tab(Tab::Settings);
+        sel_[(int)Tab::Settings] = 0;
+        scroll_[(int)Tab::Settings] = 0;
+    }
 }
 
 int Menu::nav_index() const {
@@ -720,6 +728,7 @@ void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) %
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && online_modal_title()) return;
+    reset_confirm_ = -1;
     if (t != Tab::Play) {
         close_map_picker();
         sub_screen_ = SubScreen::None;
@@ -960,6 +969,26 @@ void Menu::rows_graphics(std::vector<Row> &r) {
 }
 
 void Menu::rows_settings(std::vector<Row> &r) {
+    if (first_run_)
+        r.push_back(action("first_run_done", "CONTINUE TO MAIN MENU", "",
+                           "Welcome. Set the text size, contrast and menu buttons you need, then continue. "
+                           "Everything here stays under SETTINGS > GENERAL."));
+    r.push_back(header("ACCESSIBILITY"));
+    r.push_back(choice("text_size", "TEXT SIZE", percent(cfg_.text_size), "LIVE",
+                       "Size of all menu text, from 100% (at least 26 pixels at 1080p) up to 200%. Lists scroll to fit."));
+    r.back().slider_fraction = (std::clamp(cfg_.text_size, 100, 200) - 100) / 100.0f;
+    r.push_back(toggle("high_contrast", "HIGH CONTRAST", cfg_.high_contrast, "LIVE",
+                       "Black panels, white outlines and brighter text; pictures dim behind text."));
+    static const char *const kActionNames[MENU_ACTION_COUNT] = {"ACCEPT", "BACK", "DETAILS", "RESET / FILTER",
+                                                                 "PREVIOUS TAB", "NEXT TAB", "PREVIOUS SECTION", "NEXT SECTION"};
+    for (int a = 0; a < MENU_ACTION_COUNT; ++a) {
+        const std::string v = std::string(menu_button_name(cfg_.menu_pad[a], false)) + " / " + menu_button_name(cfg_.menu_pad[a], true);
+        r.push_back(choice(("menu_pad" + std::to_string(a)).c_str(), (std::string("BUTTON: ") + kActionNames[a]).c_str(), v, "LIVE",
+                           "Which controller button does this in menus. Taking a button from another action swaps them, "
+                           "so every action always has a button. Enter and Esc on the keyboard always accept and go back."));
+    }
+    r.push_back(action("menu_pad_defaults", "RESTORE DEFAULT MENU BUTTONS", "", "Cross/A accept, Circle/B back, Square/X details, "
+                       "Triangle/Y reset, L1/R1 tabs, L2/R2 sections."));
     r.push_back(header("AUDIO"));
     r.push_back(toggle("audio", "SOUND", cfg_.audio, "LIVE", "All game sound on or off."));
     auto vol_row = [&](const char *id, const char *label, int val, const char *help) {
@@ -1928,6 +1957,14 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     else if (id == "fast_boot") cfg_.fast_boot = !cfg_.fast_boot;
     else if (id == "skip_memcard") cfg_.skip_memcard = !cfg_.skip_memcard;
     else if (id == "verbose_logging") { cfg_.verbose_logging = !cfg_.verbose_logging; fx.verbose_logging = true; }
+    else if (id == "text_size") step(cfg_.text_size, 100, 200, 10);
+    else if (id == "high_contrast") cfg_.high_contrast = !cfg_.high_contrast;
+    else if (id.compare(0, 8, "menu_pad") == 0 && id.size() == 9) {
+        const int a = id[8] - '0';
+        int i = 0;
+        while (i < MENU_ACTION_COUNT && kMenuPadButtons[i] != cfg_.menu_pad[a]) ++i;
+        menu_pad_assign(cfg_.menu_pad, a, kMenuPadButtons[(i + dir + MENU_ACTION_COUNT) % MENU_ACTION_COUNT]);
+    }
     else if (id == "play_session") {
         const int next = ((int)session_kind_ + (dir >= 0 ? 1 : 3)) % 4;
         session_kind_ = (game_frontend::SessionKind)next;
@@ -2118,6 +2155,13 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     if (row.kind == RowKind::Toggle || row.kind == RowKind::Choice) { change(row, +1, fx); fx.sound = Sound::Select; return; }
     fx.sound = Sound::Select;
+    if (id == "first_run_done") { select_home_nav(0); fx.save = true; return; }
+    if (id == "menu_pad_defaults") {
+        const Config d;
+        for (int a = 0; a < MENU_ACTION_COUNT; ++a) cfg_.menu_pad[a] = d.menu_pad[a];
+        dirty_ = true;
+        return;
+    }
     if (id == "music") { music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; return; }
     if (id == "musicback") { music_open_ = false; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; fx.sound = Sound::Back; return; }
     if (id.compare(0, 4, "song") == 0 && row.kind == RowKind::Check) {
@@ -2371,6 +2415,19 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
+    // RESET DEFAULTS confirm: left/right pick KEEP or RESET, A confirms, B / Start keep everything
+    if (reset_confirm_ >= 0) {
+        if (err || tab_ == Tab::Play) { reset_confirm_ = -1; return fx; }
+        if (in.dx) { reset_confirm_ = in.dx > 0 ? 1 : 0; fx.sound = Sound::Move; }
+        if (in.back || in.close) { reset_confirm_ = -1; fx.sound = Sound::Back; }
+        else if (in.accept) {
+            const bool go = reset_confirm_ == 1;
+            reset_confirm_ = -1;
+            if (go) reset_current_tab(fx);
+            else fx.sound = Sound::Back;
+        }
+        return fx;
+    }
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
     // MODS tab: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
     if (!err && tab_ == Tab::Mods && !music_open_) {
@@ -2510,6 +2567,9 @@ Effects Menu::update(const Input &in) {
         if (row.id == "voicevolume") {
             const int level = int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 40)) * 5;
             if (cfg_.voice_volume != level) { cfg_.voice_volume = level; dirty_ = true; }
+        } else if (row.id == "text_size") {
+            const int level = 100 + int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 10)) * 10;
+            if (cfg_.text_size != level) { cfg_.text_size = level; dirty_ = true; }
         } else {
             auto set_pct = [&](int &target) {
                 const int level = int(std::lround(std::clamp(in.slider_fraction, 0.0f, 1.0f) * 20)) * 5;
@@ -2534,19 +2594,24 @@ Effects Menu::update(const Input &in) {
         fx.sound = Sound::Select;
     }
     if (in.reset && !err && tab_ != Tab::Play) {
-        reset_tab(tab_);
-        dirty_ = true;
+        reset_confirm_ = 0;
         fx.sound = Sound::Select;
-        fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
-        if (tab_ == Tab::Graphics) {
-            fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
-        } else if (tab_ == Tab::Mods || tab_ == Tab::Cheats || tab_ == Tab::Settings) {
-            fx.save = true;
-        }
-        set_status(std::string(tab_name(tab_)) + " reset to defaults");
     }
     if (fx.sound == Sound::None && in.dx) fx.sound = Sound::None;
     return fx;
+}
+
+void Menu::reset_current_tab(Effects &fx) {
+    reset_tab(tab_);
+    dirty_ = true;
+    fx.sound = Sound::Select;
+    fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
+    if (tab_ == Tab::Graphics) {
+        fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
+    } else if (tab_ == Tab::Mods || tab_ == Tab::Cheats || tab_ == Tab::Settings) {
+        fx.save = true;
+    }
+    set_status(std::string(tab_name(tab_)) + " reset to defaults");
 }
 
 // ------------------------------------------------------------------ split-screen seats
@@ -2576,6 +2641,8 @@ Effects Menu::update_seat_screen(const Input &in) {
     for (int p = 0; p < 4; ++p) { f.connected[p] = in.port_connected[p]; f.pressed[p] = in.port_pressed[p]; }
     f.kb_accept = in.kb_accept;
     f.kb_back = in.kb_back;
+    f.accept = cfg_.menu_pad[MENU_ACCEPT];
+    f.back = cfg_.menu_pad[MENU_BACK];
     std::string t;
     switch (seat_join_.update(f, t)) {
     case SeatJoin::Result::Joined: fx.sound = Sound::Select; toast_.clear(); break;
@@ -2605,7 +2672,7 @@ Effects Menu::update_seat_screen(const Input &in) {
 Effects Menu::watch_match(const Input &in, bool split_gameplay) {
     Effects fx;
     if (!watch_.active() || (!split_gameplay && watch_.lost_seat() < 0)) return fx;
-    const SeatWatch::Out o = watch_.update(in.port_connected, in.port_pressed);
+    const SeatWatch::Out o = watch_.update(in.port_connected, in.port_pressed, cfg_.menu_pad[MENU_ACCEPT]);
     if (o.lost >= 0) {
         toast_ = "Player " + std::to_string(o.lost + 1) + " controller disconnected";
         fx.open = true;

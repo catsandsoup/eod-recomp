@@ -127,3 +127,5 @@ bool overlay_platform_picked_file(std::string &path);
 bool overlay_platform_display(int *w, int *h);
 // Where mods live ("<app support>/mods" on macOS, "<game>/mods" on Windows).
 std::string overlay_platform_mods_root();
+// Hands the enabled Music mods to the custom music player (startup and after every mod change).
+void overlay_sync_music_packs();

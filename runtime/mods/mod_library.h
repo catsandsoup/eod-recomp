@@ -60,7 +60,7 @@ class Library {
     void gc();                           // remove superseded versions of ids that are not locked
 
     std::vector<fs::path> local_mount_stack() const;  // content dirs, lowest priority first
-    std::vector<fs::path> music_roots() const;        // enabled Music mods' content dirs
+    std::vector<std::pair<std::string, fs::path>> music_packs() const;  // enabled Music mods: id, content dir
 
     bool migrate_legacy(std::string &err);
 
@@ -78,7 +78,7 @@ class Library {
     bool migrate_locked(std::string &err);
     void gc_locked();
     bool enabled_locked(const std::string &id) const;
-    std::vector<fs::path> stack_locked(bool music_only) const;
+    std::vector<fs::path> stack_locked() const;
 
     mutable std::mutex mu_;
     fs::path root_;
