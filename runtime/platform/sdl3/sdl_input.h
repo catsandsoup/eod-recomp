@@ -44,7 +44,7 @@ void on_removed(SDL_JoystickID id);  // SDL_EVENT_GAMEPAD_REMOVED
 void assign_waiting();               // gives free ports to connected, unassigned gamepads
 void close_all();
 // Exchanges the P1 and P2 controllers (front end INPUTS tab).
-void swap_ports();
+void swap_ports(int a = 0, int b = 1);  // exchange the pads (and identities) on two player ports
 // Name of the device on a port ("" = none, "Keyboard"), and whether its prompts are Xbox style
 // (false for PlayStation pads).
 std::string port_description(int port, bool *xbox_glyphs);

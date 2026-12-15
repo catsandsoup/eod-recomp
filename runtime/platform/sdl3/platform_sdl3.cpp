@@ -767,7 +767,32 @@ void overlay_platform_apply() {
     const char *keyboard_override = getenv("EOD_KEYBOARD_PORT");
     if (!(keyboard_override && keyboard_override[0])) sdl_input::set_keyboard_port(g_config.keyboard_port - 1, false);
 }
-void overlay_platform_swap_ports() { sdl_input::swap_ports(); }
+void overlay_platform_swap_ports(int a, int b) { sdl_input::swap_ports(a, b); }
+// Native open-file dialog (SDL_ShowOpenFileDialog; asynchronous, the answer arrives on a later frame).
+namespace {
+std::mutex g_pick_mutex;
+bool g_pick_ready = false;
+std::string g_pick_path;
+void SDLCALL on_file_picked(void *, const char *const *files, int) {
+    std::lock_guard<std::mutex> lk(g_pick_mutex);
+    g_pick_path = files && files[0] ? files[0] : "";
+    g_pick_ready = true;
+}
+}  // namespace
+bool overlay_platform_can_pick_file() { return g_window != nullptr && !g_headless; }
+bool overlay_platform_pick_file() {
+    if (!overlay_platform_can_pick_file()) return false;
+    static const SDL_DialogFileFilter filters[] = {{"Mod files", "eodmod;eodshare"}};
+    SDL_ShowOpenFileDialog(on_file_picked, nullptr, g_window, filters, 1, nullptr, false);
+    return true;
+}
+bool overlay_platform_picked_file(std::string &path) {
+    std::lock_guard<std::mutex> lk(g_pick_mutex);
+    if (!g_pick_ready) return false;
+    g_pick_ready = false;
+    path = g_pick_path;
+    return true;
+}
 bool overlay_platform_display(int *w, int *h) {
     if (!g_window) return false;
     return SDL_GetWindowSizeInPixels(g_window, w, h) && *w > 0 && *h > 0;

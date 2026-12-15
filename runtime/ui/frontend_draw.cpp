@@ -22,8 +22,8 @@ namespace {
 using ui_art::Spr;
 using frontend::Glyphs;
 
-const ImU32 kOrange = IM_COL32(232, 134, 12, 255);
-const ImU32 kOrangeDim = IM_COL32(232, 134, 12, 70);
+const ImU32 kOrange = IM_COL32(234, 179, 8, 255);   // the hub accent (top bar, focus)
+const ImU32 kOrangeDim = IM_COL32(234, 179, 8, 60);
 const ImU32 kWhite = IM_COL32(236, 232, 224, 255);
 const ImU32 kGrey = IM_COL32(150, 146, 140, 255);
 const ImU32 kDisabled = IM_COL32(110, 106, 100, 255);
@@ -69,155 +69,84 @@ void image(const D &d, Spr s, ImVec2 a, ImVec2 b, ImU32 tint = IM_COL32_WHITE) {
     d.dl->AddImage((ImTextureID)sp.tex, a, b, ImVec2(sp.u0, sp.v0), ImVec2(sp.u1, sp.v1), tint);
 }
 
-// Riveted rust-metal panel: game art (metal fill, bars, rivet corners) or the procedural imitation.
+// Hub card panel: the same charcoal card frame as the home hub photo cards, with the disc's metal_back.art as a
+// faint texture when it is loaded (UIACTION.RES); nothing is drawn in its place when it is not.
 void panel(const D &d, ImVec2 a, ImVec2 b, float fill_alpha = 0.92f) {
-    const float s = d.s;
-    if (ui_art::sprite(Spr::Metal).ok()) {
-        d.dl->AddRectFilled(a, b, IM_COL32(10, 9, 8, 255));
-        image(d, Spr::Metal, a, b, IM_COL32(120, 110, 100, (int)(255 * fill_alpha)));
-        d.dl->AddRectFilledMultiColor(a, b, IM_COL32(0, 0, 0, 40), IM_COL32(0, 0, 0, 40), IM_COL32(0, 0, 0, 120), IM_COL32(0, 0, 0, 120));
-    } else {
-        d.dl->AddRectFilledMultiColor(a, b, IM_COL32(52, 44, 38, 240), IM_COL32(46, 40, 36, 240), IM_COL32(28, 24, 22, 240),
-                                      IM_COL32(34, 28, 24, 240));
-    }
-    const float bar = 9 * s;
-    if (ui_art::sprite(Spr::BarH).ok() && ui_art::sprite(Spr::BarV).ok()) {
-        image(d, Spr::BarH, ImVec2(a.x, a.y), ImVec2(b.x, a.y + bar));
-        image(d, Spr::BarH, ImVec2(a.x, b.y - bar), ImVec2(b.x, b.y));
-        image(d, Spr::BarV, ImVec2(a.x, a.y), ImVec2(a.x + bar, b.y));
-        image(d, Spr::BarV, ImVec2(b.x - bar, a.y), ImVec2(b.x, b.y));
-    } else {
-        const ImU32 rust = IM_COL32(112, 78, 54, 255), dark = IM_COL32(30, 24, 20, 255);
-        d.dl->AddRect(a, b, dark, 0, 0, bar);
-        d.dl->AddRect(ImVec2(a.x + 2 * s, a.y + 2 * s), ImVec2(b.x - 2 * s, b.y - 2 * s), rust, 0, 0, 3 * s);
-    }
-    const float c = 26 * s;
-    if (ui_art::sprite(Spr::CornerTL).ok()) {
-        image(d, Spr::CornerTL, ImVec2(a.x - 4 * s, a.y - 4 * s), ImVec2(a.x - 4 * s + c, a.y - 4 * s + c));
-        image(d, Spr::CornerTR, ImVec2(b.x + 4 * s - c, a.y - 4 * s), ImVec2(b.x + 4 * s, a.y - 4 * s + c));
-        image(d, Spr::CornerBL, ImVec2(a.x - 4 * s, b.y + 4 * s - c), ImVec2(a.x - 4 * s + c, b.y + 4 * s));
-        image(d, Spr::CornerBR, ImVec2(b.x + 4 * s - c, b.y + 4 * s - c), ImVec2(b.x + 4 * s, b.y + 4 * s));
-    } else {
-        for (ImVec2 p : {ImVec2(a.x + 7 * s, a.y + 7 * s), ImVec2(b.x - 7 * s, a.y + 7 * s), ImVec2(a.x + 7 * s, b.y - 7 * s),
-                         ImVec2(b.x - 7 * s, b.y - 7 * s)}) {
-            d.dl->AddCircleFilled(p, 4.5f * s, IM_COL32(150, 140, 128, 255));
-            d.dl->AddCircleFilled(ImVec2(p.x - 1 * s, p.y - 1 * s), 2 * s, IM_COL32(220, 214, 200, 255));
-        }
-    }
+    const float s = d.s, r = 6 * s;
+    const int al = (int)(255 * fill_alpha);
+    d.dl->AddRectFilled(ImVec2(a.x + 3 * s, a.y + 6 * s), ImVec2(b.x + 3 * s, b.y + 6 * s), IM_COL32(0, 0, 0, 110), r + 2 * s);
+    d.dl->AddRectFilledMultiColor(a, b, IM_COL32(34, 37, 44, al), IM_COL32(30, 33, 40, al), IM_COL32(18, 20, 24, al),
+                                  IM_COL32(22, 24, 30, al));
+    if (ui_art::sprite(Spr::Metal).ok()) image(d, Spr::Metal, a, b, IM_COL32(255, 255, 255, (int)(26 * fill_alpha)));
+    d.dl->AddRect(a, b, IM_COL32(255, 255, 255, 42), r, 0, 1.5f * s);
 }
 
-// A chain from p to q (the game's chain strip, rotated along the segment).
-void chain(const D &d, ImVec2 p, ImVec2 q) {
-    ui_art::Sprite sp = ui_art::sprite(Spr::Chain);
-    const float dx = q.x - p.x, dy = q.y - p.y, len = std::sqrt(dx * dx + dy * dy);
-    if (len < 1) return;
-    const float th = 13 * d.s, nx = -dy / len * th * 0.5f, ny = dx / len * th * 0.5f;
-    if (!sp.ok()) {
-        const int links = (int)(len / (14 * d.s));
-        for (int i = 0; i < links; i++) {
-            const float t = (i + 0.5f) / links;
-            ImVec2 c(p.x + dx * t, p.y + dy * t);
-            d.dl->AddEllipse(c, ImVec2(8 * d.s, (i & 1) ? 3 * d.s : 5 * d.s), IM_COL32(70, 62, 56, 255), std::atan2(dy, dx), 0, 2.5f * d.s);
-        }
-        return;
-    }
-    // repeat the strip along the segment
-    const float seg = sp.w * th / sp.h;
-    float t0 = 0;
-    while (t0 < len) {
-        const float t1 = std::min(len, t0 + seg), f = (t1 - t0) / seg;
-        ImVec2 a(p.x + dx * t0 / len, p.y + dy * t0 / len), b(p.x + dx * t1 / len, p.y + dy * t1 / len);
-        const float u1 = sp.u0 + (sp.u1 - sp.u0) * f;
-        d.dl->AddImageQuad((ImTextureID)sp.tex, ImVec2(a.x + nx, a.y + ny), ImVec2(b.x + nx, b.y + ny), ImVec2(b.x - nx, b.y - ny),
-                           ImVec2(a.x - nx, a.y - ny), ImVec2(sp.u0, sp.v0), ImVec2(u1, sp.v0), ImVec2(u1, sp.v1),
-                           ImVec2(sp.u0, sp.v1), IM_COL32(200, 190, 180, 255));
-        t0 = t1;
-    }
-}
+enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Move, Start };
 
-enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Move };
-
-// One prompt glyph at (x, y) with height hgt; returns its width.
+// One prompt glyph at (x, y) with height hgt; returns its width. Controller buttons are the disc's own button art
+// (UIACTION.RES buttonps.art: cross, circle, square, triangle, L1/R1/L2/R2, d-pad). Anything without art on the
+// disc (Xbox letters, keyboard keys, START, or no disc art loaded) is its name in a plain outlined label: no
+// hand-drawn button shapes.
 float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     const float s = d.s;
-    auto keycap = [&](const char *label) {
+    auto label = [&](const char *t) {
         const float px = hgt * 0.62f;
-        const float w = std::max(hgt, text_size(d, px, label).x + hgt * 0.5f);
-        d.dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + hgt), IM_COL32(222, 218, 210, 255), 4 * s);
-        d.dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + hgt), IM_COL32(60, 56, 52, 255), 4 * s, 0, 1.5f * s);
-        d.dl->AddText(d.font, px, ImVec2(x + (w - text_size(d, px, label).x) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), IM_COL32(20, 20, 20, 255), label);
+        const float w = std::max(hgt, text_size(d, px, t).x + hgt * 0.5f);
+        d.dl->AddRect(ImVec2(x, y + 1 * s), ImVec2(x + w, y + hgt - 1 * s), IM_COL32(226, 232, 240, 200), 4 * s, 0, 1.5f * s);
+        d.dl->AddText(d.font, px, ImVec2(x + (w - text_size(d, px, t).x) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), IM_COL32(241, 245, 249, 255), t);
         return w;
     };
-    auto face = [&](ImU32 col, const char *label) {
-        const float r = hgt * 0.5f;
-        ImVec2 c(x + r, y + r);
-        d.dl->AddCircleFilled(c, r, IM_COL32(30, 30, 32, 255));
-        d.dl->AddCircleFilled(c, r * 0.86f, col);
-        const float px = hgt * 0.7f;
-        d.dl->AddText(d.font, px, ImVec2(c.x - text_size(d, px, label).x * 0.5f, c.y - px * 0.5f + 1 * s), IM_COL32(255, 255, 255, 255), label);
-        return hgt;
-    };
-    auto bumper = [&](const char *label) {
-        const float w = hgt * 1.5f, px = hgt * 0.6f;
-        d.dl->AddRectFilled(ImVec2(x, y + hgt * 0.1f), ImVec2(x + w, y + hgt * 0.9f), IM_COL32(56, 56, 60, 255), hgt * 0.3f);
-        d.dl->AddRect(ImVec2(x, y + hgt * 0.1f), ImVec2(x + w, y + hgt * 0.9f), IM_COL32(170, 170, 175, 255), hgt * 0.3f, 0, 1.5f * s);
-        d.dl->AddText(d.font, px, ImVec2(x + (w - text_size(d, px, label).x) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), kWhite, label);
-        return w;
-    };
-    auto sprite = [&](Spr sp, float aspect) {
-        if (!ui_art::sprite(sp).ok()) return -1.0f;
+    auto art = [&](Spr sp, float aspect, const char *fallback) {
+        if (!ui_art::sprite(sp).ok()) return label(fallback);
         const float w = hgt * aspect;
         image(d, sp, ImVec2(x, y), ImVec2(x + w, y + hgt));
         return w;
     };
-    auto dpad = [&]() {
-        float w = sprite(Spr::PadDpad, 1.0f);
-        if (w > 0) return w;
-        const float t = hgt / 3;
-        d.dl->AddRectFilled(ImVec2(x + t, y), ImVec2(x + 2 * t, y + hgt), IM_COL32(70, 70, 74, 255), 2 * s);
-        d.dl->AddRectFilled(ImVec2(x, y + t), ImVec2(x + hgt, y + 2 * t), IM_COL32(70, 70, 74, 255), 2 * s);
-        return hgt;
-    };
-    if (g == G::Navigate) {
-        if (style == Glyphs::Keyboard) return keycap("ARROWS");
-        return dpad();
-    }
     if (style == Glyphs::Keyboard) {
         switch (g) {
-        case G::Accept: return keycap("ENTER");
-        case G::Back: return keycap("ESC");
-        case G::Details: return keycap("SPACE");
-        case G::Reset: return keycap("R");
-        case G::PrevTab: return keycap("Q");
-        case G::NextTab: return keycap("E");
-        case G::Move: return keycap("PG UP/DN");
+        case G::Navigate: return label("ARROWS");
+        case G::Accept: case G::Start: return label("ENTER");
+        case G::Back: return label("ESC");
+        case G::Details: return label("SPACE");
+        case G::Reset: return label("R");
+        case G::PrevTab: return label("Q");
+        case G::NextTab: return label("E");
+        case G::Move: return label("PG UP/DN");
         default: return 0;
         }
     }
     if (style == Glyphs::Xbox) {
         switch (g) {
-        case G::Accept: return face(IM_COL32(84, 160, 44, 255), "A");
-        case G::Back: return face(IM_COL32(200, 40, 36, 255), "B");
-        case G::Details: return face(IM_COL32(36, 100, 210, 255), "X");
-        case G::Reset: return face(IM_COL32(220, 180, 20, 255), "Y");
-        case G::PrevTab: return bumper("LB");
-        case G::NextTab: return bumper("RB");
-        case G::Move: return bumper("LT/RT");
+        case G::Navigate: return art(Spr::PadDpad, 1.0f, "D-PAD");
+        case G::Accept: return label("A");
+        case G::Back: return label("B");
+        case G::Details: return label("X");
+        case G::Reset: return label("Y");
+        case G::PrevTab: return label("LB");
+        case G::NextTab: return label("RB");
+        case G::Move: return label("LT/RT");
+        case G::Start: return label("MENU");
         default: return 0;
         }
     }
-    float w = -1;
-    switch (g) {  // PlayStation: the game's own ps2 button art
-    case G::Accept: w = sprite(Spr::PadCross, 1); if (w < 0) w = face(IM_COL32(60, 90, 200, 255), "X"); break;
-    case G::Back: w = sprite(Spr::PadCircle, 1); if (w < 0) w = face(IM_COL32(200, 50, 60, 255), "O"); break;
-    case G::Details: w = sprite(Spr::PadSquare, 1); if (w < 0) w = face(IM_COL32(200, 80, 170, 255), "[]"); break;
-    case G::Reset: w = sprite(Spr::PadTriangle, 1); if (w < 0) w = face(IM_COL32(40, 170, 140, 255), "^"); break;
-    case G::PrevTab: w = sprite(Spr::PadL1, 32.0f / 19); if (w < 0) w = bumper("L1"); break;
-    case G::NextTab: w = sprite(Spr::PadR1, 32.0f / 19); if (w < 0) w = bumper("R1"); break;
-    case G::Move: w = bumper("L2/R2"); break;
-    default: w = 0;
+    switch (g) {
+    case G::Navigate: return art(Spr::PadDpad, 1.0f, "D-PAD");
+    case G::Accept: return art(Spr::PadCross, 1, "CROSS");
+    case G::Back: return art(Spr::PadCircle, 1, "CIRCLE");
+    case G::Details: return art(Spr::PadSquare, 1, "SQUARE");
+    case G::Reset: return art(Spr::PadTriangle, 1, "TRIANGLE");
+    case G::PrevTab: return art(Spr::PadL1, 32.0f / 19, "L1");
+    case G::NextTab: return art(Spr::PadR1, 32.0f / 19, "R1");
+    case G::Move: {
+        if (!ui_art::sprite(Spr::PadL2).ok() || !ui_art::sprite(Spr::PadR2).ok()) return label("L2/R2");
+        const float w = hgt * 32.0f / 28;
+        image(d, Spr::PadL2, ImVec2(x, y), ImVec2(x + w, y + hgt));
+        image(d, Spr::PadR2, ImVec2(x + w + 3 * s, y), ImVec2(x + 2 * w + 3 * s, y + hgt));
+        return 2 * w + 3 * s;
     }
-    return w;
+    case G::Start: return label("START");
+    default: return 0;
+    }
 }
 
 std::string upper(std::string t) {
@@ -482,33 +411,351 @@ void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, 
     d.dl->AddRect(p0, p1, lerp_col(idle_border, active_border, ht), radius, 0, (1.5f + 1.5f * ht) * s);
 }
 
-void draw_hub_footer(const D &d, const Ctx &c, float bx, float bw, float k, bool show_back_home) {
+struct Prompt { G g; const char *label; };
+const ImU32 kSeatCol[4] = {IM_COL32(232, 134, 12, 255), IM_COL32(46, 130, 220, 255), IM_COL32(110, 200, 80, 255), IM_COL32(220, 70, 160, 255)};
+
+// Player slots P1..P4 at the right end of the footer: filled in the player's colour when a controller is
+// connected on that port (active), outlined and dimmed when not (inactive). Text only, no device drawings.
+float draw_player_slots(const D &d, frontend::Menu &m, float x1, float yc) {
+    const float s = d.s, h = 26.0f * s, px = 17.0f * s, gap = 6.0f * s;
+    const auto &host = m.host();
+    float x = x1;
+    for (int p = 3; p >= 0; --p) {
+        const bool on = frontend::pad_type_of(host.device[p], host.xbox[p]) != frontend::PadType::None;
+        const std::string t = "P" + std::to_string(p + 1);
+        const float w = text_size(d, px, t.c_str()).x + 16.0f * s;
+        const ImVec2 a(x - w, yc - h * 0.5f), b(x, yc + h * 0.5f);
+        if (on) d.dl->AddRectFilled(a, b, kSeatCol[p], 4.0f * s);
+        else d.dl->AddRect(a, b, IM_COL32(100, 110, 125, 140), 4.0f * s, 0, 1.2f * s);
+        text(d, px, a.x + 8.0f * s, a.y + (h - px) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(120, 128, 140, 200), t.c_str(), false);
+        x -= w + gap;
+    }
+    return x1 - x;
+}
+
+// The footer prompt bar shared by every screen: prompts centred, player slots on the right.
+void draw_hub_footer(const D &d, const Ctx &c, frontend::Menu &m, float bx, float bw, float k, const std::vector<Prompt> &ps) {
     const float s = d.s;
     const float H = c.h;
     const ImVec2 a(bx + 42.0f * k, H - 62.0f * s), b(bx + bw - 42.0f * k, H - 18.0f * s);
     d.dl->AddRectFilled(a, b, IM_COL32(14, 16, 20, 230), 6.0f * s);
     d.dl->AddRect(a, b, IM_COL32(71, 85, 105, 110), 6.0f * s, 0, 1.5f * s);
-    struct P { G g; const char *label; };
-    std::vector<P> ps = {
-        {G::Navigate, "NAVIGATE"},
-        {G::Accept, "SELECT"},
-        {G::Back, show_back_home ? "BACK" : "CLOSE"},
-    };
+    const float slots_w = draw_player_slots(d, m, b.x - 12.0f * s, (a.y + b.y) * 0.5f);
     const float gh = 26.0f * s, px = 20.0f * s;
     float total = 0.0f;
-    for (const P &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 32.0f * s;
-    float x = (a.x + b.x - total) * 0.5f;
+    for (const Prompt &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 32.0f * s;
+    float x = std::max(a.x + 16.0f * s, std::min((a.x + b.x - total) * 0.5f, b.x - slots_w - 24.0f * s - total));
     const float y = (a.y + b.y - gh) * 0.5f;
-    for (const P &p : ps) {
+    for (const Prompt &p : ps) {
         x += glyph(d, c.glyphs, p.g, x, y, gh) + 8.0f * s;
         text(d, px, x, y + (gh - px) * 0.5f + 1.0f * s, IM_COL32(241, 245, 249, 255), p.label);
         x += text_size(d, px, p.label).x + 32.0f * s;
     }
 }
 
-}  // namespace
+// ---------------------------------------------------------------- local play & mod manager views
+Glyphs glyphs_for(frontend::PadType t, Glyphs fallback) {
+    switch (t) {
+    case frontend::PadType::PlayStation: return Glyphs::PlayStation;
+    case frontend::PadType::Keyboard: return Glyphs::Keyboard;
+    case frontend::PadType::Xbox:
+    case frontend::PadType::Other: return Glyphs::Xbox;
+    default: return fallback;
+    }
+}
 
-void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
+// "Press [glyph] to <verb>" centred at cx; returns the line height.
+void prompt_line(const D &d, Glyphs style, G g, const char *pre, const char *post, float cx, float y, float px, ImU32 col) {
+    const float gh = px * 1.3f;
+    const float w = text_size(d, px, pre).x + gh * 1.4f + text_size(d, px, post).x + 16 * d.s;
+    float x = cx - w * 0.5f;
+    text(d, px, x, y + (gh - px) * 0.5f, col, pre);
+    x += text_size(d, px, pre).x + 8 * d.s;
+    x += glyph(d, style, g, x, y, gh) + 8 * d.s;
+    text(d, px, x, y + (gh - px) * 0.5f, col, post);
+}
+
+// A mod's picture: its own preview.png, else (track mods) the replaced retail track's loading-screen art from
+// UIBIG.RES. No picture otherwise: nothing is drawn in its place.
+ui_preview::Pic mod_pic(const frontend::ModCard &cd) {
+    if (!cd.preview.empty()) return ui_preview::file(cd.preview);
+    if (!cd.retail_track.empty()) return ui_preview::track(cd.retail_track);
+    return {};
+}
+
+// Aspect-preserving cover crop of pic into [a, b].
+void cover_image(const D &d, const ui_preview::Pic &pic, ImVec2 a, ImVec2 b, ImU32 tint) {
+    const float bw_ = b.x - a.x, bh = std::max(1.0f, b.y - a.y), box = bw_ / bh;
+    float hu = (pic.u1 - pic.u0) * 0.5f, hv = (pic.v1 - pic.v0) * 0.5f;
+    if (pic.aspect > 0.01f) { if (box > pic.aspect) hv *= pic.aspect / box; else hu *= box / pic.aspect; }
+    const float uc = (pic.u0 + pic.u1) * 0.5f, vc = (pic.v0 + pic.v1) * 0.5f;
+    d.dl->AddImage((ImTextureID)pic.tex, a, b, ImVec2(uc - hu, vc - hv), ImVec2(uc + hu, vc + hv), tint);
+}
+
+// Yellow-filled when active, outlined when not: the top bar's pill, reused for sections and filters.
+float pill(const D &d, float x, float y, float h, float px, const char *label, bool on) {
+    const float s = d.s, w = text_size(d, px, label).x + 28 * s;
+    const ImVec2 p0(x, y), p1(x + w, y + h);
+    if (on) d.dl->AddRectFilled(p0, p1, IM_COL32(234, 179, 8, 255), 4 * s);
+    else {
+        d.dl->AddRectFilled(p0, p1, IM_COL32(30, 34, 42, 180), 4 * s);
+        d.dl->AddRect(p0, p1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
+    }
+    text(d, px, x + 14 * s, y + (h - px) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), label, !on);
+    return w;
+}
+
+void badge(const D &d, float x1, float y, const char *label, ImU32 bg, ImU32 fg, float &used) {
+    const float px = 14 * d.s;
+    const float w = text_size(d, px, label).x + 12 * d.s;
+    const ImVec2 a(x1 - used - w, y), b(x1 - used, y + 20 * d.s);
+    d.dl->AddRectFilled(a, b, bg, 3 * d.s);
+    text(d, px, a.x + 6 * d.s, a.y + 2 * d.s, fg, label, false);
+    used += w + 6 * d.s;
+}
+
+// Mod Manager: list (left) + detail pane (right), per the hub's list screens. Sections on L1/R1, filters on Y.
+void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, ImVec2 bb, std::vector<Hit> &hits) {
+    using frontend::ModCard;
+    using frontend::ModSection;
+    const float s = d.s;
+    frontend::ModManager &mm = m.mod_manager();
+    const ImU32 kYellow = IM_COL32(250, 204, 21, 255);
+    float py = ba.y;
+    // sections (L1 / R1) and filters (Y) on one line
+    {
+        float x = ba.x;
+        x += glyph(d, c.glyphs, G::PrevTab, x, py + 5 * s, 24 * s) + 8 * s;
+        for (int i = 0; i < (int)ModSection::Count; ++i) {
+            const float w = pill(d, x, py, 34 * s, 19 * s, frontend::mod_section_label((ModSection)i), (int)mm.section() == i);
+            hits.push_back({x, py, x + w, py + 34 * s, HitModSection, i});
+            x += w + 6 * s;
+        }
+        x += glyph(d, c.glyphs, G::NextTab, x + 2 * s, py + 5 * s, 24 * s) + 24 * s;
+        if (mm.section() == ModSection::Installed || mm.section() == ModSection::MadeByYou) {
+            x += glyph(d, c.glyphs, G::Reset, x, py + 5 * s, 24 * s) + 8 * s;
+            for (int i = 0; i < (int)frontend::ModFilter::Count; ++i) {
+                const char *lbl = frontend::mod_filter_label((frontend::ModFilter)i);
+                const float w = pill(d, x, py + 3 * s, 28 * s, 16 * s, lbl, (int)mm.filter() == i);
+                hits.push_back({x, py + 3 * s, x + w, py + 31 * s, HitModFilter, i});
+                x += w + 5 * s;
+            }
+        }
+        py += 46 * s;
+    }
+    const float gx1 = ba.x + (bb.x - ba.x) * 0.60f, dx0 = gx1 + 18 * s;
+    // ---- list
+    const ImVec2 la(ba.x, py), lb(gx1, bb.y);
+    panel(d, la, lb);
+    const auto &cards = mm.cards();
+    const int focus = mm.focus();
+    const float row_h = 62 * s, gap = 6 * s, pad = 10 * s;
+    const float view_y0 = la.y + pad, view_y1 = lb.y - pad;
+    float scroll = 0;
+    if (focus >= 0 && focus < (int)cards.size())
+        scroll = std::max(0.0f, (focus + 1) * (row_h + gap) - (view_y1 - view_y0));
+    d.dl->PushClipRect(ImVec2(la.x, view_y0), ImVec2(lb.x, view_y1), true);
+    for (size_t i = 0; i < cards.size(); ++i) {
+        const ModCard &cd = cards[i];
+        const ImVec2 t0(la.x + pad, view_y0 + i * (row_h + gap) - scroll), t1(lb.x - pad, t0.y + row_h);
+        if (t1.y < view_y0 || t0.y > view_y1) continue;
+        const bool on = (int)i == focus && cd.focusable;
+        d.dl->AddRectFilled(t0, t1, on ? IM_COL32(52, 46, 30, 235) : IM_COL32(20, 22, 27, 200), 4 * s);
+        if (on) d.dl->AddRect(t0, t1, kYellow, 4 * s, 0, 2.5f * s);
+        float tx = t0.x + 14 * s;
+        if (cd.type == ModCard::Type::Mod || cd.type == ModCard::Type::Builtin) {
+            const auto pic = mod_pic(cd);
+            if (pic.ok()) {
+                const ImVec2 p0(t0.x + 5 * s, t0.y + 5 * s), p1(p0.x + (row_h - 10 * s) * 16.0f / 9.0f, t1.y - 5 * s);
+                cover_image(d, pic, p0, p1, cd.on || cd.locked ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 220));
+                tx = p1.x + 12 * s;
+            }
+        }
+        const float rx = t1.x - 14 * s;
+        // right column: state (active / inactive), progress, badges
+        float right_w = 0;
+        if (cd.type == ModCard::Type::Mod || cd.type == ModCard::Type::UseLocal || cd.type == ModCard::Type::AllowGameplay) {
+            const char *st = cd.on ? "ON" : "OFF";
+            right_w = text_size(d, 20 * s, st).x;
+            text(d, 20 * s, rx - right_w, t0.y + (row_h - 20 * s) * 0.5f, cd.on ? kGreen : kGrey, st);
+        } else if (cd.type == ModCard::Type::Job) {
+            right_w = 220 * s;
+            const ImVec2 b0(rx - right_w, t0.y + row_h * 0.62f), b1(rx, b0.y + 6 * s);
+            d.dl->AddRectFilled(b0, b1, IM_COL32(40, 44, 52, 255), 3 * s);
+            d.dl->AddRectFilled(b0, ImVec2(b0.x + (b1.x - b0.x) * std::clamp(cd.progress, 0.0f, 1.0f), b1.y), cd.conflict ? kRed : kYellow, 3 * s);
+            text(d, 16 * s, b0.x, t0.y + 10 * s, cd.conflict ? kRed : cd.state == "Done" ? kGreen : kWhite, cd.state.c_str());
+        } else if (!cd.state.empty() || !cd.size.empty()) {
+            const std::string r = cd.size.empty() ? cd.state : cd.state.empty() ? cd.size : cd.state + "  " + cd.size;
+            right_w = text_size(d, 17 * s, r.c_str()).x;
+            text(d, 17 * s, rx - right_w, t0.y + (row_h - 17 * s) * 0.5f, kGrey, r.c_str());
+        }
+        float used = right_w + 26 * s;
+        if (cd.locked) badge(d, rx + 14 * s, t0.y + (row_h - 20 * s) * 0.5f, "BUILT-IN", IM_COL32(60, 66, 78, 240), kWhite, used);
+        if (cd.conflict && cd.type != ModCard::Type::Job) badge(d, rx + 14 * s, t0.y + (row_h - 20 * s) * 0.5f, "CONFLICT", kRed, kWhite, used);
+        const float tw = std::max(40 * s, rx + 14 * s - used - tx);
+        const ImU32 tcol = !cd.focusable ? kDisabled : cd.conflict ? kRed : on ? kYellow : kWhite;
+        std::string sub = cd.kind + (cd.author.empty() ? "" : "  -  " + cd.author);
+        if (cd.type == ModCard::Type::Mod && !cd.version.empty()) sub += "  -  " + cd.version;
+        if (sub.empty() || cd.wide) {
+            text_fit_clipped(d, 21 * s, tx, t0.y + (row_h - 21 * s) * 0.5f, tw, tcol, cd.title.c_str());
+        } else {
+            text_fit_clipped(d, 21 * s, tx, t0.y + 9 * s, tw, tcol, cd.title.c_str());
+            text_fit_clipped(d, 15 * s, tx, t0.y + 36 * s, tw, kGrey, sub.c_str());
+        }
+        hits.push_back({t0.x, t0.y, t1.x, t1.y, HitModCard, (int)i});
+    }
+    d.dl->PopClipRect();
+    // ---- detail pane: picture (when there is one), colour-block title banner, facts, actions or description
+    {
+        const ImVec2 da(dx0, py), db(bb.x, bb.y);
+        panel(d, da, db);
+        const float x0 = da.x + 16 * s, x1 = db.x - 16 * s;
+        float yy = da.y;
+        const ModCard *f = mm.focused();
+        if (f) {
+            const auto pic = (f->type == ModCard::Type::Mod || f->type == ModCard::Type::Builtin) ? mod_pic(*f) : ui_preview::Pic{};
+            if (pic.ok()) {
+                const float ph = (db.x - da.x) * 9.0f / 16.0f;
+                d.dl->PushClipRect(da, ImVec2(db.x, da.y + ph), true);
+                cover_image(d, pic, da, ImVec2(db.x, da.y + ph), IM_COL32_WHITE);
+                d.dl->PopClipRect();
+                yy += ph;
+            }
+            const float banner_h = 58 * s;
+            d.dl->AddRectFilled(ImVec2(da.x, yy), ImVec2(db.x, yy + banner_h), IM_COL32(234, 179, 8, 255),
+                                pic.ok() ? 0.0f : 6 * s, pic.ok() ? 0 : ImDrawFlags_RoundCornersTop);
+            const float tpx = fit(d, 30 * s, x1 - x0, f->title.c_str());
+            d.dl->AddText(d.font, tpx, ImVec2(x0, yy + (banner_h - tpx) * 0.5f), IM_COL32(15, 17, 21, 255), f->title.c_str());
+            yy += banner_h + 12 * s;
+            auto kv = [&](const char *key, const std::string &v, ImU32 col) {
+                if (v.empty()) return;
+                text(d, 17 * s, x0, yy, kGrey, key);
+                text_fit_clipped(d, 17 * s, x0 + 100 * s, yy, x1 - x0 - 100 * s, col, v.c_str());
+                yy += 24 * s;
+            };
+            kv("TYPE", f->kind, kWhite);
+            kv("AUTHOR", f->author, kWhite);
+            kv("VERSION", f->version, kWhite);
+            kv("SIZE", f->size, kWhite);
+            if (f->files) kv("FILES", std::to_string(f->files), kWhite);
+            if (f->type == ModCard::Type::Mod) kv("STATE", f->on ? "On" : "Off", f->on ? kGreen : kGrey);
+            if (!f->state.empty() && f->type != ModCard::Type::Mod) kv("STATUS", f->state, f->conflict ? kRed : kWhite);
+            for (const std::string &cn : f->conflicts) kv("CONFLICT", cn, kRed);
+            for (const std::string &dp : f->depends) kv("NEEDS", dp, dp.find("(missing)") != std::string::npos ? kRed : kWhite);
+            yy += 6 * s;
+            if (mm.details_open()) {
+                const auto actions = mm.details_actions();
+                for (size_t i = 0; i < actions.size(); ++i) {
+                    const bool sel = (int)i == mm.details_choice();
+                    const ImVec2 a0(x0, yy), a1(x1, yy + 34 * s);
+                    d.dl->AddRectFilled(a0, a1, sel ? IM_COL32(52, 46, 30, 235) : IM_COL32(20, 22, 27, 220), 4 * s);
+                    if (sel) d.dl->AddRect(a0, a1, kYellow, 4 * s, 0, 2 * s);
+                    const bool destructive = actions[i] == "UNINSTALL" || actions[i] == "DELETE";
+                    text(d, 19 * s, x0 + 12 * s, yy + 7 * s, destructive ? kRed : sel ? kYellow : kWhite, actions[i].c_str());
+                    yy += 40 * s;
+                }
+            } else {
+                d.dl->PushClipRect(ImVec2(x0, yy), ImVec2(x1, db.y - 60 * s), true);
+                paragraph(d, 17 * s, x0, yy, x1 - x0, IM_COL32(214, 218, 226, 255), f->description);
+                d.dl->PopClipRect();
+            }
+        }
+        const std::string &msg = !mm.toast().empty() ? mm.toast() : m.status();
+        if (!msg.empty()) {
+            const float my = db.y - 54 * s;
+            d.dl->AddLine(ImVec2(x0, my - 6 * s), ImVec2(x1, my - 6 * s), IM_COL32(234, 88, 12, 120), 1.5f * s);
+            paragraph(d, 16 * s, x0, my, x1 - x0, IM_COL32(250, 204, 21, 255), msg);
+        }
+    }
+    // confirm dialog
+    const frontend::ModConfirm &cf = mm.confirm();
+    if (cf.what != frontend::ModConfirm::What::None) {
+        d.dl->AddRectFilled(ba, bb, IM_COL32(0, 0, 0, 150), 6 * s);
+        const float cw = 560 * s, ch = 210 * s;
+        const ImVec2 a((ba.x + bb.x - cw) * 0.5f, (ba.y + bb.y - ch) * 0.5f), b(a.x + cw, a.y + ch);
+        panel(d, a, b, 0.98f);
+        text(d, fit(d, 26 * s, cw - 40 * s, cf.title.c_str()), a.x + 22 * s, a.y + 20 * s, kYellow, cf.title.c_str());
+        paragraph(d, 19 * s, a.x + 22 * s, a.y + 62 * s, cw - 44 * s, kWhite, cf.message);
+        const char *labels[2] = {"KEEP", cf.what == frontend::ModConfirm::What::Uninstall ? "UNINSTALL"
+                                         : cf.what == frontend::ModConfirm::What::Delete ? "DELETE"
+                                         : cf.what == frontend::ModConfirm::What::ClearAll ? "CLEAR ALL" : "CANCEL ALL"};
+        for (int i = 0; i < 2; ++i) {
+            const bool sel = cf.choice == i;
+            const ImVec2 b0(a.x + 22 * s + i * (cw * 0.5f - 11 * s), b.y - 62 * s), b1(b0.x + cw * 0.5f - 33 * s, b.y - 18 * s);
+            if (sel) d.dl->AddRectFilled(b0, b1, i ? kRed : IM_COL32(234, 179, 8, 255), 4 * s);
+            else {
+                d.dl->AddRectFilled(b0, b1, IM_COL32(30, 34, 42, 200), 4 * s);
+                d.dl->AddRect(b0, b1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
+            }
+            const float lw = text_size(d, 21 * s, labels[i]).x;
+            text(d, 21 * s, (b0.x + b1.x - lw) * 0.5f, b0.y + 11 * s, sel ? IM_COL32(16, 18, 22, 255) : kWhite, labels[i], false);
+        }
+    }
+}
+
+void draw_seat_screen(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, ImVec2 bb) {
+    const float s = d.s;
+    const auto &host = m.host();
+    const auto &sj = m.seat_join();
+    // One hub card per player slot: colour-block banner like the home cards, text and the game's button art only.
+    const float gap = 18 * s, cy0 = ba.y + 8 * s, cy1 = bb.y - 64 * s;
+    const float cw = (bb.x - ba.x - gap * 3) / 4;
+    for (int i = 0; i < frontend::kSeats; ++i) {
+        const auto &seat = sj.seats()[i];
+        const ImVec2 a(ba.x + i * (cw + gap), cy0), b(a.x + cw, cy1);
+        const ImU32 col = kSeatCol[i];
+        panel(d, a, b, seat.joined ? 0.96f : 0.8f);
+        const float banner_h = 84 * s;
+        const ImVec2 bn0(a.x, b.y - banner_h);
+        d.dl->AddRectFilled(bn0, b, seat.joined ? col : mul_alpha(col, 0.22f), 6 * s, ImDrawFlags_RoundCornersBottom);
+        const ImU32 ink = seat.joined ? IM_COL32(15, 17, 21, 255) : IM_COL32(200, 206, 216, 200);
+        const std::string name = "PLAYER " + std::to_string(i + 1);
+        const float npx = fit(d, 34 * s, cw - 32 * s, name.c_str());
+        d.dl->AddText(d.font, npx, ImVec2(bn0.x + 16 * s, bn0.y + 12 * s), ink, name.c_str());
+        const float cx = (a.x + b.x) * 0.5f;
+        if (!seat.joined) {
+            d.dl->AddText(d.font, 17 * s, ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + npx), ink, "OPEN SLOT");
+            prompt_line(d, c.glyphs, G::Accept, "Press", "to join", cx, a.y + (b.y - banner_h - a.y) * 0.42f, 22 * s, kWhite);
+            const char *kb = "Keyboard: Enter";
+            text(d, 16 * s, cx - text_size(d, 16 * s, kb).x * 0.5f, a.y + (b.y - banner_h - a.y) * 0.42f + 44 * s, kGrey, kb);
+            continue;
+        }
+        const bool kbd = seat.device == frontend::kKeyboardDevice;
+        const frontend::PadType t = kbd ? frontend::PadType::Keyboard : frontend::pad_type_of(host.device[seat.device], host.xbox[seat.device]);
+        const std::string dev = kbd ? "Keyboard" : frontend::friendly_device_name(host.device[seat.device], host.xbox[seat.device]);
+        d.dl->AddText(d.font, 17 * s, ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + npx), ink, "READY");
+        const float dpx = fit(d, 22 * s, cw - 28 * s, dev.c_str());
+        text(d, dpx, cx - text_size(d, dpx, dev.c_str()).x * 0.5f, a.y + 40 * s, kWhite, dev.c_str());
+        prompt_line(d, glyphs_for(t, c.glyphs), G::Back, "Press", "to leave", cx, b.y - banner_h - 48 * s, 17 * s, kGrey);
+    }
+    // start prompt / waiting, notices
+    const float fy = cy1 + 16 * s;
+    if (sj.can_start()) prompt_line(d, c.glyphs, G::Start, "Press", "when everyone is in", (ba.x + bb.x) * 0.5f, fy, 24 * s, IM_COL32(250, 204, 21, 255));
+    else {
+        const char *w = "Waiting for at least 2 players";
+        text(d, 24 * s, (ba.x + bb.x - text_size(d, 24 * s, w).x) * 0.5f, fy + 4 * s, kGrey, w);
+    }
+    if (!m.toast().empty())
+        text(d, 18 * s, (ba.x + bb.x - text_size(d, 18 * s, m.toast().c_str()).x) * 0.5f, fy + 34 * s, kRed, m.toast().c_str());
+}
+
+void draw_lost_seat(const D &d, const Ctx &c, frontend::Menu &m, float W, float H) {
+    const float s = d.s;
+    d.dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 170));
+    const float cw = 720 * s, ch = 250 * s;
+    const ImVec2 a((W - cw) * 0.5f, (H - ch) * 0.5f), b(a.x + cw, a.y + ch);
+    panel(d, a, b, 0.98f);
+    const int seat = m.lost_seat();
+    const std::string t = "PLAYER " + std::to_string(seat + 1) + " CONTROLLER DISCONNECTED";
+    const float tpx = fit(d, 30 * s, cw - 40 * s, t.c_str());
+    d.dl->AddRectFilled(ImVec2(a.x + 20 * s, a.y + 20 * s), ImVec2(a.x + 26 * s, a.y + 56 * s), kSeatCol[std::clamp(seat, 0, 3)], 2 * s);
+    text(d, tpx, a.x + 38 * s, a.y + 22 * s, IM_COL32(250, 204, 21, 255), t.c_str());
+    paragraph(d, 21 * s, a.x + 24 * s, a.y + 76 * s, cw - 48 * s, kWhite, "The match is paused. Reconnect the controller to carry on.");
+    prompt_line(d, c.glyphs, G::Accept, "Or press", "on any other controller to take over", (a.x + b.x) * 0.5f, a.y + 140 * s, 21 * s, kWhite);
+    prompt_line(d, c.glyphs, G::Back, "Press", "to continue without them", (a.x + b.x) * 0.5f, a.y + 190 * s, 19 * s, kGrey);
+}
+
+void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
     hits.clear();
     // Fit uniformly across all aspect ratios (4:3, 16:9, 16:10, ultrawide, 640x480..4K)
     // so every menu tab, row, and control stays 100% visible on screen.
@@ -602,7 +849,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             draw_photo_card(d, rects_a[active_card], rects_b[active_card], cards[active_card], g_anim.hover_t[active_card], ease, HitHomeCard, active_card, hits);
         }
 
-        draw_hub_footer(d, c, bx, bw, k, /*show_back_home=*/false);
+        draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "NAVIGATE"}, {G::Accept, "SELECT"}, {G::PrevTab, "TABS"}, {G::Back, "CLOSE"}});
         return;
     }
 
@@ -653,7 +900,7 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             draw_photo_card(d, ImVec2(x0, grid_y0), ImVec2(x0 + card_w, grid_y1), mcards[active_card], g_anim.hover_t[active_card], ease, HitMultiCard, active_card, hits);
         }
 
-        draw_hub_footer(d, c, bx, bw, k, /*show_back_home=*/true);
+        draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "NAVIGATE"}, {G::Accept, "SELECT"}, {G::Back, "BACK"}});
         return;
     }
 
@@ -777,77 +1024,56 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
     const bool is_rules = !err && !online_modal && !m.quick_rail_open() &&
                           m.tab() == frontend::Tab::Play &&
                           m.sub_screen() == frontend::Menu::SubScreen::RulesDrawer;
+    const bool is_mods = !err && !online_modal && !m.quick_rail_open() && m.tab() == frontend::Tab::Mods && !m.music_open();
+    const bool is_seats = !err && !online_modal && !m.quick_rail_open() && m.seat_screen_open();
 
     // panels' geometry
     const float top = ((play_3col || is_rules) ? 174 : 150) * s + slide_y, bottom = H - 96 * s + slide_y;
-    const ImVec2 la(bx + (play_3col ? 42 : 70) * k, top), lb(bx + (play_3col ? 422 : 668) * k, bottom);
+    const ImVec2 la(bx + 42 * k, top), lb(bx + (play_3col ? 422 : 668) * k, bottom);
     const ImVec2 ca(bx + 436 * k, top), cb(bx + 866 * k, bottom);
-    const ImVec2 ra(bx + (play_3col ? 880 : 690) * k, top), rb(bx + (play_3col ? 1238 : 1210) * k, bottom);
-    // chains: from the screen's top corners down the sides, and side links to the panels
-    chain(d, ImVec2(bx + 18 * k, 0), ImVec2(bx + 22 * k, H));
-    chain(d, ImVec2(bx + bw - 18 * k, 0), ImVec2(bx + bw - 22 * k, H));
-    chain(d, ImVec2(bx + 22 * k, top + 40 * s), ImVec2(la.x, top + 30 * s));
-    chain(d, ImVec2(bx + 22 * k, bottom - 50 * s), ImVec2(la.x, bottom - 40 * s));
-    chain(d, ImVec2(rb.x, top + 30 * s), ImVec2(bx + bw - 22 * k, top + 40 * s));
-    chain(d, ImVec2(rb.x, bottom - 40 * s), ImVec2(bx + bw - 22 * k, bottom - 50 * s));
-    chain(d, ImVec2(bx + 470 * k, 0), ImVec2(bx + 430 * k, 24 * s));
-    chain(d, ImVec2(bx + 810 * k, 0), ImVec2(bx + 850 * k, 24 * s));
-
-    // title plate
+    const ImVec2 ra(bx + (play_3col ? 880 : 690) * k, top), rb(bx + 1238 * k, bottom);
+    // Hub shell: the same backdrop, top bar and breadcrumb as the home hub, on every tab screen.
+    draw_hub_backdrop(dl, W, H, s);
+    draw_hub_top_nav(d, c, bx, bw, k, m.nav_index(), hits);
     {
-        const ImVec2 a(bx + 400 * k, 18 * s), b(bx + 880 * k, 72 * s);
-        if (ui_art::sprite(Spr::Plate).ok()) {
-            image(d, Spr::Plate, a, b, IM_COL32(120, 104, 92, 255));
-            dl->AddRectFilled(ImVec2(a.x + 12 * s, a.y + 9 * s), ImVec2(b.x - 12 * s, b.y - 9 * s), IM_COL32(16, 14, 12, 225), 4 * s);
-            dl->AddRect(ImVec2(a.x + 12 * s, a.y + 9 * s), ImVec2(b.x - 12 * s, b.y - 9 * s), IM_COL32(90, 80, 70, 255), 4 * s, 0, 2 * s);
-        } else {
-            panel(d, a, b);
-        }
-        const std::string title = "TEST DRIVE: EOD - RECOMP ";
-        const std::string ver = "v" + c.version;
-        float px = 34 * s;
-        const float tw = text_size(d, px, title.c_str()).x, vw = text_size(d, px * 0.9f, ver.c_str()).x;
-        float x = (a.x + b.x - tw - vw) * 0.5f - 6 * s;
-        text(d, px, x, a.y + 11 * s, kWhite, title.c_str());
-        text(d, px * 0.9f, x + tw, a.y + 13 * s, kOrange, ver.c_str());
-        dl->AddCircleFilled(ImVec2(b.x - 22 * s, (a.y + b.y) * 0.5f), 5 * s, IM_COL32(255, 150, 40, 255));
-        dl->AddCircleFilled(ImVec2(b.x - 22 * s, (a.y + b.y) * 0.5f), 9 * s, IM_COL32(255, 150, 40, 60));
-    }
-
-    // tab strip (or the error title)
-    {
-        const ImVec2 a(bx + 250 * k, 84 * s), b(bx + 1030 * k, 128 * s);
-        dl->AddRectFilled(a, b, IM_COL32(14, 12, 11, 235), 6 * s);
-        dl->AddRect(a, b, IM_COL32(110, 98, 86, 255), 6 * s, 0, 2 * s);
+        const float hx = bx + 42.0f * k, hy = 78.0f * s, hpx = 34.0f * s;
+        std::string crumb = "MAIN MENU / ", title;
+        ImU32 title_col = IM_COL32(250, 204, 21, 255);
         if (err || online_modal) {
-            const std::string t = err ? upper(m.error_title()) : online_modal;
-            float px = fit(d, 30 * s, b.x - a.x - 30 * s, t.c_str());
-            text(d, px, (a.x + b.x - text_size(d, px, t.c_str()).x) * 0.5f, a.y + 7 * s, err ? kRed : kOrange, t.c_str());
+            title = err ? upper(m.error_title()) : online_modal;
+            title_col = err ? kRed : IM_COL32(250, 204, 21, 255);
         } else {
-            const int n = (int)frontend::Tab::Count;
-            const float tw = (b.x - a.x) / n;
-            for (int i = 0; i < n; i++) {
-                const char *name = frontend::tab_name((frontend::Tab)i);
-                const bool on = (int)m.tab() == i;
-                const float x0 = a.x + tw * i;
-                const float px = fit(d, 30 * s, tw - 12 * s, name);
-                const ImVec2 sz = text_size(d, px, name);
-                text(d, px, x0 + (tw - sz.x) * 0.5f, a.y + (b.y - a.y - sz.y) * 0.5f, on ? kOrange : kWhite, name);
-                if (i) dl->AddLine(ImVec2(x0, a.y + 10 * s), ImVec2(x0, b.y - 10 * s), IM_COL32(150, 140, 130, 200), 2 * s);
-                hits.push_back({x0, a.y, x0 + tw, b.y, HitTab, i});
+            static const char *kNavTitles[frontend::Menu::kNavCount] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
+            title = kNavTitles[m.nav_index()];
+            if (is_seats) title += " / SPLIT-SCREEN";
+            else if (m.tab() == frontend::Tab::Mods && m.music_open()) title += " / MY MUSIC";
+        }
+        const float max_w = bw - 84.0f * k - 420.0f * s;
+        const float cw = text_size(d, hpx, crumb.c_str()).x;
+        text(d, hpx, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb.c_str());
+        text_fit_clipped(d, hpx, hx + cw, hy, std::max(80.0f * s, max_w - cw), mul_alpha(title_col, ease), title.c_str());
+        dl->AddRectFilled(ImVec2(hx, hy + hpx + 3.0f * s), ImVec2(hx + 90.0f * s, hy + hpx + 6.0f * s),
+                          mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
+        // SETTINGS pages, right-aligned on the header line (L1/R1 walk them before leaving SETTINGS)
+        if (!err && !online_modal && m.nav_index() == 5) {
+            static const frontend::Tab kPages[3] = {frontend::Tab::Settings, frontend::Tab::Graphics, frontend::Tab::Inputs};
+            static const char *kPageNames[3] = {"GENERAL", "GRAPHICS", "CONTROLS"};
+            const float ppx = 19.0f * s, ph = 32.0f * s, pg = 6.0f * s;
+            float x = bx + bw - 42.0f * k;
+            for (int i = 2; i >= 0; --i) {
+                const float w = text_size(d, ppx, kPageNames[i]).x + 28.0f * s;
+                x -= w;
+                const bool on = m.tab() == kPages[i];
+                const ImVec2 p0(x, hy + 2.0f * s), p1(x + w, hy + 2.0f * s + ph);
+                if (on) dl->AddRectFilled(p0, p1, IM_COL32(234, 179, 8, 255), 4.0f * s);
+                else {
+                    dl->AddRectFilled(p0, p1, IM_COL32(30, 34, 42, 180), 4.0f * s);
+                    dl->AddRect(p0, p1, IM_COL32(71, 85, 105, 110), 4.0f * s, 0, 1.0f * s);
+                }
+                text(d, ppx, p0.x + 14.0f * s, p0.y + (ph - ppx) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), kPageNames[i], !on);
+                hits.push_back({p0.x, p0.y, p1.x, p1.y, HitTab, (int)kPages[i]});
+                x -= pg;
             }
-            const float gh = 30 * s;
-            glyph(d, c.glyphs, G::PrevTab, a.x - 70 * s, a.y + 7 * s, gh);
-            glyph(d, c.glyphs, G::NextTab, b.x + 14 * s, a.y + 7 * s, gh);
-            // Clickable "< HOME" pill on the far left of the inner tab strip to return to the Home Hub
-            const ImVec2 ha(bx + 42 * k, a.y + 2 * s), hb(bx + 152 * k, b.y - 2 * s);
-            dl->AddRectFilled(ha, hb, IM_COL32(234, 179, 8, 235), 5 * s);
-            const char *hlbl = "< HOME";
-            const float hpx = fit(d, 22 * s, (hb.x - ha.x) - 12 * s, hlbl);
-            const ImVec2 hsz = text_size(d, hpx, hlbl);
-            d.dl->AddText(d.font, hpx, ImVec2(ha.x + (hb.x - ha.x - hsz.x) * 0.5f, ha.y + (hb.y - ha.y - hsz.y) * 0.5f),
-                          IM_COL32(16, 18, 22, 255), hlbl);
-            hits.push_back({ha.x, ha.y, hb.x, hb.y, HitHomeNav, 0});
         }
     }
 
@@ -989,6 +1215,10 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
             (void)r_vis;
         }
         dl->PopClipRect();
+    } else if (is_mods) {
+        draw_mod_manager(d, c, m, ImVec2(bx + 42 * k, 134 * s), ImVec2(bx + bw - 42 * k, H - 78 * s), hits);
+    } else if (is_seats) {
+        draw_seat_screen(d, c, m, ImVec2(bx + 42 * k, 134 * s), ImVec2(bx + bw - 42 * k, H - 78 * s));
     } else {
     panel(d, la, lb);
     if (play_3col) panel(d, ca, cb);
@@ -1267,32 +1497,6 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                 y += paragraph(d, 20 * s, x0, y, x1 - x0, kWhite, m.browse_dir()) + 16 * s;
             }
             if (r && !r->help.empty()) paragraph(d, 21 * s, x0, y, x1 - x0, kGrey, r->help);
-        } else if (m.tab() == frontend::Tab::Mods && r && r->id.compare(0, 3, "mod") == 0) {
-            const frontend::ModEntry &mod = m.mods()[std::stoi(r->id.substr(3))];
-            text(d, fit(d, 32 * s, x1 - x0, upper(mod.name).c_str()), x0, y, kOrange, upper(mod.name).c_str());
-            y += 44 * s;
-            auto kv = [&](const char *k2, const std::string &v, ImU32 col) {
-                text(d, 21 * s, x0, y, kGrey, k2);
-                text(d, 21 * s, x0 + 130 * s, y, col, upper(v.empty() ? "-" : v).c_str());
-                y += 30 * s;
-            };
-            kv("VERSION", mod.version, kWhite);
-            kv("AUTHOR", mod.author, kWhite);
-            kv("CHANGES", mod.kind, kWhite);
-            kv("STATE", mod.builtin ? "always on (built in)" : mod.enabled ? "enabled (loads with the mod loader)" : "disabled",
-               mod.enabled ? kGreen : kGrey);
-            if (!mod.builtin) {
-                paragraph(d, 19 * s, x0, y, x1 - x0, kGrey,
-                          "Installed mod. Press Accept or Left/Right to enable or disable, or L2/R2 to change load order.");
-                y += 50 * s;
-            }
-            if (!mod.conflict.empty()) {
-                text(d, 21 * s, x0, y, kRed, "PROBLEM");
-                y += 28 * s;
-                y += paragraph(d, 21 * s, x0, y, x1 - x0, kRed, mod.conflict) + 8 * s;
-            }
-            y += 8 * s;
-            if (m.details_open() || true) paragraph(d, 21 * s, x0, y, x1 - x0, IM_COL32(210, 205, 196, 255), mod.description);
         } else if (is_rules) {
             // Right-side Live Rules Summary & Conflict Inspector
             game_frontend::Snapshot rsnap;
@@ -1382,13 +1586,16 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
 
     // bottom prompt bar
     {
-        const ImVec2 a(bx + 70 * k, H - 74 * s), b(bx + 1210 * k, H - 20 * s);
-        dl->AddRectFilled(a, b, IM_COL32(14, 12, 11, 240), 10 * s);
-        dl->AddRect(a, b, IM_COL32(110, 98, 86, 255), 10 * s, 0, 2.5f * s);
-        dl->AddRect(ImVec2(a.x + 4 * s, a.y + 4 * s), ImVec2(b.x - 4 * s, b.y - 4 * s), IM_COL32(60, 52, 44, 255), 8 * s, 0, 1.5f * s);
-        struct P { G g; const char *label; };
-        std::vector<P> ps = {{G::Navigate, "NAVIGATE"}, {G::Accept, "SELECT / TOGGLE"}, {G::Back, err || online_modal ? "BACK" : "BACK / CLOSE"}};
+        std::vector<Prompt> ps = {{G::Navigate, "NAVIGATE"}, {G::Accept, "SELECT / TOGGLE"}, {G::Back, err || online_modal ? "BACK" : "BACK / CLOSE"}};
         if (m.rebinding() >= 0) ps = {{G::Back, "CANCEL (ESC)"}};
+        else if (is_seats) ps = {{G::Accept, "JOIN"}, {G::Back, "LEAVE"}, {G::Start, "START"}};
+        else if (is_mods) {
+            const auto &mm = m.mod_manager();
+            if (mm.confirm().what != frontend::ModConfirm::What::None) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "CONFIRM"}, {G::Back, "KEEP"}};
+            else if (mm.details_open()) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "SELECT"}, {G::Back, "CLOSE"}, {G::Move, "LOAD ORDER"}};
+            else ps = {{G::Navigate, "NAVIGATE"}, {G::Accept, "TOGGLE / OPEN"}, {G::Back, "CLOSE"}, {G::Details, "DETAILS"},
+                       {G::Reset, "FILTER"}, {G::Move, "LOAD ORDER"}};
+        }
         else if (m.editing_text()) ps = {{G::Accept, "CONFIRM"}, {G::Back, "CANCEL"}};
         else if (!err && !online_modal) {
             if (m.tab() == frontend::Tab::Play && !m.quick_rail_open()) {
@@ -1400,22 +1607,21 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
                 }
                 ps.push_back({G::Details, guest_ro ? "VIEW RULES" : "CUSTOMIZE RULES"});
             }
-            if (m.tab() == frontend::Tab::Mods) {
-                ps.push_back({G::Details, "MOD DETAILS"});
-                ps.push_back({G::Move, "LOAD ORDER"});
-            }
-            if (m.tab() != frontend::Tab::Play) ps.push_back({G::Reset, "RESET DEFAULTS"});
+            if (m.tab() != frontend::Tab::Play && m.tab() != frontend::Tab::Mods) ps.push_back({G::Reset, "RESET DEFAULTS"});
         }
-        const float gh = 32 * s, px = 24 * s;
-        float total = 0;
-        for (const P &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 30 * s;
-        float x = (a.x + b.x - total) * 0.5f;
-        const float y = (a.y + b.y - gh) * 0.5f;
-        for (const P &p : ps) {
-            x += glyph(d, c.glyphs, p.g, x, y, gh) + 8 * s;
-            text(d, px, x, y + (gh - px) * 0.5f + 1 * s, kWhite, p.label);
-            x += text_size(d, px, p.label).x + 30 * s;
-        }
+        draw_hub_footer(d, c, m, bx, bw, k, ps);
+    }
+}
+
+}  // namespace
+
+void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
+    draw_menu_body(dl, m, c, hits);
+    const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
+    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale};
+    if (m.lost_seat() >= 0) {
+        hits.clear();
+        draw_lost_seat(d, c, m, c.w, c.h);
     }
 }
 

@@ -8,6 +8,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "ui_art.h"
 
 namespace ui_preview {
@@ -20,4 +21,9 @@ struct Pic {
 void init(const std::string &game_root, ui_art::AddTexture add);
 Pic track(const std::string &name);        // by display name ("Anoka"); the default art when the track has none
 Pic car(uint32_t vehicle_number);
+// A PNG on disk (mod preview.png), decoded and uploaded once per path; empty Pic when the file is missing, not
+// an 8-bit/16-bit non-interlaced PNG, larger than 2048x2048, or no texture uploader was given to init().
+Pic file(const std::string &png_path);
+// PNG -> RGBA8 (R,G,B,A bytes per uint32). Exposed for tests/tools; false on anything unsupported.
+bool decode_png(const std::vector<uint8_t> &png, int &w, int &h, std::vector<uint32_t> &rgba);
 }

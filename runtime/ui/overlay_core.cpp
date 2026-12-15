@@ -26,6 +26,7 @@
 #include "../render/native_renderer.h"
 #include "frontend.h"
 #include "frontend_draw.h"
+#include "../mods/mod_library.h"
 #include "menu_input.h"
 #include "ui_art.h"
 #include "ui_preview.h"
@@ -65,7 +66,7 @@ std::unique_ptr<game_frontend::Command> g_resumed_invite;
 std::shared_ptr<game_frontend::Network> g_net;
 ImFont *g_font_main;
 menu_input::PadEdges g_pads[4];
-frontend::Repeater g_rep_x, g_rep_y;
+frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
 frontend::Glyphs g_glyphs = frontend::Glyphs::PlayStation;
 bool g_release_wait;  // the game stays neutral until the closing buttons are released
 std::vector<frontend_draw::Hit> g_hits;
@@ -294,8 +295,10 @@ void refresh_host() {
     for (int p = 0; p < 4; p++) {
         bool xbox = false;
         hi.device[p] = overlay_platform_device(p, &xbox);
+        hi.xbox[p] = xbox;
     }
     hi.mods_root = overlay_platform_mods_root();
+    hi.file_picker = overlay_platform_can_pick_file();
     hi.log_path = log_file_path();
     hi.crash_dir = crash_handler_dir();
     if (native::look_available())
@@ -308,16 +311,24 @@ void refresh_host() {
     g_menu->set_host(hi);
 }
 
+// A local (not online) match is running: the split-screen controller watch applies.
+bool local_gameplay() {
+    return !netplay::session().active() && g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
+}
+
 // Controller + keyboard + mouse -> one frame of menu input.
 frontend::Input gather_input(bool &toggled) {
     frontend::Input in;
     const uint64_t now = platform_time_us() / 1000;
-    int dx = 0, dy = 0;
+    int dx = 0, dy = 0, page = 0;
     toggled = false;
     for (int p = 0; p < 4; p++) {
         HostPadState s;
         overlay_platform_pad(p, &s);
         menu_input::PadFrame f = g_pads[p].update(s);
+        // per-pad edges for "Press A to join" and the mid-match controller watch (the menu may be closed)
+        in.port_connected[p] = s.connected;
+        in.port_pressed[p] = f.pressed;
         if (f.toggle) { toggled = true; continue; }
         const bool in_gameplay = netplay::session().event_active() ||
             (g_config.unified_frontend && g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
@@ -333,6 +344,7 @@ frontend::Input gather_input(bool &toggled) {
             overlay_platform_device(p, &xbox);
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
+        if ((pr & PAD_CROSS) && in.source < 0) in.source = p;
         in.accept |= (pr & PAD_CROSS) != 0;
         in.back |= (pr & PAD_CIRCLE) != 0;
         in.details |= (pr & PAD_SQUARE) != 0;
@@ -344,9 +356,11 @@ frontend::Input gather_input(bool &toggled) {
         if ((pr & PAD_START) && !(f.held & PAD_SELECT)) in.close = true;
         if (!dx) dx = f.dx;
         if (!dy) dy = f.dy;
+        if (!page && s.connected) page = (s.ry > 192) - (s.ry < 64);  // right stick: page jump
     }
     in.dx = g_rep_x.step(dx, now);
     in.dy = g_rep_y.step(dy, now);
+    in.page = g_rep_page.step(page, now);
     const bool rebinding = g_menu && g_menu->rebinding() >= 0, typing = g_menu && g_menu->editing_text();
     for (const KeyEvent &k : g_keys) {
         if (!k.down) continue;
@@ -357,8 +371,8 @@ frontend::Input gather_input(bool &toggled) {
         case 0x28: in.dy = 1; break;
         case 0x25: in.dx = -1; break;
         case 0x27: in.dx = 1; break;
-        case 0x0D: in.accept = true; break;  // Enter
-        case 0x1B: in.back = true; break;    // Esc
+        case 0x0D: in.accept = in.kb_accept = true; if (in.source < 0) in.source = frontend::kKeyboardDevice; break;  // Enter
+        case 0x1B: in.back = in.kb_back = true; break;    // Esc
         case 0x08: if (typing) in.erase = true; else in.back = true; break;
         case 0x20: if (!typing) in.details = true; break;  // Space
         case 0x09: if (g_shift) in.prev_tab = true; else in.next_tab = true; break;
@@ -425,6 +439,13 @@ frontend::Input gather_input(bool &toggled) {
             } else if (h.kind == frontend_draw::HitMultiCard && g_menu) {
                 if (g_mouse_moved || g_click) g_menu->set_multi_selected(h.index);
                 if (g_click) in.accept = true;
+            } else if (h.kind == frontend_draw::HitModCard && g_menu) {
+                if (g_mouse_moved || g_click) g_menu->mod_manager().set_focus(h.index);
+                if (g_click) in.accept = true;
+            } else if (h.kind == frontend_draw::HitModSection && g_click && g_menu) {
+                g_menu->mod_manager().set_section((frontend::ModSection)h.index);
+            } else if (h.kind == frontend_draw::HitModFilter && g_click && g_menu) {
+                g_menu->mod_manager().set_filter((frontend::ModFilter)h.index);
             } else if (h.kind == frontend_draw::HitHomeNav && g_click && g_menu) {
                 g_menu->select_home_nav(h.index);
                 play(frontend::Sound::Tab);
@@ -455,7 +476,14 @@ void apply(const frontend::Effects &fx) {
     }
     if (fx.verbose_logging) log_set_verbose(g_config.verbose_logging);
     if (fx.audio || fx.keys || fx.input_layout) overlay_platform_apply();
-    if (fx.swap_ports) overlay_platform_swap_ports();
+    for (const auto &[a, b] : fx.port_swaps) overlay_platform_swap_ports(a, b);
+    if (!fx.port_swaps.empty()) refresh_host();
+    if (fx.remount_mods) {
+        const char *overlay = getenv("EOD_MOD_DIR");
+        eod::mods::apply_local_mounts(eod::mods::global_library(), overlay ? overlay : "");
+    }
+    if (fx.pick_mod_file && !overlay_platform_pick_file()) g_menu->set_status("No file picker here: use the import folder");
+    if (fx.open) open_menu(true);
     if (fx.open_editor) {
         open_menu(false);
         g_editor_return_to_menu = true;
@@ -600,6 +628,8 @@ bool overlay_captures_input() { return g_open || g_release_wait || eod::editor::
 bool overlay_paused() {
     if (netplay::session().active()) return false;
     if (eod::editor::captures_input()) return true;
+    // a split-screen player lost their controller: hold the local match until they are back (or dismissed)
+    if (g_open && g_menu && g_menu->lost_seat() >= 0) return true;
     return g_open && g_config.pause_in_menu && !(g_menu && g_menu->error_active());
 }
 void overlay_toggle() { open_menu(!g_open); }
@@ -843,6 +873,13 @@ void overlay_frame() {
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
     menu_script(in);
+    g_menu->set_time_ms(platform_time_us() / 1000);
+    {
+        std::string picked;
+        if (overlay_platform_picked_file(picked) && !picked.empty()) g_menu->import_mod_file(picked);
+    }
+    // split-screen: a seated controller unplugged mid-match opens the notice; reconnect/takeover closes it
+    apply(g_menu->watch_match(in, local_gameplay()));
     if (toggled && !g_menu->error_active() && !g_menu->online_modal_title()) {
         open_menu(!g_open);
         play(g_open ? frontend::Sound::Select : frontend::Sound::Back);
@@ -1333,7 +1370,11 @@ __attribute__((weak)) std::string overlay_platform_device(int, bool *xbox) {
     return "";
 }
 __attribute__((weak)) void overlay_platform_apply() {}
-__attribute__((weak)) void overlay_platform_swap_ports() {}
+__attribute__((weak)) bool overlay_platform_keys_held() { return false; }
+__attribute__((weak)) void overlay_platform_swap_ports(int, int) {}
+__attribute__((weak)) bool overlay_platform_can_pick_file() { return false; }
+__attribute__((weak)) bool overlay_platform_pick_file() { return false; }
+__attribute__((weak)) bool overlay_platform_picked_file(std::string &) { return false; }
 __attribute__((weak)) bool overlay_platform_display(int *, int *) { return false; }
 __attribute__((weak)) std::string overlay_platform_mods_root() { return g_game_root + "/mods"; }
 #endif

@@ -616,10 +616,10 @@ std::string win32_sdl_device(int port, bool *xbox) {
     std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
     return sdl_input::port_description(port, xbox);
 }
-void win32_sdl_swap_ports() {
+void win32_sdl_swap_ports(int a, int b) {
     if (!sdl_pads_active()) return;
     std::lock_guard<std::mutex> lock(g_sdl_pad_mutex);
-    sdl_input::swap_ports();
+    sdl_input::swap_ports(a, b);
 }
 #endif
 

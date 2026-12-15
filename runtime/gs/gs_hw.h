@@ -91,6 +91,8 @@ inline void modern_alpha(int32_t, uint32_t) {}
 inline void modern_texture(int32_t, const Env &) {}
 inline void modern_draw(modern::Frame *f) { delete f; }
 #endif
+// True when these GS pages' current contents live only in CPU VRAM (always, without a GPU backend).
+bool native_texture_on_cpu(uint32_t first_page, uint32_t count);
 #ifdef EOD_PLUME
 // The native renderer (render/native_renderer.h), Vulkan backend only: the frame buffer (and
 // depth buffer) surfaces of e, with the backend's work so far ended, for plume commands recorded
@@ -115,7 +117,6 @@ void native_mark_bootstrap_depth_clear(const Env &e);
 void native_end();
 bool native_display_copy(const Env &e);
 void native_display_copy_fallback();
-bool native_texture_on_cpu(uint32_t first_page, uint32_t count);
 bool native_texture_region_on_cpu(const Env &e);
 const hosttex::Store *native_host_textures();
 #endif

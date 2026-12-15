@@ -13,7 +13,8 @@ struct ImFont;
 
 namespace frontend_draw {
 
-enum HitKind { HitRow, HitTab, HitLeft, HitRight, HitSlider, HitBrowserTile, HitBrowserCat, HitSubTab, HitHomeCard, HitMultiCard, HitHomeNav };
+enum HitKind { HitRow, HitTab, HitLeft, HitRight, HitSlider, HitBrowserTile, HitBrowserCat, HitSubTab, HitHomeCard, HitMultiCard, HitHomeNav,
+               HitModCard, HitModSection, HitModFilter };
 struct Hit {
     float x0, y0, x1, y1;
     HitKind kind;
@@ -35,6 +36,9 @@ struct Ctx {
     std::string busy;  // e.g. "INSTALLING YOUR DISC..." (drawn over the panels)
 };
 
+// Draws one frame of the menu into dl. Needs only an ImGui context with a built font atlas: with no GPU and no
+// game archives (ui_art::load / ui_preview::init never called) every sprite, track/car picture and mod preview
+// falls back to procedural art, so tools can rasterize frames headless (feed dl's vertices to any rasterizer).
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits);
 void draw_fps(ImDrawList *dl, const Ctx &c, const char *text);
 // Small top-left status pill (e.g. "Preparing game files... 42%"); progress < 0 hides the bar.

@@ -7,6 +7,9 @@
 // SLUS_209.10 and DATA/).  Defaults to the executable's directory, then the
 // current directory.
 #include "vfs/custom_map.h"
+#include "mods/mod_library.h"
+#include "mods/mod_worker.h"
+#include "ui/overlay.h"  // overlay_platform_mods_root
 #include "app/online_profile.h"
 #include "core/r7_audit.h"
 #include "core/frame_pacing.h"
@@ -263,6 +266,30 @@ void apply_active_profile_if_unset(bool headless) {
     setenv("EOD_MOD_DIR", target.c_str(), 1);
 #endif
     fprintf(stderr, "[profile] Active standalone mod profile: %s\n", target.c_str());
+}
+
+// Installed mods (runtime/mods): open the library under the mods root (converts old mods/<name>/ folders once),
+// resume unfinished mod jobs, and mount the enabled mods at ActiveProfile below the EOD_MOD_DIR overlay (which
+// keeps top priority, as fileio already gives it). Headless runs and EOD_NATIVE_ONLY=1 never touch the mods
+// folder (ctests and soaks must not convert or move a user's folders). A broken library only logs.
+void open_local_mods(bool headless) {
+    if (headless || (getenv("EOD_HEADLESS") && getenv("EOD_HEADLESS")[0] == '1')) return;
+    if (const char *native = getenv("EOD_NATIVE_ONLY"); native && native[0] == '1') return;
+    const char *overlay = getenv("EOD_MOD_DIR");
+    const std::string profile_overlay = overlay ? overlay : "";
+    const std::string mods_root = overlay_platform_mods_root();
+    std::string err;
+    if (!eod::mods::open_global_library(host_path(mods_root), err)) {
+        LOG(LOG_CORE, "mods: library unavailable (%s): %s", mods_root.c_str(), err.c_str());
+        return;
+    }
+    if (!err.empty()) LOG(LOG_CORE, "mods: some old mod folders were not converted:\n%s", err.c_str());
+    (void)eod::mods::global_worker();  // resumes jobs left in queue.json
+    eod::mods::apply_local_mounts(eod::mods::global_library(), profile_overlay);
+    // Relaunched straight into an online session: the host decides mods.
+    if (online_profile::selected_for_session()) eod::mods::set_online_session_active(true);
+    LOG(LOG_CORE, "mods: %zu installed, %zu mounted locally", eod::mods::global_library().list().size(),
+        eod::mods::global_library().local_mount_stack().size());
 }
 
 }  // namespace
@@ -708,6 +735,7 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    open_local_mods(cfg.headless);
     uint32_t entry = 0;
     {
         EOD_ZONE_SCOPED_N("eod.boot_init");
