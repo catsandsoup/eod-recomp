@@ -107,10 +107,12 @@ jobs:
             args="$args -DCMAKE_TOOLCHAIN_FILE=${{ matrix.toolchain }}"
           fi
           cmake -S . -B build -G Ninja $args
-          rm -f SLUS_209.10
 
       - name: Build
-        run: cmake --build build --parallel
+        # SLUS_209.10 stays until the build is done: the build re-checks gen/ against it and regenerates if it is gone.
+        run: |
+          cmake --build build --parallel
+          rm -f SLUS_209.10
 
       - name: Package
         run: |
@@ -173,8 +175,8 @@ jobs:
       - name: Configure & Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_PLUME=ON -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
-          rm -f SLUS_209.10
           cmake --build build --parallel
+          rm -f SLUS_209.10
 
       - name: Package .app and .dmg
         run: |
