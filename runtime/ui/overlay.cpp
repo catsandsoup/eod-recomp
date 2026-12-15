@@ -11,9 +11,12 @@
 #include "overlay.h"
 
 #include <windows.h>
+#include <commdlg.h>
 
 #include <algorithm>
+#include <mutex>
 #include <string>
+#include <thread>
 
 #include "../core/config.h"
 #include "../platform/keyboard_input.h"
@@ -79,7 +82,7 @@ bool overlay_platform_keys_held() {
 
 #ifdef EOD_WIN_SDL_PADS
 std::string win32_sdl_device(int port, bool *xbox);  // platform_win32.cpp; "\x01" = SDL not running
-void win32_sdl_swap_ports();
+void win32_sdl_swap_ports(int a, int b);
 #endif
 std::string overlay_platform_device(int port, bool *xbox) {
 #ifdef EOD_WIN_SDL_PADS
@@ -103,10 +106,54 @@ std::string overlay_platform_device(int port, bool *xbox) {
 }
 
 void overlay_platform_apply() { build_key_map(); }
-void overlay_platform_swap_ports() {
+void overlay_platform_swap_ports(int a, int b) {
 #ifdef EOD_WIN_SDL_PADS
-    win32_sdl_swap_ports();
+    win32_sdl_swap_ports(a, b);
+#else
+    (void)a; (void)b;
 #endif
+}
+// Native open-file dialog on its own thread (GetOpenFileNameW is modal); the answer is polled each frame.
+namespace {
+std::mutex g_pick_mutex;
+bool g_pick_ready = false, g_picking = false;
+std::string g_pick_path;
+}  // namespace
+bool overlay_platform_can_pick_file() { return true; }
+bool overlay_platform_pick_file() {
+    {
+        std::lock_guard<std::mutex> lk(g_pick_mutex);
+        if (g_picking) return true;
+        g_picking = true;
+    }
+    HWND owner = (HWND)platform_native_window();
+    std::thread([owner] {
+        wchar_t file[1024] = L"";
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof ofn;
+        ofn.hwndOwner = owner;
+        ofn.lpstrFilter = L"Mod files (*.eodmod;*.eodshare)\0*.eodmod;*.eodshare\0All files\0*.*\0";
+        ofn.lpstrFile = file;
+        ofn.nMaxFile = 1024;
+        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        std::string out;
+        if (GetOpenFileNameW(&ofn)) {
+            const int n = WideCharToMultiByte(CP_UTF8, 0, file, -1, nullptr, 0, nullptr, nullptr);
+            if (n > 1) { out.resize((size_t)n - 1); WideCharToMultiByte(CP_UTF8, 0, file, -1, out.data(), n, nullptr, nullptr); }
+        }
+        std::lock_guard<std::mutex> lk(g_pick_mutex);
+        g_pick_path = out;
+        g_pick_ready = true;
+        g_picking = false;
+    }).detach();
+    return true;
+}
+bool overlay_platform_picked_file(std::string &path) {
+    std::lock_guard<std::mutex> lk(g_pick_mutex);
+    if (!g_pick_ready) return false;
+    g_pick_ready = false;
+    path = g_pick_path;
+    return true;
 }
 
 bool overlay_platform_display(int *w, int *h) {

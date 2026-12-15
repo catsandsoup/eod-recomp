@@ -115,7 +115,13 @@ bool overlay_platform_keys_held();
 std::string overlay_platform_device(int port, bool *xbox);
 // Settings changed: audio gain, key map, controller/keyboard layout, stick shaping.
 void overlay_platform_apply();
-void overlay_platform_swap_ports();
+// Exchange the controllers (and their remembered identities) on player ports a and b.
+void overlay_platform_swap_ports(int a, int b);
+// Native "open file" dialog for mod files (.eodmod / .eodshare). pick_file starts it (non-blocking; false when the
+// platform has none); picked_file returns true once with the chosen path ("" = cancelled).
+bool overlay_platform_can_pick_file();
+bool overlay_platform_pick_file();
+bool overlay_platform_picked_file(std::string &path);
 // Window client size in pixels (false: no window; the overlay then uses the screenshot size
 // EOD_SCREENSHOT_WIDTH/HEIGHT, else 1280x720).
 bool overlay_platform_display(int *w, int *h);

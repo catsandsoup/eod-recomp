@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <shared_mutex>
 #include <string>
+#include <vector>
 
 namespace eod::vfs {
 
@@ -35,6 +36,11 @@ class LayeredVfs {
                std::shared_ptr<const CustomMap> map = {});
     std::shared_ptr<const CustomMap> current_map() const;
 
+    // Live hot-mount (or atomically replace) an ordered stack of host directories at one layer; roots[0] is the
+    // highest priority and is searched first. Returns false (and leaves the layer unchanged) if roots is empty
+    // or any root is not an existing directory. mount() == mount_stack() with one root plus the CustomMap.
+    bool mount_stack(Layer layer, const std::vector<std::string> &roots, const std::string &tag = "");
+
     // Cleanly unmount a layer (e.g. ServerSession on disconnect, EphemeralPie on PIE stop).
     void unmount(Layer layer);
 
@@ -42,7 +48,7 @@ class LayeredVfs {
     void clear();
 
     bool is_mounted(Layer layer) const;
-    std::string layer_root(Layer layer) const;
+    std::string layer_root(Layer layer) const;  // highest-priority root of the layer
     std::string layer_tag(Layer layer) const;
 
     // Case-insensitive resolution from EphemeralPie (3) down to RetailBase (0).
@@ -53,10 +59,13 @@ class LayeredVfs {
     bool resolve_overlay_only(const std::string &rel_path, std::string &out_host_path) const;
 
   private:
+    bool mount_roots(Layer layer, const std::vector<std::string> &roots, const std::string &tag,
+                     std::shared_ptr<const CustomMap> map);
+
     struct MountSlot {
         bool mounted = false;
-        std::string root;
-        std::string canonical_root;
+        std::vector<std::string> roots;            // highest priority first
+        std::vector<std::string> canonical_roots;  // parallel to roots
         std::string tag;
         std::shared_ptr<const CustomMap> map;
     };

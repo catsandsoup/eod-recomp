@@ -103,27 +103,41 @@ bool find_case_insensitive_file(const fs::path &root, const fs::path &canonical_
 
 bool LayeredVfs::mount(Layer layer, const std::string &root_dir, const std::string &tag,
                        std::shared_ptr<const CustomMap> map) {
+    return mount_roots(layer, {root_dir}, tag, std::move(map));
+}
+
+bool LayeredVfs::mount_stack(Layer layer, const std::vector<std::string> &roots, const std::string &tag) {
+    return mount_roots(layer, roots, tag, {});
+}
+
+bool LayeredVfs::mount_roots(Layer layer, const std::vector<std::string> &roots, const std::string &tag,
+                             std::shared_ptr<const CustomMap> map) {
     const size_t idx = layer_index(layer);
-    if (idx >= kLayerCount || root_dir.empty()) return false;
+    if (idx >= kLayerCount || roots.empty()) return false;
 
-    std::error_code ec;
-    fs::path root_path(root_dir);
-    if (!fs::is_directory(root_path, ec) || ec) return false;
+    MountSlot slot;
+    for (const std::string &root_dir : roots) {
+        if (root_dir.empty()) return false;
+        std::error_code ec;
+        fs::path root_path(root_dir);
+        if (!fs::is_directory(root_path, ec) || ec) return false;
 
-    fs::path canonical = fs::weakly_canonical(root_path, ec);
-    if (ec) return false;
+        fs::path canonical = fs::weakly_canonical(root_path, ec);
+        if (ec) return false;
 
-    std::string clean_root = root_path.lexically_normal().string();
-    while (clean_root.size() > 1 && (clean_root.back() == '/' || clean_root.back() == '\\')) {
-        clean_root.pop_back();
+        std::string clean_root = root_path.lexically_normal().string();
+        while (clean_root.size() > 1 && (clean_root.back() == '/' || clean_root.back() == '\\')) {
+            clean_root.pop_back();
+        }
+        slot.roots.push_back(std::move(clean_root));
+        slot.canonical_roots.push_back(canonical.string());
     }
+    slot.mounted = true;
+    slot.tag = tag;
+    slot.map = std::move(map);
 
     std::unique_lock<std::shared_mutex> lock(mutex_);
-    layers_[idx].mounted = true;
-    layers_[idx].root = std::move(clean_root);
-    layers_[idx].canonical_root = canonical.string();
-    layers_[idx].tag = tag;
-    layers_[idx].map = std::move(map);
+    layers_[idx] = std::move(slot);
     return true;
 }
 
@@ -160,7 +174,7 @@ std::string LayeredVfs::layer_root(Layer layer) const {
     if (idx >= kLayerCount) return {};
 
     std::shared_lock<std::shared_mutex> lock(mutex_);
-    return layers_[idx].mounted ? layers_[idx].root : std::string{};
+    return layers_[idx].mounted ? layers_[idx].roots.front() : std::string{};
 }
 
 std::string LayeredVfs::layer_tag(Layer layer) const {
@@ -191,9 +205,11 @@ bool LayeredVfs::resolve_range(const std::string &rel_path, int top_layer, int b
     for (int i = top_layer; i >= bottom_layer; --i) {
         const MountSlot &slot = layers_[static_cast<size_t>(i)];
         if (!slot.mounted) continue;
-        if (find_case_insensitive_file(fs::path(slot.root), fs::path(slot.canonical_root),
-                                       parts, out_host_path)) {
-            return true;
+        for (size_t r = 0; r < slot.roots.size(); ++r) {
+            if (find_case_insensitive_file(fs::path(slot.roots[r]), fs::path(slot.canonical_roots[r]),
+                                           parts, out_host_path)) {
+                return true;
+            }
         }
     }
     return false;

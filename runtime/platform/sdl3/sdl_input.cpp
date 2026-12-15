@@ -222,14 +222,15 @@ void assign_waiting() {
     SDL_free(ids);
 }
 
-void swap_ports() {
-    std::swap(g_port_identity[0], g_port_identity[1]);
-    std::swap(g_port_pad[0], g_port_pad[1]);
-    std::swap(g_port_gamepad[0], g_port_gamepad[1]);
-    std::swap(g_rumble[0], g_rumble[1]);
+void swap_ports(int a, int b) {
+    if (a < 0 || b < 0 || a >= kPorts || b >= kPorts || a == b) return;
+    std::swap(g_port_identity[a], g_port_identity[b]);
+    std::swap(g_port_pad[a], g_port_pad[b]);
+    std::swap(g_port_gamepad[a], g_port_gamepad[b]);
+    std::swap(g_rumble[a], g_rumble[b]);
     for (int p = 0; p < kPorts; p++)
         if (g_port_gamepad[p]) SDL_SetGamepadPlayerIndex(g_port_gamepad[p], p);
-    fprintf(stderr, "[input] player ports swapped\n");
+    fprintf(stderr, "[input] player ports %d and %d swapped\n", a + 1, b + 1);
 }
 
 std::string port_description(int port, bool *xbox_glyphs) {

@@ -3,10 +3,13 @@
 #include "ui/frontend.h"
 #include "ui/menu_input.h"
 #include "app/game_frontend.h"
+#include "mods/mod_library.h"
+#include "mods/mod_worker.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
@@ -27,6 +30,19 @@ struct FakeNet : game_frontend::Network {
 };
 
 static Input none() { return Input(); }
+// One frame of per-pad input: mask = connected ports, port presses buttons (PadButton bits).
+static Input pad(int mask, int port = -1, uint16_t pressed = 0) {
+    Input in;
+    for (int p = 0; p < 4; ++p) in.port_connected[p] = (mask >> p) & 1;
+    if (port >= 0) { in.port_pressed[port] = pressed; in.source = port; }
+    return in;
+}
+// Split-screen seat screen: pad 0 opens it (Player 1), pads 1..n-1 press A, pad 0 presses Start.
+static void join_players(Menu &m, int n) {
+    m.open_seat_screen(0);
+    for (int p = 1; p < n; ++p) m.update(pad(0xF, p, PAD_CROSS));
+    m.update(pad(0xF, 0, PAD_START));
+}
 static int find(Menu &m, const std::string &id) {
     const auto &r = m.rows();
     for (size_t i = 0; i < r.size(); i++)
@@ -78,17 +94,36 @@ int main() {
     Config cfg;
     Menu m(cfg);
     m.open();
-    // tabs: L1/R1 cycle with wrap (Play | Mods | Graphics | Inputs | Settings)
-    CHECK(m.tab() == Tab::Play);
-    Input in = none(); in.next_tab = true;
+    // tabs: L1/R1 only ever step the top bar (HOME CAREER QUICK-RACE MULTIPLAYER MODS SETTINGS CHEATS), wrapping
+    CHECK(m.tab() == Tab::Play && m.nav_index() == 0);
+    Input in = none(); in.prev_tab = true;
     Effects fx = m.update(in);
-    CHECK(m.tab() == Tab::Mods && fx.sound == Sound::Tab);
-    in = none(); in.prev_tab = true;
-    m.update(in); m.update(in);
+    CHECK(m.tab() == Tab::Cheats && m.nav_index() == 6 && fx.sound == Sound::Tab);
+    m.update(in);
+    CHECK(m.tab() == Tab::Settings && m.nav_index() == 5);
+    // L2/R2 switch the SETTINGS pages, wrapping; L1/R1 never do
+    Input page = none(); page.section = -1;
+    m.update(page);
+    CHECK(m.tab() == Tab::Inputs);
+    page.section = 1;
+    m.update(page);
     CHECK(m.tab() == Tab::Settings);
+    m.update(page);
+    CHECK(m.tab() == Tab::Graphics);
+    m.update(in);
+    CHECK(m.tab() == Tab::Mods && m.nav_index() == 4);
+    m.update(page);                                       // L2/R2 on MODS: sections, never the tab
+    CHECK(m.tab() == Tab::Mods && m.mod_manager().section() == ModSection::Downloads);
     in = none(); in.next_tab = true;
     m.update(in);
-    CHECK(m.tab() == Tab::Play);
+    CHECK(m.tab() == Tab::Settings);
+    m.update(in);
+    CHECK(m.tab() == Tab::Cheats);
+    m.update(in);
+    CHECK(m.tab() == Tab::Play && m.nav_index() == 0);   // wraps to HOME
+    m.update(in);
+    CHECK(m.nav_index() == 1 && m.session_kind() == game_frontend::SessionKind::Career);
+    m.mod_manager().set_section(ModSection::Installed);
     m.set_tab(Tab::Graphics);
 
     // down/up move and wrap; headers are skipped
@@ -183,45 +218,153 @@ int main() {
     m.select(find(m, "curve2"));
     in = none(); in.dx = 1; m.update(in);
     CHECK(cfg.stick_curve[1] == 110);
-    m.select(find(m, "dev1"));
+    // INPUTS: all four players listed; Swap = A on one player, then A on another
+    for (const char *id : {"dev1", "dev2", "dev3", "dev4"}) CHECK(find(m, id) >= 0);
+    m.select(find(m, "dev2"));
     in = none(); in.accept = true; fx = m.update(in);
-    CHECK(fx.swap_ports);
+    CHECK(fx.port_swaps.empty() && m.inputs_swap_from() == 1);
+    m.select(find(m, "dev4"));
+    fx = m.update(in);
+    CHECK(fx.port_swaps.size() == 1 && fx.port_swaps[0] == std::make_pair(1, 3) && m.inputs_swap_from() < 0);
 
-    // mods: built-ins are locked; discovered mods toggle and reorder
+    // MODS: the mod manager over a real library (legacy folders convert on open)
     namespace fs = std::filesystem;
     const fs::path root = fs::temp_directory_path() / "eod_frontend_mods_test";
     fs::remove_all(root);
     fs::create_directories(root / "a_music");
-    fs::create_directories(root / "b_tex");
+    fs::create_directories(root / "b_car");
+    fs::create_directories(root / "c_track");
     std::ofstream(root / "a_music" / "mod.json") << "{\"name\": \"Loud Music\", \"version\": \"1.2\", \"kind\": \"music\"}";
-    std::ofstream(root / "b_tex" / "mod.json") << "{\"name\": \"HD Signs\"}";
-    HostInfo h; h.mods_root = root.string();
-    m.set_host(h);
-    m.set_tab(Tab::Mods);
-    m.open();
-    CHECK(m.mods().size() == builtin_mods().size() + 2);
-    const size_t a = builtin_mods().size();
-    CHECK(m.mods()[a].name == "Loud Music" && m.mods()[a].version == "1.2");
-    CHECK(!m.mods()[a + 1].conflict.empty());  // no "kind": red with a reason
-    m.select(0);
-    in = none(); in.accept = true; fx = m.update(in);
-    CHECK(m.mods()[0].enabled && fx.sound == Sound::Error);
-    m.select((int)a);
-    CHECK(m.mods()[a].enabled && m.mods()[a + 1].enabled);  // discovered mods start on
-    m.clear_dirty();
-    m.update(in);
-    CHECK(!m.mods()[a].enabled && m.dirty());
-    in = none(); in.move = 1; m.update(in);
-    CHECK(m.mods()[a + 1].name == "Loud Music" && m.selected() == (int)a + 1);
-    // the toggle and the order are remembered in the Config and survive a save/load
-    CHECK(cfg.mods.size() == 2 && cfg.mods[0].first == "b_tex" && cfg.mods[0].second &&
-          cfg.mods[1].first == "a_music" && !cfg.mods[1].second);
+    std::ofstream(root / "b_car" / "mod.json") << "{\"name\": \"Iron Beast\", \"kind\": \"car\", \"author\": \"Tester\"}";
+    std::ofstream(root / "c_track" / "mod.json") << "{\"name\": \"Dirt Bowl\", \"kind\": \"track\"}";
+    {
+        std::string err;
+        eod::mods::Library lib(root);
+        CHECK(lib.open(err) && lib.list().size() == 3);
+        eod::mods::Worker worker(lib);
+        HostInfo h; h.mods_root = root.string();
+        cfg.nickname = "Tester";
+        m.set_host(h);
+        m.mod_manager().bind(&lib, &worker);
+        m.set_tab(Tab::Mods);
+        m.open();
+        m.update(none());
+        ModManager &mm = m.mod_manager();
+        CHECK(mm.section() == ModSection::Installed && mm.filter() == ModFilter::All);
+        auto cards = mm.cards();
+        CHECK(cards.size() == 2 + 2 + 3);  // two setting rows, Phantom + NASCAR (locked), three installed mods
+        CHECK(cards[0].type == ModCard::Type::UseLocal && cards[0].on && cards[1].type == ModCard::Type::AllowGameplay);
+        CHECK(cards[2].type == ModCard::Type::Builtin && cards[2].locked);
+        // A toggles "Use mods in local games" live and asks for a remount
+        CHECK(mm.focus() == 0);
+        in = none(); in.accept = true; fx = m.update(in);
+        CHECK(fx.remount_mods && !lib.use_local() && !mm.cards()[0].on);
+        fx = m.update(in);
+        CHECK(lib.use_local());
+        // the mod list: down from the setting rows lands on the first entry; built-ins refuse to toggle
+        Input down = none(); down.dy = 1;
+        m.update(down); m.update(down);
+        CHECK(mm.focus() == 2);
+        fx = m.update(in);
+        CHECK(fx.sound == Sound::Error && !mm.toast().empty());
+        m.update(down); m.update(down);
+        CHECK(mm.focus() == 4 && mm.focused()->type == ModCard::Type::Mod);
+        const std::string first = mm.focused()->key;
+        CHECK(mm.focused()->on);
+        fx = m.update(in);  // A: turn the mod off
+        CHECK(fx.remount_mods && !mm.focused()->on && mm.focused()->key == first);
+        fx = m.update(in);
+        CHECK(mm.focused()->on);
+        // X > MOVE DOWN moves it later in the load order; focus follows it
+        {
+            Input xo = none(); xo.details = true; m.update(xo);
+            m.update(down); m.update(down);
+            CHECK(mm.details_actions()[mm.details_choice()] == "MOVE DOWN");
+            fx = m.update(in);
+            CHECK(fx.remount_mods && lib.list()[1].m.id == first && mm.focused()->key == first);
+            Input bo = none(); bo.back = true; m.update(bo);
+            CHECK(!mm.details_open());
+        }
+        // Y cycles the filter chips; focus is clamped onto a focusable card
+        Input y = none(); y.reset = true;
+        m.update(y);
+        CHECK(mm.filter() == ModFilter::Tracks);
+        for (const ModCard &c : mm.cards()) CHECK(c.type != ModCard::Type::Builtin && (c.type != ModCard::Type::Mod || c.kind == "Track"));
+        CHECK(mm.focused() != nullptr);
+        for (int i = 0; i < 6; ++i) m.update(y);
+        CHECK(mm.filter() == ModFilter::All);
+        // X opens details; B closes it and focus stays put
+        const int before = mm.focus();
+        Input x = none(); x.details = true;
+        m.update(x);
+        CHECK(mm.details_open() && mm.details_actions().back() == "CLOSE");
+        Input b = none(); b.back = true;
+        fx = m.update(b);
+        CHECK(!mm.details_open() && mm.focus() == before && !fx.close);
+        // Uninstall from details asks first: the dialog opens on Keep; B keeps; Keep keeps
+        m.update(x);
+        CHECK(mm.details_actions()[3] == "UNINSTALL");
+        for (int i = 0; i < 3; ++i) m.update(down);
+        m.update(in);
+        CHECK(mm.confirm().what == ModConfirm::What::Uninstall && mm.confirm().choice == 0);
+        m.update(b);
+        CHECK(mm.confirm().what == ModConfirm::What::None && mm.details_open() && lib.list().size() == 3);
+        m.update(in);
+        m.update(in);  // A on Keep
+        CHECK(mm.confirm().what == ModConfirm::What::None && lib.list().size() == 3);
+        m.update(in);
+        Input right = none(); right.dx = 1;
+        m.update(right);  // focus the action
+        CHECK(mm.confirm().choice == 1);
+        fx = m.update(in);
+        CHECK(fx.remount_mods && mm.confirm().what == ModConfirm::What::None);
+        for (int i = 0; i < 200 && !worker.idle(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        CHECK(lib.list().size() == 2);
+        // L2/R2 switch sections (wrapping); focus is remembered per section
+        mm.refresh_library();
+        const int installed_focus = mm.focus();
+        Input r1 = none(); r1.section = 1;
+        m.update(r1);
+        CHECK(mm.section() == ModSection::Downloads && m.tab() == Tab::Mods);
+        m.set_time_ms(10000);
+        m.update(none());
+        bool saw_done = false;
+        for (const ModCard &c : mm.cards()) saw_done |= c.type == ModCard::Type::Job && c.state == "Done";
+        CHECK(saw_done);
+        m.update(r1);
+        CHECK(mm.section() == ModSection::FileShare && mm.cards()[0].type == ModCard::Type::Import &&
+              mm.cards()[1].type == ModCard::Type::Export);
+        CHECK(fs::is_directory(root / "import"));  // the drop folder is created when the page opens
+        m.update(r1);
+        CHECK(mm.section() == ModSection::MadeByYou);
+        bool mine = false;
+        for (const ModCard &c : mm.cards()) mine |= c.type == ModCard::Type::Mod && c.title == "Iron Beast";
+        CHECK(mine);
+        m.update(r1);  // past the last section: wraps to the first, still on MODS
+        CHECK(m.tab() == Tab::Mods && mm.section() == ModSection::Installed);
+        m.update(r1);
+        Input l1 = none(); l1.section = -1;
+        while (mm.section() != ModSection::Installed) m.update(l1);
+        CHECK(mm.focus() == installed_focus);
+        // the enabled car mod joins the car list
+        bool beast = false;
+        for (const auto &e : mm.enabled_mods()) beast |= e.first == "Iron Beast" && e.second == eod::mods::Kind::Car;
+        CHECK(beast);
+        // a closed library: the tab still works and says so
+        eod::mods::Library closed(root / "never_opened");
+        mm.bind(&closed, &worker);
+        mm.open(0);
+        bool says = false;
+        for (const ModCard &c : mm.cards()) says |= c.title == "Mods unavailable in this mode" && !c.focusable;
+        CHECK(says && !mm.cards()[0].focusable && mm.focused() != nullptr);
+        m.mod_manager().bind(nullptr, nullptr);
+        worker.shutdown();
+    }
     {
         const std::string ini = (root / "eod.ini").string();
         CHECK(config_save(ini, cfg));
         Config loaded;
-        CHECK(loaded.mods.empty() && config_load(ini, loaded));
-        CHECK(loaded.mods == cfg.mods);
+        CHECK(config_load(ini, loaded));
         CHECK(loaded.voice_volume == 200 && !loaded.lower_game_during_voice);
         CHECK(loaded.menu_music_volume == 5 && loaded.music_volume == 100 &&
               loaded.engine_volume == 95 && loaded.sfx_volume == 40 && loaded.announcer_volume == 0);
@@ -231,26 +374,87 @@ int main() {
         CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.menu_music_volume == 0 &&
               old.music_volume == 35 && old.engine_volume == 100 && old.sfx_volume == 100 &&
               old.announcer_volume == 100 && old.volume == 70);
-        Menu again(loaded);
-        again.set_host(h);
-        again.open();
-        CHECK(again.mods()[a].name == "HD Signs" && again.mods()[a].enabled);
-        CHECK(again.mods()[a + 1].name == "Loud Music" && !again.mods()[a + 1].enabled);
-        // a missing file and a partial one load as all on
-        Config none_cfg;
-        CHECK(!config_load((root / "absent.ini").string(), none_cfg) && none_cfg.mods.empty());
-        Menu fresh(none_cfg); fresh.set_host(h); fresh.open();
-        CHECK(fresh.mods()[a].enabled && fresh.mods()[a + 1].enabled);
-        std::ofstream(root / "partial.ini") << "[Mods]\nb_tex=0\n[Audio]\nVolume=30\n";
-        Config partial;
-        CHECK(config_load((root / "partial.ini").string(), partial) && partial.volume == 30);
-        Menu part(partial); part.set_host(h); part.open();
-        CHECK(part.mods()[a].name == "HD Signs" && !part.mods()[a].enabled && part.mods()[a + 1].enabled);  // listed first, off; unlisted on
-        // reset on the MODS tab turns everything back on
-        part.set_tab(Tab::Mods);
-        Input r = none(); r.reset = true; part.update(r);
-        CHECK(part.mods()[a].enabled && part.mods()[a + 1].enabled && part.dirty());
-        for (const auto &e : partial.mods) CHECK(e.second);
+    }
+
+    // Split-screen seats: "Press A to join" state machine with fake pads
+    {
+        SeatJoin sj;
+        std::string toast;
+        sj.open(2);  // the pad on port 3 opened the screen: it is Player 1
+        CHECK(sj.joined() == 1 && sj.seats()[0].device == 2 && !sj.can_start());
+        SeatFrame f;
+        for (bool &c : f.connected) c = true;
+        auto press = [&](int port, uint16_t b) { SeatFrame g = f; g.pressed[port] = b; return sj.update(g, toast); };
+        CHECK(press(2, PAD_START) == SeatJoin::Result::Refused && !toast.empty());  // one player cannot start
+        CHECK(press(0, PAD_CROSS) == SeatJoin::Result::Joined && sj.seats()[1].device == 0);
+        CHECK(press(0, PAD_CROSS) == SeatJoin::Result::None);  // already seated: no second seat
+        SeatFrame kb = f; kb.kb_accept = true;
+        CHECK(sj.update(kb, toast) == SeatJoin::Result::Refused);  // the keyboard is Player 1 or 2 only
+        CHECK(press(3, PAD_CROSS) == SeatJoin::Result::Joined && sj.seats()[2].device == 3);
+        CHECK(press(0, PAD_CIRCLE) == SeatJoin::Result::Left && sj.seats()[1].joined == false);  // B leaves
+        kb = f; kb.kb_accept = true;
+        CHECK(sj.update(kb, toast) == SeatJoin::Result::Joined && sj.seats()[1].device == kKeyboardDevice);  // fills the gap
+        CHECK(press(1, PAD_CROSS) == SeatJoin::Result::Joined && sj.seats()[3].device == 1);
+        CHECK(press(0, PAD_CROSS) == SeatJoin::Result::Refused);  // four seats taken
+        // unplugging a seated pad frees its seat with a notice
+        SeatFrame un = f; un.connected[3] = false;
+        CHECK(sj.update(un, toast) == SeatJoin::Result::Dropped && toast == "Player 3 controller disconnected" && sj.joined() == 3);
+        CHECK(sj.devices_in_order() == (std::vector<int>{2, kKeyboardDevice, 1}));
+        CHECK(press(2, PAD_START) == SeatJoin::Result::Start);
+        // seat i drives port i: port 2 -> 0 (swap 0,2), then port 1 (now at 1? no: device 1 stays) -> 2
+        const auto swaps = port_swaps_for(sj.devices_in_order());
+        int at[4] = {0, 1, 2, 3};
+        for (auto [a, c] : swaps) std::swap(at[a], at[c]);
+        CHECK(at[0] == 2 && at[2] == 1);
+        CHECK(port_swaps_for({0, 1}).empty());
+        // B from an unseated pad leaves the screen
+        sj.open(0);
+        CHECK(press(1, PAD_CIRCLE) == SeatJoin::Result::Exit);
+        CHECK(friendly_device_name("DualSense Wireless Controller", false) == "DualSense" &&
+              friendly_device_name("Controller (XBOX 360 For Windows)", true) == "Xbox controller" &&
+              friendly_device_name("Keyboard", false) == "Keyboard" && friendly_device_name("", false).empty());
+
+        // the Menu: picking Split-Screen opens the seat screen; Start commits; the launch binds the pads
+        Config scfg;
+        Menu sm(scfg);
+        auto snet = std::make_shared<FakeNet>();
+        sm.set_network(snet);
+        sm.set_tab(Tab::Play);
+        sm.set_session_kind(game_frontend::SessionKind::Solo);
+        sm.select(find(sm, "play_session"));
+        Input r = pad(0xF, 1, PAD_RIGHT); r.dx = 1;  // pad 2 pressed right on SESSION: Solo -> Split-Screen
+        sm.update(r);
+        CHECK(sm.seat_screen_open() && sm.seat_join().seats()[0].device == 1);
+        sm.update(pad(0xF, 3, PAD_CROSS));
+        sm.update(pad(0xF, 1, PAD_START));
+        CHECK(!sm.seat_screen_open() && sm.split_players() == 2 && sm.seat_devices() == (std::vector<int>{1, 3}));
+        CHECK(sm.rows()[find(sm, "seat_setup")].value == "2 JOINED");
+        CHECK(sm.rows()[sm.selected()].id == "launch_split");
+        Input a = pad(0xF); a.accept = true;
+        Effects launch = sm.update(a);
+        CHECK(snet->got.back().transition.humans == 2 && launch.close);
+        int at2[4] = {0, 1, 2, 3};
+        for (auto [x1, x2] : launch.port_swaps) std::swap(at2[x1], at2[x2]);
+        CHECK(at2[0] == 1 && at2[1] == 3 && sm.split_seats()[0].pad_port == 0 && sm.split_seats()[1].pad_port == 1);
+        // mid-match: player 2's pad unplugs -> the menu opens with a notice; A on a spare pad takes over
+        Effects w = sm.watch_match(pad(0xF), true);
+        CHECK(!w.open && sm.lost_seat() < 0);
+        w = sm.watch_match(pad(0xD), true);
+        CHECK(w.open && sm.lost_seat() == 1 && sm.toast() == "Player 2 controller disconnected");
+        Input any = pad(0xD); any.back = false;
+        CHECK(sm.update(any).sound == Sound::None && sm.lost_seat() == 1);  // the menu waits
+        w = sm.watch_match(pad(0xD, 2, PAD_CROSS), true);
+        CHECK(w.close && w.port_swaps.size() == 1 && w.port_swaps[0] == std::make_pair(1, 2) && sm.lost_seat() < 0);
+        // reconnecting the same pad resumes on its own
+        w = sm.watch_match(pad(0xE), true);
+        CHECK(w.open && sm.lost_seat() == 0);
+        w = sm.watch_match(pad(0xF), true);
+        CHECK(w.close && sm.lost_seat() < 0);
+        // a Solo launch stops the watch
+        sm.set_session_kind(game_frontend::SessionKind::Solo);
+        sm.select(find(sm, "launch_solo"));
+        sm.update(a);
+        CHECK(!sm.watch_match(pad(0x0), true).open);
     }
     // Phase 6.5: Career unlocks & cheats live in the dedicated CHEATS tab (NOT in MODS), saved under [Cheats]
     {
@@ -674,9 +878,8 @@ int main() {
 
         // Split-Screen 4P launch emits LaunchTransition (target=4, humans=4)
         hub.set_session_kind(game_frontend::SessionKind::SplitScreen);
-        hub.select(find(hub, "split_players"));
+        join_players(hub, 4);
         Input rt = none(); rt.dx = 1;
-        hub.update(rt); hub.update(rt); // 2P -> 3P -> 4P
         CHECK(hub.split_players() == 4);
         hub.select(find(hub, "launch_split"));
         hub.update(act);
@@ -710,8 +913,8 @@ int main() {
         CHECK(hnet->got.back().kind == game_frontend::Command::Kind::UpdateMutatorDraft);
         hub.set_rules_tab(1); // FEATS & WEAPONS: Tips (Tag) hides chicken options when !uses_weapons
         CHECK(find(hub, "draft_chickens") < 0 && find(hub, "draft_chicken_reload") < 0 && find(hub, "draft_chicken_force") < 0);
-        // L1/R1 inside RulesDrawer switches sub-tabs (1 -> 2 PHYSICS & SCALE -> 3 BOTS & ROLES)
-        Input r1_rules = none(); r1_rules.next_tab = true;
+        // L2/R2 inside RulesDrawer switches pages (1 -> 2 PHYSICS & SCALE -> 3 BOTS & ROLES)
+        Input r1_rules = none(); r1_rules.section = 1;
         hub.update(r1_rules);
         CHECK(hub.rules_tab() == 2);
         hub.select(find(hub, "draft_grav"));
@@ -747,8 +950,8 @@ int main() {
         CHECK(hub.browser_category() == 0);
         auto mode_items = hub.browser_items();
         CHECK(mode_items.size() >= 6 && mode_items[0].featured); // Hero featured cards at top
-        // L1/R1 switches category inside Mode Browser
-        Input r1 = none(); r1.next_tab = true;
+        // L2/R2 switches category inside Mode Browser
+        Input r1 = none(); r1.section = 1;
         hub.update(r1); CHECK(hub.browser_category() == 1); // RETAIL
         hub.update(r1); CHECK(hub.browser_category() == 2); // PARTY & ARENA
         hub.update(r1); CHECK(hub.browser_category() == 3); // MY CUSTOM MODES
@@ -814,8 +1017,7 @@ int main() {
             snet->snap.is_host = false;
             // 5. 4P Split-Screen -> Solo
             soak.set_session_kind(game_frontend::SessionKind::SplitScreen);
-            soak.select(find(soak, "split_players"));
-            soak.update(rt); soak.update(rt);
+            join_players(soak, 4);
             soak.select(find(soak, "launch_split"));
             soak.update(act);
             CHECK(snet->got.back().transition.target == 4 && snet->got.back().transition.humans == 4);
@@ -898,7 +1100,8 @@ int main() {
 
             // Guest MODS and SETTINGS tabs show online status
             guest.set_tab(Tab::Mods);
-            CHECK(find(guest, "online_mod_banner") >= 0);
+            guest.update(none());
+            CHECK(guest.mod_manager().cards()[0].title == "Online game: the host's mods are in use");
             guest.set_tab(Tab::Settings);
             const int rec_i = find(guest, "recovery");
             CHECK(rec_i >= 0 && guest.rows()[rec_i].note == "HOST RULE ONLINE");
@@ -918,16 +1121,6 @@ int main() {
             }
             CHECK(saw_syncing);
 
-            // discover_mods ignores maps/ and gametypes/ folders
-            const fs::path tmp_mods = fs::temp_directory_path() / "eod_test_discover_mods_filter";
-            std::error_code ec;
-            fs::remove_all(tmp_mods, ec);
-            fs::create_directories(tmp_mods / "maps", ec);
-            fs::create_directories(tmp_mods / "gametypes", ec);
-            fs::create_directories(tmp_mods / "music", ec);
-            const auto found_mods = discover_mods(tmp_mods.string());
-            CHECK(found_mods.empty());
-            fs::remove_all(tmp_mods, ec);
         }
     }
 
@@ -1024,6 +1217,11 @@ int main() {
         HostInfo p6h;
         p6h.mods_root = p6_root.string();
         p6.set_host(p6h);
+        std::string p6err;
+        eod::mods::Library p6lib(p6_root);
+        CHECK(p6lib.open(p6err));
+        eod::mods::Worker p6worker(p6lib);
+        p6.mod_manager().bind(&p6lib, &p6worker);
         p6.open();
 
         auto lower_str = [](std::string s) {
@@ -1043,17 +1241,11 @@ int main() {
             if (sk == game_frontend::SessionKind::Solo) {
                 CHECK(find(p6, "seat0_car") < 0);
             } else {
-                const int sp_idx = find(p6, "split_players");
-                CHECK(sp_idx >= 0);
-                CHECK(p6.rows()[sp_idx].value == "2 PLAYER");
-                p6.select(sp_idx);
-                Input right = none(); right.dx = 1;
-                p6.update(right);
-                CHECK(p6.rows()[find(p6, "split_players")].value == "3 PLAYER");
-                p6.update(right);
-                CHECK(p6.rows()[find(p6, "split_players")].value == "4 PLAYER");
-                p6.update(right);
-                CHECK(p6.rows()[find(p6, "split_players")].value == "2 PLAYER");
+                CHECK(find(p6, "split_players") < 0);  // player count = the players who joined
+                const int sp_idx = find(p6, "seat_setup");
+                CHECK(sp_idx >= 0 && p6.rows()[sp_idx].value == "PRESS TO JOIN");
+                join_players(p6, 3);
+                CHECK(p6.rows()[find(p6, "seat_setup")].value == "3 JOINED");
             }
             // 6.3: Zero chassis / strip / 4-seat / couch / multitap jargon in Play/Session/Split-Screen UI
             for (const auto &row : p6.rows()) {
@@ -1099,32 +1291,32 @@ int main() {
             CHECK(lower_str(row.help).find("chassis") == std::string::npos);
             CHECK(lower_str(row.help).find("welch respawn") == std::string::npos);
         }
-        CHECK(p6.active_mod_ids().size() == 1 && p6.active_mod_ids()[0] == "custom_muscle");
-        const int user_mod_row = find(p6, "mod" + std::to_string(builtin_mods().size()));
-        CHECK(user_mod_row >= 0);
-        p6.select(user_mod_row);
-        Input tog = none(); tog.dx = 1;
-        Effects mfx = p6.update(tog);
-        CHECK(mfx.save);
-        CHECK(p6.active_mod_ids().empty());
-        CHECK(config_save(p6_ini, restarted_cfg));
-        Config mod_reloaded;
-        CHECK(config_load(p6_ini, mod_reloaded));
-        Menu p6_reloaded(mod_reloaded);
+        p6.update(none());
+        {
+            ModManager &mm = p6.mod_manager();
+            int beast = -1;
+            for (int i = 0; i < (int)mm.cards().size(); ++i) if (mm.cards()[i].title == "Iron Beast") beast = i;
+            CHECK(beast >= 0 && mm.cards()[beast].on && mm.cards()[beast].kind == "Car");
+            mm.set_focus(beast);
+            Input acc = none(); acc.accept = true;
+            Effects mfx = p6.update(acc);
+            CHECK(mfx.remount_mods && p6lib.list()[0].enabled == false);
+            // the library keeps the choice itself (library.json), not eod.ini
+            eod::mods::Library again(p6_root);
+            CHECK(again.open(p6err) && again.list().size() == 1 && !again.list()[0].enabled);
+            p6.update(acc);
+            CHECK(p6lib.list()[0].enabled);
+        }
+        Menu p6_reloaded(restarted_cfg);
         p6_reloaded.set_host(p6h);
+        p6_reloaded.mod_manager().bind(&p6lib, &p6worker);
         p6_reloaded.open();
-        CHECK(p6_reloaded.active_mod_ids().empty());
-        // Toggle back ON via accept
-        p6_reloaded.set_tab(Tab::Mods);
-        p6_reloaded.select(find(p6_reloaded, "mod" + std::to_string(builtin_mods().size())));
         Input acc = none(); acc.accept = true;
-        Effects mfx2 = p6_reloaded.update(acc);
-        CHECK(mfx2.save);
-        CHECK(p6_reloaded.active_mod_ids().size() == 1 && p6_reloaded.active_mod_ids()[0] == "custom_muscle");
 
         // Regression: CarBrowser category 6 (MODDED) must reset to 0 (ALL) when opening MapBrowser/ModeBrowser
         p6_reloaded.set_tab(Tab::Play);
         p6_reloaded.set_session_kind(game_frontend::SessionKind::SplitScreen);
+        join_players(p6_reloaded, 2);
         p6_reloaded.set_sub_screen(Menu::SubScreen::CarBrowser);
         p6_reloaded.set_browser_category(6); // MODDED
         CHECK(p6_reloaded.browser_category() == 6);
@@ -1157,13 +1349,8 @@ int main() {
             CHECK(p6_reloaded.split_seats()[0].car_model == p1_before);
         }
 
-        // Regression: Mod reorder with Custom Music attached keeps cursor on moved mod and sets fx.save
+        // Custom Music is a card on INSTALLED; A opens its song list, B returns to the grid
         {
-            fs::create_directories(p6_root / "mods" / "z_second_mod", ec);
-            {
-                std::ofstream jf(p6_root / "mods" / "z_second_mod" / "mod.json");
-                jf << R"({"name":"Track Pack","version":"1.0","author":"Tester","kind":"track","description":"Extra track."})";
-            }
             struct StubMusic : MusicSource {
                 std::vector<MusicSong> songs() override { return {}; }
                 void progress(int &d, int &t, bool &s) override { d = t = 0; s = false; }
@@ -1174,15 +1361,22 @@ int main() {
             p6_reloaded.set_music(std::make_shared<StubMusic>());
             p6_reloaded.open();
             p6_reloaded.set_tab(Tab::Mods);
-            const int first_user_row = find(p6_reloaded, "mod" + std::to_string(builtin_mods().size()));
-            CHECK(first_user_row == (int)builtin_mods().size() + 1); // row 0 is Custom Music
-            p6_reloaded.select(first_user_row);
-            Input mv = none(); mv.move = +1;
-            Effects mvfx = p6_reloaded.update(mv);
-            CHECK(mvfx.save);
-            CHECK(p6_reloaded.selected() == first_user_row + 1);
+            p6_reloaded.rows();
+            p6_reloaded.update(none());
+            ModManager &mm = p6_reloaded.mod_manager();
+            int music = -1;
+            for (int i = 0; i < (int)mm.cards().size(); ++i) if (mm.cards()[i].type == ModCard::Type::Music) music = i;
+            CHECK(music >= 0);
+            mm.set_focus(music);
+            p6_reloaded.update(acc);
+            CHECK(p6_reloaded.music_open() && find(p6_reloaded, "musicback") >= 0);
+            Input bk = none(); bk.back = true;
+            p6_reloaded.update(bk);
+            CHECK(!p6_reloaded.music_open() && mm.focus() == music);
         }
-
+        p6.mod_manager().bind(nullptr, nullptr);
+        p6_reloaded.mod_manager().bind(nullptr, nullptr);
+        p6worker.shutdown();
         fs::remove_all(p6_root, ec);
     }
 

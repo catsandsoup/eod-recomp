@@ -62,83 +62,12 @@ uint8_t shape_trigger(uint8_t v, int dz, int curve) {
     return (uint8_t)std::clamp((int)std::lround(m * 255), 0, 255);
 }
 
-// ------------------------------------------------------------------ mods
-std::vector<ModEntry> builtin_mods() {
-    std::vector<ModEntry> m;
-    auto add = [&](const char *id, const char *name, const char *kind, const char *desc) {
-        ModEntry e;
-        e.id = id; e.name = name; e.version = "built-in"; e.author = "TDEOD recomp"; e.kind = kind;
-        e.description = desc; e.builtin = true; e.enabled = true;
-        m.push_back(e);
-    };
-    add("phantom", "The Phantom", "car",
-        "Bonus muscle car available in Solo, Split-Screen, and Online matches.");
-    add("cupcar", "NASCAR Cup Car", "car",
-        "Bonus stock car with custom wheels and engine audio.");
-    add("battle", "Battle Mode", "events",
-        "Battle arenas for Solo, Split-Screen, Online, and Career with AI opponents.");
-    return m;
-}
-
 namespace {
 std::string upper(std::string s);
-std::string json_field(const std::string &text, const char *key) {
-    const std::string k = std::string("\"") + key + "\"";
-    size_t at = text.find(k);
-    if (at == std::string::npos) return "";
-    at = text.find(':', at + k.size());
-    if (at == std::string::npos) return "";
-    at = text.find('"', at);
-    if (at == std::string::npos) return "";
-    std::string out;
-    for (size_t i = at + 1; i < text.size() && text[i] != '"'; ++i) {
-        if (text[i] == '\\' && i + 1 < text.size()) ++i;
-        out.push_back(text[i]);
-    }
-    return out;
-}
 }  // namespace
-
-std::vector<ModEntry> discover_mods(const std::string &root) {
-    std::vector<ModEntry> out;
-    std::error_code ec;
-    if (root.empty() || !fs::is_directory(root, ec)) return out;
-    std::vector<fs::path> dirs;
-    for (const auto &e : fs::directory_iterator(root, ec)) {
-        const std::string name = e.path().filename().string();
-        if (name.empty() || name[0] == '.' || name == "integrated" || name == "music" || name == "maps" || name == "gametypes") continue;  // music/: Custom Music; maps/ & gametypes/: custom maps & modes
-        if (e.is_directory(ec)) dirs.push_back(e.path());
-    }
-    std::sort(dirs.begin(), dirs.end());
-    for (const auto &d : dirs) {
-        ModEntry m;
-        m.id = d.filename().string();
-        m.name = m.id;
-        m.enabled = true;  // on unless the user's saved choice (Config::mods) says otherwise
-        std::ifstream f(d / "mod.json");
-        if (!f) {
-            m.conflict = "No mod.json: not a mod folder";
-        } else {
-            std::stringstream ss;
-            ss << f.rdbuf();
-            const std::string t = ss.str();
-            if (t.find('{') == std::string::npos) m.conflict = "mod.json is not valid JSON";
-            std::string v;
-            if (!(v = json_field(t, "name")).empty()) m.name = v;
-            m.version = json_field(t, "version");
-            m.author = json_field(t, "author");
-            m.kind = json_field(t, "kind");
-            m.description = json_field(t, "description");
-            if (m.conflict.empty() && m.kind.empty()) m.conflict = "mod.json has no \"kind\"";
-        }
-        out.push_back(m);
-    }
-    return out;
-}
 
 // ------------------------------------------------------------------ menu
 Menu::Menu(Config &cfg) : cfg_(cfg) {
-    mods_ = builtin_mods();
     static const char *kDefaultCars[4] = {"Gladiator", "Outlaw", "Bulldog", "Bus"};
     for (int i = 0; i < 4; ++i) {
         split_seats_[i].active = (i < split_players_);
@@ -337,12 +266,12 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             if (!has_model("Cup Car")) cars.push_back({"Cup Car", "MODDED", 4, 777, 3, false, true});
         }
         // Merge enabled user-installed car mods so both Solo and Split-Screen expose them.
-        for (const auto &m : mods_) {
-            if (m.builtin || !m.enabled || upper(m.kind) != "CAR") continue;
-            const std::string u = upper(m.name);
+        for (const auto &m : mods_.enabled_mods()) {
+            if (m.second != eod::mods::Kind::Car) continue;
+            const std::string u = upper(m.first);
             bool exists = false;
             for (const auto &e : cars) if (upper(e.model) == u) { exists = true; break; }
-            if (!exists) cars.push_back({m.name, "MODDED", 4, 800, 1, false, true});
+            if (!exists) cars.push_back({m.first, "MODDED", 4, 800, 1, false, true});
         }
         for (const auto &c : cars) {
             if (browser_cat_ > 0 && c.category != kCatNames[browser_cat_]) continue;
@@ -689,8 +618,25 @@ void Menu::push_mutator_draft() {
     }
 }
 
-void Menu::launch_offline_match(bool split) {
+void Menu::launch_offline_match(bool split, Effects &fx) {
     if (!net_) return;
+    if (split) {
+        // seat i of the match reads player port i: move each joined pad onto its seat's port
+        fx.port_swaps = port_swaps_for(seat_devices_);
+        for (size_t i = 0; i < seat_devices_.size(); ++i) {
+            if (seat_devices_[i] == kKeyboardDevice) {
+#ifndef _WIN32  // SDL builds: Config::keyboard_port picks the keyboard's player port
+                if (cfg_.keyboard_port != (int)i + 1) { cfg_.keyboard_port = (int)i + 1; fx.input_layout = true; dirty_ = true; }
+#endif  // Windows: the keyboard drives the first of ports 1/2 with no controller (keyboard_input::port_uses_keyboard)
+            } else {
+                seat_devices_[i] = (int)i;  // after the swaps
+            }
+            split_seats_[i].pad_port = seat_devices_[i] == kKeyboardDevice ? -1 : (int)i;
+        }
+        watch_.begin(seat_devices_);
+    } else {
+        watch_.end();
+    }
     game_frontend::Command cmd{};
     cmd.kind = game_frontend::Command::Kind::LaunchTransition;
     cmd.transition.target = split ? 4 : 3; // SplitScreen = 4, Solo = 3
@@ -699,7 +645,7 @@ void Menu::launch_offline_match(bool split) {
     cmd.transition.custom_map_id = offline_custom_map_;
     cmd.transition.gametype_preset = offline_preset_;
     cmd.transition.mutator_json = offline_preset_ > 0 ? mutator_draft_.custom_json : "";
-    cmd.transition.humans = split ? std::clamp(split_players_, 2, 4) : 1;
+    cmd.transition.humans = split ? std::clamp((int)seat_devices_.size(), 2, 4) : 1;
     const int cap = static_cast<int>(battle_layout::kMaxCars);
     cmd.transition.ai_bots = offline_ai_bots_ < 0 ? std::max(0, cap - cmd.transition.humans) : offline_ai_bots_;
     cmd.transition.laps = offline_laps_;
@@ -731,52 +677,6 @@ void Menu::set_network(std::shared_ptr<game_frontend::Network> n) {
     join_attempt_.reset();
 }
 
-void Menu::rescan_mods() {
-    std::vector<ModEntry> found = discover_mods(host_.mods_root);
-    std::vector<ModEntry> next = builtin_mods();
-    // keep the user's order/toggles of entries still present
-    bool kept = false;
-    for (const ModEntry &old : mods_)
-        if (!old.builtin)
-            for (ModEntry &f : found)
-                if (f.id == old.id && !f.id.empty()) { f.enabled = old.enabled; next.push_back(f); f.id.clear(); kept = true; }
-    // otherwise the choice saved in eod.ini: its toggles and its load order (unlisted mods are on, after the listed ones)
-    if (!kept) {
-        for (const auto &saved : cfg_.mods)
-            for (ModEntry &f : found)
-                if (f.id == saved.first && !f.id.empty()) { f.enabled = saved.second; next.push_back(f); f.id.clear(); }
-    } else {
-        for (ModEntry &f : found)
-            if (!f.id.empty())
-                for (const auto &saved : cfg_.mods) if (saved.first == f.id) f.enabled = saved.second;
-    }
-    for (ModEntry &f : found)
-        if (!f.id.empty()) next.push_back(f);
-    mods_ = next;
-}
-
-std::vector<std::string> Menu::active_mod_ids() const {
-    std::vector<std::string> out;
-    for (const ModEntry &m : mods_) {
-        if (!m.builtin && m.enabled) out.push_back(m.id);
-    }
-    return out;
-}
-
-void Menu::store_mods() {
-    std::vector<std::pair<std::string, bool>> out;
-    for (const ModEntry &m : mods_)
-        if (!m.builtin) out.emplace_back(m.id, m.enabled);
-    // a mod whose folder is missing right now keeps its remembered choice
-    for (const auto &old : cfg_.mods) {
-        bool present = false;
-        for (const auto &o : out) present = present || o.first == old.first;
-        if (!present) out.push_back(old);
-    }
-    cfg_.mods = out;
-    dirty_ = true;
-}
-
 void Menu::open() {
     close_map_picker();
     remove_player_.clear();
@@ -788,7 +688,10 @@ void Menu::open() {
     text_id_.clear();
     pending_width_ = cfg_.width;
     pending_height_ = cfg_.height;
-    rescan_mods();
+    mods_.set_mods_root(host_.mods_root);
+    mods_.set_local_author(cfg_.nickname);
+    mods_live_ = false;  // refreshed by the next update() on the MODS tab
+    mods_.refresh_library();
     bool net_active = false;
     if (net_) {
         const auto p = net_->snapshot().phase;
@@ -800,6 +703,20 @@ void Menu::open() {
         sub_screen_ = SubScreen::HomeHub;
     }
 }
+
+int Menu::nav_index() const {
+    switch (tab_) {
+    case Tab::Mods: return 4;
+    case Tab::Settings: case Tab::Graphics: case Tab::Inputs: return 5;
+    case Tab::Cheats: return 6;
+    default: break;
+    }
+    if (sub_screen_ == SubScreen::HomeHub) return 0;
+    if (sub_screen_ == SubScreen::MultiplayerHub || session_kind_ == game_frontend::SessionKind::Online) return 3;
+    return session_kind_ == game_frontend::SessionKind::Career ? 1 : 2;
+}
+
+void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) % kNavCount); }
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && online_modal_title()) return;
@@ -1103,10 +1020,17 @@ void Menu::rows_settings(std::vector<Row> &r) {
 
 void Menu::rows_inputs(std::vector<Row> &r) {
     r.push_back(header("PLAYERS"));
-    for (int p = 0; p < 2; p++) {
-        Row d = action(p ? "dev2" : "dev1", p ? "PLAYER 2 (P2)" : "PLAYER 1 (P1)",
-                       host_.device[p].empty() ? "NONE" : upper(host_.device[p]),
-                       "Controllers fill P1 then P2 as they are plugged in (hot-plug). Select to swap P1 and P2.");
+    for (int p = 0; p < 4; p++) {
+        const std::string name = friendly_device_name(host_.device[p], host_.xbox[p]);
+        std::string value = name.empty() ? "NOT CONNECTED" : upper(name);
+        if (swap_from_ == p) value = "SWAP WITH...";
+        const std::string id = "dev" + std::to_string(p + 1);
+        const std::string label = "PLAYER " + std::to_string(p + 1);
+        Row d = action(id.c_str(), label.c_str(), value,
+                       swap_from_ >= 0 ? "Pick the second player to swap controllers with (B cancels)."
+                                       : "Controllers fill free players as they are plugged in. Press A here, then on "
+                                         "another player, to swap their controllers.");
+        d.good = !name.empty();
         r.push_back(d);
     }
 #ifndef _WIN32
@@ -1228,18 +1152,11 @@ void Menu::rows_mods(std::vector<Row> &r) {
         r.push_back(action("musicback", "BACK", on == 0 && skipped == 0 ? "" : std::to_string(on) + " ON", "Back to the mods."));
         return;
     }
-    bool online_connected = false;
+    // outside the music sub-list the MODS tab is the mod manager's grid (mod_manager.h), not rows
     if (net_) {
         const auto p = net_->snapshot().phase;
-        online_connected = (p != game_frontend::Snapshot::Phase::Offline &&
-                            p != game_frontend::Snapshot::Phase::Disconnected &&
-                            p != game_frontend::Snapshot::Phase::Error);
-    }
-    if (online_connected) {
-        Row ol = info("online_mod_banner", "ONLINE SESSION", "CONTENT MATCHED (MUSIC STAYS LOCAL)",
-                      "Gameplay mods are verified with the host when joining. Custom Music stays local to your PC.");
-        ol.good = true;
-        r.push_back(ol);
+        mods_.set_online(p != game_frontend::Snapshot::Phase::Offline && p != game_frontend::Snapshot::Phase::Disconnected &&
+                         p != game_frontend::Snapshot::Phase::Error);
     }
     if (music_) {
         int ready = 0, skipped = 0;
@@ -1249,56 +1166,10 @@ void Menu::rows_mods(std::vector<Row> &r) {
         }
         std::string v = std::to_string(ready) + (ready == 1 ? " SONG" : " SONGS");
         if (skipped) v += ", " + std::to_string(skipped) + " SKIPPED";
-        Row row = action("music", "CUSTOM MUSIC", v,
-                         "Your own songs, played with the game's original music in menus and races. Pick which ones are on.");
-        row.note = scanning ? "SCANNING " + std::to_string(done) + "/" + std::to_string(total) : "LIVE";
-        r.push_back(row);
-    }
-    for (size_t i = 0; i < mods_.size(); i++) {
-        const ModEntry &m = mods_[i];
-        Row row;
-        row.id = "mod" + std::to_string(i);
-        row.kind = RowKind::Check;
-        row.label = m.name;
-        row.value = m.version.empty() || m.builtin ? "" : "(v" + m.version + ")";
-        row.checked = m.enabled;
-        row.note = m.builtin ? "BUILT-IN" : (m.enabled ? "ENABLED" : "DISABLED");
-        row.warn = !m.conflict.empty() && !m.builtin;
-        row.help = m.description.empty() ? "No description." : m.description;
-        r.push_back(row);
-    }
-    if (mods_.empty() && !music_) r.push_back(info("nomods", "NO MODS", ""));
-    // EoD File Share / Streamed Mod Library (Q3=A, INV-FILE-SHARE-UX)
-    {
-        const std::filesystem::path mods_root = host_path(host_.mods_root);
-        const auto lib = netplay::mod_stream::list_library_mods(mods_root);
-        r.push_back(header("EOD FILE SHARE & MOD LIBRARY"));
-        if (lib.empty()) {
-            r.push_back(info("fshare_empty", "NO CUSTOM MAPS / CARS DOWNLOADED", "",
-                             "Custom maps, cars, and presets streamed from online lobbies are saved here automatically."));
-        } else {
-            size_t streamed_count = 0;
-            for (size_t i = 0; i < lib.size(); ++i) {
-                const auto &e = lib[i];
-                if (e.is_streamed) ++streamed_count;
-                char szbuf[32];
-                if (e.size_bytes >= (1024u * 1024u))
-                    std::snprintf(szbuf, sizeof(szbuf), "%.1f MB", static_cast<double>(e.size_bytes) / (1024.0 * 1024.0));
-                else
-                    std::snprintf(szbuf, sizeof(szbuf), "%llu KB", static_cast<unsigned long long>((e.size_bytes + 1023u) / 1024u));
-                const std::string tag = "[" + e.source_tag + "] " + szbuf;
-                const std::string row_id = "fshare_del_" + std::to_string(i);
-                const std::string help_str = "Saved in " + host_path_utf8(e.path) + " (" + tag + "). Press Accept to remove.";
-                Row row = action(row_id.c_str(), e.display_name.c_str(), "[ DELETE ]", help_str.c_str());
-                row.note = tag;
-                r.push_back(row);
-            }
-            if (streamed_count > 0) {
-                r.push_back(action("fshare_clear_streamed", "CLEAR ALL STREAMED MODS",
-                                   "[ CLEAR " + std::to_string(streamed_count) + " ]",
-                                   "Deletes all mods downloaded from online lobbies while keeping your [Local] mods intact."));
-            }
-        }
+        if (scanning) v += "  SCANNING " + std::to_string(done) + "/" + std::to_string(total);
+        mods_.set_music(true, v);
+    } else {
+        mods_.set_music(false, "");
     }
 }
 
@@ -1437,8 +1308,12 @@ void Menu::rows_play(std::vector<Row> &r) {
     const bool split = (session_kind_ == SK::SplitScreen);
     r.push_back(header(split ? "SPLIT-SCREEN MATCH SETUP" : "SOLO MATCH SETUP"));
     if (split) {
-        r.push_back(choice("split_players", "PLAYERS", std::to_string(split_players_) + " PLAYER", "NEXT MATCH",
-                           "Choose how many local players share the screen (2 Player, 3 Player, or 4 Player)."));
+        Row seats = action("seat_setup", "PLAYERS",
+                           seat_devices_.size() >= 2 ? std::to_string(seat_devices_.size()) + " JOINED" : "PRESS TO JOIN",
+                           "Each player presses A (Cross) on their own controller to join; the keyboard joins with Enter. "
+                           "Player count = the players who joined (2 to 4).");
+        seats.good = seat_devices_.size() >= 2;
+        r.push_back(seats);
     }
     const std::string mode_val = offline_preset_ > 0 ? mutator::preset_label(offline_preset_) : upper(offline_event_);
     const std::string map_val = offline_custom_map_.empty() ? upper(offline_track_) : upper(offline_custom_map_);
@@ -1953,9 +1828,7 @@ void Menu::reset_tab(Tab t) {
         cfg_.keyboard_port = d.keyboard_port; cfg_.controller_layout = d.controller_layout; cfg_.keyboard_layout = d.keyboard_layout;
 #endif
         break;
-    case Tab::Mods:
-        for (ModEntry &m : mods_) m.enabled = true;
-        store_mods();
+    case Tab::Mods:  // Y cycles the filter chips on this tab; the library keeps its own settings
         break;
     case Tab::Cheats:
         cfg_.unlock_all = d.unlock_all; cfg_.career_cheats = d.career_cheats;
@@ -2059,14 +1932,11 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         const int next = ((int)session_kind_ + (dir >= 0 ? 1 : 3)) % 4;
         session_kind_ = (game_frontend::SessionKind)next;
         fx.sound = Sound::Move;
+        // picking Split-Screen opens the seat screen until two players are in
+        if (session_kind_ == game_frontend::SessionKind::SplitScreen && seat_devices_.size() < 2) open_seat_screen(last_source_);
         return;
     } else if (id == "career_warp") {
         career_warp_idx_ = (career_warp_idx_ + (dir >= 0 ? 1 : 7)) % 8;
-        fx.sound = Sound::Move;
-        return;
-    } else if (id == "split_players") {
-        split_players_ = 2 + ((split_players_ - 2 + (dir >= 0 ? 1 : 2)) % 3);
-        for (int i = 0; i < 4; ++i) split_seats_[i].active = (i < split_players_);
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_mode") {
@@ -2104,9 +1974,8 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
             add_unique("Phantom");
             add_unique("Cup Car");
         }
-        for (const auto &m : mods_) {
-            if (!m.builtin && m.enabled && upper(m.kind) == "CAR") add_unique(m.name);
-        }
+        for (const auto &m : mods_.enabled_mods())
+            if (m.second == eod::mods::Kind::Car) add_unique(m.first);
         int idx = 0;
         for (size_t i = 0; i < cars.size(); ++i) if (cars[i] == split_seats_[seat].car_model) { idx = (int)i; break; }
         split_seats_[seat].car_model = cars[(idx + (dir >= 0 ? 1 : (int)cars.size() - 1)) % cars.size()];
@@ -2256,17 +2125,17 @@ void Menu::activate(const Row &row, Effects &fx) {
         if (music_ && i < music_songs_.size()) music_->set_enabled(music_songs_[i].rel, !music_songs_[i].enabled);
         return;
     }
-    if (id.compare(0, 3, "mod") == 0 && row.kind == RowKind::Check) {
-        ModEntry &m = mods_[std::stoi(id.substr(3))];
-        if (m.builtin) { set_status("Built-in content is always on (it is part of the integrated game)."); fx.sound = Sound::Error; return; }
-        if (!m.conflict.empty() && !m.enabled) { set_status(m.conflict); }
-        m.enabled = !m.enabled;
-        store_mods();
-        fx.save = true;
+    if (id.compare(0, 3, "key") == 0 && id.size() > 3) { rebind_ = std::stoi(id.substr(3)); return; }
+    if (id.size() == 4 && id.compare(0, 3, "dev") == 0 && id[3] >= '1' && id[3] <= '4') {
+        // Swap: pick one port, then another
+        const int p = id[3] - '1';
+        if (swap_from_ < 0) { swap_from_ = p; return; }
+        if (swap_from_ != p) fx.port_swaps.emplace_back(std::min(swap_from_, p), std::max(swap_from_, p));
+        else fx.sound = Sound::Back;
+        swap_from_ = -1;
         return;
     }
-    if (id.compare(0, 3, "key") == 0 && id.size() > 3) { rebind_ = std::stoi(id.substr(3)); return; }
-    if (id == "dev1" || id == "dev2") { fx.swap_ports = true; return; }
+    if (id == "seat_setup") { open_seat_screen(last_source_); return; }
     game_frontend::Command c{};
     if (id == "custom_map" && row.kind == RowKind::Action) {
         map_return_row_ = selected();
@@ -2287,26 +2156,6 @@ void Menu::activate(const Row &row, Effects &fx) {
         return;
     }
     if (id == "open_car_browser") { car_browser_seat_ = 0; set_sub_screen(SubScreen::CarBrowser); return; }
-    if (id == "fshare_clear_streamed") {
-        const std::filesystem::path mods_root = host_path(host_.mods_root);
-        std::string err;
-        netplay::mod_stream::clear_streamed_mods(mods_root, err);
-        catalog_cache::global().refresh(host_path_utf8(mods_root));
-        fx.sound = Sound::Select;
-        return;
-    }
-    if (id.compare(0, 11, "fshare_del_") == 0) {
-        const size_t idx = static_cast<size_t>(std::atoi(id.c_str() + 11));
-        const std::filesystem::path mods_root = host_path(host_.mods_root);
-        const auto lib = netplay::mod_stream::list_library_mods(mods_root);
-        if (idx < lib.size()) {
-            std::string err;
-            netplay::mod_stream::delete_library_mod(mods_root, lib[idx].path, err);
-            catalog_cache::global().refresh(host_path_utf8(mods_root));
-        }
-        fx.sound = Sound::Select;
-        return;
-    }
     if (id == "open_rules_drawer") { set_sub_screen(SubScreen::RulesDrawer); return; }
     if (id == "rules_back") { set_sub_screen(SubScreen::None); fx.sound = Sound::Back; return; }
     if (id == "draft_save_json" && net_) {
@@ -2318,8 +2167,13 @@ void Menu::activate(const Row &row, Effects &fx) {
         set_status("Saved custom gametype to mods/gametypes/");
         return;
     }
-    if (id == "launch_solo") { launch_offline_match(false); fx.close = true; return; }
-    if (id == "launch_split") { launch_offline_match(true); fx.close = true; return; }
+    if (id == "launch_solo") { launch_offline_match(false, fx); fx.close = true; return; }
+    if (id == "launch_split") {
+        if (seat_devices_.size() < 2) { open_seat_screen(last_source_); return; }
+        launch_offline_match(true, fx);
+        fx.close = true;
+        return;
+    }
     if (id == "career_continue") { launch_career(false, false); fx.close = true; return; }
     if (id == "career_classic_hub") { launch_career(true, false); fx.close = true; return; }
     if (id == "career_new") { launch_career(false, true); fx.close = true; return; }
@@ -2461,6 +2315,14 @@ void Menu::activate(const Row &row, Effects &fx) {
 
 Effects Menu::update(const Input &in) {
     Effects fx;
+    if (in.source >= 0) last_source_ = in.source;
+    if (tab_ != Tab::Mods) mods_live_ = false;
+    else if (!mods_live_) { mods_.set_mods_root(host_.mods_root); mods_.open(now_ms_); mods_live_ = true; }
+    // a split-screen player lost their controller: watch_match() resolves it; B / Start dismiss the notice
+    if (watch_.lost_seat() >= 0) {
+        if (in.back || in.close) { watch_.end(); fx.close = true; fx.sound = Sound::Back; }
+        return fx;
+    }
     const bool err = error_active();
     const Tab t = err ? Tab::Count : tab_;
     std::vector<Row> &rows = rows_for(t);
@@ -2509,15 +2371,36 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
+    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
+    // MODS tab: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
+    if (!err && tab_ == Tab::Mods && !music_open_) {
+        mods_.poll(now_ms_);
+        const bool modal = mods_.details_open() || mods_.confirm().what != ModConfirm::What::None;
+        if (in.close && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        if ((in.prev_tab || in.next_tab) && !modal) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
+        if (in.section && !modal) {
+            const int n = (int)ModSection::Count;
+            mods_.set_section((ModSection)(((int)mods_.section() + in.section + n) % n));
+            fx.sound = Sound::Tab;
+            return fx;
+        }
+        if (in.back && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        switch (mods_.update(in, fx)) {
+        case ModManager::Outcome::OpenMusic: music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; break;
+        case ModManager::Outcome::PickFile:
+            if (host_.file_picker) fx.pick_mod_file = true;
+            else set_status("Put .eodmod / .eodshare files in " + host_.mods_root + "/import, then reopen this page");
+            break;
+        case ModManager::Outcome::Export: export_share(fx); break;
+        default: break;
+        }
+        return fx;
+    }
     // HomeHub: Wreckfest 2-style 5-card asymmetric photo-card landing screen
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::HomeHub) {
         if (in.close || in.back) { fx.close = true; fx.sound = Sound::Back; return fx; }
         if (in.prev_tab || in.next_tab) {
-            int n = (int)Tab::Count;
-            sub_screen_ = SubScreen::None;
-            tab_ = (Tab)(((int)tab_ + (in.next_tab ? 1 : -1) + n) % n);
-            details_ = false;
-            status_.clear();
+            step_nav(in.next_tab ? 1 : -1);
             fx.sound = Sound::Tab;
             return fx;
         }
@@ -2547,11 +2430,7 @@ Effects Menu::update(const Input &in) {
         if (in.close) { fx.close = true; fx.sound = Sound::Back; return fx; }
         if (in.back) { sub_screen_ = SubScreen::HomeHub; fx.sound = Sound::Back; return fx; }
         if (in.prev_tab || in.next_tab) {
-            int n = (int)Tab::Count;
-            sub_screen_ = SubScreen::None;
-            tab_ = (Tab)(((int)tab_ + (in.next_tab ? 1 : -1) + n) % n);
-            details_ = false;
-            status_.clear();
+            step_nav(in.next_tab ? 1 : -1);
             fx.sound = Sound::Tab;
             return fx;
         }
@@ -2570,8 +2449,9 @@ Effects Menu::update(const Input &in) {
         (sub_screen_ == SubScreen::ModeBrowser || sub_screen_ == SubScreen::MapBrowser || sub_screen_ == SubScreen::CarBrowser)) {
         if (in.back || in.close) { sub_screen_ = SubScreen::None; fx.sound = Sound::Back; return fx; }
         const int max_cat = sub_screen_ == SubScreen::CarBrowser ? 7 : sub_screen_ == SubScreen::MapBrowser ? 3 : 4;
-        if (in.prev_tab || in.next_tab) {
-            browser_cat_ = (browser_cat_ + (in.next_tab ? 1 : max_cat - 1)) % max_cat;
+        if (in.prev_tab || in.next_tab) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
+        if (in.section) {
+            browser_cat_ = (browser_cat_ + (in.section > 0 ? 1 : max_cat - 1)) % max_cat;
             browser_sel_ = 0;
             fx.sound = Sound::Tab;
             return fx;
@@ -2586,10 +2466,9 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
-    // Screen C: Customize Rules Drawer L1/R1 switches sub-tabs (MODE RULES | FEATS & WEAPONS | PHYSICS & SCALE | BOTS & ROLES)
-    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::RulesDrawer &&
-        (in.prev_tab || in.next_tab)) {
-        rules_tab_ = (rules_tab_ + (in.next_tab ? 1 : 3)) % 4;
+    // Screen C: Customize Rules Drawer L2/R2 switches pages (MODE RULES | FEATS & WEAPONS | PHYSICS & SCALE | BOTS & ROLES)
+    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::RulesDrawer && in.section) {
+        rules_tab_ = (rules_tab_ + (in.section > 0 ? 1 : 3)) % 4;
         sel_[(int)Tab::Play] = 0;
         scroll_[(int)Tab::Play] = 0;
         fx.sound = Sound::Tab;
@@ -2598,11 +2477,15 @@ Effects Menu::update(const Input &in) {
     // mouse: hovering a row selects it (rows are hit-tested by the view and passed via select())
     if (in.close && !err) { fx.close = true; fx.sound = Sound::Back; return fx; }
     if (!err && (in.prev_tab || in.next_tab)) {
-        int n = (int)Tab::Count;
-        close_map_picker();
-        tab_ = (Tab)(((int)tab_ + (in.next_tab ? 1 : -1) + n) % n);
-        details_ = false;
-        status_.clear();
+        step_nav(in.next_tab ? 1 : -1);
+        fx.sound = Sound::Tab;
+        return fx;
+    }
+    // SETTINGS pages on L2/R2 (General | Graphics | Controls), wrapping
+    if (!err && in.section && (tab_ == Tab::Settings || tab_ == Tab::Graphics || tab_ == Tab::Inputs)) {
+        static constexpr Tab kPages[3] = {Tab::Settings, Tab::Graphics, Tab::Inputs};
+        int i = tab_ == Tab::Graphics ? 1 : tab_ == Tab::Inputs ? 2 : 0;
+        set_tab(kPages[(i + in.section + 3) % 3]);
         fx.sound = Sound::Tab;
         return fx;
     }
@@ -2611,6 +2494,7 @@ Effects Menu::update(const Input &in) {
         if (sub_screen_ != SubScreen::None) { sub_screen_ = SubScreen::None; fx.sound = Sound::Back; return fx; }
         if (map_return_row_ >= 0) { close_map_picker(); fx.sound = Sound::Back; return fx; }
         if (!remove_player_.empty()) { remove_player_.clear(); fx.sound=Sound::Back; return fx; }
+        if (swap_from_ >= 0) { swap_from_ = -1; fx.sound = Sound::Back; return fx; }
         if (music_open_) { music_open_ = false; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; fx.sound = Sound::Back; return fx; }
         if (details_) { details_ = false; fx.sound = Sound::Back; return fx; }
         if (err && browse_) { browse_ = false; sel_[(int)Tab::Count] = 0; fx.sound = Sound::Back; return fx; }
@@ -2640,7 +2524,6 @@ Effects Menu::update(const Input &in) {
         }
     }
     if (in.dx && row.enabled && (row.kind == RowKind::Choice || row.kind == RowKind::Toggle)) change(row, in.dx, fx);
-    else if (in.dx && row.enabled && row.kind == RowKind::Check && row.id.compare(0, 3, "mod") == 0) activate(row, fx);
     if (in.accept && !(in.dx && row.slider_fraction >= 0)) activate(row, fx);
     if (in.details && !err && !online_modal_title()) {
         if (tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::None) {
@@ -2662,18 +2545,114 @@ Effects Menu::update(const Input &in) {
         }
         set_status(std::string(tab_name(tab_)) + " reset to defaults");
     }
-    if (in.move && tab_ == Tab::Mods && !err && row.id.compare(0, 3, "mod") == 0) {
-        const int i = std::stoi(row.id.substr(3)), j = i + in.move;
-        if (j >= 0 && j < (int)mods_.size() && !mods_[i].builtin && !mods_[j].builtin) {
-            std::swap(mods_[i], mods_[j]);
-            store_mods();
-            sel += in.move;
-            fx.save = true;
-            fx.sound = Sound::Move;
-        } else fx.sound = Sound::Error;
-    }
     if (fx.sound == Sound::None && in.dx) fx.sound = Sound::None;
     return fx;
+}
+
+// ------------------------------------------------------------------ split-screen seats
+void Menu::open_seat_screen(int opener) {
+    tab_ = Tab::Play;
+    session_kind_ = game_frontend::SessionKind::SplitScreen;
+    sub_screen_ = SubScreen::SeatSetup;
+    seat_join_.open(opener);
+    toast_.clear();
+}
+
+void Menu::commit_seats() {
+    seat_devices_ = seat_join_.devices_in_order();
+    split_players_ = std::clamp((int)seat_devices_.size(), 2, 4);
+    for (int i = 0; i < 4; ++i) {
+        split_seats_[i].active = i < (int)seat_devices_.size();
+        split_seats_[i].pad_port = i < (int)seat_devices_.size() && seat_devices_[i] != kKeyboardDevice ? seat_devices_[i] : -1;
+        split_seats_[i].device_label = i < (int)seat_devices_.size()
+                                           ? (seat_devices_[i] == kKeyboardDevice ? "Keyboard" : friendly_device_name(host_.device[seat_devices_[i]], host_.xbox[seat_devices_[i]]))
+                                           : "";
+    }
+}
+
+Effects Menu::update_seat_screen(const Input &in) {
+    Effects fx;
+    SeatFrame f;
+    for (int p = 0; p < 4; ++p) { f.connected[p] = in.port_connected[p]; f.pressed[p] = in.port_pressed[p]; }
+    f.kb_accept = in.kb_accept;
+    f.kb_back = in.kb_back;
+    std::string t;
+    switch (seat_join_.update(f, t)) {
+    case SeatJoin::Result::Joined: fx.sound = Sound::Select; toast_.clear(); break;
+    case SeatJoin::Result::Left: fx.sound = Sound::Back; toast_.clear(); break;
+    case SeatJoin::Result::Dropped:
+    case SeatJoin::Result::Refused: fx.sound = Sound::Error; toast_ = t; break;
+    case SeatJoin::Result::Start: {
+        commit_seats();
+        sub_screen_ = SubScreen::None;
+        toast_.clear();
+        const auto &r = rows_for(Tab::Play);
+        for (size_t i = 0; i < r.size(); ++i) if (r[i].id == "launch_split") sel_[(int)Tab::Play] = (int)i;
+        fx.sound = Sound::Select;
+        break;
+    }
+    case SeatJoin::Result::Exit:
+        if (seat_join_.can_start()) commit_seats();
+        sub_screen_ = SubScreen::None;
+        toast_.clear();
+        fx.sound = Sound::Back;
+        break;
+    default: break;
+    }
+    return fx;
+}
+
+Effects Menu::watch_match(const Input &in, bool split_gameplay) {
+    Effects fx;
+    if (!watch_.active() || (!split_gameplay && watch_.lost_seat() < 0)) return fx;
+    const SeatWatch::Out o = watch_.update(in.port_connected, in.port_pressed);
+    if (o.lost >= 0) {
+        toast_ = "Player " + std::to_string(o.lost + 1) + " controller disconnected";
+        fx.open = true;
+        fx.sound = Sound::Error;
+    }
+    if (o.swap.first >= 0) fx.port_swaps.push_back(o.swap);
+    if (o.resumed) {
+        toast_.clear();
+        fx.close = true;
+        fx.sound = Sound::Select;
+    }
+    return fx;
+}
+
+// FILE SHARE "Export to file": the selected custom map (if any), the active mode preset and enabled car mods.
+void Menu::export_share(Effects &fx) {
+    namespace ms = netplay::mod_stream;
+    const fs::path root = host_path(host_.mods_root);
+    std::optional<fs::path> map_file;
+    std::vector<fs::path> car_files;
+    for (const auto &e : ms::list_library_mods(root)) {
+        if (!offline_custom_map_.empty() && e.kind == netplay::maps::TransferKind::Map &&
+            (e.display_name == offline_custom_map_ || e.path.stem().string() == offline_custom_map_))
+            map_file = e.path;
+    }
+    std::optional<mutator::GametypeConfig> preset;
+    mutator::GametypeConfig g;
+    if (offline_preset_ > 0 && mutator::build_preset(offline_preset_, g)) preset = g;
+    const std::string title = offline_custom_map_.empty() ? "My EOD Pack" : offline_custom_map_;
+    std::error_code ec;
+    fs::create_directories(root / "export", ec);
+    std::string name;
+    for (char ch : title) name.push_back(std::isalnum((unsigned char)ch) ? ch : '_');
+    const fs::path out = root / "export" / (name + ".eodshare");
+    std::string err;
+    if (!map_file && !preset) {
+        set_status("Pick a custom map or a custom mode first, then export");
+        fx.sound = Sound::Error;
+        return;
+    }
+    if (ms::export_session_for_discord(title, cfg_.nickname.empty() ? "Player" : cfg_.nickname, "1.0", map_file, car_files, preset, out, err)) {
+        set_status("Exported to " + host_path_utf8(out));
+        fx.sound = Sound::Select;
+    } else {
+        set_status("Export failed: " + err);
+        fx.sound = Sound::Error;
+    }
 }
 
 std::string Menu::copy_text() {

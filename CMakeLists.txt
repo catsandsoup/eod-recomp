@@ -76,6 +76,7 @@ file(GLOB_RECURSE RUNTIME_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_SOURCE_DIR}/runtime/vu/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/iop/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/vfs/*.cpp
+  ${CMAKE_SOURCE_DIR}/runtime/mods/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/spu/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/render/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/remaster/*.cpp
@@ -181,6 +182,7 @@ else()
   set_source_files_properties(${IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
   list(APPEND PLATFORM_SOURCES ${IMGUI_SOURCES} ${CMAKE_SOURCE_DIR}/runtime/ui/overlay_core.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp)
 endif()
 
@@ -391,6 +393,13 @@ if(BUILD_TESTING)
   target_include_directories(layered_vfs_test PRIVATE runtime runtime/include)
   add_test(NAME LayeredVfs COMMAND layered_vfs_test)
   set_tests_properties(LayeredVfs PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+  file(GLOB MOD_LIBRARY_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/mods/*.cpp)
+  add_executable(mod_library_test tools/tests/mod_library_test.cpp ${MOD_LIBRARY_SOURCES} runtime/vfs/layered_vfs.cpp)
+  target_include_directories(mod_library_test PRIVATE runtime runtime/include)
+  find_package(Threads REQUIRED)
+  target_link_libraries(mod_library_test PRIVATE Threads::Threads)
+  add_test(NAME ModLibrary COMMAND mod_library_test)
+  set_tests_properties(ModLibrary PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   if(ZLIB_FOUND)
     add_executable(eod_gs_capture_io_test tools/tests/gs_capture_io_test.cpp)
     target_link_libraries(eod_gs_capture_io_test PRIVATE ZLIB::ZLIB)
@@ -463,9 +472,11 @@ if(BUILD_TESTING)
   find_package(Threads REQUIRED)
   target_link_libraries(arcade_mod_badges_test PRIVATE Threads::Threads)
   add_test(NAME ArcadeModBadges COMMAND arcade_mod_badges_test "${CMAKE_CURRENT_BINARY_DIR}/test-arcade-mod-badges")
-  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/core/config.cpp
+  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+                 ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src)
+  target_link_libraries(frontend_menu_test PRIVATE Threads::Threads)
   if(WIN32)
     target_link_libraries(frontend_menu_test PRIVATE bcrypt)
   elseif(NOT APPLE)
@@ -495,7 +506,8 @@ if(BUILD_TESTING)
   add_test(NAME phase2_stability COMMAND phase2_stability_test)
   set_tests_properties(phase2_stability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4A: Native OS resolution detection/live switching, zero letterboxing/Hor+, uncapped FPS & live VSync
-  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/core/config.cpp
+  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+                 ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4a_display_vsync_test PRIVATE runtime runtime/include src)
   if(WIN32)
@@ -513,7 +525,8 @@ if(BUILD_TESTING)
   add_test(NAME phase4a_display_vsync COMMAND phase4a_display_vsync_test)
   set_tests_properties(phase4a_display_vsync PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4B: Logical Culling, 4K/Widescreen Crispness, Live Detail Tiers, Permanent Debris & Live FOV Slider
-  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/core/config.cpp
+  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+                 ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4b_culling_lod_fov_test PRIVATE runtime runtime/include src)
   if(WIN32)
@@ -848,17 +861,19 @@ if(BUILD_TESTING)
   endforeach()
 endif()
 
+# PCSX2 uses xxHash for texture-content keys. runtime/gs/resident_vram.h includes it in every
+# build (gs.cpp, gs_draw.cpp), so it is fetched with or without the Vulkan backend.
+# Header-only inclusion keeps the app self-contained; pin both source revision and archive hash.
+include(FetchContent)
+FetchContent_Declare(eod_xxhash
+  URL https://codeload.github.com/Cyan4973/xxHash/tar.gz/e626a72bc2321cd320e953a0ccf1584cad60f363
+  URL_HASH SHA256=34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162
+  SOURCE_SUBDIR headers-only
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(eod_xxhash)
+target_include_directories(eod PRIVATE ${eod_xxhash_SOURCE_DIR})
+
 if(EOD_VULKAN)
-  # PCSX2 uses xxHash for texture-content keys. Header-only inclusion keeps
-  # the personal app self-contained; pin both source revision and archive hash.
-  include(FetchContent)
-  FetchContent_Declare(eod_xxhash
-    URL https://codeload.github.com/Cyan4973/xxHash/tar.gz/e626a72bc2321cd320e953a0ccf1584cad60f363
-    URL_HASH SHA256=34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162
-    SOURCE_SUBDIR headers-only
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-  FetchContent_MakeAvailable(eod_xxhash)
-  target_include_directories(eod PRIVATE ${eod_xxhash_SOURCE_DIR})
   if(BUILD_TESTING)
     add_executable(r0_2a_resident_texture_test tools/tests/r0_2a_resident_texture_test.cpp)
     target_include_directories(r0_2a_resident_texture_test PRIVATE runtime ${eod_xxhash_SOURCE_DIR})

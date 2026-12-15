@@ -6309,13 +6309,17 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
         Packet p;
         if (size < sizeof p) return;
         std::memcpy(&p, data, sizeof p);
+#ifdef EOD_PLUME  // g_r (renderer counters) exists only with the Plume backend
         ++g_r.cmd_obj_finalize_total;
         ++g_r.r02b_win_obj_fin;
         const uint64_t t0 = platform_time_us();
+#endif
         begin_object(p);
         finalize();
         g_active = false;
+#ifdef EOD_PLUME
         g_r.prof_obj_fin_us += platform_time_us() - t0;
+#endif
         break;
     }
     case CMD_OBJ: {
@@ -6330,8 +6334,10 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
         g_active = false;
         break;
     case CMD_DIRECT_FINALIZE:
+#ifdef EOD_PLUME
         ++g_r.cmd_direct_finalize_total;
         ++g_r.r02b_win_dir_fin;
+#endif
         finalize();
         g_active = false;
         break;

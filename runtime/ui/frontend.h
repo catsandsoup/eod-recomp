@@ -5,10 +5,10 @@
 // overlay (overlay_core.cpp) feeds Input, applies Effects and draws the View
 // (frontend_draw.cpp). Unit-tested by tests/frontend_menu_test.cpp.
 //
-// Tabs: GRAPHICS | MODS | SETTINGS | INPUTS | ONLINE (L1/R1). D-pad/stick moves,
-// left/right changes "< value >" rows, Cross/A selects or toggles, Circle/B goes
-// back (closes at the top level), Square/X opens details, Triangle/Y resets the
-// tab to defaults, L2/R2 move a mod in the load order. The native game menus are
+// Top bar: HOME | CAREER | QUICK RACE | MULTIPLAYER | MODS | SETTINGS | CHEATS (L1/R1, see nav_index).
+// L2/R2 switch sections inside a screen. D-pad/stick moves, left/right changes "< value >" rows,
+// Cross/A selects or toggles, Circle/B goes back (closes at the top level), Square/X opens details,
+// Triangle/Y resets the tab to defaults. The native game menus are
 // untouched: this front end only holds recomp settings, mods and online setup.
 #pragma once
 #include <array>
@@ -20,6 +20,8 @@
 
 #include "../app/game_frontend.h"
 #include "../core/config.h"
+#include "local_play.h"
+#include "mod_manager.h"
 
 namespace frontend {
 
@@ -34,7 +36,9 @@ struct Input {
     int dx = 0, dy = 0;           // -1/0/1 (repeat handled by Repeater)
     bool accept = false, back = false, details = false, reset = false;
     bool prev_tab = false, next_tab = false;
-    int move = 0;                 // L2/R2: -1 up, +1 down (mod load order)
+    int section = 0;              // L2/R2 / PageUp-PageDown: previous/next section inside a screen (mod sections,
+                                  // settings pages, browser categories, rules pages). L1/R1 only ever switch top tabs.
+    int page = 0;                 // right stick up/down (edge): -1 / +1 page jump in grids
     bool close = false;           // Start / F1: close the menu
     int key = 0;                  // a keyboard key pressed (Windows VK code, for rebinding / text)
     char ch = 0;                  // printable character typed (text fields)
@@ -44,6 +48,11 @@ struct Input {
     bool mouse_moved = false, click = false;
     float mx = -1, my = -1, wheel = 0;
     float slider_fraction = -1;  // pointer position on an adjustable track
+    // Per-device edges for "Press A to join" and controller-loss handling (not ORed: each pad separately).
+    bool port_connected[4] = {};
+    uint16_t port_pressed[4] = {};
+    bool kb_accept = false, kb_back = false;  // Enter / Esc this frame
+    int source = -1;              // device whose press produced accept this frame (0..3 port, kKeyboardDevice)
 };
 
 // Auto-repeat for held directions (350 ms, then 100 ms).
@@ -72,17 +81,6 @@ struct Row {
     float slider_fraction = -1;  // 0..1 draws a track in the value area
     bool checked = false;  // Check rows
 };
-
-// Built-in and discovered mods (MOD_SYSTEM_SCOPE.md section 5; the loader is a later task).
-struct ModEntry {
-    std::string id, name, version, author, kind, description, conflict;
-    bool enabled = true, builtin = false;
-};
-// Lists <root>/*/mod.json (name/version/author/description/kind read with a tolerant
-// scan, no JSON library). Missing root: empty list. Invalid manifests are listed with
-// a conflict reason so the menu shows them red.
-std::vector<ModEntry> discover_mods(const std::string &root);
-std::vector<ModEntry> builtin_mods();
 
 // The custom music library as the MODS tab sees it (runtime/iop/custom_music.h; the host
 // supplies an adapter, so this model stays free of audio and OS code).
@@ -115,7 +113,10 @@ struct Effects {
     bool verbose_logging = false; // verbose logging toggled live
     bool keys = false;           // keyboard bindings changed
     bool input_layout = false;   // controller/keyboard layout, keyboard port, deadzones
-    bool swap_ports = false;     // exchange P1 and P2 controllers
+    std::vector<std::pair<int, int>> port_swaps;  // exchange these player ports, in order (INPUTS Swap, seat binding)
+    bool remount_mods = false;   // the mod library changed: re-apply the local mount stack (mods::apply_local_mounts)
+    bool pick_mod_file = false;  // open the native file picker for a .eodmod/.eodshare (result: Menu::import_mod_file)
+    bool open = false;           // open the menu (controller lost mid-match)
     bool open_editor = false;    // open the Track / World Editor (flicker-free return to menu)
     bool quit = false;           // the error screen's Quit
     bool choose_disc = false;    // the error screen's disc chooser was confirmed: path in disc_path
@@ -129,7 +130,9 @@ enum class PlumeLook { Unavailable, Classic, Modern };
 struct HostInfo {
     std::string version = "0.0.0";
     std::string device[4];          // "DualShock 4", "Keyboard", "None" (ports 0..3)
-    std::string mods_root;          // where discover_mods looks
+    bool xbox[4] = {};              // Xbox-style glyphs for the pad on that port
+    std::string mods_root;          // the mod library root (overlay_platform_mods_root)
+    bool file_picker = false;       // the platform has a native file picker
     std::string log_path;           // active persistent session log file (or log dir)
     std::string crash_dir;          // directory where automatic crash dumps are saved
     bool pause_supported = true;
@@ -173,11 +176,22 @@ public:
     bool dirty() const { return dirty_; }
     void clear_dirty() { dirty_ = false; }
 
-    // Mods tab state
-    std::vector<ModEntry> &mods() { return mods_; }
-    std::vector<std::string> active_mod_ids() const;
-    void rescan_mods();
-    void store_mods();  // cfg().mods <- the discovered mods' toggles and order; marks the menu dirty
+    // MODS tab (mod_manager.h); the Custom Music sub-list stays a row list (music_open()).
+    ModManager &mod_manager() { return mods_; }
+    void import_mod_file(const std::string &path) { mods_.import_file(path); }
+    void set_time_ms(uint64_t now_ms) { now_ms_ = now_ms; }  // the host's clock (job polling)
+
+    // Split-screen seats ("Press A to join", local_play.h)
+    const SeatJoin &seat_join() const { return seat_join_; }
+    bool seat_screen_open() const { return !error_active() && tab_ == Tab::Play && sub_screen_ == SubScreen::SeatSetup; }
+    void open_seat_screen(int opener_device);
+    const std::vector<int> &seat_devices() const { return seat_devices_; }  // committed seats (device per player)
+    int inputs_swap_from() const { return swap_from_; }                      // INPUTS: first port picked for Swap
+    // Mid-match controller watch: called every frame (menu open or closed). split_gameplay = a local
+    // split-screen match is running. Returns open/close/port_swaps for the host.
+    Effects watch_match(const Input &in, bool split_gameplay);
+    int lost_seat() const { return watch_.lost_seat(); }
+    const std::string &toast() const { return toast_; }
 
     // Error screen (missing/corrupt content, no disc): replaces the tabs until resolved.
     // fatal: the game cannot continue (a game panic); the screen offers only QUIT.
@@ -210,7 +224,7 @@ public:
     int distinct_chassis_count() const;
 
     // Screen B (Visual Mode, Map & Car Browser) & Screen C (Customize Rules Drawer) state
-    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer };
+    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer, SeatSetup };
     SubScreen sub_screen() const { return sub_screen_; }
     void set_sub_screen(SubScreen s);
     bool home_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::HomeHub; }
@@ -222,6 +236,12 @@ public:
     void activate_home_card(int idx, Effects &fx);
     void activate_multi_card(int idx, Effects &fx);
     void select_home_nav(int nav_idx);
+    // The one tab model: the top bar's pills (HOME, CAREER, QUICK RACE, MULTIPLAYER, MODS, SETTINGS, CHEATS).
+    // L1/R1 step between pills (wrapping) on every screen; sections inside a screen are on L2/R2
+    // (Input::section). SETTINGS holds three pages (Settings, Graphics, Inputs).
+    static constexpr int kNavCount = 7;
+    int nav_index() const;
+    void step_nav(int dir);
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
     int browser_selected() const { return browser_sel_; }
@@ -277,7 +297,10 @@ private:
     void close_map_picker();
     void sync_draft_from_preset(uint8_t preset_id);
     void push_mutator_draft();
-    void launch_offline_match(bool split);
+    void launch_offline_match(bool split, Effects &fx);
+    void commit_seats();
+    Effects update_seat_screen(const Input &in);
+    void export_share(Effects &fx);
     void launch_career(bool classic_hub, bool new_career);
     void change(const Row &row, int dir, Effects &fx);
     void activate(const Row &row, Effects &fx);
@@ -321,7 +344,15 @@ private:
     int sel_[(int)Tab::Count + 1] = {};
     int scroll_[(int)Tab::Count + 1] = {};
     std::vector<Row> rows_[(int)Tab::Count + 1];  // [Count] = error screen
-    std::vector<ModEntry> mods_;
+    ModManager mods_;
+    uint64_t now_ms_ = 0;
+    SeatJoin seat_join_;
+    std::vector<int> seat_devices_;  // committed: device per player (0..3 port, kKeyboardDevice)
+    SeatWatch watch_;
+    int last_source_ = -1;
+    bool mods_live_ = false;  // the mod manager was opened since the MODS tab was entered
+    int swap_from_ = -1;
+    std::string toast_;
     std::shared_ptr<MusicSource> music_;
     std::vector<MusicSong> music_songs_;  // as of the last rows_mods()
     bool music_open_ = false;

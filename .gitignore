@@ -20,6 +20,8 @@ work/
 
 # Local mod packages contain retail-derived assets; publish source tools only.
 mods/
+# The mod system source (C++), not a local mod package.
+!runtime/mods/
 imgui.ini
 .build/
 tools/editor_macos/.build/
