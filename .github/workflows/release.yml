@@ -1,4 +1,4 @@
-# Builds the Windows (64/32-bit) and Linux binaries and publishes them as a
+# Builds the Windows 64-bit, Linux and macOS binaries and publishes them as a
 # GitHub release.
 #
 # The C translation in gen/ is generated from the game's executable, which is
@@ -45,10 +45,6 @@ jobs:
             toolchain: cmake/mingw-x86_64.cmake
             strip: x86_64-w64-mingw32-strip
             archive: eod-win64.zip
-          - target: win32
-            toolchain: cmake/mingw-i686.cmake
-            strip: i686-w64-mingw32-strip
-            archive: eod-win32.zip
           - target: linux-x86_64
             toolchain: ""
             strip: strip
@@ -216,12 +212,16 @@ jobs:
             tag="build-$GITHUB_RUN_NUMBER"
           fi
           cd out
-          sha256sum eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg > SHA256SUMS
-          files="eod-win64.zip eod-win32.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg SHA256SUMS"
+          sha256sum eod-win64.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg > SHA256SUMS
+          files="eod-win64.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg SHA256SUMS"
           case "$tag" in
             v1.1.1|v1.1.1-*)
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
                 --title "Eve of Destruction Remaster 1.1.1 prerelease" --notes-file ../dist/prerelease-1.1.1.md --prerelease --latest=false
+              ;;
+            *-preview)  # a preview: notes from dist/prerelease-preview.md
+              gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                --title "Eve of Destruction Remaster ${tag#v}" --notes-file ../dist/prerelease-preview.md --prerelease --latest=false
               ;;
             v*)  # a version: full release with the notes from dist/release-v1.0.md
               sed "s/@VERSION@/${tag#v}/g; s/@COMMIT@/${GITHUB_SHA::7}/g" ../dist/release-v1.0.md > notes.md
@@ -235,7 +235,6 @@ jobs:
           The game is **not** included: you need your own copy of the NTSC-U disc (SLUS_209.10, v1.00). Choose your game ISO when the Windows app asks. See README.txt inside the archive.
 
           * \`eod-win64.zip\`: Windows 7 or later, 64-bit (recommended)
-          * \`eod-win32.zip\`: Windows 7 or later, 32-bit
           * \`eod-linux-x86_64.tar.gz\`: headless Linux test build
           EOF
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
