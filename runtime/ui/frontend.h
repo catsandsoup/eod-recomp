@@ -242,6 +242,7 @@ public:
     static constexpr int kNavCount = 7;
     int nav_index() const;
     void step_nav(int dir);
+    bool first_run() const { return first_run_; }
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
     int browser_selected() const { return browser_sel_; }
@@ -356,6 +357,7 @@ private:
     std::shared_ptr<MusicSource> music_;
     std::vector<MusicSong> music_songs_;  // as of the last rows_mods()
     bool music_open_ = false;
+    bool first_run_ = false;  // this open is the first launch: SETTINGS shows the accessibility setup first
     int map_return_row_ = -1;
     std::string remove_player_;
     bool details_ = false;

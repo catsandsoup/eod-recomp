@@ -25,20 +25,41 @@ using frontend::Glyphs;
 const ImU32 kOrange = IM_COL32(234, 179, 8, 255);   // the hub accent (top bar, focus)
 const ImU32 kOrangeDim = IM_COL32(234, 179, 8, 60);
 const ImU32 kWhite = IM_COL32(236, 232, 224, 255);
-const ImU32 kGrey = IM_COL32(150, 146, 140, 255);
-const ImU32 kDisabled = IM_COL32(110, 106, 100, 255);
+// Secondary and disabled text: raised to >= 4.5:1 / 3:1 on the charcoal panels; brighter still in high contrast
+// (set per frame by apply_theme).
+ImU32 kGrey = IM_COL32(170, 176, 186, 255);
+ImU32 kDisabled = IM_COL32(128, 134, 144, 255);
+bool g_high_contrast = false;
+const uint16_t *g_pad = kMenuPadButtons;  // the menu's button remap this frame (Config::menu_pad)
+
+void apply_theme(bool high_contrast) {
+    g_high_contrast = high_contrast;
+    kGrey = high_contrast ? IM_COL32(232, 236, 242, 255) : IM_COL32(170, 176, 186, 255);
+    kDisabled = high_contrast ? IM_COL32(176, 180, 188, 255) : IM_COL32(128, 134, 144, 255);
+}
 const ImU32 kRed = IM_COL32(230, 60, 46, 255);
 const ImU32 kGreen = IM_COL32(110, 210, 90, 255);
 
 struct D {
     ImDrawList *dl;
     ImFont *font;
-    float s;  // scale: 1.0 at 720 pixels high
+    float s;         // scale: 1.0 at 720 pixels high
+    float t = 1.0f;  // the player's text size (Config::text_size / 100): text, rows and bars grow with it
 };
 
-ImVec2 text_size(const D &d, float px, const char *t) { return d.font->CalcTextSizeA(px, 1e9f, 0, t); }
+// Every menu text size goes through here: never below 26 px at 1080p (Xbox XAG 101: 17.33 at 720p), times the
+// player's text size. Layout values written as N * s are design sizes at 100%.
+constexpr float kMinTextPx = 17.4f;
+float tp(const D &d, float px) { return std::max(px, kMinTextPx * d.s) * d.t; }
+// How far content below the top bar and breadcrumb moves down at a text size above 100%.
+float top_shift(const D &d) { return 68.0f * d.s * (d.t - 1.0f); }
+// Top edge of the footer prompt bar (its height grows with the text size).
+float foot_top(const D &d, float H) { return H - (18.0f + 44.0f * d.t) * d.s; }
+
+ImVec2 text_size(const D &d, float px, const char *t) { return d.font->CalcTextSizeA(tp(d, px), 1e9f, 0, t); }
 
 void text(const D &d, float px, float x, float y, ImU32 col, const char *t, bool shadow = true) {
+    px = tp(d, px);
     if (shadow) d.dl->AddText(d.font, px, ImVec2(x + 1.5f * d.s, y + 1.5f * d.s), IM_COL32(0, 0, 0, 200), t);
     d.dl->AddText(d.font, px, ImVec2(x, y), col, t);
 }
@@ -58,7 +79,7 @@ void text_fit_clipped(const D &d, float px, float x, float y, float max_w, ImU32
         while (s.size() > 3 && text_size(d, fpx, (s + "...").c_str()).x > max_w) s.pop_back();
         s += "...";
     }
-    d.dl->PushClipRect(ImVec2(x - 2.0f, y - 4.0f), ImVec2(x + max_w + 2.0f, y + px + 10.0f), true);
+    d.dl->PushClipRect(ImVec2(x - 2.0f, y - 4.0f), ImVec2(x + max_w + 2.0f, y + tp(d, px) + 10.0f), true);
     text(d, fpx, x, y, col, s.c_str());
     d.dl->PopClipRect();
 }
@@ -73,6 +94,11 @@ void image(const D &d, Spr s, ImVec2 a, ImVec2 b, ImU32 tint = IM_COL32_WHITE) {
 // faint texture when it is loaded (UIACTION.RES); nothing is drawn in its place when it is not.
 void panel(const D &d, ImVec2 a, ImVec2 b, float fill_alpha = 0.92f) {
     const float s = d.s, r = 6 * s;
+    if (g_high_contrast) {
+        d.dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, 255), r);
+        d.dl->AddRect(a, b, IM_COL32(255, 255, 255, 230), r, 0, 2.0f * s);
+        return;
+    }
     const int al = (int)(255 * fill_alpha);
     d.dl->AddRectFilled(ImVec2(a.x + 3 * s, a.y + 6 * s), ImVec2(b.x + 3 * s, b.y + 6 * s), IM_COL32(0, 0, 0, 110), r + 2 * s);
     d.dl->AddRectFilledMultiColor(a, b, IM_COL32(34, 37, 44, al), IM_COL32(30, 33, 40, al), IM_COL32(18, 20, 24, al),
@@ -90,10 +116,11 @@ enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Section
 float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     const float s = d.s;
     auto label = [&](const char *t) {
-        const float px = hgt * 0.62f;
-        const float w = std::max(hgt, text_size(d, px, t).x + hgt * 0.5f);
+        const float px = std::max(hgt * 0.62f, std::min(hgt * 0.8f, kMinTextPx * s));
+        const float tw = d.font->CalcTextSizeA(px, 1e9f, 0, t).x;
+        const float w = std::max(hgt, tw + hgt * 0.5f);
         d.dl->AddRect(ImVec2(x, y + 1 * s), ImVec2(x + w, y + hgt - 1 * s), IM_COL32(226, 232, 240, 200), 4 * s, 0, 1.5f * s);
-        d.dl->AddText(d.font, px, ImVec2(x + (w - text_size(d, px, t).x) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), IM_COL32(241, 245, 249, 255), t);
+        d.dl->AddText(d.font, px, ImVec2(x + (w - tw) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), IM_COL32(241, 245, 249, 255), t);
         return w;
     };
     auto art = [&](Spr sp, float aspect, const char *fallback) {
@@ -115,36 +142,35 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
         default: return 0;
         }
     }
-    if (style == Glyphs::Xbox) {
-        switch (g) {
-        case G::Navigate: return art(Spr::PadDpad, 1.0f, "D-PAD");
-        case G::Accept: return label("A");
-        case G::Back: return label("B");
-        case G::Details: return label("X");
-        case G::Reset: return label("Y");
-        case G::PrevTab: return label("LB");
-        case G::NextTab: return label("RB");
-        case G::Section: return label("LT/RT");
-        case G::Start: return label("MENU");
-        default: return 0;
-        }
-    }
+    if (g == G::Navigate) return art(Spr::PadDpad, 1.0f, "D-PAD");
+    if (g == G::Start) return label(style == Glyphs::Xbox ? "MENU" : "START");
+    // Pad actions follow the player's remap (Config::menu_pad): the button now holding the action is shown.
+    const bool xbox = style == Glyphs::Xbox;
+    auto button = [&](int action, float at_x) {
+        const uint16_t bit = g_pad[action];
+        static const Spr kArt[MENU_ACTION_COUNT] = {Spr::PadCross, Spr::PadCircle, Spr::PadSquare, Spr::PadTriangle,
+                                                    Spr::PadL1, Spr::PadR1, Spr::PadL2, Spr::PadR2};
+        static const float kAspect[MENU_ACTION_COUNT] = {1, 1, 1, 1, 32.0f / 19, 32.0f / 19, 32.0f / 28, 32.0f / 28};
+        int i = 0;
+        while (i < MENU_ACTION_COUNT && kMenuPadButtons[i] != bit) ++i;
+        const float keep = x;
+        x = at_x;
+        const float w = i == MENU_ACTION_COUNT ? 0.0f
+                        : xbox ? label(menu_button_name(bit, true)) : art(kArt[i], kAspect[i], menu_button_name(bit, false));
+        x = keep;
+        return w;
+    };
     switch (g) {
-    case G::Navigate: return art(Spr::PadDpad, 1.0f, "D-PAD");
-    case G::Accept: return art(Spr::PadCross, 1, "CROSS");
-    case G::Back: return art(Spr::PadCircle, 1, "CIRCLE");
-    case G::Details: return art(Spr::PadSquare, 1, "SQUARE");
-    case G::Reset: return art(Spr::PadTriangle, 1, "TRIANGLE");
-    case G::PrevTab: return art(Spr::PadL1, 32.0f / 19, "L1");
-    case G::NextTab: return art(Spr::PadR1, 32.0f / 19, "R1");
+    case G::Accept: return button(MENU_ACCEPT, x);
+    case G::Back: return button(MENU_BACK, x);
+    case G::Details: return button(MENU_DETAILS, x);
+    case G::Reset: return button(MENU_RESET, x);
+    case G::PrevTab: return button(MENU_TAB_LEFT, x);
+    case G::NextTab: return button(MENU_TAB_RIGHT, x);
     case G::Section: {
-        if (!ui_art::sprite(Spr::PadL2).ok() || !ui_art::sprite(Spr::PadR2).ok()) return label("L2/R2");
-        const float w = hgt * 32.0f / 28;
-        image(d, Spr::PadL2, ImVec2(x, y), ImVec2(x + w, y + hgt));
-        image(d, Spr::PadR2, ImVec2(x + w + 3 * s, y), ImVec2(x + 2 * w + 3 * s, y + hgt));
-        return 2 * w + 3 * s;
+        const float w = button(MENU_SECTION_LEFT, x);
+        return w + 3 * s + button(MENU_SECTION_RIGHT, x + w + 3 * s);
     }
-    case G::Start: return label("START");
     default: return 0;
     }
 }
@@ -156,6 +182,7 @@ std::string upper(std::string t) {
 
 // word-wrapped paragraph; returns the height used
 float paragraph(const D &d, float px, float x, float y, float w, ImU32 col, const std::string &t) {
+    px = tp(d, px);
     d.dl->AddText(d.font, px, ImVec2(x, y), col, t.c_str(), nullptr, w);
     return d.font->CalcTextSizeA(px, 1e9f, w, t.c_str()).y;
 }
@@ -186,6 +213,7 @@ ImU32 lerp_col(ImU32 a, ImU32 b, float t) {
 }
 
 void draw_hub_backdrop(ImDrawList *dl, float W, float H, float s) {
+    if (g_high_contrast) { dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 255)); return; }
     // Deep gritty charcoal base (#181A1F)
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(24, 26, 31, 252));
     // Subtle warm motorsport radial/corner vignette
@@ -224,7 +252,7 @@ void draw_hub_backdrop(ImDrawList *dl, float W, float H, float s) {
 void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int active_nav, std::vector<Hit> &hits) {
     const float s = d.s;
     const float W = c.w;
-    const float bar_h = 68.0f * s;
+    const float bar_h = (34.0f + 34.0f * d.t) * s;
     const ImU32 kYellow = IM_COL32(234, 179, 8, 255);
     const ImU32 kDarkInk = IM_COL32(16, 18, 22, 255);
 
@@ -237,21 +265,16 @@ void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int
     d.dl->AddRectFilled(ImVec2(brand_x, 15.0f * s), ImVec2(brand_x + 5.0f * s, bar_h - 15.0f * s), kYellow, 2.0f * s);
     const float bpx = 32.0f * s;
     const char *brand = "EVE OF DESTRUCTION";
-    text(d, bpx, brand_x + 14.0f * s, (bar_h - bpx) * 0.5f - 1.0f * s, IM_COL32(248, 250, 252, 255), brand);
     const float brand_w = text_size(d, bpx, brand).x;
-    if (!c.version.empty()) {
-        const std::string ver = "v" + c.version;
-        text(d, 15.0f * s, brand_x + 22.0f * s + brand_w, (bar_h - 15.0f * s) * 0.5f + 4.0f * s, IM_COL32(148, 163, 184, 210), ver.c_str(), false);
-    }
 
     // Right/Center: Clickable / Q-E nav tabs
     static const char *kNavNames[7] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
     const float nav_px = 20.0f * s;
-    const float pill_h = 34.0f * s;
+    const float pill_h = 34.0f * s * d.t;
     const float pill_y = (bar_h - pill_h) * 0.5f;
     const float pad_x = 14.0f * s;
     const float gap = 6.0f * s;
-    const float gh = 22.0f * s;
+    const float gh = 22.0f * s * d.t;
 
     float nav_total = 0.0f;
     float pill_w[7] = {};
@@ -263,9 +286,27 @@ void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int
     const float glyph_gap = 10.0f * s;
     const float prev_w = gh * 1.4f;
     const float next_w = gh * 1.4f;
-    float nx = std::max(brand_x + brand_w + 80.0f * s, nav_right - nav_total - next_w - glyph_gap);
-
-    glyph(d, c.glyphs, G::PrevTab, nx - prev_w - glyph_gap, (bar_h - gh) * 0.5f, gh);
+    // The brand shows when everything fits; at large text sizes the pills get the whole bar and, if even that is
+    // too narrow, scroll so the active pill is always fully visible.
+    const bool show_brand = brand_x + brand_w + 80.0f * s + prev_w + glyph_gap + nav_total + next_w + glyph_gap <= nav_right;
+    const float nav_left = show_brand ? brand_x + brand_w + 80.0f * s : brand_x + prev_w + glyph_gap;
+    const float nav_room = nav_right - next_w - glyph_gap - nav_left;
+    float nx = nav_right - nav_total - next_w - glyph_gap;
+    if (nav_total > nav_room) {
+        float before = 0.0f;
+        for (int i = 0; i < active_nav && i < 7; ++i) before += pill_w[i] + gap;
+        const float active_w = pill_w[std::clamp(active_nav, 0, 6)];
+        nx = nav_left - std::clamp(before + active_w * 0.5f - nav_room * 0.5f, 0.0f, nav_total - nav_room);
+    }
+    if (show_brand) {
+        text(d, bpx, brand_x + 14.0f * s, (bar_h - tp(d, bpx)) * 0.5f - 1.0f * s, IM_COL32(248, 250, 252, 255), brand);
+        if (!c.version.empty()) {
+            const std::string ver = "v" + c.version;
+            text(d, 15.0f * s, brand_x + 22.0f * s + brand_w, bar_h * 0.5f + 2.0f * s, IM_COL32(148, 163, 184, 210), ver.c_str(), false);
+        }
+    }
+    glyph(d, c.glyphs, G::PrevTab, nav_left - prev_w - glyph_gap, (bar_h - gh) * 0.5f, gh);
+    d.dl->PushClipRect(ImVec2(nav_left - 2.0f * s, 0), ImVec2(nav_right - next_w - glyph_gap + 2.0f * s, bar_h), true);
     for (int i = 0; i < 7; ++i) {
         const bool on = (i == active_nav);
         const ImVec2 p0(nx, pill_y), p1(nx + pill_w[i], pill_y + pill_h);
@@ -278,10 +319,12 @@ void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int
         const ImVec2 tsz = text_size(d, nav_px, kNavNames[i]);
         text(d, nav_px, p0.x + (pill_w[i] - tsz.x) * 0.5f, p0.y + (pill_h - tsz.y) * 0.5f,
              on ? kDarkInk : IM_COL32(226, 232, 240, 240), kNavNames[i], !on);
-        hits.push_back({p0.x, p0.y, p1.x, p1.y, HitHomeNav, i});
+        if (p1.x > nav_left && p0.x < nav_right - next_w - glyph_gap)
+            hits.push_back({std::max(p0.x, nav_left), p0.y, std::min(p1.x, nav_right - next_w - glyph_gap), p1.y, HitHomeNav, i});
         nx += pill_w[i] + gap;
     }
-    glyph(d, c.glyphs, G::NextTab, nx + 2.0f * s, (bar_h - gh) * 0.5f, gh);
+    d.dl->PopClipRect();
+    glyph(d, c.glyphs, G::NextTab, nav_right - next_w, (bar_h - gh) * 0.5f, gh);
 }
 
 struct PhotoCardSpec {
@@ -328,7 +371,7 @@ void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, 
 
     // Real GPU track photography with smooth 1.00 -> 1.06 UV zoom
     const auto pic = ui_preview::track(spec.track_key);
-    const float banner_h = (spec.tall ? 96.0f : 76.0f) * s;
+    const float banner_h = (spec.tall ? 96.0f : 76.0f) * s * d.t;
     const ImVec2 img_p1(p1.x, p1.y - banner_h + 6.0f * s);
     if (pic.ok()) {
         const float img_w = img_p1.x - p0.x;
@@ -349,7 +392,8 @@ void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, 
         const float zoom = 1.0f + 0.06f * ht;
         half_u /= zoom;
         half_v /= zoom;
-        const ImU32 img_tint = mul_alpha(lerp_col(IM_COL32(215, 215, 220, 255), IM_COL32(255, 255, 255, 255), ht), fade_alpha);
+        const ImU32 img_tint = mul_alpha(g_high_contrast ? IM_COL32(110, 110, 110, 255)  // art yields to text
+                                         : lerp_col(IM_COL32(215, 215, 220, 255), IM_COL32(255, 255, 255, 255), ht), fade_alpha);
         d.dl->AddImage((ImTextureID)pic.tex, p0, img_p1,
                        ImVec2(uc - half_u, vc - half_v), ImVec2(uc + half_u, vc + half_v), img_tint);
     }
@@ -379,7 +423,8 @@ void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, 
 
     // Bold Wreckfest 2 color-block bottom banner
     const ImVec2 bn0(p0.x, p1.y - banner_h), bn1(p1.x, p1.y);
-    const ImU32 banner_fill = mul_alpha(lerp_col(spec.banner_col, IM_COL32(255, 255, 255, 255), 0.08f * ht), fade_alpha);
+    // high contrast: every banner is the yellow accent (dark ink on it is > 9:1)
+    const ImU32 banner_fill = mul_alpha(lerp_col(g_high_contrast ? IM_COL32(250, 204, 21, 255) : spec.banner_col, IM_COL32(255, 255, 255, 255), 0.08f * ht), fade_alpha);
     d.dl->AddRectFilled(bn0, bn1, banner_fill);
     // Subtle dark angled sheen on right side of banner
     ImVec2 sheen[4] = {
@@ -398,11 +443,11 @@ void draw_photo_card(const D &d, ImVec2 a, ImVec2 b, const PhotoCardSpec &spec, 
     const float tpx = fit(d, (spec.tall ? 42.0f : 32.0f) * s, max_tw, spec.title);
     const float spx = fit(d, (spec.tall ? 18.0f : 16.0f) * s, max_tw, spec.subtitle);
     const float title_y = bn0.y + (spec.tall ? 14.0f : 10.0f) * s;
-    const float sub_y = title_y + tpx + 3.0f * s;
+    const float sub_y = title_y + tp(d, tpx) + 3.0f * s;
     const ImU32 ink_title = mul_alpha(IM_COL32(15, 17, 21, 255), fade_alpha);
     const ImU32 ink_sub = mul_alpha(IM_COL32(28, 32, 40, 230), fade_alpha);
-    d.dl->AddText(d.font, tpx, ImVec2(bn0.x + pad_x, title_y), ink_title, spec.title);
-    d.dl->AddText(d.font, spx, ImVec2(bn0.x + pad_x, sub_y), ink_sub, spec.subtitle);
+    d.dl->AddText(d.font, tp(d, tpx), ImVec2(bn0.x + pad_x, title_y), ink_title, spec.title);
+    d.dl->AddText(d.font, tp(d, spx), ImVec2(bn0.x + pad_x, sub_y), ink_sub, spec.subtitle);
     d.dl->PopClipRect();
 
     // Animated crisp border highlight (3.0 * s yellow/white on active card)
@@ -417,7 +462,7 @@ const ImU32 kSeatCol[4] = {IM_COL32(232, 134, 12, 255), IM_COL32(46, 130, 220, 2
 // Player slots P1..P4 at the right end of the footer: filled in the player's colour when a controller is
 // connected on that port (active), outlined and dimmed when not (inactive). Text only, no device drawings.
 float draw_player_slots(const D &d, frontend::Menu &m, float x1, float yc) {
-    const float s = d.s, h = 26.0f * s, px = 17.0f * s, gap = 6.0f * s;
+    const float s = d.s, h = 26.0f * s * d.t, px = 17.0f * s, gap = 6.0f * s;
     const auto &host = m.host();
     float x = x1;
     for (int p = 3; p >= 0; --p) {
@@ -427,7 +472,7 @@ float draw_player_slots(const D &d, frontend::Menu &m, float x1, float yc) {
         const ImVec2 a(x - w, yc - h * 0.5f), b(x, yc + h * 0.5f);
         if (on) d.dl->AddRectFilled(a, b, kSeatCol[p], 4.0f * s);
         else d.dl->AddRect(a, b, IM_COL32(100, 110, 125, 140), 4.0f * s, 0, 1.2f * s);
-        text(d, px, a.x + 8.0f * s, a.y + (h - px) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(120, 128, 140, 200), t.c_str(), false);
+        text(d, px, a.x + 8.0f * s, a.y + (h - tp(d, px)) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(120, 128, 140, 200), t.c_str(), false);
         x -= w + gap;
     }
     return x1 - x;
@@ -437,11 +482,11 @@ float draw_player_slots(const D &d, frontend::Menu &m, float x1, float yc) {
 void draw_hub_footer(const D &d, const Ctx &c, frontend::Menu &m, float bx, float bw, float k, const std::vector<Prompt> &ps) {
     const float s = d.s;
     const float H = c.h;
-    const ImVec2 a(bx + 42.0f * k, H - 62.0f * s), b(bx + bw - 42.0f * k, H - 18.0f * s);
+    const ImVec2 a(bx + 42.0f * k, foot_top(d, H)), b(bx + bw - 42.0f * k, H - 18.0f * s);
     d.dl->AddRectFilled(a, b, IM_COL32(14, 16, 20, 230), 6.0f * s);
     d.dl->AddRect(a, b, IM_COL32(71, 85, 105, 110), 6.0f * s, 0, 1.5f * s);
     const float slots_w = draw_player_slots(d, m, b.x - 12.0f * s, (a.y + b.y) * 0.5f);
-    const float gh = 26.0f * s, px = 20.0f * s;
+    const float gh = 26.0f * s * d.t, px = 20.0f * s;
     float total = 0.0f;
     for (const Prompt &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 32.0f * s;
     float x = std::max(a.x + 16.0f * s, std::min((a.x + b.x - total) * 0.5f, b.x - slots_w - 24.0f * s - total));
@@ -501,7 +546,7 @@ float pill(const D &d, float x, float y, float h, float px, const char *label, b
         d.dl->AddRectFilled(p0, p1, IM_COL32(30, 34, 42, 180), 4 * s);
         d.dl->AddRect(p0, p1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
     }
-    text(d, px, x + 14 * s, y + (h - px) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), label, !on);
+    text(d, px, x + 14 * s, y + (h - tp(d, px)) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), label, !on);
     return w;
 }
 
@@ -527,8 +572,8 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         float x = ba.x;
         x += glyph(d, c.glyphs, G::Section, x, py + 5 * s, 24 * s) + 8 * s;
         for (int i = 0; i < (int)ModSection::Count; ++i) {
-            const float w = pill(d, x, py, 34 * s, 19 * s, frontend::mod_section_label((ModSection)i), (int)mm.section() == i);
-            hits.push_back({x, py, x + w, py + 34 * s, HitModSection, i});
+            const float w = pill(d, x, py, 34 * s * d.t, 19 * s, frontend::mod_section_label((ModSection)i), (int)mm.section() == i);
+            hits.push_back({x, py, x + w, py + 34 * s * d.t, HitModSection, i});
             x += w + 6 * s;
         }
         x += 18 * s;
@@ -536,12 +581,12 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
             x += glyph(d, c.glyphs, G::Reset, x, py + 5 * s, 24 * s) + 8 * s;
             for (int i = 0; i < (int)frontend::ModFilter::Count; ++i) {
                 const char *lbl = frontend::mod_filter_label((frontend::ModFilter)i);
-                const float w = pill(d, x, py + 3 * s, 28 * s, 16 * s, lbl, (int)mm.filter() == i);
-                hits.push_back({x, py + 3 * s, x + w, py + 31 * s, HitModFilter, i});
+                const float w = pill(d, x, py + 3 * s, 28 * s * d.t, 16 * s, lbl, (int)mm.filter() == i);
+                hits.push_back({x, py + 3 * s, x + w, py + 3 * s + 28 * s * d.t, HitModFilter, i});
                 x += w + 5 * s;
             }
         }
-        py += 46 * s;
+        py += 46 * s * d.t;
     }
     const float gx1 = ba.x + (bb.x - ba.x) * 0.60f, dx0 = gx1 + 18 * s;
     // ---- list
@@ -549,7 +594,7 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
     panel(d, la, lb);
     const auto &cards = mm.cards();
     const int focus = mm.focus();
-    const float row_h = 62 * s, gap = 6 * s, pad = 10 * s;
+    const float row_h = 62 * s * d.t, gap = 6 * s, pad = 10 * s;
     const float view_y0 = la.y + pad, view_y1 = lb.y - pad;
     float scroll = 0;
     if (focus >= 0 && focus < (int)cards.size())
@@ -597,10 +642,10 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         std::string sub = cd.kind + (cd.author.empty() ? "" : "  -  " + cd.author);
         if (cd.type == ModCard::Type::Mod && !cd.version.empty()) sub += "  -  " + cd.version;
         if (sub.empty() || cd.wide) {
-            text_fit_clipped(d, 21 * s, tx, t0.y + (row_h - 21 * s) * 0.5f, tw, tcol, cd.title.c_str());
+            text_fit_clipped(d, 21 * s, tx, t0.y + (row_h - tp(d, 21 * s)) * 0.5f, tw, tcol, cd.title.c_str());
         } else {
             text_fit_clipped(d, 21 * s, tx, t0.y + 9 * s, tw, tcol, cd.title.c_str());
-            text_fit_clipped(d, 15 * s, tx, t0.y + 36 * s, tw, kGrey, sub.c_str());
+            text_fit_clipped(d, 15 * s, tx, t0.y + 10 * s + tp(d, 21 * s) + 4 * s, tw, kGrey, sub.c_str());
         }
         hits.push_back({t0.x, t0.y, t1.x, t1.y, HitModCard, (int)i});
     }
@@ -621,17 +666,18 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
                 d.dl->PopClipRect();
                 yy += ph;
             }
-            const float banner_h = 58 * s;
+            const float banner_h = 58 * s * d.t;
             d.dl->AddRectFilled(ImVec2(da.x, yy), ImVec2(db.x, yy + banner_h), IM_COL32(234, 179, 8, 255),
                                 pic.ok() ? 0.0f : 6 * s, pic.ok() ? 0 : ImDrawFlags_RoundCornersTop);
             const float tpx = fit(d, 30 * s, x1 - x0, f->title.c_str());
-            d.dl->AddText(d.font, tpx, ImVec2(x0, yy + (banner_h - tpx) * 0.5f), IM_COL32(15, 17, 21, 255), f->title.c_str());
+            d.dl->AddText(d.font, tp(d, tpx), ImVec2(x0, yy + (banner_h - tp(d, tpx)) * 0.5f), IM_COL32(15, 17, 21, 255), f->title.c_str());
             yy += banner_h + 12 * s;
             auto kv = [&](const char *key, const std::string &v, ImU32 col) {
                 if (v.empty()) return;
+                const float kw = 100 * s * d.t;
                 text(d, 17 * s, x0, yy, kGrey, key);
-                text_fit_clipped(d, 17 * s, x0 + 100 * s, yy, x1 - x0 - 100 * s, col, v.c_str());
-                yy += 24 * s;
+                text_fit_clipped(d, 17 * s, x0 + kw, yy, x1 - x0 - kw, col, v.c_str());
+                yy += tp(d, 17 * s) + 6 * s;
             };
             kv("TYPE", f->kind, kWhite);
             kv("AUTHOR", f->author, kWhite);
@@ -647,12 +693,12 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
                 const auto actions = mm.details_actions();
                 for (size_t i = 0; i < actions.size(); ++i) {
                     const bool sel = (int)i == mm.details_choice();
-                    const ImVec2 a0(x0, yy), a1(x1, yy + 34 * s);
+                    const ImVec2 a0(x0, yy), a1(x1, yy + 34 * s * d.t);
                     d.dl->AddRectFilled(a0, a1, sel ? IM_COL32(52, 46, 30, 235) : IM_COL32(20, 22, 27, 220), 4 * s);
                     if (sel) d.dl->AddRect(a0, a1, kYellow, 4 * s, 0, 2 * s);
                     const bool destructive = actions[i] == "UNINSTALL" || actions[i] == "DELETE";
                     text(d, 19 * s, x0 + 12 * s, yy + 7 * s, destructive ? kRed : sel ? kYellow : kWhite, actions[i].c_str());
-                    yy += 40 * s;
+                    yy += 40 * s * d.t;
                 }
             } else {
                 d.dl->PushClipRect(ImVec2(x0, yy), ImVec2(x1, db.y - 60 * s), true);
@@ -705,16 +751,16 @@ void draw_seat_screen(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         const ImVec2 a(ba.x + i * (cw + gap), cy0), b(a.x + cw, cy1);
         const ImU32 col = kSeatCol[i];
         panel(d, a, b, seat.joined ? 0.96f : 0.8f);
-        const float banner_h = 84 * s;
+        const float banner_h = 84 * s * d.t;
         const ImVec2 bn0(a.x, b.y - banner_h);
         d.dl->AddRectFilled(bn0, b, seat.joined ? col : mul_alpha(col, 0.22f), 6 * s, ImDrawFlags_RoundCornersBottom);
         const ImU32 ink = seat.joined ? IM_COL32(15, 17, 21, 255) : IM_COL32(200, 206, 216, 200);
         const std::string name = "PLAYER " + std::to_string(i + 1);
         const float npx = fit(d, 34 * s, cw - 32 * s, name.c_str());
-        d.dl->AddText(d.font, npx, ImVec2(bn0.x + 16 * s, bn0.y + 12 * s), ink, name.c_str());
+        d.dl->AddText(d.font, tp(d, npx), ImVec2(bn0.x + 16 * s, bn0.y + 12 * s), ink, name.c_str());
         const float cx = (a.x + b.x) * 0.5f;
         if (!seat.joined) {
-            d.dl->AddText(d.font, 17 * s, ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + npx), ink, "OPEN SLOT");
+            d.dl->AddText(d.font, tp(d, 17 * s), ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + tp(d, npx)), ink, "OPEN SLOT");
             prompt_line(d, c.glyphs, G::Accept, "Press", "to join", cx, a.y + (b.y - banner_h - a.y) * 0.42f, 22 * s, kWhite);
             const char *kb = "Keyboard: Enter";
             text(d, 16 * s, cx - text_size(d, 16 * s, kb).x * 0.5f, a.y + (b.y - banner_h - a.y) * 0.42f + 44 * s, kGrey, kb);
@@ -723,7 +769,7 @@ void draw_seat_screen(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         const bool kbd = seat.device == frontend::kKeyboardDevice;
         const frontend::PadType t = kbd ? frontend::PadType::Keyboard : frontend::pad_type_of(host.device[seat.device], host.xbox[seat.device]);
         const std::string dev = kbd ? "Keyboard" : frontend::friendly_device_name(host.device[seat.device], host.xbox[seat.device]);
-        d.dl->AddText(d.font, 17 * s, ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + npx), ink, "READY");
+        d.dl->AddText(d.font, tp(d, 17 * s), ImVec2(bn0.x + 16 * s, bn0.y + 14 * s + tp(d, npx)), ink, "READY");
         const float dpx = fit(d, 22 * s, cw - 28 * s, dev.c_str());
         text(d, dpx, cx - text_size(d, dpx, dev.c_str()).x * 0.5f, a.y + 40 * s, kWhite, dev.c_str());
         prompt_line(d, glyphs_for(t, c.glyphs), G::Back, "Press", "to leave", cx, b.y - banner_h - 48 * s, 17 * s, kGrey);
@@ -760,7 +806,9 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     // Fit uniformly across all aspect ratios (4:3, 16:9, 16:10, ultrawide, 640x480..4K)
     // so every menu tab, row, and control stays 100% visible on screen.
     const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
-    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale};
+    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale, std::clamp(m.cfg().text_size, 100, 200) / 100.0f};
+    apply_theme(m.cfg().high_contrast);
+    g_pad = m.cfg().menu_pad;
     const float s = d.s, W = c.w, H = c.h;
     // fit a 16:9 layout box in the window (wider screens keep it centred)
     const float bw = std::min(W, H * 16.0f / 9.0f), bx = (W - bw) * 0.5f;
@@ -804,8 +852,8 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         const float pad_x = 42.0f * k;
         const float grid_x0 = bx + pad_x;
         const float grid_x1 = bx + bw - pad_x;
-        const float grid_y0 = 94.0f * s + slide_y;
-        const float grid_y1 = H - 80.0f * s + slide_y;
+        const float grid_y0 = 94.0f * s + top_shift(d) + slide_y;
+        const float grid_y1 = foot_top(d, H) - 18.0f * s + slide_y;
         const float gap = 18.0f * s;
         const float grid_w = grid_x1 - grid_x0;
         const float grid_h = std::max(120.0f * s, grid_y1 - grid_y0);
@@ -868,20 +916,20 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
 
         const float pad_x = 42.0f * k;
         const float hx = bx + pad_x;
-        const float hy = 86.0f * s + slide_y;
+        const float hy = 86.0f * s + top_shift(d) * 0.5f + slide_y;
         const float hdr_px = 46.0f * s;
         const char *crumb = "MAIN MENU / ";
         const char *title = "MULTIPLAYER";
         const float crumb_w = text_size(d, hdr_px, crumb).x;
         text(d, hdr_px, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb);
         text(d, hdr_px, hx + crumb_w, hy, mul_alpha(IM_COL32(250, 204, 21, 255), ease), title);
-        dl->AddRectFilled(ImVec2(hx, hy + hdr_px + 4.0f * s), ImVec2(hx + 110.0f * s, hy + hdr_px + 8.0f * s),
+        dl->AddRectFilled(ImVec2(hx, hy + tp(d, hdr_px) + 4.0f * s), ImVec2(hx + 110.0f * s, hy + tp(d, hdr_px) + 8.0f * s),
                           mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
 
         const float grid_x0 = bx + pad_x;
         const float grid_x1 = bx + bw - pad_x;
-        const float grid_y0 = hy + hdr_px + 24.0f * s;
-        const float grid_y1 = H - 82.0f * s + slide_y;
+        const float grid_y0 = hy + tp(d, hdr_px) + 24.0f * s;
+        const float grid_y1 = foot_top(d, H) - 20.0f * s + slide_y;
         const float gap = 22.0f * s;
         const float card_w = (grid_x1 - grid_x0 - gap * 2.0f) / 3.0f;
 
@@ -1028,7 +1076,8 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     const bool is_seats = !err && !online_modal && !m.quick_rail_open() && m.seat_screen_open();
 
     // panels' geometry
-    const float top = ((play_3col || is_rules) ? 174 : 150) * s + slide_y, bottom = H - 96 * s + slide_y;
+    const float sh = top_shift(d) + ((play_3col || is_rules) ? 32.0f * s * (d.t - 1.0f) : 0.0f);
+    const float top = ((play_3col || is_rules) ? 174 : 150) * s + sh + slide_y, bottom = foot_top(d, H) - 34 * s + slide_y;
     const ImVec2 la(bx + 42 * k, top), lb(bx + (play_3col ? 422 : 668) * k, bottom);
     const ImVec2 ca(bx + 436 * k, top), cb(bx + 866 * k, bottom);
     const ImVec2 ra(bx + (play_3col ? 880 : 690) * k, top), rb(bx + 1238 * k, bottom);
@@ -1036,7 +1085,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     draw_hub_backdrop(dl, W, H, s);
     draw_hub_top_nav(d, c, bx, bw, k, m.nav_index(), hits);
     {
-        const float hx = bx + 42.0f * k, hy = 78.0f * s, hpx = 34.0f * s;
+        const float hx = bx + 42.0f * k, hy = 78.0f * s + 34.0f * s * (d.t - 1.0f), hpx = 34.0f * s;
         std::string crumb = "MAIN MENU / ", title;
         ImU32 title_col = IM_COL32(250, 204, 21, 255);
         if (err || online_modal) {
@@ -1052,13 +1101,13 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         const float cw = text_size(d, hpx, crumb.c_str()).x;
         text(d, hpx, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb.c_str());
         text_fit_clipped(d, hpx, hx + cw, hy, std::max(80.0f * s, max_w - cw), mul_alpha(title_col, ease), title.c_str());
-        dl->AddRectFilled(ImVec2(hx, hy + hpx + 3.0f * s), ImVec2(hx + 90.0f * s, hy + hpx + 6.0f * s),
+        dl->AddRectFilled(ImVec2(hx, hy + tp(d, hpx) + 3.0f * s), ImVec2(hx + 90.0f * s, hy + tp(d, hpx) + 6.0f * s),
                           mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
         // SETTINGS pages, right-aligned on the header line (L2/R2 switch them)
         if (!err && !online_modal && m.nav_index() == 5) {
             static const frontend::Tab kPages[3] = {frontend::Tab::Settings, frontend::Tab::Graphics, frontend::Tab::Inputs};
             static const char *kPageNames[3] = {"GENERAL", "GRAPHICS", "CONTROLS"};
-            const float ppx = 19.0f * s, ph = 32.0f * s, pg = 6.0f * s;
+            const float ppx = 19.0f * s, ph = 32.0f * s * d.t, pg = 6.0f * s;
             float x = bx + bw - 42.0f * k;
             for (int i = 2; i >= 0; --i) {
                 const float w = text_size(d, ppx, kPageNames[i]).x + 28.0f * s;
@@ -1070,7 +1119,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
                     dl->AddRectFilled(p0, p1, IM_COL32(30, 34, 42, 180), 4.0f * s);
                     dl->AddRect(p0, p1, IM_COL32(71, 85, 105, 110), 4.0f * s, 0, 1.0f * s);
                 }
-                text(d, ppx, p0.x + 14.0f * s, p0.y + (ph - ppx) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), kPageNames[i], !on);
+                text(d, ppx, p0.x + 14.0f * s, p0.y + (ph - tp(d, ppx)) * 0.5f, on ? IM_COL32(16, 18, 22, 255) : IM_COL32(226, 232, 240, 240), kPageNames[i], !on);
                 hits.push_back({p0.x, p0.y, p1.x, p1.y, HitTab, (int)kPages[i]});
                 x -= pg;
             }
@@ -1079,7 +1128,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
 
     // Screen A top utility bar (when in 3-column PLAY Hub)
     if (play_3col) {
-        const ImVec2 ua(bx + 42 * k, 134 * s), ub(bx + 1238 * k, 166 * s);
+        const ImVec2 ua(bx + 42 * k, 134 * s + top_shift(d)), ub(bx + 1238 * k, 166 * s + top_shift(d) + 32 * s * (d.t - 1.0f));
         dl->AddRectFilled(ua, ub, IM_COL32(16, 14, 12, 235), 4 * s);
         dl->AddRect(ua, ub, IM_COL32(100, 88, 76, 255), 4 * s, 0, 1.5f * s);
         game_frontend::Snapshot snap;
@@ -1106,7 +1155,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
 
     // Screen C: 4-Subtab Bar for Customize Rules Drawer
     if (is_rules) {
-        const ImVec2 ua(bx + 70 * k, 134 * s), ub(bx + 1210 * k, 166 * s);
+        const ImVec2 ua(bx + 42 * k, 134 * s + top_shift(d)), ub(bx + 1238 * k, 166 * s + top_shift(d) + 32 * s * (d.t - 1.0f));
         static const char *kRuleTabs[4] = {"MODE RULES", "FEATS & WEAPONS", "PHYSICS & SCALE", "BOTS & ROLES"};
         const float tw = (ub.x - ua.x) / 4.0f;
         for (int i = 0; i < 4; ++i) {
@@ -1122,7 +1171,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
 
     // Screen B: Trackmania-style Visual Mode & Map Browser (3 Hero Cards + Categorized Visual Grid)
     if (is_browser) {
-        const ImVec2 ba(bx + 42 * k, 136 * s), bb(bx + 1238 * k, H - 96 * s);
+        const ImVec2 ba(bx + 42 * k, 136 * s + top_shift(d)), bb(bx + 1238 * k, foot_top(d, H) - 34 * s);
         panel(d, ba, bb);
         const float px0 = ba.x + 20 * s, px1 = bb.x - 20 * s;
         float py = ba.y + 14 * s;
@@ -1216,16 +1265,16 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         }
         dl->PopClipRect();
     } else if (is_mods) {
-        draw_mod_manager(d, c, m, ImVec2(bx + 42 * k, 134 * s), ImVec2(bx + bw - 42 * k, H - 78 * s), hits);
+        draw_mod_manager(d, c, m, ImVec2(bx + 42 * k, 134 * s + top_shift(d)), ImVec2(bx + bw - 42 * k, foot_top(d, H) - 16 * s), hits);
     } else if (is_seats) {
-        draw_seat_screen(d, c, m, ImVec2(bx + 42 * k, 134 * s), ImVec2(bx + bw - 42 * k, H - 78 * s));
+        draw_seat_screen(d, c, m, ImVec2(bx + 42 * k, 134 * s + top_shift(d)), ImVec2(bx + bw - 42 * k, foot_top(d, H) - 16 * s));
     } else {
     panel(d, la, lb);
     if (play_3col) panel(d, ca, cb);
     panel(d, ra, rb);
 
     // left: rows
-    const float pad = 22 * s, rh = 46 * s;
+    const float pad = 22 * s, rh = 46 * s * d.t;
     const float lx0 = la.x + pad, lx1 = lb.x - pad, ly0 = la.y + pad, ly1 = lb.y - pad;
     const int visible = std::max(1, (int)((ly1 - ly0) / rh));
     int sel = m.selected();
@@ -1619,7 +1668,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
     draw_menu_body(dl, m, c, hits);
     const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
-    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale};
+    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale, std::clamp(m.cfg().text_size, 100, 200) / 100.0f};
     if (m.lost_seat() >= 0) {
         hits.clear();
         draw_lost_seat(d, c, m, c.w, c.h);

@@ -344,15 +344,17 @@ frontend::Input gather_input(bool &toggled) {
             overlay_platform_device(p, &xbox);
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
-        if ((pr & PAD_CROSS) && in.source < 0) in.source = p;
-        in.accept |= (pr & PAD_CROSS) != 0;
-        in.back |= (pr & PAD_CIRCLE) != 0;
-        in.details |= (pr & PAD_SQUARE) != 0;
-        in.reset |= (pr & PAD_TRIANGLE) != 0;
-        in.prev_tab |= (pr & PAD_L1) != 0;
-        in.next_tab |= (pr & PAD_R1) != 0;
-        if (pr & PAD_L2) in.section = -1;
-        if (pr & PAD_R2) in.section = 1;
+        // menu actions follow the player's remap (Config::menu_pad, a permutation of the eight face/shoulder buttons)
+        const uint16_t *mp = g_config.menu_pad;
+        if ((pr & mp[MENU_ACCEPT]) && in.source < 0) in.source = p;
+        in.accept |= (pr & mp[MENU_ACCEPT]) != 0;
+        in.back |= (pr & mp[MENU_BACK]) != 0;
+        in.details |= (pr & mp[MENU_DETAILS]) != 0;
+        in.reset |= (pr & mp[MENU_RESET]) != 0;
+        in.prev_tab |= (pr & mp[MENU_TAB_LEFT]) != 0;
+        in.next_tab |= (pr & mp[MENU_TAB_RIGHT]) != 0;
+        if (pr & mp[MENU_SECTION_LEFT]) in.section = -1;
+        if (pr & mp[MENU_SECTION_RIGHT]) in.section = 1;
         if ((pr & PAD_START) && !(f.held & PAD_SELECT)) in.close = true;
         if (!dx) dx = f.dx;
         if (!dy) dy = f.dy;

@@ -53,6 +53,7 @@ static int find(Menu &m, const std::string &id) {
 int main() {
     {
         Config graphics;
+        graphics.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         graphics.modern_renderer = true;
         graphics.modern_shadows = 40;
         Menu menu(graphics);
@@ -92,6 +93,7 @@ int main() {
         }
     }
     Config cfg;
+    cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
     Menu m(cfg);
     m.open();
     // tabs: L1/R1 only ever step the top bar (HOME CAREER QUICK-RACE MULTIPLAYER MODS SETTINGS CHEATS), wrapping
@@ -416,6 +418,7 @@ int main() {
 
         // the Menu: picking Split-Screen opens the seat screen; Start commits; the launch binds the pads
         Config scfg;
+        scfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         Menu sm(scfg);
         auto snet = std::make_shared<FakeNet>();
         sm.set_network(snet);
@@ -601,6 +604,7 @@ int main() {
 
     // Couch route: PLAY tab -> Online session -> Host / Join by Code
     Config couch_cfg;
+    couch_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
     Menu couch(couch_cfg);
     couch.set_network(net);
     couch.open();
@@ -713,6 +717,7 @@ int main() {
     // Turbo explains the local driving input even when a guest cannot edit the room rule.
     {
         Config input_cfg;
+        input_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         input_cfg.keys[KEY_L2] = "A, J, Space";
         Menu turbo_menu(input_cfg);
         turbo_menu.set_network(net);
@@ -797,6 +802,7 @@ int main() {
     // Unified PLAY Hub: Career, Solo, Split-Screen, Rules Drawer, Quick Rail Save Gate & Classic PS2 toggle
     {
         Config hub_cfg;
+        hub_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         Menu hub(hub_cfg);
         auto hnet = std::make_shared<FakeNet>();
         hub.set_network(hnet);
@@ -976,6 +982,7 @@ int main() {
         // Phase 6: Automated cross-mode soak (Hub -> Career -> Warp -> Save & Jump to Online -> Leave -> 4P Split-Screen -> Solo)
         {
             Config soak_cfg;
+            soak_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
             Menu soak(soak_cfg);
             auto snet = std::make_shared<FakeNet>();
             soak.set_network(snet);
@@ -1042,6 +1049,7 @@ int main() {
         // Visual Car Browser: class categories (ALL..MODDED), Trailers/Caravans, and Modded cars
         {
             Config car_cfg;
+            car_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
             Menu car_menu(car_cfg);
             auto cnet = std::make_shared<FakeNet>();
             car_menu.set_network(cnet);
@@ -1066,6 +1074,7 @@ int main() {
         // Host SYNCING MAP roster indicator, MODS/SETTINGS online awareness, and discover_mods filtering
         {
             Config hg_cfg;
+            hg_cfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
             Menu guest(hg_cfg);
             auto gnet = std::make_shared<FakeNet>();
             gnet->snap.phase = game_frontend::Snapshot::Phase::Lobby;
@@ -1127,6 +1136,7 @@ int main() {
     // Settings tab Diagnostics section: live Verbose Logging toggle + session log & crash dump paths
     {
         Config dcfg;
+        dcfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         CHECK(!dcfg.verbose_logging);
         Menu dm(dcfg);
         HostInfo hi;
@@ -1162,6 +1172,7 @@ int main() {
     // Phase 4B Graphics tab: LIVE Detail Preset + LIVE FOV slider (60..120 deg) + Reset
     {
         Config fcfg;
+        fcfg.first_run_done = true;  // past the first-launch accessibility setup (tested on its own)
         CHECK(fcfg.fov == 75);
         Menu fm(fcfg);
         fm.set_tab(Tab::Graphics);
@@ -1378,6 +1389,65 @@ int main() {
         p6_reloaded.mod_manager().bind(nullptr, nullptr);
         p6worker.shutdown();
         fs::remove_all(p6_root, ec);
+    }
+
+    // First launch, text size, contrast and menu button remap (Xbox XAG 101/102/107, Game Accessibility Guidelines)
+    {
+        Config acfg;  // a fresh install: first_run_done = false
+        Menu am(acfg);
+        am.open();
+        CHECK(am.first_run() && am.tab() == Tab::Settings && am.rows()[am.selected()].id == "first_run_done");
+        // text size: 100..200 in steps of 10; high contrast toggles
+        Input right = none(); right.dx = 1;
+        am.select(find(am, "text_size"));
+        for (int i = 0; i < 12; ++i) am.update(right);
+        CHECK(acfg.text_size == 200);
+        Input left = none(); left.dx = -1;
+        for (int i = 0; i < 12; ++i) am.update(left);
+        CHECK(acfg.text_size == 100);
+        am.select(find(am, "high_contrast"));
+        am.update(right);
+        CHECK(acfg.high_contrast);
+        // remap: moving ACCEPT onto Circle swaps it with BACK, so both actions keep a button
+        am.select(find(am, "menu_pad0"));
+        am.update(right);
+        CHECK(acfg.menu_pad[MENU_ACCEPT] == 0x2000 && acfg.menu_pad[MENU_BACK] == 0x4000);
+        bool perm = true;
+        for (int a = 0; a < MENU_ACTION_COUNT; ++a)
+            for (int b = 0; b < a; ++b) perm &= acfg.menu_pad[a] != acfg.menu_pad[b];
+        CHECK(perm);
+        // the seat screen follows the remap: Circle now joins
+        {
+            SeatJoin sj;
+            SeatFrame f;
+            f.connected[0] = true;
+            f.pressed[0] = 0x2000;
+            f.accept = acfg.menu_pad[MENU_ACCEPT];
+            f.back = acfg.menu_pad[MENU_BACK];
+            std::string t;
+            CHECK(sj.update(f, t) == SeatJoin::Result::Joined);
+        }
+        // saved and loaded intact; a damaged MenuButtons line (not a permutation) keeps the defaults
+        const fs::path dir = fs::temp_directory_path() / "eod_frontend_a11y_test";
+        fs::create_directories(dir);
+        const std::string ini = (dir / "eod.ini").string();
+        acfg.first_run_done = true;
+        CHECK(config_save(ini, acfg));
+        Config back;
+        CHECK(config_load(ini, back) && back.high_contrast && back.first_run_done &&
+              back.menu_pad[MENU_ACCEPT] == 0x2000 && back.menu_pad[MENU_BACK] == 0x4000);
+        std::ofstream(ini) << "[Accessibility]\nMenuButtons=16384,16384,32768,4096,1024,2048,256,512\nTextSize=999\n";
+        Config bad;
+        CHECK(config_load(ini, bad) && bad.menu_pad[MENU_ACCEPT] == 0x4000 && bad.menu_pad[MENU_BACK] == 0x2000 &&
+              bad.text_size == 200);
+        fs::remove_all(dir);
+        // CONTINUE leaves the setup for HOME and never shows it again
+        am.select(find(am, "first_run_done"));
+        Input a = none(); a.accept = true;
+        Effects afx = am.update(a);
+        CHECK(!am.first_run() && acfg.first_run_done && afx.save && am.nav_index() == 0);
+        am.open();
+        CHECK(!am.first_run() && find(am, "first_run_done") < 0);
     }
 
     std::printf("%s\n", failures ? "FAILED" : "ok");
