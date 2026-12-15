@@ -579,7 +579,6 @@ ModManager::Outcome ModManager::update(const Input &in, Effects &fx) {
         const auto actions = details_actions();
         if (in.back || in.details || !c) { details_ = false; fx.sound = Sound::Back; return out; }
         if (in.dy) { details_sel_ = std::clamp(details_sel_ + in.dy, 0, (int)actions.size() - 1); fx.sound = Sound::Move; }
-        if (in.move && c->type == ModCard::Type::Mod) move_in_order(c->key, in.move, fx);
         if (in.accept) {
             const std::string a = actions[std::clamp(details_sel_, 0, (int)actions.size() - 1)];
             const ModCard card = *c;
@@ -603,10 +602,6 @@ ModManager::Outcome ModManager::update(const Input &in, Effects &fx) {
     if (in.page) { for (int i = 0; i < 3; ++i) move_focus(0, in.page); fx.sound = Sound::Move; }
     const ModCard *c = focused();
     if (!c) return out;
-    if (in.move) {
-        if (c->type == ModCard::Type::Mod) move_in_order(c->key, in.move, fx);
-        else fx.sound = Sound::Error;
-    }
     if (in.details) {
         if (c->type == ModCard::Type::Mod || c->type == ModCard::Type::Job || c->type == ModCard::Type::Received ||
             c->type == ModCard::Type::Builtin || c->type == ModCard::Type::Music) {

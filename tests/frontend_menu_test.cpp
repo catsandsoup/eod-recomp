@@ -94,21 +94,30 @@ int main() {
     Config cfg;
     Menu m(cfg);
     m.open();
-    // tabs: L1/R1 walk the top bar (HOME CAREER QUICK-RACE MULTIPLAYER MODS SETTINGS[3 pages] CHEATS), wrapping
+    // tabs: L1/R1 only ever step the top bar (HOME CAREER QUICK-RACE MULTIPLAYER MODS SETTINGS CHEATS), wrapping
     CHECK(m.tab() == Tab::Play && m.nav_index() == 0);
     Input in = none(); in.prev_tab = true;
     Effects fx = m.update(in);
     CHECK(m.tab() == Tab::Cheats && m.nav_index() == 6 && fx.sound == Sound::Tab);
     m.update(in);
-    CHECK(m.tab() == Tab::Inputs && m.nav_index() == 5);  // entering SETTINGS from the right: its last page
-    m.update(in); m.update(in);
+    CHECK(m.tab() == Tab::Settings && m.nav_index() == 5);
+    // L2/R2 switch the SETTINGS pages, wrapping; L1/R1 never do
+    Input page = none(); page.section = -1;
+    m.update(page);
+    CHECK(m.tab() == Tab::Inputs);
+    page.section = 1;
+    m.update(page);
     CHECK(m.tab() == Tab::Settings);
+    m.update(page);
+    CHECK(m.tab() == Tab::Graphics);
     m.update(in);
     CHECK(m.tab() == Tab::Mods && m.nav_index() == 4);
+    m.update(page);                                       // L2/R2 on MODS: sections, never the tab
+    CHECK(m.tab() == Tab::Mods && m.mod_manager().section() == ModSection::Downloads);
     in = none(); in.next_tab = true;
-    while (m.tab() == Tab::Mods) m.update(in);            // mod sections first, then spill right
+    m.update(in);
     CHECK(m.tab() == Tab::Settings);
-    m.update(in); m.update(in); m.update(in);
+    m.update(in);
     CHECK(m.tab() == Tab::Cheats);
     m.update(in);
     CHECK(m.tab() == Tab::Play && m.nav_index() == 0);   // wraps to HOME
@@ -266,10 +275,16 @@ int main() {
         CHECK(fx.remount_mods && !mm.focused()->on && mm.focused()->key == first);
         fx = m.update(in);
         CHECK(mm.focused()->on);
-        // R2 moves it later in the load order; focus follows it
-        Input r2 = none(); r2.move = 1;
-        fx = m.update(r2);
-        CHECK(fx.remount_mods && lib.list()[1].m.id == first && mm.focused()->key == first);
+        // X > MOVE DOWN moves it later in the load order; focus follows it
+        {
+            Input xo = none(); xo.details = true; m.update(xo);
+            m.update(down); m.update(down);
+            CHECK(mm.details_actions()[mm.details_choice()] == "MOVE DOWN");
+            fx = m.update(in);
+            CHECK(fx.remount_mods && lib.list()[1].m.id == first && mm.focused()->key == first);
+            Input bo = none(); bo.back = true; m.update(bo);
+            CHECK(!mm.details_open());
+        }
         // Y cycles the filter chips; focus is clamped onto a focusable card
         Input y = none(); y.reset = true;
         m.update(y);
@@ -305,10 +320,10 @@ int main() {
         CHECK(fx.remount_mods && mm.confirm().what == ModConfirm::What::None);
         for (int i = 0; i < 200 && !worker.idle(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
         CHECK(lib.list().size() == 2);
-        // L1/R1 switch sections; focus is remembered per section
+        // L2/R2 switch sections (wrapping); focus is remembered per section
         mm.refresh_library();
         const int installed_focus = mm.focus();
-        Input r1 = none(); r1.next_tab = true;
+        Input r1 = none(); r1.section = 1;
         m.update(r1);
         CHECK(mm.section() == ModSection::Downloads && m.tab() == Tab::Mods);
         m.set_time_ms(10000);
@@ -325,11 +340,10 @@ int main() {
         bool mine = false;
         for (const ModCard &c : mm.cards()) mine |= c.type == ModCard::Type::Mod && c.title == "Iron Beast";
         CHECK(mine);
-        m.update(r1);  // past the last section: the next tab
-        CHECK(m.tab() != Tab::Mods);
-        m.set_tab(Tab::Mods);
-        m.update(none());
-        Input l1 = none(); l1.prev_tab = true;
+        m.update(r1);  // past the last section: wraps to the first, still on MODS
+        CHECK(m.tab() == Tab::Mods && mm.section() == ModSection::Installed);
+        m.update(r1);
+        Input l1 = none(); l1.section = -1;
         while (mm.section() != ModSection::Installed) m.update(l1);
         CHECK(mm.focus() == installed_focus);
         // the enabled car mod joins the car list
@@ -899,8 +913,8 @@ int main() {
         CHECK(hnet->got.back().kind == game_frontend::Command::Kind::UpdateMutatorDraft);
         hub.set_rules_tab(1); // FEATS & WEAPONS: Tips (Tag) hides chicken options when !uses_weapons
         CHECK(find(hub, "draft_chickens") < 0 && find(hub, "draft_chicken_reload") < 0 && find(hub, "draft_chicken_force") < 0);
-        // L1/R1 inside RulesDrawer switches sub-tabs (1 -> 2 PHYSICS & SCALE -> 3 BOTS & ROLES)
-        Input r1_rules = none(); r1_rules.next_tab = true;
+        // L2/R2 inside RulesDrawer switches pages (1 -> 2 PHYSICS & SCALE -> 3 BOTS & ROLES)
+        Input r1_rules = none(); r1_rules.section = 1;
         hub.update(r1_rules);
         CHECK(hub.rules_tab() == 2);
         hub.select(find(hub, "draft_grav"));
@@ -936,8 +950,8 @@ int main() {
         CHECK(hub.browser_category() == 0);
         auto mode_items = hub.browser_items();
         CHECK(mode_items.size() >= 6 && mode_items[0].featured); // Hero featured cards at top
-        // L1/R1 switches category inside Mode Browser
-        Input r1 = none(); r1.next_tab = true;
+        // L2/R2 switches category inside Mode Browser
+        Input r1 = none(); r1.section = 1;
         hub.update(r1); CHECK(hub.browser_category() == 1); // RETAIL
         hub.update(r1); CHECK(hub.browser_category() == 2); // PARTY & ARENA
         hub.update(r1); CHECK(hub.browser_category() == 3); // MY CUSTOM MODES

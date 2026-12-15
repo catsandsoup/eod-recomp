@@ -1,4 +1,4 @@
-// mod_manager.h - the MODS tab model: INSTALLED | DOWNLOADS | FILE SHARE | MADE BY YOU (L1/R1), filter chips (Y),
+// mod_manager.h - the MODS tab model: INSTALLED | DOWNLOADS | FILE SHARE | MADE BY YOU (L2/R2), filter chips (Y),
 // a 3-column tile grid with wide rows, a details pane (X) and confirm dialogs. No ImGui, no OS dialogs: the Menu
 // (frontend.h) routes input here and applies the outcome; frontend_draw.cpp draws cards().
 // Data: eod::mods::Library (installed mods, load order, toggles) and Worker::snapshot() (jobs, polled <= 4x/s),

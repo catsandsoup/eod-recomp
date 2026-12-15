@@ -5,10 +5,10 @@
 // overlay (overlay_core.cpp) feeds Input, applies Effects and draws the View
 // (frontend_draw.cpp). Unit-tested by tests/frontend_menu_test.cpp.
 //
-// Tabs: GRAPHICS | MODS | SETTINGS | INPUTS | ONLINE (L1/R1). D-pad/stick moves,
-// left/right changes "< value >" rows, Cross/A selects or toggles, Circle/B goes
-// back (closes at the top level), Square/X opens details, Triangle/Y resets the
-// tab to defaults, L2/R2 move a mod in the load order. The native game menus are
+// Top bar: HOME | CAREER | QUICK RACE | MULTIPLAYER | MODS | SETTINGS | CHEATS (L1/R1, see nav_index).
+// L2/R2 switch sections inside a screen. D-pad/stick moves, left/right changes "< value >" rows,
+// Cross/A selects or toggles, Circle/B goes back (closes at the top level), Square/X opens details,
+// Triangle/Y resets the tab to defaults. The native game menus are
 // untouched: this front end only holds recomp settings, mods and online setup.
 #pragma once
 #include <array>
@@ -36,7 +36,8 @@ struct Input {
     int dx = 0, dy = 0;           // -1/0/1 (repeat handled by Repeater)
     bool accept = false, back = false, details = false, reset = false;
     bool prev_tab = false, next_tab = false;
-    int move = 0;                 // L2/R2: -1 up, +1 down (mod load order)
+    int section = 0;              // L2/R2 / PageUp-PageDown: previous/next section inside a screen (mod sections,
+                                  // settings pages, browser categories, rules pages). L1/R1 only ever switch top tabs.
     int page = 0;                 // right stick up/down (edge): -1 / +1 page jump in grids
     bool close = false;           // Start / F1: close the menu
     int key = 0;                  // a keyboard key pressed (Windows VK code, for rebinding / text)
@@ -236,8 +237,8 @@ public:
     void activate_multi_card(int idx, Effects &fx);
     void select_home_nav(int nav_idx);
     // The one tab model: the top bar's pills (HOME, CAREER, QUICK RACE, MULTIPLAYER, MODS, SETTINGS, CHEATS).
-    // SETTINGS holds three pages (Settings, Graphics, Inputs). L1/R1 walk a screen's own sections first
-    // (mods sections, settings pages) and then spill over to the neighbouring pill, wrapping at the ends.
+    // L1/R1 step between pills (wrapping) on every screen; sections inside a screen are on L2/R2
+    // (Input::section). SETTINGS holds three pages (Settings, Graphics, Inputs).
     static constexpr int kNavCount = 7;
     int nav_index() const;
     void step_nav(int dir);

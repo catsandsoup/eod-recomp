@@ -351,8 +351,8 @@ frontend::Input gather_input(bool &toggled) {
         in.reset |= (pr & PAD_TRIANGLE) != 0;
         in.prev_tab |= (pr & PAD_L1) != 0;
         in.next_tab |= (pr & PAD_R1) != 0;
-        if (pr & PAD_L2) in.move = -1;
-        if (pr & PAD_R2) in.move = 1;
+        if (pr & PAD_L2) in.section = -1;
+        if (pr & PAD_R2) in.section = 1;
         if ((pr & PAD_START) && !(f.held & PAD_SELECT)) in.close = true;
         if (!dx) dx = f.dx;
         if (!dy) dy = f.dy;
@@ -379,8 +379,8 @@ frontend::Input gather_input(bool &toggled) {
         case 'Q': if (!typing) in.prev_tab = true; break;
         case 'E': if (!typing) in.next_tab = true; break;
         case 'R': if (!typing) in.reset = true; break;
-        case 0x21: in.move = -1; break;  // PageUp
-        case 0x22: in.move = 1; break;
+        case 0x21: in.section = -1; break;  // PageUp
+        case 0x22: in.section = 1; break;
         default: break;
         }
         in.key = k.vk;

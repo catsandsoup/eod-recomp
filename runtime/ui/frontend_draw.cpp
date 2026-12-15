@@ -81,7 +81,7 @@ void panel(const D &d, ImVec2 a, ImVec2 b, float fill_alpha = 0.92f) {
     d.dl->AddRect(a, b, IM_COL32(255, 255, 255, 42), r, 0, 1.5f * s);
 }
 
-enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Move, Start };
+enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Section, Start };
 
 // One prompt glyph at (x, y) with height hgt; returns its width. Controller buttons are the disc's own button art
 // (UIACTION.RES buttonps.art: cross, circle, square, triangle, L1/R1/L2/R2, d-pad). Anything without art on the
@@ -111,7 +111,7 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
         case G::Reset: return label("R");
         case G::PrevTab: return label("Q");
         case G::NextTab: return label("E");
-        case G::Move: return label("PG UP/DN");
+        case G::Section: return label("PG UP/DN");
         default: return 0;
         }
     }
@@ -124,7 +124,7 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
         case G::Reset: return label("Y");
         case G::PrevTab: return label("LB");
         case G::NextTab: return label("RB");
-        case G::Move: return label("LT/RT");
+        case G::Section: return label("LT/RT");
         case G::Start: return label("MENU");
         default: return 0;
         }
@@ -137,7 +137,7 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     case G::Reset: return art(Spr::PadTriangle, 1, "TRIANGLE");
     case G::PrevTab: return art(Spr::PadL1, 32.0f / 19, "L1");
     case G::NextTab: return art(Spr::PadR1, 32.0f / 19, "R1");
-    case G::Move: {
+    case G::Section: {
         if (!ui_art::sprite(Spr::PadL2).ok() || !ui_art::sprite(Spr::PadR2).ok()) return label("L2/R2");
         const float w = hgt * 32.0f / 28;
         image(d, Spr::PadL2, ImVec2(x, y), ImVec2(x + w, y + hgt));
@@ -514,7 +514,7 @@ void badge(const D &d, float x1, float y, const char *label, ImU32 bg, ImU32 fg,
     used += w + 6 * d.s;
 }
 
-// Mod Manager: list (left) + detail pane (right), per the hub's list screens. Sections on L1/R1, filters on Y.
+// Mod Manager: list (left) + detail pane (right), per the hub's list screens. Sections on L2/R2, filters on Y.
 void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, ImVec2 bb, std::vector<Hit> &hits) {
     using frontend::ModCard;
     using frontend::ModSection;
@@ -525,13 +525,13 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
     // sections (L1 / R1) and filters (Y) on one line
     {
         float x = ba.x;
-        x += glyph(d, c.glyphs, G::PrevTab, x, py + 5 * s, 24 * s) + 8 * s;
+        x += glyph(d, c.glyphs, G::Section, x, py + 5 * s, 24 * s) + 8 * s;
         for (int i = 0; i < (int)ModSection::Count; ++i) {
             const float w = pill(d, x, py, 34 * s, 19 * s, frontend::mod_section_label((ModSection)i), (int)mm.section() == i);
             hits.push_back({x, py, x + w, py + 34 * s, HitModSection, i});
             x += w + 6 * s;
         }
-        x += glyph(d, c.glyphs, G::NextTab, x + 2 * s, py + 5 * s, 24 * s) + 24 * s;
+        x += 18 * s;
         if (mm.section() == ModSection::Installed || mm.section() == ModSection::MadeByYou) {
             x += glyph(d, c.glyphs, G::Reset, x, py + 5 * s, 24 * s) + 8 * s;
             for (int i = 0; i < (int)frontend::ModFilter::Count; ++i) {
@@ -1054,7 +1054,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         text_fit_clipped(d, hpx, hx + cw, hy, std::max(80.0f * s, max_w - cw), mul_alpha(title_col, ease), title.c_str());
         dl->AddRectFilled(ImVec2(hx, hy + hpx + 3.0f * s), ImVec2(hx + 90.0f * s, hy + hpx + 6.0f * s),
                           mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
-        // SETTINGS pages, right-aligned on the header line (L1/R1 walk them before leaving SETTINGS)
+        // SETTINGS pages, right-aligned on the header line (L2/R2 switch them)
         if (!err && !online_modal && m.nav_index() == 5) {
             static const frontend::Tab kPages[3] = {frontend::Tab::Settings, frontend::Tab::Graphics, frontend::Tab::Inputs};
             static const char *kPageNames[3] = {"GENERAL", "GRAPHICS", "CONTROLS"};
@@ -1592,9 +1592,9 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         else if (is_mods) {
             const auto &mm = m.mod_manager();
             if (mm.confirm().what != frontend::ModConfirm::What::None) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "CONFIRM"}, {G::Back, "KEEP"}};
-            else if (mm.details_open()) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "SELECT"}, {G::Back, "CLOSE"}, {G::Move, "LOAD ORDER"}};
+            else if (mm.details_open()) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "SELECT"}, {G::Back, "CLOSE"}};
             else ps = {{G::Navigate, "NAVIGATE"}, {G::Accept, "TOGGLE / OPEN"}, {G::Back, "CLOSE"}, {G::Details, "DETAILS"},
-                       {G::Reset, "FILTER"}, {G::Move, "LOAD ORDER"}};
+                       {G::Reset, "FILTER"}, {G::Section, "SECTION"}};
         }
         else if (m.editing_text()) ps = {{G::Accept, "CONFIRM"}, {G::Back, "CANCEL"}};
         else if (!err && !online_modal) {
@@ -1607,6 +1607,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
                 }
                 ps.push_back({G::Details, guest_ro ? "VIEW RULES" : "CUSTOMIZE RULES"});
             }
+            if (m.nav_index() == 5) ps.push_back({G::Section, "PAGE"});
             if (m.tab() != frontend::Tab::Play && m.tab() != frontend::Tab::Mods) ps.push_back({G::Reset, "RESET DEFAULTS"});
         }
         draw_hub_footer(d, c, m, bx, bw, k, ps);

@@ -716,14 +716,7 @@ int Menu::nav_index() const {
     return session_kind_ == game_frontend::SessionKind::Career ? 1 : 2;
 }
 
-void Menu::step_nav(int dir) {
-    static constexpr Tab kSettingsPages[3] = {Tab::Settings, Tab::Graphics, Tab::Inputs};
-    for (int i = 0; i < 3; ++i)
-        if (tab_ == kSettingsPages[i] && i + dir >= 0 && i + dir < 3) { set_tab(kSettingsPages[i + dir]); return; }
-    const int nav = (nav_index() + dir + kNavCount) % kNavCount;
-    select_home_nav(nav);
-    if (nav == 5 && dir < 0) set_tab(Tab::Inputs);  // entering SETTINGS from the right lands on its last page
-}
+void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) % kNavCount); }
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && online_modal_title()) return;
@@ -2379,16 +2372,15 @@ Effects Menu::update(const Input &in) {
         return fx;
     }
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
-    // MODS tab: the mod manager grid (L1/R1 sections, spilling over to the next tab at either end)
+    // MODS tab: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
     if (!err && tab_ == Tab::Mods && !music_open_) {
         mods_.poll(now_ms_);
         const bool modal = mods_.details_open() || mods_.confirm().what != ModConfirm::What::None;
         if (in.close && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
-        if ((in.prev_tab || in.next_tab) && !modal) {
-            const int n = (int)ModSection::Count, cur = (int)mods_.section();
-            const int next = cur + (in.next_tab ? 1 : -1);
-            if (next >= 0 && next < n) { mods_.set_section((ModSection)next); fx.sound = Sound::Tab; return fx; }
-            step_nav(in.next_tab ? 1 : -1);
+        if ((in.prev_tab || in.next_tab) && !modal) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
+        if (in.section && !modal) {
+            const int n = (int)ModSection::Count;
+            mods_.set_section((ModSection)(((int)mods_.section() + in.section + n) % n));
             fx.sound = Sound::Tab;
             return fx;
         }
@@ -2457,8 +2449,9 @@ Effects Menu::update(const Input &in) {
         (sub_screen_ == SubScreen::ModeBrowser || sub_screen_ == SubScreen::MapBrowser || sub_screen_ == SubScreen::CarBrowser)) {
         if (in.back || in.close) { sub_screen_ = SubScreen::None; fx.sound = Sound::Back; return fx; }
         const int max_cat = sub_screen_ == SubScreen::CarBrowser ? 7 : sub_screen_ == SubScreen::MapBrowser ? 3 : 4;
-        if (in.prev_tab || in.next_tab) {
-            browser_cat_ = (browser_cat_ + (in.next_tab ? 1 : max_cat - 1)) % max_cat;
+        if (in.prev_tab || in.next_tab) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
+        if (in.section) {
+            browser_cat_ = (browser_cat_ + (in.section > 0 ? 1 : max_cat - 1)) % max_cat;
             browser_sel_ = 0;
             fx.sound = Sound::Tab;
             return fx;
@@ -2473,10 +2466,9 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
-    // Screen C: Customize Rules Drawer L1/R1 switches sub-tabs (MODE RULES | FEATS & WEAPONS | PHYSICS & SCALE | BOTS & ROLES)
-    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::RulesDrawer &&
-        (in.prev_tab || in.next_tab)) {
-        rules_tab_ = (rules_tab_ + (in.next_tab ? 1 : 3)) % 4;
+    // Screen C: Customize Rules Drawer L2/R2 switches pages (MODE RULES | FEATS & WEAPONS | PHYSICS & SCALE | BOTS & ROLES)
+    if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::RulesDrawer && in.section) {
+        rules_tab_ = (rules_tab_ + (in.section > 0 ? 1 : 3)) % 4;
         sel_[(int)Tab::Play] = 0;
         scroll_[(int)Tab::Play] = 0;
         fx.sound = Sound::Tab;
@@ -2486,6 +2478,14 @@ Effects Menu::update(const Input &in) {
     if (in.close && !err) { fx.close = true; fx.sound = Sound::Back; return fx; }
     if (!err && (in.prev_tab || in.next_tab)) {
         step_nav(in.next_tab ? 1 : -1);
+        fx.sound = Sound::Tab;
+        return fx;
+    }
+    // SETTINGS pages on L2/R2 (General | Graphics | Controls), wrapping
+    if (!err && in.section && (tab_ == Tab::Settings || tab_ == Tab::Graphics || tab_ == Tab::Inputs)) {
+        static constexpr Tab kPages[3] = {Tab::Settings, Tab::Graphics, Tab::Inputs};
+        int i = tab_ == Tab::Graphics ? 1 : tab_ == Tab::Inputs ? 2 : 0;
+        set_tab(kPages[(i + in.section + 3) % 3]);
         fx.sound = Sound::Tab;
         return fx;
     }
