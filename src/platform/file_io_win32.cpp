@@ -43,7 +43,11 @@ bool set_current_thread_qos(Priority p) {
 }
 
 void set_current_thread_name(const char* name) {
-    SetThreadDescription(GetCurrentThread(), widen(name));
+    // Looked up at run time: the Windows 10 1607+ export is missing from older Windows and MinGW's default headers.
+    using SetDesc = HRESULT(WINAPI *)(HANDLE, PCWSTR);
+    static const auto set_desc = reinterpret_cast<SetDesc>(
+        reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription")));
+    if (set_desc) set_desc(GetCurrentThread(), widen(name));
 }
 
 std::uint64_t monotonic_ns() {

@@ -251,7 +251,7 @@ if(EOD_VULKAN AND (WIN32 OR APPLE))
       # VK_EXT_debug_utils, which would change the shipped device.
       if(MINGW AND CMAKE_HOST_UNIX)  # plume includes <Windows.h>; MinGW ships it as windows.h on a case-sensitive host
         file(WRITE ${CMAKE_BINARY_DIR}/mingw_case/Windows.h "#include <windows.h>\n")
-        target_include_directories(eod_plume SYSTEM PRIVATE ${CMAKE_BINARY_DIR}/mingw_case)
+        target_include_directories(eod_plume SYSTEM PUBLIC ${CMAKE_BINARY_DIR}/mingw_case)  # plume headers are public
       endif()
       target_compile_definitions(eod_plume PRIVATE NDEBUG NOMINMAX WIN32_LEAN_AND_MEAN)
       target_compile_options(eod_plume PRIVATE -w)
