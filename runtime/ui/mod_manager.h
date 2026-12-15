@@ -1,4 +1,4 @@
-// mod_manager.h - the MODS tab model: INSTALLED | DOWNLOADS | FILE SHARE | MADE BY YOU (L2/R2), filter chips (Y),
+// mod_manager.h - the MODS tab model: INSTALLED | DOWNLOADS | SHARED WITH ME | MY MODS (L2/R2), filter chips (Y),
 // a 3-column tile grid with wide rows, a details pane (X) and confirm dialogs. No ImGui, no OS dialogs: the Menu
 // (frontend.h) routes input here and applies the outcome; frontend_draw.cpp draws cards().
 // Data: eod::mods::Library (installed mods, load order, toggles) and Worker::snapshot() (jobs, polled <= 4x/s),
@@ -32,7 +32,7 @@ struct ModCard {
         UseLocal, AllowGameplay,     // INSTALLED setting rows (wide)
         Mod, Builtin, Music,         // tiles
         Job, CancelAll,              // DOWNLOADS (wide)
-        Import, Export, Received, ClearReceived,  // FILE SHARE (wide)
+        Import, Export, Received, ClearReceived,  // SHARED WITH ME (wide)
         Info                         // a message row (not focusable)
     };
     Type type = Type::Info;

@@ -20,8 +20,8 @@ const char *mod_section_label(ModSection s) {
     switch (s) {
     case ModSection::Installed: return "INSTALLED";
     case ModSection::Downloads: return "DOWNLOADS";
-    case ModSection::FileShare: return "FILE SHARE";
-    case ModSection::MadeByYou: return "MADE BY YOU";
+    case ModSection::FileShare: return "SHARED WITH ME";
+    case ModSection::MadeByYou: return "MY MODS";
     default: return "";
     }
 }
