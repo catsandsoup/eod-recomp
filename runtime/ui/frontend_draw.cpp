@@ -53,8 +53,10 @@ constexpr float kMinTextPx = 17.4f;
 float tp(const D &d, float px) { return std::max(px, kMinTextPx * d.s) * d.t; }
 // How far content below the top bar and breadcrumb moves down at a text size above 100%.
 float top_shift(const D &d) { return 68.0f * d.s * (d.t - 1.0f); }
-// Top edge of the footer prompt bar (its height grows with the text size).
-float foot_top(const D &d, float H) { return H - (18.0f + 44.0f * d.t) * d.s; }
+// The footer prompt bar keeps one row up to 130% text; above that its prompts wrap onto a second row.
+int foot_rows(const D &d) { return d.t > 1.3f ? 2 : 1; }
+// Top edge of the footer prompt bar (its height grows with the text size and row count).
+float foot_top(const D &d, float H) { return H - (18.0f + (44.0f + 36.0f * (foot_rows(d) - 1)) * d.t) * d.s; }
 
 ImVec2 text_size(const D &d, float px, const char *t) { return d.font->CalcTextSizeA(tp(d, px), 1e9f, 0, t); }
 
@@ -75,11 +77,11 @@ float fit(const D &d, float px, float max_w, const char *t) {
 void text_fit_clipped(const D &d, float px, float x, float y, float max_w, ImU32 col, const char *t) {
     const float fpx = fit(d, px, max_w, t);
     std::string s(t);
-    if (text_size(d, fpx, s.c_str()).x > max_w && max_w > 12.0f) {
+    if (text_size(d, fpx, s.c_str()).x > max_w + 1.0f && max_w > 12.0f) {  // +1: fit() lands exactly on max_w
         while (s.size() > 3 && text_size(d, fpx, (s + "...").c_str()).x > max_w) s.pop_back();
         s += "...";
     }
-    d.dl->PushClipRect(ImVec2(x - 2.0f, y - 4.0f), ImVec2(x + max_w + 2.0f, y + tp(d, px) + 10.0f), true);
+    d.dl->PushClipRect(ImVec2(x - 2.0f, y - 4.0f), ImVec2(x + max_w + 3.0f, y + tp(d, px) + 10.0f), true);
     text(d, fpx, x, y, col, s.c_str());
     d.dl->PopClipRect();
 }
@@ -113,12 +115,14 @@ enum class G { Navigate, Accept, Back, Details, Reset, PrevTab, NextTab, Section
 // (UIACTION.RES buttonps.art: cross, circle, square, triangle, L1/R1/L2/R2, d-pad). Anything without art on the
 // disc (Xbox letters, keyboard keys, START, or no disc art loaded) is its name in a plain outlined label: no
 // hand-drawn button shapes.
+bool g_glyph_measure = false;  // glyph_width(): lay out only, draw nothing
 float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     const float s = d.s;
     auto label = [&](const char *t) {
         const float px = std::max(hgt * 0.62f, std::min(hgt * 0.8f, kMinTextPx * s));
         const float tw = d.font->CalcTextSizeA(px, 1e9f, 0, t).x;
         const float w = std::max(hgt, tw + hgt * 0.5f);
+        if (g_glyph_measure) return w;
         d.dl->AddRect(ImVec2(x, y + 1 * s), ImVec2(x + w, y + hgt - 1 * s), IM_COL32(226, 232, 240, 200), 4 * s, 0, 1.5f * s);
         d.dl->AddText(d.font, px, ImVec2(x + (w - tw) * 0.5f, y + (hgt - px) * 0.5f + 1 * s), IM_COL32(241, 245, 249, 255), t);
         return w;
@@ -126,7 +130,7 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     auto art = [&](Spr sp, float aspect, const char *fallback) {
         if (!ui_art::sprite(sp).ok()) return label(fallback);
         const float w = hgt * aspect;
-        image(d, sp, ImVec2(x, y), ImVec2(x + w, y + hgt));
+        if (!g_glyph_measure) image(d, sp, ImVec2(x, y), ImVec2(x + w, y + hgt));
         return w;
     };
     if (style == Glyphs::Keyboard) {
@@ -173,6 +177,13 @@ float glyph(const D &d, Glyphs style, G g, float x, float y, float hgt) {
     }
     default: return 0;
     }
+}
+
+float glyph_width(const D &d, Glyphs style, G g, float hgt) {
+    g_glyph_measure = true;
+    const float w = glyph(d, style, g, 0, 0, hgt);
+    g_glyph_measure = false;
+    return w;
 }
 
 std::string upper(std::string t) {
@@ -288,8 +299,8 @@ void draw_hub_top_nav(const D &d, const Ctx &c, float bx, float bw, float k, int
     const float next_w = gh * 1.4f;
     // The brand shows when everything fits; at large text sizes the pills get the whole bar and, if even that is
     // too narrow, scroll so the active pill is always fully visible.
-    const bool show_brand = brand_x + brand_w + 80.0f * s + prev_w + glyph_gap + nav_total + next_w + glyph_gap <= nav_right;
-    const float nav_left = show_brand ? brand_x + brand_w + 80.0f * s : brand_x + prev_w + glyph_gap;
+    const bool show_brand = brand_x + brand_w + 36.0f * s + prev_w + glyph_gap + nav_total + next_w + glyph_gap <= nav_right;
+    const float nav_left = show_brand ? brand_x + brand_w + 36.0f * s + prev_w + glyph_gap : brand_x + prev_w + glyph_gap;
     const float nav_room = nav_right - next_w - glyph_gap - nav_left;
     float nx = nav_right - nav_total - next_w - glyph_gap;
     if (nav_total > nav_room) {
@@ -485,16 +496,40 @@ void draw_hub_footer(const D &d, const Ctx &c, frontend::Menu &m, float bx, floa
     const ImVec2 a(bx + 42.0f * k, foot_top(d, H)), b(bx + bw - 42.0f * k, H - 18.0f * s);
     d.dl->AddRectFilled(a, b, IM_COL32(14, 16, 20, 230), 6.0f * s);
     d.dl->AddRect(a, b, IM_COL32(71, 85, 105, 110), 6.0f * s, 0, 1.5f * s);
-    const float slots_w = draw_player_slots(d, m, b.x - 12.0f * s, (a.y + b.y) * 0.5f);
+    const int rows = foot_rows(d);
+    const float row_h = (b.y - a.y) / rows;
+    const float slots_w = draw_player_slots(d, m, b.x - 12.0f * s, a.y + row_h * 0.5f);
     const float gh = 26.0f * s * d.t, px = 20.0f * s;
-    float total = 0.0f;
-    for (const Prompt &p : ps) total += gh * 1.6f + text_size(d, px, p.label).x + 32.0f * s;
-    float x = std::max(a.x + 16.0f * s, std::min((a.x + b.x - total) * 0.5f, b.x - slots_w - 24.0f * s - total));
-    const float y = (a.y + b.y - gh) * 0.5f;
-    for (const Prompt &p : ps) {
-        x += glyph(d, c.glyphs, p.g, x, y, gh) + 8.0f * s;
-        text(d, px, x, y + (gh - px) * 0.5f + 1.0f * s, IM_COL32(241, 245, 249, 255), p.label);
-        x += text_size(d, px, p.label).x + 32.0f * s;
+    const float x0 = a.x + 16.0f * s, x1 = b.x - slots_w - 24.0f * s;
+    const float gap = 32.0f * s;
+    auto width_of = [&](const Prompt &p) { return glyph_width(d, c.glyphs, p.g, gh) + 8.0f * s + text_size(d, px, p.label).x; };
+    // Row 0 sits left of the player slots; later rows use the bar's full width.
+    auto right_of = [&](size_t r) { return r == 0 ? x1 : b.x - 16.0f * s; };
+    // Greedy flow into rows; every row is centred in its space.
+    std::vector<std::pair<size_t, size_t>> spans;
+    for (size_t i = 0; i < ps.size();) {
+        size_t j = i;
+        float w = 0.0f;
+        const float room = right_of(spans.size()) - x0;
+        while (j < ps.size() && (j == i || w + gap + width_of(ps[j]) <= room || (int)spans.size() + 1 >= rows)) w += (j > i ? gap : 0.0f) + width_of(ps[j++]);
+        spans.push_back({i, j});
+        i = j;
+    }
+    for (size_t r = 0; r < spans.size(); ++r) {
+        float total = 0.0f;
+        for (size_t i = spans[r].first; i < spans[r].second; ++i) total += (i > spans[r].first ? gap : 0.0f) + width_of(ps[i]);
+        const float rx = right_of(r);
+        d.dl->PushClipRect(ImVec2(a.x, a.y), ImVec2(rx + 8.0f * s, b.y), true);
+        // centred on the whole bar when that clears the slots, else centred in the row's own space
+        float x = (a.x + b.x - total) * 0.5f;
+        if (x + total > rx) x = std::max(x0, x0 + (rx - x0 - total) * 0.5f);
+        const float y = a.y + row_h * r + (row_h - gh) * 0.5f;
+        for (size_t i = spans[r].first; i < spans[r].second; ++i) {
+            x += glyph(d, c.glyphs, ps[i].g, x, y, gh) + 8.0f * s;
+            text(d, px, x, y + (gh - tp(d, px)) * 0.5f + 1.0f * s, IM_COL32(241, 245, 249, 255), ps[i].label);
+            x += text_size(d, px, ps[i].label).x + gap;
+        }
+        d.dl->PopClipRect();
     }
 }
 
@@ -552,10 +587,10 @@ float pill(const D &d, float x, float y, float h, float px, const char *label, b
 
 void badge(const D &d, float x1, float y, const char *label, ImU32 bg, ImU32 fg, float &used) {
     const float px = 14 * d.s;
-    const float w = text_size(d, px, label).x + 12 * d.s;
-    const ImVec2 a(x1 - used - w, y), b(x1 - used, y + 20 * d.s);
+    const float w = text_size(d, px, label).x + 12 * d.s, h = tp(d, px) + 6 * d.s;
+    const ImVec2 a(x1 - used - w, y - h * 0.5f), b(x1 - used, y + h * 0.5f);
     d.dl->AddRectFilled(a, b, bg, 3 * d.s);
-    text(d, px, a.x + 6 * d.s, a.y + 2 * d.s, fg, label, false);
+    text(d, px, a.x + 6 * d.s, a.y + 3 * d.s, fg, label, false);
     used += w + 6 * d.s;
 }
 
@@ -570,7 +605,8 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
     // sections (L1 / R1) and filters (Y) on one line
     {
         float x = ba.x;
-        x += glyph(d, c.glyphs, G::Section, x, py + 5 * s, 24 * s) + 8 * s;
+        const float gh = 24 * s * d.t, ph = 34 * s * d.t;
+        x += glyph(d, c.glyphs, G::Section, x, py + (ph - gh) * 0.5f, gh) + 8 * s;
         for (int i = 0; i < (int)ModSection::Count; ++i) {
             const float w = pill(d, x, py, 34 * s * d.t, 19 * s, frontend::mod_section_label((ModSection)i), (int)mm.section() == i);
             hits.push_back({x, py, x + w, py + 34 * s * d.t, HitModSection, i});
@@ -578,15 +614,22 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         }
         x += 18 * s;
         if (mm.section() == ModSection::Installed || mm.section() == ModSection::MadeByYou) {
-            x += glyph(d, c.glyphs, G::Reset, x, py + 5 * s, 24 * s) + 8 * s;
+            // the filters share the section line when they fit, else take a line of their own below it
+            const float fh = 28 * s * d.t;
+            float fw = glyph_width(d, c.glyphs, G::Reset, gh) + 8 * s;
+            for (int i = 0; i < (int)frontend::ModFilter::Count; ++i)
+                fw += text_size(d, 16 * s, frontend::mod_filter_label((frontend::ModFilter)i)).x + 28 * s + 5 * s;
+            float fy = py + (ph - fh) * 0.5f;
+            if (x + fw > bb.x) { x = ba.x; py += ph + 8 * s; fy = py; }
+            x += glyph(d, c.glyphs, G::Reset, x, fy + (fh - gh) * 0.5f, gh) + 8 * s;
             for (int i = 0; i < (int)frontend::ModFilter::Count; ++i) {
                 const char *lbl = frontend::mod_filter_label((frontend::ModFilter)i);
-                const float w = pill(d, x, py + 3 * s, 28 * s * d.t, 16 * s, lbl, (int)mm.filter() == i);
-                hits.push_back({x, py + 3 * s, x + w, py + 3 * s + 28 * s * d.t, HitModFilter, i});
+                const float w = pill(d, x, fy, fh, 16 * s, lbl, (int)mm.filter() == i);
+                hits.push_back({x, fy, x + w, fy + fh, HitModFilter, i});
                 x += w + 5 * s;
             }
         }
-        py += 46 * s * d.t;
+        py += ph + 12 * s;
     }
     const float gx1 = ba.x + (bb.x - ba.x) * 0.60f, dx0 = gx1 + 18 * s;
     // ---- list
@@ -622,7 +665,7 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         if (cd.type == ModCard::Type::Mod || cd.type == ModCard::Type::UseLocal || cd.type == ModCard::Type::AllowGameplay) {
             const char *st = cd.on ? "ON" : "OFF";
             right_w = text_size(d, 20 * s, st).x;
-            text(d, 20 * s, rx - right_w, t0.y + (row_h - 20 * s) * 0.5f, cd.on ? kGreen : kGrey, st);
+            text(d, 20 * s, rx - right_w, t0.y + (row_h - tp(d, 20 * s)) * 0.5f, cd.on ? kGreen : kGrey, st);
         } else if (cd.type == ModCard::Type::Job) {
             right_w = 220 * s;
             const ImVec2 b0(rx - right_w, t0.y + row_h * 0.62f), b1(rx, b0.y + 6 * s);
@@ -632,11 +675,11 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         } else if (!cd.state.empty() || !cd.size.empty()) {
             const std::string r = cd.size.empty() ? cd.state : cd.state.empty() ? cd.size : cd.state + "  " + cd.size;
             right_w = text_size(d, 17 * s, r.c_str()).x;
-            text(d, 17 * s, rx - right_w, t0.y + (row_h - 17 * s) * 0.5f, kGrey, r.c_str());
+            text(d, 17 * s, rx - right_w, t0.y + (row_h - tp(d, 17 * s)) * 0.5f, kGrey, r.c_str());
         }
         float used = right_w + 26 * s;
-        if (cd.locked) badge(d, rx + 14 * s, t0.y + (row_h - 20 * s) * 0.5f, "BUILT-IN", IM_COL32(60, 66, 78, 240), kWhite, used);
-        if (cd.conflict && cd.type != ModCard::Type::Job) badge(d, rx + 14 * s, t0.y + (row_h - 20 * s) * 0.5f, "CONFLICT", kRed, kWhite, used);
+        if (cd.locked) badge(d, rx + 14 * s, t0.y + row_h * 0.5f, "BUILT-IN", IM_COL32(60, 66, 78, 240), kWhite, used);
+        if (cd.conflict && cd.type != ModCard::Type::Job) badge(d, rx + 14 * s, t0.y + row_h * 0.5f, "CONFLICT", kRed, kWhite, used);
         const float tw = std::max(40 * s, rx + 14 * s - used - tx);
         const ImU32 tcol = !cd.focusable ? kDisabled : cd.conflict ? kRed : on ? kYellow : kWhite;
         std::string sub = cd.kind + (cd.author.empty() ? "" : "  -  " + cd.author);
@@ -644,8 +687,9 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
         if (sub.empty() || cd.wide) {
             text_fit_clipped(d, 21 * s, tx, t0.y + (row_h - tp(d, 21 * s)) * 0.5f, tw, tcol, cd.title.c_str());
         } else {
-            text_fit_clipped(d, 21 * s, tx, t0.y + 9 * s, tw, tcol, cd.title.c_str());
-            text_fit_clipped(d, 15 * s, tx, t0.y + 10 * s + tp(d, 21 * s) + 4 * s, tw, kGrey, sub.c_str());
+            const float ty = t0.y + (row_h - tp(d, 21 * s) - tp(d, 15 * s) - 4 * s) * 0.5f;
+            text_fit_clipped(d, 21 * s, tx, ty, tw, tcol, cd.title.c_str());
+            text_fit_clipped(d, 15 * s, tx, ty + tp(d, 21 * s) + 4 * s, tw, kGrey, sub.c_str());
         }
         hits.push_back({t0.x, t0.y, t1.x, t1.y, HitModCard, (int)i});
     }
@@ -654,6 +698,7 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
     {
         const ImVec2 da(dx0, py), db(bb.x, bb.y);
         panel(d, da, db);
+        d.dl->PushClipRect(da, db, true);  // large text sizes never spill below the pane
         const float x0 = da.x + 16 * s, x1 = db.x - 16 * s;
         float yy = da.y;
         const ModCard *f = mm.focused();
@@ -697,7 +742,7 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
                     d.dl->AddRectFilled(a0, a1, sel ? IM_COL32(52, 46, 30, 235) : IM_COL32(20, 22, 27, 220), 4 * s);
                     if (sel) d.dl->AddRect(a0, a1, kYellow, 4 * s, 0, 2 * s);
                     const bool destructive = actions[i] == "UNINSTALL" || actions[i] == "DELETE";
-                    text(d, 19 * s, x0 + 12 * s, yy + 7 * s, destructive ? kRed : sel ? kYellow : kWhite, actions[i].c_str());
+                    text(d, 19 * s, x0 + 12 * s, yy + (34 * s * d.t - tp(d, 19 * s)) * 0.5f, destructive ? kRed : sel ? kYellow : kWhite, actions[i].c_str());
                     yy += 40 * s * d.t;
                 }
             } else {
@@ -712,29 +757,30 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
             d.dl->AddLine(ImVec2(x0, my - 6 * s), ImVec2(x1, my - 6 * s), IM_COL32(234, 88, 12, 120), 1.5f * s);
             paragraph(d, 16 * s, x0, my, x1 - x0, IM_COL32(250, 204, 21, 255), msg);
         }
+        d.dl->PopClipRect();
     }
     // confirm dialog
     const frontend::ModConfirm &cf = mm.confirm();
     if (cf.what != frontend::ModConfirm::What::None) {
         d.dl->AddRectFilled(ba, bb, IM_COL32(0, 0, 0, 150), 6 * s);
-        const float cw = 560 * s, ch = 210 * s;
+        const float t = d.t, cw = std::min(bb.x - ba.x - 40 * s, 560 * s * t), ch = std::min(bb.y - ba.y - 20 * s, 210 * s * t);
         const ImVec2 a((ba.x + bb.x - cw) * 0.5f, (ba.y + bb.y - ch) * 0.5f), b(a.x + cw, a.y + ch);
         panel(d, a, b, 0.98f);
         text(d, fit(d, 26 * s, cw - 40 * s, cf.title.c_str()), a.x + 22 * s, a.y + 20 * s, kYellow, cf.title.c_str());
-        paragraph(d, 19 * s, a.x + 22 * s, a.y + 62 * s, cw - 44 * s, kWhite, cf.message);
+        paragraph(d, 19 * s, a.x + 22 * s, a.y + 20 * s + tp(d, 26 * s) + 14 * s, cw - 44 * s, kWhite, cf.message);
         const char *labels[2] = {"KEEP", cf.what == frontend::ModConfirm::What::Uninstall ? "UNINSTALL"
                                          : cf.what == frontend::ModConfirm::What::Delete ? "DELETE"
                                          : cf.what == frontend::ModConfirm::What::ClearAll ? "CLEAR ALL" : "CANCEL ALL"};
         for (int i = 0; i < 2; ++i) {
             const bool sel = cf.choice == i;
-            const ImVec2 b0(a.x + 22 * s + i * (cw * 0.5f - 11 * s), b.y - 62 * s), b1(b0.x + cw * 0.5f - 33 * s, b.y - 18 * s);
+            const ImVec2 b0(a.x + 22 * s + i * (cw * 0.5f - 11 * s), b.y - 18 * s - 44 * s * t), b1(b0.x + cw * 0.5f - 33 * s, b.y - 18 * s);
             if (sel) d.dl->AddRectFilled(b0, b1, i ? kRed : IM_COL32(234, 179, 8, 255), 4 * s);
             else {
                 d.dl->AddRectFilled(b0, b1, IM_COL32(30, 34, 42, 200), 4 * s);
                 d.dl->AddRect(b0, b1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
             }
             const float lw = text_size(d, 21 * s, labels[i]).x;
-            text(d, 21 * s, (b0.x + b1.x - lw) * 0.5f, b0.y + 11 * s, sel ? IM_COL32(16, 18, 22, 255) : kWhite, labels[i], false);
+            text(d, 21 * s, (b0.x + b1.x - lw) * 0.5f, (b0.y + b1.y - tp(d, 21 * s)) * 0.5f, sel ? IM_COL32(16, 18, 22, 255) : kWhite, labels[i], false);
         }
     }
 }
@@ -1078,9 +1124,11 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     // panels' geometry
     const float sh = top_shift(d) + ((play_3col || is_rules) ? 32.0f * s * (d.t - 1.0f) : 0.0f);
     const float top = ((play_3col || is_rules) ? 174 : 150) * s + sh + slide_y, bottom = foot_top(d, H) - 34 * s + slide_y;
-    const ImVec2 la(bx + 42 * k, top), lb(bx + (play_3col ? 422 : 668) * k, bottom);
+    // Above 130% text the row list widens so labels and values keep their size; the help pane narrows.
+    const float list_r = d.t > 1.3f ? 800 : 668;
+    const ImVec2 la(bx + 42 * k, top), lb(bx + (play_3col ? 422 : list_r) * k, bottom);
     const ImVec2 ca(bx + 436 * k, top), cb(bx + 866 * k, bottom);
-    const ImVec2 ra(bx + (play_3col ? 880 : 690) * k, top), rb(bx + 1238 * k, bottom);
+    const ImVec2 ra(bx + (play_3col ? 880 : list_r + 22) * k, top), rb(bx + 1238 * k, bottom);
     // Hub shell: the same backdrop, top bar and breadcrumb as the home hub, on every tab screen.
     draw_hub_backdrop(dl, W, H, s);
     draw_hub_top_nav(d, c, bx, bw, k, m.nav_index(), hits);
@@ -1097,9 +1145,14 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
             if (is_seats) title += " / SPLIT-SCREEN";
             else if (m.tab() == frontend::Tab::Mods && m.music_open()) title += " / MY MUSIC";
         }
-        const float max_w = bw - 84.0f * k - 420.0f * s;
-        const float cw = text_size(d, hpx, crumb.c_str()).x;
-        text(d, hpx, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb.c_str());
+        // Room left of the SETTINGS page pills; the "MAIN MENU /" crumb drops first when the title needs it.
+        float pills_w = 0.0f;
+        if (!err && !online_modal && m.nav_index() == 5)
+            for (const char *n : {"GENERAL", "GRAPHICS", "CONTROLS"}) pills_w += text_size(d, 19.0f * s, n).x + 34.0f * s;
+        const float max_w = bw - 84.0f * k - pills_w - (pills_w > 0 ? 24.0f * s : 0.0f);
+        if (text_size(d, hpx, (crumb + title).c_str()).x > max_w) crumb.clear();
+        const float cw = crumb.empty() ? 0.0f : text_size(d, hpx, crumb.c_str()).x;
+        if (!crumb.empty()) text(d, hpx, hx, hy, mul_alpha(IM_COL32(148, 163, 184, 220), ease), crumb.c_str());
         text_fit_clipped(d, hpx, hx + cw, hy, std::max(80.0f * s, max_w - cw), mul_alpha(title_col, ease), title.c_str());
         dl->AddRectFilled(ImVec2(hx, hy + tp(d, hpx) + 3.0f * s), ImVec2(hx + 90.0f * s, hy + tp(d, hpx) + 6.0f * s),
                           mul_alpha(IM_COL32(234, 88, 12, 255), ease), 2.0f * s);
@@ -1292,8 +1345,9 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         const bool on = i == sel && r.kind != frontend::RowKind::Header;
         const float px = 27 * s;
         if (r.kind == frontend::RowKind::Header) {
-            text(d, 22 * s, lx0, y + 14 * s, kOrange, r.label.c_str());
-            dl->AddLine(ImVec2(lx0 + text_size(d, 22 * s, r.label.c_str()).x + 12 * s, y + 27 * s), ImVec2(lx1, y + 27 * s),
+            const float hy = y + rh - tp(d, 22 * s) - 8 * s * d.t, hl = hy + tp(d, 22 * s) * 0.5f;
+            text(d, 22 * s, lx0, hy, kOrange, r.label.c_str());
+            dl->AddLine(ImVec2(lx0 + text_size(d, 22 * s, r.label.c_str()).x + 12 * s, hl), ImVec2(lx1, hl),
                         IM_COL32(232, 134, 12, 110), 1.5f * s);
             continue;
         }
@@ -1317,35 +1371,45 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
             if (r.warn) dl->AddCircleFilled(ImVec2(lx1 + 2 * s, y + rh * 0.5f), 5 * s, kRed);
             continue;
         }
-        // UI-001: Allocate 54% width to label (with guaranteed clip/ellipsis) so long labels never overlap right controls.
-        const float label_w = (lx1 - lx0) * 0.54f;
-        text_fit_clipped(d, px, x, y + 9 * s, label_w, lc, r.label.c_str());
+        // UI-001: Allocate 54% width to label (with guaranteed clip/ellipsis) so long labels never overlap right controls;
+        // a row with no value (an action) gives its label the full width.
+        // Above 100% text a row's label takes the room it needs (at least 30%), leaving the rest to its value.
+        float label_w = r.value.empty() ? lx1 - lx0 : (lx1 - lx0) * 0.54f;
+        const bool adjustable = r.kind == frontend::RowKind::Choice || r.kind == frontend::RowKind::Toggle;
+        const float arrow_w = text_size(d, 26 * s, "<").x + 8 * s;
+        if (!r.value.empty() && d.t > 1.0f) {
+            const float value_need = text_size(d, kMinTextPx * s, r.value.c_str()).x + (adjustable ? 2 * arrow_w : 0) + 20 * s;
+            label_w = std::max((lx1 - lx0) * 0.3f, std::min(text_size(d, px, r.label.c_str()).x + 16 * s, lx1 - lx0 - value_need));
+        }
+        const float cy = y + rh * 0.5f;  // rows centre their text vertically at every text size
+        text_fit_clipped(d, px, x, cy - tp(d, px) * 0.5f, label_w, lc, r.label.c_str());
         // value: "< value >" for adjustable rows
         const float vx0 = lx0 + label_w + 10 * s, vx1 = lx1;
-        const bool adjustable = r.kind == frontend::RowKind::Choice || r.kind == frontend::RowKind::Toggle;
         ImU32 vc = !r.enabled ? kDisabled : r.warn ? kRed : r.good ? kGreen : (on ? kOrange : kWhite);
         float vpx = 24 * s;
-        const float inner = vx1 - vx0 - (adjustable ? 44 * s : 0);
+        const float inner = vx1 - vx0 - (adjustable ? 2 * arrow_w : 0);
         vpx = fit(d, vpx, inner, r.value.c_str());
         const float tw = text_size(d, vpx, r.value.c_str()).x;
         if (adjustable) {
-            text(d, 26 * s, vx0, y + 9 * s, on ? kOrange : kGrey, "<");
-            text(d, 26 * s, vx1 - 12 * s, y + 9 * s, on ? kOrange : kGrey, ">");
+            const float ay = cy - tp(d, 26 * s) * 0.5f;
+            text(d, 26 * s, vx0, ay, on ? kOrange : kGrey, "<");
+            text(d, 26 * s, vx1 - text_size(d, 26 * s, ">").x, ay, on ? kOrange : kGrey, ">");
             hits.push_back({vx0 - 6 * s, y, vx0 + 24 * s, y + rh, HitLeft, i});
             hits.push_back({vx1 - 24 * s, y, vx1 + 6 * s, y + rh, HitRight, i});
             if (r.slider_fraction >= 0) {
+                // value on top, track below it: both scale with the text size so they never overlap
                 const float left = vx0 + 28*s, right = vx1 - 28*s;
-                const float mid = y + 35*s, thumb = left + (right-left)*r.slider_fraction;
+                const float mid = y + rh - 12*s*d.t, thumb = left + (right-left)*r.slider_fraction;
                 dl->AddLine(ImVec2(left, mid), ImVec2(right, mid), kGrey, 3*s);
                 dl->AddLine(ImVec2(left, mid), ImVec2(thumb, mid), kOrange, 3*s);
                 dl->AddCircleFilled(ImVec2(thumb, mid), 5*s, vc);
                 hits.push_back({left, y, right, y+rh, HitSlider, i});
-                text(d, vpx, (vx0 + vx1 - tw)*0.5f, y + 3*s, vc, r.value.c_str());
+                text(d, vpx, (vx0 + vx1 - tw)*0.5f, std::min(y + 3*s*d.t, mid - 8*s*d.t - tp(d, vpx)), vc, r.value.c_str());
             } else {
-                text(d, vpx, (vx0 + vx1 - tw) * 0.5f, y + 11 * s + (24 * s - vpx) * 0.5f, vc, r.value.c_str());
+                text(d, vpx, (vx0 + vx1 - tw) * 0.5f, cy - tp(d, vpx) * 0.5f, vc, r.value.c_str());
             }
         } else {
-            text(d, vpx, vx1 - tw, y + 11 * s + (24 * s - vpx) * 0.5f, vc, r.value.c_str());
+            text_fit_clipped(d, vpx, std::max(vx0, vx1 - tw), cy - tp(d, vpx) * 0.5f, vx1 - std::max(vx0, vx1 - tw), vc, r.value.c_str());
         }
     }
     dl->PopClipRect();
@@ -1608,13 +1672,14 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
                 y += ((players.size()+columns-1)/columns)*line_h+8*s;
             }
             dl->PushClipRect(ImVec2(x0,y),ImVec2(x1,rb.y-pad),true);
-            text(d, fit(d, 30 * s, x1 - x0, r->label.c_str()), x0, y, kOrange, r->label.c_str());
-            y += 42 * s;
+            const float lpx = fit(d, 30 * s, x1 - x0, r->label.c_str());
+            text(d, lpx, x0, y, kOrange, r->label.c_str());
+            y += tp(d, lpx) + 12 * s;
             if (!r->note.empty()) {
                 const std::string n = "APPLIES: " + r->note;
                 const ImU32 col = r->note == "LIVE" ? kGreen : IM_COL32(240, 190, 90, 255);
                 text(d, 20 * s, x0, y, col, n.c_str());
-                y += 32 * s;
+                y += tp(d, 20 * s) + 12 * s;
             }
             y += paragraph(d, 22 * s, x0, y, x1 - x0, IM_COL32(214, 208, 200, 255), r->help) + 18 * s;
             dl->PopClipRect();
