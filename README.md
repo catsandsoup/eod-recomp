@@ -5,6 +5,7 @@
 **Test Drive: Eve of Destruction** (also known as *TD: EOD* or *Driven to Destruction*) is back as a free, unofficial fan remaster for **Windows PC and Apple Silicon Mac**. Play the classic PS2 demolition derby and racing game natively on PC with **online multiplayer**, **2–4 player split-screen**, **128-car races and derbies**, a **Battle Royale** mode, a full **mod library** and a **World Editor** for custom tracks. No emulator required, and you bring your own copy of the game.
 
 [**⬇ Download for Windows & macOS**](https://github.com/catsandsoup/eod-recomp/releases) · [**▶ Watch on YouTube**](https://www.youtube.com/channel/UCrovx7vY4cOyPUpiOdQCm8A)
+<img width="1936" height="1258" alt="test-drive-eve-of-destruction-unifiedUI-1" src="https://github.com/user-attachments/assets/3fab7c95-cdb4-4164-a0ec-47f6e7d40f36" />
 
 > Want the newest features first? Pick the release marked **Pre-release** and grab the player archive under **Assets**.
 
@@ -178,7 +179,6 @@ Every Career option can be switched on or off:
 
 ## Built for PC
 
-![Night race on a floodlit dirt oval](docs/img/night-race-dirt-oval.jpg)
 
 * **Native Windows and Apple Silicon Mac apps.** Double-click and play.
 * **Your monitor's real resolution**, changeable from the in-game settings.
@@ -190,7 +190,8 @@ Every Career option can be switched on or off:
 * **Controllers that just work.** Xbox, DualShock and DualSense out of the box, with adjustable deadzones, trigger response and vibration. Keyboard and mouse too.
 * **Crash-safe.** Automatic crash reports and an optional verbose logging switch make bugs easy to report.
 
-![6x resolution gameplay with a cow-painted school bus and live crumple damage](docs/img/world_editor/remaster_6x_gameplay.jpg)
+<img width="1936" height="1258" alt="test-drive-eve-of-destruction-unifiedUI-2" src="https://github.com/user-attachments/assets/62770f5d-0a61-44d4-8997-8e09c9d1ddc0" />
+
 
 ---
 
