@@ -111,7 +111,7 @@ jobs:
       - name: Build
         # SLUS_209.10 stays until the build is done: the build re-checks gen/ against it and regenerates if it is gone.
         run: |
-          cmake --build build --parallel
+          cmake --build build --parallel --target eod  # ship target only; test programs are not packaged
           rm -f SLUS_209.10
 
       - name: Package
@@ -175,7 +175,7 @@ jobs:
       - name: Configure & Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEOD_PLUME=ON -DEOD_BUNDLED_OPUS=ON -DEOD_BUNDLED_SDL=ON
-          cmake --build build --parallel
+          cmake --build build --parallel --target eod  # ship target only; test programs are not packaged
           rm -f SLUS_209.10
 
       - name: Package .app and .dmg
