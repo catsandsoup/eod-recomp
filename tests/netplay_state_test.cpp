@@ -320,7 +320,7 @@ int main() {
         auto putf = [](uint32_t a, float f) { std::memcpy(g_ram + a, &f, 4); };
         putf(car + 0x64, 1); putf(car + 0x74, 1); putf(car + 0x84, 1); putf(car + 0x88, 5); putf(car + 0x90, 7);
         putf(body, 5); putf(body + 8, 7); putf(body + 0x10, 1);
-        MEM_SW(0x494D30, body); MEM_SW(0x494D28, 1); MEM_SW(0x3CE548, 1); MEM_SW(0x3CE4F8, car);
+        MEM_SW(0x494D30, body); MEM_SW(0x494D28, 1); MEM_SW(0x3CE548, 1); MEM_SW(battle_layout::kCarObjList, car);
         require(body_of(car) == body, "body record located");
         State s = make(50, -20, 0.5f, 1, 2); write(car, s);
         release_controls(car);
@@ -352,7 +352,7 @@ int main() {
     // Repeated/overlapping positions must still resolve by native ownership.
     {
         const uint32_t car0 = 0x100000, car1 = 0x110000, base = 0x210000;
-        MEM_SW(0x494D28, 2); MEM_SW(0x3CE548, 2); MEM_SW(0x3CE4F8 + 4, car1);
+        MEM_SW(0x494D28, 2); MEM_SW(0x3CE548, 2); MEM_SW(battle_layout::kCarObjList + 4, car1);
         require(body_of(car0) == base && body_of(car1) == base + 0xB0,
                 "all contiguous native bodies resolve by car ownership");
         State s = make(57, 19, 0, 2, 3); write(car1, s);

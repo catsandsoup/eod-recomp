@@ -64,6 +64,8 @@ std::string read_cstr(uint32_t addr, size_t max_len) {
     return out;
 }
 
+static_assert(kMaxVehiclePhysicsBodies >= battle_layout::kMaxCars, "per-car gravity covers every car body");
+
 int body_index_of(uint32_t car) {
     if (!valid_ram(car, 0x1C34)) return -1;
     const uint32_t count = ee_r32(kEntityCountAddr);

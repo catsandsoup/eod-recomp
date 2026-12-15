@@ -539,7 +539,7 @@ int main() {
         MEM_SW(battle_layout::kParticipantTable, car);
         MEM_SW(0x003CE548u, 1u);
         MEM_SW(0x00494D28u, 1u);
-        MEM_SW(0x003CE4F8u, car);
+        MEM_SW(battle_layout::kCarObjList, car);  // native 0x003CE4F8, relocated
         MEM_SW(0x00494D38u, tuning);
         for (uint32_t w = 0; w < 4u; ++w) swf(tuning + 0xA0u + w * 4u, 1.0f);
         swf(car + 0x4B0u, 1.0f);

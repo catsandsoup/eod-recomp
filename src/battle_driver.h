@@ -7,6 +7,9 @@ void battle_driver_reset();
 // Apply World Editor controls after the native HumanDriver has produced its input.
 void pie_update_player(uint32_t car);
 
+// [grid] start/live census of every car; call once per world update (cheap unless logging).
+void race_census();
+
 // True when PIE 6-DOF Free Cam is active (EOD_FREE_CAM=1 or pie_live_control.ini free_cam=1 or live_link).
 bool battle_driver_is_free_cam();
 

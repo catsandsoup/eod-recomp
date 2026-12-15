@@ -3,8 +3,10 @@
 // Spring-Damper Tether, TrailerCar Chain/Hitch Detach/Reglue, and 0x002149E8
 // functions against their recompiled SLUS_209.10 originals via diff_run + exact
 // register, guest-RAM, and callee-trace verification.
+#include "battle_layout.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
+#include "core/log.h"
 #include "core/memory.h"
 #include "decomp_race_trailer_chain.h"
 #include "ee.h"
@@ -28,6 +30,7 @@ static int s_failures = 0;
 static int s_cases = 0;
 
 uint64_t platform_time_us() { return 123456ull; }
+void log_write(LogCat, const char *, ...) {}
 
 struct CallEvent {
     uint32_t fn;
@@ -451,6 +454,9 @@ SIMPLE_STUB(00351320, 0)
 SIMPLE_STUB(00354D08, 0)
 
 #undef SIMPLE_STUB
+// src/race_setup.cpp (setup-frame registry) also holds eod_awards_fix_humans, which no case reaches.
+void f_00179920(void) { std::abort(); }
+void f_00213260(void) { std::abort(); }
 } // extern "C"
 
 static void check(bool ok, const char *msg) {
@@ -608,11 +614,16 @@ int main() {
 
     // 1. Group A: RaceMaster / FootballMaster (Red Rover) / DemoDerbyMaster
     {
+        // The session is a race-setup WD in the grown layout (battle_layout::setup_off); in the game it
+        // is a live owner frame, so the lifted originals' eod_setup_fix moves their tail reads the same way.
         const uint32_t session = 0x004A0000u;
-        std::memset(g_ram + session, 0, 0x1000u);
-        MEM_SW(session + 2444u, 4u);
-        MEM_SW(session + 2468u, eod::race_trailer_chain::kFlagRedRoverEventType);
-        MEM_SW(session + 2512u, 0x50u);
+        std::memset(g_ram + session, 0, battle_layout::kSetupTail);
+        std::memset(g_ram + session + battle_layout::setup_off(battle_layout::kSetupTail), 0,
+                    battle_layout::kSetupEnd - battle_layout::kSetupTail);
+        eod_setup_enter(session);
+        MEM_SW(session + battle_layout::setup_off(2444u), 4u);
+        MEM_SW(session + battle_layout::setup_off(2468u), eod::race_trailer_chain::kFlagRedRoverEventType);
+        MEM_SW(session + battle_layout::setup_off(2512u), 0x50u);
         MEM_SW(session + 0x2Cu + 0u * 0x78u, 0x50u);
         MEM_SW(session + 0x2Cu + 1u * 0x78u, 0x50u);
         MEM_SW(session + 0x2Cu + 2u * 0x78u, 0x51u);
@@ -673,7 +684,7 @@ int main() {
         verify_exact("FootballMasterDtor", f_00140608, f_00140608_orig, kMemLo, kMemHi);
 
         // DemoDerbyMaster variant
-        MEM_SW(session + 2468u, 0x01234567u);
+        MEM_SW(session + battle_layout::setup_off(2468u), 0x01234567u);
         reset_regs(); g_ee.r[4].sd[0] = static_cast<int32_t>(session);
         verify_exact("RaceMasterCtor_DemoDerby", f_0013F3F0, f_0013F3F0_orig, kMemLo, kMemHi);
 
@@ -704,7 +715,7 @@ int main() {
     // 2. Group B: TrailerMaster
     {
         const uint32_t session = 0x004A0000u;
-        MEM_SW(session + 2444u, 4u);
+        MEM_SW(session + battle_layout::setup_off(2444u), 4u);
         s_eve_has_events = 1u;
         reset_regs(); g_ee.r[4].sd[0] = static_cast<int32_t>(session);
         verify_exact("TrailerMasterCtor", f_00174710, f_00174710_orig, kMemLo, kMemHi);
@@ -787,8 +798,10 @@ int main() {
         init_car(car0, 0u, 0.0f, 0.0f, 0.0f, 0u, car1);
         init_car(car1, 1u, 0.0f, 0.0f, 4.5f, 1u, car0);
         init_car(car2, 2u, 0.0f, 0.0f, -4.5f, 0u, car0);
-        MEM_SW(0x003CF1A8u + 4u, car1);
-        MEM_SW(0x003CF1A8u + 8u, car2);
+        // TrailerCar* table moved to battle_layout::kTrailerCars; its count stays at native 0x003CF1F8.
+        MEM_SW(battle_layout::kTrailerCars + 4u, car1);
+        MEM_SW(battle_layout::kTrailerCars + 8u, car2);
+        MEM_SW(0x003CF1F8u, 3u);
         MEM_SW(0x0048522Cu, 1u);
 
         s_is_chain_mode = 1u;

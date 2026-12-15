@@ -5,6 +5,7 @@
 // register, guest-RAM, and callee-trace comparison.
 #include "core/cpu.h"
 #include "core/diff_harness.h"
+#include "core/log.h"
 #include "core/memory.h"
 #include "decomp_asymmetric_events.h"
 #include "ee.h"
@@ -27,6 +28,7 @@ static uint8_t s_vu0_mem[0x4000] = {};
 static int s_failures = 0;
 
 uint64_t platform_time_us() { return 123456ull; }
+void log_write(LogCat, const char *, ...) {}
 
 struct CallEvent {
     uint32_t fn;
@@ -384,10 +386,6 @@ void f_0012A270(void) {
     record_call(0x0012A270u, 0);
     g_ee.r[2].sd[0] = s_stub_wrangle_diff;
 }
-void f_00159B60(void) {
-    record_call(0x00159B60u, 2);
-    g_ee.r[2].sd[0] = (g_ee.r[4].sd[0] == 0) ? 1 : 0;
-}
 void f_00159BA0(void) {
     record_call(0x00159BA0u, 2);
     g_ee.r[2].sd[0] = 0;
@@ -434,6 +432,26 @@ void f_00201848(void) {
     record_call(0x00201848u, 1);
     g_ee.r[2].sd[0] = 55;
 }
+// src/race_setup.cpp (setup-frame registry) also holds eod_awards_fix_humans, which no case reaches.
+void f_00179920(void) { std::abort(); }
+void f_00213260(void) { std::abort(); }
+// Multi-target (match_rules targets != 0) paths of the event natives; the diff cases run the retail rules.
+void f_00138178(void) { std::abort(); }
+void f_0013A950(void) { std::abort(); }
+void f_0013ABF0(void) { std::abort(); }
+void f_0013EA08(void) { std::abort(); }
+void f_0014A1C8(void) { std::abort(); }
+void f_001657D0(void) { std::abort(); }
+void f_00165B80(void) { std::abort(); }
+void f_00166A38(void) { std::abort(); }
+void f_00178DB0(void) { std::abort(); }
+void f_001BBED0(void) { std::abort(); }
+void f_001BC2B0(void) { std::abort(); }
+void f_001BC2C0(void) { std::abort(); }
+void f_001BC328(void) { std::abort(); }
+void f_001D95D0(void) { std::abort(); }
+void f_001DA528(void) { std::abort(); }
+void f_002018E0(void) { std::abort(); }
 }  // extern "C"
 
 static void check(bool ok, const char *msg) {
@@ -453,8 +471,13 @@ static void reset_regs() {
     for (int f = 20; f <= 31; ++f) g_ee.fpr[f].u = 0x3F800000u + static_cast<uint32_t>(f);
 }
 
+// The description is a race-setup WD in the grown layout (battle_layout::setup_off); in the game it
+// is a live owner frame, so the lifted originals' eod_setup_fix moves their tail reads the same way.
 static void setup_desc(int32_t count, const uint32_t *types) {
-    std::memset(g_ram + kDescBase, 0, 0xA00u);
+    std::memset(g_ram + kDescBase, 0, battle_layout::kSetupTail);
+    std::memset(g_ram + kDescBase + battle_layout::setup_off(battle_layout::kSetupTail), 0,
+                battle_layout::kSetupEnd - battle_layout::kSetupTail);
+    eod_setup_enter(kDescBase);
     MEM_SW(kDescBase + decomp_asymmetric::kDescOffCarCount, static_cast<uint32_t>(count));
     MEM_SW(kDescBase + decomp_asymmetric::kDescOffTrackHandle, 0x0010E000u);
     MEM_SW(kDescBase + decomp_asymmetric::kDescOffValHandle, 0x0010E100u);
@@ -677,9 +700,11 @@ int main() {
         check(MEM_LW(soc_ptr + decomp_asymmetric::kSoccerOffCarsPerTeam) == 5u, "soccer 5 per team");
         check(MEM_LW(soc_ptr + decomp_asymmetric::kSoccerOffAssignedHumans) == 2u, "soccer 2 humans");
 
-        // Clamped by max_cars = 4 (2 per team)
+        // Track limit SoccerMaxCars = 4 (2 per team), grid filled to that limit. A grid above the track's
+        // limit is expanded on purpose by the native constructor (all spawned cars get a team slot), so
+        // byte parity only holds up to the track's own limit.
         s_stub_soccer_max_cars = 4;
-        setup_desc(6, types_10);
+        setup_desc(s_stub_soccer_max_cars, types_10);
         MEM_SW(kStubHeapCursorAddr, kHeapBase);
         reset_regs();
         g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);

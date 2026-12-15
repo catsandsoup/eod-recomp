@@ -14,7 +14,7 @@ inline bool valid(uint32_t a, uint32_t bytes) {
     return a && !(a & 3) && a <= EE_RAM_SIZE - bytes;
 }
 inline uint32_t interface_for(uint32_t owner) {
-    const uint32_t count = ee_r32(0x3CE4B8);
+    const uint32_t count = ee_r32(battle_layout::kWeaponRegistryCount);
     if (count > battle_layout::kMaxCars) return 0;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t row = battle_layout::kWeaponRegistry + i * 12, iface = ee_r32(row + 8);

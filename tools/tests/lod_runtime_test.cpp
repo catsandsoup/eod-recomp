@@ -40,6 +40,7 @@ extern "C" void f_00218E68_cars(VisualCarTraversal *) { std::abort(); }
 extern "C" void f_0020F4A0_cars(VisualCarTraversal *) { std::abort(); }
 extern "C" void f_0021C370_cars(VisualCarTraversal *) { std::abort(); }
 namespace native { bool enabled() { return false; } }
+bool diff_in_original_side() { return false; }
 extern "C" void f_0034E308_orig() { simulate_original(); }
 extern "C" void f_00212B58_orig() { uint32_t u=MEM_LW(0x495d58); std::memcpy(&distance_seen,&u,4); simulate_original(); }
 extern "C" void f_00212B58();

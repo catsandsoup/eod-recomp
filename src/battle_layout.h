@@ -86,9 +86,13 @@ constexpr uint32_t kParticipantWords = 130;
 constexpr uint32_t kDriverTable = 0x0009F400;
 // AI chase target per driver (native 0x003CD968, int[20]; 0x16C0B0 writes, 0x16CB10 walks the chain).
 constexpr uint32_t kAiChaseTable = 0x0009F600;
-// MotiveTG ctor 0x1699B0 rolls one float per car into element+0x1C (room for 20, overruns the subobject at
-// +0x6C) only to pick the best; the rolls go here instead (0x169B3C).
-constexpr uint32_t kMotiveRolls = 0x0009F800;
+// MotiveTG (pool "MotiveTG::pool" 0x3CD950, native element 0xC4) keeps {int best; float score[20]} at +0x18,
+// reached through the chase subobject's pointer at +0xAC (= sub +0x6C, +0x40). The ctor 0x1699B0 rolls one score
+// per car and 0x16BCD0 / 0x16CB10 add to / read score[car]; past 20 cars they ran over the subobject at +0x6C,
+// the slot at +0xB0 and the next pool element. The block moves to the grown element's tail (tools/recomp.py).
+constexpr uint32_t kMotiveTGNative = 0xC4;
+constexpr uint32_t kMotiveScores = kMotiveTGNative;  // {best, score[kMaxCars]}
+constexpr uint32_t kMotiveTGSize = (kMotiveScores + 4 + kMaxCars * 4 + 15) & ~15u;
 // The Eve's DAVMap (native 0x00439578, 0xF8 bytes), grown like the owner copies (tools/recomp.py DAVMAP_GLOBAL_SITES).
 constexpr uint32_t kDavmapGlobal = 0x000A0000;
 // AI skill per grid slot (native 0x003CD768, 21 x 0xC: 0x15ED10 fills, 0x15F310..0x15F7A8 read; the native
@@ -122,6 +126,12 @@ constexpr uint32_t kRaceStandings = 0x000A7400;
 constexpr uint32_t kRacePairs = 0x000A7800;
 // Awards eve_info event records hold 20 entries / finish slots (0x200B10, 0x200C68, 0x201BB8): capped there.
 constexpr uint32_t kAwardsEntries = 20;
+// Race results struct filled by the master's vtable+116 (via 0x1D9B60 / 0x1D9C78): native 0x100 bytes,
+// header then 12-byte per-car records from +0x14 (20 cars). Grown to every car; callers' stack buffers
+// (0x102808, 0x1039B0, 0x105270, 0x105510, 0x1141F8, 0x204620, RunRaceContest) grow by kResultsGrow.
+constexpr uint32_t kResultsBytes = (0x18 + kMaxCars * 12 + 15) & ~15u;
+constexpr uint32_t kResultsGrow = kResultsBytes - 0x100;
+static_assert(kResultsBytes >= 0x100 && kResultsBytes < 0x8000, "results memset size is a 16-bit immediate");
 // AI driver state int[20] (native 0x003CD528; 0x145648 set, 0x142D38 walk).
 constexpr uint32_t kAiDriverState = 0x000A8000;
 // Driver/AI controller object per participant (native 0x003CE718, 20 ptrs; walks 0x191F58 end ptr, 0x194E18 slti).
@@ -146,8 +156,10 @@ constexpr uint32_t kGhostNative = 20;
 constexpr uint32_t kGhostSlots = 0x000B2000;
 // Interlude / rolling-start car array (native 0x00494F50, 20 x 0x14, followed by car_count 0x4950E0).
 constexpr uint32_t kInterludeCars = 0x000B3000;
-// Weapon registry (native 0x003CE3F8, 16 x 0xC; count stays native 0x003CE4B8).
+// Weapon registry (native 0x003CE3F8, 16 x 0xC {owner, slot, iface}, count at +0xC0 = 0x003CE4B8). One row per
+// armed car (ChickenWeaponInit 0x17EA10); rows and count both move, the count to just after kMaxCars rows.
 constexpr uint32_t kWeaponRegistry = 0x000B4000;
+constexpr uint32_t kWeaponRegistryCount = kWeaponRegistry + kMaxCars * 0xC;
 // TrailerCar* table (native 0x003CF1A8, 20 ptrs; count stays native 0x003CF1F8).
 constexpr uint32_t kTrailerCars = 0x000B4800;
 // SPU command batch buffers (native 0x004B2780 200x0xC and 0x004B3100 200x8; count stays native 0x004B277C).
@@ -157,22 +169,54 @@ constexpr uint32_t kSpuCmdBatchB = 0x000B8000;
 // Eve chassis handle scratch table (native 0x00439500, 30 words before old kDavmapGlobal 0x439578;
 // at 128+ cars f_0011F9E8 overflowed into g_DriverCount 0x439700 and g_VehicleCount 0x439704).
 constexpr uint32_t kEveChassisHandles = 0x000BA000;
+// Texture remap table (native 0x004CA6E8, 256 x 0x2C {from[16], instance, to[24]}; count stays native 0x004CA6E0).
+// 0x34CA70 appends without a bound (about 20 fixed + 3 per car: pit crew, helmet, livery), 0x34B448 looks up.
+// Past 256 entries it ran over the renderer block 0x4CD2E8 and the texture alias count 0x4CD4A8 (83+ cars).
+constexpr uint32_t kTexRemapStride = 0x2C;
+constexpr uint32_t kTexRemapCap = 1024;
+constexpr uint32_t kTexRemaps = 0x000BB000;
+// Derby AI registry (native 0x00482698: 20 pointers, count at +0x50). Ctor 0x197890 appends one per derby AI
+// driver without a bound; the 21st wrote over the count and 0x194E18 called through it.
+constexpr uint32_t kDerbyAiList = 0x000C6000;   // {ptr[kMaxCars]; count}
+// Driver lists for the non-racing car types (DriverMgr add 0x1B47E8, remove 0x1B4AE8 / 0x1B4BD0, update 0x1B5000,
+// clears 0x1B4088 / 0x1B4630): pace car 0x54 (native 0x4850B8, 8 ptrs, count +0x20), wrecker 0x55 (0x4850E0, 2,
+// count +8), trailer 0x56 (0x485148, 8, count +0x20). 0x1B47E8 appends without a bound: the 9th trailer wrote
+// over the list's count and later ones over DriverMgr fields up to the driver count 0x48522C (58 trailers).
+// Each moves to {ptr[kMaxCars]; count}.
+constexpr uint32_t kCtrlListSize = kMaxCars * 4 + 4;
+constexpr uint32_t kPaceCarList = 0x000C6400;
+constexpr uint32_t kWreckerList = kPaceCarList + ((kCtrlListSize + 15) & ~15u);
+constexpr uint32_t kTrailerDriverList = kWreckerList + ((kCtrlListSize + 15) & ~15u);
+// PhysMessage (heap block, pointer 0x447440, alloc 0x176CF4): a 0x3974-byte frame header then the per-object
+// messages (0x177418 / 0x1795F4 / 0x20EFA4 address them at +0x3974). The header holds one 0xA8 record per driver
+// at +0x3B0 (20, up to the fields at +0x10D0): 0x1B69D8 copies every driver's +0x40..+0xE0 there, 0x1535D8
+// (P2PMaster) and 0x20EFF8 (render, into CarMgr::info) read them. Past 20 drivers the copy ran over the header
+// and the first car messages (visual car +0x3C -> node 0x3431 -> 0x32BC50 called through a float). The records
+// move to a grown header tail; the object messages follow it.
+constexpr uint32_t kPhysMsgNative = 0x3974;
+constexpr uint32_t kPhysMsgDrivers = (kPhysMsgNative + 15) & ~15u;
+constexpr uint32_t kPhysMsgHeader = kPhysMsgDrivers + kMaxCars * 0xA8;
 // CarChunkSys car_tex slot count (0x306470 frees ten at a time, so a multiple of 10 >= kMaxCars).
 constexpr uint32_t kCarChunkSlots = (kMaxCars + 9) / 10 * 10;
+// Per-car record slots of KillDerbyMaster and DemoDerbyMaster. Their slot initialisers (0x140718 unrolled x5,
+// 0x140D38 / 0x141310 / 0x141430 unrolled x10) step whole groups, so the arrays hold kMaxCars rounded up to 10.
+constexpr uint32_t kRaceMasterSlots = (kMaxCars + 9) / 10 * 10;
 // KillDerbyMaster (native 0x5C4: 20 x 0x48 at +8, tail +0x5A8..+0x5C4).
 constexpr uint32_t kKillDerbyNative = 20;
-constexpr uint32_t kKillDerbyTail = 0x8 + kMaxCars * 0x48;
+constexpr uint32_t kKillDerbyTail = 0x8 + kRaceMasterSlots * 0x48;
 constexpr uint32_t kKillDerbySize = kKillDerbyTail + 0x1C;
 // TrailerMaster (native 0x250: 20 x 0x1C at +0xC, tail +0x23C..+0x250).
 constexpr uint32_t kTrailerMasterTail = 0xC + kMaxCars * 0x1C;
 constexpr uint32_t kTrailerMasterSize = kTrailerMasterTail + 0x14;
 static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterludeCars &&
               kInterludeCars + kMaxCars * 0x14 <= kWeaponRegistry &&
-              kWeaponRegistry + kMaxCars * 0xC <= kTrailerCars &&
+              kWeaponRegistryCount + 4 <= kTrailerCars &&
               kTrailerCars + kMaxCars * 4 <= kSpuCmdBatchA &&
               kSpuCmdBatchA + kSpuCmdCap * 0xC <= kSpuCmdBatchB &&
               kSpuCmdBatchB + kSpuCmdCap * 8 <= kEveChassisHandles &&
-              kEveChassisHandles + kChassisCapacity * 4 <= 0x000FE000 &&
+              kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
+              kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
+              kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000);
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
@@ -185,7 +229,7 @@ constexpr uint32_t kCarMgrTableB = kCarMgrTableA + kMaxCars * 4; // native 0x17C
 constexpr uint32_t kCarMgrSize = kCarMgrTableB + kMaxCars * 4;   // native 0x1818
 static_assert(kSetupGlobal + kSetupEnd + kSetupGrowth <= kParticipantTable);
 static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kMaxCars * 4 <= kAiChaseTable &&
-              kAiChaseTable + kMaxCars * 4 <= kMotiveRolls && kMotiveRolls + kMaxCars * 4 <= kDavmapGlobal &&
+              kAiChaseTable + kMaxCars * 4 <= kDavmapGlobal && kMotiveTGSize < 0x8000 &&
               kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kAiCarInfoTable &&
               kAiCarInfoTable + kAiCarInfoSlots * 4 <= kContestOrder && kContestOrder + kContestSlots * 4 <= kContestRankA &&
               kContestRankA + kContestSlots * 4 <= kContestRankB && kContestRankB + kContestSlots * 4 <= kContestObjs &&

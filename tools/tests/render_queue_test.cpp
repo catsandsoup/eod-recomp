@@ -2,6 +2,7 @@
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
+#include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
 #include "render/scene_tap.h"
 
@@ -19,6 +20,10 @@ extern "C" uint16_t ee_read16_slow(uint32_t) { std::abort(); }
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
 uint64_t kernel_vblank_count() { return 1; }
+// The queue only hands entities to the remaster scene when g_config.remaster_engine is set.
+namespace remaster {
+void ee_submit_entity(uint32_t, const float[12], uint32_t, bool, uint32_t) { std::abort(); }
+}
 
 extern "C" {
 void eod_rq_0034BDA8();

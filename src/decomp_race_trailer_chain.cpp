@@ -677,7 +677,7 @@ void decomp_00140718(void) {
         0x00140748u, 0x00140758u, 0x00140768u, 0x00140778u, 0x0014078Cu
     };
     uint32_t p = reg(4) + 8u;
-    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+    for (uint32_t i = 0; i < battle_layout::kRaceMasterSlots; ++i) {
         setu(4, p + i * 0x48u);
         set(5, -1);
         set(6, 0);
@@ -835,7 +835,7 @@ void decomp_00140D38(void) {
     call(f_00144640, 0x00140D5Cu);
 
     uint32_t p = obj + 8u;
-    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+    for (uint32_t i = 0; i < battle_layout::kRaceMasterSlots; ++i) {
         setu(4, p + i * 0x48u);
         setu(5, lwu(obj + kKdState5B0));
         call(f_001448D8, kCallRas[i % 10]);
@@ -907,7 +907,7 @@ void decomp_00140E18(void) {
 void decomp_00141310(void) {
     Frame frame(0x30);
     const uint32_t base = reg(4) + 0x2Cu;
-    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+    for (uint32_t i = 0; i < battle_layout::kRaceMasterSlots; ++i) {
         setu(4, base + i * 8u);
         call(f_00144AB0, 0x00141334u + (i % 10u) * 8u);
     }
@@ -929,7 +929,7 @@ void decomp_00141430(void) {
     sw(obj + 20, 0u);
 
     const uint32_t base = obj + 0x2Cu;
-    for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+    for (uint32_t i = 0; i < battle_layout::kRaceMasterSlots; ++i) {
         setu(4, base + i * 8u);
         call(f_00144AB0, 0x001414A4u + (i % 10u) * 8u);
     }
@@ -1082,7 +1082,7 @@ void decomp_00174860(void) {
 
     setu(4, out);
     set(5, 0);
-    set(6, 0x100);
+    set(6, static_cast<int32_t>(battle_layout::kResultsBytes)); // native 0x100 (20 cars)
     call(f_003A5FD0, 0x00174888u);
 
     if (lwu(master + kTmActive) == 0u) {

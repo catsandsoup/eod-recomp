@@ -11,6 +11,7 @@
 #include "battle_driver.h"
 #include "battle_events.h"
 #include "battle_layout.h"
+#include "grid_spawn.h"
 #include "session_start.h"
 #include "visual_car_list.h"
 
@@ -31,7 +32,6 @@ void f_00167C70_orig(void);
 void f_00167A88_orig(void);
 void f_001673B8_orig(void);
 void f_0012AEF0_orig(void);
-void f_001D8F58(void);
 void f_0017DE78(void);
 void f_00227EE8(void);
 void f_002CE180(void);
@@ -41,7 +41,7 @@ namespace {
 constexpr uint32_t kBattle = 0x18000224;
 constexpr uint32_t kEvent = 0x003CF19C;
 constexpr uint32_t kHumanCount = 0x00439858;
-constexpr uint32_t kWeaponCount = 0x003CE4B8;
+constexpr uint32_t kWeaponCount = battle_layout::kWeaponRegistryCount;
 constexpr uint32_t kWeaponScenes = battle_layout::kWeaponObjs;
 constexpr uint32_t kWorldCount = 0x00495CAC;
 constexpr uint32_t kWorldVisibleCount = 0x00495CB0;
@@ -53,16 +53,6 @@ bool drawing_message = false;     // inside the native kill-message draw (0x166B
 
 bool ram_object(uint32_t address, uint32_t size) {
     return address && !(address & 3) && size <= EE_RAM_SIZE && address <= EE_RAM_SIZE - size;
-}
-
-// Native special-chassis event table (0x003CBEE8, 4 entries x 0x14 bytes, read by f_0012C580/f_0012C398).
-bool is_special_chassis_event(uint32_t event_type) {
-    if (!event_type) return false;
-    constexpr uint32_t kSpecialTable = 0x003CBEE8;
-    for (uint32_t i = 0; i < 4; ++i) {
-        if (ee_r32(kSpecialTable + i * 0x14) == event_type) return true;
-    }
-    return false;
 }
 
 bool world_has_weapon_capacity() {
@@ -100,7 +90,6 @@ extern "C" void f_0012C158(void) {
     const uint32_t humans = ee_r32(kHumanCount);
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
-    const bool trailer_race = (event_type & netplay::LobbyInvariants::kTrailerEventFlag) != 0;
     const bool flag_event = ((event_type & 0xFFu) == 34u) || (event_type == 0x08000217u);
     const bool soccer_event = ((event_type & 0xFFu) == 21u);
     constexpr uint32_t kFlagMasterMaxCars = 20u;
@@ -120,7 +109,6 @@ extern "C" void f_0012C158(void) {
     const bool fill = !ai && battle && g_config.battle_bots;
     const int override_ai = session_ai_override();
     eod_battle_0012C158();
-    const uint32_t orig_count = g_ee.r[2].uw[0];
     // Explicit EOD_DIRECT_START ai=<0..127|255> override: works on Battle AND any Race/Derby/Gauntlet
     // template so "Force Free Roam" (ai=0) spawns only the player car on that exact map variation,
     // ai=1..127 spawns the requested AI count, and ai=255 (fill-to-max) fills the grid with 2-slot
@@ -138,9 +126,6 @@ extern "C" void f_0012C158(void) {
                     humans, remote, override_ai, event_type, battle_layout::kMaxCars),
                 max_drivers);
         }
-        if (target == 0xFFFFFFFFu && (trailer_race || is_special_chassis_event(event_type))) {
-            total = std::min(total, orig_count);
-        }
         ret_s32(static_cast<int32_t>(total));
         return;
     }
@@ -153,9 +138,6 @@ extern "C" void f_0012C158(void) {
             total = std::max(std::min(humans, max_drivers), std::min(fill_cap, max_drivers));
         } else {
             total = std::min(humans + static_cast<uint32_t>(g_config.offline_ai_bots), max_drivers);
-        }
-        if (target == 0xFFFFFFFFu && (trailer_race || is_special_chassis_event(event_type))) {
-            total = std::min(total, orig_count);
         }
         ret_s32(static_cast<int32_t>(total));
         return;
@@ -176,6 +158,7 @@ extern "C" void f_0020FD48(void) {
     std::fill(std::begin(ai_slots), std::end(ai_slots), false);
     battle_description = description;
     battle_driver_reset();
+    grid_spawn_reset();
     eod_battle_0020FD48();
     if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
     const bool battle = ee_r32(description + battle_layout::setup_off(0x9A4)) == kBattle;
@@ -329,14 +312,11 @@ extern "C" void f_001673B8(void) {
     g_ee.r[2].ud[0] = out;
 }
 
-// Initial Battle placement (vtable +0x64): native places car i on respawn
-// record (rotation + i) % count. Tracks ship five to eight records, so in a
-// larger Battle two cars would share one pose. The first `count` cars keep the
-// native pose; each later car takes the same record moved sideways by whole
-// car-widths and re-grounded by the native respawn builder 0x1D8F58 that made
-// the record from (pt, dir) in the first place.
+// Initial Battle placement (vtable +0x64): native places car i on respawn record (rotation + i) % count;
+// a mounted creator map places it on its own start poses. Cars past the record count land on an
+// earlier car's record and are moved by the shared start-grid expansion (src/grid_spawn.cpp, 0x1D92A8).
 extern "C" void f_00167C70(void) {
-    const uint32_t master = arg_u32(0), out = arg_u32(1), index = arg_u32(2);
+    const uint32_t out = arg_u32(1), index = arg_u32(2);
     auto map = eod::vfs::active_map();
     if (map && map->replace_retail_spawns && ram_object(out, 0x48)) {
         const auto &poses = map->grid_starts.empty() ? map->battle_respawns : map->grid_starts;
@@ -346,25 +326,6 @@ extern "C" void f_00167C70(void) {
         return;
     }
     eod_battle_00167C70();
-    if (!ram_object(master, battle_layout::kMasterSize) || ee_r32(master) != battle_layout::kMasterVtable ||
-        !ram_object(out, 0x48)) return;
-    auto f = [](uint32_t a) { const uint32_t u = ee_r32(a); float v; std::memcpy(&v, &u, 4); return v; };
-    auto put = [](uint32_t a, float v) { uint32_t u; std::memcpy(&u, &v, 4); ee_w32(a, u); };
-    const uint32_t records = ee_r32(master + battle_layout::kRespawnCount);
-    if (!records || records > 16 || index < records || index >= battle_layout::kCapacity) return;
-    const uint32_t lap = index / records; // 1, 2, ...
-    const float side = (lap & 1 ? 1.0f : -1.0f) * static_cast<float>((lap + 1) / 2) * 6.0f;
-    const float rx = f(out), rz = f(out + 8), fx = f(out + 0x18), fz = f(out + 0x20);
-    const float px = f(out + 0x24) + rx * side, pz = f(out + 0x2C) + rz * side;
-    if (!std::isfinite(px) || !std::isfinite(pz) || !std::isfinite(fx) || !std::isfinite(fz)) return;
-    const EEState saved = g_ee;
-    put(battle_layout::kScratch, px); put(battle_layout::kScratch + 4, pz);
-    put(battle_layout::kScratch + 8, fx); put(battle_layout::kScratch + 12, fz);
-    g_ee.r[4].ud[0] = out;
-    g_ee.r[5].ud[0] = battle_layout::kScratch;
-    g_ee.r[6].ud[0] = battle_layout::kScratch + 8;
-    f_001D8F58();
-    g_ee = saved;
 }
 
 namespace {

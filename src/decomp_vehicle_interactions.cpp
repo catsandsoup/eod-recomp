@@ -867,7 +867,7 @@ int body_index_for_car(uint32_t car) {
     if (!g_ram || !valid_ram(car, 0x1C34u)) return -1;
     const uint32_t count = lwu(kWorldEntitiesCountAddr);
     const uint32_t body_count = lwu(kBodyCountAddr);
-    if (!count || count > 64u || body_count != count) return -1;
+    if (!count || count > battle_layout::kMaxCars || body_count != count) return -1;
     for (uint32_t i = 0u; i < count; ++i) {
         if (lwu(kWorldEntitiesTableAddr + i * 4u) == car) return static_cast<int>(i);
     }

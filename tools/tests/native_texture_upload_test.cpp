@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+namespace native { bool enabled() { return true; } }
+
 EEState g_ee{};
 uint8_t *g_ram;
 extern "C" {

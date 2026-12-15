@@ -87,7 +87,8 @@
 001671E8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle SELECT respawn: host validates native 2s delay and chooses spawn
 00167A88 wrap     # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
 001673B8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map
-00167C70 wrap     # decomp_battle_ai.cpp (diff_run) + Battle initial placement: offset cars beyond native respawn count
+00167C70 wrap     # decomp_battle_ai.cpp (diff_run) + Battle initial placement from a mounted creator map
+001D92A8 wrap     # StartPose: start-grid expansion past the native start list in every mode (src/grid_spawn.cpp)
 00119428 wrap     # HudGetParticipantDisplayName as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle with AI: kill messages name a slot from its description record, not the 4 profile names
 00166B50 wrap     # BattleDrawKillMessages as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); Battle kill-message draw: marks the window where 0x119428 resolves a car name
 0012AEF0 wrap     # Battle (N AI): note the contest whose description is resolved next
@@ -431,3 +432,4 @@
 0016C7C8 wrap     # TEMP probe
 001699B0 wrap     # TEMP probe
 00117CF0 wrap     # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots
+00305DC8 wrap     # TEMPDBG

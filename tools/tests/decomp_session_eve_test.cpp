@@ -4,7 +4,9 @@
 // originals via diff_run + register/RAM/call-trace comparison, plus tests for
 // Phase 2 runtime hooks (online slow-mo bypass & lifted unique chassis limit).
 
+#include "battle_layout.h"
 #include "core/diff_harness.h"
+#include "core/log.h"
 #include "decomp_session_eve.h"
 #include "ee.h"
 
@@ -25,6 +27,7 @@ static uint8_t s_vu0_mem[0x4000] = {};
 static int s_failures = 0;
 
 uint64_t platform_time_us() { return 123456ull; }
+void log_write(LogCat, const char *, ...) {}
 
 struct CallEvent {
     uint32_t fn;
@@ -388,6 +391,10 @@ void f_002B7710(void) {
     }
 }
 
+// src/race_setup.cpp (setup-frame registry) also holds eod_awards_fix_humans, which no case reaches.
+void f_0012A270(void) { std::abort(); }
+void f_00179920(void) { std::abort(); }
+void f_00213260(void) { std::abort(); }
 }  // extern "C"
 
 static void init_rodata() {
@@ -611,10 +618,13 @@ static void verify_diff_suite() {
     w32(0x003C4118u + 32u, 11u);
     w32(0x003C4118u + 60u, 12u);
     w32(0x003C4118u + 88u, 13u);
+    // The contest is a race-setup WD in the grown layout (battle_layout::setup_off); in the game it is
+    // a live owner frame, so the lifted original's eod_setup_fix moves its tail reads the same way.
     const uint32_t kContest = 0x001B6000u;
-    w32(kContest + 2468u, 0x8000u);
-    w32(kContest + 2480u, 2u);
-    w32(kContest + 2484u, 1u);
+    eod_setup_enter(kContest);
+    w32(kContest + battle_layout::setup_off(2468u), 0x8000u);
+    w32(kContest + battle_layout::setup_off(2480u), 2u);
+    w32(kContest + battle_layout::setup_off(2484u), 1u);
     w32(kStubAbortedRun, 1u);
     reset_ee(kContest, 0);
     run_case("114860_contest_run", eod_eve_00114860);

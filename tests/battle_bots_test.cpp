@@ -62,7 +62,7 @@ void reset() {
     g_config.battle_bots = true; g_config.offline_ai_bots = 0; variantContest = variantAi = 0;
     test_ai_override = -1; test_single_event_contest = 0xFFFFFFFFu;
     ee_w32(contest + 8, battle); ee_w32(0x439858, 2);
-    ee_w32(description + 0x9A4, battle); ee_w32(description + 0x98C, 4);
+    ee_w32(description + battle_layout::setup_off(0x9A4), battle); ee_w32(description + battle_layout::setup_off(0x98C), 4);
     ee_w32(0x3CF19C, battle);
     ee_w32(0x495CB4, 0x40000); ee_w32(0x495CB8, 0x50000);
     for (uint32_t i = 0; i < 4; ++i) {
@@ -128,13 +128,13 @@ void weaponsAndIdentity() {
     require(created.empty(), "missing car scenes cannot construct weapons");
     reset(); g_config.battle_bots = false; makeWorld();
     require(created.empty() && originalWorldCalls == 1 && !battle_bots_is_ai_slot(2), "disabled world remains native");
-    reset(); ee_w32(description + 0x9A4, 0x18000223); makeWorld();
+    reset(); ee_w32(description + battle_layout::setup_off(0x9A4), 0x18000223); makeWorld();
     require(created.empty() && !battle_bots_is_ai_slot(2), "other world clears previous AI identity");
-    reset(); ee_w32(description + 0x98C, battle_layout::kCapacity + 1); makeWorld();
+    reset(); ee_w32(description + battle_layout::setup_off(0x98C), battle_layout::kCapacity + 1); makeWorld();
     require(created.empty(), "participant count beyond the enlarged BattleMaster is rejected");
     // Battle (8 AI) with two humans: ten records, eight AI armed natively even
     // when the optional fill-to-four setting is off.
-    reset(); g_config.battle_bots = false; ee_w32(description + 0x98C, 10);
+    reset(); g_config.battle_bots = false; ee_w32(description + battle_layout::setup_off(0x98C), 10);
     for (uint32_t i = 0; i < 10; ++i) ee_w32(record(i), i == 3 || i == 7 ? 0x50 : 0x51);
     makeWorld();
     require(created == std::vector<uint32_t>({0, 1, 2, 4, 5, 6, 8, 9}), "eight AI of a ten-car Battle get native weapons");
@@ -175,7 +175,7 @@ void mixedClasses() {
     // One human (number 100, class 0) between four native same-class AI picks.
     ee_w32(0x439858, 1); ee_w32(0x439708 + 4, 100);
     auto setup = [&] {
-        ee_w32(description + 0x98C, 5);
+        ee_w32(description + battle_layout::setup_off(0x98C), 5);
         for (uint32_t i = 0; i < 5; ++i) {
             ee_w32(record(i) + 0x68, i == 2 ? 100 : 101); ee_w32(record(i) + 0x6C, i == 2 ? 100 : 101);
         }
@@ -190,7 +190,7 @@ void mixedClasses() {
     require(g_ee.r[16].ud[0] == 55, "native roster return context survives");
     g_ee.r[4].ud[0] = description; f_001116E0();
     require(resolveOriginal == 2 && resolvedDescription == description, "native resolver runs on the mixed description");
-    require(ee_r32(description + 0x98C) == 5 && ee_r32(record(2) + 0x68) == 100 && ee_r32(record(2) + 0x6C) == 100,
+    require(ee_r32(description + battle_layout::setup_off(0x98C)) == 5 && ee_r32(record(2) + 0x68) == 100 && ee_r32(record(2) + 0x6C) == 100,
             "car count and the human's record are kept");
     std::vector<uint32_t> numbers, classes;
     for (uint32_t i : {0u, 1u, 3u, 4u}) {
@@ -214,10 +214,9 @@ void placement() {
         f_00167C70();
         require(placementOriginal == 1 && g_ee.r[2].uw[0] == 1 && g_ee.r[16].ud[0] == 77,
                 "native placement always runs and its return context survives");
-        if (index < 6) { require(!grounding, "cars within the native respawn count keep the native pose"); continue; }
-        require(grounding == 1 && groundOut == out, "extra cars are re-grounded by the native respawn builder");
-        require(std::fabs(groundX - 16.0f) < 1e-4f && std::fabs(groundZ - 20.0f) < 1e-4f &&
-                groundFx == 0.0f && groundFz == 1.0f, "extra car moves one car-width lane along the record's right axis");
+        // Cars past the record count keep the native pose here; the shared start-grid expansion
+        // (src/grid_spawn.cpp, StartPose 0x1D92A8) moves them.
+        require(!grounding, "initial placement keeps the native pose for every car");
     }
     reset(); placementOriginal = grounding = 0;
     ee_w32(master, battle_layout::kMasterVtable); ee_w32(master + battle_layout::kRespawnCount, 0);
@@ -283,21 +282,22 @@ void killNames() {
     require(inDraw(0) == native, "a Battle without AI keeps the native kill-message names");
 }
 void capacity() {
-    for (uint32_t address : {0x3CE4B8u, 0x495CACu, 0x495CB0u}) {
-        reset(); ee_w32(address, address == 0x3CE4B8 ? 16 : 1200); makeWorld();
+    constexpr uint32_t kRegCount = battle_layout::kWeaponRegistryCount, kRegCap = battle_layout::kMaxCars;
+    for (uint32_t address : {kRegCount, 0x495CACu, 0x495CB0u}) {
+        reset(); ee_w32(address, address == kRegCount ? kRegCap : 1200); makeWorld();
         require(created.empty(), "full native registry or world array cannot be appended");
     }
     for (bool immediate : {false, true}) {
-        reset(); registerImmediately = immediate; ee_w32(0x3CE4B8, 15); makeWorld();
+        reset(); registerImmediately = immediate; ee_w32(kRegCount, kRegCap - 1); makeWorld();
         require(created == std::vector<uint32_t>({2}),
                 "queued constructor reserves the last registry entry before the next slot");
         if (!immediate)
-            require(ee_r32(0x3CE4B8) == 15, "deferred registry remains unchanged during bridge");
-        reset(); registerImmediately = immediate; ee_w32(0x3CE4B8, 14); makeWorld();
+            require(ee_r32(kRegCount) == kRegCap - 1, "deferred registry remains unchanged during bridge");
+        reset(); registerImmediately = immediate; ee_w32(kRegCount, kRegCap - 2); makeWorld();
         require(created == std::vector<uint32_t>({2, 3}),
                 "two free registry entries allow both constructors without double reservation");
     }
-    reset(); ee_w32(0x3CE4B8, 13);
+    reset(); ee_w32(kRegCount, kRegCap - 3);
     for (uint32_t slot = 0; slot < 4; ++slot) ee_w32(record(slot), 0x51);
     makeWorld();
     require(created == std::vector<uint32_t>({0, 1, 2}),
@@ -308,6 +308,7 @@ void capacity() {
 } // namespace
 
 void battle_driver_reset() { ++resetCalls; }
+void grid_spawn_reset() {}
 uint32_t battle_events_ai_for_contest(uint32_t c) { return c && c == variantContest ? variantAi : 0; }
 extern "C" void f_00166B50_orig() {
     g_ee.r[4].ud[0] = drawSlot; f_00119428(); drawResult = g_ee.r[2].uw[0];
@@ -373,9 +374,9 @@ extern "C" void f_00227EE8() {
     created.push_back(owner);
     if (registerImmediately) {
         registry[owner] = 0x60000 + owner * 0x1000;
-        ee_w32(0x3CE4B8, ee_r32(0x3CE4B8) + 1);
+        ee_w32(battle_layout::kWeaponRegistryCount, ee_r32(battle_layout::kWeaponRegistryCount) + 1);
     }
-    ee_w32(0x3D20A8 + 4 * owner, 0x70000 + owner * 0x1000);
+    ee_w32(battle_layout::kWeaponObjs + 4 * owner, 0x70000 + owner * 0x1000);
     for (uint32_t a : {0x495CACu, 0x495CB0u}) ee_w32(a, ee_r32(a) + 1);
     std::memset(&g_ee, 0xA5, sizeof(g_ee));
 }
@@ -412,14 +413,14 @@ void davmapGuardCases() {
     f_0012C158();
     require(g_ee.r[2].uw[0] == 13, "target contest in single-event Eve uses override_ai");
 
-    // 2. Trailer Race (bit 0x800) is capped at kMaxCars / 2 = 8 drivers (16 total with trailers).
+    // 2. Trailer Race (bit 0x800): each driver tows a trailer car, so drivers stop at kMaxCars / 2.
     ee_w32(contest + 8, 0x09000800);
-    test_ai_override = 15;
+    test_ai_override = 127;
     g_ee.r[4].ud[0] = contest;
     f_0012C158();
     require(g_ee.r[2].uw[0] == battle_layout::kMaxCars / 2, "Trailer Race caps driver count to kMaxCars/2");
 
-    // 3. Multi-event offline Eve does not inflate special-chassis events above orig_count.
+    // 3. Special-chassis events (Gauntlet hearse, Detention bus) fill to the requested grid like any other.
     reset();
     constexpr uint32_t kSpecialType = 0x09002223;
     ee_w32(0x003CBEE8, kSpecialType); // register in native special-chassis table
@@ -431,7 +432,7 @@ void davmapGuardCases() {
     test_single_event_contest = 0xFFFFFFFFu;
     g_ee.r[4].ud[0] = contest;
     f_0012C158();
-    require(g_ee.r[2].uw[0] == 6, "multi-event offline Eve does not inflate special-chassis contest above orig_count");
+    require(g_ee.r[2].uw[0] == 15, "special-chassis contest fills to the humans plus offline AI");
 }
 
 int main() {

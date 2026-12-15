@@ -10,13 +10,15 @@
 
 #include <cstdint>
 
+#include "battle_layout.h"
+
 namespace decomp_chicken {
 
 // Global guest addresses (SLUS_209.10)
 inline constexpr uint32_t kCheatFlagsAddr      = 0x003C4190u; // bitmask of active cheats/battle modes
 inline constexpr uint32_t kRaceClockAddr       = 0x003CDACCu; // float race clock (seconds)
-inline constexpr uint32_t kWeaponRegistryAddr  = 0x003CE3F8u; // 16 x 12-byte rows {owner, slot, iface}
-inline constexpr uint32_t kWeaponRegistryCount = 0x003CE4B8u; // int32_t active row count
+inline constexpr uint32_t kWeaponRegistryAddr  = battle_layout::kWeaponRegistry;      // kMaxCars x 12-byte rows {owner, slot, iface}
+inline constexpr uint32_t kWeaponRegistryCount = battle_layout::kWeaponRegistryCount; // int32_t active row count
 inline constexpr uint32_t kSpatialHashGridPtr  = 0x0048D2B4u; // ptr to 100x100 cell table (20m pitch, [-1000,1000])
 
 // Cheat / mode flag bits in *kCheatFlagsAddr (0x003C4190)

@@ -715,7 +715,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_race_trailer_chain_test tools/tests/decomp_race_trailer_chain_test.cpp
-      src/decomp_race_trailer_chain.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_race_trailer_chain.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES})
     target_include_directories(eod_decomp_race_trailer_chain_test PRIVATE runtime runtime/include src)
     add_test(NAME DecompRaceTrailerChain COMMAND eod_decomp_race_trailer_chain_test)
@@ -752,15 +752,17 @@ if(BUILD_TESTING)
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_012.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_014.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_016.c
-      ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_017.c)
+      ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_017.c
+      ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_036.c)
     add_custom_command(OUTPUT ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
-        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0 --out ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}
+        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0,147AF0,149A10,149BF8,149C20,149F08,149F90,14A0E8,159B60,164E60,165E88,165F08,166468,166480,166708,1DA018
+        --out ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_asymmetric_events_test tools/tests/decomp_asymmetric_events_test.cpp
-      src/decomp_asymmetric_events.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_asymmetric_events.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES})
     target_include_directories(eod_decomp_asymmetric_events_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -813,7 +815,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_session_eve_test tools/tests/decomp_session_eve_test.cpp
-      src/decomp_session_eve.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_session_eve.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_SESSION_EVE_TEST_SOURCES})
     target_include_directories(eod_decomp_session_eve_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -825,7 +827,7 @@ if(BUILD_TESTING)
     set_tests_properties(DecompSessionEve-hooks PROPERTIES ENVIRONMENT "EOD_DIFF=")
   endif()
   add_executable(eod_render_queue_test tools/tests/render_queue_test.cpp
-    src/render_queue.cpp runtime/render/scene_tap.cpp)
+    src/render_queue.cpp runtime/render/scene_tap.cpp runtime/core/config.cpp runtime/core/prof.cpp)
   target_include_directories(eod_render_queue_test PRIVATE runtime runtime/include)
   foreach(queue_mode native original diff)
     add_test(NAME RenderQueue-${queue_mode} COMMAND eod_render_queue_test ${queue_mode})

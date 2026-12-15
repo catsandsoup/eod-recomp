@@ -346,6 +346,7 @@ extern "C" void f_0018CA98(void) {
 // rest of that update intact, and preserve changes to every unrelated flag.
 #include "decomp_physics_collision.h"
 extern "C" void f_001B5840(void) {
+    race_census();
     if (mutator_hooks::on_world_tick) mutator_hooks::on_world_tick();
     const uint32_t flags = ee_r32(0x003C4190);
     // The inline feat targets the selected driver, not every world car:
@@ -424,7 +425,7 @@ extern "C" void f_0018F2A8(void) {
     {   // Opt-in evidence (EOD_CHEAT_TRACE): which launcher this human would fire, when that changes.
         static const bool trace = getenv("EOD_CHEAT_TRACE") != nullptr;
         if (trace && valid) {
-            const uint32_t owner = ee_r32(controller + 0x40), count = ee_r32(0x003CE4B8);
+            const uint32_t owner = ee_r32(controller + 0x40), count = ee_r32(battle_layout::kWeaponRegistryCount);
             uint32_t found = 0;
             for (uint32_t i = 0; i < count && i < battle_layout::kMaxCars; ++i)
                 if (ee_r32(battle_layout::kWeaponRegistry + i * 12) == owner && ee_r32(battle_layout::kWeaponRegistry + i * 12 + 4) == 0) { found = ee_r32(battle_layout::kWeaponRegistry + i * 12 + 8); break; }
@@ -548,7 +549,7 @@ static void trace_battle() {
             ee_r32(car+0x145C), ee_r32(car+0x1474), ee_r32(car+0x148C), ee_r32(car+0x14A4),
             ee_r32(car+0x1E0));
     }
-    for (uint32_t i = 0; i < ee_r32(0x003CE4B8) && i < battle_layout::kMaxCars; ++i) {
+    for (uint32_t i = 0; i < ee_r32(battle_layout::kWeaponRegistryCount) && i < battle_layout::kMaxCars; ++i) {
         uint32_t row = battle_layout::kWeaponRegistry + i * 12, iface = ee_r32(row + 8);
         if (iface < 0x1DC || (iface & 3) || iface > EE_RAM_SIZE - 0x4C) continue;
         uint32_t body = iface - 0x1DC;

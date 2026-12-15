@@ -291,7 +291,8 @@ void decomp_00114358(void) {
     const uint32_t session_ptr = reg(4);
     const uint32_t abort_flag_ptr = reg(5);
     const uint32_t completed_out_ptr = reg(6);
-    Frame frame(0x2D0);
+    // Native 0x2D0: results struct sp+0x30 and extra struct sp+0x130 (0x100 each), both grown to every car.
+    Frame frame(0x2D0 + 2 * battle_layout::kResultsGrow);
 
     // Pre-race initialization
     call(f_002DE1F8, 0x00114394);
@@ -441,7 +442,7 @@ void decomp_00114358(void) {
         const int32_t quit_flag = lw(kGlobalRaceQuitFlag);
         const uint32_t contest_info = session_ptr + kSessionContestInfoOff;
         const uint32_t result_buf = frame.sp() + 0x30;
-        const uint32_t extra_buf = frame.sp() + 0x130;
+        const uint32_t extra_buf = result_buf + battle_layout::kResultsBytes;
 
         call(f_0013D460, 0x00114728);
 
@@ -450,7 +451,7 @@ void decomp_00114358(void) {
         if (reg64(2) == 0) {
             set(4, static_cast<int32_t>(result_buf));
             set(5, 0);
-            set(6, 0x100);
+            set(6, static_cast<int32_t>(battle_layout::kResultsBytes));
             call(f_003A5FD0, 0x00114748);
 
             set(4, static_cast<int32_t>(result_buf));

@@ -1,6 +1,7 @@
 // Native eight-substep vehicle dynamics used by the EE producer at 0x1DE7B0.
 // Data layout comes from the three contiguous uploads at 0x1DE8D8..0x1DEA10.
 #include "vehicle_dynamics.h"
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -464,12 +465,11 @@ struct Solver {
                     (vu.mac & 0xf000 ? 8 : 0);
     }
 };
-float g_body_gravity[kMaxVehiclePhysicsBodies] = {
-    9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f,
-    9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f,
-    9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f,
-    9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f, 9.81f,
-};
+std::array<float, kMaxVehiclePhysicsBodies> g_body_gravity = [] {
+    std::array<float, kMaxVehiclePhysicsBodies> g{};
+    g.fill(9.81f);
+    return g;
+}();
 } // namespace
 void vehicle_dynamics_step(VUState& state) { Solver{9.81f}.run(state); }
 void vehicle_dynamics_step_with_gravity(VUState& state, float gravity_mps2) {

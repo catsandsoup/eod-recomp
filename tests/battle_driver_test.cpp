@@ -42,8 +42,8 @@ static void reset() {
     MEM_SW(bm+4,1);MEM_SW(bm+battle_layout::kCount,2);MEM_SW(0x3CF198,1);MEM_SW(0x3C41AC,1);
     MEM_SW(battle_layout::kParticipantTable,human);MEM_SW(battle_layout::kParticipantTable+4,bot);MEM_SW(bot+0x1C1C,ctrl);
     MEM_SW(ctrl,0x3F2FB0);putf(bot+0x64,1);putf(bot+0x84,1);putf(human+0x90,25);
-    MEM_SW(0x3CE4B8,1);MEM_SW(0x3CE3F8,1);MEM_SW(0x3CE3FC,0);
-    MEM_SW(0x3CE400,weapon+0x1DC);MEM_SW(weapon+0x1DC,0x3F9528);MEM_SW(weapon+0x1E0,2);
+    MEM_SW(battle_layout::kWeaponRegistryCount,1);MEM_SW(battle_layout::kWeaponRegistry,1);MEM_SW(battle_layout::kWeaponRegistry+4,0);
+    MEM_SW(battle_layout::kWeaponRegistry+8,weapon+0x1DC);MEM_SW(weapon+0x1DC,0x3F9528);MEM_SW(weapon+0x1E0,2);
     MEM_SW(weapon+0x1E8,1);putf(0x3CDACC,1);fire_calls=0;respawn_calls=0;MEM_SW(bm+0x450,4);
     g_ee.r[29].ud[0]=0x100000;g_ee.r[16].ud[0]=123;
 }

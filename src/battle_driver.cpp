@@ -9,6 +9,7 @@
 #include "netplay_puppet.h"
 #include "chicken_weapon.h"
 #include "battle_layout.h"
+#include "visual_car_list.h" // TEMPDBG
 #include "battle_navigation.h"
 #include "core/config.h"
 #include "core/cpu.h"
@@ -541,6 +542,54 @@ PieLiveControlUpdate battle_driver_get_live_control() {
     return out;
 }
 
+// Race census: one "[grid]" line when a race's cars first exist, then every 5 s with EOD_FPS.
+// Called once per native world update (f_001B5840, game_patches.cpp) so it runs in every mode.
+// Reads the participant table (battle_layout::kParticipantTable, slot -> car) for every car the
+// physics owns (0x494D28). spawn_overlaps counts car pairs whose centres start under 1.5 m apart.
+void race_census() {
+    static uint32_t s_last_tick = 0, s_logged_start = 0xFFFFFFFFu, s_next_periodic = 0;
+    static const bool periodic = std::getenv("EOD_FPS") != nullptr;
+    const uint32_t tick = ee_r32(0x003CDA8Cu);
+    const bool new_race = tick < s_last_tick;
+    s_last_tick = tick;
+    if (new_race) { s_logged_start = 0xFFFFFFFFu; s_next_periodic = 0; }
+    const uint32_t bodies = ee_r32(0x00494D28u), drivers = ee_r32(0x0048522Cu);
+    if (!bodies || bodies > battle_layout::kMaxCars) return;
+    const bool start_line = s_logged_start == 0xFFFFFFFFu;
+    if (!start_line && !(periodic && tick >= s_next_periodic)) return;
+    std::array<std::array<float, 3>, battle_layout::kMaxCars> pos{};
+    uint32_t live = 0, nan = 0, moving = 0, wrecked = 0;
+    for (uint32_t i = 0; i < bodies; ++i) {
+        const uint32_t car = ee_r32(battle_layout::kParticipantTable + i * 4u);
+        if (!valid(car, 0x1C34)) { pos[i] = {NAN, NAN, NAN}; continue; }
+        ++live;
+        float v[3];
+        for (int k = 0; k < 3; ++k) {
+            uint32_t a = ee_r32(car + 0x64u + 36u + k * 4u), b = ee_r32(car + 0x104u + k * 4u);
+            std::memcpy(&pos[i][k], &a, 4); std::memcpy(&v[k], &b, 4);
+        }
+        if (!std::isfinite(pos[i][0]) || !std::isfinite(pos[i][1]) || !std::isfinite(pos[i][2])) { ++nan; continue; }
+        if (std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) > 2.0f) ++moving;
+        if (ee_r32(car + 0x1BE8u)) ++wrecked;
+    }
+    uint32_t overlaps = 0; float min_gap = 1e9f;
+    for (uint32_t i = 0; i < bodies; ++i) for (uint32_t j = i + 1; j < bodies; ++j) {
+        if (!std::isfinite(pos[i][0]) || !std::isfinite(pos[j][0])) continue;
+        const float dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1], dz = pos[i][2] - pos[j][2];
+        const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        min_gap = std::min(min_gap, d);
+        if (d < 1.5f) ++overlaps;
+    }
+    std::fprintf(stderr, "[grid] %s tick=%u event=%08x drivers=%u bodies=%u live=%u nan=%u moving=%u wrecked=%u "
+                 "min_gap=%.2f %s=%u\n", start_line ? "start" : "live", tick, ee_r32(0x003CF19Cu), drivers, bodies,
+                 live, nan, moving, wrecked, min_gap, start_line ? "spawn_overlaps" : "overlaps", overlaps);
+    { /* TEMPDBG */ for (uint32_t st = 0; st < 8; ++st) { const uint32_t base = 0x3CC470 + st * 0x19C; int bad = 0; float mx = 0;
+        for (uint32_t i = 0; i < 98; ++i) { uint32_t w = ee_r32(base + 4 + i * 4); float f; std::memcpy(&f, &w, 4); if (!(f >= 0.f && f < 1.f)) { ++bad; mx = f; } }
+        if (bad) std::fprintf(stderr, "TEMPDBG rng stream %u bad=%u sample=%g idx=%u/%u\n", st, bad, mx, ee_r32(base + 404), ee_r32(base + 408)); } }
+    if (start_line) s_logged_start = tick;
+    s_next_periodic = tick + 300u;
+}
+
 void pie_update_player(uint32_t car) {
     if (!valid(car, 0x1C34) || netplay_car::is_puppet(car)) return;
     sync_opt_terrain_mask();
@@ -569,4 +618,13 @@ extern "C" void f_001A2D20(){
         uint32_t car=ee_r32(battle_layout::kParticipantTable+i*4);
         if(car==updated_car){drive(i,car,master,count);return;}
     }
+}
+extern "C" void f_00305DC8_orig(void);
+extern "C" void f_00305DC8(void) { /* TEMPDBG */
+    static int n = 0;
+    const uint32_t a1 = g_ee.r[5].uw[0];
+    if ((a1 >= 0x2000000u || a1 < 0x100000u) && n++ < 20)
+        std::fprintf(stderr, "TEMPDBG fx a0=%08x a1=%08x a2=%08x a3=%08x ra=%08x sp=%08x [sp+..]=%08x %08x %08x %08x\n", g_ee.r[4].uw[0], a1, g_ee.r[6].uw[0], g_ee.r[7].uw[0], g_ee.r[31].uw[0], g_ee.r[29].uw[0],
+            ee_r32(g_ee.r[29].uw[0]), ee_r32(g_ee.r[29].uw[0]+16), ee_r32(g_ee.r[29].uw[0]+32), ee_r32(g_ee.r[29].uw[0]+48));
+    f_00305DC8_orig();
 }

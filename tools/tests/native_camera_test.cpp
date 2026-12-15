@@ -19,6 +19,7 @@ uint64_t kernel_vblank_count() { return 0; }
 bool battle_driver_is_free_cam() { return false; }
 void platform_get_pad(int, HostPadState *) { std::abort(); }
 extern "C" void f_0033C168() {}
+extern "C" void f_001151B0_orig() { std::abort(); }
 struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 LodViewCounts g_lod_view{};
 
