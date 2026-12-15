@@ -249,6 +249,10 @@ if(EOD_VULKAN AND (WIN32 OR APPLE))
                                  ${eod_vulkan_headers_SOURCE_DIR}/include ${eod_vma_SOURCE_DIR}/include)
       # NDEBUG always: plume's debug builds turn on the validation layer and require
       # VK_EXT_debug_utils, which would change the shipped device.
+      if(MINGW AND CMAKE_HOST_UNIX)  # plume includes <Windows.h>; MinGW ships it as windows.h on a case-sensitive host
+        file(WRITE ${CMAKE_BINARY_DIR}/mingw_case/Windows.h "#include <windows.h>\n")
+        target_include_directories(eod_plume SYSTEM PRIVATE ${CMAKE_BINARY_DIR}/mingw_case)
+      endif()
       target_compile_definitions(eod_plume PRIVATE NDEBUG NOMINMAX WIN32_LEAN_AND_MEAN)
       target_compile_options(eod_plume PRIVATE -w)
       add_library(eod_plume_scene STATIC runtime/render/plume_scene.cpp)
