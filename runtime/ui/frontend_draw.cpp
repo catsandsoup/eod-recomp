@@ -1378,7 +1378,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
             const float avail = lx1 - x - (r.note.empty() ? 0 : 110 * s);
             text(d, fit(d, px, avail, label.c_str()), x, y + 9 * s, lc, label.c_str());
             if (!r.note.empty()) text(d, 18 * s, lx1 - text_size(d, 18 * s, r.note.c_str()).x, y + 15 * s, kGrey, r.note.c_str());
-            if (r.warn) dl->AddCircleFilled(ImVec2(lx1 + 2 * s, y + rh * 0.5f), 5 * s, kRed);
+            if (r.warn) text(d, 22 * s, lx1 - 4 * s, y + (rh - tp(d, 22 * s)) * 0.5f, kRed, "!");  // a mark, not colour alone
             continue;
         }
         // UI-001: Allocate 54% width to label (with guaranteed clip/ellipsis) so long labels never overlap right controls;

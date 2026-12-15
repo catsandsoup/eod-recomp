@@ -286,6 +286,7 @@ void open_local_mods(bool headless) {
     if (!err.empty()) LOG(LOG_CORE, "mods: some old mod folders were not converted:\n%s", err.c_str());
     (void)eod::mods::global_worker();  // resumes jobs left in queue.json
     eod::mods::apply_local_mounts(eod::mods::global_library(), profile_overlay);
+    overlay_sync_music_packs();
     // Relaunched straight into an online session: the host decides mods.
     if (online_profile::selected_for_session()) eod::mods::set_online_session_active(true);
     LOG(LOG_CORE, "mods: %zu installed, %zu mounted locally", eod::mods::global_library().list().size(),

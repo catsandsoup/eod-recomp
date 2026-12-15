@@ -17,6 +17,7 @@
 #include "../../third_party/imgui/imgui.h"
 #include "../app/game_frontend.h"
 #include "../core/config.h"
+#include "../core/host_file.h"
 #include "../core/crash_handler.h"
 #include "../core/log.h"
 #include "../gs/modern_scene.h"
@@ -490,6 +491,7 @@ void apply(const frontend::Effects &fx) {
     if (fx.remount_mods) {
         const char *overlay = getenv("EOD_MOD_DIR");
         eod::mods::apply_local_mounts(eod::mods::global_library(), overlay ? overlay : "");
+        overlay_sync_music_packs();
     }
     if (fx.pick_mod_file && !overlay_platform_pick_file()) g_menu->set_status("No file picker here: use the import folder");
     if (fx.open) open_menu(true);
@@ -592,6 +594,12 @@ void pump_paused_audio() {
 }
 
 }  // namespace
+
+void overlay_sync_music_packs() {
+    std::vector<custom_music::Pack> packs;
+    for (const auto &[id, dir] : eod::mods::global_library().music_packs()) packs.push_back({id, host_path_utf8(dir)});
+    custom_music::set_packs(std::move(packs));
+}
 
 // --------------------------------------------------------------------------- API
 void overlay_enable() {

@@ -33,6 +33,7 @@ constexpr uint64_t kMaxFrames = 48000ull * 60 * 20;  // 20 minutes
 struct Lib {
     std::mutex m;
     std::string root, cache;
+    std::vector<Pack> packs;  // enabled Music mods (set_packs)
     std::vector<Song> songs;
     std::vector<std::string> keys;  // cache key per song
     std::set<std::string> disabled;
@@ -139,18 +140,25 @@ void process(Song &local, const fs::path &file, const std::string &key) {
 
 void scan_pass() {
     std::string root, cache;
+    std::vector<Pack> packs;
     {
         std::lock_guard<std::mutex> lk(g.m);
         root = g.root;
         cache = g.cache;
+        packs = g.packs;
         g.prog = {0, 0, true};
     }
     std::error_code ec;
     fs::create_directories(host_path(cache), ec);
     struct Item { fs::path file; std::string rel, key; };
     std::vector<Item> items;
-    if (fs::is_directory(host_path(root), ec)) {
-        for (auto it = fs::recursive_directory_iterator(host_path(root), fs::directory_options::skip_permission_denied, ec);
+    // the player's folder first (keys are paths under it), then each enabled music pack ("@<id>/<path>")
+    std::vector<std::pair<std::string, std::string>> scan_roots = {{root, ""}};
+    for (const Pack &p : packs) scan_roots.push_back({p.dir, "@" + p.id + "/"});
+    for (const auto &[dir, prefix] : scan_roots) {
+        ec.clear();
+        if (!fs::is_directory(host_path(dir), ec)) continue;
+        for (auto it = fs::recursive_directory_iterator(host_path(dir), fs::directory_options::skip_permission_denied, ec);
              !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
             const std::string name = host_path_utf8(it->path().filename());
             if (name.empty() || name[0] == '.') continue;  // hidden files, AppleDouble "._x"
@@ -161,7 +169,7 @@ void scan_pass() {
             if (!music::is_music_extension(ext)) continue;
             Item i;
             i.file = it->path();
-            i.rel = host_path_generic_utf8(fs::relative(i.file, host_path(root), e2));
+            i.rel = prefix + host_path_generic_utf8(fs::relative(i.file, host_path(dir), e2));
             const uint64_t size = (uint64_t)it->file_size(e2);
             const auto mt = fs::last_write_time(i.file, e2);
             i.key = make_key(i.file, size, (int64_t)mt.time_since_epoch().count());
@@ -331,6 +339,16 @@ void shutdown() {
     g.cv.notify_all();
     if (g.scan_thread.joinable()) g.scan_thread.join();
     if (g.load_thread.joinable()) g.load_thread.join();
+}
+
+void set_packs(std::vector<Pack> packs) {
+    std::lock_guard<std::mutex> lk(g.m);
+    const bool same = packs.size() == g.packs.size() &&
+                      std::equal(packs.begin(), packs.end(), g.packs.begin(), [](const Pack &a, const Pack &b) { return a.id == b.id && a.dir == b.dir; });
+    if (same) return;
+    g.packs = std::move(packs);
+    g.want_scan = true;  // a scan already running is followed by another one (scan_loop waits on want_scan)
+    g.cv.notify_all();
 }
 
 void rescan() {
