@@ -728,6 +728,7 @@ void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) %
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && online_modal_title()) return;
+    reset_confirm_ = -1;
     if (t != Tab::Play) {
         close_map_picker();
         sub_screen_ = SubScreen::None;
@@ -2414,6 +2415,19 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
+    // RESET DEFAULTS confirm: left/right pick KEEP or RESET, A confirms, B / Start keep everything
+    if (reset_confirm_ >= 0) {
+        if (err || tab_ == Tab::Play) { reset_confirm_ = -1; return fx; }
+        if (in.dx) { reset_confirm_ = in.dx > 0 ? 1 : 0; fx.sound = Sound::Move; }
+        if (in.back || in.close) { reset_confirm_ = -1; fx.sound = Sound::Back; }
+        else if (in.accept) {
+            const bool go = reset_confirm_ == 1;
+            reset_confirm_ = -1;
+            if (go) reset_current_tab(fx);
+            else fx.sound = Sound::Back;
+        }
+        return fx;
+    }
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
     // MODS tab: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
     if (!err && tab_ == Tab::Mods && !music_open_) {
@@ -2580,19 +2594,24 @@ Effects Menu::update(const Input &in) {
         fx.sound = Sound::Select;
     }
     if (in.reset && !err && tab_ != Tab::Play) {
-        reset_tab(tab_);
-        dirty_ = true;
+        reset_confirm_ = 0;
         fx.sound = Sound::Select;
-        fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
-        if (tab_ == Tab::Graphics) {
-            fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
-        } else if (tab_ == Tab::Mods || tab_ == Tab::Cheats || tab_ == Tab::Settings) {
-            fx.save = true;
-        }
-        set_status(std::string(tab_name(tab_)) + " reset to defaults");
     }
     if (fx.sound == Sound::None && in.dx) fx.sound = Sound::None;
     return fx;
+}
+
+void Menu::reset_current_tab(Effects &fx) {
+    reset_tab(tab_);
+    dirty_ = true;
+    fx.sound = Sound::Select;
+    fx.audio = fx.keys = fx.input_layout = fx.verbose_logging = true;
+    if (tab_ == Tab::Graphics) {
+        fx.fullscreen = fx.vsync = fx.resolution = fx.save = true;
+    } else if (tab_ == Tab::Mods || tab_ == Tab::Cheats || tab_ == Tab::Settings) {
+        fx.save = true;
+    }
+    set_status(std::string(tab_name(tab_)) + " reset to defaults");
 }
 
 // ------------------------------------------------------------------ split-screen seats

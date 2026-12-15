@@ -94,6 +94,7 @@ public:
     int details_choice() const { return details_sel_; }
     std::vector<std::string> details_actions();  // for the focused card ("UNINSTALL", "MOVE UP", ...)
     const ModConfirm &confirm() const { return confirm_; }
+    void set_confirm_choice(int c) { if (confirm_.what != ModConfirm::What::None) confirm_.choice = c ? 1 : 0; }
     const std::string &toast() const { return toast_; }
     void import_file(const std::string &path);   // .eodmod -> worker install, .eodshare -> File Share import
     // Enabled installed mods (for the car browser): title + kind.

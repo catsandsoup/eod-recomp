@@ -30,6 +30,12 @@ struct FakeNet : game_frontend::Network {
 };
 
 static Input none() { return Input(); }
+// RESET DEFAULTS asks first: Triangle/Y opens the confirm on KEEP, right picks RESET, Cross/A confirms.
+static Effects reset_page(Menu &m) {
+    Input in = none(); in.reset = true; m.update(in);
+    in = none(); in.dx = 1; m.update(in);
+    in = none(); in.accept = true; return m.update(in);
+}
 // One frame of per-pad input: mask = connected ports, port presses buttons (PadButton bits).
 static Input pad(int mask, int port = -1, uint16_t pressed = 0) {
     Input in;
@@ -76,8 +82,7 @@ int main() {
             CHECK(menu.selected() == look && menu.rows()[look].value == "MODERN");
             change = none(); change.accept = true;
             CHECK(menu.update(change).toggle_plume_look);
-            change = none(); change.reset = true;
-            CHECK(!menu.update(change).toggle_plume_look && graphics.modern_shadows == 40);
+            CHECK(!reset_page(menu).toggle_plume_look && graphics.modern_shadows == 40);
         }
         host.plume_look = PlumeLook::Unavailable;
         host.legacy_modern_available = true;
@@ -157,8 +162,21 @@ int main() {
     m.select(find(m, "fullscreen"));
     in = none(); in.accept = true; fx = m.update(in);
     CHECK(!cfg.fullscreen && fx.fullscreen);
-    // Triangle resets the tab
+    // Triangle asks first; KEEP (the default choice) and Circle leave everything as it is
     in = none(); in.reset = true; m.update(in);
+    CHECK(m.reset_confirm() == 0 && !cfg.fullscreen);
+    in = none(); in.accept = true; m.update(in);
+    CHECK(m.reset_confirm() == -1 && !cfg.fullscreen);
+    in = none(); in.reset = true; m.update(in);
+    in = none(); in.dx = 1; m.update(in);
+    in = none(); in.back = true; Effects kept = m.update(in);
+    CHECK(m.reset_confirm() == -1 && !cfg.fullscreen && !kept.save && !kept.close);
+    in = none(); in.reset = true; m.update(in);
+    m.set_tab(Tab::Settings);  // leaving the page closes the confirm
+    CHECK(m.reset_confirm() == -1);
+    m.set_tab(Tab::Graphics);
+    // RESET resets the tab
+    reset_page(m);
     CHECK(cfg.vsync == Config().vsync && cfg.fullscreen == Config().fullscreen && cfg.aspect == "display");
 
     // settings: volume steps by 5 and clamps; granular audio channels are independent
@@ -484,7 +502,7 @@ int main() {
         CHECK(config_load(ini, loaded) && !loaded.career_money && !loaded.career_free_swap && !loaded.career_killable &&
               loaded.career_rank && loaded.career_open && loaded.career_all_cars &&
               loaded.cheat_chickens && loaded.cheat_turbo);
-        Input r = none(); r.reset = true; Effects rf = m.update(r);
+        Effects rf = reset_page(m);
         CHECK(rf.save && cfg.career_money && cfg.career_free_swap && cfg.career_killable &&
               !cfg.cheat_chickens && !cfg.cheat_turbo);
     }
@@ -523,7 +541,7 @@ int main() {
     CHECK(cfg.voice_volume == 195 && net->got.back().kind == game_frontend::Command::Kind::JoinCode);
     m.set_tab(Tab::Settings);
     CHECK(m.rows()[find(m, "voicevolume")].value == "195%");
-    in = none(); in.reset = true; m.update(in);
+    reset_page(m);
     CHECK(cfg.voice_volume == 100 && cfg.lower_game_during_voice);
     CHECK(cfg.menu_music_volume == 0 && cfg.music_volume == 100 &&
           cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
@@ -1161,9 +1179,7 @@ int main() {
             CHECK(vfx.verbose_logging == true);
             CHECK(dm.rows()[v_idx].value == "ON");
             // Reset Settings tab turns verbose_logging back to default (OFF) and fires fx.verbose_logging
-            Input reset_in = none();
-            reset_in.reset = true;
-            Effects rfx = dm.update(reset_in);
+            Effects rfx = reset_page(dm);
             CHECK(dcfg.verbose_logging == false);
             CHECK(rfx.verbose_logging == true);
         }
@@ -1193,8 +1209,7 @@ int main() {
             fm.select(f_idx);
             fm.update(right);
             CHECK(fcfg.fov == 80);
-            Input reset_in = none(); reset_in.reset = true;
-            fm.update(reset_in);
+            reset_page(fm);
             CHECK(fcfg.fov == 75);
             CHECK(fcfg.detail == Config().detail);
         }

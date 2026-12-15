@@ -448,6 +448,13 @@ frontend::Input gather_input(bool &toggled) {
                 g_menu->mod_manager().set_section((frontend::ModSection)h.index);
             } else if (h.kind == frontend_draw::HitModFilter && g_click && g_menu) {
                 g_menu->mod_manager().set_filter((frontend::ModFilter)h.index);
+            } else if (h.kind == frontend_draw::HitConfirm && g_menu) {
+                // confirm dialogs (RESET DEFAULTS, mod uninstall): hover picks, click confirms
+                if (g_mouse_moved || g_click) {
+                    g_menu->set_reset_choice(h.index);
+                    g_menu->mod_manager().set_confirm_choice(h.index);
+                }
+                if (g_click) in.accept = true;
             } else if (h.kind == frontend_draw::HitHomeNav && g_click && g_menu) {
                 g_menu->select_home_nav(h.index);
                 play(frontend::Sound::Tab);

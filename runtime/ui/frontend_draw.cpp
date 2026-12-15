@@ -594,6 +594,32 @@ void badge(const D &d, float x1, float y, const char *label, ImU32 bg, ImU32 fg,
     used += w + 6 * d.s;
 }
 
+// A two-choice confirm over [ba, bb]: KEEP (choice 0, the default) and the red destructive action (choice 1).
+void draw_confirm(const D &d, ImVec2 ba, ImVec2 bb, const char *title, const char *message, const char *go, int choice,
+                  std::vector<Hit> &hits) {
+    const float s = d.s, t = d.t;
+    const ImU32 kYellow = IM_COL32(250, 204, 21, 255);
+    d.dl->AddRectFilled(ba, bb, IM_COL32(0, 0, 0, 150), 6 * s);
+    const float cw = std::min(bb.x - ba.x - 40 * s, 560 * s * t), ch = std::min(bb.y - ba.y - 20 * s, 210 * s * t);
+    const ImVec2 a((ba.x + bb.x - cw) * 0.5f, (ba.y + bb.y - ch) * 0.5f), b(a.x + cw, a.y + ch);
+    panel(d, a, b, 0.98f);
+    text(d, fit(d, 26 * s, cw - 40 * s, title), a.x + 22 * s, a.y + 20 * s, kYellow, title);
+    paragraph(d, 19 * s, a.x + 22 * s, a.y + 20 * s + tp(d, 26 * s) + 14 * s, cw - 44 * s, kWhite, message);
+    const char *labels[2] = {"KEEP", go};
+    for (int i = 0; i < 2; ++i) {
+        const bool sel = choice == i;
+        const ImVec2 b0(a.x + 22 * s + i * (cw * 0.5f - 11 * s), b.y - 18 * s - 44 * s * t), b1(b0.x + cw * 0.5f - 33 * s, b.y - 18 * s);
+        if (sel) d.dl->AddRectFilled(b0, b1, i ? kRed : IM_COL32(234, 179, 8, 255), 4 * s);
+        else {
+            d.dl->AddRectFilled(b0, b1, IM_COL32(30, 34, 42, 200), 4 * s);
+            d.dl->AddRect(b0, b1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
+        }
+        const float lw = text_size(d, 21 * s, labels[i]).x;
+        text(d, 21 * s, (b0.x + b1.x - lw) * 0.5f, (b0.y + b1.y - tp(d, 21 * s)) * 0.5f, sel ? IM_COL32(16, 18, 22, 255) : kWhite, labels[i], false);
+        hits.push_back({b0.x, b0.y, b1.x, b1.y, HitConfirm, i});
+    }
+}
+
 // Mod Manager: list (left) + detail pane (right), per the hub's list screens. Sections on L2/R2, filters on Y.
 void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, ImVec2 bb, std::vector<Hit> &hits) {
     using frontend::ModCard;
@@ -762,26 +788,10 @@ void draw_mod_manager(const D &d, const Ctx &c, frontend::Menu &m, ImVec2 ba, Im
     // confirm dialog
     const frontend::ModConfirm &cf = mm.confirm();
     if (cf.what != frontend::ModConfirm::What::None) {
-        d.dl->AddRectFilled(ba, bb, IM_COL32(0, 0, 0, 150), 6 * s);
-        const float t = d.t, cw = std::min(bb.x - ba.x - 40 * s, 560 * s * t), ch = std::min(bb.y - ba.y - 20 * s, 210 * s * t);
-        const ImVec2 a((ba.x + bb.x - cw) * 0.5f, (ba.y + bb.y - ch) * 0.5f), b(a.x + cw, a.y + ch);
-        panel(d, a, b, 0.98f);
-        text(d, fit(d, 26 * s, cw - 40 * s, cf.title.c_str()), a.x + 22 * s, a.y + 20 * s, kYellow, cf.title.c_str());
-        paragraph(d, 19 * s, a.x + 22 * s, a.y + 20 * s + tp(d, 26 * s) + 14 * s, cw - 44 * s, kWhite, cf.message);
-        const char *labels[2] = {"KEEP", cf.what == frontend::ModConfirm::What::Uninstall ? "UNINSTALL"
-                                         : cf.what == frontend::ModConfirm::What::Delete ? "DELETE"
-                                         : cf.what == frontend::ModConfirm::What::ClearAll ? "CLEAR ALL" : "CANCEL ALL"};
-        for (int i = 0; i < 2; ++i) {
-            const bool sel = cf.choice == i;
-            const ImVec2 b0(a.x + 22 * s + i * (cw * 0.5f - 11 * s), b.y - 18 * s - 44 * s * t), b1(b0.x + cw * 0.5f - 33 * s, b.y - 18 * s);
-            if (sel) d.dl->AddRectFilled(b0, b1, i ? kRed : IM_COL32(234, 179, 8, 255), 4 * s);
-            else {
-                d.dl->AddRectFilled(b0, b1, IM_COL32(30, 34, 42, 200), 4 * s);
-                d.dl->AddRect(b0, b1, IM_COL32(71, 85, 105, 110), 4 * s, 0, 1 * s);
-            }
-            const float lw = text_size(d, 21 * s, labels[i]).x;
-            text(d, 21 * s, (b0.x + b1.x - lw) * 0.5f, (b0.y + b1.y - tp(d, 21 * s)) * 0.5f, sel ? IM_COL32(16, 18, 22, 255) : kWhite, labels[i], false);
-        }
+        const char *go = cf.what == frontend::ModConfirm::What::Uninstall ? "UNINSTALL"
+                         : cf.what == frontend::ModConfirm::What::Delete ? "DELETE"
+                         : cf.what == frontend::ModConfirm::What::ClearAll ? "CLEAR ALL" : "CANCEL ALL";
+        draw_confirm(d, ba, bb, cf.title.c_str(), cf.message.c_str(), go, cf.choice, hits);
     }
 }
 
@@ -1692,6 +1702,10 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     }
     } // end !is_browser
 
+    if (m.reset_confirm() >= 0)
+        draw_confirm(d, ImVec2(la.x, la.y), ImVec2(rb.x, rb.y), "RESET THIS PAGE?",
+                     "Every setting on this page goes back to its default. This cannot be undone.", "RESET", m.reset_confirm(), hits);
+
     if (!c.busy.empty()) {
         dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 120));
         const float px = 40 * s;
@@ -1702,6 +1716,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     {
         std::vector<Prompt> ps = {{G::Navigate, "NAVIGATE"}, {G::Accept, "SELECT / TOGGLE"}, {G::Back, err || online_modal ? "BACK" : "BACK / CLOSE"}};
         if (m.rebinding() >= 0) ps = {{G::Back, "CANCEL (ESC)"}};
+        else if (m.reset_confirm() >= 0) ps = {{G::Navigate, "CHOOSE"}, {G::Accept, "CONFIRM"}, {G::Back, "KEEP"}};
         else if (is_seats) ps = {{G::Accept, "JOIN"}, {G::Back, "LEAVE"}, {G::Start, "START"}};
         else if (is_mods) {
             const auto &mm = m.mod_manager();
