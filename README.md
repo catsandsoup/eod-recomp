@@ -1,154 +1,259 @@
-# Test Drive: Eve of Destruction — Native PC & Mac Remaster
+# Test Drive: Eve of Destruction — PC & Mac Remaster with Online Multiplayer
 
-**A native x64/ARM64 static recompilation and modern remaster of the 2004 demolition derby classic (*SLUS_209.10*), with online multiplayer.**
+### The 2004 demolition derby cult classic, rebuilt for modern PCs. 128-car grids. Online multiplayer. Battle Royale. Mods that download themselves.
 
-[**Download the remaster (Windows x64 & macOS)**](https://github.com/catsandsoup/eod-recomp/releases)
+**Test Drive: Eve of Destruction** (also known as *TD: EOD* or *Driven to Destruction*) is back as a free, unofficial fan remaster for **Windows PC and Apple Silicon Mac**. Play the classic PS2 demolition derby and racing game natively on PC with **online multiplayer**, **2–4 player split-screen**, **128-car races and derbies**, a **Battle Royale** mode, a full **mod library** and a **World Editor** for custom tracks. No emulator required, and you bring your own copy of the game.
 
-> For a test build, select the entry marked **Pre-release** on the Releases page and download its player archive under **Assets**.
+[**⬇ Download for Windows & macOS**](https://github.com/catsandsoup/eod-recomp/releases) · [**▶ Watch on YouTube**](https://www.youtube.com/channel/UCrovx7vY4cOyPUpiOdQCm8A)
 
-![A yellow school bus leans into Mankato’s banked turn alongside the field](docs/img/gallery/eod-mankato-bus.jpg)
+> Want the newest features first? Pick the release marked **Pre-release** and grab the player archive under **Assets**.
 
-*A school bus joins the rolling start at Mankato. The new Mankato and Career screenshots were captured in a macOS development build with the Modern look at 6× internal resolution.*
-
-<details>
-<summary>Earlier remaster gameplay</summary>
-
-![6x internal resolution native Vulkan gameplay with cow-painted school bus and live mesh deformation](docs/img/world_editor/remaster_6x_gameplay.jpg)
-
-*Native 6× internal resolution Vulkan rendering with hardware-decoded VIF meshes, unthrottled LODs, live vertex deformation, and zero PS2 debris caps.*
-
-</details>
+![A yellow school bus leans into Mankato's banked turn alongside the field](docs/img/gallery/eod-mankato-bus.jpg)
 
 ---
 
-## Highlights at a Glance
+## Watch It in Action
 
-| Pillar | What It Delivers |
+| | |
+|:---:|:---:|
+| [![Test Drive: Eve of Destruction Is BACK With Online Multiplayer in 2026!](https://img.youtube.com/vi/AMW2SMhzXX0/hqdefault.jpg)](https://www.youtube.com/watch?v=AMW2SMhzXX0&t=539s)<br>**Eve of Destruction Is BACK With Online Multiplayer in 2026!**<br>*Featured by Scubie_Flow* | [![Test Drive: Eve of Destruction ONLINE Is Finally Here in 2026!](https://img.youtube.com/vi/lK1uUiwojuo/hqdefault.jpg)](https://www.youtube.com/watch?v=lK1uUiwojuo&t=12s)<br>**Eve of Destruction ONLINE Is Finally Here in 2026!**<br>*Featured by Scubie_Flow* |
+| [![Eve of Destruction Remaster with mods, 4K60 and online play](https://img.youtube.com/vi/vwRTxtxbp1M/hqdefault.jpg)](https://www.youtube.com/watch?v=vwRTxtxbp1M)<br>**Remaster 1.0: Mods, 4K60 and Online Play** | [![Eve of Destruction Remaster v1.1.2 updates](https://img.youtube.com/vi/z7Oc4XUstdc/hqdefault.jpg)](https://www.youtube.com/watch?v=z7Oc4XUstdc)<br>**v1.1.2: Updates, Changes and Enhancements** |
+| [![Eve of Destruction World Editor and Mod Tools alpha](https://img.youtube.com/vi/QCrrj28Foeo/hqdefault.jpg)](https://www.youtube.com/watch?v=QCrrj28Foeo)<br>**World Editor & Mod Tools (Alpha)** | [![Eve of Destruction Mod Toolkit Update 2](https://img.youtube.com/vi/tYEW_D2A7yo/hqdefault.jpg)](https://www.youtube.com/watch?v=tYEW_D2A7yo)<br>**Mod Toolkit Update 2: Custom Tracks** |
+
+More on the [YouTube channel](https://www.youtube.com/channel/UCrovx7vY4cOyPUpiOdQCm8A).
+
+---
+
+## Not just a port. A remaster.
+
+There are two ways to bring an old console game to PC.
+
+A **recomp** translates the original console program so it runs on a PC. You get the original game, sharper and smoother, but it keeps the original's limits: the same small grids, the same menus, the same modes, the same pop-in.
+
+**This project is a remaster.** It started from a recompilation, and system by system it is being rebuilt as a native PC game. The renderer, menus, multiplayer, mod system and car limits are new code written for modern hardware, not patches on top of a 2004 console engine.
+
+| | A typical recomp | **This remaster** |
+|---|---|---|
+| Cars per event | Original limits | **Up to 128 cars** in races, derbies and battles |
+| Multiplayer | Local split-screen only | **Online lobbies, voice chat**, and **2–4 player split-screen** |
+| Game modes | The original modes | Every original mode on every eligible track, **plus six brand-new party modes** |
+| Menus | The original console menus | A brand-new **Unified Play Hub** that replaces every old menu |
+| Mods | Not supported | A **mod library** with automatic download when you join a modded game |
+| Tracks | Original tracks only | A **World Editor** for building and changing tracks |
+| Rules | Fixed | A **rules sandbox**: gravity, grip, torque, damage, one-hit kills and more |
+| Frame rate | Often tied to the original | **Uncapped**, or matched to your monitor |
+
+---
+
+## Highlights
+
+* 🚗 **128-car carnage.** Fill any race, derby or battle with up to 128 cars.
+* 🌐 **Online multiplayer.** Host or join with a short Garage Code, talk with built-in voice chat, and rematch instantly.
+* 👑 **Battle Royale and five more new party modes.** A shrinking storm, tag, infection, mini-game gauntlets and more.
+* 🎮 **2–4 player split-screen.** Press a button to join and you're in.
+* 🧰 **Mods without the hassle.** Join a modded game and the mods download automatically, checked for integrity.
+* 🖥️ **A true PC game.** Native resolution, any widescreen shape, a live field-of-view slider and uncapped frame rates.
+* 🏗️ **World Editor.** Build tracks, place cars and props, draw AI racing lines, then play-test straight away.
+
+---
+
+## 128-Car Carnage
+
+The original game stopped at small grids. This remaster doesn't. Races, derbies and Battle mode all go **up to 128 cars**, with every car fully damageable, shedding panels and leaving wrecks across the arena.
+
+![Two cars collide under the floodlights during a night demolition derby](docs/img/night-battle-demolition-derby.jpg)
+
+* **Battle on every map** against as many AI rivals as you like, with mixed car classes.
+* **Every rival has a name.** Wreck an AI driver, or get wrecked, and the HUD tells you exactly who did it.
+
+![Battle message reading "You were killed by Kevin Valinski."](docs/img/battle-kill-message-named-rival.jpg)
+
+![A school bus T-bones the Phantom under a floodlit suspension bridge in a night battle](docs/img/school-bus-battle-floodlit-bridge.jpg)
+
+---
+
+## Online Multiplayer
+
+**Eve of Destruction finally goes online.**
+
+![Trading paint under the lights at Anoka](docs/img/online-anoka-race.jpg)
+
+* **Garage Codes.** Host a game and share a short code. Friends type it in and they're in your lobby.
+* **Find games fast.** See friends who are hosting right now, browse games on your local network, or join by address.
+* **Built-in voice chat.** Talk in the lobby and on the track, with mute, deafen and an incoming voice volume slider.
+* **The host runs the show.** The host picks the track, the mode, the rules and the mods. Players pick their car and paint, mark Ready, and go.
+* **AI bots fill the grid.** No need to wait for a full lobby. Bots take the empty seats.
+* **Live scoreboard.** Check standings and the host's rules mid-match.
+* **Instant rematch.** When the race ends, the whole party lands back in the lobby with the same code and roster, ready for the next round.
+* **Smooth remote cars.** Remote car smoothing keeps other players' cars moving cleanly even on a shaky connection.
+* **Every mode online.** Races, derbies, battles and all the new party modes work online.
+
+---
+
+## Six New Party Modes
+
+Built for chaotic nights with friends, online or on the couch. Every mode's rules can be tweaked and saved as your own preset.
+
+| Mode | What happens |
 |---|---|
-| **Native Static Recompilation** | Compiled ahead of time from PS2 MIPS R5900 (`SLUS_209.10`) + VU1 microcode into native **Windows x64 (Vulkan)** and **Apple Silicon macOS (Metal / MoltenVK)** executables — not running inside a traditional emulator. |
-| **Instant Classic PS2 ↔ Modern Toggle (`F9`)** | Switch live mid-race between **1:1 Classic PS2** fidelity and the **Modern Native Plume Renderer** with **1×–8×+ internal resolution**, true widescreen (`16:9` / `21:9`) or `4:3`, unthrottled car & world LOD at any distance, and removed PS2 object/debris caps. |
-| **Full Track, Collision & AI Modding** | Sculpt and scale ramps/structures (`track.grf` VIF + `SCOL` drivable terrain collision), flatten 16 m invisible walls (`SOBL`), scatter all 37 retail vehicles & wrecks, redraw `ILIN` AI racing lines, and invent custom game modes (**Free Roam**, **Tag**, **Cat & Mouse**, **Fat Kid / Juggernaut**). |
-| **Online Netplay & Split-Screen** | Deterministic rollback/state-sync online lobbies with Garage Codes, up to 16-player room limits, voice chat, content-manifest verification, and hot-plug 2-player local split screen. |
-| **1-Click Retail `.ISO` Onboarding & Legal `.eodmod` Sharing** | Point `eod.exe` at your North American PS2 `SLUS_209.10` `.ISO` once on first launch. All mods package as **delta-only `.eodmod` archives** containing zero copyrighted retail assets. |
+| 👑 **Battle Royale** | A storm closes in on the arena. Stay inside the circle, wreck everyone else, and be the last car running. |
+| 🏷️ **Tips (Tag)** | One car is "it" and carries a ticking fuse. Tag someone to pass it on before it blows. |
+| 🧟 **Infection (Tag)** | One car starts infected. Every car it hits joins the horde. Survive to the end. |
+| 🎲 **DestructionWare** | Rapid-fire micro-rounds: low-gravity chicken sumo on a shrinking ring, one-hit turbo madness, raining chickens and more. |
+| 🎰 **Fiesta Roulette** | Every few seconds the rules reroll. Your car's handling and weapons change without warning. |
+| ⛓️ **Chain Gang** | Cars are chained together in pairs. Work with your partner, or drag them into the wall. |
+
+**Every original mode, everywhere it fits.** Detention, Gauntlet, Red Rover, Wrangler, Downtown, Daredevil, Trailer Race, Point-to-Point and Battle are all on offer on every track that supports them.
+
+---
+
+## 2–4 Player Split-Screen
+
+![Two-player split screen battle against AI cars on a dirt map](docs/img/2-player-split-screen-battle.jpg)
+
+Plug in up to four controllers, press a button to join, and pick your seats. Split-screen works across races, derbies, battles and the new party modes, with AI rivals filling out the grid.
+
+---
+
+## The Unified Play Hub
+
+Every menu in the game has been rebuilt from scratch. The game boots straight into the **Unified Play Hub**: one fast, controller-first place for everything.
+
+* **Solo, Split-Screen, Online and Career** all start from the same hub.
+* **Every car, every track, every mode** in one browser.
+* **Quick Pause** mid-race to tweak settings, restart, or head straight back to the hub.
+* **Every setting in one place.** Graphics, audio, controls, mods and cheats each have their own tab. No separate setup program needed.
+* **Always in control.** If something goes wrong mid-race, the hub can still pull you out and back to safety.
+
+---
+
+## Cheats & Rules Sandbox
+
+Cheats get their own tab, separate from mods. Turn the physics into whatever you want:
+
+* **Gravity, car weight, tyre grip, engine torque and top speed** sliders.
+* **Invincible cars, one-hit kills, damage scaling** and **turbo power**.
+* **Chicken Fight** tuning: blast force, blast size and reload time.
+* **Free car swapping** and **per-car durability** (the game's own durability ratings, which the original game never actually used).
+* **Save your rule set** as a custom preset and bring it online.
+
+---
+
+## Mods, Made Easy
+
+* **Mod library.** Your mods in **My Mods**, and mods friends have sent you in **Shared With Me**.
+* **Joining a modded game? It just works.** Mods up to 256 MB download automatically when you join, and every file is checked against a SHA-256 fingerprint so nothing gets swapped or corrupted along the way.
+* **Your mods come back.** The host's mods apply while you play together, and your own setup returns when you leave.
+* **Share in one click.** Export a custom map, a mode preset and your car mods to a single file and send it to a friend.
+* **Your own soundtrack.** Drop in MP3, AAC, FLAC, OGG, Opus, WAV and more, switch songs on or off in-game, and mix music separately from engine sounds, effects and the announcer.
+* **No game files shared.** Mods contain only what the modder made. Original game content is referenced, never redistributed.
+
+---
+
+## Bonus Cars
+
+![The bonus #24 NASCAR stock car trading paint with a station wagon in a night battle](docs/img/nascar-stock-car-night-battle.jpg)
+
+* **The Phantom.** A mean, black-and-white custom demolition machine.
+* **NASCAR stock cars.** Cup-style racers that crumple, shed bumpers and cast real-time shadows like the rest of the roster.
+* **Special vehicles in Career.** The School Bus, Hearse, Ambulance, Taxi, Mail Van and Police Car are sold at the Career dealer and can enter Career events.
+
+![The bonus Phantom car lining up at the start of a race](docs/img/phantom-bonus-car.jpg)
+
+---
+
+## Career, Wide Open
+
+![A weathered car heads down a fenced country road in Career free roam](docs/img/gallery/eod-career-free-roam.jpg)
+
+Every Career option can be switched on or off:
+
+* **Every shop and event open from day one**, including all 25 Eves, the Highway and Troy's Place.
+* **The dealer sells every car**, including the Phantom, NASCAR stock cars and all six special vehicles.
+* **Never broke.** Your cash never drops below a set amount, and your winnings still add on top.
+* **Killable challengers.** Highway and Malt Shop rivals can finally be wrecked outright.
+* **Career Command Center.** Save your Career at any time, choose your next Eve, and jump straight into events from the hub.
+
+---
+
+## Built for PC
+
+![Night race on a floodlit dirt oval](docs/img/night-race-dirt-oval.jpg)
+
+* **Native Windows and Apple Silicon Mac apps.** Double-click and play.
+* **Your monitor's real resolution**, changeable from the in-game settings.
+* **Widescreen and ultrawide** support.
+* **Live field-of-view slider.**
+* **Uncapped frame rates**, or matched to your monitor.
+* **Detail presets** that push car and world detail far beyond the original.
+* **Modern lighting extras**: ambient occlusion, soft sun shadows, reflections, bloom and colour grading.
+* **Controllers that just work.** Xbox, DualShock and DualSense out of the box, with adjustable deadzones, trigger response and vibration. Keyboard and mouse too.
+* **Crash-safe.** Automatic crash reports and an optional verbose logging switch make bugs easy to report.
+
+![6x resolution gameplay with a cow-painted school bus and live crumple damage](docs/img/world_editor/remaster_6x_gameplay.jpg)
+
+---
+
+## Accessible by Design
+
+* **Text size** from 100% to 200%, with menus that keep their layout at every size.
+* **High-contrast mode.**
+* **Warnings never rely on colour alone.**
+* **Remappable menu buttons.**
+* **Menu music starts muted**, and every audio channel has its own slider.
+* **A guided first-launch setup** that walks you through everything.
 
 ---
 
 ## World Editor
 
-The World Editor is being rebuilt in C++ inside `eod` itself, on the same renderer as the game, with Play-In-Editor running in the same process. The old Python editor has been removed.
+![The World Editor showing the Afton track with cars, props and AI racing lines](docs/img/world_editor/world_editor_overview.jpg)
 
-## Native PC & Mac Remaster Features
+Build your own arenas. Place cars, wrecks and props, sculpt the terrain, draw roads and AI racing lines, set up races, and hit **Play** to test your track straight away. Share the result as a mod.
 
-![Two cars collide under the floodlights during a night demolition derby](docs/img/night-battle-demolition-derby.jpg)
-
-### Play Your Way
-
-* **Native PC and Mac applications.** Statically recompiled from the PS2 binary into native x64 / ARM64 machine code with a custom Vulkan / Metal rendering backend.
-* **Instant Classic ↔ Modern Toggle (`F9`).** Press **`F9`** at any time to compare authentic PS2 software-style presentation against the high-resolution Modern Native Plume Renderer (`1×` to `8×+` internal resolution, anisotropic filtering, unthrottled draw distance & highest-LOD vehicles across the entire arena, and expanded particle/debris budgets).
-* **Controller first.** Xbox, DualShock, and DualSense controllers work out of the box with analog triggers for gas and brake. Keyboard and mouse work seamlessly too.
-* **Hot-plug 2-player split screen.** Plug in a second controller whenever you like and jump into 2-player split-screen action.
-* **Widescreen and higher resolutions.** Play in original `4:3` framing or true `16:9` / ultrawide widescreen with edge-anchored HUD elements.
-* **1-Click Standalone `.ISO` Setup.** No external extractor scripts needed — select your North American `SLUS_209.10` `.ISO` on first launch and the game extracts and verifies `DATA/` automatically.
-
-### Battle Mode Everywhere
-
-![Two-player split screen battle against eight AI cars on a Test Drive: Eve of Destruction dirt map](docs/img/2-player-split-screen-battle.jpg)
-
-* **Battle on every map.** Pick 4 AI or 8 AI opponents with mixed car classes on any track.
-* **Battle for two.** 2-player split screen offers 1v1, 4 AI, and 8 AI demolition battles.
-* **Battle events in Career.** Fresh Battle events appear directly in the Career event list.
-* **Every rival has a name.** Take out an AI driver — or get wrecked yourself — and the HUD announces exactly who did it.
-
-![Battle message reading "You were killed by Kevin Valinski."](docs/img/battle-kill-message-named-rival.jpg)
-
-![A school bus T-bones the Phantom under a floodlit suspension bridge in an 8-AI night battle](docs/img/school-bus-battle-floodlit-bridge.jpg)
-
-![Battle event list showing 1v1, 4 AI and 8 AI battles on the Woodly demolition map](docs/img/battle-event-list.jpg)
-
-### Bonus Cars & NASCAR Imports
-
-* **The Phantom.** A mean, black-and-white custom demolition machine.
-* **NASCAR Stock Cars (*Dirt to Daytona* imports).** Take Cup-style racers through the mud — they crumple, shed bumpers and panels, and cast proper dynamic shadows just like the original roster.
-* **Special vehicles in Career.** The School Bus, Hearse, Ambulance, Taxi, Mail Van, and Police Car are stocked at the Career car dealer and eligible for Career events.
-
-![The bonus #24 NASCAR stock car trading paint with a station wagon in a night battle](docs/img/nascar-stock-car-night-battle.jpg)
-![The bonus Phantom car lining up at the start of a race](docs/img/phantom-bonus-car.jpg)
-
-### Career, Wide Open
-
-![A weathered car heads down a fenced country road in Career free roam](docs/img/gallery/eod-career-free-roam.jpg)
-
-*Heading down a country road in Career free roam.*
-
-* **Every shop and event open from day one.** Upgrades, Time Challenges, the Highway, Troy's Place, and all 25 Eves are open right away.
-* **The dealer sells every car.** Every visit to the auto shop brings in a fresh lineup until you've seen the entire roster — including the Phantom, NASCAR stock cars, and all six special vehicles — with 100% trade-in refunds so you can experiment freely.
-* **Never broke, never locked out.** Career cash stays topped up to at least $10,000 in free roam while winnings still add on top, and your rank stays at **1st** without ending the Career.
-* **Killable challengers.** Highway and Malt Shop challengers in Career free roam no longer stop taking damage at 90% — you can wreck them outright. Every Career unlock can be toggled live in the **Mods** tab.
-
-### A Modern In-Game Menu Styled Like the Original
-
-Press **Start + Select** on a controller (or **`F1`** / **`Cmd+,`** on a keyboard) at any time to open the in-game overlay menu. Tabs for **Graphics, Mods, Settings, Inputs, and Online** let you adjust render scale, aspect ratio, active mods, and soundtrack tracks without leaving your race.
-
-![In-game menu Graphics tab with render scale, aspect ratio and fullscreen options](docs/img/in-game-menu-graphics.jpg)
-
-### Online Multiplayer Racing & Derbies
-
-The host picks the track and event. Each driver chooses a car and paint, sees their friends' choices in real time, and marks Ready. End Race returns the party to the Online lobby, where the same Garage Code and roster are waiting for the next rematch.
-
-![Trading paint under the lights at Anoka](docs/img/online-anoka-race.jpg)
-
-* **Controller-friendly lobby.** D-pad navigation, shoulder-button tabs, Cross/A to select, and Circle/B to go back.
-* **Garage Codes & LAN discovery.** Host an internet game, join by a short Garage Code, or pick a LAN session automatically.
-* **Lobby & rule controls.** Room limits up to 16 players, shared host rules (turbo, Chicken Fight, invincibility, durability, manual recovery), automatic content-manifest verification for installed mods, and built-in push-to-talk / mute / deafen voice controls.
-
-![Choose the next race together with your Garage Code and friends in view](docs/img/online-rematch-lobby.jpg)
-
-![Moth car selection in the 1.0 online lobby](docs/img/online-car-picker-1.0.jpg)
-
-### Your Own Custom Soundtrack
-
-Drop your own **MP3, AAC, FLAC, or WAV** files into your custom music folder and they play alongside the original soundtrack, complete with in-game song toggles in the **Mods** tab and independent **Music Volume** control.
-
-![Mods tab of the in-game menu showing custom music and bonus content toggles](docs/img/in-game-menu-mods-custom-music.jpg)
-
-![Night race on a floodlit dirt oval in Test Drive: Eve of Destruction](docs/img/night-race-dirt-oval.jpg)
+![Play-testing a track straight from the World Editor](docs/img/world_editor/world_editor_pie.jpg)
 
 ---
 
-## Getting Started (Players & Modders)
+## Get Started
 
-### Playing the Game
+1. **Download** the [latest release](https://github.com/catsandsoup/eod-recomp/releases) for Windows or Mac and unzip it.
+2. **Double-click** `eod.exe` on Windows or `Eve of Destruction.app` on Mac.
+3. **Choose your disc.** The first-launch setup asks for your own copy of the North American *Test Drive: Eve of Destruction* disc image (`.iso`). It checks the files and remembers them.
+4. **Wreck stuff.** The Unified Play Hub opens. Pick Solo, Split-Screen, Online or Career and go.
 
-1. **Download the release.** Choose the version you want and unzip its [Windows x64 or macOS player archive](https://github.com/catsandsoup/eod-recomp/releases).
-2. **Launch the game.** Run **`eod.exe`** on Windows or **`Eve of Destruction.app`** on macOS.
-3. **Select your retail PS2 `.ISO`.** Point the first-launch prompt at your North American *Test Drive: Eve of Destruction* (`SLUS_209.10`) `.ISO`. The game extracts and verifies `DATA/` automatically and remembers your installation.
-4. **Drive!** Press **`F1`** (or **Start + Select**) for the in-game remaster menu, and **`F9`** to toggle between Classic PS2 and Modern high-resolution rendering.
-
-**Updating an existing installation.** Close the game and unzip the new release into a fresh folder. Start that folder’s `eod.exe` (Windows) or `Eve of Destruction.app` (Mac). `eodsetup.exe` opens Windows settings. Press **F1** in the running game to check the version in the remaster menu header. If a shortcut still opens the older build, point it at the newly extracted game.
+**Updating?** Unzip the new release into a fresh folder and run it.
 
 ---
 
-## Frequently Asked Questions
+## FAQ
 
 **Is this an emulator?**
-No. The PS2 Emotion Engine MIPS R5900 executable (`SLUS_209.10`) and VU1 microcode programs have been statically translated ahead of time into native C++ / x64 / ARM64 code paired with a native Vulkan / Metal renderer and HLE runtime.
+No. Nothing here emulates a console. The game began as a recompilation of the original program into native code, and its renderer, menus, multiplayer and mod systems are being rebuilt as native PC code.
 
-**Does this repository or release include the game's retail assets?**
-No. **Zero retail game data (`DATA/`, `.TRK`, `.CAR`, `.RES`, or `.ISO`) is included or redistributed.** You must supply your own legally obtained North American PS2 copy (`SLUS_209.10`). All exported `.eodmod` packages are delta-only overlays.
+**Is the game included?**
+No. **No original game content is included or shared**, by this project, its releases or its mods. You need your own copy of the North American disc.
 
-**Which platforms are supported?**
-The game runs natively on **Windows 10/11 x64** (Vulkan) and **Apple Silicon macOS** (Metal via MoltenVK).
+**What runs it?**
+Windows 10/11 (64-bit) and Apple Silicon Macs.
+
+**Is it free?**
+Yes. The remaster is free and open source. You only need your own copy of the original game.
+
+**Can I play Test Drive: Eve of Destruction online in 2026?**
+Yes. Host a lobby, share your Garage Code, and race or wreck your friends online with voice chat.
+
+**Can I play online with friends who use mods?**
+Yes. The host's mods download to everyone automatically when they join.
 
 ---
 
-## Legal, Credits & Licences
+## Legal & Credits
 
-This is an unofficial fan restoration and research project. It is **not affiliated with or endorsed by Atari, Monster Games, or the owners of any trademarks** mentioned here. *Test Drive: Eve of Destruction* and all related names belong to their respective owners.
-
-**No copyrighted game data is included.** You must own the retail game to use this software.
+This is an unofficial, non-commercial fan project. It is **not affiliated with or endorsed by Atari, Monster Games or the owners of any trademarks** mentioned here. *Test Drive: Eve of Destruction* and all related names belong to their respective owners. You must own the game to play.
 
 ### Credits
 
-* Builds upon the foundational static recompilation work of [eod-recomp by pareidolico](https://github.com/pareidolico/eod-recomp), inspired by N64Recomp and Zelda64Recomp.
-* Expanded into a multiplatform Windows x64 & macOS remaster featuring the Native Plume Renderer, deterministic online netplay, Career & Battle expansions, *NASCAR: Dirt to Daytona* vehicle conversion tools, and the 3D World Editor & Creation Kit.
-* Uses [Dear ImGui](https://github.com/ocornut/imgui) (MIT Licence), [SDL3](https://github.com/libsdl-org/SDL) (zlib Licence), [Plume](https://github.com/renderbag/plume), and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built those projects.
+* Built on the original static recompilation work of [eod-recomp by pareidolico](https://github.com/pareidolico/eod-recomp), itself inspired by N64Recomp and Zelda64Recomp.
+* Grown into a full PC & Mac remaster with the Plume renderer, online multiplayer, 128-car grids, new party modes, the Unified Play Hub, the mod library and the World Editor.
+* Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built them.
