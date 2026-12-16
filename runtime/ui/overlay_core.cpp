@@ -340,7 +340,8 @@ frontend::Input gather_input(bool &toggled) {
             toggled = true;
             continue;
         }
-        if (!g_open) continue;
+        // The results view takes the controller even with the menu closed (Continue / Restart / scroll).
+        if (!g_open && !unified_results::active()) continue;
         const uint16_t pr = f.pressed;
         if (pr || f.dx || f.dy) {
             bool xbox = false;
@@ -625,11 +626,13 @@ void overlay_enable() {
         const char *net_auto = std::getenv("EOD_NETPLAY_AUTO");
         if (net_auto && net_auto[0]) return;
         ensure_context();
+        // A hub the player already has open (quit / mode jump unwinding behind it) keeps its screen.
+        if (g_open) return;
         if (g_menu) {
             g_menu->set_quick_rail(false);
             g_menu->set_tab(frontend::Tab::Play);
         }
-        if (!g_open) open_menu(true);
+        open_menu(true);
     });
 }
 const char *overlay_renderer_look_label(RendererLook look) {
@@ -656,6 +659,9 @@ bool overlay_paused() {
     if (eod::editor::captures_input()) return true;
     // a split-screen player lost their controller: hold the local match until they are back (or dismissed)
     if (g_open && g_menu && g_menu->lost_seat() >= 0) return true;
+    // A quit / restart / mode jump unwinds the match behind the open hub: the game must keep running
+    // until it reaches the main menu, or the race stays frozen under the menu (src/session_start.cpp).
+    if (session_unwind_active()) return false;
     if (unified_results::active()) return true;  // the results view holds the game (main menu behind it)
     return g_open && g_config.pause_in_menu && !(g_menu && g_menu->error_active());
 }
@@ -697,6 +703,12 @@ bool overlay_key(int vk, bool down) {
         if (g_menu) g_menu->set_quick_rail(true);
         open_menu(true);
         play(frontend::Sound::Select);
+        return true;
+    }
+    // The results view (menu closed) owns the keyboard: Enter/Esc continue to the hub, R restarts, arrows scroll;
+    // F1 continues to the hub too, so the hub is never hidden behind the results.
+    if (!g_open && unified_results::active()) {
+        g_keys.push_back({vk == 0x70 ? 0x0D : vk, down});
         return true;
     }
     if (down && vk == 0x70) {

@@ -146,6 +146,7 @@
 0018AA68 wrap     # KillableChallengers brake clamp, then CarSetBrake as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
 0016FE48 wrap     # Home Driver per-frame update (Career free roam): EOD_DIRECT_START mode=career teleports to its place
 001741C0 wrap     # Career free-roam / challenge active check: KillableChallengers lets AI challengers reach 100% damage and wreck
+00123798 wrap     # EvePointsForPlace (20 - place): never negative past 20th (src/decomp_race_lifecycle.cpp)
 00114358 wrap     # RunRaceContest as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); finish one online contest after native race cleanup
 0010BBA0 wrap     # post-race screen after the race loop: never for a session match (src/session_start.cpp)
 001039B0 wrap     # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
@@ -432,8 +433,4 @@
 0012F718 wrap     # PoolDestroy: frees the grown blocks
 0012F690 wrap     # PoolInit: forgets grown blocks of a reused pool address
 002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
-0016C7C8 wrap     # TEMP probe
-001699B0 wrap     # TEMP probe
-00168EE0 wrap     # TEMPCYC
-0016C3D0 wrap     # TEMPCYC
 00117CF0 wrap     # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots

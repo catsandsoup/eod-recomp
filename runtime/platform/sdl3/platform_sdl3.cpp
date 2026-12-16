@@ -39,6 +39,7 @@
 #include <crt_externs.h>
 #include <mach-o/dyld.h>
 #include <spawn.h>
+#include <unistd.h>
 extern char **environ;
 #endif
 #include "../../gs/gs_hw.h"
@@ -430,7 +431,36 @@ void platform_fatal_message(const char *msg) {
 #endif
 }
 
+// Stall watchdog: the window's events are pumped only on the main thread, between game frames. If the game
+// stops pumping for kStallMs (a hang or a long blocking step), Cmd+Q held or the left button held on the window's
+// close button (read from the window server, not the stalled event queue) still quits at once.
+static std::atomic<uint64_t> g_last_pump_us{0};
+static void start_stall_watchdog() {
+#ifdef __APPLE__
+    std::thread([] {
+        constexpr uint64_t kStallMs = 1000;
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            const uint64_t last = g_last_pump_us.load(std::memory_order_relaxed);
+            if (!last || platform_time_us() - last < kStallMs * 1000) continue;
+            const bool keys = mac_app_quit_keys_held();
+            if (!keys && !mac_app_close_button_held()) continue;
+            std::fprintf(stderr, "[core] game stalled %llu ms; %s quits now\n",
+                         (unsigned long long)((platform_time_us() - last) / 1000), keys ? "Cmd+Q" : "the window close button");
+            std::fflush(nullptr);
+            _exit(0);
+        }
+    }).detach();
+#endif
+}
+
 bool platform_pump() {
+    g_last_pump_us.store(platform_time_us(), std::memory_order_relaxed);
+#ifdef __APPLE__
+    if (g_window) mac_app_note_close_button();
+#endif
+    static const bool watchdog = [] { if (g_window) start_stall_watchdog(); return true; }();
+    (void)watchdog;
     // Window operations stay on the main/EE thread. The GS worker only publishes
     // the readiness acknowledgement after a real race image has been presented.
     if (g_window && g_editor_window_hidden && !(g_embedded_playtest && g_vulkan_window) &&

@@ -1209,12 +1209,14 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         dl->AddCircleFilled(ImVec2(ua.x + 16 * s, (ua.y + ub.y) * 0.5f), 5 * s, net_live ? kGreen : kOrange);
         text(d, 20 * s, ua.x + 28 * s, ua.y + 6 * s, kWhite, badge);
         if (!snap.code.empty()) {
-            const std::string code_txt = "GARAGE CODE: " + snap.code;
+            const std::string code_txt = "GARAGE CODE: " + (m.garage_code_hidden() ? std::string("HIDDEN") : snap.code) + "   (CTRL+C COPIES)";
             text(d, 20 * s, ua.x + 290 * k, ua.y + 6 * s, kOrange, code_txt.c_str());
         }
-        const std::string social = "CREW: " + std::to_string(snap.crew.size()) + " ONLINE   |   LAN: " + std::to_string(snap.lan.size()) + " ROOMS";
-        const float sw = text_size(d, 19 * s, social.c_str()).x;
-        text(d, 19 * s, ub.x - sw - 16 * s, ua.y + 6 * s, snap.crew.empty() && snap.lan.empty() ? kGrey : kGreen, social.c_str());
+        if (net_live) {  // status chip: connection + internet route (browser counts live in the FRIENDS / LOCAL NETWORK tab)
+            const std::string chip = upper(snap.status.empty() ? "CONNECTED" : snap.status) + (snap.route.empty() ? "" : "  |  " + upper(snap.route));
+            const float fpx = fit(d, 19 * s, (ub.x - ua.x) * 0.38f, chip.c_str());
+            text(d, fpx, ub.x - text_size(d, fpx, chip.c_str()).x - 16 * s, ua.y + 6 * s, kGreen, chip.c_str());
+        }
     }
 
     // Screen C: 4-Subtab Bar for Customize Rules Drawer

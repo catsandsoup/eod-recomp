@@ -174,6 +174,8 @@ struct Snapshot {
     bool can_cancel = false, can_start = false, can_rematch = false, can_rejoin_lobby = false;
     bool is_host = false, ready = false, muted = false, deafened = false, microphone_enabled = false;
     bool local_split_p2 = false; // RT-13/RT-20: 2P couch split-screen online (Pad 1 + Pad 2)
+    bool room_locked = false, late_join = true;  // host admission gates (LOCK ROOM, LATE JOIN)
+    bool can_force_start = false;                // host: START is blocked only by players not marked Ready
     std::string status, error, content_problem, invite, address;
     std::vector<Player> players;
     std::vector<Option> options;
@@ -214,7 +216,8 @@ struct Command {
         SelectCustomMap,
         // Unified Front-End commands (Phases 2-5)
         LaunchTransition, UpdateMutatorDraft, SaveCustomGametype,
-        CareerWarp, CareerSaveNow, NextRound, InstantRematch, ClassicPS2Menus, ToggleSplitP2
+        CareerWarp, CareerSaveNow, NextRound, InstantRematch, ClassicPS2Menus, ToggleSplitP2,
+        LockRoom, LateJoin  // host admission gates (enabled = on); Start with enabled = start with unready players
     };
     Kind kind{};
     std::string text;

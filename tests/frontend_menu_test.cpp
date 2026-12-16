@@ -519,7 +519,7 @@ int main() {
     m.set_network(net);
     m.set_tab(Tab::Play);
     m.set_session_kind(game_frontend::SessionKind::Online);
-    CHECK(m.rows()[find(m, "status")].value == "NOT CONNECTED");
+    CHECK(find(m, "status") < 0 && find(m, "browse_tab") >= 0 && find(m, "nickname") < 0 && find(m, "snapshot_buffer") < 0);
     m.select(find(m, "host"));
     in = none(); in.accept = true; m.update(in);
     CHECK(net->got.size() == 1 && net->got[0].kind == game_frontend::Command::Kind::Host);
@@ -535,7 +535,7 @@ int main() {
     net->snap.code = "ABCDE";
     net->snap.players.push_back({1, "Guest  Trailer2", true, false, false, true});
     CHECK(find(m, "host") < 0 && find(m, "code") < 0 && find(m, "addr") < 0);
-    CHECK(find(m, "gcode") >= 0 && find(m, "player") >= 0);
+    CHECK(find(m, "gcode") < 0 && find(m, "hide_code") >= 0 && find(m, "player") >= 0);
     m.select(find(m, "voicevolume"));
     in = none(); in.dx = -1; m.update(in);
     CHECK(cfg.voice_volume == 195 && net->got.back().kind == game_frontend::Command::Kind::JoinCode);
@@ -546,6 +546,8 @@ int main() {
     CHECK(cfg.menu_music_volume == 0 && cfg.music_volume == 100 &&
           cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
     m.set_tab(Tab::Play);
+    Input rules_page = none(); rules_page.section = 1;  // L2/R2: LOBBY <-> RACE RULES
+    m.update(rules_page);
     net->snap.custom_maps = {{"bridge.eodmap", "Woodly Bridge"}};
     m.select(find(m, "custom_map"));
     in = none(); in.accept = true;
@@ -569,6 +571,7 @@ int main() {
     net->snap.is_host = true;
     net->snap.custom_map_id.clear();
     net->snap.custom_map_title.clear();
+    m.update(rules_page);
     // Controller moderation requires two accepts and binds confirmation to a
     // particular occupant, so a reused slot can never remove a later joiner.
     net->snap.players[0].identity = 41;
@@ -640,13 +643,24 @@ int main() {
     couch.update(accept);
     CHECK(net->got.back().kind == game_frontend::Command::Kind::JoinCode && net->got.back().text == "DEMO2");
     CHECK(find(couch, "addr") < 0);
-    int advanced = find(couch, "advanced");
-    CHECK(advanced >= 0);
-    if (advanced >= 0) {
-        couch.select(advanced);
+    int browse_tab = find(couch, "browse_tab");
+    CHECK(browse_tab >= 0);
+    if (browse_tab >= 0) {
+        couch.select(browse_tab);
         couch.update(accept);
         CHECK(find(couch, "addr") >= 0);
     }
+    // pad-only Garage Code entry: up/down picks, right adds, A joins
+    couch.select(find(couch, "code"));
+    couch.update(accept);
+    Input right = none(); right.dx = 1;
+    for (int i = 0; i < 5; ++i) { couch.update(down); couch.update(right); }
+    couch.update(accept);
+    CHECK(net->got.back().kind == game_frontend::Command::Kind::JoinCode && net->got.back().text == "23456");
+    couch.select(find(couch, "code"));
+    couch.update(accept);
+    for (char c : std::string("DEMO2")) { Input key = none(); key.ch = c; couch.update(key); }
+    couch.update(accept);
     net->snap.phase = game_frontend::Snapshot::Phase::CheckingCompatibility;
     net->snap.status = "Checking your game files";
     net->snap.can_cancel = true;
@@ -752,6 +766,8 @@ int main() {
         net->snap.phase = game_frontend::Snapshot::Phase::Lobby;
         net->snap.is_host = true;
         net->snap.options = {{"rule_turbo", "TURBO BOOST", "ON", true, "Applies to all players."}};
+        Input rules_tab = none(); rules_tab.section = 1;
+        turbo_menu.update(rules_tab);
         auto turbo = turbo_menu.rows()[find(turbo_menu, "opt:rule_turbo")];
         CHECK(turbo.label == keyboard_label && turbo.kind == RowKind::Choice);
         net->snap.is_host = false;
@@ -1114,9 +1130,12 @@ int main() {
             const auto online_rows = guest.rows();
             CHECK(!online_rows[rdy_i].enabled && online_rows[rdy_i].value.find("42%") != std::string::npos);
 
-            // Guest opens Rules Drawer -> read-only Info rows, edits rejected
+            // Guest opens Rules Drawer (RACE RULES page) -> read-only Info rows, edits rejected
+            Input rules_tab = none(); rules_tab.section = 1;
+            guest.update(rules_tab);
+            const auto rules_rows = guest.rows();
             const int rules_i = find(guest, "open_rules_drawer");
-            CHECK(rules_i >= 0 && online_rows[rules_i].label == "VIEW HOST RULES");
+            CHECK(rules_i >= 0 && rules_rows[rules_i].label == "VIEW HOST RULES");
             guest.select(rules_i);
             guest.update(act);
             CHECK(guest.sub_screen() == Menu::SubScreen::RulesDrawer);
@@ -1141,6 +1160,7 @@ int main() {
                 {1, "Guest1", false, false, false, false, 7, false, false},
             };
             guest.set_tab(Tab::Play);
+            guest.update(rules_tab);  // back to the LOBBY page (roster)
             const auto hrows = guest.rows();
             bool saw_syncing = false;
             for (const auto &hr : hrows) {

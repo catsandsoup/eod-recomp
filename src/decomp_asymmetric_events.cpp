@@ -1788,13 +1788,14 @@ bool terrain_contains(float x, float z) {
 // cells at the start's ground height, on the group's side of the starts' midpoint. Built once per group. (The
 // "bound" spline is far smaller than the retail lines, so it is no spawn limit.)
 const std::vector<std::array<float, 2>> &wrangle_slots(uint32_t master, uint32_t role) {
-    struct Cache { uint32_t key[5]{}; std::vector<std::array<float, 2>> slots; };
+    struct Cache { uint32_t key[6]{}; std::vector<std::array<float, 2>> slots; };
     static Cache cache[2];
     Cache &c = cache[role ? 1 : 0];
     const uint32_t start = master + (role ? kWrangleOffGizmoStart : kWrangleOffWranglerStart);
-    const uint32_t key[5] = {master, lwu(start), lwu(start + 4u), lwu(master + kWrangleOffDirXZ), lwu(0x003D2098u)};
-    if (std::equal(key, key + 5, c.key) && !c.slots.empty()) return c.slots;
-    std::copy(key, key + 5, c.key);
+    const uint32_t ring = lwu(master + kWrangleOffRingoutId);
+    const uint32_t key[6] = {master, lwu(start), lwu(start + 4u), lwu(master + kWrangleOffDirXZ), lwu(0x003D2098u), ring};
+    if (std::equal(key, key + 6, c.key) && !c.slots.empty()) return c.slots;
+    std::copy(key, key + 6, c.key);
     c.slots.clear();
     const float bx = bf(lwu(start)), bz = bf(lwu(start + 4u));
     float fx = bf(lwu(master + kWrangleOffDirXZ)), fz = bf(lwu(master + kWrangleOffDirXZ + 4u));
@@ -1817,6 +1818,13 @@ const std::vector<std::array<float, 2>> &wrangle_slots(uint32_t master, uint32_t
                 const float a = corner == 0 ? 0.0f : (corner & 1 ? 2.8f : -2.8f);
                 const float l = corner == 0 ? 0.0f : (corner & 2 ? 1.3f : -1.3f);
                 ok = terrain_contains(x - fz * l + fx * a, z + fx * l + fz * a);
+            }
+            // Inside the "ringout" spline too: a quarry outside it counts as rung out the first update
+            // (0x15AF98), and with AI difficulty >= 2 one rung-out quarry ends the event at the green light.
+            for (int corner = 0; corner < 5 && ok && ring; ++corner) {
+                const float a = corner == 0 ? 0.0f : (corner & 1 ? 2.8f : -2.8f);
+                const float l = corner == 0 ? 0.0f : (corner & 2 ? 1.3f : -1.3f);
+                ok = point_in_spline(ring, fb(x - fz * l + fx * a), fb(z + fx * l + fz * a), 0x0015AFF8u) != 0u;
             }
             if (ok) ok = std::fabs(bf(sample_ground_y(fb(x), fb(z), 0x0015A64Cu)) - y0) < kWrangleMaxStep;
             if (ok) cands.push_back({along * along * 1.5f + lat * lat, x, z});  // prefer wide ranks over deep ones
@@ -2068,3 +2076,4 @@ void f_001DA018(void) {
 }
 
 }  // extern "C"
+

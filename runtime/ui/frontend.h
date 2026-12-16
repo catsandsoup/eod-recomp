@@ -172,6 +172,9 @@ public:
     const std::string &pic_track() const { return pic_track_; }
     uint32_t pic_car() const { return pic_car_; }
     const char *online_modal_title() const;
+    bool garage_code_hidden() const { return garage_code_hidden_; }  // lobby HIDE GARAGE CODE (streamers)
+    int online_browse_tab() const { return online_browse_tab_; }      // 0 FRIENDS, 1 LOCAL NETWORK
+    int online_lobby_tab() const { return online_lobby_tab_; }        // 0 LOBBY, 1 RACE RULES
     std::string copy_text();       // what Cmd+C copies on this screen (the hosted Garage Code), "" if nothing
     bool dirty() const { return dirty_; }
     void clear_dirty() { dirty_ = false; }
@@ -293,7 +296,9 @@ private:
     void rows_cheats(std::vector<Row> &r);
     void rows_settings(std::vector<Row> &r);
     void rows_inputs(std::vector<Row> &r);
-    void rows_online(std::vector<Row> &r);
+    void rows_online(std::vector<Row> &r);           // frontend_online.cpp
+    bool activate_online(const Row &row, Effects &fx);  // frontend_online.cpp: lobby/browser ids; false = not ours
+    bool update_online(const Input &in, Effects &fx);   // frontend_online.cpp: tabs (L2/R2) + pad code entry
     void rows_rules_drawer(std::vector<Row> &r);
     void rows_quick_rail(std::vector<Row> &r);
     void rows_error(std::vector<Row> &r);
@@ -320,7 +325,11 @@ private:
     std::shared_ptr<game_frontend::Network> net_;
     std::unique_ptr<game_frontend::Command> join_attempt_;
     enum class OnlineDialog { None, Connecting, Failure } online_dialog_ = OnlineDialog::None;
-    bool online_advanced_ = false;
+    int online_browse_tab_ = 0, online_lobby_tab_ = 0;
+    bool garage_code_hidden_ = false;
+    bool confirm_force_start_ = false;
+    int pad_char_ = -1;                 // code entry: alphabet index chosen with the d-pad, -1 none
+    std::string online_error_title_;    // typed join/session error (NOT FOUND, FULL, ...)
     bool joined_lobby_ = false;
     Tab tab_ = Tab::Play;
     game_frontend::SessionKind session_kind_ = game_frontend::SessionKind::Solo;

@@ -18,6 +18,7 @@
 
 extern "C" {
 // ---- Recompiled originals (config/hle.txt `wrap` entries) ----
+void f_00123798_orig(void);
 void f_00176698_orig(void);
 void f_00176798_orig(void);
 void f_00176918_orig(void);
@@ -489,3 +490,11 @@ void eod_race_00120FB8(void) { diff_run(0x00120FB8, decomp_00120FB8, f_00120FB8_
 void eod_race_00114358(void) { diff_run(0x00114358, decomp_00114358, f_00114358_orig); }
 
 }  // extern "C"
+
+// EvePointsForPlace 0x123798: 20 - place (0 for place <= 0). The Eve points pass 0x121990 ranks drivers by
+// picking the highest points >= -1 until every recorded driver is placed, so a negative value (place past 20th
+// in a bigger grid) is never picked and the pass loops forever at the race finish. Places past 20th score 0.
+extern "C" void f_00123798(void) {
+    f_00123798_orig();
+    if (g_ee.r[2].sw[0] < 0) g_ee.r[2].sd[0] = 0;
+}

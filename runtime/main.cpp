@@ -6,6 +6,8 @@
 // DIR is the root of the game disc (the directory that contains
 // SLUS_209.10 and DATA/).  Defaults to the executable's directory, then the
 // current directory.
+#include <chrono>
+#include <thread>
 #include "vfs/custom_map.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
@@ -166,6 +168,13 @@ static int save_edit(int argc, char **argv) {
 static bool g_game_started = false;
 
 [[noreturn]] void app_exit(int code) {
+    // Quit never hangs: a teardown step stuck on a stalled worker (GS drain, engine jobs) ends the process anyway.
+    std::thread([code] {
+        std::this_thread::sleep_for(std::chrono::seconds(3));
+        std::fprintf(stderr, "[core] shutdown took over 3 s; exiting now\n");
+        std::fflush(nullptr);
+        _exit(code);
+    }).detach();
     gs_shutdown();  // drains and joins the GS worker BEFORE engine::shutdown unmaps TrackWorld
     eod::engine::shutdown();  // cancels a running cook (cooked/ stays intact) and joins engine jobs
     if (const char *path = getenv("EOD_DUMP_RAM")) {  // EE main memory at exit (debugging)
@@ -379,7 +388,6 @@ static void resolve_diagnostics_dirs(const std::string &exe_dir, std::string &lo
 
 #ifdef __APPLE__
 #include <atomic>
-#include <thread>
 #include "ui/overlay.h"
 namespace {
 std::string g_setup_config;

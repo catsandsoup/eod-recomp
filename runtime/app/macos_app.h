@@ -18,3 +18,10 @@ std::string mac_app_validate_integrated(const std::string &root);
 bool mac_app_activate_integrated(std::string *why = nullptr);
 bool mac_app_select_mods(bool headless);  // false: error shown, do not start the game
 bool mac_app_select_mods(bool headless, std::string *problem);  // problem: in-game error instead of an alert
+// Cmd+Q held while this app is frontmost, read from the window server's key state (any thread). The stall
+// watchdog (runtime/platform/sdl3/platform_sdl3.cpp) uses it when the main thread has stopped pumping events.
+bool mac_app_quit_keys_held();
+// Main thread, between frames: remembers where the game window's close button is on screen.
+void mac_app_note_close_button();
+// Any thread: the left mouse button is down on that close button and the game window is the top window there.
+bool mac_app_close_button_held();

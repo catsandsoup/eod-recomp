@@ -1,6 +1,7 @@
 // frontend.cpp - the front end's model (see frontend.h).
 #include "../core/host_file.h"
 #include "frontend.h"
+#include "frontend_online.h"
 
 #include <algorithm>
 #include <cmath>
@@ -160,7 +161,7 @@ void Menu::activate_multi_card(int idx, Effects &fx) {
         if (!focus_prefix("crew:") && !focus_prefix("lan:") && !focus_id("code")) focus_id("host");
         break;
     case 1: // SERVER BROWSER: focus on LAN/Friends/Code + direct address
-        online_advanced_ = true;
+        online_browse_tab_ = 1;  // LOCAL NETWORK + DIRECT ADDRESS
         rows_for(Tab::Play);
         if (!focus_prefix("lan:") && !focus_prefix("crew:") && !focus_id("code")) focus_id("addr");
         break;
@@ -777,7 +778,19 @@ void Menu::rebuild(Tab t) {
         if (!selected.empty()) {
             auto it = std::find_if(r.begin(), r.end(), [&](const Row &row) { return row.id == selected; });
             if (it != r.end()) sel_[(int)t] = (int)(it - r.begin());
-            else sel_[(int)t] = 0;
+            else {
+                // The selected row vanished (e.g. a LAN room expired): stay at the same place in the list
+                // instead of jumping to the top, on the nearest selectable row.
+                const int n = (int)r.size();
+                int s = std::clamp(old, 0, std::max(0, n - 1));
+                auto pickable = [&](int i) { return r[i].kind != RowKind::Header && r[i].kind != RowKind::Info; };
+                int pick = 0;
+                for (int d = 0; d < n; ++d) {
+                    if (s + d < n && pickable(s + d)) { pick = s + d; break; }
+                    if (s - d >= 0 && pickable(s - d)) { pick = s - d; break; }
+                }
+                sel_[(int)t] = pick;
+            }
         }
         break;
     }
@@ -877,6 +890,10 @@ void incoming_voice_rows(std::vector<Row> &rows, const Config &cfg) {
     rows.push_back(toggle("voicefocus", "LOWER GAME DURING SPEECH", cfg.lower_game_during_voice, "LIVE",
                           "Temporarily lower the game while another player speaks. Turn off for a fixed game level."));
 }
+}  // namespace
+std::string online_turbo_label(const Config &cfg, const HostInfo &host) { return turbo_label(cfg, host); }
+void online_voice_rows(std::vector<Row> &rows, const Config &cfg) { incoming_voice_rows(rows, cfg); }
+namespace {
 std::string curve_label(int v) {
     char b[32];
     snprintf(b, sizeof b, v == 100 ? "LINEAR" : "%.2f", v / 100.0);
@@ -1264,7 +1281,7 @@ const char *Menu::online_modal_title() const {
     case OnlineDialog::Connecting:
         return join_attempt_ && join_attempt_->kind == game_frontend::Command::Kind::Host
             ? "SETTING UP LOBBY" : "CONNECTING TO LOBBY";
-    case OnlineDialog::Failure: return joined_lobby_ ? "SESSION ENDED" : "CONNECTION FAILED";
+    case OnlineDialog::Failure: return online_error_title_.empty() ? (joined_lobby_ ? "SESSION ENDED" : "CONNECTION FAILED") : online_error_title_.c_str();
     case OnlineDialog::None: return nullptr;
     }
     return nullptr;
@@ -1558,211 +1575,6 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
                        "Open the full tabbed menu for Mods, Cheats, Graphics, Inputs, and Settings."));
 }
 
-void Menu::rows_online(std::vector<Row> &r) {
-    game_frontend::Snapshot s;
-    if (net_) { net_->viewing_online(); s = net_->snapshot(); }
-    using P = game_frontend::Snapshot::Phase;
-    const bool can_select_map = s.phase == P::Lobby && s.is_host;
-    if (!can_select_map) close_map_picker();
-    if (map_return_row_ >= 0) {
-        r.push_back(header("SELECT MAP"));
-        auto add_map = [&](const std::string &id, const std::string &label, const std::string &help) {
-            Row row = action(("map:" + id).c_str(), label.c_str(), "", help.c_str());
-            row.kind = RowKind::Check;
-            row.checked = id == s.custom_map_id;
-            r.push_back(std::move(row));
-        };
-        add_map("", "RETAIL TRACK", "Use the track selected in the lobby.");
-        for (const auto &map : s.custom_maps)
-            add_map(map.id, map.title.empty() ? map.id : map.title, map.id);
-        if (s.custom_maps.empty())
-            r.push_back(info("empty_maps", "NO CUSTOM MAPS", "Place .eodmap files in mods/maps beside eod.ini before hosting."));
-        r.push_back(action("map_back", "BACK", "", "Return to the lobby."));
-        return;
-    }
-    const bool connecting = s.phase == P::Connecting || s.phase == P::CheckingCompatibility || s.phase == P::Hosting;
-    const bool connected = s.phase != P::Offline && s.phase != P::Disconnected && s.phase != P::Error;
-    const bool failed = !connected && !s.error.empty();
-    online_dialog_ = connecting ? OnlineDialog::Connecting : failed ? OnlineDialog::Failure : OnlineDialog::None;
-    if (connecting || failed) {
-        pic_track_.clear();
-        pic_car_ = 0;
-        text_id_.clear();
-        details_ = false;
-        if (connecting) {
-            r.push_back(info("status", "STATUS", upper(s.status.empty() ? "CONNECTING" : s.status)));
-            if (s.can_cancel) r.push_back(action("leave", "CANCEL", "", "Stop connecting and go back to Online."));
-        } else {
-            Row error = info("error", joined_lobby_ ? "SESSION ENDED" : "COULD NOT CONNECT", s.error);
-            error.warn = true;
-            r.push_back(error);
-            if (s.checking_installed_content) r.push_back(info("profile_search", "CHECKING INSTALLED CONTENT", ""));
-            if (s.can_match_content) r.push_back(action("profile_match", "RESTART AND REJOIN", "",
-                "Restart with matching content already installed. Your usual profile stays selected for future launches."));
-            if (join_attempt_ && (!joined_lobby_ || s.retryable_error)) r.push_back(action("join_retry", joined_lobby_ ? "REJOIN" : "RETRY", "", "Try connecting to the same lobby again."));
-            r.push_back(action("join_back", "BACK", "", "Go back to Online."));
-        }
-        return;
-    }
-    if (s.phase == P::Lobby || s.phase == P::Racing) joined_lobby_ = true;
-    pic_track_ = s.track_pic;
-    pic_car_ = s.car_pic;
-    Row st = info("status", "CONNECTION", connected ? upper(s.status.empty() ? "CONNECTED" : s.status) : "NOT CONNECTED");
-    st.warn = !connected;
-    st.good = connected;
-    r.push_back(st);
-    if (!s.error.empty()) {
-        Row e = info("error", "MESSAGE", s.error);
-        e.warn = true;
-        r.push_back(e);
-    }
-    r.push_back(header(s.is_host ? "HOST LOBBY" : connected ? "SESSION" : "PLAY ONLINE"));
-    if (!s.code.empty()) {
-        Row gc = info("gcode", "YOUR GARAGE CODE", s.code, "");
-        gc.good = true;
-        r.push_back(gc);
-    }
-    if (connected) {
-        r.push_back(header(("PLAYERS (" + std::to_string(s.players.size()) + ")").c_str()));
-        if (s.players.empty()) r.push_back(info("noplayers", "PLAYERS", "WAITING FOR LOBBY"));
-        for (const auto &p : s.players) {
-            std::string pstate = p.waiting ? "NEXT EVENT"
-                               : s.phase == P::Racing ? "IN RACE"
-                               : !p.map_ready ? "SYNCING MAP"
-                               : p.ready ? "READY" : "NOT READY";
-            Row pr = info("player", ("P" + std::to_string(p.slot + 1) + "  " + upper(p.name)).c_str(),
-                          pstate + (p.speaking ? " - SPEAKING" : "") + (p.muted ? " - MUTED" : ""));
-            pr.good = p.map_ready && (p.ready || p.speaking);
-            pr.warn = !p.map_ready;
-            r.push_back(pr);
-        }
-    }
-    if (!s.route.empty()) r.push_back(info("route", "INTERNET LINK", upper(s.route), ""));
-    if (!connected) {
-        r.push_back(action("host", "HOST GAME", "[ HOST ]", ""));
-        Row code = action("code", "JOIN BY CODE", text_id_ == "code" ? text_ + "_" : "[ ENTER CODE ]",
-                          "5-character Garage Code.");
-        code.kind = RowKind::Text;
-        r.push_back(code);
-    }
-    Row ready = toggle("ready", "READY", s.ready, "", "");
-    if (s.phase == P::Lobby && !s.is_host) {
-        if (s.map_downloading) {
-            ready.enabled = false;
-            ready.value = "DOWNLOADING MAP (" + std::to_string(s.map_download_pct) + "%)";
-            ready.help = "Downloading and verifying the host's custom map before you can ready up.";
-        } else {
-            ready.enabled = s.ready || s.car_pic != 0;
-            if (!ready.enabled) ready.help = "Choose a drivable car before marking Ready.";
-        }
-        r.push_back(ready);
-    }
-    if (connected && s.phase == P::Lobby) {
-        r.push_back(toggle("online_split_p2", "2P SPLIT-SCREEN ONLINE (PAD 2)", s.local_split_p2, "LIVE",
-                           "Join this online race with 2 local players on one PC (Pad 1 + Pad 2 split-screen)."));
-    }
-    if (s.is_host && (s.phase == P::Racing || s.phase == P::Loading)) {
-        r.push_back(action("end_event", "BACK TO LOBBY", s.phase == P::Loading ? "[ CANCEL START ]" : "[ END RACE ]",
-                           "Ends the race for everyone. Keeps the lobby open."));
-    }
-    if (s.can_rejoin_lobby)
-        r.push_back(action("withdraw", "RETURN TO LOBBY", "[ LEAVE RACE ]",
-                           "Withdraw from this event and keep your place for the next one."));
-    const bool guest_in_race = !s.is_host && s.phase == P::Racing;
-    Row leave = action("leave", s.is_host ? "CLOSE LOBBY" : guest_in_race ? "LEAVE PARTY" : "LEAVE LOBBY",
-                       "[ DISCONNECT ]",
-                       guest_in_race ? "Disconnects you. Other players keep racing."
-                                     : "");
-    if (s.is_host) leave.help = "Disconnects everyone.";
-    leave.enabled = connected || s.can_cancel;
-
-    if (!connected && !s.crew.empty()) {
-        r.push_back(header("FRIENDS HOSTING NOW"));
-        for (const auto &g : s.crew)
-            r.push_back(action(("crew:" + g.address).c_str(), upper(g.name).c_str(), "[ JOIN ]  " + std::to_string(g.players) + " PLAYING", ""));
-    }
-    if (!connected && !s.lan.empty()) {
-        r.push_back(header("GAMES ON YOUR NETWORK"));
-        for (const auto &g : s.lan)
-            r.push_back(action(("lan:" + g.address).c_str(), upper(g.name).c_str(), "[ JOIN ]  " + std::to_string(g.players) + " PLAYING", ""));
-    }
-    const std::string map_name = s.custom_map_title.empty() ? s.custom_map_id : s.custom_map_title;
-    if (can_select_map)
-        r.push_back(action("custom_map", "MAP", map_name.empty() ? "RETAIL TRACK" : map_name,
-                           "Choose an installed custom map or race on the retail track."));
-    else if (connected && !map_name.empty())
-        r.push_back(info("custom_map", "MAP", map_name, "Selected by the host."));
-    for (const auto &o : s.options) {
-        const std::string label = o.id == "rule_turbo" ? turbo_label(cfg_, host_) : o.label;
-        if (s.phase == P::Lobby && o.editable) r.push_back(choice(("opt:" + o.id).c_str(), label.c_str(), upper(o.value), "", o.help.c_str()));
-        else r.push_back(info(("opt:" + o.id).c_str(), label.c_str(), upper(o.value), o.help.c_str()));
-    }
-    if (s.phase == P::Lobby) {
-        r.push_back(action("open_car_browser", "BROWSE CARS", "[ BY CLASS & MODS ]",
-                           "Visual Car Selector sorted by class (Compact, Midsize, Muscle, Special, Trailers & Modded)."));
-        r.push_back(action("open_rules_drawer", s.is_host ? "CUSTOMIZE RULES" : "VIEW HOST RULES",
-                           s.is_host ? "[ X / CONFIGURE ]" : "[ READ-ONLY ]",
-                           s.is_host ? "Tune mode rules, weapons/feats, and physics traits for this lobby."
-                                     : "Inspect the host's active mode rules, weapons, and physics settings."));
-    }
-    if (s.is_host && s.phase == P::Lobby) {
-        const bool alone = s.players.size() <= 1;
-        Row start = action("start", alone && s.can_start ? "START EVENT ALONE" : "START EVENT", s.can_start ? "[ START ]" : "WAITING",
-                           s.can_start ? "" : s.status.c_str());
-        start.enabled = s.can_start;
-        r.push_back(start);
-    }
-    if (!connected || s.is_host) {
-        r.push_back(action("advanced", "ADVANCED CONNECTION OPTIONS", online_advanced_ ? "[ HIDE ]" : "[ SHOW ]",
-                           "Show direct connection details and network options."));
-        if (online_advanced_ && !connected) {
-            Row addr = action("addr", "JOIN BY ADDRESS", text_id_ == "addr" ? text_ + "_" : "[ ENTER ADDRESS ]",
-                              "Example: 192.168.1.20:27015.");
-            addr.kind = RowKind::Text;
-            r.push_back(addr);
-            r.push_back(choice("snapshot_buffer", "REMOTE CAR SMOOTHING", std::to_string(cfg_.snapshot_buffer_ms) + " ms", "",
-                               "Longer buffering smooths uneven packet arrivals. Shorter buffering shows recent movement sooner."));
-        }
-        if (online_advanced_ && !s.invite.empty()) r.push_back(info("invite", "YOUR ADDRESS", s.invite));
-    }
-    Row nick = action("nickname", "SCREEN NAME", text_id_ == "nickname" ? text_ + "_" :
-                      (cfg_.nickname.empty() ? "RANDOM" : cfg_.nickname), "Leave blank for a random name.");
-    nick.kind = RowKind::Text;
-    r.push_back(nick);
-    if (!connected) return;
-    Row mods = info("modset", "GAME CONTENT", s.content_problem.empty() ? (s.players.size() <= 1 ? "WAITING FOR PLAYERS" : "MATCHED") : s.content_problem,
-                    "Players need matching game content and gameplay mods. Music stays local.");
-    mods.warn = !s.content_problem.empty();
-    r.push_back(mods);
-
-    r.push_back(header("VOICE"));
-    incoming_voice_rows(r, cfg_);
-    Row mic = toggle("mic", "MICROPHONE", s.microphone_enabled, "LIVE", "");
-    mic.enabled = connected && s.voice;
-    if (s.microphone_enabled && !s.microphone_capture) {
-        mic.value = s.deafened ? "DEAFENED" : "NO INPUT";
-        mic.help = s.deafened ? "Turn off Deafen to use your microphone."
-                             : "Check microphone permission and the selected input device.";
-    }
-    r.push_back(mic);
-    Row mute = toggle("mute", "MUTE OTHERS", s.muted, "LIVE", "");
-    mute.enabled = connected && s.voice;
-    r.push_back(mute);
-    Row deaf = toggle("deafen", "DEAFEN", s.deafened, "LIVE", "Mutes your microphone and incoming voice.");
-    deaf.enabled = connected && s.voice;
-    r.push_back(deaf);
-    if (s.is_host) {
-        r.push_back(header("MANAGE PLAYERS"));
-        for (const auto &player : s.players) if (player.slot) {
-            const auto id = "kick:" + std::to_string(player.slot) + ":" + std::to_string(player.identity);
-            r.push_back(action(id.c_str(), ("REMOVE " + upper(player.name)).c_str(),
-                               remove_player_ == id ? "[ CONFIRM REMOVE ]" : "[ REMOVE ]",
-                               "Disconnects this player."));
-        }
-    }
-    if (connected || s.can_cancel) r.push_back(leave);
-}
-
 void Menu::rows_error(std::vector<Row> &r) {
     if (browse_) {
         r.push_back(info("dir", "FOLDER", browse_dir_));
@@ -1891,6 +1703,7 @@ void Menu::move_selection(int dy) {
 
 void Menu::change(const Row &row, int dir, Effects &fx) {
     const std::string &id = row.id;
+    if (id == "lock_room" || id == "late_join" || id == "hide_code") { activate_online(row, fx); return; }
     if (id == "plume_look") {
         fx.toggle_plume_look = true;
         fx.sound = Sound::Move;
@@ -2161,6 +1974,7 @@ void Menu::activate(const Row &row, Effects &fx) {
         fx.sound = Sound::Select;
         return;
     }
+    if (activate_online(row, fx)) return;
     if (row.kind == RowKind::Toggle || row.kind == RowKind::Choice) { change(row, +1, fx); fx.sound = Sound::Select; return; }
     fx.sound = Sound::Select;
     if (id == "first_run_done") { select_home_nav(0); fx.save = true; return; }
@@ -2197,16 +2011,6 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     if (id == "open_mode_browser") { set_sub_screen(SubScreen::ModeBrowser); return; }
     if (id == "open_map_browser") { set_sub_screen(SubScreen::MapBrowser); return; }
-    if (id == "online_split_p2") {
-        if (net_) {
-            game_frontend::Command c;
-            c.kind = game_frontend::Command::Kind::ToggleSplitP2;
-            c.enabled = !net_->snapshot().local_split_p2;
-            net_->submit(std::move(c));
-        }
-        fx.sound = Sound::Select;
-        return;
-    }
     if (id == "open_car_browser") { car_browser_seat_ = 0; set_sub_screen(SubScreen::CarBrowser); return; }
     if (id == "open_rules_drawer") { set_sub_screen(SubScreen::RulesDrawer); return; }
     if (id == "rules_back") { set_sub_screen(SubScreen::None); fx.sound = Sound::Back; return; }
@@ -2314,17 +2118,6 @@ void Menu::activate(const Row &row, Effects &fx) {
         net_->submit({game_frontend::Command::Kind::SelectCustomMap, file});
         return;
     }
-    if (id == "start" && net_) {
-        const auto s = net_->snapshot();
-        if (!s.is_host || s.phase != game_frontend::Snapshot::Phase::Lobby || !s.can_start) {
-            fx.sound = Sound::Error;
-            return;
-        }
-        net_->submit({game_frontend::Command::Kind::Start});
-        fx.close = true;
-        return;
-    }
-    if (id == "advanced") { online_advanced_ = !online_advanced_; return; }
     if (id == "join_retry" && net_ && join_attempt_) { submit_join(*join_attempt_); return; }
     if (id == "join_back" || (id == "leave" && online_modal_title())) { cancel_join(); return; }
     if (id.compare(0, 4, "lan:") == 0 && net_) { submit_join({game_frontend::Command::Kind::JoinAddress, id.substr(4)}); return; }
@@ -2402,6 +2195,7 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
+    if (update_online(in, fx)) return fx;
     // text entry (online codes/addresses): typed characters, Backspace, Enter/Start confirms, Esc/Circle cancels
     if (!text_id_.empty()) {
         if (in.ch >= ' ' && in.ch <= '~' && text_.size() < 64) text_.push_back(in.ch);

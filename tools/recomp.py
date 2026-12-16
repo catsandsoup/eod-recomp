@@ -398,7 +398,8 @@ for _fa, _fs in ((0x00102808, 0x540), (0x001039B0, 0x500), (0x00105270, 0x1A0), 
 # Results fillers (master vtable+116, 0x1D9B60, 0x1D9C78, 0x1141F8) clear the whole grown struct.
 for _va in (0x1407CC, 0x14170C, 0x14632C, 0x146B44, 0x149A70, 0x149ADC, 0x14C83C, 0x1531AC, 0x157DFC,
             0x159C80, 0x15CDF4, 0x161670, 0x164C84, 0x166248, 0x1662BC, 0x16FB5C, 0x174864, 0x1D9B90,
-            0x1D9CD0, 0x11420C):
+            0x1D9CD0, 0x11420C,
+            0x159D04, 0x1616E4, 0x16723C):  # Wrangle / 0x3F6D88 master / Battle vtable+116
     WORD_PATCHES[_va] = (0x24060100, 0x24060000 | BATTLE["kResultsBytes"])
 # Physics contact pool (0x176CA8 -> 0x17D3A8 MassList/ext_imp_tab: 512 -> 4096) & Phob list (0x176B8C: 512 -> 2048).
 WORD_PATCHES[0x00176CA8] = (0x24040200, 0x24041000)
@@ -531,6 +532,15 @@ INJECT_BEFORE[0x0012ACF8] = (
 for _va, _w in ((0x0011FC44, 0x1840000D), (0x0011FD38, 0x1840000E), (0x0011FE48, 0x1840000E),
                 (0x001203D4, 0x1840000D), (0x001204C8, 0x1840000E)):
     INJECT_BEFORE[_va] = (_w, "if (R[2].sw[0] > 30) R[2].sd[0] = 30;", [])
+# EveTracker event records (+0x18A0 + event * 0xF8: 20 x 0xC finishers + 2 words) are filled by the Action/Career
+# record step 0x121590 (0x123560 for other modes) for f_00122BB0() drivers, and the points pass 0x121990 keeps 20-int stack arrays (its sp+0,
+# sp+0x50 and the caller's sp+0, sp+0x50, sp+0xA0). A grid past 20 overran them into its own locals and the next
+# event's record: 0x121990 then looped forever at every race finish. Record the first kEveRecordEntries slots.
+for _va, _w in ((0x001215D8, 0x8E431818), (0x00123598, 0x8EC31818)):  # 0x123560: the same record step (other modes)
+    INJECT_BEFORE[_va] = (_w, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kEveRecordEntries"], BATTLE["kEveRecordEntries"]), [])
+# Later events: 0x121990 appends drivers of this event missing from the first event's list (*t0 += 1 at 0x121CC8)
+# into the same 20-int arrays; past kEveRecordEntries the count outran them and the ranking pass spun forever.
+INJECT_BEFORE[0x00121CB4] = (0x5213002B, "if (R[16].ud[0] != R[19].ud[0] && (int32_t)MEM_LW(R[22].uw[0]) >= %d) R[16].ud[0] = R[19].ud[0];" % BATTLE["kEveRecordEntries"], [])
 # DAVMap chassis pick (0x12B9B8): draws a2 chassis without repeats from the sp+0 used flags of n = s4 candidates;
 # with more cars than candidates the probe loop (0x12BB40) spins forever. Clear the flags once all are used so
 # chassis repeat; no candidates at all ends the picks.
@@ -577,6 +587,12 @@ for _va in (0x1B5244, 0x1B7874, 0x1BAC64, 0x1BC2E8, 0x1BB720):
 for _va in (0x1B4698, 0x1B4744, 0x1B4AA8, 0x1BB974, 0x1BBED8):
     ABS_SITES[_va] = (None, BATTLE["kContestObjs"])
 WORD_PATCHES[0x001B4750] = (0x24060054, 0x24060000 | ((BATTLE["kMaxCars"] + 1) * 4))  # memset objs + count
+# Incident monitor per-car flags 0x3D7250 (0x3D7238 + 0x18) -> battle_layout kIncidentFlags; cleared with the block.
+for _va in (0x00256408, 0x00256468):  # addiu v0, s3, 0x7238 (then +0x18)
+    ABS_SITES[_va] = (0x26627238, BATTLE["kIncidentFlags"] - 0x18)
+ABS_SITES[0x00256620] = (0x246C7250, BATTLE["kIncidentFlags"])
+INJECT_BEFORE[0x002573CC] = (0x24847238, "for (uint32_t i = 0; i < %du; ++i) MEM_SB(%#xu + i, 0);"
+                             % (BATTLE["kMaxCars"], BATTLE["kIncidentFlags"]), [])
 _RR = BATTLE["kRaceRecords"]
 for _va in (0x1AF400, 0x1AF44C, 0x1AF460, 0x1AF490, 0x1AF538, 0x1AF5DC, 0x1AF5E4, 0x1AF660, 0x1AF690, 0x1AF6A0,
             0x1AF6B4, 0x1AF880, 0x1AF8C4, 0x1AF928, 0x1B00D4, 0x1B0194, 0x1B034C, 0x1B04BC, 0x1B052C, 0x1B0540,
@@ -717,6 +733,9 @@ FRAME_GROW[0x001BA2B0] = (0xC0, [(0x10, (BATTLE["kMaxCars"] - 4) * 4)])
 FRAME_GROW[0x00144418] = (0x70, [(0x50, ((BATTLE["kMaxCars"] - 20) * 4 + 15) & ~15)])
 FRAME_GROW[0x001440B8] = (0x100, [(0x50, ((BATTLE["kMaxCars"] - 20) * 4 + 15) & ~15)])
 IMM_REMAP_EXTRA = {0x0012B350: (0xAC8200D0, 0xD0 + _FW),
+                   # WrangleMaster chase targets +0x40 -> battle_layout kWrangleTargets (update, reset, HUD arrow)
+                   0x0015A08C: (0x26120040, BATTLE["kWrangleTargets"]), 0x0015A700: (0x26240040, BATTLE["kWrangleTargets"]),
+                   0x0015B1D4: (0x8C420040, BATTLE["kWrangleTargets"]),
                    0x0017DDB8: (0x8C6200C0, BATTLE["kMaxCars"] * 0xC),
                    0x0017DDE0: (0x8CC200C0, BATTLE["kMaxCars"] * 0xC),
                    0x0017DDEC: (0xACC200C0, BATTLE["kMaxCars"] * 0xC),
@@ -869,7 +888,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58, 0x7238, 0x7250) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

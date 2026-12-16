@@ -480,7 +480,10 @@ struct Session::Impl {
     uint32_t respawn_request = 0;
     uint32_t tick = 0;       // world steps since GO
     int my_slot = -1; int my_slot_p2 = -1; bool bound = false;
-    bool local_split_p2 = (std::getenv("EOD_NETPLAY_SPLIT_P2") != nullptr);
+    bool local_split_p2 = false;  // lobby P2 seat (Unified UI roster row)
+    // host admission gates and kick bans (UI flags only; refusals reuse K_REFUSE 3 = full, 2 = event running)
+    bool room_locked = false, late_join = true;
+    std::vector<std::pair<uint32_t, std::string>> banned;  // (IPv4, requested name) removed by the host
     std::map<int, netplay_car::Remote> remote;
     std::map<int, netplay_car::State> shown;
     uint32_t impact_received = 0, impact_applied = 0;
@@ -1617,6 +1620,8 @@ game_frontend::Snapshot Session::snapshot() const {
         const auto mode_group = match_rules::classify_mode(active_event, event_type_code, active_preset);
         const uint64_t t_now = now_us();
         s.local_split_p2 = d.local_split_p2;
+        s.room_locked = d.room_locked;
+        s.late_join = d.late_join;
         const uint8_t local_id = d.role == Impl::Role::Host ? 0 : d.my_id;
         if (d.role == Impl::Role::Host) {
             for (auto &p : d.make_lobby()) {
@@ -1632,15 +1637,20 @@ game_frontend::Snapshot Session::snapshot() const {
                 }
             }
             const bool joining = d.relay.has_joining_guest(t_now);
-            s.can_start = s.phase == S::Phase::Lobby && !joining && !d.human_battle_wait() && d.in_menu && session_catalog::ready() &&
-                          session_catalog::online_vehicle_is_drivable(d.my_vehicle) &&
-                          d.all_peers([&](const Peer &p) {
-                              const auto *mst = d.host_mods.peer_state(p.id);
-                              if (mst && mst->skipped) return true;
-                              return p.at_menu && p.ready && p.verified_map == d.maps.offer.hash &&
-                                     d.host_mods.peer_ready_for_start(p.id) &&
-                                     session_catalog::online_vehicle_is_drivable(p.vehicle);
-                          });
+            auto start_ok = [&](bool need_ready) {
+                return s.phase == S::Phase::Lobby && !joining && !d.human_battle_wait() && d.in_menu && session_catalog::ready() &&
+                       session_catalog::online_vehicle_is_drivable(d.my_vehicle) &&
+                       d.all_peers([&](const Peer &p) {
+                           const auto *mst = d.host_mods.peer_state(p.id);
+                           if (mst && mst->skipped) return true;
+                           return p.at_menu && (p.ready || !need_ready) && p.verified_map == d.maps.offer.hash &&
+                                  d.host_mods.peer_ready_for_start(p.id) &&
+                                  session_catalog::online_vehicle_is_drivable(p.vehicle);
+                       });
+            };
+            s.can_start = start_ok(true);
+            s.can_force_start = !s.can_start && start_ok(false);
+            s.can_rematch = s.phase == S::Phase::Lobby && d.event_id != 0;
             if (!s.can_start && s.phase == S::Phase::Lobby) {
                 const std::string mod_summary = d.host_mods.lobby_progress_summary();
                 if (joining || !d.all_peers([](const Peer &p) { return p.lobby_heartbeat_received; }))
@@ -2104,7 +2114,7 @@ void Session::submit(game_frontend::Command c) {
         }
         for (const auto &kv : d.peers) {
             const auto *mst = d.host_mods.peer_state(kv.first);
-            if (kv.second.alive && !(mst && mst->skipped) && !kv.second.ready) {
+            if (kv.second.alive && !(mst && mst->skipped) && !kv.second.ready && !c.enabled) {
                 d.last_error = kv.second.name + " is not ready."; return;
             }
         }
@@ -2209,6 +2219,7 @@ void Session::submit(game_frontend::Command c) {
         d.pending_join.reset(); d.guest_invite.reset(); d.profile_check.reset();
         if (d.role == Impl::Role::Guest && d.welcomed) { Writer w; d.send_to(d.host_addr, K_LEAVE, d.my_id, w); }
         if (d.role == Impl::Role::Host) { Writer w; for (auto &kv : d.peers) d.send_to(kv.second.addr, K_KICK, 0, w); }
+        d.room_locked = false; d.late_join = true; d.banned.clear();
         for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
         d.puppet_cars.clear(); d.remote.clear(); d.shown.clear();
         if (in_event_) { d.abort_requested = true; session_abort_event(); }
@@ -2227,6 +2238,7 @@ void Session::submit(game_frontend::Command c) {
         if (id == 0 || it == d.peers.end() || !it->second.alive || it->second.identity != identity) return;
         Writer notice; notice.str("Removed from the lobby by the host.",80);
         d.send_to(it->second.addr,K_KICK,0,notice);
+        d.banned.emplace_back(ntohl(it->second.addr.sin_addr.s_addr), it->second.requested_name);
         it->second.alive = false;
         d.host_mods.remove_peer(id);
         d.release_driver(it->second);
@@ -2361,6 +2373,8 @@ void Session::submit(game_frontend::Command c) {
         }
         break;
     }
+    case K::LockRoom: if (d.role == Impl::Role::Host) d.room_locked = c.enabled; break;
+    case K::LateJoin: if (d.role == Impl::Role::Host) d.late_join = c.enabled; break;
     case K::ToggleSplitP2: {
         d.local_split_p2 = c.enabled;
         std::fprintf(stderr, "[netplay] 2P split-screen online %s\n", d.local_split_p2 ? "ENABLED (Pad 1 + Pad 2)" : "DISABLED");
@@ -2638,7 +2652,10 @@ void Session::poll() {
                     uint8_t id = 1;
                     while (id < kMaxPlayers && ((d.peers.count(id) && d.peers[id].alive) ||
                            (round_active && slot_in(d.event_guest_mask, id)))) ++id;
-                    if (id >= kMaxPlayers || 1 + d.alive_count() >= (int)d.capacity()) { w.u8(3); d.send_to(from, K_REFUSE, 0, w); continue; }
+                    const bool banned = std::any_of(d.banned.begin(), d.banned.end(), [&](const auto &b) {
+                        return b.first == ntohl(from.sin_addr.s_addr) && b.second == nm; });
+                    if (round_active && !d.late_join) { w.u8(2); d.send_to(from, K_REFUSE, 0, w); continue; }
+                    if (d.room_locked || banned || id >= kMaxPlayers || 1 + d.alive_count() >= (int)d.capacity()) { w.u8(3); d.send_to(from, K_REFUSE, 0, w); continue; }
                     Peer p; p.identity = ++d.next_peer_identity; p.addr = from; p.id = id; p.requested_name = nm; p.name = d.available_name(nm,id);
                     p.join_attempt = attempt;
                     p.waiting_event = round_active ? d.event_id : 0;

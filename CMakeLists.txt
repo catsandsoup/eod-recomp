@@ -181,7 +181,7 @@ else()
       ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_tables.cpp ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_widgets.cpp)
   set_source_files_properties(${IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
   list(APPEND PLATFORM_SOURCES ${IMGUI_SOURCES} ${CMAKE_SOURCE_DIR}/runtime/ui/overlay_core.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_online.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp)
 endif()
@@ -476,7 +476,7 @@ if(BUILD_TESTING)
   find_package(Threads REQUIRED)
   target_link_libraries(arcade_mod_badges_test PRIVATE Threads::Threads)
   add_test(NAME ArcadeModBadges COMMAND arcade_mod_badges_test "${CMAKE_CURRENT_BINARY_DIR}/test-arcade-mod-badges")
-  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src)
@@ -510,7 +510,7 @@ if(BUILD_TESTING)
   add_test(NAME phase2_stability COMMAND phase2_stability_test)
   set_tests_properties(phase2_stability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4A: Native OS resolution detection/live switching, zero letterboxing/Hor+, uncapped FPS & live VSync
-  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4a_display_vsync_test PRIVATE runtime runtime/include src)
@@ -529,7 +529,7 @@ if(BUILD_TESTING)
   add_test(NAME phase4a_display_vsync COMMAND phase4a_display_vsync_test)
   set_tests_properties(phase4a_display_vsync PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4B: Logical Culling, 4K/Widescreen Crispness, Live Detail Tiers, Permanent Debris & Live FOV Slider
-  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4b_culling_lod_fov_test PRIVATE runtime runtime/include src)

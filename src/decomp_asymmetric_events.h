@@ -96,8 +96,8 @@ inline constexpr uint32_t kCaptureOffTabCount      = 0x8030u;
 inline constexpr uint32_t kCaptureOffStartPoint    = 0x8048u;     // 8-byte XZ start point
 inline constexpr uint32_t kCaptureOffState885C     = 0x885Cu;     // set to 0x10 at end of ctor
 
-// ---- WrangleMaster (0x001597E8, size 0x60, vtable 0x003F5E28) ----
-inline constexpr uint32_t kWrangleMasterSize       = 0x60u;
+// ---- WrangleMaster (0x001597E8, native size 0x60, grown: battle_layout kWrangleTargets, vtable 0x003F5E28) ----
+inline constexpr uint32_t kWrangleMasterSize       = battle_layout::kWrangleMasterSize;  // native 0x60
 inline constexpr uint32_t kWrangleVtableAddr       = 0x003F5E28u;
 inline constexpr uint32_t kWrangleMasterPtrAddr    = 0x003CD738u; // WrangleMaster*
 inline constexpr uint32_t kWrangleBoundCenterAddr  = 0x003CD730u; // 8-byte XZ center from "bound"

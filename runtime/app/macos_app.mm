@@ -1,4 +1,6 @@
 #import <Cocoa/Cocoa.h>
+#include <atomic>
+
 #include "../core/host_file.h"
 #include "macos_app.h"
 #include "../core/config.h"
@@ -376,4 +378,62 @@ bool mac_app_settings() {
     if (c.renderer!="software" && c.renderer!="vulkan") { error("Renderer must be software (or vulkan in a build with Vulkan support)."); return false; }
     if (!config_save(config_path,c)) { error("Could not save settings. Check the settings folder permissions."); return false; }
     g_config=c; return true;
+}
+
+bool mac_app_quit_keys_held() {
+    if (![[NSRunningApplication currentApplication] isActive]) return false;
+    const CGEventFlags flags = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+    return (flags & kCGEventFlagMaskCommand) && CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 0x0C /* kVK_ANSI_Q */);
+}
+
+// The close button's rectangle in global display coordinates (CoreGraphics: origin top-left of the main display),
+// written on the main thread and read by the stall watchdog thread.
+static std::atomic<int64_t> g_close_xy{0}, g_close_wh{0};
+static std::atomic<uint32_t> g_close_window{0};
+
+void mac_app_note_close_button() {
+    static int skip = 0;
+    if (skip++ % 30) return;  // the window rarely moves; twice a second is plenty
+    NSWindow *win = [NSApp mainWindow] ?: [NSApp keyWindow];
+    if (!win) for (NSWindow *w in [NSApp windows]) if ([w isVisible]) { win = w; break; }
+    NSButton *b = win ? [win standardWindowButton:NSWindowCloseButton] : nil;
+    if (!b || !win.screen) { g_close_window.store(0); return; }
+    NSRect r = [win convertRectToScreen:[b convertRect:b.bounds toView:nil]];
+    const CGFloat top = NSMaxY(NSScreen.screens.firstObject.frame);  // Cocoa y-up -> CoreGraphics y-down
+    const int32_t x = (int32_t)r.origin.x, y = (int32_t)(top - NSMaxY(r)), w = (int32_t)r.size.width, h = (int32_t)r.size.height;
+    g_close_xy.store(((int64_t)x << 32) | (uint32_t)y);
+    g_close_wh.store(((int64_t)w << 32) | (uint32_t)h);
+    g_close_window.store((uint32_t)win.windowNumber);
+}
+
+bool mac_app_close_button_held() {
+    const uint32_t win = g_close_window.load();
+    if (!win || !CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft)) return false;
+    CGEventRef e = CGEventCreate(nullptr);
+    if (!e) return false;
+    const CGPoint p = CGEventGetLocation(e);
+    CFRelease(e);
+    const int64_t xy = g_close_xy.load(), wh = g_close_wh.load();
+    const double x = (double)(int32_t)(xy >> 32), y = (double)(int32_t)(uint32_t)xy;
+    const double w = (double)(int32_t)(wh >> 32), h = (double)(int32_t)(uint32_t)wh;
+    if (p.x < x || p.x > x + w || p.y < y || p.y > y + h) return false;
+    // Only when no other app's window covers the button: the first normal-layer on-screen window under the
+    // cursor (front to back) must be the game window.
+    bool ours = false;
+    if (CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID)) {
+        for (CFIndex i = 0; i < CFArrayGetCount(list); ++i) {
+            CFDictionaryRef d = (CFDictionaryRef)CFArrayGetValueAtIndex(list, i);
+            int layer = 0, num = 0;
+            CFNumberGetValue((CFNumberRef)CFDictionaryGetValue(d, kCGWindowLayer), kCFNumberIntType, &layer);
+            if (layer != 0) continue;
+            CGRect b;
+            if (!CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)CFDictionaryGetValue(d, kCGWindowBounds), &b) ||
+                !CGRectContainsPoint(b, p)) continue;
+            CFNumberGetValue((CFNumberRef)CFDictionaryGetValue(d, kCGWindowNumber), kCFNumberIntType, &num);
+            ours = (uint32_t)num == win;
+            break;
+        }
+        CFRelease(list);
+    }
+    return ours;
 }

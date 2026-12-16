@@ -131,6 +131,14 @@ constexpr uint32_t kRacePairs = 0x000A7800;
 constexpr uint32_t kLeadLapFlags = 0x000A7C00;  // int[kMaxCars], ends before kAiDriverState
 // Awards eve_info event records hold 20 entries / finish slots (0x200B10, 0x200C68, 0x201BB8): capped there.
 constexpr uint32_t kAwardsEntries = 20;
+// WrangleMaster (0x1597E8, native 0x60 bytes): per-participant chase target int[4] at +0x40 (reset 0x15A678 fills
+// count entries, update 0x15A08C writes [count-1], HUD arrow 0x15B1D4 reads [participant]). Past 4 cars it overwrote
+// the AI flag, time limit (0.0 -> the event ended at the green light) and ringout, then the next heap block (MemFree
+// bad cookie). The array moves to the tail of the grown master (tools/recomp.py IMM_REMAP_EXTRA).
+constexpr uint32_t kWrangleTargets = 0x60;
+constexpr uint32_t kWrangleMasterSize = kWrangleTargets + kMaxCars * 4;
+// EveTracker event points records (+0x18A0 + event * 0xF8) hold 20 finishers: 0x121590 records that many (tools/recomp.py).
+constexpr uint32_t kEveRecordEntries = 20;
 // Race results struct filled by the master's vtable+116 (via 0x1D9B60 / 0x1D9C78): native 0x100 bytes,
 // header then 12-byte per-car records from +0x14 (20 cars). Grown to every car; callers' stack buffers
 // (0x102808, 0x1039B0, 0x105270, 0x105510, 0x1141F8, 0x204620, RunRaceContest) grow by kResultsGrow.
@@ -192,6 +200,10 @@ constexpr uint32_t kCtrlListSize = kMaxCars * 4 + 4;
 constexpr uint32_t kPaceCarList = 0x000C6400;
 constexpr uint32_t kWreckerList = kPaceCarList + ((kCtrlListSize + 15) & ~15u);
 constexpr uint32_t kTrailerDriverList = kWreckerList + ((kCtrlListSize + 15) & ~15u);
+// Incident monitor (0x2563C0, cleared by 0x257310): one "already reported" byte per car at 0x3D7250 (native 20, inside
+// the 0x30-byte block at 0x3D7238, its count +0x2C). Past 20 cars the flags ran over the block's count, the director
+// state at 0x3D7270 / 0x3D7288 / 0x3D72A8 and the announcer object pointer 0x3D72C0 (MemFree bad cookie at the race end).
+constexpr uint32_t kIncidentFlags = 0x000C6C00;  // uint8_t[kMaxCars]
 // PhysMessage (heap block, pointer 0x447440, alloc 0x176CF4): a 0x3974-byte frame header then the per-object
 // messages (0x177418 / 0x1795F4 / 0x20EFA4 address them at +0x3974). The header holds one 0xA8 record per driver
 // at +0x3B0 (20, up to the fields at +0x10D0): 0x1B69D8 copies every driver's +0x40..+0xE0 there, 0x1535D8
@@ -229,7 +241,8 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kSpuCmdBatchB + kSpuCmdCap * 8 <= kEveChassisHandles &&
               kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
-              kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= 0x000FE000 &&
+              kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
+              kIncidentFlags + kMaxCars <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000);
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
