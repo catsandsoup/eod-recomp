@@ -1,7 +1,6 @@
 // native_renderer.cpp - GS-thread side of the native renderer (native_renderer.h): which GS draws
 // belong to native objects, the objects' GS state, and the plume renderer that draws them.
 #include "../core/r7_audit.h"
-#include "../core/frame_pacing.h"
 #include "../../src/detail_fov_policy.h"
 #include "../../src/core/engine.h"
 #include "../../src/core/track_world.h"
@@ -233,6 +232,9 @@ struct Texture {
     std::unique_ptr<plume::RenderBuffer> staging;  // until the upload is recorded
     std::unique_ptr<plume::RenderDescriptorSet> sets[16];  // per sampler (8..15: the Modern look, stage R6)
     uint32_t w = 0, h = 0, levels = 1;
+    // Levels the guest texture itself has (its TEX1 MXL + 1): the GS sampler (MXL) reads only these.
+    // Game textures carry a full box-filtered chain past them for the hardware trilinear sampler.
+    uint32_t guest_levels = 1;
     uint64_t offset[14] = {};  // a full 8192-pixel mip chain
     uint64_t bytes = 0;       // staging size (texture_bytes accounting)
     uint64_t key = 0, last_use = 0;
@@ -435,10 +437,6 @@ struct Renderer {
         double upload_ms = 0.0;
     } cooked_track;
     uint64_t frustum_tested_total = 0, frustum_culled_total = 0;
-    frame_pacing::PoseInterpolator pose_interp;
-    std::unordered_map<uint64_t, uint32_t> entity_occ;
-    uint64_t entity_occ_frame = ~0ull;
-    std::chrono::steady_clock::time_point last_present_tp{};
     std::unordered_map<uint64_t, std::shared_ptr<Texture>> textures;  // by content
     std::unordered_map<uint64_t, Texture *> replacements;  // by package entry, material and alpha domain
     std::unordered_map<uint64_t, AddrEntry> by_addr;
@@ -1207,12 +1205,29 @@ plume::RenderDescriptorSet *texture_set(Texture *t, uint32_t sampler) {
     return make(sampler);
 }
 
+// One texel of the next mip level: the rounded mean of the 2x2 (or 2x1 / 1x2 at a 1-wide edge)
+// texels under it in the level above (RGBA8 rows of `row` bytes).
+uint32_t box_texel(const uint8_t *above, uint32_t row, uint32_t aw, uint32_t ah, uint32_t u, uint32_t v) {
+    const uint32_t x0 = std::min(2 * u, aw - 1), x1 = std::min(2 * u + 1, aw - 1);
+    const uint32_t y0 = std::min(2 * v, ah - 1), y1 = std::min(2 * v + 1, ah - 1);
+    const auto at = [&](uint32_t x, uint32_t y) { return reinterpret_cast<const uint32_t *>(above + (size_t)y * row)[x]; };
+    const uint32_t c[4] = {at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)};
+    uint32_t out = 0;
+    for (int b = 0; b < 32; b += 8) {
+        uint32_t sum = 2;
+        for (uint32_t k : c) sum += (k >> b) & 0xFF;
+        out |= (sum >> 2) << b;
+    }
+    return out;
+}
+
 uint8_t *prepare_upload(Texture &t, uint32_t w, uint32_t h, uint32_t mip_count) {
     const uint32_t max_side = g_r.dev->physicalDeviceProperties.limits.maxImageDimension2D;
     if (w > max_side || h > max_side || mip_count > std::size(t.offset)) return nullptr;
     t.w = w;
     t.h = h;
     t.levels = mip_count;
+    t.guest_levels = mip_count;
     t.bytes = 0;
     for (uint32_t l = 0; l < t.levels; l++) {
         const uint32_t lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
@@ -1547,7 +1562,10 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
                          replacement->asset_id.c_str(), replacement->w, replacement->h);
         t.staging.reset();
         t.tex.reset();
-        dst = prepare_upload(t, e.tw, e.th, levels + 1);
+        uint32_t chain = 1;
+        while (chain < std::size(t.offset) && (std::max(e.tw, e.th) >> chain)) chain++;
+        dst = prepare_upload(t, e.tw, e.th, std::max(levels + 1, chain));
+        t.guest_levels = std::min(levels + 1, t.levels);
         if (!dst) {
             if (address) address->tex = nullptr;
             return nullptr;
@@ -1565,8 +1583,11 @@ Texture *texture(const gs::Env &e, FrameStats &fs, uint32_t levels, bool exact_r
             for (uint32_t v = 0; v < lh; v++) {
                 auto *line = reinterpret_cast<uint32_t *>(level + (size_t)v * row);
                 for (uint32_t u = 0; u < lw; u++) {
-                    const uint32_t c = (l == 0 && have_indices) ? palette[base_indices[size_t(v) * lw + u]]
-                                                                : texel(u, v, l);
+                    uint32_t c;
+                    if (l == 0 && have_indices) c = palette[base_indices[size_t(v) * lw + u]];
+                    else if (l < t.guest_levels) c = texel(u, v, l);
+                    else c = box_texel(dst + t.offset[l - 1], ((std::max(1u, t.w >> (l - 1)) * 4 + 255) & ~255u),
+                                       std::max(1u, t.w >> (l - 1)), std::max(1u, t.h >> (l - 1)), u, v);
                     line[u] = c;
                     const uint32_t a8 = c >> 24;
                     if (a8 < alpha_lo) alpha_lo = a8;
@@ -3510,7 +3531,7 @@ void flush() {
                 pc.cw[c] = (float)(it.a[3][c] * ws);
             }
             if (sc == 1 && it.p.kind == KIND_WORLD && !(it.p.itop & 0x200) &&
-                it.tex && !it.tex->replacement_id && it.tex->levels > 1 && (pc.mode[0] & M_ATE) &&
+                it.tex && !it.tex->replacement_id && it.tex->guest_levels > 1 && (pc.mode[0] & M_ATE) &&
                 !(pc.mode[0] & M_SPEC) && gw > 0 && gw < 4096 && gh > 0 && gh < 4096) {
                 pc.mode[3] = 0x20000000u | (uint32_t)gw | (uint32_t)gh << 12;
             }
@@ -3529,7 +3550,9 @@ void flush() {
             const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
             const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
             const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
-            const bool car_mip0 = eod_detail::use_car_mip0_sampler(
+            // Detail High/Maximum: car bodies take the trilinear + anisotropic sampler over the full
+            // chain (full resolution wherever the screen resolves it, no minification shimmer).
+            const bool car_mip0 = !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
                 false, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
             const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
                 false, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
@@ -3828,7 +3851,7 @@ void flush() {
         // Classic GS texel and alpha-test parity for the original world textures at 1×.
         // The primary and AFAIL passes both interpolate STQ over the same snapped XY.
         if (!modern && sc == 1 && it.p.kind == KIND_WORLD && !(it.p.itop & 0x200) &&
-            it.tex && !it.tex->replacement_id && it.tex->levels > 1 && (pc.mode[0] & M_ATE) &&
+            it.tex && !it.tex->replacement_id && it.tex->guest_levels > 1 && (pc.mode[0] & M_ATE) &&
             !(pc.mode[0] & M_SPEC) && gw > 0 && gw < 4096 && gh > 0 && gh < 4096) {
             pc.mode[3] = 0x20000000u | (uint32_t)gw | (uint32_t)gh << 12;
         }
@@ -3853,7 +3876,7 @@ void flush() {
         const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
         const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
         const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
-        const bool car_mip0 = eod_detail::use_car_mip0_sampler(
+        const bool car_mip0 = !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
             modern, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
         const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
             modern, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
@@ -4618,35 +4641,9 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     it.p = g_cur;
     it.mesh = mesh;
     if (strip) it.world_strip = *strip;
-    if (frame_pacing::global_pacer().interpolation_enabled() &&
-        (kind == KIND_QUEUE || kind == KIND_WORLD || kind == KIND_WATER ||
-         kind == KIND_PARTICLE || kind == KIND_SPRITE)) {
-        if (g_r.entity_occ_frame != g_cur.frame) {
-            g_r.entity_occ.clear();
-            g_r.entity_occ_frame = g_cur.frame;
-        }
-        g_r.pose_interp.submit_camera(g_cur.rotation, g_cur.position, g_cur.frame);
-        const float alpha = static_cast<float>(frame_pacing::global_pacer().alpha());
-        float saved_rot[9], saved_pos[3], saved_model[12];
-        std::memcpy(saved_rot, it.p.rotation, sizeof saved_rot);
-        std::memcpy(saved_pos, it.p.position, sizeof saved_pos);
-        g_r.pose_interp.evaluate_camera(alpha, it.p.rotation, it.p.position);
-        const bool interp_ent = (kind == KIND_QUEUE && (!mesh || !mesh->cpu->skinned));
-        if (interp_ent) {
-            std::memcpy(saved_model, it.p.model, sizeof saved_model);
-            const uint64_t base_key = (uint64_t(g_cur.batch) << 32) | uint32_t(g_cur.texture_key);
-            const uint32_t occ = g_r.entity_occ[base_key]++;
-            const uint64_t entity_id = base_key ^ (uint64_t(occ) * 0x9E3779B97F4A7C15ull);
-            g_r.pose_interp.submit_entity_matrix3x4(entity_id, g_cur.model, g_cur.frame);
-            g_r.pose_interp.evaluate_entity_matrix3x4(entity_id, alpha, it.p.model);
-        }
-        screen_matrix(it.p, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
-        std::memcpy(it.p.rotation, saved_rot, sizeof saved_rot);
-        std::memcpy(it.p.position, saved_pos, sizeof saved_pos);
-        if (interp_ent) std::memcpy(it.p.model, saved_model, sizeof saved_model);
-    } else {
-        screen_matrix(it.p, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
-    }
+    // Every game frame is drawn once at its own sim tick (presents above 60 Hz re-show the image),
+    // so the camera and every object use the tick pose: no blending between ticks.
+    screen_matrix(it.p, it.a, kind == KIND_QUEUE && mesh && mesh->cpu->skinned);
     it.ox = float(surface.origin_x) / 16.0f;
     it.oy = float(surface.origin_y) / 16.0f;
     it.zscale = (float)(1.0 / depth_range(surface.depth_format));
@@ -4696,14 +4693,14 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         uint32_t lw = 0, lh = 0;
         while ((1u << lw) < it.tex->w) lw++;
         while ((1u << lh) < it.tex->h) lh++;
-        m |= lw << M_TW_SHIFT | lh << M_TH_SHIFT | std::min(it.tex->levels - 1, 7u) << M_MXL_SHIFT | (rs.mmag ? M_MMAG : 0) |
+        m |= lw << M_TW_SHIFT | lh << M_TH_SHIFT | std::min(it.tex->guest_levels - 1, 7u) << M_MXL_SHIFT | (rs.mmag ? M_MMAG : 0) |
              (uint32_t)rs.mmin << M_MMIN_SHIFT | (uint32_t)rs.wms << M_WMS_SHIFT | (uint32_t)rs.wmt << M_WMT_SHIFT;
         it.sampler = 0;  // the shader addresses and filters the texels itself (GS bilinear, 4-bit weights)
         // Replacement UVs remain normalized. Use the existing hardware sampler path to
         // preserve detail in the larger image and choose from its entire mip chain.
         if (replacement) it.sampler = (rs.mmag ? 1u : 0u) | (rs.wms != 0 ? 2u : 0u) | (rs.wmt != 0 ? 4u : 0u);
         else if (ab & 4) it.sampler = (e.bilinear_mag ? 1u : 0u) | (e.wms != 0 ? 2u : 0u) | (e.wmt != 0 ? 4u : 0u);
-        if (it.tex->levels > 1) fs.mipmapped++;
+        if (it.tex->guest_levels > 1) fs.mipmapped++;
     }
     if (rs.ate) m |= M_ATE | (uint32_t)(rs.atst & 7) << M_ATST_SHIFT | M_AFAIL_DISCARD;
     if (rs.bc == 2) m |= M_CFIX;
@@ -4711,7 +4708,7 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     pc.mode[1] = rs.aref & 0xFF;
     pc.mode[2] = (rs.fix & 0xFF) | ((uint32_t)rs.k & 0xFFF) << Z_K_SHIFT |
                  ((replacement || (ab & 4)) ? 0x80000000u : 0u);
-    if (it.tex && !replacement && it.tex->levels > 1 && mesh && mesh->cpu->k_mixed && !mesh->cpu->k_runs.empty() &&
+    if (it.tex && !replacement && it.tex->guest_levels > 1 && mesh && mesh->cpu->k_mixed && !mesh->cpu->k_runs.empty() &&
         (kind == KIND_QUEUE || kind == KIND_WORLD)) {
         int32_t k = rs.k;
         for (const Mesh::KRun &kr : mesh->cpu->k_runs) {
@@ -6064,12 +6061,7 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     }
 
     // Build world-space -> Vulkan clip-space rows once per pass (model = identity in cmd.packet).
-    Packet cam_pkt = cmd.packet;
-    if (frame_pacing::global_pacer().interpolation_enabled()) {
-        g_r.pose_interp.submit_camera(cam_pkt.rotation, cam_pkt.position, cam_pkt.frame);
-        const float alpha = static_cast<float>(frame_pacing::global_pacer().alpha());
-        g_r.pose_interp.evaluate_camera(alpha, cam_pkt.rotation, cam_pkt.position);
-    }
+    const Packet &cam_pkt = cmd.packet;
     double a[4][4];
     screen_matrix(cam_pkt, a);
     const double gw = s.gs_width, gh = s.gs_height;
@@ -6836,21 +6828,6 @@ void gs_vblank(uint64_t frame) {
         fire += df; smoke += ds; exhaust += dx; ember += de;
     }
 #endif
-    if (frame_pacing::global_pacer().interpolation_enabled()) {
-        EOD_TRACE_ZONE("plume_present_interpolated");
-        auto &pacer = frame_pacing::global_pacer();
-        const auto now = std::chrono::steady_clock::now();
-        double dt = pacer.present_dt() > 0.0 ? pacer.present_dt() : frame_pacing::FramePacer::kSimDt;
-        if (g_r.last_present_tp.time_since_epoch().count()) {
-            dt = std::chrono::duration<double>(now - g_r.last_present_tp).count();
-        }
-        g_r.last_present_tp = now;
-        pacer.advance(dt);
-        while (pacer.consume_sim_step()) {}
-        pacer.note_present();
-        g_r.pose_interp.begin_sim_tick(frame);
-        r7_audit::add(r7_audit::Counter::InterpPresents);
-    }
 #endif
     end_vblank(frame);
     report(frame);

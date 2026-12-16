@@ -84,8 +84,10 @@ constexpr uint32_t kParticipantTable = 0x0009F000;
 constexpr uint32_t kParticipantWords = 130;
 // g_DriverTable (native 0x00485230, 20 Driver*; count 0x0048522C): tools/recomp.py DRIVER_SITES.
 constexpr uint32_t kDriverTable = 0x0009F400;
+// 128 modes: 130 words, the race state loops (0x1B88E0, 0x1B9650, 0x1BAD10, 0x1BB538) step five / ten at a time.
+constexpr uint32_t kDriverWords = 130;
 // AI chase target per driver (native 0x003CD968, int[20]; 0x16C0B0 writes, 0x16CB10 walks the chain).
-constexpr uint32_t kAiChaseTable = 0x0009F600;
+constexpr uint32_t kAiChaseTable = 0x0009F610;
 // MotiveTG (pool "MotiveTG::pool" 0x3CD950, native element 0xC4) keeps {int best; float score[20]} at +0x18,
 // reached through the chase subobject's pointer at +0xAC (= sub +0x6C, +0x40). The ctor 0x1699B0 rolls one score
 // per car and 0x16BCD0 / 0x16CB10 add to / read score[car]; past 20 cars they ran over the subobject at +0x6C,
@@ -124,6 +126,9 @@ constexpr uint32_t kCarObjList = 0x000A7000;
 // Race record standings order int[20] (native 0x004848E0) and per-car float[20][2] (native 0x00483E90).
 constexpr uint32_t kRaceStandings = 0x000A7400;
 constexpr uint32_t kRacePairs = 0x000A7800;
+// 128 hud: world tick 0x1B5840 per-driver "on the lead lap" flag int[20] (native 0x00484F58; written 0x1B5B80 and src/decomp_physics_collision.cpp
+// for every driver each tick, read 0x1B5A4C). Driver 87 wrote over the race master pointer 0x4850B4.
+constexpr uint32_t kLeadLapFlags = 0x000A7C00;  // int[kMaxCars], ends before kAiDriverState
 // Awards eve_info event records hold 20 entries / finish slots (0x200B10, 0x200C68, 0x201BB8): capped there.
 constexpr uint32_t kAwardsEntries = 20;
 // Race results struct filled by the master's vtable+116 (via 0x1D9B60 / 0x1D9C78): native 0x100 bytes,
@@ -196,6 +201,14 @@ constexpr uint32_t kTrailerDriverList = kWreckerList + ((kCtrlListSize + 15) & ~
 constexpr uint32_t kPhysMsgNative = 0x3974;
 constexpr uint32_t kPhysMsgDrivers = (kPhysMsgNative + 15) & ~15u;
 constexpr uint32_t kPhysMsgHeader = kPhysMsgDrivers + kMaxCars * 0xA8;
+// 128 modes: P2PMaster (Point-To-Point Race, ctor 0x1523B0, native 0x6F18): 49 checkpoints of 0x220 at +0x28,
+// one 0x30 car record per driver at +0x6AE8 (20), the standings order int[20] at +0x6EA8 and the tail
+// +0x6EF8..+0x6F18 (car count, cars with flag +4, state, lap/flag handles, times). The ranks and the tail move
+// past kMaxCars records (tools/recomp.py); the global copy at 0x446F18 is a different object.
+constexpr uint32_t kP2PRecords = 0x6AE8;
+constexpr uint32_t kP2PRanks = kP2PRecords + kMaxCars * 0x30;
+constexpr uint32_t kP2PTail = kP2PRanks + kMaxCars * 4;
+constexpr uint32_t kP2PSize = kP2PTail + 0x20;
 // CarChunkSys car_tex slot count (0x306470 frees ten at a time, so a multiple of 10 >= kMaxCars).
 constexpr uint32_t kCarChunkSlots = (kMaxCars + 9) / 10 * 10;
 // Per-car record slots of KillDerbyMaster and DemoDerbyMaster. Their slot initialisers (0x140718 unrolled x5,
@@ -228,7 +241,7 @@ constexpr uint32_t kCarMgrTableA = kCarMgrCounters + 8;          // native 0x177
 constexpr uint32_t kCarMgrTableB = kCarMgrTableA + kMaxCars * 4; // native 0x17C8
 constexpr uint32_t kCarMgrSize = kCarMgrTableB + kMaxCars * 4;   // native 0x1818
 static_assert(kSetupGlobal + kSetupEnd + kSetupGrowth <= kParticipantTable);
-static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kMaxCars * 4 <= kAiChaseTable &&
+static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriverTable + kDriverWords * 4 <= kAiChaseTable &&
               kAiChaseTable + kMaxCars * 4 <= kDavmapGlobal && kMotiveTGSize < 0x8000 &&
               kDavmapGlobal + kDavmapSize <= kAiSkillTable && kAiSkillTable + (kMaxCars + 1) * 0xC <= kAiCarInfoTable &&
               kAiCarInfoTable + kAiCarInfoSlots * 4 <= kContestOrder && kContestOrder + kContestSlots * 4 <= kContestRankA &&
@@ -236,7 +249,8 @@ static_assert(kParticipantTable + kParticipantWords * 4 <= kDriverTable && kDriv
               kContestObjs + (kMaxCars + 1) * 4 <= kRaceRecords &&
               kRaceRecords + kRaceRecordCount + 4 <= kCarObjList &&
               kCarObjList + kMaxCars * 4 <= kRaceStandings &&
-              kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kAiDriverState &&
+              kRaceStandings + kMaxCars * 4 <= kRacePairs && kRacePairs + kMaxCars * 8 <= kLeadLapFlags &&
+              kLeadLapFlags + kMaxCars * 4 <= kAiDriverState &&
               kAiDriverState + kMaxCars * 4 <= kDriverObjs && kDriverObjs + kMaxCars * 4 <= kWheelTable &&
               kWheelTable + kWheelEntries * 4 <= kWeaponObjs && kWeaponObjs + kWeaponObjSlots * 4 <= kStreamReqs && kStreamReqStride < 0x8000 &&
               kGuestEnd <= 0x000FE000 &&

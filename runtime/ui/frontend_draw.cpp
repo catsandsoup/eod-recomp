@@ -15,6 +15,7 @@
 #include "../../third_party/imgui/imgui.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "results_screen.h"
 
 namespace frontend_draw {
 namespace {
@@ -1743,6 +1744,109 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     }
 }
 
+void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, const unified_results::View &v, std::vector<Hit> &hits) {
+    using unified_results::Status;
+    hits.clear();
+    const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
+    D d{dl, c.font ? c.font : ImGui::GetFont(), ui_scale, std::clamp(m.cfg().text_size, 100, 200) / 100.0f};
+    apply_theme(m.cfg().high_contrast);
+    g_pad = m.cfg().menu_pad;
+    const float s = d.s, W = c.w, H = c.h;
+    const float bw = std::min(W, H * 16.0f / 9.0f), bx = (W - bw) * 0.5f, k = bw / 1280.0f;
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 150));
+    const auto &r = v.results;
+    const int n = (int)r.entries.size();
+    const unified_results::Entry *me = nullptr;
+    for (const auto &e : r.entries) if (e.local) { me = &e; break; }
+
+    // Title block: what was played and where the local player placed.
+    float y = 26 * s;
+    const float x0 = bx + 48 * k, x1 = bx + bw - 48 * k;
+    text(d, 30 * s, x0, y, kOrange, r.aborted ? "EVENT ABANDONED" : "EVENT RESULTS");
+    std::string sub = upper(r.event);
+    if (!r.track.empty()) sub += "  |  " + upper(r.track);
+    sub += "  |  " + std::to_string(n) + (n == 1 ? " CAR" : " CARS");
+    if (r.kind == unified_results::Kind::Race && r.laps_total > 0)
+        sub += "  |  " + std::to_string(r.laps_total) + (r.laps_total == 1 ? " LAP" : " LAPS");
+    text(d, fit(d, 19 * s, x1 - x0, sub.c_str()), x0, y + tp(d, 30 * s) + 6 * s, kGrey, sub.c_str());
+    if (me) {
+        const std::string head = "YOU FINISHED " + upper(unified_results::ordinal(me->place)) + " OF " + std::to_string(n);
+        const float hp = fit(d, 30 * s, (x1 - x0) * 0.5f, head.c_str());
+        text(d, hp, x1 - text_size(d, hp, head.c_str()).x, y, kWhite, head.c_str());
+    }
+    y += tp(d, 30 * s) + tp(d, 19 * s) + 22 * s;
+
+    // Standings table: every car, scrollable.
+    const float fy = foot_top(d, H) - 14 * s;
+    const ImVec2 pa(x0, y), pb(x1, fy);
+    panel(d, pa, pb);
+    const float tx0 = pa.x + 18 * s, tx1 = pb.x - 30 * s, tw = tx1 - tx0;
+    const bool race = r.kind == unified_results::Kind::Race;
+    // Columns: POS | DRIVER | CAR | STATUS | TIME | BEST LAP | LAPS (race) or POS | DRIVER | CAR | STATUS (arena).
+    const float cpos = tx0, cdrv = tx0 + tw * 0.08f, ccar = tx0 + tw * (race ? 0.36f : 0.46f),
+                cst = tx0 + tw * (race ? 0.56f : 0.76f), ctime = tx0 + tw * 0.71f, cbest = tx0 + tw * 0.83f, claps = tx1;
+    const float hy = pa.y + 12 * s, hpx = 16 * s;
+    text(d, hpx, cpos, hy, kGrey, "POS");
+    text(d, hpx, cdrv, hy, kGrey, "DRIVER");
+    text(d, hpx, ccar, hy, kGrey, "CAR");
+    text(d, hpx, cst, hy, kGrey, "STATUS");
+    if (race) {
+        text(d, hpx, ctime, hy, kGrey, "TIME");
+        text(d, hpx, cbest, hy, kGrey, "BEST LAP");
+        text(d, hpx, claps - text_size(d, hpx, "LAPS").x, hy, kGrey, "LAPS");
+    }
+    const float ry0 = hy + tp(d, hpx) + 10 * s;
+    dl->AddLine(ImVec2(tx0, ry0 - 5 * s), ImVec2(tx1, ry0 - 5 * s), IM_COL32(234, 179, 8, 90), 1.5f * s);
+    const float rh = std::max(30 * s, tp(d, 19 * s) + 12 * s), ry1 = pb.y - 10 * s;
+    const int vis = std::max(1, (int)((ry1 - ry0) / rh));
+    unified_results::set_scroll(v.scroll, vis);
+    const int first = std::clamp(v.scroll, 0, std::max(0, n - vis));
+    auto clock = [](float t) {
+        char b[32];
+        if (t < 0) return std::string("-");
+        const int ms = (int)std::lround(t * 1000.0f);
+        std::snprintf(b, sizeof b, "%d:%02d.%02d", ms / 60000, (ms / 1000) % 60, (ms % 1000) / 10);
+        return std::string(b);
+    };
+    dl->PushClipRect(ImVec2(pa.x, ry0 - 2 * s), ImVec2(pb.x, ry1), true);
+    for (int i = first; i < n && i < first + vis; ++i) {
+        const auto &e = r.entries[i];
+        const float ry = ry0 + (i - first) * rh;
+        const bool on = i == v.focus;
+        if (e.local) dl->AddRectFilled(ImVec2(tx0 - 8 * s, ry + 1 * s), ImVec2(tx1 + 8 * s, ry + rh - 1 * s), kOrangeDim, 4 * s);
+        else if (i % 2) dl->AddRectFilled(ImVec2(tx0 - 8 * s, ry + 1 * s), ImVec2(tx1 + 8 * s, ry + rh - 1 * s), IM_COL32(255, 255, 255, 10), 4 * s);
+        if (on) dl->AddRect(ImVec2(tx0 - 8 * s, ry + 1 * s), ImVec2(tx1 + 8 * s, ry + rh - 1 * s), kOrange, 4 * s, 0, 2.0f * s);
+        const ImU32 col = e.local ? kOrange : e.human ? kWhite : (e.status == Status::Finished ? kWhite : kGrey);
+        const float px = 19 * s, ty = ry + (rh - tp(d, px)) * 0.5f;
+        const std::string pos = unified_results::ordinal(e.place);
+        text(d, px, cpos, ty, col, pos.c_str());
+        std::string who = e.driver.empty() ? "CAR " + std::to_string(e.slot + 1) : e.driver;
+        if (e.local) who += "  (YOU)";
+        text_fit_clipped(d, px, cdrv, ty, ccar - cdrv - 12 * s, col, upper(who).c_str());
+        text_fit_clipped(d, px, ccar, ty, cst - ccar - 12 * s, col, upper(e.car).c_str());
+        const char *st = e.status == Status::Finished ? (race ? "FINISHED" : "COMPLETED")
+                       : e.status == Status::Wrecked  ? (race ? "WRECKED" : "KNOCKED OUT")
+                       : e.status == Status::Quit     ? "ABANDONED"
+                                                      : (race ? "DID NOT FINISH" : "STILL RUNNING");
+        const ImU32 stc = e.status == Status::Finished ? kGreen : e.status == Status::Wrecked ? kRed : kGrey;
+        text_fit_clipped(d, px, cst, ty, (race ? ctime : tx1) - cst - 12 * s, stc, st);
+        if (race) {
+            text(d, px, ctime, ty, col, clock(e.status == Status::Finished ? e.time_s : -1).c_str());
+            text(d, px, cbest, ty, col, clock(e.best_lap_s).c_str());
+            const std::string laps = e.laps >= 0 ? std::to_string(e.laps) : "-";
+            text(d, px, claps - text_size(d, px, laps.c_str()).x, ty, col, laps.c_str());
+        }
+        hits.push_back({tx0 - 8 * s, ry, tx1 + 8 * s, ry + rh, HitRow, i});
+    }
+    dl->PopClipRect();
+    if (n > vis) {  // scroll bar
+        const float sx = pb.x - 14 * s, h = ry1 - ry0, th = std::max(24 * s, h * vis / n), ty = ry0 + (h - th) * first / std::max(1, n - vis);
+        dl->AddRectFilled(ImVec2(sx, ry0), ImVec2(sx + 5 * s, ry1), IM_COL32(255, 255, 255, 24), 3 * s);
+        dl->AddRectFilled(ImVec2(sx, ty), ImVec2(sx + 5 * s, ty + th), kOrange, 3 * s);
+    }
+    draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "SCROLL"}, {G::Accept, "CONTINUE"}, {G::Reset, "RESTART EVENT"}});
+}
+
 }  // namespace
 
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
@@ -1753,6 +1857,11 @@ void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit>
         hits.clear();
         draw_lost_seat(d, c, m, c.w, c.h);
     }
+}
+
+void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits) {
+    unified_results::View v;
+    if (unified_results::view(v)) draw_results(dl, m, c, v, hits);
 }
 
 void draw_fps(ImDrawList *dl, const Ctx &c, const char *t) {

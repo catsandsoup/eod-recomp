@@ -141,8 +141,11 @@ void note_use(Pool &u, uint32_t demand, bool stole) {
 
 // A new phob made as the scene makes them (0x1783E0: factory, vtable+8 Init(phob, record),
 // 0x178378 into phob_list), mid-race. The factory / Init append at the guest count, so the count
-// is parked on slot 0 and restored. Returns 0 when phob_list is full.
-uint32_t create_phob(Pool &p, bool wheel, uint32_t ra) {
+// is parked on slot 0 and restored. Returns 0 when phob_list is full. 0x1783E0 also gives each
+// phob its replay record offset (0x17AEC0: +4) before Init; a made phob shares the one of the
+// phob whose window slot it takes (`replay_of`), else +4 keeps the 0xE3 heap fill and the replay
+// recorder (vtable+0x24, 0x1E1F18 for panels) writes its pose far outside the replay buffer.
+uint32_t create_phob(Pool &p, bool wheel, uint32_t ra, uint32_t replay_of) {
     if ((uint32_t)lw(kPhobList) >= kPhobListSize) return 0;
     if (wheel && g_wheel_record.size() < 8) return 0;
     const EEState saved = g_ee;
@@ -152,6 +155,7 @@ uint32_t create_phob(Pool &p, bool wheel, uint32_t ra) {
     call(wheel ? f_00179158 : f_001E1E88, ra);
     const uint32_t phob = reg(2);
     if (phob) {
+        sw(phob + 4, lwu(replay_of + 4));
         const uint32_t size = wheel ? (uint32_t)g_wheel_record.size() : kPanelRecordSize;
         const uint32_t rec = (reg(29) - size - 0x10) & ~0xFu;
         if (wheel) {
@@ -187,7 +191,7 @@ bool make_room(Pool &p, uint32_t slot, bool wheel, uint32_t ra) {
             r = live;
             return true;
         }
-    const uint32_t fresh = create_phob(p, wheel, ra);
+    const uint32_t fresh = create_phob(p, wheel, ra, live);
     if (!fresh) return false;
     sw(p.array + 4 * slot, fresh);
     p.reserve.push_back(live);

@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "core/config.h"
+#include "platform/pad_script.h"
 #include "core/cpu.h"
 #include "core/eod_tracy.h"
 #include "core/log.h"
@@ -32,13 +33,12 @@ void f_003670C8(void) {
     EOD_ZONE_SCOPED_N("movie.play");
     const uint64_t prof_t0 = eod_profile::enabled() ? eod_profile::now_ns() : 0;
     const char *env_skip = getenv("EOD_SKIP_MOVIES");
-    const char *pad_script = getenv("EOD_PAD_SCRIPT");
     bool skip = false;
     if (env_skip && env_skip[0] != '\0') {
         skip = atoi(env_skip) != 0;
     } else if (editor_test_startup::state().enabled()) {
         skip = true;
-    } else if (!(pad_script && pad_script[0])) {
+    } else if (!pad_script_frame_exact()) {
         skip = g_config.fast_boot && g_config.skip_intros;
     }
     char name[256];

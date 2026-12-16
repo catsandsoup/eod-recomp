@@ -9,7 +9,6 @@
 #include "netplay_puppet.h"
 #include "chicken_weapon.h"
 #include "battle_layout.h"
-#include "visual_car_list.h" // TEMPDBG
 #include "battle_navigation.h"
 #include "core/config.h"
 #include "core/cpu.h"
@@ -569,7 +568,7 @@ void race_census() {
             std::memcpy(&pos[i][k], &a, 4); std::memcpy(&v[k], &b, 4);
         }
         if (!std::isfinite(pos[i][0]) || !std::isfinite(pos[i][1]) || !std::isfinite(pos[i][2])) { ++nan; continue; }
-        if (std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) > 2.0f) ++moving;
+        if (std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) > 2.0f) ++moving; else if (std::getenv("EOD_TMP_STILL")) std::fprintf(stderr, "TEMPSTILL %u %u wreck=%u\n", tick, i, ee_r32(car + 0x1BE8u)); /* TEMPDBG */
         if (ee_r32(car + 0x1BE8u)) ++wrecked;
     }
     uint32_t overlaps = 0; float min_gap = 1e9f;
@@ -580,12 +579,23 @@ void race_census() {
         min_gap = std::min(min_gap, d);
         if (d < 1.5f) ++overlaps;
     }
+    // The first human's car (CarInfo 0x495D80, 0x12C per slot, name +0xF8): Gauntlet / Detention give it the
+    // hearse / bus.
+    char human_car[0x34] = "-";
+    for (uint32_t i = 0; i < bodies; ++i) {
+        const uint32_t car = ee_r32(battle_layout::kParticipantTable + i * 4u), info = ee_r32(0x00495D80u);
+        if (!valid(car, 0x1C34) || !netplay_car::is_human(car) || !valid(info + i * 0x12Cu, 0x12C)) continue;
+        for (uint32_t k = 0; k + 1 < sizeof human_car; ++k) {
+            human_car[k] = static_cast<char>(ee_r8(info + i * 0x12Cu + 0xF8u + k));
+            human_car[k + 1] = 0;
+            if (!human_car[k] || human_car[k] == ' ') { human_car[k] = 0; break; }
+        }
+        break;
+    }
     std::fprintf(stderr, "[grid] %s tick=%u event=%08x drivers=%u bodies=%u live=%u nan=%u moving=%u wrecked=%u "
-                 "min_gap=%.2f %s=%u\n", start_line ? "start" : "live", tick, ee_r32(0x003CF19Cu), drivers, bodies,
-                 live, nan, moving, wrecked, min_gap, start_line ? "spawn_overlaps" : "overlaps", overlaps);
-    { /* TEMPDBG */ for (uint32_t st = 0; st < 8; ++st) { const uint32_t base = 0x3CC470 + st * 0x19C; int bad = 0; float mx = 0;
-        for (uint32_t i = 0; i < 98; ++i) { uint32_t w = ee_r32(base + 4 + i * 4); float f; std::memcpy(&f, &w, 4); if (!(f >= 0.f && f < 1.f)) { ++bad; mx = f; } }
-        if (bad) std::fprintf(stderr, "TEMPDBG rng stream %u bad=%u sample=%g idx=%u/%u\n", st, bad, mx, ee_r32(base + 404), ee_r32(base + 408)); } }
+                 "min_gap=%.2f %s=%u human_car=%s\n", start_line ? "start" : "live", tick, ee_r32(0x003CF19Cu), drivers,
+                 bodies, live, nan, moving, wrecked, min_gap, start_line ? "spawn_overlaps" : "overlaps", overlaps,
+                 human_car);
     if (start_line) s_logged_start = tick;
     s_next_periodic = tick + 300u;
 }
@@ -618,13 +628,4 @@ extern "C" void f_001A2D20(){
         uint32_t car=ee_r32(battle_layout::kParticipantTable+i*4);
         if(car==updated_car){drive(i,car,master,count);return;}
     }
-}
-extern "C" void f_00305DC8_orig(void);
-extern "C" void f_00305DC8(void) { /* TEMPDBG */
-    static int n = 0;
-    const uint32_t a1 = g_ee.r[5].uw[0];
-    if ((a1 >= 0x2000000u || a1 < 0x100000u) && n++ < 20)
-        std::fprintf(stderr, "TEMPDBG fx a0=%08x a1=%08x a2=%08x a3=%08x ra=%08x sp=%08x [sp+..]=%08x %08x %08x %08x\n", g_ee.r[4].uw[0], a1, g_ee.r[6].uw[0], g_ee.r[7].uw[0], g_ee.r[31].uw[0], g_ee.r[29].uw[0],
-            ee_r32(g_ee.r[29].uw[0]), ee_r32(g_ee.r[29].uw[0]+16), ee_r32(g_ee.r[29].uw[0]+32), ee_r32(g_ee.r[29].uw[0]+48));
-    f_00305DC8_orig();
 }

@@ -6,6 +6,8 @@
 // Human identity comes from the native record type, never from slot ordering
 // or viewport count. Only slots inside the enlarged BattleMaster are exposed.
 bool battle_bots_is_ai_slot(uint32_t slot);
+// True when `vehicle` is the special chassis events of `event_type` give their humans (hearse, bus).
+bool battle_bots_human_special(uint32_t event_type, uint32_t vehicle);
 
 extern "C" void f_0012C158(void);
 extern "C" void f_0020FD48(void);

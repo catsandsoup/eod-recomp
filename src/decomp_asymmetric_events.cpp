@@ -22,7 +22,10 @@
 #include "ee.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <vector>
+#include <array>
 
 extern "C" {
 // ---- Recompiled originals (config/hle.txt `wrap` entries) ----
@@ -45,6 +48,7 @@ void f_0014B1F0_orig(void);
 void f_001645B0_orig(void);
 void f_001597E8_orig(void);
 void f_00159B60_orig(void);
+void f_0015A4E8_orig(void);
 void f_00164E60_orig(void);
 void f_00166F48_orig(void);
 void f_001675C0_orig(void);
@@ -1751,6 +1755,116 @@ void decomp_00159B60(void) {
     }
 }
 
+constexpr int32_t kWrangleNativeGroup = 20;
+constexpr float kWrangleLat = 4.0f;   // side by side (car ~2.2 m wide)
+constexpr float kWrangleRow = 6.2f;   // nose to tail (car ~4.6 m long)
+constexpr int32_t kWrangleReach = 24; // lattice half extent in rows / columns
+constexpr float kWrangleMidGap = 4.0f; // each group stays this far on its own side of the starts' midpoint
+constexpr float kWrangleMaxStep = 3.0f; // slot ground within this of the group start's ground (no ledges / walls)
+
+// Terrain cell list 0x3D2098 {count; cells*}: 0x20-byte cells of three edges {int16 nx, nz; float d}; a point is
+// inside a cell when every -(nx*k*x + nz*k*z + d) <= 0 (the scan of 0x226F40, k = 0x38000100).
+bool terrain_contains(float x, float z) {
+    const uint32_t list = lwu(0x003D2098u);
+    if (!list) return true;
+    const int32_t n = lw(list);
+    const uint32_t cells = lwu(list + 4u);
+    const float k = bf(0x38000100u);
+    for (int32_t c = 0; c < n; ++c) {
+        const uint32_t e = cells + static_cast<uint32_t>(c) * 0x20u;
+        bool inside = true;
+        for (uint32_t edge = 0; edge < 3 && inside; ++edge) {
+            const uint32_t w = e + edge * 8u;
+            const float nx = static_cast<float>(static_cast<int16_t>(ee_r16(w))) * k;
+            const float nz = static_cast<float>(static_cast<int16_t>(ee_r16(w + 2u))) * k;
+            inside = -(nx * x + nz * z + bf(lwu(w + 4u))) <= 0.0f;
+        }
+        if (inside) return true;
+    }
+    return false;
+}
+
+// One group's start slots: lattice points around its start, nearest first, whose car footprint lies on terrain
+// cells at the start's ground height, on the group's side of the starts' midpoint. Built once per group. (The
+// "bound" spline is far smaller than the retail lines, so it is no spawn limit.)
+const std::vector<std::array<float, 2>> &wrangle_slots(uint32_t master, uint32_t role) {
+    struct Cache { uint32_t key[5]{}; std::vector<std::array<float, 2>> slots; };
+    static Cache cache[2];
+    Cache &c = cache[role ? 1 : 0];
+    const uint32_t start = master + (role ? kWrangleOffGizmoStart : kWrangleOffWranglerStart);
+    const uint32_t key[5] = {master, lwu(start), lwu(start + 4u), lwu(master + kWrangleOffDirXZ), lwu(0x003D2098u)};
+    if (std::equal(key, key + 5, c.key) && !c.slots.empty()) return c.slots;
+    std::copy(key, key + 5, c.key);
+    c.slots.clear();
+    const float bx = bf(lwu(start)), bz = bf(lwu(start + 4u));
+    float fx = bf(lwu(master + kWrangleOffDirXZ)), fz = bf(lwu(master + kWrangleOffDirXZ + 4u));
+    if (!role) fx = -fx, fz = -fz;  // away from the other group
+    // Midpoint of the two starts, measured along this group's away direction from its own start.
+    const float mx = 0.5f * (bf(lwu(master + kWrangleOffGizmoStart)) + bf(lwu(master + kWrangleOffWranglerStart)));
+    const float mz = 0.5f * (bf(lwu(master + kWrangleOffGizmoStart + 4u)) + bf(lwu(master + kWrangleOffWranglerStart + 4u)));
+    const float mid = (mx - bx) * fx + (mz - bz) * fz;  // negative: the other group lies behind
+    const float y0 = bf(sample_ground_y(fb(bx), fb(bz), 0x0015A64Cu));
+    struct Cand { float d; float x, z; };
+    std::vector<Cand> cands;
+    for (int32_t row = -kWrangleReach; row <= kWrangleReach; ++row) {
+        const float along = kWrangleRow * static_cast<float>(row);
+        if (along < mid + kWrangleMidGap) continue;
+        for (int32_t col = -kWrangleReach; col <= kWrangleReach; ++col) {
+            const float lat = kWrangleLat * static_cast<float>(col);
+            const float x = bx - fz * lat + fx * along, z = bz + fx * lat + fz * along;
+            bool ok = true;
+            for (int corner = 0; corner < 5 && ok; ++corner) {
+                const float a = corner == 0 ? 0.0f : (corner & 1 ? 2.8f : -2.8f);
+                const float l = corner == 0 ? 0.0f : (corner & 2 ? 1.3f : -1.3f);
+                ok = terrain_contains(x - fz * l + fx * a, z + fx * l + fz * a);
+            }
+            if (ok) ok = std::fabs(bf(sample_ground_y(fb(x), fb(z), 0x0015A64Cu)) - y0) < kWrangleMaxStep;
+            if (ok) cands.push_back({along * along * 1.5f + lat * lat, x, z});  // prefer wide ranks over deep ones
+        }
+    }
+    std::stable_sort(cands.begin(), cands.end(), [](const Cand &a, const Cand &b) { return a.d < b.d; });
+    for (const Cand &cd : cands) c.slots.push_back({cd.x, cd.z});
+    return c.slots;
+}
+
+// 0x0015A4E8 WrangleMaster::spawnPose(master, out_pose, slot). Native: each group (quarries / wranglers by the
+// tab role) stands in one line abreast, 8 m apart, centred on its start point, perpendicular to the start->start
+// direction. Retail groups (<= 20 cars) span +-80 m; 95 quarries spanned +-380 m, outside the arena and the
+// terrain cells, so every wheel query of those cars fell into the full-cell scan of 0x226F40 (with a debug print
+// each): 0.4 game fps at 128 cars. Larger groups take the nearest lattice slots on level terrain.
+bool wrangle_spawn_pose() {
+    const uint32_t master = reg(4), out_pose = reg(5);
+    const int32_t slot = reg_s32(6);
+    const int32_t count = lw(master + kWrangleOffCount);
+    const uint32_t tab = lwu(master + kWrangleOffTabPtr);
+    if (slot < 0 || slot >= count || !tab) return false;
+    // tab +4 is a quarry flag (native tests != 0; the multi-target roles store other non-zero values).
+    const auto quarry = [&](int32_t i) { return lwu(tab + static_cast<uint32_t>(i) * 12u + 4u) != 0u ? 1u : 0u; };
+    const uint32_t role = quarry(slot);
+    int32_t k = 0, n = 0;
+    for (int32_t i = 0; i < count; ++i) {
+        if (quarry(i) != role) continue;
+        if (i < slot) ++k;
+        ++n;
+    }
+    if (n <= kWrangleNativeGroup) return false;
+    Frame frame(0x60);
+    const uint32_t sp = reg(29);
+    const auto &slots = wrangle_slots(master, role);
+    if (slots.empty()) return false;
+    // Too small an arena: the overflow doubles up behind the last slots (the grid expansion moves stacked cars).
+    const auto &p = slots[static_cast<size_t>(k) % slots.size()];
+    sw(sp + 0x10u, fb(p[0]));
+    sw(sp + 0x14u, fb(p[1]));
+    setu(4, out_pose);
+    setu(5, sp + 0x10u);
+    setu(6, master + kWrangleOffDirXZ);
+    call(f_001D8F58, 0x0015A654u);
+    sw(out_pose + 0x44u, 2u);
+    set(2, 1);
+    return true;
+}
+
 }  // namespace
 
 extern "C" {
@@ -1917,6 +2031,9 @@ void f_001645B0(void) { diff_run(0x001645B0u, decomp_001645B0, f_001645B0_orig);
 void f_001597E8(void) {
     diff_run(0x001597E8u, decomp_001597E8, f_001597E8_orig);
     if (const int s = match_rules::active().time_limit_s; s > 0) sw(reg(2) + kWrangleOffTimeLimit, fb(static_cast<float>(s)));
+}
+void f_0015A4E8(void) {
+    if (!wrangle_spawn_pose()) f_0015A4E8_orig();  // retail group sizes keep the native line
 }
 void f_00159B60(void) {
     if (match_rules::active().targets == 0) {

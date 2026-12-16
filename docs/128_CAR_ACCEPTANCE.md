@@ -67,3 +67,16 @@ Owner rule (2026-12-15): every map × every mode × every career event runs 1–
 - Packets: snapshots/grid/results/lobby/battle seat split across packets for all 128 slots (`src/netplay_wire.h:21-24`); slot ids 0–127; every client sees `bodies` = host.
 - Join/leave mid-race: AI takes over or car removed, no crash; disconnect → client returns to hub.
 - Mod packs: custom map grid with < 128 spawns still spawns 128 without overlap.
+
+## Owner playtest findings 2026-12-16 (must pass)
+- Restart from Unified UI froze the race (no motion, no Battle Royale circle) in every non-retail mode and in every retail mode with a custom car count; afterwards the game fell into the native Eve event selector ("Standings/Event/Exit, Event 1 of 5"). Unified UI launches must never reach a legacy menu: restart, finish, quit and next race go to the Unified UI or restart the match directly.
+- Detention: player 1 must be in the bus. Gauntlet: player 1 must be in the hearse. Applies offline and online at every car count.
+- Visual: no green/magenta placeholder car textures, no wrongly black cars, minimap shows every car, no `vu1: dma shortage` overlay drops.
+- HUD for every mode: variable laps, racer/player counts and positions (1–128) render correctly; results screen lists all cars (custom results screen where retail cannot hold 128).
+- Matrix: retail through 128 car counts spawn, play, finish and restart cleanly in every mode.
+- Test method (owner 2026-12-16): menu/transition/results checks drive the game only through keyboard, mouse or controller input in the real Unified UI; EOD_DIRECT_START and other shortcuts are allowed only for non-UI soak/perf runs.
+- Event availability (owner 2026-12-16): events offered per track in the Unified UI (Quick Race, local MP, online MP, custom games/dares) must match retail per-track availability exactly; modded maps and mod game types override. Matrix cells outside retail availability are out of scope until a mod enables them.
+- Last Man Race / Knock-Out (owner 2026-12-16): eliminations scale per lap, k = ceil((remaining-1)/laps_remaining), so one survivor remains at the chosen lap count (1–50); retail counts keep retail behaviour.
+- Retail per-track availability decoded in docs/RETAIL_EVENTS.md (source: `<track>_eves.val` in DATA/RES/COMMON.RES; delete that doc once encoded in code). Default rule chosen: a track allows an event type if retail offers it on that track in any Quick Race, split-screen (`mode=multi`) or Career Eve; the rule applies to every session type (solo, split-screen, online, custom/dares). Battle/Capture the Flag therefore stay on every track except Welch (Home: no Capture the Flag); Welch keeps only its 7 retail races. Party presets run only on tracks whose retail list contains the preset's base event. Relabel `save_ring` "Survival" (session_start.cpp:291, cooker/cook.cpp:870 currently say "Suicide Race").
+- Dare Mode (owner 2026-12-16) = the retail Challenge Eves (`mode = challenge` in <track>_eves.val); the Unified UI Dares list shows exactly those per track, with any car count up to 128.
+- Defaults (owner 2026-12-16): custom games (offline, split-screen, online, dares) default to the retail car count and settings of that track+event (cars, laps, time, kills); never default fill-to-128; 128 only by explicit player choice.

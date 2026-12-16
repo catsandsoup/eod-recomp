@@ -27,8 +27,10 @@
 #include "../render/native_renderer.h"
 #include "frontend.h"
 #include "frontend_draw.h"
+#include "results_screen.h"
 #include "../mods/mod_library.h"
 #include "menu_input.h"
+#include "../platform/pad_script.h"
 #include "ui_art.h"
 #include "ui_preview.h"
 #include "../../src/netplay_modes_sync.h"
@@ -604,6 +606,13 @@ void overlay_sync_music_packs() {
 // --------------------------------------------------------------------------- API
 void overlay_enable() {
     g_available = true;
+    pad_script_condition = [](const char *cond) {
+        const bool gameplay = g_ram && ee_r32(0x00437BB8) != 0;
+        if (!std::strcmp(cond, "hub")) return g_open && g_menu && g_menu->home_hub_open() && !gameplay;
+        if (!std::strcmp(cond, "race")) return gameplay && !g_open && !unified_results::active();
+        if (!std::strcmp(cond, "results")) return unified_results::active();
+        return false;
+    };
     catalog_cache::global().refresh(overlay_platform_mods_root());
     session_set_hub_arrival_handler([] {
         if (!g_available || !g_config.unified_frontend) return;
@@ -612,7 +621,7 @@ void overlay_enable() {
         const char *direct = std::getenv("EOD_DIRECT_START");
         if (direct && direct[0]) return;
         const char *pad_script = std::getenv("EOD_PAD_SCRIPT");
-        if (pad_script && pad_script[0]) return;
+        if (pad_script && pad_script[0] && !pad_script_drives_hub()) return;
         const char *net_auto = std::getenv("EOD_NETPLAY_AUTO");
         if (net_auto && net_auto[0]) return;
         ensure_context();
@@ -637,7 +646,7 @@ void overlay_show_renderer_look(RendererLook look) {
     g_renderer_notice.store((until << kRendererLookBits) | uint64_t(look), std::memory_order_relaxed);
 }
 bool overlay_menu_open() { return g_open; }
-bool overlay_captures_input() { return g_open || g_release_wait || eod::editor::captures_input(); }
+bool overlay_captures_input() { return g_open || g_release_wait || unified_results::active() || eod::editor::captures_input(); }
 // Never hold the game when an online session is active (Hosting, Connecting, Lobby, or Racing): holding the EE
 // thread freezes the local simulation, which desyncs multiplayer. Which tab is on screen never matters, so
 // switching tabs never resumes a held game or its music; the network pump keeps running while the game is
@@ -647,6 +656,7 @@ bool overlay_paused() {
     if (eod::editor::captures_input()) return true;
     // a split-screen player lost their controller: hold the local match until they are back (or dismissed)
     if (g_open && g_menu && g_menu->lost_seat() >= 0) return true;
+    if (unified_results::active()) return true;  // the results view holds the game (main menu behind it)
     return g_open && g_config.pause_in_menu && !(g_menu && g_menu->error_active());
 }
 void overlay_toggle() { open_menu(!g_open); }
@@ -876,7 +886,7 @@ void overlay_frame() {
             if (g_pads[p].update(s).toggle) toggled = true;
         }
         if (toggled || g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
-        if (!g_open && !eod::editor::is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
+        if (!g_open && !unified_results::active() && !eod::editor::is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
     }
     ensure_context();
     refresh_host();
@@ -897,11 +907,45 @@ void overlay_frame() {
     }
     // split-screen: a seated controller unplugged mid-match opens the notice; reconnect/takeover closes it
     apply(g_menu->watch_match(in, local_gameplay()));
-    if (toggled && !g_menu->error_active() && !g_menu->online_modal_title()) {
+    const bool results_open = unified_results::active() && !g_open;
+    if (results_open) {  // the results view owns the input until Continue / Restart
+        unified_results::update(in);
+        if (!unified_results::active()) {
+            g_release_wait = true;
+            play(frontend::Sound::Select);
+            // A finished match's results (shown at the main menu, src/session_start.cpp f_002A1298): Continue
+            // opens the hub, Restart reruns the same match.
+            const unified_results::Choice choice = unified_results::take_choice();
+            const bool gameplay = g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
+            if (!gameplay && choice == unified_results::Choice::Restart) {
+                netplay::session().submit({game_frontend::Command::Kind::InstantRematch});
+            } else if (!gameplay && choice == unified_results::Choice::Continue && g_config.unified_frontend) {
+                g_menu->set_quick_rail(false);
+                g_menu->set_tab(frontend::Tab::Play);
+                open_menu(true);
+            }
+        }
+    } else if (toggled && !g_menu->error_active() && !g_menu->online_modal_title()) {
         open_menu(!g_open);
         play(g_open ? frontend::Sound::Select : frontend::Sound::Back);
     } else if (g_open && g_import_state != 1) {
         apply(g_menu->update(in));
+    }
+    if (menu_trace && g_open) {  // developer trace: the focused card / row / browser item, per change
+        static std::string last_focus;
+        std::string focus;
+        const auto sub = g_menu->sub_screen();
+        if (g_menu->home_hub_open()) focus = "hub card " + std::to_string(g_menu->home_selected());
+        else if (g_menu->tab() == frontend::Tab::Play && (sub == frontend::Menu::SubScreen::ModeBrowser || sub == frontend::Menu::SubScreen::MapBrowser)) {
+            const auto items = g_menu->browser_items();
+            const int b = g_menu->browser_selected();
+            focus = "browser " + std::to_string(b) + "/" + std::to_string(items.size()) + " " + (b >= 0 && b < (int)items.size() ? items[b].id : "?");
+        } else {
+            const auto &rows = g_menu->rows_for(g_menu->tab());
+            const int r = g_menu->selected();
+            focus = "row " + std::to_string(r) + "/" + std::to_string(rows.size()) + " " + (r >= 0 && r < (int)rows.size() ? rows[r].id + " = " + rows[r].value : "?");
+        }
+        if (focus != last_focus) { last_focus = focus; fprintf(stderr, "[menu] focus %s\n", focus.c_str()); }
     }
     if (menu_trace) {  // developer trace: menu tab and whether the game is held, per change
         static int last = -1;
@@ -928,7 +972,7 @@ void overlay_frame() {
     const std::string engine_status = eod::engine::status_line();
     const eod::engine::Status engine_state = eod::engine::status();
     const std::vector<std::string> speakers = netplay::session().speakers();
-    if (!g_open && !eod::editor::is_open() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    if (!g_open && !results_open && !eod::editor::is_open() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
         if (g_published_any) {
             g_published_any = false;
@@ -982,6 +1026,8 @@ void overlay_frame() {
         eod::editor::draw_overlay((float)w, (float)h);
     } else if (g_open) {
         frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
+    } else if (results_open) {
+        frontend_draw::draw_results(dl, *g_menu, c, g_hits);
     } else {
         g_hits.clear();
     }

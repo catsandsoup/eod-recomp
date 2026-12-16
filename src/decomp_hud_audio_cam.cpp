@@ -229,6 +229,25 @@ inline void hud_draw_rect(float x, float y, float w, float h, uint32_t rgba, uin
     call(f_0011C278, ra);
 }
 
+// 128 hud: a panel whose "%d/%d" rows (kinds 4 and 5: position, cars left, laps) hold a 3-digit value
+// (grids past 99 cars) needs room for two more digits than retail's "20/20": widen it by the width of "000",
+// the same way the native 56-unit wide mode (panel+4) widens rows, bars and header together. Retail
+// grids never reach 100, so their layout (and EOD_DIFF parity) is unchanged.
+float hud_wide_pair_extra(uint32_t panel, uint32_t ra) {
+    const int32_t n = lw(panel + 648);
+    bool wide = false;
+    for (int32_t i = 0; i < n && i < 10 && !wide; ++i) {
+        const uint32_t row = panel + 8u + static_cast<uint32_t>(i) * 0x40u;
+        const int32_t kind = lw(row + 56);
+        wide = (kind == 4 || kind == 5) && (lw(row + 44) >= 100 || lw(row + 48) >= 100);
+    }
+    if (!wide) return 0.0f;
+    setf(12, bf(0x3F800000u));
+    setu(4, kStrTripleZero);
+    call(f_0011E8C0, ra);
+    return freg(0);
+}
+
 // ============================================================================
 // 1. 0x00119888: HudDrawLeftRaceRows(int32_t viewport_idx)
 // ============================================================================
@@ -262,7 +281,8 @@ void decomp_00119888(void) {
     }
     const float left_edge = freg(0);
 
-    const float extra_w = (lw(kLeftHudPanel + 4) != 0) ? bf(0x42600000u) : 0.0f;  // 56.0f
+    const float extra_w = fadd_ps2((lw(kLeftHudPanel + 4) != 0) ? bf(0x42600000u) : 0.0f,  // 56.0f
+                                   hud_wide_pair_extra(kLeftHudPanel, 0x00119970));
     const int32_t row_count_start = lw(kLeftHudPanel + 648);
     float max_slide = 0.0f;
     float cur_y = base_y;
@@ -568,7 +588,8 @@ void decomp_00119F40(void) {
     }
     float cur_y = freg(0);
 
-    const float extra_w = (lw(kRightHudPanel + 4) != 0) ? bf(0x42600000u) : 0.0f;  // 56.0f
+    const float extra_w = fadd_ps2((lw(kRightHudPanel + 4) != 0) ? bf(0x42600000u) : 0.0f,  // 56.0f
+                                   hud_wide_pair_extra(kRightHudPanel, 0x0011A000));
     const int32_t row_count_start = lw(kRightHudPanel + 648);
     float max_slide = 0.0f;
 

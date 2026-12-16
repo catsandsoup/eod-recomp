@@ -648,7 +648,8 @@ void Menu::launch_offline_match(bool split, Effects &fx) {
     cmd.transition.mutator_json = offline_preset_ > 0 ? mutator_draft_.custom_json : "";
     cmd.transition.humans = split ? std::clamp((int)seat_devices_.size(), 2, 4) : 1;
     const int cap = static_cast<int>(battle_layout::kMaxCars);
-    cmd.transition.ai_bots = offline_ai_bots_ < 0 ? std::max(0, cap - cmd.transition.humans) : offline_ai_bots_;
+    // GAME DEFAULT (-1): no override, the event's own retail roster for this human count.
+    cmd.transition.ai_bots = offline_ai_bots_ < 0 ? -1 : std::min(offline_ai_bots_, std::max(0, cap - cmd.transition.humans));
     cmd.transition.laps = offline_laps_;
     cmd.transition.rules = offline_rules_;
     for (int i = 0; i < 4; ++i) {
@@ -1399,8 +1400,10 @@ void Menu::rows_play(std::vector<Row> &r) {
         r.push_back(choice("play_targets", "TARGETS / ROLES", match_rules::targets_label(offline_rules_.targets), "NEXT MATCH",
                            "Gauntlet, Detention, Wrangling and Soccer: hearses, buses, quarries, or balls (GAME DEFAULT, ALL VS 1, or 2-127)."));
     }
-    const std::string ai_str = offline_ai_bots_ < 0 ? "FILL (AUTO)"
+    const int ai_fill = static_cast<int>(battle_layout::kMaxCars) - (split ? std::clamp(split_players_, 2, 4) : 1);
+    const std::string ai_str = offline_ai_bots_ < 0 ? "GAME DEFAULT"
                              : offline_ai_bots_ == 0 ? "OFF (0 BOTS)"
+                             : offline_ai_bots_ >= ai_fill ? "FILL (" + std::to_string(ai_fill) + " BOTS)"
                              : std::to_string(offline_ai_bots_) + " BOTS";
     const std::string ai_help = "Number of AI opponents to spawn (up to " + std::to_string(battle_layout::kMaxCars) + " cars in any event).";
     r.push_back(choice("play_ai", "AI BOTS", ai_str, "NEXT MATCH", ai_help.c_str()));
@@ -1493,7 +1496,8 @@ void Menu::rows_rules_drawer(std::vector<Row> &r) {
                               "Scales collision damage received."));
     } else {
         const int shown_ai = online_connected ? snap.lobby_ai_count : offline_ai_bots_;
-        const std::string ai_str = shown_ai < 0 || shown_ai >= static_cast<int>(battle_layout::kMaxCars) ? "FILL (AUTO)"
+        const std::string ai_str = shown_ai < 0 || shown_ai > static_cast<int>(battle_layout::kMaxCars) ? "GAME DEFAULT"
+                                 : shown_ai == static_cast<int>(battle_layout::kMaxCars) ? "FILL TO MAX"
                                  : shown_ai == 0 ? "OFF (0 BOTS)"
                                  : std::to_string(shown_ai) + " BOTS";
         const std::string ai_help = "Control AI opponent fill count up to " + std::to_string(battle_layout::kMaxCars) + " total cars.";
@@ -2037,9 +2041,13 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_ai") {
-        // -1 = fill, else 0..kMaxCars - humans (every event type, solo and split screen).
+        // -1 = GAME DEFAULT (the retail roster of the track + event), else 0..kMaxCars - humans, the top being
+        // fill to kMaxCars; wraps like LAPS (every event type, solo and split screen).
         const int humans = session_kind_ == game_frontend::SessionKind::SplitScreen ? std::clamp(split_players_, 2, 4) : 1;
-        offline_ai_bots_ = std::clamp(offline_ai_bots_ + dir, -1, static_cast<int>(battle_layout::kMaxCars) - humans);
+        const int fill = static_cast<int>(battle_layout::kMaxCars) - humans;
+        offline_ai_bots_ = std::min(offline_ai_bots_, fill) + (dir >= 0 ? 1 : -1);
+        if (offline_ai_bots_ > fill) offline_ai_bots_ = -1;
+        else if (offline_ai_bots_ < -1) offline_ai_bots_ = fill;
         fx.sound = Sound::Move;
         return;
     } else if (id == "rules_subtab") {

@@ -97,6 +97,7 @@ static void bad_access(const char *what, uint32_t a) {
         logged = true;
         WARN("unmapped %s at %08x (last function %08x, ra %08x) [further unmapped logs suppressed]", what, a, g_ee.pc,
              g_ee.r[31].uw[0]);
+        /* TEMPDBG8 */ for (int i = 0; i < 32; i += 4) WARN("TEMPDBG8 r%d %08x %08x %08x %08x", i, g_ee.r[i].uw[0], g_ee.r[i+1].uw[0], g_ee.r[i+2].uw[0], g_ee.r[i+3].uw[0]);
     }
 }
 

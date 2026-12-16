@@ -34,6 +34,7 @@
 #include "netplay_voice.h"
 #include "catalog_cache.h"
 #include "session_start.h"
+#include "battle_bots.h"
 #include "../runtime/platform/platform.h"
 #include "../runtime/ui/overlay.h"
 #include <algorithm>
@@ -403,8 +404,10 @@ struct Session::Impl {
     uint8_t tuning[netplay_hooks::TuneCount] = {7, 4, 4, 12};   // lobby cheat tuning in quarter units (netplay_hooks::Tune)
     unsigned host_capacity = kMaxPlayers;
     uint64_t next_peer_identity = 0;
-    int ai_count = 0;       // 0 = OFF (humans only), 1..kMaxExplicitAiBots = explicit AI bots, kAiFillToMax = FILL TO MAX
-    int lobby_ai_count = 0; // replicated host ai_count for guests
+    // kAiGameDefault = GAME DEFAULT (the event's retail roster), 0 = OFF (humans only), 1..kMaxExplicitAiBots =
+    // explicit AI bots, kAiFillToMax = FILL TO MAX
+    int ai_count = LobbyInvariants::kAiGameDefault;
+    int lobby_ai_count = LobbyInvariants::kAiGameDefault; // replicated host ai_count for guests
     match_rules::Rules match{};       // host's match end rules (lobby options kills / time_limit / flags)
     match_rules::Rules lobby_match{}; // replicated host rules for guests
     match_rules::Rules event_match{}; // the running event's rules (host pick at START)
@@ -1404,7 +1407,7 @@ struct Session::Impl {
         if (what == "flags" && role == Role::Host) { match.flags = match_rules::step_flags(match.flags, dir); return; }
         if (what == "targets" && role == Role::Host) { match.targets = match_rules::step_targets(match.targets, dir); return; }
         if (what == "ai_bots" && role == Role::Host && !human_battle()) {
-            ai_count = (ai_count + (dir >= 0 ? 1 : LobbyInvariants::kAiFillToMax)) % (LobbyInvariants::kAiFillToMax + 1);
+            ai_count = (ai_count + (dir >= 0 ? 1 : LobbyInvariants::kAiGameDefault)) % (LobbyInvariants::kAiGameDefault + 1);
             return;
         }
         for (const auto &opt : rule_options) if (what == opt.id) {
@@ -1651,7 +1654,8 @@ game_frontend::Snapshot Session::snapshot() const {
                                      "Skip stalled mod downloads so ready players can start immediately."});
             }
             auto ai_label = [](int v) -> std::string {
-                if (v <= 0) return "OFF";
+                if (v < 0 || v >= LobbyInvariants::kAiGameDefault) return "GAME DEFAULT";
+                if (v == 0) return "OFF";
                 if (v >= LobbyInvariants::kAiFillToMax) return "FILL TO MAX";
                 return std::to_string(v);
             };
@@ -1667,7 +1671,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.match.flags),lobby,"Capture the Flag: captures a driver needs to win."});
             if (match_rules::mode_uses_targets(mode_group))
                 s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.match.targets),lobby,"Gauntlet, Detention, Wrangling and Soccer: target count (ALL VS 1 or 2-" + std::to_string(match_rules::kMaxTargets) + ")."});
-            s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
+            s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: GAME DEFAULT (the event's own field), OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
                                  d.gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.gametype_preset) : ""});
@@ -1684,7 +1688,8 @@ game_frontend::Snapshot Session::snapshot() const {
                 s.status = "In lobby for the next event";
             else if (s.phase == S::Phase::Lobby && s.ready) s.status = "Waiting for host";
             auto ai_label = [](int v) -> std::string {
-                if (v <= 0) return "OFF";
+                if (v < 0 || v >= LobbyInvariants::kAiGameDefault) return "GAME DEFAULT";
+                if (v == 0) return "OFF";
                 if (v >= LobbyInvariants::kAiFillToMax) return "FILL TO MAX";
                 return std::to_string(v);
             };
@@ -1937,7 +1942,7 @@ void Session::submit(game_frontend::Command c) {
         d.lobby_track.clear();
         d.lobby_event.clear();
         d.lobby_gametype_preset = mutator::PRESET_STANDARD;
-        d.lobby_ai_count = 0;
+        d.lobby_ai_count = LobbyInvariants::kAiGameDefault;
         d.last_host_ts = 0;
         d.heartbeat_serial = 0;
         d.handshake_started = 0;
@@ -2883,10 +2888,10 @@ void Session::poll() {
                 const auto phase_flags = r.u8();
                 const auto phase = phase_flags & 0x3f;
                 std::string event = r.str();
-                const uint32_t remote_ai = r.u8(); // host AI count (0=OFF, 1..kMaxExplicitAiBots, kAiFillToMax=FILL TO MAX)
+                const uint32_t remote_ai = r.u8(); // host AI count (0=OFF, 1..kMaxExplicitAiBots, kAiFillToMax=FILL TO MAX, kAiGameDefault)
                 uint8_t total_players = 0, page = 0, pages = 0;
                 std::vector<LobbyPlayer> page_players;
-                if (!r.ok || phase > P_DONE || remote_ai > static_cast<uint32_t>(LobbyInvariants::kAiFillToMax) ||
+                if (!r.ok || phase > P_DONE || remote_ai > static_cast<uint32_t>(LobbyInvariants::kAiGameDefault) ||
                     !get_lobby_players_page(r, total_players, page, pages, page_players)) continue;
                 std::string track = r.str(); const uint8_t rules = r.u8(); const uint8_t capacity = r.u8();
                 uint8_t tune[netplay_hooks::TuneCount]; for (uint8_t &q : tune) q = (uint8_t)r.u8();
@@ -3950,15 +3955,18 @@ void Session::roster_pre(uint32_t description) {
         }
         // Reserve exactly one host seat, by native pad-zero identity. Duplicate
         // vehicle selections are valid and must not consume additional seats.
+        // Events that give the humans a special chassis (Detention bus, Gauntlet hearse) seat the host on the
+        // record that drives it: a filled grid repeats the host's selection on AI records with other chassis.
         uint32_t host_slot = count;
-        const bool detention = ee_r32(description + battle_layout::setup_off(0x9A4)) == kDetention;
-        for (uint32_t i = 0; i < count; ++i) {
-            if (ee_r32(rec(i) + 0x68) == d.my_vehicle &&
-                (!detention || vehicle_name(ee_r32(rec(i) + 0x6C)) == "Bus")) {
-                host_slot = i;
-                break;
+        const uint32_t event_code = ee_r32(description + battle_layout::setup_off(0x9A4));
+        for (int pass = 0; pass < 2 && host_slot == count; ++pass)
+            for (uint32_t i = 0; i < count; ++i) {
+                if (ee_r32(rec(i) + 0x68) == d.my_vehicle &&
+                    (pass || battle_bots_human_special(event_code, ee_r32(rec(i) + 0x6C)))) {
+                    host_slot = i;
+                    break;
+                }
             }
-        }
         if (host_slot == count) {
             error_ = d.last_error = "The host's selected car is missing from the starting grid.";
             d.abort_requested = true; session_abort_event(); return;

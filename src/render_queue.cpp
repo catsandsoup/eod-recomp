@@ -31,10 +31,12 @@
 #include "render/native_renderer.h"
 #include "render/scene_tap.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 
 extern "C" {
@@ -567,4 +569,41 @@ extern "C" void f_0034C8C0(void) {
     const bool last_layer = reg64(4) == 9;
     f_0034C8C0_orig();
     if (last_layer) reset_adaptive_queues();
+}
+
+// ModelLoad (0x34BB10) instance texture tables. A .mod bakes max_instances (proto +0x10; 50 for car
+// bodies) and one texture-handle array per instance (proto +0x14 -> word[max]); the instance id is the
+// car slot, which also keys the per-car livery/helmet remaps (0x34CA70 append, 0x34B448 lookup). Slots
+// past the baked count get their own guest heap array for their instance record (+0x10), released with
+// the record (0x34B968 refcount 0). tools/recomp.py `// 128 render` injects both calls.
+namespace {
+constexpr uint32_t kNameModel = 0x004067C8;  // "Model"
+std::unordered_map<uint32_t, uint32_t> g_instance_tables;  // instance record -> guest block
+}
+
+extern "C" void f_0012E870(void);  // MemAllocNamed(bytes, name) -> block
+extern "C" void f_0012DB78(void);  // MemFree(block)
+
+extern "C" uint32_t eod_model_instance_table(uint32_t record, uint32_t proto, uint32_t inst, uint32_t baked) {
+    if (static_cast<int32_t>(inst) < static_cast<int32_t>(MEM_LW(proto + 0x10))) return baked;
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = std::max<uint32_t>(4u, MEM_LW(proto) * 4u);
+    g_ee.r[5].ud[0] = kNameModel;
+    f_0012E870();
+    const uint32_t block = g_ee.r[2].uw[0];
+    g_ee = saved;
+    g_instance_tables[record] = block;
+    return block;
+}
+
+extern "C" void eod_model_instance_release(uint32_t record) {
+    const auto it = g_instance_tables.find(record);
+    if (it == g_instance_tables.end()) return;
+    if (it->second == MEM_LW(record + 0x10)) {
+        const EEState saved = g_ee;
+        g_ee.r[4].ud[0] = it->second;
+        f_0012DB78();
+        g_ee = saved;
+    }
+    g_instance_tables.erase(it);
 }

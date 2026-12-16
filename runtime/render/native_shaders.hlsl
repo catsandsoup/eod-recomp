@@ -162,6 +162,8 @@ uint4 texel(int x, int y, uint lvl) { return (uint4)round(tex.Load(int3(x, y, lv
 float4 gs_sample(float2 uv, float w) {
     const uint m = obj.mode.x;
     const int tw = 1 << ((m >> M_TW_SHIFT) & 15), th = 1 << ((m >> M_TH_SHIFT) & 15);
+    const float2 fx = ddx(uv) * float2(tw, th), fy = ddy(uv) * float2(tw, th);
+    const float foot = max(dot(fx, fx), dot(fy, fy));  // squared texels per pixel
     int u = (int)floor(uv.x * (float)(tw * 16)), v = (int)floor(uv.y * (float)(th * 16));
     const uint mxl = (m >> M_MXL_SHIFT) & 7, mmin = (m >> M_MMIN_SHIFT) & 7;
     int lvl = 0;
@@ -175,6 +177,10 @@ float4 gs_sample(float2 uv, float w) {
             if (q == 0.0) q = 1e-30;
             const float l2 = (float)((int)(asuint(q) & 0x7FFFFFFFu) - (127 << 23)) * (1.0 / 8388608.0);
             lod = -l2 * (float)(1u << ((obj.mode.z >> 28) & 3)) + K;
+            // The GS formula sizes the footprint for a 640-wide target: at a higher resolution it
+            // picks levels several steps too coarse. Never go coarser than the pixel's real
+            // texel footprint (derivatives in texels; draw-uniform control flow).
+            lod = min(lod, foot > 0.0 ? 0.5 * log2(foot) : 0.0);
         }
         lvl = lod <= 0.0 ? 0 : (int)(lod + 0.5);
         lvl = min(lvl, (int)mxl);

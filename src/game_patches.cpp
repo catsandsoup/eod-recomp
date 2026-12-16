@@ -345,8 +345,10 @@ extern "C" void f_0018CA98(void) {
 // feat (master + bit 0x40), bypassing the collision damage callbacks. Keep the
 // rest of that update intact, and preserve changes to every unrelated flag.
 #include "decomp_physics_collision.h"
+namespace race_results { void tick(); }
 extern "C" void f_001B5840(void) {
     race_census();
+    race_results::tick();
     if (mutator_hooks::on_world_tick) mutator_hooks::on_world_tick();
     const uint32_t flags = ee_r32(0x003C4190);
     // The inline feat targets the selected driver, not every world car:

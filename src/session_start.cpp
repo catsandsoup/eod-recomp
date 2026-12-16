@@ -14,14 +14,18 @@
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
+#include "battle_bots.h"
 #include "battle_layout.h"
 #include "battle_events.h"
 #include "netplay_hooks.h"
 #include "netplay_impact_fixture.h"
 #include "decomp_hud_audio_cam.h"
 #include "match_rules.h"
+#include "mutator_hooks.h"
+#include "race_results.h"
 
 #include "core/config.h"
+#include "platform/pad_script.h"
 #include "core/cpu.h"
 #include "core/eod_tracy.h"
 #include "core/log.h"
@@ -47,6 +51,8 @@ void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)());
 extern "C" {
 void f_00120650_orig(void);
 void f_00120FB8_orig(void);
+void f_0010BBA0_orig(void);
+void f_001039B0_orig(void);
 void f_002A2C98(void);
 void f_002A3220(void);
 void f_002B9858(void);
@@ -141,7 +147,19 @@ struct Plan {
 } P;
 
 PendingOfflineMatch g_pending_offline{};
+// Offline party-preset/custom-mode layer (storm circle, banners, per-slot roles; mutator_native_bridge.cpp
+// builds it at world construct 0x20FD48): stop it the moment an offline match is quit or restarted, so no
+// overlay outlives the race world. Online matches are torn down by the netplay session.
+void end_offline_match_layers() {
+    if (netplay_hooks::event_active && netplay_hooks::event_active()) return;
+    mutator_hooks::on_world_tick = nullptr;
+    mutator_hooks::reset();
+    match_rules::set_active({});
+}
+
 PendingCareerWarp g_career_warp{};
+unified_results::RaceResults g_finished_results;  // standings of the offline match that just ended (0x10BBA0)
+bool g_finished_results_ready = false;
 SessionTransition g_pending_transition{};
 bool g_unwind_active = false;
 bool g_unwind_career = false;
@@ -911,6 +929,8 @@ bool session_transition_pending() { return g_pending_transition.target != Transi
 
 bool session_unwind_active() { return g_unwind_active || g_unwind_career; }
 
+bool session_unified_match() { return P.armed && !P.career; }
+
 EEStateKind session_ee_state() {
     if (!g_ram) return g_ee_state;
     if (ee_r32(0x003CDA04) != 0) return EEStateKind::CareerRoam;
@@ -991,8 +1011,7 @@ extern "C" void f_002BEC08(void) {
         return;
     }
     static bool fast_boot_skipped_title = false;
-    const char *pad_script = std::getenv("EOD_PAD_SCRIPT");
-    if (!fast_boot_skipped_title && g_config.fast_boot && !(pad_script && pad_script[0])) {
+    if (!fast_boot_skipped_title && g_config.fast_boot && !pad_script_frame_exact()) {
         fast_boot_skipped_title = true;
         std::fprintf(stderr, "[BOOT] title screen skipped (FastBoot=1)\n");
         ret_s32(1);
@@ -1020,6 +1039,7 @@ extern "C" void f_002A1298(void) {
         if (std::getenv("EOD_CATALOG_DUMP") && session_catalog::refresh()) session_catalog::dump();
     }
     // Clear unwind flags and previous launch-scoped offline match on arrival at MainMenu.
+    if (g_unwind_active || g_unwind_career || (P.armed && P.event_done)) end_offline_match_layers();
     if (g_unwind_active || g_unwind_career) {
         g_unwind_active = false;
         g_unwind_career = false;
@@ -1061,7 +1081,14 @@ extern "C" void f_002A1298(void) {
         if (netplay_hooks::event_ended) netplay_hooks::event_ended();
     }
     if (netplay_hooks::menu_enter) netplay_hooks::menu_enter();
-    if (g_hub_arrival_handler) g_hub_arrival_handler();
+    if (g_finished_results_ready) {  // the finished match's results first; Continue opens the hub, Restart reruns it
+        g_finished_results_ready = false;
+        log("main menu reached -> Unified UI results");
+        unified_results::show(g_finished_results);
+    } else if (g_hub_arrival_handler) {
+        log("main menu reached -> Unified UI hub");
+        g_hub_arrival_handler();
+    }
     f_002A1298_orig();
     if (netplay_hooks::menu_leave) netplay_hooks::menu_leave();
 }
@@ -1117,6 +1144,7 @@ void clear_held_black_fader_for_menu() {
 
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
+    { static uint32_t last_dbg = 0; if (caller != last_dbg) { last_dbg = caller; std::fprintf(stderr, "TEMPMENU MenuRun caller=%08x a0=%08x\n", caller, g_ee.r[4].uw[0]); } }
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
         clear_held_black_fader_for_menu();
     }
@@ -1125,8 +1153,7 @@ extern "C" void f_00270C10(void) {
     // and the 4-second boot memory card notice (f_002C6068 / 0x2C6118).
     {
         const char *slow = std::getenv("EOD_SLOW_LOAD");
-        const char *pad_script = std::getenv("EOD_PAD_SCRIPT");
-        const bool fast = g_config.fast_boot && !(slow && slow[0] == '1') && !(pad_script && pad_script[0]);
+        const bool fast = g_config.fast_boot && !(slow && slow[0] == '1') && !pad_script_frame_exact();
         if (fast && (caller == 0x002C1A0C || caller == 0x002C2018 || caller == 0x002C2178 || caller == 0x002C26F4)) {
             ret_s32(-2);
             return;
@@ -1534,8 +1561,11 @@ extern "C" void f_00120650(void) {
         const uint32_t v = apply_human_vehicle_override((uint32_t)override_car);
         if (v && session && !(session & 3) && session <= EE_RAM_SIZE - battle_layout::setup_off(0x9A8)) {
             const uint32_t pcount = ee_r32(session + battle_layout::setup_off(0x98C));
+            const uint32_t event_type = ee_r32(session + battle_layout::setup_off(0x9A4));
             for (uint32_t i = 0; i < pcount && i < battle_layout::kCapacity; ++i) {
                 const uint32_t rec = session + 0x2C + i * 0x78;
+                // The roster put this human in the event's own chassis (Gauntlet hearse, Detention bus): keep it.
+                if (ee_r32(rec) == 0x50 && battle_bots_human_special(event_type, ee_r32(rec + 0x6C))) continue;
                 if (ee_r32(rec) == 0x50 && (ee_r8(rec + 0x70) & 3) == 0) {
                     if (ee_r32(rec + 0x6C) != (uint32_t)override_car) {
                         ee_w32(rec + 0x6C, (uint32_t)override_car);
@@ -1576,7 +1606,7 @@ extern "C" void f_00120650(void) {
 #include "decomp_race_lifecycle.h"
 
 extern "C" void f_00120FB8(void) {
-    if (g_unwind_active || (P.armed && P.net && P.event_done)) {
+    if (g_unwind_active || (session_unified_match() && P.event_done)) {
         log("event finished / unwind -> leave Eve inner loop");
         ret_s32(0);
         return;
@@ -1586,6 +1616,7 @@ extern "C" void f_00120FB8(void) {
 
 void session_abort_event() {
     if (!g_ram) return;
+    end_offline_match_layers();
     // 0x00437BB8: race frame loop active flag (f_00114020)
     // 0x00437BAC: race quit flag (prevents retry and skips post-race scoring in f_00114358)
     // 0x00437BA8: contest loop exit flag (exits f_00114860 back to GameDoSingle)
@@ -1593,14 +1624,42 @@ void session_abort_event() {
         ee_w32(0x00437BAC, 1);
         ee_w32(0x00437BA8, 1);
         ee_w32(0x00437BB8, 0);
-        log("online: aborted active race loop -> unwinding to main menu");
+        log("aborted active race loop -> unwinding to main menu");
     }
 }
 
-// The native contest clears the exit flag during teardown. Its caller checks it
-// immediately after return to decide whether to open the Eve event list again.
+// The native contest clears the exit flag during teardown. Its caller ContestRun (0x114860, loop at
+// 0x114B48) checks it right after return: clear -> RaceDayDo 0x11F640 opens the retail Eve event list
+// ("Standings / Event / Exit") over the frozen world. A session match (finished, quit or restarted) sets it,
+// so ContestRun returns to GameDoSingle, EveHasMoreEvents (f_00120FB8) answers 0 and the session unwinds to
+// the main menu (f_002A1298), where the Unified UI opens: the results view of a finished offline match
+// (collected at 0x114620 below), else the hub, or a queued transition starts the next match.
 extern "C" void f_00114358() {
-    const bool online = P.net && P.armed && g_ee.r[31].uw[0] == 0x00114BA0;
+    const bool session_match = session_unified_match() && g_ee.r[31].uw[0] == 0x00114BA0;
     eod_race_00114358();
-    if (online) ee_w32(0x00437BA8, 1);
+    if (!session_match) return;
+    ee_w32(0x00437BA8, 1);
+}
+
+// Race-over panel 0x1039B0 ("You Finished Nth In The Event" / Event Pts / Continue / View Replay): the race HUD
+// 0x102690 draws it every frame once a local player is done, and the race loop 0x114020 keeps running until its
+// Continue (0x1132C8) clears the frame-loop flag 0x437BB8. A session match never shows it: the first frame it
+// would draw, the final standings (live race director / master, every car) are kept for the Unified UI results
+// view and the loop flag is cleared exactly as Continue does, so the contest ends and unwinds to the main menu.
+extern "C" void f_001039B0(void) {
+    if (!session_unified_match()) { f_001039B0_orig(); return; }
+    if (ee_r32(0x00437BB8) == 0) return;
+    if (!P.net && !g_unwind_active && ee_r32(0x00437BAC) == 0) {
+        g_finished_results = race_results::collect(0, false);
+        g_finished_results_ready = true;
+        race_results::log(g_finished_results);
+    }
+    log("race over -> leave the race for the Unified UI");
+    ee_w32(0x00437BB8, 0);
+}
+
+// Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
+extern "C" void f_0010BBA0(void) {
+    if (!session_unified_match()) { f_0010BBA0_orig(); return; }
+    log("post-race screen 0x10BBA0 skipped");
 }

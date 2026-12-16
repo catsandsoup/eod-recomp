@@ -40,6 +40,8 @@ struct Ctx {
 // game archives (ui_art::load / ui_preview::init never called) every sprite, track/car picture and mod preview
 // falls back to procedural art, so tools can rasterize frames headless (feed dl's vertices to any rasterizer).
 void draw_menu(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits);
+// The Unified UI results view (results_screen.h) over the game while unified_results::active().
+void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector<Hit> &hits);
 void draw_fps(ImDrawList *dl, const Ctx &c, const char *text);
 // Small top-left status pill (e.g. "Preparing game files... 42%"); progress < 0 hides the bar.
 // When action_label is non-empty (e.g. "Retry"), draws a clickable button inside the pill

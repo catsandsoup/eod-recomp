@@ -11,6 +11,25 @@ extern "C" void f_0016C7C8(void) {
 extern "C" void f_001699B0(void) {
     f_001699B0_orig();
 }
+#include "core/cpu.h"
+#include "core/memory.h"
+#include <cstdio>
+#include <set>
+extern "C" void f_0016C3D0_orig(void);
+extern "C" void f_0016C3D0(void) { static int n = 0; if (g_ee.r[4].uw[0] < 0x100000 && n++ < 5) { uint32_t p = ee_r32(0x3CD9C8), sp = g_ee.r[29].uw[0];
+  fprintf(stderr, "TEMPCYC ctor a0=%08x a1=%08x ra=%08x pool=%08x en=%u free=%08x size=%x cnt=%u live=%u stk %08x %08x %08x %08x\n", g_ee.r[4].uw[0], g_ee.r[5].uw[0], g_ee.r[31].uw[0], p, ee_r32(p), ee_r32(p+16), ee_r32(p+20), ee_r32(p+24), ee_r32(p+28), ee_r32(sp+0x18), ee_r32(sp+0x28), ee_r32(sp+0x38), ee_r32(sp+0x48)); }
+  f_0016C3D0_orig(); }
+extern "C" void f_00168EE0_orig(void);
+extern "C" void f_00168EE0(void) { // TEMPCYC
+    static int done = 0;
+    if (!done) { std::set<uint32_t> seen; uint32_t n = ee_r32(0x3CD9E0); int k = 0;
+      while (n && !seen.count(n) && k < 100000) { seen.insert(n); n = ee_r32(n); ++k; }
+      if (n) { done = 1; fprintf(stderr, "TEMPCYC cycle at %08x after %d nodes, a1=%08x a2=%08x ra=%08x\n", n, k, g_ee.r[5].uw[0], g_ee.r[6].uw[0], g_ee.r[31].uw[0]);
+        uint32_t m = ee_r32(0x3CD9E0); for (int i = 0; i < k + 3 && i < 400; ++i) { uint32_t h = ee_r32(m + 8); fprintf(stderr, "TEMPCYC %d node %08x next %08x own %08x h %08x vt %08x\n", i, m, ee_r32(m), ee_r32(m + 4), h, h ? ee_r32(h) : 0); m = ee_r32(m); } } }
+    { static int maxk = 0; int k = 0; for (uint32_t n = ee_r32(0x3CD9E0); n && k < 1000000; n = ee_r32(n)) ++k;
+      if (k > maxk * 2 || k > maxk + 2000) { maxk = k; uint32_t h = ee_r32(ee_r32(0x3CD9E0) + 8); fprintf(stderr, "TEMPCYC len %d head %08x own %08x vt %08x\n", k, ee_r32(0x3CD9E0), ee_r32(ee_r32(0x3CD9E0)+4), h ? ee_r32(h) : 0); } }
+    f_00168EE0_orig();
+}
 #else
 // TEMP probe (delete before commit)
 #define WIN32_LEAN_AND_MEAN

@@ -1,6 +1,7 @@
 // hle_stream.cpp - diagnostics and NVMe turbo-loading hooks around the stream file system.
 #include <cstdlib>
 #include "core/config.h"
+#include "platform/pad_script.h"
 #include "core/cpu.h"
 #include "core/eod_tracy.h"
 #include "core/log.h"
@@ -14,8 +15,7 @@ bool env_allows_fast_boot() {
     static int cached = -1;
     if (cached < 0) {
         const char *slow = std::getenv("EOD_SLOW_LOAD");
-        const char *pad_script = std::getenv("EOD_PAD_SCRIPT");
-        cached = (!(slow && slow[0] == '1') && !(pad_script && pad_script[0])) ? 1 : 0;
+        cached = (!(slow && slow[0] == '1') && !pad_script_frame_exact()) ? 1 : 0;
     }
     return cached != 0;
 }

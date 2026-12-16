@@ -20,6 +20,7 @@
 #include "core/memory.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <array>
@@ -90,7 +91,8 @@ extern "C" void f_0012C158(void) {
     const uint32_t humans = ee_r32(kHumanCount);
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
-    const bool flag_event = ((event_type & 0xFFu) == 34u) || (event_type == 0x08000217u);
+    // Capture/Downtown (34). Point-To-Point (0x08000217) runs P2PMaster, grown to kMaxCars (battle_layout kP2P*).
+    const bool flag_event = (event_type & 0xFFu) == 34u;
     const bool soccer_event = ((event_type & 0xFFu) == 21u);
     constexpr uint32_t kFlagMasterMaxCars = 20u;
     constexpr uint32_t kSoccerMasterMaxCars = 10u; // SoccerMaster embeds two fixed 5-car team arrays (stride 0x15C)
@@ -424,11 +426,47 @@ void battle_bots_mix_classes(uint32_t description) {
     }
 }
 
-namespace { uint32_t pending_mix = 0; }
+namespace {
+uint32_t pending_mix = 0;
+uint32_t davmap_contest = 0xFFFFFFFFu;  // contest of the roster 0x12AEF0 is building
+}
+
+// Special-chassis table 0x3CBEE8 (4 x 0x14: event type, +4 per-difficulty, +8 humans drive it, +0xC every human,
+// +0x10 chassis name; read by 0x12C580 / 0x12C398 / 0x12C2F0). True when `vehicle` (table 0x3CBEE4, 0x54 each,
+// number +4, name +8) is the chassis an event of this type gives its humans (Gauntlet hearse, Detention bus).
+bool battle_bots_human_special(uint32_t event_type, uint32_t vehicle) {
+    uint32_t name = 0;
+    for (uint32_t i = 0; i < 4 && !name; ++i) {
+        const uint32_t e = 0x003CBEE8u + i * 0x14u;
+        if (event_type && ee_r32(e) == event_type && ee_r32(e + 8)) name = ee_r32(e + 0x10);
+    }
+    if (!name) return false;
+    const uint32_t table = ee_r32(0x003CBEE4u), count = ee_r32(0x00439704u);
+    for (uint32_t i = 0; i < count && i < 4096 && ram_object(table, (i + 1) * 0x54u); ++i) {
+        const uint32_t v = table + i * 0x54u;
+        if (ee_r32(v + 4) != vehicle) continue;
+        for (uint32_t k = 0; k < 32; ++k) {
+            const uint8_t a = ee_r8(v + 8 + k), b = ee_r8(name + k);
+            if (std::tolower(a) != std::tolower(b)) return false;
+            if (!a) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+// 0x12AEF0's 128-car fallback (tools/recomp.py inject 0x12B68C) skips chassis reserved for the humans.
+extern "C" int eod_davmap_human_special(uint32_t chassis) {
+    const uint32_t cp = davmap_contest < battle_layout::kContestCapacity
+        ? battle_layout::kContestTable + davmap_contest * battle_layout::kContestStride : 0;
+    return cp && ram_object(cp, 0x14) && battle_bots_human_special(ee_r32(cp + 8), chassis);
+}
 
 extern "C" void f_0012AEF0(void) {
     const uint32_t contest = arg_u32(1);
+    davmap_contest = contest;
     f_0012AEF0_orig();
+    davmap_contest = 0xFFFFFFFFu;
     mix_seed ^= ee_r32(0x003CDACC) ^ (contest * 0x9E3779B9u);
     // The description for this roster is resolved next (0x112D48 -> 0x111E10 ->
     // 0x1116E0); any other roster build cancels a pending mix.

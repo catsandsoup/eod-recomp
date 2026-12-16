@@ -330,7 +330,7 @@ private:
     std::string offline_event_ = "Battle";
     std::string offline_custom_map_;
     uint8_t offline_preset_ = 0;
-    int offline_ai_bots_ = -1; // -1 = Fill/Auto, 0..kMaxCars-humans explicit
+    int offline_ai_bots_ = -1; // -1 = GAME DEFAULT (retail roster), 0..kMaxCars-humans explicit (top = fill)
     int offline_laps_ = -1;  // -1 = game default, 1..50
     match_rules::Rules offline_rules_{};  // KILLS TO WIN / TIME LIMIT / FLAGS TO WIN / TARGETS (0 = game default)
     int career_warp_idx_ = 0;  // 0 = Home Base .. 7 = Troy's Place

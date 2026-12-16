@@ -350,18 +350,23 @@ INJECT_BEFORE = {
                  ), [0x0012B530, 0x0012B718]),
     # A whole pass of repeated drivers matched no free chassis (its car is not one any driver owns): in that
     # pass a driver takes any free chassis entry.
-    0x0012B68C: (0x54820014, "if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + %#xu + R[5].uw[0])) R[2].ud[0] = R[4].ud[0];" % (0x50 + _FS), []),
+    # ... except a special chassis the event reserves for the humans (Gauntlet hearse, Detention bus): the human
+    # loop (0x12B7A4) later looks for a free one, so a 128-car fill must not hand it to an AI driver.
+    0x0012B68C: (0x54820014, "{ extern int eod_davmap_human_special(uint32_t); if (g_davmap_fallback && !MEM_LW(R[29].uw[0] + %#xu + R[5].uw[0])"
+                 " && !eod_davmap_human_special(R[4].uw[0])) R[2].ud[0] = R[4].ud[0]; }" % (0x50 + _FS), []),
     0x0012B664: (0x10400027, "if (g_davmap_fallback) R[2].ud[0] = 1;", []),  # and skip the class check (12BEB8)
     0x0012AEF0: (0x27BDFD80, "g_davmap_fallback = 0; g_davmap_last = -1;", []),
     # Chain Race odd car count (0x1116E0): native half = floor(n/2) marks ceil(n/2) TrailerCars, so the extra
     # TrailerCar pairs with TrailerCar[0] (or self-tethers if n==1). Advance start to ceil(n/2) so floor(n/2)
     # pairs are chained and the odd car runs cleanly as a solo unchained racer.
     0x00111BAC: (0x0245182A, "if (R[5].sw[0] & 1) R[18].sd[0] = (int64_t)(R[18].sw[0] + 1);", []),
-    # ModelLoad (0x34BB10): retail .mod files bake max_instances (e.g. 49 for Arrow.car/low1.mod) at proto+16.
-    # On 64/128-car grids, wrap instance_id (a2) modulo max_instances so slots >= max_instances share an existing
-    # texture-set instance via its native refcount instead of panicking.
-    0x0034BB10: (0x27BDFE70, "{ const int32_t mx = (R[5].uw[0] >= 0x100000u) ? (int32_t)MEM_LW(R[5].uw[0] + 16u) : 0;"
-                 " if (mx > 0 && R[6].sw[0] >= mx) R[6].sd[0] = (int64_t)(R[6].sw[0] % mx); }", []),
+    # 128 render: ModelLoad (0x34BB10) instance id = car slot (keys the livery remaps). Retail .mod files bake
+    # max_instances (proto+16, 50 for car bodies) texture-handle arrays at proto+20[inst]; slots past it get
+    # their own array (src/render_queue.cpp eod_model_instance_table) instead of panicking (0x34BC9C check),
+    # released with the instance record (0x34B968).
+    0x0034BCD0: (0x00063080, "{ extern uint32_t eod_model_instance_table(uint32_t, uint32_t, uint32_t, uint32_t);"
+                 " R[3].sd[0] = (int64_t)(int32_t)eod_model_instance_table(R[18].uw[0], R[20].uw[0], R[16].uw[0], R[3].uw[0]); }", []),
+    0x0034BAE0: (0xAC400010, "{ extern void eod_model_instance_release(uint32_t); eod_model_instance_release(R[2].uw[0]); }", []),
 }
 # DAVMap struct {n; driver[30] +4; m +0x7C; chassis[30] +0x80} (0x12A700 a0, RosterSelectContest
 # 0x12AEF0 in/out): both arrays grown to kChassisCapacity, so m and chassis[] move up by kDavmapShift.
@@ -419,6 +424,17 @@ WORD_PATCHES[0x001B24CC] = (0x24040C80, 0x24043200)  # 128 * 0x64
 WORD_PATCHES[0x001B24E4] = (0x2403001F, 0x2403007F)  # 127
 WORD_PATCHES[0x001B24E8] = (0x24420C6C, 0x244231EC)  # 127 * 0x64 + 0x50
 WORD_PATCHES[0x001B23D0] = (0x28C20020, 0x28C20080)  # slti 128
+# 128 render: DMA packet manager A (*0x3E5978, GraphicsInit 0x3656E0) holds two frame buffers of 0x9D08 qwc,
+# sized for 20 cars; past that every PacketReserve (0x366D30/0x366C88) fails and car/HUD/overlay packets drop.
+# Scale with kMaxCars in 1 MiB units: s2 = qwc (lui), a0 = bytes (lui + ori 0) for both 0x12E7D0 allocations.
+_PKT_MB = (0x9D08 * BATTLE["kMaxCars"] // 20 + 0xFFFF) >> 16
+WORD_PATCHES[0x00365730] = (0x34129D08, 0x3C120000 | _PKT_MB)
+for _va in (0x00365758, 0x0036576C):
+    WORD_PATCHES[_va] = (0x3C040009, 0x3C040000 | (_PKT_MB << 4))
+for _va in (0x00365760, 0x00365780):
+    WORD_PATCHES[_va] = (0x3484D080, 0x34840000)
+# 128 render: ModelLoad instance >= baked max_instances is valid (see INJECT_BEFORE 0x34BCD0): skip its Panic.
+WORD_PATCHES[0x0034BC9C] = (0x0206102A, 0x34020001)
 # SPU samples 256 -> 512 (0x7000 < 0x8000 signed 16-bit imm; 0x33AE14 unrolled x4).
 WORD_PATCHES[0x0033A668] = (0x24043800, 0x24047000)
 WORD_PATCHES[0x0033A6B8] = (0x24063800, 0x24067000)
@@ -431,9 +447,13 @@ WORD_PATCHES[0x0032C400] = (0x24030013, 0x24030000 | (BATTLE["kMaxCars"] - 1))
 WORD_PATCHES[0x0032C430] = (0x240403C0, 0x24040000 | (BATTLE["kMaxCars"] * 0x30))
 WORD_PATCHES[0x0032C444] = (0x24030013, 0x24030000 | (BATTLE["kMaxCars"] - 1))
 # CarChunkSys (0x3068D0, size 0x137C): car_tex[20] at +4..+0x54, tail +0x54..+0x137C; 0x306470 frees x10.
+# 128 modes: the vtable methods spawn 0x305DC8 (+0x18, chunk count +0x1378, records +0x78, +0x74) and update
+# 0x305F30 use the tail too; unmoved they read the count from the uninitialised 0xE3 fill (unmapped read64,
+# ra 0x305E2C, chunk records written far outside the object).
 _CC_SLOTS = BATTLE["kCarChunkSlots"]
 _CC_SHIFT = (_CC_SLOTS - 20) * 4
 STRUCT_GROW.append(([
+    0x305E00, 0x305E20, 0x305ECC, 0x305EF8, 0x305F00, 0x305F58, 0x305FA4,
     0x306368, 0x306380, 0x306408, 0x306414, 0x306418, 0x30641C, 0x306434,
     0x30667C, 0x306688, 0x3066A8, 0x306704, 0x306708, 0x306710, 0x306740,
     0x306744, 0x306754, 0x306760, 0x306774, 0x3067D4, 0x3067E0, 0x3067F8,
@@ -519,11 +539,13 @@ INJECT_BEFORE[0x0012BB18] = (0x24040001, "{ const uint32_t f = R[29].uw[0]; cons
                              " if (i == n) for (i = 0; i < n; ++i) MEM_SW(f + 4u * i, 0); }", [0x0012BB90])
 # DAVMap random fill (0x12ADB0 loop): picks unused eligible vehicles (flags sp+0xA00, n = s6) and panics after
 # 100*n tries. A grid bigger than the eligible set needs repeats: after 20*n fruitless tries clear the flags
-# (only if a vehicle was picked since the last clear, so an empty eligible set still reaches the panic).
-INJECT_BEFORE[0x0012ADB0] = (0x26B50001, "{ static int32_t picked_at_clear = -1; const int32_t n = R[22].sw[0];"
-                             " if (n > 0 && R[21].sw[0] >= 20 * n && R[20].sw[0] != picked_at_clear) {"
-                             " picked_at_clear = R[20].sw[0]; for (int32_t i = 0; i < n; ++i) MEM_SW(R[19].uw[0] + 4u * i, 0);"
-                             " R[21].sd[0] = 0; } }", [])
+# (only if a flag is set, i.e. a vehicle was picked since the last clear, so an empty eligible set still reaches
+# the panic). 128 lifecycle: stateless; a function static here kept the last clear's pick count across worlds,
+# so a restarted event stalling at the same count never cleared and panicked "davmap: infinite loop".
+INJECT_BEFORE[0x0012ADB0] = (0x26B50001, "{ const int32_t n = R[22].sw[0];"
+                             " if (n > 0 && R[21].sw[0] >= 20 * n) { int any = 0;"
+                             " for (int32_t i = 0; i < n; ++i) if (MEM_LW(R[19].uw[0] + 4u * i)) { any = 1; MEM_SW(R[19].uw[0] + 4u * i, 0); }"
+                             " if (any) R[21].sd[0] = 0; } }", [])
 # The Eve's DAVMap global (native 0x439578, 0xF8 bytes) lives at kDavmapGlobal in the grown layout.
 DAVMAP_GLOBAL_SITES = {0x0011FA38: (0x24639578, 0), 0x0011FF88: (0x24459578, 0), 0x00120170: (0x24659578, 0),
                        0x00120548: (0x24439578, 0), 0x001206F8: (0x24C69578, 0), 0x001221E4: (0x24539578, 0),
@@ -573,7 +595,10 @@ for _va in (0x1B02DC, 0x1B06C8, 0x1B06EC, 0x1B078C, 0x1B1700):
 for _va in (0x1B037C, 0x1B0394, 0x1B068C, 0x1B14F4, 0x1B150C):
     ABS_SITES[_va] = (None, BATTLE["kRacePairs"])
 ABS_SITES[0x1B061C] = (None, BATTLE["kRacePairs"] + 4)
-WORD_PATCHES[0x001B4360] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))  # memset driver table (DRIVER_SITES)
+# 128 hud: world tick lead-lap flags int[20] 0x484F58 (battle_layout.h kLeadLapFlags); driver 87 hit 0x4850B4.
+for _va in (0x1B5A4C, 0x1B5B80):
+    ABS_SITES[_va] = (None, BATTLE["kLeadLapFlags"])
+WORD_PATCHES[0x001B4360] = (0x24060050, 0x24060000 | (BATTLE["kDriverWords"] * 4))  # memset driver table (DRIVER_SITES; 128 modes: all 130 words)
 WORD_PATCHES[0x001B4720] = (0x24060050, 0x24060000 | (BATTLE["kMaxCars"] * 4))
 _LT = BATTLE["kLapTableSlots"]
 WORD_PATCHES[0x001B003C] = (0x24040054, 0x24040000 | ((_LT + 1) * 4))  # CarLapTable alloc
@@ -753,6 +778,36 @@ IMM_REMAP_EXTRA.update({0x00176CF4: (0x24A53974, BATTLE["kPhysMsgHeader"]),   # 
                         0x00153628: (0x248403B0, BATTLE["kPhysMsgDrivers"]),  # P2PMaster
                         0x0020EFF8: (0x241103B0, BATTLE["kPhysMsgDrivers"])}) # render -> CarMgr::info
 IMM_REMAP_EXTRA.update(_CTRL_LIST_COUNTS)
+# 128 modes: Checker::pool (0x168728 / 0x16A460, TGChecker 0x40 bytes, 40 = two per car) is a non-panicking pool
+# (+0 = 0): once empty 0x12FBE0 returns 0 and 0x16A4F0 builds the checker at address 0, which links node 0x14
+# into the trigger list 0x3CD9E0 as a self-loop (0x168EE0 spins forever: School Bus Race hang at 128 cars).
+for _va in (0x00168750, 0x0016A4A0):  # both lazy creators (the first allocation makes the pool)
+    WORD_PATCHES[_va] = (0x24060028, 0x24060000 | (2 * BATTLE["kMaxCars"]))
+# 128 modes: Last Man Race elimination threshold (0x1B9650 lap line): v0 = cars - lap + 1 becomes the native
+# scaled survivor count for any lap count (src/last_man.cpp); slt s6, v0, a1 (rank) then decides.
+INJECT_BEFORE[0x001B9A00] = (0x0045B02A, "{ extern int32_t eod_last_man_survivors(uint32_t, int32_t);"
+                             " R[2].sd[0] = (int64_t)eod_last_man_survivors(R[17].uw[0], R[5].sw[0]); }", [])
+# 128 modes: race state loops over the driver table (all drivers +0x94 state / finish: race end 0x1B96D8,
+# 0x1B88E0 x4, 0x1BAD10 x2, 0x1BB538) count down from 19 in steps of five or ten; past 20 cars the race never
+# ended for the rest. From kMaxCars - 1 they cover 130 words (battle_layout kDriverWords, tail zero).
+for _va, _w in ((0x1B8DF0, 0x24110013), (0x1B8F0C, 0x24050013), (0x1B902C, 0x24120013), (0x1B9170, 0x24110013),
+                (0x1B96D8, 0x24050013), (0x1BAD90, 0x24040013), (0x1BAE38, 0x24050013), (0x1BB5C4, 0x24130013)):
+    WORD_PATCHES[_va] = (_w, (_w & 0xFFFF0000) | (BATTLE["kMaxCars"] - 1))
+# 128 modes: P2PMaster ranks int[20] +0x6EA8 and tail +0x6EF8..+0x6F18 move past kMaxCars 0x30 records
+# (battle_layout.h kP2P*). Sites: the vtable methods 0x1523B0..0x154450 and 0x157958 (via the master at 0x3CD6C0).
+STRUCT_GROW.append(([0x1535FC, 0x1540D8, 0x1531EC, 0x153340, 0x152CE8, 0x153848, 0x153880, 0x153D34, 0x153D68,
+                     0x153FB4, 0x154080], 0x6EA8, 0x6EF8, BATTLE["kP2PRanks"]))
+STRUCT_GROW.append(([0x1535F0, 0x1536C4, 0x1540E4, 0x1531D0, 0x1531DC, 0x153218, 0x152D6C, 0x1537D0, 0x1537DC,
+                     0x15382C, 0x153864, 0x153A0C, 0x153A4C, 0x153B30, 0x153B84, 0x153CF8, 0x153D4C, 0x153EF4,
+                     0x153F34, 0x153FF0, 0x154078, 0x152CDC, 0x154144, 0x1579DC,
+                     0x152D50, 0x152CD4, 0x152D58,
+                     0x153BF0, 0x153CE0, 0x15383C, 0x153CE8,
+                     0x153D20, 0x154020, 0x152D9C, 0x153194, 0x1531A0,
+                     0x1532A4, 0x1533B8, 0x1537C8, 0x154014, 0x152DAC, 0x153738,
+                     0x1532C4, 0x1532F4, 0x1533DC, 0x152DE0, 0x152DDC,
+                     0x1540F4, 0x1533D8, 0x154044, 0x152DFC,
+                     0x1532C0, 0x1532FC, 0x152DF4, 0x154060], 0x6EF8, 0x6F18, BATTLE["kP2PTail"]))
+WORD_PATCHES[0x001523C4] = (0x24046F18, 0x34040000 | BATTLE["kP2PSize"])  # ori: size > 0x7FFF
 # Visual-car list accesses. The first 20 slots stay in EE RAM for compatibility.
 # Indexed reads keep their slot IDs. Ordered reads use a scoped, dense view for
 # the two renderers and the per-car transform update. Original and EOD_DIFF
@@ -814,7 +869,7 @@ def check_patch_sites(elf):
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

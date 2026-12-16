@@ -133,6 +133,10 @@ void session_request_transition(const SessionTransition &t);
 void session_cancel_transition();
 bool session_transition_pending();
 bool session_unwind_active();
+// A match the session armed (Unified UI Solo/Split-Screen, online lobby, EOD_DIRECT_START; not Career): its
+// contest runs once and then leaves through GameDoSingle to the main menu/Unified UI. The native post-race
+// screen (RunRaceContest 0x114358 -> 0x10BBA0) and the Eve event list (RaceDayDo 0x11F640) never run for it.
+bool session_unified_match();
 EEStateKind session_ee_state();
 void session_set_online_transition_handler(void (*fn)(const SessionTransition &));
 void session_set_hub_arrival_handler(void (*fn)());
