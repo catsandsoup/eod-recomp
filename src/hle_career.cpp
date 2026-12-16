@@ -10,10 +10,15 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <string>
 #include <vector>
 
 #include "core/config.h"
+#include "career_upgrades.h"
 #include "core/cpu.h"
+#include "core/eodsave.h"
+#include "core/host_file.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "decomp_career_garage.h"
@@ -640,5 +645,257 @@ void career_vblank(uint16_t pressed) {
     if (g_config.career_rank) {
         const uint32_t res = ee_r32(kCDBRes);
         if (sane(res, 4) && (int32_t)ee_r32(res) > 1) ee_w32(res, 1);
+    }
+}
+
+// ---- Choose Eve (area 2 of the Career free roam) ---------------------------------------------
+// 0x3711E8 ChooseEve (called by the area menu 0x369DB8 for area 2 and the Career main menu 0x36A368 state 1)
+// replaced natively. Retail state graph (all retail screens, never shown now):
+//   0x3711E8: clears 0x3E5B54; career won (0x2E27F8(2): rank tier 2 reached) -> note 0x385C40(4), returns 0.
+//   -500 Eve list 0x3712D0: eligible Eves = career Eve entries i < 0x2E5238() (record 0x2E52B8(i) = 0x4AB158 + 12i,
+//        +0 Eve index) passing the rank gate 0x2E5200(rank, i) (OpenCareer = all); names 0x125558(eve) + 0x28;
+//        list kept in 0x4DD6D8 (count 0x4DDAA8). Pick -> -502, Back -> -1 (returns 0), Details -> -501 (0x3724C8 info).
+//   -502 Enter/Back 0x3721D0 -> 0x372000 (camera fly-by 0x1D2DC8, menu 0x36D5D0): Enter = 0x372160(eve):
+//        0x2E2F38 (chosen Eve 0x4AAFC8, chosen flag 0x4AAFCC, 0x3D93A4 = 1) + 0x2E0D50 (career "new" marks
+//        0xFE -> 0xFF at save +0x140..+0x16F); returns 1 (the Career driver then runs CareerDoEve). Back -> -500.
+// No money, unlock or save change happens here; the Eve itself (CareerDoEve 0x2DDC08) does those.
+// Now: the Unified UI CAREER tab lists the same Eves (unified_results::eve_pick_*) and the game waits for it.
+#include "../runtime/ui/results_screen.h"
+extern "C" {
+void f_002E27F8(void);
+void f_002E5238(void);
+void f_002E52B8(void);
+void f_002E5200(void);
+void f_00125558(void);
+void f_00372160(void);
+void f_002E2EC8(void);  // current garage slot
+void f_002E2ED8(void);  // set current garage slot
+void f_002E4280(void);  // garage record (0x14 bytes, +4 vehicle)
+void f_0012A460(void);  // VehicleInfoGetById (+0x08 name)
+void f_0035C3F8(void);  // FrameWaitVblank
+}
+
+namespace {
+uint32_t guest_call(void (*fn)(void), uint32_t a0, uint32_t a1 = 0) {
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = a0;
+    g_ee.r[5].ud[0] = a1;
+    g_ee.r[31].ud[0] = 0;
+    fn();
+    const uint32_t v0 = g_ee.r[2].uw[0];
+    g_ee = saved;
+    return v0;
+}
+std::string guest_str(uint32_t a, size_t max) {
+    std::string s;
+    while (a && a < EE_RAM_SIZE && s.size() < max) {
+        const char c = (char)ee_r8(a++);
+        if (!c) break;
+        s.push_back(c);
+    }
+    return s;
+}
+}  // namespace
+
+// Opens a pick in the Unified UI and holds the game until the player answers (-1 = back).
+int unified_pick(const unified_results::PickScreen &screen) {
+    unified_results::eve_pick_open(screen);
+    int id = -1;
+    while (!unified_results::eve_pick_take(id)) {
+        g_ee.r[31].ud[0] = 0;
+        f_0035C3F8();  // the overlay draws the CAREER tab and holds the game until the player answers
+    }
+    return id;
+}
+
+extern "C" void f_003711E8(void) {
+    ee_w32(0x003E5B54, 0);
+    unified_results::PickScreen eves;
+    eves.title = "CHOOSE EVE";
+    eves.back_label = "BACK TO FREE ROAM";
+    eves.back_help = "Leave Choose Eve and keep driving.";
+    if (guest_call(f_002E27F8, 2)) {
+        eves.note = "CAREER WON: NO EVES LEFT";
+    } else {
+        const uint32_t rank = guest_call(f_002E0F10, 0);
+        const uint32_t entries = guest_call(f_002E5238, 0);
+        uint32_t listed = 0;
+        for (uint32_t i = 0; i < entries; ++i) {
+            const uint32_t rec = guest_call(f_002E52B8, i);
+            if (!guest_call(f_002E5200, rank, i)) continue;
+            const int eve = (int)ee_r32(rec);
+            if (listed < 41) ee_w32(0x004DD6D8 + 4 * listed, (uint32_t)eve);
+            ++listed;
+            const uint32_t info = guest_call(f_00125558, (uint32_t)eve);
+            const std::string track = guest_str(info + 0x08, 32);
+            eves.options.push_back({eve, guest_str(info + 0x28, 40), "[ ENTER EVE ]",
+                                    "Enter this Eve at " + track + ". Its field is drawn once and raced for every event."});
+        }
+        ee_w32(0x004DDAA8, std::min<uint32_t>(listed, 41));
+    }
+    for (;;) {
+        std::fprintf(stderr, "[CAREER] Choose Eve: %zu Eves listed in the Unified UI\n", eves.options.size());
+        const int eve = unified_pick(eves);
+        if (eve < 0) {
+            std::fprintf(stderr, "[CAREER] Choose Eve: back to free roam\n");
+            g_ee.r[2].sd[0] = 0;
+            return;
+        }
+        // "Drive which car?" (0x36C0E8, retail 4 rows): every garage car (GarageExpansion up to 16).
+        unified_results::PickScreen cars;
+        cars.title = "DRIVE WHICH CAR?";
+        cars.back_label = "BACK TO EVE LIST";
+        cars.back_help = "Choose a different Eve.";
+        const int current = (int)guest_call(f_002E2EC8, 0);
+        const int count = (int)guest_call(f_002E1BB0, 0);
+        for (int slot = 0; slot < count; ++slot) {
+            const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
+            const std::string name = guest_str(guest_call(f_0012A460, vehicle) + 0x08, 32);
+            cars.options.push_back({slot, name, slot == current ? "[ DRIVING ]" : "[ DRIVE ]", "Race this Eve in your " + name + "."});
+        }
+        const int slot = unified_pick(cars);
+        if (slot < 0) continue;
+        if (slot != current) {  // 0x36CEC8: make it the driven car (0x2E2ED8) and swap the free-roam body (0x2E2420)
+            const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
+            guest_call(f_002E2ED8, (uint32_t)slot);
+            const EEState saved = g_ee;
+            g_ee.r[4].ud[0] = vehicle;
+            g_ee.r[5].ud[0] = 1;
+            g_ee.r[6].ud[0] = 0;
+            g_ee.r[31].ud[0] = 0;
+            f_002E2420();
+            g_ee = saved;
+        }
+        std::fprintf(stderr, "[CAREER] Choose Eve: Eve %d chosen, garage slot %d\n", eve, slot);
+        guest_call(f_00372160, (uint32_t)eve);  // 0x2E2F38 + 0x2E0D50, as the retail Enter
+        g_ee.r[2].sd[0] = 1;
+        return;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Native Career save. The hub's Save (0x382380) runs the pre-save copies 0x369838 (garage cars -> CDB upgrades, loop
+// 0x36A058) and 0x2E0138 (play time, upgrades + standings -> Crer), then the card manager 0x338C70, whose WidgetWindow
+// dialogs are gone. This runs the copies and the writer 0x338F88's body directly: every registered section (table
+// 0x4B2620 x 0x14 {tag, version, data, size, callback}, count 0x3DC870; the callback gets 3 before and 4 after its
+// copy) after the 0x90-byte "HSCM" header {magic, 3, 0x90, payload size, checksum, count, {tag, version, size} x n},
+// written to the card file the loader 0x338850 reads. Extended garage slots go to the card's eod_garage_ext.dat.
+extern "C" {
+void f_002DD718(void);  // vehicle id -> vehicle info
+void f_002DD5B8(void);  // (info, out): the car's 0x2A0-byte upgrades record
+void f_002E1638(void);  // (slot, record) -> CDB upgrades slot (4 slots of 0x300)
+void f_002E0138(void);  // play time, upgrades and standings into the Crer section
+void f_00338850_orig(void);
+}
+std::string mc_port_dir(int port);  // runtime/iop/mc.cpp
+
+namespace {
+constexpr uint32_t kCareer = 0x003D9384;       // Crer section data (career struct), 0 outside a Career
+constexpr uint32_t kSections = 0x004B2620, kSectionCount = 0x003DC870, kSectionStride = 0x14;
+constexpr uint32_t kSaveMagic = 0x4D435348, kSaveVersion = 3, kSaveHeader = 0x90, kSaveMaxSections = (0x90 - 0x18) / 0xC;
+constexpr int kNativeGarageSlots = 4;          // CDB upgrades slots 0x2E1638 writes (extended slots live in career_upgrades)
+const char *const kSaveName = "BASLUS-20910DRIVEN";
+
+std::string card_save_dir() { return mc_port_dir(0) + "/" + kSaveName; }
+
+// Guest call with a scratch buffer of `bytes` carved below the caller's stack.
+uint32_t guest_call_buf(void (*fn)(void), uint32_t a0, uint32_t bytes, uint32_t *buf) {
+    const EEState saved = g_ee;
+    const uint32_t base = (g_ee.r[29].uw[0] - bytes - 0x40) & ~0x3Fu;
+    *buf = base;
+    g_ee.r[29].ud[0] = base - 0x100;
+    g_ee.r[4].ud[0] = a0;
+    g_ee.r[5].ud[0] = base;
+    g_ee.r[31].ud[0] = 0;
+    fn();
+    const uint32_t v0 = g_ee.r[2].uw[0];
+    g_ee = saved;
+    return v0;
+}
+
+void section_callback(uint32_t fn, uint32_t phase) {
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = phase;
+    g_ee.r[31].ud[0] = 0;
+    ee_call(fn);
+    g_ee = saved;
+}
+}  // namespace
+
+bool career_save_now(std::string &message) {
+    if (!ee_r32(kCareer)) { message = "No Career is running."; return false; }
+    const uint32_t count = ee_r32(kSectionCount);
+    if (count == 0 || count > kSaveMaxSections) { message = "Career save data is not ready."; return false; }
+    // 0x36A058 for the native slots (with GarageExpansion 0x2E1BB0 counts up to 16; 0x2E1638 holds 4).
+    const int cars = std::min<int>((int)guest_call(f_002E1BB0, 0), kNativeGarageSlots);
+    for (int slot = 0; slot < cars; ++slot) {
+        const uint32_t info = guest_call(f_002DD718, ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4));
+        uint32_t record = 0;
+        guest_call_buf(f_002DD5B8, info, 0x2D0, &record);
+        // the record stays below the stack top for the copy: 0x2E1638 reads it at once
+        const EEState saved = g_ee;
+        g_ee.r[29].ud[0] = record - 0x100;
+        g_ee.r[4].ud[0] = (uint32_t)slot;
+        g_ee.r[5].ud[0] = record;
+        g_ee.r[31].ud[0] = 0;
+        f_002E1638();
+        g_ee = saved;
+    }
+    guest_call(f_002E0138, 0);
+
+    std::vector<uint8_t> file(kSaveHeader, 0);
+    auto put = [&](size_t off, uint32_t v) { std::memcpy(&file[off], &v, 4); };
+    put(0x00, kSaveMagic);
+    put(0x04, kSaveVersion);
+    put(0x08, kSaveHeader);
+    put(0x14, count);
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t s = kSections + i * kSectionStride;
+        const uint32_t data = ee_r32(s + 8), size = ee_r32(s + 12), cb = ee_r32(s + 16);
+        if (!data || size > EE_RAM_SIZE || data > EE_RAM_SIZE - size) { message = "Career save data is not ready."; return false; }
+        put(0x18 + i * 0xC, ee_r32(s));
+        put(0x1C + i * 0xC, ee_r32(s + 4));
+        put(0x20 + i * 0xC, size);
+        if (cb) section_callback(cb, 3);
+        file.insert(file.end(), g_ram + data, g_ram + data + size);
+        if (cb) section_callback(cb, 4);
+    }
+    put(0x0C, (uint32_t)(file.size() - kSaveHeader));
+    put(0x10, eodsave_checksum(file.data() + kSaveHeader, file.size() - kSaveHeader));
+
+    const std::string dir = card_save_dir();
+    std::error_code ec;
+    std::filesystem::create_directories(host_path(dir), ec);
+    const std::string path = dir + "/" + kSaveName, tmp = path + ".tmp";
+    FILE *f = host_fopen(tmp.c_str(), "wb");
+    bool ok = f && std::fwrite(file.data(), 1, file.size(), f) == file.size();
+    if (f) ok = std::fclose(f) == 0 && ok;
+    if (ok) {
+        std::filesystem::rename(host_path(tmp), host_path(path), ec);
+        ok = !ec;
+    }
+    if (!ok) {
+        std::filesystem::remove(host_path(tmp), ec);
+        message = "Could not write the Career save to the Memory Card.";
+        LOG(LOG_CORE, "[CAREER] save failed: %s", path.c_str());
+        return false;
+    }
+    if (!eod::Garage_SaveExtendedSlots(dir)) {
+        message = "Career saved, but the extended garage could not be written.";
+        return false;
+    }
+    LOG(LOG_CORE, "[CAREER] saved %zu bytes (%u sections, money %d) to %s", file.size(), count,
+        (int32_t)ee_r32(ee_r32(kCareer) + 0x84), path.c_str());
+    message = "Career saved to Memory Card.";
+    return true;
+}
+
+// Memory card load (0x338850 -> 1 when the save was read): the extended garage slots come from the same folder.
+extern "C" void f_00338850(void) {
+    f_00338850_orig();
+    if (g_ee.r[2].uw[0]) {
+        const uint32_t v0 = g_ee.r[2].uw[0];
+        eod::Garage_LoadExtendedSlots(card_save_dir());
+        g_ee.r[2].ud[0] = v0;
     }
 }

@@ -93,9 +93,7 @@ struct SessionTransition {
     TransitionTarget target = TransitionTarget::None;
     PendingOfflineMatch offline{};
     PendingCareerWarp career_warp{};
-    bool save_career_first = false;
     bool new_career = false;
-    bool classic_career_hub = false;
     std::string online_arg;
 };
 

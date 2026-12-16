@@ -23,6 +23,8 @@
 #include "match_rules.h"
 #include "mutator_hooks.h"
 #include "race_results.h"
+#include "eve_tracker.h"
+#include "decomp_session_eve.h"
 
 #include "core/config.h"
 #include "platform/pad_script.h"
@@ -53,6 +55,12 @@ void f_00120650_orig(void);
 void f_00120FB8_orig(void);
 void f_0010BBA0_orig(void);
 void f_001039B0_orig(void);
+void f_001766F8(void);
+void f_002031F8(void);
+void f_002DE1F8(void);
+void f_00175648(void);
+void f_001147C8(void);
+void f_0035C3F8(void);  // FrameWaitVblank (vblank / draw completion)
 void f_002A2C98(void);
 void f_002A3220(void);
 void f_002B9858(void);
@@ -143,7 +151,6 @@ struct Plan {
     // mode=career: the main menu answers Career once; the Career's opening screens are answered until the hub
     // has said Drive Around (then src/career_warp.cpp takes over in free roam).
     bool career = false, career_entered = false, career_driving = false;
-    bool career_classic_hub = false; // true = stop at native Career Hub instead of auto Drive Around
 } P;
 
 PendingOfflineMatch g_pending_offline{};
@@ -166,7 +173,6 @@ bool g_unwind_career = false;
 EEStateKind g_ee_state = EEStateKind::Boot;
 void (*g_online_transition_handler)(const SessionTransition &) = nullptr;
 void (*g_hub_arrival_handler)() = nullptr;
-void (*g_career_save_handler)() = nullptr;
 void arm_offline_match_plan(const PendingOfflineMatch &m);
 
 void log(const char *fmt, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0) {
@@ -779,7 +785,6 @@ int consume_main_menu_transition() {
         match_rules::set_active({});
         P.career = true;
         P.career_entered = true;
-        P.career_classic_hub = tr.classic_career_hub;
         eod::engine::request_track("HomeBase");
         if (tr.career_warp.active || tr.career_warp.target_eve >= 0) {
             career_warp_arm(tr.career_warp.target_place, tr.career_warp.target_eve, tr.career_warp.delay_frames);
@@ -955,9 +960,6 @@ void session_request_transition(const SessionTransition &t) {
     if (st != EEStateKind::MainMenu && st != EEStateKind::Boot) {
         g_unwind_active = true;
         if (st == EEStateKind::CareerHub || st == EEStateKind::CareerRoam || st == EEStateKind::CareerEve) {
-            if (t.save_career_first && g_career_save_handler) {
-                g_career_save_handler();
-            }
             g_unwind_career = true;
             // Clear Career Free Roam HomeDriver driving flag / New Career loop flag (0x003D937C)
             if (g_ram) ee_w32(0x003D937C, 0);
@@ -1059,7 +1061,6 @@ extern "C" void f_002A1298(void) {
         P.career = false;
         P.career_entered = false;
         P.career_driving = false;
-        P.career_classic_hub = false;
     }
     // Consume any queued SessionTransition cleanly from MainMenu (kMode == 0x12F).
     if (const int code = consume_main_menu_transition()) {
@@ -1144,7 +1145,6 @@ void clear_held_black_fader_for_menu() {
 
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
-    { static uint32_t last_dbg = 0; if (caller != last_dbg) { last_dbg = caller; std::fprintf(stderr, "TEMPMENU MenuRun caller=%08x a0=%08x\n", caller, g_ee.r[4].uw[0]); } }
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
         clear_held_black_fader_for_menu();
     }
@@ -1219,7 +1219,7 @@ extern "C" void f_00270C10(void) {
             return;
         }
     }
-    if (P.career && P.career_entered && !P.career_driving && !P.career_classic_hub) {
+    if (P.career && P.career_entered && !P.career_driving) {
         // A fresh Career's opening screens (callers from EOD_MENU_RUN_TRACE): the tutorial note (0x3861B4) and the
         // "select Drive Around" note (0x383C94) close with -2; the Career hub (0x36AB8C) answers Drive Around (4).
         // The loading screens (0x2C1A0C) run natively.
@@ -1599,13 +1599,131 @@ extern "C" void f_00120650(void) {
 
 // EveHasMoreEvents (0x120FB8) is checked before each contest in GameDoSingle's inner loop
 // (0x2A2FC4). Online: once the single event has run (P.event_done), returning 0 leaves the Eve
-// (f_00114358 below also sets 0x437BA8, so the RaceDayDo wheel 0x11F640 never opens).
-// Offline hub launches (g_pending_offline) defer to the native answer: after event 1 the
-// contest loop (0x114860) opens the RaceDayDo wheel; a pick returns to this loop and must
-// run 0x120650 -> 0x114860 for the picked event, a quit makes the native tracker answer 0.
+// (f_00114358 below also sets 0x437BA8, so ContestRun 0x114860 ends before RaceDayDo 0x11F640).
+// Offline hub launches (g_pending_offline) defer to the native answer; a Career Eve's RaceDayDo
+// (native, below) picks the next event, which returns to this loop and runs 0x120650 -> 0x114860.
 #include "decomp_race_lifecycle.h"
 
+// Career Eve (CareerDoEve 0x2DDC08 -> ContestRun 0x114860, outside a session match): the race-over panel 0x1039B0,
+// the post-race screen 0x10BBA0 and the Race Day wheel (RaceDayDo 0x11F640) never run. After each recorded event
+// the Unified UI shows its results (every car) with the Eve standings (src/eve_tracker.cpp) and holds the game
+// (overlay_paused) until NEXT EVENT / CONTINUE or QUIT EVE. QUIT EVE: RaceDayDo answers 0 without picking an event
+// (ContestRun ends; Career trackers also get the retail quit record 0x121578) and EveHasMoreEvents answers 0 once,
+// so CareerDoEve leaves through its own teardown (0x11FEE8), awards, unlock and rank checks, as the wheel's Exit.
+namespace {
+bool g_eve_quit = false;
+unified_results::RaceResults g_eve_results;
+bool g_eve_results_ready = false;
+bool career_eve_contest() { return !session_unified_match() && g_contest_run_depth > 0 && eve_tracker::active(); }
+
+// After RunRaceContest recorded the event: its results (every car) with the Eve standings, held until the player answers.
+void show_eve_event_results() {
+    const uint32_t t = eve_tracker::active();
+    if (!g_eve_results_ready || !t) return;
+    g_eve_results_ready = false;
+    unified_results::RaceResults r = g_eve_results;
+    const eve_tracker::Progress p = eve_tracker::progress(t);
+    std::vector<eve_tracker::Row> rows(battle_layout::kMaxCars);
+    const int n = eve_tracker::overall(t, rows.data(), (int)rows.size());
+    // The Eve scored the places of the results struct RunRaceContest recorded (master vtable +116); show those.
+    for (auto &e : r.entries)
+        if (const int place = eve_tracker::slot_place(e.slot); place > 0) e.place = place;
+    std::stable_sort(r.entries.begin(), r.entries.end(), [](const auto &a, const auto &b) { return a.place < b.place; });
+    for (auto &e : r.entries) {
+        const int id = eve_tracker::slot_driver(e.slot);
+        for (int i = 0; i < n; ++i)
+            if (rows[i].id == id) { e.eve_place = rows[i].place; e.eve_points = rows[i].points; break; }
+    }
+    r.eve_final = p.complete;
+    r.eve_events = std::max(1, p.total);
+    r.eve_event = std::clamp(p.done, 1, r.eve_events);
+    log(p.complete ? "career eve: event %u of %u results (%u cars), eve complete" : "career eve: event %u of %u results (%u cars)",
+        (uint32_t)r.eve_event, (uint32_t)r.eve_events, (uint32_t)r.entries.size());
+    {  // the Eve's field is drawn once with unique names (src/battle_bots.cpp name_repeated_drivers)
+        std::vector<std::string> names;
+        for (const auto &e : r.entries) names.push_back(e.driver);
+        std::sort(names.begin(), names.end());
+        for (size_t i = 1; i < names.size(); ++i)
+            if (names[i] == names[i - 1]) std::fprintf(stderr, "[SESSION] career eve: two entrants named '%s'\n", names[i].c_str());
+    }
+    for (const auto &e : r.entries)
+        if (e.local)
+            std::fprintf(stderr, "[SESSION] career eve: player slot %d finished %d, Eve place %d with %d points (leader %d points, %d drivers)\n",
+                         e.slot, e.place, e.eve_place, e.eve_points, n ? rows[0].points : 0, n);
+    unified_results::show(r);
+    while (unified_results::active()) {
+        g_ee.r[31].ud[0] = 0;
+        f_0035C3F8();  // the vblank holds the game (overlay_paused) until the player answers
+    }
+    const unified_results::Choice c = unified_results::take_choice();
+    if (!p.complete && c == unified_results::Choice::Restart) {
+        log("career eve: QUIT EVE");
+        g_eve_quit = true;
+    }
+}
+}  // namespace
+
+// RaceDayDo (0x11F640, ContestRun's per-event step; a0 = ContestRun's "score this event" flag): the retail Race Day
+// wheel (0x36E6F0) never opens. Its Event pick (0x36E340) is reproduced:
+//  - first pass of a ContestRun (0x4394E0 == 4, set by 0x11F9C0): run the event already set up and score it; the
+//    race starts through ContestRun's own pre-picked-event start (0x2DE1F8 ? 0x1147C8 : state 0x1102).
+//  - after a race: select the Eve's next event (SelectEvent 0x120BE8; ContestRun ends, CareerDoEve sets it up and
+//    ContestRun races it on its pre-picked path 0x120EE0), or none once the Eve is complete / quit (HasMore -> 0).
+// Kept state side effects of the retail RaceDayDo: 0x120EB8 (0x3C4BEC set: the race state 0x4394E0 becomes 2, so a
+// pre-picked event is never raced twice), RequestPhysicsUnpause (0x1766F8),
+// game input back on (0x2031F8(1); RunRaceContest turned it off before its post-race screen 0x10BBA0).
+extern "C" void f_0011F640(void) {
+    const uint32_t completed = g_ee.r[4].uw[0];
+    const uint32_t t = eve_tracker::active();
+    const EEState saved = g_ee;
+    if (ee_r32(0x003C4BEC)) {  // 0x120EB8: the pre-picked event (ContestRun 0x120EE0) has run
+        ee_w32(0x003C4BEC, 0);
+        ee_w32(0x004394E0, 2);
+    }
+    f_001766F8();
+    int run = 0;
+    if (g_eve_quit) {
+        eve_tracker::quit_eve(t);
+        ee_w32(0x00437BA8, 1);
+        log("career eve: quit, leaving the Eve");
+    } else if (ee_r32(0x004394E0) == 4) {
+        if (completed) ee_w32(completed, 1);
+        ee_w32(0x004394E0, 0x1C02);
+        f_002DE1F8();
+        g_ee.r[4].sd[0] = (int32_t)completed;
+        g_ee.r[5].sd[0] = (int32_t)completed;
+        if (g_ee.r[2].ud[0] != 0) {
+            f_001147C8();
+        } else {
+            g_ee.r[4].sd[0] = 0x1102;
+            f_00175648();
+        }
+        run = 1;
+    } else {
+        const int next = eve_tracker::next_event(t);
+        if (next >= 0) {
+            g_ee.r[4].sd[0] = next;
+            f_00120BE8();
+            ee_w32(0x004394E0, 2);
+            log("career eve: next event (tracker entry %d)", next);
+        } else {
+            log("career eve: Eve complete, leaving the Eve");
+        }
+    }
+    g_ee.r[4].sd[0] = 1;
+    f_002031F8();
+    g_ee = saved;
+    ee_w32(0x004394DC, run);
+    ret_s32(run);
+}
+
 extern "C" void f_00120FB8(void) {
+    if (g_eve_quit) {
+        g_eve_quit = false;
+        log("career eve quit -> leave Eve inner loop");
+        ret_s32(0);
+        return;
+    }
     if (g_unwind_active || (session_unified_match() && P.event_done)) {
         log("event finished / unwind -> leave Eve inner loop");
         ret_s32(0);
@@ -1629,14 +1747,16 @@ void session_abort_event() {
 }
 
 // The native contest clears the exit flag during teardown. Its caller ContestRun (0x114860, loop at
-// 0x114B48) checks it right after return: clear -> RaceDayDo 0x11F640 opens the retail Eve event list
-// ("Standings / Event / Exit") over the frozen world. A session match (finished, quit or restarted) sets it,
+// 0x114B48) checks it right after return: clear -> RaceDayDo 0x11F640 (native below: Career Eves pick their
+// next event; the retail "Standings / Event / Exit" wheel never opens). A session match (finished, quit or restarted) sets it,
 // so ContestRun returns to GameDoSingle, EveHasMoreEvents (f_00120FB8) answers 0 and the session unwinds to
 // the main menu (f_002A1298), where the Unified UI opens: the results view of a finished offline match
 // (collected at 0x114620 below), else the hub, or a queued transition starts the next match.
 extern "C" void f_00114358() {
     const bool session_match = session_unified_match() && g_ee.r[31].uw[0] == 0x00114BA0;
+    const bool career = career_eve_contest();
     eod_race_00114358();
+    if (career) show_eve_event_results();
     if (!session_match) return;
     ee_w32(0x00437BA8, 1);
 }
@@ -1647,8 +1767,19 @@ extern "C" void f_00114358() {
 // would draw, the final standings (live race director / master, every car) are kept for the Unified UI results
 // view and the loop flag is cleared exactly as Continue does, so the contest ends and unwinds to the main menu.
 extern "C" void f_001039B0(void) {
-    if (!session_unified_match()) { f_001039B0_orig(); return; }
+    const bool career = career_eve_contest();
+    if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
+    if (career) {
+        if (ee_r32(0x00437BAC) == 0) {
+            g_eve_results = race_results::collect(0, false);
+            g_eve_results_ready = true;
+            race_results::log(g_eve_results);
+        }
+        log("career eve race over -> Unified UI results");
+        ee_w32(0x00437BB8, 0);
+        return;
+    }
     if (!P.net && !g_unwind_active && ee_r32(0x00437BAC) == 0) {
         g_finished_results = race_results::collect(0, false);
         g_finished_results_ready = true;
@@ -1660,6 +1791,6 @@ extern "C" void f_001039B0(void) {
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
-    if (!session_unified_match()) { f_0010BBA0_orig(); return; }
+    if (!session_unified_match() && !career_eve_contest()) { f_0010BBA0_orig(); return; }
     log("post-race screen 0x10BBA0 skipped");
 }

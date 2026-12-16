@@ -137,8 +137,20 @@ constexpr uint32_t kAwardsEntries = 20;
 // bad cookie). The array moves to the tail of the grown master (tools/recomp.py IMM_REMAP_EXTRA).
 constexpr uint32_t kWrangleTargets = 0x60;
 constexpr uint32_t kWrangleMasterSize = kWrangleTargets + kMaxCars * 4;
-// EveTracker event points records (+0x18A0 + event * 0xF8) hold 20 finishers: 0x121590 records that many (tools/recomp.py).
-constexpr uint32_t kEveRecordEntries = 20;
+// EveTracker results tables (src/eve_tracker.cpp) in free kernel RAM below kGuestBase. Native the tracker held 20
+// finishers per event record (+0x18A0 + event * 0xF8) and 30 rows per Eve standings (+0x14 + eve * 0xBC); every car
+// is recorded here instead. Header word 0 = owning tracker. Events {valid, type, count, kMaxCars x {i16 driver key,
+// i16 score, i16 place, i16 finished}}; standings {count, 0, kMaxCars x {i16 driver key, i16 place, i16 value, i16 points}}.
+constexpr uint32_t kEveStore = 0x00083000;
+constexpr uint32_t kEveEventsMax = 16;     // tracker +0x1818 event records (+0x18A0 .. +0x2820)
+constexpr uint32_t kEveStandingsMax = 32;  // tracker done flags +0xCC + eve * 0xBC (init 0x1218C0 clears 32)
+constexpr uint32_t kEveEntryBytes = 8;
+constexpr uint32_t kEveEventStride = 12 + kMaxCars * kEveEntryBytes;
+constexpr uint32_t kEveRowBytes = 8;
+constexpr uint32_t kEveStandingStride = 8 + kMaxCars * kEveRowBytes;
+constexpr uint32_t kEveEvents = kEveStore + 0x10;
+constexpr uint32_t kEveStandings = kEveEvents + kEveEventsMax * kEveEventStride;
+static_assert(kEveStandings + kEveStandingsMax * kEveStandingStride <= kGuestBase);
 // Race results struct filled by the master's vtable+116 (via 0x1D9B60 / 0x1D9C78): native 0x100 bytes,
 // header then 12-byte per-car records from +0x14 (20 cars). Grown to every car; callers' stack buffers
 // (0x102808, 0x1039B0, 0x105270, 0x105510, 0x1141F8, 0x204620, RunRaceContest) grow by kResultsGrow.
@@ -221,6 +233,11 @@ constexpr uint32_t kP2PRecords = 0x6AE8;
 constexpr uint32_t kP2PRanks = kP2PRecords + kMaxCars * 0x30;
 constexpr uint32_t kP2PTail = kP2PRanks + kMaxCars * 4;
 constexpr uint32_t kP2PSize = kP2PTail + 0x20;
+// Model instance table (pointer 0x4C96C0, 0x14-byte records {in use, refcount, proto, inst, tex handles}; allocated
+// by 0x34D1F8). Native 4096 records ("Can't build model! (Increase MAX_MODELS)" at 0x34BD60): Gilroy at 128 cars
+// needs more. Scanned to the cap by ModelLoad 0x34BB10 (x2 unrolled lookup + free-slot search), relink 0x34B818 and
+// teardown 0x34D088 (x8 unrolled); everything else indexes by handle * 0x14. Stays below 0x8000 (signed slti imm).
+constexpr uint32_t kModelSlots = 16384;
 // CarChunkSys car_tex slot count (0x306470 frees ten at a time, so a multiple of 10 >= kMaxCars).
 constexpr uint32_t kCarChunkSlots = (kMaxCars + 9) / 10 * 10;
 // Per-car record slots of KillDerbyMaster and DemoDerbyMaster. Their slot initialisers (0x140718 unrolled x5,
@@ -230,6 +247,12 @@ constexpr uint32_t kRaceMasterSlots = (kMaxCars + 9) / 10 * 10;
 constexpr uint32_t kKillDerbyNative = 20;
 constexpr uint32_t kKillDerbyTail = 0x8 + kRaceMasterSlots * 0x48;
 constexpr uint32_t kKillDerbySize = kKillDerbyTail + 0x1C;
+// FootballMaster (Red Rover, ctor 0x13F3F0, native 0x94): "in the end zone" flags int[20] at +0x40 (cleared 0x143958,
+// set 0x143BA8 per participant, read 0x143D60 by car +0x1DC index), then a word at +0x90. Past 20 cars 0x143BA8 ran
+// over the block footer and the next heap block (MemFree bad cookie after a 64/128-car Red Rover). The flags move to
+// the tail of the grown object, one word per car.
+constexpr uint32_t kFootballFlags = 0x94;
+constexpr uint32_t kFootballMasterSize = kFootballFlags + kMaxCars * 4;
 // TrailerMaster (native 0x250: 20 x 0x1C at +0xC, tail +0x23C..+0x250).
 constexpr uint32_t kTrailerMasterTail = 0xC + kMaxCars * 0x1C;
 constexpr uint32_t kTrailerMasterSize = kTrailerMasterTail + 0x14;
@@ -243,7 +266,8 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
               kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
               kIncidentFlags + kMaxCars <= 0x000FE000 &&
-              kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000);
+              kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000 && kFootballMasterSize < 0x8000 &&
+              kModelSlots % 8 == 0 && kModelSlots < 0x8000);
 
 // CarMgr::info (heap block, pointer at 0x00495D80; init 0x2134A0 in src/car_slots.cpp): native 0x1818 bytes =
 // 20 car records of 0x12C, two counters at +0x1770/+0x1774, index tables A[20] at +0x1778 and B[20] at

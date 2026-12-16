@@ -35,6 +35,17 @@ void platform_get_pad(int, HostPadState *) {}
 // the native functions the wrappers sit on
 static int s_orig_calls[8];
 static int32_t s_orig_result;
+// Native Choose Eve (0x3711E8) guest calls; not exercised here.
+extern "C" void f_00125558() {}
+extern "C" void f_0012A460() {}
+extern "C" void f_002E27F8() {}
+extern "C" void f_002E2EC8() {}
+extern "C" void f_002E2ED8() {}
+extern "C" void f_002E4280() {}
+extern "C" void f_002E5238() {}
+extern "C" void f_002E52B8() {}
+extern "C" void f_0035C3F8() {}
+extern "C" void f_00372160() {}
 extern "C" void f_001C31A0_orig() {}
 extern "C" void eod_cam_001C31A0() { f_001C31A0_orig(); }
 extern "C" void f_001D2DC8_orig() {}

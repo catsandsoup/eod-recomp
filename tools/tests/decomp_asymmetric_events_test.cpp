@@ -565,7 +565,10 @@ static void verify_exact(const char *label, void (*wrapped)(), void (*orig)(),
         }
     }
     if (std::memcmp(g_ram + ram_lo, orig_ram.data(), orig_ram.size()) != 0) {
-        std::fprintf(stderr, "FAIL [%s]: RAM [%08x..%08x) differs\n", label, ram_lo, ram_hi);
+        uint32_t at = 0;
+        while (g_ram[ram_lo + at] == orig_ram[at]) ++at;
+        std::fprintf(stderr, "FAIL [%s]: RAM [%08x..%08x) differs from %08x (new %02x, orig %02x)\n", label, ram_lo, ram_hi,
+                     ram_lo + at, g_ram[ram_lo + at], orig_ram[at]);
         ++s_failures;
     }
     if (std::memcmp(g_ram + glob_lo, orig_glob.data(), orig_glob.size()) != 0) {

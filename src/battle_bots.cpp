@@ -11,6 +11,7 @@
 #include "battle_driver.h"
 #include "battle_events.h"
 #include "battle_layout.h"
+#include "eve_tracker.h"
 #include "grid_spawn.h"
 #include "session_start.h"
 #include "visual_car_list.h"
@@ -27,6 +28,7 @@
 #include <vector>
 #include <cmath>
 #include <cstring>
+#include <string>
 
 extern "C" {
 void f_00167C70_orig(void);
@@ -478,6 +480,142 @@ extern "C" void f_0012AEF0(void) {
     pending_mix = (variant > 1 || (is_battle_cp && (session_ai_override() > 0 || (!online && g_config.offline_ai_bots > 0)))) ? 1 : 0;
 }
 
+namespace {
+// A grid past the roster repeats driver numbers (0x12AEF0's fill), so the field would show the same driver twice.
+// Every repeat (driver number d, occurrence k >= 1 in participant order; the Eve standings key d | k << 10,
+// src/eve_tracker.cpp) gets its own name: a first name and a last name from the retail driver table (0x3CBEE0, +8),
+// combined, never a retail driver's full name and never another repeat's. The name is a pure function of (d, k) and
+// the retail table: the same entrant keeps it for every event of an Eve, on every machine.
+struct FieldNames {
+    std::vector<std::string> first, last;
+    std::vector<std::string> taken;       // retail full names + names handed out
+    std::vector<int> ids;                 // retail driver numbers, table order
+    std::vector<std::vector<std::string>> by_occurrence;  // [k - 1][driver index]
+    bool built = false;
+};
+FieldNames g_field_names;
+
+std::string driver_text(uint32_t addr, uint32_t size) {
+    std::string out;
+    for (uint32_t i = 0; i < size; ++i) { const char c = static_cast<char>(ee_r8(addr + i)); if (!c) break; out += c; }
+    return out;
+}
+
+void field_names_build() {
+    FieldNames &f = g_field_names;
+    const uint32_t table = ee_r32(kDriverTable);
+    const int32_t count = static_cast<int32_t>(ee_r32(kDriverCount));
+    if (f.built || !ram_object(table, 1) || count <= 0) return;
+    auto add = [](std::vector<std::string> &v, const std::string &x) { if (!x.empty() && std::find(v.begin(), v.end(), x) == v.end()) v.push_back(x); };
+    for (int32_t i = 0; i < count; ++i) {
+        const uint32_t rec = table + static_cast<uint32_t>(i) * kRecordStride;
+        const std::string name = driver_text(rec + 8, 64);
+        f.ids.push_back(static_cast<int32_t>(ee_r32(rec + 4)));
+        add(f.taken, name);
+        const size_t sp = name.find(' ');
+        if (sp == std::string::npos) continue;  // one-word names (nicknames) belong to their driver alone
+        add(f.first, name.substr(0, sp));
+        add(f.last, name.substr(sp + 1));
+    }
+    f.built = !f.first.empty() && !f.last.empty();
+}
+
+// Occurrence k (>= 1) of driver number id; empty when the table has no such driver.
+std::string field_name(int id, int k) {
+    FieldNames &f = g_field_names;
+    field_names_build();
+    if (!f.built || k < 1) return {};
+    const auto at = std::find(f.ids.begin(), f.ids.end(), id);
+    if (at == f.ids.end()) return {};
+    const size_t combos = f.first.size() * f.last.size();
+    while (static_cast<int>(f.by_occurrence.size()) < k) {  // canonical order: occurrence, then table order
+        const uint32_t occ = static_cast<uint32_t>(f.by_occurrence.size()) + 1;
+        std::vector<std::string> row;
+        for (size_t d = 0; d < f.ids.size(); ++d) {
+            const uint32_t h = (static_cast<uint32_t>(f.ids[d]) * 2654435761u) ^ (occ * 40503u + 0x9E3779B9u);
+            std::string name;
+            for (size_t probe = 0; probe < combos && name.empty(); ++probe) {
+                const size_t c = (h + probe) % combos;
+                std::string cand = f.first[c % f.first.size()] + " " + f.last[c / f.first.size()];
+                if (std::find(f.taken.begin(), f.taken.end(), cand) == f.taken.end()) name = std::move(cand);
+            }
+            if (name.empty())  // every combination used (a table of very few drivers): number the generation
+                name = f.first[h % f.first.size()] + " " + f.last[(h >> 8) % f.last.size()] + " " + std::to_string(occ + 1);
+            f.taken.push_back(name);
+            row.push_back(std::move(name));
+        }
+        f.by_occurrence.push_back(std::move(row));
+    }
+    return f.by_occurrence[static_cast<size_t>(k) - 1][static_cast<size_t>(at - f.ids.begin())];
+}
+
+// An Eve draws its field once: the AI driver numbers its first event's roster (0x12AEF0's DAVMap fill) handed out, in
+// participant order, are given to every later event of that Eve before 0x1116E0 resolves the records, so each event
+// races the same entrants (driver number + occurrence = Eve standings key) whatever DAVMap picked for its contest.
+// The humans (0x439708 table, +4 number) and records that are not retail drivers (ghost -20, special roles) keep theirs.
+struct EveField { uint32_t tracker = 0; std::vector<int32_t> ids; };
+EveField g_eve_field;
+
+bool retail_ai_driver(int32_t id) {
+    const uint32_t humans = ee_r32(0x00439858);
+    for (uint32_t i = 0; i < humans && i < 8; ++i)
+        if (static_cast<int32_t>(ee_r32(kHumanTable + i * kRecordStride + 4)) == id) return false;
+    const uint32_t table = ee_r32(kDriverTable);
+    const int32_t count = static_cast<int32_t>(ee_r32(kDriverCount));
+    for (int32_t i = 0; i < count && ram_object(table, 1); ++i)
+        if (static_cast<int32_t>(ee_r32(table + static_cast<uint32_t>(i) * kRecordStride + 4)) == id) return true;
+    return false;
+}
+
+void keep_eve_field(uint32_t description) {
+    using namespace decomp_battle;
+    const uint32_t t = eve_tracker::active();
+    if (!t || !ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const uint32_t records = description + kDescOffRecords;
+    const int32_t n = std::min<int32_t>(static_cast<int32_t>(ee_r32(description + kDescOffCarCount)), static_cast<int32_t>(battle_layout::kSetupCapacity));
+    EveField &f = g_eve_field;
+    const bool first = eve_tracker::first_event(t) || f.tracker != t;
+    if (first) { f.tracker = t; f.ids.clear(); }
+    size_t k = 0;
+    int changed = 0;
+    for (int32_t i = 0; i < n; ++i) {
+        const uint32_t at = records + static_cast<uint32_t>(i) * kCarRecordStride + kCarOffDriverId;
+        const int32_t id = static_cast<int32_t>(ee_r32(at));
+        if (!retail_ai_driver(id)) continue;
+        if (k < f.ids.size()) {
+            if (f.ids[k] != id) { ee_w32(at, static_cast<uint32_t>(f.ids[k])); ++changed; }
+        } else {
+            f.ids.push_back(id);  // first event, or a later event with more cars: the field grows once
+        }
+        ++k;
+    }
+    if (!first && changed) std::fprintf(stderr, "[roster] Eve field kept: %d of %zu AI drivers restored\n", changed, k);
+}
+
+// After 0x1116E0 resolved the records: name every repeated AI driver (+0x04 name[64], +0x68 driver number).
+void name_repeated_drivers(uint32_t description) {
+    using namespace decomp_battle;
+    if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const uint32_t records = description + kDescOffRecords;
+    const int32_t n = std::min<int32_t>(static_cast<int32_t>(ee_r32(description + kDescOffCarCount)), static_cast<int32_t>(battle_layout::kSetupCapacity));
+    int renamed = 0;
+    for (int32_t i = 0; i < n; ++i) {
+        const uint32_t rec = records + static_cast<uint32_t>(i) * kCarRecordStride;
+        if (ee_r32(rec + kCarOffType) != kCarTypeAi) continue;
+        const int32_t id = static_cast<int32_t>(ee_r32(rec + kCarOffDriverId));
+        int k = 0;
+        for (int32_t j = 0; j < i; ++j) k += static_cast<int32_t>(ee_r32(records + static_cast<uint32_t>(j) * kCarRecordStride + kCarOffDriverId)) == id;
+        if (!k) continue;
+        const std::string name = field_name(id, k);
+        if (name.empty()) continue;
+        for (uint32_t c = 0; c < 63; ++c) ee_w8(rec + kCarOffDriverName + c, c < name.size() ? static_cast<uint8_t>(name[c]) : 0);
+        ee_w8(rec + kCarOffDriverName + 63, 0);
+        ++renamed;
+    }
+    if (renamed) std::fprintf(stderr, "[roster] %d repeated drivers named (field of %d)\n", renamed, n);
+}
+}  // namespace
+
 extern "C" void f_001116E0(void) {
     const uint32_t description = arg_u32(0);
     if (pending_mix) {
@@ -494,6 +632,8 @@ extern "C" void f_001116E0(void) {
         }
     }
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_pre(description);
+    keep_eve_field(description);
     eod_battle_001116E0();
+    name_repeated_drivers(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_post(description);
 }

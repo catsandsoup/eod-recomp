@@ -1764,15 +1764,18 @@ void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, const unified
     // Title block: what was played and where the local player placed.
     float y = 26 * s;
     const float x0 = bx + 48 * k, x1 = bx + bw - 48 * k;
-    text(d, 30 * s, x0, y, kOrange, r.aborted ? "EVENT ABANDONED" : "EVENT RESULTS");
+    text(d, 30 * s, x0, y, kOrange, r.aborted ? "EVENT ABANDONED" : r.eve_final ? "EVE COMPLETE" : "EVENT RESULTS");
     std::string sub = upper(r.event);
     if (!r.track.empty()) sub += "  |  " + upper(r.track);
     sub += "  |  " + std::to_string(n) + (n == 1 ? " CAR" : " CARS");
     if (r.kind == unified_results::Kind::Race && r.laps_total > 0)
         sub += "  |  " + std::to_string(r.laps_total) + (r.laps_total == 1 ? " LAP" : " LAPS");
+    const bool eve = r.eve_events > 0;
+    if (eve) sub += "  |  EVENT " + std::to_string(r.eve_event) + " OF " + std::to_string(r.eve_events);
     text(d, fit(d, 19 * s, x1 - x0, sub.c_str()), x0, y + tp(d, 30 * s) + 6 * s, kGrey, sub.c_str());
     if (me) {
-        const std::string head = "YOU FINISHED " + upper(unified_results::ordinal(me->place)) + " OF " + std::to_string(n);
+        std::string head = "YOU FINISHED " + upper(unified_results::ordinal(me->place)) + " OF " + std::to_string(n);
+        if (eve && me->eve_place > 0) head += "  |  EVE " + upper(unified_results::ordinal(me->eve_place));
         const float hp = fit(d, 30 * s, (x1 - x0) * 0.5f, head.c_str());
         text(d, hp, x1 - text_size(d, hp, head.c_str()).x, y, kWhite, head.c_str());
     }
@@ -1794,8 +1797,10 @@ void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, const unified
     text(d, hpx, cst, hy, kGrey, "STATUS");
     if (race) {
         text(d, hpx, ctime, hy, kGrey, "TIME");
-        text(d, hpx, cbest, hy, kGrey, "BEST LAP");
+        text(d, hpx, cbest, hy, kGrey, eve ? "EVE PTS" : "BEST LAP");
         text(d, hpx, claps - text_size(d, hpx, "LAPS").x, hy, kGrey, "LAPS");
+    } else if (eve) {
+        text(d, hpx, tx1 - text_size(d, hpx, "EVE PTS").x, hy, kGrey, "EVE PTS");
     }
     const float ry0 = hy + tp(d, hpx) + 10 * s;
     dl->AddLine(ImVec2(tx0, ry0 - 5 * s), ImVec2(tx1, ry0 - 5 * s), IM_COL32(234, 179, 8, 90), 1.5f * s);
@@ -1831,10 +1836,12 @@ void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, const unified
                        : e.status == Status::Quit     ? "ABANDONED"
                                                       : (race ? "DID NOT FINISH" : "STILL RUNNING");
         const ImU32 stc = e.status == Status::Finished ? kGreen : e.status == Status::Wrecked ? kRed : kGrey;
-        text_fit_clipped(d, px, cst, ty, (race ? ctime : tx1) - cst - 12 * s, stc, st);
+        const std::string pts = e.eve_points >= 0 ? std::to_string(e.eve_points) : "-";
+        text_fit_clipped(d, px, cst, ty, (race ? ctime : eve ? tx1 - tw * 0.1f : tx1) - cst - 12 * s, stc, st);
+        if (!race && eve) text(d, px, tx1 - text_size(d, px, pts.c_str()).x, ty, col, pts.c_str());
         if (race) {
             text(d, px, ctime, ty, col, clock(e.status == Status::Finished ? e.time_s : -1).c_str());
-            text(d, px, cbest, ty, col, clock(e.best_lap_s).c_str());
+            text(d, px, cbest, ty, col, eve ? pts.c_str() : clock(e.best_lap_s).c_str());
             const std::string laps = e.laps >= 0 ? std::to_string(e.laps) : "-";
             text(d, px, claps - text_size(d, px, laps.c_str()).x, ty, col, laps.c_str());
         }
@@ -1846,7 +1853,9 @@ void draw_results(ImDrawList *dl, frontend::Menu &m, const Ctx &c, const unified
         dl->AddRectFilled(ImVec2(sx, ry0), ImVec2(sx + 5 * s, ry1), IM_COL32(255, 255, 255, 24), 3 * s);
         dl->AddRectFilled(ImVec2(sx, ty), ImVec2(sx + 5 * s, ty + th), kOrange, 3 * s);
     }
-    draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "SCROLL"}, {G::Accept, "CONTINUE"}, {G::Reset, "RESTART EVENT"}});
+    if (r.eve_final) draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "SCROLL"}, {G::Accept, "CONTINUE"}});
+    else if (eve) draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "SCROLL"}, {G::Accept, "NEXT EVENT"}, {G::Reset, "QUIT EVE"}});
+    else draw_hub_footer(d, c, m, bx, bw, k, {{G::Navigate, "SCROLL"}, {G::Accept, "CONTINUE"}, {G::Reset, "RESTART EVENT"}});
 }
 
 }  // namespace

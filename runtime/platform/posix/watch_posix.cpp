@@ -83,33 +83,39 @@ void debug_watch_init() {
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+#include <cerrno>
 #include "../../core/memory.h"
 #include "ee.h"
 namespace {
-uint8_t *g_watch, *g_page; std::atomic<int> g_open{0}; int g_hits;
+uint8_t *g_watch, *g_page; std::atomic<int> g_open{0}; int g_hits; uint32_t g_len = 0x40;
 void on_fault(int sig, siginfo_t *si, void *) {
     uint8_t *a = static_cast<uint8_t *>(si->si_addr);
-    if (a < g_page || a >= g_page + 16384) { signal(sig, SIG_DFL); return; }
-    if (a >= g_watch && a < g_watch + 4 && g_hits < 200) {
-        ++g_hits; uint32_t v; memcpy(&v, g_watch, 4);
-        fprintf(stderr, "TEMPDBG9 write %p (+%ld) old %08x EE pc=%08x ra=%08x a0=%08x a1=%08x v0=%08x v1=%08x s0=%08x s1=%08x\n", (void*)a, (long)(a-g_watch), v,
-                g_ee.pc, g_ee.r[31].uw[0], g_ee.r[4].uw[0], g_ee.r[5].uw[0], g_ee.r[2].uw[0], g_ee.r[3].uw[0], g_ee.r[16].uw[0], g_ee.r[17].uw[0]);
+    if (!g_page || a < g_page || a >= g_page + 16384) { signal(sig, SIG_DFL); return; }
+    if (a >= g_watch && a < g_watch + g_len && g_hits < 400) {
+        ++g_hits;
+        fprintf(stderr, "TEMPDBG9 write +%ld EE pc=%08x ra=%08x a0=%08x a1=%08x a2=%08x v0=%08x v1=%08x s0=%08x s1=%08x s2=%08x s3=%08x sp=%08x\n", (long)(a-g_watch),
+                g_ee.pc, g_ee.r[31].uw[0], g_ee.r[4].uw[0], g_ee.r[5].uw[0], g_ee.r[6].uw[0], g_ee.r[2].uw[0], g_ee.r[3].uw[0], g_ee.r[16].uw[0], g_ee.r[17].uw[0], g_ee.r[18].uw[0], g_ee.r[19].uw[0], g_ee.r[29].uw[0]);
     }
     mprotect(g_page, 16384, PROT_READ | PROT_WRITE); g_open = 1;
 }
 }
-void debug_watch_init() {
-    const char *w = getenv("EOD_WATCHW");
-    if (!w) return;
-    uint32_t ee = (uint32_t)strtoul(w, nullptr, 16) & (EE_RAM_SIZE - 1);
-    g_watch = g_ram + ee;
+extern "C" void eod_tempdbg_arm(uint32_t ee, uint32_t len) {
+    static bool once = false;
+    if (!getenv("EOD_TEMPDBG")) return;
+    if (g_page) mprotect(g_page, 16384, PROT_READ | PROT_WRITE);
+    g_watch = g_ram + ee; g_len = len;
     g_page = (uint8_t *)((uintptr_t)g_watch & ~(uintptr_t)16383);
-    struct sigaction sa = {}; sa.sa_flags = SA_SIGINFO; sa.sa_sigaction = on_fault;
-    sigaction(SIGBUS, &sa, nullptr); sigaction(SIGSEGV, &sa, nullptr);
-    std::thread([] { for (;;) { usleep(20); if (g_open.exchange(0)) mprotect(g_page, 16384, PROT_READ); } }).detach();
-    mprotect(g_page, 16384, PROT_READ);
-    fprintf(stderr, "TEMPDBG9 watch %08x\n", ee);
+    if (g_watch + len > g_page + 16384) fprintf(stderr, "TEMPDBG9 range crosses page\n");
+    if (!once) {
+        once = true;
+        struct sigaction sa = {}; sa.sa_flags = SA_SIGINFO; sa.sa_sigaction = on_fault;
+        sigaction(SIGBUS, &sa, nullptr); sigaction(SIGSEGV, &sa, nullptr);
+        std::thread([] { for (;;) { usleep(20); if (g_open.exchange(0)) mprotect(g_page, 16384, PROT_READ); } }).detach();
+    }
+    int rc = mprotect(g_page, 16384, PROT_READ);
+    fprintf(stderr, "TEMPDBG9 armed %08x len %x rc %d errno %d page %p\n", ee, len, rc, errno, (void*)g_page);
 }
+void debug_watch_init() {}
 #else
 void debug_watch_init() {}
 #endif

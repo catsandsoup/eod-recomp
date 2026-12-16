@@ -439,7 +439,7 @@ if(BUILD_TESTING)
   target_include_directories(eod_live_cheats_test PRIVATE runtime runtime/include src gen)
   target_compile_definitions(eod_live_cheats_test PRIVATE EOD_IMPACTS_PURE_TEST)
   add_test(NAME LiveCheats COMMAND eod_live_cheats_test)
-  add_executable(eod_career_unlocks_test tools/tests/career_unlocks_test.cpp src/hle_career.cpp src/hle_showroom.cpp src/career_upgrades.cpp src/hle_nascar_class.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
+  add_executable(eod_career_unlocks_test tools/tests/career_unlocks_test.cpp src/hle_career.cpp runtime/ui/results_screen.cpp src/hle_showroom.cpp src/career_upgrades.cpp src/hle_nascar_class.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
   target_include_directories(eod_career_unlocks_test PRIVATE runtime runtime/include src gen)
   add_test(NAME CareerUnlocks COMMAND eod_career_unlocks_test)
   add_executable(eod_showroom_camera_test tools/tests/showroom_camera_test.cpp src/hle_showroom.cpp src/career_upgrades.cpp src/hle_nascar_class.cpp runtime/core/config.cpp runtime/core/eodsave.cpp)
@@ -466,7 +466,7 @@ if(BUILD_TESTING)
   target_include_directories(battle_events_test PRIVATE runtime runtime/include src)
   add_test(NAME battle_event_resources COMMAND battle_events_test)
   set_tests_properties(battle_event_resources PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
-  add_executable(session_start_test tests/session_start_test.cpp src/session_start.cpp runtime/core/config.cpp runtime/vfs/layered_vfs.cpp)
+  add_executable(session_start_test tests/session_start_test.cpp src/session_start.cpp runtime/ui/results_screen.cpp runtime/core/config.cpp runtime/vfs/layered_vfs.cpp)
   target_include_directories(session_start_test PRIVATE runtime runtime/include src)
   target_link_libraries(session_start_test PRIVATE eod_core)
   add_test(NAME session_start_parser COMMAND session_start_test)
@@ -476,7 +476,7 @@ if(BUILD_TESTING)
   find_package(Threads REQUIRED)
   target_link_libraries(arcade_mod_badges_test PRIVATE Threads::Threads)
   add_test(NAME ArcadeModBadges COMMAND arcade_mod_badges_test "${CMAKE_CURRENT_BINARY_DIR}/test-arcade-mod-badges")
-  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src)
@@ -510,7 +510,7 @@ if(BUILD_TESTING)
   add_test(NAME phase2_stability COMMAND phase2_stability_test)
   set_tests_properties(phase2_stability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4A: Native OS resolution detection/live switching, zero letterboxing/Hor+, uncapped FPS & live VSync
-  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4a_display_vsync_test PRIVATE runtime runtime/include src)
@@ -529,7 +529,7 @@ if(BUILD_TESTING)
   add_test(NAME phase4a_display_vsync COMMAND phase4a_display_vsync_test)
   set_tests_properties(phase4a_display_vsync PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4B: Logical Culling, 4K/Widescreen Crispness, Live Detail Tiers, Permanent Debris & Live FOV Slider
-  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4b_culling_lod_fov_test PRIVATE runtime runtime/include src)
@@ -751,12 +751,13 @@ if(BUILD_TESTING)
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_011.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_012.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_014.c
+      ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_015.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_016.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_017.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_036.c)
     add_custom_command(OUTPUT ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
-        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0,147AF0,149A10,149BF8,149C20,149F08,149F90,14A0E8,159B60,164E60,165E88,165F08,166468,166480,166708,1DA018
+        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0,147AF0,149A10,149BF8,149C20,149F08,149F90,14A0E8,159B60,164E60,165E88,165F08,166468,166480,166708,1DA018,15A4E8
         --out ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
@@ -809,7 +810,7 @@ if(BUILD_TESTING)
       ${EOD_SESSION_EVE_TEST_GEN}/rec_069.c)
     add_custom_command(OUTPUT ${EOD_SESSION_EVE_TEST_SOURCES}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
-        --only 114860,11F640,120650,120BE8,123B98,176710,1766F8,190B00,1C6A50,1D4078,1D5420,1D5438,257630,266AD8,267310,2A2C98,2A3220
+        --only 114860,120650,120BE8,123B98,176710,1766F8,190B00,1C6A50,1D4078,1D5420,1D5438,257630,266AD8,267310,2A2C98,2A3220
         --out ${EOD_SESSION_EVE_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}

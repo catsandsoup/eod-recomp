@@ -92,7 +92,6 @@ constexpr uint32_t kFltNeg999    = 0xC479C000u;  // -999.0f
 
 // ---- Guest Originals (config/hle.txt `wrap` targets) ----
 extern "C" {
-void f_0011F640_orig(void);
 void f_00114860_orig(void);
 void f_00120650_orig(void);
 void f_00120BE8_orig(void);
@@ -368,121 +367,6 @@ inline void mat3_mul_sw(uint32_t a, uint32_t b, uint32_t out) {
     for (int i = 0; i < 9; ++i) {
         sw(out + static_cast<uint32_t>(i) * 4u, fb(tmp[i]));
     }
-}
-
-// ---- 1. 0x0011F640: RaceDayDo ----
-void decomp_0011F640(void) {
-    Frame frame(0x180);
-    const uint32_t sp = reg(29);
-    sd(sp + 336u, reg64(21));
-    sd(sp + 320u, reg64(20));
-    sd(sp + 304u, reg64(19));
-    sd(sp + 288u, reg64(18));
-    sd(sp + 272u, reg64(17));
-    sd(sp + 256u, reg64(16));
-    sw(sp + 368u, FPR[20].u);
-
-    const uint64_t arg_slot = reg64(4);
-    call(f_00203248, 0x0011F66Cu);
-    if (reg64(2) != 0ull) {
-        set(4, 0);
-        call(f_002031F8, 0x0011F67Cu);
-    }
-
-    call(f_0012D670, 0x0011F684u);
-    sb(sp, static_cast<uint8_t>(lb(0x003EE8A8u)));
-    set64(4, sp | 1ull);
-    set(5, 0);
-    set(6, 0xFF);
-    call(f_003A5FD0, 0x0011F6A0u);
-
-    call(f_0023D080, 0x0011F6A8u);
-    const uint32_t saved_vol = FPR[0].u;
-    FPR[20].u = saved_vol;
-    set64(4, sp);
-    call(f_0023CF40, 0x0011F6B4u);
-
-    uint64_t flag = check_playback_mode_eq4(0x0011F6BCu);
-    if (flag != 0ull) {
-        call(f_00120C50, 0x0011F6E0u);
-        if (reg64(2) == 0ull) {
-            set(4, 0x1C02);
-            set(5, 0);
-            call(f_00175648, 0x0011F6F0u);
-            goto post_transition;
-        }
-    }
-
-    flag = check_playback_mode_eq4(0x0011F700u);
-    if (flag != 0ull) {
-        set(4, 0x003EE8B0);
-        call(f_00331E48, 0x0011F724u);
-    }
-    set(4, 0x1200);
-    set(5, 0);
-    call(f_00175648, 0x0011F730u);
-
-post_transition:
-    set(4, 1);
-    call(f_00179898, 0x0011F73Cu);
-    sw(0x003C4BDCu, 1u);
-    call(f_0020EEC0, 0x0011F74Cu);
-    set(4, 0x003EE8E8);
-    call(f_00132890, 0x0011F754u);
-    call(f_0026A728, 0x0011F75Cu);
-    set(4, 0x004394E0);
-    call(f_00120EB8, 0x0011F764u);
-    if (reg64(2) != 0ull) {
-        sw(0x004394DCu, 1u);
-    }
-
-    call(f_001766F8, 0x0011F778u);
-    call(f_00175468, 0x0011F780u);
-    call(f_002CE1A8, 0x0011F788u);
-    call(f_002393A8, 0x0011F790u);
-    call(f_0011D800, 0x0011F798u);
-    if (lw(0x004394DCu) != 0) {
-        call(f_0011F598, 0x0011F7ACu);
-        call(f_0011F600, 0x0011F7B4u);
-    }
-
-    set64(4, arg_slot);
-    call(f_0036E6F0, 0x0011F7BCu);
-    sw(0x004394DCu, reg(2));
-    call(f_0011D7C8, 0x0011F7C4u);
-
-    if (lw(0x004394DCu) != 0) {
-        call(f_00210F98, 0x0011F7D8u);
-        if (reg64(2) == 3ull) {
-            set(4, 0x003EE8F8);
-            call(f_00331E48, 0x0011F7ECu);
-            sw(0x004394DCu, 0u);
-        }
-    }
-
-    call(f_0026A760, 0x0011F7F8u);
-    set(4, 0x003EE8E8);
-    call(f_00132798, 0x0011F800u);
-    sw(0x003C4BDCu, 0u);
-    set(4, 0);
-    call(f_00179898, 0x0011F80Cu);
-    set64(4, sp);
-    call(f_0023CE70, 0x0011F814u);
-    FPR[12].u = saved_vol;
-    call(f_0023CFF0, 0x0011F81Cu);
-    call(f_0023CF80, 0x0011F824u);
-    call(f_0012D730, 0x0011F82Cu);
-    set(4, 1);
-    call(f_002031F8, 0x0011F834u);
-
-    set(2, lw(0x004394DCu));
-    set64(21, ld(sp + 336u));
-    set64(20, ld(sp + 320u));
-    set64(19, ld(sp + 304u));
-    set64(18, ld(sp + 288u));
-    set64(17, ld(sp + 272u));
-    set64(16, ld(sp + 256u));
-    FPR[20].u = lwu(sp + 368u);
 }
 
 // ---- 2. 0x00114860: ContestRun ----
@@ -2281,7 +2165,6 @@ int32_t eod_eve_get_unique_chassis_limit(void) {
     return g_unique_chassis_limit;
 }
 
-void eod_eve_0011F640(void) { diff_run(0x0011F640u, decomp_0011F640, f_0011F640_orig); }
 void eod_eve_00114860(void) { diff_run(0x00114860u, decomp_00114860, f_00114860_orig); }
 void eod_eve_00120650(void) { diff_run(0x00120650u, decomp_00120650, f_00120650_orig); }
 void eod_eve_00120BE8(void) { diff_run(0x00120BE8u, decomp_00120BE8, f_00120BE8_orig); }
@@ -2302,8 +2185,13 @@ void eod_eve_00257630(void) { diff_run(0x00257630u, decomp_00257630, f_00257630_
 
 // NOTE: f_00120650 is already defined in src/session_start.cpp (untouched per NFR-7);
 // Phase 2 swaps f_00120650_orig() -> eod_eve_00120650() in session_start.cpp.
-void f_0011F640(void) { eod_eve_0011F640(); }
-void f_00114860(void) { eod_eve_00114860(); }
+// ContestRun depth: the Career Eve hooks (src/session_start.cpp) act only inside an Eve's contest loop.
+int g_contest_run_depth = 0;
+void f_00114860(void) {
+    ++g_contest_run_depth;
+    eod_eve_00114860();
+    --g_contest_run_depth;
+}
 void f_00120BE8(void) { eod_eve_00120BE8(); }
 void f_002A2C98(void) { eod_eve_002A2C98(); }
 void f_002A3220(void) { eod_eve_002A3220(); }

@@ -146,12 +146,28 @@
 0018AA68 wrap     # KillableChallengers brake clamp, then CarSetBrake as readable C++ (src/decomp_vehicle_control.cpp; EOD_DIFF)
 0016FE48 wrap     # Home Driver per-frame update (Career free roam): EOD_DIRECT_START mode=career teleports to its place
 001741C0 wrap     # Career free-roam / challenge active check: KillableChallengers lets AI challengers reach 100% damage and wreck
-00123798 wrap     # EvePointsForPlace (20 - place): never negative past 20th (src/decomp_race_lifecycle.cpp)
+# EveTracker for every car: records, ranking, standings in battle_layout::kEveStore (src/eve_tracker.cpp)
+00123798 replace  # EvePointsForPlace: 20 - place, 0 past 20th
+001218C0 replace  # Career tracker init
+00122AE8 replace  # Season tracker init
+00123560 replace  # record one event
+00121590 replace  # Career record (vtable +0x1C)
+001229F0 replace  # Season record (vtable +0x1C)
+00122898 replace  # Season record and settle (vtable +0x20)
+001233C8 replace  # Season Eve finish
+00122768 replace  # reset events (vtable +0x48)
+00122650 replace  # interim standings (vtable +0x50)
+00121508 replace  # Career clear standings (vtable +0x24)
+00122810 replace  # Season simulated standings (vtable +0x24)
+001212C8 replace  # Career read standings (vtable +0x64)
+001232C8 replace  # Season read standings
+00122338 replace  # overall standings (vtable +0x68)
 00114358 wrap     # RunRaceContest as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); finish one online contest after native race cleanup
 0010BBA0 wrap     # post-race screen after the race loop: never for a session match (src/session_start.cpp)
 001039B0 wrap     # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
 0036E9C0 wrap     # dealer Buy screen: pass-through to MenuRun loop
 00370DD8 wrap     # dealer get_slot_for_car: maps vehicle to yard slot without panicking
+003711E8 replace  # ChooseEve: the Unified UI CAREER tab lists the Eves (src/hle_career.cpp); the retail Eve list 0x3712D0 / Enter screen 0x372000 are never reached
 00370608 wrap     # dealer: buy the highlighted car (trade screen); a page turn ends the list menu through it without buying
 0016F4E8 wrap     # HomebaseGetSlotForCar: maps car index to homebase lot slot safely
 0016F748 wrap     # HomebaseGetBuySlotForCar: maps car to homebase buy slot 0..4 without asserting
@@ -232,6 +248,7 @@
 00326188 wrap     # WaterCreate(pos, axis a, axis b): only with one view; SplitScreenParity creates it in split screen too (P8)
 
 # Stage R4 Phase A2: particles, effect sprites, immediate geometry, sphere-tested immediate, cockpit quad (src/native_effects_imm.cpp)
+002F10D0 replace  # ParticleStep: native simulation step, fmod angle wrap (a huge/non-finite angle hung the retail loop)
 00363B98 wrap     # ParticleBegin(count, scale) (VU1 0x08E0)
 003639D0 wrap     # ParticleAdd(col_rgb, col_alpha, size, x, y, z, angle)
 00363B68 wrap     # ParticleEnd()
@@ -327,7 +344,7 @@
 002E8D20 wrap     # EngineSmokeUpdate (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
 
 # Wave 3: Session / Eve / 2P Split-Screen / 7-Chassis Cap / Heavy-Hit Slow-Mo & Pause Audit (src/decomp_session_eve.cpp; EOD_DIFF)
-0011F640 wrap     # RaceDayDo (src/decomp_session_eve.cpp; EOD_DIFF)
+0011F640 replace  # RaceDayDo: native Event pick (0x36E340), the retail Race Day wheel never opens (src/session_start.cpp)
 00114860 wrap     # ContestRun (src/decomp_session_eve.cpp; EOD_DIFF)
 00120BE8 wrap     # SelectEvent (src/decomp_session_eve.cpp; EOD_DIFF)
 002A2C98 wrap     # GameDoSingle (src/decomp_session_eve.cpp; EOD_DIFF)
@@ -434,3 +451,4 @@
 0012F690 wrap     # PoolInit: forgets grown blocks of a reused pool address
 002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
 00117CF0 wrap     # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots
+00338850 wrap     # memory card load: extended garage slots from the same folder (src/hle_career.cpp)

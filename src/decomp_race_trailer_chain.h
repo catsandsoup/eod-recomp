@@ -27,7 +27,7 @@ inline constexpr uint32_t kVtableTrailerMaster     = 0x003F8A60u;
 inline constexpr uint32_t kVtableTrailerCar        = 0x004008B0u;
 
 // Allocation sizes
-inline constexpr uint32_t kSizeFootballMaster      = 0x0094u;
+inline constexpr uint32_t kSizeFootballMaster      = battle_layout::kFootballMasterSize;  // native 0x94
 inline constexpr uint32_t kOffDemoDerbyNumCars     = 0x002Cu + battle_layout::kRaceMasterSlots * 8u; // native 0xCC
 inline constexpr uint32_t kSizeDemoDerbyMaster     = kOffDemoDerbyNumCars + 4u;                    // native 0xD0
 inline constexpr uint32_t kSizeTrailerMaster       = battle_layout::kTrailerMasterSize;

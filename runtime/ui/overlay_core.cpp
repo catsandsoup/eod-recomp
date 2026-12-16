@@ -220,6 +220,7 @@ void open_menu(bool open) {
         }
     } else {
         g_release_wait = true;
+        unified_results::eve_pick_answer(-1);  // closing the menu over Choose Eve = back to free roam
         if (g_menu && g_menu->dirty()) {
             config_save(g_config_path);
             g_menu->clear_dirty();
@@ -919,6 +920,12 @@ void overlay_frame() {
     }
     // split-screen: a seated controller unplugged mid-match opens the notice; reconnect/takeover closes it
     apply(g_menu->watch_match(in, local_gameplay()));
+    if (unified_results::eve_pick_take_open()) {  // Career Choose Eve: the CAREER tab lists the Eves
+        g_menu->set_quick_rail(false);
+        open_menu(true);
+        g_menu->set_tab(frontend::Tab::Play);
+        g_menu->set_session_kind(game_frontend::SessionKind::Career);
+    }
     const bool results_open = unified_results::active() && !g_open;
     if (results_open) {  // the results view owns the input until Continue / Restart
         unified_results::update(in);
@@ -927,7 +934,9 @@ void overlay_frame() {
             play(frontend::Sound::Select);
             // A finished match's results (shown at the main menu, src/session_start.cpp f_002A1298): Continue
             // opens the hub, Restart reruns the same match.
-            const unified_results::Choice choice = unified_results::take_choice();
+            // A Career Eve view (src/session_start.cpp) is answered by the waiting game loop itself.
+            const unified_results::Choice choice = unified_results::game_owned() ? unified_results::Choice::None
+                                                                                 : unified_results::take_choice();
             const bool gameplay = g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
             if (!gameplay && choice == unified_results::Choice::Restart) {
                 netplay::session().submit({game_frontend::Command::Kind::InstantRematch});

@@ -153,9 +153,7 @@ struct TransitionRequest {
     std::array<std::string, 4> seat_cars{};
     int career_place = -1;
     int career_eve = -1;
-    bool save_career_first = false;
     bool new_career = false;
-    bool classic_career_hub = false;
     std::string online_arg;
 };
 
@@ -177,6 +175,8 @@ struct Snapshot {
     bool room_locked = false, late_join = true;  // host admission gates (LOCK ROOM, LATE JOIN)
     bool can_force_start = false;                // host: START is blocked only by players not marked Ready
     std::string status, error, content_problem, invite, address;
+    std::string career_save_message;  // result of the last Career save (CareerSaveNow / Save & Switch)
+    bool career_save_ok = false;
     std::vector<Player> players;
     std::vector<Option> options;
     std::vector<CustomMapOption> custom_maps;     // installed host/local choices

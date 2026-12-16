@@ -6,6 +6,24 @@
 #include "platform/keyboard_input.h"
 #include <cstdio>
 #include <cstring>
+#include "eve_tracker.h"
+#include "race_results.h"
+// Career Eve / results routing (src/eve_tracker.cpp, src/race_results.cpp): not exercised by the parser tests.
+namespace eve_tracker {
+uint32_t active() { return 0; }
+Progress progress(uint32_t) { return {}; }
+int next_event(uint32_t) { return -1; }
+int overall(uint32_t, Row *, int) { return 0; }
+int slot_driver(int) { return 0; }
+int slot_place(int) { return 0; }
+void quit_eve(uint32_t) {}
+}  // namespace eve_tracker
+namespace race_results {
+unified_results::RaceResults collect(uint32_t, bool, const std::string &, const std::string &) { return {}; }
+void log(const unified_results::RaceResults &) {}
+}  // namespace race_results
+bool battle_bots_human_special(uint32_t, uint32_t) { return false; }
+int g_contest_run_depth = 0;
 int battle_events_begin_blank_map(uint32_t) { return -1; }
 void battle_events_end_blank_map() {}
 EEState g_ee{};
@@ -23,6 +41,9 @@ static int g_stub_selected_pos = -1;
 static uint32_t g_stub_join_next = 0x00500000;
 static uint32_t g_stub_contest_names[4] = {};
 void f_002A3220() { std::abort(); }
+void f_001039B0_orig() {} void f_0010BBA0_orig() {} void f_001147C8() {} void f_00175648() {} void f_001766F8() {}
+void f_002031F8() {} void f_002DE1F8() {} void f_0035C3F8() {}
+
 void f_002B9858() { g_ee.r[2].ud[0] = g_stub_join_next; g_stub_join_next += 0x40; }
 void f_002E66B8() { g_ee.r[2].ud[0] = g_ee.r[4].uw[0]; }
 void f_002E66D8() { g_ee.r[2].ud[0] = 0x00501000; }

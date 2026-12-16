@@ -35,6 +35,7 @@ static void putf(uint32_t a,float f){ std::memcpy(g_ram+a,&f,4); }
 static float getf(uint32_t a){ float f;std::memcpy(&f,g_ram+a,4);return f; }
 static void require(bool ok,const char*msg){if(!ok){std::fprintf(stderr,"FAIL: %s\n",msg);std::exit(1);}}
 bool battle_bots_is_ai_slot(uint32_t slot) { return bots_active && slot >= MEM_LW(0x3C41AC); }
+namespace netplay_car { bool is_human(uint32_t) { return false; } }  // grid census only (src/netplay_car.cpp)
 static void reset() {
     battle_driver_reset(); bots_active=true;
     std::fill(ram.begin(),ram.end(),0);g_ram=ram.data();g_ee={};g_config=Config{};

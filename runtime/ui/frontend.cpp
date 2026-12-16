@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "../app/game_frontend.h"
+#include "results_screen.h"
 #include "../../src/battle_layout.h"
 #include "../../src/match_rules.h"
 #include "../platform/keyboard_input.h"
@@ -661,14 +662,13 @@ void Menu::launch_offline_match(bool split, Effects &fx) {
     net_->submit(std::move(cmd));
 }
 
-void Menu::launch_career(bool classic_hub, bool new_career) {
+void Menu::launch_career(bool new_career) {
     if (!net_) return;
     game_frontend::Command cmd{};
     cmd.kind = game_frontend::Command::Kind::LaunchTransition;
     cmd.transition.target = 2; // Career = 2
-    cmd.transition.career_place = classic_hub ? -1 : career_warp_idx_;
+    cmd.transition.career_place = career_warp_idx_;
     cmd.transition.career_eve = -1;
-    cmd.transition.classic_career_hub = classic_hub;
     cmd.transition.new_career = new_career;
     net_->submit(std::move(cmd));
 }
@@ -775,7 +775,8 @@ void Menu::rebuild(Tab t) {
         if (quick_rail_) rows_quick_rail(r);
         else if (sub_screen_ == SubScreen::RulesDrawer) rows_rules_drawer(r);
         else rows_play(r);
-        if (!selected.empty()) {
+        if (focus_first_row_) { focus_first_row_ = false; sel_[(int)t] = 0; }
+        else if (!selected.empty()) {
             auto it = std::find_if(r.begin(), r.end(), [&](const Row &row) { return row.id == selected; });
             if (it != r.end()) sel_[(int)t] = (int)(it - r.begin());
             else {
@@ -1326,6 +1327,16 @@ void Menu::rows_play(std::vector<Row> &r) {
         rows_online(r);
         return;
     }
+    if (unified_results::eve_pick_active()) {  // Career Choose Eve (src/hle_career.cpp f_003711E8)
+        session_kind_ = SK::Career;
+        const unified_results::PickScreen pick = unified_results::eve_pick_screen();
+        r.push_back(header(pick.title.c_str()));
+        if (!pick.note.empty()) r.push_back(header(pick.note.c_str()));
+        for (const auto &o : pick.options)
+            r.push_back(action(("eve_pick_" + std::to_string(o.id)).c_str(), upper(o.name).c_str(), o.value, o.help.c_str()));
+        r.push_back(action("eve_pick_back", pick.back_label.c_str(), "[ BACK ]", pick.back_help.c_str()));
+        return;
+    }
     static const char *kSessionLabels[4] = {"CAREER", "SOLO PLAY", "SPLIT-SCREEN", "ONLINE MULTIPLAYER"};
     r.push_back(choice("play_session", "SESSION", kSessionLabels[(int)session_kind_], "LIVE",
                        "Switch between Career, Solo Play, local Split-Screen (2 to 4 players), and Online Multiplayer."));
@@ -1346,8 +1357,6 @@ void Menu::rows_play(std::vector<Row> &r) {
                            "Jump straight into Career Free Roam at your selected warp destination."));
         r.push_back(choice("career_warp", "WARP TARGET", kPlaces[std::clamp(career_warp_idx_, 0, 7)], "LIVE",
                            "Destination in Career Free Roam when continuing Career."));
-        r.push_back(action("career_classic_hub", "CLASSIC PS2 HUB", "[ OPEN HUB ]",
-                           "Enter the native PS2 Career Homebase menu directly."));
         r.push_back(action("career_new", "NEW CAREER", "[ START NEW ]",
                            "Begin a fresh Career from rank 100."));
         return;
@@ -2030,16 +2039,21 @@ void Menu::activate(const Row &row, Effects &fx) {
         fx.close = true;
         return;
     }
-    if (id == "career_continue") { launch_career(false, false); fx.close = true; return; }
-    if (id == "career_classic_hub") { launch_career(true, false); fx.close = true; return; }
-    if (id == "career_new") { launch_career(false, true); fx.close = true; return; }
+    if (id.rfind("eve_pick_", 0) == 0) {
+        unified_results::eve_pick_answer(id == "eve_pick_back" ? -1 : std::atoi(id.c_str() + 9));
+        fx.close = true;
+        return;
+    }
+    if (id == "career_continue") { launch_career(false); fx.close = true; return; }
+    if (id == "career_new") { launch_career(true); fx.close = true; return; }
     // Screen D Quick Rail actions
     if (id == "qr_resume") { quick_rail_ = false; fx.close = true; return; }
     if (id == "qr_scoreboard") { quick_scoreboard_ = !quick_scoreboard_; return; }
     if (id == "qr_full_menu") { quick_rail_ = false; tab_ = Tab::Mods; return; }
     if (id == "qr_career_save" && net_) {
-        net_->submit({game_frontend::Command::Kind::CareerSaveNow});
-        set_status("Career saved to Memory Card");
+        net_->submit({game_frontend::Command::Kind::CareerSaveNow});  // runs now, on this (the EE) thread
+        const game_frontend::Snapshot s = net_->snapshot();
+        set_status(s.career_save_message.empty() ? "Career save failed." : s.career_save_message.c_str());
         return;
     }
     if (id.compare(0, 8, "qr_warp_") == 0 && net_) {
@@ -2093,7 +2107,12 @@ void Menu::activate(const Row &row, Effects &fx) {
         return;
     }
     if ((id == "save_jump_save" || id == "save_jump_discard") && net_) {
-        pending_save_jump_.save_career_first = (id == "save_jump_save");
+        if (id == "save_jump_save") {  // save first (on this, the EE thread); a failed save keeps the player in the Career
+            net_->submit({game_frontend::Command::Kind::CareerSaveNow});
+            const game_frontend::Snapshot s = net_->snapshot();
+            set_status(s.career_save_message.empty() ? "Career save failed." : s.career_save_message.c_str());
+            if (!s.career_save_ok) { save_prompt_ = false; return; }
+        }
         game_frontend::Command jc{};
         jc.kind = game_frontend::Command::Kind::LaunchTransition;
         jc.transition = pending_save_jump_;

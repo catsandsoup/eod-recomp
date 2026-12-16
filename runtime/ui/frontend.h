@@ -311,7 +311,7 @@ private:
     void commit_seats();
     Effects update_seat_screen(const Input &in);
     void export_share(Effects &fx);
-    void launch_career(bool classic_hub, bool new_career);
+    void launch_career(bool new_career);
     void change(const Row &row, int dir, Effects &fx);
     void activate(const Row &row, Effects &fx);
     std::vector<std::pair<int, int>> available_resolutions() const;
@@ -327,6 +327,8 @@ private:
     enum class OnlineDialog { None, Connecting, Failure } online_dialog_ = OnlineDialog::None;
     int online_browse_tab_ = 0, online_lobby_tab_ = 0;
     bool garage_code_hidden_ = false;
+    bool in_lobby_rows_ = false;  // last rows_online built the lobby
+    bool focus_first_row_ = false;  // rows_online just entered the lobby: rebuild focuses START / READY
     bool confirm_force_start_ = false;
     int pad_char_ = -1;                 // code entry: alphabet index chosen with the d-pad, -1 none
     std::string online_error_title_;    // typed join/session error (NOT FOUND, FULL, ...)

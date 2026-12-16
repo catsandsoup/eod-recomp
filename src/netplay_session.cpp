@@ -33,6 +33,7 @@
 #include "netplay_online_wire.h"
 #include "netplay_voice.h"
 #include "catalog_cache.h"
+#include "hle_career.h"
 #include "session_start.h"
 #include "battle_bots.h"
 #include "../runtime/platform/platform.h"
@@ -78,6 +79,9 @@ static void set_nonblock(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NON
 
 namespace netplay {
 namespace {
+// Last Career save result (Quick Rail SAVE CAREER NOW): shown by the Unified UI, never assumed.
+std::string g_career_save_message;
+bool g_career_save_ok = false;
 constexpr uint16_t kGamePort = 27015, kDiscoveryPort = 27014;
 constexpr uint64_t kResultsDisplayUs = 7000000;
 constexpr uint64_t kResultsLeadUs = 400000;
@@ -1755,6 +1759,8 @@ game_frontend::Snapshot Session::snapshot() const {
     // Unified Front-End persistent catalog & live state (Phases 2-5)
     s.catalog_ready = session_catalog::ready();
     s.ee_state = static_cast<int>(session_ee_state());
+    s.career_save_message = g_career_save_message;
+    s.career_save_ok = g_career_save_ok;
     for (const auto &tr : session_catalog::tracks()) {
         s.retail_tracks.push_back(tr.name);
         s.retail_track_events.push_back(tr.events);
@@ -2296,9 +2302,7 @@ void Session::submit(game_frontend::Command c) {
     case K::LaunchTransition: {
         SessionTransition tr;
         tr.target = static_cast<TransitionTarget>(c.transition.target);
-        tr.save_career_first = c.transition.save_career_first;
         tr.new_career = c.transition.new_career;
-        tr.classic_career_hub = c.transition.classic_career_hub;
         tr.online_arg = c.transition.online_arg;
         tr.career_warp.active = (c.transition.career_place >= 0);
         tr.career_warp.target_place = c.transition.career_place;
@@ -2357,7 +2361,17 @@ void Session::submit(game_frontend::Command c) {
         break;
     }
     case K::CareerSaveNow: {
-        std::fprintf(stderr, "[CAREER] Quick Rail save requested\n");
+        const EEStateKind st = session_ee_state();
+        if (st == EEStateKind::CareerEve) {
+            g_career_save_ok = false;
+            g_career_save_message = "Finish or quit the Eve before saving.";
+        } else if (st != EEStateKind::CareerHub && st != EEStateKind::CareerRoam) {
+            g_career_save_ok = false;
+            g_career_save_message = "No Career is running.";
+        } else {
+            g_career_save_ok = career_save_now(g_career_save_message);
+        }
+        std::fprintf(stderr, "[CAREER] save: %s\n", g_career_save_message.c_str());
         break;
     }
     case K::NextRound: {

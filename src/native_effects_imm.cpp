@@ -43,6 +43,7 @@
 #include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -84,6 +85,8 @@ void f_003645B8(void);  // SpritePacketFlush(state*)
 void f_0035BA10(void);  // EmitCameraMatrixMaterial()
 void f_003651D8(void);  // ImmediatePacketEnd(state*)
 void f_0034E308(void);  // FrustumTestSphere(pos*, 0, 0; f12 radius)
+void f_00211460(void);  // RandomUnitVector(out*)
+void f_002E8648(void);  // RandomRange(f12 lo, f13 hi) -> f0
 
 // Public symbols for our own replaced functions (for nested calls)
 void f_00363FF8(void);
@@ -991,3 +994,93 @@ extern "C" void f_00361ED8(void) { diff_run(0x00361ED8, imm_static_draw, f_00361
 extern "C" void f_00361C30(void) { diff_run(0x00361C30, imm_static_emit_ref, f_00361C30_orig); }
 
 extern "C" void f_0035CAA0(void) { diff_run(0x0035CAA0, immediate_draw_indexed_tris, f_0035CAA0_orig); }
+
+// ---- Particle simulation step 0x2F10D0 (native; replaces the lifted loop) ----------------------
+// ParticleStep(out a0, in a1, count a2, params a3, avg_age_out t0; f12 now, f13 dt) -> live count.
+// Particle (0x28 bytes): pos +0, vel +12, birth +24, byte +28 (copied), alpha bytes +29/+30 (written),
+// +31 untouched, spin +32, angle +36. Live particles (0 <= age < params[0]) are compacted into `out`
+// (out <= in, so each input particle is read whole before its slot is written).
+// params (floats): +0 life, +4 gravity, +8 velocity jitter, +12 drag, +16 random push, +20/+24 alpha A
+// (age*k+c, clamped 0..1, *255), +28/+32 alpha B, +44/+48 spin rate (age*k+c).
+// The retail angle wrap (add/sub 2*pi until in [0, 2*pi)) never ends on a huge or non-finite angle
+// (EE compares see Inf/NaN as huge): wrapped with fmod here, a non-finite angle restarts at 0.
+namespace {
+void f_00211460_call(uint32_t v) { g_ee.r[4].ud[0] = v; g_ee.r[31].ud[0] = 0x002F11ACu; f_00211460(); }
+float random_range(float lo, float hi) {
+    g_ee.fpr[12].f = lo;
+    g_ee.fpr[13].f = hi;
+    g_ee.r[31].ud[0] = 0x002F12A0u;
+    f_002E8648();
+    return g_ee.fpr[0].f;
+}
+float alpha_scale(float v) { return fmul_ps2(fmax_ps2(0.0f, fmin_ps2(v, 1.0f)), 255.0f); }
+float wrap_angle(float a) {
+    constexpr float kTwoPi = 6.28318548f;  // 0x40C90FDB
+    if (!std::isfinite(a)) return 0.0f;
+    if (a < 0.0f) {
+        a = std::fmod(a, kTwoPi);
+        if (a < 0.0f) a += kTwoPi;
+    }
+    if (a >= kTwoPi) a = std::fmod(a, kTwoPi);
+    return a;
+}
+}  // namespace
+
+extern "C" void f_002F10D0(void) {
+    uint32_t out = reg(4), in = reg(5);
+    const int32_t count = (int32_t)reg(6);
+    const uint32_t params = reg(7), avg_out = reg(8);
+    const float now = g_ee.fpr[12].f, dt = g_ee.fpr[13].f;
+    const uint32_t sp = reg(29) - 0x120u;  // the retail frame; +0 holds the random push vector
+    const uint32_t saved_sp = reg(29);
+    const uint64_t saved_ra = reg64(31);
+    set(29, (int32_t)sp);
+
+    const bool jitter = fcmp_lt(0.0f, dt) && fcmp_lt(0.0f, rf(params + 8));
+    const float damp = fsub_ps2(1.0f, fmul_ps2(dt, rf(params + 12)));
+    float push[3] = {0.0f, 0.0f, 0.0f};
+    if (fcmp_lt(0.0f, dt) && fcmp_lt(0.0f, rf(params + 16))) {
+        f_00211460_call(sp);  // random unit vector
+        const float s = fmul_ps2(dt, rf(params + 16));
+        for (int k = 0; k < 3; ++k) push[k] = fmul_ps2(rf(sp + 4u * k), s);
+    }
+    push[0] = fmul_ps2(push[0], damp);
+    push[1] = fmul_ps2(fsub_ps2(push[1], fmul_ps2(rf(params + 4), dt)), damp);
+    push[2] = fmul_ps2(push[2], damp);
+
+    float age_sum = 0.0f;
+    int32_t written = 0;
+    for (int32_t i = 0; i < count; ++i, in += 0x28u) {
+        const float age = fsub_ps2(now, rf(in + 24));
+        if (!fcmp_le(0.0f, age) || !fcmp_lt(age, rf(params + 0))) continue;
+        float vel[3] = {rf(in + 12), rf(in + 16), rf(in + 20)};
+        if (jitter) {
+            const float j = rf(params + 8);
+            for (float &v : vel) v = fadd_ps2(v, random_range(-j, j));
+        }
+        for (int k = 0; k < 3; ++k) vel[k] = fadd_ps2(push[k], fmul_ps2(vel[k], damp));
+        const int32_t alpha_a = fcvtw_ps2(alpha_scale(fadd_ps2(fmul_ps2(age, rf(params + 20)), rf(params + 24))));
+        const int32_t alpha_b = fcvtw_ps2(alpha_scale(fadd_ps2(fmul_ps2(age, rf(params + 28)), rf(params + 32))));
+        const float spin_rate = fadd_ps2(fmul_ps2(age, rf(params + 44)), rf(params + 48));
+        const uint32_t birth = lwu(in + 24), spin = lwu(in + 32);
+        const uint8_t tag = MEM_LB(in + 28);
+        float angle = fadd_ps2(rf(in + 36), fmul_ps2(dt, fmul_ps2(fbits(spin), spin_rate)));
+        float pos[3];
+        for (int k = 0; k < 3; ++k) pos[k] = fadd_ps2(rf(in + 4u * k), fmul_ps2(vel[k], dt));
+        for (int k = 0; k < 3; ++k) sw(out + 4u * k, fu(pos[k]));
+        for (int k = 0; k < 3; ++k) sw(out + 12u + 4u * k, fu(vel[k]));
+        sw(out + 24, birth);
+        MEM_SB(out + 28, tag);
+        MEM_SB(out + 29, (uint8_t)alpha_a);
+        MEM_SB(out + 30, (uint8_t)alpha_b);
+        sw(out + 32, spin);
+        sw(out + 36, fu(wrap_angle(angle)));
+        age_sum = fadd_ps2(age_sum, age);
+        ++written;
+        out += 0x28u;
+    }
+    if (avg_out) sw(avg_out, fu(fdiv_ps2(age_sum, (float)written)));
+    set(29, (int32_t)saved_sp);
+    set64(31, saved_ra);
+    set(2, written);
+}

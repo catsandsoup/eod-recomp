@@ -354,8 +354,8 @@ void f_002E2E40(void) {
     record_call(0x002E2E40u, 0);
     g_ee.r[2].sd[0] = static_cast<int32_t>(MEM_LW(kStubReplayMode));
 }
-void f_0036E6F0(void) {
-    record_call(0x0036E6F0u, 1);
+void f_0011F640(void) {
+    record_call(0x0011F640u, 1);
     g_ee.r[2].sd[0] = static_cast<int32_t>(MEM_LW(kStubRaceDayRet));
 }
 void f_002A75E0(void) {
@@ -607,13 +607,10 @@ static void verify_diff_suite() {
     reset_ee(0x001B4000u, 0x001B4010u);
     run_case("120650_skip_mode3", eod_eve_00120650);
 
-    // 13..14. 0011F640 RaceDayDo & 00114860 ContestRun
+    // 13. 00114860 ContestRun (RaceDayDo 0x11F640 is native: src/session_start.cpp)
     w32(kStubReplayMode, 1u);
     w32(0x004394E0u, 4u);
     w32(kStubRaceDayRet, 1u);
-    reset_ee(0x001B5000u);
-    run_case("11F640_raceday", eod_eve_0011F640);
-
     w32(0x003C4118u + 4u, 10u);
     w32(0x003C4118u + 32u, 11u);
     w32(0x003C4118u + 60u, 12u);

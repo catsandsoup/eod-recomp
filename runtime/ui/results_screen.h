@@ -29,6 +29,8 @@ struct Entry {
     float time_s = -1.0f;     // finish time (race classes), < 0 none
     float best_lap_s = -1.0f; // best lap (race classes), < 0 none
     int laps = -1;            // laps completed (race classes), < 0 none
+    int eve_place = 0;        // Career Eve standing after this event (0 none)
+    int eve_points = -1;      // Career Eve points after this event (< 0 none)
 };
 
 enum class Kind : uint8_t { Race, Arena };  // Race: times and laps; Arena: derby/battle/special events (place only)
@@ -39,6 +41,10 @@ struct RaceResults {
     int laps_total = 0;
     bool aborted = false;      // quit mid-event: standings at the moment of quitting
     std::vector<Entry> entries;  // sorted by place
+    // Career Eve event (src/session_start.cpp career hooks): the game waits for the choice. Accept = next event
+    // (Continue after the last), Reset = quit the Eve (not after the last).
+    int eve_event = 0, eve_events = 0;  // "EVENT k OF n"; 0 = not an Eve event
+    bool eve_final = false;             // the Eve is complete
 };
 
 enum class Choice : uint8_t { None, Continue, Restart };
@@ -47,6 +53,8 @@ enum class Choice : uint8_t { None, Continue, Restart };
 void show(const RaceResults &results);
 void hide();
 bool active();
+// The open view belongs to a waiting game loop (Career Eve): the overlay does not act on its choice.
+bool game_owned();
 // The player's decision (Accept = Continue, Reset = Restart), consumed once. Lifecycle polls this after show().
 Choice take_choice();
 
@@ -59,6 +67,25 @@ struct View {
 };
 bool view(View &out);   // false when not active
 void set_scroll(int first_visible, int visible_rows);
+
+// Career Choose Eve (replaces the retail Eve list 0x3712D0, its Enter/Back screen 0x372000 and its "Drive which
+// car?" screen 0x36C0E8, opened by the Choose Eve area 0x3711E8; src/hle_career.cpp): the game loop opens a pick
+// and waits; the Unified UI CAREER tab lists the options. Answer: an option id, or -1 (back; also when the menu
+// closes).
+struct PickOption {
+    int id = -1;                  // Eve index (0x3C4D08 + eve * 0x84) or garage slot
+    std::string name, value, help;
+};
+struct PickScreen {
+    std::string title, note, back_label, back_help;  // note: shown under the title ("" none)
+    std::vector<PickOption> options;
+};
+void eve_pick_open(const PickScreen &screen);  // game thread
+bool eve_pick_active();
+bool eve_pick_take_open();       // overlay: true once after eve_pick_open (opens the menu on the CAREER tab)
+PickScreen eve_pick_screen();
+void eve_pick_answer(int id);    // overlay: closes the pick
+bool eve_pick_take(int &id);     // game thread: true once answered
 
 // "1st", "2nd", "23rd", "111th", "128th".
 std::string ordinal(int n);

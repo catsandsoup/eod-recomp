@@ -316,6 +316,8 @@ WORD_PATCHES[0x0016CD04] = (0x28A20014, 0x28A20000 | BATTLE["kMaxCars"])
 WORD_PATCHES[0x0012AB20] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
 WORD_PATCHES[0x0012AB38] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"] + 1))
 WORD_PATCHES[0x0012AB5C] = (0x2408001E, 0x24080000 | BATTLE["kChassisCapacity"])
+# WrangleMaster (0x1597E8) allocates its grown master (chase targets moved to +kWrangleTargets, one word per car).
+WORD_PATCHES[0x001597FC] = (0x24040060, 0x24040000 | (BATTLE["kWrangleTargets"] + BATTLE["kMaxCars"] * 4))
 # RosterSelectContest (0x12AEF0) frame (0x280) growth constants:
 # sp+0x00 special-chassis string pointers (20 -> kChassisCapacity),
 # sp+0x50 chassis-used flags (32 -> kChassisCapacity), sp+0xD0 driver-used flags (32 -> kChassisCapacity).
@@ -436,6 +438,21 @@ for _va in (0x00365760, 0x00365780):
     WORD_PATCHES[_va] = (0x3484D080, 0x34840000)
 # 128 render: ModelLoad instance >= baked max_instances is valid (see INJECT_BEFORE 0x34BCD0): skip its Panic.
 WORD_PATCHES[0x0034BC9C] = (0x0206102A, 0x34020001)
+# FootballMaster (Red Rover) end-zone flags int[20] +0x40 -> +kFootballFlags of the grown object (battle_layout.h).
+WORD_PATCHES[0x0013F438] = (0x24040094, 0x24040000 | BATTLE["kFootballMasterSize"])  # ctor alloc (lifted copy)
+WORD_PATCHES[0x00143964] = (0x24840040, 0x24840000 | BATTLE["kFootballFlags"])       # clear
+WORD_PATCHES[0x00143C2C] = (0x26120040, 0x26120000 | BATTLE["kFootballFlags"])       # set per participant
+WORD_PATCHES[0x00143D84] = (0x8C430040, 0x8C430000 | BATTLE["kFootballFlags"])       # read by car index
+# Model instance table 4096 -> kModelSlots records of 0x14 (battle_layout.h): allocation and clear in 0x34D1F8
+# (lui/ori 0x14000), and every scan bound (slti 0x1000): relink 0x34B818, ModelLoad 0x34BB10, teardown 0x34D088.
+_MODEL_BYTES = BATTLE["kModelSlots"] * 0x14
+for _va, _old in ((0x0034D200, 0x3C040001), (0x0034D238, 0x3C060001)):
+    WORD_PATCHES[_va] = (_old, (_old & 0xFFFF0000) | (_MODEL_BYTES >> 16))
+for _va, _old in ((0x0034D210, 0x34844000), (0x0034D248, 0x34C64000)):
+    WORD_PATCHES[_va] = (_old, (_old & 0xFFFF0000) | (_MODEL_BYTES & 0xFFFF))
+for _va, _old in ((0x0034B928, 0x2AC21000), (0x0034BC28, 0x28E21000), (0x0034BC44, 0x28E21000),
+                  (0x0034BD50, 0x2AA21000), (0x0034D19C, 0x2A021000)):
+    WORD_PATCHES[_va] = (_old, (_old & 0xFFFF0000) | BATTLE["kModelSlots"])
 # SPU samples 256 -> 512 (0x7000 < 0x8000 signed 16-bit imm; 0x33AE14 unrolled x4).
 WORD_PATCHES[0x0033A668] = (0x24043800, 0x24047000)
 WORD_PATCHES[0x0033A6B8] = (0x24063800, 0x24067000)
@@ -532,15 +549,6 @@ INJECT_BEFORE[0x0012ACF8] = (
 for _va, _w in ((0x0011FC44, 0x1840000D), (0x0011FD38, 0x1840000E), (0x0011FE48, 0x1840000E),
                 (0x001203D4, 0x1840000D), (0x001204C8, 0x1840000E)):
     INJECT_BEFORE[_va] = (_w, "if (R[2].sw[0] > 30) R[2].sd[0] = 30;", [])
-# EveTracker event records (+0x18A0 + event * 0xF8: 20 x 0xC finishers + 2 words) are filled by the Action/Career
-# record step 0x121590 (0x123560 for other modes) for f_00122BB0() drivers, and the points pass 0x121990 keeps 20-int stack arrays (its sp+0,
-# sp+0x50 and the caller's sp+0, sp+0x50, sp+0xA0). A grid past 20 overran them into its own locals and the next
-# event's record: 0x121990 then looped forever at every race finish. Record the first kEveRecordEntries slots.
-for _va, _w in ((0x001215D8, 0x8E431818), (0x00123598, 0x8EC31818)):  # 0x123560: the same record step (other modes)
-    INJECT_BEFORE[_va] = (_w, "if (R[2].sw[0] > %d) R[2].sd[0] = %d;" % (BATTLE["kEveRecordEntries"], BATTLE["kEveRecordEntries"]), [])
-# Later events: 0x121990 appends drivers of this event missing from the first event's list (*t0 += 1 at 0x121CC8)
-# into the same 20-int arrays; past kEveRecordEntries the count outran them and the ranking pass spun forever.
-INJECT_BEFORE[0x00121CB4] = (0x5213002B, "if (R[16].ud[0] != R[19].ud[0] && (int32_t)MEM_LW(R[22].uw[0]) >= %d) R[16].ud[0] = R[19].ud[0];" % BATTLE["kEveRecordEntries"], [])
 # DAVMap chassis pick (0x12B9B8): draws a2 chassis without repeats from the sp+0 used flags of n = s4 candidates;
 # with more cars than candidates the probe loop (0x12BB40) spins forever. Clear the flags once all are used so
 # chassis repeat; no candidates at all ends the picks.

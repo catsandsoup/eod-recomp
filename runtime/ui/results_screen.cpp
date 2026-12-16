@@ -45,6 +45,48 @@ void show(const RaceResults &results) {
     keep_focus_visible();
 }
 
+namespace {
+bool g_pick_active = false, g_pick_open_req = false, g_pick_answered = false;
+int g_pick_answer = -1;
+PickScreen g_pick;
+}  // namespace
+
+void eve_pick_open(const PickScreen &screen) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_pick = screen;
+    g_pick_active = g_pick_open_req = true;
+    g_pick_answered = false;
+    g_pick_answer = -1;
+}
+bool eve_pick_active() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_pick_active;
+}
+bool eve_pick_take_open() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    const bool r = g_pick_open_req;
+    g_pick_open_req = false;
+    return r;
+}
+PickScreen eve_pick_screen() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_pick;
+}
+void eve_pick_answer(int eve) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_pick_active) return;
+    g_pick_active = g_pick_open_req = false;
+    g_pick_answered = true;
+    g_pick_answer = eve;
+}
+bool eve_pick_take(int &eve) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_pick_answered) return false;
+    g_pick_answered = false;
+    eve = g_pick_answer;
+    return true;
+}
+
 void hide() {
     std::lock_guard<std::mutex> lk(g_mtx);
     g_active = false;
@@ -53,6 +95,11 @@ void hide() {
 bool active() {
     std::lock_guard<std::mutex> lk(g_mtx);
     return g_active;
+}
+
+bool game_owned() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_results.eve_events > 0;
 }
 
 Choice take_choice() {
@@ -70,7 +117,7 @@ void update(const frontend::Input &in) {
     if (in.wheel != 0.0f) g_focus -= (int)std::lround(in.wheel * 3.0f);
     keep_focus_visible();
     if (in.accept || in.back) { g_choice = Choice::Continue; g_active = false; }
-    else if (in.reset) { g_choice = Choice::Restart; g_active = false; }
+    else if (in.reset && !g_results.eve_final) { g_choice = Choice::Restart; g_active = false; }
 }
 
 bool view(View &out) {

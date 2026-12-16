@@ -30,6 +30,12 @@ static uint32_t test_single_event_contest = 0xFFFFFFFFu;
 int session_ai_override() { return test_ai_override; }
 uint32_t session_single_event_contest() { return test_single_event_contest; }
 extern "C" uint32_t eod_visual_car_slot_read(uint32_t address) { return ee_r32(address); }
+// Eve field (src/eve_tracker.cpp): no Eve runs in these tests.
+#include "eve_tracker.h"
+namespace eve_tracker {
+uint32_t active() { return 0; }
+bool first_event(uint32_t) { return false; }
+}  // namespace eve_tracker
 
 namespace {
 constexpr uint32_t battle = 0x18000224;

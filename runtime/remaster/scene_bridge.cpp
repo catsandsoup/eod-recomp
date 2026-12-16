@@ -4,6 +4,7 @@
 #include "asset_registry.h"
 #include "ee_texture_decoder.h"
 #include "../core/memory.h"
+#include "../../src/battle_layout.h"
 #include "../render/editor_environment.h"
 
 #include <algorithm>
@@ -637,7 +638,7 @@ void ee_submit_entity(uint32_t model_handle, const float world_matrix[12],
     if (valid_addr(ee_addr::kModelTablePtr, 4, EE_RAM_SIZE)) {
         const uint32_t tbl = rd_u32(g_ram, ee_addr::kModelTablePtr);
         const uint32_t slot_addr = tbl + model_handle * 0x14u;
-        if (tbl && model_handle < 4096u && valid_addr(slot_addr, 0x14, EE_RAM_SIZE)) {
+        if (tbl && model_handle < battle_layout::kModelSlots && valid_addr(slot_addr, 0x14, EE_RAM_SIZE)) {
             const uint32_t hdr_addr = rd_u32(g_ram, slot_addr + 0x08u);
             const uint32_t keys_addr = rd_u32(g_ram, slot_addr + 0x10u);
             if (hdr_addr && hdr_addr < EE_RAM_SIZE) {

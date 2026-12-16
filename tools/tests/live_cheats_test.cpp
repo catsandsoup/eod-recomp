@@ -31,6 +31,9 @@ bool g_log_enabled[LOG_CAT_COUNT] = {};
 void log_write(LogCat, const char *, ...) {}
 bool platform_find_file(const char *, const char *, char *, size_t) { return false; }
 
+namespace race_results { void tick() {} }
+namespace netplay_car { bool is_human(uint32_t) { return false; } }
+
 namespace modern {
 int input_toggles = 0;
 bool look_switch_available() { return true; }

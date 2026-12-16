@@ -974,11 +974,20 @@ int main() {
         hub.select(find(hub, "qr_jump_online"));
         hub.update(act);
         CHECK(hub.save_prompt_open());
+        // a failed save never switches modes
+        hnet->snap.career_save_ok = false;
         hub.select(find(hub, "save_jump_save"));
         hub.update(act);
-        CHECK(!hub.save_prompt_open() &&
-              hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
-              hnet->got.back().transition.save_career_first);
+        CHECK(!hub.save_prompt_open() && hnet->got.back().kind == game_frontend::Command::Kind::CareerSaveNow);
+        hub.set_quick_rail(true);
+        hub.select(find(hub, "qr_jump_online"));
+        hub.update(act);
+        hnet->snap.career_save_ok = true;
+        hub.select(find(hub, "save_jump_save"));
+        hub.update(act);
+        CHECK(!hub.save_prompt_open() && hnet->got.size() >= 2 &&
+              hnet->got[hnet->got.size() - 2].kind == game_frontend::Command::Kind::CareerSaveNow &&
+              hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition);
 
         // Phase 3: Visual Mode & Map Browser (Hero Cards, Categories, Custom Modes & .eodmap)
         hnet->snap.retail_tracks = {"Anoka", "HomeBase", "Woodly"};
@@ -1038,10 +1047,10 @@ int main() {
             soak.select(find(soak, "qr_jump_online"));
             soak.update(act);
             CHECK(soak.save_prompt_open());
+            snet->snap.career_save_ok = true;
             soak.select(find(soak, "save_jump_save"));
             soak.update(act);
-            CHECK(snet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
-                  snet->got.back().transition.save_career_first);
+            CHECK(snet->got.back().kind == game_frontend::Command::Kind::LaunchTransition);
             // 4. Online Host -> Leave
             snet->snap.ee_state = 1;
             soak.set_quick_rail(false);

@@ -411,6 +411,21 @@ void drive_player_along_ilin(uint32_t car) {
     const float gas = (speed > desired) ? 0.15f : 1.0f;
     const float brake = (speed > desired + 4.0f) ? 0.45f : 0.0f;
     const float handbrake = (front < 0.1f && speed > 10.0f) ? 0.35f : 0.0f;
+    // Pinned against a wall or a wreck (no progress for 1.5 s): back out turning the other way for 1.5 s, as the
+    // battle bots do (drive() above).
+    static uint32_t stuck_frames = 0, reverse_until = 0;
+    static float turn = 1.0f;
+    const uint32_t now_vb = ee_r32(0x003E579C);
+    if (now_vb < reverse_until && reverse_until - now_vb <= 90u) {
+        controls(car, turn * 0.8f, 1.0f, 0.0f, 0.0f, -1);
+        return;
+    }
+    stuck_frames = speed < 1.5f ? stuck_frames + 1 : 0;
+    if (stuck_frames >= 90u) {
+        stuck_frames = 0;
+        turn = steer >= 0.0f ? -1.0f : 1.0f;
+        reverse_until = now_vb + 90u;
+    }
     controls(car, steer, gas, brake, handbrake, -10);
 #ifdef EOD_TRACY
     static const bool trace_input = std::getenv("EOD_RACE_STRESS_TRACE") != nullptr;
@@ -567,8 +582,17 @@ void race_census() {
             uint32_t a = ee_r32(car + 0x64u + 36u + k * 4u), b = ee_r32(car + 0x104u + k * 4u);
             std::memcpy(&pos[i][k], &a, 4); std::memcpy(&v[k], &b, 4);
         }
-        if (!std::isfinite(pos[i][0]) || !std::isfinite(pos[i][1]) || !std::isfinite(pos[i][2])) { ++nan; continue; }
-        if (std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) > 2.0f) ++moving; else if (std::getenv("EOD_TMP_STILL")) std::fprintf(stderr, "TEMPSTILL %u %u wreck=%u\n", tick, i, ee_r32(car + 0x1BE8u)); /* TEMPDBG */
+        // nan counts lost cars: a non-finite position, or one far outside any world (a blown-up body, ~1e33)
+        bool lost = false;
+        for (int k = 0; k < 3; ++k) lost |= !(std::fabs(pos[i][k]) < 1e5f);
+        if (lost) {
+            std::fprintf(stderr, "[grid] lost car: slot %u at %g %g %g, tick %u\n", i,
+                         pos[i][0], pos[i][1], pos[i][2], tick);
+            pos[i] = {NAN, NAN, NAN};
+            ++nan;
+            continue;
+        }
+        if (std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) > 2.0f) ++moving;
         if (ee_r32(car + 0x1BE8u)) ++wrecked;
     }
     uint32_t overlaps = 0; float min_gap = 1e9f;

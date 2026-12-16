@@ -117,11 +117,6 @@ static void dump_and_die(const char *what, uint32_t addr) {
             LOG(LOG_CORE, "  [+0x%02x] %08x", i * 4, ee_r32(a));
         }
     }
-    { /* TEMPDBG */ uint32_t car = ee_r32(sp + 80), q = ee_r32(car + 60);
-      LOG(LOG_CORE, "TEMPDBG car=%08x car+60=%08x node=%d nodes=%08x cnt=%d", car, q, (int)(int16_t)ee_r32(q + 48), ee_r32(0x3D2098), ee_r32(0x3DC18C));
-      for (int i = 0; i < 32; i++) LOG(LOG_CORE, "TEMPDBG q+%02x %08x", i*4, ee_r32(q + i*4));
-      for (int i = 0; i < 16; i++) LOG(LOG_CORE, "TEMPDBG nodes+%02x %08x", i*4, ee_r32(ee_r32(0x3D2098) + i*4));
-      for (int i = 0; i < 66; i++) LOG(LOG_CORE, "TEMPDBG tab[%d] %08x", i, ee_r32(0x4AF058 + i*4)); }
     fatal("%s to %08x: no recompiled function at that address", what, addr);
 }
 

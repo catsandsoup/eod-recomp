@@ -111,6 +111,7 @@ void Menu::rows_online(std::vector<Row> &r) {
     const OnlineError kind = failed ? classify_online_error(s.error, s.can_match_content) : OnlineError::None;
     online_error_title_ = failed ? online_error_title(kind, joined_lobby_) : "";
     if (connecting || failed) {
+        in_lobby_rows_ = false;
         pic_track_.clear();
         pic_car_ = 0;
         text_id_.clear();
@@ -136,6 +137,7 @@ void Menu::rows_online(std::vector<Row> &r) {
 
     // ---- browser (not connected): pinned HOST / JOIN BY CODE, then FRIENDS | LOCAL NETWORK
     if (!connected) {
+        in_lobby_rows_ = false;
         joined_lobby_ = false;
         confirm_force_start_ = false;
         pic_track_.clear();
@@ -180,6 +182,8 @@ void Menu::rows_online(std::vector<Row> &r) {
 
     // ---- lobby / race
     if (s.phase == P::Lobby || s.phase == P::Racing) joined_lobby_ = true;
+    if (s.phase == P::Lobby && !in_lobby_rows_) focus_first_row_ = true;  // land on START / READY
+    in_lobby_rows_ = s.phase == P::Lobby;
     pic_track_ = s.track_pic;
     pic_car_ = s.car_pic;
     if (s.phase != P::Lobby) online_lobby_tab_ = 0;

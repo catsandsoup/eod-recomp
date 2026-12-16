@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -603,8 +604,13 @@ uint32_t Garage_GetSlotOnCurrentPage(int ui_button_idx) {
 // Extended Garage Companion File Persistence (eod_garage_ext.dat)
 // =============================================================================
 bool Garage_SaveExtendedSlots(const std::string& save_dir) {
-    if (!g_config.career_garage_expansion || s_extended_car_count == 0) return true;
+    if (!g_config.career_garage_expansion) return true;
     const std::string path = save_dir + "/eod_garage_ext.dat";
+    if (s_extended_car_count == 0) {  // no extended cars: a file left from an earlier save would bring them back
+        std::error_code ec;
+        std::filesystem::remove(host_path(path), ec);
+        return true;
+    }
     FILE* f = host_fopen(path.c_str(), "wb");
     if (!f) return false;
 
@@ -698,15 +704,25 @@ extern "C" void f_002E1BC0(void) {
     decomp_career_garage_add_car();
 }
 
-// f_002E1380: CareerGetCarTuningBlock
-// Intercepted to retrieve tuning parameters for extended slots without panicking
+// f_002E1380: CareerGarageGetTuning(vehicle_id, dst): a0 is the garage car's vehicle id (CDBGarageSlot::vehicle_id,
+// e.g. 15 = Palo), not a slot index. The native slots are searched natively (retail; panics when absent); with
+// GarageExpansion a car only in slots 4..15 copies its tuning from there.
+// (Reading a0 as a slot index gave every car whose id is 4..15 the empty tuning of an unused extended slot: all
+// multipliers 0, the engine set-up divided by them (car +0x3D8 = FLT_MAX, +0x3F8 ~4e34) and the car's first race
+// step launched it to ~1e33, which then hung the particle step 0x2F10D0 on the car's sparks.)
 extern "C" void f_002E1380(void) {
-    const uint32_t vehicle_idx = g_ee.r[4].uw[0];
-    const uint32_t dst_buf     = g_ee.r[5].uw[0];
-
-    if (g_config.career_garage_expansion && vehicle_idx >= 4) {
-        eod::CDBGarageSlot* slot = eod::Garage_GetSlot(vehicle_idx);
-        if (slot && dst_buf < EE_RAM_SIZE - sizeof(eod::CarTuningBlock)) {
+    using namespace eod;
+    const int32_t vehicle_id = g_ee.r[4].sw[0];
+    const uint32_t dst_buf = g_ee.r[5].uw[0];
+    const uint32_t cdb_addr = ee_r32(kCDBupgr);
+    const uint32_t native_count = IsValidAddress(cdb_addr, sizeof(CDBupgr)) ? ee_r32(cdb_addr + offsetof(CDBupgr, car_count)) : 0;
+    bool native = false;
+    for (uint32_t i = 0; i < native_count && i < 4 && !native; ++i)
+        native = (int32_t)ee_r32(cdb_addr + offsetof(CDBupgr, cars) + i * sizeof(CDBGarageSlot)) == vehicle_id;
+    if (!native && g_config.career_garage_expansion && dst_buf < EE_RAM_SIZE - sizeof(eod::CarTuningBlock)) {
+        for (uint32_t i = 4; i < Garage_GetCarCount() && i < 16; ++i) {
+            const eod::CDBGarageSlot *slot = eod::Garage_GetSlot(i);
+            if (!slot || (int32_t)slot->vehicle_id != vehicle_id) continue;
             std::memcpy(ee_ptr(dst_buf), &slot->tuning, sizeof(eod::CarTuningBlock));
             g_ee.r[2].sd[0] = 1;
             return;
