@@ -37,12 +37,13 @@ void decomp_car_set_brake(void);        // 0x18AA68 as readable C++ (src/decomp_
 void f_003702F0_orig(void);
 void f_00370608_orig(void);
 void f_0036E9C0_orig(void);
-void f_00370DD8_orig(void);
-void f_0016F4E8_orig(void);
-void f_0016F748_orig(void);
-void f_002E2420_orig(void);
+void f_003698E8_orig(void);
+void f_0016FF70_orig(void);
 void f_0012BEB8_orig(void);
 }
+
+static float rf(uint32_t a);
+static void wf(uint32_t a, float f);
 
 namespace {
 
@@ -131,6 +132,15 @@ void append_all_drivable_vehicles_to_ascarlist() {
     ee_w32(kASCarCount, ncar);
 }
 
+// The garage list (0x4AB0E0, 0x14-byte records, +4 vehicle; count CDBupgr +0xC).
+bool owned_vehicle(uint32_t veh) {
+    const uint32_t cdb = ee_r32(0x3D9398);
+    const uint32_t n = sane(cdb, 0x10) ? ee_r32(cdb + 0xC) : 0;
+    for (uint32_t i = 0; i < n && i < 16; i++)
+        if (ee_r32(kOwnedCarList + 0x14 * i + 4) == veh) return true;
+    return false;
+}
+
 std::vector<Offer> dealer_catalog() {
     std::vector<Offer> out;
     append_all_drivable_vehicles_to_ascarlist();
@@ -157,14 +167,20 @@ std::vector<Offer> dealer_catalog() {
     std::stable_sort(ch.begin(), ch.end(), [](const Ch &a, const Ch &b) { return a.price < b.price; });
     for (const Ch &c : ch) {
         if (c.idx.empty()) continue;
-        const uint32_t i = c.idx[(size_t)s_variant % c.idx.size()];
-        out.push_back({i, ee_r32(cars + 0x14 * i + 4)});
+        // The paint shown rotates per visit; a paint the player already owns is skipped, so every lot car has a
+        // vehicle number of its own (DealerGetSlotForCar 0x370DD8 and the buy 0x2E2420 find the car by it).
+        for (size_t k = 0; k < c.idx.size(); k++) {
+            const uint32_t i = c.idx[((size_t)s_variant + k) % c.idx.size()];
+            const uint32_t veh = ee_r32(cars + 0x14 * i + 4);
+            if (owned_vehicle(veh)) continue;
+            out.push_back({i, veh});
+            break;
+        }
     }
     return out;
 }
 
-void fill_dealer(uint32_t out) {
-    const std::vector<Offer> cat = dealer_catalog();
+void fill_dealer(uint32_t out, const std::vector<Offer> &cat) {
     if (cat.empty()) return;
     const int n = (int)cat.size();
     const int pages = (n + 4) / 5;
@@ -189,6 +205,94 @@ static int s_queued_page_delta = 0;
 static bool s_page_turned = false;          // the list menu was ended by a page turn, not by a choice
 constexpr uint32_t kMenuDone = 0x004A1AC0, kMenuResult = 0x004A1AC4;   // the running menu's done flag and result (MenuRun)
 
+// ---- the dealer lot ---------------------------------------------------------------------------
+// Every car the dealer list can show stands on the lot as a whole car of its own, so buying it is the native buy
+// (0x2E2420 finds the lot car by vehicle number and puts the player in it) and its .car resources are loaded for
+// the paint shop, Home and races. The Homebase world is built from a DAVMap (HomebaseBuildMenu 0x3698E8: n +0,
+// drivers +4, m +0x244, vehicles +0x248): participants 0..4 Home challengers, 5..9 the five for-sale bays
+// (home +0x4BC = their participant numbers, bay spots home +0xCC + 0x30 * bay), then the garage cars. With AllCars
+// every other catalog car is appended after the garage and parked in rows behind the bays (HomeSpawnLocation
+// 0x16FF70 wrap); a page turn swaps the page's five cars into the bays (HomePlaceCar 0x171110) and the cars they
+// replace into the spots they leave, and points home +0x4BC at them.
+constexpr uint32_t kHome = 0x3CDA04;            // Home Driver object while the Career free roam runs
+constexpr uint32_t kBayLoc = 0xCC, kBayCars = 0x4BC, kLocStride = 0x30;
+struct LotCar {
+    Offer offer;
+    uint32_t idx;   // participant number
+    int spot;       // 0..4 bay, kParked + n parking spot n
+};
+constexpr int kParked = 100;
+std::vector<LotCar> s_lot;      // this Homebase build's lot (bays and parked cars)
+uint32_t s_lot_first_parked = 0; // first appended participant
+uint32_t s_lot_parked = 0;       // appended participants
+
+uint32_t call_native(void (*fn)(void), uint32_t a0, uint32_t a1, uint32_t a2, uint32_t stack_top) {
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = a0; g_ee.r[5].ud[0] = a1; g_ee.r[6].ud[0] = a2;
+    if (stack_top) g_ee.r[29].ud[0] = stack_top;
+    fn();
+    const uint32_t v0 = g_ee.r[2].uw[0];
+    g_ee = saved;
+    return v0;
+}
+
+// A parking spot as a Home location record (+24 / +32 heading x / z, +36 / +40 / +44 position) written below the
+// live EE stack; returns the record address. Rows of eight, 7 m apart, behind the five bays.
+uint32_t park_record(uint32_t home, int n) {
+    const uint32_t b0 = home + kBayLoc, b4 = home + kBayLoc + 4 * kLocStride;
+    const float dx = rf(b4 + 36) - rf(b0 + 36), dz = rf(b4 + 44) - rf(b0 + 44);
+    const float len = std::sqrt(dx * dx + dz * dz);
+    const float ux = len > 1.0f ? dx / len : 1.0f, uz = len > 1.0f ? dz / len : 0.0f, step = len > 1.0f ? len / 4.0f : 4.6f;
+    const float hx = rf(b0 + 24), hz = rf(b0 + 32);
+    const float col = (float)(n % 8) - 1.5f, row = (float)(n / 8 + 1) * 7.0f;
+    const uint32_t rec = ((g_ee.r[29].uw[0] - 0x200) & ~0xFu);
+    for (uint32_t o = 0; o < kLocStride; o += 4) ee_w32(rec + o, 0);
+    wf(rec + 24, hx); wf(rec + 32, hz);
+    wf(rec + 36, rf(b0 + 36) + ux * step * col - hx * row);
+    wf(rec + 40, rf(b0 + 40));
+    wf(rec + 44, rf(b0 + 44) + uz * step * col - hz * row);
+    return rec;
+}
+
+uint32_t spot_record(uint32_t home, int spot) {
+    return spot < kParked ? home + kBayLoc + kLocStride * (uint32_t)spot : park_record(home, spot - kParked);
+}
+
+// The page's five cars into the bays. A car listed twice (the last page wraps) stays in its first bay.
+void lot_show_page() {
+    const uint32_t home = ee_r32(kHome);
+    if (s_lot.empty() || !sane(home, 0x4D0)) return;
+    bool placed[5] = {};
+    for (int bay = 0; bay < 5; bay++) {
+        const uint32_t want = ee_r32(kShopSlots + 4 * bay);
+        LotCar *in = nullptr, *out = nullptr;
+        for (LotCar &c : s_lot) {
+            if (c.offer.index == want) in = &c;
+            if (c.spot == bay) out = &c;
+        }
+        if (!in || (in->spot < 5 && placed[in->spot])) continue;
+        placed[bay] = true;
+        if (in == out) continue;
+        const int from = in->spot;
+        in->spot = bay;
+        call_native(f_00171110, home, in->idx, home + kBayLoc + kLocStride * (uint32_t)bay, 0);
+        if (out) {
+            out->spot = from;
+            const uint32_t rec = spot_record(home, from);
+            call_native(f_00171110, home, out->idx, rec, from >= kParked ? rec - 0x10 : 0);
+        }
+        ee_w32(home + kBayCars + 4 * bay, in->idx);
+    }
+}
+
+// The cars a page turn can show: the lot minus the cars bought this visit.
+std::vector<Offer> lot_offers() {
+    std::vector<Offer> out;
+    for (const LotCar &c : s_lot)
+        if (!owned_vehicle(c.offer.vehicle)) out.push_back(c.offer);
+    return out;
+}
+
 void career_show_page_banner() {
     char text[96];
     if (s_pages > 1)
@@ -209,7 +313,7 @@ extern "C" void f_002E35F0(void) {
     if (!s_visited && start) s_page = std::atoi(start);
     else if (s_visited) { s_page++; s_variant++; }
     s_visited = true;
-    fill_dealer(sane(out, 20) ? out : 0);
+    fill_dealer(sane(out, 20) ? out : 0, dealer_catalog());
 }
 
 // The dealer's per-frame selection callback runs only while its car list is on screen.
@@ -218,8 +322,8 @@ extern "C" void f_003702F0(void) {
     if (s_queued_page_delta != 0 && s_pages > 1 && s_buyscreen_active) {
         s_page = ((s_page + s_queued_page_delta) % s_pages + s_pages) % s_pages;
         s_queued_page_delta = 0;
-        s_variant++;
-        fill_dealer(0);
+        fill_dealer(0, s_lot.empty() ? dealer_catalog() : lot_offers());
+        lot_show_page();
         s_banner_due.store(true);
         career_show_page_banner();
         // Show the new page now: end the list menu as if a row had been chosen. The Buy screen then asks
@@ -250,93 +354,60 @@ extern "C" void f_0036E9C0(void) {
     s_buyscreen_active = false;
 }
 
-// home: get_buy_slot_for_car(home, car) - maps car index (5..9 on page 1, 10..14 on page 2)
-// to buy slot 0..4 without asserting on off-page cars (Panic 0x00331DF0).
-extern "C" void f_0016F748(void) {
-    const uint32_t home = g_ee.r[4].uw[0];
-    const uint32_t car_num = g_ee.r[5].uw[0];
-    if (sane(home, 0x4D0)) {
-        for (uint32_t i = 0; i < 5; i++) {
-            if (ee_r32(home + 0x4BC + 4 * i) == car_num) {
-                g_ee.r[2].sd[0] = (int64_t)(int32_t)i;
-                return;
-            }
-        }
+// HomebaseBuildMenu(davmap): the native build (five challengers, the five for-sale cars, the garage), then with
+// AllCars every other catalog car appended. Each appended car gets an unused driver from the driver table
+// (*0x3CBEE0, 0x54-byte records, +4 id; count *0x439700), as the native build does for the lot cars.
+extern "C" void f_003698E8(void) {
+    const uint32_t map = g_ee.r[4].uw[0];
+    f_003698E8_orig();
+    s_lot.clear();
+    s_lot_parked = 0;
+    if (!g_config.career_all_cars || !sane(map, 0x248 + 4 * battle_layout::kChassisCapacity)) return;
+    uint32_t n = ee_r32(map);
+    if (n < 10 || n > battle_layout::kSetupCapacity || ee_r32(map + 0x244) != n) return;
+    const std::vector<Offer> cat = dealer_catalog();
+    for (uint32_t bay = 0; bay < 5; bay++) {
+        const uint32_t slot = ee_r32(kShopSlots + 4 * bay);
+        for (const Offer &o : cat)
+            if (o.index == slot) { s_lot.push_back({o, 5 + bay, (int)bay}); break; }
     }
-    uint32_t slot = (car_num >= 5) ? ((car_num - 5) % 5) : (car_num % 5);
-    g_ee.r[2].sd[0] = (int64_t)(int32_t)slot;
+    const uint32_t drivers = ee_r32(0x3CBEE0), ndrivers = ee_r32(0x439700);
+    s_lot_first_parked = n;
+    for (const Offer &o : cat) {
+        if (n >= battle_layout::kSetupCapacity) break;
+        bool shown = false;
+        for (const LotCar &c : s_lot) shown |= c.offer.vehicle == o.vehicle;
+        if (shown) continue;
+        uint32_t driver = 0;
+        for (uint32_t j = 0; j < ndrivers && j < 1024 && !driver && sane(drivers, 0x54 * (j + 1)); j++) {
+            const uint32_t id = ee_r32(drivers + 0x54 * j + 4);
+            bool used = false;
+            for (uint32_t k = 0; k < n && !used; k++) used = ee_r32(map + 4 + 4 * k) == id;
+            if (!used) driver = id;
+        }
+        if (!driver) break;
+        ee_w32(map + 4 + 4 * n, driver);
+        ee_w32(map + 0x248 + 4 * n, o.vehicle);
+        s_lot.push_back({o, n, kParked + (int)s_lot_parked});
+        s_lot_parked++;
+        n++;
+    }
+    ee_w32(map, n);
+    ee_w32(map + 0x244, n);
+    LOG(LOG_CORE, "career dealer: lot of %zu cars (%u parked from participant %u)", s_lot.size(), s_lot_parked, s_lot_first_parked);
 }
 
-// HomebaseGetSlotForCar(car) - looks up Homebase instance at 0x003CDA04 and maps car to slot
-extern "C" void f_0016F4E8(void) {
-    const uint32_t car_num = g_ee.r[4].uw[0];
-    const uint32_t home = ee_r32(0x003CDA04);
-    if (sane(home, 0x4D0)) {
-        for (uint32_t i = 0; i < 5; i++) {
-            if (ee_r32(home + 0x4BC + 4 * i) == car_num) {
-                g_ee.r[2].sd[0] = (int64_t)(int32_t)i;
-                return;
-            }
-        }
+// HomeSpawnLocation(home, out, participant, kind): the appended lot cars start on their parking spots.
+extern "C" void f_0016FF70(void) {
+    const uint32_t home = g_ee.r[4].uw[0], out = g_ee.r[5].uw[0], idx = g_ee.r[6].uw[0], kind = g_ee.r[7].uw[0];
+    if (kind == 0x50 || idx < s_lot_first_parked || idx >= s_lot_first_parked + s_lot_parked || !sane(home, 0xC04)) {
+        f_0016FF70_orig();
+        return;
     }
-    uint32_t slot = (car_num >= 5) ? ((car_num - 5) % 5) : (car_num % 5);
-    g_ee.r[2].sd[0] = (int64_t)(int32_t)slot;
-}
-
-// dealer get_slot_for_car: maps vehicle to yard slot or UI slot without panicking
-extern "C" void f_00370DD8(void) {
-    const uint32_t vehicle_id = g_ee.r[4].uw[0];
-    const uint32_t yard_table = ee_r32(0x00495D80);
-    const uint32_t yard_count = sane(yard_table, battle_layout::kCarMgrSize)
-        ? ee_r32(yard_table + battle_layout::kCarMgrCounters + 4) : 0;
-    for (uint32_t i = 0; i < yard_count && i < battle_layout::kMaxCars; i++) {
-        const uint32_t entry = yard_table + i * battle_layout::kCarMgrStride;
-        if (sane(entry, 0x124) && ee_r32(entry + 0x120) == vehicle_id) {
-            f_00370DD8_orig();
-            return;
-        }
-    }
-    // Car is on another dealer page and not spawned as a physical yard model:
-    // Focus the bay corresponding to the UI selection without asserting.
-    uint32_t sel = ee_r32(0x004DD388 + 0x280);
-    if (sel >= 5) sel = 0;
-    uint32_t slot = (yard_count > 0) ? (sel % yard_count) : sel;
-    g_ee.r[2].sd[0] = (int64_t)(int32_t)(slot % 5);
-}
-
-// dealer buy -> drive-out: handles off-page purchases without passing -1 to f_001767B8/f_0016F478
-extern "C" void f_002E2420(void) {
-    const uint32_t vehicle_id = g_ee.r[4].uw[0];
-    const uint32_t yard_table = ee_r32(0x00495D80);
-    const uint32_t yard_count = sane(yard_table, battle_layout::kCarMgrSize)
-        ? ee_r32(yard_table + battle_layout::kCarMgrCounters + 4) : 0;
-    for (uint32_t i = 0; i < yard_count && i < battle_layout::kMaxCars; i++) {
-        const uint32_t entry = yard_table + i * battle_layout::kCarMgrStride;
-        if (sane(entry, 0x124) && ee_r32(entry + 0x120) == vehicle_id) {
-            f_002E2420_orig();
-            return;
-        }
-    }
-
-    // Off-page purchase: vehicle is not spawned in CarMgr yard.
-    // Activate the newly bought car from the owned list and exit Sweeny's Garage cleanly.
-    const uint64_t saved_ra = g_ee.r[31].ud[0];
-    f_002E1BB0();  // CareerGetGarageCarCount
-    const int32_t owned_count = (int32_t)g_ee.r[2].sd[0];
-    int32_t owned_slot = -1;
-    for (int32_t i = 0; i < owned_count && i < 16; i++) {
-        if (ee_r32(kOwnedCarList + 0x14 * (uint32_t)i + 4) == vehicle_id) {
-            owned_slot = i;
-            break;
-        }
-    }
-    if (owned_slot >= 0) {
-        f_002E23A8();
-        g_ee.r[4].sd[0] = (int64_t)owned_slot;
-        f_002E2318();
-    }
-    f_0016F480();
-    g_ee.r[31].ud[0] = saved_ra;
+    ee_w32(out + 68, 2);
+    const uint32_t rec = park_record(home, (int)(idx - s_lot_first_parked));
+    call_native(f_001D94D8, out, rec, 0, rec - 0x10);
+    g_ee.r[2].sd[0] = 1;
 }
 
 // Career Mode Eve vehicle eligibility: allow all drivable non-trailer cars in non-car-locked Eves
@@ -569,7 +640,45 @@ static void crash_probe() {
             ee_r32(target + 0x1E0), rf(player + 0x88), rf(player + 0x8C), rf(player + 0x90), rf(player + 0x104), rf(player + 0x1BEC));
 }
 
+static void tmpdbg_dump(const char *why) { // TMPDBG
+    const uint32_t mgr = ee_r32(0x495D80), home = ee_r32(0x3CDA04);
+    const uint32_t n = sane(mgr, 0x9608) ? ee_r32(mgr + 0x9604) : 0;
+    char b[1024]; int o = 0;
+    for (uint32_t i = 0; i < n && i < 40; i++) {
+        const uint32_t e = mgr + i * 0x12C;
+        const uint32_t car = ee_r32(0x9F000 + 4 * i);
+        o += std::snprintf(b + o, sizeof b - o, " %u:v%u/%.8s/c%x", i, ee_r32(e + 0x120), (const char *)ee_ptr(e + 0xF8),
+                           sane(car, 0x250) ? ee_r32(car + 588) : 0xdead);
+        if (o > 900) break;
+    }
+    LOG(LOG_CORE, "TMPDBG %s ev=%x n=%u player=%d%s", why, ee_r32(kEventWord), n,
+        sane(ee_r32(0x495C48), 0x400) ? (int)ee_r32(ee_r32(0x495C48) + 916 + 4 * ee_r32(0x3D1A78)) : -1, b);
+    if (sane(home, 0x4D0)) {
+        o = 0;
+        for (uint32_t a = 0x48C; a <= 0x4CC; a += 4) o += std::snprintf(b + o, sizeof b - o, " %d", (int)ee_r32(home + a));
+        LOG(LOG_CORE, "TMPDBG home slots:%s shop: %u %u %u %u %u", b, ee_r32(kShopSlots), ee_r32(kShopSlots + 4),
+            ee_r32(kShopSlots + 8), ee_r32(kShopSlots + 12), ee_r32(kShopSlots + 16));
+        static int locs; // TMPDBG
+        if (locs++ % 2 == 1) {
+            const uint32_t bases[] = {0xCC};
+            for (uint32_t base : bases) for (uint32_t k = 0; k < 8; k++) {
+                const uint32_t r = home + base + 0x30 * k;
+                LOG(LOG_CORE, "TMPDBG loc +%x[%u] dir %.2f %.2f pos %.2f %.2f %.2f", base, k, rf(r + 24), rf(r + 32), rf(r + 36), rf(r + 40), rf(r + 44));
+            }
+            for (uint32_t i = 0; i < n && i < 64; i++) { const uint32_t c = ee_r32(0x9F000 + 4 * i);
+                if (sane(c, 0x200)) LOG(LOG_CORE, "TMPDBG car%u pos %.2f %.2f %.2f", i, rf(c + 0x88), rf(c + 0x8C), rf(c + 0x90)); }
+        }
+    }
+    const uint32_t cdb = ee_r32(0x3D9398);
+    if (sane(cdb, 0xC68)) {
+        o = 0;
+        for (uint32_t i = 0; i < 6; i++) o += std::snprintf(b + o, sizeof b - o, " [%u]v%u", i, ee_r32(kOwnedCarList + 0x14 * i + 4));
+        LOG(LOG_CORE, "TMPDBG cdb cnt=%u active=%d money=%u owned:%s", ee_r32(cdb + 0xC), (int)ee_r32(0x4AAFD4), ee_r32(cdb + 4), b);
+    }
+}
+
 void career_vblank(uint16_t pressed) {
+    { static int f; static const bool on = std::getenv("EOD_TMPDBG"); if (on && ++f % 300 == 0) tmpdbg_dump("tick"); } // TMPDBG
     if (s_buyscreen_active || s_dealer_frames.load() < 10) {
         // L1/R1 or L2/R2 (Q/E and 1/3 on the keyboard). Left/Right belong to the game: they switch Buy / Sell / Drive.
         if (pressed & (PAD_R2 | PAD_R1)) {

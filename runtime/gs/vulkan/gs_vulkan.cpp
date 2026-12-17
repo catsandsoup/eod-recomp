@@ -455,6 +455,7 @@ void acquire(Surface *s, int x0, int y0, int x1, int y1);
 
 #ifdef EOD_R7_RELEASE
 inline void flush() {}
+inline bool verts_pending() { return false; }
 #else
 struct DrawCB {
     float vp_scale[2], vp_offset[2];
@@ -486,6 +487,7 @@ struct DrawState {
 
 DrawState g_state;
 std::vector<HwVertex> g_verts;
+inline bool verts_pending() { return !g_verts.empty(); }
 
 std::unordered_map<uint32_t, ID3D11BlendState *> g_blend_cache;
 std::unordered_map<uint32_t, ID3D11DepthStencilState *> g_depth_cache;
@@ -2812,7 +2814,7 @@ void vram_written(uint32_t bp, uint32_t bw, uint32_t psm, int x, int y, int w, i
         return;
     // Fast path: if no GPU-owned surface or deferred preserve covers these pages and no
     // Vulkan GS primitives are queued, avoid allocating/zeroing 5 KB PageCoverage.
-    if (!g_deferred_count && g_verts.empty()) {
+    if (!g_deferred_count && !verts_pending()) {
         uint32_t first, count;
         page_range(bp, bw, psm, x, y, w, h, first, count);
         bool any_owner = false;

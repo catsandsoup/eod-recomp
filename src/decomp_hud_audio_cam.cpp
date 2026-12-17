@@ -165,7 +165,6 @@ constexpr uint32_t kColorHudBarDefault    = 0xFF2D2DC8u;
 
 // MenuRun globals & strings (0x00270C10)
 constexpr uint32_t kGlobalActiveMenuId    = 0x004A1838u;
-constexpr uint32_t kGlobalMenuAuxState    = 0x004A1848u;
 constexpr uint32_t kDefaultMenuHandlerFn  = 0x0026AA70u;
 constexpr uint32_t kStrMenuOverlapFmt     = 0x004102E8u;  // "UIDoMappedDialog overlap %s, %d != %d"
 

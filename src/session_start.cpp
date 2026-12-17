@@ -1000,6 +1000,14 @@ std::string session_event_name(const SessionRequest &r) {
     return r.event;
 }
 
+// A menu screen answered here instead of by MenuRun (0x270C10) returns code with MenuRun's exit
+// state: 0x270CE4 clears kGlobalMenuAuxState, or every later menu (career hub, dealer, garage)
+// clears the world to black (src/decomp_hud_audio_cam.h).
+static void menu_answered(int32_t code) {
+    ee_w32(kGlobalMenuAuxState, 0);
+    ret_s32(code);
+}
+
 // Title screen ("press the START button", start.lyt): returns 1 once the player passed it.
 // A direct start or FastBoot (default ON in eod.ini) jumps straight to the Main Menu.
 extern "C" void f_002BEC08(void) {
@@ -1064,7 +1072,7 @@ extern "C" void f_002A1298(void) {
     }
     // Consume any queued SessionTransition cleanly from MainMenu (kMode == 0x12F).
     if (const int code = consume_main_menu_transition()) {
-        ret_s32(code);
+        menu_answered(code);
         return;
     }
     if (P.career && !P.career_entered) {
@@ -1072,7 +1080,7 @@ extern "C" void f_002A1298(void) {
         // 0x112298 exactly as when the player picks it. Nothing of the main menu has been built yet.
         P.career_entered = true;
         log("main menu answered CAREER (15)");
-        ret_s32(15);
+        menu_answered(15);
         return;
     }
     if (P.net) {   // the online event that was running has returned to the main menu
@@ -1155,18 +1163,18 @@ extern "C" void f_00270C10(void) {
         const char *slow = std::getenv("EOD_SLOW_LOAD");
         const bool fast = g_config.fast_boot && !(slow && slow[0] == '1') && !pad_script_frame_exact();
         if (fast && (caller == 0x002C1A0C || caller == 0x002C2018 || caller == 0x002C2178 || caller == 0x002C26F4)) {
-            ret_s32(-2);
+            menu_answered(-2);
             return;
         }
         if (fast && g_config.skip_memcard && caller == 0x002C6118) {
-            ret_s32(-2);
+            menu_answered(-2);
             return;
         }
     }
     if (caller == 0x002A16D8) {
         // Synchronous transition dispatch from MainMenu without waiting on native input.
         if (const int code = consume_main_menu_transition()) {
-            ret_s32(code);
+            menu_answered(code);
             return;
         }
         netplay_hooks::main_selection_active = true;
@@ -1178,44 +1186,44 @@ extern "C" void f_00270C10(void) {
         return;
     }
     if (caller == 0x002C1108) {
-        if (g_unwind_active) { ret_s32(-1); return; }
+        if (g_unwind_active) { menu_answered(-1); return; }
         if (P.armed && (P.net || g_pending_offline.active)) {
-            ret_s32(P.mode_answered ? -1 : 0); // Arcade: Race on entry, Back on return.
+            menu_answered(P.mode_answered ? -1 : 0); // Arcade: Race on entry, Back on return.
             return;
         }
     }
     if (caller == 0x002C0DC8) {
-        if (g_unwind_active) { ret_s32(-1); return; }
+        if (g_unwind_active) { menu_answered(-1); return; }
         if (P.armed && P.net) {
-            if (!P.mode_answered) { P.mode_answered = true; ret_s32(1); log("online: single/multi prompt answered 'single'"); }
-            else ret_s32(-1);
+            if (!P.mode_answered) { P.mode_answered = true; menu_answered(1); log("online: single/multi prompt answered 'single'"); }
+            else menu_answered(-1);
             return;
         }
         if (P.armed && g_pending_offline.active) {
             if (!P.mode_answered) {
                 P.mode_answered = true;
-                ret_s32(P.req.humans > 1 ? 4 : 1); // 1 = Single, 4 = Multi (Head-to-Head; gen/rec_074.c:5467)
+                menu_answered(P.req.humans > 1 ? 4 : 1); // 1 = Single, 4 = Multi (Head-to-Head; gen/rec_074.c:5467)
                 log("offline: single/multi prompt answered %u", P.req.humans > 1 ? 4u : 1u);
             } else {
-                ret_s32(-1);
+                menu_answered(-1);
             }
             return;
         }
     }
     if (caller == 0x002B8120) {
-        if (g_unwind_active) { ret_s32(1); return; }
+        if (g_unwind_active) { menu_answered(1); return; }
         if (P.armed && !P.net && P.req.humans > 1 && head_to_head_menu()) return;
     }
     if (g_unwind_career) {
         if (caller == 0x0036AB8C) {
             ee_w32(0x003D937C, 0); // Clear New Career flag read by f_002DE1A0
             log("career unwind: hub answered Exit Career (7)");
-            ret_s32(7);
+            menu_answered(7);
             return;
         }
         if (caller == 0x00272030) {
             log("career unwind: auto-confirmed Exit dialog (-2)");
-            ret_s32(-2);
+            menu_answered(-2);
             return;
         }
     }
@@ -1223,8 +1231,8 @@ extern "C" void f_00270C10(void) {
         // A fresh Career's opening screens (callers from EOD_MENU_RUN_TRACE): the tutorial note (0x3861B4) and the
         // "select Drive Around" note (0x383C94) close with -2; the Career hub (0x36AB8C) answers Drive Around (4).
         // The loading screens (0x2C1A0C) run natively.
-        if (caller == 0x003861B4 || caller == 0x00383C94) { log("career: note %08x closed", caller); ret_s32(-2); return; }
-        if (caller == 0x0036AB8C) { P.career_driving = true; log("career: hub answered Drive Around (4)"); ret_s32(4); return; }
+        if (caller == 0x003861B4 || caller == 0x00383C94) { log("career: note %08x closed", caller); menu_answered(-2); return; }
+        if (caller == 0x0036AB8C) { P.career_driving = true; log("career: hub answered Drive Around (4)"); menu_answered(4); return; }
     }
     arcade_mod_badges_run_menu(caller, eod_menu_00270C10);
     // Developer (EOD_MENU_RUN_TRACE=1): every native menu screen's caller and the answer it returned, the map

@@ -136,7 +136,6 @@ void f_00354D08(void);
 void f_003A5FD0(void);
 } // extern "C"
 
-extern "C" void eod_tempdbg_arm(uint32_t, uint32_t); /* TEMPDBG */
 namespace {
 
 inline uint32_t reg(int r) { return g_ee.r[r].uw[0]; }
@@ -340,7 +339,6 @@ void decomp_0013F3F0(void) {
         setu(5, 0x003F3D20u); // "FootballMaster"
         call(f_0012E870, 0x0013F444u);
         const uint32_t obj = reg(2);
-        eod_tempdbg_arm(obj + 0x94, 0x40); /* TEMPDBG */
         const int32_t num_cars = lw(session + battle_layout::setup_off(2444));
         sw(obj, eod::race_trailer_chain::kVtableRaceMasterBase);
         sw(obj + 12, static_cast<uint32_t>(num_cars));

@@ -166,12 +166,10 @@
 0010BBA0 wrap     # post-race screen after the race loop: never for a session match (src/session_start.cpp)
 001039B0 wrap     # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
 0036E9C0 wrap     # dealer Buy screen: pass-through to MenuRun loop
-00370DD8 wrap     # dealer get_slot_for_car: maps vehicle to yard slot without panicking
+003698E8 wrap     # HomebaseBuildMenu: with AllCars every dealer catalog car joins the Homebase lot (src/hle_career.cpp)
+0016FF70 wrap     # HomeSpawnLocation: the appended dealer lot cars start on parking spots behind the bays
 003711E8 replace  # ChooseEve: the Unified UI CAREER tab lists the Eves (src/hle_career.cpp); the retail Eve list 0x3712D0 / Enter screen 0x372000 are never reached
 00370608 wrap     # dealer: buy the highlighted car (trade screen); a page turn ends the list menu through it without buying
-0016F4E8 wrap     # HomebaseGetSlotForCar: maps car index to homebase lot slot safely
-0016F748 wrap     # HomebaseGetBuySlotForCar: maps car to homebase buy slot 0..4 without asserting
-002E2420 wrap     # dealer buy -> drive-out: handles off-page purchased cars cleanly without soft-locking
 0012BEB8 wrap     # Career Eve vehicle eligibility: allows all drivable non-trailer cars in non-car-locked Eves
 
 001C31A0 wrap     # CameraDirectorUpdate as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); 360 orbit & turntable showroom/garage hook (src/hle_showroom.cpp)

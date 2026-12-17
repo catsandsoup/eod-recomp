@@ -7,6 +7,13 @@
 // online Arcade auto-answer, 360 showroom orbit camera, and NASCAR ESFX/transmission
 // hooks remain intact in their original wrapper files.
 #pragma once
+#include <cstdint>
+
+// 0x004A1848: set to 1 by the front end (0x269508, 0x26A0FC) when it runs with no world loaded.
+// Each menu draw (0x27DA08 -> 0x34D988(3)) then requests a full-screen black colour clear that lands
+// after the world passes. Every MenuRun return (0x270CE4, 0x26D3B0) writes 0, so a code that answers a
+// menu screen without running MenuRun must clear it too (src/session_start.cpp menu_answered).
+constexpr uint32_t kGlobalMenuAuxState = 0x004A1848u;
 
 #ifdef __cplusplus
 extern "C" {
