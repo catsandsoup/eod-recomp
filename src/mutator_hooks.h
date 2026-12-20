@@ -8,6 +8,7 @@
 #include "core/memory.h"
 #include <array>
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -64,11 +65,46 @@ inline uint32_t active_rule_flags = 0;
 inline uint8_t global_warp_gen = 0;
 inline std::array<SlotState, mutator::kMaxSlots> slots{};
 inline std::array<bool, mutator::kMaxSlots> tips_immune{};
+inline std::mutex hud_mutex;
 inline HudSnapshot hud{};
 inline std::vector<mutator::ActiveTriggerState> active_triggers{};
 inline std::vector<mutator::ChainPair> active_chains{};
 inline netplay::SlotMask active_hitch_mask{};
 inline WorldCamera world_camera{};
+inline std::string pending_banner_text{};
+inline int pending_banner_ms = 0;
+inline bool pending_banner_dirty = false;
+
+struct RenderSnapshot {
+    HudSnapshot hud{};
+    std::vector<mutator::ActiveTriggerState> triggers{};
+    std::vector<mutator::ChainPair> chains{};
+    WorldCamera world_camera{};
+};
+
+inline RenderSnapshot copy_render_snapshot() {
+    std::lock_guard<std::mutex> lock(hud_mutex);
+    return {hud, active_triggers, active_chains, world_camera};
+}
+
+inline void queue_banner(const char *text, int duration_ms) {
+    if (!text || !*text) return;
+    std::lock_guard<std::mutex> lock(hud_mutex);
+    pending_banner_text = text;
+    pending_banner_ms = duration_ms;
+    pending_banner_dirty = true;
+}
+
+inline bool consume_banner(std::string &out_text, int &out_ms) {
+    std::lock_guard<std::mutex> lock(hud_mutex);
+    if (!pending_banner_dirty) return false;
+    out_text = std::move(pending_banner_text);
+    out_ms = pending_banner_ms;
+    pending_banner_text.clear();
+    pending_banner_ms = 0;
+    pending_banner_dirty = false;
+    return !out_text.empty();
+}
 
 // Optional per-frame tick hook installed by MutatorEngine (null in unit tests)
 inline void (*on_world_tick)() = nullptr;
@@ -91,11 +127,15 @@ inline void reset() {
     global_warp_gen = 0;
     for (auto &s : slots) s = SlotState{};
     tips_immune.fill(false);
+    active_hitch_mask.reset();
+    std::lock_guard<std::mutex> lock(hud_mutex);
     hud = HudSnapshot{};
     active_triggers.clear();
     active_chains.clear();
-    active_hitch_mask.reset();
     world_camera = WorldCamera{};
+    pending_banner_text.clear();
+    pending_banner_ms = 0;
+    pending_banner_dirty = false;
 }
 
 // Resolve participant slot [0..kMaxSlots) from a guest Car pointer via the relocated participant

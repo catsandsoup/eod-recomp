@@ -66,6 +66,9 @@ int pitch_to_note(int center_note, int center_fine, int pitch) {
     return ((total / 128) << 8) | (total & 127);  // note in the high byte, fine in the low byte
 }
 
+// Forward-declared so key-on and voice-trans keep menu music SSA marks synchronized.
+void sync_menu_music_ssa();
+
 // libsd batch: {u16 func; u16 entry; u32 value}
 int proc_batch(const uint8_t *b, uint32_t *rets, int num, uint32_t voice_mask, bool ex) {
     int n = 0;
@@ -78,7 +81,10 @@ int proc_batch(const uint8_t *b, uint32_t *rets, int num, uint32_t voice_mask, b
             uint32_t r = 0;
             switch (func) {
             case 0x01: spu2_set_param(entry, (uint16_t)value); break;
-            case 0x02: spu2_set_switch(entry, value); break;
+            case 0x02:
+                if ((entry >> 8) == 0x15 && value != 0) sync_menu_music_ssa();
+                spu2_set_switch(entry, value);
+                break;
             case 0x03: spu2_set_addr(entry, value); break;
             case 0x04: spu2_set_core_attr(entry, (uint16_t)value); break;
             case 0x05:  // write to IOP memory
@@ -109,7 +115,13 @@ uint32_t sdr_call(const RpcCall &c, uint8_t *buf) {
         break;
     case 0x8010: spu2_set_param(rd16(a + 4), rd16(a + 8)); break;
     case 0x8020: ret = spu2_get_param(rd16(a + 4)); break;
-    case 0x8030: spu2_set_switch(rd16(a + 4), rd32(a + 8)); break;
+    case 0x8030: {
+        const uint16_t entry = rd16(a + 4);
+        const uint32_t val = rd32(a + 8);
+        if ((entry >> 8) == 0x15 && val != 0) sync_menu_music_ssa();
+        spu2_set_switch(entry, val);
+        break;
+    }
     case 0x8040: ret = (int32_t)spu2_get_switch(rd16(a + 4)); break;
     case 0x8050: spu2_set_addr(rd16(a + 4), rd32(a + 8)); break;
     case 0x8060: ret = (int32_t)spu2_get_addr(rd16(a + 4)); break;
@@ -143,6 +155,7 @@ uint32_t sdr_call(const RpcCall &c, uint8_t *buf) {
     }
     case 0x80D0:  // sceSdVoiceTrans(channel, mode, iop, spu, size)
         ret = spu2_voice_trans((int16_t)rd16(a + 4), rd16(a + 8), rd32(a + 12), rd32(a + 16), rd32(a + 20));
+        sync_menu_music_ssa();
         break;
     case 0x80E0:  // sceSdBlockTrans(channel, mode, iop, size, start)
         ret = spu2_block_trans((int16_t)rd16(a + 4), rd16(a + 8), rd32(a + 12), rd32(a + 16), rd32(a + 20));
@@ -202,32 +215,71 @@ void iop_stream_update();  // stream.cpp
 namespace {
 
 bool valid_ee_ptr(uint32_t addr, uint32_t size) {
-    return addr >= 0x00100000u && (addr & 3u) == 0 && ee_ptr(addr) != nullptr && ee_ptr(addr + size - 1) != nullptr;
+    return addr >= 0x00100000u && (addr & 3u) == 0 && size > 0 && size <= EE_RAM_SIZE &&
+           addr <= EE_RAM_SIZE - size && ee_ptr(addr) != nullptr && ee_ptr(addr + size - 1) != nullptr;
+}
+
+bool ends_with_song_sfx(const char *name, size_t len) {
+    constexpr const char kSuffix[] = "song.sfx";
+    constexpr size_t kSuffixLen = sizeof(kSuffix) - 1;
+    if (len < kSuffixLen) return false;
+    const char *p = name + (len - kSuffixLen);
+    for (size_t i = 0; i < kSuffixLen; ++i) {
+        unsigned char c = static_cast<unsigned char>(p[i]);
+        if (c >= 'A' && c <= 'Z') c = static_cast<unsigned char>(c + ('a' - 'A'));
+        if (c != static_cast<unsigned char>(kSuffix[i])) return false;
+    }
+    return true;
 }
 
 // Track the retail menu music voice (Music::Play f_0023CE80 -> song.sfx).
 // Unlike RaceMusic (MGI_Streamer channel 1), menu music plays as a regular SPU2
-// SRAM voice whose active SoundVoice* is stored at 0x004966A8 (voice->backend->sample->ssa).
+// SRAM voice whose active SoundVoice* is stored at 0x004966A8 (voice->backend->sample->ssa),
+// and whose sample descriptor also lives in the 256-entry SPU2 sample table at 0x004B2754.
 void sync_menu_music_ssa() {
     if (!g_ram) return;
-    const uint32_t voice = ee_r32(0x004966A8);
-    if (!valid_ee_ptr(voice, 16)) return;
-    const uint32_t backend = ee_r32(voice + 8);
-    if (!valid_ee_ptr(backend, 16)) return;
-    const uint32_t sample_ptr = ee_r32(backend + 12);
-    if (!valid_ee_ptr(sample_ptr, 44)) return;
-    const uint32_t ssa = ee_r32(sample_ptr + 40);
-    if (ssa) spu2_mark_menu_music_ssa(ssa, true);
+    const uint32_t voice = ee_r32(0x004966A8u);
+    if (valid_ee_ptr(voice, 16)) {
+        const uint32_t backend = ee_r32(voice + 8);
+        if (valid_ee_ptr(backend, 16)) {
+            const uint32_t sample_ptr = ee_r32(backend + 12);
+            if (valid_ee_ptr(sample_ptr, 44)) {
+                const uint32_t ssa = ee_r32(sample_ptr + 40);
+                if (ssa) spu2_mark_menu_music_ssa(ssa, true);
+            }
+        }
+    }
+
+    constexpr uint32_t kSampleTablePtr = 0x004B2754u;
+    constexpr uint32_t kSampleCount = 256u;
+    constexpr uint32_t kSampleStride = 0x38u;
+    const uint32_t table = ee_r32(kSampleTablePtr);
+    if (valid_ee_ptr(table, kSampleCount * kSampleStride)) {
+        for (uint32_t i = 0; i < kSampleCount; ++i) {
+            const uint32_t e = table + i * kSampleStride;
+            if (ee_r32(e + 32u) == 0u) continue;
+            const uint32_t ssa = ee_r32(e + 40u);
+            if (ssa == 0u) continue;
+            const char *name = reinterpret_cast<const char *>(ee_ptr(e));
+            size_t len = 0;
+            while (len < 32u && name[len] != '\0') ++len;
+            if (ends_with_song_sfx(name, len)) {
+                spu2_mark_menu_music_ssa(ssa, true);
+            }
+        }
+    }
 }
 
 }  // namespace
 
 void iop_sound_update() {
-    // 0x00437BB8: active race frame loop; 0x003CDA04: active Career Free Roam HomeDriver.
-    // Outside both, the game is in Boot/Title/Main Menu/Hub/Garage/Showroom (Menu Music).
-    const bool in_race = (g_ram != nullptr) && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
+    // 0x00437BB8: active race frame loop; 0x003CDA04: active Career Free Roam HomeDriver;
+    // 0x003D8198: active Paint Shop (Paintkit) — uses Menu Music, not Race Music.
+    const bool in_paintkit = (g_ram != nullptr) && (ee_r32(0x003D8198u) != 0u);
+    const bool in_race = (g_ram != nullptr) && !in_paintkit &&
+                         (ee_r32(0x00437BB8u) != 0u || ee_r32(0x003CDA04u) != 0u);
     spu2_set_in_race(in_race);
-    sync_menu_music_ssa();
     iop_stream_update();
+    sync_menu_music_ssa();
     spu2_update();
 }

@@ -8,6 +8,7 @@
 #include "../render/hud_trace.h"
 #include "../render/native_renderer.h"
 #include "../render/plume_device.h"
+#include "../render/visual_inspector.h"
 #include "gs.h"
 #include "gs_env.h"
 #include "gs_hw.h"
@@ -1978,6 +1979,7 @@ void gs_frame_end(uint64_t frame, int aspect) {
         }
         hw::vblank();
         hud_trace::on_frame_end(frame);
+        if (visual_inspector::is_capture_requested()) visual_inspector::finalize_capture("debug_inspect", false);
     } else if (compose_display()) {
         std::lock_guard<std::mutex> lk(g_pub_mtx);
         g_pub.swap(g_frame);
@@ -1990,6 +1992,7 @@ void gs_frame_end(uint64_t frame, int aspect) {
                 (unsigned long long)frame, g_pub_w, g_pub_h, (unsigned long long)st.pmode,
                 (unsigned long long)st.dispfb[0], (unsigned long long)st.dispfb[1]);
     }
+    if (!hw::g_on && visual_inspector::is_capture_requested()) visual_inspector::finalize_capture("debug_inspect", false);
     {
         static int trace_at = getenv("EOD_GS_TRACE") ? atoi(getenv("EOD_GS_TRACE")) : -1;
         if (trace_at >= 0) gs::g_trace = (int)frame >= trace_at && (int)frame < trace_at + 4;
@@ -2378,6 +2381,7 @@ uint64_t run_cmds(const uint8_t *c, size_t size, bool live) {
             if (hw::g_on) {
                 hw::redraw();
                 hw::vblank();  // screenshots requested while the game is held (menu, first-run screen)
+                if (visual_inspector::is_capture_requested()) visual_inspector::finalize_capture("debug_inspect", true);
             }
             break;
         }
@@ -3243,18 +3247,26 @@ static bool write_png(const char *path, const std::vector<uint32_t> &img, int w,
     return ok;
 }
 
+bool gs_write_png(const char *path, const std::vector<uint32_t> &img, int w, int h) {
+    return write_png(path, img, w, h);
+}
+
+bool gs_read_display(std::vector<uint32_t> &img, int &w, int &h) {
+    if (hw::g_on) {
+        return hw::read_display(img, w, h);
+    }
+    std::lock_guard<std::mutex> lk(g_pub_mtx);
+    if (g_pub.empty()) return false;
+    img = g_pub;
+    w = g_pub_w;
+    h = g_pub_h;
+    return true;
+}
+
 bool gs_screenshot(const char *path) {
     std::vector<uint32_t> img;
     int w = 0, h = 0;
-    if (hw::g_on) {
-        if (!hw::read_display(img, w, h)) return false;
-    } else {
-        std::lock_guard<std::mutex> lk(g_pub_mtx);
-        if (g_pub.empty()) return false;
-        img = g_pub;
-        w = g_pub_w;
-        h = g_pub_h;
-    }
+    if (!gs_read_display(img, w, h)) return false;
     const size_t len = strlen(path);
     if (len > 4 && (strcmp(path + len - 4, ".png") == 0 || strcmp(path + len - 4, ".PNG") == 0))
         return write_png(path, img, w, h);

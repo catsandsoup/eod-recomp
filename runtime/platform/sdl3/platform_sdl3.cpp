@@ -43,6 +43,9 @@
 extern char **environ;
 #endif
 #include "../../gs/gs_hw.h"
+#ifndef EOD_DISPLAY_BACKEND_TEST
+#include "../../render/visual_inspector.h"
+#endif
 
 #include "../../core/memory.h"
 #ifndef EOD_DISPLAY_BACKEND_TEST
@@ -245,6 +248,10 @@ keyboard_input::Context keyboard_context() {
     return ctx;
 }
 
+bool eod_is_paintkit_painting_active() {
+    return keyboard_input::is_paintkit_painting_active(g_ram, EE_RAM_SIZE);
+}
+
 void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
     out->connected = true;
     if (g_headless) return;
@@ -258,8 +265,9 @@ void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
         const bool *physical = SDL_GetKeyboardState(nullptr);
         for (const auto &m : g_keyboard_scancodes) keys[m.first] = physical[m.second];
     }
+    const bool paintkit_active = eod_is_paintkit_painting_active();
     *out = g_keyboard.read(keys, ctx, g_config.keyboard_layout == "racing", g_key_map,
-                           input_focused());
+                           input_focused(), paintkit_active);
     if (g_key_timing_pending && g_key_timing_lines < 256) {
         uint64_t now = SDL_GetTicksNS();
         fprintf(stderr, "[input-timing] keyboard_sample buttons=%04x event_age_us=%llu\n", out->buttons,
@@ -530,7 +538,7 @@ bool platform_pump() {
             if (e.key.scancode == SDL_SCANCODE_F9 && g_window) {
                 if (!e.key.repeat && e.key.windowID == SDL_GetWindowID(g_window) &&
                     SDL_GetKeyboardFocus() == g_window && !overlay_key(0x78, true))
-                    modern::toggle_from_input("keyboard F9");
+                    visual_inspector::toggle();
                 break;
             }
 #endif
@@ -1125,3 +1133,20 @@ int platform_mic_read(int16_t *samples, int max_samples) {
     }
     return got > 0 ? got / 2 : 0;
 }
+
+#ifndef EOD_DISPLAY_BACKEND_TEST
+void overlay_platform_set_cursor_unlocked(bool unlocked) {
+    static bool s_was_relative = false;
+    static bool s_was_visible = true;
+    if (!g_window) return;
+    if (unlocked) {
+        s_was_relative = SDL_GetWindowRelativeMouseMode(g_window);
+        s_was_visible = SDL_CursorVisible();
+        if (s_was_relative) SDL_SetWindowRelativeMouseMode(g_window, false);
+        SDL_ShowCursor();
+    } else {
+        if (s_was_relative) SDL_SetWindowRelativeMouseMode(g_window, true);
+        if (!s_was_visible) SDL_HideCursor();
+    }
+}
+#endif

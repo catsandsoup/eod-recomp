@@ -39,12 +39,14 @@ public:
     size_t size() const { return pipelines_.size(); }
     uint32_t prewarmed_count() const { return prewarmed_count_; }
     uint32_t runtime_compiles() const { return runtime_compiles_; }
+    bool dynamic_depth_bias() const { return dynamic_depth_bias_; }
 
 private:
     plume::RenderPipeline *make_pipeline(uint32_t key);
 
     plume::RenderDevice *device_ = nullptr;
     plume::RenderFormat format_ = plume::RenderFormat::UNKNOWN;
+    bool dynamic_depth_bias_ = false;
     bool prewarming_ = false;
     uint32_t prewarmed_count_ = 0;
     uint32_t runtime_compiles_ = 0;

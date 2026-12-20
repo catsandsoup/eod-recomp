@@ -1415,6 +1415,25 @@ add_subdirectory(src/core)
 add_subdirectory(src/cooker)
 add_subdirectory(src/editor)
 
+if(BUILD_TESTING)
+  add_executable(paint_studio_test tests/paint_studio_test.cpp src/paint_studio.cpp)
+  target_include_directories(paint_studio_test PRIVATE src runtime runtime/include)
+  target_link_libraries(paint_studio_test PRIVATE eod_cooker)
+  add_test(NAME PaintStudio COMMAND paint_studio_test)
+  set_tests_properties(PaintStudio PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+
+  add_executable(visual_inspector_test tests/visual_inspector_test.cpp runtime/render/visual_inspector.cpp)
+  target_include_directories(visual_inspector_test PRIVATE runtime runtime/include)
+  add_test(NAME VisualInspector COMMAND visual_inspector_test)
+  set_tests_properties(VisualInspector PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+
+  add_executable(native_save_test tests/native_save_test.cpp src/native_save.cpp runtime/core/eodsave.cpp)
+  target_include_directories(native_save_test PRIVATE src runtime runtime/include)
+  target_compile_definitions(native_save_test PRIVATE EOD_NATIVE_SAVE_HOST_ONLY)
+  add_test(NAME NativeSave COMMAND native_save_test)
+  set_tests_properties(NativeSave PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+endif()
+
 # ---------------------------------------------------------------- Native Creation Kit
 add_subdirectory(tools/native_kit)
 

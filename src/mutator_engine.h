@@ -96,6 +96,7 @@ private:
     GametypeConfig config_{};
     bool has_config_ = false;
     bool match_active_ = false;
+    bool pending_initial_round_ = false;
     bool is_authority_ = true;
     int local_slot_ = 0;
     uint32_t event_id_ = 0;

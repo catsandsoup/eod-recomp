@@ -42,6 +42,7 @@ bool PipelineCache::initialize(plume::RenderDevice &dev, plume::RenderFormat for
     if (!layout_ || !vs_ || !ps_ || !vs_modern_ || !ps_modern_) return false;
     device_ = &dev;
     format_ = format;
+    dynamic_depth_bias_ = dev.getCapabilities().dynamicDepthBias;
     return true;
 }
 
@@ -209,6 +210,7 @@ plume::RenderPipeline *PipelineCache::make_pipeline(uint32_t key) {
                           : zfunc == 1 ? plume::RenderComparisonFunction::GREATER_EQUAL
                           : zfunc == 2 ? plume::RenderComparisonFunction::GREATER
                                        : plume::RenderComparisonFunction::NEVER;
+        d.dynamicDepthBiasEnabled = dynamic_depth_bias_;
     }
     using B = plume::RenderBlend;
     using O = plume::RenderBlendOperation;

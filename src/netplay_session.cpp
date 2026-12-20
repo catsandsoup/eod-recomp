@@ -2322,12 +2322,26 @@ void Session::submit(game_frontend::Command c) {
         tr.offline.seat_paints = c.transition.seat_paints;
         tr.offline.seat_cars = c.transition.seat_cars;
         if (tr.offline.active) d.last_offline_match = tr.offline;
-        if (d.role != Impl::Role::None && (tr.target == TransitionTarget::Career || tr.target == TransitionTarget::Solo || tr.target == TransitionTarget::SplitScreen)) {
+        if (d.role != Impl::Role::None &&
+            (tr.target == TransitionTarget::Hub || tr.target == TransitionTarget::Career ||
+             tr.target == TransitionTarget::Solo || tr.target == TransitionTarget::SplitScreen)) {
+            if (tr.target == TransitionTarget::Hub) {
+                for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
+                d.puppet_cars.clear(); d.remote.clear(); d.shown.clear();
+                if (in_event_) { d.abort_requested = true; in_event_ = false; }
+                d.pending_start = false; d.event_guest_mask.reset(); d.event_ai_count = -1;
+                d.peers.clear(); d.status.clear(); d.welcomed = d.lobby_received = false;
+                d.joining_online = false; d.code.clear(); d.route_text.clear(); d.content_note.clear();
+            }
             d.role = Impl::Role::None;
             d.close_game();
             d.lobby_players.clear();
             d.reset_lobby_rx();
             d.sync_voice();
+        }
+        if (tr.target == TransitionTarget::Hub && tr.online_arg == "force_reset") {
+            session_force_reset_to_hub();
+            break;
         }
         session_request_transition(tr);
         break;

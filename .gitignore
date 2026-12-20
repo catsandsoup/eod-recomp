@@ -31,3 +31,4 @@ build.log
 dist/EOD-Recomp-*/
 dist/EOD-Recomp-*.zip
 dist/SHA256SUMS-*.txt
+debug_inspect/

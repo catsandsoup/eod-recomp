@@ -25,6 +25,7 @@
 #include "funcs.h"
 #include "hle_career.h"
 #include "hle_showroom.h"
+#include "native_save.h"
 #include "platform/platform.h"
 
 extern "C" {
@@ -806,11 +807,19 @@ std::string guest_str(uint32_t a, size_t max) {
 }
 }  // namespace
 
-// Opens a pick in the Unified UI and holds the game until the player answers (-1 = back).
+// Opens a pick in the Unified UI and holds the game until the player answers (-1 = explicit back, -2 = cancel/close/unwind).
 int unified_pick(const unified_results::PickScreen &screen) {
+    const char *headless = std::getenv("EOD_HEADLESS");
+    if ((headless && headless[0] == '1') || !g_config.unified_frontend) {
+        return -2;
+    }
     unified_results::eve_pick_open(screen);
-    int id = -1;
+    int id = -2;
     while (!unified_results::eve_pick_take(id)) {
+        if (g_ram && ee_r32(0x003D93A8) != 0) {
+            unified_results::eve_pick_answer(-2);
+            return -2;
+        }
         g_ee.r[31].ud[0] = 0;
         f_0035C3F8();  // the overlay draws the CAREER tab and holds the game until the player answers
     }
@@ -863,7 +872,12 @@ extern "C" void f_003711E8(void) {
             cars.options.push_back({slot, name, slot == current ? "[ DRIVING ]" : "[ DRIVE ]", "Race this Eve in your " + name + "."});
         }
         const int slot = unified_pick(cars);
-        if (slot < 0) continue;
+        if (slot == -1) continue;  // explicit Back -> return to Eve list
+        if (slot < 0) {            // Close / Start / Unwind / Headless -> cancel out cleanly
+            std::fprintf(stderr, "[CAREER] Choose Eve: cancelled from car picker\n");
+            g_ee.r[2].sd[0] = 0;
+            return;
+        }
         if (slot != current) {  // 0x36CEC8: make it the driven car (0x2E2ED8) and swap the free-roam body (0x2E2420)
             const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
             guest_call(f_002E2ED8, (uint32_t)slot);
@@ -883,29 +897,21 @@ extern "C" void f_003711E8(void) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Native Career save. The hub's Save (0x382380) runs the pre-save copies 0x369838 (garage cars -> CDB upgrades, loop
-// 0x36A058) and 0x2E0138 (play time, upgrades + standings -> Crer), then the card manager 0x338C70, whose WidgetWindow
-// dialogs are gone. This runs the copies and the writer 0x338F88's body directly: every registered section (table
-// 0x4B2620 x 0x14 {tag, version, data, size, callback}, count 0x3DC870; the callback gets 3 before and 4 after its
-// copy) after the 0x90-byte "HSCM" header {magic, 3, 0x90, payload size, checksum, count, {tag, version, size} x n},
-// written to the card file the loader 0x338850 reads. Extended garage slots go to the card's eod_garage_ext.dat.
+// Native PC/macOS JSON Career save & load (src/native_save.h/.cpp).
+// Replaces all PS2 Memory Card / icon.sys / HSCM binary RPC & modal paths with <user_data_root>/saves/profile.json.
 extern "C" {
 void f_002DD718(void);  // vehicle id -> vehicle info
 void f_002DD5B8(void);  // (info, out): the car's 0x2A0-byte upgrades record
 void f_002E1638(void);  // (slot, record) -> CDB upgrades slot (4 slots of 0x300)
 void f_002E0138(void);  // play time, upgrades and standings into the Crer section
-void f_00338850_orig(void);
 }
-std::string mc_port_dir(int port);  // runtime/iop/mc.cpp
 
 namespace {
-constexpr uint32_t kCareer = 0x003D9384;       // Crer section data (career struct), 0 outside a Career
-constexpr uint32_t kSections = 0x004B2620, kSectionCount = 0x003DC870, kSectionStride = 0x14;
-constexpr uint32_t kSaveMagic = 0x4D435348, kSaveVersion = 3, kSaveHeader = 0x90, kSaveMaxSections = (0x90 - 0x18) / 0xC;
-constexpr int kNativeGarageSlots = 4;          // CDB upgrades slots 0x2E1638 writes (extended slots live in career_upgrades)
-const char *const kSaveName = "BASLUS-20910DRIVEN";
-
-std::string card_save_dir() { return mc_port_dir(0) + "/" + kSaveName; }
+constexpr uint32_t kCareer = 0x003D9384;          // Crer section data (career struct), 0 outside a Career
+constexpr uint32_t kMcLoadedFlag = 0x004B26F0;    // non-zero when a save is loaded/synced
+constexpr uint32_t kMcEnabledFlag = 0x004B26EC;   // non-zero when saves are enabled
+constexpr uint32_t kMcNoSpaceFlag = 0x004B26F4;   // non-zero when PS2 card had insufficient space
+constexpr int kNativeGarageSlots = 4;             // CDB upgrades slots 0x2E1638 writes (extended slots live in career_upgrades)
 
 // Guest call with a scratch buffer of `bytes` carved below the caller's stack.
 uint32_t guest_call_buf(void (*fn)(void), uint32_t a0, uint32_t bytes, uint32_t *buf) {
@@ -921,20 +927,16 @@ uint32_t guest_call_buf(void (*fn)(void), uint32_t a0, uint32_t bytes, uint32_t 
     g_ee = saved;
     return v0;
 }
-
-void section_callback(uint32_t fn, uint32_t phase) {
-    const EEState saved = g_ee;
-    g_ee.r[4].ud[0] = phase;
-    g_ee.r[31].ud[0] = 0;
-    ee_call(fn);
-    g_ee = saved;
-}
 }  // namespace
 
 bool career_save_now(std::string &message) {
     if (!ee_r32(kCareer)) { message = "No Career is running."; return false; }
-    const uint32_t count = ee_r32(kSectionCount);
-    if (count == 0 || count > kSaveMaxSections) { message = "Career save data is not ready."; return false; }
+    // Guard against saving during CareerEve (race loop active or Eve chosen outside free roam).
+    if (ee_r32(0x003CDA04) == 0 && ee_r32(0x003C4C04) == 0x130 &&
+        (ee_r32(0x00437BB8) != 0 || (ee_r32(0x003D93A4) != 0 && ee_r32(0x003D93A8) == 0))) {
+        message = "Finish or quit the Eve before saving.";
+        return false;
+    }
     // 0x36A058 for the native slots (with GarageExpansion 0x2E1BB0 counts up to 16; 0x2E1638 holds 4).
     const int cars = std::min<int>((int)guest_call(f_002E1BB0, 0), kNativeGarageSlots);
     for (int slot = 0; slot < cars; ++slot) {
@@ -952,59 +954,72 @@ bool career_save_now(std::string &message) {
     }
     guest_call(f_002E0138, 0);
 
-    std::vector<uint8_t> file(kSaveHeader, 0);
-    auto put = [&](size_t off, uint32_t v) { std::memcpy(&file[off], &v, 4); };
-    put(0x00, kSaveMagic);
-    put(0x04, kSaveVersion);
-    put(0x08, kSaveHeader);
-    put(0x14, count);
-    for (uint32_t i = 0; i < count; ++i) {
-        const uint32_t s = kSections + i * kSectionStride;
-        const uint32_t data = ee_r32(s + 8), size = ee_r32(s + 12), cb = ee_r32(s + 16);
-        if (!data || size > EE_RAM_SIZE || data > EE_RAM_SIZE - size) { message = "Career save data is not ready."; return false; }
-        put(0x18 + i * 0xC, ee_r32(s));
-        put(0x1C + i * 0xC, ee_r32(s + 4));
-        put(0x20 + i * 0xC, size);
-        if (cb) section_callback(cb, 3);
-        file.insert(file.end(), g_ram + data, g_ram + data + size);
-        if (cb) section_callback(cb, 4);
-    }
-    put(0x0C, (uint32_t)(file.size() - kSaveHeader));
-    put(0x10, eodsave_checksum(file.data() + kSaveHeader, file.size() - kSaveHeader));
-
-    const std::string dir = card_save_dir();
-    std::error_code ec;
-    std::filesystem::create_directories(host_path(dir), ec);
-    const std::string path = dir + "/" + kSaveName, tmp = path + ".tmp";
-    FILE *f = host_fopen(tmp.c_str(), "wb");
-    bool ok = f && std::fwrite(file.data(), 1, file.size(), f) == file.size();
-    if (f) ok = std::fclose(f) == 0 && ok;
-    if (ok) {
-        std::filesystem::rename(host_path(tmp), host_path(path), ec);
-        ok = !ec;
-    }
-    if (!ok) {
-        std::filesystem::remove(host_path(tmp), ec);
-        message = "Could not write the Career save to the Memory Card.";
-        LOG(LOG_CORE, "[CAREER] save failed: %s", path.c_str());
+    if (!native_save::save_from_ee()) {
+        message = "Could not write the Career save.";
+        LOG(LOG_CORE, "[SAVE] career_save_now failed: %s", native_save::profile_path().c_str());
         return false;
     }
-    if (!eod::Garage_SaveExtendedSlots(dir)) {
-        message = "Career saved, but the extended garage could not be written.";
-        return false;
-    }
-    LOG(LOG_CORE, "[CAREER] saved %zu bytes (%u sections, money %d) to %s", file.size(), count,
-        (int32_t)ee_r32(ee_r32(kCareer) + 0x84), path.c_str());
-    message = "Career saved to Memory Card.";
+    ee_w32(kMcNoSpaceFlag, 0);
+    ee_w32(kMcEnabledFlag, 1);
+    ee_w32(kMcLoadedFlag, 1);
+    LOG(LOG_CORE, "[CAREER] saved native profile (money %d) to %s",
+        (int32_t)ee_r32(ee_r32(kCareer) + 0x84), native_save::profile_path().c_str());
+    message = "Career saved.";
     return true;
 }
 
-// Memory card load (0x338850 -> 1 when the save was read): the extended garage slots come from the same folder.
-extern "C" void f_00338850(void) {
-    f_00338850_orig();
-    if (g_ee.r[2].uw[0]) {
-        const uint32_t v0 = g_ee.r[2].uw[0];
-        eod::Garage_LoadExtendedSlots(card_save_dir());
-        g_ee.r[2].ud[0] = v0;
+// 0x00338588 MemCardSystemCheckSpace: native PC/macOS saves have no PS2 card space check.
+extern "C" void f_00338588(void) {
+    ee_w32(kMcNoSpaceFlag, 0);
+}
+
+// 0x003386B8 MemCardAutoLoad: load <user_data_root>/saves/profile.json (auto-migrating valid legacy save once).
+extern "C" void f_003386B8(void) {
+    ee_w32(kMcNoSpaceFlag, 0);
+    ee_w32(kMcEnabledFlag, 1);
+    if (native_save::load_into_ee()) {
+        ee_w32(kMcLoadedFlag, 1);
+        g_ee.r[2].sd[0] = 1;
+    } else {
+        ee_w32(kMcLoadedFlag, 0);
+        g_ee.r[2].sd[0] = 0;
     }
+}
+
+// 0x00338850 MemCardLoad: load native JSON profile into EE sections and extended garage.
+extern "C" void f_00338850(void) {
+    const bool ok = native_save::load_into_ee();
+    ee_w32(kMcNoSpaceFlag, 0);
+    if (ok) {
+        ee_w32(kMcEnabledFlag, 1);
+        ee_w32(kMcLoadedFlag, 1);
+    }
+    g_ee.r[2].sd[0] = ok ? 1 : 0;
+}
+
+// 0x00338F88 MemCardSave: snapshot EE sections and extended garage into native JSON profile.
+extern "C" void f_00338F88(void) {
+    const bool ok = native_save::save_from_ee();
+    ee_w32(kMcNoSpaceFlag, 0);
+    if (ok) {
+        ee_w32(kMcEnabledFlag, 1);
+        ee_w32(kMcLoadedFlag, 1);
+    }
+    g_ee.r[2].sd[0] = ok ? 1 : 0;
+}
+
+// 0x00339A30 MemCardCheckState: 3 = valid profile (or valid migratable legacy save), 2 = none/quarantined.
+extern "C" void f_00339A30(void) {
+    g_ee.r[2].sd[0] = native_save::has_valid_save() ? 3 : 2;
+}
+
+// 0x00339F58 universal funnel for all 11 legacy PS2 Memory Card modals: suppress without calling vtable+16.
+extern "C" void f_00339F58(void) {
+    LOG(LOG_CORE, "[SAVE] suppressed legacy PS2 memcard modal");
+    g_ee.r[2].sd[0] = 0;
+}
+
+// 0x0033A110 icon.sys existence/size check: always succeed (PS2 icon.sys retired).
+extern "C" void f_0033A110(void) {
+    g_ee.r[2].sd[0] = 1;
 }

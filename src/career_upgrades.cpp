@@ -61,6 +61,9 @@ static CDBPartEntry  s_extended_parts[60];
 static uint32_t      s_extended_car_count = 0;
 static uint32_t      s_extended_part_count = 0;
 static int           s_garage_page = 0; // Active page in garage screen (0..3)
+static std::string   s_last_save_dir;
+static void (*s_paint_save_cb)(const char*) = nullptr;
+static void (*s_paint_load_cb)(const char*) = nullptr;
 
 void CareerUpgrades_Init() {
     std::memset(s_extended_slots, 0, sizeof(s_extended_slots));
@@ -604,6 +607,8 @@ uint32_t Garage_GetSlotOnCurrentPage(int ui_button_idx) {
 // Extended Garage Companion File Persistence (eod_garage_ext.dat)
 // =============================================================================
 bool Garage_SaveExtendedSlots(const std::string& save_dir) {
+    s_last_save_dir = save_dir;
+    if (s_paint_save_cb) s_paint_save_cb(save_dir.c_str());
     if (!g_config.career_garage_expansion) return true;
     const std::string path = save_dir + "/eod_garage_ext.dat";
     if (s_extended_car_count == 0) {  // no extended cars: a file left from an earlier save would bring them back
@@ -629,6 +634,8 @@ bool Garage_SaveExtendedSlots(const std::string& save_dir) {
 }
 
 bool Garage_LoadExtendedSlots(const std::string& save_dir) {
+    s_last_save_dir = save_dir;
+    if (s_paint_load_cb) s_paint_load_cb(save_dir.c_str());
     if (!g_config.career_garage_expansion) return true;
     const std::string path = save_dir + "/eod_garage_ext.dat";
     FILE* f = host_fopen(path.c_str(), "rb");
@@ -729,4 +736,40 @@ extern "C" void f_002E1380(void) {
         }
     }
     decomp_career_garage_get_tuning();
+}
+
+// f_002E1D18: CareerGarageGetSlotVehicleId(slot)
+// Replaced so extended garage slots 4..15 return their stored vehicle_id
+// instead of reading past CDBupgr::cars[4] in EE RAM.
+extern "C" void f_002E1D18(void) {
+    using namespace eod;
+    const uint32_t slot_idx = g_ee.r[4].uw[0];
+    if (slot_idx < 4) {
+        const uint32_t cdb_addr = ee_r32(kCDBupgr);
+        if (IsValidAddress(cdb_addr, sizeof(CDBupgr))) {
+            const uint32_t vid = ee_r32(cdb_addr + offsetof(CDBupgr, cars) + slot_idx * sizeof(CDBGarageSlot));
+            g_ee.r[2].sd[0] = static_cast<int64_t>(static_cast<int32_t>(vid));
+            return;
+        }
+        g_ee.r[2].sd[0] = 0;
+        return;
+    }
+    if (g_config.career_garage_expansion && slot_idx < 16) {
+        const uint32_t ext_idx = slot_idx - 4;
+        if (ext_idx < s_extended_car_count) {
+            g_ee.r[2].sd[0] = static_cast<int64_t>(static_cast<int32_t>(s_extended_slots[ext_idx].vehicle_id));
+            return;
+        }
+    }
+    g_ee.r[2].sd[0] = 0;
+}
+
+extern "C" const char *eod_garage_get_save_dir(void) {
+    return eod::s_last_save_dir.empty() ? nullptr : eod::s_last_save_dir.c_str();
+}
+
+extern "C" void eod_garage_register_paint_io(void (*save_fn)(const char *),
+                                             void (*load_fn)(const char *)) {
+    eod::s_paint_save_cb = save_fn;
+    eod::s_paint_load_cb = load_fn;
 }

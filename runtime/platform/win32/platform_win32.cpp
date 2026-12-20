@@ -33,6 +33,7 @@
 #include "../pad_script.h"
 #include "../trigger_driving_map.h"
 #include "../../gs/modern_scene.h"
+#include "../../render/visual_inspector.h"
 #ifdef EOD_WIN_SDL_PADS
 #include "../sdl3/sdl_input.h"
 #include "../../ui/frontend.h"
@@ -201,7 +202,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (wp == VK_F11) toggle_fullscreen();
-        if (wp == VK_F9 && !(lp & (1 << 30)) && GetFocus() == h) modern::toggle_from_input("keyboard F9");
+        if (wp == VK_F9 && !(lp & (1 << 30)) && GetFocus() == h) visual_inspector::toggle();
         g_keys[wp & 255] = true;
         return 0;
     case WM_KEYUP:
@@ -454,6 +455,10 @@ keyboard_input::Context win32_keyboard_context() {
     const uint32_t race = word(0x00437BB8), modal = word(0x004A1AD4);
     return keyboard_input::context(title, alternate, race, modal);
 }
+
+bool eod_is_paintkit_painting_active() {
+    return keyboard_input::is_paintkit_painting_active(g_ram, EE_RAM_SIZE);
+}
 }  // namespace
 
 // keyboard bindings from eod.ini ([Input], comma separated key names)
@@ -508,9 +513,10 @@ void platform_get_pad(int port, HostPadState *out) {
             focused = has_focus || any_held;
         }
         const bool racing_layout = true;
-        *out = g_keyboard.read(snap, ctx, racing_layout, g_key_map, focused);
+        const bool paintkit_active = eod_is_paintkit_painting_active();
+        *out = g_keyboard.read(snap, ctx, racing_layout, g_key_map, focused, paintkit_active);
         // When driving in racing layout, also allow Q/F for weapon (L2) and R/Shift for reverse (R2)
-        if (focused && racing_layout && ctx == keyboard_input::Context::Driving) {
+        if (!paintkit_active && focused && racing_layout && ctx == keyboard_input::Context::Driving) {
             if (snap['Q'] || snap['F']) out->buttons |= PAD_L2;
             if (snap['R'] || snap[VK_SHIFT] || snap[VK_LSHIFT]) out->buttons |= PAD_R2;
             if (snap['E']) out->buttons |= PAD_R1;

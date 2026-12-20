@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 
 namespace mutator {
 namespace {
@@ -33,6 +34,7 @@ void wf(uint32_t a, float f) {
 
 void ChainSystem::reset() {
     pairs_.clear();
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_chains.clear();
 }
 
@@ -48,6 +50,7 @@ void ChainSystem::setup_pairs(uint32_t slot_count, float rest_len_m, float stiff
         p.damping = std::clamp(damping, 0.0f, 50000.0f);
         pairs_.push_back(p);
     }
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_chains = pairs_;
 }
 
@@ -55,6 +58,7 @@ void ChainSystem::set_pairs(const std::vector<ChainPair> &pairs) {
     pairs_.clear();
     const size_t n = std::min<size_t>(pairs.size(), kMaxChainPairs);
     pairs_.assign(pairs.begin(), pairs.begin() + static_cast<std::ptrdiff_t>(n));
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_chains = pairs_;
 }
 
@@ -98,6 +102,7 @@ void ChainSystem::step_host(uint32_t slot_count) {
         wf(body_b + 0x94u, rf(body_b + 0x94u) - fy);
         wf(body_b + 0x98u, rf(body_b + 0x98u) - fz);
     }
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_chains = pairs_;
 }
 

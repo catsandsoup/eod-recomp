@@ -4,6 +4,7 @@
 #include "mutator_warp.h"
 #include "battle_layout.h"
 #include "netplay_car.h"
+#include "netplay_hooks.h"
 #include "core/memory.h"
 #include "vehicle_dynamics.h"
 
@@ -137,6 +138,7 @@ void Engine::clear_config() {
 
 void Engine::reset_match() {
     match_active_ = false;
+    pending_initial_round_ = false;
     is_authority_ = true;
     local_slot_ = 0;
     event_id_ = 0;
@@ -419,15 +421,22 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
 
     if (!config_.micro_rounds.empty()) {
         if (is_authority_) {
-            begin_micro_round(0, 0);
+            // Defer begin_micro_round(0) out of f_0020FD48 (SceneCreateCarAndWeapons) until the first
+            // post-init sim tick when f_00175470 has constructed physical CarBase/RigidBody/WheelSet.
+            pending_initial_round_ = true;
+            active_round_title_ = config_.name;
+            apply_round_defaults(config_.base_rule_flags, config_.base_feats, config_.base_traits);
+            refresh_hud(0);
         } else {
             // Guest waits for host's authoritative K_MUTATOR_ROUND, using base defaults meanwhile
+            pending_initial_round_ = false;
             active_round_title_ = config_.name;
             apply_round_defaults(config_.base_rule_flags, config_.base_feats, config_.base_traits);
             sync_live_physics();
             refresh_hud(0);
         }
     } else {
+        pending_initial_round_ = false;
         active_round_title_ = config_.name;
         apply_round_defaults(config_.base_rule_flags, config_.base_feats, config_.base_traits);
         if (!config_.base_triggers.empty()) triggers_.spawn_from_defs(config_.base_triggers);
@@ -448,7 +457,10 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
         refresh_hud(0);
     }
 
+    // Online netplay drives mutator::engine().tick(d.tick) directly in netplay_session.cpp.
+    // Skip the offline world-tick hook while online so the engine never double-ticks on mixed clocks.
     mutator_hooks::on_world_tick = [] {
+        if (netplay_hooks::event_active && netplay_hooks::event_active()) return;
         engine().tick(ee_r32(0x003CDA8C));
     };
 }
@@ -490,6 +502,7 @@ void Engine::apply_fiesta_reroll(uint32_t epoch) {
 }
 
 void Engine::refresh_hud(uint32_t sim_tick) {
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     auto &h = mutator_hooks::hud;
     h.visible = match_active_ && has_config_;
     h.gametype_name = config_.name;
@@ -515,6 +528,20 @@ void Engine::refresh_hud(uint32_t sim_tick) {
 
 void Engine::tick(uint32_t sim_tick) {
     if (!match_active_ || !has_config_) return;
+    if (pending_initial_round_) {
+        if (!is_authority_ || config_.micro_rounds.empty()) {
+            pending_initial_round_ = false;
+        } else {
+            const uint32_t slots = netplay_car::slot_count();
+            const uint32_t car0 = slots > 0 ? netplay_car::car_of_slot(0) : 0u;
+            const uint32_t bodies = ee_r32(kBodyCountAddr);
+            if (slots == 0 || car0 == 0u || bodies == 0u) return;
+            pending_initial_round_ = false;
+            last_tick_ = sim_tick;
+            begin_micro_round(0, sim_tick);
+            return;
+        }
+    }
     const float dt = (last_tick_ > 0 && sim_tick > last_tick_)
         ? std::clamp(static_cast<float>(sim_tick - last_tick_) / 60.0f, 1.0f / 240.0f, 0.25f)
         : (1.0f / 60.0f);

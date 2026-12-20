@@ -1319,6 +1319,7 @@ void ee_object(uint32_t batch) {
         std::memcpy(p.light, o->light, 16);
         p.texture_key = o->texture_key;
         p.layer = o->layer;
+        p.livery_id = o->livery_id;
     } else {
         p.model[0] = p.model[5] = p.model[10] = 1;
     }
@@ -3281,6 +3282,7 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     if (skin_check() && p.kind == KIND_QUEUE) vu_check(key, program);
     if (p.kind == KIND_QUEUE) p.itop = itop;  // world, water, shadow, flare carry the ITOP their EE packet sets
     p.program = program;
+    if (p.program != 0x2E0) p.livery_id = 0;  // live liveries apply only to M_SPEC car body draws
     if (p.kind != KIND_SHADOW && p.kind != KIND_PARTICLE && p.kind != KIND_SPRITE) check(p);  // shadow uses main-viewport cam; particles/sprites use vf2..vf5
     const bool do_bypass = bypass_vu1 != nullptr && vu1_bypass_enabled() &&
                            p.mesh != 0 && p.kind < KIND_COUNT;

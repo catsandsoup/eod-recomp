@@ -7,7 +7,15 @@
 #include <cstdio>
 #include <cstring>
 #include "eve_tracker.h"
+#include "mutator_engine.h"
+#include "mutator_hooks.h"
 #include "race_results.h"
+namespace mutator {
+static int g_stub_reset_match_calls = 0;
+static Engine g_stub_mutator_engine;
+Engine &engine() { return g_stub_mutator_engine; }
+void Engine::reset_match() { ++g_stub_reset_match_calls; mutator_hooks::reset(); }
+}  // namespace mutator
 // Career Eve / results routing (src/eve_tracker.cpp, src/race_results.cpp): not exercised by the parser tests.
 namespace eve_tracker {
 uint32_t active() { return 0; }
@@ -142,9 +150,29 @@ int main() {
 
     SessionTransition tr;
     tr.target = TransitionTarget::Hub;
+    unified_results::eve_pick_open({"CHOOSE EVE", "", "BACK", "", {{0, "Eve 0", "", ""}}});
     session_request_transition(tr);
     CHECK(session_unwind_active());
+    CHECK(ee_r32(0x003D93A8) == 1);
+    CHECK(ee_r32(0x003D81C4) == 0xFFFFFFFFu);
     CHECK(ee_r32(0x003D937C) == 0); // Cleared for clean exit
+    CHECK(ee_r32(0x004A1AC0) == 1);
+    CHECK(!unified_results::eve_pick_active());
+    CHECK(mutator::g_stub_reset_match_calls > 0);
+    {
+        int pick_id = 0;
+        CHECK(unified_results::eve_pick_take(pick_id) && pick_id == -2);
+    }
+
+    // Arbitrary Career callers during unwind must immediately cancel (-1) and assert 0x4A1AC0=1
+    ee_w32(0x004A1AC0, 0);
+    g_ee.r[31].ud[0] = 0x00370000;
+    f_00270C10();
+    CHECK(g_ee.r[2].sw[0] == -1 && ee_r32(0x004A1AC0) == 1);
+    ee_w32(0x004A1AC0, 0);
+    g_ee.r[31].ud[0] = 0x003861B4;
+    f_00270C10();
+    CHECK(g_ee.r[2].sw[0] == -1 && ee_r32(0x004A1AC0) == 1);
 
     // Career Hub MenuRun (0x0036AB8C) must return 7 (Exit Career)
     g_ee.r[31].ud[0] = 0x0036AB8C;
@@ -155,6 +183,25 @@ int main() {
     g_ee.r[31].ud[0] = 0x00272030;
     f_00270C10();
     CHECK(g_ee.r[2].sw[0] == -2);
+
+    // Head-to-head join screen (0x002B8120) must return 1 (back)
+    g_ee.r[31].ud[0] = 0x002B8120;
+    f_00270C10();
+    CHECK(g_ee.r[2].sw[0] == 1);
+
+    // Unwind watchdog (>180 frames) re-asserts unwind flags and closes eve_pick/results
+    ee_w32(0x004A1AC0, 0);
+    ee_w32(0x003D93A8, 0);
+    ee_w32(0x003D81C4, 0);
+    ee_w32(0x003D937C, 1);
+    unified_results::eve_pick_open({"DRIVE WHICH CAR?", "", "BACK", "", {{0, "Algar", "", ""}}});
+    unified_results::show({});
+    for (int f = 0; f < 180; ++f) session_unwind_watchdog_tick();
+    CHECK(ee_r32(0x004A1AC0) == 0 && unified_results::eve_pick_active() && unified_results::active());
+    session_unwind_watchdog_tick(); // frame 181 triggers re-assertion
+    CHECK(ee_r32(0x004A1AC0) == 1 && ee_r32(0x003D93A8) == 1 &&
+          ee_r32(0x003D81C4) == 0xFFFFFFFFu && ee_r32(0x003D937C) == 0);
+    CHECK(!unified_results::eve_pick_active() && !unified_results::active());
 
     // EveHasMoreEvents (0x00120FB8) must return 0 during unwind
     f_00120FB8();
@@ -171,11 +218,66 @@ int main() {
     // Synchronous Main Menu Career transition returns 15 without pulsing CROSS
     SessionTransition go_career;
     go_career.target = TransitionTarget::Career;
+    ee_w32(0x003D937C, 1);
+    ee_w32(0x003D93A8, 1);
     session_request_transition(go_career);
     g_ee.r[31].ud[0] = 0x002A16D8;
     f_00270C10();
     CHECK(g_ee.r[2].sw[0] == 15);
+    CHECK(ee_r32(0x003D937C) == 0 && ee_r32(0x003D93A8) == 0);
+
+    // New Career sets 0x3D937C=1 so f_002DDFB8 initializes a fresh Career
+    SessionTransition go_new_career;
+    go_new_career.target = TransitionTarget::Career;
+    go_new_career.new_career = true;
+    ee_w32(0x003D93A8, 1);
+    ee_w32(0x003D93A4, 1);
+    ee_w32(0x004AAFCC, 1);
+    session_request_transition(go_new_career);
+    g_ee.r[31].ud[0] = 0x002A16D8;
+    f_00270C10();
+    CHECK(g_ee.r[2].sw[0] == 15);
+    CHECK(ee_r32(0x003D937C) == 1 && ee_r32(0x003D93A8) == 0 && ee_r32(0x003D93A4) == 0 && ee_r32(0x004AAFCC) == 0);
     session_cancel_transition();
+
+    // g_in_career_eve & 0x3D93A4/0x3D93A8 -> CareerEve even when 0x437BB8 == 0
+    ee_w32(0x003CDA04, 0);
+    ee_w32(0x003C4C04, 0x130);
+    ee_w32(0x00437BB8, 0);
+    ee_w32(0x003D93A4, 0);
+    ee_w32(0x003D93A8, 0);
+    CHECK(session_ee_state() == EEStateKind::CareerHub);
+    session_set_in_career_eve(true);
+    CHECK(session_ee_state() == EEStateKind::CareerEve);
+    session_set_in_career_eve(false);
+    CHECK(session_ee_state() == EEStateKind::CareerHub);
+    ee_w32(0x003D93A4, 1);
+    CHECK(session_ee_state() == EEStateKind::CareerEve);
+
+    // session_force_reset_to_hub() asserts unwind flags, clears eve/warp/results, fires hub handler
+    {
+        static int hub_calls = 0;
+        hub_calls = 0;
+        session_set_hub_arrival_handler([] { ++hub_calls; });
+        career_warp_arm(2, 4, 10);
+        unified_results::eve_pick_open({"CHOOSE EVE", "", "BACK", "", {{0, "Eve 0", "", ""}}});
+        unified_results::show({});
+        ee_w32(0x004A1AC0, 0);
+        ee_w32(0x003D93A8, 0);
+        ee_w32(0x003D81C4, 0);
+        ee_w32(0x003D937C, 1);
+        session_force_reset_to_hub();
+        CHECK(session_unwind_active() && !session_in_career_eve() && !career_warp_state().active);
+        CHECK(ee_r32(0x004A1AC0) == 1 && ee_r32(0x003D93A8) == 1 &&
+              ee_r32(0x003D81C4) == 0xFFFFFFFFu && ee_r32(0x003D937C) == 0 &&
+              ee_r32(0x003D93A4) == 0 && ee_r32(0x004AAFCC) == 0);
+        CHECK(!unified_results::eve_pick_active() && !unified_results::active() && hub_calls == 1);
+        session_set_hub_arrival_handler(nullptr);
+        session_cancel_transition();
+        ee_w32(0x003CDA04, 0);
+        ee_w32(0x003C4C04, 0x12F);
+        f_002A1298();
+    }
 
     // Populate minimal Action Eve #0 ("Anoka") + Contest #0 for offline Solo/SplitScreen tests
     ee_w32(0x003C4C04, 0x12F); // kActionMode

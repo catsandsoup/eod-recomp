@@ -21,6 +21,7 @@
 #include "netplay_impact_fixture.h"
 #include "decomp_hud_audio_cam.h"
 #include "match_rules.h"
+#include "mutator_engine.h"
 #include "mutator_hooks.h"
 #include "race_results.h"
 #include "eve_tracker.h"
@@ -160,7 +161,7 @@ PendingOfflineMatch g_pending_offline{};
 void end_offline_match_layers() {
     if (netplay_hooks::event_active && netplay_hooks::event_active()) return;
     mutator_hooks::on_world_tick = nullptr;
-    mutator_hooks::reset();
+    mutator::engine().reset_match();
     match_rules::set_active({});
 }
 
@@ -170,6 +171,11 @@ bool g_finished_results_ready = false;
 SessionTransition g_pending_transition{};
 bool g_unwind_active = false;
 bool g_unwind_career = false;
+bool g_in_career_eve = false;
+int g_unwind_watchdog_frames = 0;
+bool g_eve_quit = false;
+unified_results::RaceResults g_eve_results;
+bool g_eve_results_ready = false;
 EEStateKind g_ee_state = EEStateKind::Boot;
 void (*g_online_transition_handler)(const SessionTransition &) = nullptr;
 void (*g_hub_arrival_handler)() = nullptr;
@@ -752,7 +758,24 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
         match_rules::set_active({});
         return;
     }
-    long car = m.seat_vehicles[0] ? static_cast<long>(m.seat_vehicles[0]) : find_car(P.req.car, P.req.paint);
+    long car = -1;
+    if (m.seat_vehicles[0] != 0) {
+        const uint32_t v = ee_r32(kVehicleTable), n = ee_r32(kVehicleCount);
+        if (!v || n == 0) {
+            car = static_cast<long>(m.seat_vehicles[0]);
+        } else {
+            const bool check_model = !P.req.car.empty();
+            for (uint32_t i = 0; i < n && i < 4096; ++i) {
+                const uint32_t rec = v + i * kVehicleStride;
+                if (ee_r32(rec + 4) == m.seat_vehicles[0]) {
+                    if (!check_model || ieq(guest_text(rec + 8, 32), P.req.car))
+                        car = static_cast<long>(m.seat_vehicles[0]);
+                    break;
+                }
+            }
+        }
+    }
+    if (car < 0) car = find_car(P.req.car, P.req.paint);
     if (car < 0) {
         const auto &vehs = session_catalog::vehicles();
         for (const auto &v : vehs) {
@@ -785,13 +808,26 @@ int consume_main_menu_transition() {
         match_rules::set_active({});
         P.career = true;
         P.career_entered = true;
+        g_in_career_eve = false;
+        if (tr.new_career && g_ram) {
+            ee_w32(0x003D937C, 1);  // f_002DDFB8 skips loaded career and initializes a fresh Career
+            ee_w32(0x003D93A8, 0);
+            ee_w32(0x003D93A4, 0);
+            ee_w32(0x004AAFCC, 0);
+            log("transition -> NEW CAREER (15, 0x3D937C=1)");
+        } else {
+            if (g_ram) {
+                ee_w32(0x003D937C, 0);
+                ee_w32(0x003D93A8, 0);
+            }
+            log("transition -> CAREER (15)");
+        }
         eod::engine::request_track("HomeBase");
         if (tr.career_warp.active || tr.career_warp.target_eve >= 0) {
             career_warp_arm(tr.career_warp.target_place, tr.career_warp.target_eve, tr.career_warp.delay_frames);
         } else {
             career_warp_clear();
         }
-        log("transition -> CAREER (15)");
         return 15;
     case TransitionTarget::Solo:
     case TransitionTarget::SplitScreen:
@@ -934,13 +970,20 @@ bool session_transition_pending() { return g_pending_transition.target != Transi
 
 bool session_unwind_active() { return g_unwind_active || g_unwind_career; }
 
+void session_set_in_career_eve(bool in_eve) { g_in_career_eve = in_eve; }
+
+bool session_in_career_eve() { return g_in_career_eve; }
+
 bool session_unified_match() { return P.armed && !P.career; }
 
 EEStateKind session_ee_state() {
     if (!g_ram) return g_ee_state;
     if (ee_r32(0x003CDA04) != 0) return EEStateKind::CareerRoam;
     if (ee_r32(0x003C4C04) == 0x130) {
-        return ee_r32(0x00437BB8) != 0 ? EEStateKind::CareerEve : EEStateKind::CareerHub;
+        if (g_in_career_eve || ee_r32(0x00437BB8) != 0 ||
+            (ee_r32(0x003D93A4) != 0 && ee_r32(0x003D93A8) == 0))
+            return EEStateKind::CareerEve;
+        return EEStateKind::CareerHub;
     }
     if (P.net && P.armed) return EEStateKind::OnlineMatch;
     if (ee_r32(0x003C4C04) == kHeadToHeadMode) return EEStateKind::SplitScreen;
@@ -952,6 +995,8 @@ void session_cancel_transition() {
     g_pending_transition = SessionTransition{};
     g_unwind_active = false;
     g_unwind_career = false;
+    g_in_career_eve = false;
+    g_unwind_watchdog_frames = 0;
 }
 
 void session_request_transition(const SessionTransition &t) {
@@ -959,13 +1004,79 @@ void session_request_transition(const SessionTransition &t) {
     const EEStateKind st = session_ee_state();
     if (st != EEStateKind::MainMenu && st != EEStateKind::Boot) {
         g_unwind_active = true;
+        g_unwind_watchdog_frames = 0;
         if (st == EEStateKind::CareerHub || st == EEStateKind::CareerRoam || st == EEStateKind::CareerEve) {
             g_unwind_career = true;
-            // Clear Career Free Roam HomeDriver driving flag / New Career loop flag (0x003D937C)
-            if (g_ram) ee_w32(0x003D937C, 0);
+            if (g_ram) {
+                ee_w32(0x003D93A8, 1);
+                ee_w32(0x003D81C4, 0xFFFFFFFFu);
+                ee_w32(0x003D937C, 0);
+                ee_w32(0x004A1AC0, 1);
+            }
+            if (unified_results::eve_pick_active()) unified_results::eve_pick_answer(-2);
         }
         session_abort_event();
     }
+}
+
+void session_unwind_watchdog_tick() {
+    if (!g_unwind_active && !g_unwind_career) {
+        g_unwind_watchdog_frames = 0;
+        return;
+    }
+    ++g_unwind_watchdog_frames;
+    if (g_unwind_watchdog_frames > 180) {
+        if (g_unwind_watchdog_frames == 181 || (g_unwind_watchdog_frames % 60) == 0) {
+            std::fprintf(stderr,
+                         "[SESSION] WARN unwind_watchdog frames=%d unwind_active=%d unwind_career=%d ee_state=%d mode=0x%X home=0x%X loop=0x%X -> re-asserting unwind flags\n",
+                         g_unwind_watchdog_frames, g_unwind_active ? 1 : 0, g_unwind_career ? 1 : 0,
+                         static_cast<int>(session_ee_state()),
+                         g_ram ? ee_r32(kMode) : 0u,
+                         g_ram ? ee_r32(0x003CDA04) : 0u,
+                         g_ram ? ee_r32(0x00437BB8) : 0u);
+        }
+        if (g_ram) {
+            ee_w32(0x004A1AC0, 1);
+            if (g_unwind_career || ee_r32(kMode) == 0x130) {
+                ee_w32(0x003D93A8, 1);
+                ee_w32(0x003D81C4, 0xFFFFFFFFu);
+                ee_w32(0x003D937C, 0);
+            }
+        }
+        session_abort_event();
+        if (unified_results::eve_pick_active()) unified_results::eve_pick_answer(-2);
+        if (unified_results::active()) unified_results::hide();
+    }
+}
+
+void session_force_reset_to_hub() {
+    std::fprintf(stderr, "[SESSION] WARN force_reset_to_hub invoked (ee_state=%d unwind_active=%d unwind_career=%d)\n",
+                 static_cast<int>(session_ee_state()), g_unwind_active ? 1 : 0, g_unwind_career ? 1 : 0);
+    g_unwind_active = true;
+    g_unwind_career = true;
+    g_unwind_watchdog_frames = 0;
+    g_in_career_eve = false;
+    g_eve_quit = true;
+    g_finished_results_ready = false;
+    g_eve_results_ready = false;
+    g_pending_transition = SessionTransition{};
+    g_pending_transition.target = TransitionTarget::Hub;
+    career_warp_clear();
+    session_clear_pending_offline();
+    battle_events_end_blank_map();
+    eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
+    if (g_ram) {
+        ee_w32(0x004A1AC0, 1);
+        ee_w32(0x003D93A8, 1);
+        ee_w32(0x003D81C4, 0xFFFFFFFFu);
+        ee_w32(0x003D937C, 0);
+        ee_w32(0x003D93A4, 0);
+        ee_w32(0x004AAFCC, 0);
+    }
+    session_abort_event();
+    if (unified_results::eve_pick_active()) unified_results::eve_pick_answer(-2);
+    if (unified_results::active()) unified_results::hide();
+    if (g_hub_arrival_handler) g_hub_arrival_handler();
 }
 
 int session_ai_override() {
@@ -1053,12 +1164,15 @@ extern "C" void f_002A1298(void) {
     if (g_unwind_active || g_unwind_career) {
         g_unwind_active = false;
         g_unwind_career = false;
+        g_in_career_eve = false;
+        g_unwind_watchdog_frames = 0;
         battle_events_end_blank_map();
         eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
         if (ee_r32(kMode) != kActionMode) native(f_00123958);
         match_rules::set_active({});
         P = Plan{};
     }
+    g_in_career_eve = false;
     if ((P.armed && !P.net && (P.mode_answered || P.car_done || P.players_done || P.event_done)) ||
         (!P.armed && g_pending_offline.active)) {
         battle_events_end_blank_map();
@@ -1185,15 +1299,35 @@ extern "C" void f_00270C10(void) {
         else if (const int code = consume_main_menu_transition()) ret_s32(code);
         return;
     }
+    if (g_unwind_career || g_unwind_active) {
+        if (g_ram) ee_w32(0x004A1AC0, 1);
+        if (caller == 0x0036AB8C) {
+            if (g_ram) ee_w32(0x003D937C, 0); // Clear New Career flag read by f_002DE1A0
+            log("career unwind: hub answered Exit Career (7)");
+            menu_answered(7);
+            return;
+        }
+        if (caller == 0x00272030) {
+            log("career unwind: auto-confirmed Exit dialog (-2)");
+            menu_answered(-2);
+            return;
+        }
+        if (caller == 0x002B8120) {
+            log("unwind: head-to-head join screen answered back (1)");
+            menu_answered(1);
+            return;
+        }
+        log("unwind: caller %08x cancelled (-1)", caller);
+        menu_answered(-1);
+        return;
+    }
     if (caller == 0x002C1108) {
-        if (g_unwind_active) { menu_answered(-1); return; }
         if (P.armed && (P.net || g_pending_offline.active)) {
             menu_answered(P.mode_answered ? -1 : 0); // Arcade: Race on entry, Back on return.
             return;
         }
     }
     if (caller == 0x002C0DC8) {
-        if (g_unwind_active) { menu_answered(-1); return; }
         if (P.armed && P.net) {
             if (!P.mode_answered) { P.mode_answered = true; menu_answered(1); log("online: single/multi prompt answered 'single'"); }
             else menu_answered(-1);
@@ -1211,21 +1345,7 @@ extern "C" void f_00270C10(void) {
         }
     }
     if (caller == 0x002B8120) {
-        if (g_unwind_active) { menu_answered(1); return; }
         if (P.armed && !P.net && P.req.humans > 1 && head_to_head_menu()) return;
-    }
-    if (g_unwind_career) {
-        if (caller == 0x0036AB8C) {
-            ee_w32(0x003D937C, 0); // Clear New Career flag read by f_002DE1A0
-            log("career unwind: hub answered Exit Career (7)");
-            menu_answered(7);
-            return;
-        }
-        if (caller == 0x00272030) {
-            log("career unwind: auto-confirmed Exit dialog (-2)");
-            menu_answered(-2);
-            return;
-        }
     }
     if (P.career && P.career_entered && !P.career_driving) {
         // A fresh Career's opening screens (callers from EOD_MENU_RUN_TRACE): the tutorial note (0x3861B4) and the
@@ -1308,8 +1428,18 @@ bool head_to_head_menu() {
     for (int i = 0; i < P.req.humans; ++i) {
         long chosen = -1;
         if (P.req.seat_vehicles[i] != 0) {
-            chosen = static_cast<long>(P.req.seat_vehicles[i]);
-        } else if (!P.req.seat_cars[i].empty()) {
+            const uint32_t table = ee_r32(kVehicleTable), count = ee_r32(kVehicleCount);
+            const bool check_model = !P.req.seat_cars[i].empty();
+            for (uint32_t k = 0; table && k < count && k < 4096; ++k) {
+                const uint32_t rec = table + k * kVehicleStride;
+                if (ee_r32(rec + 4) == P.req.seat_vehicles[i]) {
+                    if (!check_model || ieq(guest_text(rec + 8, 32), P.req.seat_cars[i]))
+                        chosen = static_cast<long>(P.req.seat_vehicles[i]);
+                    break;
+                }
+            }
+        }
+        if (chosen < 0 && !P.req.seat_cars[i].empty()) {
             chosen = find_car(P.req.seat_cars[i], P.req.seat_paints[i]);
         }
         if (chosen > 0 && std::find(cars.begin(), cars.end(), static_cast<uint32_t>(chosen)) == cars.end()) {
@@ -1454,6 +1584,7 @@ extern "C" void f_00120650(void) {
     int laps = -1;
     uint32_t selected_contest = 0;
     if (!P.armed) {
+        if (ee_r32(kMode) == 0x130) g_in_career_eve = true;
         const uint32_t tracker = ee_r32(kTrackerPtr);
         const uint32_t count = tracker ? ee_r32(tracker + kTrackerCount) : 0;
         std::string track_name;
@@ -1619,9 +1750,6 @@ extern "C" void f_00120650(void) {
 // (ContestRun ends; Career trackers also get the retail quit record 0x121578) and EveHasMoreEvents answers 0 once,
 // so CareerDoEve leaves through its own teardown (0x11FEE8), awards, unlock and rank checks, as the wheel's Exit.
 namespace {
-bool g_eve_quit = false;
-unified_results::RaceResults g_eve_results;
-bool g_eve_results_ready = false;
 bool career_eve_contest() { return !session_unified_match() && g_contest_run_depth > 0 && eve_tracker::active(); }
 
 // After RunRaceContest recorded the event: its results (every car) with the Eve standings, held until the player answers.
@@ -1681,6 +1809,7 @@ void show_eve_event_results() {
 // pre-picked event is never raced twice), RequestPhysicsUnpause (0x1766F8),
 // game input back on (0x2031F8(1); RunRaceContest turned it off before its post-race screen 0x10BBA0).
 extern "C" void f_0011F640(void) {
+    g_in_career_eve = true;
     const uint32_t completed = g_ee.r[4].uw[0];
     const uint32_t t = eve_tracker::active();
     const EEState saved = g_ee;
@@ -1728,16 +1857,19 @@ extern "C" void f_0011F640(void) {
 extern "C" void f_00120FB8(void) {
     if (g_eve_quit) {
         g_eve_quit = false;
+        g_in_career_eve = false;
         log("career eve quit -> leave Eve inner loop");
         ret_s32(0);
         return;
     }
     if (g_unwind_active || (session_unified_match() && P.event_done)) {
+        g_in_career_eve = false;
         log("event finished / unwind -> leave Eve inner loop");
         ret_s32(0);
         return;
     }
     eod_race_00120FB8();
+    if (g_ee.r[2].uw[0] == 0) g_in_career_eve = false;
 }
 
 void session_abort_event() {
@@ -1763,6 +1895,7 @@ void session_abort_event() {
 extern "C" void f_00114358() {
     const bool session_match = session_unified_match() && g_ee.r[31].uw[0] == 0x00114BA0;
     const bool career = career_eve_contest();
+    if (career) g_in_career_eve = true;
     eod_race_00114358();
     if (career) show_eve_event_results();
     if (!session_match) return;

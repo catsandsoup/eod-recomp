@@ -51,6 +51,8 @@ void wf(uint32_t a, float f) {
 
 bool ee_ground_snap_y(float x, float z, float &out_y) {
     if (!g_ram || !std::isfinite(x) || !std::isfinite(z)) return false;
+    // Guard against uninitialized SCOL collision world during early world construct / failed load.
+    if (ee_r32(0x003D2098u) == 0u) return false;
     const uint32_t out_pose = kBridgeScratch;
     const uint32_t pt_xz = kBridgeScratch + 0x60u;
     const uint32_t dir_xz = kBridgeScratch + 0x70u;
@@ -70,6 +72,8 @@ bool ee_ground_snap_y(float x, float z, float &out_y) {
 
 void ee_repair_car(uint32_t car) {
     if (!g_ram || !car || (car & 3u) || car > EE_RAM_SIZE - 0x1C34u) return;
+    // Guard against f_00189F50 writing through null wheel_ptr before f_00175470 finishes physics init.
+    if (ee_r32(0x00494D28u) == 0u || ee_r32(0x00494D34u) == 0u) return;
     const EEState saved = g_ee;
     g_ee.r[4].ud[0] = car;
     f_00189F50();
@@ -151,7 +155,8 @@ void host_play_sfx_cue(const char *sfx_name) {
 }
 
 void host_show_hud_banner(const char *text, int duration_ms) {
-    if (text && *text) platform_show_hud_banner(text, duration_ms);
+    // Queue for main/UI thread instead of calling Win32 SetWindowTextA from the EE thread.
+    mutator_hooks::queue_banner(text, duration_ms);
 }
 
 void host_offline_world_construct(uint32_t description) {
@@ -201,6 +206,7 @@ void host_offline_world_construct(uint32_t description) {
 void host_mutator_world_view() {
     if (!mutator_hooks::active) return;
     const auto cam = netplay::names::read_world_camera();
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     auto &wc = mutator_hooks::world_camera;
     for (int i = 0; i < 3; ++i) {
         wc.position[i] = cam.position[i];

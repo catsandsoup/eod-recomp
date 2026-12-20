@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <unordered_set>
 
 #include "../app/game_frontend.h"
 #include "results_screen.h"
@@ -66,10 +67,54 @@ uint8_t shape_trigger(uint8_t v, int dz, int curve) {
 
 namespace {
 std::string upper(std::string s);
+std::unordered_set<const Menu *> &new_career_confirms() {
+    static std::unordered_set<const Menu *> s;
+    return s;
+}
+bool is_new_career_confirm(const Menu *m) { return new_career_confirms().count(m) != 0; }
+void set_new_career_confirm(const Menu *m, bool on) {
+    if (on) new_career_confirms().insert(m);
+    else new_career_confirms().erase(m);
+}
+bool lookup_car_entry(const game_frontend::Network *net, const std::string &model, int &out_paints, uint32_t &out_base_veh) {
+    out_paints = 1;
+    out_base_veh = 0;
+    const std::string want = upper(model);
+    std::vector<game_frontend::CarEntry> cars;
+    if (net) cars = net->snapshot().car_catalog;
+    if (cars.empty()) {
+        cars = {
+            {"Algar", "COMPACT", 0, 1, 4, false, false},
+            {"Gladiator", "MIDSIZE", 1, 10, 6, false, false},
+            {"Outlaw", "MUSCLE", 2, 107, 5, false, false},
+            {"Bus", "SPECIAL", 3, 505, 2, false, false},
+            {"Trailer", "TRAILERS", 3, 400, 1, true, false},
+            {"Phantom", "MODDED", 2, 775, 2, false, true},
+            {"Cup Car", "MODDED", 4, 777, 3, false, true},
+        };
+    } else {
+        auto has_model = [&](const std::string &name) {
+            const std::string u = upper(name);
+            for (const auto &e : cars) if (upper(e.model) == u) return true;
+            return false;
+        };
+        if (!has_model("Phantom")) cars.push_back({"Phantom", "MODDED", 2, 775, 2, false, true});
+        if (!has_model("Cup Car")) cars.push_back({"Cup Car", "MODDED", 4, 777, 3, false, true});
+    }
+    for (const auto &c : cars) {
+        if (upper(c.model) == want) {
+            out_paints = std::max(1, c.paint_count);
+            out_base_veh = c.vehicle_num;
+            return true;
+        }
+    }
+    return false;
+}
 }  // namespace
 
 // ------------------------------------------------------------------ menu
 Menu::Menu(Config &cfg) : cfg_(cfg) {
+    set_new_career_confirm(this, false);
     static const char *kDefaultCars[4] = {"Gladiator", "Outlaw", "Bulldog", "Bus"};
     for (int i = 0; i < 4; ++i) {
         split_seats_[i].active = (i < split_players_);
@@ -79,9 +124,10 @@ Menu::Menu(Config &cfg) : cfg_(cfg) {
     }
     sync_draft_from_preset(mutator::PRESET_STANDARD);
 }
-Menu::~Menu() = default;
+Menu::~Menu() { set_new_career_confirm(this, false); }
 
 void Menu::set_session_kind(game_frontend::SessionKind k) {
+    set_new_career_confirm(this, false);
     session_kind_ = k;
     sub_screen_ = SubScreen::None;
     sel_[(int)Tab::Play] = 0;
@@ -173,7 +219,8 @@ void Menu::activate_multi_card(int idx, Effects &fx) {
 }
 
 void Menu::select_home_nav(int nav_idx) {
-    if (online_modal_title()) return;
+    if (online_modal_title() || unified_results::eve_pick_active()) return;
+    set_new_career_confirm(this, false);
     if (first_run_) { first_run_ = false; cfg_.first_run_done = true; dirty_ = true; }
     details_ = false;
     status_.clear();
@@ -512,6 +559,7 @@ void Menu::set_rules_tab(int t) {
 }
 
 void Menu::set_quick_rail(bool on) {
+    set_new_career_confirm(this, false);
     quick_rail_ = on;
     quick_scoreboard_ = false;
     save_prompt_ = false;
@@ -681,6 +729,7 @@ void Menu::set_network(std::shared_ptr<game_frontend::Network> n) {
 }
 
 void Menu::open() {
+    set_new_career_confirm(this, false);
     close_map_picker();
     remove_player_.clear();
     details_ = false;
@@ -729,7 +778,8 @@ int Menu::nav_index() const {
 void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) % kNavCount); }
 
 void Menu::set_tab(Tab t) {
-    if (t != Tab::Play && online_modal_title()) return;
+    if (t != Tab::Play && (online_modal_title() || unified_results::eve_pick_active())) return;
+    set_new_career_confirm(this, false);
     reset_confirm_ = -1;
     if (t != Tab::Play) {
         close_map_picker();
@@ -1058,6 +1108,9 @@ void Menu::rows_settings(std::vector<Row> &r) {
     r.push_back(toggle("verbose_logging", "VERBOSE LOGGING", cfg_.verbose_logging, "LIVE",
                        "Records detailed runtime diagnostics (frame pacing, rendering, audio, I/O) to the session log. "
                        "Can also be enabled with --verbose or EOD_VERBOSE=1."));
+    r.push_back(toggle("visual_inspector", "VISUAL INSPECTOR (F9)", host_.visual_inspector_active, "LIVE",
+                       "Pauses simulation and lets you click any 3D surface, car, or HUD/UI element to dump "
+                       "debug_inspect/shot.png and debug_inspect/context.json."));
     r.push_back(info("log_path", "SESSION LOG",
                      host_.log_path.empty() ? "AUTO (APP SUPPORT / LOGS)" : host_.log_path,
                      "Persistent session logs are written automatically on every launch with automatic rotation."));
@@ -1346,8 +1399,27 @@ void Menu::rows_play(std::vector<Row> &r) {
     }
     online_dialog_ = OnlineDialog::None;
     pic_track_ = offline_track_;
+    if (split_seats_[0].vehicle_num == 0 && !split_seats_[0].car_model.empty()) {
+        int pc = 1;
+        uint32_t base_v = 0;
+        if (lookup_car_entry(net_.get(), split_seats_[0].car_model, pc, base_v) && base_v != 0) {
+            const int p = std::clamp(split_seats_[0].paint, 0, std::max(1, pc) - 1);
+            split_seats_[0].paint = p;
+            split_seats_[0].vehicle_num = base_v + static_cast<uint32_t>(p);
+        }
+    }
     pic_car_ = split_seats_[0].vehicle_num;
     if (session_kind_ == SK::Career) {
+        if (is_new_career_confirm(this)) {
+            r.push_back(header("START A NEW CAREER? EXISTING PROGRESS WILL BE OVERWRITTEN"));
+            Row go = action("career_new_confirm", "YES, START NEW CAREER", "[ OVERWRITE ]",
+                            "Start a New Career? Existing progress will be overwritten.");
+            go.warn = true;
+            r.push_back(go);
+            r.push_back(action("career_new_cancel", "CANCEL", "[ KEEP SAVE ]",
+                               "Keep your existing Career and go back."));
+            return;
+        }
         static const char *kPlaces[8] = {
             "HOME BASE", "MALT SHOP (TJ'S)", "CHOOSE NEXT EVE", "DEALER (SCRAPYARD)",
             "GARAGE & UPGRADES", "TIME GATE 1", "TIME GATE 2", "TROY'S PLACE"
@@ -1540,6 +1612,7 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     game_frontend::Snapshot s;
     if (net_) s = net_->snapshot();
     const bool in_career = (s.ee_state == 5 || s.ee_state == 6 || s.ee_state == 7);
+    const bool in_career_eve = (s.ee_state == 7); // EEStateKind::CareerEve
     const bool in_online = (s.phase == game_frontend::Snapshot::Phase::Racing ||
                             s.phase == game_frontend::Snapshot::Phase::Loading);
     if (save_prompt_) {
@@ -1555,7 +1628,7 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     r.push_back(action("qr_resume", "RESUME DRIVING", "[ PLAY ]", "Close the quick rail and return to the action."));
     r.push_back(action("qr_scoreboard", "LIVE SCOREBOARD & RULES", quick_scoreboard_ ? "[ HIDE ]" : "[ SHOW ]",
                        "View the live roster, scores, roles, and active mutator rules."));
-    if (in_career) {
+    if (in_career && !in_career_eve) {
         r.push_back(header("CAREER QUICK ACTIONS"));
         r.push_back(action("qr_career_save", "SAVE CAREER NOW", "[ SAVE ]",
                            "Save your Career progress and extended garage immediately."));
@@ -1565,9 +1638,9 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
         r.push_back(action("qr_warp_malt", "WARP: MALT SHOP", "[ WARP ]", "Teleport to TJ's Diner."));
         r.push_back(action("qr_warp_troy", "WARP: TROY'S PLACE", "[ WARP ]", "Teleport to Troy's Place."));
         r.push_back(action("qr_warp_eve", "WARP: NEXT EVE", "[ WARP ]", "Teleport to Choose Eve."));
-    } else if (!in_online) {
+    } else if (!in_career && !in_online) {
         r.push_back(action("qr_rematch", "INSTANT REMATCH", "[ RESTART ]", "Relaunch this match immediately."));
-    } else if (s.is_host) {
+    } else if (!in_career && s.is_host) {
         r.push_back(action("qr_next_round", "NEXT ROUND", "[ ADVANCE ]", "Advance to the next micro-round."));
         r.push_back(action("end_event", "BACK TO ONLINE LOBBY", "[ END RACE ]", "End the event and keep the room open."));
     }
@@ -1580,6 +1653,12 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     }
     r.push_back(action("qr_jump_hub", "RETURN TO PLAY HUB", "[ HUB ]",
                        "Exit current session cleanly and return to the Unified PLAY Hub."));
+    if (in_career || in_online || s.ee_state != 1) {
+        Row force = action("qr_force_reset", "FORCE RESET TO PLAY HUB", "[ FORCE ]",
+                           "Emergency exit from a stuck match, load, or Career back to the Play Hub.");
+        force.warn = true;
+        r.push_back(force);
+    }
     r.push_back(action("qr_full_menu", "FULL MENU (MODS / CHEATS / GRAPHICS)", "[ OPEN ]",
                        "Open the full tabbed menu for Mods, Cheats, Graphics, Inputs, and Settings."));
 }
@@ -1783,6 +1862,7 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     else if (id == "fast_boot") cfg_.fast_boot = !cfg_.fast_boot;
     else if (id == "skip_memcard") cfg_.skip_memcard = !cfg_.skip_memcard;
     else if (id == "verbose_logging") { cfg_.verbose_logging = !cfg_.verbose_logging; fx.verbose_logging = true; }
+    else if (id == "visual_inspector") { fx.toggle_visual_inspector = true; if (!host_.visual_inspector_active) fx.close = true; }
     else if (id == "text_size") step(cfg_.text_size, 100, 200, 10);
     else if (id == "high_contrast") cfg_.high_contrast = !cfg_.high_contrast;
     else if (id.compare(0, 8, "menu_pad") == 0 && id.size() == 9) {
@@ -1842,11 +1922,25 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         int idx = 0;
         for (size_t i = 0; i < cars.size(); ++i) if (cars[i] == split_seats_[seat].car_model) { idx = (int)i; break; }
         split_seats_[seat].car_model = cars[(idx + (dir >= 0 ? 1 : (int)cars.size() - 1)) % cars.size()];
-        split_seats_[seat].vehicle_num = 0;
+        split_seats_[seat].paint = 0;
+        {
+            int pc = 1;
+            uint32_t base_v = 0;
+            split_seats_[seat].vehicle_num = lookup_car_entry(net_.get(), split_seats_[seat].car_model, pc, base_v) ? base_v : 0;
+            if (seat == 0) pic_car_ = split_seats_[0].vehicle_num;
+        }
         fx.sound = Sound::Move;
         return;
     } else if (id == "seat0_paint") {
-        split_seats_[0].paint = (split_seats_[0].paint + (dir >= 0 ? 1 : 5)) % 6;
+        int pc = 1;
+        uint32_t base_v = 0;
+        lookup_car_entry(net_.get(), split_seats_[0].car_model, pc, base_v);
+        const int count = std::max(1, pc);
+        split_seats_[0].paint = ((split_seats_[0].paint + (dir >= 0 ? 1 : -1)) % count + count) % count;
+        if (base_v != 0) {
+            split_seats_[0].vehicle_num = base_v + static_cast<uint32_t>(split_seats_[0].paint);
+            pic_car_ = split_seats_[0].vehicle_num;
+        }
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_kills" || id == "play_time" || id == "play_flags" || id == "play_targets") {
@@ -2045,9 +2139,40 @@ void Menu::activate(const Row &row, Effects &fx) {
         return;
     }
     if (id == "career_continue") { launch_career(false); fx.close = true; return; }
-    if (id == "career_new") { launch_career(true); fx.close = true; return; }
+    if (id == "career_new") {
+        set_new_career_confirm(this, true);
+        sel_[(int)Tab::Play] = 0;
+        scroll_[(int)Tab::Play] = 0;
+        return;
+    }
+    if (id == "career_new_confirm") {
+        set_new_career_confirm(this, false);
+        launch_career(true);
+        fx.close = true;
+        return;
+    }
+    if (id == "career_new_cancel") {
+        set_new_career_confirm(this, false);
+        fx.sound = Sound::Back;
+        return;
+    }
     // Screen D Quick Rail actions
-    if (id == "qr_resume") { quick_rail_ = false; fx.close = true; return; }
+    if (id == "qr_resume") { quick_rail_ = false; save_prompt_ = false; fx.close = true; return; }
+    if (id == "qr_force_reset") {
+        if (net_) {
+            game_frontend::Command jc{};
+            jc.kind = game_frontend::Command::Kind::LaunchTransition;
+            jc.transition.target = 1; // TransitionTarget::Hub
+            jc.transition.online_arg = "force_reset";
+            net_->submit(std::move(jc));
+        }
+        quick_rail_ = false;
+        save_prompt_ = false;
+        tab_ = Tab::Play;
+        sub_screen_ = SubScreen::HomeHub;
+        fx.sound = Sound::Back;
+        return;
+    }
     if (id == "qr_scoreboard") { quick_scoreboard_ = !quick_scoreboard_; return; }
     if (id == "qr_full_menu") { quick_rail_ = false; tab_ = Tab::Mods; return; }
     if (id == "qr_career_save" && net_) {
@@ -2089,14 +2214,15 @@ void Menu::activate(const Row &row, Effects &fx) {
         const bool in_career = (snap.ee_state == 5 || snap.ee_state == 6 || snap.ee_state == 7);
         game_frontend::TransitionRequest req{};
         if (id == "qr_jump_career") { req.target = 2; req.career_place = career_warp_idx_; }
-        else { req.target = 1; } // Hub (and set session kind to Online if qr_jump_online)
-        if (id == "qr_jump_online") session_kind_ = game_frontend::SessionKind::Online;
+        else { req.target = 1; } // Hub (and switch to Online if qr_jump_online)
+        if (id == "qr_jump_online") req.online_arg = "online";
         if (in_career) {
             pending_save_jump_ = req;
             save_prompt_ = true;
             sel_[(int)Tab::Play] = 0;
             return;
         }
+        if (id == "qr_jump_online") session_kind_ = game_frontend::SessionKind::Online;
         game_frontend::Command jc{};
         jc.kind = game_frontend::Command::Kind::LaunchTransition;
         jc.transition = req;
@@ -2113,13 +2239,25 @@ void Menu::activate(const Row &row, Effects &fx) {
             set_status(s.career_save_message.empty() ? "Career save failed." : s.career_save_message.c_str());
             if (!s.career_save_ok) { save_prompt_ = false; return; }
         }
+        const bool want_online = (pending_save_jump_.online_arg == "online");
         game_frontend::Command jc{};
         jc.kind = game_frontend::Command::Kind::LaunchTransition;
         jc.transition = pending_save_jump_;
+        if (want_online) jc.transition.online_arg.clear();
         net_->submit(std::move(jc));
         save_prompt_ = false;
         quick_rail_ = false;
-        if (pending_save_jump_.target == 2) fx.close = true;
+        if (pending_save_jump_.target == 2) {
+            fx.close = true;
+        } else if (pending_save_jump_.target == 1) {
+            tab_ = Tab::Play;
+            if (want_online) {
+                session_kind_ = game_frontend::SessionKind::Online;
+                sub_screen_ = SubScreen::None;
+            } else {
+                sub_screen_ = SubScreen::HomeHub;
+            }
+        }
         return;
     }
     if (id == "save_jump_cancel") { save_prompt_ = false; fx.sound = Sound::Back; return; }
@@ -2254,8 +2392,13 @@ Effects Menu::update(const Input &in) {
     if (!err && tab_ == Tab::Mods && !music_open_) {
         mods_.poll(now_ms_);
         const bool modal = mods_.details_open() || mods_.confirm().what != ModConfirm::What::None;
-        if (in.close && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
-        if ((in.prev_tab || in.next_tab) && !modal) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
+        if (in.close && !modal) { quick_rail_ = false; save_prompt_ = false; fx.close = true; fx.sound = Sound::Back; return fx; }
+        if ((in.prev_tab || in.next_tab) && !modal) {
+            if (unified_results::eve_pick_active()) return fx;
+            step_nav(in.next_tab ? 1 : -1);
+            fx.sound = Sound::Tab;
+            return fx;
+        }
         if (in.section && !modal) {
             const int n = (int)ModSection::Count;
             mods_.set_section((ModSection)(((int)mods_.section() + in.section + n) % n));
@@ -2276,8 +2419,20 @@ Effects Menu::update(const Input &in) {
     }
     // HomeHub: Wreckfest 2-style 5-card asymmetric photo-card landing screen
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::HomeHub) {
-        if (in.close || in.back) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        if (in.close || in.back) {
+            const bool at_main_menu = net_ && net_->snapshot().ee_state == 1; // EEStateKind::MainMenu
+            if (cfg_.unified_frontend && at_main_menu) {
+                fx.sound = Sound::None;
+                return fx;
+            }
+            quick_rail_ = false;
+            save_prompt_ = false;
+            fx.close = true;
+            fx.sound = Sound::Back;
+            return fx;
+        }
         if (in.prev_tab || in.next_tab) {
+            if (unified_results::eve_pick_active()) return fx;
             step_nav(in.next_tab ? 1 : -1);
             fx.sound = Sound::Tab;
             return fx;
@@ -2305,9 +2460,10 @@ Effects Menu::update(const Input &in) {
     }
     // MultiplayerHub: Wreckfest 2-style 3-card photo sub-menu (Quick Match / Server Browser / Create Server)
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::MultiplayerHub) {
-        if (in.close) { fx.close = true; fx.sound = Sound::Back; return fx; }
+        if (in.close) { quick_rail_ = false; save_prompt_ = false; fx.close = true; fx.sound = Sound::Back; return fx; }
         if (in.back) { sub_screen_ = SubScreen::HomeHub; fx.sound = Sound::Back; return fx; }
         if (in.prev_tab || in.next_tab) {
+            if (unified_results::eve_pick_active()) return fx;
             step_nav(in.next_tab ? 1 : -1);
             fx.sound = Sound::Tab;
             return fx;
@@ -2353,8 +2509,9 @@ Effects Menu::update(const Input &in) {
         return fx;
     }
     // mouse: hovering a row selects it (rows are hit-tested by the view and passed via select())
-    if (in.close && !err) { fx.close = true; fx.sound = Sound::Back; return fx; }
+    if (in.close && !err) { quick_rail_ = false; save_prompt_ = false; set_new_career_confirm(this, false); fx.close = true; fx.sound = Sound::Back; return fx; }
     if (!err && (in.prev_tab || in.next_tab)) {
+        if (unified_results::eve_pick_active()) return fx;
         step_nav(in.next_tab ? 1 : -1);
         fx.sound = Sound::Tab;
         return fx;
@@ -2369,6 +2526,7 @@ Effects Menu::update(const Input &in) {
     }
     if (in.back) {
         if (save_prompt_) { save_prompt_ = false; fx.sound = Sound::Back; return fx; }
+        if (is_new_career_confirm(this)) { set_new_career_confirm(this, false); fx.sound = Sound::Back; return fx; }
         if (sub_screen_ != SubScreen::None) { sub_screen_ = SubScreen::None; fx.sound = Sound::Back; return fx; }
         if (map_return_row_ >= 0) { close_map_picker(); fx.sound = Sound::Back; return fx; }
         if (!remove_player_.empty()) { remove_player_.clear(); fx.sound=Sound::Back; return fx; }
@@ -2376,7 +2534,15 @@ Effects Menu::update(const Input &in) {
         if (music_open_) { music_open_ = false; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; fx.sound = Sound::Back; return fx; }
         if (details_) { details_ = false; fx.sound = Sound::Back; return fx; }
         if (err && browse_) { browse_ = false; sel_[(int)Tab::Count] = 0; fx.sound = Sound::Back; return fx; }
-        if (!err) { quick_rail_ = false; fx.close = true; fx.sound = Sound::Back; }
+        if (!err && unified_results::eve_pick_active()) {
+            unified_results::eve_pick_answer(-1); // explicit Back (screen 2 -> screen 1, screen 1 -> free roam)
+            quick_rail_ = false;
+            save_prompt_ = false;
+            fx.close = true;
+            fx.sound = Sound::Back;
+            return fx;
+        }
+        if (!err) { quick_rail_ = false; save_prompt_ = false; fx.close = true; fx.sound = Sound::Back; }
         return fx;
     }
     if (in.dy) { move_selection(in.dy); fx.sound = Sound::Move; details_ = false; }

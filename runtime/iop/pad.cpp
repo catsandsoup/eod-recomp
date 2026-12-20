@@ -106,7 +106,23 @@ void write_pad_data(int port, int slot) {
     d[5] = hs.ry;
     d[6] = hs.lx;
     d[7] = hs.ly;
-    memcpy(d + 8, hs.pressure, 12);
+    // Ensure pressure[0..11] is populated cleanly for digital buttons when not already analog
+    // (esp. Cross pressure[6]=255 when PAD_CROSS is pressed), while preserving sub-threshold
+    // analog trigger pulls and clearing buttons suppressed by chord_guard / game_patches.
+    static const uint16_t kPressureOrder[12] = {
+        PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_TRIANGLE, PAD_CIRCLE,
+        PAD_CROSS, PAD_SQUARE, PAD_L1, PAD_R1, PAD_L2, PAD_R2
+    };
+    uint8_t pressure[12];
+    memcpy(pressure, hs.pressure, 12);
+    for (int i = 0; i < 12; i++) {
+        if ((b_clean & kPressureOrder[i]) && pressure[i] == 0) {
+            pressure[i] = 255;
+        } else if ((hs.buttons & kPressureOrder[i]) && !(b_clean & kPressureOrder[i])) {
+            pressure[i] = 0;
+        }
+    }
+    memcpy(d + 8, pressure, 12);
     uint32_t len = mode == 0x41 ? 4 : mode == 0x73 ? 8 : 20;
     // actuators: 0 = small motor (on/off), 1 = large motor (0-255)
     memcpy(d + 0x28, p.act_align, 6);
@@ -130,6 +146,13 @@ void write_pad_data(int port, int slot) {
     d[0x70] = hs.connected ? PAD_STATE_STABLE : PAD_STATE_DISCONN;
     d[0x71] = p.req_state;
     d[0x72] = 1;      // currentTask
+    // DS2 buttonInfo pressure mask (0x0003FFFF little-endian at d[0x79..0x7C]):
+    // lets scePadInfoButtonMask -> scePadInfoPressMode -> scePadEnterPressMode enable
+    // pressure mode (0x79, len=20) so d[8..19] pressure bytes reach the game.
+    d[0x79] = 0xFF;
+    d[0x7A] = 0xFF;
+    d[0x7B] = 0x03;
+    d[0x7C] = 0x00;
     if (!hs.connected) d[1] = 0;
     ee_write_block(p.pad_area + (p.frame & 1) * 128, d, 128);
 

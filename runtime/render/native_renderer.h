@@ -328,6 +328,7 @@ struct Packet {
     // (0x35DA30: min(view w, 320), min(view h, 512)) and the main view *0x4D8C00..0x4D8C0C (x, y, w, h)
     int32_t shadow_rt[6];
     DrawSurface world_surface;  // EE RenderStateCommit inputs, sampled at world/cooked emit
+    uint64_t livery_id;         // live Plume livery texture id for car body (0x2E0), 0 = retail
 };
 
 struct CookedWorldCmd {
@@ -400,5 +401,13 @@ void gs_barrier();
 bool gs_movie_clear_ready();
 void gs_vblank(uint64_t frame);
 void gs_finish_submissions(uint64_t frame);
+
+// ---- Live high-res livery texture injector (Paint Shop & mod liveries, up to 8192x4096) ----
+void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
+                           uint32_t dx = 0, uint32_t dy = 0, uint32_t dw = 0, uint32_t dh = 0);
+void clear_livery_texture(uint64_t livery_id);
+void bind_model_livery(uint32_t model_handle, uint64_t livery_id);
+void clear_all_model_liveries();
+uint64_t resolve_model_livery(uint32_t model_handle);
 
 }  // namespace native

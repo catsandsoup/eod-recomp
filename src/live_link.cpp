@@ -263,6 +263,8 @@ struct PendingReq {
 struct LiveLinkServer {
     std::mutex ops_mu;
     eod::live_link::GuestOps ops{};
+    eod::live_link::PaintBridgeOps paint_ops{};
+    eod::live_link::InspectBridgeOps inspect_ops{};
 
     std::mutex state_mu;
     Sock listen_sock = kInvalidSock;
@@ -309,6 +311,44 @@ bool read_boolish(const Json &j, const char *key, bool def) {
     if (v.is_number_integer()) return v.get<int64_t>() != 0;
     if (v.is_number_float()) return v.get<double>() != 0.0;
     return def;
+}
+
+uint32_t parse_rgba_field(const Json &j, const char *key, uint32_t def) {
+    if (!j.contains(key)) return def;
+    const Json &v = j[key];
+    if (v.is_number_unsigned()) return v.get<uint32_t>();
+    if (v.is_number_integer()) return static_cast<uint32_t>(v.get<int64_t>());
+    if (v.is_string()) {
+        std::string s = v.get<std::string>();
+        if (!s.empty() && s[0] == '#') s.erase(0, 1);
+        else if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s.erase(0, 2);
+        if (s.size() == 6) {
+            const uint32_t rgb = static_cast<uint32_t>(std::strtoul(s.c_str(), nullptr, 16));
+            return (rgb << 8) | 0xFFu;
+        }
+        if (s.size() == 8) {
+            return static_cast<uint32_t>(std::strtoul(s.c_str(), nullptr, 16));
+        }
+    }
+    return def;
+}
+
+int parse_camera_preset(const Json &j) {
+    if (!j.contains("preset")) return -1;
+    const Json &v = j["preset"];
+    if (v.is_number_integer()) return v.get<int>();
+    if (v.is_string()) {
+        std::string s = v.get<std::string>();
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (s == "hero" || s == "hero34" || s == "3/4" || s == "three_quarter") return 0;
+        if (s == "left") return 1;
+        if (s == "right") return 2;
+        if (s == "front" || s == "front_bumper" || s == "frontbumper") return 3;
+        if (s == "rear" || s == "rear_bumper" || s == "rearbumper" || s == "back") return 4;
+        if (s == "top" || s == "roof" || s == "top_roof" || s == "toproof") return 5;
+        if (s == "hood") return 6;
+    }
+    return -1;
 }
 
 std::string get_cmd_name(const Json &req) {
@@ -889,6 +929,195 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    // ---- Paint Studio commands -------------------------------------------------------
+    if (cmd.rfind("paint.", 0) == 0) {
+        const auto pops = eod::live_link::paint_bridge_ops();
+        if (cmd == "paint.state") {
+            if (!pops.paint_state_json) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const std::string raw = pops.paint_state_json();
+            Json parsed = Json::parse(raw, nullptr, false);
+            Json r = make_base_reply(req, true);
+            if (!parsed.is_discarded() && parsed.is_object()) {
+                r["state"] = parsed;
+                for (auto it = parsed.begin(); it != parsed.end(); ++it) {
+                    if (!r.contains(it.key())) r[it.key()] = it.value();
+                }
+            } else {
+                r["audit_json"] = raw;
+            }
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.open") {
+            if (!pops.paint_open) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const uint32_t vid = req.value("vehicle_id", 0u);
+            const int slot = req.value("garage_slot", 0);
+            const std::string stem = req.value("car_stem", "");
+            const bool ok = pops.paint_open(vid, slot, stem);
+            Json r = make_base_reply(req, ok);
+            r["vehicle_id"] = vid;
+            r["garage_slot"] = slot;
+            r["car_stem"] = stem;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.close") {
+            if (!pops.paint_close) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const bool save = read_boolish(req, "save", true);
+            const bool ok = pops.paint_close(save);
+            Json r = make_base_reply(req, ok);
+            r["save"] = save;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.camera") {
+            if (!pops.paint_camera) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const int preset = parse_camera_preset(req);
+            const bool snap = read_boolish(req, "snap", true);
+            const bool has_yaw = req.contains("yaw") && req["yaw"].is_number();
+            const bool has_pitch = req.contains("pitch") && req["pitch"].is_number();
+            const bool has_dist = req.contains("dist") && req["dist"].is_number();
+            const float yaw = has_yaw ? req["yaw"].get<float>() : 0.0f;
+            const float pitch = has_pitch ? req["pitch"].get<float>() : 0.0f;
+            const float dist = has_dist ? req["dist"].get<float>() : 0.0f;
+            const bool ok = pops.paint_camera(preset, snap, has_yaw, yaw, has_pitch, pitch, has_dist, dist);
+            Json r = make_base_reply(req, ok);
+            if (preset >= 0) r["preset"] = preset;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.fill") {
+            if (!pops.paint_fill) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const uint32_t rgba = parse_rgba_field(req, "rgba", 0xE63946FFu);
+            const std::string finish = req.value("finish", "solid");
+            const bool ok = pops.paint_fill(rgba, finish);
+            Json r = make_base_reply(req, ok);
+            r["rgba"] = rgba;
+            r["finish"] = finish;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.stroke") {
+            if (!pops.paint_stroke) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const bool screen_space = req.contains("nx0") || req.contains("ny0") || req.contains("nx1") || req.contains("ny1");
+            const float x0 = screen_space ? req.value("nx0", 0.5f) : req.value("u0", 0.5f);
+            const float y0 = screen_space ? req.value("ny0", 0.5f) : req.value("v0", 0.5f);
+            const float x1 = screen_space ? req.value("nx1", x0) : req.value("u1", x0);
+            const float y1 = screen_space ? req.value("ny1", y0) : req.value("v1", y0);
+            const float aspect = req.value("aspect", 16.0f / 9.0f);
+            const uint32_t rgba = parse_rgba_field(req, "rgba", 0xFFFFFFFFu);
+            const float radius = req.value("radius", 32.0f);
+            const float hardness = req.value("hardness", 0.65f);
+            const float opacity = req.value("opacity", 1.0f);
+            const bool symmetry = read_boolish(req, "symmetry", false);
+            const bool ok = pops.paint_stroke(screen_space, x0, y0, x1, y1, aspect, rgba, radius, hardness, opacity, symmetry);
+            Json r = make_base_reply(req, ok);
+            r["screen_space"] = screen_space;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.decal") {
+            if (!pops.paint_decal) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const std::string shape = req.value("shape", "racing_stripe");
+            const float u = req.value("u", 0.5f);
+            const float v = req.value("v", 0.5f);
+            const float w = req.value("w", 0.25f);
+            const float h = req.value("h", 0.25f);
+            const float rot_deg = req.value("rot_deg", 0.0f);
+            const uint32_t rgba = parse_rgba_field(req, "rgba", 0xFFFFFFFFu);
+            const bool symmetry = read_boolish(req, "symmetry", false);
+            const uint32_t layer_id = pops.paint_decal(shape, u, v, w, h, rot_deg, rgba, symmetry);
+            Json r = make_base_reply(req, layer_id != 0);
+            r["layer_id"] = layer_id;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.undo") {
+            if (!pops.paint_undo) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            finish_req(pr, make_base_reply(req, pops.paint_undo()));
+            return;
+        }
+        if (cmd == "paint.redo") {
+            if (!pops.paint_redo) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            finish_req(pr, make_base_reply(req, pops.paint_redo()));
+            return;
+        }
+        if (cmd == "paint.save") {
+            if (!pops.paint_save) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            std::string design_id;
+            const bool ok = pops.paint_save(&design_id);
+            Json r = make_base_reply(req, ok);
+            r["design_id"] = design_id;
+            finish_req(pr, std::move(r));
+            return;
+        }
+        if (cmd == "paint.export_png") {
+            if (!pops.paint_export_png) {
+                finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
+                return;
+            }
+            const std::string path = req.value("path", "");
+            if (path.empty()) {
+                finish_req(pr, make_err_reply(req, "Missing path for paint.export_png"));
+                return;
+            }
+            const bool wireframe = read_boolish(req, "wireframe", false);
+            const bool ok = pops.paint_export_png(path, wireframe);
+            Json r = make_base_reply(req, ok);
+            r["path"] = path;
+            r["wireframe"] = wireframe;
+            finish_req(pr, std::move(r));
+            return;
+        }
+    }
+
+    if (cmd == "inspect.click") {
+        const auto iops = eod::live_link::inspect_bridge_ops();
+        if (!iops.inspect_click) {
+            finish_req(pr, make_err_reply(req, "Visual Inspector bridge unavailable"));
+            return;
+        }
+        const int x = req.value("x", -1);
+        const int y = req.value("y", -1);
+        const bool ok = iops.inspect_click(x, y);
+        Json r = make_base_reply(req, ok);
+        r["x"] = x;
+        r["y"] = y;
+        r["output_dir"] = "debug_inspect";
+        finish_req(pr, std::move(r));
+        return;
+    }
+
     finish_req(pr, make_err_reply(req, "Unknown command: " + cmd));
 }
 
@@ -1004,8 +1233,29 @@ void serve_client(Sock client) {
         auto pr = std::make_shared<PendingReq>();
         pr->req = std::move(req);
 
-        // Heavy archive decode / BVH build runs OFF the EE thread.
+        // Heavy archive decode / BVH build / GPU screenshot runs OFF the EE thread.
         const std::string req_cmd = get_cmd_name(pr->req);
+        if (req_cmd == "screenshot") {
+            const std::string path = pr->req.value("path", "");
+            if (path.empty()) {
+                if (!write_frame(client, make_err_reply(pr->req, "Missing path for screenshot"))) break;
+                continue;
+            }
+            const auto pops = eod::live_link::paint_bridge_ops();
+            if (!pops.screenshot) {
+                if (!write_frame(client, make_err_reply(pr->req, "Screenshot bridge unavailable"))) break;
+                continue;
+            }
+            std::error_code ec;
+            const fs::path hp = host_path(path);
+            if (hp.has_parent_path()) fs::create_directories(hp.parent_path(), ec);
+            const bool ok = pops.screenshot(path.c_str());
+            Json reply = make_base_reply(pr->req, ok);
+            reply["path"] = path;
+            if (!ok) reply["error"] = "gs_screenshot failed";
+            if (!write_frame(client, reply)) break;
+            continue;
+        }
         if (req_cmd == "map.load") {
             const std::string path = pr->req.value("path", "");
             const std::string expect_sha = pr->req.value("expect_sha", "");
@@ -1110,6 +1360,30 @@ GuestOps guest_ops() {
     auto &srv = server();
     std::lock_guard<std::mutex> lk(srv.ops_mu);
     return srv.ops;
+}
+
+void set_paint_bridge_ops(const PaintBridgeOps &ops) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.paint_ops = ops;
+}
+
+PaintBridgeOps paint_bridge_ops() {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    return srv.paint_ops;
+}
+
+void set_inspect_bridge_ops(const InspectBridgeOps &ops) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.inspect_ops = ops;
+}
+
+InspectBridgeOps inspect_bridge_ops() {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    return srv.inspect_ops;
 }
 
 bool start_on_port(uint16_t port) {

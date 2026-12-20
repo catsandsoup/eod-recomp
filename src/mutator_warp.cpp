@@ -36,7 +36,7 @@ int find_body_index(uint32_t car) {
     if (!valid_ram(car, 0x1C34)) return -1;
     const uint32_t count = ee_r32(kEntityCountAddr);
     const uint32_t bodies = ee_r32(kBodyCountAddr);
-    if (!count || count > 32u || bodies != count) return -1;
+    if (!count || count > battle_layout::kMaxCars || bodies != count) return -1;
     for (uint32_t i = 0; i < count; ++i) {
         if (ee_r32(kEntityListAddr + i * 4u) == car) return static_cast<int>(i);
     }

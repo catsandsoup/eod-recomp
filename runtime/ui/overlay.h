@@ -87,6 +87,7 @@ void overlay_paste(const char *utf8);
 std::string overlay_copy_text();
 void overlay_mouse_move(float x, float y);
 void overlay_mouse_button(bool down);
+void overlay_mouse_button_ex(int button, bool down);  // 0=LMB, 1=RMB, 2=MMB
 void overlay_mouse_wheel(float dy);
 // UI menu sounds mixed into the game's 48 kHz stereo output (SPU thread / hold loop).
 void overlay_mix_audio(int16_t *stereo, int frames);
@@ -117,6 +118,8 @@ std::string overlay_platform_device(int port, bool *xbox);
 void overlay_platform_apply();
 // Exchange the controllers (and their remembered identities) on player ports a and b.
 void overlay_platform_swap_ports(int a, int b);
+// Unlock/show the OS mouse cursor while Visual Inspector mode is active, and restore on exit.
+void overlay_platform_set_cursor_unlocked(bool unlocked);
 // Native "open file" dialog for mod files (.eodmod / .eodshare). pick_file starts it (non-blocking; false when the
 // platform has none); picked_file returns true once with the chosen path ("" = cancelled).
 bool overlay_platform_can_pick_file();

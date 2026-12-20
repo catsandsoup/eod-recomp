@@ -22,6 +22,7 @@
 #include "../platform/keyboard_input.h"
 #include "../platform/platform.h"
 #include "../platform/pad_script.h"
+#include "../render/visual_inspector.h"
 
 void build_key_map();
 extern std::string g_game_root;
@@ -45,15 +46,16 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
         return true;
     case WM_MOUSEMOVE:
         overlay_mouse_move((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
-        return overlay_menu_open();
+        return overlay_menu_open() || visual_inspector::is_active();
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
-        if (!overlay_menu_open()) return false;
+        if (!overlay_menu_open() && !visual_inspector::is_active()) return false;
+        overlay_mouse_move((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
         overlay_mouse_button(true);
         SetCapture((HWND)hwnd);
         return true;
     case WM_LBUTTONUP:
-        if (!overlay_menu_open()) return false;
+        if (!overlay_menu_open() && !visual_inspector::is_active()) return false;
         overlay_mouse_button(false);
         ReleaseCapture();
         return true;
@@ -112,6 +114,22 @@ void overlay_platform_swap_ports(int a, int b) {
 #else
     (void)a; (void)b;
 #endif
+}
+void overlay_platform_set_cursor_unlocked(bool unlocked) {
+    static int s_show_delta = 0;
+    if (unlocked) {
+        ClipCursor(nullptr);
+        while (ShowCursor(TRUE) < 0) {
+            ++s_show_delta;
+        }
+        SetCursor(LoadCursor(nullptr, IDC_CROSS));
+    } else {
+        while (s_show_delta > 0) {
+            ShowCursor(FALSE);
+            --s_show_delta;
+        }
+        SetCursor(LoadCursor(nullptr, IDC_ARROW));
+    }
 }
 // Native open-file dialog on its own thread (GetOpenFileNameW is modal); the answer is polled each frame.
 namespace {

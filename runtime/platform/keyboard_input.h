@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 #include "platform.h"
 
@@ -18,6 +19,20 @@ inline bool reserved(int k) {
     return k == 'W' || k == 'A' || k == 'S' || k == 'D' || k == 0x0d || k == 0x1b || k == 0x20 ||
            (k >= 0x25 && k <= 0x28);
 }
+inline bool reserved_paintkit(int k) {
+    return reserved(k) || k == 'Q' || k == 'E';
+}
+// True when the Paintkit editor is open (0x003D8198 != 0) and in active Spray Paint ("Paint Your Car", mode 2)
+// or active Decal Placement (mode 3).
+inline bool is_paintkit_painting_active(const uint8_t *ram, uint32_t ram_size) {
+    if (!ram || ram_size < 0x003D819Cu) return false;
+    uint32_t pk = 0;
+    std::memcpy(&pk, ram + 0x003D8198u, sizeof(pk));
+    if (!pk || (pk & 3u) || pk > ram_size - 0xE4u) return false;
+    uint32_t mode = 0;
+    std::memcpy(&mode, ram + pk + 0xE0u, sizeof(mode));
+    return mode == 2u || mode == 3u;
+}
 // Controller-first keyboard ownership (matches SDL3): keyboard owns port 0 (P1) when no
 // controller is on port 0, and moves to port 1 (P2) when a controller is on port 0 and
 // port 1 has no controller (enabling 1-pad + keyboard 2-player split-screen).
@@ -30,7 +45,7 @@ class Mapper {
     Context previous_context_ = Context::Menu;
     bool initialized_ = false, previous_racing_ = false;
 public:
-    HostPadState read(const Keys &snapshot, Context ctx, bool racing, const std::vector<Binding> &bindings, bool focused = true) {
+    HostPadState read(const Keys &snapshot, Context ctx, bool racing, const std::vector<Binding> &bindings, bool focused = true, bool paintkit_active = false) {
         const Keys physical = focused ? snapshot : Keys{};
         // Only menu action keys need release-to-rearm: held gas, steering and
         // unchanged custom bindings must survive menu/countdown transitions.
@@ -47,8 +62,28 @@ public:
         initialized_ = true;
         HostPadState out;
         out.connected = true;
+        const bool block_reserved = racing || paintkit_active;
         for (const Binding &b : bindings)
-            if (b.key > 0 && b.key < 256 && keys[b.key] && (!racing || !reserved(b.key))) out.buttons |= b.button;
+            if (b.key > 0 && b.key < 256 && keys[b.key] &&
+                (!block_reserved || !(paintkit_active ? reserved_paintkit(b.key) : reserved(b.key))))
+                out.buttons |= b.button;
+        if (paintkit_active) {
+            // Paintkit nozzle/decal mode: decouple Left Stick (WASD) from D-Pad (Arrows/Q/E).
+            out.buttons &= ~(PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
+            const bool s_up = keys['W'], s_down = keys['S'], s_left = keys['A'], s_right = keys['D'];
+            const bool d_up = keys[0x26], d_down = keys[0x28];
+            const bool d_left = keys[0x25] || keys['Q'], d_right = keys[0x27] || keys['E'];
+            out.lx = s_left == s_right ? 128 : s_left ? 0 : 255;
+            out.ly = s_up == s_down ? 128 : s_up ? 0 : 255;
+            if (d_left != d_right) out.buttons |= d_left ? PAD_LEFT : PAD_RIGHT;
+            if (d_up != d_down) out.buttons |= d_up ? PAD_UP : PAD_DOWN;
+            if (keys[0x20] || keys[0x0d]) {
+                out.buttons |= PAD_CROSS;
+                out.pressure[6] = 255;
+            }
+            if (keys[0x1b]) out.buttons |= PAD_CIRCLE;
+            return out;
+        }
         if (racing) {
             bool up = keys['W'] || keys[0x26], down = keys['S'] || keys[0x28];
             bool left = keys['A'] || keys[0x25], right = keys['D'] || keys[0x27];

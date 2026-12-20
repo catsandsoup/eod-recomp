@@ -14,6 +14,7 @@
 #include "native_renderer.h"
 #include "draw_batcher.h"
 #include "hud_trace.h"
+#include "visual_inspector.h"
 #include "gs/resident_vram.h"
 #include "editor_environment.h"
 #include "../remaster/remaster_renderer.h"
@@ -188,6 +189,11 @@ uint64_t context_xyoffset() {
     const uint64_t attr = (gs::st.prmodecont & 1) ? gs::st.prim : gs::st.prmode;
     return gs::st.ctx[(attr >> 9) & 1].xyoffset;
 }
+
+// ---- Live model-to-livery binding registry (EE / UI -> render_queue -> Plume) ----
+std::mutex g_model_livery_mutex;
+std::unordered_map<uint32_t, uint64_t> g_model_liveries;
+std::atomic<uint32_t> g_model_livery_count{0};
 
 #ifdef EOD_PLUME
 #include "material_table.inc"
@@ -560,6 +566,7 @@ struct Renderer {
         bool static_queue = false;
         bool vfx_billboard = false;
         bool split_runs = false;
+        uint8_t bias_tier = 0;
     };
     std::vector<PreparedDraw> prepared_draws;
     std::vector<batch::BatchItemMeta> batch_meta;
@@ -626,8 +633,275 @@ struct Renderer {
     uint32_t scene_material_draws[6] = {};
     std::vector<Texture *> uploads;
     std::deque<std::pair<uint32_t, uint64_t>> transient;  // one-draw meshes (id, vblank they arrived)
+    // F9 Visual Inspector frame snapshot (populated only while visual_inspector::is_active()).
+    struct CachedPickDraw {
+        std::shared_ptr<Mesh> cpu;
+        PushConstants pc{};
+        uint32_t kind = 0;
+        uint32_t pipe_key = 0;
+        uint8_t bias_tier = 0;
+        bool has_depth = true;
+        bool alpha_test = false;
+        std::string tex_name;
+        int32_t sc[4] = {0, 0, 0, 0};
+        double gw = 640.0;
+        double gh = 448.0;
+        uint32_t draw_idx = 0;
+        const char *source = "classic_flush";
+    };
+    struct CachedCookedPass {
+        const eod::core::TrackWorld *world = nullptr;
+        uint64_t generation = 0;
+        double vp_cx[4]{}, vp_cy[4]{}, vp_cz[4]{}, vp_cw[4]{};
+        int32_t sx0 = 0, sy0 = 0, sx1 = 639, sy1 = 447;
+        double gw = 640.0, gh = 448.0;
+        struct Draw {
+            uint32_t obj_idx = 0;
+            uint32_t part_idx = 0;
+            uint32_t tex_idx = UINT32_MAX;
+            uint32_t pipe_key = 0;
+            uint32_t mode_x = 0;
+            uint8_t bias_tier = 0;
+            uint32_t draw_idx = 0;
+        };
+        std::vector<Draw> draws;
+    };
+    struct PickFrameCache {
+        std::vector<CachedPickDraw> draws;
+        std::vector<CachedCookedPass> cooked;
+        void clear() {
+            draws.clear();
+            cooked.clear();
+        }
+        bool empty() const { return draws.empty() && cooked.empty(); }
+    };
+    std::mutex pick_mtx;
+    PickFrameCache pick_frame_cur;
+    PickFrameCache pick_frame_last;
 };
 Renderer g_r;
+
+static std::string format_inspect_tex_name(const Texture *tex) {
+    if (!tex) return "white";
+    char tbuf[64];
+    if (tex->replacement_id != 0)
+        std::snprintf(tbuf, sizeof(tbuf), "tex:0x%llx(repl:0x%llx)",
+                      (unsigned long long)tex->key, (unsigned long long)tex->replacement_id);
+    else
+        std::snprintf(tbuf, sizeof(tbuf), "tex:0x%llx", (unsigned long long)tex->key);
+    return std::string(tbuf);
+}
+
+static bool pick_cached_draw(const Renderer::CachedPickDraw &d, int cap_w, int cap_h,
+                             float ndc_x, float ndc_y) {
+    if (!d.cpu || d.cpu->indices.size() < 3u) return false;
+    const double gx = (double(ndc_x) * 0.5 + 0.5) * d.gw;
+    const double gy = (double(ndc_y) * 0.5 + 0.5) * d.gh;
+    if (gx < double(d.sc[0]) - 0.5 || gx > double(d.sc[2]) + 1.5 ||
+        gy < double(d.sc[1]) - 0.5 || gy > double(d.sc[3]) + 1.5) {
+        return false;
+    }
+    const auto &verts = d.cpu->vertices;
+    const auto &idxs = d.cpu->indices;
+    auto project_v = [&](const Vertex &v, float out[4]) {
+        out[0] = d.pc.cx[0] * v.p[0] + d.pc.cx[1] * v.p[1] + d.pc.cx[2] * v.p[2] + d.pc.cx[3];
+        out[1] = d.pc.cy[0] * v.p[0] + d.pc.cy[1] * v.p[1] + d.pc.cy[2] * v.p[2] + d.pc.cy[3];
+        out[2] = d.pc.cz[0] * v.p[0] + d.pc.cz[1] * v.p[1] + d.pc.cz[2] * v.p[2] + d.pc.cz[3];
+        out[3] = d.pc.cw[0] * v.p[0] + d.pc.cw[1] * v.p[1] + d.pc.cw[2] * v.p[2] + d.pc.cw[3];
+    };
+    const bool is_hud = (d.kind == KIND_HUD);
+    const bool check_depth = d.has_depth && !is_hud;
+    bool any_hit = false;
+    float best_z = check_depth ? -1.0f : -1e9f;
+    float best_w = -1.0f;
+    float hud_x0 = 1e9f, hud_y0 = 1e9f, hud_x1 = -1e9f, hud_y1 = -1e9f;
+    for (size_t k = 0; k + 2u < idxs.size(); k += 3u) {
+        const uint32_t i0 = idxs[k], i1 = idxs[k + 1u], i2 = idxs[k + 2u];
+        if (i0 >= verts.size() || i1 >= verts.size() || i2 >= verts.size()) continue;
+        float c0[4], c1[4], c2[4];
+        project_v(verts[i0], c0);
+        project_v(verts[i1], c1);
+        project_v(verts[i2], c2);
+        if (is_hud) {
+            const float *cs[3] = {c0, c1, c2};
+            for (const float *c : cs) {
+                if (c[3] <= 1e-5f) continue;
+                const float sx = ((c[0] / c[3]) * 0.5f + 0.5f) * static_cast<float>(cap_w);
+                const float sy = ((c[1] / c[3]) * 0.5f + 0.5f) * static_cast<float>(cap_h);
+                hud_x0 = std::min(hud_x0, sx);
+                hud_y0 = std::min(hud_y0, sy);
+                hud_x1 = std::max(hud_x1, sx);
+                hud_y1 = std::max(hud_y1, sy);
+            }
+        }
+        float hz = 0.0f, hw = -1.0f;
+        if (visual_inspector::test_projected_triangle(c0, c1, c2, ndc_x, ndc_y, hz, hw, check_depth)) {
+            if (!any_hit || hz > best_z) {
+                any_hit = true;
+                best_z = hz;
+                best_w = hw;
+            }
+        }
+    }
+    if (!any_hit) return false;
+    visual_inspector::InspectHit hit{};
+    hit.source = is_hud ? "hud_ui" : d.source;
+    hit.depth_ndc = best_z;
+    hit.linear_depth_m = best_w;
+    hit.draw_submission_index = d.draw_idx;
+    hit.kind = visual_inspector::kind_to_string(d.kind);
+    hit.tex_name_or_id = d.tex_name;
+    hit.pipeline_key = d.pipe_key;
+    hit.bias_tier = d.bias_tier;
+    visual_inspector::decode_bias_tier(d.bias_tier, hit.depth_bias, hit.depth_bias_clamp, hit.slope_scaled_depth_bias);
+    hit.cull_mode = "NONE";
+    hit.blend_mode = visual_inspector::decode_pipeline_blend_mode(d.pipe_key);
+    hit.alpha_test = d.alpha_test;
+    if (is_hud) {
+        char wbuf[48];
+        std::snprintf(wbuf, sizeof(wbuf), "retail_hud#%u", static_cast<unsigned>(d.draw_idx));
+        hit.ui_widget_id = wbuf;
+        if (hud_x1 >= hud_x0 && hud_y1 >= hud_y0) {
+            hit.ui_rect = {hud_x0, hud_y0, hud_x1, hud_y1};
+            hit.has_ui_rect = true;
+        }
+    }
+    visual_inspector::record_hit(std::move(hit), std::source_location::current());
+    return true;
+}
+
+static void pick_cached_cooked_pass(const Renderer::CachedCookedPass &pass, float ndc_x, float ndc_y) {
+    if (!pass.world || pass.world != eod::engine::active_track() ||
+        pass.generation != eod::engine::active_generation()) {
+        return;
+    }
+    const double gx = (double(ndc_x) * 0.5 + 0.5) * pass.gw;
+    const double gy = (double(ndc_y) * 0.5 + 0.5) * pass.gh;
+    if (gx < double(pass.sx0) - 0.5 || gx > double(pass.sx1) + 1.5 ||
+        gy < double(pass.sy0) - 0.5 || gy > double(pass.sy1) + 1.5) {
+        return;
+    }
+    const eod::core::TrackWorld *world = pass.world;
+    const auto verts = world->file().get<eod::assets::Vertex>(eod::assets::Section::Vertices);
+    const auto indices = world->file().get<uint32_t>(eod::assets::Section::Indices);
+    for (const auto &d : pass.draws) {
+        if (d.obj_idx >= world->world_matrices.size() || d.part_idx >= world->mesh_parts.size()) continue;
+        if (d.obj_idx < world->world_aabbs.size()) {
+            const auto &bb = world->world_aabbs[d.obj_idx];
+            if (bb.max[0] >= bb.min[0] && bb.max[1] >= bb.min[1] && bb.max[2] >= bb.min[2]) {
+                float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+                int pos_w = 0;
+                for (int ci = 0; ci < 8; ++ci) {
+                    const double wx = (ci & 1) ? bb.max[0] : bb.min[0];
+                    const double wy = (ci & 2) ? bb.max[1] : bb.min[1];
+                    const double wz = (ci & 4) ? bb.max[2] : bb.min[2];
+                    const double cw = pass.vp_cw[0] * wx + pass.vp_cw[1] * wy + pass.vp_cw[2] * wz + pass.vp_cw[3];
+                    if (cw > 1e-5) {
+                        ++pos_w;
+                        const float sx = static_cast<float>((pass.vp_cx[0] * wx + pass.vp_cx[1] * wy + pass.vp_cx[2] * wz + pass.vp_cx[3]) / cw);
+                        const float sy = static_cast<float>((pass.vp_cy[0] * wx + pass.vp_cy[1] * wy + pass.vp_cy[2] * wz + pass.vp_cy[3]) / cw);
+                        min_x = std::min(min_x, sx);
+                        max_x = std::max(max_x, sx);
+                        min_y = std::min(min_y, sy);
+                        max_y = std::max(max_y, sy);
+                    }
+                }
+                if (pos_w == 0) continue;
+                if (pos_w == 8 && (ndc_x < min_x - 1e-4f || ndc_x > max_x + 1e-4f ||
+                                   ndc_y < min_y - 1e-4f || ndc_y > max_y + 1e-4f)) continue;
+            }
+        }
+        const auto &part = world->mesh_parts[d.part_idx];
+        const float *M = world->world_matrices[d.obj_idx].m;
+        float cx[4], cy[4], cz[4], cw[4];
+        for (int c = 0; c < 4; ++c) {
+            const float *col = M + c * 4;
+            const double c0 = col[0], c1 = col[1], c2 = col[2], c3 = col[3];
+            cx[c] = float(pass.vp_cx[0] * c0 + pass.vp_cx[1] * c1 + pass.vp_cx[2] * c2 + pass.vp_cx[3] * c3);
+            cy[c] = float(pass.vp_cy[0] * c0 + pass.vp_cy[1] * c1 + pass.vp_cy[2] * c2 + pass.vp_cy[3] * c3);
+            cz[c] = float(pass.vp_cz[0] * c0 + pass.vp_cz[1] * c1 + pass.vp_cz[2] * c2 + pass.vp_cz[3] * c3);
+            cw[c] = float(pass.vp_cw[0] * c0 + pass.vp_cw[1] * c1 + pass.vp_cw[2] * c2 + pass.vp_cw[3] * c3);
+        }
+        auto project_cv = [&](const eod::assets::Vertex &v, float out[4]) {
+            out[0] = cx[0] * v.p[0] + cx[1] * v.p[1] + cx[2] * v.p[2] + cx[3];
+            out[1] = cy[0] * v.p[0] + cy[1] * v.p[1] + cy[2] * v.p[2] + cy[3];
+            out[2] = cz[0] * v.p[0] + cz[1] * v.p[1] + cz[2] * v.p[2] + cz[3];
+            out[3] = cw[0] * v.p[0] + cw[1] * v.p[1] + cw[2] * v.p[2] + cw[3];
+        };
+        bool any_hit = false;
+        float best_z = -1.0f;
+        float best_w = -1.0f;
+        const uint32_t i_end = std::min<uint32_t>(part.first_index + part.index_count, static_cast<uint32_t>(indices.size()));
+        for (uint32_t k = part.first_index; k + 2u < i_end; k += 3u) {
+            const uint32_t v0 = part.base_vertex + indices[k];
+            const uint32_t v1 = part.base_vertex + indices[k + 1u];
+            const uint32_t v2 = part.base_vertex + indices[k + 2u];
+            if (v0 >= verts.size() || v1 >= verts.size() || v2 >= verts.size()) continue;
+            float c0[4], c1[4], c2[4];
+            project_cv(verts[v0], c0);
+            project_cv(verts[v1], c1);
+            project_cv(verts[v2], c2);
+            float hz = 0.0f, hw = -1.0f;
+            if (visual_inspector::test_projected_triangle(c0, c1, c2, ndc_x, ndc_y, hz, hw, true)) {
+                if (!any_hit || hz > best_z) {
+                    any_hit = true;
+                    best_z = hz;
+                    best_w = hw;
+                }
+            }
+        }
+        if (!any_hit) continue;
+        visual_inspector::InspectHit hit{};
+        hit.source = "cooked_world";
+        hit.depth_ndc = best_z;
+        hit.linear_depth_m = best_w;
+        hit.draw_submission_index = d.draw_idx;
+        hit.kind = "KIND_WORLD";
+        if (d.tex_idx < world->textures.size()) {
+            const auto tname = world->str(world->textures[d.tex_idx].name);
+            hit.tex_name_or_id = tname.empty() ? ("cooked_tex#" + std::to_string(d.tex_idx)) : std::string(tname);
+        } else if (part.material < world->materials.size()) {
+            const auto mname = world->str(world->materials[part.material].name);
+            hit.tex_name_or_id = mname.empty() ? "white" : std::string(mname);
+        } else {
+            hit.tex_name_or_id = "white";
+        }
+        hit.pipeline_key = d.pipe_key;
+        hit.bias_tier = d.bias_tier;
+        visual_inspector::decode_bias_tier(d.bias_tier, hit.depth_bias, hit.depth_bias_clamp, hit.slope_scaled_depth_bias);
+        hit.cull_mode = "NONE";
+        hit.blend_mode = visual_inspector::decode_pipeline_blend_mode(d.pipe_key);
+        hit.alpha_test = (d.mode_x & M_ATE) != 0;
+        visual_inspector::record_hit(std::move(hit), std::source_location::current());
+    }
+}
+
+static bool repick_visual_inspector_cached() {
+    if (!visual_inspector::is_capture_requested()) return false;
+    Renderer::PickFrameCache snap;
+    {
+        std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+        if (!g_r.pick_frame_last.empty()) {
+            snap = g_r.pick_frame_last;
+        } else if (!g_r.pick_frame_cur.empty()) {
+            snap = g_r.pick_frame_cur;
+        } else {
+            return false;
+        }
+    }
+    int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
+    float ndc_x = 0.0f, ndc_y = 0.0f;
+    visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
+    visual_inspector::clear_scene_hits();
+    for (const auto &d : snap.draws) {
+        pick_cached_draw(d, cap_w, cap_h, ndc_x, ndc_y);
+    }
+    for (const auto &p : snap.cooked) {
+        pick_cached_cooked_pass(p, ndc_x, ndc_y);
+    }
+    visual_inspector::mark_scene_picked();
+    return true;
+}
 
 // ---- stage R6: material records and the Classic / Modern look (docs/NATIVE_RENDERER.md "Stage R6")
 enum : uint32_t {
@@ -1107,6 +1381,7 @@ bool init() {
     const uint32_t prewarmed = g_r.scene.prewarm_classic_pipelines(g_config.plume_modern);
     LOG(LOG_CORE, "[R02B_PSO] prewarmed %u Classic pipelines at init (total=%zu)",
         prewarmed, g_r.scene.size());
+    visual_inspector::set_repick_callback(repick_visual_inspector_cached);
     float environment[8]{};
     if (const auto *authored = environment_override()) {
         std::copy(authored->fog_color.begin(), authored->fog_color.end(), environment);
@@ -1689,7 +1964,127 @@ void evict_textures() {
     }
 }
 
+struct LiveLivery {
+    uint32_t w = 0;
+    uint32_t h = 0;
+    std::vector<uint8_t> cpu_rgba;
+    bool dirty = false;
+    bool cleared = false;
+    std::unique_ptr<Texture> gpu_tex;
+};
+
+std::mutex g_live_livery_mutex;
+std::unordered_map<uint64_t, std::unique_ptr<LiveLivery>> g_live_liveries;
+std::atomic<bool> g_live_livery_cleared_pending{false};
+
+void fill_live_livery_mips(uint8_t *dst, const Texture &t, const uint8_t *rgba, uint32_t w, uint32_t h) {
+    const uint32_t row0 = (w * 4 + 255) & ~255u;
+    const size_t src_row = static_cast<size_t>(w) * 4u;
+    for (uint32_t y = 0; y < h; ++y)
+        std::memcpy(dst + t.offset[0] + static_cast<size_t>(y) * row0, rgba + static_cast<size_t>(y) * src_row, src_row);
+    for (uint32_t l = 1; l < t.levels; ++l) {
+        const uint32_t aw = std::max(1u, w >> (l - 1)), ah = std::max(1u, h >> (l - 1));
+        const uint32_t arow = (aw * 4 + 255) & ~255u;
+        const uint32_t lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
+        const uint32_t lrow = (lw * 4 + 255) & ~255u;
+        const uint8_t *above = dst + t.offset[l - 1];
+        uint8_t *cur = dst + t.offset[l];
+        for (uint32_t v = 0; v < lh; ++v) {
+            uint32_t *out_row = reinterpret_cast<uint32_t *>(cur + static_cast<size_t>(v) * lrow);
+            for (uint32_t u = 0; u < lw; ++u) out_row[u] = box_texel(above, arow, aw, ah, u, v);
+        }
+    }
+}
+
+void retire_live_livery_gpu(std::unique_ptr<Texture> &tex) {
+    if (!tex) return;
+    if (tex->pending_upload) {
+        g_r.uploads.erase(std::remove(g_r.uploads.begin(), g_r.uploads.end(), tex.get()), g_r.uploads.end());
+        tex->pending_upload = false;
+    }
+    Trash tr{g_r.vb};
+    tr.tex = std::move(tex->tex);
+    tr.buf = std::move(tex->staging);
+    for (int s = 0; s < 16; ++s) tr.sets[s] = std::move(tex->sets[s]);
+    g_r.trash.push_back(std::move(tr));
+    tex.reset();
+}
+
+void reap_cleared_live_liveries() {
+    if (!g_live_livery_cleared_pending.load(std::memory_order_acquire)) return;
+    std::lock_guard<std::mutex> lk(g_live_livery_mutex);
+    for (auto it = g_live_liveries.begin(); it != g_live_liveries.end();) {
+        if (it->second->cleared) {
+            retire_live_livery_gpu(it->second->gpu_tex);
+            it = g_live_liveries.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_live_livery_cleared_pending.store(false, std::memory_order_release);
+}
+
+Texture *resolve_live_livery_texture(uint64_t livery_id) {
+    if (livery_id == 0 || !g_r.dev) return nullptr;
+    std::lock_guard<std::mutex> lk(g_live_livery_mutex);
+    auto it = g_live_liveries.find(livery_id);
+    if (it == g_live_liveries.end()) return nullptr;
+    LiveLivery &entry = *it->second;
+    if (entry.cleared || entry.w == 0 || entry.h == 0 || entry.cpu_rgba.empty()) return nullptr;
+    if (!entry.dirty && entry.gpu_tex && entry.gpu_tex->tex) {
+        entry.gpu_tex->last_use = g_r.vb;
+        return entry.gpu_tex.get();
+    }
+    const uint32_t w = entry.w, h = entry.h;
+    uint32_t mip_count = 1;
+    for (uint32_t mw = w, mh = h; mw > 1 || mh > 1; mw = std::max(1u, mw >> 1), mh = std::max(1u, mh >> 1))
+        ++mip_count;
+    constexpr uint32_t kMaxLiveryMips = 14u;
+    mip_count = std::min(mip_count, kMaxLiveryMips);
+
+    if (entry.gpu_tex && entry.gpu_tex->tex &&
+        entry.gpu_tex->w == w && entry.gpu_tex->h == h && entry.gpu_tex->levels == mip_count) {
+        Texture &t = *entry.gpu_tex;
+        uint8_t *dst = nullptr;
+        if (t.pending_upload && t.staging) {
+            dst = static_cast<uint8_t *>(t.staging->map());
+        } else {
+            t.staging = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(t.bytes));
+            if (t.staging && static_cast<plume::VulkanBuffer *>(t.staging.get())->vk)
+                dst = static_cast<uint8_t *>(t.staging->map());
+        }
+        if (!dst) return &t;
+        fill_live_livery_mips(dst, t, entry.cpu_rgba.data(), w, h);
+        t.staging->unmap();
+        if (!t.pending_upload) {
+            t.pending_upload = true;
+            g_r.uploads.push_back(&t);
+        }
+        t.last_use = g_r.vb;
+        entry.dirty = false;
+        return &t;
+    }
+
+    retire_live_livery_gpu(entry.gpu_tex);
+    auto tex = std::make_unique<Texture>();
+    uint8_t *dst = prepare_upload(*tex, w, h, mip_count);
+    if (!dst) {
+        entry.dirty = false;
+        return nullptr;
+    }
+    tex->replacement_id = livery_id;
+    fill_live_livery_mips(dst, *tex, entry.cpu_rgba.data(), w, h);
+    tex->staging->unmap();
+    tex->pending_upload = true;
+    tex->last_use = g_r.vb;
+    g_r.uploads.push_back(tex.get());
+    entry.gpu_tex = std::move(tex);
+    entry.dirty = false;
+    return entry.gpu_tex.get();
+}
+
 void record_uploads(plume::RenderCommandList *cl) {
+    reap_cleared_live_liveries();
     for (Texture *t : g_r.uploads) {
         if (!t->pending_upload || !t->tex) continue;
         cl->barriers(plume::RenderBarrierStage::COPY, plume::RenderTextureBarrier(t->tex.get(), plume::RenderTextureLayout::COPY_DEST));
@@ -2554,6 +2949,7 @@ void flush_shadows(bool ordered_composite = false) {
     cl->clearColor(0, plume::RenderColor(0, 0, 0, 0));  // 0x362968's Z write clears the target to 0
     cl->setGraphicsPipelineLayout(g_r.scene.layout());
     cl->setGraphicsDescriptorSet(zset, 0);
+    if (g_r.scene.dynamic_depth_bias()) cl->setDepthBias(0.0f, 0.0f, 0.0f);
     uint32_t bound = ~0u;
     uint32_t intensity = 0;
     int32_t comp_sc[4] = {g_r.main_sc[0], g_r.main_sc[1], g_r.main_sc[2], g_r.main_sc[3]};
@@ -2699,6 +3095,7 @@ void flush_shadows(bool ordered_composite = false) {
         cl->setFramebuffer(cfb.get());
         cl->setViewports(plume::RenderViewport(0, 0, (float)s.width, (float)s.height));
         cl->setGraphicsPipelineLayout(g_r.scene.layout());
+        if (g_r.scene.dynamic_depth_bias()) cl->setDepthBias(0.0f, 0.0f, 0.0f);
         // no depth, RGB write mask (0x7), no cull
         cl->setPipeline(g_r.scene.pipeline((shadow_off == 2 ? B_OPAQUE : B_SHADOW) | (0x7u << 8)));
         cl->setGraphicsDescriptorSet(texture_set(&g_r.shadow_mask, 2 | 4), 0);
@@ -3417,6 +3814,38 @@ void flush() {
         }
     }
     cl->setGraphicsPipelineLayout(g_r.scene.layout());
+    const bool dyn_bias = g_r.scene.dynamic_depth_bias();
+    if (dyn_bias) cl->setDepthBias(0.0f, 0.0f, 0.0f);
+    uint8_t bound_bias = 0;
+    auto apply_bias_tier = [&](uint8_t tier) {
+        if (!dyn_bias || tier == bound_bias) return;
+        bound_bias = tier;
+        // Reversed-Z (D32_FLOAT, GREATER_EQUAL, clear 0.0f): positive bias pulls coplanar
+        // overlays/decals toward the camera; clamp prevents distant bleed-through on steep slopes.
+        if (tier == 2u)      cl->setDepthBias(8.0f, 2.5e-4f, 1.5f);  // alpha-blend decal/overlay
+        else if (tier == 1u) cl->setDepthBias(4.0f, 2.5e-4f, 1.0f);  // additive overlay
+        else                 cl->setDepthBias(0.0f, 0.0f, 0.0f);
+    };
+    auto classic_bias_tier = [](uint32_t kind, uint32_t key) -> uint8_t {
+        if (kind != KIND_WORLD && kind != KIND_QUEUE) return 0u;
+        const bool zwrite = (key & (1u << 6)) != 0;
+        const bool ztest = (key & (1u << 7)) != 0;
+        if (zwrite || !ztest) return 0u;
+        if (key & K_GENERIC) {
+            const uint32_t sf = (key >> 16) & 3u;
+            const uint32_t df = (key >> 18) & 3u;
+            const uint32_t op = (key >> 20) & 3u;
+            if (op == 0u && sf == 1u && df == 0u) return 0u;  // opaque
+            if (op == 0u && sf == 0u && df == 1u) return 0u;  // keep (no rgb write)
+            if (op == 0u && df == 1u && (sf == 1u || sf == 2u)) return 1u;  // additive
+            return 2u;  // alpha blend / decal
+        }
+        const uint32_t blend_cls = key & 15u;
+        if (key & K_STRAIGHT_ALPHA) return 2u;
+        if (blend_cls == B_OPAQUE || blend_cls == B_KEEP) return 0u;
+        if (blend_cls == B_ADD) return 1u;
+        return 2u;
+    };
     if (modern) cl->setGraphicsDescriptorSet(g_r.environment_set.get(), 1);
     const double gw = s.gs_width, gh = s.gs_height;
     const double inv_gw2 = 2.0 / gw, inv_gh2 = 2.0 / gh;
@@ -3550,9 +3979,10 @@ void flush() {
             const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
             const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
             const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
+            const bool has_live_livery = it.p.livery_id != 0 && it.tex && it.tex->replacement_id == it.p.livery_id;
             // Detail High/Maximum: car bodies take the trilinear + anisotropic sampler over the full
             // chain (full resolution wherever the screen resolves it, no minification shimmer).
-            const bool car_mip0 = !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
+            const bool car_mip0 = !has_live_livery && !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
                 false, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
             const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
                 false, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
@@ -3585,9 +4015,10 @@ void flush() {
                                     !it.run_k.empty() && it.run_k.size() == it.mesh->cpu->k_runs.size();
 
             Renderer::PreparedDraw pd{};
+            const uint8_t bias_tier = classic_bias_tier(it.p.kind, key);
             pd.item_idx = (uint32_t)item_idx;
             pd.key = key;
-            pd.pipe_id = key;
+            pd.pipe_id = uint64_t(key) | (uint64_t(bias_tier) << 32);
             pd.first_instance = first_instance;
             pd.samp = samp;
             pd.strip_set_idx = strip_set_idx;
@@ -3597,12 +4028,13 @@ void flush() {
             pd.pc = pc;
             pd.static_queue = static_queue;
             pd.split_runs = split_runs;
+            pd.bias_tier = bias_tier;
             const uint32_t pd_idx = (uint32_t)g_r.prepared_draws.size();
             g_r.prepared_draws.push_back(pd);
 
             batch::BatchItemMeta meta{};
             meta.item_index = pd_idx;
-            meta.pipe_id = key;
+            meta.pipe_id = pd.pipe_id;
             meta.tex_set = reinterpret_cast<uintptr_t>(tex_set);
             meta.mega_page = it.mesh->mega_page;
             meta.sc[0] = x0; meta.sc[1] = y0; meta.sc[2] = x1; meta.sc[3] = y1;
@@ -3617,11 +4049,56 @@ void flush() {
             const bool is_opaque_blend = (key & K_GENERIC)
                 ? (((key >> 16) & 0x3Fu) == 1u)
                 : (!(key & K_STRAIGHT_ALPHA) && blend_cls == B_OPAQUE);
-            const bool opaque_depth = is_opaque_blend && ((key & 0xC0u) == 0xC0u) && (zf == 1u || zf == 2u);
+            // Only reorder strict GREATER (zf == 2); GREATER_EQUAL (zf == 1) relies on PS2
+            // submission order to break ties on coplanar track seams and decals.
+            const bool opaque_depth = is_opaque_blend && ((key & 0xC0u) == 0xC0u) && (zf == 2u);
             meta.opaque_reorderable = meta.batch_eligible && opaque_depth && !it.second &&
                                       (it.p.kind == KIND_WORLD || it.p.kind == KIND_QUEUE);
             meta.key_hash = batch::compute_batch_key_hash(meta);
             g_r.batch_meta.push_back(meta);
+        }
+        if (visual_inspector::is_active() || visual_inspector::is_capture_requested()) {
+            const bool want_cache = visual_inspector::is_active();
+            const bool want_live_pick = visual_inspector::is_capture_requested();
+            bool have_last = false;
+            if (want_live_pick) {
+                std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+                have_last = !g_r.pick_frame_last.empty();
+            }
+            int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
+            float ndc_x = 0.0f, ndc_y = 0.0f;
+            if (want_live_pick && !have_last) {
+                visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
+            }
+            std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+            for (size_t pd_i = 0; pd_i < g_r.prepared_draws.size(); ++pd_i) {
+                const auto &pd = g_r.prepared_draws[pd_i];
+                const Item &it = g_r.pending[pd.item_idx];
+                if (it.second || !it.mesh || !it.mesh->cpu || it.mesh->cpu->indices.size() < 3u) continue;
+                Renderer::CachedPickDraw cd{};
+                cd.cpu = it.mesh->cpu;
+                cd.pc = pd.pc;
+                cd.kind = it.p.kind;
+                cd.pipe_key = pd.key;
+                cd.bias_tier = pd.bias_tier;
+                cd.has_depth = tg.depth && ((pd.key & (1u << 7)) != 0);
+                cd.alpha_test = (pd.pc.mode[0] & M_ATE) != 0;
+                cd.tex_name = format_inspect_tex_name(it.tex);
+                std::copy_n(it.sc, 4, cd.sc);
+                cd.gw = gw;
+                cd.gh = gh;
+                cd.draw_idx = static_cast<uint32_t>(pd_i);
+                cd.source = "classic_flush";
+                if (want_live_pick && !have_last) {
+                    pick_cached_draw(cd, cap_w, cap_h, ndc_x, ndc_y);
+                }
+                if (want_cache) {
+                    g_r.pick_frame_cur.draws.push_back(std::move(cd));
+                }
+            }
+            if (want_live_pick && !have_last) {
+                visual_inspector::mark_scene_picked();
+            }
         }
         flush_mega_vb_dirty();
         batch::build_draw_batches(g_r.batch_meta, g_r.batch_runs, g_r.batch_scratch);
@@ -3676,6 +4153,7 @@ void flush() {
                 cl->setPipeline(p);
                 bound = pd0.pipe_id;
             }
+            apply_bias_tier(pd0.bias_tier);
             if (pd0.tex_set != bound_tex_set) {
                 cl->setGraphicsDescriptorSet(pd0.tex_set, 0);
                 bound_tex_set = pd0.tex_set;
@@ -3876,7 +4354,8 @@ void flush() {
         const uint32_t wmt_mode = (pc.mode[0] >> M_WMT_SHIFT) & 3u;
         const bool is_hud_or_shadow = it.p.kind == KIND_HUD || it.p.kind == KIND_SHADOW;
         const bool is_car_body_spec = (pc.mode[0] & M_SPEC) != 0;
-        const bool car_mip0 = !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
+        const bool has_live_livery = it.p.livery_id != 0 && it.tex && it.tex->replacement_id == it.p.livery_id;
+        const bool car_mip0 = !has_live_livery && !detail_pol.hw_aniso_filtering && eod_detail::use_car_mip0_sampler(
             modern, it.tex != nullptr, is_car_body_spec, wms_mode, wmt_mode);
         const bool classic_hw_aniso = !car_mip0 && eod_detail::use_classic_hw_aniso(
             modern, detail_pol, it.tex != nullptr, it.tex == &g_r.shadow_mask,
@@ -4108,6 +4587,37 @@ void flush() {
              !same_scene_camera(last_scene_world->p, it.p))) {
             scene_view(it, tg, s, true);
             last_scene_world = &it;
+        }
+        if (visual_inspector::is_active() || visual_inspector::is_capture_requested()) {
+            const bool want_cache = visual_inspector::is_active();
+            const bool want_live_pick = visual_inspector::is_capture_requested();
+            if (!it.second && !vfx_billboard && m.cpu && m.cpu->indices.size() >= 3u) {
+                Renderer::CachedPickDraw cd{};
+                cd.cpu = m.cpu;
+                cd.pc = pc;
+                cd.kind = it.p.kind;
+                cd.pipe_key = key;
+                cd.bias_tier = 0u;
+                cd.has_depth = tg.depth && ((key & (1u << 7)) != 0);
+                cd.alpha_test = (pc.mode[0] & M_ATE) != 0;
+                cd.tex_name = format_inspect_tex_name(it.tex);
+                std::copy_n(it.sc, 4, cd.sc);
+                cd.gw = gw;
+                cd.gh = gh;
+                cd.draw_idx = static_cast<uint32_t>(item_idx);
+                cd.source = "modern_flush";
+                std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+                if (want_live_pick && g_r.pick_frame_last.empty()) {
+                    int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
+                    float ndc_x = 0.0f, ndc_y = 0.0f;
+                    visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
+                    pick_cached_draw(cd, cap_w, cap_h, ndc_x, ndc_y);
+                    visual_inspector::mark_scene_picked();
+                }
+                if (want_cache) {
+                    g_r.pick_frame_cur.draws.push_back(std::move(cd));
+                }
+            }
         }
         if (it.second) continue;
         const VfxProfile profile = modern ? vfx_payload_profile(mpc) : VFX_LEGACY;
@@ -4677,8 +5187,13 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     const QueueTexture *queue_texture = draw_queue_material(e);
     if (g_queue_omitted && (!queue_texture || pinned == g_queue_resources.end()))
         fatal("queue dent omitted before its native inputs were ready");
+    Texture *live_livery = (!strip && g_cur.program == 0x2E0 && g_cur.livery_id != 0)
+                               ? resolve_live_livery_texture(g_cur.livery_id)
+                               : nullptr;
     if (strip) {
         it.tex = strip->texture;
+    } else if (live_livery) {
+        it.tex = live_livery;
     } else if (queue_texture && pinned != g_queue_resources.end()) {
         it.tex = pinned->second.texture.get();
         it.tex->last_use = g_r.vb;
@@ -4696,9 +5211,11 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
         m |= lw << M_TW_SHIFT | lh << M_TH_SHIFT | std::min(it.tex->guest_levels - 1, 7u) << M_MXL_SHIFT | (rs.mmag ? M_MMAG : 0) |
              (uint32_t)rs.mmin << M_MMIN_SHIFT | (uint32_t)rs.wms << M_WMS_SHIFT | (uint32_t)rs.wmt << M_WMT_SHIFT;
         it.sampler = 0;  // the shader addresses and filters the texels itself (GS bilinear, 4-bit weights)
+        // Live liveries bind hardware trilinear + anisotropic sampler (8..15) across the full mip chain.
+        if (live_livery) it.sampler = 8u | (rs.wms != 0 ? 2u : 0u) | (rs.wmt != 0 ? 4u : 0u);
         // Replacement UVs remain normalized. Use the existing hardware sampler path to
         // preserve detail in the larger image and choose from its entire mip chain.
-        if (replacement) it.sampler = (rs.mmag ? 1u : 0u) | (rs.wms != 0 ? 2u : 0u) | (rs.wmt != 0 ? 4u : 0u);
+        else if (replacement) it.sampler = (rs.mmag ? 1u : 0u) | (rs.wms != 0 ? 2u : 0u) | (rs.wmt != 0 ? 4u : 0u);
         else if (ab & 4) it.sampler = (e.bilinear_mag ? 1u : 0u) | (e.wms != 0 ? 2u : 0u) | (e.wmt != 0 ? 4u : 0u);
         if (it.tex->guest_levels > 1) fs.mipmapped++;
     }
@@ -5893,6 +6410,11 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
     ct.textures.clear();
     ct.tex_additive.clear();
     ct.draws.clear();
+    {
+        std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+        g_r.pick_frame_cur.cooked.clear();
+        g_r.pick_frame_last.cooked.clear();
+    }
     ct.generation = 0;
     ct.world = nullptr;
     ct.vb_bytes = 0;
@@ -6169,11 +6691,49 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     }
 
     if (!ct.draws.empty()) {
-        std::sort(ct.draws.begin(), ct.draws.end(), [](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
-            return a.sort_key < b.sort_key;
-        });
+        // Opaque/cutout pass: sort by (pipe_key, tex_idx) to minimize state switches.
+        // Blend/decal/add pass: preserve submission order so coplanar track layers & decals
+        // composite in deterministic painter's order under GREATER_EQUAL.
+        if (!blend_pass) {
+            std::sort(ct.draws.begin(), ct.draws.end(), [](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
+                return a.sort_key < b.sort_key;
+            });
+        }
+
+        if (visual_inspector::is_active() || visual_inspector::is_capture_requested()) {
+            const bool want_cache = visual_inspector::is_active();
+            const bool want_live_pick = visual_inspector::is_capture_requested();
+            Renderer::CachedCookedPass cp{};
+            cp.world = world;
+            cp.generation = gen;
+            std::copy_n(vp_cx, 4, cp.vp_cx);
+            std::copy_n(vp_cy, 4, cp.vp_cy);
+            std::copy_n(vp_cz, 4, cp.vp_cz);
+            std::copy_n(vp_cw, 4, cp.vp_cw);
+            cp.sx0 = sx0; cp.sy0 = sy0; cp.sx1 = sx1; cp.sy1 = sy1;
+            cp.gw = gw; cp.gh = gh;
+            cp.draws.reserve(ct.draws.size());
+            for (size_t di = 0; di < ct.draws.size(); ++di) {
+                const auto &d = ct.draws[di];
+                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : 0u;
+                cp.draws.push_back({d.obj_idx, d.part_idx, d.tex_idx, d.pipe_key, d.mode_x, tier, static_cast<uint32_t>(di)});
+            }
+            std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+            if (want_live_pick && g_r.pick_frame_last.empty()) {
+                int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
+                float ndc_x = 0.0f, ndc_y = 0.0f;
+                visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
+                pick_cached_cooked_pass(cp, ndc_x, ndc_y);
+                visual_inspector::mark_scene_picked();
+            }
+            if (want_cache) {
+                g_r.pick_frame_cur.cooked.push_back(std::move(cp));
+            }
+        }
 
         cl->setGraphicsPipelineLayout(g_r.scene.layout());
+        const bool ct_dyn_bias = g_r.scene.dynamic_depth_bias();
+        uint8_t ct_bound_bias = 0xFFu;
         const plume::RenderVertexBufferView vbv(ct.vb->at(0), ct.vb_bytes);
         const plume::RenderInputSlot slot(0, sizeof(Vertex));
         cl->setVertexBuffers(0, &vbv, 1, &slot);
@@ -6196,6 +6756,15 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
                 cl->setPipeline(pl);
                 bound_pipe = d.pipe_key;
             }
+            if (ct_dyn_bias) {
+                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : 0u;
+                if (tier != ct_bound_bias) {
+                    ct_bound_bias = tier;
+                    if (tier == 2u)      cl->setDepthBias(8.0f, 2.5e-4f, 1.5f);
+                    else if (tier == 1u) cl->setDepthBias(4.0f, 2.5e-4f, 1.0f);
+                    else                 cl->setDepthBias(0.0f, 0.0f, 0.0f);
+                }
+            }
             Texture *tex = (d.tex_idx < ct.textures.size() && ct.textures[d.tex_idx]) ? ct.textures[d.tex_idx].get() : &g_r.white;
             plume::RenderDescriptorSet *ds = (tex == &g_r.white) ? white_set : texture_set(tex, 8);
             if (ds != bound_set) {
@@ -6213,10 +6782,7 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
                 pc.cz[c] = float(vp_cz[0] * c0 + vp_cz[1] * c1 + vp_cz[2] * c2 + vp_cz[3] * c3);
                 pc.cw[c] = float(vp_cw[0] * c0 + vp_cw[1] * c1 + vp_cw[2] * c2 + vp_cw[3] * c3);
             }
-            if (blend_pass) {
-                constexpr float kDecalZBias = 2e-5f;
-                for (int c = 0; c < 4; ++c) pc.cz[c] += kDecalZBias * pc.cw[c];
-            }
+            // Hardware dynamic depth+slope bias replaces the old constant clip-space kDecalZBias.
             // Transform world sun direction into object local space via M^T.
             float ll[3] = {
                 M[0] * lw[0] + M[1] * lw[1] + M[2] * lw[2],
@@ -6816,6 +7382,18 @@ void gs_vblank(uint64_t frame) {
     g_active = false;
     flush();
 #ifdef EOD_PLUME
+    {
+        std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+        if (visual_inspector::is_active()) {
+            if (!g_r.pick_frame_cur.empty()) {
+                g_r.pick_frame_last = std::move(g_r.pick_frame_cur);
+                g_r.pick_frame_cur.clear();
+            }
+        } else if (!g_r.pick_frame_cur.empty() || !g_r.pick_frame_last.empty()) {
+            g_r.pick_frame_cur.clear();
+            g_r.pick_frame_last.clear();
+        }
+    }
 #ifdef EOD_TRACY
     static const bool stress_trace = std::getenv("EOD_RACE_STRESS_TRACE") != nullptr;
     if (stress_trace) {
@@ -6874,5 +7452,80 @@ void ee_point_lights(const float (*xyz)[3], uint32_t count) {
 }
 
 uint64_t fog_fge_draws() { return g_fge_draws.load(); }
+
+void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
+                           uint32_t dx, uint32_t dy, uint32_t dw, uint32_t dh) {
+#ifdef EOD_PLUME
+    if (livery_id == 0 || !rgba || w == 0 || h == 0 || w > 8192u || h > 8192u) return;
+    const size_t full_bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4u;
+    std::lock_guard<std::mutex> lk(g_live_livery_mutex);
+    auto &slot = g_live_liveries[livery_id];
+    if (!slot) slot = std::make_unique<LiveLivery>();
+    const bool full_copy = (dw == 0 || dh == 0) || slot->w != w || slot->h != h || slot->cpu_rgba.size() != full_bytes;
+    if (full_copy) {
+        slot->cpu_rgba.resize(full_bytes);
+        std::memcpy(slot->cpu_rgba.data(), rgba, full_bytes);
+        slot->w = w;
+        slot->h = h;
+        slot->dirty = true;
+        slot->cleared = false;
+    } else if (dx < w && dy < h) {
+        const uint32_t copy_w = std::min(dw, w - dx);
+        const uint32_t copy_h = std::min(dh, h - dy);
+        const size_t row_bytes = static_cast<size_t>(copy_w) * 4u;
+        for (uint32_t y = 0; y < copy_h; ++y) {
+            const size_t off = (static_cast<size_t>(dy + y) * w + dx) * 4u;
+            std::memcpy(slot->cpu_rgba.data() + off, rgba + off, row_bytes);
+        }
+        slot->dirty = true;
+        slot->cleared = false;
+    }
+#else
+    (void)livery_id; (void)w; (void)h; (void)rgba; (void)dx; (void)dy; (void)dw; (void)dh;
+#endif
+}
+
+void clear_livery_texture(uint64_t livery_id) {
+#ifdef EOD_PLUME
+    if (livery_id == 0) return;
+    std::lock_guard<std::mutex> lk(g_live_livery_mutex);
+    auto it = g_live_liveries.find(livery_id);
+    if (it == g_live_liveries.end()) return;
+    LiveLivery &entry = *it->second;
+    entry.cpu_rgba.clear();
+    entry.cpu_rgba.shrink_to_fit();
+    entry.w = 0;
+    entry.h = 0;
+    entry.dirty = false;
+    entry.cleared = true;
+    if (!entry.gpu_tex) {
+        g_live_liveries.erase(it);
+    } else {
+        g_live_livery_cleared_pending.store(true, std::memory_order_release);
+    }
+#else
+    (void)livery_id;
+#endif
+}
+
+void bind_model_livery(uint32_t model_handle, uint64_t livery_id) {
+    std::lock_guard<std::mutex> lk(g_model_livery_mutex);
+    if (livery_id == 0) g_model_liveries.erase(model_handle);
+    else g_model_liveries[model_handle] = livery_id;
+    g_model_livery_count.store(static_cast<uint32_t>(g_model_liveries.size()), std::memory_order_release);
+}
+
+void clear_all_model_liveries() {
+    std::lock_guard<std::mutex> lk(g_model_livery_mutex);
+    g_model_liveries.clear();
+    g_model_livery_count.store(0u, std::memory_order_release);
+}
+
+uint64_t resolve_model_livery(uint32_t model_handle) {
+    if (g_model_livery_count.load(std::memory_order_acquire) == 0u) return 0u;
+    std::lock_guard<std::mutex> lk(g_model_livery_mutex);
+    const auto it = g_model_liveries.find(model_handle);
+    return it != g_model_liveries.end() ? it->second : 0u;
+}
 
 }  // namespace native

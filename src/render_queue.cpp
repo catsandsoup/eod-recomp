@@ -114,6 +114,7 @@ inline void set_f(int f, uint32_t bits) { g_ee.fpr[f].u = bits; }
 
 struct DrawRecord {
     uint32_t batch, clip, matrix, material;
+    uint64_t livery_id = 0;
 };
 
 struct OverflowRecord {
@@ -158,6 +159,8 @@ struct OverflowQueue {
 
 // The EE thread owns both sets. Set 0 may flush immediately while set 1 still holds layer 9.
 std::array<OverflowQueue, 2> g_overflow;
+// Host-side livery tag per guest pool slot (0..0xBFF); never touches guest RAM (EOD_DIFF parity).
+std::array<uint64_t, 0xC00> g_pool_livery{};
 
 bool adaptive_enabled() {
     // A watched outer call can run the generated queue, and diff snapshots restore only guest state.
@@ -270,7 +273,7 @@ void submit_model() {
 // ---------------------------------------------------------------------------------------------
 // 0x34B140 RenderQueueAppendBatches(model, matrix_packet, material, clip; f12 depth)
 void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t matrix,
-                  uint32_t clip, uint64_t material, uint32_t material_ra) {
+                  uint32_t clip, uint64_t material, uint32_t material_ra, uint64_t livery_id = 0) {
     const uint32_t n = lwu(kPoolCount);
     auto material_packet = [&] {
         if (material != 0xFFFFFFFFFFFFFFFFull) {
@@ -287,11 +290,12 @@ void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t
         sw(rec + 0x08, clip);
         sw(rec + 0x0C, matrix);
         sw(rec + 0x10, material_packet());
+        g_pool_livery[n] = livery_id;
         const uint32_t head = kBuckets + set_offset + bucket * 4;
         sw(rec + 0x04, lwu(head));
         sw(head, rec);
     } else if (OverflowQueue *queue = overflow_queue(set_offset); queue && bucket < kBucketsPerSet) {
-        queue->append(bucket, {batch, clip, matrix, material_packet()});
+        queue->append(bucket, {batch, clip, matrix, material_packet(), livery_id});
         sw(kPoolCount, n + 1);
     }
 }
@@ -332,6 +336,8 @@ void append_batches() {
     const int32_t open = lw(kSetOpen);
     const uint32_t set_offset = (uint32_t)open << 11;
     const bool flush_now = ((int64_t)open ^ 1) != 0;  // no frame open: draw at once
+    // Covers intact car bodies AND detached 'Panl' debris submitted through 0x34BDA8 -> 0x34B140.
+    const uint64_t livery_id = native::resolve_model_livery(static_cast<uint32_t>(model));
 
     for (int32_t i = 0; i < lw(header); i++) {
         const uint32_t batch = lwu(lwu(header + 4) + (uint32_t)i * 4);
@@ -340,12 +346,12 @@ void append_batches() {
             const uint32_t keys = lwu(lwu(kModelTable) + (uint32_t)((int32_t)model * 0x14) + 0x10);
             const int32_t key = lw(keys + (uint32_t)i * 4);
             note_distance(key, depth, batch, 0x34B284);
-            queue_record(batch, (uint32_t)key + 1, set_offset, matrix, clip, material, 0x34B2CC);
+            queue_record(batch, (uint32_t)key + 1, set_offset, matrix, clip, material, 0x34B2CC, livery_id);
             if (duplicate) {
                 set(4, (int32_t)batch);
                 call(f_0035DF40, 0x34B320);
                 if (reg64(2) != 0) {
-                    queue_record(batch, lwu(kSpecialKey) + 1, set_offset, matrix, clip, material, 0x34B380);
+                    queue_record(batch, lwu(kSpecialKey) + 1, set_offset, matrix, clip, material, 0x34B380, livery_id);
                     note_distance(lw(kSpecialKey), depth, batch, 0x34B3CC);
                 }
             }
@@ -375,10 +381,11 @@ void submit_model_key() {
     call(f_0035CD28, 0x34C104);
     const uint32_t matrix_packet = reg(2);
 
+    const uint64_t livery_id = native::resolve_model_livery(static_cast<uint32_t>(model));
     for (int32_t i = 0; i < lw(header); i++) {
         const uint32_t batch = lwu(lwu(header + 4) + (uint32_t)i * 4);
         queue_record(batch, key + 1, lwu(kSetOpen) << 11, matrix_packet, lwu(clip),
-                     0xFFFFFFFFFFFFFFFFull, 0);
+                     0xFFFFFFFFFFFFFFFFull, 0, livery_id);
         IRQ_CHECK();
     }
     const int32_t open = lw(kSetOpen);
@@ -469,6 +476,10 @@ void emit_record(DrawRecord record, int32_t key, int32_t layer) {
     {
         ProfScope native_side(P_EE_GAME);
         scene_tap::object(record.batch, record.clip, record.matrix, record.material, key, layer);
+        if (record.livery_id != 0) {
+            if (auto *obj = const_cast<scene_tap::Object *>(scene_tap::last_object()))
+                obj->livery_id = record.livery_id;
+        }
         native::ee_object(record.batch);
     }
     set(4, (int32_t)record.clip);
@@ -516,8 +527,14 @@ void flush() {
                 emit_record(record.draw, key, (int32_t)layer);
                 link = record.next;
             }
+            const uint32_t pool_base = lwu(kPool);
             for (uint32_t rec = lwu(head); rec != 0; rec = lwu(rec + 4)) {
-                emit_record({lwu(rec), lwu(rec + 0x08), lwu(rec + 0x0C), lwu(rec + 0x10)},
+                uint64_t livery_id = 0;
+                if (rec >= pool_base && (rec - pool_base) % kRecordSize == 0) {
+                    const uint32_t idx = (rec - pool_base) / kRecordSize;
+                    if (idx < g_pool_livery.size()) livery_id = g_pool_livery[idx];
+                }
+                emit_record({lwu(rec), lwu(rec + 0x08), lwu(rec + 0x0C), lwu(rec + 0x10), livery_id},
                             key, (int32_t)layer);
             }
             call(f_0034F888, 0x34B0D0);

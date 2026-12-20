@@ -486,6 +486,11 @@ void test_micro_rounds_and_round_packet() {
     auto &eng = mutator::engine();
     eng.set_config(cfg);
     eng.on_world_bound(9, 0x13579BDFu, true, 0);
+    require(eng.round_serial() == 0, "host defers round 0 until physics bodies exist");
+    require(banner_count == 0 && sfx_count == 0 && pa_count == 0, "no cues fired before deferred round 0");
+
+    ee_w32(0x00494D28, 2);
+    eng.tick(0);
 
     require(eng.round_serial() == 1 && mutator_hooks::hud.visible, "round 1 started and HUD visible");
     require(mutator_hooks::hud.round_title == "LOW-G CHICKEN SUMOS!", "round 1 HUD title");
@@ -531,6 +536,8 @@ void test_micro_rounds_and_round_packet() {
     eng.reset_match();
     eng.set_config(cfg);
     eng.on_world_bound(9, 0x13579BDFu, true, 0);
+    require(eng.round_serial() == 0, "host defers round 0 after reset");
+    eng.tick(0);
     eng.tick(600);
     eng.tick(1200);
     require(eng.round_serial() == 3 && mutator_hooks::hud.round_title == "DEADLY AMBITION!", "auto-advanced to round 3");
@@ -631,11 +638,14 @@ void test_halo_infection_tag() {
 
     // Slot 0 = Alpha Infected at (0,0,0), Slot 1 = Survivor at (3,0,0) (within 5m tag range), Slot 2 = Survivor at (80,0,0)
     wf(kCar0 + 0x88, 0.0f); wf(kCar1 + 0x88, 3.0f); wf(kCar2 + 0x88, 80.0f);
-    wf(kCar1 + 0x1BEC, 0.7f);
+    ee_w32(0x00494D28, 3);
 
     auto &eng = mutator::engine();
     eng.set_config(mutator::make_infection_preset());
     eng.on_world_bound(21, 0xCAFEu, true, 0);
+    require(eng.round_serial() == 0, "infection round 0 deferred until first ready tick");
+    eng.tick(0);
+    wf(kCar1 + 0x1BEC, 0.7f);
 
     require(mutator_hooks::slots[0].role == mutator::RoleId::Infected, "slot 0 starts as Alpha Infected");
     require(mutator_hooks::slots[1].role == mutator::RoleId::Survivor &&
@@ -894,6 +904,124 @@ void test_json_serialize_roundtrip() {
     }
 }
 
+void test_render_snapshot_and_banner_queue() {
+    mutator_hooks::reset();
+
+    // Empty / null banners are ignored
+    std::string out_text;
+    int out_ms = -1;
+    require(!mutator_hooks::consume_banner(out_text, out_ms), "empty banner queue returns false");
+    mutator_hooks::queue_banner(nullptr, 1500);
+    mutator_hooks::queue_banner("", 1500);
+    require(!mutator_hooks::consume_banner(out_text, out_ms), "null/empty banner strings ignored");
+
+    // Queue and consume banner (latest wins before consume)
+    mutator_hooks::queue_banner("FIRST", 1000);
+    mutator_hooks::queue_banner("SECOND ROUND!", 2750);
+    require(mutator_hooks::consume_banner(out_text, out_ms), "consume_banner returns queued banner");
+    require(out_text == "SECOND ROUND!" && out_ms == 2750, "consume_banner returns latest text and duration");
+    require(!mutator_hooks::consume_banner(out_text, out_ms), "consume_banner clears dirty flag");
+
+    // Populate snapshot state under hud_mutex and verify copy_render_snapshot deep-copies
+    mutator::ActiveTriggerState tr;
+    tr.id = 42;
+    tr.kind = mutator::TriggerKind::RingOut;
+    tr.center[0] = 12.0f; tr.center[1] = 3.0f; tr.center[2] = -7.0f;
+    tr.radius = 33.5f;
+    tr.active = true;
+    mutator::ChainPair cp{0, 1, 9.5f, 15000.0f, 1200.0f};
+    {
+        std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
+        mutator_hooks::hud.visible = true;
+        mutator_hooks::hud.round_title = "SNAPSHOT TEST";
+        mutator_hooks::hud.storm_radius_m = 33.5f;
+        mutator_hooks::hud.zone_warning = "OUTSIDE SAFE ZONE!";
+        mutator_hooks::active_triggers = {tr};
+        mutator_hooks::active_chains = {cp};
+        mutator_hooks::world_camera.position[0] = 4.0f;
+        mutator_hooks::world_camera.position[1] = 8.0f;
+        mutator_hooks::world_camera.position[2] = 12.0f;
+        mutator_hooks::world_camera.valid = true;
+    }
+
+    auto snap = mutator_hooks::copy_render_snapshot();
+    mutator_hooks::reset();
+
+    require(snap.hud.visible && snap.hud.round_title == "SNAPSHOT TEST", "snapshot retained HUD strings");
+    require(near(snap.hud.storm_radius_m, 33.5f) && snap.hud.zone_warning == "OUTSIDE SAFE ZONE!", "snapshot retained storm/warning");
+    require(snap.triggers.size() == 1 && snap.triggers[0].id == 42 && near(snap.triggers[0].radius, 33.5f), "snapshot deep-copied triggers");
+    require(snap.chains.size() == 1 && snap.chains[0].slot_b == 1 && near(snap.chains[0].rest_len_m, 9.5f), "snapshot deep-copied chains");
+    require(snap.world_camera.valid && near(snap.world_camera.position[2], 12.0f), "snapshot copied world_camera");
+
+    auto cleared = mutator_hooks::copy_render_snapshot();
+    require(!cleared.hud.visible && cleared.hud.round_title.empty() && cleared.hud.zone_warning.empty(), "reset cleared hud");
+    require(cleared.triggers.empty() && cleared.chains.empty() && !cleared.world_camera.valid, "reset cleared triggers/chains/camera");
+}
+
+void test_reset_match_hygiene() {
+    std::memset(g_ram, 0, EE_RAM_SIZE);
+    constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000;
+    ee_w32(0x0048522C, 2);
+    ee_w32(battle_layout::kParticipantTable, kCar0);
+    ee_w32(battle_layout::kParticipantTable + 4, kCar1);
+    ee_w32(0x00494D28, 2);
+
+    mutator::GametypeConfig cfg;
+    cfg.id = "hygiene_test";
+    cfg.name = "Hygiene Test";
+    mutator::MicroRoundDef r0;
+    r0.title = "DEFERRED ROUND";
+    r0.duration_sec = 10.0f;
+    r0.rule_flags = mutator::RF_CHAIN_TETHER;
+    mutator::TriggerDef td;
+    td.id = 9;
+    td.kind = mutator::TriggerKind::RingOut;
+    td.anchor = mutator::AnchorKind::WorldXYZ;
+    td.extents[0] = 40.0f; td.extents[1] = 10.0f; td.extents[2] = 40.0f;
+    r0.triggers.push_back(td);
+    cfg.micro_rounds.push_back(r0);
+
+    auto &eng = mutator::engine();
+    eng.set_config(cfg);
+    // 1. reset_match() clears pending_initial_round_ before tick(0) fires
+    eng.on_world_bound(50, 0xABCDu, true, 0);
+    require(eng.round_serial() == 0, "round 0 initially deferred");
+    mutator_hooks::queue_banner("STALE BANNER", 2000);
+    eng.reset_match();
+    eng.tick(0);
+    require(eng.round_serial() == 0 && !mutator_hooks::active, "reset_match cleared pending_initial_round_");
+    std::string bt; int bm = 0;
+    require(!mutator_hooks::consume_banner(bt, bm), "reset_match cleared pending banner");
+
+    // 2. Active match with triggers, chains, and HUD state cleared cleanly by reset_match()
+    eng.set_config(cfg);
+    eng.on_world_bound(51, 0xABCDu, true, 0);
+    eng.tick(0);
+    require(eng.round_serial() == 1 && eng.triggers().has_triggers() && eng.chains().has_chains(),
+            "match 2 started with triggers and chains");
+    mutator_hooks::queue_banner("LIVE BANNER", 1500);
+    eng.reset_match();
+
+    auto snap = mutator_hooks::copy_render_snapshot();
+    require(eng.round_serial() == 0 && !eng.triggers().has_triggers() && !eng.chains().has_chains(),
+            "reset_match cleared engine serial, triggers, chains");
+    require(!snap.hud.visible && snap.hud.round_title.empty() && snap.hud.zone_warning.empty() &&
+            near(snap.hud.storm_radius_m, 0.0f) && snap.hud.tips_in_slot == 0xFF && snap.hud.tips_alive_count == 0,
+            "reset_match cleared HUD snapshot");
+    require(snap.triggers.empty() && snap.chains.empty() && !snap.world_camera.valid,
+            "reset_match cleared hook triggers, chains, camera");
+    require(!mutator_hooks::consume_banner(bt, bm), "reset_match cleared live banner queue");
+    require(!mutator_hooks::on_world_tick && !mutator_hooks::active, "reset_match cleared hooks");
+
+    // 3. Re-binding match 3 starts cleanly from round_serial 0 -> 1
+    eng.on_world_bound(52, 0x1234u, true, 0);
+    require(eng.round_serial() == 0, "match 3 defers round 0 cleanly");
+    eng.tick(0);
+    require(eng.round_serial() == 1 && mutator_hooks::hud.visible, "match 3 starts round 1 cleanly");
+
+    eng.clear_config();
+}
+
 } // namespace
 
 int main() {
@@ -914,6 +1042,8 @@ int main() {
     test_tips_hot_potato_tag();
     test_mode_weapon_suppression_policy();
     test_json_serialize_roundtrip();
+    test_render_snapshot_and_banner_queue();
+    test_reset_match_hygiene();
     std::puts("mutator_engine_test passed");
     return 0;
 }

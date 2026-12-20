@@ -2,6 +2,7 @@
 // memory and rasterisation.
 #pragma once
 #include <cstdint>
+#include <vector>
 
 enum { GIF_PATH1 = 1, GIF_PATH2 = 2, GIF_PATH3 = 3 };
 namespace native { struct SceneClear; struct DisplayCopy; struct BootstrapQuad; enum class ShadowPass : uint32_t; }
@@ -53,7 +54,11 @@ void gs_overlay_redraw();
 void gs_notify_display_change();
 // A menu frame drawn while the menu holds the game (tests: screenshots, --frames).
 void gs_menu_hold_frame(uint64_t n);
-// Writes a debug screenshot of the current display to a PPM file.
+// Writes a debug screenshot of the current display to a PPM/PNG file.
 bool gs_screenshot(const char *path);
+// Reads back the current display framebuffer as RGBA8 pixels (0xAABBGGRR).
+bool gs_read_display(std::vector<uint32_t> &img, int &w, int &h);
+// Writes an RGBA8 pixel buffer (0xAABBGGRR) to a self-contained RGB8 PNG file.
+bool gs_write_png(const char *path, const std::vector<uint32_t> &img, int w, int h);
 // replays a GS capture (EOD_GS_DUMP) standalone; returns the exit code
 int gs_replay(const char *path, int repeat);

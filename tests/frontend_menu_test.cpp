@@ -2,6 +2,7 @@
 // mods list, online stub commands, stick shaping and the menu-input mapper.
 #include "ui/frontend.h"
 #include "ui/menu_input.h"
+#include "ui/results_screen.h"
 #include "app/game_frontend.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
@@ -1492,6 +1493,128 @@ int main() {
         CHECK(!am.first_run() && acfg.first_run_done && afx.save && am.nav_index() == 0);
         am.open();
         CHECK(!am.first_run() && find(am, "first_run_done") < 0);
+    }
+
+    // Career softlocks & UI bridge regressions
+    {
+        Config ccfg;
+        ccfg.first_run_done = true;
+        ccfg.unified_frontend = true;
+        Menu cm(ccfg);
+        auto cnet = std::make_shared<FakeNet>();
+        cm.set_network(cnet);
+        cm.open();
+
+        // 1. HomeHub blocks Back/Close when ee_state==MainMenu (1) and unified_frontend==true
+        cnet->snap.ee_state = 1;
+        CHECK(cm.home_hub_open());
+        Input bk = none(); bk.back = true;
+        Input cl = none(); cl.close = true;
+        CHECK(!cm.update(bk).close && cm.home_hub_open());
+        CHECK(!cm.update(cl).close && cm.home_hub_open());
+        ccfg.unified_frontend = false;
+        CHECK(cm.update(bk).close);
+        ccfg.unified_frontend = true;
+
+        // 2. Quick Rail in.close clears quick_rail_ and save_prompt_
+        Input acc = none(); acc.accept = true;
+        cnet->snap.ee_state = 6; // CareerRoam
+        cm.set_quick_rail(true);
+        cm.select(find(cm, "qr_jump_hub"));
+        cm.update(acc);
+        CHECK(cm.quick_rail_open() && cm.save_prompt_open());
+        Effects qcfx = cm.update(cl);
+        CHECK(qcfx.close && !cm.quick_rail_open() && !cm.save_prompt_open());
+
+        // 3. save_jump_cancel preserves session_kind_; save_jump_save/discard Hub jump opens HomeHub
+        cm.set_session_kind(game_frontend::SessionKind::Career);
+        cm.set_quick_rail(true);
+        cm.select(find(cm, "qr_jump_online"));
+        cm.update(acc);
+        CHECK(cm.save_prompt_open());
+        cm.select(find(cm, "save_jump_cancel"));
+        cm.update(acc);
+        CHECK(!cm.save_prompt_open() && cm.session_kind() == game_frontend::SessionKind::Career);
+        cm.select(find(cm, "qr_jump_hub"));
+        cm.update(acc);
+        CHECK(cm.save_prompt_open());
+        cm.select(find(cm, "save_jump_discard"));
+        cm.update(acc);
+        CHECK(!cm.save_prompt_open() && !cm.quick_rail_open() && cm.tab() == Tab::Play && cm.sub_screen() == Menu::SubScreen::HomeHub);
+        CHECK(cnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
+              cnet->got.back().transition.target == 1 && cnet->got.back().transition.online_arg.empty());
+
+        // 4. CareerEve (ee_state==7) hides WARP:* and SAVE CAREER NOW, shows Force Reset
+        cnet->snap.ee_state = 7;
+        cm.set_quick_rail(true);
+        CHECK(find(cm, "qr_career_save") < 0);
+        CHECK(find(cm, "qr_warp_home") < 0 && find(cm, "qr_warp_dealer") < 0 && find(cm, "qr_warp_eve") < 0);
+        CHECK(find(cm, "qr_rematch") < 0 && find(cm, "qr_next_round") < 0);
+        CHECK(find(cm, "qr_force_reset") >= 0);
+
+        // 5. Force Reset submits Hub transition with online_arg="force_reset" and navigates to HomeHub
+        cm.select(find(cm, "qr_force_reset"));
+        cm.update(acc);
+        CHECK(!cm.quick_rail_open() && cm.tab() == Tab::Play && cm.sub_screen() == Menu::SubScreen::HomeHub);
+        CHECK(cnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
+              cnet->got.back().transition.target == 1 &&
+              cnet->got.back().transition.online_arg == "force_reset");
+
+        // 6. career_new opens confirmation prompt before dispatching new_career=true
+        cm.set_session_kind(game_frontend::SessionKind::Career);
+        const size_t before_nc = cnet->got.size();
+        cm.select(find(cm, "career_new"));
+        cm.update(acc);
+        CHECK(cnet->got.size() == before_nc);
+        CHECK(find(cm, "career_new_confirm") >= 0 && find(cm, "career_new_cancel") >= 0);
+        cm.select(find(cm, "career_new_cancel"));
+        cm.update(acc);
+        CHECK(cnet->got.size() == before_nc && find(cm, "career_new") >= 0);
+        cm.select(find(cm, "career_new"));
+        cm.update(acc);
+        cm.select(find(cm, "career_new_confirm"));
+        Effects ncfx = cm.update(acc);
+        CHECK(ncfx.close && cnet->got.size() == before_nc + 1 &&
+              cnet->got.back().transition.target == 2 && cnet->got.back().transition.new_career);
+
+        // 7. eve_pick_active() locks L1/R1 tab switching and set_tab away from Play
+        unified_results::eve_pick_open({"CHOOSE EVE", "", "BACK", "", {{0, "Eve 0", "", ""}}});
+        cm.rows();
+        CHECK(cm.tab() == Tab::Play);
+        Input nt = none(); nt.next_tab = true;
+        Input pt = none(); pt.prev_tab = true;
+        cm.update(nt);
+        CHECK(cm.tab() == Tab::Play);
+        cm.update(pt);
+        CHECK(cm.tab() == Tab::Play);
+        cm.set_tab(Tab::Mods);
+        CHECK(cm.tab() == Tab::Play);
+        cm.update(bk);
+        int picked = 0;
+        CHECK(unified_results::eve_pick_take(picked) && picked == -1);
+
+        // 8. seat0_paint wraps by real paint_count and refreshes vehicle_num / pic_car_ immediately
+        cnet->snap.car_catalog = {{"Cup Car", "MODDED", 4, 777, 3, false, true}};
+        cm.set_session_kind(game_frontend::SessionKind::Solo);
+        cm.select(find(cm, "open_car_browser"));
+        cm.update(acc);
+        cm.set_browser_category(6); // MODDED
+        const auto mcars = cm.browser_items();
+        int cup_idx = -1;
+        for (int i = 0; i < (int)mcars.size(); ++i)
+            if (mcars[i].id == "car:Cup Car") { cup_idx = i; break; }
+        CHECK(cup_idx >= 0);
+        cm.set_browser_selected(cup_idx);
+        cm.update(acc);
+        CHECK(cm.split_seats()[0].vehicle_num == 777 && cm.split_seats()[0].paint == 0);
+        cm.select(find(cm, "seat0_paint"));
+        Input rt = none(); rt.dx = 1;
+        cm.update(rt);
+        CHECK(cm.split_seats()[0].paint == 1 && cm.split_seats()[0].vehicle_num == 778 && cm.pic_car() == 778);
+        cm.update(rt);
+        CHECK(cm.split_seats()[0].paint == 2 && cm.split_seats()[0].vehicle_num == 779 && cm.pic_car() == 779);
+        cm.update(rt);
+        CHECK(cm.split_seats()[0].paint == 0 && cm.split_seats()[0].vehicle_num == 777 && cm.pic_car() == 777);
     }
 
     std::printf("%s\n", failures ? "FAILED" : "ok");

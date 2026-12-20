@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 
 namespace mutator {
 namespace {
@@ -96,6 +97,7 @@ void update_infection_counts(uint32_t slot_count) {
         if (st.role == RoleId::Survivor) ++survivors;
         else if (st.role == RoleId::Infected) ++infected;
     }
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::hud.survivors_alive = survivors;
     mutator_hooks::hud.infected_count = infected;
 }
@@ -151,6 +153,7 @@ void TriggerSystem::reset() {
     tips_rng_ = 0;
     tips_winner_announced_ = false;
     mutator_hooks::tips_immune.fill(false);
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_triggers.clear();
     mutator_hooks::hud.zone_warning.clear();
     mutator_hooks::hud.storm_radius_m = 0.0f;
@@ -195,6 +198,7 @@ void TriggerSystem::init_tips(uint32_t seed, uint32_t slot_count, float fuse_sec
         apply_tips_role(chosen, RoleId::Tagger, roles);
     }
 
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::hud.eliminated_mask = eliminated_mask_;
     mutator_hooks::hud.tips_in_slot = tips_in_slot_;
     mutator_hooks::hud.tips_fuse_sec = tips_fuse_remaining_;
@@ -230,6 +234,7 @@ void TriggerSystem::spawn_from_defs(const std::vector<TriggerDef> &defs) {
         defs_.push_back(d);
         states_.push_back(st);
     }
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
     mutator_hooks::active_triggers = states_;
 }
 
@@ -422,6 +427,8 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
     }
 
     // Tips (Tag) — Hot Potato Elimination
+    bool update_tips_hud = false;
+    uint8_t tips_alive = 0;
     if (active_rule_flags & RF_TIPS_TAG) {
         for (uint32_t i = 0; i < count; ++i) {
             if (tag_cooldown_[i] > 0.0f) tag_cooldown_[i] = std::max(0.0f, tag_cooldown_[i] - dt);
@@ -436,7 +443,8 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                 alive_list.push_back(static_cast<uint8_t>(i));
             }
         }
-        mutator_hooks::hud.tips_alive_count = static_cast<uint8_t>(alive_list.size());
+        tips_alive = static_cast<uint8_t>(alive_list.size());
+        update_tips_hud = true;
 
         if (alive_list.size() <= 1) {
             if (!tips_winner_announced_ && count > 1) {
@@ -473,7 +481,7 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
                 if (mutator_hooks::show_hud_banner) mutator_hooks::show_hud_banner("TIME'S UP! ELIMINATED!", 2500);
 
                 alive_list.erase(std::remove(alive_list.begin(), alive_list.end(), in), alive_list.end());
-                mutator_hooks::hud.tips_alive_count = static_cast<uint8_t>(alive_list.size());
+                tips_alive = static_cast<uint8_t>(alive_list.size());
                 if (alive_list.size() <= 1) {
                     tips_in_slot_ = 0xFF;
                     tips_fuse_remaining_ = 0.0f;
@@ -531,14 +539,20 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
             }
         }
 
-        mutator_hooks::hud.tips_in_slot = tips_in_slot_;
-        mutator_hooks::hud.tips_fuse_sec = tips_fuse_remaining_;
     }
 
-    mutator_hooks::active_triggers = states_;
-    mutator_hooks::hud.zone_warning = warning;
-    mutator_hooks::hud.storm_radius_m = storm_radius;
-    mutator_hooks::hud.eliminated_mask = eliminated_mask_;
+    {
+        std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
+        mutator_hooks::active_triggers = states_;
+        mutator_hooks::hud.zone_warning = warning;
+        mutator_hooks::hud.storm_radius_m = storm_radius;
+        mutator_hooks::hud.eliminated_mask = eliminated_mask_;
+        if (update_tips_hud) {
+            mutator_hooks::hud.tips_alive_count = tips_alive;
+            mutator_hooks::hud.tips_in_slot = tips_in_slot_;
+            mutator_hooks::hud.tips_fuse_sec = tips_fuse_remaining_;
+        }
+    }
     return res;
 }
 
@@ -547,12 +561,9 @@ void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, u
     eliminated_mask_ = pkt.eliminated_mask;
     tips_in_slot_ = pkt.tips_in_slot;
     tips_fuse_remaining_ = pkt.tips_fuse_remaining;
-    mutator_hooks::active_triggers = states_;
-    mutator_hooks::hud.eliminated_mask = eliminated_mask_;
-    mutator_hooks::hud.tips_in_slot = tips_in_slot_;
-    mutator_hooks::hud.tips_fuse_sec = tips_fuse_remaining_;
-    if (mutator_hooks::active_rule_flags & RF_TIPS_TAG) {
-        uint8_t alive = 0;
+    const bool update_tips_alive = (mutator_hooks::active_rule_flags & RF_TIPS_TAG) != 0;
+    uint8_t alive = 0;
+    if (update_tips_alive) {
         const uint32_t lim = std::min<uint32_t>(slot_count, kMaxSlots);
         for (uint32_t i = 0; i < lim; ++i) {
             if (!eliminated_mask_[i] &&
@@ -560,7 +571,6 @@ void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, u
                 ++alive;
             }
         }
-        mutator_hooks::hud.tips_alive_count = alive;
     }
 
     std::string warning;
@@ -584,8 +594,18 @@ void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, u
             if (warning.empty()) warning = "HOLDING THE FLAG!";
         }
     }
-    mutator_hooks::hud.zone_warning = warning;
-    mutator_hooks::hud.storm_radius_m = storm_radius;
+    {
+        std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
+        mutator_hooks::active_triggers = states_;
+        mutator_hooks::hud.eliminated_mask = eliminated_mask_;
+        mutator_hooks::hud.tips_in_slot = tips_in_slot_;
+        mutator_hooks::hud.tips_fuse_sec = tips_fuse_remaining_;
+        if (update_tips_alive) {
+            mutator_hooks::hud.tips_alive_count = alive;
+        }
+        mutator_hooks::hud.zone_warning = warning;
+        mutator_hooks::hud.storm_radius_m = storm_radius;
+    }
     update_infection_counts(slot_count);
 }
 

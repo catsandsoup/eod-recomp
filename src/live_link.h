@@ -1,6 +1,7 @@
 #pragma once
 #include "battle_driver.h"
 #include <cstdint>
+#include <string>
 
 extern "C" {
 void live_link_init();
@@ -25,8 +26,66 @@ struct GuestOps {
     void (*set_free_cam_pose)(const float pos[3], const float *yaw, const float *pitch) = nullptr;
 };
 
+struct PaintBridgeOps {
+    bool (*screenshot)(const char *path) = nullptr;
+    std::string (*paint_state_json)() = nullptr;
+    bool (*paint_open)(uint32_t vehicle_id, int garage_slot, const std::string &car_stem) = nullptr;
+    bool (*paint_close)(bool save) = nullptr;
+    bool (*paint_camera)(int preset, bool snap, bool has_yaw, float yaw, bool has_pitch, float pitch, bool has_dist, float dist) = nullptr;
+    bool (*paint_fill)(uint32_t rgba, const std::string &finish) = nullptr;
+    bool (*paint_stroke)(bool screen_space, float x0, float y0, float x1, float y1, float aspect,
+                         uint32_t rgba, float radius, float hardness, float opacity, bool symmetry) = nullptr;
+    uint32_t (*paint_decal)(const std::string &shape, float u, float v, float w, float h,
+                            float rot_deg, uint32_t rgba, bool symmetry) = nullptr;
+    bool (*paint_undo)() = nullptr;
+    bool (*paint_redo)() = nullptr;
+    bool (*paint_save)(std::string *out_design_id) = nullptr;
+    bool (*paint_export_png)(const std::string &path, bool wireframe) = nullptr;
+};
+
+struct InspectBridgeOps {
+    bool (*inspect_click)(int x, int y) = nullptr;
+};
+
+struct WorldStateSnapshot {
+    std::string screen;
+    std::string map_name;
+    bool career_active = false;
+    int32_t career_money = 0;
+    uint32_t career_garage_count = 0;
+    uint32_t career_current_vehicle_id = 0xFFFFFFFFu;
+    bool career_in_eve = false;
+    bool overlay_open = false;
+    std::string overlay_active_panel;
+    bool paint_open = false;
+    std::string paint_car_stem;
+    uint64_t paint_livery_id = 0;
+    std::string paint_camera_preset;
+    uint32_t paint_layer_count = 0;
+    uint32_t paint_resolution = 0;
+    uint32_t player_model_handle = 0;
+    bool inspector_active = false;
+    bool inspector_capture_requested = false;
+    int window_w = 0;
+    int window_h = 0;
+    float fps = 0.0f;
+};
+
+struct WorldBridgeOps {
+    bool (*get_world_state)(WorldStateSnapshot &out) = nullptr;
+    bool (*input_tap)(const std::string &button, int frames) = nullptr;
+    bool (*ui_click)(int x, int y, int button) = nullptr;  // 0=left, 1=right
+    void (*tick_inputs)() = nullptr;
+};
+
 void set_guest_ops(const GuestOps &ops);
 GuestOps guest_ops();
+void set_paint_bridge_ops(const PaintBridgeOps &ops);
+PaintBridgeOps paint_bridge_ops();
+void set_inspect_bridge_ops(const InspectBridgeOps &ops);
+InspectBridgeOps inspect_bridge_ops();
+void set_world_bridge_ops(const WorldBridgeOps &ops);
+WorldBridgeOps world_bridge_ops();
 
 // Direct test helpers (safe in standalone tests without EOD_LIVE_PORT or full runtime).
 bool start_on_port(uint16_t port);

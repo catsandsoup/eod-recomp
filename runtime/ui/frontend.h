@@ -111,6 +111,7 @@ struct Effects {
     bool toggle_plume_look = false;
     bool audio = false;          // volume / sound on-off changed
     bool verbose_logging = false; // verbose logging toggled live
+    bool toggle_visual_inspector = false; // toggle F9 Visual & Geometry Inspector live
     bool keys = false;           // keyboard bindings changed
     bool input_layout = false;   // controller/keyboard layout, keyboard port, deadzones
     std::vector<std::pair<int, int>> port_swaps;  // exchange these player ports, in order (INPUTS Swap, seat binding)
@@ -138,6 +139,7 @@ struct HostInfo {
     bool pause_supported = true;
     PlumeLook plume_look = PlumeLook::Unavailable;
     bool legacy_modern_available = false;
+    bool visual_inspector_active = false;
     std::vector<std::pair<int, int>> resolutions;  // enumerated OS display modes (WxH, sorted)
 };
 

@@ -15,6 +15,7 @@
 #include "funcs.h"
 #include "career_upgrades.h"
 #include "decomp_hud_audio_cam.h"
+#include "paint_studio.h"
 #include "platform/platform.h"
 
 extern "C" {
@@ -94,7 +95,9 @@ void showroom_on_play_track(const char* track_name, int blend_flag) {
 }
 
 void showroom_update_camera(float dt) {
+    if (paint_studio::Studio::instance().is_open()) return;
     if (!s_orbit_state.enabled) return;
+    if (g_ram && ee_r32(0x003D8198) != 0) return;
     if (dt <= 0.0f) dt = 1.0f / 60.0f;
 
     HostPadState pad;
@@ -165,9 +168,100 @@ void showroom_update_camera(float dt) {
     s_orbit_state.distance += (s_orbit_state.target_distance - s_orbit_state.distance) * std::min(1.0f, kSmoothing * dt);
 }
 
+static void write_camera_matrix_48(uint32_t camera_ctx_addr, const Vector3f& right, const Vector3f& up,
+                                   const Vector3f& fwd, const Vector3f& eye) {
+    // Exact layout read by f_0034D7D0 -> f_0035E0A0 -> 0x003E57A8 (src/decomp_graphics_env.cpp:789,
+    // src/hle_camera.cpp:218): 12 packed floats [right(3), up(3), fwd(3), eye(3)].
+    auto* mat = reinterpret_cast<float*>(ee_ptr(camera_ctx_addr));
+    mat[0] = right.x; mat[1] = right.y; mat[2] = right.z;
+    mat[3] = up.x;    mat[4] = up.y;    mat[5] = up.z;
+    mat[6] = fwd.x;   mat[7] = fwd.y;   mat[8] = fwd.z;
+    mat[9] = eye.x;   mat[10] = eye.y;  mat[11] = eye.z;
+}
+
 bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_addr) {
     (void)director_addr;
+    if (paint_studio::Studio::instance().is_open()) {
+        if (!sane(camera_ctx_addr, sizeof(RenderCameraContext))) return false;
+        auto* ctx = reinterpret_cast<RenderCameraContext*>(ee_ptr(camera_ctx_addr));
+        const paint_studio::CameraBasis basis = paint_studio::Studio::instance().get_camera_basis();
+
+        Vector3f car_origin{0.0f, 0.0f, 0.0f};
+        const uint32_t mgr_ptr = ee_r32(0x00495D80);
+        if (sane(mgr_ptr, sizeof(CarMgrTable))) {
+            const auto* mgr = reinterpret_cast<const CarMgrTable*>(ee_ptr(mgr_ptr));
+            const uint32_t vid = paint_studio::Studio::instance().vehicle_id();
+            const YardActorEntry* chosen = nullptr;
+            for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+                if (mgr->actors[i].active && static_cast<uint32_t>(mgr->actors[i].vehicle_id) == vid) {
+                    chosen = &mgr->actors[i];
+                    break;
+                }
+            }
+            if (!chosen && mgr->actors[0].active) {
+                chosen = &mgr->actors[0];
+            }
+            if (!chosen) {
+                for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+                    if (mgr->actors[i].active && mgr->actors[i].visual_car_ptr != 0) {
+                        chosen = &mgr->actors[i];
+                        break;
+                    }
+                }
+            }
+            if (!chosen) {
+                for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
+                    if (mgr->actors[i].active) {
+                        chosen = &mgr->actors[i];
+                        break;
+                    }
+                }
+            }
+            if (chosen) {
+                car_origin = chosen->position;
+                if (car_origin.length_sq() < 1e-6f) {
+                    car_origin = {chosen->world_transform.m[3][0],
+                                  chosen->world_transform.m[3][1],
+                                  chosen->world_transform.m[3][2]};
+                }
+            }
+        }
+
+        const Vector3f eye = car_origin + Vector3f(basis.eye[0], basis.eye[1], basis.eye[2]);
+        const Vector3f target = car_origin + Vector3f(basis.target[0], basis.target[1], basis.target[2]);
+        Vector3f fwd = (target - eye).normalized();
+        if (fwd.length_sq() < 1e-6f) {
+            fwd = Vector3f(basis.forward[0], basis.forward[1], basis.forward[2]).normalized();
+        }
+        // Match game right-handed basis (src/hle_camera.cpp:215-218): right = world_up x fwd, up = fwd x right.
+        Vector3f world_up{0.0f, 1.0f, 0.0f};
+        if (std::fabs(dot(fwd, world_up)) > 0.995f) {
+            world_up = {0.0f, 0.0f, 1.0f};
+        }
+        const Vector3f right = cross(world_up, fwd).normalized();
+        const Vector3f up = cross(fwd, right).normalized();
+
+        write_camera_matrix_48(camera_ctx_addr, right, up, fwd, eye);
+
+        if (basis.fov_deg > 10.0f && basis.fov_deg < 120.0f) {
+            ctx->fov = basis.fov_deg * (static_cast<float>(M_PI) / 180.0f);
+        }
+
+        const uint32_t cam_global_addr = 0x003E57A8u;
+        if (sane(cam_global_addr, 48u)) {
+            write_camera_matrix_48(cam_global_addr, right, up, fwd, eye);
+        }
+        const uint32_t cam_world_pos_addr = 0x004CD31Cu;
+        if (sane(cam_world_pos_addr, sizeof(Vector3f))) {
+            std::memcpy(ee_ptr(cam_world_pos_addr), &eye, sizeof(Vector3f));
+        }
+        return true;
+    }
     if (!s_orbit_state.enabled) return false;
+    if (g_ram && ee_r32(0x003D8198) != 0) {
+        s_orbit_state.active = false;
+        return false;
+    }
     if (!sane(camera_ctx_addr, sizeof(RenderCameraContext))) return false;
     auto* ctx = reinterpret_cast<RenderCameraContext*>(ee_ptr(camera_ctx_addr));
 

@@ -22,6 +22,7 @@ struct Object {
     float colour_a[4];         // TOPS+4: rgb * 128/255 (0x34E8A8 setter), w 0
     float colour_b[4];         // TOPS+5: rgb * 128/255 (0x34F5A0 setter), w = shadow size
     float light[4];            // TOPS+6: light direction xyz, w = -*(0x3DD648)
+    uint64_t livery_id = 0;    // live Plume livery texture id (0 = retail texture)
 };
 
 // The camera of one view (one split-screen viewport) at the time its queue was flushed.

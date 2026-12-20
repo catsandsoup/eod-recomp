@@ -449,4 +449,14 @@
 0012F690 wrap     # PoolInit: forgets grown blocks of a reused pool address
 002134A0 replace  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
 00117CF0 wrap     # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots
-00338850 wrap     # memory card load: extended garage slots from the same folder (src/hle_career.cpp)
+# Native PC/macOS JSON save system (src/native_save.cpp, src/hle_career.cpp): PS2 Memory Card / icon.sys retired.
+00338588 replace  # MemCardSystemCheckSpace: clears no-space flag [0x4B26F4]=0, returns immediately (src/hle_career.cpp)
+003386B8 replace  # MemCardAutoLoad: loads <user_data_root>/saves/profile.json with legacy migration (src/hle_career.cpp)
+00338850 replace  # MemCardLoad: loads <user_data_root>/saves/profile.json into EE sections (src/hle_career.cpp)
+00338F88 replace  # MemCardSave: saves EE sections to <user_data_root>/saves/profile.json (src/hle_career.cpp)
+00339A30 replace  # MemCardCheckState: 3 if valid profile.json or migratable legacy save, 2 otherwise (src/hle_career.cpp)
+00339F58 replace  # MemCardModal funnel: suppresses all 11 legacy PS2 Memory Card modals (src/hle_career.cpp)
+0033A110 replace  # icon.sys existence/size check: returns 1 unconditionally (src/hle_career.cpp)
+002E1D18 replace  # CareerGarageGetSlotVehicleId: returns valid vehicle_id for extended garage slots 4..15 (src/career_upgrades.cpp)
+002D5760 wrap     # PaintShopRun: completely replaced by native C++20 Paint Studio modal loop (src/hle_paintkit.cpp)
+0034E8D0 wrap     # Paint Studio pillarbox skip: clears a0 when Paint Studio is active (src/hle_paintkit.cpp)
