@@ -1276,6 +1276,8 @@ bool Studio::open(uint32_t vehicle_id, int garage_slot, const std::string &car_s
     next_layer_id_ = 1;
     reset_history();
     last_hit_ = {};
+    dirty_ = false;
+    preview_override_active_ = false;
 
     populate_stock_paints();
     load_car_mesh_from_archive(car_stem_);
@@ -1322,6 +1324,10 @@ bool Studio::open(uint32_t vehicle_id, int garage_slot, const std::string &car_s
 
 void Studio::close(bool save_changes) {
     if (!open_) return;
+    if (preview_override_active_) {
+        preview_override_active_ = false;
+        composite_and_upload();
+    }
     if (save_changes) {
         save_current();
     } else if (livery_id_ != 0) {
@@ -1593,38 +1599,38 @@ void Studio::set_camera_preset(CameraPreset preset, bool snap) {
     switch (preset) {
         case CameraPreset::Hero34:
             cam_target_yaw_ = 0.62f;
-            cam_target_pitch_ = 0.26f;
-            cam_target_dist_ = 2.6f * R;
+            cam_target_pitch_ = 0.18f;
+            cam_target_dist_ = 1.95f * R;
             break;
         case CameraPreset::Left:
             cam_target_yaw_ = -kPi * 0.5f;
-            cam_target_pitch_ = 0.12f;
-            cam_target_dist_ = 2.5f * R;
+            cam_target_pitch_ = 0.10f;
+            cam_target_dist_ = 1.85f * R;
             break;
         case CameraPreset::Right:
             cam_target_yaw_ = kPi * 0.5f;
-            cam_target_pitch_ = 0.12f;
-            cam_target_dist_ = 2.5f * R;
+            cam_target_pitch_ = 0.10f;
+            cam_target_dist_ = 1.85f * R;
             break;
         case CameraPreset::FrontBumper:
             cam_target_yaw_ = 0.0f;
             cam_target_pitch_ = 0.10f;
-            cam_target_dist_ = 2.2f * R;
+            cam_target_dist_ = 1.75f * R;
             break;
         case CameraPreset::RearBumper:
             cam_target_yaw_ = kPi;
-            cam_target_pitch_ = 0.12f;
-            cam_target_dist_ = 2.2f * R;
+            cam_target_pitch_ = 0.10f;
+            cam_target_dist_ = 1.75f * R;
             break;
         case CameraPreset::TopRoof:
             cam_target_yaw_ = 0.0f;
-            cam_target_pitch_ = 1.38f;
-            cam_target_dist_ = 2.7f * R;
+            cam_target_pitch_ = 0.70f;
+            cam_target_dist_ = 2.05f * R;
             break;
         case CameraPreset::Hood:
             cam_target_yaw_ = 0.0f;
-            cam_target_pitch_ = 0.68f;
-            cam_target_dist_ = 1.9f * R;
+            cam_target_pitch_ = 0.42f;
+            cam_target_dist_ = 1.65f * R;
             break;
         default:
             break;
@@ -1848,9 +1854,11 @@ void Studio::push_undo_snapshot() {
 }
 
 void Studio::apply_snapshot(const UndoSnapshot &snap) {
+    preview_override_active_ = false;
     layers_ = snap.layers;
     layer_rasters_ = snap.rasters;
     next_layer_id_ = snap.next_layer_id;
+    dirty_ = true;
     composite_and_upload();
 }
 
@@ -1909,9 +1917,11 @@ bool Studio::redo() {
 // ============================================================================
 
 void Studio::fill_whole_car(uint32_t rgba, FinishKind finish) {
+    preview_override_active_ = false;
     push_undo_snapshot();
     active_finish_ = finish;
     color_rgba_ = rgba;
+    dirty_ = true;
 
     // Update bottom fill layer if present, else insert one at the bottom.
     if (!layers_.empty() && layers_.front().kind == "fill") {
@@ -1931,6 +1941,158 @@ void Studio::fill_whole_car(uint32_t rgba, FinishKind finish) {
         layers_.insert(layers_.begin(), std::move(fill));
     }
     composite_and_upload();
+}
+
+void Studio::set_preview_override(bool active, uint32_t rgba, FinishKind finish) {
+    if (!active) {
+        if (!preview_override_active_) return;
+        preview_override_active_ = false;
+        composite_and_upload();
+        return;
+    }
+    if (preview_override_active_ &&
+        preview_override_rgba_ == rgba &&
+        preview_override_finish_ == finish) {
+        return;
+    }
+    preview_override_active_ = true;
+    preview_override_rgba_ = rgba;
+    preview_override_finish_ = finish;
+    composite_and_upload();
+}
+
+std::vector<std::string> Studio::stock_liveries() const {
+    std::vector<std::string> out;
+    out.reserve(stock_paints_.size());
+    for (const auto &info : stock_paints_) {
+        out.push_back(info.tex_name.empty() ? info.label : info.tex_name);
+    }
+    return out;
+}
+
+bool Studio::apply_stock_livery(const std::string &paint_name) {
+    if (paint_name.empty()) return false;
+    const std::string want = to_lower_ascii(paint_name);
+    for (const auto &info : stock_paints_) {
+        if (to_lower_ascii(info.tex_name) == want ||
+            to_lower_ascii(info.label) == want ||
+            std::to_string(info.vehicle_id) == paint_name) {
+            return apply_stock_livery(info.vehicle_id);
+        }
+    }
+    char *endp = nullptr;
+    const unsigned long parsed = std::strtoul(paint_name.c_str(), &endp, 10);
+    if (endp && endp != paint_name.c_str()) {
+        return apply_stock_livery(static_cast<uint32_t>(parsed));
+    }
+    return false;
+}
+
+bool Studio::apply_racing_preset(const std::string &preset_id) {
+    const std::string id = to_lower_ascii(preset_id);
+    if (id != "racing_stripes" && id != "two_tone" && id != "side_stripes" &&
+        id != "m3_gtr" && id != "reset_stock") {
+        return false;
+    }
+
+    preview_override_active_ = false;
+    push_undo_snapshot();
+    dirty_ = true;
+
+    auto ensure_base = [&](uint32_t rgba, FinishKind finish, const char *name) {
+        if (!layers_.empty() && layers_.front().kind == "fill") {
+            layers_.front().name = name;
+            layers_.front().color_rgba = rgba;
+            layers_.front().finish = finish;
+            layers_.front().visible = true;
+            layers_.front().opacity = 1.0f;
+        } else {
+            Layer base;
+            base.id = next_layer_id_++;
+            base.name = name;
+            base.kind = "fill";
+            base.visible = true;
+            base.color_rgba = rgba;
+            base.finish = finish;
+            base.opacity = 1.0f;
+            layers_.insert(layers_.begin(), std::move(base));
+        }
+    };
+
+    auto push_decal = [&](const char *name, const char *shape,
+                          float u, float v, float w, float h,
+                          float rot_deg, uint32_t rgba, bool flip_x = false) {
+        Layer l;
+        l.id = next_layer_id_++;
+        l.name = name;
+        l.kind = "decal";
+        l.visible = true;
+        l.color_rgba = rgba;
+        l.opacity = 1.0f;
+        l.uv_x = u;
+        l.uv_y = v;
+        l.uv_w = w;
+        l.uv_h = h;
+        l.rot_deg = rot_deg;
+        l.flip_x = flip_x;
+        l.asset_key = shape;
+        layers_.push_back(std::move(l));
+    };
+
+    if (id == "reset_stock") {
+        layers_.clear();
+        layer_rasters_.clear();
+        color_rgba_ = 0x2B2D42FFu;
+        active_finish_ = FinishKind::Solid;
+        ensure_base(color_rgba_, active_finish_, "Base Coat");
+    } else if (id == "racing_stripes") {
+        const uint32_t stripe_col = make_rgba(248, 249, 250, 255);
+        push_decal("Racing Stripe L", "stripe", 0.455f, 0.50f, 0.055f, 1.00f, 0.0f, stripe_col);
+        push_decal("Racing Stripe R", "stripe", 0.545f, 0.50f, 0.055f, 1.00f, 0.0f, stripe_col);
+        push_decal("Stripe Pinstripe L", "stripe", 0.415f, 0.50f, 0.010f, 1.00f, 0.0f, stripe_col);
+        push_decal("Stripe Pinstripe R", "stripe", 0.585f, 0.50f, 0.010f, 1.00f, 0.0f, stripe_col);
+    } else if (id == "two_tone") {
+        const uint32_t lower_col = make_rgba(22, 26, 32, 255);
+        const uint32_t divider_col = make_rgba(240, 244, 248, 255);
+        push_decal("Two-Tone Lower", "rect", 0.50f, 0.78f, 1.00f, 0.44f, 0.0f, lower_col);
+        push_decal("Two-Tone Pinstripe", "stripe", 0.50f, 0.555f, 1.00f, 0.018f, 0.0f, divider_col);
+    } else if (id == "side_stripes") {
+        const uint32_t main_col = make_rgba(245, 194, 46, 255);
+        const uint32_t accent_col = make_rgba(24, 24, 28, 255);
+        push_decal("Side Rocker L", "stripe", 0.25f, 0.74f, 0.46f, 0.065f, 0.0f, accent_col);
+        push_decal("Side Rocker R", "stripe", 0.75f, 0.74f, 0.46f, 0.065f, 0.0f, accent_col);
+        push_decal("Side Slash L", "slant_stripe", 0.24f, 0.54f, 0.16f, 0.42f, 18.0f, main_col);
+        push_decal("Side Slash R", "slant_stripe", 0.76f, 0.54f, 0.16f, 0.42f, -18.0f, main_col, true);
+    } else if (id == "m3_gtr") {
+        // Iconic silver metallic base + royal blue twin hood/roof stripes + side sweeps + A-pillar accents.
+        layers_.clear();
+        layer_rasters_.clear();
+        const uint32_t silver = make_rgba(200, 205, 212, 255);
+        const uint32_t royal_blue = make_rgba(29, 78, 216, 255);
+        const uint32_t navy_trim = make_rgba(15, 41, 112, 255);
+        color_rgba_ = silver;
+        active_finish_ = FinishKind::Metallic;
+        ensure_base(silver, FinishKind::Metallic, "GTR Silver Metallic");
+
+        // Twin hood/roof racing stripes + outer navy pinstripes
+        push_decal("GTR Center Stripe L", "stripe", 0.462f, 0.50f, 0.048f, 1.00f, 0.0f, royal_blue);
+        push_decal("GTR Center Stripe R", "stripe", 0.538f, 0.50f, 0.048f, 1.00f, 0.0f, royal_blue);
+        push_decal("GTR Hood Trim L", "stripe", 0.428f, 0.50f, 0.012f, 1.00f, 0.0f, navy_trim);
+        push_decal("GTR Hood Trim R", "stripe", 0.572f, 0.50f, 0.012f, 1.00f, 0.0f, navy_trim);
+
+        // Side sweeps
+        push_decal("GTR Side Sweep L", "slant_stripe", 0.23f, 0.56f, 0.22f, 0.52f, 22.0f, royal_blue);
+        push_decal("GTR Side Sweep R", "slant_stripe", 0.77f, 0.56f, 0.22f, 0.52f, -22.0f, royal_blue, true);
+        push_decal("GTR Side Trim L", "slant_stripe", 0.19f, 0.62f, 0.07f, 0.46f, 22.0f, navy_trim);
+        push_decal("GTR Side Trim R", "slant_stripe", 0.81f, 0.62f, 0.07f, 0.46f, -22.0f, navy_trim, true);
+
+        // A-pillar accents
+        push_decal("GTR A-Pillar L", "slant_stripe", 0.36f, 0.34f, 0.045f, 0.28f, -28.0f, navy_trim);
+        push_decal("GTR A-Pillar R", "slant_stripe", 0.64f, 0.34f, 0.045f, 0.28f, 28.0f, navy_trim, true);
+    }
+
+    composite_and_upload();
+    return true;
 }
 
 bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
@@ -1958,6 +2120,7 @@ bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
     }
     if (decoded.width == 0 || decoded.height == 0 || decoded.rgba.empty()) return false;
 
+    preview_override_active_ = false;
     push_undo_snapshot();
 
     auto img = std::make_shared<RasterImage>();
@@ -1975,6 +2138,7 @@ bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
 
     layer_rasters_[layer.id] = std::move(img);
     layers_.push_back(std::move(layer));
+    dirty_ = true;
     composite_and_upload();
     return true;
 }
@@ -2100,7 +2264,9 @@ void Studio::paint_uv_stroke_internal(RasterImage &img, float u0, float v0, floa
 void Studio::paint_uv_stroke(float u0, float v0, float u1, float v1,
                              uint32_t rgba, float radius_px, float hardness,
                              float opacity, bool symmetry) {
+    preview_override_active_ = false;
     push_undo_snapshot();
+    dirty_ = true;
     uint32_t layer_id = 0;
     auto img = ensure_mutable_paint_layer(layer_id);
 
@@ -2152,7 +2318,9 @@ bool Studio::paint_screen_stroke(float nx0, float ny0, float nx1, float ny1, flo
 
     if (!any_hit) return false;
 
+    preview_override_active_ = false;
     push_undo_snapshot();
+    dirty_ = true;
     uint32_t layer_id = 0;
     auto img = ensure_mutable_paint_layer(layer_id);
 
@@ -2205,7 +2373,9 @@ bool Studio::paint_screen_stroke(float nx0, float ny0, float nx1, float ny1, flo
 uint32_t Studio::add_stripe_or_decal(const std::string &shape_or_asset,
                                      float u, float v, float w, float h,
                                      float rot_deg, uint32_t rgba, bool symmetry) {
+    preview_override_active_ = false;
     push_undo_snapshot();
+    dirty_ = true;
 
     Layer layer;
     layer.id = next_layer_id_++;
@@ -2261,8 +2431,10 @@ bool Studio::eyedropper_at_screen(float nx, float ny, float aspect, uint32_t &ou
 bool Studio::toggle_layer(uint32_t layer_id) {
     for (auto &l : layers_) {
         if (l.id == layer_id) {
+            preview_override_active_ = false;
             push_undo_snapshot();
             l.visible = !l.visible;
+            dirty_ = true;
             composite_and_upload();
             return true;
         }
@@ -2273,9 +2445,11 @@ bool Studio::toggle_layer(uint32_t layer_id) {
 bool Studio::delete_layer(uint32_t layer_id) {
     for (size_t i = 0; i < layers_.size(); ++i) {
         if (layers_[i].id == layer_id) {
+            preview_override_active_ = false;
             push_undo_snapshot();
             layers_.erase(layers_.begin() + static_cast<std::ptrdiff_t>(i));
             layer_rasters_.erase(layer_id);
+            dirty_ = true;
             composite_and_upload();
             return true;
         }
@@ -2289,10 +2463,12 @@ bool Studio::move_layer(uint32_t layer_id, int delta) {
         if (layers_[i].id == layer_id) {
             const int target = std::clamp(static_cast<int>(i) + delta, 0, static_cast<int>(layers_.size()) - 1);
             if (target == static_cast<int>(i)) return false;
+            preview_override_active_ = false;
             push_undo_snapshot();
             Layer moved = std::move(layers_[i]);
             layers_.erase(layers_.begin() + static_cast<std::ptrdiff_t>(i));
             layers_.insert(layers_.begin() + target, std::move(moved));
+            dirty_ = true;
             composite_and_upload();
             return true;
         }
@@ -2303,6 +2479,7 @@ bool Studio::move_layer(uint32_t layer_id, int delta) {
 uint32_t Studio::duplicate_layer(uint32_t layer_id) {
     for (size_t i = 0; i < layers_.size(); ++i) {
         if (layers_[i].id == layer_id) {
+            preview_override_active_ = false;
             push_undo_snapshot();
             Layer copy = layers_[i];
             copy.id = next_layer_id_++;
@@ -2312,6 +2489,7 @@ uint32_t Studio::duplicate_layer(uint32_t layer_id) {
                 layer_rasters_[new_id] = it->second;  // copy-on-write shared_ptr
             }
             layers_.insert(layers_.begin() + static_cast<std::ptrdiff_t>(i + 1), std::move(copy));
+            dirty_ = true;
             composite_and_upload();
             return new_id;
         }
@@ -2322,8 +2500,10 @@ uint32_t Studio::duplicate_layer(uint32_t layer_id) {
 bool Studio::set_layer_opacity(uint32_t layer_id, float opacity) {
     for (auto &l : layers_) {
         if (l.id == layer_id) {
+            preview_override_active_ = false;
             push_undo_snapshot();
             l.opacity = clampf(opacity, 0.0f, 1.0f);
+            dirty_ = true;
             composite_and_upload();
             return true;
         }
@@ -2382,16 +2562,18 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
     const float inv_w = 1.0f / static_cast<float>(std::max(1u, width_ - 1));
     const float inv_h = 1.0f / static_cast<float>(std::max(1u, height_ - 1));
 
-    for (const auto &layer : layers_) {
-        if (!layer.visible || layer.opacity <= 0.0f) continue;
-        const float layer_op = clampf(layer.opacity, 0.0f, 1.0f);
-
-        if (layer.kind == "fill") {
-            const bool opaque_solid = (layer.finish == FinishKind::Solid &&
-                                       layer_op >= 0.999f && rgba_a(layer.color_rgba) == 255);
-            const uint8_t sr = rgba_r(layer.color_rgba);
-            const uint8_t sg = rgba_g(layer.color_rgba);
-            const uint8_t sb = rgba_b(layer.color_rgba);
+    bool preview_applied = false;
+    bool has_fill_layer = false;
+    if (preview_override_active_) {
+        for (const auto &l : layers_) {
+            if (l.kind == "fill") { has_fill_layer = true; break; }
+        }
+        if (!has_fill_layer) {
+            const bool opaque_solid = (preview_override_finish_ == FinishKind::Solid &&
+                                       rgba_a(preview_override_rgba_) == 255);
+            const uint8_t sr = rgba_r(preview_override_rgba_);
+            const uint8_t sg = rgba_g(preview_override_rgba_);
+            const uint8_t sb = rgba_b(preview_override_rgba_);
             for (int y = y0; y < y1; ++y) {
                 uint8_t *row = canvas_.data() + static_cast<size_t>(y) * static_cast<size_t>(width_) * 4u;
                 const float v = static_cast<float>(y) * inv_h;
@@ -2401,7 +2583,41 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
                         dst[0] = sr; dst[1] = sg; dst[2] = sb; dst[3] = 255;
                     } else {
                         uint8_t c[4];
-                        eval_finish_pixel(layer.finish, layer.color_rgba,
+                        eval_finish_pixel(preview_override_finish_, preview_override_rgba_,
+                                          static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+                                          static_cast<float>(x) * inv_w, v, c);
+                        alpha_blend_over(dst, c[0], c[1], c[2], static_cast<float>(c[3]) / 255.0f);
+                    }
+                }
+            }
+            preview_applied = true;
+        }
+    }
+
+    for (const auto &layer : layers_) {
+        if (!layer.visible || layer.opacity <= 0.0f) continue;
+        const float layer_op = clampf(layer.opacity, 0.0f, 1.0f);
+
+        if (layer.kind == "fill") {
+            const bool use_preview = (preview_override_active_ && !preview_applied);
+            if (use_preview) preview_applied = true;
+            const uint32_t fill_rgba = use_preview ? preview_override_rgba_ : layer.color_rgba;
+            const FinishKind fill_finish = use_preview ? preview_override_finish_ : layer.finish;
+            const bool opaque_solid = (fill_finish == FinishKind::Solid &&
+                                       layer_op >= 0.999f && rgba_a(fill_rgba) == 255);
+            const uint8_t sr = rgba_r(fill_rgba);
+            const uint8_t sg = rgba_g(fill_rgba);
+            const uint8_t sb = rgba_b(fill_rgba);
+            for (int y = y0; y < y1; ++y) {
+                uint8_t *row = canvas_.data() + static_cast<size_t>(y) * static_cast<size_t>(width_) * 4u;
+                const float v = static_cast<float>(y) * inv_h;
+                for (int x = x0; x < x1; ++x) {
+                    uint8_t *dst = row + static_cast<size_t>(x) * 4u;
+                    if (opaque_solid) {
+                        dst[0] = sr; dst[1] = sg; dst[2] = sb; dst[3] = 255;
+                    } else {
+                        uint8_t c[4];
+                        eval_finish_pixel(fill_finish, fill_rgba,
                                           static_cast<uint32_t>(x), static_cast<uint32_t>(y),
                                           static_cast<float>(x) * inv_w, v, c);
                         alpha_blend_over(dst, c[0], c[1], c[2], (static_cast<float>(c[3]) / 255.0f) * layer_op);
@@ -2500,6 +2716,10 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
 
 bool Studio::save_current(std::string *out_design_id) {
     namespace fs = std::filesystem;
+    if (preview_override_active_) {
+        preview_override_active_ = false;
+        composite_and_upload();
+    }
     const std::string stem = car_stem_.empty() ? "unknown_car" : car_stem_;
     if (design_id_.empty()) {
         design_id_ = "slot_" + std::to_string(garage_slot_ >= 0 ? garage_slot_ : 0) +
@@ -2608,6 +2828,7 @@ bool Studio::save_current(std::string *out_design_id) {
         return false;
     }
 
+    dirty_ = false;
     if (out_design_id) *out_design_id = design_id_;
     return true;
 }
@@ -2696,6 +2917,8 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
     }
 
     reset_history();
+    dirty_ = false;
+    preview_override_active_ = false;
     composite_and_upload();
     return true;
 }
@@ -2726,7 +2949,9 @@ bool Studio::import_png(const std::string &path_utf8) {
     std::vector<uint8_t> rgba;
     if (!read_png_rgba(path_utf8, iw, ih, rgba)) return false;
 
+    preview_override_active_ = false;
     push_undo_snapshot();
+    dirty_ = true;
 
     auto img = std::make_shared<RasterImage>();
     img->width = width_;

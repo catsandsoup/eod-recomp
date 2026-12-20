@@ -59,6 +59,30 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
         overlay_mouse_button(false);
         ReleaseCapture();
         return true;
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONDBLCLK:
+        if (!overlay_menu_open()) return false;
+        overlay_mouse_move((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
+        overlay_mouse_button_ex(1, true);
+        SetCapture((HWND)hwnd);
+        return true;
+    case WM_RBUTTONUP:
+        if (!overlay_menu_open()) return false;
+        overlay_mouse_button_ex(1, false);
+        if ((wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) == 0) ReleaseCapture();
+        return true;
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONDBLCLK:
+        if (!overlay_menu_open()) return false;
+        overlay_mouse_move((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
+        overlay_mouse_button_ex(2, true);
+        SetCapture((HWND)hwnd);
+        return true;
+    case WM_MBUTTONUP:
+        if (!overlay_menu_open()) return false;
+        overlay_mouse_button_ex(2, false);
+        if ((wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) == 0) ReleaseCapture();
+        return true;
     case WM_MOUSEWHEEL:
         if (!overlay_menu_open()) return false;
         overlay_mouse_wheel((float)(short)HIWORD(wp) / (float)WHEEL_DELTA);

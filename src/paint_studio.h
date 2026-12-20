@@ -83,7 +83,7 @@ struct CameraBasis {
     float right[3] = {};
     float up[3] = {};
     float forward[3] = {};
-    float fov_deg = 45.0f;
+    float fov_deg = 48.0f;
 };
 
 struct Layer {
@@ -152,7 +152,13 @@ public:
 
     // Painting & Livery Tools
     void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid);
+    void set_preview_override(bool active, uint32_t rgba, FinishKind finish);
+    bool preview_override_active() const { return preview_override_active_; }
+    bool is_dirty() const { return dirty_; }
+    bool apply_racing_preset(const std::string &preset_id);
+    std::vector<std::string> stock_liveries() const;
     bool apply_stock_livery(uint32_t paint_vehicle_id);
+    bool apply_stock_livery(const std::string &paint_name);
     void paint_uv_stroke(float u0, float v0, float u1, float v1,
                          uint32_t rgba, float radius_px, float hardness,
                          float opacity, bool symmetry);
@@ -324,7 +330,13 @@ private:
     float cam_target_dist_ = 5.2f;
     float cam_target_pan_x_ = 0.0f;
     float cam_target_pan_y_ = 0.0f;
-    float cam_fov_deg_ = 45.0f;
+    float cam_fov_deg_ = 48.0f;
+
+    // Non-destructive hover preview & dirty flag
+    bool dirty_ = false;
+    bool preview_override_active_ = false;
+    uint32_t preview_override_rgba_ = 0xFFFFFFFFu;
+    FinishKind preview_override_finish_ = FinishKind::Solid;
 
     // Pointer & Raycast
     float pointer_x_ = 0.5f;

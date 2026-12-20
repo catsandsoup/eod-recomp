@@ -520,9 +520,13 @@ bool platform_pump() {
             break;
         }
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (e.button.button == SDL_BUTTON_LEFT) overlay_mouse_button(e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            const bool down = (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+            if (e.button.button == SDL_BUTTON_LEFT) overlay_mouse_button(down);
+            else if (e.button.button == SDL_BUTTON_RIGHT) overlay_mouse_button_ex(1, down);
+            else if (e.button.button == SDL_BUTTON_MIDDLE) overlay_mouse_button_ex(2, down);
             break;
+        }
         case SDL_EVENT_MOUSE_WHEEL:
             overlay_mouse_wheel(e.wheel.y);
             break;

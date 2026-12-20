@@ -32,8 +32,10 @@
 #include "session_start.h"
 #include "ui/overlay.h"
 #include "vfs/custom_map.h"
+#include "visual_car_list.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -47,9 +49,11 @@ void f_002E2EC8(void);  // CareerGetActiveGarageSlot() -> slot index
 void f_002E2F00(void);  // CareerSetHubExitFlag(int)
 void f_0035C3F8(void);  // FrameWaitVblank (also drives overlay_frame + live_link_pump)
 
-// Retail Paint Garage model_control load helpers (gen/rec_072.c:3759, gen/rec_071.c:4395,5992)
+// Retail Paint Garage model_control load/unload helpers (gen/rec_072.c:3759, gen/rec_071.c:4395,5955,5992)
 void f_00221670(void);  // load aux resource handle ("mid" = 0x00416568)
 void f_002AE248(void);  // model_control vtable+0x18 -> f_002AFB18(mc): loads car.mod + paint.mod
+void f_002AFA98(void);  // model_control::UnloadCarAndRes(mc)
+void f_0034B968(void);  // ModelUnload(model_handle)
 
 // Retail MenuRun / Paint Garage 3D frame render pass (gen/rec_063.c:2118-2187, gen/rec_071.c:4401)
 void f_0034D5C0(void);  // begin render frame
@@ -102,7 +106,9 @@ constexpr uint32_t kModelCtrlAuxB     = 0x74u;        // mc + 116 (f_00221670("m
 constexpr uint32_t kModelCtrlShadowTex = 0x1B0u;      // mc + 432 (shopshad.tex)
 constexpr uint32_t kModelCtrlVisible  = 0x1ACu;       // mc + 428
 constexpr uint32_t kStrMid            = 0x00416568u;  // "mid" (gen/rec_072.c:3769)
-constexpr uint32_t kCarObjModelHdl    = 0x3D0u;       // CarObject + 976 (proven: f_00185470 / f_00217F90 / rec_030:2455)
+constexpr uint32_t kCarInfoStride     = 0x12Cu;       // CarMgr::info (*0x00495D80) stride (race_results.cpp)
+constexpr uint32_t kCarInfoStemOff    = 0xF8u;        // ASCII vehicle stem inside CarMgr::info
+constexpr uint32_t kVisualCarOwnerCar = 0x3Cu;        // VisualCar + 60 -> owning CarObject*
 constexpr uint32_t kVisualCarPrimary  = 0x78u;        // VisualCar + 120
 constexpr uint32_t kVisualCarHandles  = 0x21Cu;       // VisualCar + 540
 constexpr uint32_t kVisualCarRecords  = 0x220u;       // VisualCar + 544
@@ -110,7 +116,7 @@ constexpr uint32_t kVisualCarCountPtr = 0x224u;       // VisualCar + 548
 constexpr uint32_t kVisualCarLodIdx   = 0x54Cu;       // VisualCar + 1356
 constexpr uint32_t kVisualCarSize     = 0x654u;
 constexpr uint32_t kFltOneBits        = 0x3F800000u;
-constexpr float kMenuFovRad           = 1.4398966f;   // 0x3FB84E8A (MenuRun f_0027BB68)
+constexpr float kDefaultStudioFovRad  = 0.837758f;    // 48 deg fallback (matches Studio default)
 
 inline bool sane(uint32_t addr, uint32_t span) {
     return g_ram && addr != 0 && !(addr & 3u) && span <= EE_RAM_SIZE && addr <= EE_RAM_SIZE - span;
@@ -218,6 +224,17 @@ void push_unique_valid_handle(std::vector<uint32_t> &out, uint32_t m) {
     }
 }
 
+bool iequals_ascii(const std::string &a, const std::string &b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (std::tolower(static_cast<unsigned char>(a[i])) !=
+            std::tolower(static_cast<unsigned char>(b[i]))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void collect_model_handles_from_visual_car(uint32_t vc, std::vector<uint32_t> &out) {
     if (!sane(vc, 0x554u)) return;
     const uint32_t handles = ee_r32(vc + kVisualCarHandles);
@@ -234,16 +251,6 @@ void collect_model_handles_from_visual_car(uint32_t vc, std::vector<uint32_t> &o
     if (sane(vc, kVisualCarSize)) {
         push_unique_valid_handle(out, ee_r32(vc + kVisualCarPrimary));
     }
-    if (sane(vc, kCarObjModelHdl + 4u)) {
-        push_unique_valid_handle(out, ee_r32(vc + kCarObjModelHdl));
-    }
-}
-
-bool vehicle_id_matches(uint32_t a, uint32_t b) {
-    if (a == b) return true;
-    if (a < 130u && a + 800u == b) return true;
-    if (b < 130u && b + 800u == a) return true;
-    return false;
 }
 
 std::vector<uint32_t> collect_model_handles_for_vehicle(uint32_t vehicle_id, int garage_slot) {
@@ -260,32 +267,41 @@ std::vector<uint32_t> collect_model_handles_for_vehicle(uint32_t vehicle_id, int
     const uint32_t active_slot = eod::Garage_GetActiveCarIndex();
     const bool is_active_slot = (garage_slot >= 0 && static_cast<uint32_t>(garage_slot) == active_slot);
 
-    // 2. Homebase / Showroom CarMgrTable -> all VisualCar LOD handles + primary (+0x78) + CarObject (+0x3D0).
-    const uint32_t mgr_ptr = ee_r32(kCarMgrPtrAddr);
-    if (sane(mgr_ptr, sizeof(CarMgrTable))) {
-        const auto *mgr = reinterpret_cast<const CarMgrTable *>(ee_ptr(mgr_ptr));
-        for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
-            const auto &actor = mgr->actors[i];
-            if (!actor.active || !actor.visual_car_ptr) continue;
-            if (vehicle_id != kInvalidModelHandle &&
-                vehicle_id_matches(static_cast<uint32_t>(actor.vehicle_id), vehicle_id)) {
-                collect_model_handles_from_visual_car(actor.visual_car_ptr, out);
+    // 2. Real VisualCar scene list (VisualCarTraversal) matched via owner CarObject* against
+    //    kParticipantTable and CarMgr::info (*0x00495D80, stride 0x12C, stem at +0xF8).
+    VisualCarTraversal cars(false);
+    const uint32_t player_car = sane(battle_layout::kParticipantTable, 4u)
+                                    ? ee_r32(battle_layout::kParticipantTable)
+                                    : 0u;
+    const uint32_t car_info_base = ee_r32(kCarMgrPtrAddr);
+    const std::string target_stem = resolve_car_stem(vehicle_id);
+
+    for (uint32_t i = 0; i < cars.limit(); ++i) {
+        const uint32_t vc = cars.entry(i);
+        if (!sane(vc, kVisualCarSize)) continue;
+        const uint32_t owner_car = ee_r32(vc + kVisualCarOwnerCar);
+
+        bool matched = (is_active_slot && owner_car != 0u && owner_car == player_car);
+        if (!matched && owner_car != 0u && car_info_base != 0u && !target_stem.empty()) {
+            for (uint32_t j = 0; j < battle_layout::kMaxCars; ++j) {
+                const uint32_t part_slot = battle_layout::kParticipantTable + j * 4u;
+                if (!sane(part_slot, 4u)) break;
+                if (ee_r32(part_slot) != owner_car) continue;
+                const uint32_t stem_addr = car_info_base + j * kCarInfoStride + kCarInfoStemOff;
+                if (sane(stem_addr, 1u) && iequals_ascii(read_guest_string(stem_addr, 32u), target_stem)) {
+                    matched = true;
+                }
+                break;
             }
         }
-        if (out.empty() && is_active_slot && mgr->actors[0].active && mgr->actors[0].visual_car_ptr) {
-            const uint32_t a0_vid = static_cast<uint32_t>(mgr->actors[0].vehicle_id);
-            if (a0_vid == 0u || a0_vid == kInvalidModelHandle || vehicle_id_matches(a0_vid, vehicle_id)) {
-                collect_model_handles_from_visual_car(mgr->actors[0].visual_car_ptr, out);
-            }
+        if (matched) {
+            collect_model_handles_from_visual_car(vc, out);
         }
     }
 
-    // 3. Active Race / Roam Participant CarObject table (slot 0 is the player car driving active garage slot).
-    if (out.empty() && is_active_slot && sane(battle_layout::kParticipantTable, battle_layout::kMaxCars * 4u)) {
-        const uint32_t car_obj = ee_r32(battle_layout::kParticipantTable);
-        if (sane(car_obj, kCarObjModelHdl + 4u)) {
-            push_unique_valid_handle(out, ee_r32(car_obj + kCarObjModelHdl));
-        }
+    // Homebase single-car fallback: first live VisualCar for the active garage slot.
+    if (is_active_slot && out.empty() && cars.limit() > 0u && sane(cars.entry(0), kVisualCarSize)) {
+        collect_model_handles_from_visual_car(cars.entry(0), out);
     }
 
     return out;
@@ -307,24 +323,14 @@ uint32_t resolve_model_handle(uint32_t vehicle_id) {
         vehicle_id, static_cast<int>(eod::Garage_GetActiveCarIndex()));
     if (!handles.empty()) return handles[0];
 
-    // 2. Fallback: first active Homebase / Race actor if exact match isn't populated yet.
-    const uint32_t mgr_ptr = ee_r32(kCarMgrPtrAddr);
-    if (sane(mgr_ptr, sizeof(CarMgrTable))) {
-        const auto *mgr = reinterpret_cast<const CarMgrTable *>(ee_ptr(mgr_ptr));
-        for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
-            if (!mgr->actors[i].active || !mgr->actors[i].visual_car_ptr) continue;
-            std::vector<uint32_t> tmp;
-            collect_model_handles_from_visual_car(mgr->actors[i].visual_car_ptr, tmp);
-            if (!tmp.empty()) return tmp[0];
-        }
-    }
-    if (sane(battle_layout::kParticipantTable, battle_layout::kMaxCars * 4u)) {
-        for (uint32_t i = 0; i < battle_layout::kMaxCars; ++i) {
-            const uint32_t car_obj = ee_r32(battle_layout::kParticipantTable + i * 4u);
-            if (!sane(car_obj, kCarObjModelHdl + 4u)) continue;
-            const uint32_t m = ee_r32(car_obj + kCarObjModelHdl);
-            if (is_valid_model_handle(m)) return m;
-        }
+    // 2. Fallback: first live VisualCar entry if exact match isn't populated yet.
+    VisualCarTraversal cars(false);
+    for (uint32_t i = 0; i < cars.limit(); ++i) {
+        const uint32_t vc = cars.entry(i);
+        if (!sane(vc, kVisualCarSize)) continue;
+        std::vector<uint32_t> tmp;
+        collect_model_handles_from_visual_car(vc, tmp);
+        if (!tmp.empty()) return tmp[0];
     }
 
     // Never return 0 (may be a valid kModelTable index) or raw visual_car_ptr/vehicle_id.
@@ -395,7 +401,11 @@ void render_paint_garage_3d_frame(uint32_t mc) {
     guest_call(f_0034D8A0, 0u, 0u, sw ? sw : 640u, sh ? sh : 448u);
     guest_call(f_0034D988, 2u);
     guest_call(f_00297A88, cam_mat);
-    guest_call_f3(f_0034E530, 1.0f, 1000.0f, kMenuFovRad);
+    const float basis_fov_deg = paint_studio::Studio::instance().get_camera_basis().fov_deg;
+    const float fov_rad = (basis_fov_deg >= 15.0f && basis_fov_deg <= 110.0f)
+                              ? (basis_fov_deg * (3.14159265358979323846f / 180.0f))
+                              : kDefaultStudioFovRad;
+    guest_call_f3(f_0034E530, 0.5f, 1000.0f, fov_rad);
     guest_call(f_0034D7D0, cam_mat);
     if (patched_alpha || patched_node) {
         guest_call(f_002AE250, mc);
@@ -707,6 +717,7 @@ std::vector<SlotBindCache> g_slot_bind_cache;
 uint32_t g_last_sync_model_tbl = 0u;
 uint32_t g_last_sync_mgr_ptr = 0u;
 uint32_t g_last_sync_car_count = 0u;
+uint32_t g_last_sync_first_vc = 0u;
 uint32_t g_sync_tick_div = 0u;
 bool g_bind_sync_dirty = false;
 
@@ -717,13 +728,17 @@ void bind_saved_liveries_pass(bool force_reload) {
     const uint32_t total_cars = std::min(eod::Garage_GetCarCount(), kMaxGarageSlots);
     const uint32_t model_tbl = ee_r32(kModelTablePtr);
     const uint32_t mgr_ptr = ee_r32(kCarMgrPtrAddr);
+    VisualCarTraversal cars(false);
+    const uint32_t first_vc = (cars.limit() > 0u) ? cars.entry(0) : 0u;
 
     if (force_reload || model_tbl != g_last_sync_model_tbl ||
-        mgr_ptr != g_last_sync_mgr_ptr || total_cars != g_last_sync_car_count) {
+        mgr_ptr != g_last_sync_mgr_ptr || total_cars != g_last_sync_car_count ||
+        first_vc != g_last_sync_first_vc) {
         g_slot_bind_cache.assign(kMaxGarageSlots, {});
         g_last_sync_model_tbl = model_tbl;
         g_last_sync_mgr_ptr = mgr_ptr;
         g_last_sync_car_count = total_cars;
+        g_last_sync_first_vc = first_vc;
         g_bind_sync_dirty = true;
     }
 
@@ -852,6 +867,7 @@ extern "C" void f_002D5180(void) {
 
     auto &studio = paint_studio::Studio::instance();
     if (studio.open(vehicle_id, garage_slot, car_stem, pg_model_handle)) {
+        overlay_platform_set_cursor_unlocked(true);
         uint64_t last_us = platform_time_us();
         while (studio.is_open()) {
             if (session_unwind_active()) {
@@ -871,6 +887,22 @@ extern "C" void f_002D5180(void) {
             }
 
             guest_call(f_0035C3F8, 0u);  // vblank + overlay_frame() + live_link_pump()
+        }
+        overlay_platform_set_cursor_unlocked(false);
+    } else {
+        overlay_platform_set_cursor_unlocked(false);
+    }
+
+    // f_002D4170 -> mc->vtable+8 (f_002AE178, gen/rec_071.c:4338-4392) never unloads
+    // mc+0x44 (car model), mc+0x48 (%s.car resource set), or mc+0x6C (paint.mod).
+    // Unload them explicitly here so repeated Paint Garage visits don't OOM (~34 MB/cycle)
+    // or leak model handles. Both f_002AFA98 and f_002B39F8 guard against kInvalidModelHandle.
+    if (sane(mc, kModelCtrlSize)) {
+        guest_call(f_002AFA98, mc);
+        const uint32_t room_hdl = ee_r32(mc + kModelCtrlRoomHdl);
+        if (is_valid_model_handle(room_hdl)) {
+            guest_call(f_0034B968, room_hdl);
+            ee_w32(mc + kModelCtrlRoomHdl, kInvalidModelHandle);
         }
     }
 
