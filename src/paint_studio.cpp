@@ -1314,7 +1314,7 @@ bool Studio::open(uint32_t vehicle_id, int garage_slot, const std::string &car_s
         composite_and_upload();
     }
 
-    if (model_handle_ != 0 && livery_id_ != 0) {
+    if (model_handle_ != UINT32_MAX && livery_id_ != 0) {
         native::bind_model_livery(model_handle_, livery_id_);
     }
     return true;
@@ -1355,12 +1355,41 @@ bool Studio::load_car_mesh_from_archive(const std::string &car_stem) {
         return false;
     }
 
-    std::vector<MeshTriangle> loaded;
+    // Prefer the single highest-detail body LOD (low1.mod -> low0.mod -> lowest lowN.mod) so
+    // wireframe & raycast BVH aren't polluted by overlapping LODs; fall back to all body .mods.
+    std::vector<const eod::cooker::ArchiveEntry *> targets;
+    const eod::cooker::ArchiveEntry *best_low = nullptr;
+    int best_low_rank = 1000;
+    std::vector<const eod::cooker::ArchiveEntry *> fallback_mods;
     for (const auto &entry : arch.entries()) {
         const std::string low_name = to_lower_ascii(entry.name);
         if (low_name.size() < 4 || low_name.substr(low_name.size() - 4) != ".mod") continue;
         if (is_excluded_car_part(low_name)) continue;
+        fallback_mods.push_back(&entry);
+        if (low_name == "low1.mod") {
+            best_low = &entry;
+            best_low_rank = -1;
+        } else if (low_name == "low0.mod" && best_low_rank > 0) {
+            best_low = &entry;
+            best_low_rank = 0;
+        } else if (low_name.size() == 8 && low_name.compare(0, 3, "low") == 0 &&
+                   low_name[3] >= '0' && low_name[3] <= '9') {
+            const int rank = 1 + (low_name[3] - '0');
+            if (rank < best_low_rank) {
+                best_low = &entry;
+                best_low_rank = rank;
+            }
+        }
+    }
+    if (best_low) {
+        targets.push_back(best_low);
+    } else {
+        targets = std::move(fallback_mods);
+    }
 
+    std::vector<MeshTriangle> loaded;
+    for (const auto *entry_ptr : targets) {
+        const auto &entry = *entry_ptr;
         const uint8_t *ptr = arch.member_ptr(entry);
         if (!ptr || entry.size == 0) continue;
 
@@ -2755,9 +2784,10 @@ bool Studio::bind_saved_livery_for_car(uint32_t vehicle_id, int garage_slot,
 
     const uint32_t lid = fnv1a_32(stem + "#" + std::to_string(vehicle_id) + "#" + std::to_string(garage_slot));
     native::upload_livery_texture(lid, w, h, rgba.data());
-    if (model_handle != 0) {
-        native::bind_model_livery(model_handle, lid);
+    if (model_handle == UINT32_MAX) {
+        return false;
     }
+    native::bind_model_livery(model_handle, lid);
     return true;
 }
 

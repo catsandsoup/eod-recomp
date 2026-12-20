@@ -81,6 +81,10 @@ void f_002E06A0(void);
 void f_002E0AF8(void);
 void f_002E0098(void);
 }
+static void (*g_paint_sync_hook)(void) = nullptr;
+extern "C" void session_set_paint_sync_hook(void (*fn)(void)) {
+    g_paint_sync_hook = fn;
+}
 
 namespace {
 constexpr uint32_t kMode = 0x003C4C04, kEveCount = 0x003C4CF4, kContestCount = 0x003C4CF8;
@@ -173,6 +177,11 @@ bool g_unwind_active = false;
 bool g_unwind_career = false;
 bool g_in_career_eve = false;
 int g_unwind_watchdog_frames = 0;
+uint32_t g_active_menu_caller = 0u;
+inline bool paint_shop_jump_pending() {
+    return g_ram && !g_unwind_career && !g_unwind_active &&
+           ee_r32(0x003D93A8u) != 0u && ee_r32(0x003D81C4u) != 0xFFFFFFFFu;
+}
 bool g_eve_quit = false;
 unified_results::RaceResults g_eve_results;
 bool g_eve_results_ready = false;
@@ -1020,6 +1029,12 @@ void session_request_transition(const SessionTransition &t) {
 }
 
 void session_unwind_watchdog_tick() {
+    if (g_paint_sync_hook) g_paint_sync_hook();
+    if (paint_shop_jump_pending() && g_active_menu_caller == 0x0036AB8Cu) {
+        // Esc -> PAINT SHOP clicked while Homebase Main Menu is blocked inside MenuRunModalLoop;
+        // signal kMenuDone so MenuRun exits immediately and f_00270C10 overrides its result to 4.
+        ee_w32(0x004A1AC0u, 1u);
+    }
     if (!g_unwind_active && !g_unwind_career) {
         g_unwind_watchdog_frames = 0;
         return;
@@ -1354,7 +1369,23 @@ extern "C" void f_00270C10(void) {
         if (caller == 0x003861B4 || caller == 0x00383C94) { log("career: note %08x closed", caller); menu_answered(-2); return; }
         if (caller == 0x0036AB8C) { P.career_driving = true; log("career: hub answered Drive Around (4)"); menu_answered(4); return; }
     }
+    if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {
+        log("career: hub jumped immediately to Paint Shop (4)");
+        menu_answered(4);
+        return;
+    }
+    struct ActiveMenuCallerGuard {
+        uint32_t prev;
+        explicit ActiveMenuCallerGuard(uint32_t c) : prev(g_active_menu_caller) { g_active_menu_caller = c; }
+        ~ActiveMenuCallerGuard() { g_active_menu_caller = prev; }
+    } caller_guard(caller);
     arcade_mod_badges_run_menu(caller, eod_menu_00270C10);
+    if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {
+        // MenuRunModalLoop overwrites kMenuResult with -1 during fade-out on external cancel.
+        log("career: hub interrupted to Paint Shop (4)");
+        ret_s32(4);
+        return;
+    }
     // Developer (EOD_MENU_RUN_TRACE=1): every native menu screen's caller and the answer it returned, the map
     // a direct start needs to answer a screen without showing it.
     static const bool trace = std::getenv("EOD_MENU_RUN_TRACE") != nullptr;

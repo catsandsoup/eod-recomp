@@ -1443,7 +1443,9 @@ void Menu::rows_play(std::vector<Row> &r) {
         seats.good = seat_devices_.size() >= 2;
         r.push_back(seats);
     }
-    const std::string mode_val = offline_preset_ > 0 ? mutator::preset_label(offline_preset_) : upper(offline_event_);
+    const std::string mode_val = (offline_preset_ == mutator::PRESET_DESTRUCTIONWARE)
+                                     ? std::string("DESTR. WARE")
+                                     : (offline_preset_ > 0 ? mutator::preset_label(offline_preset_) : upper(offline_event_));
     const std::string map_val = offline_custom_map_.empty() ? upper(offline_track_) : upper(offline_custom_map_);
     r.push_back(action("open_mode_browser", "BROWSE MODES", mode_val,
                        "Browse all default game modes, party modes, and custom modes."));

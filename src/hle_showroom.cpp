@@ -319,6 +319,42 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
     return true;
 }
 
+extern "C" bool showroom_apply_paint_garage_camera(uint32_t model_ctrl_addr) {
+    if (!paint_studio::Studio::instance().is_open()) return false;
+    if (!g_ram || !sane(model_ctrl_addr, 0x524u)) return false;
+
+    const paint_studio::CameraBasis basis = paint_studio::Studio::instance().get_camera_basis();
+    const float dx = basis.eye[0] - basis.target[0];
+    const float dy = basis.eye[1] - basis.target[1];
+    const float dz = basis.eye[2] - basis.target[2];
+    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const float safe_dist = (dist > 0.1f) ? dist : 5.0f;
+
+    const float cam_yaw = std::atan2(dx, dz);
+    const float cam_pitch = std::asin(std::clamp(dy / safe_dist, -0.99f, 0.99f));
+
+    // f_002AE250 builds mat_car and mat_room from model_control:
+    //   +0x40 yaw (rad), +0x8C pitch (rad), +0x90 roll (rad),
+    //   +0x94/+0x98/+0x9C offset added to mode-4 base (-0.8, -1.15, -360.0).
+    // MenuRun camera (f_00297A88) sits at (0, 0, -365.0) looking along +Z (view_z = 5.0 + dz_off).
+    const float mc_yaw = static_cast<float>(M_PI) + cam_yaw;
+    const float mc_pitch = -cam_pitch;
+    const float dz_off = std::clamp(safe_dist - 5.0f, -2.5f, 20.0f);
+
+    auto wf = [](uint32_t addr, float v) {
+        uint32_t u = 0;
+        std::memcpy(&u, &v, sizeof(u));
+        ee_w32(addr, u);
+    };
+    wf(model_ctrl_addr + 0x40u, mc_yaw);
+    wf(model_ctrl_addr + 0x8Cu, mc_pitch);
+    wf(model_ctrl_addr + 0x90u, 0.0f);
+    wf(model_ctrl_addr + 0x94u, 0.0f);
+    wf(model_ctrl_addr + 0x98u, 0.0f);
+    wf(model_ctrl_addr + 0x9Cu, dz_off);
+    return true;
+}
+
 bool showroom_spawn_yard_car(int slot_id, int vehicle_id, int paint_index, float rot_y) {
     if (slot_id < 0 || slot_id >= static_cast<int>(battle_layout::kMaxCars)) return false;
     const uint32_t mgr_ptr = ee_r32(0x00495D80);

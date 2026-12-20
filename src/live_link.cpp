@@ -44,6 +44,12 @@
 #include <thread>
 #include <vector>
 
+// Overridden strongly by runtime/ui/overlay_core.cpp when linked into full `eod`.
+extern "C" __attribute__((weak)) bool overlay_ui_activate(const char *id) {
+    (void)id;
+    return false;
+}
+
 namespace {
 
 using Json = nlohmann::json;
@@ -318,24 +324,80 @@ bool read_boolish(const Json &j, const char *key, bool def) {
     return def;
 }
 
-uint32_t parse_rgba_field(const Json &j, const char *key, uint32_t def) {
+std::string read_string_field(const Json &j, const char *key, const std::string &def = "") {
+    if (!j.contains(key)) return def;
+    const Json &v = j[key];
+    return v.is_string() ? v.get<std::string>() : def;
+}
+
+float read_float_field(const Json &j, const char *key, float def) {
+    if (!j.contains(key)) return def;
+    const Json &v = j[key];
+    if (!v.is_number()) return def;
+    const float f = v.get<float>();
+    return std::isfinite(f) ? f : def;
+}
+
+int read_int_field(const Json &j, const char *key, int def) {
+    if (!j.contains(key)) return def;
+    const Json &v = j[key];
+    if (v.is_number_integer()) return v.get<int>();
+    if (v.is_number_unsigned()) return static_cast<int>(v.get<uint64_t>());
+    return def;
+}
+
+uint32_t read_u32_field(const Json &j, const char *key, uint32_t def) {
     if (!j.contains(key)) return def;
     const Json &v = j[key];
     if (v.is_number_unsigned()) return v.get<uint32_t>();
-    if (v.is_number_integer()) return static_cast<uint32_t>(v.get<int64_t>());
+    if (v.is_number_integer()) {
+        const int64_t n = v.get<int64_t>();
+        return n >= 0 ? static_cast<uint32_t>(n) : def;
+    }
+    return def;
+}
+
+bool try_parse_rgba_value(const Json &v, uint32_t &out) {
+    if (v.is_number_unsigned()) {
+        out = v.get<uint32_t>();
+        return true;
+    }
+    if (v.is_number_integer()) {
+        out = static_cast<uint32_t>(v.get<int64_t>());
+        return true;
+    }
     if (v.is_string()) {
         std::string s = v.get<std::string>();
         if (!s.empty() && s[0] == '#') s.erase(0, 1);
         else if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s.erase(0, 2);
-        if (s.size() == 6) {
-            const uint32_t rgb = static_cast<uint32_t>(std::strtoul(s.c_str(), nullptr, 16));
-            return (rgb << 8) | 0xFFu;
-        }
-        if (s.size() == 8) {
-            return static_cast<uint32_t>(std::strtoul(s.c_str(), nullptr, 16));
+        if (s.size() == 6 || s.size() == 8) {
+            char *end = nullptr;
+            const unsigned long val = std::strtoul(s.c_str(), &end, 16);
+            if (end == s.c_str() + s.size()) {
+                out = (s.size() == 6) ? ((static_cast<uint32_t>(val) << 8) | 0xFFu)
+                                      : static_cast<uint32_t>(val);
+                return true;
+            }
         }
     }
-    return def;
+    return false;
+}
+
+uint32_t parse_rgba_field(const Json &j, const char *key, uint32_t def) {
+    if (!j.contains(key)) return def;
+    uint32_t out = def;
+    return try_parse_rgba_value(j[key], out) ? out : def;
+}
+
+uint32_t resolve_active_paint_rgba(const eod::live_link::PaintBridgeOps &pops, uint32_t fallback) {
+    if (pops.paint_state_json) {
+        Json parsed = Json::parse(pops.paint_state_json(), nullptr, false);
+        if (!parsed.is_discarded() && parsed.is_object() && parsed.contains("color_rgba")) {
+            uint32_t active = fallback;
+            if (try_parse_rgba_value(parsed["color_rgba"], active)) return active;
+        }
+    }
+    return fallback;
 }
 
 int parse_camera_preset(const Json &j) {
@@ -549,7 +611,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (cmd == "sim") {
-        std::string op = req.value("op", "");
+        std::string op = read_string_field(req, "op", "");
         int step_frames = -1;
         if (op.empty()) {
             if (req.contains("step") && req["step"].is_number_integer()) {
@@ -559,7 +621,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 op = read_boolish(req, "pause", false) ? "pause" : "resume";
             }
         } else if (op == "step") {
-            step_frames = req.contains("frames") ? req.value("frames", 1) : req.value("step", 1);
+            step_frames = req.contains("frames") ? read_int_field(req, "frames", 1) : read_int_field(req, "step", 1);
         }
         if (op == "pause") {
             if (srv.step_pending) {
@@ -646,7 +708,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (cmd == "car.pose") {
-        const uint32_t slot = req.value("slot", 0u);
+        const uint32_t slot = read_u32_field(req, "slot", 0u);
         const uint32_t car = resolve_car(slot);
         if (!car) {
             finish_req(pr, make_err_reply(req, "No active car at requested slot"));
@@ -678,7 +740,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 make_yaw_rot(yaw, pose);
                 teleported = true;
             }
-        } else if (req.value("upright", false)) {
+        } else if (read_boolish(req, "upright", false)) {
             const float fx = pose[6], fz = pose[8];
             const float yaw = (std::hypot(fx, fz) > 1e-4f) ? std::atan2(fx, fz) : 0.0f;
             make_yaw_rot(yaw, pose);
@@ -686,7 +748,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
 
         float vel[3] = {rf(car + kCarVel), rf(car + kCarVel + 4u), rf(car + kCarVel + 8u)};
         float angvel[3] = {rf(car + kCarAngVel), rf(car + kCarAngVel + 4u), rf(car + kCarAngVel + 8u)};
-        if (req.value("zero_vel", teleported)) {
+        if (read_boolish(req, "zero_vel", teleported)) {
             vel[0] = vel[1] = vel[2] = 0.0f;
             angvel[0] = angvel[1] = angvel[2] = 0.0f;
         }
@@ -702,8 +764,8 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (cmd == "car.reset") {
-        const uint32_t slot = req.value("slot", 0u);
-        const std::string mode = req.value("mode", "auto");
+        const uint32_t slot = read_u32_field(req, "slot", 0u);
+        const std::string mode = read_string_field(req, "mode", "auto");
         const uint32_t car = resolve_car(slot);
         if (!car) {
             finish_req(pr, make_err_reply(req, "No active car at requested slot"));
@@ -927,9 +989,9 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (cmd == "peek") {
-        const uint32_t addr = req.value("addr", 0u);
-        const uint32_t count = std::clamp(req.value("count", 1u), 1u, 256u);
-        const std::string kind = req.value("type", "u32");
+        const uint32_t addr = read_u32_field(req, "addr", 0u);
+        const uint32_t count = std::clamp(read_u32_field(req, "count", 1u), 1u, 256u);
+        const std::string kind = read_string_field(req, "type", "u32");
         if (!valid_ram(addr, count * 4u)) {
             finish_req(pr, make_err_reply(req, "Address out of aligned EE RAM range"));
             return;
@@ -947,8 +1009,8 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (cmd == "poke") {
-        const uint32_t addr = req.value("addr", 0u);
-        const std::string kind = req.value("type", "u32");
+        const uint32_t addr = read_u32_field(req, "addr", 0u);
+        const std::string kind = read_string_field(req, "type", "u32");
         if (!req.contains("values") || !req["values"].is_array() || req["values"].empty() ||
             req["values"].size() > 256u) {
             finish_req(pr, make_err_reply(req, "Expected non-empty values array (max 256)"));
@@ -999,9 +1061,9 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
                 return;
             }
-            const uint32_t vid = req.value("vehicle_id", 0u);
-            const int slot = req.value("garage_slot", 0);
-            const std::string stem = req.value("car_stem", "");
+            const uint32_t vid = read_u32_field(req, "vehicle_id", 0u);
+            const int slot = read_int_field(req, "garage_slot", 0);
+            const std::string stem = read_string_field(req, "car_stem", "");
             const bool ok = pops.paint_open(vid, slot, stem);
             Json r = make_base_reply(req, ok);
             r["vehicle_id"] = vid;
@@ -1046,8 +1108,25 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
                 return;
             }
-            const uint32_t rgba = parse_rgba_field(req, "rgba", 0xE63946FFu);
-            const std::string finish = req.value("finish", "solid");
+            uint32_t rgba = 0u;
+            bool has_explicit = false;
+            const char *color_key = nullptr;
+            if (req.contains("rgba") && !req["rgba"].is_null()) color_key = "rgba";
+            else if (req.contains("color") && !req["color"].is_null()) color_key = "color";
+            if (color_key) {
+                const Json &cv = req[color_key];
+                if (!(cv.is_string() && cv.get<std::string>().empty())) {
+                    if (!try_parse_rgba_value(cv, rgba)) {
+                        finish_req(pr, make_err_reply(req, std::string("Invalid ") + color_key + " value for paint.fill"));
+                        return;
+                    }
+                    has_explicit = true;
+                }
+            }
+            if (!has_explicit) {
+                rgba = resolve_active_paint_rgba(pops, 0xE63946FFu);
+            }
+            const std::string finish = read_string_field(req, "finish", "solid");
             const bool ok = pops.paint_fill(rgba, finish);
             Json r = make_base_reply(req, ok);
             r["rgba"] = rgba;
@@ -1061,15 +1140,15 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 return;
             }
             const bool screen_space = req.contains("nx0") || req.contains("ny0") || req.contains("nx1") || req.contains("ny1");
-            const float x0 = screen_space ? req.value("nx0", 0.5f) : req.value("u0", 0.5f);
-            const float y0 = screen_space ? req.value("ny0", 0.5f) : req.value("v0", 0.5f);
-            const float x1 = screen_space ? req.value("nx1", x0) : req.value("u1", x0);
-            const float y1 = screen_space ? req.value("ny1", y0) : req.value("v1", y0);
-            const float aspect = req.value("aspect", 16.0f / 9.0f);
+            const float x0 = screen_space ? read_float_field(req, "nx0", 0.5f) : read_float_field(req, "u0", 0.5f);
+            const float y0 = screen_space ? read_float_field(req, "ny0", 0.5f) : read_float_field(req, "v0", 0.5f);
+            const float x1 = screen_space ? read_float_field(req, "nx1", x0) : read_float_field(req, "u1", x0);
+            const float y1 = screen_space ? read_float_field(req, "ny1", y0) : read_float_field(req, "v1", y0);
+            const float aspect = read_float_field(req, "aspect", 16.0f / 9.0f);
             const uint32_t rgba = parse_rgba_field(req, "rgba", 0xFFFFFFFFu);
-            const float radius = req.value("radius", 32.0f);
-            const float hardness = req.value("hardness", 0.65f);
-            const float opacity = req.value("opacity", 1.0f);
+            const float radius = read_float_field(req, "radius", 32.0f);
+            const float hardness = read_float_field(req, "hardness", 0.65f);
+            const float opacity = read_float_field(req, "opacity", 1.0f);
             const bool symmetry = read_boolish(req, "symmetry", false);
             const bool ok = pops.paint_stroke(screen_space, x0, y0, x1, y1, aspect, rgba, radius, hardness, opacity, symmetry);
             Json r = make_base_reply(req, ok);
@@ -1082,12 +1161,12 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
                 return;
             }
-            const std::string shape = req.value("shape", "racing_stripe");
-            const float u = req.value("u", 0.5f);
-            const float v = req.value("v", 0.5f);
-            const float w = req.value("w", 0.25f);
-            const float h = req.value("h", 0.25f);
-            const float rot_deg = req.value("rot_deg", 0.0f);
+            const std::string shape = read_string_field(req, "shape", "racing_stripe");
+            const float u = read_float_field(req, "u", 0.5f);
+            const float v = read_float_field(req, "v", 0.5f);
+            const float w = read_float_field(req, "w", 0.25f);
+            const float h = read_float_field(req, "h", 0.25f);
+            const float rot_deg = read_float_field(req, "rot_deg", 0.0f);
             const uint32_t rgba = parse_rgba_field(req, "rgba", 0xFFFFFFFFu);
             const bool symmetry = read_boolish(req, "symmetry", false);
             const uint32_t layer_id = pops.paint_decal(shape, u, v, w, h, rot_deg, rgba, symmetry);
@@ -1129,7 +1208,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
                 finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
                 return;
             }
-            const std::string path = req.value("path", "");
+            const std::string path = read_string_field(req, "path", "");
             if (path.empty()) {
                 finish_req(pr, make_err_reply(req, "Missing path for paint.export_png"));
                 return;
@@ -1150,8 +1229,8 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, make_err_reply(req, "Visual Inspector bridge unavailable"));
             return;
         }
-        const int x = req.value("x", -1);
-        const int y = req.value("y", -1);
+        const int x = read_int_field(req, "x", -1);
+        const int y = read_int_field(req, "y", -1);
         const bool ok = iops.inspect_click(x, y);
         Json r = make_base_reply(req, ok);
         r["x"] = x;
@@ -1183,6 +1262,34 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             if (const auto m = eod::vfs::active_map()) map_name = m->title;
         }
 
+        bool career_active = snap.career_active;
+        bool career_in_eve = snap.career_in_eve;
+        std::string overlay_panel = snap.overlay_active_panel.empty()
+                                        ? (snap.overlay_open ? "unified_hub" : "none")
+                                        : snap.overlay_active_panel;
+
+        if (screen == "play_hub" && !snap.paint_open) {
+            std::string ui_screen;
+            std::vector<eod::live_link::UiWidgetNode> ui_widgets;
+            const bool has_ui_tree = query_ui_tree(ui_screen, ui_widgets);
+            if (has_ui_tree && ui_screen == "quick_rail") {
+                screen = "quick_rail";
+                overlay_panel = "quick_rail";
+            } else {
+                const bool ram_in_career = g_ram && (ee_r32(0x003CDA04u) != 0u || ee_r32(0x003C4C04u) == 0x130u);
+                const bool ram_in_race = g_ram && (ee_r32(0x00437BB8u) != 0u);
+                if (has_ui_tree && ui_screen == "home_hub") {
+                    career_active = false;
+                    career_in_eve = false;
+                    map_name.clear();
+                } else if (g_ram && !ram_in_career && !ram_in_race) {
+                    career_active = false;
+                    career_in_eve = false;
+                    if (!eod::vfs::active_map()) map_name.clear();
+                }
+            }
+        }
+
         Json car_pos = {0.0f, 0.0f, 0.0f};
         float car_speed = 0.0f;
         float car_hp = 1.0f;
@@ -1203,15 +1310,15 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         r["mode_id"] = mode_id;
         r["bridge_connected"] = has_bridge;
         r["career"] = {
-            {"active", snap.career_active},
+            {"active", career_active},
             {"money", snap.career_money},
             {"garage_count", snap.career_garage_count},
             {"current_vehicle_id", snap.career_current_vehicle_id},
-            {"in_eve", snap.career_in_eve},
+            {"in_eve", career_in_eve},
         };
         r["overlay"] = {
             {"open", snap.overlay_open},
-            {"active_panel", snap.overlay_active_panel.empty() ? (snap.overlay_open ? "unified_hub" : "none") : snap.overlay_active_panel},
+            {"active_panel", overlay_panel},
         };
         r["paint_studio"] = {
             {"open", snap.paint_open},
@@ -1360,9 +1467,17 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, make_err_reply(req, "widget is disabled: " + match->id));
             return;
         }
-        const int cx = static_cast<int>(std::lround(match->x + match->w * 0.5f));
-        const int cy = static_cast<int>(std::lround(match->y + match->h * 0.5f));
-        const bool ok = wops.ui_click(cx, cy, 0);
+        const bool offscreen = (match->w <= 0.0f || match->h <= 0.0f);
+        int cx = 0;
+        int cy = 0;
+        bool ok = false;
+        if (offscreen) {
+            ok = overlay_ui_activate(match->id.c_str());
+        } else {
+            cx = static_cast<int>(std::lround(match->x + match->w * 0.5f));
+            cy = static_cast<int>(std::lround(match->y + match->h * 0.5f));
+            ok = wops.ui_click(cx, cy, 0);
+        }
         Json r = make_base_reply(req, ok);
         r["screen"] = screen;
         r["activated"] = {
@@ -1372,7 +1487,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             {"x", cx},
             {"y", cy},
         };
-        if (!ok) r["error"] = "ui_click dispatch failed";
+        if (!ok) r["error"] = offscreen ? "overlay_ui_activate failed" : "ui_click dispatch failed";
         finish_req(pr, std::move(r));
         return;
     }
@@ -1383,11 +1498,11 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, make_err_reply(req, "Input bridge unavailable"));
             return;
         }
-        std::string button = req.value("button", "");
+        std::string button = read_string_field(req, "button", "");
         std::transform(button.begin(), button.end(), button.begin(), [](unsigned char c) {
             return static_cast<char>(std::tolower(c));
         });
-        const int frames = std::clamp(req.value("frames", 4), 1, 120);
+        const int frames = std::clamp(read_int_field(req, "frames", 4), 1, 120);
         if (button.empty()) {
             finish_req(pr, make_err_reply(req, "Missing button name for input.tap"));
             return;
@@ -1411,17 +1526,38 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, make_err_reply(req, "Missing numeric x/y for ui.click"));
             return;
         }
-        const int x = req["x"].get<int>();
-        const int y = req["y"].get<int>();
-        std::string btn_name = req.value("button", "left");
-        std::transform(btn_name.begin(), btn_name.end(), btn_name.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
-        int btn = 0;
-        if (btn_name == "right" || btn_name == "rmb") btn = 1;
-        else if (btn_name != "left" && btn_name != "lmb") {
-            finish_req(pr, make_err_reply(req, "Unknown mouse button (expected left|right): " + btn_name));
+        const double xd = req["x"].get<double>();
+        const double yd = req["y"].get<double>();
+        if (!std::isfinite(xd) || !std::isfinite(yd)) {
+            finish_req(pr, make_err_reply(req, "Non-finite x/y for ui.click"));
             return;
+        }
+        const int x = static_cast<int>(std::lround(xd));
+        const int y = static_cast<int>(std::lround(yd));
+        int btn = 0;
+        const char *btn_key = req.contains("button") ? "button" : (req.contains("btn") ? "btn" : nullptr);
+        if (btn_key && !req[btn_key].is_null()) {
+            const Json &bv = req[btn_key];
+            if (bv.is_number_integer() || bv.is_number_unsigned()) {
+                const int64_t bi = bv.is_number_unsigned() ? static_cast<int64_t>(bv.get<uint64_t>()) : bv.get<int64_t>();
+                if (bi == 0 || bi == 1) {
+                    btn = static_cast<int>(bi);
+                } else {
+                    finish_req(pr, make_err_reply(req, "Unknown mouse button (expected left|right or 0|1)"));
+                    return;
+                }
+            } else if (bv.is_string()) {
+                std::string btn_name = to_lower_ascii(bv.get<std::string>());
+                if (btn_name == "left" || btn_name == "lmb" || btn_name == "0") btn = 0;
+                else if (btn_name == "right" || btn_name == "rmb" || btn_name == "1") btn = 1;
+                else {
+                    finish_req(pr, make_err_reply(req, "Unknown mouse button (expected left|right or 0|1): " + btn_name));
+                    return;
+                }
+            } else {
+                finish_req(pr, make_err_reply(req, "Invalid mouse button type (expected string or 0|1)"));
+                return;
+            }
         }
         const bool ok = wops.ui_click(x, y, btn);
         Json r = make_base_reply(req, ok);
@@ -1550,7 +1686,7 @@ void serve_client(Sock client) {
         // Heavy archive decode / BVH build / GPU screenshot runs OFF the EE thread.
         const std::string req_cmd = get_cmd_name(pr->req);
         if (req_cmd == "screenshot") {
-            const std::string path = pr->req.value("path", "");
+            const std::string path = read_string_field(pr->req, "path", "");
             if (path.empty()) {
                 if (!write_frame(client, make_err_reply(pr->req, "Missing path for screenshot"))) break;
                 continue;
@@ -1571,8 +1707,8 @@ void serve_client(Sock client) {
             continue;
         }
         if (req_cmd == "map.load") {
-            const std::string path = pr->req.value("path", "");
-            const std::string expect_sha = pr->req.value("expect_sha", "");
+            const std::string path = read_string_field(pr->req, "path", "");
+            const std::string expect_sha = read_string_field(pr->req, "expect_sha", "");
             if (path.empty()) {
                 if (!write_frame(client, make_err_reply(pr->req, "Missing path for map.load"))) break;
                 continue;
@@ -1586,13 +1722,13 @@ void serve_client(Sock client) {
             }
         }
 
-        const bool fire_and_forget = pr->req.value("async", false);
+        const bool fire_and_forget = read_boolish(pr->req, "async", false);
         int wait_ms = 3000;
         if (req_cmd == "sim") {
-            const std::string op = pr->req.value("op", "");
+            const std::string op = read_string_field(pr->req, "op", "");
             if (op == "step" || pr->req.contains("step")) {
                 const int frames = std::clamp(
-                    pr->req.contains("step") ? pr->req.value("step", 1) : pr->req.value("frames", 1),
+                    pr->req.contains("step") ? read_int_field(pr->req, "step", 1) : read_int_field(pr->req, "frames", 1),
                     0, 240);
                 wait_ms = std::max(3000, frames * 40 + 2000);
             }
@@ -1875,7 +2011,12 @@ extern "C" void live_link_pump() {
     while (!local.empty()) {
         auto pr = std::move(local.front());
         local.pop_front();
-        execute_on_ee(pr);
+        try {
+            execute_on_ee(pr);
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "[live_link] command exception: %s\n", e.what());
+            finish_req(pr, make_err_reply(pr->req, std::string("live_link error: ") + e.what()));
+        }
     }
 }
 

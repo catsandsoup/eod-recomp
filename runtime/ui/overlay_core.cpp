@@ -62,6 +62,9 @@
 #include "../../src/live_link.h"
 extern "C" void f_00176710(void);  // RequestPhysicsPause
 extern "C" void f_001766F8(void);  // RequestPhysicsUnpause
+extern "C" void f_002E2EC8(void);  // CareerGetActiveGarageSlot() -> slot index
+extern "C" void f_002E1D18(void);  // CareerGarageGetSlotVehicleId(slot)
+extern "C" void f_002D60B0(void);  // CareerSetPaintShopVehicleId(vid)
 extern "C" void f_002E2F00(void);  // CareerSetHubExitFlag(int)
 extern uint64_t kernel_vblank_count();
 extern uint64_t kernel_menu_hold_frames();
@@ -115,6 +118,7 @@ bool g_alt;
 std::mutex g_ui_tree_mtx;
 std::string g_ui_screen = "none";
 std::vector<OverlayUiWidget> g_ui_widgets;
+std::string g_pending_activate_id;
 
 void publish_ui_tree(const std::string &screen, std::vector<OverlayUiWidget> widgets) {
     std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
@@ -174,6 +178,8 @@ struct PaintStudioUiState {
     bool free_orbit_active = false;
     int undo_steps = 0;
     int redo_steps = 0;
+    float last_top_bar_bottom = 0.0f;
+    float last_right_inset = 0.0f;
     char hex_buf[16] = "#E63946";
     uint32_t last_hex_rgba = 0u;
     std::string toast_msg;
@@ -350,9 +356,21 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         }
     };
 
-    const float ui_scale = std::clamp(static_cast<float>(h) / 720.0f, 1.0f, 2.0f);
+    // Unified HiDPI scale: 1.0 @ 720p, 1.5 @ 1080p, 2.0 @ 1440p, 3.0 @ 4K, 4.0 @ 5K (clamped safely).
+    const float ui_scale = std::clamp(std::min(static_cast<float>(w) / 1280.0f, static_cast<float>(h) / 720.0f), 0.75f, 4.0f);
     const float aspect = (h > 0) ? (static_cast<float>(w) / static_cast<float>(h)) : (16.0f / 9.0f);
     ImGuiIO &io = ImGui::GetIO();
+
+    // g_font_main is baked at 96px in ensure_context(); scale via io.FontGlobalScale + PushFont
+    // so every window, child, tab bar, and tooltip renders at exact logical size on frame 1
+    // (14px @ 720p, 21px @ 1080p, 28px @ 1440p, 42px @ 4K, 56px @ 5K) without SetWindowFontScale compounding.
+    ImFont *ps_font = g_font_main ? g_font_main : ImGui::GetFont();
+    const float base_font = (ps_font && ps_font->FontSize > 1.0f) ? ps_font->FontSize : std::max(1.0f, ImGui::GetFontSize());
+    const float ps_font_px = 14.0f * ui_scale;
+    const float ps_font_scale = std::clamp(ps_font_px / base_font, 0.08f, 3.0f);
+    const float prev_font_global_scale = io.FontGlobalScale;
+    io.FontGlobalScale = ps_font_scale;
+    ImGui::PushFont(ps_font);
 
     // Poll mouse buttons (RMB/MMB/Alt) on Windows so viewport orbit/pan/brush-resize always work
     bool rmb = g_ps_ui.mouse_btn_ex[1];
@@ -365,21 +383,30 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 #endif
     const bool lmb = g_mouse_down || g_ps_ui.mouse_btn_ex[0];
 
-    // 2026 Dark-Glass Livery Studio palette (Forza/GT7/Wreckfest benchmark, >=75% unobstructed viewport)
+    // 2026 Dark-Glass Livery Studio palette (Forza/GT7/Wreckfest benchmark, >=72% unobstructed viewport)
     const ImVec4 col_accent(0.95f, 0.56f, 0.14f, 1.0f);
     const ImVec4 col_accent_hi(1.00f, 0.67f, 0.28f, 1.0f);
     const ImVec4 col_save(0.14f, 0.66f, 0.36f, 0.96f);
     const ImVec4 col_save_hi(0.18f, 0.78f, 0.44f, 1.0f);
     const ImVec4 col_danger(0.68f, 0.20f, 0.20f, 0.92f);
 
+    const ImVec2 win_pad(8.0f * ui_scale, 6.0f * ui_scale);
+    const ImVec2 frame_pad(7.0f * ui_scale, 5.0f * ui_scale);
+    const ImVec2 item_spacing(5.0f * ui_scale, 5.0f * ui_scale);
+    const ImVec2 inner_spacing(4.0f * ui_scale, 4.0f * ui_scale);
+
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 9.0f * ui_scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f * ui_scale);
     ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 4.0f * ui_scale);
     ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 5.0f * ui_scale);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.5f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * ui_scale, 6.0f * ui_scale));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.0f * ui_scale, 5.0f * ui_scale));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(1.0f, 0.5f * ui_scale));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, std::max(0.5f, 0.25f * ui_scale));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, win_pad);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, frame_pad);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, item_spacing);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, inner_spacing);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 10.0f * ui_scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 10.0f * ui_scale);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.055f, 0.062f, 0.075f, 0.84f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.04f, 0.045f, 0.055f, 0.65f));
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.00f, 1.00f, 1.00f, 0.16f));
@@ -426,8 +453,17 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
     };
 
     const float margin = 8.0f * ui_scale;
-    const float top_h = 38.0f * ui_scale;
-    const float hint_h = 24.0f * ui_scale;
+    const float frame_h = ImGui::GetFrameHeight();
+    const float top_h = std::max(42.0f * ui_scale, frame_h + 2.0f * win_pad.y + 4.0f * ui_scale);
+    static constexpr const char *kHint =
+        "LMB / X: Paint  |  RMB / R-Stick: Orbit  |  Wheel / LT-RT: Zoom  |  Ctrl+Z/Y: Undo/Redo  |  M: Symmetry  |  Tab: Hide UI";
+    const float hpx = 13.0f * ui_scale;
+    const ImVec2 hsz = ps_font->CalcTextSizeA(hpx, static_cast<float>(w) * 0.92f, 0.0f, kHint);
+    const float hint_h = std::max(26.0f * ui_scale, hsz.y + 8.0f * ui_scale);
+    const float action_btn_h = std::max(28.0f * ui_scale, frame_h + 4.0f * ui_scale);
+
+    g_ps_ui.last_top_bar_bottom = 0.0f;
+    g_ps_ui.last_right_inset = 0.0f;
 
     if (studio.hud_hidden()) {
         ImGui::SetNextWindowPos(ImVec2(margin, margin), ImGuiCond_Always);
@@ -435,7 +471,6 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         if (ImGui::Begin("##PaintStudioUnhide", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize |
                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(0.92f * ui_scale);
             if (ImGui::Button("Show UI [H]")) {
                 studio.set_hud_hidden(false);
                 play(frontend::Sound::Move);
@@ -450,18 +485,40 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         if (ImGui::Begin("##PaintStudioTopBar", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(0.88f * ui_scale);
-            const std::string car_name = studio.car_stem().empty() ? "Vehicle" : studio.car_stem();
+            const float save_w = ImGui::CalcTextSize("Save").x + 2.0f * frame_pad.x + 14.0f * ui_scale;
+            const float exit_w = ImGui::CalcTextSize("Exit").x + 2.0f * frame_pad.x + 14.0f * ui_scale;
+            const float right_w = save_w + item_spacing.x + exit_w;
+            const float right_limit = ImGui::GetWindowWidth() - win_pad.x - right_w - 8.0f * ui_scale;
+            auto fits_btn = [&](const char *lbl) {
+                return ImGui::GetCursorPosX() + ImGui::CalcTextSize(lbl).x + 2.0f * frame_pad.x <= right_limit;
+            };
+            auto fits_txt = [&](const char *lbl) {
+                return ImGui::GetCursorPosX() + ImGui::CalcTextSize(lbl).x <= right_limit;
+            };
+            auto bar_sep = [&]() {
+                if (fits_txt("|")) {
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextDisabled("|");
+                    ImGui::SameLine(0.0f, item_spacing.x);
+                }
+            };
+
+            std::string car_name = studio.car_stem().empty() ? "Vehicle" : studio.car_stem();
+            if (car_name.size() > 18) car_name = car_name.substr(0, 15) + "...";
+            ImGui::AlignTextToFramePadding();
             ImGui::TextColored(col_accent_hi, "%s", car_name.c_str());
-            ImGui::SameLine();
+            ImGui::SameLine(0.0f, item_spacing.x);
             char badge[32];
             std::snprintf(badge, sizeof(badge), "CAR #%u", studio.vehicle_id());
-            ImGui::TextDisabled("%s", badge);
-            ImGui::SameLine();
-            ImGui::TextDisabled("|");
-            ImGui::SameLine();
+            if (fits_txt(badge)) {
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextDisabled("%s", badge);
+                ImGui::SameLine(0.0f, item_spacing.x);
+            }
+            bar_sep();
 
             for (int i = 0; i < 7; ++i) {
+                if (!fits_btn(kPresetShort[i])) break;
                 const bool active = !g_ps_ui.free_orbit_active && static_cast<int>(studio.active_preset()) == i;
                 if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                 if (ImGui::Button(kPresetShort[i])) {
@@ -472,9 +529,9 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 if (active) ImGui::PopStyleColor();
                 rec_item(std::string("ps_cam_") + std::to_string(i), kPresetLabels[i], "pill", true, active);
                 tooltip(kPresetLabels[i]);
-                ImGui::SameLine();
+                ImGui::SameLine(0.0f, item_spacing.x);
             }
-            {
+            if (fits_btn("Orbit")) {
                 const bool active = g_ps_ui.free_orbit_active;
                 if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                 if (ImGui::Button("Orbit")) {
@@ -485,16 +542,16 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 if (active) ImGui::PopStyleColor();
                 rec_item("ps_cam_orbit", "Free Orbit", "pill", true, active);
                 tooltip("Free Orbit (RMB drag / R-Stick)");
-                ImGui::SameLine();
+                ImGui::SameLine(0.0f, item_spacing.x);
             }
 
-            ImGui::TextDisabled("|");
-            ImGui::SameLine();
+            bar_sep();
 
             const struct { const char *lbl; uint32_t rw, rh; } kRes[3] = {
                 {"2K", 2048u, 1024u}, {"4K", 4096u, 2048u}, {"8K", 8192u, 4096u}
             };
             for (int i = 0; i < 3; ++i) {
+                if (!fits_btn(kRes[i].lbl)) break;
                 const bool active = studio.width() == kRes[i].rw;
                 if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                 if (ImGui::Button(kRes[i].lbl)) {
@@ -504,47 +561,49 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 }
                 if (active) ImGui::PopStyleColor();
                 rec_item(std::string("ps_res_") + kRes[i].lbl, kRes[i].lbl, "pill", true, active);
-                ImGui::SameLine();
+                ImGui::SameLine(0.0f, item_spacing.x);
             }
 
-            ImGui::TextDisabled("|");
-            ImGui::SameLine();
+            bar_sep();
 
             char undo_lbl[32], redo_lbl[32];
             std::snprintf(undo_lbl, sizeof(undo_lbl), "Undo (%d)", g_ps_ui.undo_steps);
             std::snprintf(redo_lbl, sizeof(redo_lbl), "Redo (%d)", g_ps_ui.redo_steps);
-            ImGui::BeginDisabled(!studio.can_undo());
-            if (ImGui::Button(undo_lbl)) {
-                if (studio.undo()) {
-                    g_ps_ui.undo_steps = std::max(0, g_ps_ui.undo_steps - 1);
-                    g_ps_ui.redo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.redo_steps + 1);
+            if (fits_btn(undo_lbl)) {
+                ImGui::BeginDisabled(!studio.can_undo());
+                if (ImGui::Button(undo_lbl)) {
+                    if (studio.undo()) {
+                        g_ps_ui.undo_steps = std::max(0, g_ps_ui.undo_steps - 1);
+                        g_ps_ui.redo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.redo_steps + 1);
+                    }
+                    play(frontend::Sound::Move);
                 }
-                play(frontend::Sound::Move);
+                rec_item("ps_undo", "Undo", "button", studio.can_undo(), false);
+                ImGui::EndDisabled();
+                tooltip("Undo (Ctrl+Z)");
+                ImGui::SameLine(0.0f, item_spacing.x);
             }
-            rec_item("ps_undo", "Undo", "button", studio.can_undo(), false);
-            ImGui::EndDisabled();
-            tooltip("Undo (Ctrl+Z)");
-            ImGui::SameLine();
-            ImGui::BeginDisabled(!studio.can_redo());
-            if (ImGui::Button(redo_lbl)) {
-                if (studio.redo()) {
-                    g_ps_ui.redo_steps = std::max(0, g_ps_ui.redo_steps - 1);
-                    g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+            if (fits_btn(redo_lbl)) {
+                ImGui::BeginDisabled(!studio.can_redo());
+                if (ImGui::Button(redo_lbl)) {
+                    if (studio.redo()) {
+                        g_ps_ui.redo_steps = std::max(0, g_ps_ui.redo_steps - 1);
+                        g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+                    }
+                    play(frontend::Sound::Move);
                 }
-                play(frontend::Sound::Move);
+                rec_item("ps_redo", "Redo", "button", studio.can_redo(), false);
+                ImGui::EndDisabled();
+                tooltip("Redo (Ctrl+Y)");
+                ImGui::SameLine(0.0f, item_spacing.x);
             }
-            rec_item("ps_redo", "Redo", "button", studio.can_redo(), false);
-            ImGui::EndDisabled();
-            tooltip("Redo (Ctrl+Y)");
 
             // Right-aligned primary Save + Exit buttons
-            const float right_w = 114.0f * ui_scale;
-            const float target_x = std::max(ImGui::GetCursorPosX() + 8.0f * ui_scale,
-                                            ImGui::GetWindowWidth() - right_w - 8.0f * ui_scale);
+            const float target_x = std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - win_pad.x - right_w);
             ImGui::SameLine(target_x);
             ImGui::PushStyleColor(ImGuiCol_Button, col_save);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col_save_hi);
-            if (ImGui::Button("Save", ImVec2(54.0f * ui_scale, 0.0f))) {
+            if (ImGui::Button("Save", ImVec2(save_w, 0.0f))) {
                 std::string design_id;
                 if (studio.save_current(&design_id)) {
                     ps_show_toast("Saved to liveries/");
@@ -556,9 +615,9 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
             ImGui::PopStyleColor(2);
             rec_item("ps_save", "Save", "button", true, false);
             tooltip("Save livery to liveries/");
-            ImGui::SameLine();
+            ImGui::SameLine(0.0f, item_spacing.x);
             ImGui::PushStyleColor(ImGuiCol_Button, col_danger);
-            if (ImGui::Button("Exit", ImVec2(48.0f * ui_scale, 0.0f))) {
+            if (ImGui::Button("Exit", ImVec2(exit_w, 0.0f))) {
                 studio.close(true);
                 play(frontend::Sound::Back);
             }
@@ -567,19 +626,23 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
             tooltip("Save & Exit Paint Studio (Esc)");
         }
         ImGui::End();
+        g_ps_ui.last_top_bar_bottom = margin + top_h;
 
         // ---- 2. Left Slim Dark-Glass Tool Rail ----------------------------------------
-        const float rail_w = 62.0f * ui_scale;
-        const float rail_h = 266.0f * ui_scale;
+        float max_rail_lbl = 0.0f;
+        for (const char *s : {"Brush", "Fill", "Decal", "Drop", "Symmetry", "Stock", "Daylight", "Shop Bay"}) {
+            max_rail_lbl = std::max(max_rail_lbl, ImGui::CalcTextSize(s).x);
+        }
+        const float rail_w = std::max(92.0f * ui_scale, max_rail_lbl + 2.0f * frame_pad.x + 2.0f * win_pad.x + 6.0f * ui_scale);
+        const float bh = std::max(30.0f * ui_scale, frame_h + 4.0f * ui_scale);
+        const float rail_h = 7.0f * bh + 8.0f * item_spacing.y + 2.0f * win_pad.y + 10.0f * ui_scale;
         const float rail_y = std::max(top_h + 2.0f * margin, (static_cast<float>(h) - rail_h) * 0.48f);
         ImGui::SetNextWindowPos(ImVec2(margin, rail_y), ImGuiCond_Always);
         ImGui::SetNextWindowSize(ImVec2(rail_w, rail_h), ImGuiCond_Always);
         if (ImGui::Begin("##PaintStudioToolRail", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(0.84f * ui_scale);
             const float bw = -1.0f;
-            const float bh = 30.0f * ui_scale;
             const struct { paint_studio::ToolKind kind; const char *id; const char *lbl; const char *tip; } kTools[4] = {
                 {paint_studio::ToolKind::Brush,      "ps_tool_brush",      "Brush", "Freehand 3D Brush (LMB drag)"},
                 {paint_studio::ToolKind::Fill,       "ps_tool_fill",       "Fill",  "Whole-Car Base Fill (LMB click)"},
@@ -601,7 +664,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
             {
                 const bool sym = studio.symmetry();
                 if (sym) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
-                if (ImGui::Button("Sym", ImVec2(bw, bh))) {
+                if (ImGui::Button("Symmetry", ImVec2(bw, bh))) {
                     studio.set_symmetry(!sym);
                     ps_show_toast(!sym ? "Mirror Symmetry: ON" : "Mirror Symmetry: OFF");
                     play(frontend::Sound::Move);
@@ -623,7 +686,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
             }
             {
                 const bool day = studio.daylight_preview();
-                if (ImGui::Button(day ? "Day" : "Bay", ImVec2(bw, bh))) {
+                if (ImGui::Button(day ? "Daylight" : "Shop Bay", ImVec2(bw, bh))) {
                     studio.set_daylight_preview(!day);
                     ps_show_toast(!day ? "Lighting: Daylight" : "Lighting: Shop Bay");
                     play(frontend::Sound::Move);
@@ -636,14 +699,19 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 
         // Optional Stock Livery Drawer tucked beside left rail
         if (g_ps_ui.stock_drawer_open) {
+            const float close_w = ImGui::CalcTextSize("X").x + 2.0f * frame_pad.x;
+            const float drawer_w = std::max(210.0f * ui_scale,
+                                            ImGui::CalcTextSize("STOCK LIVERIES").x + close_w + 2.0f * win_pad.x + 24.0f * ui_scale);
+            const float drawer_h = std::min(240.0f * ui_scale,
+                                            std::max(140.0f * ui_scale, static_cast<float>(h) - rail_y - hint_h - 2.0f * margin));
             ImGui::SetNextWindowPos(ImVec2(margin + rail_w + 6.0f * ui_scale, rail_y), ImGuiCond_Always);
-            ImGui::SetNextWindowSize(ImVec2(196.0f * ui_scale, 230.0f * ui_scale), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(drawer_w, drawer_h), ImGuiCond_Always);
             if (ImGui::Begin("##PaintStudioStockDrawer", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_NoSavedSettings)) {
-                ImGui::SetWindowFontScale(0.86f * ui_scale);
+                ImGui::AlignTextToFramePadding();
                 ImGui::TextColored(col_accent_hi, "STOCK LIVERIES");
-                ImGui::SameLine(ImGui::GetWindowWidth() - 28.0f * ui_scale);
+                ImGui::SameLine(std::max(ImGui::GetCursorPosX() + item_spacing.x, ImGui::GetContentRegionMax().x - close_w));
                 if (ImGui::SmallButton("X")) g_ps_ui.stock_drawer_open = false;
                 ImGui::Separator();
                 const auto &stocks = studio.stock_paints();
@@ -674,12 +742,14 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         const float panel_y = top_h + 2.0f * margin;
         const float max_panel_h = static_cast<float>(h) - panel_y - hint_h - 2.0f * margin;
         if (!g_ps_ui.inspector_open) {
-            ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - 104.0f * ui_scale - margin, panel_y), ImGuiCond_Always);
-            ImGui::SetNextWindowSize(ImVec2(104.0f * ui_scale, 34.0f * ui_scale), ImGuiCond_Always);
+            const float col_w = std::max(128.0f * ui_scale,
+                                         ImGui::CalcTextSize("Inspector [Tab]").x + 2.0f * frame_pad.x + 2.0f * win_pad.x + 10.0f * ui_scale);
+            const float col_h = std::max(34.0f * ui_scale, frame_h + 2.0f * win_pad.y + 4.0f * ui_scale);
+            ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - col_w - margin, panel_y), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(col_w, col_h), ImGuiCond_Always);
             if (ImGui::Begin("##PaintStudioInspectorCollapsed", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
-                ImGui::SetWindowFontScale(0.84f * ui_scale);
                 if (ImGui::Button("Inspector [Tab]", ImVec2(-1, -1))) {
                     g_ps_ui.inspector_open = true;
                     play(frontend::Sound::Move);
@@ -687,16 +757,22 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 rec_item("ps_inspector_toggle", "Open Inspector", "button", true, false);
             }
             ImGui::End();
+            g_ps_ui.last_right_inset = margin + col_w;
         } else {
-            const float panel_w = std::min(238.0f * ui_scale, static_cast<float>(w) * 0.19f);
+            const float tabs_min_w =
+                ImGui::CalcTextSize("Paint").x + ImGui::CalcTextSize("Brush").x +
+                ImGui::CalcTextSize("Layers").x + ImGui::CalcTextSize("File").x +
+                8.0f * frame_pad.x + 3.0f * item_spacing.x + 2.0f * win_pad.x + 16.0f * ui_scale;
+            const float panel_w = std::clamp(std::max(264.0f * ui_scale, tabs_min_w), 180.0f, static_cast<float>(w) * 0.23f);
             ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - panel_w - margin, panel_y), ImGuiCond_Always);
             ImGui::SetNextWindowSize(ImVec2(panel_w, std::max(220.0f, max_panel_h)), ImGuiCond_Always);
             if (ImGui::Begin("##PaintStudioInspector", nullptr,
                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_NoSavedSettings)) {
-                ImGui::SetWindowFontScale(0.84f * ui_scale);
+                const float collapse_w = ImGui::CalcTextSize(">>").x + 2.0f * frame_pad.x;
+                ImGui::AlignTextToFramePadding();
                 ImGui::TextColored(col_accent_hi, "INSPECTOR");
-                ImGui::SameLine(panel_w - 30.0f * ui_scale);
+                ImGui::SameLine(std::max(ImGui::GetCursorPosX() + item_spacing.x, ImGui::GetContentRegionMax().x - collapse_w));
                 if (ImGui::SmallButton(">>")) {
                     g_ps_ui.inspector_open = false;
                     play(frontend::Sound::Move);
@@ -722,7 +798,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                             paint_studio::rgba_g(cur_rgba) / 255.0f,
                             paint_studio::rgba_b(cur_rgba) / 255.0f
                         };
-                        ImGui::SetNextItemWidth(panel_w - 22.0f * ui_scale);
+                        ImGui::SetNextItemWidth(std::max(120.0f * ui_scale, ImGui::GetContentRegionAvail().x));
                         if (ImGui::ColorPicker3("##ColorPicker", col,
                                                 ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
                                                     ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_NoInputs)) {
@@ -736,8 +812,11 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                             g_ps_ui.last_hex_rgba = nr;
                         }
 
-                        ImGui::SetNextItemWidth(panel_w - 64.0f * ui_scale);
-                        if (ImGui::InputText("Hex", g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf),
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted("Hex");
+                        ImGui::SameLine(0.0f, item_spacing.x);
+                        ImGui::SetNextItemWidth(std::max(80.0f * ui_scale, ImGui::GetContentRegionAvail().x));
+                        if (ImGui::InputText("##ps_hex", g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf),
                                              ImGuiInputTextFlags_CharsNoBlank | ImGuiInputTextFlags_EnterReturnsTrue)) {
                             uint32_t parsed = 0;
                             if (ps_parse_hex_rgb(g_ps_ui.hex_buf, parsed)) {
@@ -747,9 +826,10 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                         }
                         rec_item("ps_hex_input", "Hex Color", "control", true, false);
 
-                        const float sw = std::floor((panel_w - 28.0f * ui_scale - 7.0f * 3.0f * ui_scale) / 8.0f);
+                        const float sw_gap = 3.0f * ui_scale;
+                        const float sw = std::max(12.0f * ui_scale, std::floor((ImGui::GetContentRegionAvail().x - 7.0f * sw_gap) / 8.0f));
                         for (int i = 0; i < 16; ++i) {
-                            if (i % 8 != 0) ImGui::SameLine(0.0f, 3.0f * ui_scale);
+                            if (i % 8 != 0) ImGui::SameLine(0.0f, sw_gap);
                             const uint32_t sc = kSwatches[i].rgba;
                             const ImVec4 sv(paint_studio::rgba_r(sc) / 255.0f,
                                             paint_studio::rgba_g(sc) / 255.0f,
@@ -769,9 +849,9 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 
                         ImGui::Separator();
                         ImGui::TextDisabled("FINISH");
-                        const float fw = (panel_w - 28.0f * ui_scale) / 3.0f;
+                        const float fw = std::max(40.0f * ui_scale, (ImGui::GetContentRegionAvail().x - item_spacing.x) * 0.5f);
                         for (int f = 0; f < 6; ++f) {
-                            if (f % 3 != 0) ImGui::SameLine();
+                            if (f % 2 != 0) ImGui::SameLine(0.0f, item_spacing.x);
                             const bool sel = studio.active_finish() == kFinishes[f].kind;
                             if (sel) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                             if (ImGui::Button(kFinishes[f].label, ImVec2(fw, 0.0f))) {
@@ -785,7 +865,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 
                         ImGui::Spacing();
                         ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
-                        if (ImGui::Button("Apply Base Fill", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                        if (ImGui::Button("Apply Base Fill", ImVec2(-1.0f, action_btn_h))) {
                             studio.fill_whole_car(studio.color_rgba(), studio.active_finish());
                             ps_record_edit(studio);
                             ps_show_toast("Painted whole car");
@@ -799,6 +879,12 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                     // Tab 2: Brush & Decals
                     if (ImGui::BeginTabItem("Brush")) {
                         rec_item("ps_tab_brush", "Brush", "tab", true, true);
+                        const float max_lbl = std::max({ImGui::CalcTextSize("Hardness").x,
+                                                        ImGui::CalcTextSize("Opacity").x,
+                                                        ImGui::CalcTextSize("Height").x}) + item_spacing.x + 6.0f * ui_scale;
+                        const float slider_w = std::max(80.0f * ui_scale, ImGui::GetContentRegionAvail().x - max_lbl);
+                        ImGui::PushItemWidth(slider_w);
+
                         float sz = studio.brush_size_px();
                         if (ImGui::SliderFloat("Size", &sz, 4.0f, 256.0f, "%.0f px")) {
                             studio.set_brush_size_px(sz);
@@ -824,9 +910,9 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 
                         ImGui::Separator();
                         ImGui::TextDisabled("DECAL STAMPS");
-                        const float dw = (panel_w - 26.0f * ui_scale) * 0.5f;
+                        const float dw = std::max(40.0f * ui_scale, (ImGui::GetContentRegionAvail().x - item_spacing.x) * 0.5f);
                         for (int i = 0; i < 8; ++i) {
-                            if (i % 2 != 0) ImGui::SameLine();
+                            if (i % 2 != 0) ImGui::SameLine(0.0f, item_spacing.x);
                             const bool sel = g_ps_ui.selected_decal == i;
                             if (sel) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                             if (ImGui::Button(kDecalLabels[i], ImVec2(dw, 0.0f))) {
@@ -840,8 +926,10 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                         ImGui::SliderFloat("Width", &g_ps_ui.decal_w, 0.04f, 1.0f, "%.2f");
                         ImGui::SliderFloat("Height", &g_ps_ui.decal_h, 0.04f, 1.0f, "%.2f");
                         ImGui::SliderFloat("Angle", &g_ps_ui.decal_rot, -180.0f, 180.0f, "%.0f deg");
+                        ImGui::PopItemWidth();
+
                         ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
-                        if (ImGui::Button("Stamp on Panel", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                        if (ImGui::Button("Stamp on Panel", ImVec2(-1.0f, action_btn_h))) {
                             const float u = studio.last_hit().hit ? studio.last_hit().uv[0] : 0.5f;
                             const float v = studio.last_hit().hit ? studio.last_hit().uv[1] : 0.5f;
                             studio.add_stripe_or_decal(kDecalShapes[g_ps_ui.selected_decal], u, v,
@@ -872,7 +960,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                                     ps_record_edit(studio);
                                 }
                                 rec_item("ps_layer_vis_" + std::to_string(ly.id), "Toggle " + ly.name, "toggle", true, vis);
-                                ImGui::SameLine();
+                                ImGui::SameLine(0.0f, item_spacing.x);
                                 ImGui::Text("%s", ly.name.c_str());
                                 float lop = ly.opacity;
                                 ImGui::SetNextItemWidth(-1.0f);
@@ -881,13 +969,13 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                                 }
                                 if (ImGui::SmallButton("Up")) { studio.move_layer(ly.id, +1); ps_record_edit(studio); }
                                 rec_item("ps_layer_up_" + std::to_string(ly.id), "Layer Up " + ly.name, "button", true, false);
-                                ImGui::SameLine();
+                                ImGui::SameLine(0.0f, item_spacing.x);
                                 if (ImGui::SmallButton("Dn")) { studio.move_layer(ly.id, -1); ps_record_edit(studio); }
                                 rec_item("ps_layer_dn_" + std::to_string(ly.id), "Layer Down " + ly.name, "button", true, false);
-                                ImGui::SameLine();
+                                ImGui::SameLine(0.0f, item_spacing.x);
                                 if (ImGui::SmallButton("Dup")) { studio.duplicate_layer(ly.id); ps_record_edit(studio); }
                                 rec_item("ps_layer_dup_" + std::to_string(ly.id), "Duplicate " + ly.name, "button", true, false);
-                                ImGui::SameLine();
+                                ImGui::SameLine(0.0f, item_spacing.x);
                                 if (ImGui::SmallButton("Del")) { studio.delete_layer(ly.id); ps_record_edit(studio); }
                                 rec_item("ps_layer_del_" + std::to_string(ly.id), "Delete " + ly.name, "button", true, false);
                                 ImGui::Separator();
@@ -902,7 +990,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                     if (ImGui::BeginTabItem("File")) {
                         rec_item("ps_tab_file", "File", "tab", true, true);
                         ImGui::PushStyleColor(ImGuiCol_Button, col_save);
-                        if (ImGui::Button("Save to Garage", ImVec2(-1.0f, 30.0f * ui_scale))) {
+                        if (ImGui::Button("Save to Garage", ImVec2(-1.0f, action_btn_h))) {
                             std::string design_id;
                             if (studio.save_current(&design_id)) {
                                 ps_show_toast("Saved to liveries/");
@@ -916,7 +1004,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 
                         ImGui::Spacing();
                         ImGui::BeginDisabled(!overlay_platform_can_pick_file());
-                        if (ImGui::Button("Import PNG...", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                        if (ImGui::Button("Import PNG...", ImVec2(-1.0f, action_btn_h))) {
                             if (overlay_platform_pick_file()) {
                                 g_ps_ui.pending_import_png = true;
                             }
@@ -926,7 +1014,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                         rec_item("ps_import_png", "Import PNG", "button", overlay_platform_can_pick_file(), false);
 
                         ImGui::Checkbox("Include UV Wireframe", &g_ps_ui.export_wireframe);
-                        if (ImGui::Button("Export PNG", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                        if (ImGui::Button("Export PNG", ImVec2(-1.0f, action_btn_h))) {
                             const std::string dir = studio.user_data_root() + "/liveries/exports";
                             std::error_code ec;
                             std::filesystem::create_directories(host_path(dir), ec);
@@ -942,14 +1030,14 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                         rec_item("ps_export_png", "Export PNG", "button", true, false);
 
                         ImGui::Separator();
-                        if (ImGui::Button("Audit Snap", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                        if (ImGui::Button("Audit Snap", ImVec2(-1.0f, action_btn_h))) {
                             ps_audit_snap(studio);
                             play(frontend::Sound::Select);
                         }
                         rec_item("ps_audit_snap", "Audit Snap", "button", true, false);
 
                         ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
-                        if (ImGui::Button("Exit & Save", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                        if (ImGui::Button("Exit & Save", ImVec2(-1.0f, action_btn_h))) {
                             studio.close(true);
                             play(frontend::Sound::Select);
                         }
@@ -957,7 +1045,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                         rec_item("ps_exit_save", "Exit & Save", "button", true, false);
 
                         ImGui::PushStyleColor(ImGuiCol_Button, col_danger);
-                        if (ImGui::Button("Exit & Discard", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                        if (ImGui::Button("Exit & Discard", ImVec2(-1.0f, action_btn_h))) {
                             studio.close(false);
                             play(frontend::Sound::Back);
                         }
@@ -970,13 +1058,10 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 }
             }
             ImGui::End();
+            g_ps_ui.last_right_inset = margin + panel_w;
         }
 
         // ---- 4. Bottom Subtle Control-Hint Bar ----------------------------------------
-        static constexpr const char *kHint =
-            "LMB / X: Paint  |  RMB / R-Stick: Orbit  |  Wheel / LT-RT: Zoom  |  Ctrl+Z/Y: Undo/Redo  |  M: Symmetry  |  Tab: Hide UI";
-        const float hpx = 13.0f * ui_scale;
-        const ImVec2 hsz = g_font_main->CalcTextSizeA(hpx, static_cast<float>(w) * 0.92f, 0.0f, kHint);
         const float hpad_x = 14.0f * ui_scale;
         const float hx = (static_cast<float>(w) - hsz.x) * 0.5f - hpad_x;
         const float hy = static_cast<float>(h) - hint_h - margin;
@@ -984,12 +1069,14 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                           IM_COL32(14, 16, 20, 198), 12.0f * ui_scale);
         dl->AddRect(ImVec2(hx, hy), ImVec2(hx + hsz.x + 2.0f * hpad_x, hy + hint_h),
                     IM_COL32(255, 255, 255, 36), 12.0f * ui_scale, 0, 1.0f);
-        dl->AddText(g_font_main, hpx, ImVec2(hx + hpad_x, hy + (hint_h - hsz.y) * 0.5f),
+        dl->AddText(ps_font, hpx, ImVec2(hx + hpad_x, hy + (hint_h - hsz.y) * 0.5f),
                     IM_COL32(214, 222, 232, 220), kHint);
     }
 
     ImGui::PopStyleColor(16);
-    ImGui::PopStyleVar(8);
+    ImGui::PopStyleVar(12);
+    io.FontGlobalScale = prev_font_global_scale;
+    ImGui::PopFont();
 
     // Publish semantic UI tree for MCP ui.tree / ui.activate
     publish_ui_tree("paint_studio", std::move(widgets));
@@ -1168,7 +1255,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         const ImVec2 center(cur_nx * static_cast<float>(w), cur_ny * static_cast<float>(h));
         const float rad = (studio.active_tool() == paint_studio::ToolKind::Eyedropper)
                               ? (10.0f * ui_scale)
-                              : std::clamp(studio.brush_size_px() * 0.45f * ui_scale, 6.0f, 110.0f);
+                              : std::clamp(studio.brush_size_px() * 0.45f * ui_scale, 6.0f * ui_scale, 110.0f * ui_scale);
         const uint32_t c = studio.color_rgba();
         const ImU32 col_ring = IM_COL32(paint_studio::rgba_r(c), paint_studio::rgba_g(c), paint_studio::rgba_b(c), 240);
         dl->AddCircle(center, rad + 1.5f, IM_COL32(0, 0, 0, 210), 40, 2.6f);
@@ -1675,26 +1762,38 @@ void apply(const frontend::Effects &fx) {
     if (fx.save) config_save(g_config_path);
     if (fx.close) open_menu(false);
     if (fx.open_paint_shop && g_ram && !paint_studio::Studio::instance().is_open()) {
-        uint32_t vid = 0xFFFFFFFFu;
-        if (const eod::CDBGarageSlot *slot = eod::Garage_GetSlot(eod::Garage_GetActiveCarIndex())) {
-            if (slot->vehicle_id != 0u && slot->vehicle_id != 0xFFFFFFFFu) {
-                vid = slot->vehicle_id;
+        const EEState saved_ee = g_ee;
+        // Mirror retail Sweeny's Garage transition (gen/rec_106.c:3285-3292):
+        // f_002E2EC8() -> f_002E1D18(slot) -> f_002D60B0(vid) -> f_002E2F00(1).
+        f_002E2EC8();
+        uint32_t slot_idx = g_ee.r[2].uw[0];
+        if (slot_idx == 0xFFFFFFFFu || slot_idx >= 16u) {
+            slot_idx = eod::Garage_GetActiveCarIndex();
+        }
+        g_ee.r[4].ud[0] = slot_idx;
+        f_002E1D18();
+        uint32_t vid = g_ee.r[2].uw[0];
+        if (vid == 0u || vid == 0xFFFFFFFFu) {
+            if (const eod::CDBGarageSlot *slot = eod::Garage_GetSlot(slot_idx)) {
+                if (slot->vehicle_id != 0u && slot->vehicle_id != 0xFFFFFFFFu) {
+                    vid = slot->vehicle_id;
+                }
             }
         }
-        if (vid == 0xFFFFFFFFu) {
+        if (vid == 0u || vid == 0xFFFFFFFFu) {
             const uint32_t cur = ee_r32(0x003D81C4u);
             if (cur != 0u && cur != 0xFFFFFFFFu) vid = cur;
         }
-        if (vid != 0xFFFFFFFFu) {
-            ee_w32(0x003D81C4u, vid);
+        if (vid != 0u && vid != 0xFFFFFFFFu) {
+            g_ee.r[4].ud[0] = vid;
+            f_002D60B0();             // writes 0x003D81C4 (read by f_002D6098() in CareerRun)
             ee_w32(0x003E5C34u, 0u);  // prevent auto-reopening Sweeny's menu on exit
-            const EEState saved_ee = g_ee;
             g_ee.r[4].sd[0] = 1;
-            f_002E2F00();
-            g_ee = saved_ee;
+            f_002E2F00();             // sets 0x003D93A8=1 & 0x004AAFCC=1 -> CareerRun -> f_002D5760()
         } else if (g_menu) {
             g_menu->set_status("No active Career vehicle for Paint Shop.");
         }
+        g_ee = saved_ee;
     }
     if (fx.quit) {
         g_error_result = 2;
@@ -2182,6 +2281,23 @@ void overlay_frame() {
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
     menu_script(in);
+    {
+        std::string act_id;
+        {
+            std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+            act_id.swap(g_pending_activate_id);
+        }
+        if (!act_id.empty() && g_open && g_menu) {
+            const auto &rows = g_menu->rows();
+            for (size_t i = 0; i < rows.size(); ++i) {
+                if (rows[i].id == act_id && rows[i].enabled && rows[i].kind != frontend::RowKind::Header) {
+                    g_menu->select(static_cast<int>(i));
+                    in.accept = true;
+                    break;
+                }
+            }
+        }
+    }
     g_menu->set_time_ms(platform_time_us() / 1000);
     {
         std::string picked;
@@ -2362,6 +2478,8 @@ void overlay_frame() {
                                        ? g_menu->browser_items()
                                        : std::vector<frontend::Menu::BrowserItem>{};
         const auto &mod_cards = g_menu->mod_manager().cards();
+        std::vector<uint8_t> row_emitted(rows.size(), 0);
+        bool any_row_emitted = false;
         for (const auto &ht : g_hits) {
             const float hw = ht.x1 - ht.x0, hh = ht.y1 - ht.y0;
             if (hw <= 0.0f || hh <= 0.0f) continue;
@@ -2428,6 +2546,10 @@ void overlay_frame() {
             case frontend_draw::HitSlider:
                 if (ht.index >= 0 && static_cast<size_t>(ht.index) < rows.size()) {
                     const auto &row = rows[static_cast<size_t>(ht.index)];
+                    if (ht.kind == frontend_draw::HitRow) {
+                        row_emitted[static_cast<size_t>(ht.index)] = 1;
+                        any_row_emitted = true;
+                    }
                     wd.id = row.id + (ht.kind == frontend_draw::HitLeft ? ":prev"
                                      : ht.kind == frontend_draw::HitRight ? ":next"
                                      : ht.kind == frontend_draw::HitSlider ? ":slider" : "");
@@ -2477,6 +2599,26 @@ void overlay_frame() {
                 break;
             }
             widgets.push_back(std::move(wd));
+        }
+        // Expose scrolled-off-screen actionable rows (e.g. qr_jump_hub in Career Quick Rail)
+        // with zero rect so ui.activate routes through overlay_ui_activate cleanly.
+        if (any_row_emitted) {
+            for (size_t i = 0; i < rows.size(); ++i) {
+                if (row_emitted[i]) continue;
+                const auto &row = rows[i];
+                if (row.kind == frontend::RowKind::Header || row.id.empty()) continue;
+                OverlayUiWidget wd;
+                wd.id = row.id;
+                wd.label = row.label;
+                wd.role = (row.kind == frontend::RowKind::Action) ? "button"
+                        : (row.kind == frontend::RowKind::Toggle) ? "toggle"
+                        : (row.kind == frontend::RowKind::Choice) ? "choice"
+                        : (row.kind == frontend::RowKind::Check) ? "checkbox" : "row";
+                wd.x = wd.y = wd.w = wd.h = 0.0f;
+                wd.enabled = row.enabled;
+                wd.selected = (g_menu->selected() == static_cast<int>(i));
+                widgets.push_back(std::move(wd));
+            }
         }
         const std::string scr = g_menu->quick_rail_open() ? "quick_rail"
                               : g_menu->home_hub_open() ? "home_hub"
@@ -2856,6 +2998,27 @@ void overlay_frame() {
                                   ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
                                   IM_COL32(0, 0, 0, 170), 4.0f * ui_scale);
                 dl->AddText(font, px, p, IM_COL32(255, 255, 255, 235), t);
+            } else if (paint_studio_open && g_ps_ui.last_top_bar_bottom > 0.0f) {
+                // Place below Paint Studio top bar and left of Inspector so nothing collides.
+                const float ps_scale = std::clamp(std::min(c.w / 1280.0f, c.h / 720.0f), 0.75f, 4.0f);
+                const float margin = 8.0f * ps_scale;
+                ImFont *font = c.font ? c.font : ImGui::GetFont();
+                const float px = 14.0f * ps_scale;
+                const ImVec2 sz = font->CalcTextSizeA(px, 1e9f, 0.0f, t);
+                const float pad_x = 7.0f * ps_scale;
+                const float pad_y = 3.0f * ps_scale;
+                const float right_edge = (g_ps_ui.last_right_inset > 0.0f)
+                                             ? (c.w - g_ps_ui.last_right_inset - margin)
+                                             : (c.w - margin);
+                const float top_y = g_ps_ui.last_top_bar_bottom + margin;
+                const ImVec2 p(right_edge - sz.x - pad_x, top_y + pad_y);
+                dl->AddRectFilled(ImVec2(p.x - pad_x, p.y - pad_y),
+                                  ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
+                                  IM_COL32(14, 16, 20, 198), 5.0f * ps_scale);
+                dl->AddRect(ImVec2(p.x - pad_x, p.y - pad_y),
+                            ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
+                            IM_COL32(255, 255, 255, 36), 5.0f * ps_scale, 0, 1.0f);
+                dl->AddText(font, px, p, IM_COL32(255, 255, 255, 235), t);
             } else {
                 frontend_draw::draw_fps(dl, c, t);
             }
@@ -2948,6 +3111,20 @@ void overlay_mix_audio(int16_t *stereo, int frames) {
         for (int c = 0; c < 2; c++) stereo[i * 2 + c] = (int16_t)std::clamp(stereo[i * 2 + c] + s, -32768, 32767);
         g_snd_pos += step;
     }
+}
+
+extern "C" bool overlay_ui_activate(const char *id) {
+    if (!g_open || !g_menu || !id || !*id) return false;
+    const auto &rows = g_menu->rows();
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].id == id && rows[i].kind != frontend::RowKind::Header) {
+            if (!rows[i].enabled) return false;
+            std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+            g_pending_activate_id = id;
+            return true;
+        }
+    }
+    return false;
 }
 
 // Defaults for platforms without their own hooks (headless POSIX builds).
