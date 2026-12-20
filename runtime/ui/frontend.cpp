@@ -1612,6 +1612,7 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     game_frontend::Snapshot s;
     if (net_) s = net_->snapshot();
     const bool in_career = (s.ee_state == 5 || s.ee_state == 6 || s.ee_state == 7);
+    const bool in_career_roam = (s.ee_state == 6); // EEStateKind::CareerRoam
     const bool in_career_eve = (s.ee_state == 7); // EEStateKind::CareerEve
     const bool in_online = (s.phase == game_frontend::Snapshot::Phase::Racing ||
                             s.phase == game_frontend::Snapshot::Phase::Loading);
@@ -1630,6 +1631,10 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
                        "View the live roster, scores, roles, and active mutator rules."));
     if (in_career && !in_career_eve) {
         r.push_back(header("CAREER QUICK ACTIONS"));
+        if (in_career_roam) {
+            r.push_back(action("qr_paint_shop", "PAINT SHOP", "[ OPEN ]",
+                               "Open the 3D Paint Studio for your active Career vehicle."));
+        }
         r.push_back(action("qr_career_save", "SAVE CAREER NOW", "[ SAVE ]",
                            "Save your Career progress and extended garage immediately."));
         r.push_back(action("qr_warp_home", "WARP: HOME BASE", "[ WARP ]", "Teleport to your Trailer."));
@@ -2158,6 +2163,14 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     // Screen D Quick Rail actions
     if (id == "qr_resume") { quick_rail_ = false; save_prompt_ = false; fx.close = true; return; }
+    if (id == "qr_paint_shop") {
+        quick_rail_ = false;
+        save_prompt_ = false;
+        fx.open_paint_shop = true;
+        fx.close = true;
+        fx.sound = Sound::Select;
+        return;
+    }
     if (id == "qr_force_reset") {
         if (net_) {
             game_frontend::Command jc{};

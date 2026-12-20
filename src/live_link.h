@@ -2,6 +2,7 @@
 #include "battle_driver.h"
 #include <cstdint>
 #include <string>
+#include <vector>
 
 extern "C" {
 void live_link_init();
@@ -47,6 +48,18 @@ struct InspectBridgeOps {
     bool (*inspect_click)(int x, int y) = nullptr;
 };
 
+struct UiWidgetNode {
+    std::string id;
+    std::string label;
+    std::string role;
+    float x = 0.0f;
+    float y = 0.0f;
+    float w = 0.0f;
+    float h = 0.0f;
+    bool enabled = true;
+    bool selected = false;
+};
+
 struct WorldStateSnapshot {
     std::string screen;
     std::string map_name;
@@ -69,13 +82,19 @@ struct WorldStateSnapshot {
     int window_w = 0;
     int window_h = 0;
     float fps = 0.0f;
+    std::string renderer_backend;  // "plume_vulkan" | "d3d11" | "software"
+    bool tracy_enabled = false;
+    float frame_time_ms = 0.0f;
 };
+
+using UiTreeFn = bool (*)(std::string &out_screen, std::vector<UiWidgetNode> &out_widgets);
 
 struct WorldBridgeOps {
     bool (*get_world_state)(WorldStateSnapshot &out) = nullptr;
     bool (*input_tap)(const std::string &button, int frames) = nullptr;
     bool (*ui_click)(int x, int y, int button) = nullptr;  // 0=left, 1=right
     void (*tick_inputs)() = nullptr;
+    UiTreeFn get_ui_tree = nullptr;
 };
 
 void set_guest_ops(const GuestOps &ops);
@@ -86,6 +105,9 @@ void set_inspect_bridge_ops(const InspectBridgeOps &ops);
 InspectBridgeOps inspect_bridge_ops();
 void set_world_bridge_ops(const WorldBridgeOps &ops);
 WorldBridgeOps world_bridge_ops();
+void set_ui_tree_provider(UiTreeFn fn);
+UiTreeFn ui_tree_provider();
+void update_runtime_telemetry(const std::string &renderer_backend, bool tracy_enabled, float frame_time_ms);
 
 // Direct test helpers (safe in standalone tests without EOD_LIVE_PORT or full runtime).
 bool start_on_port(uint16_t port);

@@ -265,6 +265,11 @@ struct LiveLinkServer {
     eod::live_link::GuestOps ops{};
     eod::live_link::PaintBridgeOps paint_ops{};
     eod::live_link::InspectBridgeOps inspect_ops{};
+    eod::live_link::WorldBridgeOps world_ops{};
+    eod::live_link::UiTreeFn ui_tree_fn = nullptr;
+    std::string telemetry_backend;
+    bool telemetry_tracy = false;
+    float telemetry_frame_ms = 0.0f;
 
     std::mutex state_mu;
     Sock listen_sock = kInvalidSock;
@@ -355,6 +360,44 @@ std::string get_cmd_name(const Json &req) {
     if (req.contains("t") && req["t"].is_string()) return req["t"].get<std::string>();
     if (req.contains("cmd") && req["cmd"].is_string()) return req["cmd"].get<std::string>();
     return "";
+}
+
+std::string to_lower_ascii(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+bool query_ui_tree(std::string &out_screen, std::vector<eod::live_link::UiWidgetNode> &out_widgets) {
+    out_screen.clear();
+    out_widgets.clear();
+    auto &srv = server();
+    eod::live_link::UiTreeFn fn = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(srv.ops_mu);
+        fn = srv.world_ops.get_ui_tree ? srv.world_ops.get_ui_tree : srv.ui_tree_fn;
+    }
+    if (!fn) return false;
+    return fn(out_screen, out_widgets);
+}
+
+const char *default_renderer_backend() {
+#if defined(EOD_VULKAN) || defined(EOD_PLUME)
+    return "plume_vulkan";
+#elif defined(_WIN32)
+    return "d3d11";
+#else
+    return "software";
+#endif
+}
+
+bool default_tracy_enabled() {
+#ifdef TRACY_ENABLE
+    return true;
+#else
+    return false;
+#endif
 }
 
 Json build_state_json(const eod::live_link::GuestOps &ops) {
@@ -1118,6 +1161,277 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    if (cmd == "world.full_state") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        eod::live_link::WorldStateSnapshot snap{};
+        const bool has_bridge = (wops.get_world_state && wops.get_world_state(snap));
+
+        const uint32_t mode_id = g_ram ? ee_r32(kAddrMode) : 0u;
+        const bool paused = g_ram ? (ee_r32(kAddrPauseState) != 0u || srv.pause_hold) : srv.pause_hold;
+
+        std::string screen = snap.screen;
+        if (screen.empty()) {
+            if (snap.paint_open) screen = "paint_studio";
+            else if (snap.overlay_open) screen = "play_hub";
+            else if (mode_id == 0x08000226u) screen = "career_homebase";
+            else if (g_ram && ee_r32(kAddrCarCountPhys) > 0u) screen = paused ? "race_paused" : "race_live";
+            else screen = "menu";
+        }
+
+        std::string map_name = snap.map_name;
+        if (map_name.empty()) {
+            if (const auto m = eod::vfs::active_map()) map_name = m->title;
+        }
+
+        Json car_pos = {0.0f, 0.0f, 0.0f};
+        float car_speed = 0.0f;
+        float car_hp = 1.0f;
+        if (const uint32_t car = resolve_car(0u)) {
+            car_pos = {rf(car + kCarPose + 36u), rf(car + kCarPose + 40u), rf(car + kCarPose + 44u)};
+            const float vx = rf(car + kCarVel);
+            const float vy = rf(car + kCarVel + 4u);
+            const float vz = rf(car + kCarVel + 8u);
+            car_speed = std::sqrt(vx * vx + vy * vy + vz * vz);
+            const float dmg = rf(car + kCarDamage);
+            const bool wrecked = (ee_r32(car + kCarWreck) != 0u);
+            car_hp = wrecked ? 0.0f : std::clamp(1.0f - dmg, 0.0f, 1.0f);
+        }
+
+        Json r = make_base_reply(req, true);
+        r["screen"] = screen;
+        r["map"] = map_name;
+        r["mode_id"] = mode_id;
+        r["bridge_connected"] = has_bridge;
+        r["career"] = {
+            {"active", snap.career_active},
+            {"money", snap.career_money},
+            {"garage_count", snap.career_garage_count},
+            {"current_vehicle_id", snap.career_current_vehicle_id},
+            {"in_eve", snap.career_in_eve},
+        };
+        r["overlay"] = {
+            {"open", snap.overlay_open},
+            {"active_panel", snap.overlay_active_panel.empty() ? (snap.overlay_open ? "unified_hub" : "none") : snap.overlay_active_panel},
+        };
+        r["paint_studio"] = {
+            {"open", snap.paint_open},
+            {"car_stem", snap.paint_car_stem},
+            {"livery_id", snap.paint_livery_id},
+            {"camera_preset", snap.paint_camera_preset},
+            {"layer_count", snap.paint_layer_count},
+            {"resolution", snap.paint_resolution},
+        };
+        r["player_car"] = {
+            {"pos", car_pos},
+            {"speed", car_speed},
+            {"hp", car_hp},
+            {"model_handle", snap.player_model_handle},
+        };
+        r["inspector"] = {
+            {"active", snap.inspector_active},
+            {"capture_requested", snap.inspector_capture_requested},
+        };
+        r["window"] = {
+            {"w", snap.window_w},
+            {"h", snap.window_h},
+        };
+        std::string tel_backend;
+        bool tel_tracy = false;
+        float tel_frame_ms = 0.0f;
+        {
+            std::lock_guard<std::mutex> lk(srv.ops_mu);
+            tel_backend = srv.telemetry_backend;
+            tel_tracy = srv.telemetry_tracy;
+            tel_frame_ms = srv.telemetry_frame_ms;
+        }
+        const std::string renderer_backend = !snap.renderer_backend.empty() ? snap.renderer_backend
+                                           : (!tel_backend.empty() ? tel_backend : default_renderer_backend());
+        const bool tracy_enabled = snap.tracy_enabled || tel_tracy || default_tracy_enabled();
+        const float frame_time_ms = snap.frame_time_ms > 0.0f ? snap.frame_time_ms
+                                  : (tel_frame_ms > 0.0f ? tel_frame_ms
+                                  : (snap.fps > 0.0f ? 1000.0f / snap.fps : 0.0f));
+
+        r["fps"] = snap.fps;
+        r["renderer_backend"] = renderer_backend;
+        r["tracy_enabled"] = tracy_enabled;
+        r["frame_time_ms"] = frame_time_ms;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "ui.tree") {
+        std::string screen;
+        std::vector<eod::live_link::UiWidgetNode> widgets;
+        const bool ok = query_ui_tree(screen, widgets);
+        if (!ok) {
+            finish_req(pr, make_err_reply(req, "UI tree provider unavailable"));
+            return;
+        }
+        Json arr = Json::array();
+        for (const auto &w : widgets) {
+            arr.push_back({
+                {"id", w.id},
+                {"label", w.label},
+                {"role", w.role},
+                {"x", w.x},
+                {"y", w.y},
+                {"w", w.w},
+                {"h", w.h},
+                {"enabled", w.enabled},
+                {"selected", w.selected},
+            });
+        }
+        Json r = make_base_reply(req, true);
+        r["screen"] = screen;
+        r["widgets"] = std::move(arr);
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "ui.activate") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        if (!wops.ui_click) {
+            finish_req(pr, make_err_reply(req, "UI click bridge unavailable"));
+            return;
+        }
+        std::string want_id;
+        if (req.contains("widget_id") && req["widget_id"].is_string()) {
+            want_id = req["widget_id"].get<std::string>();
+        } else if (req.contains("id") && req["id"].is_string()) {
+            want_id = req["id"].get<std::string>();
+        }
+        const std::string want_label = (req.contains("label") && req["label"].is_string())
+                                           ? req["label"].get<std::string>()
+                                           : "";
+        if (want_id.empty() && want_label.empty()) {
+            finish_req(pr, make_err_reply(req, "Missing id or label for ui.activate"));
+            return;
+        }
+        std::string screen;
+        std::vector<eod::live_link::UiWidgetNode> widgets;
+        if (!query_ui_tree(screen, widgets)) {
+            finish_req(pr, make_err_reply(req, "UI tree provider unavailable"));
+            return;
+        }
+        const std::string id_low = to_lower_ascii(want_id);
+        const std::string lbl_low = to_lower_ascii(want_label);
+        const eod::live_link::UiWidgetNode *match = nullptr;
+
+        // 1. Exact case-insensitive match on id
+        if (!id_low.empty()) {
+            for (const auto &w : widgets) {
+                if (to_lower_ascii(w.id) == id_low) { match = &w; break; }
+            }
+        }
+        // 2. Exact case-insensitive match on label
+        if (!match && !lbl_low.empty()) {
+            for (const auto &w : widgets) {
+                if (to_lower_ascii(w.label) == lbl_low) { match = &w; break; }
+            }
+        }
+        // 3. Unambiguous substring fallback (prefer label when provided, else id)
+        if (!match) {
+            std::vector<const eod::live_link::UiWidgetNode *> hits;
+            const std::string &needle = !lbl_low.empty() ? lbl_low : id_low;
+            const bool search_label = !lbl_low.empty();
+            for (const auto &w : widgets) {
+                const std::string hay = to_lower_ascii(search_label ? w.label : w.id);
+                if (!needle.empty() && hay.find(needle) != std::string::npos) {
+                    hits.push_back(&w);
+                }
+            }
+            if (hits.size() == 1) {
+                match = hits[0];
+            } else if (hits.size() > 1) {
+                Json r = make_err_reply(req, "Ambiguous widget match");
+                Json matches = Json::array();
+                for (const auto *h : hits) matches.push_back({{"id", h->id}, {"label", h->label}});
+                r["matches"] = std::move(matches);
+                finish_req(pr, std::move(r));
+                return;
+            }
+        }
+
+        if (!match) {
+            finish_req(pr, make_err_reply(req, "widget not found"));
+            return;
+        }
+        if (!match->enabled) {
+            finish_req(pr, make_err_reply(req, "widget is disabled: " + match->id));
+            return;
+        }
+        const int cx = static_cast<int>(std::lround(match->x + match->w * 0.5f));
+        const int cy = static_cast<int>(std::lround(match->y + match->h * 0.5f));
+        const bool ok = wops.ui_click(cx, cy, 0);
+        Json r = make_base_reply(req, ok);
+        r["screen"] = screen;
+        r["activated"] = {
+            {"id", match->id},
+            {"label", match->label},
+            {"role", match->role},
+            {"x", cx},
+            {"y", cy},
+        };
+        if (!ok) r["error"] = "ui_click dispatch failed";
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "input.tap") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        if (!wops.input_tap) {
+            finish_req(pr, make_err_reply(req, "Input bridge unavailable"));
+            return;
+        }
+        std::string button = req.value("button", "");
+        std::transform(button.begin(), button.end(), button.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        const int frames = std::clamp(req.value("frames", 4), 1, 120);
+        if (button.empty()) {
+            finish_req(pr, make_err_reply(req, "Missing button name for input.tap"));
+            return;
+        }
+        const bool ok = wops.input_tap(button, frames);
+        Json r = make_base_reply(req, ok);
+        r["button"] = button;
+        r["frames"] = frames;
+        if (!ok) r["error"] = "Unknown or unsupported button: " + button;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "ui.click") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        if (!wops.ui_click) {
+            finish_req(pr, make_err_reply(req, "UI click bridge unavailable"));
+            return;
+        }
+        if (!req.contains("x") || !req.contains("y") || !req["x"].is_number() || !req["y"].is_number()) {
+            finish_req(pr, make_err_reply(req, "Missing numeric x/y for ui.click"));
+            return;
+        }
+        const int x = req["x"].get<int>();
+        const int y = req["y"].get<int>();
+        std::string btn_name = req.value("button", "left");
+        std::transform(btn_name.begin(), btn_name.end(), btn_name.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        int btn = 0;
+        if (btn_name == "right" || btn_name == "rmb") btn = 1;
+        else if (btn_name != "left" && btn_name != "lmb") {
+            finish_req(pr, make_err_reply(req, "Unknown mouse button (expected left|right): " + btn_name));
+            return;
+        }
+        const bool ok = wops.ui_click(x, y, btn);
+        Json r = make_base_reply(req, ok);
+        r["x"] = x;
+        r["y"] = y;
+        r["button"] = (btn == 1) ? "right" : "left";
+        finish_req(pr, std::move(r));
+        return;
+    }
+
     finish_req(pr, make_err_reply(req, "Unknown command: " + cmd));
 }
 
@@ -1386,6 +1700,38 @@ InspectBridgeOps inspect_bridge_ops() {
     return srv.inspect_ops;
 }
 
+void set_world_bridge_ops(const WorldBridgeOps &ops) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.world_ops = ops;
+}
+
+WorldBridgeOps world_bridge_ops() {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    return srv.world_ops;
+}
+
+void set_ui_tree_provider(UiTreeFn fn) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.ui_tree_fn = fn;
+}
+
+UiTreeFn ui_tree_provider() {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    return srv.ui_tree_fn;
+}
+
+void update_runtime_telemetry(const std::string &renderer_backend, bool tracy_enabled, float frame_time_ms) {
+    auto &srv = server();
+    std::lock_guard<std::mutex> lk(srv.ops_mu);
+    srv.telemetry_backend = renderer_backend;
+    srv.telemetry_tracy = tracy_enabled;
+    srv.telemetry_frame_ms = frame_time_ms;
+}
+
 bool start_on_port(uint16_t port) {
     stop();
     init_sockets();
@@ -1471,11 +1817,16 @@ extern "C" void live_link_init() {
     auto &srv = server();
     if (srv.running.load() || srv.init_attempted) return;
     srv.init_attempted = true;
+    constexpr uint16_t kDefaultLivePort = 47777u;
     const char *env = std::getenv("EOD_LIVE_PORT");
-    if (!env || !*env) return;
-    const long val = std::strtol(env, nullptr, 10);
-    if (val <= 0 || val > 65535) return;
-    eod::live_link::start_on_port(static_cast<uint16_t>(val));
+    uint16_t port = kDefaultLivePort;
+    if (env && *env) {
+        char *end = nullptr;
+        const long val = std::strtol(env, &end, 10);
+        if (end == env || val == 0 || val < 0 || val > 65535) return;  // disabled when EOD_LIVE_PORT=0 or invalid
+        port = static_cast<uint16_t>(val);
+    }
+    eod::live_link::start_on_port(port);
 }
 
 extern "C" void live_link_pump() {
@@ -1484,9 +1835,15 @@ extern "C" void live_link_pump() {
     if (!srv.running.load()) return;
 
     eod::live_link::GuestOps ops;
+    eod::live_link::WorldBridgeOps wops;
     {
         std::lock_guard<std::mutex> lk(srv.ops_mu);
         ops = srv.ops;
+        wops = srv.world_ops;
+    }
+
+    if (wops.tick_inputs) {
+        wops.tick_inputs();
     }
 
     // Complete any N-frame single-step window that just finished its Nth simulation tick.

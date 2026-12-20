@@ -70,6 +70,17 @@ bool overlay_changed();
 bool overlay_texture(uint32_t id, OverlayTexture &out);
 // The font atlas (RGBA), and a number that changes when it does (texture id 1).
 const uint32_t *overlay_font(int &w, int &h, uint32_t &generation);
+// Thread-safe semantic UI snapshot of interactive buttons/tabs/pills/controls on screen.
+struct OverlayUiWidget {
+    std::string id;
+    std::string label;
+    std::string role;
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    bool enabled = true;
+    bool selected = false;
+};
+bool overlay_ui_tree(std::string &out_screen, std::vector<OverlayUiWidget> &out_widgets);
+
 // The overlay is drawn into screenshots too (EOD_SCREENSHOT_OVERLAY=0 turns it off).
 bool overlay_in_screenshots();
 

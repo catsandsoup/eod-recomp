@@ -907,15 +907,37 @@ int main() {
             CHECK(hub.rows()[find(hub, "play_targets")].value == "2 TARGETS");
         }
 
-        // Solo launch emits LaunchTransition (target=3) with rules.targets propagated and FILL (AUTO) filling grid
+        // Solo launch emits LaunchTransition (target=3) with rules.targets propagated and GAME DEFAULT ai_bots=-1
         hub.select(find(hub, "launch_solo"));
         Effects hfx = hub.update(act);
         CHECK(hfx.close && !hnet->got.empty() &&
               hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
               hnet->got.back().transition.target == 3 &&
               hnet->got.back().transition.humans == 1 &&
-              hnet->got.back().transition.ai_bots == static_cast<int>(battle_layout::kMaxCars) - 1 &&
+              hnet->got.back().transition.ai_bots == -1 &&
               hnet->got.back().transition.rules.targets == 2);
+
+        // Stepping play_ai left from GAME DEFAULT wraps to FILL (kMaxCars - 1 BOTS) and propagates to LaunchTransition
+        {
+            const int ai_row = find(hub, "play_ai");
+            CHECK(ai_row >= 0 && hub.rows()[ai_row].value == "GAME DEFAULT");
+            if (ai_row >= 0) {
+                const int fill = static_cast<int>(battle_layout::kMaxCars) - 1;
+                hub.select(ai_row);
+                Input step_l = none(); step_l.dx = -1;
+                Input step_r = none(); step_r.dx = 1;
+                hub.update(step_l);
+                CHECK(hub.rows()[find(hub, "play_ai")].value == "FILL (" + std::to_string(fill) + " BOTS)");
+                hub.select(find(hub, "launch_solo"));
+                hub.update(act);
+                CHECK(!hnet->got.empty() &&
+                      hnet->got.back().kind == game_frontend::Command::Kind::LaunchTransition &&
+                      hnet->got.back().transition.ai_bots == fill);
+                hub.select(find(hub, "play_ai"));
+                hub.update(step_r);
+                CHECK(hub.rows()[find(hub, "play_ai")].value == "GAME DEFAULT");
+            }
+        }
 
         // Split-Screen 4P launch emits LaunchTransition (target=4, humans=4)
         hub.set_session_kind(game_frontend::SessionKind::SplitScreen);

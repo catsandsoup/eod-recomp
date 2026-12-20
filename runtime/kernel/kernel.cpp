@@ -34,6 +34,7 @@
 
 void iop_pad_vblank();
 void game_patches_vblank();  // src/game_patches.cpp
+extern "C" void live_link_pump();  // src/live_link.cpp (weak no-op in src/game_patches.cpp)
 [[noreturn]] void app_exit(int code);  // main.cpp
 
 extern "C" volatile int g_ee_irq_pending;
@@ -340,6 +341,7 @@ static void hold_for_menu() {
             LOG(LOG_CORE, "window closed - exiting");
             app_exit(0);
         }
+        live_link_pump();
         overlay_frame();
     }
     g_next_vblank_us = platform_time_us() + (uint64_t)kVblankPeriodUs;

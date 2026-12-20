@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -33,7 +34,9 @@
 #include "../core/crash_handler.h"
 #include "../core/log.h"
 #include "../gs/gs.h"
+#include "../gs/gs_hw.h"
 #include "../gs/modern_scene.h"
+#include "core/memory.h"
 #include "../platform/platform.h"
 #include "../platform/presentation.h"
 #include "../core/frame_pacing.h"
@@ -47,6 +50,7 @@
 #include "../platform/pad_script.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "../../src/career_upgrades.h"
 #include "../../src/netplay_modes_sync.h"
 #include "../../src/netplay_session.h"
 #include "../../src/mutator_hooks.h"
@@ -58,6 +62,7 @@
 #include "../../src/live_link.h"
 extern "C" void f_00176710(void);  // RequestPhysicsPause
 extern "C" void f_001766F8(void);  // RequestPhysicsUnpause
+extern "C" void f_002E2F00(void);  // CareerSetHubExitFlag(int)
 extern uint64_t kernel_vblank_count();
 extern uint64_t kernel_menu_hold_frames();
 
@@ -106,6 +111,47 @@ bool g_shift;
 bool g_ctrl;
 bool g_alt;
 
+// ---- Thread-safe Semantic UI Tree Snapshot (for MCP ui.tree / ui.activate) --------
+std::mutex g_ui_tree_mtx;
+std::string g_ui_screen = "none";
+std::vector<OverlayUiWidget> g_ui_widgets;
+
+void publish_ui_tree(const std::string &screen, std::vector<OverlayUiWidget> widgets) {
+    std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+    g_ui_screen = screen;
+    g_ui_widgets = std::move(widgets);
+}
+
+bool provide_live_link_ui_tree(std::string &out_screen, std::vector<eod::live_link::UiWidgetNode> &out_widgets) {
+    std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+    out_screen = g_ui_screen;
+    out_widgets.clear();
+    out_widgets.reserve(g_ui_widgets.size());
+    for (const auto &w : g_ui_widgets) {
+        out_widgets.push_back({w.id, w.label, w.role, w.x, w.y, w.w, w.h, w.enabled, w.selected});
+    }
+    return true;
+}
+
+const char *detect_renderer_backend() {
+#ifdef EOD_HW_SELECT
+    if (gs::hw::g_on) return gs::hw::vulkan_active() ? "plume_vulkan" : "d3d11";
+    return "software";
+#elif defined(EOD_VULKAN) || defined(EOD_PLUME)
+    return gs::hw::g_on ? "plume_vulkan" : "software";
+#elif defined(_WIN32)
+    return gs::hw::g_on ? "d3d11" : "software";
+#else
+    return "software";
+#endif
+}
+
+struct LiveLinkUiTreeRegistrar {
+    LiveLinkUiTreeRegistrar() {
+        eod::live_link::set_ui_tree_provider(provide_live_link_ui_tree);
+    }
+} g_ui_tree_registrar;
+
 // ---- Native C++20 Paint Studio UI state -------------------------------------------
 struct PaintStudioUiState {
     bool mouse_btn_ex[3] = {false, false, false};
@@ -123,11 +169,46 @@ struct PaintStudioUiState {
     float decal_w = 0.22f, decal_h = 0.22f, decal_rot = 0.0f;
     bool export_wireframe = false;
     bool pending_import_png = false;
+    bool inspector_open = true;
+    bool stock_drawer_open = false;
+    bool free_orbit_active = false;
+    int undo_steps = 0;
+    int redo_steps = 0;
+    char hex_buf[16] = "#E63946";
+    uint32_t last_hex_rgba = 0u;
     std::string toast_msg;
     uint64_t toast_until_us = 0;
 };
 PaintStudioUiState g_ps_ui;
 void play(frontend::Sound s);
+
+void ps_record_edit(const paint_studio::Studio &studio) {
+    g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+    g_ps_ui.redo_steps = 0;
+    if (!studio.can_undo()) g_ps_ui.undo_steps = 0;
+}
+
+void ps_sync_history_counts(const paint_studio::Studio &studio) {
+    if (!studio.can_undo()) g_ps_ui.undo_steps = 0;
+    else if (g_ps_ui.undo_steps <= 0) g_ps_ui.undo_steps = 1;
+    if (!studio.can_redo()) g_ps_ui.redo_steps = 0;
+    else if (g_ps_ui.redo_steps <= 0) g_ps_ui.redo_steps = 1;
+}
+
+bool ps_parse_hex_rgb(const char *s, uint32_t &out_rgba) {
+    if (!s) return false;
+    while (*s == ' ' || *s == '\t') ++s;
+    if (*s == '#') ++s;
+    else if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
+    size_t len = 0;
+    while (s[len] && std::isxdigit(static_cast<unsigned char>(s[len]))) ++len;
+    if (len != 6) return false;
+    char buf[7] = {};
+    std::memcpy(buf, s, 6);
+    const uint32_t rgb = static_cast<uint32_t>(std::strtoul(buf, nullptr, 16));
+    out_rgba = (rgb << 8) | 0xFFu;
+    return true;
+}
 
 void ps_show_toast(const std::string &msg) {
     g_ps_ui.toast_msg = msg;
@@ -169,7 +250,14 @@ bool ps_handle_key(int vk, bool down) {
     if (g_context && ImGui::GetIO().WantTextInput) return false;
 
     if (vk >= '1' && vk <= '7') {
+        g_ps_ui.free_orbit_active = false;
         studio.set_camera_preset(static_cast<paint_studio::CameraPreset>(vk - '1'), false);
+        play(frontend::Sound::Move);
+        return true;
+    }
+    if (vk == 0x09 || vk == 0x71) {  // Tab or F2: toggle collapsible Inspector & Layer Stack
+        g_ps_ui.inspector_open = !g_ps_ui.inspector_open;
+        ps_show_toast(g_ps_ui.inspector_open ? "Inspector: Shown [Tab]" : "Inspector: Hidden [Tab]");
         play(frontend::Sound::Move);
         return true;
     }
@@ -192,14 +280,29 @@ bool ps_handle_key(int vk, bool down) {
     }
     if (g_ctrl && vk == 'Z') {
         if (g_shift) {
-            if (studio.redo()) play(frontend::Sound::Move);
+            if (studio.redo()) {
+                g_ps_ui.redo_steps = std::max(0, g_ps_ui.redo_steps - 1);
+                g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+                ps_show_toast("Redo");
+                play(frontend::Sound::Move);
+            }
         } else {
-            if (studio.undo()) play(frontend::Sound::Move);
+            if (studio.undo()) {
+                g_ps_ui.undo_steps = std::max(0, g_ps_ui.undo_steps - 1);
+                g_ps_ui.redo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.redo_steps + 1);
+                ps_show_toast("Undo");
+                play(frontend::Sound::Move);
+            }
         }
         return true;
     }
     if (g_ctrl && vk == 'Y') {
-        if (studio.redo()) play(frontend::Sound::Move);
+        if (studio.redo()) {
+            g_ps_ui.redo_steps = std::max(0, g_ps_ui.redo_steps - 1);
+            g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+            ps_show_toast("Redo");
+            play(frontend::Sound::Move);
+        }
         return true;
     }
     if (vk == 0xDB) {  // '['
@@ -214,6 +317,9 @@ bool ps_handle_key(int vk, bool down) {
         if (studio.hud_hidden()) {
             studio.set_hud_hidden(false);
             play(frontend::Sound::Move);
+        } else if (g_ps_ui.stock_drawer_open) {
+            g_ps_ui.stock_drawer_open = false;
+            play(frontend::Sound::Back);
         } else {
             studio.close(true);
             play(frontend::Sound::Back);
@@ -226,6 +332,23 @@ bool ps_handle_key(int vk, bool down) {
 void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
     auto &studio = paint_studio::Studio::instance();
     if (!studio.is_open()) return;
+
+    ps_sync_history_counts(studio);
+    std::vector<OverlayUiWidget> widgets;
+    widgets.reserve(64);
+    auto rec_item = [&](const std::string &id, const std::string &label, const char *role,
+                        bool enabled = true, bool selected = false) {
+        const ImVec2 mn = ImGui::GetItemRectMin();
+        const ImVec2 mx = ImGui::GetItemRectMax();
+        if (mx.x > mn.x && mx.y > mn.y) {
+            widgets.push_back({id, label, role, mn.x, mn.y, mx.x - mn.x, mx.y - mn.y, enabled, selected});
+        }
+    };
+    auto tooltip = [](const char *text) {
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+            ImGui::SetTooltip("%s", text);
+        }
+    };
 
     const float ui_scale = std::clamp(static_cast<float>(h) / 720.0f, 1.0f, 2.0f);
     const float aspect = (h > 0) ? (static_cast<float>(w) / static_cast<float>(h)) : (16.0f / 9.0f);
@@ -242,41 +365,69 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
 #endif
     const bool lmb = g_mouse_down || g_ps_ui.mouse_btn_ex[0];
 
-    // Style matching Unified Play Hub (warm charcoal + ember orange accent)
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f * ui_scale);
+    // 2026 Dark-Glass Livery Studio palette (Forza/GT7/Wreckfest benchmark, >=75% unobstructed viewport)
+    const ImVec4 col_accent(0.95f, 0.56f, 0.14f, 1.0f);
+    const ImVec4 col_accent_hi(1.00f, 0.67f, 0.28f, 1.0f);
+    const ImVec4 col_save(0.14f, 0.66f, 0.36f, 0.96f);
+    const ImVec4 col_save_hi(0.18f, 0.78f, 0.44f, 1.0f);
+    const ImVec4 col_danger(0.68f, 0.20f, 0.20f, 0.92f);
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 9.0f * ui_scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f * ui_scale);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f * ui_scale, 8.0f * ui_scale));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f * ui_scale, 6.0f * ui_scale));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.08f, 0.07f, 0.06f, 0.90f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.93f, 0.50f, 0.14f, 0.72f));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.98f, 0.96f, 0.92f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.15f, 0.13f, 0.95f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.93f, 0.50f, 0.14f, 0.85f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.00f, 0.62f, 0.22f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.14f, 0.12f, 0.10f, 0.95f));
-    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(0.15f, 0.13f, 0.11f, 0.95f));
-    ImGui::PushStyleColor(ImGuiCol_TabHovered, ImVec4(0.85f, 0.44f, 0.12f, 0.90f));
-    ImGui::PushStyleColor(ImGuiCol_TabActive, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 4.0f * ui_scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 5.0f * ui_scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.5f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * ui_scale, 6.0f * ui_scale));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.0f * ui_scale, 5.0f * ui_scale));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.055f, 0.062f, 0.075f, 0.84f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.04f, 0.045f, 0.055f, 0.65f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.00f, 1.00f, 1.00f, 0.16f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.96f, 0.97f, 0.98f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImVec4(0.58f, 0.63f, 0.70f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.16f, 0.20f, 0.88f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.56f, 0.14f, 0.78f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, col_accent_hi);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.11f, 0.13f, 0.16f, 0.92f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.16f, 0.19f, 0.24f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, col_accent);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, col_accent_hi);
+    ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(0.11f, 0.13f, 0.16f, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_TabHovered, ImVec4(0.88f, 0.48f, 0.12f, 0.85f));
+    ImGui::PushStyleColor(ImGuiCol_TabActive, col_accent);
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, col_accent_hi);
 
     static constexpr const char *kPresetLabels[7] = {
-        "1:3/4", "2:Left", "3:Right", "4:Front Bumper", "5:Rear Bumper", "6:Top", "7:Hood"
+        "Hero 3/4", "Left", "Right", "Front Bumper", "Rear Bumper", "Roof", "Hood"
+    };
+    static constexpr const char *kPresetShort[7] = {
+        "3/4", "Left", "Right", "Front", "Rear", "Roof", "Hood"
     };
     static constexpr const char *kDecalShapes[8] = {
         "racing_stripe", "twin_stripes", "star", "number_plate", "flames", "checker", "lightning", "circle"
     };
     static constexpr const char *kDecalLabels[8] = {
-        "Racing Stripe", "Twin Stripes", "Star", "Number Plate", "Flames", "Checker", "Lightning", "Circle"
+        "Stripe", "Twin", "Star", "Number", "Flames", "Checker", "Bolt", "Circle"
     };
-    static constexpr uint32_t kSwatches[16] = {
-        0xE63946FFu, 0xF77F00FFu, 0xFCBF49FFu, 0x2A9D8FFFu,
-        0x1D3557FFu, 0x457B9DFFu, 0x7209B7FFu, 0xF1FAEEFFu,
-        0x111111FFu, 0x4A4E69FFu, 0x9A8C98FFu, 0x8D5524FFu,
-        0x52B788FFu, 0xD62828FFu, 0xFFD166FFu, 0x06D6A0FFu
+    // Curated 2026 palette: silver, royal blue, race red, carbon black, gold, signal yellow, crisp white + accents
+    static constexpr struct { uint32_t rgba; const char *name; } kSwatches[16] = {
+        {0xC8CDD3FFu, "Metallic Silver"}, {0x1D4ED8FFu, "Royal Blue"},    {0xE63946FFu, "Race Red"},     {0x141619FFu, "Carbon Black"},
+        {0xD4AF37FFu, "Gold"},            {0xFACC15FFu, "Signal Yellow"}, {0xF8FAFCFFu, "Crisp White"},  {0xF97316FFu, "Ember Orange"},
+        {0x0EA5E9FFu, "Ice Blue"},        {0x10B981FFu, "Emerald"},       {0x475569FFu, "Gunmetal"},     {0x1E293BFFu, "Midnight Navy"},
+        {0x7C3AEDFFu, "Ultraviolet"},     {0xB45309FFu, "Copper"},        {0x84CC16FFu, "Track Lime"},   {0x991B1BFFu, "Deep Crimson"},
+    };
+    static constexpr struct { paint_studio::FinishKind kind; const char *label; const char *tip; } kFinishes[6] = {
+        {paint_studio::FinishKind::Solid,    "Gloss",    "High-gloss solid enamel"},
+        {paint_studio::FinishKind::Metallic, "Metallic", "Flake metallic clearcoat"},
+        {paint_studio::FinishKind::Matte,    "Matte",    "Flat non-reflective finish"},
+        {paint_studio::FinishKind::Pearl,    "Pearl",    "Pearlescent flip-flop sheen"},
+        {paint_studio::FinishKind::Chrome,   "Chrome",   "Mirror-polished chrome"},
+        {paint_studio::FinishKind::Rust,     "Rust",     "Weathered demolition patina"},
     };
 
-    const float top_h = 46.0f * ui_scale;
-    const float margin = 10.0f * ui_scale;
+    const float margin = 8.0f * ui_scale;
+    const float top_h = 38.0f * ui_scale;
+    const float hint_h = 24.0f * ui_scale;
 
     if (studio.hud_hidden()) {
         ImGui::SetNextWindowPos(ImVec2(margin, margin), ImGuiCond_Always);
@@ -284,29 +435,56 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         if (ImGui::Begin("##PaintStudioUnhide", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize |
                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(ui_scale);
-            if (ImGui::Button("Show HUD [H]")) {
+            ImGui::SetWindowFontScale(0.92f * ui_scale);
+            if (ImGui::Button("Show UI [H]")) {
                 studio.set_hud_hidden(false);
                 play(frontend::Sound::Move);
             }
+            rec_item("ps_show_hud", "Show UI", "button", true, false);
         }
         ImGui::End();
     } else {
-        // ---- Top Bar -----------------------------------------------------------------
+        // ---- 1. Top Compact Bar -------------------------------------------------------
         ImGui::SetNextWindowPos(ImVec2(margin, margin), ImGuiCond_Always);
         ImGui::SetNextWindowSize(ImVec2(static_cast<float>(w) - 2.0f * margin, top_h), ImGuiCond_Always);
         if (ImGui::Begin("##PaintStudioTopBar", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(ui_scale);
+            ImGui::SetWindowFontScale(0.88f * ui_scale);
+            const std::string car_name = studio.car_stem().empty() ? "Vehicle" : studio.car_stem();
+            ImGui::TextColored(col_accent_hi, "%s", car_name.c_str());
+            ImGui::SameLine();
+            char badge[32];
+            std::snprintf(badge, sizeof(badge), "CAR #%u", studio.vehicle_id());
+            ImGui::TextDisabled("%s", badge);
+            ImGui::SameLine();
+            ImGui::TextDisabled("|");
+            ImGui::SameLine();
+
             for (int i = 0; i < 7; ++i) {
-                const bool active = static_cast<int>(studio.active_preset()) == i;
-                if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
-                if (ImGui::Button(kPresetLabels[i])) {
+                const bool active = !g_ps_ui.free_orbit_active && static_cast<int>(studio.active_preset()) == i;
+                if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                if (ImGui::Button(kPresetShort[i])) {
+                    g_ps_ui.free_orbit_active = false;
                     studio.set_camera_preset(static_cast<paint_studio::CameraPreset>(i), false);
                     play(frontend::Sound::Move);
                 }
                 if (active) ImGui::PopStyleColor();
+                rec_item(std::string("ps_cam_") + std::to_string(i), kPresetLabels[i], "pill", true, active);
+                tooltip(kPresetLabels[i]);
+                ImGui::SameLine();
+            }
+            {
+                const bool active = g_ps_ui.free_orbit_active;
+                if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                if (ImGui::Button("Orbit")) {
+                    g_ps_ui.free_orbit_active = true;
+                    ps_show_toast("Free Orbit: RMB drag or R-Stick");
+                    play(frontend::Sound::Move);
+                }
+                if (active) ImGui::PopStyleColor();
+                rec_item("ps_cam_orbit", "Free Orbit", "pill", true, active);
+                tooltip("Free Orbit (RMB drag / R-Stick)");
                 ImGui::SameLine();
             }
 
@@ -318,305 +496,503 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
             };
             for (int i = 0; i < 3; ++i) {
                 const bool active = studio.width() == kRes[i].rw;
-                if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
+                if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
                 if (ImGui::Button(kRes[i].lbl)) {
                     studio.set_resolution(kRes[i].rw, kRes[i].rh);
-                    ps_show_toast(std::string("Canvas resolution: ") + kRes[i].lbl);
+                    ps_show_toast(std::string("Canvas: ") + kRes[i].lbl);
                     play(frontend::Sound::Select);
                 }
                 if (active) ImGui::PopStyleColor();
+                rec_item(std::string("ps_res_") + kRes[i].lbl, kRes[i].lbl, "pill", true, active);
                 ImGui::SameLine();
             }
 
             ImGui::TextDisabled("|");
             ImGui::SameLine();
 
-            if (ImGui::Button(studio.daylight_preview() ? "Light: Day [L]" : "Light: Bay [L]")) {
-                studio.set_daylight_preview(!studio.daylight_preview());
+            char undo_lbl[32], redo_lbl[32];
+            std::snprintf(undo_lbl, sizeof(undo_lbl), "Undo (%d)", g_ps_ui.undo_steps);
+            std::snprintf(redo_lbl, sizeof(redo_lbl), "Redo (%d)", g_ps_ui.redo_steps);
+            ImGui::BeginDisabled(!studio.can_undo());
+            if (ImGui::Button(undo_lbl)) {
+                if (studio.undo()) {
+                    g_ps_ui.undo_steps = std::max(0, g_ps_ui.undo_steps - 1);
+                    g_ps_ui.redo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.redo_steps + 1);
+                }
                 play(frontend::Sound::Move);
             }
+            rec_item("ps_undo", "Undo", "button", studio.can_undo(), false);
+            ImGui::EndDisabled();
+            tooltip("Undo (Ctrl+Z)");
             ImGui::SameLine();
-            if (ImGui::Button("Hide HUD [H]")) {
-                studio.set_hud_hidden(true);
+            ImGui::BeginDisabled(!studio.can_redo());
+            if (ImGui::Button(redo_lbl)) {
+                if (studio.redo()) {
+                    g_ps_ui.redo_steps = std::max(0, g_ps_ui.redo_steps - 1);
+                    g_ps_ui.undo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.undo_steps + 1);
+                }
                 play(frontend::Sound::Move);
             }
-            ImGui::SameLine();
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.52f, 0.34f, 0.95f));
-            if (ImGui::Button("Audit Snap")) {
-                ps_audit_snap(studio);
+            rec_item("ps_redo", "Redo", "button", studio.can_redo(), false);
+            ImGui::EndDisabled();
+            tooltip("Redo (Ctrl+Y)");
+
+            // Right-aligned primary Save + Exit buttons
+            const float right_w = 114.0f * ui_scale;
+            const float target_x = std::max(ImGui::GetCursorPosX() + 8.0f * ui_scale,
+                                            ImGui::GetWindowWidth() - right_w - 8.0f * ui_scale);
+            ImGui::SameLine(target_x);
+            ImGui::PushStyleColor(ImGuiCol_Button, col_save);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col_save_hi);
+            if (ImGui::Button("Save", ImVec2(54.0f * ui_scale, 0.0f))) {
+                std::string design_id;
+                if (studio.save_current(&design_id)) {
+                    ps_show_toast("Saved to liveries/");
+                } else {
+                    ps_show_toast("Save failed");
+                }
                 play(frontend::Sound::Select);
             }
+            ImGui::PopStyleColor(2);
+            rec_item("ps_save", "Save", "button", true, false);
+            tooltip("Save livery to liveries/");
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Button, col_danger);
+            if (ImGui::Button("Exit", ImVec2(48.0f * ui_scale, 0.0f))) {
+                studio.close(true);
+                play(frontend::Sound::Back);
+            }
             ImGui::PopStyleColor();
+            rec_item("ps_exit", "Exit", "button", true, false);
+            tooltip("Save & Exit Paint Studio (Esc)");
         }
         ImGui::End();
 
-        // ---- Right Side Panel --------------------------------------------------------
-        const float panel_w = std::clamp(350.0f * ui_scale, 300.0f, static_cast<float>(w) * 0.34f);
-        const float panel_y = top_h + 2.0f * margin;
-        const float panel_h = static_cast<float>(h) - panel_y - margin;
-        ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - panel_w - margin, panel_y), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(ImVec2(panel_w, std::max(240.0f, panel_h)), ImGuiCond_Always);
-        if (ImGui::Begin("##PaintStudioSidePanel", nullptr,
+        // ---- 2. Left Slim Dark-Glass Tool Rail ----------------------------------------
+        const float rail_w = 62.0f * ui_scale;
+        const float rail_h = 266.0f * ui_scale;
+        const float rail_y = std::max(top_h + 2.0f * margin, (static_cast<float>(h) - rail_h) * 0.48f);
+        ImGui::SetNextWindowPos(ImVec2(margin, rail_y), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(rail_w, rail_h), ImGuiCond_Always);
+        if (ImGui::Begin("##PaintStudioToolRail", nullptr,
                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(ui_scale);
-            ImGui::Text("PAINT STUDIO  |  %s", studio.car_stem().empty() ? "Vehicle" : studio.car_stem().c_str());
+                             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::SetWindowFontScale(0.84f * ui_scale);
+            const float bw = -1.0f;
+            const float bh = 30.0f * ui_scale;
+            const struct { paint_studio::ToolKind kind; const char *id; const char *lbl; const char *tip; } kTools[4] = {
+                {paint_studio::ToolKind::Brush,      "ps_tool_brush",      "Brush", "Freehand 3D Brush (LMB drag)"},
+                {paint_studio::ToolKind::Fill,       "ps_tool_fill",       "Fill",  "Whole-Car Base Fill (LMB click)"},
+                {paint_studio::ToolKind::Decal,      "ps_tool_decal",      "Decal", "Stamp Stripes & Decals"},
+                {paint_studio::ToolKind::Eyedropper, "ps_tool_eyedropper", "Drop",  "Eyedropper: sample car color"},
+            };
+            for (const auto &t : kTools) {
+                const bool active = studio.active_tool() == t.kind;
+                if (active) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                if (ImGui::Button(t.lbl, ImVec2(bw, bh))) {
+                    studio.set_active_tool(t.kind);
+                    play(frontend::Sound::Move);
+                }
+                if (active) ImGui::PopStyleColor();
+                rec_item(t.id, t.lbl, "pill", true, active);
+                tooltip(t.tip);
+            }
             ImGui::Separator();
-
-            if (ImGui::BeginTabBar("##PaintStudioTabs")) {
-                // ---- Tab 1: Paint & Finishes ----
-                if (ImGui::BeginTabItem("Paint & Finishes")) {
-                    const uint32_t cur_rgba = studio.color_rgba();
-                    float col[3] = {
-                        paint_studio::rgba_r(cur_rgba) / 255.0f,
-                        paint_studio::rgba_g(cur_rgba) / 255.0f,
-                        paint_studio::rgba_b(cur_rgba) / 255.0f
-                    };
-                    if (ImGui::ColorPicker3("##ColorPicker", col,
-                                            ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
-                                                ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_DisplayHSV)) {
-                        studio.set_color_rgba(paint_studio::make_rgba(
-                            static_cast<uint8_t>(std::clamp(col[0] * 255.0f, 0.0f, 255.0f)),
-                            static_cast<uint8_t>(std::clamp(col[1] * 255.0f, 0.0f, 255.0f)),
-                            static_cast<uint8_t>(std::clamp(col[2] * 255.0f, 0.0f, 255.0f)), 255u));
-                    }
-
-                    ImGui::TextUnformatted("Swatches");
-                    const float sw = 28.0f * ui_scale;
-                    for (int i = 0; i < 16; ++i) {
-                        if (i % 8 != 0) ImGui::SameLine();
-                        const uint32_t sc = kSwatches[i];
-                        const ImVec4 sv(paint_studio::rgba_r(sc) / 255.0f,
-                                        paint_studio::rgba_g(sc) / 255.0f,
-                                        paint_studio::rgba_b(sc) / 255.0f, 1.0f);
-                        ImGui::PushID(i);
-                        if (ImGui::ColorButton("##sw", sv, ImGuiColorEditFlags_NoTooltip, ImVec2(sw, sw))) {
-                            studio.set_color_rgba(sc);
-                            play(frontend::Sound::Move);
-                        }
-                        ImGui::PopID();
-                    }
-
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("Finish");
-                    for (int f = 0; f < static_cast<int>(paint_studio::FinishKind::Count); ++f) {
-                        if (f % 3 != 0) ImGui::SameLine();
-                        const auto fk = static_cast<paint_studio::FinishKind>(f);
-                        const bool sel = studio.active_finish() == fk;
-                        if (sel) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
-                        if (ImGui::Button(paint_studio::finish_kind_name(fk))) {
-                            studio.set_active_finish(fk);
-                            play(frontend::Sound::Move);
-                        }
-                        if (sel) ImGui::PopStyleColor();
-                    }
-
-                    ImGui::Spacing();
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 0.95f));
-                    if (ImGui::Button("Whole-Car Paint", ImVec2(-1.0f, 34.0f * ui_scale))) {
-                        studio.fill_whole_car(studio.color_rgba(), studio.active_finish());
-                        ps_show_toast("Painted whole car");
-                        play(frontend::Sound::Select);
-                    }
-                    ImGui::PopStyleColor();
-
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("Stock Arcade / MP Liveries");
-                    const auto &stocks = studio.stock_paints();
-                    if (stocks.empty()) {
-                        ImGui::TextDisabled("No stock liveries indexed for this car.");
-                    } else if (ImGui::BeginChild("##StockList", ImVec2(0, 140.0f * ui_scale), true)) {
-                        for (size_t i = 0; i < stocks.size(); ++i) {
-                            ImGui::PushID(static_cast<int>(i));
-                            const std::string lbl = stocks[i].label.empty()
-                                ? ("Stock #" + std::to_string(stocks[i].vehicle_id))
-                                : stocks[i].label;
-                            if (ImGui::Selectable(lbl.c_str())) {
-                                studio.apply_stock_livery(stocks[i].vehicle_id);
-                                ps_show_toast("Applied stock livery: " + lbl);
-                                play(frontend::Sound::Select);
-                            }
-                            ImGui::PopID();
-                        }
-                        ImGui::EndChild();
-                    }
-                    ImGui::EndTabItem();
+            {
+                const bool sym = studio.symmetry();
+                if (sym) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                if (ImGui::Button("Sym", ImVec2(bw, bh))) {
+                    studio.set_symmetry(!sym);
+                    ps_show_toast(!sym ? "Mirror Symmetry: ON" : "Mirror Symmetry: OFF");
+                    play(frontend::Sound::Move);
                 }
-
-                // ---- Tab 2: Brush & Decals ----
-                if (ImGui::BeginTabItem("Brush & Decals")) {
-                    ImGui::TextUnformatted("Active Tool");
-                    for (int t = 0; t < static_cast<int>(paint_studio::ToolKind::Count); ++t) {
-                        if (t > 0) ImGui::SameLine();
-                        const auto tk = static_cast<paint_studio::ToolKind>(t);
-                        const bool sel = studio.active_tool() == tk;
-                        if (sel) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
-                        if (ImGui::Button(paint_studio::tool_kind_name(tk))) {
-                            studio.set_active_tool(tk);
-                            play(frontend::Sound::Move);
-                        }
-                        if (sel) ImGui::PopStyleColor();
-                    }
-
-                    ImGui::Separator();
-                    float sz = studio.brush_size_px();
-                    if (ImGui::SliderFloat("Size (px)", &sz, 4.0f, 256.0f, "%.0f")) {
-                        studio.set_brush_size_px(sz);
-                    }
-                    float hard = studio.brush_hardness();
-                    if (ImGui::SliderFloat("Hardness", &hard, 0.0f, 1.0f, "%.2f")) {
-                        studio.set_brush_hardness(hard);
-                    }
-                    float op = studio.brush_opacity();
-                    if (ImGui::SliderFloat("Opacity", &op, 0.05f, 1.0f, "%.2f")) {
-                        studio.set_brush_opacity(op);
-                    }
-                    bool sym = studio.symmetry();
-                    if (ImGui::Checkbox("Mirror Symmetry [M]", &sym)) {
-                        studio.set_symmetry(sym);
-                    }
-                    bool dmask = studio.detail_mask_enabled();
-                    if (ImGui::Checkbox("Preserve Trim/Glass Detail Mask", &dmask)) {
-                        studio.set_detail_mask_enabled(dmask);
-                    }
-
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("Shapes & Stripes");
-                    for (int i = 0; i < 8; ++i) {
-                        if (i % 2 != 0) ImGui::SameLine();
-                        const bool sel = g_ps_ui.selected_decal == i;
-                        if (sel) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 1.0f));
-                        if (ImGui::Button(kDecalLabels[i], ImVec2((panel_w - 36.0f * ui_scale) * 0.5f, 0.0f))) {
-                            g_ps_ui.selected_decal = i;
-                            studio.set_active_tool(paint_studio::ToolKind::Decal);
-                            play(frontend::Sound::Move);
-                        }
-                        if (sel) ImGui::PopStyleColor();
-                    }
-                    ImGui::SliderFloat("Stamp Width", &g_ps_ui.decal_w, 0.04f, 1.0f, "%.2f");
-                    ImGui::SliderFloat("Stamp Height", &g_ps_ui.decal_h, 0.04f, 1.0f, "%.2f");
-                    ImGui::SliderFloat("Rotation (deg)", &g_ps_ui.decal_rot, -180.0f, 180.0f, "%.0f");
-                    if (ImGui::Button("Stamp on Active Panel", ImVec2(-1.0f, 32.0f * ui_scale))) {
-                        const float u = studio.last_hit().hit ? studio.last_hit().uv[0] : 0.5f;
-                        const float v = studio.last_hit().hit ? studio.last_hit().uv[1] : 0.5f;
-                        studio.add_stripe_or_decal(kDecalShapes[g_ps_ui.selected_decal], u, v,
-                                                   g_ps_ui.decal_w, g_ps_ui.decal_h, g_ps_ui.decal_rot,
-                                                   studio.color_rgba(), studio.symmetry());
-                        ps_show_toast(std::string("Stamped ") + kDecalLabels[g_ps_ui.selected_decal]);
-                        play(frontend::Sound::Select);
-                    }
-                    ImGui::EndTabItem();
+                if (sym) ImGui::PopStyleColor();
+                rec_item("ps_tool_symmetry", "Symmetry", "toggle", true, sym);
+                tooltip("Mirror Symmetry across centerline [M]");
+            }
+            {
+                const bool stock_on = g_ps_ui.stock_drawer_open;
+                if (stock_on) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                if (ImGui::Button("Stock", ImVec2(bw, bh))) {
+                    g_ps_ui.stock_drawer_open = !stock_on;
+                    play(frontend::Sound::Move);
                 }
-
-                // ---- Tab 3: Layers ----
-                if (ImGui::BeginTabItem("Layers")) {
-                    ImGui::BeginDisabled(!studio.can_undo());
-                    if (ImGui::Button("Undo [Ctrl+Z]")) {
-                        studio.undo();
-                        play(frontend::Sound::Move);
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::SameLine();
-                    ImGui::BeginDisabled(!studio.can_redo());
-                    if (ImGui::Button("Redo [Ctrl+Y]")) {
-                        studio.redo();
-                        play(frontend::Sound::Move);
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::Separator();
-
-                    const auto layers = studio.layers();
-                    if (layers.empty()) {
-                        ImGui::TextDisabled("No layers yet. Paint or fill to create one.");
-                    } else if (ImGui::BeginChild("##LayerList", ImVec2(0, -1), true)) {
-                        for (int idx = static_cast<int>(layers.size()) - 1; idx >= 0; --idx) {
-                            const auto &ly = layers[static_cast<size_t>(idx)];
-                            ImGui::PushID(static_cast<int>(ly.id));
-                            bool vis = ly.visible;
-                            if (ImGui::Checkbox("##vis", &vis)) {
-                                studio.toggle_layer(ly.id);
-                            }
-                            ImGui::SameLine();
-                            ImGui::Text("%s (%s)", ly.name.c_str(), ly.kind.c_str());
-                            if (ImGui::SmallButton("Up")) studio.move_layer(ly.id, +1);
-                            ImGui::SameLine();
-                            if (ImGui::SmallButton("Dn")) studio.move_layer(ly.id, -1);
-                            ImGui::SameLine();
-                            if (ImGui::SmallButton("Dup")) studio.duplicate_layer(ly.id);
-                            ImGui::SameLine();
-                            if (ImGui::SmallButton("Del")) studio.delete_layer(ly.id);
-                            float lop = ly.opacity;
-                            if (ImGui::SliderFloat("##op", &lop, 0.0f, 1.0f, "Op %.2f")) {
-                                studio.set_layer_opacity(ly.id, lop);
-                            }
-                            ImGui::Separator();
-                            ImGui::PopID();
-                        }
-                        ImGui::EndChild();
-                    }
-                    ImGui::EndTabItem();
+                if (stock_on) ImGui::PopStyleColor();
+                rec_item("ps_tool_stock", "Stock Livery", "toggle", true, stock_on);
+                tooltip("Browse & apply stock liveries");
+            }
+            {
+                const bool day = studio.daylight_preview();
+                if (ImGui::Button(day ? "Day" : "Bay", ImVec2(bw, bh))) {
+                    studio.set_daylight_preview(!day);
+                    ps_show_toast(!day ? "Lighting: Daylight" : "Lighting: Shop Bay");
+                    play(frontend::Sound::Move);
                 }
-
-                // ---- Tab 4: Save & Export ----
-                if (ImGui::BeginTabItem("Save & Export")) {
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.56f, 0.28f, 0.95f));
-                    if (ImGui::Button("Save to Garage", ImVec2(-1.0f, 36.0f * ui_scale))) {
-                        std::string design_id;
-                        if (studio.save_current(&design_id)) {
-                            ps_show_toast("Saved to Garage (" + design_id + ")");
-                        } else {
-                            ps_show_toast("Save failed");
-                        }
-                        play(frontend::Sound::Select);
-                    }
-                    ImGui::PopStyleColor();
-
-                    ImGui::Spacing();
-                    ImGui::Checkbox("Include UV Wireframe on Export", &g_ps_ui.export_wireframe);
-                    if (ImGui::Button("Export PNG", ImVec2(-1.0f, 34.0f * ui_scale))) {
-                        const std::string dir = studio.user_data_root() + "/liveries/exports";
-                        std::error_code ec;
-                        std::filesystem::create_directories(host_path(dir), ec);
-                        const std::string out_path = dir + "/" + (studio.car_stem().empty() ? "car" : studio.car_stem()) +
-                                                     "_" + std::to_string(platform_time_us() / 1000ull) + ".png";
-                        if (studio.export_png(out_path, g_ps_ui.export_wireframe)) {
-                            ps_show_toast("Exported PNG: " + out_path);
-                        } else {
-                            ps_show_toast("Export PNG failed");
-                        }
-                        play(frontend::Sound::Select);
-                    }
-
-                    ImGui::BeginDisabled(!overlay_platform_can_pick_file());
-                    if (ImGui::Button("Import PNG...", ImVec2(-1.0f, 34.0f * ui_scale))) {
-                        if (overlay_platform_pick_file()) {
-                            g_ps_ui.pending_import_png = true;
-                        }
-                        play(frontend::Sound::Select);
-                    }
-                    ImGui::EndDisabled();
-
-                    ImGui::Separator();
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.93f, 0.50f, 0.14f, 0.95f));
-                    if (ImGui::Button("Exit & Save", ImVec2(-1.0f, 38.0f * ui_scale))) {
-                        studio.close(true);
-                        play(frontend::Sound::Select);
-                    }
-                    ImGui::PopStyleColor();
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.16f, 0.16f, 0.95f));
-                    if (ImGui::Button("Exit & Discard", ImVec2(-1.0f, 34.0f * ui_scale))) {
-                        studio.close(false);
-                        play(frontend::Sound::Back);
-                    }
-                    ImGui::PopStyleColor();
-                    ImGui::EndTabItem();
-                }
-
-                ImGui::EndTabBar();
+                rec_item("ps_tool_lighting", day ? "Daylight" : "Shop Bay", "toggle", true, day);
+                tooltip("Toggle lighting preview [L]");
             }
         }
         ImGui::End();
+
+        // Optional Stock Livery Drawer tucked beside left rail
+        if (g_ps_ui.stock_drawer_open) {
+            ImGui::SetNextWindowPos(ImVec2(margin + rail_w + 6.0f * ui_scale, rail_y), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(196.0f * ui_scale, 230.0f * ui_scale), ImGuiCond_Always);
+            if (ImGui::Begin("##PaintStudioStockDrawer", nullptr,
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoSavedSettings)) {
+                ImGui::SetWindowFontScale(0.86f * ui_scale);
+                ImGui::TextColored(col_accent_hi, "STOCK LIVERIES");
+                ImGui::SameLine(ImGui::GetWindowWidth() - 28.0f * ui_scale);
+                if (ImGui::SmallButton("X")) g_ps_ui.stock_drawer_open = false;
+                ImGui::Separator();
+                const auto &stocks = studio.stock_paints();
+                if (stocks.empty()) {
+                    ImGui::TextDisabled("None indexed for this car.");
+                } else if (ImGui::BeginChild("##StockList", ImVec2(0, 0), false)) {
+                    for (size_t i = 0; i < stocks.size(); ++i) {
+                        ImGui::PushID(static_cast<int>(i));
+                        const std::string lbl = stocks[i].label.empty()
+                            ? ("Stock #" + std::to_string(stocks[i].vehicle_id))
+                            : stocks[i].label;
+                        if (ImGui::Selectable(lbl.c_str())) {
+                            studio.apply_stock_livery(stocks[i].vehicle_id);
+                            ps_record_edit(studio);
+                            ps_show_toast("Applied: " + lbl);
+                            play(frontend::Sound::Select);
+                        }
+                        rec_item("ps_stock_" + std::to_string(stocks[i].vehicle_id), lbl, "button", true, false);
+                        ImGui::PopID();
+                    }
+                    ImGui::EndChild();
+                }
+            }
+            ImGui::End();
+        }
+
+        // ---- 3. Right Collapsible Inspector & Layer Stack (Tab / F2) ------------------
+        const float panel_y = top_h + 2.0f * margin;
+        const float max_panel_h = static_cast<float>(h) - panel_y - hint_h - 2.0f * margin;
+        if (!g_ps_ui.inspector_open) {
+            ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - 104.0f * ui_scale - margin, panel_y), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(104.0f * ui_scale, 34.0f * ui_scale), ImGuiCond_Always);
+            if (ImGui::Begin("##PaintStudioInspectorCollapsed", nullptr,
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings)) {
+                ImGui::SetWindowFontScale(0.84f * ui_scale);
+                if (ImGui::Button("Inspector [Tab]", ImVec2(-1, -1))) {
+                    g_ps_ui.inspector_open = true;
+                    play(frontend::Sound::Move);
+                }
+                rec_item("ps_inspector_toggle", "Open Inspector", "button", true, false);
+            }
+            ImGui::End();
+        } else {
+            const float panel_w = std::min(238.0f * ui_scale, static_cast<float>(w) * 0.19f);
+            ImGui::SetNextWindowPos(ImVec2(static_cast<float>(w) - panel_w - margin, panel_y), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(panel_w, std::max(220.0f, max_panel_h)), ImGuiCond_Always);
+            if (ImGui::Begin("##PaintStudioInspector", nullptr,
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoSavedSettings)) {
+                ImGui::SetWindowFontScale(0.84f * ui_scale);
+                ImGui::TextColored(col_accent_hi, "INSPECTOR");
+                ImGui::SameLine(panel_w - 30.0f * ui_scale);
+                if (ImGui::SmallButton(">>")) {
+                    g_ps_ui.inspector_open = false;
+                    play(frontend::Sound::Move);
+                }
+                rec_item("ps_inspector_toggle", "Collapse Inspector", "button", true, true);
+                tooltip("Collapse Inspector (Tab / F2)");
+                ImGui::Separator();
+
+                if (ImGui::BeginTabBar("##PaintStudioTabs")) {
+                    // Tab 1: Paint (HSV wheel + Hex + Swatches + Finishes)
+                    if (ImGui::BeginTabItem("Paint")) {
+                        rec_item("ps_tab_paint", "Paint", "tab", true, true);
+                        const uint32_t cur_rgba = studio.color_rgba();
+                        if (cur_rgba != g_ps_ui.last_hex_rgba && !ImGui::IsAnyItemActive()) {
+                            std::snprintf(g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf), "#%02X%02X%02X",
+                                          paint_studio::rgba_r(cur_rgba),
+                                          paint_studio::rgba_g(cur_rgba),
+                                          paint_studio::rgba_b(cur_rgba));
+                            g_ps_ui.last_hex_rgba = cur_rgba;
+                        }
+                        float col[3] = {
+                            paint_studio::rgba_r(cur_rgba) / 255.0f,
+                            paint_studio::rgba_g(cur_rgba) / 255.0f,
+                            paint_studio::rgba_b(cur_rgba) / 255.0f
+                        };
+                        ImGui::SetNextItemWidth(panel_w - 22.0f * ui_scale);
+                        if (ImGui::ColorPicker3("##ColorPicker", col,
+                                                ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
+                                                    ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_NoInputs)) {
+                            const uint32_t nr = paint_studio::make_rgba(
+                                static_cast<uint8_t>(std::clamp(col[0] * 255.0f, 0.0f, 255.0f)),
+                                static_cast<uint8_t>(std::clamp(col[1] * 255.0f, 0.0f, 255.0f)),
+                                static_cast<uint8_t>(std::clamp(col[2] * 255.0f, 0.0f, 255.0f)), 255u);
+                            studio.set_color_rgba(nr);
+                            std::snprintf(g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf), "#%02X%02X%02X",
+                                          paint_studio::rgba_r(nr), paint_studio::rgba_g(nr), paint_studio::rgba_b(nr));
+                            g_ps_ui.last_hex_rgba = nr;
+                        }
+
+                        ImGui::SetNextItemWidth(panel_w - 64.0f * ui_scale);
+                        if (ImGui::InputText("Hex", g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf),
+                                             ImGuiInputTextFlags_CharsNoBlank | ImGuiInputTextFlags_EnterReturnsTrue)) {
+                            uint32_t parsed = 0;
+                            if (ps_parse_hex_rgb(g_ps_ui.hex_buf, parsed)) {
+                                studio.set_color_rgba(parsed);
+                                g_ps_ui.last_hex_rgba = parsed;
+                            }
+                        }
+                        rec_item("ps_hex_input", "Hex Color", "control", true, false);
+
+                        const float sw = std::floor((panel_w - 28.0f * ui_scale - 7.0f * 3.0f * ui_scale) / 8.0f);
+                        for (int i = 0; i < 16; ++i) {
+                            if (i % 8 != 0) ImGui::SameLine(0.0f, 3.0f * ui_scale);
+                            const uint32_t sc = kSwatches[i].rgba;
+                            const ImVec4 sv(paint_studio::rgba_r(sc) / 255.0f,
+                                            paint_studio::rgba_g(sc) / 255.0f,
+                                            paint_studio::rgba_b(sc) / 255.0f, 1.0f);
+                            ImGui::PushID(i);
+                            if (ImGui::ColorButton("##sw", sv, ImGuiColorEditFlags_NoTooltip, ImVec2(sw, sw))) {
+                                studio.set_color_rgba(sc);
+                                g_ps_ui.last_hex_rgba = sc;
+                                std::snprintf(g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf), "#%02X%02X%02X",
+                                              paint_studio::rgba_r(sc), paint_studio::rgba_g(sc), paint_studio::rgba_b(sc));
+                                play(frontend::Sound::Move);
+                            }
+                            rec_item("ps_swatch_" + std::to_string(i), kSwatches[i].name, "swatch", true, cur_rgba == sc);
+                            tooltip(kSwatches[i].name);
+                            ImGui::PopID();
+                        }
+
+                        ImGui::Separator();
+                        ImGui::TextDisabled("FINISH");
+                        const float fw = (panel_w - 28.0f * ui_scale) / 3.0f;
+                        for (int f = 0; f < 6; ++f) {
+                            if (f % 3 != 0) ImGui::SameLine();
+                            const bool sel = studio.active_finish() == kFinishes[f].kind;
+                            if (sel) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                            if (ImGui::Button(kFinishes[f].label, ImVec2(fw, 0.0f))) {
+                                studio.set_active_finish(kFinishes[f].kind);
+                                play(frontend::Sound::Move);
+                            }
+                            if (sel) ImGui::PopStyleColor();
+                            rec_item(std::string("ps_finish_") + kFinishes[f].label, kFinishes[f].label, "pill", true, sel);
+                            tooltip(kFinishes[f].tip);
+                        }
+
+                        ImGui::Spacing();
+                        ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                        if (ImGui::Button("Apply Base Fill", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                            studio.fill_whole_car(studio.color_rgba(), studio.active_finish());
+                            ps_record_edit(studio);
+                            ps_show_toast("Painted whole car");
+                            play(frontend::Sound::Select);
+                        }
+                        ImGui::PopStyleColor();
+                        rec_item("ps_fill_car", "Apply Base Fill", "button", true, false);
+                        ImGui::EndTabItem();
+                    }
+
+                    // Tab 2: Brush & Decals
+                    if (ImGui::BeginTabItem("Brush")) {
+                        rec_item("ps_tab_brush", "Brush", "tab", true, true);
+                        float sz = studio.brush_size_px();
+                        if (ImGui::SliderFloat("Size", &sz, 4.0f, 256.0f, "%.0f px")) {
+                            studio.set_brush_size_px(sz);
+                        }
+                        rec_item("ps_brush_size", "Brush Size", "slider", true, false);
+                        float hard = studio.brush_hardness();
+                        if (ImGui::SliderFloat("Hardness", &hard, 0.0f, 1.0f, "%.2f")) {
+                            studio.set_brush_hardness(hard);
+                        }
+                        rec_item("ps_brush_hardness", "Brush Hardness", "slider", true, false);
+                        float op = studio.brush_opacity();
+                        if (ImGui::SliderFloat("Opacity", &op, 0.05f, 1.0f, "%.2f")) {
+                            studio.set_brush_opacity(op);
+                        }
+                        rec_item("ps_brush_opacity", "Brush Opacity", "slider", true, false);
+
+                        bool sym = studio.symmetry();
+                        if (ImGui::Checkbox("Symmetry [M]", &sym)) studio.set_symmetry(sym);
+                        rec_item("ps_chk_symmetry", "Mirror Symmetry", "toggle", true, sym);
+                        bool dmask = studio.detail_mask_enabled();
+                        if (ImGui::Checkbox("Trim/Glass Mask", &dmask)) studio.set_detail_mask_enabled(dmask);
+                        rec_item("ps_chk_mask", "Trim/Glass Mask", "toggle", true, dmask);
+
+                        ImGui::Separator();
+                        ImGui::TextDisabled("DECAL STAMPS");
+                        const float dw = (panel_w - 26.0f * ui_scale) * 0.5f;
+                        for (int i = 0; i < 8; ++i) {
+                            if (i % 2 != 0) ImGui::SameLine();
+                            const bool sel = g_ps_ui.selected_decal == i;
+                            if (sel) ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                            if (ImGui::Button(kDecalLabels[i], ImVec2(dw, 0.0f))) {
+                                g_ps_ui.selected_decal = i;
+                                studio.set_active_tool(paint_studio::ToolKind::Decal);
+                                play(frontend::Sound::Move);
+                            }
+                            if (sel) ImGui::PopStyleColor();
+                            rec_item(std::string("ps_decal_") + kDecalShapes[i], kDecalLabels[i], "pill", true, sel);
+                        }
+                        ImGui::SliderFloat("Width", &g_ps_ui.decal_w, 0.04f, 1.0f, "%.2f");
+                        ImGui::SliderFloat("Height", &g_ps_ui.decal_h, 0.04f, 1.0f, "%.2f");
+                        ImGui::SliderFloat("Angle", &g_ps_ui.decal_rot, -180.0f, 180.0f, "%.0f deg");
+                        ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                        if (ImGui::Button("Stamp on Panel", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                            const float u = studio.last_hit().hit ? studio.last_hit().uv[0] : 0.5f;
+                            const float v = studio.last_hit().hit ? studio.last_hit().uv[1] : 0.5f;
+                            studio.add_stripe_or_decal(kDecalShapes[g_ps_ui.selected_decal], u, v,
+                                                       g_ps_ui.decal_w, g_ps_ui.decal_h, g_ps_ui.decal_rot,
+                                                       studio.color_rgba(), studio.symmetry());
+                            ps_record_edit(studio);
+                            ps_show_toast(std::string("Stamped ") + kDecalLabels[g_ps_ui.selected_decal]);
+                            play(frontend::Sound::Select);
+                        }
+                        ImGui::PopStyleColor();
+                        rec_item("ps_decal_stamp", "Stamp on Panel", "button", true, false);
+                        ImGui::EndTabItem();
+                    }
+
+                    // Tab 3: Non-Destructive Layer Stack
+                    if (ImGui::BeginTabItem("Layers")) {
+                        rec_item("ps_tab_layers", "Layers", "tab", true, true);
+                        const auto layers = studio.layers();
+                        if (layers.empty()) {
+                            ImGui::TextDisabled("No layers yet.");
+                        } else if (ImGui::BeginChild("##LayerList", ImVec2(0, -1), false)) {
+                            for (int idx = static_cast<int>(layers.size()) - 1; idx >= 0; --idx) {
+                                const auto &ly = layers[static_cast<size_t>(idx)];
+                                ImGui::PushID(static_cast<int>(ly.id));
+                                bool vis = ly.visible;
+                                if (ImGui::Checkbox("##vis", &vis)) {
+                                    studio.toggle_layer(ly.id);
+                                    ps_record_edit(studio);
+                                }
+                                rec_item("ps_layer_vis_" + std::to_string(ly.id), "Toggle " + ly.name, "toggle", true, vis);
+                                ImGui::SameLine();
+                                ImGui::Text("%s", ly.name.c_str());
+                                float lop = ly.opacity;
+                                ImGui::SetNextItemWidth(-1.0f);
+                                if (ImGui::SliderFloat("##op", &lop, 0.0f, 1.0f, "Op %.2f")) {
+                                    studio.set_layer_opacity(ly.id, lop);
+                                }
+                                if (ImGui::SmallButton("Up")) { studio.move_layer(ly.id, +1); ps_record_edit(studio); }
+                                rec_item("ps_layer_up_" + std::to_string(ly.id), "Layer Up " + ly.name, "button", true, false);
+                                ImGui::SameLine();
+                                if (ImGui::SmallButton("Dn")) { studio.move_layer(ly.id, -1); ps_record_edit(studio); }
+                                rec_item("ps_layer_dn_" + std::to_string(ly.id), "Layer Down " + ly.name, "button", true, false);
+                                ImGui::SameLine();
+                                if (ImGui::SmallButton("Dup")) { studio.duplicate_layer(ly.id); ps_record_edit(studio); }
+                                rec_item("ps_layer_dup_" + std::to_string(ly.id), "Duplicate " + ly.name, "button", true, false);
+                                ImGui::SameLine();
+                                if (ImGui::SmallButton("Del")) { studio.delete_layer(ly.id); ps_record_edit(studio); }
+                                rec_item("ps_layer_del_" + std::to_string(ly.id), "Delete " + ly.name, "button", true, false);
+                                ImGui::Separator();
+                                ImGui::PopID();
+                            }
+                            ImGui::EndChild();
+                        }
+                        ImGui::EndTabItem();
+                    }
+
+                    // Tab 4: File (Import / Export / Save / Exit)
+                    if (ImGui::BeginTabItem("File")) {
+                        rec_item("ps_tab_file", "File", "tab", true, true);
+                        ImGui::PushStyleColor(ImGuiCol_Button, col_save);
+                        if (ImGui::Button("Save to Garage", ImVec2(-1.0f, 30.0f * ui_scale))) {
+                            std::string design_id;
+                            if (studio.save_current(&design_id)) {
+                                ps_show_toast("Saved to liveries/");
+                            } else {
+                                ps_show_toast("Save failed");
+                            }
+                            play(frontend::Sound::Select);
+                        }
+                        ImGui::PopStyleColor();
+                        rec_item("ps_file_save", "Save to Garage", "button", true, false);
+
+                        ImGui::Spacing();
+                        ImGui::BeginDisabled(!overlay_platform_can_pick_file());
+                        if (ImGui::Button("Import PNG...", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                            if (overlay_platform_pick_file()) {
+                                g_ps_ui.pending_import_png = true;
+                            }
+                            play(frontend::Sound::Select);
+                        }
+                        ImGui::EndDisabled();
+                        rec_item("ps_import_png", "Import PNG", "button", overlay_platform_can_pick_file(), false);
+
+                        ImGui::Checkbox("Include UV Wireframe", &g_ps_ui.export_wireframe);
+                        if (ImGui::Button("Export PNG", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                            const std::string dir = studio.user_data_root() + "/liveries/exports";
+                            std::error_code ec;
+                            std::filesystem::create_directories(host_path(dir), ec);
+                            const std::string out_path = dir + "/" + (studio.car_stem().empty() ? "car" : studio.car_stem()) +
+                                                         "_" + std::to_string(platform_time_us() / 1000ull) + ".png";
+                            if (studio.export_png(out_path, g_ps_ui.export_wireframe)) {
+                                ps_show_toast("Exported PNG to liveries/exports/");
+                            } else {
+                                ps_show_toast("Export PNG failed");
+                            }
+                            play(frontend::Sound::Select);
+                        }
+                        rec_item("ps_export_png", "Export PNG", "button", true, false);
+
+                        ImGui::Separator();
+                        if (ImGui::Button("Audit Snap", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                            ps_audit_snap(studio);
+                            play(frontend::Sound::Select);
+                        }
+                        rec_item("ps_audit_snap", "Audit Snap", "button", true, false);
+
+                        ImGui::PushStyleColor(ImGuiCol_Button, col_accent);
+                        if (ImGui::Button("Exit & Save", ImVec2(-1.0f, 28.0f * ui_scale))) {
+                            studio.close(true);
+                            play(frontend::Sound::Select);
+                        }
+                        ImGui::PopStyleColor();
+                        rec_item("ps_exit_save", "Exit & Save", "button", true, false);
+
+                        ImGui::PushStyleColor(ImGuiCol_Button, col_danger);
+                        if (ImGui::Button("Exit & Discard", ImVec2(-1.0f, 26.0f * ui_scale))) {
+                            studio.close(false);
+                            play(frontend::Sound::Back);
+                        }
+                        ImGui::PopStyleColor();
+                        rec_item("ps_exit_discard", "Exit & Discard", "button", true, false);
+                        ImGui::EndTabItem();
+                    }
+
+                    ImGui::EndTabBar();
+                }
+            }
+            ImGui::End();
+        }
+
+        // ---- 4. Bottom Subtle Control-Hint Bar ----------------------------------------
+        static constexpr const char *kHint =
+            "LMB / X: Paint  |  RMB / R-Stick: Orbit  |  Wheel / LT-RT: Zoom  |  Ctrl+Z/Y: Undo/Redo  |  M: Symmetry  |  Tab: Hide UI";
+        const float hpx = 13.0f * ui_scale;
+        const ImVec2 hsz = g_font_main->CalcTextSizeA(hpx, static_cast<float>(w) * 0.92f, 0.0f, kHint);
+        const float hpad_x = 14.0f * ui_scale;
+        const float hx = (static_cast<float>(w) - hsz.x) * 0.5f - hpad_x;
+        const float hy = static_cast<float>(h) - hint_h - margin;
+        dl->AddRectFilled(ImVec2(hx, hy), ImVec2(hx + hsz.x + 2.0f * hpad_x, hy + hint_h),
+                          IM_COL32(14, 16, 20, 198), 12.0f * ui_scale);
+        dl->AddRect(ImVec2(hx, hy), ImVec2(hx + hsz.x + 2.0f * hpad_x, hy + hint_h),
+                    IM_COL32(255, 255, 255, 36), 12.0f * ui_scale, 0, 1.0f);
+        dl->AddText(g_font_main, hpx, ImVec2(hx + hpad_x, hy + (hint_h - hsz.y) * 0.5f),
+                    IM_COL32(214, 222, 232, 220), kHint);
     }
+
+    ImGui::PopStyleColor(16);
+    ImGui::PopStyleVar(8);
+
+    // Publish semantic UI tree for MCP ui.tree / ui.activate
+    publish_ui_tree("paint_studio", std::move(widgets));
 
     // ---- Viewport Mouse & Gamepad Input ----------------------------------------------
     const bool over_viewport = !io.WantCaptureMouse;
@@ -635,11 +1011,13 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
     if (over_viewport) {
         if (rmb && !g_shift) {
             g_ps_ui.orbiting = true;
+            g_ps_ui.free_orbit_active = true;
             if (std::fabs(dx) > 0.01f || std::fabs(dy) > 0.01f) {
                 studio.orbit_camera(dx * 0.006f, dy * 0.005f);
             }
         } else if (mmb || (rmb && g_shift)) {
             g_ps_ui.panning = true;
+            g_ps_ui.free_orbit_active = true;
             if (std::fabs(dx) > 0.01f || std::fabs(dy) > 0.01f) {
                 studio.pan_camera(-dx * 0.004f, dy * 0.004f);
             }
@@ -668,6 +1046,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         if (std::fabs(rx) > 0.01f || std::fabs(ry) > 0.01f) {
             studio.orbit_camera(rx * 2.4f * dt, ry * 1.8f * dt);
             g_ps_ui.orbiting = true;
+            g_ps_ui.free_orbit_active = true;
         }
         const float l2 = (pad.buttons & PAD_L2) ? 1.0f : (pad.pressure[10] > 16 ? pad.pressure[10] / 255.0f : 0.0f);
         const float r2 = (pad.buttons & PAD_R2) ? 1.0f : (pad.pressure[11] > 16 ? pad.pressure[11] / 255.0f : 0.0f);
@@ -686,13 +1065,18 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         const bool st = (pad.buttons & PAD_START) != 0;
         const bool cross = (pad.buttons & PAD_CROSS) != 0;
         if (r1 && !g_ps_ui.prev_pad_r1) {
+            g_ps_ui.free_orbit_active = false;
             const uint32_t next = (static_cast<uint32_t>(studio.active_preset()) + 1u) %
                                   static_cast<uint32_t>(paint_studio::CameraPreset::Count);
             studio.set_camera_preset(static_cast<paint_studio::CameraPreset>(next), false);
             play(frontend::Sound::Move);
         }
         if (l1 && !g_ps_ui.prev_pad_l1) {
-            if (studio.undo()) play(frontend::Sound::Move);
+            if (studio.undo()) {
+                g_ps_ui.undo_steps = std::max(0, g_ps_ui.undo_steps - 1);
+                g_ps_ui.redo_steps = std::min(static_cast<int>(paint_studio::Studio::kMaxUndoSteps), g_ps_ui.redo_steps + 1);
+                play(frontend::Sound::Move);
+            }
         }
         if (sel && !g_ps_ui.prev_pad_select) {
             studio.set_hud_hidden(!studio.hud_hidden());
@@ -725,14 +1109,18 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
         case paint_studio::ToolKind::Brush: {
             const float x0 = (g_ps_ui.lmb_painting && g_ps_ui.prev_paint_nx >= 0.0f) ? g_ps_ui.prev_paint_nx : cur_nx;
             const float y0 = (g_ps_ui.lmb_painting && g_ps_ui.prev_paint_ny >= 0.0f) ? g_ps_ui.prev_paint_ny : cur_ny;
-            studio.paint_screen_stroke(x0, y0, cur_nx, cur_ny, aspect,
-                                       studio.color_rgba(), studio.brush_size_px(),
-                                       studio.brush_hardness(), studio.brush_opacity(), studio.symmetry());
+            if (studio.paint_screen_stroke(x0, y0, cur_nx, cur_ny, aspect,
+                                           studio.color_rgba(), studio.brush_size_px(),
+                                           studio.brush_hardness(), studio.brush_opacity(), studio.symmetry()) &&
+                just_pressed) {
+                ps_record_edit(studio);
+            }
             break;
         }
         case paint_studio::ToolKind::Fill:
             if (just_pressed) {
                 studio.fill_whole_car(studio.color_rgba(), studio.active_finish());
+                ps_record_edit(studio);
                 play(frontend::Sound::Select);
             }
             break;
@@ -741,6 +1129,7 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 studio.add_stripe_or_decal(kDecalShapes[g_ps_ui.selected_decal], hit.uv[0], hit.uv[1],
                                            g_ps_ui.decal_w, g_ps_ui.decal_h, g_ps_ui.decal_rot,
                                            studio.color_rgba(), studio.symmetry());
+                ps_record_edit(studio);
                 play(frontend::Sound::Select);
             }
             break;
@@ -749,6 +1138,11 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
                 uint32_t picked_rgba = 0;
                 if (studio.eyedropper_at_screen(cur_nx, cur_ny, aspect, picked_rgba)) {
                     studio.set_color_rgba(picked_rgba);
+                    g_ps_ui.last_hex_rgba = picked_rgba;
+                    std::snprintf(g_ps_ui.hex_buf, sizeof(g_ps_ui.hex_buf), "#%02X%02X%02X",
+                                  paint_studio::rgba_r(picked_rgba),
+                                  paint_studio::rgba_g(picked_rgba),
+                                  paint_studio::rgba_b(picked_rgba));
                     ps_show_toast("Sampled color from car");
                     play(frontend::Sound::Move);
                 }
@@ -767,40 +1161,41 @@ void draw_paint_studio_ui(int w, int h, float dt, ImDrawList *dl) {
     }
     g_ps_ui.prev_lmb = lmb;
 
-    // ---- Screen-Space Brush Reticle --------------------------------------------------
-    if (!g_ps_ui.orbiting && !g_ps_ui.panning && (over_viewport || g_ps_ui.pad_reticle_active)) {
+    // ---- 5. Crisp Live Brush / Eyedropper Reticle Ring --------------------------------
+    const bool reticle_tool = (studio.active_tool() == paint_studio::ToolKind::Brush ||
+                               studio.active_tool() == paint_studio::ToolKind::Eyedropper);
+    if (reticle_tool && !g_ps_ui.orbiting && !g_ps_ui.panning && (over_viewport || g_ps_ui.pad_reticle_active)) {
         const ImVec2 center(cur_nx * static_cast<float>(w), cur_ny * static_cast<float>(h));
-        const float rad = std::clamp(studio.brush_size_px() * 0.45f * ui_scale, 6.0f, 110.0f);
+        const float rad = (studio.active_tool() == paint_studio::ToolKind::Eyedropper)
+                              ? (10.0f * ui_scale)
+                              : std::clamp(studio.brush_size_px() * 0.45f * ui_scale, 6.0f, 110.0f);
         const uint32_t c = studio.color_rgba();
-        const ImU32 col_ring = IM_COL32(paint_studio::rgba_r(c), paint_studio::rgba_g(c), paint_studio::rgba_b(c), 230);
-        dl->AddCircle(center, rad + 1.5f, IM_COL32(0, 0, 0, 190), 32, 2.5f);
-        dl->AddCircle(center, rad, col_ring, 32, 1.8f);
-        dl->AddCircleFilled(center, 2.5f * ui_scale, IM_COL32(255, 255, 255, 240));
+        const ImU32 col_ring = IM_COL32(paint_studio::rgba_r(c), paint_studio::rgba_g(c), paint_studio::rgba_b(c), 240);
+        dl->AddCircle(center, rad + 1.5f, IM_COL32(0, 0, 0, 210), 40, 2.6f);
+        dl->AddCircle(center, rad, col_ring, 40, 1.8f);
+        dl->AddCircleFilled(center, 2.2f * ui_scale, IM_COL32(255, 255, 255, 245));
         if (hit.hit && !hit.part_name.empty()) {
             char uv_lbl[96];
             std::snprintf(uv_lbl, sizeof(uv_lbl), "%s (%.2f, %.2f)", hit.part_name.c_str(), hit.uv[0], hit.uv[1]);
-            dl->AddText(g_font_main, 14.0f * ui_scale, ImVec2(center.x + rad + 6.0f, center.y - 7.0f * ui_scale),
-                        IM_COL32(255, 244, 224, 220), uv_lbl);
+            dl->AddText(g_font_main, 12.5f * ui_scale, ImVec2(center.x + rad + 6.0f, center.y - 6.0f * ui_scale),
+                        IM_COL32(248, 244, 236, 225), uv_lbl);
         }
     }
 
     // ---- Toast Banner ----------------------------------------------------------------
     if (!g_ps_ui.toast_msg.empty() && platform_time_us() < g_ps_ui.toast_until_us) {
-        const float px = 18.0f * ui_scale;
+        const float px = 15.0f * ui_scale;
         const ImVec2 tsz = g_font_main->CalcTextSizeA(px, static_cast<float>(w) * 0.8f, 0.0f, g_ps_ui.toast_msg.c_str());
         const float pad = 10.0f * ui_scale;
         const float bx = (static_cast<float>(w) - tsz.x) * 0.5f - pad;
-        const float by = static_cast<float>(h) - tsz.y - 28.0f * ui_scale;
+        const float by = static_cast<float>(h) - hint_h - tsz.y - 26.0f * ui_scale;
         dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + tsz.x + 2.0f * pad, by + tsz.y + pad),
-                          IM_COL32(18, 15, 12, 228), 6.0f * ui_scale);
+                          IM_COL32(14, 17, 22, 236), 7.0f * ui_scale);
         dl->AddRect(ImVec2(bx, by), ImVec2(bx + tsz.x + 2.0f * pad, by + tsz.y + pad),
-                    IM_COL32(238, 128, 36, 220), 6.0f * ui_scale, 0, 1.5f);
+                    IM_COL32(242, 143, 36, 228), 7.0f * ui_scale, 0, 1.4f);
         dl->AddText(g_font_main, px, ImVec2(bx + pad, by + pad * 0.5f),
-                    IM_COL32(255, 248, 236, 255), g_ps_ui.toast_msg.c_str());
+                    IM_COL32(250, 248, 242, 255), g_ps_ui.toast_msg.c_str());
     }
-
-    ImGui::PopStyleColor(11);
-    ImGui::PopStyleVar(4);
 }
 
 ImGuiKey vk_to_imgui_key(int vk) {
@@ -1279,6 +1674,28 @@ void apply(const frontend::Effects &fx) {
     }
     if (fx.save) config_save(g_config_path);
     if (fx.close) open_menu(false);
+    if (fx.open_paint_shop && g_ram && !paint_studio::Studio::instance().is_open()) {
+        uint32_t vid = 0xFFFFFFFFu;
+        if (const eod::CDBGarageSlot *slot = eod::Garage_GetSlot(eod::Garage_GetActiveCarIndex())) {
+            if (slot->vehicle_id != 0u && slot->vehicle_id != 0xFFFFFFFFu) {
+                vid = slot->vehicle_id;
+            }
+        }
+        if (vid == 0xFFFFFFFFu) {
+            const uint32_t cur = ee_r32(0x003D81C4u);
+            if (cur != 0u && cur != 0xFFFFFFFFu) vid = cur;
+        }
+        if (vid != 0xFFFFFFFFu) {
+            ee_w32(0x003D81C4u, vid);
+            ee_w32(0x003E5C34u, 0u);  // prevent auto-reopening Sweeny's menu on exit
+            const EEState saved_ee = g_ee;
+            g_ee.r[4].sd[0] = 1;
+            f_002E2F00();
+            g_ee = saved_ee;
+        } else if (g_menu) {
+            g_menu->set_status("No active Career vehicle for Paint Shop.");
+        }
+    }
     if (fx.quit) {
         g_error_result = 2;
         if (g_fatal_screen) return;  // the panic screen's one choice: the caller restarts the game
@@ -1862,6 +2279,17 @@ void overlay_frame() {
     const std::string inspect_toast = visual_inspector::toast_message(platform_time_us());
     if (!g_open && !results_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
+        publish_ui_tree("gameplay", {});
+#ifdef TRACY_ENABLE
+        constexpr bool kTracyOn = true;
+#else
+        constexpr bool kTracyOn = false;
+#endif
+        const uint64_t now_idle = platform_time_us();
+        const float dt_ms_idle = (g_last_time && now_idle > g_last_time)
+                                     ? std::clamp(static_cast<float>(now_idle - g_last_time) / 1000.0f, 0.0f, 250.0f)
+                                     : 0.0f;
+        eod::live_link::update_runtime_telemetry(detect_renderer_backend(), kTracyOn, dt_ms_idle);
         if (g_published_any) {
             g_published_any = false;
             std::lock_guard<std::mutex> lk(g_pub_mtx);
@@ -1914,14 +2342,159 @@ void overlay_frame() {
         draw_paint_studio_ui(w, h, io.DeltaTime, dl);
     } else if (eod::editor::is_open()) {
         g_hits.clear();
+        publish_ui_tree("world_editor", {});
         eod::editor::draw_overlay((float)w, (float)h);
     } else if (g_open) {
         frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
+        std::vector<OverlayUiWidget> widgets;
+        widgets.reserve(g_hits.size());
+        static const char *kNavNames[7] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
+        static const char *kHomeCards[5] = {"CONTINUE CAREER", "MULTIPLAYER", "QUICK RACE", "TRACK EDITOR", "SETTINGS & GRAPHICS"};
+        static const char *kMultiCards[3] = {"QUICK MATCH", "SERVER BROWSER", "CREATE SERVER"};
+        static const char *kRuleTabs[4] = {"MODE RULES", "FEATS & WEAPONS", "PHYSICS & SCALE", "BOTS & ROLES"};
+        static const char *kModeCats[4] = {"ALL", "RETAIL", "PARTY & ARENA", "MY CUSTOM MODES"};
+        static const char *kMapCats[3] = {"ALL MAPS", "RETAIL TRACKS", "CUSTOM MAPS (.EODMAP)"};
+        static const char *kCarCats[7] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"};
+        const auto &rows = g_menu->rows();
+        const auto browser_items = (g_menu->sub_screen() == frontend::Menu::SubScreen::ModeBrowser ||
+                                    g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser ||
+                                    g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser)
+                                       ? g_menu->browser_items()
+                                       : std::vector<frontend::Menu::BrowserItem>{};
+        const auto &mod_cards = g_menu->mod_manager().cards();
+        for (const auto &ht : g_hits) {
+            const float hw = ht.x1 - ht.x0, hh = ht.y1 - ht.y0;
+            if (hw <= 0.0f || hh <= 0.0f) continue;
+            OverlayUiWidget wd;
+            wd.x = ht.x0; wd.y = ht.y0; wd.w = hw; wd.h = hh;
+            switch (ht.kind) {
+            case frontend_draw::HitHomeNav:
+                wd.id = "nav:" + std::to_string(ht.index);
+                wd.label = (ht.index >= 0 && ht.index < 7) ? kNavNames[ht.index] : wd.id;
+                wd.role = "tab";
+                wd.selected = (g_menu->nav_index() == ht.index);
+                break;
+            case frontend_draw::HitHomeCard:
+                wd.id = "home_card:" + std::to_string(ht.index);
+                wd.label = (ht.index >= 0 && ht.index < 5) ? kHomeCards[ht.index] : wd.id;
+                wd.role = "card";
+                wd.selected = (g_menu->home_selected() == ht.index);
+                break;
+            case frontend_draw::HitMultiCard:
+                wd.id = "multi_card:" + std::to_string(ht.index);
+                wd.label = (ht.index >= 0 && ht.index < 3) ? kMultiCards[ht.index] : wd.id;
+                wd.role = "card";
+                wd.selected = (g_menu->multi_selected() == ht.index);
+                break;
+            case frontend_draw::HitTab:
+                wd.id = "tab:" + std::to_string(ht.index);
+                wd.label = frontend::tab_name(static_cast<frontend::Tab>(ht.index));
+                wd.role = "tab";
+                wd.selected = (static_cast<int>(g_menu->tab()) == ht.index);
+                break;
+            case frontend_draw::HitSubTab:
+                wd.id = "rules_tab:" + std::to_string(ht.index);
+                wd.label = (ht.index >= 0 && ht.index < 4) ? kRuleTabs[ht.index] : wd.id;
+                wd.role = "tab";
+                wd.selected = (g_menu->rules_tab() == ht.index);
+                break;
+            case frontend_draw::HitBrowserCat:
+                wd.id = "browser_cat:" + std::to_string(ht.index);
+                if (g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser && ht.index >= 0 && ht.index < 7)
+                    wd.label = kCarCats[ht.index];
+                else if (g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser && ht.index >= 0 && ht.index < 3)
+                    wd.label = kMapCats[ht.index];
+                else if (ht.index >= 0 && ht.index < 4)
+                    wd.label = kModeCats[ht.index];
+                else
+                    wd.label = wd.id;
+                wd.role = "pill";
+                wd.selected = (g_menu->browser_category() == ht.index);
+                break;
+            case frontend_draw::HitBrowserTile:
+                if (ht.index >= 0 && static_cast<size_t>(ht.index) < browser_items.size()) {
+                    wd.id = browser_items[static_cast<size_t>(ht.index)].id;
+                    wd.label = browser_items[static_cast<size_t>(ht.index)].title;
+                } else {
+                    wd.id = "browser_tile:" + std::to_string(ht.index);
+                    wd.label = wd.id;
+                }
+                wd.role = "card";
+                wd.selected = (g_menu->browser_selected() == ht.index);
+                break;
+            case frontend_draw::HitRow:
+            case frontend_draw::HitLeft:
+            case frontend_draw::HitRight:
+            case frontend_draw::HitSlider:
+                if (ht.index >= 0 && static_cast<size_t>(ht.index) < rows.size()) {
+                    const auto &row = rows[static_cast<size_t>(ht.index)];
+                    wd.id = row.id + (ht.kind == frontend_draw::HitLeft ? ":prev"
+                                     : ht.kind == frontend_draw::HitRight ? ":next"
+                                     : ht.kind == frontend_draw::HitSlider ? ":slider" : "");
+                    wd.label = row.label + (ht.kind == frontend_draw::HitLeft ? " <"
+                                          : ht.kind == frontend_draw::HitRight ? " >" : "");
+                    wd.role = (ht.kind == frontend_draw::HitSlider) ? "slider"
+                            : (ht.kind != frontend_draw::HitRow) ? "button"
+                            : (row.kind == frontend::RowKind::Action) ? "button"
+                            : (row.kind == frontend::RowKind::Toggle) ? "toggle"
+                            : (row.kind == frontend::RowKind::Choice) ? "choice"
+                            : (row.kind == frontend::RowKind::Check) ? "checkbox" : "row";
+                    wd.enabled = row.enabled;
+                    wd.selected = (g_menu->selected() == ht.index && ht.kind == frontend_draw::HitRow);
+                } else {
+                    wd.id = "row:" + std::to_string(ht.index);
+                    wd.label = wd.id;
+                    wd.role = "row";
+                }
+                break;
+            case frontend_draw::HitModSection:
+                wd.id = "mod_section:" + std::to_string(ht.index);
+                wd.label = frontend::mod_section_label(static_cast<frontend::ModSection>(ht.index));
+                wd.role = "tab";
+                wd.selected = (static_cast<int>(g_menu->mod_manager().section()) == ht.index);
+                break;
+            case frontend_draw::HitModFilter:
+                wd.id = "mod_filter:" + std::to_string(ht.index);
+                wd.label = frontend::mod_filter_label(static_cast<frontend::ModFilter>(ht.index));
+                wd.role = "pill";
+                wd.selected = (static_cast<int>(g_menu->mod_manager().filter()) == ht.index);
+                break;
+            case frontend_draw::HitModCard:
+                if (ht.index >= 0 && static_cast<size_t>(ht.index) < mod_cards.size()) {
+                    wd.id = "mod:" + mod_cards[static_cast<size_t>(ht.index)].key;
+                    wd.label = mod_cards[static_cast<size_t>(ht.index)].title;
+                } else {
+                    wd.id = "mod_card:" + std::to_string(ht.index);
+                    wd.label = wd.id;
+                }
+                wd.role = "card";
+                wd.selected = (g_menu->mod_manager().focus() == ht.index);
+                break;
+            case frontend_draw::HitConfirm:
+                wd.id = "confirm:" + std::to_string(ht.index);
+                wd.label = (ht.index == 0) ? "CANCEL" : "CONFIRM";
+                wd.role = "button";
+                break;
+            }
+            widgets.push_back(std::move(wd));
+        }
+        const std::string scr = g_menu->quick_rail_open() ? "quick_rail"
+                              : g_menu->home_hub_open() ? "home_hub"
+                              : g_menu->multiplayer_hub_open() ? "multiplayer_hub"
+                              : "unified_menu";
+        publish_ui_tree(scr, std::move(widgets));
     } else if (results_open) {
         frontend_draw::draw_results(dl, *g_menu, c, g_hits);
+        publish_ui_tree("results", {});
     } else {
         g_hits.clear();
+        publish_ui_tree("gameplay", {});
     }
+#ifdef TRACY_ENABLE
+    eod::live_link::update_runtime_telemetry(detect_renderer_backend(), true, io.DeltaTime * 1000.0f);
+#else
+    eod::live_link::update_runtime_telemetry(detect_renderer_backend(), false, io.DeltaTime * 1000.0f);
+#endif
     if (!g_open && mutator_hud_visible) {
         const auto &mh = msnap.hud;
         const bool tips_beacon = ((mh.active_rule_flags & mutator::RF_TIPS_TAG) != 0) &&
@@ -2257,7 +2830,36 @@ void overlay_frame() {
     if (g_config.show_fps) {
         char t[32];
         fps_text(t, sizeof t);
-        frontend_draw::draw_fps(dl, c, t);
+        if (t[0]) {
+            const bool hub_header_visible = g_open && g_menu && !g_menu->quick_rail_open() &&
+                                            !eod::editor::is_open() && !paint_studio_open;
+            if (hub_header_visible) {
+                const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
+                const float ts = std::clamp(g_menu->cfg().text_size, 100, 200) / 100.0f;
+                const float bar_h = (34.0f + 34.0f * ts) * ui_scale;
+                const bool settings_pills = !g_menu->error_active() && !g_menu->online_modal_title() &&
+                                            (g_menu->nav_index() == 5);
+                const float top_y = settings_pills
+                                        ? (80.0f + 34.0f * (ts - 1.0f) + 32.0f * ts + 4.0f) * ui_scale
+                                        : (bar_h + 3.0f * ui_scale);
+                ImFont *font = c.font ? c.font : ImGui::GetFont();
+                const float px = 16.0f * ui_scale;
+                const ImVec2 sz = font->CalcTextSizeA(px, 1e9f, 0.0f, t);
+                const float pad_x = 6.0f * ui_scale;
+                const float pad_y = 2.0f * ui_scale;
+                const float bw = std::min(c.w, c.h * 16.0f / 9.0f);
+                const float bx = (c.w - bw) * 0.5f;
+                const float k = bw / 1280.0f;
+                const float right_edge = bx + bw - 42.0f * k;
+                const ImVec2 p(right_edge - sz.x - pad_x, top_y + pad_y);
+                dl->AddRectFilled(ImVec2(p.x - pad_x, p.y - pad_y),
+                                  ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
+                                  IM_COL32(0, 0, 0, 170), 4.0f * ui_scale);
+                dl->AddText(font, px, p, IM_COL32(255, 255, 255, 235), t);
+            } else {
+                frontend_draw::draw_fps(dl, c, t);
+            }
+        }
     }
     if (inspect_active && g_font_main) {
         const float sc = std::max(1.0f, static_cast<float>(h) / 720.0f);
@@ -2290,6 +2892,13 @@ void overlay_frame() {
     ImGui::Render();
     publish(ImGui::GetDrawData());
     if (overlay_paused()) pump_paused_audio();
+}
+
+bool overlay_ui_tree(std::string &out_screen, std::vector<OverlayUiWidget> &out_widgets) {
+    std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+    out_screen = g_ui_screen;
+    out_widgets = g_ui_widgets;
+    return true;
 }
 
 bool overlay_latest(OverlayDraw &out) {

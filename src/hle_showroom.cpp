@@ -307,24 +307,8 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
     }
     Vector3f up = cross(fwd, right).normalized();
 
-    // 3x4 Camera View Matrix:
-    // Row 0: right vector and -dot(right, eye)
-    // Row 1: up vector and -dot(up, eye)
-    // Row 2: fwd vector and -dot(fwd, eye)
-    ctx->view_matrix.m[0][0] = right.x;
-    ctx->view_matrix.m[0][1] = right.y;
-    ctx->view_matrix.m[0][2] = right.z;
-    ctx->view_matrix.m[0][3] = -dot(right, eye);
-
-    ctx->view_matrix.m[1][0] = up.x;
-    ctx->view_matrix.m[1][1] = up.y;
-    ctx->view_matrix.m[1][2] = up.z;
-    ctx->view_matrix.m[1][3] = -dot(up, eye);
-
-    ctx->view_matrix.m[2][0] = fwd.x;
-    ctx->view_matrix.m[2][1] = fwd.y;
-    ctx->view_matrix.m[2][2] = fwd.z;
-    ctx->view_matrix.m[2][3] = -dot(fwd, eye);
+    // Write 12 packed floats [right(3), up(3), fwd(3), eye(3)] matching f_0034D7D0 -> f_0035E0A0 -> 0x003E57A8.
+    write_camera_matrix_48(camera_ctx_addr, right, up, fwd, eye);
 
     // Update active camera world position at 0x004CD31C for LOD calculation and culling
     const uint32_t cam_world_pos_addr = 0x004CD31C;

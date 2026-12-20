@@ -391,6 +391,63 @@ int main(int argc, char **argv) {
     ops.resume_audio = []() { ++(*s_ar); };
     eod::live_link::set_guest_ops(ops);
 
+    struct MockWorldState {
+        std::string last_tap_btn;
+        int last_tap_frames = 0;
+        int last_click_x = -1;
+        int last_click_y = -1;
+        int last_click_btn = -1;
+        int click_count = 0;
+    };
+    static MockWorldState s_world{};
+    s_world = MockWorldState{};
+
+    eod::live_link::WorldBridgeOps wops{};
+    wops.get_world_state = [](eod::live_link::WorldStateSnapshot &out) -> bool {
+        out.screen = "quick_rail";
+        out.map_name = "HomeBase";
+        out.career_active = true;
+        out.career_money = 1250;
+        out.career_garage_count = 2;
+        out.career_current_vehicle_id = 65u;
+        out.career_in_eve = false;
+        out.overlay_open = true;
+        out.overlay_active_panel = "unified_hub";
+        out.window_w = 1280;
+        out.window_h = 720;
+        out.fps = 120.0f;
+        out.renderer_backend = "plume_vulkan";
+        out.tracy_enabled = true;
+        out.frame_time_ms = 8.33f;
+        return true;
+    };
+    wops.input_tap = [](const std::string &button, int frames) -> bool {
+        if (button == "invalid_btn") return false;
+        s_world.last_tap_btn = button;
+        s_world.last_tap_frames = frames;
+        return true;
+    };
+    wops.ui_click = [](int x, int y, int button) -> bool {
+        s_world.last_click_x = x;
+        s_world.last_click_y = y;
+        s_world.last_click_btn = button;
+        ++s_world.click_count;
+        return true;
+    };
+    wops.get_ui_tree = [](std::string &out_screen, std::vector<eod::live_link::UiWidgetNode> &out_widgets) -> bool {
+        out_screen = "paint_studio";
+        out_widgets = {
+            {"ps_save", "Save", "button", 1100.f, 10.f, 60.f, 30.f, true, false},
+            {"ps_cam_0", "Hero 3/4", "pill", 200.f, 10.f, 80.f, 30.f, true, true},
+            {"qr_paint_shop", "PAINT SHOP", "button", 40.f, 180.f, 200.f, 40.f, true, false},
+            {"ps_layer_up_1", "Layer Up Base", "button", 1000.f, 200.f, 40.f, 20.f, true, false},
+            {"ps_layer_up_2", "Layer Up Stripe", "button", 1000.f, 240.f, 40.f, 20.f, true, false},
+            {"ps_undo", "Undo", "button", 600.f, 10.f, 60.f, 30.f, false, false},
+        };
+        return true;
+    };
+    eod::live_link::set_world_bridge_ops(wops);
+
     CHECK(eod::live_link::start_on_port(serve_mode ? serve_port : uint16_t{0}));
     const uint16_t port = eod::live_link::bound_port();
     CHECK(port > 0);
@@ -546,6 +603,72 @@ int main(int argc, char **argv) {
 
         Json r_unload = rpc(cli, {{"id", 16}, {"cmd", "map.unload"}});
         CHECK(r_unload.value("ok", false) && !eod::vfs::active_map());
+
+        // 7. world.full_state (incl. renderer_backend, tracy_enabled, frame_time_ms)
+        Json r_world = rpc(cli, {{"id", 17}, {"cmd", "world.full_state"}});
+        CHECK(r_world.value("ok", false));
+        CHECK(r_world.value("screen", "") == "quick_rail");
+        CHECK(r_world.value("renderer_backend", "") == "plume_vulkan");
+        CHECK(r_world.value("tracy_enabled", false) == true);
+        CHECK(nearf(r_world.value("frame_time_ms", 0.0f), 8.33f, 0.05f));
+        CHECK(r_world["career"]["money"] == 1250);
+        CHECK(r_world["window"]["w"] == 1280 && r_world["window"]["h"] == 720);
+
+        // 8. ui.tree
+        Json r_tree = rpc(cli, {{"id", 18}, {"cmd", "ui.tree"}});
+        CHECK(r_tree.value("ok", false));
+        CHECK(r_tree.value("screen", "") == "paint_studio");
+        CHECK(r_tree.contains("widgets") && r_tree["widgets"].is_array() && r_tree["widgets"].size() == 6);
+        CHECK(r_tree["widgets"][0]["id"] == "ps_save");
+        CHECK(r_tree["widgets"][0]["role"] == "button");
+        CHECK(r_tree["widgets"][1]["selected"] == true);
+
+        // 9. ui.activate (by id, by label exact/case-insensitive, by substring, ambiguous, disabled, missing)
+        Json r_act_id = rpc(cli, {{"id", 19}, {"cmd", "ui.activate"}, {"widget_id", "PS_SAVE"}});
+        CHECK(r_act_id.value("ok", false));
+        CHECK(r_act_id["activated"]["id"] == "ps_save");
+        CHECK(s_world.last_click_x == 1130 && s_world.last_click_y == 25 && s_world.last_click_btn == 0);
+
+        // String "id" field used directly as widget id
+        Json r_act_str_id = rpc(cli, {{"t", "ui.activate"}, {"id", "qr_paint_shop"}});
+        CHECK(r_act_str_id.value("ok", false));
+        CHECK(r_act_str_id["activated"]["id"] == "qr_paint_shop");
+        CHECK(s_world.last_click_x == 140 && s_world.last_click_y == 200);
+
+        Json r_act_lbl = rpc(cli, {{"id", 20}, {"cmd", "ui.activate"}, {"label", "hero 3/4"}});
+        CHECK(r_act_lbl.value("ok", false));
+        CHECK(r_act_lbl["activated"]["id"] == "ps_cam_0");
+        CHECK(s_world.last_click_x == 240 && s_world.last_click_y == 25);
+
+        Json r_act_sub = rpc(cli, {{"id", 21}, {"cmd", "ui.activate"}, {"label", "paint sh"}});
+        CHECK(r_act_sub.value("ok", false));
+        CHECK(r_act_sub["activated"]["id"] == "qr_paint_shop");
+
+        Json r_act_amb = rpc(cli, {{"id", 22}, {"cmd", "ui.activate"}, {"label", "layer up"}});
+        CHECK(!r_act_amb.value("ok", true));
+
+        Json r_act_dis = rpc(cli, {{"id", 23}, {"cmd", "ui.activate"}, {"widget_id", "ps_undo"}});
+        CHECK(!r_act_dis.value("ok", true));
+
+        const int clicks_before_miss = s_world.click_count;
+        Json r_act_miss = rpc(cli, {{"id", 24}, {"cmd", "ui.activate"}, {"label", "nonexistent widget"}});
+        CHECK(!r_act_miss.value("ok", true));
+        CHECK(r_act_miss.value("error", "") == "widget not found");
+        CHECK(s_world.click_count == clicks_before_miss);
+
+        // 10. input.tap
+        Json r_tap = rpc(cli, {{"id", 25}, {"cmd", "input.tap"}, {"button", "Escape"}, {"frames", 6}});
+        CHECK(r_tap.value("ok", false));
+        CHECK(s_world.last_tap_btn == "escape" && s_world.last_tap_frames == 6);
+        Json r_tap_bad = rpc(cli, {{"id", 26}, {"cmd", "input.tap"}, {"button", "invalid_btn"}});
+        CHECK(!r_tap_bad.value("ok", true));
+
+        // 11. ui.click
+        Json r_click = rpc(cli, {{"id", 27}, {"cmd", "ui.click"}, {"x", 640}, {"y", 360}, {"button", "right"}});
+        CHECK(r_click.value("ok", false) && r_click.value("button", "") == "right");
+        CHECK(s_world.last_click_x == 640 && s_world.last_click_y == 360 && s_world.last_click_btn == 1);
+        Json r_click_bad = rpc(cli, {{"id", 28}, {"cmd", "ui.click"}, {"x", 100}});
+        CHECK(!r_click_bad.value("ok", true));
 
         close_client(cli);
     } catch (const std::exception &e) {

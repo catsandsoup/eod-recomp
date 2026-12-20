@@ -119,6 +119,7 @@ struct Effects {
     bool pick_mod_file = false;  // open the native file picker for a .eodmod/.eodshare (result: Menu::import_mod_file)
     bool open = false;           // open the menu (controller lost mid-match)
     bool open_editor = false;    // open the Track / World Editor (flicker-free return to menu)
+    bool open_paint_shop = false;// open Career 3D Paint Studio from Esc Quick Rail
     bool quit = false;           // the error screen's Quit
     bool choose_disc = false;    // the error screen's disc chooser was confirmed: path in disc_path
     bool retry = false;          // the error screen's Retry
