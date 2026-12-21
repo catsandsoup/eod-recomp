@@ -2148,6 +2148,7 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
         D3D11_RECT r = {(LONG)(c.clip[0] * sx), (LONG)(c.clip[1] * sy), (LONG)(c.clip[2] * sx + 0.5f),
                         (LONG)(c.clip[3] * sy + 0.5f)};
         g_ctx->RSSetScissorRects(1, &r);
+        if (c.texture == kOverlayBackdropBlurTex) continue;
         ID3D11ShaderResourceView *srv = srv_for(c.texture);
         if (!srv) continue;
         g_ctx->PSSetShaderResources(0, 1, &srv);

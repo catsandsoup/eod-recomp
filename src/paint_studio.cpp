@@ -28,6 +28,9 @@
 #include <locale>
 #include <numeric>
 #include <sstream>
+#ifdef EOD_HAVE_ZLIB
+#include <zlib.h>
+#endif
 
 namespace paint_studio {
 
@@ -281,58 +284,79 @@ bool write_png_rgba(const std::string &path_utf8, uint32_t w, uint32_t h, const 
     };
     write_chunk("IHDR", ihdr, 13);
 
-    // Build raw scanlines (filter byte 0 + RGBA row) and wrap in zlib stored blocks.
+    // Flatten raw scanlines (Sub filter = type 1 improves compression dramatically on flat paint/alpha).
     const size_t row_bytes = static_cast<size_t>(w) * 4u;
     const size_t raw_size = (row_bytes + 1u) * static_cast<size_t>(h);
-    const size_t max_block = 65535u;
-    const size_t num_blocks = (raw_size + max_block - 1u) / max_block;
-
-    std::vector<uint8_t> zlib;
-    zlib.reserve(2u + raw_size + num_blocks * 5u + 4u);
-    zlib.push_back(0x78u);  // CMF: deflate, 32K window
-    zlib.push_back(0x01u);  // FLG: no dict, check bits
-
-    uint32_t adler_a = 1u, adler_b = 0u;
-    auto update_adler = [&](const uint8_t *p, size_t n) {
-        for (size_t i = 0; i < n; ++i) {
-            adler_a += p[i];
-            if (adler_a >= 65521u) adler_a -= 65521u;
-            adler_b += adler_a;
-            if (adler_b >= 65521u) adler_b -= 65521u;
-        }
-    };
-
-    // Flatten raw scanlines into temporary buffer for clean block slicing.
     std::vector<uint8_t> raw;
     raw.resize(raw_size);
     for (uint32_t y = 0; y < h; ++y) {
         uint8_t *dst = raw.data() + static_cast<size_t>(y) * (row_bytes + 1u);
+        const uint8_t *src = rgba + static_cast<size_t>(y) * row_bytes;
+#ifdef EOD_HAVE_ZLIB
+        dst[0] = 1;  // filter Sub (prev pixel left)
+        for (size_t i = 0; i < 4u && i < row_bytes; ++i) dst[1 + i] = src[i];
+        for (size_t i = 4u; i < row_bytes; ++i) dst[1 + i] = static_cast<uint8_t>(src[i] - src[i - 4u]);
+#else
         dst[0] = 0;  // filter None
-        std::memcpy(dst + 1, rgba + static_cast<size_t>(y) * row_bytes, row_bytes);
-    }
-    update_adler(raw.data(), raw.size());
-
-    size_t offset = 0;
-    while (offset < raw.size()) {
-        const size_t chunk_len = std::min(max_block, raw.size() - offset);
-        const bool is_last = (offset + chunk_len == raw.size());
-        zlib.push_back(is_last ? 0x01u : 0x00u);
-        const uint16_t len16 = static_cast<uint16_t>(chunk_len);
-        const uint16_t nlen16 = static_cast<uint16_t>(~len16);
-        zlib.push_back(static_cast<uint8_t>(len16 & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>((len16 >> 8) & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>(nlen16 & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>((nlen16 >> 8) & 0xFFu));
-        zlib.insert(zlib.end(), raw.begin() + static_cast<std::ptrdiff_t>(offset),
-                    raw.begin() + static_cast<std::ptrdiff_t>(offset + chunk_len));
-        offset += chunk_len;
+        std::memcpy(dst + 1, src, row_bytes);
+#endif
     }
 
-    const uint32_t adler = (adler_b << 16) | adler_a;
-    zlib.push_back(static_cast<uint8_t>((adler >> 24) & 0xFFu));
-    zlib.push_back(static_cast<uint8_t>((adler >> 16) & 0xFFu));
-    zlib.push_back(static_cast<uint8_t>((adler >> 8) & 0xFFu));
-    zlib.push_back(static_cast<uint8_t>(adler & 0xFFu));
+    std::vector<uint8_t> zlib;
+#ifdef EOD_HAVE_ZLIB
+    uLongf comp_cap = compressBound(static_cast<uLong>(raw.size()));
+    zlib.resize(comp_cap);
+    if (compress2(zlib.data(), &comp_cap, raw.data(), static_cast<uLong>(raw.size()), Z_DEFAULT_COMPRESSION) == Z_OK) {
+        zlib.resize(static_cast<size_t>(comp_cap));
+    } else {
+        zlib.clear();
+    }
+#endif
+    if (zlib.empty()) {
+        // Fallback: uncompressed zlib stored blocks (filter byte must be 0 if we fell back from Sub).
+#ifdef EOD_HAVE_ZLIB
+        for (uint32_t y = 0; y < h; ++y) {
+            uint8_t *dst = raw.data() + static_cast<size_t>(y) * (row_bytes + 1u);
+            dst[0] = 0;
+            std::memcpy(dst + 1, rgba + static_cast<size_t>(y) * row_bytes, row_bytes);
+        }
+#endif
+        const size_t max_block = 65535u;
+        const size_t num_blocks = (raw_size + max_block - 1u) / max_block;
+        zlib.reserve(2u + raw_size + num_blocks * 5u + 4u);
+        zlib.push_back(0x78u);  // CMF: deflate, 32K window
+        zlib.push_back(0x01u);  // FLG: no dict, check bits
+
+        uint32_t adler_a = 1u, adler_b = 0u;
+        for (size_t i = 0; i < raw.size(); ++i) {
+            adler_a += raw[i];
+            if (adler_a >= 65521u) adler_a -= 65521u;
+            adler_b += adler_a;
+            if (adler_b >= 65521u) adler_b -= 65521u;
+        }
+
+        size_t offset = 0;
+        while (offset < raw.size()) {
+            const size_t chunk_len = std::min(max_block, raw.size() - offset);
+            const bool is_last = (offset + chunk_len == raw.size());
+            zlib.push_back(is_last ? 0x01u : 0x00u);
+            const uint16_t len16 = static_cast<uint16_t>(chunk_len);
+            const uint16_t nlen16 = static_cast<uint16_t>(~len16);
+            zlib.push_back(static_cast<uint8_t>(len16 & 0xFFu));
+            zlib.push_back(static_cast<uint8_t>((len16 >> 8) & 0xFFu));
+            zlib.push_back(static_cast<uint8_t>(nlen16 & 0xFFu));
+            zlib.push_back(static_cast<uint8_t>((nlen16 >> 8) & 0xFFu));
+            zlib.insert(zlib.end(), raw.begin() + static_cast<std::ptrdiff_t>(offset),
+                        raw.begin() + static_cast<std::ptrdiff_t>(offset + chunk_len));
+            offset += chunk_len;
+        }
+
+        const uint32_t adler = (adler_b << 16) | adler_a;
+        zlib.push_back(static_cast<uint8_t>((adler >> 24) & 0xFFu));
+        zlib.push_back(static_cast<uint8_t>((adler >> 16) & 0xFFu));
+        zlib.push_back(static_cast<uint8_t>((adler >> 8) & 0xFFu));
+        zlib.push_back(static_cast<uint8_t>(adler & 0xFFu));
+    }
 
     write_chunk("IDAT", zlib.data(), zlib.size());
     write_chunk("IEND", nullptr, 0);

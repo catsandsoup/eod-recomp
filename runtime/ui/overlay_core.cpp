@@ -34,6 +34,8 @@
 
 #include "../../third_party/imgui/imgui.h"
 #include "paint_shop_reference_color.h"
+#include "paint_ui_assets.h"
+#include "paint_ui_kit.h"
 #include "../app/game_frontend.h"
 #include "../core/config.h"
 #include "../core/host_file.h"
@@ -113,6 +115,41 @@ std::shared_ptr<game_frontend::Network> g_net;
 ImFont *g_font_main;
 ImFont *g_font_paint_body;
 uint32_t g_ps_stage_texture=0;
+uint32_t g_ps_stage_blur_texture=0;
+uint32_t g_ps_crest_texture=0;
+paint_ui::AnimBank g_ps_anim;
+int g_ps_base_swatch_page=0;
+std::string g_ps_last_focus_sfx;
+
+std::string ps_clean_panel_name(const std::string &raw) {
+    if (raw.empty()) return "All body panels";
+    std::string name = raw;
+    const size_t colon = name.rfind(':');
+    if (colon != std::string::npos) name = name.substr(colon + 1);
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos) name = name.substr(0, dot);
+    std::string lower = name;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lower == "courier" || lower == "body" || lower == "main" || lower.starts_with("car")) return "Body";
+    if (!name.empty()) name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
+    return name;
+}
+
+uint32_t add_texture(int w, int h, const uint32_t *rgba);
+
+uint32_t ps_ensure_crest_texture() {
+    if (g_ps_crest_texture) return g_ps_crest_texture;
+    std::vector<uint8_t> png_bytes(paint_ui_assets::kCrestPng,
+                                   paint_ui_assets::kCrestPng + paint_ui_assets::kCrestPngSize);
+    std::vector<uint32_t> packed;
+    int cw = 0, ch = 0;
+    if (ui_preview::decode_png(png_bytes, cw, ch, packed) &&
+        cw > 0 && ch > 0 && packed.size() == size_t(cw) * size_t(ch)) {
+        g_ps_crest_texture = add_texture(cw, ch, packed.data());
+    }
+    return g_ps_crest_texture;
+}
 menu_input::PadEdges g_pads[4];
 frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
 frontend::Glyphs g_glyphs = frontend::Glyphs::PlayStation;
@@ -953,6 +990,449 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     if(library_page)stage_draw->AddRectFilled({0,stage_top},{static_cast<float>(w),h-footer_h},IM_COL32(25,29,34,255));
     else if(s.uv_split)ps_draw_uv_preview(w,h,stage_top,dock_y,stage_draw);
     else if (native_garage::is_active() && (!native_garage::uses_compatibility_scene() || native_garage::damage_preview_active() || studio.applied_comparison() || studio.preview_lighting()!=paint_studio::PreviewLighting::Garage)) ps_draw_body_preview(w,h,stage_draw);
+    const bool floating_base_slice = (!direct_garage && !library_page && s.tab == PaintTab::Base && s.mode == PaintMode::Browse && !studio.hud_hidden());
+    if (floating_base_slice) {
+        g_ps_anim.begin_frame(io.DeltaTime);
+        const uint32_t blur_tex = g_ps_stage_texture
+            ? g_ps_stage_blur_texture
+            : kOverlayBackdropBlurTex;
+        const uint32_t crest_tex = ps_ensure_crest_texture();
+        ImFont *disp_font = g_font_main ? g_font_main : font;
+        ImFont *body_font = g_font_paint_body ? g_font_paint_body : disp_font;
+        const float pulse = g_ps_anim.glow_pulse();
+        const bool is_pad = s.last_input_pad;
+
+        const float wf = static_cast<float>(w), hf = static_cast<float>(h);
+        // Subtle viewport vignette + edge scrims (zero opaque chrome!).
+        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {0, 0}, {wf, 190.f * px},
+            paint_ui::tokens::col_scrim(205), paint_ui::tokens::col_scrim(140),
+            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0));
+        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {0, hf - 132.f * px}, {wf, hf},
+            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0),
+            paint_ui::tokens::col_scrim(225), paint_ui::tokens::col_scrim(225));
+        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {wf - 460.f * px, 0}, {wf, hf * 0.65f},
+            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(130),
+            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0));
+
+        // 1) Invisible full-screen host window for our floating hitboxes & ImDrawList art.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.f, 0.f});
+        ImGui::SetNextWindowPos({0, 0});
+        ImGui::SetNextWindowSize({wf, hf});
+        if (ImGui::Begin("##PaintShopFloatingBase", nullptr,
+                         ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoTitleBar |
+                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoBringToFrontOnFocus)) {
+            ImDrawList *fdraw = ImGui::GetWindowDrawList();
+
+            auto invisible_hit = [&](const std::string &id, const char *label, const char *role,
+                                     ImVec2 p, ImVec2 sz, bool enabled, bool selected,
+                                     bool &out_hov, bool &out_act) {
+                ImGui::PushID(id.c_str());
+                ImGui::SetCursorScreenPos(p);
+                const bool clicked = ImGui::InvisibleButton("##hit", sz);
+                out_hov = ImGui::IsItemHovered();
+                out_act = ImGui::IsItemActive();
+                const bool fire = register_item(id, label, role, enabled, selected, clicked);
+                ImGui::PopID();
+                return fire;
+            };
+
+            // Track focus SFX cleanly once per focus change.
+            if (!s.focus.empty() && s.focus != g_ps_last_focus_sfx) {
+                if (!g_ps_last_focus_sfx.empty()) play(frontend::Sound::Move);
+                g_ps_last_focus_sfx = s.focus;
+            }
+
+            // ---- Top-left: metallic winged crest + title + dotted amber crosshair rules ----
+            const ImVec2 hdr_a{32.f * px, 22.f * px};
+            const ImVec2 hdr_b{328.f * px, 96.f * px};
+            paint_ui::kit::DrawCrosshairRules(fdraw, hdr_a, hdr_b, px);
+            if (crest_tex) {
+                const float ch = 66.f * px;
+                const float cw = ch * (float(paint_ui_assets::kCrestWidth) / float(paint_ui_assets::kCrestHeight));
+                fdraw->AddImage(static_cast<ImTextureID>(crest_tex),
+                                {hdr_a.x + 2.f * px, hdr_a.y + 4.f * px},
+                                {hdr_a.x + 2.f * px + cw, hdr_a.y + 4.f * px + ch});
+            }
+            const float title_x = hdr_a.x + 132.f * px;
+            paint_ui::kit::DrawShadowedText(fdraw, disp_font, 40.f * px,
+                                            {title_x, hdr_a.y + 8.f * px},
+                                            paint_ui::tokens::col_text_primary(), "PAINT SHOP", px, false);
+            std::string stem_up = studio.car_stem();
+            std::transform(stem_up.begin(), stem_up.end(), stem_up.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            const std::string sub = "GARAGE BAY 03  ·  " + stem_up;
+            paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
+                                            {title_x + 1.f * px, hdr_a.y + 52.f * px},
+                                            paint_ui::tokens::col_text_muted(), sub.c_str(), px, false);
+
+            // Subtle status pill tucked cleanly beside subtitle.
+            const char *status = studio.preview_override_active() ? "PREVIEW"
+                               : studio.is_dirty() ? "UNSAVED"
+                               : s.pending_binding ? "READY" : "SAVED";
+            const bool is_saved = std::string_view(status) == "SAVED";
+            const ImVec2 st_sz = body_font->CalcTextSizeA(11.f * px, FLT_MAX, 0.f, status);
+            const ImVec2 st_a{hdr_a.x + 2.f * px, hdr_b.y + 10.f * px};
+            const ImVec2 st_b{st_a.x + st_sz.x + 18.f * px, st_a.y + 20.f * px};
+            fdraw->AddRectFilled(st_a, st_b, is_saved ? paint_ui::tokens::col_saved_bg() : paint_ui::tokens::col_dirty_bg(), 4.f * px);
+            fdraw->AddRect(st_a, st_b, is_saved ? paint_ui::tokens::col_saved_fg(135) : paint_ui::tokens::col_amber(155), 4.f * px);
+            paint_ui::kit::DrawShadowedText(fdraw, body_font, 11.f * px,
+                                            {st_a.x + 9.f * px, st_a.y + (20.f * px - st_sz.y) * 0.5f},
+                                            is_saved ? paint_ui::tokens::col_saved_fg() : paint_ui::tokens::col_dirty_fg(),
+                                            status, px, false);
+
+            // Subtle save/undo icon actions on top-left next to status pill (zero clutter!).
+            {
+                bool hov = false, act = false;
+                const ImVec2 sv_a{st_b.x + 10.f * px, st_a.y};
+                const ImVec2 sv_b{sv_a.x + 96.f * px, st_b.y};
+                const bool save_en = !studio.edit_active();
+                if (invisible_hit("ps_save", "Save & Apply", "button", sv_a, {sv_b.x - sv_a.x, sv_b.y - sv_a.y}, save_en, false, hov, act)) {
+                    play(frontend::Sound::Select);
+                    ps_save_current(studio);
+                }
+                const auto &an = g_ps_anim.update("ps_save", hov, s.focus == "ps_save", act);
+                fdraw->AddRectFilled(sv_a, sv_b, paint_ui::tokens::col_glass_tint(int(145 + 45 * an.hover)), 4.f * px);
+                fdraw->AddRect(sv_a, sv_b, hov ? paint_ui::tokens::col_amber(210) : paint_ui::tokens::col_border_metal(65), 4.f * px);
+                const ImVec2 sv_ts = body_font->CalcTextSizeA(11.f * px, FLT_MAX, 0.f, "SAVE");
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 11.f * px,
+                                                {sv_a.x + (sv_b.x - sv_a.x - sv_ts.x) * 0.5f, sv_a.y + (20.f * px - sv_ts.y) * 0.5f},
+                                                hov ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_primary(215), "SAVE", px);
+            }
+
+            // ---- Top-center: Skewed frosted-glass tab bar (Mockup 4 signature motif!) ----
+            struct TabSpec { PaintTab tab; const char *short_label; float width; };
+            static constexpr TabSpec kTabs[6] = {
+                {PaintTab::Base,   "BASE PAINT", 132.f},
+                {PaintTab::Finish, "FINISH",      96.f},
+                {PaintTab::Presets,"PRESETS",    104.f},
+                {PaintTab::Vinyl,  "VINYLS",      96.f},
+                {PaintTab::Layers, "LAYERS",      96.f},
+                {PaintTab::Files,  "SAVE",        84.f},
+            };
+            const float skew = paint_ui::tokens::kTabSkewPx * px;
+            const float tab_h = 44.f * px;
+            float total_tw = 0.f;
+            for (const auto &ts : kTabs) total_tw += ts.width * px;
+            const float bar_pad = 58.f * px;
+            const float bar_w = total_tw + bar_pad * 2.f;
+            const float bar_x = (w - bar_w) * 0.5f;
+            const float bar_y = 32.f * px;
+            paint_ui::kit::DrawGlassPanel(fdraw, {bar_x, bar_y}, {bar_x + bar_w, bar_y + tab_h},
+                                          6.f * px, px, w, h, blur_tex);
+
+            paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 12.f * px,
+                                            {bar_x + 12.f * px, bar_y + 10.f * px},
+                                            is_pad ? "LB" : "Q", px);
+            paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 12.f * px,
+                                            {bar_x + bar_w - 46.f * px, bar_y + 10.f * px},
+                                            is_pad ? "RB" : "E", px);
+
+            // Compute & glide active tab highlight parallelogram.
+            float cur_x = bar_x + bar_pad - skew * 0.5f;
+            float active_tx = cur_x, active_tw = kTabs[0].width * px;
+            for (int i = 0; i < 6; ++i) {
+                const float tw = kTabs[i].width * px;
+                if (kTabs[i].tab == s.tab) { active_tx = cur_x; active_tw = tw; }
+                cur_x += tw;
+            }
+            g_ps_anim.glide_tab(active_tx, active_tw);
+            paint_ui::kit::AddSkewedQuad(fdraw, g_ps_anim.tab_x, bar_y + 2.f * px,
+                                         g_ps_anim.tab_w, tab_h - 4.f * px, skew,
+                                         paint_ui::tokens::col_amber_deep(115));
+            fdraw->AddLine({g_ps_anim.tab_x + 2.f * px, bar_y + tab_h - 2.f * px},
+                           {g_ps_anim.tab_x + g_ps_anim.tab_w - 2.f * px, bar_y + tab_h - 2.f * px},
+                           paint_ui::tokens::col_amber_bright(int(245 * pulse)), 2.5f * px);
+            fdraw->AddLine({g_ps_anim.tab_x + 6.f * px, bar_y + tab_h},
+                           {g_ps_anim.tab_x + g_ps_anim.tab_w - 6.f * px, bar_y + tab_h},
+                           paint_ui::tokens::col_amber(int(85 * pulse)), 6.f * px);
+
+            // Draw individual skewed tab dividers + clickable labels.
+            cur_x = bar_x + bar_pad - skew * 0.5f;
+            for (int i = 0; i < 6; ++i) {
+                const auto &spec = kTabs[i];
+                const float tw = spec.width * px;
+                if (i > 0) {
+                    fdraw->AddLine({cur_x + skew, bar_y + 9.f * px},
+                                   {cur_x, bar_y + tab_h - 9.f * px},
+                                   IM_COL32(255, 255, 255, 36), 1.f * px);
+                }
+                const int tab_idx = static_cast<int>(spec.tab);
+                const bool sel = (spec.tab == s.tab);
+                const bool en = !studio.source_read_only() || spec.tab == PaintTab::Files;
+                bool hov = false, act = false;
+                if (invisible_hit(kPaintTabIds[tab_idx], kPaintTabLabels[tab_idx], "tab",
+                                  {cur_x, bar_y}, {tw, tab_h}, en, sel, hov, act)) {
+                    play(frontend::Sound::Select);
+                    ps_switch_tab(studio, spec.tab);
+                }
+                const auto &ta = g_ps_anim.update(kPaintTabIds[tab_idx], hov, s.focus == kPaintTabIds[tab_idx], act);
+                const ImVec2 lsz = disp_font->CalcTextSizeA(17.f * px, FLT_MAX, 0.f, spec.short_label);
+                const ImU32 tcol = sel ? paint_ui::tokens::col_amber_bright()
+                                 : (hov || ta.focus > 0.1f) ? paint_ui::tokens::col_text_primary()
+                                 : paint_ui::tokens::col_text_primary(175);
+                paint_ui::kit::DrawShadowedText(fdraw, disp_font, 17.f * px,
+                                                {cur_x + skew * 0.5f + (tw - lsz.x) * 0.5f,
+                                                 bar_y + (tab_h - lsz.y) * 0.5f},
+                                                tcol, spec.short_label, px, sel);
+                cur_x += tw;
+            }
+
+            // ---- Top-right: 4-layer frosted glass Palette card (zero sidebar clutter!) ----
+            const float card_w = 376.f * px;
+            const float card_h = 378.f * px;
+            const ImVec2 card_a{w - card_w - 32.f * px, 134.f * px};
+            const ImVec2 card_b{card_a.x + card_w, card_a.y + card_h};
+            paint_ui::kit::DrawGlassPanel(fdraw, card_a, card_b,
+                                          paint_ui::tokens::kRadiusPanel * px, px, w, h, blur_tex);
+
+            // Sub-tabs: Palette / Recent / Favorites
+            const char *p_ids[3] = {"ps_palette_main", "ps_palette_recent", "ps_palette_favorites"};
+            const char *p_labels[3] = {"Palette", "Recent", "Favorites"};
+            const float p_widths[3] = {88.f, 88.f, 102.f};
+            float px_cur = card_a.x + 22.f * px;
+            for (int i = 0; i < 3; ++i) {
+                const float pw = p_widths[i] * px;
+                bool hov = false, act = false;
+                if (invisible_hit(p_ids[i], p_labels[i], "tab",
+                                  {px_cur, card_a.y + 14.f * px}, {pw, 30.f * px},
+                                  true, s.palette_page == i, hov, act)) {
+                    play(frontend::Sound::Select);
+                    s.palette_page = i;
+                }
+                const bool sel = (s.palette_page == i);
+                const ImVec2 psz = body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, p_labels[i]);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px,
+                                                {px_cur + (pw - psz.x) * 0.5f, card_a.y + 20.f * px},
+                                                sel ? paint_ui::tokens::col_text_primary()
+                                                    : hov ? paint_ui::tokens::col_text_primary(220)
+                                                    : paint_ui::tokens::col_text_muted(),
+                                                p_labels[i], px, sel);
+                if (sel) {
+                    fdraw->AddLine({px_cur + 12.f * px, card_a.y + 44.f * px},
+                                   {px_cur + pw - 12.f * px, card_a.y + 44.f * px},
+                                   paint_ui::tokens::col_amber_bright(), 2.f * px);
+                }
+                if (i < 2) {
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
+                                                    {px_cur + pw + 2.f * px, card_a.y + 21.f * px},
+                                                    paint_ui::tokens::col_text_dim(), "/", px);
+                }
+                px_cur += pw + 12.f * px;
+            }
+            fdraw->AddLine({card_a.x + 18.f * px, card_a.y + 50.f * px},
+                           {card_b.x - 18.f * px, card_a.y + 50.f * px},
+                           IM_COL32(255, 255, 255, 28), 1.f * px);
+
+            // 6x3 glossy swatch grid (with 1/2 page toggle for all 36 retail colors!).
+            bool preview = false;
+            uint32_t preview_rgba = studio.color_rgba();
+            const char *preview_name = nullptr;
+            const auto palette_colors = s.palette_page == 1 ? s.recent_colors : s.favorite_colors;
+            const int total_count = s.palette_page == 0 ? 36 : static_cast<int>(palette_colors.size());
+            const int start_idx = (s.palette_page == 0) ? (g_ps_base_swatch_page * 18) : 0;
+            const int show_count = std::min(18, std::max(0, total_count - start_idx));
+            const float sw_w = 48.f * px, sw_h = 44.f * px, sw_gap = 8.f * px;
+            const float grid_x = card_a.x + (card_w - (6.f * sw_w + 5.f * sw_gap)) * 0.5f;
+            const float grid_y = card_a.y + 66.f * px;
+            for (int k = 0; k < show_count; ++k) {
+                const int i = start_idx + k;
+                const uint32_t rgba = s.palette_page == 0 ? kPaintColors[i] : palette_colors[i];
+                char hex_buf[12];
+                std::snprintf(hex_buf, sizeof(hex_buf), "#%02X%02X%02X",
+                              paint_studio::rgba_r(rgba), paint_studio::rgba_g(rgba), paint_studio::rgba_b(rgba));
+                const char *label = s.palette_page == 0 ? kPaintColorNames[i] : hex_buf;
+                const std::string id = (s.palette_page == 0 ? "ps_swatch_" :
+                                        s.palette_page == 1 ? "ps_recent_swatch_" :
+                                        "ps_favorite_swatch_") + std::to_string(i);
+                const ImVec2 sa{grid_x + float(k % 6) * (sw_w + sw_gap),
+                                grid_y + float(k / 6) * (sw_h + sw_gap)};
+                const ImVec2 sb{sa.x + sw_w, sa.y + sw_h};
+                const bool is_sel = (studio.color_rgba() == rgba);
+                bool hov = false, act = false;
+                if (invisible_hit(id, label, "swatch", sa, {sw_w, sw_h}, true, is_sel, hov, act)) {
+                    play(frontend::Sound::Select);
+                    ps_apply_color(studio, rgba);
+                    s.suppress_preview = true;
+                } else if (((!s.last_input_pad && !s.keyboard_nav && hov) ||
+                            ((s.last_input_pad || s.keyboard_nav) && s.focus == id && !s.suppress_preview)) &&
+                           !consumed) {
+                    ps_preview_color(studio, rgba);
+                    preview = true;
+                    preview_rgba = rgba;
+                    preview_name = label;
+                }
+                const bool is_foc = (s.focus == id && (s.last_input_pad || s.keyboard_nav));
+                const auto &sw_anim = g_ps_anim.update(id.c_str(), hov, is_foc, act);
+                paint_ui::kit::DrawGlossySwatch(fdraw, sa, sb, rgba, px, is_sel, hov, is_foc, sw_anim, pulse);
+            }
+            if (!total_count) {
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 14.f * px,
+                                                {grid_x, grid_y + 54.f * px},
+                                                paint_ui::tokens::col_text_muted(),
+                                                s.palette_page == 1 ? "Pick a color to fill Recent."
+                                                                    : "Add colors in Custom HSV.", px);
+            }
+            if (!preview) ps_cancel_preview(studio);
+
+            // Page switcher `< 1/2 >` for the 36-color retail Palette.
+            if (s.palette_page == 0) {
+                const float py = grid_y + 3.f * (sw_h + sw_gap) + 2.f * px;
+                bool hp = false, ap = false, hn = false, an = false;
+                if (invisible_hit("ps_palette_prev", "Previous colors", "button", {grid_x, py}, {36.f * px, 22.f * px}, true, false, hp, ap)) {
+                    g_ps_base_swatch_page = (g_ps_base_swatch_page + 1) % 2;
+                    play(frontend::Sound::Move);
+                }
+                if (invisible_hit("ps_palette_next", "Next colors", "button", {grid_x + 84.f * px, py}, {36.f * px, 22.f * px}, true, false, hn, an)) {
+                    g_ps_base_swatch_page = (g_ps_base_swatch_page + 1) % 2;
+                    play(frontend::Sound::Move);
+                }
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {grid_x + 8.f * px, py + 2.f * px},
+                                                hp ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(), "<", px);
+                char pg_lbl[16];
+                std::snprintf(pg_lbl, sizeof(pg_lbl), "%d / 2", g_ps_base_swatch_page + 1);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 12.f * px, {grid_x + 42.f * px, py + 3.f * px},
+                                                paint_ui::tokens::col_text_muted(), pg_lbl, px);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {grid_x + 96.f * px, py + 2.f * px},
+                                                hn ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(), ">", px);
+            }
+
+            // Footer inside glass card: Current / Preview chips + #HEX + finish readout + Custom HSV / Target pills.
+            const float ft_y = card_a.y + 258.f * px;
+            fdraw->AddLine({card_a.x + 18.f * px, ft_y}, {card_b.x - 18.f * px, ft_y},
+                           IM_COL32(255, 255, 255, 26), 1.f * px);
+            const uint32_t cur_rgba = studio.color_rgba();
+            const uint32_t prv_rgba = preview ? preview_rgba : cur_rgba;
+            auto draw_chip = [&](float cx, const char *cap, uint32_t rgba, bool show_hex) {
+                const ImVec2 ca{cx, ft_y + 16.f * px}, cb{cx + 38.f * px, ft_y + 52.f * px};
+                paint_ui::WidgetAnim idle;
+                paint_ui::kit::DrawGlossySwatch(fdraw, ca, cb, rgba, px, false, false, false, idle, 1.f);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 2.f * px},
+                                                paint_ui::tokens::col_text_muted(), cap, px);
+                if (show_hex) {
+                    char hb[12];
+                    std::snprintf(hb, sizeof(hb), "#%02X%02X%02X",
+                                  paint_studio::rgba_r(rgba), paint_studio::rgba_g(rgba), paint_studio::rgba_b(rgba));
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 14.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
+                                                    paint_ui::tokens::col_text_primary(), hb, px);
+                } else {
+                    const char *fn = studio.active_finish() == FinishKind::Solid
+                        ? "Gloss" : paint_studio::finish_kind_name(studio.active_finish());
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
+                                                    paint_ui::tokens::col_text_primary(210), fn, px);
+                }
+            };
+            draw_chip(card_a.x + 22.f * px, "Current", cur_rgba, false);
+            draw_chip(card_a.x + 188.f * px, "Preview", prv_rgba, true);
+            (void)preview_name;
+
+            // Compact Custom HSV / Target pill actions at bottom of glass card.
+            auto glass_pill = [&](const char *id, const char *label, ImVec2 pa, float pw) {
+                bool hov = false, act = false;
+                const bool fire = invisible_hit(id, label, "button", pa, {pw, 32.f * px}, true, false, hov, act);
+                const auto &pa_anim = g_ps_anim.update(id, hov, s.focus == id, act);
+                fdraw->AddRectFilled(pa, {pa.x + pw, pa.y + 32.f * px},
+                                     paint_ui::tokens::col_glass_dark(int(165 + 50 * pa_anim.hover)), 5.f * px);
+                fdraw->AddRect(pa, {pa.x + pw, pa.y + 32.f * px},
+                               (hov || s.focus == id) ? paint_ui::tokens::col_amber_bright(220) : paint_ui::tokens::col_border_metal(72), 5.f * px);
+                const ImVec2 lsz = body_font->CalcTextSizeA(13.f * px, FLT_MAX, 0.f, label);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
+                                                {pa.x + (pw - lsz.x) * 0.5f, pa.y + (32.f * px - lsz.y) * 0.5f},
+                                                hov ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_primary(),
+                                                label, px);
+                return fire;
+            };
+            if (glass_pill("ps_custom_color_toggle", "Custom HSV", {card_a.x + 22.f * px, card_b.y - 46.f * px}, 160.f * px)) {
+                play(frontend::Sound::Select);
+                ps_color_open(studio);
+            }
+            const std::string tgt_lbl = "Region: " + ps_clean_panel_name(s.paint_target);
+            if (glass_pill("ps_paint_target", tgt_lbl.c_str(), {card_a.x + 194.f * px, card_b.y - 46.f * px}, 160.f * px)) {
+                play(frontend::Sound::Select);
+                ps_cancel_preview(studio);
+                ps_mode(PaintMode::PartTarget, "ps_target_all");
+            }
+
+            // ---- Bottom ribbon: 1px amber-peaked horizon hairline + unboxed vector glyphs ----
+            const float rib_y = h - 62.f * px;
+            paint_ui::kit::DrawHorizonHairline(fdraw, 0.f, w, rib_y, px, pulse);
+            float rx = 44.f * px;
+            const float ry = rib_y + 30.f * px;
+            auto prompt_face = [&](const char *glyph, ImU32 ring, const char *label) {
+                paint_ui::kit::DrawFaceButtonGlyph(fdraw, body_font, 13.f * px, {rx + 12.f * px, ry}, 12.f * px, ring, glyph, px);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + 32.f * px, ry - 8.f * px},
+                                                paint_ui::tokens::col_text_primary(235), label, px);
+                rx += 32.f * px + body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, label).x + 30.f * px;
+            };
+            auto prompt_key = [&](const char *key, const char *label) {
+                const float kw = paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 11.f * px, {rx, ry - 12.f * px}, key, px);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + kw + 10.f * px, ry - 8.f * px},
+                                                paint_ui::tokens::col_text_primary(235), label, px);
+                rx += kw + 10.f * px + body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, label).x + 28.f * px;
+            };
+            if (is_pad) {
+                prompt_face("A", paint_ui::tokens::col_btn_a(), "Select");
+                prompt_face("X", paint_ui::tokens::col_btn_x(), "Custom HSV");
+                prompt_face("Y", paint_ui::tokens::col_btn_y(), "Eyedropper");
+                prompt_face("B", paint_ui::tokens::col_btn_b(), "Back");
+                paint_ui::kit::DrawStickOrbitGlyph(fdraw, body_font, 10.f * px, {rx + 12.f * px, ry}, 12.f * px, px);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + 32.f * px, ry - 8.f * px},
+                                                paint_ui::tokens::col_text_primary(235), "Orbit", px);
+            } else {
+                prompt_key("LMB", "Select");
+                prompt_key("Q / E", "Switch Tab");
+                prompt_key("RMB", "Orbit");
+                prompt_key("CTRL+Z", "Undo");
+                prompt_key("ESC", "Back");
+            }
+            // Also register invisible exit action for LiveLink/Esc compatibility.
+            bool eh = false, ea = false;
+            if (invisible_hit("ps_exit", "Back", "button", {w - 130.f * px, rib_y + 10.f * px}, {96.f * px, 40.f * px}, true, false, eh, ea)) {
+                play(frontend::Sound::Back);
+                ps_request_exit(studio);
+            }
+            paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {w - 108.f * px, ry - 7.f * px},
+                                            eh ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(),
+                                            "EXIT", px);
+            // Toast notification if active.
+            if (!s.toast_msg.empty() && platform_time_us() < s.toast_until_us) {
+                const ImVec2 tsz = body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, s.toast_msg.c_str());
+                const ImVec2 ta{(w - tsz.x) * 0.5f - 18.f * px, 90.f * px};
+                const ImVec2 tb{ta.x + tsz.x + 36.f * px, ta.y + tsz.y + 18.f * px};
+                paint_ui::kit::DrawGlassPanel(fdraw, ta, tb, 6.f * px, px, w, h, blur_tex);
+                fdraw->AddRect(ta, tb, paint_ui::tokens::col_amber(200), 6.f * px);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {ta.x + 18.f * px, ta.y + 9.f * px},
+                                                paint_ui::tokens::col_amber_bright(), s.toast_msg.c_str(), px);
+            }
+        }
+        ImGui::End();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(16);ImGui::PopStyleVar(9);io.FontGlobalScale=prev_scale;ImGui::PopFont();
+        if (mode_at_layout == s.mode && tab_at_layout == s.tab && page_at_layout == native_garage::page()) {
+            s.controls = widgets;
+            if (std::none_of(s.controls.begin(), s.controls.end(), [&](const auto &item) { return item.enabled && item.id == s.focus; })) {
+                for (const auto &item : s.controls) { if (item.enabled) { s.focus = item.id; break; } }
+            }
+        } else s.controls.clear();
+        const auto audit = [&](const char *id, std::string value) { widgets.push_back({id, std::move(value), "status", 0, 0, 0, 0, false, false}); };
+        const bool stable = mode_at_layout == s.mode && tab_at_layout == s.tab && page_at_layout == native_garage::page();
+        for (auto &widget : widgets) {
+            if (!stable) widget.enabled = false;
+            if (clipped_widgets.contains(widget.id)) { widget.w = 0; widget.h = 0; }
+        }
+        audit("ps_diag_mode", "browse");
+        audit("ps_diag_tab", kPaintTabLabels[static_cast<int>(s.tab)]);
+        audit("ps_diag_device", s.last_input_pad ? "controller" : s.keyboard_nav ? "keyboard" : "mouse");
+        audit("ps_diag_focus", s.focus);
+        audit("ps_diag_layout", stable ? "stable" : "transition");
+        audit("ps_diag_library", s.library_page == 0 ? "local" : s.library_page == 1 ? "shared" : "community");
+        audit("ps_diag_transaction", studio.edit_active() ? "editing" : studio.is_dirty() ? "dirty" : s.pending_binding ? "pending apply" : "clean");
+        if (platform_time_us() < s.toast_until_us) audit("ps_diag_feedback", s.toast_msg);
+        publish_ui_tree("paint_studio", std::move(widgets));
+        return;
+    }
     if(!studio.hud_hidden()) {
         if(window("##PaintShopHeader",0,0,w,header_h)) {
             at(32,9);heading(direct_garage?"GARAGE":library_page?"DESIGN LIBRARY":"PAINT SHOP",30.f);
@@ -1826,7 +2306,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(16,16);heading(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit?"PROJECTOR":s.tab==PaintTab::Finish&&!s.wear_open?"FINISH":"PAINT TARGET");
                 if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit){
                     at(16,56);property("Projection",s.projector_mode?"Surface":"UV");
-                    const auto &mesh=studio.mesh_triangles();property("Target",s.projector_triangle<mesh.size()?mesh[s.projector_triangle].part_name:"Choose surface");
+                    const auto &mesh=studio.mesh_triangles();property("Target",s.projector_triangle<mesh.size()?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose surface");
                     char value[32];std::snprintf(value,sizeof(value),"%.0f cm",s.projector_depth*100);property("Depth",value);
                     std::snprintf(value,sizeof(value),"%.0f deg",s.projector_angle);property("Angle limit",value);
                     property("Occlusion",s.projector_mode?"On":"UV mode");property("Mask",s.projector_mode?"Paintable panels":"UV artwork");
@@ -1847,7 +2327,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     at(16,508);
                     if(button("ps_inspector_finish_properties","Edit properties",{348*px,48*px})){finish_properties_open=true;s.focus="ps_roughness";}
                 }else{
-                    at(16,52);property("Region",s.paint_target.empty()?"All body panels":s.paint_target);
+                    at(16,52);property("Region",ps_clean_panel_name(s.paint_target));
                     property("Material",studio.active_finish()==FinishKind::Solid?"Gloss enamel":paint_studio::finish_kind_name(studio.active_finish()));
                     property("Current design",studio.title());
                     at(16,514);if(button("ps_inspector_target","Select region",{348*px,42*px},s.mode==PaintMode::Browse)){ps_cancel_preview(studio);ps_mode(PaintMode::PartTarget,"ps_target_all");}
@@ -2424,7 +2904,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             if(hit.hit){s.position_valid=true;s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}else if(click_started)s.position_valid=false;
             if(click_started&&hit.hit&&s.mode==PaintMode::Placement){s.anchor_locked=true;s.focus="ps_stamp_vinyl";}
         }
-        if(!studio.hud_hidden()) {
+    if(!studio.hud_hidden()) {
             const ImVec2 c{s.pointer_x*w,s.pointer_y*h};const auto col=s.position_valid?IM_COL32(255,175,67,255):IM_COL32(237,88,55,255);
             dl->AddCircle(c,15*scale,col,32,2*scale);dl->AddLine({c.x-23*scale,c.y},{c.x+23*scale,c.y},col,2*scale);dl->AddLine({c.x,c.y-23*scale},{c.x,c.y+23*scale},col,2*scale);
         }
@@ -2656,6 +3136,7 @@ ui_preview::Pic ps_gallery_body(const std::string &path,const std::string &layou
 void ps_draw_body_preview(int w,int h,ImDrawList *dl) {
     auto &studio=Studio::instance();
     static uint32_t texture_id=0;
+    static uint32_t blur_texture_id=0;
     static uint64_t last_update=0;
     static int last_w=0,last_h=0;
     static std::string last_stem;
@@ -2665,14 +3146,59 @@ void ps_draw_body_preview(int w,int h,ImDrawList *dl) {
     if(now-last_update>=65000||last_w!=width||last_h!=height||last_stem!=Studio::instance().car_stem()) {
         std::vector<uint32_t> pixels;
         valid=native_garage::render_body_preview(width,height,pixels)&&pixels.size()==static_cast<size_t>(width)*height;
-        if(valid){if(!texture_id)texture_id=add_texture(width,height,pixels.data());else{std::lock_guard<std::mutex>lk(g_tex_mtx);auto&t=g_tex[texture_id-1];t.w=width;t.h=height;t.px=std::move(pixels);++t.gen;}}
+        if(valid){
+            // Compute a fast 1/4-res 2-pass separable box blur so frosted glass panels
+            // blur the actual live 3D garage car/bay behind them in native preview mode.
+            const int bw=std::max(32,width/4),bh=std::max(18,height/4);
+            std::vector<uint32_t> ds(size_t(bw)*bh);
+            for(int y=0;y<bh;++y){
+                const int sy=std::min(height-1,(y*height)/bh);
+                for(int x=0;x<bw;++x){
+                    const int sx=std::min(width-1,(x*width)/bw);
+                    ds[size_t(y)*bw+x]=pixels[size_t(sy)*width+sx];
+                }
+            }
+            std::vector<uint32_t> tmp(size_t(bw)*bh),blurred(size_t(bw)*bh);
+            constexpr int kR=4;
+            for(int pass=0;pass<2;++pass){
+                const auto &in=pass?blurred:ds;
+                for(int y=0;y<bh;++y){
+                    for(int x=0;x<bw;++x){
+                        uint32_t r=0,g=0,b=0,c=0;
+                        for(int dx=-kR;dx<=kR;++dx){
+                            const int xx=std::clamp(x+dx,0,bw-1);
+                            const uint32_t p=in[size_t(y)*bw+xx];
+                            r+=p&0xFFu;g+=(p>>8)&0xFFu;b+=(p>>16)&0xFFu;++c;
+                        }
+                        tmp[size_t(y)*bw+x]=0xFF000000u|((b/c)<<16)|((g/c)<<8)|(r/c);
+                    }
+                }
+                for(int y=0;y<bh;++y){
+                    for(int x=0;x<bw;++x){
+                        uint32_t r=0,g=0,b=0,c=0;
+                        for(int dy=-kR;dy<=kR;++dy){
+                            const int yy=std::clamp(y+dy,0,bh-1);
+                            const uint32_t p=tmp[size_t(yy)*bw+x];
+                            r+=p&0xFFu;g+=(p>>8)&0xFFu;b+=(p>>16)&0xFFu;++c;
+                        }
+                        blurred[size_t(y)*bw+x]=0xFF000000u|((b/c)<<16)|((g/c)<<8)|(r/c);
+                    }
+                }
+            }
+            if(!blur_texture_id)blur_texture_id=add_texture(bw,bh,blurred.data());
+            else{std::lock_guard<std::mutex>lk(g_tex_mtx);auto&t=g_tex[blur_texture_id-1];t.w=bw;t.h=bh;t.px=std::move(blurred);++t.gen;}
+            if(!texture_id)texture_id=add_texture(width,height,pixels.data());
+            else{std::lock_guard<std::mutex>lk(g_tex_mtx);auto&t=g_tex[texture_id-1];t.w=width;t.h=height;t.px=std::move(pixels);++t.gen;}
+        }
         last_update=now;last_w=width;last_h=height;last_stem=Studio::instance().car_stem();
     }
     dl->AddRectFilled({0,0},{static_cast<float>(w),static_cast<float>(h)},IM_COL32(22,24,29,255));
     g_ps_stage_texture=valid?texture_id:0;
+    g_ps_stage_blur_texture=valid?blur_texture_id:0;
     if(valid&&texture_id)dl->AddImage(static_cast<ImTextureID>(texture_id),{0,0},{static_cast<float>(w),static_cast<float>(h)});
     const float px=std::min(w/1920.f,h/1080.f);
     const bool garage=native_garage::is_active()&&native_garage::page()!=native_garage::Page::PaintShop;
+    if(!garage&&g_ps_ui.tab==PaintTab::Base&&g_ps_ui.mode==PaintMode::Browse)return;
     std::string tag;
     if(!valid)tag="Vehicle preview unavailable";
     else if(garage){tag=studio.car_stem();std::transform(tag.begin(),tag.end(),tag.begin(),[](unsigned char c){return static_cast<char>(std::toupper(c));});tag+="  ·  Current vehicle";}

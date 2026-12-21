@@ -27,6 +27,10 @@ struct OverlayCmd {
     uint32_t texture;  // overlay texture id (1 = font atlas; see overlay_texture)
 };
 
+// Reserved texture ID sampled by frosted-glass Paint Shop panels; resolved by
+// the Vulkan/D3D11 overlay pass to a 1/4-res blurred copy of the composed scene.
+inline constexpr uint32_t kOverlayBackdropBlurTex = 0xFFFFFFFEu;
+
 // One frame of the overlay (overlay pixels of a w x h area, scaled to the target).
 struct OverlayDraw {
     int w = 0, h = 0;

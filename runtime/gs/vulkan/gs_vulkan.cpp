@@ -3175,6 +3175,9 @@ void compose(ID3D11RenderTargetView *rtv, int tw, int th, int rx, int ry, int rw
 ID3D11VertexShader *g_vs_overlay;
 ID3D11PixelShader *g_ps_overlay;
 ID3D11BlendState *g_bs_overlay;
+ID3D11BlendState *g_bs_ov_blur;
+ID3D11Texture2D *g_ov_blur_tex[2] = {};
+int g_ov_blur_w = 0, g_ov_blur_h = 0;
 ID3D11Buffer *g_cb_overlay, *g_vb_overlay;
 std::vector<ID3D11Texture2D *> g_overlay_tex;
 std::vector<uint32_t> g_overlay_gen;
@@ -3201,6 +3204,11 @@ bool overlay_pipeline() {
     rt.BlendOp = D3D11_BLEND_OP_ADD;
     rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
     CHECK(g_dev->CreateBlendState(&bl, &g_bs_overlay));
+    D3D11_BLEND_DESC blb = bl;
+    blb.RenderTarget[0].SrcBlendAlpha = VK_BLEND_FACTOR_ZERO;
+    blb.RenderTarget[0].DestBlendAlpha = VK_BLEND_FACTOR_ONE;
+    blb.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    CHECK(g_dev->CreateBlendState(&blb, &g_bs_ov_blur));
     D3D11_BUFFER_DESC bd = {};
     bd.ByteWidth = 16;
     CHECK(g_dev->CreateBuffer(&bd, nullptr, &g_cb_overlay));
@@ -3230,6 +3238,83 @@ ID3D11ShaderResourceView *overlay_srv(uint32_t id) {
     return g_overlay_tex[id];
 }
 
+ID3D11ShaderResourceView *build_overlay_backdrop_blur(int tw, int th) {
+    if (!g_have_last || tw < 16 || th < 16) return nullptr;
+    const int bw = std::max(64, tw / 4);
+    const int bh = std::max(36, th / 4);
+    if (!g_ov_blur_tex[0] || !g_ov_blur_tex[1] || g_ov_blur_w != bw || g_ov_blur_h != bh) {
+        release(g_ov_blur_tex[0]);
+        release(g_ov_blur_tex[1]);
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = (UINT)bw;
+        td.Height = (UINT)bh;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        for (int i = 0; i < 2; ++i) {
+            if (FAILED(CHECK(g_dev->CreateTexture2D(&td, nullptr, &g_ov_blur_tex[i])))) {
+                release(g_ov_blur_tex[0]);
+                release(g_ov_blur_tex[1]);
+                g_ov_blur_w = g_ov_blur_h = 0;
+                return nullptr;
+            }
+        }
+        g_ov_blur_w = bw;
+        g_ov_blur_h = bh;
+    }
+    const float black[4] = {0, 0, 0, 1};
+    g_ctx->ClearRenderTargetView(g_ov_blur_tex[0], black);
+    compose(g_ov_blur_tex[0], bw, bh, 0, 0, bw, bh, true, false);
+
+    // 3-iteration 4-tap Kawase separable blur using the existing overlay shader.
+    // Exact tap weights: 1.0, 1/2, 1/3, 1/4 => each of the 4 bilinear taps contributes 25%.
+    static constexpr uint32_t kTapAlpha[4] = {0xFFFFFFFFu, 0x80FFFFFFu, 0x55FFFFFFu, 0x40FFFFFFu};
+    static constexpr float kDir[4][2] = {{-1.f, -1.f}, {1.f, -1.f}, {-1.f, 1.f}, {1.f, 1.f}};
+    static constexpr float kRadius[3] = {0.75f, 1.75f, 3.0f};
+    g_vb_overlay->data.resize(24 * sizeof(HwVertex));
+    const float scale[4] = {2.0f / (float)bw, 2.0f / (float)bh, 0, 0};
+    memcpy(g_cb_overlay->data.data(), scale, sizeof scale);
+    UINT stride = sizeof(HwVertex), offset = 0;
+    D3D11_RECT full_rect = {0, 0, bw, bh};
+    float factor[4] = {0, 0, 0, 0};
+    ID3D11SamplerState *ss[2] = {g_point_clamp, g_linear_clamp};
+    for (int pass = 0; pass < 3; ++pass) {
+        ID3D11Texture2D *src = g_ov_blur_tex[pass & 1];
+        ID3D11Texture2D *dst = g_ov_blur_tex[(pass + 1) & 1];
+        HwVertex *v = reinterpret_cast<HwVertex *>(g_vb_overlay->data.data());
+        const float dx = kRadius[pass] / (float)bw;
+        const float dy = kRadius[pass] / (float)bh;
+        for (int t = 0; t < 4; ++t) {
+            const float ox = kDir[t][0] * dx, oy = kDir[t][1] * dy;
+            const uint32_t col = kTapAlpha[t];
+            const float w = (float)bw, h = (float)bh;
+            v[t * 6 + 0] = {0, 0, 0, col, ox, oy, 1.0f, 0.0f};
+            v[t * 6 + 1] = {w, 0, 0, col, 1.0f + ox, oy, 1.0f, 0.0f};
+            v[t * 6 + 2] = {w, h, 0, col, 1.0f + ox, 1.0f + oy, 1.0f, 0.0f};
+            v[t * 6 + 3] = {0, 0, 0, col, ox, oy, 1.0f, 0.0f};
+            v[t * 6 + 4] = {w, h, 0, col, 1.0f + ox, 1.0f + oy, 1.0f, 0.0f};
+            v[t * 6 + 5] = {0, h, 0, col, ox, 1.0f + oy, 1.0f, 0.0f};
+        }
+        unbind_all();
+        g_ctx->ClearRenderTargetView(dst, black);
+        g_ctx->OMSetRenderTargets(1, &dst, nullptr);
+        set_viewport(bw, bh);
+        g_ctx->IASetVertexBuffers(0, 1, &g_vb_overlay, &stride, &offset);
+        g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        g_ctx->VSSetShader(g_vs_overlay, nullptr, 0);
+        g_ctx->VSSetConstantBuffers(1, 1, &g_cb_overlay);
+        g_ctx->PSSetShader(g_ps_overlay, nullptr, 0);
+        g_ctx->PSSetSamplers(0, 2, ss);
+        g_ctx->OMSetBlendState(g_bs_ov_blur, factor, 0xFFFFFFFF);
+        g_ctx->OMSetDepthStencilState(g_ds_off, 0);
+        g_ctx->RSSetState(g_rs_scissor);
+        g_ctx->RSSetScissorRects(1, &full_rect);
+        g_ctx->PSSetShaderResources(0, 1, &src);
+        for (int t = 0; t < 4; ++t) g_ctx->Draw(6, (UINT)(t * 6));
+    }
+    unbind_all();
+    return g_ov_blur_tex[1]; // pass 0->1, 1->0, 2->1
+}
+
 // Draws the published overlay into rtv (tw x th pixels at its origin).
 void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
     EOD_ZONE("gs.draw_overlay");
@@ -3241,6 +3326,10 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
         WARN("vulkan overlay: %s", e.what());
         return;
     }
+    bool need_blur = false;
+    for (const OverlayCmd &c : d.cmds)
+        if (c.texture == kOverlayBackdropBlurTex) { need_blur = true; break; }
+    ID3D11ShaderResourceView *blur_srv = need_blur ? build_overlay_backdrop_blur(tw, th) : nullptr;
     // expand the indexed lists (all commands, in order)
     size_t total = 0;
     for (const OverlayCmd &c : d.cmds) total += c.index_count;
@@ -3273,7 +3362,7 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
     const float sx = (float)tw / (float)d.w, sy = (float)th / (float)d.h;
     UINT first = 0;
     for (const OverlayCmd &c : d.cmds) {
-        ID3D11ShaderResourceView *srv = overlay_srv(c.texture);
+        ID3D11ShaderResourceView *srv = (c.texture == kOverlayBackdropBlurTex) ? blur_srv : overlay_srv(c.texture);
         if (srv) {
             D3D11_RECT r = {(int)(c.clip[0] * sx), (int)(c.clip[1] * sy), (int)(c.clip[2] * sx + 0.5f), (int)(c.clip[3] * sy + 0.5f)};
             g_ctx->RSSetScissorRects(1, &r);
