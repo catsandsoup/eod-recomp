@@ -58,10 +58,18 @@ struct MeshVertex {
     bool has_color = false;
 };
 
+// Parallel runtime dent binding, retained from the exact VIF 0x2E0 input.
+struct DentBinding {
+    uint16_t bone[2] = {};
+    float weight[2] = {};
+    bool valid = false;
+};
+
 struct DecodedPart {
     std::string texture;
     uint32_t group = 0;
     std::vector<MeshVertex> vertices;
+    std::vector<DentBinding> dent_bindings; // same indexing as vertices, not part of the geometry hash
     std::vector<uint32_t> indices;
     std::vector<uint32_t> batch_starts;  // first vertex of each strip batch
     std::vector<uint32_t> strip_indices;  // every strip triangle before degenerate culling

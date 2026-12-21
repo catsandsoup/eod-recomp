@@ -6,6 +6,10 @@
 #include "app/game_frontend.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
+#include "native_garage_preview.h"
+#include "native_garage_scene.h"
+#include "native_garage_appearance.h"
+#include "native_garage_parts.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -1637,6 +1641,197 @@ int main() {
         CHECK(cm.split_seats()[0].paint == 2 && cm.split_seats()[0].vehicle_num == 779 && cm.pic_car() == 779);
         cm.update(rt);
         CHECK(cm.split_seats()[0].paint == 0 && cm.split_seats()[0].vehicle_num == 777 && cm.pic_car() == 777);
+    }
+
+    {
+        // Garage entry retains the exact selected car/seat and the caller menu.
+        Config cfg;
+        cfg.first_run_done = true;
+        Menu menu(cfg);
+        auto net = std::make_shared<FakeNet>();
+        net->snap.car_catalog = {{"Top", "MIDSIZE", 1, 865, 2, false, false}};
+        net->snap.retail_cars = {"Top"};
+        menu.set_network(net);
+        menu.open();
+        menu.set_session_kind(game_frontend::SessionKind::Solo);
+        Input accept = none(); accept.accept = true;
+        menu.select(find(menu, "open_car_browser"));
+        menu.update(accept);
+        menu.set_browser_category(2);
+        const auto available = menu.browser_items();
+        int top = -1;
+        for (int i = 0; i < static_cast<int>(available.size()); ++i)
+            if (available[i].id == "car:Top") top = i;
+        CHECK(top >= 0);
+        if (top >= 0) { menu.set_browser_selected(top); menu.update(accept); }
+        const int garage = find(menu, "seat0_garage");
+        CHECK(garage >= 0);
+        if (garage >= 0) {
+            menu.select(garage);
+            const Effects fx = menu.update(accept);
+            CHECK(fx.open_paint_shop && !fx.close);
+            CHECK(fx.garage_request.origin == native_garage::Origin::Solo);
+            CHECK(fx.garage_request.vehicle_id == 865 && fx.garage_request.car_stem == "Top");
+        }
+        menu.set_session_kind(game_frontend::SessionKind::SplitScreen);
+        join_players(menu, 2);
+        const int seat_car = find(menu, "seat1_car");
+        CHECK(seat_car >= 0);
+        if (seat_car >= 0) {
+            menu.select(seat_car); menu.update(accept); menu.set_browser_category(2);
+            const auto candidates = menu.browser_items();
+            for (int i = 0; i < static_cast<int>(candidates.size()); ++i) {
+                if (candidates[i].id == "car:Top") { menu.set_browser_selected(i); menu.update(accept); break; }
+            }
+        }
+        const int seat_garage = find(menu, "seat1_garage");
+        CHECK(seat_garage >= 0);
+        if (seat_garage >= 0) {
+            menu.select(seat_garage);
+            const Effects fx = menu.update(accept);
+            CHECK(fx.open_paint_shop && !fx.close && fx.garage_request.origin == native_garage::Origin::SplitScreen);
+            CHECK(fx.garage_request.seat == 1 && fx.garage_request.vehicle_id == 865 && fx.garage_request.input_port == 1);
+            CHECK(menu.split_seats()[0].vehicle_num == 865);
+        }
+        menu.set_session_kind(game_frontend::SessionKind::Online);
+        net->snap.phase = game_frontend::Snapshot::Phase::Lobby;
+        net->snap.car_pic = 866;
+        net->snap.ready = false;
+        const int lobby_garage = find(menu, "online_garage");
+        CHECK(lobby_garage >= 0);
+        if (lobby_garage >= 0) {
+            menu.select(lobby_garage);
+            const Effects fx = menu.update(accept);
+            CHECK(fx.open_paint_shop && !fx.close);
+            CHECK(fx.garage_request.origin == native_garage::Origin::Online);
+            CHECK(fx.garage_request.vehicle_id == 866);
+            net->snap.ready = true;
+            CHECK(!menu.rows()[lobby_garage].enabled);
+        }
+        net->snap.phase = game_frontend::Snapshot::Phase::Offline;
+        net->snap.ee_state = 6;
+        menu.set_session_kind(game_frontend::SessionKind::Career);
+        menu.set_quick_rail(true);
+        const int career_garage = find(menu, "qr_paint_shop");
+        CHECK(career_garage >= 0);
+        if (career_garage >= 0) {
+            menu.select(career_garage);
+            const Effects fx = menu.update(accept);
+            CHECK(fx.open_paint_shop && !fx.close && fx.garage_request.origin == native_garage::Origin::Career);
+        }
+        net->snap.ee_state = 7;
+        CHECK(find(menu, "qr_paint_shop") < 0);
+    }
+    {
+        // Real mesh/UV preview resolves nearer geometry independently of draw order.
+        paint_studio::CameraBasis camera;
+        camera.right[0] = camera.up[1] = camera.forward[2] = 1.0f;
+        camera.fov_deg = 60;
+        paint_studio::MeshTriangle near_tri, far_tri;
+        const float triangle[3][2] = {{-0.55f, -0.55f}, {0.55f, -0.55f}, {0.0f, 0.55f}};
+        for (int i = 0; i < 3; ++i) {
+            near_tri.v[i][0] = triangle[i][0]; near_tri.v[i][1] = triangle[i][1]; near_tri.v[i][2] = 1;
+            far_tri.v[i][0] = triangle[i][0] * 2; far_tri.v[i][1] = triangle[i][1] * 2; far_tri.v[i][2] = 2;
+            near_tri.uv[i][0] = 1; far_tri.uv[i][0] = 0;
+            near_tri.n[i][1] = far_tri.n[i][1] = 1;
+        }
+        std::vector<uint8_t> canvas{255, 0, 0, 255, 0, 255, 0, 255};
+        std::vector<uint32_t> rgba, reversed;
+        CHECK(native_garage::preview::render_body({near_tri, far_tri}, camera, canvas, 2, 1, 64, 64, rgba));
+        CHECK(native_garage::preview::render_body({far_tri, near_tri}, camera, canvas, 2, 1, 64, 64, reversed));
+        CHECK(rgba == reversed && rgba.size() == 64u * 64u);
+        if (!rgba.empty()) {
+            const uint32_t center = rgba[32u * 64u + 32u];
+            CHECK((center & 0xffu) == 0 && ((center >> 8u) & 0xffu) > 150u);
+        }
+        CHECK(!native_garage::preview::render_body({}, camera, canvas, 2, 1, 64, 64, rgba));
+    }
+
+    {
+        // Paint bay and body have independent scene layers. Chrome samples
+        // the actual reflection data and switching light changes the image.
+        using namespace native_garage::scene;
+        Room room;room.loaded=true;room.minimum={-3,-3,-3};room.maximum={3,3,6};
+        paint_studio::CameraBasis camera;
+        camera.right[0]=camera.up[1]=camera.forward[2]=1.f;camera.fov_deg=60;
+        paint_studio::MeshTriangle tri;
+        const float points[3][2]={{-.55f,-.55f},{.55f,-.55f},{0,.55f}};
+        for(int i=0;i<3;++i){tri.v[i][0]=points[i][0];tri.v[i][1]=points[i][1];tri.v[i][2]=1.f;tri.n[i][2]=-1.f;}
+        const std::vector<uint8_t> white{255,255,255,255};
+        paint_studio::PaintMaterial chrome;chrome.metallic=1.f;chrome.roughness=.05f;
+        std::vector<uint32_t> red,blue,night;
+        // The supplied synthetic cube represents the daylight environment.
+        // The renderer rebuilds the cube when the lighting mode changes.
+        room.reflection_lighting=Lighting::Daylight;
+        for(auto& face:room.reflection)face.assign(env_size*env_size,0xff0000ffu);
+        CHECK(render(room,{tri},camera,white,1,1,64,64,red,chrome,true));
+        for(auto& face:room.reflection)std::fill(face.begin(),face.end(),0xffff0000u);
+        CHECK(render(room,{tri},camera,white,1,1,64,64,blue,chrome,true));
+        CHECK(render(room,{tri},camera,white,1,1,64,64,night,chrome,false));
+        CHECK(red.size()==4096&&blue.size()==4096&&red!=blue&&blue!=night);
+        if(red.size()==4096&&blue.size()==4096){const size_t center=32*64+32;
+            CHECK((red[center]&255u)>((red[center]>>16)&255u));
+            CHECK((blue[center]&255u)<((blue[center]>>16)&255u));
+        }
+    }
+
+    {
+        // Two owners of the same geometry submit independent livery IDs. A
+        // stock car and nested wheel/body calls cannot leak the prior scope.
+        native_garage::InstanceAppearances appearances;
+        appearances.set(100u, 17u);
+        appearances.set(200u, 42u);
+        constexpr uint64_t shared_model_fallback = 999;
+        CHECK(native_garage::appearance_for_submission(shared_model_fallback) == shared_model_fallback);
+        {
+            native_garage::AppearanceScope first(appearances.get(100u));
+            CHECK(native_garage::appearance_for_submission(shared_model_fallback) == 17u);
+            {
+                native_garage::AppearanceScope second(appearances.get(200u));
+                CHECK(native_garage::appearance_for_submission(shared_model_fallback) == 42u);
+            }
+            CHECK(native_garage::appearance_for_submission(shared_model_fallback) == 17u);
+        }
+        {
+            native_garage::AppearanceScope stock(appearances.get(300u));
+            CHECK(native_garage::appearance_for_submission(shared_model_fallback) == 0);
+        }
+        appearances.erase(100u, 99u);
+        CHECK(appearances.get(100u) == 17u);
+        appearances.erase(100u, 17u);
+        CHECK(appearances.get(100u) == 0 && appearances.get(200u) == 42u);
+    }
+
+    {
+        // Mechanical fitment is transactional and preserves the other owner's
+        // tuning. Failed purchase, duplicate part and invalid numeric values
+        // leave the inventory and cash byte-identical.
+        using namespace native_garage::mechanical;
+        eod::CDBupgr state{};
+        state.car_count = 2;
+        state.cars[0].vehicle_id = 65;
+        state.cars[1].vehicle_id = 66;
+        state.cars[0].tuning.power_mult = state.cars[1].tuning.power_mult = 1.0f;
+        state.money = 120;
+        Upgrade first{1, 0, 100, "Engine 1", ""}, next{2, 0, 140, "Engine 2", ""};
+        first.delta[0] = 0.25f; next.delta[0] = 0.5f;
+        std::vector<Upgrade> catalog{first, next};
+        std::string error;
+        CHECK(apply(state, 0, catalog, 1, true, false, error));
+        CHECK(state.money == 20 && state.part_count == 1 && state.parts[0].car_idx == 65);
+        CHECK(state.cars[0].tuning.power_mult == 1.25f && state.cars[1].tuning.power_mult == 1.0f);
+        const eod::CDBupgr prior = state;
+        CHECK(!apply(state, 0, catalog, 1, true, false, error));
+        CHECK(!apply(state, 0, catalog, 2, true, false, error));
+        CHECK(std::memcmp(&state, &prior, sizeof(state)) == 0);
+        state.money = 100;
+        CHECK(apply(state, 0, catalog, 2, true, false, error));
+        CHECK(state.money == 35 && state.part_count == 1 && state.parts[0].part_id == 2);
+        CHECK(state.cars[0].tuning.power_mult == 1.5f);
+        catalog[0].delta[0] = std::numeric_limits<float>::quiet_NaN();
+        const eod::CDBupgr before_bad_delta = state;
+        CHECK(!apply(state, 0, catalog, 1, true, false, error));
+        CHECK(std::memcmp(&state, &before_bad_delta, sizeof(state)) == 0);
     }
 
     std::printf("%s\n", failures ? "FAILED" : "ok");

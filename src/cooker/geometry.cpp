@@ -144,6 +144,7 @@ void decode_part_stream(const uint8_t *buf, size_t start, size_t end, DecodedPar
 
         struct StripV {
             MeshVertex v;
+            DentBinding dent;
             bool adc = false;
         };
         std::vector<StripV> strip;
@@ -194,13 +195,29 @@ void decode_part_stream(const uint8_t *buf, size_t start, size_t end, DecodedPar
                 sv.v.uv[0] = (std::isfinite(u) ? u : 0.0f) + soff;
                 sv.v.uv[1] = (std::isfinite(w) ? w : 0.0f) + toff;
             }
+            // As in the race VU1 0x2E0 draw, skin words are reverse-ordered
+            // from qword 150 and their two float weights have a 32768 bias.
+            if (last_program == 0x5C) {
+                const uint32_t skin = 150u + nverts - 1u - i;
+                if (skin < kSlots && slot_valid[skin]) {
+                    const auto& q = slot_data[skin];
+                    const float wa = bits_to_f32(q[2]) - 32768.f;
+                    const float wb = bits_to_f32(q[3]) - 32768.f;
+                    if (q[0] <= 164u && q[1] <= 164u && std::isfinite(wa) && std::isfinite(wb) &&
+                        std::abs(wa) <= 2.f && std::abs(wb) <= 2.f) {
+                        sv.dent.bone[0]=static_cast<uint16_t>(q[0]);
+                        sv.dent.bone[1]=static_cast<uint16_t>(q[1]);
+                        sv.dent.weight[0]=wa;sv.dent.weight[1]=wb;sv.dent.valid=true;
+                    }
+                }
+            }
             strip.push_back(sv);
         }
         if (strip.size() < 3) return;
 
         const uint32_t base_v = static_cast<uint32_t>(part.vertices.size());
         part.batch_starts.push_back(base_v);
-        for (const auto &sv : strip) part.vertices.push_back(sv.v);
+        for (const auto &sv : strip) { part.vertices.push_back(sv.v); part.dent_bindings.push_back(sv.dent); }
 
         uint32_t run_start = 0;
         for (uint32_t i = 0; i < strip.size(); ++i) {

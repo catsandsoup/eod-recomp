@@ -23,10 +23,11 @@ bool matches(const uint8_t *pixel, int r, int g, int b) {
     return std::abs(pixel[0] - r) <= 1 && std::abs(pixel[1] - g) <= 1 && std::abs(pixel[2] - b) <= 1;
 }
 
-enum class Draw { Classic, ModernFog, ModernTexture, ModernZeroAlpha };
+enum class Draw { Classic, ModernFog, ModernTexture, ModernZeroAlpha, PaintStandard, PaintFlake, PaintPearl };
 
-bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
-    const bool modern = draw != Draw::Classic;
+bool render(RenderDevice &dev, PipelineCache &scene, Draw draw, uint32_t *observed = nullptr) {
+    const bool paint = draw == Draw::PaintStandard || draw == Draw::PaintFlake || draw == Draw::PaintPearl;
+    const bool modern = draw != Draw::Classic && !paint;
     auto queue = dev.createCommandQueue(RenderCommandListType::DIRECT);
     if (!queue) return false;
     auto list = queue->createCommandList();
@@ -65,14 +66,23 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
     if (!mesh_bytes) return false;
     std::memset(mesh_bytes, 0, vertex_offset);
     std::memcpy(mesh_bytes + vertex_offset, vertices, sizeof vertices);
+    if (paint) {
+        auto *v=reinterpret_cast<Vertex*>(mesh_bytes+vertex_offset);
+        for (size_t i=0;i<3;++i) { v[i].n[2]=127; v[i].n[3]=1; }
+    }
     std::memcpy(mesh_bytes + index_offset, indices, sizeof indices);
     mesh->unmap();
     auto *pixels = static_cast<uint8_t *>(staging->map());
     if (!pixels) return false;
     const uint8_t top[] = {255, 0, 0, 255, 0, 255, 0, 255};
     const uint8_t bottom[] = {0, 0, 255, 255, 255, 255, 0, 255};
-    std::memcpy(pixels, top, sizeof top);
-    std::memcpy(pixels + 256, bottom, sizeof bottom);
+    if (paint) {
+        const uint8_t neutral[] = {128,128,128,255,128,128,128,255};
+        std::memcpy(pixels,neutral,sizeof neutral);std::memcpy(pixels+256,neutral,sizeof neutral);
+    } else {
+        std::memcpy(pixels, top, sizeof top);
+        std::memcpy(pixels + 256, bottom, sizeof bottom);
+    }
     staging->unmap();
     void *params = environment->map();
     if (!params) return false;
@@ -81,6 +91,7 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
     environment->unmap();
     texture_set->setTexture(0, texture.get(), RenderTextureLayout::SHADER_READ);
     texture_set->setSampler(1, sampler.get());
+    texture_set->setTexture(2, texture.get(), RenderTextureLayout::SHADER_READ);
     environment_set->setBuffer(0, environment.get(), 8 * sizeof(float));
 
     list->begin();
@@ -111,6 +122,15 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
         push.mode[0] = 1u | (1u << 2);  // texture decal
         push.mode[2] = 1u << 27;        // unlit
     }
+    if(paint) {
+        const uint32_t effect=draw==Draw::PaintFlake?1u:draw==Draw::PaintPearl?2u:0u;
+        push.mode[0]=1u|(1u<<2)|0x400u|(effect<<27); // textured car body, authored effect
+        push.mode[2]=0xC0000000u|(12u<<16)|(6u<<21)|(3u<<26);
+        push.light[0]=-.2f;push.light[2]=.98f;push.light[3]=.2f;
+        push.diffuse[0]=push.diffuse[1]=push.diffuse[2]=80.f;
+        push.ambient[0]=push.ambient[1]=push.ambient[2]=20.f;
+        const float half_z=.98f;std::memcpy(&push.mode[3],&half_z,sizeof half_z);
+    }
     list->setGraphicsPushConstants(0, &push, 0, sizeof push);
     bind_indexed_mesh(*list, *mesh, sizeof vertices, index_offset, sizeof indices, vertex_offset);
     list->drawIndexedInstanced(3, 1, 0, 0, 0);
@@ -128,7 +148,10 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
     std::printf("%s center (%u, %u, %u), corner (%u, %u, %u)\n", modern ? "Modern" : "Classic",
                 middle[0], middle[1], middle[2], bytes[0], bytes[1], bytes[2]);
     bool drawn;
-    if (draw == Draw::ModernTexture) {
+    if(paint) {
+        drawn=middle[0]>0&&middle[1]>0&&middle[2]>0;
+        if(observed)*observed=uint32_t(middle[0])|(uint32_t(middle[1])<<8)|(uint32_t(middle[2])<<16);
+    } else if (draw == Draw::ModernTexture) {
         auto pixel = [&](uint32_t x, uint32_t y) { return bytes + (y * width + x) * 4; };
         drawn = matches(pixel(24, 24), 255, 0, 0) && matches(pixel(40, 24), 0, 255, 0) &&
                 matches(pixel(29, 38), 0, 0, 255) && matches(pixel(34, 38), 255, 255, 0);
@@ -144,7 +167,7 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw) {
 }
 }
 
-int main() {
+int main(int argc,char** argv) {
 #ifdef __APPLE__
     void *loader = dlopen(EOD_VULKAN_LOADER, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
     auto get_proc = loader ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader, "vkGetInstanceProcAddr")) : nullptr;
@@ -161,9 +184,19 @@ int main() {
         return 77;
     }
     native::scene::PipelineCache scene;
-    if (!scene.initialize(*dev) || !render(*dev, scene, Draw::Classic) ||
-        !render(*dev, scene, Draw::ModernFog) || !render(*dev, scene, Draw::ModernTexture) ||
-        !render(*dev, scene, Draw::ModernZeroAlpha)) {
+    if(!scene.initialize(*dev))return 1;
+    if(argc==2&&std::strcmp(argv[1],"--paint-only")==0){
+        uint32_t standard=0,flake=0,pearl=0;
+        const bool standard_ok=render(*dev,scene,Draw::PaintStandard,&standard);
+        const bool flake_ok=render(*dev,scene,Draw::PaintFlake,&flake);
+        const bool pearl_ok=render(*dev,scene,Draw::PaintPearl,&pearl);
+        if(!standard_ok||!flake_ok||!pearl_ok||standard==flake||standard==pearl){
+            std::fprintf(stderr,"Classic authored paint material test failed\n");return 1;
+        }
+        return 0;
+    }
+    if (!render(*dev, scene, Draw::Classic) || !render(*dev, scene, Draw::ModernFog) ||
+        !render(*dev, scene, Draw::ModernTexture) || !render(*dev, scene, Draw::ModernZeroAlpha)) {
         std::fprintf(stderr, "Shared Plume scene draw failed\n");
         return 1;
     }

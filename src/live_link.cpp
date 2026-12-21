@@ -1516,6 +1516,23 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    if(cmd=="ui.text"){
+        const auto wops=eod::live_link::world_bridge_ops();
+        const auto input=read_string_field(req,"text","");
+        if(!wops.ui_text||input.empty()||input.size()>256){finish_req(pr,make_err_reply(req,"Invalid or unavailable headless text input"));return;}
+        finish_req(pr,make_base_reply(req,wops.ui_text(input)));return;
+    }
+    if (cmd == "ui.pointer") {
+        const auto wops=eod::live_link::world_bridge_ops();
+        const auto action=read_string_field(req,"action","move");
+        const int step=action=="move"?0:action=="down"?1:action=="up"?2:-1;
+        const int x=read_int_field(req,"x",-1),y=read_int_field(req,"y",-1),button=read_int_field(req,"button",0);
+        if(!wops.ui_pointer||step<0||button<0||button>2||x<0||y<0||x>32768||y>32768){
+            finish_req(pr,make_err_reply(req,"Invalid or unavailable headless pointer action"));return;
+        }
+        finish_req(pr,make_base_reply(req,wops.ui_pointer(x,y,step,button)));return;
+    }
+
     if (cmd == "ui.click") {
         const auto wops = eod::live_link::world_bridge_ops();
         if (!wops.ui_click) {

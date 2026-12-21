@@ -54,6 +54,7 @@ extern char **environ;
 #endif
 #include "../keyboard_input.h"
 #include "../pad_script.h"
+#include "../headless_controller.h"
 #include "../platform.h"
 #include "sdl_input.h"
 #ifndef EOD_DISPLAY_BACKEND_TEST
@@ -783,6 +784,7 @@ void overlay_platform_pad(int port, HostPadState *out) {
     // menus read buttons only (Original mapping): a Modern trigger's gas/brake pressure never selects
     *out = HostPadState();
     if (port < 0 || port >= kPorts) return;
+    if (headless_controller::poll(port, out)) return;
     if (pad_script_state(port, out)) return;
     if (SDL_Gamepad *gp = sdl_input::port_gamepad(port))
         sdl_input::read_menu_gamepad(gp, out, g_headless || input_focused());
@@ -813,18 +815,32 @@ void overlay_platform_swap_ports(int a, int b) { sdl_input::swap_ports(a, b); }
 // Native open-file dialog (SDL_ShowOpenFileDialog; asynchronous, the answer arrives on a later frame).
 namespace {
 std::mutex g_pick_mutex;
-bool g_pick_ready = false;
+bool g_pick_ready = false, g_picking = false;
 std::string g_pick_path;
 void SDLCALL on_file_picked(void *, const char *const *files, int) {
     std::lock_guard<std::mutex> lk(g_pick_mutex);
     g_pick_path = files && files[0] ? files[0] : "";
     g_pick_ready = true;
+    g_picking = false;
 }
 }  // namespace
 bool overlay_platform_can_pick_file() { return g_window != nullptr && !g_headless; }
-bool overlay_platform_pick_file() {
+bool overlay_platform_pick_file(OverlayFilePickKind kind) {
     if (!overlay_platform_can_pick_file()) return false;
-    static const SDL_DialogFileFilter filters[] = {{"Mod files", "eodmod;eodshare"}};
+    {
+        std::lock_guard<std::mutex> lk(g_pick_mutex);
+        if (g_pick_ready || g_picking) return false;
+        g_picking = true;
+    }
+    static const SDL_DialogFileFilter mods[] = {{"Mod files", "eodmod;eodshare"}};
+    static const SDL_DialogFileFilter artwork[] = {{"Artwork and livery packages", "png;eodlivery"}};
+#ifdef __APPLE__
+    static const SDL_DialogFileFilter editors[] = {{"Applications", "app"}};
+#else
+    static const SDL_DialogFileFilter editors[] = {{"Applications", "*"}};
+#endif
+    const auto *filters = kind == OverlayFilePickKind::Artwork ? artwork :
+                          kind == OverlayFilePickKind::Editor ? editors : mods;
     SDL_ShowOpenFileDialog(on_file_picked, nullptr, g_window, filters, 1, nullptr, false);
     return true;
 }

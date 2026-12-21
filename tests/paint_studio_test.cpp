@@ -2,9 +2,12 @@
 // brush + symmetry, procedural decals, 20-step undo/redo ring buffer, PNG/JSON persistence,
 // and audit_json() diagnostics.
 #include "paint_studio.h"
+#include "paint_projection.h"
+#include "paint_uv_domain.h"
 #include "core/host_file.h"
 #include "render/native_renderer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -12,6 +15,8 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <thread>
+#include <chrono>
 #include <vector>
 
 // Standalone native renderer livery stubs for unit testing without Vulkan/Plume.
@@ -25,7 +30,14 @@ struct StubLiveryStats {
     uint32_t last_w = 0;
     uint32_t last_h = 0;
     uint32_t last_model_handle = 0;
+    bool pbr_enabled = false;
+    float roughness = 0.f;
+    float metallic = 0.f;
+    float clearcoat = 0.f;
+    uint8_t effect = 0;
+    std::vector<uint8_t> material_map;
 } g_stub;
+
 }  // namespace
 
 namespace native {
@@ -41,6 +53,19 @@ void upload_livery_texture(uint64_t livery_id, uint32_t width, uint32_t height, 
     g_stub.last_livery_id = livery_id;
     g_stub.last_w = width;
     g_stub.last_h = height;
+}
+
+void upload_livery_material_map(uint64_t, uint32_t w, uint32_t h, const uint8_t* data) {
+    g_stub.material_map.clear();
+    if(data)g_stub.material_map.assign(data,data+size_t(w)*h*4);
+}
+
+void set_livery_material(uint64_t, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect) {
+    g_stub.pbr_enabled = enabled;
+    g_stub.roughness = roughness;
+    g_stub.metallic = metallic;
+    g_stub.clearcoat = clearcoat;
+    g_stub.effect = effect;
 }
 
 void clear_livery_texture(uint64_t livery_id) {
@@ -200,6 +225,30 @@ void test_bvh_raycast_and_screen_stroke(const std::filesystem::path &tmp_root) {
     CHECK_NEAR(hit.uv[0], 0.30f, 0.02f);
     CHECK_NEAR(hit.uv[1], 0.50f, 0.02f);
 
+    // A dock-reduced stage changes only presentation. Project the original
+    // surface position through the new camera and ensure the pointer still
+    // picks precisely the same texture coordinate.
+    const auto saved_camera = studio.capture_camera();
+    studio.set_stage_viewport(.1f, .72f);
+    const auto stage_camera = studio.get_camera_basis();
+    float local[3];
+    for (int i = 0; i < 3; ++i) local[i] = hit.pos[i] - stage_camera.eye[i];
+    auto component = [&](const float* axis) {
+        return local[0] * axis[0] + local[1] * axis[1] + local[2] * axis[2];
+    };
+    const float half_height = component(stage_camera.forward) *
+        std::tan(stage_camera.fov_deg * .5f * 3.14159265358979323846f / 180.f);
+    const float px = .5f + component(stage_camera.right) / (2.f * half_height * (16.f / 9.f));
+    const float py = .5f - component(stage_camera.up) / (2.f * half_height);
+    CHECK(py < .5f);
+    const auto stage_hit = studio.raycast_screen(px, py, 16.f / 9.f);
+    CHECK(stage_hit.hit);
+    CHECK_NEAR(stage_hit.uv[0], hit.uv[0], .001f);
+    CHECK_NEAR(stage_hit.uv[1], hit.uv[1], .001f);
+    CHECK(studio.capture_camera().current == saved_camera.current);
+    CHECK(studio.capture_camera().target == saved_camera.target);
+    studio.set_stage_viewport(0.f, 1.f);
+
     // Fill car dark blue, then paint bright green stroke at screen center with symmetry=true.
     const uint32_t base_col = make_rgba(16, 32, 64, 255);
     const uint32_t stroke_col = make_rgba(0, 240, 40, 255);
@@ -322,6 +371,25 @@ void test_persistence_png_and_audit(const std::filesystem::path &tmp_root) {
     CHECK(studio.import_png(export_plain));
     CHECK(studio.canvas_sha256() == hash_saved);
 
+    // An external edit must not replace local painting without the user's explicit
+    // conflict resolution. Both versions remain independently inspectable.
+    studio.paint_uv_stroke(.1f,.1f,.2f,.2f,0xFF00FFFFu,8.f,1.f,1.f,false);
+    const auto imported_layer=studio.layers().back().id;
+    const auto external_path=host_path_utf8(tmp_root / "external-conflict.png");
+    CHECK(studio.start_external_edit(imported_layer,external_path));
+    CHECK(studio.erase_layer_uv_stroke(imported_layer,.1f,.1f,.2f,.2f,8.f,1.f,1.f,false));
+    CHECK(studio.export_png(external_path));
+    CHECK(studio.external_edit_conflicts());
+    studio.external_edit_changed();
+    CHECK(studio.external_edit_changed());
+    uint32_t preview_w=0,preview_h=0;std::vector<uint8_t> preview;
+    CHECK(studio.external_current_preview(preview_w,preview_h,preview));
+    CHECK(preview.size()==static_cast<size_t>(preview_w)*preview_h*4);
+    CHECK(!studio.accept_external_edit());
+    CHECK(studio.accept_external_edit(true));
+    CHECK(!studio.external_edit_conflicts());
+    studio.stop_external_edit();
+
     // Test bind_saved_livery_for_car reads garage_bindings.json + albedo.png and calls native bind.
     const uint32_t uploads_before = g_stub.upload_calls;
     const uint32_t binds_before = g_stub.bind_calls;
@@ -330,8 +398,427 @@ void test_persistence_png_and_audit(const std::filesystem::path &tmp_root) {
     CHECK(g_stub.bind_calls == binds_before + 1);
     CHECK(g_stub.last_model_handle == 99);
 
+    // Asynchronous save first stages a new independent revision, then commits
+    // the selected vehicle binding on the owning thread. Cancellation wins
+    // even when the worker finished before the next UI tick.
+    const auto wait_save=[&](){
+        for(int i=0;i<10000;++i){const auto result=studio.poll_save_apply();if(result!=Studio::SaveState::Writing)return result;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+        return Studio::SaveState::Failed;
+    };
+    const auto prior_id=studio.design_id();
+    studio.fill_whole_car(0x6473BDFFu);
+    CHECK(studio.begin_save_apply("Async test"));
+    CHECK(!studio.begin_save_apply("Second task"));
+    CHECK(studio.cancel_save_apply());
+    CHECK(wait_save()==Studio::SaveState::Cancelled);
+    CHECK(studio.design_id()==prior_id&&studio.is_dirty());
+    CHECK(studio.begin_save_apply("Async test"));
+    CHECK(wait_save()==Studio::SaveState::Saved);
+    CHECK(studio.design_id()!=prior_id&&!studio.is_dirty()&&studio.title()=="Async test");
+    CHECK(std::filesystem::exists(tmp_root/"liveries"/"test_muscle"/studio.design_id()/"albedo.png"));
+
     studio.close(false);
     CHECK(!studio.is_open());
+}
+
+void test_native_document_workflows(const std::filesystem::path &tmp_root) {
+    auto &studio = paint_studio::Studio::instance();
+    CHECK(studio.open(101, -2, "test_muscle", UINT32_MAX));
+    studio.set_resolution(128, 64);
+    studio.fill_whole_car(0x243344FFu);
+    CHECK(paint_studio::material_properties(paint_studio::FinishKind::Metallic).effect == 1);
+    CHECK(paint_studio::material_properties(paint_studio::FinishKind::Pearl).effect == 2);
+    CHECK(!studio.set_base_material({.35f, .75f, .6f, 3}));
+    CHECK(studio.set_base_material({.35f, .75f, .6f, 2}));
+    CHECK(g_stub.effect == 2);
+    CHECK(g_stub.pbr_enabled);
+    CHECK_NEAR(g_stub.roughness, .35f, .001f);
+    CHECK_NEAR(g_stub.metallic, .75f, .001f);
+    CHECK_NEAR(g_stub.clearcoat, .6f, .001f);
+    // An ordinary imported artwork layer must retain the authored base material
+    // in the native renderer and the saved package metadata.
+    const auto artwork_path = host_path_utf8(tmp_root / "material-artwork.png");
+    CHECK(studio.export_png(artwork_path));
+    CHECK(studio.import_png(artwork_path));
+    CHECK(g_stub.pbr_enabled);
+    CHECK(g_stub.effect == 2);
+    CHECK(studio.save_as("Baseline", true));
+    const std::string applied = studio.design_id();
+    const std::string baseline = studio.canvas_sha256();
+    CHECK(studio.has_applied_preview());
+    const auto applied_pixels = studio.applied_preview_rgba();
+    studio.paint_uv_stroke(.5f, .5f, .6f, .6f, 0x662244FFu, 8.f, 1.f, 1.f, false);
+    CHECK(studio.applied_preview_rgba() == applied_pixels);
+    const auto changed_color = studio.canvas_sha256();
+    CHECK(changed_color != baseline);
+    studio.set_preview_lighting(paint_studio::PreviewLighting::Night);
+    studio.set_applied_comparison(true);
+    CHECK(studio.applied_comparison());
+    CHECK(studio.canvas_sha256() == changed_color);
+    studio.set_applied_comparison(false);
+    CHECK(studio.reload_applied_design());
+    CHECK(studio.design_id() == applied);
+    CHECK(studio.canvas_sha256() == baseline);
+    CHECK(!studio.is_dirty());
+
+    // Tentative transforms and placements cancel as a unit without losing redo history.
+    CHECK(studio.begin_edit());
+    const auto text = studio.add_text_layer("#65", .25f, .5f, .25f, .25f, 0.f, 0xFFFFFFFFu, true);
+    CHECK(text != 0);
+    CHECK(studio.set_layer_transform(text, .3f, .4f, .2f, .3f, 20.f, false));
+    CHECK(studio.canvas_sha256() != baseline);
+    CHECK(studio.cancel_edit());
+    CHECK(studio.canvas_sha256() == baseline);
+    CHECK(!studio.is_dirty());
+
+    CHECK(studio.begin_edit());
+    const auto race_number = studio.add_text_layer("#65", .25f, .5f, .3f, .3f, 0.f, 0xFFFFFFFFu, true);
+    CHECK(studio.set_layer_text(race_number, "77"));
+    CHECK(studio.set_layer_transform(race_number, .3f, .4f, .3f, .3f, 15.f, false));
+    CHECK(studio.commit_edit());
+    const auto linked = studio.layers().back().id;
+    CHECK(studio.layers().back().text == "77");
+    CHECK_NEAR(studio.layers().back().uv_x, .7f, .001f);
+    CHECK(!studio.layers().back().flip_x);
+    const auto text_hash = studio.canvas_sha256();
+    CHECK(studio.undo());
+    CHECK(studio.canvas_sha256() == baseline);
+    CHECK(studio.redo());
+    CHECK(studio.canvas_sha256() == text_hash);
+    paint_studio::TextStyle style;
+    style.face = paint_studio::TextFace::Condensed;
+    style.align = paint_studio::TextAlign::Left;
+    style.width = .7f;
+    style.tracking = 2.f;
+    style.outline = .04f;
+    style.outline_rgba = 0xFFFFFFFFu;
+    style.background_rgba = 0x101010FFu;
+    CHECK(studio.set_layer_text_style(race_number, style, 0xD62528FFu));
+    CHECK(studio.layers().back().text_style == style);
+    CHECK(studio.layers().back().color_rgba == 0xD62528FFu);
+    const auto styled_text_hash = studio.canvas_sha256();
+    CHECK(styled_text_hash != text_hash);
+    CHECK(studio.undo());
+    CHECK(studio.canvas_sha256() == text_hash);
+    CHECK(studio.redo());
+    CHECK(studio.canvas_sha256() == styled_text_hash);
+    auto invalid_style = style;
+    invalid_style.width = -1.f;
+    CHECK(!studio.set_layer_text_style(race_number,invalid_style,0xFFFFFFFFu));
+    CHECK(studio.canvas_sha256() == styled_text_hash);
+    CHECK(studio.group_layers({race_number, linked}, "Numbers"));
+    CHECK(studio.set_layer_locked(race_number, true));
+    CHECK(!studio.delete_layer(race_number));
+    CHECK(studio.set_layer_locked(race_number, false));
+    CHECK(studio.set_layer_material(race_number,paint_studio::FinishKind::Matte));
+    CHECK(g_stub.material_map.size()==128u*64u*4u);
+    const auto material_map=g_stub.material_map;
+    auto minmax=std::minmax_element(material_map.begin(),material_map.end());
+    CHECK(*minmax.first!=*minmax.second);
+    CHECK(studio.undo());CHECK(g_stub.material_map.empty());
+    CHECK(studio.redo());CHECK(g_stub.material_map==material_map);
+
+    studio.paint_uv_stroke(.5f, .25f, .5f, .25f, 0xFF2200FFu, 8.f, 1.f, 1.f, false);
+    const auto painted = studio.canvas_sha256();
+    CHECK(studio.erase_uv_stroke(.5f, .25f, .5f, .25f, 8.f, 1.f, 1.f, false));
+    CHECK(studio.canvas_sha256() != painted);
+    CHECK(studio.undo());
+    CHECK(studio.canvas_sha256() == painted);
+    CHECK(studio.save_draft());
+    CHECK(studio.has_draft());
+    CHECK(studio.design_id() == applied);
+    studio.close(false);
+
+    CHECK(studio.open(101, -2, "test_muscle", UINT32_MAX));
+    CHECK(studio.design_id() == applied);
+    CHECK(studio.canvas_sha256() == baseline);
+    CHECK_NEAR(studio.base_material().roughness, .35f, .001f);
+    CHECK_NEAR(studio.base_material().metallic, .75f, .001f);
+    CHECK(studio.base_material().effect == 2);
+    CHECK(g_stub.effect == 2);
+    CHECK(g_stub.pbr_enabled);
+    CHECK(studio.recover_draft());
+    CHECK(studio.canvas_sha256() == painted);
+    CHECK(std::any_of(studio.layers().begin(),studio.layers().end(),[&](const auto &layer) {
+        return layer.id==race_number&&layer.text_style.face==paint_studio::TextFace::Condensed&&layer.text_style==style;
+    }));
+    CHECK(studio.is_dirty());
+    CHECK(studio.save_as("Derby 77", true));
+    const auto revision = studio.design_id();
+    CHECK(revision != applied);
+    CHECK(!studio.has_draft());
+    CHECK(studio.title() == "Derby 77");
+    CHECK(studio.load_design("test_muscle", revision));
+    CHECK(studio.canvas_sha256() == painted);
+    CHECK(!studio.load_design("test_muscle", "../outside"));
+    CHECK(studio.canvas_sha256() == painted);
+    auto mesh = studio.mesh_triangles();
+    CHECK(!mesh.empty());
+    const auto fingerprint = studio.layout_fingerprint();
+    CHECK(fingerprint.size() == 64);
+    if (!mesh.empty()) {
+        // UV overlap across model parts must not pretend to support independent recoloring.
+        auto overlap = mesh.front();
+        overlap.part_name = "independent duplicate";
+        const std::string target = mesh.front().part_name;
+        mesh.push_back(overlap);
+        studio.load_mesh_triangles(mesh);
+        CHECK(studio.layout_fingerprint() != fingerprint);
+        CHECK(!studio.fill_part(target, 0xFFFFFFFFu));
+        CHECK(studio.canvas_sha256() == painted);
+        mesh.pop_back();
+        studio.load_mesh_triangles(mesh);
+        CHECK(studio.layout_fingerprint() == fingerprint);
+    }
+    CHECK(studio.export_uv_template(host_path_utf8(tmp_root / "template")));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "paint.png"));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "uv-guide.png"));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "panel-mask.png"));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "roughness.png"));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "metallic.png"));
+    CHECK(std::filesystem::exists(tmp_root / "template" / "clearcoat.png"));
+    studio.close(false);
+}
+
+void test_reusable_group_store(const std::filesystem::path &tmp_root) {
+    using namespace paint_studio;
+    auto &studio=Studio::instance();
+    CHECK(studio.open(101,-3,"test_muscle",UINT32_MAX));
+    studio.set_resolution(128,64);
+    studio.fill_whole_car(0x243344FFu);
+    const auto baseline=studio.canvas_sha256();
+    const auto png=host_path_utf8(tmp_root/"group-artwork.png");
+    CHECK(studio.export_png(png));
+    TextStyle stencil;stencil.face=TextFace::Stencil;stencil.tracking=.5f;stencil.outline=.02f;
+    const auto text=studio.add_text_layer("#65",.2f,.25f,.2f,.2f,15.f,0xffffffffu,true,stencil);
+    const auto mirror=studio.layers().back().id;
+    const auto decal=studio.add_stripe_or_decal(png,.5f,.65f,.4f,.35f,32.f,0xffffffffu,false);
+    CHECK(text&&mirror&&decal);
+    CHECK(studio.group_layers({text,mirror,decal},"Numbers"));
+    const auto expected=studio.canvas_sha256();
+    CHECK(studio.save_reusable_group({text},"Race art"));
+    CHECK(studio.canvas_sha256()==expected);
+    const auto groups=studio.reusable_groups();
+    CHECK(groups.size()==1);
+    if(groups.empty()){studio.close(false);return;}
+    CHECK(groups.front().layer_count==3);
+    CHECK(std::filesystem::exists(tmp_root/"livery_groups"/groups.front().id/ ("layer_"+std::to_string(decal)+".png")));
+    CHECK(!studio.save_reusable_group({studio.layers().front().id},"Base"));
+    CHECK(!studio.insert_reusable_group("../outside"));
+    std::filesystem::remove(host_path(png)); // reusable content must not require the source file.
+    const auto existing=studio.layers();
+    for(auto it=existing.rbegin();it!=existing.rend();++it){
+        if(it->kind=="fill")continue;
+        if(std::any_of(studio.layers().begin(),studio.layers().end(),[&](const Layer &layer){return layer.id==it->id;}))CHECK(studio.delete_layer(it->id));
+    }
+    CHECK(studio.canvas_sha256()==baseline);
+    CHECK(studio.insert_reusable_group(groups.front().id));
+    CHECK(studio.canvas_sha256()==expected);
+    CHECK(studio.layers().size()==4);
+    if(studio.layers().size()==4){
+        const auto &first=studio.layers()[1],&second=studio.layers()[2],&third=studio.layers()[3];
+        CHECK(first.group_id&&first.group_id==second.group_id&&second.group_id==third.group_id);
+        CHECK(first.mirror_id==second.id&&second.mirror_id==first.id);
+        CHECK(first.text_style==stencil&&second.text_style==stencil);
+        CHECK(first.id!=text&&second.id!=mirror&&third.id!=decal);
+        CHECK(third.asset_key=="embedded_png");
+    }
+    CHECK(studio.undo());CHECK(studio.canvas_sha256()==baseline);
+    CHECK(studio.redo());CHECK(studio.canvas_sha256()==expected);
+    const auto count=studio.layers().size();
+    CHECK(studio.apply_racing_preset("m3_gtr",true));
+    CHECK(studio.layers().size()>count);
+    CHECK(studio.layers()[1].kind=="text");
+    CHECK(studio.undo());CHECK(studio.canvas_sha256()==expected);
+    const auto current=studio.design_id();const auto title=studio.title();const auto dirty=studio.is_dirty();
+    CHECK(studio.save_preset_variant("m3_gtr","Blue variant"));
+    CHECK(studio.design_id()==current&&studio.title()==title&&studio.is_dirty()==dirty);
+    CHECK(studio.canvas_sha256()==expected);
+    CHECK(studio.apply_racing_preset("racing_stripes"));
+    CHECK(studio.layers().size()==5);
+    CHECK(studio.layers()[1].group_id!=0&&studio.layers()[1].group_id==studio.layers().back().group_id);
+    CHECK(studio.undo());CHECK(studio.canvas_sha256()==expected);
+    studio.close(false);
+}
+
+
+void test_surface_projector(const std::filesystem::path &tmp_root) {
+    using namespace paint_studio;
+    const auto batch = [](const char* texture) {
+        std::array<char,24> data{};
+        std::memcpy(data.data(),"4SPS",4);
+        std::memcpy(data.data()+8,texture,std::strlen(texture));
+        return data;
+    };
+    for(const auto* name:{"Courier.tex","DIGIT.TEX","Fillmore.tex"}){
+        const auto body=batch(name);
+        CHECK(is_car_livery_batch(body.data(),body.size()));
+        CHECK(!is_car_livery_batch(body.data(),body.size()-1));
+    }
+    for(const auto* name:{"C_Detail.tex","Chassis.tex","Engine.tex","all_intr.tex","Bus2.tex"}){
+        const auto detail=batch(name);
+        CHECK(!is_car_livery_batch(detail.data(),detail.size()));
+    }
+    auto mesh=make_synthetic_car_mesh();
+    projection::Frame frame;
+    CHECK(projection::frame(mesh,0,.3f,.6f,frame));
+    const auto front=projection::coverage(mesh,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    const auto covered=[](uint32_t x){return x!=0&&x!=projection::blocked;};
+    CHECK(std::count_if(front.begin(),front.end(),covered)>20);
+    CHECK(!covered(front[64*128+int(.7f*127)]));
+    auto shared=mesh;for(int i=0;i<2;++i){auto t=mesh[i];t.part_name="same_uv_other_panel";shared.push_back(t);}
+    const auto blocked=projection::coverage(shared,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    CHECK(std::count(blocked.begin(),blocked.end(),projection::blocked)>20);
+    // The same UV coordinates on a separate detail texture cannot conflict
+    // with body paint, even when the detail geometry remains in the BVH.
+    auto detail=shared;
+    for(size_t i=mesh.size();i<detail.size();++i){
+        detail[i].paintable=false;
+        for(auto& point:detail[i].v)point[2]-=.5f;
+    }
+    const auto detail_coverage=projection::coverage(detail,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    CHECK(detail_coverage==front);
+    projection::Frame invalid_detail;
+    CHECK(!projection::frame(detail,static_cast<uint32_t>(mesh.size()),.3f,.6f,invalid_detail));
+    auto tilted=mesh[0];for(auto& n:tilted.n){n[0]=1;n[1]=0;n[2]=0;}
+    CHECK(!projection::sample(frame,tilted,{.5f,.25f,.25f},4,4,4,30,0,0,false).valid);
+    auto deep=mesh[0];for(auto& p:deep.v)p[2]+=3;
+    CHECK(!projection::sample(frame,deep,{.5f,.25f,.25f},4,4,.25f,60,0,0,false).valid);
+    // Different UV islands can occlude the same projected surface. An exact
+    // depth query must reject the hidden paint instead of relying on UV overlap.
+    auto covered_mesh=mesh;
+    for(int i=0;i<2;++i){auto t=mesh[i];t.part_name="occluding_detail";t.paintable=false;for(auto& p:t.v)p[2]+=.4f;for(auto& uv:t.uv)uv[0]+=.4f;covered_mesh.push_back(t);}
+    const auto hidden=projection::coverage(covered_mesh,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    CHECK(std::count_if(hidden.begin(),hidden.end(),covered)==0);
+
+    auto &studio=Studio::instance();
+    CHECK(studio.open(101,-4,"test_muscle",UINT32_MAX));
+    studio.load_mesh_triangles(shared);
+    const auto layout=studio.layout_fingerprint();
+    for(size_t i=mesh.size();i<shared.size();++i)shared[i].paintable=false;
+    studio.load_mesh_triangles(shared);
+    CHECK(studio.layout_fingerprint()==layout);
+    const auto paintable_parts=studio.paintable_parts();
+    CHECK(std::find(paintable_parts.begin(),paintable_parts.end(),"same_uv_other_panel")==paintable_parts.end());
+    CHECK(!studio.fill_part("same_uv_other_panel",0xffffffffu));
+    studio.load_mesh_triangles(mesh);studio.set_resolution(128,128);studio.fill_whole_car(0x101010ffu);
+    const auto before=studio.canvas_sha256();
+    CHECK(studio.begin_edit());
+    const uint32_t id=studio.add_stripe_or_decal("rect",.3f,.6f,.2f,.2f,0,0xff0000ffu,false);CHECK(id!=0);
+    CHECK(studio.set_projector_transform(id,0,.3f,.6f,.2f,.2f,0,false,.35f,.25f,60.f));
+    const auto paint=studio.canvas_sha256();CHECK(paint!=before);
+    CHECK(studio.eyedropper_at_uv(.7f,.6f)==0x101010ffu);
+    CHECK(studio.cancel_edit());CHECK(studio.canvas_sha256()==before);
+    const uint32_t committed=studio.add_stripe_or_decal("rect",.3f,.6f,.2f,.2f,0,0xff0000ffu,false);CHECK(committed!=0);
+    CHECK(studio.set_projector_transform(committed,0,.3f,.6f,.2f,.2f,0,false,.35f,.25f,60.f));
+    CHECK(studio.save_as("Projected panel",true));const auto design=studio.design_id();
+    CHECK(studio.load_design("test_muscle",design));CHECK(studio.canvas_sha256()==paint);
+    CHECK_NEAR(studio.layers().back().skew,.35f,.001f);
+    CHECK(studio.layers().back().projector_triangle!=UINT32_MAX);
+    studio.close(false);
+
+    // Opposite side geometry deliberately uses different UV packing and UV
+    // axis orientation. Reflection must find the real mesh instead of 1-u.
+    std::vector<MeshTriangle> sides(2);
+    const float left[3][3]={{-1,-.5f,-1},{-1,.5f,-1},{-1,-.5f,1}};
+    const float right[3][3]={{1,-.5f,-1},{1,.5f,-1},{1,-.5f,1}};
+    const float uv_left[3][2]={{.05f,.1f},{.05f,.5f},{.35f,.1f}},uv_right[3][2]={{.75f,.65f},{.75f,.95f},{.95f,.65f}};
+    std::memcpy(sides[0].v,left,sizeof left);std::memcpy(sides[1].v,right,sizeof right);
+    std::memcpy(sides[0].uv,uv_left,sizeof uv_left);std::memcpy(sides[1].uv,uv_right,sizeof uv_right);
+    sides[0].part_name="Left door";sides[1].part_name="Right door";
+    for(int i=0;i<3;++i){sides[0].n[i][0]=-1;sides[1].n[i][0]=1;}
+    projection::Frame lf;projection::Counterpart rf;
+    CHECK(projection::frame(sides,0,.15f,.23f,lf));CHECK(projection::counterpart(sides,lf,0.f,.05f,rf));
+    CHECK(rf.frame.triangle==1);CHECK(std::abs(rf.u-(1.f-.15f))>.01f);
+    const auto exact=projection::mirror_transform(lf,rf.frame,15.f,.2f,false,false);
+    const auto readable=projection::mirror_transform(lf,rf.frame,15.f,.2f,false,true);
+    CHECK(exact.flip!=readable.flip);
+    CHECK(studio.open(101,-5,"test_muscle",UINT32_MAX));studio.load_mesh_triangles(sides);studio.set_resolution(128,128);
+    studio.fill_whole_car(0x111111ffu);
+    CHECK(studio.begin_edit());auto lettering=studio.add_text_layer("65",.15f,.23f,.15f,.12f,15.f,0xffffffffu,true);
+    CHECK(lettering);CHECK(studio.set_projector_transform(lettering,0,.15f,.23f,.15f,.12f,15.f,false,.2f,.25f,60.f));
+    CHECK(studio.layers().back().projector_triangle==1);CHECK(studio.layers().back().mirror_readable);
+    const auto camera_before=studio.capture_camera();const auto art_before_camera=studio.canvas_sha256();
+    studio.set_camera_preset(CameraPreset::Right,true);studio.pan_camera(.2f,.1f);studio.tick_camera(.1f);
+    studio.restore_camera(camera_before);CHECK(studio.capture_camera().current==camera_before.current);
+    CHECK(studio.capture_camera().target==camera_before.target);CHECK(studio.canvas_sha256()==art_before_camera);CHECK(studio.edit_active());
+    CHECK(studio.commit_edit());
+    CHECK(studio.save_as("Projected readable mirror",true));const auto mirrored_design=studio.design_id();
+    const auto mirror_hash=studio.canvas_sha256();CHECK(studio.load_design("test_muscle",mirrored_design));CHECK(studio.canvas_sha256()==mirror_hash);
+    CHECK(studio.begin_edit());CHECK(studio.unlink_mirror(lettering));CHECK(studio.layers().back().mirror_id==0);CHECK(studio.cancel_edit());CHECK(studio.layers().back().mirror_id!=0);
+    // Group reorder is a single tentative operation and restores exact order
+    // on cancel, including a linked mirror pair with its artwork intact.
+    const uint32_t mirror_id=studio.layers().back().id;
+    CHECK(studio.group_layers({lettering,mirror_id},"Number pair"));
+    const auto top=studio.add_stripe_or_decal("rect",.4f,.4f,.1f,.1f,0,0xff0000ffu,false);CHECK(top!=0);
+    const auto order_hash=studio.canvas_sha256();CHECK(studio.begin_edit());CHECK(studio.move_group(lettering,1));
+    CHECK(studio.layers().back().id==mirror_id);CHECK(studio.cancel_edit());CHECK(studio.layers().back().id==top);CHECK(studio.canvas_sha256()==order_hash);
+    CHECK(studio.begin_edit());CHECK(studio.move_group(lettering,1));CHECK(studio.commit_edit());CHECK(studio.undo());CHECK(studio.layers().back().id==top);
+
+    // Filling the selected brush layer preserves its alpha coverage and other
+    // layers and is reversible without baking the artwork onto the body.
+    studio.paint_uv_stroke(.15f,.23f,.15f,.23f,0xff0000ffu,5.f,1.f,1.f,false);
+    const auto brush_layer=studio.layers().back().id;
+    CHECK(studio.layers().back().kind=="paint");const auto before_fill=studio.canvas_sha256();
+    CHECK(studio.begin_edit());CHECK(studio.fill_raster_layer(brush_layer,0x00ff00ffu,"Left door"));
+    CHECK(studio.canvas_sha256()!=before_fill);CHECK(studio.cancel_edit());CHECK(studio.canvas_sha256()==before_fill);
+    CHECK(studio.begin_edit());CHECK(studio.fill_raster_layer(brush_layer,0x00ff00ffu,"Left door"));CHECK(studio.commit_edit());CHECK(studio.undo());CHECK(studio.canvas_sha256()==before_fill);
+    studio.close(false);
+}
+
+void test_authored_wear(const std::filesystem::path &tmp_root) {
+    using namespace paint_studio;
+    auto &studio = Studio::instance();
+    const auto root = tmp_root / "wear";
+    std::filesystem::create_directories(root);
+    studio.set_user_data_root(host_path_utf8(root));
+    studio.set_game_data_root(host_path_utf8(root));
+    CHECK(studio.open(101, -8, "wear_car", UINT32_MAX));
+    auto mesh = make_synthetic_car_mesh();
+    mesh.resize(2); // single bumper island, no ambiguous overlapping panels
+    studio.load_mesh_triangles(mesh);
+    studio.set_resolution(128,64);
+    studio.fill_whole_car(0x406080FFu,FinishKind::Solid);
+    const auto base=studio.canvas_sha256();
+    const auto untouched=studio.eyedropper_at_uv(.95f,.95f);
+    WearSettings wear;
+    wear.part="front_bumper";wear.amount=1.f;wear.scale=2.f;wear.seed=65;
+    CHECK(studio.begin_edit());
+    const auto preview=studio.add_wear_layer(wear);
+    CHECK(preview!=0&&studio.canvas_sha256()!=base);
+    CHECK(studio.cancel_edit()&&studio.canvas_sha256()==base);
+    const auto id=studio.add_wear_layer(wear);
+    CHECK(id!=0);
+    const auto rust=studio.canvas_sha256();
+    CHECK(rust!=base&&studio.eyedropper_at_uv(.95f,.95f)==untouched);
+    WearSettings parsed;
+    CHECK(studio.wear_settings(id,parsed)&&parsed.seed==65&&parsed.part==wear.part);
+    CHECK(!studio.erase_layer_uv_stroke(id,.3f,.4f,.3f,.4f,16.f,1.f,1.f,false));
+    wear.kind=WearKind::PrimerChips;wear.seed=12;
+    CHECK(studio.update_wear_layer(id,wear));
+    const auto primer=studio.canvas_sha256();
+    CHECK(primer!=rust);
+    CHECK(studio.undo()&&studio.canvas_sha256()==rust);
+    CHECK(studio.redo()&&studio.canvas_sha256()==primer);
+    CHECK(studio.set_layer_opacity(id,0.f)&&studio.canvas_sha256()==base);
+    CHECK(studio.undo()&&studio.canvas_sha256()==primer);
+    CHECK(studio.save_reusable_group({id},"Primer wear"));
+    const auto groups=studio.reusable_groups();
+    CHECK(groups.size()==1);
+    CHECK(studio.delete_layer(id)&&studio.canvas_sha256()==base);
+    if(!groups.empty()){
+        CHECK(studio.insert_reusable_group(groups.front().id));
+        CHECK(studio.canvas_sha256()==primer);
+        const auto reused=studio.layers().back().id;
+        CHECK(studio.wear_settings(reused,parsed)&&parsed.kind==WearKind::PrimerChips&&parsed.seed==12);
+    }
+    CHECK(studio.save_as("Authored wear",true));
+    const auto revision=studio.design_id();
+    CHECK(studio.load_design("wear_car",revision));
+    CHECK(studio.canvas_sha256()==primer);
+    CHECK(studio.wear_settings(studio.layers().back().id,parsed)&&parsed.kind==WearKind::PrimerChips);
+    studio.close(false);
 }
 
 }  // namespace
@@ -343,6 +830,10 @@ int main() {
     test_bvh_raycast_and_screen_stroke(tmp_dir);
     test_fill_decals_and_undo_ring();
     test_persistence_png_and_audit(tmp_dir);
+    test_native_document_workflows(tmp_dir);
+    test_reusable_group_store(tmp_dir);
+    test_authored_wear(tmp_dir);
+    test_surface_projector(tmp_dir);
 
     if (g_failures > 0) {
         std::cerr << "paint_studio_test: " << g_failures << " failure(s)\n";

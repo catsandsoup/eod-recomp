@@ -29,6 +29,8 @@
 #include "core/memory.h"
 #include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
+#include "native_garage_appearance.h"
+#include "paint_uv_domain.h"
 #include "render/scene_tap.h"
 
 #include <algorithm>
@@ -274,6 +276,12 @@ void submit_model() {
 // 0x34B140 RenderQueueAppendBatches(model, matrix_packet, material, clip; f12 depth)
 void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t matrix,
                   uint32_t clip, uint64_t material, uint32_t material_ra, uint64_t livery_id = 0) {
+    // ModelLoad (0x34BB10) passes batch+8 to the per-instance texture remap
+    // (0x34B448), so the authoritative livery alias is present even on
+    // detached/deformed panels. The VU program alone also draws detail maps.
+    if (livery_id && (batch >= EE_RAM_SIZE ||
+        !paint_studio::is_car_livery_batch(reinterpret_cast<const char*>(g_ram + batch), EE_RAM_SIZE - batch)))
+        livery_id = 0;
     const uint32_t n = lwu(kPoolCount);
     auto material_packet = [&] {
         if (material != 0xFFFFFFFFFFFFFFFFull) {
@@ -337,7 +345,7 @@ void append_batches() {
     const uint32_t set_offset = (uint32_t)open << 11;
     const bool flush_now = ((int64_t)open ^ 1) != 0;  // no frame open: draw at once
     // Covers intact car bodies AND detached 'Panl' debris submitted through 0x34BDA8 -> 0x34B140.
-    const uint64_t livery_id = native::resolve_model_livery(static_cast<uint32_t>(model));
+    const uint64_t livery_id = native_garage::appearance_for_submission(native::resolve_model_livery(static_cast<uint32_t>(model)));
 
     for (int32_t i = 0; i < lw(header); i++) {
         const uint32_t batch = lwu(lwu(header + 4) + (uint32_t)i * 4);
@@ -381,7 +389,7 @@ void submit_model_key() {
     call(f_0035CD28, 0x34C104);
     const uint32_t matrix_packet = reg(2);
 
-    const uint64_t livery_id = native::resolve_model_livery(static_cast<uint32_t>(model));
+    const uint64_t livery_id = native_garage::appearance_for_submission(native::resolve_model_livery(static_cast<uint32_t>(model)));
     for (int32_t i = 0; i < lw(header); i++) {
         const uint32_t batch = lwu(lwu(header + 4) + (uint32_t)i * 4);
         queue_record(batch, key + 1, lwu(kSetOpen) << 11, matrix_packet, lwu(clip),

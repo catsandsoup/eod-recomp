@@ -1,5 +1,6 @@
 // Test pressure overrides through the same parser used by the game.
 #include "platform/pad_script.h"
+#include "platform/headless_controller.h"
 #include "iop/chord_guard.h"
 #include <cstdio>
 static uint64_t frame;
@@ -66,6 +67,36 @@ int main() {
         Guard late;                                       // Start long held (delivered), then Select: both hidden
         for (int i = 0; i < 10; ++i) late.filter(ST);
         CHECK(late.filter(ST | SE) == 0 && late.filter(ST) == 0 && late.filter(0) == 0);
+    }
+    {   // LiveLink headless controller taps traverse the native HostPadState path.
+        using namespace headless_controller;
+        TapQueue taps;
+        HostPadState pad;
+        CHECK(!taps.poll(0, pad));
+        CHECK(!taps.enqueue("pad_unknown", 1));
+        CHECK(taps.enqueue("pad_a", 2) && taps.enqueue("pad_a", 1));
+        CHECK(taps.poll(0, pad) && pad.connected && pad.buttons == PAD_CROSS && pad.pressure[6] == 255);
+        CHECK(taps.poll(0, pad) && pad.buttons == PAD_CROSS);  // Multiple polls in one frame are stable.
+        CHECK(taps.poll(1, pad) && pad.buttons == PAD_CROSS);
+        CHECK(taps.poll(2, pad) && pad.connected && pad.buttons == 0 && pad.pressure[6] == 0);
+        CHECK(taps.poll(3, pad) && pad.buttons == PAD_CROSS);  // A fresh edge, even with identical button.
+        CHECK(taps.poll(4, pad) && pad.buttons == 0);
+        CHECK(taps.enqueue("pad_ls_up", 1) && taps.enqueue("pad_rs_right", 1));
+        CHECK(taps.poll(5, pad) && pad.lx == 128 && pad.ly == 0 && pad.rx == 128);
+        CHECK(taps.poll(6, pad) && pad.ly == 128);
+        CHECK(taps.poll(7, pad) && pad.rx == 255 && pad.ry == 128);
+        CHECK(taps.poll(8, pad) && pad.rx == 128);
+        unsetenv("EOD_HEADLESS");
+        unsetenv("EOD_HEADLESS_UI");
+        CHECK(!tap("pad_b", 1));
+        setenv("EOD_HEADLESS", "1", 1);
+        CHECK(!tap("pad_b", 1));
+        setenv("EOD_HEADLESS_UI", "1", 1);
+        CHECK(tap("pad_b", 1));
+        CHECK(!poll(1, &pad));
+        CHECK(poll(0, &pad) && pad.buttons == PAD_CIRCLE && pad.pressure[5] == 255);
+        ++frame;
+        CHECK(poll(0, &pad) && pad.buttons == 0);
     }
     printf("%d scripted pressure checks passed, %d failed\n", checks - failures, failures);
     return failures ? 1 : 0;

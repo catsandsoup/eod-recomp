@@ -201,6 +201,7 @@ using namespace scene;
 #include "native_sun_cascades_spv.inc"
 #include "native_modern_spv.inc"
 
+constexpr uint32_t kAuthoredPaint = 1u << 17; // Modern mode.x, exclusive to live body liveries
 constexpr uint32_t kAuthoredEnvironment = 1u << 31; // Modern mode.z, above the material class
 enum : uint32_t { M_TME = 0x1, M_TCC = 0x2, M_TFX_SHIFT = 2, M_ATE = 0x10, M_ATST_SHIFT = 5, M_AFAIL_DISCARD = 0x100,
                   M_CFIX = 0x200, M_SPEC = 0x400, M_FGE = 0x800, M_HUD_2D = 0x1000u, M_EMISSIVE_HDR = 0x2000u,
@@ -246,6 +247,7 @@ struct Texture {
     uint64_t key = 0, last_use = 0;
     bool pending_upload = false;
     uint64_t replacement_id = 0;
+    uint32_t paint_material_bits = 0;
     Texture *stock_map = nullptr;  // Renderer owns one persistent map per opted-in material.
     int32_t mat = -1;                 // material record (stage R6), -1: none
     uint32_t sky_top = 0, sky_hor = 0;  // a sky texture's mean upper / lower colour (RGBA8)
@@ -1968,9 +1970,14 @@ struct LiveLivery {
     uint32_t w = 0;
     uint32_t h = 0;
     std::vector<uint8_t> cpu_rgba;
+    uint32_t paint_material_bits = 0;
     bool dirty = false;
     bool cleared = false;
     std::unique_ptr<Texture> gpu_tex;
+    uint32_t map_w=0,map_h=0;
+    std::vector<uint8_t> map_rgba;
+    bool map_dirty=false;
+    std::unique_ptr<Texture> gpu_map;
 };
 
 std::mutex g_live_livery_mutex;
@@ -2016,12 +2023,56 @@ void reap_cleared_live_liveries() {
     for (auto it = g_live_liveries.begin(); it != g_live_liveries.end();) {
         if (it->second->cleared) {
             retire_live_livery_gpu(it->second->gpu_tex);
+            retire_live_livery_gpu(it->second->gpu_map);
             it = g_live_liveries.erase(it);
         } else {
             ++it;
         }
     }
     g_live_livery_cleared_pending.store(false, std::memory_order_release);
+}
+
+void resolve_live_material(LiveLivery &entry) {
+    if (!entry.map_dirty) return;
+    const uint32_t w=entry.map_w,h=entry.map_h;
+    if(entry.map_rgba.empty() || !w || !h) {
+        if(entry.gpu_map) {
+            retire_live_livery_gpu(entry.gpu_tex);
+            retire_live_livery_gpu(entry.gpu_map);
+            entry.dirty=true;
+        }
+        entry.map_dirty=false;return;
+    }
+    uint32_t levels=1;
+    for(uint32_t x=w,y=h;x>1||y>1;x=std::max(1u,x>>1),y=std::max(1u,y>>1))++levels;
+    if(entry.gpu_map && (entry.gpu_map->w!=w || entry.gpu_map->h!=h)) {
+        retire_live_livery_gpu(entry.gpu_tex);
+        retire_live_livery_gpu(entry.gpu_map);
+        entry.dirty=true;
+    }
+    if(!entry.gpu_map) {
+        auto map=std::make_unique<Texture>();
+        auto* dst=prepare_upload(*map,w,h,levels);
+        if(!dst)return;
+        fill_live_livery_mips(dst,*map,entry.map_rgba.data(),w,h);
+        map->staging->unmap();
+        map->pending_upload=true;g_r.uploads.push_back(map.get());
+        // Existing descriptor sets refer to white; retire them before binding this map.
+        retire_live_livery_gpu(entry.gpu_tex);
+        entry.gpu_map=std::move(map);
+        entry.dirty=true;
+    } else {
+        auto& map=*entry.gpu_map;
+        if(!map.pending_upload || !map.staging)
+            map.staging=g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(map.bytes));
+        auto *dst=map.staging?static_cast<uint8_t*>(map.staging->map()):nullptr;
+        if(!dst)return;
+        fill_live_livery_mips(dst,map,entry.map_rgba.data(),w,h);
+        map.staging->unmap();
+        if(!map.pending_upload){map.pending_upload=true;g_r.uploads.push_back(&map);}
+    }
+    entry.gpu_map->last_use=g_r.vb;
+    entry.map_dirty=false;
 }
 
 Texture *resolve_live_livery_texture(uint64_t livery_id) {
@@ -2031,8 +2082,11 @@ Texture *resolve_live_livery_texture(uint64_t livery_id) {
     if (it == g_live_liveries.end()) return nullptr;
     LiveLivery &entry = *it->second;
     if (entry.cleared || entry.w == 0 || entry.h == 0 || entry.cpu_rgba.empty()) return nullptr;
+    resolve_live_material(entry);
+    if(entry.gpu_map)entry.gpu_map->last_use=g_r.vb;
     if (!entry.dirty && entry.gpu_tex && entry.gpu_tex->tex) {
         entry.gpu_tex->last_use = g_r.vb;
+        entry.gpu_tex->paint_material_bits = entry.paint_material_bits;
         return entry.gpu_tex.get();
     }
     const uint32_t w = entry.w, h = entry.h;
@@ -2061,6 +2115,7 @@ Texture *resolve_live_livery_texture(uint64_t livery_id) {
             g_r.uploads.push_back(&t);
         }
         t.last_use = g_r.vb;
+        t.paint_material_bits = entry.paint_material_bits;
         entry.dirty = false;
         return &t;
     }
@@ -2073,6 +2128,8 @@ Texture *resolve_live_livery_texture(uint64_t livery_id) {
         return nullptr;
     }
     tex->replacement_id = livery_id;
+    tex->paint_material_bits = entry.paint_material_bits;
+    tex->stock_map = entry.gpu_map.get();
     fill_live_livery_mips(dst, *tex, entry.cpu_rgba.data(), w, h);
     tex->staging->unmap();
     tex->pending_upload = true;
@@ -3168,6 +3225,12 @@ uint32_t vfx_fade_mode(const Item &it, const PushConstants &pc) {
 
 // The Modern push constants of an item (native_modern.hlsl header): everything the game decides
 // (blend, tests, alpha, fog, FIX) stays as the Classic item has it.
+bool has_authored_paint(const Item &it) {
+    return it.p.kind == KIND_QUEUE && (it.pc.mode[0] & M_SPEC) &&
+           it.p.livery_id && it.tex && it.tex->replacement_id == it.p.livery_id &&
+           (it.tex->paint_material_bits & 0x40000000u) != 0;
+}
+
 void modern_patch(const Item &it, const PushConstants &pc, PushConstants &out) {
     out = pc;
     // Modern uses hardware samplers. Classic packs log2(texture width) into bits 12..15.
@@ -3244,6 +3307,18 @@ void modern_patch(const Item &it, const PushConstants &pc, PushConstants &out) {
         } else if (kind == KIND_WATER) {
             cls = C_WATER, rough = 2;
         }
+    }
+    if (has_authored_paint(it)) {
+        // The injecter's texture is not registered in the stock texture database.
+        // Preserve authored finish data and use the Modern body/scene-lighting path.
+        const uint32_t bits = it.tex->paint_material_bits;
+        cls = C_PAINT;
+        metal = ((((bits >> 21) & 31u) * 15u) + 15u) / 31u;
+        rough = ((((bits >> 16) & 31u) * 15u) + 15u) / 31u;
+        em = height = 0;
+        rec = 1;
+        out.mode[0] |= kAuthoredPaint | (((bits >> 26) & 15u) << 18) | ((bits & 3u) << 22);
+        if(it.tex->stock_map) out.mode[0] |= 1u<<24;
     }
     if (kind == KIND_FLARE || em != 0) out.mode[0] |= M_EMISSIVE_HDR;
     out.mode[2] = (pc.mode[2] & 0xFFFFu) | metal << 16 | rough << 20 | em << 24 | height << 25 | rec << 26 | cls << 27;
@@ -3508,8 +3583,11 @@ SceneView *scene_view(const Item &it, const Target &tg, const gs::hw::NativeSurf
 SceneStage scene_surface_stage(const Item &it) {
     if (!(it.pipeline & (7u << 8)) || !(it.pc.mode[0] & M_TME)) return SceneStage::Count;
     if (it.p.kind == KIND_WATER && scene_water_enabled()) return SceneStage::Water;
-    if (it.p.kind != KIND_QUEUE || !scene_reflections_enabled() || !it.tex || it.tex->mat < 0)
+    if (it.p.kind != KIND_QUEUE || !scene_reflections_enabled() || !it.tex)
         return SceneStage::Count;
+    if (has_authored_paint(it))
+        return it.second ? SceneStage::Count : SceneStage::Reflection;
+    if (it.tex->mat < 0) return SceneStage::Count;
     const auto &material = g_mats[size_t(it.tex->mat)];
     if (material.emissive) return SceneStage::Count;
     // Pass 2 (alpha-fail fringe, a < 96) on C_PAINT car bodies only draws 1-px alpha cutouts;
@@ -3996,6 +4074,16 @@ void flush() {
             } else if (pc.mode[2] & 0x80000000u) {
                 pc.mode[2] &= ~(0xFFFu << Z_K_SHIFT);
             }
+            // Live authored paint opts into a physically based body shader. Hardware
+            // texture filtering leaves these TEX1 fields unused; preserve all other draws.
+            if (is_car_body_spec && (pc.mode[2] & 0x80000000u)) pc.mode[2] &= ~0x40000000u;
+            if (has_live_livery && is_car_body_spec && t->paint_material_bits) {
+                samp = 8u | (wms_mode ? 2u : 0u) | (wmt_mode ? 4u : 0u);
+                // WMS is consumed by the already-selected hardware sampler; the authored shader can use those two bits.
+                pc.mode[0] = (pc.mode[0] & ~(3u << M_WMS_SHIFT)) | ((t->paint_material_bits & 3u) << M_WMS_SHIFT);
+                pc.mode[2] = (pc.mode[2] & 0xFFFFu) | 0x80000000u | (t->paint_material_bits & 0xFFFF0000u);
+                pc.mode[0] = (pc.mode[0] & ~(1u<<12)) | (t->stock_map ? (1u<<12) : 0u);
+            }
             const uint32_t strip_set_idx = eod_detail::world_strip_set_index(false, classic_hw_aniso);
             const auto &strip = it.world_strip;
             if (strip.texture &&
@@ -4388,7 +4476,7 @@ void flush() {
                 stage = SceneStage::Particles;
             if (stage != SceneStage::Count) {
                 if (SceneView *view = scene_view(it, tg, s, false)) {
-                    const bool authored_draw = (mpc.mode[2] & kAuthoredEnvironment) != 0;
+                    const bool authored_draw = (mpc.mode[2] & kAuthoredEnvironment) != 0 || (mpc.mode[0] & kAuthoredPaint) != 0;
                     const bool no_ate_draw = (mpc.mode[0] & M_ATE) == 0;
                     plume::RenderPipeline *variant = nullptr;
                     if (g_r.modern_fast.ready && !vfx_billboard && !authored_draw && stage != SceneStage::Particles) {
@@ -4441,7 +4529,7 @@ void flush() {
         uint32_t fast_variant = MF_NONE;
         if (modern && g_r.modern_fast.ready && !vfx_billboard && !strip.texture && !it.world_strip_reference) {
             const uint32_t write_mask = (key >> 8) & 15u;
-            const bool authored_draw = (mpc.mode[2] & kAuthoredEnvironment) != 0;
+            const bool authored_draw = (mpc.mode[2] & kAuthoredEnvironment) != 0 || (mpc.mode[0] & kAuthoredPaint) != 0;
             const uint32_t cls = (mpc.mode[2] >> 27) & 15u;
             const bool is_vfx = cls >= C_VFX_FIRE && cls <= C_VFX_SPARK;
             const bool unlit_draw = cls == C_UNLIT || ((mpc.mode[2] & (1u << 24)) != 0) || ((mpc.mode[0] & M_TME) == 0);
@@ -7485,6 +7573,45 @@ void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uin
 #endif
 }
 
+void upload_livery_material_map(uint64_t livery_id,uint32_t w,uint32_t h,const uint8_t* rgba) {
+#ifdef EOD_PLUME
+    std::lock_guard<std::mutex> lock(g_live_livery_mutex);
+    const auto it=g_live_liveries.find(livery_id);
+    if(it==g_live_liveries.end())return;
+    auto& live=*it->second;
+    if(!rgba || !w || !h) {
+        if(live.map_rgba.empty()&&!live.gpu_map)return;
+        live.map_rgba.clear();live.map_w=live.map_h=0;live.map_dirty=true;
+        return;
+    }
+    if(w>8192||h>8192)return;
+    const auto size=static_cast<size_t>(w)*h*4;
+    if(live.map_w==w&&live.map_h==h&&live.map_rgba.size()==size&&
+       std::memcmp(live.map_rgba.data(),rgba,size)==0)return;
+    live.map_w=w;live.map_h=h;live.map_rgba.assign(rgba,rgba+size);live.map_dirty=true;
+#else
+    (void)livery_id;(void)w;(void)h;(void)rgba;
+#endif
+}
+
+void set_livery_material(uint64_t livery_id, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect) {
+#ifdef EOD_PLUME
+    std::lock_guard<std::mutex> lock(g_live_livery_mutex);
+    const auto it = g_live_liveries.find(livery_id);
+    if (it == g_live_liveries.end()) return;
+    auto quantize = [](float v, uint32_t range) {
+        if (!std::isfinite(v)) v = 0.f;
+        return static_cast<uint32_t>(std::round(std::clamp(v, 0.f, 1.f) * range));
+    };
+    it->second->paint_material_bits = enabled
+        ? 0x40000000u | (quantize(roughness, 31u) << 16) |
+          (quantize(metallic, 31u) << 21) | (quantize(clearcoat, 15u) << 26) | (effect <= 2 ? effect : 0u)
+        : 0u;
+#else
+    (void)livery_id; (void)enabled; (void)roughness; (void)metallic; (void)clearcoat; (void)effect;
+#endif
+}
+
 void clear_livery_texture(uint64_t livery_id) {
 #ifdef EOD_PLUME
     if (livery_id == 0) return;
@@ -7494,11 +7621,12 @@ void clear_livery_texture(uint64_t livery_id) {
     LiveLivery &entry = *it->second;
     entry.cpu_rgba.clear();
     entry.cpu_rgba.shrink_to_fit();
+    entry.map_rgba.clear();entry.map_rgba.shrink_to_fit();entry.map_w=entry.map_h=0;entry.map_dirty=false;
     entry.w = 0;
     entry.h = 0;
     entry.dirty = false;
     entry.cleared = true;
-    if (!entry.gpu_tex) {
+    if (!entry.gpu_tex && !entry.gpu_map) {
         g_live_liveries.erase(it);
     } else {
         g_live_livery_cleared_pending.store(true, std::memory_order_release);

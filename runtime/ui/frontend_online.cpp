@@ -278,6 +278,10 @@ void Menu::rows_online(std::vector<Row> &r) {
     if (s.phase == P::Lobby) {
         r.push_back(action("open_car_browser", "BROWSE CARS", "[ BY CLASS & MODS ]",
                            "Visual Car Selector sorted by class (Compact, Midsize, Muscle, Special, Trailers & Modded)."));
+        Row garage = action("online_garage", "GARAGE", "[ OPEN ]", "Customize your selected car while keeping the room open.");
+        garage.enabled = s.car_pic != 0 && !s.ready;
+        if (s.ready) garage.help = "Clear Ready before editing your car.";
+        r.push_back(garage);
         if (s.is_host && s.can_rematch)
             r.push_back(action("change_map", "CHANGE MAP", "[ RACE RULES ]", "Pick a different track or mode for the next event."));
     }
@@ -334,6 +338,17 @@ bool Menu::activate_online(const Row &row, Effects &fx) {
     if (id == "hide_code") { garage_code_hidden_ = !garage_code_hidden_; fx.sound = Sound::Select; return true; }
     if (!net_) return false;
     const auto s = net_->snapshot();
+    if (id == "online_garage") {
+        if (s.phase != game_frontend::Snapshot::Phase::Lobby || s.ready || !s.car_pic) { fx.sound = Sound::Error; return true; }
+        auto car = std::find_if(s.car_catalog.begin(), s.car_catalog.end(), [&](const auto& item) {
+            return s.car_pic >= item.vehicle_num && s.car_pic - item.vehicle_num < static_cast<uint32_t>(std::max(1, item.paint_count));
+        });
+        if (car == s.car_catalog.end()) { fx.sound = Sound::Error; return true; }
+        fx.garage_request = {native_garage::Origin::Online, s.car_pic, 0, car->model};
+        fx.open_paint_shop = true;
+        fx.sound = Sound::Select;
+        return true;
+    }
     if (id == "lock_room" || id == "late_join") {
         game_frontend::Command c{};
         c.kind = id == "lock_room" ? CK::LockRoom : CK::LateJoin;

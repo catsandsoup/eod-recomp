@@ -263,7 +263,7 @@ void test_headless_wire_and_relay_smoke() {
 // Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
 void test_wide_grid_wire() {
     using namespace netplay;
-    static_assert(kProtocol == 18 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(kProtocol == 23 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
     static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
     for (int n : {17, 32, 64, kMaxPlayers}) {
         // K_START participant mask: every guest slot survives, nothing else is set.

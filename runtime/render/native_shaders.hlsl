@@ -41,6 +41,7 @@ struct Object {
 
 [[vk::binding(0, 0)]] Texture2D tex;
 [[vk::binding(1, 0)]] SamplerState smp;
+[[vk::binding(2, 0)]] Texture2D<float4> authored_material_map;
 
 struct VIn {
     [[vk::location(0)]] float3 p : POSITION;
@@ -54,6 +55,7 @@ struct VOut {
     [[vk::location(1)]] float4 c : COLOR;     // GS vertex colour 0..128 / alpha
     [[vk::location(2)]] float f : FOG;        // GS fog coefficient F (0..255), Gouraud like RGBA
     [[vk::location(3)]] float w : TEXCOORD1;  // clip w = 1 / GS Q (VU1 div Q, vf0w, w)
+    [[vk::location(4)]] float3 paint_normal : TEXCOORD2;
 };
 
 VOut classic_vertex(VIn i) {
@@ -79,6 +81,7 @@ VOut classic_vertex(VIn i) {
     o.f = (float)((obj.mode.z >> 8) & 0xFF);
     o.uv = i.uv;
     o.w = o.pos.w;
+    o.paint_normal = i.n.w != 0 ? float3(i.n.xyz) / 128.0 : float3(0, 1, 0);
     return o;
 }
 
@@ -258,6 +261,104 @@ POut shadow_ps(VOut i) {
     return o;
 }
 
+// Opt-in authored car paint in the Classic renderer. Albedo is sRGB reflectance;
+// the shader evaluates direct GGX microfacet lighting and a second dielectric
+// clearcoat lobe in linear space. The existing model-space lighting packet
+// supplies incident and half vectors. Ambient lighting approximates indirect
+// illumination; the current Classic pipeline does not supply a reflection map.
+float3 paint_fresnel(float3 f0, float vh) {
+    return f0 + (1.0 - f0) * pow(1.0 - saturate(vh), 5.0);
+}
+
+float ggx_distribution(float nh, float roughness) {
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / max(3.14159265 * d * d, 1e-6);
+}
+
+float smith_mask(float nd, float roughness) {
+    float a = roughness * roughness;
+    return (2.0 * nd) / max(nd + sqrt(a * a + (1.0 - a * a) * nd * nd), 1e-4);
+}
+
+// A bounded mixture of base and flake microfacets. The hash is in authored UV
+// space so flakes stay attached to the sheet metal as the camera moves. Fade
+// toward the averaged lobe when the projected footprint spans multiple flakes.
+float3 flake_normal(float3 n, float2 uv) {
+    float2 coord = uv * 1536.0;
+    float2 cell = floor(coord);
+    float2 random = frac(sin(float2(dot(cell,float2(127.1,311.7)),
+                                     dot(cell,float2(269.5,183.3)))) * 43758.5453);
+    float phi = 6.2831853 * random.x;
+    float radius = 0.33 * sqrt(random.y);
+    float3 tangent = normalize(cross(abs(n.y) < 0.98 ? float3(0,1,0) : float3(1,0,0),n));
+    float3 bitangent = cross(n,tangent);
+    return normalize(n + radius * (cos(phi)*tangent + sin(phi)*bitangent));
+}
+
+// Thin dielectric-film spectral interference, approximated at the RGB
+// wavelengths. The refracted angle changes optical path length, so the hue
+// varies with the incident/view half angle. A bounded contrast term models a
+// partially incoherent distribution of pearl platelet thicknesses.
+float3 pearl_reflectance(float cosine) {
+    const float film_ior = 1.53;
+    const float film_nm = 355.0;
+    const float transmitted_cosine = sqrt(max(0.0,1.0-(1.0-cosine*cosine)/(film_ior*film_ior)));
+    const float optical_path = 2.0*film_ior*film_nm*transmitted_cosine;
+    return 0.055 + 0.035*cos(6.2831853*optical_path/float3(650.0,530.0,450.0));
+}
+
+float3 authored_paint(float3 albedo_srgb, float3 normal, float2 uv) {
+    const bool mapped = (obj.mode.x & (1u<<12)) != 0; // authored hardware filtering only
+    const float4 mapped_material = mapped ? authored_material_map.Sample(smp,uv) : 0.0.xxxx;
+    const float roughness = max(0.05, mapped ? mapped_material.r : float((obj.mode.z >> 16) & 31) / 31.0);
+    const float metallic = mapped ? mapped_material.g : float((obj.mode.z >> 21) & 31) / 31.0;
+    const float coat = mapped ? mapped_material.b : float((obj.mode.z >> 26) & 15) / 15.0;
+    const float3 base = pow(saturate(albedo_srgb), 2.2);
+    const float3 n = normalize(normal);
+    const float3 l = normalize(obj.light.xyz + float3(0, 1e-6, 0));
+    const float3 h = normalize(float3(obj.light.w, obj.diffuse.w, asfloat(obj.mode.w)) + float3(0, 1e-6, 0));
+    const float3 view = normalize(reflect(-l, h));
+    const float nl = saturate(dot(n, l));
+    const float nv = max(1e-3, saturate(dot(n, view)));
+    const float nh = saturate(dot(n, h));
+    const float vh = saturate(dot(view, h));
+    const uint effect = mapped ? (uint)round(mapped_material.a*2.) : (obj.mode.x >> M_WMS_SHIFT) & 3u;
+    const float3 dielectric = effect == 2u ? pearl_reflectance(vh) : float3(0.04,0.04,0.04);
+    const float3 f0 = lerp(dielectric, base, metallic);
+    const float3 f = paint_fresnel(f0, vh);
+    const float ggx = ggx_distribution(nh, roughness) * smith_mask(nv, roughness) *
+                      smith_mask(nl, roughness) / max(4.0 * nv * nl, 1e-4);
+    const float3 diffuse = (1.0 - metallic) * (1.0 - f) * base / 3.14159265;
+    float3 substrate = (diffuse + ggx*f)*nl;
+    if (effect == 1u) {
+        const float3 fn = flake_normal(n,uv);
+        const float fl = saturate(dot(fn,l));
+        const float fv = max(1e-3,saturate(dot(fn,view)));
+        const float fh = saturate(dot(fn,h));
+        const float footprint = max(length(ddx(uv)),length(ddy(uv)))*1536.0;
+        const float resolved = 1.0-smoothstep(0.45,1.5,footprint);
+        const float flake_roughness = max(0.08,roughness*0.52);
+        const float flake = ggx_distribution(fh,flake_roughness)*smith_mask(fv,flake_roughness)*
+                            smith_mask(fl,flake_roughness)/max(4.0*fv*fl,1e-4);
+        const float averaged_roughness = min(1.0,sqrt(roughness*roughness+0.035));
+        const float averaged = ggx_distribution(nh,averaged_roughness)*smith_mask(nv,averaged_roughness)*
+                               smith_mask(nl,averaged_roughness)/max(4.0*nv*nl,1e-4);
+        const float3 metallic_f = paint_fresnel(lerp(base,float3(0.76,0.76,0.76),0.45),vh);
+        const float coverage = metallic*0.32;
+        substrate = lerp(substrate,lerp(averaged*nl,flake*fl,resolved)*metallic_f,coverage);
+    }
+    const float coat_roughness = max(0.08, roughness * 0.4);
+    const float coat_f = paint_fresnel(float3(0.04, 0.04, 0.04), vh).r * coat;
+    const float coat_ggx = ggx_distribution(nh, coat_roughness) * smith_mask(nv, coat_roughness) *
+                           smith_mask(nl, coat_roughness) / max(4.0 * nv * nl, 1e-4);
+    const float3 direct = (substrate * (1.0 - coat_f) + coat_ggx * coat_f * nl) *
+                          (obj.diffuse.rgb / 128.0) * 3.14159265;
+    const float3 ambient = obj.ambient.rgb / 128.0 * (base * (1.0 - metallic) + f0 * (0.25 + 0.75 * roughness));
+    return pow(saturate(direct + ambient), 1.0 / 2.2);
+}
+
 POut ps_main(VOut i) {
     const uint m = obj.mode.x;
     if ((obj.mode.w & S_ON) && !(m & M_SPEC)) return shadow_ps(i);
@@ -279,6 +380,8 @@ POut ps_main(VOut i) {
             rgb = floor(t.rgb * v / 128.0) + va;
             a = tcc ? (tfx == 2 ? t.a + va : t.a) : va;
         }
+        if ((m & M_SPEC) && (obj.mode.z & 0xC0000000u) == 0xC0000000u)
+            rgb = authored_paint(t.rgb / 255.0, i.paint_normal, i.uv) * 255.0;
     } else {
         rgb = v;
         a = va;

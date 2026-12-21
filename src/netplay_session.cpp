@@ -13,6 +13,12 @@
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
 #include "netplay_mod_stream.h"
+#include "netplay_livery.h"
+#include "native_garage.h"
+#include "paint_studio.h"
+#include "paint_library.h"
+#include "../runtime/mods/mod_package.h"
+#include "../runtime/render/native_renderer.h"
 #include "battle_layout.h"
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
@@ -391,6 +397,199 @@ struct Session::Impl {
     mod_stream::HostModStreamer host_mods;
     mod_stream::GuestModStreamer guest_mods;
     uint64_t last_mod_manifest_send = 0;
+    livery::Asset local_appearance;
+    std::map<uint8_t,livery::Download> appearance_downloads;
+    std::map<uint8_t,livery::Asset> pinned_appearances;
+    std::map<uint32_t,uint64_t> appearance_bindings;
+    std::map<std::string,std::string> appearance_layouts;
+    uint32_t appearance_event=0;
+    uint64_t next_appearance_local=0,next_appearance_offer=0,next_appearance_request=0;
+    std::filesystem::file_time_type appearance_binding_stamp{};
+    bool appearance_binding_present=false,appearance_local_checked=false;
+    size_t appearance_local_budget=0;
+    uint64_t appearance_budget_tick=0;
+    unsigned appearance_budget=0, appearance_cursor=0, appearance_offer_cursor=0;
+    std::map<uint8_t,uint64_t> appearance_reply_at;
+    std::vector<uint64_t> appearance_textures;
+    design_offer::Inbox design_inbox;
+    struct DesignPending { design_offer::Offer offer; uint64_t identity=0, next=0; unsigned attempts=0; bool request=false; };
+    std::vector<DesignPending> design_pending;
+    std::deque<std::string> design_recent_requests;
+    std::map<uint8_t,uint64_t> design_next_request;
+    uint32_t design_nonce=0;
+    uint64_t design_next_local=0;
+    struct DesignRoute {design_offer::Offer offer;uint64_t source=0,destination=0,expires=0,next_request=0;unsigned chunk_budget=0;bool done=false;};
+    std::vector<DesignRoute> design_routes;
+    struct LocalDesign {design_offer::Offer offer;std::string bytes;uint64_t expires=0,next_request=0;};
+    std::vector<LocalDesign> design_sources;
+    struct DesignReceipt {design_offer::Route route;uint64_t next=0;unsigned attempts=0;};
+    std::vector<DesignReceipt> design_receipts;
+    design_offer::Download design_download;
+    design_offer::TransferStatus design_transfer;
+    uint64_t design_download_next=0,design_download_expires=0;
+
+    uint64_t design_identity(uint8_t id) const {
+        if(id==0)return 0;
+        auto p=peers.find(id);return p!=peers.end()&&p->second.alive?p->second.identity:UINT64_MAX;
+    }
+    bool design_route_live(const DesignRoute& r,uint64_t now) const {
+        return now<r.expires&&design_identity(r.offer.sender)==r.source&&design_identity(r.offer.recipient)==r.destination&&
+            design_player_name(r.offer.sender)==r.offer.sender_name&&design_player_name(r.offer.recipient)==r.offer.recipient_name;
+    }
+    void design_fail(const std::string& error){design_transfer.active=false;design_transfer.error=error;design_download={};}
+    void clear_design_transfers(){design_routes.clear();design_sources.clear();design_receipts.clear();design_download={};design_transfer={};}
+    void design_send(uint8_t to,uint8_t kind,const Writer& w){
+        if(role==Role::Guest)send_to(host_addr,kind,my_id,w);
+        else {auto p=peers.find(to);if(p!=peers.end()&&p->second.alive)send_to(p->second.addr,kind,0,w);}
+    }
+    void design_receive_chunk(const design_offer::PackageChunk& c){
+        if(!design_transfer.active||!design_download.accept(c))return;
+        design_transfer.received=design_download.received();
+    }
+    void design_serve_request(const design_offer::PackageRequest& q,uint64_t now){
+        for(auto& source:design_sources){
+            if(source.expires<=now||now<source.next_request||!design_offer::valid(q,source.offer)||
+                design_player_name(q.route.recipient)!=source.offer.recipient_name)continue;
+            source.next_request=now+40000;
+            for(uint32_t i=0;i<design_offer::kWindow;++i){
+                if(!(q.missing&(1u<<i)))continue;
+                const auto index=q.first+i;
+                design_offer::PackageChunk c{q.route,index,source.bytes.substr(index*design_offer::kChunkBytes,design_offer::chunk_size(source.offer.package_size,index))};
+                Writer w;design_offer::put(w,c);design_send(q.route.recipient,design_offer::kPackageChunk,w);
+            }
+            return;
+        }
+    }
+    void design_route_request(const design_offer::PackageRequest& q,uint8_t authenticated,uint64_t now){
+        if(q.route.recipient!=authenticated)return;
+        for(auto& r:design_routes){
+            if(r.done||!design_route_live(r,now)||!design_offer::valid(q,r.offer)||now<r.next_request)continue;
+            r.next_request=now+40000;r.chunk_budget=design_offer::kWindow;
+            if(q.route.sender==0)design_serve_request(q,now);
+            else {Writer w;design_offer::put(w,q);design_send(q.route.sender,design_offer::kPackageRequest,w);}
+            return;
+        }
+    }
+    void design_route_chunk(const design_offer::PackageChunk& c,uint8_t authenticated,uint64_t now){
+        if(c.route.sender!=authenticated)return;
+        for(auto& r:design_routes){
+            if(r.done||!design_route_live(r,now)||!design_offer::valid(c,r.offer)||!r.chunk_budget)continue;
+            --r.chunk_budget;
+            if(c.route.recipient==0)design_receive_chunk(c);
+            else {Writer w;design_offer::put(w,c);design_send(c.route.recipient,design_offer::kPackageChunk,w);}
+            return;
+        }
+    }
+    void design_release_source(const design_offer::Route& route){
+        design_sources.erase(std::remove_if(design_sources.begin(),design_sources.end(),[&](const auto& s){return design_offer::route(s.offer)==route;}),design_sources.end());
+    }
+    void design_route_receipt(const design_offer::Route& route,uint8_t authenticated,uint64_t now){
+        if(route.recipient!=authenticated)return;
+        for(auto& r:design_routes){
+            if(!design_route_live(r,now)||design_offer::route(r.offer)!=route)continue;
+            if(r.done&&now<r.next_request)return;
+            if(!r.done)r.expires=std::min(r.expires,now+2000000);
+            r.done=true;r.next_request=now+40000;
+            if(route.sender==0)design_release_source(route);
+            else {Writer w;design_offer::put(w,route);design_send(route.sender,design_offer::kPackageDone,w);}
+            return;
+        }
+    }
+    void design_receipt(const design_offer::Offer& offer){
+        if(!offer.package_size)return;
+        const auto route=design_offer::route(offer);
+        if(std::none_of(design_receipts.begin(),design_receipts.end(),[&](const auto& r){return r.route==route;})){
+            if(design_receipts.size()>=design_offer::kInboxLimit)design_receipts.erase(design_receipts.begin());
+            design_receipts.push_back({route});
+        }
+    }
+    void poll_design_transfer(uint64_t now){
+        for(auto it=design_receipts.begin();it!=design_receipts.end();){
+            if(it->attempts>=4){it=design_receipts.erase(it);continue;}
+            if(now>=it->next){
+                if(role==Role::Host)design_route_receipt(it->route,0,now);
+                else {Writer w;design_offer::put(w,it->route);design_send(0,design_offer::kPackageDone,w);}
+                ++it->attempts;it->next=now+300000;
+            }
+            ++it;
+        }
+        design_routes.erase(std::remove_if(design_routes.begin(),design_routes.end(),[&](const auto& r){return !design_route_live(r,now);}),design_routes.end());
+        design_sources.erase(std::remove_if(design_sources.begin(),design_sources.end(),[&](const auto& s){return now>=s.expires||design_player_name(s.offer.recipient)!=s.offer.recipient_name;}),design_sources.end());
+        if(!design_transfer.active)return;
+        if(design_download.complete()){
+            const auto root=paint_studio::Studio::instance().user_data_root();
+            const auto path=host_path(root)/"livery_share"/"incoming"/(eod::mods::random_hex(16)+".eodlivery");
+            const auto& revision=design_download.offer().revision;
+            std::string error;std::error_code ec;
+            std::filesystem::create_directories(path.parent_path(),ec);
+            paint_library::SharedRevision result;
+            const bool ok=!ec&&eod::mods::sha256_hex(design_download.bytes())==revision&&
+                eod::mods::write_file_atomic(path,design_download.bytes(),error)&&
+                paint_library::cache_revision(root,host_path_utf8(path),revision,result,error);
+            std::filesystem::remove(path,ec);
+            if(!ok){design_fail(error.empty()?"Package failed verification or could not be saved.":error);return;}
+            design_receipt(design_download.offer());design_transfer.active=false;design_transfer.complete=true;design_download={};return;
+        }
+        if(now>=design_download_expires||design_player_name(design_download.offer().sender)!=design_download.offer().sender_name){design_fail("Offer expired or the sender left the room. Ask for a new offer.");return;}
+        if(now<design_download_next)return;
+        design_download_next=now+50000;
+        const auto q=design_download.request();
+        if(role==Role::Host)design_route_request(q,0,now);
+        else {Writer w;design_offer::put(w,q);design_send(0,design_offer::kPackageRequest,w);}
+    }
+
+    uint8_t design_local_id() const { return role==Role::Host?0:my_id; }
+    std::string design_player_name(uint8_t id) const {
+        if(role==Role::Host) {
+            if(id==0)return name.substr(0,16);
+            auto it=peers.find(id);if(it!=peers.end()&&it->second.alive)return it->second.name.substr(0,16);
+        } else if(role==Role::Guest) {
+            for(const auto& p:lobby_players)if(p.id==id)return p.name;
+        }
+        return {};
+    }
+    bool design_room_ready() const {return role==Role::Host||(role==Role::Guest&&welcomed&&lobby_received);}
+    bool enqueue_design_delivery(design_offer::Offer offer,uint64_t sender_identity,uint64_t now) {
+        // The source slot is bound to the socket by poll() before entering here.
+        offer.sender_name=design_player_name(offer.sender);
+        if(!design_offer::valid(offer)||design_player_name(offer.recipient)!=offer.recipient_name)return false;
+        const auto id=std::to_string(sender_identity)+":"+design_offer::key(offer);
+        if(std::find(design_recent_requests.begin(),design_recent_requests.end(),id)!=design_recent_requests.end())return true;
+        if(now<design_next_request[offer.sender]||design_pending.size()>=32)return false;
+        design_next_request[offer.sender]=now+1000000;
+        design_recent_requests.push_back(id);if(design_recent_requests.size()>design_offer::kRecentLimit)design_recent_requests.pop_front();
+        if(offer.package_size){
+            if(design_routes.size()>=32)return false;
+            design_routes.push_back({offer,sender_identity,design_identity(offer.recipient),now+design_offer::kTransferLifetime});
+        }
+        if(offer.recipient==0)return design_inbox.receive(offer,0,design_player_name(0));
+        const auto peer=peers.find(offer.recipient);
+        if(peer==peers.end()||!peer->second.alive)return false;
+        design_pending.push_back({std::move(offer),peer->second.identity,now,0,false});return true;
+    }
+    void poll_design_offers(uint64_t now,bool event_active) {
+        if(event_active||!design_room_ready()){
+            design_pending.clear();design_routes.clear();design_sources.clear();design_receipts.clear();
+            if(design_transfer.active)design_fail("The room entered an event or disconnected. Ask for a new offer.");
+            return;
+        }
+        poll_design_transfer(now);
+        for(auto it=design_pending.begin();it!=design_pending.end();) {
+            if(it->attempts>=4){it=design_pending.erase(it);continue;}
+            if(now<it->next){++it;continue;}
+            if(design_player_name(it->offer.recipient)!=it->offer.recipient_name){it=design_pending.erase(it);continue;}
+            Writer w;design_offer::put(w,it->offer);
+            if(it->request&&role==Role::Guest)send_to(host_addr,design_offer::kRequest,my_id,w);
+            else if(role==Role::Host&&!it->request){
+                auto p=peers.find(it->offer.recipient);
+                if(p==peers.end()||!p->second.alive||p->second.identity!=it->identity){it=design_pending.erase(it);continue;}
+                send_to(p->second.addr,design_offer::kDelivery,0,w);
+            }else{it=design_pending.erase(it);continue;}
+            ++it->attempts;it->next=now+300000;++it;
+        }
+    }
+
+
     std::filesystem::path mods_root() const {
         return host_path(g_config_path).parent_path() / "mods";
     }
@@ -902,7 +1101,19 @@ struct Session::Impl {
         EOD_CLOSESOCK(fd); fd = -1;
         return false;
     }
+    void clear_appearance_bindings() {
+        for (const auto& [owner,id]:appearance_bindings) native_garage::set_remote_appearance(owner,0);
+        appearance_bindings.clear();
+        for(auto id:appearance_textures) native::clear_livery_texture(id);
+        appearance_textures.clear();
+    }
     void close_game() {
+        clear_design_transfers();design_inbox.clear();design_pending.clear();design_recent_requests.clear();design_next_request.clear();design_next_local=0;
+        clear_appearance_bindings();
+        appearance_downloads.clear(); pinned_appearances.clear(); appearance_layouts.clear();
+        local_appearance={}; appearance_local_checked=false; appearance_event=0; next_appearance_local=next_appearance_offer=next_appearance_request=0;
+        appearance_reply_at.clear(); appearance_budget=0; appearance_budget_tick=0; appearance_cursor=appearance_offer_cursor=0;
+
         eod::mods::set_online_session_active(false);  // leaving: the player's own local mods come back
         maps.clear();
         host_mods.clear();
@@ -951,6 +1162,162 @@ struct Session::Impl {
             return;
         }
         sendto(fd, (const char *)w.b.data(), (int)w.b.size(), 0, (const sockaddr *)&to, sizeof to);
+    }
+    std::string appearance_stem(uint32_t vehicle) const {
+        for(const auto& item:session_catalog::vehicles()) if(item.number==vehicle) return item.name;
+        return {};
+    }
+    size_t appearance_transport_limit() const {return relay.active()?paint_network_raster::relay_budget:paint_network_raster::direct_budget;}
+    bool appearance_compatible(const livery::Offer& offer) {
+        if(!offer.valid(appearance_transport_limit()))return false;
+        if(offer.stock()) return true;
+        const auto stem=appearance_stem(offer.vehicle);
+        if(stem.empty()) return false;
+        auto it=appearance_layouts.find(stem);
+        if(it==appearance_layouts.end()) {
+            if(appearance_layouts.size()>=kMaxPlayers) return false;
+            it=appearance_layouts.emplace(stem,paint_studio::Studio::instance().network_layout(stem)).first;
+        }
+        return !it->second.empty() && it->second==offer.layout;
+    }
+    void receive_appearance_offer(const livery::Offer& offer) {
+        if(!offer.stock()) {
+            size_t bytes=0; // local appearance retains its separate per-transport budget
+            size_t decoded=0;
+            for(const auto& [id,download]:appearance_downloads) {
+                if(id==offer.owner)continue;
+                const auto& other=download.asset().offer;
+                if(!download.failed()){bytes+=other.size;decoded+=other.decoded_size()*2;}
+            }
+            if(bytes+offer.size>livery::kRoomEncodedBudget||decoded+offer.decoded_size()*2>livery::kRoomDecodedBudget) {
+                // Never retain a previous car's paint when the replacement exceeds the room budget.
+                appearance_downloads[offer.owner].offer({offer.owner,offer.event,offer.vehicle,{},{}});
+                return;
+            }
+        }
+        appearance_downloads[offer.owner].offer(offer);
+    }
+    void refresh_local_appearance(uint64_t now) {
+        if(now<next_appearance_local || paint_studio::Studio::instance().is_open()) return;
+        next_appearance_local=now+250000;
+        std::error_code ec;
+        const auto binding=host_path(paint_studio::Studio::instance().user_data_root())/"liveries"/"garage_bindings.json";
+        const auto stamp=std::filesystem::last_write_time(binding,ec);
+        const bool present=!ec;
+        const auto budget=appearance_transport_limit();
+        const auto owner=role==Role::Host?uint8_t(0):my_id;
+        if(appearance_local_checked&&local_appearance.offer.vehicle==my_vehicle&&local_appearance.offer.owner==owner&&
+           appearance_binding_present==present&&appearance_local_budget==budget&&(!present||appearance_binding_stamp==stamp))return;
+        appearance_local_checked=true;appearance_binding_present=present;appearance_binding_stamp=stamp;appearance_local_budget=budget;
+        const auto stem=appearance_stem(my_vehicle);
+        std::vector<uint8_t> bytes;std::string layout;
+        livery::Asset next;
+        next.offer={owner,0,my_vehicle,{},{}};
+        uint32_t width=0,height=0,source_width=0,source_height=0;
+        if(!stem.empty()&&paint_studio::Studio::instance().read_network_appearance(my_vehicle,-7,stem,layout,bytes,budget,width,height,source_width,source_height)){
+            next=livery::make_asset(owner,my_vehicle,layout,std::move(bytes),width,height,source_width,source_height);
+            if(!appearance_compatible(next.offer)) next={livery::Offer{owner,0,my_vehicle,{},{}},{}};
+        }
+        local_appearance=std::move(next);
+    }
+    livery::Asset available_appearance(uint8_t owner,bool pinned) const {
+        if(pinned){const auto it=pinned_appearances.find(owner);return it==pinned_appearances.end()?livery::Asset{}:it->second;}
+        if(owner==0&&role==Role::Host)return local_appearance;
+        auto it=appearance_downloads.find(owner);
+        if(it==appearance_downloads.end())return {};
+        auto a=it->second.asset();
+        if(it->second.failed())a={livery::Offer{a.offer.owner,a.offer.event,a.offer.vehicle,{},{}},{}};
+        if(role==Role::Host){auto p=peers.find(owner);if(p==peers.end()||!p->second.alive||p->second.vehicle!=a.offer.vehicle)return {};}
+        return a;
+    }
+    std::string appearance_label(uint8_t owner) const {
+        const auto me=role==Role::Host?uint8_t(0):my_id;
+        const auto a=owner==me?local_appearance:available_appearance(owner,false);
+        return a.offer.stock()?"  / STOCK":a.verified()?(a.offer.reduced()?"  / CUSTOM PREVIEW":"  / CUSTOM"):"  / PAINT SYNC";
+    }
+    void reply_appearance(const sockaddr_in& address,uint8_t sender,const livery::Request& q,const livery::Asset& asset,uint64_t now) {
+        if(!asset.verified()||asset.offer.hash!=q.hash||asset.offer.event!=q.event||asset.offer.owner!=q.owner)return;
+        if(now-appearance_budget_tick>=100000){appearance_budget_tick=now;appearance_budget=48;}
+        if(now<appearance_reply_at[sender])return;
+        appearance_reply_at[sender]=now+12000;
+        for(unsigned i=0;i<livery::kWindow&&q.first+i<asset.offer.chunks()&&appearance_budget;++i){
+            if(!(q.missing&(1u<<i)))continue;
+            Writer packet;livery::put_chunk(packet,asset,q.first+i);--appearance_budget;
+            send_to(address,livery::kChunkMessage,role==Role::Host?0:my_id,packet);
+        }
+    }
+    void poll_appearance(uint64_t now,bool active_event) {
+        if(role==Role::None||(role==Role::Guest&&!welcomed))return;
+        const uint32_t epoch=active_event?event_id:0;
+        if(epoch!=appearance_event){
+            clear_appearance_bindings();pinned_appearances.clear();
+            if(epoch&&role==Role::Host){
+                next_appearance_local=0; refresh_local_appearance(now);
+                for(unsigned i=0;i<kMaxPlayers;++i){auto a=available_appearance(static_cast<uint8_t>(i),false);if(a.verified()){a.offer.event=epoch;pinned_appearances[static_cast<uint8_t>(i)]=std::move(a);}}
+            }
+            appearance_event=epoch;next_appearance_offer=0;next_appearance_request=0;
+        }
+        if(!epoch)refresh_local_appearance(now);
+        if(role==Role::Host&&now>=next_appearance_offer){
+            next_appearance_offer=now+150000;
+            {
+                // Round-robin active occupants, capped per poll instead of sending
+                // a potentially large room's entire manifest in one datagram burst.
+                std::vector<uint8_t> owners{0};for(const auto& [id,p]:peers)if(p.alive)owners.push_back(id);
+                if(owners.size()>1){
+                    const size_t pairs=owners.size()*(owners.size()-1);
+                    // One recipient per entry keeps even 128-player rooms inside
+                    // a fixed announcement budget (no N² send burst per poll).
+                    for(size_t count=0;count<std::min<size_t>(24,pairs);++count){
+                        const size_t pair=appearance_offer_cursor++%pairs;
+                        const auto recipient=owners[1+pair/owners.size()];
+                        const auto id=owners[pair%owners.size()];
+                        if(id==recipient)continue;
+                        auto a=available_appearance(id,epoch!=0);
+                        if((epoch&&!a.verified())||a.offer.owner!=id||(!epoch&&a.offer.vehicle!=(id==0?my_vehicle:peers.at(id).vehicle)))
+                            a.offer={id,epoch,id==0?my_vehicle:peers.at(id).vehicle,{},{}};
+                        Writer w;livery::put_offer(w,a.offer);send_to(peers.at(recipient).addr,livery::kOffer,0,w);
+                    }
+                }
+            }
+        }
+        if(now<next_appearance_request)return;
+        next_appearance_request=now+30000;
+        if(epoch&&role==Role::Host)return;
+        for(unsigned n=0;n<kMaxPlayers;++n){
+            const auto id=static_cast<uint8_t>(appearance_cursor++%kMaxPlayers);
+            auto it=appearance_downloads.find(id);if(it==appearance_downloads.end())continue;
+            livery::Request q;if(!it->second.next(q)||q.event!=epoch)continue;
+            sockaddr_in target=host_addr;
+            if(role==Role::Host){auto p=peers.find(id);if(p==peers.end()||!p->second.alive||p->second.vehicle!=it->second.asset().offer.vehicle)continue;target=p->second.addr;}
+            Writer w;livery::put_request(w,q);send_to(target,livery::kRequest,role==Role::Host?0:my_id,w);break;
+        }
+    }
+    void bind_remote_appearances() {
+        const uint8_t me=role==Role::Host?0:my_id;
+        std::map<uint32_t,uint64_t> desired;
+        for(size_t slot=0;slot<roster.size();++slot){
+            const auto owner=roster[slot].owner;
+            if(owner==me||owner==0xff)continue;
+            auto a=available_appearance(owner,role==Role::Host);
+            if(!a.verified()||a.offer.event!=event_id||a.offer.vehicle!=roster[slot].vehicle)continue;
+            const auto car=netplay_car::car_of_slot(static_cast<uint32_t>(slot));
+            if(!car||ee_r32(car+0x24C)!=a.offer.vehicle)continue;
+            const auto id=livery::gpu_id(a.offer.hash);
+            if(std::find(appearance_textures.begin(),appearance_textures.end(),id)==appearance_textures.end()){
+                const auto& b=*a.bytes;
+                std::vector<uint8_t> rgba,material_map;
+                if(!paint_network_raster::decode(b,a.offer.width,a.offer.height,&rgba,&material_map))continue;
+                native::upload_livery_texture(id,a.offer.width,a.offer.height,rgba.data());
+                native::upload_livery_material_map(id,a.offer.width,a.offer.height,material_map.empty()?nullptr:material_map.data());
+                native::set_livery_material(id,b[0]!=0,b[1]/255.f,b[2]/255.f,b[3]/255.f,b[0] ? b[0]-1 : 0);
+                appearance_textures.push_back(id);
+            }
+            desired[car]=id;
+        }
+        for(const auto& [car,id]:appearance_bindings)if(!desired.count(car))native_garage::set_remote_appearance(car,0);
+        for(const auto& [car,id]:desired)if(!appearance_bindings.count(car)||appearance_bindings[car]!=id)native_garage::set_remote_appearance(car,id);
+        appearance_bindings=std::move(desired);
     }
     bool chickens_enabled() const {
         return bound && go && !abort_requested && !result_until &&
@@ -1632,6 +1999,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 const bool spk = p.id < kMaxPlayers && t_now < d.speaking_until[p.id];
                 const bool mtd = p.id != local_id && (d.muted_all || d.deafened);
                 s.players.push_back({p.id, p.name + (p.id == local_id ? " (YOU)  " : "  ") + (detention && p.id == 0 ? "SCHOOL BUS" : p.vname) + (p.id ? "  " + std::to_string(p.ping) + "ms" : ""), p.ready, mtd, false, spk});
+                s.players.back().name += d.appearance_label(p.id);
                 s.players.back().waiting = p.waiting;
                 if (p.id) {
                     const Peer &peer = d.peers.at(p.id);
@@ -1694,6 +2062,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 const bool spk = p.id < kMaxPlayers && t_now < d.speaking_until[p.id];
                 const bool mtd = p.id != local_id && (d.muted_all || d.deafened);
                 s.players.push_back({p.id, p.name + (p.id == local_id ? " (YOU)  " : "  ") + (detention && p.id == 0 ? "SCHOOL BUS" : p.vname) + "  " + std::to_string(p.ping) + "ms", p.ready, mtd, false, spk});
+                s.players.back().name += d.appearance_label(p.id);
                 s.players.back().waiting = p.waiting;
             }
             s.ready = d.guest_ready;
@@ -1906,6 +2275,8 @@ game_frontend::Snapshot Session::snapshot() const {
             s.scoreboard.push_back(std::move(row));
         }
     }
+    if(s.phase==S::Phase::Lobby&&!d.design_inbox.items().empty())
+        s.status += " · " + std::to_string(d.design_inbox.items().size()) + " design offer(s) in Paint Shop > Design Library";
     return s;
 }
 
@@ -2689,6 +3060,7 @@ void Session::poll() {
                     p.waiting_event = round_active ? d.event_id : 0;
                     p.at_menu = false; // Wait for the guest's first lobby heartbeat.
                     p.secret = !friend_secret.empty() ? friend_secret : Impl::new_secret();
+                    d.appearance_downloads.erase(id);
                     d.peers[id] = p; pp = &d.peers[id];
                     d.remember(nm, p.secret);
                     std::fprintf(stderr, "[netplay] %s joined from %s as player %u\n", nm.c_str(), sockaddr_text(from).c_str(), id);
@@ -2715,7 +3087,26 @@ void Session::poll() {
             auto it = d.peers.find(sender);
             if (it == d.peers.end() || !it->second.alive || !same_addr(it->second.addr, from)) continue;
             Peer &p = it->second;
-            if (kind == K_MAP_REQUEST) {
+            if(kind==design_offer::kRequest){
+                design_offer::Offer offer;
+                if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get(r,offer)&&offer.sender==p.id)
+                    d.enqueue_design_delivery(std::move(offer),p.identity,t);
+            } else if(kind==design_offer::kPackageRequest){
+                design_offer::PackageRequest q;
+                if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get(r,q))d.design_route_request(q,p.id,t);
+            } else if(kind==design_offer::kPackageChunk){
+                design_offer::PackageChunk c;
+                if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get(r,c))d.design_route_chunk(c,p.id,t);
+            } else if(kind==design_offer::kPackageDone){
+                design_offer::Route route;
+                if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get_route(r,route)&&r.p==r.e)d.design_route_receipt(route,p.id,t);
+            } else if(kind==livery::kChunkMessage){
+                livery::Chunk chunk;
+                if(!in_event_&&!d.pending_start&&livery::get_chunk(r,chunk)&&chunk.owner==p.id&&chunk.event==0){auto it=d.appearance_downloads.find(p.id);if(it!=d.appearance_downloads.end())it->second.accept(chunk);}
+            } else if(kind==livery::kRequest){
+                livery::Request q;
+                if(livery::get_request(r,q)&&q.owner!=p.id&&q.event==d.appearance_event)d.reply_appearance(p.addr,p.id,q,d.available_appearance(q.owner,q.event!=0),t);
+            } else if (kind == K_MAP_REQUEST) {
                 const auto hash = r.str();
                 const uint32_t first = r.u32(), missing = r.u32();
                 if (!r.ok || r.p != r.e || !missing || hash != d.maps.offer.hash ||
@@ -2758,6 +3149,8 @@ void Session::poll() {
                 const auto flags = r.u8(), echo = r.u32();
                 const auto serial = r.u32();
                 const auto verified_map = r.p == r.e ? std::string() : r.str();
+                livery::Offer heartbeat_appearance;const bool has_appearance=r.p!=r.e;
+                if(has_appearance&&!livery::get_offer(r,heartbeat_appearance))continue;
                 if (!r.ok || r.p != r.e || phase > P_DONE ||
                     (p.lobby_heartbeat_received && static_cast<int32_t>(serial - p.heartbeat_serial) <= 0)) continue;
                 p.activity.heard();
@@ -2765,6 +3158,11 @@ void Session::poll() {
                 if (requested != p.requested_name) { p.requested_name = requested; p.name = d.available_name(requested, p.id); }
                 p.lobby_heartbeat_received = true;
                 p.verified_map = verified_map;
+                if(p.vehicle!=vehicle&&!in_event_&&!d.pending_start)d.appearance_downloads.erase(p.id);
+                if(!in_event_&&!d.pending_start&&has_appearance&&heartbeat_appearance.owner==p.id&&heartbeat_appearance.event==0&&heartbeat_appearance.vehicle==vehicle){
+                    if(d.appearance_compatible(heartbeat_appearance))d.receive_appearance_offer(heartbeat_appearance);
+                    else d.receive_appearance_offer({p.id,0,vehicle,{},{}});
+                }
                 p.ready = ready && verified_map == d.maps.offer.hash && d.host_mods.peer_ready_for_start(p.id); p.vehicle = vehicle; p.vname = std::move(vehicle_name); p.phase = (uint8_t)phase; p.seen_event = seen_event;
                 p.at_menu = flags & 1; p.got_track = flags & 2; p.got_roster = flags & 4; p.got_go = flags & 8; p.got_start = flags & 16; p.car_done = flags & 32;
                 if ((flags & 64) && seen_event == d.event_id && in_event_ && d.go &&
@@ -2895,6 +3293,33 @@ void Session::poll() {
                     std::fprintf(stderr, "[netplay] Garage Code route: %s\n", d.route_text.c_str());
                 }
                 d.join_secret = netplay_online::hex(raw,16);
+            }
+            else if(kind==design_offer::kDelivery&&d.welcomed&&d.lobby_received&&sender==0){
+                design_offer::Offer offer;
+                if(!in_event_&&!d.pending_start&&design_offer::get(r,offer))d.design_inbox.receive(offer,d.my_id,d.design_player_name(d.my_id));
+            }
+            else if(kind==design_offer::kPackageRequest&&d.welcomed&&sender==0){
+                design_offer::PackageRequest q;
+                if(!in_event_&&!d.pending_start&&design_offer::get(r,q)&&q.route.sender==d.my_id)d.design_serve_request(q,t);
+            }else if(kind==design_offer::kPackageChunk&&d.welcomed&&sender==0){
+                design_offer::PackageChunk c;
+                if(!in_event_&&!d.pending_start&&design_offer::get(r,c)&&c.route.recipient==d.my_id)d.design_receive_chunk(c);
+            }else if(kind==design_offer::kPackageDone&&d.welcomed&&sender==0){
+                design_offer::Route route;
+                if(!in_event_&&!d.pending_start&&design_offer::get_route(r,route)&&r.p==r.e&&route.sender==d.my_id)d.design_release_source(route);
+            }
+            else if (kind==livery::kOffer && d.welcomed && sender==0){
+                livery::Offer o;
+                const uint32_t expected=(in_event_||d.pending_start)?d.event_id:0;
+                if(livery::get_offer(r,o)&&o.owner!=d.my_id&&o.event==expected&&d.appearance_compatible(o)){
+                    auto& download=d.appearance_downloads[o.owner];
+                    // Once an event revision is announced it cannot be swapped mid-race.
+                    if(!expected||download.asset().offer.event!=expected)d.receive_appearance_offer(o);
+                }
+            } else if(kind==livery::kChunkMessage&&d.welcomed&&sender==0){
+                livery::Chunk c;if(livery::get_chunk(r,c)&&c.owner!=d.my_id){auto it=d.appearance_downloads.find(c.owner);if(it!=d.appearance_downloads.end())it->second.accept(c);}
+            } else if(kind==livery::kRequest&&d.welcomed&&sender==0){
+                livery::Request q;if(!in_event_&&!d.pending_start&&livery::get_request(r,q)&&q.owner==d.my_id&&q.event==0)d.reply_appearance(d.host_addr,0,q,d.local_appearance,t);
             }
             else if (kind == K_REFUSE) {
                 if (d.welcomed || sender != 0) continue;
@@ -3387,6 +3812,8 @@ void Session::poll() {
 
     // Run voice capture and playout AFTER draining incoming UDP packets so
     // newly arrived K_VOICE frames are queued before playout advances p.next.
+    d.poll_design_offers(t,in_event_||d.pending_start);
+    d.poll_appearance(t,in_event_||d.pending_start);
     d.poll_voice(t);
     if (std::getenv("EOD_NETPLAY_TEST_VOICE_PCM") && (std::getenv("EOD_HEADLESS") || std::getenv("EOD_MUTE"))) {
         int16_t stereo[1920]{};
@@ -3704,6 +4131,11 @@ void Session::poll() {
             w.u32(d.last_host_ts);
             w.u32(++d.heartbeat_serial);
             w.str(d.maps.verified, 64);
+            if(!in_event_&&!d.pending_start){
+                auto offer=d.local_appearance.offer;
+                if(offer.owner!=d.my_id||offer.vehicle!=d.my_vehicle)offer={d.my_id,0,d.my_vehicle,{},{}};
+                livery::put_offer(w,offer);
+            }
             d.send_to(d.host_addr, K_HEARTBEAT, d.my_id, w);
         }
         if (d.host_activity.expired()) {
@@ -3920,6 +4352,66 @@ int Session::online_rules() const { return in_event_ ? d_->rules : -1; }
 const uint8_t *Session::online_tuning() const { return in_event_ ? d_->tuning : nullptr; }
 bool Session::active() const { return in_event_ || d_->role != Impl::Role::None; }
 bool Session::is_host() const { return d_->role == Impl::Role::Host; }
+std::vector<design_offer::Target> Session::design_share_targets() const {
+    std::vector<design_offer::Target> out;
+    const Impl& d=*d_;if(in_event_||d.pending_start||!d.design_room_ready())return out;
+    for(unsigned slot=0;slot<kMaxPlayers;++slot){
+        const auto id=static_cast<uint8_t>(slot);if(id==d.design_local_id())continue;
+        auto name=d.design_player_name(id);if(!name.empty())out.push_back({id,std::move(name)});
+    }return out;
+}
+std::vector<DesignFriend> Session::design_friends() {
+    auto& d=*d_;
+    d.load_friends();
+    std::vector<DesignFriend> result;
+    for(const auto& f:d.friends) {
+        if(f.secret.size()!=32||f.name.empty())continue;
+        // Domain separation: the gallery never receives the rendezvous secret.
+        result.push_back({f.name,eod::mods::sha256_hex("eod-livery-friend-v1:"+f.secret)});
+    }
+    return result;
+}
+bool Session::offer_design(const design_offer::Target& target,const std::string& revision,const std::string& title){
+    Impl& d=*d_;const auto now=now_us();
+    if(in_event_||d.pending_start||!d.design_room_ready()||d.design_player_name(target.id)!=target.name||now<d.design_next_local||d.design_pending.size()>=32)return false;
+    if(++d.design_nonce==0)++d.design_nonce;
+    design_offer::Offer offer{d.design_nonce,d.design_local_id(),target.id,d.design_player_name(d.design_local_id()),target.name,revision,title.substr(0,100)};
+    if(!design_offer::valid(offer))return false;
+    d.design_next_local=now+1000000;
+    if(d.role==Impl::Role::Host)return d.enqueue_design_delivery(std::move(offer),0,now);
+    d.design_pending.push_back({std::move(offer),0,now,0,true});return true;
+}
+bool Session::offer_local_design(const design_offer::Target& target,const std::string& revision,const std::string& package,std::string& error){
+    Impl& d=*d_;const auto now=now_us();
+    if(in_event_||d.pending_start||!d.design_room_ready()||d.design_player_name(target.id)!=target.name||now<d.design_next_local||d.design_pending.size()>=32||d.design_sources.size()>=2){error="The room or recipient is unavailable, or two gifts are already outstanding.";return false;}
+    std::string bytes;
+    if(!eod::mods::read_small_file(host_path(package),bytes,design_offer::kPackageLimit,error))return false;
+    if(bytes.empty()){error="Package is empty. Export it again.";return false;}
+    if(eod::mods::sha256_hex(bytes)!=revision){error="The exported package has changed. Export it again.";return false;}
+    paint_library::SharedRevision verified;
+    if(!paint_library::inspect_revision(package,revision,verified,error))return false;
+    if(++d.design_nonce==0)++d.design_nonce;
+    design_offer::Offer offer{d.design_nonce,d.design_local_id(),target.id,d.design_player_name(d.design_local_id()),target.name,revision,verified.metadata.title.substr(0,100),static_cast<uint32_t>(bytes.size())};
+    if(!design_offer::valid(offer)){error="Invalid recipient or package metadata.";return false;}
+    d.design_next_local=now+1000000;
+    if(d.role==Impl::Role::Host){if(!d.enqueue_design_delivery(offer,0,now)){error="Room offer could not be queued.";return false;}}
+    else d.design_pending.push_back({offer,0,now,0,true});
+    d.design_sources.push_back({std::move(offer),std::move(bytes),now+design_offer::kTransferLifetime});return true;
+}
+bool Session::begin_design_download(const std::string& key){
+    auto& d=*d_;if(in_event_||d.pending_start||!d.design_room_ready()||d.design_transfer.active)return false;
+    for(const auto& offer:d.design_inbox.items())if(design_offer::key(offer)==key&&d.design_download.begin(offer)){
+        d.design_transfer={key,{},0,offer.package_size,true,false};d.design_download_next=0;d.design_download_expires=now_us()+design_offer::kTransferLifetime;return true;
+    }
+    return false;
+}
+design_offer::TransferStatus Session::design_transfer_status() const{return d_->design_transfer;}
+std::vector<design_offer::Offer> Session::design_offers() const{return d_->design_inbox.items();}
+void Session::ignore_design_offer(const std::string& key){
+    for(const auto& offer:d_->design_inbox.items())if(design_offer::key(offer)==key)d_->design_receipt(offer);
+    d_->design_inbox.ignore(key);if(d_->design_transfer.key==key){d_->design_download={};d_->design_transfer={};}
+}
+
 uint32_t Session::remote_humans() const { return in_event_ ? static_cast<uint32_t>(d_->event_guest_mask.count()) : 0; }
 
 void Session::mix_voice(int16_t *stereo, int frames) {
@@ -4124,6 +4616,7 @@ void Session::event_ended() {
     mutator::engine().reset_match();
     if (!in_event_) return;
     in_event_ = false;
+    d.clear_appearance_bindings();
     d.abort_requested = false;
     d.finish_countdown = d.result_until = 0;
     if (d.native_lap_driver) {
@@ -4153,6 +4646,7 @@ void Session::race_frame() {
                      ee_r32(kNativeEventType), static_cast<unsigned>(d.completion_mode), ee_r32(kNativeRaceQuit));
     if (!in_event_ || !d.bound || !d.go || d.abort_requested || d.role == Impl::Role::None ||
         ee_r32(kNativeRaceQuit)) return;
+    d.bind_remote_appearances();
     const uint64_t now = now_us();
     if (d.result_until && now >= d.result_until) {
         d.abort_requested = true;

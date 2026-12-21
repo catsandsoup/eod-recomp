@@ -1456,6 +1456,9 @@ void Menu::rows_play(std::vector<Row> &r) {
                            "Browse all vanilla and modded cars sorted by class."));
         r.push_back(choice("seat0_paint", "PAINT", "PAINT " + std::to_string(split_seats_[0].paint + 1), "NEXT MATCH",
                            "Cycle paint schemes for your selected car."));
+        Row garage = action("seat0_garage", "GARAGE", "[ OPEN ]", "Customize your selected car before the match.");
+        garage.enabled = split_seats_[0].vehicle_num != 0;
+        r.push_back(garage);
     } else {
         for (int i = 0; i < split_players_ && i < 4; ++i) {
             const std::string id = "seat" + std::to_string(i) + "_car";
@@ -1465,6 +1468,11 @@ void Menu::rows_play(std::vector<Row> &r) {
             r.push_back(choice(id.c_str(), lbl.c_str(),
                                upper(split_seats_[i].car_model) + " (#" + std::to_string(split_seats_[i].paint + 1) + ")",
                                "NEXT MATCH", help.c_str()));
+            Row garage = action(("seat" + std::to_string(i) + "_garage").c_str(),
+                                ("PLAYER " + std::to_string(i + 1) + " GARAGE").c_str(),
+                                "[ OPEN ]", "Customize this seat’s selected car.");
+            garage.enabled = split_seats_[i].active && split_seats_[i].vehicle_num != 0;
+            r.push_back(garage);
         }
         r.push_back(action("open_car_browser", "BROWSE CARS", upper(split_seats_[0].car_model),
                            "Browse all vanilla and modded cars sorted by class."));
@@ -1634,8 +1642,8 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     if (in_career && !in_career_eve) {
         r.push_back(header("CAREER QUICK ACTIONS"));
         if (in_career_roam) {
-            r.push_back(action("qr_paint_shop", "PAINT SHOP", "[ OPEN ]",
-                               "Open the 3D Paint Studio for your active Career vehicle."));
+            r.push_back(action("qr_paint_shop", "GARAGE", "[ OPEN ]",
+                               "Choose an owned vehicle, edit paint or inspect compatible parts."));
         }
         r.push_back(action("qr_career_save", "SAVE CAREER NOW", "[ SAVE ]",
                            "Save your Career progress and extended garage immediately."));
@@ -2078,6 +2086,20 @@ void Menu::activate(const Row &row, Effects &fx) {
         }
         return;
     }
+    if (id.size() == 12 && id.compare(0, 4, "seat") == 0 && id.compare(5, 7, "_garage") == 0 && id[4] >= '0' && id[4] <= '3') {
+        const int seat = id[4] - '0';
+        const auto &car = split_seats_[seat];
+        if (!car.vehicle_num || car.car_model.empty() || (session_kind_ == game_frontend::SessionKind::SplitScreen && !car.active)) {
+            fx.sound = Sound::Error;
+            return;
+        }
+        fx.garage_request = {session_kind_ == game_frontend::SessionKind::SplitScreen ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo,
+                             car.vehicle_num, seat, car.car_model,
+                             session_kind_ == game_frontend::SessionKind::SplitScreen ? car.pad_port : 0};
+        fx.open_paint_shop = true;
+        fx.sound = Sound::Select;
+        return;
+    }
     if (id.compare(0, 4, "seat") == 0 && id.size() >= 9 && id.compare(5, 4, "_car") == 0) {
         car_browser_seat_ = std::clamp(id[4] - '0', 0, 3);
         set_sub_screen(SubScreen::CarBrowser);
@@ -2166,10 +2188,9 @@ void Menu::activate(const Row &row, Effects &fx) {
     // Screen D Quick Rail actions
     if (id == "qr_resume") { quick_rail_ = false; save_prompt_ = false; fx.close = true; return; }
     if (id == "qr_paint_shop") {
-        quick_rail_ = false;
         save_prompt_ = false;
+        fx.garage_request = {native_garage::Origin::Career};
         fx.open_paint_shop = true;
-        fx.close = true;
         fx.sound = Sound::Select;
         return;
     }

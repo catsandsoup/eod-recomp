@@ -34,6 +34,7 @@ struct Object {
 #define M_STORE_ZERO_A 0x4000u
 #define M_DISCARD_ZERO_A 0x8000u
 #define M_SKY_FAR 0x10000u
+#define M_AUTHORED_PAINT 0x20000u // coat in bits 18..21, effect in 22..23
 #define M_FAILED 0x80000000u
 
 #define C_GENERIC    0
@@ -514,6 +515,7 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
     const bool is_vfx = allow_vfx && (cls >= C_VFX_FIRE && cls <= C_VFX_SPARK);
     const uint profile = is_vfx && (obj.mode.w & VFX_VOLUME_ACTIVE) ? (mz >> 22) & 7 : 0;
     const bool unlit = !allow_pbr || is_hud || (!known_lit && (cls == C_UNLIT || is_vfx || (mz & (1u << 24)) != 0));
+    const bool custom_paint = (m & M_AUTHORED_PAINT) != 0;
     const bool textured = known_lit || ((m & M_TME) != 0);
     const bool lit_textured = allow_pbr && !unlit && textured;
     const bool need_water = allow_water && has_scene_inputs && lit_textured && cls == C_WATER;
@@ -532,7 +534,8 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
     const float4 ts = round(sampled * 255.0);
     const float tex_lum = dot(sampled.rgb, luma_w);
     const bool mapped = stock != 0 && (obj.mode.w & (1u << 26)) != 0;
-    const float4 surface_map = mapped ? stock_mask.Sample(smp, sample_uv) : 0.0.xxxx;
+    const bool paint_map = custom_paint && (m & (1u<<24)) != 0;
+    const float4 surface_map = (mapped || paint_map) ? stock_mask.Sample(smp, sample_uv) : 0.0.xxxx;
 
     // Always compute luminance surface gradient on lit surfaces so ALL materials get crisp micro-relief!
     float dhx = 0.0, dhy = 0.0;
@@ -715,10 +718,10 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
             (1.0 - smoothstep(0.08, 0.26, albedo_srgb.r - albedo_srgb.g)) *
             (1.0 - smoothstep(0.32, 0.56, tex_lum));
         const float grime = (1.0 - smoothstep(0.05, 0.22, tex_lum)) * 0.45;
-        const float wear = is_auto_body
+        const float wear = is_auto_body && !custom_paint
             ? (mapped ? surface_map.a : saturate(oxidation + grime * 0.5))
             : 0.0;
-        const float low_dust = is_auto_body ? saturate((0.32 - dot(i.mp, up)) * 1.45) * (0.40 + 0.60 * med_noise) : 0.0;
+        const float low_dust = is_auto_body && !custom_paint ? saturate((0.32 - dot(i.mp, up)) * 1.45) * (0.40 + 0.60 * med_noise) : 0.0;
 
         if (stock == 2) {
             const float al = dot(albedo, luma_w);
@@ -729,7 +732,7 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
         } else if (is_rubber) {
             const float al = dot(albedo, luma_w);
             albedo = max((al + (albedo - al) * 0.90) * 0.68, float3(0.035, 0.035, 0.035));
-        } else if (is_auto_body) {
+        } else if (is_auto_body && !custom_paint) {
             // Balanced automotive enamel saturation (0.88x clean, 0.80x rust/primer) + subtle lower-rocker dust
             const float al = dot(albedo, luma_w);
             const float sat_scale = lerp(0.88, 0.80, wear);
@@ -747,7 +750,9 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
         float metal = known_lit && !(lit_material & 32u) ? 0.0 : (float)((mz >> 16) & 15) * (1.0 / 15.0);
         float rough = max((float)((mz >> 20) & 15) * (1.0 / 15.0), 0.045);
 
-        if (cls == C_PAINT || stock == 1) {
+        if (custom_paint) {
+            // The authored roughness and metalness are already encoded above.
+        } else if (cls == C_PAINT || stock == 1) {
             // Pigmented derby sheet-metal base coat (rough 0.36-0.48 clean -> 0.88 over rust/mud)
             rough = lerp(lerp(0.38, 0.88, wear), 0.92, low_dust * 0.65);
             metal = lerp(0.20, 0.0, saturate(wear + low_dust));
@@ -799,6 +804,7 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
             rough = max(surface_map.g, 0.045);
             metal = surface_map.b;
         }
+        if(paint_map){rough=max(.045,surface_map.r);metal=surface_map.g;}
         const float r = rough * rough;
 
         // Game's vertex irradiance E (lifted in daylight so PS2 baked shadows never double-crush dynamic CSM!)
@@ -860,7 +866,14 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
             diffuse_irr = lerp(flood_pools, day_irr, daylight);
         }
 
-        float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metal);
+        const uint paint_effect = paint_map ? (uint)round(surface_map.a*2.) : custom_paint ? (m >> 22) & 3u : 0u;
+        // Same bounded RGB thin-film model as Classic: view-dependent interference
+        // is optical, rather than painted into the livery's albedo.
+        const float optical_path = 2.0 * 1.53 * 355.0 * sqrt(max(0.0,1.0-(1.0-LoH*LoH)/(1.53*1.53)));
+        const float3 dielectric = paint_effect == 2u
+            ? 0.055 + 0.035*cos(6.2831853*optical_path/float3(650.0,530.0,450.0))
+            : float3(0.04,0.04,0.04);
+        float3 f0 = lerp(dielectric, albedo, metal);
         if (cls == C_WATER) f0 = float3(0.02, 0.02, 0.02);
         else if (stock == 2) f0 = lerp(float3(0.026, 0.026, 0.026), float3(0.042, 0.042, 0.042), rut_compaction);
         else if (is_rubber) f0 = float3(0.028, 0.028, 0.028);
@@ -872,6 +885,27 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
         const float3 Fr = D_GGX(NoH, r) * V_SmithGGXCorrelated(NoV, NoL, r) * F_Schlick(f0, LoH);
         const float spec_occ = saturate(cavity * micro_ao * 1.12);
         float3 spec_col = Fr * NoL * key_radiance * spec_occ;
+        if (paint_effect == 1u) {
+            float2 flake_uv = i.uv * 1536.0;
+            float2 cell = floor(flake_uv);
+            float2 random = frac(sin(float2(dot(cell,float2(127.1,311.7)),
+                                            dot(cell,float2(269.5,183.3)))) * 43758.5453);
+            const float phi = 6.2831853 * random.x;
+            const float radius = .33 * sqrt(random.y);
+            const float3 tangent = normalize(cross(abs(N.y) < .98 ? float3(0,1,0) : float3(1,0,0),N));
+            const float3 flake_n = normalize(N + radius * (cos(phi)*tangent + sin(phi)*cross(N,tangent)));
+            const float fnl = saturate(dot(flake_n,L));
+            const float fnv = max(.001,saturate(dot(flake_n,V)));
+            const float fnh = saturate(dot(flake_n,H));
+            const float fr = max(.08,rough*.52);
+            const float far_r = sqrt(min(1.,rough*rough+.035));
+            const float3 flake_f = F_Schlick(lerp(albedo,float3(.76,.76,.76),.45),LoH);
+            const float flake_lobe = D_GGX(fnh,fr*fr)*V_SmithGGXCorrelated(fnv,fnl,fr*fr)*fnl;
+            const float mean_lobe = D_GGX(NoH,far_r*far_r)*V_SmithGGXCorrelated(NoV,NoL,far_r*far_r)*NoL;
+            const float footprint = max(length(ddx(flake_uv)),length(ddy(flake_uv)));
+            spec_col = lerp(spec_col,lerp(mean_lobe,flake_lobe,1.-smoothstep(.45,1.5,footprint))
+                         *flake_f*key_radiance*spec_occ,metal*.32);
+        }
 
         // Indirect IBL Reflection (Sky + Cumulus Clouds + Stadium Banks + Warm Dirt Bounce + Grazing Fresnel!)
         const float3 R = reflect(-V, N);
@@ -883,9 +917,9 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
 
         float4 reflected = 0.0;
         float visibility = (m & M_FGE) ? saturate(i.f * (1.0 / 255.0)) : 1.0;
-        if (has_scene_inputs && (cls == C_CHROME || cls == C_GLASS || cls == C_WATER)) {
+        if (has_scene_inputs && (custom_paint || cls == C_CHROME || cls == C_GLASS || cls == C_WATER)) {
             reflected = scene_reflection(i, R, rough, visibility);
-            const float ssr_w = cls == C_CHROME ? 0.80 : cls == C_GLASS ? 0.88 : 0.84;
+            const float ssr_w = custom_paint ? (1.0-rough)*0.90 : cls == C_CHROME ? 0.80 : cls == C_GLASS ? 0.88 : 0.84;
             indirect_spec = lerp(indirect_spec, reflected.rgb * spec_occ, ssr_w * reflected.a);
         }
 
@@ -896,16 +930,20 @@ POut shade_modern_impl(VOut i, bool has_scene_inputs, bool allow_discard, bool a
         // Roofs, hoods, C-pillars & curved fenders reflect sky, clouds & stadium lights at grazing angles,
         // while rust/mud patches & vertical rear trunks (R.y <= 0.05) stay free of plastic whitewash glare!
         if (is_auto_body) {
-            const float base_coat = (cls == C_PAINT || stock == 1) ? 0.72 : 0.45;
+            const float base_coat = paint_map ? surface_map.b : custom_paint ? (float)((m >> 18) & 15u)/15.0 : (cls == C_PAINT || stock == 1) ? 0.72 : 0.45;
             // Suppress mirror clearcoat on vertical downward/backward-reflecting tail panels (Bacon's fix!)
             const float rear_guard = smoothstep(-0.05, 0.25, dot(R, up)) * 0.78 + 0.22 * saturate(N_up);
-            const float coat_mask = saturate(1.0 - wear * 1.15) * (1.0 - low_dust * 0.85) * base_coat * rear_guard;
+            const float coat_mask = saturate(1.0 - wear * 1.15) * (1.0 - low_dust * 0.85) * base_coat * (custom_paint ? 1.0 : rear_guard);
             if (coat_mask > 0.01) {
                 const float Fc = F_Schlick1(0.04, LoH);
                 const float D_coat = D_GGX(NoH, 0.025) * 0.75 + D_GGX(NoH, 0.09) * 0.30;
                 const float Frc = D_coat * V_Kelemen(LoH) * Fc;
                 const float Fcv = F_Schlick1(0.04, NoV);
-                const float3 coat_env = env_radiance(R, up, L, 0.08, zen_lin, hor_lin, daylight) * env_scale;
+                float3 coat_env = env_radiance(R, up, L, 0.08, zen_lin, hor_lin, daylight) * env_scale;
+                if (custom_paint && has_scene_inputs) {
+                    const float4 coat_reflected = scene_reflection(i,R,.08,visibility);
+                    coat_env = lerp(coat_env,coat_reflected.rgb,coat_reflected.a*.9);
+                }
                 const float3 coat_direct = Frc * NoL * key_radiance;
                 col = col * (1.0 - Fcv * coat_mask * 0.50) + (coat_direct + coat_env * Fcv) * spec_occ * coat_mask;
             }

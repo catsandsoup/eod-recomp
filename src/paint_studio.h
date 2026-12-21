@@ -4,6 +4,8 @@
 #pragma once
 
 #include <array>
+#include <atomic>
+#include <future>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -34,6 +36,8 @@ enum class FinishKind : uint32_t {
     Rust,
     Count
 };
+
+enum class PreviewLighting { Garage, Daylight, Night, Neutral };
 
 enum class ToolKind : uint32_t {
     Brush = 0,
@@ -75,6 +79,13 @@ struct MeshTriangle {
     float n[3][3] = {};
     float uv[3][2] = {};
     std::string part_name;
+    // Non-livery materials participate in occlusion but never share the paint UV canvas.
+    bool paintable = true;
+    // Original 4SPS damage group and VU bone offsets (one-based, per zone).
+    uint32_t damage_group = 0;
+    uint16_t dent_bones[3][2] = {};
+    float dent_weights[3][2] = {};
+    bool dent_bound[3] = {};
 };
 
 struct CameraBasis {
@@ -85,6 +96,43 @@ struct CameraBasis {
     float forward[3] = {};
     float fov_deg = 48.0f;
 };
+struct CameraState {
+    CameraPreset preset=CameraPreset::Hero34;
+    std::array<float,5> current{},target{};
+};
+
+struct PaintMaterial {
+    float roughness = 0.28f;
+    float metallic = 0.0f;
+    float clearcoat = 0.65f;
+    uint8_t effect = 0; // 0 standard, 1 metallic flakes, 2 pearlescent interference
+};
+
+PaintMaterial material_properties(FinishKind finish);
+
+enum class WearKind : uint32_t { Rust, PrimerChips, Scuffs };
+struct WearSettings {
+    WearKind kind = WearKind::Rust;
+    float amount = 0.40f;
+    float scale = 2.0f;
+    uint32_t seed = 65;
+    std::string part; // empty targets all paintable body UVs
+};
+const char *wear_kind_name(WearKind kind);
+
+enum class TextFace : uint32_t { Block, Condensed, Stencil };
+enum class TextAlign : uint32_t { Left, Center, Right };
+struct TextStyle {
+    TextFace face = TextFace::Block;
+    TextAlign align = TextAlign::Center;
+    float tracking = 1.0f; // spacing measured in glyph cells
+    float width = 1.0f; // proportion of the artwork box used by lettering
+    float outline = 0.0f; // proportion of glyph height
+    uint32_t outline_rgba = 0x000000FFu;
+    uint32_t background_rgba = 0x00000000u;
+    bool operator==(const TextStyle &) const = default;
+};
+bool valid_text_style(const TextStyle &style);
 
 struct Layer {
     uint32_t id = 0;
@@ -101,12 +149,30 @@ struct Layer {
     float rot_deg = 0.0f;
     bool flip_x = false;
     std::string asset_key;
+    bool locked = false;
+    uint32_t group_id = 0;
+    std::string group_name;
+    std::string text;
+    TextStyle text_style{};
+    uint32_t mirror_id = 0;
+    bool mirror_readable = false;
+    PaintMaterial material{};
+    bool pbr = false;
+    float skew = 0.f;
+    uint32_t projector_triangle = UINT32_MAX;
+    float projector_depth = .25f;
+    float projector_angle = 60.f;
 };
 
 struct StockPaintInfo {
     uint32_t vehicle_id = 0;
     std::string label;
     std::string tex_name;
+};
+
+struct ReusableGroup {
+    std::string id, name;
+    size_t layer_count = 0;
 };
 
 class Studio {
@@ -118,8 +184,11 @@ public:
     static Studio &instance();
 
     // Lifecycle
-    bool open(uint32_t vehicle_id, int garage_slot, const std::string &car_stem, uint32_t model_handle = 0);
+    bool open(uint32_t vehicle_id, int garage_slot, const std::string &car_stem, uint32_t model_handle = 0,
+              const std::vector<uint32_t> &compatible_stock_ids = {});
     void close(bool save_changes);
+    // Restore the current vehicle binding without dismissing the Garage.
+    bool reload_applied_design();
     bool is_open() const { return open_; }
 
     // Path configuration (UTF-8; uses host_path() internally for Windows/macOS safety).
@@ -132,6 +201,7 @@ public:
     bool load_car_mesh_from_archive(const std::string &car_stem);
     void load_mesh_triangles(const std::vector<MeshTriangle> &tris);
     size_t mesh_triangle_count() const { return triangles_.size(); }
+    const std::vector<MeshTriangle> &mesh_triangles() const { return triangles_; }
 
     // Spherical Orbit Camera + 7 Preset Pivots
     void set_camera_preset(CameraPreset preset, bool snap = false);
@@ -139,7 +209,12 @@ public:
     void pan_camera(float delta_right, float delta_up);
     void zoom_camera(float delta_dist);
     void tick_camera(float dt_sec);
+    // Screen-space usable stage. Shared by the preview and pointer raycast.
+    void set_stage_viewport(float top, float bottom);
     CameraBasis get_camera_basis() const;
+    CameraState capture_camera() const;
+    void restore_camera(const CameraState& state);
+    float projector_model_scale() const { return model_radius_*2.f; }
     RayHit raycast_screen(float norm_x, float norm_y, float aspect) const;
     RayHit update_pointer(float norm_x, float norm_y, float aspect);
 
@@ -152,10 +227,17 @@ public:
 
     // Painting & Livery Tools
     void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid);
+    std::vector<std::string> paintable_parts() const;
+    bool fill_part(const std::string &part_name, uint32_t rgba);
+    bool fill_raster_layer(uint32_t layer_id,uint32_t rgba,const std::string& part_name = {});
+    uint32_t add_wear_layer(const WearSettings &settings);
+    bool wear_settings(uint32_t layer_id, WearSettings &out) const;
+    bool update_wear_layer(uint32_t layer_id, const WearSettings &settings);
     void set_preview_override(bool active, uint32_t rgba, FinishKind finish);
     bool preview_override_active() const { return preview_override_active_; }
     bool is_dirty() const { return dirty_; }
-    bool apply_racing_preset(const std::string &preset_id);
+    bool apply_racing_preset(const std::string &preset_id, bool additive = false);
+    bool save_preset_variant(const std::string &preset_id, const std::string &name);
     std::vector<std::string> stock_liveries() const;
     bool apply_stock_livery(uint32_t paint_vehicle_id);
     bool apply_stock_livery(const std::string &paint_name);
@@ -177,18 +259,75 @@ public:
     bool move_layer(uint32_t layer_id, int delta);
     uint32_t duplicate_layer(uint32_t layer_id);
     bool set_layer_opacity(uint32_t layer_id, float opacity);
+    bool rename_layer(uint32_t layer_id, const std::string &name);
+    bool set_layer_locked(uint32_t layer_id, bool locked);
+    bool set_layer_color(uint32_t layer_id, uint32_t rgba);
+    bool set_layer_transform(uint32_t layer_id, float u, float v, float w, float h, float rotation, bool flip_x);
+    bool set_projector_transform(uint32_t layer_id, uint32_t triangle, float u, float v,
+                                 float w, float h, float rotation, bool flip_x, float skew,
+                                 float depth, float angle);
+    bool set_mirror_readable(uint32_t layer_id, bool readable);
+    bool unlink_mirror(uint32_t layer_id);
+    bool move_group(uint32_t layer_id,int direction);
+    bool set_layer_material(uint32_t layer_id, FinishKind finish);
+    PaintMaterial base_material() const;
+    bool set_base_material(PaintMaterial material);
+    bool group_layers(const std::vector<uint32_t> &ids, const std::string &name);
+    bool ungroup_layer(uint32_t layer_id);
+    bool save_reusable_group(const std::vector<uint32_t> &ids, const std::string &name) const;
+    std::vector<ReusableGroup> reusable_groups() const;
+    bool insert_reusable_group(const std::string &id);
+    uint32_t add_text_layer(const std::string &text, float u, float v, float w, float h,
+                            float rotation, uint32_t rgba, bool symmetry = false, const TextStyle &style = {});
+    bool set_layer_text(uint32_t layer_id, const std::string &text);
+    bool set_layer_text_style(uint32_t layer_id, const TextStyle &style, uint32_t fill_rgba);
+    bool erase_layer_uv_stroke(uint32_t layer_id, float u0, float v0, float u1, float v1, float radius_px,
+                               float hardness, float opacity, bool symmetry);
+    bool erase_uv_stroke(float u0, float v0, float u1, float v1, float radius_px,
+                         float hardness, float opacity, bool symmetry);
+    bool begin_edit();
+    bool commit_edit();
+    bool cancel_edit();
+    bool edit_active() const { return edit_active_; }
 
     // Cross-platform 2026 Livery Store (<user_data_root>/liveries/)
     bool save_current(std::string *out_design_id = nullptr);
+    enum class SaveState { Idle, Writing, Saved, Cancelled, Failed };
+    bool begin_save_apply(const std::string &title = {});
+    bool cancel_save_apply();
+    SaveState poll_save_apply();
+    float save_progress() const;
+    bool save_cancelling() const { return save_job_ && save_job_->cancel.load(); }
+    bool saving_apply() const { return save_job_ != nullptr; }
+    bool save_draft();
+    bool has_draft() const;
+    bool source_read_only() const { return source_read_only_; }
+    bool recover_draft();
+    bool save_as(const std::string &name, bool apply = true);
+    bool export_uv_template(const std::string &directory_utf8) const;
+    bool import_baked_png(const std::string &path_utf8);
+    bool start_external_edit(uint32_t layer_id, const std::string &path_utf8);
+    bool accept_external_edit(bool overwrite_conflict = false);
+    bool external_edit_conflicts() const;
+    bool external_current_preview(uint32_t &width, uint32_t &height, std::vector<uint8_t> &rgba) const;
+    bool external_edit_changed() const;
+    void stop_external_edit();
     bool load_design(const std::string &car_stem, const std::string &design_id);
     bool export_png(const std::string &path_utf8, bool with_uv_wireframe = false) const;
-    bool import_png(const std::string &path_utf8);
+    bool import_png(const std::string &path_utf8, const std::string &part = {});
+    // Read-only baked network appearance, reduced only to meet the byte budget.
+    bool read_network_appearance(uint32_t vehicle_id, int garage_slot, const std::string& car_stem,
+                                 std::string& layout, std::vector<uint8_t>& pixels, size_t budget,
+                                 uint32_t& width, uint32_t& height, uint32_t& source_width, uint32_t& source_height) const;
+    std::string network_layout(const std::string& car_stem) const;
+    uint64_t upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem);
     bool bind_saved_livery_for_car(uint32_t vehicle_id, int garage_slot,
                                    const std::string &car_stem, uint32_t model_handle);
 
     // Diagnostics / Audit
     std::string audit_json() const;
     std::string canvas_sha256() const;
+    std::string layout_fingerprint() const;
 
     // Public UI state accessors & mutators
     uint32_t color_rgba() const { return color_rgba_; }
@@ -212,8 +351,19 @@ public:
     bool hud_hidden() const { return hud_hidden_; }
     void set_hud_hidden(bool hidden) { hud_hidden_ = hidden; }
 
-    bool daylight_preview() const { return daylight_preview_; }
-    void set_daylight_preview(bool daylight) { daylight_preview_ = daylight; }
+    PreviewLighting preview_lighting() const { return preview_lighting_; }
+    void set_preview_lighting(PreviewLighting lighting) { preview_lighting_ = lighting; }
+    bool daylight_preview() const { return preview_lighting_ == PreviewLighting::Daylight; }
+    void set_daylight_preview(bool daylight) { preview_lighting_ = daylight ? PreviewLighting::Daylight : PreviewLighting::Garage; }
+    bool has_applied_preview() const { return !applied_preview_rgba_.empty(); }
+    bool applied_comparison() const { return applied_comparison_; }
+    void set_applied_comparison(bool enabled) { applied_comparison_ = enabled && has_applied_preview(); }
+    const std::vector<uint8_t>& applied_preview_rgba() const { return applied_preview_rgba_; }
+    uint32_t applied_preview_width() const { return applied_preview_width_; }
+    uint32_t applied_preview_height() const { return applied_preview_height_; }
+    uint64_t applied_preview_revision() const { return applied_preview_revision_; }
+    PaintMaterial applied_preview_material() const { return applied_preview_material_; }
+    PaintMaterial preview_material() const { return preview_override_active_ ? material_properties(preview_override_finish_) : base_material(); }
 
     ToolKind active_tool() const { return active_tool_; }
     void set_active_tool(ToolKind tool) { active_tool_ = tool; }
@@ -226,6 +376,8 @@ public:
 
     const std::vector<Layer> &layers() const { return layers_; }
     const std::vector<StockPaintInfo> &stock_paints() const { return stock_paints_; }
+    const std::string &design_id() const { return design_id_; }
+    const std::string &title() const { return title_; }
     const std::string &car_stem() const { return car_stem_; }
     uint32_t vehicle_id() const { return vehicle_id_; }
     int garage_slot() const { return garage_slot_; }
@@ -255,29 +407,50 @@ private:
         uint32_t height = 0;
         std::vector<uint8_t> rgba;
     };
+    std::shared_ptr<RasterImage> make_part_raster(const std::string &part, uint32_t rgba) const;
+    std::shared_ptr<RasterImage> make_wear_raster(const WearSettings &settings) const;
 
     struct UndoSnapshot {
         std::vector<Layer> layers;
         std::unordered_map<uint32_t, std::shared_ptr<const RasterImage>> rasters;
         uint32_t next_layer_id = 1;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t color = 0;
+        FinishKind finish = FinishKind::Solid;
     };
 
     void rebuild_bvh();
     uint32_t build_bvh_recursive(uint32_t start, uint32_t count);
     void populate_stock_paints();
 
+    UndoSnapshot capture_snapshot() const;
+    void record_undo(UndoSnapshot snapshot);
     void push_undo_snapshot();
+    Layer *find_layer(uint32_t id);
+    bool write_design(const std::string &id, bool apply);
+    bool apply_saved_revision(const std::string &id);
+    void remember_applied_preview();
+    struct SaveJob {
+        std::atomic<bool> cancel{false};
+        std::atomic<unsigned> step{0};
+        std::string id, title, canvas_hash;
+        std::future<bool> worker;
+    };
+    std::shared_ptr<SaveJob> save_job_;
+    std::shared_ptr<SaveJob> save_worker_job_;
+    std::string draft_id() const;
     void apply_snapshot(const UndoSnapshot &snap);
     void reset_history();
 
     std::shared_ptr<RasterImage> ensure_mutable_paint_layer(uint32_t &out_layer_id);
     void paint_dab_into(RasterImage &img, float cx, float cy, uint32_t rgba,
                         float radius_px, float hardness, float opacity,
-                        int &dirty_x0, int &dirty_y0, int &dirty_x1, int &dirty_y1);
+                        int &dirty_x0, int &dirty_y0, int &dirty_x1, int &dirty_y1, bool erase = false);
     void paint_uv_stroke_internal(RasterImage &img, float u0, float v0, float u1, float v1,
                                   uint32_t rgba, float radius_px, float hardness,
                                   float opacity, bool symmetry,
-                                  int &dirty_x0, int &dirty_y0, int &dirty_x1, int &dirty_y1);
+                                  int &dirty_x0, int &dirty_y0, int &dirty_x1, int &dirty_y1, bool erase = false);
 
     void composite_and_upload(int x0 = 0, int y0 = 0, int x1 = -1, int y1 = -1);
     std::shared_ptr<const RasterImage> load_decal_png_cached(const std::string &path_utf8);
@@ -290,6 +463,22 @@ private:
     uint32_t model_handle_ = 0;
     uint32_t livery_id_ = 0;
     std::string design_id_;
+    std::string title_ = "Untitled Design";
+    bool source_read_only_ = false;
+    std::string share_origin_json_;
+    bool edit_active_ = false;
+    bool edit_changed_ = false;
+    bool edit_dirty_before_ = false;
+    UndoSnapshot edit_snapshot_{};
+    uint32_t external_layer_id_ = 0;
+    std::string external_path_;
+    std::string external_hash_;
+    std::shared_ptr<const RasterImage> external_base_;
+    mutable int64_t external_observed_time_ = 0;
+    mutable uintmax_t external_observed_size_ = 0;
+    mutable bool external_stamp_seen_ = false;
+    mutable bool external_stamp_validated_ = false;
+    mutable bool external_candidate_changed_ = false;
 
     std::string user_data_root_override_;
     std::string game_data_root_override_;
@@ -298,6 +487,8 @@ private:
     uint32_t width_ = kDefaultWidth;
     uint32_t height_ = kDefaultHeight;
     std::vector<uint8_t> canvas_;  // width_ * height_ * 4 (RGBA8)
+    std::vector<uint8_t> material_canvas_; // linear RGBA roughness, metalness, clearcoat, effect
+    std::vector<uint8_t> baked_material_canvas_; // preserved for flattened-only imported designs
     std::vector<Layer> layers_;
     std::unordered_map<uint32_t, std::shared_ptr<const RasterImage>> layer_rasters_;
     std::unordered_map<std::string, std::shared_ptr<const RasterImage>> decal_cache_;
@@ -331,6 +522,8 @@ private:
     float cam_target_pan_x_ = 0.0f;
     float cam_target_pan_y_ = 0.0f;
     float cam_fov_deg_ = 48.0f;
+    float stage_top_ = 0.0f;
+    float stage_bottom_ = 1.0f;
 
     // Non-destructive hover preview & dirty flag
     bool dirty_ = false;
@@ -353,9 +546,15 @@ private:
     bool symmetry_ = false;
     bool detail_mask_enabled_ = true;
     bool hud_hidden_ = false;
-    bool daylight_preview_ = true;
+    PreviewLighting preview_lighting_ = PreviewLighting::Daylight;
+    bool applied_comparison_ = false;
+    std::vector<uint8_t> applied_preview_rgba_;
+    uint32_t applied_preview_width_ = 0, applied_preview_height_ = 0;
+    uint64_t applied_preview_revision_ = 0;
+    PaintMaterial applied_preview_material_{};
 
     std::vector<StockPaintInfo> stock_paints_;
+    std::vector<uint32_t> compatible_stock_ids_;
 
     mutable bool sha256_dirty_ = true;
     mutable std::string cached_sha256_;

@@ -8,6 +8,7 @@
 #include "netplay_names.h"
 #include "netplay_hooks.h"
 #include "netplay_wire.h"
+#include "netplay_design_offer.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -17,6 +18,8 @@
 namespace netplay {
 
 using StartInfo = netplay_hooks::StartInfo;
+
+struct DesignFriend { std::string name, channel; };
 
 struct RosterSlot { uint32_t driver = 0, vehicle = 0; uint8_t owner = 0xFF; };   // owner 0xFF = AI
 
@@ -48,6 +51,14 @@ public:
     const uint8_t *online_tuning() const;   // lobby cheat tuning during an online event, else null
     bool active() const;                          // true whenever hosting, connecting, in lobby, or racing
     bool is_host() const;
+    std::vector<design_offer::Target> design_share_targets() const;
+    std::vector<DesignFriend> design_friends();
+    bool offer_design(const design_offer::Target& target,const std::string& revision,const std::string& title);
+    bool offer_local_design(const design_offer::Target& target,const std::string& revision,const std::string& package,std::string& error);
+    bool begin_design_download(const std::string& key);
+    design_offer::TransferStatus design_transfer_status() const;
+    std::vector<design_offer::Offer> design_offers() const;
+    void ignore_design_offer(const std::string& key);
     uint32_t remote_humans() const;               // extra cars the roster needs (Battle size)
     int online_ai_override() const;               // host AI bot count override (-1 = event default, else LobbyInvariants AI byte)
     void roster_pre(uint32_t description);        // before 0x1116E0 resolves names

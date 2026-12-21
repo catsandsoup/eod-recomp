@@ -14,6 +14,7 @@
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
+#include "career_upgrades.h"
 #include "battle_bots.h"
 #include "battle_layout.h"
 #include "battle_events.h"
@@ -179,8 +180,25 @@ bool g_in_career_eve = false;
 int g_unwind_watchdog_frames = 0;
 uint32_t g_active_menu_caller = 0u;
 inline bool paint_shop_jump_pending() {
-    return g_ram && !g_unwind_career && !g_unwind_active &&
-           ee_r32(0x003D93A8u) != 0u && ee_r32(0x003D81C4u) != 0xFFFFFFFFu;
+    if (!g_ram || g_unwind_career || g_unwind_active || ee_r32(0x003D93A8u) == 0u) return false;
+    const uint32_t requested = ee_r32(0x003D81C4u);
+    if (requested == 0xFFFFFFFFu) return false;
+    // The original PaintShopRun asks CDBupgr for a vehicle tuning block by
+    // vehicle ID, never by slot index. Reject stale IDs before interrupting
+    // Homebase; the retail loader asserts when no matching owned car exists.
+    const uint32_t cdb_addr = ee_r32(0x003D9398u);
+    if (requested != 0 && cdb_addr >= 0x100000u && (cdb_addr & 3u) == 0u &&
+        cdb_addr <= EE_RAM_SIZE - sizeof(eod::CDBupgr)) {
+        const auto* cdb = reinterpret_cast<const eod::CDBupgr*>(ee_ptr(cdb_addr));
+        const uint32_t native_count = std::min(cdb->car_count, 4u);
+        for (uint32_t slot = 0; slot < native_count; ++slot) {
+            if (cdb->cars[slot].vehicle_id == requested) return true;
+        }
+    }
+    std::fprintf(stderr, "[PAINT_STUDIO] ignoring invalid retail Paint Shop vehicle ID %u\n", requested);
+    ee_w32(0x003D81C4u, 0xFFFFFFFFu);
+    ee_w32(0x003D93A8u, 0u);
+    return false;
 }
 bool g_eve_quit = false;
 unified_results::RaceResults g_eve_results;
@@ -1367,7 +1385,13 @@ extern "C" void f_00270C10(void) {
         // "select Drive Around" note (0x383C94) close with -2; the Career hub (0x36AB8C) answers Drive Around (4).
         // The loading screens (0x2C1A0C) run natively.
         if (caller == 0x003861B4 || caller == 0x00383C94) { log("career: note %08x closed", caller); menu_answered(-2); return; }
-        if (caller == 0x0036AB8C) { P.career_driving = true; log("career: hub answered Drive Around (4)"); menu_answered(4); return; }
+        if (caller == 0x0036AB8C) {
+            if (g_ram) ee_w32(0x003D937C, 0); // Clear New Career stomp flag once free roam starts
+            P.career_driving = true;
+            log("career: hub answered Drive Around (4)");
+            menu_answered(4);
+            return;
+        }
     }
     if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {
         log("career: hub jumped immediately to Paint Shop (4)");

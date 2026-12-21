@@ -134,7 +134,8 @@ void overlay_platform_set_cursor_unlocked(bool unlocked);
 // Native "open file" dialog for mod files (.eodmod / .eodshare). pick_file starts it (non-blocking; false when the
 // platform has none); picked_file returns true once with the chosen path ("" = cancelled).
 bool overlay_platform_can_pick_file();
-bool overlay_platform_pick_file();
+enum class OverlayFilePickKind { Mod, Artwork, Editor };
+bool overlay_platform_pick_file(OverlayFilePickKind kind = OverlayFilePickKind::Mod);
 bool overlay_platform_picked_file(std::string &path);
 // Window client size in pixels (false: no window; the overlay then uses the screenshot size
 // EOD_SCREENSHOT_WIDTH/HEIGHT, else 1280x720).

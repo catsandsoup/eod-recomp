@@ -80,6 +80,12 @@ def _compile_glslang(SRC, ENTRIES, tmp):
         r"[[vk::push_constant]] ConstantBuffer<\1> \2;",
         src_text,
     )
+    # DXC-only floating-point controls: reproduce these decorations in SPIR-V
+    # when compiling the precise Classic static-queue vertex entry with glslang.
+    has_float_controls = 'vk::ext_execution_mode(4461, 32)' in src_text
+    if has_float_controls:
+        src_text = src_text.replace('[[vk::ext_extension("SPV_KHR_float_controls"), vk::ext_capability(4466)]]', "")
+        src_text = src_text.replace('vk::ext_execution_mode(4461, 32);', "")
     has_dual = "[[vk::location(0), vk::index(1)]]" in src_text
     if has_dual:
         src_text = src_text.replace("[[vk::location(0), vk::index(1)]]", "[[vk::location(1)]]")
@@ -93,6 +99,24 @@ def _compile_glslang(SRC, ENTRIES, tmp):
         spv = os.path.join(tmp, entry + ".spv")
         _run([glslang, "-D", "-V", "-S", stage_map[stage], "-e", entry,
               "--target-env", "vulkan1.1", "-g0", patched_src, "-o", spv], entry)
+        if entry == "vs_static_queue" and has_float_controls:
+            if not (spirv_dis and spirv_as):
+                sys.exit("spirv-dis and spirv-as are required for precise floating-point controls")
+            asm = _run([spirv_dis, "--raw-id", "--no-header", spv], entry + " dis")
+            capability = re.search(r"^\s*OpCapability .*?$", asm, re.MULTILINE)
+            if capability is None:
+                sys.exit("missing SPIR-V capability declaration")
+            # Capabilities precede extensions/imports; insert our declarations in module order.
+            caps = list(re.finditer(r"^\s*OpCapability .*?$", asm, re.MULTILINE))
+            asm = asm[:caps[-1].end()] + '\nOpCapability SignedZeroInfNanPreserve\nOpExtension "SPV_KHR_float_controls"' + asm[caps[-1].end():]
+            ep = re.search(r'^\s*OpEntryPoint Vertex (%\d+) .*?$', asm, re.MULTILINE)
+            if not ep:
+                sys.exit("missing precise vertex entry point")
+            asm = asm[:ep.end()] + f"\nOpExecutionMode {ep.group(1)} SignedZeroInfNanPreserve 32" + asm[ep.end():]
+            spvasm = os.path.join(tmp, entry + ".spvasm")
+            with open(spvasm, "w", encoding="utf-8", newline="\n") as f:
+                f.write(asm)
+            _run([spirv_as, "--target-env", "vulkan1.1", spvasm, "-o", spv], entry + " as")
         if stage == "ps" and has_dual:
             if not (spirv_dis and spirv_as):
                 sys.exit("spirv-dis and spirv-as are required for dual-source blending with glslangValidator")

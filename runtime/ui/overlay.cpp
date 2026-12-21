@@ -22,6 +22,7 @@
 #include "../platform/keyboard_input.h"
 #include "../platform/platform.h"
 #include "../platform/pad_script.h"
+#include "../platform/headless_controller.h"
 #include "../render/visual_inspector.h"
 
 void build_key_map();
@@ -92,6 +93,7 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
 }
 
 void overlay_platform_pad(int port, HostPadState *out) {
+    if (headless_controller::poll(port, out)) return;
     platform_get_controller(port, out);
     // EOD_PAD_SCRIPT (automated tests) reaches the menu too: Start+Select opens it headless
     uint16_t sb;
@@ -162,26 +164,30 @@ bool g_pick_ready = false, g_picking = false;
 std::string g_pick_path;
 }  // namespace
 bool overlay_platform_can_pick_file() { return true; }
-bool overlay_platform_pick_file() {
+bool overlay_platform_pick_file(OverlayFilePickKind kind) {
     {
         std::lock_guard<std::mutex> lk(g_pick_mutex);
-        if (g_picking) return true;
+        if (g_picking || g_pick_ready) return false;
         g_picking = true;
     }
     HWND owner = (HWND)platform_native_window();
-    std::thread([owner] {
+    std::thread([owner, kind] {
         wchar_t file[1024] = L"";
         OPENFILENAMEW ofn{};
         ofn.lStructSize = sizeof ofn;
         ofn.hwndOwner = owner;
-        ofn.lpstrFilter = L"Mod files (*.eodmod;*.eodshare)\0*.eodmod;*.eodshare\0All files\0*.*\0";
+        ofn.lpstrFilter = kind == OverlayFilePickKind::Artwork
+            ? L"Artwork and livery packages (*.png;*.eodlivery)\0*.png;*.eodlivery\0"
+            : kind == OverlayFilePickKind::Editor
+            ? L"Applications (*.exe)\0*.exe\0"
+            : L"Mod files (*.eodmod;*.eodshare)\0*.eodmod;*.eodshare\0All files\0*.*\0";
         ofn.lpstrFile = file;
         ofn.nMaxFile = 1024;
         ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         std::string out;
         if (GetOpenFileNameW(&ofn)) {
             const int n = WideCharToMultiByte(CP_UTF8, 0, file, -1, nullptr, 0, nullptr, nullptr);
-            if (n > 1) { out.resize((size_t)n - 1); WideCharToMultiByte(CP_UTF8, 0, file, -1, out.data(), n, nullptr, nullptr); }
+            if (n > 1) { out.resize(static_cast<size_t>(n)); WideCharToMultiByte(CP_UTF8, 0, file, -1, out.data(), n, nullptr, nullptr); out.pop_back(); }
         }
         std::lock_guard<std::mutex> lk(g_pick_mutex);
         g_pick_path = out;

@@ -405,6 +405,10 @@ void gs_finish_submissions(uint64_t frame);
 // ---- Live high-res livery texture injector (Paint Shop & mod liveries, up to 8192x4096) ----
 void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
                            uint32_t dx = 0, uint32_t dy = 0, uint32_t dw = 0, uint32_t dh = 0);
+// RGBA8 linear authored roughness, metallic, clearcoat and finish effect (0/128/255).
+// Passing nullptr clears the per-pixel material and restores uniform finish parameters.
+void upload_livery_material_map(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba);
+void set_livery_material(uint64_t livery_id, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect = 0);
 void clear_livery_texture(uint64_t livery_id);
 void bind_model_livery(uint32_t model_handle, uint64_t livery_id);
 void clear_all_model_liveries();

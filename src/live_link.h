@@ -93,6 +93,8 @@ struct WorldBridgeOps {
     bool (*get_world_state)(WorldStateSnapshot &out) = nullptr;
     bool (*input_tap)(const std::string &button, int frames) = nullptr;
     bool (*ui_click)(int x, int y, int button) = nullptr;  // 0=left, 1=right
+    bool (*ui_pointer)(int x,int y,int action,int button) = nullptr; // headless hover/drag: move/down/up
+    bool (*ui_text)(const std::string& utf8) = nullptr; // headless real text-input events
     void (*tick_inputs)() = nullptr;
     UiTreeFn get_ui_tree = nullptr;
 };

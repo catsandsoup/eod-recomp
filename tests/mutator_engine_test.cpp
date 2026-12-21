@@ -78,7 +78,7 @@ void write_cstr(uint32_t addr, const char *s) {
 }
 
 void test_json_and_wire_codec() {
-    require(netplay::kProtocol == 18, "kProtocol bumped cleanly to 18");
+    require(netplay::kProtocol == 23, "kProtocol bumped cleanly to 23");
     require(netplay::K_MUTATOR_CONFIG != netplay::K_MUTATOR_CONFIG_ACK, "distinct mutator packet IDs");
 
     const std::string json = R"({

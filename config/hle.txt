@@ -20,6 +20,8 @@
 00212808 wrap     # DrawDistanceApplyOption as readable C++ (src/native_lod.cpp; EOD_DIFF)
 0020F4A0 wrap     # frame renderer ordered visual-car traversal
 00218E68 wrap     # visual-car batch traversal and LOD diagnostics
+002189C8 wrap     # scope body render queue submission to vehicle owner appearance
+00218C38 wrap     # scope attached part submission to vehicle owner appearance
 0021C370 wrap     # ordered visual-car transform update
 0034E308 wrap     # bounded actual CPU sphere visibility trace
 00214678 wrap     # GRAF load: optional DrawDistance scales each mlist LOD group final cutoff

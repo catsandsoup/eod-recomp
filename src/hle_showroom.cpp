@@ -324,48 +324,20 @@ extern "C" bool showroom_apply_paint_garage_camera(uint32_t model_ctrl_addr) {
     if (!g_ram || !sane(model_ctrl_addr, 0x524u)) return false;
 
     const paint_studio::CameraBasis basis = paint_studio::Studio::instance().get_camera_basis();
-    const float dx = basis.eye[0] - basis.target[0];
-    const float dy = basis.eye[1] - basis.target[1];
-    const float dz = basis.eye[2] - basis.target[2];
-    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-    const float safe_dist = (dist > 0.1f) ? dist : 5.0f;
+    const Vector3f eye{basis.eye[0], basis.eye[1], basis.eye[2]};
+    const Vector3f fwd{basis.forward[0], basis.forward[1], basis.forward[2]};
+    const Vector3f right{basis.right[0], basis.right[1], basis.right[2]};
+    const Vector3f up{basis.up[0], basis.up[1], basis.up[2]};
 
-    const float cam_yaw = std::atan2(dx, dz);
-    // Clamp pitch to avoid clipping under the garage floor or peeking above paint.mod's back wall into sky.
-    const float cam_pitch = std::clamp(
-        std::asin(std::clamp(dy / safe_dist, -0.99f, 0.99f)),
-        0.06f, 0.72f);
-
-    // Match paint_studio.cpp::get_camera_basis() camera frame:
-    //   eye_dir = (sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch))
-    //   fwd     = -eye_dir
-    //   right   = normalize(fwd x world_up)
-    //   up      = normalize(right x fwd)
-    const float cp = std::cos(cam_pitch);
-    const float sp = std::sin(cam_pitch);
-    const float cy = std::cos(cam_yaw);
-    const float sy = std::sin(cam_yaw);
-
-    const Vector3f eye_dir{sy * cp, sp, cy * cp};
-    const Vector3f fwd = (eye_dir * -1.0f).normalized();
-    Vector3f world_up{0.0f, 1.0f, 0.0f};
-    if (std::fabs(dot(fwd, world_up)) > 0.995f) {
-        world_up = {0.0f, 0.0f, -1.0f};
-    }
-    const Vector3f right = cross(fwd, world_up).normalized();
-    const Vector3f up = cross(right, fwd).normalized();
-
-    // f_002AE250 mode 4 (L_002AF3B0, gen/rec_071.c:5515-5554) copies the 48-byte 3x4
-    // matrix verbatim from mc+0xB0..+0xDF and adds mc+0x94/+0x98/+0x9C to mat[9..11].
-    // Mode 4 IGNORES mc+0x40/+0x8C/+0x90.
-    // Row-vector transform v_world = x*row0 + y*row1 + z*row2 uses the transpose of
-    // [right; up; fwd] as the car-to-view rotation rows so MenuRun's fixed camera
-    // (f_00297A88 at (0, 0, -365.0f) looking +Z) sees the exact Studio orbit angle.
+    // f_002AE250 mode 4 copies the model matrix at mc+0xB0 and adds
+    // mc+0x94/+0x98/+0x9C to its translation. MenuRun's retail camera
+    // f_00297A88 looks along +Z from (0, 0, -365). Transform the Studio
+    // camera basis into that frame, including the selected vehicle's centre,
+    // pan, zoom and stage offset so the same camera drives the editing rays.
     constexpr float kMenuCamZ = -365.0f;
-    const float view_z = std::clamp(safe_dist, 3.0f, 11.0f);
-    const float tx = 0.0f;
-    const float ty = -0.45f;  // car mesh origin sits near wheels; lifts center slightly above midline to clear bottom swatch dock
-    const float tz = kMenuCamZ + view_z;
+    const float tx = -dot(eye, right);
+    const float ty = -dot(eye, up);
+    const float tz = kMenuCamZ - dot(eye, fwd);
 
     auto wf = [](uint32_t addr, float v) {
         uint32_t u = 0;
