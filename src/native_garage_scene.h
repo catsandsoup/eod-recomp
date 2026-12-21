@@ -217,18 +217,27 @@ inline float ground_shadow(const Room& room,Vec position,bool daylight){
     if(!room.car_bounds_valid)return 1.f;
     const Vec center=scale(plus(room.car_minimum,room.car_maximum),.5f);
     const Vec extent=scale(sub(room.car_maximum,room.car_minimum),.5f);
-    // A soft capsule follows the real vehicle footprint. The local tire
-    // contact shadows anchor the wheels independently of the body model.
-    const float dx=(position[0]-center[0]+(daylight?-.12f:.16f))/(extent[0]+.30f);
-    const float dz=std::max(0.f,std::abs(position[2]-center[2])-.65f*extent[2])/(extent[2]*.35f+.28f);
+    // A grounded soft capsule follows the real vehicle footprint. Tight tire
+    // contact AO rings anchor all four wheels directly into the damp floor.
+    const float dx=(position[0]-center[0]+(daylight?-.10f:.10f))/(extent[0]+.26f);
+    const float dz=std::max(0.f,std::abs(position[2]-center[2])-.68f*extent[2])/(extent[2]*.32f+.24f);
     const float q=dx*dx+dz*dz;
-    float shade=1.f-.68f*std::max(0.f,1.f-q/1.65f)*std::max(0.f,1.f-q/1.65f);
+    const float f=std::max(0.f,1.f-q/1.45f);
+    float shade=1.f-.78f*f*f;
     for(auto contact:room.wheel_contacts){
-        const float cx=(position[0]-contact[0])/.29f,cz=(position[2]-contact[2])/.37f;
+        const float cx=(position[0]-contact[0])/.28f,cz=(position[2]-contact[2])/.36f;
         const float cq=cx*cx+cz*cz;
-        if(cq<1.f)shade*=1.f-.44f*(1.f-cq)*(1.f-cq);
+        if(cq<1.f)shade*=1.f-.54f*(1.f-cq)*(1.f-cq);
     }
     return shade;
+}
+inline float floor_puddle_mask(float x,float z){
+    // Deterministic low-frequency damp concrete wetness variation (no textures needed).
+    const float a=std::sin(x*1.15f+.4f)*std::cos(z*.92f-.7f);
+    const float b=std::sin(x*2.6f-z*1.9f+1.2f)*.5f;
+    const float c=std::cos(x*.55f+z*1.4f-.3f)*.45f;
+    const float v=(a+b+c)*.48f+.5f;
+    return std::clamp((v-.38f)/.42f,0.f,1.f);
 }
 constexpr int env_size=96;
 inline Vec environment(const Room& room,Vec r){
@@ -240,6 +249,41 @@ inline Vec environment(const Room& room,Vec r){
     if(room.reflection[face].size()!=size_t(env_size*env_size)||d<1e-6f)return {90,90,90};
     const int sx=coord(.5f+.5f*u/d,env_size,false),sy=coord(.5f-.5f*v/d,env_size,false);
     uint32_t p=room.reflection[face][sy*env_size+sx];return {float(p&255),float((p>>8)&255),float((p>>16)&255)};
+}
+inline Vec sample_shop_lights(Vec r,Lighting lighting){
+    // Analytic overhead fluorescent tube strips / softboxes so Gloss, Pearl,
+    // Metallic and Chrome catch razor-sharp linear highlights even at 96x96.
+    const float y=r[1];
+    if(lighting==Lighting::Garage){
+        Vec out{0,0,0};
+        if(y>0.06f){
+            // Warm overhead ceiling pendant + twin parallel fluorescent bay tubes.
+            const float px=r[0]/std::max(.2f,y), pz=r[2]/std::max(.2f,y);
+            const float strip_l=std::exp(-std::pow((px+.62f)*7.5f,2.f))*std::exp(-std::pow(pz*.72f,4.f));
+            const float strip_r=std::exp(-std::pow((px-.62f)*7.5f,2.f))*std::exp(-std::pow(pz*.72f,4.f));
+            const float dome=std::exp(-(px*px+pz*pz)*3.8f);
+            const float wall_l=std::exp(-std::pow((y-.34f)*9.0f,2.f))*std::exp(-std::pow((r[0]+.8f)*2.4f,2.f))*std::max(0.f,-r[0]);
+            const float wall_r=std::exp(-std::pow((y-.34f)*9.0f,2.f))*std::exp(-std::pow((r[0]-.8f)*2.4f,2.f))*std::max(0.f,r[0]);
+            const float energy=(strip_l+strip_r)*1.25f+dome*1.05f+(wall_l+wall_r)*.85f;
+            out={255.f*energy,238.f*energy,204.f*energy};
+        }
+        return out;
+    }
+    if(lighting==Lighting::Daylight){
+        const float sky=std::clamp(y*1.4f+.15f,0.f,1.f);
+        const float sun=std::pow(std::max(0.f,dot(r,unit({-.31f,.86f,.405f}))),48.f)*2.2f;
+        return {195.f*sky+255.f*sun,212.f*sky+248.f*sun,242.f*sky+232.f*sun};
+    }
+    if(lighting==Lighting::Night){
+        const float f1=std::pow(std::max(0.f,dot(r,unit({.62f,.58f,.52f}))),36.f)*1.75f;
+        const float f2=std::pow(std::max(0.f,dot(r,unit({-.68f,.52f,-.50f}))),28.f)*1.35f;
+        return {190.f*f1+110.f*f2,216.f*f1+150.f*f2,255.f*(f1+f2)};
+    }
+    // Neutral studio softbox dome.
+    const float top=std::clamp(y*1.1f+.25f,0.f,1.f);
+    const float band=std::exp(-std::pow((y-.48f)*5.5f,2.f))*.75f;
+    const float v=215.f*(top*.45f+band);
+    return {v,v,v*1.02f};
 }
 inline void draw_faces(const Room& room,const std::vector<Face>& faces,const paint_studio::CameraBasis& camera,
                        const std::vector<uint8_t>& canvas,uint32_t tw,uint32_t th,int width,int height,std::vector<uint32_t>& pixels,
@@ -280,44 +324,94 @@ inline void draw_faces(const Room& room,const std::vector<Face>& faces,const pai
                 const bool body=f.texture==-1&&material;
                 const float nl=std::max(0.f,dot(n,light)),nf=std::max(0.f,dot(n,fill)),nr=std::max(0.f,dot(n,rim));
                 const Vec pos=plus(plus(scale(a.position,qa),scale(b.position,qb)),scale(c.position,qc));
-                // The car reads against a dimmer bay under broad key, fill and
-                // rim lighting. Keep daylight as the brighter inspection mode.
-                float illum=daylight?.67f+.33f*nl:.46f+.40f*nl+.13f*nf+.12f*nr;
+                // Dramatic overhead garage bay stage lighting: lower ambient
+                // floor with ground-bounce darkening so saturated paints read
+                // rich and sculptural instead of flat pastel.
+                const float up_hemi=.5f+.5f*n[1];
+                float illum=daylight?(.48f+.20f*up_hemi+.42f*nl):(.16f+.14f*up_hemi+.58f*nl+.16f*nf+.18f*nr);
                 Vec key_direction=light,fill_direction=fill;
-                float spec_strength=1.f;
+                float spec_strength=1.18f;
                 if(night){
-                    // Actual point-source floodlights create pools on the
-                    // textured floor and directional highlights on the body.
                     const Vec key_delta=sub({3.4f,3.6f,3.2f},pos);
                     const Vec fill_delta=sub({-3.8f,3.1f,-2.2f},pos);
                     key_direction=unit(key_delta);fill_direction=unit(fill_delta);
-                    const float key=std::max(0.f,dot(n,key_direction))*std::min(1.3f,23.f/(4.f+dot(key_delta,key_delta)));
-                    const float bounce=std::max(0.f,dot(n,fill_direction))*std::min(1.0f,18.f/(4.f+dot(fill_delta,fill_delta)));
-                    illum=.13f+.76f*key+.34f*bounce;
-                    spec_strength=1.25f;
+                    const float key=std::max(0.f,dot(n,key_direction))*std::min(1.4f,25.f/(4.f+dot(key_delta,key_delta)));
+                    const float bounce=std::max(0.f,dot(n,fill_direction))*std::min(1.1f,20.f/(4.f+dot(fill_delta,fill_delta)));
+                    illum=.11f+.82f*key+.36f*bounce;
+                    spec_strength=1.35f;
                 }else if(neutral){
-                    illum=.75f+.12f*nl+.08f*nf+.05f*nr;
-                    spec_strength=.65f;
+                    illum=.68f+.10f*up_hemi+.14f*nl+.09f*nf+.06f*nr;
+                    spec_strength=.80f;
                 }
                 if(bay_surface){
-                    const float radius=pos[0]*pos[0]+.40f*pos[2]*pos[2];
-                    const float falloff=.62f+.38f/(1.f+.072f*radius);
-                    const float room_exposure=night?.50f:neutral?.68f:daylight?.78f:.63f;
-                    illum=room_exposure*illum*falloff;
-                    if(n[1]>.7f&&std::abs(pos[1]-room.bay_floor_y)<.075f)illum*=ground_shadow(room,pos,daylight);
-                }
-                if(body){Vec view=unit(sub(eye,pos));Vec reflect=unit(sub(scale(n,2*dot(n,view)),view));
-                    auto env=environment(room,reflect);Vec half=unit(plus(view,key_direction));const float key_power=std::clamp(2.f/(material->roughness*material->roughness+.002f),2.f,220.f);
+                    const float radius=pos[0]*pos[0]+.42f*pos[2]*pos[2];
+                    const float spot=night?(.32f+.68f/(1.f+.14f*radius)):
+                                     neutral?(.74f+.26f/(1.f+.06f*radius)):
+                                     daylight?(.70f+.32f/(1.f+.06f*radius)):
+                                              (.42f+.76f/(1.f+.14f*radius));
+                    const float room_exposure=night?.42f:neutral?.72f:daylight?.82f:.52f;
+                    illum=room_exposure*illum*spot;
+                    const bool is_floor=n[1]>.7f&&std::abs(pos[1]-room.bay_floor_y)<.075f;
+                    float shadow=1.f;
+                    if(is_floor){
+                        shadow=ground_shadow(room,pos,daylight);
+                        illum*=shadow;
+                    }
+                    rgb=scale(rgb,illum);
+                    if(!daylight&&!night&&!neutral){
+                        // Subtle warm tungsten key pool on garage bay surfaces.
+                        const float warm=std::clamp(1.f/(1.f+.11f*radius),0.f,1.f);
+                        rgb[0]*=1.f+.08f*warm;
+                        rgb[1]*=1.f+.01f*warm;
+                        rgb[2]*=1.f-.08f*warm;
+                    }
+                    if(is_floor&&!neutral){
+                        // Damp concrete floor puddles reflecting overhead lamps.
+                        const float wet=floor_puddle_mask(pos[0],pos[2]);
+                        if(wet>.05f){
+                            const Vec view=unit(sub(eye,pos));
+                            const Vec reflect=unit(sub(scale(n,2*dot(n,view)),view));
+                            const Vec lamp=sample_shop_lights(reflect,lighting);
+                            const float fres=.06f+.94f*std::pow(1.f-std::max(0.f,dot(n,view)),4.f);
+                            const float amt=wet*shadow*(.18f+.62f*fres)*(night?.55f:daylight?.32f:.46f);
+                            const Vec env=environment(room,reflect);
+                            for(int ch=0;ch<3;++ch)rgb[ch]=rgb[ch]*(1.f-amt*.45f)+(env[ch]*.52f+lamp[ch]*.65f)*amt;
+                        }
+                    }
+                }else if(body){
+                    Vec view=unit(sub(eye,pos));
+                    Vec reflect=unit(sub(scale(n,2*dot(n,view)),view));
+                    const Vec shop=sample_shop_lights(reflect,lighting);
+                    auto env=environment(room,reflect);
+                    for(int ch=0;ch<3;++ch)env[ch]=std::min(255.f,env[ch]*.85f+shop[ch]);
+                    Vec half=unit(plus(view,key_direction));
+                    const float rough=std::clamp(material->roughness,.04f,1.f);
+                    const float key_power=std::clamp(2.f/(rough*rough+.0018f),2.f,260.f);
                     const float spec=std::pow(std::max(0.f,dot(n,half)),key_power);
                     const Vec fill_half=unit(plus(view,fill_direction));
-                    const float fill_spec=.28f*std::pow(std::max(0.f,dot(n,fill_half)),std::max(2.f,key_power*.35f));float metal=std::clamp(material->metallic,0.f,1.f);float fresnel=.04f+.96f*std::pow(1.f-std::max(0.f,dot(n,view)),5.f);
-                    float refl=std::clamp((metal+(1-metal)*fresnel*material->clearcoat)*(1-.8f*material->roughness),0.f,.98f);
+                    const float fill_spec=.34f*std::pow(std::max(0.f,dot(n,fill_half)),std::max(2.f,key_power*.38f));
+                    const Vec rim_half=unit(plus(view,rim));
+                    const float rim_spec=.24f*std::pow(std::max(0.f,dot(n,rim_half)),std::max(3.f,key_power*.28f));
+                    float metal=std::clamp(material->metallic,0.f,1.f);
+                    float fresnel=.04f+.96f*std::pow(1.f-std::max(0.f,dot(n,view)),5.f);
+                    float refl=std::clamp((metal+(1.f-metal)*fresnel*std::max(.08f,material->clearcoat))*(1.f-.82f*rough),0.f,.96f);
+                    // Subtle metallic flake sparkle on Metallic finishes.
+                    float flake=0.f;
+                    if(material->effect==1){
+                        const uint32_t h=uint32_t(int(pos[0]*97.f)*73856093)^uint32_t(int(pos[1]*97.f)*19349663)^uint32_t(int(pos[2]*97.f)*83492791);
+                        if((h&31u)==0u)flake=.22f*std::max(0.f,dot(n,half))*(1.f-rough);
+                    }
                     const float vh=std::clamp(dot(view,half),0.f,1.f);
                     const float transmitted=std::sqrt(std::max(0.f,1.f-(1.f-vh*vh)/(1.53f*1.53f)));
                     const float wave[3]={650,530,450};
                     for(int ch=0;ch<3;++ch){
-                        const float pearl=material->effect==2?(.055f+.035f*std::cos(6.2831853f*2.f*1.53f*355.f*transmitted/wave[ch])):.04f;
-                        rgb[ch]=rgb[ch]*illum*(1-refl)+env[ch]*refl*(.75f+.25f*rgb[ch]/255.f)+(spec+fill_spec)*spec_strength*255.f*(1-metal)*material->clearcoat*.42f+spec*spec_strength*255.f*pearl;
+                        const float pearl=material->effect==2?(.085f+.065f*std::cos(6.2831853f*2.f*1.53f*355.f*transmitted/wave[ch])):.035f;
+                        const float tint=(1.f-metal)*.14f+metal*(.25f+.75f*rgb[ch]/255.f);
+                        const float env_tint=metal?(.20f+.80f*rgb[ch]/255.f):(.86f+.14f*rgb[ch]/255.f);
+                        const float base_diff=rgb[ch]*illum*(1.f-metal*.55f)*(1.f-refl*.65f);
+                        const float coat_spec=(spec+fill_spec+rim_spec)*spec_strength*255.f*material->clearcoat*.85f*(1.f-rough*.75f);
+                        const float metal_spec=spec*spec_strength*255.f*tint;
+                        rgb[ch]=base_diff+env[ch]*refl*env_tint+coat_spec+metal_spec*(1.f-rough*.5f)+spec*spec_strength*255.f*pearl+flake*255.f;
                     }
                 }else rgb=scale(rgb,illum);
                 if(night){rgb[0]*=.86f;rgb[1]*=.94f;rgb[2]*=1.06f;}
@@ -335,8 +429,24 @@ inline void prepare_reflection(Room& room,Lighting lighting){
     constexpr Vec ups[]={{0,1,0},{0,1,0},{0,0,-1},{0,0,1},{0,1,0},{0,1,0}};
     for(int i=0;i<6;++i){paint_studio::CameraBasis cam;cam.eye[1]=.75f;cam.fov_deg=90;
         std::copy(forwards[i].begin(),forwards[i].end(),cam.forward);std::copy(rights[i].begin(),rights[i].end(),cam.right);std::copy(ups[i].begin(),ups[i].end(),cam.up);
-        room.reflection[i].assign(env_size*env_size,0xff252525);std::vector<float> depth(env_size*env_size,0);
+        room.reflection[i].assign(env_size*env_size,0xff1a1a1d);std::vector<float> depth(env_size*env_size,0);
         draw_faces(room,room.bay,cam,{},0,0,env_size,env_size,room.reflection[i],depth,nullptr,lighting);
+        // Bake crisp analytic overhead shop-lamp tubes & skylights directly into cubemap texels.
+        for(int sy=0;sy<env_size;++sy){
+            const float v=1.f-2.f*(sy+.5f)/env_size;
+            for(int sx=0;sx<env_size;++sx){
+                const float u=2.f*(sx+.5f)/env_size-1.f;
+                const Vec dir=unit(plus(forwards[i],plus(scale(rights[i],u),scale(ups[i],v))));
+                const Vec lamp=sample_shop_lights(dir,lighting);
+                if(lamp[0]+lamp[1]+lamp[2]>1.f){
+                    uint32_t& px=room.reflection[i][sy*env_size+sx];
+                    const float r=float(px&255)+lamp[0]*.55f;
+                    const float g=float((px>>8)&255)+lamp[1]*.55f;
+                    const float b=float((px>>16)&255)+lamp[2]*.55f;
+                    px=preview::detail::pack_pixel(r,g,b);
+                }
+            }
+        }
     }
 }
 inline bool camera_equal(const paint_studio::CameraBasis& a,const paint_studio::CameraBasis& b) {
