@@ -14,6 +14,7 @@
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
+#include "native_garage.h"
 #include "career_upgrades.h"
 #include "battle_bots.h"
 #include "battle_layout.h"
@@ -1404,6 +1405,14 @@ extern "C" void f_00270C10(void) {
         ~ActiveMenuCallerGuard() { g_active_menu_caller = prev; }
     } caller_guard(caller);
     arcade_mod_badges_run_menu(caller, eod_menu_00270C10);
+    // Sweeny's returns -46 for Paint and -47 for Back. Consume only the
+    // Paint result before CareerRun can unload the actual driven vehicle.
+    // Returning Back lets the shop menu release its widgets normally.
+    if (caller==0x003805F0u && g_ee.r[2].sw[0]==-46) {
+        native_garage::request_paint_after_menu();
+        ret_s32(-47);
+        return;
+    }
     if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {
         // MenuRunModalLoop overwrites kMenuResult with -1 during fade-out on external cancel.
         log("career: hub interrupted to Paint Shop (4)");

@@ -3,7 +3,12 @@
 // Native garage preview scene. Decode the shipped room and wheel models using
 // the same C++ cooker as game assets; keep presentation surfaces outside the
 // editable body UV mesh and its compatibility fingerprint.
+#include "paint_studio.h"
+#include <cmath>
+#include <algorithm>
+#ifndef EOD_R7_RELEASE
 #include "native_garage_preview.h"
+#endif
 #include "cooker/retail_formats.h"
 #include <bit>
 #include <cctype>
@@ -191,8 +196,17 @@ inline bool load(Room& room,const std::filesystem::path& root,const std::string&
     return room.loaded;
 }
 
-struct ViewVertex {Vec position,normal;float u,v,depth,sx,sy;};
+inline bool camera_equal(const paint_studio::CameraBasis& a,const paint_studio::CameraBasis& b) {
+    return a.fov_deg==b.fov_deg
+        && std::equal(a.eye,a.eye+3,b.eye) && std::equal(a.forward,a.forward+3,b.forward)
+        && std::equal(a.right,a.right+3,b.right) && std::equal(a.up,a.up+3,b.up);
+}
 inline Vec from(const float* v){return {v[0],v[1],v[2]};}
+
+// Reference-only comparison fixtures. Never compiled into the game.
+#ifndef EOD_R7_RELEASE
+struct ViewVertex {Vec position,normal;float u,v,depth,sx,sy;};
+
 inline ViewVertex lerp(const ViewVertex& a,const ViewVertex& b,float t){return {plus(a.position,scale(sub(b.position,a.position),t)),plus(a.normal,scale(sub(b.normal,a.normal),t)),a.u+(b.u-a.u)*t,a.v+(b.v-a.v)*t,a.depth+(b.depth-a.depth)*t,0,0};}
 inline float edge(const ViewVertex&a,const ViewVertex&b,float x,float y){return (x-a.sx)*(b.sy-a.sy)-(y-a.sy)*(b.sx-a.sx);}
 inline int coord(float v,uint32_t dim,bool wrap){v=wrap?v-std::floor(v):std::clamp(v,0.f,1.f);return std::clamp(int(v*(dim-1)+.5f),0,int(dim)-1);}
@@ -449,11 +463,6 @@ inline void prepare_reflection(Room& room,Lighting lighting){
         }
     }
 }
-inline bool camera_equal(const paint_studio::CameraBasis& a,const paint_studio::CameraBasis& b) {
-    return a.fov_deg==b.fov_deg
-        && std::equal(a.eye,a.eye+3,b.eye) && std::equal(a.forward,a.forward+3,b.forward)
-        && std::equal(a.right,a.right+3,b.right) && std::equal(a.up,a.up+3,b.up);
-}
 inline bool render(Room& room,const std::vector<paint_studio::MeshTriangle>& body,const paint_studio::CameraBasis& camera,
                    const std::vector<uint8_t>& canvas,uint32_t tw,uint32_t th,int width,int height,std::vector<uint32_t>& pixels,
                    const paint_studio::PaintMaterial& material,Lighting lighting){
@@ -490,4 +499,5 @@ inline bool render(Room& room,const std::vector<paint_studio::MeshTriangle>& bod
     return render(room,body,camera,canvas,tw,th,width,height,pixels,material,
                   daylight?Lighting::Daylight:Lighting::Garage);
 }
+#endif
 } // namespace native_garage::scene

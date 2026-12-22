@@ -1,6 +1,7 @@
 // native_feed.cpp - EE and VIF1 side of the native renderer (native_renderer.h).
 #include "core/trace.h"
 #include "native_renderer.h"
+#include "cooked_interior.h"
 #include "editor_environment.h"
 #include "vfs/custom_map.h"
 
@@ -430,7 +431,7 @@ struct SmallPacketMap {
     }
 };
 SmallPacketMap<CustomWorldDraw> g_custom_world_packets;
-SmallPacketMap<CookedWorldCmd> g_cooked_world_packets;
+SmallPacketMap<WorldSubmission> g_cooked_world_packets;
 SmallPacketMap<SceneClear> g_scene_clear_packets;
 SmallPacketMap<DisplayCopy> g_display_copy_packets;
 SmallPacketMap<ShadowPass> g_shadow_pass_packets;
@@ -1140,6 +1141,7 @@ TexState g_tex;
 
 // The camera packet inputs (0x35B3D0) as they are now.
 void fill_camera(Packet &p) {
+    p.paint_interior = active_interior.model != nullptr;
     p.editor_environment = g_editor_environment;
     p.fge = (g_fog.flags >> 3) & 1;  // 0x3620A8: PRIM.FGE = (flags & 8) << 2
     p.flags = g_fog.flags;
@@ -1359,7 +1361,7 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
     if (!g_custom_world_packets.empty())
         g_custom_world_packets.erase_overlap(addr, end, [](const CustomWorldDraw &) { return 16u; });
     if (!g_cooked_world_packets.empty())
-        g_cooked_world_packets.erase_overlap(addr, end, [](const CookedWorldCmd &) { return 16u; });
+        g_cooked_world_packets.erase_overlap(addr, end, [](const WorldSubmission &) { return 16u; });
     if (!g_scene_clear_packets.empty())
         g_scene_clear_packets.erase_overlap(addr, end, [](const SceneClear &sc) {
             return (scene_clear_qwc(sc.target) + 1u) * 16u;
@@ -1492,15 +1494,15 @@ void ee_cooked_world(uint32_t tag, uint32_t pass, uint32_t event_mask) {
         0x6BFF, 0x71FF,
     };
     FeedLock lock;
-    g_cooked_world_packets.insert_or_assign(tag, CookedWorldCmd{p, event_mask});
+    g_cooked_world_packets.insert_or_assign(tag, WorldSubmission{p, event_mask, active_interior});
     ++g_wc.passes;
 }
 
 void vif_cooked_world(uint32_t tag) {
-    CookedWorldCmd cmd{};
+    WorldSubmission cmd{};
     {
         FeedLock lock;
-        if (!g_cooked_world_packets.take(tag, [](const CookedWorldCmd &) { return true; }, cmd)) return;
+        if (!g_cooked_world_packets.take(tag, [](const WorldSubmission &) { return true; }, cmd)) return;
     }
     post(CMD_COOKED_WORLD, &cmd, sizeof cmd);
 }

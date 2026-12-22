@@ -58,8 +58,11 @@ bool open_from_menu(const Request& request, std::string& error);
 const Request& context();
 bool is_active();
 bool uses_compatibility_scene();
+// Only populated while editing the human driver's live Career vehicle.
+uint32_t live_owner();
 Page page();
 void set_page(Page value);
+void request_paint_after_menu();
 void tick();
 // Network-validated remote baked revision; owner is the live car instance.
 void set_remote_appearance(uint32_t owner, uint64_t livery_id);
@@ -69,10 +72,5 @@ std::vector<PartStatus> parts();
 PartFit inspect_part(uint32_t key);
 VehicleInspection inspect_condition();
 bool install_part(uint32_t key,std::string& error);
-// Local editable-body preview with perspective-correct UVs and depth testing.
-// It uses the same camera basis as authoring picks and actual mesh triangles.
-bool render_body_preview(int width, int height, std::vector<uint32_t>& rgba);
-bool render_design_preview(const std::vector<uint8_t>& canvas, uint32_t texture_width, uint32_t texture_height,
-                           const paint_studio::PaintMaterial& material, int width, int height, std::vector<uint32_t>& rgba);
 
 } // namespace native_garage

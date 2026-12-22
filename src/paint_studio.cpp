@@ -917,6 +917,10 @@ bool ray_triangle_mt(const float orig[3], const float dir[3],
 
 }  // namespace
 
+float procedural_shape_coverage(std::string_view shape, float x, float y) {
+    return eval_procedural_shape(shape, x, y);
+}
+
 // ============================================================================
 // Enum string conversions
 // ============================================================================
@@ -1442,12 +1446,12 @@ void Studio::set_camera_preset(CameraPreset preset, bool snap) {
             cam_target_dist_ = 1.95f * R;
             break;
         case CameraPreset::Left:
-            cam_target_yaw_ = -kPi * 0.5f;
+            cam_target_yaw_ = kPi * 0.5f;
             cam_target_pitch_ = 0.10f;
             cam_target_dist_ = 1.85f * R;
             break;
         case CameraPreset::Right:
-            cam_target_yaw_ = kPi * 0.5f;
+            cam_target_yaw_ = -kPi * 0.5f;
             cam_target_pitch_ = 0.10f;
             cam_target_dist_ = 1.85f * R;
             break;
@@ -1540,7 +1544,7 @@ CameraBasis Studio::get_camera_basis() const {
 
     // Unpanned offset vector from center to eye
     const float offset[3] = {
-        cam_dist_ * sy * cp,
+        -cam_dist_ * sy * cp,
         cam_dist_ * sp,
         cam_dist_ * cy * cp
     };
@@ -1553,11 +1557,13 @@ CameraBasis Studio::get_camera_basis() const {
         world_up[0] = 0.0f; world_up[1] = 0.0f; world_up[2] = -1.0f;
     }
     float right[3];
-    v3_cross(fwd, world_up, right);
+    // Retail cars face +Z in a left-handed space. Keep the same basis for
+    // drawing, panning and ray picking so lettering and brush hits agree.
+    v3_cross(world_up, fwd, right);
     v3_norm(right);
 
     float up[3];
-    v3_cross(right, fwd, up);
+    v3_cross(fwd, right, up);
     v3_norm(up);
 
     for (int i = 0; i < 3; ++i) {
@@ -1849,7 +1855,7 @@ bool Studio::set_base_material(PaintMaterial material) {
     if (!open_ || source_read_only_ || !std::isfinite(material.roughness) ||
         !std::isfinite(material.metallic) || !std::isfinite(material.clearcoat) || material.effect > 2) return false;
     auto it = std::find_if(layers_.begin(), layers_.end(), [](const auto &layer) {
-        return layer.kind == "fill" && layer.visible && !layer.locked;
+        return (layer.kind == "fill" || layer.kind == "stock") && layer.visible && !layer.locked;
     });
     if (it == layers_.end()) return false;
     push_undo_snapshot();
@@ -1864,18 +1870,24 @@ bool Studio::set_base_material(PaintMaterial material) {
     return true;
 }
 
-void Studio::fill_whole_car(uint32_t rgba, FinishKind finish) {
-    if (source_read_only_ || (!layers_.empty() && layers_.front().kind == "fill" && layers_.front().locked)) return;
+void Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) {
+    if (source_read_only_ || (!layers_.empty() && (layers_.front().kind == "fill" || layers_.front().kind == "stock") && layers_.front().locked)) return;
     rgba |= 0xFFu;
     preview_override_active_ = false;
     push_undo_snapshot();
-    // Stock is a baked opaque background. Recoloring replaces that background
-    // while editable brush/decal layers remain independent and undoable.
-    for (auto it = layers_.begin(); it != layers_.end();) {
-        if (it->kind == "stock") {
-            layer_rasters_.erase(it->id);
-            it = layers_.erase(it);
-        } else ++it;
+    // Keep the original immutable texture as the detail source across
+    // swatches, saves and undo. Never tint the previous composited result.
+    if (!layers_.empty() && layers_.front().kind=="stock") {
+        auto& base=layers_.front();
+        if (!finish_only) {
+            base.stock_tinted=true;
+            base.color_rgba=color_rgba_=rgba;
+        }
+        if (!base.pbr || base.finish!=finish) base.material=material_properties(finish);
+        base.finish=active_finish_=finish;
+        base.visible=base.pbr=dirty_=true;
+        composite_and_upload();
+        return;
     }
     active_finish_ = finish;
     color_rgba_ = rgba;
@@ -2124,7 +2136,7 @@ bool Studio::update_wear_layer(uint32_t id, const WearSettings &settings) {
     return true;
 }
 
-void Studio::set_preview_override(bool active, uint32_t rgba, FinishKind finish) {
+void Studio::set_preview_override(bool active, uint32_t rgba, FinishKind finish, bool finish_only) {
     if (source_read_only_ && active) return;
     if (!active) {
         if (!preview_override_active_) return;
@@ -2133,10 +2145,12 @@ void Studio::set_preview_override(bool active, uint32_t rgba, FinishKind finish)
         return;
     }
     if (preview_override_active_ &&
+        preview_finish_only_ == finish_only &&
         preview_override_rgba_ == rgba &&
         preview_override_finish_ == finish) {
         return;
     }
+    preview_finish_only_ = finish_only;
     preview_override_active_ = true;
     preview_override_rgba_ = rgba | 0xFFu;
     preview_override_finish_ = finish;
@@ -2181,7 +2195,7 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
     if (id == "reset_stock") {
         if (additive) return false;
         const auto existing = std::find_if(stock_paints_.begin(), stock_paints_.end(), [&](const auto &stock) {
-            return stock.vehicle_id == vehicle_id_;
+            return stock.vehicle_id == (compatible_stock_ids_.empty() ? vehicle_id_ : compatible_stock_ids_.front());
         });
         return existing != stock_paints_.end() && apply_stock_livery(existing->vehicle_id);
     }
@@ -2368,6 +2382,18 @@ bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
     layer.visible = true;
     layer.opacity = 1.0f;
     layer.asset_key = tex_name;
+    // The HUD chip represents the stock atlas. Do not inherit a colour or
+    // finish from a different car or from the last custom design.
+    uint64_t sums[3]{}, weight=0;
+    for (size_t i=0; i+3<decoded.rgba.size(); i+=4) {
+        const auto alpha=decoded.rgba[i+3];
+        weight+=alpha;
+        for (int c=0; c<3; ++c) sums[c]+=uint64_t(decoded.rgba[i+c])*alpha;
+    }
+    uint32_t chip=0;
+    for (auto sum:sums) chip=(chip<<8)|uint32_t(weight?sum/weight:0);
+    layer.color_rgba=color_rgba_=(chip<<8)|255u;
+    layer.finish=active_finish_=FinishKind::Solid;
 
     layer_rasters_[layer.id] = std::move(img);
     layers_.push_back(std::move(layer));
@@ -3302,7 +3328,7 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
     bool has_fill_layer = false;
     if (preview_override_active_) {
         for (const auto &l : layers_) {
-            if (l.kind == "fill") { has_fill_layer = true; break; }
+            if (l.kind == "fill" || l.kind=="stock") { has_fill_layer = true; break; }
         }
         if (!has_fill_layer) {
             const bool opaque_solid = (preview_override_finish_ != FinishKind::Rust &&
@@ -3331,7 +3357,7 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
     }
 
     for (const auto &layer : layers_) {
-        if (!layer.visible || layer.opacity <= 0.0f || (preview_override_active_ && layer.kind == "stock")) continue;
+        if (!layer.visible || layer.opacity <= 0.0f) continue;
         const float layer_op = clampf(layer.opacity, 0.0f, 1.0f);
         WearSettings wear;
         const bool physical_wear=layer.kind=="paint"&&decode_wear(layer.asset_key,wear);
@@ -3377,6 +3403,13 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
             auto it = layer_rasters_.find(layer.id);
             if (it == layer_rasters_.end() || !it->second || it->second->rgba.empty()) continue;
             const RasterImage &img = *it->second;
+            const bool preview_stock = layer.kind=="stock" && preview_override_active_ && !preview_applied;
+            const bool tint = layer.kind=="stock" && ((preview_stock && !preview_finish_only_) || layer.stock_tinted);
+            const uint32_t coat = preview_stock && !preview_finish_only_ ? preview_override_rgba_ : layer.color_rgba;
+            if (preview_stock) {
+                preview_applied=true;
+                layer_material_rgba=packed_material(material_properties(preview_override_finish_));
+            }
             if (img.width == width_ && img.height == height_) {
                 for (int y = y0; y < y1; ++y) {
                     const uint8_t *srow = img.rgba.data() + static_cast<size_t>(y) * static_cast<size_t>(width_) * 4u;
@@ -3384,9 +3417,20 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
                     for (int x = x0; x < x1; ++x) {
                         const uint8_t *sp = srow + static_cast<size_t>(x) * 4u;
                         if (sp[3] == 0) continue;
-                        blend(drow + static_cast<size_t>(x) * 4u,
-                                         sp[0], sp[1], sp[2],
-                                         (static_cast<float>(sp[3]) / 255.0f) * layer_op);
+                        uint8_t tinted[3];
+                        if (tint) {
+                            // The retail body atlas also contains grilles, trim and
+                            // lights. Roll tint off in shadows and bright reflections.
+                            const float y8=(54*sp[0]+183*sp[1]+19*sp[2])/256.f;
+                            const float mix=std::clamp(std::min((y8-31)/45.f,(222-y8)/58.f),0.f,1.f);
+                            const float shade=.38f+y8/175.f;
+                            const uint8_t rgb[]={rgba_r(coat),rgba_g(coat),rgba_b(coat)};
+                            for (int ch=0;ch<3;++ch)
+                                tinted[ch]=clamp_u8(sp[ch]+mix*(rgb[ch]*shade-sp[ch]));
+                        }
+                        const auto* src=tint?tinted:sp;
+                        blend(drow + static_cast<size_t>(x) * 4u,src[0],src[1],src[2],
+                              (static_cast<float>(sp[3]) / 255.0f) * layer_op);
                     }
                 }
             }
@@ -3761,6 +3805,7 @@ bool Studio::write_design(const std::string &id, bool apply) {
            << "      \"text_outline\": " << l.text_style.outline << ",\n"
            << "      \"text_outline_rgba\": " << l.text_style.outline_rgba << ",\n"
            << "      \"text_background_rgba\": " << l.text_style.background_rgba << ",\n"
+           << "      \"stock_tinted\": " << (l.stock_tinted ? "true" : "false") << ",\n"
            << "      \"pbr\": " << (l.pbr ? "true" : "false") << ",\n"
            << "      \"roughness\": " << l.material.roughness << ",\n"
            << "      \"metallic\": " << l.material.metallic << ",\n"
@@ -3947,6 +3992,7 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
                 if (!valid_text_style(l.text_style)) return false;
             }
             l.material = material_properties(l.finish);
+            l.stock_tinted = item.find("stock_tinted") && item.find("stock_tinted")->as_bool(false);
             l.pbr = item.find("pbr") && item.find("pbr")->as_bool(false);
             if (const auto *m = item.find("roughness")) l.material.roughness = clampf(static_cast<float>(m->as_num()), .05f, 1.0f);
             if (const auto *m = item.find("metallic")) l.material.metallic = clampf(static_cast<float>(m->as_num()), 0.f, 1.0f);
@@ -4028,7 +4074,7 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
     layer_rasters_ = std::move(loaded_rasters);
     next_layer_id_ = loaded_next_id;
     for (const auto &layer : layers_) {
-        if (layer.kind == "fill") {
+        if (layer.kind == "fill" || layer.kind == "stock") {
             color_rgba_ = layer.color_rgba;
             active_finish_ = layer.finish;
             break;

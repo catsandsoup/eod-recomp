@@ -12,6 +12,7 @@
 #include "core/host_file.h"
 #include "core/trace.h"
 #include "native_renderer.h"
+#include "cooked_interior.h"
 #include "draw_batcher.h"
 #include "hud_trace.h"
 #include "visual_inspector.h"
@@ -443,7 +444,8 @@ struct Renderer {
         uint64_t total_objects_visible = 0;
         uint64_t total_draws = 0;
         double upload_ms = 0.0;
-    } cooked_track;
+    } cooked_track, cooked_interior;
+    InteriorPlacement interior_view{};
     uint64_t frustum_tested_total = 0, frustum_culled_total = 0;
     std::unordered_map<uint64_t, std::shared_ptr<Texture>> textures;  // by content
     std::unordered_map<uint64_t, Texture *> replacements;  // by package entry, material and alpha domain
@@ -5135,7 +5137,23 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     g_finalized = true;
     FrameStats &fs = g_frames[g_cur.frame];
     const uint32_t kind = g_cur.kind % KIND_COUNT;
-    if (gs::g_skip_frame) {
+    // The indoor scene excludes outdoor display objects (flags, birds,
+    // particles and far scenery) in addition to the static track pass.
+    bool outside=false;
+    // Immediate HUD batches can cross a vblank before the world pass.
+    // Use the scene captured on submission instead of matching frame IDs.
+    if (g_cur.paint_interior) {
+        outside=kind!=KIND_QUEUE;
+        if (!outside) {
+            float distance2=0;
+            for (int i=0; i<3; ++i) {
+                const float d=g_cur.model[4*i+3]-g_r.interior_view.matrix[12+i];
+                distance2+=d*d;
+            }
+            outside=distance2>25.f;
+        }
+    }
+    if (outside || gs::g_skip_frame) {
         fs.skipped++;
         fs.k_skipped[kind]++;
         return;
@@ -6468,9 +6486,9 @@ static void raster_custom_world(const Packet &p, const Mesh &mesh) {
 #endif
 
 #ifdef EOD_PLUME
-bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
+bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, const Interior *room) {
     if (!world || !g_r.ok || !g_r.dev) return false;
-    auto &ct = g_r.cooked_track;
+    auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
     if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
 
     EOD_TRACE_ZONE("cooked_track_gpu_upload");
@@ -6512,8 +6530,8 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
     ct.total_objects_visible = 0;
     ct.total_draws = 0;
 
-    const auto verts = world->file().get<eod::assets::Vertex>(eod::assets::Section::Vertices);
-    const auto indices = world->file().get<uint32_t>(eod::assets::Section::Indices);
+    const auto verts = room ? std::span<const eod::assets::Vertex>(room->vertices) : world->file().get<eod::assets::Vertex>(eod::assets::Section::Vertices);
+    const auto indices = room ? std::span<const uint32_t>(room->indices) : world->file().get<uint32_t>(eod::assets::Section::Indices);
     if (verts.empty() || indices.empty()) return false;
     static_assert(sizeof(eod::assets::Vertex) == sizeof(Vertex), "Cooked vertex must match Plume vertex stride");
 
@@ -6535,14 +6553,15 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
         return false;
     }
 
-    const auto texels = world->file().raw(eod::assets::Section::TexelData);
-    ct.textures.resize(world->textures.size());
-    ct.tex_additive.assign(world->textures.size(), 0u);
+    const auto texels = room ? std::span<const std::byte>(room->texels) : world->file().raw(eod::assets::Section::TexelData);
+    const auto textures = room ? std::span<const eod::assets::TextureDesc>(room->textures) : world->textures;
+    ct.textures.resize(textures.size());
+    ct.tex_additive.assign(textures.size(), 0u);
     uint32_t uploaded_tex = 0;
-    for (size_t i = 0; i < world->textures.size(); ++i) {
-        const auto &td = world->textures[i];
+    for (size_t i = 0; i < textures.size(); ++i) {
+        const auto &td = textures[i];
         {
-            std::string_view sv = world->str(td.name);
+            std::string_view sv = room ? std::string_view{} : world->str(td.name);
             std::string low;
             low.reserve(sv.size());
             for (unsigned char c : sv) low.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
@@ -6587,14 +6606,14 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen) {
     ct.world = world;
     ct.upload_ms = double(platform_time_us() - t0) / 1000.0;
     std::fprintf(stderr,
-                 "[native] cooked track uploaded in %.2f ms: %zu verts (%.1f MB), %zu indices (%.1f MB), %u/%zu textures, %u objects (gen=%llu)\n",
-                 ct.upload_ms, verts.size(), double(vb_bytes) / (1024.0 * 1024.0),
+                 "[native] cooked %s uploaded in %.2f ms: %zu verts (%.1f MB), %zu indices (%.1f MB), %u/%zu textures, %u objects (gen=%llu)\n",
+                 room ? "paint.mod" : "track", ct.upload_ms, verts.size(), double(vb_bytes) / (1024.0 * 1024.0),
                  indices.size(), double(ib_bytes) / (1024.0 * 1024.0),
-                 uploaded_tex, world->textures.size(), world->object_count(), (unsigned long long)gen);
+                 uploaded_tex, textures.size(), room ? 1u : world->object_count(), (unsigned long long)gen);
     return true;
 }
 
-void draw_cooked_world(const CookedWorldCmd &cmd) {
+void draw_cooked_world(const WorldSubmission &cmd) {
     if (!enabled() || !plume_ready()) return;
     const uint64_t gen = eod::engine::active_generation();
     const eod::core::TrackWorld *world = eod::engine::active_track();
@@ -6605,8 +6624,13 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     g_active = false;
     if (!g_r.pending.empty()) flush();
 
-    if (!ensure_cooked_track_gpu(world, gen)) return;
-    auto &ct = g_r.cooked_track;
+    // A dropped frame has no matching clear, vehicle or display copy.
+    // Drawing either track pass here would overwrite the retained scene.
+    if (gs::g_skip_frame) return;
+    g_r.interior_view=cmd.interior;
+    const auto *room = cmd.interior.model;
+    if (!ensure_cooked_track_gpu(world, gen, room)) return;
+    auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
 
     EOD_TRACE_ZONE("cooked_world_draw");
     const DrawSurface &surf = cmd.packet.world_surface;
@@ -6670,6 +6694,11 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
         }
     }
 
+    if (room && !cmd.packet.pass) {
+        cl->clearColor(0, plume::RenderColor(.045f,.045f,.052f,1.f));
+        if (depth) cl->clearDepth(true,0.f);
+    }
+
     // Build world-space -> Vulkan clip-space rows once per pass (model = identity in cmd.packet).
     const Packet &cam_pkt = cmd.packet;
     double a[4][4];
@@ -6705,7 +6734,21 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
     const uint32_t pipe_add = uint32_t(B_ADD) | (1u << 4) | (0u << 6) | (1u << 7) | (color_mask << 8);
 
     ct.draws.clear();
-    const size_t n_obj = world->object_count();
+    // Replace outdoor geometry in both passes. Everything below uses the
+    // same camera, depth target, pipelines and draw loop as the track.
+    if (room && !blend_pass) {
+        for (uint32_t i=0; i<room->parts.size(); ++i) {
+            const auto tex=room->parts[i].material;
+            if (room->textures[tex].alpha==eod::assets::AlphaKind::Blend) {
+                ct.draws.push_back({uint64_t(0x10000)+i,0,i,pipe_blend,tex,M_TME|M_TCC,0});
+                continue;
+            }
+            const bool cut=room->textures[tex].alpha==eod::assets::AlphaKind::Cutout;
+            const uint32_t mode=M_TME | (cut ? M_TCC | M_ATE | (5u<<M_ATST_SHIFT) | M_AFAIL_DISCARD : 0u);
+            ct.draws.push_back({i,0,i,pipe_opaque,tex,mode,cut ? 64u : 0u});
+        }
+    }
+    const size_t n_obj = room ? 0 : world->object_count();
     uint64_t tested = 0, visible = 0;
     {
         EOD_TRACE_ZONE("cooked_world_frustum_cull");
@@ -6788,7 +6831,7 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
             });
         }
 
-        if (visual_inspector::is_active() || visual_inspector::is_capture_requested()) {
+        if (!room && (visual_inspector::is_active() || visual_inspector::is_capture_requested())) {
             const bool want_cache = visual_inspector::is_active();
             const bool want_live_pick = visual_inspector::is_capture_requested();
             Renderer::CachedCookedPass cp{};
@@ -6860,7 +6903,7 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
                 bound_set = ds;
             }
 
-            const float *M = world->world_matrices[d.obj_idx].m;
+            const float *M = room ? cmd.interior.matrix : world->world_matrices[d.obj_idx].m;
             PushConstants pc{};
             for (int c = 0; c < 4; ++c) {
                 const float *col = M + c * 4;
@@ -6887,6 +6930,9 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
             }
             pc.diffuse[0] = dif[0]; pc.diffuse[1] = dif[1]; pc.diffuse[2] = dif[2];
             pc.ambient[0] = amb[0]; pc.ambient[1] = amb[1]; pc.ambient[2] = amb[2];
+            if (room) {
+                for(int i=0;i<3;++i) {pc.ambient[i]*=.66f; pc.diffuse[i]*=.5f;}
+            }
             pc.ambient[3] = 128.0f;
             pc.mode[0] = d.mode_x;
             pc.mode[1] = d.mode_y;
@@ -6894,7 +6940,7 @@ void draw_cooked_world(const CookedWorldCmd &cmd) {
             pc.mode[3] = 0;
 
             cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
-            const auto &part = world->mesh_parts[d.part_idx];
+            const auto &part = room ? room->parts[d.part_idx] : world->mesh_parts[d.part_idx];
             cl->drawIndexedInstanced(part.index_count, 1, part.first_index, int32_t(part.base_vertex), 0);
         }
         ct.total_draws += ct.draws.size();
@@ -7000,7 +7046,7 @@ void gs_command(uint32_t kind, const void *data, uint32_t size) {
     }
     case CMD_COOKED_WORLD: {
 #ifdef EOD_PLUME
-        CookedWorldCmd cmd{};
+        WorldSubmission cmd{};
         if (size != sizeof cmd) return;
         std::memcpy(&cmd, data, sizeof cmd);
         draw_cooked_world(cmd);

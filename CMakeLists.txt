@@ -58,7 +58,9 @@ if(EOD_GEN_STALE)
   endif()
 endif()
 # compiled VU micro programs (optional: the interpreter runs everything without them)
-option(EOD_R7_RELEASE "R7 release build: physically exclude VU0/VU1 interpreters and legacy GS rasterizer" OFF)
+# Game builds share a single native renderer. Older cache files must not re-enable
+# either interpreter or a second rasterizer when upgrading an existing checkout.
+set(EOD_R7_RELEASE ON CACHE BOOL "Native Plume game with no VU interpreters or legacy rasterizer" FORCE)
 option(EOD_PUBLIC_VU_INTERPRETER "Use the interpreter without embedding captured VU instruction tables" OFF)
 if(Python3_FOUND AND NOT EOD_R7_RELEASE AND NOT EOD_PUBLIC_VU_INTERPRETER AND NOT EXISTS ${GEN_DIR}/vu_rec.inc)
   execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/vurecomp.py

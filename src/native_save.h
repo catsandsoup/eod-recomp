@@ -79,6 +79,8 @@ struct ProfileData {
 
     std::string player_name;
     std::vector<GarageSlotSummary> garage_slots;
+    // Validated vehicle:slot -> design references. Image files stay in liveries/.
+    std::string paint_bindings_json;
     ExtendedGarageData extended_garage;
     std::vector<OptionEdit> options;
 

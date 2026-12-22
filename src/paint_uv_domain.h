@@ -36,6 +36,15 @@ inline bool is_car_livery_batch(const char* batch, std::size_t bytes) {
     // 4SPS records store the original fixed-width texture alias at +8.
     // ModelLoad's per-instance slot remap does not overwrite these bytes.
     if (!batch || bytes < 24 || std::string_view(batch, 4) != "4SPS") return false;
+    // Retail groups are stored little endian at +24. Keep the stock
+    // material (including its original gloss) on trim sharing the body atlas.
+    if (bytes >= 28) {
+        const unsigned group=static_cast<unsigned char>(batch[24]) |
+            (static_cast<unsigned char>(batch[25])<<8);
+        switch(group) {
+            case 1: case 10: case 12: case 13: case 17: case 20: case 21: return false;
+        }
+    }
     const std::string_view name(batch + 8, 16);
     return is_car_livery_surface(name.substr(0, name.find('\0')));
 }

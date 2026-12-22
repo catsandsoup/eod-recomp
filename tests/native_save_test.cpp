@@ -180,7 +180,8 @@ void write_legacy_hscm(const fs::path &path, const native_save::ProfileData &p) 
 }
 
 void test_json_round_trip_omits_pant() {
-    const auto src = make_sample_profile(/*include_pant=*/true);
+    auto src = make_sample_profile(/*include_pant=*/true);
+    src.paint_bindings_json = R"({"65:0":{"car_stem":"top","design_id":"design_123"}})";
     std::string err;
     const std::string json = native_save::serialize_json(src, err);
     assert(err.empty() && !json.empty());
@@ -190,6 +191,7 @@ void test_json_round_trip_omits_pant() {
     native_save::ProfileData dst;
     assert(native_save::deserialize_json(json, dst, err));
     assert(dst.schema_version == native_save::kSchemaVersion);
+    assert(dst.paint_bindings_json == src.paint_bindings_json);
     assert(dst.sections.size() == 8);  // 9 minus Pant
     assert(get_sec(dst, native_save::kTagPant) == nullptr);
     assert(dst.money == 10000);

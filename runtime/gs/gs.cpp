@@ -1379,12 +1379,16 @@ bool apply_scene_clear(const native::SceneClear &clear, const uint8_t *packet, u
                ((clear.rgba >> 16) & 0xffu) | ((uint64_t)(clear.rgba >> 24) << 32));
     const Env &env = current_env();
     g_native_scene_clear_active = !depth_only && !bootstrap && !g_skip_frame;
-    const bool cleared = native::gs_clear_scene(env, clear);
+    // A skipped frame still consumes the typed command and its register
+    // effects. No attachments are written, just as for rectangular clears.
+    const bool cleared = g_skip_frame || native::gs_clear_scene(env, clear);
     g_native_scene_clear_active = false;
     if (!cleared) return false;
     const int rows = bootstrap ? 418 : 448;
-    if (!depth_only) vram_mark(env.fbp, env.fbw, env.fpsm_mem, 0, 0, 640, rows);
-    vram_mark(env.zbp, env.fbw, env.zpsm, 0, 0, 640, rows);
+    if (!g_skip_frame) {
+        if (!depth_only) vram_mark(env.fbp, env.fbw, env.fpsm_mem, 0, 0, 640, rows);
+        vram_mark(env.zbp, env.fbw, env.zpsm, 0, 0, 640, rows);
+    }
     if (bootstrap)
         fprintf(stderr, "[native] bootstrap color/depth initialization: 20 strips replaced\n");
     auto &path = g_path[GIF_PATH2];

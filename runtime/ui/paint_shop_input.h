@@ -63,7 +63,10 @@ std::string directional_focus(const std::vector<Widget> &widgets, std::string_vi
         const float along = horizontal ? dx * horizontal : dy * vertical;
         const float across = horizontal ? std::abs(dy) : std::abs(dx);
         if (along <= 1.f) continue;
-        const float score = along + 2.7f * across;
+        // Measure the forward gap between edges. Wide neighbouring buttons
+        // otherwise lose to a small swatch on the next row.
+        const float extent = horizontal ? (widget.w + from->w) * .5f : (widget.h + from->h) * .5f;
+        const float score = std::fmax(0.f, along - extent) + .1f * along + 2.7f * across;
         if (score < best_score) { best = &widget; best_score = score; }
     }
     return best ? best->id : std::string(current);

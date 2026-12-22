@@ -1634,6 +1634,11 @@ inline bool Context::init(bool withWindow) {
     physical = devices[std::min<size_t>(std::max(0, g_config.adapter), n - 1)];
     VkPhysicalDeviceProperties prop;
     vkGetPhysicalDeviceProperties(physical, &prop);
+#ifdef EOD_R7_RELEASE
+    if (prop.deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU &&
+        prop.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+        throw std::runtime_error("Native Plume requires a hardware GPU");
+#endif
     {
         // Vendor and driver for player bug reports (the dev box is Radeon; players mostly NVIDIA).
         VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};

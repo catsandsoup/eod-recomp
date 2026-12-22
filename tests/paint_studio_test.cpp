@@ -225,6 +225,14 @@ void test_bvh_raycast_and_screen_stroke(const std::filesystem::path &tmp_root) {
     CHECK_NEAR(hit.uv[0], 0.30f, 0.02f);
     CHECK_NEAR(hit.uv[1], 0.50f, 0.02f);
 
+    // The retail +Z front faces the viewer. Vehicle +X appears on screen left.
+    const auto front = studio.get_camera_basis();
+    CHECK_NEAR(front.right[0], -1.f, 1e-4f);
+    CHECK_NEAR(front.up[1], 1.f, 1e-4f);
+    const auto screen_left = studio.raycast_screen(.46f,.5f,16.f/9.f);
+    const auto screen_right = studio.raycast_screen(.54f,.5f,16.f/9.f);
+    CHECK(screen_left.hit && screen_right.hit && screen_left.pos[0] > screen_right.pos[0]);
+
     // A dock-reduced stage changes only presentation. Project the original
     // surface position through the new camera and ensure the pointer still
     // picks precisely the same texture coordinate.
@@ -655,6 +663,20 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
         const auto body=batch(name);
         CHECK(is_car_livery_batch(body.data(),body.size()));
         CHECK(!is_car_livery_batch(body.data(),body.size()-1));
+    }
+    // One atlas, separate render batches. A trim UV can overlap a
+    // paintable panel without transferring its original chrome to the hood.
+    std::array<char,28> panel{};
+    const auto alias=batch("Courier.tex");
+    std::copy(alias.begin(),alias.end(),panel.begin());
+    panel[26]=1;
+    for(int group:{2,3,4,5,6,9,11}) {
+        panel[24]=char(group);
+        CHECK(is_car_livery_batch(panel.data(),panel.size()));
+    }
+    for(int group:{1,10,12,13,17,20,21}) {
+        panel[24]=char(group);
+        CHECK(!is_car_livery_batch(panel.data(),panel.size()));
     }
     for(const auto* name:{"C_Detail.tex","Chassis.tex","Engine.tex","all_intr.tex","Bus2.tex"}){
         const auto detail=batch(name);

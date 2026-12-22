@@ -24,6 +24,12 @@ int main() {
     check(directional_focus(palette, "red", 0, 1) == "green", "down goes to next row");
     check(directional_focus(palette, "unknown", 0, 1) == "red", "focus recovers after changing tabs");
     check(directional_focus(palette, "blue", 1, 0) == "blue", "edge keeps focus");
+    const std::vector<Widget> vinyl = {
+        {"tools", 0, 0, 133, 32, true}, {"text", 141, 0, 122, 32, true},
+        {"swatch", 84, 36, 34, 26, true}
+    };
+    check(directional_focus(vinyl, "tools", 1, 0) == "text", "stay in row across wide buttons");
+    check(directional_focus(vinyl, "tools", 0, 1) == "swatch", "reach swatch below wide button");
     bool consumed = false;
     check(activate(true, true, "apply", "", "apply", consumed), "mouse and A commit once");
     check(!activate(true, false, "discard", "discard", "discard", consumed), "other simultaneous input cannot commit");

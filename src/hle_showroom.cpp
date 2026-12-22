@@ -16,6 +16,8 @@
 #include "career_upgrades.h"
 #include "decomp_hud_audio_cam.h"
 #include "paint_studio.h"
+#include "native_garage.h"
+#include "netplay_car.h"
 #include "platform/platform.h"
 
 extern "C" {
@@ -185,6 +187,26 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
         if (!sane(camera_ctx_addr, sizeof(RenderCameraContext))) return false;
         auto* ctx = reinterpret_cast<RenderCameraContext*>(ee_ptr(camera_ctx_addr));
         const paint_studio::CameraBasis basis = paint_studio::Studio::instance().get_camera_basis();
+
+        // Set the gameplay camera before culling, not just its final projection.
+        // Transform the orbit and its picking basis by the same driven CarObject.
+        if (const auto owner = native_garage::live_owner()) {
+            netplay_car::State car;
+            if (!netplay_car::read(owner,car)) return false;
+            const auto axis = [&](const float* v) {
+                const auto& m=car.pose;
+                return Vector3f(v[0]*m[0]+v[1]*m[3]+v[2]*m[6],
+                                v[0]*m[1]+v[1]*m[4]+v[2]*m[7],
+                                v[0]*m[2]+v[1]*m[5]+v[2]*m[8]);
+            };
+            const Vector3f center{car.pose[9],car.pose[10],car.pose[11]};
+            const Vector3f eye=center+axis(basis.eye);
+            const auto fwd=axis(basis.forward);
+            write_camera_matrix_48(camera_ctx_addr,axis(basis.right),axis(basis.up),fwd,eye);
+            // The game takes horizontal FOV in the original 4:3 viewport.
+            ctx->fov = 2.f*std::atan(std::tan(basis.fov_deg * (static_cast<float>(M_PI) / 360.f))*(4.f/3.f));
+            return true;
+        }
 
         Vector3f car_origin{0.0f, 0.0f, 0.0f};
         const uint32_t mgr_ptr = ee_r32(0x00495D80);

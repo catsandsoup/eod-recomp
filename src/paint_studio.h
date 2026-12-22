@@ -65,6 +65,9 @@ const char *tool_kind_name(ToolKind tool);
 FinishKind finish_kind_from_name(std::string_view name);
 ToolKind tool_kind_from_name(std::string_view name);
 
+// The compositor’s normalized shape coverage, also used for faithful UI thumbnails.
+float procedural_shape_coverage(std::string_view shape, float x, float y);
+
 struct RayHit {
     bool hit = false;
     float pos[3] = {};
@@ -158,6 +161,7 @@ struct Layer {
     bool mirror_readable = false;
     PaintMaterial material{};
     bool pbr = false;
+    bool stock_tinted = false;
     float skew = 0.f;
     uint32_t projector_triangle = UINT32_MAX;
     float projector_depth = .25f;
@@ -226,14 +230,14 @@ public:
     bool can_redo() const;
 
     // Painting & Livery Tools
-    void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid);
+    void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid, bool finish_only = false);
     std::vector<std::string> paintable_parts() const;
     bool fill_part(const std::string &part_name, uint32_t rgba);
     bool fill_raster_layer(uint32_t layer_id,uint32_t rgba,const std::string& part_name = {});
     uint32_t add_wear_layer(const WearSettings &settings);
     bool wear_settings(uint32_t layer_id, WearSettings &out) const;
     bool update_wear_layer(uint32_t layer_id, const WearSettings &settings);
-    void set_preview_override(bool active, uint32_t rgba, FinishKind finish);
+    void set_preview_override(bool active, uint32_t rgba, FinishKind finish, bool finish_only = false);
     bool preview_override_active() const { return preview_override_active_; }
     bool is_dirty() const { return dirty_; }
     bool apply_racing_preset(const std::string &preset_id, bool additive = false);
@@ -528,6 +532,7 @@ private:
     // Non-destructive hover preview & dirty flag
     bool dirty_ = false;
     bool preview_override_active_ = false;
+    bool preview_finish_only_ = false;
     uint32_t preview_override_rgba_ = 0xFFFFFFFFu;
     FinishKind preview_override_finish_ = FinishKind::Solid;
 

@@ -650,6 +650,10 @@ std::string serialize_json(const ProfileData &profile, std::string &err) {
         });
     }
     career["garage_slots"] = std::move(gslots);
+    if (!profile.paint_bindings_json.empty()) {
+        auto bindings=Json::parse(profile.paint_bindings_json,nullptr,false);
+        if (bindings.is_object()) career["paint_bindings"]=std::move(bindings);
+    }
 
     Json ext_obj;
     ext_obj["active_car_idx"] = profile.extended_garage.active_car_idx;
@@ -792,6 +796,8 @@ bool deserialize_json(const std::string &json_text, ProfileData &out, std::strin
         if (c.contains("player_name") && c["player_name"].is_string()) {
             out.player_name = c["player_name"].get<std::string>();
         }
+        if (c.contains("paint_bindings") && c["paint_bindings"].is_object())
+            out.paint_bindings_json=c["paint_bindings"].dump();
         if (c.contains("garage_slots") && c["garage_slots"].is_array()) {
             out.has_career = true;
             out.garage_slots.clear();
@@ -1004,6 +1010,29 @@ bool has_valid_save() {
 #endif
 }
 
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
+// Career owns only the positive garage slots. Preserve independent race,
+// split-screen and online selections when restoring a Career profile.
+static std::string binding_path() {
+    return host_path_utf8(host_path(user_data_root())/"liveries"/"garage_bindings.json");
+}
+static Json read_bindings() {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!read_all_bytes(binding_path(),bytes,error)) return Json::object();
+    auto doc=Json::parse(bytes.begin(),bytes.end(),nullptr,false);
+    if (doc.is_object() && doc.contains("bindings") && doc["bindings"].is_object()) return doc["bindings"];
+    return Json::object();
+}
+static bool career_binding(const std::string& key) {
+    auto pos=key.find(':');
+    if (!pos || pos==std::string::npos || pos+1>=key.size() || key.size()-pos>3) return false;
+    if (key.substr(0,pos).find_first_not_of("0123456789")!=std::string::npos ||
+        key.find_first_not_of("0123456789",pos+1)!=std::string::npos) return false;
+    return key.size()-pos==2 || key.substr(pos+1)<="15";
+}
+#endif
+
 bool load_into_ee() {
 #ifdef EOD_NATIVE_SAVE_HOST_ONLY
     return false;
@@ -1069,6 +1098,22 @@ bool load_into_ee() {
         }
     }
 
+    if (!profile.paint_bindings_json.empty()) {
+        auto saved=Json::parse(profile.paint_bindings_json,nullptr,false);
+        auto bindings=read_bindings();
+        if (saved.is_object()) {
+            for (auto it=bindings.begin();it!=bindings.end();) {
+                if (career_binding(it.key())) it=bindings.erase(it);
+                else ++it;
+            }
+            for (auto it=saved.begin();it!=saved.end();++it) {
+                if (career_binding(it.key()) && it.value().is_object()) bindings[it.key()]=it.value();
+            }
+            const auto text=Json{{"schema_version",1},{"bindings",bindings}}.dump(2);
+            if (!write_atomic_bytes(binding_path(),text.data(),text.size(),err))
+                LOG(LOG_CORE,"[SAVE] Could not restore paint bindings: %s",err.c_str());
+        }
+    }
     LOG(LOG_CORE, "[SAVE] loaded profile.json (money=%d, %zu sections, migrated=%d)",
         profile.money, profile.sections.size(), migrated ? 1 : 0);
     return true;
@@ -1117,6 +1162,11 @@ bool save_from_ee() {
     }
 
     std::string err;
+    auto bindings=read_bindings();
+    Json owned=Json::object();
+    for (auto it=bindings.begin();it!=bindings.end();++it)
+        if (career_binding(it.key()) && it.value().is_object()) owned[it.key()]=it.value();
+    profile.paint_bindings_json=owned.dump();
     if (!write_profile_file(profile_path(), profile, err)) {
         LOG(LOG_CORE, "[SAVE] failed to write profile.json: %s", err.c_str());
         return false;

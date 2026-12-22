@@ -165,9 +165,8 @@ void draw_part_categories(float px, At at, Heading heading, Button button,
     if(cats.empty()){at(14,56);ImGui::TextDisabled("No compatible options");}
     for(unsigned i=0;i<cats.size();++i){
         unsigned count=0;for(const auto& part:parts)if(part.category==cats[i])++count;
-        const std::string text=cats[i]+"   ·   "+std::to_string(count)+(cats[i]=="Stock assembly"?" items":" options");
-        at(14,50+i*52);
-        if(button("garage_category_"+std::to_string(i),text.c_str(),{324*px,46*px},true,state.category==cats[i])){
+        at(14,50+i*84);
+        if(button("garage_category_"+std::to_string(i),cats[i],count,state.category==cats[i])){
             state.category=cats[i];state.page=0;category_parts(parts,state);
         }
     }

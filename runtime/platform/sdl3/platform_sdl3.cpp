@@ -895,6 +895,11 @@ void platform_get_pad(int port, HostPadState *out) {
         for (int i : {6, 7, 10, 11})  // Modern gas/brake (Cross/Square) or Original L2/R2 pressure
             out->pressure[i] = frontend::shape_trigger(out->pressure[i], g_config.trigger_deadzone[p], g_config.trigger_curve[p]);
     }
+#ifndef EOD_DISPLAY_BACKEND_TEST
+    // Let the same headless controller operate retail garage menus on the
+    // gameplay side of the overlay handoff. The capture guard above still wins.
+    if (g_headless) headless_controller::poll(port,out);
+#endif
     // EOD_PAD_SCRIPT / EOD_PAD_SCRIPT1 (automated tests) replace the port
     if (!pad_script_state(port, out)) {
         static const uint16_t order[12] = {PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_TRIANGLE, PAD_CIRCLE,

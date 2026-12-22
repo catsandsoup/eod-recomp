@@ -485,8 +485,16 @@ void emit_record(DrawRecord record, int32_t key, int32_t layer) {
         ProfScope native_side(P_EE_GAME);
         scene_tap::object(record.batch, record.clip, record.matrix, record.material, key, layer);
         if (record.livery_id != 0) {
-            if (auto *obj = const_cast<scene_tap::Object *>(scene_tap::last_object()))
+            if (auto *obj = const_cast<scene_tap::Object *>(scene_tap::last_object())) {
                 obj->livery_id = record.livery_id;
+                const auto& light = native_garage::inspection_light;
+                if (record.livery_id == light.livery) {
+                    for (int i = 0; i < 3; ++i) {
+                        obj->colour_a[i] *= light.diffuse[i];
+                        obj->colour_b[i] *= light.ambient[i];
+                    }
+                }
+            }
         }
         native::ee_object(record.batch);
     }

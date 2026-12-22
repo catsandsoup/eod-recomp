@@ -29,6 +29,15 @@ private:
 // Submission scope is captured by the render queue at record creation, before
 // buckets are sorted or rendered on another thread. An explicit stock value (0)
 // must override a shared-model fallback for cars without custom artwork.
+// Only the live editor texture receives the inspection light. Both values
+// are set on the game thread before its sorted vehicle records are emitted.
+struct InspectionLight {
+    uint64_t livery = 0;
+    float diffuse[3] = {1,1,1};
+    float ambient[3] = {1,1,1};
+};
+inline thread_local InspectionLight inspection_light;
+
 struct SubmissionAppearance {
     bool active = false;
     uint64_t livery_id = 0;

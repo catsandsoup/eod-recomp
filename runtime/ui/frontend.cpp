@@ -1642,8 +1642,8 @@ void Menu::rows_quick_rail(std::vector<Row> &r) {
     if (in_career && !in_career_eve) {
         r.push_back(header("CAREER QUICK ACTIONS"));
         if (in_career_roam) {
-            r.push_back(action("qr_paint_shop", "GARAGE", "[ OPEN ]",
-                               "Choose an owned vehicle, edit paint or inspect compatible parts."));
+            r.push_back(action("qr_paint_shop", "JUMP TO PAINT SHOP", "[ ENTER ]",
+                               "Enter the garage with your current Career car. Save your paint and return to driving."));
         }
         r.push_back(action("qr_career_save", "SAVE CAREER NOW", "[ SAVE ]",
                            "Save your Career progress and extended garage immediately."));

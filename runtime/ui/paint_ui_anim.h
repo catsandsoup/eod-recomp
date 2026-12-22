@@ -15,6 +15,7 @@ struct WidgetAnim {
     float focus = 0.0f;
     float press = 0.0f;
     float scale = 1.0f;
+    float toggle = -1.0f;
 };
 
 struct AnimBank {

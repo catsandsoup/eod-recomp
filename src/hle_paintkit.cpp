@@ -28,8 +28,7 @@
 #include "live_link.h"
 #include "paint_studio.h"
 #include "native_garage.h"
-#include "native_garage_preview.h"
-#include "native_garage_scene.h"
+#include "paint_interior.h"
 #include "native_garage_damage.h"
 #include "native_garage_appearance.h"
 #include "native_garage_parts.h"
@@ -107,6 +106,11 @@ constexpr uint32_t kVehicleStride     = 0x54u;
 native_garage::Request g_garage_request;
 native_garage::Page g_garage_page = native_garage::Page::Garage;
 bool g_garage_active = false;
+uint32_t g_live_owner = 0;
+uint64_t g_applied_revision = 0;
+std::string g_applied_design;
+constexpr uint32_t kGaragePause = 0x003CDAC4u;
+bool g_paused_by_studio = false;
 bool g_garage_compat_scene = false;
 int g_garage_selected_slot = -1;
 native_garage::InstanceAppearances g_instance_appearances;
@@ -128,12 +132,10 @@ constexpr uint32_t kModelCtrlVisible  = 0x1ACu;       // mc + 428
 constexpr uint32_t kStrMid            = 0x00416568u;  // "mid" (gen/rec_072.c:3769)
 constexpr uint32_t kCarInfoStride     = 0x12Cu;       // CarMgr::info (*0x00495D80) stride (race_results.cpp)
 constexpr uint32_t kCarInfoStemOff    = 0xF8u;        // ASCII vehicle stem inside CarMgr::info
-constexpr uint32_t kVisualCarOwnerCar = 0x3Cu;        // VisualCar + 60 -> owning CarObject*
 constexpr uint32_t kVisualCarPrimary  = 0x78u;        // VisualCar + 120
 constexpr uint32_t kVisualCarHandles  = 0x21Cu;       // VisualCar + 540
 constexpr uint32_t kVisualCarRecords  = 0x220u;       // VisualCar + 544
 constexpr uint32_t kVisualCarCountPtr = 0x224u;       // VisualCar + 548
-constexpr uint32_t kVisualCarLodIdx   = 0x54Cu;       // VisualCar + 1356
 constexpr uint32_t kVisualCarSize     = 0x654u;
 constexpr uint32_t kFltOneBits        = 0x3F800000u;
 constexpr float kDefaultStudioFovRad  = 0.837758f;    // 48 deg fallback (matches Studio default)
@@ -230,7 +232,8 @@ std::string resolve_car_stem(uint32_t vehicle_id) {
 
 std::vector<uint32_t> compatible_stock_paints(uint32_t vehicle_id, const std::string& stem, bool career) {
     const uint32_t canonical = career && vehicle_id < 130u ? 800u + vehicle_id : vehicle_id;
-    std::vector<uint32_t> compatible{vehicle_id};
+    std::vector<uint32_t> compatible{canonical};
+    if (canonical != vehicle_id) compatible.push_back(vehicle_id);
     for (const auto& car : session_catalog::vehicles()) {
         if (car.number != canonical || car.name != stem || car.is_trailer) continue;
         for(uint32_t id:session_catalog::paints(car.name))
@@ -269,6 +272,20 @@ bool iequals_ascii(const std::string &a, const std::string &b) {
     return true;
 }
 
+// 0x189380 writes to the physics message at CarObject+4. 0x21BDF0
+// reads that same offset from VisualCar+52. +60 points to the current
+// frame's message, never to the CarObject that owns the appearance.
+uint32_t visual_owner(uint32_t visual) {
+    const uint32_t key=ee_r32(visual+52);
+    const uint32_t count=ee_r32(0x003CE548u);
+    if (count>battle_layout::kMaxCars*2) return 0;
+    for (uint32_t i=0;i<count;++i) {
+        const auto car=ee_r32(battle_layout::kCarObjList+4*i);
+        if (sane(car,8) && ee_r32(car+4)==key) return car;
+    }
+    return 0;
+}
+
 void collect_model_handles_from_visual_car(uint32_t vc, std::vector<uint32_t> &out) {
     if (!sane(vc, 0x554u)) return;
     const uint32_t handles = ee_r32(vc + kVisualCarHandles);
@@ -297,7 +314,7 @@ std::vector<uint32_t> collect_unshared_handles_for_car(uint32_t owner) {
     for (uint32_t i = 0; i < cars.limit(); ++i) {
         const uint32_t vc = cars.entry(i);
         if (!sane(vc, kVisualCarSize)) continue;
-        collect_model_handles_from_visual_car(vc, ee_r32(vc + kVisualCarOwnerCar) == owner ? handles : other_handles);
+        collect_model_handles_from_visual_car(vc, visual_owner(vc) == owner ? handles : other_handles);
     }
     std::erase_if(handles, [&](uint32_t handle) {
         return std::find(other_handles.begin(), other_handles.end(), handle) != other_handles.end();
@@ -318,7 +335,7 @@ uint32_t career_vehicle_owner(uint32_t vehicle_id, int garage_slot) {
     }
     VisualCarTraversal cars(false);
     if (session_ee_state() == EEStateKind::CareerRoam && cars.limit() == 1u && sane(cars.entry(0), kVisualCarSize))
-        return ee_r32(cars.entry(0) + kVisualCarOwnerCar);
+        return visual_owner(cars.entry(0));
     return 0;
 }
 
@@ -581,7 +598,7 @@ bool fill_world_state(eod::live_link::WorldStateSnapshot &out) {
     out.career_garage_count = eod::Garage_GetCarCount();
     // kCurrentVehicleId is the retail Paint Shop request, which can be zero
     // or stale at Homebase. Report the owned vehicle identity instead.
-    const uint32_t active_slot = eod::Garage_GetActiveCarIndex();
+    const uint32_t active_slot = guest_call(f_002E2EC8);
     out.career_current_vehicle_id = 0xFFFFFFFFu;
     if (native_garage::is_active() && native_garage::context().origin == native_garage::Origin::Career) {
         out.career_current_vehicle_id = studio.vehicle_id();
@@ -1012,7 +1029,7 @@ extern "C" void f_002D5180(void) {
     if (studio.open(vehicle_id, garage_slot, car_stem, pg_model_handle,
         compatible_stock_paints(vehicle_id,car_stem,true))) {
         g_garage_request = {native_garage::Origin::Career, vehicle_id, 0, car_stem};
-        g_garage_page = native_garage::Page::Garage;
+        g_garage_page = native_garage::Page::PaintShop;
         g_garage_selected_slot = garage_slot;
         g_garage_active = true;
         g_garage_compat_scene = true;
@@ -1278,23 +1295,23 @@ bool open_from_menu(const Request& request, std::string& error) {
         error = "Choose a compatible vehicle first."; return false;
     }
     sync_studio_game_data_root();
-    // The original Career Paint Garage owns the real game-rendered vehicle,
-    // bay and safe resource transition. Reuse its ordinary Sweeny's Garage
-    // route for the single native owned car. Multi-car selection stays on the
-    // native assembly until retail model_control can switch owned instances.
-    if (selected.origin == Origin::Career && slot == 0 && eod::Garage_GetCarCount() == 1 &&
-        g_ram && !netplay::session().active()) {
-        const uint32_t cdb_addr = ee_r32(kCDBupgrPtr);
-        if (sane(cdb_addr, sizeof(eod::CDBupgr))) {
-            const auto* cdb = reinterpret_cast<const eod::CDBupgr*>(ee_ptr(cdb_addr));
-            if (cdb->car_count == 1 && cdb->cars[0].vehicle_id == selected.vehicle_id) {
-                ee_w32(kCurrentVehicleId, selected.vehicle_id); // f_002D60B0
-                ee_w32(kSweenyReopenFlag, 0u);
-                ee_w32(0x003D937Cu, 0u); // Never let f_002DE1A0 stomp CDBupgr on Sweeny's Garage entry
-                guest_call(f_002E2F00, 1u); // Enter through CareerRun, not inside overlay rendering.
-                error.clear();
-                return true;
-            }
+    // Keep the game world and VisualCar alive. The archive mesh in Studio
+    // serves UV picking only. No scene transition, reload or model swap.
+    uint32_t owner = 0;
+    native::InteriorPlacement bay{};
+    if (selected.origin == Origin::Career) {
+        if (session_ee_state()!=EEStateKind::CareerRoam) { error="Enter the garage during Career free roam."; return false; }
+        owner = career_vehicle_owner(selected.vehicle_id,slot);
+        netplay_car::State car;
+        LOG(LOG_CORE, "[garage] Career slot=%d id=%u stem=%s owner=%08x",slot,selected.vehicle_id,selected.car_stem.c_str(),owner);
+        if (!owner || !netplay_car::read(owner,car) || netplay::session().active()) {
+            error = "Enter Drive Around with your owned car before opening the Garage.";
+            return false;
+        }
+        bay=paint_room(studio.game_data_root(),car.pose);
+        if (!bay.model) {
+            error="Could not load paint.mod and its textures from PAINTKIT.RES.";
+            return false;
         }
     }
     if (!studio.open(selected.vehicle_id, slot, selected.car_stem, kInvalidModelHandle,
@@ -1308,9 +1325,15 @@ bool open_from_menu(const Request& request, std::string& error) {
     if (selected.origin != Origin::Career) {
         for (auto& binding : g_race_seat_bindings) clear_race_binding(binding);
     }
+    native::active_interior=bay;
+    g_live_owner = owner;
+    g_applied_revision = studio.applied_preview_revision();
+    g_applied_design = studio.design_id();
+    g_paused_by_studio = owner && ee_r32(kGaragePause)==0;
+    if (g_paused_by_studio) ee_w32(kGaragePause,1);
     g_garage_request = std::move(selected);
     g_garage_selected_slot = slot;
-    g_garage_page = Page::Garage;
+    g_garage_page = owner ? Page::PaintShop : Page::Garage;
     g_garage_active = true;
     g_garage_compat_scene = false;
     set_damage_preview(studio,false);
@@ -1325,11 +1348,27 @@ void set_remote_appearance(uint32_t owner, uint64_t livery_id) {
 
 const Request& context() { return g_garage_request; }
 bool is_active() { return g_garage_active && paint_studio::Studio::instance().is_open(); }
+uint32_t live_owner() { return is_active() ? g_live_owner : 0; }
 bool uses_compatibility_scene() { return g_garage_compat_scene; }
 Page page() { return g_garage_page; }
 void set_page(Page value) { if (is_active()) g_garage_page = value; }
 
+// Allow the retail modal to release the car and restore its transform
+// before freezing it for the studio camera.
+static int pending_paint_frames = 0;
+void request_paint_after_menu() { pending_paint_frames = 2; }
+
 void tick() {
+    if (pending_paint_frames) {
+        const uint32_t home = g_ram ? ee_r32(0x003CDA04u) : 0;
+        if (!sane(home, 3068) || session_unwind_active()) {
+            pending_paint_frames = 0;
+        } else if (ee_r32(0x003CDA00u) == 9 && ee_r32(home + 3064) && --pending_paint_frames == 0) {
+            std::string reason;
+            if (!open_from_menu({Origin::Career}, reason))
+                LOG(LOG_CORE, "[garage] Career Paint selection failed: %s", reason.c_str());
+        }
+    }
     if (!g_garage_active || g_garage_compat_scene) return;
     auto& studio = paint_studio::Studio::instance();
     const auto mode = session_ee_state();
@@ -1339,8 +1378,21 @@ void tick() {
         std::clamp(static_cast<float>(now - last_camera_tick) * 1e-6f, 0.0f, 0.1f) : 1.0f / 60.0f;
     last_camera_tick = now;
     if (studio.is_open()) studio.tick_camera(dt);
+    const bool lost_owner = g_live_owner &&
+        (mode != EEStateKind::CareerRoam || career_vehicle_owner(g_garage_request.vehicle_id,g_garage_selected_slot)!=g_live_owner);
+    if (g_paused_by_studio && !lost_owner && studio.is_open() && !ee_r32(kGaragePause))
+        ee_w32(kGaragePause,1);
+    if (g_live_owner && !lost_owner && studio.is_open() &&
+        g_applied_revision != studio.applied_preview_revision()) {
+        // Keep comparison tied to the last applied texture even as the
+        // working texture changes again in this same editing session.
+        const auto saved = studio.upload_saved_livery_for_car(studio.vehicle_id(),g_garage_selected_slot,studio.car_stem());
+        if (saved) g_instance_appearances.set(g_live_owner,saved);
+        g_applied_revision = studio.applied_preview_revision();
+        g_applied_design = studio.design_id();
+    }
     const bool room_left = g_garage_request.origin == Origin::Online && !netplay::session().active();
-    if (studio.is_open() && (room_left || session_unwind_active() || mode == EEStateKind::OnlineMatch ||
+    if (studio.is_open() && (lost_owner || room_left || session_unwind_active() || mode == EEStateKind::OnlineMatch ||
         mode == EEStateKind::CareerEve || mode == EEStateKind::SoloAction || mode == EEStateKind::SplitScreen)) {
         // The caller has started an event or disconnected. Preserve authoring
         // work as a draft before allowing the runtime transition to continue.
@@ -1348,6 +1400,15 @@ void tick() {
         studio.close(false);
     }
     if (!studio.is_open()) {
+        if (g_paused_by_studio && mode == EEStateKind::CareerRoam && g_ram && ee_r32(kGaragePause)==1) ee_w32(kGaragePause,0);
+        // Re-enter the same retail Upgrades / Paint / Drive chooser for
+        // either entry point. Only Drive hands controls back to free roam.
+        if (g_live_owner && !lost_owner && !session_unwind_active())
+            career_warp_arm(4,-1,1);
+        g_paused_by_studio = false;
+        inspection_light = {};
+        native::active_interior={};
+        g_live_owner = 0;
         if (g_garage_request.origin == Origin::Career && g_ram) bind_saved_liveries_pass(true);
         set_damage_preview(studio,false);
         g_garage_active = false;
@@ -1378,6 +1439,7 @@ bool select_owned_car(int slot, std::string& error) {
         error = "Return to the vehicle selector to choose another car."; return false;
     }
     if (slot == g_garage_selected_slot) return true;
+    if (live_owner()) { error="Switch cars in Career before editing another vehicle."; return false; }
     auto& studio = paint_studio::Studio::instance();
     if (studio.is_dirty()) { error = "Save or discard this working livery before changing cars."; return false; }
     if (slot < 0 || static_cast<uint32_t>(slot) >= eod::Garage_GetCarCount()) { error = "This car is no longer owned."; return false; }
@@ -1493,6 +1555,7 @@ VehicleInspection inspect_condition() {
 }
 
 bool install_part(uint32_t key, std::string& error) {
+    if (is_active() && page()==Page::PaintShop) { error="Performance upgrades belong in the Auto Shop."; return false; }
     if (key >= retail_parts::kStockFront) { error = "Stock inspection has no installation transaction."; return false; }
     PartContext c = part_context();
     if (!c.error.empty()) { error = c.error; return false; }
@@ -1500,110 +1563,6 @@ bool install_part(uint32_t key, std::string& error) {
                            g_config.career_multistage_upgrades, g_config.career_free_swap, error)) return false;
     std::memcpy(ee_ptr(c.save_addr), &c.save, sizeof(c.save));
     error.clear();
-    return true;
-}
-
-} // namespace native_garage
-
-namespace native_garage {
-static bool render_design_preview_scene(const std::vector<uint8_t>& canvas, uint32_t texture_width, uint32_t texture_height,
-                                        const paint_studio::PaintMaterial& material, int width, int height,
-                                        const paint_studio::CameraBasis& camera, paint_studio::PreviewLighting lighting,
-                                        std::vector<uint32_t>& rgba,
-                                        const std::vector<paint_studio::MeshTriangle>* body_override = nullptr) {
-    const auto& studio = paint_studio::Studio::instance();
-    if (!is_active()) return false;
-    static scene::Room room;
-    static std::string source_root, source_stem;
-    if (source_root != studio.game_data_root() || source_stem != studio.car_stem()) {
-        source_root = studio.game_data_root();
-        source_stem = studio.car_stem();
-        scene::load(room, host_path(source_root), source_stem);
-    }
-    const auto& mesh = body_override ? *body_override : studio.mesh_triangles();
-    // A partial shell cannot stand in for the selected assembled vehicle.
-    // The overlay already exposes an unavailable-preview state on failure.
-    return scene::render(room, mesh, camera, canvas,
-        texture_width, texture_height, width, height, rgba, material, lighting);
-}
-
-bool render_design_preview(const std::vector<uint8_t>& canvas, uint32_t texture_width, uint32_t texture_height,
-                           const paint_studio::PaintMaterial& material, int width, int height, std::vector<uint32_t>& rgba) {
-    const auto& studio = paint_studio::Studio::instance();
-    const auto& mesh = studio.mesh_triangles();
-    if (mesh.empty() || width <= 0 || height <= 0) return false;
-    // The gallery reference frames the vehicle within its thumbnail, independent
-    // of the live editor camera and the space reserved for editor controls.
-    scene::Vec minimum{INFINITY, INFINITY, INFINITY}, maximum{-INFINITY, -INFINITY, -INFINITY};
-    for (const auto& triangle : mesh) for (const auto& vertex : triangle.v)
-        for (int axis=0; axis<3; ++axis) {
-            minimum[axis]=std::min(minimum[axis], vertex[axis]);
-            maximum[axis]=std::max(maximum[axis], vertex[axis]);
-        }
-    const auto center=scene::scale(scene::plus(minimum,maximum),.5f);
-    const auto extent=scene::sub(maximum,minimum);
-    const float distance=std::max(1.f,std::sqrt(scene::dot(extent,extent))*1.1f);
-    const auto direction=scene::unit({.72f,.19f,.68f});
-    const auto eye=scene::plus(center,scene::scale(direction,distance));
-    const auto forward=scene::scale(direction,-1.f);
-    const auto right=scene::unit({-forward[2],0.f,forward[0]});
-    const scene::Vec up{-right[2]*forward[1],right[2]*forward[0]-right[0]*forward[2],right[0]*forward[1]};
-    const float aspect=static_cast<float>(width)/height;
-    float half_height=.1f;
-    for (const auto& triangle : mesh) for (const auto& vertex : triangle.v) {
-        const auto relative=scene::sub({vertex[0],vertex[1],vertex[2]},eye);
-        const float depth=scene::dot(relative,forward);
-        if (depth>0.f) {
-            half_height=std::max(half_height,std::abs(scene::dot(relative,right))/depth/(aspect*.82f));
-            half_height=std::max(half_height,std::abs(scene::dot(relative,up))/depth/.78f);
-        }
-    }
-    paint_studio::CameraBasis camera;
-    for (int axis=0; axis<3; ++axis) {
-        camera.eye[axis]=eye[axis];camera.target[axis]=center[axis];camera.forward[axis]=forward[axis];
-        camera.right[axis]=right[axis];camera.up[axis]=up[axis];
-    }
-    camera.fov_deg=std::clamp(2.f*std::atan(half_height)*180.f/3.14159265358979323846f,15.f,90.f);
-    return render_design_preview_scene(canvas, texture_width, texture_height, material, width, height,
-                                       camera, paint_studio::PreviewLighting::Garage, rgba);
-}
-
-bool render_body_preview(int width, int height, std::vector<uint32_t>& rgba) {
-    const auto& studio = paint_studio::Studio::instance();
-    if (!is_active()) return false;
-    // A static inspection view should not rerasterize the scene between UI
-    // frames. The content hash is cached by Studio until pixels are edited.
-    struct PreviewCache {
-        std::string root, stem, canvas_hash;
-        paint_studio::CameraBasis camera{};
-        paint_studio::PaintMaterial material{};
-        int width=0,height=0;
-        paint_studio::PreviewLighting lighting=paint_studio::PreviewLighting::Garage;
-        std::vector<uint32_t> rgba;
-    };
-    static PreviewCache cache;
-    const auto camera=studio.get_camera_basis();
-    const bool compare=studio.applied_comparison()&&studio.has_applied_preview();
-    const auto material=compare?studio.applied_preview_material():studio.preview_material();
-    const auto hash=compare?("applied:"+std::to_string(studio.applied_preview_revision())):studio.canvas_sha256();
-    const auto root=studio.game_data_root();
-    const auto stem=studio.car_stem();
-    const auto lighting=studio.preview_lighting();
-    const bool damage=damage_preview_active();
-    if(!damage&&!cache.rgba.empty()&&cache.root==root&&cache.stem==stem&&cache.canvas_hash==hash&&
-       cache.width==width&&cache.height==height&&cache.lighting==lighting&&scene::camera_equal(cache.camera,camera)&&
-       cache.material.roughness==material.roughness&&cache.material.metallic==material.metallic&&
-       cache.material.clearcoat==material.clearcoat&&cache.material.effect==material.effect){
-        rgba=cache.rgba;
-        return true;
-    }
-    const auto& pixels=compare?studio.applied_preview_rgba():studio.canvas_rgba();
-    const auto tw=compare?studio.applied_preview_width():studio.width();
-    const auto th=compare?studio.applied_preview_height():studio.height();
-    std::vector<paint_studio::MeshTriangle> deformed;
-    if(damage&&!damage_preview_mesh(studio,deformed)) return false;
-    if(!render_design_preview_scene(pixels,tw,th,material,width,height,camera,lighting,rgba,damage?&deformed:nullptr))return false;
-    if(!damage) cache={root,stem,hash,camera,material,width,height,lighting,rgba};
     return true;
 }
 
@@ -1622,8 +1581,25 @@ void submit_vehicle_geometry(void (*submit)(void)) {
         submit();
         return;
     }
-    const uint32_t owner = ee_r32(visual_car + kVisualCarOwnerCar);
-    native_garage::AppearanceScope scope(g_instance_appearances.get(owner));
+    const uint32_t owner = visual_owner(visual_car);
+    // Only replace the paintable material on the current owner. No shared
+    // model binding, so unrelated vehicles with the same body stay stock.
+    uint64_t appearance = g_instance_appearances.get(owner);
+    if (owner && owner == native_garage::live_owner()) {
+        auto& studio = paint_studio::Studio::instance();
+        using Light = paint_studio::PreviewLighting;
+        auto& light = native_garage::inspection_light;
+        switch (studio.preview_lighting()) {
+            case Light::Daylight: light={studio.livery_id(),{1.35f,1.3f,1.22f},{1.2f,1.2f,1.2f}}; break;
+            case Light::Night: light={studio.livery_id(),{.36f,.46f,.7f},{.45f,.55f,.85f}}; break;
+            case Light::Neutral: light={studio.livery_id(),{.68f,.68f,.68f},{1.5f,1.5f,1.5f}}; break;
+            default: light={}; break;
+        }
+        if (!studio.applied_comparison() && (studio.is_dirty() || studio.edit_active() ||
+            studio.preview_override_active() || studio.design_id()!=g_applied_design || light.livery))
+            appearance = studio.livery_id();
+    }
+    native_garage::AppearanceScope scope(appearance);
     submit();
 }
 }

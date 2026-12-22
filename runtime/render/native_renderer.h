@@ -315,6 +315,7 @@ struct Packet {
     uint32_t fge, fogcol;
     float fog_range[3];
     bool editor_environment;
+    bool paint_interior;        // scene at submission, including HUD queued across vblank
     bool retail_shadow_view;    // 0x30A580, one active retail viewport at ShadowBegin
     // the rest of the EE render state in effect when it was queued (stage R5 A2): render flags
     // *0x4D8BC8 (0x365540), blend select *0x4D8B78 (0x3654E0), TEX1 K template *0x4D8BAC and MXL
