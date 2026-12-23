@@ -1,0 +1,21 @@
+# UI mock-ups: index
+For agents. Mock-ups define how a screen looks and behaves before it is built in C++. Nothing here is game code or shipped. Update this table in the same commit as any mock-up change.
+
+| Feature | Where | Status | Spec |
+|---|---|---|---|
+| Workshop, mod manager, lobby mod sharing, hero shots | `workshop/current/index.html` | CURRENT: owner likes it, no final sign-off yet. Do not build | `docs/WORKSHOP_SPEC.md` |
+| Workshop flow test | `workshop/archive/01-low-fidelity/index.html` | ARCHIVED: replaced by the above | same |
+| Garage, Paint Shop, Parts, Design Library (81 screens) | `paint_shop/remaster/index.html` | BUILT in part: approved targets, check the acceptance file for what is live | `docs/PAINT_SHOP_*.md` |
+| First Paint Shop sketches | `paint_shop/01_*.jpg` to `03_*.jpg`, `paint_shop/2399DCAB*.jpeg` | ARCHIVED: replaced by `remaster/`. Left in place | none |
+
+## Folders for each feature
+- `current/`: being designed. Exactly one version. Change it in place.
+- `to-build/`: the owner has signed it off. Build this. Create by `git mv current to-build`.
+- `archive/NN-name/`: replaced, or built and live. Never build from it.
+Create a folder only when something goes in it. A new design round after sign-off starts a new `current/`; when it is signed off, the old `to-build/` moves to `archive/`.
+
+## Rules
+- Statuses: CURRENT, TO BUILD, BUILT, ARCHIVED. Only the owner's own words move something to TO BUILD.
+- Research, then a low-fidelity flow tested by controls, then high fidelity with real game art, then sign-off, then C++.
+- When a mock-up and its spec differ, follow the mock-up and fix the spec.
+- Keep pictures as separate files beside the page so changes stay small. This repository is public: no real player names, codes, addresses or keys.
