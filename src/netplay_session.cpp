@@ -1176,9 +1176,11 @@ struct Session::Impl {
         auto it=appearance_layouts.find(stem);
         if(it==appearance_layouts.end()) {
             if(appearance_layouts.size()>=kMaxPlayers) return false;
-            it=appearance_layouts.emplace(stem,paint_studio::Studio::instance().network_layout(stem)).first;
+            auto layout=paint_studio::Studio::instance().network_layout(stem);
+            if(layout.empty()) return false; // never cache a failed read: it would reject this car's paint all session
+            it=appearance_layouts.emplace(stem,std::move(layout)).first;
         }
-        return !it->second.empty() && it->second==offer.layout;
+        return it->second==offer.layout;
     }
     void receive_appearance_offer(const livery::Offer& offer) {
         if(!offer.stock()) {

@@ -1,14 +1,118 @@
 #include "../../runtime/core/host_file.h"
 #include "cooker/cooker.h"
+#include "cooker/nascar_track.h"
 #include "cooker/retail_formats.h"
 #include "core/jobs.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
+#include "mods/mod_package.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <map>
 #include <string>
+#include <vector>
+
+namespace {
+namespace fs = std::filesystem;
+using Bytes = std::vector<uint8_t>;
+
+Bytes read_all(const fs::path &p) {
+    std::ifstream f(p, std::ios::binary);
+    return Bytes(std::istreambuf_iterator<char>(f), {});
+}
+bool write_all(const fs::path &p, const Bytes &b) {
+    fs::create_directories(p.parent_path());
+    std::ofstream f(p, std::ios::binary);
+    f.write(reinterpret_cast<const char *>(b.data()), std::streamsize(b.size()));
+    return bool(f.flush());
+}
+
+// Every track of a NASCAR: Dirt to Daytona disc (mounted or unpacked) -> one .eodmod each.
+int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir) {
+    using namespace eod::cooker;
+    const auto t0 = std::chrono::steady_clock::now();
+    std::string err;
+    Archive donor;
+    if (!donor.open(retail / "DATA/TRACKS/WELCH.TRK", err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    std::vector<Bytes> archives;
+    std::map<std::string, std::span<const uint8_t>> textures, res;
+    std::map<std::string, size_t> by_stem;
+    for (const char *dir : {"DATA/TRACKS", "DATA/TRACKS2"})
+        for (const auto &e : fs::directory_iterator(nascar / dir))
+            if (e.path().extension() == ".TRK") { by_stem[e.path().stem().string()] = archives.size(); archives.push_back(read_all(e.path())); }
+    auto lower = [](std::string s) { for (char &c : s) c = char(std::tolower((unsigned char)c)); return s; };
+    std::vector<SourceMember> members;
+    for (const auto &a : archives)
+        if (read_source_archive(a, members, err)) for (const auto &m : members) if (m.fourcc == "TEX ") textures.emplace(lower(m.name), m.data);
+    const Bytes common = read_all(nascar / "DATA/RES/COMMON.RES"), ui = read_all(nascar / "DATA/RES/UIBIG.RES");
+    for (const Bytes *b : {&common, &ui}) {
+        if (!read_source_archive(*b, members, err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+        for (const auto &m : members) res.emplace(lower(m.name), m.data);
+    }
+    const auto names = source_track_names(res["tracks.val"]);
+    std::vector<std::string> lines(names.size());
+    std::vector<char> ok(names.size(), 0);
+    eod::core::JobSystem jobs;
+    jobs.parallel_for(names.size(), 1, [&](std::size_t b, std::size_t e) {
+        for (std::size_t i = b; i < e; ++i) {
+            const SourceTrackName &n = names[i];
+            TrackConvertReport r;
+            std::string why;
+            const auto it = by_stem.find(n.disc_stem);
+            Bytes trk;
+            TrackConvertInput in;
+            in.donor = &donor;
+            in.name = n;
+            in.find_texture = [&](std::string_view t) { auto f = textures.find(lower(std::string(t))); return f == textures.end() ? std::span<const uint8_t>{} : f->second; };
+            const fs::path work = out_dir / ".work" / n.mod_stem, cooked = out_dir / ".work" / (n.mod_stem + ".eodtrack");
+            const std::string file = "DATA/TRACKS/" + n.mod_stem + ".TRK";
+            bool good = it != by_stem.end();
+            if (!good) why = "not on the disc";
+            if (good) { in.source = archives[it->second]; good = convert_source_track(in, trk, r, why); }
+            if (good) good = write_all(work / file, trk) && cook_added_track(retail, work / file, cooked, why);
+            if (good) {
+                std::span<const uint8_t> pic;
+                for (const char *tail : {".img", "n.img"}) if (auto p = res.find("l-" + lower(n.slug) + tail); pic.empty() && p != res.end()) pic = p->second;
+                const Bytes png = menu_picture_png(pic);
+                if (png.empty()) { good = false; why = "no menu picture"; } else good = write_all(work / "preview.png", png);
+            }
+            const fs::path pkg = out_dir / (n.slug + " (NASCAR).eodmod");
+            if (good) {
+                eod::mods::Manifest m;
+                m.id = eod::mods::sha256_hex("nascar-dirt-to-daytona/track/" + lower(n.slug)).substr(0, 32);
+                m.kind = eod::mods::Kind::Track;
+                m.title = n.name + " " + n.longname + " (NASCAR)";
+                m.author = "Monty";
+                m.description = "The full track from NASCAR: Dirt to Daytona, with its racing line and scenery.";
+                m.tags = {"track", "nascar"};
+                good = eod::mods::write_package(work, m, pkg, why);
+            }
+            ok[i] = good;
+            char t[1200];
+            std::string blank;
+            size_t boards = 0;
+            for (const auto &x : r.blank_textures) if (x.starts_with("#pit")) ++boards; else blank += (blank.empty() ? "" : ",") + x;
+            std::snprintf(t, sizeof t,
+                          "%s %-14s %-8s leaves=%u static=%u display=%u placed=%u night=%u lowdetail=%u marker=%u parts=%u tex=%u tris=%u walls=%u gates=%u "
+                          "line=%u lap=%.0f dirt=%d oval=%d nightrace=%d shift=%.0f,%.0f x=%.0f..%.0f z=%.0f..%.0f borrowed=%zu pitboards=%zu blank=%s size=%.2fMB %s",
+                          good ? "OK  " : "FAIL", n.slug.c_str(), n.mod_stem.c_str(), r.leaves, r.statics, r.display_objects, r.baked, r.night_only,
+                          r.lower_detail, r.markers, r.parts, r.textures, r.ground_triangles, r.solids, r.gate_solids, r.line_nodes, r.lap_length,
+                          r.dirt, r.oval, r.night, r.shift[0], r.shift[1], r.extent[0], r.extent[1], r.extent[2], r.extent[3], r.borrowed_textures.size(), boards,
+                          blank.c_str(), good ? double(fs::file_size(pkg)) / 1e6 : 0.0, why.c_str());
+            lines[i] = t;
+        }
+    });
+    for (const auto &l : lines) std::printf("%s\n", l.c_str());
+    const auto good = std::count(ok.begin(), ok.end(), 1);
+    std::printf("%zd of %zu tracks in %.2f s\n", good, names.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    return good == std::ptrdiff_t(names.size()) ? 0 : 1;
+}
+}  // namespace
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -19,12 +123,14 @@ int main(int argc, char **argv) {
                      "  %s decode-modl <archive> <member>\n"
                      "  %s decode-tex <archive> <member>\n"
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
-                     "  %s cook <disc_root> <cooked_dir>\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s cook <disc_root> <cooked_dir>\n"
+                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
     const std::string cmd = argv[1];
+    if (cmd == "nascar-tracks" && argc >= 5) return nascar_tracks(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]));
     if (cmd == "cook" && argc >= 4) {
         eod::cooker::CookOptions opt;
         opt.disc_root = host_path(argv[2]);

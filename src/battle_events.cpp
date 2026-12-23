@@ -513,11 +513,15 @@ void battle_events_end_blank_map() {
     for (uint32_t i = 0; i < kContestStride; i += 4) ee_w32(cp + i, 0);
 }
 
+void (*battle_events_after_native_eves)() = nullptr;
+uint32_t battle_events_relocate_table(uint32_t base, uint32_t size) { return relocate_valt(base, size); }
+
 void battle_events_set_alternate_root(const char *path) { alternate_root_override = path ? path : ""; }
 
 extern "C" void f_001244A8(void) {
     ++load_depth;
     eod_battle_001244A8();
+    if (load_depth == 1 && battle_events_after_native_eves) battle_events_after_native_eves();
     --load_depth;
     // Includes call 124870 -> 1244A8 recursively. Wait until all native Eves
     // exist; the caller subsequently sorts/remaps them through 1248E0 and

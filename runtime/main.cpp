@@ -8,6 +8,7 @@
 // current directory.
 #include <chrono>
 #include <thread>
+#include "../src/paint_studio.h"
 #include "vfs/custom_map.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
@@ -731,6 +732,8 @@ int main(int argc, char **argv) {
               "(crc %08x, expected %08x). Only the NTSC-U v1.00 release is supported.",
               crc, ee_elf_crc32);
     g_game_root = root;
+    // Online paint is checked against the car files in every lobby, not only once a Paint Shop has opened.
+    paint_studio::Studio::instance().set_game_data_root(root);
     LOG(LOG_CORE, "game root: %s", root.c_str());
     if (import_card) {  // copy this game's saves from a PCSX2 memory card into port 0's folder
         std::vector<Ps2McSave> saves;

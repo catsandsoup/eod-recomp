@@ -1925,9 +1925,42 @@ std::vector<fs::path> list_dir(const fs::path &dir, std::string_view ext_upper) 
     return out;
 }
 
+void open_shared(Disc &disc, const fs::path &disc_root) {
+    disc.root = disc_root;
+    for (const char *r : kSharedRes) {
+        auto a = std::make_unique<Archive>();
+        std::string err;
+        if (!a->open(disc_root / "DATA" / "RES" / r, err)) continue;
+        if (std::string_view(r) == "RACE.RES") disc.race = a.get();
+        if (std::string_view(r) == "COMMON.RES") disc.common = a.get();
+        disc.shared.push_back(std::move(a));
+    }
+}
+
 }  // namespace
 
 // =================================================================== API
+bool cook_added_track(const fs::path &disc_root, const fs::path &trk, const fs::path &out, std::string &error) {
+    Disc disc;
+    open_shared(disc, disc_root);
+    std::vector<uint8_t> bytes;
+    uint8_t sha[32];
+    if (!read_file(trk, bytes)) { error = "cannot read " + trk.string(); return false; }
+    Sha256 h;
+    h.update(bytes.data(), bytes.size());
+    h.finish(sha);
+    JobResult r = cook_track(disc, trk, sha);
+    if (!r.ok) { error = r.error; return false; }
+    std::error_code ec;
+    fs::create_directories(out.parent_path(), ec);
+    const fs::path part = out.string() + ".part";
+    if (!write_file_synced(part, r.bytes)) { error = "cannot write " + part.string(); return false; }
+    fs::rename(part, out, ec);
+    if (ec) { error = ec.message(); return false; }
+    std::fprintf(stderr, "[cook] %s\n", r.summary.c_str());
+    return true;
+}
+
 CookReport cook_disc(const CookOptions &opt) {
     const auto t0 = std::chrono::steady_clock::now();
     CookReport rep;
@@ -1966,15 +1999,7 @@ CookReport cook_disc(const CookOptions &opt) {
     for (size_t i = 0; i < inputs.size(); ++i) rel[i] = fs::relative(inputs[i], disc_root, ec).generic_string();
 
     Disc disc;
-    disc.root = disc_root;
-    for (const char *r : kSharedRes) {
-        auto a = std::make_unique<Archive>();
-        std::string err;
-        if (!a->open(data / "RES" / r, err)) continue;
-        if (std::string_view(r) == "RACE.RES") disc.race = a.get();
-        if (std::string_view(r) == "COMMON.RES") disc.common = a.get();
-        disc.shared.push_back(std::move(a));
-    }
+    open_shared(disc, disc_root);
 
     // Per-input SHA-256 (parallel), then disc hash over sorted (path, NUL, u64 size, sha).
     progress(0.0f, "Hashing disc");

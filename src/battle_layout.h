@@ -216,6 +216,9 @@ constexpr uint32_t kTrailerDriverList = kWreckerList + ((kCtrlListSize + 15) & ~
 // the 0x30-byte block at 0x3D7238, its count +0x2C). Past 20 cars the flags ran over the block's count, the director
 // state at 0x3D7270 / 0x3D7288 / 0x3D72A8 and the announcer object pointer 0x3D72C0 (MemFree bad cookie at the race end).
 constexpr uint32_t kIncidentFlags = 0x000C6C00;  // uint8_t[kMaxCars]
+// Event list of the selected added track (src/mod_tracks.cpp): its mod_track.val, relocated in place.
+constexpr uint32_t kModTrackEves = 0x000C7000;
+constexpr uint32_t kModTrackEvesSize = 0x2000;
 // PhysMessage (heap block, pointer 0x447440, alloc 0x176CF4): a 0x3974-byte frame header then the per-object
 // messages (0x177418 / 0x1795F4 / 0x20EFA4 address them at +0x3974). The header holds one 0xA8 record per driver
 // at +0x3B0 (20, up to the fields at +0x10D0): 0x1B69D8 copies every driver's +0x40..+0xE0 there, 0x1535D8
@@ -265,7 +268,7 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
               kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
-              kIncidentFlags + kMaxCars <= 0x000FE000 &&
+              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackEves + kModTrackEvesSize <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000 && kFootballMasterSize < 0x8000 &&
               kModelSlots % 8 == 0 && kModelSlots < 0x8000);
 

@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <charconv>
 #include <memory>
+#include <set>
+#include <string_view>
 
 namespace eod::mods {
 namespace {
@@ -178,6 +180,7 @@ void Library::scan_locked() {
 }
 
 bool Library::save_locked(std::string &err) const {
+    revision_.fetch_add(1, std::memory_order_acq_rel);  // every change ends in a save
     Json j;
     j["order"] = order_;
     j["enabled"] = Json::object();
@@ -461,8 +464,12 @@ void remount_locked() {
     std::vector<std::string> roots;
     std::error_code ec;
     if (!g_overlay.empty() && fs::is_directory(g_overlay, ec)) roots.push_back(g_overlay);
-    if (!g_online && g_mount_lib) {
-        const auto stack = g_mount_lib->local_mount_stack();
+    if (g_mount_lib) {
+        std::vector<fs::path> stack;
+        if (!g_online) stack = g_mount_lib->local_mount_stack();
+        else
+            for (const auto &m : g_mount_lib->list())
+                if (m.enabled && adds_only_tracks(m.m)) stack.push_back(m.dir / "content");
         for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
             std::error_code e2;
             if (!fs::is_directory(*it, e2)) continue;
@@ -483,6 +490,24 @@ void apply_local_mounts(const Library &lib, const std::string &profile_overlay) 
     g_mount_lib = &lib;
     g_overlay = profile_overlay;
     remount_locked();
+}
+
+void refresh_local_mounts() {
+    std::lock_guard lk(g_mount_mu);
+    if (g_mount_lib) remount_locked();
+}
+
+bool adds_only_tracks(const Manifest &m) {
+    static const std::set<std::string> kDisc = {"afton",    "anoka",    "baxter", "bemidji",  "dennison", "dundas",  "eagan",    "emptyt_1",
+                                                "gilroy",   "hastings", "homebase", "kenyon", "mankato",  "spring_1", "welch"};
+    static constexpr std::string_view kDir = "data/tracks/", kExt = ".trk";
+    for (const auto &f : m.files) {
+        const std::string p = lower(f.path);
+        if (!p.starts_with(kDir) || !p.ends_with(kExt) || p.size() <= kDir.size() + kExt.size()) return false;
+        const std::string stem = p.substr(kDir.size(), p.size() - kDir.size() - kExt.size());
+        if (stem.find('/') != std::string::npos || kDisc.count(stem)) return false;
+    }
+    return !m.files.empty();
 }
 
 void set_online_session_active(bool active) {
