@@ -10,6 +10,14 @@
 #include "mutator_engine.h"
 #include "mutator_hooks.h"
 #include "race_results.h"
+#include "mod_tracks.h"
+namespace mod_tracks {  // no added tracks
+bool sync() { return false; }
+const std::vector<Track> &list() { static const std::vector<Track> none; return none; }
+const Track *find(const std::string &) { return nullptr; }
+bool select(const std::string &) { return false; }
+}
+namespace native_garage { void request_paint_after_menu() {} }
 namespace mutator {
 static int g_stub_reset_match_calls = 0;
 static Engine g_stub_mutator_engine;
@@ -59,6 +67,8 @@ void f_002E66F8() { g_ee.r[2].ud[0] = 4; }
 void f_00335110() { g_ee.r[2].ud[0] = 0; }
 void f_003356D0() { uint32_t p = g_ee.r[4].uw[0]; g_ee.r[2].ud[0] = (p == 0 || p == 4) ? 1u : 0u; }
 void f_00114358_orig() {}
+void f_00335518_orig(void) {}
+void *ee_ptr(uint32_t a) { return g_ram + a; }
 void eod_race_00114358(void) { f_00114358_orig(); }
 void f_002A1298_orig(void) {} void f_002BEC08_orig(void) {} void f_002A75E0_orig(void) {}
 void f_002C7340_orig(void) {} void f_00270C10_orig(void) {} void eod_menu_00270C10(void) { f_00270C10_orig(); } void f_00120650_orig(void) {} void f_00120FB8_orig(void) {} void eod_race_00120FB8(void) { f_00120FB8_orig(); } void f_002A2C98(void) {}

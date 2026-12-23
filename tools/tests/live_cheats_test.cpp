@@ -11,6 +11,7 @@
 #include "core/cpu.h"
 #include "core/log.h"
 #include "gs/modern_scene.h"
+#include "battle_layout.h"
 #include "netplay_hooks.h"
 #include "platform/platform.h"
 #include "platform/presentation.h"
@@ -43,6 +44,7 @@ void toggle_from_input(const char *) { ++input_toggles; }
 // Mock native functions
 extern "C" void f_001244A8();
 extern "C" void f_001244A8_orig() {}
+extern "C" void f_001384C0_orig(void) {}
 extern "C" void f_00165E10_orig() { std::abort(); }
 extern "C" void eod_online_sim_00165E10() { f_00165E10_orig(); }
 extern "C" void car_setup_damage_and_panels() { std::abort(); }
@@ -235,7 +237,7 @@ int main() {
     MEM_SW(0x003C4190, 0x49);
     MEM_SW(0x00485280, 0);
     MEM_SW(0x0048522C, 1);
-    MEM_SW(0x00485230, 0x20000);
+    MEM_SW(battle_layout::kDriverTable, 0x20000);
     MEM_SW(0x20000 + 4, protected_car);
     MEM_SW(protected_car + 0x1E0, 0x50);
     g_config.cheat_invincible = true;
@@ -549,16 +551,16 @@ int main() {
     check(loaded_cfg.cheat_turbo == true, "persisted cheat_turbo");
     check(loaded_cfg.cheat_invincible, "persisted invincibility");
     setenv("EOD_INVINCIBLE", "0", 1);
-    check(config_load(test_ini, loaded_cfg) && !loaded_cfg.cheat_invincible,
-          "Explicit env off overrides saved invincibility");
+    check(config_load(test_ini, loaded_cfg) && loaded_cfg.cheat_invincible,
+          "Settings come from the UI: the environment does not override saved invincibility");
     unsetenv("EOD_INVINCIBLE");
     check(loaded_cfg.turbo_scale == 2.25f, "persisted turbo_scale");
     check(loaded_cfg.chicken_force_scale == 3.0f, "persisted chicken_force_scale");
     check(loaded_cfg.chicken_radius_scale == 2.5f, "persisted chicken_radius_scale");
     setenv("EOD_INVINCIBLE", "1", 1);
     Config no_ini;
-    check(!config_load("missing-gameplay-config.ini", no_ini) && no_ini.cheat_invincible,
-          "Environment enables invincibility on first launch without an ini");
+    check(!config_load("missing-gameplay-config.ini", no_ini) && !no_ini.cheat_invincible,
+          "The environment does not switch invincibility on without an ini");
     unsetenv("EOD_INVINCIBLE");
     std::remove(test_ini);
 

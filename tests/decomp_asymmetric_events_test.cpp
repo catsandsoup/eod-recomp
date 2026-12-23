@@ -162,6 +162,7 @@ void ee_call(uint32_t target) {
 
 // ---- Stubs for _orig (not exercised when EOD_DIFF is off, required for link) ----
 void f_00147920_orig(void) {}
+void f_0015A4E8_orig(void) {}
 void f_00147AF0_orig(void) {}
 void f_00149A10_orig(void) {}
 void f_00149BF8_orig(void) {}

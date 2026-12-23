@@ -6,6 +6,8 @@
 #include "core/cpu.h"
 #include "platform/presentation.h"
 #include "platform/platform.h"
+#include "mod_tracks.h"
+namespace mod_tracks { const Track *selected() { return nullptr; } }  // a disc track
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

@@ -47,6 +47,8 @@
 #include <thread>
 #include <vector>
 
+const float *camera_chase_eye() { static const float eye[3]{}; return eye; }  // src/hle_camera.cpp
+
 EEState g_ee{};
 uint8_t *g_ram = nullptr;
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }

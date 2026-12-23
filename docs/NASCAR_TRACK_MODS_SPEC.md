@@ -20,7 +20,7 @@ Each NASCAR track plays as a normal EOD track: EOD cars and race modes, AI on th
 - `OpenGround` marks ground that is flat, wall-free and has nothing drawn 0.5-4 m above it; the arena is the largest circle (radius 23-50 m, inside the lap first), Red Rover the largest rectangle (90x32 to 154x44 m).
 - No arena is listed when the track has no such ground. Bristol, Dover, Darlington, Martinsville and others have no drivable infield at all: it is scenery on the disc.
 - Derby and Push-Off contests must carry `arena_place_a/b` (game panics without). Fences are `wall` props, 5.1 m along their own x axis.
-- Capture the Flag and Detention use the track itself. Detention reads `fig8.ild`; here it is the normal lap.
+- Detention uses the track itself; it reads `fig8.ild`; here it is the normal lap.
 
 ## Owner decisions (2026-12-23)
 - Mod files include the NASCAR content (owner accepted the distribution risk). Overrides the CLAUDE.md "bundle only custom assets" line for these mods.
@@ -108,9 +108,54 @@ Kingsfield | No Rules Race | 32 | not kept | 2.0/6.31 | 0
 
 Other evidence (same day): 32/32 convert; `track_check` 32/32 no missing texture or broken vertex; all 32 listed with picture in Quick Race > Mod & Custom Maps, picked and launched by controller (Bristol, Dennison); a finished race launched from the menu ends in the Unified UI results; pause > Return to Play Hub works; Darlington 128 cars 1.0x speed, 68/51 fps, 0 stopped.
 Lobby (two copies, one Mac): guest with no mods gets Phoenix 1.1 s after joining, no action; both race it, 14 cars, 1.0x, 120 fps, guest returns to the lobby. Second track (Michigan) arrives beside the first; switching back needs no download. Split-screen: Las Vegas 4 players and Watkins Glen Chain 2 players, 1.0x, 120 fps, quit returns to the hub. Keyboard only: Talladega picked and launched.
-UNTESTED: download over a real internet connection or relay, corrupt download, 32+ cars online, mouse-only navigation, rolling start, visual sign-off of every track.
+
+Big-grid sweep (2026-12-23, 9 s per row, four games at once, no car fell through; package names):
+track | mode | asked | vehicles | game speed | fps median | metres off line
+--- | --- | --- | --- | --- | --- | ---
+Bemidji | Chain Race | 32 | 32 | 1.0 | 63.93 | 3.19
+Bristol | Trailer Race | 64 | 128 | 1.0 | 71.65 | 3.27
+Atlanta | No-Rules Race | 128 | 128 | 1.0 | 71.8 | 3.48
+California | Stop-and-Go Race | 128 | 128 | 0.99 | 67.59 | 5.62
+Charlotte | School Bus Race | 64 | 64 | 1.0 | 63.94 | 3.24
+Darlington | Last Man Race | 32 | 32 | 1.0 | 63.92 | 1.88
+Daytona | Forward-Backward Race | 128 | 128 | 0.99 | 67.75 | 2.68
+Dover_Downs | Gauntlet | 64 | 64 | 1.0 | 79.92 | 4.12
+Dundas | Suicide Race | 32 | 32 | 1.0 | 63.94 | 2.75
+Hastings | No-Rules Race | 64 | 64 | 1.0 | 63.78 | 4.05
+Kenyon | Trailer Race | 32 | 64 | 1.0 | 56.52 | 3.39
+Las_Vegas | Chain Race | 128 | 128 | 1.0 | 68.04 | 4.26
+Martinsville | Stop-and-Go Race | 64 | 64 | 1.0 | 67.83 | 3.57
+Kansas_City | School Bus Race | 32 | 32 | 0.99 | 67.94 | 2.95
+Miami | Last Man Race | 128 | 128 | 1.0 | 67.8 | 7.96
+Michigan | Forward-Backward Race | 64 | 64 | 1.0 | 63.71 | 2.17
+New_Hampshire | Gauntlet | 32 | 32 | 1.0 | 71.93 | 3.28
+North_Carolina | Suicide Race | 128 | 128 | 1.0 | 71.82 | 3.31
+Phoenix | No-Rules Race | 32 | 32 | 1.0 | 59.94 | 2.2
+Richmond | Trailer Race | 128 | 128 | 1.0 | 64.0 | 3.5
+Sears_Point | Chain Race | 64 | 64 | 1.0 | 71.93 | 2.84
+Talladega | Stop-and-Go Race | 32 | 32 | 1.0 | 87.91 | 5.37
+Watkins_Glen | Last Man Race | 64 | 64 | 1.0 | 67.59 | 3.87
+Mankato | Forward-Backward Race | 32 | 32 | 1.0 | 63.95 | 5.1
+Baxter | Suicide Race | 64 | 64 | 0.99 | 71.93 | 4.17
+Anoka | Gauntlet | 128 | 128 | 1.0 | 63.9 | 3.52
+Cedar | No-Rules Race | 128 | 128 | 1.0 | 75.54 | 3.53
+Dennison | Trailer Race | 64 | 128 | 1.0 | 75.72 | 2.58
+Eagan | Chain Race | 32 | 32 | 1.0 | 67.93 | 2.99
+Shakopee | Stop-and-Go Race | 128 | 128 | 0.99 | 88.82 | 4.75
+Welch | School Bus Race | 64 | 64 | 1.0 | 63.76 | 4.57
+Texas | School Bus Race | 128 | not measured in that build: game hung in driver naming (`field_name`, disc tracks too, fixed in src/battle_bots.cpp); after the fix Atlanta and disc Hastings 128 buses 1.0x | | |
+
+Arena modes: Derby 32/64/128, Push-Off 8/32, Red Rover 14/32, Wrangling 2, Detention 8 ran across 30 tracks at 0.98-1.0x, no falls. Not proven: each reaching its results screen, scoring compared with the disc.
+Split-screen arenas: Las Vegas Derby 4 players 32 cars 1.0x 83 fps; Kenyon Push-Off 2 and Welch Valley Red Rover 3 loaded and ran (speed not measured on a quiet machine); Hastings and Michigan Wrangling 2 players 1.0x.
+Online: Michigan Chain 31 cars and Derby 63 cars, guest had no mods (track arrived in 1.0-1.1 s), 1.0x, 120+ fps on both copies.
+Mouse only: Home, Quick Race, Talladega, Derby, Start: runs. Installing a version 2 package over version 1 replaces it.
+ctest 2026-12-24: 122/150. The 28 others do not cover these tracks: removed env overrides (observability, phase2_stability), stand-ins missing for garage/career/render functions (CareerUnlocks, ShowroomCamera, LODRuntime-*, RenderQueue-*, display_composition), GS renderer (VulkanGS*, Plume*), SymbolsDB, phase4a, phase4b, CustomMapPhysics; causes of the last three groups not investigated.
+UNTESTED: download over a real internet connection or relay, corrupt download, 128 cars online, more than two copies online, rolling start, visual sign-off of every track.
 
 ## Facts
+- Capture the Flag, Survival and Point-to-Point are not on these tracks: disc tracks do not offer Capture in Quick Race either; the other two need authored points.
+- Wrangling start points must not be level with each other, or two-human loading never ends.
+- Raise `m.version` in `eod_kit_cli.cpp` with every change to the converted tracks: same version with other contents is refused.
 - Racing line: recorded NASCAR AI laps, not the .TRK centre route (that one grinds the wall). Record pointers need fixup; the lap join is resampled.
 - Shadow surfaces (st 16): byte 0x2F is darkness; NASCAR stores 255, EOD needs 128.
 - Coplanar surfaces: `src/cooker/surface_check.cpp` layers them (`MeshPart::reserved`), the renderer biases covered parts. Overlaps inside one part cannot be separated (Watkins Glen wg-jumb3, Infineon).
