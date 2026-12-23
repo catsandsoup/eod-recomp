@@ -5,7 +5,6 @@
 #include "core/jobs.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
-#include "mcp_server.h"
 #include "mods/mod_package.h"
 
 #include <algorithm>
@@ -35,7 +34,7 @@ bool write_all(const fs::path &p, const Bytes &b) {
 }  // namespace
 
 // Every track of a NASCAR: Dirt to Daytona disc (mounted or unpacked) -> one .eodmod each.
-int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir, std::string &report) {
+static int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir, std::string &report) {
     using namespace eod::cooker;
     const auto t0 = std::chrono::steady_clock::now();
     std::string err;
@@ -104,10 +103,10 @@ int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path
             for (const auto &x : r.blank_textures) if (x.starts_with("#pit")) ++boards; else blank += (blank.empty() ? "" : ",") + x;
             std::snprintf(t, sizeof t,
                           "%s %-14s %-8s leaves=%u static=%u display=%u placed=%u night=%u lowdetail=%u marker=%u parts=%u tex=%u tris=%u walls=%u gates=%u "
-                          "line=%u lap=%.0f raceline=%.0fm/%.1fs/%.0f..%.0fm/s dirt=%d oval=%d nightrace=%d shift=%.0f,%.0f x=%.0f..%.0f z=%.0f..%.0f borrowed=%zu pitboards=%zu blank=%s size=%.2fMB %s",
+                          "line=%u lap=%.0f raceline=%.0fm/%.1fs/%.0f..%.0fm/s dirt=%d oval=%d nightrace=%d shift=%.0f,%.0f x=%.0f..%.0f z=%.0f..%.0f arena=%.0f,%.0f,r%.0f rover=%.0fx%.0f borrowed=%zu pitboards=%zu blank=%s size=%.2fMB %s",
                           good ? "OK  " : "FAIL", n.slug.c_str(), n.mod_stem.c_str(), r.leaves, r.statics, r.display_objects, r.baked, r.night_only,
                           r.lower_detail, r.markers, r.parts, r.textures, r.ground_triangles, r.solids, r.gate_solids, r.line_nodes, r.lap_length, r.race_line_length, r.race_line_lap, r.race_line_speed[0], r.race_line_speed[1],
-                          r.dirt, r.oval, r.night, r.shift[0], r.shift[1], r.extent[0], r.extent[1], r.extent[2], r.extent[3], r.borrowed_textures.size(), boards,
+                          r.dirt, r.oval, r.night, r.shift[0], r.shift[1], r.extent[0], r.extent[1], r.extent[2], r.extent[3], r.arena[0], r.arena[1], r.arena[2], r.rover[0], r.rover[1], r.borrowed_textures.size(), boards,
                           blank.c_str(), good ? double(fs::file_size(pkg)) / 1e6 : 0.0, why.c_str());
             lines[i] = t;
         }
@@ -130,9 +129,8 @@ int main(int argc, char **argv) {
                      "  %s decode-tex <archive> <member>\n"
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
                      "  %s cook <disc_root> <cooked_dir>\n"
-                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n"
-                     "  %s mcp   (Model Context Protocol server on stdio)\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
@@ -143,7 +141,6 @@ int main(int argc, char **argv) {
         std::printf("%s\n", report.c_str());
         return rc;
     }
-    if (cmd == "mcp") return mcp_server(host_path(argv[0]));
     if (cmd == "cook" && argc >= 4) {
         eod::cooker::CookOptions opt;
         opt.disc_root = host_path(argv[2]);

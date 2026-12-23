@@ -285,6 +285,26 @@ bool Menu::retail_track_offers(const std::string &track, const std::string &even
     return true;
 }
 
+void Menu::fit_event_to_track() {
+    if (!offline_custom_map_.empty() || retail_track_offers(offline_track_, offline_event_)) return;
+    if (offline_preset_ > 0) {  // the party modes are played on a Battle
+        offline_preset_ = mutator::PRESET_STANDARD;
+        sync_draft_from_preset(mutator::PRESET_STANDARD);
+        push_mutator_draft();
+    }
+    offline_event_ = "Battle";
+    if (retail_track_offers(offline_track_, offline_event_)) return;
+    const auto snap = net_->snapshot();
+    for (size_t t = 0; t < snap.retail_tracks.size() && t < snap.retail_track_events.size(); ++t)
+        if (snap.retail_tracks[t] == offline_track_ && !snap.retail_track_events[t].empty()) offline_event_ = snap.retail_track_events[t].front();
+}
+
+void Menu::launch_failed(const std::string &why) {
+    select_home_nav(2);
+    launch_error_ = why;
+    set_status("The race could not start. " + why);
+}
+
 std::vector<Menu::BrowserItem> Menu::browser_items() const {
     std::vector<BrowserItem> out;
     game_frontend::Snapshot snap;
@@ -486,14 +506,8 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     const auto &it = items[idx];
     fx.sound = Sound::Select;
     if (it.is_save_new) {
-        push_mutator_draft();
-        if (net_) {
-            game_frontend::Command sc{};
-            sc.kind = game_frontend::Command::Kind::SaveCustomGametype;
-            sc.draft = mutator_draft_;
-            net_->submit(std::move(sc));
-        }
-        set_status("Saved custom mode to mods/gametypes/");
+        const std::string name = save_mode();
+        set_status(name.empty() ? "The mode could not be saved." : "Saved as " + name);
         sub_screen_ = SubScreen::None;
         return;
     }
@@ -526,7 +540,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
         } else {
             offline_custom_map_.clear();
             offline_track_ = it.id.substr(6);
-            if (!retail_track_offers(offline_track_, offline_event_)) offline_event_ = "Battle";
+            fit_event_to_track();
             if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
                 net_->submit({game_frontend::Command::Kind::SelectCustomMap, ""});
             }
@@ -538,6 +552,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     if (it.id.compare(0, 7, "preset:") == 0) {
         offline_preset_ = it.preset_id;
         offline_event_ = "Battle";
+        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art.empty() ? "Anoka" : it.track_art; offline_custom_map_.clear(); }
         sync_draft_from_preset(it.preset_id);
         push_mutator_draft();
     } else if (it.id.compare(0, 7, "retail:") == 0) {
@@ -547,10 +562,13 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
         sync_draft_from_preset(mutator::PRESET_STANDARD);
         push_mutator_draft();
     } else if (it.is_custom_mode) {
-        offline_preset_ = mutator::PRESET_CUSTOM_JSON;
-        mutator_draft_.id = it.id.substr(7);
-        mutator_draft_.name = it.title;
-        push_mutator_draft();
+        if (const auto *g = catalog_cache::global().find_gametype(it.id.substr(7))) {
+            offline_preset_ = mutator::PRESET_CUSTOM_JSON;
+            offline_event_ = "Battle";
+            if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art; offline_custom_map_.clear(); }
+            sync_draft_from_config(g->config, mutator::PRESET_CUSTOM_JSON);
+            push_mutator_draft();
+        } else fx.sound = Sound::Error;
     }
     sub_screen_ = SubScreen::None;
 }
@@ -585,42 +603,47 @@ int Menu::distinct_chassis_count() const {
 }
 
 void Menu::sync_draft_from_preset(uint8_t preset_id) {
+    mutator::GametypeConfig cfg;
+    if (mutator::build_preset(preset_id, cfg)) { sync_draft_from_config(cfg, preset_id); return; }
+    cfg = {};
+    cfg.id = "standard";
+    cfg.name = "Standard (Vanilla)";
+    sync_draft_from_config(cfg, preset_id);
+    mutator_draft_.uses_weapons = true;
+    mutator_draft_.custom_json.clear();
+    draft_base_ = mutator_draft_;
+}
+
+void Menu::sync_draft_from_config(const mutator::GametypeConfig &cfg, uint8_t preset_id) {
     mutator_draft_ = game_frontend::MutatorDraft{};
     mutator_draft_.preset_id = preset_id;
-    mutator::GametypeConfig cfg;
-    if (mutator::build_preset(preset_id, cfg)) {
-        mutator_draft_.id = cfg.id;
-        mutator_draft_.name = cfg.name;
-        mutator_draft_.rule_flags = cfg.base_rule_flags;
-        mutator_draft_.feat_bits = cfg.base_feats;
-        mutator_draft_.tips_fuse_sec = cfg.tips_fuse_sec;
-        mutator_draft_.fiesta_interval_sec = cfg.fiesta_interval_sec;
-        mutator_draft_.shuffle_rounds = cfg.shuffle_rounds;
-        mutator_draft_.rounds_to_win = cfg.rounds_to_win;
-        mutator_draft_.gravity_scale = cfg.base_traits.gravity_scale;
-        mutator_draft_.mass_scale = cfg.base_traits.mass_scale;
-        mutator_draft_.grip_scale = cfg.base_traits.grip_scale;
-        mutator_draft_.torque_scale = cfg.base_traits.torque_scale;
-        mutator_draft_.top_speed_scale = cfg.base_traits.top_speed_scale;
-        mutator_draft_.damage_taken_scale = cfg.base_traits.damage_taken_scale;
-        mutator_draft_.chicken_force_scale = cfg.base_traits.chicken_force_scale;
-        mutator_draft_.chicken_radius_scale = cfg.base_traits.chicken_radius_scale;
-        mutator_draft_.chicken_reload_sec = cfg.base_traits.chicken_reload_sec;
-        mutator_draft_.uses_weapons = mutator::config_uses_weapons(cfg);
-        for (const auto &tr : cfg.base_triggers) {
-            if (tr.kind == mutator::TriggerKind::RingOut) {
-                mutator_draft_.storm_radius_m = tr.extents[0];
-                mutator_draft_.storm_shrink_mps = tr.shrink_rate_mps;
-                mutator_draft_.storm_dps = tr.dps_outside;
-                break;
-            }
+    mutator_draft_.id = cfg.id;
+    mutator_draft_.name = cfg.name;
+    mutator_draft_.rule_flags = cfg.base_rule_flags;
+    mutator_draft_.feat_bits = cfg.base_feats;
+    mutator_draft_.tips_fuse_sec = cfg.tips_fuse_sec;
+    mutator_draft_.fiesta_interval_sec = cfg.fiesta_interval_sec;
+    mutator_draft_.shuffle_rounds = cfg.shuffle_rounds;
+    mutator_draft_.rounds_to_win = cfg.rounds_to_win;
+    mutator_draft_.gravity_scale = cfg.base_traits.gravity_scale;
+    mutator_draft_.mass_scale = cfg.base_traits.mass_scale;
+    mutator_draft_.grip_scale = cfg.base_traits.grip_scale;
+    mutator_draft_.torque_scale = cfg.base_traits.torque_scale;
+    mutator_draft_.top_speed_scale = cfg.base_traits.top_speed_scale;
+    mutator_draft_.damage_taken_scale = cfg.base_traits.damage_taken_scale;
+    mutator_draft_.chicken_force_scale = cfg.base_traits.chicken_force_scale;
+    mutator_draft_.chicken_radius_scale = cfg.base_traits.chicken_radius_scale;
+    mutator_draft_.chicken_reload_sec = cfg.base_traits.chicken_reload_sec;
+    mutator_draft_.uses_weapons = mutator::config_uses_weapons(cfg);
+    for (const auto &tr : cfg.base_triggers) {
+        if (tr.kind == mutator::TriggerKind::RingOut) {
+            mutator_draft_.storm_radius_m = tr.extents[0];
+            mutator_draft_.storm_shrink_mps = tr.shrink_rate_mps;
+            mutator_draft_.storm_dps = tr.dps_outside;
+            break;
         }
-        mutator_draft_.custom_json = mutator::serialize_gametype_json(cfg);
-    } else {
-        mutator_draft_.id = "standard";
-        mutator_draft_.name = "Standard (Vanilla)";
-        mutator_draft_.uses_weapons = true;
     }
+    mutator_draft_.custom_json = mutator::serialize_gametype_json(cfg);
     mutator_draft_.summary_lines.clear();
     mutator_draft_.summary_lines.push_back(mutator::preset_description(preset_id));
     if (!mutator_draft_.uses_weapons) mutator_draft_.summary_lines.push_back("Weapons: OFF (Mode Enforced)");
@@ -631,11 +654,81 @@ void Menu::sync_draft_from_preset(uint8_t preset_id) {
         snprintf(buf, sizeof buf, "Personal Fuse: %.0fs | Immunity: 3.5s", mutator_draft_.tips_fuse_sec);
         mutator_draft_.summary_lines.push_back(buf);
     }
+    draft_base_ = mutator_draft_;
+}
+
+void Menu::resolve_seats() {
+    for (auto &seat : split_seats_) {
+        if (seat.vehicle_num != 0 || seat.car_model.empty()) continue;
+        int pc = 1;
+        uint32_t base_v = 0;
+        if (!lookup_car_entry(net_.get(), seat.car_model, pc, base_v) || base_v == 0) continue;
+        seat.paint = std::clamp(seat.paint, 0, std::max(1, pc) - 1);
+        seat.vehicle_num = base_v + static_cast<uint32_t>(seat.paint);
+    }
+}
+
+int Menu::paint_count(int seat) const {
+    int pc = 1;
+    uint32_t base_v = 0;
+    lookup_car_entry(net_.get(), split_seats_[size_t(std::clamp(seat, 0, 3))].car_model, pc, base_v);
+    return std::max(1, pc);
+}
+
+int Menu::rules_changed() const {
+    const auto &a = mutator_draft_, &b = draft_base_;
+    int n = __builtin_popcount(a.feat_bits ^ b.feat_bits) + (a.shuffle_rounds != b.shuffle_rounds);
+    using D = game_frontend::MutatorDraft;
+    for (float D::*f : {&D::tips_fuse_sec, &D::storm_radius_m, &D::storm_shrink_mps, &D::storm_dps, &D::fiesta_interval_sec, &D::gravity_scale, &D::mass_scale,
+                        &D::grip_scale, &D::torque_scale, &D::top_speed_scale, &D::damage_taken_scale, &D::chicken_force_scale, &D::chicken_reload_sec})
+        n += std::fabs(a.*f - b.*f) > 0.001f;
+    return n;
+}
+
+std::string Menu::save_mode() {
+    push_mutator_draft();
+    mutator::GametypeConfig cfg;
+    std::string err;
+    if (!net_ || !mutator::parse_gametype_json(mutator_draft_.custom_json, cfg, err)) return {};
+    int n = 1;
+    while (catalog_cache::global().find_gametype("my_mode_" + std::to_string(n))) ++n;
+    cfg.id = "my_mode_" + std::to_string(n);
+    cfg.name = "My mode " + std::to_string(n);
+    cfg.default_track = offline_track_;
+    game_frontend::Command c{};
+    c.kind = game_frontend::Command::Kind::SaveCustomGametype;
+    c.draft = mutator_draft_;
+    c.draft.custom_json = mutator::serialize_gametype_json(cfg);
+    net_->submit(std::move(c));
+    return cfg.name;
+}
+
+HubPage *Menu::hub() const {
+    using SK = game_frontend::SessionKind;
+    if (!hub_ || error_active() || quick_rail_ || save_prompt_ || tab_ != Tab::Play || watch_.lost_seat() >= 0 || unified_results::eve_pick_active() || online_modal_title()) return nullptr;
+    if (sub_screen_ == SubScreen::HomeHub) return hub_.get();
+    if (sub_screen_ == SubScreen::MultiplayerHub || net_busy_ || (session_kind_ != SK::Solo && session_kind_ != SK::SplitScreen)) return nullptr;
+    return hub_.get();
+}
+
+void Menu::press(const std::string &id, Effects &fx) { Row r; r.id = id; r.kind = RowKind::Action; activate(r, fx); }
+void Menu::step(const std::string &id, int dir, Effects &fx) { Row r; r.id = id; r.kind = RowKind::Choice; change(r, dir, fx); }
+
+void Menu::leave_home(Effects &fx) {
+    const bool at_main_menu = net_ && net_->snapshot().ee_state == 1; // EEStateKind::MainMenu
+    if (cfg_.unified_frontend && at_main_menu) { fx.sound = Sound::None; return; }
+    quick_rail_ = false;
+    save_prompt_ = false;
+    fx.close = true;
+    fx.sound = Sound::Back;
 }
 
 void Menu::push_mutator_draft() {
     mutator::GametypeConfig cfg;
-    if (!mutator::build_preset(mutator_draft_.preset_id, cfg)) {
+    std::string err;
+    const bool saved = mutator_draft_.preset_id == mutator::PRESET_CUSTOM_JSON && !mutator_draft_.custom_json.empty() &&
+                       mutator::parse_gametype_json(mutator_draft_.custom_json, cfg, err);
+    if (!saved && !mutator::build_preset(mutator_draft_.preset_id, cfg)) {
         cfg.id = mutator_draft_.id.empty() ? "custom_rules" : mutator_draft_.id;
         cfg.name = mutator_draft_.name.empty() ? "Custom Rules" : mutator_draft_.name;
     }
@@ -674,6 +767,7 @@ void Menu::push_mutator_draft() {
 
 void Menu::launch_offline_match(bool split, Effects &fx) {
     if (!net_) return;
+    fit_event_to_track();
     if (split) {
         // seat i of the match reads player port i: move each joined pad onto its seat's port
         fx.port_swaps = port_swaps_for(seat_devices_);
@@ -698,7 +792,7 @@ void Menu::launch_offline_match(bool split, Effects &fx) {
     cmd.transition.event = offline_preset_ > 0 ? "Battle" : (offline_event_.empty() ? "Battle" : offline_event_);
     cmd.transition.custom_map_id = offline_custom_map_;
     cmd.transition.gametype_preset = offline_preset_;
-    cmd.transition.mutator_json = offline_preset_ > 0 ? mutator_draft_.custom_json : "";
+    cmd.transition.mutator_json = custom_rules_apply() && (offline_preset_ > 0 || rules_changed()) ? mutator_draft_.custom_json : "";
     cmd.transition.humans = split ? std::clamp((int)seat_devices_.size(), 2, 4) : 1;
     const int cap = static_cast<int>(battle_layout::kMaxCars);
     // GAME DEFAULT (-1): no override, the event's own retail roster for this human count.
@@ -1405,15 +1499,7 @@ void Menu::rows_play(std::vector<Row> &r) {
     }
     online_dialog_ = OnlineDialog::None;
     pic_track_ = offline_track_;
-    if (split_seats_[0].vehicle_num == 0 && !split_seats_[0].car_model.empty()) {
-        int pc = 1;
-        uint32_t base_v = 0;
-        if (lookup_car_entry(net_.get(), split_seats_[0].car_model, pc, base_v) && base_v != 0) {
-            const int p = std::clamp(split_seats_[0].paint, 0, std::max(1, pc) - 1);
-            split_seats_[0].paint = p;
-            split_seats_[0].vehicle_num = base_v + static_cast<uint32_t>(p);
-        }
-    }
+    resolve_seats();
     pic_car_ = split_seats_[0].vehicle_num;
     if (session_kind_ == SK::Career) {
         if (is_new_career_confirm(this)) {
@@ -1952,16 +2038,15 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         }
         fx.sound = Sound::Move;
         return;
-    } else if (id == "seat0_paint") {
+    } else if (id.size() == 11 && id.compare(0, 4, "seat") == 0 && id.compare(5, 6, "_paint") == 0) {
+        auto &seat = split_seats_[std::clamp(id[4] - '0', 0, 3)];
         int pc = 1;
         uint32_t base_v = 0;
-        lookup_car_entry(net_.get(), split_seats_[0].car_model, pc, base_v);
+        lookup_car_entry(net_.get(), seat.car_model, pc, base_v);
         const int count = std::max(1, pc);
-        split_seats_[0].paint = ((split_seats_[0].paint + (dir >= 0 ? 1 : -1)) % count + count) % count;
-        if (base_v != 0) {
-            split_seats_[0].vehicle_num = base_v + static_cast<uint32_t>(split_seats_[0].paint);
-            pic_car_ = split_seats_[0].vehicle_num;
-        }
+        seat.paint = ((seat.paint + (dir >= 0 ? 1 : -1)) % count + count) % count;
+        if (base_v != 0) seat.vehicle_num = base_v + static_cast<uint32_t>(seat.paint);
+        if (&seat == &split_seats_[0]) pic_car_ = seat.vehicle_num;
         fx.sound = Sound::Move;
         return;
     } else if (id == "play_kills" || id == "play_time" || id == "play_flags" || id == "play_targets") {
@@ -2153,12 +2238,8 @@ void Menu::activate(const Row &row, Effects &fx) {
     if (id == "open_rules_drawer") { set_sub_screen(SubScreen::RulesDrawer); return; }
     if (id == "rules_back") { set_sub_screen(SubScreen::None); fx.sound = Sound::Back; return; }
     if (id == "draft_save_json" && net_) {
-        push_mutator_draft();
-        game_frontend::Command sc{};
-        sc.kind = game_frontend::Command::Kind::SaveCustomGametype;
-        sc.draft = mutator_draft_;
-        net_->submit(std::move(sc));
-        set_status("Saved custom gametype to mods/gametypes/");
+        const std::string name = save_mode();
+        set_status(name.empty() ? "The mode could not be saved." : "Saved as " + name);
         return;
     }
     if (id == "launch_solo") { launch_offline_match(false, fx); fx.close = true; return; }
@@ -2429,6 +2510,13 @@ Effects Menu::update(const Input &in) {
         }
         return fx;
     }
+    if (hub_ && !err && tab_ == Tab::Play) {
+        using P = game_frontend::Snapshot::Phase;
+        const auto s = net_ ? net_->snapshot() : game_frontend::Snapshot{};
+        const bool online = s.phase != P::Offline && s.phase != P::Disconnected && s.phase != P::Error;
+        net_busy_ = online || !s.error.empty();
+        if (HubPage *page = hub()) { page->update(*this, in, fx); return fx; }
+    }
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
     // MODS tab: the Workshop, a full-screen place of its own
     if (!err && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_) {
@@ -2447,7 +2535,7 @@ Effects Menu::update(const Input &in) {
             select_home_nav(2);
             offline_track_ = workshop_->track();
             offline_custom_map_.clear();
-            if (!retail_track_offers(offline_track_, offline_event_)) offline_event_ = "Battle";
+            fit_event_to_track();
             if (go == Page::Go::Race) { launch_offline_match(false, fx); fx.close = true; }
             break;
         }
@@ -2487,15 +2575,7 @@ Effects Menu::update(const Input &in) {
     // HomeHub: Wreckfest 2-style 5-card asymmetric photo-card landing screen
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::HomeHub) {
         if (in.close || in.back) {
-            const bool at_main_menu = net_ && net_->snapshot().ee_state == 1; // EEStateKind::MainMenu
-            if (cfg_.unified_frontend && at_main_menu) {
-                fx.sound = Sound::None;
-                return fx;
-            }
-            quick_rail_ = false;
-            save_prompt_ = false;
-            fx.close = true;
-            fx.sound = Sound::Back;
+            leave_home(fx);
             return fx;
         }
         if (in.prev_tab || in.next_tab) {

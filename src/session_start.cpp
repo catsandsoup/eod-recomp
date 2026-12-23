@@ -212,6 +212,7 @@ bool g_eve_results_ready = false;
 EEStateKind g_ee_state = EEStateKind::Boot;
 void (*g_online_transition_handler)(const SessionTransition &) = nullptr;
 void (*g_hub_arrival_handler)() = nullptr;
+std::string g_launch_error;  // why the last offline launch could not start, for the hub
 void arm_offline_match_plan(const PendingOfflineMatch &m);
 
 void log(const char *fmt, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0) {
@@ -548,7 +549,8 @@ void publish() {
             static const std::map<std::string, std::string> kShown = {  // where the alias is not the name on the disc's list
                 {"school_bus", "School Bus Race"}, {"stop_and_go_race", "Stop-and-Go Race"},
                 {"last_man_race", "Last Man Race"}, {"fwd_bwd_race", "Forward-Backward Race"},
-                {"detention", "Detention"}, {"kill_derby", "Demolition Derby"}};
+                {"detention", "Detention"}, {"kill_derby", "Demolition Derby"},
+                {"wrangle", "Wrangling"}, {"capture", "Capture the Flag"}, {"save_ring", "Survival"}, {"pointtopoint", "Point-To-Point Race"}};
             const auto shown = kShown.find(type);
             const std::string event = shown != kShown.end() ? shown->second : canonical_contest_alias(type);
             const bool battle = event == "Battle";
@@ -843,6 +845,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     const int eve = split ? -1 : find_eve(P.req.track);
     if (!split && eve < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: unknown track '%s'\n", P.req.track.c_str());
+        g_launch_error = P.req.track + " could not be found.";
         P = Plan{};
         match_rules::set_active({});
         return;
@@ -852,6 +855,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     const int contest = split ? -1 : find_contest(static_cast<uint32_t>(eve), event);
     if (!split && contest < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: track '%s' has no event '%s'\n", P.req.track.c_str(), event.c_str());
+        g_launch_error = P.req.track + " does not have " + P.req.event + ".";
         P = Plan{};
         match_rules::set_active({});
         return;
@@ -882,6 +886,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     }
     if (car < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: no valid vehicle found\n");
+        g_launch_error = "That car could not be loaded.";
         P = Plan{};
         match_rules::set_active({});
         return;
@@ -936,6 +941,7 @@ int consume_main_menu_transition() {
             return 16;
         }
         session_clear_pending_offline();
+        if (g_hub_arrival_handler) g_hub_arrival_handler();  // back to the hub, which says why
         return 0;
     case TransitionTarget::OnlineHost:
     case TransitionTarget::OnlineJoinCode:
@@ -1090,6 +1096,14 @@ EEStateKind session_ee_state() {
     if (ee_r32(0x00437BB8) != 0) return EEStateKind::SoloAction;
     return g_ee_state;
 }
+
+std::string session_take_launch_error() { return std::exchange(g_launch_error, {}); }
+
+bool session_main_menu_idle() {
+    return netplay_hooks::main_selection_active && !P.armed && !P.career && g_pending_transition.target == TransitionTarget::None;
+}
+
+void session_return_to_hub() { if (g_hub_arrival_handler) g_hub_arrival_handler(); }
 
 void session_cancel_transition() {
     g_pending_transition = SessionTransition{};
@@ -1429,8 +1443,8 @@ extern "C" void f_00270C10(void) {
         return;
     }
     if (caller == 0x002C1108) {
-        if (P.armed && (P.net || g_pending_offline.active)) {
-            menu_answered(P.mode_answered ? -1 : 0); // Arcade: Race on entry, Back on return.
+        if (P.armed && (P.net || g_pending_offline.active || P.event_done)) {
+            menu_answered(P.mode_answered || P.event_done ? -1 : 0); // Arcade: Race on entry, Back on return.
             return;
         }
     }
@@ -1440,8 +1454,8 @@ extern "C" void f_00270C10(void) {
             else menu_answered(-1);
             return;
         }
-        if (P.armed && g_pending_offline.active) {
-            if (!P.mode_answered) {
+        if (P.armed && (g_pending_offline.active || P.event_done)) {
+            if (!P.mode_answered && !P.event_done) {
                 P.mode_answered = true;
                 menu_answered(P.req.humans > 1 ? 4 : 1); // 1 = Single, 4 = Multi (Head-to-Head; gen/rec_074.c:5467)
                 log("offline: single/multi prompt answered %u", P.req.humans > 1 ? 4u : 1u);
@@ -1505,12 +1519,20 @@ extern "C" void f_00270C10(void) {
                             (unsigned long long)kernel_vblank_count());
 }
 
+// Connected controllers. The Unified UI has already seated every player, and the game's own pad detection has not
+// run while the hub held it: counting too early opened the retail "Insert controller" box.
+extern "C" void f_00335518_orig(void);
+extern "C" void f_00335518(void) {
+    f_00335518_orig();
+    if (P.armed && g_pending_offline.active && P.req.humans > 1 && g_ee.r[2].sw[0] < P.req.humans) ret_s32(P.req.humans);
+}
+
 // GameDoSingle opens the car screen first. The answer is the human's vehicle number, which
 // the loop body hands to 0x12A0B8 (Garage: set human driver); nonzero return = proceed.
 // When the online event finishes and unwinds back to the outer loop, P.car_done is already
 // true, so returning 0 exits GameDoSingle back to ArcadeSingleOrMultiPromptScreen (0x2C0BB8).
 extern "C" void f_002A75E0(void) {
-    if (g_unwind_active || (P.armed && (P.net || g_pending_offline.active) && P.car_done)) {
+    if (g_unwind_active || (P.armed && (P.net || g_pending_offline.active || P.event_done) && P.car_done)) {
         log("car screen unwind -> leave GameDoSingle");
         ret_s32(0);
         return;
@@ -1548,7 +1570,7 @@ extern "C" void f_002A75E0(void) {
 // vehicle, name and profile through the same path as the retail menu.
 bool head_to_head_menu() {
     if (P.players_done) { log("head-to-head: back to the front end"); ret_s32(1); return true; }
-    const bool multitap = native(f_00335110) != 0;
+    const bool multitap = native(f_00335110) != 0 || P.req.humans > 2;
     const int capacity = multitap ? 4 : 2;
     uint32_t pads[4];
     int connected = 0;
@@ -1557,6 +1579,9 @@ bool head_to_head_menu() {
         const uint32_t pad = multitap ? (uint32_t)seat : (uint32_t)seat * 4;
         if (native(f_003356D0, {pad})) pads[connected++] = pad;
     }
+    // Same reason as 0x335518: seats are filled in order whether or not the game has detected their pads yet.
+    if (connected < P.req.humans)
+        for (connected = 0; connected < P.req.humans && connected < capacity; ++connected) pads[connected] = multitap ? connected : connected * 4;
     if (connected < P.req.humans || native(f_002E66F8) < (uint32_t)P.req.humans) {
         log("head-to-head: %u seats available for %u requested, using native join lobby",
             (uint32_t)connected, (uint32_t)P.req.humans);
@@ -1639,7 +1664,7 @@ bool head_to_head_menu() {
 // When the online event finishes and unwinds back to the middle loop, P.track_done is already
 // true, so returning 0 exits the middle loop back to the outer loop (f_002A75E0).
 extern "C" void f_002C7340(void) {
-    if (g_unwind_active || (P.armed && (P.net || g_pending_offline.active) && P.track_done)) {
+    if (g_unwind_active || (P.armed && (P.net || g_pending_offline.active || P.event_done) && P.track_done)) {
         log("track screen unwind -> outer loop");
         ret_s32(0);
         return;

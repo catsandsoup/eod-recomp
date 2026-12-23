@@ -490,12 +490,13 @@ bool read_small_file(const fs::path &path, std::string &out, size_t limit, std::
 }
 
 // ---------------------------------------------------------------- packages
-bool write_package(const fs::path &src_dir, Manifest m, const fs::path &out, std::string &err) {
+bool write_package(const fs::path &src_dir, Manifest m, const fs::path &out, std::string &err, const fs::path &preview) {
     note_failure(Failure::None);
     std::error_code ec;
     if (!fs::is_directory(src_dir, ec)) return fail(err, Failure::Permanent, "Mod folder not found: " + u8(src_dir));
     m.files.clear();
-    m.has_preview = fs::is_regular_file(fs::symlink_status(src_dir / "preview.png", ec));
+    const fs::path picture = preview.empty() ? src_dir / "preview.png" : preview;
+    m.has_preview = fs::is_regular_file(fs::symlink_status(picture, ec));
     std::vector<std::pair<std::string, fs::path>> sources;
     for (fs::recursive_directory_iterator it(src_dir, ec), end; it != end; it.increment(ec)) {
         if (ec) return fail_io(err, "Cannot list " + u8(src_dir), ec);
@@ -547,9 +548,9 @@ bool write_package(const fs::path &src_dir, Manifest m, const fs::path &out, std
     const std::string json = serialize_manifest(m);
     bool ok = put("mod.json", json.size(), [&] { o.write(json.data(), std::streamsize(json.size())); return true; });
     if (ok && m.has_preview) {
-        const auto size = fs::file_size(src_dir / "preview.png", ec);
+        const auto size = fs::file_size(picture, ec);
         ok = !ec && size <= kMaxPreviewBytes
-                 ? put("preview.png", size, [&] { return copy(src_dir / "preview.png", size); })
+                 ? put("preview.png", size, [&] { return copy(picture, size); })
                  : fail(err, Failure::Permanent, "preview.png is missing or larger than 32 MiB");
     }
     for (size_t i = 0; ok && i < sources.size(); ++i)

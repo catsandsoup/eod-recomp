@@ -1014,6 +1014,9 @@ void test_partial_repaint(const std::filesystem::path &tmp_root) {
         cover.paintable = false;
         cover.part_name = "low1.mod:c_detail.tex";
         if (group) parts.push_back(cover);
+        // The car's size sets how far a vinyl reaches: keep it the same with and without the cover.
+        for (auto &p : cover.v) std::copy_n(mesh[2].v[0], 2, p);
+        parts.push_back(cover);
         studio.load_mesh_triangles(parts);
         const auto decal = studio.add_stripe_or_decal("rect", .7f, .5f, .2f, .2f, 0, 0xFFCC00FFu, false);
         CHECK(decal && studio.set_projector_transform(decal, 2, .7f, .5f, .2f, .2f, 0, false, 0, .25f, 60.f));

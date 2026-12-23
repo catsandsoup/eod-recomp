@@ -357,7 +357,7 @@ bool route_target(const std::vector<eod::vfs::MapPoint> &route, float x, float z
     return true;
 }
 
-void drive_player_along_ilin(uint32_t car) {
+void drive_player_along_ilin(uint32_t car, uint32_t pad = 0) {
     const float x = rf(car + 0x88), z = rf(car + 0x90);
     const float vx = rf(car + 0x104), vz = rf(car + 0x10C), speed = std::hypot(vx, vz);
     const float rx = rf(car + 0x64), rz = rf(car + 0x6C), fx = rf(car + 0x7C), fz = rf(car + 0x84);
@@ -413,8 +413,9 @@ void drive_player_along_ilin(uint32_t car) {
     const float handbrake = (front < 0.1f && speed > 10.0f) ? 0.35f : 0.0f;
     // Pinned against a wall or a wreck (no progress for 1.5 s): back out turning the other way for 1.5 s, as the
     // battle bots do (drive() above).
-    static uint32_t stuck_frames = 0, reverse_until = 0;
-    static float turn = 1.0f;
+    struct Recovery { uint32_t stuck_frames = 0, reverse_until = 0; float turn = 1.0f; };
+    static Recovery seats[4];
+    auto &[stuck_frames, reverse_until, turn] = seats[pad & 3];
     const uint32_t now_vb = ee_r32(0x003E579C);
     if (now_vb < reverse_until && reverse_until - now_vb <= 90u) {
         controls(car, turn * 0.8f, 1.0f, 0.0f, 0.0f, -1);
@@ -635,6 +636,11 @@ void pie_update_player(uint32_t car) {
         drive_player_along_ilin(car);
     }
     apply_live_car_tuner_and_arcade(car);
+}
+
+void pie_update_split_seat(uint32_t car, uint32_t pad) {
+    if (!valid(car, 0x1C34) || netplay_car::is_puppet(car)) return;
+    if (g_pie_ctrl.ai_autodrive && !ee_r32(0x44744C) && !ee_r32(0x447454)) drive_player_along_ilin(car, pad);
 }
 
 extern "C" void f_001A2D20(){

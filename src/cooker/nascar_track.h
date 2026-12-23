@@ -30,6 +30,7 @@ struct TrackConvertReport {
     uint32_t leaves = 0, statics = 0, display_objects = 0, baked = 0, night_only = 0, lower_detail = 0, markers = 0;
     uint32_t parts = 0, textures = 0, ground_triangles = 0, solids = 0, gate_solids = 0, line_nodes = 0;
     float lap_length = 0, race_line_length = 0, race_line_lap = 0, race_line_speed[2] = {0, 0}, shift[2] = {0, 0}, extent[4] = {0, 0, 0, 0};  // min x, max x, min z, max z after the shift
+    float arena[3] = {0, 0, 0}, rover[2] = {0, 0};  // open flat ground: centre x, z, radius; Red Rover field length, width
     bool dirt = false, oval = true, night = false;
     std::vector<std::string> borrowed_textures, blank_textures;
 };

@@ -69,6 +69,7 @@
 #include "../platform/pad_script.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "play_ui.h"
 #include "workshop_ui.h"
 #include "../../src/workshop_service.h"
 #include "../../src/career_upgrades.h"
@@ -3791,6 +3792,7 @@ void ensure_context() {
         for (const auto &t : mod_tracks::list()) if (t.mod_id == mod_id) return t.name;
         return std::string();
     }));
+    g_menu->set_hub(play_ui::create(EOD_RECOMP_VERSION));
     g_net = std::shared_ptr<game_frontend::Network>(&netplay::session(), [](game_frontend::Network *) {});
     g_menu->set_network(g_net);
     g_context = true;
@@ -3928,6 +3930,8 @@ frontend::Input gather_input(bool &toggled) {
         if (!dx) dx = f.dx;
         if (!dy) dy = f.dy;
         if (!page && s.connected) page = (s.ry > 192) - (s.ry < 64);  // right stick: page jump
+        const auto axis = [](int raw) { const float v = float(raw - 128), dead = 14; return std::fabs(v) <= dead ? 0.0f : std::clamp((v - std::copysign(dead, v)) / (127 - dead), -1.0f, 1.0f); };
+        if (s.connected && in.turn == 0 && in.tilt == 0) { in.turn = axis(s.rx); in.tilt = axis(s.ry); }
     }
     in.dx = g_rep_x.step(dx, now);
     in.dy = g_rep_y.step(dy, now);
@@ -3964,7 +3968,8 @@ frontend::Input gather_input(bool &toggled) {
     g_keys.clear();
     g_chars.clear();
     g_paste.clear();
-    if (g_mouse_moved || g_click || g_wheel != 0) {
+    in.mouse_down = g_mouse_down;
+    if (g_mouse_moved || g_click || g_wheel != 0 || g_mouse_down) {
         in.mouse_moved = g_mouse_moved;
         in.mx = g_mx;
         in.my = g_my;
@@ -4229,11 +4234,13 @@ void overlay_enable() {
         ensure_context();
         // A hub the player already has open (quit / mode jump unwinding behind it) keeps its screen.
         if (g_open) return;
+        const std::string failed = session_take_launch_error();
         if (g_menu) {
             g_menu->set_quick_rail(false);
-            g_menu->set_tab(frontend::Tab::Play);
+            if (failed.empty()) g_menu->set_tab(frontend::Tab::Play);
         }
         open_menu(true);
+        if (g_menu && !failed.empty()) g_menu->launch_failed(failed);
     });
 }
 const char *overlay_renderer_look_label(RendererLook look) {
@@ -4546,6 +4553,11 @@ void overlay_frame() {
         if (unified_results::eve_pick_active()) unified_results::eve_pick_answer(-2);
         return;
     }
+    // The original main menu never stands uncovered: whatever closed the hub there (F1, Back, a failed start), it returns.
+    static int uncovered = 0;
+    uncovered = g_available && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
+                session_main_menu_idle() ? uncovered + 1 : 0;
+    if (uncovered >= 3) { uncovered = 0; session_return_to_hub(); }
     if (g_available && g_editor_return_to_menu && !eod::editor::is_open()) {
         g_editor_return_to_menu = false;
         ensure_context();
@@ -4707,7 +4719,11 @@ void overlay_frame() {
     const eod::engine::Status engine_state = eod::engine::status();
     const std::vector<std::string> speakers = netplay::session().speakers();
     const bool paint_studio_open = paint_studio::Studio::instance().is_open();
-    if (!paint_studio_open && g_ps_ui.was_open) {g_ps_ui.was_open=false;g_release_wait=true;}
+    if (!paint_studio_open && g_ps_ui.was_open) {
+        g_ps_ui.was_open = false;
+        g_release_wait = true;
+        if (g_menu && g_menu->hub_page()) g_menu->hub_page()->opened();
+    }
     const bool inspect_active = visual_inspector::is_active();
     const std::string inspect_toast = visual_inspector::toast_message(platform_time_us());
     if (!g_open && !results_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
@@ -4781,6 +4797,13 @@ void overlay_frame() {
         frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
         std::vector<OverlayUiWidget> widgets;
         widgets.reserve(g_hits.size());
+        if (const auto *page = g_menu->hub()) for (const auto &s : page->spots()) {
+            OverlayUiWidget wd;
+            wd.id = s.id; wd.label = s.label; wd.role = s.role;
+            wd.x = s.x; wd.y = s.y; wd.w = s.w; wd.h = s.h;
+            wd.selected = s.selected;
+            widgets.push_back(std::move(wd));
+        }
         static const char *kNavNames[7] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
         static const char *kHomeCards[5] = {"CONTINUE CAREER", "MULTIPLAYER", "QUICK RACE", "TRACK EDITOR", "SETTINGS & GRAPHICS"};
         static const char *kMultiCards[3] = {"QUICK MATCH", "SERVER BROWSER", "CREATE SERVER"};

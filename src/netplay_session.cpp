@@ -12,6 +12,7 @@
 #include "netplay_invariants.h"
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
+#include "mod_tracks.h"
 #include "netplay_mod_stream.h"
 #include "netplay_livery.h"
 #include "native_garage.h"
@@ -360,7 +361,7 @@ struct Peer {
     bool ready = false, at_menu = true, car_done = false, got_track = false, got_roster = false, got_go = false, got_start = false;
     bool lobby_heartbeat_received = false;
     uint32_t heartbeat_serial = 0;
-    uint64_t next_map_send = 0;
+    uint64_t next_map_send = 0; uint32_t mod_windows = 0;
     std::string verified_map;
     bool local_mods_differ = false;
     uint32_t vehicle = 0;
@@ -1636,9 +1637,9 @@ struct Session::Impl {
         std::string err;
         const auto *added = maps.id.empty() ? mod_tracks::find(track_name) : nullptr;
         hosted_track_key = added ? added->key : std::string();
-        std::vector<std::filesystem::path> packages;
+        std::vector<mod_stream::HostModStreamer::Package> packages;
         if (added) {
-            if (auto file = mod_tracks::session_package(track_name, err); !file.empty()) packages.push_back(std::move(file));
+            if (auto file = mod_tracks::session_package(track_name, err); !file.empty()) packages.push_back({std::move(file), added->name});
             else { last_error = "Other players cannot get this track: " + err; std::fprintf(stderr, "[netplay-mod] %s\n", last_error.c_str()); }
         }
         host_mods.set_packages(std::move(packages));
@@ -3136,8 +3137,9 @@ void Session::poll() {
                 }
             } else if (kind == mod_stream::wire::K_MOD_REQUEST) {
                 std::string hash; uint32_t first = 0, missing = 0;
-                if (!mod_stream::get_mod_request(r, hash, first, missing) || t < p.next_map_send) continue;
-                p.next_map_send = t + 12000;
+                if (!mod_stream::get_mod_request(r, hash, first, missing)) continue;
+                if (t >= p.next_map_send) { p.next_map_send = t + 12000; p.mod_windows = 0; }
+                if (p.mod_windows++ >= maps::window_blocks) continue;
                 for (uint32_t i = 0; i < maps::window_chunks; ++i) {
                     if (!(missing & (uint32_t(1) << i))) continue;
                     std::vector<uint8_t> data;
@@ -3887,6 +3889,11 @@ void Session::poll() {
             }
         }
         // lobby state out
+        // The picked track decides which mod the lobby needs; picks change in many places.
+        if (!in_event_ && !d.pending_start) {
+            const auto *added = d.maps.id.empty() ? mod_tracks::find(d.track_name) : nullptr;
+            if ((added ? added->key : std::string()) != d.hosted_track_key) d.rebuild_host_mod_manifest();
+        }
         const uint64_t period = in_event_ ? 500000 : 250000;
         if (t - d.last_lobby_send > period) {
             d.last_lobby_send = t;

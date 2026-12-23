@@ -118,7 +118,8 @@ public:
                             std::string &error);
 
     // Mod packages the session needs; takes effect with the next set_active_session().
-    void set_packages(std::vector<fs::path> files) { package_files_ = std::move(files); }
+    struct Package { fs::path file; std::string title; };
+    void set_packages(std::vector<Package> packages) { packages_ = std::move(packages); }
 
     const SessionManifest &manifest() const { return manifest_; }
 
@@ -156,7 +157,7 @@ private:
 
     std::string source_name_ = "Host";
     fs::path mods_root_;
-    std::vector<fs::path> package_files_;
+    std::vector<Package> packages_;
     SessionManifest manifest_;
     std::map<std::string, HostedPayload> payloads_;
     std::map<uint8_t, PeerStreamState> peers_;

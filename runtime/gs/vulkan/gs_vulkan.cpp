@@ -40,6 +40,7 @@
 #include "../texture_replacements.h"
 #include "../../render/native_renderer.h"
 #include "../../render/hud_trace.h"
+#include "../../render/menu_model.h"
 #include "vk_compat.h"
 #include "../../ui/overlay.h"
 #include "gs_page_coverage.h"
@@ -3315,6 +3316,35 @@ ID3D11ShaderResourceView *build_overlay_backdrop_blur(int tw, int th) {
     return g_ov_blur_tex[1]; // pass 0->1, 1->0, 2->1
 }
 
+// The menu's 3D car as a picture of the size the menu asked for; drawn again only when something about it changed.
+ID3D11Texture2D *g_ov_model;
+int g_ov_model_w, g_ov_model_h;
+ID3D11ShaderResourceView *overlay_model() {
+    int w = 0, h = 0;
+    if (!menu_model::size(w, h)) return nullptr;
+    if (!g_ov_model || g_ov_model_w != w || g_ov_model_h != h) {
+        release(g_ov_model);
+        g_ov_model_w = g_ov_model_h = 0;
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = (UINT)w;
+        td.Height = (UINT)h;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(CHECK(g_dev->CreateTexture2D(&td, nullptr, &g_ov_model)))) return nullptr;
+        g_ov_model_w = w;
+        g_ov_model_h = h;
+        const float black[4] = {0, 0, 0, 1};
+        g_ctx->ClearRenderTargetView(g_ov_model, black);
+    }
+    const uint64_t image = (uint64_t)g_ov_model->image;
+    if (!menu_model::changed(image)) return g_ov_model;
+    flush();
+    g_ctx->barrier(2);
+    const bool ok = menu_model::draw((void *)g_ctx->cmd, image, g_ctx->serial, g_ctx->completed);
+    native_end();
+    return ok ? g_ov_model : nullptr;
+}
+
 // Draws the published overlay into rtv (tw x th pixels at its origin).
 void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
     EOD_ZONE("gs.draw_overlay");
@@ -3326,9 +3356,12 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
         WARN("vulkan overlay: %s", e.what());
         return;
     }
-    bool need_blur = false;
-    for (const OverlayCmd &c : d.cmds)
-        if (c.texture == kOverlayBackdropBlurTex) { need_blur = true; break; }
+    bool need_blur = false, need_model = false;
+    for (const OverlayCmd &c : d.cmds) {
+        need_blur |= c.texture == kOverlayBackdropBlurTex;
+        need_model |= c.texture == kOverlayModelTex;
+    }
+    ID3D11ShaderResourceView *model_srv = need_model ? overlay_model() : nullptr;
     ID3D11ShaderResourceView *blur_srv = need_blur ? build_overlay_backdrop_blur(tw, th) : nullptr;
     // expand the indexed lists (all commands, in order)
     size_t total = 0;
@@ -3362,7 +3395,7 @@ void draw_overlay(ID3D11RenderTargetView *rtv, int tw, int th) {
     const float sx = (float)tw / (float)d.w, sy = (float)th / (float)d.h;
     UINT first = 0;
     for (const OverlayCmd &c : d.cmds) {
-        ID3D11ShaderResourceView *srv = (c.texture == kOverlayBackdropBlurTex) ? blur_srv : overlay_srv(c.texture);
+        ID3D11ShaderResourceView *srv = c.texture == kOverlayBackdropBlurTex ? blur_srv : c.texture == kOverlayModelTex ? model_srv : overlay_srv(c.texture);
         if (srv) {
             D3D11_RECT r = {(int)(c.clip[0] * sx), (int)(c.clip[1] * sy), (int)(c.clip[2] * sx + 0.5f), (int)(c.clip[3] * sy + 0.5f)};
             g_ctx->RSSetScissorRects(1, &r);

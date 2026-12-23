@@ -143,6 +143,11 @@ bool session_unified_match();
 EEStateKind session_ee_state();
 void session_set_online_transition_handler(void (*fn)(const SessionTransition &));
 void session_set_hub_arrival_handler(void (*fn)());
+// Why the last offline launch could not start ("" = it did); cleared by the call.
+std::string session_take_launch_error();
+// The original main menu is waiting for input with nothing queued: the Unified UI must be on screen.
+bool session_main_menu_idle();
+void session_return_to_hub();  // opens the hub (same path as reaching the main menu)
 
 // Parses "k=v;k=v". Returns false and sets err for unknown keys / bad numbers.
 bool session_parse(const char *text, SessionRequest &out, std::string &err);

@@ -15,6 +15,7 @@ constexpr uint32_t relay_transfer_limit = 16u << 20;   // 16 MB cap over Sydney 
 constexpr uint32_t direct_transfer_limit = 64u << 20;  // 64 MB cap over direct P2P / LAN
 constexpr uint32_t archive_limit = direct_transfer_limit;
 constexpr uint32_t window_chunks = 32;
+constexpr uint32_t window_blocks = 4;  // windows a mod download keeps in flight
 constexpr uint64_t default_stall_timeout_us = 15000000ull;
 
 inline bool exceeds_transport_cap(uint64_t total_bytes, bool via_relay) {
@@ -305,17 +306,18 @@ public:
         return active() && !complete() && now_us > last_progress_us_ && (now_us - last_progress_us_ >= timeout_us);
     }
 
-    Window window() const {
-        Window result{first_, 0};
-        for (uint32_t i = 0; i < window_chunks && first_ + i < received_.size(); ++i)
-            if (!received_[first_ + i]) result.missing |= uint32_t(1) << i;
+    // The missing chunks of the window_chunks starting at `from` (default: the first missing one).
+    Window window(uint32_t from = UINT32_MAX) const {
+        Window result{from == UINT32_MAX ? first_ : from, 0};
+        for (uint32_t i = 0; i < window_chunks && result.first + i < received_.size(); ++i)
+            if (!received_[result.first + i]) result.missing |= uint32_t(1) << i;
         return result;
     }
 
     bool accept(uint32_t index, const uint8_t *data, size_t length, uint64_t now_us, std::string &error) {
         if (!active()) { error = "No active mod download."; return false; }
         if (!data && length) { error = "Corrupt mod chunk data."; return false; }
-        if (index >= received_.size() || index < first_ || index - first_ >= window_chunks ||
+        if (index >= received_.size() || index < first_ || index - first_ >= window_chunks * window_blocks ||
             !length || length != offer_.length(index) || received_[index]) {
             return false;
         }

@@ -47,12 +47,22 @@ SUN_ENTRIES = [
     ("vs_sun_receiver", "vs"),
     ("ps_sun_receiver", "ps"),
 ]
+MENU_SRC = os.path.join(ROOT, "runtime", "render", "menu_model.hlsl")
+MENU_OUT = os.path.join(ROOT, "runtime", "render", "menu_model_spv.inc")
+MENU_ENTRIES = [
+    ("vs_menu_model", "vs"),
+    ("vs_menu_shadow", "vs"),
+    ("vs_menu_backdrop", "vs"),
+    ("ps_menu_backdrop", "ps"),
+    ("ps_menu_floor", "ps"),
+    ("ps_menu_model", "ps"),
+]
 JOBS = {"classic": (SRC, OUT, ENTRIES), "modern": (MODERN_SRC, MODERN_OUT, MODERN_ENTRIES),
-        "sun": (SUN_SRC, SUN_OUT, SUN_ENTRIES)}
+        "sun": (SUN_SRC, SUN_OUT, SUN_ENTRIES), "menu": (MENU_SRC, MENU_OUT, MENU_ENTRIES)}
 
 
 def main():
-    """usage: build_native_shaders.py [classic] [modern] [sun] (default: all)"""
+    """usage: build_native_shaders.py [classic] [modern] [sun] [menu] (default: all)"""
     for name in sys.argv[1:] or list(JOBS):
         build(*JOBS[name])
 

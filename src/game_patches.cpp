@@ -471,6 +471,8 @@ extern "C" void f_0018F2A8(void) {
     // input device to identify local pad zero, regardless of grid position.
     if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) == 0) {
         pie_update_player(car);
+    } else if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) < 4) {
+        pie_update_split_seat(car, ee_r32(driver + 0x34));
     }
     const auto *slot_st = (car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) ? mutator_hooks::state_for_car(car) : nullptr;
     const bool turbo_allowed = slot_st

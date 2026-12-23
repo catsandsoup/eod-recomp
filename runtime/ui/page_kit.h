@@ -1,0 +1,130 @@
+// page_kit.h - what every full-screen menu page shares: the look (docs/mockups/workshop/README.md), button prompts,
+// the picture behind the page, tabs, dialogs, toasts, the selection ring and the "Starting the race" picture.
+// A page derives from Kit. Positions are design units: the page is 1080 high and W_ (1440..3840) wide.
+#pragma once
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "crisp.h"
+#include "frontend.h"
+
+namespace page_kit {
+
+using crisp::Face;
+using crisp::Style;
+using frontend::Glyphs;
+using frontend::Input;
+using frontend::Sound;
+
+constexpr ImU32 rgb(uint32_t c, int a = 255) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
+constexpr ImU32 kInk = rgb(0x0d0f12), kText = rgb(0xf5f7fa), kGrey = rgb(0xa9b1bd), kAccent = rgb(0xffab47), kAccentLow = rgb(0xf28f24);
+constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120a), kEdge = rgb(0x38414f);
+
+// Styles of 74 and up hold capitals and digits only (crisp.cpp).
+inline const Style kTitle{Face::Condensed, 60, 52, 1}, kTab{Face::Condensed, 38, 34, 0.3f}, kTabTight{Face::Condensed, 36, 34, 0.3f}, kTabSmall{Face::Condensed, 32, 34, 0.3f}, kTitleSmall{Face::Condensed, 46, 52, 1};
+inline const Style kShelf{Face::Condensed, 36, 46, 0.3f}, kHero{Face::Condensed, 96, 88, 0.3f}, kHeroLong{Face::Condensed, 74, 70, 0.3f};
+inline const Style kName{Face::Condensed, 34, 36}, kNameOn{Face::Condensed, 34 * 1.03f, 36 * 1.03f}, kAll{Face::Condensed, 42, 44, 0.3f}, kDialog{Face::Condensed, 60, 62, 0.3f}, kRace{Face::Condensed, 150, 140, 0.3f};
+inline const Style kValue{Face::Condensed, 66, 66}, kNumber{Face::Condensed, 130, 130};
+inline const Style kBody{Face::Body, 26, 34}, kState{Face::Body, 26, 32}, kStateOn{Face::Body, 26 * 1.03f, 32 * 1.03f}, kLead{Face::Body, 28, 38}, kRaceLine{Face::Body, 34, 44};
+inline const Style kStrong{Face::Bold, 26, 34}, kButton{Face::Bold, 31, 34}, kRow{Face::Bold, 28, 34}, kKey{Face::Bold, 22, 26};
+
+enum class Key { A, B, X, Y, LB, RB, LT, RT, Start, Stick };
+using Hints = std::vector<std::pair<Key, std::string>>;
+
+std::string upper(std::string t);
+double seconds();
+
+struct Option { std::string label, note; std::function<void()> run; bool danger = false; };
+struct Dialog {
+    std::string title, text;
+    std::vector<Option> options;
+    std::string back = "Close";
+    int focus = 0;
+    std::function<std::string()> number;  // set: a big value stands above the options and left/right call step
+    std::function<void(int)> step;
+    std::function<void()> undo;           // B
+};
+struct Area { float x0, y0, x1, y1; int kind, a, b; };  // pixels
+enum { AreaTile, AreaTab, AreaOption, AreaButton, AreaMore, AreaLess, AreaRow };
+
+class Kit {
+  protected:
+    using Frame = frontend::Page::Frame;
+    void tick() { now_ = float(seconds() - epoch_); }
+    void size(const Frame &f);  // once per frame, before anything else here
+    // A nudged mouse never takes the selection from the controller: it has to travel first.
+    Input settle(const Input &given);
+    const Area *hit(const Input &in, int kind) const {
+        if (!in.mouse_moved && !in.click) return nullptr;
+        for (const Area &a : areas_) if (a.kind == kind && in.mx >= a.x0 && in.mx < a.x1 && in.my >= a.y0 && in.my < a.y1) return &a;
+        return nullptr;
+    }
+    void say(const std::string &t) { toast_ = t; toast_t_ = now_; }
+    void open(Dialog d) { dialog_ = std::move(d); dialog_open_ = true; dialog_t_ = now_; }
+    void close_dialog() { dialog_open_ = false; dialog_t_ = now_; }
+    void dialog_input(const Input &in);
+    void bump(int dx, int dy) { bump_t_ = now_; bump_ = ImVec2(float(dx), float(dy)); }
+
+    float X(float u) const { return ox_ + u * u_; }
+    float Y(float u) const { return oy_ + u * u_; }
+    ImVec2 P(float x, float y) const { return ImVec2(X(x), Y(y)); }
+    float in_units(float px) const { return px / u_; }
+    float put(const Style &s, float x, float y, ImU32 col, const std::string &t, const crisp::Shadow &sh = {}, float zoom = 1) { return in_units(crisp::text(dl_, s, X(x), Y(y), col, t, sh, zoom)); }
+    float wide(const Style &s, const std::string &t) const { return in_units(crisp::width(s, t)); }
+    float tall(const Style &s) const { return in_units(crisp::line(s)); }
+    void fade(float x0, float y0, float x1, float y1, ImU32 a, ImU32 b, bool across) {
+        dl_->AddRectFilledMultiColor(P(x0, y0), P(x1, y1), a, across ? b : a, b, across ? a : b);
+    }
+    void quad_picture(uint32_t tex, ImVec2 a, ImVec2 b, float zoom, ImU32 tint, float r = 0, ImDrawFlags corners = 0);
+    bool narrow() const { return W_ < 1800 || text_ > 1.15f; }
+
+    float glyph(Key k, float x, float yc, float a = 1);  // one button prompt centred on yc; returns its width
+    float glyph_width(Key k) const;
+    // The picture behind the page, upper right; a new path cross-fades. Shades keep words readable over it.
+    // kLiveCar: the turning car (runtime/render/menu_model.h) instead of a file.
+    static constexpr const char *kLiveCar = "car";
+    void backdrop(const std::string &path, bool full = false);
+    void picture_box(int &w, int &h) const { w = int(W_ * 0.78f * u_ + 0.5f); h = int(844 * u_ + 0.5f); }  // pixels
+    // The strip of tabs with its LB / RB; returns where it ends.
+    float tabs(const std::vector<std::string> &names, int on, float x, const Style &style, float pad);
+    void ring(float x, float y, float w, float h, float opacity);  // travels to the focused thing
+    void main_button(Key key, const std::string &label, float x, float y, float a, float &w, float &h);
+    void downloads(float at);
+    void footer(const Hints &hints);
+    void draw_dialog();
+    void draw_toast();
+    void start_race(const std::string &title, const std::string &picture, const std::string &line) { racing_ = true; race_title_ = title; race_pic_ = picture; race_line_ = line; race_t_ = now_; }
+    void draw_race();
+
+    const double epoch_ = seconds();
+    float now_ = 0;
+    Sound sound_ = Sound::None;
+    ImDrawList *dl_ = nullptr;
+    Frame frame_;
+    float u_ = 1, ox_ = 0, oy_ = 0, W_ = 1920, text_ = 1;
+    std::vector<Area> areas_;
+    Dialog dialog_;
+    bool dialog_open_ = false;
+    float dialog_t_ = -9;
+    bool racing_ = false;
+    float race_t_ = 0;
+    float press_t_ = -9;
+    bool ring_ready_ = false, line_ready_ = false;
+
+  private:
+    std::string toast_, race_title_, race_pic_, race_line_;
+    float toast_t_ = -99, bump_t_ = -9, gone_t_ = -1;  // gone: when the backdrop started to leave
+    ImVec2 bump_{};
+    bool mouse_rests_ = true;
+    float rest_x_ = -1, rest_y_ = 0;
+    double chip_peak_ = 0;
+    int chip_text_n_ = 0;
+    float chip_fill_ = 0;
+    crisp::Glide chip_, ring_x_, ring_y_, ring_w_, ring_h_, line_x_, line_w_, full_;
+    struct Layer { std::string path; float t = 0; };
+    std::vector<Layer> layers_;
+};
+
+}  // namespace page_kit

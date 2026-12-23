@@ -55,6 +55,8 @@ struct VehicleInspection {
 // Returns true for an open Studio or a queued retail Career scene. Resume the
 // underlying game loop if Studio is still closed so the transition can complete.
 bool open_from_menu(const Request& request, std::string& error);
+// Where that seat's designs are kept (garage_bindings.json), for showing the car as it will race.
+int design_slot(Origin origin, int seat);
 const Request& context();
 bool is_active();
 bool uses_compatibility_scene();

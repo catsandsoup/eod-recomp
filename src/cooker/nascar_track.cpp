@@ -688,6 +688,143 @@ Bytes write_line(const std::vector<LineNode> &line, float &length, const char *r
 }
 
 // ---------------------------------------------------------------- archive (v6)
+// ---------------------------------------------------------------- open ground for the arena events
+struct OpenGround {
+    static constexpr float kCell = 2.0f;
+    float x0 = 0, z0 = 0;
+    int nx = 0, nz = 0;
+    std::vector<float> y, clear;  // ground height (NaN = none) and distance to the nearest obstacle, metres
+
+    float at(float x, float z) const {
+        const int i = int(std::floor((x - x0) / kCell)), k = int(std::floor((z - z0) / kCell));
+        return i < 0 || k < 0 || i >= nx || k >= nz ? 0 : clear[size_t(k) * size_t(nx) + size_t(i)];
+    }
+
+    // Obstacles: no ground, slopes over 8 degrees, steps, walls, and anything drawn between 0.5 m and 4 m above the ground.
+    void build(const GroundMesh &mesh, const std::vector<SolidRecord> &walls, const DecodedScene &scene, const float extent[4]) {
+        x0 = extent[0]; z0 = extent[2];
+        nx = int((extent[1] - x0) / kCell) + 1; nz = int((extent[3] - z0) / kCell) + 1;
+        const size_t n = size_t(nx) * size_t(nz);
+        y.assign(n, NAN);
+        std::vector<char> blocked(n, 0);
+        auto cells = [&](float ax, float bx, float az, float bz, auto &&fn) {
+            const int i0 = std::max(0, int((ax - x0) / kCell)), i1 = std::min(nx - 1, int((bx - x0) / kCell));
+            const int k0 = std::max(0, int((az - z0) / kCell)), k1 = std::min(nz - 1, int((bz - z0) / kCell));
+            for (int k = k0; k <= k1; ++k) for (int i = i0; i <= i1; ++i) fn(size_t(k) * size_t(nx) + size_t(i), x0 + (float(i) + 0.5f) * kCell, z0 + (float(k) + 0.5f) * kCell);
+        };
+        for (const GroundTri &t : mesh.tris) {
+            const auto [ax, bx] = std::minmax({t.v[0][0], t.v[1][0], t.v[2][0]});
+            const auto [az, bz] = std::minmax({t.v[0][2], t.v[1][2], t.v[2][2]});
+            const float len = std::sqrt(t.plane[0] * t.plane[0] + t.plane[1] * t.plane[1] + t.plane[2] * t.plane[2]);
+            if (len <= 0 || std::abs(t.plane[1]) < 1e-6f) continue;
+            const bool steep = std::abs(t.plane[1]) / len < 0.990f;
+            cells(ax, bx, az, bz, [&](size_t c, float x, float z) {
+                int side = 0;
+                for (int j = 0; j < 3; ++j) {
+                    const float *a = t.v[j], *b = t.v[(j + 1) % 3];
+                    side += (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]) >= 0 ? 1 : -1;
+                }
+                if (std::abs(side) != 3) return;
+                const float h = -(t.plane[0] * x + t.plane[2] * z + t.plane[3]) / t.plane[1];
+                if (std::isfinite(y[c]) && std::abs(y[c] - h) > 1) blocked[c] = 1;  // a bridge
+                if (!std::isfinite(y[c]) || h > y[c]) y[c] = h;
+                if (steep) blocked[c] = 1;
+            });
+        }
+        for (const SolidRecord &s : walls) {
+            const float r = s.kind == SolidRecord::Box ? std::hypot(s.half_extents[0], std::max(s.half_extents[1], s.half_extents[2])) : s.half_length + s.radius;
+            // Sample the shape's own axes; walls are long and thin.
+            const float hx = s.kind == SolidRecord::Box ? s.half_extents[0] : s.radius, hy = s.kind == SolidRecord::Box ? s.half_extents[1] : s.radius,
+                        hz = s.kind == SolidRecord::Box ? s.half_extents[2] : s.half_length;
+            if (!(r > 0) || r > 2000) continue;
+            const int ux = std::max(1, int(hx)), uy = std::max(1, int(hy)), uz = std::max(1, int(hz));
+            for (int a = -ux; a <= ux; ++a) for (int b = -uy; b <= uy; ++b) for (int c = -uz; c <= uz; ++c) {
+                const float l[3] = {hx * float(a) / float(ux), hy * float(b) / float(uy), hz * float(c) / float(uz)};
+                float p[3];
+                for (int k = 0; k < 3; ++k) p[k] = s.centre[k] + s.rows[0][k] * l[0] + s.rows[1][k] * l[1] + s.rows[2][k] * l[2];
+                cells(p[0], p[0], p[2], p[2], [&](size_t q, float, float) { blocked[q] = 1; });
+            }
+        }
+        for (const DecodedModel &m : scene.unique_models)
+            for (const DecodedPart &p : m.parts)
+                for (size_t i = 0; i + 2 < p.indices.size(); i += 3) {
+                    const float *v[3] = {p.vertices[p.indices[i]].pos, p.vertices[p.indices[i + 1]].pos, p.vertices[p.indices[i + 2]].pos};
+                    float longest = 0;
+                    for (int j = 0; j < 3; ++j) longest = std::max(longest, std::hypot(v[j][0] - v[(j + 1) % 3][0], v[j][2] - v[(j + 1) % 3][2]));
+                    const auto [low, high] = std::minmax({v[0][1], v[1][1], v[2][1]});
+                    if (longest > 40 && high - low > 12) continue;  // the sky dome
+                    const int steps = std::clamp(int(longest / 1.5f) + 1, 1, 400);
+                    for (int a = 0; a <= steps; ++a) for (int b = 0; a + b <= steps; ++b) {
+                        const float u = float(a) / float(steps), w = float(b) / float(steps);
+                        float q[3];
+                        for (int k = 0; k < 3; ++k) q[k] = v[0][k] + (v[1][k] - v[0][k]) * u + (v[2][k] - v[0][k]) * w;
+                        cells(q[0], q[0], q[2], q[2], [&](size_t c, float, float) { if (q[1] - y[c] > 0.5f && q[1] - y[c] < 4) blocked[c] = 1; });
+                    }
+                }
+        clear.assign(n, 1e6f);
+        for (int k = 0; k < nz; ++k) for (int i = 0; i < nx; ++i) {
+            const size_t c = size_t(k) * size_t(nx) + size_t(i);
+            const bool step = (i && std::abs(y[c] - y[c - 1]) > 0.5f) || (k && std::abs(y[c] - y[c - size_t(nx)]) > 0.5f);
+            if (blocked[c] || step || !std::isfinite(y[c]) || !i || !k || i == nx - 1 || k == nz - 1) clear[c] = 0;
+        }
+        // Two sweeps of a 3x3 distance transform (never more than 8% long; scaled to stay on the safe side).
+        auto relax = [&](int i, int k, int di, int dk, float d) {
+            const int a = i + di, b = k + dk;
+            if (a < 0 || b < 0 || a >= nx || b >= nz) return;
+            float &c = clear[size_t(k) * size_t(nx) + size_t(i)];
+            c = std::min(c, clear[size_t(b) * size_t(nx) + size_t(a)] + d);
+        };
+        constexpr float d1 = kCell * 0.92f, d2 = kCell * 1.4142f * 0.92f;
+        for (int k = 0; k < nz; ++k) for (int i = 0; i < nx; ++i) { relax(i, k, -1, 0, d1); relax(i, k, 0, -1, d1); relax(i, k, -1, -1, d2); relax(i, k, 1, -1, d2); }
+        for (int k = nz - 1; k >= 0; --k) for (int i = nx - 1; i >= 0; --i) { relax(i, k, 1, 0, d1); relax(i, k, 0, 1, d1); relax(i, k, 1, 1, d2); relax(i, k, -1, 1, d2); }
+    }
+
+    // The biggest circle up to `want` metres; of equally big ones, the nearest to (nearx, nearz). `inside`: only inside the lap.
+    std::array<float, 3> circle(float want, float nearx, float nearz, const std::vector<LineNode> &lap, bool inside) const {
+        std::array<float, 3> best{0, 0, 0};
+        float away = 1e30f;
+        for (int k = 0; k < nz; ++k) for (int i = 0; i < nx; ++i) {
+            const float r = std::min(want, clear[size_t(k) * size_t(nx) + size_t(i)]);
+            const float x = x0 + (float(i) + 0.5f) * kCell, z = z0 + (float(k) + 0.5f) * kCell, d = std::hypot(x - nearx, z - nearz);
+            if (r < best[2] || (r == best[2] && d >= away)) continue;
+            if (inside && !within(lap, x, z)) continue;
+            best = {x, z, r};
+            away = d;
+        }
+        return best;
+    }
+    static bool within(const std::vector<LineNode> &lap, float x, float z) {
+        bool in = false;
+        for (size_t i = 0, j = lap.size() - 1; i < lap.size(); j = i++)
+            if ((lap[i].z > z) != (lap[j].z > z) && x < (lap[j].x - lap[i].x) * (z - lap[i].z) / (lap[j].z - lap[i].z) + lap[i].x) in = !in;
+        return in;
+    }
+};
+
+struct RoverField { float x = 0, z = 0, ax = 1, az = 0, length = 0, width = 0; };  // (ax, az): along the field
+RoverField rover_field(const OpenGround &g, float nearx, float nearz) {
+    static constexpr float kSizes[][2] = {{154, 44}, {130, 40}, {110, 36}, {90, 32}};
+    for (const auto &[length, width] : kSizes) {
+        RoverField best;
+        float away = 1e30f;
+        for (float z = g.z0; z < g.z0 + float(g.nz) * g.kCell; z += 6) for (float x = g.x0; x < g.x0 + float(g.nx) * g.kCell; x += 6) {
+            const float d = std::hypot(x - nearx, z - nearz);
+            if (d >= away || g.at(x, z) < width / 2) continue;
+            for (int a = 0; a < 12; ++a) {
+                const float ax = std::cos(float(a) * 0.2617994f), az = std::sin(float(a) * 0.2617994f);
+                bool ok = true;
+                for (float s = -length / 2; ok && s <= length / 2; s += 4) ok = g.at(x + ax * s, z + az * s) >= std::min(width / 2, length / 2 - std::abs(s) + 6);
+                if (!ok) continue;
+                best = {x, z, ax, az, length, width};
+                away = d;
+                break;
+            }
+        }
+        if (best.length > 0) return best;
+    }
+    return {};
+}
+
 struct OutMember { std::string name, fourcc; uint32_t version; Bytes data; bool streamed = false; };
 
 bool write_archive(std::vector<OutMember> members, Bytes &out, std::string &error) {
@@ -854,9 +991,9 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
     for (auto &n : nodes) { n.x += shift.x; n.z += shift.z; }
     rep.line_nodes = uint32_t(nodes.size());
     const auto back = reversed(nodes);
-    for (const char *n : {"track.ild", "oval.ild"}) out.push_back({n, "ILIN", 27, write_line(nodes, rep.lap_length)});
+    for (const char *n : {"track.ild", "oval.ild", "fig8.ild"}) out.push_back({n, "ILIN", 27, write_line(nodes, rep.lap_length)});
     float unused = 0;
-    for (const char *n : {"bw.ild", "bw_oval.ild"}) out.push_back({n, "ILIN", 27, write_line(back, unused)});
+    for (const char *n : {"bw.ild", "bw_oval.ild", "bw_fig8.ild"}) out.push_back({n, "ILIN", 27, write_line(back, unused)});
     // The game looks for "<kind>oval_<track>.ili" in the track's own archive; "sc_" is its school bus line.
     std::vector<LineNode> lap;
     if (!read_recorded_lap(in.recorded_lap, shift, nodes, mesh, lap, error)) return false;
@@ -867,8 +1004,8 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
     const auto [slow, fast] = std::minmax_element(lap.begin(), lap.end(), [](const LineNode &a, const LineNode &b) { return a.speed < b.speed; });
     rep.race_line_speed[0] = slow->speed; rep.race_line_speed[1] = fast->speed;
     const std::string stem = lower(in.name.mod_stem);
-    for (const char *n : {"oval_", "sc_oval_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap, rep.race_line_length, stem.c_str())});
-    for (const char *n : {"bw_oval_", "bw_sc_oval_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap_back, unused, stem.c_str())});
+    for (const char *n : {"oval_", "sc_oval_", "fig8_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap, rep.race_line_length, stem.c_str())});
+    for (const char *n : {"bw_oval_", "bw_sc_oval_", "bw_fig8_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap_back, unused, stem.c_str())});
 
     OutMember graf{"track.grf", "GRAF", 18, {}};
     if (!SceneWriter(scene->data, shift, texture, rep).run(graf.data, error)) return false;
@@ -999,6 +1136,101 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
         battle.insert(battle.end(), points.begin(), points.end());
         table("c_battle.va0", battle, 2, true);
     }
+    // Arena events, on the track's own open ground. A track without enough of it does not list the event.
+    std::vector<std::array<std::string, 2>> arena_events;  // type, "key=value;..." for the event list
+    {
+        const auto member = [&](std::string_view name) -> const Bytes & { return std::find_if(out.begin(), out.end(), [&](const OutMember &m) { return m.name == name; })->data; };
+        std::vector<SolidRecord> solids;
+        DecodedScene drawn;
+        const Bytes &sol_data = member("track.sol"), &graf_data = member("track.grf");
+        if (!parse_solids(sol_data.data(), sol_data.size(), solids, error) || !parse_scene_graph(graf_data.data(), graf_data.size(), drawn, error)) return false;
+        OpenGround open;
+        open.build(mesh, solids, drawn, rep.extent);
+        const KeyValueSection cam{"$0000$ewob_cam", "", {{"frame64", ewob}}}, objects{"objects", "", {{"@ewob_cam", "$0000$ewob_cam"}}};
+        auto ring = [&](const char *name, float x, float z, float r, int corners) {
+            KeyValueSection s{name, "", {}};
+            for (int i = 0; i < corners; ++i) {
+                const float a = -6.2831853f * float(i) / float(corners);
+                s.pairs.emplace_back("bound" + std::to_string(i), pair_text(x + r * std::cos(a), z + r * std::sin(a)));
+            }
+            s.pairs.emplace_back("winding_ok", "yes");
+            return s;
+        };
+        // The disc fences its arenas with "wall" props, 5.1 m pieces laid end to end along their own x axis.
+        auto fence = [&](const std::vector<std::array<float, 2>> &corners, Sections roots, const char *name) {
+            const size_t count = roots.size() + 1;
+            KeyValueSection list = objects;
+            Sections pieces;
+            for (size_t i = 0; i < corners.size(); ++i) {
+                const auto &a = corners[i], &b = corners[(i + 1) % corners.size()];
+                const float length = std::hypot(b[0] - a[0], b[1] - a[1]);
+                const int n = std::max(1, int(std::lround(length / 5.1f)));
+                for (int k = 0; k < n; ++k) {
+                    const auto at = [&](float t) { const float px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t; return std::array<float, 3>{px, height(px, pz), pz}; };
+                    const auto p0 = at(float(k) / float(n)), p1 = at(float(k + 1) / float(n));
+                    float dx[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+                    const float l = std::sqrt(dx[0] * dx[0] + dx[1] * dx[1] + dx[2] * dx[2]), flat = std::hypot(dx[0], dx[2]) / l;
+                    for (float &v : dx) v /= l;
+                    const float up[3] = {-dx[1] * dx[0] / flat, flat, -dx[1] * dx[2] / flat};
+                    char id[32];
+                    std::snprintf(id, sizeof id, "$%04zu$object", pieces.size() + 1);
+                    list.pairs.emplace_back("@object", id);
+                    pieces.push_back({id, "", {{"dyno", "wall"}, {"unfloat_frame64", encode_frame64({dx[0], dx[1], dx[2], up[0], up[1], up[2],
+                        dx[1] * up[2] - dx[2] * up[1], dx[2] * up[0] - dx[0] * up[2], dx[0] * up[1] - dx[1] * up[0],
+                        (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2})}}});
+                }
+            }
+            roots.push_back(list);
+            roots.push_back(cam);
+            roots.insert(roots.end(), pieces.begin(), pieces.end());
+            table(name, roots, count, true);
+        };
+        auto c = open.circle(50, s0.x, s0.z, nodes, true);
+        if (c[2] < 23) if (const auto anywhere = open.circle(50, s0.x, s0.z, nodes, false); anywhere[2] > c[2] + 4) c = anywhere;
+        const auto [x, z, r] = c;
+        std::copy(c.begin(), c.end(), rep.arena);
+        if (r >= 23) {
+            std::vector<std::array<float, 2>> round;
+            const int sides = int((r - 2) * 6.2831853f / 5.1f);
+            for (int i = 0; i < sides; ++i) round.push_back({x + (r - 2) * std::cos(6.2831853f * float(i) / float(sides)), z + (r - 2) * std::sin(6.2831853f * float(i) / float(sides))});
+            for (const char *kind : {"kill_derby", "kill_push"}) {
+                fence(round, {ring("bound", x, z, r - 8, 16), ring("ringout", x, z, r, 16)}, (std::string("c_") + kind + ".va0").c_str());
+                arena_events.push_back({kind, "arena_place_a=" + pair_text(x - r + 10, z) + ";arena_place_b=" + pair_text(x + r - 10, z) + ";max_cars=14;rounds=1"});
+            }
+            const float pen = std::min(24.0f, r - 11);
+            table("c_wrangle.va0", {ring("bound", x, z, pen, 12)}, 1, true);
+            arena_events.push_back({"wrangle", "gizmo_start=" + pair_text(x + pen * 0.4f, z) + ";max_cars=2;rounds=1;wrangler_start=" + pair_text(x - pen - 6, z)});
+        }
+        if (const RoverField f = rover_field(open, s0.x, s0.z); f.length > 0) {
+            rep.rover[0] = f.length; rep.rover[1] = f.width;
+            auto box = [&](const char *name, float a0, float a1, float half) {
+                KeyValueSection s{name, "", {}};
+                const float at[4][2] = {{a0, half}, {a0, -half}, {a1, -half}, {a1, half}};
+                for (int i = 0; i < 4; ++i) s.pairs.emplace_back("bound" + std::to_string(i), pair_text(f.x + f.ax * at[i][0] - f.az * at[i][1], f.z + f.az * at[i][0] + f.ax * at[i][1]));
+                return s;
+            };
+            const float end = f.length / 2 - 2, zone = f.length * 0.16f, half = f.width / 2 - 2;
+            std::vector<std::array<float, 2>> edge;
+            for (const auto &[u, v] : {std::array{-end - 1, half + 1}, std::array{end + 1, half + 1}, std::array{end + 1, -half - 1}, std::array{-end - 1, -half - 1}})
+                edge.push_back({f.x + f.ax * u - f.az * v, f.z + f.az * u + f.ax * v});
+            fence(edge, {box("away_endzone", end - zone, end, half), box("home_endzone", zone - end, -end, half), box("play_area", -end - 2, end + 2, half + 2)}, "c_red_rover.va0");
+            arena_events.push_back({"red_rover", "arena_place_a=" + pair_text(f.x - f.ax * end, f.z - f.az * end) + ";arena_place_b=" + pair_text(f.x + f.ax * end, f.z + f.az * end) + ";max_cars=14;rounds=1"});
+        }
+        // Capture points either side of the start line, so each flag means turning round.
+        KeyValueSection points{"points", "", {}};
+        const float reach = std::min(rep.lap_length * 0.4f, 320.0f);
+        for (int i = 0; i < 8; ++i) {
+            const float along = reach * (0.35f + 0.65f * float((i * 5) % 8) / 7) * (i & 1 ? -1.0f : 1.0f);
+            float run = along < 0 ? rep.lap_length + along : along;
+            size_t k = 0;
+            while (k + 1 < nodes.size() && run > nodes[k].seg) run -= nodes[k++].seg;
+            points.pairs.emplace_back("bound" + std::to_string(i), pair_text(nodes[k].x + nodes[k].tx * run, nodes[k].z + nodes[k].tz * run));
+        }
+        table("c_capture.va0", {points, objects, cam}, 2, true);
+        arena_events.push_back({"capture", "max_cars=2;start_point=" + pair_text(s0.x, s0.z)});
+        table("c_detention.va0", {objects, cam}, 1, true);
+        arena_events.push_back({"detention", "damage_factor=3.50;laps=60;max_cars=11"});
+    }
     {
         // The track's own event list, in the shape of the disc's <track>_eves.val: the game lists the track from it and
         // loads it when the track is picked (src/mod_tracks.cpp). "track_info" is for the menus.
@@ -1032,6 +1264,19 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
         std::snprintf(battle_id, sizeof battle_id, "$%04zu$contest", events.size());
         eve.pairs.emplace_back("@contest", battle_id);
         events.push_back({battle_id, "", {{"event_type", "battle"}, {"max_cars", "2"}}});
+        for (const auto &[type, facts_text] : arena_events) {
+            char id[32];
+            std::snprintf(id, sizeof id, "$%04zu$contest", events.size());
+            eve.pairs.emplace_back("@contest", id);
+            KeyValueSection s{id, "", {{"event_type", type}}};
+            for (size_t at = 0; at < facts_text.size();) {
+                const size_t end = std::min(facts_text.find(';', at), facts_text.size()), eq = facts_text.find('=', at);
+                s.pairs.emplace_back(facts_text.substr(at, eq - at), facts_text.substr(eq + 1, end - eq - 1));
+                at = end + 1;
+            }
+            std::sort(s.pairs.begin(), s.pairs.end());
+            events.push_back(s);
+        }
         for (const auto &kv : std::initializer_list<std::pair<const char *, std::string>>{
                  {"date", "12/31"}, {"easy_skill_range", ".25"}, {"easy_speed_factor", ".75"}, {"hard_skill_range", ".10"},
                  {"hard_speed_factor", "1.00"}, {"league", "dirt"}, {"medium_skill_range", ".20"}, {"medium_speed_factor", ".85"},

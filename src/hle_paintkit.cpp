@@ -1349,6 +1349,8 @@ PartContext part_context() {
 
 } // namespace
 
+int design_slot(Origin origin, int seat) { return direct_slot(origin, seat); }
+
 bool open_from_menu(const Request& request, std::string& error) {
     auto& studio = paint_studio::Studio::instance();
     if (studio.is_open()) { error = "Finish editing the current car first."; return false; }

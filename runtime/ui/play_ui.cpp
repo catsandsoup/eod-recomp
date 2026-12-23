@@ -1,0 +1,972 @@
+// play_ui.cpp - see play_ui.h.
+#include "play_ui.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+
+#include "../../src/battle_layout.h"
+#include "../../src/menu_car.h"
+#include "../../src/mutator_presets.h"
+#include "menu_pictures.h"
+#include "page_kit.h"
+#include "ui_preview.h"
+
+namespace play_ui {
+namespace {
+
+using namespace page_kit;
+using frontend::Effects;
+using frontend::HubPage;
+using frontend::Menu;
+using frontend::Page;
+using game_frontend::SessionKind;
+using Sub = Menu::SubScreen;
+
+const char *const kTop[] = {"Home", "Career", "Quick Race", "Multiplayer", "Workshop", "Settings", "Cheats"};
+const char *const kSections[] = {"Mode", "Weapons", "Physics", "Drivers"};
+constexpr ImU32 kSeatCol[4] = {rgb(0xffab47), rgb(0x5fb0ff), rgb(0x7ddb7a), rgb(0xe58bff)};
+constexpr ImU32 kSeatInk = rgb(0x10131a);
+constexpr float kRest = 0.62f, kTilt = 0.14f;  // how a car stands before anyone turns it
+
+struct Words2 { const char *name, *about; };
+constexpr Words2 kTracks[] = {
+    {"Anoka", "Dirt oval, downtown lights and the big bridge."}, {"Ashland", "An empty arena. Nothing but room to crash."}, {"Baxter", "A dirt bowl under the lights."},
+    {"Dennison", "Dirt oval with a wide open middle."}, {"Dundas", "Packed clay under a big sky."}, {"Eagan", "Rough dirt under the smokestacks and the railway bridge."},
+    {"Gilroy", "Night racing around a big ramp."}, {"Hampton", "An empty arena. Nothing but room to crash."}, {"Hastings", "Dirt, fields and floodlights."},
+    {"Home", "Open country around your own garage."}, {"Kenyon", "Fast dirt under the big Kenyon sign."}, {"Mankato", "Paved, fast and out in the hills."},
+    {"Welch", "Short, tight and rough."}, {"Woodly", "Wide open dirt with trees in the way."}};
+constexpr Words2 kModes[] = {
+    {"Battle", "Wreck everyone. First to the kill target wins."}, {"No-Rules Race", "Full contact, first over the line."}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses."},
+    {"Jump Race", "Race over the big jumps."}, {"Knock-Out", "Hit hard and stay in one piece."}, {"Last Man Race", "Last place goes out. Keep moving."}, {"Suicide Race", "Half the grid drives the wrong way."},
+    {"School Bus Race", "Everyone drives a bus."}, {"Trailer Race", "Tow a trailer. Use it."}, {"Chain Race", "Two cars, one chain."}, {"Whip Around Race", "Out, around and back again."},
+    {"Flagpole Race", "Around the pole and home."}, {"Forward-Backward Race", "One lap forward, one in reverse."}, {"Stop-and-Go Race", "Stop on the mark or lose the lap."},
+    {"Shortcut Race", "The short way is the dangerous way."}, {"Point-To-Point Race", "No laps. Just get there."}, {"Demolition Derby", "Last car running wins."}, {"Push-Off", "Shove everyone out of the ring."},
+    {"Red Rover", "Cross the field and survive."}, {"Survival", "Stay alive as long as you can."}, {"Gauntlet", "Protect the hearse, or stop it."}, {"Detention", "Chase down the school bus."},
+    {"Wrangling", "Round up the runaways before time is up."}, {"Soccer Match", "Cars, a giant ball and two goals."}, {"Capture the Flag", "Grab it, run, and do not get hit."}};
+constexpr Words2 kParty[] = {  // by mutator::PRESET_*
+    {"Standard", "The original rules, nothing added."}, {"Battle Royale", "The safe zone shrinks. Last car running wins."}, {"Tips", "Hot potato. One car has 25 seconds to tag someone else or it blows."},
+    {"Infection", "One infected car. Every hit makes another."}, {"DestructionWare", "Quick 25 second rounds, and the rules change every time."},
+    {"Fiesta Roulette", "Weapons, gravity and grip reroll every 20 seconds."}, {"Chain Gang", "Drivers chained in pairs, with turbo."}, {"My own mode", "Your own rules."}};
+struct RuleWords { const char *id, *name, *about; };
+constexpr RuleWords kRules[] = {
+    {"draft_preset", "Start from", ""}, {"draft_fuse", "Fuse", "How long the tagged car has before it blows."}, {"draft_storm_r", "Safe zone size", "How big the safe zone is at the start."},
+    {"draft_storm_s", "Shrink speed", "How fast the safe zone closes in."}, {"draft_storm_dps", "Storm damage", "Damage every second outside the zone."}, {"draft_fiesta", "Reroll every", "Time between new weapons and physics."},
+    {"draft_shuffle", "Mix up the rounds", "The short rounds come in a random order."}, {"draft_turbo", "Turbo", "Everyone gets a turbo boost."}, {"draft_chickens", "Chicken launcher", "Exploding chickens, fired straight ahead."},
+    {"draft_chicken_reload", "Chicken reload", "Seconds between shots."}, {"draft_chicken_force", "Chicken blast", "How hard the explosion throws cars."}, {"draft_ohk", "One-hit wrecks", "A solid hit wrecks the other car."},
+    {"draft_deadly", "Leader loses health", "Being in first place slowly hurts your car."}, {"draft_invincible", "Unbreakable cars", "Cars never wreck."}, {"draft_grav", "Gravity", "Low is the moon, high is glued down."},
+    {"draft_mass", "Car weight", "Heavier cars hit harder."}, {"draft_grip", "Tyre grip", "Low slides like ice, high sticks like a slot car."}, {"draft_torque", "Engine power", "How hard cars pull away."},
+    {"draft_speed", "Top speed", "How fast cars can go."}, {"draft_dmg", "Damage taken", "How much each hit hurts."}, {"play_ai", "Opponents", "How many computer drivers join, up to 128 cars in total."},
+    {"draft_save_json", "Save as my own mode", "Keeps these rules in Choose a mode, under My modes. It gets a name by itself, no typing."}};
+
+template <size_t N> const char *about_of(const Words2 (&list)[N], const std::string &name) {
+    for (const auto &w : list) if (name == w.name) return w.about;
+    return nullptr;
+}
+std::string car_name(std::string n) {  // the game's own names, spaced
+    if (n == "Copcar") return "Cop Car";
+    if (n.size() > 7 && n.compare(0, 7, "Trailer") == 0 && std::isdigit((unsigned char)n[7])) n.insert(7, " ");
+    return n;
+}
+std::string class_name(const std::string &c) {
+    if (c == "MODDED") return "Workshop";
+    std::string out = c;
+    for (size_t i = 1; i < out.size(); ++i) out[i] = char(tolower((unsigned char)out[i]));
+    return out;
+}
+const char *class_about(const std::string &c) {
+    if (c == "COMPACT") return "Light, quick and easy to throw around.";
+    if (c == "MIDSIZE") return "Solid all-rounder that can take a hit.";
+    if (c == "MUSCLE") return "Big engine, big hits, big slides.";
+    if (c == "SPECIAL") return "Heavy, odd and hard to ignore.";
+    if (c == "TRAILERS") return "No engine at all. Good luck.";
+    return "Added from the Workshop.";
+}
+// "25.00 S" -> "25 s", "0.25 M/S" -> "0.25 m/s", "1.10X" -> "1.1x", "ON" -> "On", "GAME DEFAULT" -> "Game default"
+std::string rule_value(const std::string &v) {
+    std::string out;
+    if (!v.empty() && std::isdigit((unsigned char)v[0]) && v.find('.') != std::string::npos) {
+        const size_t end = v.find_first_not_of("0123456789.");
+        out = v.substr(0, end);
+        while (out.back() == '0') out.pop_back();
+        if (out.back() == '.') out.pop_back();
+        for (size_t i = end; i < v.size(); ++i) out += char(tolower((unsigned char)v[i]));
+        return out;
+    }
+    out = v;
+    for (size_t i = 1; i < out.size(); ++i) out[i] = char(tolower((unsigned char)out[i]));
+    return out;
+}
+std::string plural(int n, const char *one, const char *many) { return std::to_string(n) + " " + (n == 1 ? one : many); }
+std::string clock_text(int s) { char b[16]; std::snprintf(b, sizeof b, "%d:%02d", s / 60, s % 60); return b; }
+
+// The picture of a track: the menu's own, or the one a mod brought.
+std::string track_picture(const std::string &name) {
+    if (name.empty()) return {};
+    if (!menu_pictures::find(name).empty()) return "menu:" + name;
+    return ui_preview::added_track_picture(name);
+}
+
+enum class View { Home, Race, Pick, Rules, Join };
+
+struct Cell {
+    std::string id;           // what it is, and its id in the accessibility tree
+    std::string name, note;   // the two lines under the picture
+    std::string picture;      // a crisp::picture path
+    std::string value;        // big words in place of a picture
+    uint32_t car = 0;         // portrait, and the 3D car
+    std::string model;
+    int seat = -1;            // split-screen player
+    bool now = false;         // the one in use
+    int item = -1;            // Menu::browser_items() index
+    int card = -1;            // Menu::activate_home_card index
+};
+struct Shelf { std::string title; std::vector<Cell> cells; };
+
+struct Words {
+    std::string kind, title, about, meta;
+    ImU32 meta_col = kGrey;
+    std::string button;
+    Key key = Key::A;
+    std::string other;     // what A does when the button is Start
+    std::string picture;
+    uint32_t car = 0;
+    std::string model;
+    int seat = 0;
+};
+
+class Play final : public HubPage, page_kit::Kit {
+  public:
+    explicit Play(std::string version) : version_(std::move(version)) {}
+
+    void opened() override { menu_car::designs_changed(); last_ = {}; dialog_open_ = false; racing_ = false; }
+    void prepare(const Frame &f) override { size(f); }
+    const std::vector<Spot> &spots() const override { return spots_; }
+
+    void update(Menu &menu, const Input &given, Effects &fx) override {
+        const Input in = settle(given);
+        tick();
+        menu_ = &menu;
+        fx_ = &fx;
+        sound_ = Sound::None;
+        areas_ok_ = true;
+        sync();
+        if (racing_) {
+            if (now_ - race_t_ > 0.45f) { racing_ = false; menu.press(split() ? "launch_split" : "launch_solo", fx); }
+        } else if (dialog_open_) dialog_input(in);
+        else if (view_ == View::Join) join_input(given);
+        else if (view_ == View::Rules) rules_input(in);
+        else shelf_input(in);
+        turn_input(given);
+        if (sound_ != Sound::None) fx.sound = sound_;
+        sync();
+        fx_ = nullptr;
+    }
+
+    void draw(ImDrawList *dl, const Frame &f, Menu &menu) override;
+
+  private:
+    // ---- the race --------------------------------------------------------------------------------
+    bool split() const { return menu_->session_kind() == SessionKind::SplitScreen; }
+    int humans() const { return split() ? std::clamp(menu_->split_players(), 2, 4) : 1; }
+    int room() const { return int(battle_layout::kMaxCars) - humans(); }
+    const game_frontend::SplitSeatConfig &seat(int i) const { return menu_->split_seats()[size_t(std::clamp(i, 0, 3))]; }
+    std::string track_name() const {
+        const std::string &map = menu_->offline_custom_map();
+        if (map.empty()) return menu_->offline_track();
+        for (const auto &m : snap_.custom_maps) if (m.id == map) return m.title.empty() ? m.id : m.title;
+        return map;
+    }
+    std::string mode_name() const {
+        const int p = menu_->offline_preset();
+        return p == mutator::PRESET_CUSTOM_JSON ? menu_->mutator_draft().name : p > 0 ? kParty[p].name : menu_->offline_event();
+    }
+    std::string mode_picture() const {
+        static constexpr const char *kArt[] = {"", "Home", "Anoka", "Hastings", "Woodly", "Ashland", "Mankato", ""};
+        const int p = menu_->offline_preset();
+        return p > 0 && kArt[std::min(p, 7)][0] ? std::string("menu:") + kArt[p] : track_picture(menu_->offline_track());
+    }
+
+    // One number setting: its row, words, how it reads and the quick picks.
+    struct Number { const char *row, *name, *about; std::array<int, 3> quick; };
+    static constexpr Number kNumbers[] = {
+        {"play_ai", "Opponents", "How many computer drivers join, up to 128 cars in total.", {31, 63, 127}},
+        {"play_laps", "Laps", "How long the race is.", {3, 5, 10}},
+        {"play_kills", "Kills to win", "First driver to this many wins.", {5, 10, 25}},
+        {"play_time", "Time limit", "The match ends when this runs out.", {180, 300, 600}},
+        {"play_flags", "Flags to win", "First driver to this many wins.", {3, 5, 10}},
+        {"play_targets", "Targets", "How many hearses, buses, runaways or balls are in play.", {-1, 4, 16}}};
+    static const Number *number(const std::string &row) { for (const auto &n : kNumbers) if (row == n.row) return &n; return nullptr; }
+    static int &field(Menu::RaceNumbers &n, const std::string &row) {
+        return row == "play_ai" ? n.ai : row == "play_laps" ? n.laps : row == "play_kills" ? n.rules.kills : row == "play_time" ? n.rules.time_limit_s : row == "play_flags" ? n.rules.flags : n.rules.targets;
+    }
+    std::string reads(const std::string &row) const {
+        Menu::RaceNumbers n = menu_->race_numbers();
+        const int v = field(n, row);
+        if (row == "play_ai") return v < 0 ? "Game default" : v == 0 ? "None" : v >= room() ? "Full, " + std::to_string(room()) : std::to_string(v);
+        if (row == "play_laps") return v < 1 ? "Game default" : std::to_string(v);
+        if (row == "play_kills") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeKills) : std::to_string(v);
+        if (row == "play_time") return v < 1 ? "Game default" : clock_text(v);
+        if (row == "play_flags") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeFlags) : std::to_string(v);
+        return v == 0 ? "Game default" : v < 0 ? "All against 1" : std::to_string(v);
+    }
+    static std::string quick_text(const std::string &row, int v) {
+        if (row == "play_ai") return std::to_string(v + 1) + " cars";
+        if (row == "play_laps") return std::to_string(v) + " laps";
+        if (row == "play_kills") return std::to_string(v) + " kills";
+        if (row == "play_time") return std::to_string(v / 60) + " minutes";
+        if (row == "play_flags") return std::to_string(v) + " flags";
+        return v < 0 ? "All against 1" : std::to_string(v) + " targets";
+    }
+    std::string summary() const {
+        std::string out = mode_name();
+        const auto add = [&](const std::string &t) { if (!t.empty()) out += ", " + t; };
+        const auto n = menu_->race_numbers();
+        if (n.ai >= 0) add(std::to_string(std::min(n.ai, room()) + humans()) + " cars");
+        for (const auto &g : goals_) {
+            if (g == "play_laps" && n.laps > 0) add(plural(n.laps, "lap", "laps"));
+            if (g == "play_kills") add("first to " + plural(n.rules.kills > 0 ? n.rules.kills : match_rules::kNativeKills, "kill", "kills"));
+            if (g == "play_time" && n.rules.time_limit_s > 0) add(clock_text(n.rules.time_limit_s) + " on the clock");
+            if (g == "play_flags") add("first to " + plural(n.rules.flags > 0 ? n.rules.flags : match_rules::kNativeFlags, "flag", "flags"));
+            if (g == "play_targets" && n.rules.targets) add(n.rules.targets < 0 ? "all against 1" : plural(n.rules.targets, "target", "targets"));
+        }
+        if (menu_->custom_rules_apply() && menu_->rules_changed()) add("custom rules");
+        return out + ".";
+    }
+
+    // ---- what is on the page ---------------------------------------------------------------------
+    static View view_of(const Menu &m) {
+        switch (m.sub_screen()) {
+        case Sub::HomeHub: return View::Home;
+        case Sub::ModeBrowser: case Sub::MapBrowser: case Sub::CarBrowser: return View::Pick;
+        case Sub::RulesDrawer: return View::Rules;
+        case Sub::SeatSetup: return View::Join;
+        default: return View::Race;
+        }
+    }
+    std::array<int, 2> &place() { return pos_[int(view_) * 100 + (view_ == View::Pick ? int(sub_) * 10 : view_ == View::Race && split())]; }
+    const Cell *current() {
+        const auto &p = place();
+        return p[0] < int(shelves_.size()) && p[1] < int(shelves_[size_t(p[0])].cells.size()) ? &shelves_[size_t(p[0])].cells[size_t(p[1])] : nullptr;
+    }
+
+    void sync() {
+        Menu &m = *menu_;
+        if (m.network()) snap_ = m.network()->snapshot();
+        m.resolve_seats();
+        const View v = view_of(m);
+        const auto stamp = std::array<int, 4>{int(v), int(m.sub_screen()), m.browser_category(), m.rules_tab()};
+        const bool fresh = stamp != last_, moved = stamp[0] != last_[0] || stamp[1] != last_[1];
+        last_ = stamp;
+        view_ = v;
+        sub_ = m.sub_screen();
+        if (v == View::Race && split() && m.seat_devices().size() < 2) m.set_session_kind(SessionKind::Solo);  // left the seat screen alone
+        if (v == View::Race) {
+            goals_.clear();
+            for (const auto &r : m.rows_for(frontend::Tab::Play)) if (number(r.id) && r.id != "play_ai") goals_.push_back(r.id);
+        }
+        build();
+        if (fresh) {
+            if (v == View::Pick) {  // on the one in use
+                auto &p = place();
+                p = {0, 0};
+                if (moved) for (size_t r = 0; r < shelves_.size(); ++r) for (size_t c = 0; c < shelves_[r].cells.size(); ++c) if (shelves_[r].cells[c].now) p = {int(r), int(c)};
+            }
+            if (v == View::Rules) line_ = 0;
+            enter_t_ = now_;
+            ring_ready_ = false;
+            if (moved) { line_ready_ = false; words_key_ = "?"; focus_.clear(); }
+        }
+        auto &p = place();
+        p[0] = std::clamp(p[0], 0, std::max(0, int(shelves_.size()) - 1));
+        p[1] = shelves_.empty() ? 0 : std::clamp(p[1], 0, std::max(0, int(shelves_[size_t(p[0])].cells.size()) - 1));
+        if (const std::string why = m.take_launch_error(); !why.empty())
+            open({.title = "THE RACE DID NOT START", .text = why, .options = {{"Try again", "", [this] { start(); }}, {"Change something first", "", {}}}});
+        else if (!m.status().empty()) say(m.status());
+        m.set_status("");
+    }
+
+    void add(const std::string &title, const std::vector<Cell> &cells) {
+        for (size_t at = 0; at < cells.size(); at += size_t(cols_))
+            shelves_.push_back({at ? "" : title, {cells.begin() + long(at), cells.begin() + long(std::min(cells.size(), at + size_t(cols_)))}});
+    }
+    Cell car_cell(int i) const {
+        const auto &s = seat(i);
+        Cell c{.id = "seat" + std::to_string(i) + "_car", .name = car_name(s.car_model), .car = s.vehicle_num, .model = s.car_model};
+        c.note = split() ? "Paint " + std::to_string(s.paint + 1) + " of " + std::to_string(menu_->paint_count(i)) : "Car";
+        c.seat = split() ? i : -1;
+        return c;
+    }
+    Cell number_cell(const std::string &row) const { return {.id = row, .name = number(row)->name, .note = "Change", .value = reads(row)}; }
+
+    void build() {
+        shelves_.clear();
+        Menu &m = *menu_;
+        if (view_ == View::Home) {
+            const auto &career = snap_.career;
+            add("", {{.id = "home_card:0", .name = "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career.rank) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
+                     {.id = "home_card:2", .name = "Quick Race", .note = "Alone or 2 to 4 players", .picture = "menu:Eagan", .card = 2},
+                     {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
+                     {.id = "home_card:3", .name = "Track Editor", .note = "Build and test tracks", .picture = "menu:editor", .card = 3},
+                     {.id = "home_card:4", .name = "Settings", .note = "Picture, sound, controls", .picture = "menu:settings", .card = 4}});
+        } else if (view_ == View::Race) {
+            const int n = m.rules_changed();
+            const Cell track{.id = "track", .name = track_name(), .note = "Track", .picture = track_picture(m.offline_track())}, mode{.id = "mode", .name = mode_name(), .note = "Mode", .picture = mode_picture()};
+            const Cell players{.id = "players", .name = "Players", .note = "Up to 4 on one screen", .value = split() ? plural(humans(), "player", "players") : "Just me"};
+            const Cell rules{.id = "rules", .name = "Custom rules", .note = "Weapons, physics", .value = !m.custom_rules_apply() ? "Battles only" : n ? std::to_string(n) + " changed" : "Standard"};
+            std::vector<Cell> more;
+            if (!split()) {
+                add("Your race", {track, mode, car_cell(0), number_cell("play_ai"), players});
+                more = {{.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = std::to_string(seat(0).paint + 1) + " of " + std::to_string(m.paint_count(0))},
+                        {.id = "garage", .name = "Garage", .note = "Upgrades, paint", .picture = "menu:garage"}};
+            } else {
+                add("Your race", {track, mode, number_cell("play_ai"), players});
+                std::vector<Cell> cars;
+                for (int i = 0; i < humans(); ++i) cars.push_back(car_cell(i));
+                add("Cars", cars);
+            }
+            for (const auto &g : goals_) more.push_back(number_cell(g));
+            more.push_back(rules);
+            add(split() ? "Rules" : "Car and rules", more);
+        } else if (view_ == View::Pick) {
+            items_ = m.browser_items();
+            std::vector<Cell> cells;
+            for (size_t i = 0; i < items_.size(); ++i) {
+                const auto &it = items_[i];
+                const std::string key = it.id.substr(it.id.find(':') + 1);
+                Cell c{.id = it.id, .item = int(i)};
+                if (it.is_save_new) { c.name = "Save these rules"; c.note = "Makes a new mode"; c.value = "+"; }
+                else if (it.is_car) {
+                    c.name = car_name(key);
+                    const size_t dot = it.subtitle.rfind("  ");
+                    c.note = class_name(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge) + ", " + (dot == std::string::npos ? "" : rule_value(it.subtitle.substr(dot + 2)));
+                    for (char &ch : c.note) if (&ch != c.note.data()) ch = char(tolower((unsigned char)ch));
+                    c.car = it.car_num;
+                    c.model = key;
+                    c.now = key == seat(m.car_browser_seat()).car_model;
+                } else if (sub_ == Sub::MapBrowser) {
+                    c.name = it.is_custom_map ? it.title : key;
+                    c.note = it.is_custom_map ? "Your own map" : it.badge == "MOD" ? "From the Workshop" : "Original track";
+                    c.picture = track_picture(it.track_art);
+                    c.now = it.is_custom_map ? key == m.offline_custom_map() : m.offline_custom_map().empty() && key == m.offline_track();
+                } else {
+                    const bool party = it.preset_id > 0 && !it.is_custom_mode;
+                    c.name = party ? kParty[it.preset_id].name : it.is_custom_mode ? it.title : key;
+                    if (it.is_custom_mode && c.name.compare(0, 8, "MY MODE ") == 0) c.name = "My mode " + c.name.substr(8);
+                    c.note = party ? "Party" : it.is_custom_mode ? "My modes" : "Original";
+                    c.picture = track_picture(it.track_art);
+                    c.now = party ? it.preset_id == m.offline_preset() : it.is_custom_mode ? m.offline_preset() == mutator::PRESET_CUSTOM_JSON && m.mutator_draft().id == key : !m.offline_preset() && key == m.offline_event();
+                }
+                cells.push_back(std::move(c));
+            }
+            add("", cells);
+        } else if (view_ == View::Rules) {
+            lines_.clear();
+            for (const auto &r : m.rows_for(frontend::Tab::Play))
+                for (const auto &w : kRules) if (r.id == w.id) {
+                    Line l{r.id, w.name, w.about, rule_value(r.value), r.kind == frontend::RowKind::Action};
+                    if (r.id == "draft_preset") { const int p = m.mutator_draft().preset_id; l.value = p == mutator::PRESET_CUSTOM_JSON ? m.mutator_draft().name : kParty[p].name; l.about = kParty[p].about; }
+                    if (r.id == "play_ai") l.value = reads("play_ai");
+                    if (l.action) l.value.clear();
+                    lines_.push_back(std::move(l));
+                }
+            line_ = std::clamp(line_, 0, std::max(0, int(lines_.size()) - 1));
+        }
+    }
+
+    Words words() {
+        Words w;
+        Menu &m = *menu_;
+        if (view_ == View::Join) { w.picture = track_picture(m.offline_track()); return w; }
+        if (view_ == View::Rules) {
+            w.kind = kSections[m.rules_tab()];
+            w.picture = track_picture(m.offline_track());
+            if (line_ < int(lines_.size())) { w.title = lines_[size_t(line_)].name; w.about = lines_[size_t(line_)].about; }
+            return w;
+        }
+        const Cell *c = current();
+        if (!c) { w.title = "Nothing here yet"; w.about = sub_ == Sub::ModeBrowser ? "Change some rules, then save them as your own mode." : "Open the Workshop to add some."; w.picture = "menu:garage"; return w; }
+        w.title = c->name;
+        w.picture = c->picture;
+        if (view_ == View::Home) {
+            static constexpr const char *kAbout[] = {"Drive the town, enter an Eve and keep your garage running.", "Jump into a lobby, or open your own and invite friends.", "Any track, any car, any rules. Up to 128 cars.",
+                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place."};
+            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings"};
+            w.about = kAbout[c->card];
+            w.button = kVerb[c->card];
+            return w;
+        }
+        if (view_ == View::Pick) {
+            const auto &it = items_[size_t(c->item)];
+            w.kind = c->note;
+            if (c->now) { w.meta = "Picked now"; w.meta_col = kGood; }
+            if (it.is_save_new) { w.kind = "Your own mode"; w.about = "Keeps the rules you have now as your own mode, ready to pick next time."; w.button = "Save"; w.picture = track_picture(m.offline_track()); }
+            else if (it.is_car) {
+                w.about = class_about(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge);
+                w.button = "Drive this";
+                w.car = c->car;
+                w.model = c->model;
+                w.seat = m.car_browser_seat();
+            } else if (sub_ == Sub::MapBrowser) { const char *a = about_of(kTracks, c->name); w.about = a ? a : it.is_custom_map ? "Made in the Track Editor." : "Added from the Workshop."; w.button = "Race here"; }
+            else { const char *a = it.preset_id > 0 && !it.is_custom_mode ? kParty[it.preset_id].about : about_of(kModes, c->name); w.about = a ? a : it.is_custom_mode ? "Your own rules." : it.subtitle; w.button = "Play this"; }
+            return w;
+        }
+        w.kind = split() ? "Split-screen, " + std::to_string(humans()) + " players" : "Quick Race";
+        w.title = track_name();
+        w.about = summary();
+        if (!split()) w.meta = "You drive the " + car_name(seat(0).car_model) + ", paint " + std::to_string(seat(0).paint + 1);
+        w.button = "Start race";
+        w.key = Key::Start;
+        w.other = verb(*c);
+        if (w.picture.empty()) w.picture = track_picture(m.offline_track());
+        if (c->car || c->id == "paint") { const int s = std::max(0, c->seat); w.car = seat(s).vehicle_num; w.model = seat(s).car_model; w.seat = s; }
+        return w;
+    }
+    static std::string verb(const Cell &c) {
+        return c.id == "track" ? "Change track" : c.id == "mode" ? "Change mode" : c.car || c.id.ends_with("_car") ? "Change car" : c.id == "paint" ? "Next paint" : c.id == "garage" ? "Open garage" : c.id == "rules" ? "Change rules" : c.id == "players" ? "Change players" : "Change";
+    }
+    static bool steps(const Cell &c) { return c.id == "paint" || number(c.id); }
+
+    // ---- actions ---------------------------------------------------------------------------------
+    void start() {
+        if (split() && menu_->seat_devices().size() < 2) { menu_->press("seat_setup", *fx_); return; }
+        press_t_ = now_;
+        sound_ = Sound::Select;
+        start_race(upper(track_name()), track_picture(menu_->offline_track()), summary());
+    }
+    void step(const Cell &c, int dir) {
+        menu_->step(c.id == "paint" ? "seat0_paint" : c.id, dir, *fx_);
+        sound_ = Sound::Move;
+    }
+    void number_dialog(const std::string &row) {
+        const Number &n = *number(row);
+        const auto was = menu_->race_numbers();
+        const auto set = [this, row](int v) { auto now = menu_->race_numbers(); field(now, row) = row == "play_ai" ? std::min(v, room()) : v; menu_->set_race_numbers(now); };
+        Dialog d{.title = upper(n.name), .text = n.about, .options = {{"Done", "Left and right to change", {}}}};
+        for (const int v : n.quick) d.options.push_back({quick_text(row, v), "", [set, v] { set(v); }});
+        d.options.push_back({"Game default", "", [set, row] { set(row == "play_ai" || row == "play_laps" ? -1 : 0); }});
+        d.number = [this, row] { return reads(row); };
+        d.step = [this, row](int dir) { menu_->step(row, dir, *fx_); };
+        d.undo = [this, was] { menu_->set_race_numbers(was); };
+        d.back = "Undo";
+        open(std::move(d));
+    }
+    void car_dialog(int i, int focus = 0) {
+        const std::string id = "seat" + std::to_string(i);
+        const auto &s = seat(i);
+        Dialog d{.title = (split() ? "PLAYER " + std::to_string(i + 1) + ": " : "") + upper(car_name(s.car_model)), .text = "Pick the car, its paint, or take it to the garage.", .focus = focus};
+        d.options = {{"Change car", "", [this, id] { menu_->press(id + "_car", *fx_); }},
+                     {"Paint", std::to_string(s.paint + 1) + " of " + std::to_string(menu_->paint_count(i)) + ", press for the next", [this, id, i] { menu_->step(id + "_paint", 1, *fx_); car_dialog(i, 1); dialog_t_ = now_ - 1; }},
+                     {"Garage", "Upgrades and Paint Shop", [this, id] { garage(id); }},
+                     {"Close", "", {}}};
+        open(std::move(d));
+    }
+    void garage(const std::string &seat_id) {
+        menu_->press(seat_id + "_garage", *fx_);
+        if (fx_->sound == Sound::Error) { sound_ = Sound::Error; say("The game is still reading its cars. Try again in a moment"); }
+    }
+    void players_dialog() {
+        Dialog d{.title = "WHO IS PLAYING?", .text = "Friends can join on this screen, each with their own controller.", .focus = split() ? 1 : 0};
+        d.options = {{"Just me", "", [this] { menu_->set_session_kind(SessionKind::Solo); }}, {"Split-screen", "2 to 4 players", [this] { menu_->press("seat_setup", *fx_); }}, {"Close", "", {}}};
+        open(std::move(d));
+    }
+    void grid_dialog() {
+        std::string who = "You drive the " + car_name(seat(0).car_model) + ".";
+        if (split()) { who.clear(); for (int i = 0; i < humans(); ++i) who += (i ? ", " : "") + ("Player " + std::to_string(i + 1)) + " " + car_name(seat(i).car_model); who += "."; }
+        const int ai = std::min(menu_->race_numbers().ai, room());
+        open({.title = "THE GRID", .text = who + (ai < 0 ? " The usual drivers for this track and mode join in." : " " + (ai ? plural(ai, "computer driver", "computer drivers") : std::string("No computer drivers")) + ". " + std::to_string(ai + humans()) + " of " + std::to_string(battle_layout::kMaxCars) + " places filled."),
+              .options = {{"Change opponents", "", [this] { number_dialog("play_ai"); }}, {"Close", "", {}}}, .focus = 1});
+    }
+    void press(const Cell &c) {
+        sound_ = Sound::Select;
+        press_t_ = now_;
+        Menu &m = *menu_;
+        if (view_ == View::Home) { m.activate_home_card(c.card, *fx_); return; }
+        if (view_ == View::Pick) {
+            const bool cars = sub_ == Sub::CarBrowser, tracks = sub_ == Sub::MapBrowser, save = items_[size_t(c.item)].is_save_new;
+            const std::string track = track_name(), mode = mode_name();
+            m.activate_browser_item(c.item, *fx_);
+            if (!cars && !save) {
+                if (tracks && mode_name() != mode) say(track_name() + " does not have " + mode + ", so this is a " + mode_name());
+                if (!tracks && track_name() != track) say("Moved to " + track_name() + ", which has " + mode_name());
+            }
+            return;
+        }
+        if (c.id == "track") m.press("open_map_browser", *fx_);
+        else if (c.id == "mode") m.press("open_mode_browser", *fx_);
+        else if (c.id == "paint") step(c, 1);
+        else if (c.id == "garage") garage("seat0");
+        else if (c.id == "players") players_dialog();
+        else if (c.id == "rules") { if (m.custom_rules_apply()) m.press("open_rules_drawer", *fx_); else { sound_ = Sound::Error; say("Custom rules work in Battle and the party modes"); } }
+        else if (number(c.id)) number_dialog(c.id);
+        else m.press(c.id, *fx_);  // a player's car
+    }
+
+    // ---- input -----------------------------------------------------------------------------------
+    std::vector<std::string> tab_names() const {
+        if (view_ == View::Rules) return {std::begin(kSections), std::end(kSections)};
+        if (view_ != View::Pick) return {std::begin(kTop), std::end(kTop)};
+        if (sub_ == Sub::MapBrowser) return {"All", "Original", "Workshop"};
+        if (sub_ == Sub::ModeBrowser) return {"All", "Original", "Party", "My modes"};
+        return {"All", "Compact", "Midsize", "Muscle", "Special", "Trailers", "Workshop"};
+    }
+    void tab_input(int to) {
+        const int n = int(tab_names().size());
+        to = (to + n) % n;
+        sound_ = Sound::Tab;
+        if (view_ == View::Pick) menu_->set_browser_category(to);
+        else if (view_ == View::Rules) menu_->set_rules_tab(to);
+        else menu_->select_home_nav(to);
+    }
+    int tab_now() const { return view_ == View::Pick ? menu_->browser_category() : view_ == View::Rules ? menu_->rules_tab() : menu_->nav_index(); }
+    bool tab_keys(const Input &in) {
+        if (const Area *a = hit(in, AreaTab); a && in.click) { if (a->a != tab_now()) tab_input(a->a); return true; }
+        const bool chooser = view_ == View::Pick || view_ == View::Rules;
+        if (in.prev_tab || in.next_tab) {
+            if (chooser) tab_input(tab_now() + (in.next_tab ? 1 : -1));
+            else { menu_->step_nav(in.next_tab ? 1 : -1); sound_ = Sound::Tab; }
+            return true;
+        }
+        if (chooser && in.section && view_ == View::Pick) { tab_input(tab_now() + in.section); return true; }
+        return false;
+    }
+    void shelf_input(const Input &in) {
+        if (tab_keys(in)) return;
+        auto &p = place();
+        bool accept = in.accept;
+        const bool race = view_ == View::Race;
+        if (const Area *a = hit(in, AreaTile)) {  // hovering picks inside the shelf; a click picks anywhere, a second one presses
+            const std::array<int, 2> there{a->a, a->b};
+            if (in.click && there == p) accept = true;
+            else if ((in.click || a->a == p[0]) && there != p) { p = there; sound_ = Sound::Move; }
+        }
+        if (in.click && hit(in, AreaMore)) accept = true;
+        const bool go = in.click && hit(in, AreaButton);
+        if ((race && (in.close || in.key == 'S')) || (race && go)) { start(); return; }
+        accept |= go;
+        const Cell *c = current();
+        if (in.back || in.close) {
+            sound_ = Sound::Back;
+            if (view_ == View::Home) { menu_->leave_home(*fx_); sound_ = fx_->sound; }
+            else if (view_ == View::Pick) menu_->set_sub_screen(Sub::None);
+            else menu_->select_home_nav(0);
+            return;
+        }
+        if (c && accept) { press(Cell(*c)); return; }
+        if (c && race && in.section && steps(*c)) { step(Cell(*c), in.section); return; }
+        if (c && race && in.details) {
+            if (c->car || c->id.ends_with("_car")) { sound_ = Sound::Select; car_dialog(std::max(0, c->seat)); }
+            else if (c->id == "play_ai") { sound_ = Sound::Select; grid_dialog(); }
+            return;
+        }
+        if ((!in.dx && !in.dy) || shelves_.empty()) return;
+        std::array<int, 2> to = p;
+        if (in.dx) to[1] += in.dx; else to[0] += in.dy;
+        if (to[0] < 0 || to[0] >= int(shelves_.size()) || to[1] < 0 || (in.dx && to[1] >= int(shelves_[size_t(to[0])].cells.size()))) { bump(in.dx, in.dx ? 0 : in.dy); return; }
+        to[1] = std::min(to[1], int(shelves_[size_t(to[0])].cells.size()) - 1);
+        p = to;
+        sound_ = Sound::Move;
+    }
+    void rules_input(const Input &in) {
+        if (tab_keys(in)) return;
+        int turn = in.dx ? in.dx : in.section;
+        bool accept = in.accept;
+        if (const Area *a = hit(in, AreaRow)) {
+            if (a->a != line_) { line_ = a->a; sound_ = Sound::Move; }
+            if (in.click) { if (hit(in, AreaLess)) turn = -1; else if (hit(in, AreaMore)) turn = 1; else accept = true; }
+        }
+        if (in.back || in.close) { menu_->press("rules_back", *fx_); sound_ = Sound::Back; return; }
+        const int n = int(lines_.size());
+        if (!n) return;
+        if (in.dy) { line_ = (line_ + (in.dy > 0 ? 1 : n - 1)) % n; sound_ = Sound::Move; return; }
+        const Line l = lines_[size_t(line_)];
+        if (l.action) { if (accept) { sound_ = Sound::Select; menu_->press(l.id, *fx_); } return; }
+        if (accept) turn = 1;
+        if (turn) { menu_->step(l.id, turn, *fx_); sound_ = Sound::Move; }
+    }
+    void join_input(const Input &in) {
+        const Effects fx = menu_->update_seat_screen(in);
+        sound_ = fx.sound;
+        if (!menu_->toast().empty() && fx.sound == Sound::Error) say(menu_->toast());
+    }
+    // The right stick or a drag on the car turns it; letting go of a drag lets it roll out.
+    void turn_input(const Input &in) {
+        const float dt = std::clamp(now_ - turn_t_, 0.0f, 0.1f);
+        turn_t_ = now_;
+        const bool free = car_shown_ && !dialog_open_ && !racing_;
+        if (in.mouse_down && !dragging_ && in.click && free && in.mx > X(W_ * 0.42f) && in.my > Y(120) && in.my < Y(545) && !hit(in, AreaButton) && !hit(in, AreaMore)) { dragging_ = true; drag_x_ = in.mx; drag_y_ = in.my; }
+        if (!in.mouse_down) dragging_ = false;
+        if (dragging_) {
+            const float dx = (in.mx - drag_x_) / u_ * 0.0062f, dy = (in.my - drag_y_) / u_ * 0.003f;
+            drag_x_ = in.mx, drag_y_ = in.my;
+            yaw_ -= dx;
+            pitch_ += dy;
+            if (dt > 0) spin_ += (-dx / dt - spin_) * std::min(1.0f, dt * 18);
+        } else {
+            const auto curve = [](float v) { return v * std::fabs(v); };
+            const float want = free ? -curve(in.turn) * 3.4f : 0;
+            spin_ += (want - spin_) * std::min(1.0f, dt * (std::fabs(want) > 0.01f ? 12.0f : 4.5f));
+            if (std::fabs(spin_) < 0.002f) spin_ = 0;
+            yaw_ += spin_ * dt;
+            if (free) pitch_ += curve(in.tilt) * 0.9f * dt;
+        }
+        pitch_ = std::clamp(pitch_, 0.02f, 0.62f);
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------
+    bool show_car(const Words &w);
+    void draw_header();
+    void draw_words();
+    void draw_shelves();
+    void draw_tile(const Cell &c, float x, float y, float w, float focus, float a);
+    void draw_lines();
+    void draw_seats();
+    void draw_hints();
+
+    std::string version_;
+    Menu *menu_ = nullptr;
+    Effects *fx_ = nullptr;
+    game_frontend::Snapshot snap_;
+    View view_ = View::Home;
+    Sub sub_ = Sub::None;
+    std::array<int, 4> last_{-1, -1, -1, -1};
+    std::vector<std::string> goals_;  // the number rows this mode uses
+    std::vector<Shelf> shelves_;
+    std::vector<Menu::BrowserItem> items_;
+    struct Line { std::string id, name, about, value; bool action; };
+    std::vector<Line> lines_;
+    int line_ = 0, cols_ = 5;
+    std::map<int, std::array<int, 2>> pos_;
+    std::vector<Spot> spots_;
+    bool areas_ok_ = false;
+
+    std::string words_key_ = "?";
+    Words shown_, next_;
+    float words_t_ = 0, enter_t_ = 0;
+    float tile_h_ = 274, pic_h_ = 183, col_w_ = 0;
+    crisp::Glide scroll_;
+    std::map<std::string, crisp::Glide> focus_;
+
+    bool car_shown_ = false, dragging_ = false;
+    float yaw_ = kRest, pitch_ = kTilt, spin_ = 0, turn_t_ = 0, drag_x_ = 0, drag_y_ = 0;
+    std::shared_ptr<const menu_car::Car> car_;
+    std::shared_ptr<const menu_model::View> model_;
+    std::array<float, 4> model_at_{};
+};
+
+// Puts the car on show; false until its model is read (the picture stays up meanwhile).
+bool Play::show_car(const Words &w) {
+    if (!w.car || !menu_model::available()) return false;
+    const auto origin = split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo;
+    const auto car = menu_car::get({w.model, w.car, native_garage::design_slot(origin, w.seat)});
+    if (!car || !car->mesh) return false;
+    int pw, ph;
+    picture_box(pw, ph);
+    const std::array<float, 4> at{yaw_, pitch_, float(pw), float(ph)};
+    if (car != car_ || at != model_at_ || !model_) {
+        car_ = car;
+        model_at_ = at;
+        auto v = std::make_shared<menu_model::View>();
+        v->mesh = car->mesh;
+        v->coats = car->coats;
+        v->w = pw;
+        v->h = ph;
+        v->centre_x = 0.12f;
+        v->centre_y = 0.10f;
+        menu_model::orbit(*v, yaw_, pitch_);
+        model_ = v;
+        menu_model::show(model_);
+    }
+    return true;
+}
+
+void Play::draw_header() {
+    const bool main = view_ == View::Home || view_ == View::Race, tight = narrow();
+    std::string title = "EVE OF DESTRUCTION";
+    if (view_ == View::Rules) title = "CUSTOM RULES";
+    if (view_ == View::Join) title = "WHO IS PLAYING?";
+    if (view_ == View::Pick) title = sub_ == Sub::MapBrowser ? "CHOOSE A TRACK" : sub_ == Sub::ModeBrowser ? "CHOOSE A MODE" : split() ? "PLAYER " + std::to_string(menu_->car_browser_seat() + 1) + " CAR" : "CHOOSE A CAR";
+    const Style &big = main && tight ? kTitleSmall : kTitle;
+    const float w = put(big, 96, main && tight ? 66.0f : 62.0f, kText, title);
+    if (view_ == View::Join) return;
+    tabs(tab_names(), tab_now(), 96 + w + (tight ? 22 : 40), tight ? (main ? kTabSmall : kTabTight) : kTab, tight ? (main ? 12.0f : 17.0f) : 24.0f);
+    if (main) downloads(158);
+}
+
+void Play::draw_words() {
+    const Cell *c = view_ == View::Rules || view_ == View::Join ? nullptr : current();
+    const std::string key = view_ == View::Rules ? std::to_string(menu_->rules_tab()) + "/" + std::to_string(line_) : c ? std::to_string(int(view_)) + c->id : "";
+    if (key != words_key_) {
+        words_t_ = words_key_ == "?" ? now_ - 1 : now_;
+        if (words_key_ == "?") shown_ = next_;
+        words_key_ = key;
+    }
+    // the words leave for 80 ms, so running along a shelf never flickers
+    const float since = now_ - words_t_;
+    if (since >= 0.08f) shown_ = next_;
+    const Words &w = shown_;
+    const float a = since < 0.08f ? 1 - since / 0.08f : std::min(1.0f, (since - 0.08f) / 0.16f);
+    const bool rules = view_ == View::Rules;
+    const float x = (rules ? 1014.0f : 96.0f) + 14 * (since < 0.08f ? 1 - a : 1 - crisp::ease((since - 0.08f) / 0.2f)), max_w = rules ? W_ - 96 - 1014 : W_ * 0.62f - 96;
+    const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
+    const crisp::Shadow soft{1, 8, rgb(0, int(255 * a))};
+    float y = rules ? 200 : 156;
+    if (!w.kind.empty()) put(kStrong, x, y, ink(kAccent), w.kind, soft);
+    y += (w.kind.empty() ? 0 : tall(kStrong)) + 16;
+    const std::string title = upper(w.title);
+    const Style &big = title.size() > 17 || (rules && narrow()) ? kHeroLong : kHero;
+    if (rules) for (const auto &l : crisp::wrap(kDialog, title, max_w * u_, 2)) { put(kDialog, x, y, ink(kText), l, soft); y += tall(kDialog); }
+    else { put(big, x, y, ink(kText), crisp::ellipsis(big, title, max_w * u_), {2, 14, rgb(0, int(204 * a))}); y += tall(big); }
+    y += 12;
+    for (const auto &l : crisp::wrap(kLead, w.about, std::min(max_w, 720 * text_) * u_, text_ > 1.3f && !rules ? 1 : 3)) { put(kLead, x, y, ink(kText), l, soft); y += tall(kLead); }
+    if (rules) return;
+    if (!w.meta.empty()) { y += 12; put(kBody, x, y, ink(w.meta_col), w.meta, soft); y += tall(kBody); }
+    y += 22;
+    if (w.button.empty()) return;
+    float bw, bh;
+    main_button(w.key, w.button, x, y, a, bw, bh);
+    if (!w.other.empty()) {
+        const float ox = x + bw + 26, gw = glyph(Key::A, ox, y + bh * 0.5f, a);
+        const float end = ox + gw + 10 + put(kBody, ox + gw + 10, y + (bh - tall(kBody)) * 0.5f, ink(rgb(0xdfe4eb)), w.other, {1, 6, rgb(0, int(255 * a))});
+        areas_.push_back({X(ox), Y(y), X(end), Y(y + bh), AreaMore, 0, 0});
+    }
+}
+
+void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, float a) {
+    const float s = 1 + 0.03f * focus, cx = x + w * 0.5f, cy = y + tile_h_ * 0.5f;
+    const auto sx = [&](float v) { return X(cx + (v - cx) * s); };
+    const auto sy = [&](float v) { return Y(cy + (v - cy) * s); };
+    const ImVec2 t0(sx(x), sy(y)), t1(sx(x + w), sy(y + tile_h_)), p1(t1.x, sy(y + pic_h_));
+    const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
+    const float r = 8 * u_ * s;
+    const int v = int(219 + 36 * focus);
+    crisp::box(dl_, t0, t1, r, ink(crisp::mix(rgb(0x242b36), rgb(0x5a4022), focus)), ink(crisp::mix(rgb(0x1a202a), rgb(0x46321c), focus)));
+    std::string value = c.value;
+    if (c.car || !c.model.empty()) {  // the game's own portrait, cropped to fill
+        crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
+        const auto pic = ui_preview::car(c.car);
+        if (pic.ok()) {
+            const float want = (p1.x - t0.x) / (p1.y - t0.y), have = pic.aspect;
+            const float fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
+            dl_->AddImageRounded(ImTextureID(pic.tex), t0, p1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f),
+                                 ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
+        } else value = c.car ? c.name : "One moment";
+    } else if (!c.picture.empty()) {
+        const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
+        if (tex) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
+        else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
+    } else crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
+    if (!value.empty()) {
+        const bool arrows = steps(c);
+        const float space = w - (arrows ? 116 : 32), my = y + pic_h_ * 0.5f;
+        const Style &st = wide(kValue, value) <= space ? kValue : kAll;
+        const auto lines = crisp::wrap(st, value, space * u_, 2);
+        float ly = my - tall(st) * float(lines.size()) * 0.5f + tall(st) * 0.06f;
+        for (const auto &l : lines) { put(st, cx - wide(st, l) * 0.5f, ly, ink(kText), l); ly += tall(st); }
+        if (arrows) for (const int side : {-1, 1}) {
+            const ImVec2 m(sx(cx + float(side) * (w * 0.5f - 30)), sy(my));
+            const float d = 11 * u_ * float(side);
+            dl_->AddTriangleFilled(ImVec2(m.x - d * 0.7f, m.y - 13 * u_), ImVec2(m.x - d * 0.7f, m.y + 13 * u_), ImVec2(m.x + d, m.y), ink(crisp::mix(rgb(0x7f8996), kAccent, focus)));
+        }
+    }
+    const float tx = in_units(sx(x + 14) - ox_), ty = in_units(sy(y + pic_h_ + 11) - oy_), zoom = focus <= 0 || focus >= 1 ? 1 : focus > 0.5f ? s / 1.03f : s;
+    const Style &name = focus > 0.5f ? kNameOn : kName, &note = focus > 0.5f ? kStateOn : kState;
+    put(name, tx, ty, ink(kText), crisp::ellipsis(kName, c.name, (w - 28) * u_), {}, zoom);
+    put(note, tx, ty + tall(name) * zoom, ink(rgb(0xbcc4cf)), crisp::ellipsis(kState, c.note, (w - 28) * u_), {}, zoom);
+    dl_->AddRect(t0, t1, ink(crisp::mix(kEdge, rgb(0x6b5130), focus)), r, 0, std::max(1.0f, u_));
+    if (c.seat >= 0) {
+        const std::string tag = "P" + std::to_string(c.seat + 1);
+        const float bw = wide(kTabSmall, tag) + 28;
+        dl_->AddRectFilled(ImVec2(sx(x + 12), sy(y + 12)), ImVec2(sx(x + 12 + bw), sy(y + 52)), ink(kSeatCol[c.seat]), 6 * u_);
+        put(kTabSmall, x + 26 - (w * 0.5f) * (s - 1), y + 16 - tile_h_ * 0.5f * (s - 1), ink(kSeatInk), tag);
+    }
+    if (c.now) {
+        const ImVec2 m(sx(x + w - 35), sy(y + 35));
+        dl_->AddCircleFilled(m, 23 * u_, ink(rgb(0x173521)), 40);
+        dl_->AddCircle(m, 22 * u_, ink(rgb(0x6fd07b)), 40, 2 * u_);
+        const ImVec2 k[3] = {{m.x - 9 * u_, m.y + 0.5f * u_}, {m.x - 2.5f * u_, m.y + 7 * u_}, {m.x + 10 * u_, m.y - 7 * u_}};
+        dl_->AddPolyline(k, 3, ink(kGood), 0, 4 * u_);
+    }
+}
+
+void Play::draw_shelves() {
+    constexpr float kTop0 = 556;
+    const float gap = 24, w = col_w_, head = tall(kShelf);
+    const auto p = place();
+    std::vector<float> top(shelves_.size());
+    float y = 14, target = 0;
+    for (size_t r = 0; r < shelves_.size(); ++r) {
+        const float from = y;
+        if (!shelves_[r].title.empty()) y += head;
+        top[r] = y;
+        if (int(r) == p[0]) target = from - 14;
+        y += tile_h_ + 26;
+    }
+    if (!ring_ready_) scroll_.jump(target); else scroll_.go(target, now_, 0.2f);
+    const float sc = scroll_.at(now_);
+    dl_->PushClipRect(P(0, kTop0), P(W_, 968), true);
+    for (int pass = 0; pass < 2; ++pass)  // the focused tile is drawn last, over its neighbours
+        for (size_t r = 0; r < shelves_.size(); ++r) {
+            const float ry = kTop0 + top[r] - sc;
+            if (ry > 980 || ry + tile_h_ < kTop0 - 20) continue;
+            if (!pass && !shelves_[r].title.empty()) put(kShelf, 96, ry - head, kText, shelves_[r].title);
+            for (size_t c = 0; c < shelves_[r].cells.size(); ++c) {
+                const bool on = int(r) == p[0] && int(c) == p[1];
+                if (on != (pass == 1)) continue;
+                const Cell &cell = shelves_[r].cells[c];
+                auto &g = focus_[std::to_string(r) + "/" + std::to_string(c)];
+                if (!ring_ready_) g.jump(on ? 1.0f : 0.0f); else g.go(on ? 1.0f : 0.0f, now_, 0.14f);
+                const int row = int(r) - p[0];
+                const float in = row < 0 || row > 1 ? 1 : crisp::ease((now_ - enter_t_ - float(c) * 0.022f) / 0.2f), x = 96 + float(c) * (w + gap);
+                draw_tile(cell, x, ry + 18 * (1 - in), w, g.at(now_), in);
+                const float a0 = std::max(ry, kTop0), a1 = std::min(ry + tile_h_, 968.0f);
+                if (a1 <= a0) continue;
+                areas_.push_back({X(x), Y(a0), X(x + w), Y(a1), AreaTile, int(r), int(c)});
+                spots_.push_back({cell.id, cell.value.empty() ? cell.name : cell.name + ": " + cell.value, "card", X(x), Y(a0), w * u_, (a1 - a0) * u_, on});
+            }
+        }
+    dl_->PopClipRect();
+    if (shelves_.empty()) return;
+    ring(96 + float(p[1]) * (w + gap) - 9, kTop0 + top[size_t(p[0])] - target - 8, w + 18, tile_h_ + 16, crisp::ease((now_ - enter_t_) / 0.2f));
+}
+
+void Play::draw_lines() {
+    const float row = 38 + 34 * text_, step = row + 12, x = 102, w = 808, y0 = 144;
+    const int n = int(lines_.size()), fit = std::max(3, int((956 - y0) / step)), shown = std::min(fit, n), first = std::clamp(line_ - shown / 2, 0, n - shown);
+    const float in = crisp::ease((now_ - enter_t_) / 0.2f);
+    const auto ink = [&](ImU32 col) { return crisp::alpha(col, in); };
+    for (int k = first; k < first + shown; ++k) {
+        const Line &l = lines_[size_t(k)];
+        const float y = y0 + 12 + float(k - first) * step + 14 * (1 - in);
+        const ImVec2 a = P(x, y), b = P(x + w, y + row);
+        const bool on = k == line_;
+        if (on) {
+            crisp::box(dl_, a, b, 8 * u_, ink(rgb(0x5a4022)), ink(rgb(0x46321c)));
+            dl_->AddRect(ImVec2(a.x - 3 * u_, a.y - 3 * u_), ImVec2(b.x + 3 * u_, b.y + 3 * u_), ink(kAccent), 11 * u_, 0, 4 * u_);
+        } else {
+            dl_->AddRectFilled(a, b, ink(rgb(0x252c37)), 8 * u_);
+            dl_->AddRect(a, b, ink(kEdge), 8 * u_, 0, std::max(1.0f, u_));
+        }
+        put(kRow, x + 24, y + (row - tall(kRow)) * 0.5f, ink(kText), l.name);
+        areas_.push_back({a.x, a.y, b.x, b.y, AreaRow, k, 0});
+        spots_.push_back({l.id, l.value.empty() ? l.name : l.name + ": " + l.value, l.action ? "button" : "choice", a.x, a.y, b.x - a.x, b.y - a.y, on});
+        if (l.action) continue;
+        const float vw = wide(kRow, l.value), vx = x + w - 24 - 34 - vw, yc = y + row * 0.5f;
+        put(kRow, vx, y + (row - tall(kRow)) * 0.5f, ink(kText), l.value);
+        for (const int side : {-1, 1}) {
+            const ImVec2 m = P(side < 0 ? vx - 26 : x + w - 32, yc);
+            const float d = 9 * u_ * float(side);
+            dl_->AddTriangleFilled(ImVec2(m.x - d * 0.7f, m.y - 11 * u_), ImVec2(m.x - d * 0.7f, m.y + 11 * u_), ImVec2(m.x + d, m.y), ink(on ? kAccent : rgb(0x667080)));
+            areas_.push_back({m.x - 24 * u_, a.y, m.x + 24 * u_, b.y, side < 0 ? AreaLess : AreaMore, k, 0});
+        }
+    }
+}
+
+void Play::draw_seats() {
+    const auto &join = menu_->seat_join();
+    const int n = join.joined();
+    put(kRaceLine, 96, 190, kText, n < 2 ? "Everyone presses their main button. Two to four can play." : std::to_string(n) + " players in. " + (n < 4 ? "Room for more." : "Full house."));
+    const float gap = 24, w = (W_ - 192 - gap * 3) / 4, y = 300, h = 560;
+    const float in = crisp::ease((now_ - enter_t_) / 0.2f);
+    for (int i = 0; i < 4; ++i) {
+        const auto &s = join.seats()[size_t(i)];
+        const float x = 96 + float(i) * (w + gap), cx = x + w * 0.5f, yy = y + 18 * (1 - in);
+        const auto ink = [&](ImU32 col) { return crisp::alpha(col, in); };
+        crisp::box(dl_, P(x, yy), P(x + w, yy + h), 10 * u_, ink(rgb(0x242b36, 232)), ink(rgb(0x1a202a, 232)));
+        const auto centred = [&](const Style &st, float ty, ImU32 col, const std::string &t) { const std::string cut = crisp::ellipsis(st, t, (w - 40) * u_); put(st, cx - wide(st, cut) * 0.5f, ty, ink(col), cut); };
+        dl_->AddRectFilled(P(x, yy + h - 104), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : rgb(0x2a313d)), 10 * u_, ImDrawFlags_RoundCornersBottom);
+        centred(kAll, yy + h - 104 + 32, s.joined ? kSeatInk : rgb(0xaeb6c2), "PLAYER " + std::to_string(i + 1));
+        if (s.joined) {
+            const auto &host = menu_->host();
+            centred(kRow, yy + 180, kText, s.device == frontend::kKeyboardDevice ? "Keyboard" : frontend::friendly_device_name(host.device[s.device], host.xbox[s.device]));
+            centred(kBody, yy + 224, kGrey, car_name(seat(i).car_model));
+        } else {
+            const std::string a = "Press", b = "to join";
+            const float gw = glyph_width(Key::A), total = wide(kRow, a) + wide(kRow, b) + gw + 24;
+            float tx = cx - total * 0.5f;
+            tx += put(kRow, tx, yy + 180, ink(kText), a) + 12;
+            tx += glyph(Key::A, tx, yy + 197, in) + 12;
+            put(kRow, tx, yy + 180, ink(kText), b);
+            centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
+        }
+        dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : kEdge), 10 * u_, 0, (s.joined ? 3 : 1) * std::max(1.0f, u_));
+        spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Free place", "row", X(x), Y(yy), w * u_, h * u_, s.joined});
+    }
+}
+
+void Play::draw_hints() {
+    Hints h;
+    const Cell *c = view_ == View::Rules || view_ == View::Join ? nullptr : current();
+    if (dialog_open_) h = {{Key::A, dialog_.number ? "Done" : "Select"}, {Key::B, dialog_.back}};
+    else if (view_ == View::Home) h = {{Key::A, next_.button}};
+    else if (view_ == View::Rules) h = {{Key::A, line_ < int(lines_.size()) && lines_[size_t(line_)].action ? "Select" : "Change"}, {Key::B, "Done"}};
+    else if (view_ == View::Join) { h = {{Key::A, "Join"}}; if (menu_->seat_join().can_start()) h.push_back({Key::Start, "Done"}); h.push_back({Key::B, "Leave"}); }
+    else if (view_ == View::Pick) { if (c) h.push_back({Key::A, items_[size_t(c->item)].is_save_new ? "Save" : "Pick"}); if (car_shown_) h.push_back({Key::Stick, "Turn"}); h.push_back({Key::B, "Back"}); }
+    else if (c) {
+        h.push_back({Key::A, verb(*c)});
+        if (steps(*c)) { h.push_back({Key::LT, ""}); h.push_back({Key::RT, c->id == "paint" ? "Paint" : "Less, more"}); }
+        if (c->id.ends_with("_car")) h.push_back({Key::X, "Paint and garage"});
+        if (c->id == "play_ai") h.push_back({Key::X, "See the grid"});
+        if (car_shown_) h.push_back({Key::Stick, "Turn"});
+        if (!narrow()) h.push_back({Key::Start, "Start race"});
+        h.push_back({Key::B, "Home"});
+    }
+    footer(h);
+    if (dialog_open_ || view_ == View::Join) return;
+    float x = W_ - 96 - 4 * 52 - 30;
+    for (int i = 0; i < 4; ++i) {
+        const float bx = x + float(i) * 62;
+        const bool on = i < humans();
+        if (on) dl_->AddRectFilled(P(bx, 986), P(bx + 52, 1026), kSeatCol[i], 6 * u_);
+        else dl_->AddRect(P(bx, 986), P(bx + 52, 1026), rgb(0x4a5567), 6 * u_, 0, std::max(1.0f, u_));
+        const std::string t = "P" + std::to_string(i + 1);
+        put(kTabSmall, bx + (52 - wide(kTabSmall, t)) * 0.5f, 991, on ? kSeatInk : rgb(0x8a93a0), t);
+    }
+    if (view_ == View::Home) { const std::string v = "Version " + version_; put(kBody, x - 24 - wide(kBody, v), 1006 - tall(kBody) * 0.5f, rgb(0xaeb6c2), v); }
+}
+
+void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
+    tick();
+    dl_ = dl;
+    menu_ = &menu;
+    size(f);
+    if (!crisp::ready()) { dl_->AddRectFilled(ImVec2(0, 0), ImVec2(f.w, f.h), kInk); return; }
+    const int cols = std::clamp(int((W_ - 168) / (344 * (1 + (text_ - 1) * 0.6f))), 2, 8);
+    pic_h_ = 183 - 50 * (text_ - 1);
+    tile_h_ = pic_h_ + 23 + 68 * text_;
+    col_w_ = (W_ - 192 - 24 * float(cols - 1)) / float(cols);
+    if (cols != cols_) {  // the same tile keeps the focus on another shape of screen
+        const Cell *c = current();
+        const std::string keep = c ? c->id : "";
+        cols_ = cols;
+        ring_ready_ = false;
+        focus_.clear();
+        last_ = {-1, -1, -1, -1};
+        sync();
+        for (size_t r = 0; r < shelves_.size(); ++r) for (size_t k = 0; k < shelves_[r].cells.size(); ++k) if (shelves_[r].cells[k].id == keep) place() = {int(r), int(k)};
+    } else if (view_of(menu) != view_ || menu.sub_screen() != sub_ || last_[0] < 0) sync();
+    areas_.clear();
+    spots_.clear();
+    dl_->Flags |= ImDrawListFlags_AntiAliasedLines | ImDrawListFlags_AntiAliasedFill;
+    next_ = words();
+    car_shown_ = show_car(next_);
+    backdrop(car_shown_ ? kLiveCar : next_.picture, view_ == View::Join || view_ == View::Rules);
+    if (view_ == View::Rules) { fade(0, 0, W_ * 0.38f, 1080, kInk, kInk, true); fade(W_ * 0.38f, 0, W_ * 0.62f, 1080, kInk, rgb(0x0d0f12, 176), true); }
+    draw_header();
+    if (view_ == View::Join) draw_seats();
+    else {
+        draw_words();
+        if (view_ == View::Rules) draw_lines(); else draw_shelves();
+    }
+    draw_dialog();
+    draw_hints();  // over the dimmed screen: the buttons always say what they do now
+    draw_toast();
+    draw_race();
+}
+
+}  // namespace
+
+std::unique_ptr<HubPage> create(const std::string &version) { return std::make_unique<Play>(version); }
+
+}  // namespace play_ui

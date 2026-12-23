@@ -186,7 +186,11 @@ else()
        ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_online.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp)
+       ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/page_kit.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
+  file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
+  set_source_files_properties(${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp PROPERTIES OBJECT_DEPENDS "${MENU_PICTURES}"
+                              COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\"")
 endif()
 
 if(WIN32)

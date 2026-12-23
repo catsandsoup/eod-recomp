@@ -521,7 +521,8 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         }
     }
 
-    for (const auto &file : package_files_) {
+    for (const auto &package : packages_) {
+        const fs::path &file = package.file;
         if (next.items.size() >= kMaxSessionAssets) {
             error = "Too many custom mods active in one session (limit 16).";
             return false;
@@ -530,7 +531,7 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
         maps::ContentOffer offer;
         offer.kind = maps::TransferKind::ModPackage;
         offer.id = host_path_utf8(file.filename());
-        offer.title = host_path_utf8(file.stem()).substr(0, 160);
+        offer.title = package.title.substr(0, 160);
         offer.version = ver;
         offer.source = next.source_name;
         const auto size = fs::file_size(file, ec);
@@ -933,6 +934,7 @@ void GuestModStreamer::fail_to_lobby(const std::string &reason, const SendStatus
     queue_.clear();
     failed_ = true;
     last_error_ = reason;
+    std::fprintf(stderr, "[netplay-mod] %s\n", reason.c_str());
     verified_manifest_hash_.clear();
     if (send_status) {
         send_status(verified_manifest_hash_, "", 0, 0, static_cast<uint32_t>(total_download_bytes_), true, last_error_);
@@ -1027,10 +1029,13 @@ void GuestModStreamer::poll(uint64_t now_us,
                         false, last_error_);
         }
     }
-    const auto win = download_.window();
-    if (win.missing && (now_us >= next_request_us_ || win.first >= last_window_ + maps::window_chunks)) {
-        if (send_request) send_request(download_.offer().hash, win.first, win.missing);
-        last_window_ = win.first;
+    // Ask for each window once as the first gap moves on; ask again for what is missing after a silent period.
+    const uint32_t first = download_.window().first, end = std::min(first + maps::window_chunks * maps::window_blocks, download_.offer().chunks());
+    if (now_us >= next_request_us_ && now_us >= download_.last_progress_us() + (last_window_ ? kDefaultRequestPeriodUs : 0)) last_window_ = first;
+    for (last_window_ = std::max(last_window_, first); last_window_ < end; last_window_ += maps::window_chunks) {
+        if (last_window_ != first && end != download_.offer().chunks() && end - last_window_ < maps::window_chunks) break;
+        const auto win = download_.window(last_window_);
+        if (win.missing && send_request) send_request(download_.offer().hash, win.first, win.missing);
         next_request_us_ = now_us + kDefaultRequestPeriodUs;
     }
 }

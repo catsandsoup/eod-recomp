@@ -3,6 +3,7 @@
 
 #include "../../third_party/imgui/imgui_internal.h"
 #include "../core/host_file.h"
+#include "menu_pictures.h"
 #include "overlay.h"
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <thread>
 
 #if defined(__ARM_NEON) || defined(__aarch64__)
@@ -314,8 +316,14 @@ void load_loop() {
         if (want.path != last_path) {
             last_path = want.path;
             image.clear();
-            std::ifstream in(host_path(want.path), std::ios::binary);
-            const std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(in), {});
+            std::vector<uint8_t> file;
+            std::span<const uint8_t> bytes;
+            if (want.path.starts_with("menu:")) bytes = menu_pictures::find(std::string_view(want.path).substr(5));
+            else {
+                std::ifstream in(host_path(want.path), std::ios::binary);
+                file.assign(std::istreambuf_iterator<char>(in), {});
+                bytes = file;
+            }
             int n = 0;
             if (!bytes.empty())
                 if (uint8_t *px = stb_local::stbi_load_from_memory(bytes.data(), int(bytes.size()), &iw, &ih, &n, 4)) {

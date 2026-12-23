@@ -333,6 +333,7 @@ Pic file(const std::string &path) {
 
 static std::string (*g_added_picture)(const std::string &) = nullptr;
 void set_added_track_pictures(std::string (*path_of)(const std::string &)) { g_added_picture = path_of; }
+std::string added_track_picture(const std::string &name) { return g_added_picture ? g_added_picture(name) : std::string(); }
 
 Pic track(const std::string &name) {
     if (g_added_picture)

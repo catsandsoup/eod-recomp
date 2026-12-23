@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../app/game_frontend.h"
@@ -25,6 +26,7 @@
 #include "mod_manager.h"
 
 struct ImDrawList;
+namespace mutator { struct GametypeConfig; }
 
 namespace frontend {
 
@@ -51,6 +53,8 @@ struct Input {
     bool mouse_moved = false, click = false;
     float mx = -1, my = -1, wheel = 0;
     float slider_fraction = -1;  // pointer position on an adjustable track
+    bool mouse_down = false;      // held; mx, my are set
+    float turn = 0, tilt = 0;     // right stick, -1..1, dead zone removed: turns the car on show
     // Per-device edges for "Press A to join" and controller-loss handling (not ORed: each pad separately).
     bool port_connected[4] = {};
     uint16_t port_pressed[4] = {};
@@ -167,6 +171,21 @@ public:
     virtual void prepare(const Frame &) {}  // while other tabs show: get ready to appear at once
 };
 
+class Menu;
+
+// HOME and QUICK RACE (with its choosers, custom rules and the seat screen) as one full-screen place (play_ui.h).
+// The Menu keeps the race being set up; the page shows it and changes it through the Menu's own actions.
+class HubPage {
+public:
+    struct Spot { std::string id, label, role; float x, y, w, h; bool selected; };  // pixels; for the accessibility tree
+    virtual ~HubPage() = default;
+    virtual void update(Menu &menu, const Input &in, Effects &fx) = 0;
+    virtual void draw(ImDrawList *dl, const Page::Frame &f, Menu &menu) = 0;
+    virtual void prepare(const Page::Frame &f) = 0;  // while other tabs show
+    virtual void opened() = 0;                       // the menu opened, or a garage visit ended
+    virtual const std::vector<Spot> &spots() const = 0;
+};
+
 class Menu {
 public:
     explicit Menu(Config &cfg);
@@ -209,6 +228,25 @@ public:
     void set_workshop(std::unique_ptr<Page> page) { workshop_ = std::move(page); }
     Page *workshop_page() const { return workshop_.get(); }
     Page *workshop() const { return !error_active() && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_live_ ? workshop_.get() : nullptr; }
+
+    void set_hub(std::unique_ptr<HubPage> page) { hub_ = std::move(page); }
+    HubPage *hub_page() const { return hub_.get(); }
+    HubPage *hub() const;  // the page when it is what shows now
+    // The hub page's way in: the same actions the rows run, by row id.
+    void press(const std::string &id, Effects &fx);
+    void step(const std::string &id, int dir, Effects &fx);
+    void leave_home(Effects &fx);  // Back on HOME: closes over a running race, else stays
+    struct RaceNumbers { int ai = -1, laps = -1; match_rules::Rules rules{}; };
+    RaceNumbers race_numbers() const { return {offline_ai_bots_, offline_laps_, offline_rules_}; }
+    void set_race_numbers(const RaceNumbers &n) { offline_ai_bots_ = n.ai; offline_laps_ = n.laps; offline_rules_ = n.rules; }
+    void resolve_seats();                 // every seat's car name to its vehicle number, once the game has listed its cars
+    int paint_count(int seat) const;
+    int rules_changed() const;            // custom rules that differ from the mode's own
+    bool custom_rules_apply() const { return offline_preset_ > 0 || offline_event_ == "Battle"; }  // the engine runs them on a Battle
+    std::string save_mode();              // keeps the rules as "My mode N"; returns the name
+    int car_browser_seat() const { return car_browser_seat_; }
+    std::string take_launch_error() { return std::exchange(launch_error_, {}); }
+    Effects update_seat_screen(const Input &in);
 
     // MODS tab (mod_manager.h); the Custom Music sub-list stays a row list (music_open()).
     ModManager &mod_manager() { return mods_; }
@@ -302,6 +340,9 @@ public:
     };
     std::vector<BrowserItem> browser_items() const;
     bool retail_track_offers(const std::string &track, const std::string &event) const;
+    // Keeps the chosen mode possible on the chosen track: Battle when the track has it, else its first event.
+    void fit_event_to_track();
+    void launch_failed(const std::string &why);  // the race could not start: Quick Race again, saying why
     void activate_browser_item(int idx, Effects &fx);
     int rules_tab() const { return rules_tab_; } // 0=MODE RULES, 1=FEATS & WEAPONS, 2=PHYSICS & SCALE, 3=BOTS & ROLES
     void set_rules_tab(int t);
@@ -337,10 +378,10 @@ private:
     void cancel_join();
     void close_map_picker();
     void sync_draft_from_preset(uint8_t preset_id);
+    void sync_draft_from_config(const mutator::GametypeConfig &cfg, uint8_t preset_id);
     void push_mutator_draft();
     void launch_offline_match(bool split, Effects &fx);
     void commit_seats();
-    Effects update_seat_screen(const Input &in);
     void export_share(Effects &fx);
     void launch_career(bool new_career);
     void change(const Row &row, int dir, Effects &fx);
@@ -376,7 +417,10 @@ private:
     int offline_laps_ = -1;  // -1 = game default, 1..50
     match_rules::Rules offline_rules_{};  // KILLS TO WIN / TIME LIMIT / FLAGS TO WIN / TARGETS (0 = game default)
     int career_warp_idx_ = 0;  // 0 = Home Base .. 7 = Troy's Place
-    game_frontend::MutatorDraft mutator_draft_{};
+    game_frontend::MutatorDraft mutator_draft_{}, draft_base_{};  // base: the mode as it was picked
+    std::unique_ptr<HubPage> hub_;
+    bool net_busy_ = false;  // a lobby or a failed join owns PLAY; refreshed by update()
+    std::string launch_error_;
     SubScreen sub_screen_ = SubScreen::None;
     int home_sel_ = 0;
     int multi_sel_ = 0;

@@ -1256,6 +1256,17 @@ const std::array<TyreTexture, 4> &tyre_textures(const std::string &game_data_roo
     return slot->second;
 }
 float luma(const uint8_t *p) { return .299f * p[0] + .587f * p[1] + .114f * p[2]; }
+// Only the rim's own batches sample this copy, so tint all of it.
+std::vector<uint8_t> tinted_tyre(const TyreTexture &tyre, uint32_t rgba) {
+    auto tinted = tyre.rgba;
+    for (size_t k = 0; k + 3 < tinted.size(); k += 4) {
+        const float shade = clampf(luma(&tinted[k]) / 110.f, .12f, 1.35f);
+        tinted[k] = clamp_u8(rgba_r(rgba) * shade);
+        tinted[k + 1] = clamp_u8(rgba_g(rgba) * shade);
+        tinted[k + 2] = clamp_u8(rgba_b(rgba) * shade);
+    }
+    return tinted;
+}
 }  // namespace
 
 namespace {
@@ -1284,14 +1295,7 @@ void publish_rims(uint64_t body, bool painted, uint32_t rgba, const std::string 
         if (!painted) { drop_part(body, part); continue; }
         const auto &tyre = tyre_textures(game_data_root)[n];
         if (tyre.rgba.empty()) continue;
-        // Only the rim's own batches sample this copy, so tint all of it.
-        auto tinted = tyre.rgba;
-        for (size_t k = 0; k < tinted.size(); k += 4) {
-            const float shade = clampf(luma(&tinted[k]) / 110.f, .12f, 1.35f);
-            tinted[k] = clamp_u8(rgba_r(rgba) * shade);
-            tinted[k + 1] = clamp_u8(rgba_g(rgba) * shade);
-            tinted[k + 2] = clamp_u8(rgba_b(rgba) * shade);
-        }
+        const auto tinted = tinted_tyre(tyre, rgba);
         const auto id = native_garage::part_livery_id(body, part);
         native::upload_livery_texture(id, tyre.width, tyre.height, tinted.data());
         native_garage::part_liveries.set(body, part, true);
@@ -5294,32 +5298,57 @@ bool Studio::read_network_appearance(uint32_t vehicle_id, int slot, const std::s
     return false;
 }
 
-uint64_t Studio::upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem) {
-    namespace fs = std::filesystem;
-    const fs::path store_root = host_path(user_data_root()) / "liveries";
-    const fs::path bindings_path = store_root / "garage_bindings.json";
-
+namespace {
+// The folder of the design applied to this car in this seat's garage, empty when it wears stock paint.
+std::filesystem::path bound_design_folder(const std::string &user_root, uint32_t vehicle_id, int garage_slot,
+                                          const std::string &car_stem, std::string &stem, std::string &did) {
+    const std::filesystem::path store_root = host_path(user_root) / "liveries";
     std::string txt;
     JsonVal root;
-    if (!read_text_file(bindings_path, txt) || !parse_json(txt, root)) {
-        return 0;
-    }
+    if (!read_text_file(store_root / "garage_bindings.json", txt) || !parse_json(txt, root)) return {};
     const JsonVal *bindings = root.find("bindings");
-    if (!bindings || bindings->type != JsonVal::Object) return 0;
+    if (!bindings || bindings->type != JsonVal::Object) return {};
+    const JsonVal *entry = bindings->find(std::to_string(vehicle_id) + ":" + std::to_string(garage_slot));
+    if (!entry) entry = bindings->find(std::to_string(vehicle_id) + ":-1");
+    if (!entry) return {};
+    stem = sanitize_stem(entry->find("car_stem") ? entry->find("car_stem")->as_str(car_stem) : car_stem);
+    did = entry->find("design_id") ? entry->find("design_id")->as_str() : "";
+    if (!valid_design_id(did)) return {};
+    return store_root / host_path(stem) / host_path(did);
+}
+}  // namespace
 
-    const std::string key_exact = std::to_string(vehicle_id) + ":" + std::to_string(garage_slot);
-    const JsonVal *entry = bindings->find(key_exact);
-    if (!entry) {
-        const std::string key_any = std::to_string(vehicle_id) + ":-1";
-        entry = bindings->find(key_any);
-    }
-    if (!entry) return 0;
+bool Studio::saved_appearance(const std::string &user_root, const std::string &game_root, uint32_t vehicle_id, int garage_slot,
+                              const std::string &car_stem, SavedAppearance &out) {
+    out = {};
+    std::string stem, did, text;
+    const auto folder = bound_design_folder(user_root, vehicle_id, garage_slot, car_stem, stem, did);
+    if (folder.empty() || !read_png_rgba(host_path_utf8(folder / "albedo.png"), out.body.width, out.body.height, out.body.rgba)) return false;
+    JsonVal design;
+    if (!read_text_file(folder / "design.json", text) || !parse_json(text, design)) return true;
+    out.body.pbr = design.find("pbr") && design.find("pbr")->as_bool(false);
+    auto &m = out.body.material;
+    if (const auto *field = design.find("roughness")) m.roughness = static_cast<float>(field->as_num());
+    if (const auto *field = design.find("metallic")) m.metallic = static_cast<float>(field->as_num());
+    if (const auto *field = design.find("clearcoat")) m.clearcoat = static_cast<float>(field->as_num());
+    m.effect = read_paint_effect(design);
+    auto parts = saved_part_images(folder, design);
+    out.bumpers = std::move(parts.bumpers);
+    if (parts.rims)
+        for (size_t n = 0; n < 4; ++n) {
+            const auto &tyre = tyre_textures(game_root)[n];
+            out.rims[n] = {tyre.width, tyre.height, tinted_tyre(tyre, parts.rims_rgba), false, {}};
+        }
+    return true;
+}
 
-    const std::string stem = sanitize_stem(entry->find("car_stem") ? entry->find("car_stem")->as_str(car_stem) : car_stem);
-    const std::string did = entry->find("design_id") ? entry->find("design_id")->as_str() : "";
-    if (!valid_design_id(did)) return 0;
+uint64_t Studio::upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem) {
+    namespace fs = std::filesystem;
+    std::string stem, did;
+    const fs::path folder = bound_design_folder(user_data_root(), vehicle_id, garage_slot, car_stem, stem, did);
+    if (folder.empty()) return 0;
 
-    const fs::path albedo_path = store_root / host_path(stem) / host_path(did) / "albedo.png";
+    const fs::path albedo_path = folder / "albedo.png";
     uint32_t w = 0, h = 0;
     std::vector<uint8_t> rgba;
     if (!read_png_rgba(host_path_utf8(albedo_path), w, h, rgba)) {

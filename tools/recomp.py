@@ -592,7 +592,7 @@ for _va in (0x1B43A8, 0x1B523C, 0x1B5800, 0x1B5974, 0x1B726C, 0x1B75B4, 0x1B770C
     ABS_SITES[_va] = (None, BATTLE["kContestRankA"])
 for _va in (0x1B5244, 0x1B7874, 0x1BAC64, 0x1BC2E8, 0x1BB720):
     ABS_SITES[_va] = (None, BATTLE["kContestRankB"])
-for _va in (0x1B4698, 0x1B4744, 0x1B4AA8, 0x1BB974, 0x1BBED8):
+for _va in (0x1B4698, 0x1B46BC, 0x1B46F4, 0x1B4744, 0x1B4AA8, 0x1BB974, 0x1BBED8):
     ABS_SITES[_va] = (None, BATTLE["kContestObjs"])
 WORD_PATCHES[0x001B4750] = (0x24060054, 0x24060000 | ((BATTLE["kMaxCars"] + 1) * 4))  # memset objs + count
 # Incident monitor per-car flags 0x3D7250 (0x3D7238 + 0x18) -> battle_layout kIncidentFlags; cleared with the block.
@@ -894,6 +894,14 @@ def check_patch_sites(elf):
     for va, (old, _c, _l) in INJECT_BEFORE.items():
         if elf.read32(va) != old:
             raise SystemExit("inject site %08x: expected %08x, found %08x" % (va, old, elf.read32(va)))
+    # A loop that was half moved reads the old, empty table: 0x1B46BC / 0x1B46F4 were missed once, so no driver
+    # was ever freed and each race pinned 15 MB. Every use of a moved address near a listed site must be listed.
+    for va in list(ABS_SITES):
+        w = elf.read32(va)
+        for near in range(va - 0x100, va + 0x100, 4):
+            n = elf.read32(near)
+            if near not in ABS_SITES and (n & 0xFFFF) == (w & 0xFFFF) and (n >> 26) == 0x09 and (w >> 26) == 0x09:
+                raise SystemExit("abs site %08x (%08x) uses the moved table of %08x but is not listed" % (near, n, va))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
         if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58, 0x7238, 0x7250) or (old is not None and w != old):

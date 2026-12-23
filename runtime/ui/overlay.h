@@ -30,6 +30,8 @@ struct OverlayCmd {
 // Reserved texture ID sampled by frosted-glass Paint Shop panels; resolved by
 // the Vulkan/D3D11 overlay pass to a 1/4-res blurred copy of the composed scene.
 inline constexpr uint32_t kOverlayBackdropBlurTex = 0xFFFFFFFEu;
+// Reserved texture ID of the menu's live 3D car (runtime/render/menu_model.h), drawn by the overlay pass at the size asked for.
+inline constexpr uint32_t kOverlayModelTex = 0xFFFFFFFDu;
 
 // One frame of the overlay (overlay pixels of a w x h area, scaled to the target).
 struct OverlayDraw {

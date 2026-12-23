@@ -6,6 +6,8 @@ void battle_driver_reset();
 
 // Apply World Editor controls after the native HumanDriver has produced its input.
 void pie_update_player(uint32_t car);
+// "AI drives" for the other split-screen seats (pads 1-3).
+void pie_update_split_seat(uint32_t car, uint32_t pad);
 
 // [grid] start/live census of every car; call once per world update (cheap unless logging).
 void race_census();

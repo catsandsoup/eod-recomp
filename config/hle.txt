@@ -467,3 +467,4 @@
 002D5180 replace  # PaintShopMenuLoop: replaces legacy pkit_*.lyt MenuRun loop with native C++20 Paint Studio rendering f_002AE250(model_control) (src/hle_paintkit.cpp)
 002D4698 replace  # PaintShopSaveLegacyPant: no-op, skips legacy 256x256 PS2 Pant memory card bake (src/hle_paintkit.cpp)
 0034E8D0 wrap     # Paint Studio pillarbox skip: clears a0 when Paint Studio is active (src/hle_paintkit.cpp)
+00335518 wrap     # connected controller count: the seats joined in the Unified UI

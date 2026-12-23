@@ -29,7 +29,8 @@ bool read_small_file(const fs::path &path, std::string &out, size_t limit, std::
 
 // Packs every regular file under src_dir (except top-level mod.json / preview.png) as content/<rel>; fills
 // m.files (sorted by path) and m.has_preview from src_dir, validates m, writes out atomically.
-bool write_package(const fs::path &src_dir, Manifest m, const fs::path &out, std::string &err);
+bool write_package(const fs::path &src_dir, Manifest m, const fs::path &out, std::string &err,
+                   const fs::path &preview = {});  // default: src_dir/preview.png
 bool read_manifest(const fs::path &pkg, Manifest &out, std::string &err);   // reads member 0 only
 // Writes dest_dir/mod.json, dest_dir/preview.png (if any), dest_dir/content/<path> (content/ always exists).
 // Verifies every member against the manifest (hash, size, listed exactly once, all present); rejects traversal,

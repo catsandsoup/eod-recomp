@@ -232,7 +232,7 @@ std::filesystem::path session_package(const std::string &name, std::string &err)
         if (fs::is_regular_file(file, ec)) return file;
         fs::remove_all(dir, ec);  // one track is hosted at a time
         fs::create_directories(dir, ec);
-        return write_package(m.dir, m.m, file, err) ? file : fs::path();
+        return write_package(m.dir / "content", m.m, file, err, m.dir / "preview.png") ? file : fs::path();
     }
     err = t->name + " is no longer installed";
     return {};

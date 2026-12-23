@@ -11,38 +11,21 @@
 #include <set>
 
 #include "../../src/workshop_service.h"
-#include "crisp.h"
+#include "page_kit.h"
 
 namespace workshop_ui {
 namespace {
 
-using crisp::Face;
-using crisp::Style;
+using namespace page_kit;
 using eod::mods::Kind;
-using frontend::Glyphs;
-using frontend::Input;
-using frontend::Sound;
 using workshop::Item;
 using workshop::Snapshot;
 using workshop::State;
 using workshop::Status;
 
-constexpr ImU32 rgb(uint32_t c, int a = 255) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
-constexpr ImU32 kInk = rgb(0x0d0f12), kText = rgb(0xf5f7fa), kGrey = rgb(0xa9b1bd), kAccent = rgb(0xffab47), kAccentLow = rgb(0xf28f24);
-constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120a), kEdge = rgb(0x38414f);
-
-const Style kTitle{Face::Condensed, 60, 52, 1}, kTab{Face::Condensed, 38, 34, 0.3f}, kTabTight{Face::Condensed, 36, 34, 0.3f};
-const Style kShelf{Face::Condensed, 36, 46, 0.3f}, kHero{Face::Condensed, 96, 88, 0.3f}, kHeroLong{Face::Condensed, 74, 70, 0.3f};
-const Style kName{Face::Condensed, 34, 36}, kNameOn{Face::Condensed, 34 * 1.03f, 36 * 1.03f}, kAll{Face::Condensed, 42, 44, 0.3f}, kDialog{Face::Condensed, 60, 62, 0.3f}, kRace{Face::Condensed, 150, 140, 0.3f};
-const Style kBody{Face::Body, 26, 34}, kState{Face::Body, 26, 32}, kStateOn{Face::Body, 26 * 1.03f, 32 * 1.03f}, kLead{Face::Body, 28, 38}, kRaceLine{Face::Body, 34, 44};
-const Style kStrong{Face::Bold, 26, 34}, kButton{Face::Bold, 31, 34}, kRow{Face::Bold, 28, 34}, kKey{Face::Bold, 22, 26};
-const std::vector<Style> kStyles{kTitle, kTab, kTabTight, kShelf, kHero, kHeroLong, kName, kNameOn, kAll, kDialog, kRace, kBody, kState, kStateOn, kLead, kRaceLine, kStrong, kButton, kRow, kKey};
-
 enum { Discover, Tracks, Cars, Paint, Textures, Mine, TabCount };
 const char *const kTabs[TabCount] = {"Discover", "Tracks", "Cars", "Paint", "Textures", "My Mods"};
-enum class Key { A, B, X, Y, LB, RB };
 
-std::string upper(std::string t) { for (char &c : t) c = char(toupper((unsigned char)c)); return t; }
 // The same number everywhere: the download's size, or what is on disk for mods that came from elsewhere.
 uint64_t one_size(const Item &i) { return i.size() ? i.size() : i.local_size; }
 std::string size_text(uint64_t bytes) {
@@ -65,21 +48,15 @@ const char *kind_text(Kind k) {
     default: return "Mod";
     }
 }
-double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 struct Cell { std::string id; int collection = -1; bool retry = false; };
 struct Row { std::string title, note; std::vector<Cell> cells; };
-struct Option { std::string label, note; std::function<void()> run; bool danger = false; };
-struct Dialog { std::string title, text; std::vector<Option> options; std::string back = "Close"; int focus = 0; };
-struct Area { float x0, y0, x1, y1; int kind, a, b; };
-enum { AreaTile, AreaTab, AreaOption, AreaButton, AreaMore };
-
-class Workshop final : public frontend::Page {
+class Workshop final : public frontend::Page, page_kit::Kit {
   public:
     Workshop(std::string version, std::string (*track_of)(const std::string &)) : version_(std::move(version)), track_of_(track_of) {}
 
     void enter(int from) override {
-        now_ = float(seconds() - epoch_);
+        tick();
         workshop::service().start(version_);
         workshop::service().refresh();
         if (from > 0) tab_ = Discover;
@@ -87,29 +64,21 @@ class Workshop final : public frontend::Page {
         dialog_ = {};
         dialog_open_ = false;
         selecting_ = false;
-        racing_.clear();
+        racing_ = false;
         armed_.clear();
         built_ = 0;
         rebuild(true);
     }
 
     Go update(const Input &given, Sound &sound, bool in_lobby) override {
-        // a nudged mouse never takes the selection from the controller: it has to travel first
-        Input in = given;
-        if (in.dx || in.dy || in.accept || in.back) mouse_rests_ = true, rest_x_ = -1;
-        if (in.click) mouse_rests_ = false;
-        if (in.mouse_moved && mouse_rests_) {
-            if (rest_x_ < 0) rest_x_ = in.mx, rest_y_ = in.my;
-            if (std::hypot(in.mx - rest_x_, in.my - rest_y_) < 24 * u_) in.mouse_moved = false;
-            else mouse_rests_ = false;
-        }
-        now_ = float(seconds() - epoch_);
+        const Input in = settle(given);
+        tick();
         in_lobby_ = in_lobby;
         sound_ = Sound::None;
         go_ = Go::Stay;
         sync();
-        if (!racing_.empty()) {
-            if (now_ - race_t_ > 0.45f) { track_ = racing_; racing_.clear(); go_ = Go::Race; }
+        if (racing_) {
+            if (now_ - race_t_ > 0.45f) { racing_ = false; go_ = Go::Race; }
         } else if (dialog_open_) dialog_input(in);
         else main_input(in);
         sound = sound_;
@@ -118,7 +87,7 @@ class Workshop final : public frontend::Page {
 
     const std::string &track() const override { return track_; }
     void draw(ImDrawList *dl, const Frame &f) override;
-    void prepare(const Frame &f) override;
+    void prepare(const Frame &f) override { size(f); }
 
   private:
     // ---- model ---------------------------------------------------------------------------------
@@ -228,10 +197,6 @@ class Workshop final : public frontend::Page {
         if (fresh) { enter_t_ = now_; ring_ready_ = false; hero_key_ = "?"; }
     }
 
-    void say(const std::string &t) { toast_ = t; toast_t_ = now_; }
-    void open(Dialog d) { dialog_ = std::move(d); dialog_open_ = true; dialog_t_ = now_; }
-    void close_dialog() { dialog_open_ = false; dialog_t_ = now_; }
-
     std::vector<std::string> missing(const workshop::Collection &c, uint64_t *bytes) const {
         std::vector<std::string> out;
         for (const auto &id : c.mods) {
@@ -273,10 +238,8 @@ class Workshop final : public frontend::Page {
         if (!i) return;
         if (in_lobby_) { say("Leave the lobby to race this on your own"); return; }
         if (name.empty()) { say("Getting it ready. Try again in a moment"); return; }
-        racing_ = name;
-        race_title_ = upper(i->title);
-        race_pic_ = hero_path(*i);
-        race_t_ = now_;
+        track_ = name;
+        start_race(upper(i->title), hero_path(*i), "Starting the race");
     }
 
     void act() {
@@ -387,24 +350,6 @@ class Workshop final : public frontend::Page {
     }
 
     // ---- input ---------------------------------------------------------------------------------
-    const Area *hit(const Input &in, int kind) const {
-        if (!in.mouse_moved && !in.click) return nullptr;
-        for (const Area &a : areas_) if (a.kind == kind && in.mx >= a.x0 && in.mx < a.x1 && in.my >= a.y0 && in.my < a.y1) return &a;
-        return nullptr;
-    }
-    void dialog_input(const Input &in) {
-        const int n = int(dialog_.options.size());
-        bool go = in.accept;
-        if (const Area *a = hit(in, AreaOption)) { dialog_.focus = a->a; go |= in.click; }
-        if (in.dy) { dialog_.focus = (dialog_.focus + (in.dy > 0 ? 1 : n - 1)) % n; sound_ = Sound::Move; }
-        else if (in.back || in.close) { close_dialog(); sound_ = Sound::Back; }
-        else if (go) {
-            const auto run = dialog_.options[size_t(dialog_.focus)].run;
-            sound_ = Sound::Select;
-            close_dialog();
-            run();
-        }
-    }
     void set_tab(int t) {
         tab_ = t;
         sound_ = Sound::Tab;
@@ -455,8 +400,7 @@ class Workshop final : public frontend::Page {
         std::array<int, 2> to = p;
         if (dx) to[1] += dx; else to[0] += dy;
         if (to[0] < 0 || to[0] >= int(rows_.size()) || to[1] < 0 || (dx && to[1] >= int(rows_[size_t(to[0])].cells.size()))) {
-            bump_t_ = now_;
-            bump_ = ImVec2(float(dx), dx ? 0.0f : float(dy));
+            bump(dx, dx ? 0 : dy);
             return;
         }
         to[1] = std::min(to[1], int(rows_[size_t(to[0])].cells.size()) - 1);
@@ -473,39 +417,15 @@ class Workshop final : public frontend::Page {
         for (const auto *p : {&i.tile, &i.hero}) if (const std::string f = workshop::service().picture(*p); !f.empty()) return f;
         return i.local_picture;
     }
-    float X(float u) const { return ox_ + u * u_; }
-    float Y(float u) const { return oy_ + u * u_; }
-    ImVec2 P(float x, float y) const { return ImVec2(X(x), Y(y)); }
-    float in_units(float px) const { return px / u_; }
-    float put(const Style &s, float x, float y, ImU32 col, const std::string &t, const crisp::Shadow &sh = {}, float zoom = 1) { return in_units(crisp::text(dl_, s, X(x), Y(y), col, t, sh, zoom)); }
-    float wide(const Style &s, const std::string &t) const { return in_units(crisp::width(s, t)); }
-    float tall(const Style &s) const { return in_units(crisp::line(s)); }
-    void fade(float x0, float y0, float x1, float y1, ImU32 a, ImU32 b, bool across) {
-        dl_->AddRectFilledMultiColor(P(x0, y0), P(x1, y1), a, across ? b : a, b, across ? a : b);
-    }
-    float glyph(Key k, float x, float yc, float a = 1);
-    float glyph_width(Key k);
     void draw_backdrop();
     void draw_header();
     void draw_hero();
     void draw_rows();
     void draw_tile(const Cell &c, float x, float y, float w, float focus, float a);
     void draw_footer();
-    void draw_dialog();
-    void draw_toast();
-    void draw_race();
-    void quad_picture(uint32_t tex, ImVec2 a, ImVec2 b, float zoom, ImU32 tint, float r = 0, ImDrawFlags corners = 0) {
-        const float m = 0.5f - 0.5f / zoom;
-        if (r > 0) dl_->AddImageRounded(ImTextureID(tex), a, b, ImVec2(m, m), ImVec2(1 - m, 1 - m), tint, r, corners);
-        else dl_->AddImage(ImTextureID(tex), a, b, ImVec2(m, m), ImVec2(1 - m, 1 - m), tint);
-    }
-
     std::string version_;
     std::string (*track_of_)(const std::string &);
-    const double epoch_ = seconds();
-    float now_ = 0;
     bool in_lobby_ = false;
-    Sound sound_ = Sound::None;
     Go go_ = Go::Stay;
     std::string track_;
     std::shared_ptr<const Snapshot> snap_ = std::make_shared<Snapshot>();
@@ -518,158 +438,28 @@ class Workshop final : public frontend::Page {
     std::string armed_;                  // "Race when ready"
     bool selecting_ = false;
     std::set<std::string> ticked_;
-    Dialog dialog_;
-    bool dialog_open_ = false;
-    float dialog_t_ = -9;
-    std::string toast_;
-    float toast_t_ = -99;
-    std::string racing_, race_title_, race_pic_;
-    float race_t_ = 0;
 
-    ImDrawList *dl_ = nullptr;
-    Frame frame_;
-    float u_ = 1, ox_ = 0, oy_ = 0, W_ = 1920, text_ = 1;
     float shelf_top_ = 556, tile_h_ = 274, pic_h_ = 183, col_w_ = 0;
-    std::vector<Area> areas_;
-    double chip_peak_ = 0;
-    float gone_t_ = -1;  // when the backdrop started to leave
-    bool mouse_rests_ = true;
-    float rest_x_ = -1, rest_y_ = 0;
-    float enter_t_ = 0, press_t_ = -9, bump_t_ = -9;
-    ImVec2 bump_{};
-    crisp::Glide scroll_, ring_x_, ring_y_, ring_w_, line_x_, line_w_, chip_;
-    bool ring_ready_ = false, line_ready_ = false;
-    int chip_text_n_ = 0;
-    float chip_fill_ = 0;
+    float enter_t_ = 0;
+    crisp::Glide scroll_;
     std::map<std::string, crisp::Glide> tile_focus_;
     std::string hero_key_ = "?", hero_shown_;  // focused item; the item whose words are on screen
     float hero_t_ = 0;
-    struct Layer { std::string path; float t = 0; };
-    std::vector<Layer> layers_;
 };
 
-float Workshop::glyph_width(Key k) {
-    static const char *const kKeys[] = {"Enter", "Esc", "Space", "R", "Q", "E"};
-    if (frame_.glyphs == Glyphs::Keyboard) return kKeys[int(k)][1] ? std::max(38.0f, wide(kKey, kKeys[int(k)]) + 22) : 38.0f;
-    return k < Key::LB ? 38.0f : 52.0f;
-}
-
-// One button prompt, centred on yc; returns its width. Follows the device in use and the player's own button layout.
-float Workshop::glyph(Key k, float x, float yc, float a) {
-    static const char *const kKeys[] = {"Enter", "Esc", "Space", "R", "Q", "E"};
-    static constexpr int kAction[] = {MENU_ACCEPT, MENU_BACK, MENU_DETAILS, MENU_RESET, MENU_TAB_LEFT, MENU_TAB_RIGHT};
-    const float y = yc - 19;
-    std::string label = kKeys[int(k)];
-    ImU32 edge = rgb(0xaeb6c2), ink = IM_COL32_WHITE;
-    float r = 8;
-    if (frame_.glyphs != Glyphs::Keyboard) {
-        int at = 0;
-        while (at < MENU_ACTION_COUNT && kMenuPadButtons[at] != frame_.pad[kAction[int(k)]]) ++at;
-        if (at == MENU_ACTION_COUNT) at = kAction[int(k)];
-        if (frame_.glyphs == Glyphs::PlayStation) {
-            if (at < 4) {  // cross, circle, square, triangle: drawn sharp at any size, in the same ring as the lettered buttons
-                static constexpr ImU32 kEdges[] = {rgb(0x69a8f5), rgb(0xf0796b), rgb(0xe58ac8), rgb(0x5fd0a5)}, kInks[] = {rgb(0xacd0ff), rgb(0xffb4aa), rgb(0xffc4ea), rgb(0xa5efd2)};
-                const ImVec2 c = P(x + 19, yc);
-                const float line = 2.6f * u_, d = 6.2f * u_;
-                const ImU32 col = crisp::alpha(kInks[at], a);
-                dl_->AddCircleFilled(c, 19 * u_, crisp::alpha(rgb(0x0f1217), a), 48);
-                dl_->AddCircle(c, 18 * u_, crisp::alpha(kEdges[at], a), 48, 2 * u_);
-                if (at == 0) { dl_->AddLine(ImVec2(c.x - d, c.y - d), ImVec2(c.x + d, c.y + d), col, line); dl_->AddLine(ImVec2(c.x - d, c.y + d), ImVec2(c.x + d, c.y - d), col, line); }
-                if (at == 1) dl_->AddCircle(c, 7.4f * u_, col, 32, line);
-                if (at == 2) dl_->AddRect(ImVec2(c.x - d, c.y - d), ImVec2(c.x + d, c.y + d), col, 0, 0, line);
-                if (at == 3) dl_->AddTriangle(ImVec2(c.x, c.y - 8.2f * u_), ImVec2(c.x + 7.6f * u_, c.y + 5.0f * u_), ImVec2(c.x - 7.6f * u_, c.y + 5.0f * u_), col, line);
-                return 38;
-            }
-        }
-        label = menu_button_name(kMenuPadButtons[at], frame_.glyphs == Glyphs::Xbox);
-        if (label.size() == 1) {
-            r = 19;
-            if (label == "A") { edge = rgb(0x6fd07b); ink = rgb(0xa9efb1); }
-            if (label == "B") { edge = rgb(0xf0796b); ink = rgb(0xffb4aa); }
-            if (label == "X") { edge = rgb(0x69a8f5); ink = rgb(0xacd0ff); }
-            if (label == "Y") { edge = rgb(0xf1c64d); ink = rgb(0xffe08d); }
-        }
-    }
-    const float w = label.size() == 1 ? 38 : std::max(38.0f, wide(kKey, label) + 22);
-    dl_->AddRectFilled(P(x, y), P(x + w, y + 38), crisp::alpha(rgb(0x0f1217), a), r * u_);
-    dl_->AddRect(P(x + 1, y + 1), P(x + w - 1, y + 37), crisp::alpha(edge, a), (r - 1) * u_, 0, 2 * u_);
-    put(kKey, x + (w - wide(kKey, label)) * 0.5f, yc - tall(kKey) * 0.5f, crisp::alpha(ink, a), label);
-    return w;
-}
-
 void Workshop::draw_backdrop() {
-    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), kInk);
     const Cell *c = current();
     std::string path;
     if (c && c->collection >= 0) path = workshop::service().picture(snap_->collections[size_t(c->collection)].hero);
     else if (const Item *i = c ? item(c->id) : nullptr) path = hero_path(*i);
-    const float x0 = W_ * 0.22f, h = 844;
-    const int pw = int((W_ - x0) * u_ + 0.5f), ph = int(h * u_ + 0.5f);
-    if (!path.empty() && (layers_.empty() || layers_.back().path != path) && crisp::picture(path, pw, ph, 0.5f, 0.4f)) {
-        layers_.push_back({path, now_});
-        if (layers_.size() > 3) layers_.erase(layers_.begin());
-    }
-    if (path.empty() && !layers_.empty()) {  // nothing chosen: the last picture leaves
-        if (gone_t_ < 0) gone_t_ = now_;
-        if (now_ - gone_t_ > 0.25f) layers_.clear();
-    } else gone_t_ = -1;
-    dl_->PushClipRect(P(x0, 0), P(W_, 780), true);
-    for (size_t n = 0; n < layers_.size(); ++n) {
-        const uint32_t tex = crisp::picture(layers_[n].path, pw, ph, 0.5f, 0.4f);
-        if (!tex) continue;
-        const float in = std::clamp((now_ - layers_[n].t) / 0.22f, 0.0f, 1.0f) * (gone_t_ < 0 ? 1.0f : std::clamp(1 - (now_ - gone_t_) / 0.22f, 0.0f, 1.0f)), push = std::clamp((now_ - layers_[n].t) / 14.0f, 0.0f, 1.0f);
-        quad_picture(tex, P(x0, 0), P(W_, h), 1.0f + 0.05f * (1 - (1 - push) * (1 - push)), IM_COL32(255, 255, 255, int(255 * in)));
-    }
-    dl_->PopClipRect();
-    if (layers_.size() > 1 && now_ - layers_.back().t > 0.25f) layers_.erase(layers_.begin(), layers_.end() - 1);
-    // the three shades that keep words readable over any picture
-    const ImU32 none = rgb(0x0d0f12, 0);
-    fade(x0 - 1, 0, W_ * 0.36f, 1080, kInk, rgb(0x0d0f12, 224), true);
-    fade(W_ * 0.36f, 0, W_ * 0.66f, 1080, rgb(0x0d0f12, 224), none, true);
-    fade(0, 1080 * 0.42f, W_, 1080 * 0.69f, none, kInk, false);
-    dl_->AddRectFilled(P(0, 1080 * 0.69f), P(W_, 1080), kInk);
-    fade(0, 0, W_, 1080 * 0.18f, rgb(0x0d0f12, 204), none, false);
+    backdrop(path);
 }
 
 void Workshop::draw_header() {
     const bool tight = W_ < 1800 || text_ > 1.15f;
     put(kTitle, 96, 62, kText, "WORKSHOP");
-    const Style &style = tight ? kTabTight : kTab;
-    const float pad = tight ? 17 : 24;
-    float x = tight ? 350 : 400;
-    x += glyph(Key::LB, x, 84);
-    for (int i = 0; i < TabCount; ++i) {
-        const float w = wide(style, kTabs[i]) + pad * 2;
-        put(style, x + pad, 68, i == tab_ ? kAccent : rgb(0xc6ccd6), kTabs[i]);
-        areas_.push_back({X(x), Y(54), X(x + w), Y(114), AreaTab, i, 0});
-        if (i == tab_) {
-            if (!line_ready_) { line_x_.jump(x); line_w_.jump(w); line_ready_ = true; }
-            line_x_.go(x, now_, 0.16f);
-            line_w_.go(w, now_, 0.16f);
-        }
-        x += w;
-    }
-    const float lx = line_x_.at(now_), lw = line_w_.at(now_);
-    crisp::shadow(dl_, P(lx, 110), P(lx + lw, 114), 18 * u_, rgb(0xffab47, 136));
-    dl_->AddRectFilled(P(lx, 110), P(lx + lw, 114), kAccent);
-    x += glyph(Key::RB, x, 84);
-    // what is downloading
-    double done = 0, all = 0;
-    int n = 0;
-    for (const auto &[id, s] : snap_->status)
-        if (s.state == State::Downloading) if (const Item *i = item(id)) { ++n; all += double(i->size()); done += double(i->size()) * s.progress; }
-    chip_.go(n ? 1.0f : 0.0f, now_, 0.18f);
-    const float a = chip_.at(now_);
-    // measured against everything asked for since the last quiet moment, so a long queue visibly gets done
-    chip_peak_ = n ? std::max(chip_peak_, all) : 0;
-    if (n) { chip_text_n_ = n; chip_fill_ = chip_peak_ > 0 ? float(1 - (all - done) / chip_peak_) : 0; }
-    if (a > 0.01f) {
-        const std::string t = chip_text_n_ > 1 ? "Downloading " + std::to_string(chip_text_n_) : "Downloading";
-        const float yc = (tight ? 158.0f : 84.0f) - 8 * (1 - a), w = wide(kBody, t), x0 = W_ - 96 - 130 - 14 - w;
-        put(kBody, x0, yc - tall(kBody) * 0.5f, crisp::alpha(kText, a), t, {1, 6, rgb(0, int(255 * a))});
-        dl_->AddRectFilled(P(W_ - 226, yc - 4), P(W_ - 96, yc + 4), crisp::alpha(rgb(0x2a313d), a), 4 * u_);
-        if (chip_fill_ > 0.02f) dl_->AddRectFilled(P(W_ - 226, yc - 4), P(W_ - 226 + 130 * chip_fill_, yc + 4), crisp::alpha(kAccent, a), 4 * u_);
-    }
+    tabs({kTabs, kTabs + TabCount}, tab_, tight ? 350.0f : 400.0f, tight ? kTabTight : kTab, tight ? 17.0f : 24.0f);
+    downloads(tight ? 158.0f : 84.0f);
 }
 
 void Workshop::draw_hero() {
@@ -877,20 +667,11 @@ void Workshop::draw_rows() {
     dl_->PopClipRect();
     if (rows_.empty()) return;
     const float rx = 96 + float(p[1]) * (w + gap) - 9, ry = shelf_top_ + top[size_t(p[0])] - target - 8;
-    if (!ring_ready_) { ring_x_.jump(rx); ring_y_.jump(ry); ring_w_.jump(w + 18); ring_ready_ = true; }
-    ring_x_.go(rx, now_, 0.1f);
-    ring_y_.go(ry, now_, 0.1f);
-    ring_w_.go(w + 18, now_, 0.1f);
-    const float k = std::clamp((now_ - bump_t_) / 0.14f, 0.0f, 1.0f), nudge = 9 * std::sin(k * 3.14159f);
-    const float x = ring_x_.at(now_) + bump_.x * nudge, yy = ring_y_.at(now_) + bump_.y * nudge, rw = ring_w_.at(now_), rh = tile_h_ + 16;
-    const float in = crisp::ease((now_ - enter_t_) / 0.2f);
-    crisp::shadow(dl_, P(x, yy), P(x + rw, yy + rh), 26 * u_, crisp::alpha(rgb(0xffab47, 102), in), true, 4 * u_);
-    dl_->AddRect(P(x - 1, yy - 1), P(x + rw + 1, yy + rh + 1), crisp::alpha(rgb(0x1a1207, 119), in), 13 * u_, 0, 2 * u_);
-    dl_->AddRect(P(x + 2, yy + 2), P(x + rw - 2, yy + rh - 2), crisp::alpha(kAccent, in), 10 * u_, 0, 4 * u_);
+    ring(rx, ry, w + 18, tile_h_ + 16, crisp::ease((now_ - enter_t_) / 0.2f));
 }
 
 void Workshop::draw_footer() {
-    std::vector<std::pair<Key, std::string>> f;
+    Hints f;
     const Cell *c = current();
     const Item *i = c && c->collection < 0 && !c->retry ? item(c->id) : nullptr;
     if (dialog_open_) f = {{Key::A, "Select"}, {Key::B, dialog_.back}};
@@ -908,99 +689,13 @@ void Workshop::draw_footer() {
         else if (tab_ != Discover) f.push_back({Key::Y, std::string("Sort: ") + kSort[sort_]});
         f.push_back({Key::B, "Back"});
     }
-    float x = 96;
-    for (const auto &[key, label] : f) {
-        x += glyph(key, x, 1006) + 11;
-        x += put(kBody, x, 1006 - tall(kBody) * 0.5f, kText, label, {1, 6, rgb(0)}) + 44;
-    }
-}
-
-void Workshop::draw_toast() {
-    const float t = now_ - toast_t_, a = t < 2.6f ? crisp::ease(t / 0.18f) : 1 - std::clamp((t - 2.6f) / 0.18f, 0.0f, 1.0f);
-    if (toast_.empty() || a <= 0) return;
-    const float w = wide(kStrong, toast_) + 48 + 6, h = tall(kStrong) + 32, x = W_ - 96 - w + 24 * (1 - a), y = 1034 - h;
-    const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    dl_->AddRectFilled(P(x, y), P(x + w, y + h), ink(rgb(0x6fd07b)), 7 * u_);
-    dl_->AddRectFilled(P(x + 6, y), P(x + w, y + h), ink(rgb(0x173521)), 7 * u_, ImDrawFlags_RoundCornersRight);
-    dl_->AddRect(P(x, y), P(x + w, y + h), ink(rgb(0x57b568)), 7 * u_, 0, std::max(1.0f, u_));
-    put(kStrong, x + 30, y + 16, ink(kText), toast_);
-}
-
-void Workshop::draw_dialog() {
-    const float t = std::clamp((now_ - dialog_t_) / 0.14f, 0.0f, 1.0f), a = dialog_open_ ? t : 1 - t;
-    if (a <= 0 || dialog_.options.empty()) return;
-    areas_.clear();
-    const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), ink(rgb(0x05070a, 184)));
-    const float row = 38 + 34 * text_, step = row + 12, head = 34 + tall(kDialog) + 8;
-    const auto words = crisp::wrap(kBody, dialog_.text, 920 * u_, 3);
-    const float words_h = tall(kBody) * float(words.size());
-    const int fit = std::max(3, int((960 - 40 - head - words_h - 2 - 34) / step)), n = int(dialog_.options.size()), shown = std::min(fit, n);
-    const int first = std::clamp(dialog_.focus - shown / 2, 0, n - shown);
-    const float h = head + words_h + 2 + step * float(shown) + 34, w = 1000, x = W_ * 0.5f - 500, y = std::min(236.0f, (960 - h) * 0.5f);
-    const float s = 0.98f + 0.02f * (dialog_open_ ? crisp::ease(t) : a), cx = W_ * 0.5f, cy = y + h * 0.5f;
-    const auto at = [&](float px, float py) { return ImVec2(cx + (px - cx) * s, cy + (py - cy) * s); };
-    const auto Q = [&](float px, float py) { const ImVec2 v = at(px, py); return P(v.x, v.y); };
-    crisp::shadow(dl_, Q(x, y + 30), Q(x + w, y + h + 30), 90 * u_, ink(rgb(0)), false);
-    crisp::box(dl_, Q(x, y), Q(x + w, y + h), 12 * u_, ink(rgb(0x1f2631)), ink(rgb(0x171c24)));
-    dl_->AddRect(Q(x, y), Q(x + w, y + h), ink(rgb(0x4a5567)), 12 * u_, 0, std::max(1.0f, u_));
-    const auto say_at = [&](const Style &st, float px, float py, ImU32 col, const std::string &str) { const ImVec2 v = at(px, py); return put(st, v.x, v.y, ink(col), str); };
-    say_at(kDialog, x + 40, y + 34, kText, crisp::ellipsis(kDialog, dialog_.title, 920 * u_));
-    float ty = y + head;
-    for (const auto &l : words) { say_at(kBody, x + 40, ty, rgb(0xd5dae2), l); ty += tall(kBody); }
-    ty += 2;
-    for (int k = first; k < first + shown; ++k) {
-        const Option &o = dialog_.options[size_t(k)];
-        const float oy = ty + 12;
-        const ImVec2 o0 = Q(x + 40, oy), o1 = Q(x + w - 40, oy + row);
-        if (k == dialog_.focus) {
-            crisp::box(dl_, o0, o1, 8 * u_, ink(rgb(0x5a4022)), ink(rgb(0x46321c)));
-            dl_->AddRect(ImVec2(o0.x - 3 * u_, o0.y - 3 * u_), ImVec2(o1.x + 3 * u_, o1.y + 3 * u_), ink(kAccent), 11 * u_, 0, 4 * u_);
-        } else {
-            dl_->AddRectFilled(o0, o1, ink(rgb(0x252c37)), 8 * u_);
-            dl_->AddRect(o0, o1, ink(kEdge), 8 * u_, 0, std::max(1.0f, u_));
-        }
-        const float lw = say_at(kRow, x + 64, oy + (row - tall(kRow)) * 0.5f, o.danger ? kBad : kText, o.label);
-        const std::string note = crisp::ellipsis(kBody, o.note, (872 - lw - 30) * u_);
-        if (!o.note.empty()) say_at(kBody, x + w - 64 - wide(kBody, note), oy + (row - tall(kBody)) * 0.5f, kGrey, note);
-        if (dialog_open_) areas_.push_back({o0.x, o0.y, o1.x, o1.y, AreaOption, k, 0});
-        ty += step;
-    }
-    // more options above or below
-    const auto arrow = [&](float ay, float dir) {
-        const ImVec2 m = Q(x + w - 20, ay);
-        dl_->AddTriangleFilled(ImVec2(m.x - 8 * u_, m.y - 5 * u_ * dir), ImVec2(m.x + 8 * u_, m.y - 5 * u_ * dir), ImVec2(m.x, m.y + 6 * u_ * dir), ink(kAccent));
-    };
-    if (first > 0) arrow(y + head + words_h + 2 + 12 + row * 0.5f, -1);
-    if (first + shown < n) arrow(ty - row * 0.5f, 1);
-}
-
-void Workshop::draw_race() {
-    if (racing_.empty()) return;
-    const float t = now_ - race_t_, a = std::clamp(t / 0.3f, 0.0f, 1.0f), zoom = 1.12f - 0.12f * crisp::ease(t / 0.9f);
-    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), crisp::alpha(kInk, a));
-    if (const uint32_t tex = crisp::picture(race_pic_, int(frame_.w), int(frame_.h))) quad_picture(tex, ImVec2(0, 0), ImVec2(frame_.w, frame_.h), zoom, IM_COL32(255, 255, 255, int(255 * a)));
-    const float top = 1080 - 70 - 44 - 140 - 200;
-    fade(0, top, W_, 1080 - (1080 - top) * 0.2f, rgb(0, 0), rgb(0, int(238 * a)), false);
-    dl_->AddRectFilled(P(0, 1080 - (1080 - top) * 0.2f), P(W_, 1080), rgb(0, int(238 * a)));
-    put(kRace, 80, 1080 - 70 - 44 - 140, crisp::alpha(kText, a), crisp::ellipsis(kRace, race_title_, (W_ - 160) * u_));
-    put(kRaceLine, 80, 1080 - 70 - 44, crisp::alpha(kText, a), "Starting the race");
-}
-
-void Workshop::prepare(const Frame &f) {
-    frame_ = f;
-    W_ = std::clamp(1080 * f.w / std::max(1.0f, f.h), 1440.0f, 3840.0f);
-    u_ = std::min(f.w / W_, f.h / 1080);
-    ox_ = (f.w - W_ * u_) * 0.5f;
-    oy_ = (f.h - 1080 * u_) * 0.5f;
-    text_ = f.text;
-    crisp::begin(u_, text_, kStyles);
+    footer(f);
 }
 
 void Workshop::draw(ImDrawList *dl, const Frame &f) {
-    now_ = float(seconds() - epoch_);
+    tick();
     dl_ = dl;
-    prepare(f);
+    size(f);
     if (!crisp::ready()) { dl_->AddRectFilled(ImVec2(0, 0), ImVec2(f.w, f.h), kInk); return; }
     // bigger text: fewer, taller tiles; the picture gives up a little height
     const int cols = std::clamp(int((W_ - 168) / (344 * (1 + (text_ - 1) * 0.6f))), 2, 8);

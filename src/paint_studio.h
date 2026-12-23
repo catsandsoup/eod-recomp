@@ -427,6 +427,11 @@ public:
                                  uint32_t& width, uint32_t& height, uint32_t& source_width, uint32_t& source_height) const;
     std::string network_layout(const std::string& car_stem) const;
     uint64_t upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem);
+    // The same saved design as plain pictures, for the menu's 3D car. False: the car wears its stock paint.
+    // Rims are the four shared wheel atlases in PaintPart::Rim0.. order. Safe on any thread.
+    struct SavedAppearance { PartImage body; std::array<PartImage, 2> bumpers; std::array<PartImage, 4> rims; };
+    static bool saved_appearance(const std::string &user_root, const std::string &game_root, uint32_t vehicle_id, int garage_slot,
+                                 const std::string &car_stem, SavedAppearance &out);
     bool bind_saved_livery_for_car(uint32_t vehicle_id, int garage_slot,
                                    const std::string &car_stem, uint32_t model_handle);
 
