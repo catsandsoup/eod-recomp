@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" EOD_VERSION LIMIT_COUNT 1)
 # Without this a Mac build only opens on the macOS version of the machine that made it.
-set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "Oldest macOS the game opens on")
+set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Oldest macOS the game opens on")
 project(eod VERSION ${EOD_VERSION} LANGUAGES C CXX)
 if(NOT DEFINED PROJECT_VERSION_PATCH OR PROJECT_VERSION_PATCH STREQUAL "")
   set(PROJECT_VERSION_PATCH 0)
