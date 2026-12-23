@@ -342,7 +342,14 @@ bool platform_init(const PlatformConfig &cfg) {
         g_editor_window_hidden = g_embedded_playtest || editor_test_startup::state().hide_window(g_headless);
         if (g_editor_window_hidden) wf |= SDL_WINDOW_HIDDEN;
 #ifdef EOD_VULKAN
-        if (g_config.renderer == "vulkan") { wf |= SDL_WINDOW_VULKAN; g_vulkan_window=true; }
+        if (g_config.renderer == "vulkan") {
+#ifdef __APPLE__
+            wf |= SDL_WINDOW_METAL;  // MoltenVK draws on the window's Metal layer
+#else
+            wf |= SDL_WINDOW_VULKAN;
+#endif
+            g_vulkan_window = true;
+        }
 #endif
         if (cfg.fullscreen && !g_embedded_playtest) wf |= SDL_WINDOW_FULLSCREEN;
         g_window = SDL_CreateWindow(cfg.title, cfg.width, cfg.height, wf);

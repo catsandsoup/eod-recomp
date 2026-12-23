@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" EOD_VERSION LIMIT_COUNT 1)
+# Without this a Mac build only opens on the macOS version of the machine that made it.
+set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "Oldest macOS the game opens on")
 project(eod VERSION ${EOD_VERSION} LANGUAGES C CXX)
 if(NOT DEFINED PROJECT_VERSION_PATCH OR PROJECT_VERSION_PATCH STREQUAL "")
   set(PROJECT_VERSION_PATCH 0)
@@ -126,7 +128,7 @@ else()
   # Candy and other third-party 360 pads) work on macOS, which has no 360
   # driver: Homebrew's SDL3 is built without libusb and never sees them.
   # libusb itself comes from Homebrew (brew install libusb) and is linked
-  # dynamically, so a .app bundle must ship libusb-1.0.0.dylib (docs/MACOS.md).
+  # statically: eod must not need any library a player's Mac does not have.
   # OFF: use an installed SDL3 (find_package), e.g. Homebrew's, without 360 pads.
   if(APPLE)
     option(EOD_BUNDLED_SDL "build SDL3 from source with libusb HIDAPI (Xbox 360 pads)" ON)
@@ -141,6 +143,9 @@ else()
       if(EXISTS ${prefix}/include/libusb-1.0/libusb.h)
         list(APPEND CMAKE_PREFIX_PATH ${prefix})
         set(LibUSB_ROOT ${prefix})
+        if(APPLE)
+          set(LibUSB_LIBRARY ${prefix}/lib/libusb-1.0.a CACHE FILEPATH "" FORCE)
+        endif()
       endif()
     endforeach()
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -930,9 +935,20 @@ if(EOD_VULKAN)
       endif()
     endif()
     if(APPLE)
-      # Preserve the link dependency for the .app packager. Volk binds the
-      # loaded library explicitly, using the bundle's loader when present.
-      target_compile_definitions(eod PRIVATE EOD_VULKAN_LOADER="$<TARGET_FILE:Vulkan::Vulkan>")
+      # MoltenVK is part of eod, so the game runs on a Mac with nothing installed. It is linked into one
+      # object that shows only its entry point: its Vulkan names are also volk's.
+      find_library(EOD_MOLTENVK_ARCHIVE NAMES libMoltenVK.a
+        PATHS /opt/homebrew/opt/molten-vk/lib /usr/local/opt/molten-vk/lib NO_DEFAULT_PATH REQUIRED)
+      set(EOD_MOLTENVK_OBJECT ${CMAKE_CURRENT_BINARY_DIR}/moltenvk.o)
+      add_custom_command(OUTPUT ${EOD_MOLTENVK_OBJECT}
+        COMMAND ${CMAKE_CXX_COMPILER} -r -nostdlib -arch ${CMAKE_SYSTEM_PROCESSOR}
+          -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -Wl,-all_load ${EOD_MOLTENVK_ARCHIVE}
+          -Wl,-exported_symbol,_vk_icdGetInstanceProcAddr -o ${EOD_MOLTENVK_OBJECT}
+        DEPENDS ${EOD_MOLTENVK_ARCHIVE} VERBATIM)
+      set_source_files_properties(${EOD_MOLTENVK_OBJECT} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+      target_sources(eod PRIVATE ${EOD_MOLTENVK_OBJECT})
+      target_link_libraries(eod PRIVATE "-framework Metal" "-framework IOSurface" "-framework QuartzCore"
+        "-framework IOKit" "-framework Foundation" "-framework CoreGraphics" "-framework Security")
     endif()
   endif()
   if(WIN32)
@@ -941,6 +957,8 @@ if(EOD_VULKAN)
       target_compile_definitions(eod PRIVATE EOD_HW_SELECT)
     endif()
     target_include_directories(eod PRIVATE ${eod_vulkan_headers_SOURCE_DIR}/include ${eod_volk_SOURCE_DIR})
+  elseif(APPLE)
+    target_link_libraries(eod PRIVATE Vulkan::Headers)
   else()
     target_link_libraries(eod PRIVATE Vulkan::Vulkan)
   endif()
@@ -1164,7 +1182,7 @@ endif()
 
 # Optional personal macOS app; game data is never included in the bundle.
 if(APPLE)
-  target_sources(eod PRIVATE runtime/app/macos_vulkan.cpp runtime/app/macos_app.mm runtime/app/microphone_permission.mm runtime/app/disc_import.cpp runtime/app/iso9660.cpp)
+  target_sources(eod PRIVATE runtime/app/macos_app.mm runtime/app/microphone_permission.mm runtime/app/disc_import.cpp runtime/app/iso9660.cpp)
   target_link_libraries(eod PRIVATE "-framework AVFoundation")
   target_link_libraries(eod PRIVATE "-framework Cocoa" "-framework AudioToolbox" "-framework CoreFoundation")
   set_source_files_properties(runtime/app/macos_app.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
@@ -1235,9 +1253,10 @@ if(APPLE AND BUILD_TESTING)
   set_tests_properties(macos_startup_headless PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
 endif()
 if(APPLE AND BUILD_TESTING)
-  add_executable(macos_vulkan_paths_test tests/macos_vulkan_paths_test.cpp runtime/app/macos_vulkan.cpp)
-  add_test(NAME macos_vulkan_paths COMMAND macos_vulkan_paths_test)
-  set_tests_properties(macos_vulkan_paths PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+  # A player's Mac has only what Apple installs: eod may link nothing else.
+  add_test(NAME macos_self_contained COMMAND sh -c
+    "libs=$(otool -L \"$1\") && ! printf '%s\\n' \"$libs\" | tail -n +2 | grep -v '^[[:space:]]*/usr/lib/\\|^[[:space:]]*/System/'"
+    sh $<TARGET_FILE:eod>)
 endif()
 if(APPLE AND BUILD_TESTING AND SDL3_FOUND)
   add_executable(audio_volume_test tests/audio_volume_test.cpp runtime/core/config.cpp runtime/core/prof.cpp)

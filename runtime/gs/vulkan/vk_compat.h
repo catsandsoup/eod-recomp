@@ -8,6 +8,7 @@
 #include "core/prof.h"
 #ifndef _WIN32
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_metal.h>
 #include <SDL3/SDL_vulkan.h>
 #endif
 #include <array>
@@ -1559,19 +1560,18 @@ inline bool Context::init(bool withWindow) {
 #else
     if (withWindow) {
         window = (SDL_Window *)platform_native_window();
+#ifdef __APPLE__
+        exts = {VK_KHR_SURFACE_EXTENSION_NAME, "VK_EXT_metal_surface"};
+#else
         auto names = SDL_Vulkan_GetInstanceExtensions(&n);
         if (!names)
             throw std::runtime_error(SDL_GetError());
         exts.assign(names, names + n);
+#endif
     }
 #endif
 #if defined(__APPLE__) && defined(EOD_PLUME)
-    // For a window, use SDL's already-loaded library so its surface and our
-    // instance always belong to the same loader.
-    const auto getProc = withWindow ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr())
-                                    : nullptr;
-    if (!plume_device::initialize_loader(getProc))
-        throw std::runtime_error("no Vulkan loader");
+    plume_device::initialize_loader();
 #endif
 #ifdef EOD_PLUME
     // Plume's instance includes the platform surface extensions and Vulkan 1.3.
@@ -1621,6 +1621,26 @@ inline bool Context::init(bool withWindow) {
         if (!create)
             throw std::runtime_error("no VK_KHR_win32_surface");
         require(create(instance, &si, nullptr, &surface), "win32 surface");
+    }
+#elif defined(__APPLE__)
+    if (withWindow) {
+        // VkMetalSurfaceCreateInfoEXT, which vulkan.h leaves to the platform headers.
+        struct MetalSurfaceInfo {
+            VkStructureType sType;
+            const void *pNext;
+            VkFlags flags;
+            const void *layer;
+        } si{(VkStructureType)1000217000 /* VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT */, nullptr, 0, nullptr};
+        const SDL_MetalView view = SDL_Metal_CreateView(window);
+        if (!view)
+            throw std::runtime_error(SDL_GetError());
+        si.layer = SDL_Metal_GetLayer(view);
+        using CreateMetalSurface = VkResult(VKAPI_PTR *)(VkInstance, const MetalSurfaceInfo *,
+                                                         const VkAllocationCallbacks *, VkSurfaceKHR *);
+        auto create = (CreateMetalSurface)vkGetInstanceProcAddr(instance, "vkCreateMetalSurfaceEXT");
+        if (!create)
+            throw std::runtime_error("no VK_EXT_metal_surface");
+        require(create(instance, &si, nullptr, &surface), "Metal surface");
     }
 #else
     if (withWindow && !SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface))

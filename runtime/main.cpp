@@ -48,7 +48,6 @@
 #include "platform/display_rect.h"
 #ifdef __APPLE__
 #include "app/macos_app.h"
-#include "app/macos_vulkan.h"
 #endif
 #include "core/cpu.h"
 #include "core/crash_handler.h"
@@ -476,7 +475,6 @@ int main(int argc, char **argv) {
     online_profile::initialize(argv);
 #ifdef __APPLE__
     mac_app_apply_bundle_defaults(); // persisted settings are loaded below
-    mac_app_init_vulkan(); // before replay, SDL window creation or vkCreateInstance
 #endif
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);

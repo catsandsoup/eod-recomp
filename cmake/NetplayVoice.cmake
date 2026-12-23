@@ -3,7 +3,7 @@
 # codec for the target architecture so players do not need a separate install.
 include_guard(GLOBAL)
 option(EOD_ENABLE_VOICE "Build the accountless voice codec when Opus is available" ON)
-option(EOD_BUNDLED_OPUS "Build and link the release Opus codec from source" OFF)
+option(EOD_BUNDLED_OPUS "Build and link the release Opus codec from source" ${APPLE})
 function(eod_add_bundled_opus)
   include(FetchContent)
   set(BUILD_TESTING OFF)
