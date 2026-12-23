@@ -1338,20 +1338,21 @@ std::vector<uint8_t> dyed_cabin(const SharedTexture &cabin, size_t which, uint32
     if (dyed.empty()) return dyed;
     float cloth[3] = {float(rgba_r(rgba)), float(rgba_g(rgba)), float(rgba_b(rgba))};
     const float grey = .299f * cloth[0] + .587f * cloth[1] + .114f * cloth[2];
-    for (float &c : cloth) c = 14.f + (grey + (c - grey) * .82f) * .62f;
+    for (float &c : cloth) c = 14.f + (grey + (c - grey) * .75f) * .5f;
     for (const auto &trim : cabin_trim(which)) {
         const uint32_t x0 = uint32_t(trim.x0 * cabin.width), x1 = uint32_t(trim.x1 * cabin.width);
         const uint32_t y0 = uint32_t(trim.y0 * cabin.height), y1 = uint32_t(trim.y1 * cabin.height);
         double sum = 0;
         for (uint32_t y = y0; y < y1; ++y)
             for (uint32_t x = x0; x < x1; ++x) sum += luma(&cabin.rgba[(size_t(y) * cabin.width + x) * 4]);
-        const float mean = std::max(8.f, float(sum / std::max<double>(1, double(x1 - x0) * (y1 - y0))));
+        const float mean = std::max(55.f, float(sum / std::max<double>(1, double(x1 - x0) * (y1 - y0))));
         for (uint32_t y = y0; y < y1; ++y)
             for (uint32_t x = x0; x < x1; ++x) {
                 const size_t k = (size_t(y) * cabin.width + x) * 4;
-                const float shade = std::min(1.7f, luma(&cabin.rgba[k]) / mean);
+                const float light = luma(&cabin.rgba[k]), shade = std::min(1.6f, light / mean);
+                const float dye = trim.dye * std::clamp((light - 14.f) / 26.f, 0.f, 1.f);  // gaps and deep shadow stay black
                 for (int c = 0; c < 3; ++c)
-                    dyed[k + c] = clamp_u8(cabin.rgba[k + c] * (1.f - trim.dye) + cloth[c] * shade * trim.dye);
+                    dyed[k + c] = clamp_u8(cabin.rgba[k + c] * (1.f - dye) + cloth[c] * shade * dye);
             }
     }
     return dyed;

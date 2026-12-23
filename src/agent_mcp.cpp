@@ -908,6 +908,7 @@ private:
             steps.push_back({{"step", name}, {"mean_ms", round(mean)}, {"p95_ms", round(p95)}, {"max_ms", round(t.value("max_ms", 0.0))}, {"repaints", count}, {"ms_per_repaint", round(each)}});
             worst = std::max(worst, p95);
             const std::string now = out["now"].value("mode", "");
+            if (std::string_view(tool) == "game_mouse" && a.value("button", "") == "left" && !count) problems.push_back(std::string(name) + ": the vinyl did not move");
             if (now != mode) problems.push_back(std::string(name) + ": expected mode " + mode + ", got " + now);
         };
         const auto pad = [&](const char *name, const Json &held, const char *mode) { step(name, "game_pad", {{"steps", Json::array({held, {{"frames", 4}}})}}, mode); };
@@ -940,8 +941,8 @@ private:
             press("back to the car", "select", "placement");
             press("cancel", "b", "browse");
         } else {
-            step("move", "game_mouse", {{"path", {{560, 330}, {800, 320}, {420, 330}, {560, 330}}}, {"frames", 90}}, "placement");
-            step("off the car", "game_mouse", {{"path", {{560, 340}, {500, 150}, {560, 340}}}, {"frames", 30}}, "placement");
+            step("move", "game_mouse", {{"path", {{640, 350}, {800, 320}, {460, 330}, {560, 330}}}, {"button", "left"}, {"frames", 90}}, "placement");
+            step("off the car", "game_mouse", {{"path", {{560, 330}, {500, 150}, {560, 340}}}, {"button", "left"}, {"frames", 30}}, "placement");
             step("cancel", "game_key", {{"key", "escape"}}, "browse");
         }
         if (layers() != before) problems.push_back("cancel left artwork behind");
@@ -950,7 +951,7 @@ private:
             pad("aim", {{"lx", -.5}, {"frames", 20}}, "placement");
             press("place", "a", "browse");
         } else {
-            step("aim", "game_mouse", {{"path", {{700, 340}, {560, 340}}}, {"frames", 20}}, "placement");
+            step("aim", "game_mouse", {{"path", {{640, 350}, {560, 340}}}, {"button", "left"}, {"frames", 20}}, "placement");
             step("fix in place", "game_click", {{"x", 560}, {"y", 340}}, "placement");
             step("place", "game_key", {{"key", "enter"}}, "browse");
         }

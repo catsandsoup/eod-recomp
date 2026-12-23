@@ -3454,7 +3454,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }else{
             if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"← / →","Fine adjust"},{"Enter","Commit"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Camera)hints={{"RMB","Orbit"},{"Wheel","Zoom"},{"Enter","Done"},{"Esc","Restore camera"}};
-            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LMB","Surface"},{"Arrows","Nudge"},{"[ / ]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
+            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"Drag","Move"},{"Arrows","Nudge"},{"[ / ]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LMB","Sample paint"},{"Esc","Cancel eyedropper"}};
             else if(s.mode==PaintMode::Color)hints={{"Drag","Hue / saturation"},{"HEX","Exact color"},{"Enter","Apply"},{"Esc","Cancel"}};
             else if(modal)hints={{"Click / Tab","Navigate"},{"Enter","Confirm"},{"Esc","Cancel"}};

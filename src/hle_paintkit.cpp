@@ -112,6 +112,8 @@ bool g_live_body_drawn = false;
 uint64_t g_applied_revision = 0;
 std::string g_applied_design;
 constexpr uint32_t kGaragePause = 0x003CDAC4u;
+constexpr uint32_t kScreenFade = 0x003CDAB4u;  // 0 = the picture is fully up
+bool paint_after_arrival = false;
 bool g_paused_by_studio = false;
 bool g_garage_compat_scene = false;
 int g_garage_selected_slot = -1;
@@ -1387,6 +1389,10 @@ bool open_from_menu(const Request& request, std::string& error) {
     native::InteriorPlacement bay{};
     if (selected.origin == Origin::Career) {
         if (session_ee_state()!=EEStateKind::CareerRoam) { error="Enter the garage during Career free roam."; return false; }
+        if (ee_r32(kScreenFade)) {  // pausing while Career is still arriving would leave the room black: tick() opens it
+            paint_after_arrival = true;
+            return true;
+        }
         owner = career_vehicle_owner(selected.vehicle_id,slot);
         netplay_car::State car;
         LOG(LOG_CORE, "[garage] Career slot=%d id=%u stem=%s owner=%08x",slot,selected.vehicle_id,selected.car_stem.c_str(),owner);
@@ -1460,6 +1466,16 @@ static int pending_paint_frames = 0;
 void request_paint_after_menu() { pending_paint_frames = 2; }
 
 void tick() {
+    if (paint_after_arrival) {
+        if (session_ee_state() != EEStateKind::CareerRoam || session_unwind_active()) {
+            paint_after_arrival = false;
+        } else if (!ee_r32(kScreenFade)) {
+            paint_after_arrival = false;
+            std::string reason;
+            if (!open_from_menu({Origin::Career}, reason))
+                LOG(LOG_CORE, "[garage] Career Paint selection failed: %s", reason.c_str());
+        }
+    }
     if (pending_paint_frames) {
         const uint32_t home = g_ram ? ee_r32(0x003CDA04u) : 0;
         if (!sane(home, 3068) || session_unwind_active()) {
