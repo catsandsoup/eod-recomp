@@ -13,16 +13,16 @@
 #include "netplay_slot_mask.h"
 #include "match_rules.h"
 namespace netplay {
+// 26: succession (host swap) and lobby chat; 32-byte snapshot car records sent by distance and budget, two cars per split-screen guest.
 // 22: selective bounded transfer of explicitly accepted room design packages.
 // 21: explicit hosted design offers to selected room players.
 // 20: variable-sized, losslessly encoded room appearance with explicit baked dimensions.
 // 19: bounded baked room appearances with host verification.
 // 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 25;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 26;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
-constexpr size_t kMaxSnapCarsPerPacket = 18;
 constexpr size_t kMaxGridCarsPerPacket = 18;
 constexpr size_t kMaxResultRowsPerPacket = 40;
 constexpr size_t kMaxLobbyPlayersPerPacket = 12;
@@ -47,6 +47,8 @@ constexpr uint8_t K_MAP_REQUEST = K_CHICKEN_ACK + 1, K_MAP_CHUNK = K_MAP_REQUEST
 constexpr uint8_t K_MUTATOR_CONFIG = K_MAP_CHUNK + 1, K_MUTATOR_CONFIG_ACK = K_MUTATOR_CONFIG + 1;
 constexpr uint8_t K_MUTATOR_ROUND = K_MUTATOR_CONFIG_ACK + 1, K_MUTATOR_ROUND_ACK = K_MUTATOR_ROUND + 1;
 constexpr uint8_t K_MUTATOR_TRIGGER = K_MUTATOR_ROUND_ACK + 1;
+// Host -> guests: Succession. Both ways: chat (serial u32, player u8, text), sent three times and dropped by serial.
+constexpr uint8_t K_SUCCESSION = K_MUTATOR_TRIGGER + 1, K_CHAT = K_SUCCESSION + 1;
 // guest phase, reported in heartbeats
 enum Phase : uint8_t { P_LOBBY = 0, P_STARTED, P_CAR_DONE, P_LOADED, P_RACING, P_DONE };
 

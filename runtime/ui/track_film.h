@@ -13,6 +13,7 @@ class Decoder {
     Decoder() = default;
     Decoder(const Decoder &) = delete;  // it points into itself
     bool open(const std::string &path);
+    bool still(std::vector<uint8_t> film);  // the first whole picture of a piece of a film
     bool next();     // false at the end of the film
     void rewind();   // to the first shot after the title card
     int width() const { return w_; }
@@ -54,4 +55,8 @@ bool has(const std::string &track);
 // The film's picture now, or 0 until the first one is ready. Call it every frame the film is on screen;
 // `aspect` is the shape it fills (the edges are cropped to fit).
 uint32_t play(const std::string &track, float aspect);
+
+// One picture of an event film, RGBA, its pixels 10:11: "BUS@27901966" is the key frame whose packet starts at that byte
+// of DATA/VIDEO/BUS.PSS. False without the film. Any thread.
+bool still(const std::string &spot, std::vector<uint8_t> &rgba, int &w, int &h);
 }

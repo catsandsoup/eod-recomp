@@ -197,6 +197,13 @@ inline bool mode_uses_targets(ModeRuleGroup g) {
            g == ModeRuleGroup::Wrangling || g == ModeRuleGroup::Soccer;
 }
 
+// Online GAME DEFAULT: one hearse, bus or quarry per eight cars and one ball per sixteen, so a
+// full field is not chasing a single target. A count chosen by the host always wins.
+inline int online_targets(int chosen, ModeRuleGroup g, int cars) {
+    if (chosen != 0 || !mode_uses_targets(g)) return chosen;
+    return std::clamp((cars + (g == ModeRuleGroup::Soccer ? 8 : 4)) / (g == ModeRuleGroup::Soccer ? 16 : 8), 1, kMaxTargets);
+}
+
 inline bool mode_uses_tips_fuse(uint8_t preset_id, uint32_t rule_flags) {
     constexpr uint8_t kPresetTipsTag = 2;       // mutator::PRESET_TIPS_TAG
     constexpr uint32_t kRfTipsTag = 0x40000000u; // mutator::RF_TIPS_TAG

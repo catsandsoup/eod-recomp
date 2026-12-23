@@ -1,5 +1,5 @@
 # MP lobby UI spec (agent-only)
-Scope: online UI + connect/join/host/leave flows ON THE EXISTING TRANSPORT. Frozen (do not rewrite): GarageRelay (`src/netplay_relay.*`, `tools/garage_relay.py`), join-code rendezvous (`src/netplay_online_wire.h`), BEP15 trackers (`src/netplay_online.cpp:43`), STUN/NAT-PMP/PCP/UPnP/hole punch, LAN beacon, netplay_link. No master server. Theme: keep current amber/industrial (16.png/17.webp); Gemini mockups 18/19.webp are layout hints only.
+Scope: online UI + connect/join/host/leave flows ON THE EXISTING TRANSPORT. Frozen (do not rewrite): GarageRelay (`src/netplay_relay.*`, `tools/relay/`), join-code rendezvous (`src/netplay_online_wire.h`), BEP15 trackers (`src/netplay_online.cpp:43`), STUN/NAT-PMP/PCP/UPnP/hole punch, LAN beacon, netplay_link. No master server. Theme: keep current amber/industrial (16.png/17.webp); Gemini mockups 18/19.webp are layout hints only.
 Invariants: 1–128 cars (`battle_layout::kMaxCars`, `kMaxPlayers`), humans+AI <= 128; 1–4 local players per machine; per-track retail mode filter (`src/netplay_lobby_maps.h`); full pad navigation, no time-limited input; every exit lands in Unified UI MULTIPLAYER tab, never a legacy menu.
 
 ## 1. Audit (verified against working tree 2026-12-16, HEAD a887366 + dirty)
@@ -17,7 +17,7 @@ Backend `src/netplay_session.cpp`:
 - `local_split_p2` :483 (env `EOD_NETPLAY_SPLIT_P2`, violates zero-CLI rule), toggle :2365.
 - Kick: `Command::Kind::Kick` :2427/:2430. No ban, lock, password, host transfer.
 - Host leave: guest error "The host closed the game." :2877 -> session ends. No migration.
-- Relay: `tools/garage_relay.py` LEASE 30 s :15, MAX_ROOMS 1024 :17, MAX_PLAYERS 128 :18; client `presence()` `src/netplay_relay.h:36` returns only a player count for a crew secret.
+- Relay: `tools/relay/` LEASE 30 s :15, MAX_ROOMS 1024 :17, MAX_PLAYERS 128 :18; client `presence()` `src/netplay_relay.h:36` returns only a player count for a crew secret.
 - Code alphabet `src/netplay_online_wire.h:81` (31 chars, no look-alikes).
 - Mod transfer caps `src/netplay_map_transfer.h:14-15` (16 MB relay / 64 MB direct).
 - Voice only; no text chat.

@@ -1,0 +1,17 @@
+[Unit]
+Description=EOD Garage Code server: lobby list and UDP relay
+After=network.target
+
+[Service]
+ExecStart=/opt/eod/garage_relay --port 27016 --state /var/lib/eod-garage-relay/traffic
+StateDirectory=eod-garage-relay
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

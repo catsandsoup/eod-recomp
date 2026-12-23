@@ -6,6 +6,7 @@
 #endif
 #include "../runtime/core/host_file.h"
 #include "netplay_session.h"
+#include "netplay_snapshot.h"
 #include "decomp_session_eve.h"
 #include "netplay_impacts.h"
 #include "netplay_modes_sync.h"
@@ -72,7 +73,13 @@ extern "C" void f_00166F48(void); // BattleMaster::participantKilled(victim, att
 #ifdef _WIN32
 typedef int socklen_t;
 #define EOD_CLOSESOCK closesocket
-static void set_nonblock(int fd) { u_long on = 1; ioctlsocket(fd, FIONBIO, &on); }
+static void set_nonblock(int fd) {
+    u_long on = 1; ioctlsocket(fd, FIONBIO, &on);
+    // Windows reports a departed player's closed port as a failed receive, which would cut the
+    // receive loop short for everyone else. (SIO_UDP_CONNRESET)
+    BOOL report = FALSE; DWORD got = 0;
+    WSAIoctl(fd, _WSAIOW(IOC_VENDOR, 12), &report, sizeof report, nullptr, 0, &got, nullptr, nullptr);
+}
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -359,6 +366,7 @@ struct Bodywork {
 };
 
 struct Peer {
+    uint32_t chat_serial = 0; float chat_credit = 5; uint64_t chat_at = 0;
     sockaddr_in addr{};
     uint8_t id = 0;
     std::string name, secret;
@@ -366,6 +374,7 @@ struct Peer {
     bool ready = false, at_menu = true, car_done = false, got_track = false, got_roster = false, got_go = false, got_start = false;
     bool lobby_heartbeat_received = false;
     uint32_t heartbeat_serial = 0;
+    uint64_t next_flow = 0, next_grid = 0;    // event setup repeats
     uint64_t next_map_send = 0; uint32_t mod_windows = 0;
     std::string verified_map;
     bool local_mods_differ = false;
@@ -387,6 +396,9 @@ struct Peer {
     netplay_car::State impact_state;
     std::array<uint32_t, kMaxPlayers> bodywork_acks{};
     ChickenChannel chickens;
+    struct Driven { netplay_car::State state; uint32_t host_tick = 0; };
+    std::map<uint8_t, Driven> driven;     // newest state of each car this machine drives (two in split-screen)
+    snapshot::Schedule schedule;          // which cars this guest is sent next
     uint64_t latest_tick = 0; uint32_t latest_host_tick = 0; netplay_car::State latest; bool has_latest = false; uint64_t latest_at = 0;
 };
 using LobbyPlayer = LobbyPlayerWire;
@@ -692,8 +704,35 @@ struct Session::Impl {
     bool local_split_p2 = false;  // lobby P2 seat (Unified UI roster row)
     // host admission gates and kick bans (UI flags only; refusals reuse K_REFUSE 3 = full, 2 = event running)
     bool room_locked = false, late_join = true;
+    bool public_lobby = false;          // listed for everyone
+    uint64_t last_described = 0;
+    // ---- host swap: the lobby survives its host. See Succession (netplay_lobby_browser.h).
+    Succession succession;              // host: what guests are told; guest: what the host said last
+    uint64_t last_succession = 0, swap_at = 0;
+    struct Move {                       // this player is on the way to the lobby's new host
+        bool active = false, tried = false;
+        std::vector<Heir> stops;        // id 0 = the old host again, after a lost connection
+        size_t stop = 0;
+        uint64_t deadline = 0;
+        uint8_t me = 0;
+        std::string track, event, map_hash;
+        uint8_t preset = 0, rules = 0;
+        std::array<uint8_t, netplay_hooks::TuneCount> tuning{};
+        int ai = 0;
+        unsigned capacity = kMaxPlayers;
+        match_rules::Rules match{};
+        bool listed = false;
+    } move;
+    std::string forced_code;
+    // ---- lobby chat
+    std::deque<game_frontend::ChatLine> chat;
+    uint32_t chat_serial = 0;
+    struct ChatSend { std::vector<uint8_t> body; int left = 3; uint64_t next = 0; };
+    std::vector<ChatSend> chat_out;
     std::vector<std::pair<uint32_t, std::string>> banned;  // (IPv4, requested name) removed by the host
     std::map<int, netplay_car::Remote> remote;
+    struct FieldCar { snapshot::Record record{}; float position[3] = {}; bool valid = false; };
+    std::array<FieldCar, kMaxPlayers> field{};
     std::map<int, netplay_car::State> shown;
     uint32_t impact_received = 0, impact_applied = 0;
     DamageFeedback impact_feedback;
@@ -1096,6 +1135,9 @@ struct Session::Impl {
         if (fd < 0) return false;
         set_nonblock(fd);
         int one = 1; setsockopt(fd, SOL_SOCKET, SO_BROADCAST, (const char *)&one, sizeof one);
+        // Room for a full field's packets while a frame is being drawn (Windows defaults to 64 KB).
+        for (int bytes = 4 << 20; bytes >= 256 << 10 && setsockopt(fd, SOL_SOCKET, SO_RCVBUF, (const char *)&bytes, sizeof bytes) != 0;) bytes /= 2;
+        for (int bytes = 2 << 20; bytes >= 256 << 10 && setsockopt(fd, SOL_SOCKET, SO_SNDBUF, (const char *)&bytes, sizeof bytes) != 0;) bytes /= 2;
         for (uint16_t p = want_port; p < want_port + (listen_range ? 16 : 1); ++p) {
             sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_ANY); a.sin_port = htons(p);
             if (bind(fd, (sockaddr *)&a, sizeof a) == 0) {
@@ -1131,6 +1173,76 @@ struct Session::Impl {
         online_stop();
         if (fd >= 0) EOD_CLOSESOCK(fd);
         fd = -1;
+    }
+    // ---------------------------------------------------------------- host swap
+    void refresh_succession() {
+        const auto alive = [&](uint8_t id) { const auto p = peers.find(id); return p != peers.end() && p->second.alive && p->second.lobby_heartbeat_received; };
+        std::erase_if(succession.heirs, [&](const Heir &h) { return !alive(h.id); });
+        while (succession.heirs.size() < kMaxHeirs) {
+            const Peer *best = nullptr;   // lowest ping to the present host
+            for (const auto &[id, p] : peers) {
+                if (!alive(id) || std::any_of(succession.heirs.begin(), succession.heirs.end(), [&](const Heir &h) { return h.id == id; })) continue;
+                if (!best || p.ping_ms < best->ping_ms) best = &p;
+            }
+            if (!best) break;
+            succession.heirs.push_back(heir(*best));
+        }
+        succession.listed = public_lobby;
+    }
+    static Heir heir(const Peer &p) {
+        return {p.id, new_code(), GarageRelay::relayed(p.addr) ? 0 : ntohl(p.addr.sin_addr.s_addr)};
+    }
+    void send_succession() {
+        Writer w; put_succession(w, succession);
+        for (const auto &[id, p] : peers) if (p.alive) send_to(p.addr, K_SUCCESSION, 0, w);
+    }
+    // Leave this lobby for its next host. Called with the old lobby still intact.
+    void begin_move(bool try_old_host) {
+        Move m;
+        m.active = true; m.me = role == Role::Guest ? my_id : 0;
+        if (try_old_host && !code.empty()) m.stops.push_back({0, code, 0});
+        for (const Heir &h : succession.heirs) m.stops.push_back(h);
+        const bool host = role == Role::Host;
+        m.track = host ? track_name : lobby_track; m.event = host ? event_pick : lobby_event;
+        m.preset = host ? gametype_preset : lobby_gametype_preset;
+        m.ai = host ? ai_count : lobby_ai_count; m.capacity = host ? host_capacity : lobby_capacity;
+        m.match = host ? match : lobby_match;
+        m.rules = rules; std::copy(std::begin(tuning), std::end(tuning), m.tuning.begin());
+        m.map_hash = maps.offer.hash; m.listed = succession.listed;
+        move = std::move(m);
+        for (auto &kv : puppet_cars) netplay_car::set_puppet(kv.second, false);
+        puppet_cars.clear(); remote.clear(); shown.clear();
+        pending_start = false; event_guest_mask.reset(); event_ai_count = -1;
+        role = Role::None; peers.clear(); close_game();
+        welcomed = lobby_received = joining_online = false; lobby_players.clear(); reset_lobby_rx();
+        succession = {}; swap_at = 0; code.clear(); route_text.clear(); crew.clear();
+        sync_voice();
+        std::fprintf(stderr, "[netplay] moving to the next host, %zu choice(s)\n", move.stops.size());
+    }
+    // ---------------------------------------------------------------- chat
+    void add_chat(uint32_t serial, unsigned slot, std::string who, std::string text) {
+        const auto at = std::find_if(chat.begin(), chat.end(), [&](const auto &line) { return line.serial >= serial; });
+        if (at != chat.end() && at->serial == serial) return;
+        if (chat.size() >= kChatLog && at == chat.begin()) return;
+        chat.insert(at, {serial, slot, std::move(who), std::move(text)});
+        if (chat.size() > kChatLog) chat.pop_front();
+    }
+    void host_chat(uint8_t slot, const std::string &text) {
+        const uint32_t serial = ++chat_serial;
+        const auto peer = peers.find(slot);
+        add_chat(serial, slot, slot ? (peer == peers.end() ? "" : peer->second.name) : name, text);
+        Writer w; w.u32(serial); w.u8(slot); w.str(text, kMaxChatBytes);
+        chat_out.push_back({std::move(w.b)});
+    }
+    void poll_chat(uint64_t t) {
+        for (auto &line : chat_out) {
+            if (t < line.next) continue;
+            line.next = t + 150000; --line.left;
+            Writer w; w.b = line.body;
+            if (role == Role::Host) { for (const auto &[id, p] : peers) if (p.alive) send_to(p.addr, K_CHAT, 0, w); }
+            else if (role == Role::Guest && welcomed) send_to(host_addr, K_CHAT, my_id, w);
+        }
+        std::erase_if(chat_out, [](const ChatSend &line) { return line.left <= 0; });
     }
     void fail_guest_join(std::string message) {
         if (welcomed) { Writer w; send_to(host_addr, K_LEAVE, my_id, w); }
@@ -1739,6 +1851,18 @@ struct Session::Impl {
     bool human_battle() const {
         return gametype_preset == mutator::PRESET_STANDARD && event_pick == session_catalog::kHumanBattle;
     }
+    static uint32_t event_type_of(const session_catalog::Track *track, const std::string &event) {
+        if (!track) return 0;
+        const auto at = std::find(track->events.begin(), track->events.end(), event);
+        const size_t i = static_cast<size_t>(at - track->events.begin());
+        return i < track->event_types.size() ? track->event_types[i] : 0;
+    }
+    // The host's pick. A dare keeps its own rules, so it counts as a plain race here.
+    match_rules::ModeRuleGroup online_mode_group() const {
+        if (dares::find(event_pick)) return match_rules::ModeRuleGroup::Race;
+        const auto event = special_events::plain_name(event_pick);
+        return match_rules::classify_mode(event, event_type_of(find_track(track_name), event), gametype_preset);
+    }
     unsigned capacity() const { return human_battle() ? 2 : host_capacity; }
     const char *human_battle_wait() const {
         if (!human_battle() || alive_count() == 1) return nullptr;
@@ -1881,6 +2005,7 @@ struct Session::Impl {
             host_capacity = clamp_lobby_capacity((int)host_capacity + (dir >= 0 ? 1 : -1), alive_count(), kMaxPlayers);
             return;
         }
+        if (what == "public_lobby" && role == Role::Host) { public_lobby = !public_lobby; last_described = 0; return; }
         if (what == "driver_names" && role == Role::Host) {
             rules ^= names::toggle_bit(mode_name());
             return;
@@ -2016,6 +2141,43 @@ struct Session::Impl {
             }
         }
     }
+    // This tick's field, encoded once and shared by every guest's snapshot.
+    void encode_field(uint64_t t) {
+        for (uint32_t i = 0; i < roster.size() && i < field.size(); ++i) {
+            FieldCar &out = field[i];
+            out.valid = false;
+            netplay_car::State s; uint32_t age = 0;
+            const uint8_t owner = roster[i].owner;
+            const auto it = peers.find(owner);
+            const bool driven = owner != 0xFF && owner != 0 && it != peers.end() && it->second.alive && it->second.waiting_event != event_id;
+            const auto car = remote.find(static_cast<int>(i));
+            if (driven && !it->second.impact_through && !(car != remote.end() && car->second.stalled())) {
+                const Peer &p = it->second;
+                const auto latest = p.driven.find(static_cast<uint8_t>(i));
+                // Nothing for half a second: say nothing, so observers run their own stall handling.
+                if (latest == p.driven.end() || t - p.latest_at > 500000) continue;
+                s = latest->second.state; age = tick - std::min(tick, latest->second.host_tick);
+            } else if (!netplay_car::read(netplay_car::car_of_slot(i), s)) continue;
+            for (int k = 0; k < 3; ++k) out.position[k] = s.pose[9 + k];
+            out.record = snapshot::encode(static_cast<uint8_t>(i), age, s);
+            out.valid = true;
+        }
+    }
+    // Building a large grid or a mod track can hold a slow PC's network loop for many seconds.
+    bool loading_event(bool in_event) const { return (pending_start || in_event) && !go; }
+    // The field starts without players who never got ready; they return to the lobby for the next event.
+    template <typename Ready> void leave_behind(Ready ready) {
+        for (auto &[id, p] : peers) {
+            if (!p.alive || p.waiting_event == event_id || ready(p)) continue;
+            p.waiting_event = event_id;
+            p.next_flow = 0;
+            release_driver(p);
+            std::fprintf(stderr, "[netplay] %s was not ready in time; event %u starts without them\n", p.name.c_str(), event_id);
+        }
+    }
+    bool guests_racing() const {
+        return std::any_of(peers.begin(), peers.end(), [&](const auto &kv) { return kv.second.alive && kv.second.waiting_event != event_id; });
+    }
     int alive_count() const { int n = 0; for (auto &kv : peers) n += kv.second.alive; return n; }
 };
 
@@ -2050,7 +2212,19 @@ game_frontend::Snapshot Session::snapshot() const {
     s.retryable_error = d.retryable_loss;
     s.content_problem = d.content_note;
     s.is_host = d.role == Impl::Role::Host;
-    if (d.role == Impl::Role::None && d.pending_join && !in_event_) {
+    s.chat.assign(d.chat.begin(), d.chat.end());
+    s.public_lobby = d.role == Impl::Role::Host ? d.public_lobby : d.succession.listed;
+    if (d.role != Impl::Role::None && !d.succession.heirs.empty()) s.next_host = d.succession.heirs.front().id;
+    if (d.relay.watching()) {
+        s.lobby_list = static_cast<S::LobbyList>(d.relay.list_state());
+        for (const auto &l : d.relay.lobbies())
+            s.public_lobbies.push_back({l.code, l.host, l.track, l.mode, l.players, l.capacity, l.ai, l.mods, l.ping_ms,
+                                        l.locked, l.racing, l.late_join, l.protocol == kProtocol});
+    } else if (!GarageRelay::configured() || std::getenv("EOD_NETPLAY_NO_INTERNET")) s.lobby_list = S::LobbyList::Unavailable;
+    if (d.move.active && (d.role == Impl::Role::None || (d.role == Impl::Role::Guest && !d.lobby_received))) {
+        s.phase = S::Phase::Connecting; s.can_cancel = true;
+        s.status = d.move.stop < d.move.stops.size() && !d.move.stops[d.move.stop].id ? "Reconnecting to the lobby" : "The host left. Moving to the new host";
+    } else if (d.role == Impl::Role::None && d.pending_join && !in_event_) {
         s.phase = S::Phase::CheckingCompatibility; s.status = "Checking your game files"; s.can_cancel = true;
     } else if (d.role == Impl::Role::None) {
         s.phase = in_event_ ? S::Phase::Results : d.last_error.empty() ? S::Phase::Offline : S::Phase::Error;
@@ -2106,14 +2280,7 @@ game_frontend::Snapshot Session::snapshot() const {
         const dares::Dare *dare = dares::find(picked);
         const std::string active_event = special_events::plain_name(picked);
         const uint8_t active_preset = s.is_host ? d.gametype_preset : d.lobby_gametype_preset;
-        uint32_t event_type_code = 0;
-        if (track) {
-            const auto event = std::find(track->events.begin(), track->events.end(), active_event);
-            if (event != track->events.end()) {
-                const size_t idx = static_cast<size_t>(event - track->events.begin());
-                if (idx < track->event_types.size()) event_type_code = track->event_types[idx];
-            }
-        }
+        const uint32_t event_type_code = Impl::event_type_of(track, active_event);
         const bool detention = (event_type_code == kDetention) || (dare && active_event == "Detention");
         const auto mode_group = match_rules::classify_mode(active_event, event_type_code, active_preset);
         const uint64_t t_now = now_us();
@@ -2181,8 +2348,9 @@ game_frontend::Snapshot Session::snapshot() const {
             if (match_rules::mode_uses_flags(mode_group))
                 s.options.push_back({"flags","FLAGS TO WIN",match_rules::flags_label(d.match.flags),lobby,"Capture the Flag: captures a driver needs to win."});
             if (match_rules::mode_uses_targets(mode_group))
-                s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.match.targets),lobby,"Gauntlet, Detention, Wrangling and Soccer: target count (ALL VS 1 or 2-" + std::to_string(match_rules::kMaxTargets) + ")."});
+                s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.match.targets),lobby,"Hearses, buses, quarries or balls. GAME DEFAULT adds more as the field grows. ALL VS 1, or 2-" + std::to_string(match_rules::kMaxTargets) + "."});
             s.options.push_back({"ai_bots","AI BOTS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"AI opponents to add: GAME DEFAULT (the event's own field), OFF (humans only), 1-" + std::to_string(LobbyInvariants::kMaxExplicitAiBots) + ", or FILL TO MAX."});
+            s.options.push_back({"public_lobby", "WHO CAN JOIN", d.public_lobby ? "ANYONE" : "PLAYERS WITH THE CODE", lobby, "ANYONE puts this lobby in the public lobby list."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
                                  d.gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.gametype_preset) : ""});
@@ -2444,6 +2612,7 @@ void Session::submit(game_frontend::Command c) {
         d.last_error = "Could not restart the game. Reopen it with the host's content and rejoin.";
         return;
     }
+    if (c.kind == K::Cancel || c.kind == K::Disconnect) d.move = {};
     d.last_error.clear();
     d.retryable_loss = false;
     const bool joining = c.kind == K::Host || c.kind == K::JoinCode || c.kind == K::JoinAddress || c.kind == K::JoinCrew;
@@ -2491,6 +2660,9 @@ void Session::submit(game_frontend::Command c) {
             d.tuning[ChickenSize] = tune_quarters(ChickenSize, g_config.chicken_radius_scale);
             d.tuning[ChickenReload] = tune_quarters(ChickenReload, g_config.chicken_reload);
         }
+        d.succession = {}; d.swap_at = 0; d.public_lobby = false; d.chat_out.clear();
+        if (!d.move.active) d.chat.clear();
+        d.chat_serial = d.chat.empty() ? 0 : d.chat.back().serial;
         d.event_id = d.waiting_event = 0;
         d.event_guest_mask.reset();
         d.event_ai_count = -1;
@@ -2512,7 +2684,7 @@ void Session::submit(game_frontend::Command c) {
         d.maps.inventory(d.map_directory());
         d.rebuild_host_mod_manifest();
         d.my_vehicle = d.my_vehicle ? d.my_vehicle : 0;
-        d.code = std::getenv("EOD_NETPLAY_CODE") ? std::getenv("EOD_NETPLAY_CODE") : Impl::new_code();
+        d.code = !d.forced_code.empty() ? std::exchange(d.forced_code, {}) : std::getenv("EOD_NETPLAY_CODE") ? std::getenv("EOD_NETPLAY_CODE") : Impl::new_code();
         d.route_text = "Looking for the best route...";
         if (!std::getenv("EOD_NETPLAY_NO_INTERNET")) {
             if (GarageRelay::configured()) { d.join_started = now_us(); d.relay.start(d.code, true); }
@@ -2703,6 +2875,8 @@ void Session::submit(game_frontend::Command c) {
         d.last_mutator_round_send = 0;
         d.last_mutator_trigger_send = 0;
         d.event_match = d.match;
+        d.event_match.targets = match_rules::online_targets(d.match.targets, d.online_mode_group(),
+            1 + static_cast<int>(d.event_guest_mask.count()) + std::max(0, d.event_ai_count));
         d.event_name = d.mode_name(); d.pending_start = true; d.have_track = false; d.have_roster = false; d.go = false; d.grid_event = d.applied_grid_event = 0; d.initial_grid.clear(); d.reset_grid_rx(); d.grid_acks.clear(); d.car_done = false; d.loaded_sent = false;
         for (auto &kv : d.peers) { Peer &p = kv.second; p.got_start = p.got_track = p.got_roster = p.got_go = p.car_done = false; p.seen_event = 0; p.phase = P_LOBBY; }
         d.status = "Starting event";
@@ -2739,7 +2913,13 @@ void Session::submit(game_frontend::Command c) {
     case K::Cancel: case K::Disconnect: {
         d.pending_join.reset(); d.guest_invite.reset(); d.profile_check.reset();
         if (d.role == Impl::Role::Guest && d.welcomed) { Writer w; d.send_to(d.host_addr, K_LEAVE, d.my_id, w); }
-        if (d.role == Impl::Role::Host) { Writer w; for (auto &kv : d.peers) d.send_to(kv.second.addr, K_KICK, 0, w); }
+        if (d.role == Impl::Role::Host) {
+            // The lobby goes on without its host. A guest that misses all three finds out when the host falls silent.
+            d.refresh_succession();
+            d.succession.now = true;
+            for (int i = 0; i < 3; ++i) d.send_succession();
+        }
+        d.succession = {}; d.swap_at = 0; d.public_lobby = false; d.chat.clear(); d.chat_out.clear();
         d.room_locked = false; d.late_join = true; d.banned.clear();
         for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
         d.puppet_cars.clear(); d.remote.clear(); d.shown.clear();
@@ -2747,6 +2927,33 @@ void Session::submit(game_frontend::Command c) {
         d.pending_start = false; d.event_guest_mask.reset(); d.event_ai_count = -1; d.role = Impl::Role::None; d.peers.clear(); d.close_game(); d.status.clear(); d.welcomed = d.lobby_received = false; d.lobby_players.clear(); d.reset_lobby_rx();
         d.joining_online = false; d.code.clear(); d.route_text.clear(); d.crew.clear(); d.content_note.clear();
         d.sync_voice();
+        break;
+    }
+    case K::MakeHost: {
+        if (d.role != Impl::Role::Host || in_event_ || d.pending_start || d.swap_at) return;
+        char *rest = nullptr;
+        const auto id = static_cast<uint8_t>(std::strtoul(c.text.c_str(), &rest, 10));
+        const auto it = d.peers.find(id);
+        if (!rest || *rest != ':' || !id || it == d.peers.end() || !it->second.alive || !it->second.lobby_heartbeat_received ||
+            it->second.identity != std::strtoull(rest + 1, nullptr, 10)) return;
+        d.refresh_succession();
+        std::erase_if(d.succession.heirs, [&](const Heir &h) { return h.id == id; });
+        d.succession.heirs.insert(d.succession.heirs.begin(), Impl::heir(it->second));
+        if (d.succession.heirs.size() > kMaxHeirs) d.succession.heirs.pop_back();
+        d.succession.now = true;
+        d.swap_at = now_us() + 500000;   // told five times, then this player follows
+        d.last_succession = 0;
+        d.status = "Making " + it->second.name + " the host";
+        break;
+    }
+    case K::Chat: {
+        const std::string text = clean_chat(c.text);
+        if (text.empty()) return;
+        if (d.role == Impl::Role::Host) d.host_chat(0, text);
+        else if (d.role == Impl::Role::Guest && d.lobby_received) {
+            Writer w; w.u32(++d.chat_serial); w.u8(d.my_id); w.str(text, kMaxChatBytes);
+            d.chat_out.push_back({std::move(w.b)});
+        }
         break;
     }
     case K::Kick: {
@@ -3016,6 +3223,65 @@ void Session::auto_drive(uint64_t t) {
     }
 }
 
+// Walk the list of next hosts until this player hosts the lobby or is back in it.
+void Session::poll_move(uint64_t t) {
+    Impl &d = *d_;
+    Impl::Move &m = d.move;
+    if (!m.active || in_event_ || d.pending_join) return;
+    using K = game_frontend::Command::Kind;
+    if (d.role == Impl::Role::Guest && d.lobby_received) {
+        std::fprintf(stderr, "[netplay] back in the lobby\n");
+        m = {};
+        return;
+    }
+    if (m.tried && t < m.deadline) {
+        if (d.role != Impl::Role::None || t < d.join_started + 1000000) return;   // still trying; a room that is not open yet is asked again
+    } else {
+        if (d.role != Impl::Role::None) d.fail_guest_join("");
+        if (m.tried) ++m.stop;
+        if (m.stop >= m.stops.size()) {
+            m = {};
+            d.last_error = "Lost connection to the host.";
+            d.retryable_loss = true;
+            overlay_show_online();
+            return;
+        }
+        m.tried = true;
+        m.deadline = t + (m.stops[m.stop].id ? 15000000 : 8000000);
+        overlay_show_online();
+    }
+    const Heir next = m.stops[m.stop];
+    if (next.id && next.id == m.me) {
+        const Impl::Move carry = m;
+        d.track_name = carry.track; d.event_pick = carry.event; d.gametype_preset = carry.preset; d.dare_car_for = carry.event;
+        d.forced_code = next.code;
+        submit({K::Host});
+        if (d.role != Impl::Role::Host) { if (!d.pending_join) m.deadline = t; return; }
+        d.ai_count = carry.ai; d.host_capacity = carry.capacity; d.match = carry.match; d.rules = carry.rules;
+        std::copy(carry.tuning.begin(), carry.tuning.end(), d.tuning);
+        d.public_lobby = carry.listed;
+        if (!carry.map_hash.empty())
+            for (const auto &map : d.maps.catalog) {
+                std::string error;
+                if (eod::vfs::map_archive_sha256(d.map_directory() / host_path(map.id), error) != carry.map_hash) continue;
+                submit({K::SelectCustomMap, map.id});
+                break;
+            }
+        d.rebuild_host_mod_manifest();
+        d.status = "The host left. You are the host now";
+        d.move = {};
+        return;
+    }
+    const bool direct = next.ip && (!GarageRelay::configured() || std::getenv("EOD_NETPLAY_NO_INTERNET"));
+    if (direct) {
+        const in_addr ip{htonl(next.ip)};
+        char text[INET_ADDRSTRLEN] = {};
+        inet_ntop(AF_INET, &ip, text, sizeof text);
+        submit({K::JoinAddress, text});
+    } else submit({K::JoinCode, next.code});
+    d.join_started = t;
+}
+
 void Session::poll() {
     Impl &d = *d_;
     if (d.abort_requested && g_ram && ee_r32(0x00437BB8) != 0) {
@@ -3061,6 +3327,7 @@ void Session::poll() {
     }
     const uint64_t t = now_us();
     { static uint64_t last = 0; static const bool dbg = std::getenv("EOD_NETPLAY_DEBUG") != nullptr; if (dbg && t - last > 20000000) { last = t; std::fprintf(stderr, "[netplay] poll role=%d fd=%d welcomed=%d\n", (int)d.role, d.fd, (int)d.welcomed); } }
+    poll_move(t);
     // LAN discovery listener
     if (d.disc_fd >= 0) {
         uint8_t buf[256]; sockaddr_in from; socklen_t fl = sizeof from;
@@ -3078,7 +3345,8 @@ void Session::poll() {
     // across Unified Hub, Career, Solo, and Split-Screen. Only pause when hosting/joined.
     if (d.role == Impl::Role::None && !std::getenv("EOD_NETPLAY_NO_INTERNET")) {
         d.load_friends();
-        if (!d.friends.empty()) {
+        const bool browsing = GarageRelay::configured() && !d.move.active && t - d.ui_seen < 5000000;
+        if (!d.friends.empty() || browsing) {
             if (d.fd < 0) d.open(0, false);
             if (d.fd >= 0 && !d.online_on && !d.relay.active()) {
                 if (GarageRelay::configured()) d.relay.start("", false);
@@ -3093,6 +3361,7 @@ void Session::poll() {
 
     if (d.relay.active()) {
         d.relay.poll(d.fd, t);
+        if (d.relay.watching() && t - d.ui_seen < 5000000) d.relay.browse(d.fd, t);
         if (d.role == Impl::Role::Host) {
             if (d.relay.error() == 'C') {
                 d.code = Impl::new_code();
@@ -3101,6 +3370,22 @@ void Session::poll() {
             d.route_text = d.relay.ready() ? "Garage Code ready" :
                 (d.relay.error() || t - d.join_started >= kOnlineHandshakeTimeoutUs)
                 ? "Garage Code service unavailable. Retrying..." : "Opening your Garage Code...";
+        }
+        if (d.role == Impl::Role::Host && d.relay.ready() && t - d.last_described > 2000000) {
+            d.last_described = t;
+            std::vector<uint8_t> description;
+            if (d.public_lobby && !d.track_name.empty()) {
+                PublicLobby l;
+                l.code = d.code; l.host = d.name; l.track = d.maps.offer.title.empty() ? d.track_name : d.maps.offer.title; l.mode = d.mode_display_name();
+                for (std::string *text : {&l.track, &l.mode}) std::erase_if(*text, [](unsigned char ch) { return ch < 32 || ch > 126; });
+                l.players = static_cast<uint8_t>(1 + d.alive_count()); l.capacity = static_cast<uint8_t>(d.capacity());
+                l.ai = static_cast<uint8_t>(d.ai_count); l.locked = d.room_locked; l.late_join = d.late_join;
+                l.racing = in_event_ || d.pending_start;
+                l.mods = static_cast<uint8_t>(std::min<size_t>(255, d.host_mods.manifest().items.size() + !d.maps.id.empty()));
+                l.ping_ms = static_cast<uint16_t>(std::min<uint32_t>(9999, d.relay.server_ping_ms()));
+                description = l.encode();
+            }
+            d.relay.describe(d.fd, description);
         }
         if (t - d.relay_presence_at > 2000000) {
             d.relay_presence_at = t;
@@ -3323,6 +3608,16 @@ void Session::poll() {
                     std::fprintf(stderr, "[netplay] player %u withdrew from event %u, staying in lobby\n", p.id, d.event_id);
                 }
                 if (echo && echo == p.last_ts_sent) p.ping_ms = now_ms() - echo;
+            } else if (kind == K_CHAT) {
+                const uint32_t serial = r.u32(); r.u8();
+                const std::string text = clean_chat(r.str());
+                if (!r.ok || r.p != r.e || text.empty() || serial <= p.chat_serial) continue;
+                p.chat_serial = serial;
+                p.chat_credit = std::min(5.0f, p.chat_credit + static_cast<float>(t - p.chat_at) * 1e-6f);   // five at once, then one a second
+                p.chat_at = t;
+                if (p.chat_credit < 1) continue;
+                p.chat_credit -= 1;
+                d.host_chat(p.id, text);
             } else if (kind == K_LEAVE) {
                 p.alive = false;
                 std::fprintf(stderr, "[netplay] %s left\n", p.name.c_str());
@@ -3383,26 +3678,37 @@ void Session::poll() {
                 const uint32_t id = r.u32();
                 if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go) continue;
                 const uint32_t ack = r.u32();
-                if (r.u8() != 1) continue;  // a guest controls exactly one car
-                uint8_t slot; uint32_t tick; netplay_car::State s;
-                if (!get_car(r, slot, tick, s)) continue;
+                const uint32_t tick = r.u32(), count = r.u8();
+                if (!r.ok || !count || count > 2 || size_t(r.e - r.p) < count * snapshot::kCarBytes) continue;
+                struct Car { uint8_t slot; uint32_t age; netplay_car::State state; } cars[2];
+                bool valid = p.waiting_event != d.event_id && (!p.has_latest || tick > p.latest_tick);
+                for (uint32_t i = 0; i < count && valid; ++i, r.p += snapshot::kCarBytes)
+                    valid = snapshot::decode(r.p, cars[i].slot, cars[i].age, cars[i].state) && cars[i].slot < d.roster.size() &&
+                            d.roster[cars[i].slot].owner == p.id && cars[i].age <= tick && (!i || cars[i].slot != cars[0].slot);
+                if (!valid) continue;
                 const uint32_t life = d.completion_mode == EventCompletionMode::Battle ? r.u32() : 0;
-                if (!r.ok || r.p != r.e || slot >= d.roster.size() ||
-                    p.waiting_event == d.event_id || d.roster[slot].owner != p.id ||
-                    (d.completion_mode == EventCompletionMode::Battle && life != d.battle.seats[slot].spawn_tick) || (p.has_latest && tick <= p.latest_tick)) continue;
+                if (!r.ok || r.p != r.e ||
+                    (d.completion_mode == EventCompletionMode::Battle && life != d.battle.seats[cars[0].slot].spawn_tick)) continue;
                 if (netplay_impact_fixture::observation.started && netplay_impact_fixture::pair_slot(p.id) < netplay_impact_fixture::collider_count() &&
                     tick <= netplay_impact_fixture::kStartTick) continue;
                 p.activity.heard();
-                p.latest = s; p.latest_tick = tick; p.latest_host_tick = d.tick; p.has_latest = true; p.latest_at = t;
                 if (p.impact_through && p.impact_revision >= p.impact_through && ack == p.impact_revision) {
                     p.impact_through = 0;
-                    d.remote[slot].reset();
+                    d.remote[cars[0].slot].reset();
                 }
-                if (!p.impact_through) {
-                    d.remote[slot].push(tick, s);
+                p.latest = cars[0].state; p.latest_tick = tick; p.latest_host_tick = d.tick; p.has_latest = true; p.latest_at = t;
+                for (uint32_t i = 0; i < count; ++i) {
+                    const auto slot = cars[i].slot;
+                    const uint32_t car_tick = tick - cars[i].age;
+                    auto &seen = p.driven[slot];
+                    seen.state = cars[i].state; seen.host_tick = d.tick;
+                    if (i == 0 && p.impact_through) continue;
+                    d.remote[slot].push(car_tick, cars[i].state);
+                    // Others get this car on its owner's steady clock, not on when it happened to arrive.
+                    seen.host_tick = d.remote[slot].local_tick(car_tick, d.tick);
                     // A wall or terrain wreck can reach the host in the owner's
                     // normal snapshots before its separate finish report.
-                    if (d.completion_mode == EventCompletionMode::Derby && s.damage_stage >= 10)
+                    if (d.completion_mode == EventCompletionMode::Derby && cars[i].state.damage_stage >= 10)
                         d.completion.record(slot, EventFinishState::Totalled, t);
                 }
             } else if (kind == K_VOICE) {
@@ -3493,6 +3799,21 @@ void Session::poll() {
                                                : why == 4 ? "The host is running an older lobby without mod streaming. Ask the host to update."
                                                           : "The game is full.");
                 }
+                return;
+            } else if (kind == K_CHAT) {
+                const uint32_t serial = r.u32(); const uint8_t slot = static_cast<uint8_t>(r.u8());
+                const std::string text = clean_chat(r.str());
+                if (!d.welcomed || sender != 0 || !r.ok || r.p != r.e || text.empty() || slot >= kMaxPlayers) continue;
+                std::string who;
+                for (const auto &pl : d.lobby_players) if (pl.id == slot) who = pl.name;
+                d.add_chat(serial, slot, std::move(who), text);
+            } else if (kind == K_SUCCESSION) {
+                Succession next;
+                if (!d.lobby_received || sender != 0 || !get_succession(r, next)) continue;
+                d.succession = std::move(next);
+                if (!d.succession.now) continue;
+                d.begin_move(false);
+                if (in_event_) { d.abort_requested = true; session_abort_event(); }
                 return;
             } else if (kind == K_KICK) {
                 d.last_error = r.p != r.e ? r.str() : "The host closed the game.";
@@ -3940,15 +4261,16 @@ void Session::poll() {
             } else if (kind == K_SNAP) {
                 const uint32_t id = r.u32();
                 if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go) continue;
-                const uint32_t n_cars = r.u8();
-                if (sender != 0 || !n_cars || n_cars > d.roster.size()) continue;
+                const uint32_t host_tick = r.u32(), n_cars = r.u8();
+                if (sender != 0 || !r.ok || !n_cars || n_cars > d.roster.size() || size_t(r.e - r.p) != n_cars * snapshot::kCarBytes) continue;
                 bool valid = true;
-                for (uint32_t i = 0; i < n_cars && r.ok; ++i) {
-                    uint8_t slot; uint32_t tick; netplay_car::State s;
-                    if (!get_car(r, slot, tick, s) || slot >= d.roster.size() || d.roster[slot].owner == d.my_id) {
+                for (uint32_t i = 0; i < n_cars; ++i, r.p += snapshot::kCarBytes) {
+                    uint8_t slot; uint32_t age; netplay_car::State s;
+                    if (!snapshot::decode(r.p, slot, age, s) || slot >= d.roster.size() || d.roster[slot].owner == d.my_id || age > host_tick) {
                         valid = false;
                         break;
                     }
+                    const uint32_t tick = host_tick - age;
                     if (netplay_impact_fixture::observation.started && slot < d.roster.size() &&
                         netplay_impact_fixture::pair_slot(d.roster[slot].owner) < netplay_impact_fixture::collider_count() && tick <= netplay_impact_fixture::kStartTick) continue;
                     if (d.completion_mode != EventCompletionMode::Battle || tick > d.battle.seats[slot].spawn_tick)
@@ -3966,6 +4288,7 @@ void Session::poll() {
     // Run voice capture and playout AFTER draining incoming UDP packets so
     // newly arrived K_VOICE frames are queued before playout advances p.next.
     d.poll_design_offers(t,in_event_||d.pending_start);
+    d.poll_chat(t);
     d.poll_appearance(t,in_event_||d.pending_start);
     d.poll_voice(t);
     if (std::getenv("EOD_NETPLAY_TEST_VOICE_PCM") && (std::getenv("EOD_HEADLESS") || std::getenv("EOD_MUTE"))) {
@@ -3998,7 +4321,7 @@ void Session::poll() {
         // timeouts
         for (auto &kv : d.peers) {
             Peer &p = kv.second;
-            if (p.alive && p.activity.expired()) {
+            if (p.alive && p.activity.expired(d.loading_event(in_event_))) {
                 p.alive = false; d.status = p.name + " lost connection";
                 std::fprintf(stderr, "[netplay] %s timed out\n", p.name.c_str());
                 d.host_mods.remove_peer(p.id);
@@ -4017,7 +4340,10 @@ void Session::poll() {
         }
         if ((d.pending_start || in_event_) && !d.go && !d.abort_requested) {
             for (const auto &item : d.peers) {
-                if (slot_in(d.event_guest_mask, item.first) && !item.second.alive) {
+                // The computer drives a lost player's car. Only a duel, or a race with nobody else left, ends.
+                const bool others = std::any_of(d.peers.begin(), d.peers.end(), [&](const auto &kv) {
+                    return kv.second.alive && kv.second.waiting_event != d.event_id && slot_in(d.event_guest_mask, kv.first); });
+                if (slot_in(d.event_guest_mask, item.first) && !item.second.alive && (!others || d.human_battle())) {
                     submit({game_frontend::Command::Kind::EndEvent});
                     d.last_error = item.second.name + " left during loading. Start again with the remaining drivers.";
                     break;
@@ -4044,10 +4370,23 @@ void Session::poll() {
                 }
             }
         }
+        if (t - d.last_succession > (d.swap_at ? 100000u : 1000000u)) {
+            d.last_succession = t;
+            if (!d.swap_at) d.refresh_succession();
+            d.send_succession();
+            if (d.swap_at && t >= d.swap_at) { d.begin_move(false); return; }
+        }
         // event flow: repeat until each guest confirms
         if (d.event_id && d.pending_start + in_event_ + (d.my_phase != P_LOBBY) > 0) {
             for (auto &kv : d.peers) {
-                Peer &p = kv.second; if (!p.alive || p.waiting_event == d.event_id) continue;
+                Peer &p = kv.second; if (!p.alive || t < p.next_flow) continue;
+                // Repeats are spaced out by lobby size: a full field would otherwise flood the host's upload.
+                const uint64_t crowd = 1 + static_cast<uint64_t>(d.alive_count()) / 8;
+                p.next_flow = t + 40000 * crowd;
+                if (p.waiting_event == d.event_id) {   // left behind while loading: send them back to the lobby
+                    if (p.seen_event == d.event_id && p.phase != P_LOBBY) { Writer end; end.u32(d.event_id); d.send_to(p.addr, K_END, 0, end); }
+                    continue;
+                }
                 if (!p.got_start || p.seen_event != d.event_id) {
                     Writer w; w.u32(d.event_id); w.str(d.event_name, 40); w.u32(d.start_info.seed); w.str(d.start_info.track, 40); w.u8(d.rules); for (uint8_t q : d.tuning) w.u8(q); put_slot_mask(w, d.event_guest_mask); w.str(d.maps.offer.hash, 64); w.u8(d.event_has_mutator ? 1u : 0u); w.u8(d.event_ai_count < 0 ? 0xFFu : static_cast<uint32_t>(d.event_ai_count)); put_rules(w, d.event_match); d.send_to(p.addr, K_START, 0, w);
                 }
@@ -4061,7 +4400,8 @@ void Session::poll() {
                     for (auto &s : d.roster) { w.u32(s.driver); w.u32(s.vehicle); w.u8(s.owner); }
                     d.send_to(p.addr, K_ROSTER, 0, w);
                 }
-                if (d.grid_event == d.event_id && d.grid_acks[p.id] != d.event_id) {
+                if (d.grid_event == d.event_id && d.grid_acks[p.id] != d.event_id && t >= p.next_grid) {
+                    p.next_grid = t + 150000 * crowd;
                     const uint8_t pages = grid_page_count(d.initial_grid.size());
                     for (uint8_t pg = 0; pg < pages; ++pg) {
                         Writer grid;
@@ -4296,7 +4636,12 @@ void Session::poll() {
             }
             d.send_to(d.host_addr, K_HEARTBEAT, d.my_id, w);
         }
-        if (d.host_activity.expired()) {
+        if (d.host_activity.expired(d.loading_event(in_event_))) {
+            if (d.lobby_received) {     // rejoin, or gather at the next host
+                d.begin_move(true);
+                if (in_event_) { d.abort_requested = true; session_abort_event(); }
+                return;
+            }
             d.last_error = "Lost connection to the host.";
             d.retryable_loss = true;
             for (auto &kv : d.puppet_cars) netplay_car::set_puppet(kv.second, false);
@@ -4639,11 +4984,15 @@ void Session::roster_pre(uint32_t description) {
         }
         d.my_phase = P_CAR_DONE;
         // everyone needs to have picked a car before the grid is decided
-        if (!wait_until([&] { for (auto &kv : d.peers) if (kv.second.alive && kv.second.waiting_event != d.event_id && !(kv.second.car_done && kv.second.seen_event == d.event_id)) return false; return true; },
-                   300000, "Waiting for everyone to choose a car")) {
+        const auto chosen = [&](const Peer &p) { return p.car_done && p.seen_event == d.event_id; };
+        if (!wait_until([&] { return d.all_peers([&](const Peer &p) { return p.waiting_event == d.event_id || chosen(p); }); },
+                   90000, "Waiting for everyone to choose a car")) {
             if (d.abort_requested) return;
-            error_ = d.last_error = "Not everyone finished choosing a car.";
-            d.abort_requested = true; session_abort_event(); return;
+            if (!d.human_battle()) d.leave_behind(chosen);
+            if (!d.guests_racing() || d.human_battle()) {
+                error_ = d.last_error = "Not everyone finished choosing a car.";
+                d.abort_requested = true; session_abort_event(); return;
+            }
         }
         if (d.abort_requested) return;
         if (count < 1 + remote_humans()) {
@@ -5278,13 +5627,17 @@ void Session::step_begin() {
         d.predicted_impact_at = d.last_impact_resolution = 0;
         for (auto &kv : d.peers) {
             kv.second.battle_respawn_requested = 0;
-            kv.second.has_latest = false; kv.second.latest_tick = 0;
+            kv.second.has_latest = false; kv.second.latest_tick = 0; kv.second.driven.clear(); kv.second.schedule.reset();
             kv.second.impact_through = kv.second.impact_revision = 0;
             kv.second.impact_feedback = {};
         }
         for (uint32_t i = 0; i < d.roster.size(); ++i) {
             if ((int)i == d.my_slot || (int)i == d.my_slot_p2) continue;
-            const bool remote_human = d.roster[i].owner != 0xFF && d.roster[i].owner != local_id;
+            bool remote_human = d.roster[i].owner != 0xFF && d.roster[i].owner != local_id;
+            if (remote_human && d.role == Impl::Role::Host) {   // lost while loading: the computer keeps the car
+                const auto peer = d.peers.find(d.roster[i].owner);
+                remote_human = peer != d.peers.end() && peer->second.alive && peer->second.waiting_event != d.event_id;
+            }
             if (d.role == Impl::Role::Guest || remote_human) {
                 netplay_car::set_puppet(cars[i], true);
                 d.puppet_cars[d.role == Impl::Role::Host ? d.roster[i].owner : (int)(100 + i)] = cars[i];
@@ -5344,17 +5697,19 @@ void Session::step_begin() {
                 d.initial_grid.push_back(state);
             }
             d.grid_event = d.applied_grid_event = d.event_id;
-            if (!wait_until([&] {
-                    for (const auto &kv : d.peers) if (kv.second.alive && kv.second.waiting_event != d.event_id &&
-                        (kv.second.seen_event != d.event_id || kv.second.phase < P_LOADED || d.grid_acks[kv.first] != d.event_id ||
-                         (d.event_has_mutator && d.mutator_acks[kv.first] != d.event_id))) return false;
-                    return true;
-                }, 45000, "Waiting for everyone to confirm the starting grid") || d.abort_requested) {
+            const auto on_grid = [&](const Peer &p) {
+                return p.seen_event == d.event_id && p.phase >= P_LOADED && d.grid_acks[p.id] == d.event_id &&
+                       (!d.event_has_mutator || d.mutator_acks[p.id] == d.event_id);
+            };
+            if (!wait_until([&] { return d.all_peers([&](const Peer &p) { return p.waiting_event == d.event_id || on_grid(p); }); },
+                            60000, "Waiting for everyone to reach the starting grid") && !d.abort_requested && !d.human_battle())
+                d.leave_behind(on_grid);
+            if (d.abort_requested || !d.guests_racing() || (d.human_battle() && !d.all_peers(on_grid))) {
                 fail_grid("Not everyone confirmed a valid starting grid."); return;
             }
             d.go = true;
         } else {
-            if (!wait_until([&] { return d.grid_event == d.event_id; }, 45000, "Waiting for the host's starting grid") || d.abort_requested) {
+            if (!wait_until([&] { return d.grid_event == d.event_id; }, 180000, "Waiting for the host's starting grid") || d.abort_requested) {
                 fail_grid("The host did not send a starting grid."); return;
             }
             if (d.initial_grid.size() != cars.size()) { fail_grid("The host's starting grid has a different number of cars."); return; }
@@ -5363,7 +5718,7 @@ void Session::step_begin() {
             for (uint32_t i = 0; i < cars.size(); ++i) netplay_car::write(cars[i], d.initial_grid[i]);
             d.applied_grid_event = d.event_id;
             Writer ack; ack.u32(d.event_id); d.send_to(d.host_addr, K_GRID_ACK, d.my_id, ack);
-            if (!wait_until([&] { return d.go; }, 45000, "Waiting for everyone to confirm the starting grid") || d.abort_requested) {
+            if (!wait_until([&] { return d.go; }, 180000, "Waiting for everyone to confirm the starting grid") || d.abort_requested) {
                 fail_grid("The host did not start the confirmed grid."); return;
             }
         }
@@ -5685,30 +6040,32 @@ void Session::step_end() {
             if (d.roster[i].owner != 0xFF && (int)i != d.my_slot && d.shown.count((int)i))
                 std::fprintf(stderr, "[netplay] t=%u remote slot %u shown %.2f %.2f %.2f (newest tick %.0f)\n", d.tick, i, d.shown[(int)i].pose[9], d.shown[(int)i].pose[10], d.shown[(int)i].pose[11], d.remote[(int)i].newest_tick());
     }
-    if (d.tick & 1) return;   // 30 Hz
     const uint64_t t = now_us();
     if (d.role == Impl::Role::Guest) {
         netplay_car::State s;
         if (d.my_slot >= 0 && netplay_car::read(netplay_car::car_of_slot((uint32_t)d.my_slot), s)) {
             netplay_car::State s2;
             const bool have_p2 = d.my_slot_p2 >= 0 && netplay_car::read(netplay_car::car_of_slot((uint32_t)d.my_slot_p2), s2);
-            Writer w; w.u32(d.event_id); w.u32(d.impact_applied);
+            Writer w; w.u32(d.event_id); w.u32(d.impact_applied); w.u32(d.tick);
             w.u8(have_p2 ? 2 : 1);
-            if (d.predicted_impact_at)
-                put_car(w, (uint8_t)d.my_slot, d.predicted_impact_at, d.before_contact);
-            else
-                put_car(w, (uint8_t)d.my_slot, d.tick, s);
-            if (have_p2)
-                put_car(w, (uint8_t)d.my_slot_p2, d.tick, s2);
+            const auto put = [&](int slot, uint32_t age, const netplay_car::State &car) {
+                const auto record = snapshot::encode(static_cast<uint8_t>(slot), age, car);
+                w.b.insert(w.b.end(), record.begin(), record.end());
+            };
+            if (d.predicted_impact_at) put(d.my_slot, d.tick - d.predicted_impact_at, d.before_contact);
+            else put(d.my_slot, 0, s);
+            if (have_p2) put(d.my_slot_p2, 0, s2);
             if (d.completion_mode == EventCompletionMode::Battle &&
                 static_cast<size_t>(d.my_slot) < d.battle.seats.size())
                 w.u32(d.battle.seats[d.my_slot].spawn_tick);
             d.send_to(d.host_addr, K_SNAP, d.my_id, w);
         }
     } else {
+        const size_t guests = static_cast<size_t>(d.alive_count());
+        d.encode_field(t);
         for (auto &kv : d.peers) {
             Peer &p = kv.second; if (!p.alive || p.waiting_event == d.event_id) continue;
-            if (p.impact_through) {
+            if (p.impact_through && !(d.tick & 1)) {
                 for (size_t i = 0; i < d.roster.size(); ++i) {
                     if (d.roster[i].owner != p.id) continue;
                     if ((!p.impact_revision || p.impact_revision < p.impact_through) &&
@@ -5731,37 +6088,24 @@ void Session::step_end() {
                     break;
                 }
             }
-            uint32_t n = 0; Writer body;
-            auto flush_snap = [&]() {
-                if (!n) return;
-                Writer w; w.u32(d.event_id); w.u8(n); w.b.insert(w.b.end(), body.b.begin(), body.b.end());
-                d.send_to(p.addr, K_SNAP, 0, w);
-                body.b.clear();
-                n = 0;
-            };
             for (uint32_t i = 0; i < d.roster.size(); ++i) {
-                if (d.roster[i].owner == p.id) continue;
-                netplay_car::State s;
-                const bool remote_human = d.roster[i].owner != 0xFF && d.roster[i].owner != 0;
-                const auto it = d.peers.find(d.roster[i].owner);
-                if (remote_human && it != d.peers.end() && it->second.alive && it->second.waiting_event != d.event_id) {
-                    const auto remote = d.remote.find(i);
-                    if (it->second.impact_through || (remote != d.remote.end() && remote->second.stalled())) {
-                        if (!netplay_car::read(netplay_car::car_of_slot(i), s)) continue;
-                        put_car(body, (uint8_t)i, d.tick, s);
-                    } else {
-                        if (!it->second.has_latest || t - it->second.latest_at > 500000) continue;
-                        // Timestamp at receipt. A repeated old packet must not
-                        // pin an observer's extrapolator to a false new sample.
-                        put_car(body, (uint8_t)i, it->second.latest_host_tick, it->second.latest);
-                    }
-                } else {
-                    if (!netplay_car::read(netplay_car::car_of_slot(i), s)) continue;
-                    put_car(body, (uint8_t)i, d.tick, s);
+                const auto &car = d.field[i];
+                if (d.roster[i].owner == p.id || !car.valid) continue;
+                float rate = .25f;
+                if (p.has_latest) {
+                    const float dx = car.position[0] - p.latest.pose[9], dz = car.position[2] - p.latest.pose[11];
+                    rate = snapshot::Schedule::rate(dx * dx + dz * dz, guests);
                 }
-                if (++n >= kMaxSnapCarsPerPacket) flush_snap();
+                p.schedule.add(static_cast<uint8_t>(i), rate);
             }
-            flush_snap();
+            Writer w; w.b.reserve(kMaxDatagramBytes);
+            w.u32(d.event_id); w.u32(d.tick); w.u8(0);
+            const size_t sent = p.schedule.send(d.roster.size(), snapshot::Schedule::budget(guests), [&](uint8_t slot) {
+                w.b.insert(w.b.end(), d.field[slot].record.begin(), d.field[slot].record.end());
+            });
+            if (!sent) continue;
+            w.b[8] = static_cast<uint8_t>(sent);
+            d.send_to(p.addr, K_SNAP, 0, w);
         }
     }
 }

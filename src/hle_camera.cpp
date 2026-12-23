@@ -218,13 +218,13 @@ static void apply_free_cam_override() {
     const float fx = sy * cp, fy = sp, fz = cy * cp;
     const float rx = cy, ry = 0.0f, rz = -sy;
     const float ux = -sy * sp, uy = cp, uz = -cy * sp;
-    // Rows of camera rotation matrix R at 0x3E57A8 (right, up, forward) and position at 0x3E57CC
-    cam_wf(kCameraRotation + 0, rx);  cam_wf(kCameraRotation + 4, ry);  cam_wf(kCameraRotation + 8, rz);
-    cam_wf(kCameraRotation + 12, ux); cam_wf(kCameraRotation + 16, uy); cam_wf(kCameraRotation + 20, uz);
-    cam_wf(kCameraRotation + 24, fx); cam_wf(kCameraRotation + 28, fy); cam_wf(kCameraRotation + 32, fz);
-    cam_wf(kCameraPosition + 0, g_free_cam.pos[0]);
-    cam_wf(kCameraPosition + 4, g_free_cam.pos[1]);
-    cam_wf(kCameraPosition + 8, g_free_cam.pos[2]);
+    // Rows of the rotation (right, up, forward), then the position. The game keeps two copies: 0x3E57A8 draws, and
+    // 0x4CD2F8 (Camera() 0x34FC68) places the sky and decides which cars and props are in view.
+    const float camera[12] = {rx, ry, rz, ux, uy, uz, fx, fy, fz, g_free_cam.pos[0], g_free_cam.pos[1], g_free_cam.pos[2]};
+    for (uint32_t i = 0; i < 12; ++i) {
+        cam_wf(kCameraRotation + i * 4, camera[i]);
+        cam_wf(0x4CD2F8 + i * 4, camera[i]);
+    }
 }
 
 // The game's chase cameras never test walls: its own tracks have low ones the eye sees over. Tracks added by mods can

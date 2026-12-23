@@ -9,7 +9,9 @@
 #include "../../src/menu_car.h"
 #include "../../src/special_events.h"
 #include "added_car_files.h"
+#include "event_pictures.h"
 #include "page_kit.h"
+#include "overlay.h"
 
 namespace dares_page {
 namespace {
@@ -165,7 +167,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         for (int i = 0; i < humans(); ++i) box.options.push_back({split() ? "Player " + number(i + 1) : "Choose my own", car_name(menu_->split_seats()[size_t(i)].car_model), [this, i] { choose_car(i); }});
         open(std::move(box));
     }
-    std::string picture() const { return std::string("menu:") + dare(choice_.id).track; }
+    std::string picture() const { return event_pictures::dare(choice_.id); }
     void start() {
         press_t_ = now_;
         sound_ = Sound::Select;
@@ -243,7 +245,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             const auto &all = special_events::all_restored();
             for (size_t i = 0; i < all.size(); ++i) {
                 const auto tracks = special_events::tracks_of(all[i]->name);
-                s.tiles.push_back({.id = "lost:" + number(int(i)), .name = all[i]->name, .note = number(int(tracks.size())) + " tracks", .picture = "menu:" + tracks[(i * 5 + 2) % tracks.size()], .item = int(i)});
+                s.tiles.push_back({.id = "lost:" + number(int(i)), .name = all[i]->name, .note = number(int(tracks.size())) + " tracks", .picture = event_pictures::event(all[i]->name), .item = int(i)});
             }
             shelves_.push_back(std::move(s));
         } else for (int c = 0; c < dares::kCircuits; ++c) {
@@ -251,7 +253,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             int won = 0;
             for (const Dare *d : in_circuit(c)) {
                 won += dares::won(d->id);
-                s.tiles.push_back({.id = "dare:" + number(d->id), .name = d->name, .note = d->track, .picture = std::string("menu:") + d->track, .item = d->id, .tick = dares::won(d->id), .locked = !dares::open(d->id)});
+                s.tiles.push_back({.id = "dare:" + number(d->id), .name = d->name, .note = d->track, .picture = event_pictures::dare(d->id), .item = d->id, .tick = dares::won(d->id), .locked = !dares::open(d->id)});
             }
             if (dares::circuit_open(c)) s.note = number(won) + " of " + number(int(s.tiles.size())) + " won" + (c == dares::kCircuits - 1 ? ". In the original game's files, never shown" : "");
             shelves_.push_back(std::move(s));
@@ -328,7 +330,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             if (!done && t->meter >= 0) w.meta = t->value + (f == 2 ? ", your best Eve so far" : "");
             w.button = done ? turn : feat_race(f).first ? "Set up this race" : "Go to " + where;
             if (!done && usable(f)) w.links = {{Key::X, turn}};
-            w.picture = where == "Career" ? "menu:Home" : where == "Dares" ? "menu:Gilroy" : feat_race(f).first ? std::string("menu:") + feat_race(f).first : "menu:Kenyon";
+            w.picture = feat_race(f).first ? event_pictures::event(feat_race(f).second) : where == "Career" ? "menu:Home" : where == "Dares" ? event_pictures::dare(26) : event_pictures::event("No-Rules Race");
         }
         return w;
     }
@@ -449,7 +451,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
     }
 
     // ---- drawing ---------------------------------------------------------------------------------
-    bool show_car();
+    bool show_car(float x, float y, float w, float h);
     float draw_words(float x, float y, float max_w);
     void draw_tile(const Tile &t, float x, float y, float focus, float a);
     void draw_shelves();
@@ -481,16 +483,16 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
     std::array<float, 3> model_at_{};
 };
 
-// The car the dare is driven in, turning with the right stick, while its row is chosen.
-bool DaresPage::show_car() {
+// The car the dare is driven in, turning with the right stick, while its row is chosen. It has its own box: no words over it.
+bool DaresPage::show_car(float x, float y, float w, float h) {
     const auto rows = setup_rows();
     if (view_ != View::Setup || rows[size_t(std::clamp(row_, 0, int(rows.size()) - 1))].id != "car" || !menu_model::available()) return false;
     const Dare &d = dare(choice_.id);
     const auto &mine = menu_->split_seats()[0];
     const auto car = menu_car::get({choice_.own ? mine.car_model : d.car, choice_.own ? mine.vehicle_num : d.vehicle, native_garage::design_slot(split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo, 0)});
     if (!car || !car->mesh) return false;
-    int pw, ph;
-    picture_box(pw, ph);
+    const int pw = int(X(x + w) - X(x)), ph = int(Y(y + h) - Y(y));
+    if (pw < 16 || ph < 16) return false;
     const std::array<float, 3> at{yaw_, float(pw), float(ph)};
     if (car != car_ || at != model_at_ || !model_) {
         car_ = car;
@@ -500,12 +502,11 @@ bool DaresPage::show_car() {
         v->coats = car->coats;
         v->w = pw;
         v->h = ph;
-        v->centre_x = 0.18f;
-        v->centre_y = -0.22f;
-        menu_model::orbit(*v, yaw_, 0.14f, 0.9f);
+        menu_model::orbit(*v, yaw_, 0.14f, 1.3f);
         model_ = v;
     }
     menu_model::show(model_);
+    dl_->AddImageRounded(static_cast<ImTextureID>(kOverlayModelTex), P(x, y), P(x + w, y + h), {0, 0}, {1, 1}, IM_COL32_WHITE, X(8) - X(0));
     return true;
 }
 
@@ -725,18 +726,19 @@ void DaresPage::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
     spots_.clear();
     dl_->Flags |= ImDrawListFlags_AntiAliasedLines | ImDrawListFlags_AntiAliasedFill;
     if (view_ == View::Result) {
-        backdrop(std::string("menu:") + dare(out_.id).track, true);
+        backdrop(event_pictures::dare(out_.id), true);
         draw_result();
     } else {
         next_ = words();
         const bool setup = view_ == View::Setup;
-        backdrop(show_car() ? kLiveCar : next_.picture);
+        backdrop(next_.picture);
         const float w = put(kTitle, 96, 62, kText, setup ? "SET UP THIS DARE" : picking_ ? "CHOOSE A DARE" : "DARES AND FEATS");
         if (!setup && !picking_) tabs(kTabs, int(view_), 96 + w + (narrow() ? 22 : 40), narrow() ? kTabTight : kTab, narrow() ? 17.0f : 24.0f);
         if (setup) {
             const float left = std::min(820.0f, W_ * 0.5f);
             draw_rows(setup_rows(), 96, 150, left);
-            draw_words(96 + left + 56, 156, W_ - 192 - left - 56);
+            const float x = 96 + left + 56, w = W_ - 96 - x, end = draw_words(x, 156, w) + 24;
+            show_car(x, end, w, 950 - end);
         } else { draw_words(96, 156, W_ * 0.62f - 96); draw_shelves(); }
     }
     draw_dialog();

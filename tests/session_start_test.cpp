@@ -98,6 +98,7 @@ void f_00119428(void) {} void f_00128CB0(void) {} void f_002C1338(void) {}
 void f_00120BE8(void) { g_stub_selected_pos = (int)g_ee.r[4].uw[0]; }
 void f_001252C0(void) { uint32_t c = g_ee.r[4].uw[0]; g_ee.r[2].ud[0] = c < 4 ? g_stub_contest_names[c] : 0; }
 void f_00123958(void) {}
+void f_001255A0(void) {}
 void f_0012CC40() { std::abort(); }
 void f_002E06A0() { std::abort(); }
 void f_002E0AF8() { std::abort(); }

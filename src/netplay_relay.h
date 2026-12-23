@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "netplay_lobby_browser.h"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -34,6 +35,13 @@ public:
     void publish(int fd, const std::vector<std::string> &secrets, uint8_t players) const;
     void query(int fd, const std::string &secret) const;
     bool presence(const std::string &secret, uint8_t &players) const;
+    // The public lobby list. A host describes its lobby (empty = private); a watcher browses while the list is on screen.
+    void describe(int fd, const std::vector<uint8_t> &lobby) const { transmit(fd, 'I', lobby.data(), lobby.size()); }
+    void browse(int fd, uint64_t now);
+    const std::vector<PublicLobby> &lobbies() const { return lobbies_; }
+    enum class ListState : uint8_t { Loading, Ready, Unavailable };
+    ListState list_state() const { return list_state_; }
+    uint32_t server_ping_ms() const { return static_cast<uint32_t>(rtt_ / 1000); }
     bool watching() const { return active() && key_.empty(); }
     bool active() const { return bool(resolver_); }
     bool ready() const { return ready_since_ != 0; }
@@ -59,6 +67,14 @@ private:
     struct Admission { uint64_t until; bool finished; };
     std::map<std::string, Admission> admissions_;
     char error_ = 0;
+    std::vector<PublicLobby> lobbies_, pages_;
+    ListState list_state_ = ListState::Loading;
+    uint64_t rtt_ = 0, asked_at_ = 0, refresh_at_ = 0;
+    uint16_t page_ = 0;
+    unsigned unanswered_ = 0;
+    void measure(uint64_t round_trip) { rtt_ = rtt_ ? (rtt_ * 3 + round_trip) / 4 : round_trip; }
+    void ask_page(int fd, uint64_t now);
+    void receive_page(const uint8_t *body, size_t size, uint64_t now);
     void resolve();
     void transmit(int fd, char kind, const uint8_t *payload, size_t size) const;
 };

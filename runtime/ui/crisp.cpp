@@ -5,6 +5,7 @@
 #include "../core/host_file.h"
 #include "menu_pictures.h"
 #include "overlay.h"
+#include "track_film.h"
 
 #include <algorithm>
 #include <chrono>
@@ -308,6 +309,7 @@ void load_loop() {
     std::string last_path;
     std::vector<uint8_t> image;  // the last decoded file: a tile and its big picture often share one
     int iw = 0, ih = 0;
+    float shape = 1;  // of a pixel: the disc's films have narrow ones
     while (!l.quit) {
         if (l.todo.empty()) { l.cv.wait(lk); continue; }
         const Want want = l.todo.back();  // newest first: what the player is looking at now
@@ -318,14 +320,17 @@ void load_loop() {
             image.clear();
             std::vector<uint8_t> file;
             std::span<const uint8_t> bytes;
-            if (want.path.starts_with("menu:")) bytes = menu_pictures::find(std::string_view(want.path).substr(5));
+            if (want.path.starts_with("film:")) {}  // read below
+            else if (want.path.starts_with("menu:")) bytes = menu_pictures::find(std::string_view(want.path).substr(5));
             else {
                 std::ifstream in(host_path(want.path), std::ios::binary);
                 file.assign(std::istreambuf_iterator<char>(in), {});
                 bytes = file;
             }
             int n = 0;
-            if (!bytes.empty())
+            shape = 1;
+            if (want.path.starts_with("film:")) { if (track_film::still(want.path.substr(5), image, iw, ih)) shape = 10.0f / 11; else image.clear(); }
+            else if (!bytes.empty())
                 if (uint8_t *px = stb_local::stbi_load_from_memory(bytes.data(), int(bytes.size()), &iw, &ih, &n, 4)) {
                     image.assign(px, px + size_t(iw) * size_t(ih) * 4);
                     stb_local::stbi_image_free(px);
@@ -333,7 +338,7 @@ void load_loop() {
         }
         Loader::Done d{want.key, want.w, want.h, {}};
         if (!image.empty()) {
-            const float want_aspect = float(want.w) / float(want.h), have = float(iw) / float(ih);
+            const float want_aspect = float(want.w) / float(want.h) / shape, have = float(iw) / float(ih);
             const float cw = have > want_aspect ? float(ih) * want_aspect : float(iw), ch = have > want_aspect ? float(ih) : float(iw) / want_aspect;
             resample(image.data(), iw, ih, (float(iw) - cw) * want.fx, (float(ih) - ch) * want.fy, cw, ch, want.w, want.h, d.px);
         }

@@ -61,7 +61,7 @@ namespace {
 // player_driver, max_cars, laps). A list without max_cars means 14.
 constexpr std::array<Dare, kCount> kDares{{
     {1, 0, 0, "Suicide Surprise", "Dundas", "Hurricane", 199, 14, 40, "Half the grid drives the wrong way. Finish first."},
-    {2, 0, 1, "Demolition Derby", "Eagan", "Durand", 68, 14, 0, "Wreck everyone. Be the last car running."},
+    {2, 0, 1, "Demolition Derby", "Eagan", "Durand", 68, 14, 0, "Hit hard and wreck everyone. Most points wins."},
     {3, 0, 2, "Figure 8 Jump Race", "Baxter", "Empire", 232, 14, 40, "One crossing, one jump, a lot of near misses. Finish first."},
     {4, 0, 3, "No Rules Race", "Ashland", "Gladiator", 13, 8, 30, "Full contact over the big jumps. Finish first."},
     {5, 1, 10, "Whip Around Race", "Anoka", "Hurricane", 311, 12, 40, "Out, around and back again. Finish first."},
@@ -70,17 +70,17 @@ constexpr std::array<Dare, kCount> kDares{{
     {8, 1, 13, "No Rules Race", "Woodly", "Mongoose", 53, 8, 30, "Full contact over the big jumps. Finish first."},
     {9, 1, 14, "Suicide Race", "Hampton", "Durand", 186, 14, 40, "Half the grid drives the wrong way. Finish first."},
     {10, 1, 15, "Flagpole Race", "Gilroy", "Venom", 156, 8, 40, "Around the pole and home. Finish first."},
-    {11, 2, 20, "Push Off", "Baxter", "Limo", 76, 14, 0, "Shove everyone out and stay in yourself."},
+    {11, 2, 20, "Push Off", "Baxter", "Limo", 76, 14, 0, "Shove the others out of the ring. Most points wins."},
     {12, 2, 21, "Chain Race", "Woodly", "Outlaw", 193, 14, 25, "Two cars, one chain. Finish first."},
-    {13, 2, 22, "Red Rover", "Ashland", "Arrow", 299, 8, 0, "Cross the field and survive."},
+    {13, 2, 22, "Red Rover", "Ashland", "Arrow", 299, 8, 0, "Cross the field, hit hard and survive. Most points wins."},
     {14, 2, 23, "Point to Point", "Dennison", "Rocket", 80, 14, 0, "No laps to learn. Get there first."},
     {15, 2, 24, "Trailer Derby", "Mankato", "Outlaw", 11, 8, 25, "Tow a trailer. Use it. Finish first."},
-    {16, 2, 25, "Demolition Derby", "Woodly", "Cannon", 22, 14, 0, "Wreck everyone. Be the last car running."},
+    {16, 2, 25, "Demolition Derby", "Woodly", "Cannon", 22, 14, 0, "Hit hard and wreck everyone. Most points wins."},
     {17, 3, 30, "School Bus Race", "Kenyon", "Bus", 790, 6, 40, "Everyone drives a bus. Finish first."},
     {18, 3, 31, "Shortcut Race", "Mankato", "Hearse", 502, 14, 40, "The short way is the dangerous way. Finish first."},
     {19, 3, 32, "Flagpole Race", "Dennison", "Copcar", 504, 14, 30, "Around the pole and home. Finish first."},
-    {20, 3, 33, "Red Rover", "Woodly", "Postal", 503, 14, 0, "Cross the field and survive."},
-    {21, 3, 34, "Push Off", "Anoka", "Ambulance", 601, 14, 0, "Shove everyone out and stay in yourself."},
+    {20, 3, 33, "Red Rover", "Woodly", "Postal", 503, 14, 0, "Cross the field, hit hard and survive. Most points wins."},
+    {21, 3, 34, "Push Off", "Anoka", "Ambulance", 601, 14, 0, "Shove the others out of the ring. Most points wins."},
     {22, 3, 35, "Figure 8 Bus Race", "Dundas", "Bus", 791, 14, 40, "A bus, a crossing and no brakes to speak of. Finish first."},
     {23, 4, 40, "Figure 8 Jump Race", "Gilroy", "Postal", 503, 14, 40, "One crossing, one jump, a lot of near misses. Finish first."},
     {24, 4, 41, "Trailer Derby", "Gilroy", "Ambulance", 601, 8, 25, "Tow a trailer. Use it. Finish first."},
@@ -350,14 +350,15 @@ uint32_t listed_eve(std::initializer_list<std::pair<const char *, std::string>> 
 // original value goes back first.
 void set_driver_speed(uint32_t eve_section) {
     static uint32_t changed = 0, original = 0;
-    if (changed) { ee_w32(changed, original); changed = 0; }
+    constexpr uint32_t at = battle_layout::kSpecialEvent + battle_layout::kSpecialEventSize - 16;
+    if (changed && ee_r32(changed) == at) ee_w32(changed, original);  // unless its list is already gone
+    changed = 0;
     if (!g_loaded_drivers) return;
     const uint32_t contest = battle_events_child(eve_section, "@contest");
     const uint32_t slot = contest ? battle_events_value_slot(contest, "speed_factor") : 0;
     if (!slot) return;
     char text[16];
     std::snprintf(text, sizeof text, "%.2f", std::atof(battle_events_value(contest, "speed_factor").c_str()) + 0.12 * g_loaded_drivers);
-    const uint32_t at = battle_layout::kSpecialEvent + battle_layout::kSpecialEventSize - 16;
     put_text(at, text);
     changed = slot;
     original = ee_r32(slot);
@@ -434,6 +435,8 @@ bool select(const std::string &event, const std::string &track) {
     const int drivers = dare ? dares::g_drivers : 0;
     dares::g_drivers = 0;
     if (dare == g_dare && c == g_cut && drivers == g_loaded_drivers && (!c || ieq(track, g_track))) return false;
+    g_loaded_drivers = 0;
+    set_driver_speed(0);  // while the list it changed is still there
     g_dare = dare;
     g_cut = c;
     g_track = track;

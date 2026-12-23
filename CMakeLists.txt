@@ -87,6 +87,8 @@ file(GLOB_RECURSE RUNTIME_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/src/*.c)
 # The optional standalone Plume scene library owns this source.
 list(REMOVE_ITEM RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/render/plume_scene.cpp)
+# "name 2.cpp" is a copy left by file syncing, never a source.
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX " [0-9]+\\.c(pp)?$")
 # Engine libraries under src/ are their own targets (src/core, src/cooker, src/editor); eod links them.
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/src/(core|cooker|editor|platform|assets)/")
 list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_DIR}/runtime/app/online_profile.cpp)
@@ -192,7 +194,7 @@ else()
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/page_kit.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/paint_place_view.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
+       ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/event_pictures.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
   file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
   set_source_files_properties(${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp PROPERTIES OBJECT_DEPENDS "${MENU_PICTURES}"
                               COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\"")
@@ -1359,8 +1361,11 @@ if(BUILD_TESTING)
   add_executable(netplay_design_offer_test tests/netplay_design_offer_test.cpp)
   target_include_directories(netplay_design_offer_test PRIVATE src)
   add_test(NAME netplay_design_offer COMMAND netplay_design_offer_test)
-  if(Python3_FOUND)
-    add_test(NAME netplay_garage_relay COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/test_garage_relay.py)
+  add_executable(garage_relay_test tests/garage_relay_test.cpp)
+  target_include_directories(garage_relay_test PRIVATE src)
+  add_test(NAME netplay_garage_relay COMMAND garage_relay_test)
+  if(NOT WIN32)
+    add_executable(garage_relay tools/relay/main.cpp)  # the server itself: Linux live, macOS for two-copy tests
   endif()
   add_executable(netplay_rules_test tests/netplay_rules_test.cpp)
   target_include_directories(netplay_rules_test PRIVATE src)

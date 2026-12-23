@@ -34,6 +34,20 @@ struct LanGame {
     unsigned players = 0;
 };
 
+// A lobby anyone can join, from the public list.
+struct PublicLobby {
+    std::string code, host, track, mode;   // join with Command::JoinCode, text = code
+    unsigned players = 0, capacity = 0, ai = 0, mods = 0, ping_ms = 0;
+    bool locked = false, racing = false, late_join = true, same_version = true;
+    bool joinable() const { return same_version && !locked && players < capacity && (!racing || late_join); }
+};
+
+struct ChatLine {
+    uint32_t serial = 0;
+    unsigned slot = 0;
+    std::string name, text;
+};
+
 struct CustomMapOption {
     std::string id, title;
     std::string base_arena;
@@ -198,6 +212,12 @@ struct Snapshot {
     std::string code;           // host: the Garage Code to share (Cmd+C copies it)
     std::string route;          // plain-words state of the internet link
     std::vector<LanGame> crew;  // remembered friends who are hosting right now
+    enum class LobbyList { Loading, Ready, Unavailable };
+    LobbyList lobby_list = LobbyList::Loading;
+    std::vector<PublicLobby> public_lobbies;    // refreshed every few seconds while viewing_online() is called
+    bool public_lobby = false;                  // this lobby is in the public list (option "public_lobby")
+    int next_host = -1;                         // slot that takes over if the host leaves, -1 = nobody
+    std::vector<ChatLine> chat;                 // oldest first
 
     // Unified Front-End persistent catalog & live state (Phases 2-5)
     bool catalog_ready = false;
@@ -224,6 +244,8 @@ struct Command {
         // Unified Front-End commands (Phases 2-5)
         LaunchTransition, UpdateMutatorDraft, SaveCustomGametype,
         CareerWarp, CareerSaveNow, NextRound, InstantRematch, ClassicPS2Menus, ToggleSplitP2,
+        MakeHost,           // host: text = "slot:identity", as Kick; the lobby moves to that player
+        Chat,               // text to everyone in the lobby
         LockRoom, LateJoin  // host admission gates (enabled = on); Start with enabled = start with unready players
     };
     Kind kind{};

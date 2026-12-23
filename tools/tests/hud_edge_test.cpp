@@ -23,6 +23,7 @@ extern "C" void ee_write32_slow(uint32_t,uint32_t) {std::abort();}
 int eod_presentation_aspect() {return aspect;}
 static float readf(uint32_t a) {uint32_t b=MEM_LW(a);float f;std::memcpy(&f,&b,4);return f;}
 static void putf(uint32_t a,float f) {uint32_t b;std::memcpy(&b,&f,4);MEM_SW(a,b);}
+bool battle_driver_is_free_cam() {return false;}  // gauges hide only for the free camera
 extern "C" void f_00119888();
 extern "C" void f_00119F40();
 extern "C" void f_0011DC30();

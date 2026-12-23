@@ -11,6 +11,7 @@
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
 #include "../../src/special_events.h"
+#include "event_pictures.h"
 #include "menu_pictures.h"
 #include "page_kit.h"
 #include "track_film.h"
@@ -35,7 +36,7 @@ constexpr ImU32 kSeatCol[4] = {rgb(0xffab47), rgb(0x5fb0ff), rgb(0x7ddb7a), rgb(
 constexpr ImU32 kSeatInk = rgb(0x10131a);
 constexpr float kRest = 0.62f, kTilt = 0.14f;  // how a car stands before anyone turns it
 
-struct Words2 { const char *name, *about; const char *art = ""; };
+struct Words2 { const char *name, *about; };
 constexpr Words2 kTracks[] = {
     {"Anoka", "Dirt oval, downtown lights and the big bridge."}, {"Ashland", "An empty arena. Nothing but room to crash."}, {"Baxter", "A dirt bowl under the lights."},
     {"Dennison", "Dirt oval with a wide open middle."}, {"Dundas", "Packed clay under a big sky."}, {"Eagan", "Rough dirt under the smokestacks and the railway bridge."},
@@ -43,13 +44,13 @@ constexpr Words2 kTracks[] = {
     {"Home", "Open country around your own garage."}, {"Kenyon", "Fast dirt under the big Kenyon sign."}, {"Mankato", "Paved, fast and out in the hills."},
     {"Welch", "Short, tight and rough."}, {"Woodly", "Wide open dirt with trees in the way."}};
 constexpr Words2 kModes[] = {
-    {"Battle", "Wreck everyone. First to the kill target wins.", "Eagan"}, {"No-Rules Race", "Full contact, first over the line.", "multi"}, {"Figure-8", "The track crosses itself. So do the cars.", "Gilroy"}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses.", "Gilroy"},
-    {"Jump Race", "Race over the big jumps.", "Gilroy"}, {"Knock-Out", "Hit hard and stay in one piece.", "Mankato"}, {"Last Man Race", "Last place goes out. Keep moving.", "Dennison"}, {"Suicide Race", "Half the grid drives the wrong way.", "Kenyon"},
-    {"School Bus Race", "Everyone drives a bus."}, {"Trailer Race", "Tow a trailer. Use it."}, {"Chain Race", "Two cars, one chain.", "Kenyon"}, {"Whip Around Race", "Out, around and back again.", "Baxter"},
-    {"Flagpole Race", "Around the pole and home.", "Woodly"}, {"Forward-Backward Race", "One lap forward, one in reverse.", "Dundas"}, {"Stop-and-Go Race", "Stop on the mark or lose the lap.", "settings"},
-    {"Shortcut Race", "The short way is the dangerous way.", "Hastings"}, {"Point-To-Point Race", "No laps. Just get there.", "Home"}, {"Demolition Derby", "Last car running wins.", "Anoka"}, {"Push-Off", "Shove everyone out of the ring.", "Welch"},
-    {"Red Rover", "Cross the field and survive.", "Woodly"}, {"Survival", "Stay alive as long as you can.", "Welch"}, {"Gauntlet", "Protect the hearse, or stop it.", "Dennison"}, {"Detention", "Chase down the school bus."},
-    {"Wrangling", "Round up the runaways before time is up.", "Hastings"}, {"Soccer Match", "Cars, a giant ball and two goals.", "Mankato"}, {"Capture the Flag", "Grab it, run, and do not get hit.", "Dundas"}};
+    {"Battle", "Wreck everyone. First to the kill target wins."}, {"No-Rules Race", "Full contact, first over the line."}, {"Figure-8", "The track crosses itself. So do the cars."}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses."},
+    {"Jump Race", "Race over the big jumps."}, {"Knock-Out", "Hit hard and stay in one piece."}, {"Last Man Race", "Last place goes out. Keep moving."}, {"Suicide Race", "Half the grid drives the wrong way."},
+    {"School Bus Race", "Everyone drives a bus."}, {"Trailer Race", "Tow a trailer. Use it."}, {"Chain Race", "Two cars, one chain."}, {"Whip Around Race", "Out, around and back again."},
+    {"Flagpole Race", "Around the pole and home."}, {"Forward-Backward Race", "One lap forward, one in reverse."}, {"Stop-and-Go Race", "Stop on the mark or lose the lap."},
+    {"Shortcut Race", "The short way is the dangerous way."}, {"Point-To-Point Race", "No laps. Just get there."}, {"Demolition Derby", "Hit hard. Most points wins."}, {"Push-Off", "Shove everyone out of the ring."},
+    {"Red Rover", "Cross the field and survive."}, {"Survival", "Stay alive as long as you can."}, {"Gauntlet", "Protect the hearse, or stop it."}, {"Detention", "Chase down the school bus."},
+    {"Wrangling", "Round up the runaways before time is up."}, {"Soccer Match", "Cars, a giant ball and two goals."}, {"Capture the Flag", "Grab it, run, and do not get hit."}};
 constexpr Words2 kParty[] = {  // by mutator::PRESET_*
     {"Standard", "The original rules, nothing added."}, {"Battle Royale", "The safe zone shrinks. Last car running wins."}, {"Tips", "Hot potato. One car has 25 seconds to tag someone else or it blows."},
     {"Infection", "One infected car. Every hit makes another."}, {"DestructionWare", "Quick 25 second rounds, and the rules change every time."},
@@ -199,13 +200,12 @@ class Play final : public HubPage, page_kit::Kit {
         return p == mutator::PRESET_CUSTOM_JSON ? menu_->mutator_draft().name : p > 0 ? kParty[p].name : menu_->offline_event();
     }
     static std::string event_picture(const std::string &event, const std::string &track) {
-        for (const auto &w : kModes) if (event == w.name && w.art[0]) return std::string("menu:") + w.art;
-        return track_picture(track);
+        const std::string own = event_pictures::event(event);
+        return own.empty() ? track_picture(track) : own;
     }
     std::string mode_picture() const {
-        static constexpr const char *kArt[] = {"", "Home", "Anoka", "Hastings", "Woodly", "Ashland", "Mankato", ""};
-        const int p = menu_->offline_preset();
-        return p > 0 && kArt[std::min(p, 7)][0] ? std::string("menu:") + kArt[p] : p > 0 ? track_picture(menu_->offline_track()) : event_picture(menu_->offline_event(), menu_->offline_track());
+        const std::string party = event_pictures::party(menu_->offline_preset());
+        return party.empty() ? event_picture(menu_->offline_event(), menu_->offline_track()) : party;
     }
 
     // One number setting: its row, words, how it reads and the quick picks.
@@ -314,6 +314,7 @@ class Play final : public HubPage, page_kit::Kit {
         const bool race = view_ == View::Race;
         laid_ = {W_, text_};
         cols_ = race ? 5 : std::clamp(int((W_ - 168) / (344 * (1 + (text_ - 1) * 0.6f))), 2, 8);
+        if (view_ == View::Home && cols_ == 5 && text_ < 1.05f) cols_ = 6;  // all six tiles in one row
         shelf_top_ = race ? 492 : 556;
         row_gap_ = race ? 12 : 26;
         const float words = race ? 0 : 23 + 68 * text_;
@@ -347,10 +348,10 @@ class Play final : public HubPage, page_kit::Kit {
             const auto &career = snap_.career;
             add("", {{.id = "home_card:0", .name = "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career.rank) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
                      {.id = "home_card:5", .name = "Dares and Feats", .note = std::to_string(dares::won_count()) + " of 26 dares won", .picture = "menu:Gilroy", .card = 5},
-                     {.id = "home_card:2", .name = "Quick Race", .note = "Alone or 2 to 4 players", .picture = "menu:Eagan", .card = 2},
+                     {.id = "home_card:2", .name = "Quick Race", .note = "1 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
                      {.id = "home_card:3", .name = "Track Editor", .note = "Build and test tracks", .picture = "menu:editor", .card = 3},
-                     {.id = "home_card:4", .name = "Settings", .note = "Picture, sound, controls", .picture = "menu:settings", .card = 4}});
+                     {.id = "home_card:4", .name = "Settings", .note = "Picture, sound", .picture = "menu:settings", .card = 4}});
         } else if (view_ == View::Race) {
             const int n = m.rules_changed();
             Cell ai = number_cell("play_ai");
@@ -405,7 +406,7 @@ class Play final : public HubPage, page_kit::Kit {
                     c.name = party ? kParty[it.preset_id].name : it.is_custom_mode ? it.title : key;
                     if (it.is_custom_mode && c.name.compare(0, 8, "MY MODE ") == 0) c.name = "My mode " + c.name.substr(8);
                     c.note = party ? "Party" : it.is_custom_mode ? "My modes" : special_events::restored(key) ? "Lost Event" : "Original";
-                    c.picture = party || it.is_custom_mode ? track_picture(it.track_art) : event_picture(key, it.track_art);
+                    c.picture = it.is_custom_mode ? track_picture(it.track_art) : party ? event_pictures::party(it.preset_id) : event_picture(key, it.track_art);
                     c.now = party ? it.preset_id == m.offline_preset() : it.is_custom_mode ? m.offline_preset() == mutator::PRESET_CUSTOM_JSON && m.mutator_draft().id == key : !m.offline_preset() && key == m.offline_event();
                 }
                 cells.push_back(std::move(c));

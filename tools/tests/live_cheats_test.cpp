@@ -28,6 +28,7 @@ extern "C" void ee_call(uint32_t) { g_ee.r[2].ud[0] = 1; }
 
 std::atomic<bool> g_movie_playing{false};
 std::string g_game_root;
+namespace feats { static uint32_t done = 0; uint32_t mask() { return done; } void record(uint32_t bits) { done |= bits; } }  // the real ones keep a file
 bool g_log_enabled[LOG_CAT_COUNT] = {};
 void log_write(LogCat, const char *, ...) {}
 bool platform_find_file(const char *, const char *, char *, size_t) { return false; }

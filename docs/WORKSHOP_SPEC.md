@@ -1,9 +1,9 @@
 # Workshop + lobby mod sharing spec (agent-only)
-Written 2026-12-23 against the working tree (HEAD b3d2235 + dirty). STATUS 2026-12-23: Workshop page, catalogue, downloader and auto-update BUILT and driven by virtual pad in `build/eod` on macOS against a local throttled HTTP server with 42 mock entries; look/feel "Awaiting Human Visual/Feel Sign-Off". Windows: syntax-checked with mingw only, never run. NOTHING HOSTED: `catsandsoup/eod-mods` does not exist, so the shipped URL shows "Can't reach the Workshop".
+Written 2026-12-23 against the working tree (HEAD b3d2235 + dirty). STATUS 2026-12-23: Workshop page, catalogue, downloader and auto-update BUILT and driven by virtual pad in `build/eod` on macOS against a local throttled HTTP server with 42 mock entries; look/feel "Awaiting Human Visual/Feel Sign-Off". Windows: syntax-checked with mingw only, never run. HOSTED since 2026-12-24: public repo `catsandsoup/eod-mods` (GitHub Pages + raw for the list and pictures; release `files`, Pages, raw for packages). How to publish: `docs/PUBLISH_MODS.md`.
 
 Built: `src/workshop_service.*` (network, state, updates), `runtime/ui/workshop_ui.*` (page), `runtime/ui/crisp.*` (exact-size text, pictures, shadows; use it for new screens), `frontend::Page` in `runtime/ui/frontend.h`. Override the URL with `EOD_WORKSHOP_URL` (https, or http on 127.0.0.1).
 Seen working: install, progress, race when ready -> race -> hub, stop dialog, turn off/on, remove one/several, older version (kept), auto-update 2->3, install all 32, resume after quit and after a dropped connection, damaged file refused then retried, offline with and without cache, Advanced and back, keyboard labels, 16:9/16:10/21:9/4:3, 150% text.
-Not built: car "Drive it", paint "Put it on my car", own designs in My Mods, recently deleted, streamer features, hero-shot capture, "Get more tracks" entries. Lobby track streaming is separate work (`src/netplay_mod_stream.*`); not tested together with this page. Delete this file once built and the code carries it.
+Not built: car "Drive it", paint "Put it on my car", own designs in My Mods, recently deleted, streamer features, hero-shot capture, "Get more tracks" entries. Lobby guests take a published package from the mod host and fall back to the lobby host (tested with two copies on one Mac). Delete this file once built and the code carries it.
 
 ## 0. Owner decisions (locked)
 - Mod files are hosted on GitHub. No database (no Supabase). Oracle keeps the lobby relay.
@@ -156,7 +156,7 @@ Match the Paint Shop (`docs/PAINT_SHOP_PIXEL_CONFORMANCE.md`), values at 1080p: 
 - One header line: title, then tabs, then the download counter. No bars, boxes or lines behind it, no tagline. Prompts sit on the picture with no bar.
 - No label anywhere saying which input device is in use. The prompts themselves switch glyphs with the last-used device. Applies to the whole game (owner, 2026-12-23).
 - Focus = 4 px accent ring + warm fill + 1.03 scale: three cues, not colour alone.
-- Art is the item itself: tracks use an in-game race shot, falling back to the package `preview.png`; cars and paint use a garage or race render. Never stock or generated art. Capture shots with the race display hidden. NASCAR previews are 512x380 and look soft as a hero, so every track needs a hero shot (4.13).
+- Art is the item itself: tracks use an in-game race shot, falling back to the package `preview.png`; cars and paint use a garage or race render. Never stock or generated art. Capture shots with the race display hidden. NASCAR previews are 683x384 and look soft as a hero, so every track needs a hero shot (4.13).
 - Shade under text so it stays readable over any picture.
 
 ### 4.9 Motion
@@ -209,7 +209,7 @@ Publishing is blocked until a mod has one; there is no "skip". Capture runs in `
 - Free camera, race display hidden, paused or live. Guides show where the title goes (left half must be calm) and which part becomes the tile. X hides them. A takes it, then Use this picture / Take another.
 - Checks: at least 3840x2160 rendered, display hidden, no cars under the title, not black or blank, at least 6 cars for a track, whole car visible for cars and paint. Warnings can be overridden, size and display cannot.
 - Stored in the package as `hero` (16:9, no words or logos; Steam has the same rule for its library hero) plus a cropped tile made by the game. The catalog serves a 1080p and a 4K copy.
-- The 32 NASCAR tracks: the game drives one lap per track and saves 8 candidates from fixed trackside cameras; the owner picks one each on the controller. Do not ship `preview.png` as a hero.
+- The 32 NASCAR tracks: the game drives one lap per track and saves 8 candidates from fixed trackside cameras; the owner picks one each on the controller. Do not ship `preview.png` as a hero. Owner, 2026-12-24: track pictures must show the place as the NASCAR disc does. `tile.jpg` = the package's `preview.png` (disc picture with its USA map and star); `hero.jpg` = in-game race shot with that same map and star at the upper right. Claude chose the 32 shots; owner may swap any.
 
 ### 4.14 Version history
 Details > Version history: newest first, one plain sentence each ("Fixed the pit exit"), the one in use marked. Publishing requires that sentence.

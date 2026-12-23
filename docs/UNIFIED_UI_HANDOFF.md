@@ -7,7 +7,19 @@ Earlier, 2026-12-23: replace "the entire unified UI with this theme without losi
 
 Done means: every screen in section 5 is drawn by a `page_kit` page, every function in section 5 still works by mouse, keyboard and controller, and the old drawing code in section 6 is deleted, not hidden.
 
-Open question for the owner, ask first: in-Career screens (Sweeny's shop: Upgrades, Paint, Drive; the old Career "Main Menu"; Choose Eve; "Drive which car?"). Another session relayed the owner's words "Not the in-career screens for now but the unified UI for sure". The later sentence above may or may not include them.
+Answered 2026-12-24, see section 10 (in-Career screens stay out). Background: in-Career screens (Sweeny's shop: Upgrades, Paint, Drive; the old Career "Main Menu"; Choose Eve; "Drive which car?"). Another session relayed the owner's words "Not the in-career screens for now but the unified UI for sure". The later sentence above may or may not include them.
+
+## 0a. Ship gate (owner, 2026-12-24, later the same day; wins over anything below)
+Owner's words: "Please ship with absolutely everything to do with the new UI thoroughly confirmed and implemented everywhere wisely", "incredibly thorough research, incredibly granular UI design and control. Absolutely every single feature available and optimized for this new UI. Nothing missing. Checked on all resolution sizes. Checked in Wine or similar for Windows."
+The Windows x64 + macOS arm64 release is ON HOLD until all of this is true:
+1. Inventory first: a table of every row id, button, modal, error state, entry and exit found in the code (not only section 5, which may have gaps), each with its new home. It is finished when every line has been used in the new UI by mouse, keyboard and controller.
+2. No old screen reachable; section 6 deleted; its grep is empty.
+3. Research for each kind of screen (lobby, settings, remapping, pause, results, chat) from current console games and platform guidelines, with links in that mock-up's README.
+4. Every screen looked at, in screenshots, at 1280x720, 1280x800, 1024x768 (4:3), 1920x1080, 2560x1440, 3440x1440 (21:9), 3840x2160 and 5120x2880, plus maximum text size and high contrast. Sizes this Mac cannot show for real: say so, do not count them as checked.
+5. Every transition: launch, race start, pause, quit mid-race, finish, Career in and out, split-screen, online host, join, leave, kicked, connection lost, stuck load and force reset.
+6. The Windows build run under Wine or similar: start, every screen, one race, quit. Wine is not a real PC and does not prove graphics drivers or real controllers: report it as Wine only.
+7. Full ctest run on the final build. On 2026-12-24 07:55, 31 of 150 failed or did not run. Give each one a cause: real fault (fix), or out of date (say why). Never weaken a check to pass.
+Mock-ups: make them for ALL remaining screens before coding, then ask the owner for one yes on the whole set, with all open questions in the same message.
 
 ## 1. State
 | Screen | State | Code |
@@ -108,3 +120,49 @@ Checked 2026-12-24 on macOS: every Quick Race setting by mouse; race setup and s
 Not checked: Windows; a physical controller; text size and high contrast on the new pages; four real players; saved custom modes loading again.
 Seen, not looked into: Paint Shop opened right after Career starts showed a black room with no car (reported by another session); a one-lap AI-driven race listed the player 1st at 0:53.19 above a 0:34.90 finish; Capture the Flag has wording but none of the 14 tracks lists it.
 Research: gran-turismo.com/us/gt7/manual/worldcircuit/08, uxdesign.cc/forza-motorsport-7-is-running-on-fumes-a-ux-review-4a4e87f63778, create.roblox.com/docs/production/publishing/console-guidelines, devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/112 and /113.
+
+## 10. Last notes from the chat that wrote this (it is closed; nobody else is coordinating)
+The chat finishing the UI now also owns the final build, the last checks and the release.
+
+**Owner's decisions**
+- Release on hold until section 0a is met. The owner asked for one executable all chats run, one fully checked final version, then a GitHub release for Windows x64 and macOS arm64.
+- In-Career screens: the owner told the UI chat on 2026-12-24 that every retail screen is replaced "except in career". That answers the open question in section 0; it also wants the retail main menu gone for good and AI difficulty present and working everywhere. The words in that chat win over this file.
+- Race settings show only what the chosen race has. The 14 original tracks use their retail films; NASCAR films were dropped ("deprioritise then!"). Cooking the films gained nothing: decoding costs under 1 ms a frame off the UI thread.
+- The hero is the live 3D car at full detail, turned by right stick or mouse drag. A first Quick Race with no visible track, mode or opponents choice was rejected as "half baked": keep all setup on the page.
+- Missing ground at Home, Ashland and Hampton was put last by the owner. Not fixed.
+
+**Known faults not fixed**
+- `src/match_rules.h` `step_kills` (and probably `step_time`, `step_flags`, which share `step_value`): left from the usual value wraps to the top. Four presses left from the usual 5 kills gave "Kills to win: 849". Left from the usual should give 4.
+- Results listed the player 1st with 0:53.19 above 0:34.90 after a one-lap, 32-car No-Rules Race at Dundas driven by AI. Cause unknown; may be how that test drove.
+- Workshop "Can't reach the Workshop" page showed two "Try again" controls: the button and a tile under it.
+- Whole-body colour change can hitch 50 to 80 ms (Paint Shop merge chat).
+
+**Not tested by the writer**: right-stick or drag turning of the 3D car on Quick Race, Bus, Hearse, Trailer, Phantom and player designs on that car, player 2's name on the join card, saved custom modes loading. The Battle with changed rules was never played to its end; the one-lap race did reach results and returned to the menu.
+
+**State of the folder, 2026-12-24 about 10:00**: `main` = `origin/main` = `4f8124d`. Uncommitted and the writer's: this file and the removal of 24 numbered copies. Uncommitted and not the writer's: `CMakeLists.txt` (rule that skips `name 2.cpp`), `cmake/NetplayVoice.cmake`, `dares_page.cpp`, `play_ui.cpp`, `main.cpp`, `plume_device.*`, SDL3 platform, `vk_compat.h`, `macos_vulkan.*` removal, macOS packaging. The copies and that CMake rule must both be committed before GitHub builds a release: its glob would otherwise compile the copies. Check for new copies before the final build: `git ls-files -co --exclude-standard | grep -E ' [0-9]+(\.|$)'`.
+
+**Other chats**
+- NASCAR cars `local_dabc8a18-4213-421b-afa7-a95aee32d1d2`: READY, nothing uncommitted. Reports the `eod-mods` Workshop live with five car packs at version 2, 128 cars raced on this Mac, version 1 updating itself to 2.
+- Paint Shop merge `local_05e47c55-fa4d-4f82-af5d-33069c9d092a`: READY, nothing uncommitted. Offers to replay its bumper and draft steps by mouse and controller on the final build: take this up before publishing. Its hand tests predate the Paint Shop restyle and used only the Rocket.
+- Vinyl lag `local_17b830ba-fca7-4c3b-add9-aec4c9e22cc5`: said its `runtime/ui` work is on main; `paint_place::View::frame` in `runtime/ui/paint_place_view.cpp` uses `page_kit`, so changes to `page_kit` affect it. No READY.
+- NASCAR tracks `local_04225802-e911-401b-a791-3df2f2d63df3` and Feats and dares `local_aa925194-77c8-4387-b379-435d9a0c7419`: no READY.
+- Messages are often reported "not delivered" although some were read. Check with the session tools; if a chat stays quiet, ask the owner to type to it.
+
+- NASCAR tracks, later message (its report, not checked by the writer; still no READY): `catsandsoup/eod-mods` is live with 32 tracks and 5 car packs. The Workshop service starts with the game (`workshop::service().start()` in `runtime/main.cpp`, skipped with `EOD_NETPLAY_NO_INTERNET`). Fixed in `src/workshop_service.cpp`: resuming short or damaged files, servers that cannot resume, failed pictures never retried, queue lost when the game is killed, hand-installed mods never updating. Page code unchanged. So the `main.cpp` edit is at least partly its work.
+
+**Final build and tests**
+- Order: everyone READY, commit and push with the owner's yes, one build in `build/`, full ctest, section 0a checks, paint replay, Windows under Wine, publish.
+- Failures reported by others at 07:55: SymbolsDB wants `docs/INDEX.md`, VulkanGS* byte differences, PlumeScene "Shared Plume scene draw failed", HUD tests not linking (`battle_driver_is_free_cam`), HUD and LOD tests not built. Older: `phase4a_display_vsync` (1) and `phase4b_culling_lod_fov` (4) also fail on `df12996`, before the Workshop UI. The five menu tests passed on 2026-12-24.
+
+**Release**
+- `.github/workflows/release.yml` ("Release builds") starts only by hand from the Actions tab, builds what is on GitHub, not this folder, and publishes by itself at the end. Its last run, 2026-12-15, succeeded after five failures. It needs the `EOD_DECOMP_TOKEN` secret.
+- It makes `eod-win64.zip`, `eod-macos-arm64.dmg`, a Linux archive and `SHA256SUMS`. The owner asked for Windows and Mac only: ask about the Linux one.
+- The tag picks the notes: `*-preview` uses `dist/prerelease-preview.md`; other `v*` becomes the latest full release with `dist/release-v1.0.md`; `v1.1.1*` uses its own; anything else is a development prerelease. The notes need rewriting for this version, and the version number is the owner's choice. Newest release online: `1.1.2_Review_Release`, 2026-12-18.
+- `tools/publish_release.sh` is the local way: clean tree, HEAD equal to `origin/main`, `gh` signed in. `gh` is not signed in on this Mac; `git push` works. The owner signs in themself. It also packs a Creation Kit, and the Windows archive must be supplied.
+- No retail disc files in any package. Nobody has reported running this version on a real Windows PC.
+
+**Test technique**
+- `build/eod --agent TOOL [JSON]` runs the game MCP tools from a shell. Use your own `game` name and stop it when done; others' test games may be running, so one at a time.
+- `game_ui` lists ids and rectangles to click. A mouse resting on a tile takes focus: move it to an empty spot before keyboard or controller checks. A long list needs wheel steps before an item exists in `game_ui`.
+- One-lap No-Rules Race with 32 cars reaches results in about a minute. Turn arrows by clicking near the tile's right edge.
+- The writer's scratch scripts are deleted.

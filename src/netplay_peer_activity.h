@@ -9,8 +9,8 @@ class PeerActivity {
 
 public:
     void heard() { last_heard_ = platform_time_us(); }
-    bool expired() const {
-        constexpr uint64_t timeout_us = 5000000;
+    bool expired(bool loading = false) const {
+        const uint64_t timeout_us = loading ? 30000000 : 5000000;
         const uint64_t now = platform_time_us();
         return now > last_heard_ && now - last_heard_ > timeout_us;
     }

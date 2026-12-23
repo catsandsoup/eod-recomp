@@ -163,14 +163,18 @@ bool GarageRelay::receive(const sockaddr_in &source, uint8_t *packet, int &size,
     case 'C':
         if (n == cookie_.size() && !ready()) {
             std::copy_n(body, n, cookie_.begin());
-            sent_at_ = 0;
+            sent_at_ = asked_at_ = 0;
         }
+        break;
+    case 'L':
+        if (watching()) receive_page(body, n, now);
         break;
     case 'R':
         if (n == 4 && (!ready() || std::memcmp(&generation_, body, 4) == 0)) {
             if (std::memcmp(&generation_, body, 4) != 0) admissions_.clear();
             std::memcpy(&generation_, body, 4);
             if (!ready()) ready_since_ = now;
+            if (sent_at_ && now > sent_at_) measure(now - sent_at_);
             last_reply_ = now;
             error_ = 0;
         }
@@ -209,6 +213,42 @@ bool GarageRelay::receive(const sockaddr_in &source, uint8_t *packet, int &size,
         break;
     }
     return true;
+}
+
+void GarageRelay::ask_page(int fd, uint64_t now) {
+    std::array<uint8_t, 36> request{};
+    request[0] = static_cast<uint8_t>(page_ >> 8); request[1] = static_cast<uint8_t>(page_);
+    std::copy(cookie_.begin(), cookie_.end(), request.begin() + 20);
+    asked_at_ = now;
+    transmit(fd, 'L', request.data(), request.size());
+}
+
+void GarageRelay::browse(int fd, uint64_t now) {
+    if (!watching()) return;
+    if (!server_.sin_port) { if (error_ == 'U') list_state_ = ListState::Unavailable; return; }
+    if (now < refresh_at_) return;
+    if (asked_at_ && now - asked_at_ < 1000000) return;
+    if (asked_at_ && ++unanswered_ >= 4) { list_state_ = ListState::Unavailable; lobbies_.clear(); page_ = 0; pages_.clear(); }
+    ask_page(fd, now);
+}
+
+void GarageRelay::receive_page(const uint8_t *body, size_t size, uint64_t now) {
+    if (size < 5 || (body[0] << 8 | body[1]) != page_ || !asked_at_) return;
+    const unsigned pages = static_cast<unsigned>(body[2] << 8 | body[3]);
+    size_t at = 5;
+    for (unsigned i = 0; i < body[4]; ++i) {
+        if (at >= size || at + 1 + body[at] > size) return;
+        if (auto lobby = PublicLobby::decode(body + at + 1, body[at])) pages_.push_back(std::move(*lobby));
+        at += 1 + body[at];
+    }
+    measure(now - asked_at_);
+    asked_at_ = 0; unanswered_ = 0;
+    if (page_ + 1u < pages && page_ < 200) { ++page_; return; }
+    page_ = 0;
+    lobbies_ = std::move(pages_); pages_.clear();
+    for (auto &lobby : lobbies_) lobby.ping_ms = static_cast<uint16_t>(std::min<uint32_t>(9999, lobby.ping_ms + server_ping_ms()));
+    list_state_ = ListState::Ready;
+    refresh_at_ = now + 3000000;
 }
 
 void GarageRelay::send(int fd, const sockaddr_in &destination, const std::vector<uint8_t> &packet) const {

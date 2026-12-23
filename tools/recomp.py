@@ -594,7 +594,10 @@ for _va in (0x137E14, 0x137F04, 0x137FE0, 0x1380E0, 0x138114, 0x138E9C, 0x138EB4
 for _va in (0x1B429C, 0x1B4E74, 0x1B5D60, 0x1B7050, 0x1BB724, 0x1BBAB4, 0x1BBB44, 0x1BC318):
     ABS_SITES[_va] = (None, BATTLE["kContestOrder"])
 for _va in (0x1B43A8, 0x1B523C, 0x1B5800, 0x1B5974, 0x1B726C, 0x1B75B4, 0x1B770C, 0x1B77BC, 0x1B7810, 0x1B7B9C,
-            0x1B98EC, 0x1BAA7C, 0x1BC300, 0x1BB710):
+            0x1B98EC, 0x1BAA7C, 0x1BC300, 0x1BB710,
+            # plain loads of entry 0: the leader (0x485280), the first car still running (0x485288), the gap to the
+            # leader. Left on the old, empty table, car 0 always led and a finisher drove on until car 0 was home.
+            0x1B52C0, 0x1B7314, 0x1B76B0):
     ABS_SITES[_va] = (None, BATTLE["kContestRankA"])
 for _va in (0x1B5244, 0x1B7874, 0x1BAC64, 0x1BC2E8, 0x1BB720):
     ABS_SITES[_va] = (None, BATTLE["kContestRankB"])
@@ -906,7 +909,7 @@ def check_patch_sites(elf):
         w = elf.read32(va)
         for near in range(va - 0x100, va + 0x100, 4):
             n = elf.read32(near)
-            if near not in ABS_SITES and (n & 0xFFFF) == (w & 0xFFFF) and (n >> 26) == 0x09 and (w >> 26) == 0x09:
+            if near not in ABS_SITES and (n & 0xFFFF) == (w & 0xFFFF) and (n >> 26) in (0x09, 0x23, 0x2B) and (w >> 26) == 0x09:
                 raise SystemExit("abs site %08x (%08x) uses the moved table of %08x but is not listed" % (near, n, va))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)

@@ -151,16 +151,31 @@ State extrapolate(const State &s, float seconds) {
     State o = s;
     // PHY-003: Dampen vertical dead-reckoning velocity so small bumps at 167-483ms RTT
     // never extrapolate remote cars several feet into the air.
-    o.pose[9]  += s.vel[0] * seconds;
-    const float vy_clamped = std::clamp(s.vel[1], -12.0f, 12.0f) * 0.35f;
-    o.pose[10] += vy_clamped * seconds;
-    o.pose[11] += s.vel[2] * seconds;
     float q[4]; matrix_to_quat(s.pose, q);
     // small-angle rotation by angular velocity (world space): q' = q + 0.5 * dt * (0,w) * q
-    float wx = s.ang[0] * seconds * .5f, wy = s.ang[1] * seconds * .5f, wz = s.ang[2] * seconds * .5f;
-    float nq[4] = {q[0] + wx * q[3] + wy * q[2] - wz * q[1], q[1] + wy * q[3] + wz * q[0] - wx * q[2],
-                   q[2] + wz * q[3] + wx * q[1] - wy * q[0], q[3] - wx * q[0] - wy * q[1] - wz * q[2]};
-    quat_to_matrix(nq, o.pose);
+    const auto turned = [&](float dt, float rows[9]) {
+        const float wx = s.ang[0] * dt * .5f, wy = s.ang[1] * dt * .5f, wz = s.ang[2] * dt * .5f;
+        const float nq[4] = {q[0] + wx * q[3] + wy * q[2] - wz * q[1], q[1] + wy * q[3] + wz * q[0] - wx * q[2],
+                             q[2] + wz * q[3] + wx * q[1] - wy * q[0], q[3] - wx * q[0] - wy * q[1] - wz * q[2]};
+        quat_to_matrix(nq, rows);
+    };
+    turned(seconds, o.pose);
+    float vx = s.vel[0], vz = s.vel[2];
+    // A gripping car follows an arc: use its velocity halfway through the turn. A spinning or
+    // sliding car keeps its straight-line momentum.
+    const float speed = std::hypot(vx, vz), along = std::fabs(vx * s.pose[6] + vz * s.pose[8]);
+    if (speed > 3.f && along > .9f * speed && std::fabs(s.ang[1]) < 1.5f) {
+        float mid[9]; turned(seconds * .5f, mid);
+        vx = vz = 0;
+        for (int r = 0; r < 3; ++r) {
+            const float part = s.vel[0] * s.pose[3 * r] + s.vel[1] * s.pose[3 * r + 1] + s.vel[2] * s.pose[3 * r + 2];
+            vx += part * mid[3 * r]; vz += part * mid[3 * r + 2];
+        }
+    }
+    o.pose[9] += vx * seconds;
+    const float vy_clamped = std::clamp(s.vel[1], -12.0f, 12.0f) * 0.35f;
+    o.pose[10] += vy_clamped * seconds;
+    o.pose[11] += vz * seconds;
     return o;
 }
 
@@ -172,18 +187,27 @@ void Remote::push(uint32_t tick, const State &s) {
     if (warp_gen_init_ && s.warp_gen != warp_gen_) {
         // Atomic coordinate warp: flush interpolation history so the remote
         // puppet snaps cleanly to its new position instead of streaking across the arena.
-        ring_.clear();
-        head_init_ = false;
+        restart_timeline();
         shown_init_ = false;
     } else if (stalled()) {
         // The native body has moved during the gap. Resume from that body
         // without interpolating through poses from before the outage.
-        ring_.clear();
-        head_init_ = false;
+        restart_timeline();
     }
     warp_gen_init_ = true;
     warp_gen_ = s.warp_gen;
     steps_since_sample_ = 0;
+    // The least delayed packets show the sender's true clock; the rest show the jitter. The slow
+    // fall follows a sender whose clock runs behind ours, or a route that became longer.
+    const float arrival = float(int64_t(tick) - int64_t(steps_));
+    if (ring_.empty()) offset_ = arrival;
+    else {
+        const float gap = float(tick - ring_.back().tick);
+        spacing_ = std::max(std::min(gap, 20.f), spacing_ + (gap - spacing_) * .1f);
+        const float late = offset_ - arrival;
+        offset_ -= late * (late < 0 ? 1.f : .03f);
+        jitter_ = std::max(std::max(late, 0.f), jitter_ * .985f);
+    }
     ring_.push_back({tick, s});
     if (ring_.size() > 90) ring_.erase(ring_.begin(), ring_.begin() + 30);
 }
@@ -192,8 +216,20 @@ State Remote::sample(float tick) const {
     for (const Entry &e : ring_) {
         if ((float)e.tick >= tick) {
             if (!prev) return e.s;
-            float span = (float)(e.tick - prev->tick);
-            return lerp(prev->s, e.s, span > 0 ? (tick - (float)prev->tick) / span : 1.f);
+            const float span = (float)(e.tick - prev->tick);
+            const float t = span > 0 ? (tick - (float)prev->tick) / span : 1.f;
+            State o = lerp(prev->s, e.s, t);
+            // Distant cars arrive several ticks apart: follow the curve their velocities describe.
+            if (span > 3) {
+                const float h = span / 60.f, t2 = t * t, t3 = t2 * t;
+                for (int i = 0; i < 3; ++i) {
+                    const float a = prev->s.pose[9 + i], b = e.s.pose[9 + i];
+                    // Skip a gap the velocities do not explain, such as a hard hit in between.
+                    if (std::fabs(b - a - .5f * h * (prev->s.vel[i] + e.s.vel[i])) > .5f) continue;
+                    o.pose[9 + i] = a + (b - a) * (3 * t2 - 2 * t3) + h * (prev->s.vel[i] * (t3 - 2 * t2 + t) + e.s.vel[i] * (t3 - t2));
+                }
+            }
+            return o;
         }
         prev = &e;
     }
@@ -210,15 +246,22 @@ float Remote::proximity_to(const State &car) const {
     if (squared <= 15.f * 15.f) return 1.f;
     return (50.f - std::sqrt(squared)) / 35.f;
 }
+float Remote::delay_ticks(int buffer_ms) const {
+    return std::min(std::max(buffer_ms * .06f, spacing_ + jitter_ + 1.f), 30.f);
+}
+uint32_t Remote::local_tick(uint32_t sender_tick, uint32_t local_now) const {
+    const float behind = float(int64_t(sender_tick) - int64_t(steps_)) - offset_;   // against its best arrivals
+    return local_now - std::min(uint32_t(std::lround(std::clamp(-behind, 0.f, 30.f))), local_now);
+}
 State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     if (!stalled()) ++steps_since_sample_;
-    const float newest = (float)ring_.back().tick;
+    const float sender_now = float(steps_++) + offset_;
     // A delayed bumper acts like an obstacle behind its owner's car.
     // Bring nearby cars toward their current positions for contact;
     // distant cars keep the configured jitter buffer.
     const float one_way_ms = .5f * std::min(rtt_ms, 500u);
-    const float offset_ms = -buffer_ms + proximity * (one_way_ms + buffer_ms);
-    const float target_tick = newest + offset_ms * (60.f / 1000.f);
+    const float delay = delay_ticks(buffer_ms);
+    const float target_tick = sender_now - delay + proximity * (one_way_ms * .06f + delay);
     if (!head_init_) { head_ = target_tick; head_init_ = true; }
     head_ += 1.f;
     // keep the play-head near newest - delay: speed up / slow down gently, jump only after a long gap

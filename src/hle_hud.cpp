@@ -198,6 +198,7 @@ void write_float(uint32_t address, float value) {
 // 2. Records the active minimap bounding box so f_00382228 clamps all car blip icons
 //    strictly inside the minimap frame.
 extern "C" void f_00381D40() {
+    if (battle_driver_is_free_cam()) return;
     const uint32_t mat_addr = g_ee.r[5].uw[0];
     const float x0 = g_ee.fpr[12].f;
     const float y0 = g_ee.fpr[13].f;

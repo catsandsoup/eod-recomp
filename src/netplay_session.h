@@ -89,6 +89,7 @@ public:
 private:
     void battle_frame(uint64_t now);
     void auto_drive(uint64_t t);
+    void poll_move(uint64_t t);
     struct Impl;
     std::unique_ptr<Impl> d_;
     bool in_event_ = false;

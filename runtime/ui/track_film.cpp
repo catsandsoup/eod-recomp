@@ -8,12 +8,16 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <thread>
 
+#include "../core/host_file.h"
 #include "../platform/platform.h"
 #include "overlay.h"
+
+extern std::string g_game_root;
 
 namespace track_film {
 namespace {
@@ -91,6 +95,16 @@ bool Decoder::open(const std::string &path) {
     for (int i = 0; i < 78 && next(); ++i) {}  // the title card: the menu already says the name
     first_ = at_;
     return w_ > 0 && w_ <= 1024 && h_ <= 1024 && refs_ > 0;
+}
+
+bool Decoder::still(std::vector<uint8_t> film) {
+    path_.clear();
+    data_ = std::move(film);
+    at_ = first_ = 0;
+    all_ = true;
+    pending_ = false;
+    w_ = h_ = refs_ = 0;
+    return next() && w_ > 0 && w_ <= 1024 && h_ <= 1024;
 }
 
 void Decoder::rewind() { at_ = first_; refs_ = 0; pending_ = false; }
@@ -465,6 +479,51 @@ uint32_t play(const std::string &track, float aspect) {
     p.cv.notify_one();
     if (!next.px.empty()) { p.tex = overlay_set_texture(p.tex, next.w, next.h, std::move(next.px)); p.showing = want; }
     return p.showing == want ? p.tex : 0;
+}
+
+bool still(const std::string &spot, std::vector<uint8_t> &rgba, int &w, int &h) {
+    const size_t at = spot.find('@');
+    if (at == std::string::npos || spot.find_first_of("/\\.") != std::string::npos) return false;
+    std::ifstream in(host_path(g_game_root + "/DATA/VIDEO/" + spot.substr(0, at) + ".PSS"), std::ios::binary);
+    in.seekg(std::streamoff(std::strtoull(spot.c_str() + at + 1, nullptr, 10)));
+    std::vector<uint8_t> file(768u << 10), film;  // the key frame, and the start of the next to know where it ends
+    in.read(reinterpret_cast<char *>(file.data()), std::streamsize(file.size()));
+    file.resize(size_t(std::max<std::streamsize>(in.gcount(), 0)));
+    for (size_t p = 0; p + 14 < file.size() && !file[p] && !file[p + 1] && file[p + 2] == 1;) {  // the picture's packets; sound and the rest are skipped
+        const uint8_t id = file[p + 3];
+        if (id == 0xBA) { p += 14 + (file[p + 13] & 7); continue; }
+        const size_t end = std::min(p + 6 + (size_t(file[p + 4]) << 8 | file[p + 5]), file.size());
+        if (id == 0xE0) if (const size_t from = p + 9 + file[p + 8]; from < end) film.insert(film.end(), file.begin() + long(from), file.begin() + long(end));
+        p = end;
+    }
+    Decoder d;
+    if (!d.still(std::move(film)) || d.width() < 64 || d.height() < 64) return false;
+    // The outermost lines are black or half drawn. Two moments share the picture line by line: where a line does not fit
+    // between its neighbours, it is made from them.
+    const int x0 = 8, y0 = 4, stride = (d.width() + 15) / 16 * 16;
+    w = d.width() - 16, h = d.height() - 10;
+    rgba.resize(size_t(w) * size_t(h) * 4);
+    for (int y = 0; y < h; ++y) {
+        const uint8_t *here = d.luma() + (y + y0) * stride, *over = here - stride, *under = here + stride;
+        const float cy = float(y + y0) * 0.5f - 0.25f;
+        const int c0 = int(cy);
+        const float fy = cy - float(c0);
+        for (int x = 0; x < w; ++x) {
+            const int sx = x + x0, a = over[sx], b = under[sx], v = here[sx], c = sx / 2, c2 = c + (sx & 1);
+            const float l = float((y & 1) && (v - a) * (v - b) > 60 ? (a + b) / 2 : v);
+            const auto mix = [&](const uint8_t *plane) {
+                const uint8_t *r0 = plane + c0 * (stride / 2), *r1 = r0 + stride / 2;
+                return (float(r0[c] + r0[c2]) * (1 - fy) + float(r1[c] + r1[c2]) * fy) * 0.5f - 128;
+            };
+            const float cb = mix(d.cb()), cr = mix(d.cr()), g = (l - 16) * 1.1644f;
+            uint8_t *out = &rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
+            out[0] = clip(int(g + 1.5960f * cr + 0.5f));
+            out[1] = clip(int(g - 0.3918f * cb - 0.8130f * cr + 0.5f));
+            out[2] = clip(int(g + 2.0172f * cb + 0.5f));
+            out[3] = 255;
+        }
+    }
+    return true;
 }
 
 }  // namespace track_film

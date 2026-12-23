@@ -10,6 +10,7 @@
 #include "netplay_event_completion.h"
 #include "netplay_invariants.h"
 #include "netplay_wire.h"
+#include "netplay_snapshot.h"
 
 #include <array>
 #include <string>
@@ -263,7 +264,7 @@ void test_headless_wire_and_relay_smoke() {
 // Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
 void test_wide_grid_wire() {
     using namespace netplay;
-    static_assert(kProtocol == 25 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(kProtocol == 26 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
     static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
     for (int n : {17, 32, 64, kMaxPlayers}) {
         // K_START participant mask: every guest slot survives, nothing else is set.
@@ -377,28 +378,35 @@ void test_mtu_chunking_128_cars() {
         return s;
     };
 
-    // 1. K_SNAP: chunked into <= kMaxSnapCarsPerPacket cars per datagram.
+    // 1. K_SNAP: 32-byte records, one datagram per guest per tick, no car starved on a full grid.
     {
-        size_t max_pkt = 0, decoded_slots = 0;
-        for (size_t start = 0; start < N; start += kMaxSnapCarsPerPacket) {
-            const size_t end = std::min(N, start + kMaxSnapCarsPerPacket);
-            Writer w;
-            w.u32(77u);
-            w.u8(static_cast<uint32_t>(end - start));
-            for (size_t i = start; i < end; ++i) put_car(w, static_cast<uint8_t>(i), 500u, make_car(i));
-            const size_t total_bytes = kOuterHeaderBytes + w.b.size();
-            max_pkt = std::max(max_pkt, total_bytes);
-            require(total_bytes <= kMaxDatagramBytes, "K_SNAP 128-car chunk exceeds 1200B MTU");
-            Reader r(w.b.data(), w.b.size());
-            require(r.u32() == 77u && r.u8() == (end - start), "K_SNAP header round-trip");
-            for (size_t i = start; i < end; ++i) {
-                uint8_t slot = 0; uint32_t tick = 0; netplay_car::State st{};
-                require(get_car(r, slot, tick, st) && slot == i && tick == 500u, "K_SNAP car round-trip");
-                ++decoded_slots;
-            }
-            require(r.ok && r.p == r.e, "K_SNAP chunk exact read");
+        namespace snap = netplay::snapshot;
+        static_assert(kOuterHeaderBytes + snap::kHostHeaderBytes + snap::kMaxCars * snap::kCarBytes <= kMaxDatagramBytes);
+        for (size_t i = 0; i < N; ++i) {
+            const auto car = make_car(i);
+            const auto record = snap::encode(static_cast<uint8_t>(i), 5, car);
+            uint8_t slot = 0; uint32_t age = 0; netplay_car::State got{};
+            require(snap::decode(record.data(), slot, age, got) && slot == i && age == 5, "K_SNAP record round-trip");
+            require(std::fabs(got.pose[9] - car.pose[9]) < .002f && std::fabs(got.vel[0] - car.vel[0]) < .02f &&
+                    got.gear == 2 && got.damage <= car.damage && got.damage > car.damage - .002f &&
+                    got.damage_stage == 1 && got.warp_gen == car.warp_gen, "K_SNAP record fields");
         }
-        require(decoded_slots == N && max_pkt <= kMaxDatagramBytes, "K_SNAP 128-car chunking complete");
+        for (const size_t guests : {size_t(1), size_t(31), size_t(127)}) {
+            snap::Schedule schedule;
+            std::vector<int> last(N, 0); int longest = 0, longest_near = 0; size_t cars = 0;
+            for (int tick = 1; tick <= 600; ++tick) {
+                for (size_t i = 0; i < N; ++i)   // a queue of cars 8 m apart
+                    schedule.add(static_cast<uint8_t>(i), snap::Schedule::rate(float(i * i) * 64.f, guests));
+                cars += schedule.send(N, snap::Schedule::budget(guests), [&](uint8_t slot) {
+                    longest = std::max(longest, tick - last[slot]);
+                    if (slot < 5) longest_near = std::max(longest_near, tick - last[slot]);
+                    last[slot] = tick;
+                });
+            }
+            require(cars <= 600 * snap::kMaxCars, "K_SNAP stays inside one datagram");
+            require(longest < int(netplay_car::Remote::kStallSteps), "no car waits long enough to stall");
+            require(longest_near <= (guests == 127 ? 8 : 3), "close cars stay fresh");
+        }
     }
 
     // 2. K_GRID: paginated <= kMaxGridCarsPerPacket cars per datagram + out-of-order reassembly.

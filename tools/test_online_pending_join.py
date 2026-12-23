@@ -27,7 +27,7 @@ def main():
     root = args.root.resolve()
     root.mkdir(parents=True)
     commands = root / "commands"
-    command = [sys.executable, str(Path(__file__).with_name("garage_relay.py")), "--bind", "127.0.0.1", "--port", "0"]
+    command = [str(Path(__file__).resolve().parents[1] / "build/garage_relay"), "--bind", "127.0.0.1", "--port", "0"]
     if not args.direct:
         command.append("--relay-only")
     relay = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)

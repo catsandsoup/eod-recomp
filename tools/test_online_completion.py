@@ -486,11 +486,10 @@ def main():
     public_paths = {}
     try:
         if args.garage_route:
-            args_service = [sys.executable, str(Path(__file__).with_name("garage_relay.py")), "--bind", "127.0.0.1",
+            args_service = [str(Path(__file__).resolve().parents[1] / "build/garage_relay"), "--bind", "127.0.0.1",
                             "--port", str(args.packaged_relay_port or 0)]
             if args.garage_route == "lost-welcome":
-                gateway = Path(__file__).resolve().parents[1] / "tests/test_garage_relay.py"
-                args_service = [sys.executable, "-B", str(gateway), "--drop-welcome"]
+                args_service += ["--lost-welcome"]
             if args.garage_route == "unavailable-direct":
                 args_service.append("--relay-only")
             service = subprocess.Popen(

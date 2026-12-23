@@ -86,6 +86,7 @@ void f_002C1338(void);
 void f_00120BE8(void);
 void f_001252C0(void);
 void f_00123958(void);
+void f_001255A0(void);
 void f_0012CC40(void);
 void f_002E06A0(void);
 void f_002E0AF8(void);
@@ -263,9 +264,15 @@ void request_world(const std::string &track) {
     if (const auto *t = mod_tracks::find(trim(track))) eod::engine::request_added_track(t->stem, t->archive, t->key);
     else eod::engine::request_track(track);
 }
+// The game's own order: let go of the lists it holds (0x1255A0), then read them again. It notes every list it opens in a
+// table of 32 with the Eve count right behind it, so reading again without letting go ends in "Too many eves".
+void reload_action_eves() {
+    if (ee_r32(0x003C4CF0)) native(f_001255A0);
+    native(f_00123958);
+}
 void load_action_eves(const std::string &track, const std::string &event) {
     const bool added = mod_tracks::select(trim(track)), special = special_events::select(event, trim(track));
-    if (added || special || ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
+    if (added || special || ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) reload_action_eves();
 }
 // The Eve that holds an event: its own for a dare or a cut event (src/special_events.h), else the track's.
 int find_event_eve(const std::string &track, const std::string &event) {
@@ -648,7 +655,7 @@ const std::vector<Vehicle> &vehicles() {
 }
 bool refresh() {
     if (g_ready) return true;
-    if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
+    if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) reload_action_eves();
     const uint32_t n = ee_r32(kEveCount), contests = ee_r32(kContestCount);
     const uint32_t table = ee_r32(kVehicleTable), nv = ee_r32(kVehicleCount);
     if (n == 0 || n > 64 || !table || nv == 0 || nv > 4096) return false;
@@ -975,7 +982,7 @@ int consume_main_menu_transition() {
     g_pending_transition = SessionTransition{};
     battle_events_end_blank_map();
     eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
-    if (ee_r32(kMode) != kActionMode) native(f_00123958);
+    if (ee_r32(kMode) != kActionMode) reload_action_eves();
     switch (tr.target) {
     case TransitionTarget::Career:
         P = Plan{};
@@ -1360,7 +1367,7 @@ extern "C" void f_002A1298(void) {
         g_unwind_watchdog_frames = 0;
         battle_events_end_blank_map();
         eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
-        if (ee_r32(kMode) != kActionMode) native(f_00123958);
+        if (ee_r32(kMode) != kActionMode) reload_action_eves();
         match_rules::set_active({});
         P = Plan{};
     }

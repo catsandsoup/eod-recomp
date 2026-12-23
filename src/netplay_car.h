@@ -43,11 +43,12 @@ void quat_to_matrix(const float q[4], float rows[9]);
 State lerp(const State &a, const State &b, float t);   // pose slerp, linear elsewhere
 State extrapolate(const State &s, float seconds);       // dead reckoning
 
-// Remote car timeline. Nearby solid cars use bounded prediction for contact;
-// at distance the play-head buffers snapshots to smooth network jitter.
+// Remote car timeline. Nearby solid cars use bounded prediction for contact; at distance the
+// play-head runs behind the sender. The sender's clock is estimated from its best arrivals, so
+// late packets do not move the play-head, and the delay grows with jitter and snapshot spacing.
 class Remote {
 public:
-    static constexpr float kExtrapolateMax = 8.f;
+    static constexpr float kExtrapolateMax = 20.f;   // a third of a second: overseas one-way time plus jitter
     static constexpr unsigned kStallSteps = 30;   // half a second without a newer snapshot
     void push(uint32_t tick, const State &s);
     bool ready() const { return !ring_.empty(); }
@@ -55,17 +56,23 @@ public:
     State advance(int buffer_ms = 100, float proximity = 0, unsigned rtt_ms = 0);
     bool stalled() const { return steps_since_sample_ == kStallSteps; }
     void follow_native(const State &s) { shown_ = s; }
-    void reset() { ring_.clear(); head_init_ = false; shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }
+    void reset() { restart_timeline(); shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }
+    float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
+    // The sender's tick on this machine's step clock, with arrival jitter removed.
+    uint32_t local_tick(uint32_t sender_tick, uint32_t local_now) const;
     float newest_tick() const { return ring_.empty() ? 0.f : (float)ring_.back().tick; }
 private:
     struct Entry { uint32_t tick; State s; };
     std::vector<Entry> ring_;
     float head_ = 0;
+    uint32_t steps_ = 0;                           // local world steps, the clock arrivals are measured on
+    float offset_ = 0, jitter_ = 0, spacing_ = 2;  // sender tick minus local step; lateness; gap between snapshots
     unsigned steps_since_sample_ = 0;
     bool head_init_ = false, shown_init_ = false;
     bool warp_gen_init_ = false;
     uint8_t warp_gen_ = 0;
     State shown_;
+    void restart_timeline() { ring_.clear(); head_init_ = false; jitter_ = 0; spacing_ = 2; }
     State sample(float tick) const;
 };
 }  // namespace netplay_car
