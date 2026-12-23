@@ -79,6 +79,7 @@ struct PickOption {
 struct PickScreen {
     std::string title, note, back_label, back_help;  // note: shown under the title ("" none)
     std::vector<PickOption> options;
+    int start = 0;  // the option highlighted first
 };
 void eve_pick_open(const PickScreen &screen);  // game thread
 bool eve_pick_active();

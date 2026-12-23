@@ -4866,6 +4866,8 @@ void overlay_frame() {
         open_menu(true);
         g_menu->set_tab(frontend::Tab::Play);
         g_menu->set_session_kind(game_frontend::SessionKind::Career);
+        const auto pick = unified_results::eve_pick_screen();
+        g_menu->select((pick.note.empty() ? 1 : 2) + pick.start);  // below the title and the note
     }
     const bool results_open = unified_results::active() && !g_open;
     if (results_open) {  // the results view owns the input until Continue / Restart

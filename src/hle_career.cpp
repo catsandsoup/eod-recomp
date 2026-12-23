@@ -866,6 +866,7 @@ extern "C" void f_003711E8(void) {
         cars.back_help = "Choose a different Eve.";
         const int current = (int)guest_call(f_002E2EC8, 0);
         const int count = (int)guest_call(f_002E1BB0, 0);
+        cars.start = current;  // the car being driven, so a quick confirm never swaps it for the first in the garage
         for (int slot = 0; slot < count; ++slot) {
             const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
             const std::string name = guest_str(guest_call(f_0012A460, vehicle) + 0x08, 32);
