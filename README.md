@@ -1,6 +1,6 @@
 # Test Drive: Eve of Destruction Remastered
 
-![A pack of wrecks charges the camera at full speed](docs/img/hero.jpg)
+![A yellow school bus leans into Mankato's banked turn alongside the field](docs/img/gallery/eod-mankato-bus.jpg)
 
 ### The 2004 demolition derby cult classic is back. Bigger, louder and online.
 
@@ -14,7 +14,7 @@ It's free. Bring your own copy of the original game, and go wreck something.
 
 ## 128 Cars. One Track. No Survivors.
 
-![Dozens of cars pile into each other in a packed battle](docs/img/battle.jpg)
+![A school bus T-bones the Phantom under a floodlit suspension bridge](docs/img/school-bus-battle-floodlit-bridge.jpg)
 
 The original gave you a handful of rivals. The remaster gives you a stampede. Fill any race, derby or battle with **up to 128 cars**, each with its own name and its own grudge. Wreck one and you'll know exactly who it was. So will they.
 
@@ -24,7 +24,7 @@ Every track is drawn in full, all the way to the horizon, at your screen's own r
 
 ## Take It Online
 
-![Cars fight for position on the dirt](docs/img/race.jpg)
+![Trading paint under the lights at Anoka](docs/img/online-anoka-race.jpg)
 
 **Eve of Destruction finally goes online.** Host a game, share a short Garage Code, and your friends are in.
 
@@ -35,13 +35,11 @@ Every track is drawn in full, all the way to the horizon, at your screen's own r
 
 Prefer the couch? **Two to four players in split-screen**, in races, derbies, battles and every new party mode.
 
-![Four players share one screen](docs/img/split-screen.jpg)
+![Two players share one screen in a battle](docs/img/2-player-split-screen-battle.jpg)
 
 ---
 
 ## Paint It. Then Wreck It.
-
-![The Paint Shop, with a car mid-makeover](docs/img/paint-shop.jpg)
 
 The all-new **Paint Shop** hands you the whole car. Brush, fill and layer. Drop racing numbers, stripes and vinyls onto any panel and slide them into place. Dye the interior. Do it all with a controller, a mouse or a keyboard.
 
@@ -51,13 +49,11 @@ Your paint goes where you go: into races, into Career, and online for everyone e
 
 ## The Workshop
 
-![The in-game Workshop](docs/img/workshop.jpg)
-
 New tracks and cars, inside the game, one press away. Pick one, install it, race it. They even keep themselves up to date.
 
 **Waiting for you now:** 32 NASCAR tracks, from Daytona and Talladega to Watkins Glen, and five packs of stock cars, trucks and modifieds to race on them.
 
-![Stock cars run nose to tail](docs/img/nascar.jpg)
+![A stock car trades paint with a station wagon at night](docs/img/nascar-stock-car-night-battle.jpg)
 
 ---
 
@@ -78,7 +74,7 @@ The classics are here too: Detention, Gauntlet, Red Rover, Trailer Race, Chicken
 
 ## Career, Wide Open
 
-![A battered car heads out into Career free roam](docs/img/career.jpg)
+![A battered car heads out into Career free roam](docs/img/gallery/eod-career-free-roam.jpg)
 
 Start in a trailer with a rusty wreck. End up a legend. The full Career is here, with every shop, rival and Eve, and now you can play it your way: open every event from day one, buy any car on the lot, or keep it exactly as tough as it was in 2004.
 
