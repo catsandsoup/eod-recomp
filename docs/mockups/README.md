@@ -3,7 +3,7 @@ For agents. Mock-ups define how a screen looks and behaves before it is built in
 
 | Feature | Where | Status | Spec |
 |---|---|---|---|
-| Workshop, mod manager, lobby mod sharing, hero shots | `workshop/current/index.html` | CURRENT: owner likes it, no final sign-off yet. Do not build | `docs/WORKSHOP_SPEC.md` |
+| Workshop, mod manager, lobby mod sharing, hero shots | `workshop/to-build/index.html` | TO BUILD: signed off by the owner 2026-12-23 | `docs/WORKSHOP_SPEC.md` |
 | Workshop flow test | `workshop/archive/01-low-fidelity/index.html` | ARCHIVED: replaced by the above | same |
 | Garage, Paint Shop, Parts, Design Library (81 screens) | `paint_shop/remaster/index.html` | BUILT in part: approved targets, check the acceptance file for what is live | `docs/PAINT_SHOP_*.md` |
 | First Paint Shop sketches | `paint_shop/01_*.jpg` to `03_*.jpg`, `paint_shop/2399DCAB*.jpeg` | ARCHIVED: replaced by `remaster/`. Left in place | none |

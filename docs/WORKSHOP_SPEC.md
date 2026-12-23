@@ -53,8 +53,8 @@ Rules: cap catalog at 4 MB; reject unknown schema, bad ids, unsafe paths, or mis
 - `ModManager` sections become Workshop and MyMods (section 4.2). Remember tombstones: an uninstalled mod is never re-added by auto-update or a collection update.
 - Threading: no network, hashing or disk on the UI or game thread. During a race, pause downloads and hashing.
 
-## 4. Workshop UX (researched 2026-12-23; prototype approved by owner: NOT YET)
-Reference: high-fidelity mock-up `docs/mockups/workshop/current/index.html` (guide: `docs/mockups/workshop/README.md`). It defines flow, wording, layout and motion; where it and 4.3-4.6 differ, the mock-up wins and this file gets fixed. Mod data, sizes of non-track items and lobby players in it are examples. Do not start C++ UI until the owner signs it off.
+## 4. Workshop UX (researched 2026-12-23; mock-up signed off by owner: 2026-12-23)
+Reference: high-fidelity mock-up `docs/mockups/workshop/to-build/index.html` (guide: `docs/mockups/workshop/README.md`). It defines flow, wording, layout and motion; where it and 4.3-4.6 differ, the mock-up wins and this file gets fixed. Mod data, sizes of non-track items and lobby players in it are examples.
 
 ### 4.1 Evidence -> decision
 Strength: G = published guidance, C = player complaint threads (small samples, show a real failure, not how common it is).
@@ -103,7 +103,7 @@ Same content is also reachable where players already are: last tile of the track
 | Off | "Turned off" | TURN ON |
 | Failed | "Didn't install" | TRY AGAIN |
 | Needs newer game | "Needs game 1.3" | none; reason shown in the hero |
-RACE NOW starts at once with the last car, mode and rules (couch rule: fewest presses to racing); if any of those does not fit the track, open race setup instead. "Set up a race" is in Details. RACE WHEN READY auto-starts only if the player is still on that item with no dialog open; otherwise a toast says it is ready. PROPOSED, part of the owner's mock-up sign-off. No other state words are allowed anywhere.
+RACE NOW starts at once with the last car, mode and rules (couch rule: fewest presses to racing); if any of those does not fit the track, open race setup instead. "Set up a race" is in Details. RACE WHEN READY auto-starts only if the player is still on that item with no dialog open; otherwise a toast says it is ready. Included in the signed-off mock-up. No other state words are allowed anywhere.
 Install All: dialog with count and total size, skips owned items, one failure never stops the rest.
 
 ### 4.5 Lobby
