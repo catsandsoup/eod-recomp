@@ -395,11 +395,29 @@ struct CleanCoat {
     std::vector<uint8_t> rust;     // factory rust, for players who keep it
     std::vector<uint8_t> details;  // RGBA, alpha 0 where only paint shows
 };
+// Lamps, grilles and roof signs whose picture is too close to the bodywork
+// around it to be found by comparison. Texels, end exclusive.
+struct MarkedDetail { std::string_view stem; uint8_t x0,y0,x1,y1; float tone; bool colour; };
+constexpr MarkedDetail kMarkedDetails[]={
+    {"algar",86,7,125,14,.6f,false},
+    {"ambulance",45,10,51,18,1.f,true},{"ambulance",45,23,51,32,1.f,true},{"ambulance",45,37,51,45,1.f,true},
+    {"ambulance",166,32,220,36,1.f,false},{"ambulance",172,36,214,43,1.f,false},
+    {"copcar",205,76,225,108,1.f,true},
+    {"durand",3,7,61,14,.6f,false},{"durand",66,4,93,10,.6f,false},{"durand",99,4,126,10,.6f,false},
+    {"fillmore",196,47,208,81,.8f,false},
+    {"guerilla",70,4,128,13,.6f,false},
+    {"hearse",175,108,233,123,1.f,false},
+    {"moth",93,4,135,13,.5f,false},
+    {"rocket",6,7,21,11,.6f,false},{"rocket",44,7,60,11,.6f,false},
+    {"rocket",69,3,95,10,.5f,false},{"rocket",102,3,127,10,.5f,false},
+    {"taxi",63,54,75,77,1.f,true},
+};
 // used: 1 where the body mesh samples the picture (the rest is packing filler),
 // 2 on its front and rear faces, the only places lamps and grilles live.
 // mirror: the texel on the opposite side of the car, or itself.
 CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint32_t w,uint32_t h,
-                            const std::vector<uint8_t>& used,const std::vector<uint32_t>& mirror) {
+                            const std::vector<uint8_t>& used,const std::vector<uint32_t>& mirror,
+                            std::string_view stem,const std::vector<uint8_t>& factory) {
     CleanCoat out;
     const size_t n=paints.size(),count=size_t(w)*h;
     if(!n||!count||used.size()!=count||mirror.size()!=count)return out;
@@ -498,6 +516,10 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
             return inside>=6&&shape.size()*28<count;
         });
     }
+    {
+        const auto half=keep;
+        for(size_t k=0;k<count;++k)if(used[k]==2&&half[mirror[k]])keep[k]=1;
+    }
     // Close pinholes and round off ragged edges on lamps and grilles.
     for(int pass=0;pass<3;++pass){
         const auto before=keep;
@@ -517,6 +539,15 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
         const float y=.5f*luma(colour[k].data())+.5f*median(scratch);
         for(int c=0;c<3;++c)out.details[k*4+c]=clamp_u8(y);
         out.details[k*4+3]=255;
+    }
+    if(w==256&&h==128&&factory.size()==count*4)for(const auto& mark:kMarkedDetails){
+        if(mark.stem!=stem)continue;
+        for(int y=mark.y0;y<mark.y1;++y)for(int x=mark.x0;x<mark.x1;++x){
+            const size_t k=size_t(y)*w+size_t(x);
+            const float grey=luma(colour[k].data())*mark.tone;
+            for(int c=0;c<3;++c)out.details[k*4+c]=mark.colour?factory[k*4+c]:clamp_u8(grey);
+            out.details[k*4+3]=255;out.rust[k]=0;
+        }
     }
     return out;
 }
@@ -1098,6 +1129,7 @@ const char *finish_kind_name(FinishKind finish) {
         case FinishKind::Pearl:    return "Pearl";
         case FinishKind::Chrome:   return "Chrome";
         case FinishKind::Rust:     return "Rust";
+        case FinishKind::Iridescent: return "Iridescent";
         default:                   return "Solid";
     }
 }
@@ -1119,6 +1151,7 @@ FinishKind finish_kind_from_name(std::string_view name) {
     if (low == "pearl")    return FinishKind::Pearl;
     if (low == "chrome")   return FinishKind::Chrome;
     if (low == "rust")     return FinishKind::Rust;
+    if (low == "iridescent") return FinishKind::Iridescent;
     return FinishKind::Solid;
 }
 
@@ -1794,7 +1827,7 @@ void Studio::populate_stock_paints() {
                 }
                 if (set.size()==5) paints=std::move(set);
             }
-            const CleanCoat coat = derive_clean_coat(paints, w, h, used, mirror);
+            const CleanCoat coat = derive_clean_coat(paints, w, h, used, mirror, car_stem_, factory_paint_ ? factory_paint_->rgba : std::vector<uint8_t>{});
             if (coat.width) {
                 auto map=std::make_shared<RasterImage>(),details=std::make_shared<RasterImage>();
                 map->width=details->width=w; map->height=details->height=h; map->rgba.assign(size_t(w)*h*4u,255);
@@ -2051,6 +2084,27 @@ RayHit Studio::update_pointer(float norm_x, float norm_y, float aspect) {
     return last_hit_;
 }
 
+RayHit Studio::aim_artwork(float norm_x, float norm_y, float aspect, float height) {
+    const RayHit hit = update_pointer(norm_x, norm_y, aspect);
+    if (!hit.hit || hit.tri_idx >= triangles_.size()) return hit;
+    const PaintSurface surface = surface_of(triangles_[hit.tri_idx]);
+    if (surface == PaintSurface::Body) return hit;
+    float low = std::numeric_limits<float>::max(), high = std::numeric_limits<float>::lowest();
+    for (const auto &t : triangles_) if (surface_of(t) == surface)
+        for (const auto &p : t.v) { low = std::min(low, p[1]); high = std::max(high, p[1]); }
+    const float half = std::min(height, surface_height(surface) * kBumperArtworkFit) * model_radius_;
+    const float target = std::clamp(hit.pos[1], low + half, std::max(low + half, high - half));
+    const float step = target > hit.pos[1] ? -.002f : .002f;
+    RayHit best = hit;
+    for (int i = 1; i <= 60; ++i) {
+        const RayHit next = raycast_screen(pointer_x_, pointer_y_ + step * float(i), aspect);
+        if (!next.hit || next.tri_idx >= triangles_.size() || surface_of(triangles_[next.tri_idx]) != surface ||
+            std::abs(next.pos[1] - target) >= std::abs(best.pos[1] - target)) break;
+        best = next;
+    }
+    return last_hit_ = best;
+}
+
 // ============================================================================
 // Canvas Resolution & 20-Step Undo/Redo Ring Buffer
 // ============================================================================
@@ -2197,7 +2251,7 @@ bool Studio::redo() {
 static uint8_t read_paint_effect(const JsonVal &object) {
     const auto *value = object.find("paint_effect");
     const double effect = value ? value->as_num() : 0.0;
-    return effect == 1.0 || effect == 2.0 ? static_cast<uint8_t>(effect) : 0;
+    return effect == 1.0 || effect == 2.0 || effect == 3.0 ? static_cast<uint8_t>(effect) : 0;
 }
 
 PaintMaterial material_properties(FinishKind finish) {
@@ -2207,6 +2261,8 @@ PaintMaterial material_properties(FinishKind finish) {
     case FinishKind::Pearl: return {0.25f, 0.3f, 0.85f, 2};
     case FinishKind::Chrome: return {0.09f, 1.0f, 0.0f};
     case FinishKind::Rust: return {0.94f, 0.12f, 0.0f};
+    // Metallic holds the second colour, as a turn around the hue circle.
+    case FinishKind::Iridescent: return {0.2f, 0.35f, 1.0f, 3};
     default: return {0.28f, 0.0f, 0.65f};
     }
 }
@@ -2228,7 +2284,7 @@ PaintMaterial Studio::base_material() const {
 
 bool Studio::set_base_material(PaintMaterial material) {
     if (!open_ || source_read_only_ || !std::isfinite(material.roughness) ||
-        !std::isfinite(material.metallic) || !std::isfinite(material.clearcoat) || material.effect > 2) return false;
+        !std::isfinite(material.metallic) || !std::isfinite(material.clearcoat) || material.effect > 3) return false;
     auto it = std::find_if(layers_.begin(), layers_.end(), [](const auto &layer) {
         return (layer.kind == "fill" || layer.kind == "stock") && layer.visible && !layer.locked;
     });
@@ -3897,7 +3953,14 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
 
     // Retain a physical material channel when any actual visible artwork
     // layer has an authored finish or wear. Pure color layers stay substrate-neutral.
-    const bool mapped=std::any_of(layers_.begin(),layers_.end(),[](const Layer& layer) {
+    // Lamps, grilles and vents keep their own surface when the paint around them
+    // is chrome, matte or anything else special.
+    const bool detail_material=details_&&std::any_of(layers_.begin(),layers_.end(),[&](const Layer& layer) {
+        const bool preview=preview_override_active_&&preview_override_finish_!=FinishKind::Solid;
+        return layer.kind=="stock"&&layer.visible&&(layer.stock_tinted||(preview_override_active_&&!preview_finish_only_))&&
+            (preview||layer.pbr||layer.finish!=FinishKind::Solid);
+    });
+    const bool mapped=detail_material||std::any_of(layers_.begin(),layers_.end(),[](const Layer& layer) {
         if(layer.surface!=PaintSurface::Body || !layer.visible || layer.opacity<=0.f)return false;
         if(layer.kind=="paint" && layer.asset_key.starts_with(kWearPrefix))return true;
         return (layer.kind=="text" || layer.kind=="decal" || layer.kind=="paint" || layer.kind=="import") &&
@@ -3909,7 +3972,7 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
     if(!mapped)material_canvas_.clear();
     auto packed_material=[](PaintMaterial m) {
         const auto q=[](float a){return static_cast<uint8_t>(std::lround(clampf(a,0.f,1.f)*255.f));};
-        return std::array<uint8_t,4>{q(m.roughness),q(m.metallic),q(m.clearcoat),q(m.effect*.5f)};
+        return std::array<uint8_t,4>{q(m.roughness),q(m.metallic),q(m.clearcoat),pack_paint_effect(m.effect)};
     };
     auto layer_material_rgba=packed_material(preview_material());
     bool blend_material_layer=mapped;
@@ -4062,6 +4125,18 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
                         const auto* src=tint?tinted:sp;
                         blend(drow + static_cast<size_t>(x) * 4u,src[0],src[1],src[2],
                               (static_cast<float>(sp[3]) / 255.0f) * layer_op);
+                        if (mapped && coat_map) {
+                            const size_t at=(size_t(y)*width_+size_t(x))*4u;
+                            const auto own=[&](const std::array<uint8_t,4>& from,float amount) {
+                                auto* m=material_canvas_.data()+at;
+                                for(int ch=0;ch<3;++ch)m[ch]=clamp_u8(m[ch]+amount*(from[ch]-m[ch]));
+                                if(amount>=.5f)m[3]=from[3];
+                            };
+                            static const auto rust_surface=packed_material(material_properties(FinishKind::Rust));
+                            static const auto detail_surface=packed_material({.34f,0.f,.5f,0});
+                            if(layer.keep_rust)own(rust_surface,coat_map[at]/255.f*layer_op);
+                            own(detail_surface,details_scaled_->rgba[at+3]/255.f*layer_op);
+                        }
                     }
                 }
             }

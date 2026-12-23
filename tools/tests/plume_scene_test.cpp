@@ -23,10 +23,10 @@ bool matches(const uint8_t *pixel, int r, int g, int b) {
     return std::abs(pixel[0] - r) <= 1 && std::abs(pixel[1] - g) <= 1 && std::abs(pixel[2] - b) <= 1;
 }
 
-enum class Draw { Classic, ModernFog, ModernTexture, ModernZeroAlpha, PaintStandard, PaintFlake, PaintPearl };
+enum class Draw { Classic, ModernFog, ModernTexture, ModernZeroAlpha, PaintStandard, PaintFlake, PaintPearl, PaintIridescent };
 
 bool render(RenderDevice &dev, PipelineCache &scene, Draw draw, uint32_t *observed = nullptr) {
-    const bool paint = draw == Draw::PaintStandard || draw == Draw::PaintFlake || draw == Draw::PaintPearl;
+    const bool paint = draw == Draw::PaintStandard || draw == Draw::PaintFlake || draw == Draw::PaintPearl || draw == Draw::PaintIridescent;
     const bool modern = draw != Draw::Classic && !paint;
     auto queue = dev.createCommandQueue(RenderCommandListType::DIRECT);
     if (!queue) return false;
@@ -68,7 +68,7 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw, uint32_t *observ
     std::memcpy(mesh_bytes + vertex_offset, vertices, sizeof vertices);
     if (paint) {
         auto *v=reinterpret_cast<Vertex*>(mesh_bytes+vertex_offset);
-        for (size_t i=0;i<3;++i) { v[i].n[2]=127; v[i].n[3]=1; }
+        for (size_t i=0;i<3;++i) { v[i].n[2]=-127; v[i].n[3]=1; }
     }
     std::memcpy(mesh_bytes + index_offset, indices, sizeof indices);
     mesh->unmap();
@@ -123,10 +123,11 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw, uint32_t *observ
         push.mode[2] = 1u << 27;        // unlit
     }
     if(paint) {
-        const uint32_t effect=draw==Draw::PaintFlake?1u:draw==Draw::PaintPearl?2u:0u;
+        const uint32_t effect=draw==Draw::PaintFlake?1u:draw==Draw::PaintPearl?2u:draw==Draw::PaintIridescent?3u:0u;
         push.mode[0]=1u|(1u<<2)|0x400u|(effect<<27); // textured car body, authored effect
         push.mode[2]=0xC0000000u|(12u<<16)|(6u<<21)|(3u<<26);
-        push.light[0]=-.2f;push.light[2]=.98f;push.light[3]=.2f;
+        push.light[0]=-.2f;push.light[2]=-.98f;  // the eye is at z = -1
+        push.light[3]=.2f;
         push.diffuse[0]=push.diffuse[1]=push.diffuse[2]=80.f;
         push.ambient[0]=push.ambient[1]=push.ambient[2]=20.f;
         const float half_z=.98f;std::memcpy(&push.mode[3],&half_z,sizeof half_z);
@@ -186,11 +187,12 @@ int main(int argc,char** argv) {
     native::scene::PipelineCache scene;
     if(!scene.initialize(*dev))return 1;
     if(argc==2&&std::strcmp(argv[1],"--paint-only")==0){
-        uint32_t standard=0,flake=0,pearl=0;
+        uint32_t standard=0,flake=0,pearl=0,iridescent=0;
         const bool standard_ok=render(*dev,scene,Draw::PaintStandard,&standard);
         const bool flake_ok=render(*dev,scene,Draw::PaintFlake,&flake);
         const bool pearl_ok=render(*dev,scene,Draw::PaintPearl,&pearl);
-        if(!standard_ok||!flake_ok||!pearl_ok||standard==flake||standard==pearl){
+        const bool iridescent_ok=render(*dev,scene,Draw::PaintIridescent,&iridescent);
+        if(!standard_ok||!flake_ok||!pearl_ok||!iridescent_ok||standard==flake||standard==pearl||standard==iridescent){
             std::fprintf(stderr,"Classic authored paint material test failed\n");return 1;
         }
         return 0;

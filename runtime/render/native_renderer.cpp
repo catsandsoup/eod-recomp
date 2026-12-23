@@ -7651,7 +7651,7 @@ void set_livery_material(uint64_t livery_id, bool enabled, float roughness, floa
     };
     it->second->paint_material_bits = enabled
         ? 0x40000000u | (quantize(roughness, 31u) << 16) |
-          (quantize(metallic, 31u) << 21) | (quantize(clearcoat, 15u) << 26) | (effect <= 2 ? effect : 0u)
+          (quantize(metallic, 31u) << 21) | (quantize(clearcoat, 15u) << 26) | (effect <= 3 ? effect : 0u)
         : 0u;
 #else
     (void)livery_id; (void)enabled; (void)roughness; (void)metallic; (void)clearcoat; (void)effect;

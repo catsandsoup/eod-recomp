@@ -305,6 +305,8 @@ struct PaintStudioUiState {
     ImVec2 uv_min{}, uv_max{};
     float pointer_x = .5f, pointer_y = .5f, stroke_u = .5f, stroke_v = .5f;
     int color_channel = 0;
+    float panel_width=0,panel_height=0,fitted_width=0,fitted_height=0,upright_rotation=0;
+    bool upright_flip=false;
     uint32_t candidate = 0;
     uint32_t art_color = 0;
     uint32_t preview_layer = 0;
@@ -486,6 +488,8 @@ bool ps_preview_part(Studio &studio,const PaintPartTarget &part,uint32_t rgba,Fi
     auto &s=g_ps_ui;
     if(s.part_preview&&s.part_candidate==rgba&&s.part_candidate_finish==finish)return true;
     if(s.part_preview){studio.cancel_edit();s.part_preview=false;}
+    // Already painted this way: an open preview would only lock Save & Apply.
+    if(const auto &coat=studio.part_coats()[part.part];coat.painted&&coat.rgba==(rgba|0xFFu)&&(coat.finish==finish||part.part==paint_studio::CarPart::Rims))return true;
     if(!studio.begin_edit())return false;
     if(!studio.set_part_coat(part.part,{true,rgba,finish})){studio.cancel_edit();return false;}
     s.part_preview=true;s.part_candidate=rgba;s.part_candidate_finish=finish;return true;
@@ -1948,34 +1952,42 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.last_transform_u=s.u;s.last_transform_v=s.v;s.last_transform_w=s.width;s.last_transform_h=s.height;s.last_transform_rot=s.rotation;
                     s.last_vinyl_skew=s.vinyl_skew;s.last_projector_triangle=triangle;s.last_projector_depth=s.projector_depth;s.last_projector_angle=s.projector_angle;
                 };
+                // New artwork takes its size and upright angle from the panel under
+                // the pointer, until the player sets either by hand.
+                const auto settle_on_panel=[&]{
+                    if(!s.projector_mode||triangle>=mesh.size())return;
+                    const auto surface=surface_of(mesh[triangle]);
+                    if(s.panel_height>0&&s.width==s.fitted_width&&s.height==s.fitted_height){s.width=s.panel_width;s.height=s.panel_height;}
+                    s.panel_height=0;
+                    if(surface!=paint_studio::PaintSurface::Body)if(const float fit=studio.surface_height(surface)*paint_studio::Studio::kBumperArtworkFit;s.height>fit){
+                        s.panel_width=s.width;s.panel_height=s.height;
+                        s.width=std::max(.01f,s.width*fit/s.height);s.height=std::max(.01f,fit);
+                        s.fitted_width=s.width;s.fitted_height=s.height;
+                    }
+                    // Retail UV islands can be rotated and reflected. Give new
+                    // artwork an upright basis on this panel, without altering
+                    // stored transforms or the stock albedo.
+                    if((s.rotation!=0||s.transform_flip)&&(s.rotation!=s.upright_rotation||s.transform_flip!=s.upright_flip))return;
+                    using namespace paint_studio::projection;
+                    Frame panel;
+                    if(!frame(mesh,triangle,s.u,s.v,panel,false,surface))return;
+                    const auto camera=studio.get_camera_basis();
+                    const V3 down=std::abs(panel.normal[1])<.8f ? V3{0,-1,0} : mul(vec(camera.up),-1);
+                    const float angle=std::atan2(-dot(down,panel.right),dot(down,panel.down));
+                    const auto horizontal=add(mul(panel.right,std::cos(angle)),mul(panel.down,std::sin(angle)));
+                    s.rotation=s.upright_rotation=angle*57.2957795f;
+                    s.transform_flip=s.upright_flip=dot(horizontal,vec(camera.right))<0;
+                };
                 if(s.mode==PaintMode::Placement){
                     if(s.position_valid && !s.preview_layer && changed_transform()&&studio.begin_edit()){
-                        // Panel-sized artwork would show only a slice on a bumper.
-                        if(s.projector_mode&&triangle<mesh.size())if(const auto surface=surface_of(mesh[triangle]);surface!=paint_studio::PaintSurface::Body){
-                            const float fit=studio.surface_height(surface)*.85f;
-                            if(s.height>fit){s.width=std::max(.01f,s.width*fit/s.height);s.height=std::max(.01f,fit);}
-                        }
-                        // Retail UV islands can be rotated and reflected. Give new
-                        // artwork an upright basis on this panel, without altering
-                        // stored transforms or the stock albedo.
-                        if(s.projector_mode && s.rotation==0 && !s.transform_flip){
-                            using namespace paint_studio::projection;
-                            Frame panel;
-                            if(triangle<mesh.size()&&frame(mesh,triangle,s.u,s.v,panel,false,surface_of(mesh[triangle]))){
-                                const auto camera=studio.get_camera_basis();
-                                const V3 down=std::abs(panel.normal[1])<.8f ? V3{0,-1,0} : mul(vec(camera.up),-1);
-                                const float angle=std::atan2(-dot(down,panel.right),dot(down,panel.down));
-                                const auto horizontal=add(mul(panel.right,std::cos(angle)),mul(panel.down,std::sin(angle)));
-                                s.rotation=angle*57.2957795f;
-                                s.transform_flip=dot(horizontal,vec(camera.right))<0;
-                            }
-                        }
+                        settle_on_panel();
                         s.preview_layer=s.text_placement?studio.add_text_layer(s.text,s.u,s.v,s.width,s.height,s.rotation,s.text_fill,s.mirror,s.text_style):studio.add_stripe_or_decal(kPaintShapes[s.selected_shape].shape,s.u,s.v,s.width,s.height,s.rotation,s.art_color,s.mirror);
                         if (!s.preview_layer)studio.cancel_edit();
                         else if(s.mirror)studio.set_mirror_readable(s.preview_layer,s.mirror_mode==1||(s.mirror_mode==3&&s.text_placement));
                         s.last_transform_u=-1;
                     }
                     if(s.preview_layer&&changed_transform()){
+                        if(triangle!=s.last_projector_triangle)settle_on_panel();
                         update_transform(s.preview_layer,s.transform_flip);
                         if(!s.projector_valid){studio.cancel_edit();s.preview_layer=0;}
                     }
@@ -2044,10 +2056,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     ImGui::TextWrapped("Cosmetic wear is independent of crash damage.");
                     ImGui::PopStyleVar();
                 } else {
-                    struct FinishCard{FinishKind kind;const char *id,*label;};
-                    constexpr FinishCard cards[]={{FinishKind::Solid,"ps_finish_solid","Gloss"},{FinishKind::Matte,"ps_finish_matte","Matte"},
-                        {FinishKind::Metallic,"ps_finish_metallic","Metallic"},{FinishKind::Pearl,"ps_finish_pearl","Pearl"},
-                        {FinishKind::Chrome,"ps_finish_chrome","Chrome"},{FinishKind::Rust,"ps_finish_rust","Weathered"}};
+                    struct FinishCard{FinishKind kind;const char *id,*label;int tile;};
+                    constexpr FinishCard cards[]={{FinishKind::Solid,"ps_finish_solid","Gloss",0},{FinishKind::Matte,"ps_finish_matte","Matte",1},
+                        {FinishKind::Metallic,"ps_finish_metallic","Metallic",2},{FinishKind::Pearl,"ps_finish_pearl","Pearl",3},
+                        {FinishKind::Iridescent,"ps_finish_iridescent","Iridescent",-1},{FinishKind::Chrome,"ps_finish_chrome","Chrome",4},{FinishKind::Rust,"ps_finish_rust","Weathered",5}};
                     bool preview=false;
                     const auto *part=ps_part_target(s.paint_target);
                     if(part&&(part->part==paint_studio::CarPart::Rims||!studio.part_coats()[part->part].painted)){
@@ -2055,14 +2067,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         ImGui::TextWrapped(part->part==paint_studio::CarPart::Rims?"Rims take a colour only. Choose another region to change its finish.":"Paint this bumper first, then choose its finish.");
                         ImGui::PopTextWrapPos();
                         at(22,120);if(button("ps_finish_body","Change the body finish",{332*px,34*px})){s.paint_target.clear();s.focus="ps_finish_solid";}
-                    }else for(int i=0;i<6;++i){const auto &card=cards[i];at(22+(i%3)*112,56+(i/3)*102);
-                        const auto a=ImGui::GetCursorScreenPos();const bool fire=button(card.id,"##finish",{104*px,96*px},true,(part?ps_part_finish(studio,*part):studio.active_finish())==card.kind);
+                    }else for(int i=0;i<7;++i){const auto &card=cards[i];at(22+(i%4)*84,56+(i/4)*102);
+                        const auto a=ImGui::GetCursorScreenPos();const bool fire=button(card.id,"##finish",{80*px,96*px},true,(part?ps_part_finish(studio,*part):studio.active_finish())==card.kind);
                         widgets.back().label=card.label;auto *draw=ImGui::GetWindowDrawList();
                         const auto color=ps_region_color(studio);
                         const auto tint=IM_COL32(paint_studio::rgba_r(color),paint_studio::rgba_g(color),paint_studio::rgba_b(color),255);
-                        if(materials_tex)paint_ui::kit::DrawMaterialTile(draw,{a.x+8*px,a.y+8*px},{a.x+96*px,a.y+64*px},i,tint,px,materials_tex);
-                        else paint_shop_reference_cards::material_sample(draw,{a.x+52*px,a.y+34*px},25*px,color,card.kind);
-                        const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+52*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
+                        if(materials_tex&&card.tile>=0)paint_ui::kit::DrawMaterialTile(draw,{a.x+6*px,a.y+8*px},{a.x+74*px,a.y+64*px},card.tile,tint,px,materials_tex);
+                        else paint_shop_reference_cards::material_sample(draw,{a.x+40*px,a.y+36*px},25*px,color,card.kind);
+                        const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+40*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
                         if(fire&&part){studio.set_applied_comparison(false);const auto rgba=color;ps_apply_part(studio,*part,rgba,card.kind);s.suppress_preview=true;}
                         else if(fire){studio.set_applied_comparison(false);studio.fill_whole_car(studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
                         else if(!studio.applied_comparison()&&((!s.last_input_pad&&!s.keyboard_nav&&ImGui::IsItemHovered())||((s.last_input_pad||s.keyboard_nav)&&s.focus==card.id&&!s.suppress_preview))&&!consumed){
@@ -2082,15 +2094,27 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     at(22,449);if(button("ps_keep_rust",studio.keep_rust()?"Keep rust: On":"Keep rust: Off",{162*px,34*px},studio.can_keep_rust(),studio.keep_rust())){
                         studio.set_applied_comparison(false);ps_cancel_preview(studio);studio.set_keep_rust(!studio.keep_rust());}
                     if(native_garage::live_owner()){at(192,457);ImGui::TextDisabled("Live Career damage");}
-                    if(!finish_properties_open){
+                    const bool second_color=!part&&studio.active_finish()==FinishKind::Iridescent;
+                    if(!finish_properties_open&&!second_color){
                         const auto color=ps_region_color(studio);
                         at(22,498);color_widget("##finish_chip",color,{34*px,30*px});ImGui::SameLine();
                         ImGui::Text("%s   #%06X",paint_studio::finish_kind_name(part?ps_part_finish(studio,*part):studio.active_finish()),unsigned(color>>8));
                     }
+                    if(!finish_properties_open&&second_color){
+                        auto material=studio.base_material();
+                        const auto color=ps_region_color(studio);
+                        float h,sat,val,r,g,b;ImGui::ColorConvertRGBtoHSV(paint_studio::rgba_r(color)/255.f,paint_studio::rgba_g(color)/255.f,paint_studio::rgba_b(color)/255.f,h,sat,val);
+                        ImGui::ColorConvertHSVtoRGB(std::fmod(h+material.metallic,1.f),.85f,std::max(val,.55f),r,g,b);
+                        at(22,496);ImGui::ColorButton("##second_color",{r,g,b,1},ImGuiColorEditFlags_NoTooltip,{34*px,26*px});ImGui::SameLine();
+                        ImGui::SetNextItemWidth(170*px);const bool changed=slider("ps_second_color","Second color",material.metallic,0,1,"");
+                        if(s.scalar_id.empty()&&ImGui::IsItemActivated())studio.begin_edit();
+                        if(changed){studio.set_applied_comparison(false);studio.set_base_material(material);}
+                        if(s.scalar_id.empty()&&ImGui::IsItemDeactivated()&&studio.edit_active())studio.commit_edit();
+                    }
                     if(finish_properties_open){auto material=studio.base_material();
                         auto adjust_material=[&](const char *id,const char *label,float &v){ImGui::SetNextItemWidth(190*px);const bool changed=slider(id,label,v,0,1,"%.2f");
                             if(s.scalar_id.empty()&&ImGui::IsItemActivated())studio.begin_edit();if(changed){studio.set_applied_comparison(false);studio.set_base_material(material);}if(s.scalar_id.empty()&&ImGui::IsItemDeactivated()&&studio.edit_active())studio.commit_edit();};
-                        at(22,492);adjust_material("ps_roughness","Roughness",material.roughness);adjust_material("ps_metallic","Metallic",material.metallic);adjust_material("ps_clearcoat","Clearcoat",material.clearcoat);
+                        at(22,492);adjust_material("ps_roughness","Roughness",material.roughness);adjust_material("ps_metallic",material.effect==3?"Second color":"Metallic",material.metallic);adjust_material("ps_clearcoat","Clearcoat",material.clearcoat);
                     }
                 }
             } else if(s.tab==PaintTab::Presets) {
@@ -3233,7 +3257,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }
         if(!s.last_input_pad&&surface&&s.transform_handle<=1&&(!manipulating||lmb)) {
             s.pointer_x=g_mx/w;s.pointer_y=g_my/h;
-            const auto hit=studio.update_pointer(s.pointer_x,s.pointer_y,static_cast<float>(w)/h);
+            const float aspect=static_cast<float>(w)/h;
+            const auto hit=s.mode==PaintMode::Placement&&s.projector_mode?studio.aim_artwork(s.pointer_x,s.pointer_y,aspect,s.height):studio.update_pointer(s.pointer_x,s.pointer_y,aspect);
             if(hit.hit){s.position_valid=true;s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}else if(click_started)s.position_valid=false;
             if(click_started&&hit.hit&&s.mode==PaintMode::Placement){s.anchor_locked=true;s.focus="ps_stamp_vinyl";}
         }

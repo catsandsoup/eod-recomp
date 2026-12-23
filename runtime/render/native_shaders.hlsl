@@ -56,6 +56,7 @@ struct VOut {
     [[vk::location(2)]] float f : FOG;        // GS fog coefficient F (0..255), Gouraud like RGBA
     [[vk::location(3)]] float w : TEXCOORD1;  // clip w = 1 / GS Q (VU1 div Q, vf0w, w)
     [[vk::location(4)]] float3 paint_normal : TEXCOORD2;
+    [[vk::location(5)]] float3 paint_view : TEXCOORD3;  // to the camera, model space
 };
 
 VOut classic_vertex(VIn i) {
@@ -81,6 +82,13 @@ VOut classic_vertex(VIn i) {
     o.f = (float)((obj.mode.z >> 8) & 0xFF);
     o.uv = i.uv;
     o.w = o.pos.w;
+    // The camera is the one model-space point whose clip x, y and w are all 0.
+    o.paint_view = float3(0, 1, 0);
+    if (obj.mode.x & M_SPEC) {
+        const float3 yw = cross(obj.cy.xyz, obj.cw.xyz), wx = cross(obj.cw.xyz, obj.cx.xyz), xy = cross(obj.cx.xyz, obj.cy.xyz);
+        const float volume = dot(obj.cx.xyz, yw);
+        if (volume != 0.0) o.paint_view = -(obj.cx.w * yw + obj.cy.w * wx + obj.cw.w * xy) / volume - i.p;
+    }
     o.paint_normal = i.n.w != 0 ? float3(i.n.xyz) / 128.0 : float3(0, 1, 0);
     return o;
 }
@@ -263,9 +271,8 @@ POut shadow_ps(VOut i) {
 
 // Opt-in authored car paint in the Classic renderer. Albedo is sRGB reflectance;
 // the shader evaluates direct GGX microfacet lighting and a second dielectric
-// clearcoat lobe in linear space. The existing model-space lighting packet
-// supplies incident and half vectors. Ambient lighting approximates indirect
-// illumination; the current Classic pipeline does not supply a reflection map.
+// clearcoat lobe in linear space. The model-space lighting packet supplies the
+// light; reflections come from paint_surroundings.
 float3 paint_fresnel(float3 f0, float vh) {
     return f0 + (1.0 - f0) * pow(1.0 - saturate(vh), 5.0);
 }
@@ -309,22 +316,55 @@ float3 pearl_reflectance(float cosine) {
     return 0.055 + 0.035*cos(6.2831853*optical_path/float3(650.0,530.0,450.0));
 }
 
-float3 authored_paint(float3 albedo_srgb, float3 normal, float2 uv) {
+// Colour-shift paint: panels facing the viewer show the chosen colour, panels
+// turning away move round the hue circle to the second one.
+float3 iridescent_shift(float3 rgb, float turn, float facing) {
+    const float high = max(rgb.r, max(rgb.g, rgb.b)), range = high - min(rgb.r, min(rgb.g, rgb.b));
+    float hue = 0.0;
+    if (range > 1e-4) {
+        hue = high == rgb.r ? (rgb.g - rgb.b) / range : high == rgb.g ? 2.0 + (rgb.b - rgb.r) / range : 4.0 + (rgb.r - rgb.g) / range;
+        hue /= 6.0;
+    }
+    const float t = smoothstep(0.12, 0.8, 1.0 - facing);
+    hue = frac(hue + 1.0 + t * (turn > 0.5 ? turn - 1.0 : turn));
+    const float saturation = lerp(high > 1e-4 ? range / high : 0.0, 0.85, t);
+    const float value = max(high, 0.55 * t);
+    return value * lerp(1.0.xxx, saturate(abs(frac(hue + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0), saturation);
+}
+
+// What polished paint and chrome reflect: dark ground, a bright horizon, a sky
+// that dims overhead and one long soft light above. Rougher paint blurs it.
+float paint_surroundings(float3 r, float roughness) {
+    const float blur = 0.03 + 0.75 * roughness;
+    const float sky = lerp(1.0, 0.32, smoothstep(0.0, 0.75, r.y));
+    const float ground = lerp(0.16, 0.05, saturate(-r.y * 2.0));
+    const float strip = smoothstep(0.62 - blur * 0.5, 0.66, r.y) * (1.0 - smoothstep(0.80, 0.84 + blur * 0.5, r.y));
+    return lerp(ground, sky, smoothstep(-blur, blur, r.y)) + 1.1 * strip * (1.0 - 0.8 * roughness);
+}
+
+float3 authored_paint(float3 albedo_srgb, float3 normal, float3 to_camera, float2 uv) {
     const bool mapped = (obj.mode.x & (1u<<12)) != 0; // authored hardware filtering only
     const float4 mapped_material = mapped ? authored_material_map.Sample(smp,uv) : 0.0.xxxx;
     const float roughness = max(0.05, mapped ? mapped_material.r : float((obj.mode.z >> 16) & 31) / 31.0);
-    const float metallic = mapped ? mapped_material.g : float((obj.mode.z >> 21) & 31) / 31.0;
+    float metallic = mapped ? mapped_material.g : float((obj.mode.z >> 21) & 31) / 31.0;
     const float coat = mapped ? mapped_material.b : float((obj.mode.z >> 26) & 15) / 15.0;
-    const float3 base = pow(saturate(albedo_srgb), 2.2);
     const float3 n = normalize(normal);
     const float3 l = normalize(obj.light.xyz + float3(0, 1e-6, 0));
-    const float3 h = normalize(float3(obj.light.w, obj.diffuse.w, asfloat(obj.mode.w)) + float3(0, 1e-6, 0));
-    const float3 view = normalize(reflect(-l, h));
+    const float3 view = normalize(to_camera + float3(0, 1e-6, 0));
+    const float3 h = normalize(l + view + float3(0, 1e-6, 0));
     const float nl = saturate(dot(n, l));
-    const float nv = max(1e-3, saturate(dot(n, view)));
+    const float nv = max(1e-3, saturate(abs(dot(n, view))));  // thin panels are seen from both sides
     const float nh = saturate(dot(n, h));
     const float vh = saturate(dot(view, h));
-    const uint effect = mapped ? (uint)round(mapped_material.a*2.) : (obj.mode.x >> M_WMS_SHIFT) & 3u;
+    uint effect = (obj.mode.x >> M_WMS_SHIFT) & 3u;
+    if (mapped) {  // a category, so never read it between two texels
+        uint tw, th;
+        authored_material_map.GetDimensions(tw, th);
+        const uint code = (uint)round(authored_material_map.Load(int3(min(uint2(frac(uv) * float2(tw, th)), uint2(tw - 1, th - 1)), 0)).a * 4.0);
+        effect = code == 4u ? 2u : code == 3u ? 3u : code == 2u ? 1u : 0u;
+    }
+    if (effect == 3u) { albedo_srgb = iridescent_shift(saturate(albedo_srgb), metallic, nv); metallic = 0.45; }
+    const float3 base = pow(saturate(albedo_srgb), 2.2);
     const float3 dielectric = effect == 2u ? pearl_reflectance(vh) : float3(0.04,0.04,0.04);
     const float3 f0 = lerp(dielectric, base, metallic);
     const float3 f = paint_fresnel(f0, vh);
@@ -355,7 +395,15 @@ float3 authored_paint(float3 albedo_srgb, float3 normal, float2 uv) {
                            smith_mask(nl, coat_roughness) / max(4.0 * nv * nl, 1e-4);
     const float3 direct = (substrate * (1.0 - coat_f) + coat_ggx * coat_f * nl) *
                           (obj.diffuse.rgb / 128.0) * 3.14159265;
-    const float3 ambient = obj.ambient.rgb / 128.0 * (base * (1.0 - metallic) + f0 * (0.25 + 0.75 * roughness));
+    const float3 mirror = reflect(-view, n);
+    const float3 facing_f0 = lerp(effect == 2u ? pearl_reflectance(nv) : float3(0.04,0.04,0.04), base, metallic);
+    const float3 facing_f = facing_f0 + (effect == 3u ? 0.0 : 1.0) * (max(1.0 - roughness, facing_f0) - facing_f0) * pow(1.0 - nv, 5.0);
+    // Colour-shift paint keeps its colour where other coats turn to white glare.
+    const float coat_facing = paint_fresnel(float3(0.04,0.04,0.04), nv).r * coat * (effect == 3u ? 0.35 : 1.0);
+    const float3 room = (obj.ambient.rgb + 0.5 * obj.diffuse.rgb) / 128.0;
+    const float3 ambient = obj.ambient.rgb / 128.0 * base * (1.0 - metallic) +
+                           room * (facing_f * paint_surroundings(mirror, roughness) * (1.0 - coat_facing) +
+                                   coat_facing * paint_surroundings(mirror, coat_roughness));
     return pow(saturate(direct + ambient), 1.0 / 2.2);
 }
 
@@ -381,7 +429,7 @@ POut ps_main(VOut i) {
             a = tcc ? (tfx == 2 ? t.a + va : t.a) : va;
         }
         if ((m & M_SPEC) && (obj.mode.z & 0xC0000000u) == 0xC0000000u)
-            rgb = authored_paint(t.rgb / 255.0, i.paint_normal, i.uv) * 255.0;
+            rgb = authored_paint(t.rgb / 255.0, i.paint_normal, i.paint_view, i.uv) * 255.0;
     } else {
         rgb = v;
         a = va;

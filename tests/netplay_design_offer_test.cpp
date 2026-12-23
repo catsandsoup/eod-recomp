@@ -60,7 +60,7 @@ void loopback_gift(const Offer& offer,const std::string& bytes){
 }
 #endif
 int main(){
-    assert(kProtocol==23);
+    assert(kProtocol==25);
     const std::string digest(64,'a');
     Offer original{7,0,2,"Host","Guest",digest,"Derby 65"};
     assert(valid(original));Writer w;put(w,original);

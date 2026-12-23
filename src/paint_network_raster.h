@@ -32,7 +32,7 @@ inline bool encode(const std::vector<uint8_t>& rgba, uint32_t width, uint32_t he
                    const Pixel& material, size_t budget, std::vector<uint8_t>& out) {
     const size_t raw = rgba_bytes(width, height);
     out.clear();
-    if (!raw || rgba.size() != raw || budget < header_bytes || material[0] > 3) return false;
+    if (!raw || rgba.size() != raw || budget < header_bytes || material[0] > 4) return false;
     out.assign(material.begin(), material.end());
     out.push_back(1);
     const size_t limit = std::min(budget, raw + header_bytes);
@@ -77,7 +77,7 @@ inline bool decode_single(std::span<const uint8_t> encoded, uint32_t width, uint
                    std::vector<uint8_t>* rgba) {
     const size_t raw=rgba_bytes(width,height);
     if (rgba) rgba->clear();
-    if (!raw || encoded.size()<header_bytes || encoded.size()>direct_budget || encoded[0]>3) return false;
+    if (!raw || encoded.size()<header_bytes || encoded.size()>direct_budget || encoded[0]>4) return false;
     const uint8_t codec=encoded[4];
     if (codec==0) {
         if (encoded.size()!=raw+header_bytes) return false;
@@ -201,7 +201,7 @@ inline bool decode(std::span<const uint8_t> encoded,uint32_t width,uint32_t heig
     }
     if(encoded.size()<header_bytes || encoded[4]!=2)return decode_single(encoded,width,height,rgba);
     if(rgba)rgba->clear();
-    if(encoded.size()<mapped_header_bytes||encoded.size()>direct_budget||encoded[0]>3)return false;
+    if(encoded.size()<mapped_header_bytes||encoded.size()>direct_budget||encoded[0]>4)return false;
     uint32_t n=0;for(unsigned i=0;i<4;++i)n|=uint32_t(encoded[5+i])<<(8*i);
     constexpr size_t framing=header_bytes+4;
     if(n<header_bytes||n>encoded.size()-framing-header_bytes)return false;

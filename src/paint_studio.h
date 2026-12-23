@@ -30,6 +30,12 @@ enum class CameraPreset : uint32_t {
     Count
 };
 
+// Finish effect in the alpha channel of a material picture: none, flakes, pearl
+// and iridescent. The values for the first three are in saved designs.
+constexpr uint8_t pack_paint_effect(uint8_t effect) {
+    return effect==1?128:effect==2?255:effect==3?192:0;
+}
+
 enum class FinishKind : uint32_t {
     Solid = 0,
     Metallic,
@@ -37,6 +43,7 @@ enum class FinishKind : uint32_t {
     Pearl,
     Chrome,
     Rust,
+    Iridescent,
     Count
 };
 
@@ -269,6 +276,9 @@ public:
     float projector_model_scale() const { return model_radius_*2.f; }
     RayHit raycast_screen(float norm_x, float norm_y, float aspect) const;
     RayHit update_pointer(float norm_x, float norm_y, float aspect);
+    // As update_pointer, but artwork of this height aimed at a bumper is slid up
+    // or down until all of it lands on the bumper.
+    RayHit aim_artwork(float norm_x, float norm_y, float aspect, float height);
 
     // Canvas resolution & Undo/Redo (20-step ring buffer)
     void set_resolution(uint32_t width, uint32_t height);
@@ -290,6 +300,7 @@ public:
     bool surface_mirrors(PaintSurface surface) const;
     // Height of a surface in the units vinyl sizes use.
     float surface_height(PaintSurface surface) const;
+    static constexpr float kBumperArtworkFit = .85f;
     bool fill_part(const std::string &part_name, uint32_t rgba);
     bool fill_raster_layer(uint32_t layer_id,uint32_t rgba,const std::string& part_name = {});
     uint32_t add_wear_layer(const WearSettings &settings);

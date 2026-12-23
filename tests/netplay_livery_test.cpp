@@ -9,7 +9,7 @@ using namespace netplay::livery;
 namespace raster=paint_network_raster;
 
 int main(){
-    assert(kProtocol==24);
+    assert(kProtocol==25);
     constexpr uint32_t width=2048,height=1024;
     std::vector<uint8_t> rgba(raster::rgba_bytes(width,height));
     for(size_t n=0;n<rgba.size();n+=4) {
@@ -44,8 +44,8 @@ int main(){
     for(size_t cut=1;cut<200;++cut)assert(!raster::decode(std::span(dressed).first(dressed.size()-cut),width,height,nullptr));
     parts.bumpers[1]={2048,1024,material,std::vector<uint8_t>(2048*1024*4)};assert(!raster::encode_parts(bytes,parts,raster::relay_budget,dressed));
     assert(raster::encode_parts(bytes,{},raster::relay_budget,dressed)&&dressed==bytes);
-    auto unknown=bytes;unknown[0]=4;assert(!raster::decode(unknown,width,height,nullptr));
-    assert(!raster::encode(rgba,width,height,raster::Pixel{4,80,170,192},raster::relay_budget,decoded));
+    auto unknown=bytes;unknown[0]=5;assert(!raster::decode(unknown,width,height,nullptr));
+    assert(!raster::encode(rgba,width,height,raster::Pixel{5,80,170,192},raster::relay_budget,decoded));
     auto make=[&](uint32_t vehicle,const std::string& layout){return make_asset(3,vehicle,layout,bytes,width,height,width,height);};
     auto a=make(851,std::string(64,'a'));assert(a.verified());
     assert(!make(851,"bad").verified());

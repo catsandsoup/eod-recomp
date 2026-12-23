@@ -443,7 +443,9 @@ void test_native_document_workflows(const std::filesystem::path &tmp_root) {
     studio.fill_whole_car(0x243344FFu);
     CHECK(paint_studio::material_properties(paint_studio::FinishKind::Metallic).effect == 1);
     CHECK(paint_studio::material_properties(paint_studio::FinishKind::Pearl).effect == 2);
-    CHECK(!studio.set_base_material({.35f, .75f, .6f, 3}));
+    CHECK(paint_studio::material_properties(paint_studio::FinishKind::Iridescent).effect == 3);
+    CHECK(paint_studio::finish_kind_from_name(paint_studio::finish_kind_name(paint_studio::FinishKind::Iridescent)) == paint_studio::FinishKind::Iridescent);
+    CHECK(!studio.set_base_material({.35f, .75f, .6f, 4}));
     CHECK(studio.set_base_material({.35f, .75f, .6f, 2}));
     CHECK(g_stub.effect == 2);
     CHECK(g_stub.pbr_enabled);

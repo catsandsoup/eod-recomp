@@ -129,7 +129,7 @@ bool read_material(const Json& info, ShareMetadata& m) {
     };
     auto pbr=info.find("pbr");if(pbr!=info.end()){if(!pbr->is_boolean())return false;m.pbr=pbr->get<bool>();}
     auto effect=info.find("paint_effect");if(effect!=info.end()){
-        if(!effect->is_number_unsigned()||effect->get<uint64_t>()>2)return false;
+        if(!effect->is_number_unsigned()||effect->get<uint64_t>()>3)return false;
         m.paint_effect=effect->get<uint8_t>();
     }
     m.part_coats.clear();
@@ -238,7 +238,7 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
                 !number(layer,"group_id",0,UINT32_MAX-1) || !number(layer,"mirror_id",0,UINT32_MAX-1) ||
                 !number(layer,"skew",-1,1) || !number(layer,"projector_triangle",0,UINT32_MAX) ||
                 !number(layer,"projector_depth",0.005,1) || !number(layer,"projector_angle",1,89) ||
-                !number(layer,"roughness",0.05,1) || !number(layer,"metallic",0,1) || !number(layer,"clearcoat",0,1) || !number(layer,"paint_effect",0,2) ||
+                !number(layer,"roughness",0.05,1) || !number(layer,"metallic",0,1) || !number(layer,"clearcoat",0,1) || !number(layer,"paint_effect",0,3) ||
                 !number(layer,"text_face",0,2) || !number(layer,"text_align",0,2) ||
                 !number(layer,"text_tracking",0.25,3) || !number(layer,"text_width",0.25,1) || !number(layer,"text_outline",0,0.10)) {
                 error = "Layer transform values exceed supported ranges"; return false;

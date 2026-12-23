@@ -24,7 +24,10 @@ inline void material_sample(ImDrawList* draw, ImVec2 center, float radius,
     const float r=paint_studio::rgba_r(rgba)/255.f;
     const float g=paint_studio::rgba_g(rgba)/255.f;
     const float b=paint_studio::rgba_b(rgba)/255.f;
-    const float base[3]={r,g,b};
+    float shifted[3]={r,g,b},hue,sat,val;
+    ImGui::ColorConvertRGBtoHSV(r,g,b,hue,sat,val);
+    ImGui::ColorConvertHSVtoRGB(std::fmod(hue+mat.metallic,1.f),.85f,std::max(val,.55f),shifted[0],shifted[1],shifted[2]);
+    const float front[3]={r,g,b};
     constexpr int grid=40;
     const float cell=2*radius/grid;
     for(int y=0;y<grid;++y)for(int x=0;x<grid;++x) {
@@ -32,6 +35,8 @@ inline void material_sample(ImDrawList* draw, ImVec2 center, float radius,
         const float rr=nx*nx+ny*ny;
         if(rr>=1)continue;
         const float nz=std::sqrt(1-rr);
+        float base[3];
+        for(int c=0;c<3;++c)base[c]=finish==FinishKind::Iridescent?front[c]+(shifted[c]-front[c])*std::clamp((1.f-nz)*1.6f,0.f,1.f):front[c];
         const float light=std::max(0.f,-.38f*nx-.49f*ny+.78f*nz);
         const float reflected=std::max(0.f,-.22f*nx-.35f*ny+.91f*nz);
         const float spec=std::pow(reflected,3.f+70.f*(1.f-mat.roughness))*mat.clearcoat;
