@@ -22,6 +22,11 @@ uint32_t battle_events_career_ai(const char *eve_name);
 // $EOD_MOD_DIR/battle-alternates).
 void battle_events_set_alternate_root(const char *path);
 
+// Runs after the outermost native Eve load, before the Battle variants: src/mod_tracks.cpp adds the selected track.
+extern void (*battle_events_after_native_eves)();
+// Relocates a VALT image at `base` in guest memory as the native resource loader does; 0 when it is malformed.
+uint32_t battle_events_relocate_table(uint32_t base, uint32_t size);
+
 // Temporarily expose a Battle contest on the hidden EmptyTrack Eve for a mounted
 // creator world. End it after the session returns to its native menu.
 int battle_events_begin_blank_map(uint32_t eve);

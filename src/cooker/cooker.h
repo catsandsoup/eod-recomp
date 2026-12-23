@@ -33,6 +33,10 @@ struct CookReport {
 
 CookReport cook_disc(const CookOptions&);
 
+// Cooks one track archive that is not part of the disc (a track mod) to `out`. Written beside it, then renamed.
+bool cook_added_track(const std::filesystem::path& disc_root, const std::filesystem::path& trk,
+                      const std::filesystem::path& out, std::string& error);
+
 // True when cooked_dir/manifest.bin exists, schema == kAssetSchemaVersion, and all listed files are present.
 bool manifest_is_current(const std::filesystem::path& cooked_dir, eod::assets::Manifest* out = nullptr);
 

@@ -47,8 +47,11 @@ std::string status_line();
 bool retry_cook();
 
 // Queues an acquire of the cooked world for a track the player picked ("Anoka", "Woodly",
-// "ANOKA.TRK", ...). Unknown names are logged and ignored.
+// "ANOKA.TRK", ...). An unknown name is logged and leaves no active world.
 void request_track(std::string_view track);
+// The same for a track that is not on the disc (a track mod): `trk` is cooked on first use to
+// <app_data>/cooked_mods/<stem>-<key>.eodtrack, `key` being the file's content hash.
+void request_added_track(std::string_view stem, const std::filesystem::path& trk, std::string_view key);
 void set_active_event(std::string_view event_name);
 std::string active_event();
 const core::TrackWorld* active_track();

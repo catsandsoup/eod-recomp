@@ -49,6 +49,9 @@ class Worker {
     Worker &operator=(const Worker &) = delete;
 
     bool install_file(const fs::path &pkg);   // false = duplicate of an unfinished job (no-op)
+    // Queues every .eodmod lying in <root>/ or <root>/import/ (at most one look every 2 s; a file that failed is tried
+    // again once it changes). An installed file moves to <root>/import/imported/.
+    void install_dropped();
     bool uninstall(const std::string &id);
     bool gc();
 
@@ -87,6 +90,8 @@ class Worker {
     std::thread thread_;
     bool stop_ = false;
     bool wake_ = false;
+    Clock::time_point next_look_{};
+    std::set<std::string> seen_;   // path|size|time of files already queued
     std::minstd_rand rng_{std::random_device{}()};
 };
 

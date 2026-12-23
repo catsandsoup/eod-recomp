@@ -11,6 +11,7 @@
 
 #include "mod_types.h"
 
+#include <atomic>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -62,6 +63,9 @@ class Library {
     std::vector<fs::path> local_mount_stack() const;  // content dirs, lowest priority first
     std::vector<std::pair<std::string, fs::path>> music_packs() const;  // enabled Music mods: id, content dir
 
+    // Changes whenever the installed set, order or an enable flag changes.
+    uint64_t revision() const { return revision_.load(std::memory_order_acquire); }
+
     bool migrate_legacy(std::string &err);
 
   private:
@@ -81,6 +85,7 @@ class Library {
     std::vector<fs::path> stack_locked() const;
 
     mutable std::mutex mu_;
+    mutable std::atomic<uint64_t> revision_{0};
     fs::path root_;
     bool open_ = false;
     std::vector<std::string> order_;
@@ -94,7 +99,12 @@ class Library {
 // ActiveProfile = [profile_overlay (if non-empty, highest), then the library stack, highest first].
 // Unmounts ActiveProfile when nothing is left. While an online session is active only profile_overlay mounts.
 void apply_local_mounts(const Library &lib, const std::string &profile_overlay);
-// Online: the host decides mods. true -> drop local library mods (keep profile_overlay); false -> re-apply.
+// Re-applies the current stack after the library changed.
+void refresh_local_mounts();
+// A mod whose only files are DATA/TRACKS/<STEM>.TRK with stems the disc does not have. It cannot change anything
+// that exists without it, so it stays mounted online.
+bool adds_only_tracks(const Manifest &m);
+// Online: the host decides mods. true -> drop local library mods except added tracks (keep profile_overlay); false -> re-apply.
 void set_online_session_active(bool active);
 bool online_session_active();
 

@@ -42,6 +42,7 @@ struct Engine {
 
     std::mutex pending_mu;          // pending_path + the Ready transition
     fs::path pending_path;
+    fs::path pending_source;        // added track: the archive pending_path is cooked from when missing
     std::string current_event;
     std::mutex track_mu;            // TrackCache is single-writer
     std::atomic<const core::TrackWorld*> active{nullptr};
@@ -54,15 +55,23 @@ const fs::path kEmptyPath;
 // Takes the latest pending request (older ones are superseded) and makes it the active world.
 void acquire_pending(Engine& e) {
     EOD_ZONE("eod::engine::acquire_track");
-    fs::path path;
+    fs::path path, source;
     {
         std::lock_guard lock(e.pending_mu);
         path.swap(e.pending_path);
+        source.swap(e.pending_source);
     }
     if (path.empty() || e.cancel.load(std::memory_order_acquire)) return;
     std::lock_guard lock(e.track_mu);
     const std::uint64_t t0 = platform::monotonic_ns();
     std::string err;
+    std::error_code ec;
+    if (!source.empty() && !fs::is_regular_file(path, ec) && !cooker::cook_added_track(e.disc_root, source, path, err)) {
+        core::log_error("[engine] added track cannot be prepared: %s (%s)", utf8(source).c_str(), err.c_str());
+        e.active.store(nullptr, std::memory_order_release);
+        e.generation.fetch_add(1, std::memory_order_acq_rel);
+        return;
+    }
     core::TrackWorld* w = e.tracks.acquire(utf8(path).c_str(), err);
     if (!w) {
         core::log_error("[engine] track load failed: %s (%s)", utf8(path).c_str(), err.c_str());
@@ -208,32 +217,48 @@ fs::path cooked_track_path(std::string_view track) {
     return fs::is_regular_file(p, ec) ? p : fs::path{};
 }
 
-void request_track(std::string_view track) {
-    if (!g || track.empty()) return;
-    fs::path path = expected_track_path(*g, track);
-    if (path.empty()) return;
+namespace {
+void queue_track(std::string_view name, fs::path path, fs::path source) {
     CookState st;
     {
         std::lock_guard lock(g->pending_mu);
         st = g->state.load(std::memory_order_acquire);
-        if (st == CookState::Ready) {
+        if (st == CookState::Ready && source.empty()) {
             std::error_code ec;
             if (!fs::is_regular_file(path, ec)) {
-                core::log_error("[engine] no cooked track for '%.*s'", int(track.size()), track.data());
+                // Never leave the previous track's world up under a different track.
+                core::log_error("[engine] no cooked track for '%.*s'", int(name.size()), name.data());
+                g->active.store(nullptr, std::memory_order_release);
+                g->generation.fetch_add(1, std::memory_order_acq_rel);
                 return;
             }
         }
         g->pending_path = std::move(path);
+        g->pending_source = std::move(source);
     }
     if (st == CookState::Ready) {
-        core::log_info("[engine] track '%.*s' requested", int(track.size()), track.data());
+        core::log_info("[engine] track '%.*s' requested", int(name.size()), name.data());
         Engine* e = g.get();
         g->jobs.submit([e] { acquire_pending(*e); }, &g->group);
     } else if (st == CookState::Failed || st == CookState::Cancelled) {
-        core::log_error("[engine] cooked assets unavailable; '%.*s' queued for retry", int(track.size()), track.data());
+        core::log_error("[engine] cooked assets unavailable; '%.*s' queued for retry", int(name.size()), name.data());
     } else {
-        core::log_info("[engine] track '%.*s' requested (waiting for the cook)", int(track.size()), track.data());
+        core::log_info("[engine] track '%.*s' requested (waiting for the cook)", int(name.size()), name.data());
     }
+}
+}  // namespace
+
+void request_track(std::string_view track) {
+    if (!g || track.empty()) return;
+    fs::path path = expected_track_path(*g, track);
+    if (!path.empty()) queue_track(track, std::move(path), {});
+}
+
+void request_added_track(std::string_view stem, const fs::path& trk, std::string_view key) {
+    if (!g || stem.empty() || trk.empty()) return;
+    const std::string file = std::string(stem) + "-" + std::string(key.substr(0, 16)) + "-" +
+                             std::to_string(assets::kAssetSchemaVersion) + ".eodtrack";
+    queue_track(stem, g->cooked.parent_path() / "cooked_mods" / file, trk);
 }
 
 void set_active_event(std::string_view event_name) {

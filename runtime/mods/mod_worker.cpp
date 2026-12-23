@@ -107,6 +107,28 @@ bool Worker::install_file(const fs::path &pkg) {
     return enqueue_locked(Type::InstallFile, path, "install:" + path, u8(pkg.filename()));
 }
 
+void Worker::install_dropped() {
+    const fs::path root = lib_.root();
+    std::vector<fs::path> found;
+    {
+        std::lock_guard lk(mu_);
+        if (root.empty() || now() < next_look_) return;
+        next_look_ = now() + std::chrono::seconds(2);
+        for (const fs::path &dir : {root, root / "import"}) {
+            std::error_code ec;
+            for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+                std::error_code e2;
+                if (it->path().extension() != ".eodmod" || !it->is_regular_file(e2)) continue;
+                const auto size = it->file_size(e2);
+                const auto time = it->last_write_time(e2).time_since_epoch().count();
+                if (seen_.insert(u8(it->path()) + "|" + std::to_string(size) + "|" + std::to_string(static_cast<long long>(time))).second)
+                    found.push_back(it->path());
+            }
+        }
+    }
+    for (const auto &p : found) install_file(p);
+}
+
 bool Worker::uninstall(const std::string &id) {
     std::string title = id;
     for (const auto &m : lib_.list())
@@ -208,6 +230,14 @@ Failure Worker::execute(const Job &job, std::string &err) {
     case Type::InstallFile: ok = lib_.install(from_u8(job.arg), err); break;
     case Type::Uninstall: ok = lib_.uninstall(job.arg, err); break;
     case Type::Gc: lib_.gc(); break;
+    }
+    if (ok && job.type == Type::InstallFile) {
+        const fs::path pkg = from_u8(job.arg), root = lib_.root();
+        if (pkg.parent_path() == root || pkg.parent_path() == root / "import") {
+            std::error_code ec;
+            fs::create_directories(root / "import" / "imported", ec);
+            fs::rename(pkg, root / "import" / "imported" / pkg.filename(), ec);
+        }
     }
     if (ok) return Failure::None;
     const Failure f = last_failure();
