@@ -9,7 +9,7 @@ Double-click `current/index.html`. Controller, mouse (drag the vinyl, a corner, 
 - LB/RB means the tabs you can see: Paint Shop pages when choosing, sides of the car when placing. Looking around moves from LB to holding Y (tap-or-hold on LB would clash).
 - On the car: left stick moves, D-pad nudges, right stick turns, LT/RT resize, X settings, A places, B cancels. Values light up as they change.
 - Settings: LT/RT change (ten times as fast as the D-pad), A types or picks an exact number, Y puts one value back, X or B returns.
-- The vinyl shows faintly where it hangs off the car. With its middle off the car the box turns red and Place is off, with the reason.
+- A vinyl starts on the car and its middle never leaves the bodywork (owner, 2026-12-23): pushed past the edge it slides along it, over a window it jumps to the nearest paint. Parts that hang over an edge show faintly. Place is never off.
 - Text on screen never under 26 units of 1080.
 
 ## Nothing lost: today's panel (`runtime/ui/overlay_core.cpp`, Placement and LayerEdit)
