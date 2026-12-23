@@ -22,8 +22,10 @@ struct Style {
 };
 
 // Call once per frame before drawing: `unit` = pixels per design unit, `text` = the player's text size (1..2).
-// `styles` lists every Style the screen uses; the letters are rebuilt when any of the three changes.
+// `styles` lists every Style the screen uses; the letters are redrawn in the background when
+// any of the three changes, and until the first set is ready() text draws nothing.
 void begin(float unit, float text, const std::vector<Style> &styles);
+bool ready();
 
 struct Shadow { float dy = 0, blur = 0; ImU32 col = 0; };
 float width(const Style &s, const std::string &t);

@@ -164,6 +164,7 @@ public:
     virtual Go update(const Input &in, Sound &sound, bool in_lobby) = 0;
     virtual const std::string &track() const = 0;  // Race / RaceSetup: the track's name
     virtual void draw(ImDrawList *dl, const Frame &f) = 0;
+    virtual void prepare(const Frame &) {}  // while other tabs show: get ready to appear at once
 };
 
 class Menu {
@@ -206,6 +207,7 @@ public:
 
     // The Workshop fills the MODS tab when set; its ADVANCED opens the mod manager below.
     void set_workshop(std::unique_ptr<Page> page) { workshop_ = std::move(page); }
+    Page *workshop_page() const { return workshop_.get(); }
     Page *workshop() const { return !error_active() && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_live_ ? workshop_.get() : nullptr; }
 
     // MODS tab (mod_manager.h); the Custom Music sub-list stays a row list (music_open()).

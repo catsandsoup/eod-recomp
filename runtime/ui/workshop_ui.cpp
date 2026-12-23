@@ -43,6 +43,8 @@ const char *const kTabs[TabCount] = {"Discover", "Tracks", "Cars", "Paint", "Tex
 enum class Key { A, B, X, Y, LB, RB };
 
 std::string upper(std::string t) { for (char &c : t) c = char(toupper((unsigned char)c)); return t; }
+// The same number everywhere: the download's size, or what is on disk for mods that came from elsewhere.
+uint64_t one_size(const Item &i) { return i.size() ? i.size() : i.local_size; }
 std::string size_text(uint64_t bytes) {
     char buf[32];
     if (bytes >= 1'000'000'000) std::snprintf(buf, sizeof buf, "%.1f GB", double(bytes) / 1e9);
@@ -91,7 +93,16 @@ class Workshop final : public frontend::Page {
         rebuild(true);
     }
 
-    Go update(const Input &in, Sound &sound, bool in_lobby) override {
+    Go update(const Input &given, Sound &sound, bool in_lobby) override {
+        // a nudged mouse never takes the selection from the controller: it has to travel first
+        Input in = given;
+        if (in.dx || in.dy || in.accept || in.back) mouse_rests_ = true, rest_x_ = -1;
+        if (in.click) mouse_rests_ = false;
+        if (in.mouse_moved && mouse_rests_) {
+            if (rest_x_ < 0) rest_x_ = in.mx, rest_y_ = in.my;
+            if (std::hypot(in.mx - rest_x_, in.my - rest_y_) < 24 * u_) in.mouse_moved = false;
+            else mouse_rests_ = false;
+        }
         now_ = float(seconds() - epoch_);
         in_lobby_ = in_lobby;
         sound_ = Sound::None;
@@ -107,6 +118,7 @@ class Workshop final : public frontend::Page {
 
     const std::string &track() const override { return track_; }
     void draw(ImDrawList *dl, const Frame &f) override;
+    void prepare(const Frame &f) override;
 
   private:
     // ---- model ---------------------------------------------------------------------------------
@@ -277,7 +289,7 @@ class Workshop final : public frontend::Page {
             const auto &col = snap_->collections[size_t(c->collection)];
             uint64_t bytes = 0;
             const auto ids = missing(col, &bytes);
-            if (ids.empty()) { open({"YOU HAVE THEM ALL", "Everything here is installed or on its way.", {{"OK", "", [] {}}}}); return; }
+            if (ids.empty()) { sound_ = Sound::Error; return; }
             const std::string n = count_text(ids.size(), "item", "items");
             open({"INSTALL " + upper(n) + "?", size_text(bytes) + " in total. Keep playing while they download.",
                   {{"Install " + n, size_text(bytes), [ids] { for (const auto &id : ids) workshop::service().install(id); }}, {"Not now", "", [] {}}}});
@@ -304,7 +316,7 @@ class Workshop final : public frontend::Page {
     }
     void ask_remove(std::vector<std::string> ids) {
         uint64_t bytes = 0;
-        for (const auto &id : ids) if (const Item *i = item(id)) bytes += i->local_size;
+        for (const auto &id : ids) if (const Item *i = item(id)) bytes += one_size(*i);
         const Item *first = ids.empty() ? nullptr : item(ids[0]);
         if (!first) return;
         const bool many = ids.size() > 1;
@@ -341,7 +353,7 @@ class Workshop final : public frontend::Page {
         sound_ = Sound::Select;
         const Item i = *found;
         const Status s = status(i.id);
-        Dialog d{upper(i.title), std::string(kind_text(i.kind)) + ", " + size_text(owned(s.state) ? i.local_size : i.size()) + (i.author.empty() ? "" : ", by " + i.author) + ". " +
+        Dialog d{upper(i.title), std::string(kind_text(i.kind)) + ", " + size_text(one_size(i)) + (i.author.empty() ? "" : ", by " + i.author) + ". " +
                  (!s.error.empty() ? s.error : s.kept ? "Staying on version " + std::to_string(s.version) + "." : i.newest() ? "Updates by itself." : "Added on this computer."), {}};
         if (s.state == State::None || s.state == State::Failed) d.options.push_back({s.state == State::None ? "Install" : "Try again", size_text(i.size()), [this, i] { act_on(i); }});
         if (s.state == State::Downloading) d.options.push_back({"Stop download", "Start again any time", [this, i] {
@@ -357,14 +369,14 @@ class Workshop final : public frontend::Page {
         if (s.state != State::Downloading && !i.versions.empty()) d.options.push_back({"Version history", s.version ? "On version " + std::to_string(s.version) : "Version " + std::to_string(i.newest()->version), [this, i] { versions(i); }});
         if (s.state == State::Installed) d.options.push_back({"Turn off", "Hidden from menus, kept here", [this, i] { workshop::service().set_on(i.id, false); say("Turned off: " + i.title); }});
         if (s.state == State::Off) d.options.push_back({"Turn on", "", [this, i] { act_on(i); }});
-        if (owned(s.state)) d.options.push_back({"Remove", "Frees " + size_text(i.local_size), [this, i] { ask_remove({i.id}); }, true});
+        if (owned(s.state)) d.options.push_back({"Remove", "Frees " + size_text(one_size(i)), [this, i] { ask_remove({i.id}); }, true});
         d.options.push_back({"Close", "", [] {}});
         open(std::move(d));
     }
     void manage() {
         size_t n = 0;
         uint64_t bytes = 0;
-        for (const Item &i : snap_->items) if (owned(status(i.id).state)) { ++n; bytes += i.local_size; }
+        for (const Item &i : snap_->items) if (owned(status(i.id).state)) { ++n; bytes += one_size(i); }
         sound_ = Sound::Select;
         Dialog d{"MANAGE", n ? count_text(n, "item", "items") + ", " + size_text(bytes) + " used" : "Nothing is installed yet.", {}};
         if (n) d.options.push_back({"Select several to remove", "", [this] { selecting_ = true; ticked_.clear(); say("Press the main button on each one"); }});
@@ -519,6 +531,10 @@ class Workshop final : public frontend::Page {
     float u_ = 1, ox_ = 0, oy_ = 0, W_ = 1920, text_ = 1;
     float shelf_top_ = 556, tile_h_ = 274, pic_h_ = 183, col_w_ = 0;
     std::vector<Area> areas_;
+    double chip_peak_ = 0;
+    float gone_t_ = -1;  // when the backdrop started to leave
+    bool mouse_rests_ = true;
+    float rest_x_ = -1, rest_y_ = 0;
     float enter_t_ = 0, press_t_ = -9, bump_t_ = -9;
     ImVec2 bump_{};
     crisp::Glide scroll_, ring_x_, ring_y_, ring_w_, line_x_, line_w_, chip_;
@@ -593,11 +609,15 @@ void Workshop::draw_backdrop() {
         layers_.push_back({path, now_});
         if (layers_.size() > 3) layers_.erase(layers_.begin());
     }
+    if (path.empty() && !layers_.empty()) {  // nothing chosen: the last picture leaves
+        if (gone_t_ < 0) gone_t_ = now_;
+        if (now_ - gone_t_ > 0.25f) layers_.clear();
+    } else gone_t_ = -1;
     dl_->PushClipRect(P(x0, 0), P(W_, 780), true);
     for (size_t n = 0; n < layers_.size(); ++n) {
         const uint32_t tex = crisp::picture(layers_[n].path, pw, ph, 0.5f, 0.4f);
         if (!tex) continue;
-        const float in = std::clamp((now_ - layers_[n].t) / 0.22f, 0.0f, 1.0f), push = std::clamp((now_ - layers_[n].t) / 14.0f, 0.0f, 1.0f);
+        const float in = std::clamp((now_ - layers_[n].t) / 0.22f, 0.0f, 1.0f) * (gone_t_ < 0 ? 1.0f : std::clamp(1 - (now_ - gone_t_) / 0.22f, 0.0f, 1.0f)), push = std::clamp((now_ - layers_[n].t) / 14.0f, 0.0f, 1.0f);
         quad_picture(tex, P(x0, 0), P(W_, h), 1.0f + 0.05f * (1 - (1 - push) * (1 - push)), IM_COL32(255, 255, 255, int(255 * in)));
     }
     dl_->PopClipRect();
@@ -640,7 +660,9 @@ void Workshop::draw_header() {
         if (s.state == State::Downloading) if (const Item *i = item(id)) { ++n; all += double(i->size()); done += double(i->size()) * s.progress; }
     chip_.go(n ? 1.0f : 0.0f, now_, 0.18f);
     const float a = chip_.at(now_);
-    if (n) { chip_text_n_ = n; chip_fill_ = all > 0 ? float(done / all) : 0; }
+    // measured against everything asked for since the last quiet moment, so a long queue visibly gets done
+    chip_peak_ = n ? std::max(chip_peak_, all) : 0;
+    if (n) { chip_text_n_ = n; chip_fill_ = chip_peak_ > 0 ? float(1 - (all - done) / chip_peak_) : 0; }
     if (a > 0.01f) {
         const std::string t = chip_text_n_ > 1 ? "Downloading " + std::to_string(chip_text_n_) : "Downloading";
         const float yc = (tight ? 158.0f : 84.0f) - 8 * (1 - a), w = wide(kBody, t), x0 = W_ - 96 - 130 - 14 - w;
@@ -664,7 +686,7 @@ void Workshop::draw_hero() {
     const float a = since < 0.08f ? 1 - since / 0.08f : std::min(1.0f, (since - 0.08f) / 0.16f);
     const float x = 96 + 14 * (since < 0.08f ? 1 - a : 1 - crisp::ease((since - 0.08f) / 0.2f));
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    std::string kind, title, about, meta, press;
+    std::string kind, title, about, meta, press, rest;
     ImU32 meta_col = kGrey;
     Status s;
     const Item *i = nullptr;
@@ -686,8 +708,11 @@ void Workshop::draw_hero() {
             kind = "Collection";
             title = upper(col.title);
             about = col.summary;
-            meta = need.empty() ? "You have them all" : std::to_string(need.size()) + " to install, " + size_text(bytes);
-            press = "Install all";
+            size_t coming = 0;
+            for (const auto &id : col.mods) coming += status(id).state == State::Downloading;
+            meta = need.empty() && coming ? std::to_string(coming) + " still downloading" : need.empty() ? "You have them all" : std::to_string(need.size()) + " to install, " + size_text(bytes);
+            if (!need.empty()) press = "Install all";
+            else rest = coming ? "Downloading" : "All installed";
         }
     } else if ((i = item(shown))) {
         s = status(i->id);
@@ -712,12 +737,13 @@ void Workshop::draw_hero() {
     y += 12;
     put(kBody, x, y, ink(meta_col), meta, soft);
     y += tall(kBody) + 22;
-    const bool quiet = press.empty() && i && (s.state == State::Installed || s.state == State::NeedsGame);
+    const bool quiet = !rest.empty() || (press.empty() && i && (s.state == State::Installed || s.state == State::NeedsGame));
     const bool loading = i && s.state == State::Downloading;
     std::string label = press;
-    if (quiet) label = s.state == State::Installed ? "Installed and on" : "Can't install yet";
+    if (quiet && i) label = s.state == State::Installed ? "Installed and on" : "Can't install yet";
     if (loading && press.empty()) label = "Downloading " + std::to_string(int(s.progress * 100)) + "%";
-    if (label.empty()) return;
+    if (!rest.empty()) label = rest;
+    if (label.empty() || selecting_) return;  // while ticking, the hints below say what the button does
     const float h = 36 + 34 * std::max(1.0f, text_);
     float w = 22 + 34 + wide(kButton, label) + (press.empty() ? 12 : glyph_width(Key::A) + 14);
     const float dip = now_ - press_t_ < 0.16f ? 1 - 0.035f * std::sin(std::clamp((now_ - press_t_) / 0.16f, 0.0f, 1.0f) * 3.14159f) : 1;
@@ -873,7 +899,7 @@ void Workshop::draw_footer() {
         if (!ticked_.empty()) f.push_back({Key::X, "Remove " + std::to_string(ticked_.size())});
         f.push_back({Key::B, "Done"});
     } else {
-        std::string a = !c ? "" : c->retry ? "Try again" : c->collection >= 0 ? "Install all" : i ? verb(*i, status(i->id)) : "";
+        std::string a = !c ? "" : c->retry ? "Try again" : c->collection >= 0 ? (missing(snap_->collections[size_t(c->collection)], nullptr).empty() ? "" : "Install all") : i ? verb(*i, status(i->id)) : "";
         a = a.substr(0, a.find(','));
         if (!a.empty()) f.push_back({Key::A, a});
         if (i) f.push_back({Key::X, "More"});
@@ -961,9 +987,7 @@ void Workshop::draw_race() {
     put(kRaceLine, 80, 1080 - 70 - 44, crisp::alpha(kText, a), "Starting the race");
 }
 
-void Workshop::draw(ImDrawList *dl, const Frame &f) {
-    now_ = float(seconds() - epoch_);
-    dl_ = dl;
+void Workshop::prepare(const Frame &f) {
     frame_ = f;
     W_ = std::clamp(1080 * f.w / std::max(1.0f, f.h), 1440.0f, 3840.0f);
     u_ = std::min(f.w / W_, f.h / 1080);
@@ -971,6 +995,13 @@ void Workshop::draw(ImDrawList *dl, const Frame &f) {
     oy_ = (f.h - 1080 * u_) * 0.5f;
     text_ = f.text;
     crisp::begin(u_, text_, kStyles);
+}
+
+void Workshop::draw(ImDrawList *dl, const Frame &f) {
+    now_ = float(seconds() - epoch_);
+    dl_ = dl;
+    prepare(f);
+    if (!crisp::ready()) { dl_->AddRectFilled(ImVec2(0, 0), ImVec2(f.w, f.h), kInk); return; }
     // bigger text: fewer, taller tiles; the picture gives up a little height
     const int cols = std::clamp(int((W_ - 168) / (344 * (1 + (text_ - 1) * 0.6f))), 2, 8);
     pic_h_ = 183 - 50 * (text_ - 1);

@@ -6,6 +6,7 @@
 #include "overlay.h"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <condition_variable>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <deque>
 #include <fstream>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -146,14 +148,19 @@ struct Letters {
     std::vector<ImFont *> fonts;
     float pending = 0;
     double pending_since = 0;
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
 };
 Letters g;
+std::future<Letters> g_building;
 
 bool same(const Style &a, const Style &b) { return a.face == b.face && a.size == b.size; }
 // Titles (60 and up) keep their size: they are already far above the readable minimum.
-float em_px(const Style &s) { return s.size * g.unit * (s.size >= 60 ? 1.0f : g.text); }
+float em_px(const Letters &l, const Style &s) { return s.size * l.unit * (s.size >= 60 ? 1.0f : l.text); }
+float em_px(const Style &s) { return em_px(g, s); }
 
-void rebuild() {
+// Runs on its own thread: drawing every letter at the screen's exact size takes a tenth of a second.
+Letters build(Letters g) {
     g.atlas = std::make_unique<ImFontAtlas>();
     g.fonts.assign(g.styles.size(), nullptr);
     g.atlas->TexGlyphPadding = 4;  // run() draws one pixel more on every side, where thicken() may have spilled
@@ -165,11 +172,11 @@ void rebuild() {
         ImFontConfig cfg;
         cfg.FontDataOwnedByAtlas = false;
         cfg.FontNo = f.index;
-        cfg.OversampleH = em_px(g.styles[i]) < 60 ? 3 : 2;
+        cfg.OversampleH = em_px(g, g.styles[i]) < 60 ? 3 : 2;
         cfg.OversampleV = 1;
         static const ImWchar kAll[] = {0x20, 0x7E, 0xA0, 0xFF, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2022, 0x2026, 0x2026, 0};
         static const ImWchar kCaps[] = {0x20, 0x5F, 0xC0, 0xDE, 0x2019, 0x2019, 0x2026, 0x2026, 0};  // titles are capitals
-        const float px = em_px(g.styles[i]) * (f.ascent + f.descent);
+        const float px = em_px(g, g.styles[i]) * (f.ascent + f.descent);
         if (f.bytes.empty()) { cfg.SizePixels = px; g.fonts[i] = g.atlas->AddFontDefault(&cfg); }
         else g.fonts[i] = g.atlas->AddFontFromMemoryTTF(f.bytes.data(), int(f.bytes.size()), px, &cfg, g.styles[i].size >= 74 ? kCaps : kAll);
     }
@@ -179,9 +186,10 @@ void rebuild() {
     const uint32_t *p = reinterpret_cast<const uint32_t *>(px);
     std::vector<uint32_t> letters(p, p + size_t(w) * size_t(h));
     thicken(letters, w, h, 0.38f * std::clamp(g.unit / 1.5f, 0.35f, 1.0f));
-    g.tex = overlay_set_texture(g.tex, w, h, std::move(letters));
-    g.atlas->SetTexID(ImTextureID(g.tex));
+    g.w = w, g.h = h;
+    g.px = std::move(letters);
     g.atlas->ClearTexData();
+    return g;
 }
 
 ImFont *font(const Style &s) {
@@ -379,6 +387,13 @@ uint32_t soft_texture() {
 void begin(float unit, float text_size, const std::vector<Style> &styles) {
     ++g_frame;
     pump_pictures();
+    if (g_building.valid()) {
+        if (g_building.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        Letters next = g_building.get();
+        next.tex = overlay_set_texture(g.tex, next.w, next.h, std::move(next.px));
+        next.atlas->SetTexID(ImTextureID(next.tex));
+        g = std::move(next);
+    }
     const bool styles_same = styles.size() == g.styles.size() && std::equal(styles.begin(), styles.end(), g.styles.begin(), same);
     if (g.atlas && styles_same && g.text == text_size && std::fabs(g.unit - unit) < 0.0005f) { g.pending = 0; return; }
     // while the window is being dragged to a new size the letters stay as they are until it settles
@@ -387,13 +402,16 @@ void begin(float unit, float text_size, const std::vector<Style> &styles) {
         if (g.pending != unit) { g.pending = unit; g.pending_since = now; }
         if (now - g.pending_since < 8) return;
     }
-    g.unit = unit;
-    g.text = text_size;
-    g.styles = styles;
     g.pending = 0;
-    rebuild();
+    face_file(Face::Body);  // loaded here, only read over there
+    Letters next;
+    next.unit = unit;
+    next.text = text_size;
+    next.styles = styles;
+    g_building = std::async(std::launch::async, build, std::move(next));
 }
 
+bool ready() { return g.atlas != nullptr; }
 float line(const Style &s) { return s.line * g.unit * (s.size >= 60 ? 1.0f : g.text); }
 float width(const Style &s, const std::string &t) { return run(nullptr, s, 0, 0, 0, t); }
 

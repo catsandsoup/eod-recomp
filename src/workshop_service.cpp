@@ -407,6 +407,7 @@ struct Service::Impl {
         std::string err;
         const auto wanted = [&] { std::lock_guard lk(mu); return !quit && stop_id != job.id && !racing.load(); };
         for (int attempt = 0;; ++attempt) {
+            bool damaged = false;
             uint64_t have = fs::exists(part, ec) ? fs::file_size(part, ec) : 0;
             if (ec || have > rel.size) { fs::remove(part, ec); have = 0; }
             Net net = Net::Ok;
@@ -437,9 +438,10 @@ struct Service::Impl {
             }
             if (net == Net::Ok && have == rel.size) {
                 if (mods::sha256_file(part, err) == rel.sha256) break;
-                fs::remove(part, ec);  // damaged: start it again from nothing
+                fs::remove(part, ec);  // start it again from nothing
+                damaged = true;
             }
-            if (attempt >= 3) return net == Net::Refused ? "The download is not available right now." : "The connection dropped. Try again.";
+            if (attempt >= 3) return damaged ? "The download arrived damaged. Try again later." : net == Net::Refused ? "The download is not available right now." : "The connection dropped. Try again.";
             std::unique_lock lk(mu);
             cv.wait_for(lk, std::chrono::seconds(1 << attempt), [&] { return quit || stop_id == job.id || racing.load(); });
         }

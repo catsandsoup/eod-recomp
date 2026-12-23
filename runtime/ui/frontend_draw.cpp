@@ -876,6 +876,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         page->draw(dl, {W, H, c.glyphs, m.cfg().menu_pad, d.t});
         return;
     }
+    if (frontend::Page *page = m.workshop_page()) page->prepare({W, H, c.glyphs, m.cfg().menu_pad, d.t});
     const bool err = m.error_active();
     const auto &rows = m.rows();
     const char *online_modal = m.online_modal_title();

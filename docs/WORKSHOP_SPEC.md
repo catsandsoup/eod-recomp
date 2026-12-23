@@ -1,5 +1,9 @@
 # Workshop + lobby mod sharing spec (agent-only)
-Written 2026-12-23 against the working tree (HEAD b3d2235 + dirty). STATUS: NOTHING BUILT. Every acceptance row is UNTESTED until evidence is recorded in it. Delete this file once built and the code carries it.
+Written 2026-12-23 against the working tree (HEAD b3d2235 + dirty). STATUS 2026-12-23: Workshop page, catalogue, downloader and auto-update BUILT and driven by virtual pad in `build/eod` on macOS against a local throttled HTTP server with 42 mock entries; look/feel "Awaiting Human Visual/Feel Sign-Off". Windows: syntax-checked with mingw only, never run. NOTHING HOSTED: `catsandsoup/eod-mods` does not exist, so the shipped URL shows "Can't reach the Workshop".
+
+Built: `src/workshop_service.*` (network, state, updates), `runtime/ui/workshop_ui.*` (page), `runtime/ui/crisp.*` (exact-size text, pictures, shadows; use it for new screens), `frontend::Page` in `runtime/ui/frontend.h`. Override the URL with `EOD_WORKSHOP_URL` (https, or http on 127.0.0.1).
+Seen working: install, progress, race when ready -> race -> hub, stop dialog, turn off/on, remove one/several, older version (kept), auto-update 2->3, install all 32, resume after quit and after a dropped connection, damaged file refused then retried, offline with and without cache, Advanced and back, keyboard labels, 16:9/16:10/21:9/4:3, 150% text.
+Not built: car "Drive it", paint "Put it on my car", own designs in My Mods, recently deleted, streamer features, hero-shot capture, "Get more tracks" entries. Lobby track streaming is separate work (`src/netplay_mod_stream.*`); not tested together with this page. Delete this file once built and the code carries it.
 
 ## 0. Owner decisions (locked)
 - Mod files are hosted on GitHub. No database (no Supabase). Oracle keeps the lobby relay.
@@ -43,7 +47,8 @@ Gaps that must be closed:
 - The catalog base URL list is compiled into the game. Verify the raw-file host's throttling behaviour before relying on it; keep the last good catalog on disk either way.
 
 ### Catalog schema 1
-`schema, generated, mirrors[], featured[], collections[{id,title,preview,mods[]}], mods[]`; mod = `id (32 hex), version, kind, title, author, summary, tags[], size, sha256, parts[{path,size,sha256}], preview_small, preview_large (each {path,sha256,size}), game_min, depends[], added, updated, hero_1080, hero_4k (as preview), versions[{version, date, note, size, sha256, parts[], game_min, withdrawn}]`. Old release files are never deleted while listed in `versions`.
+As parsed by `src/workshop_service.cpp`: `schema:1, mirrors[], mods[], collections[], shelves[]`.
+mod = `id (32 hex), kind, title, author, summary, updated, depends[], hero{file,sha256}, tile{file,sha256}, versions[{version,date,note,file,sha256,size,game_min,withdrawn}]`. collection = `id, title, tile (tile label, may hold \n), summary, hero, mods[]`. shelf = `title, note, collection, mods[]`. One file per version; no parts.
 Rules: cap catalog at 4 MB; reject unknown schema, bad ids, unsafe paths, or missing hashes per entry (skip that entry, keep the rest). `kind` uses `mod.json` spelling. The package's own manifest must match id, version and kind or the install fails.
 
 ## 3. Modules (C++20)
