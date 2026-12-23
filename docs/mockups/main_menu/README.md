@@ -1,5 +1,5 @@
 # Home and Quick Race mock-up
-Status: CURRENT. Being designed; not signed off. Same look as `../workshop/to-build/` (read that page first for tokens and motion). Owner's order, 2026-12-23: the whole unified UI moves to this look, one screen at a time, "without losing any functionality".
+Status: BUILT, live in `runtime/ui/play_ui.cpp`. `built/*.jpg` are captures of the finished screens (2026-12-24) and win over the page below, which is the first design: Quick Race is now one screen of two rows, and shows only the settings the chosen race has. Same look as `../workshop/to-build/`. Remaining screens: `docs/UNIFIED_UI_HANDOFF.md`.
 
 ## Use
 Double-click `current/index.html`. No server or install. Controller, or: arrows, Enter = A, Esc = B, X, Q/E = LB/RB, Z/C = LT/RT, Space = Start; mouse works. The blue strip is a test aid; keys 1-6 do the same (4 = another player joins).

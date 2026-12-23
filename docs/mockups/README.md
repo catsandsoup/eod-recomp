@@ -4,7 +4,8 @@ For agents. Mock-ups define how a screen looks and behaves before it is built in
 | Feature | Where | Status | Spec |
 |---|---|---|---|
 | Workshop, mod manager, lobby mod sharing, hero shots | `workshop/to-build/index.html` | TO BUILD: signed off by the owner 2026-12-23. Workshop and My Mods are in the game; lobby, hero shots and own designs are not | `docs/WORKSHOP_SPEC.md` |
-| Home, top bar, Quick Race, split-screen join, Custom rules | `main_menu/current/index.html` | CURRENT: waiting for the owner. First step of moving the whole unified UI to the Workshop look | `main_menu/README.md` |
+| Home, top bar, Quick Race, split-screen join, Custom rules | `main_menu/built/*.jpg`, first design in `main_menu/current/index.html` | BUILT: live in the game. The pictures show the final look; Quick Race moved past the page. Look and feel awaiting the owner | `main_menu/README.md` |
+| Every other unified UI screen (Multiplayer, Career tab, Settings, Cheats, pause, results, notices) | none yet | NOT STARTED | `docs/UNIFIED_UI_HANDOFF.md` |
 | Dares and Feats, with the new Home tile | `feats_dares/to-build/index.html` | TO BUILD: signed off by the owner 2026-12-24 | `feats_dares/README.md` |
 | Paint Shop: choosing and placing a vinyl | `paint_shop/current/index.html` | CURRENT: waiting for the owner | `paint_shop/README.md` |
 | Workshop flow test | `workshop/archive/01-low-fidelity/index.html` | ARCHIVED: replaced by the above | same |

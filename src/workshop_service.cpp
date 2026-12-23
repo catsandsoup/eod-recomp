@@ -256,6 +256,7 @@ struct Service::Impl {
     mutable std::mutex mu;
     std::condition_variable cv, picture_cv;
     bool quit = false, want_refresh = true, dirty = true;
+    bool save_wanted = false;  // the queue changed; written by the mod thread, also in the middle of a download
     std::atomic<bool> racing{false};
     std::atomic<uint64_t> revision{1};
     std::shared_ptr<const Snapshot> current = std::make_shared<Snapshot>();
@@ -300,7 +301,8 @@ struct Service::Impl {
             for (const auto &v : *it)
                 if (v.is_object() && mods::is_mod_id(str(v, "id"))) jobs.push_back({str(v, "id"), uint32_t(num(v, "version")), v.value("update", false)});
     }
-    void save_state() {  // mu held
+    void save_state() {
+        save_wanted = false;  // mu held
         Json m = Json::object(), d = Json::array();
         for (const auto &[id, o] : owned) m[id] = {{"version", o.version}, {"kept", o.kept}};
         for (const Job &j : jobs) d.push_back({{"id", j.id}, {"version", j.version}, {"update", j.update}});
@@ -424,7 +426,11 @@ struct Service::Impl {
         const auto space = fs::space(part.parent_path(), ec);
         if (!ec && space.available < rel.size * 2 + (64u << 20)) return "Not enough space on this computer.";
         std::string err;
-        const auto wanted = [&] { std::lock_guard lk(mu); return !quit && stop_id != job.id && !racing.load(); };
+        const auto wanted = [&] {
+            std::lock_guard lk(mu);
+            if (save_wanted) save_state();
+            return !quit && stop_id != job.id && !racing.load();
+        };
         // The address that worked last goes first. A download that still gets further is never given up.
         size_t at = good_mirror % mirrors.size();
         uint64_t best = 0;
@@ -521,6 +527,7 @@ struct Service::Impl {
         uint64_t library_seen = ~0ull;
         while (!quit) {
             if (racing.load()) { cv.wait_for(lk, std::chrono::milliseconds(500)); continue; }
+            if (save_wanted) save_state();
             if (!commands.empty()) {
                 auto command = std::move(commands.front());
                 commands.pop_front();
@@ -675,7 +682,7 @@ void Service::install(const std::string &id, uint32_t version) {
     for (const auto &j : s->jobs) if (!j.update) next->status[j.id].state = State::Downloading;
     s->current = std::move(next);
     s->revision.fetch_add(1);
-    s->commands.push_back([s] { std::lock_guard l(s->mu); s->save_state(); });
+    s->save_wanted = true;
     s->cv.notify_all();
 }
 void Service::stop(const std::string &id) {
@@ -683,7 +690,7 @@ void Service::stop(const std::string &id) {
     std::lock_guard lk(s->mu);
     if (s->running == id) s->stop_id = id;
     else std::erase_if(s->jobs, [&](const Impl::Job &j) { return j.id == id; });
-    s->commands.push_back([s] { std::lock_guard l(s->mu); s->save_state(); });
+    s->save_wanted = true;
     s->dirty = true;
     s->cv.notify_all();
 }
