@@ -126,8 +126,8 @@ if release_deps:
 if len(sys.argv)>2:
     xxhash_license=pathlib.Path(sys.argv[2]).resolve().parent/'_deps/eod_xxhash-src/LICENSE'
     if xxhash_license.is_file(): shutil.copyfile(xxhash_license,licenses/'xxHash.txt')
-# The local SDK/Homebrew binaries can impose a newer minimum than our source.
-minimum=(13,0)
+# The app opens on the newest "oldest macOS" among everything inside it.
+minimum=(12,0)
 for binary in [*frameworks.iterdir(),exe]:
     versions=re.findall(r'^\s+minos (\d+(?:\.\d+)+)',run('otool','-l',str(binary)),re.MULTILINE)
     for version in versions: minimum=max(minimum,tuple(map(int,version.split('.'))))
