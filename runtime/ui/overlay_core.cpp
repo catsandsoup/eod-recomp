@@ -5075,7 +5075,7 @@ void overlay_frame() {
                 break;
             case frontend_draw::HitBrowserCat:
                 wd.id = "browser_cat:" + std::to_string(ht.index);
-                if (g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser && ht.index >= 0 && ht.index < 7)
+                if (g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser && ht.index >= 0 && ht.index < int(std::size(kCarCats)))
                     wd.label = kCarCats[ht.index];
                 else if (g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser && ht.index >= 0 && ht.index < 3)
                     wd.label = kMapCats[ht.index];

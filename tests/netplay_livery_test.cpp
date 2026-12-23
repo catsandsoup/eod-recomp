@@ -69,6 +69,12 @@ int main(){
         }
     }
     assert(delivered==a.offer.chunks()&&recv.asset().verified()&&*recv.asset().bytes==bytes);
+    {   // Several windows are on their way at once, and only a lost one is asked for again.
+        Download many;many.offer(a.offer);Request first,again;unsigned asked=0;
+        assert(many.next(first,1));for(Request more;many.next(more,1);++asked)assert(more.first!=first.first);
+        assert(asked+1==(a.offer.chunks()+kWindow-1)/kWindow);
+        assert(!many.next(again,kRetry)&&many.next(again,1+kRetry)&&again.first==first.first);
+    }
     o.event=7;recv.offer(o);assert(recv.asset().verified()&&recv.asset().offer.event==7);
     assert(gpu_id(o.hash)==gpu_id(a.offer.hash));
     auto bad=a;auto copy=bytes;copy[100]^=1;bad.bytes=std::make_shared<const std::vector<uint8_t>>(copy);Download corrupt;corrupt.offer(a.offer);

@@ -1386,6 +1386,13 @@ void clear_held_black_fader_for_menu() {
 }
 }  // namespace
 
+// The answer that leaves Sweeny's shop (tab loop 0x37ECB8), 0 for any other menu. "Cancelled" only opens its next
+// tab, forever, and an answer of 0 or more on the Upgrades tab buys that part.
+static int32_t shop_leave_answer(uint32_t caller) {
+    if (caller == 0x0037FCA4) return -48;                          // Upgrades: over to the Drive tab
+    return caller == 0x0038046C || caller == 0x003805F0 ? -47 : 0;  // Drive, Paint: leave the shop
+}
+
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
@@ -1438,8 +1445,9 @@ extern "C" void f_00270C10(void) {
             menu_answered(1);
             return;
         }
-        log("unwind: caller %08x cancelled (-1)", caller);
-        menu_answered(-1);
+        const int32_t leave = shop_leave_answer(caller);
+        log("unwind: caller %08x answered %d", caller, leave ? leave : -1);
+        menu_answered(leave ? leave : -1);
         return;
     }
     if (caller == 0x002C1108) {
@@ -1492,6 +1500,10 @@ extern "C" void f_00270C10(void) {
         ~ActiveMenuCallerGuard() { g_active_menu_caller = prev; }
     } caller_guard(caller);
     arcade_mod_badges_run_menu(caller, eod_menu_00270C10);
+    if (const int32_t leave = session_unwind_active() ? shop_leave_answer(caller) : 0) {
+        ret_s32(leave);
+        return;
+    }
     // Sweeny's returns -46 for Paint and -47 for Back. Consume only the
     // Paint result before CareerRun can unload the actual driven vehicle.
     // Returning Back lets the shop menu release its widgets normally.

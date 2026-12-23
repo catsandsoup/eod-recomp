@@ -410,7 +410,6 @@ struct Session::Impl {
     size_t appearance_local_budget=0;
     uint64_t appearance_budget_tick=0;
     unsigned appearance_budget=0, appearance_cursor=0, appearance_offer_cursor=0;
-    std::map<uint8_t,uint64_t> appearance_reply_at;
     std::vector<uint64_t> appearance_textures;
     design_offer::Inbox design_inbox;
     struct DesignPending { design_offer::Offer offer; uint64_t identity=0, next=0; unsigned attempts=0; bool request=false; };
@@ -1114,7 +1113,7 @@ struct Session::Impl {
         clear_appearance_bindings();
         appearance_downloads.clear(); pinned_appearances.clear(); appearance_layouts.clear();
         local_appearance={}; appearance_local_checked=false; appearance_event=0; next_appearance_local=next_appearance_offer=next_appearance_request=0;
-        appearance_reply_at.clear(); appearance_budget=0; appearance_budget_tick=0; appearance_cursor=appearance_offer_cursor=0;
+        appearance_budget=0; appearance_budget_tick=0; appearance_cursor=appearance_offer_cursor=0;
 
         eod::mods::set_online_session_active(false);  // leaving: the player's own local mods come back
         maps.clear();
@@ -1239,11 +1238,10 @@ struct Session::Impl {
         const auto a=owner==me?local_appearance:available_appearance(owner,false);
         return a.offer.stock()?"  / STOCK":a.verified()?(a.offer.reduced()?"  / CUSTOM PREVIEW":"  / CUSTOM"):"  / PAINT SYNC";
     }
-    void reply_appearance(const sockaddr_in& address,uint8_t sender,const livery::Request& q,const livery::Asset& asset,uint64_t now) {
+    void reply_appearance(const sockaddr_in& address,const livery::Request& q,const livery::Asset& asset,uint64_t now) {
         if(!asset.verified()||asset.offer.hash!=q.hash||asset.offer.event!=q.event||asset.offer.owner!=q.owner)return;
-        if(now-appearance_budget_tick>=100000){appearance_budget_tick=now;appearance_budget=48;}
-        if(now<appearance_reply_at[sender])return;
-        appearance_reply_at[sender]=now+12000;
+        // About 1.6 MB a second in the lobby over a direct connection, a third of that beside a race or on the relay.
+        if(now-appearance_budget_tick>=100000){appearance_budget_tick=now;appearance_budget=appearance_event||relay.active()?48:160;}
         for(unsigned i=0;i<livery::kWindow&&q.first+i<asset.offer.chunks()&&appearance_budget;++i){
             if(!(q.missing&(1u<<i)))continue;
             Writer packet;livery::put_chunk(packet,asset,q.first+i);--appearance_budget;
@@ -1262,6 +1260,10 @@ struct Session::Impl {
             appearance_event=epoch;next_appearance_offer=0;next_appearance_request=0;
         }
         if(!epoch)refresh_local_appearance(now);
+        // Paint that was still on its way at the start joins the race when it is complete.
+        if(epoch&&role==Role::Host)for(const auto& [id,download]:appearance_downloads)if(!pinned_appearances.count(id)&&download.asset().verified()){
+            auto a=available_appearance(id,false);if(a.verified()){a.offer.event=epoch;pinned_appearances[id]=std::move(a);}
+        }
         if(role==Role::Host&&now>=next_appearance_offer){
             next_appearance_offer=now+150000;
             {
@@ -1278,6 +1280,7 @@ struct Session::Impl {
                         const auto id=owners[pair%owners.size()];
                         if(id==recipient)continue;
                         auto a=available_appearance(id,epoch!=0);
+                        if(const auto it=appearance_downloads.find(id);epoch&&!a.verified()&&it!=appearance_downloads.end()&&it->second.pending())continue;  // a race's paint is announced once
                         if((epoch&&!a.verified())||a.offer.owner!=id||(!epoch&&a.offer.vehicle!=(id==0?my_vehicle:peers.at(id).vehicle)))
                             a.offer={id,epoch,id==0?my_vehicle:peers.at(id).vehicle,{},{}};
                         Writer w;livery::put_offer(w,a.offer);send_to(peers.at(recipient).addr,livery::kOffer,0,w);
@@ -1287,14 +1290,17 @@ struct Session::Impl {
         }
         if(now<next_appearance_request)return;
         next_appearance_request=now+30000;
-        if(epoch&&role==Role::Host)return;
         for(unsigned n=0;n<kMaxPlayers;++n){
             const auto id=static_cast<uint8_t>(appearance_cursor++%kMaxPlayers);
             auto it=appearance_downloads.find(id);if(it==appearance_downloads.end())continue;
-            livery::Request q;if(!it->second.next(q)||q.event!=epoch)continue;
+            if(it->second.asset().offer.event!=(role==Role::Host?0:epoch)||!it->second.pending())continue;
             sockaddr_in target=host_addr;
             if(role==Role::Host){auto p=peers.find(id);if(p==peers.end()||!p->second.alive||p->second.vehicle!=it->second.asset().offer.vehicle)continue;target=p->second.addr;}
-            Writer w;livery::put_request(w,q);send_to(target,livery::kRequest,role==Role::Host?0:my_id,w);break;
+            livery::Request q;bool asked=false;
+            for(unsigned windows=epoch||relay.active()?2:6;windows&&it->second.next(q,now);--windows){
+                Writer w;livery::put_request(w,q);send_to(target,livery::kRequest,role==Role::Host?0:my_id,w);asked=true;
+            }
+            if(asked)break;
         }
     }
     void bind_remote_appearances() {
@@ -3159,10 +3165,10 @@ void Session::poll() {
                 if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get_route(r,route)&&r.p==r.e)d.design_route_receipt(route,p.id,t);
             } else if(kind==livery::kChunkMessage){
                 livery::Chunk chunk;
-                if(!in_event_&&!d.pending_start&&livery::get_chunk(r,chunk)&&chunk.owner==p.id&&chunk.event==0){auto it=d.appearance_downloads.find(p.id);if(it!=d.appearance_downloads.end())it->second.accept(chunk);}
+                if(livery::get_chunk(r,chunk)&&chunk.owner==p.id&&chunk.event==0){auto it=d.appearance_downloads.find(p.id);if(it!=d.appearance_downloads.end())it->second.accept(chunk);}
             } else if(kind==livery::kRequest){
                 livery::Request q;
-                if(livery::get_request(r,q)&&q.owner!=p.id&&q.event==d.appearance_event)d.reply_appearance(p.addr,p.id,q,d.available_appearance(q.owner,q.event!=0),t);
+                if(livery::get_request(r,q)&&q.owner!=p.id&&q.event==d.appearance_event)d.reply_appearance(p.addr,q,d.available_appearance(q.owner,q.event!=0),t);
             } else if (kind == K_MAP_REQUEST) {
                 const auto hash = r.str();
                 const uint32_t first = r.u32(), missing = r.u32();
@@ -3377,7 +3383,7 @@ void Session::poll() {
             } else if(kind==livery::kChunkMessage&&d.welcomed&&sender==0){
                 livery::Chunk c;if(livery::get_chunk(r,c)&&c.owner!=d.my_id){auto it=d.appearance_downloads.find(c.owner);if(it!=d.appearance_downloads.end())it->second.accept(c);}
             } else if(kind==livery::kRequest&&d.welcomed&&sender==0){
-                livery::Request q;if(!in_event_&&!d.pending_start&&livery::get_request(r,q)&&q.owner==d.my_id&&q.event==0)d.reply_appearance(d.host_addr,0,q,d.local_appearance,t);
+                livery::Request q;if(livery::get_request(r,q)&&q.owner==d.my_id&&q.event==0)d.reply_appearance(d.host_addr,q,d.local_appearance,t);
             }
             else if (kind == K_REFUSE) {
                 if (d.welcomed || sender != 0) continue;

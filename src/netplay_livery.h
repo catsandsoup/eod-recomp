@@ -14,6 +14,7 @@ constexpr size_t kRoomEncodedBudget=256ull*1024*1024;
 constexpr size_t kRoomDecodedBudget=1024ull*1024*1024;
 constexpr uint8_t kOffer=0x60,kRequest=0x61,kChunkMessage=0x62;
 constexpr unsigned kWindow=8;
+constexpr uint64_t kRetry=250000;  // microseconds before a piece that did not come is asked for again
 
 inline bool hash_valid(const std::string& value){return value.size()==64&&value.find_first_not_of("0123456789abcdef")==value.npos;}
 struct Offer {
@@ -62,16 +63,24 @@ public:
         const auto& a=asset_.offer;
         const bool same=a.hash==o.hash&&a.vehicle==o.vehicle&&a.layout==o.layout&&a.owner==o.owner&&a.width==o.width&&a.height==o.height&&a.source_width==o.source_width&&a.source_height==o.source_height&&a.size==o.size;
         if(same){asset_.offer=o;return false;}
-        asset_={o,{}};std::vector<uint8_t>().swap(data_);have_.assign(o.chunks(),false);received_=0;first_missing_=0;failed_=false;
+        asset_={o,{}};std::vector<uint8_t>().swap(data_);have_.assign(o.chunks(),false);asked_.assign((o.chunks()+kWindow-1)/kWindow,0);received_=0;first_missing_=0;failed_=false;
         if(!o.stock())data_.resize(o.size);return true;
     }
     const Asset& asset()const{return asset_;}
     bool pending()const{return !data_.empty();}
     bool failed()const{return failed_;}
-    bool next(Request& q)const{
-        if(!pending()||first_missing_>=have_.size())return false;
-        uint8_t bits=0;for(unsigned i=0;i<kWindow&&first_missing_+i<have_.size();++i)if(!have_[first_missing_+i])bits|=uint8_t(1u<<i);
-        q={asset_.offer.owner,asset_.offer.event,asset_.offer.hash,first_missing_,bits};return true;
+    // The next window with missing pieces that is not already on its way. Call it again for more at once.
+    bool next(Request& q,uint64_t now=0){
+        if(!pending())return false;
+        for(size_t window=first_missing_/kWindow;window<asked_.size();++window){
+            if(now&&asked_[window]&&now-asked_[window]<kRetry)continue;
+            const uint32_t first=static_cast<uint32_t>(window*kWindow);
+            uint8_t bits=0;for(unsigned i=0;i<kWindow&&first+i<have_.size();++i)if(!have_[first+i])bits|=uint8_t(1u<<i);
+            if(!bits)continue;
+            asked_[window]=now;
+            q={asset_.offer.owner,asset_.offer.event,asset_.offer.hash,first,bits};return true;
+        }
+        return false;
     }
     bool accept(const Chunk& c){
         const auto& o=asset_.offer;
@@ -84,7 +93,7 @@ public:
         std::vector<uint8_t>().swap(data_);failed_=true;return false;
     }
 private:
-    Asset asset_;std::vector<uint8_t> data_;std::vector<bool> have_;uint32_t received_=0,first_missing_=0;bool failed_=false;
+    Asset asset_;std::vector<uint8_t> data_;std::vector<bool> have_;std::vector<uint64_t> asked_;uint32_t received_=0,first_missing_=0;bool failed_=false;
 };
 inline uint64_t gpu_id(const std::string& hash){uint64_t out=0;for(size_t i=0;i<15&&i<hash.size();++i){const char c=hash[i];out=(out<<4)|uint64_t(c<='9'?c-'0':c-'a'+10);}return out|0x8000000000000000ull;}
 } // namespace netplay::livery

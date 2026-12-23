@@ -4717,10 +4717,9 @@ bool Studio::begin_save_apply(const std::string &title) {
     if (preview_override_active_) { preview_override_active_ = false; composite_and_upload(); }
     auto job = std::make_shared<SaveJob>();
     job->id = revision_id(); job->title = title.empty() ? title_ : title;
-    job->canvas_hash = canvas_sha256();
     job->parts = part_state();
     // Capture only immutable save data. Worker never mutates the active editor or GPU.
-    auto snapshot = std::unique_ptr<Studio>(new Studio());
+    auto snapshot = std::shared_ptr<Studio>(new Studio(), [](Studio *studio) { delete studio; });
     snapshot->car_stem_ = car_stem_; snapshot->vehicle_id_ = vehicle_id_; snapshot->garage_slot_ = garage_slot_;
     snapshot->title_ = job->title; snapshot->width_ = width_; snapshot->height_ = height_;
     snapshot->canvas_ = canvas_; snapshot->material_canvas_=material_canvas_;
@@ -4728,8 +4727,9 @@ bool Studio::begin_save_apply(const std::string &title) {
     snapshot->triangles_ = triangles_; snapshot->share_origin_json_ = share_origin_json_;
     snapshot->user_data_root_override_ = user_data_root(); snapshot->game_data_root_override_ = game_data_root();
     snapshot->save_worker_job_ = job;
-    job->worker = std::async(std::launch::async, [snapshot=std::move(snapshot), job]() {
-        try { return snapshot->write_design(job->id, false); } catch (...) { return false; }
+    job->saving = snapshot;
+    job->worker = std::async(std::launch::async, [studio=snapshot.get(), id=job->id]() {
+        try { return studio->write_design(id, false); } catch (...) { return false; }
     });
     save_job_ = std::move(job);
     return true;
@@ -4750,7 +4750,7 @@ Studio::SaveState Studio::poll_save_apply() {
     const bool written = job->worker.get();
     save_job_.reset();
     const auto destination = host_path(user_data_root()) / "liveries" / host_path(car_stem_) / host_path(job->id);
-    if (job->cancel || !written || !open_ || canvas_sha256() != job->canvas_hash || part_state() != job->parts || edit_active_) {
+    if (job->cancel || !written || !open_ || canvas_ != job->saving->canvas_ || part_state() != job->parts || edit_active_) {
         std::error_code ec;
         if (written) std::filesystem::remove_all(destination, ec);
         return job->cancel ? SaveState::Cancelled : SaveState::Failed;

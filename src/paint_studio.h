@@ -614,7 +614,8 @@ private:
     struct SaveJob {
         std::atomic<bool> cancel{false};
         std::atomic<unsigned> step{0};
-        std::string id, title, canvas_hash;
+        std::string id, title;
+        std::shared_ptr<Studio> saving;  // what is being written
         PartState parts;
         std::future<bool> worker;
     };
