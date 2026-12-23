@@ -616,6 +616,7 @@ struct Session::Impl {
     match_rules::Rules event_match{}; // the running event's rules (host pick at START)
     // lobby picks: the host owns TRACK and MODE (event), every player owns CAR and PAINT
     std::string track_name, event_pick, lobby_track;
+    std::string hosted_track_key;  // mod track whose package the lobby manifest offers
     std::string my_model; int my_paint = 0;
     bool local_ready = true;
     uint64_t last_beacon = 0, last_lobby_send = 0;
@@ -1633,6 +1634,14 @@ struct Session::Impl {
             if (std::filesystem::is_regular_file(candidate, ec)) map_file = candidate;
         }
         std::string err;
+        const auto *added = maps.id.empty() ? mod_tracks::find(track_name) : nullptr;
+        hosted_track_key = added ? added->key : std::string();
+        std::vector<std::filesystem::path> packages;
+        if (added) {
+            if (auto file = mod_tracks::session_package(track_name, err); !file.empty()) packages.push_back(std::move(file));
+            else { last_error = "Other players cannot get this track: " + err; std::fprintf(stderr, "[netplay-mod] %s\n", last_error.c_str()); }
+        }
+        host_mods.set_packages(std::move(packages));
         if (!host_mods.set_active_session(mods_root(), map_file, collect_active_custom_cars(),
                                           active_host_preset_config(), EOD_RELEASE_VERSION, err)) {
             if (!err.empty()) last_error = err;
@@ -3491,6 +3500,7 @@ void Session::poll() {
                 d.guest_mods.set_map_validator([](const std::filesystem::path &archive, std::string &err) {
                     return static_cast<bool>(eod::vfs::inspect_map(archive, err));
                 });
+                d.guest_mods.set_package_store({mod_tracks::has_session_package, mod_tracks::install_session_package});
                 std::string mod_err;
                 const bool ok = d.guest_mods.apply_manifest(d.mods_root(), remote_manifest, t, mod_err);
                 if (!ok) {

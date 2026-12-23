@@ -7,6 +7,7 @@
 #include "core/memory.h"
 #include "iop/iop.h"
 #include "mods/mod_library.h"
+#include "mods/mod_package.h"
 #include "mods/mod_worker.h"
 
 #include <algorithm>
@@ -214,6 +215,56 @@ int disc_row(const std::string &disc_path) {
     std::ifstream in(t->archive, std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
     return iop_stream_set_added_file(t->stem + ".TRK", std::move(bytes));
+}
+
+std::filesystem::path session_package(const std::string &name, std::string &err) {
+    namespace fs = std::filesystem;
+    using namespace eod::mods;
+    err.clear();
+    const Track *t = find(name);
+    if (!t) return {};
+    Library &lib = global_library();
+    for (const auto &m : lib.list()) {
+        if (m.m.id != t->mod_id) continue;
+        // Packing is byte-for-byte repeatable, so this is the package the mod was installed from.
+        const fs::path dir = lib.root() / ".cache" / "session", file = dir / (m.m.id + "-" + m.package_sha256.substr(0, 16) + ".eodmod");
+        std::error_code ec;
+        if (fs::is_regular_file(file, ec)) return file;
+        fs::remove_all(dir, ec);  // one track is hosted at a time
+        fs::create_directories(dir, ec);
+        return write_package(m.dir, m.m, file, err) ? file : fs::path();
+    }
+    err = t->name + " is no longer installed";
+    return {};
+}
+
+bool has_session_package(const std::string &sha) {
+    using namespace eod::mods;
+    Library &lib = global_library();
+    for (const auto &m : lib.list()) {
+        if (m.package_sha256 != sha) continue;
+        if (!m.enabled) lib.set_enabled(m.m.id, true);
+        return true;
+    }
+    return false;
+}
+
+bool install_session_package(const std::filesystem::path &package, std::string &err) {
+    using namespace eod::mods;
+    Manifest m;
+    if (!read_manifest(package, m, err)) return false;
+    if (m.kind != Kind::Track || !adds_only_tracks(m)) { err = "it changes more than adding a track"; return false; }
+    Library &lib = global_library();
+    auto files = [](const Manifest &x) { std::vector<std::string> v; for (const auto &f : x.files) v.push_back(f.path + "|" + f.sha256); std::sort(v.begin(), v.end()); return v; };
+    for (const auto &have : lib.list()) {
+        // The same track packed with another picture or description is the same track.
+        if (have.m.id != m.id || files(have.m) != files(m)) continue;
+        if (!have.enabled) lib.set_enabled(m.id, true);
+        return true;
+    }
+    if (!lib.install(package, err)) return false;
+    lib.set_enabled(m.id, true);
+    return true;
 }
 
 const Track *selected() { return g_selected.empty() ? nullptr : find(g_selected); }

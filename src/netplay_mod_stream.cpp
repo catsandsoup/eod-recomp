@@ -357,8 +357,9 @@ bool validate_asset_bytes(maps::TransferKind kind,
         }
         return true;
     }
-    case maps::TransferKind::ModPackage:
-        return true;
+    case maps::TransferKind::ModPackage:  // checked by the mod library, which is the only place one can go
+        error = "Mod packages cannot be received here.";
+        return false;
     default:
         error = "Unsupported mod type received from host.";
         return false;
@@ -518,6 +519,37 @@ bool HostModStreamer::set_active_session(const fs::path &mods_root,
             next_payloads[offer.hash] = std::move(p);
             next.items.push_back(std::move(offer));
         }
+    }
+
+    for (const auto &file : package_files_) {
+        if (next.items.size() >= kMaxSessionAssets) {
+            error = "Too many custom mods active in one session (limit 16).";
+            return false;
+        }
+        std::error_code ec;
+        maps::ContentOffer offer;
+        offer.kind = maps::TransferKind::ModPackage;
+        offer.id = host_path_utf8(file.filename());
+        offer.title = host_path_utf8(file.stem()).substr(0, 160);
+        offer.version = ver;
+        offer.source = next.source_name;
+        const auto size = fs::file_size(file, ec);
+        if (ec || size > maps::archive_limit) {
+            error = "\"" + offer.title + "\" is missing or too large to send to other players.";
+            return false;
+        }
+        offer.size = static_cast<uint32_t>(size);
+        offer.hash = sha256_file(file, error);
+        if (offer.hash.empty()) return false;
+        if (!offer.valid()) {
+            error = "Mod package metadata failed validation.";
+            return false;
+        }
+        HostedPayload p;
+        p.offer = offer;
+        p.file_path = file;
+        next_payloads[offer.hash] = std::move(p);
+        next.items.push_back(std::move(offer));
     }
 
     if (active_preset.has_value()) {
@@ -757,6 +789,12 @@ void GuestModStreamer::reset() {
 
 bool GuestModStreamer::try_satisfy_from_library(const maps::ContentOffer &offer, PersistedAsset &out) {
     if (mods_root_.empty()) return false;
+    if (offer.kind == maps::TransferKind::ModPackage) {
+        if (!package_store_ || !package_store_.has(offer.hash)) return false;
+        out.kind = offer.kind; out.id = offer.id; out.title = offer.title; out.version = offer.version;
+        out.source = offer.source; out.hash = offer.hash; out.already_present = true;
+        return true;
+    }
     const ContentKind ckind = static_cast<ContentKind>(offer.kind);
     const fs::path lib_dir = mods_root_ / content_kind_subdir(ckind);
     std::error_code ec;
@@ -813,6 +851,16 @@ bool GuestModStreamer::persist_and_stage(const maps::ContentOffer &offer,
         error = "Downloaded " + std::string(content_kind_name(static_cast<ContentKind>(offer.kind))) +
                 " '" + offer.title + "' failed integrity check (corrupted data).";
         return false;
+    }
+    if (offer.kind == maps::TransferKind::ModPackage) {
+        if (!package_store_ || !staged_file) {
+            error = "The mod library is not available";
+            return false;
+        }
+        if (!package_store_.install(*staged_file, error)) return false;
+        out.kind = offer.kind; out.id = offer.id; out.title = offer.title; out.version = offer.version;
+        out.source = offer.source; out.hash = offer.hash;
+        return true;
     }
     if (!validate_asset_bytes(offer.kind, bytes, error, map_validator_, staged_file ? *staged_file : fs::path{})) {
         return false;

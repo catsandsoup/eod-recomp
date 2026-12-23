@@ -41,6 +41,12 @@ constexpr uint64_t kDefaultStallTimeoutUs = 15000000ull; // 15s without chunk pr
 constexpr uint64_t kDefaultRequestPeriodUs = 150000ull;
 
 using MapValidatorFn = std::function<bool(const fs::path &archive, std::string &error)>;
+// The guest's mod library, for ModPackage assets: they live there, not in a folder of their own.
+struct PackageStore {
+    std::function<bool(const std::string &package_sha256)> has;                       // installed (and switched on)
+    std::function<bool(const fs::path &package, std::string &error)> install;         // refuses what a host may not send
+    explicit operator bool() const { return has && install; }
+};
 
 // Portable SHA-256 hex digest (zero external crypto library dependencies).
 std::string sha256_bytes(const void *data, size_t size);
@@ -111,6 +117,9 @@ public:
                             const std::string &version_tag,
                             std::string &error);
 
+    // Mod packages the session needs; takes effect with the next set_active_session().
+    void set_packages(std::vector<fs::path> files) { package_files_ = std::move(files); }
+
     const SessionManifest &manifest() const { return manifest_; }
 
     bool read_chunk(const std::string &hash, uint32_t index, std::vector<uint8_t> &out) const;
@@ -147,6 +156,7 @@ private:
 
     std::string source_name_ = "Host";
     fs::path mods_root_;
+    std::vector<fs::path> package_files_;
     SessionManifest manifest_;
     std::map<std::string, HostedPayload> payloads_;
     std::map<uint8_t, PeerStreamState> peers_;
@@ -166,6 +176,7 @@ public:
                                             const std::string &error)>;
 
     void set_map_validator(MapValidatorFn fn) { map_validator_ = std::move(fn); }
+    void set_package_store(PackageStore store) { package_store_ = std::move(store); }
 
     bool apply_manifest(const fs::path &mods_root,
                         const SessionManifest &remote_manifest,
@@ -235,6 +246,7 @@ private:
     std::vector<PersistedAsset> persisted_;
     std::optional<mutator::GametypeConfig> active_preset_;
     MapValidatorFn map_validator_;
+    PackageStore package_store_;
 };
 
 // ---------------------------------------------------------------------------

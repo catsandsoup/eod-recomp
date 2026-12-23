@@ -909,9 +909,9 @@ void Workshop::draw_dialog() {
     const float row = 38 + 34 * text_, step = row + 12, head = 34 + tall(kDialog) + 8;
     const auto words = crisp::wrap(kBody, dialog_.text, 920 * u_, 3);
     const float words_h = tall(kBody) * float(words.size());
-    const int fit = std::max(3, int((1080 - 100 - head - words_h - 14 - 34) / step)), n = int(dialog_.options.size()), shown = std::min(fit, n);
+    const int fit = std::max(3, int((960 - 40 - head - words_h - 2 - 34) / step)), n = int(dialog_.options.size()), shown = std::min(fit, n);
     const int first = std::clamp(dialog_.focus - shown / 2, 0, n - shown);
-    const float h = head + words_h + 14 + step * float(shown) + 34, w = 1000, x = W_ * 0.5f - 500, y = std::min(236.0f, (1080 - h) * 0.5f);
+    const float h = head + words_h + 2 + step * float(shown) + 34, w = 1000, x = W_ * 0.5f - 500, y = std::min(236.0f, (960 - h) * 0.5f);
     const float s = 0.98f + 0.02f * (dialog_open_ ? crisp::ease(t) : a), cx = W_ * 0.5f, cy = y + h * 0.5f;
     const auto at = [&](float px, float py) { return ImVec2(cx + (px - cx) * s, cy + (py - cy) * s); };
     const auto Q = [&](float px, float py) { const ImVec2 v = at(px, py); return P(v.x, v.y); };
@@ -922,7 +922,7 @@ void Workshop::draw_dialog() {
     say_at(kDialog, x + 40, y + 34, kText, crisp::ellipsis(kDialog, dialog_.title, 920 * u_));
     float ty = y + head;
     for (const auto &l : words) { say_at(kBody, x + 40, ty, rgb(0xd5dae2), l); ty += tall(kBody); }
-    ty += 14;
+    ty += 2;
     for (int k = first; k < first + shown; ++k) {
         const Option &o = dialog_.options[size_t(k)];
         const float oy = ty + 12;
@@ -945,7 +945,7 @@ void Workshop::draw_dialog() {
         const ImVec2 m = Q(x + w - 20, ay);
         dl_->AddTriangleFilled(ImVec2(m.x - 8 * u_, m.y - 5 * u_ * dir), ImVec2(m.x + 8 * u_, m.y - 5 * u_ * dir), ImVec2(m.x, m.y + 6 * u_ * dir), ink(kAccent));
     };
-    if (first > 0) arrow(y + head + words_h + 14 + 12 + row * 0.5f, -1);
+    if (first > 0) arrow(y + head + words_h + 2 + 12 + row * 0.5f, -1);
     if (first + shown < n) arrow(ty - row * 0.5f, 1);
 }
 
@@ -984,8 +984,8 @@ void Workshop::draw(ImDrawList *dl, const Frame &f) {
     draw_header();
     draw_hero();
     draw_rows();
-    draw_footer();
     draw_dialog();
+    draw_footer();  // over the dimmed screen: the buttons always say what they do now
     draw_toast();
     draw_race();
 }
