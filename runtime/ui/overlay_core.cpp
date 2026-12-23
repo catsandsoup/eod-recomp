@@ -1,3 +1,4 @@
+#include "../../src/mod_tracks.h"
 #include "../../src/hle_career.h"
 // overlay_core.cpp - the platform-independent half of the in-game front end
 // (see overlay.h): ImGui context, fonts, textures, controller/keyboard/mouse
@@ -20,6 +21,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <deque>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -67,6 +69,8 @@
 #include "../platform/pad_script.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "workshop_ui.h"
+#include "../../src/workshop_service.h"
 #include "../../src/career_upgrades.h"
 #include "../../src/netplay_modes_sync.h"
 #include "../../src/netplay_session.h"
@@ -3783,6 +3787,10 @@ frontend::Input gather_input(bool &toggled) {
         if (pr || f.dx || f.dy) {
             bool xbox = false;
             overlay_platform_device(p, &xbox);
+    g_menu->set_workshop(workshop_ui::create(EOD_RECOMP_VERSION, [](const std::string &mod_id) {
+        for (const auto &t : mod_tracks::list()) if (t.mod_id == mod_id) return t.name;
+        return std::string();
+    }));
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
         // menu actions follow the player's remap (Config::menu_pad, a permutation of the eight face/shoulder buttons)
@@ -4691,6 +4699,7 @@ void overlay_frame() {
                 wd.label = (ht.index >= 0 && ht.index < 3) ? kMultiCards[ht.index] : wd.id;
                 wd.role = "card";
                 wd.selected = (g_menu->multi_selected() == ht.index);
+    workshop::service().set_racing(!g_open && !results_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
                 break;
             case frontend_draw::HitTab:
                 wd.id = "tab:" + std::to_string(ht.index);
@@ -5348,3 +5357,21 @@ __attribute__((weak)) bool overlay_platform_picked_file(std::string &) { return 
 __attribute__((weak)) bool overlay_platform_display(int *, int *) { return false; }
 __attribute__((weak)) std::string overlay_platform_mods_root() { return g_game_root + "/mods"; }
 #endif
+uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba) {
+    std::lock_guard<std::mutex> lk(g_tex_mtx);
+    if (id == 0 || id > g_tex.size()) {
+        g_tex.push_back({w, h, std::move(rgba), 1});
+        return (uint32_t)g_tex.size();
+    }
+    // The renderer may still be copying the old pixels: they are kept for the next few replacements.
+    static std::deque<std::vector<uint32_t>> retired;
+    Tex &t = g_tex[id - 1];
+    retired.push_back(std::move(t.px));
+    if (retired.size() > 8) retired.pop_front();
+    t.w = w;
+    t.h = h;
+    t.px = std::move(rgba);
+    ++t.gen;
+    return id;
+}
+

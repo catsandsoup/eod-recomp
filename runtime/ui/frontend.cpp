@@ -775,7 +775,10 @@ int Menu::nav_index() const {
     return session_kind_ == game_frontend::SessionKind::Career ? 1 : 2;
 }
 
-void Menu::step_nav(int dir) { select_home_nav((nav_index() + dir + kNavCount) % kNavCount); }
+void Menu::step_nav(int dir) {
+    workshop_from_ = dir;
+    select_home_nav((nav_index() + dir + kNavCount) % kNavCount);
+}
 
 void Menu::set_tab(Tab t) {
     if (t != Tab::Play && (online_modal_title() || unified_results::eve_pick_active())) return;
@@ -2354,7 +2357,7 @@ void Menu::activate(const Row &row, Effects &fx) {
 Effects Menu::update(const Input &in) {
     Effects fx;
     if (in.source >= 0) last_source_ = in.source;
-    if (tab_ != Tab::Mods) mods_live_ = false;
+    if (tab_ != Tab::Mods) mods_live_ = workshop_live_ = mods_advanced_ = false;
     else if (!mods_live_) { mods_.set_mods_root(host_.mods_root); mods_.open(now_ms_); mods_live_ = true; }
     // a split-screen player lost their controller: watch_match() resolves it; B / Start dismiss the notice
     if (watch_.lost_seat() >= 0) {
@@ -2424,7 +2427,31 @@ Effects Menu::update(const Input &in) {
         return fx;
     }
     if (!err && tab_ == Tab::Play && !quick_rail_ && sub_screen_ == SubScreen::SeatSetup) return update_seat_screen(in);
-    // MODS tab: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
+    // MODS tab: the Workshop, a full-screen place of its own
+    if (!err && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_) {
+        if (!workshop_live_) { workshop_->enter(workshop_from_); workshop_from_ = 0; workshop_live_ = true; return fx; }
+        const auto phase = net_ ? net_->snapshot().phase : game_frontend::Snapshot::Phase::Offline;
+        const bool in_lobby = phase != game_frontend::Snapshot::Phase::Offline && phase != game_frontend::Snapshot::Phase::Disconnected && phase != game_frontend::Snapshot::Phase::Error;
+        const Page::Go go = workshop_->update(in, fx.sound, in_lobby);
+        switch (go) {
+        case Page::Go::Stay: break;
+        case Page::Go::Home: select_home_nav(0); break;
+        case Page::Go::PrevTab: step_nav(-1); break;
+        case Page::Go::NextTab: step_nav(1); break;
+        case Page::Go::Advanced: mods_advanced_ = true; break;
+        case Page::Go::Race:
+        case Page::Go::RaceSetup: {
+            select_home_nav(2);
+            offline_track_ = workshop_->track();
+            offline_custom_map_.clear();
+            if (!retail_track_offers(offline_track_, offline_event_)) offline_event_ = "Battle";
+            if (go == Page::Go::Race) { launch_offline_match(false, fx); fx.close = true; }
+            break;
+        }
+        }
+        return fx;
+    }
+    // Advanced: the mod manager grid (L2/R2 sections; L1/R1 switch top tabs)
     if (!err && tab_ == Tab::Mods && !music_open_) {
         mods_.poll(now_ms_);
         const bool modal = mods_.details_open() || mods_.confirm().what != ModConfirm::What::None;
@@ -2444,6 +2471,7 @@ Effects Menu::update(const Input &in) {
         if (in.back && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
         switch (mods_.update(in, fx)) {
         case ModManager::Outcome::OpenMusic: music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; break;
+        if (in.back && !modal && mods_advanced_) { mods_advanced_ = false; fx.sound = Sound::Back; return fx; }  // to the Workshop
         case ModManager::Outcome::PickFile:
             if (host_.file_picker) fx.pick_mod_file = true;
             else set_status("Put .eodmod / .eodshare files in " + host_.mods_root + "/import, then reopen this page");

@@ -72,6 +72,8 @@ bool overlay_latest(OverlayDraw &out);
 bool overlay_changed();
 // Texture by id (GS thread); false when unknown.
 bool overlay_texture(uint32_t id, OverlayTexture &out);
+// Adds an RGBA texture (id 0) or replaces one; returns its id. UI thread.
+uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba);
 // The font atlas (RGBA), and a number that changes when it does (texture id 1).
 const uint32_t *overlay_font(int &w, int &h, uint32_t &generation);
 // Thread-safe semantic UI snapshot of interactive buttons/tabs/pills/controls on screen.

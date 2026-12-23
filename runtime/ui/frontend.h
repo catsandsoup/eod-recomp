@@ -24,6 +24,8 @@
 #include "../../src/native_garage.h"
 #include "mod_manager.h"
 
+struct ImDrawList;
+
 namespace frontend {
 
 enum class Tab { Play, Mods, Cheats, Graphics, Inputs, Settings, Count };
@@ -146,6 +148,24 @@ struct HostInfo {
     std::vector<std::pair<int, int>> resolutions;  // enumerated OS display modes (WxH, sorted)
 };
 
+// A full-screen place that takes over a hub tab (the Workshop on MODS). It draws and handles input itself; the Menu
+// carries out where to go next.
+class Page {
+public:
+    enum class Go { Stay, Home, PrevTab, NextTab, Race, RaceSetup, Advanced };
+    struct Frame {
+        float w = 1280, h = 720;
+        Glyphs glyphs = Glyphs::PlayStation;
+        const uint16_t *pad = nullptr;  // Config::menu_pad
+        float text = 1;                 // the player's text size, 1..2
+    };
+    virtual ~Page() = default;
+    virtual void enter(int from) = 0;   // from < 0 / > 0: stepped in from the hub tab after / before it
+    virtual Go update(const Input &in, Sound &sound, bool in_lobby) = 0;
+    virtual const std::string &track() const = 0;  // Race / RaceSetup: the track's name
+    virtual void draw(ImDrawList *dl, const Frame &f) = 0;
+};
+
 class Menu {
 public:
     explicit Menu(Config &cfg);
@@ -183,6 +203,10 @@ public:
     std::string copy_text();       // what Cmd+C copies on this screen (the hosted Garage Code), "" if nothing
     bool dirty() const { return dirty_; }
     void clear_dirty() { dirty_ = false; }
+
+    // The Workshop fills the MODS tab when set; its ADVANCED opens the mod manager below.
+    void set_workshop(std::unique_ptr<Page> page) { workshop_ = std::move(page); }
+    Page *workshop() const { return !error_active() && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_live_ ? workshop_.get() : nullptr; }
 
     // MODS tab (mod_manager.h); the Custom Music sub-list stays a row list (music_open()).
     ModManager &mod_manager() { return mods_; }
@@ -371,6 +395,10 @@ private:
     std::vector<int> seat_devices_;  // committed: device per player (0..3 port, kKeyboardDevice)
     SeatWatch watch_;
     int last_source_ = -1;
+    std::unique_ptr<Page> workshop_;
+    bool workshop_live_ = false;   // entered since the MODS tab was opened
+    bool mods_advanced_ = false;   // the Workshop's Advanced: the mod manager
+    int workshop_from_ = 0;        // which side step_nav() came from
     bool mods_live_ = false;  // the mod manager was opened since the MODS tab was entered
     int swap_from_ = -1;
     std::string toast_;

@@ -185,7 +185,8 @@ else()
   list(APPEND PLATFORM_SOURCES ${IMGUI_SOURCES} ${CMAKE_SOURCE_DIR}/runtime/ui/overlay_core.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_online.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp)
+       ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp)
 endif()
 
 if(WIN32)
@@ -312,6 +313,7 @@ if(EOD_GALLERY_ENDPOINT AND NOT EOD_GALLERY_ENDPOINT MATCHES "^https?://[A-Za-z0
 endif()
 find_package(CURL QUIET)
 if(CURL_FOUND)
+  set_property(SOURCE src/workshop_service.cpp APPEND PROPERTY COMPILE_DEFINITIONS EOD_WORKSHOP_CURL)
   set_property(SOURCE src/paint_gallery_client.cpp APPEND PROPERTY COMPILE_DEFINITIONS EOD_GALLERY_CURL EOD_GALLERY_ENDPOINT="${EOD_GALLERY_ENDPOINT}")
   target_link_libraries(eod PRIVATE CURL::libcurl)
 elseif(WIN32)

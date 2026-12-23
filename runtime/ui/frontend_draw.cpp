@@ -872,6 +872,10 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
     const float k = bw / 1280.0f;  // horizontal unit
     // dim the game
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 150));
+    if (frontend::Page *page = m.workshop()) {
+        page->draw(dl, {W, H, c.glyphs, m.cfg().menu_pad, d.t});
+        return;
+    }
     const bool err = m.error_active();
     const auto &rows = m.rows();
     const char *online_modal = m.online_modal_title();
