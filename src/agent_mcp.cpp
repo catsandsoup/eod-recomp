@@ -925,7 +925,20 @@ private:
             pad("move", {{"lx", -.8}, {"ly", .1}, {"frames", 40}}, "placement");
             pad("turn", {{"rx", .7}, {"frames", 40}}, "placement");
             pad("resize", {{"rt", 1}, {"frames", 40}}, "placement");
-            pad("look around", {{"buttons", {"lb"}}, {"rx", .8}, {"frames", 40}}, "placement");
+            pad("look around", {{"buttons", {"y"}}, {"rx", .8}, {"frames", 40}}, "placement");
+            const auto place = [&] { const Json top = command({{"cmd", "paint.state"}})["layers"].back(); return std::pair(top.value("uv_x", 0.0), top.value("flip_x", false)); };
+            const auto left = place();
+            press("next side", "rb", "placement");
+            wait({{"seconds", 1}});
+            const auto right = place();
+            if (right.first == left.first) problems.push_back("the vinyl did not come along to the next side of the car");
+            press("flip", "l3", "placement");
+            if (place().second == right.second) problems.push_back("L3 did not flip the vinyl");
+            press("mirror", "r3", "placement");
+            if (layers() != before + 2) problems.push_back("R3 did not mirror the vinyl");
+            for (int n = 0; n < 3; ++n) press("mirror off", "r3", "placement");
+            press("side before", "lb", "placement");
+            wait({{"seconds", 1}});
             // The settings panel: hold a slider, one small step, put it back, back to the car.
             const auto rotation = [&] { return command({{"cmd", "paint.state"}})["layers"].back().value("rot_deg", 0.0); };
             press("open settings", "select", "placement");

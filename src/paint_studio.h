@@ -379,6 +379,7 @@ public:
     bool set_layer_locked(uint32_t layer_id, bool locked);
     bool set_layer_color(uint32_t layer_id, uint32_t rgba);
     bool set_layer_transform(uint32_t layer_id, float u, float v, float w, float h, float rotation, bool flip_x);
+    bool mirror_fits(uint32_t triangle, float u, float v) const;  // is there a matching spot on the other side of the car
     bool set_projector_transform(uint32_t layer_id, uint32_t triangle, float u, float v,
                                  float w, float h, float rotation, bool flip_x, float skew,
                                  float depth, float angle);
@@ -494,6 +495,7 @@ public:
     void set_active_tool(ToolKind tool) { active_tool_ = tool; }
 
     CameraPreset active_preset() const { return active_preset_; }
+    float model_radius() const { return model_radius_; }
     void set_active_preset(CameraPreset preset) { set_camera_preset(preset, false); }
 
     FinishKind active_finish() const { return active_finish_; }

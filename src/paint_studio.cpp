@@ -1,6 +1,7 @@
 // paint_studio.cpp - Native C++20 3D Paint Studio core engine, BVH raycaster,
 // 2K/4K/8K non-destructive layer compositor, self-contained PNG codec & SHA-256,
 // and cross-platform 2026 livery store.
+#include "added_car_files.h"
 #include "paint_studio.h"
 #include "paint_projection.h"
 #include "paint_group_store.h"
@@ -311,7 +312,7 @@ bool write_png_rgba(const std::string &path_utf8, uint32_t w, uint32_t h, const 
 #ifdef EOD_HAVE_ZLIB
     uLongf comp_cap = compressBound(static_cast<uLong>(raw.size()));
     zlib.resize(comp_cap);
-    if (compress2(zlib.data(), &comp_cap, raw.data(), static_cast<uLong>(raw.size()), Z_DEFAULT_COMPRESSION) == Z_OK) {
+    if (compress2(zlib.data(), &comp_cap, raw.data(), static_cast<uLong>(raw.size()), Z_BEST_SPEED) == Z_OK) {
         zlib.resize(static_cast<size_t>(comp_cap));
     } else {
         zlib.clear();
@@ -1639,7 +1640,8 @@ bool Studio::load_car_mesh_from_archive(const std::string &car_stem) {
 
     const std::string cand1 = clean + ".CAR";
     const std::string cand2 = archive_name_83(clean) + ".CAR";
-    bool found = find_case_insensitive_file(root, {"DATA", "CAR", cand1}, archive_path);
+    archive_path = added_car::body(car_stem);
+    bool found = !archive_path.empty() || find_case_insensitive_file(root, {"DATA", "CAR", cand1}, archive_path);
     if (!found && cand2 != cand1) {
         found = find_case_insensitive_file(root, {"DATA", "CAR", cand2}, archive_path);
     }
@@ -1861,7 +1863,8 @@ void Studio::populate_stock_paints() {
     factory_paint_.reset();
     const std::filesystem::path root = host_path(game_data_root());
     std::filesystem::path ct_path;
-    if (find_case_insensitive_file(root, {"DATA", "RES", "CT.RES"}, ct_path)) {
+    if (!compatible_stock_ids_.empty()) ct_path = added_car::paint(compatible_stock_ids_.front());
+    if (!ct_path.empty() || find_case_insensitive_file(root, {"DATA", "RES", "CT.RES"}, ct_path)) {
         eod::cooker::Archive ct;
         std::string err;
         if (ct.open(ct_path, err, false)) {
@@ -1877,7 +1880,8 @@ void Studio::populate_stock_paints() {
                 StockPaintInfo info;
                 info.vehicle_id = static_cast<uint32_t>(std::strtoul(stem.c_str(), nullptr, 10));
                 if (std::find(compatible_stock_ids_.begin(), compatible_stock_ids_.end(), info.vehicle_id) == compatible_stock_ids_.end()) continue;
-                info.label = "Stock #" + stem;
+                info.label = added_car::label(info.vehicle_id);
+                if (info.label.empty()) info.label = "Stock #" + stem;
                 info.tex_name = entry.name;
                 const auto existing=std::find_if(stock_paints_.begin(),stock_paints_.end(),[&](const StockPaintInfo &p){return p.vehicle_id==info.vehicle_id;});
                 if(existing==stock_paints_.end())stock_paints_.push_back(std::move(info));
@@ -2007,6 +2011,7 @@ void Studio::set_camera_preset(CameraPreset preset, bool snap) {
         default:
             break;
     }
+    cam_target_yaw_ = cam_yaw_ + std::remainder(cam_target_yaw_ - cam_yaw_, 2.f * kPi);  // the short way round
     cam_target_pan_x_ = 0.0f;
     cam_target_pan_y_ = 0.0f;
     if (snap) {
@@ -3363,8 +3368,8 @@ bool Studio::save_preset_variant(const std::string &preset_id, const std::string
 bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
     if (source_read_only_ || std::none_of(stock_paints_.begin(),stock_paints_.end(),[paint_vehicle_id](const StockPaintInfo &p){return p.vehicle_id==paint_vehicle_id;})) return false;
     const std::filesystem::path root = host_path(game_data_root());
-    std::filesystem::path ct_path;
-    if (!find_case_insensitive_file(root, {"DATA", "RES", "CT.RES"}, ct_path)) {
+    std::filesystem::path ct_path = added_car::paint(paint_vehicle_id);
+    if (ct_path.empty() && !find_case_insensitive_file(root, {"DATA", "RES", "CT.RES"}, ct_path)) {
         return false;
     }
 
@@ -3915,6 +3920,14 @@ bool Studio::set_layer_transform(uint32_t id, float u, float v, float w, float h
     const auto* layer = find_layer(id);
     if (!layer) return false;
     return set_projector_transform(id,layer->projector_triangle,u,v,w,h,rot,flip_x,layer->skew,layer->projector_depth,layer->projector_angle);
+}
+
+bool Studio::mirror_fits(uint32_t triangle, float u, float v) const {
+    projection::Frame frame;
+    projection::Counterpart other;
+    return triangle < triangles_.size() &&
+        projection::frame(triangles_, triangle, u, v, frame, false, surface_of(triangles_[triangle])) &&
+        projection::counterpart(triangles_, frame, model_center_[0], model_radius_ * 2.f * .025f, other);
 }
 
 bool Studio::set_projector_transform(uint32_t id, uint32_t triangle, float u, float v, float w, float h,
@@ -4777,29 +4790,21 @@ bool Studio::write_design(const std::string &id, bool apply) {
         ~StagingCleanup() { std::error_code ignored; fs::remove_all(path, ignored); }
     } cleanup{design_dir};
 
-    // 1. Write albedo.png
-    const fs::path albedo_path = design_dir / "albedo.png";
-    if (!write_png_rgba(host_path_utf8(albedo_path), width_, height_, canvas_.data())) {
-        return false;
-    }
-    if(!material_canvas_.empty() && !write_png_rgba(host_path_utf8(design_dir/"material.png"),width_,height_,material_canvas_.data()))return false;
-    for (size_t n = 0; n < bumpers_.size(); ++n) {
-        const auto &image = bumpers_[n];
-        if (image && !write_png_rgba(host_path_utf8(design_dir / kBumperFiles[n]), image->width, image->height, image->rgba.data())) return false;
-    }
-    if (save_worker_job_) { save_worker_job_->step=1; if(save_worker_job_->cancel)return false; }
+    // Every picture of the design is packed at once, a few at a time.
+    struct Picture { fs::path path; uint32_t width, height; const uint8_t *rgba; };
+    std::vector<Picture> pictures{{design_dir / "albedo.png", width_, height_, canvas_.data()}};
+    if (!material_canvas_.empty()) pictures.push_back({design_dir / "material.png", width_, height_, material_canvas_.data()});
+    for (size_t n = 0; n < bumpers_.size(); ++n)
+        if (const auto &image = bumpers_[n]) pictures.push_back({design_dir / kBumperFiles[n], image->width, image->height, image->rgba.data()});
 
-    // 2. Write preview.png (512x256 thumbnail)
+    // preview.png is a 512x256 thumbnail.
     const uint32_t pw = std::min(512u, width_);
     const uint32_t ph = std::min(256u, height_);
     const std::vector<uint8_t> preview = resample_rgba_bilinear(canvas_.data(), width_, height_, pw, ph);
-    const fs::path preview_path = design_dir / "preview.png";
-    if (!write_png_rgba(host_path_utf8(preview_path), pw, ph, preview.data())) {
-        return false;
-    }
-    if (save_worker_job_) { save_worker_job_->step=2; if(save_worker_job_->cancel)return false; }
+    pictures.push_back({design_dir / "preview.png", pw, ph, preview.data()});
+    if (save_worker_job_) { save_worker_job_->step=1; if(save_worker_job_->cancel)return false; }
 
-    // 3. Write per-layer raster PNGs so non-destructive edits reload losslessly.
+    // Per-layer raster PNGs, so non-destructive edits reload losslessly.
     // Legacy external decals are migrated to embedded data; never persist private absolute paths.
     for (const auto &l : layers_) {
         if (save_worker_job_ && save_worker_job_->cancel) return false;
@@ -4813,14 +4818,28 @@ bool Studio::write_design(const std::string &id, bool apply) {
                 it = layer_rasters_.find(l.id);
             }
             if (it != layer_rasters_.end() && it->second && !it->second->rgba.empty()) {
-                const fs::path lp = design_dir / ("layer_" + std::to_string(l.id) + ".png");
-                if (!write_png_rgba(host_path_utf8(lp), it->second->width, it->second->height, it->second->rgba.data())) return false;
+                pictures.push_back({design_dir / ("layer_" + std::to_string(l.id) + ".png"), it->second->width, it->second->height, it->second->rgba.data()});
             }
         }
     }
+    std::atomic<size_t> next{0};
+    std::atomic<bool> failed{false};
+    const auto pack = [&] {
+        for (size_t n; !failed && (n = next++) < pictures.size();) {
+            const auto &p = pictures[n];
+            if ((save_worker_job_ && save_worker_job_->cancel) || !write_png_rgba(host_path_utf8(p.path), p.width, p.height, p.rgba)) failed = true;
+        }
+    };
+    {
+        std::vector<std::future<void>> helpers;
+        const size_t threads = std::min<size_t>({pictures.size(), 4u, std::max(1u, std::thread::hardware_concurrency() / 2u)});
+        for (size_t n = 1; n < threads; ++n) helpers.push_back(std::async(std::launch::async, pack));
+        pack();
+    }
+    if (failed) return false;
     if (save_worker_job_) save_worker_job_->step=3;
 
-    // 4. Write design.json
+    // design.json
     const auto* base = material_layer(layers_);
     const bool use_material = !material_canvas_.empty() || (base && base->pbr);
     const PaintMaterial material = base_material();
