@@ -1,3 +1,4 @@
+#include "../../src/added_car_files.h"
 #include "../../src/mod_tracks.h"
 #include "../../src/hle_career.h"
 // overlay_core.cpp - the platform-independent half of the in-game front end
@@ -183,6 +184,8 @@ uint32_t ps_ensure_ui_texture(uint32_t &texture, const uint8_t (&png)[N]) {
     return texture;
 }
 
+std::string shown_car(const std::string &stem) { const auto title = added_car::title(stem); return title.empty() ? stem : title; }
+
 void ps_draw_brand(ImDrawList *draw, ImFont *display, ImFont *body, float px,
                    uint32_t crest, const std::string &stem, const char *title="PAINT SHOP") {
     const auto title_size=display->CalcTextSizeA(40.f*px,FLT_MAX,0,title);
@@ -195,7 +198,7 @@ void ps_draw_brand(ImDrawList *draw, ImFont *display, ImFont *body, float px,
     }
     paint_ui::kit::DrawShadowedText(draw, display, 40.f*px, {164.f*px, 30.f*px},
                                     paint_ui::tokens::col_text_primary(), title, px);
-    std::string upper = stem;
+    std::string upper = shown_car(stem);
     std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     const std::string subtitle = "GARAGE BAY 03  ·  " + upper;
     paint_ui::kit::DrawShadowedText(draw, body, 13.f*px, {165.f*px, 74.f*px},
@@ -2103,7 +2106,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         ImGui::TextWrapped("%s",selected->detail.c_str());
                     }
                 } else {
-                    property("Vehicle",studio.car_stem());property("Design",studio.title());
+                    property("Vehicle",shown_car(studio.car_stem()));property("Design",studio.title());
                     property("Material",studio.active_finish()==FinishKind::Solid?"Gloss enamel":paint_studio::finish_kind_name(studio.active_finish()));
                     if(condition.available){char pct[16];std::snprintf(pct,sizeof(pct),"%.0f%%",condition.condition*100.f);property("Condition",pct);}
                     divider();
@@ -2114,7 +2117,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(native_garage::live_owner())ImGui::TextDisabled("Switch vehicles in Career");
                     else if(button("garage_change_vehicle",s.vehicle_picker?"Close vehicle list":"Change vehicle",{-1,34*px}))s.vehicle_picker=!s.vehicle_picker;
                     if(!native_garage::live_owner())for(const auto &car:cars)if(s.vehicle_picker||car.selected){
-                        if(button("garage_vehicle_"+std::to_string(car.slot),car.car_stem.c_str(),{-1,38*px},true,car.selected)){
+                        if(button("garage_vehicle_"+std::to_string(car.slot),shown_car(car.car_stem).c_str(),{-1,38*px},true,car.selected)){
                             if(!car.selected){std::string error;const bool ok=native_garage::select_owned_car(car.slot,error);ps_result(ok,"Vehicle selected",error);s.vehicle_picker=false;}
                             else s.vehicle_picker=!s.vehicle_picker;
                         }
@@ -2753,7 +2756,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(button("ps_gallery_search",s.gallery_query.empty()?"Search designs":("Search: "+s.gallery_query).c_str(),{366*px,44*px},!busy&&!s.gallery_own)){
                             std::snprintf(s.text,sizeof(s.text),"%s",s.gallery_query.c_str());s.text_target=3;ps_mode(PaintMode::GalleryText,"ps_text_done");
                         }
-                        at(378,56);ImGui::BeginChild("##galleryVehicle",{366*px,44*px},0,ImGuiWindowFlags_NoScrollbar);property("Vehicle",studio.car_stem()+" · Compatible");ImGui::EndChild();
+                        at(378,56);ImGui::BeginChild("##galleryVehicle",{366*px,44*px},0,ImGuiWindowFlags_NoScrollbar);property("Vehicle",shown_car(studio.car_stem())+" · Compatible");ImGui::EndChild();
                         // The three search fields use the exact authored row rectangles.
                         at(752,56);if(button("ps_gallery_sort",("Sort: "+std::string(gallery_sort_labels[s.gallery_sort])).c_str(),{368*px,44*px},!busy&&!s.gallery_own)){
                             s.gallery_sort=(s.gallery_sort+1)%4;s.gallery_offset=0;public_search();
@@ -3290,7 +3293,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const auto local_preview=host_path(studio.user_data_root())/"liveries"/host_path(studio.car_stem())/host_path(studio.design_id())/"preview.png";
                 const auto review_pic=ps_gallery_body(host_path_utf8(local_preview),s.layout_hash,studio.base_material());
                 if(review_pic.ok()){ImGui::Image(static_cast<ImTextureID>(review_pic.tex),{260*scale,146*scale});ImGui::SameLine();}
-                ImGui::BeginGroup();ImGui::Text("Design: %s",studio.title().c_str());ImGui::Text("Vehicle: %s",studio.car_stem().c_str());
+                ImGui::BeginGroup();ImGui::Text("Design: %s",studio.title().c_str());ImGui::Text("Vehicle: %s",shown_car(studio.car_stem()).c_str());
                 ImGui::TextDisabled("Saved appearance");ImGui::EndGroup();
                 if(s.gallery_title.empty())s.gallery_title=studio.title();
                 const float share_column=(ImGui::GetContentRegionAvail().x-14*scale)/3;
@@ -4796,15 +4799,15 @@ void overlay_frame() {
     const bool mutator_hud_visible = msnap.hud.visible &&
         (netplay::session().event_active() || (g_ram && ee_r32(0x0048522C) != 0 && ee_r32(0x003CF194) != 0));
     if (!g_context) {
-        // the chord before the first use (no context yet: nothing else to do)
-        bool toggled = false;
+        // Before the first use Start wakes the menu: gather_input below then sees the press (pause, or the Start+Select chord).
+        bool start = false;
         for (int p = 0; p < 4; p++) {
             HostPadState s;
             overlay_platform_pad(p, &s);
-            if (g_pads[p].update(s).toggle) toggled = true;
+            start |= s.connected && (s.buttons & PAD_START);
         }
-        if (toggled || g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
-        if (!g_open && !unified_results::active() && !eod::editor::is_open() && !paint_studio::Studio::instance().is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
+        if (g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
+        if (!start && !g_open && !unified_results::active() && !eod::editor::is_open() && !paint_studio::Studio::instance().is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
     }
     ensure_context();
     refresh_host();

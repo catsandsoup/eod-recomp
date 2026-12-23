@@ -43,7 +43,7 @@ constexpr uint32_t setup_off(uint32_t native) { return native >= kSetupTail ? na
 // m +0x7C, chassis ids +0x80, native room for 30 each (0x12AB38 panics above). Grown to kChassisCapacity: owner-frame
 // offsets at or above the struct's +0xF8 move up by kChassisGrowth as well (tools/recomp.py SETUP_OWNERS).
 constexpr uint32_t kChassisNative = 30;
-constexpr uint32_t kChassisCapacity = kSetupCapacity + 16;  // every grid car plus the special requests (cops, targets)
+constexpr uint32_t kChassisCapacity = 2 * kSetupCapacity + 16;  // every grid car plus the special requests (cops, targets), which split-screen makes for the whole grid too
 constexpr uint32_t kChassisArrayEnd = 0x80 + kChassisNative * 4;
 constexpr uint32_t kDavmapShift = (kChassisCapacity - kChassisNative) * 4;  // m and chassis[] move up by this
 constexpr uint32_t kChassisGrowth = (2 * kDavmapShift + 15) & ~15;
@@ -222,6 +222,16 @@ constexpr uint32_t kModTrackEvesSize = 0x2000;
 // Lap records of the selected added track (0x31C bytes {size, version 9, times}); not part of the save.
 constexpr uint32_t kModTrackRecords = kModTrackEves + kModTrackEvesSize;
 constexpr uint32_t kModTrackRecordsSize = 0x31C;
+// Vehicle, driver and stats tables with the cars added by mods behind the disc's (src/mod_cars.cpp). The game reaches
+// the first two only through their pointers (0x3CBEE4, 0x3CBEE0).
+constexpr uint32_t kModCarVehicles = 0x000CA000;
+constexpr uint32_t kModCarVehicleCapacity = 512;
+constexpr uint32_t kModCarDrivers = kModCarVehicles + kModCarVehicleCapacity * 0x54;
+constexpr uint32_t kModCarDriverCapacity = 384;
+constexpr uint32_t kModCarStats = kModCarDrivers + kModCarDriverCapacity * 0x54;
+constexpr uint32_t kModCarStatsStride = 32;
+constexpr uint32_t kModCarStatsCapacity = 64;
+constexpr uint32_t kModCarText = kModCarStats + kModCarStatsCapacity * kModCarStatsStride;  // one 32-byte name argument
 // PhysMessage (heap block, pointer 0x447440, alloc 0x176CF4): a 0x3974-byte frame header then the per-object
 // messages (0x177418 / 0x1795F4 / 0x20EFA4 address them at +0x3974). The header holds one 0xA8 record per driver
 // at +0x3B0 (20, up to the fields at +0x10D0): 0x1B69D8 copies every driver's +0x40..+0xE0 there, 0x1535D8
@@ -271,7 +281,7 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
               kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
-              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= 0x000FE000 &&
+              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= kModCarVehicles && kModCarText + 32 <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000 && kFootballMasterSize < 0x8000 &&
               kModelSlots % 8 == 0 && kModelSlots < 0x8000);
 

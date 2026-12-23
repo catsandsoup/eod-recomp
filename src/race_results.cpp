@@ -21,6 +21,7 @@
 #include "battle_layout.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "added_car_files.h"
 #include "netplay_car.h"
 #include "netplay_puppet.h"
 #include "session_start.h"
@@ -121,6 +122,7 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
             const uint32_t rec = info + (uint32_t)e.slot * kCarInfoStride;
             e.driver = cstr(rec + 0xB8, 0x40);
             e.car = cstr(rec + 0xF8, 0x34);
+            if (auto title = added_car::title(e.car); !title.empty()) e.car = std::move(title);
         }
         e.human = netplay_car::is_human(car);
         e.local = e.human && !netplay_car::is_puppet(car);

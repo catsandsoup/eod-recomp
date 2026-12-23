@@ -1,5 +1,6 @@
 #include "menu_car.h"
 
+#include "added_car_files.h"
 #include "core/config.h"
 #include "core/host_file.h"
 #include "core/log.h"
@@ -29,6 +30,11 @@ std::vector<std::filesystem::path> files(const std::string &name) {
     if (mods && *mods && platform_find_file(mods, name.c_str(), found, sizeof found)) out.push_back(host_path(found));
     if (platform_find_file(g_disc.c_str(), name.c_str(), found, sizeof found)) out.push_back(host_path(found));
     return out;
+}
+std::shared_ptr<const Archive> at(const std::filesystem::path &path) {
+    auto a = std::make_shared<Archive>();
+    std::string error;
+    return a->open(path, error) ? a : nullptr;
 }
 std::shared_ptr<const Archive> open(const std::string &name, bool first_only) {
     for (const auto &path : files(name)) {
@@ -75,7 +81,9 @@ void add(Mesh &mesh, const eod::cooker::DecodedPart &part, Range range, scene::V
 
 std::shared_ptr<const Mesh> load_mesh(const std::string &model) {
     const std::string stem = scene::lower(model);
-    auto car = open("DATA/CAR/" + stem + ".CAR", false);
+    std::shared_ptr<const Archive> car, wheels;
+    if (const auto added = added_car::body(model); !added.empty()) car = at(added);
+    if (!car) car = open("DATA/CAR/" + stem + ".CAR", false);
     if (!car && stem.size() > 6) car = open("DATA/CAR/" + stem.substr(0, 6) + "_1.CAR", false);
     if (!car) return {};
     eod::cooker::DecodedModel body;
@@ -85,7 +93,7 @@ std::shared_ptr<const Mesh> load_mesh(const std::string &model) {
     std::unordered_map<std::string, std::shared_ptr<const Image>> seen;
     const auto find = [&](const std::string &name) {
         auto [it, fresh] = seen.try_emplace(scene::lower(name));
-        if (fresh) for (const auto *a : {car.get(), hobby.get(), race.get()}) if (a && (it->second = picture(*a, name))) break;
+        if (fresh) for (const auto *a : {car.get(), hobby.get(), race.get(), wheels.get()}) if (a && (it->second = picture(*a, name))) break;
         return it->second;
     };
     auto mesh = std::make_shared<Mesh>();
@@ -108,7 +116,11 @@ std::shared_ptr<const Mesh> load_mesh(const std::string &model) {
     if (race && scene::read_wheel_fit(*car, fit))
         for (int axle = 0; axle < 2; ++axle) {
             eod::cooker::DecodedModel wheel;
-            if (!scene::load_retail_wheel(*race, axle ? fit.rear_class : fit.front_class, wheel)) continue;
+            const std::string type = axle ? fit.rear_class : fit.front_class;
+            if (!scene::load_retail_wheel(*race, type, wheel)) {
+                if (!wheels) if (const auto added = added_car::wheels(type); !added.empty()) wheels = at(added);
+                if (!wheels || !scene::load_retail_wheel(*wheels, type, wheel)) continue;
+            }
             for (int side = -1; side <= 1; side += 2) {
                 const scene::Vec hub{side * (axle ? fit.rear_track : fit.front_track) * 0.5f, fit.hub_height(), fit.wheelbase * (axle ? -0.5f : 0.5f)};
                 for (const auto &part : wheel.parts) {
@@ -135,6 +147,8 @@ std::shared_ptr<const Mesh> load_mesh(const std::string &model) {
 }
 
 std::shared_ptr<const Image> stock_paint(uint32_t number) {
+    if (const auto added = added_car::paint(number); !added.empty())
+        if (const auto a = at(added)) return picture(*a, std::to_string(number) + ".tex");
     for (const auto &path : files("DATA/RES/CT.RES")) {  // a mod's own list holds only its own cars
         static std::unordered_map<std::string, std::shared_ptr<const Archive>> kept;
         auto &a = kept[path.string()];
@@ -168,7 +182,7 @@ std::shared_ptr<const Car> load(const Want &want) {
     static std::unordered_map<std::string, std::shared_ptr<const Mesh>> meshes;  // one loader at a time
     auto car = std::make_shared<Car>();
     car->want = want;
-    auto [it, fresh] = meshes.try_emplace(want.model);
+    auto [it, fresh] = meshes.try_emplace(want.model + added_car::body(want.model).string());  // a mod may be updated
     if (fresh) it->second = load_mesh(want.model);
     car->mesh = it->second;
     if (!car->mesh) {

@@ -322,6 +322,7 @@ public:
     void set_browser_category(int c);
     int browser_selected() const { return browser_sel_; }
     void set_browser_selected(int idx) { browser_sel_ = idx; }
+    int browser_first_row() const { return browser_row_; }
     struct BrowserItem {
         std::string id;
         std::string title;
@@ -335,6 +336,7 @@ public:
         bool is_car = false;
         bool is_trailer = false;
         bool is_modded = false;
+        std::string series;  // of a car added by a mod
         bool is_save_new = false;
         bool is_career = false;  // the painted car from the Career garage
         int paint = 0;
@@ -342,6 +344,7 @@ public:
     };
     std::vector<BrowserItem> browser_items() const;
     bool retail_track_offers(const std::string &track, const std::string &event) const;
+    std::string track_for(const std::string &event, const std::string &wish) const;
     // Keeps the chosen mode possible on the chosen track: Battle when the track has it, else its first event.
     void fit_event_to_track();
     void launch_failed(const std::string &why);  // the race could not start: Quick Race again, saying why
@@ -428,7 +431,9 @@ private:
     int home_sel_ = 0;
     int multi_sel_ = 0;
     int browser_cat_ = 0;
+    size_t seats_checked_ = 0;  // size of the car list the seats were last checked against
     int browser_sel_ = 0;
+    int browser_row_ = 0;  // first card row shown; only keys and the wheel move it, so a card stays under the mouse
     int car_browser_seat_ = 0;
     int rules_tab_ = 0;
     bool quick_rail_ = false;

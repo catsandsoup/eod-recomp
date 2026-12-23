@@ -926,7 +926,10 @@ private:
             pad("turn", {{"rx", .7}, {"frames", 40}}, "placement");
             pad("resize", {{"rt", 1}, {"frames", 40}}, "placement");
             pad("look around", {{"buttons", {"y"}}, {"rx", .8}, {"frames", 40}}, "placement");
-            const auto place = [&] { const Json top = command({{"cmd", "paint.state"}})["layers"].back(); return std::pair(top.value("uv_x", 0.0), top.value("flip_x", false)); };
+            const auto place = [&] { const Json top = command({{"cmd", "paint.state"}})["layers"].back(); return std::pair(std::pair(top.value("uv_x", 0.0), top.value("uv_y", 0.0)), top.value("flip_x", false)); };
+            // Looking around may have ended nearer another side; a mirror needs one with an opposite.
+            const auto on_left = [&] { const Json ui = call("game_ui", Json::object()).data; for (const Json &w : ui["widgets"]) if (w.value("id", "") == "ps_side_0") return w.value("selected", false); return false; };
+            for (int n = 0; n < 6 && !on_left(); ++n) { press("side before", "lb", "placement"); wait({{"seconds", 1}}); }
             const auto left = place();
             press("next side", "rb", "placement");
             wait({{"seconds", 1}});

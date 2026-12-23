@@ -30,11 +30,6 @@ const Track *find(const std::string &name_or_stem);
 // which case the caller reloads the Eve tables.
 bool select(const std::string &name);
 const Track *selected();
-// Online. The host sends the package of the track it picked; "" for a disc track (or with err set, when it cannot).
-std::filesystem::path session_package(const std::string &name, std::string &err);
-// A guest takes a package from the host only when it adds tracks and does nothing else.
-bool has_session_package(const std::string &package_sha256);
-bool install_session_package(const std::filesystem::path &package, std::string &err);
 // Row in the native file table for a disc path naming an added track's archive, or -1. Guest thread.
 int disc_row(const std::string &disc_path);
 }  // namespace mod_tracks

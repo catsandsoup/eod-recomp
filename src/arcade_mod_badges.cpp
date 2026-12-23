@@ -1,4 +1,5 @@
 // SLUS_209.10 display hooks and their inputs are documented in UI_MENU_ENGINE.md.
+#include "added_car_files.h"
 #include "../runtime/core/host_file.h"
 #include "core/cpu.h"
 #include "core/memory.h"
@@ -115,6 +116,7 @@ public:
     bool vehicle(const std::string &key, uint32_t number) {
         const std::string stem = asset_key(key);
         if (stem.empty()) return false;
+        if (!added_car::body(stem).empty()) return true;
         const std::string paint = std::to_string(number);
         return changed("DATA/CAR/" + archive_name(stem) + ".CAR") ||
                changed("DATA/RES/CT.RES", paint + ".tex") || changed("DATA/RES/CT.RES", paint + ".tm0") ||

@@ -97,6 +97,7 @@ void write_pad_data(int port, int slot) {
     static chord_guard::Guard chord[2];   // Start+Select opens the in-game menu: the game never sees that chord
     uint16_t b_clean = slot == 0 && hs.connected ? chord[port].filter(hs.buttons) : hs.buttons;
     if (port == 0 && slot == 0) b_clean &= ~game_patches_suppressed_buttons();
+    else b_clean &= ~(game_patches_suppressed_buttons() & PAD_START);  // every player pauses through the quick pause menu
     uint16_t btn = (uint16_t)~b_clean;  // active low
     d[0] = 0x00;
     d[1] = mode;

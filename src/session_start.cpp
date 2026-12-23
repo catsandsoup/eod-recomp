@@ -11,6 +11,8 @@
 //             then 0x2A30B0 runs the same track screen (0x2C7340) and event setup (0x120650)
 //   0x120650  per-event setup (EveTracker at 0x3C4BF8 -> contest -> roster -> session description)
 //   0x120BE8  SelectEvent(pos): tracker vtable +0x14 (0x121850: pending = pos) then 0x3C4BE8 = 1, the flag the in-world event list sets
+#include "added_car_files.h"
+#include "mod_cars.h"
 #include "mod_tracks.h"
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
@@ -69,6 +71,7 @@ void f_00175648(void);
 void f_001147C8(void);
 void f_0035C3F8(void);  // FrameWaitVblank (vblank / draw completion)
 void f_002A2C98(void);
+void f_0013D448_orig(void);
 void f_002A3220(void);
 void f_002B9858(void);
 void f_002E66B8(void);
@@ -530,12 +533,33 @@ std::vector<uint32_t> split_vehicle_numbers(uint32_t selected, size_t seats) {
 namespace session_catalog {
 namespace {
 std::vector<Track> g_disc_tracks;
-std::vector<Vehicle> g_vehicles;
 bool g_ready = false;
 // Disc tracks, then the ones added by mods. The UI thread reads while the guest thread publishes, so a published
 // list is never changed or freed (one per mod library change).
 std::vector<std::unique_ptr<const std::vector<Track>>> g_published;
 std::atomic<const std::vector<Track> *> g_tracks{nullptr};
+std::vector<std::unique_ptr<const std::vector<Vehicle>>> g_published_vehicles;
+std::atomic<const std::vector<Vehicle> *> g_vehicles{nullptr};
+
+void publish_vehicles() {
+    const uint32_t table = ee_r32(kVehicleTable), nv = ee_r32(kVehicleCount);
+    auto all = std::make_unique<std::vector<Vehicle>>();
+    for (uint32_t i = 0; table && i < nv && nv <= 4096; ++i) {
+        const uint32_t v = table + i * kVehicleStride;
+        Vehicle e; e.number = ee_r32(v + 4); e.name = guest_text(v + 8, 32); e.record = v;
+        // 111C78 asks 12A2F0 for vehicles with bit 0 set when appending trailers.
+        e.is_trailer = (ee_r32(v + 0x44) & 1u) != 0 || (e.number >= 400 && e.number <= 413) ||
+                       ieq(e.name.substr(0, std::min<size_t>(7, e.name.size())), "trailer") ||
+                       ieq(e.name.substr(0, std::min<size_t>(6, e.name.size())), "camper") ||
+                       ieq(e.name.substr(0, std::min<size_t>(7, e.name.size())), "caravan");
+        e.car_class = ee_r32(v + 0x40);
+        e.is_modded = !e.is_trailer && ((e.car_class >= 4) || (e.number >= 775 && e.number <= 789) || (e.number >= 800));
+        if (const auto *s = mod_cars::series_of(e.number)) { e.series = s->name; e.title = added_car::label(e.number); }
+        if (!e.name.empty()) all->push_back(std::move(e));
+    }
+    g_vehicles.store(all.get(), std::memory_order_release);
+    g_published_vehicles.push_back(std::move(all));
+}
 
 void publish() {
     auto all = std::make_unique<std::vector<Track>>(g_disc_tracks);
@@ -580,7 +604,9 @@ const std::vector<Track> &tracks() {
     return t ? *t : none;
 }
 void sync_added() {
-    if (g_ready && mod_tracks::sync()) publish();
+    if (!g_ready) return;
+    if (mod_tracks::sync()) publish();
+    if (mod_cars::sync()) { mod_cars::apply(); publish_vehicles(); }
 }
 const Track *track_for_arena(const std::string &arena) {
     const int eve = find_eve(arena);
@@ -599,14 +625,18 @@ const Track *track_for_arena(const std::string &arena) {
     }
     return nullptr;
 }
-const std::vector<Vehicle> &vehicles() { return g_vehicles; }
+const std::vector<Vehicle> &vehicles() {
+    static const std::vector<Vehicle> none;
+    const auto *v = g_vehicles.load(std::memory_order_acquire);
+    return v ? *v : none;
+}
 bool refresh() {
     if (g_ready) return true;
     if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
     const uint32_t n = ee_r32(kEveCount), contests = ee_r32(kContestCount);
     const uint32_t table = ee_r32(kVehicleTable), nv = ee_r32(kVehicleCount);
     if (n == 0 || n > 64 || !table || nv == 0 || nv > 4096) return false;
-    g_disc_tracks.clear(); g_vehicles.clear();
+    g_disc_tracks.clear();
     for (uint32_t i = 0; i < n; ++i) {
         Track t; t.eve = (int)i; t.name = guest_text(kEves + i * kEveStride + 0x28, 40);
         if (t.name.empty() || ieq(t.name.substr(0, 5), "test:") || ieq(t.name, "test")) continue;   // developer test tracks
@@ -635,23 +665,14 @@ bool refresh() {
         }
         if (!t.events.empty()) g_disc_tracks.push_back(t);
     }
-    for (uint32_t i = 0; i < nv; ++i) {
-        const uint32_t v = table + i * kVehicleStride;
-        Vehicle e; e.number = ee_r32(v + 4); e.name = guest_text(v + 8, 32); e.record = v;
-        // 111C78 asks 12A2F0 for vehicles with bit 0 set when appending trailers.
-        e.is_trailer = (ee_r32(v + 0x44) & 1u) != 0 || (e.number >= 400 && e.number <= 413) ||
-                       ieq(e.name.substr(0, std::min<size_t>(7, e.name.size())), "trailer") ||
-                       ieq(e.name.substr(0, std::min<size_t>(6, e.name.size())), "camper") ||
-                       ieq(e.name.substr(0, std::min<size_t>(7, e.name.size())), "caravan");
-        e.car_class = ee_r32(v + 0x40);
-        e.is_modded = (e.car_class >= 4) || (e.number >= 775 && e.number <= 789) || (e.number >= 800);
-        if (!e.name.empty()) g_vehicles.push_back(e);
-    }
-    const bool ok = !g_disc_tracks.empty() && !g_vehicles.empty();
+    const bool ok = !g_disc_tracks.empty();
     if (ok) {
         mod_tracks::sync();
         publish();
-        std::fprintf(stderr, "[SESSION] catalog: %zu tracks, %zu vehicles\n", tracks().size(), g_vehicles.size());
+        mod_cars::sync();
+        mod_cars::apply();
+        publish_vehicles();
+        std::fprintf(stderr, "[SESSION] catalog: %zu tracks, %zu vehicles\n", tracks().size(), vehicles().size());
     }
     g_ready = ok;
     return g_ready;
@@ -667,35 +688,35 @@ bool is_online_driver_choice(const Vehicle &vehicle) {
 }
 
 bool online_vehicle_is_drivable(uint32_t number) {
-    const auto it = std::find_if(g_vehicles.begin(), g_vehicles.end(),
+    const auto it = std::find_if(vehicles().begin(), vehicles().end(),
                                  [number](const Vehicle &vehicle) { return vehicle.number == number; });
-    return it != g_vehicles.end() && is_online_driver_choice(*it);
+    return it != vehicles().end() && is_online_driver_choice(*it);
 }
 
 std::vector<std::string> models() {
     std::vector<std::string> m;
-    for (const auto &v : g_vehicles)
+    for (const auto &v : vehicles())
         if (is_online_driver_choice(v) && std::find(m.begin(), m.end(), v.name) == m.end())
             m.push_back(v.name);
     return m;
 }
 std::vector<uint32_t> paints(const std::string &model) {
     std::vector<uint32_t> p;
-    for (const auto &v : g_vehicles)
+    for (const auto &v : vehicles())
         if (v.name == model && is_online_driver_choice(v)) p.push_back(v.number);
     return p;
 }
 void dump() {
     for (auto &t : tracks()) { std::fprintf(stderr, "[CATALOG] track %d '%s':", t.eve, t.name.c_str()); for (auto &e : t.events) std::fprintf(stderr, " [%s]", e.c_str()); std::fprintf(stderr, "\n"); }
     int k = 0;
-    for (auto &v : g_vehicles) {
+    for (auto &v : vehicles()) {
         if (k++ > 40) break;
         std::fprintf(stderr, "[CATALOG] veh #%u '%s' raw:", v.number, v.name.c_str());
         for (uint32_t o = 0; o < 0x54; o += 4) std::fprintf(stderr, " %08x", ee_r32(v.record + o));
         std::fprintf(stderr, "\n");
     }
     std::fprintf(stderr, "[CATALOG] vehicles:");
-    for (auto &v : g_vehicles) std::fprintf(stderr, " #%u '%s'", v.number, v.name.c_str());
+    for (auto &v : vehicles()) std::fprintf(stderr, " #%u '%s'", v.number, v.name.c_str());
     std::fprintf(stderr, "\n");
     std::fprintf(stderr, "[CATALOG] %zu models\n", models().size());
 }
@@ -2064,6 +2085,13 @@ void session_abort_event() {
         ee_w32(0x00437BB8, 0);
         log("aborted active race loop -> unwinding to main menu");
     }
+}
+
+// Hook 0x13D448: player a1 drives with pad a0. Every caller passes the pad of the last pad event, once the Start press in
+// an old menu. In a session that can be an empty port, and the race then stops to wait for it. One player is always on pad 1.
+extern "C" void f_0013D448() {
+    if (P.armed && P.req.humans <= 1 && g_ee.r[5].uw[0] == 0) g_ee.r[4].ud[0] = 0;
+    f_0013D448_orig();
 }
 
 // The native contest clears the exit flag during teardown. Its caller ContestRun (0x114860, loop at

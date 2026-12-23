@@ -104,6 +104,14 @@ void refresh_local_mounts();
 // A mod whose only files are DATA/TRACKS/<STEM>.TRK with stems the disc does not have. It cannot change anything
 // that exists without it, so it stays mounted online.
 bool adds_only_tracks(const Manifest &m);
+// The same for cars: DATA/CAR/<CHASSIS>.CAR bodies and one DATA/RES/<XX>.RES, none of them on the disc.
+bool adds_only_cars(const Manifest &m);
+// Online lobbies hand these two kinds of mods to players who do not have them.
+fs::path session_package(const std::string &mod_id, std::string &err);  // an installed mod as its .eodmod
+// Reads a file of an installed mod. `file` is where it was when its list was made; an update moves it.
+std::vector<uint8_t> read_mod_file(const std::string &mod_id, const fs::path &file);
+bool has_session_package(const std::string &package_sha256);            // installed (and switched on)
+bool install_session_package(const fs::path &package, std::string &err);
 // Online: the host decides mods. true -> drop local library mods except added tracks (keep profile_overlay); false -> re-apply.
 void set_online_session_active(bool active);
 bool online_session_active();

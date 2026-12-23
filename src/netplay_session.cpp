@@ -12,7 +12,10 @@
 #include "netplay_invariants.h"
 #include "netplay_peer_activity.h"
 #include "netplay_lobby_maps.h"
+#include "added_car_files.h"
+#include "mod_cars.h"
 #include "mod_tracks.h"
+#include "mods/mod_library.h"
 #include "netplay_mod_stream.h"
 #include "netplay_livery.h"
 #include "native_garage.h"
@@ -191,7 +194,8 @@ bool vehicle_known(uint32_t number) {
         if (ee_r32(table + i * 0x54 + 4) == number) return true;
     return false;
 }
-std::string vehicle_label(const std::string &model, size_t paint_index, size_t paint_count) {
+std::string vehicle_label(const std::string &model, size_t paint_index, size_t paint_count, uint32_t number) {
+    if (const auto driver = added_car::label(number); !driver.empty()) return added_car::title(model) + " / " + driver;
     return paint_count > 1 ? model + " / Paint " + std::to_string(paint_index + 1) : model;
 }
 
@@ -616,7 +620,7 @@ struct Session::Impl {
     match_rules::Rules event_match{}; // the running event's rules (host pick at START)
     // lobby picks: the host owns TRACK and MODE (event), every player owns CAR and PAINT
     std::string track_name, event_pick, lobby_track;
-    std::string hosted_track_key;  // mod track whose package the lobby manifest offers
+    std::string hosted_mods_key;  // mod track and cars whose packages the lobby manifest offers
     std::string my_model; int my_paint = 0;
     bool local_ready = true;
     uint64_t last_beacon = 0, last_lobby_send = 0;
@@ -1631,6 +1635,22 @@ struct Session::Impl {
         }
     }
 
+    // Added cars somebody in the lobby drives; the AI field takes the host's series.
+    std::vector<const mod_cars::Series *> cars_in_use() const {
+        std::vector<const mod_cars::Series *> out;
+        for (const auto &s : mod_cars::list()) {
+            bool used = mod_cars::series_of(my_vehicle) == &s;
+            for (const auto &kv : peers) used = used || (kv.second.alive && mod_cars::series_of(kv.second.vehicle) == &s);
+            if (used) out.push_back(&s);
+        }
+        return out;
+    }
+    std::string needed_mods_key() const {
+        const auto *track = maps.id.empty() ? mod_tracks::find(track_name) : nullptr;
+        std::string key = track ? track->key : std::string();
+        for (const auto *s : cars_in_use()) key += "|" + s->package_sha256;
+        return key;
+    }
     void rebuild_host_mod_manifest() {
         if (role != Role::Host) return;
         host_mods.set_source_name(name);
@@ -1642,11 +1662,15 @@ struct Session::Impl {
         }
         std::string err;
         const auto *added = maps.id.empty() ? mod_tracks::find(track_name) : nullptr;
-        hosted_track_key = added ? added->key : std::string();
+        hosted_mods_key = needed_mods_key();
         std::vector<mod_stream::HostModStreamer::Package> packages;
         if (added) {
-            if (auto file = mod_tracks::session_package(track_name, err); !file.empty()) packages.push_back({std::move(file), added->name});
+            if (auto file = eod::mods::session_package(added->mod_id, err); !file.empty()) packages.push_back({std::move(file), added->name});
             else { last_error = "Other players cannot get this track: " + err; std::fprintf(stderr, "[netplay-mod] %s\n", last_error.c_str()); }
+        }
+        for (const auto *series : cars_in_use()) {
+            if (auto file = eod::mods::session_package(series->mod_id, err); !file.empty()) packages.push_back({std::move(file), series->name + " cars"});
+            else { last_error = "Other players cannot get the " + series->name + " cars: " + err; std::fprintf(stderr, "[netplay-mod] %s\n", last_error.c_str()); }
         }
         host_mods.set_packages(std::move(packages));
         if (!host_mods.set_active_session(mods_root(), map_file, collect_active_custom_cars(),
@@ -1805,7 +1829,7 @@ struct Session::Impl {
         }
         my_paint = ((my_paint % (int)paints.size()) + (int)paints.size()) % (int)paints.size();
         my_vehicle = paints[(size_t)my_paint];
-        my_vname = vehicle_label(my_model, my_paint, paints.size());
+        my_vname = vehicle_label(my_model, my_paint, paints.size(), my_vehicle);
     }
     static constexpr struct RuleOption { const char *id, *label; uint8_t bit; } rule_options[] = {
         {"rule_turbo","TURBO BOOST",netplay_hooks::Turbo}, {"rule_chicken","CHICKEN FIGHT",netplay_hooks::Chickens},
@@ -1912,10 +1936,14 @@ struct Session::Impl {
         } else if (what == "paint") my_paint += dir >= 0 ? 1 : -1;
         ensure_defaults();
     }
+    // Only the host streams mods, so a player's own added car works here when the host has it too.
+    static bool missing_car(const Peer &p) {
+        return p.lobby_heartbeat_received && p.vehicle && session_catalog::ready() && !session_catalog::online_vehicle_is_drivable(p.vehicle);
+    }
     std::vector<LobbyPlayer> make_lobby() const {
         std::vector<LobbyPlayer> v;
         v.push_back({0, name, true, my_vname, 0});
-        for (const auto &kv : peers) if (kv.second.alive) v.push_back({kv.first, kv.second.name, kv.second.ready, kv.second.vname, (uint16_t)kv.second.ping_ms, event_id && kv.second.waiting_event == event_id && (go || pending_start || my_phase != P_LOBBY)});
+        for (const auto &kv : peers) if (kv.second.alive) v.push_back({kv.first, kv.second.name, kv.second.ready && !missing_car(kv.second), kv.second.vname, (uint16_t)kv.second.ping_ms, event_id && kv.second.waiting_event == event_id && (go || pending_start || my_phase != P_LOBBY)});
         return v;
     }
     void put_lobby_page(Writer &w, const std::vector<LobbyPlayer> &v, uint8_t page, uint32_t ts, bool round_active, bool waiting) {
@@ -2089,6 +2117,8 @@ game_frontend::Snapshot Session::snapshot() const {
                     s.status = "Waiting for players to finish joining";
                 else if (!mod_summary.empty()) s.status = mod_summary;
                 else if (const char *reason = d.human_battle_wait()) s.status = reason;
+                else if (const auto who = std::find_if(d.peers.begin(), d.peers.end(), [](const auto &kv) { return kv.second.alive && Impl::missing_car(kv.second); }); who != d.peers.end())
+                    s.status = who->second.name + " picked a car you do not have";
                 else s.status = d.in_menu ? "Waiting for game data or players to be ready" : "Waiting for the game main menu";
             }
             if (d.host_mods.first_stalled_peer().has_value()) {
@@ -2129,7 +2159,11 @@ game_frontend::Snapshot Session::snapshot() const {
             s.can_rejoin_lobby = in_event_ && d.bound && d.go && !d.abort_requested && !d.result_until;
             if (s.phase == S::Phase::Lobby && d.waiting_event && d.waiting_event == d.event_id)
                 s.status = "In lobby for the next event";
-            else if (s.phase == S::Phase::Lobby && s.ready) s.status = "Waiting for host";
+            else if (s.phase == S::Phase::Lobby && s.ready) {
+                const auto me = std::find_if(d.lobby_players.begin(), d.lobby_players.end(), [&](const auto &p) { return p.id == d.my_id; });
+                s.status = me != d.lobby_players.end() && !me->ready && !added_car::label(d.my_vehicle).empty()
+                    ? "The host does not have your car. Pick another one" : "Waiting for host";
+            }
             auto ai_label = [](int v) -> std::string {
                 if (v < 0 || v >= LobbyInvariants::kAiGameDefault) return "GAME DEFAULT";
                 if (v == 0) return "OFF";
@@ -2161,7 +2195,7 @@ game_frontend::Snapshot Session::snapshot() const {
             s.car_pic = 0;
         } else {
             s.options.push_back({"car", "YOUR CAR", d.my_model.empty() ? "Loading game data..." : d.my_model, true, ""});
-            s.options.push_back({"paint", "PAINT", d.my_model.empty() ? "-" : "PAINT " + std::to_string(d.my_paint + 1) + " OF " + std::to_string(std::max<size_t>(1, session_catalog::paints(d.my_model).size())), true, ""});
+            s.options.push_back({"paint", "PAINT", d.my_model.empty() ? "-" : (added_car::label(d.my_vehicle).empty() ? "PAINT " + std::to_string(d.my_paint + 1) : added_car::label(d.my_vehicle)) + " OF " + std::to_string(std::max<size_t>(1, session_catalog::paints(d.my_model).size())), true, ""});
         }
         const auto &tag_mode = s.is_host ? d.event_pick : d.lobby_event;
         s.options.push_back({"driver_names", "PLAYER GAMERTAGS", names::enabled(tag_mode, d.rules) ? "ON" : "OFF",
@@ -2225,6 +2259,7 @@ game_frontend::Snapshot Session::snapshot() const {
             auto it = seen.find(v.name);
             if (it != seen.end()) {
                 s.car_catalog[it->second].paint_count++;
+                s.car_catalog[it->second].numbers.push_back(v.number);
                 continue;
             }
             const int ord = class_order(v);
@@ -2236,6 +2271,8 @@ game_frontend::Snapshot Session::snapshot() const {
             ce.paint_count = 1;
             ce.is_trailer = v.is_trailer;
             ce.is_modded = v.is_modded;
+            ce.series = v.series;
+            ce.numbers = {v.number};
             seen[v.name] = s.car_catalog.size();
             s.car_catalog.push_back(std::move(ce));
         }
@@ -2577,7 +2614,7 @@ void Session::submit(game_frontend::Command c) {
             const Peer &peer = kv.second;
             const auto *mst = d.host_mods.peer_state(kv.first);
             if (peer.alive && !(mst && mst->skipped) && !session_catalog::online_vehicle_is_drivable(peer.vehicle)) {
-                d.last_error = peer.name + " must select a drivable car installed on the host.";
+                d.last_error = peer.name + " picked a car you do not have. Install its mod, or ask them to pick another car.";
                 return;
             }
         }
@@ -3550,7 +3587,7 @@ void Session::poll() {
                 d.guest_mods.set_map_validator([](const std::filesystem::path &archive, std::string &err) {
                     return static_cast<bool>(eod::vfs::inspect_map(archive, err));
                 });
-                d.guest_mods.set_package_store({mod_tracks::has_session_package, mod_tracks::install_session_package});
+                d.guest_mods.set_package_store({eod::mods::has_session_package, eod::mods::install_session_package});
                 std::string mod_err;
                 const bool ok = d.guest_mods.apply_manifest(d.mods_root(), remote_manifest, t, mod_err);
                 if (!ok) {
@@ -3937,11 +3974,8 @@ void Session::poll() {
             }
         }
         // lobby state out
-        // The picked track decides which mod the lobby needs; picks change in many places.
-        if (!in_event_ && !d.pending_start) {
-            const auto *added = d.maps.id.empty() ? mod_tracks::find(d.track_name) : nullptr;
-            if ((added ? added->key : std::string()) != d.hosted_track_key) d.rebuild_host_mod_manifest();
-        }
+        // The picked track and cars decide which mods the lobby needs; picks change in many places.
+        if (!in_event_ && !d.pending_start && d.needed_mods_key() != d.hosted_mods_key) d.rebuild_host_mod_manifest();
         const uint64_t period = in_event_ ? 500000 : 250000;
         if (t - d.last_lobby_send > period) {
             d.last_lobby_send = t;
@@ -4325,7 +4359,7 @@ void Session::car_chosen(uint32_t vehicle, const std::string &) {
     const std::string model = vehicle_name(vehicle);
     const auto paints = session_catalog::paints(model);
     const auto paint = std::find(paints.begin(), paints.end(), vehicle);
-    d.my_vname = paint == paints.end() ? model : vehicle_label(model, paint - paints.begin(), paints.size());
+    d.my_vname = paint == paints.end() ? model : vehicle_label(model, paint - paints.begin(), paints.size(), vehicle);
     d.car_done = true; d.my_phase = P_CAR_DONE;
     std::fprintf(stderr, "[netplay] my car: %s (#%u)\n", d.my_vname.c_str(), vehicle);
 }

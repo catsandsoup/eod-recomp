@@ -88,6 +88,19 @@
 001384C0 wrap CreateCar # src/battle_driver.cpp: with "AI drives" on, human seats get the event's AI driver
 001515B8 wrap     # Battle external table for tracks without c_battle (Welch); native otherwise
 001B1358 wrap RaceRecordsForTrack # src/mod_tracks.cpp: an added track has no row in the saved records
+0012A680 wrap     # src/mod_cars.cpp: fills the vehicle and driver tables, then the cars added by mods
+0012A620 wrap     # src/mod_cars.cpp: hands the disc's own tables back before they are freed
+0012A700 wrap     # src/mod_cars.cpp: menu and Career rosters draw from the disc's cars unless the player drives an added one
+001DD760 wrap     # src/hle_nascar_audio.cpp: added cars grip less on the surface they were not built for
+00112298 wrap     # src/mod_cars.cpp: Career sees only the disc's cars and drivers
+002A7B10 wrap     # src/mod_cars.cpp: the native car screens list the disc's cars only
+002B99C8 wrap
+0012C898 wrap     # src/mod_cars.cpp: CarStatsLookup of an added car
+00164218 wrap     # src/mod_cars.cpp: class of an added car
+00111F10 wrap     # src/mod_cars.cpp: a race also holds the added cars' shared archives
+00112A70 wrap     # the same, for the second place that opens race.res
+00112948 wrap     # src/mod_cars.cpp: and lets them go
+00112A08 wrap
 001671E8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle SELECT respawn: host validates native 2s delay and chooses spawn
 00167A88 wrap     # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
 001673B8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map
@@ -168,6 +181,7 @@
 001232C8 replace  # Season read standings
 00122338 replace  # overall standings (vtable +0x68)
 00114358 wrap     # RunRaceContest as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); finish one online contest after native race cleanup
+0013D448 wrap     # which pad drives player N: one player on this PC is always on pad 1 (src/session_start.cpp)
 0010BBA0 wrap     # post-race screen after the race loop: never for a session match (src/session_start.cpp)
 001039B0 wrap     # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
 0036E9C0 wrap     # dealer Buy screen: pass-through to MenuRun loop

@@ -16,6 +16,10 @@
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "iop/spu2.h"
+#include "mod_cars.h"
+#include "vfs/custom_map.h"
+
+extern "C" void f_001DD760_orig(void);
 #endif
 
 namespace eod::nascar_audio_hle {
@@ -678,17 +682,8 @@ extern "C" void f_0023C400(void) {
         }
     }
 
-    if (bound_main == 0) {
-        // Sample bank not mounted yet: cleanly destroy temp object & fall back to retail mixer.
-        const EEState s2 = g_ee;
-        g_ee.r[4].ud[0] = eng_snd;
-        g_ee.r[5].ud[0] = 1ull;
-        f_0023CB10();
-        g_ee = s2;
-        eod_audio_0023C400();
-        mark_eng_snd_voices_as_engine(g_ee.r[2].uw[0]);
-        return;
-    }
+    // Without a single voice the car stays silent. The retail loader is no fallback: it stops the game on an ESFX bank.
+    if (bound_main == 0) std::fprintf(stderr, "[nascar audio] no voice left for %s\n", profile_name.c_str());
 
     st.idle_voice = create_sfx_voice_with_fallback("nseng1i.sfx", 3u, car_ptr);
     if (st.idle_voice) mark_voice_as_engine(st.idle_voice);
@@ -755,6 +750,45 @@ extern "C" void f_0023C8D0(void) {
     }
 }
 
+namespace {
+// What a race is driven on. Nearly every disc track leaves its own flag out, so those are listed; the open areas and
+// maps built in the editor count as neither.
+bool ieq(const std::string &a, const char *b) {
+    return a.size() == std::strlen(b) && std::equal(a.begin(), a.end(), b, [](unsigned char x, unsigned char y) { return std::tolower(x) == std::tolower(y); });
+}
+const char *track_surface(uint32_t track_sec) {
+    if (eod::vfs::active_map()) return "";
+    std::string stem = detect_loaded_trk_name();
+    stem.resize(std::min(stem.find('.'), stem.size()));
+    if (ieq(stem, "MANKATO")) return "tarmac";
+    for (const char *open : {"HOMEBASE", "SPRING_1", "EMPTYT_1"}) if (ieq(stem, open)) return "";
+    for (const char *dirt : {"AFTON", "ANOKA", "BAXTER", "BEMIDJI", "DENNISON", "DUNDAS", "EAGAN", "GILROY", "HASTINGS", "KENYON", "WELCH"})
+        if (ieq(stem, dirt)) return "dirt";
+    const std::string flag = valt_lookup_str(track_sec, "dirt_track");  // tracks from mods
+    return ieq(flag, "yes") ? "dirt" : ieq(flag, "no") ? "tarmac" : "";
+}
+}  // namespace
+
+// Hook 0x1DD760: a car's physics from its setup block (a0 = physics index, a1 = the block at +0x304 of the car).
+// A car added by a mod names the surface it was built for; anywhere else it has a quarter less grip.
+extern "C" void f_001DD760(void) {
+    constexpr uint32_t kSetupInCar = 0x304, kPhysicsIndex = 476, kCarData = 604, kGrip = 184;
+    const uint32_t setup = arg_u32(1), car = setup - kSetupInCar;
+    if (setup > kSetupInCar && valid_addr(car, 0x400) && ee_r32(car + kPhysicsIndex) == arg_u32(0) && valid_addr(ee_r32(car + kCarData), 32)) {
+        const uint32_t data = ee_r32(car + kCarData);
+        const std::string best = valt_lookup_str(ee_r32(data), "best_surface");
+        const std::string here = best.empty() ? "" : track_surface(ee_r32(data + 24));
+        if (!here.empty() && here != best) {
+            const uint32_t grip = ee_r32(setup + kGrip);
+            ee_w32_f(setup + kGrip, ee_r32_f(setup + kGrip) * 0.75f);
+            f_001DD760_orig();
+            ee_w32(setup + kGrip, grip);  // the block is read again after a car is put back on the track
+            return;
+        }
+    }
+    f_001DD760_orig();
+}
+
 // Hook 0x186DC8: Transmission & Auto-Shift Table Builder
 extern "C" void f_00186DC8(void) {
     const uint32_t car_ptr = arg_u32(0);
@@ -776,7 +810,14 @@ extern "C" void f_00186DC8(void) {
     const std::string trk_type = valt_lookup_str(track_sec, "track_type");
     const std::string trk_surf = valt_lookup_str(track_sec, "surface");
     const TrackClass tc = classify_track(trk_name, trk_type, trk_surf);
-    const GarTransmissionPreset preset = transmission_preset_for_track(tc);
+    GarTransmissionPreset preset = transmission_preset_for_track(tc);
+    // Cars added by mods bring the gears their series ran at each track.
+    if (const std::string set = valt_lookup_str(trans_sec, "gear_set"); !set.empty())
+        if (const auto *g = mod_cars::gears(set, trk_name.substr(0, trk_name.find('.')))) {
+            std::copy_n(g->begin(), 4, preset.ratios.begin());
+            preset.rear_end_ratio = (*g)[4];
+            preset.num_gears = 4;
+        }
 
     const float old_final = ee_r32_f(car_ptr + 1028);
     const float old_wsf = ee_r32_f(car_ptr + 1036);

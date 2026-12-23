@@ -1276,7 +1276,7 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         const float card_w = (px1 - px0 - gap * (cols - 1)) / cols;
         const float hero_h = 144 * s;
         const float tile_h = car_mode ? 132.0f * s : 116.0f * s;
-        const int start_row = std::max(0, (sel_idx / cols) - 1);
+        const int start_row = std::clamp(m.browser_first_row(), 0, sel_idx / cols);
 
         dl->PushClipRect(ImVec2(ba.x + 8 * s, py), ImVec2(bb.x - 8 * s, bb.y - 12 * s), true);
         for (int i = start_row * cols; i < (int)items.size(); ++i) {

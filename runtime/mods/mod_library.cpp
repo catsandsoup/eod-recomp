@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string_view>
@@ -469,7 +471,7 @@ void remount_locked() {
         if (!g_online) stack = g_mount_lib->local_mount_stack();
         else
             for (const auto &m : g_mount_lib->list())
-                if (m.enabled && adds_only_tracks(m.m)) stack.push_back(m.dir / "content");
+                if (m.enabled && (adds_only_tracks(m.m) || adds_only_cars(m.m))) stack.push_back(m.dir / "content");
         for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
             std::error_code e2;
             if (!fs::is_directory(*it, e2)) continue;
@@ -508,6 +510,81 @@ bool adds_only_tracks(const Manifest &m) {
         if (stem.find('/') != std::string::npos || kDisc.count(stem)) return false;
     }
     return !m.files.empty();
+}
+
+bool adds_only_cars(const Manifest &m) {
+    static const std::set<std::string> kDiscCars = {"algar",  "ambula_1", "arrow",  "blitz",    "bulldog", "bus",      "cannon",  "copcar", "coyote", "desio",  "digit",    "durand",   "empire",
+                                                    "fillmore", "gladia_1", "guerilla", "hearse", "hunter", "hurric_1", "limo",  "mongoose", "moth", "ocelot", "orbital", "outlaw",   "palo",
+                                                    "postal", "prince",   "rocket", "taxi",     "top",     "trailer",  "trailer2", "trailer3", "trailer4", "trailer5", "venom"};
+    size_t bodies = 0, shared = 0;
+    for (const auto &f : m.files) {
+        const std::string p = lower(f.path);
+        const auto stem = [&](std::string_view dir, std::string_view ext) {
+            return p.starts_with(dir) && p.ends_with(ext) && p.size() > dir.size() + ext.size() ? p.substr(dir.size(), p.size() - dir.size() - ext.size()) : std::string();
+        };
+        if (const auto s = stem("data/car/", ".car"); !s.empty() && s.find('/') == s.npos && s.size() <= 10 && !kDiscCars.count(s)) ++bodies;
+        else if (const auto r = stem("data/res/", ".res"); r.size() == 2) ++shared;  // every archive of the disc has a longer name, but CT
+        else return false;
+        if (p == "data/res/ct.res") return false;
+    }
+    return bodies && shared == 1;
+}
+
+fs::path session_package(const std::string &mod_id, std::string &err) {
+    err.clear();
+    Library &lib = global_library();
+    for (const auto &m : lib.list()) {
+        if (m.m.id != mod_id) continue;
+        // Packing is byte-for-byte repeatable, so this is the package the mod was installed from.
+        const fs::path dir = lib.root() / ".cache" / "session", file = dir / (m.m.id + "-" + m.package_sha256.substr(0, 16) + ".eodmod");
+        std::error_code ec;
+        if (fs::is_regular_file(file, ec)) return file;
+        fs::create_directories(dir, ec);
+        return write_package(m.dir / "content", m.m, file, err, m.dir / "preview.png") ? file : fs::path();
+    }
+    err = "it is no longer installed";
+    return {};
+}
+
+std::vector<uint8_t> read_mod_file(const std::string &mod_id, const fs::path &file) {
+    const auto read = [](const fs::path &p) {
+        std::ifstream in(p, std::ios::binary);
+        return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {});
+    };
+    auto bytes = read(file);
+    if (bytes.empty())
+        for (const auto &m : global_library().list())
+            if (m.m.id == mod_id)
+                for (const auto &f : m.m.files)
+                    if (lower(fs::path(f.path).filename().string()) == lower(file.filename().string())) bytes = read(m.dir / "content" / f.path);
+    return bytes;
+}
+
+bool has_session_package(const std::string &sha) {
+    Library &lib = global_library();
+    for (const auto &m : lib.list()) {
+        if (m.package_sha256 != sha) continue;
+        if (!m.enabled) lib.set_enabled(m.m.id, true);
+        return true;
+    }
+    return false;
+}
+
+bool install_session_package(const fs::path &package, std::string &err) {
+    Manifest m;
+    if (!read_manifest(package, m, err)) return false;
+    if (!(m.kind == Kind::Track && adds_only_tracks(m)) && !(m.kind == Kind::Car && adds_only_cars(m))) { err = "it changes more than adding a track or cars"; return false; }
+    Library &lib = global_library();
+    auto files = [](const Manifest &x) { std::vector<std::string> v; for (const auto &f : x.files) v.push_back(f.path + "|" + f.sha256); std::sort(v.begin(), v.end()); return v; };
+    for (const auto &have : lib.list()) {
+        // The same content packed with another picture or description is the same mod.
+        if (have.m.id != m.id || files(have.m) != files(m)) continue;
+        if (!have.enabled) lib.set_enabled(m.id, true);
+        return true;
+    }
+    if (!lib.install(package, err)) return false;
+    lib.set_enabled(m.id, true);
+    return true;
 }
 
 void set_online_session_active(bool active) {

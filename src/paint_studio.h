@@ -705,6 +705,7 @@ private:
     std::vector<uint32_t> bvh_tri_indices_;
     std::vector<BvhNode> bvh_nodes_;
     float model_center_[3] = {0.0f, 0.5f, 0.0f};
+    float paint_middle_ = 0.0f;  // x of the plane mirrored vinyls cross
     float model_radius_ = 2.0f;
 
     // Orbit Camera

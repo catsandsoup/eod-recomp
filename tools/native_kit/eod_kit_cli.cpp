@@ -1,5 +1,6 @@
 #include "../../runtime/core/host_file.h"
 #include "cooker/cooker.h"
+#include "cooker/nascar_car.h"
 #include "cooker/nascar_track.h"
 #include "cooker/retail_formats.h"
 #include "core/jobs.h"
@@ -120,6 +121,41 @@ static int nascar_tracks(const fs::path &nascar, const fs::path &retail, const f
     return good == std::ptrdiff_t(names.size()) ? 0 : 1;
 }
 
+// Every car of a NASCAR: Dirt to Daytona disc (mounted or unpacked) -> one .eodmod per racing series.
+static int nascar_cars(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir, std::string &report) {
+    const auto t0 = std::chrono::steady_clock::now();
+    eod::core::JobSystem jobs;
+    const auto each = [&jobs](std::size_t n, const std::function<void(std::size_t)> &body) {
+        jobs.parallel_for(n, 1, [&body](std::size_t b, std::size_t e) { for (std::size_t i = b; i < e; ++i) body(i); });
+    };
+    std::vector<eod::cooker::CarPack> packs;
+    std::string why;
+    if (!eod::cooker::convert_source_cars(nascar, retail, each, packs, why)) { report = "FAIL " + why; return 1; }
+    for (const auto &p : packs) {
+        const fs::path work = out_dir / ".work" / p.slug, file = out_dir / (p.slug + ".eodmod");
+        std::error_code ec;
+        fs::remove_all(work, ec);
+        for (const auto &f : p.files) if (!write_all(work / f.path, f.data)) { report += "FAIL cannot write " + f.path; return 1; }
+        write_all(work / "preview.png", p.preview_png);
+        eod::mods::Manifest m;
+        m.id = eod::mods::sha256_hex("nascar-dirt-to-daytona/cars/" + p.slug).substr(0, 32);
+        m.kind = eod::mods::Kind::Car;
+        m.version = 1;  // raise with every change to the converted cars, so installed copies update
+        m.title = p.title;
+        m.author = "Monty";
+        m.description = p.description;
+        m.tags = {"car", "nascar"};
+        if (!eod::mods::write_package(work, m, file, why)) { report += "FAIL " + p.slug + ": " + why; return 1; }
+        char t[160];
+        std::snprintf(t, sizeof t, "OK %s  %.2f MB\n", p.slug.c_str(), double(fs::file_size(file)) / 1e6);
+        report += t + p.report;
+    }
+    char tail[64];
+    std::snprintf(tail, sizeof tail, "%zu series in %.2f s", packs.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    report += tail;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         std::fprintf(stderr,
@@ -130,8 +166,9 @@ int main(int argc, char **argv) {
                      "  %s decode-tex <archive> <member>\n"
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
                      "  %s cook <disc_root> <cooked_dir>\n"
-                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n"
+                     "  %s nascar-cars <nascar_disc_root> <disc_root> <out_dir>\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
@@ -139,6 +176,12 @@ int main(int argc, char **argv) {
     if (cmd == "nascar-tracks" && argc >= 5) {
         std::string report;
         const int rc = nascar_tracks(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]), report);
+        std::printf("%s\n", report.c_str());
+        return rc;
+    }
+    if (cmd == "nascar-cars" && argc >= 5) {
+        std::string report;
+        const int rc = nascar_cars(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]), report);
         std::printf("%s\n", report.c_str());
         return rc;
     }

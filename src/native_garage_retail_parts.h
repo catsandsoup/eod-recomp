@@ -3,6 +3,7 @@
 // Retail-only inventory and stock assembly inspection. The parts catalogue
 // describes tuning, not interchangeable body meshes. Read from the user's
 // actual game assets instead of assuming cosmetic options exist.
+#include "added_car_files.h"
 #include "cooker/retail_formats.h"
 #include <algorithm>
 #include <cctype>
@@ -93,7 +94,8 @@ inline std::vector<Inspection> inspect_stock(const std::filesystem::path& root, 
         return static_cast<char>(std::toupper(c));
     });
     std::vector<eod::cooker::KeyValueSection> table;
-    if (!read_table(root / "DATA" / "CAR" / (stem + ".CAR"), "physics.val", table))
+    const auto added = added_car::body(stem);
+    if (!read_table(added.empty() ? root / "DATA" / "CAR" / (stem + ".CAR") : added, "physics.val", table))
         return {};
     std::vector<Inspection> result;
     for (const auto& section : table) {

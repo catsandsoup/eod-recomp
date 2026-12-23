@@ -2,6 +2,8 @@
 #include "../core/host_file.h"
 #include "ui_preview.h"
 
+#include "added_car_files.h"
+#include "cooker/retail_formats.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -372,7 +374,20 @@ Pic car(uint32_t number) {
     const std::string tex_entry = "uicar_" + std::to_string(number) + ".tex";
     // Check modded UICAR.RES first (Phantom, NASCAR Cup Cars, custom cars), then retail UICAR.RES.
     bool loaded = false;
-    if (g_add) {
+    if (const auto added = added_car::paint(number); g_add && !added.empty()) {
+        // "PIC8", width, height, 256 RGBA colours, then one byte per pixel.
+        eod::cooker::Archive a;
+        std::string error;
+        if (a.open(added, error, false) && a.read_member(std::to_string(number) + ".pic", t) && t.size() > 1032 && !memcmp(t.data(), "PIC8", 4)) {
+            const int w = t[4] | t[5] << 8, h = t[6] | t[7] << 8;
+            if (w && h && t.size() == 1032 + size_t(w) * h) {
+                std::vector<uint32_t> rgba(size_t(w) * h);
+                for (size_t i = 0; i < size_t(w) * h; ++i) memcpy(&rgba[i], &t[8 + t[1032 + i] * 4], 4);
+                p.tex = g_add(w, h, rgba.data());
+                p.aspect = float(w) / float(h);
+            }
+        }
+    } else if (g_add) {
         if (g_uicar.open("DATA/RES/UICAR.RES", true)) {
             loaded = (g_uicar.read(tm0_entry, t) || g_uicar.read(tex_entry, t)) && ui_art::decode_tex(t, img);
         }

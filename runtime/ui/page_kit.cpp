@@ -19,13 +19,14 @@ double seconds() { return std::chrono::duration<double>(std::chrono::steady_cloc
 
 Input Kit::settle(const Input &given) {
     Input in = given;
-    if (in.dx || in.dy || in.accept || in.back) mouse_rests_ = true, rest_x_ = -1;
+    if (in.dx || in.dy || in.accept || in.back) mouse_rests_ = true, rest_x_ = last_x_, rest_y_ = last_y_;
     if (in.click) mouse_rests_ = false;
     if (in.mouse_moved && mouse_rests_) {
         if (rest_x_ < 0) rest_x_ = in.mx, rest_y_ = in.my;
         if (std::hypot(in.mx - rest_x_, in.my - rest_y_) < 24 * u_) in.mouse_moved = false;
         else mouse_rests_ = false;
     }
+    if (given.mouse_moved || in.click) last_x_ = given.mx, last_y_ = given.my;
     return in;
 }
 

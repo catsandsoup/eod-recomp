@@ -179,10 +179,12 @@ struct Vehicle {
     bool is_trailer = false;
     uint32_t car_class = 0; // 0=Compact, 1=Midsize, 2=Muscle, 3=Special, 4=Stock Car (NASCAR)
     bool is_modded = false;
+    std::string series;     // "NASCAR Cup" for a car added by a mod
+    std::string title;      // "24 Jeff Gordon", its paint
 };
 bool refresh();                                   // false while the tables are not loaded yet
 bool ready();
-void sync_added();                                // menu tick, guest context: follow the mod library
+void sync_added();                                // menu tick, guest context: follow the mod library (tracks and cars)
 const std::vector<Track> &tracks();
 const Track *track_for_arena(const std::string &arena);
 const std::vector<Vehicle> &vehicles();

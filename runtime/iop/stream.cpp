@@ -239,11 +239,13 @@ void build_disc() {
         (unsigned)g_toc.size());
 }
 
-// One file from outside the disc, held in memory so its mod can be updated or removed while mounted. Its sectors
-// follow the disc's; the guest finds it through the table's last row, which the disc leaves empty.
-constexpr int kAddedRow = kMaxToc - 1;
+// Files from outside the disc, held in memory so their mods can be updated or removed while mounted. Their sectors
+// follow the disc's; the guest finds them through the table's last rows, which the disc leaves empty.
+struct AddedFile { std::string name, key; uint32_t lsn = 0; std::vector<uint8_t> bytes; };
+constexpr size_t kMaxAdded = 64;
 std::mutex g_added_mutex;
-std::vector<uint8_t> g_added;
+std::vector<AddedFile> g_added;  // index i has table row kMaxToc - 1 - i
+int added_row(size_t i) { return kMaxToc - 1 - int(i); }
 
 // Reads `bytes` starting at sector `lsn` (may span files; gaps read as zero).
 void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
@@ -251,11 +253,12 @@ void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
     EOD_PLOT("stream.read_kb", bytes / 1024);
     memset(out, 0, bytes);
     uint64_t pos = (uint64_t)lsn * kSector, end = pos + bytes;
-    // Reads are aligned to 16 sectors, so one may start before the added file.
-    if (const uint64_t fs = (uint64_t)g_next_lsn * kSector; end > fs) {
+    if (end > (uint64_t)g_next_lsn * kSector) {
         std::lock_guard<std::mutex> lock(g_added_mutex);
-        const uint64_t a = std::max(pos, fs), b = std::min<uint64_t>(end, fs + g_added.size());
-        if (a < b) memcpy(out + (a - pos), g_added.data() + (a - fs), (size_t)(b - a));
+        for (const AddedFile &f : g_added) {
+            const uint64_t fs = (uint64_t)f.lsn * kSector, a = std::max(pos, fs), b = std::min<uint64_t>(end, fs + f.bytes.size());
+            if (a < b) memcpy(out + (a - pos), f.bytes.data() + (a - fs), (size_t)(b - a));
+        }
     }
     const bool prof = eod_profile::enabled();
     for (const DiscFile &f : g_files) {
@@ -488,18 +491,41 @@ void iop_stream_update() {
     }
 }
 
-int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes) {
-    if (!g_built || g_toc.size() > (size_t)kAddedRow || bytes.empty() || name.size() > 14) return -1;
+static int write_added_row(size_t i) {  // with g_added_mutex held
+    const AddedFile &f = g_added[i];
     uint8_t e[24] = {};
-    memcpy(e + 1, name.data(), name.size());
-    wr32(e + 0x10, g_next_lsn);
-    wr32(e + 0x14, (uint32_t)bytes.size());
-    {
-        std::lock_guard<std::mutex> lock(g_added_mutex);
-        g_added = std::move(bytes);
+    memcpy(e + 1, f.name.data(), f.name.size());
+    wr32(e + 0x10, f.lsn);
+    wr32(e + 0x14, (uint32_t)f.bytes.size());
+    ee_write_block(0x004B6900 + added_row(i) * sizeof e, e, sizeof e);
+    return added_row(i);
+}
+
+int iop_stream_added_file(const std::string &name, const std::string &key) {
+    std::lock_guard<std::mutex> lock(g_added_mutex);
+    for (size_t i = 0; i < g_added.size(); ++i)
+        if (g_added[i].name == name && g_added[i].key == key && !key.empty()) return write_added_row(i);
+    return -1;
+}
+
+int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes, const std::string &key) {
+    if (!g_built || bytes.empty() || name.size() > 14) return -1;
+    std::lock_guard<std::mutex> lock(g_added_mutex);
+    size_t i = 0;
+    while (i < g_added.size() && g_added[i].name != name) ++i;
+    if (i == g_added.size()) {
+        if (i == kMaxAdded || g_toc.size() > (size_t)added_row(i)) return -1;
+        g_added.push_back({name});
     }
-    ee_write_block(0x004B6900 + kAddedRow * sizeof e, e, sizeof e);
-    return kAddedRow;
+    AddedFile &f = g_added[i];
+    // The game caches windows of 16 sectors and fetches the one after what it reads, so files stay windows apart and a
+    // new version of a file gets new sectors.
+    static uint32_t next = 0;
+    f.lsn = next = (std::max(next, g_next_lsn + 64) + 15) & ~15u;
+    next += (uint32_t)((bytes.size() + kSector - 1) / kSector) + 64;
+    f.key = key;
+    f.bytes = std::move(bytes);
+    return write_added_row(i);
 }
 
 void iop_stream_init() {

@@ -8,6 +8,7 @@
 #include "core/memory.h"
 #include "platform/platform.h"
 #include "funcs.h"
+#include "mod_cars.h"
 #include "mod_tracks.h"
 
 namespace {
@@ -55,6 +56,7 @@ void f_0033D4F8(void) {
     ee_read_string(arg_u32(0), name, sizeof name);
     f_0033D4F8_orig();
     if (g_ee.r[2].sw[0] < 0) g_ee.r[2].sd[0] = mod_tracks::disc_row(name);
+    if (g_ee.r[2].sw[0] < 0) g_ee.r[2].sd[0] = mod_cars::disc_row(name);
     if (g_ee.r[2].sw[0] < 0) WARN("disc file not found: %s (is the game data complete?)", name);
 }
 

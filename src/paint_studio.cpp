@@ -417,9 +417,10 @@ constexpr MarkedDetail kMarkedDetails[]={
 // used: 1 where the body mesh samples the picture (the rest is packing filler),
 // 2 on its front and rear faces, the only places lamps and grilles live.
 // mirror: the texel on the opposite side of the car, or itself.
+// clean_livery: an added car. Its sheet has no rust, and dark shapes on its sides are artwork, not trim.
 CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint32_t w,uint32_t h,
                             const std::vector<uint8_t>& used,const std::vector<uint32_t>& mirror,
-                            std::string_view stem,const std::vector<uint8_t>& factory) {
+                            std::string_view stem,const std::vector<uint8_t>& factory,bool clean_livery) {
     CleanCoat out;
     const size_t n=paints.size(),count=size_t(w)*h;
     if(!n||!count||used.size()!=count||mirror.size()!=count)return out;
@@ -477,7 +478,7 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
     }
     const bool few=n<5;  // too few jobs to tell paint from trim, so only trust clear shapes
     std::vector<uint8_t> keep(count),seen(count);std::vector<size_t> shape;
-    const auto dark=[&](size_t k){return used[k]&&level[k]<std::min(.42f,.5f*around[k])&&!(used[k]!=2&&warm[k]&&chroma[k]>26.f)&&
+    const auto dark=[&](size_t k){return used[k]&&(!clean_livery||used[k]==2)&&level[k]<std::min(.42f,.5f*around[k])&&!(used[k]!=2&&warm[k]&&chroma[k]>26.f)&&
         !(few&&chroma[k]>std::max(10.f,.4f**std::max_element(colour[k].begin(),colour[k].end())));};
     const auto collect=[&](auto&& wanted,auto&& accept){
         std::fill(seen.begin(),seen.end(),0);
@@ -535,7 +536,7 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
     // brown and the speckle taken out.
     out.width=w;out.height=h;out.rust.resize(count);out.details.assign(count*4,0);
     for(size_t k=0;k<count;++k){
-        out.rust[k]=warm[k]&&chroma[k]>14.f?255:0;
+        out.rust[k]=!clean_livery&&warm[k]&&chroma[k]>14.f?255:0;
         if(!keep[k])continue;
         scratch.clear();window(k,1,[&](size_t q){if(keep[q])scratch.push_back(luma(colour[q].data()));});
         const float y=.5f*luma(colour[k].data())+.5f*median(scratch);
@@ -1746,6 +1747,7 @@ void Studio::rebuild_bvh() {
         model_center_[0] = 0.0f;
         model_center_[1] = 0.5f;
         model_center_[2] = 0.0f;
+        paint_middle_ = 0.0f;
         model_radius_ = 2.0f;
         return;
     }
@@ -1771,6 +1773,10 @@ void Studio::rebuild_bvh() {
     for (int a = 0; a < 3; ++a) {
         model_center_[a] = 0.5f * (bmin[a] + bmax[a]);
     }
+    // Mirrored vinyls go across the middle of the painted panels: an oval Modified carries its body to one side of its wheels.
+    float left = 1e30f, right = -1e30f;
+    for (const auto &t : triangles_) if (t.paintable) for (const auto &v : t.v) { left = std::min(left, v[0]); right = std::max(right, v[0]); }
+    paint_middle_ = left < right ? 0.5f * (left + right) : model_center_[0];
     const float dx = bmax[0] - bmin[0];
     const float dy = bmax[1] - bmin[1];
     const float dz = bmax[2] - bmin[2];
@@ -1885,7 +1891,7 @@ void Studio::populate_stock_paints() {
                 info.tex_name = entry.name;
                 const auto existing=std::find_if(stock_paints_.begin(),stock_paints_.end(),[&](const StockPaintInfo &p){return p.vehicle_id==info.vehicle_id;});
                 if(existing==stock_paints_.end())stock_paints_.push_back(std::move(info));
-                else if(ext==".tex")*existing=std::move(info);
+                else if(ext==(added_car::paint(info.vehicle_id).empty()?".tex":".tm0"))*existing=std::move(info);  // an added car's sharper sheet is the .tm0
             }
             std::sort(stock_paints_.begin(), stock_paints_.end(),
                       [](const StockPaintInfo &a, const StockPaintInfo &b) {
@@ -1922,7 +1928,7 @@ void Studio::populate_stock_paints() {
                     used[k]=std::max<uint8_t>(used[k],end?2:1);
                     if (!end) return;
                     const auto p=projection::interpolate(t.v,b);
-                    const int x=int(std::lround((p[0]-model_center_[0])/model_radius_*float(kFace))),y=int((p[1]-model_center_[1])/model_radius_*float(kFace)+float(kFace)/2);
+                    const int x=int(std::lround((p[0]-paint_middle_)/model_radius_*float(kFace))),y=int((p[1]-model_center_[1])/model_radius_*float(kFace)+float(kFace)/2);
                     if (std::abs(x)>=kFace/2||y<0||y>=kFace) return;
                     spot[k]={facing>0?0:1,x,y};
                     face[facing>0?0:1][size_t(y)*kFace+size_t(x+kFace/2)]=uint32_t(k);
@@ -1953,7 +1959,8 @@ void Studio::populate_stock_paints() {
                 }
                 if (set.size()==5) paints=std::move(set);
             }
-            const CleanCoat coat = derive_clean_coat(paints, w, h, used, mirror, car_stem_, factory_paint_ ? factory_paint_->rgba : std::vector<uint8_t>{});
+            const CleanCoat coat = derive_clean_coat(paints, w, h, used, mirror, car_stem_, factory_paint_ ? factory_paint_->rgba : std::vector<uint8_t>{},
+                                                     !compatible_stock_ids_.empty() && !added_car::paint(compatible_stock_ids_.front()).empty());
             if (coat.width) {
                 auto map=std::make_shared<RasterImage>(),details=std::make_shared<RasterImage>();
                 map->width=details->width=w; map->height=details->height=h; map->rgba.assign(size_t(w)*h*4u,255);
@@ -2553,7 +2560,7 @@ void Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) 
 }
 
 bool Studio::can_keep_rust() const {
-    return clean_coat_ && !source_read_only_ && !layers_.empty() && layers_.front().kind=="stock" &&
+    return clean_coat_ && (compatible_stock_ids_.empty() || added_car::paint(compatible_stock_ids_.front()).empty()) && !source_read_only_ && !layers_.empty() && layers_.front().kind=="stock" &&
            layers_.front().stock_tinted && !layers_.front().locked;
 }
 
@@ -2790,7 +2797,7 @@ bool Studio::surface_mirrors(PaintSurface surface) const {
         for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) {
             projection::V3 b;
             if (!projection::bary(t, (x + .5f) / n, (y + .5f) / n, b)) continue;
-            const float at = projection::interpolate(t.v, b)[0] - model_center_[0];
+            const float at = projection::interpolate(t.v, b)[0] - paint_middle_;
             if (std::abs(at) > model_radius_ * .05f) side[size_t(y) * n + x] |= at < 0 ? 1 : 2;
         }
     }
@@ -3378,10 +3385,11 @@ bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
     if (!ct.open(ct_path, err, false)) return false;
 
     const std::string stem = std::to_string(paint_vehicle_id);
-    std::string tex_name = stem + ".tex";
+    const bool sharp = !added_car::paint(paint_vehicle_id).empty();
+    std::string tex_name = stem + (sharp ? ".tm0" : ".tex");
     std::vector<uint8_t> raw_tex;
     if (!ct.read_member(tex_name, raw_tex)) {
-        tex_name = stem + ".tm0";
+        tex_name = stem + (sharp ? ".tex" : ".tm0");
         if (!ct.read_member(tex_name, raw_tex)) return false;
     }
 
@@ -3406,7 +3414,8 @@ bool Studio::apply_stock_livery(uint32_t paint_vehicle_id) {
 
     Layer layer;
     layer.id = next_layer_id_++;
-    layer.name = "Stock #" + stem;
+    layer.name = added_car::label(paint_vehicle_id);
+    if (layer.name.empty()) layer.name = "Stock #" + stem;
     layer.kind = "stock";
     layer.visible = true;
     layer.opacity = 1.0f;
@@ -3927,7 +3936,7 @@ bool Studio::mirror_fits(uint32_t triangle, float u, float v) const {
     projection::Counterpart other;
     return triangle < triangles_.size() &&
         projection::frame(triangles_, triangle, u, v, frame, false, surface_of(triangles_[triangle])) &&
-        projection::counterpart(triangles_, frame, model_center_[0], model_radius_ * 2.f * .025f, other);
+        projection::counterpart(triangles_, frame, paint_middle_, model_radius_ * 2.f * .025f, other);
 }
 
 bool Studio::set_projector_transform(uint32_t id, uint32_t triangle, float u, float v, float w, float h,
@@ -3955,7 +3964,7 @@ bool Studio::set_projector_transform(uint32_t id, uint32_t triangle, float u, fl
         if(!probe.any()) return false;
         triangle=frame.triangle;
         if(mirror){
-            if(mirror->locked||!projection::counterpart(triangles_,frame,model_center_[0],scale*.025f,mirrored))return false;
+            if(mirror->locked||!projection::counterpart(triangles_,frame,paint_middle_,scale*.025f,mirrored))return false;
             mirrored_transform=projection::mirror_transform(frame,mirrored.frame,rot,skew,flip_x,layer->mirror_readable);
             const auto mirror_probe=projection::coverage(triangles_,mirrored.frame,512,512,
                 clampf(w,.005f,2.f)*scale,clampf(h,.005f,2.f)*scale,clampf(depth,.005f,1.f)*scale,

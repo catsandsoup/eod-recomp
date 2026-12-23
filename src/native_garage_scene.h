@@ -3,6 +3,7 @@
 // Native garage preview scene. Decode the shipped room and wheel models using
 // the same C++ cooker as game assets; keep presentation surfaces outside the
 // editable body UV mesh and its compatibility fingerprint.
+#include "added_car_files.h"
 #include "paint_studio.h"
 #include <cmath>
 #include <algorithm>
@@ -118,6 +119,7 @@ inline bool load_retail_wheel(const Archive& race,const std::string& key,Model& 
     return false;
 }
 inline bool open_car_archive(Archive& car, const std::filesystem::path& root, const std::string& stem, std::string& error) {
+    if(const auto added=added_car::body(stem);!added.empty())return car.open(added,error);
     const auto directory=root/"DATA"/"CAR";
     const auto exact=lower(stem)+".car";
     const auto legacy=stem.size()>8?lower(stem.substr(0,6))+"_1.car":exact;
@@ -178,17 +180,22 @@ inline bool load(Room& room,const std::filesystem::path& root,const std::string&
         Archive details;
         if (details.open(root/"DATA"/"RES"/archive_name,error)) load_details(details);
     }
-    WheelFit fit;
+    WheelFit fit;Archive added;
     if(car_loaded && read_wheel_fit(car,fit)&&race.open(root/"DATA"/"RES"/"RACE.RES",error)){
         for(int axle=0;axle<2;++axle){Model wheel;const auto& type=axle?fit.rear_class:fit.front_class;
-            if(!load_retail_wheel(race,type,wheel))continue;
+            const Archive* from=&race;
+            if(!load_retail_wheel(race,type,wheel)){
+                const auto file=added_car::wheels(type);
+                if(file.empty()||!added.open(file,error)||!load_retail_wheel(added,type,wheel))continue;
+                from=&added;
+            }
             const float track=axle?fit.rear_track:fit.front_track;
             for(int side=-1;side<=1;side+=2){
                 // f_002B1270 uses the same computed hub Y on every wheel;
                 // on the left it turns the model through pi around Y.
                 const Vec hub{side*track*.5f,fit.hub_height(),fit.wheelbase*(axle?-.5f:.5f)};
                 room.wheel_contacts.push_back({hub[0],room.bay_floor_y,hub[2]});
-                append_model(room,room.wheels,race,wheel,hub,{1,1,1},side<0);
+                append_model(room,room.wheels,*from,wheel,hub,{1,1,1},side<0);
             }
         }
     }

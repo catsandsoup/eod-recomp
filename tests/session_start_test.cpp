@@ -17,6 +17,12 @@ const std::vector<Track> &list() { static const std::vector<Track> none; return 
 const Track *find(const std::string &) { return nullptr; }
 bool select(const std::string &) { return false; }
 }
+#include "mod_cars.h"
+namespace mod_cars {  // no added cars
+bool sync() { return false; }
+void apply() {}
+const Series *series_of(uint32_t) { return nullptr; }
+}
 namespace native_garage { void request_paint_after_menu() {} }
 namespace mutator {
 static int g_stub_reset_match_calls = 0;
@@ -57,7 +63,7 @@ static int g_stub_selected_pos = -1;
 static uint32_t g_stub_join_next = 0x00500000;
 static uint32_t g_stub_contest_names[4] = {};
 void f_002A3220() { std::abort(); }
-void f_001039B0_orig() {} void f_0010BBA0_orig() {} void f_001147C8() {} void f_00175648() {} void f_001766F8() {}
+void f_0013D448_orig() {} void f_001039B0_orig() {} void f_0010BBA0_orig() {} void f_001147C8() {} void f_00175648() {} void f_001766F8() {}
 void f_002031F8() {} void f_002DE1F8() {} void f_0035C3F8() {}
 
 void f_002B9858() { g_ee.r[2].ud[0] = g_stub_join_next; g_stub_join_next += 0x40; }

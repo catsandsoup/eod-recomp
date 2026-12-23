@@ -1,4 +1,5 @@
 // play_ui.cpp - see play_ui.h.
+#include "added_car_files.h"
 #include "play_ui.h"
 
 #include <algorithm>
@@ -66,6 +67,7 @@ template <size_t N> const char *about_of(const Words2 (&list)[N], const std::str
 }
 std::string car_name(std::string n) {  // the game's own names, spaced
     if (n == "Copcar") return "Cop Car";
+    if (auto t = added_car::title(n); !t.empty()) return t;
     if (n.size() > 7 && n.compare(0, 7, "Trailer") == 0 && std::isdigit((unsigned char)n[7])) n.insert(7, " ");
     return n;
 }
@@ -74,6 +76,12 @@ std::string class_name(const std::string &c) {
     std::string out = c;
     for (size_t i = 1; i < out.size(); ++i) out[i] = char(tolower((unsigned char)out[i]));
     return out;
+}
+std::string series_about(const std::string &s) { return s + " car. Races its own series" + (s.find("irt") != s.npos || s.find("obby") != s.npos ? ", happiest on dirt." : ", happiest on tarmac."); }
+// The paint a seat wears: "24 Jeff Gordon", or "3 of 5" on a car whose paints have no names.
+std::string paint_name(uint32_t number, int paint, int count) {
+    const std::string named = added_car::label(number);
+    return named.empty() ? std::to_string(paint + 1) + " of " + std::to_string(count) : named;
 }
 const char *class_about(const std::string &c) {
     if (c == "COMPACT") return "Light, quick and easy to throw around.";
@@ -212,12 +220,12 @@ class Play final : public HubPage, page_kit::Kit {
     std::string reads(const std::string &row) const {
         Menu::RaceNumbers n = menu_->race_numbers();
         const int v = field(n, row);
-        if (row == "play_ai") return v < 0 ? "Game default" : v == 0 ? "None" : v >= room() ? "Full, " + std::to_string(room()) : std::to_string(v);
-        if (row == "play_laps") return v < 1 ? "Game default" : std::to_string(v);
+        if (row == "play_ai") return v < 0 ? "Usual" : v == 0 ? "None" : v >= room() ? "Full, " + std::to_string(room()) : std::to_string(v);
+        if (row == "play_laps") return v < 1 ? "Usual" : std::to_string(v);
         if (row == "play_kills") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeKills) : std::to_string(v);
-        if (row == "play_time") return v < 1 ? "Game default" : clock_text(v);
+        if (row == "play_time") return v < 1 ? "Usual" : clock_text(v);
         if (row == "play_flags") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeFlags) : std::to_string(v);
-        return v == 0 ? "Game default" : v < 0 ? "All against 1" : std::to_string(v);
+        return v == 0 ? "Usual" : v < 0 ? "All against 1" : std::to_string(v);
     }
     static std::string quick_text(const std::string &row, int v) {
         if (row == "play_ai") return std::to_string(v + 1) + " cars";
@@ -316,14 +324,14 @@ class Play final : public HubPage, page_kit::Kit {
     Cell car_cell(int i) const {
         const auto &s = seat(i);
         Cell c{.id = "seat" + std::to_string(i) + "_car", .name = "Car", .value = car_name(s.car_model), .car = s.vehicle_num, .model = s.car_model};
-        c.note = split() ? "Paint " + std::to_string(s.paint + 1) + " of " + std::to_string(menu_->paint_count(i)) : "Any car, any class";
+        c.note = split() ? (added_car::label(s.vehicle_num).empty() ? "Paint " : "") + paint_name(s.vehicle_num, s.paint, menu_->paint_count(i)) : "Any car, any class";
         c.seat = split() ? i : -1;
         return c;
     }
     Cell number_cell(const std::string &row) const {
         Cell c{.id = row, .name = number(row)->name, .note = "The usual", .value = reads(row)};
         if (c.value.compare(0, 9, "Default, ") == 0) c.value = c.value.substr(9);
-        else if (c.value == "Game default") c.value = "Usual", c.note = "Set by the game";
+        else if (c.value == "Usual") c.value = "Usual", c.note = "Set by the game";
         else c.note = "Your choice";
         return c;
     }
@@ -354,13 +362,13 @@ class Play final : public HubPage, page_kit::Kit {
             if (bots >= 0) { ai.value = bots ? std::to_string(std::min(bots, room())) : "None"; ai.meter = float(std::min(bots, room())) / float(room()); }
             add("Set up the race", {{.id = "track", .name = "Track", .note = m.offline_custom_map().empty() ? "Original track" : "Your own map", .picture = track_picture(m.offline_track()), .value = track_name()},
                                     {.id = "mode", .name = "Mode", .note = m.offline_preset() ? "Party mode" : "Original mode", .picture = mode_picture(), .value = mode_name()}, goal_cell(), ai,
-                                    {.id = "rules", .name = "Custom rules", .note = m.custom_rules_apply() ? "Weapons, physics" : "For Battle and party modes", .value = !m.custom_rules_apply() ? "Not in this mode" : n ? std::to_string(n) + " changed" : "Standard"}});
+                                    {.id = "rules", .name = "Custom rules", .note = m.custom_rules_apply() ? "Weapons, physics" : "Battle, party only", .value = !m.custom_rules_apply() ? "Not in this mode" : n ? std::to_string(n) + " changed" : "Standard"}});
             for (int k = 0; k < 5; ++k) shelves_[0].cells[size_t(k)].number = k + 1;
             std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 on one screen", .value = split() ? plural(humans(), "player", "players") : "Just me"}};
             for (int i = 0; i < humans(); ++i) who.push_back(car_cell(i));
             if (!split()) {
                 const int paints = std::max(1, m.paint_count(0));
-                who.push_back({.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = std::to_string(seat(0).paint + 1) + " of " + std::to_string(m.paint_count(0)), .meter = float(seat(0).paint + 1) / float(paints)});
+                who.push_back({.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = paint_name(seat(0).vehicle_num, seat(0).paint, m.paint_count(0)), .meter = float(seat(0).paint + 1) / float(paints)});
                 who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, Paint Shop", .picture = "menu:garage", .value = "Tune and paint"});
             }
             const int spare = cols_ - int(who.size());  // the row always fills the page
@@ -379,8 +387,8 @@ class Play final : public HubPage, page_kit::Kit {
                 else if (it.is_car) {
                     c.name = car_name(key);
                     const size_t dot = it.subtitle.rfind("  ");
-                    c.note = class_name(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge) + ", " + (dot == std::string::npos ? "" : rule_value(it.subtitle.substr(dot + 2)));
-                    for (char &ch : c.note) if (&ch != c.note.data()) ch = char(tolower((unsigned char)ch));
+                    c.note = !it.series.empty() ? it.series + ", " + (dot == std::string::npos ? "" : rule_value(it.subtitle.substr(dot + 2))) : class_name(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge) + ", " + (dot == std::string::npos ? "" : rule_value(it.subtitle.substr(dot + 2)));
+                    if (it.series.empty()) for (char &ch : c.note) if (&ch != c.note.data()) ch = char(tolower((unsigned char)ch));
                     c.car = it.car_num;
                     c.model = key;
                     c.now = it.is_career ? it.car_num == seat(m.car_browser_seat()).vehicle_num : key == seat(m.car_browser_seat()).car_model;
@@ -410,7 +418,7 @@ class Play final : public HubPage, page_kit::Kit {
                     for (const auto &w : kRules) if (r.id == w.id) {
                         Line l{.id = r.id, .name = w.name, .about = w.about, .value = rule_value(r.value), .action = r.kind == frontend::RowKind::Action, .part = part};
                         if (r.id == "draft_preset") { const int p = m.mutator_draft().preset_id; l.value = p == mutator::PRESET_CUSTOM_JSON ? m.mutator_draft().name : kParty[p].name; l.about = kParty[p].about; }
-                        if (r.id == "play_ai") { l.value = reads("play_ai"); if (l.value == "Game default") l.value = "Usual"; }
+                        if (r.id == "play_ai") l.value = reads("play_ai");
                         if (l.value == "On" || l.value == "Off") l.toggle = true;
                         if (w.high > w.low && !l.toggle) l.meter = std::clamp((float(std::atof(l.value.c_str())) - w.low) / (w.high - w.low), 0.0f, 1.0f);
                         if (r.id == "play_ai") l.meter = m.race_numbers().ai < 0 ? 0 : float(std::min(m.race_numbers().ai, room())) / float(room());
@@ -448,11 +456,11 @@ class Play final : public HubPage, page_kit::Kit {
         }
         if (view_ == View::Pick) {
             const auto &it = items_[size_t(c->item)];
-            w.kind = c->note;
+            w.kind = c->note + ",  " + std::to_string(c->item + 1) + " of " + std::to_string(items_.size());
             if (c->now) { w.meta = "Picked now"; w.meta_col = kGood; }
             if (it.is_save_new) { w.kind = "Your own mode"; w.about = "Keeps the rules you have now as your own mode, ready to pick next time."; w.button = "Save"; w.picture = track_picture(m.offline_track()); }
             else if (it.is_car) {
-                w.about = class_about(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge);
+                w.about = !it.series.empty() ? series_about(it.series) : class_about(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge);
                 w.button = "Drive this";
                 w.car = c->car;
                 w.model = c->model;
@@ -464,7 +472,7 @@ class Play final : public HubPage, page_kit::Kit {
         w.kind = split() ? "Split-screen, " + std::to_string(humans()) + " players" : "Quick Race";
         w.title = track_name();
         w.about = summary();
-        if (!split()) w.meta = "You drive the " + car_name(seat(0).car_model) + ", paint " + std::to_string(seat(0).paint + 1);
+        if (!split()) w.meta = "You drive the " + car_name(seat(0).car_model) + ", " + (added_car::label(seat(0).vehicle_num).empty() ? "paint " + std::to_string(seat(0).paint + 1) : added_car::label(seat(0).vehicle_num));
         w.button = "Start race";
         w.key = Key::Start;
         w.other = verb(*c);
@@ -495,7 +503,7 @@ class Play final : public HubPage, page_kit::Kit {
         const auto set = [this, row](int v) { auto now = menu_->race_numbers(); field(now, row) = row == "play_ai" ? std::min(v, room()) : v; menu_->set_race_numbers(now); };
         Dialog d{.title = upper(n.name), .text = n.about, .options = {{"Done", "Left and right to change", {}}}};
         for (const int v : n.quick) d.options.push_back({quick_text(row, v), "", [set, v] { set(v); }});
-        d.options.push_back({"Game default", "", [set, row] { set(row == "play_ai" || row == "play_laps" ? -1 : 0); }});
+        d.options.push_back({"Usual", "", [set, row] { set(row == "play_ai" || row == "play_laps" ? -1 : 0); }});
         d.number = [this, row] { return reads(row); };
         d.step = [this, row](int dir) { menu_->step(row, dir, *fx_); };
         d.undo = [this, was] { menu_->set_race_numbers(was); };
@@ -514,7 +522,7 @@ class Play final : public HubPage, page_kit::Kit {
         const auto &s = seat(i);
         Dialog d{.title = (split() ? "PLAYER " + std::to_string(i + 1) + ": " : "") + upper(car_name(s.car_model)), .text = "Pick the car, its paint, or take it to the garage.", .focus = focus};
         d.options = {{"Change car", "", [this, id] { menu_->press(id + "_car", *fx_); }},
-                     {"Paint", std::to_string(s.paint + 1) + " of " + std::to_string(menu_->paint_count(i)) + ", press for the next", [this, id, i] { menu_->step(id + "_paint", 1, *fx_); car_dialog(i, 1); dialog_t_ = now_ - 1; }},
+                     {"Paint", paint_name(s.vehicle_num, s.paint, menu_->paint_count(i)) + ", press for the next", [this, id, i] { menu_->step(id + "_paint", 1, *fx_); car_dialog(i, 1); dialog_t_ = now_ - 1; }},
                      {"Garage", "Upgrades and Paint Shop", [this, id] { garage(id); }},
                      {"Close", "", {}}};
         open(std::move(d));
@@ -1005,6 +1013,11 @@ void Play::draw_shelves() {
     if (view_ == View::Pick && sub_ == Sub::CarBrowser && items_.empty())
         put(kBody, 96, kTop0 + 14, kText, menu_->browser_category() == 7 ? "Paint your car in Career and it waits here, ready to race anywhere." : "Nothing here yet. The Workshop has more cars.");
     if (shelves_.empty() || shelves_[size_t(p[0])].cells.empty()) return;
+    if (view_ == View::Pick && shelves_.size() > 1) {  // where this row is among all of them
+        const float x = W_ - 60, h = 968 - kTop0 - 28, n = float(shelves_.size()), len = std::max(48.0f, h / n), at = (h - len) * std::clamp(sc / std::max(1.0f, (tile_h_ + row_gap_) * (n - 1)), 0.0f, 1.0f);
+        dl_->AddRectFilled(P(x, kTop0 + 14), P(x + 8, kTop0 + 14 + h), rgb(0xffffff, 26), 4 * u_);
+        dl_->AddRectFilled(P(x, kTop0 + 14 + at), P(x + 8, kTop0 + 14 + at + len), kAccent, 4 * u_);
+    }
     int column = 0;
     const auto &row = shelves_[size_t(p[0])].cells;
     for (int c = 0; c < p[1] && c < int(row.size()); ++c) column += row[size_t(c)].span;
@@ -1170,6 +1183,10 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
         if (view_ == View::Rules) draw_lines(); else draw_shelves();
     }
     draw_dialog();
+    if (dialog_open_) {  // only the dialog can be used while it is open
+        spots_.clear();
+        for (const Area &o : areas_) if (o.kind == AreaOption && o.a < int(dialog_.options.size())) spots_.push_back({"option:" + std::to_string(o.a), dialog_.options[size_t(o.a)].label, "button", o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, o.a == dialog_.focus});
+    }
     draw_hints();  // over the dimmed screen: the buttons always say what they do now
     draw_toast();
     draw_race();

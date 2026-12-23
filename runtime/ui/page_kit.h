@@ -118,7 +118,7 @@ class Kit {
     float toast_t_ = -99, bump_t_ = -9, gone_t_ = -1;  // gone: when the backdrop started to leave
     ImVec2 bump_{};
     bool mouse_rests_ = true;
-    float rest_x_ = -1, rest_y_ = 0;
+    float last_x_ = -1, last_y_ = -1, rest_x_ = -1, rest_y_ = 0;
     double chip_peak_ = 0;
     int chip_text_n_ = 0;
     float chip_fill_ = 0;

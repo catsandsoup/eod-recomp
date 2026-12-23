@@ -6,6 +6,8 @@ add_library(eod_cooker STATIC
   formats.cpp
   cook.cpp
   nascar_track.cpp
+  nascar_car.cpp
+  retail_writer.cpp
   surface_check.cpp
 )
 target_include_directories(eod_cooker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)

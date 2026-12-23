@@ -13,6 +13,7 @@
 #include "battle_layout.h"
 #include "eve_tracker.h"
 #include "grid_spawn.h"
+#include "mod_cars.h"
 #include "session_start.h"
 #include "visual_car_list.h"
 
@@ -24,6 +25,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 #include <array>
 #include <vector>
 #include <cmath>
@@ -430,6 +432,7 @@ void battle_bots_mix_classes(uint32_t description) {
 
 namespace {
 uint32_t pending_mix = 0;
+bool pending_field = false;
 uint32_t davmap_contest = 0xFFFFFFFFu;  // contest of the roster 0x12AEF0 is building
 }
 
@@ -467,7 +470,8 @@ extern "C" int eod_davmap_human_special(uint32_t chassis) {
 extern "C" void f_0012AEF0(void) {
     const uint32_t contest = arg_u32(1);
     davmap_contest = contest;
-    f_0012AEF0_orig();
+    mod_cars_draw_roster(f_0012AEF0_orig);
+    pending_field = true;
     davmap_contest = 0xFFFFFFFFu;
     mix_seed ^= ee_r32(0x003CDACC) ^ (contest * 0x9E3779B9u);
     // The description for this roster is resolved next (0x112D48 -> 0x111E10 ->
@@ -643,6 +647,7 @@ extern "C" void f_001116E0(void) {
             std::fprintf(stderr, "\n");
         }
     }
+    if (std::exchange(pending_field, false)) mod_cars::assign_field(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_pre(description);
     keep_eve_field(description);
     eod_battle_001116E0();

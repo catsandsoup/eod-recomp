@@ -874,8 +874,15 @@ void platform_get_pad(int port, HostPadState *out) {
         }
         return;
     }
-    if (overlay_captures_input()) {  // the front end has the input: the game sees a neutral pad
-        out->connected = true;
+    // The front end has the input: the game sees a neutral pad where it last saw one or where one is now. Claiming a pad on
+    // every port would look like a 3-4 player adapter, which moves player 2 to another port and stops a two-player race.
+    static std::atomic<bool> seen[kPorts];
+    if (overlay_captures_input()) {
+        HostPadState now;
+#ifndef EOD_DISPLAY_BACKEND_TEST
+        if (g_headless || headless_controller::virtual_pads()) headless_controller::poll(port, &now);
+#endif
+        out->connected = port == 0 || seen[port] || now.connected || port == sdl_input::keyboard_port() || sdl_input::port_gamepad(port);
         return;
     }
     auto ctx = keyboard_context(); // also observed in headless/scripted tests
@@ -907,6 +914,7 @@ void platform_get_pad(int port, HostPadState *out) {
         for (int i = 0; i < 12; i++)
             if ((out->buttons & order[i]) && out->pressure[i] == 0) out->pressure[i] = 255;
     }
+    seen[port] = out->connected;
     if (sdl_input::log_enabled()) sdl_input::log_state(port, *out);
 }
 

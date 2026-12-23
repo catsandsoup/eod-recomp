@@ -49,6 +49,8 @@ struct CarEntry {
     bool is_trailer = false;
     bool is_modded = false;
     int paint = 0;  // which of the model's paints vehicle_num is
+    std::string series;  // "NASCAR Cup" for a car added by a mod
+    std::vector<uint32_t> numbers;  // the vehicle number of each paint; empty: they count up from vehicle_num
 };
 
 struct CareerSummary {

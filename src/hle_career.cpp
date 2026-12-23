@@ -2,6 +2,7 @@
 // whole Career is open from the start. Every wrapper does nothing unless its [Cheats] setting is on
 // (all on by default), and none changes damage or physics values. The per-frame money / rank / gate
 // patches are in game_patches.cpp (game_patches_vblank).
+#include "mod_cars.h"
 #include "battle_layout.h"
 #include <algorithm>
 #include <cstdint>
@@ -104,7 +105,7 @@ void append_all_drivable_vehicles_to_ascarlist() {
         const uint32_t v = vtable + vi * 0x54;
         const uint32_t veh_id = ee_r32(v + 4);
         const uint32_t flags = ee_r32(v + 0x44);
-        if (!is_drivable_non_trailer(veh_id, flags)) continue;
+        if (!is_drivable_non_trailer(veh_id, flags) || mod_cars::driver(veh_id)) continue;  // added cars stay out of Career
 
         bool exists = false;
         for (uint32_t j = 0; j < ncar; ++j) {
@@ -372,7 +373,7 @@ extern "C" void f_003698E8(void) {
         for (const Offer &o : cat)
             if (o.index == slot) { s_lot.push_back({o, 5 + bay, (int)bay}); break; }
     }
-    const uint32_t drivers = ee_r32(0x3CBEE0), ndrivers = ee_r32(0x439700);
+    const uint32_t drivers = ee_r32(0x3CBEE0), ndrivers = ee_r32(0x439700) - (ee_r32(kVehicleCount) - mod_cars::disc_vehicle_count());  // one driver per added car
     s_lot_first_parked = n;
     for (const Offer &o : cat) {
         if (n >= battle_layout::kSetupCapacity) break;

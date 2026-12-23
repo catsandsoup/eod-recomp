@@ -48,9 +48,10 @@ void iop_sound_init();
 void iop_sound_update();  // called often from the EE event loop
 void iop_misc_init();
 void iop_stream_init();
-// Serves `bytes` as a file the disc does not have (the selected added track), replacing the previous one.
-// Returns its row in the native file table at 0x4B6900, or -1.
-int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes);
+// Serves `bytes` as a file the disc does not have (an added track or car), replacing the previous one of that name.
+// Returns its row in the native file table at 0x4B6900, or -1. added_file: the row when `key` is what is served already.
+int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes, const std::string &key = {});
+int iop_stream_added_file(const std::string &name, const std::string &key);
 
 // Root directory of the game data (contains DATA/...)
 extern std::string g_game_root;

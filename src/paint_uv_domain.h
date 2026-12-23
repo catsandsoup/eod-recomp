@@ -1,5 +1,6 @@
 #pragma once
 
+#include "added_car_files.h"
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -31,7 +32,7 @@ inline bool is_car_livery_surface(std::string_view texture) {
             matches &= lower(texture[i]) == alias[i];
         if (matches) return true;
     }
-    return false;
+    return added_car::is_body_texture(texture);
 }
 
 // Rim artwork is group 8 of these shared wheel atlases; the tyre is group 0 of

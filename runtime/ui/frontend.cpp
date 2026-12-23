@@ -13,6 +13,7 @@
 
 #include "../app/game_frontend.h"
 #include "results_screen.h"
+#include "../../src/added_car_files.h"
 #include "../../src/battle_layout.h"
 #include "../../src/match_rules.h"
 #include "../platform/keyboard_input.h"
@@ -76,12 +77,13 @@ void set_new_career_confirm(const Menu *m, bool on) {
     if (on) new_career_confirms().insert(m);
     else new_career_confirms().erase(m);
 }
-bool lookup_car_entry(const game_frontend::Network *net, const std::string &model, int &out_paints, uint32_t &out_base_veh) {
+bool lookup_car_entry(const game_frontend::Network *net, const std::string &model, int &out_paints, uint32_t &out_base_veh, std::vector<uint32_t> *out_numbers = nullptr) {
     out_paints = 1;
     out_base_veh = 0;
     const std::string want = upper(model);
     std::vector<game_frontend::CarEntry> cars;
-    if (net) cars = net->snapshot().car_catalog;
+    bool live = false;  // the game's own list is complete: nothing to add
+    if (net) { const auto snap = net->snapshot(); cars = snap.car_catalog; live = snap.catalog_ready; }
     if (cars.empty()) {
         cars = {
             {"Algar", "COMPACT", 0, 1, 4, false, false},
@@ -92,7 +94,7 @@ bool lookup_car_entry(const game_frontend::Network *net, const std::string &mode
             {"Phantom", "MODDED", 2, 775, 2, false, true},
             {"Cup Car", "MODDED", 4, 777, 3, false, true},
         };
-    } else {
+    } else if (!live) {
         auto has_model = [&](const std::string &name) {
             const std::string u = upper(name);
             for (const auto &e : cars) if (upper(e.model) == u) return true;
@@ -105,17 +107,21 @@ bool lookup_car_entry(const game_frontend::Network *net, const std::string &mode
         if (upper(c.model) == want) {
             out_paints = std::max(1, c.paint_count);
             out_base_veh = c.vehicle_num;
+            if (out_numbers) *out_numbers = c.numbers;
             return true;
         }
     }
     return false;
 }
+uint32_t paint_number(const std::vector<uint32_t> &numbers, uint32_t base, int paint) {
+    return size_t(paint) < numbers.size() ? numbers[size_t(paint)] : base + uint32_t(paint);
+}
+constexpr const char *kDefaultCars[4] = {"Gladiator", "Outlaw", "Bulldog", "Bus"};
 }  // namespace
 
 // ------------------------------------------------------------------ menu
 Menu::Menu(Config &cfg) : cfg_(cfg) {
     set_new_career_confirm(this, false);
-    static const char *kDefaultCars[4] = {"Gladiator", "Outlaw", "Bulldog", "Bus"};
     for (int i = 0; i < 4; ++i) {
         split_seats_[i].active = (i < split_players_);
         split_seats_[i].pad_port = i;
@@ -137,7 +143,7 @@ void Menu::set_session_kind(game_frontend::SessionKind k) {
 void Menu::set_sub_screen(SubScreen s) {
     sub_screen_ = s;
     browser_cat_ = 0;
-    browser_sel_ = 0;
+    browser_sel_ = browser_row_ = 0;
     if (s == SubScreen::RulesDrawer) {
         sel_[(int)Tab::Play] = 0;
         scroll_[(int)Tab::Play] = 0;
@@ -269,7 +275,7 @@ void Menu::select_home_nav(int nav_idx) {
 void Menu::set_browser_category(int c) {
     const int max_c = sub_screen_ == SubScreen::CarBrowser ? 7 : sub_screen_ == SubScreen::MapBrowser ? 2 : 3;
     browser_cat_ = std::clamp(c, 0, max_c);
-    browser_sel_ = 0;
+    browser_sel_ = browser_row_ = 0;
 }
 
 // True when the retail track offers the contest (or the catalog is not loaded yet).
@@ -283,6 +289,15 @@ bool Menu::retail_track_offers(const std::string &track, const std::string &even
         return false;
     }
     return true;
+}
+
+// A track that has the event: the wished one when it does, else the first in the list.
+std::string Menu::track_for(const std::string &event, const std::string &wish) const {
+    if (!net_) return wish;
+    const auto tracks = net_->snapshot().retail_tracks;
+    if (std::find(tracks.begin(), tracks.end(), wish) != tracks.end() && retail_track_offers(wish, event)) return wish;
+    for (const auto &t : tracks) if (retail_track_offers(t, event)) return t;
+    return offline_track_;
 }
 
 void Menu::fit_event_to_track() {
@@ -339,7 +354,7 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
                 {"Phantom", "MODDED", 2, 775, 2, false, true},
                 {"Cup Car", "MODDED", 4, 777, 3, false, true},
             };
-        } else {
+        } else if (!snap.catalog_ready) {
             auto has_model = [&](const std::string &name) {
                 const std::string u = upper(name);
                 for (const auto &e : cars) if (upper(e.model) == u) return true;
@@ -350,7 +365,7 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             if (!has_model("Cup Car")) cars.push_back({"Cup Car", "MODDED", 4, 777, 3, false, true});
         }
         // Merge enabled user-installed car mods so both Solo and Split-Screen expose them.
-        for (const auto &m : mods_.enabled_mods()) {
+        if (!snap.catalog_ready || snap.car_catalog.empty()) for (const auto &m : mods_.enabled_mods()) {
             if (m.second != eod::mods::Kind::Car) continue;
             const std::string u = upper(m.first);
             bool exists = false;
@@ -361,13 +376,14 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             if (browser_cat_ > 0 && c.category != kCatNames[browser_cat_]) continue;
             BrowserItem it;
             it.id = "car:" + c.model;
-            it.title = upper(c.model);
+            it.title = upper(added_car::title(c.model).empty() ? c.model : added_car::title(c.model));
             it.subtitle = c.category + "  •  " + std::to_string(c.paint_count) + (c.paint_count == 1 ? " PAINT" : " PAINTS");
             it.badge = c.is_modded ? "MODDED" : c.is_trailer ? "TRAILER" : c.category;
             it.car_num = c.vehicle_num;
             it.is_car = true;
             it.is_trailer = c.is_trailer;
             it.is_modded = c.is_modded;
+            it.series = c.series;
             out.push_back(std::move(it));
         }
         return out;
@@ -424,10 +440,10 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
     if (browser_cat_ == 0 || browser_cat_ == 2) {
         static const struct { uint8_t preset; const char *art; bool feat; } kParty[] = {
             {mutator::PRESET_TIPS_TAG,        "Anoka",       true},
-            {mutator::PRESET_BATTLE_ROYALE,   "HomeBase",    true},
+            {mutator::PRESET_BATTLE_ROYALE,   "Home",        true},
             {mutator::PRESET_DESTRUCTIONWARE, "Woodly",      true},
             {mutator::PRESET_INFECTION,       "Hastings",    false},
-            {mutator::PRESET_FIESTA_ROULETTE, "Springfield", false},
+            {mutator::PRESET_FIESTA_ROULETTE, "Ashland", false},
             {mutator::PRESET_CHAIN_GANG,      "Mankato",     false},
         };
         for (const auto &p : kParty) {
@@ -566,20 +582,20 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     if (it.id.compare(0, 7, "preset:") == 0) {
         offline_preset_ = it.preset_id;
         offline_event_ = "Battle";
-        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art.empty() ? "Anoka" : it.track_art; offline_custom_map_.clear(); }
+        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = track_for(offline_event_, it.track_art); offline_custom_map_.clear(); }
         sync_draft_from_preset(it.preset_id);
         push_mutator_draft();
     } else if (it.id.compare(0, 7, "retail:") == 0) {
         offline_preset_ = mutator::PRESET_STANDARD;
         offline_event_ = it.id.substr(7);
-        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art; offline_custom_map_.clear(); }
+        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = track_for(offline_event_, it.track_art); offline_custom_map_.clear(); }
         sync_draft_from_preset(mutator::PRESET_STANDARD);
         push_mutator_draft();
     } else if (it.is_custom_mode) {
         if (const auto *g = catalog_cache::global().find_gametype(it.id.substr(7))) {
             offline_preset_ = mutator::PRESET_CUSTOM_JSON;
             offline_event_ = "Battle";
-            if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = it.track_art; offline_custom_map_.clear(); }
+            if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = track_for(offline_event_, it.track_art); offline_custom_map_.clear(); }
             sync_draft_from_config(g->config, mutator::PRESET_CUSTOM_JSON);
             push_mutator_draft();
         } else fx.sound = Sound::Error;
@@ -677,13 +693,26 @@ void Menu::sync_draft_from_config(const mutator::GametypeConfig &cfg, uint8_t pr
 }
 
 void Menu::resolve_seats() {
+    // A car whose mod was switched off or removed: back to the seat's first car.
+    if (net_) if (const auto snap = net_->snapshot(); snap.catalog_ready && !snap.car_catalog.empty() && snap.car_catalog.size() != seats_checked_) {
+        seats_checked_ = snap.car_catalog.size();
+        for (size_t i = 0; i < split_seats_.size(); ++i) {
+            const std::string want = upper(split_seats_[i].car_model);
+            if (std::none_of(snap.car_catalog.begin(), snap.car_catalog.end(), [&](const auto &c) { return upper(c.model) == want; })) {
+                split_seats_[i].car_model = kDefaultCars[i];
+                split_seats_[i].vehicle_num = 0;
+                split_seats_[i].paint = int(i);
+            }
+        }
+    }
     for (auto &seat : split_seats_) {
         if (seat.vehicle_num != 0 || seat.car_model.empty()) continue;
         int pc = 1;
         uint32_t base_v = 0;
-        if (!lookup_car_entry(net_.get(), seat.car_model, pc, base_v) || base_v == 0) continue;
+        std::vector<uint32_t> numbers;
+        if (!lookup_car_entry(net_.get(), seat.car_model, pc, base_v, &numbers) || base_v == 0) continue;
         seat.paint = std::clamp(seat.paint, 0, std::max(1, pc) - 1);
-        seat.vehicle_num = base_v + static_cast<uint32_t>(seat.paint);
+        seat.vehicle_num = paint_number(numbers, base_v, seat.paint);
     }
 }
 
@@ -2027,23 +2056,25 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     } else if (id.compare(0, 4, "seat") == 0 && id.size() >= 9 && id.compare(5, 4, "_car") == 0) {
         const int seat = std::clamp(id[4] - '0', 0, 3);
         std::vector<std::string> cars;
+        bool live = false;
         auto add_unique = [&](const std::string &name) {
             if (name.empty()) return;
             if (std::find(cars.begin(), cars.end(), name) == cars.end()) cars.push_back(name);
         };
         if (net_) {
             const auto snap = net_->snapshot();
+            live = snap.catalog_ready;
             for (const auto &c : snap.retail_cars) add_unique(c);
             for (const auto &ce : snap.car_catalog) add_unique(ce.model);
         }
         if (cars.empty()) {
             for (const char *c : {"Gladiator", "Outlaw", "Bulldog", "Bus", "Phantom", "Cup Car", "Algar", "Hearse", "Raven"})
                 add_unique(c);
-        } else {
+        } else if (!live) {
             add_unique("Phantom");
             add_unique("Cup Car");
         }
-        for (const auto &m : mods_.enabled_mods())
+        if (!live) for (const auto &m : mods_.enabled_mods())
             if (m.second == eod::mods::Kind::Car) add_unique(m.first);
         int idx = 0;
         for (size_t i = 0; i < cars.size(); ++i) if (cars[i] == split_seats_[seat].car_model) { idx = (int)i; break; }
@@ -2061,10 +2092,11 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
         auto &seat = split_seats_[std::clamp(id[4] - '0', 0, 3)];
         int pc = 1;
         uint32_t base_v = 0;
-        lookup_car_entry(net_.get(), seat.car_model, pc, base_v);
+        std::vector<uint32_t> numbers;
+        lookup_car_entry(net_.get(), seat.car_model, pc, base_v, &numbers);
         const int count = std::max(1, pc);
         seat.paint = ((seat.paint + (dir >= 0 ? 1 : -1)) % count + count) % count;
-        if (base_v != 0) seat.vehicle_num = base_v + static_cast<uint32_t>(seat.paint);
+        if (base_v != 0) seat.vehicle_num = paint_number(numbers, base_v, seat.paint);
         if (&seat == &split_seats_[0]) pic_car_ = seat.vehicle_num;
         fx.sound = Sound::Move;
         return;
@@ -2652,7 +2684,7 @@ Effects Menu::update(const Input &in) {
         if (in.prev_tab || in.next_tab) { step_nav(in.next_tab ? 1 : -1); fx.sound = Sound::Tab; return fx; }
         if (in.section) {
             browser_cat_ = (browser_cat_ + (in.section > 0 ? 1 : max_cat - 1)) % max_cat;
-            browser_sel_ = 0;
+            browser_sel_ = browser_row_ = 0;
             fx.sound = Sound::Tab;
             return fx;
         }
@@ -2662,6 +2694,7 @@ Effects Menu::update(const Input &in) {
             browser_sel_ = std::clamp(browser_sel_, 0, n - 1);
             if (in.dx) { browser_sel_ = (browser_sel_ + in.dx + n) % n; fx.sound = Sound::Move; }
             if (in.dy) { browser_sel_ = std::clamp(browser_sel_ + in.dy * 3, 0, n - 1); fx.sound = Sound::Move; }
+            if (in.dx || in.dy) browser_row_ = std::max(0, browser_sel_ / 3 - 1);
             if (in.accept) { activate_browser_item(browser_sel_, fx); return fx; }
         }
         return fx;
