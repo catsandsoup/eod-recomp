@@ -11,6 +11,7 @@
 //             then 0x2A30B0 runs the same track screen (0x2C7340) and event setup (0x120650)
 //   0x120650  per-event setup (EveTracker at 0x3C4BF8 -> contest -> roster -> session description)
 //   0x120BE8  SelectEvent(pos): tracker vtable +0x14 (0x121850: pending = pos) then 0x3C4BE8 = 1, the flag the in-world event list sets
+#include "mod_tracks.h"
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
@@ -39,6 +40,9 @@
 #include <cctype>
 #include <cstdio>
 #include <algorithm>
+#include <map>
+#include <memory>
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -220,6 +224,7 @@ void log(const char *fmt, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0) {
 // internal id; this keeps "Welch" on the real Welch Eve rather than "test: Welch Dirt".
 int find_eve(const std::string &track) {
     std::string t = trim(track);
+    if (const auto *added = mod_tracks::find(t)) t = added->stem;
     const size_t slash = t.find_last_of("/\\");
     if (slash != std::string::npos) t = t.substr(slash + 1);
     if (t.size() > 4 && ieq(t.substr(t.size() - 4), ".trk")) t = t.substr(0, t.size() - 4);
@@ -246,6 +251,15 @@ int find_eve(const std::string &track) {
             }
     }
     return -1;
+}
+
+// The world, and for a track added by a mod its Eve, for the next session. Guest thread.
+void request_world(const std::string &track) {
+    if (const auto *t = mod_tracks::find(trim(track))) eod::engine::request_added_track(t->stem, t->archive, t->key);
+    else eod::engine::request_track(track);
+}
+void load_action_eves(const std::string &track) {
+    if (mod_tracks::select(trim(track)) || ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
 }
 
 // EmptyTrack is a hidden developer Eve. Its sole retail contest is a 100-lap
@@ -514,15 +528,67 @@ std::vector<uint32_t> split_vehicle_numbers(uint32_t selected, size_t seats) {
 }  // namespace
 namespace session_catalog {
 namespace {
-std::vector<Track> g_tracks;
+std::vector<Track> g_disc_tracks;
 std::vector<Vehicle> g_vehicles;
 bool g_ready = false;
+// Disc tracks, then the ones added by mods. The UI thread reads while the guest thread publishes, so a published
+// list is never changed or freed (one per mod library change).
+std::vector<std::unique_ptr<const std::vector<Track>>> g_published;
+std::atomic<const std::vector<Track> *> g_tracks{nullptr};
+
+void publish() {
+    auto all = std::make_unique<std::vector<Track>>(g_disc_tracks);
+    for (const auto &added : mod_tracks::list()) {
+        Track t;
+        t.eve = -1;  // its Eve is loaded when it is picked (load_action_eves)
+        t.name = added.name;
+        t.note = added.note;
+        for (const std::string &type : added.event_types) {
+            // Names and type codes come from the disc track that has the event.
+            static const std::map<std::string, std::string> kShown = {  // where the alias is not the name on the disc's list
+                {"school_bus", "School Bus Race"}, {"stop_and_go_race", "Stop-and-Go Race"},
+                {"last_man_race", "Last Man Race"}, {"fwd_bwd_race", "Forward-Backward Race"},
+                {"detention", "Detention"}, {"kill_derby", "Demolition Derby"}};
+            const auto shown = kShown.find(type);
+            const std::string event = shown != kShown.end() ? shown->second : canonical_contest_alias(type);
+            const bool battle = event == "Battle";
+            bool found = false;
+            for (const Track &d : g_disc_tracks) {
+                for (size_t i = 0; i < d.events.size() && (battle || !found); ++i) {
+                    if (battle ? d.event_types[i] != 0x18000224u : !ieq(d.events[i], event)) continue;
+                    t.events.push_back(d.events[i]);
+                    t.event_types.push_back(d.event_types[i]);
+                    if (battle) t.human_battle_contest = d.human_battle_contest;
+                    found = true;
+                }
+                if (found) break;
+            }
+            if (!found) std::fprintf(stderr, "[SESSION] %s: unknown event '%s'\n", t.name.c_str(), type.c_str());
+        }
+        if (!t.events.empty()) all->push_back(std::move(t));
+    }
+    g_tracks.store(all.get(), std::memory_order_release);
+    g_published.push_back(std::move(all));
+}
 }
 bool ready() { return g_ready; }
-const std::vector<Track> &tracks() { return g_tracks; }
+const std::vector<Track> &tracks() {
+    static const std::vector<Track> none;
+    const auto *t = g_tracks.load(std::memory_order_acquire);
+    return t ? *t : none;
+}
+void sync_added() {
+    if (g_ready && mod_tracks::sync()) publish();
+}
 const Track *track_for_arena(const std::string &arena) {
     const int eve = find_eve(arena);
-    for (const auto &track : g_tracks) if (track.eve == eve) return &track;
+    // By name: Eve indices move when a mod's Eve is loaded.
+    if (const auto *added = mod_tracks::find(arena)) {
+        for (const auto &track : tracks()) if (track.name == added->name) return &track;
+    }
+    if (eve < 0) return nullptr;
+    const std::string shown = guest_text(kEves + eve * kEveStride + 0x28, 40);
+    for (const auto &track : tracks()) if (track.name == shown) return &track;
     if (blank_creator_eve(eve)) {
         static thread_local Track blank;
         blank = {eve, guest_text(kEves + eve*kEveStride + 0x28, 40), "Battle",
@@ -538,7 +604,7 @@ bool refresh() {
     const uint32_t n = ee_r32(kEveCount), contests = ee_r32(kContestCount);
     const uint32_t table = ee_r32(kVehicleTable), nv = ee_r32(kVehicleCount);
     if (n == 0 || n > 64 || !table || nv == 0 || nv > 4096) return false;
-    g_tracks.clear(); g_vehicles.clear();
+    g_disc_tracks.clear(); g_vehicles.clear();
     for (uint32_t i = 0; i < n; ++i) {
         Track t; t.eve = (int)i; t.name = guest_text(kEves + i * kEveStride + 0x28, 40);
         if (t.name.empty() || ieq(t.name.substr(0, 5), "test:") || ieq(t.name, "test")) continue;   // developer test tracks
@@ -565,7 +631,7 @@ bool refresh() {
                 t.event_types.push_back(ee_r32(cp + 8));
             }
         }
-        if (!t.events.empty()) g_tracks.push_back(t);
+        if (!t.events.empty()) g_disc_tracks.push_back(t);
     }
     for (uint32_t i = 0; i < nv; ++i) {
         const uint32_t v = table + i * kVehicleStride;
@@ -579,8 +645,13 @@ bool refresh() {
         e.is_modded = (e.car_class >= 4) || (e.number >= 775 && e.number <= 789) || (e.number >= 800);
         if (!e.name.empty()) g_vehicles.push_back(e);
     }
-    g_ready = !g_tracks.empty() && !g_vehicles.empty();
-    if (g_ready) std::fprintf(stderr, "[SESSION] catalog: %zu tracks, %zu vehicles\n", g_tracks.size(), g_vehicles.size());
+    const bool ok = !g_disc_tracks.empty() && !g_vehicles.empty();
+    if (ok) {
+        mod_tracks::sync();
+        publish();
+        std::fprintf(stderr, "[SESSION] catalog: %zu tracks, %zu vehicles\n", tracks().size(), g_vehicles.size());
+    }
+    g_ready = ok;
     return g_ready;
 }
 bool is_online_driver_choice(const Vehicle &vehicle) {
@@ -613,7 +684,7 @@ std::vector<uint32_t> paints(const std::string &model) {
     return p;
 }
 void dump() {
-    for (auto &t : g_tracks) { std::fprintf(stderr, "[CATALOG] track %d '%s':", t.eve, t.name.c_str()); for (auto &e : t.events) std::fprintf(stderr, " [%s]", e.c_str()); std::fprintf(stderr, "\n"); }
+    for (auto &t : tracks()) { std::fprintf(stderr, "[CATALOG] track %d '%s':", t.eve, t.name.c_str()); for (auto &e : t.events) std::fprintf(stderr, " [%s]", e.c_str()); std::fprintf(stderr, "\n"); }
     int k = 0;
     for (auto &v : g_vehicles) {
         if (k++ > 40) break;
@@ -655,12 +726,9 @@ void start() {
                      P.req.eve >= 0 ? (", then Eve " + std::to_string(P.req.eve)).c_str() : "");
         return;
     }
-    eod::engine::request_track(P.req.track);
+    request_world(P.req.track);
     eod::engine::set_active_event(session_event_name(P.req));
-    if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) {
-        log("mode is %x with %u Eves: selecting Action (0x123958)", ee_r32(kMode), ee_r32(kEveCount));
-        native(f_00123958);
-    }
+    load_action_eves(P.req.track);
     // GameDoHeadToHead loads its own catalog (mode 0x131), which is only available
     // after the join screen has registered the players.
     const bool split = P.req.humans > 1;
@@ -733,6 +801,7 @@ void arm_net(const netplay_hooks::StartInfo &info) {
     P.requested = true;
     P.armed = true;
     if (!info.track.empty()) {
+        load_action_eves(info.track);
         const int eve = find_eve(info.track);
         if (blank_creator_eve(eve)) battle_events_begin_blank_map(static_cast<uint32_t>(eve));
         const int contest = eve < 0 ? -1 : find_contest((uint32_t)eve, P.req.event);
@@ -742,7 +811,7 @@ void arm_net(const netplay_hooks::StartInfo &info) {
             std::fprintf(stderr, "[SESSION] online direct start impossible (track '%s' event '%s'): native screens\n", info.track.c_str(), info.event.c_str());
         }
     }
-    eod::engine::request_track(info.track);
+    request_world(info.track);
     std::fprintf(stderr, "[SESSION] online event %u: %s on %s, vehicle %u (%s, %s)\n", info.event_id, info.event.c_str(), info.track.c_str(), info.car,
                  info.host ? "host" : "guest", P.direct ? "direct" : "native screens");
 }
@@ -766,10 +835,10 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     if (!m.seat_cars[0].empty()) P.req.car = m.seat_cars[0];
     else if (m.seat_vehicles[0] != 0) P.req.car = std::to_string(m.seat_vehicles[0]);
     P.req.paint = m.seat_paints[0];
-    eod::engine::request_track(m.track);
+    request_world(m.track);
     eod::engine::set_active_event(m.event);
 
-    if (ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
+    load_action_eves(m.track);
     const bool split = P.req.humans > 1;
     const int eve = split ? -1 : find_eve(P.req.track);
     if (!split && eve < 0) {
@@ -1188,6 +1257,7 @@ extern "C" void f_002A1298(void) {
     if (!session_catalog::ready()) {
         session_catalog::refresh();
     }
+    session_catalog::sync_added();
     static bool tried = false;
     if (!tried) {
         tried = true;
@@ -1592,7 +1662,7 @@ extern "C" void f_002C7340(void) {
                 P.eve = ee_r32(eve_ptr);
                 track = guest_text(kEves + P.eve * kEveStride + 0x28, 40);
                 const std::string stem = eve_track_name(P.eve);
-                eod::engine::request_track(!stem.empty() ? stem : track);
+                request_world(!stem.empty() ? stem : track);
                 if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(track);
                 const int c = find_contest(P.eve, P.req.event);
                 P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
@@ -1606,7 +1676,7 @@ extern "C" void f_002C7340(void) {
         P.track_done = true; P.eve = (uint32_t)eve;
         {
             const std::string stem = eve_track_name(P.eve);
-            eod::engine::request_track(!stem.empty() ? stem : track);
+            request_world(!stem.empty() ? stem : track);
         }
         const int c = find_contest(P.eve, P.req.event);
         P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
@@ -1626,7 +1696,7 @@ extern "C" void f_002C7340(void) {
                 f_002C7340_orig();
                 if (g_ee.r[2].uw[0] && eve_ptr) {
                     const std::string picked = eve_track_name(ee_r32(eve_ptr));
-                    if (!picked.empty()) eod::engine::request_track(picked);
+                    if (!picked.empty()) request_world(picked);
                 }
                 return;
             }
@@ -1646,7 +1716,7 @@ extern "C" void f_002C7340(void) {
     f_002C7340_orig();
     if (g_ee.r[2].uw[0] && eve_ptr) {
         const std::string picked = eve_track_name(ee_r32(eve_ptr));
-        if (!picked.empty()) eod::engine::request_track(picked);
+        if (!picked.empty()) request_world(picked);
     }
 }
 
@@ -1671,7 +1741,7 @@ extern "C" void f_00120650(void) {
         if (track_name.empty() && ee_r32(0x004AAFCC) != 0) {
             track_name = eve_track_name(ee_r32(0x004AAFC8));
         }
-        if (!track_name.empty()) eod::engine::request_track(track_name);
+        if (!track_name.empty()) request_world(track_name);
     }
     if (P.event_done) {
         clear_held_black_fader_for_menu();

@@ -324,7 +324,9 @@ private:
         Bytes rec;
         const size_t cones = st == 4 ? 32 * 16 : 0;
         const uint32_t model_at = display ? uint32_t(0x40 + cones) : 0x10u;
-        rec.assign(model_at + 0x40 + parts.size() * 4, 0);
+        // Model header (0x50), part offsets, one texture set {offset of its slots}, one empty slot per part.
+        const uint32_t slots = uint32_t(parts.size() * 4 + 15) & ~15u, set_at = 0x50 + slots;
+        rec.assign(model_at + set_at + 0x10 + slots, 0);
         put(rec, 8, model_at);
         if (display) {
             put(rec, 0, 1u);
@@ -336,14 +338,18 @@ private:
             put(rec, 0x24, get<float>(d_, r + 0x24));
             put(rec, 0x28, get<float>(d_, r + 0x28) + shift.z);
             if (st >= 9) for (int k = 0; k < 4; ++k) put(rec, size_t(0x2C + 4 * k), get<uint32_t>(d_, r + 0x2C + 4 * k));
+            if (st == 16) rec[0x2F] = 0x80;  // car shadow darkness: the source game ignores it (always 255), this one uses it
             // Sky parts are view-tested by centre direction + half angle; a zero direction always passes.
             for (size_t k = 0; k < cones / 16; ++k) put(rec, 0x2C + k * 16 + 12, 2.4f);
             ++rep_.display_objects;
         } else if (use || st == 12 || st == 13) ++rep_.baked;
         else ++rep_.statics;
         put(rec, model_at, uint32_t(parts.size()));
-        put(rec, model_at + 4, 0x40u);
+        put(rec, model_at + 4, 0x50u);
+        put(rec, model_at + 0xC, set_at);
         put(rec, model_at + 0x10, 1u);
+        put(rec, model_at + 0x14, set_at);
+        put(rec, model_at + set_at, set_at + 0x10);
         float b[10];  // radius, centre, min/max x, y, z
         for (int k = 0; k < 10; ++k) b[k] = get<float>(d_, m + 0x18 + 4 * k);
         if (use || st == 12) bounds(parts, b);
@@ -351,9 +357,10 @@ private:
         for (int k = 0; k < 10; ++k) put(rec, model_at + 0x18 + 4 * k, b[k]);
         for (size_t i = 0; i < parts.size(); ++i) {
             while (rec.size() % 16 != 8) rec.push_back(0);
-            put(rec, model_at + 0x40 + 4 * i, uint32_t(rec.size() - model_at));
+            put(rec, model_at + 0x50 + 4 * i, uint32_t(rec.size() - model_at));
             append(rec, parts[i]);
         }
+        put(rec, model_at + 0x40, uint32_t(rec.size() - model_at + 8));
         records_.push_back(std::move(rec));
         return true;
     }
@@ -516,7 +523,7 @@ bool write_walls(View d, Shift s, Bytes &out, TrackConvertReport &rep, std::stri
 }
 
 // ---------------------------------------------------------------- racing line (v19 -> v27)
-struct LineNode { float x, z, tx, tz, seg, curve, width; };
+struct LineNode { float x, z, tx, tz, seg, curve, width, speed = 35.5555573f; };
 
 bool read_line(View d, std::vector<LineNode> &out, std::string &error) {
     const uint32_t start = get<uint32_t>(d, 1840);
@@ -543,17 +550,114 @@ std::vector<LineNode> reversed(const std::vector<LineNode> &in) {
     return out;
 }
 
-Bytes write_line(const std::vector<LineNode> &line, float &length) {
-    const uint32_t n = uint32_t(line.size()), first = 48 + (n + 1) * 4;
+// ---------------------------------------------------------------- recorded lap ("GCF2" v1 -> "ILIN" v27)
+// Source: 0x174-byte header (u32 frame count at 0x170), then 60-byte frames about 0.1 s apart: position at +6, velocity
+// at +18. The game's AI drivers follow such a line and its speeds, so the path is kept as driven and the speeds are
+// what this game's cars can hold: its own recorded laps corner at about 1.0 g + banking, gain 3.5 and brake 6.5 m/s2.
+bool read_recorded_lap(View d, Shift shift, const std::vector<LineNode> &centre, const GroundMesh &mesh,
+                       std::vector<LineNode> &out, std::string &error) {
+    struct P { double x, z, v; };
+    std::vector<P> raw;
+    const uint32_t count = d.size() >= 0x174 ? get<uint32_t>(d, 0x170) : 0;
+    if (count < 20 || d.size() != 0x174 + size_t(count) * 60) { error = "unreadable recorded lap"; return false; }
+    for (uint32_t i = 0; i < count; ++i) {
+        const size_t o = 0x174 + size_t(i) * 60;
+        const P p{get<float>(d, o + 6) + shift.x, get<float>(d, o + 14) + shift.z, std::hypot(get<float>(d, o + 18), get<float>(d, o + 26))};
+        if (raw.empty() || std::hypot(p.x - raw.back().x, p.z - raw.back().z) > 0.5) raw.push_back(p);
+    }
+    // A recording may run slightly past its own start.
+    while (raw.size() > 20 && std::hypot(raw.back().x - raw[0].x, raw.back().z - raw[0].z) < 40) {
+        const P &a = raw[raw.size() - 2], &b = raw.back();
+        if ((raw[0].x - b.x) * (b.x - a.x) + (raw[0].z - b.z) * (b.z - a.z) > 0) break;
+        raw.pop_back();
+    }
+    const size_t m = raw.size();
+    if (std::hypot(raw.back().x - raw[0].x, raw.back().z - raw[0].z) > 40) { error = "the recorded lap is not a closed loop"; return false; }
+    std::vector<double> at(m + 1, 0);
+    for (size_t i = 0; i < m; ++i) at[i + 1] = at[i] + std::hypot(raw[(i + 1) % m].x - raw[i].x, raw[(i + 1) % m].z - raw[i].z);
+    {   // The car rarely ends a lap where it began it: ease the last stretch sideways onto the start.
+        const double dx = raw[1].x - raw[0].x, dz = raw[1].z - raw[0].z, l = std::hypot(dx, dz), ease = std::min(250.0, at[m] / 4);
+        const double off = ((raw[0].x - raw[m - 1].x) * dz - (raw[0].z - raw[m - 1].z) * dx) / l;
+        for (size_t i = 0; i < m; ++i) {
+            const double t = std::clamp(1 - (at[m] - at[i]) / ease, 0.0, 1.0), w = t * t * (3 - 2 * t) * off / l;
+            raw[i].x += dz * w;
+            raw[i].z -= dx * w;
+        }
+        for (size_t i = 0; i < m; ++i) at[i + 1] = at[i] + std::hypot(raw[(i + 1) % m].x - raw[i].x, raw[(i + 1) % m].z - raw[i].z);
+    }
+    const size_t n = size_t(std::clamp(at[m] / 5.0, 64.0, 1000.0));
+    const double step = at[m] / double(n);
+    std::vector<P> path(n);
+    size_t i = 0;
+    for (size_t k = 0; k < n; ++k) {
+        const double s = double(k) * step;
+        while (at[i + 1] <= s) ++i;
+        const double t = (s - at[i]) / (at[i + 1] - at[i]);
+        const P &p0 = raw[(i + m - 1) % m], &p1 = raw[i], &p2 = raw[(i + 1) % m], &p3 = raw[(i + 2) % m];
+        auto spline = [t](double a, double b, double c, double e) {
+            return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t);
+        };
+        path[k] = {spline(p0.x, p1.x, p2.x, p3.x), spline(p0.z, p1.z, p2.z, p3.z), p1.v + (p2.v - p1.v) * t};
+    }
+    // Node 0 is the one at the start line, like every retail line.
+    size_t zero = 0;
+    double best = 1e30;
+    for (size_t k = 0; k < n; ++k)
+        if (const double e = std::hypot(path[k].x - centre[0].x, path[k].z - centre[0].z); e < best) { best = e; zero = k; }
+    std::rotate(path.begin(), path.begin() + std::ptrdiff_t(zero), path.end());
+    if ((path[1].x - path[0].x) * centre[0].tx + (path[1].z - path[0].z) * centre[0].tz <= 0) { error = "the recorded lap runs backwards"; return false; }
+    std::vector<double> bend(n);
+    out.resize(n);
+    for (size_t k = 0; k < n; ++k) {
+        const P &a = path[(k + n - 1) % n], &b = path[(k + 1) % n], &c = path[(k + 2) % n];
+        const double l = std::hypot(b.x - a.x, b.z - a.z);
+        out[k] = {float(path[k].x), float(path[k].z), float((b.x - a.x) / l), float((b.z - a.z) / l),
+                  float(std::hypot(b.x - path[k].x, b.z - path[k].z)), 0, 4.f, float(path[k].v)};
+        const double ux = b.x - path[k].x, uz = b.z - path[k].z, vx = c.x - b.x, vz = c.z - b.z;
+        bend[k] = std::atan2(ux * vz - uz * vx, ux * vx + uz * vz) / step;
+    }
+    for (size_t k = 0; k < n; ++k) {
+        double turn = 0;
+        for (size_t j = 0; j < 6; ++j) turn += bend[(k + n + j - 3) % n] / 6;
+        LineNode &v = out[k];
+        v.curve = float(std::fabs(turn));
+        // Banking: rise from the inside of the turn to the outside, 1.5 m either way.
+        const float side = turn > 0 ? 1.f : -1.f, nx = v.tz * side * 1.5f, nz = -v.tx * side * 1.5f;
+        const double lift = std::clamp(double(mesh.ground_height(v.x + nx, v.z + nz) - mesh.ground_height(v.x - nx, v.z - nz)) / 3.0, -0.3, 0.7);
+        const double grip = 9.81 * (1.0 + lift) / std::max(1.0 - lift, 0.35);
+        v.speed = float(std::min({double(v.speed), 52.0, std::sqrt(grip / std::max(std::fabs(turn), 1e-5))}));
+    }
+    return true;
+}
+
+// Speeds a car can reach from the node before and slow down from in time for the node after.
+void reachable_speeds(std::vector<LineNode> &line) {
+    const size_t n = line.size();
+    for (size_t k = 0; k < 2 * n; ++k) {
+        const LineNode &a = line[k % n];
+        LineNode &b = line[(k + 1) % n];
+        b.speed = std::min(b.speed, std::sqrt(a.speed * a.speed + 2 * 3.5f * a.seg));
+    }
+    for (size_t k = 2 * n; k-- > 0;) {
+        LineNode &a = line[k % n];
+        const LineNode &b = line[(k + 1) % n];
+        a.speed = std::min(a.speed, std::sqrt(b.speed * b.speed + 2 * 6.5f * a.seg));
+    }
+}
+
+Bytes write_line(const std::vector<LineNode> &line, float &length, const char *recorded = nullptr) {
+    const uint32_t n = uint32_t(line.size()), links = n + (recorded ? 2 : 1), first = 48 + links * 4;
     float peak = 0;
     length = 0;
-    for (const auto &v : line) { length += v.seg; peak = std::max(peak, v.curve * 2.5f); }
+    const float bend = recorded ? 1.f : 2.5f;  // the centre lines store 2.5x the turn rate, recorded laps the rate itself
+    for (const auto &v : line) { length += v.seg; peak = std::max(peak, v.curve * bend); }
     Bytes out;
     for (uint32_t v : {0u, 48u, 60u}) add(out, v);
     for (float v : {length, length, length, peak}) add(out, v);
     add(out, uint16_t(0)); add(out, uint16_t(n));
-    for (uint32_t v : {first, 0u, 0u, n + 1}) add(out, v);
+    for (uint32_t v : {first, 0u, recorded ? first + n * 60 : 0u, links}) add(out, v);
     add(out, 32u);  // every pointer in the file, for the loader's fix-up pass
+    if (recorded) add(out, 40u);
     for (uint32_t i = 0; i < n; ++i) add(out, first + i * 60 + 20);
     float run = 0;
     for (uint32_t i = 0; i < n; ++i) {
@@ -561,10 +665,24 @@ Bytes write_line(const std::vector<LineNode> &line, float &length) {
         for (float f : {v.x, v.z, v.tx, v.tz}) add(out, f);
         add(out, i << 16);
         add(out, first + (i + 1 < n ? i + 1 : 0) * 60);
-        // 35.5556 is the value on every retail line; curvature is stored 2.5x the turn rate.
-        for (float f : {v.seg, run, 35.5555573f, v.curve * 2.5f, v.width, 0.f, 0.f}) add(out, f);
-        add(out, 0x100u); add(out, 0u);
+        for (float f : {v.seg, run, v.speed, v.curve * bend, v.width, 0.f, 0.f}) add(out, f);  // 35.5556 on every retail centre line
+        add(out, recorded ? 0u : 0x100u); add(out, 0u);
         run += v.seg;
+    }
+    if (recorded) {  // who drove it: list links, then the recording's header without its frames
+        float time = 0;
+        for (const auto &v : line) time += v.seg / v.speed;
+        const size_t at = out.size() + 8;
+        out.resize(at + 0x174, 0);
+        const uint32_t head[] = {2, 2400, 153972};
+        std::memcpy(out.data() + at, head, sizeof head);
+        std::strncpy(reinterpret_cast<char *>(out.data() + at + 0x10), recorded, 31);
+        put(out, at + 0x34, 80u);
+        std::strcpy(reinterpret_cast<char *>(out.data() + at + 0x38), "NASCAR");
+        put(out, at + 0x164, time);
+        put(out, at + 0x168, uint32_t(time * 60));
+        put(out, at + 0x16C, 20u);
+        put(out, at + 0x170, uint32_t(time * 10));
     }
     return out;
 }
@@ -739,6 +857,18 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
     for (const char *n : {"track.ild", "oval.ild"}) out.push_back({n, "ILIN", 27, write_line(nodes, rep.lap_length)});
     float unused = 0;
     for (const char *n : {"bw.ild", "bw_oval.ild"}) out.push_back({n, "ILIN", 27, write_line(back, unused)});
+    // The game looks for "<kind>oval_<track>.ili" in the track's own archive; "sc_" is its school bus line.
+    std::vector<LineNode> lap;
+    if (!read_recorded_lap(in.recorded_lap, shift, nodes, mesh, lap, error)) return false;
+    auto lap_back = reversed(lap);
+    reachable_speeds(lap);
+    reachable_speeds(lap_back);
+    for (const auto &v : lap) rep.race_line_lap += v.seg / v.speed;
+    const auto [slow, fast] = std::minmax_element(lap.begin(), lap.end(), [](const LineNode &a, const LineNode &b) { return a.speed < b.speed; });
+    rep.race_line_speed[0] = slow->speed; rep.race_line_speed[1] = fast->speed;
+    const std::string stem = lower(in.name.mod_stem);
+    for (const char *n : {"oval_", "sc_oval_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap, rep.race_line_length, stem.c_str())});
+    for (const char *n : {"bw_oval_", "bw_sc_oval_"}) out.push_back({n + stem + ".ili", "ILIN", 27, write_line(lap_back, unused, stem.c_str())});
 
     OutMember graf{"track.grf", "GRAF", 18, {}};
     if (!SceneWriter(scene->data, shift, texture, rep).run(graf.data, error)) return false;
@@ -919,13 +1049,11 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
     return write_archive(std::move(out), trk_out, error);
 }
 
-Bytes menu_picture_png(View d) {
-    constexpr uint32_t w = 512, first = 132, h = 512 - first;  // the top band is a loading hint, not picture
-    if (get<uint32_t>(d, 0) != w || get<uint32_t>(d, 4) != 512 || d.size() < 64 + 1024 + size_t(w) * 512) return {};
+Bytes encode_png_rgb(uint32_t w, uint32_t h, View rgb) {
     Bytes raw;
     for (uint32_t y = 0; y < h; ++y) {
         raw.push_back(0);
-        for (uint32_t x = 0; x < w; ++x) append(raw, d.subspan(64 + d[64 + 1024 + size_t(y + first) * w + x] * size_t(4), 3));
+        append(raw, rgb.subspan(size_t(y) * w * 3, size_t(w) * 3));
     }
     auto be32 = [](Bytes &o, uint32_t v) { for (int k = 24; k >= 0; k -= 8) o.push_back(uint8_t(v >> k)); };
     Bytes out{137, 80, 78, 71, 13, 10, 26, 10};
@@ -952,6 +1080,14 @@ Bytes menu_picture_png(View d) {
     be32(z, b << 16 | a);
     chunk("IHDR", ihdr); chunk("IDAT", z); chunk("IEND", {});
     return out;
+}
+
+Bytes menu_picture_png(View d) {
+    constexpr uint32_t w = 512, first = 132, h = 512 - first;  // the top band is a loading hint, not picture
+    if (d.size() < 64 + 1024 + size_t(w) * 512 || get<uint32_t>(d, 0) != w || get<uint32_t>(d, 4) != 512) return {};
+    Bytes rgb;
+    for (size_t i = 0; i < size_t(w) * h; ++i) append(rgb, d.subspan(64 + d[64 + 1024 + size_t(first) * w + i] * size_t(4), 3));
+    return encode_png_rgb(w, h, rgb);
 }
 
 }  // namespace eod::cooker

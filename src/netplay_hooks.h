@@ -47,6 +47,7 @@ inline bool title_screen = false;
 inline bool main_selection_active = false;
 inline void (*menu_enter)() = nullptr;                        // the native main menu loop starts / ends
 inline void (*menu_leave)() = nullptr;
+inline void (*menu_held)() = nullptr;                         // each frame the open menu holds the game (game thread)
 inline void (*arm)(const StartInfo &) = nullptr;              // session_start: the next GameDoSingle is an online event
 inline bool (*take_start)(StartInfo &) = nullptr;
 inline void (*car_chosen)(uint32_t) = nullptr;

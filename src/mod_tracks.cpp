@@ -5,6 +5,7 @@
 #include "cooker/retail_formats.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "iop/iop.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
 
@@ -13,9 +14,12 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <memory>
 
 extern "C" void f_001244A8(void);
+extern "C" void f_001B1358_orig(void);
 
 namespace mod_tracks {
 namespace {
@@ -119,6 +123,10 @@ void load_selected_eve() {
         std::fprintf(stderr, "[mods] %s: the event list is damaged\n", t->name.c_str());
         return;
     }
+    const uint32_t records = battle_layout::kModTrackRecords;
+    for (uint32_t i = 0; i < battle_layout::kModTrackRecordsSize; i += 4) ee_w32(records + i, 0);
+    ee_w32(records, battle_layout::kModTrackRecordsSize);
+    ee_w32(records + 4, 9);
     const EEState saved = g_ee;
     g_ee.r[4].ud[0] = base;
     f_001244A8();
@@ -194,4 +202,31 @@ bool select(const std::string &name) {
     g_selected = t->stem;
     return true;
 }
+
+int disc_row(const std::string &disc_path) {
+    static constexpr std::string_view kDir = "data\\tracks\\", kExt = ".trk";
+    std::string p = disc_path;
+    for (char &c : p) c = c == '/' ? '\\' : char(tolower((unsigned char)c));
+    if (!p.starts_with(kDir) || !p.ends_with(kExt) || p.size() <= kDir.size() + kExt.size()) return -1;
+    const std::string stem = disc_path.substr(kDir.size(), p.size() - kDir.size() - kExt.size());
+    const Track *t = find(stem);
+    if (!t) return -1;
+    std::ifstream in(t->archive, std::ios::binary);
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+    return iop_stream_set_added_file(t->stem + ".TRK", std::move(bytes));
+}
+
+const Track *selected() { return g_selected.empty() ? nullptr : find(g_selected); }
 }  // namespace mod_tracks
+
+// Lap records of a track by id ($a0) -> handle {record*}. The save has rows for the disc's tracks only and an unknown
+// id is a fatal error, so an added track gets a handle to its own record.
+extern "C" void f_001B1358(void) {
+    const auto *t = mod_tracks::selected();
+    std::string id;
+    for (uint32_t at = g_ee.r[4].uw[0]; at && at < EE_RAM_SIZE && id.size() < 32 && ee_r8(at); ++at) id.push_back(char(ee_r8(at)));
+    if (!t || id != t->stem) { f_001B1358_orig(); return; }
+    g_ee.r[4].ud[0] = ee_r32(0x004347F0);  // any disc track: the original allocates the handle
+    f_001B1358_orig();
+    ee_w32(g_ee.r[2].uw[0], battle_layout::kModTrackRecords);
+}

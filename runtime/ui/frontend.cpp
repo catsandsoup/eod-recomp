@@ -339,18 +339,21 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
         return out;
     }
     if (sub_screen_ == SubScreen::MapBrowser) {
-        // 0 = ALL, 1 = RETAIL TRACKS, 2 = CUSTOM MAPS (.eodmap)
-        if (browser_cat_ == 0 || browser_cat_ == 1) {
+        // 0 = ALL, 1 = RETAIL TRACKS, 2 = MOD & CUSTOM MAPS
+        {
             std::vector<std::string> tracks = snap.retail_tracks;
             if (tracks.empty()) {
                 tracks = {"Anoka", "Bemidji", "Dennison", "Hastings", "HomeBase", "Mankato", "Springfield", "Welch", "Woodly"};
             }
-            for (const auto &t : tracks) {
+            for (size_t i = 0; i < tracks.size(); ++i) {
+                const auto &t = tracks[i];
+                const std::string note = i < snap.retail_track_notes.size() ? snap.retail_track_notes[i] : std::string();
+                if (browser_cat_ != 0 && note.empty() != (browser_cat_ == 1)) continue;  // a note: added by a mod
                 BrowserItem it;
                 it.id = "track:" + t;
                 it.title = upper(t);
-                it.subtitle = "RETAIL ARENA";
-                it.badge = "RETAIL";
+                it.subtitle = note.empty() ? "RETAIL ARENA" : upper(note);
+                it.badge = note.empty() ? "RETAIL" : "MOD";
                 it.track_art = t;
                 out.push_back(std::move(it));
             }
@@ -2468,10 +2471,10 @@ Effects Menu::update(const Input &in) {
             fx.sound = Sound::Tab;
             return fx;
         }
+        if (in.back && !modal && mods_advanced_) { mods_advanced_ = false; fx.sound = Sound::Back; return fx; }  // to the Workshop
         if (in.back && !modal) { fx.close = true; fx.sound = Sound::Back; return fx; }
         switch (mods_.update(in, fx)) {
         case ModManager::Outcome::OpenMusic: music_open_ = true; sel_[(int)Tab::Mods] = 0; scroll_[(int)Tab::Mods] = 0; break;
-        if (in.back && !modal && mods_advanced_) { mods_advanced_ = false; fx.sound = Sound::Back; return fx; }  // to the Workshop
         case ModManager::Outcome::PickFile:
             if (host_.file_picker) fx.pick_mod_file = true;
             else set_status("Put .eodmod / .eodshare files in " + host_.mods_root + "/import, then reopen this page");

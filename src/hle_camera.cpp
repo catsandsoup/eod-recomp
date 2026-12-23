@@ -15,7 +15,10 @@
 #include <utility>
 #include <vector>
 #include "battle_driver.h"
+#include "battle_layout.h"
 #include "core/config.h"
+#include "core/engine.h"
+#include "mod_tracks.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "detail_fov_policy.h"
@@ -223,7 +226,64 @@ static void apply_free_cam_override() {
     cam_wf(kCameraPosition + 4, g_free_cam.pos[1]);
     cam_wf(kCameraPosition + 8, g_free_cam.pos[2]);
 }
+
+// The game's chase cameras never test walls: its own tracks have low ones the eye sees over. Tracks added by mods can
+// have tall ones, so the eye slides along any wall that would come between it and the car. Drawing only.
+static float g_chase_eye[6];  // last race chase eye: as the game placed it, then as drawn (live link race.cars)
+static void keep_chase_eye_inside_walls() {
+    if (battle_driver_is_free_cam() || !mod_tracks::selected()) return;
+    const eod::core::TrackWorld *world = eod::engine::active_track();
+    if (!world) return;
+    constexpr uint32_t kCameraPosition = 0x3E57CC;
+    constexpr float kClearance = 0.6f;
+    float eye[3] = {cam_rf(kCameraPosition), cam_rf(kCameraPosition + 4), cam_rf(kCameraPosition + 8)};
+    float car[2] = {}, nearest = 16.0f * 16.0f;
+    bool chase = false;
+    // Camera record of viewport p: +0xC view in effect, +0x1C the car it follows.
+    const uint32_t views = std::min<uint32_t>(ee_r32(0x00447430), 4u);
+    for (uint32_t p = 0; p < views; ++p) {
+        const uint32_t view = ee_r32(0x48CB80 + 0x1B8 * p + 0xC), slot = ee_r32(0x48CB80 + 0x1B8 * p + 0x1C);
+        if (view < 4 || view > 7 || slot >= battle_layout::kMaxCars) continue;
+        const uint32_t body = ee_r32(battle_layout::kParticipantTable + slot * 4);
+        if (!body || (body & 3) || body > EE_RAM_SIZE - 0x1C34) continue;
+        const float x = cam_rf(body + 0x88), z = cam_rf(body + 0x90), d = (x - eye[0]) * (x - eye[0]) + (z - eye[2]) * (z - eye[2]);
+        if (d < nearest) { nearest = d; car[0] = x; car[1] = z; chase = true; }
+    }
+    if (!chase) return;
+    bool moved = false;
+    for (int pass = 0; pass < 2; ++pass)  // twice: a corner is two walls
+        for (const auto &w : world->barriers) {
+            if (w.height < 1.0f) continue;
+            const float ax = w.a[0], az = w.a[2], dx = w.b[0] - ax, dz = w.b[2] - az, len = std::hypot(dx, dz);
+            if (len < 0.01f) continue;
+            float nx = -dz / len, nz = dx / len;
+            float inside = (car[0] - ax) * nx + (car[1] - az) * nz;
+            if (inside < 0) { nx = -nx; nz = -nz; inside = -inside; }
+            const float eye_side = (eye[0] - ax) * nx + (eye[2] - az) * nz;
+            if (inside < 0.05f || eye_side >= kClearance) continue;
+            // Where the line of sight meets the wall, or the eye's own place beside it.
+            const float t = eye_side < 0 ? inside / (inside - eye_side) : 1.0f;
+            const float hx = car[0] + (eye[0] - car[0]) * t, hz = car[1] + (eye[2] - car[1]) * t;
+            const float along = ((hx - ax) * dx + (hz - az) * dz) / len;
+            if (along < 0 || along > len || eye[1] > std::max(w.a[1], w.b[1]) + w.height) continue;
+            const float push = std::min(kClearance, inside) - eye_side;
+            if (push <= 0) continue;
+            eye[0] += nx * push; eye[2] += nz * push;
+            moved = true;
+        }
+    const float placed[2] = {cam_rf(kCameraPosition), cam_rf(kCameraPosition + 8)};
+    if (placed[0] != g_chase_eye[3] || placed[1] != g_chase_eye[5]) {  // not a second look at an eye already held back
+        g_chase_eye[0] = placed[0]; g_chase_eye[1] = eye[1]; g_chase_eye[2] = placed[1];
+    }
+    g_chase_eye[4] = eye[1];
+    g_chase_eye[3] = eye[0]; g_chase_eye[5] = eye[2];
+    if (!moved) return;
+    cam_wf(kCameraPosition, eye[0]);
+    cam_wf(kCameraPosition + 8, eye[2]);
+}
 } // namespace
+
+const float *camera_chase_eye() { return g_chase_eye; }
 
 extern "C" void eod_camera_set_free_pose(const float pos[3], const float *yaw, const float *pitch) {
     g_free_cam.active = true;
@@ -321,5 +381,6 @@ extern "C" void f_0034E530() {
         }
     }
 
+    keep_chase_eye_inside_walls();
     apply_free_cam_override();
 }

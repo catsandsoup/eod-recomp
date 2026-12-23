@@ -630,6 +630,7 @@ void pie_update_player(uint32_t car) {
     poll_pie_live_control();
     // The HumanDriver writes the pedals and steering even when the pad is idle.
     // Apply ILIN input here after those writes and before the next physics step.
+    // A seat built while "AI drives" was on already has the event's own driver, which never comes through here.
     if (g_pie_ctrl.ai_autodrive && !ee_r32(0x44744C) && !ee_r32(0x447454)) {
         drive_player_along_ilin(car);
     }
@@ -652,4 +653,17 @@ extern "C" void f_001A2D20(){
         uint32_t car=ee_r32(battle_layout::kParticipantTable+i*4);
         if(car==updated_car){drive(i,car,master,count);return;}
     }
+}
+
+// Builds the car of the current seat (descriptor at *0x447444). With "AI drives" on, a player's seat (bit 2 of +0xD8)
+// is built with the event's own AI driver, so it races exactly like its opponents; cameras and HUD stay the player's.
+extern "C" void f_001384C0_orig(void);
+extern "C" void f_001384C0(void) {
+    poll_pie_live_control();
+    const uint32_t flags = ee_r32(0x447444) + 0xD8;
+    const uint8_t seat = ee_r8(flags);
+    const bool replace = g_pie_ctrl.ai_autodrive && (seat & 4);
+    if (replace) ee_w8(flags, uint8_t(seat & ~4u));
+    f_001384C0_orig();
+    if (replace) ee_w8(flags, seat);
 }

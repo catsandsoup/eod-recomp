@@ -165,6 +165,7 @@ struct Track {
     std::string human_battle_contest;  // native Battle template for the online duel
     std::vector<std::string> events;
     std::vector<uint32_t> event_types;
+    std::string note;                  // added by a mod: "0.55 mile asphalt oval, Bristol, TN"; empty for disc tracks
 };
 struct Vehicle {
     uint32_t number = 0;
@@ -176,6 +177,7 @@ struct Vehicle {
 };
 bool refresh();                                   // false while the tables are not loaded yet
 bool ready();
+void sync_added();                                // menu tick, guest context: follow the mod library
 const std::vector<Track> &tracks();
 const Track *track_for_arena(const std::string &arena);
 const std::vector<Vehicle> &vehicles();

@@ -8,6 +8,7 @@
 // current directory.
 #include <chrono>
 #include <thread>
+#include "../src/agent_mcp.h"
 #include "../src/paint_studio.h"
 #include "vfs/custom_map.h"
 #include "mods/mod_library.h"
@@ -495,6 +496,7 @@ int main(int argc, char **argv) {
 #endif
 #endif
     }
+    if (agent_mcp::requested(argc, argv)) return agent_mcp::run(argc, argv, config_path);
     config_load(config_path);
     if (!g_config.resolution_explicit) {
         const DisplayMode native = platform_native_resolution();
@@ -734,6 +736,11 @@ int main(int argc, char **argv) {
     g_game_root = root;
     // Online paint is checked against the car files in every lobby, not only once a Paint Shop has opened.
     paint_studio::Studio::instance().set_game_data_root(root);
+    paint_studio::Studio::instance().set_parallel([](size_t count, const std::function<void(size_t)> &body) {
+        const auto run = [&](size_t begin, size_t end) { for (size_t n = begin; n < end; ++n) body(n); };
+        if (auto *jobs = eod::engine::jobs()) jobs->parallel_for(count, 1, run);
+        else run(0, count);
+    });
     LOG(LOG_CORE, "game root: %s", root.c_str());
     if (import_card) {  // copy this game's saves from a PCSX2 memory card into port 0's folder
         std::vector<Ps2McSave> saves;

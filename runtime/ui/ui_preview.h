@@ -20,6 +20,8 @@ struct Pic {
 };
 void init(const std::string &game_root, ui_art::AddTexture add);
 Pic track(const std::string &name);        // by display name ("Anoka"); the default art when the track has none
+// Where a track added by a mod keeps its picture (PNG path, "" for the disc's tracks). Asked before the disc art.
+void set_added_track_pictures(std::string (*path_of)(const std::string &name));
 Pic car(uint32_t vehicle_number);
 // A PNG on disk (mod preview.png), decoded and uploaded once per path; empty Pic when the file is missing, not
 // an 8-bit/16-bit non-interlaced PNG, larger than 2048x2048, or no texture uploader was given to init().

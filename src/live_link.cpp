@@ -50,6 +50,8 @@ extern "C" __attribute__((weak)) bool overlay_ui_activate(const char *id) {
     return false;
 }
 
+const float *camera_chase_eye();  // src/hle_camera.cpp
+
 namespace {
 
 using Json = nlohmann::json;
@@ -276,6 +278,8 @@ struct LiveLinkServer {
     std::string telemetry_backend;
     bool telemetry_tracy = false;
     float telemetry_frame_ms = 0.0f;
+    std::vector<float> frame_ms;  // real time between frames since perf.frames reset (ops_mu)
+    std::chrono::steady_clock::time_point last_frame{};
 
     std::mutex state_mu;
     Sock listen_sock = kInvalidSock;
@@ -1203,6 +1207,13 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, std::move(r));
             return;
         }
+        if (cmd == "paint.verify") {
+            if (!pops.paint_verify_json) { finish_req(pr, make_err_reply(req, "paint.verify unavailable")); return; }
+            Json r = Json::parse(pops.paint_verify_json(), nullptr, false);
+            r.update(make_base_reply(req, r.value("identical", false)));
+            finish_req(pr, std::move(r));
+            return;
+        }
         if (cmd == "paint.export_png") {
             if (!pops.paint_export_png) {
                 finish_req(pr, make_err_reply(req, "Paint Studio bridge unavailable"));
@@ -1236,6 +1247,49 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         r["x"] = x;
         r["y"] = y;
         r["output_dir"] = "debug_inspect";
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "race.cars") {  // every car's motion in one frame; line progress is worked out by the caller
+        Json arr = Json::array();
+        const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t car = resolve_car(i);
+            if (!car) continue;
+            arr.push_back({i, rf(car + kCarPose + 36u), rf(car + kCarPose + 40u), rf(car + kCarPose + 44u), rf(car + kCarVel),
+                           rf(car + kCarVel + 4u), rf(car + kCarVel + 8u), rf(car + kCarPose + 16u), rf(car + kCarDamage),
+                           ee_r32(car + kCarWreck) != 0u});
+        }
+        Json r = make_base_reply(req, true);
+        r["fields"] = {"slot", "x", "y", "z", "vx", "vy", "vz", "up_y", "damage", "wrecked"};
+        r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
+        r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
+        r["mode"] = g_ram ? ee_r32(kAddrMode) : 0u;
+        r["cars"] = std::move(arr);
+        const float *eye = camera_chase_eye();  // src/hle_camera.cpp; added tracks only
+        r["chase_eye"] = {{"placed", {eye[0], eye[1], eye[2]}}, {"drawn", {eye[3], eye[4], eye[5]}}};
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "race.line") {  // the racing lines the AI is using now: main loop nodes {x, z, metres from the start}
+        Json lines = Json::array();
+        const uint32_t entries = g_ram ? ee_r32(0x3CD1B4u) : 0u;
+        for (uint32_t i = 0; entries <= 8u && i < entries; ++i) {
+            const uint32_t line = ee_r32(0x3CD190u + i * 12u);
+            if (!valid_ram(line, 48u) || ee_r32(line) != 0x104F128Bu || ee_r32(line + 8u) != 60u) continue;
+            const uint32_t root = ee_r32(line + 32u);
+            Json nodes = Json::array();
+            for (uint32_t at = root, k = 0; k < 4096u && valid_ram(at, 60u); ++k) {
+                nodes.push_back({rf(at), rf(at + 4u), rf(at + 28u)});
+                at = ee_r32(at + 20u);
+                if (at == root) break;
+            }
+            lines.push_back({{"class", ee_r32(0x3CD194u + i * 12u)}, {"length", rf(line + 12u)}, {"nodes", std::move(nodes)}});
+        }
+        Json r = make_base_reply(req, true);
+        r["lines"] = std::move(lines);
         finish_req(pr, std::move(r));
         return;
     }
@@ -1512,6 +1566,77 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         r["button"] = button;
         r["frames"] = frames;
         if (!ok) r["error"] = "Unknown or unsupported button: " + button;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "input.pad") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        std::vector<eod::live_link::PadStep> steps;
+        const auto axis = [](const Json &j, const char *key, float low) {
+            return j.contains(key) && j[key].is_number() ? std::clamp(j[key].get<float>(), low, 1.f) : 0.f;
+        };
+        if (req.contains("steps") && req["steps"].is_array())
+            for (const Json &j : req["steps"]) {
+                if (!j.is_object()) continue;
+                eod::live_link::PadStep step{{}, axis(j, "lx", -1), axis(j, "ly", -1), axis(j, "rx", -1), axis(j, "ry", -1),
+                                             axis(j, "lt", 0), axis(j, "rt", 0), std::clamp(read_int_field(j, "frames", 4), 1, 3600)};
+                if (j.contains("buttons") && j["buttons"].is_array())
+                    for (const Json &b : j["buttons"]) if (b.is_string()) step.buttons.push_back(to_lower_ascii(b.get<std::string>()));
+                steps.push_back(std::move(step));
+            }
+        if (!wops.input_pad || steps.empty() || !wops.input_pad(read_int_field(req, "port", 1) - 1, steps))
+            finish_req(pr, make_err_reply(req, "Controller input refused: unknown button, no steps, queue full, or the game was not started for agents"));
+        else finish_req(pr, make_base_reply(req, true));
+        return;
+    }
+    if (cmd == "input.key") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        const std::string key = to_lower_ascii(read_string_field(req, "key", ""));
+        if (!wops.input_key || !wops.input_key(key, std::clamp(read_int_field(req, "frames", 4), 1, 3600), read_boolish(req, "ctrl", false),
+                                               read_boolish(req, "shift", false), read_boolish(req, "alt", false)))
+            finish_req(pr, make_err_reply(req, "Unknown key or keyboard input unavailable: " + key));
+        else finish_req(pr, make_base_reply(req, true));
+        return;
+    }
+    if (cmd == "input.status") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        Json r = make_base_reply(req, true);
+        r["idle"] = !wops.input_idle || wops.input_idle();
+        finish_req(pr, std::move(r));
+        return;
+    }
+    if (cmd == "ui.wheel") {
+        const auto wops = eod::live_link::world_bridge_ops();
+        const float dy = req.contains("dy") && req["dy"].is_number() ? req["dy"].get<float>() : 0.f;
+        if (!wops.ui_wheel || !std::isfinite(dy) || !wops.ui_wheel(std::clamp(dy, -100.f, 100.f)))
+            finish_req(pr, make_err_reply(req, "Mouse wheel unavailable"));
+        else finish_req(pr, make_base_reply(req, true));
+        return;
+    }
+    if (cmd == "perf.frames") {
+        const bool reset = read_boolish(req, "reset", false);
+        std::vector<float> ms;
+        {
+            auto &srv = server();
+            std::lock_guard<std::mutex> lk(srv.ops_mu);
+            if (reset) ms.swap(srv.frame_ms);
+            else ms = srv.frame_ms;
+        }
+        Json r = make_base_reply(req, true);
+        r["frames"] = ms.size();
+        if (!ms.empty()) {
+            double sum = 0;
+            for (float v : ms) sum += v;
+            r["slow_frames"] = std::count_if(ms.begin(), ms.end(), [](float v) { return v > 25.f; });
+            std::sort(ms.begin(), ms.end());
+            r["mean_ms"] = sum / double(ms.size());
+            r["p50_ms"] = ms[ms.size() / 2];
+            r["p95_ms"] = ms[ms.size() * 95 / 100];
+            r["max_ms"] = ms.back();
+        }
+        const auto pops = eod::live_link::paint_bridge_ops();
+        if (pops.paint_perf_json) r["paint"] = Json::parse(pops.paint_perf_json(reset), nullptr, false);
         finish_req(pr, std::move(r));
         return;
     }
@@ -1883,6 +2008,10 @@ void update_runtime_telemetry(const std::string &renderer_backend, bool tracy_en
     srv.telemetry_backend = renderer_backend;
     srv.telemetry_tracy = tracy_enabled;
     srv.telemetry_frame_ms = frame_time_ms;
+    const auto now = std::chrono::steady_clock::now();
+    if (srv.last_frame.time_since_epoch().count() && srv.frame_ms.size() < 200000)
+        srv.frame_ms.push_back(std::chrono::duration<float, std::milli>(now - srv.last_frame).count());
+    srv.last_frame = now;
 }
 
 bool start_on_port(uint16_t port) {

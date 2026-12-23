@@ -41,6 +41,7 @@ public:
     bool take_start(StartInfo &out);              // an event was started by the lobby
     void menu_enter();                            // the native main menu loop starts / ends
     void menu_leave();
+    void menu_held();
     uint16_t menu_buttons();                      // pad buttons injected into the main menu to open ACTION
     void car_chosen(uint32_t vehicle_number, const std::string &name);
     void track_chosen(const std::string &track);  // host: after the native track screen

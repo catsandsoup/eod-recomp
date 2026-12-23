@@ -29,4 +29,7 @@ const Track *find(const std::string &name_or_stem);
 // Makes `name` the track whose Eve is loaded next to the disc's (none for a disc track). True when it changed, in
 // which case the caller reloads the Eve tables.
 bool select(const std::string &name);
+const Track *selected();
+// Row in the native file table for a disc path naming an added track's archive, or -1. Guest thread.
+int disc_row(const std::string &disc_path);
 }  // namespace mod_tracks

@@ -530,6 +530,25 @@ bool map_button_to_vk(const std::string &button, int &out_vk) {
     return false;
 }
 
+// Key names of the agent tools (input.key): letters, digits, F1-F12 and the names below.
+bool key_name_to_vk(const std::string &key, int &vk) {
+    if (key.size() == 1 && std::isalnum(static_cast<unsigned char>(key[0]))) {
+        vk = std::toupper(static_cast<unsigned char>(key[0]));
+        return true;
+    }
+    if (key.size() >= 2 && key.size() <= 3 && key[0] == 'f' && std::isdigit(static_cast<unsigned char>(key[1]))) {
+        const int n = std::atoi(key.c_str() + 1);
+        vk = 0x6F + n;
+        return n >= 1 && n <= 12;
+    }
+    struct Name { const char *name; int vk; };
+    static constexpr Name names[] = {{"enter", 0x0D}, {"escape", 0x1B}, {"esc", 0x1B}, {"space", 0x20}, {"tab", 0x09}, {"backspace", 0x08},
+        {"delete", 0x2E}, {"home", 0x24}, {"end", 0x23}, {"left", 0x25}, {"up", 0x26}, {"right", 0x27}, {"down", 0x28}, {"pageup", 0x21},
+        {"pagedown", 0x22}, {"[", 0xDB}, {"]", 0xDD}, {"-", 0xBD}, {"=", 0xBB}, {".", 0xBE}, {",", 0xBC}, {"shift", 0x10}, {"ctrl", 0x11}, {"alt", 0x12}};
+    for (const auto &n : names) if (key == n.name) { vk = n.vk; return true; }
+    return false;
+}
+
 void tick_live_link_inputs() {
     update_fps_sample();
     std::vector<PendingKeyRelease> release_keys;
@@ -720,12 +739,29 @@ struct PaintBridgeRegistrar {
         ops.paint_export_png = [](const std::string &path, bool wireframe) -> bool {
             return paint_studio::Studio::instance().export_png(path, wireframe);
         };
+        ops.paint_perf_json = [](bool reset) -> std::string {
+            auto &studio = paint_studio::Studio::instance();
+            const auto cost = studio.repaint_cost();
+            if (reset) studio.reset_repaint_cost();
+            char text[192];
+            std::snprintf(text, sizeof(text), "{\"repaints\":%llu,\"total_ms\":%.3f,\"max_ms\":%.3f,\"uploaded_texels\":%llu}",
+                          static_cast<unsigned long long>(cost.repaints), cost.total_ms, cost.max_ms,
+                          static_cast<unsigned long long>(cost.uploaded_texels));
+            return text;
+        };
+        ops.paint_verify_json = []() -> std::string {
+            const auto check = paint_studio::Studio::instance().verify_repaint();
+            char text[192];
+            std::snprintf(text, sizeof(text), "{\"identical\":%s,\"body_texels\":%zu,\"material_texels\":%zu,\"bumper_texels\":%zu}",
+                          check.body + check.material + check.bumpers ? "false" : "true", check.body, check.material, check.bumpers);
+            return text;
+        };
         eod::live_link::set_paint_bridge_ops(ops);
 
         eod::live_link::WorldBridgeOps wops{};
         wops.get_world_state = fill_world_state;
         wops.input_tap = [](const std::string &button, int frames) -> bool {
-            if (button.starts_with("pad_")) return headless_controller::tap(button, frames);
+            if (button.starts_with("pad_") || (button.size() > 3 && button[0] == 'p' && button[2] == '.')) return headless_controller::tap(button, frames);
             int vk = 0;
             if (!map_button_to_vk(button, vk)) return false;
             if (button == "f9") {
@@ -755,16 +791,61 @@ struct PaintBridgeRegistrar {
             return true;
         };
         wops.ui_pointer=[](int x,int y,int action,int button) -> bool {
-            const char* headless=std::getenv("EOD_HEADLESS");const char* ui=std::getenv("EOD_HEADLESS_UI");
-            if(!headless||std::strcmp(headless,"1")||!ui||std::strcmp(ui,"1"))return false;
+            if(!headless_controller::enabled())return false;
             overlay_mouse_move(static_cast<float>(x),static_cast<float>(y));
             if(action)overlay_mouse_button_ex(button,action==1);
             return true;
         };
         wops.ui_text=[](const std::string& utf8) -> bool {
-            const char* headless=std::getenv("EOD_HEADLESS");const char* ui=std::getenv("EOD_HEADLESS_UI");
-            if(!headless||std::strcmp(headless,"1")||!ui||std::strcmp(ui,"1"))return false;
+            if(!headless_controller::enabled())return false;
             overlay_paste(utf8.c_str());return true;
+        };
+        wops.ui_wheel = [](float notches) -> bool {
+            if (!headless_controller::enabled()) return false;
+            overlay_mouse_wheel(notches);
+            return true;
+        };
+        wops.input_pad = [](int port, const std::vector<eod::live_link::PadStep> &steps) -> bool {
+            if (!headless_controller::enabled() || port < 0 || (port > 0 && port >= headless_controller::virtual_pads())) return false;
+            std::vector<HostPadState> states;
+            for (const auto &step : steps) {
+                HostPadState state;
+                state.connected = true;
+                for (const auto &name : step.buttons) {
+                    const auto button = headless_controller::state_for(name);
+                    if (!button || !button->buttons) return false;  // sticks have their own fields
+                    state.buttons |= button->buttons;
+                    for (int i = 0; i < 12; ++i) state.pressure[i] = std::max(state.pressure[i], button->pressure[i]);
+                }
+                const auto stick = [](float v) { return static_cast<uint8_t>(std::lround(v < 0 ? 128 + v * 128 : 128 + v * 127)); };
+                state.lx = stick(step.lx); state.ly = stick(step.ly); state.rx = stick(step.rx); state.ry = stick(step.ry);
+                state.pressure[10] = std::max(state.pressure[10], static_cast<uint8_t>(std::lround(step.lt * 255)));
+                state.pressure[11] = std::max(state.pressure[11], static_cast<uint8_t>(std::lround(step.rt * 255)));
+                states.push_back(state);
+            }
+            for (size_t n = 0; n < states.size(); ++n)
+                if (!headless_controller::tap_queue(port).enqueue(states[n], steps[n].frames)) return false;
+            return true;
+        };
+        wops.input_key = [](const std::string &key, int frames, bool ctrl, bool shift, bool alt) -> bool {
+            int vk = 0;
+            if (!headless_controller::enabled() || !key_name_to_vk(key, vk)) return false;
+            std::vector<int> held;
+            if (ctrl) held.push_back(0x11);
+            if (shift) held.push_back(0x10);
+            if (alt) held.push_back(0x12);
+            for (int modifier : held) overlay_key(modifier, true);
+            overlay_key(vk, true);
+            held.insert(held.begin(), vk);
+            std::lock_guard<std::mutex> lk(g_input_mu);
+            for (int k : held) g_pending_keys.push_back({k, frames, false});
+            return true;
+        };
+        wops.input_idle = []() -> bool {
+            std::lock_guard<std::mutex> lk(g_input_mu);
+            bool idle = g_pending_keys.empty() && g_pending_mouse.empty();
+            for (int port = 0; port < 4; ++port) idle &= headless_controller::tap_queue(port).idle();
+            return idle;
         };
         wops.tick_inputs = tick_live_link_inputs;
         eod::live_link::set_world_bridge_ops(wops);

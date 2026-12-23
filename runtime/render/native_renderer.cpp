@@ -253,6 +253,9 @@ struct Texture {
     int32_t mat = -1;                 // material record (stage R6), -1: none
     uint32_t sky_top = 0, sky_hor = 0;  // a sky texture's mean upper / lower colour (RGBA8)
     uint8_t alpha_min = 0, alpha_max = 255;  // exact decoded texel alpha bounds across all mips
+    // What the staging buffer holds when it is only parts of the texture; empty: all of it.
+    struct Part { uint32_t level, x, y, w, h; uint64_t offset; };
+    std::vector<Part> parts;
 };
 struct PreparedWorldStrip {
     Texture *texture = nullptr;
@@ -428,6 +431,7 @@ struct Renderer {
         uint32_t tex_idx;
         uint32_t mode_x;
         uint32_t mode_y;
+        uint32_t covered;    // coplanar surfaces on top of this one (MeshPart::reserved)
     };
     struct CookedTrackGpu {
         uint64_t generation = 0;
@@ -1968,12 +1972,21 @@ void evict_textures() {
     }
 }
 
+// Follows one picture that is being edited, so that only its changed parts reach the GPU.
+struct LiveRegions {
+    std::vector<LiveryRegion> changed;    // since the last upload
+    std::vector<LiveryRegion> uploading;  // in a staging buffer that is not recorded yet
+    std::vector<std::vector<uint8_t>> mips;  // levels 1.., built at the first partial change
+    void reset() { *this = {}; }
+};
+
 struct LiveLivery {
     uint32_t w = 0;
     uint32_t h = 0;
     std::vector<uint8_t> cpu_rgba;
     uint32_t paint_material_bits = 0;
-    bool dirty = false;
+    bool dirty = false;     // all of it changed
+    LiveRegions regions, map_regions;
     bool cleared = false;
     std::unique_ptr<Texture> gpu_tex;
     uint32_t map_w=0,map_h=0;
@@ -2002,6 +2015,97 @@ void fill_live_livery_mips(uint8_t *dst, const Texture &t, const uint8_t *rgba, 
             uint32_t *out_row = reinterpret_cast<uint32_t *>(cur + static_cast<size_t>(v) * lrow);
             for (uint32_t u = 0; u < lw; ++u) out_row[u] = box_texel(above, arow, aw, ah, u, v);
         }
+    }
+}
+
+// Copies the changed parts of a picture, and of every smaller mip they reach, into
+// a new staging buffer. False when there is none to be had; nothing is lost then.
+bool stage_live_regions(Texture &t, LiveRegions &live, const std::vector<uint8_t> &rgba, uint32_t w, uint32_t h) {
+    const auto size = [&](uint32_t l) { return std::pair{std::max(1u, w >> l), std::max(1u, h >> l)}; };
+    const auto shrink = [&](std::vector<uint8_t> &out, const uint8_t *above, uint32_t l, const LiveryRegion &r) {
+        const auto [aw, ah] = size(l - 1);
+        const uint32_t lw = size(l).first;
+        for (uint32_t v = r.y; v < r.y + r.height; ++v) {
+            auto *row = reinterpret_cast<uint32_t *>(out.data()) + size_t(v) * lw;
+            for (uint32_t u = r.x; u < r.x + r.width; ++u) row[u] = box_texel(above, aw * 4, aw, ah, u, v);
+        }
+    };
+    const auto level = [&](uint32_t l) -> const uint8_t * { return l ? live.mips[l - 1].data() : rgba.data(); };
+    const bool fresh = live.mips.size() != t.levels - 1;
+    if (fresh) {
+        live.mips.assign(t.levels - 1, {});
+        for (uint32_t l = 1; l < t.levels; ++l) {
+            const auto [lw, lh] = size(l);
+            live.mips[l - 1].resize(size_t(lw) * lh * 4);
+            shrink(live.mips[l - 1], level(l - 1), l, {0, 0, lw, lh});
+        }
+    }
+    auto regions = live.changed;
+    if (t.pending_upload) regions.insert(regions.end(), live.uploading.begin(), live.uploading.end());
+    const auto uploading = regions;
+    std::vector<Texture::Part> parts;
+    uint64_t bytes = 0;
+    for (uint32_t l = 0; l < t.levels; ++l) {
+        if (l) {
+            const auto [lw, lh] = size(l);
+            std::vector<LiveryRegion> next;
+            for (const auto &r : regions) {
+                const uint32_t x0 = r.x >> 1, y0 = r.y >> 1;
+                const uint32_t x1 = std::min(lw, (r.x + r.width + 1) >> 1), y1 = std::min(lh, (r.y + r.height + 1) >> 1);
+                if (x0 >= x1 || y0 >= y1) continue;
+                if (next.empty() || l < 6) { next.push_back({x0, y0, x1 - x0, y1 - y0}); continue; }
+                // The parts all but touch by now, so carry on with one around them.
+                auto &all = next.front();
+                const uint32_t right = std::max(all.x + all.width, x1), bottom = std::max(all.y + all.height, y1);
+                all.x = std::min(all.x, x0); all.y = std::min(all.y, y0);
+                all.width = right - all.x; all.height = bottom - all.y;
+            }
+            regions = std::move(next);
+            if (!fresh) for (const auto &r : regions) shrink(live.mips[l - 1], level(l - 1), l, r);
+        }
+        for (const auto &r : regions) {
+            parts.push_back({l, r.x, r.y, r.width, r.height, bytes});
+            bytes = (bytes + uint64_t((r.width * 4 + 255) & ~255u) * r.height + 511) & ~511ull;
+        }
+    }
+    auto staging = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(bytes));
+    auto *dst = staging && static_cast<plume::VulkanBuffer *>(staging.get())->vk ? static_cast<uint8_t *>(staging->map()) : nullptr;
+    if (!dst) { live.mips.clear(); return false; }
+    for (const auto &p : parts) {
+        const size_t row = size_t(size(p.level).first) * 4, pitch = (p.w * 4 + 255) & ~255u;
+        for (uint32_t y = 0; y < p.h; ++y)
+            std::memcpy(dst + p.offset + y * pitch, level(p.level) + (p.y + y) * row + size_t(p.x) * 4, size_t(p.w) * 4);
+    }
+    staging->unmap();
+    t.staging = std::move(staging);
+    t.parts = std::move(parts);
+    if (!t.pending_upload) { t.pending_upload = true; g_r.uploads.push_back(&t); }
+    live.uploading = uploading;
+    live.changed.clear();
+    return true;
+}
+
+// A partial upload can join one that waits, unless that one is the whole texture.
+bool can_stage_regions(const Texture &t) { return !t.pending_upload || !t.parts.empty(); }
+
+// Takes in a picture, whole or only the regions that changed.
+void take_live_picture(std::vector<uint8_t> &kept, bool same_size, bool &dirty, LiveRegions &live, uint32_t w, uint32_t h,
+                       const uint8_t *rgba, std::span<const LiveryRegion> regions) {
+    if (!same_size || regions.empty() || (regions.size() == 1 && regions[0].width >= w && regions[0].height >= h)) {
+        kept.assign(rgba, rgba + size_t(w) * h * 4);
+        live.reset();
+        dirty = true;
+        return;
+    }
+    for (auto r : regions) {
+        if (r.x >= w || r.y >= h) continue;
+        r.width = std::min(r.width, w - r.x);
+        r.height = std::min(r.height, h - r.y);
+        for (uint32_t y = r.y; y < r.y + r.height; ++y) {
+            const size_t at = (size_t(y) * w + r.x) * 4;
+            std::memcpy(kept.data() + at, rgba + at, size_t(r.width) * 4);
+        }
+        if (!dirty) live.changed.push_back(r);
     }
 }
 
@@ -2035,8 +2139,14 @@ void reap_cleared_live_liveries() {
 }
 
 void resolve_live_material(LiveLivery &entry) {
-    if (!entry.map_dirty) return;
+    if (!entry.map_dirty && entry.map_regions.changed.empty()) return;
     const uint32_t w=entry.map_w,h=entry.map_h;
+    if (!entry.map_dirty && entry.gpu_map && can_stage_regions(*entry.gpu_map)) {
+        stage_live_regions(*entry.gpu_map,entry.map_regions,entry.map_rgba,w,h);
+        entry.gpu_map->last_use=g_r.vb;
+        return;
+    }
+    entry.map_regions.reset();
     if(entry.map_rgba.empty() || !w || !h) {
         if(entry.gpu_map) {
             retire_live_livery_gpu(entry.gpu_tex);
@@ -2055,7 +2165,7 @@ void resolve_live_material(LiveLivery &entry) {
     if(!entry.gpu_map) {
         auto map=std::make_unique<Texture>();
         auto* dst=prepare_upload(*map,w,h,levels);
-        if(!dst)return;
+        if(!dst){entry.map_dirty=true;return;}
         fill_live_livery_mips(dst,*map,entry.map_rgba.data(),w,h);
         map->staging->unmap();
         map->pending_upload=true;g_r.uploads.push_back(map.get());
@@ -2065,10 +2175,11 @@ void resolve_live_material(LiveLivery &entry) {
         entry.dirty=true;
     } else {
         auto& map=*entry.gpu_map;
-        if(!map.pending_upload || !map.staging)
+        if(!map.pending_upload || !map.staging || !map.parts.empty())
             map.staging=g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(map.bytes));
         auto *dst=map.staging?static_cast<uint8_t*>(map.staging->map()):nullptr;
-        if(!dst)return;
+        if(!dst){entry.map_dirty=true;return;}
+        map.parts.clear();
         fill_live_livery_mips(dst,map,entry.map_rgba.data(),w,h);
         map.staging->unmap();
         if(!map.pending_upload){map.pending_upload=true;g_r.uploads.push_back(&map);}
@@ -2086,11 +2197,16 @@ Texture *resolve_live_livery_texture(uint64_t livery_id) {
     if (entry.cleared || entry.w == 0 || entry.h == 0 || entry.cpu_rgba.empty()) return nullptr;
     resolve_live_material(entry);
     if(entry.gpu_map)entry.gpu_map->last_use=g_r.vb;
+    if (!entry.dirty && entry.gpu_tex && entry.gpu_tex->tex && !entry.regions.changed.empty()) {
+        if (can_stage_regions(*entry.gpu_tex)) stage_live_regions(*entry.gpu_tex, entry.regions, entry.cpu_rgba, entry.w, entry.h);
+        else entry.dirty = true;
+    }
     if (!entry.dirty && entry.gpu_tex && entry.gpu_tex->tex) {
         entry.gpu_tex->last_use = g_r.vb;
         entry.gpu_tex->paint_material_bits = entry.paint_material_bits;
         return entry.gpu_tex.get();
     }
+    entry.regions.reset();
     const uint32_t w = entry.w, h = entry.h;
     uint32_t mip_count = 1;
     for (uint32_t mw = w, mh = h; mw > 1 || mh > 1; mw = std::max(1u, mw >> 1), mh = std::max(1u, mh >> 1))
@@ -2102,14 +2218,15 @@ Texture *resolve_live_livery_texture(uint64_t livery_id) {
         entry.gpu_tex->w == w && entry.gpu_tex->h == h && entry.gpu_tex->levels == mip_count) {
         Texture &t = *entry.gpu_tex;
         uint8_t *dst = nullptr;
-        if (t.pending_upload && t.staging) {
+        if (t.pending_upload && t.staging && t.parts.empty()) {
             dst = static_cast<uint8_t *>(t.staging->map());
         } else {
             t.staging = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(t.bytes));
             if (t.staging && static_cast<plume::VulkanBuffer *>(t.staging.get())->vk)
                 dst = static_cast<uint8_t *>(t.staging->map());
         }
-        if (!dst) return &t;
+        if (!dst) { entry.dirty = true; return &t; }
+        t.parts.clear();
         fill_live_livery_mips(dst, t, entry.cpu_rgba.data(), w, h);
         t.staging->unmap();
         if (!t.pending_upload) {
@@ -2147,7 +2264,12 @@ void record_uploads(plume::RenderCommandList *cl) {
     for (Texture *t : g_r.uploads) {
         if (!t->pending_upload || !t->tex) continue;
         cl->barriers(plume::RenderBarrierStage::COPY, plume::RenderTextureBarrier(t->tex.get(), plume::RenderTextureLayout::COPY_DEST));
-        for (uint32_t l = 0; l < t->levels; l++) {
+        for (const auto &p : t->parts)
+            cl->copyTextureRegion(plume::RenderTextureCopyLocation::Subresource(t->tex.get(), p.level),
+                                  plume::RenderTextureCopyLocation::PlacedFootprint(t->staging.get(), plume::RenderFormat::R8G8B8A8_UNORM,
+                                                                                    p.w, p.h, 1, ((p.w * 4 + 255) & ~255u) / 4, p.offset),
+                                  p.x, p.y);
+        if (t->parts.empty()) for (uint32_t l = 0; l < t->levels; l++) {
             const uint32_t lw = std::max(1u, t->w >> l), lh = std::max(1u, t->h >> l), row = (lw * 4 + 255) & ~255u;
             cl->copyTextureRegion(plume::RenderTextureCopyLocation::Subresource(t->tex.get(), l),
                                   plume::RenderTextureCopyLocation::PlacedFootprint(t->staging.get(), plume::RenderFormat::R8G8B8A8_UNORM,
@@ -2155,6 +2277,7 @@ void record_uploads(plume::RenderCommandList *cl) {
         }
         cl->barriers(plume::RenderBarrierStage::GRAPHICS,
                      plume::RenderTextureBarrier(t->tex.get(), plume::RenderTextureLayout::SHADER_READ));
+        t->parts.clear();
         t->pending_upload = false;
         Trash tr{g_r.vb};  // the staging buffer outlives the copy
         tr.buf = std::move(t->staging);
@@ -6810,7 +6933,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                     }
                 }
                 const uint64_t sort_key = (uint64_t(pipe_key) << 32) | uint64_t(tex_idx);
-                ct.draws.push_back({sort_key, uint32_t(i), pi, pipe_key, tex_idx, mode_x, mode_y});
+                ct.draws.push_back({sort_key, uint32_t(i), pi, pipe_key, tex_idx, mode_x, mode_y, pipe_key == pipe_opaque ? std::min(part.reserved, 7u) : 0u});
             }
         }
     }
@@ -6888,11 +7011,12 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 bound_pipe = d.pipe_key;
             }
             if (ct_dyn_bias) {
-                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : 0u;
+                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : uint8_t(d.covered << 2);
                 if (tier != ct_bound_bias) {
                     ct_bound_bias = tier;
                     if (tier == 2u)      cl->setDepthBias(8.0f, 2.5e-4f, 1.5f);
                     else if (tier == 1u) cl->setDepthBias(4.0f, 2.5e-4f, 1.0f);
+                    else if (tier)       cl->setDepthBias(-4.0f * d.covered, -2.5e-4f, -1.0f * d.covered);  // covered: step back
                     else                 cl->setDepthBias(0.0f, 0.0f, 0.0f);
                 }
             }
@@ -7587,39 +7711,23 @@ void ee_point_lights(const float (*xyz)[3], uint32_t count) {
 
 uint64_t fog_fge_draws() { return g_fge_draws.load(); }
 
-void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
-                           uint32_t dx, uint32_t dy, uint32_t dw, uint32_t dh) {
+void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba, std::span<const LiveryRegion> regions) {
 #ifdef EOD_PLUME
     if (livery_id == 0 || !rgba || w == 0 || h == 0 || w > 8192u || h > 8192u) return;
-    const size_t full_bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4u;
     std::lock_guard<std::mutex> lk(g_live_livery_mutex);
     auto &slot = g_live_liveries[livery_id];
     if (!slot) slot = std::make_unique<LiveLivery>();
-    const bool full_copy = (dw == 0 || dh == 0) || slot->w != w || slot->h != h || slot->cpu_rgba.size() != full_bytes;
-    if (full_copy) {
-        slot->cpu_rgba.resize(full_bytes);
-        std::memcpy(slot->cpu_rgba.data(), rgba, full_bytes);
-        slot->w = w;
-        slot->h = h;
-        slot->dirty = true;
-        slot->cleared = false;
-    } else if (dx < w && dy < h) {
-        const uint32_t copy_w = std::min(dw, w - dx);
-        const uint32_t copy_h = std::min(dh, h - dy);
-        const size_t row_bytes = static_cast<size_t>(copy_w) * 4u;
-        for (uint32_t y = 0; y < copy_h; ++y) {
-            const size_t off = (static_cast<size_t>(dy + y) * w + dx) * 4u;
-            std::memcpy(slot->cpu_rgba.data() + off, rgba + off, row_bytes);
-        }
-        slot->dirty = true;
-        slot->cleared = false;
-    }
+    const bool same = !slot->cleared && slot->w == w && slot->h == h && slot->cpu_rgba.size() == static_cast<size_t>(w) * h * 4u;
+    take_live_picture(slot->cpu_rgba, same, slot->dirty, slot->regions, w, h, rgba, regions);
+    slot->w = w;
+    slot->h = h;
+    slot->cleared = false;
 #else
-    (void)livery_id; (void)w; (void)h; (void)rgba; (void)dx; (void)dy; (void)dw; (void)dh;
+    (void)livery_id; (void)w; (void)h; (void)rgba; (void)regions;
 #endif
 }
 
-void upload_livery_material_map(uint64_t livery_id,uint32_t w,uint32_t h,const uint8_t* rgba) {
+void upload_livery_material_map(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba, std::span<const LiveryRegion> regions) {
 #ifdef EOD_PLUME
     std::lock_guard<std::mutex> lock(g_live_livery_mutex);
     const auto it=g_live_liveries.find(livery_id);
@@ -7627,16 +7735,17 @@ void upload_livery_material_map(uint64_t livery_id,uint32_t w,uint32_t h,const u
     auto& live=*it->second;
     if(!rgba || !w || !h) {
         if(live.map_rgba.empty()&&!live.gpu_map)return;
-        live.map_rgba.clear();live.map_w=live.map_h=0;live.map_dirty=true;
+        live.map_rgba.clear();live.map_w=live.map_h=0;live.map_regions.reset();live.map_dirty=true;
         return;
     }
     if(w>8192||h>8192)return;
     const auto size=static_cast<size_t>(w)*h*4;
-    if(live.map_w==w&&live.map_h==h&&live.map_rgba.size()==size&&
-       std::memcmp(live.map_rgba.data(),rgba,size)==0)return;
-    live.map_w=w;live.map_h=h;live.map_rgba.assign(rgba,rgba+size);live.map_dirty=true;
+    const bool same=live.map_w==w&&live.map_h==h&&live.map_rgba.size()==size;
+    if(same&&regions.empty()&&std::memcmp(live.map_rgba.data(),rgba,size)==0)return;
+    take_live_picture(live.map_rgba,same,live.map_dirty,live.map_regions,w,h,rgba,regions);
+    live.map_w=w;live.map_h=h;
 #else
-    (void)livery_id;(void)w;(void)h;(void)rgba;
+    (void)livery_id;(void)w;(void)h;(void)rgba;(void)regions;
 #endif
 }
 

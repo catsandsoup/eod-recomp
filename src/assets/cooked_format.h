@@ -14,7 +14,7 @@
 
 namespace eod::assets {
 
-inline constexpr uint32_t kAssetSchemaVersion = 6;  // EOD_ASSET_SCHEMA_VERSION (v6: dirt/grass overlay blend tokens)
+inline constexpr uint32_t kAssetSchemaVersion = 8;  // EOD_ASSET_SCHEMA_VERSION (v7: coplanar surface layers, v8: feet of leaning walls)
 inline constexpr uint32_t kSectionAlign = 128;      // arm64 cache-line pair; x86 64 divides it
 inline constexpr char kFileMagic[8] = {'E', 'O', 'D', 'C', 'O', 'O', 'K', '\0'};
 inline constexpr char kManifestMagic[8] = {'E', 'O', 'D', 'M', 'A', 'N', 'I', '\0'};
@@ -114,7 +114,7 @@ struct MeshPart {
     uint32_t base_vertex;   // into Vertices
     uint32_t vertex_count;
     uint32_t material;      // into Materials
-    uint32_t reserved;
+    uint32_t reserved;      // tracks: how many coplanar surfaces cover this part (cooker/surface_check.h)
 };
 static_assert(sizeof(MeshPart) == 24);
 

@@ -898,7 +898,7 @@ void platform_get_pad(int port, HostPadState *out) {
 #ifndef EOD_DISPLAY_BACKEND_TEST
     // Let the same headless controller operate retail garage menus on the
     // gameplay side of the overlay handoff. The capture guard above still wins.
-    if (g_headless) headless_controller::poll(port,out);
+    if (g_headless || headless_controller::virtual_pads()) headless_controller::poll(port, out);
 #endif
     // EOD_PAD_SCRIPT / EOD_PAD_SCRIPT1 (automated tests) replace the port
     if (!pad_script_state(port, out)) {

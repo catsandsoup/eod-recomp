@@ -27,6 +27,18 @@
 
 namespace crisp {
 namespace {
+namespace tt {
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "../../third_party/imgui/imstb_truetype.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+}  // namespace tt
 
 // ---- letters -----------------------------------------------------------------------------------
 struct FaceFile {
@@ -34,6 +46,10 @@ struct FaceFile {
     int index = 0;
     std::vector<uint8_t> bytes;
     float ascent = 0.8f, descent = 0.2f;  // of the em
+    tt::stbtt_fontinfo info{};
+    bool kerns = false;
+    float per_em = 0;
+    std::map<uint32_t, float> pairs;  // gap change between two letters, of the em
 };
 
 uint32_t be32(const uint8_t *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
@@ -88,9 +104,38 @@ FaceFile &face_file(Face face) {
             FaceFile f{c.path, c.index, std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {})};
             if (!read_metrics(f)) continue;
             files[i] = std::move(f);
+            FaceFile &in_place = files[i];
+            const int at = tt::stbtt_GetFontOffsetForIndex(in_place.bytes.data(), in_place.index);
+            in_place.kerns = at >= 0 && tt::stbtt_InitFont(&in_place.info, in_place.bytes.data(), at) != 0;
+            if (in_place.kerns) in_place.per_em = tt::stbtt_ScaleForMappingEmToPixels(&in_place.info, 1);
             break;
         }
     return files[int(face)];
+}
+
+float kern(FaceFile &f, unsigned a, unsigned b) {
+    if (!f.kerns || !a || a > 0xFFFF || b > 0xFFFF) return 0;
+    const auto [it, fresh] = f.pairs.try_emplace(a << 16 | b, 0.0f);
+    if (fresh) it->second = float(tt::stbtt_GetCodepointKernAdvance(&f.info, int(a), int(b))) * f.per_em;
+    return it->second;
+}
+
+// Light text on a dark screen looks thinner than it is; letters gain a fraction of a pixel all round.
+void thicken(std::vector<uint32_t> &px, int w, int h, float by) {
+    const auto pass = [&](int step, float k) {
+        std::vector<uint8_t> in(px.size());
+        for (size_t i = 0; i < px.size(); ++i) in[i] = uint8_t(px[i] >> IM_COL32_A_SHIFT);
+        for (int y = 1; y < h - 1; ++y)
+            for (int x = 1; x < w - 1; ++x) {
+                const size_t i = size_t(y) * size_t(w) + size_t(x);
+                const int me = in[i], l = in[i - size_t(step)], r = in[i + size_t(step)];
+                if (me == 255 || (l <= me && r <= me)) continue;
+                const float v = std::min(255.0f, float(me) + k * float(std::max(l - me, 0) + std::max(r - me, 0)));
+                px[i] = (px[i] & ~IM_COL32_A_MASK) | uint32_t(v + 0.5f) << IM_COL32_A_SHIFT;
+            }
+    };
+    pass(1, std::min(1.0f, by * 2.5f));  // sideways the letters are stored two to three times larger
+    pass(w, by);
 }
 
 struct Letters {
@@ -111,7 +156,7 @@ float em_px(const Style &s) { return s.size * g.unit * (s.size >= 60 ? 1.0f : g.
 void rebuild() {
     g.atlas = std::make_unique<ImFontAtlas>();
     g.fonts.assign(g.styles.size(), nullptr);
-    g.atlas->TexGlyphPadding = 2;
+    g.atlas->TexGlyphPadding = 4;  // run() draws one pixel more on every side, where thicken() may have spilled
     g.atlas->Flags |= ImFontAtlasFlags_NoMouseCursors | ImFontAtlasFlags_NoBakedLines;
     for (size_t i = 0; i < g.styles.size(); ++i) {
         for (size_t k = 0; k < i && !g.fonts[i]; ++k) if (same(g.styles[k], g.styles[i])) g.fonts[i] = g.fonts[k];
@@ -132,7 +177,9 @@ void rebuild() {
     int w = 0, h = 0;
     g.atlas->GetTexDataAsRGBA32(&px, &w, &h);
     const uint32_t *p = reinterpret_cast<const uint32_t *>(px);
-    g.tex = overlay_set_texture(g.tex, w, h, std::vector<uint32_t>(p, p + size_t(w) * size_t(h)));
+    std::vector<uint32_t> letters(p, p + size_t(w) * size_t(h));
+    thicken(letters, w, h, 0.38f * std::clamp(g.unit / 1.5f, 0.35f, 1.0f));
+    g.tex = overlay_set_texture(g.tex, w, h, std::move(letters));
     g.atlas->SetTexID(ImTextureID(g.tex));
     g.atlas->ClearTexData();
 }
@@ -148,20 +195,30 @@ unsigned next_char(const char *&p, const char *end) {
     return c;
 }
 
-float run(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t) {
+float run(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t, float zoom = 1) {
     ImFont *f = font(s);
     if (!f) return 0;
-    const float gap = s.spacing * g.unit, x0 = x;
+    const float gap = s.spacing * g.unit, x0 = x, em = em_px(s);
+    FaceFile &file = face_file(s.face);
+    const ImVec2 px = g.atlas->TexUvScale;
+    unsigned before = 0;
     if (dl) { dl->PushTextureID(ImTextureID(g.tex)); dl->PrimReserve(int(t.size()) * 6, int(t.size()) * 4); }
     int unused = 0;
     for (const char *p = t.data(), *end = p + t.size(); p < end;) {
         const char *start = p;
-        const ImFontGlyph *q = f->FindGlyph(ImWchar(next_char(p, end)));
+        const unsigned c = next_char(p, end);
+        const ImFontGlyph *q = f->FindGlyph(ImWchar(c));
         unused += int(p - start) - 1;
         if (!q) { ++unused; continue; }
-        if (dl && q->Visible) dl->PrimRectUV(ImVec2(x + q->X0, y + q->Y0), ImVec2(x + q->X1, y + q->Y1), ImVec2(q->U0, q->V0), ImVec2(q->U1, q->V1), col);
+        x += kern(file, before, c) * em * zoom;
+        before = c;
+        if (dl && q->Visible) {
+            const float sx = (q->X1 - q->X0) / std::max(1.0f, (q->U1 - q->U0) / px.x);  // sideways the letters are stored larger
+            dl->PrimRectUV(ImVec2(x + (q->X0 - sx) * zoom, y + (q->Y0 - 1) * zoom), ImVec2(x + (q->X1 + sx) * zoom, y + (q->Y1 + 1) * zoom),
+                           ImVec2(q->U0 - px.x, q->V0 - px.y), ImVec2(q->U1 + px.x, q->V1 + px.y), col);
+        }
         else ++unused;
-        x += q->AdvanceX + gap;
+        x += (q->AdvanceX + gap) * zoom;
     }
     if (dl) { dl->PrimUnreserve(unused * 6, unused * 4); dl->PopTextureID(); }
     return x - x0;
@@ -340,13 +397,13 @@ void begin(float unit, float text_size, const std::vector<Style> &styles) {
 float line(const Style &s) { return s.line * g.unit * (s.size >= 60 ? 1.0f : g.text); }
 float width(const Style &s, const std::string &t) { return run(nullptr, s, 0, 0, 0, t); }
 
-float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t, const Shadow &sh) {
+float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t, const Shadow &sh, float zoom) {
     const FaceFile &f = face_file(s.face);
     const ImFont *fnt = font(s);
     if (!fnt || t.empty()) return 0;
     const float em = em_px(s), a = std::round(f.ascent * em), d = std::round(f.descent * em);
-    const float baseline = y + (line(s) - (a + d)) * 0.5f + a;
-    const float top = std::round(baseline) - std::round(fnt->Ascent);
+    const float baseline = y + ((line(s) - (a + d)) * 0.5f + a) * zoom;
+    const float top = zoom == 1 ? std::round(baseline) - std::round(fnt->Ascent) : baseline - std::round(fnt->Ascent) * zoom;
     if (sh.blur > 0) {
         // two rings of the Gaussian: soft, and cheap enough for any amount of text
         const float sigma = sh.blur * g.unit * 0.5f, oy = top + sh.dy * g.unit;
@@ -357,7 +414,7 @@ float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const st
             run(dl, s, x + std::cos(an + 0.39f) * sigma * 0.6f, oy + std::sin(an + 0.39f) * sigma * 0.6f, alpha(sh.col, 0.12f), t);
         }
     }
-    return run(dl, s, x, top, col, t);
+    return run(dl, s, x, top, col, t, zoom);
 }
 
 std::string ellipsis(const Style &s, const std::string &t, float max_w) {
@@ -376,12 +433,13 @@ std::vector<std::string> wrap(const Style &s, const std::string &t, float max_w,
     std::string cur;
     size_t at = 0;
     while (at < t.size()) {
-        size_t end = t.find(' ', at);
+        size_t end = t.find_first_of(" \n", at);
         if (end == t.npos) end = t.size();
         const std::string word = t.substr(at, end - at), next = cur.empty() ? word : cur + " " + word;
         if (cur.empty() || width(s, next) <= max_w) cur = next;
         else if (int(out.size()) + 1 == max_lines) { out.push_back(ellipsis(s, cur + " " + t.substr(at), max_w)); return out; }
         else { out.push_back(cur); cur = word; }
+        if (end < t.size() && t[end] == '\n' && int(out.size()) + 1 < max_lines) { out.push_back(ellipsis(s, cur, max_w)); cur.clear(); }
         at = end + 1;
     }
     if (!cur.empty()) out.push_back(ellipsis(s, cur, max_w));
@@ -404,6 +462,9 @@ void box(ImDrawList *dl, ImVec2 a, ImVec2 b, float r, ImU32 top, ImU32 bottom, I
 
 void shadow(ImDrawList *dl, ImVec2 a, ImVec2 b, float blur, ImU32 col, bool outside_only, float under) {
     const float m = std::max(1.0f, blur * 1.5f);
+    // a box thinner than its blur never reaches full strength
+    const auto peak = [&](float side) { return side >= m * 2 ? 1.0f : std::erf(side * 0.5f / (m / 3) / 1.41421f) / std::max(0.01f, 0.5f * (1 + std::erf(std::min(side * 0.5f, m) / (m / 3) / 1.41421f))); };
+    col = alpha(col, peak(b.x - a.x) * peak(b.y - a.y));
     const ImVec2 o0(a.x - m, a.y - m), o1(b.x + m, b.y + m);
     const float ix = std::min(m, (b.x - a.x) * 0.5f), iy = std::min(m, (b.y - a.y) * 0.5f);
     const float xs[4] = {o0.x, a.x + ix, b.x - ix, o1.x}, ys[4] = {o0.y, a.y + iy, b.y - iy, o1.y};
@@ -416,6 +477,9 @@ void shadow(ImDrawList *dl, ImVec2 a, ImVec2 b, float blur, ImU32 col, bool outs
                 if (xs[x + 1] > xs[x] && ys[y + 1] > ys[y]) dl->AddImage(tex, ImVec2(xs[x], ys[y]), ImVec2(xs[x + 1], ys[y + 1]), ImVec2(us[x], vs[y]), ImVec2(us[x + 1], vs[y + 1]), col);
     };
     if (!outside_only) { patches(); return; }
+    // whole pixels, so that the four pieces neither overlap nor leave a seam
+    a = ImVec2(std::round(a.x), std::round(a.y)), b = ImVec2(std::round(b.x), std::round(b.y));
+    under = std::round(under);
     a.x += under, a.y += under, b.x -= under, b.y -= under;
     const ImVec2 clips[4][2] = {{o0, ImVec2(o1.x, a.y)}, {ImVec2(o0.x, b.y), o1}, {ImVec2(o0.x, a.y), ImVec2(a.x, b.y)}, {ImVec2(b.x, a.y), ImVec2(o1.x, b.y)}};
     for (const auto &c : clips) { dl->PushClipRect(c[0], c[1], true); patches(); dl->PopClipRect(); }

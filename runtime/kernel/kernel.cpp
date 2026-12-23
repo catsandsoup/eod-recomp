@@ -31,6 +31,7 @@
 #include "../platform/platform.h"
 #include "../core/prof.h"
 #include "../ui/overlay.h"
+#include "../../src/netplay_hooks.h"
 
 void iop_pad_vblank();
 void game_patches_vblank();  // src/game_patches.cpp
@@ -342,6 +343,7 @@ static void hold_for_menu() {
             app_exit(0);
         }
         live_link_pump();
+        if (netplay_hooks::menu_held) netplay_hooks::menu_held();
         overlay_frame();
     }
     g_next_vblank_us = platform_time_us() + (uint64_t)kVblankPeriodUs;

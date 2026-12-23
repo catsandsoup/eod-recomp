@@ -33,10 +33,10 @@ constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120
 
 const Style kTitle{Face::Condensed, 60, 52, 1}, kTab{Face::Condensed, 38, 34, 0.3f}, kTabTight{Face::Condensed, 36, 34, 0.3f};
 const Style kShelf{Face::Condensed, 36, 46, 0.3f}, kHero{Face::Condensed, 96, 88, 0.3f}, kHeroLong{Face::Condensed, 74, 70, 0.3f};
-const Style kName{Face::Condensed, 34, 36}, kAll{Face::Condensed, 42, 44, 0.3f}, kDialog{Face::Condensed, 60, 62, 0.3f}, kRace{Face::Condensed, 150, 140, 0.3f};
-const Style kBody{Face::Body, 26, 34}, kState{Face::Body, 26, 32}, kLead{Face::Body, 28, 38}, kRaceLine{Face::Body, 34, 44};
+const Style kName{Face::Condensed, 34, 36}, kNameOn{Face::Condensed, 34 * 1.03f, 36 * 1.03f}, kAll{Face::Condensed, 42, 44, 0.3f}, kDialog{Face::Condensed, 60, 62, 0.3f}, kRace{Face::Condensed, 150, 140, 0.3f};
+const Style kBody{Face::Body, 26, 34}, kState{Face::Body, 26, 32}, kStateOn{Face::Body, 26 * 1.03f, 32 * 1.03f}, kLead{Face::Body, 28, 38}, kRaceLine{Face::Body, 34, 44};
 const Style kStrong{Face::Bold, 26, 34}, kButton{Face::Bold, 31, 34}, kRow{Face::Bold, 28, 34}, kKey{Face::Bold, 22, 26};
-const std::vector<Style> kStyles{kTitle, kTab, kTabTight, kShelf, kHero, kHeroLong, kName, kAll, kDialog, kRace, kBody, kState, kLead, kRaceLine, kStrong, kButton, kRow, kKey};
+const std::vector<Style> kStyles{kTitle, kTab, kTabTight, kShelf, kHero, kHeroLong, kName, kNameOn, kAll, kDialog, kRace, kBody, kState, kStateOn, kLead, kRaceLine, kStrong, kButton, kRow, kKey};
 
 enum { Discover, Tracks, Cars, Paint, Textures, Mine, TabCount };
 const char *const kTabs[TabCount] = {"Discover", "Tracks", "Cars", "Paint", "Textures", "My Mods"};
@@ -465,7 +465,7 @@ class Workshop final : public frontend::Page {
     float Y(float u) const { return oy_ + u * u_; }
     ImVec2 P(float x, float y) const { return ImVec2(X(x), Y(y)); }
     float in_units(float px) const { return px / u_; }
-    float put(const Style &s, float x, float y, ImU32 col, const std::string &t, const crisp::Shadow &sh = {}) { return in_units(crisp::text(dl_, s, X(x), Y(y), col, t, sh)); }
+    float put(const Style &s, float x, float y, ImU32 col, const std::string &t, const crisp::Shadow &sh = {}, float zoom = 1) { return in_units(crisp::text(dl_, s, X(x), Y(y), col, t, sh, zoom)); }
     float wide(const Style &s, const std::string &t) const { return in_units(crisp::width(s, t)); }
     float tall(const Style &s) const { return in_units(crisp::line(s)); }
     void fade(float x0, float y0, float x1, float y1, ImU32 a, ImU32 b, bool across) {
@@ -797,8 +797,11 @@ void Workshop::draw_tile(const Cell &c, float x, float y, float w, float focus, 
     ImU32 col;
     const std::string state = tile_state(*i, st, col);
     const float tx = in_units(sx(x + 14) - ox_), ty = in_units(sy(y + pic_h_ + 11) - oy_);
-    put(kName, tx, ty, ink(kText), crisp::ellipsis(kName, i->title, (w - 28) * u_ * s));
-    put(kState, tx, ty + tall(kName), ink(col), crisp::ellipsis(kState, state, (w - 28) * u_ * s));
+    const bool grown = focus > 0.5f;  // at rest either size is drawn exactly; in between it is stretched a touch
+    const float zoom = focus <= 0 || focus >= 1 ? 1 : grown ? s / 1.03f : s;
+    const Style &name = grown ? kNameOn : kName, &line = grown ? kStateOn : kState;
+    put(name, tx, ty, ink(kText), crisp::ellipsis(kName, i->title, (w - 28) * u_), {}, zoom);
+    put(line, tx, ty + tall(name) * zoom, ink(col), crisp::ellipsis(kState, state, (w - 28) * u_), {}, zoom);
     dl_->AddRect(t0, t1, ink(crisp::mix(kEdge, rgb(0x6b5130), focus)), r, 0, std::max(1.0f, u_));
     if (selecting_ && ticked_.count(i->id)) {
         const ImVec2 m(sx(x + w - 38), sy(y + 38));

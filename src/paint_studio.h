@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <functional>
 #include <future>
 #include <cstddef>
 #include <cstdint>
@@ -13,11 +14,13 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace paint_network_raster { struct Parts; }
 
 namespace paint_studio {
+namespace projection { struct Coverage; struct SharedTexels; }
 
 enum class CameraPreset : uint32_t {
     Hero34 = 0,
@@ -107,6 +110,12 @@ enum class PaintSurface : uint8_t { Body, FrontBumper, RearBumper };
 inline PaintSurface surface_of(const MeshTriangle& t) {
     const uint32_t group = t.paintable ? t.damage_group & 0xFFFFu : 0u;
     return group == 12u ? PaintSurface::FrontBumper : group == 13u ? PaintSurface::RearBumper : PaintSurface::Body;
+}
+// The model carries every exhaust a car can be fitted with; at most one is on it.
+// They cover paint but are no reason not to aim at it or to leave a hole in a vinyl.
+inline bool is_optional_exhaust(const MeshTriangle& t) {
+    const uint32_t group = t.damage_group & 0xFFFFu;
+    return !t.paintable && group >= 0x14u && group <= 0x1Au;
 }
 const char *surface_name(PaintSurface surface);
 bool surface_from_name(std::string_view name, PaintSurface &out);
@@ -255,6 +264,30 @@ public:
     void set_game_data_root(const std::string &utf8_root);
     std::string user_data_root() const;
     std::string game_data_root() const;
+
+    // Spreads repaints over the engine's worker threads: runs body(0..count-1).
+    using Parallel = std::function<void(size_t count, const std::function<void(size_t)> &body)>;
+    void set_parallel(Parallel parallel) { parallel_ = std::move(parallel); }
+
+    // Several changes made while one of these is alive are repainted once, at its end.
+    class Batch {
+    public:
+        explicit Batch(Studio &studio) : studio_(studio) { ++studio_.batch_depth_; }
+        ~Batch() { if (!--studio_.batch_depth_ && std::exchange(studio_.batch_pending_, false)) studio_.composite_and_upload(); }
+        Batch(const Batch &) = delete;
+        Batch &operator=(const Batch &) = delete;
+    private:
+        Studio &studio_;
+    };
+
+    // Time spent repainting and sending pictures to the renderer, for tuning.
+    struct RepaintCost { uint64_t repaints = 0, uploaded_texels = 0; double total_ms = 0, max_ms = 0; };
+    RepaintCost repaint_cost() const { return repaint_cost_; }
+    void reset_repaint_cost() { repaint_cost_ = {}; }
+    // Repaints everything from scratch and counts texels that differ from the
+    // pictures the partial repaints had left. All zero when they are right.
+    struct RepaintCheck { size_t body = 0, material = 0, bumpers = 0; };
+    RepaintCheck verify_repaint();
 
     // Mesh & CPU BVH
     bool load_car_mesh_from_archive(const std::string &car_stem);
@@ -503,12 +536,42 @@ private:
         bool operator==(const PartState &) const = default;
     };
     PartState part_state() const;
+    struct Tiles;
     void compose_parts();
-    std::shared_ptr<const RasterImage> make_bumper(PaintSurface surface) const;
-    PartImages part_images() const;
-    void refresh_surfaces(bool body);
+    bool draw_bumper(PaintSurface surface, Tiles &dirty);
+    std::shared_ptr<const RasterImage> make_blank_bumper(PaintSurface surface, uint32_t w, uint32_t h) const;
+    // The layers one picture was last drawn from. Comparing it with the current
+    // ones tells which 64 px tiles have to be drawn again.
+    struct Artwork {
+        std::vector<Layer> layers;
+        std::vector<std::shared_ptr<const RasterImage>> rasters;
+        std::vector<std::shared_ptr<const projection::Coverage>> coverage;  // surface vinyls only
+    };
+    Artwork gather_artwork(PaintSurface surface, uint32_t w, uint32_t h, const Artwork *previous);
+    static void mark_changes(const Artwork &before, const Artwork &after, const Tiles *strokes, Tiles &dirty);
+    // Everything else the body picture depends on; any difference repaints all of it.
+    struct BodyBase {
+        uint32_t livery = 0, width = 0, height = 0, mesh = 0, preview_rgba = 0;
+        FinishKind preview_finish = FinishKind::Solid;
+        bool mapped = false, preview = false, preview_finish_only = false;
+        PaintMaterial material{};
+        std::shared_ptr<const RasterImage> coat, details;
+        bool operator==(const BodyBase &) const = default;
+    };
+    struct BodyPicture { BodyBase base; Artwork art; };
+    void draw_body(const Artwork &art, bool mapped, int x0, int y0, int x1, int y1);
+    // A bumper without its vinyls, and the vinyls last drawn over it.
+    struct BumperPicture {
+        uint32_t mesh = 0, width = 0, height = 0;
+        PartCoat coat;
+        std::shared_ptr<const RasterImage> factory;
+        std::array<std::shared_ptr<const RasterImage>, 2> blank;  // plain, and as large as the vinyls need
+        std::optional<Artwork> art;
+    };
+    void run_parallel(size_t count, const std::function<void(size_t)> &body) const;
     template <class Blend>
-    void draw_projected_layer(const Layer &layer, uint8_t *canvas, uint32_t w, uint32_t h,
+    void draw_projected_layer(const Layer &layer, const RasterImage *image, const projection::Coverage &coverage,
+                              uint8_t *canvas, uint32_t w, uint32_t h,
                               int x0, int y0, int x1, int y1, Blend &&blend) const;
 
     void rebuild_bvh();
@@ -586,9 +649,18 @@ private:
     std::unordered_map<std::string, std::shared_ptr<const RasterImage>> decal_cache_;
     uint32_t next_layer_id_ = 1;
     PartCoats part_coats_{};
-    std::array<std::shared_ptr<const RasterImage>, 2> bumpers_;        // finished front, rear; null = factory
-    std::array<std::shared_ptr<const RasterImage>, 2> baked_bumpers_;  // preserved for flattened-only imported designs
+    std::array<std::shared_ptr<RasterImage>, 2> bumpers_;              // finished front, rear; null = factory
+    std::array<std::shared_ptr<RasterImage>, 2> baked_bumpers_;  // preserved for flattened-only imported designs
     std::optional<PartState> composed_parts_;
+    std::optional<BodyPicture> composed_body_;
+    std::vector<std::shared_ptr<const projection::SharedTexels>> shared_texels_;  // of triangles_ as they were at shared_mesh_
+    const projection::SharedTexels *shared_texels(PaintSurface surface, uint32_t w, uint32_t h);
+    uint32_t shared_mesh_ = 0;
+    std::array<BumperPicture, 2> composed_bumpers_;
+    Parallel parallel_;
+    int batch_depth_ = 0;
+    RepaintCost repaint_cost_;
+    bool batch_pending_ = false;
     std::shared_ptr<const RasterImage> factory_paint_;  // the paint job the car itself carries
     uint32_t mesh_revision_ = 0;
 

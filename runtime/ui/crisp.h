@@ -27,8 +27,8 @@ void begin(float unit, float text, const std::vector<Style> &styles);
 
 struct Shadow { float dy = 0, blur = 0; ImU32 col = 0; };
 float width(const Style &s, const std::string &t);
-// (x, y) = top left of the line box. Returns the width.
-float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t, const Shadow &sh = {});
+// (x, y) = top left of the line box. `zoom` is for text that is growing or shrinking. Returns the width.
+float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std::string &t, const Shadow &sh = {}, float zoom = 1);
 float line(const Style &s);  // line height in pixels
 std::string ellipsis(const Style &s, const std::string &t, float max_w);
 std::vector<std::string> wrap(const Style &s, const std::string &t, float max_w, int max_lines);

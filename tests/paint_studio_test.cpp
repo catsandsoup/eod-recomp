@@ -11,6 +11,7 @@
 #include "render/native_renderer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -27,6 +28,7 @@
 namespace {
 struct StubLiveryStats {
     uint32_t upload_calls = 0;
+    uint64_t uploaded_texels = 0;
     uint32_t clear_calls = 0;
     uint32_t bind_calls = 0;
     uint32_t clear_all_calls = 0;
@@ -47,22 +49,29 @@ struct StubLiveryStats {
 
 namespace native {
 
-void upload_livery_texture(uint64_t livery_id, uint32_t width, uint32_t height, const uint8_t *rgba,
-                           uint32_t dx, uint32_t dy, uint32_t dw, uint32_t dh) {
-    g_stub.images[livery_id].assign(rgba, rgba + size_t(width) * height * 4u);
-    (void)dx;
-    (void)dy;
-    (void)dw;
-    (void)dh;
+// Copies only what the caller says has changed, as the renderer does.
+void take_regions(std::vector<uint8_t> &kept, uint32_t width, uint32_t height, const uint8_t *rgba, std::span<const LiveryRegion> regions) {
+    const LiveryRegion whole[]{{0, 0, width, height}};
+    if (regions.empty() || kept.size() != size_t(width) * height * 4u) regions = whole;
+    kept.resize(size_t(width) * height * 4u);
+    for (const auto &r : regions) for (uint32_t y = r.y; y < r.y + r.height; ++y) {
+        const size_t at = (size_t(y) * width + r.x) * 4u;
+        std::copy_n(rgba + at, size_t(r.width) * 4u, kept.data() + at);
+    }
+}
+
+void upload_livery_texture(uint64_t livery_id, uint32_t width, uint32_t height, const uint8_t *rgba, std::span<const LiveryRegion> regions) {
+    take_regions(g_stub.images[livery_id], width, height, rgba, regions);
+    for (const auto &r : regions) g_stub.uploaded_texels += uint64_t(r.width) * r.height;
     ++g_stub.upload_calls;
     g_stub.last_livery_id = livery_id;
     g_stub.last_w = width;
     g_stub.last_h = height;
 }
 
-void upload_livery_material_map(uint64_t, uint32_t w, uint32_t h, const uint8_t* data) {
-    g_stub.material_map.clear();
-    if(data)g_stub.material_map.assign(data,data+size_t(w)*h*4);
+void upload_livery_material_map(uint64_t, uint32_t w, uint32_t h, const uint8_t* data, std::span<const LiveryRegion> regions) {
+    if (data) take_regions(g_stub.material_map, w, h, data, regions);
+    else g_stub.material_map.clear();
 }
 
 void set_livery_material(uint64_t, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect) {
@@ -693,12 +702,18 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
     auto mesh=make_synthetic_car_mesh();
     projection::Frame frame;
     CHECK(projection::frame(mesh,0,.3f,.6f,frame));
-    const auto front=projection::coverage(mesh,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    const auto cover=[](const std::vector<MeshTriangle>& triangles,const projection::Frame& at) {
+        const auto found=projection::coverage(triangles,at,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+        std::vector<uint32_t> flat;
+        for(int y=0;y<128;++y)for(int x=0;x<128;++x)flat.push_back(found.at(x,y));
+        return flat;
+    };
+    const auto front=cover(mesh,frame);
     const auto covered=[](uint32_t x){return x!=0&&x!=projection::blocked;};
     CHECK(std::count_if(front.begin(),front.end(),covered)>20);
     CHECK(!covered(front[64*128+int(.7f*127)]));
     auto shared=mesh;for(int i=0;i<2;++i){auto t=mesh[i];t.part_name="same_uv_other_panel";shared.push_back(t);}
-    const auto blocked=projection::coverage(shared,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    const auto blocked=cover(shared,frame);
     CHECK(std::count(blocked.begin(),blocked.end(),projection::blocked)>20);
     // The same UV coordinates on a separate detail texture cannot conflict
     // with body paint, even when the detail geometry remains in the BVH.
@@ -707,7 +722,7 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
         detail[i].paintable=false;
         for(auto& point:detail[i].v)point[2]-=.5f;
     }
-    const auto detail_coverage=projection::coverage(detail,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    const auto detail_coverage=cover(detail,frame);
     CHECK(detail_coverage==front);
     projection::Frame invalid_detail;
     CHECK(!projection::frame(detail,static_cast<uint32_t>(mesh.size()),.3f,.6f,invalid_detail));
@@ -719,7 +734,7 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
     // depth query must reject the hidden paint instead of relying on UV overlap.
     auto covered_mesh=mesh;
     for(int i=0;i<2;++i){auto t=mesh[i];t.part_name="occluding_detail";t.paintable=false;for(auto& p:t.v)p[2]+=.4f;for(auto& uv:t.uv)uv[0]+=.4f;covered_mesh.push_back(t);}
-    const auto hidden=projection::coverage(covered_mesh,frame,128,128,0,0,128,128,1.f,1.f,.25f,60.f,0.f,0.f,false);
+    const auto hidden=cover(covered_mesh,frame);
     CHECK(std::count_if(hidden.begin(),hidden.end(),covered)==0);
 
     auto &studio=Studio::instance();
@@ -893,6 +908,126 @@ void test_bumpers_and_rims(const std::filesystem::path &) {
     CHECK(!native_garage::part_liveries.get(live, PaintPart::RearBumper));
 }
 
+// Every change repaints only the tiles it touches. The pictures that leaves on the
+// car have to be the ones a repaint from nothing makes.
+void test_partial_repaint(const std::filesystem::path &tmp_root) {
+    using namespace paint_studio;
+    auto mesh = make_synthetic_car_mesh();
+    for (int i = 0; i < 2; ++i) { mesh[i].damage_group = 0x1000Cu; mesh[i].part_name = "low1.mod:courier.tex"; }
+    mesh[2].part_name = mesh[3].part_name = "low1.mod:courier.tex";
+    auto &studio = Studio::instance();
+    CHECK(studio.open(101, -9, "test_muscle", UINT32_MAX));
+    studio.load_mesh_triangles(mesh);
+    studio.set_resolution(512, 256);
+    // The engine's worker threads, more or less.
+    studio.set_parallel([](size_t count, const std::function<void(size_t)> &body) {
+        std::atomic<size_t> next{0};
+        const auto run = [&] { for (size_t n; (n = next++) < count;) body(n); };
+        std::thread other(run);
+        run();
+        other.join();
+    });
+    const auto matches_full_repaint = [&] {
+        const auto images = g_stub.images;
+        const auto material = g_stub.material_map;
+        const auto canvas = studio.canvas_rgba();
+        studio.load_mesh_triangles(mesh);  // nothing drawn for another mesh is reused
+        studio.set_preview_override(true, 0x123456FFu, FinishKind::Matte);
+        studio.set_preview_override(false, 0, FinishKind::Solid);
+        return canvas == studio.canvas_rgba() && material == g_stub.material_map && images == g_stub.images;
+    };
+    studio.fill_whole_car(0x335577FFu, FinishKind::Pearl);
+    CHECK(matches_full_repaint());
+
+    // A small vinyl on a big canvas sends a small part of it, moving and cancelling included.
+    const auto plain = studio.canvas_sha256();
+    g_stub.uploaded_texels = 0;
+    CHECK(studio.begin_edit());
+    auto id = studio.add_stripe_or_decal("star", .7f, .5f, .05f, .05f, 0, 0xFFFFFFFFu, false);
+    CHECK(id && studio.set_projector_transform(id, 2, .7f, .5f, .05f, .05f, 0, false, 0, .25f, 60.f));
+    CHECK(studio.set_projector_transform(id, 2, .65f, .4f, .05f, .05f, 30, true, .2f, .25f, 60.f));
+    CHECK(matches_full_repaint());
+    g_stub.uploaded_texels = 0;
+    CHECK(studio.set_projector_transform(id, 2, .7f, .5f, .05f, .05f, 0, false, 0, .25f, 60.f));
+    CHECK(g_stub.uploaded_texels > 0 && g_stub.uploaded_texels <= 512u * 256u / 2);
+    CHECK(studio.cancel_edit() && studio.canvas_sha256() == plain && matches_full_repaint());
+
+    // An edit that ends where it began repaints nothing.
+    const auto uploads = g_stub.upload_calls;
+    {
+        const Studio::Batch one_repaint(studio);
+        CHECK(studio.begin_edit());
+        CHECK(studio.add_stripe_or_decal("star", .7f, .5f, .05f, .05f, 0, 0xFFFFFFFFu, false));
+        CHECK(studio.cancel_edit());
+    }
+    CHECK(g_stub.upload_calls == uploads && studio.canvas_sha256() == plain);
+
+    // Every kind of vinyl, moved, restyled, reordered, hidden and undone.
+    const auto png = host_path_utf8(tmp_root / "partial_repaint.png");
+    CHECK(studio.export_png(png));
+    TextStyle style;
+    style.outline = .1f;
+    style.background_rgba = 0x20202080u;
+    const uint32_t vinyls[] = {
+        studio.add_stripe_or_decal("star", .7f, .5f, .1f, .1f, 0, 0xFFCC00FFu, false),
+        studio.add_text_layer("65", .7f, .5f, .2f, .1f, 10, 0xFFFFFFFFu, false, style),
+        studio.add_stripe_or_decal(png, .7f, .5f, .2f, .2f, 20, 0xFFFFFFC0u, false),
+        studio.add_stripe_or_decal("rect", .2f, .15f, .1f, .05f, 5, 0x00FF00FFu, true),  // flat, with its mirror
+        studio.add_stripe_or_decal("star", .7f, .5f, .1f, .1f, 0, 0xFF00FFFFu, false),
+    };
+    for (size_t n = 0; n < std::size(vinyls); ++n) {
+        const uint32_t triangle = n == 3 ? UINT32_MAX : n == 4 ? 0u : 2u;  // the last one goes on the bumper
+        const float u = n == 3 ? .25f : n == 4 ? .3f : .65f + .02f * float(n);
+        CHECK(vinyls[n] && studio.set_projector_transform(vinyls[n], triangle, u, .5f, .15f, .1f, 15.f * float(n), n & 1, .1f, .25f, 60.f));
+        CHECK(matches_full_repaint());
+        CHECK(studio.set_projector_transform(vinyls[n], triangle, u + .03f, .45f, .1f, .12f, -20.f, false, 0, .25f, 60.f));
+        CHECK(matches_full_repaint());
+        CHECK(studio.set_layer_material(vinyls[n], n & 1 ? FinishKind::Chrome : FinishKind::Rust) && matches_full_repaint());
+        CHECK(studio.set_projector_transform(vinyls[n], triangle, u, .55f, .1f, .1f, 40.f, false, 0, .25f, 60.f));
+        CHECK(matches_full_repaint());
+        CHECK(studio.set_layer_color(vinyls[n], 0x8899AAFFu) && matches_full_repaint());
+        CHECK(studio.set_layer_opacity(vinyls[n], .5f) && matches_full_repaint());
+        CHECK(studio.toggle_layer(vinyls[n]) && matches_full_repaint());
+        CHECK(studio.toggle_layer(vinyls[n]) && matches_full_repaint());
+    }
+    CHECK(studio.set_part_coat(CarPart::FrontBumper, {true, 0x992211FFu, FinishKind::Matte}) && matches_full_repaint());
+    CHECK(studio.set_projector_transform(vinyls[4], 0, .25f, .5f, .1f, .1f, 0, false, 0, .25f, 60.f) && matches_full_repaint());
+    CHECK(studio.set_projector_transform(vinyls[4], 2, .7f, .5f, .1f, .1f, 0, false, 0, .25f, 60.f) && matches_full_repaint());
+    CHECK(studio.move_layer(vinyls[0], 2) && matches_full_repaint());
+    studio.paint_uv_stroke(.6f, .4f, .8f, .6f, 0x0000FFFFu, 8.f, .5f, 1.f, true);
+    CHECK(matches_full_repaint());
+    studio.paint_uv_stroke(.3f, .4f, .8f, .5f, 0xFF0000FFu, 8.f, .5f, .5f, false);
+    CHECK(matches_full_repaint());
+    CHECK(studio.set_projector_transform(vinyls[0], 2, .72f, .5f, .1f, .1f, 0, false, 0, .25f, 60.f) && matches_full_repaint());
+    CHECK(studio.erase_uv_stroke(.6f, .4f, .7f, .5f, 8.f, .5f, 1.f, false) && matches_full_repaint());
+    int steps = 0;
+    while (studio.undo()) { CHECK(matches_full_repaint()); ++steps; }
+    CHECK(steps == int(Studio::kMaxUndoSteps));
+    while (studio.redo()) CHECK(matches_full_repaint());
+
+    // Exhausts the car is not fitted with leave no hole in a vinyl. Anything else in front does.
+    const auto covered = [&](uint32_t group) {
+        auto parts = mesh;
+        auto cover = mesh[2];
+        for (auto &p : cover.v) p[2] -= .05f;
+        cover.damage_group = group;
+        cover.paintable = false;
+        cover.part_name = "low1.mod:c_detail.tex";
+        if (group) parts.push_back(cover);
+        studio.load_mesh_triangles(parts);
+        const auto decal = studio.add_stripe_or_decal("rect", .7f, .5f, .2f, .2f, 0, 0xFFCC00FFu, false);
+        CHECK(decal && studio.set_projector_transform(decal, 2, .7f, .5f, .2f, .2f, 0, false, 0, .25f, 60.f));
+        const auto picture = studio.canvas_sha256();
+        CHECK(studio.delete_layer(decal));
+        return picture;
+    };
+    const auto clear = covered(0);
+    CHECK(covered(0x17u) == clear);
+    CHECK(covered(0x09u) != clear);
+    studio.set_parallel({});
+    studio.close(false);
+}
+
 void test_authored_wear(const std::filesystem::path &tmp_root) {
     using namespace paint_studio;
     auto &studio = Studio::instance();
@@ -961,6 +1096,7 @@ int main() {
     test_authored_wear(tmp_dir);
     test_surface_projector(tmp_dir);
     test_bumpers_and_rims(tmp_dir);
+    test_partial_repaint(tmp_dir);
 
     if (g_failures > 0) {
         std::cerr << "paint_studio_test: " << g_failures << " failure(s)\n";

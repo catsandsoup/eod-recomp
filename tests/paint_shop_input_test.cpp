@@ -30,6 +30,12 @@ int main() {
     };
     check(directional_focus(vinyl, "tools", 1, 0) == "text", "stay in row across wide buttons");
     check(directional_focus(vinyl, "tools", 0, 1) == "swatch", "reach swatch below wide button");
+    const std::vector<Widget> finish = {
+        {"compare", 1026, 329, 218, 22, true}, {"wear", 1026, 356, 106, 22, true}, {"properties", 1138, 356, 106, 22, true},
+        {"roughness", 1026, 411, 174, 20, true}
+    };
+    check(directional_focus(finish, "roughness", 0, -1) == "wear", "up from a slider reaches the nearest row");
+    check(directional_focus(finish, "compare", 0, 1) == "wear" || directional_focus(finish, "compare", 0, 1) == "properties", "down leaves a wide button one row at a time");
     bool consumed = false;
     check(activate(true, true, "apply", "", "apply", consumed), "mouse and A commit once");
     check(!activate(true, false, "discard", "discard", "discard", consumed), "other simultaneous input cannot commit");
@@ -48,6 +54,18 @@ int main() {
     check(cancel_scope(Mode::Exit, false, false, false) == CancelScope::Dialog, "B dismisses unsaved exit modal");
     check(cancel_scope(Mode::Browse, false, false, false) == CancelScope::ExitEditor, "clean browse B requests exit");
     check(cancel_scope(Mode::External, false, false, false) == CancelScope::External, "B stops external editing scope");
+    struct Control { std::string id, role; bool enabled, selected; };
+    const std::vector<Control> layers = {
+        {"ps_undo", "button", true, false}, {"ps_tab_layers", "tab", true, true}, {"ps_group_save", "button", true, false},
+        {"ps_layer_select_4", "button", true, true}, {"ps_stack_4", "button", true, false}, {"ps_stack_2", "button", true, true}
+    };
+    check(region_focus(layers, Region::Panel) == "ps_layer_select_4", "a panel opens on what is chosen, not on Undo");
+    check(next_region(layers, "ps_layer_select_4") == "ps_stack_2", "View goes from the panel to the chosen layer");
+    check(next_region(layers, "ps_stack_4") == "ps_undo", "View goes from the layers to the header");
+    check(next_region(layers, "ps_undo") == "ps_layer_select_4", "View returns to the panel");
+    check(next_region(std::vector<Control>{layers.front()}, "ps_undo") == "ps_undo", "View stays put with nowhere to go");
+    check(fine_step("%.0f deg", -180, 180) == 1.f && fine_step("%.0f", 0, 65535) == 1.f, "one press is one degree or one unit");
+    check(fine_step("%.2f", 0, 1) == .01f && fine_step("%.3f", 0, 1) == .002f, "one press is one shown step");
     if (failures == 0) std::puts("Paint Shop input focus, activation and cancellation checks passed");
     return failures != 0;
 }

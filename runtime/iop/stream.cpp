@@ -239,12 +239,24 @@ void build_disc() {
         (unsigned)g_toc.size());
 }
 
+// One file from outside the disc, held in memory so its mod can be updated or removed while mounted. Its sectors
+// follow the disc's; the guest finds it through the table's last row, which the disc leaves empty.
+constexpr int kAddedRow = kMaxToc - 1;
+std::mutex g_added_mutex;
+std::vector<uint8_t> g_added;
+
 // Reads `bytes` starting at sector `lsn` (may span files; gaps read as zero).
 void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
     EOD_ZONE_SCOPED_N("stream.disc_read");
     EOD_PLOT("stream.read_kb", bytes / 1024);
     memset(out, 0, bytes);
     uint64_t pos = (uint64_t)lsn * kSector, end = pos + bytes;
+    // Reads are aligned to 16 sectors, so one may start before the added file.
+    if (const uint64_t fs = (uint64_t)g_next_lsn * kSector; end > fs) {
+        std::lock_guard<std::mutex> lock(g_added_mutex);
+        const uint64_t a = std::max(pos, fs), b = std::min<uint64_t>(end, fs + g_added.size());
+        if (a < b) memcpy(out + (a - pos), g_added.data() + (a - fs), (size_t)(b - a));
+    }
     const bool prof = eod_profile::enabled();
     for (const DiscFile &f : g_files) {
         uint64_t fs = (uint64_t)f.lsn * kSector, fe = fs + f.size;
@@ -474,6 +486,20 @@ void iop_stream_update() {
             avail -= n;
         }
     }
+}
+
+int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes) {
+    if (!g_built || g_toc.size() > (size_t)kAddedRow || bytes.empty() || name.size() > 14) return -1;
+    uint8_t e[24] = {};
+    memcpy(e + 1, name.data(), name.size());
+    wr32(e + 0x10, g_next_lsn);
+    wr32(e + 0x14, (uint32_t)bytes.size());
+    {
+        std::lock_guard<std::mutex> lock(g_added_mutex);
+        g_added = std::move(bytes);
+    }
+    ee_write_block(0x004B6900 + kAddedRow * sizeof e, e, sizeof e);
+    return kAddedRow;
 }
 
 void iop_stream_init() {

@@ -42,6 +42,8 @@ struct PaintBridgeOps {
     bool (*paint_redo)() = nullptr;
     bool (*paint_save)(std::string *out_design_id) = nullptr;
     bool (*paint_export_png)(const std::string &path, bool wireframe) = nullptr;
+    std::string (*paint_perf_json)(bool reset) = nullptr;  // repaint cost since the last reset
+    std::string (*paint_verify_json)() = nullptr;          // partial repaints against a full one
 };
 
 struct InspectBridgeOps {
@@ -89,12 +91,23 @@ struct WorldStateSnapshot {
 
 using UiTreeFn = bool (*)(std::string &out_screen, std::vector<UiWidgetNode> &out_widgets);
 
+// One held controller state: sticks -1..1 (up and left negative), triggers 0..1.
+struct PadStep {
+    std::vector<std::string> buttons;  // pad_a, pad_lb, ... as input.tap
+    float lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
+    int frames = 1;
+};
+
 struct WorldBridgeOps {
     bool (*get_world_state)(WorldStateSnapshot &out) = nullptr;
     bool (*input_tap)(const std::string &button, int frames) = nullptr;
     bool (*ui_click)(int x, int y, int button) = nullptr;  // 0=left, 1=right
     bool (*ui_pointer)(int x,int y,int action,int button) = nullptr; // headless hover/drag: move/down/up
     bool (*ui_text)(const std::string& utf8) = nullptr; // headless real text-input events
+    bool (*ui_wheel)(float notches) = nullptr;
+    bool (*input_pad)(int port, const std::vector<PadStep> &steps) = nullptr;
+    bool (*input_key)(const std::string &key, int frames, bool ctrl, bool shift, bool alt) = nullptr;
+    bool (*input_idle)() = nullptr;  // every queued tap, key and controller step has played
     void (*tick_inputs)() = nullptr;
     UiTreeFn get_ui_tree = nullptr;
 };

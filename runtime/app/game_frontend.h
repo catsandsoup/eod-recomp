@@ -198,6 +198,7 @@ struct Snapshot {
     bool catalog_ready = false;
     int ee_state = 0; // Mirrors EEStateKind
     std::vector<std::string> retail_tracks;
+    std::vector<std::string> retail_track_notes;                 // parallel; set for tracks added by mods
     std::vector<std::vector<std::string>> retail_track_events;  // parallel to retail_tracks
     std::vector<std::vector<uint32_t>> retail_track_event_types; // parallel to retail_track_events
     std::vector<std::string> retail_cars;

@@ -2135,6 +2135,7 @@ game_frontend::Snapshot Session::snapshot() const {
     s.career_save_ok = g_career_save_ok;
     for (const auto &tr : session_catalog::tracks()) {
         s.retail_tracks.push_back(tr.name);
+        s.retail_track_notes.push_back(tr.note);
         s.retail_track_events.push_back(tr.events);
         s.retail_track_event_types.push_back(tr.event_types);
     }
@@ -2367,7 +2368,8 @@ void Session::submit(game_frontend::Command c) {
         d.load_friends();
         d.host_address = local_ip() + ":" + std::to_string(d.port);
         d.role = Impl::Role::Host; d.peers.clear(); d.ensure_defaults();
-        eod::mods::set_online_session_active(true);  // online: the host's rules and session mods, never local ones d.status = "Waiting for friends"; d.my_phase = P_LOBBY;
+        eod::mods::set_online_session_active(true);  // online: the host's rules and session mods, never local ones
+        d.status = "Waiting for friends"; d.my_phase = P_LOBBY;
         d.maps.inventory(d.map_directory());
         d.rebuild_host_mod_manifest();
         d.my_vehicle = d.my_vehicle ? d.my_vehicle : 0;
@@ -4177,6 +4179,7 @@ void Session::menu_enter() {
     static bool once = false; if (!once) { once = true; std::fprintf(stderr, "[netplay] main menu reached\n"); }
 }
 void Session::menu_leave() { d_->in_menu = false; }
+void Session::menu_held() { if (d_->in_menu) session_catalog::sync_added(); }  // the pad is not read while held
 // The native main menu is a blocking loop with no hook to start a game from. When a lobby START is
 // waiting, press the buttons that choose ACTION (the game's own single event path, which the
 // online flow then drives through its native car and track screens).
@@ -4184,6 +4187,7 @@ uint16_t Session::menu_buttons() {
     Impl &d = *d_;
     if (netplay_hooks::title_screen && active()) return (d.inject_count++ % 12 < 3) ? 0x0008 : 0;
     if (d.in_menu && !session_catalog::ready()) { session_catalog::refresh(); d.ensure_defaults(); }
+    if (d.in_menu) session_catalog::sync_added();
     // A fast rematch may be requested while the native menu is still opening.
     // Pulse Confirm until the main selection actually exits its input loop.
     if (!netplay_hooks::main_selection_active) return 0;
@@ -5633,6 +5637,7 @@ const bool g_registered = [] {
     H::race_tuning = [] { return session().online_tuning(); };
     H::menu_enter = [] { session().menu_enter(); };
     H::menu_leave = [] { session().menu_leave(); };
+    H::menu_held = [] { session().menu_held(); };
     H::take_start = [](H::StartInfo &i) { return session().take_start(i); };
     H::car_chosen = [](uint32_t v) { session().car_chosen(v, ""); };
     H::track_chosen = [](const std::string &t) { session().track_chosen(t); };

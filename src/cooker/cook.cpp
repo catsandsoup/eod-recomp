@@ -2,6 +2,7 @@
 // One job per track archive and per car archive (each job also cooks its own texture batch);
 // jobs fill private buffers and hand finished files to a single writer thread.
 #include "cooker/cooker.h"
+#include "cooker/surface_check.h"
 #include "cooker/retail_formats.h"
 
 #include <algorithm>
@@ -1656,25 +1657,35 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
     for (uint32_t i = 0; i < solids.size(); ++i) {
         const auto &s = solids[i];
         A::Barrier b{};
-        float axis[3] = {0, 0, 0}, half = 0;
+        float axis[3] = {0, 0, 0}, half = 0, centre[3] = {s.centre[0], s.centre[1], s.centre[2]};
         if (s.kind == SolidRecord::Box) {
-            int best = 0;
+            // The upright axis is never the wall's length: on banking a tall wall leans, and its height can reach
+            // further sideways than a short wall is long.
+            int best = 0, up = 0;
             float bl = -1;
+            for (int k = 1; k < 3; ++k) if (std::fabs(s.rows[k][1]) > std::fabs(s.rows[up][1])) up = k;
             for (int k = 0; k < 3; ++k) {
+                if (k == up) continue;
                 const float hl = std::hypot(s.rows[k][0], s.rows[k][2]) * s.half_extents[k];
                 if (hl > bl) { bl = hl; best = k; }
             }
             for (int k = 0; k < 3; ++k) axis[k] = s.rows[best][k];
             half = s.half_extents[best];
+            // A leaning wall stands where it meets the ground, not under its middle.
+            for (int pass = 0; pass < 2 && std::fabs(s.rows[up][1]) > 0.3f && !ground.tris.empty(); ++pass) {
+                const float foot = ground.ground_height(centre[0], centre[2], &s.centre[1]);
+                const float along = std::clamp((foot + 1.0f - s.centre[1]) / s.rows[up][1], -s.half_extents[up], s.half_extents[up]);
+                for (int k = 0; k < 3; k += 2) centre[k] = s.centre[k] + s.rows[up][k] * along;
+            }
         } else if (s.kind == SolidRecord::Tube) {
             for (int k = 0; k < 3; ++k) axis[k] = s.rows[2][k];
             half = s.half_length;
         }
         const float cy = s.centre[1];
-        const float gy = ground.tris.empty() ? 0.0f : ground.ground_height(s.centre[0], s.centre[2], &cy);
+        const float gy = ground.tris.empty() ? 0.0f : ground.ground_height(centre[0], centre[2], &cy);
         for (int k = 0; k < 3; ++k) {
-            b.a[k] = s.centre[k] - axis[k] * half;
-            b.b[k] = s.centre[k] + axis[k] * half;
+            b.a[k] = centre[k] - axis[k] * half;
+            b.b[k] = centre[k] + axis[k] * half;
         }
         b.a[1] = b.b[1] = gy;
         b.height = s.top_y - gy;
@@ -1720,6 +1731,9 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
         mk.push_back(M);
     }
 
+    assign_layers({em.verts, em.idx, em.parts, em.models, em.materials, em.textures,
+                   {reinterpret_cast<const float *>(mats.data()), mats.size() * sizeof(mats[0]) / sizeof(float)}, mids, masks, em.strings.bytes},
+                  em.parts);
     FileBuilder fb;
     em.add_to(fb);
     fb.add(A::Section::ObjWorldMatrices, mats);

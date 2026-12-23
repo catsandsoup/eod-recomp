@@ -85,7 +85,9 @@
 0012C158 wrap     # RosterBuildEventParticipants as readable C++ (src/decomp_battle_roster.cpp; EOD_DIFF); optional Battle bots: native roster builder fills to four cars
 001252C0 wrap     # Battle (4 AI)/(8 AI) contest display names; native names otherwise
 0010AFA0 wrap     # event-type name: Battle (4 AI)/(8 AI) only for an added contest in $v0/$s2
+001384C0 wrap CreateCar # src/battle_driver.cpp: with "AI drives" on, human seats get the event's AI driver
 001515B8 wrap     # Battle external table for tracks without c_battle (Welch); native otherwise
+001B1358 wrap RaceRecordsForTrack # src/mod_tracks.cpp: an added track has no row in the saved records
 001671E8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle SELECT respawn: host validates native 2s delay and chooses spawn
 00167A88 wrap     # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
 001673B8 wrap     # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map

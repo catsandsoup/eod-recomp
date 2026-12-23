@@ -29,7 +29,7 @@ std::vector<SourceTrackName> source_track_names(std::span<const uint8_t> tracks_
 struct TrackConvertReport {
     uint32_t leaves = 0, statics = 0, display_objects = 0, baked = 0, night_only = 0, lower_detail = 0, markers = 0;
     uint32_t parts = 0, textures = 0, ground_triangles = 0, solids = 0, gate_solids = 0, line_nodes = 0;
-    float lap_length = 0, shift[2] = {0, 0}, extent[4] = {0, 0, 0, 0};  // min x, max x, min z, max z after the shift
+    float lap_length = 0, race_line_length = 0, race_line_lap = 0, race_line_speed[2] = {0, 0}, shift[2] = {0, 0}, extent[4] = {0, 0, 0, 0};  // min x, max x, min z, max z after the shift
     bool dirt = false, oval = true, night = false;
     std::vector<std::string> borrowed_textures, blank_textures;
 };
@@ -38,12 +38,14 @@ struct TrackConvertInput {
     std::span<const uint8_t> source;  // the source .TRK
     const Archive *donor = nullptr;   // retail WELCH.TRK: shared tables the source game has no equivalent for
     SourceTrackName name;
+    std::span<const uint8_t> recorded_lap;  // GHOSTCAR.RES "<track>.gcf": the lap the AI drivers follow
     std::function<std::span<const uint8_t>(std::string_view)> find_texture;  // same-named texture elsewhere on the disc
 };
 bool convert_source_track(const TrackConvertInput &in, std::vector<uint8_t> &trk_out, TrackConvertReport &report,
                           std::string &error);
 
 // Menu picture ("IMAG" member, 512x512, 256 colours) -> RGB PNG of the map + photo area. Empty when unreadable.
+std::vector<uint8_t> encode_png_rgb(uint32_t width, uint32_t height, std::span<const uint8_t> rgb);
 std::vector<uint8_t> menu_picture_png(std::span<const uint8_t> image);
 
 }  // namespace eod::cooker

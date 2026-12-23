@@ -1,5 +1,6 @@
 // iop.h - HLE IOP: RPC server registry used by the module emulations.
 #pragma once
+#include <vector>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -47,6 +48,9 @@ void iop_sound_init();
 void iop_sound_update();  // called often from the EE event loop
 void iop_misc_init();
 void iop_stream_init();
+// Serves `bytes` as a file the disc does not have (the selected added track), replacing the previous one.
+// Returns its row in the native file table at 0x4B6900, or -1.
+int iop_stream_set_added_file(const std::string &name, std::vector<uint8_t> bytes);
 
 // Root directory of the game data (contains DATA/...)
 extern std::string g_game_root;

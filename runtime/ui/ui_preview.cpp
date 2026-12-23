@@ -331,7 +331,13 @@ Pic file(const std::string &path) {
     return p;
 }
 
+static std::string (*g_added_picture)(const std::string &) = nullptr;
+void set_added_track_pictures(std::string (*path_of)(const std::string &)) { g_added_picture = path_of; }
+
 Pic track(const std::string &name) {
+    if (g_added_picture)
+        if (const std::string path = g_added_picture(name); !path.empty())
+            if (const Pic p = file(path); p.ok()) return p;
     const std::string key = "t:" + name;
     auto it = g_cache.find(key);
     if (it != g_cache.end()) return it->second;

@@ -19,6 +19,7 @@
 // Off unless EOD_NATIVE=1 or [Video] NativeRenderer=1 (Vulkan backend only); when off no hook
 // does anything and the GS command stream is unchanged.
 #pragma once
+#include <span>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -404,11 +405,15 @@ void gs_vblank(uint64_t frame);
 void gs_finish_submissions(uint64_t frame);
 
 // ---- Live high-res livery texture injector (Paint Shop & mod liveries, up to 8192x4096) ----
+// `rgba` is always the whole picture; `regions` names the parts of it that changed
+// since the last call, none meaning all of it.
+struct LiveryRegion { uint32_t x = 0, y = 0, width = 0, height = 0; };
 void upload_livery_texture(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
-                           uint32_t dx = 0, uint32_t dy = 0, uint32_t dw = 0, uint32_t dh = 0);
+                           std::span<const LiveryRegion> regions = {});
 // RGBA8 linear authored roughness, metallic, clearcoat and finish effect (0/128/192/255).
 // Passing nullptr clears the per-pixel material and restores uniform finish parameters.
-void upload_livery_material_map(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba);
+void upload_livery_material_map(uint64_t livery_id, uint32_t w, uint32_t h, const uint8_t *rgba,
+                                std::span<const LiveryRegion> regions = {});
 void set_livery_material(uint64_t livery_id, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect = 0);
 void clear_livery_texture(uint64_t livery_id);
 // Painted wheel rims (native_garage::part_livery_id) are the only liveries drawn by VU program 0x2A8.

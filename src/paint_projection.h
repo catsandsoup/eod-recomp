@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <functional>
 #include <vector>
 
 namespace paint_studio::projection {
@@ -110,60 +112,327 @@ inline Sample sample(const Frame& f,const MeshTriangle& t,V3 b,float width,float
 constexpr uint32_t blocked=UINT32_MAX;
 inline uint32_t encode(Sample s) { return 1u+((uint32_t(std::clamp(s.x+.5f,0.f,1.f)*32766.f+.5f)<<15)|uint32_t(std::clamp(s.y+.5f,0.f,1.f)*32766.f+.5f)); }
 inline Sample decode(uint32_t v) { --v;return {float(v>>15)/32766.f-.5f,float(v&32767)/32766.f-.5f,true}; }
+constexpr int tile=64;
+// Texels of one row of a triangle, at most one tile wide: which of them it
+// covers and where they lie on the car.
+struct Run {
+    static constexpr int size=tile;
+    int count=0;
+    float b0[size],b1[size],b2[size];
+    int inside[size];
+};
+// A triangle's place on a w x h canvas. The same test as bary(), a run at a time.
+struct Texels {
+    int x0=0,y0=0,x1=0,y1=0;
+    bool usable=false;
+    float ax,ay,bx,by,cx,cy,area,inv_w,inv_h;
+    double slope[2],offset[2][2],tolerance;  // b0 and b1 along a row, to skip what it cannot cover
+    double corner[2][3]={};bool inside_artwork=false;  // artwork position of each corner, when that bounds it too
+    Texels()=default;
+    Texels(const MeshTriangle& t,uint32_t w,uint32_t h) {
+        float u[3],v[3];bool finite=true;
+        for(int i=0;i<3;++i){u[i]=t.uv[i][0]*float(w-1);v[i]=t.uv[i][1]*float(h-1);finite&=std::isfinite(u[i])&&std::isfinite(v[i]);}
+        if(!finite)return;
+        const auto low=[](const float* p,uint32_t n){return int(std::floor(std::clamp(*std::min_element(p,p+3),0.f,float(n))));};
+        const auto high=[](const float* p,uint32_t n){return std::min(int(n),int(std::ceil(std::clamp(*std::max_element(p,p+3),0.f,float(n))))+1);};
+        x0=low(u,w);y0=low(v,h);x1=high(u,w);y1=high(v,h);
+        ax=t.uv[0][0];ay=t.uv[0][1];bx=t.uv[1][0];by=t.uv[1][1];cx=t.uv[2][0];cy=t.uv[2][1];
+        area=edge(ax,ay,bx,by,cx,cy);inv_w=float(w-1);inv_h=float(h-1);
+        usable=std::isfinite(area)&&std::abs(area)>=1e-10f&&x0<x1&&y0<y1;
+        if(!usable)return;
+        slope[0]=(double(cy)-by)/area;slope[1]=(double(ay)-cy)/area;
+        offset[0][0]=-double(bx)*(double(cy)-by)/area;offset[0][1]=-(double(cx)-bx)/area;
+        offset[1][0]=-double(cx)*(double(ay)-cy)/area;offset[1][1]=-(double(ax)-cx)/area;
+        const double reach=1.+std::max({std::abs(ax),std::abs(ay),std::abs(bx),std::abs(by),std::abs(cx),std::abs(cy)});
+        tolerance=2e-5+1e-6*reach*reach/std::abs(double(area));  // the test's own rounding, and then some
+    }
+    // The part of row y that can be covered, never too little.
+    void span(int y,int& from,int& to) const {
+        const double v=double(y)/inv_h;
+        double low=x0,high=x1-1;
+        const auto limit=[&](double a,double b){  // a*u+b >= -tolerance
+            const double rest=b+tolerance;
+            if(std::abs(a)<1e-9){if(rest<-1.)high=-1.;return;}
+            const double at=-rest/a*inv_w;
+            if(a>0)low=std::max(low,at-1.);else high=std::min(high,at+1.);
+        };
+        const double o0=offset[0][0]+(v-by)*offset[0][1],o1=offset[1][0]+(v-cy)*offset[1][1];
+        limit(slope[0],o0);limit(slope[1],o1);limit(-slope[0]-slope[1],1.-o0-o1);
+        if(inside_artwork)for(const auto& p:corner) {
+            // -.5 <= position <= .5, plus what rounding can add
+            const double most=std::max({std::abs(p[0]),std::abs(p[1]),std::abs(p[2])}),room=.501+(1e-5+3.*tolerance)*most;
+            const double a=p[0]*slope[0]+p[1]*slope[1]-p[2]*(slope[0]+slope[1]),b=p[0]*o0+p[1]*o1+p[2]*(1.-o0-o1);
+            limit(a,b+room);limit(-a,room-b);
+        }
+        from=int(std::max<double>(x0,std::floor(low)));to=high<low?from:int(std::min<double>(x1,std::ceil(high)+1.));
+    }
+    // Barycentric coordinates of texels x..x+count-1. False when none is covered.
+    bool run(int x,int y,int count,Run& r) const {
+        r.count=count;const float v=float(y)/inv_h;
+        const float e0=cy-by,f0=(v-by)*(cx-bx),e1=ay-cy,f1=(v-cy)*(ax-cx);
+        int any=0;
+        for(int i=0;i<count;++i){
+            const float u=float(x+i)/inv_w;
+            const float b0=((u-bx)*e0-f0)/area,b1=((u-cx)*e1-f1)/area,b2=1-b0-b1;
+            r.b0[i]=b0;r.b1[i]=b1;r.b2[i]=b2;
+            const int in=int(b0>=-1e-5f)&int(b1>=-1e-5f)&int(b2>=-1e-5f);
+            r.inside[i]=in;any|=in;
+        }
+        return any!=0;
+    }
+};
+// Runs body(0..count-1), on as many threads as the caller has.
+using Parallel=std::function<void(size_t,const std::function<void(size_t)>&)>;
+// Texels that more than one triangle uses, and every triangle whose inside they
+// are in. They depend only on the car and the canvas size.
+struct SharedTexels {
+    struct Use { uint32_t triangle; uint16_t texel; };  // texel inside its tile
+    uint32_t width=0,height=0;
+    std::vector<std::vector<Use>> tiles;
+    SharedTexels()=default;
+    SharedTexels(const std::vector<MeshTriangle>& mesh,uint32_t w,uint32_t h,const Parallel& parallel):width(w),height(h) {
+        const size_t columns=(w+tile-1)/tile,rows=(h+tile-1)/tile;
+        tiles.resize(columns*rows);
+        std::vector<std::pair<uint32_t,Texels>> all;
+        for(uint32_t i=0;i<mesh.size();++i)if(mesh[i].paintable)if(const Texels t(mesh[i],w,h);t.usable)all.push_back({i,t});
+        const auto row=[&](size_t index){
+            const int y0=int(index)*tile,y1=std::min(int(h),y0+tile);
+            std::vector<uint8_t> uses(size_t(w)*size_t(y1-y0));
+            Run r;
+            const auto each=[&](const auto& body){
+                for(const auto& [id,t]:all)for(int y=std::max(y0,t.y0);y<std::min(y1,t.y1);++y){
+                    int from,to;t.span(y,from,to);
+                    for(int x=from,n;x<to;x+=n){n=std::min(to,(x/tile+1)*tile)-x;if(t.run(x,y,n,r))body(id,x,y);}
+                }
+            };
+            each([&](uint32_t,int x,int y){auto* p=&uses[size_t(y-y0)*w+size_t(x)];for(int i=0;i<r.count;++i)p[i]=uint8_t(std::min(2,p[i]+r.inside[i]));});
+            each([&](uint32_t id,int x,int y){const auto* p=&uses[size_t(y-y0)*w+size_t(x)];
+                for(int i=0;i<r.count;++i)if(p[i]>1&&r.inside[i]&&std::min({r.b0[i],r.b1[i],r.b2[i]})>1e-4f)
+                    tiles[index*columns+size_t(x/tile)].push_back({id,uint16_t((y-y0)*tile+(x+i)%tile)});
+            });
+        };
+        if(parallel)parallel(rows,row);else for(size_t n=0;n<rows;++n)row(n);
+    }
+};
 // Orthographic projector visibility. Each queried UV sample is projected into
 // the anchor's tangent plane and compared against exact triangle interpolated
 // depths. Spatial bins bound the work without quantising the visibility decision.
 class Occlusion {
-    struct Triangle { V3 x,y,z; };
+public:
+    struct Triangle { V3 x,y,z; float area,front,x0,x1,y0,y1; };  // front..y1: what it can cover, rounding included
     static constexpr int n=32;
+private:
     std::vector<Triangle> triangles;
-    std::array<std::vector<size_t>,n*n> bins;
-    float radius;
+    std::array<std::vector<uint32_t>,n*n> bins;
+    float radius,epsilon;
     const Frame& frame;
     int cell(float p) const { return std::clamp(int((p/radius*.5f+.5f)*n),0,n-1); }
+    Triangle project(const MeshTriangle& t) const {
+        Triangle p{};for(int i=0;i<3;++i){auto d=sub(vec(t.v[i]),frame.anchor);p.x[i]=dot(d,frame.right);p.y[i]=dot(d,frame.down);p.z[i]=dot(d,frame.normal);}
+        p.area=edge(p.x[0],p.y[0],p.x[1],p.y[1],p.x[2],p.y[2]);
+        const auto [xl,xh]=std::minmax_element(p.x.begin(),p.x.end());const auto [yl,yh]=std::minmax_element(p.y.begin(),p.y.end());const auto [zl,zh]=std::minmax_element(p.z.begin(),p.z.end());
+        // How far outside a texel can lie and still pass the test in hide(),
+        // which for slivers is mostly rounding.
+        const float wide=*xh-*xl,tall=*yh-*yl,reach=radius*3.f+std::max({std::abs(*xl),std::abs(*xh),std::abs(*yl),std::abs(*yh)});
+        const float slack=4.f*(1e-5f+1e-6f*reach*(wide+tall)/std::max(std::abs(p.area),1e-20f));
+        p.front=*zh+slack*(*zh-*zl)+1e-5f*(std::abs(*zh)+std::abs(*zl));
+        p.x0=*xl-slack*wide-1e-6f*reach;p.x1=*xh+slack*wide+1e-6f*reach;p.y0=*yl-slack*tall-1e-6f*reach;p.y1=*yh+slack*tall+1e-6f*reach;
+        return p;
+    }
 public:
-    Occlusion(const std::vector<MeshTriangle>& mesh,const Frame& f,float r):radius(std::max(r,1e-5f)),frame(f) {
-        for(const auto& t:mesh){Triangle p{};for(int i=0;i<3;++i){auto d=sub(vec(t.v[i]),f.anchor);p.x[i]=dot(d,f.right);p.y[i]=dot(d,f.down);p.z[i]=dot(d,f.normal);}
+    // Samples lie no deeper than `depth`, so nothing wholly behind that can hide one.
+    Occlusion(const std::vector<MeshTriangle>& mesh,const Frame& f,float r,float depth):radius(std::max(r,1e-5f)),epsilon(std::max(1e-5f,radius*1e-4f)),frame(f) {
+        for(const auto& t:mesh){if(is_optional_exhaust(t))continue;const Triangle p=project(t);
             auto [xmin,xmax]=std::minmax_element(p.x.begin(),p.x.end());auto [ymin,ymax]=std::minmax_element(p.y.begin(),p.y.end());
-            if(*xmin>radius||*xmax< -radius||*ymin>radius||*ymax< -radius||std::abs(edge(p.x[0],p.y[0],p.x[1],p.y[1],p.x[2],p.y[2]))<1e-10f)continue;
-            const auto i=triangles.size();triangles.push_back(p);
+            if(*xmin>radius||*xmax< -radius||*ymin>radius||*ymax< -radius||std::abs(p.area)<1e-10f||p.front< -depth)continue;
+            const auto i=uint32_t(triangles.size());triangles.push_back(p);
             for(int y=cell(*ymin);y<=cell(*ymax);++y)for(int x=cell(*xmin);x<=cell(*xmax);++x)bins[y*n+x].push_back(i);
         }
     }
-    bool hidden(V3 pos)const {
-        const V3 d=sub(pos,frame.anchor);const float x=dot(d,frame.right),y=dot(d,frame.down),z=dot(d,frame.normal);
-        const float epsilon=std::max(1e-5f,radius*1e-4f);
-        for(auto i:bins[cell(y)*n+cell(x)]){const auto& t=triangles[i];
-            const float area=edge(t.x[0],t.y[0],t.x[1],t.y[1],t.x[2],t.y[2]);
-            const float a=edge(t.x[1],t.y[1],t.x[2],t.y[2],x,y)/area,b=edge(t.x[2],t.y[2],t.x[0],t.y[0],x,y)/area,c=1.f-a-b;
-            if(a>=-1e-5f&&b>=-1e-5f&&c>=-1e-5f&&a*t.z[0]+b*t.z[1]+c*t.z[2]>z+epsilon)return true;
-        }return false;
+    // The triangles that could hide some point of t.
+    std::vector<Triangle> before(const MeshTriangle& t) const {
+        const Triangle p=project(t);
+        const auto [xmin,xmax]=std::minmax_element(p.x.begin(),p.x.end());const auto [ymin,ymax]=std::minmax_element(p.y.begin(),p.y.end());
+        const auto [zmin,zmax]=std::minmax_element(p.z.begin(),p.z.end());
+        const float back=*zmin-1e-4f*(*zmax-*zmin)-1e-5f*(std::abs(*zmax)+std::abs(*zmin));
+        // Texels just outside its edges count as covered: allow for that.
+        const float mx=1e-4f*(*xmax-*xmin)+1e-5f*radius,my=1e-4f*(*ymax-*ymin)+1e-5f*radius;
+        std::vector<uint32_t> found;
+        for(int y=cell(*ymin-my);y<=cell(*ymax+my);++y)for(int x=cell(*xmin-mx);x<=cell(*xmax+mx);++x)
+            for(auto i:bins[y*n+x])if(triangles[i].front>back)found.push_back(i);
+        std::sort(found.begin(),found.end());found.erase(std::unique(found.begin(),found.end()),found.end());
+        std::vector<Triangle> out;out.reserve(found.size());
+        for(auto i:found)out.push_back(triangles[i]);
+        return out;
+    }
+    // Clears keep[i] for every point that something in `list` is in front of.
+    void hide(const std::vector<Triangle>& list,const float* x,const float* y,const float* z,int count,int* keep) const {
+        float xl=INFINITY,xh=-INFINITY,yl=INFINITY,yh=-INFINITY,zl=INFINITY;
+        for(int i=0;i<count;++i)if(keep[i]){xl=std::min(xl,x[i]);xh=std::max(xh,x[i]);yl=std::min(yl,y[i]);yh=std::max(yh,y[i]);zl=std::min(zl,z[i]);}
+        for(const auto& t:list){
+            if(t.front<=zl||t.x0>xh||t.x1<xl||t.y0>yh||t.y1<yl)continue;
+            const float x1=t.x[1],y1=t.y[1],ex0=t.x[2]-t.x[1],ey0=t.y[2]-t.y[1],x2=t.x[2],y2=t.y[2],ex1=t.x[0]-t.x[2],ey1=t.y[0]-t.y[2];
+            const float area=t.area,z0=t.z[0],z1=t.z[1],z2=t.z[2],e=epsilon;
+            for(int i=0;i<count;++i){
+                const float a=((x[i]-x1)*ey0-(y[i]-y1)*ex0)/area,b=((x[i]-x2)*ey1-(y[i]-y2)*ex1)/area,c=1.f-a-b;
+                keep[i]&=~(int(a>=-1e-5f)&int(b>=-1e-5f)&int(c>=-1e-5f)&int(a*z0+b*z1+c*z2>z[i]+e));
+            }
+        }
     }
 };
-inline std::vector<uint32_t> coverage(const std::vector<MeshTriangle>& mesh,const Frame& f,uint32_t w,uint32_t h,int x0,int y0,int x1,int y1,float width,float height,float depth,float angle,float rotation,float skew,bool flip,PaintSurface domain=PaintSurface::Body) {
-    const size_t rw=size_t(x1-x0);std::vector<uint32_t> out(rw*size_t(y1-y0));
+// Can any point of the triangle fall inside the projector box? Never says no wrongly.
+inline bool reaches(const Frame& f,const MeshTriangle& t,float width,float height,float depth,float rotation,float skew) {
+    const float a=-rotation*.017453292519943295f,c=std::cos(a),s=std::sin(a);
+    float x[3],y[3],z[3];
+    for(int i=0;i<3;++i){
+        const V3 d=sub(vec(t.v[i]),f.anchor);const float px=dot(d,f.right),py=dot(d,f.down);
+        z[i]=dot(d,f.normal)/depth;y[i]=(px*s+py*c)/height;x[i]=(px*c-py*s)/width-skew*y[i];
+    }
+    const auto outside=[](const float* p,float limit){return (p[0]>limit&&p[1]>limit&&p[2]>limit)||(p[0]<-limit&&p[1]<-limit&&p[2]<-limit);};
+    return !(outside(x,.51f)||outside(y,.51f)||outside(z,1.01f));
+}
+// Artwork position of every texel one placement reaches, stored only for the
+// 64 px tiles it touches.
+struct Coverage {
+    struct Row { std::vector<uint32_t> slots,samples; };  // slot 0: empty tile, else 1 + its block
+    std::vector<Row> rows;
+    const uint32_t* block(int column,int row) const {
+        const auto& r=rows[size_t(row)];const auto slot=r.slots.empty()?0u:r.slots[size_t(column)];
+        return slot?r.samples.data()+size_t(slot-1)*tile*tile:nullptr;
+    }
+    uint32_t at(int x,int y) const {
+        const auto* b=block(x/tile,y/tile);return b?b[(y%tile)*tile+x%tile]:0u;
+    }
+    bool any() const {
+        return std::any_of(rows.begin(),rows.end(),[](const Row& r){return std::any_of(r.samples.begin(),r.samples.end(),[](uint32_t s){return s&&s!=blocked;});});
+    }
+};
+// `only_whether` stops at the first row with a sample: enough for any().
+inline Coverage coverage(const std::vector<MeshTriangle>& mesh,const Frame& f,uint32_t w,uint32_t h,float width,float height,float depth,float angle,float rotation,float skew,bool flip,PaintSurface domain=PaintSurface::Body,const Parallel& parallel={},const SharedTexels* shared=nullptr,bool only_whether=false) {
+    Coverage out;out.rows.resize((h+tile-1)/tile);
+    const size_t columns=(w+tile-1)/tile;
     const auto& part=mesh[f.triangle].part_name;
-    const Occlusion visibility(mesh,f,.5f*std::hypot(width*(1.f+std::abs(skew)),height));
-    auto raster=[&](const MeshTriangle& t,bool eligible,bool check){
-        float u[3],v[3];for(int i=0;i<3;++i){u[i]=t.uv[i][0]*float(w-1);v[i]=t.uv[i][1]*float(h-1);if(!std::isfinite(u[i])||!std::isfinite(v[i]))return;}
-        const int ax=std::max(x0,int(std::floor(std::clamp(*std::min_element(u,u+3),0.f,float(w))))),bx=std::min(x1,int(std::ceil(std::clamp(*std::max_element(u,u+3),0.f,float(w))))+1);
-        const int ay=std::max(y0,int(std::floor(std::clamp(*std::min_element(v,v+3),0.f,float(h))))),by=std::min(y1,int(std::ceil(std::clamp(*std::max_element(v,v+3),0.f,float(h))))+1);
-        for(int y=ay;y<by;++y)for(int x=ax;x<bx;++x){
-            auto& p=out[size_t(y-y0)*rw+size_t(x-x0)];if(check&&!p)continue;
-            V3 b;if(!bary(t,float(x)/float(w-1),float(y)/float(h-1),b))continue;
-            auto s=eligible?sample(f,t,b,width,height,depth,angle,rotation,skew,flip):Sample{};
-            if(s.valid&&visibility.hidden(interpolate(t.v,b)))s.valid=false;
-            if(!check){if(s.valid&&!p)p=encode(s);continue;}
-            if(p==blocked||std::min({b[0],b[1],b[2]})<=1e-4f)continue;
-            if(!s.valid){p=blocked;continue;}
-            const auto other=decode(p);if(std::abs(other.x-s.x)>.002f||std::abs(other.y-s.y)>.002f)p=blocked;
+    const Occlusion visibility(mesh,f,.5f*std::hypot(width*(1.f+std::abs(skew)),height),depth);
+    constexpr float rad=.017453292519943295f;
+    const float facing=std::cos(angle*rad),turn=-rotation*rad,c=std::cos(turn),s=std::sin(turn);
+    struct Candidate { const MeshTriangle* t; Texels texels; std::vector<Occlusion::Triangle> front; bool ready=false; };
+    std::vector<Candidate> candidates;
+    std::vector<uint32_t> candidate_of(mesh.size(),UINT32_MAX);
+    for(uint32_t i=0;i<mesh.size();++i){
+        const auto& t=mesh[i];
+        if(!t.paintable||t.part_name!=part||!in_domain(t,domain)||!reaches(f,t,width,height,depth,rotation,skew))continue;
+        Texels texels(t,w,h);if(!texels.usable)continue;
+        for(int k=0;k<3;++k){
+            const V3 d=sub(vec(t.v[k]),f.anchor);const float px=dot(d,f.right),py=dot(d,f.down);
+            const float y=(px*s+py*c)/height;texels.corner[0][k]=(px*c-py*s)/width-skew*y;texels.corner[1][k]=y;
+        }
+        texels.inside_artwork=true;
+        candidate_of[i]=uint32_t(candidates.size());
+        candidates.push_back({&t,texels,{}});
+    }
+    const auto prepare=[&](size_t n){auto& q=candidates[n];if(!q.ready){q.front=visibility.before(*q.t);q.ready=true;}};
+    if(!only_whether) {
+        if(parallel)parallel(candidates.size(),prepare);else for(size_t n=0;n<candidates.size();++n)prepare(n);
+    }
+    // Artwork position of each covered texel in the run; `valid` where it shows.
+    struct Placed { float x[Run::size],y[Run::size]; int valid[Run::size]; };
+    const auto place=[&](const Candidate& q,const Run& r,Placed& p){
+        const MeshTriangle& triangle=*q.t;
+        // Copies: the compiler can only do several texels at once when it knows
+        // that writing the results changes none of these.
+        float v[3][3],n[3][3];std::memcpy(v,triangle.v,sizeof v);std::memcpy(n,triangle.n,sizeof n);
+        const V3 right=f.right,down=f.down;
+        const float cosine=c,sine=s,least=facing,deep=depth,wide=width,tall=height,lean=skew,side=flip?-1.f:1.f;
+        const int count=r.count;
+        float px[Run::size],py[Run::size],pz[Run::size];
+        int any=0,flat=0;
+        const float ox=f.anchor[0],oy=f.anchor[1],oz=f.anchor[2];
+        const float nx=f.normal[0],ny=f.normal[1],nz=f.normal[2];
+        for(int i=0;i<count;++i){
+            const float b0=r.b0[i],b1=r.b1[i],b2=r.b2[i];
+            const float dx=v[0][0]*b0+v[1][0]*b1+v[2][0]*b2-ox,dy=v[0][1]*b0+v[1][1]*b1+v[2][1]*b2-oy,dz=v[0][2]*b0+v[1][2]*b1+v[2][2]*b2-oz;
+            const float z=dx*nx+dy*ny+dz*nz;
+            const float mx=n[0][0]*b0+n[1][0]*b1+n[2][0]*b2,my=n[0][1]*b0+n[1][1]*b1+n[2][1]*b2,mz=n[0][2]*b0+n[1][2]*b1+n[2][2]*b2;
+            const float len=std::sqrt(mx*mx+my*my+mz*mz),inv=1.f/len;
+            flat|=int(!(len>=1e-7f));
+            const float towards=(mx*inv)*nx+(my*inv)*ny+(mz*inv)*nz;
+            const float across=dx*right[0]+dy*right[1]+dz*right[2],along=dx*down[0]+dy*down[1]+dz*down[2];
+            const float y=(across*sine+along*cosine)/tall,x=(across*cosine-along*sine)/wide-lean*y;
+            const int ok=r.inside[i]&int(std::abs(z)<=deep)&int(towards>=least)&int(std::abs(x)<=.5f)&int(std::abs(y)<=.5f);
+            p.x[i]=side*x;p.y[i]=y;p.valid[i]=ok;any|=ok;
+            px[i]=across;py[i]=along;pz[i]=z;
+        }
+        if(flat){  // no usable vertex normals somewhere: the triangle's own decides there
+            any=0;
+            for(int i=0;i<r.count;++i){
+                const auto one=r.inside[i]?sample(f,triangle,{r.b0[i],r.b1[i],r.b2[i]},width,height,depth,angle,rotation,skew,flip):Sample{};
+                p.x[i]=one.x;p.y[i]=one.y;p.valid[i]=one.valid;any|=int(one.valid);
+            }
+        }
+        if(!any)return false;
+        visibility.hide(q.front,px,py,pz,r.count,p.valid);
+        return true;
+    };
+    SharedTexels own;
+    if(domain==PaintSurface::Body&&(!shared||shared->width!=w||shared->height!=h)){own=SharedTexels(mesh,w,h,parallel);shared=&own;}
+    const auto fill_row=[&](size_t index){
+        auto& row=out.rows[index];
+        const int y0=int(index)*tile,y1=std::min(int(h),y0+tile);
+        Run r;Placed p;
+        if(only_whether)for(size_t n=0;n<candidates.size();++n)
+            if(candidates[n].texels.y0<y1&&candidates[n].texels.y1>y0)prepare(n);
+        for(const auto& q:candidates)for(int y=std::max(y0,q.texels.y0);y<std::min(y1,q.texels.y1);++y){
+            int from,to;q.texels.span(y,from,to);
+            for(int x=from,n;x<to;x+=n){
+                n=std::min(to,(x/tile+1)*tile)-x;
+                if(!q.texels.run(x,y,n,r)||!place(q,r,p))continue;
+                if(row.slots.empty())row.slots.resize(columns);
+                auto& slot=row.slots[size_t(x/tile)];
+                if(!slot){
+                    int any=0;for(int i=0;i<n;++i)any|=p.valid[i];
+                    if(!any)continue;
+                    row.samples.resize(row.samples.size()+tile*tile);slot=uint32_t(row.samples.size()/(tile*tile));
+                }
+                auto* texels=row.samples.data()+size_t(slot-1)*tile*tile+size_t(y-y0)*tile+size_t(x%tile);
+                for(int i=0;i<n;++i){
+                    const uint32_t code=encode({p.x[i],p.y[i],true});
+                    texels[i]=texels[i]||!p.valid[i]?texels[i]:code;
+                }
+            }
+        }
+        // A bumper's hidden faces reuse the texels of its visible ones; blocking
+        // those would leave holes, so the first visible sample wins there.
+        if(domain!=PaintSurface::Body||row.samples.empty())return;
+        for(size_t column=0;column<columns;++column)if(const auto slot=row.slots[column]){
+            auto* block=row.samples.data()+size_t(slot-1)*tile*tile;
+            for(const auto& use:shared->tiles[index*columns+column]){
+                auto& texel=block[use.texel];
+                if(!texel||texel==blocked)continue;
+                const auto which=candidate_of[use.triangle];
+                if(which==UINT32_MAX){texel=blocked;continue;}
+                if(only_whether)prepare(which);
+                const auto& q=candidates[which];
+                q.texels.run(int(column)*tile+use.texel%tile,y0+use.texel/tile,1,r);
+                if(!place(q,r,p)||!p.valid[0]){texel=blocked;continue;}
+                const auto other=decode(texel);if(std::abs(other.x-p.x[0])>.002f||std::abs(other.y-p.y[0])>.002f)texel=blocked;
+            }
         }
     };
-    for(const auto& t:mesh)if(t.paintable&&t.part_name==part&&in_domain(t,domain))raster(t,true,false);
-    // A bumper's hidden faces reuse the texels of its visible ones; blocking
-    // those would leave holes, so the first visible sample wins there.
-    if(domain!=PaintSurface::Body)return out;
-    for(const auto& t:mesh)if(t.paintable)raster(t,t.part_name==part,true);
+    if(only_whether) {
+        // Nearest rows first: the anchor's own nearly always settles it.
+        const auto& t=mesh[f.triangle];
+        const float v=(t.uv[0][1]+t.uv[1][1]+t.uv[2][1])/3.f;
+        const int start=std::clamp(int(std::clamp(v,0.f,1.f)*float(h-1))/tile,0,int(out.rows.size())-1);
+        for(int away=0;away<int(out.rows.size());++away)for(const int row:{start-away,start+away}) {
+            if(row<0||row>=int(out.rows.size()))continue;
+            out.rows[size_t(row)]={};
+            fill_row(size_t(row));
+            if(out.any())return out;
+        }
+        return out;
+    }
+    if(parallel)parallel(out.rows.size(),fill_row);
+    else for(size_t row=0;row<out.rows.size();++row)fill_row(row);
     return out;
 }
 } // namespace paint_studio::projection

@@ -61,7 +61,10 @@ std::string directional_focus(const std::vector<Widget> &widgets, std::string_vi
         const float dx = widget.x + widget.w * .5f - from->x - from->w * .5f;
         const float dy = widget.y + widget.h * .5f - from->y - from->h * .5f;
         const float along = horizontal ? dx * horizontal : dy * vertical;
-        const float across = horizontal ? std::abs(dy) : std::abs(dx);
+        // Going up or down, anything overhead or underfoot counts as in line, however
+        // wide it is. Otherwise a full-width button beats a nearer row of small ones.
+        const float across = horizontal ? std::abs(dy)
+            : std::fmax(0.f, std::abs(dx) - (widget.w + from->w) * .5f) + .1f * std::abs(dx);
         if (along <= 1.f) continue;
         // Measure the forward gap between edges. Wide neighbouring buttons
         // otherwise lose to a small swatch on the next row.
@@ -70,6 +73,44 @@ std::string directional_focus(const std::vector<Widget> &widgets, std::string_vi
         if (score < best_score) { best = &widget; best_score = score; }
     }
     return best ? best->id : std::string(current);
+}
+
+// The areas the View button steps through. Tabs are left out: LB and RB change them.
+enum class Region { Panel, Layers, Header, Tabs };
+inline Region region(std::string_view id) {
+    if (id == "ps_tab_tools" || id == "ps_tab_text") return Region::Panel; // buttons on the Vinyls page
+    if (id.starts_with("ps_tab_")) return Region::Tabs;
+    if (id.starts_with("ps_stack_")) return Region::Layers;
+    if (id == "ps_undo" || id == "ps_redo" || id == "ps_cam_cycle" || id == "ps_save" || id == "ps_exit") return Region::Header;
+    return Region::Panel;
+}
+
+// Where focus lands in an area: on what is already chosen there, else on its first control.
+template<class Widget>
+std::string region_focus(const std::vector<Widget> &widgets, Region where) {
+    const Widget *first = nullptr;
+    for (const auto &widget : widgets) {
+        if (!widget.enabled || region(widget.id) != where) continue;
+        if (widget.selected && widget.role != "tab") return widget.id;
+        if (!first) first = &widget;
+    }
+    return first ? first->id : std::string{};
+}
+
+template<class Widget>
+std::string next_region(const std::vector<Widget> &widgets, std::string_view current) {
+    const int from = region(current) == Region::Tabs ? 2 : static_cast<int>(region(current));
+    for (int step = 1; step < 3; ++step)
+        if (auto id = region_focus(widgets, static_cast<Region>((from + step) % 3)); !id.empty()) return id;
+    return std::string(current);
+}
+
+// One D-pad press on a slider, in the units it shows: a degree, a pixel, a percent.
+inline float fine_step(std::string_view format, float lo, float hi) {
+    if (format.starts_with("%.0f")) return 1.f;
+    if (format.starts_with("%.3f")) return .002f;
+    if (format.starts_with("%.2f")) return hi - lo > 2.f ? .05f : .01f;
+    return (hi - lo) * .01f;
 }
 
 } // namespace paint_shop_input

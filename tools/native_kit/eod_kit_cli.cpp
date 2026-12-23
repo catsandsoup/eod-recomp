@@ -5,6 +5,7 @@
 #include "core/jobs.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
+#include "mcp_server.h"
 #include "mods/mod_package.h"
 
 #include <algorithm>
@@ -31,14 +32,15 @@ bool write_all(const fs::path &p, const Bytes &b) {
     f.write(reinterpret_cast<const char *>(b.data()), std::streamsize(b.size()));
     return bool(f.flush());
 }
+}  // namespace
 
 // Every track of a NASCAR: Dirt to Daytona disc (mounted or unpacked) -> one .eodmod each.
-int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir) {
+int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path &out_dir, std::string &report) {
     using namespace eod::cooker;
     const auto t0 = std::chrono::steady_clock::now();
     std::string err;
     Archive donor;
-    if (!donor.open(retail / "DATA/TRACKS/WELCH.TRK", err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    if (!donor.open(retail / "DATA/TRACKS/WELCH.TRK", err)) { report = err; return 1; }
     std::vector<Bytes> archives;
     std::map<std::string, std::span<const uint8_t>> textures, res;
     std::map<std::string, size_t> by_stem;
@@ -49,9 +51,9 @@ int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path
     std::vector<SourceMember> members;
     for (const auto &a : archives)
         if (read_source_archive(a, members, err)) for (const auto &m : members) if (m.fourcc == "TEX ") textures.emplace(lower(m.name), m.data);
-    const Bytes common = read_all(nascar / "DATA/RES/COMMON.RES"), ui = read_all(nascar / "DATA/RES/UIBIG.RES");
-    for (const Bytes *b : {&common, &ui}) {
-        if (!read_source_archive(*b, members, err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    const Bytes common = read_all(nascar / "DATA/RES/COMMON.RES"), ui = read_all(nascar / "DATA/RES/UIBIG.RES"), laps = read_all(nascar / "DATA/RES/GHOSTCAR.RES");
+    for (const Bytes *b : {&common, &ui, &laps}) {
+        if (!read_source_archive(*b, members, err)) { report = err; return 1; }
         for (const auto &m : members) res.emplace(lower(m.name), m.data);
     }
     const auto names = source_track_names(res["tracks.val"]);
@@ -69,6 +71,9 @@ int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path
             in.donor = &donor;
             in.name = n;
             in.find_texture = [&](std::string_view t) { auto f = textures.find(lower(std::string(t))); return f == textures.end() ? std::span<const uint8_t>{} : f->second; };
+            // The fastest class that raced there: stock cars, then modifieds, hobby stocks and trucks.
+            for (const char *kind : {"", "m_", "d_", "t_"})
+                if (auto l = res.find(kind + lower(n.slug) + ".gcf"); in.recorded_lap.empty() && l != res.end()) in.recorded_lap = l->second;
             const fs::path work = out_dir / ".work" / n.mod_stem, cooked = out_dir / ".work" / (n.mod_stem + ".eodtrack");
             const std::string file = "DATA/TRACKS/" + n.mod_stem + ".TRK";
             bool good = it != by_stem.end();
@@ -99,20 +104,21 @@ int nascar_tracks(const fs::path &nascar, const fs::path &retail, const fs::path
             for (const auto &x : r.blank_textures) if (x.starts_with("#pit")) ++boards; else blank += (blank.empty() ? "" : ",") + x;
             std::snprintf(t, sizeof t,
                           "%s %-14s %-8s leaves=%u static=%u display=%u placed=%u night=%u lowdetail=%u marker=%u parts=%u tex=%u tris=%u walls=%u gates=%u "
-                          "line=%u lap=%.0f dirt=%d oval=%d nightrace=%d shift=%.0f,%.0f x=%.0f..%.0f z=%.0f..%.0f borrowed=%zu pitboards=%zu blank=%s size=%.2fMB %s",
+                          "line=%u lap=%.0f raceline=%.0fm/%.1fs/%.0f..%.0fm/s dirt=%d oval=%d nightrace=%d shift=%.0f,%.0f x=%.0f..%.0f z=%.0f..%.0f borrowed=%zu pitboards=%zu blank=%s size=%.2fMB %s",
                           good ? "OK  " : "FAIL", n.slug.c_str(), n.mod_stem.c_str(), r.leaves, r.statics, r.display_objects, r.baked, r.night_only,
-                          r.lower_detail, r.markers, r.parts, r.textures, r.ground_triangles, r.solids, r.gate_solids, r.line_nodes, r.lap_length,
+                          r.lower_detail, r.markers, r.parts, r.textures, r.ground_triangles, r.solids, r.gate_solids, r.line_nodes, r.lap_length, r.race_line_length, r.race_line_lap, r.race_line_speed[0], r.race_line_speed[1],
                           r.dirt, r.oval, r.night, r.shift[0], r.shift[1], r.extent[0], r.extent[1], r.extent[2], r.extent[3], r.borrowed_textures.size(), boards,
                           blank.c_str(), good ? double(fs::file_size(pkg)) / 1e6 : 0.0, why.c_str());
             lines[i] = t;
         }
     });
-    for (const auto &l : lines) std::printf("%s\n", l.c_str());
+    for (const auto &l : lines) report += l + "\n";
     const auto good = std::count(ok.begin(), ok.end(), 1);
-    std::printf("%zd of %zu tracks in %.2f s\n", good, names.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    char tail[96];
+    std::snprintf(tail, sizeof tail, "%zd of %zu tracks in %.2f s", std::ptrdiff_t(good), names.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    report += tail;
     return good == std::ptrdiff_t(names.size()) ? 0 : 1;
 }
-}  // namespace
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -124,13 +130,20 @@ int main(int argc, char **argv) {
                      "  %s decode-tex <archive> <member>\n"
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
                      "  %s cook <disc_root> <cooked_dir>\n"
-                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n"
+                     "  %s mcp   (Model Context Protocol server on stdio)\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
     const std::string cmd = argv[1];
-    if (cmd == "nascar-tracks" && argc >= 5) return nascar_tracks(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]));
+    if (cmd == "nascar-tracks" && argc >= 5) {
+        std::string report;
+        const int rc = nascar_tracks(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]), report);
+        std::printf("%s\n", report.c_str());
+        return rc;
+    }
+    if (cmd == "mcp") return mcp_server(host_path(argv[0]));
     if (cmd == "cook" && argc >= 4) {
         eod::cooker::CookOptions opt;
         opt.disc_root = host_path(argv[2]);

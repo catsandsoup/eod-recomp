@@ -284,10 +284,11 @@ struct PaintStudioUiState {
     std::string select_id;
     uint16_t previous_pad = 0;
     int repeat_x = 0, repeat_y = 0;
-    uint64_t repeat_at = 0;
+    uint64_t repeat_at = 0, repeat_began = 0;
     bool suppress_preview = false;
     bool previous_lmb = false, drawing = false, wait_brush_release = false, drag_camera = false;
     bool anchor_locked = false;
+    bool pad_aiming = false;  // the controller has put its crosshairs somewhere in this edit
     bool pending_binding = false;
     bool save_apply = false, save_exit = false;
     uint32_t opened_vehicle = 0;
@@ -371,8 +372,9 @@ struct PaintStudioUiState {
     bool mirror = false;
     float opacity = 1;
     std::string scalar_id, scalar_restore_id, scalar_exact_id;
-    float scalar_initial = 0, scalar_restore_value = 0, scalar_exact_value = 0, scalar_value = 0, scalar_lo = 0, scalar_hi = 1;
-    bool scalar_transaction = false;
+    float scalar_carry = 0, scalar_initial = 0, scalar_restore_value = 0, scalar_exact_value = 0, scalar_value = 0, scalar_lo = 0, scalar_hi = 1;
+    std::string scalar_label;
+    bool scalar_transaction = false, scalar_replace = false;
     PaintMode scalar_return_mode=PaintMode::Browse;
     std::string pending_preset, pending_design, pending_stem;
     uint32_t pending_stock = 0;
@@ -470,7 +472,12 @@ void ps_result(bool okay, const std::string &message, const std::string &failure
     ps_show_toast(okay ? message : failure);
     play(okay ? frontend::Sound::Select : frontend::Sound::Error);
 }
+// What the player is aiming with stays selected while it cannot be pressed yet.
+bool ps_keeps_focus() {
+    return (g_ps_ui.mode==PaintMode::Placement&&g_ps_ui.focus=="ps_stamp_vinyl")||(g_ps_ui.mode==PaintMode::LayerEdit&&g_ps_ui.focus=="ps_transform_apply");
+}
 void ps_mode(PaintMode mode, const char *focus = "") {
+    if((mode==PaintMode::Placement||mode==PaintMode::LayerEdit)&&g_ps_ui.mode!=PaintMode::Camera&&g_ps_ui.mode!=PaintMode::ScalarExact)g_ps_ui.pad_aiming=false;
     g_ps_ui.mode = mode;
     if(mode!=PaintMode::GalleryDetail){g_ps_ui.friend_offer_picker=false;g_ps_ui.friend_share_rights=false;}
     if(mode!=PaintMode::Color)g_ps_ui.color_sampling=false;
@@ -771,6 +778,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     ps_poll_desktop();
     auto &io=ImGui::GetIO();
     const float scale=std::min(w/1280.f,h/720.f);
+    // A resting mouse must not light up controls while a controller is in use.
+    struct Pointer {ImGuiIO &io;ImVec2 at;~Pointer(){io.MousePos=at;}} pointer{io,io.MousePos};
+    if(s.last_input_pad)io.MousePos={-FLT_MAX,-FLT_MAX};
     const float prev_scale=io.FontGlobalScale;
     ImFont *font=g_font_paint_body?g_font_paint_body:(g_font_main?g_font_main:ImGui::GetFont());
     io.FontGlobalScale=16.f*(scale/1.5f)/std::max(1.f,font->FontSize);
@@ -797,6 +807,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     const bool lmb=ps_mouse_allowed()&&(g_mouse_down||s.mouse_btn_ex[0]);
     const bool rmb=ps_mouse_allowed()&&s.mouse_btn_ex[1],mmb=ps_mouse_allowed()&&s.mouse_btn_ex[2];
     if (std::hypot(dx,dy)>2 || lmb || rmb || mmb || std::abs(s.wheel_delta)>.01f) {s.last_input_pad=false;s.keyboard_nav=false;}
+    const float turn=6.5f/h;  // radians per pixel: one drag turns the car the same amount at any resolution
     bool accept=false, sample_accept=false;
     int move_x=0,move_y=0;
     bool focus_next=false,focus_back=false;
@@ -861,7 +872,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(!aiming&&!my)my=ly>.5f?1:ly<-.5f?-1:0;
         const auto now=platform_time_us();
         if(mx!=s.repeat_x||my!=s.repeat_y||((mx||my)&&now>=s.repeat_at)) {
-            move_x=mx;move_y=my;s.repeat_at=now+(mx!=s.repeat_x||my!=s.repeat_y?350000:90000);
+            const bool fresh=mx!=s.repeat_x||my!=s.repeat_y;
+            if(fresh)s.repeat_began=now;
+            move_x=mx;move_y=my;s.repeat_at=now+(fresh?350000:90000);
             s.repeat_x=mx;s.repeat_y=my;
         }
         if(pressed&PAD_CIRCLE)ps_cancel(studio);
@@ -883,9 +896,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             if((pressed&PAD_SQUARE)&&s.tab==PaintTab::Base)ps_color_open(studio);
         }
         if((s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)&&(pressed&PAD_TRIANGLE))begin_camera();
-        if(pressed&PAD_SELECT&&s.scalar_id.empty())focus_next=true;
+        if((pressed&PAD_SELECT)&&s.scalar_id.empty()) {
+            if(s.mode==PaintMode::Browse&&!s.controls.empty()){s.focus=paint_shop_input::next_region(s.controls,s.focus);play(frontend::Sound::Move);}
+            else focus_next=true;
+        }
         if((pressed&PAD_SQUARE)&&!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact){
             s.scalar_return_mode=s.mode;std::snprintf(s.text,sizeof(s.text),"%.3f",s.scalar_value);ps_mode(PaintMode::ScalarExact,"ps_text_done");
+            s.scalar_replace=true;pressed&=~PAD_SQUARE;  // the first digit replaces the old value
         }
     } else s.previous_pad=0;
     if(s.mode==PaintMode::Color&&s.scalar_id.empty()&&(pressed&PAD_TRIANGLE)){
@@ -907,29 +924,66 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(accept){s.focus="ps_custom_apply";accept=false;}
     }
     if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
-        const bool viewport_focus=s.focus.empty()||s.focus=="ps_stamp_vinyl"||s.focus=="ps_transform_apply";
-        if(s.mode==PaintMode::Placement&&s.last_input_pad&&viewport_focus&&s.scalar_id.empty()) {
-            s.pointer_x=std::clamp(s.pointer_x+lx*dt*.45f,0.f,1.f);
-            s.pointer_y=std::clamp(s.pointer_y+ly*dt*.45f,stage_top/h,dock_y/h);
-            const auto hit=studio.update_pointer(s.pointer_x,s.pointer_y,static_cast<float>(w)/h);
-            s.position_valid=hit.hit;if(hit.hit){s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}
-            if(pressed&PAD_SELECT) s.focus="ps_stamp_vinyl";
-        } else if(s.mode==PaintMode::LayerEdit&&s.last_input_pad&&viewport_focus&&s.scalar_id.empty()) {
-            s.u=std::clamp(s.u+lx*dt*.3f,0.f,1.f);s.v=std::clamp(s.v+ly*dt*.3f,0.f,1.f);
+        const char *commit=s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply";
+        const bool looking=pad.buttons&PAD_L1;
+        // View switches between the car and the settings; touching a stick or trigger
+        // also goes back to the car (docs/PAINT_SHOP_INTERACTION_SPEC.md, J05).
+        if(s.last_input_pad&&s.scalar_id.empty()) {
+            const bool on_car=s.focus.empty()||s.focus==commit;
+            if(pressed&PAD_SELECT){s.focus=on_car?"ps_vinyl_u":commit;focus_next=false;}
+            else if(std::hypot(lx,ly)>.25f||std::abs(rx)>.25f||lt+rt>.2f)s.focus=commit;
         }
-        if(s.last_input_pad&&viewport_focus&&s.scalar_id.empty()) {
-            const float old=s.width;s.width=std::clamp(s.width+(rt-lt)*dt*.3f,.01f,1.f);
-            s.height=std::clamp(s.aspect_locked?s.height*s.width/old:s.height+(rt-lt)*dt*.3f,.01f,1.f);
-            s.rotation=std::clamp(s.rotation+rx*dt*90,-180.f,180.f);
-            // LS moves the viewport reticle; D-pad remains available to move
-            // focus to the precise controls or mirror/camera actions.
-            if(!(pad.buttons&(PAD_LEFT|PAD_RIGHT|PAD_UP|PAD_DOWN)))move_x=move_y=0;
+        const bool viewport_focus=s.focus.empty()||s.focus==commit;
+        // On the car the D-pad and arrow keys nudge the artwork (Shift: ten times as far).
+        const bool nudging=viewport_focus&&s.scalar_id.empty()&&(move_x||move_y)&&(s.last_input_pad||s.anchor_locked||s.mode==PaintMode::LayerEdit);
+        const float nudge=nudging?(g_shift?.02f:.002f):0.f;
+        if((s.last_input_pad||nudging)&&viewport_focus&&s.scalar_id.empty()) {
+            if(looking) {
+                studio.orbit_camera(rx*(.35f+.65f*std::abs(rx))*dt*3.f,ry*(.35f+.65f*std::abs(ry))*dt*2.2f);
+                studio.zoom_camera((lt-rt)*dt*3);
+            } else {
+                const float old=s.width;s.width=std::clamp(s.width*std::exp((rt-lt)*dt*.9f),.01f,1.f);
+                s.height=std::clamp(s.aspect_locked?s.height*s.width/old:s.height*std::exp((rt-lt)*dt*.9f),.01f,1.f);
+                s.rotation=std::remainder(s.rotation+rx*std::abs(rx)*dt*110,360.f);
+            }
+            // A light touch creeps, a full push crosses the car in about a second, at
+            // the same speed in every direction.
+            const float tilt=std::hypot(lx,ly),step=tilt*std::min(tilt,1.f)*dt*.85f,aspect=static_cast<float>(w)/h;
+            const auto on_car=[&]{
+                return s.projector_mode?studio.aim_artwork(s.pointer_x,s.pointer_y,aspect,s.height):studio.update_pointer(s.pointer_x,s.pointer_y,aspect);
+            };
+            if(s.mode==PaintMode::LayerEdit&&!s.projector_mode) {
+                s.u=std::clamp(s.u+lx*dt*.3f+move_x*nudge,0.f,1.f);s.v=std::clamp(s.v+ly*dt*.3f+move_y*nudge,0.f,1.f);
+            } else if(s.mode==PaintMode::Placement||tilt>0||nudging||(looking&&s.pad_aiming)) {
+                if(!s.pad_aiming&&(s.last_input_pad||s.mode==PaintMode::LayerEdit)) {  // start on the artwork being moved, or in the middle of the car
+                    s.pad_aiming=true;s.pointer_x=s.pointer_y=.5f;
+                    using namespace paint_studio::projection;Frame anchor;
+                    const auto &mesh=studio.mesh_triangles();
+                    if(s.mode==PaintMode::LayerEdit&&s.projector_triangle<mesh.size()&&frame(mesh,s.projector_triangle,s.u,s.v,anchor,false,surface_of(mesh[s.projector_triangle]))) {
+                        const auto cam=studio.get_camera_basis();const auto away=sub(anchor.anchor,vec(cam.eye));
+                        const float z=dot(away,vec(cam.forward)),reach=std::tan(cam.fov_deg*.00872664626f)*z;
+                        if(z>.001f&&dot(anchor.normal,away)<0) {
+                            s.pointer_x=.5f+.5f*dot(away,vec(cam.right))/(reach*aspect);s.pointer_y=.5f-.5f*dot(away,vec(cam.up))/reach;
+                        }
+                    }
+                }
+                const float left=studio.hud_hidden()?0.f:390.f*px/w,right=studio.hud_hidden()?1.f:1.f-410.f*px/w;
+                if(tilt>0||nudging) {
+                    const float reach=tilt>0?step/tilt:0.f;
+                    s.pointer_x=std::clamp(s.pointer_x+(lx*reach+move_x*nudge)/aspect,left,right);
+                    s.pointer_y=std::clamp(s.pointer_y+ly*reach+move_y*nudge,stage_top/h,dock_y/h);
+                }
+                const auto hit=on_car();
+                if(s.mode==PaintMode::Placement)s.position_valid=hit.hit;
+                if(hit.hit){s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}
+            }
+            move_x=move_y=0;
+            if(accept&&s.mode==PaintMode::Placement&&!s.position_valid){accept=false;ps_show_toast("Move the crosshairs onto the car to place artwork.");}
         }
-        if(accept&&s.last_input_pad&&!focus_next&&s.scalar_id.empty()&&(s.focus.empty()||s.focus=="ps_stamp_vinyl"||s.focus=="ps_transform_apply")){s.focus=s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply";}
     } else if(s.mode==PaintMode::Browse||s.mode==PaintMode::Camera) {
         if(s.tab!=PaintTab::Tools||s.mode==PaintMode::Camera)studio.zoom_camera((lt-rt)*dt*3);
         if(s.mode==PaintMode::Camera&&s.camera_pan)studio.pan_camera(rx*dt*2.4f,ry*dt*1.8f);
-        else studio.orbit_camera(rx*dt*2.4f,ry*dt*1.8f);
+        else studio.orbit_camera(rx*(.35f+.65f*std::abs(rx))*dt*3.f,ry*(.35f+.65f*std::abs(ry))*dt*2.2f);
     }
     const bool direct_garage=native_garage::is_active() && native_garage::page()!=native_garage::Page::PaintShop;
     // Resolve after keyboard and controller input so the stage and panels change together.
@@ -950,7 +1004,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         s.pending_part_price=part.price;ps_mode(PaintMode::ConfirmPart,"garage_part_cancel");
     };
     int slider_step=0;
-    if (!s.scalar_id.empty() && s.mode!=PaintMode::ScalarExact) { slider_step=move_x;move_x=move_y=0;focus_next=false; }
+    const bool slider_default=!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact&&(pressed&PAD_TRIANGLE);
+    if (!s.scalar_id.empty() && s.mode!=PaintMode::ScalarExact) {
+        slider_step=move_x;move_x=move_y=0;focus_next=false;
+        // Held for a while, the D-pad covers ground faster.
+        if((pad.buttons&(PAD_LEFT|PAD_RIGHT))&&platform_time_us()-s.repeat_began>1500000)slider_step*=5;
+    }
     if(focus_next&&!s.controls.empty()) {
         auto it=std::find_if(s.controls.begin(),s.controls.end(),[&](const auto &c){return c.id==s.focus;});
         for(size_t idx=0;idx<s.controls.size();++idx){if(focus_back){if(it==s.controls.begin())it=s.controls.end();--it;}
@@ -967,13 +1026,19 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     bool consumed=false;
     auto register_item=[&](const std::string &id,const char *label,const char *role,bool enabled,bool selected,bool clicked) {
         const auto mn=ImGui::GetItemRectMin(),mx=ImGui::GetItemRectMax();
-        if(s.focus.empty()&&enabled)s.focus=id;
+        if(s.focus.empty()&&enabled&&paint_shop_input::region(id)==paint_shop_input::Region::Panel&&s.tab!=PaintTab::Layers)s.focus=id;
         const bool focused=s.focus==id;
         if(focused&&enabled&&(s.last_input_pad||s.keyboard_nav)){
             if(!ImGui::IsItemVisible())ImGui::SetScrollHereY(.5f);
             auto *draw=ImGui::GetWindowDrawList();
             draw->AddRect({mn.x-1*scale,mn.y-1*scale},{mx.x+1*scale,mx.y+1*scale},IM_COL32(255,180,80,42),5*scale,0,3*scale);
             draw->AddRect(mn,mx,IM_COL32(255,180,80,255),4*scale,0,1.6f*scale);
+            if(s.scalar_id==id) {  // a held slider is filled and has arrows at both ends
+                draw->AddRectFilled(mn,mx,IM_COL32(255,160,50,60),4*scale);
+                const float y=(mn.y+mx.y)*.5f,r=5*scale;
+                draw->AddTriangleFilled({mn.x-4*scale-r,y},{mn.x-4*scale,y-r},{mn.x-4*scale,y+r},IM_COL32(255,180,80,255));
+                draw->AddTriangleFilled({mx.x+4*scale+r,y},{mx.x+4*scale,y+r},{mx.x+4*scale,y-r},IM_COL32(255,180,80,255));
+            }
         }
         widgets.push_back({id,label,role,mn.x,mn.y,mx.x-mn.x,mx.y-mn.y,enabled,selected});
         if(!ImGui::IsItemVisible())clipped_widgets.insert(id);
@@ -1100,6 +1165,24 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         split.SetCurrentChannel(draw,0);paint_ui::kit::DrawControlFace(draw,a,b,px,paint_ui::kit::ControlTone::Neutral,true,hovered,active,active,graphite_tex,amber_tex);
         split.Merge(draw);return changed;
     };
+    // What Y puts back while a slider is held: its usual value, or where it started.
+    const auto slider_reset=[&](const std::string &id)->float {
+        const PaintStudioUiState fresh{};
+        if(id=="ps_vinyl_rot")return s.upright_rotation;
+        if(id=="ps_vinyl_skew")return 0.f;
+        if(id=="ps_vinyl_depth")return fresh.projector_depth;
+        if(id=="ps_vinyl_angle")return fresh.projector_angle;
+        if(id=="ps_brush_radius")return 36.f;
+        if(id=="ps_brush_hardness")return .65f;
+        if(id=="ps_brush_opacity"||id=="ps_wear_opacity"||id.starts_with("ps_layer_op_"))return 1.f;
+        if(id=="ps_wear_amount")return fresh.wear.amount;
+        if(id=="ps_wear_scale")return fresh.wear.scale;
+        const auto usual=paint_studio::material_properties(studio.active_finish());
+        if(id=="ps_roughness")return usual.roughness;
+        if(id=="ps_metallic")return usual.metallic;
+        if(id=="ps_clearcoat")return usual.clearcoat;
+        return s.scalar_initial;
+    };
     auto slider=[&](const std::string &id,const char *label,float &value,float lo,float hi,const char *format,bool enabled=true) {
         ImGui::PushID(id.c_str());ImGui::BeginDisabled(!enabled);
         const bool active=s.scalar_id==id;
@@ -1118,10 +1201,21 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         paint_ui::kit::DrawSliderTrack(draw,a,b,(value-lo)/(hi-lo),px,hovered,dragging||active,enabled,graphite_tex,amber_tex);
         split.Merge(draw);
         if(active){
-            const float old=value;
-            float delta=slider_step*(hi-lo)*.01f;
-            if(s.last_input_pad&&(pad.buttons&(PAD_LEFT|PAD_RIGHT))==0)delta=lx*dt*(hi-lo)*.25f;
-            if(s.select_id!=id)value=std::clamp(value+delta,lo,hi);changed|=value!=old;
+            const float old=value,step=paint_shop_input::fine_step(format,lo,hi);
+            float delta=slider_step*step;
+            // The stick is fine near the middle and quick at the edge. It moves in whole
+            // steps, so slow turns are never lost to rounding.
+            if(s.last_input_pad&&(pad.buttons&(PAD_LEFT|PAD_RIGHT))==0){
+                s.scalar_carry=lx==0?0:s.scalar_carry+lx*std::abs(lx)*dt*(hi-lo)*.5f;
+                delta=std::trunc(s.scalar_carry/step)*step;s.scalar_carry-=delta;
+            }
+            if(s.select_id!=id&&delta!=0) {
+                value+=delta;
+                if(id=="ps_vinyl_rot"||id=="ps_hue")value=value>hi?value-(hi-lo):value<lo?value+(hi-lo):value;
+                value=std::clamp(value,lo,hi);
+            }
+            if(slider_default)value=std::clamp(slider_reset(id),lo,hi);
+            changed|=value!=old;
             s.scalar_value=value;s.scalar_lo=lo;s.scalar_hi=hi;
         }
         if(s.scalar_restore_id==id){value=s.scalar_restore_value;changed=true;s.scalar_restore_id.clear();}
@@ -1130,8 +1224,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(selected){
             if(active){if(s.scalar_transaction)studio.commit_edit();s.scalar_transaction=false;s.scalar_id.clear();}
             else {
-                s.scalar_id=id;s.scalar_initial=value;s.scalar_value=value;s.scalar_lo=lo;s.scalar_hi=hi;
-                const bool document=id.starts_with("ps_layer_op_")||id=="ps_roughness"||id=="ps_metallic"||id=="ps_clearcoat";
+                s.scalar_id=id;s.scalar_label=label;s.scalar_carry=0;s.scalar_initial=value;s.scalar_value=value;s.scalar_lo=lo;s.scalar_hi=hi;
+                const bool document=id.starts_with("ps_layer_op_")||id=="ps_roughness"||id=="ps_metallic"||id=="ps_clearcoat"||id=="ps_second_color";
                 s.scalar_transaction=document&&!studio.edit_active()&&studio.begin_edit();
             }
         }
@@ -1650,15 +1744,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool over_palette=g_mx>=w-408.f*px && g_mx<w-32.f*px && g_my>=134.f*px && g_my<512.f*px;
         const bool on_stage=ps_mouse_allowed() && g_my>=130.f*px && g_my<h-62.f*px && !over_palette;
         if(mode_at_layout==s.mode && tab_at_layout==s.tab && on_stage) {
-            if(rmb)studio.orbit_camera(dx*.006f,dy*.005f);
-            else if(mmb)studio.pan_camera(-dx*.004f,dy*.004f);
+            if(rmb)studio.orbit_camera(dx*turn,dy*turn*.85f);
+            else if(mmb)studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);
             if(s.wheel_delta!=0)studio.zoom_camera(-s.wheel_delta*.55f);
         }
         s.previous_lmb=lmb;s.wheel_delta=0;s.select_id.clear();
         ImGui::PopStyleColor(19);ImGui::PopStyleVar(9);io.FontGlobalScale=prev_scale;ImGui::PopFont();
         if (mode_at_layout == s.mode && tab_at_layout == s.tab && page_at_layout == native_garage::page()) {
             s.controls = widgets;
-            if (std::none_of(s.controls.begin(), s.controls.end(), [&](const auto &item) { return item.enabled && item.id == s.focus; })) {
+            if (!ps_keeps_focus() && std::none_of(s.controls.begin(), s.controls.end(), [&](const auto &item) { return item.enabled && item.id == s.focus; })) {
                 for (const auto &item : s.controls) { if (item.enabled) { s.focus = item.id; break; } }
             }
         } else s.controls.clear();
@@ -1929,8 +2023,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(22,56);ImGui::TextWrapped("%s",target.c_str());
                 const float sw=185*px;
                 auto parameter=[&](float y,const char *id,const char *label,float &v,float low,float high,const char *fmt){at(22,y);ImGui::SetNextItemWidth(sw);return slider(id,label,v,low,high,fmt);};
-                parameter(94,"ps_vinyl_u","Position U",s.u,0,1,"%.3f");
-                parameter(134,"ps_vinyl_v","Position V",s.v,0,1,"%.3f");
+                parameter(94,"ps_vinyl_u","Position X",s.u,0,1,"%.3f");
+                parameter(134,"ps_vinyl_v","Position Y",s.v,0,1,"%.3f");
                 parameter(174,"ps_vinyl_rot","Rotation",s.rotation,-180,180,"%.0f deg");
                 const float old_width=s.width,old_height=s.height;
                 const bool width_changed=parameter(214,"ps_vinyl_w","Width",s.width,.01f,1,"%.3f");
@@ -1940,14 +2034,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(22,334);if(toggle("ps_vinyl_aspect","Lock aspect",s.aspect_locked,{162*px,34*px}))s.aspect_locked=!s.aspect_locked;
                 at(192,334);if(toggle("ps_vinyl_flip","Flip",s.transform_flip,{162*px,34*px})){s.transform_flip=!s.transform_flip;s.last_transform_u=-1;}
                 if(s.mode==PaintMode::Placement){
-                    at(22,374);if(button("ps_vinyl_projection",s.projector_mode?"Projection: surface":"Projection: UV",{332*px,34*px})){if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}s.projector_mode=!s.projector_mode;s.last_transform_u=-1;}
+                    at(22,374);if(button("ps_vinyl_projection",s.projector_mode?"Paint on: car":"Paint on: flat sheet",{332*px,34*px})){if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}s.projector_mode=!s.projector_mode;s.last_transform_u=-1;}
                     constexpr const char* mirrors[]={"Mirror: off","Mirror: readable pair","Mirror: exact reflection","Mirror: independent copy"};
                     at(22,414);if(button("ps_vinyl_mirror",mirrors[s.mirror_mode],{332*px,34*px})){if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}s.mirror_mode=(s.mirror_mode+1)%4;s.mirror=s.mirror_mode!=0;s.last_transform_u=-1;}
                 } else if(s.mirror){
                     at(22,374);if(button("ps_vinyl_mirror_mode",s.mirror_mode==1?"Mirror: readable pair":"Mirror: exact reflection",{332*px,34*px})){s.mirror_mode=s.mirror_mode==1?2:1;studio.set_mirror_readable(s.selected_layer,s.mirror_mode==1);s.last_transform_u=-1;}
                     at(22,414);if(button("ps_vinyl_unlink","Unlink pair",{332*px,34*px})){if(studio.unlink_mirror(s.selected_layer))s.mirror=false;}
                 }
-                if(s.projector_mode){parameter(454,"ps_vinyl_depth","Surface depth",s.projector_depth,.005f,1,"%.3f");parameter(494,"ps_vinyl_angle","Normal angle",s.projector_angle,1,89,"%.0f deg");}
+                if(s.projector_mode){parameter(454,"ps_vinyl_depth","Wrap depth",s.projector_depth,.005f,1,"%.3f");parameter(494,"ps_vinyl_angle","Wrap angle",s.projector_angle,1,89,"%.0f deg");}
                 at(22,538);if(button("ps_transform_camera","Camera",{332*px,34*px}))begin_camera();
                 const uint32_t triangle=s.projector_mode?s.projector_triangle:UINT32_MAX;
                 const auto changed_transform=[&]{return s.u!=s.last_transform_u||s.v!=s.last_transform_v||s.width!=s.last_transform_w||s.height!=s.last_transform_h||s.rotation!=s.last_transform_rot||s.vinyl_skew!=s.last_vinyl_skew||triangle!=s.last_projector_triangle||s.projector_depth!=s.last_projector_depth||s.projector_angle!=s.last_projector_angle;};
@@ -1983,6 +2077,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.transform_flip=s.upright_flip=dot(horizontal,vec(camera.right))<0;
                 };
                 if(s.mode==PaintMode::Placement){
+                    const paint_studio::Studio::Batch one_repaint(studio);
                     if(s.position_valid && !s.preview_layer && changed_transform()&&studio.begin_edit()){
                         settle_on_panel();
                         s.preview_layer=s.text_placement?studio.add_text_layer(s.text,s.u,s.v,s.width,s.height,s.rotation,s.text_fill,s.mirror,s.text_style):studio.add_stripe_or_decal(kPaintShapes[s.selected_shape].shape,s.u,s.v,s.width,s.height,s.rotation,s.art_color,s.mirror);
@@ -1997,7 +2092,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     }
                     at(22,578);if(button("ps_stamp_vinyl","Place artwork",{332*px,40*px},s.position_valid&&s.preview_layer!=0&&s.projector_valid&&(s.anchor_locked||s.last_input_pad))){
                         if(s.mirror_mode==3)studio.unlink_mirror(s.preview_layer);
-                        if(studio.commit_edit()){s.selected_layer=s.preview_layer;s.preview_layer=0;ps_mode(PaintMode::Browse);ps_show_toast("Artwork added");}
+                        if(studio.commit_edit()){s.selected_layer=s.preview_layer;s.preview_layer=0;ps_mode(PaintMode::Browse,s.text_placement?"":kPaintShapes[s.selected_shape].id);ps_show_toast("Artwork added");}
                     }
                 } else {
                     if(changed_transform())update_transform(s.selected_layer,s.transform_flip);
@@ -2627,7 +2722,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     const auto &layer=*it;
                     if(layer.id==s.preview_layer)continue;
                     const auto a=ImGui::GetCursorScreenPos();
-                    if(button("ps_stack_"+std::to_string(layer.id),"##row",{-1,54*px},s.mode==PaintMode::Browse,s.selected_layer==layer.id))s.selected_layer=layer.id;
+                    if(button("ps_stack_"+std::to_string(layer.id),"##row",{-1,54*px},s.mode==PaintMode::Browse,s.selected_layer==layer.id)) {
+                        s.selected_layer=layer.id;
+                        // With a controller, choosing a layer goes straight to its controls.
+                        if(s.last_input_pad){if(s.tab!=PaintTab::Layers)ps_switch_tab(studio,PaintTab::Layers);s.focus="ps_layer_select_"+std::to_string(layer.id);}
+                    }
                     widgets.back().label=layer.name;
                     const auto b=ImGui::GetItemRectMax();
                     auto *draw=ImGui::GetWindowDrawList();
@@ -2822,10 +2921,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_replace_cancel","Cancel",{-1,42*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact) {
                 const bool hex=s.mode==PaintMode::Hex,save=s.mode==PaintMode::SaveAs,layer_name=s.mode==PaintMode::LayerName,gallery_text=s.mode==PaintMode::GalleryText,exact=s.mode==PaintMode::ScalarExact;
-                ImGui::TextColored(accent,hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME REUSABLE GROUP":s.text_target==7?"NAME PRESET VARIANT":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"ENTER EXACT VALUE":"EDIT TEXT / NUMBER");
+                ImGui::TextColored(accent,hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME REUSABLE GROUP":s.text_target==7?"NAME PRESET VARIANT":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"TYPE A NUMBER":"EDIT TEXT / NUMBER");
+                if(exact)ImGui::Text("%s, from %g to %g",s.scalar_label.c_str(),s.scalar_lo,s.scalar_hi);
                 char *dst=hex?s.hex:s.text;const size_t cap=hex?sizeof(s.hex):sizeof(s.text);
                 if(s.last_input_pad){
                     if((pressed&PAD_SQUARE)&&dst[0]){
+                        s.scalar_replace=false;
                         size_t n=std::strlen(dst)-1;
                         while(n&&(static_cast<unsigned char>(dst[n])&0xc0)==0x80)--n;
                         dst[n]=0;
@@ -2837,7 +2938,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const bool lettering=s.mode==PaintMode::Text;
                 const char *keys=hex?"0123456789ABCDEF":exact?"0123456789.-":lettering?"1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ#":"1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ-_.";
                 int index=0;for(const char *p=keys;*p;++p,++index){if(index%10)ImGui::SameLine();char label[2]={*p,0};
-                    if(button("ps_key_"+std::to_string(index),label,{(mw-100*scale)/10,32*scale})){const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=*p;dst[n+1]=0;}}}
+                    if(button("ps_key_"+std::to_string(index),label,{(mw-100*scale)/10,32*scale})){if(exact&&s.scalar_replace)dst[0]=0;s.scalar_replace=false;const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=*p;dst[n+1]=0;}}}
                 if(!hex&&!exact&&button("ps_key_space","Space",{100*scale,0})){const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=' ';dst[n+1]=0;}}ImGui::SameLine();
                 if(button("ps_key_backspace","Backspace")){const auto len=std::strlen(dst);if(len)dst[len-1]=0;}ImGui::SameLine();
                 if(button("ps_key_clear","Clear"))dst[0]=0;
@@ -3301,28 +3402,41 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(!drawing&&s.drawing){if(s.tool==PaintTool::Brush||s.tool==PaintTool::Eraser)studio.commit_edit();s.drawing=false;}
     }
     const bool camera_surface=s.mode==PaintMode::Camera&&ps_mouse_allowed()&&!io.WantCaptureMouse&&g_my>=stage_top&&g_my<dock_y;
-    if((!modal&&surface)||camera_surface){if(rmb){if(s.mode==PaintMode::Camera&&s.camera_pan)studio.pan_camera(-dx*.004f,dy*.004f);else studio.orbit_camera(dx*.006f,dy*.005f);}else if(mmb){studio.pan_camera(-dx*.004f,dy*.004f);}if(s.wheel_delta!=0)studio.zoom_camera(-s.wheel_delta*.55f);}
+    if((!modal&&surface)||camera_surface){if(rmb){if(s.mode==PaintMode::Camera&&s.camera_pan)studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);else studio.orbit_camera(dx*turn,dy*turn*.85f);}else if(mmb){studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);}if(s.wheel_delta!=0)studio.zoom_camera(-s.wheel_delta*.55f);}
     s.previous_lmb=lmb;s.wheel_delta=0;s.select_id.clear();
     if(!studio.hud_hidden()) {
     if(window("##PaintShopFooter",0,h-footer_h,w,footer_h)){
         using Hint=std::pair<const char*,const char*>;
         std::vector<Hint> hints;
+        // A says what it will do to the control that has focus.
+        std::string action="Select";
+        if(const auto it=std::find_if(widgets.begin(),widgets.end(),[&](const auto &item){return item.id==s.focus;});it!=widgets.end()){
+            if(it->role=="slider")action="Adjust "+it->label;
+            else if(s.mode==PaintMode::Browse&&s.tab==PaintTab::Vinyl&&it->id.starts_with("ps_vinyl_"))action="Place";
+            else if(it->id.starts_with("ps_stack_")&&it->id!="ps_stack_add")action="Edit layer";
+            else if(it->id.starts_with("ps_layer_select_"))action="Select";
+            else if(it->role=="swatch")action="Apply";
+            else if(const auto colon=it->label.find(':');colon!=std::string::npos)action="Change "+it->label.substr(0,colon);
+            else if(!it->label.empty()&&it->label.size()<=22&&!it->label.starts_with("##"))action=it->label;
+        }
+        const bool in_settings=(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)&&!s.focus.empty()&&s.focus!=(s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply");
         if(s.last_input_pad){
-            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"LS","Adjust"},{"D-pad","Fine"},{"X","Exact value"},{"A","Commit"},{"B","Cancel"}};
+            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"LS","Adjust"},{"D-pad","Small steps"},{"X","Type a number"},{"Y","Reset"},{"A","Keep"},{"B","Put back"}};
             else if(s.mode==PaintMode::Camera)hints={{"RS","Orbit"},{"LT/RT","Zoom"},{"D-pad","View preset"},{"A","Select"},{"Y","Done"},{"B","Restore camera"}};
-            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LS","Move"},{"D-pad","Controls"},{"LT/RT","Scale"},{"RS","Rotate"},{"A","Commit"},{"B","Cancel"}};
+            else if(in_settings)hints={{"D-pad","Choose"},{"A",action.c_str()},{"View","Back to car"},{"Y","Camera"},{"B","Cancel"}};
+            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LS","Move"},{"D-pad","Nudge"},{"RS","Turn"},{"LT/RT","Size"},{"LB+RS","Look around"},{"View","Settings"},{"A","Place"},{"B","Cancel"}};
             else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LS","Aim at paint"},{"D-pad","Fine"},{"A","Sample"},{"B","Cancel eyedropper"}};
             else if(s.mode==PaintMode::Color)hints={{"LS","Hue / saturation"},{"D-pad","Fine"},{"LT/RT","Value"},{"A","Done"},{"B","Cancel"}};
-            else if(modal)hints={{"D-pad","Navigate"},{"A","Select"},{"B","Cancel"}};
+            else if(modal)hints={{"D-pad","Navigate"},{"A",action.c_str()},{"B","Cancel"}};
             else if(direct_garage)hints={{"D-pad","Navigate"},{"A","Open"},{"B","Return"},{"Y","Camera"},{"RS","Orbit"}};
-            else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
-            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A","Place"},{"X","Brush / UV"},{"Y","Camera"},{"LB/RB","Tab"},{"B","Back"}};
+            else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"A",action.c_str()},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
+            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action.c_str()},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush / UV"},{"Y","Camera"},{"B","Back"}};
             else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
-            else hints={{"D-pad","Navigate"},{"A","Apply"},{"B","Back"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Y","Camera"},{"Menu","Commands"}};
+            else hints={{"D-pad","Navigate"},{"A",action.c_str()},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
         }else{
             if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"← / →","Fine adjust"},{"Enter","Commit"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Camera)hints={{"RMB","Orbit"},{"Wheel","Zoom"},{"Enter","Done"},{"Esc","Restore camera"}};
-            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LMB","Surface"},{"[ / ]","Rotate"},{"Enter","Commit"},{"Esc","Cancel"}};
+            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LMB","Surface"},{"Arrows","Nudge"},{"[ / ]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LMB","Sample paint"},{"Esc","Cancel eyedropper"}};
             else if(s.mode==PaintMode::Color)hints={{"Drag","Hue / saturation"},{"HEX","Exact color"},{"Enter","Apply"},{"Esc","Cancel"}};
             else if(modal)hints={{"Click / Tab","Navigate"},{"Enter","Confirm"},{"Esc","Cancel"}};
@@ -3354,7 +3468,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     ImGui::PopStyleColor(19);ImGui::PopStyleVar(9);io.FontGlobalScale=prev_scale;ImGui::PopFont();
     if(mode_at_layout==s.mode&&tab_at_layout==s.tab&&page_at_layout==native_garage::page()){
         s.controls=widgets;
-        if(std::none_of(s.controls.begin(),s.controls.end(),[&](const auto& item){return item.enabled&&item.id==s.focus;})){for(const auto& item:s.controls){if(item.enabled){s.focus=item.id;break;}}}
+        if(!ps_keeps_focus()&&std::none_of(s.controls.begin(),s.controls.end(),[&](const auto& item){return item.enabled&&item.id==s.focus;})){
+            if(auto id=paint_shop_input::region_focus(s.controls,paint_shop_input::Region::Panel);!id.empty())s.focus=id;
+            else for(const auto& item:s.controls){if(item.enabled){s.focus=item.id;break;}}}
     }else s.controls.clear();
     const auto audit=[&](const char *id,std::string value){widgets.push_back({id,std::move(value),"status",0,0,0,0,false,false});};
     const auto audit_mode=[](PaintMode mode) -> const char* {
@@ -3568,6 +3684,10 @@ void load_menu_art() {
     if (loaded) return;
     ui_art::load(g_game_root, add_texture);
     ui_preview::init(g_game_root, add_texture);
+    ui_preview::set_added_track_pictures([](const std::string &name) {
+        const auto *t = mod_tracks::find(name);
+        return t ? host_path_utf8(t->picture) : std::string();
+    });
     loaded = true;
 }
 
@@ -3667,6 +3787,10 @@ void ensure_context() {
     g_font_gen++;
     g_menu = std::make_unique<frontend::Menu>(g_config);
     g_menu->set_music(std::make_shared<MusicAdapter>());
+    g_menu->set_workshop(workshop_ui::create(EOD_RECOMP_VERSION, [](const std::string &mod_id) {
+        for (const auto &t : mod_tracks::list()) if (t.mod_id == mod_id) return t.name;
+        return std::string();
+    }));
     g_net = std::shared_ptr<game_frontend::Network>(&netplay::session(), [](game_frontend::Network *) {});
     g_menu->set_network(g_net);
     g_context = true;
@@ -3787,10 +3911,6 @@ frontend::Input gather_input(bool &toggled) {
         if (pr || f.dx || f.dy) {
             bool xbox = false;
             overlay_platform_device(p, &xbox);
-    g_menu->set_workshop(workshop_ui::create(EOD_RECOMP_VERSION, [](const std::string &mod_id) {
-        for (const auto &t : mod_tracks::list()) if (t.mod_id == mod_id) return t.name;
-        return std::string();
-    }));
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
         // menu actions follow the player's remap (Config::menu_pad, a permutation of the eight face/shoulder buttons)
@@ -4579,6 +4699,7 @@ void overlay_frame() {
         any |= overlay_platform_keys_held();  // e.g. the Esc/Enter that closed the menu: not a game press
         if (!any) g_release_wait = false;
     }
+    workshop::service().set_racing(!g_open && !results_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
     const std::string strip = netplay::session().strip();
     const auto *event_results = netplay::session().event_results();
     // First-launch cook / cooked-file check (src/core/engine.h), drawn over the hub and the game.
@@ -4665,7 +4786,7 @@ void overlay_frame() {
         static const char *kMultiCards[3] = {"QUICK MATCH", "SERVER BROWSER", "CREATE SERVER"};
         static const char *kRuleTabs[4] = {"MODE RULES", "FEATS & WEAPONS", "PHYSICS & SCALE", "BOTS & ROLES"};
         static const char *kModeCats[4] = {"ALL", "RETAIL", "PARTY & ARENA", "MY CUSTOM MODES"};
-        static const char *kMapCats[3] = {"ALL MAPS", "RETAIL TRACKS", "CUSTOM MAPS (.EODMAP)"};
+        static const char *kMapCats[3] = {"ALL MAPS", "RETAIL TRACKS", "MOD & CUSTOM MAPS"};
         static const char *kCarCats[7] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"};
         const auto &rows = g_menu->rows();
         const auto browser_items = (g_menu->sub_screen() == frontend::Menu::SubScreen::ModeBrowser ||
@@ -4699,7 +4820,6 @@ void overlay_frame() {
                 wd.label = (ht.index >= 0 && ht.index < 3) ? kMultiCards[ht.index] : wd.id;
                 wd.role = "card";
                 wd.selected = (g_menu->multi_selected() == ht.index);
-    workshop::service().set_racing(!g_open && !results_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
                 break;
             case frontend_draw::HitTab:
                 wd.id = "tab:" + std::to_string(ht.index);
@@ -5274,6 +5394,24 @@ bool overlay_latest(OverlayDraw &out) {
 
 bool overlay_changed() { return g_changed.exchange(false); }
 
+uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba) {
+    std::lock_guard<std::mutex> lk(g_tex_mtx);
+    if (id == 0 || id > g_tex.size()) {
+        g_tex.push_back({w, h, std::move(rgba), 1});
+        return (uint32_t)g_tex.size();
+    }
+    // The renderer may still be copying the old pixels: they are kept for the next few replacements.
+    static std::deque<std::vector<uint32_t>> retired;
+    Tex &t = g_tex[id - 1];
+    retired.push_back(std::move(t.px));
+    if (retired.size() > 8) retired.pop_front();
+    t.w = w;
+    t.h = h;
+    t.px = std::move(rgba);
+    ++t.gen;
+    return id;
+}
+
 bool overlay_texture(uint32_t id, OverlayTexture &out) {
     std::lock_guard<std::mutex> lk(g_tex_mtx);
     if (id == 0 || id > g_tex.size()) return false;
@@ -5357,21 +5495,3 @@ __attribute__((weak)) bool overlay_platform_picked_file(std::string &) { return 
 __attribute__((weak)) bool overlay_platform_display(int *, int *) { return false; }
 __attribute__((weak)) std::string overlay_platform_mods_root() { return g_game_root + "/mods"; }
 #endif
-uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba) {
-    std::lock_guard<std::mutex> lk(g_tex_mtx);
-    if (id == 0 || id > g_tex.size()) {
-        g_tex.push_back({w, h, std::move(rgba), 1});
-        return (uint32_t)g_tex.size();
-    }
-    // The renderer may still be copying the old pixels: they are kept for the next few replacements.
-    static std::deque<std::vector<uint32_t>> retired;
-    Tex &t = g_tex[id - 1];
-    retired.push_back(std::move(t.px));
-    if (retired.size() > 8) retired.pop_front();
-    t.w = w;
-    t.h = h;
-    t.px = std::move(rgba);
-    ++t.gen;
-    return id;
-}
-
