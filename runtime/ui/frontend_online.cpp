@@ -275,6 +275,11 @@ void Menu::rows_online(std::vector<Row> &r) {
     r.push_back(info("ai_summary", "AI DRIVERS", ai < 0 ? "EVENT DEFAULT" : std::to_string(ai),
                      "Set in RACE RULES. Humans plus AI never exceed 128 cars."));
 
+    if (s.phase == P::Lobby && s.is_host)
+        r.push_back(action("open_dares", s.dare ? "CHANGE THE DARE" : "PLAY A DARE", "[ CHOOSE ]",
+                           "Any of the 30 dares, for everyone here. Each player gets the dare's car, and only the player who finishes first wins it."));
+    else if (s.phase == P::Lobby && s.dare)
+        r.push_back(info("dare", "DARE", "ONLY FIRST PLACE WINS IT", "Everyone gets the dare's car. Finish first and the win is yours."));
     if (s.phase == P::Lobby) {
         r.push_back(action("open_car_browser", "BROWSE CARS", "[ BY CLASS & MODS ]",
                            "Visual Car Selector sorted by class (Compact, Midsize, Muscle, Special, Trailers & Modded)."));

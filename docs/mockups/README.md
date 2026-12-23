@@ -5,7 +5,7 @@ For agents. Mock-ups define how a screen looks and behaves before it is built in
 |---|---|---|---|
 | Workshop, mod manager, lobby mod sharing, hero shots | `workshop/to-build/index.html` | TO BUILD: signed off by the owner 2026-12-23. Workshop and My Mods are in the game; lobby, hero shots and own designs are not | `docs/WORKSHOP_SPEC.md` |
 | Home, top bar, Quick Race, split-screen join, Custom rules | `main_menu/current/index.html` | CURRENT: waiting for the owner. First step of moving the whole unified UI to the Workshop look | `main_menu/README.md` |
-| Dares and Feats, with the new Home tile | `feats_dares/current/index.html` | CURRENT: waiting for the owner | `feats_dares/README.md` |
+| Dares and Feats, with the new Home tile | `feats_dares/to-build/index.html` | TO BUILD: signed off by the owner 2026-12-24 | `feats_dares/README.md` |
 | Paint Shop: choosing and placing a vinyl | `paint_shop/current/index.html` | CURRENT: waiting for the owner | `paint_shop/README.md` |
 | Workshop flow test | `workshop/archive/01-low-fidelity/index.html` | ARCHIVED: replaced by the above | same |
 | Garage, Paint Shop, Parts, Design Library (81 screens) | `paint_shop/remaster/index.html` | BUILT in part: approved targets, check the acceptance file for what is live | `docs/PAINT_SHOP_*.md` |

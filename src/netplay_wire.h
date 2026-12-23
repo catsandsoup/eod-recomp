@@ -75,6 +75,7 @@ inline void put_rules(Writer &w, const match_rules::Rules &r) {
     w.u16(static_cast<uint32_t>(c.kills)); w.u16(static_cast<uint32_t>(c.time_limit_s));
     w.u8(static_cast<uint32_t>(c.flags)); w.u8(static_cast<uint32_t>(c.laps));
     w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.targets)));
+    w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.drivers)));
 }
 inline match_rules::Rules get_rules(Reader &r) {
     match_rules::Rules out;
@@ -82,6 +83,7 @@ inline match_rules::Rules get_rules(Reader &r) {
     out.flags = static_cast<int>(r.u8()); out.laps = static_cast<int>(r.u8());
     if (!r.ok) return match_rules::Rules{};
     if (r.p < r.e) out.targets = static_cast<int>(static_cast<int8_t>(r.u8()));
+    if (r.p < r.e) out.drivers = static_cast<int>(static_cast<int8_t>(r.u8()));
     return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
 }
 inline void put_event_results(Writer &w, const std::vector<EventResultRow> &rows) {

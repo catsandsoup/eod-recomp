@@ -73,6 +73,8 @@
 #include "ui_preview.h"
 #include "../../src/menu_car.h"
 #include "play_ui.h"
+#include "dares_page.h"
+#include "../../src/special_events.h"
 #include "workshop_ui.h"
 #include "../../src/workshop_service.h"
 #include "../../src/career_upgrades.h"
@@ -181,7 +183,23 @@ uint32_t ps_ensure_ui_texture(uint32_t &texture, const uint8_t (&png)[N]) {
     return texture;
 }
 
-std::string shown_car(const std::string &stem) { const auto title = added_car::title(stem); return title.empty() ? stem : title; }
+// File names as a player reads them: "slant_stripe" is "Slant stripe".
+std::string shown_name(std::string name) {
+    std::replace(name.begin(), name.end(), '_', ' ');
+    if (!name.empty()) name[0] = char(std::toupper(static_cast<unsigned char>(name[0])));
+    return name;
+}
+std::string shown_car(const std::string &stem) { const auto title = added_car::title(stem); return title.empty() ? shown_name(stem) : title; }
+// A design the player never named is told apart by its car and when it was made (the end of its id, in microseconds).
+std::string shown_design(const paint_library::DesignSummary &design) {
+    if (design.title != "Untitled Design") return design.title;
+    const auto at = design.design_id.rfind('_');
+    const time_t made = at == std::string::npos ? 0 : time_t(std::strtoll(design.design_id.c_str() + at + 1, nullptr, 10) / 1000000);
+    const std::tm *when = made > 0 ? std::localtime(&made) : nullptr;
+    char text[32];
+    if (!when || !std::strftime(text, sizeof text, "%b %d, %H:%M", when)) return shown_car(design.car_stem);
+    return shown_car(design.car_stem) + ", " + text;
+}
 
 menu_input::PadEdges g_pads[4];
 frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
@@ -885,7 +903,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     if(s.last_input_pad)io.MousePos={-FLT_MAX,-FLT_MAX};
     const float prev_scale=io.FontGlobalScale;
     ImFont *font=g_font_paint_body?g_font_paint_body:(g_font_main?g_font_main:ImGui::GetFont());
-    io.FontGlobalScale=16.f*(scale/1.5f)/std::max(1.f,font->FontSize);
+    io.FontGlobalScale=18.f*(scale/1.5f)/std::max(1.f,font->FontSize);
     ImGui::PushFont(font);
     const auto accent=ImVec4(1.f,.66f,.30f,1);
     const auto ink=ImVec4(.93f,.94f,.95f,1);
@@ -898,7 +916,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     // The panels keep their reference layout and are drawn larger, so their words can be read from a sofa.
     constexpr float kPanelZoom=1.35f;
     const auto zoom=[&](float k){
-        px=base_px*k;scale=base_scale*k;io.FontGlobalScale=16.f*(scale/1.5f)/std::max(1.f,font->FontSize);
+        px=base_px*k;scale=base_scale*k;io.FontGlobalScale=18.f*(scale/1.5f)/std::max(1.f,font->FontSize);
         auto &style=ImGui::GetStyle();
         style.WindowPadding={12*scale,8*scale};style.FramePadding={8*scale,5*scale};style.ItemSpacing={7*scale,6*scale};style.ScrollbarSize=8*scale;
     };
@@ -1177,9 +1195,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)enabled=false;
         ImGui::PushID(id.c_str());ImGui::BeginDisabled(!enabled);
         using Tone=paint_ui::kit::ControlTone;
-        const bool primary=id=="ps_custom_apply"||id=="ps_stamp_vinyl"||id=="ps_transform_apply"||id=="ps_wear_apply"||id=="ps_gallery_publish"||id=="ps_gallery_view_design"||id=="ps_import_confirm"||id=="ps_import_decal"||id=="ps_room_send"||id=="ps_camera_done"||id=="ps_save_as_confirm"||id=="garage_part_confirm"||id=="ps_replace_confirm";
+        const bool primary=id=="ps_modal_save"||id=="ps_custom_apply"||id=="ps_stamp_vinyl"||id=="ps_transform_apply"||id=="ps_wear_apply"||id=="ps_gallery_publish"||id=="ps_gallery_view_design"||id=="ps_import_confirm"||id=="ps_import_decal"||id=="ps_room_send"||id=="ps_camera_done"||id=="ps_save_as_confirm"||id=="garage_part_confirm"||id=="ps_replace_confirm";
         const bool destructive=id=="ps_modal_discard"||id=="ps_exit"||id.starts_with("ps_layer_del_")||id=="ps_gallery_unlist";
-        const auto tone=primary?Tone::Primary:id=="ps_save"||id=="ps_modal_save"?Tone::Saved:destructive?Tone::Destructive:Tone::Neutral;
+        const auto tone=primary?Tone::Primary:id=="ps_save"?Tone::Saved:destructive?Tone::Destructive:Tone::Neutral;
         ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(0,0,0,0));
@@ -1199,7 +1217,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const char *end=std::strstr(label,"##");
         const std::string visible= end?std::string(label,end):std::string(label);
         if(!visible.empty()) {
-            const float font_size=std::min(ImGui::GetFontSize(),17.f*px);
+            const float font_size=std::min(ImGui::GetFontSize(),18.f*px);
             const auto ts=font->CalcTextSizeA(font_size,FLT_MAX,0,visible.c_str());
             draw->PushClipRect({a.x+4.f*px,a.y},{b.x-4.f*px,b.y},true);
             const auto icon_col=enabled?(primary?IM_COL32(37,24,10,255):selected||glow>.4f?
@@ -1231,7 +1249,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         draw->PushClipRect(a,b,true);
         paint_ui::kit::DrawActionIcon(draw,std::string_view(label)=="Hidden"?"ps_layer_hidden_":
             std::string_view(label)=="Unlock"?"ps_layer_unlock_":std::string_view(id),{mid,a.y+28*px},(id.starts_with("ps_camera_")?34:27)*px,color);
-        const float size=13*px;
+        const float size=16*px;
         const float tw=font->CalcTextSizeA(size,FLT_MAX,0,label).x;
         draw->AddText(font,size,{mid-tw*.5f,a.y+51*px},color,label);
         draw->PopClipRect();
@@ -1251,7 +1269,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const auto col=widget.enabled?paint_ui::tokens::col_text_primary():paint_ui::tokens::col_text_dim(140);
         const bool icon=b.x-a.x>210*px&&paint_ui::kit::DrawActionIcon(draw,id,{a.x+20*px,mid},18*px,col);
         draw->PushClipRect(a,{b.x-50*px,b.y},true);
-        draw->AddText(font,15*px,{a.x+(icon?38:11)*px,mid-7.5f*px},col,label);
+        draw->AddText(font,17*px,{a.x+(icon?38:11)*px,mid-8.5f*px},col,label);
         draw->PopClipRect();
         return fired;
     };
@@ -1270,8 +1288,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         paint_ui::kit::DrawProgressTrack(draw,a,b,progress,px);
         if(size.y>=16.f*px) {
             char text[16];std::snprintf(text,sizeof(text),"%.0f%%",std::clamp(progress,0.f,1.f)*100.f);
-            const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,text);
-            paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+(size.x-ts.x)*.5f,a.y+(size.y-ts.y)*.5f},paint_ui::tokens::col_text_primary(),text,px);
+            const auto ts=font->CalcTextSizeA(16*px,FLT_MAX,0,text);
+            paint_ui::kit::DrawShadowedText(draw,font,16*px,{a.x+(size.x-ts.x)*.5f,a.y+(size.y-ts.y)*.5f},paint_ui::tokens::col_text_primary(),text,px);
         }
     };
     auto divider=[&] {
@@ -1413,11 +1431,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     auto heading=[&](const char *label,float size=21.f){
         ImFont *display=g_font_main?g_font_main:font;
         ImGui::PushFont(display);
-        ImGui::SetWindowFontScale(size*font->FontSize/(16.f*display->FontSize));
+        ImGui::SetWindowFontScale(size*font->FontSize/(18.f*display->FontSize));
         // SetWindowFontScale multiplies the global scale; correct for fonts with different sizes.
         ImGui::TextUnformatted(label);
         ImGui::SetWindowFontScale(1.f);ImGui::PopFont();
     };
+    auto panel_title=[&](std::string label){for(char &ch:label)ch=char(std::toupper(static_cast<unsigned char>(ch)));heading(label.c_str());};
     auto property=[&](const char *label,const std::string &value){
         const auto a=ImGui::GetCursorScreenPos();
         const float width=ImGui::GetContentRegionAvail().x;
@@ -1468,7 +1487,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             else if(direct_garage)hints={{"D-pad","Navigate"},{"A","Open"},{"B","Return"},{"Y","Camera"},{"RS","Orbit"}};
             else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"A",action},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
             else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush / UV"},{"Y","Camera"},{"B","Back"}};
-            else if(s.tab==PaintTab::Base)hints={{"D-pad","Choose"},{"A",action},{"X","Custom colour"},{"LB/RB","Tab"},{"L3/R3","Undo / redo"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Y","Camera"},{"B","Back"}};
+            else if(s.tab==PaintTab::Base)hints={{"D-pad","Choose"},{"A",action},{"X","Custom color"},{"LB/RB","Tab"},{"L3/R3","Undo / redo"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Y","Camera"},{"B","Back"}};
             else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
             else hints={{"D-pad","Navigate"},{"A",action},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
         }else{
@@ -1558,7 +1577,6 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImFont *disp_font = g_font_main ? g_font_main : font;
         ImFont *body_font = g_font_paint_body ? g_font_paint_body : disp_font;
         const float pulse = g_ps_anim.glow_pulse();
-        const bool is_pad = s.last_input_pad;
 
         const float wf = static_cast<float>(w), hf = static_cast<float>(h);
         // The invisible window that holds the card's hitboxes.
@@ -1633,7 +1651,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                    paint_ui::tokens::col_amber_bright(), 2.f * px);
                 }
                 if (i < 2) {
-                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px,
                                                     {px_cur + pw + 2.f * px, card_a.y + 21.f * px},
                                                     paint_ui::tokens::col_text_dim(), "/", px);
                 }
@@ -1686,11 +1704,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 paint_ui::kit::DrawGlossySwatch(fdraw, sa, sb, rgba, px, is_sel, hov, is_foc, sw_anim, pulse, enamel_tex);
             }
             if (!total_count) {
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 14.f * px,
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px,
                                                 {grid_x, grid_y + 54.f * px},
                                                 paint_ui::tokens::col_text_muted(),
                                                 s.palette_page == 1 ? "Pick a color to fill Recent."
-                                                                    : "Add colours in Custom colour.", px);
+                                                                    : "Add colors in Custom color.", px);
             }
             if (!preview) ps_cancel_preview(studio);
 
@@ -1706,13 +1724,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.swatch_page = (s.swatch_page + 1) % page_count;
                     play(frontend::Sound::Move);
                 }
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {grid_x + 8.f * px, py + 2.f * px},
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {grid_x + 8.f * px, py + 2.f * px},
                                                 hp ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(), "<", px);
                 char pg_lbl[16];
                 std::snprintf(pg_lbl, sizeof(pg_lbl), "%d / %d", s.swatch_page + 1, page_count);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 12.f * px, {grid_x + 42.f * px, py + 3.f * px},
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {grid_x + 42.f * px, py + 3.f * px},
                                                 paint_ui::tokens::col_text_muted(), pg_lbl, px);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {grid_x + 96.f * px, py + 2.f * px},
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {grid_x + 96.f * px, py + 2.f * px},
                                                 hn ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(), ">", px);
             }
 
@@ -1726,20 +1744,20 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const ImVec2 ca{cx, ft_y + 16.f * px}, cb{cx + 38.f * px, ft_y + 52.f * px};
                 paint_ui::WidgetAnim idle;
                 paint_ui::kit::DrawGlossySwatch(fdraw, ca, cb, rgba, px, false, false, false, idle, 1.f, enamel_tex);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 2.f * px},
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {cb.x + 10.f * px, ca.y + 2.f * px},
                                                 paint_ui::tokens::col_text_muted(), cap, px);
                 if (show_hex) {
                     char hb[12];
                     std::snprintf(hb, sizeof(hb), "#%02X%02X%02X",
                                   paint_studio::rgba_r(rgba), paint_studio::rgba_g(rgba), paint_studio::rgba_b(rgba));
-                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 14.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
                                                     paint_ui::tokens::col_text_primary(), hb, px);
                 } else {
                     const auto *region = ps_part_target(s.paint_target);
                     const auto finish = region ? ps_part_finish(studio, *region) : studio.active_finish();
                     const char *fn = region && is_unglossed(region->part) ? "Color"
                         : finish == FinishKind::Solid ? "Gloss" : paint_studio::finish_kind_name(finish);
-                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
+                    paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
                                                     paint_ui::tokens::col_text_primary(210), fn, px);
                 }
             };
@@ -1753,14 +1771,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const bool fire = invisible_hit(id, label, "button", pa, {pw, 32.f * px}, true, false, hov, act);
                 g_ps_anim.update(id, hov, s.focus == id, act);
                 paint_ui::kit::DrawControlFace(fdraw,pa,{pa.x+pw,pa.y+32.f*px},px,paint_ui::kit::ControlTone::Neutral,true,hov,act,false);
-                const ImVec2 lsz = body_font->CalcTextSizeA(13.f * px, FLT_MAX, 0.f, label);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
+                const ImVec2 lsz = body_font->CalcTextSizeA(16.f * px, FLT_MAX, 0.f, label);
+                paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px,
                                                 {pa.x + (pw - lsz.x) * 0.5f, pa.y + (32.f * px - lsz.y) * 0.5f},
                                                 hov ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_primary(),
                                                 label, px);
                 return fire;
             };
-            if (glass_pill("ps_custom_color_toggle", "Custom colour", {card_a.x + 22.f * px, card_b.y - 46.f * px}, 160.f * px)) {
+            if (glass_pill("ps_custom_color_toggle", "Custom color", {card_a.x + 22.f * px, card_b.y - 46.f * px}, 160.f * px)) {
                 play(frontend::Sound::Select);
                 ps_color_open(studio);
             }
@@ -1910,7 +1928,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(window(library_page?"##GalleryBrowsePane":"##PaintShopDock",library_page?32*px:w-408*px,
                   panel_top,library_page?1120*px:376*px,
                   library_page?std::min(754*px,860*unit-panel_top):compact_height)) {
-            at(library_page?0:18,library_page?2:14);heading(direct_garage?(parts?(part_selection.category.empty()?"PARTS":part_selection.category.c_str()):"GARAGE"):library_page?(s.library_page==2?"COMMUNITY DESIGNS":s.library_page==1?"SHARED WITH ME":s.library_page==3?"STOCK LIVERIES":s.library_page==4?"THIS ROOM":"MY DESIGNS"):s.tab==PaintTab::Base?(s.mode==PaintMode::Color?"COLOR PICKER":"BODY COLOR"):s.tab==PaintTab::Finish&&!s.wear_open?"PAINT FINISHES":kPaintTabLabels[static_cast<int>(s.tab)]);
+            at(18,14);panel_title(direct_garage?(parts?(part_selection.category.empty()?"PARTS":part_selection.category.c_str()):"GARAGE"):library_page?(s.library_page==2?"COMMUNITY DESIGNS":s.library_page==1?"SHARED WITH ME":s.library_page==3?"STOCK LIVERIES":s.library_page==4?"THIS ROOM":"MY DESIGNS"):s.tab==PaintTab::Base?(s.mode==PaintMode::Color?"COLOR PICKER":"BODY COLOR"):s.tab==PaintTab::Finish&&!s.wear_open?"PAINT FINISHES":kPaintTabLabels[static_cast<int>(s.tab)]);
             if(!direct_garage&&!library_page&&s.tab!=PaintTab::Base)divider();
             if(direct_garage) {
                 divider();
@@ -2147,7 +2165,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         const auto tint=IM_COL32(paint_studio::rgba_r(color),paint_studio::rgba_g(color),paint_studio::rgba_b(color),255);
                         if(materials_tex&&card.tile>=0)paint_ui::kit::DrawMaterialTile(draw,{a.x+6*px,a.y+8*px},{a.x+74*px,a.y+64*px},card.tile,tint,px,materials_tex);
                         else paint_shop_reference_cards::material_sample(draw,{a.x+40*px,a.y+36*px},25*px,color,card.kind);
-                        const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+40*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
+                        const auto ts=font->CalcTextSizeA(16*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,16*px,{a.x+40*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
                         if(fire&&part){studio.set_applied_comparison(false);const auto rgba=color;ps_apply_part(studio,*part,rgba,card.kind);s.suppress_preview=true;}
                         else if(fire){studio.set_applied_comparison(false);ps_paint_body(studio,studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
                         else if(!studio.applied_comparison()&&((!s.last_input_pad&&!s.keyboard_nav&&ImGui::IsItemHovered())||((s.last_input_pad||s.keyboard_nav)&&s.focus==card.id&&!s.suppress_preview))&&!consumed){
@@ -2227,8 +2245,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     const ImVec2 c{a.x+bw*.5f,a.y+24.f*px};
                     if(tex)draw->AddImage(static_cast<ImTextureID>(tex),{c.x-iw*.5f,c.y-ih*.5f},{c.x+iw*.5f,c.y+ih*.5f},
                                          {0,0},{1,1},paint_ui::tokens::col_text_primary());
-                    const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,shape.label);
-                    paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{c.x-ts.x*.5f,a.y+52.f*px},
+                    const auto ts=font->CalcTextSizeA(16*px,FLT_MAX,0,shape.label);
+                    paint_ui::kit::DrawShadowedText(draw,font,16*px,{c.x-ts.x*.5f,a.y+52.f*px},
                                                     paint_ui::tokens::col_text_primary(),shape.label,px);
                     if(clicked){s.selected_shape=i;s.width=shape.w;s.height=shape.h;s.rotation=0;s.text_placement=false;s.position_valid=false;s.anchor_locked=false;s.preview_layer=0;s.projector_mode=true;s.projector_triangle=UINT32_MAX;s.projector_depth=.25f;s.projector_angle=60.f;s.vinyl_skew=0;s.mirror=false;s.mirror_mode=0;s.transform_flip=false;s.last_transform_u=-1;ps_mode(PaintMode::Placement,"ps_stamp_vinyl");}
                 }
@@ -2275,8 +2293,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     const float cx=a.x+face_width*.5f;
                     const auto tint=!enabled?paint_ui::tokens::col_text_dim(140):chosen?paint_ui::tokens::col_amber_bright():paint_ui::tokens::col_text_primary();
                     paint_ui::kit::DrawFaceSample(draw,{cx,a.y+22*px},px,i,tint);
-                    const auto ts=font->CalcTextSizeA(13*px,FLT_MAX,0,faces[i]);
-                    paint_ui::kit::DrawShadowedText(draw,font,13*px,{cx-ts.x*.5f,a.y+42*px},tint,faces[i],px);
+                    const auto ts=font->CalcTextSizeA(16*px,FLT_MAX,0,faces[i]);
+                    paint_ui::kit::DrawShadowedText(draw,font,16*px,{cx-ts.x*.5f,a.y+42*px},tint,faces[i],px);
                     if(clicked){style.face=face;changed=true;}
                 }
                 ImGui::TextUnformatted("Alignment");
@@ -2357,7 +2375,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 paint_ui::kit::DrawScrollRail(px);
                 for(auto it=layers.rbegin();it!=layers.rend();++it){const auto &layer=*it;const auto id=std::to_string(layer.id);
                     if(s.selected_layer!=layer.id)continue;
-                    if(button("ps_layer_select_"+id,layer.name.c_str(),{-1,36*px},true,s.selected_layer==layer.id))s.selected_layer=layer.id;
+                    if(button("ps_layer_select_"+id,shown_name(layer.name).c_str(),{-1,36*px},true,s.selected_layer==layer.id))s.selected_layer=layer.id;
                     const float tile_w=(ImGui::GetContentRegionAvail().x-3*ImGui::GetStyle().ItemSpacing.x)*.25f;
                     if(icon_tile("ps_layer_vis_"+id,layer.visible?"Visible":"Hidden",tile_w,true,layer.visible))studio.toggle_layer(layer.id);
                     ImGui::SameLine();
@@ -2415,7 +2433,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     studio.set_symmetry(!studio.symmetry());
                 if(toggle("ps_uv_workspace","UV / 3D split",s.uv_split,{-1,34*px}))s.uv_split=!s.uv_split;
                 if(s.uv_split&&toggle("ps_uv_guides","Show UV guides",s.uv_guides,{-1,34*px}))s.uv_guides=!s.uv_guides;
-                ImGui::TextWrapped("%s",s.last_input_pad?"Left stick moves reticle · RT draws · Release commits":"LMB drag draws · Release commits · RMB orbits");
+                ImGui::TextWrapped("%s",s.last_input_pad?"Aim with the left stick and hold RT to paint.":"Drag on the car to paint. Right-drag turns the car.");
             } else if(s.tab==PaintTab::Files) {
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,6*px});
                 if(button("ps_file_save","Save & Apply",{-1,36*px}))ps_save_current(studio);
@@ -2445,7 +2463,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.gallery_offset=0;
                 }
                 const auto room_offers=netplay::session().design_offers();
-                if(s.library_page!=2){if(button("ps_library_refresh","Refresh local",{125*scale,0})){s.library_refresh=true;}ImGui::SameLine();}
+                if(s.library_page!=2){if(button("ps_library_refresh","Refresh local",{125*scale,0})){s.library_refresh=true;}if(s.library_page==1)ImGui::SameLine();}
                 if(s.library_page==1){if(button("ps_library_show_hidden",s.show_hidden?"Hide hidden designs":"Show hidden designs",{},true,s.show_hidden)){s.show_hidden=!s.show_hidden;s.gallery_offset=0;}}
                 if(s.library_page!=2)divider();
                 const auto thumb=[&](const std::string &path) {
@@ -2490,12 +2508,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 size_t count=0;
                 const auto paged=[&](){return count++>=s.gallery_offset&&count<=s.gallery_offset+per_page;};
                 if(s.library_page==0) {
-                    ImGui::TextUnformatted("My Designs · compatible vehicle · UV previews");
+                    ImGui::TextUnformatted("Designs that fit this car");
                     for(const auto &design:s.local_designs) {
                         if(!paged())continue;
                         const auto pic=ps_thumbnail(design.preview_path);
                         const std::string meta=(design.creator.empty()?"Owned":"From "+design.creator)+(design.baked_only?" · Baked only":" · Editable")+(design.design_id==studio.design_id()?" · Current":"");
-                        if(gallery_card("ps_design_"+design.design_id,design.title,meta,pic)) {
+                        if(gallery_card("ps_design_"+design.design_id,shown_design(design),meta,pic)) {
                             s.pending_design=design.design_id;s.pending_stem=design.car_stem;s.pending_preset.clear();s.pending_stock=0;ps_mode(PaintMode::Replace,"ps_replace_cancel");
                         }
                         if((count-s.gallery_offset)%3!=0)ImGui::SameLine(0,12*px);
@@ -2702,7 +2720,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         // With a controller, choosing a layer goes straight to its controls.
                         if(s.last_input_pad){if(s.tab!=PaintTab::Layers)ps_switch_tab(studio,PaintTab::Layers);s.focus="ps_layer_select_"+std::to_string(layer.id);}
                     }
-                    widgets.back().label=layer.name;
+                    widgets.back().label=shown_name(layer.name);
                     const auto b=ImGui::GetItemRectMax();
                     auto *draw=ImGui::GetWindowDrawList();
                     const ImVec2 mn{a.x+10*px,a.y+10*px},mx{mn.x+34*px,mn.y+34*px};
@@ -2720,8 +2738,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     std::snprintf(status,sizeof(status),"%s   %.0f%%%s%s%s",layer.kind.c_str(),layer.opacity*100,
                                   layer.visible?"":"   Hidden",layer.locked?"   Locked":"",layer.group_id?"   Grouped":"");
                     draw->PushClipRect(a,b,true);
-                    draw->AddText(font,16*px,{a.x+56*px,a.y+8*px},paint_ui::tokens::col_text_primary(),layer.name.c_str());
-                    draw->AddText(font,13*px,{a.x+56*px,a.y+30*px},paint_ui::tokens::col_text_dim(),status);
+                    draw->AddText(font,16*px,{a.x+56*px,a.y+8*px},paint_ui::tokens::col_text_primary(),shown_name(layer.name).c_str());
+                    draw->AddText(font,16*px,{a.x+56*px,a.y+30*px},paint_ui::tokens::col_text_dim(),status);
                     draw->PopClipRect();
                 }
                 ImGui::EndChild();
@@ -2779,7 +2797,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 paint_ui::kit::DrawPartTile(draw,{a.x+7*px,a.y+6*px},64*px,name,parts_tex);
                 draw->AddText(font,16*px,{a.x+84*px,a.y+18*px},selected?paint_ui::tokens::col_amber_bright():paint_ui::tokens::col_text_primary(),name.c_str());
                 const auto tally=std::to_string(count)+(count==1?" item":" items");
-                draw->AddText(font,13*px,{a.x+84*px,a.y+44*px},paint_ui::tokens::col_text_muted(),tally.c_str());
+                draw->AddText(font,16*px,{a.x+84*px,a.y+44*px},paint_ui::tokens::col_text_muted(),tally.c_str());
                 return clicked;
             };
             paint_shop_reference_cards::draw_part_categories(px,at,heading,category,garage_parts,part_selection);
@@ -2834,14 +2852,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool review=s.mode==PaintMode::Share||s.mode==PaintMode::GalleryDetail||s.mode==PaintMode::External;
         const bool saving=s.mode==PaintMode::Saving;
         const bool importing=s.mode==PaintMode::Import;
+        const bool typing=s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact;
         zoom(regions||camera_mode?kPanelZoom:review?1.f:1.22f);
-        const float mw=std::min(w*.88f,(regions?376.f:s.mode==PaintMode::Exit||s.mode==PaintMode::DraftFound||s.mode==PaintMode::Replace||s.mode==PaintMode::Commands?520.f:saving?880.f:importing?1192.f:review?1410.f:1200.f)*px);
+        const float mw=std::min(w*.88f,(regions?376.f:s.mode==PaintMode::Exit||s.mode==PaintMode::DraftFound||s.mode==PaintMode::Replace||s.mode==PaintMode::Commands?520.f:saving?880.f:importing?1192.f:review?1410.f:typing?1000.f:900.f)*px);
         const auto region_rows=[&]{size_t n=studio.paintable_parts().size();if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets)n+=studio.supports_part(part.part);return n;};
         const bool region_match=regions&&!(s.tab==PaintTab::Finish&&s.wear_open)&&studio.body_coat()&&!ps_separate_areas(studio).empty();
         const bool bumpers_missed=s.mode==PaintMode::Exit&&ps_bumpers_missed(studio);
-        const float mh=std::min(h*.82f,(regions?192.f+49.f*(region_rows()+region_match):s.mode==PaintMode::DraftFound?300.f:s.mode==PaintMode::Exit?(bumpers_missed?500.f:396.f):s.mode==PaintMode::Replace?(s.pending_preset.empty()||s.pending_preset=="@recover"||s.pending_preset=="reset_stock"?330.f:466.f):s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:690.f)*px);
+        const float mh=std::min(h*.82f,(regions?206.f+49.f*(region_rows()+region_match):s.mode==PaintMode::DraftFound?300.f:s.mode==PaintMode::Exit?(bumpers_missed?500.f:396.f):s.mode==PaintMode::Replace?(s.pending_preset.empty()||s.pending_preset=="@recover"||s.pending_preset=="reset_stock"?330.f:466.f):s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:s.mode==PaintMode::Hex||s.mode==PaintMode::ScalarExact?430.f:typing?530.f:660.f)*px);
         const float modal_y=(h-mh)*.5f;
-        if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?dock_y-240*px:regions?panel_top:modal_y,camera_mode?350*px:mw,camera_mode?240*px:mh)) {
+        if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?dock_y-258*px:regions?panel_top:modal_y,camera_mode?350*px:mw,camera_mode?258*px:mh)) {
             if(s.mode==PaintMode::Saving) {
                 at(28,22);heading("SAVING & APPLYING",30.f);
                 auto *draw=ImGui::GetWindowDrawList();const auto origin=ImGui::GetWindowPos();
@@ -2935,7 +2954,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_replace_cancel","Cancel",{-1,42*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact) {
                 const bool hex=s.mode==PaintMode::Hex,save=s.mode==PaintMode::SaveAs,layer_name=s.mode==PaintMode::LayerName,gallery_text=s.mode==PaintMode::GalleryText,exact=s.mode==PaintMode::ScalarExact;
-                ImGui::TextColored(accent,hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME REUSABLE GROUP":s.text_target==7?"NAME PRESET VARIANT":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"TYPE A NUMBER":"EDIT TEXT / NUMBER");
+                heading(hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME REUSABLE GROUP":s.text_target==7?"NAME PRESET VARIANT":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"TYPE A NUMBER":"EDIT TEXT / NUMBER",25.f);divider();
                 if(exact)ImGui::Text("%s, from %g to %g",s.scalar_label.c_str(),s.scalar_lo,s.scalar_hi);
                 char *dst=hex?s.hex:s.text;const size_t cap=hex?sizeof(s.hex):sizeof(s.text);
                 if(s.last_input_pad){
@@ -2952,7 +2971,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const bool lettering=s.mode==PaintMode::Text;
                 const char *keys=hex?"0123456789ABCDEF":exact?"0123456789.-":lettering?"1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ#":"1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ-_.";
                 int index=0;for(const char *p=keys;*p;++p,++index){if(index%10)ImGui::SameLine();char label[2]={*p,0};
-                    if(button("ps_key_"+std::to_string(index),label,{(mw-100*scale)/10,32*scale})){if(exact&&s.scalar_replace)dst[0]=0;s.scalar_replace=false;const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=*p;dst[n+1]=0;}}}
+                    if(button("ps_key_"+std::to_string(index),label,{(ImGui::GetWindowContentRegionMax().x-ImGui::GetWindowContentRegionMin().x-9*ImGui::GetStyle().ItemSpacing.x)/10,32*scale})){if(exact&&s.scalar_replace)dst[0]=0;s.scalar_replace=false;const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=*p;dst[n+1]=0;}}}
                 if(!hex&&!exact&&button("ps_key_space","Space",{100*scale,0})){const size_t n=std::strlen(dst);if(n+1<cap){dst[n]=' ';dst[n+1]=0;}}ImGui::SameLine();
                 if(button("ps_key_backspace","Backspace")){const auto len=std::strlen(dst);if(len)dst[len-1]=0;}ImGui::SameLine();
                 if(button("ps_key_clear","Clear"))dst[0]=0;
@@ -2998,7 +3017,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(gallery_text&&s.text_target>=7)ps_mode(PaintMode::Share,"ps_share_export");else ps_cancel(studio);
                 }
             } else if(s.mode==PaintMode::FileBrowser) {
-                ImGui::TextColored(accent,"IMPORT ARTWORK");ImGui::TextWrapped("%s",s.folder.c_str());
+                heading("IMPORT ARTWORK",25.f);divider();ImGui::TextWrapped("%s",s.folder.c_str());
                 if(button("ps_file_os","Choose file using system browser",{-1,0},overlay_platform_can_pick_file()&&!g_paint_picker.pending)){
                     if(overlay_platform_pick_file(OverlayFilePickKind::Artwork))
                         g_paint_picker={OverlayFilePickKind::Artwork,studio.vehicle_id(),studio.garage_slot(),{},true};
@@ -3299,9 +3318,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             } else if(s.mode==PaintMode::Camera) {
                 at(18,14);heading("CAMERA ADJUST",20.f);
                 at(18,52);ImGui::TextWrapped("%s",s.camera_return_mode==PaintMode::Placement||s.camera_return_mode==PaintMode::LayerEdit?"Artwork placement paused":"Adjust your view of the vehicle");
-                constexpr int quick[]={0,1,2,5};
+                constexpr int quick[]={0,1,2,5};constexpr const char *quick_names[]={"Hero","Left","Right","Roof"};
                 for(int i=0;i<4;++i){at(18+(i%2)*154,92+(i/2)*38);const auto preset=static_cast<paint_studio::CameraPreset>(quick[i]);
-                    if(button("ps_camera_quick_"+std::to_string(quick[i]),paint_studio::camera_preset_name(preset),{146*px,34*px},true,studio.active_preset()==preset))studio.set_camera_preset(preset,false);}
+                    if(button("ps_camera_quick_"+std::to_string(quick[i]),quick_names[i],{146*px,34*px},true,studio.active_preset()==preset))studio.set_camera_preset(preset,false);}
                 at(18,170);if(button("ps_camera_quick_reset","Reset view",{146*px,32*px}))studio.set_camera_preset(studio.active_preset(),false);
                 at(172,170);if(button("ps_camera_done","Done",{146*px,32*px}))ps_mode(s.camera_return_mode,s.camera_return_focus.c_str());
                 at(18,208);if(button("ps_camera_cancel","Restore camera",{300*px,27*px}))ps_cancel(studio);
@@ -3845,6 +3864,7 @@ void ensure_context() {
         return std::string();
     }));
     g_menu->set_hub(play_ui::create(EOD_RECOMP_VERSION));
+    g_menu->set_dares_page(dares_page::create());
     g_net = std::shared_ptr<game_frontend::Network>(&netplay::session(), [](game_frontend::Network *) {});
     g_menu->set_network(g_net);
     g_context = true;
@@ -4285,8 +4305,11 @@ void overlay_enable() {
         const char *net_auto = std::getenv("EOD_NETPLAY_AUTO");
         if (net_auto && net_auto[0]) return;
         ensure_context();
+        // A dare that was played or left: back to it, with how it went.
+        const int dare = dares::take_played();
+        const auto show_dare = [dare] { g_menu->open_dares(dares::outcome().ready ? frontend::DaresView::Result : frontend::DaresView::Dares, dare); };
         // A hub the player already has open (quit / mode jump unwinding behind it) keeps its screen.
-        if (g_open) return;
+        if (g_open) { if (dare && g_menu && (g_menu->home_hub_open() || dares::outcome().online)) show_dare(); return; }
         const std::string failed = session_take_launch_error();
         if (g_menu) {
             g_menu->set_quick_rail(false);
@@ -4294,6 +4317,7 @@ void overlay_enable() {
         }
         open_menu(true);
         if (g_menu && !failed.empty()) g_menu->launch_failed(failed);
+        else if (g_menu && dare) show_dare();
     });
 }
 const char *overlay_renderer_look_label(RendererLook look) {

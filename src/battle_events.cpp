@@ -513,7 +513,29 @@ void battle_events_end_blank_map() {
     for (uint32_t i = 0; i < kContestStride; i += 4) ee_w32(cp + i, 0);
 }
 
-void (*battle_events_after_native_eves)() = nullptr;
+namespace {
+std::vector<void (*)()> &loaders() { static std::vector<void (*)()> all; return all; }
+}
+void battle_events_add_loader(void (*loader)()) { loaders().push_back(loader); }
+uint32_t battle_events_sections(uint32_t root, uint32_t &count) {
+    uint32_t sections = 0;
+    return valid_root(root, count, sections) ? sections : (count = 0);
+}
+std::string battle_events_value(uint32_t section, const char *key) { return text(value(section, key), 64); }
+uint32_t battle_events_value_slot(uint32_t section, const char *key) {
+    if (!object(section, 0x1C) || ee_r32(section) != kSectionVtable) return 0;
+    const uint32_t count = ee_r32(section + 0xC), pairs = ee_r32(section + 0x10);
+    if (count > 1024 || (count && !object(pairs, count * 8))) return 0;
+    for (uint32_t i = 0; i < count; ++i) if (string_equals(ee_r32(pairs + i * 8), key)) return pairs + i * 8 + 4;
+    return 0;
+}
+uint32_t battle_events_child(uint32_t section, const char *key) {
+    const std::string name = battle_events_value(section, key);
+    uint32_t count = 0;
+    const uint32_t sections = name.empty() ? 0 : battle_events_sections(ee_r32(section + 0x18), count);
+    for (uint32_t i = 0; i < count; ++i) if (string_equals(ee_r32(sections + i * 0x1C + 4), name.c_str())) return sections + i * 0x1C;
+    return 0;
+}
 uint32_t battle_events_relocate_table(uint32_t base, uint32_t size) { return relocate_valt(base, size); }
 
 void battle_events_set_alternate_root(const char *path) { alternate_root_override = path ? path : ""; }
@@ -521,7 +543,7 @@ void battle_events_set_alternate_root(const char *path) { alternate_root_overrid
 extern "C" void f_001244A8(void) {
     ++load_depth;
     eod_battle_001244A8();
-    if (load_depth == 1 && battle_events_after_native_eves) battle_events_after_native_eves();
+    if (load_depth == 1) for (auto *loader : loaders()) loader();
     --load_depth;
     // Includes call 124870 -> 1244A8 recursively. Wait until all native Eves
     // exist; the caller subsequently sorts/remaps them through 1248E0 and

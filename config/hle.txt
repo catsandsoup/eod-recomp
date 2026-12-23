@@ -183,6 +183,8 @@
 00114358 wrap     # RunRaceContest as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); finish one online contest after native race cleanup
 0013D448 wrap     # which pad drives player N: one player on this PC is always on pad 1 (src/session_start.cpp)
 0010BBA0 wrap     # post-race screen after the race loop: never for a session match (src/session_start.cpp)
+00205388 wrap     # the eight feat tests: checked at every race end against the honest record (src/special_events.cpp)
+00205230 wrap     # a feat is done: the Career win is kept in the honest record (src/special_events.cpp)
 001039B0 wrap     # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
 0036E9C0 wrap     # dealer Buy screen: pass-through to MenuRun loop
 003698E8 wrap     # HomebaseBuildMenu: with AllCars every dealer catalog car joins the Homebase lot (src/hle_career.cpp)

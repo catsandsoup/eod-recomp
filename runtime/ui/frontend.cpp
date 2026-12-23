@@ -135,13 +135,13 @@ Menu::~Menu() { set_new_career_confirm(this, false); }
 void Menu::set_session_kind(game_frontend::SessionKind k) {
     set_new_career_confirm(this, false);
     session_kind_ = k;
-    sub_screen_ = SubScreen::None;
+    sub_screen_ = chooser_back_ = SubScreen::None;
     sel_[(int)Tab::Play] = 0;
     scroll_[(int)Tab::Play] = 0;
 }
 
 void Menu::set_sub_screen(SubScreen s) {
-    sub_screen_ = s;
+    if (s == SubScreen::None) leave_chooser(); else sub_screen_ = s;
     browser_cat_ = 0;
     browser_sel_ = browser_row_ = 0;
     if (s == SubScreen::RulesDrawer) {
@@ -151,7 +151,7 @@ void Menu::set_sub_screen(SubScreen s) {
 }
 
 void Menu::set_home_selected(int idx) {
-    home_sel_ = std::clamp(idx, 0, 4);
+    home_sel_ = std::clamp(idx, 0, 5);
 }
 
 void Menu::set_multi_selected(int idx) {
@@ -160,7 +160,8 @@ void Menu::set_multi_selected(int idx) {
 
 void Menu::activate_home_card(int idx, Effects &fx) {
     fx.sound = Sound::Select;
-    switch (std::clamp(idx, 0, 4)) {
+    switch (std::clamp(idx, 0, 5)) {
+    case 5: open_dares(); break;
     case 0: // CONTINUE CAREER
         tab_ = Tab::Play;
         session_kind_ = game_frontend::SessionKind::Career;
@@ -229,6 +230,7 @@ void Menu::select_home_nav(int nav_idx) {
     set_new_career_confirm(this, false);
     if (first_run_) { first_run_ = false; cfg_.first_run_done = true; dirty_ = true; }
     details_ = false;
+    chooser_back_ = SubScreen::None;
     status_.clear();
     switch (nav_idx) {
     case 0: // HOME
@@ -315,6 +317,7 @@ void Menu::fit_event_to_track() {
 }
 
 void Menu::launch_failed(const std::string &why) {
+    if (dare_launched_) { open_dares(); launch_error_ = why; return; }
     select_home_nav(2);
     launch_error_ = why;
     set_status("The race could not start. " + why);
@@ -557,7 +560,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
             }
         }
         car_browser_seat_ = 0;
-        sub_screen_ = SubScreen::None;
+        leave_chooser();
         return;
     }
     if (sub_screen_ == SubScreen::MapBrowser) {
@@ -754,6 +757,7 @@ std::string Menu::save_mode() {
 HubPage *Menu::hub() const {
     using SK = game_frontend::SessionKind;
     if (!hub_ || error_active() || quick_rail_ || save_prompt_ || tab_ != Tab::Play || watch_.lost_seat() >= 0 || unified_results::eve_pick_active() || online_modal_title()) return nullptr;
+    if (sub_screen_ == SubScreen::DaresHub) return dares_.get();
     if (sub_screen_ == SubScreen::HomeHub) return hub_.get();
     if (sub_screen_ == SubScreen::MultiplayerHub || net_busy_ || (session_kind_ != SK::Solo && session_kind_ != SK::SplitScreen)) return nullptr;
     return hub_.get();
@@ -813,9 +817,7 @@ void Menu::push_mutator_draft() {
     }
 }
 
-void Menu::launch_offline_match(bool split, Effects &fx) {
-    if (!net_) return;
-    fit_event_to_track();
+void Menu::take_seats(bool split, Effects &fx) {
     if (split) {
         // seat i of the match reads player port i: move each joined pad onto its seat's port
         fx.port_swaps = port_swaps_for(seat_devices_);
@@ -833,6 +835,91 @@ void Menu::launch_offline_match(bool split, Effects &fx) {
     } else {
         watch_.end();
     }
+}
+
+void Menu::open_dares(DaresView view, int dare) {
+    tab_ = Tab::Play;
+    sub_screen_ = SubScreen::DaresHub;
+    chooser_back_ = SubScreen::None;
+    dares_ask_ = {view, dare};
+    dares_asked_ = true;
+}
+bool Menu::take_dares_ask(DaresAsk &ask) {
+    ask = dares_ask_;
+    return std::exchange(dares_asked_, false);
+}
+void Menu::launch_event(const EventLaunch &e, Effects &fx) {
+    if (!net_) return;
+    resolve_seats();
+    take_seats(e.split, fx);
+    dare_launched_ = true;
+    game_frontend::Command cmd{};
+    cmd.kind = game_frontend::Command::Kind::LaunchTransition;
+    auto &tr = cmd.transition;
+    tr.target = e.split ? 4 : 3;
+    tr.track = e.track;
+    tr.event = e.event;
+    tr.humans = e.split ? std::clamp(int(seat_devices_.size()), 2, 4) : 1;
+    tr.ai_bots = e.ai < 0 ? -1 : std::min(e.ai, int(battle_layout::kMaxCars) - tr.humans);
+    tr.laps = e.laps;
+    tr.drivers = e.drivers;
+    for (int i = 0; i < 4; ++i) {
+        tr.seat_cars[i] = e.own_cars ? split_seats_[i].car_model : e.car;
+        tr.seat_paints[i] = e.own_cars ? split_seats_[i].paint : i;
+        tr.seat_vehicles[i] = e.own_cars ? split_seats_[i].vehicle_num : i ? 0 : e.vehicle;
+    }
+    net_->submit(std::move(cmd));
+    fx.close = true;
+}
+void Menu::preselect_race(const std::string &track, const std::string &event) {
+    select_home_nav(2);
+    offline_track_ = track;
+    offline_event_ = event;
+    offline_custom_map_.clear();
+    if (offline_preset_ > 0) { offline_preset_ = mutator::PRESET_STANDARD; sync_draft_from_preset(mutator::PRESET_STANDARD); push_mutator_draft(); }
+    fit_event_to_track();
+}
+bool Menu::online_lobby() const {
+    using P = game_frontend::Snapshot::Phase;
+    const auto p = net_ ? net_->snapshot().phase : P::Offline;
+    return p != P::Offline && p != P::Disconnected && p != P::Error;
+}
+bool Menu::play_online(const std::string &track, const std::string &event) {
+    if (!net_ || !net_->snapshot().catalog_ready) return false;
+    if (!online_lobby()) submit_join({game_frontend::Command::Kind::Host});
+    game_frontend::Command c{};
+    c.kind = game_frontend::Command::Kind::Option;
+    c.text = "event:" + track + "|" + event;
+    net_->submit(std::move(c));
+    set_session_kind(game_frontend::SessionKind::Online);
+    return true;
+}
+void Menu::start_lobby() {
+    game_frontend::Command c{};
+    c.kind = game_frontend::Command::Kind::Start;
+    c.enabled = true;
+    if (net_) net_->submit(std::move(c));
+}
+bool Menu::prize_on(uint32_t bit) const {
+    return bit == mutator::FB_TURBO ? cfg_.cheat_turbo : bit == mutator::FB_CHICKEN_STRAIGHT ? cfg_.cheat_chickens : (cfg_.feat_prizes & bit) != 0;
+}
+uint32_t Menu::toggle_prize(uint32_t bit) {
+    if (bit == mutator::FB_TURBO) cfg_.cheat_turbo = !cfg_.cheat_turbo;
+    else if (bit == mutator::FB_CHICKEN_STRAIGHT) cfg_.cheat_chickens = !cfg_.cheat_chickens;
+    else cfg_.feat_prizes ^= bit;
+    dirty_ = true;
+    // The two chicken prizes share the same shells: the game runs one or the other.
+    const uint32_t other = bit == mutator::FB_CHICKEN_STRAIGHT ? mutator::FB_RAIN_CHICKENS : bit == mutator::FB_RAIN_CHICKENS ? mutator::FB_CHICKEN_STRAIGHT : 0;
+    if (!other || !prize_on(bit) || !prize_on(other)) return 0;
+    if (other == mutator::FB_CHICKEN_STRAIGHT) cfg_.cheat_chickens = false; else cfg_.feat_prizes &= ~other;
+    return other;
+}
+
+void Menu::launch_offline_match(bool split, Effects &fx) {
+    if (!net_) return;
+    fit_event_to_track();
+    dare_launched_ = false;
+    take_seats(split, fx);
     game_frontend::Command cmd{};
     cmd.kind = game_frontend::Command::Kind::LaunchTransition;
     cmd.transition.target = split ? 4 : 3; // SplitScreen = 4, Solo = 3
@@ -1466,6 +1553,17 @@ void Menu::rows_cheats(std::vector<Row> &r) {
     r.push_back(toggle("invincible", "INVINCIBILITY", cfg_.cheat_invincible, "LIVE",
                        "Your car takes no wreck damage. AI opponents still take normal damage."));
 
+    r.push_back(header(online_connected ? "FEAT PRIZES (OFFLINE ONLY)" : "FEAT PRIZES"));
+    static constexpr struct { uint32_t bit; const char *label, *help; } kPrizes[] = {
+        {mutator::FB_DEADLY_AMBITION, "DEADLY AMBITION", "The leader's health slowly drains away."},
+        {mutator::FB_RAIN_CHICKENS, "BUH-KWAWK", "Partly cloudy with a 100% chance of chickens. Turns Chicken Fight off."},
+        {mutator::FB_HARDCORE, "HARDCORE MODE", "Possibly harder than you will enjoy."},
+        {mutator::FB_FAST_FORWARD, "FAST FORWARD", "Impatient? Everything runs faster."},
+        {mutator::FB_SEPIA, "OLDE TYME RACYNG", "Newly discovered racing footage from 1912."},
+        {mutator::FB_AI_VENGEANCE, "AI VENGEANCE", "Vengeful drivers lay the smack down on you."},
+        {mutator::FB_ONE_HIT_KILLS, "PRECIOUS CARS", "One hit and you are out."}};
+    for (const auto &p : kPrizes) r.push_back(toggle(("prize:" + std::to_string(p.bit)).c_str(), p.label, prize_on(p.bit), "LIVE", p.help));
+
     r.push_back(header("CHEAT TUNING"));
     r.push_back(choice("turbo_scale", "TURBO POWER", fmt_x(cfg_.turbo_scale), "LIVE",
                        "Turbo boost thrust and top speed multiplier."));
@@ -1924,6 +2022,7 @@ void Menu::reset_tab(Tab t) {
         cfg_.career_all_cars = d.career_all_cars; cfg_.career_free_swap = d.career_free_swap;
         cfg_.career_killable = d.career_killable;
         cfg_.cheat_turbo = d.cheat_turbo; cfg_.cheat_chickens = d.cheat_chickens; cfg_.cheat_invincible = d.cheat_invincible;
+        cfg_.feat_prizes = d.feat_prizes;
         cfg_.turbo_scale = d.turbo_scale; cfg_.chicken_reload = d.chicken_reload;
         cfg_.chicken_force_scale = d.chicken_force_scale; cfg_.chicken_radius_scale = d.chicken_radius_scale;
         cfg_.battle_bots = d.battle_bots; cfg_.sp_battle_mode = d.sp_battle_mode;
@@ -2179,8 +2278,9 @@ void Menu::change(const Row &row, int dir, Effects &fx) {
     }
     else if (id == "recovery") cfg_.manual_recovery = !cfg_.manual_recovery;
     else if (id == "durability") cfg_.car_durability = !cfg_.car_durability;
-    else if (id == "turbo") { cfg_.cheat_turbo = !cfg_.cheat_turbo; fx.save = true; }
-    else if (id == "chickens") { cfg_.cheat_chickens = !cfg_.cheat_chickens; fx.save = true; }
+    else if (id == "turbo") { toggle_prize(mutator::FB_TURBO); fx.save = true; }
+    else if (id.compare(0, 6, "prize:") == 0) { toggle_prize(uint32_t(std::strtoul(id.c_str() + 6, nullptr, 10))); fx.save = true; }
+    else if (id == "chickens") { toggle_prize(mutator::FB_CHICKEN_STRAIGHT); fx.save = true; }
     else if (id == "turbo_scale") { stepq(cfg_.turbo_scale, 1.0f, 4.0f); fx.save = true; }
     else if (id == "chicken_reload") { stepq(cfg_.chicken_reload, 0.25f, 10.0f); fx.save = true; }
     else if (id == "chicken_force") { stepq(cfg_.chicken_force_scale, 0.25f, 8.0f); fx.save = true; }
@@ -2285,6 +2385,7 @@ void Menu::activate(const Row &row, Effects &fx) {
     }
     if (id == "open_mode_browser") { set_sub_screen(SubScreen::ModeBrowser); return; }
     if (id == "open_map_browser") { set_sub_screen(SubScreen::MapBrowser); return; }
+    if (id == "open_dares") { open_dares(DaresView::Pick, net_ ? net_->snapshot().dare : 0); return; }
     if (id == "open_car_browser") { car_browser_seat_ = 0; set_sub_screen(SubScreen::CarBrowser); return; }
     if (id == "open_rules_drawer") { set_sub_screen(SubScreen::RulesDrawer); return; }
     if (id == "rules_back") { set_sub_screen(SubScreen::None); fx.sound = Sound::Back; return; }
@@ -2837,7 +2938,7 @@ Effects Menu::update_seat_screen(const Input &in) {
     case SeatJoin::Result::Refused: fx.sound = Sound::Error; toast_ = t; break;
     case SeatJoin::Result::Start: {
         commit_seats();
-        sub_screen_ = SubScreen::None;
+        leave_chooser();
         toast_.clear();
         const auto &r = rows_for(Tab::Play);
         for (size_t i = 0; i < r.size(); ++i) if (r[i].id == "launch_split") sel_[(int)Tab::Play] = (int)i;
@@ -2846,7 +2947,7 @@ Effects Menu::update_seat_screen(const Input &in) {
     }
     case SeatJoin::Result::Exit:
         if (seat_join_.can_start()) commit_seats();
-        sub_screen_ = SubScreen::None;
+        leave_chooser();
         toast_.clear();
         fx.sound = Sound::Back;
         break;

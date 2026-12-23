@@ -45,6 +45,7 @@
 #include "catalog_cache.h"
 #include "hle_career.h"
 #include "session_start.h"
+#include "special_events.h"
 #include "battle_bots.h"
 #include "../runtime/platform/platform.h"
 #include "../runtime/ui/overlay.h"
@@ -1774,6 +1775,8 @@ struct Session::Impl {
                 gametype_preset = mutator::PRESET_STANDARD;
                 event_pick = t->events.empty() ? std::string() : t->events[0];
             }
+        } else if (const dares::Dare *dare = dares::find(event_pick); dare && t && t->name == dare->track) {
+            // the lobby plays a dare
         } else if (t && std::find(t->events.begin(), t->events.end(), event_pick) == t->events.end()) {
             const int idx = std::getenv("EOD_NETPLAY_MODE") ? std::atoi(std::getenv("EOD_NETPLAY_MODE")) % 3 : 0;
             const char *fixture = netplay_impact_fixture::test_session() ? std::getenv("EOD_NETPLAY_TEST_EVENT") : nullptr;
@@ -1840,6 +1843,38 @@ struct Session::Impl {
         {"tune_turbo","TURBO STRENGTH","X",netplay_hooks::TurboStrength}, {"tune_reload","CHICKEN RELOAD"," S",netplay_hooks::ChickenReload},
         {"tune_force","CHICKEN BLAST FORCE","X",netplay_hooks::ChickenForce}, {"tune_size","CHICKEN BLAST SIZE","X",netplay_hooks::ChickenSize}
     };
+    // A dare gives every player its car; anyone may still pick another.
+    std::string dare_car_for;
+    void take_dare_car() {
+        const std::string &event = mode_name();
+        if (event == dare_car_for || !session_catalog::ready()) return;
+        dare_car_for = event;
+        const dares::Dare *dare = dares::find(event);
+        if (!dare) return;
+        const auto paints = session_catalog::paints(dare->car);
+        my_model = dare->car;
+        my_paint = std::max(0, int(std::find(paints.begin(), paints.end(), uint32_t(dare->vehicle)) - paints.begin()));
+        apply_car();
+        guest_ready = false;
+        last_hb = 0;
+    }
+    // "event:Gilroy|Dare 10: Flagpole Race": the host picks a track and its event together, with their own settings.
+    void pick_event(const std::string &text) {
+        const size_t bar = text.find('|');
+        if (role != Role::Host || bar == std::string::npos || !session_catalog::ready()) return;
+        maps.clear();
+        track_name = text.substr(0, bar);
+        event_pick = text.substr(bar + 1);
+        gametype_preset = mutator::PRESET_STANDARD;
+        has_host_mutator_draft = false;
+        host_mutator_draft = {};
+        send_lobby_mutator_draft();
+        match = {};
+        ai_count = LobbyInvariants::kAiGameDefault;
+        dare_car_for.clear();
+        ensure_defaults();
+        take_dare_car();
+    }
     void cycle(const std::string &what, int dir) {
         if (!maps.id.empty() && what == "track") return;
         if (what == "players" && role == Role::Host && !human_battle()) {
@@ -1853,6 +1888,7 @@ struct Session::Impl {
         if (what == "kills" && role == Role::Host) { match.kills = match_rules::step_kills(match.kills, dir); return; }
         if (what == "time_limit" && role == Role::Host) { match.time_limit_s = match_rules::step_time(match.time_limit_s, dir); return; }
         if (what == "laps" && role == Role::Host) { match.laps = match_rules::step_laps(match.laps, dir); return; }
+        if (what == "drivers" && role == Role::Host) { match.drivers = (match.drivers + 1 + (dir >= 0 ? 1 : 2)) % 3 - 1; return; }
         if (what == "flags" && role == Role::Host) { match.flags = match_rules::step_flags(match.flags, dir); return; }
         if (what == "targets" && role == Role::Host) { match.targets = match_rules::step_targets(match.targets, dir); return; }
         if (what == "ai_bots" && role == Role::Host && !human_battle()) {
@@ -2065,7 +2101,10 @@ game_frontend::Snapshot Session::snapshot() const {
         s.track_pic = d.role == Impl::Role::Host ? d.track_name : d.lobby_track; s.car_pic = d.my_vehicle;
         s.route = d.route_text;
         const auto *track = d.find_track(s.track_pic);
-        const std::string &active_event = s.is_host ? d.event_pick : d.lobby_event;
+        d.take_dare_car();
+        const std::string picked = s.is_host ? d.event_pick : d.lobby_event;
+        const dares::Dare *dare = dares::find(picked);
+        const std::string active_event = special_events::plain_name(picked);
         const uint8_t active_preset = s.is_host ? d.gametype_preset : d.lobby_gametype_preset;
         uint32_t event_type_code = 0;
         if (track) {
@@ -2075,7 +2114,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 if (idx < track->event_types.size()) event_type_code = track->event_types[idx];
             }
         }
-        const bool detention = (event_type_code == kDetention);
+        const bool detention = (event_type_code == kDetention) || (dare && active_event == "Detention");
         const auto mode_group = match_rules::classify_mode(active_event, event_type_code, active_preset);
         const uint64_t t_now = now_us();
         s.local_split_p2 = d.local_split_p2;
@@ -2185,6 +2224,11 @@ game_frontend::Snapshot Session::snapshot() const {
             s.options.push_back({"track", "TRACK", d.lobby_track, false, "Host only."});
             s.options.push_back({"mode", "MODE", d.mode_display_name(), false,
                                  d.lobby_gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.lobby_gametype_preset) : "Host only."});
+        }
+        if (dare) {
+            const int drivers = s.is_host ? d.match.drivers : d.lobby_match.drivers;
+            s.dare = dare->id;
+            s.options.push_back({"drivers", "DRIVERS", drivers < 0 ? "EASIER" : drivers ? "HARDER" : "ORIGINAL", s.is_host && s.phase == S::Phase::Lobby, "How good the computer drivers are. A win counts unless they are easier."});
         }
         if (detention) {
             s.options.push_back({"detention_role", "YOUR ROLE", s.is_host ? "BUS DRIVER" : "RUNNER", false,
@@ -2753,6 +2797,11 @@ void Session::submit(game_frontend::Command c) {
             d.guest_ready = false;
             d.last_hb = 0;
         }
+        if (d.role == Impl::Role::Host && c.text.compare(0, 6, "event:") == 0) {
+            d.pick_event(c.text.substr(6));
+            d.rebuild_host_mod_manifest();
+            return;
+        }
         if ((c.text == "track" || c.text == "mode") && !d.maps.id.empty()) return;
         d.cycle(c.text, c.value >= 0 ? 1 : -1);
         if (d.role == Impl::Role::Host && c.text == "mode") d.rebuild_host_mod_manifest();
@@ -2788,6 +2837,7 @@ void Session::submit(game_frontend::Command c) {
         tr.offline.humans = c.transition.humans;
         tr.offline.ai_bots = c.transition.ai_bots;
         tr.offline.laps = c.transition.laps;
+        tr.offline.dare_drivers = c.transition.drivers;
         tr.offline.rules = c.transition.rules;
         tr.offline.seat_vehicles = c.transition.seat_vehicles;
         tr.offline.seat_paints = c.transition.seat_paints;

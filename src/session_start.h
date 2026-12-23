@@ -60,6 +60,7 @@ struct PendingOfflineMatch {
     int humans = 1;                 // 1..4
     int ai_bots = -1;               // -1 = native default, 0..127 = explicit count
     int laps = -1;                  // -1 = native default, 1..50
+    int dare_drivers = 0;           // a dare's drivers: -1 easier, 0 original, 1 harder
     match_rules::Rules rules{};     // host-chosen match end rules (0 = game default)
     std::array<uint32_t, 4> seat_vehicles{};
     std::array<int, 4> seat_paints{};

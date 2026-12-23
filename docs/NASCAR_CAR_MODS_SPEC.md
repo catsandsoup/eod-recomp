@@ -44,4 +44,8 @@ The Acceptance table is the only definition of done. Results: PASS / FAIL / UNTE
 | S3 | Start on any controller | pauses and resumes from every pad, 1-4 players, also when the menu was never opened | nothing happens, old pause menu | PASS (virtual pads) |
 | W1 | Windows build | as above on `eod.exe` | otherwise | UNTESTED |
 | V1 | Look, damage, feel | owner sign-off | - | SIGN-OFF |
+| W2 | Wheels and pace car look | every wheel drawn at level 0 at any distance (`lod` table 100000+ m); pace car wears STOCK.CAR `detail.tex` (RACE.RES has track grass under that name) | square or flat wheels, grass in the arches | PASS (screenshots, 128 cars Michigan 124 fps median) |
+| O1 | Online | version 2 of all five in catsandsoup/eod-mods, release files match the listed sha256, installed version 1 updates itself (can take over 30 s) | otherwise | PASS 2026-12-24 (a13430f) |
 | H1 | Repo | converter in C++; no scratch; ctests no worse than the last commit | otherwise | PASS: Python importers deleted 2026-12-24 with the World Editor NASCAR Import tab; editor modules load with stand-in Qt, real window UNTESTED (no PySide6 on this Mac) |
+
+Converting: unpack the whole NASCAR disc except DATA/VIDEO. Without DATA/TRACKS* the converter still succeeds but silently loses every per-track gearing.

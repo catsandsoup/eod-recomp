@@ -27,6 +27,7 @@
 #include "netplay_hooks.h"
 #include "netplay_impacts.h"
 #include "mutator_hooks.h"
+#include "special_events.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "funcs.h"
@@ -716,6 +717,13 @@ void game_patches_vblank() {
         if (unlock_count <= 32)
             for (uint32_t i = 0; i < unlock_count; ++i)
                 ee_w32(0x003CBF58 + i * 0x10, 1);
+    } else {
+        // A save made with Unlock All on says every feat is done: show the ones that were (src/special_events.h).
+        // Feats done in a save from before the record was kept count.
+        const uint32_t saved = ee_r32(0x003D18E0);
+        if (saved != 0xFFFFFFFF) feats::record(saved);
+        ee_w32(0x003D18E0, feats::mask());
+        if (ee_r32(0x003D18E4) == 0xFFFFFFFF) ee_w32(0x003D18E4, 0);
     }
 
     // Live controller combo detection (L1 + R1 + D-Pad, L3 + R3, Select hold)
@@ -863,6 +871,12 @@ void game_patches_vblank() {
         if (!battle && !(cheats & 0x80)) cheats &= ~0x08u;
     }
     chicken_mod_was_enabled = chickens;
+    // The other feat prizes, as the player switched them. Never online; in Career only with Cheats in Career on.
+    static uint32_t prizes_were = 0;
+    const bool career = ee_r32(0x003C4C04) == 0x130;
+    const uint32_t prizes = (netplay_hooks::event_active && netplay_hooks::event_active()) || (career && !g_config.career_cheats) ? 0 : g_config.feat_prizes;
+    cheats = (cheats & ~(prizes_were & ~prizes)) | prizes | (prizes ? 1u : 0u);
+    prizes_were = prizes;
     // Shared room rules also remove offline combo remnants. Battle owns its
     // native weapon independently of the optional Chicken Fight rule.
     if (online_guest) cheats = netplay_hooks::online_cheats(cheats, battle, turbo, chickens);

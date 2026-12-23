@@ -14,6 +14,7 @@
 #include "added_car_files.h"
 #include "mod_cars.h"
 #include "mod_tracks.h"
+#include "special_events.h"
 #include "vfs/custom_map.h"
 #include "core/engine.h"  // src/core: cooked track for the session
 #include "session_start.h"
@@ -262,8 +263,13 @@ void request_world(const std::string &track) {
     if (const auto *t = mod_tracks::find(trim(track))) eod::engine::request_added_track(t->stem, t->archive, t->key);
     else eod::engine::request_track(track);
 }
-void load_action_eves(const std::string &track) {
-    if (mod_tracks::select(trim(track)) || ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
+void load_action_eves(const std::string &track, const std::string &event) {
+    const bool added = mod_tracks::select(trim(track)), special = special_events::select(event, trim(track));
+    if (added || special || ee_r32(kEveCount) == 0 || ee_r32(kMode) != kActionMode) native(f_00123958);
+}
+// The Eve that holds an event: its own for a dare or a cut event (src/special_events.h), else the track's.
+int find_event_eve(const std::string &track, const std::string &event) {
+    return special_events::known(event) ? special_events::eve() : find_eve(track);
 }
 
 // EmptyTrack is a hidden developer Eve. Its sole retail contest is a 100-lap
@@ -437,6 +443,11 @@ bool is_battle_request_name(const std::string &name) {
 // contests in the contest table, which is the EveTracker list order.
 int find_contest(uint32_t eve, const std::string &name) {
     const uint32_t n = ee_r32(kContestCount);
+    if (special_events::known(name)) {  // the only one of its Eve
+        for (uint32_t c = 0; c < n && c < battle_layout::kContestCapacity; ++c)
+            if (ee_r32(battle_layout::kContestTable + c * battle_layout::kContestStride + 4) == eve) return (int)c;
+        return -1;
+    }
     long want = -1;
     if (!name.empty() && name[0] == '#') number(name.substr(1), want);
     const std::string canonical = canonical_contest_alias(name);
@@ -563,6 +574,11 @@ void publish_vehicles() {
 
 void publish() {
     auto all = std::make_unique<std::vector<Track>>(g_disc_tracks);
+    for (Track &t : *all)
+        for (const auto *cut : special_events::restored_on(t.name)) {
+            t.events.push_back(cut->name);
+            t.event_types.push_back(cut->type_id);
+        }
     for (const auto &added : mod_tracks::list()) {
         Track t;
         t.eve = -1;  // its Eve is loaded when it is picked (load_action_eves)
@@ -722,6 +738,29 @@ void dump() {
 }
 }  // namespace session_catalog
 namespace {
+std::string vehicle_model(uint32_t number) {
+    for (const auto &v : session_catalog::vehicles()) if (v.number == number) return v.name;
+    return {};
+}
+// Offline the player's own switches, online the lobby's rules.
+bool cheats_on() {
+    using netplay_hooks::rule;
+    return rule(netplay_hooks::Turbo, g_config.cheat_turbo) || rule(netplay_hooks::Chickens, g_config.cheat_chickens) || rule(netplay_hooks::Invincible, g_config.cheat_invincible) ||
+           mutator::engine().has_config();
+}
+// Notes what is about to be played, so that the end of the race knows whether a dare was won fairly.
+void begin_dare(int drivers = 0) {
+    dares::Setup s;
+    s.humans = std::max(1, P.req.humans);
+    s.ai = P.req.ai;
+    s.laps = P.req.laps;
+    s.drivers = drivers;
+    s.cars.push_back(vehicle_model(P.car));
+    for (int i = 1; i < s.humans && i < 4; ++i)
+        s.cars.push_back(!P.req.seat_cars[i].empty() ? P.req.seat_cars[i] : P.req.seat_vehicles[i] ? vehicle_model(P.req.seat_vehicles[i]) : s.cars[0]);
+    s.cheats = cheats_on();
+    dares::begin(P.req.event, s);
+}
 
 void start() {
     const char *text = std::getenv("EOD_DIRECT_START");
@@ -751,11 +790,11 @@ void start() {
     }
     request_world(P.req.track);
     eod::engine::set_active_event(session_event_name(P.req));
-    load_action_eves(P.req.track);
+    load_action_eves(P.req.track, P.req.event);
     // GameDoHeadToHead loads its own catalog (mode 0x131), which is only available
     // after the join screen has registered the players.
     const bool split = P.req.humans > 1;
-    const int eve = split ? -1 : find_eve(P.req.track);
+    const int eve = split ? -1 : find_event_eve(P.req.track, P.req.event);
     if (!split && eve < 0) { std::fprintf(stderr, "[SESSION] unknown track '%s'\n", P.req.track.c_str()); return; }
     const std::string event = session_event_name(P.req);
     if (blank_creator_eve(eve)) battle_events_begin_blank_map(static_cast<uint32_t>(eve));
@@ -775,6 +814,7 @@ void start() {
                      eve, track.c_str(), contest, event.c_str(), car, P.req.humans);
     }
     P.armed = true;
+    begin_dare();
     // Developer: EOD_DIRECT_HUB=1 marks the start as a unified-hub offline launch (g_pending_offline),
     // so hub-only paths (car/track/Eve unwind, f_00120FB8) run without driving the hub UI.
     if (const char *hub = std::getenv("EOD_DIRECT_HUB"); hub && *hub == '1') {
@@ -824,8 +864,9 @@ void arm_net(const netplay_hooks::StartInfo &info) {
     P.requested = true;
     P.armed = true;
     if (!info.track.empty()) {
-        load_action_eves(info.track);
-        const int eve = find_eve(info.track);
+        dares::set_drivers(info.rules.drivers);
+        load_action_eves(info.track, P.req.event);
+        const int eve = find_event_eve(info.track, P.req.event);
         if (blank_creator_eve(eve)) battle_events_begin_blank_map(static_cast<uint32_t>(eve));
         const int contest = eve < 0 ? -1 : find_contest((uint32_t)eve, P.req.event);
         if (eve >= 0 && contest >= 0) {
@@ -833,6 +874,13 @@ void arm_net(const netplay_hooks::StartInfo &info) {
         } else {
             std::fprintf(stderr, "[SESSION] online direct start impossible (track '%s' event '%s'): native screens\n", info.track.c_str(), info.event.c_str());
         }
+    }
+    if (P.direct) {
+        dares::Setup s;
+        s.laps = P.req.laps;
+        s.drivers = info.rules.drivers;
+        s.cars = {vehicle_model(P.car)};
+        dares::begin(P.req.event, s);
     }
     request_world(info.track);
     std::fprintf(stderr, "[SESSION] online event %u: %s on %s, vehicle %u (%s, %s)\n", info.event_id, info.event.c_str(), info.track.c_str(), info.car,
@@ -861,9 +909,10 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     request_world(m.track);
     eod::engine::set_active_event(m.event);
 
-    load_action_eves(m.track);
+    dares::set_drivers(m.dare_drivers);
+    load_action_eves(m.track, m.event);
     const bool split = P.req.humans > 1;
-    const int eve = split ? -1 : find_eve(P.req.track);
+    const int eve = split ? -1 : find_event_eve(P.req.track, P.req.event);
     if (!split && eve < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: unknown track '%s'\n", P.req.track.c_str());
         g_launch_error = P.req.track + " could not be found.";
@@ -918,6 +967,7 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
         P.contest = static_cast<uint32_t>(contest);
     }
     P.armed = true;
+    begin_dare(m.dare_drivers);
 }
 int consume_main_menu_transition() {
     if (g_pending_transition.target == TransitionTarget::None) return 0;
@@ -1705,7 +1755,7 @@ extern "C" void f_002C7340(void) {
     if (P.armed && P.net && P.direct) {
         P.track_done = true;
         ee_w32(arg_u32(0), P.eve); ee_w32(arg_u32(1), 5); ee_w32(arg_u32(2) + 0x28, 1);
-        if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(guest_text(kEves + P.eve * kEveStride + 0x28, 40));
+        if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(special_events::known(P.req.event) ? P.req.track : guest_text(kEves + P.eve * kEveStride + 0x28, 40));
         log("online: track screen answered, Eve %u", P.eve);
         ret_s32(1);
         return;
@@ -1745,8 +1795,8 @@ extern "C" void f_002C7340(void) {
     }
     if (P.armed && !P.track_done) {
         if (P.players_done) {
-            const int eve = find_eve(P.req.track);
-            if (const char *reason = head_to_head_track_unavailable(eve)) {
+            const int eve = find_event_eve(P.req.track, P.req.event);
+            if (const char *reason = eve >= 0 && special_events::known(P.req.event) ? nullptr : head_to_head_track_unavailable(eve)) {
                 std::fprintf(stderr, "[SESSION] head-to-head: track '%s' %s, using native track picker\n",
                              P.req.track.c_str(), reason);
                 P.armed = false;
@@ -1818,13 +1868,13 @@ extern "C" void f_00120650(void) {
         const uint32_t tracker = ee_r32(kTrackerPtr);
         const uint32_t count = tracker ? ee_r32(tracker + kTrackerCount) : 0;
         const std::string wanted = session_event_name(P.req);
-        int pos = -1;
+        int pos = special_events::known(wanted) && count ? 0 : -1;  // alone in its Eve
         long requested_pos = -1;
         if (!wanted.empty() && wanted[0] == '#') {
             if (number(wanted.substr(1), requested_pos) && requested_pos >= 0 &&
                 static_cast<unsigned long>(requested_pos) < count)
                 pos = (int)requested_pos;
-        } else {
+        } else if (pos < 0) {
             const std::string canonical = canonical_contest_alias(wanted);
             int battle_8 = -1, battle_4 = -1, first_battle = -1;
             for (uint32_t i = 0; i < count && i < 64; ++i) {
@@ -2119,6 +2169,8 @@ extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
     if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
+    const bool finished = !g_unwind_active && ee_r32(0x00437BAC) == 0;
+    if (finished) feats::check();
     if (career) {
         if (ee_r32(0x00437BAC) == 0) {
             g_eve_results = race_results::collect(0, false);
@@ -2129,10 +2181,16 @@ extern "C" void f_001039B0(void) {
         ee_w32(0x00437BB8, 0);
         return;
     }
-    if (!P.net && !g_unwind_active && ee_r32(0x00437BAC) == 0) {
-        g_finished_results = race_results::collect(0, false);
-        g_finished_results_ready = true;
-        race_results::log(g_finished_results);
+    if (finished && (!P.net || dares::find(P.req.event))) {
+        const auto results = race_results::collect(0, false);
+        race_results::log(results);
+        dares::Finish end{.cars = int(results.entries.size()), .online = P.net, .cheats = cheats_on()};
+        for (const auto &e : results.entries) if (e.local && (!end.place || e.place < end.place)) { end.place = e.place; end.player = e.slot + 1; }
+        dares::finish(end);
+        if (!P.net && !dares::find(P.req.event)) {  // a dare has its own result page
+            g_finished_results = results;
+            g_finished_results_ready = true;
+        }
     }
     log("race over -> leave the race for the Unified UI");
     ee_w32(0x00437BB8, 0);

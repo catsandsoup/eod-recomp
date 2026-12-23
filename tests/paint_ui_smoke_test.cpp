@@ -31,10 +31,7 @@ static void decode(const auto &bytes, int expected_w, int expected_h) {
 int main() {
     using namespace paint_ui_assets;
     using namespace paint_ui::kit;
-    decode(kCrestPng, kCrestWidth, kCrestHeight);
-    decode(kGraphitePng, 256, 256);
     decode(kEnamelPng, 128, 128);
-    decode(kAmberPng, 256, 256);
     decode(kMaterialsPng, 384, 384);
     decode(kPartsPng, 384, 256);
 
@@ -58,13 +55,12 @@ int main() {
 
         // Use distinct texture handles per widget so a missing binding cannot
         // pass just because another widget draws from the same source PNG.
-        DrawGlassPanel(draw, a, b, 10*px, px, size.x, size.y, 0, 2);
+        DrawGlassPanel(draw, a, b, 10*px, px, size.x, size.y, 0);
         paint_ui::WidgetAnim idle;
         DrawGlossySwatch(draw, at(24,66), at(72,110), 0xC82020FF, px, true, false, false, idle, 1, 3);
-        DrawSkewedTab(draw, size.x/2 - 310*px, 34*px, 126*px, 40*px, 14*px, px, 4);
-        DrawControlFace(draw, at(24,130), at(352,170), px, ControlTone::Primary, true, true, false, true, 0, 5);
-        DrawSliderTrack(draw, at(24,190), at(352,228), .5f, px, true, true, true, 6, 0);
-        DrawProgressTrack(draw, at(24,248), at(352,272), .75f, px, 7, 8);
+        DrawControlFace(draw, at(24,130), at(352,170), px, ControlTone::Primary, true, true, false, true);
+        DrawSliderTrack(draw, at(24,190), at(352,228), .5f, px, true, true, true);
+        DrawProgressTrack(draw, at(24,248), at(352,272), .75f, px);
         for(int i=0;i<9;++i)
             DrawMaterialTile(draw,at(20+i*37,290),at(52+i*37,320),i,IM_COL32_WHITE,px,9+i);
         constexpr const char *parts[]={"Engine","Suspension","Weight / aero","Brakes","Chassis reinforcement","Stock assembly"};
@@ -92,12 +88,7 @@ int main() {
                 if (cmd.TextureId < seen.size() && cmd.ElemCount) seen[cmd.TextureId] = true;
         }
         for(int i=9;i<24;++i)check(seen[i],"material or part tile");
-        check(seen[2], "graphite panel");
         check(seen[3], "enamel swatch");
-        check(seen[4], "amber tab");
-        check(seen[5], "amber primary control");
-        check(seen[6], "graphite slider");
-        check(seen[7] && seen[8], "graphite and amber progress bar");
         std::printf("%.0fx%.0f paint UI smoke test passed\n", size.x, size.y);
     }
     ImGui::DestroyContext();

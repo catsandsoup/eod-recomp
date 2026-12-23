@@ -10,6 +10,7 @@
 #include "../../src/battle_layout.h"
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
+#include "../../src/special_events.h"
 #include "menu_pictures.h"
 #include "page_kit.h"
 #include "track_film.h"
@@ -42,7 +43,7 @@ constexpr Words2 kTracks[] = {
     {"Home", "Open country around your own garage."}, {"Kenyon", "Fast dirt under the big Kenyon sign."}, {"Mankato", "Paved, fast and out in the hills."},
     {"Welch", "Short, tight and rough."}, {"Woodly", "Wide open dirt with trees in the way."}};
 constexpr Words2 kModes[] = {
-    {"Battle", "Wreck everyone. First to the kill target wins.", "Eagan"}, {"No-Rules Race", "Full contact, first over the line.", "multi"}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses.", "Gilroy"},
+    {"Battle", "Wreck everyone. First to the kill target wins.", "Eagan"}, {"No-Rules Race", "Full contact, first over the line.", "multi"}, {"Figure-8", "The track crosses itself. So do the cars.", "Gilroy"}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses.", "Gilroy"},
     {"Jump Race", "Race over the big jumps.", "Gilroy"}, {"Knock-Out", "Hit hard and stay in one piece.", "Mankato"}, {"Last Man Race", "Last place goes out. Keep moving.", "Dennison"}, {"Suicide Race", "Half the grid drives the wrong way.", "Kenyon"},
     {"School Bus Race", "Everyone drives a bus."}, {"Trailer Race", "Tow a trailer. Use it."}, {"Chain Race", "Two cars, one chain.", "Kenyon"}, {"Whip Around Race", "Out, around and back again.", "Baxter"},
     {"Flagpole Race", "Around the pole and home.", "Woodly"}, {"Forward-Backward Race", "One lap forward, one in reverse.", "Dundas"}, {"Stop-and-Go Race", "Stop on the mark or lose the lap.", "settings"},
@@ -345,6 +346,7 @@ class Play final : public HubPage, page_kit::Kit {
         if (view_ == View::Home) {
             const auto &career = snap_.career;
             add("", {{.id = "home_card:0", .name = "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career.rank) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
+                     {.id = "home_card:5", .name = "Dares and Feats", .note = std::to_string(dares::won_count()) + " of 26 dares won", .picture = "menu:Gilroy", .card = 5},
                      {.id = "home_card:2", .name = "Quick Race", .note = "Alone or 2 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
                      {.id = "home_card:3", .name = "Track Editor", .note = "Build and test tracks", .picture = "menu:editor", .card = 3},
@@ -402,7 +404,7 @@ class Play final : public HubPage, page_kit::Kit {
                     const bool party = it.preset_id > 0 && !it.is_custom_mode;
                     c.name = party ? kParty[it.preset_id].name : it.is_custom_mode ? it.title : key;
                     if (it.is_custom_mode && c.name.compare(0, 8, "MY MODE ") == 0) c.name = "My mode " + c.name.substr(8);
-                    c.note = party ? "Party" : it.is_custom_mode ? "My modes" : "Original";
+                    c.note = party ? "Party" : it.is_custom_mode ? "My modes" : special_events::restored(key) ? "Lost Event" : "Original";
                     c.picture = party || it.is_custom_mode ? track_picture(it.track_art) : event_picture(key, it.track_art);
                     c.now = party ? it.preset_id == m.offline_preset() : it.is_custom_mode ? m.offline_preset() == mutator::PRESET_CUSTOM_JSON && m.mutator_draft().id == key : !m.offline_preset() && key == m.offline_event();
                 }
@@ -447,8 +449,8 @@ class Play final : public HubPage, page_kit::Kit {
         w.picture = c->picture;
         if (view_ == View::Home) {
             static constexpr const char *kAbout[] = {"Drive the town, enter an Eve and keep your garage running.", "Jump into a lobby, or open your own and invite friends.", "Any track, any car, any rules. Up to 128 cars.",
-                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place."};
-            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings"};
+                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place.", "Win every dare on five circuits, pull off eight feats, and unlock turbo, chickens and worse."};
+            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings", "Take a dare"};
             w.about = kAbout[c->card];
             w.button = kVerb[c->card];
             return w;
@@ -465,7 +467,7 @@ class Play final : public HubPage, page_kit::Kit {
                 w.model = c->model;
                 w.seat = m.car_browser_seat();
             } else if (sub_ == Sub::MapBrowser) { const char *a = about_of(kTracks, c->name); w.about = a ? a : it.is_custom_map ? "Made in the Track Editor." : "Added from the Workshop."; w.button = "Race here"; }
-            else { const char *a = it.preset_id > 0 && !it.is_custom_mode ? kParty[it.preset_id].about : about_of(kModes, c->name); w.about = a ? a : it.is_custom_mode ? "Your own rules." : it.subtitle; w.button = "Play this"; }
+            else { const char *a = it.preset_id > 0 && !it.is_custom_mode ? kParty[it.preset_id].about : about_of(kModes, c->name); if (const auto *cut = a ? nullptr : special_events::restored(c->name)) a = cut->about; w.about = a ? a : it.is_custom_mode ? "Your own rules." : it.subtitle; w.button = "Play this"; }
             return w;
         }
         w.kind = split() ? "Split-screen, " + std::to_string(humans()) + " players" : "Quick Race";
@@ -1116,8 +1118,14 @@ void Play::draw_seats() {
         centred(kAll, yy + h - 104 + 32, s.joined ? kSeatInk : rgb(0xaeb6c2), "PLAYER " + std::to_string(i + 1));
         if (s.joined) {
             const auto &host = menu_->host();
-            centred(kRow, yy + 180, kText, s.device == frontend::kKeyboardDevice ? "Keyboard" : frontend::friendly_device_name(host.device[s.device], host.xbox[s.device]));
-            centred(kBody, yy + 224, kGrey, car_name(seat(i).car_model));
+            std::string pad = s.device == frontend::kKeyboardDevice ? "Keyboard" : frontend::friendly_device_name(host.device[s.device], host.xbox[s.device]);
+            if (pad.empty()) pad = "Controller " + std::to_string(s.device + 1);
+            if (const auto pic = ui_preview::car(seat(i).vehicle_num); pic.ok()) {
+                const float pw = w - 60, ph = std::min(230.0f, pw / std::max(0.5f, pic.aspect)), py = yy + 60 + (230 - ph) * 0.5f, half = std::min(pw, ph * pic.aspect) * 0.5f;
+                dl_->AddImage(ImTextureID(pic.tex), P(cx - half, py), P(cx + half, py + ph), ImVec2(pic.u0, pic.v0), ImVec2(pic.u1, pic.v1), ink(IM_COL32_WHITE));
+            }
+            centred(kRow, yy + 322, kText, pad);
+            centred(kBody, yy + 366, kGrey, car_name(seat(i).car_model));
         } else {
             const std::string a = "Press", b = "to join";
             const float gw = glyph_width(Key::A), total = wide(kRow, a) + wide(kRow, b) + gw + 24;

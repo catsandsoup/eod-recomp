@@ -77,8 +77,13 @@ size_t on_body(char *data, size_t one, size_t n, void *user) {
 }
 Net http_get(Get &g) {
     static const bool ready = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
-    CURL *curl = ready ? curl_easy_init() : nullptr;
+    // One handle per thread keeps the connection open: far from the server, setting up a new one takes longer than a picture.
+    struct Kept { CURL *curl = nullptr; ~Kept() { if (curl) curl_easy_cleanup(curl); } };
+    thread_local Kept kept;
+    if (ready && !kept.curl) kept.curl = curl_easy_init();
+    CURL *curl = kept.curl;
     if (!curl) return Net::Offline;
+    curl_easy_reset(curl);
     CurlState state{curl, &g};
     const char *protocols = loopback(g.url) ? "http,https" : "https";
     curl_easy_setopt(curl, CURLOPT_URL, g.url.c_str());
@@ -93,7 +98,8 @@ Net http_get(Get &g) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);  // 30 s without data, never a limit on the whole file
     curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 30L);
-    if (g.from) curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, curl_off_t(g.from));
+    const std::string rest = std::to_string(g.from) + "-";
+    if (g.from) curl_easy_setopt(curl, CURLOPT_RANGE, rest.c_str());  // a server that cannot continue sends the whole file
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &state);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
@@ -104,7 +110,6 @@ Net http_get(Get &g) {
     });
     const CURLcode rc = curl_easy_perform(curl);
     if (!g.code) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &g.code);
-    curl_easy_cleanup(curl);
     if (g.keep_going && !g.keep_going()) return Net::Stopped;
     if (g.code >= 400 || (g.code && g.code != 200 && g.code != 206)) return Net::Refused;
     return rc == CURLE_OK ? Net::Ok : Net::Offline;
@@ -118,7 +123,9 @@ Net http_get(Get &g) {
     if (!WinHttpCrackUrl(url.c_str(), DWORD(url.size()), 0, &parts)) return Net::Refused;
     const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
     const std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength + parts.dwExtraInfoLength);
-    Handle session{WinHttpOpen(L"EOD", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)};
+    // One session per thread keeps connections open: far from the server, setting up a new one takes longer than a picture.
+    thread_local Handle session;
+    if (!session.h) session.h = WinHttpOpen(L"EOD", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session.h) return Net::Offline;
     WinHttpSetTimeouts(session.h, 10000, 10000, 30000, 30000);
     Handle conn{WinHttpConnect(session.h, host.c_str(), parts.nPort, 0)};
@@ -243,6 +250,7 @@ Status Snapshot::of(const std::string &id) const {
 
 struct Service::Impl {
     struct Job { std::string id; uint32_t version = 0; bool update = false; };
+    size_t good_mirror = 0;  // mod thread only
     struct Owned { uint32_t version = 0; bool kept = false; };
 
     mutable std::mutex mu;
@@ -263,6 +271,7 @@ struct Service::Impl {
     std::deque<std::function<void()>> commands;  // library changes asked for by the player
     std::deque<Picture> pictures;
     std::set<std::string> pictures_seen, pictures_ready;
+    std::map<std::string, int> picture_tries;
     std::thread worker, painter;
     Clock::time_point last_fetch{}, last_publish{};
     std::vector<std::string> catalog_urls;
@@ -375,7 +384,7 @@ struct Service::Impl {
         dirty = true;
     }
 
-    // Workshop mods the player has not frozen on a version move to the newest release.
+    // Installed mods the player has not frozen on a version move to the newest release, however they were installed.
     void plan_updates() {
         if (mods::online_session_active()) return;
         const auto installed = lib().list();
@@ -383,7 +392,7 @@ struct Service::Impl {
         bool added = false;
         for (const auto &m : installed) {
             const auto own = owned.find(m.m.id);
-            if (own == owned.end() || own->second.kept || failed.count(m.m.id)) continue;
+            if ((own != owned.end() && own->second.kept) || failed.count(m.m.id)) continue;
             for (const Item &i : catalog.items) {
                 const Release *r = i.id == m.m.id ? i.newest() : nullptr;
                 if (!r || r->version <= m.m.version || too_new(*r) || r->size >= 500'000'000) continue;
@@ -416,14 +425,18 @@ struct Service::Impl {
         if (!ec && space.available < rel.size * 2 + (64u << 20)) return "Not enough space on this computer.";
         std::string err;
         const auto wanted = [&] { std::lock_guard lk(mu); return !quit && stop_id != job.id && !racing.load(); };
-        for (int attempt = 0;; ++attempt) {
+        // The address that worked last goes first. A download that still gets further is never given up.
+        size_t at = good_mirror % mirrors.size();
+        uint64_t best = 0;
+        const int most = std::max(4, int(mirrors.size()) * 2);
+        for (int attempt = 0;; ++attempt, ++at) {
             bool damaged = false;
             uint64_t have = fs::exists(part, ec) ? fs::file_size(part, ec) : 0;
             if (ec || have > rel.size) { fs::remove(part, ec); have = 0; }
             Net net = Net::Ok;
             if (have < rel.size) {
                 std::ofstream out;
-                Get g{mirrors[size_t(attempt) % mirrors.size()] + rel.file, have};
+                Get g{mirrors[at % mirrors.size()] + rel.file, have};
                 bool disk_ok = true;
                 g.keep_going = wanted;
                 g.begin = [&](bool resumed) {
@@ -445,16 +458,23 @@ struct Service::Impl {
                 out.close();
                 if (!disk_ok) return "It could not be saved to disk.";
                 if (!wanted()) return "stopped";
+                if (g.code == 416) { fs::remove(part, ec); have = 0; }  // the rest we asked for does not exist
             }
-            if (net == Net::Ok && have == rel.size) {
-                if (mods::sha256_file(part, err) == rel.sha256) break;
-                fs::remove(part, ec);  // start it again from nothing
+            if (net == Net::Ok || have == rel.size) {
+                if (have == rel.size && mods::sha256_file(part, err) == rel.sha256) break;
+                fs::remove(part, ec);  // the wrong file, or a short one: never build on it
                 damaged = true;
+            } else if (have > best) {
+                best = have;
+                attempt = 0;
             }
-            if (attempt >= 3) return damaged ? "The download arrived damaged. Try again later." : net == Net::Refused ? "The download is not available right now." : "The connection dropped. Try again.";
+            if (attempt >= most) return damaged ? "The download arrived damaged. Try again later." : net == Net::Refused ? "The download is not available right now." : "The connection dropped. Try again.";
             std::unique_lock lk(mu);
-            cv.wait_for(lk, std::chrono::seconds(1 << attempt), [&] { return quit || stop_id == job.id || racing.load(); });
+            // The next address straight away; a pause once all of them have been tried.
+            const auto pause = std::chrono::seconds((at + 1) % mirrors.size() ? 0 : std::min(8, 1 << attempt));
+            cv.wait_for(lk, pause, [&] { return quit || stop_id == job.id || racing.load(); });
         }
+        good_mirror = at % mirrors.size();
         if (!wanted()) return "stopped";
         mods::Manifest m;
         if (!mods::read_manifest(part, m, err) || m.id != item.id || m.version != rel.version || m.kind != item.kind) {
@@ -562,7 +582,10 @@ struct Service::Impl {
             const Picture p = pictures.front();
             pictures.pop_front();
             const fs::path file = cache_dir() / p.sha256;
-            const std::string url = base + p.file;
+            // The list's own address first, then the others.
+            int &tries = picture_tries[p.sha256];
+            const std::string &other = catalog_urls[size_t(tries) % catalog_urls.size()];
+            const std::string url = (tries ? other.substr(0, other.rfind('/') + 1) : base) + p.file;
             lk.unlock();
             std::string bytes, err;
             std::error_code ec;
@@ -575,6 +598,10 @@ struct Service::Impl {
             }
             lk.lock();
             if (good) { pictures_ready.insert(p.sha256); revision.fetch_add(1); }
+            else if (++tries < 8) {
+                pictures.push_back(p);
+                if (tries > 1) picture_cv.wait_for(lk, std::chrono::seconds(2), [&] { return quit; });
+            }
         }
     }
 };

@@ -251,6 +251,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "SinglePlayerBattle") || ieq(k, "SPBattle")) c.sp_battle_mode = to_bool(v);
             else if (ieq(k, "OfflineGametype")) c.offline_gametype = num(0, 15);
             else if (ieq(k, "OfflineAIBots")) c.offline_ai_bots = num(0, static_cast<int>(battle_layout::kMaxCars) - 1);
+            else if (ieq(k, "FeatPrizes")) c.feat_prizes = (uint32_t)std::strtoul(v.c_str(), nullptr, 0) & 0x7E4u;
             else if (ieq(k, "Invincible") || ieq(k, "GodMode")) c.cheat_invincible = to_bool(v);
             else if (ieq(k, "CareerMoney")) c.career_money = to_bool(v);
             else if (ieq(k, "CareerRank")) c.career_rank = to_bool(v);
@@ -393,6 +394,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "CareerCheats=%d       ; 1: allow cheat feats to function in career mode\n", c.career_cheats ? 1 : 0);
     fprintf(f, "TurboBoost=%d         ; 1: enable turbo boost on L2\n", c.cheat_turbo ? 1 : 0);
     fprintf(f, "ChickenFight=%d       ; 1: enable explosive chicken shooting on L2\n", c.cheat_chickens ? 1 : 0);
+    fprintf(f, "FeatPrizes=0x%x       ; feat prizes switched on (Dares and Feats page, Cheats page)\n", c.feat_prizes);
     fprintf(f, "Invincible=%d        ; 1: suppress damage/deformation for human players only; AI remain vulnerable\n", c.cheat_invincible ? 1 : 0);
     fprintf(f, "TurboScale=%.2f       ; multiplier for turbo thrust and top speed cap (default 1.0)\n", c.turbo_scale);
     fprintf(f, "ChickenForceScale=%.2f; multiplier for chicken explosion blast impulse (default 1.0)\n", c.chicken_force_scale);

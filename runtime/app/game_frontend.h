@@ -150,6 +150,7 @@ struct TransitionRequest {
     int humans = 1;
     int ai_bots = -1;
     int laps = -1;
+    int drivers = 0;  // dares: -1 easier, 1 harder computer drivers
     match_rules::Rules rules{};  // host-chosen kills / time limit / flags (0 = game default)
     std::array<uint32_t, 4> seat_vehicles{};
     std::array<int, 4> seat_paints{};
@@ -173,6 +174,7 @@ struct Snapshot {
     enum class Microphone { Unavailable, NotRequested, Requesting, Granted, Denied, DeviceLost };
     Microphone microphone = Microphone::Unavailable;
     bool can_cancel = false, can_start = false, can_rematch = false, can_rejoin_lobby = false;
+    int dare = 0;  // the dare this lobby plays (dares::Dare::id), 0 = none
     bool is_host = false, ready = false, muted = false, deafened = false, microphone_enabled = false;
     bool local_split_p2 = false; // RT-13/RT-20: 2P couch split-screen online (Pad 1 + Pad 2)
     bool room_locked = false, late_join = true;  // host admission gates (LOCK ROOM, LATE JOIN)

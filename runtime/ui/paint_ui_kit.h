@@ -33,11 +33,7 @@ inline void DrawShadowedText(ImDrawList *dl, ImFont *font, float font_size, ImVe
     dl->AddText(font, font_size, pos, col, text);
 }
 
-// 4-layer frosted glass panel:
-//  1) Soft outer drop shadow (multi-pass decaying rounded rects)
-//  2) Real blurred backdrop texture (screen-space UVs) + translucent dark glass tint
-//  3) 1px top/left inner specular bevel + faint vertical sheen gradient
-//  4) 1px outer metallic hairline
+// A panel: soft shadow, the blurred room behind it and a dark tint.
 inline void DrawGlassPanel(ImDrawList *dl, ImVec2 a, ImVec2 b, float radius, float px,
                            float screen_w, float screen_h, uint32_t blur_tex_id) {
     for (int i = 3; i >= 1; --i) {

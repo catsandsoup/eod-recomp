@@ -62,6 +62,7 @@ enum FeatBits : uint32_t {
     FB_RAIN_CHICKENS    = 0x00000080u, // Overhead raining chickens
     FB_ONE_HIT_KILLS    = 0x00000100u, // Instant total on qualifying hit (f_0018CA98)
     FB_SEPIA            = 0x00000200u, // Vintage sepia post-filter
+    FB_FAST_FORWARD     = 0x00000400u, // Three game steps per picture (WorldStepCount 0x178670; sepia does it too)
     FB_INVINCIBLE       = 0x00010000u, // Host per-slot gate on f_0018CA98 / f_0018AD20
 };
 

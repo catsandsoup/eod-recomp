@@ -17,6 +17,22 @@ const std::vector<Track> &list() { static const std::vector<Track> none; return 
 const Track *find(const std::string &) { return nullptr; }
 bool select(const std::string &) { return false; }
 }
+#include "special_events.h"
+namespace special_events {  // no dares or restored events
+bool known(const std::string &) { return false; }
+std::string plain_name(const std::string &event) { return event; }
+bool select(const std::string &, const std::string &) { return false; }
+int eve() { return -1; }
+std::vector<const Restored *> restored_on(const std::string &) { return {}; }
+const Restored *restored(const std::string &) { return nullptr; }
+}
+namespace dares {
+void set_drivers(int) {}
+void begin(const std::string &, const Setup &) {}
+void finish(const Finish &) {}
+const Dare *find(const std::string &) { return nullptr; }
+}
+namespace feats { void check() {} }
 #include "mod_cars.h"
 namespace mod_cars {  // no added cars
 bool sync() { return false; }

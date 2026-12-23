@@ -23,6 +23,8 @@ struct Restored { const char *name, *type; uint32_t type_id; const char *about; 
 // Cut events a disc track has the course for.
 std::vector<const Restored *> restored_on(const std::string &track);
 const Restored *restored(const std::string &event);
+const std::vector<const Restored *> &all_restored();
+std::vector<std::string> tracks_of(const std::string &event);  // the disc tracks with a course for a cut event
 }  // namespace special_events
 
 namespace dares {
@@ -53,13 +55,20 @@ void set_drivers(int drivers);  // for the next select()
 struct Outcome {
     bool ready = false;
     int id = 0;
+    int place = 0, cars = 0;          // where the best player here finished, of how many
+    int winner = 0;                   // split-screen: the player who won, 1..4
+    bool online = false;
     bool won = false, first = false;  // first: it was not won before
     std::string easier;               // why the win did not count
     std::vector<int> opened;          // circuits this win opened
     bool finished_all = false;        // this win completed the five circuits
 };
 void begin(const std::string &event, const Setup &s);  // the match being started ("" or another event: none)
-void finish(bool local_win);                           // the race is over
+// The race is over. Online the grid is only known now: it and the cheats then add to what made the dare easier.
+struct Finish { int place = 0, cars = 0, player = 0; bool online = false, cheats = false; };
+void finish(const Finish &f);
+// The dare that has just been played or left, 0 = none; asked once, when the menu is back.
+int take_played();
 Outcome take_outcome();
 Outcome outcome();
 
@@ -72,9 +81,10 @@ const Dare *next();           // the first open dare that is not won
 
 namespace feats {
 constexpr int kCount = 8;
+constexpr uint32_t kLostPrizeBit = 0x100;  // Precious Cars (one-hit wrecks): a prize on the disc that no feat gives
 struct Feat {
     const char *name, *goal, *prize, *prize_about, *where;  // where: "dares", "race", "career"
-    uint32_t bits;            // switch of the prize (mutator::FeatBits; 0 = fast forward)
+    uint32_t bits;            // switch of the prize (mutator::FeatBits)
 };
 const std::array<Feat, kCount> &all();
 bool done(int feat);

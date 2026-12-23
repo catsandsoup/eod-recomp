@@ -145,6 +145,7 @@ struct Config {
     bool career_cheats = true;         // allow cheats in career mode (master cheat flag)
     bool cheat_turbo = false;          // turbo boost active on L2
     bool cheat_chickens = false;       // chicken fight active on L2
+    uint32_t feat_prizes = 0;          // feat prizes switched on, bits of mutator::FeatBits (turbo and chickens have their own switches)
     bool cheat_invincible = false;     // human players take no mechanical/deformation damage; AI remain vulnerable
     float turbo_scale = 1.75f;         // multiplier for turbo push force and top speed
     float chicken_force_scale = 1.0f;  // multiplier for chicken explosion blast force

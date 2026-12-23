@@ -22,9 +22,10 @@ struct Rules {
     int flags = 0;         // 1..kMaxFlags
     int laps = 0;          // 1..kMaxLaps (online lobby; offline uses PendingOfflineMatch::laps)
     int targets = 0;       // 0 = default, -1 = ALL VS 1, 1..kMaxTargets = explicit target count
+    int drivers = 0;       // dares: -1 easier, 1 harder computer drivers
     bool operator==(const Rules &o) const {
         return kills == o.kills && time_limit_s == o.time_limit_s &&
-               flags == o.flags && laps == o.laps && targets == o.targets;
+               flags == o.flags && laps == o.laps && targets == o.targets && drivers == o.drivers;
     }
 };
 
@@ -41,6 +42,7 @@ inline Rules clamp(Rules r) {
     r.laps = r.laps <= 0 ? 0 : std::min(r.laps, kMaxLaps);
     if (r.targets < kTargetsAllVs1) r.targets = kTargetsAllVs1;
     else if (r.targets > kMaxTargets) r.targets = kMaxTargets;
+    r.drivers = std::clamp(r.drivers, -1, 1);
     return r;
 }
 

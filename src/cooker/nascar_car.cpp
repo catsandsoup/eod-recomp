@@ -53,13 +53,13 @@ const std::vector<Series> &all_series() {
           {11, kBody, {-kFar, 0.42f, -kFar}, {kFar, 0.98f, -2.60f}}, {13, kBody, {-kFar, -1, -kFar}, {kFar, 0.42f, -2.45f}},
           {5, kBody, {0.80f, -1, -0.55f}, {kFar, 1.30f, 0.80f}}, {6, kBody, {-kFar, -1, -0.55f}, {-0.80f, 1.30f, 0.80f}}},
          695, {4, 8, 14, 15, 18, 46, 50, 52, 60, 62, 72, 88, 90, 203, 205, 215, 218, 221, 224, 229, 235, 237, 241, 248, 253, 258, 264, 268, 275, 277, 282, 285, 291, 296, 299, 907, 908}},
-        {"mod", "NASCAR Modifieds", "NASCAR Featherlite Modifieds", "MODIFIED.CAR", "MODFYSET.RES", "modified.val", "modfied1.tex", "modified", "tarmac", "eng4", "nmo", "NM", {8, 9, 4},
+        {"mod", "NASCAR Modifieds", "NASCAR Modifieds", "MODIFIED.CAR", "MODFYSET.RES", "modified.val", "modfied1.tex", "modified", "tarmac", "eng4", "nmo", "NM", {8, 9, 4},
          {{"Modified", "Modified", "", 0x1807}},  // the body sits 0.1 m left of the centre line
          {{12, kBody, {-kFar, -1, 1.95f}, {kFar, kFar, kFar}}, {2, kBody, {-kFar, 0.60f, 0.85f}, {kFar, kFar, 1.95f}},
           {11, kBody, {-0.90f, 0.72f, -kFar}, {0.70f, kFar, -1.35f}}, {13, kBody, {-kFar, -1, -kFar}, {kFar, 0.60f, -2.20f}},
           {5, kBody, {0.40f, -1, -0.70f}, {kFar, 0.95f, 0.75f}}, {6, kBody, {-kFar, -1, -0.70f}, {-0.60f, 0.95f, 0.75f}}},
          732, {1, 302, 311, 313, 316, 321, 324, 327, 331, 342, 356, 362, 369, 373, 375, 377, 382, 383, 386, 392, 399}},
-        {"hobby", "NASCAR Hobby Stocks", "NASCAR dirt track hobby stocks", "HOBBY.CAR", "HOBBYSET.RES", "dirt.val", "hobby.tex", "dirtc", "dirt", "eng3", "ndt", "NH", {6, 6, 7},
+        {"hobby", "NASCAR Hobby Stocks", "NASCAR Hobby Stocks", "HOBBY.CAR", "HOBBYSET.RES", "dirt.val", "hobby.tex", "dirtc", "dirt", "eng3", "ndt", "NH", {6, 6, 7},
          {{"HobbyStock", "Hobby Stock", "", 0x1807}},
          {{12, kBody, {-kFar, -1, 2.20f}, {kFar, kFar, kFar}}, {2, kBody, {-0.72f, 0.60f, 0.98f}, {0.72f, kFar, 2.20f}},
           {3, kBody, {0.72f, -1, 0.98f}, {kFar, kFar, 2.20f}}, {4, kBody, {-kFar, -1, 0.98f}, {-0.72f, kFar, 2.20f}},
@@ -783,13 +783,13 @@ public:
         shared_.push_back({"mod_cars.val", "VALT", 11, catalogue()});
         out.slug = s_.slug;
         out.title = s_.title;
-        // What players read in the Workshop. Claims follow the series' speed, handling and durability ratings above.
+        // What players read in the Workshop, which shows two lines: about 90 letters. Claims follow the series' speed, handling and durability ratings above.
         static const std::map<std::string, std::string> about = {
-            {"cup", "The top series from NASCAR: Dirt to Daytona. Chevrolet, Ford, Pontiac and Dodge stock cars in # paint schemes, the fastest cars in the set. Made for tarmac: they lose about a quarter of their grip on dirt."},
-            {"truck", "Racing pickups from NASCAR: Dirt to Daytona, in two body styles and # paint schemes. Almost as fast as the Cup cars, and they take a hit better. Made for tarmac: they lose about a quarter of their grip on dirt."},
-            {"mod", "Open-wheel Modifieds from NASCAR: Dirt to Daytona, in # paint schemes. The best handling in the set, but they break easily. Made for tarmac: they lose about a quarter of their grip on dirt."},
-            {"hobby", "Old-school short-track sedans from NASCAR: Dirt to Daytona, in # paint schemes. Slower, sturdy and made for sliding on dirt: they lose about a quarter of their grip on tarmac."},
-            {"pace", "The official pace car from NASCAR: Dirt to Daytona, with a passenger along for the ride. Drive it and the computer drivers get one too. Made for tarmac: it loses about a quarter of its grip on dirt."}};
+            {"cup", "Fastest of the set. Four makes, # paint schemes. Made for tarmac, poor on dirt."},
+            {"truck", "Racing pickups, # paint schemes. Quick, and tougher than Cup cars. Made for tarmac."},
+            {"mod", "Open-wheel racers, # paint schemes. Best handling, easily broken. Made for tarmac."},
+            {"hobby", "Short-track sedans, # paint schemes. Slower but sturdy, and made for dirt."},
+            {"pace", "The official pace car. Drive it and the computer drivers get one too. Made for tarmac."}};
         out.description = about.at(s_.id);
         if (const auto at = out.description.find('#'); at != std::string::npos) out.description.replace(at, 1, std::to_string(paints_.size()));
         out.files.push_back({std::string("DATA/RES/") + s_.shared + ".RES", {}});
@@ -936,7 +936,8 @@ private:
         for (const auto &t : textures) {
             if (t == "nsuit.tex") {  // the source game paints the driver from the team's sheet
                 if (!texture("team000.tex", {std::string_view(s_.id) == "truck" ? "TRUCKSET.RES" : "PAINT256.RES"}, t, out, error)) return false;
-            } else if (!texture(t, {s_.archive, "RACE.RES", "COMMON.RES"}, t, out, error)) return false;
+            // The pace car has no underbody picture of its own: it wears the stock car's. RACE.RES holds track grass under that name.
+            } else if (!texture(t, {s_.archive, t == "detail.tex" ? "STOCK.CAR" : "RACE.RES", "RACE.RES", "COMMON.RES"}, t, out, error)) return false;
         }
         const Paint *shown_paint = nullptr;
         for (const Paint &p : paints_) if (p.body == &b && (!shown_paint || (shown_paint->driver.pairs.empty() && !p.driver.pairs.empty()) || p.source == 24)) shown_paint = &p;

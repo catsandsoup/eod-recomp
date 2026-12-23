@@ -171,6 +171,16 @@ public:
     virtual void prepare(const Frame &) {}  // while other tabs show: get ready to appear at once
 };
 
+// The Dares page's requests (dares_page.h). A dare or cut event to start as it stands, whatever Quick Race is set to.
+struct EventLaunch {
+    std::string track, event, car;
+    uint32_t vehicle = 0;
+    bool split = false, own_cars = false;  // own cars: the seats' cars in place of `car`
+    int ai = -1, laps = -1, drivers = 0;
+};
+enum class DaresView { Dares, Result, Pick };  // Pick: choosing one for the lobby
+struct DaresAsk { DaresView view = DaresView::Dares; int dare = 0; };
+
 class Menu;
 
 // HOME and QUICK RACE (with its choosers, custom rules and the seat screen) as one full-screen place (play_ui.h).
@@ -232,6 +242,20 @@ public:
     void set_hub(std::unique_ptr<HubPage> page) { hub_ = std::move(page); }
     HubPage *hub_page() const { return hub_.get(); }
     HubPage *hub() const;  // the page when it is what shows now
+    void set_dares_page(std::unique_ptr<HubPage> page) { dares_ = std::move(page); }
+    void open_dares(DaresView view = DaresView::Dares, int dare = 0);
+    bool take_dares_ask(DaresAsk &ask);
+    void launch_event(const EventLaunch &e, Effects &fx);
+    void preselect_race(const std::string &track, const std::string &event);  // Quick Race with both picked
+    bool play_online(const std::string &track, const std::string &event);     // in the player's lobby, opened when there is none
+    void start_lobby();
+    bool online_lobby() const;
+    bool hosting() const { return net_ && net_->snapshot().is_host; }
+    void choose_from_dares() { chooser_back_ = SubScreen::DaresHub; }         // the seat or car screen opened next returns there
+    void set_session_kind_here(game_frontend::SessionKind k) { session_kind_ = k; }
+    // Feat prizes (mutator::FeatBits), one switch for Cheats and Feats. Returns the prize that had to go off for it, or 0.
+    bool prize_on(uint32_t bit) const;
+    uint32_t toggle_prize(uint32_t bit);
     // The hub page's way in: the same actions the rows run, by row id.
     void press(const std::string &id, Effects &fx);
     void step(const std::string &id, int dir, Effects &fx);
@@ -296,7 +320,7 @@ public:
     int distinct_chassis_count() const;
 
     // Screen B (Visual Mode, Map & Car Browser) & Screen C (Customize Rules Drawer) state
-    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer, SeatSetup };
+    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer, SeatSetup, DaresHub };
     SubScreen sub_screen() const { return sub_screen_; }
     void set_sub_screen(SubScreen s);
     bool home_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::HomeHub; }
@@ -427,7 +451,12 @@ private:
     std::unique_ptr<HubPage> hub_;
     bool net_busy_ = false;  // a lobby or a failed join owns PLAY; refreshed by update()
     std::string launch_error_;
-    SubScreen sub_screen_ = SubScreen::None;
+    SubScreen sub_screen_ = SubScreen::None, chooser_back_ = SubScreen::None;
+    void leave_chooser() { sub_screen_ = std::exchange(chooser_back_, SubScreen::None); }
+    void take_seats(bool split, Effects &fx);  // the joined controllers onto the match's player ports
+    std::unique_ptr<HubPage> dares_;
+    DaresAsk dares_ask_;
+    bool dares_asked_ = false, dare_launched_ = false;
     int home_sel_ = 0;
     int multi_sel_ = 0;
     int browser_cat_ = 0;

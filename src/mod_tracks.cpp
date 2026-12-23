@@ -133,7 +133,7 @@ void load_selected_eve() {
     f_001244A8();
     g_ee = saved;
 }
-const bool g_registered = [] { battle_events_after_native_eves = &load_selected_eve; return true; }();
+const bool g_registered = [] { battle_events_add_loader(&load_selected_eve); return true; }();
 }  // namespace
 
 const std::vector<Track> &list() {

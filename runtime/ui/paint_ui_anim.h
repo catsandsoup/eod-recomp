@@ -21,8 +21,6 @@ struct WidgetAnim {
 struct AnimBank {
     std::unordered_map<uint32_t, WidgetAnim> items;
     float time = 0.0f;
-    float tab_x = -1.0f;
-    float tab_w = 0.0f;
 
     void begin_frame(float dt) {
         dt = std::clamp(dt, 0.0f, 0.05f);
@@ -61,17 +59,6 @@ struct AnimBank {
     // Smooth breathing glow pulse in [0.68, 1.0].
     float glow_pulse() const {
         return 0.84f + 0.16f * std::sin(time * tokens::kPulseSpeed);
-    }
-
-    // Glide the skewed active tab highlight across the tab bar.
-    void glide_tab(float target_x, float target_w) {
-        if (tab_x < 0.0f) {
-            tab_x = target_x;
-            tab_w = target_w;
-        } else {
-            tab_x = damp(tab_x, target_x, tokens::kTabGlide);
-            tab_w = damp(tab_w, target_w, tokens::kTabGlide);
-        }
     }
 
 private:

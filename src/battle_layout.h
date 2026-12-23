@@ -222,6 +222,9 @@ constexpr uint32_t kModTrackEvesSize = 0x2000;
 // Lap records of the selected added track (0x31C bytes {size, version 9, times}); not part of the save.
 constexpr uint32_t kModTrackRecords = kModTrackEves + kModTrackEvesSize;
 constexpr uint32_t kModTrackRecordsSize = 0x31C;
+// List entry of the selected cut event, or the changed driver speed of a dare (src/special_events.cpp).
+constexpr uint32_t kSpecialEvent = 0x000C9320;
+constexpr uint32_t kSpecialEventSize = 0xCE0;
 // Vehicle, driver and stats tables with the cars added by mods behind the disc's (src/mod_cars.cpp). The game reaches
 // the first two only through their pointers (0x3CBEE4, 0x3CBEE0).
 constexpr uint32_t kModCarVehicles = 0x000CA000;
@@ -281,7 +284,7 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
               kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
-              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= kModCarVehicles && kModCarText + 32 <= 0x000FE000 &&
+              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= kSpecialEvent && kSpecialEvent + kSpecialEventSize <= kModCarVehicles && kModCarText + 32 <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000 && kFootballMasterSize < 0x8000 &&
               kModelSlots % 8 == 0 && kModelSlots < 0x8000);
 

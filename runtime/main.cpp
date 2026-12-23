@@ -10,6 +10,7 @@
 #include <thread>
 #include "../src/agent_mcp.h"
 #include "../src/paint_studio.h"
+#include "../src/workshop_service.h"
 #include "vfs/custom_map.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
@@ -300,6 +301,8 @@ void open_local_mods(bool headless) {
     (void)eod::mods::global_worker();  // resumes jobs left in queue.json
     eod::mods::apply_local_mounts(eod::mods::global_library(), profile_overlay);
     overlay_sync_music_packs();
+    // From the start, not from the first visit to its page: installed mods update, and lobby guests can use the mod host.
+    if (!getenv("EOD_NETPLAY_NO_INTERNET")) workshop::service().start(EOD_RECOMP_VERSION);
     // Relaunched straight into an online session: the host decides mods.
     if (online_profile::selected_for_session()) eod::mods::set_online_session_active(true);
     LOG(LOG_CORE, "mods: %zu installed, %zu mounted locally", eod::mods::global_library().list().size(),

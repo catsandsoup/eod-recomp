@@ -323,7 +323,7 @@ void test_match_rules_wire() {
     using namespace netplay;
     for (int t : {match_rules::kTargetsAllVs1, 0, 1, match_rules::kMaxTargets}) {
         match_rules::Rules in;
-        in.kills = 999; in.time_limit_s = 600; in.flags = 12; in.laps = 7; in.targets = t;
+        in.kills = 999; in.time_limit_s = 600; in.flags = 12; in.laps = 7; in.targets = t; in.drivers = t ? -1 : 1;
         Writer w;
         put_rules(w, in);
         Reader r(w.b.data(), w.b.size());
