@@ -830,7 +830,7 @@ void test_bumpers_and_rims(const std::filesystem::path &) {
     CHECK(batch("ComTire.tex", 0) == PaintPart::None && batch("Tread.tex", 8) == PaintPart::None && batch("Bus2.tex", 12) == PaintPart::None);
     for (const uint64_t body : {uint64_t(1), uint64_t(0xFFFFFFFFu), 0x8000000000000001ull}) {
         const auto front = native_garage::part_livery_id(body, PaintPart::FrontBumper), rim = native_garage::part_livery_id(body, PaintPart::Rim2);
-        CHECK(front != rim && !(front >> 63) && !(rim >> 63) && !native::is_rim_livery(front) && native::is_rim_livery(rim) && !native::is_rim_livery(body));
+        CHECK(front != rim && !(front >> 63) && !(rim >> 63) && !native::is_unglossed_livery(front) && native::is_unglossed_livery(rim) && !native::is_unglossed_livery(body));
         CHECK(native_garage::belongs_to_livery(front, body) && native_garage::belongs_to_livery(rim, body) && !native_garage::belongs_to_livery(front, body ^ 2));
     }
 

@@ -90,6 +90,7 @@ static int nascar_tracks(const fs::path &nascar, const fs::path &retail, const f
                 eod::mods::Manifest m;
                 m.id = eod::mods::sha256_hex("nascar-dirt-to-daytona/track/" + lower(n.slug)).substr(0, 32);
                 m.kind = eod::mods::Kind::Track;
+                m.version = 2;  // raise with every change to the converted tracks, so installed copies update
                 m.title = n.name + " " + n.longname + " (NASCAR)";
                 m.author = "Monty";
                 m.description = "The full track from NASCAR: Dirt to Daytona, with its racing line and scenery.";

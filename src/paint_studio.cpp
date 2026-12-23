@@ -1181,12 +1181,12 @@ bool surface_from_name(std::string_view name, PaintSurface &out) {
 
 namespace {
 constexpr const char *kBumperFiles[] = {"front_bumper.png", "rear_bumper.png"};
-constexpr const char *kCoatKeys[] = {"front_bumper", "rear_bumper", "rims"};
+constexpr const char *kCoatKeys[] = {"front_bumper", "rear_bumper", "rims", "interior"};
 
-// Optional block: a design without it keeps every factory bumper and rim.
+// Optional block: a design without it keeps every factory part.
 std::string part_coats_json(const PartCoats &coats) {
     std::string out;
-    for (int n = 0; n < 3; ++n) {
+    for (int n = 0; n < int(CarPart::Count); ++n) {
         const auto &coat = coats[static_cast<CarPart>(n)];
         if (!coat.painted) continue;
         out += (out.empty() ? "" : ", ") + ("\"" + std::string(kCoatKeys[n])) + "\": {\"rgba\": " + std::to_string(coat.rgba) +
@@ -1199,7 +1199,7 @@ bool read_part_coats(const JsonVal &design, PartCoats &coats) {
     const auto *block = design.find("part_coats");
     if (!block) return true;
     if (block->type != JsonVal::Object) return false;
-    for (int n = 0; n < 3; ++n) {
+    for (int n = 0; n < int(CarPart::Count); ++n) {
         const auto *item = block->find(kCoatKeys[n]);
         if (!item) continue;
         const double rgba = item->find("rgba") ? item->find("rgba")->as_num(-1) : -1;
@@ -1208,6 +1208,21 @@ bool read_part_coats(const JsonVal &design, PartCoats &coats) {
             finish_kind_from_name(item->find("finish") ? item->find("finish")->as_str() : "")};
     }
     return true;
+}
+
+// Career numbers its cars 0..129; races list the same cars from here up.
+constexpr uint32_t kCareerCarBase = 800, kCareerCars = 130;
+// The design a car wears in a seat: the seat's own, one for every seat, or for a
+// Career car the one it wears in Career.
+const JsonVal *find_binding(const JsonVal &bindings, uint32_t vehicle, int slot) {
+    const std::string number = std::to_string(vehicle);
+    if (const auto *own = bindings.find(number + ":" + std::to_string(slot))) return own;
+    if (const auto *any = bindings.find(number + ":-1")) return any;
+    if (slot >= -1 || vehicle < kCareerCarBase || vehicle >= kCareerCarBase + kCareerCars) return nullptr;
+    const std::string career = std::to_string(vehicle - kCareerCarBase) + ":";
+    for (int garage = 0; garage < 16; ++garage)
+        if (const auto *worn = bindings.find(career + std::to_string(garage))) return worn;
+    return nullptr;
 }
 
 // Races and online read the finished files; only the editor recomposes them.
@@ -1224,14 +1239,16 @@ PartImages saved_part_images(const std::filesystem::path &dir, const JsonVal &de
     }
     parts.rims = coats.rims.painted;
     parts.rims_rgba = coats.rims.rgba;
+    parts.interior = coats.interior.painted;
+    parts.interior_rgba = coats.interior.rgba;
     return parts;
 }
 
-struct TyreTexture { uint32_t width = 0, height = 0; std::vector<uint8_t> rgba; };
+struct SharedTexture { uint32_t width = 0, height = 0; std::vector<uint8_t> rgba; };
 // The four wheel atlases every car shares, in PaintPart::Rim0.. order.
-const std::array<TyreTexture, 4> &tyre_textures(const std::string &game_data_root) {
+const std::array<SharedTexture, 4> &tyre_textures(const std::string &game_data_root) {
     static std::mutex mutex;
-    static std::unordered_map<std::string, std::array<TyreTexture, 4>> cache;
+    static std::unordered_map<std::string, std::array<SharedTexture, 4>> cache;
     const std::lock_guard lock(mutex);
     const auto [slot, fresh] = cache.try_emplace(game_data_root);
     if (!fresh) return slot->second;
@@ -1257,7 +1274,7 @@ const std::array<TyreTexture, 4> &tyre_textures(const std::string &game_data_roo
 }
 float luma(const uint8_t *p) { return .299f * p[0] + .587f * p[1] + .114f * p[2]; }
 // Only the rim's own batches sample this copy, so tint all of it.
-std::vector<uint8_t> tinted_tyre(const TyreTexture &tyre, uint32_t rgba) {
+std::vector<uint8_t> tinted_tyre(const SharedTexture &tyre, uint32_t rgba) {
     auto tinted = tyre.rgba;
     for (size_t k = 0; k + 3 < tinted.size(); k += 4) {
         const float shade = clampf(luma(&tinted[k]) / 110.f, .12f, 1.35f);
@@ -1266,6 +1283,84 @@ std::vector<uint8_t> tinted_tyre(const TyreTexture &tyre, uint32_t rgba) {
         tinted[k + 2] = clamp_u8(rgba_b(rgba) * shade);
     }
     return tinted;
+}
+
+using Cabins = std::array<SharedTexture, std::size(kInteriorTextures)>;
+// The cabin pictures in PaintPart::Interior0.. order, the sharp version where the game has one.
+const Cabins &cabin_textures(const std::string &game_data_root) {
+    static std::mutex mutex;
+    static std::unordered_map<std::string, Cabins> cache;
+    const std::lock_guard lock(mutex);
+    const auto [slot, fresh] = cache.try_emplace(game_data_root);
+    if (!fresh) return slot->second;
+    for (const auto &[folder, file] : {std::pair{"RES", "HOBBYSET.RES"}, std::pair{"CAR", "BUS.CAR"}}) {
+        std::filesystem::path path;
+        eod::cooker::Archive archive;
+        std::string error;
+        if (!find_case_insensitive_file(host_path(game_data_root), {"DATA", folder, file}, path) || !archive.open(path, error, false)) continue;
+        for (size_t n = 0; n < std::size(kInteriorTextures); ++n) {
+            const std::string name(kInteriorTextures[n]);
+            for (const auto &member : {name.substr(0, name.size() - 1) + "m0", name}) {
+                std::vector<uint8_t> raw;
+                eod::cooker::DecodedTexture decoded;
+                if (!slot->second[n].rgba.empty() || !archive.read_member(member, raw) ||
+                    !eod::cooker::decode_texture(raw.data(), raw.size(), decoded, error, false) ||
+                    decoded.rgba.size() != size_t(decoded.width) * decoded.height * 4u) continue;
+                slot->second[n] = {decoded.width, decoded.height, std::move(decoded.rgba)};
+            }
+        }
+    }
+    return slot->second;
+}
+// Where a cabin picture shows cloth, vinyl, carpet or painted trim, and how fully
+// it takes the dye. Gauges, roll cage, bare metal and rust are left out.
+struct Trim { float x0, y0, x1, y1, dye; };
+std::span<const Trim> cabin_trim(size_t cabin) {
+    static constexpr Trim all[] = {{0, 0, .25f, .10f, .85f}, {.25f, 0, 1, .25f, 1}, {0, .10f, .35f, .46f, .8f}, {.43f, .25f, .585f, .46f, 1},
+        {.585f, .25f, 1, .46f, .85f}, {.405f, .46f, .705f, .757f, 1}, {.705f, .46f, 1, .757f, .85f},
+        {0, .757f, 1, .82f, 1}, {0, .882f, 1, .94f, 1}};
+    static constexpr Trim hearse[] = {{0, 0, .74f, .74f, .9f}, {.74f, .14f, 1, .74f, .9f}, {0, .75f, 1, .85f, 1}};
+    static constexpr Trim bus[] = {{.35f, .22f, .56f, 1, .7f}, {.56f, .22f, .80f, 1, 1}, {.80f, .22f, 1, 1, .7f}, {.5f, 0, 1, .22f, .7f}};
+    static constexpr Trim dash[] = {{0, 0, 1, .225f, 1}, {0, .5f, 1, .73f, 1}, {.38f, .755f, .93f, .915f, 1}};
+    static constexpr Trim doors[] = {{0, 0, 1, 1, .9f}};
+    switch (cabin) {
+    case 0: return all;
+    case 1: return hearse;
+    case 2: return bus;
+    case 3: return dash;
+    default: return doors;
+    }
+}
+// Dyes the trim like a retrim would: the folds, shadows and wear of the original
+// stay, and any colour comes out as fabric, never glowing or pitch black.
+std::vector<uint8_t> dyed_cabin(const SharedTexture &cabin, size_t which, uint32_t rgba) {
+    auto dyed = cabin.rgba;
+    if (dyed.empty()) return dyed;
+    float cloth[3] = {float(rgba_r(rgba)), float(rgba_g(rgba)), float(rgba_b(rgba))};
+    const float grey = .299f * cloth[0] + .587f * cloth[1] + .114f * cloth[2];
+    for (float &c : cloth) c = 14.f + (grey + (c - grey) * .82f) * .62f;
+    for (const auto &trim : cabin_trim(which)) {
+        const uint32_t x0 = uint32_t(trim.x0 * cabin.width), x1 = uint32_t(trim.x1 * cabin.width);
+        const uint32_t y0 = uint32_t(trim.y0 * cabin.height), y1 = uint32_t(trim.y1 * cabin.height);
+        double sum = 0;
+        for (uint32_t y = y0; y < y1; ++y)
+            for (uint32_t x = x0; x < x1; ++x) sum += luma(&cabin.rgba[(size_t(y) * cabin.width + x) * 4]);
+        const float mean = std::max(8.f, float(sum / std::max<double>(1, double(x1 - x0) * (y1 - y0))));
+        for (uint32_t y = y0; y < y1; ++y)
+            for (uint32_t x = x0; x < x1; ++x) {
+                const size_t k = (size_t(y) * cabin.width + x) * 4;
+                const float shade = std::min(1.7f, luma(&cabin.rgba[k]) / mean);
+                for (int c = 0; c < 3; ++c)
+                    dyed[k + c] = clamp_u8(cabin.rgba[k + c] * (1.f - trim.dye) + cloth[c] * shade * trim.dye);
+            }
+    }
+    return dyed;
+}
+// Rims and cabins in PaintPart::Rim0.. and Interior0.. order; empty = factory.
+PartImage tinted_part(size_t n, bool cabin, uint32_t rgba, const std::string &game_data_root) {
+    const auto &from = cabin ? cabin_textures(game_data_root)[n] : tyre_textures(game_data_root)[n];
+    if (from.rgba.empty()) return {};
+    return {from.width, from.height, cabin ? dyed_cabin(from, n, rgba) : tinted_tyre(from, rgba), false, {}};
 }
 }  // namespace
 
@@ -1289,15 +1384,15 @@ void publish_bumper(uint64_t body, size_t n, uint32_t width, uint32_t height, co
     native_garage::part_liveries.set(body, part, true);
 }
 
-void publish_rims(uint64_t body, bool painted, uint32_t rgba, const std::string &game_data_root) {
-    for (unsigned n = 0; n < 4; ++n) {
-        const auto part = static_cast<PaintPart>(static_cast<unsigned>(PaintPart::Rim0) + n);
+void publish_tinted(uint64_t body, bool cabin, bool painted, uint32_t rgba, const std::string &game_data_root) {
+    const size_t count = cabin ? std::size(kInteriorTextures) : std::size(kTyreTextures);
+    for (size_t n = 0; n < count; ++n) {
+        const auto part = static_cast<PaintPart>(static_cast<unsigned>(cabin ? PaintPart::Interior0 : PaintPart::Rim0) + n);
         if (!painted) { drop_part(body, part); continue; }
-        const auto &tyre = tyre_textures(game_data_root)[n];
-        if (tyre.rgba.empty()) continue;
-        const auto tinted = tinted_tyre(tyre, rgba);
+        const auto image = tinted_part(n, cabin, rgba, game_data_root);
+        if (image.rgba.empty()) continue;
         const auto id = native_garage::part_livery_id(body, part);
-        native::upload_livery_texture(id, tyre.width, tyre.height, tinted.data());
+        native::upload_livery_texture(id, image.width, image.height, image.rgba.data());
         native_garage::part_liveries.set(body, part, true);
     }
 }
@@ -1309,7 +1404,8 @@ void publish_part_liveries(uint64_t body, const PartImages &parts, const std::st
         const auto &image = parts.bumpers[n];
         publish_bumper(body, n, image.width, image.height, image.rgba, image.pbr, image.material);
     }
-    publish_rims(body, parts.rims, parts.rims_rgba, game_data_root);
+    publish_tinted(body, false, parts.rims, parts.rims_rgba, game_data_root);
+    publish_tinted(body, true, parts.interior, parts.interior_rgba, game_data_root);
 }
 
 PartImages network_part_images(paint_network_raster::Parts &&parts) {
@@ -1322,6 +1418,8 @@ PartImages network_part_images(paint_network_raster::Parts &&parts) {
     }
     out.rims = parts.rims;
     out.rims_rgba = make_rgba(parts.rim_rgb[0], parts.rim_rgb[1], parts.rim_rgb[2]);
+    out.interior = parts.interior;
+    out.interior_rgba = make_rgba(parts.interior_rgb[0], parts.interior_rgb[1], parts.interior_rgb[2]);
     return out;
 }
 
@@ -1425,9 +1523,8 @@ bool Studio::open(uint32_t vehicle_id, int garage_slot, const std::string &car_s
         std::string txt;
         JsonVal root;
         if (read_text_file(bindings_path, txt) && parse_json(txt, root)) {
-            const std::string key = std::to_string(vehicle_id_) + ":" + std::to_string(garage_slot_);
             if (const JsonVal *bindings = root.find("bindings")) {
-                if (const JsonVal *entry = bindings->find(key)) {
+                if (const JsonVal *entry = find_binding(*bindings, vehicle_id_, garage_slot_)) {
                     const std::string saved_stem = entry->find("car_stem") ? entry->find("car_stem")->as_str(car_stem_) : car_stem_;
                     const std::string saved_id = entry->find("design_id") ? entry->find("design_id")->as_str() : std::string();
                     if (!saved_id.empty() && load_design(saved_stem, saved_id)) {
@@ -1932,7 +2029,9 @@ void Studio::pan_camera(float delta_right, float delta_up) {
 }
 
 void Studio::zoom_camera(float delta_dist) {
-    cam_target_dist_ = clampf(cam_target_dist_ + delta_dist, model_radius_ * 0.9f, model_radius_ * 6.0f);
+    const float far = std::clamp(room_reach_, model_radius_ * 0.9f, model_radius_ * 6.0f);
+    const float next = cam_target_dist_ + delta_dist;
+    cam_target_dist_ = std::max(model_radius_ * 0.9f, delta_dist > 0.f ? std::min(next, std::max(far, cam_dist_)) : std::min(next, far));
 }
 
 void Studio::tick_camera(float dt_sec) {
@@ -1943,6 +2042,26 @@ void Studio::tick_camera(float dt_sec) {
     cam_dist_ += (cam_target_dist_ - cam_dist_) * alpha;
     cam_pan_x_ += (cam_target_pan_x_ - cam_pan_x_) * alpha;
     cam_pan_y_ += (cam_target_pan_y_ - cam_pan_y_) * alpha;
+    if (room_.empty()) return;
+    const float cp = std::cos(cam_pitch_), away[3] = {-std::sin(cam_yaw_) * cp, std::sin(cam_pitch_), std::cos(cam_yaw_) * cp};
+    float reach = model_radius_ * 6.f;
+    for (const auto &wall : room_) {
+        float e1[3], e2[3], p[3], q[3], from[3];
+        v3_sub(wall[1].data(), wall[0].data(), e1);
+        v3_sub(wall[2].data(), wall[0].data(), e2);
+        v3_cross(away, e2, p);
+        const float det = v3_dot(e1, p);
+        if (std::fabs(det) < 1e-7f) continue;
+        v3_sub(model_center_, wall[0].data(), from);
+        const float u = v3_dot(from, p) / det;
+        if (u < 0.f || u > 1.f) continue;
+        v3_cross(from, e1, q);
+        const float v = v3_dot(away, q) / det, t = v3_dot(e2, q) / det;
+        // Closer than this it is a shadow, a stand or a tool beside the car.
+        if (v >= 0.f && u + v <= 1.f && t > model_radius_ * 1.05f) reach = std::min(reach, t * .95f);
+    }
+    room_reach_ = reach < room_reach_ ? reach : std::min(reach, std::min(room_reach_, reach) + dt * model_radius_ * 4.f);
+    cam_dist_ = std::min(cam_dist_, room_reach_);
 }
 
 CameraState Studio::capture_camera()const {
@@ -2098,8 +2217,59 @@ RayHit Studio::raycast_screen(float norm_x, float norm_y, float aspect) const {
         // Keep the nearest surface as the occluder. A non-body surface must
         // never let a paint pick pass through to an obscured body panel.
         result.hit = tri.paintable;
+        result.screen[0] = norm_x;
+        result.screen[1] = norm_y;
     }
     return result;
+}
+
+RayHit Studio::nearest_paint(float &norm_x, float &norm_y, float aspect) const {
+    const CameraBasis cb = get_camera_basis();
+    const float half_h = std::tan(cb.fov_deg * 0.5f * kDegToRad), half_w = half_h * (aspect > .05f ? aspect : 16.f / 9.f);
+    const float ratio = half_w / half_h;
+    struct Spot { float distance, x, y; };
+    std::vector<Spot> spots;
+    spots.reserve(triangles_.size() / 2);
+    float low[2] = {1.f, 1.f}, high[2] = {0.f, 0.f};
+    std::vector<std::array<std::array<float, 2>, 3>> faces;
+    faces.reserve(triangles_.size() / 2);
+    for (const auto &t : triangles_) {
+        if (!t.paintable) continue;
+        std::array<std::array<float, 2>, 3> p{};
+        bool ahead = true;
+        for (int k = 0; k < 3 && ahead; ++k) {
+            float d[3];
+            v3_sub(t.v[k], cb.eye, d);
+            const float z = v3_dot(d, cb.forward);
+            ahead = z > .01f;
+            if (ahead) p[k] = {.5f + .5f * v3_dot(d, cb.right) / (z * half_w), .5f - .5f * v3_dot(d, cb.up) / (z * half_h)};
+        }
+        if (!ahead) continue;
+        for (const auto &c : p)
+            for (int a = 0; a < 2; ++a) low[a] = std::min(low[a], c[a]), high[a] = std::max(high[a], c[a]);
+        faces.push_back(p);
+    }
+    if (faces.empty() || low[0] > high[0]) return {};
+    norm_x = std::clamp(norm_x, std::clamp(low[0], 0.f, 1.f), std::clamp(high[0], 0.f, 1.f));
+    norm_y = std::clamp(norm_y, std::clamp(low[1], 0.f, 1.f), std::clamp(high[1], 0.f, 1.f));
+    for (const auto &p : faces) {
+        Spot best{std::numeric_limits<float>::max(), 0, 0};
+        for (int k = 0; k < 3; ++k) {
+            const auto &a = p[k], &b = p[(k + 1) % 3];
+            const float ex = (b[0] - a[0]) * ratio, ey = b[1] - a[1], px = (norm_x - a[0]) * ratio, py = norm_y - a[1];
+            const float f = std::clamp((px * ex + py * ey) / std::max(1e-12f, ex * ex + ey * ey), 0.f, 1.f);
+            const float dx = px - ex * f, dy = py - ey * f, distance = dx * dx + dy * dy;
+            if (distance < best.distance) best = {distance, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f};
+        }
+        // Just inside the face, so the ray lands on it and not on the seam beside it.
+        best.x += ((p[0][0] + p[1][0] + p[2][0]) / 3.f - best.x) * .1f;
+        best.y += ((p[0][1] + p[1][1] + p[2][1]) / 3.f - best.y) * .1f;
+        if (best.x >= 0.f && best.x <= 1.f && best.y >= 0.f && best.y <= 1.f) spots.push_back(best);
+    }
+    std::sort(spots.begin(), spots.end(), [](const Spot &a, const Spot &b) { return a.distance < b.distance; });
+    for (const auto &spot : spots)  // faces behind the car or under a mirror are passed over
+        if (const RayHit hit = raycast_screen(spot.x, spot.y, aspect); hit.hit) return hit;
+    return {};
 }
 
 RayHit Studio::update_pointer(float norm_x, float norm_y, float aspect) {
@@ -2110,7 +2280,8 @@ RayHit Studio::update_pointer(float norm_x, float norm_y, float aspect) {
 }
 
 RayHit Studio::aim_artwork(float norm_x, float norm_y, float aspect, float height) {
-    const RayHit hit = update_pointer(norm_x, norm_y, aspect);
+    RayHit hit = update_pointer(norm_x, norm_y, aspect);
+    if (!hit.hit) hit = last_hit_ = nearest_paint(pointer_x_, pointer_y_, aspect);
     if (!hit.hit || hit.tri_idx >= triangles_.size()) return hit;
     const PaintSurface surface = surface_of(triangles_[hit.tri_idx]);
     if (surface == PaintSurface::Body) return hit;
@@ -2122,7 +2293,7 @@ RayHit Studio::aim_artwork(float norm_x, float norm_y, float aspect, float heigh
     const float step = target > hit.pos[1] ? -.002f : .002f;
     RayHit best = hit;
     for (int i = 1; i <= 60; ++i) {
-        const RayHit next = raycast_screen(pointer_x_, pointer_y_ + step * float(i), aspect);
+        const RayHit next = raycast_screen(hit.screen[0], hit.screen[1] + step * float(i), aspect);
         if (!next.hit || next.tri_idx >= triangles_.size() || surface_of(triangles_[next.tri_idx]) != surface ||
             std::abs(next.pos[1] - target) >= std::abs(best.pos[1] - target)) break;
         best = next;
@@ -2576,6 +2747,11 @@ void Studio::draw_projected_layer(const Layer &layer, const RasterImage *image, 
 }
 
 bool Studio::supports_part(CarPart part) const {
+    if (part == CarPart::Interior)
+        return std::any_of(triangles_.begin(), triangles_.end(), [](const MeshTriangle &t) {
+            const std::string_view name = std::string_view(t.part_name).substr(t.part_name.rfind(':') + 1);
+            return std::any_of(std::begin(kInteriorTextures), std::end(kInteriorTextures), [&](auto cabin) { return same_texture(name, cabin); });
+        });
     const auto wanted = part == CarPart::FrontBumper ? PaintSurface::FrontBumper : PaintSurface::RearBumper;
     // Cars with their own wheel models (NASCAR, Phantom) have no factory body atlas either.
     return std::any_of(triangles_.begin(), triangles_.end(), [&](const MeshTriangle &t) {
@@ -2587,7 +2763,7 @@ bool Studio::set_part_coat(CarPart part, const PartCoat &coat) {
     if (source_read_only_ || !open_ || !supports_part(part) || coat.finish >= FinishKind::Count) return false;
     PartCoat next = coat.painted ? coat : PartCoat{};
     next.rgba |= 0xFFu;
-    if (part == CarPart::Rims) next.finish = FinishKind::Solid;
+    if (is_unglossed(part)) next.finish = FinishKind::Solid;
     if (part_coats_[part] == next) return true;
     set_preview_override(false, 0, FinishKind::Solid);
     push_undo_snapshot();
@@ -2636,7 +2812,7 @@ Studio::PartState Studio::part_state() const {
     return state;
 }
 
-// Bumpers and rims have their own textures; rebuild them only when something
+// Bumpers, rims and cabins have their own textures; rebuild them only when something
 // they show has changed.
 void Studio::compose_parts() {
     auto state = part_state();
@@ -2657,7 +2833,9 @@ void Studio::compose_parts() {
                        coat.painted, coat.painted ? material_properties(coat.finish) : PaintMaterial{}, regions);
     }
     if (livery_id_ && (fresh || previous->coats.rims != part_coats_.rims))
-        publish_rims(livery_id_, part_coats_.rims.painted, part_coats_.rims.rgba, game_data_root());
+        publish_tinted(livery_id_, false, part_coats_.rims.painted, part_coats_.rims.rgba, game_data_root());
+    if (livery_id_ && (fresh || previous->coats.interior != part_coats_.interior))
+        publish_tinted(livery_id_, true, part_coats_.interior.painted, part_coats_.interior.rgba, game_data_root());
 }
 
 // Brings one bumper up to date. False when it already was; `dirty` stays empty
@@ -4116,6 +4294,7 @@ std::shared_ptr<const Studio::RasterImage> Studio::load_decal_png_cached(const s
 // Brings the picture on the car up to date with the layers, redrawing only the
 // tiles whose artwork changed. A brush passes the rectangle it painted.
 void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
+    ++look_revision_;
     if (width_ == 0 || height_ == 0) return;
     if (batch_depth_) { batch_pending_ = true; return; }
     struct Timer {
@@ -5240,8 +5419,7 @@ bool Studio::read_network_appearance(uint32_t vehicle_id, int slot, const std::s
     if (!read_text_file(root_path / "garage_bindings.json", text) || !parse_json(text, root)) return false;
     const auto* bindings = root.find("bindings");
     if (!bindings) return false;
-    const auto* entry = bindings->find(std::to_string(vehicle_id) + ":" + std::to_string(slot));
-    if (!entry) entry = bindings->find(std::to_string(vehicle_id) + ":-1");
+    const auto* entry = find_binding(*bindings, vehicle_id, slot);
     if (!entry || !entry->find("car_stem") || !entry->find("design_id")) return false;
     const auto stem = entry->find("car_stem")->as_str();
     const auto id = entry->find("design_id")->as_str();
@@ -5274,6 +5452,8 @@ bool Studio::read_network_appearance(uint32_t vehicle_id, int slot, const std::s
         paint_network_raster::Parts parts;
         parts.rims = saved.rims;
         parts.rim_rgb = {rgba_r(saved.rims_rgba), rgba_g(saved.rims_rgba), rgba_b(saved.rims_rgba)};
+        parts.interior = saved.interior;
+        parts.interior_rgb = {rgba_r(saved.interior_rgba), rgba_g(saved.interior_rgba), rgba_b(saved.interior_rgba)};
         for (size_t n = 0; n < 2; ++n) {
             const auto &from = saved.bumpers[n];
             if (from.rgba.empty()) continue;
@@ -5308,8 +5488,7 @@ std::filesystem::path bound_design_folder(const std::string &user_root, uint32_t
     if (!read_text_file(store_root / "garage_bindings.json", txt) || !parse_json(txt, root)) return {};
     const JsonVal *bindings = root.find("bindings");
     if (!bindings || bindings->type != JsonVal::Object) return {};
-    const JsonVal *entry = bindings->find(std::to_string(vehicle_id) + ":" + std::to_string(garage_slot));
-    if (!entry) entry = bindings->find(std::to_string(vehicle_id) + ":-1");
+    const JsonVal *entry = find_binding(*bindings, vehicle_id, garage_slot);
     if (!entry) return {};
     stem = sanitize_stem(entry->find("car_stem") ? entry->find("car_stem")->as_str(car_stem) : car_stem);
     did = entry->find("design_id") ? entry->find("design_id")->as_str() : "";
@@ -5317,6 +5496,23 @@ std::filesystem::path bound_design_folder(const std::string &user_root, uint32_t
     return store_root / host_path(stem) / host_path(did);
 }
 }  // namespace
+
+std::vector<Studio::CareerCar> Studio::career_cars(const std::string &user_root) {
+    std::vector<CareerCar> cars;
+    std::string text;
+    JsonVal root;
+    if (!read_text_file(host_path(user_root) / "liveries" / "garage_bindings.json", text) || !parse_json(text, root)) return cars;
+    const auto *bindings = root.find("bindings");
+    if (!bindings || bindings->type != JsonVal::Object) return cars;
+    for (int garage = 0; garage < 16; ++garage)
+        for (uint32_t car = 0; car < kCareerCars; ++car) {
+            const auto *entry = bindings->find(std::to_string(car) + ":" + std::to_string(garage));
+            const uint32_t vehicle = kCareerCarBase + car;
+            if (entry && entry->find("car_stem") && std::none_of(cars.begin(), cars.end(), [&](const auto &c) { return c.vehicle == vehicle; }))
+                cars.push_back({vehicle, garage, entry->find("car_stem")->as_str()});
+        }
+    return cars;
+}
 
 bool Studio::saved_appearance(const std::string &user_root, const std::string &game_root, uint32_t vehicle_id, int garage_slot,
                               const std::string &car_stem, SavedAppearance &out) {
@@ -5335,11 +5531,40 @@ bool Studio::saved_appearance(const std::string &user_root, const std::string &g
     auto parts = saved_part_images(folder, design);
     out.bumpers = std::move(parts.bumpers);
     if (parts.rims)
-        for (size_t n = 0; n < 4; ++n) {
-            const auto &tyre = tyre_textures(game_root)[n];
-            out.rims[n] = {tyre.width, tyre.height, tinted_tyre(tyre, parts.rims_rgba), false, {}};
-        }
+        for (size_t n = 0; n < out.rims.size(); ++n) out.rims[n] = tinted_part(n, false, parts.rims_rgba, game_root);
+    if (parts.interior)
+        for (size_t n = 0; n < out.interior.size(); ++n) out.interior[n] = tinted_part(n, true, parts.interior_rgba, game_root);
     return true;
+}
+
+Studio::SavedAppearance Studio::look(uint32_t widest) const {
+    SavedAppearance out;
+    const auto shrunk = [&](uint32_t w, uint32_t h, const std::vector<uint8_t> &rgba, const PaintMaterial &material) {
+        PartImage image;
+        if (rgba.size() != size_t(w) * h * 4) return image;
+        uint32_t step = 1;
+        while (w / step > widest) step *= 2;
+        image.width = w / step, image.height = std::max(1u, h / step);
+        image.pbr = true;
+        image.material = material;
+        if (step == 1) { image.rgba = rgba; return image; }
+        image.rgba.resize(size_t(image.width) * image.height * 4);
+        for (uint32_t y = 0; y < image.height; ++y)
+            for (uint32_t x = 0; x < image.width; ++x) std::memcpy(&image.rgba[(size_t(y) * image.width + x) * 4], &rgba[(size_t(y) * step * w + size_t(x) * step) * 4], 4);
+        return image;
+    };
+    if (applied_comparison_) out.body = shrunk(applied_preview_width_, applied_preview_height_, applied_preview_rgba_, applied_preview_material_);
+    else out.body = shrunk(width_, height_, canvas_, preview_material());
+    for (size_t n = 0; n < 2; ++n)
+        if (const auto &image = bumpers_[n]) {
+            const auto &coat = part_coats_[static_cast<CarPart>(n)];
+            out.bumpers[n] = shrunk(image->width, image->height, image->rgba, coat.painted ? material_properties(coat.finish) : PaintMaterial{});
+        }
+    if (part_coats_.rims.painted)
+        for (size_t n = 0; n < out.rims.size(); ++n) out.rims[n] = tinted_part(n, false, part_coats_.rims.rgba, game_data_root());
+    if (part_coats_.interior.painted)
+        for (size_t n = 0; n < out.interior.size(); ++n) out.interior[n] = tinted_part(n, true, part_coats_.interior.rgba, game_data_root());
+    return out;
 }
 
 uint64_t Studio::upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem) {

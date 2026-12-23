@@ -444,7 +444,7 @@ Bytes write_ground(const std::vector<SourceTri> &tris, Shift s) {
         for (int k = 0; k < 3; ++k) add(planes, float(t.plane[k]));
         add(planes, float(t.plane[3] - t.plane[0] * s.x - t.plane[2] * s.z));
         add(planes, int16_t(t.surface));
-        add(planes, uint16_t(0));
+        add(planes, uint16_t(0xFFFF));  // no bump or rut surface (two table slots; 0 would name the first one)
     }
     append(out, planes);
     return out;
@@ -1199,7 +1199,9 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
             }
             const float pen = std::min(24.0f, r - 11);
             table("c_wrangle.va0", {ring("bound", x, z, pen, 12)}, 1, true);
-            arena_events.push_back({"wrangle", "gizmo_start=" + pair_text(x + pen * 0.4f, z) + ";max_cars=2;rounds=1;wrangler_start=" + pair_text(x - pen - 6, z)});
+            // Not level with each other: with two human players a car then starts at infinity and loading never ends.
+            const float gx = pen * 0.283f, wx = (pen + 6) * 0.707f;
+            arena_events.push_back({"wrangle", "gizmo_start=" + pair_text(x + gx, z + gx) + ";max_cars=2;rounds=1;wrangler_start=" + pair_text(x - wx, z - wx)});
         }
         if (const RoverField f = rover_field(open, s0.x, s0.z); f.length > 0) {
             rep.rover[0] = f.length; rep.rover[1] = f.width;
@@ -1216,18 +1218,6 @@ bool convert_source_track(const TrackConvertInput &in, Bytes &trk_out, TrackConv
             fence(edge, {box("away_endzone", end - zone, end, half), box("home_endzone", zone - end, -end, half), box("play_area", -end - 2, end + 2, half + 2)}, "c_red_rover.va0");
             arena_events.push_back({"red_rover", "arena_place_a=" + pair_text(f.x - f.ax * end, f.z - f.az * end) + ";arena_place_b=" + pair_text(f.x + f.ax * end, f.z + f.az * end) + ";max_cars=14;rounds=1"});
         }
-        // Capture points either side of the start line, so each flag means turning round.
-        KeyValueSection points{"points", "", {}};
-        const float reach = std::min(rep.lap_length * 0.4f, 320.0f);
-        for (int i = 0; i < 8; ++i) {
-            const float along = reach * (0.35f + 0.65f * float((i * 5) % 8) / 7) * (i & 1 ? -1.0f : 1.0f);
-            float run = along < 0 ? rep.lap_length + along : along;
-            size_t k = 0;
-            while (k + 1 < nodes.size() && run > nodes[k].seg) run -= nodes[k++].seg;
-            points.pairs.emplace_back("bound" + std::to_string(i), pair_text(nodes[k].x + nodes[k].tx * run, nodes[k].z + nodes[k].tz * run));
-        }
-        table("c_capture.va0", {points, objects, cam}, 2, true);
-        arena_events.push_back({"capture", "max_cars=2;start_point=" + pair_text(s0.x, s0.z)});
         table("c_detention.va0", {objects, cam}, 1, true);
         arena_events.push_back({"detention", "damage_factor=3.50;laps=60;max_cars=11"});
     }

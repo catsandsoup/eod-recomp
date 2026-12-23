@@ -92,11 +92,11 @@ bool is_layer_file(const std::string& file) {
     if (!file.starts_with("layer_") || !file.ends_with(".png") || file.size() <= 10) return false;
     return std::all_of(file.begin() + 6, file.end() - 4, [](char ch) { return ch >= '0' && ch <= '9'; });
 }
-// Separately painted bumpers and rims. Absent parts keep their factory look.
+// Separately painted bumpers, rims and interior. Absent parts keep their factory look.
 bool part_coats_valid(const Json& coats) {
     if (!coats.is_object()) return false;
     for (const auto& [part, coat] : coats.items()) {
-        if ((part != "front_bumper" && part != "rear_bumper" && part != "rims") || !coat.is_object()) return false;
+        if ((part != "front_bumper" && part != "rear_bumper" && part != "rims" && part != "interior") || !coat.is_object()) return false;
         const auto rgba = coat.find("rgba"), finish = coat.find("finish");
         if (rgba == coat.end() || !rgba->is_number_unsigned() || rgba->get<uint64_t>() > UINT32_MAX ||
             finish == coat.end() || !finish->is_string() || finish->get_ref<const std::string&>().size() > 32) return false;

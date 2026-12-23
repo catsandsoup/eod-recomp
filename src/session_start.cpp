@@ -550,7 +550,7 @@ void publish() {
                 {"school_bus", "School Bus Race"}, {"stop_and_go_race", "Stop-and-Go Race"},
                 {"last_man_race", "Last Man Race"}, {"fwd_bwd_race", "Forward-Backward Race"},
                 {"detention", "Detention"}, {"kill_derby", "Demolition Derby"},
-                {"wrangle", "Wrangling"}, {"capture", "Capture the Flag"}, {"save_ring", "Survival"}, {"pointtopoint", "Point-To-Point Race"}};
+                {"wrangle", "Wrangling"}};
             const auto shown = kShown.find(type);
             const std::string event = shown != kShown.end() ? shown->second : canonical_contest_alias(type);
             const bool battle = event == "Battle";

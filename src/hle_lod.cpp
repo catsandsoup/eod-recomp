@@ -14,6 +14,7 @@
 #include "detail_fov_policy.h"
 #include "lod_thresholds.h"
 #include "match_rules.h"
+#include "native_garage.h"
 #include "visual_car_list.h"
 
 extern "C" void f_0021ABF8_orig();
@@ -50,6 +51,7 @@ void selected(const char *where, uint32_t object, uint32_t ra) {
 bool maximum() {
     static const bool has_env = std::getenv("EOD_CAR_LOD_MULTIPLIER") != nullptr;
     if (has_env) return false;
+    if (native_garage::live_owner()) return true;  // the Paint Shop always shows the whole car
     return eod_detail::policy(g_config.detail, g_config.draw_distance).force_max_car_lod;
 }
 float multiplier() {
@@ -78,7 +80,7 @@ struct SavedCarLod {
 // Keyed by records address (loader's embedded table at object+0xf8) so clones aliasing the same table stay in sync.
 std::unordered_map<uint32_t, SavedCarLod> g_saved_car_lods;
 eod_detail::Tier g_last_synced_car_tier = eod_detail::Tier::Original;
-bool g_car_tier_initialized = false;
+bool g_car_tier_initialized = false, g_last_synced_maximum = false;
 
 void apply_car_lod_live(SavedCarLod &saved, bool force_max, float factor, eod_detail::Tier tier) {
     Table t{};
@@ -101,15 +103,13 @@ void apply_car_lod_live(SavedCarLod &saved, bool force_max, float factor, eod_de
 
 void sync_all_car_lods_if_needed() {
     const auto tier = eod_detail::parse_tier(g_config.detail);
-    if (g_car_tier_initialized && g_last_synced_car_tier == tier) return;
+    const bool force_max = maximum();
+    if (g_car_tier_initialized && g_last_synced_car_tier == tier && g_last_synced_maximum == force_max) return;
     g_car_tier_initialized = true;
     g_last_synced_car_tier = tier;
-    const bool force_max = maximum();
+    g_last_synced_maximum = force_max;
     const float factor = multiplier();
-    for (auto &kv : g_saved_car_lods) {
-        if (!kv.second.applied || kv.second.applied_tier != tier)
-            apply_car_lod_live(kv.second, force_max, factor, tier);
-    }
+    for (auto &kv : g_saved_car_lods) apply_car_lod_live(kv.second, force_max, factor, tier);
 }
 
 // Phase 4C (4.6): Guarantee player car(s) (and all visible cars on Detail=Maximum) keep their

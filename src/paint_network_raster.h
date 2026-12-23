@@ -129,19 +129,21 @@ inline bool encode_maps(const std::vector<uint8_t>& albedo,const std::vector<uin
     return true;
 }
 // Codec 3 wraps a body payload with the separately painted parts: finished
-// bumper images and the rim colour. Everything sits inside the hashed payload,
+// bumper images and the rim and cabin colours. Everything sits inside the hashed payload,
 // so two designs that differ only in their rims never share an identity.
 struct PartImage { uint32_t width=0,height=0; Pixel material{}; std::vector<uint8_t> rgba; };
 struct Parts {
     std::array<PartImage,2> bumpers; // front, rear
     bool rims=false;
     std::array<uint8_t,3> rim_rgb{};
-    bool any() const { return rims||!bumpers[0].rgba.empty()||!bumpers[1].rgba.empty(); }
+    bool interior=false;
+    std::array<uint8_t,3> interior_rgb{};
+    bool any() const { return rims||interior||!bumpers[0].rgba.empty()||!bumpers[1].rgba.empty(); }
 };
 // 128 cars can each carry two of these, so other players' bumpers stay small.
 constexpr uint32_t part_dimension_limit=1024;
 constexpr size_t part_pixel_limit=1024u*512u;
-constexpr size_t parts_budget=2*(8+header_bytes+part_pixel_limit*4)+4;
+constexpr size_t parts_budget=2*(8+header_bytes+part_pixel_limit*4)+7;
 constexpr bool part_size_valid(uint32_t w,uint32_t h) {
     return w&&h&&w<=part_dimension_limit&&h<=part_dimension_limit&&size_t(w)*h<=part_pixel_limit;
 }
@@ -153,8 +155,9 @@ inline bool encode_parts(const std::vector<uint8_t>& body,const Parts& parts,siz
     out.assign(body.begin(),body.begin()+4);out.push_back(3);
     put_u32(out,static_cast<uint32_t>(body.size()));
     out.insert(out.end(),body.begin(),body.end());
-    out.push_back(uint8_t((parts.bumpers[0].rgba.empty()?0:1)|(parts.bumpers[1].rgba.empty()?0:2)|(parts.rims?4:0)));
+    out.push_back(uint8_t((parts.bumpers[0].rgba.empty()?0:1)|(parts.bumpers[1].rgba.empty()?0:2)|(parts.rims?4:0)|(parts.interior?8:0)));
     if(parts.rims)out.insert(out.end(),parts.rim_rgb.begin(),parts.rim_rgb.end());
+    if(parts.interior)out.insert(out.end(),parts.interior_rgb.begin(),parts.interior_rgb.end());
     for(const auto& bumper:parts.bumpers) {
         if(bumper.rgba.empty())continue;
         std::vector<uint8_t> image;
@@ -181,10 +184,15 @@ inline bool decode(std::span<const uint8_t> encoded,uint32_t width,uint32_t heig
         const auto body=encoded.subspan(at,n);at+=n;
         if(body[4]>2||!std::equal(encoded.begin(),encoded.begin()+4,body.begin()))return false;
         const uint8_t flags=encoded[at++];
-        if(!flags||flags>7)return false;
+        if(!flags||flags>15)return false;
         if(flags&4) {
             if(left()<3)return false;
             if(parts){parts->rims=true;std::copy_n(encoded.begin()+at,3,parts->rim_rgb.begin());}
+            at+=3;
+        }
+        if(flags&8) {
+            if(left()<3)return false;
+            if(parts){parts->interior=true;std::copy_n(encoded.begin()+at,3,parts->interior_rgb.begin());}
             at+=3;
         }
         for(unsigned i=0;i<2;++i) {

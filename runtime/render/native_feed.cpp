@@ -3284,7 +3284,7 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
     if (skin_check() && p.kind == KIND_QUEUE) vu_check(key, program);
     if (p.kind == KIND_QUEUE) p.itop = itop;  // world, water, shadow, flare carry the ITOP their EE packet sets
     p.program = program;
-    if (p.program != 0x2E0 && !(p.program == 0x2A8 && is_rim_livery(p.livery_id))) {
+    if (p.program != 0x2E0 && !(p.program == 0x2A8 && is_unglossed_livery(p.livery_id))) {
         if (p.livery_id != 0) {
             static uint32_t s_seen_non2e0[8] = {};
             static uint32_t s_seen_count = 0;
@@ -3298,7 +3298,7 @@ bool vu1_start(uint32_t program, uint32_t itop, bool continuation, WorldTextureL
                              p.program, p.kind, p.batch, static_cast<unsigned long long>(p.livery_id));
             }
         }
-        p.livery_id = 0;  // live liveries apply only to M_SPEC car body draws and painted rims
+        p.livery_id = 0;  // live liveries apply only to M_SPEC car body draws, painted rims and cabins
     }
     if (p.kind != KIND_SHADOW && p.kind != KIND_PARTICLE && p.kind != KIND_SPRITE) check(p);  // shadow uses main-viewport cam; particles/sprites use vf2..vf5
     const bool do_bypass = bypass_vu1 != nullptr && vu1_bypass_enabled() &&

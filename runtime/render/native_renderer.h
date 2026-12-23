@@ -416,8 +416,8 @@ void upload_livery_material_map(uint64_t livery_id, uint32_t w, uint32_t h, cons
                                 std::span<const LiveryRegion> regions = {});
 void set_livery_material(uint64_t livery_id, bool enabled, float roughness, float metallic, float clearcoat, uint8_t effect = 0);
 void clear_livery_texture(uint64_t livery_id);
-// Painted wheel rims (native_garage::part_livery_id) are the only liveries drawn by VU program 0x2A8.
-constexpr bool is_rim_livery(uint64_t livery_id) { return (livery_id >> 61) == 3u; }
+// Painted rims and cabins (native_garage::part_livery_id) are the only liveries drawn by VU program 0x2A8.
+constexpr bool is_unglossed_livery(uint64_t livery_id) { return (livery_id >> 61) == 3u; }
 void bind_model_livery(uint32_t model_handle, uint64_t livery_id);
 void clear_all_model_liveries();
 uint64_t resolve_model_livery(uint32_t model_handle);

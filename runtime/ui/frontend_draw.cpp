@@ -1254,8 +1254,8 @@ void draw_menu_body(ImDrawList *dl, frontend::Menu &m, const Ctx &c, std::vector
         const bool car_mode = (m.sub_screen() == frontend::Menu::SubScreen::CarBrowser);
         const char *mode_cats[4] = {"ALL", "RETAIL", "PARTY & ARENA", "MY CUSTOM MODES"};
         const char *map_cats[3] = {"ALL MAPS", "RETAIL TRACKS", "MOD & CUSTOM MAPS"};
-        const char *car_cats[7] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"};
-        const int ncats = car_mode ? 7 : map_mode ? 3 : 4;
+        const char *car_cats[8] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED", "CAREER"};
+        const int ncats = car_mode ? 8 : map_mode ? 3 : 4;
         const float cat_w = (px1 - px0) / ncats;
         for (int i = 0; i < ncats; ++i) {
             const bool active = (m.browser_category() == i);

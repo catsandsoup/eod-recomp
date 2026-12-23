@@ -29,13 +29,13 @@ int main(){
     assert(make_asset(1,851,std::string(64,'a'),mapped,width,height,width,height).verified());
     mapped.pop_back();assert(!raster::decode(mapped,width,height,nullptr));
     assert(!raster::encode_maps(rgba,map,width,height,material,64,mapped));
-    // Bumpers and rims travel inside the hashed payload.
-    raster::Parts parts,received;parts.rims=true;parts.rim_rgb={1,2,3};
+    // Bumpers, rims and interior travel inside the hashed payload.
+    raster::Parts parts,received;parts.rims=true;parts.rim_rgb={1,2,3};parts.interior=true;parts.interior_rgb={4,5,6};
     parts.bumpers[1]={64,32,material,std::vector<uint8_t>(64*32*4,77)};
     std::vector<uint8_t> dressed;
     assert(raster::encode_parts(bytes,parts,raster::relay_budget,dressed)&&dressed!=bytes);
     assert(raster::decode(dressed,width,height,&decoded,nullptr,&received)&&decoded==rgba);
-    assert(received.rims&&received.rim_rgb==parts.rim_rgb&&received.bumpers[0].rgba.empty());
+    assert(received.rims&&received.rim_rgb==parts.rim_rgb&&received.interior&&received.interior_rgb==parts.interior_rgb&&received.bumpers[0].rgba.empty());
     assert(received.bumpers[1].rgba==parts.bumpers[1].rgba&&received.bumpers[1].material==material);
     auto repainted=parts;repainted.rim_rgb[0]=9;std::vector<uint8_t> other;
     assert(raster::encode_parts(bytes,repainted,raster::relay_budget,other));

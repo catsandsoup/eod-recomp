@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
+#include <limits>
 #include <future>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "paint_uv_domain.h"
 
 namespace paint_network_raster { struct Parts; }
 
@@ -88,6 +91,7 @@ struct RayHit {
     float uv[2] = {};
     uint32_t tri_idx = 0;
     std::string part_name;
+    float screen[2] = {};  // where on screen it was hit
 };
 
 struct MeshTriangle {
@@ -143,22 +147,23 @@ struct PaintMaterial {
 
 PaintMaterial material_properties(FinishKind finish);
 
-// Bumpers and rims are painted separately from the body and default to factory.
-enum class CarPart : uint8_t { FrontBumper, RearBumper, Rims };
+// Bumpers, rims and the interior are painted separately from the body and default to factory.
+enum class CarPart : uint8_t { FrontBumper, RearBumper, Rims, Interior, Count };
+constexpr bool is_unglossed(CarPart part) { return part == CarPart::Rims || part == CarPart::Interior; }  // colour only, no finish
 struct PartCoat {
     bool painted = false;
     uint32_t rgba = 0xFFFFFFFFu;
-    FinishKind finish = FinishKind::Solid;  // unused by rims, which have no gloss pass
+    FinishKind finish = FinishKind::Solid;  // unused where is_unglossed
     bool operator==(const PartCoat &) const = default;
 };
 struct PartCoats {
-    PartCoat front, rear, rims;
-    PartCoat &operator[](CarPart part) { return part == CarPart::FrontBumper ? front : part == CarPart::RearBumper ? rear : rims; }
+    PartCoat front, rear, rims, interior;
+    PartCoat &operator[](CarPart part) { return part == CarPart::FrontBumper ? front : part == CarPart::RearBumper ? rear : part == CarPart::Rims ? rims : interior; }
     const PartCoat &operator[](CarPart part) const { return const_cast<PartCoats &>(*this)[part]; }
     bool operator==(const PartCoats &) const = default;
 };
-// Finished bumper textures and the rim colour of one body livery. An empty
-// image or rims=false keeps the factory part.
+// Finished bumper textures and the rim and cabin colours of one body livery. An
+// empty image, rims=false or interior=false keeps the factory part.
 struct PartImage {
     uint32_t width = 0, height = 0;
     std::vector<uint8_t> rgba;
@@ -167,8 +172,8 @@ struct PartImage {
 };
 struct PartImages {
     std::array<PartImage, 2> bumpers;  // front, rear
-    bool rims = false;
-    uint32_t rims_rgba = 0xFFFFFFFFu;
+    bool rims = false, interior = false;
+    uint32_t rims_rgba = 0xFFFFFFFFu, interior_rgba = 0xFFFFFFFFu;
 };
 void publish_part_liveries(uint64_t body_livery, const PartImages &parts, const std::string &game_data_root);
 void clear_part_liveries(uint64_t body_livery);
@@ -301,6 +306,9 @@ public:
     void pan_camera(float delta_right, float delta_up);
     void zoom_camera(float delta_dist);
     void tick_camera(float dt_sec);
+    // Walls, floor and ceiling around the car, which the camera stays in front of.
+    using RoomTriangle = std::array<std::array<float, 3>, 3>;
+    void set_room(std::vector<RoomTriangle> room) { room_ = std::move(room); room_reach_ = std::numeric_limits<float>::max(); }
     // Screen-space usable stage. Shared by the preview and pointer raycast.
     void set_stage_viewport(float top, float bottom);
     CameraBasis get_camera_basis() const;
@@ -308,9 +316,11 @@ public:
     void restore_camera(const CameraState& state);
     float projector_model_scale() const { return model_radius_*2.f; }
     RayHit raycast_screen(float norm_x, float norm_y, float aspect) const;
+    RayHit nearest_paint(float &norm_x, float &norm_y, float aspect) const;
     RayHit update_pointer(float norm_x, float norm_y, float aspect);
-    // As update_pointer, but artwork of this height aimed at a bumper is slid up
-    // or down until all of it lands on the bumper.
+    // Where artwork aimed here goes. It never leaves the car: off the paintwork it
+    // takes the nearest visible paint on screen, and the pointer is kept within the
+    // car's outline. On a bumper it slides up or down until all of it fits.
     RayHit aim_artwork(float norm_x, float norm_y, float aspect, float height);
 
     // Canvas resolution & Undo/Redo (20-step ring buffer)
@@ -428,8 +438,12 @@ public:
     std::string network_layout(const std::string& car_stem) const;
     uint64_t upload_saved_livery_for_car(uint32_t vehicle_id, int garage_slot, const std::string &car_stem);
     // The same saved design as plain pictures, for the menu's 3D car. False: the car wears its stock paint.
-    // Rims are the four shared wheel atlases in PaintPart::Rim0.. order. Safe on any thread.
-    struct SavedAppearance { PartImage body; std::array<PartImage, 2> bumpers; std::array<PartImage, 4> rims; };
+    // Rims are the four shared wheel atlases in PaintPart::Rim0.. order, interior the cabins in Interior0.. order. Safe on any thread.
+    struct SavedAppearance { PartImage body; std::array<PartImage, 2> bumpers; std::array<PartImage, 4> rims; std::array<PartImage, std::size(kInteriorTextures)> interior; };
+    // The painted cars in the Career garage, as the vehicle numbers races know them.
+    // They wear their Career design in every seat that has no design of its own.
+    struct CareerCar { uint32_t vehicle = 0; int garage_slot = 0; std::string car_stem; };
+    static std::vector<CareerCar> career_cars(const std::string &user_root);
     static bool saved_appearance(const std::string &user_root, const std::string &game_root, uint32_t vehicle_id, int garage_slot,
                                  const std::string &car_stem, SavedAppearance &out);
     bool bind_saved_livery_for_car(uint32_t vehicle_id, int garage_slot,
@@ -497,7 +511,12 @@ public:
     uint32_t livery_id() const { return livery_id_; }
     uint32_t model_handle() const { return model_handle_; }
     const RayHit &last_hit() const { return last_hit_; }
+    float pointer_x() const { return pointer_x_; }
+    float pointer_y() const { return pointer_y_; }
     const std::vector<uint8_t> &canvas_rgba() const { return canvas_; }
+    // The design as it looks right now, and a number that moves whenever that changes.
+    uint64_t look_revision() const { return look_revision_; }
+    SavedAppearance look(uint32_t widest) const;
 
 private:
     Studio() = default;
@@ -668,6 +687,7 @@ private:
     bool batch_pending_ = false;
     std::shared_ptr<const RasterImage> factory_paint_;  // the paint job the car itself carries
     uint32_t mesh_revision_ = 0;
+    uint64_t look_revision_ = 0;
 
     // 20-step Undo/Redo ring buffer
     std::array<UndoSnapshot, kMaxUndoSteps> undo_ring_{};
@@ -691,6 +711,8 @@ private:
     float cam_dist_ = 5.2f;
     float cam_pan_x_ = 0.0f;
     float cam_pan_y_ = 0.0f;
+    std::vector<RoomTriangle> room_;
+    float room_reach_ = std::numeric_limits<float>::max();  // how far back the camera can go this way
     float cam_target_yaw_ = 0.62f;
     float cam_target_pitch_ = 0.26f;
     float cam_target_dist_ = 5.2f;

@@ -881,7 +881,7 @@ private:
         };
         if (where().value("screen", "") == "paint_studio") return wait({{"widget", "ps_tab_vinyls"}});
         if (at().rfind("career", 0) != 0) {
-            click("nav:1");
+            click("home_card:0");
             click("career_continue");
             wait({{"screen", "career_homebase"}, {"timeout_s", 60}});
         }

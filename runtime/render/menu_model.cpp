@@ -57,12 +57,13 @@ void orbit(View &v, float yaw, float pitch, float zoom) {
     const float far_w = reach * 0.93f / (v.tan_x * 0.74f) + half_w * 0.6f, far_h = (tall * 0.5f + half_w * 0.28f) / (v.tan_y * 0.56f) + half_w;
     const float distance = std::max(far_w, far_h) / std::max(0.2f, zoom);
     const float sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch), cp = std::cos(pitch);
-    const float back[3] = {sy * cp, sp, cy * cp};
+    // the cars live in a left-handed space facing +Z (as Studio::get_camera_basis), or their lettering reads backwards
+    const float back[3] = {-sy * cp, sp, cy * cp};
     for (int i = 0; i < 3; ++i) {
         v.eye[i] = middle[i] + back[i] * distance;
         v.forward[i] = -back[i];
     }
-    const float right[3] = {cy, 0, -sy}, up[3] = {-sy * sp, cp, -cy * sp};
+    const float right[3] = {-cy, 0, -sy}, up[3] = {sy * sp, cp, -cy * sp};
     std::copy(right, right + 3, v.right);
     std::copy(up, up + 3, v.up);
 }

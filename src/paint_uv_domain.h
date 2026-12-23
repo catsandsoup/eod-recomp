@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 
 namespace paint_studio {
@@ -37,8 +38,20 @@ inline bool is_car_livery_surface(std::string_view texture) {
 // the same texture. The order is the Rim* order of PaintPart.
 inline constexpr std::string_view kTyreTextures[] = {"comtire.tex", "tire.tex", "mustire.tex", "bustire.tex"};
 
-enum class PaintPart : uint8_t { None, Body, FrontBumper, RearBumper, Rim0, Rim1, Rim2, Rim3 };
-constexpr bool is_rim(PaintPart part) { return part >= PaintPart::Rim0; }
+// The cabin every car shares (seats, doors, carpet, dash) and the driver's own
+// view of it; the hearse and the bus have one each. Interior* order of PaintPart.
+inline constexpr std::string_view kInteriorTextures[] = {"all_intr.tex", "interior.tex", "bintr.tex", "dash.tex", "dpanel.tex"};
+
+enum class PaintPart : uint8_t { None, Body, FrontBumper, RearBumper, Rim0, Rim1, Rim2, Rim3,
+                                 Interior0, Interior1, Interior2, Interior3, Interior4, Count };
+// Rims and cabins are lit without the body gloss pass.
+constexpr bool is_unglossed(PaintPart part) { return part >= PaintPart::Rim0; }
+constexpr bool same_texture(std::string_view name, std::string_view lower) {
+    if (name.size() != lower.size()) return false;
+    for (std::size_t i = 0; i < lower.size(); ++i)
+        if ((name[i] >= 'A' && name[i] <= 'Z' ? char(name[i] + 'a' - 'A') : name[i]) != lower[i]) return false;
+    return true;
+}
 
 inline bool is_car_livery_batch(const char* batch, std::size_t bytes) {
     // 4SPS records store the original fixed-width texture alias at +8.
@@ -67,18 +80,15 @@ inline PaintPart classify_paint_batch(const char* batch, std::size_t bytes) {
     if (!batch || bytes < 28 || std::string_view(batch, 4) != "4SPS") return PaintPart::None;
     const unsigned group=static_cast<unsigned char>(batch[24]) |
         (static_cast<unsigned char>(batch[25])<<8);
-    if (group != 8 && group != 12 && group != 13) return PaintPart::None;
     std::string_view name(batch + 8, 16);
     name = name.substr(0, name.find('\0'));
+    for (std::size_t n = 0; n < std::size(kInteriorTextures); ++n)
+        if (same_texture(name, kInteriorTextures[n])) return static_cast<PaintPart>(static_cast<unsigned>(PaintPart::Interior0) + n);
+    if (group != 8 && group != 12 && group != 13) return PaintPart::None;
     if (group != 8) return !is_car_livery_surface(name) ? PaintPart::None :
         group == 12 ? PaintPart::FrontBumper : PaintPart::RearBumper;
-    for (std::size_t n = 0; n < 4; ++n) {
-        if (name.size() != kTyreTextures[n].size()) continue;
-        bool same = true;
-        for (std::size_t i = 0; i < name.size(); ++i)
-            same &= (name[i] >= 'A' && name[i] <= 'Z' ? char(name[i] + 'a' - 'A') : name[i]) == kTyreTextures[n][i];
-        if (same) return static_cast<PaintPart>(static_cast<unsigned>(PaintPart::Rim0) + n);
-    }
+    for (std::size_t n = 0; n < 4; ++n)
+        if (same_texture(name, kTyreTextures[n])) return static_cast<PaintPart>(static_cast<unsigned>(PaintPart::Rim0) + n);
     return PaintPart::None;
 }
 

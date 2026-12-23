@@ -216,7 +216,7 @@ void Kit::footer(const Hints &hints) {
     }
 }
 
-void Workshop::draw_toast() {
+void Kit::draw_toast() {
     const float t = now_ - toast_t_, a = t < 2.6f ? crisp::ease(t / 0.18f) : 1 - std::clamp((t - 2.6f) / 0.18f, 0.0f, 1.0f);
     if (toast_.empty() || a <= 0) return;
     const float w = wide(kStrong, toast_) + 48 + 6, h = tall(kStrong) + 32, x = W_ - 96 - w + 24 * (1 - a), y = 1034 - h;

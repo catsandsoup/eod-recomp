@@ -336,6 +336,8 @@ public:
         bool is_trailer = false;
         bool is_modded = false;
         bool is_save_new = false;
+        bool is_career = false;  // the painted car from the Career garage
+        int paint = 0;
         bool featured = false;
     };
     std::vector<BrowserItem> browser_items() const;
@@ -346,6 +348,7 @@ public:
     void activate_browser_item(int idx, Effects &fx);
     int rules_tab() const { return rules_tab_; } // 0=MODE RULES, 1=FEATS & WEAPONS, 2=PHYSICS & SCALE, 3=BOTS & ROLES
     void set_rules_tab(int t);
+    void reset_rules();  // back to the picked mode as it was
 
     // Screen D (In-Match Translucent Pause Rail) state
     bool quick_rail_open() const { return quick_rail_; }

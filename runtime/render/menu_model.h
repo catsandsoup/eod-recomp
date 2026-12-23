@@ -20,7 +20,7 @@ std::shared_ptr<const Image> make_image(uint32_t w, uint32_t h, std::vector<uint
 struct Vertex { float pos[3], normal[3], uv[2]; };
 struct Material { float roughness = 0.42f, metallic = 0, coat = 0.35f, effect = 0; };
 // What a run of triangles wears: Fixed takes Range::image, the others the View's own pictures.
-enum Wear : uint8_t { Fixed, Body, FrontBumper, RearBumper, Trim, Rim0, Rim1, Rim2, Rim3, WearCount };
+enum Wear : uint8_t { Fixed, Body, FrontBumper, RearBumper, Trim, Rim0, Rim1, Rim2, Rim3, Interior0, Interior1, Interior2, WearCount };  // Interior*: the cabins seen from outside
 struct Range { uint32_t first = 0, count = 0; Wear wear = Fixed; std::shared_ptr<const Image> image; Material material{0.72f, 0, 0, 0}; };
 struct Mesh {
     std::vector<Vertex> vertices;   // plain triangles

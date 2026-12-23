@@ -42,12 +42,13 @@ struct CustomMapOption {
 
 struct CarEntry {
     std::string model;
-    std::string category; // "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"
+    std::string category; // "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED", "CAREER"
     uint32_t car_class = 0;
     uint32_t vehicle_num = 0; // representative vehicle number for ui_preview::car
     int paint_count = 1;
     bool is_trailer = false;
     bool is_modded = false;
+    int paint = 0;  // which of the model's paints vehicle_num is
 };
 
 struct CareerSummary {
@@ -203,6 +204,7 @@ struct Snapshot {
     std::vector<std::vector<uint32_t>> retail_track_event_types; // parallel to retail_track_events
     std::vector<std::string> retail_cars;
     std::vector<CarEntry> car_catalog;
+    std::vector<CarEntry> career_cars;  // painted in the Career garage, wearing that design
     std::vector<GameModeEntry> modes;
     CareerSummary career;
     MutatorDraft mutator_draft;

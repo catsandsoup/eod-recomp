@@ -488,7 +488,8 @@ namespace {
 // the retail table: the same entrant keeps it for every event of an Eve, on every machine.
 struct FieldNames {
     std::vector<std::string> first, last;
-    std::vector<std::string> taken;       // retail full names + names handed out
+    std::vector<bool> taken;              // [first + last * first.size()]: a retail full name or handed out
+    size_t free = 0;                      // combinations left
     std::vector<int> ids;                 // retail driver numbers, table order
     std::vector<std::vector<std::string>> by_occurrence;  // [k - 1][driver index]
     bool built = false;
@@ -511,13 +512,23 @@ void field_names_build() {
         const uint32_t rec = table + static_cast<uint32_t>(i) * kRecordStride;
         const std::string name = driver_text(rec + 8, 64);
         f.ids.push_back(static_cast<int32_t>(ee_r32(rec + 4)));
-        add(f.taken, name);
         const size_t sp = name.find(' ');
         if (sp == std::string::npos) continue;  // one-word names (nicknames) belong to their driver alone
         add(f.first, name.substr(0, sp));
         add(f.last, name.substr(sp + 1));
     }
     f.built = !f.first.empty() && !f.last.empty();
+    f.taken.assign(f.first.size() * f.last.size(), false);
+    for (int32_t i = 0; f.built && i < count; ++i) {
+        const std::string name = driver_text(table + static_cast<uint32_t>(i) * kRecordStride + 8, 64);
+        const size_t sp = name.find(' ');  // a first name holds no space, so one combination spells each full name
+        if (sp == std::string::npos) continue;
+        const auto a = std::find(f.first.begin(), f.first.end(), name.substr(0, sp));
+        const auto b = std::find(f.last.begin(), f.last.end(), name.substr(sp + 1));
+        if (a != f.first.end() && b != f.last.end())
+            f.taken[static_cast<size_t>(a - f.first.begin()) + static_cast<size_t>(b - f.last.begin()) * f.first.size()] = true;
+    }
+    f.free = static_cast<size_t>(std::count(f.taken.begin(), f.taken.end(), false));
 }
 
 // Occurrence k (>= 1) of driver number id; empty when the table has no such driver.
@@ -534,14 +545,15 @@ std::string field_name(int id, int k) {
         for (size_t d = 0; d < f.ids.size(); ++d) {
             const uint32_t h = (static_cast<uint32_t>(f.ids[d]) * 2654435761u) ^ (occ * 40503u + 0x9E3779B9u);
             std::string name;
-            for (size_t probe = 0; probe < combos && name.empty(); ++probe) {
-                const size_t c = (h + probe) % combos;
-                std::string cand = f.first[c % f.first.size()] + " " + f.last[c / f.first.size()];
-                if (std::find(f.taken.begin(), f.taken.end(), cand) == f.taken.end()) name = std::move(cand);
+            if (f.free) {
+                size_t c = h % combos;
+                while (f.taken[c]) c = c + 1 < combos ? c + 1 : 0;
+                f.taken[c] = true;
+                --f.free;
+                name = f.first[c % f.first.size()] + " " + f.last[c / f.first.size()];
             }
             if (name.empty())  // every combination used (a table of very few drivers): number the generation
                 name = f.first[h % f.first.size()] + " " + f.last[(h >> 8) % f.last.size()] + " " + std::to_string(occ + 1);
-            f.taken.push_back(name);
             row.push_back(std::move(name));
         }
         f.by_occurrence.push_back(std::move(row));

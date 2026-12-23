@@ -1758,6 +1758,38 @@ struct Session::Impl {
         }
         apply_car();
     }
+    // The painted Career cars, read again only when a design was applied.
+    std::vector<game_frontend::CarEntry> career_cars_;
+    std::filesystem::file_time_type career_cars_stamp_{};
+    uint64_t career_cars_next_ = 0;
+    size_t career_cars_catalog_ = 0;
+    const std::vector<game_frontend::CarEntry> &painted_career_cars() {
+        const auto now = now_us();
+        if (now < career_cars_next_ || !session_catalog::ready()) return career_cars_;
+        career_cars_next_ = now + 1000000;
+        const auto root = paint_studio::Studio::instance().user_data_root();
+        std::error_code ec;
+        const auto stamp = std::filesystem::last_write_time(host_path(root) / "liveries" / "garage_bindings.json", ec);
+        if (ec) { career_cars_.clear(); career_cars_catalog_ = 0; return career_cars_; }
+        if (stamp == career_cars_stamp_ && career_cars_catalog_ == session_catalog::vehicles().size()) return career_cars_;
+        career_cars_stamp_ = stamp;
+        career_cars_catalog_ = session_catalog::vehicles().size();
+        career_cars_.clear();
+        for (const auto &car : paint_studio::Studio::career_cars(root))
+            for (const auto &v : session_catalog::vehicles()) {
+                if (v.number != car.vehicle || !session_catalog::is_online_driver_choice(v)) continue;
+                const auto paints = session_catalog::paints(v.name);
+                game_frontend::CarEntry e;
+                e.model = v.name;
+                e.category = "CAREER";
+                e.car_class = v.car_class;
+                e.vehicle_num = v.number;
+                e.paint = static_cast<int>(std::find(paints.begin(), paints.end(), v.number) - paints.begin());
+                career_cars_.push_back(std::move(e));
+                break;
+            }
+        return career_cars_;
+    }
     void apply_car() {
         auto paints = session_catalog::paints(my_model);
         if (paints.empty()) {
@@ -1857,6 +1889,15 @@ struct Session::Impl {
             if (std::find(models.begin(), models.end(), want) != models.end()) {
                 my_model = want;
                 my_paint = 0;
+            }
+        } else if (what.compare(0, 12, "car_vehicle:") == 0) {
+            const auto number = static_cast<uint32_t>(std::strtoul(what.c_str() + 12, nullptr, 10));
+            for (const auto &v : session_catalog::vehicles()) {
+                if (v.number != number || !session_catalog::is_online_driver_choice(v)) continue;
+                const auto paints = session_catalog::paints(v.name);
+                my_model = v.name;
+                my_paint = static_cast<int>(std::find(paints.begin(), paints.end(), number) - paints.begin());
+                break;
             }
         } else if (what == "car") {
             auto models = session_catalog::models(); size_t cur = 0;
@@ -2203,6 +2244,7 @@ game_frontend::Snapshot Session::snapshot() const {
             return a.model < b.model;
         });
     }
+    s.career_cars = d.painted_career_cars();
     if (d.role == Impl::Role::None) {
         s.custom_maps.clear();
         for (const auto &cm : catalog_cache::global().maps()) {
@@ -2664,7 +2706,7 @@ void Session::submit(game_frontend::Command c) {
             }
             return;
         }
-        if (d.role == Impl::Role::Guest && (c.text == "car" || c.text == "paint" || c.text.compare(0, 10, "car_model:") == 0)) {
+        if (d.role == Impl::Role::Guest && (c.text == "car" || c.text == "paint" || c.text.compare(0, 10, "car_model:") == 0 || c.text.compare(0, 12, "car_vehicle:") == 0)) {
             d.guest_ready = false;
             d.last_hb = 0;
         }

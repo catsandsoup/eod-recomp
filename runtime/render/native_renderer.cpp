@@ -5416,7 +5416,7 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     const QueueTexture *queue_texture = draw_queue_material(e);
     if (g_queue_omitted && (!queue_texture || pinned == g_queue_resources.end()))
         fatal("queue dent omitted before its native inputs were ready");
-    Texture *live_livery = (!strip && g_cur.livery_id != 0 && (g_cur.program == 0x2E0 || (g_cur.program == 0x2A8 && is_rim_livery(g_cur.livery_id))))
+    Texture *live_livery = (!strip && g_cur.livery_id != 0 && (g_cur.program == 0x2E0 || (g_cur.program == 0x2A8 && is_unglossed_livery(g_cur.livery_id))))
                                ? resolve_live_livery_texture(g_cur.livery_id)
                                : nullptr;
     if (strip) {

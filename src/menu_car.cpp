@@ -95,6 +95,8 @@ std::shared_ptr<const Mesh> load_mesh(const std::string &model) {
         Range r;
         const bool livery = paint_studio::is_car_livery_surface(name);
         if (!livery) r.image = find(name);
+        for (int n = 0; n < 3; ++n)
+            if (paint_studio::same_texture(name, paint_studio::kInteriorTextures[n])) r.wear = Wear(Interior0 + n);
         if (livery || !r.image) {  // the paint is a file of its own, one per vehicle number
             const uint32_t group = part.group & 0xffff;
             r.wear = group == 12 ? FrontBumper : group == 13 ? RearBumper : group == 20 || group == 21 ? Trim : Body;
@@ -147,6 +149,21 @@ std::shared_ptr<const Image> stock_paint(uint32_t number) {
     return {};
 }
 
+}  // namespace
+void wear(std::array<Coat, WearCount> &coats, paint_studio::Studio::SavedAppearance &&design) {
+    const auto put = [&](Wear where, paint_studio::PartImage &from, Material plain) {
+        if (from.rgba.empty()) return;
+        const auto &m = from.material;
+        if (auto image = make_image(from.width, from.height, std::move(from.rgba)))
+            coats[where] = {std::move(image), from.pbr ? Material{m.roughness, m.metallic, m.clearcoat, float(m.effect)} : plain};
+    };
+    put(Body, design.body, {});
+    put(FrontBumper, design.bumpers[0], {});
+    put(RearBumper, design.bumpers[1], {});
+    for (int n = 0; n < 4; ++n) put(Wear(Rim0 + n), design.rims[n], {0.38f, 0.5f, 0, 0});
+    for (int n = 0; n < 3; ++n) put(Wear(Interior0 + n), design.interior[n], {0.85f, 0, 0, 0});
+}
+namespace {
 std::shared_ptr<const Car> load(const Want &want) {
     static std::unordered_map<std::string, std::shared_ptr<const Mesh>> meshes;  // one loader at a time
     auto car = std::make_shared<Car>();
@@ -162,16 +179,7 @@ std::shared_ptr<const Car> load(const Want &want) {
     for (int n = Body; n <= Trim; ++n) car->coats[n] = stock;
     paint_studio::Studio::SavedAppearance mine;
     if (want.seat_slot && paint_studio::Studio::saved_appearance(g_user, g_disc, want.number, want.seat_slot, want.model, mine)) {
-        const auto wear = [&](Wear where, paint_studio::PartImage &from, Material plain) {
-            if (from.rgba.empty()) return;
-            const auto &m = from.material;
-            if (auto image = make_image(from.width, from.height, std::move(from.rgba)))
-                car->coats[where] = {std::move(image), from.pbr ? Material{m.roughness, m.metallic, m.clearcoat, float(m.effect)} : plain};
-        };
-        wear(Body, mine.body, {});
-        wear(FrontBumper, mine.bumpers[0], {});
-        wear(RearBumper, mine.bumpers[1], {});
-        for (int n = 0; n < 4; ++n) wear(Wear(Rim0 + n), mine.rims[n], {0.38f, 0.5f, 0, 0});
+        wear(car->coats, std::move(mine));
     }
     return car;
 }

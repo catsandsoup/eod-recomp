@@ -267,7 +267,7 @@ void Menu::select_home_nav(int nav_idx) {
 }
 
 void Menu::set_browser_category(int c) {
-    const int max_c = sub_screen_ == SubScreen::CarBrowser ? 6 : sub_screen_ == SubScreen::MapBrowser ? 2 : 3;
+    const int max_c = sub_screen_ == SubScreen::CarBrowser ? 7 : sub_screen_ == SubScreen::MapBrowser ? 2 : 3;
     browser_cat_ = std::clamp(c, 0, max_c);
     browser_sel_ = 0;
 }
@@ -311,7 +311,21 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
     if (net_) snap = net_->snapshot();
 
     if (sub_screen_ == SubScreen::CarBrowser) {
-        // 0=ALL, 1=COMPACT, 2=MIDSIZE, 3=MUSCLE, 4=SPECIAL, 5=TRAILERS, 6=MODDED
+        // 0=ALL, 1=COMPACT, 2=MIDSIZE, 3=MUSCLE, 4=SPECIAL, 5=TRAILERS, 6=MODDED, 7=CAREER
+        if (browser_cat_ == 7) {  // CAREER
+            for (const auto &c : snap.career_cars) {
+                BrowserItem it;
+                it.id = "car:" + c.model;
+                it.title = upper(c.model);
+                it.subtitle = "Your paint";
+                it.badge = c.category;
+                it.car_num = c.vehicle_num;
+                it.paint = c.paint;
+                it.is_car = it.is_career = true;
+                out.push_back(std::move(it));
+            }
+            return out;
+        }
         static const char *kCatNames[7] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"};
         std::vector<game_frontend::CarEntry> cars = snap.car_catalog;
         if (cars.empty()) {
@@ -517,12 +531,12 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
             const int seat = std::clamp(car_browser_seat_, 0, 3);
             split_seats_[seat].car_model = model;
             split_seats_[seat].vehicle_num = it.car_num;
-            split_seats_[seat].paint = 0;
+            split_seats_[seat].paint = it.paint;
             if (seat == 0) pic_car_ = it.car_num;
             if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
                 game_frontend::Command opt{};
                 opt.kind = game_frontend::Command::Kind::Option;
-                opt.text = "car_model:" + model;
+                opt.text = it.is_career ? "car_vehicle:" + std::to_string(it.car_num) : "car_model:" + model;
                 net_->submit(std::move(opt));
             }
         }
@@ -577,6 +591,11 @@ void Menu::set_rules_tab(int t) {
     rules_tab_ = std::clamp(t, 0, 3);
     sel_[(int)Tab::Play] = 0;
     scroll_[(int)Tab::Play] = 0;
+}
+
+void Menu::reset_rules() {
+    mutator_draft_ = draft_base_;
+    push_mutator_draft();
 }
 
 void Menu::set_quick_rail(bool on) {

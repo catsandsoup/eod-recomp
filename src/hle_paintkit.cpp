@@ -1412,6 +1412,15 @@ bool open_from_menu(const Request& request, std::string& error) {
         for (auto& binding : g_race_seat_bindings) clear_race_binding(binding);
     }
     native::active_interior=bay;
+    std::vector<paint_studio::Studio::RoomTriangle> walls;
+    if (bay.model) {
+        const auto& room=*bay.model;
+        for (const auto& part:room.parts) for (uint32_t i=0;i+2<part.index_count;i+=3) {
+            auto& wall=walls.emplace_back();
+            for (int k=0;k<3;++k) std::copy_n(room.vertices[part.base_vertex+room.indices[part.first_index+i+k]].p,3,wall[k].begin());
+        }
+    }
+    studio.set_room(std::move(walls));
     g_live_owner = owner;
     g_live_body_drawn = false;
     g_applied_revision = studio.applied_preview_revision();

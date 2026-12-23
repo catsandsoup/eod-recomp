@@ -69,6 +69,7 @@
 #include "../platform/pad_script.h"
 #include "ui_art.h"
 #include "ui_preview.h"
+#include "../../src/menu_car.h"
 #include "play_ui.h"
 #include "workshop_ui.h"
 #include "../../src/workshop_service.h"
@@ -138,6 +139,7 @@ constexpr PaintPartTarget kPaintPartTargets[] = {
     {paint_studio::CarPart::FrontBumper, "@front_bumper", "ps_target_front_bumper", "Front bumper"},
     {paint_studio::CarPart::RearBumper, "@rear_bumper", "ps_target_rear_bumper", "Rear bumper"},
     {paint_studio::CarPart::Rims, "@rims", "ps_target_rims", "Rims"},
+    {paint_studio::CarPart::Interior, "@interior", "ps_target_interior", "Interior"},
 };
 const PaintPartTarget *ps_part_target(const std::string &target) {
     for (const auto &part : kPaintPartTargets) if (target == part.target) return &part;
@@ -289,6 +291,7 @@ struct PaintStudioUiState {
     bool suppress_preview = false;
     bool previous_lmb = false, drawing = false, wait_brush_release = false, drag_camera = false;
     bool anchor_locked = false;
+    float aim_x = .5f, aim_y = .5f;  // where on screen the artwork being placed sits
     bool pad_aiming = false;  // the controller has put its crosshairs somewhere in this edit
     bool pending_binding = false;
     bool save_apply = false, save_exit = false;
@@ -407,6 +410,10 @@ void play(frontend::Sound s);
 using paint_studio::Studio;
 using paint_studio::FinishKind;
 void ps_draw_uv_preview(int w,int h,float top,float bottom,ImDrawList *dl);
+// Outside Career there is no car standing in a garage: the menu's own 3D model takes its place.
+bool ps_model_stage() { return !native_garage::live_owner() && !native_garage::uses_compatibility_scene() && menu_model::available(); }
+bool ps_flat_only() { return !native_garage::live_owner() && !native_garage::uses_compatibility_scene() && !menu_model::available(); }
+void ps_draw_model(int w, int h, ImDrawList *dl);
 ui_preview::Pic ps_thumbnail(const std::string &path);
 ui_preview::Pic ps_gallery_body(const std::string &path, const std::string &layout, const paint_studio::PaintMaterial &material);
 ui_preview::Pic ps_external_current(const Studio &studio);
@@ -477,6 +484,17 @@ void ps_result(bool okay, const std::string &message, const std::string &failure
 bool ps_keeps_focus() {
     return (g_ps_ui.mode==PaintMode::Placement&&g_ps_ui.focus=="ps_stamp_vinyl")||(g_ps_ui.mode==PaintMode::LayerEdit&&g_ps_ui.focus=="ps_transform_apply");
 }
+// Artwork follows the pointer but stays on the car (Studio::aim_artwork).
+bool ps_aim(Studio &studio, float aspect) {
+    auto &s = g_ps_ui;
+    const auto hit = studio.aim_artwork(s.pointer_x, s.pointer_y, aspect, s.projector_mode ? s.height : 0.f);
+    s.pointer_x = studio.pointer_x();
+    s.pointer_y = studio.pointer_y();
+    if (!hit.hit) return false;
+    s.u = hit.uv[0], s.v = hit.uv[1], s.projector_triangle = hit.tri_idx;
+    s.aim_x = hit.screen[0], s.aim_y = hit.screen[1];
+    return s.position_valid = true;
+}
 void ps_mode(PaintMode mode, const char *focus = "") {
     if((mode==PaintMode::Placement||mode==PaintMode::LayerEdit)&&g_ps_ui.mode!=PaintMode::Camera&&g_ps_ui.mode!=PaintMode::ScalarExact)g_ps_ui.pad_aiming=false;
     g_ps_ui.mode = mode;
@@ -501,14 +519,14 @@ bool ps_preview_part(Studio &studio,const PaintPartTarget &part,uint32_t rgba,Fi
     if(s.part_preview&&s.part_candidate==rgba&&s.part_candidate_finish==finish)return true;
     if(s.part_preview){studio.cancel_edit();s.part_preview=false;}
     // Already painted this way: an open preview would only lock Save & Apply.
-    if(const auto &coat=studio.part_coats()[part.part];coat.painted&&coat.rgba==(rgba|0xFFu)&&(coat.finish==finish||part.part==paint_studio::CarPart::Rims))return true;
+    if(const auto &coat=studio.part_coats()[part.part];coat.painted&&coat.rgba==(rgba|0xFFu)&&(coat.finish==finish||is_unglossed(part.part)))return true;
     if(!studio.begin_edit())return false;
     if(!studio.set_part_coat(part.part,{true,rgba,finish})){studio.cancel_edit();return false;}
     s.part_preview=true;s.part_candidate=rgba;s.part_candidate_finish=finish;return true;
 }
 FinishKind ps_part_finish(const Studio &studio,const PaintPartTarget &part) {
     const auto &coat=studio.part_coats()[part.part];
-    return coat.painted?coat.finish:part.part==paint_studio::CarPart::Rims?FinishKind::Solid:studio.active_finish();
+    return coat.painted?coat.finish:is_unglossed(part.part)?FinishKind::Solid:studio.active_finish();
 }
 // The colour currently on the selected region.
 uint32_t ps_region_color(const Studio &studio) {
@@ -926,6 +944,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     }
     if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
         const char *commit=s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply";
+        if(s.mode==PaintMode::Placement&&!s.position_valid) {  // new artwork starts on the car, ready to move
+            s.pointer_x=s.pointer_y=.5f;
+            s.pad_aiming=s.anchor_locked=ps_aim(studio,static_cast<float>(w)/h);
+        }
         const bool looking=pad.buttons&PAD_L1;
         // View switches between the car and the settings; touching a stick or trigger
         // also goes back to the car (docs/PAINT_SHOP_INTERACTION_SPEC.md, J05).
@@ -950,9 +972,6 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             // A light touch creeps, a full push crosses the car in about a second, at
             // the same speed in every direction.
             const float tilt=std::hypot(lx,ly),step=tilt*std::min(tilt,1.f)*dt*.85f,aspect=static_cast<float>(w)/h;
-            const auto on_car=[&]{
-                return s.projector_mode?studio.aim_artwork(s.pointer_x,s.pointer_y,aspect,s.height):studio.update_pointer(s.pointer_x,s.pointer_y,aspect);
-            };
             if(s.mode==PaintMode::LayerEdit&&!s.projector_mode) {
                 s.u=std::clamp(s.u+lx*dt*.3f+move_x*nudge,0.f,1.f);s.v=std::clamp(s.v+ly*dt*.3f+move_y*nudge,0.f,1.f);
             } else if(s.mode==PaintMode::Placement||tilt>0||nudging||(looking&&s.pad_aiming)) {
@@ -974,12 +993,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.pointer_x=std::clamp(s.pointer_x+(lx*reach+move_x*nudge)/aspect,left,right);
                     s.pointer_y=std::clamp(s.pointer_y+ly*reach+move_y*nudge,stage_top/h,dock_y/h);
                 }
-                const auto hit=on_car();
-                if(s.mode==PaintMode::Placement)s.position_valid=hit.hit;
-                if(hit.hit){s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}
+                ps_aim(studio,aspect);
             }
             move_x=move_y=0;
-            if(accept&&s.mode==PaintMode::Placement&&!s.position_valid){accept=false;ps_show_toast("Move the crosshairs onto the car to place artwork.");}
+            if(accept&&s.mode==PaintMode::Placement&&!s.position_valid)accept=false;
         }
     } else if(s.mode==PaintMode::Browse||s.mode==PaintMode::Camera) {
         if(s.tab!=PaintTab::Tools||s.mode==PaintMode::Camera)studio.zoom_camera((lt-rt)*dt*3);
@@ -990,7 +1007,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     // Resolve after keyboard and controller input so the stage and panels change together.
     const bool library_page=!direct_garage&&s.tab==PaintTab::Library&&s.mode==PaintMode::Browse;
     const bool floating_base_slice=!direct_garage&&s.tab==PaintTab::Base&&s.mode==PaintMode::Browse&&!studio.hud_hidden();
-    if(native_garage::live_owner())studio.set_stage_viewport(.18f,.74f);
+    if(native_garage::live_owner()||ps_model_stage())studio.set_stage_viewport(.18f,.74f);
     else studio.set_stage_viewport(0.f,1.f);
     s.last_right_inset=library_page||studio.hud_hidden()?0.f:408.f*px;
     const bool parts=direct_garage && native_garage::page()==native_garage::Page::Parts;
@@ -1338,8 +1355,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     const auto page_at_layout=native_garage::page();
     const bool modal=s.mode==PaintMode::Saving||s.mode==PaintMode::Exit||s.mode==PaintMode::Replace||s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::Import||s.mode==PaintMode::SaveAs||s.mode==PaintMode::Commands||s.mode==PaintMode::Camera||s.mode==PaintMode::FileBrowser||s.mode==PaintMode::ConfirmPart||s.mode==PaintMode::LayerName||s.mode==PaintMode::Share||s.mode==PaintMode::External||s.mode==PaintMode::GalleryDetail||s.mode==PaintMode::GalleryText||s.mode==PaintMode::PartTarget||s.mode==PaintMode::ScalarExact;
     ImDrawList *stage_draw=ImGui::GetBackgroundDrawList();
+    if(ps_model_stage())ps_draw_model(w,h,stage_draw);
     if(library_page)stage_draw->AddRectFilled({0,stage_top},{static_cast<float>(w),h-footer_h},IM_COL32(9,11,14,88));
-    else if(s.uv_split||(!native_garage::live_owner()&&!native_garage::uses_compatibility_scene()))ps_draw_uv_preview(int(w-424*px),h,stage_top,dock_y,stage_draw);
+    else if(s.uv_split||ps_flat_only())ps_draw_uv_preview(int(w-424*px),h,stage_top,dock_y,stage_draw);
     if (floating_base_slice) {
 
         const uint32_t blur_tex = kOverlayBackdropBlurTex;
@@ -1652,7 +1670,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 } else {
                     const auto *region = ps_part_target(s.paint_target);
                     const auto finish = region ? ps_part_finish(studio, *region) : studio.active_finish();
-                    const char *fn = region && region->part == paint_studio::CarPart::Rims ? "Color"
+                    const char *fn = region && is_unglossed(region->part) ? "Color"
                         : finish == FinishKind::Solid ? "Gloss" : paint_studio::finish_kind_name(finish);
                     paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
                                                     paint_ui::tokens::col_text_primary(210), fn, px);
@@ -2162,9 +2180,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         {FinishKind::Iridescent,"ps_finish_iridescent","Iridescent",-1},{FinishKind::Chrome,"ps_finish_chrome","Chrome",4},{FinishKind::Rust,"ps_finish_rust","Weathered",5}};
                     bool preview=false;
                     const auto *part=ps_part_target(s.paint_target);
-                    if(part&&(part->part==paint_studio::CarPart::Rims||!studio.part_coats()[part->part].painted)){
+                    if(part&&(is_unglossed(part->part)||!studio.part_coats()[part->part].painted)){
                         at(22,60);ImGui::PushTextWrapPos(354*px);
-                        ImGui::TextWrapped(part->part==paint_studio::CarPart::Rims?"Rims take a colour only. Choose another region to change its finish.":"Paint this bumper first, then choose its finish.");
+                        ImGui::TextWrapped(is_unglossed(part->part)?"This part takes a colour only. Choose another region to change its finish.":"Paint this bumper first, then choose its finish.");
                         ImGui::PopTextWrapPos();
                         at(22,120);if(button("ps_finish_body","Change the body finish",{332*px,34*px})){s.paint_target.clear();s.focus="ps_finish_solid";}
                     }else for(int i=0;i<7;++i){const auto &card=cards[i];at(22+(i%4)*84,56+(i/4)*102);
@@ -3364,12 +3382,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(!s.last_input_pad&&surface&&s.transform_handle<=1&&(!manipulating||lmb)) {
             s.pointer_x=g_mx/w;s.pointer_y=g_my/h;
             const float aspect=static_cast<float>(w)/h;
-            const auto hit=s.mode==PaintMode::Placement&&s.projector_mode?studio.aim_artwork(s.pointer_x,s.pointer_y,aspect,s.height):studio.update_pointer(s.pointer_x,s.pointer_y,aspect);
-            if(hit.hit){s.position_valid=true;s.u=hit.uv[0];s.v=hit.uv[1];s.projector_triangle=hit.tri_idx;}else if(click_started)s.position_valid=false;
-            if(click_started&&hit.hit&&s.mode==PaintMode::Placement){s.anchor_locked=true;s.focus="ps_stamp_vinyl";}
+            const bool on_car=ps_aim(studio,aspect);
+            if(click_started&&on_car&&s.mode==PaintMode::Placement){s.anchor_locked=true;s.focus="ps_stamp_vinyl";}
         }
-        if(!paused_transform&&!studio.hud_hidden()) {
-            const ImVec2 c{s.pointer_x*w,s.pointer_y*h};const auto col=s.position_valid?IM_COL32(255,175,67,255):IM_COL32(237,88,55,255);
+        if(s.mode==PaintMode::Placement&&!studio.hud_hidden()) {
+            const ImVec2 c{s.aim_x*w,s.aim_y*h};const auto col=IM_COL32(255,175,67,255);
             dl->AddCircle(c,15*scale,col,32,2*scale);dl->AddLine({c.x-23*scale,c.y},{c.x+23*scale,c.y},col,2*scale);dl->AddLine({c.x,c.y-23*scale},{c.x,c.y+23*scale},col,2*scale);
         }
     }
@@ -3377,7 +3394,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(s.last_input_pad){s.pointer_x=std::clamp(s.pointer_x+lx*dt*.5f,0.f,1.f);s.pointer_y=std::clamp(s.pointer_y+ly*dt*.5f,stage_top/h,dock_y/h);}
         else if(surface){s.pointer_x=g_mx/w;s.pointer_y=g_my/h;}
         paint_studio::RayHit hit;
-        const bool flat_canvas=s.uv_split||(!native_garage::live_owner()&&!native_garage::uses_compatibility_scene());
+        const bool flat_canvas=s.uv_split||ps_flat_only();
         if(flat_canvas){const float px=s.pointer_x*w,py=s.pointer_y*h;
             if(px>=s.uv_min.x&&px<=s.uv_max.x&&py>=s.uv_min.y&&py<=s.uv_max.y){hit.hit=true;hit.uv[0]=(px-s.uv_min.x)/(s.uv_max.x-s.uv_min.x);hit.uv[1]=(py-s.uv_min.y)/(s.uv_max.y-s.uv_min.y);}
         }else hit=studio.update_pointer(s.pointer_x,s.pointer_y,static_cast<float>(w)/h);
@@ -3601,11 +3618,59 @@ ui_preview::Pic ps_gallery_body(const std::string &path,const std::string &,cons
     return ps_thumbnail(path);
 }
 
+// The car being painted, full window, through the studio's own camera so the brush lands where it points.
+void ps_draw_model(int w, int h, ImDrawList *dl) {
+    using Coats = std::array<menu_model::Coat, menu_model::WearCount>;
+    static std::future<Coats> dressing;
+    static Coats coats;
+    static std::shared_ptr<const menu_model::Mesh> mesh;
+    static uint64_t worn = 0, asked = 0, seen = 0, changed_at = 0, next = 0;
+    static bool worn_sharp = false, asked_sharp = false;
+    auto &studio = Studio::instance();
+    const menu_car::Want want{studio.car_stem(), studio.vehicle_id(), 0};
+    const auto car = menu_car::get(want);
+    const uint64_t now = platform_time_us(), look = studio.look_revision() * 2 + studio.applied_comparison();
+    if (look != seen) seen = look, changed_at = now;
+    if (dressing.valid() && dressing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        coats = dressing.get();
+        worn = asked;
+        worn_sharp = asked_sharp;
+    }
+    dl->AddRectFilled({0, 0}, {float(w), float(h)}, IM_COL32(13, 15, 18, 255));
+    if (!car || !car->mesh || !(car->want == want)) return;
+    if (mesh != car->mesh) mesh = car->mesh, coats = car->coats, worn = 0;
+    // a quick half-size copy while the brush moves, the full picture as soon as it rests
+    const bool sharp = now - changed_at > 250000;
+    if (!dressing.valid() && now >= next && (worn != look || (sharp && !worn_sharp))) {
+        next = now + 65000;
+        asked = look;
+        asked_sharp = sharp;
+        dressing = std::async(std::launch::async, [base = car->coats, design = studio.look(sharp ? 4096 : 1024)]() mutable {
+            menu_car::wear(base, std::move(design));
+            return base;
+        });
+    }
+    const auto cam = studio.get_camera_basis();
+    auto v = std::make_shared<menu_model::View>();
+    v->mesh = mesh;
+    v->coats = coats;
+    std::copy(cam.eye, cam.eye + 3, v->eye);
+    std::copy(cam.right, cam.right + 3, v->right);
+    std::copy(cam.up, cam.up + 3, v->up);
+    std::copy(cam.forward, cam.forward + 3, v->forward);
+    v->tan_y = std::tan(cam.fov_deg * .00872664626f);
+    v->tan_x = v->tan_y * float(w) / float(h);
+    v->w = w;
+    v->h = h;
+    menu_model::show(std::move(v));
+    dl->AddImage(static_cast<ImTextureID>(kOverlayModelTex), {0, 0}, {float(w), float(h)});
+}
+
 void ps_draw_uv_preview(int w,int h,float top,float bottom,ImDrawList *dl) {
     static uint32_t tex=0;
     static uint64_t next_update=0;
     auto &studio=Studio::instance();auto &s=g_ps_ui;
-    const float split=native_garage::live_owner()||native_garage::uses_compatibility_scene()?w*.4f:float(w);
+    const float split=ps_flat_only()?float(w):w*.4f;
     const float uv_w=split-24.f,uv_h=bottom-top-36.f;
     const float aspect=static_cast<float>(studio.width())/std::max(1u,studio.height());
     const float fit_w=std::min(uv_w,uv_h*aspect),fit_h=fit_w/aspect;
@@ -3971,6 +4036,7 @@ frontend::Input gather_input(bool &toggled) {
     in.mouse_down = g_mouse_down;
     if (g_mouse_moved || g_click || g_wheel != 0 || g_mouse_down) {
         in.mouse_moved = g_mouse_moved;
+        in.click = g_click;
         in.mx = g_mx;
         in.my = g_my;
         in.wheel = g_wheel;
@@ -4810,7 +4876,7 @@ void overlay_frame() {
         static const char *kRuleTabs[4] = {"MODE RULES", "FEATS & WEAPONS", "PHYSICS & SCALE", "BOTS & ROLES"};
         static const char *kModeCats[4] = {"ALL", "RETAIL", "PARTY & ARENA", "MY CUSTOM MODES"};
         static const char *kMapCats[3] = {"ALL MAPS", "RETAIL TRACKS", "MOD & CUSTOM MAPS"};
-        static const char *kCarCats[7] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED"};
+        static const char *kCarCats[8] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED", "CAREER"};
         const auto &rows = g_menu->rows();
         const auto browser_items = (g_menu->sub_screen() == frontend::Menu::SubScreen::ModeBrowser ||
                                     g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser ||
