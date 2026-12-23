@@ -1,0 +1,222 @@
+// Host-chosen match end rules for the next event (offline hub, online lobby, direct start).
+// 0 in any field keeps the game's own rule. Read by the native masters:
+//   kills        Battle 0x167D58 (net kills to win, native 5)
+//   time_limit_s Soccer ctor 0x14B1F0 (+0x10, native 180), CaptureMaster update 0x164E60 (native 240),
+//                Wrangling ctor 0x1597E8 (+0x58, native 60/45/30 by difficulty)
+//   flags        CaptureMaster update 0x164E60 (flags to win, native 4)
+//   laps         races, Gauntlet, Detention: session laps override (WD+0x9B0 -> 0x48501C), session_start.cpp
+//   targets      multi-target modes (Gauntlet hearses, Detention buses, Wrangling quarries, Soccer balls):
+//                0 = GAME DEFAULT, -1 = ALL VS 1 (single target), 1..kMaxTargets = N targets
+#pragma once
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace match_rules {
+
+struct Rules {
+    int kills = 0;         // 1..kMaxKills
+    int time_limit_s = 0;  // kMinTime..kMaxTime seconds
+    int flags = 0;         // 1..kMaxFlags
+    int laps = 0;          // 1..kMaxLaps (online lobby; offline uses PendingOfflineMatch::laps)
+    int targets = 0;       // 0 = default, -1 = ALL VS 1, 1..kMaxTargets = explicit target count
+    bool operator==(const Rules &o) const {
+        return kills == o.kills && time_limit_s == o.time_limit_s &&
+               flags == o.flags && laps == o.laps && targets == o.targets;
+    }
+};
+
+constexpr int kNativeKills = 5, kMaxKills = 999;
+constexpr int kMinTime = 30, kMaxTime = 3600;
+constexpr int kNativeFlags = 4, kMaxFlags = 99;
+constexpr int kMaxLaps = 50;
+constexpr int kTargetsAllVs1 = -1, kMaxTargets = 127;
+
+inline Rules clamp(Rules r) {
+    r.kills = r.kills <= 0 ? 0 : std::min(r.kills, kMaxKills);
+    r.time_limit_s = r.time_limit_s <= 0 ? 0 : std::clamp(r.time_limit_s, kMinTime, kMaxTime);
+    r.flags = r.flags <= 0 ? 0 : std::min(r.flags, kMaxFlags);
+    r.laps = r.laps <= 0 ? 0 : std::min(r.laps, kMaxLaps);
+    if (r.targets < kTargetsAllVs1) r.targets = kTargetsAllVs1;
+    else if (r.targets > kMaxTargets) r.targets = kMaxTargets;
+    return r;
+}
+
+// The rules of the event being started / running. Set by session start, cleared back to native on hub return.
+inline Rules &active() { static Rules r; return r; }
+inline void set_active(const Rules &r) { active() = clamp(r); }
+
+inline int kill_target() { return active().kills > 0 ? active().kills : kNativeKills; }
+
+// Effective target count for a grid of `grid_n` cars (at least 1, at most max(1, grid_n - 1) for car-target modes).
+inline int target_count(int grid_n, int default_count = 1, bool allow_equal_grid = false) {
+    const int t = active().targets;
+    const int raw = (t == kTargetsAllVs1) ? 1 : (t > 0 ? t : default_count);
+    const int hi = allow_equal_grid ? std::max(1, kMaxTargets) : std::max(1, grid_n - 1);
+    return std::clamp(raw, 1, hi);
+}
+
+// ---- UI (offline hub and online lobby) ----
+inline std::string kills_label(int v) {
+    return v <= 0 ? "GAME DEFAULT (" + std::to_string(kNativeKills) + ")" : std::to_string(v) + " KILLS";
+}
+inline std::string time_label(int s) {
+    if (s <= 0) return "GAME DEFAULT";
+    return std::to_string(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + std::to_string(s % 60);
+}
+inline std::string laps_label(int v) { return v <= 0 ? "GAME DEFAULT" : std::to_string(v) + " LAPS"; }
+inline std::string flags_label(int v) {
+    return v <= 0 ? "GAME DEFAULT (" + std::to_string(kNativeFlags) + ")" : std::to_string(v) + " FLAGS";
+}
+inline std::string targets_label(int v) {
+    if (v == 0) return "GAME DEFAULT";
+    if (v == kTargetsAllVs1) return "ALL VS 1";
+    return std::to_string(v) + (v == 1 ? " TARGET" : " TARGETS");
+}
+
+// Left/Right stepping; 0 (GAME DEFAULT) sits below the minimum and wraps with the maximum.
+inline int step_value(int v, int dir, int min, int max, int (*step_of)(int)) {
+    if (v <= 0) return dir >= 0 ? min : max;
+    const int next = dir >= 0 ? v + step_of(v) : v - step_of(v - 1);
+    if (next < min) return 0;
+    if (next > max) return v == max ? 0 : max;
+    return next;
+}
+inline int step_kills(int v, int dir) {
+    return step_value(v, dir, 1, kMaxKills, [](int x) { return x < 20 ? 1 : x < 100 ? 5 : 50; });
+}
+inline int step_time(int v, int dir) {
+    return step_value(v, dir, kMinTime, kMaxTime, [](int x) { return x < 300 ? 30 : x < 900 ? 60 : 300; });
+}
+inline int step_laps(int v, int dir) { return step_value(v, dir, 1, kMaxLaps, [](int) { return 1; }); }
+inline int step_flags(int v, int dir) {
+    return step_value(v, dir, 1, kMaxFlags, [](int x) { return x < 20 ? 1 : 5; });
+}
+inline int step_targets(int v, int dir) {
+    // Cycle: 0 (GAME DEFAULT) <-> -1 (ALL VS 1) <-> 2..kMaxTargets
+    if (dir >= 0) {
+        if (v == 0) return kTargetsAllVs1;
+        if (v == kTargetsAllVs1) return 2;
+        if (v >= kMaxTargets) return 0;
+        return v < 16 ? v + 1 : std::min(kMaxTargets, v + 4);
+    } else {
+        if (v == 0) return kMaxTargets;
+        if (v == kTargetsAllVs1) return 0;
+        if (v <= 2) return kTargetsAllVs1;
+        return v <= 16 ? v - 1 : std::max(16, v - 4);
+    }
+}
+
+// ---- Adaptive mode-rule classification (Halo-style custom setup menus) ----
+enum class ModeRuleGroup : uint8_t {
+    Race,
+    Battle,
+    Derby,
+    Gauntlet,
+    Detention,
+    CaptureFlag,
+    Wrangling,
+    Soccer,
+    PartyPreset
+};
+
+inline ModeRuleGroup classify_mode(std::string_view event_name, uint32_t event_type_code = 0, uint8_t preset_id = 0) {
+    // Non-standard mutator presets (1..7) use party/custom rules rather than retail event settings.
+    if (preset_id != 0) return ModeRuleGroup::PartyPreset;
+
+    // Prefer exact retail event_type low-byte classification when available.
+    if (event_type_code != 0) {
+        switch (event_type_code & 0xFFu) {
+        case 36: return ModeRuleGroup::Battle;       // 0x18000224 Battle
+        case 20: return ModeRuleGroup::Gauntlet;     // Gauntlet
+        case 35: return ModeRuleGroup::Detention;    // 0x09002223 Detention
+        case 34: return ModeRuleGroup::CaptureFlag;  // Capture the Flag (Downtown)
+        case 26: return ModeRuleGroup::Wrangling;    // Wrangling / Wrangler
+        case 21: return ModeRuleGroup::Soccer;       // Soccer
+        case 1:
+        case 3:
+        case 7:
+        case 17:
+        case 19:
+        case 22:
+        case 27:
+        case 28:
+        case 29:
+        case 30: // 0x1880221E Demolition Derby
+        case 32:
+        case 33:
+            return ModeRuleGroup::Derby;
+        default:
+            return ModeRuleGroup::Race;
+        }
+    }
+
+    // Fallback: case-insensitive name matching when catalog event_type_code is unavailable.
+    std::string low;
+    low.reserve(event_name.size());
+    for (unsigned char c : event_name) low.push_back(static_cast<char>(std::tolower(c)));
+    auto has = [&](std::string_view needle) { return low.find(needle) != std::string::npos; };
+
+    if (has("battle") || has("free roam")) return ModeRuleGroup::Battle;
+    if (has("gauntlet")) return ModeRuleGroup::Gauntlet;
+    if (has("detention")) return ModeRuleGroup::Detention;
+    if (has("capture") || has("downtown") || has("ctf")) return ModeRuleGroup::CaptureFlag;
+    if (has("wrangl")) return ModeRuleGroup::Wrangling;
+    if (has("soccer")) return ModeRuleGroup::Soccer;
+    if (has("derby") || has("knockout") || has("push-off") || has("pushoff") ||
+        has("red rover") || has("red_rover") || has("daredevil") || has("stunt") ||
+        has("king of") || has("survival ring")) {
+        return ModeRuleGroup::Derby;
+    }
+    return ModeRuleGroup::Race;
+}
+
+inline bool mode_uses_laps(ModeRuleGroup g) {
+    return g == ModeRuleGroup::Race || g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention;
+}
+
+inline bool mode_uses_kills(ModeRuleGroup g, uint8_t preset_id = 0) {
+    constexpr uint8_t kPresetCustomJson = 7; // mutator::PRESET_CUSTOM_JSON
+    return g == ModeRuleGroup::Battle || preset_id == kPresetCustomJson;
+}
+
+inline bool mode_uses_time_limit(ModeRuleGroup g) {
+    return g == ModeRuleGroup::CaptureFlag || g == ModeRuleGroup::Wrangling || g == ModeRuleGroup::Soccer;
+}
+
+inline bool mode_uses_flags(ModeRuleGroup g) {
+    return g == ModeRuleGroup::CaptureFlag;
+}
+
+inline bool mode_uses_targets(ModeRuleGroup g) {
+    return g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention ||
+           g == ModeRuleGroup::Wrangling || g == ModeRuleGroup::Soccer;
+}
+
+inline bool mode_uses_tips_fuse(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetTipsTag = 2;       // mutator::PRESET_TIPS_TAG
+    constexpr uint32_t kRfTipsTag = 0x40000000u; // mutator::RF_TIPS_TAG
+    return preset_id == kPresetTipsTag || (rule_flags & kRfTipsTag) != 0;
+}
+
+inline bool mode_is_battle_royale(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetBattleRoyale = 1;  // mutator::PRESET_BATTLE_ROYALE
+    constexpr uint32_t kRfPushOff = 0x04000000u; // mutator::RF_PUSH_OFF
+    return preset_id == kPresetBattleRoyale || (rule_flags & kRfPushOff) != 0;
+}
+
+inline bool mode_uses_fiesta_interval(uint8_t preset_id, uint32_t rule_flags) {
+    constexpr uint8_t kPresetFiestaRoulette = 5;        // mutator::PRESET_FIESTA_ROULETTE
+    constexpr uint32_t kRfFiestaRoulette = 0x20000000u; // mutator::RF_FIESTA_ROULETTE
+    return preset_id == kPresetFiestaRoulette || (rule_flags & kRfFiestaRoulette) != 0;
+}
+
+inline bool mode_uses_shuffle_rounds(uint8_t preset_id) {
+    constexpr uint8_t kPresetDestructionWare = 4; // mutator::PRESET_DESTRUCTIONWARE
+    constexpr uint8_t kPresetCustomJson = 7;      // mutator::PRESET_CUSTOM_JSON
+    return preset_id == kPresetDestructionWare || preset_id == kPresetCustomJson;
+}
+
+} // namespace match_rules
