@@ -17,12 +17,6 @@ inline ImU32 with_alpha(ImU32 col, float factor) {
     return (col & 0x00FFFFFFu) | (uint32_t(a) << 24);
 }
 
-// Feathered gradient scrim fading smoothly to 0 alpha into the 3D garage bay.
-inline void DrawFeatheredScrimRect(ImDrawList *dl, ImVec2 a, ImVec2 b,
-                                   ImU32 tl, ImU32 tr, ImU32 br, ImU32 bl) {
-    dl->AddRectFilledMultiColor(a, b, tl, tr, br, bl);
-}
-
 // Crisp shadowed text with optional soft warm-amber optical bloom pass.
 inline void DrawShadowedText(ImDrawList *dl, ImFont *font, float font_size, ImVec2 pos,
                              ImU32 col, const char *text, float px, bool glow = false) {
@@ -39,79 +33,24 @@ inline void DrawShadowedText(ImDrawList *dl, ImFont *font, float font_size, ImVe
     dl->AddText(font, font_size, pos, col, text);
 }
 
-// Architectural dotted amber crosshair rules framing the header crest/title.
-inline void DrawCrosshairRules(ImDrawList *dl, ImVec2 a, ImVec2 b, float px) {
-    const ImU32 line_col = tokens::col_amber(115);
-    const ImU32 tick_col = tokens::col_amber_bright(155);
-    const float dash = 4.0f * px, gap = 4.0f * px;
-    auto hdashed = [&](float x0, float x1, float y) {
-        for (float x = x0; x < x1; x += dash + gap)
-            dl->AddLine({x, y}, {std::min(x + dash, x1), y}, line_col, 1.0f * px);
-    };
-    auto vdashed = [&](float x, float y0, float y1) {
-        for (float y = y0; y < y1; y += dash + gap)
-            dl->AddLine({x, y}, {x, std::min(y + dash, y1)}, line_col, 1.0f * px);
-    };
-    hdashed(a.x - 14.0f * px, b.x + 18.0f * px, a.y);
-    hdashed(a.x - 14.0f * px, b.x + 18.0f * px, b.y);
-    vdashed(a.x, a.y - 10.0f * px, b.y + 10.0f * px);
-    vdashed(b.x, a.y - 10.0f * px, b.y + 10.0f * px);
-    const float c = 4.0f * px;
-    for (const ImVec2 pt : {ImVec2{a.x, a.y}, ImVec2{b.x, a.y}, ImVec2{a.x, b.y}, ImVec2{b.x, b.y}}) {
-        dl->AddLine({pt.x - c, pt.y}, {pt.x + c, pt.y}, tick_col, 1.5f * px);
-        dl->AddLine({pt.x, pt.y - c}, {pt.x, pt.y + c}, tick_col, 1.5f * px);
-    }
-}
-
 // 4-layer frosted glass panel:
 //  1) Soft outer drop shadow (multi-pass decaying rounded rects)
 //  2) Real blurred backdrop texture (screen-space UVs) + translucent dark glass tint
 //  3) 1px top/left inner specular bevel + faint vertical sheen gradient
 //  4) 1px outer metallic hairline
 inline void DrawGlassPanel(ImDrawList *dl, ImVec2 a, ImVec2 b, float radius, float px,
-                           float screen_w, float screen_h, uint32_t blur_tex_id,
-                           uint32_t graphite_tex_id = 0) {
-    // Layer 1: soft outer drop shadow
-    for (int i = 4; i >= 1; --i) {
-        const float e = float(i) * 4.0f * px;
-        const int alpha = 12 + (5 - i) * 14;
-        dl->AddRectFilled({a.x - e, a.y - e * 0.5f + 3.0f * px},
-                          {b.x + e, b.y + e + 4.0f * px},
-                          IM_COL32(0, 0, 0, alpha), radius + e * 0.6f);
+                           float screen_w, float screen_h, uint32_t blur_tex_id) {
+    for (int i = 3; i >= 1; --i) {
+        const float e = float(i) * 6.0f * px;
+        dl->AddRectFilled({a.x - e, a.y - e * 0.5f}, {b.x + e, b.y + e}, IM_COL32(0, 0, 0, 34), radius + e * 0.6f);
     }
-    // Layer 2: blurred live backdrop + translucent dark charcoal tint
     if (blur_tex_id != 0 && screen_w > 1.0f && screen_h > 1.0f) {
         const ImVec2 uv0{std::clamp(a.x / screen_w, 0.0f, 1.0f), std::clamp(a.y / screen_h, 0.0f, 1.0f)};
         const ImVec2 uv1{std::clamp(b.x / screen_w, 0.0f, 1.0f), std::clamp(b.y / screen_h, 0.0f, 1.0f)};
-        dl->AddImageRounded(static_cast<ImTextureID>(blur_tex_id), a, b, uv0, uv1,
-                            IM_COL32(255, 255, 255, 240), radius);
-        // Accumulate a small cross of bilinear texture samples in the GPU overlay.
-        // The native bay already occupies a texture, so no CPU blur pass is needed.
-        const float dx=3*px/screen_w,dy=3*px/screen_h;
-        int weight=2;
-        for(const ImVec2 offset:{ImVec2{dx,0},ImVec2{-dx,0},ImVec2{0,dy},ImVec2{0,-dy}}){
-            dl->AddImageRounded(static_cast<ImTextureID>(blur_tex_id),a,b,
-                {uv0.x+offset.x,uv0.y+offset.y},{uv1.x+offset.x,uv1.y+offset.y},
-                IM_COL32(255,255,255,255/weight),radius);
-            ++weight;
-        }
+        dl->AddImageRounded(static_cast<ImTextureID>(blur_tex_id), a, b, uv0, uv1, IM_COL32_WHITE, radius);
     }
-    dl->AddRectFilled(a, b, tokens::col_glass_tint(blur_tex_id ? 168 : 206), radius);
-    if (graphite_tex_id)
-        dl->AddImageRounded(static_cast<ImTextureID>(graphite_tex_id), a, b, {0, 0}, {1, 1},
-                            IM_COL32(255, 255, 255, 155), radius);
-    // Faint vertical glass sheen
-    dl->AddRectFilledMultiColor({a.x + 2.0f * px, a.y + 1.0f * px},
-                                {b.x - 2.0f * px, a.y + (b.y - a.y) * 0.42f},
-                                IM_COL32(255, 255, 255, 16), IM_COL32(255, 255, 255, 16),
-                                IM_COL32(255, 255, 255, 0),  IM_COL32(255, 255, 255, 0));
-    // Layer 3: 1px inner top/left specular bevel
-    dl->AddLine({a.x + radius, a.y + 1.0f * px}, {b.x - radius, a.y + 1.0f * px},
-                tokens::col_bevel_top(46), 1.0f * px);
-    dl->AddLine({a.x + 1.0f * px, a.y + radius}, {a.x + 1.0f * px, b.y - radius},
-                tokens::col_bevel_top(26), 1.0f * px);
-    // Layer 4: outer metallic hairline
-    dl->AddRect(a, b, tokens::col_border_metal(68), radius, 0, 1.0f * px);
+    dl->AddRectFilled(a, b, IM_COL32(18, 22, 28, blur_tex_id ? 226 : 246), radius);
+    dl->AddRect(a, b, IM_COL32(56, 65, 79, 255), radius, 0, 1.2f * px);
 }
 
 // Crisp glossy paint swatch with diagonal specular sheen, inner dark edge, and
@@ -174,47 +113,22 @@ inline void DrawGlossySwatch(ImDrawList *dl, ImVec2 a, ImVec2 b, uint32_t rgba,
     }
 }
 
-// Skewed parallelogram helper for AAA motorsport tabs.
-inline void AddSkewedQuad(ImDrawList *dl, float x, float y, float w, float h, float skew, ImU32 col) {
-    const ImVec2 pts[4] = {{x + skew, y}, {x + w + skew, y}, {x + w, y + h}, {x, y + h}};
-    dl->AddConvexPolyFilled(pts, 4, col);
-}
-
 // Shared chrome for normal action, selected, primary and destructive controls.
 enum class ControlTone { Neutral, Primary, Saved, Destructive };
 inline void DrawControlFace(ImDrawList *dl, ImVec2 a, ImVec2 b, float px,
-                            ControlTone tone, bool enabled, bool hovered, bool pressed, bool selected,
-                            uint32_t graphite_tex, uint32_t amber_tex) {
-    const float radius=5.f*px;
-    const bool warm=tone==ControlTone::Primary;
-    const ImU32 fill=warm?IM_COL32(194,128,43,255):tone==ControlTone::Saved?IM_COL32(27,68,49,255):
-        tone==ControlTone::Destructive?IM_COL32(83,36,30,255):IM_COL32(14,16,19,245);
-    const float opacity=enabled?1.f:.48f;
-    dl->AddRectFilled({a.x,a.y+2.f*px},{b.x,b.y+2.f*px},IM_COL32(0,0,0,125),radius);
-    dl->AddRectFilled(a,b,with_alpha(fill,opacity),radius);
-    if(warm&&amber_tex)
-        dl->AddImageRounded(static_cast<ImTextureID>(amber_tex),a,b,{0,0},{1,1},IM_COL32(255,255,255,int(230*opacity)),radius);
-    else if(tone==ControlTone::Neutral && graphite_tex)
-        dl->AddImageRounded(static_cast<ImTextureID>(graphite_tex),a,b,{0,0},{1,1},IM_COL32(255,255,255,int(145*opacity)),radius);
-    if(enabled&&(hovered||pressed))
-        dl->AddRectFilled(a,b,IM_COL32(255,205,125,pressed?28:13),radius);
-    const ImU32 edge=selected||hovered?tokens::col_amber_bright(220):warm?tokens::col_amber_bright(170):
-        tone==ControlTone::Saved?tokens::col_saved_fg(135):tokens::col_border_metal(85);
-    dl->AddRect(a,b,with_alpha(edge,opacity),radius,0,px);
-    dl->AddLine({a.x+radius,a.y+px},{b.x-radius,a.y+px},IM_COL32(255,255,255,int(42*opacity)),px);
-    if(selected&&enabled) {
-        dl->AddRect({a.x-px,a.y-px},{b.x+px,b.y+px},tokens::col_amber(70),radius+px,0,2.f*px);
-        dl->AddLine({a.x+radius,b.y-px},{b.x-radius,b.y-px},tokens::col_amber_bright(),2.f*px);
+                            ControlTone tone, bool enabled, bool hovered, bool pressed, bool selected) {
+    const float radius=7.f*px,opacity=enabled?1.f:.45f;
+    const bool warm=tone==ControlTone::Primary||tone==ControlTone::Saved,lit=enabled&&(hovered||pressed);
+    if(warm) {
+        dl->AddRectFilled(a,b,with_alpha(lit?IM_COL32(255,190,104,255):IM_COL32(255,171,71,255),opacity),radius);
+        dl->AddRectFilled({a.x,(a.y+b.y)*.5f},b,with_alpha(IM_COL32(242,143,36,110),opacity),radius,ImDrawFlags_RoundCornersBottom);
+        return;
     }
-}
-
-inline void DrawSkewedTab(ImDrawList *dl,float x,float y,float width,float height,float skew,float px,
-                          uint32_t amber_tex, float intensity=1.f) {
-    AddSkewedQuad(dl,x,y,width,height,skew,tokens::col_amber_deep(130));
-    if(amber_tex)dl->AddImageQuad(static_cast<ImTextureID>(amber_tex),
-        {x+skew,y},{x+width+skew,y},{x+width,y+height},{x,y+height},
-        {0,0},{1,0},{1,1},{0,1},IM_COL32(145,118,85,int(174*intensity)));
-    dl->AddLine({x+2*px,y+height},{x+width-2*px,y+height},tokens::col_amber_bright(int(245*intensity)),2.5f*px);
+    const ImU32 fill=tone==ControlTone::Destructive?(lit?IM_COL32(96,44,38,255):IM_COL32(62,30,28,255)):
+        lit?IM_COL32(43,51,63,255):selected?IM_COL32(48,40,29,255):IM_COL32(27,33,41,255);
+    dl->AddRectFilled(a,b,with_alpha(fill,opacity),radius);
+    const ImU32 edge=selected||lit?IM_COL32(255,171,71,255):tone==ControlTone::Destructive?IM_COL32(150,78,68,255):IM_COL32(56,65,79,255);
+    dl->AddRect(a,b,with_alpha(edge,opacity),radius,0,(selected?2.2f:1.2f)*px);
 }
 
 // Representative catalog art, keyed by category because available upgrades vary by car.
@@ -283,8 +197,8 @@ inline void DrawSwitch(ImDrawList *dl, ImVec2 c, float px, float on, bool enable
 }
 
 inline void DrawSliderTrack(ImDrawList *dl, ImVec2 a, ImVec2 b, float ratio,float px,
-                            bool hovered,bool active,bool enabled,uint32_t graphite_tex,uint32_t amber_tex) {
-    DrawControlFace(dl,a,b,px,ControlTone::Neutral,enabled,hovered,active,false,graphite_tex,amber_tex);
+                            bool hovered,bool active,bool enabled) {
+    DrawControlFace(dl,a,b,px,ControlTone::Neutral,enabled,hovered,active,false);
     const float inset=9*px,mid=b.y-6*px,alpha=enabled?1.f:.45f;
     const float x=a.x+inset+(b.x-a.x-2*inset)*std::clamp(ratio,0.f,1.f);
     const ImVec2 lo{a.x+inset,mid-1.5f*px},hi{b.x-inset,mid+1.5f*px};
@@ -298,70 +212,14 @@ inline void DrawSliderTrack(ImDrawList *dl, ImVec2 a, ImVec2 b, float ratio,floa
     dl->AddCircleFilled({x,mid-px},2.6f*px,with_alpha(IM_COL32(255,242,213,195),alpha),16);
 }
 
-inline void DrawProgressTrack(ImDrawList *dl,ImVec2 a,ImVec2 b,float progress,float px,
-                              uint32_t graphite_tex,uint32_t amber_tex) {
-    DrawControlFace(dl,a,b,px,ControlTone::Neutral,true,false,false,false,graphite_tex,amber_tex);
+inline void DrawProgressTrack(ImDrawList *dl,ImVec2 a,ImVec2 b,float progress,float px) {
+    DrawControlFace(dl,a,b,px,ControlTone::Neutral,true,false,false,false);
     const float x=a.x+(b.x-a.x-4.f*px)*std::clamp(progress,0.f,1.f)+2.f*px;
     if(x>a.x+2.f*px) {
         const ImVec2 left{a.x+2.f*px,a.y+2.f*px},right{x,b.y-2.f*px};
         dl->AddRectFilled(left,right,tokens::col_amber(),3.f*px);
-        if(amber_tex)dl->AddImageRounded(static_cast<ImTextureID>(amber_tex),left,right,{0,0},{1,1},IM_COL32_WHITE,3.f*px);
     }
 }
 
-// Vector color-ringed controller button glyph (resolution-independent at 720p-5K).
-inline void DrawFaceButtonGlyph(ImDrawList *dl, ImFont *font, float font_size,
-                                ImVec2 center, float radius, ImU32 ring_col, const char *letter, float px) {
-    dl->AddCircleFilled({center.x, center.y + 1.5f * px}, radius + 1.0f * px, IM_COL32(0, 0, 0, 150), 24);
-    dl->AddCircleFilled(center, radius, IM_COL32(20, 24, 30, 225), 24);
-    dl->AddCircle(center, radius, ring_col, 24, 2.0f * px);
-    const ImVec2 ts = font->CalcTextSizeA(font_size, FLT_MAX, 0.0f, letter);
-    dl->AddText(font, font_size, {center.x - ts.x * 0.5f, center.y - ts.y * 0.5f}, ring_col, letter);
-}
-
 // Vector capsule bumper / keycap glyph (`LB`, `RB`, `Q`, `E`, `ESC`, `RMB`).
-inline float DrawCapsuleGlyph(ImDrawList *dl, ImFont *font, float font_size,
-                              ImVec2 pos, const char *label, float px, bool active_tint = false) {
-    const ImVec2 ts = font->CalcTextSizeA(font_size, FLT_MAX, 0.0f, label);
-    const float w = std::max(34.0f * px, ts.x + 14.0f * px);
-    const float h = 24.0f * px;
-    const ImVec2 b{pos.x + w, pos.y + h};
-    const float r = 5.0f * px;
-    dl->AddRectFilled({pos.x, pos.y + 1.5f * px}, {b.x, b.y + 1.5f * px}, IM_COL32(0, 0, 0, 150), r);
-    dl->AddRectFilled(pos, b, active_tint ? tokens::col_amber_deep(165) : IM_COL32(26, 30, 36, 220), r);
-    dl->AddRect(pos, b, active_tint ? tokens::col_amber_bright(220) : IM_COL32(190, 198, 210, 175), r, 0, 1.2f * px);
-    dl->AddLine({pos.x + r, pos.y + 1.0f * px}, {b.x - r, pos.y + 1.0f * px}, IM_COL32(255, 255, 255, 55), 1.0f * px);
-    dl->AddText(font, font_size, {pos.x + (w - ts.x) * 0.5f, pos.y + (h - ts.y) * 0.5f},
-                tokens::col_text_primary(245), label);
-    return w;
-}
-
-// Vector Right-Stick orbit glyph (`RS` inside circular directional arc).
-inline void DrawStickOrbitGlyph(ImDrawList *dl, ImFont *font, float font_size,
-                                ImVec2 center, float radius, float px) {
-    dl->AddCircleFilled(center, radius, IM_COL32(20, 24, 30, 220), 24);
-    dl->AddCircle(center, radius, IM_COL32(195, 202, 214, 195), 24, 1.5f * px);
-    dl->PathClear();
-    dl->PathArcTo(center, radius + 3.0f * px, -2.5f, -0.6f, 12);
-    dl->PathStroke(tokens::col_amber(210), 0, 1.4f * px);
-    const ImVec2 ts = font->CalcTextSizeA(font_size, FLT_MAX, 0.0f, "RS");
-    dl->AddText(font, font_size, {center.x - ts.x * 0.5f, center.y - ts.y * 0.5f},
-                tokens::col_text_primary(240), "RS");
-}
-
-// Bottom feathered prompt ribbon with full-width 1px horizon hairline peaking
-// warm amber at horizontal center and fading smoothly to 0% alpha at edges.
-inline void DrawHorizonHairline(ImDrawList *dl, float x0, float x1, float y, float px, float glow_pulse) {
-    const float mid = (x0 + x1) * 0.5f;
-    const ImU32 fade = IM_COL32(245, 166, 35, 0);
-    const ImU32 peak = tokens::col_amber_bright(int(215 * glow_pulse));
-    const ImU32 soft = tokens::col_amber(int(55 * glow_pulse));
-    // Soft bloom halo directly along the center hairline
-    dl->AddRectFilledMultiColor({x0, y - 3.0f * px}, {mid, y + 3.0f * px}, fade, soft, soft, fade);
-    dl->AddRectFilledMultiColor({mid, y - 3.0f * px}, {x1, y + 3.0f * px}, soft, fade, fade, soft);
-    // Crisp 1px horizon line
-    dl->AddRectFilledMultiColor({x0, y}, {mid, y + 1.2f * px}, fade, peak, peak, fade);
-    dl->AddRectFilledMultiColor({mid, y}, {x1, y + 1.2f * px}, peak, fade, fade, peak);
-}
-
 } // namespace paint_ui::kit

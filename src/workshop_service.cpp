@@ -26,9 +26,6 @@
 #include <windows.h>
 #include <winhttp.h>
 #endif
-#ifndef EOD_WORKSHOP_URL
-#define EOD_WORKSHOP_URL "https://raw.githubusercontent.com/catsandsoup/eod-mods/main/catalog.json"
-#endif
 
 namespace workshop {
 namespace {
@@ -37,6 +34,9 @@ namespace fs = std::filesystem;
 namespace mods = eod::mods;
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
+// The same files at two addresses: some countries and networks block one of them.
+constexpr const char *kCatalogs[] = {"https://catsandsoup.github.io/eod-mods/catalog.json",
+                                     "https://raw.githubusercontent.com/catsandsoup/eod-mods/main/catalog.json"};
 constexpr uint64_t kMaxCatalog = 4u << 20, kMaxPicture = 24u << 20, kMaxPackage = 2ull << 30;
 
 std::string u8(const fs::path &p) { const auto s = p.u8string(); return {s.begin(), s.end()}; }
@@ -265,7 +265,10 @@ struct Service::Impl {
     std::set<std::string> pictures_seen, pictures_ready;
     std::thread worker, painter;
     Clock::time_point last_fetch{}, last_publish{};
-    std::string catalog_url, base;
+    std::vector<std::string> catalog_urls;
+    std::string base;  // folder of the catalogue in use; pictures are beside it
+    struct Fetching { std::thread thread; std::shared_ptr<PackageFetch> fetch; };
+    std::vector<Fetching> fetches;
 
     mods::Library &lib() { return mods::global_library(); }
     fs::path state_file() const { return root / "workshop.json"; }
@@ -348,20 +351,27 @@ struct Service::Impl {
     }
 
     void fetch_catalog() {
-        std::string text;
-        Get g{catalog_url};
-        g.body = [&](const char *p, size_t n) { text.append(p, n); return text.size() <= kMaxCatalog; };
-        g.keep_going = [&] { std::lock_guard lk(mu); return !quit; };
-        const Net net = http_get(g);
+        std::string text, from, err;
         Catalog next;
-        const bool good = net == Net::Ok && parse_catalog(text, base, next);
-        std::string err;
+        bool good = false;
+        long code = 0;
+        for (const std::string &url : catalog_urls) {
+            text.clear();
+            next = {};
+            from = url.substr(0, url.rfind('/') + 1);
+            Get g{url};
+            g.body = [&](const char *p, size_t n) { text.append(p, n); return text.size() <= kMaxCatalog; };
+            g.keep_going = [&] { std::lock_guard lk(mu); return !quit; };
+            const Net net = http_get(g);
+            code = g.code;
+            if ((good = net == Net::Ok && parse_catalog(text, from, next)) || net == Net::Stopped) break;
+        }
         if (good) mods::write_file_atomic(cache_dir() / "catalog.json", text, err);
         std::lock_guard lk(mu);
         last_fetch = Clock::now();
-        if (good) catalog = std::move(next);
+        if (good) { catalog = std::move(next); base = from; }
         online = good ? Snapshot::Online::Ready : Snapshot::Online::Unreachable;
-        if (!good) std::fprintf(stderr, "[workshop] catalogue not available (HTTP %ld)\n", g.code);
+        if (!good) std::fprintf(stderr, "[workshop] catalogue not available (HTTP %ld)\n", code);
         dirty = true;
     }
 
@@ -477,8 +487,9 @@ struct Service::Impl {
         if (quit) return;
         root = lib().root();
         const char *dev = std::getenv("EOD_WORKSHOP_URL");
-        catalog_url = dev && url_ok(dev) ? dev : EOD_WORKSHOP_URL;
-        base = catalog_url.substr(0, catalog_url.rfind('/') + 1);
+        if (dev && url_ok(dev)) catalog_urls = {dev};
+        else catalog_urls.assign(std::begin(kCatalogs), std::end(kCatalogs));
+        base = catalog_urls[0].substr(0, catalog_urls[0].rfind('/') + 1);
         std::error_code ec;
         fs::create_directories(cache_dir(), ec);
         load_state();
@@ -575,6 +586,7 @@ Service::~Service() {
     impl_->picture_cv.notify_all();
     if (impl_->worker.joinable()) impl_->worker.join();
     if (impl_->painter.joinable()) impl_->painter.join();
+    for (auto &f : impl_->fetches) { f.fetch->cancel = true; f.thread.join(); }
 }
 Service::Impl *Service::impl() {
     if (!impl_) impl_ = std::make_shared<Impl>();
@@ -668,6 +680,50 @@ void Service::set_on(const std::string &id, bool on) {
     std::lock_guard lk(s->mu);
     s->commands.push_back([s, id, on] { s->lib().set_enabled(id, on); });
     s->cv.notify_all();
+}
+std::shared_ptr<PackageFetch> Service::fetch_package(const std::string &sha256, uint64_t size, const fs::path &to) {
+    if (!impl_ || !is_sha(sha256)) return nullptr;
+    Impl *s = impl_.get();
+    std::vector<std::string> urls;
+    std::lock_guard lk(s->mu);
+    for (const Item &i : s->catalog.items)
+        for (const Release &r : i.versions)
+            if (urls.empty() && r.sha256 == sha256 && r.size == size)
+                for (const auto &m : s->catalog.mirrors) urls.push_back(m + r.file);
+    if (urls.empty() || s->quit) return nullptr;
+    std::erase_if(s->fetches, [](Impl::Fetching &f) {
+        if (f.fetch->state == PackageFetch::Running) return false;
+        f.thread.join();
+        return true;
+    });
+    auto fetch = std::make_shared<PackageFetch>();
+    fetch->file = to;
+    s->fetches.push_back({std::thread([fetch, urls = std::move(urls), sha256, size] {
+        std::error_code ec;
+        std::string err;
+        for (const auto &url : urls) {
+            if (fetch->cancel) break;
+            fetch->received = 0;
+            std::ofstream out(fetch->file, std::ios::binary | std::ios::trunc);
+            Get g{url};
+            g.keep_going = [&] { return !fetch->cancel; };
+            g.body = [&](const char *p, size_t n) {
+                if (fetch->received + n > size) return false;
+                out.write(p, std::streamsize(n));
+                fetch->received += n;
+                return out.good();
+            };
+            const Net net = http_get(g);
+            out.close();
+            if (net == Net::Ok && out.good() && fetch->received == size && mods::sha256_file(fetch->file, err) == sha256 && !fetch->cancel) {
+                fetch->state = PackageFetch::Done;
+                return;
+            }
+        }
+        fs::remove(fetch->file, ec);
+        fetch->state = PackageFetch::Failed;
+    }), fetch});
+    return fetch;
 }
 std::string Service::picture(const Picture &p) {
     if (p.sha256.empty()) return {};

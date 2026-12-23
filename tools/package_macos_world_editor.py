@@ -44,7 +44,6 @@ def package(game: Path, plume: Path, output: Path, preview: Path | None = None, 
             "--target-arch", arch, "--icon", icon,
             "--paths", tools, "--paths", editor, "--distpath", stage / "dist",
             "--workpath", stage / "work", "--specpath", stage,
-            "--add-data", f"{tools / 'nascar_livery_ids.json'}:.",
             "--add-data", f"{tools / 'formats/valt_schema_data.json'}:formats",
             editor / "app.py", env=env,
         )

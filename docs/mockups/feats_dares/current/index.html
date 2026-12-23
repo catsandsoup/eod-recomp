@@ -1,0 +1,203 @@
+<!DOCTYPE html><!-- Dares and Feats design mock-up. Read ../README.md first. Not game code. --><html lang="en"><head><meta charset="utf-8"><title>Eve of Destruction: Dares and Feats</title><style>
+:root{--o:#ffab47;--o2:#f28f24;--t:#f5f7fa;--g:#a9b1bd;--l:#3a4352;--p:#192029;--e:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#000;overflow:hidden}
+#s{position:absolute;width:1920px;height:1080px;transform-origin:0 0;background:#0d0f12;color:var(--t);font:26px/34px "Helvetica Neue",Arial,sans-serif;overflow:hidden}
+.cd{font-family:"DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;font-weight:700;letter-spacing:.3px}
+#bg{position:absolute;inset:0 0 300px 0;overflow:hidden}#bg .im{position:absolute;right:0;top:0;width:78%;height:844px;background-size:cover;background-position:50% 40%;opacity:0;transition:opacity .22s;transform:scale(1.001)}#bg .im.on{opacity:1}
+.mo #bg .im.on{animation:kb 14s ease-out forwards}@keyframes kb{to{transform:scale(1.05)}}
+#sh{position:absolute;inset:0;background:linear-gradient(90deg,#0d0f12 22%,#0d0f12e0 36%,#0d0f1200 66%),linear-gradient(0deg,#0d0f12 31%,#0d0f1200 58%),linear-gradient(180deg,#0d0f12cc,#0d0f1200 18%)}
+#hd{position:absolute;left:96px;right:96px;top:54px;height:60px;display:flex;align-items:center}
+#hd .cd{font-size:60px;line-height:52px;padding-top:8px;letter-spacing:1px}#crumb{margin-left:36px;color:#d5dae2;font-size:30px;text-shadow:0 1px 6px #000}
+#chip{margin-left:auto;display:flex;align-items:center;gap:14px;opacity:0;transform:translateY(-8px);transition:.18s var(--e)}#chip.on{opacity:1;transform:none}#chip i{display:block;width:130px;height:8px;border-radius:4px;background:#2a313d;overflow:hidden}#chip i b{display:block;height:100%;background:var(--o);width:0;transition:width .2s linear}
+#tb{position:absolute;left:400px;top:54px;height:60px;display:flex;align-items:center}
+#tb .tab{font-size:38px;padding:14px 24px 0;height:60px;color:#c6ccd6;position:relative;transition:color .12s}#tb .tab.on{color:var(--o)}#ul{position:absolute;bottom:0;height:4px;background:var(--o);transition:left .16s var(--e),width .16s var(--e);box-shadow:0 0 18px #ffab4788}
+.nar #chip{position:absolute;right:0;top:74px}.nar #tb{left:350px}.nar #tb .tab{padding:14px 17px 0;font-size:36px}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;padding:0 9px;border-radius:19px;border:2px solid #aeb6c2;font:700 22px "Helvetica Neue",Arial;color:#fff;background:#0f1217}.k.A{border-color:#6fd07b;color:#a9efb1}.k.B{border-color:#f0796b;color:#ffb4aa}.k.X{border-color:#69a8f5;color:#acd0ff}.k.Y{border-color:#f1c64d;color:#ffe08d}.k.sq{border-radius:8px}
+#he{position:absolute;left:96px;top:156px;width:980px;height:400px}#he .in{transition:opacity .16s,transform .2s var(--e)}#he .in.go{opacity:0;transform:translateX(14px)}
+#he h1{font-size:96px;line-height:88px;margin:16px 0 12px;text-shadow:0 2px 14px #000c}#he h1.lg{font-size:74px;line-height:70px}#he .kind{color:var(--o);font-weight:700}#he p{font-size:28px;line-height:38px;max-width:720px;text-shadow:0 1px 8px #000}#he .mt{color:var(--g);margin-top:12px}
+.btn{position:relative;display:inline-flex;align-items:center;gap:14px;height:70px;padding:0 34px 0 22px;margin-top:22px;border-radius:7px;background:linear-gradient(180deg,#ffb861,#f28f24);color:#17120a;font-weight:700;font-size:31px;overflow:hidden;box-shadow:0 8px 28px #0008,inset 0 1px #fff6;transition:transform .08s}.btn.dn{transform:scale(.965)}.btn>*{position:relative}.btn .fl{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#ffb861,#f28f24);transition:width .2s linear}.btn.dl .fl{background:linear-gradient(180deg,#a8641a,#8a4d0e)}.btn.dl{background:#2b2418;color:#fff;box-shadow:inset 0 0 0 2px var(--o2)}.btn.no{background:#232a35;color:#cfd5de;box-shadow:inset 0 0 0 1px var(--l)}
+.x2{margin-left:26px;color:#dfe4eb;vertical-align:middle;display:inline-flex;gap:10px;align-items:center;text-shadow:0 1px 6px #000}
+#rw{position:absolute;left:0;right:0;top:556px;bottom:112px;overflow:hidden}#tr{position:absolute;left:96px;right:96px;top:14px;transition:transform .2s var(--e)}
+.hr{height:46px;font-size:36px;line-height:46px}.hr small{font:26px "Helvetica Neue",Arial;color:var(--g);margin-left:14px}
+.r{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:24px;margin-bottom:26px}
+.c{height:274px;border-radius:8px;background:linear-gradient(180deg,#242b36,#1a202a);border:1px solid #38414f;overflow:hidden;position:relative;transition:transform .14s var(--e),background .12s}.c .p{height:183px;max-height:183px;background-size:cover;background-position:center;position:relative;filter:brightness(.86);transition:filter .14s}.c.f{background:linear-gradient(180deg,#5a4022,#46321c);transform:scale(1.03);z-index:2}.c.f .p{filter:none}
+.c .n{font:700 34px/36px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;padding:11px 14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c .q{padding:0 14px;font-size:26px;line-height:32px;color:#bcc4cf}.ok{color:#8fe39a!important}.wa{color:var(--o)!important}.er{color:#ff9c8e!important}
+.c .b{position:absolute;left:0;bottom:0;height:8px;background:var(--o);box-shadow:0 0 14px var(--o);transition:width .2s linear}.c .fg{position:absolute;inset:0;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/48px 48px;transform:translateX(-101%)}.mo .c .fg.go{animation:fg .52s cubic-bezier(.5,0,.3,1)}@keyframes fg{50%{transform:none}to{transform:translateX(101%)}}
+.c.tk::after{content:'\2713';position:absolute;right:12px;top:12px;width:52px;height:52px;border-radius:26px;background:var(--o);color:#17120a;font:700 34px/52px Arial;text-align:center}.c.al{display:flex;align-items:center;justify-content:center;text-align:center;font-size:42px;line-height:44px}
+#ring{position:absolute;border:4px solid var(--o);border-radius:12px;box-shadow:0 0 0 2px #1a120777,0 0 26px #ffab4766;pointer-events:none;z-index:5}.mo #ring{transition:left .1s var(--e),top .1s var(--e),width .1s var(--e),height .1s var(--e)}.mo #ring.bp{animation:bp .14s}@keyframes bp{50%{margin-left:var(--bx,0);margin-top:var(--by,0)}}
+#ft{position:absolute;left:96px;right:96px;bottom:54px;height:40px;display:flex;align-items:center;gap:44px;z-index:8;text-shadow:0 1px 6px #000}#ft span{display:flex;gap:11px;align-items:center}
+#to{position:absolute;right:96px;bottom:46px;background:#173521f2;border:1px solid #57b568;border-left:6px solid #6fd07b;border-radius:7px;padding:15px 24px;font-weight:700;opacity:0;transform:translateX(24px);transition:.18s var(--e);z-index:9}#to.on{opacity:1;transform:none}
+#mo{position:absolute;inset:0;background:#05070ab8;opacity:0;pointer-events:none;transition:opacity .14s;z-index:7}#mo.on{opacity:1}#bx{position:absolute;left:calc(50% - 500px);top:236px;width:1000px;background:linear-gradient(180deg,#1f2631,#171c24);border:1px solid #4a5567;border-radius:12px;padding:34px 40px;box-shadow:0 30px 90px #000;transform:scale(.98);transition:transform .14s var(--e)}#mo.on #bx{transform:none}#bx h2{font-size:60px;line-height:62px}#bx p{margin:8px 0 14px;color:#d5dae2}
+.a{height:72px;margin-top:12px;border-radius:8px;border:1px solid #38414f;background:#252c37;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-weight:700;font-size:28px}.a small{font:26px "Helvetica Neue",Arial;color:var(--g)}.a.f{background:linear-gradient(180deg,#5a4022,#46321c);outline:4px solid var(--o);outline-offset:1px;border-color:transparent}
+.on2 #tb{display:none}.on2 #bg{bottom:0}.on2 #bg .im{width:100%;height:1080px}.on2 #sh{background:linear-gradient(90deg,#0d0f12 8%,#0d0f12cc 34%,#0d0f1200 72%),linear-gradient(180deg,#0d0f12cc,#0d0f1200 20%),linear-gradient(0deg,#0d0f12e0,#0d0f1200 20%)}
+#lb{position:absolute;inset:130px 0 100px;padding:36px 96px;display:none}.pn{background:#161b23ec;border:1px solid #38414f;border-radius:10px;padding:24px 28px}.pn h2{font-size:46px;line-height:50px}
+#ra{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}#ra.on{opacity:1}#ra div{position:absolute;left:0;right:0;bottom:0;padding:200px 80px 70px;background:linear-gradient(0deg,#000e 20%,#0000)}#ra h1{font-size:150px;line-height:140px}
+#dv{position:fixed;left:0;right:0;bottom:0;background:#1b2e49;color:#fff;font:13px/20px system-ui;padding:4px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#dv button{font:inherit;padding:1px 9px}
+
+#s{--he:556px}#ttl{white-space:nowrap}#tb .tab{white-space:nowrap}.main #tb{left:500px}.main.nar #hd .cd{font-size:46px;padding-top:12px}.main.nar #tb{left:374px}.main.nar #tb .tab{font-size:32px;padding:16px 12px 0}
+.r{margin-bottom:26px}.c .p{background-color:#10141a}.c .v{height:183px;display:flex;align-items:center;justify-content:center;gap:16px;font:700 66px/66px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;padding:14px 16px 0;text-align:center;background:linear-gradient(180deg,#1a2028,#141920)}.c .v.s{font-size:44px;line-height:46px}.c .v i{font:700 34px Arial;color:#7f8996}.c.f .v i{color:var(--o)}.c.f .v{background:linear-gradient(180deg,#3c2b18,#33240f)}
+.c.cu::after{content:'\2713';position:absolute;right:12px;top:12px;width:46px;height:46px;border-radius:23px;background:#173521;border:2px solid #6fd07b;color:#8fe39a;font:700 28px/42px Arial;text-align:center}
+.c .pl{position:absolute;left:12px;top:12px;border-radius:6px;padding:4px 14px 0;font:700 32px/36px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;color:#10131a}.P0{background:#ffab47!important}.P1{background:#5fb0ff!important}.P2{background:#7ddb7a!important}.P3{background:#e58bff!important}
+#st{margin-left:auto;display:flex;gap:10px;align-items:center;color:#aeb6c2}#st b{width:52px;height:40px;border-radius:6px;border:1px solid #4a5567;color:#8a93a0;font:700 26px/44px "DIN Condensed","Bahnschrift",sans-serif;text-align:center}#st b.on{color:#10131a;border:0}
+#jn{position:absolute;left:96px;right:96px;top:300px;bottom:150px;display:none;grid-template-columns:repeat(4,1fr);gap:24px}.jn #jn{display:grid}
+.ps{border-radius:10px;border:1px solid #38414f;background:linear-gradient(180deg,#242b36e8,#1a202ae8);overflow:hidden;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:30px;line-height:42px;padding:0 24px 104px}.ps .f{position:absolute;left:0;right:0;bottom:0;height:104px;background:#2a313d;color:#aeb6c2;font:700 52px/62px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;padding-top:28px}.ps.on .f{color:#10131a}.ps.on{border-width:3px}
+#ls{position:absolute;left:96px;top:140px;bottom:124px;width:820px;display:none;overflow:hidden;padding:4px 6px}.ls #ls{display:block}.ls #he{left:auto;right:96px;width:calc(100% - 1110px);top:200px}.ls #sh{background:linear-gradient(90deg,#0d0f12 38%,#0d0f12b0 62%,#0d0f1270),linear-gradient(0deg,#0d0f12,#0d0f1200 34%),linear-gradient(180deg,#0d0f12e0,#0d0f1200 24%)}.ls #bg,.jn #bg{bottom:0}.ls #bg .im,.jn #bg .im{width:100%;height:1080px}.ls #he h1{font-size:74px;line-height:70px}.jn #sh{background:linear-gradient(180deg,#0d0f12f0,#0d0f1299 60%,#0d0f12f0)}
+.a .vl{display:flex;gap:18px;align-items:center;font-weight:700}.a .vl i{font:700 28px Arial;color:#667080}.a.f .vl i{color:var(--o)}
+.num{height:190px;display:flex;align-items:center;justify-content:center;gap:50px;font:700 130px/130px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;padding-top:20px}.num.s{font-size:78px}.num i{font:700 60px Arial;color:var(--o)}
+#gr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 24px;font-size:26px;color:#c6ccd6;margin:10px 0 16px}#gr b{color:var(--o)}
+#st,#st b{text-shadow:none}.num{height:160px}#ft span{white-space:nowrap}.nar #ft{gap:24px}.nar.ls #he h1{font-size:56px;line-height:56px}.c .q{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#s:not(.mo) #he .in{transition:none}
+.sl{display:flex;transition:transform .16s var(--e)}.sl .c{flex:0 0 var(--tw)}.c.lk .p{filter:grayscale(1) brightness(.34)!important}.c.lk .n{color:#8f98a5}.c .lock{position:absolute;left:0;right:0;top:56px;text-align:center;font:700 40px/60px "DIN Condensed","Bahnschrift","Arial Narrow",sans-serif;color:#c6ccd6}
+.c.won::after{content:'\2713';position:absolute;right:12px;top:12px;width:46px;height:46px;border-radius:23px;background:#173521;border:2px solid #6fd07b;color:#8fe39a;font:700 28px/42px Arial;text-align:center}
+.bar{width:560px;max-width:100%;height:12px;border-radius:6px;background:#2a313d;margin-top:18px;overflow:hidden}.bar b{display:block;height:100%;background:var(--o)}.bar.ok2 b{background:#6fd07b}.c .v .bar{position:absolute;left:16px;right:16px;width:auto;top:152px;margin:0}
+.c .v.done{color:#8fe39a}.c .v.on{color:var(--o)}#he .prz{margin-top:14px;font-size:28px;line-height:36px;max-width:760px}#he .prz b{color:var(--o)}
+#re{position:absolute;inset:0;background-size:cover;background-position:center;display:none;z-index:6}#re.on{display:block}#re .g{position:absolute;inset:0;background:linear-gradient(90deg,#0d0f12f5 26%,#0d0f12b0 58%,#0d0f1240),linear-gradient(0deg,#0d0f12e0,#0d0f1200 26%)}#re .w{position:absolute;left:96px;top:120px;width:1040px;max-width:calc(100% - 192px)}#re h1{font-size:132px;line-height:120px;margin:10px 0 8px}#re p{font-size:30px;line-height:40px}#re .a{width:760px}
+.gift{margin:22px 0 18px;padding:20px 26px;border-radius:10px;background:linear-gradient(180deg,#5a4022ee,#46321cee);border:2px solid var(--o);width:760px;font-size:28px;line-height:36px}.gift .cd{font-size:52px;line-height:54px;color:var(--o)}
+.mo #re.on h1{animation:pop .32s var(--e)}@keyframes pop{0%{transform:scale(1.3);opacity:0}}
+</style></head><body><div id="s" class="mo"><div id="bg"></div><div id="sh"></div><div id="hd"><div class="cd" id="ttl"></div></div><div id="tb"></div><div id="he"><div class="in"></div></div><div id="rw"><div id="tr"></div></div><div id="ls"></div><div id="ring"></div><div id="re"><div class="g"></div><div class="w"></div></div><div id="ft"></div><div id="to"></div></div>
+<div id="dv"><b>Mock-up, not in the game yet.</b><button data-g="home">1 Home</button><button data-g="dares">2 Dares</button><button data-g="feats">3 Feats</button><button data-g="win">4 Win this dare</button><button data-g="lose">5 Lose this dare</button><button data-g="all">6 Win the last dare</button><button data-g="open">7 Everything open</button><button data-g="mo">8 Motion</button><button data-g="snd">9 Sound</button><span id="pd">Plug in a controller, or: arrows, Enter = A, Esc = B, X, Q/E = LB/RB, Z/C = LT/RT, Space = Start</span></div>
+<script>
+// Dares and Feats mock-up. Read ../README.md. Views: home, dares, setup, feats, result, other. State: won (dares done), feats, G (setup of the dare picked).
+const $ = q => document.querySelector(q), S = $('#s');
+const TOP = ['Home', 'Career', 'Quick Race', 'Multiplayer', 'Workshop', 'Settings', 'Cheats'], TABS = ['Dares', 'Feats'];
+
+/* ---------- retail data, read from <track>_eves.val, champion.val and feats.val ---------- */
+const CIRC = ['A Crash Course', 'The Technical Circuit', 'The Destruction Circuit', 'The Specialty Circuit', 'Good Luck Out There!', 'Lost Dares'];
+const W = { sui: 'Half the grid drives the wrong way. Finish first.', derby: 'Wreck everyone. Be the last car running.', f8j: 'One crossing, one jump, a lot of near misses. Finish first.', jump: 'Full contact over the big jumps. Finish first.', whip: 'Out, around and back again. Finish first.', cut: 'The short way is the dangerous way. Finish first.', flag: 'Around the pole and home. Finish first.', push: 'Shove everyone out and stay in yourself.', chain: 'Two cars, one chain. Finish first.', rover: 'Cross the field and survive.', p2p: 'No laps to learn. Get there first.', trail: 'Tow a trailer. Use it. Finish first.', bus: 'Everyone drives a bus. Finish first.', f8: 'A bus, a crossing and no brakes to speak of. Finish first.', gaunt: 'You drive the hearse and everyone wants to stop you.', det: 'You drive the school bus. Everyone else is after you.', socc: 'Cars, a giant ball and two goals.', wran: 'Round up the runaway car.' };
+// circuit, name, track, car you are given, cars on the grid (0 = not set in the file: the track decides), laps (0 = no laps), words
+const D = [[0, 'Suicide Surprise', 'Dundas', 'Hurricane', 14, 40, 'sui'], [0, 'Demolition Derby', 'Eagan', 'Durand', 14, 0, 'derby'], [0, 'Figure 8 Jump Race', 'Baxter', 'Empire', 0, 40, 'f8j'], [0, 'No Rules Race', 'Ashland', 'Gladiator', 8, 30, 'jump'],
+[1, 'Whip Around Race', 'Anoka', 'Hurricane', 12, 40, 'whip'], [1, 'Shortcut Race', 'Eagan', 'Limo', 14, 40, 'cut'], [1, 'Figure 8 Jump Race', 'Dundas', 'Gladiator', 14, 50, 'f8j'], [1, 'No Rules Race', 'Woodly', 'Mongoose', 8, 30, 'jump'], [1, 'Suicide Race', 'Hampton', 'Durand', 14, 40, 'sui'], [1, 'Flagpole Race', 'Gilroy', 'Venom', 8, 40, 'flag'],
+[2, 'Push Off', 'Baxter', 'Limo', 14, 0, 'push'], [2, 'Chain Race', 'Woodly', 'Outlaw', 14, 25, 'chain'], [2, 'Red Rover', 'Ashland', 'Arrow', 8, 0, 'rover'], [2, 'Point to Point', 'Dennison', 'Rocket', 0, 2, 'p2p'], [2, 'Trailer Derby', 'Mankato', 'Outlaw', 8, 25, 'trail'], [2, 'Demolition Derby', 'Woodly', 'Cannon', 14, 0, 'derby'],
+[3, 'School Bus Race', 'Kenyon', 'Bus', 6, 40, 'bus'], [3, 'Shortcut Race', 'Mankato', 'Hearse', 0, 40, 'cut'], [3, 'Flagpole Race', 'Dennison', 'Cop Car', 14, 30, 'flag'], [3, 'Red Rover', 'Woodly', 'Postal', 0, 0, 'rover'], [3, 'Push Off', 'Anoka', 'Ambulance', 14, 0, 'push'], [3, 'Figure 8 Bus Race', 'Dundas', 'Bus', 0, 40, 'f8'],
+[4, 'Figure 8 Jump Race', 'Gilroy', 'Postal', 14, 40, 'f8j'], [4, 'Trailer Derby', 'Gilroy', 'Ambulance', 8, 25, 'trail'], [4, 'Flagpole Race', 'Gilroy', 'Bus', 8, 40, 'flag'], [4, 'The Gauntlet', 'Gilroy', 'Hearse', 12, 5, 'gaunt'],
+[5, 'The Gauntlet 2', 'Gilroy', 'Hearse', 12, 5, 'gaunt'], [5, 'Detention', 'Baxter', 'Bus', 11, 60, 'det'], [5, 'Soccer', 'Hampton', 'Ambulance', 6, 0, 'socc'], [5, 'Wrangling', 'Hampton', 'Outlaw', 2, 0, 'wran']].map(([p, n, t, car, cars, laps, w], i) => ({ i, p, n, t, car, cars, laps, d: W[w] }));
+const MAIN = D.filter(d => d.p < 5);
+// short name (ours), retail goal, have, need, prize, retail prize words, where to go, turned on
+const F = [{ n: 'Dare Champion', g: 'Successfully complete all of the Dare mode challenges.', v: 0, of: 26, p: 'Turbo Boost', pd: 'Delightful and improbable acceleration is now yours.', to: 'Dares' }, { n: 'Clean Sweep', g: 'Disable all of the cars in a Point-to-Point race.', v: 0, of: 1, p: 'Deadly Ambition', pd: 'The leader\'s health slowly drains away.', to: 'Quick Race' }, { n: 'Crowd Pleaser', g: 'Max out the Hits meter 15 times in a Career Eve.', v: 9, of: 15, p: 'Buh-Kwawk', pd: 'Partly cloudy with a 100% chance of chickens.', to: 'Career', best: 1 }, { n: 'Quick Exit', g: 'Destroy your car within 55 seconds in Quick Race.', v: 1, of: 1, p: 'Chicken Fight', pd: 'Armed with exploding chickens, victory is assured!', to: 'Quick Race', on: 1 },
+{ n: 'Fast Lasso', g: 'Wrangle a car in 9 seconds.', v: 1, of: 1, p: 'Hardcore Mode', pd: 'Possibly harder than you will enjoy!', to: 'Quick Race', on: 0 }, { n: 'Not a Scratch', g: 'Win a Figure-8 Jump Race without any damage.', v: 0, of: 1, p: 'Fast Forward', pd: 'Impatient? This fast-paced mode should keep things interesting!', to: 'Quick Race' }, { n: 'Hundred Wrecks', g: 'Accumulate 100 kills in Career mode.', v: 37, of: 100, p: 'Olde Tyme Racyng', pd: 'Newly discovered racing footage from 1912.', to: 'Career' }, { n: 'Number One', g: 'Become the top-ranked driver in Career mode.', v: 0, of: 1, p: 'AI Vengeance', pd: 'Vengeful computer opponents lay the smack down on careless players.', to: 'Career', st: 'Ranked 64th' }];
+
+/* ---------- progress ---------- */
+let won = new Set([0, 1, 2, 3, 4, 5]), all = 0, G = null;
+const inC = p => D.filter(d => d.p == p), doneC = p => inC(p).every(d => won.has(d.i)), nWon = () => MAIN.filter(d => won.has(d.i)).length;
+const openC = p => all || p == 0 || p < 4 && doneC(0) || p == 4 && [1, 2, 3].every(doneC) || p == 5 && doneC(4); // retail order; Lost Dares after the last circuit
+const isOpen = d => all || won.has(d.i) || openC(d.p) && inC(d.p).filter(x => x.i < d.i).every(x => won.has(x.i));
+const nextUp = () => D.find(d => isOpen(d) && !won.has(d.i));
+const why = d => !openC(d.p) ? d.p < 4 ? `Finish ${CIRC[0]} to open this circuit.` : d.p == 4 ? 'Finish the three circuits before it to open this one.' : `Finish ${CIRC[4]} to open these.` : `Win ${inC(d.p).filter(x => x.i < d.i && !won.has(x.i))[0].n} first.`;
+const feat = f => { if (f.of == 26) f.v = nWon(); return f.v >= f.of }, nFeat = () => F.filter(feat).length;
+
+/* ---------- setting a dare up. A win counts only when nothing makes it easier ---------- */
+const fresh = d => ({ d, pl: 1, car: 0, ai: -1, laps: 0, diff: 0 }), CARS = ['', 'Rocket', 'Phantom', 'Hunter'], DIFF = ['Original', 'Easy', 'Medium', 'Hard'];
+const easier = () => G.car ? 'you picked your own car' : G.ai >= 0 && G.ai + G.pl < (G.d.cars || 14) ? 'there are fewer cars' : G.laps && G.laps < G.d.laps ? 'it is shorter' : G.diff == 1 ? 'the drivers are on Easy' : '';
+const R = () => [{ t: 'Players', d: 'Play alone, or 2 to 4 on one screen. Together, any one of you winning is enough.', s: () => G.pl == 1 ? 'Just me' : G.pl + ' players', f: v => G.pl = (G.pl + v + 3) % 4 + 1 }, { t: 'Your car', d: `This dare gives you the ${G.d.car}.`, s: () => G.car ? CARS[G.car] : G.d.car, f: v => G.car = (G.car + v + 4) % 4 }, { t: 'Opponents', d: 'How many computer drivers join, up to 128 cars in total.', s: () => G.ai < 0 ? G.d.cars ? `Original, ${G.d.cars - 1}` : 'Original' : '' + G.ai, f: v => { const L = [-1, 1, 5, 13, 31, 63, 128 - G.pl], i = L.indexOf(G.ai); G.ai = L[((i < 0 ? 6 : i) + v + 7) % 7] } }, ...(G.d.laps ? [{ t: 'Laps', d: 'How long the race is.', s: () => G.laps ? '' + G.laps : `Original, ${G.d.laps}`, f: v => { const L = [0, 3, 5, 10, 20, 50, 60]; G.laps = L[(L.indexOf(G.laps) + v + 7) % 7] } }] : []), { t: 'Drivers', d: 'How good the computer drivers are.', s: () => DIFF[G.diff], f: v => G.diff = (G.diff + v + 4) % 4 }];
+const changed = () => G.pl > 1 || G.car || G.ai >= 0 || G.laps || G.diff;
+const counts = () => { const w = easier(); return G.d.p == 5 ? '<span style="color:var(--g)">A bonus dare. It does not change your prize.</span>' : w ? `<span class="wa">Just for fun: this win will not count, because ${w}.</span>` : '<span class="ok">A win here counts.</span>' };
+const line = d => [d.t, d.cars ? d.cars + ' cars' : '', d.laps ? d.laps + ' laps' : '', 'you drive the ' + d.car].filter(Boolean).join(', ');
+
+/* ---------- helpers ---------- */
+let ac, snd = true, tid = 0, ht = 0, kb = true;
+const beep = (f, t, g, ty) => { if (!snd) return; try { ac = ac || new AudioContext; const o = ac.createOscillator(), v = ac.createGain(), n = ac.currentTime; o.type = ty || 'triangle'; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(f * .6, n + t); v.gain.setValueAtTime(g || .05, n); v.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(v).connect(ac.destination); o.start(); o.stop(n + t) } catch (e) { } };
+const sfx = { mv: () => beep(520, .045, .03), ok: () => { beep(300, .08, .07, 'square'); beep(760, .1, .04) }, bk: () => beep(260, .08, .05), ed: () => beep(120, .07, .05, 'square'), dn: () => { beep(520, .12, .06); setTimeout(() => beep(780, .2, .07), 90) } };
+const GL = k => kb ? ({ A: 'Enter', B: 'Esc', X: 'X', LB: 'Q', RB: 'E', LT: 'Z', RT: 'C', ST: 'Space' })[k] : k == 'ST' ? 'Start' : k;
+const gk = k => `<span class="k ${kb || k.length > 1 ? 'sq' : k}">${GL(k)}</span>`;
+const dev = v => { if (kb == v) return; kb = v; build() };
+function say(t) { const e = $('#to'); e.textContent = t; e.classList.add('on'); clearTimeout(tid); tid = setTimeout(() => e.classList.remove('on'), 2600) }
+const bar = (v, of, c) => `<div class="bar ${c || ''}"><b style="width:${100 * v / of}%"></b></div>`;
+
+/* ---------- screens ---------- */
+let view = 'home', top_ = 0, pos = { home: [0, 1] }, RW = [], VIS = 5, lf = 0, res = null, rf = 0;
+const P = () => pos[view] || (pos[view] = [0, 0]), cur = () => { const [r, c] = P(); return RW[r] && RW[r].a[c] };
+const HOME = () => [{ n: 'Continue Career', q: 'Town, Eves, garage', im: 'career', d: 'Drive the town, enter an Eve and keep your garage running.', v: 'Continue' }, { n: 'Dares and Feats', q: `${nWon()} of 26 dares won`, im: 't_Gilroy', d: 'Win every dare on five circuits, pull off eight feats, and unlock turbo, chickens and worse.', v: 'Take a dare', go: 'dares' }, { n: 'Quick Race', q: '1 to 4 players', im: 'quick', d: 'Any track, any car, any rules. Up to 128 cars.', v: 'Set up a race' }, { n: 'Multiplayer', q: 'Join or host online', im: 'multi', d: 'Jump into a lobby, or host your own.', v: 'Go online' }, { n: 'Workshop', q: 'Tracks, cars, paint', im: 'editor', d: 'Add tracks, cars and paint made by players.', v: 'Browse' }, { n: 'Settings', q: 'Screen and sound', im: 'settings', d: 'Make it look, sound and drive the way you like.', v: 'Open' }];
+function rows() {
+  if (view == 'home') return [{ a: HOME() }];
+  if (view == 'feats') { const a = F.map(f => { const ok = feat(f); return { f, n: f.n, q: f.p, vl: ok ? f.on ? 'On' : 'Off' : f.of > 1 ? `${f.v} of ${f.of}` : 'Not yet', c: ok ? f.on ? 'on' : 'done' : '', won: ok, bar: !ok && f.of > 1 ? [f.v, f.of] : null } }); return [{ t: 'Still to do', a: a.filter(x => !x.won) }, { t: 'Won', s: 'Turn a prize on or off here. It is the same switch as in Cheats.', a: a.filter(x => x.won) }].filter(r => r.a.length) }
+  return CIRC.map((c, p) => ({ t: c, s: openC(p) || p == 5 ? `${inC(p).filter(d => won.has(d.i)).length} of ${inC(p).length} won${p == 5 ? '. In the original game\'s files, never shown' : ''}` : 'Locked', a: inC(p).map(d => ({ d, n: d.n, q: d.t, im: 't_' + d.t, won: won.has(d.i), lk: !isOpen(d) })) }));
+}
+function build(anim) {
+  S.className = [S.classList.contains('mo') && 'mo', S.classList.contains('nar') && 'nar', (view == 'home' || view == 'other') && 'main', view == 'setup' && 'ls'].filter(Boolean).join(' ');
+  $('#re').classList.toggle('on', view == 'result'); const sh = 'home dares feats'.includes(view); ['#rw', '#ring'].forEach(q => $(q).style.visibility = sh ? '' : 'hidden');
+  tabs(); if (view == 'result') return result(); if (view == 'setup') return slist(); if (view == 'other') { RW = []; hero(1); return foot() }
+  RW = rows(); const p = P(); p[0] = Math.min(p[0], RW.length - 1); p[1] = Math.min(p[1], RW[p[0]].a.length - 1);
+  $('#tr').innerHTML = RW.map((r, i) => (r.t ? `<div class="hr cd">${r.t}<small>${r.s || ''}</small></div>` : '') + '<div class="r sl">' + r.a.map((m, j) => `<div class="c ${m.lk ? 'lk' : ''} ${m.won ? 'won' : ''}" data-r="${i}" data-c="${j}">${m.im ? `<div class="p" style="background-image:url(art/${m.im}.jpg)"></div>` : `<div class="v ${m.c || ''}"><span>${m.vl}</span>${m.bar ? bar(...m.bar) : ''}</div>`}${m.lk ? '<div class="lock">Locked</div>' : ''}<div class="n">${m.n}</div><div class="q">${m.q}</div></div>`).join('') + '</div>').join('');
+  if (anim && S.classList.contains('mo')) document.querySelectorAll('#tr .r').forEach((e, i) => i < 2 && [...e.children].forEach((c, j) => c.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: j * 22, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })));
+  focus(1);
+}
+function tabs() {
+  const main = view == 'home' || view == 'other', l = main ? TOP : view == 'dares' || view == 'feats' ? TABS : [], on = main ? top_ : view == 'feats' ? 1 : 0;
+  $('#ttl').textContent = main ? 'EVE OF DESTRUCTION' : view == 'setup' ? 'SET UP THIS DARE' : 'DARES AND FEATS'; $('#hd').style.visibility = $('#tb').style.visibility = view == 'result' ? 'hidden' : '';
+  $('#tb').innerHTML = l.length ? gk('LB') + l.map((t, i) => `<div class="tab cd ${i == on ? 'on' : ''}" data-t="${i}">${t}</div>`).join('') + gk('RB') + '<div id="ul"></div>' : '';
+  $('#tb').style.left = $('#ttl').offsetWidth + 96 + (S.classList.contains('nar') ? 22 : 40) + 'px'; const n = $('.tab.on'), u = $('#ul'); if (n) { u.style.left = n.offsetLeft + 'px'; u.style.width = n.offsetWidth + 'px' }
+}
+function bgd(k) { const b = $('#bg'); if (b.dataset.k == k) return; b.dataset.k = k; const e = document.createElement('div'); e.className = 'im'; e.style.backgroundImage = `url(art/${k}.jpg)`; b.append(e); void e.offsetWidth; e.classList.add('on');[...b.children].slice(0, -1).forEach(x => setTimeout(() => x.remove(), 260)) }
+function info() {
+  const m = cur(), H = (kind, h, p, mt, b, x, im, key) => ({ kind, h, p, mt, b, x, im, key: key || 'A' });
+  if (view == 'other') return H('Not part of this mock-up', TOP[top_], 'This screen exists elsewhere.', '', 'Back to Home', '', 'quick');
+  if (view == 'setup') { const r = R()[lf]; return H(G.d.n + ', ' + G.d.t, r.t, r.d, counts(), 'Start the dare', '', 't_' + G.d.t, 'ST') }
+  if (!m) return null;
+  if (view == 'home') return H('', m.n, m.d, '', m.v, '', m.im);
+  if (m.d) return m.lk ? H(CIRC[m.d.p], m.n, why(m.d), line(m.d) + '.', '', '', m.im) : H(CIRC[m.d.p], m.n, m.d.d, line(m.d) + '.' + (m.won ? ' <span class="ok">Won</span>' : ''), m.won ? 'Play it again' : 'Take the dare', [['X', 'Set up']], m.im);
+  const f = m.f; return H(m.won ? '<span class="ok">Feat done</span>' : 'Feat', f.n, f.g, `<div class="prz">Prize: <b>${f.p}</b>. ${f.pd}</div>${m.won ? '' : f.of > 1 ? `${f.v} of ${f.of}${f.best ? ', your best Eve so far' : ''}` : f.st || ''}`, m.won ? f.on ? `Turn ${f.p} off` : `Turn ${f.p} on` : 'Go to ' + f.to, '', f.to == 'Career' ? 'career' : f.to == 'Dares' ? 't_Gilroy' : 't_Kenyon');
+}
+function hero(now) {
+  const i = $('#he .in'); i.classList.add('go'); clearTimeout(ht); ht = setTimeout(() => {
+    const h = info(); if (!h) return;
+    i.innerHTML = `${h.kind ? `<div class="kind">${h.kind}</div>` : ''}<h1 class="cd ${h.h.length > 17 ? 'lg' : ''}">${h.h.toUpperCase()}</h1><p>${h.p}</p><div class="mt">${h.mt}</div>${h.b ? `<div class="btn" data-k="${h.key == 'ST' ? 'st' : 'a'}">${gk(h.key)}<span>${h.b}</span></div>` : ''}${h.x ? h.x.map(x => `<span class="x2" data-k="x">${gk(x[0])}${x[1]}</span>`).join('') : ''}`; bgd(h.im); i.classList.remove('go')
+  }, now ? 0 : 80)
+}
+function focus(now) {
+  const [r, c] = P(); document.querySelectorAll('.c').forEach(e => e.classList.toggle('f', e.dataset.r == r && e.dataset.c == c)); const e = $('.c.f'), g = $('#ring'); if (!e) return;
+  const tw = e.offsetWidth + 24, sx = Math.max(0, c - VIS + 1) * tw; document.querySelectorAll('#tr .r').forEach((x, i) => { x.dataset.x = i == r ? sx : x.dataset.x || 0; x.style.transform = `translateX(${-x.dataset.x}px)` });
+  const h = e.parentElement.previousElementSibling, top = h && h.classList.contains('hr') ? h.offsetTop : e.parentElement.offsetTop; $('#tr').style.transform = `translateY(${-top}px)`; g.style.left = 96 + c * tw - sx - 9 + 'px'; g.style.top = 556 + 14 + e.parentElement.offsetTop - top - 8 + 'px'; g.style.width = e.offsetWidth + 18 + 'px'; g.style.height = '290px'; hero(now); foot()
+}
+function foot() {
+  const m = cur(); let f;
+  if (view == 'home') f = [['A', m.v]]; else if (view == 'other') f = [['A', 'Back to Home']];
+  else if (view == 'setup') f = [['ST', 'Start the dare'], ['LT', gk('RT') + 'Change'], ['X', 'Original settings'], ['B', 'Back']];
+  else if (view == 'result') f = [['A', 'Select'], ['B', 'Back to dares']];
+  else if (view == 'feats') f = [['A', m.won ? 'Turn on or off' : 'Go there'], ['B', 'Home']];
+  else f = m.lk ? [['B', 'Home']] : [['A', 'Take the dare'], ['X', 'Set up'], ['B', 'Home']];
+  $('#ft').innerHTML = f.map(x => `<span>${gk(x[0])}${x[1]}</span>`).join('') + (view == 'dares' || view == 'feats' ? `<div id="st" style="color:var(--t)">${view == 'dares' ? nWon() + ' of 26 dares won' : nFeat() + ' of 8 feats done'}</div>` : '');
+}
+function slist() { const L = R(); lf = Math.min(lf, L.length - 1); $('#ls').innerHTML = L.map((r, i) => `<div class="a ${i == lf ? 'f' : ''}" data-i="${i}"><span>${r.t}</span><span class="vl"><i>&#9664;</i>${r.s()}<i>&#9654;</i></span></div>`).join(''); hero(1); foot() }
+
+/* ---------- after a dare ---------- */
+function finish(win) {
+  const d = G.d, first = win && !won.has(d.i), ok = !easier(), before = nWon(), closed = CIRC.map((_, p) => openC(p)); let gift = null;
+  if (first && ok) { won.add(d.i); if (d.p < 5 && nWon() == 26 && before < 26) { gift = { t: 'You have won Dare mode!', p: 'Turbo Boost is now unlocked! Turn it on in Feats or Cheats.' }; F[0].on = 0 } else { const n = CIRC.filter((_, p) => openC(p) && !closed[p]); if (n.length) gift = { t: n.length > 1 ? 'Three new circuits' : 'New circuit', p: n.join(', ').replace(/!$/, '') + (n.length > 1 ? ' are open.' : ' is open.') } } }
+  const nx = nextUp(); res = { d, win, first, ok, gift, o: [...(win && nx ? [['Next dare', () => { G = fresh(nx); go('setup') }, nx.n + ', ' + nx.t]] : []), [win ? 'Play it again' : 'Try again', () => race()], ['Change the setup', () => go('setup')], ...(gift && gift.t[0] == 'Y' ? [['See your prize', () => { pos.feats = [1, 0]; go('feats') }]] : []), ['Back to dares', back]] }; rf = 0; win ? sfx.dn() : sfx.bk(); view = 'result'; build();
+}
+function result() { const r = res; $('#re').style.backgroundImage = `url(art/t_${r.d.t}.jpg)`; $('#re .w').innerHTML = `<div class="kind" style="color:var(--o);font-weight:700">${CIRC[r.d.p].replace(/([^!])$/, '$1.')} ${r.d.n}, ${r.d.t}</div><h1 class="cd">${r.win ? 'DARE WON' : 'NOT THIS TIME'}</h1><p>${r.win ? r.ok ? r.d.p == 5 ? 'A bonus dare, done.' : `${nWon()} of 26 dares won.` : `Good drive. It does not count, because ${easier()}.` : 'Only a win counts. Have another go.'}</p>${r.gift ? `<div class="gift"><div class="cd">${r.gift.t}</div>${r.gift.p}</div>` : ''}` + r.o.map((o, i) => `<div class="a ${i == rf ? 'f' : ''}" data-i="${i}"><span>${o[0]}</span><small>${o[2] || ''}</small></div>`).join(''); foot() }
+function race() { say('The race would run here. Use 4 or 5 on the blue strip'); view = 'setup'; build() }
+function back() { pos.dares = [G.d.p, inC(G.d.p).indexOf(G.d)]; go('dares') }
+
+/* ---------- moving about ---------- */
+function go(v) { view = v; if (v == 'setup') lf = 0; if (v == 'home') top_ = 0; build(1) }
+function toDares() { const n = nextUp(); if (!pos.dares && n) pos.dares = [n.p, inC(n.p).indexOf(n)]; go('dares') }
+function goTop(i) { top_ = (i + 7) % 7; view = top_ ? 'other' : 'home'; build(1) }
+const ensure = () => { if (view == 'dares' && cur() && !cur().lk) G = fresh(cur().d); else if (!G) G = fresh(nextUp() || D[0]) };
+function strip(g) {
+  if (g == 'home') return go('home'); if (g == 'dares') return toDares(); if (g == 'feats') return go('feats');
+  if (g == 'win' || g == 'lose') { ensure(); return finish(g == 'win') } if (g == 'all') { won = new Set(MAIN.slice(0, 25).map(d => d.i)); G = fresh(MAIN[25]); return finish(1) }
+  if (g == 'open') { all = +!all; build(); return say(all ? 'Everything open. Wins still count one by one' : 'Original order: win one to open the next') } if (g == 'mo') { S.classList.toggle('mo'); return say(S.classList.contains('mo') ? 'Motion on' : 'Reduced motion') } snd = !snd; say(snd ? 'Sound on' : 'Sound off')
+}
+const bump = (x, y) => { sfx.ed(); const g = $('#ring'); g.style.setProperty('--bx', x * 9 + 'px'); g.style.setProperty('--by', y * 9 + 'px'); g.classList.remove('bp'); void g.offsetWidth; g.classList.add('bp') };
+function key(k) {
+  if (view == 'result') { const n = res.o.length; if (k == 'u' || k == 'd') { rf = (rf + (k == 'd' ? 1 : n - 1)) % n; sfx.mv(); return result() } if (k == 'a') { sfx.ok(); return res.o[rf][1]() } if (k == 'b') { sfx.bk(); back() } return }
+  if (view == 'setup') { const L = R(); if (k == 'u' || k == 'd') { lf = (lf + (k == 'd' ? 1 : L.length - 1)) % L.length; sfx.mv(); return slist() } if (['l', 'r', 'lt', 'rt', 'a'].includes(k)) { L[lf].f(k == 'l' || k == 'lt' ? -1 : 1); sfx.mv(); return slist() } if (k == 'x') { G = fresh(G.d); sfx.ok(); say('Back to the original settings'); return slist() } if (k == 'b') { sfx.bk(); return back() } if (k == 'st') { sfx.ok(); race() } return }
+  if (view == 'other') { if (k == 'a' || k == 'b') { sfx.bk(); go('home') } else if (k == 'lb' || k == 'rb') goTop(top_ + (k == 'rb' ? 1 : -1)); return }
+  if (k == 'lb' || k == 'rb') { sfx.mv(); if (view == 'home') return goTop(k == 'rb' ? 1 : -1); return view == 'dares' ? go('feats') : toDares() }
+  const p = P(), m = cur();
+  if ('lrud'.includes(k)) { const o = [...p]; if (k == 'l') p[1]--; if (k == 'r') p[1]++; if (k == 'u') p[0]--; if (k == 'd') p[0]++; if (p[0] < 0 || p[0] >= RW.length || p[1] < 0 || (k == 'r' && p[1] >= RW[p[0]].a.length)) { [p[0], p[1]] = o; return bump({ l: -1, r: 1 }[k] || 0, { u: -1, d: 1 }[k] || 0) } p[1] = Math.min(p[1], RW[p[0]].a.length - 1); sfx.mv(); return focus() }
+  if (k == 'b') { if (view != 'home') { sfx.bk(); go('home') } return }
+  if (view == 'home') { if (k == 'a') { sfx.ok(); m.go ? toDares() : goTop({ 'Continue Career': 1, 'Quick Race': 2, Multiplayer: 3, Workshop: 4, Settings: 5 }[m.n]) } return }
+  if (view == 'dares') { if (k != 'a' && k != 'x') return; if (m.lk) { say(why(m.d)); return bump(1, 0) } sfx.ok(); G = fresh(m.d); if (k == 'x') return go('setup'); return say('Starts at once with the original settings. Use 4 or 5 on the blue strip') }
+  if (k == 'a') { sfx.ok(); if (m.won) { m.f.on = +!m.f.on; build(); return say(m.f.p + (m.f.on ? ' is on' : ' is off')) } m.f.to == 'Dares' ? toDares() : goTop(TOP.indexOf(m.f.to)) }
+}
+
+/* ---------- keyboard, mouse, controller, screen shape ---------- */
+const KM = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Enter: 'a', Escape: 'b', Backspace: 'b', x: 'x', q: 'lb', e: 'rb', z: 'lt', c: 'rt', ' ': 'st' }, BT = ['home', 'dares', 'feats', 'win', 'lose', 'all', 'open', 'mo', 'snd'];
+addEventListener('keydown', e => { const k = KM[e.key.length == 1 ? e.key.toLowerCase() : e.key]; if (k) { e.preventDefault(); if (e.repeat && !['l', 'r', 'u', 'd', 'lt', 'rt'].includes(k)) return; dev(true); key(k) } else if (/^[1-9]$/.test(e.key)) strip(BT[e.key - 1]) });
+document.querySelectorAll('#dv button').forEach(b => b.onclick = () => { strip(b.dataset.g); b.blur() });
+S.addEventListener('click', e => { const q = s => e.target.closest(s), c = q('.c'), t = q('.tab'), a = q('.a'), b = q('.btn') || q('.x2'), f = +(a && a.dataset.i); if (a && view == 'result') { rf = f; return key('a') } if (a) { lf = f; return key(e.target == a.querySelector('.vl i') ? 'l' : 'r') } if (t) return view == 'home' || view == 'other' ? goTop(+t.dataset.t) : +t.dataset.t ? go('feats') : toDares(); if (b) return key(b.dataset.k); if (c) { const p = P(), n = [+c.dataset.r, +c.dataset.c]; if (p + '' == n + '') key('a'); else { p[0] = n[0]; p[1] = n[1]; focus() } } });
+let was = {}, rp = {}; const PB = { 0: 'a', 1: 'b', 2: 'x', 4: 'lb', 5: 'rb', 6: 'lt', 7: 'rt', 9: 'st', 12: 'u', 13: 'd', 14: 'l', 15: 'r' }; setInterval(() => { const g = [...navigator.getGamepads ? navigator.getGamepads() : []].find(Boolean); if (!g) { was = {}; return } const n = Date.now(), s = {}; for (const b in PB) if (g.buttons[b] && g.buttons[b].pressed) s[PB[b]] = 1; const [x, y] = g.axes; if (Math.abs(x) > .55 && Math.abs(x) > Math.abs(y)) s[x < 0 ? 'l' : 'r'] = 1; else if (Math.abs(y) > .55) s[y < 0 ? 'u' : 'd'] = 1; for (const k in s) { if (!was[k]) { dev(false); $('#pd').textContent = 'Controller connected'; key(k); rp[k] = n + 350 } else if (['l', 'r', 'u', 'd', 'lt', 'rt'].includes(k) && n > rp[k]) { key(k); rp[k] = n + 100 } } was = s }, 8);
+const fit = () => { const h = innerHeight - $('#dv').offsetHeight, w = Math.round(Math.max(1440, Math.min(3840, 1080 * innerWidth / h))), z = Math.min(innerWidth / w, h / 1080); VIS = Math.max(4, Math.min(8, Math.floor((w - 168) / 290))); S.style.width = w + 'px'; S.style.setProperty('--tw', (w - 192 - 24 * (VIS - 1)) / VIS + 'px'); S.classList.toggle('nar', w < 1800); S.style.transform = `translate(${(innerWidth - w * z) / 2}px,${(h - 1080 * z) / 2}px) scale(${z})`; build() };
+addEventListener('resize', fit); if (matchMedia('(prefers-reduced-motion: reduce)').matches) S.classList.remove('mo'); fit(); document.fonts.ready.then(tabs);
+</script></body></html>

@@ -10,7 +10,7 @@ namespace paint_shop_input {
 enum class Mode {
     Browse, Color, Hex, Placement, LayerEdit, Text, Exit, Replace, Import, FileBrowser,
     SaveAs, Commands, Camera, ConfirmPart, LayerName, Share, External, GalleryDetail,
-    GalleryText, PartTarget, ScalarExact, Saving
+    GalleryText, PartTarget, ScalarExact, Saving, DraftFound
 };
 
 enum class CancelScope { ExactEntry, Scalar, Stroke, Transform, Placement, Hex, External, Preview, ExitEditor, Dialog };

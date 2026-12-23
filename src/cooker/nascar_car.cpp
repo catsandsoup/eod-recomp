@@ -783,10 +783,15 @@ public:
         shared_.push_back({"mod_cars.val", "VALT", 11, catalogue()});
         out.slug = s_.slug;
         out.title = s_.title;
-        char t[400];
-        std::snprintf(t, sizeof t, "%zu paint schemes from NASCAR: Dirt to Daytona with their own engine sound, gearing and damage. Built for %s: about a quarter less grip on %s.",
-                      paints_.size(), s_.surface, std::string(s_.surface) == "dirt" ? "tarmac" : "dirt");
-        out.description = t;
+        // What players read in the Workshop. Claims follow the series' speed, handling and durability ratings above.
+        static const std::map<std::string, std::string> about = {
+            {"cup", "The top series from NASCAR: Dirt to Daytona. Chevrolet, Ford, Pontiac and Dodge stock cars in # paint schemes, the fastest cars in the set. Made for tarmac: they lose about a quarter of their grip on dirt."},
+            {"truck", "Racing pickups from NASCAR: Dirt to Daytona, in two body styles and # paint schemes. Almost as fast as the Cup cars, and they take a hit better. Made for tarmac: they lose about a quarter of their grip on dirt."},
+            {"mod", "Open-wheel Modifieds from NASCAR: Dirt to Daytona, in # paint schemes. The best handling in the set, but they break easily. Made for tarmac: they lose about a quarter of their grip on dirt."},
+            {"hobby", "Old-school short-track sedans from NASCAR: Dirt to Daytona, in # paint schemes. Slower, sturdy and made for sliding on dirt: they lose about a quarter of their grip on tarmac."},
+            {"pace", "The official pace car from NASCAR: Dirt to Daytona, with a passenger along for the ride. Drive it and the computer drivers get one too. Made for tarmac: it loses about a quarter of its grip on dirt."}};
+        out.description = about.at(s_.id);
+        if (const auto at = out.description.find('#'); at != std::string::npos) out.description.replace(at, 1, std::to_string(paints_.size()));
         out.files.push_back({std::string("DATA/RES/") + s_.shared + ".RES", {}});
         return write_archive(std::move(shared_), out.files.back().data, error);
     }
@@ -831,8 +836,10 @@ private:
         for (int i = 0; i < 5; ++i)
             for (const char *fast : {"", "f"}) {
                 const std::string stem = std::to_string(i) + fast;
-                const View src = race.find(model + stem + ".mod");
-                if (src.empty()) continue;  // the pace car has no level 0
+                View src = race.find(model + stem + ".mod");
+                // The pace car's disc wheel starts at level 1; close up the game asks for level 0.
+                if (src.empty() && i == 0) src = race.find(model + "1" + fast + ".mod");
+                if (src.empty()) continue;
                 Model m;
                 if (!read_model(src, m, error)) return false;
                 for (Part &p : m.parts) { textures.insert(texture_of(p)); set_texture(p, prefix + texture_of(p)); }
@@ -844,8 +851,9 @@ private:
         for (const auto &[slow, fast] : blur) { textures.insert(fast); remap.pairs.emplace_back(prefix + slow, prefix + fast); }
         for (const auto &t : textures) if (!texture(t, {"RACE.RES"}, prefix + t, shared_, error)) return false;
         const View tab = race.find(model + ".tab");
+        // Metres at which each level ends. The disc's (5, 10, 20, 40) end in a flat picture, square-cornered on the pace car: always draw level 0, turning.
         for (uint32_t i = 0; i < get<uint32_t>(tab, 0); ++i)
-            lod.pairs.emplace_back("lod" + std::to_string(i), cstr(tab, 0x4C + i * 66, 33) + "\t" + (cstr(tab, 0x4C + i * 66 + 33, 33).find("rot") != std::string::npos ? "y" : "n"));
+            lod.pairs.emplace_back("lod" + std::to_string(i), std::to_string(100000 + i) + "\ty");
         Sections t = {{"dimensions", "", {{"rim_diameter", value(*axle, "diameter")}, {"tire_diameter", value(*axle, "tire_diameter")}, {"width", text("%.6g", std::atof(value(*axle, "width").c_str()) / 25.4)}}},
                       {"model", "", {{"@fast_remap", "$0000$fast_remap"}, {"base", prefix}}}, lod, remap};
         shared_.push_back({prefix + ".val", "VALT", 11, write_table(t, 3)});

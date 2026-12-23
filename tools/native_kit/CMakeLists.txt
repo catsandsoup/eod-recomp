@@ -45,7 +45,7 @@ if(WIN32)
   set_target_properties(eod_native_kit PROPERTIES PREFIX "")
 endif()
 
-add_executable(eod_kit_cli eod_kit_cli.cpp ${EOD_REPO_ROOT}/runtime/mods/mod_package.cpp)
+add_executable(eod_kit_cli eod_kit_cli.cpp workshop_catalog.cpp ${EOD_REPO_ROOT}/runtime/mods/mod_package.cpp)
 target_link_libraries(eod_kit_cli PRIVATE eod_native_kit_core eod_core)
 
 if(BUILD_TESTING)

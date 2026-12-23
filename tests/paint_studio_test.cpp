@@ -853,6 +853,51 @@ void test_bumpers_and_rims(const std::filesystem::path &) {
         return make_rgba(p[0], p[1], p[2], p[3]);
     };
     CHECK(studio.supports_part(CarPart::FrontBumper) && studio.supports_part(CarPart::RearBumper) && studio.supports_part(CarPart::Rims));
+    // Painting the whole body paints both bumpers too, as one step.
+    const auto wears = [&](const PartCoat &coat, uint32_t rgba) { return coat.painted && coat.rgba == rgba; };
+    CHECK(id(PaintPart::FrontBumper) && id(PaintPart::RearBumper) && pixel(PaintPart::FrontBumper, .3f, .5f) == 0xCC0000FFu);
+    CHECK(studio.undo() && !id(PaintPart::FrontBumper) && !studio.part_coats().rear.painted && studio.last_change() == "body paint" && studio.redo());
+    // The colour under the pointer shows on them without being kept.
+    studio.set_preview_override(true, 0x00CC00FFu, FinishKind::Solid);
+    CHECK(pixel(PaintPart::RearBumper, .3f, .5f) == 0x00CC00FFu && wears(studio.part_coats().rear, 0xCC0000FFu));
+    studio.set_preview_override(false, 0, FinishKind::Solid);
+    CHECK(pixel(PaintPart::RearBumper, .3f, .5f) == 0xCC0000FFu);
+    // Finish and shine carry over, and survive a save.
+    CHECK(studio.fill_whole_car(0xCC0000FFu, FinishKind::Iridescent, true) && studio.part_coats().front.finish == FinishKind::Iridescent);
+    auto shine = studio.base_material();
+    shine.metallic = .8f;
+    CHECK(studio.set_base_material(shine) && studio.part_coats().rear.material == studio.base_material());
+    // One given its own colour, or left factory on purpose, keeps that when the body changes.
+    PartCoat original;
+    original.factory = true;
+    CHECK(studio.set_part_coat(CarPart::FrontBumper, {true, 0x0000FFFFu, FinishKind::Matte}));
+    CHECK(studio.fill_whole_car(0x00FF00FFu) && wears(studio.part_coats().front, 0x0000FFFFu) && wears(studio.part_coats().rear, 0x00FF00FFu));
+    CHECK(studio.set_part_coat(CarPart::RearBumper, original) && !id(PaintPart::RearBumper));
+    CHECK(studio.fill_whole_car(0x00FFFFFFu, FinishKind::Iridescent) && studio.set_base_material(shine) && !studio.part_coats().rear.painted);
+    CHECK(studio.set_part_coat(CarPart::FrontBumper, *studio.body_coat()) && studio.part_coats().front.material == studio.base_material());
+    CHECK(studio.save_as("Following", true));
+    const auto followed = studio.part_coats();
+    CHECK(studio.load_design("test_muscle", studio.design_id()) && studio.part_coats() == followed);
+    CHECK(studio.fill_whole_car(0xCC0000FFu) && wears(studio.part_coats().front, 0xCC0000FFu) && !studio.part_coats().rear.painted);
+    CHECK(studio.match_everything_to_body() && wears(studio.part_coats().rear, 0xCC0000FFu) && studio.undo() && !studio.part_coats().rear.painted);
+    // A preset that keeps the base coat keeps the bumpers with it.
+    CHECK(studio.redo() && studio.apply_racing_preset("racing_stripes") && wears(studio.part_coats().front, 0xCC0000FFu) && studio.undo());
+    CHECK(studio.apply_racing_preset("m3_gtr") && studio.part_coats().front == *studio.body_coat() && studio.undo());
+    CHECK(studio.canvas_sha256() == body);
+
+    // Unsaved work outlives a shop that closes by itself, and nothing else.
+    CHECK(!studio.has_draft());
+    studio.autosave(100'000'000, false);
+    CHECK(!studio.has_draft());
+    studio.autosave(200'000'000, true);
+    for (int wait = 0; wait < 500 && !studio.has_draft(); ++wait) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    studio.close(false);
+    CHECK(studio.open(101, -6, "test_muscle", UINT32_MAX) && studio.has_draft() && !studio.is_dirty());
+    studio.load_mesh_triangles(mesh);
+    CHECK(studio.recover_draft() && studio.is_dirty() && wears(studio.part_coats().rear, 0xCC0000FFu) && studio.canvas_sha256() == body);
+    studio.discard_autosave();
+    CHECK(!studio.has_draft() && studio.begin_edit() && studio.keep_unsaved_work() && !studio.edit_active() && studio.has_draft());
+    CHECK(studio.set_part_coat(CarPart::FrontBumper, {}) && studio.set_part_coat(CarPart::RearBumper, {}));
     CHECK(!id(PaintPart::FrontBumper) && !id(PaintPart::RearBumper));
 
     // Three different colours; the body canvas never changes.

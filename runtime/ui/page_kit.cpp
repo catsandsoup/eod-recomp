@@ -104,7 +104,7 @@ float Kit::glyph(Key k, float x, float yc, float a) {
     return w;
 }
 
-void Kit::backdrop(const std::string &path, bool full) {
+void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     (void)full;
     dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), kInk);
     const float x0 = W_ * 0.22f, h = 844;
@@ -127,6 +127,9 @@ void Kit::backdrop(const std::string &path, bool full) {
         const float zoom = layers_[n].path == kLiveCar ? 1.0f : 1.0f + 0.05f * (1 - (1 - push) * (1 - push));
         quad_picture(tex, P(x0, 0), P(W_, h), zoom, IM_COL32(255, 255, 255, int(255 * in)));
     }
+    if (film) film_ = film;
+    film_in_.go(film ? 1.0f : 0.0f, now_, film ? 0.6f : 0.12f);
+    if (const float in = film_in_.at(now_); film_ && in > 0.002f) quad_picture(film_, P(x0, 0), P(W_, h), 1, IM_COL32(255, 255, 255, int(255 * std::min(in, 1.0f))));
     dl_->PopClipRect();
     if (layers_.size() > 1 && now_ - layers_.back().t > 0.25f) layers_.erase(layers_.begin(), layers_.end() - 1);
     // the three shades that keep words readable over any picture

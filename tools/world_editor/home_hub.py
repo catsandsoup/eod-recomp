@@ -329,7 +329,7 @@ class HomeHubDialog(QDialog):
         self.recents = load_recent_projects(self._recents_file)
 
         # Structured output populated when user picks an action
-        self.result_action: str | None = None  # "new_project" | "open_project" | "quick_free_roam" | "blank_test_track" | "vehicle_importer"
+        self.result_action: str | None = None  # "new_project" | "open_project" | "quick_free_roam" | "blank_test_track"
         self.selected_project_name: str = "Afton Studio Mod"
         self.selected_track_path: Path | None = self.tracks[0] if self.tracks else None
         self.selected_event_template: str = "Battle (Free Roam)"
@@ -414,15 +414,6 @@ class HomeHubDialog(QDialog):
         self.btn_blank_test_track.clicked.connect(self._on_blank_test_track)
         qa_lay.addWidget(self.btn_blank_test_track)
 
-        self.btn_vehicle_importer = QPushButton(svg_icon("car", "#fbbf24"), " Vehicle / NASCAR Importer")
-        self.btn_vehicle_importer.setMinimumHeight(32)
-        self.btn_vehicle_importer.setStyleSheet(
-            "QPushButton { background: #3b2d14; border: 1px solid #d97706; color: #fef3c7; "
-            "border-radius: 5px; padding: 4px 12px; font-weight: 600; }"
-            "QPushButton:hover { background: #4d3a1a; }"
-        )
-        self.btn_vehicle_importer.clicked.connect(self._on_vehicle_importer)
-        qa_lay.addWidget(self.btn_vehicle_importer)
 
         qa_lay.addStretch(1)
         root.addWidget(qa_frame)
@@ -717,11 +708,4 @@ class HomeHubDialog(QDialog):
             self.selected_project_name = "Blank Test Track"
         self.selected_event_template = "Battle (Free Roam)"
         self.result_action = "blank_test_track"
-        self.accept()
-
-    def _on_vehicle_importer(self) -> None:
-        self.selected_project_name = self.txt_project_name.text().strip() or "Vehicle Workshop"
-        self.selected_event_template = self.cmb_event_template.currentText().strip() or "Battle (Free Roam)"
-        self._commit_selected_track_pref()
-        self.result_action = "vehicle_importer"
         self.accept()

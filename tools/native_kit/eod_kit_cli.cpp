@@ -7,6 +7,7 @@
 #include "asset_library.h"
 #include "eodmap_compiler.h"
 #include "mods/mod_package.h"
+#include "workshop_catalog.h"
 
 #include <algorithm>
 #include <chrono>
@@ -91,10 +92,10 @@ static int nascar_tracks(const fs::path &nascar, const fs::path &retail, const f
                 eod::mods::Manifest m;
                 m.id = eod::mods::sha256_hex("nascar-dirt-to-daytona/track/" + lower(n.slug)).substr(0, 32);
                 m.kind = eod::mods::Kind::Track;
-                m.version = 2;  // raise with every change to the converted tracks, so installed copies update
+                m.version = 3;  // raise with every change to the converted tracks, so installed copies update
                 m.title = n.name + " " + n.longname + " (NASCAR)";
                 m.author = "Monty";
-                m.description = "The full track from NASCAR: Dirt to Daytona, with its racing line and scenery.";
+                m.description = (n.place.empty() ? "" : n.place + ". ") + "The full track from NASCAR: Dirt to Daytona, with its racing line and scenery.";
                 m.tags = {"track", "nascar"};
                 good = eod::mods::write_package(work, m, pkg, why);
             }
@@ -140,7 +141,7 @@ static int nascar_cars(const fs::path &nascar, const fs::path &retail, const fs:
         eod::mods::Manifest m;
         m.id = eod::mods::sha256_hex("nascar-dirt-to-daytona/cars/" + p.slug).substr(0, 32);
         m.kind = eod::mods::Kind::Car;
-        m.version = 1;  // raise with every change to the converted cars, so installed copies update
+        m.version = 2;  // raise with every change to the converted cars, so installed copies update
         m.title = p.title;
         m.author = "Monty";
         m.description = p.description;
@@ -167,8 +168,9 @@ int main(int argc, char **argv) {
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
                      "  %s cook <disc_root> <cooked_dir>\n"
                      "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n"
-                     "  %s nascar-cars <nascar_disc_root> <disc_root> <out_dir>\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     "  %s nascar-cars <nascar_disc_root> <disc_root> <out_dir>\n"
+                     "  %s workshop <eod-mods_folder> <yyyy-mm-dd> <note_for_players> <file.eodmod>...\n",
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
@@ -184,6 +186,12 @@ int main(int argc, char **argv) {
         const int rc = nascar_cars(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]), report);
         std::printf("%s\n", report.c_str());
         return rc;
+    }
+    if (cmd == "workshop" && argc >= 6) {  // publishing: docs/PUBLISH_MODS.md
+        std::string report;
+        const bool ok = eod::mods::update_workshop(host_path(argv[2]), {argv + 5, argv + argc}, argv[4], argv[3], report);
+        std::printf("%s", report.c_str());
+        return ok ? 0 : 1;
     }
     if (cmd == "cook" && argc >= 4) {
         eod::cooker::CookOptions opt;

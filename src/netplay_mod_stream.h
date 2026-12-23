@@ -10,6 +10,7 @@
 #include "netplay_content.h"
 #include "netplay_map_transfer.h"
 #include "netplay_wire.h"
+#include "workshop_service.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -38,6 +39,7 @@ constexpr uint8_t K_MOD_SKIP         = K_CONTENT_FALLBACK;
 
 constexpr size_t kMaxSessionAssets = 16;
 constexpr uint64_t kDefaultStallTimeoutUs = 15000000ull; // 15s without chunk progress -> stalled
+constexpr uint64_t kFetchPatienceUs = 6000000ull;        // no data from the mod host for 6 s -> ask the lobby host
 constexpr uint64_t kDefaultRequestPeriodUs = 150000ull;
 
 using MapValidatorFn = std::function<bool(const fs::path &archive, std::string &error)>;
@@ -178,6 +180,10 @@ public:
 
     void set_map_validator(MapValidatorFn fn) { map_validator_ = std::move(fn); }
     void set_package_store(PackageStore store) { package_store_ = std::move(store); }
+    // Where to get a package before asking the host for it; null for one it does not have.
+    using PackageSource = std::function<std::shared_ptr<workshop::PackageFetch>(const std::string &sha256, uint64_t size, const fs::path &to)>;
+    void set_package_source(PackageSource source) { package_source_ = std::move(source); }
+    ~GuestModStreamer() { stop_fetch(); }
 
     bool apply_manifest(const fs::path &mods_root,
                         const SessionManifest &remote_manifest,
@@ -221,7 +227,10 @@ public:
 
 private:
     bool try_satisfy_from_library(const maps::ContentOffer &offer, PersistedAsset &out);
-    bool start_next_download(uint64_t now_us);
+    bool start_next_download(uint64_t now_us, bool from_host_only = false);
+    bool finish_item(const std::vector<uint8_t> &payload, const fs::path &file, uint64_t now_us, const SendStatusFn &send_status);
+    bool poll_fetch(uint64_t now_us, const SendStatusFn &send_status);  // false = ask the host
+    void stop_fetch();
     bool persist_and_stage(const maps::ContentOffer &offer,
                            const std::vector<uint8_t> &bytes,
                            const fs::path *staged_file,
@@ -248,6 +257,9 @@ private:
     std::optional<mutator::GametypeConfig> active_preset_;
     MapValidatorFn map_validator_;
     PackageStore package_store_;
+    PackageSource package_source_;
+    std::shared_ptr<workshop::PackageFetch> fetch_;  // set while the current item comes from the mod host
+    uint64_t fetch_seen_ = 0, fetch_progress_us_ = 0, fetch_status_us_ = 0;
 };
 
 // ---------------------------------------------------------------------------

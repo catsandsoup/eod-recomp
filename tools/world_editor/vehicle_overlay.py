@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
 import shutil
 import tempfile
 
-from home_hub import editor_appdata_dir
-from import_nascar_cars import import_vehicle
-from iso9660_reader import FAMILY_ARCHIVES, NascarSource
 from modding_backend import directory, payload
-from mod_package import scan_tree, slus_sha
+from mod_package import scan_tree
 from project_state import export_mod_layer, mark_road_edits_for_fresh_bake
 from valt import parse_binary_valt
 
@@ -24,63 +20,6 @@ class RegisteredVehicle:
     archive: Path
     chassis: str
     number: int
-
-
-def local_vehicles(game_dir: Path) -> list[RegisteredVehicle]:
-    folder = editor_appdata_dir() / "local-vehicles"
-    try:
-        disc = slus_sha(game_dir)
-    except ValueError:
-        return []
-    results = []
-    for entry in sorted(folder.glob("*/vehicle.json")):
-        if entry.parent.is_symlink() or entry.is_symlink():
-            continue
-        try:
-            info = json.loads(entry.read_text(encoding="utf-8"))
-            chassis, number = info["chassis"], info["number"]
-            if (info["disc"] != disc or not isinstance(number, int)
-                    or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,7}", chassis)):
-                continue
-            archive = entry.parent / "DATA" / "CAR" / f"{chassis.upper()}.CAR"
-            if archive.is_file():
-                results.append(RegisteredVehicle(entry.parent, archive, chassis, number))
-        except (KeyError, OSError, TypeError, ValueError):
-            continue
-    return results
-
-
-def import_local_stock(source: Path, game_dir: Path, chassis: str, number: int,
-                       donor: str, car_class: int, paint: str, *, token, progress) -> RegisteredVehicle:
-    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,7}", chassis):
-        raise ValueError("Use a chassis name of 1 to 8 letters, digits or underscores")
-    disc_id = slus_sha(game_dir)
-    folder = editor_appdata_dir() / "local-vehicles"
-    folder.mkdir(parents=True, exist_ok=True)
-    destination = folder / f"{chassis.lower()}-{number}"
-    if destination.exists():
-        raise ValueError("A local import already uses this chassis and number")
-    progress(10, "Checking the Dirt to Daytona source")
-    disc = NascarSource(source)
-    required = {*FAMILY_ARCHIVES["stock"], "RES/RACE.RES"}
-    with tempfile.TemporaryDirectory(prefix=".import-", dir=folder) as scratch:
-        stage = Path(scratch) / "overlay"
-        with disc.stage(required, cancelled=lambda: token.is_cancelled) as staged_data:
-            progress(35, "Converting the stock car, paint and game resources")
-            import_vehicle("stock", staged_data, game_dir / "DATA", stage,
-                           chassis, number, donor, car_class, paint or None)
-        if token.is_cancelled:
-            raise InterruptedError("Vehicle import cancelled")
-        progress(85, "Checking the exact vehicle and livery registration")
-        checked = registered_vehicle(stage, chassis, number)
-        (stage / "vehicle.json").write_text(
-            json.dumps({"chassis": checked.chassis, "number": number, "disc": disc_id}) + "\n",
-            encoding="utf-8",
-        )
-        if token.is_cancelled:
-            raise InterruptedError("Vehicle import cancelled")
-        stage.rename(destination)
-    return registered_vehicle(destination, chassis, number)
 
 
 def registered_vehicle(layer: Path, chassis: str, number: int) -> RegisteredVehicle:

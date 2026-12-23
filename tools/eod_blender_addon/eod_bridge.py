@@ -381,7 +381,7 @@ def load_car_assembly_payload(car_path: Path | str, game_dir: Path | None = None
     body_dec = veh_exp.decode_model(body_raw)
     body_parts = _parts_to_blender_payload(body_dec["parts"])
 
-    # 2. Wheel offsets from physics.val (matching tools/nascar_preview.py wheel_centers)
+    # 2. Wheel offsets from physics.val
     wheels: list[dict[str, Any]] = []
     wheel_model_name = ""
     wheel_parts: list[dict[str, Any]] = []

@@ -17,6 +17,7 @@ Every design must move toward this; flag conflicts before coding.
 - **World Editor:** Follow `tools/world_editor/CLAUDE.md` when working on editor files.
 - **PC display & frame pacing:** Maintain native OS resolution detection with live restart-free switching, zero letterboxing or black bars on any widescreen aspect ratio, live FOV scaling with zero HUD/minimap shift, true uncapped VSync-Off frame rates (`120–240+ FPS`), and deterministic frame pacing with zero VBlank debt-burn or sub-rect flicker at `1080p–5K`.
 - **Hybrid mod distribution:** Stream small mods (`<20 MB`) directly over netplay/P2P on join and serve large 4K/8K packs via SHA-256 content-addressed HTTP mirrors; reference retail assets by archive+hash ID and bundle only custom assets.
+- **Changed mods are published (owner-set 2026-12-24):** A change to a published track, car or other mod is done only when its new version is uploaded to GitHub (`catsandsoup/eod-mods`) and checked as a player would get it. Do this in the same task, without being asked: `docs/PUBLISH_MODS.md`. Hosting is 100% free, never paid.
 - **Default observability:** Keep persistent structured logging, automatic crash dumps (Windows `.dmp`/`.txt`, macOS crash reports), and the in-game Verbose Mode toggle active and working.
 - **UI resilience & hard recovery:** The Unified UI must remain responsive and capable of force-resetting the game state (exiting a race, aborting a stuck load, or returning to the hub) even if the underlying game loop glitches or stalls.
 
@@ -48,7 +49,7 @@ Every design must move toward this; flag conflicts before coding.
 - Add a doc only when code cannot carry the information (a comment beside the code is preferred). Delete docs once obsolete or used up.
 - Old docs, including the former `MASTER_SPEC`, decomp ledgers, and renderer specs, are removed from the tree. They are recoverable with `git show docs-archive:docs/<NAME>.md` (tag `docs-archive` = `ac4d471`). Code comments that cite `docs/*.md` refer to that tag.
 - Kept docs: `docs/` modding docs served by `tools/eod_mcp/content.py` `DOCS`, `docs/img/` (README screenshots), and `dist/*.md` (read by `.github/workflows/release.yml` and `tools/publish_release.sh`).
-- Also keep `docs/WORLD_EDITOR_SPEC.md` (and its active recon files in `docs/` while in use) and `docs/CPP20_ARCHITECTURE_SPEC.md` (governs engine/editor C++20 migration). No prose for humans in any agent doc.
+- Also keep `docs/PUBLISH_MODS.md` (publishing mods to players), `docs/WORLD_EDITOR_SPEC.md` (and its active recon files in `docs/` while in use) and `docs/CPP20_ARCHITECTURE_SPEC.md` (governs engine/editor C++20 migration). No prose for humans in any agent doc.
 
 ## Working
 - Work autonomously; verify with builds, ctests, and live runs rather than self-assessment. Split big work across parallel sessions/subagents with separate file ownership and the single shared `build/`.

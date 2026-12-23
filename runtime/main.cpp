@@ -170,6 +170,8 @@ static int save_edit(int argc, char **argv) {
 static bool g_game_started = false;
 
 [[noreturn]] void app_exit(int code) {
+    // Closing the window with the Paint Shop open keeps the unsaved work; the shop offers it next time.
+    paint_studio::Studio::instance().keep_unsaved_work();
     // Quit never hangs: a teardown step stuck on a stalled worker (GS drain, engine jobs) ends the process anyway.
     std::thread([code] {
         std::this_thread::sleep_for(std::chrono::seconds(3));

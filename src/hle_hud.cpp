@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include "battle_driver.h"
 #include "decomp_hud_audio_cam.h"
 extern "C" void f_0011DC30_orig();
 extern "C" void f_00381D40_orig();
@@ -64,14 +65,17 @@ void edge_rows(bool right,void (*original)()) {
     if(change) ee_w32(address,saved); // host locals survive native register changes
 }
 }
-extern "C" void f_00119888() {edge_rows(false,eod_hud_00119888);}
-extern "C" void f_00119F40() {edge_rows(true,eod_hud_00119F40);}
+// The free camera is for pictures and inspection: no race display in its view.
+extern "C" void f_00119888() {if (!battle_driver_is_free_cam()) edge_rows(false,eod_hud_00119888);}
+extern "C" void f_00119F40() {if (!battle_driver_is_free_cam()) edge_rows(true,eod_hud_00119F40);}
 
 // 00128090 draws the skull indicator and its "x%d" count separately from
 // the speed rows. It obtains the right edge at this call before placing both.
 extern "C" void f_0011DC30() {
-    if (g_ee.r[31].uw[0] == 0x001281b8)
+    if (g_ee.r[31].uw[0] == 0x001281b8) {
         edge_rows(true, f_0011DC30_orig);
+        if (battle_driver_is_free_cam()) g_ee.fpr[0].f += 10000.0f;
+    }
     else
         f_0011DC30_orig();
 }

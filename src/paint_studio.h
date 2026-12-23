@@ -154,6 +154,8 @@ struct PartCoat {
     bool painted = false;
     uint32_t rgba = 0xFFFFFFFFu;
     FinishKind finish = FinishKind::Solid;  // unused where is_unglossed
+    bool factory = false;  // unpainted on purpose, so painting the whole body leaves it alone
+    PaintMaterial material{};  // set by the studio: the finish's own, or the body's while it matches the body
     bool operator==(const PartCoat &) const = default;
 };
 struct PartCoats {
@@ -329,9 +331,22 @@ public:
     bool redo();
     bool can_undo() const;
     bool can_redo() const;
+    // What the last undo or redo changed, for telling the player.
+    const std::string &last_change() const { return last_change_; }
 
     // Painting & Livery Tools
-    void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid, bool finish_only = false);
+    // Paints the body and every bumper that has not been given a look of its own.
+    // False while the base layer is locked.
+    bool fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid, bool finish_only = false);
+    // The paint the whole body wears; empty while it still has its factory paint.
+    std::optional<PartCoat> body_coat() const;
+    static bool follows_body(const PartCoat &coat, const std::optional<PartCoat> &body) {
+        return coat.painted ? body && coat.rgba == body->rgba && coat.finish == body->finish : !coat.factory;
+    }
+    // Drops separately painted panels and bumpers so that one colour covers the car.
+    bool match_everything_to_body();
+    // Name of an opaque picture that hides whatever colour the body is painted, or empty.
+    std::string covering_picture() const;
     bool can_keep_rust() const;
     bool keep_rust() const;
     bool set_keep_rust(bool keep);
@@ -420,6 +435,12 @@ public:
     bool has_draft() const;
     bool source_read_only() const { return source_read_only_; }
     bool recover_draft();
+    // Writes unsaved work beside the drafts in the background, for a crash or a closed
+    // window. Call every frame; it only starts while `idle`.
+    void autosave(uint64_t now_us, bool idle);
+    void discard_autosave();
+    // Something other than the player is closing the shop: keep unsaved work as a draft.
+    bool keep_unsaved_work();
     bool save_as(const std::string &name, bool apply = true);
     bool export_uv_template(const std::string &directory_utf8) const;
     bool import_baked_png(const std::string &path_utf8);
@@ -621,7 +642,15 @@ private:
     };
     std::shared_ptr<SaveJob> save_job_;
     std::shared_ptr<SaveJob> save_worker_job_;
+    std::shared_ptr<SaveJob> autosave_job_;
+    uint64_t change_serial_ = 0, autosaved_serial_ = 0, autosave_due_us_ = 0;
+    std::shared_ptr<SaveJob> start_save(const std::string &id, const std::string &title);
+    void stop_autosave();
     std::string draft_id() const;
+    std::string autosave_id() const { return "_autosave" + draft_id(); }
+    std::filesystem::path design_folder(const std::string &id) const;
+    PartCoats shown_coats() const;
+    void carry_bumpers(const std::optional<PartCoat> &before, bool unpainted_too = true);
     void apply_snapshot(const UndoSnapshot &snap);
     void reset_history();
 
@@ -699,6 +728,7 @@ private:
     std::array<UndoSnapshot, kMaxUndoSteps> redo_ring_{};
     size_t redo_head_ = 0;
     size_t redo_count_ = 0;
+    std::string last_change_;
 
     // Mesh & BVH
     std::vector<MeshTriangle> triangles_;

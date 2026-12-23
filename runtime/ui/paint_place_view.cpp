@@ -81,4 +81,92 @@ const std::vector<Control> &View::draw(ImDrawList *dl, const Frame &f, const Sta
     return controls_;
 }
 
+float View::prompt(const std::string &keys, float x) {
+    static const std::pair<const char *, Key> kFaces[] = {{"A", Key::A}, {"B", Key::B}, {"X", Key::X}, {"Y", Key::Y}, {"LB", Key::LB}, {"RB", Key::RB}, {"LT", Key::LT}, {"RT", Key::RT}};
+    static const std::pair<const char *, const char *> kSony[] = {{"LS", "L"}, {"RS", "R"}, {"View", "Create"}, {"Menu", "Options"}};
+    const float from = x;
+    size_t at = 0;
+    while (at <= keys.size()) {
+        const size_t end = std::min(keys.find_first_of("/+", at), keys.size());
+        std::string key = keys.substr(at, end - at);
+        at = end + 1;
+        if (x > from) x += 6;
+        bool drawn = false;
+        if (frame_.glyphs != Glyphs::Keyboard) {
+            for (const auto &[name, face] : kFaces) if (key == name) { x += glyph(face, x, 1006); drawn = true; }
+            if (frame_.glyphs == Glyphs::PlayStation) for (const auto &[name, sony] : kSony) if (key == name) { key = sony; break; }
+        } else key.erase(std::remove(key.begin(), key.end(), ' '), key.end());
+        if (drawn) continue;
+        const float w = std::max(38.0f, wide(kKey, key) + 22);
+        dl_->AddRectFilled(P(x, 987), P(x + w, 1025), rgb(0x0f1217), 8 * u_);
+        dl_->AddRect(P(x + 1, 988), P(x + w - 1, 1024), rgb(0xaeb6c2), 7 * u_, 0, 2 * u_);
+        put(kKey, x + (w - wide(kKey, key)) * 0.5f, 1006 - tall(kKey) * 0.5f, kText, key);
+        x += w;
+    }
+    return x - from;
+}
+
+const std::vector<Control> &View::frame(ImDrawList *dl, const Frame &f, const Page &p, ImVec2 pointer) {
+    dl_ = dl;
+    tick();
+    size(f);
+    areas_.clear();
+    controls_.clear();
+    const auto inside = [&](ImVec2 a, ImVec2 b) { return pointer.x >= a.x && pointer.x < b.x && pointer.y >= a.y && pointer.y < b.y; };
+    const crisp::Shadow soft{1, 8, rgb(0, 230)};
+    fade(-W_, 0, W_ * 2, 220, rgb(0x0d0f12, 235), rgb(0x0d0f12, 0), false);
+    fade(-W_, 820, W_ * 2, 1080, rgb(0x0d0f12, 0), rgb(0x0d0f12, 245), false);
+
+    // The largest lettering that still leaves both shoulder buttons on the screen.
+    const Style *title = &kTitle, *tab = &kTab;
+    float pad = 18;
+    const auto fits = [&] {
+        float x = 96 + wide(*title, p.title) + 44 + glyph_width(Key::LB) + glyph_width(Key::RB) + 96;
+        for (const Button &t : p.tabs) x += wide(*tab, t.label) + pad * 2;
+        return x <= W_;
+    };
+    if (!fits()) { tab = &kTabTight; pad = 14; }
+    if (!fits()) { title = &kTitleSmall; tab = &kTabSmall; pad = 10; }
+    float x = 96;
+    x += put(*title, x, 84 - tall(*title) * 0.5f, kText, p.title, soft) + (pad > 10 ? 44 : 20);
+    std::vector<std::string> names;
+    for (const Button &t : p.tabs) names.push_back(t.label);
+    tabs(names, p.on, x, *tab, pad);
+    for (const Area &a : areas_) if (a.kind == AreaTab) {
+        const Button &t = p.tabs[size_t(a.a)];
+        const ImVec2 from{a.x0, a.y0}, to{a.x1, a.y1};
+        const bool lit = t.enabled && (inside(from, to) || p.focus == t.id);
+        if (lit) dl_->AddRect(from, to, crisp::alpha(kAccent, p.focus == t.id ? 1.0f : 0.4f), 10 * u_, 0, 2.5f * u_);
+        controls_.push_back({t.id, t.label, "tab", from, to, t.enabled, a.a == p.on});
+    }
+
+    x = 96;
+    for (const Button &b : p.actions) {
+        const float w = wide(kButton, b.label) + (b.main ? 72 : 52);
+        const ImVec2 from = P(x, 884), to = P(x + w, 948);
+        const bool focused = p.focus == b.id, lit = b.enabled && (focused || inside(from, to));
+        const float a = b.enabled ? 1.0f : 0.45f;
+        if (b.main) crisp::box(dl_, from, to, 10 * u_, crisp::alpha(rgb(lit ? 0xffcb8a : 0xffb861), a), crisp::alpha(lit ? kAccent : kAccentLow, a));
+        else {
+            dl_->AddRectFilled(from, to, crisp::alpha(rgb(lit ? 0x2b333f : 0x1b2129, 236), a), 10 * u_);
+            dl_->AddRect(from, to, crisp::alpha(lit ? kAccent : kEdge, a), 10 * u_, 0, std::max(1.0f, 1.5f * u_));
+        }
+        if (focused) dl_->AddRect({from.x - 4 * u_, from.y - 4 * u_}, {to.x + 4 * u_, to.y + 4 * u_}, kAccent, 13 * u_, 0, 3 * u_);
+        put(kButton, x + (b.main ? 36 : 26), 916 - tall(kButton) * 0.5f, crisp::alpha(b.main ? kDark : kText, a), b.label);
+        controls_.push_back({b.id, b.label, "button", from, to, b.enabled, false});
+        x += w + 14;
+    }
+
+    const float right = W_ - 96 - wide(kStrong, p.status), car = right - 22 - wide(kBody, p.car);
+    put(kStrong, right, 1006 - tall(kStrong) * 0.5f, p.good ? kGood : kAccent, p.status, soft);
+    put(kBody, car, 1006 - tall(kBody) * 0.5f, kGrey, p.car, soft);
+    x = 96;
+    for (const auto &[keys, label] : p.hints) {
+        if (x + 60 + float(keys.size()) * 14 + wide(kBody, label) > car - 30) break;
+        x += prompt(keys, x) + 11;
+        x += put(kBody, x, 1006 - tall(kBody) * 0.5f, kText, label, {1, 6, rgb(0)}) + (narrow() ? 22 : 34);
+    }
+    return controls_;
+}
+
 }  // namespace paint_place

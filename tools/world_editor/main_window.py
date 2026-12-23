@@ -600,7 +600,7 @@ class EodWorldEditorWindow(QMainWindow):
         # 7. Cars
         m_cars = mb.addMenu("Ca&rs")
         m_cars.addAction(svg_icon("car", "#ff8a8a"), "Browse Cars && Wrecks Library (DATA/CAR)", lambda: self._filter_explorer_category("car-wreck"))
-        m_cars.addAction(svg_icon("car", "#fbbf24"), "Car Studio && NASCAR Importer...", self.open_vehicle_tuner_dialog)
+        m_cars.addAction(svg_icon("car", "#fbbf24"), "Car Studio...", self.open_vehicle_tuner_dialog)
         m_cars.addSeparator()
         m_cars.addAction(svg_icon("car"), "Place Car Spawn at View Target", lambda: self.add_marker_at_camera("Car"))
         m_cars.addAction("Place AI Opponent Car Slot", lambda: self.add_marker_at_camera("Car", prefix="AI_Car"))
@@ -849,7 +849,7 @@ class EodWorldEditorWindow(QMainWindow):
         settings.addAction(self.act_sync_events)
         settings.addAction(svg_icon("race", "#fbbf24"), "Race Setup", self.open_custom_race_dialog)
         self.act_vehicle_tuner = settings.addAction(svg_icon("car", "#fbbf24"), "Car Tuner", self.open_vehicle_tuner_dialog)
-        self.act_vehicle_tuner.setToolTip("Open Live PIE Vehicle Boost / Handling Tuner & NASCAR / Custom Car Tools")
+        self.act_vehicle_tuner.setToolTip("Open Live PIE Vehicle Boost / Handling Tuner & Custom Car Tools")
 
         self.cmb_renderer_mode = QComboBox()
         self.cmb_renderer_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -1715,10 +1715,6 @@ class EodWorldEditorWindow(QMainWindow):
 
         if action == "blank_test_track":
             self.new_blank_test_track(prompt_discard=False)
-            return
-
-        if action == "vehicle_importer":
-            self.open_vehicle_tuner_dialog().show_nascar_import()
             return
 
         if action in ("new_project", "quick_free_roam"):
@@ -4174,7 +4170,7 @@ class EodWorldEditorWindow(QMainWindow):
         )
 
     # -----------------------------------------------------------------------
-    # Custom Race & AI Pathfinding (ILIN) + Vehicle / NASCAR Tuner Dialogs
+    # Custom Race & AI Pathfinding (ILIN) + Vehicle Tuner Dialogs
     # -----------------------------------------------------------------------
     def open_custom_race_dialog(self) -> None:
         if self.world is None:
@@ -4195,7 +4191,7 @@ class EodWorldEditorWindow(QMainWindow):
                 self.start_pie("event")
 
     def open_vehicle_tuner_dialog(self) -> VehicleTunerDialog:
-        """Open Live PIE Vehicle Boost / Handling Tuner & NASCAR / Custom Car Tools dialog."""
+        """Open Live PIE Vehicle Boost / Handling Tuner & Custom Car Tools dialog."""
         if self._vehicle_tuner_dlg is not None and self._vehicle_tuner_dlg.isVisible():
             self._vehicle_tuner_dlg.raise_()
             self._vehicle_tuner_dlg.activateWindow()
@@ -4207,7 +4203,6 @@ class EodWorldEditorWindow(QMainWindow):
             self.append_log(f"[VehicleTuner] Live PIE speed_boost={mult:.2f}x", verbose=True)
 
         dlg = VehicleTunerDialog(self.game_dir, on_live_boost_changed=_on_boost, parent=self)
-        dlg.nascar.testDriveRequested.connect(self._test_drive_registered_vehicle)
         if hasattr(dlg, "handling") and hasattr(dlg.handling, "archiveSaved"):
             dlg.handling.archiveSaved.connect(self._on_car_handling_saved)
         self._vehicle_tuner_dlg = dlg
@@ -4223,21 +4218,6 @@ class EodWorldEditorWindow(QMainWindow):
             self._custom_car_archives.append(p)
             self.append_log(f"[CarStudio] Registered tuned car archive for PIE/Export: {p.name}")
             self.set_action_status(f"Tuned car ready for PIE & Export: {p.name}")
-
-    def _test_drive_registered_vehicle(self, vehicle: RegisteredVehicle) -> None:
-        if self.world is not None:
-            self.start_pie("free_roam", vehicle=vehicle)
-            return
-        tracks = self.available_tracks
-        if not tracks:
-            QMessageBox.information(self, "Test Drive", "Set the EOD game data directory to choose a test track.")
-            return
-        names = [track.stem for track in tracks]
-        name, accepted = QInputDialog.getItem(self, "Test Drive", "Track", names, 0, False)
-        if accepted:
-            track = tracks[names.index(name)]
-            self.load_track_async(track)
-            self._pending_vehicle_drive = (track, vehicle)
 
     # -----------------------------------------------------------------------
     # Road Tool / ILIN Node Operations (Undoable)

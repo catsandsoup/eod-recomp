@@ -41,6 +41,7 @@ The Acceptance table is the only definition of done. Results: PASS / FAIL / UNTE
 | O2 | Bad download | cut or altered pack refused | mounted | PASS (`mod_check`) |
 | O3 | Rounds | three online rounds in a row race | old controller box | PASS |
 | O4 | Over the internet, two machines | as O1 | otherwise | UNTESTED |
+| S3 | Start on any controller | pauses and resumes from every pad, 1-4 players, also when the menu was never opened | nothing happens, old pause menu | PASS (virtual pads) |
 | W1 | Windows build | as above on `eod.exe` | otherwise | UNTESTED |
 | V1 | Look, damage, feel | owner sign-off | - | SIGN-OFF |
-| H1 | Repo | converter in C++; no scratch; ctests no worse than the last commit | otherwise | PASS except: Python importers kept, they are part of the restored Python World Editor (owner to decide) |
+| H1 | Repo | converter in C++; no scratch; ctests no worse than the last commit | otherwise | PASS: Python importers deleted 2026-12-24 with the World Editor NASCAR Import tab; editor modules load with stand-in Qt, real window UNTESTED (no PySide6 on this Mac) |

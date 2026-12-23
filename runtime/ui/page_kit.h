@@ -85,7 +85,9 @@ class Kit {
     // The picture behind the page, upper right; a new path cross-fades. Shades keep words readable over it.
     // kLiveCar: the turning car (runtime/render/menu_model.h) instead of a file.
     static constexpr const char *kLiveCar = "car";
-    void backdrop(const std::string &path, bool full = false);
+    // film: a moving picture that fades in over the still one (0 = none).
+    void backdrop(const std::string &path, bool full = false, uint32_t film = 0);
+    float backdrop_shape() const { return W_ * 0.78f / 844; }
     void picture_box(int &w, int &h) const { w = int(W_ * 0.78f * u_ + 0.5f); h = int(844 * u_ + 0.5f); }  // pixels
     // The strip of tabs with its LB / RB; returns where it ends.
     float tabs(const std::vector<std::string> &names, int on, float x, const Style &style, float pad);
@@ -125,6 +127,8 @@ class Kit {
     crisp::Glide chip_, ring_x_, ring_y_, ring_w_, ring_h_, line_x_, line_w_, full_;
     struct Layer { std::string path; float t = 0; };
     std::vector<Layer> layers_;
+    uint32_t film_ = 0;
+    crisp::Glide film_in_;
 };
 
 }  // namespace page_kit

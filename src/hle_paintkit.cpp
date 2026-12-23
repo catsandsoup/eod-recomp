@@ -1125,6 +1125,7 @@ extern "C" void f_002D5180(void) {
         uint64_t last_us = platform_time_us();
         while (studio.is_open()) {
             if (session_unwind_active()) {
+                studio.keep_unsaved_work();
                 studio.close(false);
                 break;
             }
@@ -1513,7 +1514,7 @@ void tick() {
         mode == EEStateKind::CareerEve || mode == EEStateKind::SoloAction || mode == EEStateKind::SplitScreen)) {
         // The caller has started an event or disconnected. Preserve authoring
         // work as a draft before allowing the runtime transition to continue.
-        if (studio.is_dirty() && !studio.save_draft()) return;
+        if (!studio.keep_unsaved_work()) return;
         studio.close(false);
     }
     if (!studio.is_open()) {

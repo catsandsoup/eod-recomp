@@ -5,7 +5,7 @@ Actively attempts to break EOD World Studio & Game Runtime across 5 red-team jou
   1. Automated UX / Potemkin / Layout / OS Auditor (duplicate menus, OS leak strings, resize safety).
   2. Journey 1: Exact Audit Repro -> Alt+Drag clone -> compound ramp scale -> export -> live headless `eod`.
   3. Journey 2: Procedural 3D Roads/Island + Undo/Redo Storm + Blender OBJ Round-Trip + Overlay + .eodcol.
-  4. Journey 3: Car Studio 4-tab + Damage/Dyno + Paint->HOSTTEX EODHTX1 + 125-Car NASCAR ISO + .eodmod v2.
+  4. Journey 3: Car Studio 3-tab + Damage/Dyno + Paint->HOSTTEX EODHTX1 + .eodmod v2.
   5. Journey 4: Hotkey/Modifier Fuzzing + Vectorized Pick Equivalence + Tracy/Perfetto Latency Budget Gate.
 """
 
@@ -59,7 +59,6 @@ from car_studio_showroom import (
 from dialogs import VehicleTunerDialog
 from eod_blender_addon import eod_bridge
 from main_window import EodWorldEditorWindow
-from nascar_scanner import EphemeralTestDriveSession, scan_nascar_source
 from perf_profiler import get_process_rss_mb, get_profiler
 from workers import editor_thread_pool
 
@@ -67,7 +66,6 @@ DISC_DIR = Path("/Users/monty/Library/Application Support/TDEODRecomp/disc")
 AFTON_TRK = DISC_DIR / "DATA" / "TRACKS" / "AFTON.TRK"
 BUILD_DIR = REPO_ROOT / "build-mac-plume"
 EOD_BIN = BUILD_DIR / "eod"
-REAL_NASCAR_ISO = Path("/Users/monty/Downloads/NASCAR - Dirt to Daytona (USA).iso")
 
 
 def _qapp() -> QApplication:
@@ -387,9 +385,9 @@ class TestRedTeamE2E(unittest.TestCase):
             self._cleanup_window(win)
 
     # ------------------------------------------------------------------
-    # Test 4: Journey 3 — Car Studio + Paint->HOSTTEX + 125-Car NASCAR + .eodmod v2
+    # Test 4: Journey 3 — Car Studio + Paint->HOSTTEX + .eodmod v2
     # ------------------------------------------------------------------
-    def test_04_journey3_car_studio_hosttex_nascar_and_eodmod_v2(self) -> None:
+    def test_04_journey3_car_studio_hosttex_and_eodmod_v2(self) -> None:
         if not (DISC_DIR / "DATA" / "CAR" / "ALGAR.CAR").is_file():
             self.skipTest("Retail ALGAR.CAR not present")
 
@@ -397,7 +395,7 @@ class TestRedTeamE2E(unittest.TestCase):
         try:
             dlg.show()
             self.app.processEvents()
-            self.assertEqual(dlg._vehicle_tabs.count(), 4)
+            self.assertEqual(dlg._vehicle_tabs.count(), 3)
             asm = dlg.showroom.assembly
             self.assertIsNotNone(asm)
             assert asm is not None
@@ -469,20 +467,6 @@ class TestRedTeamE2E(unittest.TestCase):
                 self.assertEqual(mips, max(tw, th).bit_length())
                 expected_len = 16 + sum(max(1, tw >> i) * max(1, th >> i) * 4 for i in range(mips))
                 self.assertEqual(len(htx_bytes), expected_len)
-
-                # 4d. Scan real NASCAR ISO (if present) + ephemeral test-drive discard
-                if REAL_NASCAR_ISO.is_file():
-                    scan = scan_nascar_source(REAL_NASCAR_ISO)
-                    self.assertEqual(len(scan.entries), 125, f"Expected 125 NASCAR cars, got {len(scan.entries)}")
-                    series_set = {e.series for e in scan.entries}
-                    self.assertEqual(len(series_set), 5, f"Expected 5 NASCAR series, got {series_set}")
-                    sess = EphemeralTestDriveSession(REAL_NASCAR_ISO, DISC_DIR, scan.entries[0])
-                    built_veh = sess.build()
-                    staged = sess.temp_dir
-                    self.assertIsNotNone(built_veh)
-                    self.assertTrue(sess.overlay_dir.is_dir())
-                    sess.discard()
-                    self.assertFalse(staged.exists(), "Ephemeral NASCAR session must clean up completely on discard")
 
                 # 4e. Pack & compose two .eodmod v2 packages cleanly
                 pkg_a = tmp_path / "mod_a.eodmod"

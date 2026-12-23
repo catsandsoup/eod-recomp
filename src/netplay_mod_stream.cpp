@@ -761,7 +761,13 @@ std::string HostModStreamer::lobby_progress_summary() const {
 // ---------------------------------------------------------------------------
 // GuestModStreamer
 // ---------------------------------------------------------------------------
+void GuestModStreamer::stop_fetch() {
+    if (fetch_) fetch_->cancel = true;
+    fetch_.reset();
+}
+
 void GuestModStreamer::deactivate_session() {
+    stop_fetch();
     download_.clear();
     if (!session_overlay_dir_.empty()) {
         std::error_code ec;
@@ -909,7 +915,8 @@ bool GuestModStreamer::persist_and_stage(const maps::ContentOffer &offer,
     return true;
 }
 
-bool GuestModStreamer::start_next_download(uint64_t now_us) {
+bool GuestModStreamer::start_next_download(uint64_t now_us, bool from_host_only) {
+    stop_fetch();
     if (completed_items_ >= queue_.size()) {
         verified_manifest_hash_ = manifest_.manifest_hash;
         download_.clear();
@@ -926,7 +933,38 @@ bool GuestModStreamer::start_next_download(uint64_t now_us) {
     next_request_us_ = 0;
     last_window_ = 0;
     stalled_ = false;
+    if (!from_host_only && next.kind == maps::TransferKind::ModPackage && package_source_) {
+        fetch_ = package_source_(next.hash, next.size, mods_root_ / ".staging" / (next.hash + ".online"));
+        fetch_seen_ = fetch_status_us_ = 0;
+        fetch_progress_us_ = now_us;
+    }
     return true;
+}
+
+bool GuestModStreamer::poll_fetch(uint64_t now_us, const SendStatusFn &send_status) {
+    const int state = fetch_->state;
+    if (const uint64_t got = fetch_->received; got != fetch_seen_) { fetch_seen_ = got; fetch_progress_us_ = now_us; }
+    if (state == workshop::PackageFetch::Done) {
+        const auto done = std::move(fetch_);
+        std::vector<uint8_t> payload;
+        std::string err;
+        std::error_code ec;
+        const bool read = read_file_bytes(done->file, payload, err);
+        if (read) finish_item(payload, done->file, now_us, send_status);
+        fs::remove(done->file, ec);
+        if (read) return true;
+    } else if (state == workshop::PackageFetch::Running && now_us - fetch_progress_us_ < kFetchPatienceUs) {
+        if (send_status && now_us - fetch_status_us_ >= 500000) {
+            fetch_status_us_ = now_us;
+            const auto p = progress();
+            send_status(verified_manifest_hash_, download_.offer().hash, static_cast<uint8_t>(p.percent()),
+                        static_cast<uint32_t>(p.bytes_received), static_cast<uint32_t>(p.bytes_total), false, "");
+        }
+        return true;
+    }
+    std::fprintf(stderr, "[netplay-mod] '%s' is not coming from the mod host; asking the lobby host\n", download_.offer().title.c_str());
+    if (!start_next_download(now_us, true)) { fail_to_lobby(last_error_, send_status); return true; }
+    return false;
 }
 
 void GuestModStreamer::fail_to_lobby(const std::string &reason, const SendStatusFn &send_status) {
@@ -1017,6 +1055,7 @@ void GuestModStreamer::poll(uint64_t now_us,
                             const SendStatusFn &send_status,
                             uint64_t stall_timeout_us) {
     if (failed_ || ready() || !download_.active()) return;
+    if (fetch_ && poll_fetch(now_us, send_status)) return;
     if (download_.is_stalled(now_us, stall_timeout_us)) {
         stalled_ = true;
         const auto &offer = download_.offer();
@@ -1046,7 +1085,7 @@ bool GuestModStreamer::accept_chunk(const std::string &hash,
                                     size_t length,
                                     uint64_t now_us,
                                     const SendStatusFn &send_status) {
-    if (failed_ || ready() || !download_.active() || hash != download_.offer().hash) return false;
+    if (failed_ || ready() || fetch_ || !download_.active() || hash != download_.offer().hash) return false;
     std::string err;
     if (!download_.accept(index, data, length, now_us, err)) {
         if (!err.empty()) {
@@ -1065,15 +1104,20 @@ bool GuestModStreamer::accept_chunk(const std::string &hash,
         return true;
     }
 
-    const maps::ContentOffer completed_offer = download_.offer();
     std::vector<uint8_t> payload;
     if (!download_.read_staged(payload, err)) {
         fail_to_lobby("Mod download failed: " + err, send_status);
         return false;
     }
 
+    return finish_item(payload, download_.path(), now_us, send_status);
+}
+
+bool GuestModStreamer::finish_item(const std::vector<uint8_t> &payload, const fs::path &staged_path, uint64_t now_us,
+                                   const SendStatusFn &send_status) {
+    const maps::ContentOffer completed_offer = download_.offer();
+    std::string err;
     PersistedAsset persisted_item;
-    const fs::path staged_path = download_.path();
     if (!persist_and_stage(completed_offer, payload, &staged_path, persisted_item, err)) {
         fail_to_lobby("Corrupt or invalid host mod '" + completed_offer.title + "': " + err, send_status);
         return false;
@@ -1102,7 +1146,7 @@ maps::TransferProgress GuestModStreamer::progress() const {
     maps::TransferProgress p;
     p.item_count = static_cast<uint32_t>(manifest_.items.size());
     p.bytes_total = total_download_bytes_;
-    p.bytes_received = bytes_completed_ + (download_.active() ? download_.received_bytes() : 0);
+    p.bytes_received = bytes_completed_ + (fetch_ ? fetch_->received.load() : download_.active() ? download_.received_bytes() : 0);
     p.failed = failed_;
     p.error = last_error_;
     p.stalled = stalled_;

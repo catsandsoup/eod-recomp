@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__ccd_session_mgmt__list_events",
+      "mcp__ccd_session_mgmt__list_sessions",
+      "mcp__ccd_session_mgmt__search_session_transcripts",
+      "mcp__ccd_session_mgmt__get_session",
+      "mcp__eod-game__game_wait",
+      "mcp__eod-game__game_ui",
+      "mcp__eod-game__game_state",
+      "mcp__eod-game__game_log",
+      "mcp__eod-game__paint_state",
+      "mcp__claude-in-chrome__get_page_text",
+      "WebSearch",
+      "Bash(sysctl -n hw.ncpu)",
+      "Bash(codesign --verify *)",
+      "Bash(ninja -t commands *)",
+      "Bash(shasum -a 256 *)",
+      "Bash(otool -L *)",
+      "Bash(xattr -lr *)"
+    ]
+  }
+}

@@ -788,6 +788,42 @@ bool read_source_archive(View d, std::vector<SourceMember> &out, std::string &er
     return true;
 }
 
+// Where each track is, as its picture on the disc marks it on the map; the town where the track is a real one.
+constexpr std::pair<std::string_view, std::string_view> kPlaces[] = {
+    {"Anoka", "North Carolina"},
+    {"Atlanta", "Hampton, Georgia"},
+    {"Baxter", "North Carolina"},
+    {"Bemidji", "South Carolina"},
+    {"Bristol", "Bristol, Tennessee"},
+    {"California", "Fontana, California"},
+    {"Cedar", "Massachusetts"},
+    {"Charlotte", "Concord, North Carolina"},
+    {"Darlington", "Darlington, South Carolina"},
+    {"Daytona", "Daytona Beach, Florida"},
+    {"Dennison", "Massachusetts"},
+    {"Dover_Downs", "Dover, Delaware"},
+    {"Dundas", "North Carolina"},
+    {"Eagan", "North Carolina"},
+    {"Hastings", "North Carolina"},
+    {"Kansas_City", "Kansas City, Kansas"},
+    {"Kenyon", "North Carolina"},
+    {"Las_Vegas", "Las Vegas, Nevada"},
+    {"Mankato", "Massachusetts"},
+    {"Martinsville", "Martinsville, Virginia"},
+    {"Miami", "Homestead, Florida"},
+    {"Michigan", "Brooklyn, Michigan"},
+    {"New_Hampshire", "Loudon, New Hampshire"},
+    {"North_Carolina", "Rockingham, North Carolina"},
+    {"Phoenix", "Phoenix, Arizona"},
+    {"Richmond", "Richmond, Virginia"},
+    {"Sears_Point", "Sonoma, California"},
+    {"Shakopee", "Pennsylvania"},
+    {"Talladega", "Talladega, Alabama"},
+    {"Texas", "Fort Worth, Texas"},
+    {"Watkins_Glen", "Watkins Glen, New York"},
+    {"Welch", "New York"},
+};
+
 std::vector<SourceTrackName> source_track_names(View table) {
     Sections secs;
     std::string err;
@@ -803,6 +839,7 @@ std::vector<SourceTrackName> source_track_names(View table) {
         for (char c : up) if (c != '_' && n.mod_stem.size() < 8) n.mod_stem.push_back(c);
         if (auto *v = s.find("name")) n.name = *v;
         if (auto *v = s.find("longname")) n.longname = *v;
+        for (const auto &[slug, place] : kPlaces) if (s.name == slug) n.place = place;
         out.push_back(std::move(n));
     }
     return out;
@@ -1219,10 +1256,21 @@ Bytes encode_png_rgb(uint32_t w, uint32_t h, View rgb) {
 }
 
 Bytes menu_picture_png(View d) {
-    constexpr uint32_t w = 512, first = 132, h = 512 - first;  // the top band is a loading hint, not picture
-    if (d.size() < 64 + 1024 + size_t(w) * 512 || get<uint32_t>(d, 0) != w || get<uint32_t>(d, 4) != 512) return {};
+    // The disc shows this square picture over a 4:3 screen. Keep its 16:9 middle, with the whole map of the USA that marks the place.
+    constexpr uint32_t side = 512, first = 68, w = 683, h = 384;
+    if (d.size() < 64 + 1024 + size_t(side) * side || get<uint32_t>(d, 0) != side || get<uint32_t>(d, 4) != side) return {};
     Bytes rgb;
-    for (size_t i = 0; i < size_t(w) * h; ++i) append(rgb, d.subspan(64 + d[64 + 1024 + size_t(first) * w + i] * size_t(4), 3));
+    rgb.reserve(size_t(w) * h * 3);
+    for (uint32_t y = 0; y < h; ++y)
+        for (uint32_t x = 0; x < w; ++x) {
+            const float at = std::clamp((float(x) + 0.5f) * float(side) / float(w) - 0.5f, 0.0f, float(side - 1));
+            const uint32_t a = uint32_t(at), b = std::min(a + 1, side - 1);
+            const size_t row = 64 + 1024 + size_t(first + y) * side;
+            for (size_t c = 0; c < 3; ++c) {
+                const float l = d[64 + d[row + a] * size_t(4) + c], r = d[64 + d[row + b] * size_t(4) + c];
+                rgb.push_back(uint8_t(l + (r - l) * (at - float(a)) + 0.5f));
+            }
+        }
     return encode_png_rgb(w, h, rgb);
 }
 

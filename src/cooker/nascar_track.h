@@ -23,6 +23,7 @@ struct SourceTrackName {  // one row of the source game's tracks.val
     std::string mod_stem;    // "NTALLADE": <= 8 characters, never a retail name
     std::string name;        // "Talladega"
     std::string longname;    // "Superspeedway"
+    std::string place;       // "Talladega, Alabama"
 };
 std::vector<SourceTrackName> source_track_names(std::span<const uint8_t> tracks_val);
 

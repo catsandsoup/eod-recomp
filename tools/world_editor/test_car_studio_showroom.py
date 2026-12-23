@@ -157,7 +157,7 @@ class TestCarStudioShowroom(unittest.TestCase):
         labels = [tabs.tabText(i).replace("&&", "&") for i in range(4)]
         self.assertEqual(
             labels,
-            ["3D Showroom & Paint", "Handling", "Dyno & Telemetry", "NASCAR Import"],
+            ["3D Showroom & Paint", "Handling", "Dyno & Telemetry"],
         )
         self.assertIsInstance(dlg.showroom, CarShowroomPanel)
         self.assertIsNotNone(dlg.showroom.assembly)

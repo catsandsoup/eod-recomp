@@ -3588,6 +3588,7 @@ void Session::poll() {
                     return static_cast<bool>(eod::vfs::inspect_map(archive, err));
                 });
                 d.guest_mods.set_package_store({eod::mods::has_session_package, eod::mods::install_session_package});
+                d.guest_mods.set_package_source([](const std::string &sha, uint64_t size, const std::filesystem::path &to) { return workshop::service().fetch_package(sha, size, to); });
                 std::string mod_err;
                 const bool ok = d.guest_mods.apply_manifest(d.mods_root(), remote_manifest, t, mod_err);
                 if (!ok) {
@@ -4123,6 +4124,9 @@ void Session::poll() {
                     uint32_t rx, uint32_t total, bool failed, const std::string &err) {
                     d.send_guest_mod_status(vh, ah, pct, rx, total, failed, err);
                 });
+            // a package from the mod host completes here, not in K_MOD_CHUNK
+            if (d.guest_mods.ready()) { d.apply_guest_completed_mods(); d.last_hb = 0; }
+            else if (d.guest_mods.failed()) { d.guest_ready = false; d.status = d.last_error = d.guest_mods.last_error(); d.last_hb = 0; }
         }
         if (!d.lobby_received && d.relay.ready() && !d.targets.empty() && !GarageRelay::relayed(d.targets.front()) &&
             d.handshake_started && t - d.handshake_started >= 2500000) {

@@ -126,11 +126,8 @@ std::unique_ptr<game_frontend::Command> g_resumed_invite;
 std::shared_ptr<game_frontend::Network> g_net;
 ImFont *g_font_main;
 ImFont *g_font_paint_body;
-uint32_t g_ps_crest_texture=0;
 paint_ui::AnimBank g_ps_anim;
-uint32_t g_ps_graphite_texture=0;
 uint32_t g_ps_enamel_texture=0;
-uint32_t g_ps_amber_texture=0;
 uint32_t g_ps_material_texture=0;
 uint32_t g_ps_parts_texture=0;
 std::string g_ps_last_focus_sfx;
@@ -151,7 +148,7 @@ const char *ps_surface_label(paint_studio::PaintSurface surface) {
     return kPaintPartTargets[surface == paint_studio::PaintSurface::RearBumper ? 1 : 0].label;
 }
 std::string ps_clean_panel_name(const std::string &raw) {
-    if (raw.empty()) return "All body panels";
+    if (raw.empty()) return "Whole body";
     if (const auto *part = ps_part_target(raw)) return part->label;
     std::string name = raw;
     const size_t colon = name.rfind(':');
@@ -186,24 +183,6 @@ uint32_t ps_ensure_ui_texture(uint32_t &texture, const uint8_t (&png)[N]) {
 
 std::string shown_car(const std::string &stem) { const auto title = added_car::title(stem); return title.empty() ? stem : title; }
 
-void ps_draw_brand(ImDrawList *draw, ImFont *display, ImFont *body, float px,
-                   uint32_t crest, const std::string &stem, const char *title="PAINT SHOP") {
-    const auto title_size=display->CalcTextSizeA(40.f*px,FLT_MAX,0,title);
-    const ImVec2 a{32.f * px, 22.f * px}, b{std::max(328.f*px,184.f*px+title_size.x), 96.f * px};
-    paint_ui::kit::DrawCrosshairRules(draw, a, b, px);
-    if (crest) {
-        const float ch = 66.f * px;
-        const float cw = ch * float(paint_ui_assets::kCrestWidth) / float(paint_ui_assets::kCrestHeight);
-        draw->AddImage(static_cast<ImTextureID>(crest), {34.f*px, 26.f*px}, {34.f*px+cw, 26.f*px+ch});
-    }
-    paint_ui::kit::DrawShadowedText(draw, display, 40.f*px, {164.f*px, 30.f*px},
-                                    paint_ui::tokens::col_text_primary(), title, px);
-    std::string upper = shown_car(stem);
-    std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    const std::string subtitle = "GARAGE BAY 03  ·  " + upper;
-    paint_ui::kit::DrawShadowedText(draw, body, 13.f*px, {165.f*px, 74.f*px},
-                                    paint_ui::tokens::col_text_muted(), subtitle.c_str(), px);
-}
 menu_input::PadEdges g_pads[4];
 frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
 frontend::Glyphs g_glyphs = frontend::Glyphs::PlayStation;
@@ -304,6 +283,7 @@ struct PaintStudioUiState {
     std::string last_shared_code;
     std::string layout_hash;
     std::string paint_target;
+    bool draft_asked = false;
     bool part_preview = false;
     uint32_t part_candidate = 0;
     paint_studio::FinishKind part_candidate_finish = paint_studio::FinishKind::Solid;
@@ -576,12 +556,18 @@ uint32_t ps_region_color(const Studio &studio) {
     return part&&studio.part_coats()[part->part].painted?studio.part_coats()[part->part].rgba:studio.color_rgba();
 }
 void ps_body_target() { if(ps_part_target(g_ps_ui.paint_target))g_ps_ui.paint_target.clear(); }
+// Hovering a look the body already wears is not a preview, and must not be labelled as one.
+void ps_preview_body(Studio &studio,uint32_t rgba,FinishKind finish,bool finish_only) {
+    const auto body=studio.body_coat();
+    const bool worn=body&&body->finish==finish&&(finish_only||body->rgba==(rgba|0xFFu));
+    studio.set_preview_override(!worn,rgba,finish,finish_only);
+}
 void ps_preview_color(Studio &studio,uint32_t rgba) {
     auto &s=g_ps_ui;
     if(const auto *part=ps_part_target(s.paint_target)){
         const auto finish=s.part_preview?s.part_candidate_finish:ps_part_finish(studio,*part);
         ps_preview_part(studio,*part,rgba,finish);return;}
-    if(s.paint_target.empty()){studio.set_preview_override(true,rgba,studio.active_finish());return;}
+    if(s.paint_target.empty()){ps_preview_body(studio,rgba,studio.active_finish(),false);return;}
     if(s.part_preview&&s.part_candidate==rgba)return;
     if(s.part_preview){studio.cancel_edit();s.part_preview=false;}
     if(studio.begin_edit()) {
@@ -613,6 +599,49 @@ void ps_note_recent(Studio &studio,uint32_t rgba) {
     if(colors.size()>36)colors.resize(36);
     ps_save_palette_preferences(studio);
 }
+bool ps_is_bumper(paint_studio::CarPart part) { return !is_unglossed(part); }
+// Panels and bumpers that a whole-body colour leaves alone.
+std::vector<std::string> ps_separate_areas(const Studio &studio) {
+    std::vector<std::string> names;
+    const auto body=studio.body_coat();
+    for(const auto &part:kPaintPartTargets)
+        if(ps_is_bumper(part.part)&&studio.supports_part(part.part)&&!Studio::follows_body(studio.part_coats()[part.part],body))names.push_back(part.label);
+    constexpr std::string_view panel="Panel paint: ";
+    for(const auto &layer:studio.layers())if(layer.kind=="paint"&&layer.visible&&layer.name.starts_with(panel)){
+        const auto name=ps_clean_panel_name(layer.name.substr(panel.size()));
+        if(std::find(names.begin(),names.end(),name)==names.end())names.push_back(name);
+    }
+    return names;
+}
+// Bumpers still in factory rust on a repainted car, without the player having asked for that.
+bool ps_bumpers_missed(const Studio &studio) {
+    if(!studio.body_coat())return false;
+    for(const auto &part:kPaintPartTargets){const auto &coat=studio.part_coats()[part.part];
+        if(ps_is_bumper(part.part)&&studio.supports_part(part.part)&&!coat.painted&&!coat.factory)return true;}
+    return false;
+}
+void ps_paint_body(Studio &studio,uint32_t rgba,FinishKind finish,bool finish_only=false) {
+    if(!studio.fill_whole_car(rgba,finish,finish_only)){ps_result(false,"","The base layer is locked. Unlock it in Layers to paint the body.");return;}
+    if(!finish_only)ps_note_recent(studio,rgba);
+    if(const auto cover=studio.covering_picture();!cover.empty()){
+        ps_show_toast("\""+cover+"\" covers the car, so this paint does not show. Hide it in Layers.");return;}
+    const auto kept=ps_separate_areas(studio);
+    if(!kept.empty()){
+        std::string names;
+        for(size_t n=0;n<kept.size()&&n<3;++n)names+=(n?", ":"")+kept[n];
+        if(kept.size()>3)names+=" and "+std::to_string(kept.size()-3)+" more";
+        ps_show_toast("Body painted. Kept its own paint: "+names);
+    }else ps_show_toast(studio.body_coat()&&studio.supports_part(paint_studio::CarPart::FrontBumper)?"Body and bumpers painted":"Body painted");
+}
+void ps_step_history(Studio &studio,bool redo) {
+    ps_cancel_preview(studio);
+    if(!(redo?studio.redo():studio.undo())){ps_show_toast(redo?"Nothing to redo":"Nothing to undo");play(frontend::Sound::Error);return;}
+    std::string what=studio.last_change();
+    constexpr std::string_view panel="Panel paint: ";
+    if(what.starts_with(panel))what=ps_clean_panel_name(what.substr(panel.size()))+" paint";
+    ps_show_toast((redo?"Redid: ":"Undid: ")+what);play(frontend::Sound::Select);
+}
+void ps_save_draft(Studio &studio) { ps_result(studio.save_draft(),"Draft saved. The car still wears its old paint until Save & Apply","Draft save failed"); }
 void ps_apply_part(Studio &studio,const PaintPartTarget &part,uint32_t rgba,FinishKind finish) {
     ps_cancel_preview(studio);
     const bool applied=studio.set_part_coat(part.part,{true,rgba,finish});
@@ -625,7 +654,7 @@ void ps_apply_color(Studio &studio,uint32_t rgba) {
         ps_cancel_preview(studio);ps_apply_part(studio,*part,rgba,ps_part_finish(studio,*part));return;}
     if(s.part_preview&&rgba==s.part_candidate){const bool applied=studio.commit_edit();s.part_preview=false;if(applied)ps_note_recent(studio,rgba);return;}
     ps_cancel_preview(studio);
-    if(s.paint_target.empty()){studio.fill_whole_car(rgba,studio.active_finish());ps_note_recent(studio,rgba);}
+    if(s.paint_target.empty())ps_paint_body(studio,rgba,studio.active_finish());
     else {const bool applied=studio.fill_part(s.paint_target,rgba);ps_result(applied,"Part painted","Unable to paint selected part");if(applied)ps_note_recent(studio,rgba);}
 }
 void ps_switch_tab(Studio &studio, PaintTab tab) {
@@ -636,6 +665,8 @@ void ps_switch_tab(Studio &studio, PaintTab tab) {
     if(studio.source_read_only()&&tab!=PaintTab::Files&&tab!=PaintTab::Library){ps_show_toast("This design is licensed for use only. Choose a different design to edit.");return;}
     ps_cancel_preview(studio);
     g_ps_ui.tab = tab;
+    // A part picked earlier must not swallow a colour meant for the whole car.
+    if(tab!=PaintTab::Base&&tab!=PaintTab::Finish)g_ps_ui.paint_target.clear();
     if(tab==PaintTab::Library)g_ps_ui.library_refresh=true;
     if(tab==PaintTab::Vinyl)g_ps_ui.reusable_groups_loaded=false;
     if(tab!=PaintTab::Tools)g_ps_ui.uv_split=false;
@@ -643,7 +674,7 @@ void ps_switch_tab(Studio &studio, PaintTab tab) {
     ps_mode(PaintMode::Browse,first[static_cast<int>(tab)]);
     if(tab==PaintTab::Base) {
         g_ps_ui.palette_page=0;g_ps_ui.swatch_page=0;
-        for(int i=0;i<36;++i)if(kPaintColors[i]==studio.color_rgba()){g_ps_ui.focus="ps_swatch_"+std::to_string(i);g_ps_ui.swatch_page=i/18;break;}
+        for(int i=0;i<36;++i)if(kPaintColors[i]==studio.color_rgba()){g_ps_ui.focus="ps_swatch_"+std::to_string(i);g_ps_ui.swatch_page=0;break;}
     }
     play(frontend::Sound::Move);
 }
@@ -664,12 +695,14 @@ bool ps_finish_exit(Studio &studio,bool restore_applied) {
             ps_show_toast("Unable to restore the applied design. Keep editing or retry.");
             return false;
         }
+        studio.discard_autosave();
         g_ps_ui.pending_binding=false;g_ps_ui.save_exit=false;
         g_ps_ui.external_watching=false;studio.set_applied_comparison(false);
         native_garage::set_page(native_garage::Page::Garage);
         ps_switch_tab(studio,PaintTab::Base);ps_mode(PaintMode::Browse,"garage_open_paint");
         return true;
     }
+    studio.discard_autosave();
     studio.close(false);
     return true;
 }
@@ -778,13 +811,19 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         s=PaintStudioUiState{};
         ps_body_target();s.opened_vehicle=studio.vehicle_id();s.opened_slot=studio.garage_slot();s.layout_hash=studio.layout_fingerprint();
         s.was_open=true;ps_load_palette_preferences(studio);
-        for(int i=0;i<36;++i)if(kPaintColors[i]==studio.color_rgba()){s.focus="ps_swatch_"+std::to_string(i);s.swatch_page=i/18;break;}
+        for(int i=0;i<36;++i)if(kPaintColors[i]==studio.color_rgba()){s.focus="ps_swatch_"+std::to_string(i);s.swatch_page=0;break;}
         s.mirror=studio.symmetry();s.art_color=studio.color_rgba();
         if(studio.source_read_only())s.tab=PaintTab::Files;
         HostPadState initial{};if(ps_input_port()>=0)overlay_platform_pad(ps_input_port(),&initial);s.previous_pad=initial.buttons;
         if(native_garage::is_active()&&native_garage::page()==native_garage::Page::Garage)s.focus="garage_open_paint";
         else if(s.focus.empty()&&s.tab==PaintTab::Base){s.focus="ps_swatch_0";s.suppress_preview=true;}
     }
+    if(native_garage::is_active()&&native_garage::page()!=native_garage::Page::PaintShop)s.draft_asked=false;
+    else if(!s.draft_asked&&s.mode==PaintMode::Browse){
+        s.draft_asked=true;
+        if(!studio.is_dirty()&&!studio.source_read_only()&&studio.has_draft())ps_mode(PaintMode::DraftFound,"ps_draft_continue");
+    }
+    studio.autosave(platform_time_us(),s.mode==PaintMode::Browse&&s.scalar_id.empty()&&!s.drawing&&!g_mouse_down&&!s.mouse_btn_ex[1]&&!s.mouse_btn_ex[2]);
     if(s.mode==PaintMode::Saving){
         const auto result=studio.poll_save_apply();
         if(result==Studio::SaveState::Saved){
@@ -839,7 +878,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     }
     ps_poll_desktop();
     auto &io=ImGui::GetIO();
-    const float scale=std::min(w/1280.f,h/720.f);
+    const float base_scale=std::min(w/1280.f,h/720.f);
+    float scale=base_scale;
     // A resting mouse must not light up controls while a controller is in use.
     struct Pointer {ImGuiIO &io;ImVec2 at;~Pointer(){io.MousePos=at;}} pointer{io,io.MousePos};
     if(s.last_input_pad)io.MousePos={-FLT_MAX,-FLT_MAX};
@@ -853,15 +893,20 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     // The reference rectangles are measured in pixels on the authored 1920x1080 mockups.
     // Scale them to the live surface. On non-16:9 viewports the content retains
     // the reference aspect rather than stretching typography or hit targets.
-    const float px=std::min(w/1920.f,h/1080.f);
-    const float header_h=76*px, nav_h=54*px,footer_h=60*px;
-    const float stage_top=header_h+nav_h;
-    const uint32_t graphite_tex=ps_ensure_ui_texture(g_ps_graphite_texture,paint_ui_assets::kGraphitePng);
+    const float base_px=std::min(w/1920.f,h/1080.f);
+    float px=base_px;
+    // The panels keep their reference layout and are drawn larger, so their words can be read from a sofa.
+    constexpr float kPanelZoom=1.35f;
+    const auto zoom=[&](float k){
+        px=base_px*k;scale=base_scale*k;io.FontGlobalScale=16.f*(scale/1.5f)/std::max(1.f,font->FontSize);
+        auto &style=ImGui::GetStyle();
+        style.WindowPadding={12*scale,8*scale};style.FramePadding={8*scale,5*scale};style.ItemSpacing={7*scale,6*scale};style.ScrollbarSize=8*scale;
+    };
+    // The frame around the car (paint_place::View::frame) is measured in units of a 1080-high page.
+    const float unit=h/1080.f,footer_h=120*unit,stage_top=130*unit,panel_top=148*unit;
     const uint32_t enamel_tex=ps_ensure_ui_texture(g_ps_enamel_texture,paint_ui_assets::kEnamelPng);
-    const uint32_t crest_tex=ps_ensure_ui_texture(g_ps_crest_texture,paint_ui_assets::kCrestPng);
     g_ps_anim.begin_frame(io.DeltaTime);
     const uint32_t materials_tex=ps_ensure_ui_texture(g_ps_material_texture,paint_ui_assets::kMaterialsPng);
-    const uint32_t amber_tex=ps_ensure_ui_texture(g_ps_amber_texture,paint_ui_assets::kAmberPng);
     const bool placing=ps_placing();
     const float dock_y=placing?h*.735f:h-footer_h;
     s.last_top_bar_bottom=stage_top;
@@ -905,8 +950,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     for(int vk:key_queue) {
         if(vk==0x1b) {ps_cancel(studio);continue;}
         if(g_ctrl&&vk=='S'&&s.mode==PaintMode::Browse) {ps_save_current(studio);continue;}
-        if(g_ctrl&&vk=='Z'&&s.mode==PaintMode::Browse) {if(g_shift)studio.redo();else studio.undo();continue;}
-        if(g_ctrl&&vk=='Y'&&s.mode==PaintMode::Browse) {studio.redo();continue;}
+        if(g_ctrl&&vk=='Z'&&s.mode==PaintMode::Browse) {ps_step_history(studio,g_shift);continue;}
+        if(g_ctrl&&vk=='Y'&&s.mode==PaintMode::Browse) {ps_step_history(studio,true);continue;}
         if(vk=='Q'&&s.mode==PaintMode::Browse) {cycle_tab(-1);continue;}
         if(vk=='E'&&s.mode==PaintMode::Browse) {cycle_tab(1);continue;}
         if(placing&&s.scalar_id.empty()) {
@@ -955,10 +1000,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }
         else if(pressed&PAD_CROSS)accept=true;
         if(s.mode==PaintMode::Browse&&s.scalar_id.empty()&&!s.drawing) {
-            if(!studio.edit_active()&&(pressed&(PAD_L3|PAD_R3))){
-                ps_cancel_preview(studio);
-                if(pressed&PAD_L3)studio.undo();else studio.redo();
-            }
+            if(!studio.edit_active()&&(pressed&(PAD_L3|PAD_R3)))ps_step_history(studio,!(pressed&PAD_L3));
             if((pressed&PAD_SQUARE)&&s.tab==PaintTab::Vinyl)ps_switch_tab(studio,PaintTab::Tools);
             if(pressed&PAD_L1)cycle_tab(-1);
             if(pressed&PAD_R1)cycle_tab(1);
@@ -1051,7 +1093,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         }
                     }
                 }
-                const bool whole=placing||studio.hud_hidden();const float left=whole?0.f:390.f*px/w,right=whole?1.f:1.f-410.f*px/w;
+                const bool whole=placing||studio.hud_hidden();const float left=whole?0.f:390.f*px*kPanelZoom/w,right=whole?1.f:1.f-410.f*px*kPanelZoom/w;
                 if(tilt>0||nudging) {
                     const float reach=tilt>0?step/tilt:0.f;
                     s.pointer_x=std::clamp(s.pointer_x+(lx*reach+move_x*nudge)/aspect,left,right);
@@ -1073,7 +1115,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     const bool floating_base_slice=!direct_garage&&s.tab==PaintTab::Base&&s.mode==PaintMode::Browse&&!studio.hud_hidden();
     if(native_garage::live_owner()||ps_model_stage()){if(placing)studio.set_stage_viewport(.17f,.72f);else studio.set_stage_viewport(.18f,.74f);}
     else studio.set_stage_viewport(0.f,1.f);
-    s.last_right_inset=library_page||studio.hud_hidden()?0.f:408.f*px;
+    s.last_right_inset=library_page||studio.hud_hidden()?0.f:408.f*px*kPanelZoom;
     const bool parts=direct_garage && native_garage::page()==native_garage::Page::Parts;
     static paint_shop_reference_cards::PartSelection part_selection;
     static bool finish_properties_open=false;
@@ -1149,7 +1191,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool hovered=ImGui::IsItemHovered(),pressed=ImGui::IsItemActive();
         ImGui::PopStyleColor(6);
         auto *draw=ImGui::GetWindowDrawList();
-        paint_ui::kit::DrawControlFace(draw,a,b,px,tone,enabled,hovered,pressed,selected,graphite_tex,amber_tex);
+        paint_ui::kit::DrawControlFace(draw,a,b,px,tone,enabled,hovered,pressed,selected);
         const auto &anim=g_ps_anim.update(id.c_str(),hovered,enabled&&s.focus==id&&(s.keyboard_nav||s.last_input_pad),pressed);
         const float glow=std::max(anim.hover,anim.focus);
         if(enabled&&glow>.01f)
@@ -1225,7 +1267,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(size.x<=0)size.x=ImGui::GetContentRegionAvail().x;if(size.y<=0)size.y=ImGui::GetFrameHeight();
         const auto a=ImGui::GetCursorScreenPos();const ImVec2 b{a.x+size.x,a.y+size.y};
         ImGui::Dummy(size);auto *draw=ImGui::GetWindowDrawList();
-        paint_ui::kit::DrawProgressTrack(draw,a,b,progress,px,graphite_tex,amber_tex);
+        paint_ui::kit::DrawProgressTrack(draw,a,b,progress,px);
         if(size.y>=16.f*px) {
             char text[16];std::snprintf(text,sizeof(text),"%.0f%%",std::clamp(progress,0.f,1.f)*100.f);
             const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,text);
@@ -1244,7 +1286,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImGui::PushStyleColor(ImGuiCol_TextSelectedBg,ImVec4(.62f,.36f,.12f,.6f));
         const bool changed=ImGui::InputText(id,value,capacity);
         const bool hovered=ImGui::IsItemHovered(),active=ImGui::IsItemActive();ImGui::PopStyleColor(3);
-        split.SetCurrentChannel(draw,0);paint_ui::kit::DrawControlFace(draw,a,b,px,paint_ui::kit::ControlTone::Neutral,true,hovered,active,active,graphite_tex,amber_tex);
+        split.SetCurrentChannel(draw,0);paint_ui::kit::DrawControlFace(draw,a,b,px,paint_ui::kit::ControlTone::Neutral,true,hovered,active,active);
         split.Merge(draw);return changed;
     };
     // What Y puts back while a slider is held: its usual value, or where it started.
@@ -1280,7 +1322,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImGui::PopStyleColor(6);
         const bool hovered=ImGui::IsItemHovered(),dragging=ImGui::IsItemActive();
         split.SetCurrentChannel(draw,0);
-        paint_ui::kit::DrawSliderTrack(draw,a,b,(value-lo)/(hi-lo),px,hovered,dragging||active,enabled,graphite_tex,amber_tex);
+        paint_ui::kit::DrawSliderTrack(draw,a,b,(value-lo)/(hi-lo),px,hovered,dragging||active,enabled);
         split.Merge(draw);
         if(active){
             const float old=value,step=paint_shop_input::fine_step(format,lo,hi);
@@ -1317,31 +1359,25 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     auto window=[&](const char *id,float x,float y,float width,float height){
         ImGui::SetNextWindowPos({x,y});ImGui::SetNextWindowSize({width,height});
         const std::string_view role(id);
-        const bool rail=role=="##PaintShopHeader"||role=="##PaintShopTabs"||role=="##PaintShopFooter";
-        const bool floating_header=role=="##PaintShopHeader";
-        const bool floating_nav=role=="##PaintShopTabs";
-        const bool footer=role=="##PaintShopFooter";
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, floating_header||footer?ImVec4(0,0,0,0):ImVec4(.075f,.08f,.095f,.9f));
+        ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0,0,0,0));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
-        if(rail)ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0.f);
         // Preserve each panel's scroll position independently when switching tools or dialogs.
         std::string panel_id=id;
         if(role=="##PaintShopDock"||role=="##PaintShopDialog"||role=="##GalleryBrowsePane")
             panel_id+="_"+std::to_string(int(native_garage::page()))+"_"+std::to_string(int(s.tab))+"_"+
                 std::to_string(int(s.mode))+"_"+std::to_string(library_page?s.library_page:int(s.wear_open));
-        const bool visible=ImGui::Begin(panel_id.c_str(),nullptr,flags|(rail?ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoBringToFrontOnFocus:0));
-        if(rail)ImGui::PopStyleVar();
+        const bool visible=ImGui::Begin(panel_id.c_str(),nullptr,flags);
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
-        if(visible && !floating_header && !footer) {
+        if(visible) {
             auto *draw=ImGui::GetWindowDrawList();
             const ImVec2 a=ImGui::GetWindowPos(), sz=ImGui::GetWindowSize();
             const ImVec2 b{a.x+sz.x,a.y+sz.y};
             draw->PushClipRect({0,0},{float(w),float(h)},false);
             const uint32_t blur=library_page?0:kOverlayBackdropBlurTex;
-            paint_ui::kit::DrawGlassPanel(draw,a,b, floating_nav?6.f*px:rail?0.f:10.f*px,px,w,h,blur,graphite_tex);
+            paint_ui::kit::DrawGlassPanel(draw,a,b, 12.f*px,px,w,h,blur);
             draw->PopClipRect();
-            if(!rail)paint_ui::kit::DrawScrollRail(px);
+            paint_ui::kit::DrawScrollRail(px);
         }
         return visible;
     };
@@ -1398,31 +1434,125 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         draw->PopClipRect();
         ImGui::Dummy({width,height});
     };
-    auto tab_button=[&](const std::string &id,const char *label,float width,bool enabled,bool selected){
-        ImGui::PushID(id.c_str());ImGui::BeginDisabled(!enabled);
-        const auto a=ImGui::GetCursorScreenPos();
-        const bool clicked=ImGui::InvisibleButton("##paint_tab",{width,40.f*px});
-        const bool hovered=ImGui::IsItemHovered();auto *draw=ImGui::GetWindowDrawList();
-        if(selected)paint_ui::kit::DrawSkewedTab(draw,a.x,a.y,width,40.f*px,14.f*px,px,amber_tex);
-        else if(hovered)paint_ui::kit::AddSkewedQuad(draw,a.x,a.y,width,40.f*px,14.f*px,IM_COL32(255,255,255,14));
-        draw->AddLine({a.x+14.f*px,a.y+7.f*px},{a.x,a.y+33.f*px},IM_COL32(255,255,255,36),px);
-        auto *display=g_font_main?g_font_main:font;std::string upper=label;
-        std::transform(upper.begin(),upper.end(),upper.begin(),[](unsigned char c){return static_cast<char>(std::toupper(c));});
-        const auto ts=display->CalcTextSizeA(17.f*px,FLT_MAX,0,upper.c_str());
-        paint_ui::kit::DrawShadowedText(draw,display,17.f*px,{a.x+7.f*px+(width-ts.x)*.5f,a.y+(40.f*px-ts.y)*.5f},
-            selected?paint_ui::tokens::col_amber_bright():paint_ui::tokens::col_text_primary(hovered?255:175),upper.c_str(),px,selected);
-        const bool fire=register_item(id,label,"tab",enabled,selected,clicked);
-        ImGui::EndDisabled();ImGui::PopID();return fire;
-    };
     const auto mode_at_layout=s.mode;
     const auto tab_at_layout=s.tab;
     const auto page_at_layout=native_garage::page();
-    const bool modal=s.mode==PaintMode::Saving||s.mode==PaintMode::Exit||s.mode==PaintMode::Replace||s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::Import||s.mode==PaintMode::SaveAs||s.mode==PaintMode::Commands||s.mode==PaintMode::Camera||s.mode==PaintMode::FileBrowser||s.mode==PaintMode::ConfirmPart||s.mode==PaintMode::LayerName||s.mode==PaintMode::Share||s.mode==PaintMode::External||s.mode==PaintMode::GalleryDetail||s.mode==PaintMode::GalleryText||s.mode==PaintMode::PartTarget||s.mode==PaintMode::ScalarExact;
+    const bool modal=s.mode==PaintMode::Saving||s.mode==PaintMode::Exit||s.mode==PaintMode::Replace||s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::Import||s.mode==PaintMode::SaveAs||s.mode==PaintMode::Commands||s.mode==PaintMode::Camera||s.mode==PaintMode::FileBrowser||s.mode==PaintMode::ConfirmPart||s.mode==PaintMode::LayerName||s.mode==PaintMode::Share||s.mode==PaintMode::External||s.mode==PaintMode::GalleryDetail||s.mode==PaintMode::GalleryText||s.mode==PaintMode::PartTarget||s.mode==PaintMode::ScalarExact||s.mode==PaintMode::DraftFound;
     ImDrawList *stage_draw=ImGui::GetBackgroundDrawList();
     if(ps_model_stage())ps_draw_model(w,h,stage_draw);
     if(library_page)stage_draw->AddRectFilled({0,stage_top},{static_cast<float>(w),h-footer_h},IM_COL32(9,11,14,88));
-    else if(s.uv_split||ps_flat_only())ps_draw_uv_preview(int(w-424*px),h,stage_top,dock_y,stage_draw);
+    else if(s.uv_split||ps_flat_only())ps_draw_uv_preview(int(w-424*px*kPanelZoom),h,stage_top,dock_y,stage_draw);
+    // What stands around the car on every page but placement. Drawn last: the prompts say what the focused control does.
+    const auto draw_frame=[&]{
+        std::vector<std::pair<std::string,std::string>> hints;
+        // A says what it will do to the control that has focus.
+        std::string action="Select";
+        if(const auto it=std::find_if(widgets.begin(),widgets.end(),[&](const auto &item){return item.id==s.focus;});it!=widgets.end()){
+            if(it->role=="slider")action="Adjust "+it->label;
+            else if(s.mode==PaintMode::Browse&&s.tab==PaintTab::Vinyl&&it->id.starts_with("ps_vinyl_"))action="Place";
+            else if(it->id.starts_with("ps_stack_")&&it->id!="ps_stack_add")action="Edit layer";
+            else if(it->id.starts_with("ps_layer_select_"))action="Select";
+            else if(it->role=="swatch")action="Apply";
+            else if(const auto colon=it->label.find(':');colon!=std::string::npos)action="Change "+it->label.substr(0,colon);
+            else if(!it->label.empty()&&it->label.size()<=22&&!it->label.starts_with("##"))action=it->label;
+        }
+        const bool in_settings=(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)&&!s.focus.empty()&&s.focus!=(s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply");
+        if(s.last_input_pad){
+            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"LS","Adjust"},{"D-pad","Small steps"},{"X","Type a number"},{"Y","Reset"},{"A","Keep"},{"B","Put back"}};
+            else if(s.mode==PaintMode::Camera)hints={{"RS","Orbit"},{"LT/RT","Zoom"},{"D-pad","View preset"},{"A","Select"},{"Y","Done"},{"B","Restore camera"}};
+            else if(in_settings)hints={{"D-pad","Choose"},{"A",action},{"View","Back to car"},{"Y","Camera"},{"B","Cancel"}};
+            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LS","Move"},{"D-pad","Nudge"},{"RS","Turn"},{"LT/RT","Size"},{"LB+RS","Look around"},{"View","Settings"},{"A","Place"},{"B","Cancel"}};
+            else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LS","Aim at paint"},{"D-pad","Fine"},{"A","Sample"},{"B","Cancel eyedropper"}};
+            else if(s.mode==PaintMode::Color)hints={{"LS","Hue / saturation"},{"D-pad","Fine"},{"LT/RT","Value"},{"A","Done"},{"B","Cancel"}};
+            else if(modal)hints={{"D-pad","Navigate"},{"A",action},{"B","Cancel"}};
+            else if(direct_garage)hints={{"D-pad","Navigate"},{"A","Open"},{"B","Return"},{"Y","Camera"},{"RS","Orbit"}};
+            else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"A",action},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
+            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush / UV"},{"Y","Camera"},{"B","Back"}};
+            else if(s.tab==PaintTab::Base)hints={{"D-pad","Choose"},{"A",action},{"X","Custom colour"},{"LB/RB","Tab"},{"L3/R3","Undo / redo"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Y","Camera"},{"B","Back"}};
+            else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
+            else hints={{"D-pad","Navigate"},{"A",action},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
+        }else{
+            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"Left/Right","Fine adjust"},{"Enter","Commit"},{"Esc","Cancel"}};
+            else if(s.mode==PaintMode::Camera)hints={{"Right-drag","Orbit"},{"Wheel","Zoom"},{"Enter","Done"},{"Esc","Restore camera"}};
+            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"Drag","Move"},{"Arrows","Nudge"},{"[/]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
+            else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"Click","Sample paint"},{"Esc","Cancel eyedropper"}};
+            else if(s.mode==PaintMode::Color)hints={{"Drag","Hue / saturation"},{"HEX","Exact color"},{"Enter","Apply"},{"Esc","Cancel"}};
+            else if(modal)hints={{"Tab","Navigate"},{"Enter","Confirm"},{"Esc","Cancel"}};
+            else if(library_page)hints={{"Click","Browse"},{"Q/E","Tab"},{"Esc","Back"}};
+            else hints={{"Click","Select"},{"Q/E","Tab"},{"Right-drag","Orbit"},{"Wheel","Zoom"},{"Ctrl+S","Save"},{"Ctrl+Z","Undo"},{"Esc","Back"}};
+        }
+        static paint_place::View view;
+        static const Config menu_defaults;
+        bool xbox=true;
+        if(s.last_input_pad)overlay_platform_device(std::max(0,ps_input_port()),&xbox);
+        const auto glyphs=!s.last_input_pad?frontend::Glyphs::Keyboard:xbox?frontend::Glyphs::Xbox:frontend::Glyphs::PlayStation;
+        paint_place::Page page;
+        page.title=library_page?"DESIGN LIBRARY":direct_garage?"GARAGE":"PAINT SHOP";
+        page.car=shown_car(studio.car_stem());
+        page.status=library_page?(gallery.connected()?"Online":"Offline"):s.mode==PaintMode::Saving?"Saving":
+            s.mode==PaintMode::Color||studio.preview_override_active()||s.part_preview||s.wear_preview?"Preview":
+            studio.is_dirty()?"Not saved":s.pending_binding?"Ready to apply":"Saved";
+        page.good=page.status=="Saved"||page.status=="Online";
+        if(s.last_input_pad||s.keyboard_nav)page.focus=s.focus;
+        const bool open=!modal&&s.mode==PaintMode::Browse;
+        constexpr PaintTab tabs[]={PaintTab::Base,PaintTab::Finish,PaintTab::Presets,PaintTab::Vinyl,PaintTab::Layers,PaintTab::Files};
+        constexpr std::pair<const char*,int> pages[]={{"ps_library_local",0},{"ps_library_stock",3},{"ps_library_cached",1},{"ps_library_room",4},{"ps_library_community",2}};
+        if(library_page) {
+            constexpr const char *labels[]={"My designs","Stock","Shared with me","This room","Community"};
+            for(int n=0;n<5;++n){page.tabs.push_back({pages[n].first,labels[n],true});if(pages[n].second==s.library_page)page.on=n;}
+        } else if(direct_garage) {
+            page.tabs={{"garage_home","Garage",!modal},{"garage_paint","Paint shop",!modal},{"garage_parts","Parts",!modal},{"garage_library","Design library",!modal}};
+            page.on=parts?2:0;
+        } else {
+            constexpr const char *labels[]={"Base paint","Finish","Presets","Vinyls","Layers","Save"};
+            const auto active=s.tab==PaintTab::Tools||s.tab==PaintTab::Text?PaintTab::Vinyl:s.tab==PaintTab::Library?PaintTab::Files:s.tab;
+            for(int n=0;n<6;++n){
+                page.tabs.push_back({kPaintTabIds[static_cast<int>(tabs[n])],labels[n],open&&(!studio.source_read_only()||tabs[n]==PaintTab::Files)});
+                if(active==tabs[n])page.on=n;
+            }
+        }
+        if(!modal) {
+            if(library_page){page.actions={{"ps_library_back","Back"}};if(s.library_page==2)page.actions.push_back({"ps_library_filters","Filters"});}
+            else if(direct_garage)page.actions={{"ps_cam_cycle","Camera"},{"ps_exit","Return"}};
+            else page.actions={{"ps_save","Save & Apply",open&&!studio.edit_active(),true},{"ps_undo","Undo",studio.can_undo()&&!studio.edit_active()},
+                {"ps_redo","Redo",studio.can_redo()&&!studio.edit_active()},{"ps_cam_cycle","Camera"},{"ps_exit","Exit"}};
+        }
+        page.hints=std::move(hints);
+        const frontend::Page::Frame at_size{float(w),float(h),glyphs,menu_defaults.menu_pad,g_menu?std::clamp(g_menu->cfg().text_size,100,200)/100.f:1.f};
+        const bool mouse=ps_mouse_allowed()&&!s.last_input_pad&&!io.WantCaptureMouse;
+        const bool clicked=mouse&&lmb&&!s.previous_lmb;
+        std::string chosen;
+        for(const auto &c:view.frame(stage_draw,at_size,page,mouse?ImVec2(g_mx,g_my):ImVec2(-1,-1))) {
+            const bool inside=mouse&&g_mx>=c.a.x&&g_mx<c.b.x&&g_my>=c.a.y&&g_my<c.b.y;
+            widgets.push_back({c.id,c.label,c.role,c.a.x,c.a.y,c.b.x-c.a.x,c.b.y-c.a.y,c.enabled,c.selected});
+            if(paint_shop_input::activate(c.enabled,clicked&&inside,c.id,remote,s.select_id,consumed)){consumed=true;s.select_id.clear();chosen=c.id;}
+        }
+        if(chosen.empty())return;
+        play(chosen=="ps_exit"||chosen=="ps_library_back"?frontend::Sound::Back:frontend::Sound::Select);
+        for(const auto tab:tabs)if(chosen==kPaintTabIds[static_cast<int>(tab)])ps_switch_tab(studio,tab);
+        for(const auto &[id,number]:pages)if(chosen==id){
+            s.library_page=number;s.gallery_offset=0;
+            if(number==2&&gallery.configured()&&gallery.state()!=paint_gallery::State::Busy){s.gallery_own=false;public_search();}
+        }
+        if(chosen=="ps_save")ps_save_current(studio);
+        else if(chosen=="ps_undo")ps_step_history(studio,false);
+        else if(chosen=="ps_redo")ps_step_history(studio,true);
+        else if(chosen=="ps_cam_cycle")begin_camera();
+        else if(chosen=="ps_exit")ps_request_exit(studio);
+        else if(chosen=="ps_library_back")ps_switch_tab(studio,PaintTab::Files);
+        else if(chosen=="ps_library_filters")s.gallery_filters_open=!s.gallery_filters_open;
+        else if(chosen=="garage_home"){ps_cancel_preview(studio);native_garage::set_page(native_garage::Page::Garage);ps_mode(PaintMode::Browse,"garage_open_paint");}
+        else if(chosen=="garage_parts"){ps_cancel_preview(studio);native_garage::set_page(native_garage::Page::Parts);ps_mode(PaintMode::Browse);}
+        else if(chosen=="garage_paint"||chosen=="garage_library"){
+            native_garage::set_page(native_garage::Page::PaintShop);ps_switch_tab(studio,chosen=="garage_paint"?PaintTab::Base:PaintTab::Library);
+        }
+    };
+    // A click on the frame is not a click on the car behind it.
+    const bool over_frame=std::any_of(s.controls.begin(),s.controls.end(),[&](const auto &c){
+        return (paint_shop_input::region(c.id)==paint_shop_input::Region::Header||paint_shop_input::region(c.id)==paint_shop_input::Region::Tabs)&&
+            g_mx>=c.x&&g_mx<c.x+c.w&&g_my>=c.y&&g_my<c.y+c.h;});
     if (floating_base_slice) {
+        zoom(kPanelZoom);
 
         const uint32_t blur_tex = kOverlayBackdropBlurTex;
         ImFont *disp_font = g_font_main ? g_font_main : font;
@@ -1431,22 +1561,18 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool is_pad = s.last_input_pad;
 
         const float wf = static_cast<float>(w), hf = static_cast<float>(h);
-        // Subtle viewport vignette + edge scrims (zero opaque chrome!).
-        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {0, 0}, {wf, 190.f * px},
-            paint_ui::tokens::col_scrim(205), paint_ui::tokens::col_scrim(140),
-            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0));
-        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {0, hf - 132.f * px}, {wf, hf},
-            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0),
-            paint_ui::tokens::col_scrim(225), paint_ui::tokens::col_scrim(225));
-        paint_ui::kit::DrawFeatheredScrimRect(stage_draw, {wf - 460.f * px, 0}, {wf, hf * 0.65f},
-            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(130),
-            paint_ui::tokens::col_scrim(0),   paint_ui::tokens::col_scrim(0));
-
-        // 1) Invisible full-screen host window for our floating hitboxes & ImDrawList art.
+        // The invisible window that holds the card's hitboxes.
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.f, 0.f});
-        ImGui::SetNextWindowPos({0, 0});
-        ImGui::SetNextWindowSize({wf, hf});
+        constexpr int kSwatches=36;  // every factory colour at once
+        const int total_count=s.palette_page==0?36:int((s.palette_page==1?s.recent_colors:s.favorite_colors).size());
+        const int page_count=std::max(1,(total_count+kSwatches-1)/kSwatches);
+        const float footer_at=392.f+(page_count>1?24.f:0.f);
+        const float card_w = 376.f * px, card_h = (footer_at + 120.f) * px;
+        const ImVec2 card_a{w - card_w - 32.f * px, panel_top}, card_b{card_a.x + card_w, card_a.y + card_h};
+        // Only the card takes the mouse: the frame and the car around it stay clickable.
+        ImGui::SetNextWindowPos(card_a);
+        ImGui::SetNextWindowSize({card_w, card_h});
         if (ImGui::Begin("##PaintShopFloatingBase", nullptr,
                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -1473,131 +1599,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 g_ps_last_focus_sfx = s.focus;
             }
 
-            const ImVec2 hdr_a{32.f * px, 22.f * px};
-            const ImVec2 hdr_b{328.f * px, 96.f * px};
-            ps_draw_brand(fdraw, disp_font, body_font, px, crest_tex, studio.car_stem());
-
-            // Subtle status pill tucked cleanly beside subtitle.
-            const char *status = studio.preview_override_active() ? "PREVIEW"
-                               : studio.is_dirty() ? "UNSAVED"
-                               : s.pending_binding ? "READY" : "SAVED";
-            const bool is_saved = std::string_view(status) == "SAVED";
-            const ImVec2 st_sz = body_font->CalcTextSizeA(11.f * px, FLT_MAX, 0.f, status);
-            const ImVec2 st_a{hdr_a.x + 2.f * px, hdr_b.y + 10.f * px};
-            const ImVec2 st_b{st_a.x + st_sz.x + 18.f * px, st_a.y + 20.f * px};
-            fdraw->AddRectFilled(st_a, st_b, is_saved ? paint_ui::tokens::col_saved_bg() : paint_ui::tokens::col_dirty_bg(), 4.f * px);
-            fdraw->AddRect(st_a, st_b, is_saved ? paint_ui::tokens::col_saved_fg(135) : paint_ui::tokens::col_amber(155), 4.f * px);
-            paint_ui::kit::DrawShadowedText(fdraw, body_font, 11.f * px,
-                                            {st_a.x + 9.f * px, st_a.y + (20.f * px - st_sz.y) * 0.5f},
-                                            is_saved ? paint_ui::tokens::col_saved_fg() : paint_ui::tokens::col_dirty_fg(),
-                                            status, px, false);
-
-            // Subtle save/undo icon actions on top-left next to status pill (zero clutter!).
-            {
-                bool hov = false, act = false;
-                const ImVec2 sv_a{st_b.x + 10.f * px, st_a.y};
-                const ImVec2 sv_b{sv_a.x + 96.f * px, st_b.y};
-                const bool save_en = !studio.edit_active();
-                if (invisible_hit("ps_save", "Save & Apply", "button", sv_a, {sv_b.x - sv_a.x, sv_b.y - sv_a.y}, save_en, false, hov, act)) {
-                    play(frontend::Sound::Select);
-                    ps_save_current(studio);
-                }
-                g_ps_anim.update("ps_save", hov, s.focus == "ps_save", act);
-                paint_ui::kit::DrawControlFace(fdraw,sv_a,sv_b,px,paint_ui::kit::ControlTone::Neutral,save_en,hov,act,false,graphite_tex,amber_tex);
-                const ImVec2 sv_ts = body_font->CalcTextSizeA(11.f * px, FLT_MAX, 0.f, "SAVE");
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 11.f * px,
-                                                {sv_a.x + (sv_b.x - sv_a.x - sv_ts.x) * 0.5f, sv_a.y + (20.f * px - sv_ts.y) * 0.5f},
-                                                hov ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_primary(215), "SAVE", px);
-            }
-
-            {
-                bool hover=false,active=false;const ImVec2 a{220.f*px,106.f*px},b{316.f*px,126.f*px};
-                if(invisible_hit("ps_cam_cycle","Camera","button",a,{96.f*px,20.f*px},true,false,hover,active))begin_camera();
-                paint_ui::kit::DrawControlFace(fdraw,a,b,px,paint_ui::kit::ControlTone::Neutral,true,hover,active,false,graphite_tex,amber_tex);
-                const auto ts=body_font->CalcTextSizeA(11.f*px,FLT_MAX,0,"CAMERA");
-                paint_ui::kit::DrawShadowedText(fdraw,body_font,11.f*px,{a.x+(96.f*px-ts.x)*.5f,a.y+(20.f*px-ts.y)*.5f},paint_ui::tokens::col_text_primary(),"CAMERA",px);
-            }
-
-            // ---- Top-center: Skewed frosted-glass tab bar (Mockup 4 signature motif!) ----
-            struct TabSpec { PaintTab tab; const char *short_label; float width; };
-            static constexpr TabSpec kTabs[6] = {
-                {PaintTab::Base,   "BASE PAINT", 132.f},
-                {PaintTab::Finish, "FINISH",      96.f},
-                {PaintTab::Presets,"PRESETS",    104.f},
-                {PaintTab::Vinyl,  "VINYLS",      96.f},
-                {PaintTab::Layers, "LAYERS",      96.f},
-                {PaintTab::Files,  "SAVE",        84.f},
-            };
-            const float skew = paint_ui::tokens::kTabSkewPx * px;
-            const float tab_h = 44.f * px;
-            float total_tw = 0.f;
-            for (const auto &ts : kTabs) total_tw += ts.width * px;
-            const float bar_pad = 58.f * px;
-            const float bar_w = total_tw + bar_pad * 2.f;
-            const float bar_x = (w - bar_w) * 0.5f;
-            const float bar_y = 32.f * px;
-            paint_ui::kit::DrawGlassPanel(fdraw, {bar_x, bar_y}, {bar_x + bar_w, bar_y + tab_h},
-                                          6.f * px, px, w, h, blur_tex, graphite_tex);
-
-            paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 12.f * px,
-                                            {bar_x + 12.f * px, bar_y + 10.f * px},
-                                            is_pad ? "LB" : "Q", px);
-            paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 12.f * px,
-                                            {bar_x + bar_w - 46.f * px, bar_y + 10.f * px},
-                                            is_pad ? "RB" : "E", px);
-
-            // Compute & glide active tab highlight parallelogram.
-            float cur_x = bar_x + bar_pad - skew * 0.5f;
-            float active_tx = cur_x, active_tw = kTabs[0].width * px;
-            for (int i = 0; i < 6; ++i) {
-                const float tw = kTabs[i].width * px;
-                if (kTabs[i].tab == s.tab) { active_tx = cur_x; active_tw = tw; }
-                cur_x += tw;
-            }
-            g_ps_anim.glide_tab(active_tx, active_tw);
-            paint_ui::kit::DrawSkewedTab(fdraw,g_ps_anim.tab_x,bar_y+2.f*px,g_ps_anim.tab_w,tab_h-4.f*px,skew,px,amber_tex,pulse);
-            fdraw->AddLine({g_ps_anim.tab_x + 6.f * px, bar_y + tab_h},
-                           {g_ps_anim.tab_x + g_ps_anim.tab_w - 6.f * px, bar_y + tab_h},
-                           paint_ui::tokens::col_amber(int(85 * pulse)), 6.f * px);
-
-            // Draw individual skewed tab dividers + clickable labels.
-            cur_x = bar_x + bar_pad - skew * 0.5f;
-            for (int i = 0; i < 6; ++i) {
-                const auto &spec = kTabs[i];
-                const float tw = spec.width * px;
-                if (i > 0) {
-                    fdraw->AddLine({cur_x + skew, bar_y + 9.f * px},
-                                   {cur_x, bar_y + tab_h - 9.f * px},
-                                   IM_COL32(255, 255, 255, 36), 1.f * px);
-                }
-                const int tab_idx = static_cast<int>(spec.tab);
-                const bool sel = (spec.tab == s.tab);
-                const bool en = !studio.source_read_only() || spec.tab == PaintTab::Files;
-                bool hov = false, act = false;
-                if (invisible_hit(kPaintTabIds[tab_idx], kPaintTabLabels[tab_idx], "tab",
-                                  {cur_x, bar_y}, {tw, tab_h}, en, sel, hov, act)) {
-                    play(frontend::Sound::Select);
-                    ps_switch_tab(studio, spec.tab);
-                }
-                const auto &ta = g_ps_anim.update(kPaintTabIds[tab_idx], hov, s.focus == kPaintTabIds[tab_idx], act);
-                const ImVec2 lsz = disp_font->CalcTextSizeA(17.f * px, FLT_MAX, 0.f, spec.short_label);
-                const ImU32 tcol = sel ? paint_ui::tokens::col_amber_bright()
-                                 : (hov || ta.focus > 0.1f) ? paint_ui::tokens::col_text_primary()
-                                 : paint_ui::tokens::col_text_primary(175);
-                paint_ui::kit::DrawShadowedText(fdraw, disp_font, 17.f * px,
-                                                {cur_x + skew * 0.5f + (tw - lsz.x) * 0.5f,
-                                                 bar_y + (tab_h - lsz.y) * 0.5f},
-                                                tcol, spec.short_label, px, sel);
-                cur_x += tw;
-            }
-
-            // ---- Top-right: 4-layer frosted glass Palette card (zero sidebar clutter!) ----
-            const float card_w = 376.f * px;
-            const float card_h = 378.f * px;
-            const ImVec2 card_a{w - card_w - 32.f * px, 134.f * px};
-            const ImVec2 card_b{card_a.x + card_w, card_a.y + card_h};
+            // The palette card.
+            fdraw->PushClipRect({0,0},{wf,hf},false);
             paint_ui::kit::DrawGlassPanel(fdraw, card_a, card_b,
-                                          paint_ui::tokens::kRadiusPanel * px, px, w, h, blur_tex, graphite_tex);
+                                          paint_ui::tokens::kRadiusPanel * px, px, w, h, blur_tex);
 
             // Sub-tabs: Palette / Recent / Favorites
             const char *p_ids[3] = {"ps_palette_main", "ps_palette_recent", "ps_palette_favorites"};
@@ -1643,11 +1648,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             uint32_t preview_rgba = ps_region_color(studio);
             const char *preview_name = nullptr;
             const auto palette_colors = s.palette_page == 1 ? s.recent_colors : s.favorite_colors;
-            const int total_count = s.palette_page == 0 ? 36 : static_cast<int>(palette_colors.size());
-            const int page_count = std::max(1,(total_count+17)/18);
             s.swatch_page = std::clamp(s.swatch_page, 0, page_count-1);
-            const int start_idx = s.swatch_page * 18;
-            const int show_count = std::min(18, std::max(0, total_count - start_idx));
+            const int start_idx = s.swatch_page * kSwatches;
+            const int show_count = std::min(kSwatches, std::max(0, total_count - start_idx));
             const float sw_w = 48.f * px, sw_h = 44.f * px, sw_gap = 8.f * px;
             const float grid_x = card_a.x + (card_w - (6.f * sw_w + 5.f * sw_gap)) * 0.5f;
             const float grid_y = card_a.y + 66.f * px;
@@ -1687,13 +1690,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                                 {grid_x, grid_y + 54.f * px},
                                                 paint_ui::tokens::col_text_muted(),
                                                 s.palette_page == 1 ? "Pick a color to fill Recent."
-                                                                    : "Add colors in Custom HSV.", px);
+                                                                    : "Add colours in Custom colour.", px);
             }
             if (!preview) ps_cancel_preview(studio);
 
             // Page switcher `< 1/2 >` for the 36-color retail Palette.
             if (page_count > 1) {
-                const float py = grid_y + 3.f * (sw_h + sw_gap) + 2.f * px;
+                const float py = grid_y + 6.f * (sw_h + sw_gap) + 2.f * px;
                 bool hp = false, ap = false, hn = false, an = false;
                 if (invisible_hit("ps_palette_prev", "Previous colors", "button", {grid_x, py}, {36.f * px, 22.f * px}, true, false, hp, ap)) {
                     s.swatch_page = (s.swatch_page + page_count - 1) % page_count;
@@ -1714,7 +1717,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             }
 
             // Footer inside glass card: Current / Preview chips + #HEX + finish readout + Custom HSV / Target pills.
-            const float ft_y = card_a.y + 258.f * px;
+            const float ft_y = card_a.y + footer_at * px;
             fdraw->AddLine({card_a.x + 18.f * px, ft_y}, {card_b.x - 18.f * px, ft_y},
                            IM_COL32(255, 255, 255, 26), 1.f * px);
             const uint32_t cur_rgba = ps_region_color(studio);
@@ -1749,7 +1752,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 bool hov = false, act = false;
                 const bool fire = invisible_hit(id, label, "button", pa, {pw, 32.f * px}, true, false, hov, act);
                 g_ps_anim.update(id, hov, s.focus == id, act);
-                paint_ui::kit::DrawControlFace(fdraw,pa,{pa.x+pw,pa.y+32.f*px},px,paint_ui::kit::ControlTone::Neutral,true,hov,act,false,graphite_tex,amber_tex);
+                paint_ui::kit::DrawControlFace(fdraw,pa,{pa.x+pw,pa.y+32.f*px},px,paint_ui::kit::ControlTone::Neutral,true,hov,act,false);
                 const ImVec2 lsz = body_font->CalcTextSizeA(13.f * px, FLT_MAX, 0.f, label);
                 paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px,
                                                 {pa.x + (pw - lsz.x) * 0.5f, pa.y + (32.f * px - lsz.y) * 0.5f},
@@ -1757,7 +1760,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                                 label, px);
                 return fire;
             };
-            if (glass_pill("ps_custom_color_toggle", "Custom HSV", {card_a.x + 22.f * px, card_b.y - 46.f * px}, 160.f * px)) {
+            if (glass_pill("ps_custom_color_toggle", "Custom colour", {card_a.x + 22.f * px, card_b.y - 46.f * px}, 160.f * px)) {
                 play(frontend::Sound::Select);
                 ps_color_open(studio);
             }
@@ -1768,64 +1771,23 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 ps_mode(PaintMode::PartTarget, "ps_target_all");
             }
 
-            // ---- Bottom ribbon: 1px amber-peaked horizon hairline + unboxed vector glyphs ----
-            const float rib_y = h - 62.f * px;
-            paint_ui::kit::DrawHorizonHairline(fdraw, 0.f, w, rib_y, px, pulse);
-            float rx = 44.f * px;
-            const float ry = rib_y + 30.f * px;
-            auto prompt_face = [&](const char *glyph, ImU32 ring, const char *label) {
-                paint_ui::kit::DrawFaceButtonGlyph(fdraw, body_font, 13.f * px, {rx + 12.f * px, ry}, 12.f * px, ring, glyph, px);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + 32.f * px, ry - 8.f * px},
-                                                paint_ui::tokens::col_text_primary(235), label, px);
-                rx += 32.f * px + body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, label).x + 30.f * px;
-            };
-            auto prompt_key = [&](const char *key, const char *label) {
-                const float kw = paint_ui::kit::DrawCapsuleGlyph(fdraw, body_font, 11.f * px, {rx, ry - 12.f * px}, key, px);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + kw + 10.f * px, ry - 8.f * px},
-                                                paint_ui::tokens::col_text_primary(235), label, px);
-                rx += kw + 10.f * px + body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, label).x + 28.f * px;
-            };
-            if (is_pad) {
-                prompt_face("A", paint_ui::tokens::col_btn_a(), "Select");
-                prompt_face("X", paint_ui::tokens::col_btn_x(), "Custom HSV");
-                prompt_face("Y", paint_ui::tokens::col_btn_y(), "Camera");
-                prompt_face("B", paint_ui::tokens::col_btn_b(), "Back");
-                prompt_key("LB/RB","Tabs");
-                prompt_key("L3/R3","Undo / redo");
-                paint_ui::kit::DrawStickOrbitGlyph(fdraw, body_font, 10.f * px, {rx + 12.f * px, ry}, 12.f * px, px);
-                paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {rx + 32.f * px, ry - 8.f * px},
-                                                paint_ui::tokens::col_text_primary(235), "Orbit", px);
-            } else {
-                prompt_key("LMB", "Select");
-                prompt_key("Q / E", "Switch Tab");
-                prompt_key("RMB", "Orbit");
-                prompt_key("CTRL+Z", "Undo");
-                prompt_key("ESC", "Back");
-            }
-            // Also register invisible exit action for LiveLink/Esc compatibility.
-            bool eh = false, ea = false;
-            if (invisible_hit("ps_exit", "Back", "button", {w - 130.f * px, rib_y + 10.f * px}, {96.f * px, 40.f * px}, true, false, eh, ea)) {
-                play(frontend::Sound::Back);
-                ps_request_exit(studio);
-            }
-            paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {w - 108.f * px, ry - 7.f * px},
-                                            eh ? paint_ui::tokens::col_amber_bright() : paint_ui::tokens::col_text_muted(),
-                                            "EXIT", px);
             // Toast notification if active.
             if (!s.toast_msg.empty() && platform_time_us() < s.toast_until_us) {
                 const ImVec2 tsz = body_font->CalcTextSizeA(15.f * px, FLT_MAX, 0.f, s.toast_msg.c_str());
-                const ImVec2 ta{(w - tsz.x) * 0.5f - 18.f * px, 90.f * px};
+                const ImVec2 ta{(w - tsz.x) * 0.5f - 18.f * px, stage_top + 14.f * px};
                 const ImVec2 tb{ta.x + tsz.x + 36.f * px, ta.y + tsz.y + 18.f * px};
-                paint_ui::kit::DrawGlassPanel(fdraw, ta, tb, 6.f * px, px, w, h, blur_tex, graphite_tex);
+                paint_ui::kit::DrawGlassPanel(fdraw, ta, tb, 6.f * px, px, w, h, blur_tex);
                 fdraw->AddRect(ta, tb, paint_ui::tokens::col_amber(200), 6.f * px);
                 paint_ui::kit::DrawShadowedText(fdraw, body_font, 15.f * px, {ta.x + 18.f * px, ta.y + 9.f * px},
                                                 paint_ui::tokens::col_amber_bright(), s.toast_msg.c_str(), px);
             }
+            fdraw->PopClipRect();
         }
         ImGui::End();
+        draw_frame();
         ImGui::PopStyleVar(2);
-        const bool over_palette=g_mx>=w-408.f*px && g_mx<w-32.f*px && g_my>=134.f*px && g_my<512.f*px;
-        const bool on_stage=ps_mouse_allowed() && g_my>=130.f*px && g_my<h-62.f*px && !over_palette;
+        const bool over_palette=g_mx>=card_a.x&&g_mx<card_b.x&&g_my>=card_a.y&&g_my<card_b.y;
+        const bool on_stage=ps_mouse_allowed() && !over_frame && g_my>=stage_top && g_my<dock_y && !over_palette;
         if(mode_at_layout==s.mode && tab_at_layout==s.tab && on_stage) {
             if(rmb)studio.orbit_camera(dx*turn,dy*turn*.85f);
             else if(mmb)studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);
@@ -1929,7 +1891,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     const auto place_commit=[&] {
         if(s.mode==PaintMode::LayerEdit){studio.commit_edit();ps_mode(PaintMode::Browse);return;}
         if(s.mirror&&s.mirror_mode==3)studio.unlink_mirror(s.preview_layer);
-        if(studio.commit_edit()){s.selected_layer=s.preview_layer;s.preview_layer=0;ps_mode(PaintMode::Browse,s.text_placement?"":kPaintShapes[s.selected_shape].id);ps_show_toast("Artwork added");}
+        const bool one_side=!s.mirror&&studio.mirror_fits(s.projector_triangle,s.u,s.v);
+        if(studio.commit_edit()){s.selected_layer=s.preview_layer;s.preview_layer=0;ps_mode(PaintMode::Browse,s.text_placement?"":kPaintShapes[s.selected_shape].id);ps_show_toast(one_side?"Added to this side only. Turn on Mirror to do both sides.":"Artwork added");}
     };
     const auto next_mirror=[&] {
         if(s.mode==PaintMode::LayerEdit) {
@@ -1941,125 +1904,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         s.last_transform_u=-1;
     };
     if(!studio.hud_hidden()) {
-        if(!placing) {
-        paint_ui::kit::DrawFeatheredScrimRect(stage_draw,{0,0},{float(w),190.f*px},
-            paint_ui::tokens::col_scrim(205),paint_ui::tokens::col_scrim(140),0,0);
-        paint_ui::kit::DrawFeatheredScrimRect(stage_draw,{0,h-132.f*px},{float(w),float(h)},
-            0,0,paint_ui::tokens::col_scrim(225),paint_ui::tokens::col_scrim(225));
-        }
-        // Only the action row participates in hit testing. The crest draws above
-        // the row so the transparent header never intercepts navigation clicks.
-        if(!placing) {
-        if(window("##PaintShopHeader",0,80*px,w,stage_top-80*px)) {
-            const char *status=library_page?(gallery.connected()?"ONLINE":"OFFLINE"):s.mode==PaintMode::Saving?"SAVING":s.mode==PaintMode::Color||s.mode==PaintMode::Placement||studio.preview_override_active()||s.part_preview||s.wear_preview?"PREVIEW":studio.is_dirty()?"UNSAVED":s.pending_binding?"READY TO APPLY":"SAVED";
-            {
-                auto *draw=ImGui::GetWindowDrawList();
-                draw->PushClipRect({0,0},{float(w),stage_top},false);
-                ps_draw_brand(draw,g_font_main?g_font_main:font,font,px,crest_tex,studio.car_stem(),library_page?"DESIGN LIBRARY":direct_garage?"GARAGE":"PAINT SHOP");
-                const bool saved=std::string_view(status)=="SAVED";
-                const ImVec2 a{34.f*px,106.f*px},ts=font->CalcTextSizeA(11.f*px,FLT_MAX,0,status);
-                const ImVec2 b{a.x+ts.x+18.f*px,a.y+20.f*px};
-                draw->AddRectFilled(a,b,saved?paint_ui::tokens::col_saved_bg():paint_ui::tokens::col_dirty_bg(),4.f*px);
-                draw->AddRect(a,b,saved?paint_ui::tokens::col_saved_fg(135):paint_ui::tokens::col_amber(155),4.f*px);
-                paint_ui::kit::DrawShadowedText(draw,font,11.f*px,{a.x+9.f*px,a.y+(20.f*px-ts.y)*.5f},saved?paint_ui::tokens::col_saved_fg():paint_ui::tokens::col_dirty_fg(),status,px);
-                draw->PopClipRect();
-            }
-            if(!modal||s.mode==PaintMode::Camera) {
-                const bool header_active=!modal;
-                const float offset=w-1920*px;
-                auto header_at=[&](float x){ImGui::SetCursorPos({offset+x*px,4.f*px});};
-                if(library_page){
-                    header_at(1652);if(button("ps_library_filters","Filters",{112*px,40*px},s.library_page==2)){s.gallery_filters_open=!s.gallery_filters_open;}
-                    header_at(1780);if(button("ps_library_back","Back",{108*px,40*px}))ps_switch_tab(studio,PaintTab::Files);
-                }else if(direct_garage){
-                    header_at(1614);if(button("ps_cam_cycle","Camera",{132*px,40*px},header_active))begin_camera();
-                    header_at(1766);if(button("ps_exit","Return",{122*px,40*px},header_active))ps_request_exit(studio);
-                }else{
-                    auto history_button=[&](const char *id,const char *label,bool undo,bool enabled){
-                        const bool fired=button(id,"##history",{54*px,36*px},enabled);
-                        widgets.back().label=label;
-                        const ImVec2 a=ImGui::GetItemRectMin(),b=ImGui::GetItemRectMax();
-                        const float cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
-                        auto *draw=ImGui::GetWindowDrawList();const auto col=enabled?IM_COL32(236,239,241,255):IM_COL32(128,140,151,255);
-                        const float d=undo?-1.f:1.f;
-                        draw->PathClear();draw->PathArcTo({cx,cy-1*px},10*px,undo?3.28f:-.14f,undo?6.0f:-2.86f,18);draw->PathStroke(col,0,2*px);
-                        const ImVec2 tip{cx+10*px*d,cy-4*px};
-                        draw->AddLine({tip.x-6*px*d,tip.y-4*px},tip,col,2*px);
-                        draw->AddLine({tip.x-3*px*d,tip.y+7*px},tip,col,2*px);
-                        return fired;
-                    };
-                    header_at(1302);if(history_button("ps_undo","Undo",true,header_active&&studio.can_undo()&&!studio.edit_active()))studio.undo();
-                    header_at(1376);if(history_button("ps_redo","Redo",false,header_active&&studio.can_redo()&&!studio.edit_active()))studio.redo();
-                    header_at(1448);if(button("ps_cam_cycle","Camera",{170*px,36*px},header_active))begin_camera();
-                    header_at(1636);
-                    if(button("ps_save","Save & Apply",{162*px,36*px},s.mode==PaintMode::Browse&&!studio.edit_active()))ps_save_current(studio);
-                    header_at(1818);
-                    if(button("ps_exit","Exit",{70*px,36*px},header_active))ps_request_exit(studio);
-                }
-            }
-        }ImGui::End();
-        }
-        const float floating_nav_w=(library_page?820.f:direct_garage?626.f:724.f)*px;
-        if(!placing) {
-        if(window("##PaintShopTabs",(w-floating_nav_w)*.5f,32.f*px,floating_nav_w,44.f*px)) {
-            auto *nav_draw=ImGui::GetWindowDrawList();const auto nav_origin=ImGui::GetWindowPos();
-            nav_draw->PushClipRect(nav_origin,{nav_origin.x+floating_nav_w,nav_origin.y+44.f*px},false);
-            auto nav_at=[&](float x){ImGui::SetCursorPos({x*px,2.f*px});};
-            auto glyph=[&](float x,const char *label){
-                paint_ui::kit::DrawCapsuleGlyph(nav_draw,font,12.f*px,{nav_origin.x+x*px,nav_origin.y+10.f*px},label,px);
-            };
-            if(library_page){
-                glyph(12,s.last_input_pad?"LB":"Q");
-                nav_at(51);if(tab_button("ps_library_local","My Designs",160*px,true,s.library_page==0)){s.library_page=0;s.gallery_offset=0;}
-                nav_at(211);if(tab_button("ps_library_stock","Stock",90*px,true,s.library_page==3)){s.library_page=3;s.gallery_offset=0;}
-                nav_at(301);if(tab_button("ps_library_cached","Shared With Me",176*px,true,s.library_page==1)){s.library_page=1;s.gallery_offset=0;}
-                nav_at(477);if(tab_button("ps_library_room","This Room",136*px,true,s.library_page==4)){s.library_page=4;s.gallery_offset=0;}
-                nav_at(613);if(tab_button("ps_library_community","Community",142*px,true,s.library_page==2)){
-                    s.library_page=2;s.gallery_offset=0;if(gallery.configured()&&gallery.state()!=paint_gallery::State::Busy){s.gallery_own=false;public_search();}
-                }
-                glyph(774,s.last_input_pad?"RB":"E");
-            }else if(direct_garage) {
-                glyph(12,s.last_input_pad?"LB":"Q");
-                nav_at(51);if(tab_button("garage_home","Garage",114*px,!modal,!parts)){ps_cancel_preview(studio);native_garage::set_page(native_garage::Page::Garage);ps_mode(PaintMode::Browse,"garage_open_paint");}
-                nav_at(165);if(tab_button("garage_paint","Paint Shop",128*px,!modal,false)){native_garage::set_page(native_garage::Page::PaintShop);ps_switch_tab(studio,PaintTab::Base);}
-                nav_at(293);if(tab_button("garage_parts","Parts",104*px,!modal,parts)){ps_cancel_preview(studio);native_garage::set_page(native_garage::Page::Parts);ps_mode(PaintMode::Browse);}
-                nav_at(397);if(tab_button("garage_library","Design Library",164*px,!modal,false)){native_garage::set_page(native_garage::Page::PaintShop);ps_switch_tab(studio,PaintTab::Library);}
-                glyph(580,s.last_input_pad?"RB":"E");
-            } else {
-                constexpr PaintTab tabs[]={PaintTab::Base,PaintTab::Finish,PaintTab::Presets,PaintTab::Vinyl,PaintTab::Layers,PaintTab::Files};
-                constexpr const char *labels[]={"BASE PAINT","FINISH","PRESETS","VINYLS","LAYERS","SAVE"};
-                constexpr float widths[]={132,96,104,96,96,84};
-                auto *draw=ImGui::GetWindowDrawList();const auto origin=ImGui::GetWindowPos();
-                auto *display=g_font_main?g_font_main:font;
-                draw->PushClipRect(origin,{origin.x+floating_nav_w,origin.y+44.f*px},false);
-                paint_ui::kit::DrawCapsuleGlyph(draw,font,12.f*px,{origin.x+12.f*px,origin.y+10.f*px},s.last_input_pad?"LB":"Q",px);
-                paint_ui::kit::DrawCapsuleGlyph(draw,font,12.f*px,{origin.x+floating_nav_w-46.f*px,origin.y+10.f*px},s.last_input_pad?"RB":"E",px);
-                const auto active=s.tab==PaintTab::Tools||s.tab==PaintTab::Text?PaintTab::Vinyl:s.tab==PaintTab::Library?PaintTab::Files:s.tab;
-                float x=51.f*px;
-                for(int i=0;i<6;++i){
-                    const int t=static_cast<int>(tabs[i]);const float width=widths[i]*px;
-                    const ImVec2 a{origin.x+x,origin.y+2.f*px};const bool selected=active==tabs[i];
-                    const bool enabled=!modal&&s.mode==PaintMode::Browse&&(!studio.source_read_only()||tabs[i]==PaintTab::Files);
-                    ImGui::PushID(kPaintTabIds[t]);ImGui::SetCursorScreenPos(a);ImGui::BeginDisabled(!enabled);
-                    const bool clicked=ImGui::InvisibleButton("##paint_tab",{width,40.f*px});const bool hovered=ImGui::IsItemHovered();
-                    if(selected)paint_ui::kit::DrawSkewedTab(draw,a.x,a.y,width,40.f*px,14.f*px,px,amber_tex);
-                    if(i>0)draw->AddLine({a.x+14.f*px,a.y+7.f*px},{a.x,a.y+33.f*px},IM_COL32(255,255,255,36),px);
-                    const auto ts=display->CalcTextSizeA(17.f*px,FLT_MAX,0,labels[i]);
-                    paint_ui::kit::DrawShadowedText(draw,display,17.f*px,{a.x+7.f*px+(width-ts.x)*.5f,a.y+(40.f*px-ts.y)*.5f},
-                        selected?paint_ui::tokens::col_amber_bright():paint_ui::tokens::col_text_primary(hovered?255:175),labels[i],px,selected);
-                    if(register_item(kPaintTabIds[t],kPaintTabLabels[t],"tab",enabled,selected,clicked))ps_switch_tab(studio,tabs[i]);
-                    ImGui::EndDisabled();ImGui::PopID();x+=width;
-                }
-                draw->PopClipRect();
-            }
-            nav_draw->PopClipRect();
-        }ImGui::End();
-        }
-        const float compact_height=std::min(h-214.f*px,(no_parts?146.f:s.mode==PaintMode::Color?692.f:s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit?694.f:s.tab==PaintTab::Finish?(s.wear_open||finish_properties_open?680.f:555.f):s.tab==PaintTab::Presets?600.f:s.tab==PaintTab::Vinyl?650.f:s.tab==PaintTab::Files?560.f:650.f)*px);
+        zoom(library_page?(s.library_page==2?1.f:1.2f):kPanelZoom);
+        const float compact_height=std::min(dock_y-panel_top,(no_parts?146.f:s.mode==PaintMode::Color?692.f:s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit?694.f:s.tab==PaintTab::Finish?(s.wear_open||finish_properties_open?680.f:555.f):s.tab==PaintTab::Presets?600.f:s.tab==PaintTab::Vinyl?650.f:s.tab==PaintTab::Files?560.f:650.f)*px);
         if(!modal&&(!placing||!ps_on_car())) {
         if(window(library_page?"##GalleryBrowsePane":"##PaintShopDock",library_page?32*px:w-408*px,
-                  library_page?154*px:134*px,library_page?1120*px:376*px,
-                  library_page?754*px:compact_height)) {
+                  panel_top,library_page?1120*px:376*px,
+                  library_page?std::min(754*px,860*unit-panel_top):compact_height)) {
             at(library_page?0:18,library_page?2:14);heading(direct_garage?(parts?(part_selection.category.empty()?"PARTS":part_selection.category.c_str()):"GARAGE"):library_page?(s.library_page==2?"COMMUNITY DESIGNS":s.library_page==1?"SHARED WITH ME":s.library_page==3?"STOCK LIVERIES":s.library_page==4?"THIS ROOM":"MY DESIGNS"):s.tab==PaintTab::Base?(s.mode==PaintMode::Color?"COLOR PICKER":"BODY COLOR"):s.tab==PaintTab::Finish&&!s.wear_open?"PAINT FINISHES":kPaintTabLabels[static_cast<int>(s.tab)]);
             if(!direct_garage&&!library_page&&s.tab!=PaintTab::Base)divider();
             if(direct_garage) {
@@ -2299,9 +2149,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         else paint_shop_reference_cards::material_sample(draw,{a.x+40*px,a.y+36*px},25*px,color,card.kind);
                         const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+40*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
                         if(fire&&part){studio.set_applied_comparison(false);const auto rgba=color;ps_apply_part(studio,*part,rgba,card.kind);s.suppress_preview=true;}
-                        else if(fire){studio.set_applied_comparison(false);studio.fill_whole_car(studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
+                        else if(fire){studio.set_applied_comparison(false);ps_paint_body(studio,studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
                         else if(!studio.applied_comparison()&&((!s.last_input_pad&&!s.keyboard_nav&&ImGui::IsItemHovered())||((s.last_input_pad||s.keyboard_nav)&&s.focus==card.id&&!s.suppress_preview))&&!consumed){
-                            if(part)ps_preview_part(studio,*part,color,card.kind);else studio.set_preview_override(true,studio.color_rgba(),card.kind,true);
+                            if(part)ps_preview_part(studio,*part,color,card.kind);else ps_preview_body(studio,studio.color_rgba(),card.kind,true);
                             preview=true;}
                     }
                     if(!preview)ps_cancel_preview(studio);
@@ -2523,7 +2373,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(icon_tile("ps_layer_edit_"+id,"Move",tile_w,!layer.locked&&(layer.kind=="decal"||layer.kind=="text"))&&studio.begin_edit()){
                         s.selected_layer=layer.id;s.u=layer.uv_x;s.v=layer.uv_y;s.width=layer.uv_w;s.height=layer.uv_h;s.rotation=layer.rot_deg;s.mirror=layer.mirror_id!=0;s.mirror_mode=s.mirror?(layer.mirror_readable?1:2):0;s.transform_flip=layer.flip_x;s.projector_valid=true;s.last_transform_u=-1;s.projector_triangle=layer.projector_triangle;s.projector_mode=layer.projector_triangle!=UINT32_MAX;s.projector_depth=layer.projector_depth;s.projector_angle=layer.projector_angle;s.vinyl_skew=layer.skew;s.text_placement=layer.kind=="text";ps_mode(PaintMode::LayerEdit,"ps_transform_apply");}
                     ImGui::SameLine();
-                    if(icon_tile("ps_layer_del_"+id,"Delete",tile_w,!layer.locked&&layer.kind!="fill"))studio.delete_layer(layer.id);
+                    if(icon_tile("ps_layer_del_"+id,"Delete",tile_w,!layer.locked&&layer.kind!="fill")){const std::string name=layer.name;if(studio.delete_layer(layer.id))ps_show_toast("Deleted "+name+". Undo brings it back.");}
                     float op=layer.opacity;ImGui::SetNextItemWidth(120*px);ImGui::BeginDisabled(layer.locked);
                     const bool changed=slider("ps_layer_op_"+id,"Opacity",op,0,1,"%.2f",!layer.locked);
                     if(s.scalar_id.empty()&&ImGui::IsItemActivated())studio.begin_edit();
@@ -2541,7 +2391,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 static constexpr const char *labels[]={"Brush","Fill","Eraser","Eyedropper"};
                 for(int i=0;i<4;++i){if(i%2)ImGui::SameLine();if(button("ps_tool_"+std::to_string(i),labels[i],{162*px,40*px},!s.fill_preview,s.tool==static_cast<PaintTool>(i)))s.tool=static_cast<PaintTool>(i);}
                 if(s.tool==PaintTool::Fill){
-                    constexpr const char* targets[]={"Fill body","Fill picked panel","Fill selected layer","Fill selected layer on panel"};
+                    constexpr const char* targets[]={"Fill body and bumpers","Fill picked panel","Fill selected layer","Fill selected layer on panel"};
                     if(button("ps_fill_target",targets[s.fill_mode],{},!s.fill_preview))s.fill_mode=(s.fill_mode+1)%4;
                     ImGui::Text("Panel: %s",s.fill_part.empty()?"Pick a surface":s.fill_part.c_str());
                     color_widget("##fillColor",s.art_color);ImGui::SameLine();
@@ -2550,7 +2400,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(button("ps_fill_cancel","Cancel fill")){studio.cancel_edit();s.fill_preview=false;}
                     }else if(button("ps_fill_preview","Preview fill",{},(s.fill_mode==0||s.fill_mode==2||!s.fill_part.empty())&&(s.fill_mode<2||s.selected_layer!=0))&&studio.begin_edit()){
                         bool ok=true;
-                        if(s.fill_mode==0)studio.fill_whole_car(s.art_color,studio.active_finish());
+                        if(s.fill_mode==0)ok=studio.fill_whole_car(s.art_color,studio.active_finish());
                         else if(s.fill_mode==1)ok=studio.fill_part(s.fill_part,s.art_color);
                         else ok=studio.fill_raster_layer(s.selected_layer,s.art_color,s.fill_mode==3?s.fill_part:std::string{});
                         if(ok)s.fill_preview=true;else{studio.cancel_edit();ps_show_toast("No fillable area or the requested paint mask overlaps another panel.");}
@@ -2569,7 +2419,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             } else if(s.tab==PaintTab::Files) {
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,6*px});
                 if(button("ps_file_save","Save & Apply",{-1,36*px}))ps_save_current(studio);
-                if(button("ps_save_draft","Save Draft",{-1,36*px}))ps_result(studio.save_draft(),"Draft saved","Draft save failed");
+                if(button("ps_save_draft","Save Draft",{-1,36*px}))ps_save_draft(studio);
                 if(button("ps_save_as","Save As",{-1,36*px},!studio.source_read_only())){s.save_apply=false;s.save_exit=false;std::snprintf(s.text,sizeof(s.text),"New Design");ps_mode(PaintMode::SaveAs,"ps_save_as_confirm");}
                 if(button("ps_design_library","Design Library",{-1,36*px}))ps_switch_tab(studio,PaintTab::Library);
                 if(button("ps_recover","Recover Draft",{-1,36*px},studio.has_draft())){s.pending_preset="@recover";s.pending_stock=0;s.pending_design.clear();ps_mode(PaintMode::Replace,"ps_replace_cancel");}
@@ -2606,7 +2456,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         ImGui::GetWindowDrawList()->AddText({pos.x+10*scale,pos.y+17*scale},IM_COL32(177,188,197,255),"No preview");}
                     ImGui::SameLine();
                 };
-                const float gallery_card_w=366*px;
+                const float gallery_card_w=(ImGui::GetContentRegionAvail().x-24*px)/3;
                 auto gallery_card=[&](const std::string &id,const std::string &title,const std::string &meta,ui_preview::Pic pic,bool enabled=true){
                     ImGui::BeginGroup();
                     const ImVec2 pos=ImGui::GetCursorScreenPos();
@@ -2827,7 +2677,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
                 if(s.gallery_offset>=count&&s.gallery_offset>0)s.gallery_offset=0;
                 if(count>per_page){if(button("ps_library_previous","Previous",{},s.gallery_offset>0))s.gallery_offset-=per_page;ImGui::SameLine();
-                    ImGui::Text("%zu–%zu of %zu",s.gallery_offset+1,std::min(count,s.gallery_offset+per_page),count);ImGui::SameLine();
+                    ImGui::Text("%zu to %zu of %zu",s.gallery_offset+1,std::min(count,s.gallery_offset+per_page),count);ImGui::SameLine();
                     if(button("ps_library_next","Next",{},s.gallery_offset+per_page<count))s.gallery_offset+=per_page;}
 
             }
@@ -2835,12 +2685,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }
     }
     if((!modal||s.mode==PaintMode::Camera)&&!placing&&!direct_garage&&!studio.hud_hidden()&&!s.uv_split) {
-        const float panel_h=570*px;
+        zoom(kPanelZoom);
+        const float panel_h=std::min(570*px,(modal?dock_y:860*unit)-panel_top);
         if(s.tab==PaintTab::Vinyl||s.tab==PaintTab::Text||s.tab==PaintTab::Layers||s.mode==PaintMode::LayerEdit||s.mode==PaintMode::Placement){
-            if(window("##PaintShopLayers",30*px,stage_top+16*px,352*px,panel_h)){
+            if(window("##PaintShopLayers",30*px,panel_top,352*px,panel_h)){
                 heading("LAYERS");divider();
                 const auto layers=studio.layers();
-                ImGui::BeginChild("##layer_rows",{0,447*px},false);
+                ImGui::BeginChild("##layer_rows",{0,-46*px},false);
                 paint_ui::kit::DrawScrollRail(px);
                 for(auto it=layers.rbegin();it!=layers.rend();++it){
                     const auto &layer=*it;
@@ -2882,7 +2733,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const auto found=std::find_if(gallery.listings().begin(),gallery.listings().end(),[&](const auto &entry){return entry.revision==s.listing.revision;});
         if(found==gallery.listings().end()&&!gallery.listings().empty())s.listing=gallery.listings().front();
         else if(found!=gallery.listings().end())s.listing=*found;
-        if(window("##GalleryBrowseRail",w-742*px,154*px,710*px,752*px)){
+        zoom(1.f);
+        if(window("##GalleryBrowseRail",w-742*px,panel_top,710*px,dock_y-panel_top)){
             if(gallery.listings().empty()){heading("COMMUNITY DESIGNS",22.f);ImGui::TextDisabled("Select a listing to inspect it.");}
             else{
                 at(20,20);heading(s.listing.title.c_str(),24.f);
@@ -2915,7 +2767,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }ImGui::End();
     }
     if(!modal&&direct_garage&&parts&&!no_parts&&!studio.hud_hidden()&&!s.uv_split){
-        if(window("##GaragePartCategories",30*px,stage_top+16*px,352*px,572*px))
+        zoom(kPanelZoom);
+        if(window("##GaragePartCategories",30*px,panel_top,352*px,std::min(572*px,860*unit-panel_top)))
         {
             const auto parts_tex=ps_ensure_ui_texture(g_ps_parts_texture,paint_ui_assets::kPartsPng);
             auto category=[&](const std::string &id,const std::string &name,unsigned count,bool selected){
@@ -2934,7 +2787,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImGui::End();
     }
     if(part_inspection&&!studio.hud_hidden()){
-        if(window("##GarageFitPreview",w-408*px,134*px,376*px,704*px)){
+        zoom(kPanelZoom);
+        if(window("##GarageFitPreview",w-408*px,panel_top,376*px,std::min(704*px,dock_y-panel_top))){
             const bool offer=!part_fit.inspection_only&&!part_fit.already_installed;
             at(18,16);heading(part_fit.inspection_only?"FITTED COMPONENT":"PART FIT & EFFECTS",20.f);
             ImGui::PushID(static_cast<int>(s.pending_part));
@@ -2980,11 +2834,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool review=s.mode==PaintMode::Share||s.mode==PaintMode::GalleryDetail||s.mode==PaintMode::External;
         const bool saving=s.mode==PaintMode::Saving;
         const bool importing=s.mode==PaintMode::Import;
-        const float mw=std::min(w*.88f,(regions?376.f:s.mode==PaintMode::Exit||s.mode==PaintMode::Replace||s.mode==PaintMode::Commands?520.f:saving?880.f:importing?1192.f:review?1410.f:1200.f)*px);
+        zoom(regions||camera_mode?kPanelZoom:review?1.f:1.22f);
+        const float mw=std::min(w*.88f,(regions?376.f:s.mode==PaintMode::Exit||s.mode==PaintMode::DraftFound||s.mode==PaintMode::Replace||s.mode==PaintMode::Commands?520.f:saving?880.f:importing?1192.f:review?1410.f:1200.f)*px);
         const auto region_rows=[&]{size_t n=studio.paintable_parts().size();if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets)n+=studio.supports_part(part.part);return n;};
-        const float mh=std::min(h*.82f,(regions?192.f+49.f*region_rows():s.mode==PaintMode::Exit?396.f:s.mode==PaintMode::Replace?466.f:s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:690.f)*px);
-        const float modal_y=saving||importing?(h-1080.f*px)*.5f+(saving?306.f:310.f)*px:(h-mh)*.5f;
-        if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?h-320*px:regions?134*px:modal_y,camera_mode?350*px:mw,camera_mode?240*px:mh)) {
+        const bool region_match=regions&&!(s.tab==PaintTab::Finish&&s.wear_open)&&studio.body_coat()&&!ps_separate_areas(studio).empty();
+        const bool bumpers_missed=s.mode==PaintMode::Exit&&ps_bumpers_missed(studio);
+        const float mh=std::min(h*.82f,(regions?192.f+49.f*(region_rows()+region_match):s.mode==PaintMode::DraftFound?300.f:s.mode==PaintMode::Exit?(bumpers_missed?500.f:396.f):s.mode==PaintMode::Replace?(s.pending_preset.empty()||s.pending_preset=="@recover"||s.pending_preset=="reset_stock"?330.f:466.f):s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:690.f)*px);
+        const float modal_y=(h-mh)*.5f;
+        if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?dock_y-240*px:regions?panel_top:modal_y,camera_mode?350*px:mw,camera_mode?240*px:mh)) {
             if(s.mode==PaintMode::Saving) {
                 at(28,22);heading("SAVING & APPLYING",30.f);
                 auto *draw=ImGui::GetWindowDrawList();const auto origin=ImGui::GetWindowPos();
@@ -2995,29 +2852,53 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(28,400);ImGui::TextDisabled("The working design stays available if saving is cancelled.");
                 at(28,470);if(button("ps_save_cancel",studio.save_cancelling()?"Cancelling after current file":"Cancel save",{mw-56*px,50*px},!studio.save_cancelling()))studio.cancel_save_apply();
             } else if(s.mode==PaintMode::Exit) {
-                heading("UNSAVED CHANGES",25.f);divider();ImGui::TextWrapped("Choose how to leave the Paint Shop. Your previously applied design remains available.");divider();
+                heading("UNSAVED CHANGES",25.f);divider();ImGui::TextWrapped("The car only wears this paint after Save & Apply. A draft waits here for next time.");divider();
+                if(bumpers_missed){
+                    ImGui::TextWrapped("The bumpers still have their factory rust.");
+                    if(button("ps_modal_bumpers","Paint the bumpers to match",{-1,40*scale})&&studio.fill_whole_car(studio.color_rgba(),studio.active_finish()))ps_show_toast("Body and bumpers painted");
+                }
                 if(button("ps_modal_save","Save & Apply & Exit",{-1,40*scale}))ps_save_current(studio);
                 if(button("ps_modal_draft","Save Draft & Exit",{-1,40*scale})){if(studio.save_draft())ps_finish_exit(studio,true);else ps_show_toast("Could not save draft. Keep editing or retry.");}
                 if(button("ps_modal_discard","Discard Unsaved & Exit",{-1,40*scale}))ps_finish_exit(studio,true);
                 if(button("ps_modal_cancel","Keep Editing",{-1,40*scale}))ps_mode(PaintMode::Browse);
+            } else if(s.mode==PaintMode::DraftFound) {
+                heading("UNFINISHED PAINT",25.f);divider();ImGui::TextWrapped("This car has paint you had not put on it yet. Do you want to carry on with it?");divider();
+                if(button("ps_draft_continue","Carry on painting",{-1,40*scale})){ps_result(studio.recover_draft(),"Unfinished paint opened. Save & Apply puts it on the car","Unable to open the unfinished paint");ps_mode(PaintMode::Browse);}
+                if(button("ps_draft_later","Start from the paint on the car",{-1,40*scale})){ps_mode(PaintMode::Browse);ps_show_toast("Your unfinished paint stays in Files, Recover Draft");}
             } else if(s.mode==PaintMode::PartTarget) {
                 heading("PAINT REGION",21.f);divider();ImGui::TextWrapped("Panels that share texture space may change together.");
                 const char *target_return=s.tab==PaintTab::Finish&&s.wear_open?"ps_wear_target":"ps_swatch_0";
-                if(button("ps_target_all","All body panels",{-1,40*px},true,s.paint_target.empty())){s.paint_target.clear();ps_mode(PaintMode::Browse,target_return);}
+                const bool wear=s.tab==PaintTab::Finish&&s.wear_open;
+                if(button("ps_target_all",!wear&&studio.supports_part(paint_studio::CarPart::FrontBumper)?"Whole body and bumpers":"Whole body",{-1,40*px},true,s.paint_target.empty())){s.paint_target.clear();ps_mode(PaintMode::Browse,target_return);}
                 for(const auto &part:studio.paintable_parts())if(button("ps_target_"+part,ps_clean_panel_name(part).c_str(),{-1,40*px},true,s.paint_target==part)){s.paint_target=part;ps_mode(PaintMode::Browse,target_return);}
-                if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets){
+                if(region_match&&button("ps_target_match","Paint it all one colour",{-1,40*px})){
+                    ps_result(studio.match_everything_to_body(),"Panels and bumpers now match the body","Unable to match the body");ps_mode(PaintMode::Browse,target_return);}
+                if(!wear)for(const auto &part:kPaintPartTargets){
                     if(!studio.supports_part(part.part))continue;
-                    const bool painted=studio.part_coats()[part.part].painted;
-                    if(button(part.id,part.label,{painted?210*px:-1,40*px},true,s.paint_target==part.target)){s.paint_target=part.target;ps_mode(PaintMode::Browse,target_return);}
+                    const auto body=studio.body_coat();
+                    const auto coat=studio.part_coats()[part.part];
+                    const bool painted=coat.painted;
+                    const bool can_match=ps_is_bumper(part.part)&&body&&!(painted&&Studio::follows_body(coat,body));
+                    if(button(part.id,part.label,{can_match?painted?120*px:210*px:painted?210*px:-1,40*px},true,s.paint_target==part.target)){s.paint_target=part.target;ps_mode(PaintMode::Browse,target_return);}
+                    if(can_match){
+                        ImGui::SameLine();
+                        if(button(std::string(part.id)+"_match","Match body",{painted?104*px:-1,40*px}))
+                            ps_result(studio.set_part_coat(part.part,*body),std::string(part.label)+" matches the body","Unable to change this part");
+                    }
                     if(!painted)continue;
                     ImGui::SameLine();
                     if(button(std::string(part.id)+"_original","Original",{-1,40*px})){
-                        ps_result(studio.set_part_coat(part.part,{}),std::string(part.label)+" back to original","Unable to change this part");}
+                        paint_studio::PartCoat original;original.factory=ps_is_bumper(part.part);
+                        ps_result(studio.set_part_coat(part.part,original),std::string(part.label)+" back to original","Unable to change this part");}
                 }
                 if(button("ps_target_cancel","Cancel",{-1,40*px}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Replace) {
                 const bool racing=!s.pending_preset.empty()&&s.pending_preset!="@recover"&&s.pending_preset!="reset_stock";
-                ImGui::TextColored(accent,racing?"RACING PRESET OPTIONS":"OPEN / REPLACE WORKING DESIGN");ImGui::TextWrapped(racing?"Add editable artwork, replace the working design, or create an independent saved variant.":"Your current working design will be replaced. Save a draft first if you want to keep it.");
+                ImGui::TextColored(accent,racing?"RACING PRESET OPTIONS":"OPEN / REPLACE WORKING DESIGN");const bool factory=s.pending_stock||s.pending_preset=="reset_stock";
+                ImGui::TextWrapped(racing?s.pending_preset=="m3_gtr"?"Add editable artwork, or replace everything: the vinyls, panel, bumper and rim paint on the car go. Undo brings them back."
+                                                                       :"Add editable artwork, or replace the vinyls and panel paint on the car. Undo brings them back."
+                    :factory?"This puts the factory paint back. Your colours, vinyls, bumper, rim and interior paint go. Undo brings them back."
+                    :studio.is_dirty()?"This opens in place of the paint you are working on, which will be kept in the Design Library.":"This opens in place of the paint you are working on.");
                 if(racing){
                     if(button("ps_preset_preview",s.preset_preview?"Restore working design":"Preview replacement",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
@@ -3032,15 +2913,24 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         std::snprintf(s.text,sizeof(s.text),"%s variant",studio.title().c_str());s.text_target=7;ps_mode(PaintMode::LayerName,"ps_text_done");
                     }
                 }
-                if(!s.preset_preview&&studio.is_dirty()&&button("ps_replace_draft","Save Draft",{-1,42*scale}))ps_result(studio.save_draft(),"Draft saved","Draft save failed");
-                if(button("ps_replace_confirm",racing?"Replace design":"Open selected design",{-1,42*scale})) {
+                if((racing||factory)&&!s.preset_preview&&studio.is_dirty()&&button("ps_replace_draft","Save Draft",{-1,42*scale}))ps_save_draft(studio);
+                if(button("ps_replace_confirm",racing?"Replace design":factory?"Use factory paint":"Open it",{-1,42*scale})) {
                     bool ok=false;
+                    // Opening another design clears Undo, so unsaved work goes to the library first.
+                    std::string kept;
+                    if(!racing&&!factory&&studio.is_dirty()&&!studio.source_read_only()){
+                        kept=studio.title().substr(0,100)+" (unsaved)";
+                        if(!studio.save_as(kept,false)){ps_result(false,"","Could not keep your current paint, so nothing was opened. Free some disk space and retry.");kept="!";}
+                        s.library_refresh=true;
+                    }
+                    if(kept=="!"){}
+                    else
                     if(s.preset_preview){ok=studio.commit_edit();s.preset_preview=false;}
                     else if(!s.pending_design.empty()){ok=studio.load_design(s.pending_stem,s.pending_design);if(ok)s.pending_binding=true;}
                     else if(s.pending_preset=="@recover")ok=studio.recover_draft();
                     else if(!s.pending_preset.empty())ok=studio.apply_racing_preset(s.pending_preset);
                     else if(s.pending_stock)ok=studio.apply_stock_livery(s.pending_stock);
-                    ps_result(ok,"Working design loaded","Unable to load design");if(ok)ps_mode(PaintMode::Browse);
+                    if(kept!="!")ps_result(ok,!kept.empty()?"Opened. Your earlier paint is in the Design Library as \""+kept+"\"":racing||factory?"Done. Undo brings your earlier paint back":"Opened","Unable to load design");if(ok)ps_mode(PaintMode::Browse);
                 }
                 if(button("ps_replace_cancel","Cancel",{-1,42*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact) {
@@ -3069,7 +2959,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(hex&&button("ps_hex_done","Done",{-1,37*scale})) {uint32_t parsed;if(ps_parse_hex_rgb(dst,parsed)){s.candidate=parsed;ps_mode(PaintMode::Color,"ps_custom_apply");}else ps_show_toast("Enter exactly six RGB hex digits");}
                 if(save&&button("ps_save_as_confirm",s.save_apply?"Save & Apply":"Save Design",{-1,37*scale},dst[0]!=0)){
                     if(s.save_apply){if(studio.begin_save_apply(dst))ps_mode(PaintMode::Saving,"ps_save_cancel");else ps_show_toast("Unable to begin save. Choose a valid name.");}
-                    else if(studio.save_as(dst,false)){ps_show_toast("Design saved");ps_mode(PaintMode::Browse);}else ps_show_toast("Unable to save design. Choose a valid name.");
+                    else if(studio.save_as(dst,false)){ps_show_toast("Design saved. The car wears it after Save & Apply");ps_mode(PaintMode::Browse);}else ps_show_toast("Unable to save design. Choose a valid name.");
                 }
                 if(layer_name&&button("ps_text_done",s.text_target>=6?"Save":"Apply name",{-1,37*scale},dst[0]!=0)){
                     bool ok=false;
@@ -3402,9 +3292,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             } else if(s.mode==PaintMode::Commands) {
                 heading("PAINT SHOP COMMANDS",25.f);divider();
                 if(button("ps_save","Save & Apply",{-1,40*scale})&&ps_save_current(studio))ps_mode(PaintMode::Browse);
-                if(button("ps_save_draft","Save Draft",{-1,40*scale})){ps_result(studio.save_draft(),"Draft saved","Draft failed");ps_mode(PaintMode::Browse);}
-                if(button("ps_command_undo","Undo",{-1,40*scale},studio.can_undo())){studio.undo();ps_mode(PaintMode::Browse);}
-                if(button("ps_command_redo","Redo",{-1,40*scale},studio.can_redo())){studio.redo();ps_mode(PaintMode::Browse);}
+                if(button("ps_save_draft","Save Draft",{-1,40*scale})){ps_save_draft(studio);ps_mode(PaintMode::Browse);}
+                if(button("ps_command_undo","Undo",{-1,40*scale},studio.can_undo())){ps_step_history(studio,false);ps_mode(PaintMode::Browse);}
+                if(button("ps_command_redo","Redo",{-1,40*scale},studio.can_redo())){ps_step_history(studio,true);ps_mode(PaintMode::Browse);}
                 if(button("ps_command_cancel","Keep editing",{-1,40*scale}))ps_mode(PaintMode::Browse);
             } else if(s.mode==PaintMode::Camera) {
                 at(18,14);heading("CAMERA ADJUST",20.f);
@@ -3415,7 +3305,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(18,170);if(button("ps_camera_quick_reset","Reset view",{146*px,32*px}))studio.set_camera_preset(studio.active_preset(),false);
                 at(172,170);if(button("ps_camera_done","Done",{146*px,32*px}))ps_mode(s.camera_return_mode,s.camera_return_focus.c_str());
                 at(18,208);if(button("ps_camera_cancel","Restore camera",{300*px,27*px}))ps_cancel(studio);
-                if(window("##PaintCameraFlyout",w-408*px,134*px,376*px,286*px)){
+                if(window("##PaintCameraFlyout",w-408*px,panel_top,376*px,286*px)){
                     at(22,14);heading("CAMERA PRESETS",20.f);divider();
                     constexpr const char *views[]={"Hero","Left","Right","Front","Rear","Roof","Hood"};
                     static_assert(std::size(views)==static_cast<int>(paint_studio::CameraPreset::Count));
@@ -3432,7 +3322,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             }
         }ImGui::End();
     }
-    bool over_control=false;
+    zoom(1.f);
+    bool over_control=over_frame;
     if(placing&&!modal&&ps_placing()) {
         static paint_place::View view;
         static const Config menu_defaults;
@@ -3574,69 +3465,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(!drawing&&s.drawing){if(s.tool==PaintTool::Brush||s.tool==PaintTool::Eraser)studio.commit_edit();s.drawing=false;}
     }
     const bool camera_surface=s.mode==PaintMode::Camera&&ps_mouse_allowed()&&!io.WantCaptureMouse&&g_my>=stage_top&&g_my<dock_y;
-    if((!modal&&surface)||camera_surface){if(rmb){if(s.mode==PaintMode::Camera&&s.camera_pan)studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);else studio.orbit_camera(dx*turn,dy*turn*.85f);}else if(mmb){studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);}if(s.wheel_delta!=0)studio.zoom_camera(-s.wheel_delta*.55f);}
+    if((!modal&&surface)||(camera_surface&&!over_frame)){if(rmb){if(s.mode==PaintMode::Camera&&s.camera_pan)studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);else studio.orbit_camera(dx*turn,dy*turn*.85f);}else if(mmb){studio.pan_camera(-dx*turn*.67f,dy*turn*.67f);}if(s.wheel_delta!=0)studio.zoom_camera(-s.wheel_delta*.55f);}
+    if(!studio.hud_hidden()&&!placing)draw_frame();
     s.previous_lmb=lmb;s.wheel_delta=0;s.select_id.clear();
-    if(!studio.hud_hidden()&&!placing) {
-    if(window("##PaintShopFooter",0,h-footer_h,w,footer_h)){
-        using Hint=std::pair<const char*,const char*>;
-        std::vector<Hint> hints;
-        // A says what it will do to the control that has focus.
-        std::string action="Select";
-        if(const auto it=std::find_if(widgets.begin(),widgets.end(),[&](const auto &item){return item.id==s.focus;});it!=widgets.end()){
-            if(it->role=="slider")action="Adjust "+it->label;
-            else if(s.mode==PaintMode::Browse&&s.tab==PaintTab::Vinyl&&it->id.starts_with("ps_vinyl_"))action="Place";
-            else if(it->id.starts_with("ps_stack_")&&it->id!="ps_stack_add")action="Edit layer";
-            else if(it->id.starts_with("ps_layer_select_"))action="Select";
-            else if(it->role=="swatch")action="Apply";
-            else if(const auto colon=it->label.find(':');colon!=std::string::npos)action="Change "+it->label.substr(0,colon);
-            else if(!it->label.empty()&&it->label.size()<=22&&!it->label.starts_with("##"))action=it->label;
-        }
-        const bool in_settings=(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)&&!s.focus.empty()&&s.focus!=(s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply");
-        if(s.last_input_pad){
-            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"LS","Adjust"},{"D-pad","Small steps"},{"X","Type a number"},{"Y","Reset"},{"A","Keep"},{"B","Put back"}};
-            else if(s.mode==PaintMode::Camera)hints={{"RS","Orbit"},{"LT/RT","Zoom"},{"D-pad","View preset"},{"A","Select"},{"Y","Done"},{"B","Restore camera"}};
-            else if(in_settings)hints={{"D-pad","Choose"},{"A",action.c_str()},{"View","Back to car"},{"Y","Camera"},{"B","Cancel"}};
-            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"LS","Move"},{"D-pad","Nudge"},{"RS","Turn"},{"LT/RT","Size"},{"LB+RS","Look around"},{"View","Settings"},{"A","Place"},{"B","Cancel"}};
-            else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LS","Aim at paint"},{"D-pad","Fine"},{"A","Sample"},{"B","Cancel eyedropper"}};
-            else if(s.mode==PaintMode::Color)hints={{"LS","Hue / saturation"},{"D-pad","Fine"},{"LT/RT","Value"},{"A","Done"},{"B","Cancel"}};
-            else if(modal)hints={{"D-pad","Navigate"},{"A",action.c_str()},{"B","Cancel"}};
-            else if(direct_garage)hints={{"D-pad","Navigate"},{"A","Open"},{"B","Return"},{"Y","Camera"},{"RS","Orbit"}};
-            else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"A",action.c_str()},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
-            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action.c_str()},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush / UV"},{"Y","Camera"},{"B","Back"}};
-            else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
-            else hints={{"D-pad","Navigate"},{"A",action.c_str()},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
-        }else{
-            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"← / →","Fine adjust"},{"Enter","Commit"},{"Esc","Cancel"}};
-            else if(s.mode==PaintMode::Camera)hints={{"RMB","Orbit"},{"Wheel","Zoom"},{"Enter","Done"},{"Esc","Restore camera"}};
-            else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"Drag","Move"},{"Arrows","Nudge"},{"[ / ]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
-            else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"LMB","Sample paint"},{"Esc","Cancel eyedropper"}};
-            else if(s.mode==PaintMode::Color)hints={{"Drag","Hue / saturation"},{"HEX","Exact color"},{"Enter","Apply"},{"Esc","Cancel"}};
-            else if(modal)hints={{"Click / Tab","Navigate"},{"Enter","Confirm"},{"Esc","Cancel"}};
-            else if(library_page)hints={{"LMB","Browse"},{"Q/E","Tab"},{"Esc","Back"}};
-            else hints={{"LMB","Select"},{"Q/E","Tab"},{"RMB","Orbit"},{"Wheel","Zoom"},{"Ctrl+S","Save"},{"Ctrl+Z","Undo"},{"Esc","Back"}};
-        }
-        auto *draw=ImGui::GetWindowDrawList();const auto pos=ImGui::GetWindowPos();
-        const float text_size=13*px,y=pos.y+18*px;
-        draw->PushClipRect(pos,{float(w),float(h)},false);
-        paint_ui::kit::DrawHorizonHairline(draw,0,float(w),pos.y,px,1.f);
-        float x=44*px;
-        for(const auto &hint:hints){
-            const auto key_size=font->CalcTextSizeA(text_size,FLT_MAX,0,hint.first);
-            const auto label_size=font->CalcTextSizeA(text_size,FLT_MAX,0,hint.second);
-            const float badge_w=std::max(34.f*px,key_size.x+14.f*px);
-            if(x+badge_w+label_size.x+40*px>w-168*px)break;
-            const float used=paint_ui::kit::DrawCapsuleGlyph(draw,font,11.f*px,{x,y},hint.first,px);
-            paint_ui::kit::DrawShadowedText(draw,font,text_size,{x+used+10.f*px,y+5.f*px},
-                                            paint_ui::tokens::col_text_primary(235),hint.second,px);
-            x+=used+label_size.x+38.f*px;
-        }
-        const char *device=s.last_input_pad?"CONTROLLER":"KEYBOARD / MOUSE";
-        const auto device_size=font->CalcTextSizeA(17*px,FLT_MAX,0,device);
-        draw->AddText(font,17*px,{w-device_size.x-26*px,y+4*px},IM_COL32(179,188,196,255),device);
-        draw->PopClipRect();
-    }ImGui::End();
-    }
-    if(!s.toast_msg.empty()&&platform_time_us()<s.toast_until_us){const auto size=ImGui::CalcTextSize(s.toast_msg.c_str());const ImVec2 a{w-size.x-32*scale,stage_top+16*scale},b{w-12*scale,a.y+size.y+20*scale};dl->AddRectFilled(a,b,IM_COL32(26,36,28,247),4*scale);dl->AddRect(a,b,IM_COL32(255,177,71,220),4*scale);dl->AddText({a.x+10*scale,a.y+10*scale},IM_COL32_WHITE,s.toast_msg.c_str());}
+    zoom(1.25f);
+    if(!s.toast_msg.empty()&&platform_time_us()<s.toast_until_us){const auto size=ImGui::CalcTextSize(s.toast_msg.c_str());const ImVec2 a{(w-size.x)*.5f-10*scale,stage_top+16*scale},b{(w+size.x)*.5f+10*scale,a.y+size.y+20*scale};dl->AddRectFilled(a,b,IM_COL32(26,36,28,247),4*scale);dl->AddRect(a,b,IM_COL32(255,177,71,220),4*scale);dl->AddText({a.x+10*scale,a.y+10*scale},IM_COL32_WHITE,s.toast_msg.c_str());}
     ImGui::PopStyleColor(19);ImGui::PopStyleVar(9);io.FontGlobalScale=prev_scale;ImGui::PopFont();
     if(mode_at_layout==s.mode&&tab_at_layout==s.tab&&page_at_layout==native_garage::page()){
         s.controls=widgets;
@@ -3649,7 +3482,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         switch(mode) {
         case PaintMode::Browse:return "browse";case PaintMode::Color:return "color";case PaintMode::Hex:return "hex";
         case PaintMode::Placement:return "placement";case PaintMode::LayerEdit:return "layer_edit";case PaintMode::Text:return "text";
-        case PaintMode::Exit:return "exit";case PaintMode::Replace:return "replace";case PaintMode::Import:return "import";
+        case PaintMode::DraftFound:return "draft";case PaintMode::Exit:return "exit";case PaintMode::Replace:return "replace";case PaintMode::Import:return "import";
         case PaintMode::FileBrowser:return "file_browser";case PaintMode::SaveAs:return "save_as";case PaintMode::Commands:return "commands";
         case PaintMode::Camera:return "camera";case PaintMode::ConfirmPart:return "confirm_part";case PaintMode::LayerName:return "layer_name";
         case PaintMode::Share:return "share";case PaintMode::External:return "external";case PaintMode::GalleryDetail:return "gallery_detail";

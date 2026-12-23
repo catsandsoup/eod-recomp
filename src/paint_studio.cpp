@@ -1181,6 +1181,8 @@ bool surface_from_name(std::string_view name, PaintSurface &out) {
     return false;
 }
 
+static uint8_t read_paint_effect(const JsonVal &object);
+
 namespace {
 constexpr const char *kBumperFiles[] = {"front_bumper.png", "rear_bumper.png"};
 constexpr const char *kCoatKeys[] = {"front_bumper", "rear_bumper", "rims", "interior"};
@@ -1190,9 +1192,14 @@ std::string part_coats_json(const PartCoats &coats) {
     std::string out;
     for (int n = 0; n < int(CarPart::Count); ++n) {
         const auto &coat = coats[static_cast<CarPart>(n)];
-        if (!coat.painted) continue;
+        if (!coat.painted && !coat.factory) continue;
         out += (out.empty() ? "" : ", ") + ("\"" + std::string(kCoatKeys[n])) + "\": {\"rgba\": " + std::to_string(coat.rgba) +
-               ", \"finish\": \"" + finish_kind_name(coat.finish) + "\"}";
+               ", \"finish\": \"" + finish_kind_name(coat.finish) + "\"";
+        if (!coat.painted) out += ", \"factory\": true";
+        else if (const auto &m = coat.material; m != material_properties(coat.finish))
+            out += ", \"roughness\": " + std::to_string(m.roughness) + ", \"metallic\": " + std::to_string(m.metallic) +
+                   ", \"clearcoat\": " + std::to_string(m.clearcoat) + ", \"paint_effect\": " + std::to_string(unsigned(m.effect));
+        out += "}";
     }
     return out.empty() ? out : "  \"part_coats\": {" + out + "},\n";
 }
@@ -1206,8 +1213,19 @@ bool read_part_coats(const JsonVal &design, PartCoats &coats) {
         if (!item) continue;
         const double rgba = item->find("rgba") ? item->find("rgba")->as_num(-1) : -1;
         if (!(rgba >= 0 && rgba <= UINT32_MAX)) return false;
-        coats[static_cast<CarPart>(n)] = {true, static_cast<uint32_t>(rgba) | 0xFFu,
+        auto &coat = coats[static_cast<CarPart>(n)];
+        if (item->find("factory") && item->find("factory")->as_bool(false)) { coat.factory = true; continue; }
+        coat = {true, static_cast<uint32_t>(rgba) | 0xFFu,
             finish_kind_from_name(item->find("finish") ? item->find("finish")->as_str() : "")};
+        coat.material = material_properties(coat.finish);
+        const auto level = [&](const char *name, float &value, float low) {
+            const double read = item->find(name) ? item->find(name)->as_num(value) : value;
+            if (std::isfinite(read)) value = clampf(static_cast<float>(read), low, 1.f);
+        };
+        level("roughness", coat.material.roughness, .05f);
+        level("metallic", coat.material.metallic, 0.f);
+        level("clearcoat", coat.material.clearcoat, 0.f);
+        if (item->find("paint_effect")) coat.material.effect = read_paint_effect(*item);
     }
     return true;
 }
@@ -1237,7 +1255,7 @@ PartImages saved_part_images(const std::filesystem::path &dir, const JsonVal &de
         const auto &coat = coats[static_cast<CarPart>(n)];
         if (!read_png_rgba(host_path_utf8(dir / kBumperFiles[n]), image.width, image.height, image.rgba)) image = {};
         image.pbr = coat.painted;
-        if (coat.painted) image.material = material_properties(coat.finish);
+        if (coat.painted) image.material = coat.material;
     }
     parts.rims = coats.rims.painted;
     parts.rims_rgba = coats.rims.rgba;
@@ -1474,6 +1492,7 @@ std::string Studio::game_data_root() const {
 bool Studio::open(uint32_t vehicle_id, int garage_slot, const std::string &car_stem, uint32_t model_handle,
                   const std::vector<uint32_t> &compatible_stock_ids) {
     if (save_job_) return false;
+    stop_autosave();
     if (car_stem_ != sanitize_stem(car_stem)) {
         triangles_.clear();
         bvh_nodes_.clear();
@@ -1613,6 +1632,7 @@ void Studio::close(bool save_changes) {
     }
     if (edit_active_) cancel_edit();
     stop_external_edit();
+    stop_autosave();
     if (save_changes) {
         if (!save_current()) return;
     }
@@ -2356,6 +2376,7 @@ void Studio::record_undo(UndoSnapshot snap) {
     if (undo_count_ < kMaxUndoSteps) ++undo_count_;
     redo_count_ = 0;
     redo_head_ = 0;
+    ++change_serial_;
 }
 
 void Studio::push_undo_snapshot() {
@@ -2398,6 +2419,35 @@ bool Studio::cancel_edit() {
 
 void Studio::apply_snapshot(const UndoSnapshot &snap) {
     preview_override_active_ = false;
+    ++change_serial_;
+    last_change_ = [&]() -> std::string {
+        if (snap.width != width_ || snap.height != height_) return "texture size";
+        const auto base = [](const std::vector<Layer> &layers) {
+            return layers.empty() || (layers.front().kind != "fill" && layers.front().kind != "stock") ? nullptr : &layers.front();
+        };
+        const Layer *was = base(layers_), *now = base(snap.layers);
+        if (!was != !now || (was && !(*was == *now))) return "body paint";
+        const bool front = snap.parts.front != part_coats_.front, rear = snap.parts.rear != part_coats_.rear;
+        if (front && rear) return "bumper paint";
+        if (front || rear) return front ? "front bumper paint" : "rear bumper paint";
+        if (snap.parts.rims != part_coats_.rims) return "rim paint";
+        if (snap.parts.interior != part_coats_.interior) return "interior paint";
+        const auto missing = [](const std::vector<Layer> &from, const std::vector<Layer> &in) -> const Layer * {
+            for (const auto &layer : from)
+                if (std::none_of(in.begin(), in.end(), [&](const Layer &other) { return other.id == layer.id; })) return &layer;
+            return nullptr;
+        };
+        if (const auto *layer = missing(snap.layers, layers_)) return layer->name;
+        if (const auto *layer = missing(layers_, snap.layers)) return layer->name;
+        for (const auto &layer : snap.layers) {
+            const auto old = std::find_if(layers_.begin(), layers_.end(), [&](const Layer &other) { return other.id == layer.id; });
+            const auto a = layer_rasters_.find(layer.id);
+            const auto b = snap.rasters.find(layer.id);
+            if (!(*old == layer) || (a == layer_rasters_.end()) != (b == snap.rasters.end()) ||
+                (a != layer_rasters_.end() && a->second != b->second)) return layer.name;
+        }
+        return "layer order";
+    }();
     layers_ = snap.layers;
     layer_rasters_ = snap.rasters;
     next_layer_id_ = snap.next_layer_id;
@@ -2477,6 +2527,8 @@ PaintMaterial material_properties(FinishKind finish) {
     }
 }
 
+constexpr std::string_view kPanelPaint = "Panel paint: ";
+
 // Transparent artwork layers add color without opting the entire car out of
 // its authored base material. Only a new base or a baked material import can
 // replace the material represented by the single car-wide shader.
@@ -2500,19 +2552,78 @@ bool Studio::set_base_material(PaintMaterial material) {
     });
     if (it == layers_.end()) return false;
     push_undo_snapshot();
+    const auto before = body_coat();
     material.roughness = clampf(material.roughness, 0.05f, 1.0f);
     material.metallic = clampf(material.metallic, 0.0f, 1.0f);
     material.clearcoat = clampf(material.clearcoat, 0.0f, 1.0f);
     it->material = material;
     it->pbr = true;
+    carry_bumpers(before, false);
     dirty_ = true;
     preview_override_active_ = false;
     composite_and_upload();
     return true;
 }
 
-void Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) {
-    if (source_read_only_ || (!layers_.empty() && (layers_.front().kind == "fill" || layers_.front().kind == "stock") && layers_.front().locked)) return;
+std::optional<PartCoat> Studio::body_coat() const {
+    if (layers_.empty()) return {};
+    const auto &base = layers_.front();
+    if (base.kind != "fill" && !(base.kind == "stock" && base.stock_tinted)) return {};
+    return PartCoat{true, base.color_rgba | 0xFFu, base.finish, false, base.pbr ? base.material : material_properties(base.finish)};
+}
+
+// Call after repainting the body: bumpers still wearing its previous paint change with it.
+void Studio::carry_bumpers(const std::optional<PartCoat> &before, bool unpainted_too) {
+    const auto after = body_coat();
+    if (!after) return;
+    for (const auto part : {CarPart::FrontBumper, CarPart::RearBumper})
+        if (auto &coat = part_coats_[part]; supports_part(part) && (coat.painted || unpainted_too) && follows_body(coat, before)) coat = *after;
+}
+
+// The coats on screen, which include the colour under the pointer.
+PartCoats Studio::shown_coats() const {
+    PartCoats coats = part_coats_;
+    const auto body = body_coat();
+    if (!preview_override_active_ || (preview_finish_only_ && !body)) return coats;
+    const PartCoat next{true, (preview_finish_only_ ? body->rgba : preview_override_rgba_) | 0xFFu, preview_override_finish_, false,
+                        material_properties(preview_override_finish_)};
+    for (const auto part : {CarPart::FrontBumper, CarPart::RearBumper})
+        if (supports_part(part) && follows_body(coats[part], body)) coats[part] = next;
+    return coats;
+}
+
+bool Studio::match_everything_to_body() {
+    const auto body = body_coat();
+    if (!open_ || source_read_only_ || edit_active_ || !body) return false;
+    set_preview_override(false, 0, FinishKind::Solid);
+    push_undo_snapshot();
+    std::erase_if(layers_, [&](const Layer &layer) {
+        const bool panel = layer.kind == "paint" && !layer.locked && layer.name.starts_with(kPanelPaint);
+        if (panel) layer_rasters_.erase(layer.id);
+        return panel;
+    });
+    for (const auto part : {CarPart::FrontBumper, CarPart::RearBumper}) if (supports_part(part)) part_coats_[part] = *body;
+    dirty_ = true;
+    composite_and_upload();
+    return true;
+}
+
+std::string Studio::covering_picture() const {
+    for (auto layer = layers_.rbegin(); layer != layers_.rend(); ++layer) {
+        if (layer->kind != "import" || !layer->visible || layer->opacity < 1.f) continue;
+        const auto raster = layer_rasters_.find(layer->id);
+        if (raster == layer_rasters_.end() || !raster->second) continue;
+        const auto &rgba = raster->second->rgba;
+        bool opaque = !rgba.empty();
+        for (size_t at = 3; opaque && at < rgba.size(); at += 4) opaque = rgba[at] == 255;
+        if (opaque) return layer->name;
+    }
+    return {};
+}
+
+bool Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) {
+    if (source_read_only_ || (!layers_.empty() && (layers_.front().kind == "fill" || layers_.front().kind == "stock") && layers_.front().locked)) return false;
+    const auto before = body_coat();
     rgba |= 0xFFu;
     preview_override_active_ = false;
     push_undo_snapshot();
@@ -2527,8 +2638,9 @@ void Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) 
         if (!base.pbr || base.finish!=finish) base.material=material_properties(finish);
         base.finish=active_finish_=finish;
         base.visible=base.pbr=dirty_=true;
+        carry_bumpers(before);
         composite_and_upload();
-        return;
+        return true;
     }
     active_finish_ = finish;
     color_rgba_ = rgba;
@@ -2556,7 +2668,9 @@ void Studio::fill_whole_car(uint32_t rgba, FinishKind finish, bool finish_only) 
         fill.opacity = 1.0f;
         layers_.insert(layers_.begin(), std::move(fill));
     }
+    carry_bumpers(before);
     composite_and_upload();
+    return true;
 }
 
 bool Studio::can_keep_rust() const {
@@ -2775,8 +2889,11 @@ bool Studio::supports_part(CarPart part) const {
 bool Studio::set_part_coat(CarPart part, const PartCoat &coat) {
     if (source_read_only_ || !open_ || !supports_part(part) || coat.finish >= FinishKind::Count) return false;
     PartCoat next = coat.painted ? coat : PartCoat{};
+    next.factory = !coat.painted && coat.factory;
     next.rgba |= 0xFFu;
     if (is_unglossed(part)) next.finish = FinishKind::Solid;
+    next.material = coat.painted ? material_properties(next.finish) : PaintMaterial{};
+    if (const auto body = body_coat(); coat.painted && !is_unglossed(part) && follows_body(next, body)) next.material = body->material;
     if (part_coats_[part] == next) return true;
     set_preview_override(false, 0, FinishKind::Solid);
     push_undo_snapshot();
@@ -2815,7 +2932,7 @@ float Studio::surface_height(PaintSurface surface) const {
 }
 
 Studio::PartState Studio::part_state() const {
-    PartState state{livery_id_, width_, height_, mesh_revision_, part_coats_, {}, {}, factory_paint_};
+    PartState state{livery_id_, width_, height_, mesh_revision_, shown_coats(), {}, {}, factory_paint_};
     for (const auto &layer : layers_) {
         if (layer.surface == PaintSurface::Body || !layer.visible || layer.opacity <= 0.f) continue;
         state.art.push_back(layer);
@@ -2832,22 +2949,23 @@ void Studio::compose_parts() {
     if (composed_parts_ && *composed_parts_ == state) return;
     const auto previous = std::exchange(composed_parts_, std::move(state));
     const bool fresh = !previous || previous->livery != livery_id_;
+    const auto &coats = composed_parts_->coats;
     for (size_t n = 0; n < 2; ++n) {
         Tiles dirty(width_, height_);
         bool changed = true;
         if (source_read_only_ && baked_bumpers_[n]) { bumpers_[n] = baked_bumpers_[n]; dirty.all(); }
         else changed = draw_bumper(n ? PaintSurface::RearBumper : PaintSurface::FrontBumper, dirty);
-        if (!livery_id_ || (!changed && !fresh)) continue;
-        const auto &coat = part_coats_[static_cast<CarPart>(n)];
+        const auto &coat = coats[static_cast<CarPart>(n)];
+        if (!livery_id_ || (!changed && !fresh && previous->coats[static_cast<CarPart>(n)].material == coat.material)) continue;
         const auto &image = bumpers_[n];
         const auto regions = fresh || !dirty.any() ? std::vector<native::LiveryRegion>{} : dirty.regions();
         static const std::vector<uint8_t> factory;
         publish_bumper(livery_id_, n, image ? image->width : 0, image ? image->height : 0, image ? image->rgba : factory,
-                       coat.painted, coat.painted ? material_properties(coat.finish) : PaintMaterial{}, regions);
+                       coat.painted, coat.painted ? coat.material : PaintMaterial{}, regions);
     }
-    if (livery_id_ && (fresh || previous->coats.rims != part_coats_.rims))
+    if (livery_id_ && (fresh || previous->coats.rims != coats.rims))
         publish_tinted(livery_id_, false, part_coats_.rims.painted, part_coats_.rims.rgba, game_data_root());
-    if (livery_id_ && (fresh || previous->coats.interior != part_coats_.interior))
+    if (livery_id_ && (fresh || previous->coats.interior != coats.interior))
         publish_tinted(livery_id_, true, part_coats_.interior.painted, part_coats_.interior.rgba, game_data_root());
 }
 
@@ -2857,7 +2975,8 @@ bool Studio::draw_bumper(PaintSurface surface, Tiles &dirty) {
     const size_t n = surface == PaintSurface::FrontBumper ? 0 : 1;
     auto &picture = composed_bumpers_[n];
     auto &image = bumpers_[n];
-    const auto &coat = part_coats_[static_cast<CarPart>(n)];
+    auto coat = composed_parts_->coats[static_cast<CarPart>(n)];
+    coat.material = {};  // changes how the paint shines, not the picture
     const bool has_art = std::any_of(layers_.begin(), layers_.end(), [&](const Layer &l) {
         return l.surface == surface && l.visible && l.opacity > 0.f;
     });
@@ -2903,7 +3022,7 @@ bool Studio::draw_bumper(PaintSurface surface, Tiles &dirty) {
 }
 
 std::shared_ptr<const Studio::RasterImage> Studio::make_blank_bumper(PaintSurface surface, uint32_t w, uint32_t h) const {
-    const auto &coat = part_coats_[surface == PaintSurface::FrontBumper ? CarPart::FrontBumper : CarPart::RearBumper];
+    const auto &coat = composed_parts_->coats[surface == PaintSurface::FrontBumper ? CarPart::FrontBumper : CarPart::RearBumper];
     auto image = std::make_shared<RasterImage>();
     image->width = w;
     image->height = h;
@@ -3017,7 +3136,13 @@ bool Studio::fill_part(const std::string &part_name, uint32_t rgba) {
     Layer layer;
     layer.id = next_layer_id_++;
     layer.kind = "paint";
-    layer.name = "Panel paint: " + part_name;
+    layer.name = std::string(kPanelPaint) + part_name;
+    // The new coat covers the panel's previous one.
+    std::erase_if(layers_, [&](const Layer &old) {
+        const bool covered = old.kind == "paint" && !old.locked && !old.group_id && old.name == layer.name;
+        if (covered) layer_rasters_.erase(old.id);
+        return covered;
+    });
     layer_rasters_[layer.id] = std::move(image);
     layers_.push_back(std::move(layer));
     dirty_ = true;
@@ -3237,6 +3362,7 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
     preview_override_active_ = false;
     push_undo_snapshot();
     dirty_ = true;
+    auto before = body_coat();
 
     // Preset insertion preserves the current artwork. Replacement keeps only
     // the underlying base coat unless this preset defines its own material.
@@ -3255,7 +3381,7 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
         }
         layers_ = std::move(retained);
         layer_rasters_ = std::move(retained_rasters);
-        part_coats_ = {};
+        if (id == "m3_gtr") { part_coats_ = {}; before.reset(); }
     }
 
     auto ensure_base = [&](uint32_t rgba, FinishKind finish, const char *name) {
@@ -3355,6 +3481,7 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
         push_decal("GTR A-Pillar R", "slant_stripe", 0.64f, 0.34f, 0.045f, 0.28f, 28.0f, navy_trim, true);
     }
 
+    if (!additive) carry_bumpers(before);
     composite_and_upload();
     return true;
 }
@@ -3916,9 +4043,11 @@ bool Studio::set_layer_color(uint32_t id, uint32_t rgba) {
     if (source_read_only_) return false;
     Layer *layer = find_layer(id);
     if (!layer || layer->locked || (layer->kind != "fill" && layer->kind != "text" && layer->kind != "decal")) return false;
+    const auto before = body_coat();
     push_undo_snapshot();
     preview_override_active_ = false;
     layer->color_rgba = rgba;
+    if (layer == &layers_.front()) carry_bumpers(before);
     if (Layer *mirror = find_layer(layer->mirror_id); mirror && !mirror->locked) mirror->color_rgba = rgba;
     dirty_ = true;
     composite_and_upload();
@@ -4025,11 +4154,13 @@ bool Studio::set_layer_material(uint32_t id, FinishKind finish) {
     Layer *layer = find_layer(id);
     if (!layer || layer->locked || finish >= FinishKind::Count ||
         (layer->kind != "fill" && layer->kind != "text" && layer->kind != "decal")) return false;
+    const auto before = body_coat();
     push_undo_snapshot();
     preview_override_active_ = false;
     layer->finish = finish;
     layer->material = material_properties(finish);
     layer->pbr = true;
+    if (layer == &layers_.front()) carry_bumpers(before);
     if (layer->kind == "fill") {
         active_finish_ = finish;
     }
@@ -4671,30 +4802,80 @@ std::string Studio::draft_id() const {
     return "_draft_slot_" + std::to_string(garage_slot_) + "_v" + std::to_string(vehicle_id_);
 }
 
+std::filesystem::path Studio::design_folder(const std::string &id) const {
+    return host_path(user_data_root()) / "liveries" / host_path(car_stem_) / host_path(id);
+}
+
 bool Studio::has_draft() const {
     std::error_code ec;
-    const auto dir = host_path(user_data_root()) / "liveries" / host_path(car_stem_) / host_path(draft_id());
-    return std::filesystem::exists(dir / "design.json", ec) ||
-           std::filesystem::exists(dir.parent_path() / (".backup_" + draft_id()) / "design.json", ec);
+    for (const auto &id : {draft_id(), autosave_id()})
+        if (std::filesystem::exists(design_folder(id) / "design.json", ec) ||
+            std::filesystem::exists(design_folder(".backup_" + id) / "design.json", ec)) return true;
+    return false;
 }
 
 bool Studio::save_draft() {
-    return open_ && !edit_active_ && !save_job_ && write_design(draft_id(), false);
+    if (!open_ || edit_active_ || save_job_ || !write_design(draft_id(), false)) return false;
+    discard_autosave();
+    return true;
 }
 
 bool Studio::recover_draft() {
-    if (!open_ || !has_draft()) return false;
+    if (!open_ || save_job_) return false;
+    stop_autosave();
     const std::string previous = design_id_;
-    const auto dir = host_path(user_data_root()) / "liveries" / host_path(car_stem_) / host_path(draft_id());
-    std::error_code ec;
-    if (!std::filesystem::exists(dir, ec)) {
-        std::filesystem::rename(dir.parent_path() / (".backup_" + draft_id()), dir, ec);
-        if (ec) return false;
+    // An automatic copy only outlives its session when that ended without a choice, so it is the newer one.
+    for (const auto &id : {autosave_id(), draft_id()}) {
+        std::error_code ec;
+        const auto dir = design_folder(id);
+        if (!std::filesystem::exists(dir, ec)) std::filesystem::rename(design_folder(".backup_" + id), dir, ec);
+        if (ec || !load_design(car_stem_, id)) continue;
+        design_id_ = previous;
+        dirty_ = true;
+        autosaved_serial_ = change_serial_;
+        return true;
     }
-    if (!load_design(car_stem_, draft_id())) return false;
-    design_id_ = previous;
-    dirty_ = true;
-    return true;
+    return false;
+}
+
+void Studio::autosave(uint64_t now_us, bool idle) {
+    constexpr uint64_t every_us = 45'000'000;
+    if (autosave_job_) {
+        if (autosave_job_->worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        (void)autosave_job_->worker.get();
+        autosave_job_.reset();
+    }
+    if (!open_ || !dirty_ || change_serial_ == autosaved_serial_) { autosave_due_us_ = now_us + every_us; return; }
+    if (now_us < autosave_due_us_ || !idle || edit_active_ || save_job_ || preview_override_active_ || source_read_only_) return;
+    autosaved_serial_ = change_serial_;
+    autosave_due_us_ = now_us + every_us;
+    autosave_job_ = start_save(autosave_id(), title_);
+}
+
+void Studio::stop_autosave() {
+    if (!autosave_job_) return;
+    autosave_job_->cancel = true;
+    autosave_job_->worker.wait();
+    autosave_job_.reset();
+    autosaved_serial_ = 0;
+}
+
+void Studio::discard_autosave() {
+    stop_autosave();
+    std::error_code ec;
+    std::filesystem::remove_all(design_folder(autosave_id()), ec);
+    std::filesystem::remove_all(design_folder(".backup_" + autosave_id()), ec);
+    autosaved_serial_ = change_serial_;
+}
+
+bool Studio::keep_unsaved_work() {
+    if (!open_) return true;
+    if (save_job_) {
+        save_job_->worker.wait();
+        poll_save_apply();
+    }
+    if (edit_active_) cancel_edit();
+    return !dirty_ || source_read_only_ || save_draft();
 }
 
 bool Studio::save_as(const std::string &name, bool apply) {
@@ -4724,8 +4905,13 @@ bool Studio::save_current(std::string *out_design_id) {
 bool Studio::begin_save_apply(const std::string &title) {
     if (!open_ || edit_active_ || save_job_ || title.size() > 128 || (!title.empty() && source_read_only_)) return false;
     if (preview_override_active_) { preview_override_active_ = false; composite_and_upload(); }
+    save_job_ = start_save(revision_id(), title.empty() ? title_ : title);
+    return true;
+}
+
+std::shared_ptr<Studio::SaveJob> Studio::start_save(const std::string &id, const std::string &title) {
     auto job = std::make_shared<SaveJob>();
-    job->id = revision_id(); job->title = title.empty() ? title_ : title;
+    job->id = id; job->title = title;
     job->parts = part_state();
     // Capture only immutable save data. Worker never mutates the active editor or GPU.
     auto snapshot = std::shared_ptr<Studio>(new Studio(), [](Studio *studio) { delete studio; });
@@ -4740,8 +4926,7 @@ bool Studio::begin_save_apply(const std::string &title) {
     job->worker = std::async(std::launch::async, [studio=snapshot.get(), id=job->id]() {
         try { return studio->write_design(id, false); } catch (...) { return false; }
     });
-    save_job_ = std::move(job);
-    return true;
+    return job;
 }
 
 bool Studio::cancel_save_apply() {
@@ -4993,6 +5178,7 @@ bool Studio::apply_saved_revision(const std::string &id) {
     dirty_ = false;
     remember_applied_preview();
     // A successful apply supersedes a saved recovery draft.
+    discard_autosave();
     fs::remove_all(store_root / host_path(stem) / host_path(draft_id()), ec);
     fs::remove_all(store_root / host_path(stem) / (".backup_" + draft_id()), ec);
     return true;
@@ -5584,10 +5770,11 @@ Studio::SavedAppearance Studio::look(uint32_t widest) const {
     };
     if (applied_comparison_) out.body = shrunk(applied_preview_width_, applied_preview_height_, applied_preview_rgba_, applied_preview_material_);
     else out.body = shrunk(width_, height_, canvas_, preview_material());
+    const auto coats = shown_coats();
     for (size_t n = 0; n < 2; ++n)
         if (const auto &image = bumpers_[n]) {
-            const auto &coat = part_coats_[static_cast<CarPart>(n)];
-            out.bumpers[n] = shrunk(image->width, image->height, image->rgba, coat.painted ? material_properties(coat.finish) : PaintMaterial{});
+            const auto &coat = coats[static_cast<CarPart>(n)];
+            out.bumpers[n] = shrunk(image->width, image->height, image->rgba, coat.painted ? coat.material : PaintMaterial{});
         }
     if (part_coats_.rims.painted)
         for (size_t n = 0; n < out.rims.size(); ++n) out.rims[n] = tinted_part(n, false, part_coats_.rims.rgba, game_data_root());

@@ -143,7 +143,7 @@ def _layout():
     s.append(_slot(37, "final_drive", "Final drive", "Final drive ratio", "ratio", 1.0, 10.0, "medium",
                    "Higher ratio: stronger acceleration in every gear, lower top speed. Dirt and modified variants "
                    "differ from their base sheet only here.",
-                   "3.07-6.5 across sheets; the NASCAR import (tools/nascar_roster.py) maps this offset to "
+                   "3.07-6.5 across sheets; the NASCAR car import maps this offset to "
                    "rear_end_ratio from a trace of the source game. " + _NOT_READ, kind="ratio"))
     s.append(_slot(38, "brakes.balance", "Brakes", "Brake balance (unconfirmed)", "", 0.0, 1.0, "low",
                    "Probably the front share of braking force: higher locks the fronts first (stable, more "

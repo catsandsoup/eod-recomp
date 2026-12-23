@@ -6,7 +6,9 @@
 //  - <mods>/workshop.json: mods that came from the Workshop, versions the player chose to keep, unfinished downloads.
 //    <mods>/.workshop/: the last good catalogue and pictures by sha256.
 //  - While a race runs (set_racing) nothing is downloaded, hashed or installed.
+#include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -55,6 +57,15 @@ struct Snapshot {
     Status of(const std::string &id) const;
 };
 
+// One package on its way from the mod host (Service::fetch_package). The owner reads it from any thread.
+struct PackageFetch {
+    enum State : int { Running, Done, Failed };
+    std::atomic<int> state{Running};
+    std::atomic<uint64_t> received{0};
+    std::atomic<bool> cancel{false};  // set it when the file is no longer wanted; the thread removes it
+    std::filesystem::path file;       // complete and checked against its sha256 once Done
+};
+
 class Service {
   public:
     void start(const std::string &game_version);  // once; waits by itself for the mod library to open
@@ -66,6 +77,9 @@ class Service {
     void stop(const std::string &id);
     void remove(const std::vector<std::string> &ids);
     void set_on(const std::string &id, bool on);
+    // A lobby guest takes the host's exact package from the mod host, which is quicker than the host's own upload.
+    // Null when the catalogue does not list this sha256: the lobby then sends it itself.
+    std::shared_ptr<PackageFetch> fetch_package(const std::string &sha256, uint64_t size, const std::filesystem::path &to);
     // Local path of a catalogue picture, or "" while it is being fetched / when it cannot be.
     std::string picture(const Picture &p);
     ~Service();

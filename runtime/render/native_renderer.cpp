@@ -345,6 +345,7 @@ struct Trash {
     std::unique_ptr<plume::RenderDescriptorSet> sets[16];
     std::unique_ptr<plume::RenderFramebuffer> fb;
     std::unique_ptr<SceneSnapshot> scene_input;
+    std::unique_ptr<Texture> texture;  // whole: draws waiting in the current batch still point at it
 };
 
 struct SunCaster {
@@ -2111,16 +2112,9 @@ void take_live_picture(std::vector<uint8_t> &kept, bool same_size, bool &dirty, 
 
 void retire_live_livery_gpu(std::unique_ptr<Texture> &tex) {
     if (!tex) return;
-    if (tex->pending_upload) {
-        g_r.uploads.erase(std::remove(g_r.uploads.begin(), g_r.uploads.end(), tex.get()), g_r.uploads.end());
-        tex->pending_upload = false;
-    }
     Trash tr{g_r.vb};
-    tr.tex = std::move(tex->tex);
-    tr.buf = std::move(tex->staging);
-    for (int s = 0; s < 16; ++s) tr.sets[s] = std::move(tex->sets[s]);
+    tr.texture = std::move(tex);
     g_r.trash.push_back(std::move(tr));
-    tex.reset();
 }
 
 void reap_cleared_live_liveries() {
@@ -5770,7 +5764,11 @@ void end_vblank(uint64_t vb) {
     }
     g_r.wrappers.clear();
     while (!g_r.trash.empty() && g_r.trash.front().vb + 8 <= vb &&
-           g_r.trash.front().vb < g_r.first_uncompleted_vblank) g_r.trash.pop_front();
+           g_r.trash.front().vb < g_r.first_uncompleted_vblank) {
+        if (const auto &texture = g_r.trash.front().texture; texture && texture->pending_upload)
+            std::erase(g_r.uploads, texture.get());
+        g_r.trash.pop_front();
+    }
     // A later replay of the DMA tag supplies its own CPU source and can re-upload this mesh.
     while (!g_r.transient.empty() && g_r.transient.front().second + 8 <= vb) {
         const uint32_t id = g_r.transient.front().first;

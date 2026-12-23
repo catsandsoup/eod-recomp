@@ -38,7 +38,6 @@ from PySide6.QtWidgets import (
 from car_studio_graphs import CarTelemetryGraphsPanel
 from car_studio_handling import CarHandlingSheet
 from car_studio_showroom import CarShowroomPanel
-from nascar_import_panel import NascarImportPanel
 from game_caps import MAX_AI, MAX_CARS, clamp_ai
 from native_preview import SplinePlacementOption, create_native_spline_placement_dialog, create_package_dialog
 from pie_host import ARCADE_MODES
@@ -496,7 +495,7 @@ class CustomRaceDialog(QDialog):
 
 
 class VehicleTunerDialog(QDialog):
-    """Unified Car Studio: 3D Showroom, Handling Sheet, Dyno & Telemetry, and NASCAR Import."""
+    """Unified Car Studio: 3D Showroom, Handling Sheet, Dyno & Telemetry."""
 
     def __init__(
         self,
@@ -551,15 +550,7 @@ class VehicleTunerDialog(QDialog):
         )
         tabs.addTab(self.telemetry, "Dyno && Telemetry")
 
-        # Tab 3: NASCAR Import
-        self.nascar = NascarImportPanel(self.game_dir, self)
-        nascar_scroll = QScrollArea()
-        nascar_scroll.setWidgetResizable(True)
-        nascar_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        nascar_scroll.setWidget(self.nascar)
-        self._nascar_index = tabs.addTab(nascar_scroll, "NASCAR Import")
         self._vehicle_tabs = tabs
-        self.finished.connect(self.nascar.cancel)
 
         # Keep Showroom, Handling Sheet, and Telemetry Dyno Graphs synchronized
         self.showroom.carChanged.connect(self._on_showroom_car_changed)
@@ -620,9 +611,6 @@ class VehicleTunerDialog(QDialog):
     def _on_tab_changed(self, index: int) -> None:
         if index == 2:
             self._sync_telemetry_from_handling()
-
-    def show_nascar_import(self) -> None:
-        self._vehicle_tabs.setCurrentIndex(self._nascar_index)
 
     def done(self, result: int) -> None:
         if not self.handling.saving and self.handling.confirm_discard():
