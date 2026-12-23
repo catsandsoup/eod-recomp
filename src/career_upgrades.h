@@ -57,6 +57,19 @@ struct CarDamagePanelsState {
 };
 static_assert(sizeof(CarDamagePanelsState) == 0x2AC, "CarDamagePanelsState must be exactly 0x2AC (684) bytes");
 
+// 0x80 is "no dent"; an all-zero block was never initialized and draws every body bone at its full
+// negative dent, which pulls the shell off the chassis.
+inline bool DamageIsBlank(const uint8_t *vertex_deformation) {
+    for (size_t i = 0; i < sizeof(CarDamagePanelsState::vertex_deformation); ++i)
+        if (vertex_deformation[i]) return false;
+    return true;
+}
+// As 0x2DD448: x, y, z of each packed dent = 0x80, everything else 0.
+inline void DamageReset(uint8_t *state) {
+    for (size_t i = 0; i < sizeof(CarDamagePanelsState); ++i)
+        state[i] = i < sizeof(CarDamagePanelsState::vertex_deformation) && (i & 3u) != 3u ? 0x80u : 0u;
+}
+
 // Garage vehicle slot in Career save memory (0x300 = 768 bytes)
 struct CDBGarageSlot {
     uint32_t vehicle_id;            // +0x00: Vehicle identifier (e.g., 65 = Hornet starter)

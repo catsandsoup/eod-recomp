@@ -335,6 +335,8 @@ void encode_ext_struct(const ExtendedGarageData &in, eod::CDBGarageExtSave &ext)
             dst.tuning.unk_40 = 1.0f;
             dst.tuning.unk_44 = 1.0f;
         }
+        if (eod::DamageIsBlank(dst.damage.vertex_deformation))
+            eod::DamageReset(reinterpret_cast<uint8_t *>(&dst.damage));
         dst.vehicle_id = e.vehicle_id;
         dst.flags = e.flags;
         dst.tuning.condition = e.condition;
@@ -582,6 +584,11 @@ void apply_human_overrides(ProfileData &profile) {
             if (static_cast<uint32_t>(gs.slot) + 1u > car_count) {
                 car_count = static_cast<uint32_t>(gs.slot) + 1u;
             }
+        }
+        // Saves written before career_save_now skipped blank live records hold all-zero dents: repair them.
+        for (uint32_t i = 0; i < car_count; ++i) {
+            uint8_t *damage = crer->data.data() + kCrerSlotsOff + i * kSlotSize + offsetof(eod::CDBGarageSlot, damage);
+            if (eod::DamageIsBlank(damage)) eod::DamageReset(damage);
         }
         if (!id_remaps.empty()) {
             for (uint32_t i = 0; i < part_count; ++i) {

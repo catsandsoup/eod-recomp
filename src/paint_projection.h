@@ -29,13 +29,16 @@ inline bool bary(const MeshTriangle& t,float u,float v,V3& b) {
 inline V3 interpolate(const float (&values)[3][3], V3 b) {
     V3 out{};for(int i=0;i<3;++i)for(int k=0;k<3;++k)out[k]+=values[i][k]*b[i];return out;
 }
+// Bumpers are painted on canvases of their own, so inside a bumper domain only
+// that bumper's triangles exist. Body keeps the whole mesh as it always had.
+inline bool in_domain(const MeshTriangle& t,PaintSurface domain) { return domain==PaintSurface::Body||surface_of(t)==domain; }
 struct Frame { V3 anchor,normal,right,down; uint32_t triangle=UINT32_MAX; };
-inline bool frame(const std::vector<MeshTriangle>& mesh,uint32_t hint,float u,float v,Frame& out,bool allow_legacy_surface=false) {
-    if(hint>=mesh.size()||(!mesh[hint].paintable&&!allow_legacy_surface)||mesh[hint].part_name.empty())return false;
+inline bool frame(const std::vector<MeshTriangle>& mesh,uint32_t hint,float u,float v,Frame& out,bool allow_legacy_surface=false,PaintSurface domain=PaintSurface::Body) {
+    if(hint>=mesh.size()||!in_domain(mesh[hint],domain)||(!mesh[hint].paintable&&!allow_legacy_surface)||mesh[hint].part_name.empty())return false;
     V3 b;uint32_t index=hint;
     if(!bary(mesh[index],u,v,b)) {
         index=UINT32_MAX;
-        for(uint32_t i=0;i<mesh.size();++i)if((mesh[i].paintable||allow_legacy_surface)&&mesh[i].part_name==mesh[hint].part_name&&bary(mesh[i],u,v,b)){index=i;break;}
+        for(uint32_t i=0;i<mesh.size();++i)if((mesh[i].paintable||allow_legacy_surface)&&mesh[i].part_name==mesh[hint].part_name&&in_domain(mesh[i],domain)&&bary(mesh[i],u,v,b)){index=i;break;}
         if(index==UINT32_MAX)return false;
     }
     const auto& t=mesh[index]; auto e1=sub(vec(t.v[1]),vec(t.v[0])),e2=sub(vec(t.v[2]),vec(t.v[0]));
@@ -56,11 +59,12 @@ struct Counterpart { Frame frame; float u=0,v=0; };
 // consistently facing triangle on the other side of the center plane.
 // Asymmetric or missing geometry is deliberately rejected.
 inline bool counterpart(const std::vector<MeshTriangle>& mesh,const Frame& source,float center_x,float tolerance,Counterpart& out) {
+    const PaintSurface domain=surface_of(mesh[source.triangle]);
     V3 point=source.anchor,normal=source.normal;point[0]=2.f*center_x-point[0];normal[0]=-normal[0];
     if(std::abs(point[0]-center_x)<tolerance*.1f)return false;
     float best=tolerance*tolerance;bool found=false;
     for(uint32_t i=0;i<mesh.size();++i){
-        const auto& t=mesh[i];if(!t.paintable||t.part_name.empty())continue;
+        const auto& t=mesh[i];if(!t.paintable||t.part_name.empty()||surface_of(t)!=domain)continue;
         const V3 a=vec(t.v[0]),ab=sub(vec(t.v[1]),a),ac=sub(vec(t.v[2]),a),ap=sub(point,a);
         const float aa=dot(ab,ab),bb=dot(ab,ac),cc=dot(ac,ac),d=dot(ap,ab),e=dot(ap,ac),denom=aa*cc-bb*bb;
         if(denom<=1e-12f)continue;
@@ -71,7 +75,7 @@ inline bool counterpart(const std::vector<MeshTriangle>& mesh,const Frame& sourc
         const float dist=dot(diff,diff);
         if(dist>best||dot(n,normal)<.65f||(hit[0]-center_x)*(point[0]-center_x)<=0)continue;
         float u=0,v=0;for(int j=0;j<3;++j){u+=t.uv[j][0]*b[j];v+=t.uv[j][1]*b[j];}
-        Frame candidate;if(!frame(mesh,i,u,v,candidate))continue;
+        Frame candidate;if(!frame(mesh,i,u,v,candidate,false,domain))continue;
         out={candidate,u,v};best=dist;found=true;
     }
     return found;
@@ -136,7 +140,7 @@ public:
         }return false;
     }
 };
-inline std::vector<uint32_t> coverage(const std::vector<MeshTriangle>& mesh,const Frame& f,uint32_t w,uint32_t h,int x0,int y0,int x1,int y1,float width,float height,float depth,float angle,float rotation,float skew,bool flip) {
+inline std::vector<uint32_t> coverage(const std::vector<MeshTriangle>& mesh,const Frame& f,uint32_t w,uint32_t h,int x0,int y0,int x1,int y1,float width,float height,float depth,float angle,float rotation,float skew,bool flip,PaintSurface domain=PaintSurface::Body) {
     const size_t rw=size_t(x1-x0);std::vector<uint32_t> out(rw*size_t(y1-y0));
     const auto& part=mesh[f.triangle].part_name;
     const Occlusion visibility(mesh,f,.5f*std::hypot(width*(1.f+std::abs(skew)),height));
@@ -155,7 +159,10 @@ inline std::vector<uint32_t> coverage(const std::vector<MeshTriangle>& mesh,cons
             const auto other=decode(p);if(std::abs(other.x-s.x)>.002f||std::abs(other.y-s.y)>.002f)p=blocked;
         }
     };
-    for(const auto& t:mesh)if(t.paintable&&t.part_name==part)raster(t,true,false);
+    for(const auto& t:mesh)if(t.paintable&&t.part_name==part&&in_domain(t,domain))raster(t,true,false);
+    // A bumper's hidden faces reuse the texels of its visible ones; blocking
+    // those would leave holes, so the first visible sample wins there.
+    if(domain!=PaintSurface::Body)return out;
     for(const auto& t:mesh)if(t.paintable)raster(t,t.part_name==part,true);
     return out;
 }

@@ -18,7 +18,7 @@ namespace netplay {
 // 20: variable-sized, losslessly encoded room appearance with explicit baked dimensions.
 // 19: bounded baked room appearances with host verification.
 // 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 23;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 24;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8

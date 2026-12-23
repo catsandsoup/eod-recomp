@@ -62,7 +62,7 @@ inline Json encode_layer(const Layer &l) {
             {"finish",static_cast<uint32_t>(l.finish)},{"opacity",l.opacity},{"uv_x",l.uv_x},{"uv_y",l.uv_y},
             {"uv_w",l.uv_w},{"uv_h",l.uv_h},{"rot_deg",l.rot_deg},{"flip_x",l.flip_x},{"asset_key",l.asset_key},
             {"skew",l.skew},{"projector_triangle",l.projector_triangle},{"projector_depth",l.projector_depth},{"projector_angle",l.projector_angle},
-            {"locked",l.locked},{"text",l.text},{"mirror_id",l.mirror_id},{"mirror_readable",l.mirror_readable},{"pbr",l.pbr},
+            {"surface",surface_name(l.surface)},{"locked",l.locked},{"text",l.text},{"mirror_id",l.mirror_id},{"mirror_readable",l.mirror_readable},{"pbr",l.pbr},
             {"text_face",static_cast<uint32_t>(l.text_style.face)},{"text_align",static_cast<uint32_t>(l.text_style.align)},
             {"text_tracking",l.text_style.tracking},{"text_width",l.text_style.width},{"text_outline",l.text_style.outline},
             {"text_outline_rgba",l.text_style.outline_rgba},{"text_background_rgba",l.text_style.background_rgba},
@@ -82,6 +82,7 @@ inline bool decode_layer(const Json &j, Layer &l) {
     l.skew=j.value("skew",0.f);l.projector_depth=j.value("projector_depth",.25f);l.projector_angle=j.value("projector_angle",60.f);
     if(j.contains("projector_triangle")&&(!j.at("projector_triangle").is_number_unsigned()||j.at("projector_triangle").get<uint64_t>()>UINT32_MAX))return false;
     l.projector_triangle=j.value("projector_triangle",UINT32_MAX);
+    if(!surface_from_name(j.value("surface",std::string("body")),l.surface)||(l.surface!=PaintSurface::Body&&l.projector_triangle==UINT32_MAX))return false;
     l.locked = j.at("locked").get<bool>(); l.text = j.at("text").get<std::string>(); l.mirror_id = j.at("mirror_id").get<uint32_t>();
     l.mirror_readable=j.value("mirror_readable",l.kind=="text");
     for (const char *key : {"text_face","text_align","text_outline_rgba","text_background_rgba"}) {

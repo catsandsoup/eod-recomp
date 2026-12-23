@@ -511,6 +511,7 @@ bool Garage_AddCar(uint32_t vehicle_id) {
         ee_w32(slot_addr + offsetof(CDBGarageSlot, vehicle_id), vehicle_id);
         ee_w32(slot_addr + offsetof(CDBGarageSlot, flags), 1); // Owned
         ee_w32(slot_addr + offsetof(CDBGarageSlot, tuning) + offsetof(CarTuningBlock, active), 0x3F800000); // 1.0f
+        DamageReset(static_cast<uint8_t*>(ee_ptr(slot_addr + offsetof(CDBGarageSlot, damage))));
         ee_w32(cdb_addr + offsetof(CDBupgr, car_count), total_count + 1);
         return true;
     }
@@ -526,6 +527,7 @@ bool Garage_AddCar(uint32_t vehicle_id) {
     s_extended_slots[ext_idx].tuning.power_mult = 1.0f;
     s_extended_slots[ext_idx].tuning.torque_mult = 1.0f;
     s_extended_slots[ext_idx].tuning.condition = 1.0f;
+    DamageReset(reinterpret_cast<uint8_t*>(&s_extended_slots[ext_idx].damage));
     s_extended_car_count++;
 
     LOG(LOG_CORE, "Garage: Added vehicle %u to extended slot %u (total cars %u)",

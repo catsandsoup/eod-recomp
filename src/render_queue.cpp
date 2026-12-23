@@ -30,7 +30,6 @@
 #include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
 #include "native_garage_appearance.h"
-#include "paint_uv_domain.h"
 #include "render/scene_tap.h"
 
 #include <algorithm>
@@ -279,9 +278,9 @@ void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t
     // ModelLoad (0x34BB10) passes batch+8 to the per-instance texture remap
     // (0x34B448), so the authoritative livery alias is present even on
     // detached/deformed panels. The VU program alone also draws detail maps.
-    if (livery_id && (batch >= EE_RAM_SIZE ||
-        !paint_studio::is_car_livery_batch(reinterpret_cast<const char*>(g_ram + batch), EE_RAM_SIZE - batch)))
-        livery_id = 0;
+    if (livery_id)
+        livery_id = batch >= EE_RAM_SIZE ? 0 : native_garage::livery_for_batch(
+            livery_id, reinterpret_cast<const char*>(g_ram + batch), EE_RAM_SIZE - batch);
     const uint32_t n = lwu(kPoolCount);
     auto material_packet = [&] {
         if (material != 0xFFFFFFFFFFFFFFFFull) {
@@ -488,7 +487,7 @@ void emit_record(DrawRecord record, int32_t key, int32_t layer) {
             if (auto *obj = const_cast<scene_tap::Object *>(scene_tap::last_object())) {
                 obj->livery_id = record.livery_id;
                 const auto& light = native_garage::inspection_light;
-                if (record.livery_id == light.livery) {
+                if (native_garage::belongs_to_livery(record.livery_id, light.livery)) {
                     for (int i = 0; i < 3; ++i) {
                         obj->colour_a[i] *= light.diffuse[i];
                         obj->colour_b[i] *= light.ambient[i];

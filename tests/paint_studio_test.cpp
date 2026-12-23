@@ -2,6 +2,9 @@
 // brush + symmetry, procedural decals, 20-step undo/redo ring buffer, PNG/JSON persistence,
 // and audit_json() diagnostics.
 #include "paint_studio.h"
+#include "native_garage_appearance.h"
+#include "paint_network_raster.h"
+#include "render/native_renderer.h"
 #include "paint_projection.h"
 #include "paint_uv_domain.h"
 #include "core/host_file.h"
@@ -18,6 +21,7 @@
 #include <thread>
 #include <chrono>
 #include <vector>
+#include <map>
 
 // Standalone native renderer livery stubs for unit testing without Vulkan/Plume.
 namespace {
@@ -36,6 +40,7 @@ struct StubLiveryStats {
     float clearcoat = 0.f;
     uint8_t effect = 0;
     std::vector<uint8_t> material_map;
+    std::map<uint64_t, std::vector<uint8_t>> images;  // live textures by livery id
 } g_stub;
 
 }  // namespace
@@ -44,7 +49,7 @@ namespace native {
 
 void upload_livery_texture(uint64_t livery_id, uint32_t width, uint32_t height, const uint8_t *rgba,
                            uint32_t dx, uint32_t dy, uint32_t dw, uint32_t dh) {
-    (void)rgba;
+    g_stub.images[livery_id].assign(rgba, rgba + size_t(width) * height * 4u);
     (void)dx;
     (void)dy;
     (void)dw;
@@ -70,6 +75,7 @@ void set_livery_material(uint64_t, bool enabled, float roughness, float metallic
 
 void clear_livery_texture(uint64_t livery_id) {
     ++g_stub.clear_calls;
+    g_stub.images.erase(livery_id);
     g_stub.last_livery_id = livery_id;
 }
 
@@ -670,11 +676,11 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
     const auto alias=batch("Courier.tex");
     std::copy(alias.begin(),alias.end(),panel.begin());
     panel[26]=1;
-    for(int group:{2,3,4,5,6,9,11}) {
+    for(int group:{1,2,3,4,5,6,9,10,11,17}) {
         panel[24]=char(group);
         CHECK(is_car_livery_batch(panel.data(),panel.size()));
     }
-    for(int group:{1,10,12,13,17,20,21}) {
+    for(int group:{12,13,20,21}) {
         panel[24]=char(group);
         CHECK(!is_car_livery_batch(panel.data(),panel.size()));
     }
@@ -789,6 +795,102 @@ void test_surface_projector(const std::filesystem::path &tmp_root) {
     studio.close(false);
 }
 
+// Front and rear bumpers sharing one patch of texture, as on the Rocket.
+void test_bumpers_and_rims(const std::filesystem::path &) {
+    using namespace paint_studio;
+    const auto batch = [](const char *texture, char group) {
+        std::array<char, 28> data{};
+        std::memcpy(data.data(), "4SPS", 4);
+        std::memcpy(data.data() + 8, texture, std::strlen(texture));
+        data[24] = group; data[26] = 1;
+        return classify_paint_batch(data.data(), data.size());
+    };
+    CHECK(batch("Courier.tex", 12) == PaintPart::FrontBumper);
+    CHECK(batch("Courier.tex", 13) == PaintPart::RearBumper);
+    CHECK(batch("Courier.tex", 9) == PaintPart::Body);
+    CHECK(batch("Courier.tex", 20) == PaintPart::None && batch("Courier.tex", 21) == PaintPart::None);
+    CHECK(batch("ComTire.tex", 8) == PaintPart::Rim0 && batch("bustire.tex", 8) == PaintPart::Rim3);
+    CHECK(batch("ComTire.tex", 0) == PaintPart::None && batch("Tread.tex", 8) == PaintPart::None && batch("Bus2.tex", 12) == PaintPart::None);
+    for (const uint64_t body : {uint64_t(1), uint64_t(0xFFFFFFFFu), 0x8000000000000001ull}) {
+        const auto front = native_garage::part_livery_id(body, PaintPart::FrontBumper), rim = native_garage::part_livery_id(body, PaintPart::Rim2);
+        CHECK(front != rim && !(front >> 63) && !(rim >> 63) && !native::is_rim_livery(front) && native::is_rim_livery(rim) && !native::is_rim_livery(body));
+        CHECK(native_garage::belongs_to_livery(front, body) && native_garage::belongs_to_livery(rim, body) && !native_garage::belongs_to_livery(front, body ^ 2));
+    }
+
+    auto mesh = make_synthetic_car_mesh();
+    for (int i = 0; i < 4; ++i) { mesh[i].damage_group = i < 2 ? 0x1000Cu : 0x1000Du; mesh[i].part_name = "low1.mod:courier.tex"; }
+    for (int i = 0; i < 2; ++i) std::memcpy(mesh[i + 2].uv, mesh[i].uv, sizeof mesh[i].uv);
+    mesh[4].part_name = mesh[5].part_name = "low1.mod:courier.tex";
+
+    auto &studio = Studio::instance();
+    CHECK(studio.open(101, -6, "test_muscle", UINT32_MAX));
+    studio.load_mesh_triangles(mesh);
+    studio.set_resolution(256, 128);
+    studio.fill_whole_car(0xCC0000FFu);
+    const auto body = studio.canvas_sha256();
+    const auto id = [&](PaintPart part) { return native_garage::part_liveries.get(studio.livery_id(), part); };
+    const auto pixel = [&](PaintPart part, float u, float v) {
+        const auto it = g_stub.images.find(id(part));
+        if (it == g_stub.images.end() || it->second.size() != 256u * 128u * 4u) return 0u;
+        const auto *p = &it->second[(size_t(v * 127 + .5f) * 256 + size_t(u * 255 + .5f)) * 4];
+        return make_rgba(p[0], p[1], p[2], p[3]);
+    };
+    CHECK(studio.supports_part(CarPart::FrontBumper) && studio.supports_part(CarPart::RearBumper) && studio.supports_part(CarPart::Rims));
+    CHECK(!id(PaintPart::FrontBumper) && !id(PaintPart::RearBumper));
+
+    // Three different colours; the body canvas never changes.
+    CHECK(studio.set_part_coat(CarPart::FrontBumper, {true, 0x0000FFFFu, FinishKind::Matte}));
+    CHECK(id(PaintPart::FrontBumper) && !id(PaintPart::RearBumper));
+    CHECK(studio.set_part_coat(CarPart::RearBumper, {true, 0xFFFF00FFu, FinishKind::Solid}));
+    CHECK(studio.set_part_coat(CarPart::Rims, {true, 0x00FF00FFu, FinishKind::Chrome}));
+    CHECK(studio.part_coats().rims.finish == FinishKind::Solid);
+    CHECK(studio.canvas_sha256() == body);
+    CHECK(pixel(PaintPart::FrontBumper, .3f, .5f) == 0x0000FFFFu && pixel(PaintPart::RearBumper, .3f, .5f) == 0xFFFF00FFu);
+
+    // Undo, redo and a cancelled preview.
+    CHECK(studio.undo() && !studio.part_coats().rims.painted && studio.redo() && studio.part_coats().rims.painted);
+    const auto coats = studio.part_coats();
+    CHECK(studio.begin_edit() && studio.set_part_coat(CarPart::FrontBumper, {true, 0xFFFFFFFFu, FinishKind::Solid}));
+    CHECK(pixel(PaintPart::FrontBumper, .3f, .5f) == 0xFFFFFFFFu);
+    CHECK(studio.cancel_edit() && studio.part_coats() == coats && pixel(PaintPart::FrontBumper, .3f, .5f) == 0x0000FFFFu);
+
+    // A vinyl belongs to the bumper it was dropped on, despite the shared texels.
+    const auto art = studio.add_stripe_or_decal("rect", .3f, .5f, .1f, .1f, 0, 0xFFFFFFFFu, false);
+    CHECK(art && studio.set_projector_transform(art, 0, .3f, .5f, .1f, .1f, 0, false, 0, .25f, 60.f));
+    CHECK(studio.layers().back().surface == PaintSurface::FrontBumper && studio.canvas_sha256() == body);
+    CHECK(pixel(PaintPart::FrontBumper, .3f, .5f) == 0xFFFFFFFFu && pixel(PaintPart::RearBumper, .3f, .5f) == 0xFFFF00FFu);
+    CHECK(studio.set_projector_transform(art, 2, .3f, .5f, .1f, .1f, 0, false, 0, .25f, 60.f));
+    CHECK(studio.layers().back().surface == PaintSurface::RearBumper);
+    CHECK(pixel(PaintPart::FrontBumper, .3f, .5f) == 0x0000FFFFu && pixel(PaintPart::RearBumper, .3f, .5f) == 0xFFFFFFFFu);
+    CHECK(!studio.surface_mirrors(PaintSurface::FrontBumper));
+    CHECK(studio.surface_height(PaintSurface::FrontBumper) > 0.f && studio.surface_height(PaintSurface::FrontBumper) < 1.f);
+
+    // Save, reload, and the copy races use.
+    CHECK(studio.save_as("Bumpers", true));
+    const auto design = studio.design_id();
+    studio.set_part_coat(CarPart::FrontBumper, {});
+    CHECK(!id(PaintPart::FrontBumper));
+    CHECK(studio.load_design("test_muscle", design) && studio.part_coats() == coats);
+    CHECK(pixel(PaintPart::RearBumper, .3f, .5f) == 0xFFFFFFFFu && studio.layers().back().surface == PaintSurface::RearBumper);
+    const auto race = studio.upload_saved_livery_for_car(101, -6, "test_muscle");
+    const auto raced = native_garage::part_liveries.get(race, PaintPart::RearBumper);
+    CHECK(raced && g_stub.images[raced] == g_stub.images[id(PaintPart::RearBumper)]);
+
+    // Online carries the same bumpers and rims, and they change its identity.
+    std::string layout; std::vector<uint8_t> bytes;
+    uint32_t w = 0, h = 0, sw = 0, sh = 0;
+    CHECK(studio.read_network_appearance(101, -6, "test_muscle", layout, bytes, paint_network_raster::relay_budget, w, h, sw, sh));
+    paint_network_raster::Parts parts;
+    std::vector<uint8_t> online;
+    CHECK(paint_network_raster::decode(bytes, w, h, &online, nullptr, &parts));
+    CHECK(parts.rims && parts.rim_rgb == (std::array<uint8_t, 3>{0, 255, 0}));
+    CHECK(parts.bumpers[1].rgba == g_stub.images[raced] && parts.bumpers[0].material[0] == 1);
+
+    const auto live = studio.livery_id();
+    studio.close(false);
+    CHECK(!native_garage::part_liveries.get(live, PaintPart::RearBumper));
+}
+
 void test_authored_wear(const std::filesystem::path &tmp_root) {
     using namespace paint_studio;
     auto &studio = Studio::instance();
@@ -856,6 +958,7 @@ int main() {
     test_reusable_group_store(tmp_dir);
     test_authored_wear(tmp_dir);
     test_surface_projector(tmp_dir);
+    test_bumpers_and_rims(tmp_dir);
 
     if (g_failures > 0) {
         std::cerr << "paint_studio_test: " << g_failures << " failure(s)\n";

@@ -74,6 +74,24 @@ int main() {
     CHECK(!imported.baked_only && imported.revision == editable.revision);
     CHECK(fs::exists(temp.path / "liveries/car_one" / imported.design_id / "layer_1.png"));
     CHECK(list_local(root, "car_one").size() == 3);
+    // Bumper and rim paint survives both kinds of share.
+    const char* coats = R"({"rims":{"finish":"Solid","rgba":16711935}})";
+    auto painted = temp.path / "liveries/car_one/painted";
+    fs::create_directories(painted);
+    text(painted / "design.json", R"({"schema_version":2,"car_stem":"car_one","title":"P","width":1,"height":1,"part_coats":{"rims":{"rgba":16711935,"finish":"Solid"}},"layers":[{"id":1,"kind":"paint","surface":"body"}]})");
+    for (const char* name : {"albedo.png", "layer_1.png", "front_bumper.png"}) png(painted / name);
+    meta.design_id = "painted";
+    for (const auto permission : {Permission::BakedOnly, Permission::EditableRemix}) {
+        meta.permission = permission;
+        const auto file = temp.path / (permission == Permission::BakedOnly ? "p1.eodlivery" : "p2.eodlivery");
+        CHECK(export_revision(root, meta, host_path_utf8(file), baked, error) && baked.metadata.part_coats == coats);
+        CHECK(import_revision(root, baked, "car_one", layout, imported, error));
+        const auto dir = temp.path / "liveries/car_one" / imported.design_id;
+        std::ifstream in(dir / "design.json"); const std::string saved((std::istreambuf_iterator<char>(in)), {});
+        CHECK(fs::exists(dir / "front_bumper.png") && saved.find(coats) != std::string::npos);
+    }
+    text(painted / "design.json", R"({"car_stem":"car_one","width":1,"height":1,"part_coats":{"tyres":{"rgba":1,"finish":"Solid"}},"layers":[{"id":1,"kind":"paint"}]})");
+    CHECK(!export_revision(root, meta, host_path_utf8(temp.path / "p3.eodlivery"), baked, error));
     CHECK(!fs::exists(temp.path / "liveries/garage_bindings.json"));
     if (failures) std::cerr << failures << " failure(s)\n";
     else std::cout << "Paint library: local, baked, editable, revision verification and compatibility passed\n";

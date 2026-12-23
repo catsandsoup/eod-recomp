@@ -943,6 +943,8 @@ bool career_save_now(std::string &message) {
         const uint32_t info = guest_call(f_002DD718, ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4));
         uint32_t record = 0;
         guest_call_buf(f_002DD5B8, info, 0x2D0, &record);
+        // A car that has not been driven or shown this session has a blank live record: keep its saved slot.
+        if (eod::DamageIsBlank(static_cast<const uint8_t *>(ee_ptr(record)))) continue;
         // the record stays below the stack top for the copy: 0x2E1638 reads it at once
         const EEState saved = g_ee;
         g_ee.r[29].ud[0] = record - 0x100;

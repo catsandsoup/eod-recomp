@@ -128,9 +128,77 @@ inline bool encode_maps(const std::vector<uint8_t>& albedo,const std::vector<uin
     out.insert(out.end(),a.begin(),a.end());out.insert(out.end(),m.begin(),m.end());
     return true;
 }
+// Codec 3 wraps a body payload with the separately painted parts: finished
+// bumper images and the rim colour. Everything sits inside the hashed payload,
+// so two designs that differ only in their rims never share an identity.
+struct PartImage { uint32_t width=0,height=0; Pixel material{}; std::vector<uint8_t> rgba; };
+struct Parts {
+    std::array<PartImage,2> bumpers; // front, rear
+    bool rims=false;
+    std::array<uint8_t,3> rim_rgb{};
+    bool any() const { return rims||!bumpers[0].rgba.empty()||!bumpers[1].rgba.empty(); }
+};
+// 128 cars can each carry two of these, so other players' bumpers stay small.
+constexpr uint32_t part_dimension_limit=1024;
+constexpr size_t part_pixel_limit=1024u*512u;
+constexpr size_t parts_budget=2*(8+header_bytes+part_pixel_limit*4)+4;
+constexpr bool part_size_valid(uint32_t w,uint32_t h) {
+    return w&&h&&w<=part_dimension_limit&&h<=part_dimension_limit&&size_t(w)*h<=part_pixel_limit;
+}
+inline void put_u32(std::vector<uint8_t>& out,uint32_t n) { for(unsigned i=0;i<4;++i)out.push_back(uint8_t(n>>(8*i))); }
+inline bool encode_parts(const std::vector<uint8_t>& body,const Parts& parts,size_t budget,std::vector<uint8_t>& out) {
+    if(!parts.any()){out=body;return out.size()<=budget;}
+    out.clear();
+    if(body.size()<header_bytes||body[4]>2)return false;
+    out.assign(body.begin(),body.begin()+4);out.push_back(3);
+    put_u32(out,static_cast<uint32_t>(body.size()));
+    out.insert(out.end(),body.begin(),body.end());
+    out.push_back(uint8_t((parts.bumpers[0].rgba.empty()?0:1)|(parts.bumpers[1].rgba.empty()?0:2)|(parts.rims?4:0)));
+    if(parts.rims)out.insert(out.end(),parts.rim_rgb.begin(),parts.rim_rgb.end());
+    for(const auto& bumper:parts.bumpers) {
+        if(bumper.rgba.empty())continue;
+        std::vector<uint8_t> image;
+        if(!part_size_valid(bumper.width,bumper.height)||
+           !encode(bumper.rgba,bumper.width,bumper.height,bumper.material,rgba_bytes(bumper.width,bumper.height)+header_bytes,image)){out.clear();return false;}
+        for(const uint32_t n:{bumper.width,bumper.height}){out.push_back(uint8_t(n));out.push_back(uint8_t(n>>8));}
+        put_u32(out,static_cast<uint32_t>(image.size()));
+        out.insert(out.end(),image.begin(),image.end());
+    }
+    if(out.size()<=budget)return true;
+    out.clear();return false;
+}
 inline bool decode(std::span<const uint8_t> encoded,uint32_t width,uint32_t height,
-                   std::vector<uint8_t>* rgba,std::vector<uint8_t>* material_map=nullptr) {
+                   std::vector<uint8_t>* rgba,std::vector<uint8_t>* material_map=nullptr,Parts* parts=nullptr) {
     if(material_map)material_map->clear();
+    if(parts)*parts={};
+    if(encoded.size()>=header_bytes&&encoded[4]==3) {
+        size_t at=header_bytes;
+        const auto left=[&]{return encoded.size()-at;};
+        const auto u32=[&]{uint32_t n=0;for(unsigned i=0;i<4;++i)n|=uint32_t(encoded[at+i])<<(8*i);at+=4;return n;};
+        if(encoded.size()>direct_budget||left()<4)return false;
+        const uint32_t n=u32();
+        if(n<header_bytes||n>=left())return false;
+        const auto body=encoded.subspan(at,n);at+=n;
+        if(body[4]>2||!std::equal(encoded.begin(),encoded.begin()+4,body.begin()))return false;
+        const uint8_t flags=encoded[at++];
+        if(!flags||flags>7)return false;
+        if(flags&4) {
+            if(left()<3)return false;
+            if(parts){parts->rims=true;std::copy_n(encoded.begin()+at,3,parts->rim_rgb.begin());}
+            at+=3;
+        }
+        for(unsigned i=0;i<2;++i) {
+            if(!(flags>>i&1))continue;
+            if(left()<8)return false;
+            const uint32_t w=encoded[at]|uint32_t(encoded[at+1])<<8,h=encoded[at+2]|uint32_t(encoded[at+3])<<8;at+=4;
+            const uint32_t size=u32();
+            if(!part_size_valid(w,h)||size<header_bytes||size>left())return false;
+            const auto image=encoded.subspan(at,size);at+=size;
+            if(!decode_single(image,w,h,parts?&parts->bumpers[i].rgba:nullptr))return false;
+            if(parts){auto& p=parts->bumpers[i];p.width=w;p.height=h;std::copy_n(image.begin(),4,p.material.begin());}
+        }
+        return at==encoded.size()&&decode(body,width,height,rgba,material_map);
+    }
     if(encoded.size()<header_bytes || encoded[4]!=2)return decode_single(encoded,width,height,rgba);
     if(rgba)rgba->clear();
     if(encoded.size()<mapped_header_bytes||encoded.size()>direct_budget||encoded[0]>3)return false;

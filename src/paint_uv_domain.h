@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 namespace paint_studio {
@@ -32,21 +33,53 @@ inline bool is_car_livery_surface(std::string_view texture) {
     return false;
 }
 
+// Rim artwork is group 8 of these shared wheel atlases; the tyre is group 0 of
+// the same texture. The order is the Rim* order of PaintPart.
+inline constexpr std::string_view kTyreTextures[] = {"comtire.tex", "tire.tex", "mustire.tex", "bustire.tex"};
+
+enum class PaintPart : uint8_t { None, Body, FrontBumper, RearBumper, Rim0, Rim1, Rim2, Rim3 };
+constexpr bool is_rim(PaintPart part) { return part >= PaintPart::Rim0; }
+
 inline bool is_car_livery_batch(const char* batch, std::size_t bytes) {
     // 4SPS records store the original fixed-width texture alias at +8.
     // ModelLoad's per-instance slot remap does not overwrite these bytes.
     if (!batch || bytes < 24 || std::string_view(batch, 4) != "4SPS") return false;
     // Retail groups are stored little endian at +24. Keep the stock
-    // material (including its original gloss) on trim sharing the body atlas.
+    // material (including its original gloss) on trim sharing the body atlas:
+    // 12/13 front and rear bumper, 20/21 underside. The nose (1), tail (10)
+    // and window frames (17) are body-coloured panels and take paint.
     if (bytes >= 28) {
         const unsigned group=static_cast<unsigned char>(batch[24]) |
             (static_cast<unsigned char>(batch[25])<<8);
         switch(group) {
-            case 1: case 10: case 12: case 13: case 17: case 20: case 21: return false;
+            case 12: case 13: case 20: case 21: return false;
         }
     }
     const std::string_view name(batch + 8, 16);
     return is_car_livery_surface(name.substr(0, name.find('\0')));
+}
+
+// Which separately painted part of a car a 4SPS batch draws. Bumpers and rims
+// have textures of their own because front and rear bumpers share texels on
+// many cars, and the wheel atlases are shared by every car.
+inline PaintPart classify_paint_batch(const char* batch, std::size_t bytes) {
+    if (is_car_livery_batch(batch, bytes)) return PaintPart::Body;
+    if (!batch || bytes < 28 || std::string_view(batch, 4) != "4SPS") return PaintPart::None;
+    const unsigned group=static_cast<unsigned char>(batch[24]) |
+        (static_cast<unsigned char>(batch[25])<<8);
+    if (group != 8 && group != 12 && group != 13) return PaintPart::None;
+    std::string_view name(batch + 8, 16);
+    name = name.substr(0, name.find('\0'));
+    if (group != 8) return !is_car_livery_surface(name) ? PaintPart::None :
+        group == 12 ? PaintPart::FrontBumper : PaintPart::RearBumper;
+    for (std::size_t n = 0; n < 4; ++n) {
+        if (name.size() != kTyreTextures[n].size()) continue;
+        bool same = true;
+        for (std::size_t i = 0; i < name.size(); ++i)
+            same &= (name[i] >= 'A' && name[i] <= 'Z' ? char(name[i] + 'a' - 'A') : name[i]) == kTyreTextures[n][i];
+        if (same) return static_cast<PaintPart>(static_cast<unsigned>(PaintPart::Rim0) + n);
+    }
+    return PaintPart::None;
 }
 
 } // namespace paint_studio

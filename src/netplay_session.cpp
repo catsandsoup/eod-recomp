@@ -1104,7 +1104,7 @@ struct Session::Impl {
     void clear_appearance_bindings() {
         for (const auto& [owner,id]:appearance_bindings) native_garage::set_remote_appearance(owner,0);
         appearance_bindings.clear();
-        for(auto id:appearance_textures) native::clear_livery_texture(id);
+        for(auto id:appearance_textures){native::clear_livery_texture(id);paint_studio::clear_part_liveries(id);}
         appearance_textures.clear();
     }
     void close_game() {
@@ -1306,11 +1306,12 @@ struct Session::Impl {
             const auto id=livery::gpu_id(a.offer.hash);
             if(std::find(appearance_textures.begin(),appearance_textures.end(),id)==appearance_textures.end()){
                 const auto& b=*a.bytes;
-                std::vector<uint8_t> rgba,material_map;
-                if(!paint_network_raster::decode(b,a.offer.width,a.offer.height,&rgba,&material_map))continue;
+                std::vector<uint8_t> rgba,material_map;paint_network_raster::Parts parts;
+                if(!paint_network_raster::decode(b,a.offer.width,a.offer.height,&rgba,&material_map,&parts))continue;
                 native::upload_livery_texture(id,a.offer.width,a.offer.height,rgba.data());
                 native::upload_livery_material_map(id,a.offer.width,a.offer.height,material_map.empty()?nullptr:material_map.data());
                 native::set_livery_material(id,b[0]!=0,b[1]/255.f,b[2]/255.f,b[3]/255.f,b[0] ? b[0]-1 : 0);
+                paint_studio::publish_part_liveries(id,paint_studio::network_part_images(std::move(parts)),paint_studio::Studio::instance().game_data_root());
                 appearance_textures.push_back(id);
             }
             desired[car]=id;

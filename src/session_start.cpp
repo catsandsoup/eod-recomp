@@ -180,6 +180,7 @@ bool g_unwind_career = false;
 bool g_in_career_eve = false;
 int g_unwind_watchdog_frames = 0;
 uint32_t g_active_menu_caller = 0u;
+bool g_leave_hub_menu = false;
 inline bool paint_shop_jump_pending() {
     if (!g_ram || g_unwind_career || g_unwind_active || ee_r32(0x003D93A8u) == 0u) return false;
     const uint32_t requested = ee_r32(0x003D81C4u);
@@ -975,6 +976,8 @@ void career_warp_clear() {
     g_career_warp = PendingCareerWarp{};
 }
 
+void career_leave_hub_menu() { g_leave_hub_menu = g_active_menu_caller == 0x0036AB8Cu; }
+
 PendingCareerWarp &career_warp_state() { return g_career_warp; }
 
 void session_set_pending_offline(const PendingOfflineMatch &m) {
@@ -1049,7 +1052,7 @@ void session_request_transition(const SessionTransition &t) {
 
 void session_unwind_watchdog_tick() {
     if (g_paint_sync_hook) g_paint_sync_hook();
-    if (paint_shop_jump_pending() && g_active_menu_caller == 0x0036AB8Cu) {
+    if ((g_leave_hub_menu || paint_shop_jump_pending()) && g_active_menu_caller == 0x0036AB8Cu) {
         // Esc -> PAINT SHOP clicked while Homebase Main Menu is blocked inside MenuRunModalLoop;
         // signal kMenuDone so MenuRun exits immediately and f_00270C10 overrides its result to 4.
         ee_w32(0x004A1AC0u, 1u);
@@ -1411,6 +1414,12 @@ extern "C" void f_00270C10(void) {
     if (caller==0x003805F0u && g_ee.r[2].sw[0]==-46) {
         native_garage::request_paint_after_menu();
         ret_s32(-47);
+        return;
+    }
+    if (caller == 0x0036AB8Cu && g_leave_hub_menu) {
+        g_leave_hub_menu = false;
+        log("career: hub left for the garage (4)");
+        ret_s32(4);
         return;
     }
     if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {

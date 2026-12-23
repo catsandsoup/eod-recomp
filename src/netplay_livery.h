@@ -28,7 +28,7 @@ struct Offer {
         if(stock())return layout.empty()&&!width&&!height&&!source_width&&!source_height&&!size;
         return vehicle&&hash_valid(layout)&&hash_valid(hash)&&decoded_size()&&
             paint_network_raster::rgba_bytes(source_width,source_height)&&width<=source_width&&height<=source_height&&
-            size>=paint_network_raster::header_bytes&&size<=limit&&size<=decoded_size()*2+paint_network_raster::mapped_header_bytes&&chunks()<=kMaxChunks;
+            size>=paint_network_raster::header_bytes&&size<=limit&&size<=decoded_size()*2+paint_network_raster::mapped_header_bytes+paint_network_raster::parts_budget+paint_network_raster::header_bytes&&chunks()<=kMaxChunks;
     }
 };
 inline void put_offer(Writer& w,const Offer& o){w.u8(o.owner);w.u32(o.event);w.u32(o.vehicle);w.str(o.layout,64);w.str(o.hash,64);w.u16(o.width);w.u16(o.height);w.u16(o.source_width);w.u16(o.source_height);w.u32(o.size);}

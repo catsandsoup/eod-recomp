@@ -9,10 +9,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+
+namespace paint_network_raster { struct Parts; }
 
 namespace paint_studio {
 
@@ -91,6 +94,16 @@ struct MeshTriangle {
     bool dent_bound[3] = {};
 };
 
+// Vinyls and text live on one surface each. Bumpers do not share the body
+// canvas because front and rear reuse the same texels on many cars.
+enum class PaintSurface : uint8_t { Body, FrontBumper, RearBumper };
+inline PaintSurface surface_of(const MeshTriangle& t) {
+    const uint32_t group = t.paintable ? t.damage_group & 0xFFFFu : 0u;
+    return group == 12u ? PaintSurface::FrontBumper : group == 13u ? PaintSurface::RearBumper : PaintSurface::Body;
+}
+const char *surface_name(PaintSurface surface);
+bool surface_from_name(std::string_view name, PaintSurface &out);
+
 struct CameraBasis {
     float eye[3] = {};
     float target[3] = {};
@@ -109,9 +122,41 @@ struct PaintMaterial {
     float metallic = 0.0f;
     float clearcoat = 0.65f;
     uint8_t effect = 0; // 0 standard, 1 metallic flakes, 2 pearlescent interference
+    bool operator==(const PaintMaterial &) const = default;
 };
 
 PaintMaterial material_properties(FinishKind finish);
+
+// Bumpers and rims are painted separately from the body and default to factory.
+enum class CarPart : uint8_t { FrontBumper, RearBumper, Rims };
+struct PartCoat {
+    bool painted = false;
+    uint32_t rgba = 0xFFFFFFFFu;
+    FinishKind finish = FinishKind::Solid;  // unused by rims, which have no gloss pass
+    bool operator==(const PartCoat &) const = default;
+};
+struct PartCoats {
+    PartCoat front, rear, rims;
+    PartCoat &operator[](CarPart part) { return part == CarPart::FrontBumper ? front : part == CarPart::RearBumper ? rear : rims; }
+    const PartCoat &operator[](CarPart part) const { return const_cast<PartCoats &>(*this)[part]; }
+    bool operator==(const PartCoats &) const = default;
+};
+// Finished bumper textures and the rim colour of one body livery. An empty
+// image or rims=false keeps the factory part.
+struct PartImage {
+    uint32_t width = 0, height = 0;
+    std::vector<uint8_t> rgba;
+    bool pbr = false;
+    PaintMaterial material{};
+};
+struct PartImages {
+    std::array<PartImage, 2> bumpers;  // front, rear
+    bool rims = false;
+    uint32_t rims_rgba = 0xFFFFFFFFu;
+};
+void publish_part_liveries(uint64_t body_livery, const PartImages &parts, const std::string &game_data_root);
+void clear_part_liveries(uint64_t body_livery);
+PartImages network_part_images(paint_network_raster::Parts &&parts);
 
 enum class WearKind : uint32_t { Rust, PrimerChips, Scuffs };
 struct WearSettings {
@@ -162,10 +207,13 @@ struct Layer {
     PaintMaterial material{};
     bool pbr = false;
     bool stock_tinted = false;
+    bool keep_rust = false;  // repaint leaves the factory rust showing
     float skew = 0.f;
     uint32_t projector_triangle = UINT32_MAX;
     float projector_depth = .25f;
     float projector_angle = 60.f;
+    PaintSurface surface = PaintSurface::Body;
+    bool operator==(const Layer &) const = default;
 };
 
 struct StockPaintInfo {
@@ -231,7 +279,17 @@ public:
 
     // Painting & Livery Tools
     void fill_whole_car(uint32_t rgba, FinishKind finish = FinishKind::Solid, bool finish_only = false);
+    bool can_keep_rust() const;
+    bool keep_rust() const;
+    bool set_keep_rust(bool keep);
     std::vector<std::string> paintable_parts() const;
+    bool supports_part(CarPart part) const;
+    const PartCoats &part_coats() const { return part_coats_; }
+    bool set_part_coat(CarPart part, const PartCoat &coat);
+    // True where a bumper's left and right halves share one piece of texture.
+    bool surface_mirrors(PaintSurface surface) const;
+    // Height of a surface in the units vinyl sizes use.
+    float surface_height(PaintSurface surface) const;
     bool fill_part(const std::string &part_name, uint32_t rgba);
     bool fill_raster_layer(uint32_t layer_id,uint32_t rgba,const std::string& part_name = {});
     uint32_t add_wear_layer(const WearSettings &settings);
@@ -422,7 +480,25 @@ private:
         uint32_t height = 0;
         uint32_t color = 0;
         FinishKind finish = FinishKind::Solid;
+        PartCoats parts{};
     };
+    // Everything the bumper and rim textures depend on.
+    struct PartState {
+        uint32_t livery = 0, width = 0, height = 0, mesh = 0;
+        PartCoats coats;
+        std::vector<Layer> art;
+        std::vector<std::shared_ptr<const RasterImage>> rasters;
+        std::shared_ptr<const RasterImage> factory;
+        bool operator==(const PartState &) const = default;
+    };
+    PartState part_state() const;
+    void compose_parts();
+    std::shared_ptr<const RasterImage> make_bumper(PaintSurface surface) const;
+    PartImages part_images() const;
+    void refresh_surfaces(bool body);
+    template <class Blend>
+    void draw_projected_layer(const Layer &layer, uint8_t *canvas, uint32_t w, uint32_t h,
+                              int x0, int y0, int x1, int y1, Blend &&blend) const;
 
     void rebuild_bvh();
     uint32_t build_bvh_recursive(uint32_t start, uint32_t count);
@@ -439,6 +515,7 @@ private:
         std::atomic<bool> cancel{false};
         std::atomic<unsigned> step{0};
         std::string id, title, canvas_hash;
+        PartState parts;
         std::future<bool> worker;
     };
     std::shared_ptr<SaveJob> save_job_;
@@ -497,6 +574,12 @@ private:
     std::unordered_map<uint32_t, std::shared_ptr<const RasterImage>> layer_rasters_;
     std::unordered_map<std::string, std::shared_ptr<const RasterImage>> decal_cache_;
     uint32_t next_layer_id_ = 1;
+    PartCoats part_coats_{};
+    std::array<std::shared_ptr<const RasterImage>, 2> bumpers_;        // finished front, rear; null = factory
+    std::array<std::shared_ptr<const RasterImage>, 2> baked_bumpers_;  // preserved for flattened-only imported designs
+    std::optional<PartState> composed_parts_;
+    std::shared_ptr<const RasterImage> factory_paint_;  // the paint job the car itself carries
+    uint32_t mesh_revision_ = 0;
 
     // 20-step Undo/Redo ring buffer
     std::array<UndoSnapshot, kMaxUndoSteps> undo_ring_{};
@@ -560,6 +643,8 @@ private:
 
     std::vector<StockPaintInfo> stock_paints_;
     std::vector<uint32_t> compatible_stock_ids_;
+    std::shared_ptr<const RasterImage> clean_coat_, clean_coat_scaled_;  // factory rust, for Keep Rust
+    std::shared_ptr<const RasterImage> details_, details_scaled_;      // lamps, grilles and vents kept over fresh paint
 
     mutable bool sha256_dirty_ = true;
     mutable std::string cached_sha256_;

@@ -127,8 +127,23 @@ uint32_t g_ps_material_texture=0;
 uint32_t g_ps_parts_texture=0;
 std::string g_ps_last_focus_sfx;
 
+// Paint regions with a texture of their own, kept apart from the body's panels.
+struct PaintPartTarget { paint_studio::CarPart part; const char *target, *id, *label; };
+constexpr PaintPartTarget kPaintPartTargets[] = {
+    {paint_studio::CarPart::FrontBumper, "@front_bumper", "ps_target_front_bumper", "Front bumper"},
+    {paint_studio::CarPart::RearBumper, "@rear_bumper", "ps_target_rear_bumper", "Rear bumper"},
+    {paint_studio::CarPart::Rims, "@rims", "ps_target_rims", "Rims"},
+};
+const PaintPartTarget *ps_part_target(const std::string &target) {
+    for (const auto &part : kPaintPartTargets) if (target == part.target) return &part;
+    return nullptr;
+}
+const char *ps_surface_label(paint_studio::PaintSurface surface) {
+    return kPaintPartTargets[surface == paint_studio::PaintSurface::RearBumper ? 1 : 0].label;
+}
 std::string ps_clean_panel_name(const std::string &raw) {
     if (raw.empty()) return "All body panels";
+    if (const auto *part = ps_part_target(raw)) return part->label;
     std::string name = raw;
     const size_t colon = name.rfind(':');
     if (colon != std::string::npos) name = name.substr(colon + 1);
@@ -278,6 +293,7 @@ struct PaintStudioUiState {
     std::string paint_target;
     bool part_preview = false;
     uint32_t part_candidate = 0;
+    paint_studio::FinishKind part_candidate_finish = paint_studio::FinishKind::Solid;
     bool wear_open = false, wear_preview = false;
     uint32_t wear_edit_id = 0, wear_candidate_id = 0;
     paint_studio::WearSettings wear{};
@@ -465,8 +481,30 @@ void ps_cancel_preview(Studio &studio) {
     if (studio.preview_override_active()) studio.set_preview_override(false, studio.color_rgba(), studio.active_finish());
     g_ps_ui.suppress_preview = true;
 }
+// Bumper and rim paint: previews and commits as one undoable edit, like a body panel.
+bool ps_preview_part(Studio &studio,const PaintPartTarget &part,uint32_t rgba,FinishKind finish) {
+    auto &s=g_ps_ui;
+    if(s.part_preview&&s.part_candidate==rgba&&s.part_candidate_finish==finish)return true;
+    if(s.part_preview){studio.cancel_edit();s.part_preview=false;}
+    if(!studio.begin_edit())return false;
+    if(!studio.set_part_coat(part.part,{true,rgba,finish})){studio.cancel_edit();return false;}
+    s.part_preview=true;s.part_candidate=rgba;s.part_candidate_finish=finish;return true;
+}
+FinishKind ps_part_finish(const Studio &studio,const PaintPartTarget &part) {
+    const auto &coat=studio.part_coats()[part.part];
+    return coat.painted?coat.finish:part.part==paint_studio::CarPart::Rims?FinishKind::Solid:studio.active_finish();
+}
+// The colour currently on the selected region.
+uint32_t ps_region_color(const Studio &studio) {
+    const auto *part=ps_part_target(g_ps_ui.paint_target);
+    return part&&studio.part_coats()[part->part].painted?studio.part_coats()[part->part].rgba:studio.color_rgba();
+}
+void ps_body_target() { if(ps_part_target(g_ps_ui.paint_target))g_ps_ui.paint_target.clear(); }
 void ps_preview_color(Studio &studio,uint32_t rgba) {
     auto &s=g_ps_ui;
+    if(const auto *part=ps_part_target(s.paint_target)){
+        const auto finish=s.part_preview?s.part_candidate_finish:ps_part_finish(studio,*part);
+        ps_preview_part(studio,*part,rgba,finish);return;}
     if(s.paint_target.empty()){studio.set_preview_override(true,rgba,studio.active_finish());return;}
     if(s.part_preview&&s.part_candidate==rgba)return;
     if(s.part_preview){studio.cancel_edit();s.part_preview=false;}
@@ -499,8 +537,16 @@ void ps_note_recent(Studio &studio,uint32_t rgba) {
     if(colors.size()>36)colors.resize(36);
     ps_save_palette_preferences(studio);
 }
+void ps_apply_part(Studio &studio,const PaintPartTarget &part,uint32_t rgba,FinishKind finish) {
+    ps_cancel_preview(studio);
+    const bool applied=studio.set_part_coat(part.part,{true,rgba,finish});
+    ps_result(applied,std::string(part.label)+" painted","Unable to paint this part");
+    if(applied)ps_note_recent(studio,rgba);
+}
 void ps_apply_color(Studio &studio,uint32_t rgba) {
     auto &s=g_ps_ui;
+    if(const auto *part=ps_part_target(s.paint_target)){
+        ps_cancel_preview(studio);ps_apply_part(studio,*part,rgba,ps_part_finish(studio,*part));return;}
     if(s.part_preview&&rgba==s.part_candidate){const bool applied=studio.commit_edit();s.part_preview=false;if(applied)ps_note_recent(studio,rgba);return;}
     ps_cancel_preview(studio);
     if(s.paint_target.empty()){studio.fill_whole_car(rgba,studio.active_finish());ps_note_recent(studio,rgba);}
@@ -617,7 +663,7 @@ uint32_t ps_color(float r,float g,float b) {
                                   static_cast<uint8_t>(std::lround(std::clamp(b,0.f,1.f)*255.f)));
 }
 void ps_color_open(Studio &studio) {
-    g_ps_ui.candidate = studio.color_rgba();
+    g_ps_ui.candidate = ps_region_color(studio);
     g_ps_ui.color_sampling=false;
     ps_sync_hex();
     ps_mode(PaintMode::Color, "ps_color_wheel");
@@ -653,7 +699,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     if (!studio.is_open()) { s.was_open=false; return; }
     if (!s.was_open || s.opened_vehicle!=studio.vehicle_id() || s.opened_slot!=studio.garage_slot()) {
         s=PaintStudioUiState{};
-        s.opened_vehicle=studio.vehicle_id();s.opened_slot=studio.garage_slot();s.layout_hash=studio.layout_fingerprint();
+        ps_body_target();s.opened_vehicle=studio.vehicle_id();s.opened_slot=studio.garage_slot();s.layout_hash=studio.layout_fingerprint();
         s.was_open=true;ps_load_palette_preferences(studio);
         for(int i=0;i<36;++i)if(kPaintColors[i]==studio.color_rgba()){s.focus="ps_swatch_"+std::to_string(i);s.swatch_page=i/18;break;}
         s.mirror=studio.symmetry();s.art_color=studio.color_rgba();
@@ -1409,7 +1455,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
 
             // 6x3 glossy swatch grid (with 1/2 page toggle for all 36 retail colors!).
             bool preview = false;
-            uint32_t preview_rgba = studio.color_rgba();
+            uint32_t preview_rgba = ps_region_color(studio);
             const char *preview_name = nullptr;
             const auto palette_colors = s.palette_page == 1 ? s.recent_colors : s.favorite_colors;
             const int total_count = s.palette_page == 0 ? 36 : static_cast<int>(palette_colors.size());
@@ -1433,7 +1479,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const ImVec2 sa{grid_x + float(k % 6) * (sw_w + sw_gap),
                                 grid_y + float(k / 6) * (sw_h + sw_gap)};
                 const ImVec2 sb{sa.x + sw_w, sa.y + sw_h};
-                const bool is_sel = (studio.color_rgba() == rgba);
+                const bool is_sel = (ps_region_color(studio) == rgba);
                 bool hov = false, act = false;
                 if (invisible_hit(id, label, "swatch", sa, {sw_w, sw_h}, true, is_sel, hov, act)) {
                     play(frontend::Sound::Select);
@@ -1486,7 +1532,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             const float ft_y = card_a.y + 258.f * px;
             fdraw->AddLine({card_a.x + 18.f * px, ft_y}, {card_b.x - 18.f * px, ft_y},
                            IM_COL32(255, 255, 255, 26), 1.f * px);
-            const uint32_t cur_rgba = studio.color_rgba();
+            const uint32_t cur_rgba = ps_region_color(studio);
             const uint32_t prv_rgba = preview ? preview_rgba : cur_rgba;
             auto draw_chip = [&](float cx, const char *cap, uint32_t rgba, bool show_hex) {
                 const ImVec2 ca{cx, ft_y + 16.f * px}, cb{cx + 38.f * px, ft_y + 52.f * px};
@@ -1501,8 +1547,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     paint_ui::kit::DrawShadowedText(fdraw, body_font, 14.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
                                                     paint_ui::tokens::col_text_primary(), hb, px);
                 } else {
-                    const char *fn = studio.active_finish() == FinishKind::Solid
-                        ? "Gloss" : paint_studio::finish_kind_name(studio.active_finish());
+                    const auto *region = ps_part_target(s.paint_target);
+                    const auto finish = region ? ps_part_finish(studio, *region) : studio.active_finish();
+                    const char *fn = region && region->part == paint_studio::CarPart::Rims ? "Color"
+                        : finish == FinishKind::Solid ? "Gloss" : paint_studio::finish_kind_name(finish);
                     paint_ui::kit::DrawShadowedText(fdraw, body_font, 13.f * px, {cb.x + 10.f * px, ca.y + 19.f * px},
                                                     paint_ui::tokens::col_text_primary(210), fn, px);
                 }
@@ -1849,7 +1897,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     at(x,462);ImGui::TextDisabled("%s",name);at(x,488);color_widget(id,rgba,{160*px,32*px});
                     at(x,526);ImGui::Text("#%02X%02X%02X",paint_studio::rgba_r(rgba),paint_studio::rgba_g(rgba),paint_studio::rgba_b(rgba));
                 };
-                chip(22,"Current","##current",studio.color_rgba());chip(192,"Preview","##candidate",s.candidate);
+                chip(22,"Current","##current",ps_region_color(studio));chip(192,"Preview","##candidate",s.candidate);
                 const bool favorite=std::find(s.favorite_colors.begin(),s.favorite_colors.end(),s.candidate)!=s.favorite_colors.end();
                 at(22,564);if(button("ps_custom_favorite",favorite?"Remove favorite":"Add favorite",{162*px,34*px},true,favorite)){
                     if(favorite)s.favorite_colors.erase(std::remove(s.favorite_colors.begin(),s.favorite_colors.end(),s.candidate),s.favorite_colors.end());
@@ -1862,8 +1910,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(s.mode==PaintMode::Color&&!s.color_sampling)ps_preview_color(studio,s.candidate);
             } else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
                 const auto &mesh=studio.mesh_triangles();
-                const std::string target=!s.projector_mode?"UV artwork":s.projector_triangle<mesh.size()
+                std::string target=!s.projector_mode?"UV artwork":s.projector_triangle<mesh.size()
                     ?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose a paintable surface";
+                if(s.projector_mode&&s.projector_triangle<mesh.size())if(const auto surface=surface_of(mesh[s.projector_triangle]);surface!=paint_studio::PaintSurface::Body){
+                    static std::string mirror_key;static bool mirrors=false;
+                    if(const auto key=studio.car_stem()+paint_studio::surface_name(surface);key!=mirror_key){mirror_key=key;mirrors=studio.surface_mirrors(surface);}
+                    target=ps_surface_label(surface);
+                    if(mirrors)target+="\nThis bumper mirrors its artwork side to side";
+                }
                 at(22,56);ImGui::TextWrapped("%s",target.c_str());
                 const float sw=185*px;
                 auto parameter=[&](float y,const char *id,const char *label,float &v,float low,float high,const char *fmt){at(22,y);ImGui::SetNextItemWidth(sw);return slider(id,label,v,low,high,fmt);};
@@ -1896,13 +1950,18 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 };
                 if(s.mode==PaintMode::Placement){
                     if(s.position_valid && !s.preview_layer && changed_transform()&&studio.begin_edit()){
+                        // Panel-sized artwork would show only a slice on a bumper.
+                        if(s.projector_mode&&triangle<mesh.size())if(const auto surface=surface_of(mesh[triangle]);surface!=paint_studio::PaintSurface::Body){
+                            const float fit=studio.surface_height(surface)*.85f;
+                            if(s.height>fit){s.width=std::max(.01f,s.width*fit/s.height);s.height=std::max(.01f,fit);}
+                        }
                         // Retail UV islands can be rotated and reflected. Give new
                         // artwork an upright basis on this panel, without altering
                         // stored transforms or the stock albedo.
                         if(s.projector_mode && s.rotation==0 && !s.transform_flip){
                             using namespace paint_studio::projection;
                             Frame panel;
-                            if(frame(studio.mesh_triangles(),triangle,s.u,s.v,panel)){
+                            if(triangle<mesh.size()&&frame(mesh,triangle,s.u,s.v,panel,false,surface_of(mesh[triangle]))){
                                 const auto camera=studio.get_camera_basis();
                                 const V3 down=std::abs(panel.normal[1])<.8f ? V3{0,-1,0} : mul(vec(camera.up),-1);
                                 const float angle=std::atan2(-dot(down,panel.right),dot(down,panel.down));
@@ -1990,17 +2049,25 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         {FinishKind::Metallic,"ps_finish_metallic","Metallic"},{FinishKind::Pearl,"ps_finish_pearl","Pearl"},
                         {FinishKind::Chrome,"ps_finish_chrome","Chrome"},{FinishKind::Rust,"ps_finish_rust","Weathered"}};
                     bool preview=false;
-                    for(int i=0;i<6;++i){const auto &card=cards[i];at(22+(i%3)*112,56+(i/3)*102);
-                        const auto a=ImGui::GetCursorScreenPos();const bool fire=button(card.id,"##finish",{104*px,96*px},true,studio.active_finish()==card.kind);
+                    const auto *part=ps_part_target(s.paint_target);
+                    if(part&&(part->part==paint_studio::CarPart::Rims||!studio.part_coats()[part->part].painted)){
+                        at(22,60);ImGui::PushTextWrapPos(354*px);
+                        ImGui::TextWrapped(part->part==paint_studio::CarPart::Rims?"Rims take a colour only. Choose another region to change its finish.":"Paint this bumper first, then choose its finish.");
+                        ImGui::PopTextWrapPos();
+                        at(22,120);if(button("ps_finish_body","Change the body finish",{332*px,34*px})){s.paint_target.clear();s.focus="ps_finish_solid";}
+                    }else for(int i=0;i<6;++i){const auto &card=cards[i];at(22+(i%3)*112,56+(i/3)*102);
+                        const auto a=ImGui::GetCursorScreenPos();const bool fire=button(card.id,"##finish",{104*px,96*px},true,(part?ps_part_finish(studio,*part):studio.active_finish())==card.kind);
                         widgets.back().label=card.label;auto *draw=ImGui::GetWindowDrawList();
-                        const auto color=studio.color_rgba();
+                        const auto color=ps_region_color(studio);
                         const auto tint=IM_COL32(paint_studio::rgba_r(color),paint_studio::rgba_g(color),paint_studio::rgba_b(color),255);
                         if(materials_tex)paint_ui::kit::DrawMaterialTile(draw,{a.x+8*px,a.y+8*px},{a.x+96*px,a.y+64*px},i,tint,px,materials_tex);
                         else paint_shop_reference_cards::material_sample(draw,{a.x+52*px,a.y+34*px},25*px,color,card.kind);
                         const auto ts=font->CalcTextSizeA(13.f*px,FLT_MAX,0,card.label);paint_ui::kit::DrawShadowedText(draw,font,13.f*px,{a.x+52*px-ts.x*.5f,a.y+72*px},paint_ui::tokens::col_text_primary(),card.label,px);
-                        if(fire){studio.set_applied_comparison(false);studio.fill_whole_car(studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
+                        if(fire&&part){studio.set_applied_comparison(false);const auto rgba=color;ps_apply_part(studio,*part,rgba,card.kind);s.suppress_preview=true;}
+                        else if(fire){studio.set_applied_comparison(false);studio.fill_whole_car(studio.color_rgba(),card.kind,true);s.suppress_preview=true;}
                         else if(!studio.applied_comparison()&&((!s.last_input_pad&&!s.keyboard_nav&&ImGui::IsItemHovered())||((s.last_input_pad||s.keyboard_nav)&&s.focus==card.id&&!s.suppress_preview))&&!consumed){
-                            studio.set_preview_override(true,studio.color_rgba(),card.kind,true);preview=true;}
+                            if(part)ps_preview_part(studio,*part,color,card.kind);else studio.set_preview_override(true,studio.color_rgba(),card.kind,true);
+                            preview=true;}
                     }
                     if(!preview)ps_cancel_preview(studio);
                     at(22,264);heading("LIGHTING",16.f);
@@ -2010,13 +2077,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     at(22,329);if(button("ps_light_night","Night",{162*px,32*px},true,lighting==Light::Night))studio.set_preview_lighting(Light::Night);
                     at(192,329);if(button("ps_light_neutral","Neutral",{162*px,32*px},true,lighting==Light::Neutral))studio.set_preview_lighting(Light::Neutral);
                     at(22,367);if(button("ps_compare_applied",studio.applied_comparison()?"Return to working":"Compare applied",{332*px,34*px},studio.has_applied_preview(),studio.applied_comparison()))studio.set_applied_comparison(!studio.applied_comparison());
-                    at(22,408);if(button("ps_wear_open","Authored wear",{162*px,34*px})){studio.set_applied_comparison(false);ps_cancel_preview(studio);s.wear_open=true;}
+                    at(22,408);if(button("ps_wear_open","Authored wear",{162*px,34*px})){studio.set_applied_comparison(false);ps_cancel_preview(studio);ps_body_target();s.wear_open=true;}
                     at(192,408);if(button("ps_finish_properties",finish_properties_open?"Hide properties":"Finish properties",{162*px,34*px})){finish_properties_open=!finish_properties_open;if(finish_properties_open)s.focus="ps_roughness";}
-                    if(native_garage::live_owner()){at(22,455);ImGui::TextDisabled("Live Career damage");}
+                    at(22,449);if(button("ps_keep_rust",studio.keep_rust()?"Keep rust: On":"Keep rust: Off",{162*px,34*px},studio.can_keep_rust(),studio.keep_rust())){
+                        studio.set_applied_comparison(false);ps_cancel_preview(studio);studio.set_keep_rust(!studio.keep_rust());}
+                    if(native_garage::live_owner()){at(192,457);ImGui::TextDisabled("Live Career damage");}
                     if(!finish_properties_open){
-                        const auto color=studio.color_rgba();
+                        const auto color=ps_region_color(studio);
                         at(22,498);color_widget("##finish_chip",color,{34*px,30*px});ImGui::SameLine();
-                        ImGui::Text("%s   #%06X",paint_studio::finish_kind_name(studio.active_finish()),unsigned(color>>8));
+                        ImGui::Text("%s   #%06X",paint_studio::finish_kind_name(part?ps_part_finish(studio,*part):studio.active_finish()),unsigned(color>>8));
                     }
                     if(finish_properties_open){auto material=studio.base_material();
                         auto adjust_material=[&](const char *id,const char *label,float &v){ImGui::SetNextItemWidth(190*px);const bool changed=slider(id,label,v,0,1,"%.2f");
@@ -2177,7 +2246,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(button("ps_layer_external_"+id,"Edit externally",{-1,32*px},!layer.locked&&(layer.kind=="paint"||layer.kind=="import")&&!layer.asset_key.starts_with("wear-v1:"))){
                         const std::string dir=studio.user_data_root()+"/liveries/external";std::error_code ec;std::filesystem::create_directories(host_path(dir),ec);s.external_path=dir+"/working-"+std::to_string(platform_time_us())+".png";
                         if(!ec&&studio.start_external_edit(layer.id,s.external_path)){s.external_watching=true;s.external_changed=false;ps_mode(PaintMode::External,"ps_external_open");}else ps_show_toast("Unable to export this raster layer");}
-                    if(layer.kind=="fill"||layer.kind=="decal"||layer.kind=="text"){
+                    if(layer.surface==paint_studio::PaintSurface::Body&&(layer.kind=="fill"||layer.kind=="decal"||layer.kind=="text")){
 
                         const auto finish_label=std::string("Material: ")+paint_studio::finish_kind_name(layer.finish);
                         if(button("ps_layer_material_"+id,finish_label.c_str(),{-1,32*px},!layer.locked&&!studio.source_read_only())){
@@ -2661,7 +2730,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const bool saving=s.mode==PaintMode::Saving;
         const bool importing=s.mode==PaintMode::Import;
         const float mw=std::min(w*.88f,(regions?376.f:s.mode==PaintMode::Exit||s.mode==PaintMode::Replace||s.mode==PaintMode::Commands?520.f:saving?880.f:importing?1192.f:review?1410.f:1200.f)*px);
-        const float mh=std::min(h*.82f,(regions?192.f+49.f*studio.paintable_parts().size():s.mode==PaintMode::Exit?396.f:s.mode==PaintMode::Replace?466.f:s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:690.f)*px);
+        const auto region_rows=[&]{size_t n=studio.paintable_parts().size();if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets)n+=studio.supports_part(part.part);return n;};
+        const float mh=std::min(h*.82f,(regions?192.f+49.f*region_rows():s.mode==PaintMode::Exit?396.f:s.mode==PaintMode::Replace?466.f:s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:690.f)*px);
         const float modal_y=saving||importing?(h-1080.f*px)*.5f+(saving?306.f:310.f)*px:(h-mh)*.5f;
         if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?h-320*px:regions?134*px:modal_y,camera_mode?350*px:mw,camera_mode?240*px:mh)) {
             if(s.mode==PaintMode::Saving) {
@@ -2684,6 +2754,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const char *target_return=s.tab==PaintTab::Finish&&s.wear_open?"ps_wear_target":"ps_swatch_0";
                 if(button("ps_target_all","All body panels",{-1,40*px},true,s.paint_target.empty())){s.paint_target.clear();ps_mode(PaintMode::Browse,target_return);}
                 for(const auto &part:studio.paintable_parts())if(button("ps_target_"+part,ps_clean_panel_name(part).c_str(),{-1,40*px},true,s.paint_target==part)){s.paint_target=part;ps_mode(PaintMode::Browse,target_return);}
+                if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets){
+                    if(!studio.supports_part(part.part))continue;
+                    const bool painted=studio.part_coats()[part.part].painted;
+                    if(button(part.id,part.label,{painted?210*px:-1,40*px},true,s.paint_target==part.target)){s.paint_target=part.target;ps_mode(PaintMode::Browse,target_return);}
+                    if(!painted)continue;
+                    ImGui::SameLine();
+                    if(button(std::string(part.id)+"_original","Original",{-1,40*px})){
+                        ps_result(studio.set_part_coat(part.part,{}),std::string(part.label)+" back to original","Unable to change this part");}
+                }
                 if(button("ps_target_cancel","Cancel",{-1,40*px}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Replace) {
                 const bool racing=!s.pending_preset.empty()&&s.pending_preset!="@recover"&&s.pending_preset!="reset_stock";
@@ -3126,7 +3205,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(paused_transform||!lmb)s.transform_handle=0;
         if(manipulating&&s.projector_mode&&s.projector_triangle!=UINT32_MAX){
             Frame anchor;
-            if(frame(studio.mesh_triangles(),s.projector_triangle,s.u,s.v,anchor)){
+            const auto& mesh=studio.mesh_triangles();
+            if(s.projector_triangle<mesh.size()&&frame(mesh,s.projector_triangle,s.u,s.v,anchor,false,surface_of(mesh[s.projector_triangle]))){
                 const auto cam=studio.get_camera_basis();
                 const float tan_half=std::tan(cam.fov_deg*.00872664626f),aspect=float(w)/h;
                 auto screen=[&](V3 p,ImVec2& out){const auto delta=sub(p,vec(cam.eye));const float z=dot(delta,vec(cam.forward));if(z<.001f)return false;

@@ -9,6 +9,7 @@
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "hle_nascar_class.h"
+#include "native_garage.h"
 extern "C" void f_001326F8();
 extern "C" void f_0034CEF0_orig();
 namespace {
@@ -62,5 +63,5 @@ extern "C" void f_00220788(){
             }
         }
     }
-    f_00220788_orig();
+    native_garage::submit_wheel(wheel,f_00220788_orig);
 }

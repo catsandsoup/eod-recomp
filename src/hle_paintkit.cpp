@@ -107,6 +107,8 @@ native_garage::Request g_garage_request;
 native_garage::Page g_garage_page = native_garage::Page::Garage;
 bool g_garage_active = false;
 uint32_t g_live_owner = 0;
+std::array<float, 12> g_live_body{};  // matrix the live car was last drawn with
+bool g_live_body_drawn = false;
 uint64_t g_applied_revision = 0;
 std::string g_applied_design;
 constexpr uint32_t kGaragePause = 0x003CDAC4u;
@@ -232,8 +234,9 @@ std::string resolve_car_stem(uint32_t vehicle_id) {
 
 std::vector<uint32_t> compatible_stock_paints(uint32_t vehicle_id, const std::string& stem, bool career) {
     const uint32_t canonical = career && vehicle_id < 130u ? 800u + vehicle_id : vehicle_id;
+    // Career numbers below 130 name a different car in the retail texture set
+    // (Career 51 is the Rocket, texture 51 a Hurricane), so only offer the canonical ID.
     std::vector<uint32_t> compatible{canonical};
-    if (canonical != vehicle_id) compatible.push_back(vehicle_id);
     for (const auto& car : session_catalog::vehicles()) {
         if (car.number != canonical || car.name != stem || car.is_trailer) continue;
         for(uint32_t id:session_catalog::paints(car.name))
@@ -1327,6 +1330,7 @@ bool open_from_menu(const Request& request, std::string& error) {
     }
     native::active_interior=bay;
     g_live_owner = owner;
+    g_live_body_drawn = false;
     g_applied_revision = studio.applied_preview_revision();
     g_applied_design = studio.design_id();
     g_paused_by_studio = owner && ee_r32(kGaragePause)==0;
@@ -1349,6 +1353,11 @@ void set_remote_appearance(uint32_t owner, uint64_t livery_id) {
 const Request& context() { return g_garage_request; }
 bool is_active() { return g_garage_active && paint_studio::Studio::instance().is_open(); }
 uint32_t live_owner() { return is_active() ? g_live_owner : 0; }
+bool live_body_matrix(float out[12]) {
+    if (!live_owner() || !g_live_body_drawn) return false;
+    std::copy(g_live_body.begin(), g_live_body.end(), out);
+    return true;
+}
 bool uses_compatibility_scene() { return g_garage_compat_scene; }
 Page page() { return g_garage_page; }
 void set_page(Page value) { if (is_active()) g_garage_page = value; }
@@ -1403,8 +1412,10 @@ void tick() {
         if (g_paused_by_studio && mode == EEStateKind::CareerRoam && g_ram && ee_r32(kGaragePause)==1) ee_w32(kGaragePause,0);
         // Re-enter the same retail Upgrades / Paint / Drive chooser for
         // either entry point. Only Drive hands controls back to free roam.
-        if (g_live_owner && !lost_owner && !session_unwind_active())
+        if (g_live_owner && !lost_owner && !session_unwind_active()) {
             career_warp_arm(4,-1,1);
+            career_leave_hub_menu();
+        }
         g_paused_by_studio = false;
         inspection_light = {};
         native::active_interior={};
@@ -1573,7 +1584,18 @@ bool install_part(uint32_t key, std::string& error) {
 // cloned cars that alias geometry handles. The scope never enters guest RAM.
 extern "C" void f_002189C8_orig(void);
 extern "C" void f_00218C38_orig(void);
+extern "C" void f_00220740_orig(void);
 namespace {
+// The paint a car shows now: its bound design, or the open editor's unsaved one.
+uint64_t vehicle_appearance(uint32_t owner) {
+    if (owner && owner == native_garage::live_owner()) {
+        const auto& studio = paint_studio::Studio::instance();
+        if (!studio.applied_comparison() && (studio.is_dirty() || studio.edit_active() ||
+            studio.preview_override_active() || studio.design_id()!=g_applied_design || native_garage::inspection_light.livery))
+            return studio.livery_id();
+    }
+    return g_instance_appearances.get(owner);
+}
 void submit_vehicle_geometry(void (*submit)(void)) {
     const uint32_t visual_car = g_ee.r[4].uw[0];
     if (!sane(visual_car, kVisualCarSize) ||
@@ -1582,10 +1604,10 @@ void submit_vehicle_geometry(void (*submit)(void)) {
         return;
     }
     const uint32_t owner = visual_owner(visual_car);
-    // Only replace the paintable material on the current owner. No shared
-    // model binding, so unrelated vehicles with the same body stay stock.
-    uint64_t appearance = g_instance_appearances.get(owner);
     if (owner && owner == native_garage::live_owner()) {
+        // VisualCarSubmitModel draws every attached panel with the 4x3 at +4.
+        std::memcpy(g_live_body.data(), ee_ptr(visual_car + 4u), sizeof(g_live_body));
+        g_live_body_drawn = std::all_of(g_live_body.begin(), g_live_body.end(), [](float v) { return std::isfinite(v); });
         auto& studio = paint_studio::Studio::instance();
         using Light = paint_studio::PreviewLighting;
         auto& light = native_garage::inspection_light;
@@ -1595,13 +1617,29 @@ void submit_vehicle_geometry(void (*submit)(void)) {
             case Light::Neutral: light={studio.livery_id(),{.68f,.68f,.68f},{1.5f,1.5f,1.5f}}; break;
             default: light={}; break;
         }
-        if (!studio.applied_comparison() && (studio.is_dirty() || studio.edit_active() ||
-            studio.preview_override_active() || studio.design_id()!=g_applied_design || light.livery))
-            appearance = studio.livery_id();
     }
-    native_garage::AppearanceScope scope(appearance);
+    // Only replace the paintable material on the current owner. No shared
+    // model binding, so unrelated vehicles with the same body stay stock.
+    native_garage::AppearanceScope scope(vehicle_appearance(owner));
     submit();
 }
 }
+// Wheels are also drawn outside the car's own submission (the far-car loop, the
+// second view, and wheels knocked off, whose debris record points back at the
+// car's wheel object). Every wheel object holds its car's index at +8.
+void native_garage::submit_wheel(uint32_t wheel, void (*submit)(void)) {
+    auto& studio = paint_studio::Studio::instance();
+    if (g_garage_compat_scene && studio.is_open()) {
+        AppearanceScope scope(studio.livery_id());
+        submit();
+        return;
+    }
+    const uint32_t index = sane(wheel, 16) ? ee_r32(wheel + 8) : UINT32_MAX;
+    const uint32_t owner = index < battle_layout::kMaxCars ? ee_r32(battle_layout::kCarObjList + 4 * index) : 0;
+    if (!sane(owner, 8)) { submit(); return; }
+    AppearanceScope scope(vehicle_appearance(owner));
+    submit();
+}
+extern "C" void f_00220740(void) { native_garage::submit_wheel(g_ee.r[4].uw[0], f_00220740_orig); }
 extern "C" void f_002189C8(void) { submit_vehicle_geometry(f_002189C8_orig); }
 extern "C" void f_00218C38(void) { submit_vehicle_geometry(f_00218C38_orig); }

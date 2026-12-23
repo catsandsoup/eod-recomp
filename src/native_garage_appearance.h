@@ -1,6 +1,9 @@
 #pragma once
 
+#include "paint_uv_domain.h"
+
 #include <cstdint>
+#include <mutex>
 #include <unordered_map>
 
 namespace native_garage {
@@ -58,6 +61,56 @@ private:
 
 inline uint64_t appearance_for_submission(uint64_t model_binding) {
     return current_submission_appearance.active ? current_submission_appearance.livery_id : model_binding;
+}
+
+// A design's bumper and rim textures hang off its body livery, so every place
+// that binds a body livery (races, career, split screen, online) carries them.
+// Texture ids: local bodies use 32 bits and netplay::livery::gpu_id sets bit 63
+// over 60 hash bits, so bit 62 is free to tag a part and bit 61 a rim.
+constexpr uint64_t kPartLiveryTag = 1ull << 62, kRimLiveryTag = 1ull << 61;
+
+inline uint64_t part_livery_id(uint64_t body, paint_studio::PaintPart part) {
+    uint64_t n = body * 8u + static_cast<uint64_t>(part) + 0x9E3779B97F4A7C15ull;
+    n = (n ^ (n >> 30)) * 0xBF58476D1CE4E5B9ull;
+    n = (n ^ (n >> 27)) * 0x94D049BB133111EBull;
+    n ^= n >> 31;
+    return (n & (kRimLiveryTag - 1)) | kPartLiveryTag | (paint_studio::is_rim(part) ? kRimLiveryTag : 0);
+}
+
+class PartLiveries {
+public:
+    void set(uint64_t body, paint_studio::PaintPart part, bool painted) {
+        const std::lock_guard lock(mutex_);
+        const uint8_t bit = static_cast<uint8_t>(1u << static_cast<unsigned>(part));
+        if (painted) masks_[body] |= bit;
+        else if (const auto it = masks_.find(body); it != masks_.end() && !(it->second &= static_cast<uint8_t>(~bit))) masks_.erase(it);
+    }
+    // 0 = the part keeps its factory texture.
+    uint64_t get(uint64_t body, paint_studio::PaintPart part) const {
+        const std::lock_guard lock(mutex_);
+        const auto it = masks_.find(body);
+        return it != masks_.end() && (it->second >> static_cast<unsigned>(part) & 1u) ? part_livery_id(body, part) : 0;
+    }
+private:
+    mutable std::mutex mutex_;
+    std::unordered_map<uint64_t, uint8_t> masks_;
+};
+inline PartLiveries part_liveries;
+
+// The texture a batch drawn under this body livery should use, 0 = factory.
+inline uint64_t livery_for_batch(uint64_t body, const char* batch, std::size_t bytes) {
+    const auto part = paint_studio::classify_paint_batch(batch, bytes);
+    if (part == paint_studio::PaintPart::None) return 0;
+    return part == paint_studio::PaintPart::Body ? body : part_liveries.get(body, part);
+}
+
+inline bool belongs_to_livery(uint64_t id, uint64_t body) {
+    if (!id || !body) return false;
+    if (id == body) return true;
+    if ((id & (1ull << 63)) || !(id & kPartLiveryTag)) return false;
+    for (unsigned part = 2; part < 8; ++part)
+        if (id == part_livery_id(body, static_cast<paint_studio::PaintPart>(part))) return true;
+    return false;
 }
 
 } // namespace native_garage

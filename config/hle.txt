@@ -100,7 +100,8 @@
 001A2D20 wrap     # decomp_battle_ai.cpp (diff_run) + optional Battle bots: input after native AICar update
 
 0034CEF0 wrap     # optional Cup source fast wheel geometry; exact native fallback
-00220788 wrap     # bounded opt-in Cup actual slow/fast selection trace
+00220788 wrap     # attached wheels: painted rims take the owning car's paint; bounded opt-in Cup slow/fast selection trace
+00220740 wrap     # detached and showroom wheels: painted rims take the owning car's paint (src/hle_paintkit.cpp)
 0023C400 wrap     # CarAudioLoadVal as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX engine audio loader hook (src/hle_nascar_audio.cpp)
 0023C8D0 wrap     # CarAudioMixFrame as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); native NASCAR ESFX per-frame engine mixer hook (src/hle_nascar_audio.cpp)
 00186DC8 wrap     # CarBuildTransmission as readable C++ (src/decomp_hud_audio_cam.cpp; EOD_DIFF); dynamic NASCAR track-class .gar transmission hook (src/hle_nascar_audio.cpp)

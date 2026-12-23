@@ -29,6 +29,7 @@ extern "C" void f_00220788_orig(){
  ++calls;check(!std::memcmp(&g_ee,&before,sizeof g_ee),"wheel draw trace preserves all input registers");
  std::memset(&g_ee,0xa5,sizeof g_ee);after=g_ee;g_ram[0x200]=0x42;
 }
+namespace native_garage { void submit_wheel(uint32_t,void (*submit)(void)){submit();} }
 extern "C" void f_00220788();
 extern "C" void f_0034CEF0();
 static void invoke(const char* text,uint32_t ra,bool exists,const char* wanted,unsigned want_probes){

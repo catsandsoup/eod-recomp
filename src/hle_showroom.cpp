@@ -193,6 +193,7 @@ bool showroom_inject_camera_orbit(uint32_t camera_ctx_addr, uint32_t director_ad
         if (const auto owner = native_garage::live_owner()) {
             netplay_car::State car;
             if (!netplay_car::read(owner,car)) return false;
+            native_garage::live_body_matrix(car.pose);
             const auto axis = [&](const float* v) {
                 const auto& m=car.pose;
                 return Vector3f(v[0]*m[0]+v[1]*m[3]+v[2]*m[6],

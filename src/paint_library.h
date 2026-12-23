@@ -38,6 +38,7 @@ struct ShareMetadata {
     std::string updates_revision; // optional previous publication by the same creator
     uint8_t paint_effect = 0; // 0 standard, 1 metallic flakes, 2 pearlescent
     std::vector<std::string> tags;
+    std::string part_coats; // design.json "part_coats" object, empty when bumpers and rims are factory
 };
 struct SharedRevision {
     ShareMetadata metadata;

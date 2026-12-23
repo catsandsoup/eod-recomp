@@ -92,6 +92,19 @@ bool is_layer_file(const std::string& file) {
     if (!file.starts_with("layer_") || !file.ends_with(".png") || file.size() <= 10) return false;
     return std::all_of(file.begin() + 6, file.end() - 4, [](char ch) { return ch >= '0' && ch <= '9'; });
 }
+// Separately painted bumpers and rims. Absent parts keep their factory look.
+bool part_coats_valid(const Json& coats) {
+    if (!coats.is_object()) return false;
+    for (const auto& [part, coat] : coats.items()) {
+        if ((part != "front_bumper" && part != "rear_bumper" && part != "rims") || !coat.is_object()) return false;
+        const auto rgba = coat.find("rgba"), finish = coat.find("finish");
+        if (rgba == coat.end() || !rgba->is_number_unsigned() || rgba->get<uint64_t>() > UINT32_MAX ||
+            finish == coat.end() || !finish->is_string() || finish->get_ref<const std::string&>().size() > 32) return false;
+    }
+    return true;
+}
+constexpr const char* kBumperFiles[] = {"front_bumper.png", "rear_bumper.png"};
+bool is_bumper_file(const std::string& file) { return file == kBumperFiles[0] || file == kBumperFiles[1]; }
 bool layout_valid(const ShareMetadata& m) {
     return !m.title.empty() && m.title.size() <= 128 && !m.creator.empty() && m.creator.size() <= 128 &&
            safe_component(m.car_stem) && safe_component(m.design_id) && is_hash(m.vehicle_layout) &&
@@ -100,11 +113,13 @@ bool layout_valid(const ShareMetadata& m) {
            std::all_of(m.tags.begin(),m.tags.end(),[](const std::string& tag){return !tag.empty()&&tag.size()<=32;});
 }
 Json revision_description(const ShareMetadata& m) {
-    return Json{{"format", "eod-livery-v1"}, {"car_stem", m.car_stem}, {"design_id", m.design_id},
+    Json out{{"format", "eod-livery-v1"}, {"car_stem", m.car_stem}, {"design_id", m.design_id},
                 {"vehicle_layout", m.vehicle_layout}, {"parent_revision", m.parent_revision},
                 {"permission", m.permission == Permission::EditableRemix ? "editable_remix" : "baked_only"},
                 {"pbr",m.pbr},{"roughness",m.roughness},{"metallic",m.metallic},{"clearcoat",m.clearcoat},
                 {"updates_revision",m.updates_revision},{"paint_effect",m.paint_effect}};
+    if (!m.part_coats.empty()) out["part_coats"] = Json::parse(m.part_coats, nullptr, false);
+    return out;
 }
 
 bool read_material(const Json& info, ShareMetadata& m) {
@@ -116,6 +131,11 @@ bool read_material(const Json& info, ShareMetadata& m) {
     auto effect=info.find("paint_effect");if(effect!=info.end()){
         if(!effect->is_number_unsigned()||effect->get<uint64_t>()>2)return false;
         m.paint_effect=effect->get<uint8_t>();
+    }
+    m.part_coats.clear();
+    if (auto coats=info.find("part_coats"); coats!=info.end()) {
+        if (!part_coats_valid(*coats)) return false;
+        m.part_coats=coats->dump();
     }
     return read("roughness",m.roughness,.05,1)&&read("metallic",m.metallic,0,1)&&read("clearcoat",m.clearcoat,0,1);
 }
@@ -136,9 +156,9 @@ bool decode_metadata(const mods::Manifest& manifest, ShareMetadata& m, std::stri
     if (!layout_valid(m) || !read_material(info,m)) { error = "Invalid livery metadata"; return false; }
     uint64_t total = 0;
     bool albedo = false, source = false;
-    if (manifest.files.size() > kMaxLayerFiles + 3) { error = "Too many livery files"; return false; }
+    if (manifest.files.size() > kMaxLayerFiles + 5) { error = "Too many livery files"; return false; }
     for (const auto& entry : manifest.files) {
-        const bool allowed = entry.path == "albedo.png" || entry.path == "material.png" || (m.permission == Permission::EditableRemix &&
+        const bool allowed = entry.path == "albedo.png" || entry.path == "material.png" || is_bumper_file(entry.path) || (m.permission == Permission::EditableRemix &&
                              (entry.path == "design.json" || is_layer_file(entry.path)));
         if (!allowed || entry.size > kShareLimit - total) { error = "Invalid or oversized livery content"; return false; }
         total += entry.size;
@@ -183,6 +203,12 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
             error = "Material map dimensions do not match albedo"; return false;
         }
     }
+    for (const char* name : kBumperFiles) {
+        const auto file = dir / "content" / name;
+        if (!fs::exists(file)) continue;
+        uint32_t bw = 0, bh = 0;
+        if (!png_dimensions(file, bw, bh) || bw > width || bh > height) { error = "Invalid bumper image"; return false; }
+    }
     if (m.permission == Permission::EditableRemix) {
         auto source = read_json(dir / "content" / "design.json");
         if (!source.is_object() || string_field(source, "car_stem") != m.car_stem ||
@@ -193,6 +219,7 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
         if (w == source.end() || !w->is_number_unsigned() || w->get<uint64_t>() != width ||
             h == source.end() || !h->is_number_unsigned() || h->get<uint64_t>() != height ||
             source["layers"].size() > kMaxLayerFiles) { error = "Editable document dimensions or layer count are invalid"; return false; }
+        if (source.contains("part_coats") && !part_coats_valid(source["part_coats"])) { error = "Invalid bumper or rim paint"; return false; }
         std::set<uint64_t> ids;
         auto number = [](const Json& layer, const char* name, double min, double max) {
             auto value = layer.find(name);
@@ -216,6 +243,8 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
                 !number(layer,"text_tracking",0.25,3) || !number(layer,"text_width",0.25,1) || !number(layer,"text_outline",0,0.10)) {
                 error = "Layer transform values exceed supported ranges"; return false;
             }
+            const auto surface = string_field(layer, "surface", "body");
+            if (surface != "body" && surface != "front_bumper" && surface != "rear_bumper") { error = "Unknown artwork surface"; return false; }
             const auto kind = string_field(layer, "kind");
             const auto asset = string_field(layer, "asset_key");
             const bool raster = kind == "paint" || kind == "stock" || kind == "import" ||
@@ -297,6 +326,8 @@ bool export_revision(const std::string& root, const ShareMetadata& m, const std:
     ScratchDirectory staging{host_path(root) / "livery_share" / ("stage-" + mods::random_hex(12))};
     if (!create_dirs(staging.path, error) || !copy_regular(local / "albedo.png", staging.path / "albedo.png", error)) return false;
     if (regular(local / "material.png") && !copy_regular(local / "material.png", staging.path / "material.png", error)) return false;
+    for (const char* name : kBumperFiles)
+        if (regular(local / name) && !copy_regular(local / name, staging.path / name, error)) return false;
     if (regular(local / "preview.png") && !copy_regular(local / "preview.png", staging.path / "preview.png", error)) return false;
     if (m.permission == Permission::EditableRemix) {
         auto source = read_json(local / "design.json");
@@ -426,6 +457,7 @@ bool import_revision(const std::string& root, const SharedRevision& revision, co
         if (!png_dimensions(content / "albedo.png", width, height)) { error = "Invalid baked livery"; return false; }
         source = Json{{"schema_version", 1}, {"width", width}, {"height", height}, {"layers", Json::array()},
                       {"pbr",m.pbr},{"roughness",m.roughness},{"metallic",m.metallic},{"clearcoat",m.clearcoat},{"paint_effect",m.paint_effect}};
+        if (!m.part_coats.empty()) source["part_coats"] = Json::parse(m.part_coats, nullptr, false);
     }
     source["car_stem"] = stem; source["design_id"] = id; source["title"] = m.title;
     source["layout_fingerprint"] = m.vehicle_layout;

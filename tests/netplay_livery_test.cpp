@@ -9,7 +9,7 @@ using namespace netplay::livery;
 namespace raster=paint_network_raster;
 
 int main(){
-    assert(kProtocol==23);
+    assert(kProtocol==24);
     constexpr uint32_t width=2048,height=1024;
     std::vector<uint8_t> rgba(raster::rgba_bytes(width,height));
     for(size_t n=0;n<rgba.size();n+=4) {
@@ -29,6 +29,21 @@ int main(){
     assert(make_asset(1,851,std::string(64,'a'),mapped,width,height,width,height).verified());
     mapped.pop_back();assert(!raster::decode(mapped,width,height,nullptr));
     assert(!raster::encode_maps(rgba,map,width,height,material,64,mapped));
+    // Bumpers and rims travel inside the hashed payload.
+    raster::Parts parts,received;parts.rims=true;parts.rim_rgb={1,2,3};
+    parts.bumpers[1]={64,32,material,std::vector<uint8_t>(64*32*4,77)};
+    std::vector<uint8_t> dressed;
+    assert(raster::encode_parts(bytes,parts,raster::relay_budget,dressed)&&dressed!=bytes);
+    assert(raster::decode(dressed,width,height,&decoded,nullptr,&received)&&decoded==rgba);
+    assert(received.rims&&received.rim_rgb==parts.rim_rgb&&received.bumpers[0].rgba.empty());
+    assert(received.bumpers[1].rgba==parts.bumpers[1].rgba&&received.bumpers[1].material==material);
+    auto repainted=parts;repainted.rim_rgb[0]=9;std::vector<uint8_t> other;
+    assert(raster::encode_parts(bytes,repainted,raster::relay_budget,other));
+    const auto dressed_asset=make_asset(1,851,std::string(64,'a'),dressed,width,height,width,height);
+    assert(dressed_asset.verified()&&dressed_asset.offer.hash!=make_asset(1,851,std::string(64,'a'),other,width,height,width,height).offer.hash);
+    for(size_t cut=1;cut<200;++cut)assert(!raster::decode(std::span(dressed).first(dressed.size()-cut),width,height,nullptr));
+    parts.bumpers[1]={2048,1024,material,std::vector<uint8_t>(2048*1024*4)};assert(!raster::encode_parts(bytes,parts,raster::relay_budget,dressed));
+    assert(raster::encode_parts(bytes,{},raster::relay_budget,dressed)&&dressed==bytes);
     auto unknown=bytes;unknown[0]=4;assert(!raster::decode(unknown,width,height,nullptr));
     assert(!raster::encode(rgba,width,height,raster::Pixel{4,80,170,192},raster::relay_budget,decoded));
     auto make=[&](uint32_t vehicle,const std::string& layout){return make_asset(3,vehicle,layout,bytes,width,height,width,height);};
