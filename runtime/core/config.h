@@ -91,6 +91,7 @@ struct Config {
     // [Accessibility]
     int text_size = 100;         // smallest menu text, percent of 26 px at 1080p (Xbox XAG 101 minimum); 100..200
     bool high_contrast = false;  // menu theme with >= 7:1 text contrast and no photos behind text (XAG 102)
+    bool less_movement = false;  // menus: nothing slides, zooms or fades (XAG 117)
     // Pad button (PadButton bit) for each menu action (MenuAction). Always a permutation of the eight remappable
     // buttons (cross circle square triangle L1 R1 L2 R2), so no action can be left without a button.
     uint16_t menu_pad[8] = {0x4000, 0x2000, 0x8000, 0x1000, 0x0400, 0x0800, 0x0100, 0x0200};
@@ -105,6 +106,7 @@ struct Config {
     int voice_volume = 100;      // incoming chat, 0-200 percent
     bool lower_game_during_voice = true;
     int volume = 100;            // master volume, percent
+    bool mono = false;           // both ears hear everything
     // [Input] keyboard bindings: key names separated by commas (see key_code)
     std::string keys[KEY_COUNT];
     bool vibration = true;

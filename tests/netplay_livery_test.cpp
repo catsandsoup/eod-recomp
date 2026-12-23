@@ -9,7 +9,7 @@ using namespace netplay::livery;
 namespace raster=paint_network_raster;
 
 int main(){
-    assert(kProtocol==25);
+    assert(kProtocol==26);
     constexpr uint32_t width=2048,height=1024;
     std::vector<uint8_t> rgba(raster::rgba_bytes(width,height));
     for(size_t n=0;n<rgba.size();n+=4) {

@@ -1,0 +1,117 @@
+// board.h - draws a menu page from a description, and moves the selection in it by controller, keyboard and mouse.
+// menu_screens.cpp describes every page that is not Home, Quick Race, Dares or the Workshop. The look, the sizes and the
+// rules are docs/mockups/unified_ui/README.md. A page is described anew each frame; the Board keeps what moves.
+#pragma once
+#include <map>
+#include <memory>
+#include <set>
+
+#include "page_kit.h"
+
+namespace board {
+
+using namespace page_kit;
+
+struct Item {
+    std::string id, name, note;    // note: the second line of a tile, small grey words on a line
+    std::string value, help;       // help: the sentence in the heading while this is chosen
+    std::string picture;           // crisp::picture path
+    uint32_t car = 0;              // a car's portrait
+    int span = 0;                  // a setting tile, this many twelfths wide; 0 = a picture tile
+    float bar = -1;                // 0..1: how far along its range
+    bool toggle = false, on = false, ticked = false, red = false, quiet = false;  // quiet: the heading leaves the value out
+    std::string lock;              // closed: this word stands over the darkened picture
+    std::string why;               // cannot be used now, and why
+    std::function<void()> press = {};
+    std::function<void(int)> step = {};
+    std::function<void(float)> slide = {};  // the bar was dragged to 0..1
+};
+struct Group { std::string title, note; std::vector<Item> items; };
+struct Words {
+    std::string kicker, title, text, meta;
+    Key key = Key::A;
+    std::string button;
+    std::vector<std::pair<Key, std::string>> also;
+};
+struct Box { float x, y, w, h; };  // design units
+
+struct Screen {
+    enum class Kind { Tiles, Lines, Menu, Keys, Words };
+    Kind kind = Kind::Tiles;
+    std::string name;              // which page this is: motion and the remembered place go by it
+    std::string title = "EVE OF DESTRUCTION";
+    std::vector<std::string> tabs;
+    int tab = -1;
+    std::function<void(int to, int dir)> on_tab;  // `to` is past either end when LB/RB ran off the strip
+    std::string right;             // small words at the right end of the title line
+    std::string picture;           // empty: the chosen item's own
+    bool over_race = false;        // the race stays visible behind it
+    float top = 0;                 // Tiles: where the first row starts; 0 = the usual place
+    std::vector<std::vector<Group>> columns = {{}};  // Lines: side by side. Everything else uses the first
+    std::function<Words(const Item *)> hero;
+    std::string kicker, head, text;  // Menu and Keys: the words above the list
+    std::string typed;             // Keys: what is written so far
+    int boxes = 0;                 // Keys: this many separate letters instead of one line
+    std::function<void(const Box &)> side;   // a panel of its own: right of a Menu, or under the last column of Lines
+    Hints hints;
+    std::string status;            // grey words at the right of the prompts
+    std::map<Key, std::function<void()>> on;
+    std::function<void()> back;
+    std::string start_on;          // the item chosen when the page first opens
+};
+
+class Board : protected Kit {
+  protected:
+    // One frame. `input` before anything else changes; `paint` after size().
+    void input(const Screen &s, const Input &in);
+    void paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots);
+    const Item *chosen(const Screen &s);
+    void choose(const std::string &page, const std::string &id) { place_[page] = {id, -1}; }
+    void forget(const std::string &page) { place_.erase(page); }
+    void fresh() { page_ = "\n"; }              // the next paint moves in like a new page
+    void come_from(int dir) { from_ = float(dir); }
+
+    // Pieces for `side` panels.
+    void plate(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
+    void panel(const Box &b, const std::string &title, const std::string &note);
+    ImU32 ink(float focus, ImU32 usual) const { return contrast_ ? (focus > 0.5f ? IM_COL32(0, 0, 0, 255) : kText) : usual; }
+    // Words that do not fit get smaller, never under 26, and only then lose their end. y = the middle of the line.
+    float fit(const Style &s, float x, float yc, float room, ImU32 col, const std::string &t, float align = 0, const crisp::Shadow &sh = {});
+    float since_page() const { return now_ - page_t_; }
+    static constexpr float kFoot = 968;
+
+  private:
+    struct Slot { const Item *it; float x, y, w, h; int line, group; };  // line: the row, or in Lines the column
+    struct Head { const Group *g; float x, y; int index; };
+    struct Place { std::string id; int at; };
+    void lay(const Screen &s);
+    int find(const Screen &s);
+    void take(const Screen &s, int to);
+    void move(const Screen &s, int dx, int dy, bool wheel);
+    void act(const Item &it, int turn);
+    bool key(const Screen &s, Key k);
+    void draw_words(const Screen &s, const Item *it);
+    void draw_tile(const Slot &sl, float y, float f, float in);
+    void draw_setting(const Slot &sl, float y, float f, float in);
+    void draw_line(const Slot &sl, float y, float f, float in);
+    void draw_key(const Slot &sl, float y, float f, float in);
+    void prompts(const Screen &s);
+    float turned(const std::string &id, const std::string &value);
+    float glide(const std::string &id, float to, float seconds);
+
+    std::vector<Slot> slots_;
+    std::vector<Head> heads_;
+    float top_ = 0, bottom_ = kFoot, tall_ = 0;  // the part that scrolls, and how much there is
+    std::map<std::string, Place> place_;
+    std::string page_, words_key_;
+    Words shown_, next_;
+    float page_t_ = 0, words_t_ = 0, from_ = 1, scroll_to_ = 0;
+    crisp::Glide scroll_;
+    std::map<std::string, crisp::Glide> glides_;
+    std::map<std::string, std::pair<std::string, float>> values_;
+    std::string dragging_;
+    int turn_ = 1;
+    float side_y_ = 0;
+};
+
+}  // namespace board

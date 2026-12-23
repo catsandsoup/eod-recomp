@@ -162,6 +162,7 @@ public:
         Glyphs glyphs = Glyphs::PlayStation;
         const uint16_t *pad = nullptr;  // Config::menu_pad
         float text = 1;                 // the player's text size, 1..2
+        bool contrast = false, still = false;  // high contrast; less movement
     };
     virtual ~Page() = default;
     virtual void enter(int from) = 0;   // from < 0 / > 0: stepped in from the hub tab after / before it

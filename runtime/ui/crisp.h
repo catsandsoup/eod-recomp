@@ -50,6 +50,8 @@ ImU32 mix(ImU32 a, ImU32 b, float t);
 float ease(float t);  // cubic-bezier(.2,.8,.2,1)
 
 // A value that travels to its target in a fixed time and can be redirected at any moment.
+extern bool still;  // less movement: everything that glides arrives at once
+
 struct Glide {
     float from = 0, to = 0, t0 = -1e9f, dur = 0;
     float at(float now) const;

@@ -20,7 +20,7 @@ using frontend::Sound;
 
 constexpr ImU32 rgb(uint32_t c, int a = 255) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
 constexpr ImU32 kInk = rgb(0x0d0f12), kText = rgb(0xf5f7fa), kGrey = rgb(0xa9b1bd), kAccent = rgb(0xffab47), kAccentLow = rgb(0xf28f24);
-constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120a), kEdge = rgb(0x38414f);
+constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120a), kEdge = rgb(0x38414f), kYellow = rgb(0xffd21f);
 
 // Styles of 74 and up hold capitals and digits only (crisp.cpp).
 inline const Style kTitle{Face::Condensed, 60, 52, 1}, kTab{Face::Condensed, 38, 34, 0.3f}, kTabTight{Face::Condensed, 36, 34, 0.3f}, kTabSmall{Face::Condensed, 32, 34, 0.3f}, kTitleSmall{Face::Condensed, 46, 52, 1};
@@ -106,6 +106,7 @@ class Kit {
     ImDrawList *dl_ = nullptr;
     Frame frame_;
     float u_ = 1, ox_ = 0, oy_ = 0, W_ = 1920, text_ = 1;
+    bool contrast_ = false, still_ = false;  // the player's High contrast and Less movement
     std::vector<Area> areas_;
     Dialog dialog_;
     bool dialog_open_ = false;

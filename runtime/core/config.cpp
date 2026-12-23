@@ -185,6 +185,7 @@ bool config_load(const std::string &path, Config &c) {
         } else if (ieq(section, "Accessibility")) {
             if (ieq(k, "TextSize")) c.text_size = num(100, 200);
             else if (ieq(k, "HighContrast")) c.high_contrast = to_bool(v);
+            else if (ieq(k, "LessMovement")) c.less_movement = to_bool(v);
             else if (ieq(k, "FirstRunDone")) c.first_run_done = to_bool(v);
             else if (ieq(k, "MenuButtons")) {
                 // eight PadButton bits as decimal, comma separated; kept only when it is a full permutation
@@ -213,6 +214,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "SfxVolume")) c.sfx_volume = num(0, 100);
             else if (ieq(k, "AnnouncerVolume")) c.announcer_volume = num(0, 100);
             else if (ieq(k, "Volume")) c.volume = num(0, 100);
+            else if (ieq(k, "Mono")) c.mono = to_bool(v);
         } else if (ieq(section, "Input")) {
             if (ieq(k, "Vibration")) c.vibration = to_bool(v);
             else if (ieq(k, "P1Deadzone")) c.stick_deadzone[0] = num(0, 50);
@@ -356,12 +358,13 @@ bool config_save(const std::string &path, const Config &c) {
             c.modern_exposure, c.modern_haze, c.modern_grade);
     fprintf(f, "\n[Accessibility]\n");
     fprintf(f, "TextSize=%d          ; smallest menu text, percent of 26 px at 1080p (100..200)\n", c.text_size);
-    fprintf(f, "HighContrast=%d\nFirstRunDone=%d\n", c.high_contrast ? 1 : 0, c.first_run_done ? 1 : 0);
+    fprintf(f, "HighContrast=%d\nLessMovement=%d\nFirstRunDone=%d\n", c.high_contrast ? 1 : 0, c.less_movement ? 1 : 0, c.first_run_done ? 1 : 0);
     fprintf(f, "MenuButtons=");
     for (int i = 0; i < MENU_ACTION_COUNT; ++i) fprintf(f, i ? ",%u" : "%u", (unsigned)c.menu_pad[i]);
     fprintf(f, "  ; pad button per menu action: accept, back, details, reset, tab left/right, section left/right\n");
     fprintf(f, "\n[Audio]\n");
     fprintf(f, "Enabled=%d\n", c.audio ? 1 : 0);
+    fprintf(f, "Mono=%d\n", c.mono ? 1 : 0);
     fprintf(f, "Volume=%d\nMenuMusicVolume=%d\nMusicVolume=%d\n", c.volume, c.menu_music_volume, c.music_volume);
     fprintf(f, "EngineVolume=%d\nSfxVolume=%d\nAnnouncerVolume=%d\n", c.engine_volume, c.sfx_volume, c.announcer_volume);
     fprintf(f, "VoiceVolume=%d\nLowerGameDuringVoice=%d\n", c.voice_volume, c.lower_game_during_voice);

@@ -401,8 +401,18 @@ uint32_t write_cut_eve() {
     return battle_events_sections(base, count);
 }
 
+// Stunt Man sits just past the end of the list of event types, among the ones the disc's makers dropped. Taking the
+// place of the end mark puts it, and nothing after it, back in the list every lookup reads.
+void list_stunt_man() {
+    constexpr uint32_t kEnd = 0x003C3BFC, kStuntMan = 0x003C3C08;  // {type, name, shown name}
+    if (ee_r32(kEnd)) return;
+    for (uint32_t i = 0; i < 12; i += 4) ee_w32(kEnd + i, ee_r32(kStuntMan + i));
+    ee_w32(kStuntMan, 0);
+}
+
 void load_selected() {
     g_section = 0;
+    if (g_cut) list_stunt_man();
     if (!g_dare && !g_cut) { set_driver_speed(0); return; }
     const uint32_t mode = ee_r32(kMode), index = ee_r32(kEveCount);
     if ((mode != kActionMode && mode != kSplitMode) || index >= kEveCapacity) return;

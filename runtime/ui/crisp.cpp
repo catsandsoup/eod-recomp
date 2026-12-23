@@ -560,13 +560,14 @@ float ease(float t) {
     const float n = 1 - s;
     return 3 * n * n * s * 0.8f + 3 * n * s * s + s * s * s;
 }
+bool still = false;
 float Glide::at(float now) const { return dur <= 0 ? to : from + (to - from) * ease((now - t0) / dur); }
 void Glide::go(float target, float now, float seconds) {
     if (target == to) return;
     from = at(now);
     to = target;
     t0 = now;
-    dur = seconds;
+    dur = still ? 0 : seconds;
 }
 
 }  // namespace crisp

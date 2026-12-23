@@ -107,6 +107,7 @@ float Kit::glyph(Key k, float x, float yc, float a) {
 void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     (void)full;
     dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), kInk);
+    if (contrast_) return;  // no pictures behind words
     const float x0 = W_ * 0.22f, h = 844;
     int pw, ph;
     picture_box(pw, ph);
@@ -123,7 +124,7 @@ void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     for (size_t n = 0; n < layers_.size(); ++n) {
         const uint32_t tex = texture(layers_[n].path);
         if (!tex) continue;
-        const float in = std::clamp((now_ - layers_[n].t) / 0.22f, 0.0f, 1.0f) * (gone_t_ < 0 ? 1.0f : std::clamp(1 - (now_ - gone_t_) / 0.22f, 0.0f, 1.0f)), push = std::clamp((now_ - layers_[n].t) / 14.0f, 0.0f, 1.0f);
+        const float in = std::clamp((now_ - layers_[n].t) / 0.22f, 0.0f, 1.0f) * (gone_t_ < 0 ? 1.0f : std::clamp(1 - (now_ - gone_t_) / 0.22f, 0.0f, 1.0f)), push = still_ ? 1 : std::clamp((now_ - layers_[n].t) / 14.0f, 0.0f, 1.0f);
         const float zoom = layers_[n].path == kLiveCar ? 1.0f : 1.0f + 0.05f * (1 - (1 - push) * (1 - push));
         quad_picture(tex, P(x0, 0), P(W_, h), zoom, IM_COL32(255, 255, 255, int(255 * in)));
     }
@@ -167,8 +168,9 @@ void Kit::ring(float rx, float ry, float w, float h, float in) {
     ring_y_.go(ry, now_, 0.1f);
     ring_w_.go(w, now_, 0.1f);
     ring_h_.go(h, now_, 0.1f);
-    const float k = std::clamp((now_ - bump_t_) / 0.14f, 0.0f, 1.0f), nudge = 9 * std::sin(k * 3.14159f);
+    const float k = std::clamp((now_ - bump_t_) / 0.14f, 0.0f, 1.0f), nudge = still_ ? 0 : 9 * std::sin(k * 3.14159f);
     const float x = ring_x_.at(now_) + bump_.x * nudge, yy = ring_y_.at(now_) + bump_.y * nudge, rw = ring_w_.at(now_), rh = ring_h_.at(now_);
+    if (contrast_) { dl_->AddRect(P(x, yy), P(x + rw, yy + rh), crisp::alpha(kYellow, in), 12 * u_, 0, 6 * u_); return; }
     crisp::shadow(dl_, P(x, yy), P(x + rw, yy + rh), 26 * u_, crisp::alpha(rgb(0xffab47, 102), in), true, 4 * u_);
     dl_->AddRect(P(x - 1, yy - 1), P(x + rw + 1, yy + rh + 1), crisp::alpha(rgb(0x1a1207, 119), in), 13 * u_, 0, 2 * u_);
     dl_->AddRect(P(x + 2, yy + 2), P(x + rw - 2, yy + rh - 2), crisp::alpha(kAccent, in), 10 * u_, 0, 4 * u_);
@@ -232,7 +234,7 @@ void Kit::draw_toast() {
 }
 
 void Kit::draw_dialog() {
-    const float t = std::clamp((now_ - dialog_t_) / 0.14f, 0.0f, 1.0f), a = dialog_open_ ? t : 1 - t;
+    const float t = still_ ? 1 : std::clamp((now_ - dialog_t_) / 0.14f, 0.0f, 1.0f), a = dialog_open_ ? t : 1 - t;
     if (a <= 0 || dialog_.options.empty()) return;
     areas_.clear();
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
@@ -247,8 +249,8 @@ void Kit::draw_dialog() {
     const auto at = [&](float px, float py) { return ImVec2(cx + (px - cx) * s, cy + (py - cy) * s); };
     const auto Q = [&](float px, float py) { const ImVec2 v = at(px, py); return P(v.x, v.y); };
     crisp::shadow(dl_, Q(x, y + 30), Q(x + w, y + h + 30), 90 * u_, ink(rgb(0)), false);
-    crisp::box(dl_, Q(x, y), Q(x + w, y + h), 12 * u_, ink(rgb(0x1f2631)), ink(rgb(0x171c24)));
-    dl_->AddRect(Q(x, y), Q(x + w, y + h), ink(rgb(0x4a5567)), 12 * u_, 0, std::max(1.0f, u_));
+    crisp::box(dl_, Q(x, y), Q(x + w, y + h), 12 * u_, ink(contrast_ ? rgb(0) : rgb(0x1f2631)), ink(contrast_ ? rgb(0) : rgb(0x171c24)));
+    dl_->AddRect(Q(x, y), Q(x + w, y + h), ink(contrast_ ? kText : rgb(0x4a5567)), 12 * u_, 0, (contrast_ ? 2 : 1) * std::max(1.0f, u_));
     const auto say_at = [&](const Style &st, float px, float py, ImU32 col, const std::string &str) { const ImVec2 v = at(px, py); return put(st, v.x, v.y, ink(col), str); };
     say_at(kDialog, x + 40, y + 34, kText, crisp::ellipsis(kDialog, dialog_.title, 920 * u_));
     float ty = y + head;
@@ -273,15 +275,15 @@ void Kit::draw_dialog() {
         const float oy = ty + 12;
         const ImVec2 o0 = Q(x + 40, oy), o1 = Q(x + w - 40, oy + row);
         if (k == dialog_.focus) {
-            crisp::box(dl_, o0, o1, 8 * u_, ink(rgb(0x5a4022)), ink(rgb(0x46321c)));
+            crisp::box(dl_, o0, o1, 8 * u_, ink(contrast_ ? kYellow : rgb(0x5a4022)), ink(contrast_ ? kYellow : rgb(0x46321c)));
             dl_->AddRect(ImVec2(o0.x - 3 * u_, o0.y - 3 * u_), ImVec2(o1.x + 3 * u_, o1.y + 3 * u_), ink(kAccent), 11 * u_, 0, 4 * u_);
         } else {
-            dl_->AddRectFilled(o0, o1, ink(rgb(0x252c37)), 8 * u_);
-            dl_->AddRect(o0, o1, ink(kEdge), 8 * u_, 0, std::max(1.0f, u_));
+            dl_->AddRectFilled(o0, o1, ink(contrast_ ? rgb(0) : rgb(0x252c37)), 8 * u_);
+            dl_->AddRect(o0, o1, ink(contrast_ ? kText : kEdge), 8 * u_, 0, std::max(1.0f, u_));
         }
-        const float lw = say_at(kRow, x + 64, oy + (row - tall(kRow)) * 0.5f, o.danger ? kBad : kText, o.label);
+        const float lw = say_at(kRow, x + 64, oy + (row - tall(kRow)) * 0.5f, contrast_ && k == dialog_.focus ? rgb(0) : o.danger ? kBad : kText, o.label);
         const std::string note = crisp::ellipsis(kBody, o.note, (872 - lw - 30) * u_);
-        if (!o.note.empty()) say_at(kBody, x + w - 64 - wide(kBody, note), oy + (row - tall(kBody)) * 0.5f, kGrey, note);
+        if (!o.note.empty()) say_at(kBody, x + w - 64 - wide(kBody, note), oy + (row - tall(kBody)) * 0.5f, contrast_ ? k == dialog_.focus ? rgb(0) : kText : kGrey, note);
         if (dialog_open_) areas_.push_back({o0.x, o0.y, o1.x, o1.y, AreaOption, k, 0});
         ty += step;
     }
@@ -296,7 +298,7 @@ void Kit::draw_dialog() {
 
 void Kit::draw_race() {
     if (!racing_) return;
-    const float t = now_ - race_t_, a = std::clamp(t / 0.3f, 0.0f, 1.0f), zoom = 1.12f - 0.12f * crisp::ease(t / 0.9f);
+    const float t = now_ - race_t_, a = std::clamp(t / 0.3f, 0.0f, 1.0f), zoom = still_ ? 1 : 1.12f - 0.12f * crisp::ease(t / 0.9f);
     dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), crisp::alpha(kInk, a));
     if (const uint32_t tex = crisp::picture(race_pic_, int(frame_.w), int(frame_.h))) quad_picture(tex, ImVec2(0, 0), ImVec2(frame_.w, frame_.h), zoom, IM_COL32(255, 255, 255, int(255 * a)));
     const float top = 1080 - 70 - 44 - 140 - 200;
@@ -313,6 +315,8 @@ void Kit::size(const Frame &f) {
     ox_ = (f.w - W_ * u_) * 0.5f;
     oy_ = (f.h - 1080 * u_) * 0.5f;
     text_ = f.text;
+    contrast_ = f.contrast;
+    crisp::still = still_ = f.still;
     crisp::begin(u_, text_, kStyles);
 }
 

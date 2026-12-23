@@ -4298,8 +4298,6 @@ void overlay_enable() {
         // player while SDL stays windowless and audio devices stay disabled.
         const char *headless_ui = std::getenv("EOD_HEADLESS_UI");
         if (headless && headless[0] == '1' && !(headless_ui && headless_ui[0] == '1')) return;
-        const char *direct = std::getenv("EOD_DIRECT_START");
-        if (direct && direct[0]) return;
         const char *pad_script = std::getenv("EOD_PAD_SCRIPT");
         if (pad_script && pad_script[0] && !pad_script_drives_hub()) return;
         const char *net_auto = std::getenv("EOD_NETPLAY_AUTO");
