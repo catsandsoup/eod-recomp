@@ -46,16 +46,39 @@ State extrapolate(const State &s, float seconds);       // dead reckoning
 // Remote car timeline. Nearby solid cars use bounded prediction for contact; at distance the
 // play-head runs behind the sender. The sender's clock is estimated from its best arrivals, so
 // late packets do not move the play-head, and the delay grows with jitter and snapshot spacing.
+// Both computers worked out the same crash: the driver's own car can stay where it is.
+bool same_outcome(const State &now, const State &settled);
+// Glides a car driven here to where the host settled a crash. A newer verdict during the glide bends it: the
+// glide never jumps, starts over or stops dead, however far off or turned round the car is.
+class Easing {
+public:
+    static constexpr float kStride = 1.2f, kTwist = .36f;   // metres and radians per second, kept while the glide takes under two seconds
+    static constexpr float kFar = 25.f;   // metres; further off than this the car was put somewhere else, not hit
+    State begin(const State &now, const State &settled);   // the state to write now: settled speed, unchanged place
+    bool active() const { return active_; }
+    void step(State &car);
+    void settle();   // the car is right where it is: let the glide run out
+    void stop() { *this = {}; }
+private:
+    float left_[6] = {}, speed_[6] = {};   // place and turn still to go, and how fast it goes
+    float pull_ = 6.f;
+    bool active_ = false;
+};
 class Remote {
 public:
-    static constexpr float kExtrapolateMax = 20.f;   // a third of a second: overseas one-way time plus jitter
+    // Longer than kStallSteps: a driver waiting for a crash verdict from overseas keeps sending the same old place,
+    // and a car that ran out of road earlier stood still, then leapt.
+    static constexpr float kExtrapolateMax = 45.f;
     static constexpr unsigned kStallSteps = 30;   // half a second without a newer snapshot
+    static constexpr float kSpring = 12.f, kSpringFar = 24.f, kSpringUp = 10.f;   // per second; far = 8 m off
     void push(uint32_t tick, const State &s);
     bool ready() const { return !ring_.empty(); }
     float proximity_to(const State &car) const;
     State advance(int buffer_ms = 100, float proximity = 0, unsigned rtt_ms = 0);
     bool stalled() const { return steps_since_sample_ == kStallSteps; }
-    void follow_native(const State &s) { shown_ = s; }
+    void follow_native(const State &s) { shown_ = s; rest_springs(); }
+    // The game's own physics moved this car for a while (a crash): go on from there without a jump.
+    void resume(const State &s) { restart_timeline(); steps_since_sample_ = 0; follow_native(s); shown_init_ = true; }
     void reset() { restart_timeline(); shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }
     float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
     // The sender's tick on this machine's step clock, with arrival jitter removed.
@@ -72,6 +95,11 @@ private:
     bool warp_gen_init_ = false;
     uint8_t warp_gen_ = 0;
     State shown_;
+    float fix_vel_[3] = {}, fix_turn_[3] = {};     // speed of the springs that close the position and turn error
+    float path_vel_[3] = {}, path_turn_[3] = {};   // speed of the target they follow
+    void rest_springs() {
+        for (int i = 0; i < 3; ++i) { fix_vel_[i] = fix_turn_[i] = 0; path_vel_[i] = shown_.vel[i]; path_turn_[i] = shown_.ang[i]; }
+    }
     void restart_timeline() { ring_.clear(); head_init_ = false; jitter_ = 0; spacing_ = 2; }
     State sample(float tick) const;
 };

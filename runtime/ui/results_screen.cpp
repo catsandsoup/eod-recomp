@@ -46,7 +46,7 @@ void show(const RaceResults &results) {
 }
 
 namespace {
-bool g_pick_active = false, g_pick_open_req = false, g_pick_answered = false;
+bool g_pick_closing = false, g_pick_active = false, g_pick_open_req = false, g_pick_answered = false;
 int g_pick_answer = -1;
 PickScreen g_pick;
 }  // namespace
@@ -55,7 +55,7 @@ void eve_pick_open(const PickScreen &screen) {
     std::lock_guard<std::mutex> lk(g_mtx);
     g_pick = screen;
     g_pick_active = g_pick_open_req = true;
-    g_pick_answered = false;
+    g_pick_answered = g_pick_closing = false;
     g_pick_answer = -1;
 }
 bool eve_pick_active() {
@@ -78,6 +78,15 @@ void eve_pick_answer(int eve) {
     g_pick_active = g_pick_open_req = false;
     g_pick_answered = true;
     g_pick_answer = eve;
+    g_pick_closing = eve != -2;  // -2: the menu is closed already
+}
+bool eve_pick_closing() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return g_pick_closing;
+}
+void eve_pick_closed() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_pick_closing = false;
 }
 bool eve_pick_take(int &eve) {
     std::lock_guard<std::mutex> lk(g_mtx);
@@ -86,6 +95,22 @@ bool eve_pick_take(int &eve) {
     eve = g_pick_answer;
     return true;
 }
+
+namespace { Replay g_replay; std::vector<Replay::Command> g_replay_asked; bool g_replay_allowed = false; }
+Replay replay() { std::lock_guard<std::mutex> lk(g_mtx); return g_replay; }
+void replay_do(Replay::Command c) { std::lock_guard<std::mutex> lk(g_mtx); if (g_replay.on && g_replay_asked.size() < 8) g_replay_asked.push_back(c); }
+void replay_begin() { std::lock_guard<std::mutex> lk(g_mtx); g_replay = {.on = true, .playing = true}; g_replay_asked.clear(); }
+Replay::Command replay_take() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (g_replay_asked.empty()) return Replay::Command::None;
+    const auto c = g_replay_asked.front();
+    g_replay_asked.erase(g_replay_asked.begin());
+    return c;
+}
+void replay_say(const Replay &now) { std::lock_guard<std::mutex> lk(g_mtx); g_replay = now; }
+void replay_end() { std::lock_guard<std::mutex> lk(g_mtx); g_replay = {}; }
+void allow_replay(bool on) { std::lock_guard<std::mutex> lk(g_mtx); g_replay_allowed = on; }
+bool replay_allowed() { std::lock_guard<std::mutex> lk(g_mtx); return g_replay_allowed; }
 
 void hide() {
     std::lock_guard<std::mutex> lk(g_mtx);
@@ -100,6 +125,13 @@ bool active() {
 bool game_owned() {
     std::lock_guard<std::mutex> lk(g_mtx);
     return g_results.eve_events > 0;
+}
+
+void answer(Choice c) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_active) return;
+    g_choice = c;
+    g_active = false;
 }
 
 Choice take_choice() {

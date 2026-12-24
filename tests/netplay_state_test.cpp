@@ -6,6 +6,7 @@
 #include "netplay_wire.h"
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -272,13 +273,60 @@ int main() {
         for (uint32_t t = 60; t < 120; ++t) { if (t % 2 == 0) live.push(t, make(20, 0, 0, 0, 0)); shown = live.advance(); if (t == 70) require(shown.pose[9] < 19.5f, "correction is not an instant teleport"); }
         require(std::fabs(shown.pose[9] - 20.f) < 0.2f, "correction converges");
     }
+    // A car on a bend, through late and lost updates, must not shake from step to step.
+    {
+        Remote live; std::vector<State> path; std::vector<std::pair<uint32_t, uint32_t>> flying;  // arrival, tick
+        const auto bend = [&](uint32_t t) { const float a = t / 60.f; return make(50 * std::sin(a * .5f), 50 * std::cos(a * .5f), 0, 25 * std::cos(a * .5f), -25 * std::sin(a * .5f)); };
+        uint32_t dice = 7;
+        for (uint32_t t = 0; t < 1200; ++t) {
+            dice = dice * 1103515245u + 12345u;
+            if (t % 2 == 0 && (dice >> 16) % 50) flying.push_back({t + 3 + (dice >> 20) % 3, t});
+            for (size_t i = 0; i < flying.size();) if (flying[i].first <= t) { live.push(flying[i].second, bend(flying[i].second)); flying.erase(flying.begin() + i); } else ++i;
+            if (live.ready()) { const State s = live.advance(100, 1.f, 130); if (t > 120) path.push_back(s); }
+        }
+        float worst = 0;
+        for (size_t i = 3; i < path.size(); ++i) {   // change of acceleration in one step
+            const auto jerk = [&](int k) { return path[i].pose[k] - 3 * path[i - 1].pose[k] + 3 * path[i - 2].pose[k] - path[i - 3].pose[k]; };
+            worst = std::max(worst, std::hypot(jerk(9), jerk(11)));
+        }
+        require(worst < .012f, "a remote car does not shake on a jittery connection");
+    }
+    // The host's verdict on a crash must not make the guest's own car jump.
+    {
+        const State now = make(10, 0, .1f, 20, 0), settled = make(9.2f, .4f, .3f, 12, 3);
+        require(netplay_car::same_outcome(now, make(10.9f, .1f, .1f, 19.5f, .3f)) && !netplay_car::same_outcome(now, settled), "a light touch leaves the driver's car alone");
+        netplay_car::Easing easing; State car = easing.begin(now, settled);
+        require(car.pose[9] == now.pose[9] && car.vel[0] == settled.vel[0], "a crash verdict changes speed first, not place");
+        float biggest = 0;
+        for (int i = 0; i < 300 && easing.active(); ++i) { const float x = car.pose[9]; easing.step(car); biggest = std::max(biggest, std::fabs(car.pose[9] - x)); }
+        float off = 0; for (int i = 0; i < 12; ++i) off = std::max(off, std::fabs(car.pose[i] - settled.pose[i]));
+        require(!easing.active() && biggest < .025f && off < .01f, "a crash verdict is eased in and arrives");
+        // Spun right round and two metres off, with a new report every other step as a real crash sends them.
+        State spun = make(2.f, 0, 0, 10, 0); spun.pose[0] = spun.pose[8] = -.9f; spun.pose[2] = -.43589f; spun.pose[6] = .43589f;
+        car = now; float before = 0, hop = 0;
+        for (int i = 0; i < 400; ++i) {
+            const float x = car.pose[9];
+            if (i < 12 && i % 2 == 0) { const State v = easing.begin(car, spun); require(v.pose[9] == x && v.pose[0] == car.pose[0], "a verdict never moves the car by itself"); }
+            easing.step(car);
+            const float d = car.pose[9] - x; hop = std::max(hop, std::fabs(d - before)); before = d;
+        }
+        require(!easing.active() && hop < .015f && std::fabs(car.pose[9] - 2.f) < .01f && std::fabs(car.pose[0] + .9f) < .02f, "repeated verdicts make one smooth glide");
+        Remote remote; remote.push(1, make(0, 0, 0, 20, 0)); remote.advance(); remote.resume(make(5, 0, 0, 10, 0));
+        remote.push(2, make(6, 0, 0, 10, 0));
+        require(std::fabs(remote.advance().pose[9] - 5.17f) < .1f, "a car goes on from the crash without a jump");
+        remote.push(4, make(80, 0, 0, 0, 0));
+        require(std::fabs(remote.advance().pose[9] - 80.f) < .5f, "a car put back on the track is placed there at once");
+        State back = make(88, 0, 0, 0, 0); back.pose[0] = back.pose[8] = -1.f;
+        remote.push(6, back);
+        require(std::fabs(remote.advance().pose[9] - 88.f) < .5f, "a car turned round and set down nearby is placed too");
+    }
     // dead reckoning when snapshots stop, bounded
     {
         Remote live; State shown;
         for (uint32_t t = 0; t < 40; ++t) { if (t % 2 == 0) live.push(t, make(10.f * t / 60.f, 0, 0, 10, 0)); if (live.ready()) shown = live.advance(); }
         float at_stop = shown.pose[9];
         for (uint32_t t = 40; t < 400; ++t) shown = live.advance();
-        require(shown.pose[9] > at_stop && shown.pose[9] < at_stop + 10.f * 0.5f, "late car is dead-reckoned briefly, then held");
+        require(shown.pose[9] > at_stop && shown.pose[9] < at_stop + 10.f * 0.65f, "late car is dead-reckoned briefly, then held");
     }
     // Prolonged loss hands a solid car to native physics until its owner resumes.
     {

@@ -13,6 +13,7 @@
 EEState g_ee{};
 uint8_t *g_ram;
 constexpr uint32_t object=0x10000;
+namespace native_garage { uint32_t live_owner() { return 0; } }
 static EEState native_after;
 static unsigned native_calls;
 static float distance_seen;

@@ -9,12 +9,19 @@
 #include "core/log.h"
 #include "decomp_session_eve.h"
 #include "ee.h"
+#include "netplay_session.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+
+// Offline throughout.
+namespace netplay {
+Session &session() { alignas(Session) static unsigned char offline[sizeof(Session)]{}; return reinterpret_cast<Session &>(offline); }
+bool Session::step_allowed() const { return true; }
+}
 
 EEState g_ee{};
 VUState g_vu0{};

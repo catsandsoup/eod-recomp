@@ -46,6 +46,7 @@ struct Screen {
     std::string right;             // small words at the right end of the title line
     std::string picture;           // empty: the chosen item's own
     bool over_race = false;        // the race stays visible behind it
+    bool bare = false;             // over_race, and nothing darkens it: only `side` (the whole page) and the prompts
     float top = 0;                 // Tiles: where the first row starts; 0 = the usual place
     std::vector<std::vector<Group>> columns = {{}};  // Lines: side by side. Everything else uses the first
     std::function<Words(const Item *)> hero;

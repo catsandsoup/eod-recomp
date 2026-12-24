@@ -69,6 +69,9 @@ uint8_t *g_ram = nullptr;
 [[noreturn]] void fatal(const char *, ...) { std::abort(); }  // developer EOD_FATAL_TEST path; never reached here
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+void gs_overlay_redraw() {}
+void race_replay_run() {}
+namespace extras { void at_home() {} }
 extern "C" {
 uint32_t ee_read32_slow(uint32_t) { return 0; }
 uint8_t ee_read8_slow(uint32_t) { std::abort(); }
@@ -80,7 +83,7 @@ static uint32_t g_stub_join_next = 0x00500000;
 static uint32_t g_stub_contest_names[4] = {};
 void f_002A3220() { std::abort(); }
 void f_0013D448_orig() {} void f_001039B0_orig() {} void f_0010BBA0_orig() {} void f_001147C8() {} void f_00175648() {} void f_001766F8() {}
-void f_002031F8() {} void f_002DE1F8() {} void f_0035C3F8() {}
+void f_002031F8() {} void f_002DE1F8() {} void f_0035C3F8() {} void f_0038FF40() {}
 
 void f_002B9858() { g_ee.r[2].ud[0] = g_stub_join_next; g_stub_join_next += 0x40; }
 void f_002E66B8() { g_ee.r[2].ud[0] = g_ee.r[4].uw[0]; }
@@ -93,7 +96,7 @@ void f_00335518_orig(void) {}
 void *ee_ptr(uint32_t a) { return g_ram + a; }
 void eod_race_00114358(void) { f_00114358_orig(); }
 void f_002A1298_orig(void) {} void f_002BEC08_orig(void) {} void f_002A75E0_orig(void) {}
-void f_002C7340_orig(void) {} void f_00270C10_orig(void) {} void eod_menu_00270C10(void) { f_00270C10_orig(); } void f_00120650_orig(void) {} void f_00120FB8_orig(void) {} void eod_race_00120FB8(void) { f_00120FB8_orig(); } void f_002A2C98(void) {}
+void f_002C7340_orig(void) {} void f_00270C10_orig(void) {} void f_0015EA98_orig(void) {} void eod_menu_00270C10(void) { f_00270C10_orig(); } void f_00120650_orig(void) {} void f_00120FB8_orig(void) {} void eod_race_00120FB8(void) { f_00120FB8_orig(); } void f_002A2C98(void) {}
 void f_00119428(void) {} void f_00128CB0(void) {} void f_002C1338(void) {}
 void f_00120BE8(void) { g_stub_selected_pos = (int)g_ee.r[4].uw[0]; }
 void f_001252C0(void) { uint32_t c = g_ee.r[4].uw[0]; g_ee.r[2].ud[0] = c < 4 ? g_stub_contest_names[c] : 0; }
@@ -183,7 +186,7 @@ int main() {
 
     SessionTransition tr;
     tr.target = TransitionTarget::Hub;
-    unified_results::eve_pick_open({"CHOOSE EVE", "", "BACK", "", {{0, "Eve 0", "", ""}}});
+    unified_results::eve_pick_open({.title = "CHOOSE AN EVE", .options = {{.id = 0, .name = "Eve 0"}}});
     session_request_transition(tr);
     CHECK(session_unwind_active());
     CHECK(ee_r32(0x003D93A8) == 1);
@@ -227,7 +230,7 @@ int main() {
     ee_w32(0x003D93A8, 0);
     ee_w32(0x003D81C4, 0);
     ee_w32(0x003D937C, 1);
-    unified_results::eve_pick_open({"DRIVE WHICH CAR?", "", "BACK", "", {{0, "Algar", "", ""}}});
+    unified_results::eve_pick_open({.title = "WHICH CAR?", .cars = true, .options = {{.id = 0, .name = "Algar"}}});
     unified_results::show({});
     for (int f = 0; f < 180; ++f) session_unwind_watchdog_tick();
     CHECK(ee_r32(0x004A1AC0) == 0 && unified_results::eve_pick_active() && unified_results::active());
@@ -293,7 +296,7 @@ int main() {
         hub_calls = 0;
         session_set_hub_arrival_handler([] { ++hub_calls; });
         career_warp_arm(2, 4, 10);
-        unified_results::eve_pick_open({"CHOOSE EVE", "", "BACK", "", {{0, "Eve 0", "", ""}}});
+        unified_results::eve_pick_open({.title = "CHOOSE AN EVE", .options = {{.id = 0, .name = "Eve 0"}}});
         unified_results::show({});
         ee_w32(0x004A1AC0, 0);
         ee_w32(0x003D93A8, 0);

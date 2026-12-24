@@ -30,6 +30,7 @@
 #include "app/windows_disc.h"
 #include "app/windows_settings.h"
 #else
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 #include <cstdio>
@@ -392,25 +393,98 @@ static void resolve_diagnostics_dirs(const std::string &exe_dir, std::string &lo
 #endif
 }
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(_WIN32)
 #include <atomic>
 #include "ui/overlay.h"
+#include "ui/setup_screen.h"
 namespace {
 std::string g_setup_config;
 bool g_setup_selected_disc = false;
+const DiscId kDisc{ee_elf_size, ee_elf_crc32};
 std::string install_disc(const std::string &path) {
-    auto error = mac_app_install_disc(path, g_setup_config, {ee_elf_size, ee_elf_crc32});
+    const auto progress = [](uint64_t done, uint64_t total, const std::string &) { return setup_screen::job().go_on(done, total); };
+#ifdef _WIN32
+    std::string root;
+    std::string error = windows_copy_disc(path, root, kDisc, progress).message;
+    if (error.empty()) {
+        Config updated = g_config;
+        updated.data_dir = root;
+        if (config_save(g_setup_config, updated)) g_config.data_dir = root;
+        else error = "The game's settings could not be saved. Check that the disk is not full, then try again.";
+    }
+#else
+    std::string error = mac_app_copy_disc(path, g_setup_config, kDisc, progress);
+#endif
     g_setup_selected_disc = error.empty();
     return error;
 }
+// Where the first start looks for a copy, and where choosing one begins.
+setup_screen::Host setup_host(const std::string &exe_dir) {
+    namespace fs = std::filesystem;
+    setup_screen::Host h;
+    std::error_code ec;
+    std::vector<std::string> places;
+#ifdef _WIN32
+    const wchar_t *profile = _wgetenv(L"USERPROFILE");
+    const fs::path home = profile ? fs::path(profile) : fs::path();
+#else
+    const char *profile = getenv("HOME");
+    const fs::path home = profile ? fs::path(profile) : fs::path();
+#endif
+    const auto place = [&](const char *name, const fs::path &p, bool search) {
+        h.places.push_back({name, host_path_utf8(p)});
+        if (search) places.push_back(host_path_utf8(p));
+    };
+    if (!home.empty()) {
+        place("Downloads", home / "Downloads", true);
+#ifdef _WIN32
+        place("Desktop", home / "Desktop", true);
+        place("Documents", home / "Documents", true);
+#else
+        place("Desktop", home / "Desktop", false);  // each of these is a question from macOS: only when chosen
+        place("Documents", home / "Documents", false);
+#endif
+        place("Home folder", home, false);
+    }
+#ifdef _WIN32
+    places.push_back(exe_dir);
+    const DWORD drives = GetLogicalDrives();
+    for (int n = 0; n < 26; ++n) {
+        if (!(drives >> n & 1)) continue;
+        const std::string root = std::string(1, char('A' + n)) + ":\\";
+        const UINT kind = GetDriveTypeA(root.c_str());
+        if (kind == DRIVE_REMOVABLE || kind == DRIVE_CDROM) { if (n > 1) place(root.c_str(), host_path(root), true); }
+        else if (kind == DRIVE_FIXED || kind == DRIVE_REMOTE) place(root.c_str(), host_path(root), false);
+    }
+    h.find_now = true;
+    h.where = "in Downloads, on the desktop, in Documents and on USB drives";
+#else
+    (void)exe_dir;
+    for (fs::directory_iterator it("/Volumes", ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code e;
+        if (it->is_symlink(e)) continue;  // the start-up disk
+        place(host_path_utf8(it->path().filename()).c_str(), it->path(), true);
+    }
+    h.where = "in Downloads and on connected drives";
+#endif
+    h.find = [places] { return disc_find(places, kDisc); };
+    return h;
+}
 }  // namespace
 
-// The front end alone (no game yet): shows the problem in-game, lets the player choose a disc with
-// the controller (or keyboard/mouse), then relaunches. Returns the process exit code.
+// The front end alone (no game yet): the first start, or a problem with the game's content. Then the game starts
+// again from the beginning. Returns the process exit code.
+extern "C" void live_link_pump();  // src/live_link.cpp: the test tools
+extern void kernel_count_menu_frame();  // the frame count the test tools press buttons by
 static int run_setup_screen(PlatformConfig cfg, const std::string &config_path, const std::string &problem, bool disc,
                             char **argv, const char *test) {
     g_setup_config = config_path;
-    unsetenv("EOD_DUMP_RAM");  // no game memory exists in this mode
+#ifdef _WIN32
+    _putenv_s("EOD_DUMP_RAM", "");  // no game memory exists in this mode
+#else
+    unsetenv("EOD_DUMP_RAM");
+#endif
+    if (disc) setup_screen::set_host(setup_host(dir_of(argv[0])));
     int test_frames = 0;
     std::string test_shot;
     if (test && *test) {
@@ -420,9 +494,11 @@ static int run_setup_screen(PlatformConfig cfg, const std::string &config_path, 
     platform_configure_display(cfg);
     if (!platform_init(cfg)) return 1;
     gs_init();
-    overlay_show_error(disc ? "Game disc needed" : "Game content problem", problem, disc, disc ? install_disc : nullptr);
+    overlay_show_error(disc ? "Bring your game" : "Game content problem", problem, disc, disc ? install_disc : nullptr);
     for (int frame = 0;; ++frame) {
         if (!platform_pump()) app_exit(0);
+        live_link_pump();
+        kernel_count_menu_frame();
         overlay_frame();
         gs_overlay_redraw();
         platform_sleep_us(16000);
@@ -439,21 +515,48 @@ static int run_setup_screen(PlatformConfig cfg, const std::string &config_path, 
         if (r == 2) app_exit(0);
         if (r == 1) {
             fflush(nullptr);
-            // A replacement chosen in the picker supersedes the unavailable
-            // --data or environment path that originally opened this screen.
-            if (g_setup_selected_disc) {
-                unsetenv("EOD_DATA");
-                std::vector<char *> args{argv[0]};
-                for (int i = 1; argv[i]; ++i) {
-                    if (!strcmp(argv[i], "--data") && argv[i + 1]) { ++i; continue; }
-                    args.push_back(argv[i]);
-                }
-                args.push_back(nullptr);
-                execv(argv[0], args.data());
-                return 1;
+            // A replacement chosen here supersedes the unavailable --data or environment path that opened this screen.
+            std::vector<std::string> args{argv[0]};
+            for (int i = 1; argv[i]; ++i) {
+                if (g_setup_selected_disc && !strcmp(argv[i], "--data") && argv[i + 1]) { ++i; continue; }
+                args.push_back(argv[i]);
             }
-            execv(argv[0], argv);
+#ifdef _WIN32
+            if (g_setup_selected_disc) _putenv_s("EOD_DATA", "");
+            std::wstring line;
+            for (const auto &arg : args) {  // CommandLineToArgvW's quoting rules
+                if (!line.empty()) line += L' ';
+                line += L'"';
+                size_t slashes = 0;
+                for (const wchar_t c : host_path(arg).wstring()) {
+                    if (c == L'\\') { ++slashes; continue; }
+                    line.append(c == L'"' ? slashes * 2 + 1 : slashes, L'\\');
+                    slashes = 0;
+                    line += c;
+                }
+                line.append(slashes * 2, L'\\');
+                line += L'"';
+            }
+            wchar_t exe[32768];
+            const DWORD n = GetModuleFileNameW(nullptr, exe, 32768);
+            STARTUPINFOW si{};
+            si.cb = sizeof si;
+            PROCESS_INFORMATION pi{};
+            if (n && n < 32768 && CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                app_exit(0);
+            }
+            app_exit(1);
+#else
+            if (g_setup_selected_disc) unsetenv("EOD_DATA");
+            std::vector<char *> raw;
+            for (auto &arg : args) raw.push_back(arg.data());
+            raw.push_back(nullptr);
+            for (int fd = 3; fd < 256; ++fd) fcntl(fd, F_SETFD, FD_CLOEXEC);  // sockets and files stay behind
+            execv(argv[0], raw.data());
             return 1;
+#endif
         }
     }
 }
@@ -668,11 +771,9 @@ int main(int argc, char **argv) {
         std::string problem;
         bool disc_problem = false;
         if (setup_test && *setup_test) {
-            problem = "No game disc is installed yet. Choose your North American v1.00 disc image (.iso, .bin/.cue) or the "
-                      "folder that holds SLUS_209.10, SYSTEM.CNF and DATA. It is copied into the app's folder; your "
-                      "original files stay untouched.";
+            problem = "Eve of Destruction needs the files from your own copy: the North American version, 1.00. You do this once.";
             disc_problem = true;
-        } else if (!mac_app_prepare(data_dir, config_path, headless, {ee_elf_size, ee_elf_crc32}, (headless || data_dir.empty()) ? nullptr : &problem)) {
+        } else if (!mac_app_prepare(data_dir, config_path, headless, {ee_elf_size, ee_elf_crc32}, headless ? nullptr : &problem)) {
             if (problem.empty()) return 1;
             disc_problem = true;
         } else {
@@ -703,7 +804,11 @@ int main(int argc, char **argv) {
 
 #ifdef _WIN32
     const bool disc_headless = cfg.headless || (getenv("EOD_HEADLESS") && getenv("EOD_HEADLESS")[0] == '1');
-    if (!windows_prepare_disc(data_dir, dir_of(argv[0]), disc_headless, {ee_elf_size, ee_elf_crc32})) return 1;
+    std::string disc_problem;
+    if (!windows_prepare_disc(data_dir, dir_of(argv[0]), disc_headless, kDisc, &disc_problem)) {
+        if (disc_problem.empty()) return 1;
+        return run_setup_screen(cfg, config_path, disc_problem, true, argv, getenv("EOD_SETUP_SCREEN_TEST"));
+    }
     if (data_dir != g_config.data_dir) {
         g_config.data_dir = data_dir;
         if (!config_save(config_path)) std::fprintf(stderr, "Could not save the selected disc location.\n");

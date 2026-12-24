@@ -11,6 +11,7 @@
 //             then 0x2A30B0 runs the same track screen (0x2C7340) and event setup (0x120650)
 //   0x120650  per-event setup (EveTracker at 0x3C4BF8 -> contest -> roster -> session description)
 //   0x120BE8  SelectEvent(pos): tracker vtable +0x14 (0x121850: pending = pos) then 0x3C4BE8 = 1, the flag the in-world event list sets
+#include "extras.h"
 #include "added_car_files.h"
 #include "mod_cars.h"
 #include "mod_tracks.h"
@@ -51,6 +52,9 @@
 #include <initializer_list>
 #include <vector>
 
+void race_replay_run();    // src/race_replay.cpp
+void gs_overlay_redraw();  // runtime/gs/gs.cpp: the menu over the last picture
+
 extern "C" {
 void f_002A1298_orig(void);
 void f_002BEC08_orig(void);
@@ -71,6 +75,7 @@ void f_002DE1F8(void);
 void f_00175648(void);
 void f_001147C8(void);
 void f_0035C3F8(void);  // FrameWaitVblank (vblank / draw completion)
+void f_0038FF40(void);  // PadRead(port, slot, out)
 void f_002A2C98(void);
 void f_0013D448_orig(void);
 void f_002A3220(void);
@@ -1064,6 +1069,7 @@ bool session_parse(const char *text, SessionRequest &out, std::string &err) {
         else if (key == "kills") { if (!number(val, v) || v < 0 || v > match_rules::kMaxKills) { err = "bad kills '" + val + "'"; return false; } r.rules.kills = (int)v; }
         else if (key == "time") { if (!number(val, v) || (v != 0 && (v < match_rules::kMinTime || v > match_rules::kMaxTime))) { err = "bad time '" + val + "'"; return false; } r.rules.time_limit_s = (int)v; }
         else if (key == "flags") { if (!number(val, v) || v < 0 || v > match_rules::kMaxFlags) { err = "bad flags '" + val + "'"; return false; } r.rules.flags = (int)v; }
+        else if (key == "difficulty") { if (!number(val, v) || v < 0 || v > 5) { err = "bad difficulty '" + val + "'"; return false; } r.rules.difficulty = (int)v; }
         else if (key == "targets") { if (!number(val, v) || v < match_rules::kTargetsAllVs1 || v > match_rules::kMaxTargets) { err = "bad targets '" + val + "'"; return false; } r.rules.targets = (int)v; }
         else if (key == "place") r.place = val;
         else if (key == "eve") { if (!number(val, v) || v < 0 || v > 63) { err = "bad eve '" + val + "'"; return false; } r.eve = (int)v; }
@@ -1471,6 +1477,30 @@ static int32_t shop_leave_answer(uint32_t caller) {
     return caller == 0x0038046C || caller == 0x003805F0 ? -47 : 0;  // Drive, Paint: leave the shop
 }
 
+// The original main menu never runs. The Unified UI stands here instead, until something is to be driven: 16 = Arcade
+// (an offline match or the lobby's race), 15 = Career, for the main dispatcher 0x2A2720.
+static int wait_at_home() {
+    netplay_hooks::main_selection_active = true;
+    const EEState saved = g_ee;
+    int code = 0;
+    while (!code) {
+        gs_overlay_redraw();
+        g_ee.r[4].ud[0] = g_ee.r[5].ud[0] = 0;  // the pad read is where a race the lobby started is taken (netplay_trace.cpp)
+        g_ee.r[6].ud[0] = (saved.r[29].uw[0] - 0x100) & ~0x3Fu;
+        g_ee.r[29].ud[0] = g_ee.r[6].uw[0] - 0x100;
+        g_ee.r[31].ud[0] = 0;
+        f_0038FF40();
+        g_ee = saved;
+        g_ee.r[31].ud[0] = 0;
+        f_0035C3F8();
+        g_ee = saved;
+        extras::at_home();
+        code = P.armed && P.net ? 16 : consume_main_menu_transition();
+    }
+    netplay_hooks::main_selection_active = false;
+    return code;
+}
+
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
@@ -1497,12 +1527,7 @@ extern "C" void f_00270C10(void) {
             menu_answered(code);
             return;
         }
-        netplay_hooks::main_selection_active = true;
-        eod_menu_00270C10();
-        netplay_hooks::main_selection_active = false;
-        // The main dispatcher maps result 16 to Arcade, 15 to Career.
-        if (P.armed && P.net) ret_s32(16);
-        else if (const int code = consume_main_menu_transition()) ret_s32(code);
+        menu_answered(wait_at_home());
         return;
     }
     if (g_unwind_career || g_unwind_active) {
@@ -1570,6 +1595,12 @@ extern "C" void f_00270C10(void) {
     if (caller == 0x0036AB8Cu && paint_shop_jump_pending()) {
         log("career: hub jumped immediately to Paint Shop (4)");
         menu_answered(4);
+        return;
+    }
+    if (netplay_hooks::race_running && netplay_hooks::race_running()) {
+        // The race goes on for everybody: none of the original game's menus (pause, lost controller) opens over it.
+        log("online: menu from %08x refused during the race", caller);
+        menu_answered(-1);
         return;
     }
     struct ActiveMenuCallerGuard {
@@ -1747,6 +1778,32 @@ bool head_to_head_menu() {
     }
     ret_s32(0);
     return true;
+}
+
+// How strong the computer drivers are: (out {skill range, speed factor}, session). Races with easy, medium and hard
+// numbers blend them by the session's level 0..4. Events with a single number (dares, Career Eves, most mod tracks)
+// ignore the level, so the chosen difficulty moves their speed by the usual distance between two levels.
+extern "C" void f_0015EA98_orig(void);
+extern "C" void f_0015EA98(void) {
+    const int level = match_rules::active().difficulty - 1;
+    if (level < 0) { f_0015EA98_orig(); return; }
+    const uint32_t out = arg_u32(0), session = arg_u32(1), back = g_ee.r[31].uw[0];
+    const auto at = [&](int l) {
+        g_ee.r[4].ud[0] = out; g_ee.r[5].ud[0] = session; g_ee.r[31].ud[0] = back;
+        ee_w32(session + 0x28, uint32_t(l));
+        f_0015EA98_orig();
+        return std::pair{ee_r32(out), ee_r32(out + 4)};
+    };
+    const auto pro = at(1), now = level == 1 ? pro : at(level);
+    float speed;
+    std::memcpy(&speed, &now.second, 4);
+    if (level != 1 && now == pro) {
+        speed = std::max(0.3f, speed + 0.06f * float(level - 1));
+        uint32_t bits;
+        std::memcpy(&bits, &speed, 4);
+        ee_w32(out + 4, bits);
+    }
+    std::fprintf(stderr, "[SESSION] computer drivers: %s, speed %.3f\n", match_rules::kDifficulty[level], double(speed));
 }
 
 // Track screen: *eve = chosen Eve, *aux = 5 (its initial value), options+0x28 = 1 (both
@@ -2157,7 +2214,10 @@ extern "C" void f_0013D448() {
 // so ContestRun returns to GameDoSingle, EveHasMoreEvents (f_00120FB8) answers 0 and the session unwinds to
 // the main menu (f_002A1298), where the Unified UI opens: the results view of a finished offline match
 // (collected at 0x114620 below), else the hub, or a queued transition starts the next match.
+static bool g_net_finish_done = false;  // this online race's local finish was reported (the panel asks every frame)
+
 extern "C" void f_00114358() {
+    g_net_finish_done = false;
     const bool session_match = session_unified_match() && g_ee.r[31].uw[0] == 0x00114BA0;
     const bool career = career_eve_contest();
     if (career) g_in_career_eve = true;
@@ -2188,7 +2248,8 @@ extern "C" void f_001039B0(void) {
         ee_w32(0x00437BB8, 0);
         return;
     }
-    if (finished && (!P.net || dares::find(P.req.event))) {
+    if (finished && !g_net_finish_done && (!P.net || dares::find(P.req.event))) {
+        g_net_finish_done = P.net;
         const auto results = race_results::collect(0, false);
         race_results::log(results);
         dares::Finish end{.cars = int(results.entries.size()), .online = P.net, .cheats = cheats_on()};
@@ -2199,6 +2260,8 @@ extern "C" void f_001039B0(void) {
             g_finished_results_ready = true;
         }
     }
+    // Online the race goes on for the others: the shared countdown and results end it (Session::event_frame).
+    if (P.net) return;
     log("race over -> leave the race for the Unified UI");
     ee_w32(0x00437BB8, 0);
 }
@@ -2206,5 +2269,20 @@ extern "C" void f_001039B0(void) {
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
     if (!session_unified_match() && !career_eve_contest()) { f_0010BBA0_orig(); return; }
-    log("post-race screen 0x10BBA0 skipped");
+    if (!g_finished_results_ready || P.net) { log("post-race screen 0x10BBA0 skipped"); return; }
+    // Our own results page, with the race still loaded behind it: that is what the replay needs.
+    g_finished_results_ready = false;
+    const auto results = g_finished_results;
+    log("race over -> Unified UI results");
+    unified_results::allow_replay(ee_r32(0x00482560) > 60);  // frames recorded
+    do {
+        unified_results::show(results);
+        while (unified_results::active() && !g_unwind_active) {
+            g_ee.r[31].ud[0] = 0;
+            f_0035C3F8();  // the vblank holds the game (overlay_paused) until the player answers
+        }
+        if (unified_results::take_choice() != unified_results::Choice::Replay) break;
+        race_replay_run();
+    } while (!g_unwind_active);
+    unified_results::allow_replay(false);
 }

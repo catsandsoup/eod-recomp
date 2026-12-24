@@ -5,7 +5,7 @@
 // the settings): each vblank it builds the menu and publishes the draw lists,
 // which the GS thread draws over the composed image when it presents (Direct3D
 // 11 on Windows, Vulkan on macOS). The menu itself (overlay_core.cpp,
-// frontend.cpp, frontend_draw.cpp) is shared by both; only the event plumbing is
+// frontend.cpp and its pages) is shared by both; only the event plumbing is
 // per platform (overlay.cpp: Win32 messages; platform_sdl3.cpp: SDL events).
 //
 // Open/close: Start+Select on any controller, F1 (or Cmd+,) on the keyboard. Esc stays the
@@ -63,10 +63,6 @@ void overlay_toggle();
 void overlay_show_online();
 namespace game_frontend { struct Command; }
 void overlay_resume_join(const game_frontend::Command &command);
-enum class RendererLook { Classic, Modern, Original };
-const char *overlay_renderer_look_label(RendererLook look);
-// Publishes the graphics look on the next overlay frame.
-void overlay_show_renderer_look(RendererLook look);
 
 // GS thread: the latest published overlay (false: nothing to draw).
 bool overlay_latest(OverlayDraw &out);
@@ -145,6 +141,8 @@ bool overlay_platform_can_pick_file();
 enum class OverlayFilePickKind { Mod, Artwork, Editor };
 bool overlay_platform_pick_file(OverlayFilePickKind kind = OverlayFilePickKind::Mod);
 bool overlay_platform_picked_file(std::string &path);
+// Shows a folder in the computer's own file browser (false: there is no such folder).
+bool overlay_platform_open_folder(const std::string &dir);
 // Window client size in pixels (false: no window; the overlay then uses the screenshot size
 // EOD_SCREENSHOT_WIDTH/HEIGHT, else 1280x720).
 bool overlay_platform_display(int *w, int *h);

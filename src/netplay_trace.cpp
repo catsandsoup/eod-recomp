@@ -31,6 +31,7 @@ FILE *trace() {
  return file;
 }
 uint64_t step=0;
+struct Settled { uint32_t car = 0; bool pushed = false; netplay_car::State before; } g_settled;   // this step only
 uint32_t race_epoch=0;
 
 // Directive 1 (w3-verify): 20Hz CSV kinematic trace emitter (EOD_NETPLAY_TRACE_CSV=<path>).
@@ -231,12 +232,84 @@ extern "C" void f_00189648(void) {
         }
         if (R[7].uw[0] == 0x6D && other && !(other & 3) && other <= EE_RAM_SIZE - 0x1E0) {
             const float strength2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-            if (strength2 > .01f)
+            // Only a hit that dents hands the car over. Each computer works out leaning and rubbing by itself:
+            // handing over on every touch shook the players' cars back and forth for as long as they touched.
+            if (strength2 > 300.f * 300.f)
                 netplay::session().car_contact(victim, static_cast<int32_t>(ee_r32(other + 0x1DC)), other);
+            if (victim == g_settled.car) g_settled.pushed = true;
         }
     }
     decomp_car_apply_solved_contact();
 }
+
+namespace motion_watch {
+namespace {
+struct Last { uint32_t car = 0, n = 0; float x[3] = {}, z[3] = {}, nose = 0, turn = 0, turn_change = 0; uint32_t still = 0; };
+Car g_cars[battle_layout::kMaxCars];
+Last g_last[battle_layout::kMaxCars];
+Clock g_clock;
+uint32_t g_tick = 0;
+uint64_t g_at = 0;
+}  // namespace
+const Car &car(uint32_t slot) { return g_cars[slot]; }
+const Clock &clock() { return g_clock; }
+void reset() {
+    std::fill(std::begin(g_cars), std::end(g_cars), Car{});
+    std::fill(std::begin(g_last), std::end(g_last), Last{});
+    g_clock = {};
+    g_at = 0;
+}
+static void step() {
+    const uint32_t tick = ee_r32(0x3CDA8C);
+    const uint64_t now = platform_time_us();
+    if (tick <= g_tick) reset();   // the next race
+    if (g_at) {
+        const float ms = float(now - g_at) / 1000.f;
+        ++g_clock.steps;
+        g_clock.late += ms > 33.4f;
+        g_clock.doubled += ms < 4.f;
+        g_clock.skipped += tick != g_tick + 1;
+        g_clock.worst_ms = std::max(g_clock.worst_ms, ms);
+    }
+    g_tick = tick;
+    g_at = now;
+    for (uint32_t slot = 0; slot < netplay_car::slot_count(); ++slot) {
+        netplay_car::State s;
+        const uint32_t body = netplay_car::car_of_slot(slot);
+        if (!body || !netplay_car::read(body, s)) continue;
+        Car &c = g_cars[slot];
+        Last &l = g_last[slot];
+        c.human = netplay_car::is_human(body);
+        c.remote = netplay_car::is_puppet(body);
+        const float x = s.pose[9], z = s.pose[11], nose = std::atan2(s.pose[6], s.pose[8]);
+        if (l.car != body) l = {body};
+        const float dx = l.n ? x - l.x[0] : 0, dz = l.n ? z - l.z[0] : 0, moved = std::hypot(dx, dz);
+        if (moved > 3.f) { ++c.placed; l = {body}; }   // put back on the track or respawned
+        const float turn = l.n ? std::remainder(nose - l.nose, 6.2831853f) : 0;
+        const float turn_change = l.n > 1 ? turn - l.turn : 0;
+        if (l.n >= 3 && s.pose[4] > .7f) {   // on its roof or side a car has no heading, and it tumbles
+            // Change of the step's length and direction now, and one step ago.
+            const float ax = dx - (l.x[0] - l.x[1]), az = dz - (l.z[0] - l.z[1]);
+            const float bx = l.x[0] - 2 * l.x[1] + l.x[2], bz = l.z[0] - 2 * l.z[1] + l.z[2];
+            const float opposite = -(ax * bx + az * bz), hop = opposite > 0 ? std::sqrt(opposite) : 0;
+            const float turned_back = -turn_change * l.turn_change, turn_hop = turned_back > 0 ? std::sqrt(turned_back) * 57.29578f : 0;
+            ++c.steps;
+            c.hops += hop > kHop;
+            if (hop > c.worst_hop) { c.worst_hop = hop; c.worst_tick = tick; }
+            const float speed = std::hypot(s.vel[0], s.vel[2]);
+            l.still = speed > 3.f && moved < .2f * speed / 60.f ? l.still + 1 : 0;
+            c.frozen += l.still == 4;   // one step is a car meeting a wall
+            c.turn_hops += turn_hop > kTurnHop;
+            c.worst_turn = std::max(c.worst_turn, turn_hop);
+        }
+        l.x[2] = l.x[1]; l.x[1] = l.x[0]; l.x[0] = x;
+        l.z[2] = l.z[1]; l.z[1] = l.z[0]; l.z[0] = z;
+        l.nose = nose; l.turn = turn; l.turn_change = turn_change;
+        ++l.n;
+    }
+}
+}  // namespace motion_watch
+static void watch_motion() { motion_watch::step(); }
 
 extern "C" void f_00177718(void) {
  netplay::session().step_begin();
@@ -244,7 +317,18 @@ extern "C" void f_00177718(void) {
  // still runs, sees session_abort_event's exit flags and performs teardown.
  if (!netplay::session().step_allowed()) return;
  netplay_car::before_step();
+ g_settled = {};
+ if (const uint32_t mine = netplay::session().host_settles(); mine && netplay_car::read(mine, g_settled.before)) g_settled.car = mine;
  eod_online_sim_00177718(); ++step;
+ // The host works out this crash and its verdict comes every other step. Pushing the car here as well undid each
+ // verdict, and the car shuddered: it goes on at the speed the host gave it.
+ if (netplay_car::State now; g_settled.pushed && netplay_car::read(g_settled.car, now)) {
+  for (int k = 0; k < 3; ++k) {
+   now.vel[k] = g_settled.before.vel[k]; now.ang[k] = g_settled.before.ang[k];
+   now.pose[9 + k] = g_settled.before.pose[9 + k] + now.vel[k] / 60.f;
+  }
+  netplay_car::write(g_settled.car, now);
+ }
  // Online post-step safety clamp (PHY-001 / PHY-002 / PHY-005) and 20Hz CSV trace.
  if (netplay::session().event_active()) {
   const uint32_t native_tick = ee_r32(0x3CDA8C);
@@ -298,6 +382,17 @@ extern "C" void f_00177718(void) {
  record_step();
  record_csv_step();
  netplay_car::after_step(); netplay::session().step_end();
+ watch_motion();
+}
+
+// The original pause menu (Resume, Restart, Quit). Online the race goes on for everybody and START opens the new menu.
+extern "C" void f_00114330_orig(void);
+extern "C" void f_00114330(void) {
+ if (netplay::session().event_active()) {
+  std::fprintf(stderr, "[netplay] original pause menu refused, kind %u, asked at %08x\n", R[4].uw[0], R[31].uw[0]);
+  return;
+ }
+ f_00114330_orig();
 }
 
 extern "C" void f_0038FF40_orig(void);

@@ -35,6 +35,7 @@ using Hints = std::vector<std::pair<Key, std::string>>;
 
 std::string upper(std::string t);
 double seconds();
+void pass(double s);  // moves that clock on, so a test need not wait for a page to arrive
 
 struct Option { std::string label, note; std::function<void()> run; bool danger = false; };
 struct Dialog {

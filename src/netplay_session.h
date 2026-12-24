@@ -76,6 +76,7 @@ public:
     void chicken_prop_contact(uint32_t shooter, uint32_t body, uint32_t point, uint32_t impulse);
     void chicken_victim(uint32_t slot);
     bool car_contact(uint32_t car, int32_t other_index, uint32_t other_car = 0);
+    uint32_t host_settles() const;   // guest: the car driven here while the host is working out its crash, or 0
     void record_damage_feedback(uint32_t car, float flash, float shake);
     bool step_allowed() const;                    // false while online grid is blocked/aborting
     void race_frame();                            // after native frame publication, before the exit gate

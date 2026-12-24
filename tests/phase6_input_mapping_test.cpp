@@ -25,7 +25,7 @@ int main() {
     //    and neither trigger fires PAD_L2 (chicken/turbo) or PAD_R2.
     {
         HostPadState s{};
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/220, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/220, /*modern=*/true);
         CHECK((s.buttons & PAD_CROSS) != 0);
         CHECK(s.pressure[6] == 220);
         CHECK((s.buttons & PAD_SQUARE) == 0);
@@ -34,7 +34,7 @@ int main() {
     }
     {
         HostPadState s{};
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/190, /*rt=*/0, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/190, /*rt=*/0, /*modern=*/true);
         CHECK((s.buttons & PAD_SQUARE) != 0);
         CHECK(s.pressure[7] == 190);
         CHECK((s.buttons & PAD_CROSS) == 0);
@@ -48,7 +48,7 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_R1;
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/255, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/255, /*modern=*/true);
         CHECK((s.buttons & PAD_CROSS) != 0 && s.pressure[6] == 255);
         CHECK((s.buttons & PAD_L2) != 0 && s.pressure[10] == 255);
         CHECK((s.buttons & PAD_R1) == 0);
@@ -60,7 +60,7 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_R1;
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/180, /*rt=*/0, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/180, /*rt=*/0, /*modern=*/true);
         CHECK((s.buttons & PAD_SQUARE) != 0 && s.pressure[7] == 180);
         CHECK((s.buttons & PAD_L2) != 0 && s.pressure[10] == 255);
         CHECK((s.buttons & PAD_R1) == 0);
@@ -71,7 +71,7 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_L1 | PAD_R1 | PAD_SELECT;
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/0, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/0, /*modern=*/true);
         CHECK((s.buttons & (PAD_L1 | PAD_R1 | PAD_SELECT)) == (PAD_L1 | PAD_R1 | PAD_SELECT));
         CHECK((s.buttons & PAD_L2) == 0);
         CHECK(s.pressure[10] == 0);
@@ -82,14 +82,14 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_L1 | PAD_R1 | PAD_R3;
-        pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true, true);
+        pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true);
         CHECK((s.buttons & (PAD_L1 | PAD_R1 | PAD_R3)) == (PAD_L1 | PAD_R1 | PAD_R3));
         CHECK((s.buttons & PAD_L2) == 0);
     }
     {
         HostPadState s{};
         s.buttons = PAD_R3;
-        pad_mapping::apply_gamepad_driving_layout(s, 0, 200, true, true);
+        pad_mapping::apply_gamepad_driving_layout(s, 0, 200, true);
         CHECK((s.buttons & PAD_CROSS) != 0 && s.pressure[6] == 200);
         CHECK((s.buttons & PAD_L2) != 0 && s.pressure[10] == 255);
         CHECK((s.buttons & PAD_R3) == 0);
@@ -97,7 +97,7 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_L3;
-        pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true, false);
+        pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true);
         CHECK((s.buttons & PAD_R2) != 0 && s.pressure[11] == 255);
         CHECK((s.buttons & PAD_L3) == 0);
     }
@@ -106,7 +106,7 @@ int main() {
     {
         HostPadState s{};
         s.buttons = PAD_R1;
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/210, /*rt=*/170, /*modern=*/false, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/210, /*rt=*/170, /*modern=*/false);
         CHECK((s.buttons & PAD_L2) != 0 && s.pressure[10] == 210);
         CHECK((s.buttons & PAD_R2) != 0 && s.pressure[11] == 170);
         CHECK((s.buttons & PAD_R1) != 0);
@@ -117,7 +117,7 @@ int main() {
     //    while analog pressure is still forwarded proportionally.
     {
         HostPadState s{};
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/15, /*rt=*/25, /*modern=*/true, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/15, /*rt=*/25, /*modern=*/true);
         CHECK((s.buttons & (PAD_CROSS | PAD_SQUARE | PAD_L2 | PAD_R2)) == 0);
         CHECK(s.pressure[6] == 25 && s.pressure[7] == 15);
     }
@@ -134,7 +134,7 @@ int main() {
         HostPadState s{};
         s.buttons = PAD_R1;
         const bool modern = pad_mapping::should_use_modern_triggers(/*driving=*/true, /*menu_open=*/true);
-        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/200, modern, /*graphics=*/false);
+        pad_mapping::apply_gamepad_driving_layout(s, /*lt=*/0, /*rt=*/200, modern);
         CHECK((s.buttons & PAD_R1) != 0);
         CHECK((s.buttons & PAD_L2) == 0);
         CHECK((s.buttons & PAD_CROSS) == 0);

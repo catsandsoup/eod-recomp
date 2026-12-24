@@ -600,9 +600,7 @@ bool sdl_read_controller(int port, HostPadState *out, bool menu_open) {
         sdl_input::read_menu_gamepad(gp, out, focused);
         return true;
     }
-    const bool graphics_chord = port == 0 &&
-        (!netplay_hooks::event_active || !netplay_hooks::event_active()) && modern::look_switch_available();
-    sdl_input::read_gamepad(gp, out, focused, graphics_chord);
+    sdl_input::read_gamepad(gp, out, focused, win32_keyboard_context() == keyboard_input::Context::Driving);
     const int p = port & 1;  // per-player stick shaping and trigger response (front end INPUTS tab)
     out->lx = frontend::shape_axis(out->lx, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
     out->ly = frontend::shape_axis(out->ly, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
@@ -675,12 +673,9 @@ void platform_get_controller(int port, HostPadState *out) {
                 if (b & m.x) out->buttons |= m.btn;
             const bool driving = win32_keyboard_context() == keyboard_input::Context::Driving;
             const bool modern_pad = pad_mapping::should_use_modern_triggers(driving, menu_open);
-            const bool graphics_chord = port == 0 &&
-                (!netplay_hooks::event_active || !netplay_hooks::event_active()) &&
-                modern::look_switch_available();
             pad_mapping::apply_gamepad_driving_layout(
                 *out, xs.Gamepad.bLeftTrigger, xs.Gamepad.bRightTrigger,
-                modern_pad, graphics_chord, 30);
+                modern_pad, g_config.drive_pad, 30);
             auto axis = [](SHORT v, bool invert) {
                 int a = (v + 32768) >> 8;
                 if (invert) a = 255 - a;
@@ -856,7 +851,7 @@ void platform_set_mod_overlay(bool visible) {
 static uint64_t g_haptic_pulse_until = 0;
 
 void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8_t large_motor) {
-    if (!g_config.vibration) return;
+    if (!(port >= 0 && port < 4 && g_config.vibration[port])) return;
     g_haptic_pulse_until = platform_time_us() + (uint64_t)duration_ms * 1000;
 #ifdef EOD_WIN_SDL_PADS
     if (win32_sdl_rumble(port, small_motor, large_motor)) return;
@@ -871,7 +866,7 @@ void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8
 void platform_set_vibration(int port, uint8_t small_motor, uint8_t large_motor) {
     uint64_t now_us = platform_time_us();
     if (now_us < g_haptic_pulse_until) return; // protect timed haptic pulse
-    if (!g_config.vibration) small_motor = large_motor = 0;
+    if (!(port >= 0 && port < 4 && g_config.vibration[port])) small_motor = large_motor = 0;
 #ifdef EOD_WIN_SDL_PADS
     if (win32_sdl_rumble(port, small_motor, large_motor)) return;
 #endif

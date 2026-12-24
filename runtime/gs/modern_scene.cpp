@@ -66,25 +66,13 @@ void disable() {
 }
 
 #endif
-namespace {
-std::optional<RendererLook> toggle_look() {
-    // v1.1.3: F9 / L1+R1+R3 look switching disabled; stay locked on Native Plume Classic.
+// The look switch is closed: the game stays on the native renderer's original look.
+void toggle() {
     g_config.plume_modern = false;
     g_config.remaster_engine = false;
     g_config.modern_renderer = false;
-    return std::nullopt;
 }
-}  // namespace
-
-void toggle() { (void)toggle_look(); }
-
-void toggle_from_input(const char *source) {
-    if (const auto look = toggle_look()) {
-        std::fprintf(stderr, "[look] %s selected %s\n", source, overlay_renderer_look_label(*look));
-        platform_show_hud_banner(overlay_renderer_look_label(*look));
-        overlay_show_renderer_look(*look);
-    }
-}
+void toggle_from_input(const char *) { toggle(); }
 
 #ifndef EOD_R7_RELEASE
 namespace {

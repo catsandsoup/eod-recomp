@@ -1,5 +1,8 @@
 #include "event_pictures.h"
 
+#include "menu_pictures.h"
+#include "special_events.h"
+
 #include <iterator>
 
 namespace event_pictures {
@@ -19,14 +22,21 @@ constexpr Pick kEvents[] = {
     {"Soccer Match", "film:SOCCER@12324878"}, {"Capture the Flag", "menu:ctf"},
     // the restored ones
     {"Stunt Man", "film:EXTREME@34893838"}, {"Jump Race, Old Course", "menu:oldjump"}, {"Backward Race", "film:BACKWARD@32731150"}, {"Reverse Race", "menu:reverse"},
-    {"Egg Trailer Race", "film:BOAT@31653902"}, {"Figure-8 Trailer Race", "film:CAMPER@46698510"}};
+    {"Figure-8 Trailer Race", "film:CAMPER@46698510"}};
 constexpr const char *kParty[] = {"", "menu:royale", "menu:tips", "menu:infection", "menu:destructionware", "menu:fiesta", "menu:chaingang"};
+constexpr const char *kPartyTracks[] = {"", "Eagan", "Kenyon", "Woodly", "Gilroy", "Mankato", "Hastings"};
+
+// Until its own photo is in runtime/ui/pictures, an event shows the track instead.
+std::string ready(const std::string &picture, const std::string &track) {
+    if (!picture.starts_with("menu:") || !menu_pictures::find(std::string_view(picture).substr(5)).empty()) return picture;
+    return track.empty() ? "" : "menu:" + track;
+}
 }  // namespace
 
-std::string dare(int id) { return id > 0 && id < int(std::size(kDares)) ? kDares[id] : ""; }
+std::string dare(int id) { return id > 0 && id < int(std::size(kDares)) ? ready(kDares[id], dares::all()[id - 1].track) : ""; }
 std::string event(const std::string &name) {
-    for (const Pick &p : kEvents) if (name == p.name) return p.picture;
+    for (const Pick &p : kEvents) if (name == p.name) return ready(p.picture, "");
     return {};
 }
-std::string party(int preset) { return preset > 0 && preset < int(std::size(kParty)) ? kParty[preset] : ""; }
+std::string party(int preset) { return preset > 0 && preset < int(std::size(kParty)) ? ready(kParty[preset], kPartyTracks[preset]) : ""; }
 }  // namespace event_pictures

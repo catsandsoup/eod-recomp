@@ -23,6 +23,9 @@
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "live_link.h"
 #include "battle_layout.h"
+#include "netplay_car.h"
+#include "netplay_puppet.h"
+#include "netplay_trace.h"
 #include "core/engine.h"
 #include "core/memory.h"
 #include "vfs/custom_map.h"
@@ -1259,16 +1262,34 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             if (!car) continue;
             arr.push_back({i, rf(car + kCarPose + 36u), rf(car + kCarPose + 40u), rf(car + kCarPose + 44u), rf(car + kCarVel),
                            rf(car + kCarVel + 4u), rf(car + kCarVel + 8u), rf(car + kCarPose + 16u), rf(car + kCarDamage),
-                           ee_r32(car + kCarWreck) != 0u});
+                           ee_r32(car + kCarWreck) != 0u, rf(car + kCarPose + 24u), rf(car + kCarPose + 32u),
+                           netplay_car::is_human(car), netplay_car::is_puppet(car)});
         }
         Json r = make_base_reply(req, true);
-        r["fields"] = {"slot", "x", "y", "z", "vx", "vy", "vz", "up_y", "damage", "wrecked"};
+        r["fields"] = {"slot", "x", "y", "z", "vx", "vy", "vz", "up_y", "damage", "wrecked", "nose_x", "nose_z", "human", "remote"};
         r["vblank"] = g_ram ? ee_r32(kAddrVblank) : 0u;
         r["race_tick"] = g_ram ? ee_r32(kAddrRaceTick) : 0u;
         r["mode"] = g_ram ? ee_r32(kAddrMode) : 0u;
         r["cars"] = std::move(arr);
         const float *eye = camera_chase_eye();  // src/hle_camera.cpp; added tracks only
         r["chase_eye"] = {{"placed", {eye[0], eye[1], eye[2]}}, {"drawn", {eye[3], eye[4], eye[5]}}};
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "race.motion") {  // how evenly every car moved on every world step since the last reset
+        Json arr = Json::array();
+        const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
+        for (uint32_t i = 0; i < n; ++i) {
+            const auto &c = motion_watch::car(i);
+            arr.push_back({i, c.human, c.remote, c.steps, c.hops, c.worst_hop * 100.f, c.worst_tick, c.turn_hops, c.worst_turn, c.frozen, c.placed});
+        }
+        const auto clock = motion_watch::clock();
+        if (read_boolish(req, "reset", false)) motion_watch::reset();
+        Json r = make_base_reply(req, true);
+        r["fields"] = {"slot", "human", "remote", "steps", "hops", "worst_hop_cm", "worst_tick", "turn_hops", "worst_turn_deg", "times_frozen", "placed"};
+        r["cars"] = std::move(arr);
+        r["clock"] = {{"steps", clock.steps}, {"late", clock.late}, {"doubled", clock.doubled}, {"skipped", clock.skipped}, {"worst_ms", clock.worst_ms}};
         finish_req(pr, std::move(r));
         return;
     }

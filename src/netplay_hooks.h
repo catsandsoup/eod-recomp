@@ -45,6 +45,8 @@ inline uint32_t online_cheats(uint32_t native, bool battle, bool turbo, bool chi
 struct StartInfo { std::string event, track; uint32_t event_id = 0, seed = 0, car = 0; bool host = false; match_rules::Rules rules{}; };   // track/car set: direct start
 inline bool title_screen = false;
 inline bool main_selection_active = false;
+inline bool (*race_running)() = nullptr;                      // an online race is under way: nothing may pause it
+inline double world_rate = 1.0;   // online guest: how much faster or slower the world runs to meet the host's clock
 inline void (*menu_enter)() = nullptr;                        // the native main menu loop starts / ends
 inline void (*menu_leave)() = nullptr;
 inline void (*menu_held)() = nullptr;                         // each frame the open menu holds the game (game thread)

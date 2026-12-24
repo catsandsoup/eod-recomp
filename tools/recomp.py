@@ -610,6 +610,26 @@ for _va in (0x00256408, 0x00256468):  # addiu v0, s3, 0x7238 (then +0x18)
 ABS_SITES[0x00256620] = (0x246C7250, BATTLE["kIncidentFlags"])
 INJECT_BEFORE[0x002573CC] = (0x24847238, "for (uint32_t i = 0; i < %du; ++i) MEM_SB(%#xu + i, 0);"
                              % (BATTLE["kMaxCars"], BATTLE["kIncidentFlags"]), [])
+# Announcer race order, one byte per car (battle_layout kAnnouncer*). Its line picker 0x255A88 calls 0x242380 and 0x2434C0,
+# which rank the whole field in two stack lists of 20: past 20 cars they ran over the picker's saved registers, and it
+# picked the same line forever (race frozen).
+for _va in (0x24312C, 0x251260, 0x251270, 0x251458, 0x251730, 0x251740, 0x251908, 0x251918, 0x251F68, 0x252128, 0x252328,
+            0x2528A8, 0x252FBC, 0x253000, 0x255CA8, 0x256908, 0x256EC4, 0x25721C, 0x257458, 0x2618E0, 0x262200, 0x2623D0,
+            0x2634E0, 0x263BC8, 0x264438, 0x2653D0):
+    ABS_SITES[_va] = (None, BATTLE["kAnnouncerOrder"])
+ABS_SITES[0x00257230] = (0x24840D10, BATTLE["kAnnouncerPlaceA"])
+ABS_SITES[0x00257244] = (0x24840D28, BATTLE["kAnnouncerPlaceB"])
+for _va in (0x256AE8, 0x257460, 0x25FBFC, 0x26518C):
+    ABS_SITES[_va] = (None, BATTLE["kAnnouncerBest"])
+INJECT_BEFORE[0x00257214] = (0x3C04004A, "MEM_SW(0x3D22C4u, %#xu); MEM_SW(0x3D22C8u, %#xu);"
+                             % (BATTLE["kAnnouncerPlaceA"], BATTLE["kAnnouncerPlaceB"]), [])
+for _va in (0x00257224, 0x00257238, 0x0025724C):  # clears
+    WORD_PATCHES[_va] = (0x24060014, 0x24060000 | BATTLE["kMaxCars"])
+WORD_PATCHES[0x00257454] = (0x24190014, 0x24190000 | (BATTLE["kMaxCars"] - 1))  # best place before the start: last
+WORD_PATCHES[0x002574CC] = (0x2A280014, 0x2A280000 | BATTLE["kMaxCars"])  # clear loop, 5 a turn
+_AN = ((BATTLE["kMaxCars"] - 20) * 4 + 15) & ~15
+for _fa in (0x00242380, 0x002434C0):
+    FRAME_GROW[_fa] = (0x140, [(0x50, _AN), (0xA0, 2 * _AN)])
 _RR = BATTLE["kRaceRecords"]
 for _va in (0x1AF400, 0x1AF44C, 0x1AF460, 0x1AF490, 0x1AF538, 0x1AF5DC, 0x1AF5E4, 0x1AF660, 0x1AF690, 0x1AF6A0,
             0x1AF6B4, 0x1AF880, 0x1AF8C4, 0x1AF928, 0x1B00D4, 0x1B0194, 0x1B034C, 0x1B04BC, 0x1B052C, 0x1B0540,
@@ -913,7 +933,7 @@ def check_patch_sites(elf):
                 raise SystemExit("abs site %08x (%08x) uses the moved table of %08x but is not listed" % (near, n, va))
     for va, (old, new) in list(ABS_SITES.items()):
         w = elf.read32(va)
-        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58, 0x7238, 0x7250) or (old is not None and w != old):
+        if (w & 0xFFFF) not in (0xD768, 0xD774, 0xD110, 0x5030, 0x52F0, 0x5340, 0x50F0, 0x3F30, 0x3F74, 0x3F58, 0x48D4, 0xE4F8, 0x48E0, 0x3E90, 0x3E94, 0xD528, 0xE718, 0x1E10, 0x20A8, 0x8240, 0x4F50, 0xE3F8, 0xF1A8, 0x2780, 0x3100, 0x9500, 0xA6E8, 0x2698, 0x50B8, 0x50E0, 0x5148, 0x4F58, 0x7238, 0x7250, 0x0CF8, 0x0D10, 0x0D28, 0x0D40) or (old is not None and w != old):
             raise SystemExit("abs site %08x: %08x" % (va, w))
         ABS_SITES[va] = (w, new)
     for va, (old, new) in IMM_REMAP_EXTRA.items():

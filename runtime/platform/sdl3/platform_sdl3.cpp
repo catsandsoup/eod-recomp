@@ -69,6 +69,7 @@ inline void overlay_paste(const char *) {}
 inline std::string overlay_copy_text() { return {}; }
 inline void overlay_mouse_move(float, float) {}
 inline void overlay_mouse_button(bool) {}
+inline void overlay_mouse_button_ex(int, bool) {}
 inline void overlay_mouse_wheel(float) {}
 inline bool overlay_menu_open() { return false; }
 inline bool overlay_captures_input() { return false; }
@@ -311,7 +312,6 @@ bool platform_init(const PlatformConfig &cfg) {
     // Saved KeyboardPort never takes a port away from the first/second controller.
     sdl_input::set_keyboard_port(explicit_keyboard_port
         ? sdl_input::keyboard_port_from_env() : g_config.keyboard_port - 1, explicit_keyboard_port);
-    sdl_input::set_controller_layout(g_config.controller_layout == "modern");
     sdl_input::set_hints();
 #ifdef __APPLE__
     // Use SDL's borderless desktop fullscreen. AppKit fullscreen Spaces put
@@ -814,7 +814,6 @@ std::string overlay_platform_device(int port, bool *xbox) { return sdl_input::po
 void overlay_platform_apply() {
     build_key_map();
     update_audio_gain();
-    sdl_input::set_controller_layout(g_config.controller_layout == "modern");
     const char *keyboard_override = getenv("EOD_KEYBOARD_PORT");
     if (!(keyboard_override && keyboard_override[0])) sdl_input::set_keyboard_port(g_config.keyboard_port - 1, false);
 }
@@ -896,17 +895,12 @@ void platform_get_pad(int port, HostPadState *out) {
     if (port == sdl_input::keyboard_port()) read_keyboard(out, ctx);
     if (SDL_Gamepad *gp = sdl_input::port_gamepad(port)) {
         const bool focused = g_headless || input_focused();
-        bool graphics_chord = false;
-#ifndef EOD_DISPLAY_BACKEND_TEST
-        graphics_chord = port == 0 && (!netplay_hooks::event_active || !netplay_hooks::event_active()) &&
-            modern::look_switch_available();
-#endif
-        sdl_input::read_gamepad(gp, out, focused, graphics_chord);
+        sdl_input::read_gamepad(gp, out, focused, ctx == keyboard_input::Context::Driving);
         // per-player stick shaping and trigger response (front end INPUTS tab): input mapping only
         const int p = port & 1;
         out->lx = frontend::shape_axis(out->lx, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
         out->ly = frontend::shape_axis(out->ly, g_config.stick_deadzone[p], g_config.stick_outer[p], g_config.stick_curve[p]);
-        for (int i : {6, 7, 10, 11})  // Modern gas/brake (Cross/Square) or Original L2/R2 pressure
+        for (int i : {6, 7, 10, 11})  // gas and brake
             out->pressure[i] = frontend::shape_trigger(out->pressure[i], g_config.trigger_deadzone[p], g_config.trigger_curve[p]);
     }
 #ifndef EOD_DISPLAY_BACKEND_TEST
@@ -926,7 +920,7 @@ void platform_get_pad(int port, HostPadState *out) {
 }
 
 void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8_t large_motor) {
-    if (!g_config.vibration || g_headless) return;
+    if (!(port >= 0 && port < 4 && g_config.vibration[port]) || g_headless) return;
     g_haptic_pulse_until = platform_time_us() + (uint64_t)duration_ms * 1000;
     sdl_input::rumble(port, small_motor, large_motor);
 }
@@ -934,7 +928,7 @@ void platform_haptic_pulse(int port, int duration_ms, uint8_t small_motor, uint8
 void platform_set_vibration(int port, uint8_t small_motor, uint8_t large_motor) {
     uint64_t now_us = platform_time_us();
     if (now_us < g_haptic_pulse_until) return; // protect timed haptic pulse
-    if (!g_config.vibration || (!g_headless && !input_focused())) small_motor = large_motor = 0;
+    if (!(port >= 0 && port < 4 && g_config.vibration[port]) || (!g_headless && !input_focused())) small_motor = large_motor = 0;
     sdl_input::rumble(port, small_motor, large_motor);
 }
 

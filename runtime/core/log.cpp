@@ -400,8 +400,8 @@ void log_write_startup_header(const Config &cfg, const char *version, const char
     log_write(LOG_CORE, "Audio: enabled=%d volume=%d%% menu_music=%d%% music=%d%% engine=%d%% sfx=%d%% announcer=%d%% voice=%d%%",
               cfg.audio ? 1 : 0, cfg.volume, cfg.menu_music_volume, cfg.music_volume,
               cfg.engine_volume, cfg.sfx_volume, cfg.announcer_volume, cfg.voice_volume);
-    log_write(LOG_CORE, "System: unified_frontend=%d fast_boot=%d skip_intros=%d skip_memcard=%d verbose=%d",
-              cfg.unified_frontend ? 1 : 0, cfg.fast_boot ? 1 : 0, cfg.skip_intros ? 1 : 0,
+    log_write(LOG_CORE, "System: fast_boot=%d skip_intros=%d skip_memcard=%d verbose=%d",
+              cfg.fast_boot ? 1 : 0, cfg.skip_intros ? 1 : 0,
               cfg.skip_memcard ? 1 : 0, log_is_verbose() ? 1 : 0);
 
     static const char *const kEnvKeys[] = {

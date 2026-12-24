@@ -94,6 +94,21 @@ void quat_to_matrix(const float q[4], float m[9]) {
     m[3] = 2 * (x * y + z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w);
     m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y);
 }
+// The turn from one pose to another, and a pose turned by it: a small rotation vector in world space.
+static void turn_between(const float from_pose[9], const float to_pose[9], float turn[3]) {
+    float a[4], b[4]; matrix_to_quat(from_pose, a); matrix_to_quat(to_pose, b);
+    const float s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -2.f : 2.f;
+    turn[0] = s * (-b[3] * a[0] + b[0] * a[3] - b[1] * a[2] + b[2] * a[1]);
+    turn[1] = s * (-b[3] * a[1] + b[0] * a[2] + b[1] * a[3] - b[2] * a[0]);
+    turn[2] = s * (-b[3] * a[2] - b[0] * a[1] + b[1] * a[0] + b[2] * a[3]);
+}
+static void turn_by(float pose[9], const float turn[3]) {
+    float q[4]; matrix_to_quat(pose, q);
+    const float x = .5f * turn[0], y = .5f * turn[1], z = .5f * turn[2];
+    const float r[4] = {q[0] + x * q[3] + y * q[2] - z * q[1], q[1] + y * q[3] + z * q[0] - x * q[2],
+                        q[2] + z * q[3] + x * q[1] - y * q[0], q[3] - x * q[0] - y * q[1] - z * q[2]};
+    quat_to_matrix(r, pose);
+}
 static void write_body(uint32_t B, const State &s) {
     for (int i = 0; i < 3; ++i) wf(B + 4 * i, s.pose[9 + i]);
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) wf(B + 0x10 + 0x10 * r + 4 * i, s.pose[3 * r + i]);
@@ -179,6 +194,61 @@ State extrapolate(const State &s, float seconds) {
     return o;
 }
 
+bool same_outcome(const State &now, const State &settled) {
+    const float speed = std::hypot(now.vel[0], now.vel[2]);
+    const float dx = settled.pose[9] - now.pose[9], dy = settled.pose[10] - now.pose[10], dz = settled.pose[11] - now.pose[11];
+    const float fx = speed > 1.f ? now.vel[0] / speed : 0.f, fz = speed > 1.f ? now.vel[2] / speed : 0.f;
+    const float along = dx * fx + dz * fz, across = std::hypot(dx - along * fx, dz - along * fz);
+    float turn[3]; turn_between(now.pose, settled.pose, turn);
+    // Along the way the car goes, three steps of timing error between the two computers are no disagreement.
+    return std::fabs(along) < .35f + .05f * speed && across < .35f && std::fabs(dy) < .5f &&
+           std::hypot(turn[0], turn[1], turn[2]) < .12f &&
+           std::hypot(settled.vel[0] - now.vel[0], settled.vel[1] - now.vel[1], settled.vel[2] - now.vel[2]) < 1.5f;
+}
+State Easing::begin(const State &now, const State &settled) {
+    for (int i = 0; i < 3; ++i) left_[i] = settled.pose[9 + i] - now.pose[9 + i];
+    turn_between(now.pose, settled.pose, left_ + 3);
+    const float gap = std::hypot(left_[0], left_[1], left_[2]), chord = std::hypot(left_[3], left_[4], left_[5]);
+    const float twist = 2.f * std::asin(std::min(1.f, .5f * chord));   // turn_between is right for small turns only
+    if (chord > 1e-4f) for (int i = 3; i < 6; ++i) left_[i] *= twist / chord;
+    if (gap > kFar) { stop(); return settled; }
+    // The fastest moment of a critically damped pull over x metres is x * pull / e.
+    pull_ = std::clamp(2.718f * std::min(kStride / std::max(gap, .01f), kTwist / std::max(twist, .01f)), 2.5f, 8.f);
+    active_ = true;
+    State out = settled;
+    std::copy(now.pose, now.pose + 12, out.pose);
+    return out;
+}
+void Easing::settle() { std::fill(left_, left_ + 6, 0.f); }
+void Easing::step(State &car) {
+    constexpr float dt = 1.f / 60.f;
+    const float fade = std::exp(-pull_ * dt);
+    float moved[6], rest = 0;
+    for (int i = 0; i < 6; ++i) {
+        const float c = (speed_[i] - pull_ * left_[i]) * dt;   // of the exact solution; -left_ is the offset
+        const float after = (-left_[i] + c) * fade;
+        speed_[i] = (speed_[i] - pull_ * c) * fade;
+        moved[i] = after + left_[i];
+        left_[i] = -after;
+        rest = std::max(rest, std::fabs(left_[i]) + std::fabs(speed_[i]) * .1f);
+    }
+    for (int i = 0; i < 3; ++i) car.pose[9 + i] += moved[i];
+    turn_by(car.pose, moved + 3);
+    if (rest < .002f) stop();
+}
+
+// No car drives from one to the other in that time.
+static bool put_elsewhere(const State &from, const State &to, float seconds) {
+    float off = 0;
+    for (int i = 0; i < 3; ++i) { const float d = to.pose[9 + i] - from.pose[9 + i] - .5f * (from.vel[i] + to.vel[i]) * seconds; off += d * d; }
+    // Back on its wheels some metres off, facing another way: that is a put-back too. The rest is a correction and glides.
+    float same = 0;
+    for (int i = 0; i < 9; ++i) same += from.pose[i] * to.pose[i];
+    const float spin = std::max(std::hypot(from.ang[0], from.ang[1], from.ang[2]), std::hypot(to.ang[0], to.ang[1], to.ang[2]));
+    const float turned = std::acos(std::clamp(.5f * (same - 1.f), -1.f, 1.f));
+    const float reach = (turned > .8f + 1.5f * spin * seconds ? 3.f : Easing::kFar) + 12.f * seconds;
+    return off > reach * reach;
+}
 void Remote::push(uint32_t tick, const State &s) {
     if (!valid_state(s)) return;
     // Event changes reset this timeline explicitly. A very late UDP packet in
@@ -187,6 +257,10 @@ void Remote::push(uint32_t tick, const State &s) {
     if (warp_gen_init_ && s.warp_gen != warp_gen_) {
         // Atomic coordinate warp: flush interpolation history so the remote
         // puppet snaps cleanly to its new position instead of streaking across the arena.
+        restart_timeline();
+        shown_init_ = false;
+    } else if (!ring_.empty() && put_elsewhere(ring_.back().s, s, float(tick - ring_.back().tick) / 60.f)) {
+        // Back on the track after a fall: one clean placement, not a streak across the map.
         restart_timeline();
         shown_init_ = false;
     } else if (stalled()) {
@@ -263,31 +337,49 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     const float delay = delay_ticks(buffer_ms);
     const float target_tick = sender_now - delay + proximity * (one_way_ms * .06f + delay);
     if (!head_init_) { head_ = target_tick; head_init_ = true; }
-    head_ += 1.f;
-    // keep the play-head near newest - delay: speed up / slow down gently, jump only after a long gap
-    const float err = target_tick - head_;
-    if (std::fabs(err) > 40.f) head_ = target_tick; else head_ += err * 0.03f;
+    if (!stalled()) {   // nothing heard for half a second: hold
+        head_ += 1.f;
+        // keep the play-head near newest - delay: speed up / slow down gently, jump only after a long gap
+        const float err = target_tick - head_;
+        if (std::fabs(err) > 40.f) head_ = target_tick; else head_ += err * 0.03f;
+    }
     State target = sample(head_);
     // Damage and native impairment state belong to the latest accepted simulation
     // result. Interpolation is for the rendered trajectory only.
     target.damage = ring_.back().s.damage;
     target.damage_stage = ring_.back().s.damage_stage;
-    if (!shown_init_) { shown_ = target; shown_init_ = true; return shown_; }
-    // follow the target: ride the car's own velocity, then close the position error over a few
-    // steps (large corrections are blended, never teleported, and the car stays solid throughout)
-    State moved = extrapolate(shown_, 1.f / 60.f);
-    float dx = target.pose[9] - moved.pose[9], dy = target.pose[10] - moved.pose[10], dz = target.pose[11] - moved.pose[11];
-    float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-    float k = dist < 0.03f ? 1.f : dist > 8.f ? 0.5f : 0.28f;   // smooth lateral blend, no snap
-    State out = lerp(moved, target, k);
-    // PHY-003: Spring-damped vertical correction so flat-track jitter never causes hopping.
-    if (std::fabs(dy) < 3.5f) {
-        const float max_dy = 0.25f;
-        const float damped_dy = std::clamp(dy * 0.22f, -max_dy, max_dy);
-        out.pose[10] = moved.pose[10] + damped_dy;
+    if (!shown_init_) {
+        shown_ = target; shown_init_ = true;
+        rest_springs();
+        return shown_;
     }
-    out.vel[0] = target.vel[0]; out.vel[1] = target.vel[1]; out.vel[2] = target.vel[2];
-    out.ang[0] = target.ang[0]; out.ang[1] = target.ang[1]; out.ang[2] = target.ang[2];
+    // Follow the target: ride its velocity and turn rate, and let a critically damped spring close what is left. One
+    // spring at every size of error: a gain that changed with the distance made cars shake by a centimetre and a degree.
+    constexpr float kDt = 1.f / 60.f;
+    const bool held = head_ - float(ring_.back().tick) >= kExtrapolateMax;   // sample() stands still from here on
+    State moved = shown_;
+    for (int i = 0; i < 3; ++i) {
+        // A new snapshot corrects the speed in one step: hand the jump to the spring, so the car changes speed smoothly.
+        const float vel = held ? 0.f : target.vel[i], ang = held ? 0.f : target.ang[i];
+        fix_vel_[i] += path_vel_[i] - vel; fix_turn_[i] += path_turn_[i] - ang;
+        moved.vel[i] = path_vel_[i] = vel; moved.ang[i] = path_turn_[i] = ang;
+    }
+    State out = extrapolate(moved, kDt);
+    const float gap = std::hypot(target.pose[9] - out.pose[9], target.pose[11] - out.pose[11]);
+    const float w = kSpring + (kSpringFar - kSpring) * std::clamp((gap - 2.f) / 6.f, 0.f, 1.f);
+    const auto pull = [&](float error, float &rate, float stiffness) {
+        // implicit step: stable at any stiffness
+        rate = (rate + stiffness * stiffness * kDt * error) / (1.f + 2.f * stiffness * kDt + stiffness * stiffness * kDt * kDt);
+        return rate * kDt;
+    };
+    for (int i = 0; i < 3; ++i) out.pose[9 + i] += pull(target.pose[9 + i] - out.pose[9 + i], fix_vel_[i], i == 1 ? kSpringUp : w);
+    // The same for the turn left over.
+    float turn[3], step[3]; turn_between(out.pose, target.pose, turn);
+    for (int i = 0; i < 3; ++i) step[i] = pull(turn[i], fix_turn_[i], w);
+    turn_by(out.pose, step);
+    for (int i = 0; i < 3; ++i) { out.vel[i] = target.vel[i]; out.ang[i] = target.ang[i]; }
+    out.steer = target.steer; out.gas = target.gas; out.brake = target.brake;
+    out.handbrake = target.handbrake; out.gear = target.gear;
     out.damage = target.damage;
     out.damage_stage = target.damage_stage;
     shown_ = out;

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 struct DiscId {
     uint32_t elf_size;   // size and CRC-32 of SLUS_209.10 (gen/table.c)
@@ -45,12 +46,19 @@ DiscResult disc_recover_install(const std::string &dest);
 // DATA folder (case-insensitive names).
 DiscResult disc_check_folder(const std::string &dir, const DiscId &id);
 
-// done/total in bytes; file is the path being copied. Return false to cancel.
-// Called from the importing thread.
+// Is source (an image, its .cue, or a folder) a usable copy of the game? Reads the executable only.
+DiscResult disc_check(const std::string &source, const DiscId &id);
+
+// The first usable copy in these folders or one folder below them, or "". Unreadable places are skipped.
+std::string disc_find(const std::vector<std::string> &places, const DiscId &id);
+
+// done/total in bytes; file is the path in hand. The first half of total is copying, the second half reads the
+// copy back and compares it. Return false to cancel. Called from the importing thread.
 using DiscProgress = std::function<bool(uint64_t done, uint64_t total, const std::string &file)>;
 
-// Validates source, then copies SLUS_209.10, SYSTEM.CNF and DATA/ into dest
-// (built in a unique dest + ".partial.*" folder and swapped in at the end, so a failed or
-// cancelled import leaves any previous install untouched).
+// Validates source, then copies SLUS_209.10, SYSTEM.CNF and DATA/ into dest. The copy is built in
+// dest + ".unfinished" and swapped in at the end, so a failed or cancelled import leaves any previous install
+// untouched. dest + ".unfinished.list" names the finished files and their CRCs: the next import of the same
+// files goes on from there. disc_recover_install drops both once an installed copy exists.
 DiscResult disc_import(const std::string &source, const std::string &dest, const DiscId &id,
                        const DiscProgress &progress = nullptr);

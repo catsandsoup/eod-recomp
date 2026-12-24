@@ -1,0 +1,249 @@
+// career_saves.cpp - see career_saves.h.
+#include "career_saves.h"
+#include "core/config.h"
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+
+#include "../tools/editor/third_party/nlohmann/json.hpp"
+#include "career_upgrades.h"
+#include "core/host_file.h"
+#include "core/log.h"
+#include "core/memory.h"
+#include "native_save.h"
+
+namespace career_saves {
+namespace {
+
+using Json = nlohmann::json;
+namespace fs = std::filesystem;
+
+constexpr uint32_t kCustomCars = 0x43436172u;  // 'CCar'
+constexpr size_t kEveResults = 0xCE8 + 0x118, kEves = 40, kMost = 32;
+
+std::vector<Save> g_list;
+fs::file_time_type g_stamp{};
+bool g_read = false;
+
+fs::path folder() { return host_path(native_save::user_data_root()) / "saves" / "careers"; }
+std::string file_of(const std::string &id) { return host_path_utf8(folder() / (id + ".json")); }
+std::string path_of(const Save &s) { return s.current ? native_save::profile_path() : file_of(s.id); }
+
+fs::file_time_type stamp_of(const std::string &path) {
+    std::error_code ec;
+    const auto t = fs::last_write_time(host_path(path), ec);
+    return ec ? fs::file_time_type{} : t;
+}
+
+bool read_profile(const std::string &path, native_save::ProfileData &out, std::string &why) {
+    std::ifstream in(host_path(path), std::ios::binary);
+    if (!in) { why = "That save could not be opened"; return false; }
+    const std::string text((std::istreambuf_iterator<char>(in)), {});
+    std::string err;
+    if (!native_save::deserialize_json(text, out, err)) { why = "That save is damaged"; LOG(LOG_CORE, "[SAVE] %s: %s", path.c_str(), err.c_str()); return false; }
+    return true;
+}
+bool write_profile(const std::string &path, const native_save::ProfileData &p, std::string &why) {
+    std::string err;
+    if (native_save::write_profile_file(path, p, err)) return true;
+    why = "The save could not be written. Is the disk full?";
+    LOG(LOG_CORE, "[SAVE] %s: %s", path.c_str(), err.c_str());
+    return false;
+}
+
+const native_save::SaveSection *section(const native_save::ProfileData &p, uint32_t tag) {
+    for (const auto &s : p.sections) if (s.tag == tag) return &s;
+    return nullptr;
+}
+void describe(Save &s) {
+    s.fresh = true;
+    s.rank = 100;
+    s.money = s.cars = s.eves = 0;
+    s.played = 0;
+    native_save::ProfileData p;
+    std::string why;
+    if (!read_profile(path_of(s), p, why)) return;
+    const auto *career = section(p, native_save::kTagCrer);
+    if (!career || !p.has_career || (!p.money && !p.total_earned && p.garage_slots.empty())) return;
+    s.fresh = false;
+    s.rank = p.rank + 1;
+    s.money = p.money;
+    s.cars = int(p.garage_slots.size() + p.extended_garage.slots.size());
+    for (size_t i = 0; i < kEves && kEveResults + i < career->data.size(); ++i) s.eves += career->data[kEveResults + i] != 0xFF;
+    const auto when = stamp_of(path_of(s));
+    s.played = std::chrono::duration_cast<std::chrono::seconds>((std::chrono::system_clock::now() + (when - fs::file_time_type::clock::now())).time_since_epoch()).count();
+}
+
+bool write_index(const std::vector<Save> &saves, std::string &why) {
+    Json doc{{"careers", Json::array()}};
+    for (const auto &s : saves) doc["careers"].push_back({{"id", s.id}, {"name", s.name}, {"current", s.current}});
+    std::error_code ec;
+    fs::create_directories(folder(), ec);
+    const auto path = folder() / "index.json", part = folder() / "index.json.tmp";
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out << doc.dump(2);
+        if (!out.flush()) { why = "The save could not be written. Is the disk full?"; return false; }
+    }
+    fs::rename(part, path, ec);
+    if (ec) { why = "The save could not be written"; return false; }
+    return true;
+}
+
+void read_all() {
+    std::vector<Save> saves;
+    std::ifstream in(folder() / "index.json", std::ios::binary);
+    const Json doc = in ? Json::parse(in, nullptr, false) : Json();
+    if (doc.is_object() && doc.contains("careers") && doc["careers"].is_array()) for (const auto &c : doc["careers"]) {
+        if (!c.is_object()) continue;
+        Save s;
+        s.id = c.value("id", "");
+        s.name = c.value("name", "");
+        if (s.id.empty() || s.id.find_first_not_of("0123456789") != std::string::npos) continue;
+        s.current = c.value("current", false) && std::none_of(saves.begin(), saves.end(), [](const Save &o) { return o.current; });
+        saves.push_back(s);
+    }
+    if (std::none_of(saves.begin(), saves.end(), [](const Save &s) { return s.current; })) {
+        int n = 1;
+        for (const auto &s : saves) n = std::max(n, std::atoi(s.id.c_str()) + 1);
+        saves.insert(saves.begin(), {.id = std::to_string(n), .name = "Career " + std::to_string(n), .current = true});
+    }
+    for (auto &s : saves) describe(s);
+    g_list = std::move(saves);
+    g_stamp = stamp_of(native_save::profile_path());
+    g_read = true;
+}
+
+Save *find(const std::string &id) {
+    list();
+    for (auto &s : g_list) if (s.id == id) return &s;
+    return nullptr;
+}
+std::string free_id() {
+    int n = 0;
+    for (const auto &s : g_list) n = std::max(n, std::atoi(s.id.c_str()));
+    return std::to_string(n + 1);
+}
+std::string free_name(const std::string &want) {
+    std::string name = want;
+    for (int n = 2; std::any_of(g_list.begin(), g_list.end(), [&](const Save &s) { return s.name == name; }); ++n) name = want + " " + std::to_string(n);
+    return name;
+}
+
+// Puts `next` (null: an empty Career) into the profile being played and its memory. The old one is on disk before
+// anything is replaced.
+bool put_in(const native_save::ProfileData *next, const std::vector<Save> &after, std::string &why) {
+    const std::string profile = native_save::profile_path();
+    native_save::ProfileData now;
+    std::error_code ec;
+    const bool had = fs::exists(host_path(profile), ec);
+    if (had) {
+        if (!read_profile(profile, now, why) || !write_profile(file_of(current().id), now, why)) return false;
+    }
+    native_save::ProfileData to = now;
+    const auto career = [](const native_save::SaveSection &s) { return s.tag == native_save::kTagCrer || s.tag == kCustomCars; };
+    std::erase_if(to.sections, career);
+    to.extended_garage = {};
+    to.paint_bindings_json = "{}";
+    if (next) {
+        std::copy_if(next->sections.begin(), next->sections.end(), std::back_inserter(to.sections), career);
+        to.extended_garage = next->extended_garage;
+        to.paint_bindings_json = next->paint_bindings_json.empty() ? "{}" : next->paint_bindings_json;
+    }
+    native_save::extract_human_fields(to);
+    if (had || next) if (!write_profile(profile, to, why)) return false;
+    if (!write_index(after, why)) {
+        std::string again;
+        if (had) write_profile(profile, now, again);
+        return false;
+    }
+    if (had || next) native_save::load_into_ee();
+    // Without cars past the fourth, loading leaves those of the Career before in place.
+    if (to.extended_garage.slots.empty()) eod::Garage_LoadExtendedSlots(host_path_utf8(host_path(profile).parent_path()));
+    g_read = false;
+    return true;
+}
+
+}  // namespace
+
+const std::vector<Save> &list() {
+    if (!g_read || stamp_of(native_save::profile_path()) != g_stamp) read_all();
+    return g_list;
+}
+const Save &current() {
+    for (const auto &s : list()) if (s.current) return s;
+    return g_list.front();
+}
+
+int money() {
+    const uint32_t bank = g_ram ? ee_r32(0x3D9398) : 0;  // {?, money} of the Career in memory
+    return bank && !(bank & 3) && bank < EE_RAM_SIZE - 8 ? int(ee_r32(bank + 4)) : current().money;
+}
+
+int rank() {
+    const uint32_t at = g_ram ? ee_r32(0x3D9394) : 0;
+    const int r = at && !(at & 3) && at < EE_RAM_SIZE - 8 ? int(ee_r32(at)) + 1 : current().rank;
+    return g_config.career_rank && r == 2 ? 1 : r;  // the Top rank cheat, as the dial in the town shows it (hle_career.cpp)
+}
+
+bool load(const std::string &id, std::string &why) {
+    const Save *s = find(id);
+    if (!s) { why = "That save is gone"; return false; }
+    if (s->current) return true;
+    native_save::ProfileData next;
+    std::error_code ec;
+    const bool there = fs::exists(host_path(file_of(id)), ec);
+    if (there && !read_profile(file_of(id), next, why)) return false;
+    auto after = g_list;
+    for (auto &o : after) o.current = o.id == id;
+    return put_in(there ? &next : nullptr, after, why);
+}
+
+bool start_new(std::string &why) {
+    if (list().size() >= kMost) { why = "There is room for 32 Careers. Delete one first"; return false; }
+    if (current().fresh) return true;  // an untouched one is waiting already
+    auto after = g_list;
+    for (auto &o : after) o.current = false;
+    const std::string id = free_id();
+    after.push_back({.id = id, .name = free_name("Career " + id), .current = true});
+    return put_in(nullptr, after, why);
+}
+
+bool copy(const std::string &id, std::string &why) {
+    const Save *s = find(id);
+    if (!s || s->fresh) { why = "There is nothing in it to copy yet"; return false; }
+    if (g_list.size() >= kMost) { why = "There is room for 32 Careers. Delete one first"; return false; }
+    native_save::ProfileData p;
+    Save made{.id = free_id(), .name = free_name(s->name.substr(0, 14) + " copy")};
+    if (!read_profile(path_of(*s), p, why) || !write_profile(file_of(made.id), p, why)) return false;
+    auto after = g_list;
+    after.push_back(made);
+    g_read = false;
+    return write_index(after, why);
+}
+
+bool rename(const std::string &id, const std::string &name, std::string &why) {
+    if (!find(id) || name.empty()) return false;
+    auto after = g_list;
+    for (auto &s : after) if (s.id == id) s.name = name.substr(0, 24);
+    g_read = false;
+    return write_index(after, why);
+}
+
+bool remove(const std::string &id, std::string &why) {
+    const Save *s = find(id);
+    if (!s) return false;
+    if (g_list.size() < 2) { why = "This is your only Career. Start a new one first"; return false; }
+    if (s->current) { why = "This one is being played. Load another one first"; return false; }
+    auto after = g_list;
+    std::erase_if(after, [&](const Save &o) { return o.id == id; });
+    g_read = false;
+    if (!write_index(after, why)) return false;
+    std::error_code ec;
+    fs::remove(host_path(file_of(id)), ec);
+    return true;
+}
+
+}  // namespace career_saves

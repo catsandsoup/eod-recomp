@@ -401,8 +401,8 @@ static bool scene_clear_inputs(uint32_t qwc, uint32_t caller, native::SceneClear
     if (caller != 0x361154) return false;
     // The aligned branch in 0x361098 has spilled the original rectangle/color
     // into these registers before its sole reserve call at 0x361154.
-    if (!native::scene_clear_enabled() || diff_in_original_side() || qwc != native::kSceneClearDirectQwc + 1 ||
-        g_ee.r[17].uw[0] != 20)
+    const uint32_t strips = g_ee.r[17].uw[0];
+    if (!native::scene_clear_enabled() || diff_in_original_side() || strips < 1 || strips > 20 || qwc != 6 + 2 * strips)
         return false;
     const bool depth_only = g_ee.r[21].ud[0] == 0;
     if (depth_only) {
@@ -436,13 +436,17 @@ static bool scene_clear_inputs(uint32_t qwc, uint32_t caller, native::SceneClear
         MEM_LW(g_ee.r[29].uw[0] + 176) == 0x365228 &&
         MEM_LW(g_ee.r[29].uw[0] + 208) == 0x35B9F8 &&
         MEM_LW(g_ee.r[29].uw[0] + 256) == 0x35E264;
-    if (x < 0 || x > 4095 - 640 || y0 < 0 || y1 < y0 || y1 > 4095 || (y1 - y0 != 448 && !bootstrap))
+    // Split screen: the cockpit's depth clear covers its own player's view only.
+    const bool view = depth_only && (strips != 20 || y1 - y0 != 448);
+    const int32_t width = int32_t(strips) * 32;
+    if (x < 0 || x > 4095 - width || y0 < 0 || y1 <= y0 || y1 > 4095 ||
+        (!view && !bootstrap && (strips != 20 || y1 - y0 != 448)))
         return false;
     const uint32_t rgba = (g_ee.r[22].uw[0] & 0xff) | ((g_ee.r[23].uw[0] & 0xff) << 8) |
                           ((g_ee.r[30].uw[0] & 0xff) << 16) | ((g_ee.r[11].uw[0] & 0xff) << 24);
     const uint32_t zbuf = (MEM_LW(0x4D8BD0) & 0x1ff) | ((MEM_LW(0x4D8BD4) & 0xf) << 24);
-    clear = {x, y0, x + 640, y1, rgba, zbuf,
-             bootstrap ? native::SceneClearTarget::Bootstrap :
+    clear = {x, y0, x + width, y1, rgba, zbuf,
+             bootstrap ? native::SceneClearTarget::Bootstrap : view ? native::SceneClearTarget::ViewDepth :
              depth_only ? native::SceneClearTarget::Depth : native::SceneClearTarget::ColorAndDepth};
     return true;
 }

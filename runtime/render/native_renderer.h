@@ -67,7 +67,8 @@ void ee_object(uint32_t batch);       // after scene_tap::object, before EmitBat
 void ee_object_end();                 // after EmitBatch
 // packet manager reserve (src/render_trace.cpp wrappers): addr, qwc, return address
 // 0x361098's aligned clear inputs, in the EE's whole-pixel XY coordinates.
-enum class SceneClearTarget : uint32_t { ColorAndDepth, Depth, Bootstrap, RectColorDepth, RectDepth };
+// ViewDepth: the depth of one split-screen view, before that player's cockpit is drawn.
+enum class SceneClearTarget : uint32_t { ColorAndDepth, Depth, Bootstrap, RectColorDepth, RectDepth, ViewDepth };
 struct SceneClear {
     int32_t left, top, right, bottom;
     uint32_t rgba, zbuf;
@@ -77,7 +78,11 @@ constexpr uint32_t kSceneClearDirectQwc = 45;
 inline bool is_rect_clear(SceneClearTarget target) {
     return target == SceneClearTarget::RectColorDepth || target == SceneClearTarget::RectDepth;
 }
-inline uint32_t scene_clear_qwc(SceneClearTarget target) { return is_rect_clear(target) ? 6u : kSceneClearDirectQwc; }
+// 32-pixel strips: five header quadwords, then two per strip.
+inline uint32_t scene_clear_qwc(const SceneClear &clear) {
+    return is_rect_clear(clear.target) ? 6u : clear.target == SceneClearTarget::ViewDepth
+        ? 5u + uint32_t(clear.right - clear.left) / 16u : kSceneClearDirectQwc;
+}
 bool scene_clear_enabled();
 void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneClear *clear = nullptr);
 bool take_scene_clear(uint32_t dma_tag, uint32_t qwc, SceneClear &clear);

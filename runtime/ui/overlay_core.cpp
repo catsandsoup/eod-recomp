@@ -58,7 +58,6 @@
 #include "../render/native_renderer.h"
 #include "../render/visual_inspector.h"
 #include "frontend.h"
-#include "frontend_draw.h"
 #include "results_screen.h"
 #include "../mods/mod_library.h"
 #include "menu_input.h"
@@ -74,6 +73,11 @@
 #include "../../src/menu_car.h"
 #include "play_ui.h"
 #include "dares_page.h"
+#include "menu_screens.h"
+#include "online_screens.h"
+#include "race_screens.h"
+#include "../../src/extras.h"
+#include "setup_screen.h"
 #include "../../src/special_events.h"
 #include "workshop_ui.h"
 #include "../../src/workshop_service.h"
@@ -119,10 +123,6 @@ std::atomic<bool> g_open{false};
 bool g_context;
 bool g_published_any;
 uint64_t g_last_time;
-// Keep the notice and its expiry together when input and overlay rendering run on different threads.
-std::atomic<uint64_t> g_renderer_notice{0};
-constexpr unsigned kRendererLookBits = 2;
-constexpr uint64_t kRendererLookMask = (1u << kRendererLookBits) - 1;
 std::unique_ptr<frontend::Menu> g_menu;
 std::unique_ptr<game_frontend::Command> g_resumed_invite;
 std::shared_ptr<game_frontend::Network> g_net;
@@ -205,7 +205,6 @@ menu_input::PadEdges g_pads[4];
 frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
 frontend::Glyphs g_glyphs = frontend::Glyphs::PlayStation;
 bool g_release_wait;  // the game stays neutral until the closing buttons are released
-std::vector<frontend_draw::Hit> g_hits;
 
 // queued keyboard / mouse input (EE thread only: platform pump and overlay_frame share it)
 struct KeyEvent { int vk; bool down; };
@@ -213,9 +212,8 @@ std::vector<KeyEvent> g_keys;
 std::vector<unsigned> g_chars;
 std::string g_paste;
 float g_mx = -1, g_my = -1, g_wheel;
-bool g_mouse_moved, g_click, g_mouse_down, g_dragging_slider;
-frontend_draw::Hit g_slider_track{};
-frontend_draw::Rect g_status_retry_rect{};
+bool g_mouse_moved, g_click, g_mouse_down;
+race_screens::Area g_status_retry_rect{};
 bool g_editor_return_to_menu = false;
 bool g_shift;
 bool g_ctrl;
@@ -3766,7 +3764,6 @@ void load_menu_art() {
 void open_menu(bool open) {
     if (g_open == open) return;
     g_open = open;
-    g_dragging_slider = false;
     if (open) {
         load_menu_art();
         if (g_menu) {
@@ -3865,6 +3862,10 @@ void ensure_context() {
     }));
     g_menu->set_hub(play_ui::create(EOD_RECOMP_VERSION));
     g_menu->set_dares_page(dares_page::create());
+    g_menu->set_screens(menu_screens::create());
+    g_menu->set_race_pages(race_screens::create());
+    g_menu->set_online(online_screens::create());
+    g_menu->set_setup_page(setup_screen::create());
     g_net = std::shared_ptr<game_frontend::Network>(&netplay::session(), [](game_frontend::Network *) {});
     g_menu->set_network(g_net);
     g_context = true;
@@ -3890,10 +3891,6 @@ void refresh_host() {
     hi.file_picker = overlay_platform_can_pick_file();
     hi.log_path = log_file_path();
     hi.crash_dir = crash_handler_dir();
-    if (native::look_available())
-        hi.plume_look = native::look_modern() ? frontend::PlumeLook::Modern : frontend::PlumeLook::Classic;
-    else
-        hi.legacy_modern_available = modern::available();
     for (const DisplayMode &dm : platform_list_resolutions()) {
         hi.resolutions.emplace_back(dm.width, dm.height);
     }
@@ -3901,44 +3898,25 @@ void refresh_host() {
     g_menu->set_host(hi);
 }
 
-const char *hit_kind_name(frontend_draw::HitKind k) {
-    switch (k) {
-    case frontend_draw::HitRow: return "HitRow";
-    case frontend_draw::HitTab: return "HitTab";
-    case frontend_draw::HitLeft: return "HitLeft";
-    case frontend_draw::HitRight: return "HitRight";
-    case frontend_draw::HitSlider: return "HitSlider";
-    case frontend_draw::HitBrowserTile: return "HitBrowserTile";
-    case frontend_draw::HitBrowserCat: return "HitBrowserCat";
-    case frontend_draw::HitSubTab: return "HitSubTab";
-    case frontend_draw::HitHomeCard: return "HitHomeCard";
-    case frontend_draw::HitMultiCard: return "HitMultiCard";
-    case frontend_draw::HitHomeNav: return "HitHomeNav";
-    case frontend_draw::HitModCard: return "HitModCard";
-    case frontend_draw::HitModSection: return "HitModSection";
-    case frontend_draw::HitModFilter: return "HitModFilter";
-    case frontend_draw::HitConfirm: return "HitConfirm";
-    }
-    return "HitUnknown";
-}
-
 void record_overlay_ui_hits_at(float px, float py) {
-    uint32_t sub_idx = 0;
-    for (const frontend_draw::Hit &h : g_hits) {
-        if (px >= h.x0 && px < h.x1 && py >= h.y0 && py < h.y1) {
+    const auto *page = g_open && g_menu ? g_menu->hub() : nullptr;
+    if (!page) return;
+    uint32_t index = 0;
+    for (const auto &s : page->spots()) {
+        if (px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h) {
             visual_inspector::InspectHit hit{};
             hit.source = "hud_ui";
             hit.kind = "KIND_UI_WIDGET";
-            hit.draw_submission_index = sub_idx;
+            hit.draw_submission_index = index;
             hit.tex_name_or_id = "imgui_overlay";
             hit.blend_mode = "ALPHA_BLEND";
             hit.cull_mode = "NONE";
-            hit.ui_widget_id = std::string(hit_kind_name(h.kind)) + "#" + std::to_string(h.index);
-            hit.ui_rect = {h.x0, h.y0, h.x1, h.y1};
+            hit.ui_widget_id = s.role + "#" + s.id;
+            hit.ui_rect = {s.x, s.y, s.x + s.w, s.y + s.h};
             hit.has_ui_rect = true;
             visual_inspector::record_ui_hit(std::move(hit));
         }
-        ++sub_idx;
+        ++index;
     }
 }
 
@@ -3973,7 +3951,7 @@ frontend::Input gather_input(bool &toggled) {
         in.port_pressed[p] = f.pressed;
         if (f.toggle) { toggled = true; continue; }
         const bool in_gameplay = netplay::session().event_active() ||
-            (g_config.unified_frontend && g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
+            (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
         if (!g_open && !paint_studio::Studio::instance().is_open() && in_gameplay && (f.pressed & PAD_START) && !(f.held & PAD_SELECT)) {
             if (g_menu) g_menu->set_quick_rail(true);
             toggled = true;
@@ -3985,6 +3963,7 @@ frontend::Input gather_input(bool &toggled) {
         if (pr || f.dx || f.dy) {
             bool xbox = false;
             overlay_platform_device(p, &xbox);
+            if (g_config.button_pictures != "auto") xbox = g_config.button_pictures == "xbox";
             g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
         }
         // menu actions follow the player's remap (Config::menu_pad, a permutation of the eight face/shoulder buttons)
@@ -4047,66 +4026,6 @@ frontend::Input gather_input(bool &toggled) {
         in.mx = g_mx;
         in.my = g_my;
         in.wheel = g_wheel;
-        // A held thumb follows the pointer beyond the ends of its track.
-        if (g_dragging_slider && g_menu) {
-            in.slider_fraction = std::clamp((g_mx - g_slider_track.x0) / (g_slider_track.x1 - g_slider_track.x0), 0.0f, 1.0f);
-            if (!g_mouse_down) g_dragging_slider = false;
-            g_mouse_moved = g_click = false;
-            g_wheel = 0;
-            return in;
-        }
-        // hit-test the last drawn frame
-        for (const frontend_draw::Hit &h : g_hits) {
-            if (g_mx < h.x0 || g_mx >= h.x1 || g_my < h.y0 || g_my >= h.y1) continue;
-            if (h.kind == frontend_draw::HitRow && g_menu) {
-                if (g_mouse_moved || g_click) g_menu->select(h.index);
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitTab && g_click && g_menu) {
-                g_menu->set_tab((frontend::Tab)h.index);
-            } else if (h.kind == frontend_draw::HitSlider && g_click && g_menu) {
-                g_menu->select(h.index);
-                in.accept = false;
-                in.slider_fraction = (g_mx - h.x0) / (h.x1 - h.x0);
-                g_slider_track = h;
-                g_dragging_slider = g_mouse_down;
-            } else if (h.kind == frontend_draw::HitLeft && g_click) {
-                if (g_menu) g_menu->select(h.index);
-                in.dx = -1;
-            } else if (h.kind == frontend_draw::HitRight && g_click) {
-                if (g_menu) g_menu->select(h.index);
-                in.dx = 1;
-            } else if (h.kind == frontend_draw::HitBrowserTile && g_menu) {
-                if (g_mouse_moved || g_click) g_menu->set_browser_selected(h.index);
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitBrowserCat && g_click && g_menu) {
-                g_menu->set_browser_category(h.index);
-            } else if (h.kind == frontend_draw::HitSubTab && g_click && g_menu) {
-                g_menu->set_rules_tab(h.index);
-            } else if (h.kind == frontend_draw::HitHomeCard && g_menu) {
-                if (g_mouse_moved || g_click) g_menu->set_home_selected(h.index);
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitMultiCard && g_menu) {
-                if (g_mouse_moved || g_click) g_menu->set_multi_selected(h.index);
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitModCard && g_menu) {
-                if (g_mouse_moved || g_click) g_menu->mod_manager().set_focus(h.index);
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitModSection && g_click && g_menu) {
-                g_menu->mod_manager().set_section((frontend::ModSection)h.index);
-            } else if (h.kind == frontend_draw::HitModFilter && g_click && g_menu) {
-                g_menu->mod_manager().set_filter((frontend::ModFilter)h.index);
-            } else if (h.kind == frontend_draw::HitConfirm && g_menu) {
-                // confirm dialogs (RESET DEFAULTS, mod uninstall): hover picks, click confirms
-                if (g_mouse_moved || g_click) {
-                    g_menu->set_reset_choice(h.index);
-                    g_menu->mod_manager().set_confirm_choice(h.index);
-                }
-                if (g_click) in.accept = true;
-            } else if (h.kind == frontend_draw::HitHomeNav && g_click && g_menu) {
-                g_menu->select_home_nav(h.index);
-                play(frontend::Sound::Tab);
-            }
-        }
         if (g_wheel != 0 && g_menu) in.dy = g_wheel > 0 ? -1 : 1;
         g_mouse_moved = g_click = false;
         g_wheel = 0;
@@ -4114,12 +4033,15 @@ frontend::Input gather_input(bool &toggled) {
     return in;
 }
 
+}  // namespace
+bool overlay_platform_open_folder(const std::string &dir) {
+    std::error_code ec;
+    return std::filesystem::is_directory(host_path(dir), ec) && paint_shop_desktop::open_path(dir).empty();
+}
+namespace {
+bool g_mouse_held = false;
 void apply(const frontend::Effects &fx) {
     play(fx.sound);
-    if (fx.toggle_plume_look && native::look_available()) {
-        modern::toggle_from_input("settings menu");
-        refresh_host();
-    }
     if (fx.fullscreen) platform_set_fullscreen(g_config.fullscreen);
     if (fx.resolution) {
         platform_set_resolution(g_config.width, g_config.height);
@@ -4150,7 +4072,11 @@ void apply(const frontend::Effects &fx) {
         g_editor_return_to_menu = true;
         eod::editor::open_home();
     }
-    if (fx.save) config_save(g_config_path);
+    // A choice is on disk at once; a bar being dragged is written when it is let go.
+    if (fx.save || (g_menu->dirty() && !g_mouse_held)) {
+        config_save(g_config_path);
+        g_menu->clear_dirty();
+    }
     if (fx.close) open_menu(false);
     if (fx.open_paint_shop && !paint_studio::Studio::instance().is_open()) {
         std::string error;
@@ -4292,7 +4218,7 @@ void overlay_enable() {
         eod::live_link::set_inspect_bridge_ops(iops);
     }
     session_set_hub_arrival_handler([] {
-        if (!g_available || !g_config.unified_frontend) return;
+        if (!g_available) return;
         const char *headless = std::getenv("EOD_HEADLESS");
         // Developer UI acceptance runs must exercise the same native hub as the
         // player while SDL stays windowless and audio devices stay disabled.
@@ -4318,19 +4244,6 @@ void overlay_enable() {
         else if (g_menu && dare) show_dare();
     });
 }
-const char *overlay_renderer_look_label(RendererLook look) {
-    switch (look) {
-    case RendererLook::Classic: return "RENDERER: CLASSIC";
-    case RendererLook::Modern: return "RENDERER: REMASTER";
-    case RendererLook::Original: return "RENDERER: ORIGINAL";
-    }
-    return "";
-}
-void overlay_show_renderer_look(RendererLook look) {
-    if (!g_available) return;
-    const uint64_t until = platform_time_us() + 2500000;
-    g_renderer_notice.store((until << kRendererLookBits) | uint64_t(look), std::memory_order_relaxed);
-}
 bool overlay_menu_open() { return g_open || paint_studio::Studio::instance().is_open(); }
 bool overlay_captures_input() { return g_open || g_release_wait || unified_results::active() || eod::editor::captures_input() || paint_studio::Studio::instance().is_open() || visual_inspector::is_active(); }
 // Never hold the game when an online session is active (Hosting, Connecting, Lobby, or Racing): holding the EE
@@ -4348,6 +4261,8 @@ bool overlay_paused() {
     // Keep presenting gameplay while Career simulation is paused.
     if (native_garage::live_owner()) return false;
     if (native_garage::is_active() && !native_garage::uses_compatibility_scene()) return true;
+    if (unified_results::eve_pick_closing()) return false;  // the game runs on to its next choice
+    if (unified_results::replay().on || extras::working()) return false;
     if (unified_results::active()) return true;  // the results view holds the game (main menu behind it)
     return g_open && g_config.pause_in_menu && !(g_menu && g_menu->error_active());
 }
@@ -4405,7 +4320,7 @@ bool overlay_key(int vk, bool down) {
     // F1 (and Cmd+, on the Mac) opens/closes the full menu. During gameplay (online or Unified Front-End
     // Career/Solo/Split-Screen), Esc opens the Screen D translucent Quick Pause Rail.
     const bool in_gameplay = netplay::session().event_active() ||
-        (g_config.unified_frontend && g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
+        (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
     if (!g_open && down && vk == 0x1B && in_gameplay) {
         if (!g_context) ensure_context();
         if (g_menu) g_menu->set_quick_rail(true);
@@ -4421,9 +4336,14 @@ bool overlay_key(int vk, bool down) {
     }
     if (down && vk == 0x70) {
         if (!g_context) ensure_context();
-        if (g_menu && (g_menu->error_active() || g_menu->online_modal_title())) return true;
-        if (vk == 0x70 && g_open && g_menu && g_menu->rebinding() < 0) { open_menu(false); play(frontend::Sound::Back); return true; }
-        if (!g_open) { open_menu(true); play(frontend::Sound::Select); return true; }
+        if (g_menu && (g_menu->error_active())) return true;
+        if (g_open) { if (g_menu && g_menu->rebinding() < 0 && !g_menu->editing_text()) g_keys.push_back({0x1B, true}); return true; }  // one step back
+        if (!unified_results::active()) {
+            if (g_menu) g_menu->set_quick_rail(in_gameplay);
+            open_menu(true);
+            play(frontend::Sound::Select);
+            return true;
+        }
     }
     if (!g_open) return false;
     // Let the platform's focused F9 shortcut through during ordinary menu navigation.
@@ -4472,7 +4392,6 @@ void overlay_mouse_button(bool down) {
         }
         return;
     }
-    if (!down && g_dragging_slider) g_mouse_moved = true;
     if (down && g_status_retry_rect.contains(g_mx, g_my)) {
         if (eod::engine::retry_cook()) {
             g_status_retry_rect = {};
@@ -4555,55 +4474,6 @@ void overlay_resume_join(const game_frontend::Command &command) {
     netplay::session().submit(command);
 }
 
-// Developer test hook: EOD_MENU_SCRIPT="FRAME:ROW[:left|right],..." presses a menu row by its id at a presented
-// frame (game vblanks plus frames drawn while the menu holds the game), through the menu's own input path.
-static void menu_script(frontend::Input &in) {
-    struct Step { uint64_t frame; std::string id; int dx; bool done; };
-    static std::vector<Step> steps;
-    static bool parsed = false;
-    if (!parsed) {
-        parsed = true;
-        if (const char *e = getenv("EOD_MENU_SCRIPT")) {
-            std::string all = e;
-            for (size_t pos = 0; pos < all.size();) {
-                size_t end = all.find(',', pos);
-                if (end == std::string::npos) end = all.size();
-                const std::string item = all.substr(pos, end - pos);
-                pos = end + 1;
-                const size_t c1 = item.find(':');
-                if (c1 == std::string::npos) continue;
-                const size_t c2 = item.rfind(':');
-                Step st{strtoull(item.c_str(), nullptr, 10), item.substr(c1 + 1), 0, false};
-                if (c2 != c1) {
-                    const std::string tail = item.substr(c2 + 1);
-                    if (tail == "left" || tail == "right") { st.dx = tail == "left" ? -1 : 1; st.id = item.substr(c1 + 1, c2 - c1 - 1); }
-                }
-                steps.push_back(st);
-            }
-        }
-    }
-    if (steps.empty() || !g_open || !g_menu) return;
-    const uint64_t frame = kernel_vblank_count() + kernel_menu_hold_frames();
-    for (Step &st : steps) {
-        if (st.done || frame < st.frame) continue;
-        st.done = true;
-        bool found = false;
-        for (int t = 0; t < (int)frontend::Tab::Count && !found; t++) {
-            const auto &rows = g_menu->rows_for((frontend::Tab)t);
-            for (size_t i = 0; i < rows.size(); i++) {
-                if (rows[i].id != st.id) continue;
-                g_menu->set_tab((frontend::Tab)t);
-                g_menu->select((int)i);
-                if (st.dx) in.dx = st.dx; else in.accept = true;
-                found = true;
-                break;
-            }
-        }
-        fprintf(stderr, "[menu] script frame=%llu row=%s %s\n", (unsigned long long)frame, st.id.c_str(), found ? "pressed" : "NOT FOUND");
-        return;   // one step per frame
-    }
-}
-
 void overlay_frame() {
     static const bool menu_trace = getenv("EOD_MENU_TRACE") != nullptr;
     const uint64_t poll_t0 = menu_trace ? platform_time_us() : 0;
@@ -4648,8 +4518,6 @@ void overlay_frame() {
         if (unified_results::eve_pick_active()) unified_results::eve_pick_answer(-2);
         return;
     }
-    const uint64_t renderer_notice = g_renderer_notice.load(std::memory_order_relaxed);
-    const bool show_renderer_look = renderer_notice && (renderer_notice >> kRendererLookBits) > platform_time_us();
     const auto msnap = mutator_hooks::copy_render_snapshot();
     const bool mutator_hud_visible = msnap.hud.visible &&
         (netplay::session().event_active() || (g_ram && ee_r32(0x0048522C) != 0 && ee_r32(0x003CF194) != 0));
@@ -4662,20 +4530,18 @@ void overlay_frame() {
             start |= s.connected && (s.buttons & PAD_START);
         }
         if (g_open) { ensure_context(); g_open = false; open_menu(true); play(frontend::Sound::Select); }
-        if (!start && !g_open && !unified_results::active() && !eod::editor::is_open() && !paint_studio::Studio::instance().is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
+        if (!start && !g_open && !unified_results::active() && !eod::editor::is_open() && !paint_studio::Studio::instance().is_open() && eod::engine::status_line().empty() && !g_config.show_fps && !mutator_hud_visible && netplay::session().strip().empty() && tags.empty()) return;
     }
     ensure_context();
     refresh_host();
     // import thread finished?
     if (g_import_state == 2 || g_import_state == 3) {
         if (g_import.joinable()) g_import.join();
-        if (g_import_state == 2) g_error_result = 1;
-        else g_menu->show_error(g_menu->error_title(), g_import_error, true);
+        setup_screen::finished(g_import_error);
         g_import_state = 0;
     }
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
-    menu_script(in);
     if (!paint_studio::Studio::instance().is_open()) {
         std::string act_id;
         {
@@ -4683,16 +4549,14 @@ void overlay_frame() {
             act_id.swap(g_pending_activate_id);
         }
         if (!act_id.empty() && g_open && g_menu) {
-            const auto &rows = g_menu->rows();
-            for (size_t i = 0; i < rows.size(); ++i) {
-                if (rows[i].id == act_id && rows[i].enabled && rows[i].kind != frontend::RowKind::Header) {
-                    g_menu->select(static_cast<int>(i));
-                    in.accept = true;
-                    break;
-                }
+            if (const auto *page = g_menu->hub()) for (const auto &s : page->spots()) if (s.id == act_id) {
+                in.mx = s.x + s.w * 0.5f; in.my = s.y + s.h * 0.5f;
+                in.mouse_moved = in.click = true;
+                break;
             }
         }
     }
+    g_mouse_held = in.mouse_down;
     g_menu->set_time_ms(platform_time_us() / 1000);
     {
         std::string picked;
@@ -4724,50 +4588,23 @@ void overlay_frame() {
         open_menu(true);
         g_menu->set_tab(frontend::Tab::Play);
         g_menu->set_session_kind(game_frontend::SessionKind::Career);
-        const auto pick = unified_results::eve_pick_screen();
-        g_menu->select((pick.note.empty() ? 1 : 2) + pick.start);  // below the title and the note
     }
-    const bool results_open = unified_results::active() && !g_open;
-    if (results_open) {  // the results view owns the input until Continue / Restart
-        unified_results::update(in);
-        if (!unified_results::active()) {
-            g_release_wait = true;
-            play(frontend::Sound::Select);
-            // A finished match's results (shown at the main menu, src/session_start.cpp f_002A1298): Continue
-            // opens the hub, Restart reruns the same match.
-            // A Career Eve view (src/session_start.cpp) is answered by the waiting game loop itself.
-            const unified_results::Choice choice = unified_results::game_owned() ? unified_results::Choice::None
-                                                                                 : unified_results::take_choice();
-            const bool gameplay = g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
-            if (!gameplay && choice == unified_results::Choice::Restart) {
-                netplay::session().submit({game_frontend::Command::Kind::InstantRematch});
-            } else if (!gameplay && choice == unified_results::Choice::Continue && g_config.unified_frontend) {
-                g_menu->set_quick_rail(false);
-                g_menu->set_tab(frontend::Tab::Play);
-                open_menu(true);
-            }
-        }
-    } else if (toggled && !paint_studio::Studio::instance().is_open() && !g_menu->error_active() && !g_menu->online_modal_title()) {
-        open_menu(!g_open);
-        play(g_open ? frontend::Sound::Select : frontend::Sound::Back);
-    } else if (g_open && g_import_state != 1 && !paint_studio::Studio::instance().is_open()) {
+    if (unified_results::active() && !g_open) {  // a race ended: its results are a page of the menu
+        g_menu->set_quick_rail(false);
+        open_menu(true);
+    }
+    // F1 and Start+Select open Pause over a race. Where nothing can be uncovered they only go back one step.
+    const bool opens = toggled && !paint_studio::Studio::instance().is_open() && !g_menu->error_active();
+    if (opens && !g_open) {
+        g_menu->set_quick_rail(g_menu->over_race() || netplay::session().event_active());
+        open_menu(true);
+        play(frontend::Sound::Select);
+    } else if (opens && g_menu->over_race() && !unified_results::active()) {
+        open_menu(false);
+        play(frontend::Sound::Back);
+    } else if (g_open && !paint_studio::Studio::instance().is_open()) {
+        if (opens) in.back = true;
         apply(g_menu->update(in));
-    }
-    if (menu_trace && g_open) {  // developer trace: the focused card / row / browser item, per change
-        static std::string last_focus;
-        std::string focus;
-        const auto sub = g_menu->sub_screen();
-        if (g_menu->home_hub_open()) focus = "hub card " + std::to_string(g_menu->home_selected());
-        else if (g_menu->tab() == frontend::Tab::Play && (sub == frontend::Menu::SubScreen::ModeBrowser || sub == frontend::Menu::SubScreen::MapBrowser)) {
-            const auto items = g_menu->browser_items();
-            const int b = g_menu->browser_selected();
-            focus = "browser " + std::to_string(b) + "/" + std::to_string(items.size()) + " " + (b >= 0 && b < (int)items.size() ? items[b].id : "?");
-        } else {
-            const auto &rows = g_menu->rows_for(g_menu->tab());
-            const int r = g_menu->selected();
-            focus = "row " + std::to_string(r) + "/" + std::to_string(rows.size()) + " " + (r >= 0 && r < (int)rows.size() ? rows[r].id + " = " + rows[r].value : "?");
-        }
-        if (focus != last_focus) { last_focus = focus; fprintf(stderr, "[menu] focus %s\n", focus.c_str()); }
     }
     if (menu_trace) {  // developer trace: menu tab and whether the game is held, per change
         static int last = -1;
@@ -4788,7 +4625,7 @@ void overlay_frame() {
         any |= overlay_platform_keys_held();  // e.g. the Esc/Enter that closed the menu: not a game press
         if (!any) g_release_wait = false;
     }
-    workshop::service().set_racing(!g_open && !results_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
+    workshop::service().set_racing(!g_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
     const std::string strip = netplay::session().strip();
     const auto *event_results = netplay::session().event_results();
     // First-launch cook / cooked-file check (src/core/engine.h), drawn over the hub and the game.
@@ -4800,10 +4637,13 @@ void overlay_frame() {
         g_ps_ui.was_open = false;
         g_release_wait = true;
         if (g_menu && g_menu->hub_page()) g_menu->hub_page()->opened();
+        if (g_menu && g_menu->screens()) g_menu->screens()->opened();
+        if (g_menu && g_menu->race_pages()) g_menu->race_pages()->opened();
+        if (g_menu && g_menu->online_page()) g_menu->online_page()->opened();
     }
     const bool inspect_active = visual_inspector::is_active();
     const std::string inspect_toast = visual_inspector::toast_message(platform_time_us());
-    if (!g_open && !results_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !show_renderer_look && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    if (!g_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
         publish_ui_tree("gameplay", {});
 #ifdef TRACY_ENABLE
@@ -4835,14 +4675,7 @@ void overlay_frame() {
     if (io.DeltaTime > 0.25f || io.DeltaTime <= 0) io.DeltaTime = 1.0f / 60.0f;
     g_last_time = now;
     ImGui::NewFrame();
-    frontend_draw::Ctx c;
-    c.font = g_font_main;
-    c.w = (float)w;
-    c.h = (float)h;
-    c.dt = io.DeltaTime;
-    c.glyphs = g_glyphs;
-    c.version = EOD_RECOMP_VERSION;
-    if (g_import_state == 1) c.busy = "INSTALLING YOUR DISC...";
+    const frontend::Page::Frame frame{float(w), float(h), g_glyphs, g_config.menu_pad, std::clamp(g_config.text_size, 100, 200) / 100.0f, g_config.high_contrast, g_config.less_movement};
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     if (!g_open && !tags.empty()) {
         const int requested = presentation::requested.load(std::memory_order_relaxed);
@@ -4864,189 +4697,29 @@ void overlay_frame() {
         }
     }
     if (paint_studio_open) {
-        g_hits.clear();
         draw_paint_studio_ui(w, h, io.DeltaTime, dl);
     } else if (eod::editor::is_open()) {
-        g_hits.clear();
         publish_ui_tree("world_editor", {});
         eod::editor::draw_overlay((float)w, (float)h);
     } else if (g_open) {
-        frontend_draw::draw_menu(dl, *g_menu, c, g_hits);
+        frontend::HubPage *page = g_menu->hub();
+        if (page) page->draw(dl, frame, *g_menu);
+        else if (frontend::Page *place = g_menu->workshop()) place->draw(dl, frame);
+        if (frontend::Page *place = page ? g_menu->workshop_page() : nullptr) place->prepare(frame);
         std::vector<OverlayUiWidget> widgets;
-        widgets.reserve(g_hits.size());
-        if (const auto *page = g_menu->hub()) for (const auto &s : page->spots()) {
+        if (page) for (const auto &s : page->spots()) {
             OverlayUiWidget wd;
             wd.id = s.id; wd.label = s.label; wd.role = s.role;
             wd.x = s.x; wd.y = s.y; wd.w = s.w; wd.h = s.h;
             wd.selected = s.selected;
             widgets.push_back(std::move(wd));
         }
-        static const char *kNavNames[7] = {"HOME", "CAREER", "QUICK RACE", "MULTIPLAYER", "MODS", "SETTINGS", "CHEATS"};
-        static const char *kHomeCards[5] = {"CONTINUE CAREER", "MULTIPLAYER", "QUICK RACE", "TRACK EDITOR", "SETTINGS & GRAPHICS"};
-        static const char *kMultiCards[3] = {"QUICK MATCH", "SERVER BROWSER", "CREATE SERVER"};
-        static const char *kRuleTabs[4] = {"MODE RULES", "FEATS & WEAPONS", "PHYSICS & SCALE", "BOTS & ROLES"};
-        static const char *kModeCats[4] = {"ALL", "RETAIL", "PARTY & ARENA", "MY CUSTOM MODES"};
-        static const char *kMapCats[3] = {"ALL MAPS", "RETAIL TRACKS", "MOD & CUSTOM MAPS"};
-        static const char *kCarCats[8] = {"ALL", "COMPACT", "MIDSIZE", "MUSCLE", "SPECIAL", "TRAILERS", "MODDED", "CAREER"};
-        const auto &rows = g_menu->rows();
-        const auto browser_items = (g_menu->sub_screen() == frontend::Menu::SubScreen::ModeBrowser ||
-                                    g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser ||
-                                    g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser)
-                                       ? g_menu->browser_items()
-                                       : std::vector<frontend::Menu::BrowserItem>{};
-        const auto &mod_cards = g_menu->mod_manager().cards();
-        std::vector<uint8_t> row_emitted(rows.size(), 0);
-        bool any_row_emitted = false;
-        for (const auto &ht : g_hits) {
-            const float hw = ht.x1 - ht.x0, hh = ht.y1 - ht.y0;
-            if (hw <= 0.0f || hh <= 0.0f) continue;
-            OverlayUiWidget wd;
-            wd.x = ht.x0; wd.y = ht.y0; wd.w = hw; wd.h = hh;
-            switch (ht.kind) {
-            case frontend_draw::HitHomeNav:
-                wd.id = "nav:" + std::to_string(ht.index);
-                wd.label = (ht.index >= 0 && ht.index < 7) ? kNavNames[ht.index] : wd.id;
-                wd.role = "tab";
-                wd.selected = (g_menu->nav_index() == ht.index);
-                break;
-            case frontend_draw::HitHomeCard:
-                wd.id = "home_card:" + std::to_string(ht.index);
-                wd.label = (ht.index >= 0 && ht.index < 5) ? kHomeCards[ht.index] : wd.id;
-                wd.role = "card";
-                wd.selected = (g_menu->home_selected() == ht.index);
-                break;
-            case frontend_draw::HitMultiCard:
-                wd.id = "multi_card:" + std::to_string(ht.index);
-                wd.label = (ht.index >= 0 && ht.index < 3) ? kMultiCards[ht.index] : wd.id;
-                wd.role = "card";
-                wd.selected = (g_menu->multi_selected() == ht.index);
-                break;
-            case frontend_draw::HitTab:
-                wd.id = "tab:" + std::to_string(ht.index);
-                wd.label = frontend::tab_name(static_cast<frontend::Tab>(ht.index));
-                wd.role = "tab";
-                wd.selected = (static_cast<int>(g_menu->tab()) == ht.index);
-                break;
-            case frontend_draw::HitSubTab:
-                wd.id = "rules_tab:" + std::to_string(ht.index);
-                wd.label = (ht.index >= 0 && ht.index < 4) ? kRuleTabs[ht.index] : wd.id;
-                wd.role = "tab";
-                wd.selected = (g_menu->rules_tab() == ht.index);
-                break;
-            case frontend_draw::HitBrowserCat:
-                wd.id = "browser_cat:" + std::to_string(ht.index);
-                if (g_menu->sub_screen() == frontend::Menu::SubScreen::CarBrowser && ht.index >= 0 && ht.index < int(std::size(kCarCats)))
-                    wd.label = kCarCats[ht.index];
-                else if (g_menu->sub_screen() == frontend::Menu::SubScreen::MapBrowser && ht.index >= 0 && ht.index < 3)
-                    wd.label = kMapCats[ht.index];
-                else if (ht.index >= 0 && ht.index < 4)
-                    wd.label = kModeCats[ht.index];
-                else
-                    wd.label = wd.id;
-                wd.role = "pill";
-                wd.selected = (g_menu->browser_category() == ht.index);
-                break;
-            case frontend_draw::HitBrowserTile:
-                if (ht.index >= 0 && static_cast<size_t>(ht.index) < browser_items.size()) {
-                    wd.id = browser_items[static_cast<size_t>(ht.index)].id;
-                    wd.label = browser_items[static_cast<size_t>(ht.index)].title;
-                } else {
-                    wd.id = "browser_tile:" + std::to_string(ht.index);
-                    wd.label = wd.id;
-                }
-                wd.role = "card";
-                wd.selected = (g_menu->browser_selected() == ht.index);
-                break;
-            case frontend_draw::HitRow:
-            case frontend_draw::HitLeft:
-            case frontend_draw::HitRight:
-            case frontend_draw::HitSlider:
-                if (ht.index >= 0 && static_cast<size_t>(ht.index) < rows.size()) {
-                    const auto &row = rows[static_cast<size_t>(ht.index)];
-                    if (ht.kind == frontend_draw::HitRow) {
-                        row_emitted[static_cast<size_t>(ht.index)] = 1;
-                        any_row_emitted = true;
-                    }
-                    wd.id = row.id + (ht.kind == frontend_draw::HitLeft ? ":prev"
-                                     : ht.kind == frontend_draw::HitRight ? ":next"
-                                     : ht.kind == frontend_draw::HitSlider ? ":slider" : "");
-                    wd.label = row.label + (ht.kind == frontend_draw::HitLeft ? " <"
-                                          : ht.kind == frontend_draw::HitRight ? " >" : "");
-                    wd.role = (ht.kind == frontend_draw::HitSlider) ? "slider"
-                            : (ht.kind != frontend_draw::HitRow) ? "button"
-                            : (row.kind == frontend::RowKind::Action) ? "button"
-                            : (row.kind == frontend::RowKind::Toggle) ? "toggle"
-                            : (row.kind == frontend::RowKind::Choice) ? "choice"
-                            : (row.kind == frontend::RowKind::Check) ? "checkbox" : "row";
-                    wd.enabled = row.enabled;
-                    wd.selected = (g_menu->selected() == ht.index && ht.kind == frontend_draw::HitRow);
-                } else {
-                    wd.id = "row:" + std::to_string(ht.index);
-                    wd.label = wd.id;
-                    wd.role = "row";
-                }
-                break;
-            case frontend_draw::HitModSection:
-                wd.id = "mod_section:" + std::to_string(ht.index);
-                wd.label = frontend::mod_section_label(static_cast<frontend::ModSection>(ht.index));
-                wd.role = "tab";
-                wd.selected = (static_cast<int>(g_menu->mod_manager().section()) == ht.index);
-                break;
-            case frontend_draw::HitModFilter:
-                wd.id = "mod_filter:" + std::to_string(ht.index);
-                wd.label = frontend::mod_filter_label(static_cast<frontend::ModFilter>(ht.index));
-                wd.role = "pill";
-                wd.selected = (static_cast<int>(g_menu->mod_manager().filter()) == ht.index);
-                break;
-            case frontend_draw::HitModCard:
-                if (ht.index >= 0 && static_cast<size_t>(ht.index) < mod_cards.size()) {
-                    wd.id = "mod:" + mod_cards[static_cast<size_t>(ht.index)].key;
-                    wd.label = mod_cards[static_cast<size_t>(ht.index)].title;
-                } else {
-                    wd.id = "mod_card:" + std::to_string(ht.index);
-                    wd.label = wd.id;
-                }
-                wd.role = "card";
-                wd.selected = (g_menu->mod_manager().focus() == ht.index);
-                break;
-            case frontend_draw::HitConfirm:
-                wd.id = "confirm:" + std::to_string(ht.index);
-                wd.label = (ht.index == 0) ? "CANCEL" : "CONFIRM";
-                wd.role = "button";
-                break;
-            }
-            widgets.push_back(std::move(wd));
-        }
-        // Expose scrolled-off-screen actionable rows (e.g. qr_jump_hub in Career Quick Rail)
-        // with zero rect so ui.activate routes through overlay_ui_activate cleanly.
-        if (any_row_emitted) {
-            for (size_t i = 0; i < rows.size(); ++i) {
-                if (row_emitted[i]) continue;
-                const auto &row = rows[i];
-                if (row.kind == frontend::RowKind::Header || row.id.empty()) continue;
-                OverlayUiWidget wd;
-                wd.id = row.id;
-                wd.label = row.label;
-                wd.role = (row.kind == frontend::RowKind::Action) ? "button"
-                        : (row.kind == frontend::RowKind::Toggle) ? "toggle"
-                        : (row.kind == frontend::RowKind::Choice) ? "choice"
-                        : (row.kind == frontend::RowKind::Check) ? "checkbox" : "row";
-                wd.x = wd.y = wd.w = wd.h = 0.0f;
-                wd.enabled = row.enabled;
-                wd.selected = (g_menu->selected() == static_cast<int>(i));
-                widgets.push_back(std::move(wd));
-            }
-        }
-        const std::string scr = g_menu->quick_rail_open() ? "quick_rail"
+        const std::string scr = unified_results::active() ? "results" : g_menu->quick_rail_open() ? "quick_rail"
                               : g_menu->home_hub_open() ? "home_hub"
-                              : g_menu->multiplayer_hub_open() ? "multiplayer_hub"
+                              : page == g_menu->online_page() ? "multiplayer_hub"
                               : "unified_menu";
         publish_ui_tree(scr, std::move(widgets));
-    } else if (results_open) {
-        frontend_draw::draw_results(dl, *g_menu, c, g_hits);
-        publish_ui_tree("results", {});
     } else {
-        g_hits.clear();
         publish_ui_tree("gameplay", {});
     }
 #ifdef TRACY_ENABLE
@@ -5198,135 +4871,48 @@ void overlay_frame() {
             dl->PopClipRect();
         }
 
-        const float scale = (float)h / 720.f;
-        const float title_px = 20.f * scale;
-        const float sub_px = 14.f * scale;
-        const float pad_x = 16.f * scale, pad_y = 8.f * scale;
-
-        char header[160];
-        if (mh.active_rule_flags & mutator::RF_TIPS_TAG) {
-            if (mh.local_role == mutator::RoleId::Tagger && mh.tips_in_slot < mutator::kMaxSlots) {
-                std::snprintf(header, sizeof(header), "YOU'RE IN!  |  FUSE %.1fs", mh.tips_fuse_sec);
-            } else if (mh.tips_in_slot < mutator::kMaxSlots) {
-                std::snprintf(header, sizeof(header), "RUN!  |  ALIVE: %u  |  FUSE %.1fs",
-                              (unsigned)mh.tips_alive_count, mh.tips_fuse_sec);
-            } else {
-                std::snprintf(header, sizeof(header), "TIPS (TAG)  |  ALIVE: %u", (unsigned)mh.tips_alive_count);
-            }
-        } else if (mh.total_rounds > 0 && mh.remaining_sec > 0.0f) {
-            const int secs = (int)std::ceil(mh.remaining_sec);
-            std::snprintf(header, sizeof(header), "ROUND %u/%u  |  %s  |  %d:%02d",
-                          mh.round_number, mh.total_rounds, mh.round_title.c_str(), secs / 60, secs % 60);
-        } else if (mh.remaining_sec > 0.0f) {
-            const int secs = (int)std::ceil(mh.remaining_sec);
-            std::snprintf(header, sizeof(header), "%s  |  %d:%02d",
-                          mh.round_title.c_str(), secs / 60, secs % 60);
+        // The words at the top of the race (race_screens::label).
+        race_screens::Label label;
+        const auto clock = [](float s) { const int n = int(std::ceil(s)); char c[16]; std::snprintf(c, sizeof c, "%d:%02d", n / 60, n % 60); return std::string(c); };
+        const auto fuse = [&] { char c[24]; std::snprintf(c, sizeof c, "%.1f s", mh.tips_fuse_sec); return std::string(c); };
+        const auto left = [&] { return std::to_string(mh.tips_alive_count) + " left"; };
+        const bool tagged = (mh.active_rule_flags & mutator::RF_TIPS_TAG) != 0, somebody = mh.tips_in_slot < mutator::kMaxSlots;
+        if (tagged) {
+            label.head = !somebody ? "Tag" : mh.local_role == mutator::RoleId::Tagger ? "You're in! Tag someone" : "Run!";
+            label.value = somebody ? fuse() : "";
+            if (!somebody || mh.local_role != mutator::RoleId::Tagger) label.notes.push_back(left());
+            label.alarm = somebody && mh.tips_fuse_sec < 5.0f;
         } else {
-            std::snprintf(header, sizeof(header), "%s", mh.round_title.c_str());
+            label.head = mh.round_title;
+            if (mh.remaining_sec > 0.0f) label.value = clock(mh.remaining_sec);
+            if (mh.total_rounds > 0 && mh.remaining_sec > 0.0f) label.notes.push_back("Round " + std::to_string(mh.round_number) + " of " + std::to_string(mh.total_rounds));
+            label.alarm = mh.remaining_sec > 0.0f && mh.remaining_sec <= 10.0f;
         }
-
-        std::string badges;
-        auto add_badge = [&](const char *b) {
-            if (!badges.empty()) badges += "  ";
-            badges += b;
-        };
         switch (mh.local_role) {
-        case mutator::RoleId::Survivor:   add_badge("[SURVIVOR]"); break;
-        case mutator::RoleId::Infected:   add_badge("[INFECTED]"); break;
-        case mutator::RoleId::Juggernaut: add_badge("[JUGGERNAUT]"); break;
-        case mutator::RoleId::VIP:        add_badge("[VIP]"); break;
-        case mutator::RoleId::Bus:        add_badge("[BUS]"); break;
-        case mutator::RoleId::Tagger:     add_badge("[IN! - TAG SOMEONE]"); break;
+        case mutator::RoleId::Survivor:   label.notes.push_back("You are a survivor"); break;
+        case mutator::RoleId::Infected:   label.notes.push_back("You are infected"); break;
+        case mutator::RoleId::Juggernaut: label.notes.push_back("You are the juggernaut"); break;
+        case mutator::RoleId::VIP:        label.notes.push_back("You are the VIP"); break;
+        case mutator::RoleId::Bus:        label.notes.push_back("You drive the bus"); break;
         default: break;
         }
-        if (mh.active_rule_flags & mutator::RF_INFECTION_TAG) {
-            char ib[48];
-            std::snprintf(ib, sizeof(ib), "[SURV:%u  INF:%u]", (unsigned)mh.survivors_alive, (unsigned)mh.infected_count);
-            add_badge(ib);
-        }
-        if (mh.storm_radius_m > 0.5f) {
-            char sb[32];
-            std::snprintf(sb, sizeof(sb), "[STORM %.0fm]", mh.storm_radius_m);
-            add_badge(sb);
-        }
-        if (mh.active_rule_flags & mutator::RF_CHAIN_TETHER) add_badge("[CHAINED]");
-        if (mh.local_direction_sign < 0) add_badge("[REVERSED]");
-        if (std::fabs(mh.local_gravity_scale - 1.0f) > 0.05f) {
-            char gb[24];
-            std::snprintf(gb, sizeof(gb), "[GRAV %.2fx]", mh.local_gravity_scale);
-            add_badge(gb);
-        }
-        if (mh.local_feat_bits & mutator::FB_INVINCIBLE) add_badge("[INVINCIBLE]");
-        if (mh.local_feat_bits & mutator::FB_ONE_HIT_KILLS) add_badge("[1-HIT]");
-        if (mh.local_feat_bits & mutator::FB_DEADLY_AMBITION) add_badge("[DEADLY AMBITION]");
-        if (mh.local_feat_bits & mutator::FB_RAIN_CHICKENS) add_badge("[CHICKEN RAIN]");
-        else if (mh.local_feat_bits & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR)) add_badge("[CHICKENS]");
-        if (mh.local_feat_bits & mutator::FB_TURBO) add_badge("[TURBO]");
-
-        const ImVec2 h_sz = g_font_main->CalcTextSizeA(title_px, (float)w * 0.9f, 0.f, header);
-        const ImVec2 b_sz = badges.empty() ? ImVec2(0, 0) : g_font_main->CalcTextSizeA(sub_px, (float)w * 0.9f, 0.f, badges.c_str());
-        const float box_w = std::max(h_sz.x, b_sz.x) + 2.f * pad_x;
-        const float box_h = h_sz.y + (badges.empty() ? 0.f : b_sz.y + 4.f * scale) + 2.f * pad_y;
-        const float box_x = ((float)w - box_w) * 0.5f;
-        const float box_y = 14.f * scale;
-        const bool tips_critical = (mh.active_rule_flags & mutator::RF_TIPS_TAG) &&
-            mh.tips_in_slot < mutator::kMaxSlots && mh.tips_fuse_sec < 5.0f;
-        const ImU32 border = (tips_critical || (mh.remaining_sec > 0.0f && mh.remaining_sec <= 5.0f))
-            ? IM_COL32(255, 72, 64, 240)
-            : (mh.remaining_sec > 0.0f && mh.remaining_sec <= 10.0f)
-                ? IM_COL32(255, 196, 48, 230)
-                : IM_COL32(240, 140, 36, 200);
-        dl->AddRectFilled(ImVec2(box_x, box_y), ImVec2(box_x + box_w, box_y + box_h), IM_COL32(14, 14, 18, 196), 8.f * scale);
-        dl->AddRect(ImVec2(box_x, box_y), ImVec2(box_x + box_w, box_y + box_h), border, 8.f * scale, 0, 2.f * scale);
-        dl->AddText(g_font_main, title_px, ImVec2(box_x + (box_w - h_sz.x) * 0.5f, box_y + pad_y),
-                    IM_COL32(255, 250, 238, 255), header);
-        if (!badges.empty()) {
-            dl->AddText(g_font_main, sub_px, ImVec2(box_x + (box_w - b_sz.x) * 0.5f, box_y + pad_y + h_sz.y + 4.f * scale),
-                        IM_COL32(255, 210, 110, 255), badges.c_str());
-        }
-        // LOG-001: Battle Royale outside-storm damage warning & elimination banner.
+        if (mh.active_rule_flags & mutator::RF_INFECTION_TAG) label.notes.push_back(std::to_string(mh.survivors_alive) + " healthy, " + std::to_string(mh.infected_count) + " infected");
+        if (mh.storm_radius_m > 0.5f) label.notes.push_back("Safe circle " + std::to_string(std::lround(mh.storm_radius_m)) + " m");
+        if (mh.active_rule_flags & mutator::RF_CHAIN_TETHER) label.notes.push_back("Chained together");
+        if (mh.local_direction_sign < 0) label.notes.push_back("Drive the wrong way");
+        if (std::fabs(mh.local_gravity_scale - 1.0f) > 0.05f) label.notes.push_back(mh.local_gravity_scale < 1 ? "Low gravity" : "Strong gravity");
+        if (mh.local_feat_bits & mutator::FB_INVINCIBLE) label.notes.push_back("Nothing hurts you");
+        if (mh.local_feat_bits & mutator::FB_ONE_HIT_KILLS) label.notes.push_back("One hit wrecks");
+        if (mh.local_feat_bits & mutator::FB_DEADLY_AMBITION) label.notes.push_back("The leader loses health");
+        if (mh.local_feat_bits & mutator::FB_RAIN_CHICKENS) label.notes.push_back("Chickens everywhere");
+        else if (mh.local_feat_bits & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR)) label.notes.push_back("Exploding chickens");
+        if (mh.local_feat_bits & mutator::FB_TURBO) label.notes.push_back("Turbo");
         const auto &br_hud = netplay::modes_sync::engine().br_hud();
-        if (!br_hud.warning_banner.empty()) {
-            const float warn_px = std::clamp(20.f * scale, 13.f, 30.f);
-            const ImVec2 w_sz = g_font_main->CalcTextSizeA(warn_px, (float)w * 0.9f, 0.f, br_hud.warning_banner.c_str());
-            const float wb_w = w_sz.x + 2.f * pad_x;
-            const float wb_h = w_sz.y + 1.5f * pad_y;
-            const float wb_x = ((float)w - wb_w) * 0.5f;
-            const float wb_y = box_y + box_h + 8.f * scale;
-            const ImU32 wb_bg = br_hud.local_eliminated ? IM_COL32(120, 18, 18, 225) : IM_COL32(180, 36, 24, 220);
-            dl->AddRectFilled(ImVec2(wb_x, wb_y), ImVec2(wb_x + wb_w, wb_y + wb_h), wb_bg, 6.f * scale);
-            dl->AddRect(ImVec2(wb_x, wb_y), ImVec2(wb_x + wb_w, wb_y + wb_h), IM_COL32(255, 220, 90, 245), 6.f * scale, 0, 2.f * scale);
-            dl->AddText(g_font_main, warn_px, ImVec2(wb_x + pad_x, wb_y + 0.75f * pad_y),
-                        IM_COL32(255, 250, 235, 255), br_hud.warning_banner.c_str());
-        }
-        if (!mh.zone_warning.empty()) {
-            const float warn_px = 18.f * scale;
-            const ImVec2 w_sz = g_font_main->CalcTextSizeA(warn_px, (float)w * 0.85f, 0.f, mh.zone_warning.c_str());
-            const float wx = ((float)w - w_sz.x) * 0.5f - 14.f * scale;
-            const float wy = box_y + box_h + 8.f * scale;
-            const bool danger = mh.zone_warning.find("OUTSIDE") != std::string::npos;
-            dl->AddRectFilled(ImVec2(wx, wy), ImVec2(wx + w_sz.x + 28.f * scale, wy + w_sz.y + 10.f * scale),
-                              danger ? IM_COL32(160, 22, 22, 220) : IM_COL32(24, 96, 48, 220), 6.f * scale);
-            dl->AddText(g_font_main, warn_px, ImVec2(wx + 14.f * scale, wy + 5.f * scale),
-                        IM_COL32(255, 255, 255, 255), mh.zone_warning.c_str());
-        }
+        if (!br_hud.warning_banner.empty()) label.warnings.push_back({br_hud.warning_banner, true});
+        if (!mh.zone_warning.empty()) label.warnings.push_back({mh.zone_warning, mh.zone_warning.find("OUTSIDE") != std::string::npos});
+        race_screens::draw_label(dl, float(w), float(h), label);
     }
-    if (show_renderer_look && (!g_open || g_menu->tab() != frontend::Tab::Graphics)) {
-        const auto look = static_cast<RendererLook>(renderer_notice & kRendererLookMask);
-        const char *label = overlay_renderer_look_label(look);
-        const float scale = h / 720.f, px = 24.f * scale, pad = 12.f * scale;
-        const float width = g_font_main->CalcTextSizeA(px, (float)w, 0.f, label).x + 2.f * pad;
-        const ImVec2 a((w - width) * 0.5f, strip.empty() ? pad : 38.f + pad);
-        dl->AddRectFilled(a, ImVec2(a.x + width, a.y + px + pad),
-                          IM_COL32(24, 14, 8, 230), 4.f * scale);
-        dl->AddText(g_font_main, px, ImVec2(a.x + pad, a.y + pad * 0.5f),
-                    IM_COL32(255, 180, 80, 255), label);
-    }
-    if (!strip.empty()) {
-        dl->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, 38), IM_COL32(24, 14, 8, 215));
-        dl->AddRectFilled(ImVec2(0, 36), ImVec2((float)w, 38), IM_COL32(230, 120, 30, 255));
-        dl->AddText(g_font_main, 22.f, ImVec2(18, 7), IM_COL32(255, 160, 50, 255), strip.c_str());
-    }
+    if (!strip.empty() && !g_open) race_screens::draw_line(dl, float(w), float(h), strip);
     if (event_results) {
         using netplay::EventFinishState;
         const float scale = std::min(w / 720.f, h / 640.f);
@@ -5360,29 +4946,11 @@ void overlay_frame() {
         dl->AddText(g_font_main, 20.f * scale, ImVec2(x + 24.f * scale, row_y + 3.f * scale),
                     IM_COL32(255, 180, 80, 255), "Returning to the lobby...");
     }
-    if (!speakers.empty()) {
-        float y = strip.empty() ? 18.f : 48.f;
-        for (const std::string &spk : speakers) {
-            const float x = 18.f, bh = 32.f, bw = 210.f;
-            dl->AddRectFilled(ImVec2(x, y), ImVec2(x + bw, y + bh), IM_COL32(18, 24, 18, 220), 4.f);
-            dl->AddRect(ImVec2(x, y), ImVec2(x + bw, y + bh), IM_COL32(110, 235, 120, 240), 4.f, 0, 1.5f);
-            // Halo-style speaker cone + radiating voice waves
-            const float cx = x + 14.f, cy = y + bh * 0.5f;
-            dl->AddRectFilled(ImVec2(cx - 5.f, cy - 3.5f), ImVec2(cx - 1.f, cy + 3.5f), IM_COL32(130, 255, 140, 255));
-            ImVec2 cone[4] = {ImVec2(cx - 1.f, cy - 3.5f), ImVec2(cx + 4.f, cy - 8.f), ImVec2(cx + 4.f, cy + 8.f), ImVec2(cx - 1.f, cy + 3.5f)};
-            dl->AddConvexPolyFilled(cone, 4, IM_COL32(130, 255, 140, 255));
-            dl->AddBezierQuadratic(ImVec2(cx + 7.f, cy - 5.f), ImVec2(cx + 11.f, cy), ImVec2(cx + 7.f, cy + 5.f), IM_COL32(130, 255, 140, 255), 1.8f);
-            dl->AddBezierQuadratic(ImVec2(cx + 10.f, cy - 8.f), ImVec2(cx + 16.f, cy), ImVec2(cx + 10.f, cy + 8.f), IM_COL32(130, 255, 140, 200), 1.8f);
-            dl->AddText(g_font_main, 19.f, ImVec2(x + 36.f, y + 6.f), IM_COL32(235, 255, 235, 255), spk.c_str());
-            y += bh + 6.f;
-        }
-    }
+    if (!speakers.empty()) race_screens::draw_speakers(dl, float(w), float(h), speakers);
     if (!engine_status.empty()) {
         const bool can_retry = engine_state.state == eod::engine::CookState::Failed;
-        g_status_retry_rect = frontend_draw::draw_status_banner(
-            dl, c, engine_status.c_str(),
-            engine_state.state == eod::engine::CookState::Cooking ? engine_state.progress : -1.0f,
-            can_retry ? "Retry" : nullptr, g_mx, g_my);
+        g_status_retry_rect = race_screens::draw_status(dl, float(w), float(h), engine_status, engine_state.state == eod::engine::CookState::Cooking ? engine_state.progress : -1.0f,
+                                                        can_retry ? "Try again" : "", g_mx, g_my);
     } else {
         g_status_retry_rect = {};
     }
@@ -5390,55 +4958,9 @@ void overlay_frame() {
         char t[32];
         fps_text(t, sizeof t);
         if (t[0]) {
-            const bool hub_header_visible = g_open && g_menu && !g_menu->quick_rail_open() &&
-                                            !eod::editor::is_open() && !paint_studio_open;
-            if (hub_header_visible) {
-                const float ui_scale = std::max(0.5f, std::min(c.h / 720.0f, c.w / 1280.0f));
-                const float ts = std::clamp(g_menu->cfg().text_size, 100, 200) / 100.0f;
-                const float bar_h = (34.0f + 34.0f * ts) * ui_scale;
-                const bool settings_pills = !g_menu->error_active() && !g_menu->online_modal_title() &&
-                                            (g_menu->nav_index() == 5);
-                const float top_y = settings_pills
-                                        ? (80.0f + 34.0f * (ts - 1.0f) + 32.0f * ts + 4.0f) * ui_scale
-                                        : (bar_h + 3.0f * ui_scale);
-                ImFont *font = c.font ? c.font : ImGui::GetFont();
-                const float px = 16.0f * ui_scale;
-                const ImVec2 sz = font->CalcTextSizeA(px, 1e9f, 0.0f, t);
-                const float pad_x = 6.0f * ui_scale;
-                const float pad_y = 2.0f * ui_scale;
-                const float bw = std::min(c.w, c.h * 16.0f / 9.0f);
-                const float bx = (c.w - bw) * 0.5f;
-                const float k = bw / 1280.0f;
-                const float right_edge = bx + bw - 42.0f * k;
-                const ImVec2 p(right_edge - sz.x - pad_x, top_y + pad_y);
-                dl->AddRectFilled(ImVec2(p.x - pad_x, p.y - pad_y),
-                                  ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
-                                  IM_COL32(0, 0, 0, 170), 4.0f * ui_scale);
-                dl->AddText(font, px, p, IM_COL32(255, 255, 255, 235), t);
-            } else if (paint_studio_open && g_ps_ui.last_top_bar_bottom > 0.0f) {
-                // Place below Paint Studio top bar and left of Inspector so nothing collides.
-                const float ps_scale = std::clamp(std::min(c.w / 1280.0f, c.h / 720.0f), 0.75f, 4.0f);
-                const float margin = 8.0f * ps_scale;
-                ImFont *font = c.font ? c.font : ImGui::GetFont();
-                const float px = 14.0f * ps_scale;
-                const ImVec2 sz = font->CalcTextSizeA(px, 1e9f, 0.0f, t);
-                const float pad_x = 7.0f * ps_scale;
-                const float pad_y = 3.0f * ps_scale;
-                const float right_edge = (g_ps_ui.last_right_inset > 0.0f)
-                                             ? (c.w - g_ps_ui.last_right_inset - margin)
-                                             : (c.w - margin);
-                const float top_y = g_ps_ui.last_top_bar_bottom + margin;
-                const ImVec2 p(right_edge - sz.x - pad_x, top_y + pad_y);
-                dl->AddRectFilled(ImVec2(p.x - pad_x, p.y - pad_y),
-                                  ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
-                                  IM_COL32(14, 16, 20, 198), 5.0f * ps_scale);
-                dl->AddRect(ImVec2(p.x - pad_x, p.y - pad_y),
-                            ImVec2(p.x + sz.x + pad_x, p.y + sz.y + pad_y),
-                            IM_COL32(255, 255, 255, 36), 5.0f * ps_scale, 0, 1.0f);
-                dl->AddText(font, px, p, IM_COL32(255, 255, 255, 235), t);
-            } else {
-                frontend_draw::draw_fps(dl, c, t);
-            }
+            // in the Paint Shop: under its top bar and left of its panel
+            const bool shop = paint_studio_open && g_ps_ui.last_top_bar_bottom > 0.0f;
+            race_screens::draw_frame_rate(dl, float(w), float(h), t, shop ? std::max(0.0f, g_ps_ui.last_right_inset) : 0.0f, shop ? g_ps_ui.last_top_bar_bottom : 0.0f);
         }
     }
     if (inspect_active && g_font_main) {
@@ -5563,15 +5085,8 @@ extern "C" bool overlay_ui_activate(const char *id) {
         return false;
     }
     if (!g_open || !g_menu) return false;
-    const auto &rows = g_menu->rows();
-    for (size_t i = 0; i < rows.size(); ++i) {
-        if (rows[i].id == id && rows[i].kind != frontend::RowKind::Header) {
-            if (!rows[i].enabled) return false;
-            std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
-            g_pending_activate_id = id;
-            return true;
-        }
-    }
+    std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
+    for (const auto &w : g_ui_widgets) if (w.id == id && w.enabled) { g_pending_activate_id = id; return true; }
     return false;
 }
 

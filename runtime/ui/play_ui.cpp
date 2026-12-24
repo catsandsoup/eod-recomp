@@ -14,6 +14,7 @@
 #include "event_pictures.h"
 #include "menu_pictures.h"
 #include "page_kit.h"
+#include "quick_eve.h"
 #include "track_film.h"
 #include "ui_preview.h"
 
@@ -276,7 +277,7 @@ class Play final : public HubPage, page_kit::Kit {
         if (m.network()) snap_ = m.network()->snapshot();
         m.resolve_seats();
         const View v = view_of(m);
-        const auto stamp = std::array<int, 4>{int(v), int(m.sub_screen()), m.browser_category(), m.rules_tab()};
+        const auto stamp = std::array<int, 4>{int(v), int(m.sub_screen()), m.browser_category(), 0};
         const bool fresh = stamp != last_, moved = stamp[0] != last_[0] || stamp[1] != last_[1];
         const int moved_from = last_[0];
         last_ = stamp;
@@ -284,8 +285,7 @@ class Play final : public HubPage, page_kit::Kit {
         sub_ = m.sub_screen();
         if (v == View::Race && split() && m.seat_devices().size() < 2) m.set_session_kind(SessionKind::Solo);  // left the seat screen alone
         if (v == View::Race) {
-            goals_.clear();
-            for (const auto &r : m.rows_for(frontend::Tab::Play)) if (number(r.id) && r.id != "play_ai") goals_.push_back(r.id);
+            goals_ = m.goals();
         }
         build();
         if (fresh) {
@@ -361,19 +361,24 @@ class Play final : public HubPage, page_kit::Kit {
             // Only what this race has: its own numbers, and custom rules where the game runs them.
             std::vector<Cell> race{{.id = "track", .name = "Track", .note = m.offline_custom_map().empty() ? "Original track" : "Your own map", .picture = track_picture(m.offline_track()), .value = track_name()},
                                    {.id = "mode", .name = "Mode", .note = m.offline_preset() ? "Party mode" : "Original mode", .picture = mode_picture(), .value = mode_name()}};
-            for (const auto &g : goals_) race.push_back(number_cell(g));
+            if (eve()) { race[1].note = "Or build your own Eve"; race[1].value = "Picked for you"; }
+            else for (const auto &g : goals_) race.push_back(number_cell(g));
             race.push_back(ai);
-            if (m.custom_rules_apply()) race.push_back({.id = "rules", .name = "Custom rules", .note = "Weapons, physics", .value = n ? std::to_string(n) + " changed" : "Standard"});
-            for (size_t k = 0; k < race.size(); ++k) race[k].number = int(k) + 1;
-            for (int k = 0, spare = cols_ - int(race.size()); k < spare; ++k) ++race[size_t(k % 2)].span;  // track, then mode, take the free room
-            add("Set up the race", race);
-            std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 on one screen", .value = split() ? plural(humans(), "player", "players") : "Just me"}};
+            if (bots) race.push_back({.id = "drivers", .name = "Drivers", .note = m.cfg().ai_difficulty == 2 ? "The usual" : "Your choice", .value = match_rules::kDifficulty[std::clamp(m.cfg().ai_difficulty, 1, 5) - 1]});
+            if (m.custom_rules_apply() && !eve()) race.push_back({.id = "rules", .name = "Custom rules", .note = "Weapons, physics", .value = n ? std::to_string(n) + " changed" : "Standard"});
+            std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 players", .value = split() ? plural(humans(), "player", "players") : "Just me"}};
             for (int i = 0; i < humans(); ++i) who.push_back(car_cell(i));
             if (!split()) {
                 const int paints = std::max(1, m.paint_count(0));
                 who.push_back({.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = paint_name(seat(0).vehicle_num, seat(0).paint, m.paint_count(0)), .meter = float(seat(0).paint + 1) / float(paints)});
                 who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, Paint Shop", .picture = "menu:garage", .value = "Tune and paint"});
             }
+            if (eve_fits()) who.push_back({.id = "events", .name = "How long", .note = eve() ? "Points decide the winner" : "Or a whole Eve", .value = eve() ? "Eve of " + std::to_string(m.cfg().quick_events) : "One race", .meter = float(m.cfg().quick_events / 2) / 3});
+            cols_ = std::max({cols_, int(race.size()), int(who.size())});
+            col_w_ = (W_ - 192 - 24 * float(cols_ - 1)) / float(cols_);
+            for (size_t k = 0; k < race.size(); ++k) race[k].number = int(k) + 1;
+            for (int k = 0, room_left = cols_ - int(race.size()); k < room_left; ++k) ++race[size_t(k % 2)].span;  // track, then mode, take the free room
+            add("Set up the race", race);
             const int spare = cols_ - int(who.size());  // the row always fills the page
             if (!split()) who[1].span += spare;
             else if (spare >= humans()) for (int i = 1; i <= humans(); ++i) who[size_t(i)].span += spare / humans();
@@ -414,13 +419,11 @@ class Play final : public HubPage, page_kit::Kit {
             add("", cells);
         } else if (view_ == View::Rules) {
             lines_.clear();
-            const int tab = m.rules_tab();
             const bool rolled = m.mutator_draft().preset_id == mutator::PRESET_FIESTA_ROULETTE;  // it sets these itself, every few seconds
             for (int part = 0; part < 4; ++part) {  // every rule at once, one block for each kind
-                m.set_rules_tab(part);
-                for (const auto &r : m.rows_for(frontend::Tab::Play))
+                for (const auto &r : m.rules(part))
                     for (const auto &w : kRules) if (r.id == w.id && !(rolled && w.rolled)) {
-                        Line l{.id = r.id, .name = w.name, .about = w.about, .value = rule_value(r.value), .action = r.kind == frontend::RowKind::Action, .part = part};
+                        Line l{.id = r.id, .name = w.name, .about = w.about, .value = rule_value(r.value), .action = r.action, .part = part};
                         if (r.id == "play_ai") l.value = reads("play_ai");
                         if (l.value == "On" || l.value == "Off") l.toggle = true;
                         if (w.high > w.low && !l.toggle) l.meter = std::clamp((float(std::atof(l.value.c_str())) - w.low) / (w.high - w.low), 0.0f, 1.0f);
@@ -429,7 +432,6 @@ class Play final : public HubPage, page_kit::Kit {
                         lines_.push_back(std::move(l));
                     }
             }
-            m.set_rules_tab(tab);
             if (const int n = m.rules_changed()) lines_.push_back({.id = "undo", .name = "Undo my changes", .about = "Puts " + plural(n, "rule", "rules") + " back the way the mode has " + (n == 1 ? "it." : "them."), .value = "", .action = true, .part = 3});
             line_ = std::clamp(line_, 0, std::max(0, int(lines_.size()) - 1));
         }
@@ -474,8 +476,9 @@ class Play final : public HubPage, page_kit::Kit {
         w.kind = split() ? "Split-screen, " + std::to_string(humans()) + " players" : "Quick Race";
         w.title = track_name();
         w.about = summary();
+        if (eve()) { w.kind = "An Eve of Destruction"; w.about = std::to_string(m.cfg().quick_events) + " events in a row. Most points at the end wins."; }
         if (!split()) w.meta = "You drive the " + car_name(seat(0).car_model) + ", " + (added_car::label(seat(0).vehicle_num).empty() ? "paint " + std::to_string(seat(0).paint + 1) : added_car::label(seat(0).vehicle_num));
-        w.button = "Start race";
+        w.button = eve() ? "Start the Eve" : "Start race";
         w.key = Key::Start;
         w.other = verb(*c);
         w.picture = track_picture(m.offline_track());
@@ -485,19 +488,46 @@ class Play final : public HubPage, page_kit::Kit {
     static std::string verb(const Cell &c) {
         return c.id == "track" ? "Change track" : c.id == "mode" ? "Change mode" : c.car || c.id.ends_with("_car") ? "Change car" : c.id == "paint" ? "Next paint" : c.id == "garage" ? "Open garage" : c.id == "rules" ? "Change rules" : c.id == "players" ? "Change players" : "Change";
     }
-    static bool steps(const Cell &c) { return c.id == "paint" || number(c.id); }
+    static bool steps(const Cell &c) { return c.id == "events" || c.id == "paint" || c.id == "drivers" || number(c.id); }
 
     // ---- actions ---------------------------------------------------------------------------------
     void start() {
         if (split() && menu_->seat_devices().size() < 2) { menu_->press("seat_setup", *fx_); return; }
         press_t_ = now_;
         sound_ = Sound::Select;
+        if (eve()) {
+            auto offered = menu_->events_on(menu_->offline_track());
+            quick_eve::begin(menu_->offline_track(), quick_eve::mix(std::move(offered), menu_->cfg().quick_events));
+            return;
+        }
         start_race(upper(track_name()), track_picture(menu_->offline_track()), summary());
+    }
+    // An Eve: 3, 5 or 7 events on this track. A map of the player's own has no events of its own to pick from.
+    bool eve_fits() const { return menu_->offline_custom_map().empty() && menu_->events_on(menu_->offline_track()).size() > 1; }
+    bool eve() const { return menu_->cfg().quick_events > 1 && eve_fits(); }
+    void set_events(int n) { menu_->cfg().quick_events = n; menu_->mark_dirty(); fx_->save = true; }
+    void events_dialog() {
+        Dialog d{.title = "HOW LONG", .text = "One race, or a whole Eve: several events in a row on this track, with points for every place.", .focus = std::clamp(menu_->cfg().quick_events / 2, 0, 3)};
+        for (const int n : {1, 3, 5, 7}) d.options.push_back({n == 1 ? "One race" : "An Eve of " + std::to_string(n), "", [this, n] { set_events(n); }});
+        d.options.push_back({"Build my own Eve", "", [] { quick_eve::build(); }});
+        open(std::move(d));
     }
     void step(const Cell &c, int dir) {
         step_dir_ = dir;
+        sound_ = Sound::Move;
+        if (c.id == "events") { set_events((menu_->cfg().quick_events / 2 + dir + 4) % 4 * 2 + 1); return; }
+        if (c.id == "drivers") { set_drivers((menu_->cfg().ai_difficulty - 1 + dir + 5) % 5 + 1); return; }
         menu_->step(c.id == "paint" ? "seat0_paint" : c.id, dir, *fx_);
         sound_ = Sound::Move;
+    }
+    void set_drivers(int level) { menu_->cfg().ai_difficulty = level; menu_->mark_dirty(); fx_->save = true; }
+    static const char *drivers_about(int level) {
+        return level == 1 ? "Slow and careful" : level == 2 ? "The usual" : level == 3 ? "Quicker, few mistakes" : level == 4 ? "Fast and hard to pass" : "As good as they get";
+    }
+    void drivers_dialog() {
+        Dialog d{.title = "DRIVERS", .text = "How good the computer drivers are. Kept for every Quick Race.", .focus = std::clamp(menu_->cfg().ai_difficulty, 1, 5) - 1};
+        for (int i = 1; i <= 5; ++i) d.options.push_back({match_rules::kDifficulty[i - 1], drivers_about(i), [this, i] { set_drivers(i); }});
+        open(std::move(d));
     }
     void number_dialog(const std::string &row) {
         const Number &n = *number(row);
@@ -560,11 +590,13 @@ class Play final : public HubPage, page_kit::Kit {
             return;
         }
         if (c.id == "track") m.press("open_map_browser", *fx_);
-        else if (c.id == "mode") m.press("open_mode_browser", *fx_);
+        else if (c.id == "mode") { if (eve()) quick_eve::build(); else m.press("open_mode_browser", *fx_); }
+        else if (c.id == "events") events_dialog();
         else if (c.id == "paint") step(c, 1);
         else if (c.id == "garage") garage("seat0");
         else if (c.id == "players") players_dialog();
         else if (c.id == "rules") m.press("open_rules_drawer", *fx_);
+        else if (c.id == "drivers") drivers_dialog();
         else if (number(c.id)) number_dialog(c.id);
         else m.press(c.id, *fx_);  // a player's car
     }
@@ -803,7 +835,7 @@ void Play::draw_header() {
 
 void Play::draw_words() {
     const Cell *c = view_ == View::Rules || view_ == View::Join ? nullptr : current();
-    const std::string key = view_ == View::Rules ? std::to_string(menu_->rules_tab()) + "/" + std::to_string(line_) : c ? std::to_string(int(view_)) + c->id : "";
+    const std::string key = view_ == View::Rules ? std::to_string(rules_tab()) + "/" + std::to_string(line_) : c ? std::to_string(int(view_)) + c->id : "";
     if (key != words_key_) {
         words_t_ = words_key_ == "?" ? now_ - 1 : now_;
         if (words_key_ == "?") shown_ = next_;
@@ -1155,7 +1187,7 @@ void Play::draw_hints() {
         if (c->id.ends_with("_car")) h.push_back({Key::X, "Paint and garage"});
         if (c->id == "play_ai") h.push_back({Key::X, "See the grid"});
         if (car_shown_) h.push_back({Key::Stick, "Turn"});
-        if (!narrow()) h.push_back({Key::Start, "Start race"});
+        if (!narrow()) h.push_back({Key::Start, eve() ? "Start the Eve" : "Start race"});
         h.push_back({Key::B, "Home"});
     }
     footer(h);
@@ -1212,6 +1244,15 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
 
 }  // namespace
 
+std::string mode_about(const std::string &event) {
+    if (const auto *cut = special_events::restored(event)) return cut->about;
+    const char *a = about_of(kModes, event);
+    return a ? a : "";
+}
+std::string mode_picture(const std::string &event, const std::string &track) {
+    const std::string own = event_pictures::event(event);
+    return own.empty() ? track_picture(track) : own;
+}
 std::unique_ptr<HubPage> create(const std::string &version) { return std::make_unique<Play>(version); }
 
 }  // namespace play_ui

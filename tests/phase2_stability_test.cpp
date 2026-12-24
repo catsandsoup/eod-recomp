@@ -35,6 +35,7 @@ uint8_t *g_ram = nullptr;
 static std::vector<uint8_t> g_test_ram;
 
 int eod_presentation_aspect() { return 0; }
+bool battle_driver_is_free_cam() { return false; }
 extern "C" void eod_hud_00119888() {}
 extern "C" void eod_hud_00119F40() {}
 extern "C" void f_0011DC30_orig() {}
@@ -157,7 +158,7 @@ void test_config_classic_lock_and_migration() {
     CHECK(legacy_classic.renderer == "vulkan");
 #endif
 
-    // 5. Explicit env overrides (EOD_NATIVE=0, EOD_RENDER_SCALE=2, EOD_ASPECT=4:3) still honored
+    // 5. The settings file is the only source: these variables stopped overriding it on 2026-12-13
     {
 #ifdef _WIN32
         _putenv_s("EOD_NATIVE", "0");
@@ -170,9 +171,9 @@ void test_config_classic_lock_and_migration() {
 #endif
         Config env_over;
         CHECK(config_load(host_path_utf8(tmp), env_over));
-        CHECK(!env_over.native_renderer);
-        CHECK(env_over.render_scale == 2);
-        CHECK(env_over.aspect == "4:3");
+        CHECK(env_over.native_renderer == legacy_classic.native_renderer);
+        CHECK(env_over.render_scale == legacy_classic.render_scale);
+        CHECK(env_over.aspect == legacy_classic.aspect);
 #ifdef _WIN32
         _putenv_s("EOD_NATIVE", "");
         _putenv_s("EOD_RENDER_SCALE", "");

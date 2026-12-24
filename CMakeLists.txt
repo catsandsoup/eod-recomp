@@ -95,6 +95,7 @@ list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_
 if(WIN32)
   file(GLOB PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/win32/*.cpp ${CMAKE_SOURCE_DIR}/runtime/gs/d3d11/*.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/*.cpp)
+  list(FILTER PLATFORM_SOURCES EXCLUDE REGEX " [0-9]+\\.cpp$")
   # Dear ImGui (the in-game menu, runtime/ui)
   set(IMGUI_SOURCES ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui.cpp ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_draw.cpp
       ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_tables.cpp ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_widgets.cpp)
@@ -190,15 +191,15 @@ else()
       ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_tables.cpp ${CMAKE_SOURCE_DIR}/third_party/imgui/imgui_widgets.cpp)
   set_source_files_properties(${IMGUI_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
   list(APPEND PLATFORM_SOURCES ${IMGUI_SOURCES} ${CMAKE_SOURCE_DIR}/runtime/ui/overlay_core.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_online.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/frontend_draw.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/frontend.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/results_screen.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/page_kit.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/paint_place_view.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp
+       ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/page_kit.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/board.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/race_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/quick_eve.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/online_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/setup_screen.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/paint_place_view.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/event_pictures.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
-  file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
-  set_source_files_properties(${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp PROPERTIES OBJECT_DEPENDS "${MENU_PICTURES}"
-                              COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\"")
 endif()
+file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp PROPERTIES OBJECT_DEPENDS "${MENU_PICTURES}"
+                            COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\"")
 
 if(WIN32)
   # Vulkan is the default Windows GS backend; Direct3D 11 stays selectable
@@ -505,7 +506,10 @@ if(BUILD_TESTING)
   find_package(Threads REQUIRED)
   target_link_libraries(arcade_mod_badges_test PRIVATE Threads::Threads)
   add_test(NAME ArcadeModBadges COMMAND arcade_mod_badges_test "${CMAKE_CURRENT_BINARY_DIR}/test-arcade-mod-badges")
-  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+                 runtime/ui/menu_screens.cpp runtime/ui/race_screens.cpp runtime/ui/online_screens.cpp runtime/ui/play_ui.cpp runtime/ui/quick_eve.cpp
+                 runtime/ui/board.cpp runtime/ui/page_kit.cpp runtime/ui/crisp.cpp runtime/ui/menu_pictures.cpp
+                 third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src)
@@ -539,7 +543,7 @@ if(BUILD_TESTING)
   add_test(NAME phase2_stability COMMAND phase2_stability_test)
   set_tests_properties(phase2_stability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4A: Native OS resolution detection/live switching, zero letterboxing/Hor+, uncapped FPS & live VSync
-  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
+  add_executable(phase4a_display_vsync_test tests/phase4a_display_vsync_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp runtime/ui/quick_eve.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(phase4a_display_vsync_test PRIVATE runtime runtime/include src)
@@ -558,9 +562,7 @@ if(BUILD_TESTING)
   add_test(NAME phase4a_display_vsync COMMAND phase4a_display_vsync_test)
   set_tests_properties(phase4a_display_vsync PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 4B: Logical Culling, 4K/Widescreen Crispness, Live Detail Tiers, Permanent Debris & Live FOV Slider
-  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/frontend_online.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
-                 ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
-                 src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
+  add_executable(phase4b_culling_lod_fov_test tests/phase4b_culling_lod_fov_test.cpp runtime/core/config.cpp)
   target_include_directories(phase4b_culling_lod_fov_test PRIVATE runtime runtime/include src)
   if(WIN32)
     target_link_libraries(phase4b_culling_lod_fov_test PRIVATE bcrypt user32 winmm)
@@ -1162,9 +1164,9 @@ else()
     # Xbox 360 / PDP Rock Candy pad (port assignment, triggers, hot-plug)
     enable_testing()
     add_executable(eod_input_test ${CMAKE_SOURCE_DIR}/tools/input_test/input_test.cpp
-                   ${CMAKE_SOURCE_DIR}/runtime/platform/sdl3/sdl_input.cpp)
+                   ${CMAKE_SOURCE_DIR}/runtime/platform/sdl3/sdl_input.cpp ${CMAKE_SOURCE_DIR}/runtime/core/config.cpp)
     target_include_directories(eod_input_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${CMAKE_SOURCE_DIR}/runtime)
-    target_link_libraries(eod_input_test PRIVATE SDL3::SDL3)
+    target_link_libraries(eod_input_test PRIVATE SDL3::SDL3 "$<$<PLATFORM_ID:Darwin>:-framework Security>")
     add_executable(eod_pad_rpc_test tools/input_test/pad_rpc_test.cpp runtime/iop/pad.cpp runtime/iop/misc.cpp)
     target_include_directories(eod_pad_rpc_test PRIVATE runtime/include runtime)
     add_executable(eod_mc_test tools/input_test/mc_persistence_test.cpp runtime/iop/mc.cpp runtime/core/config.cpp)
@@ -1263,7 +1265,7 @@ endif()
 if(APPLE AND BUILD_TESTING AND SDL3_FOUND)
   add_executable(audio_volume_test tests/audio_volume_test.cpp runtime/core/config.cpp runtime/core/prof.cpp)
   target_include_directories(audio_volume_test PRIVATE runtime/include runtime ${GEN_DIR})
-  target_link_libraries(audio_volume_test PRIVATE SDL3::SDL3)
+  target_link_libraries(audio_volume_test PRIVATE SDL3::SDL3 "-framework Security")
   add_test(NAME audio_volume_offline COMMAND audio_volume_test)
   set_tests_properties(audio_volume_offline PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
 endif()
@@ -1306,7 +1308,7 @@ if(BUILD_TESTING AND NOT WIN32)
   add_executable(display_composition_test tests/display_composition_test.cpp runtime/core/config.cpp)
   if(APPLE AND SDL3_FOUND)
     target_sources(display_composition_test PRIVATE runtime/platform/sdl3/platform_sdl3.cpp runtime/platform/sdl3/sdl_input.cpp)
-    target_link_libraries(display_composition_test PRIVATE SDL3::SDL3)
+    target_link_libraries(display_composition_test PRIVATE SDL3::SDL3 "$<$<PLATFORM_ID:Darwin>:-framework Security>")
     target_compile_definitions(display_composition_test PRIVATE EOD_DISPLAY_BACKEND_TEST)
     target_include_directories(display_composition_test PRIVATE runtime/include runtime ${GEN_DIR})
   endif()

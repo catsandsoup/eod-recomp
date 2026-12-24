@@ -21,6 +21,7 @@
 
 // set while a movie plays (shown in 4:3 whatever the game's aspect setting)
 std::atomic<bool> g_movie_playing{false};
+bool g_movie_asked = false;  // Settings > Extras plays this one (extras.cpp)
 
 extern "C" {
 
@@ -39,7 +40,7 @@ void f_003670C8(void) {
     } else if (editor_test_startup::state().enabled()) {
         skip = true;
     } else if (!pad_script_frame_exact()) {
-        skip = g_config.fast_boot && g_config.skip_intros;
+        skip = g_config.fast_boot && g_config.skip_intros && !g_movie_asked;
     }
     char name[256];
     ee_read_string(arg_u32(0), name, sizeof name);
@@ -84,6 +85,8 @@ void f_00106338(void) {
     // 113EE8 draws a full-screen rectangle with that alpha when it is nonzero.
     // Zero is the native loading transition's cleared overlay, not a delay.
     const uint32_t fade_alpha = valid_world ? ee_r32(world + 0x1964) : 255;
+    // Settings > Game: MPH or KPH. The options record (0x3D745C) + 0x78, written by 0x2A0B00 / 0x2A0B38 from the old menu.
+    if (const uint32_t options = ee_r32(0x003D745C); options && !(options & 3) && options < EE_RAM_SIZE - 0x100) ee_w32(options + 0x78, g_config.kph);
     f_00106338_orig();
     if (prof && gameplay) {
         eod_profile::mark_first_gameplay_frame(fade_alpha == 0);

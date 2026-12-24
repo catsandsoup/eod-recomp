@@ -14,6 +14,9 @@
 #include "hle_showroom.h"
 #include "career_upgrades.h"
 #include "platform/platform.h"
+#include "native_garage.h"
+#include "netplay_car.h"
+#include "paint_studio.h"
 
 // -----------------------------------------------------------------------------
 // Emulated EE Environment & Stubs
@@ -21,6 +24,14 @@
 
 EEState g_ee{};
 uint8_t *g_ram = nullptr;
+
+// The Paint Shop is closed throughout.
+namespace native_garage { uint32_t live_owner() { return 0; } bool live_body_matrix(float *) { return false; } }
+namespace netplay_car { bool read(uint32_t, State &) { return false; } }
+namespace paint_studio {
+Studio &Studio::instance() { alignas(Studio) static unsigned char closed[sizeof(Studio)]{}; return reinterpret_cast<Studio &>(closed); }
+CameraBasis Studio::get_camera_basis() const { return {}; }
+}
 
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
@@ -163,10 +174,11 @@ static void test_orbit_camera_math() {
     TEST_ASSERT(approx_equal(cam_pos->y, 0.65f), "Eye Y should be 0.65");
     TEST_ASSERT(approx_equal(cam_pos->z, 5.0f), "Eye Z should be 5.0");
 
-    // Check View Matrix rows
-    Vector3f r = {ctx->view_matrix.m[0][0], ctx->view_matrix.m[0][1], ctx->view_matrix.m[0][2]};
-    Vector3f u = {ctx->view_matrix.m[1][0], ctx->view_matrix.m[1][1], ctx->view_matrix.m[1][2]};
-    Vector3f f = {ctx->view_matrix.m[2][0], ctx->view_matrix.m[2][1], ctx->view_matrix.m[2][2]};
+    // The game reads 12 packed floats: right, up, forward, eye
+    float m[12];
+    std::memcpy(m, ee_ptr(kCtxAddr), sizeof m);
+    Vector3f r = {m[0], m[1], m[2]}, u = {m[3], m[4], m[5]}, f = {m[6], m[7], m[8]};
+    TEST_ASSERT(approx_equal(m[9], 0.0f) && approx_equal(m[10], 0.65f) && approx_equal(m[11], 5.0f), "the eye closes the camera record");
 
     // Right, Up, and Forward must be unit length
     TEST_ASSERT(approx_equal(r.length(), 1.0f), "Right vector must be unit length");
@@ -177,12 +189,6 @@ static void test_orbit_camera_math() {
     TEST_ASSERT(approx_equal(dot(r, u), 0.0f), "Right and Up must be orthogonal");
     TEST_ASSERT(approx_equal(dot(u, f), 0.0f), "Up and Forward must be orthogonal");
     TEST_ASSERT(approx_equal(dot(r, f), 0.0f), "Right and Forward must be orthogonal");
-
-    // Translation components must equal -dot(axis, eye)
-    Vector3f eye = *cam_pos;
-    TEST_ASSERT(approx_equal(ctx->view_matrix.m[0][3], -dot(r, eye)), "Translation X must match -dot(r, eye)");
-    TEST_ASSERT(approx_equal(ctx->view_matrix.m[1][3], -dot(u, eye)), "Translation Y must match -dot(u, eye)");
-    TEST_ASSERT(approx_equal(ctx->view_matrix.m[2][3], -dot(f, eye)), "Translation Z must match -dot(f, eye)");
 }
 
 // -----------------------------------------------------------------------------

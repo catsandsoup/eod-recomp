@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #include <atomic>
 
+#include "../platform/trigger_driving_map.h"
 #include "../core/host_file.h"
 #include "macos_app.h"
 #include "../core/config.h"
@@ -13,16 +14,6 @@
 #include <map>
 #include <sstream>
 #include <CommonCrypto/CommonDigest.h>
-
-// A small target keeps the synchronous copy cancellable while Cocoa events are
-// pumped between chunks. The importer owns cleanup and preserves prior installs.
-@interface EODDiscCancel : NSObject
-@property(nonatomic) BOOL cancelled;
-- (void)cancel:(id)sender;
-@end
-@implementation EODDiscCancel
-- (void)cancel:(id)sender { (void)sender; self.cancelled = YES; }
-@end
 
 namespace fs = std::filesystem;
 static std::string config_path;
@@ -172,10 +163,10 @@ bool mac_app_prepare(std::string &data, const std::string &config, bool headless
 }
 
 static DiscResult select_disc(const std::string &source, std::string &data, const std::string &config,
-                              const DiscId &id, const DiscProgress &progress = {}) {
+                              const DiscId &id, const DiscProgress &progress = {}, bool always_copy = false) {
     std::error_code ec;
     std::string selected;
-    if (disc_check_folder(source, id).ok()) {
+    if ((!always_copy || fs::equivalent(host_path(source), host_path(mac_app_support() + "/disc"), ec)) && disc_check_folder(source, id).ok()) {
         selected = host_path_utf8(fs::absolute(host_path(source), ec).lexically_normal());
         if (ec) return {DiscStatus::IoError, "Could not resolve the selected disc folder."};
     } else {
@@ -196,6 +187,11 @@ static DiscResult select_disc(const std::string &source, std::string &data, cons
 std::string mac_app_install_disc(const std::string &source, const std::string &config, const DiscId &id) {
     std::string selected;
     return select_disc(source, selected, config, id).message;
+}
+
+std::string mac_app_copy_disc(const std::string &source, const std::string &config, const DiscId &id, const DiscProgress &progress) {
+    std::string selected;
+    return select_disc(source, selected, config, id, progress, true).message;
 }
 
 bool mac_app_prepare(std::string &data, const std::string &config, bool headless, const DiscId &id, std::string *problem) {
@@ -226,45 +222,8 @@ bool mac_app_prepare(std::string &data, const std::string &config, bool headless
     data = support + "/disc";
     if (disc_check_folder(data, id).ok()) return true;
     if (headless) { fprintf(stderr, "No valid installed disc. Pass --data DIR or EOD_DATA; headless mode never opens dialogs.\n"); return false; }
-    if (problem) {  // first run: the in-game disc chooser (runtime/ui) replaces the Cocoa panels
-        *problem = "No game disc is installed yet. Choose your North American v1.00 disc image (.iso, .bin/.cue) or the "
-                   "folder that holds SLUS_209.10, SYSTEM.CNF and DATA. It is copied into the app's folder; your "
-                   "original files stay untouched.";
-        return false;
-    }
-    [NSApplication sharedApplication];
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-    [NSApp activateIgnoringOtherApps:YES];
-    for (;;) {
-        NSOpenPanel *picker = [NSOpenPanel openPanel];
-        picker.title = @"Choose your Eve of Destruction disc";
-        picker.message = @"Choose your North American v1.00 ISO, or the folder containing SLUS_209.10, SYSTEM.CNF and DATA. Your original files stay untouched.";
-        picker.canChooseFiles = YES; picker.canChooseDirectories = YES; picker.allowsMultipleSelection = NO;
-        if ([picker runModal] != NSModalResponseOK) return false;
-        NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,470,150) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-        panel.title = @"Installing your disc";
-        NSTextField *label = [NSTextField labelWithString:@"Checking game version…"];
-        label.frame = NSMakeRect(20,100,430,30); [panel.contentView addSubview:label];
-        NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20,70,430,20)];
-        bar.indeterminate = NO; bar.minValue = 0; bar.maxValue = 100; [panel.contentView addSubview:bar];
-        EODDiscCancel *cancel = [EODDiscCancel new];
-        NSButton *cancelButton = [NSButton buttonWithTitle:@"Cancel" target:cancel action:@selector(cancel:)];
-        cancelButton.frame = NSMakeRect(350,20,100,30); cancelButton.keyEquivalent = @"\x1b";
-        [panel.contentView addSubview:cancelButton];
-        [panel center]; [panel makeKeyAndOrderFront:nil];
-        DiscResult r = select_disc(picker.URL.path.UTF8String, data, config, id, [&](uint64_t done, uint64_t total, const std::string &file) {
-            bar.doubleValue = total ? 100.0 * done / total : 0;
-            label.stringValue = ns("Copying " + file); [panel displayIfNeeded];
-            NSEvent *event;
-            while ((event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:[NSDate distantPast]
-                                                 inMode:NSDefaultRunLoopMode dequeue:YES])) [NSApp sendEvent:event];
-            return !cancel.cancelled;
-        });
-        [panel orderOut:nil];
-        if (r.status == DiscStatus::Cancelled) return false;
-        if (r.ok()) return true;
-        error(r.message);
-    }
+    if (problem) *problem = "Eve of Destruction needs the files from your own copy: the North American version, 1.00. You do this once.";  // the first start: runtime/ui/setup_screen.h
+    return false;
 }
 
 bool mac_app_settings() {
@@ -280,8 +239,8 @@ bool mac_app_settings() {
         {"Aspect (next launch)",g_config.aspect}, {"Smooth display",std::to_string(g_config.smooth_display)},
         {"Frame skip",std::to_string(g_config.frame_skip)}, {"Audio enabled",std::to_string(g_config.audio)},
         {"Volume (0–100)",std::to_string(g_config.volume)}, {"Keyboard port (-1 auto, 0 off, 1, 2)",std::to_string(g_config.keyboard_port)},
-        {"Vibration",std::to_string(g_config.vibration)}, {"Memory card folder",g_config.memcard_dir}, {"Disc folder",g_config.data_dir},
-        {"Controller layout",g_config.controller_layout}, {"Keyboard layout",g_config.keyboard_layout}, {"Detail (next launch)",g_config.detail},
+        {"Vibration",std::to_string(g_config.vibration[0])}, {"Memory card folder",g_config.memcard_dir}, {"Disc folder",g_config.data_dir},
+        {"Driving buttons",g_config.drive_pad[pad_mapping::DRIVE_WEAPON]==PAD_R1 ? "modern" : "original"}, {"Keyboard layout",g_config.keyboard_layout}, {"Detail (next launch)",g_config.detail},
         {"Manual recovery only",std::to_string(g_config.manual_recovery)},
         {"Chicken fight (L2 fires chickens)",std::to_string(g_config.cheat_chickens)},
         {"Turbo boost (L2 boosts)",std::to_string(g_config.cheat_turbo)},
@@ -317,7 +276,7 @@ bool mac_app_settings() {
                 [popup addItemsWithTitles:@[@"Original (PS2 keys)",@"Racing (WASD + arrows)"]];
                 [popup selectItemAtIndex:fields[i].value=="racing" ? 1 : 0];
             } else if (i==15) {
-                [popup addItemsWithTitles:@[@"Original (PS2)",@"Modern (analog triggers)"]];
+                [popup addItemsWithTitles:@[@"Face buttons",@"Triggers"]];
                 [popup selectItemAtIndex:fields[i].value=="modern" ? 1 : 0];
             } else {
                 [popup addItemsWithTitles:i==0 ? @[@"software",@"vulkan"] : @[@"auto",@"4:3",@"16:9",@"stretch"]];
@@ -351,8 +310,8 @@ bool mac_app_settings() {
     c.renderer=value(0); c.render_scale=number(1,0,kMaxRenderScale); c.width=number(2,320,16384); c.height=number(3,240,16384);
     c.fullscreen=number(4,0,1); c.vsync=number(5,0,1); c.aspect=value(6);
     c.smooth_display=number(7,0,1); c.frame_skip=number(8,0,1); c.audio=number(9,0,1); c.volume=number(10,0,100);
-    c.keyboard_port=number(11,-1,2); c.vibration=number(12,0,1); c.memcard_dir=value(13); c.data_dir=value(14);
-    c.controller_layout=value(15);c.keyboard_layout=value(16);
+    c.keyboard_port=number(11,-1,2); std::fill(std::begin(c.vibration),std::end(c.vibration),number(12,0,1)!=0); c.memcard_dir=value(13); c.data_dir=value(14);
+    if (value(15)!=fields[15].value) { const auto &set=pad_mapping::kDriveSets[value(15)=="modern" ? 0 : 1].pad; std::copy(std::begin(set),std::end(set),c.drive_pad); }c.keyboard_layout=value(16);
     c.detail=value(17);
     c.manual_recovery=number(18,0,1);
     c.cheat_chickens=number(19,0,1);

@@ -344,7 +344,7 @@ class Workshop final : public frontend::Page, page_kit::Kit {
         Dialog d{"MANAGE", n ? count_text(n, "item", "items") + ", " + size_text(bytes) + " used" : "Nothing is installed yet.", {}};
         if (n) d.options.push_back({"Select several to remove", "", [this] { selecting_ = true; ticked_.clear(); say("Press the main button on each one"); }});
         d.options.push_back({"Check for updates", "They install by themselves", [this] { workshop::service().refresh(); say("Checking for updates"); }});
-        d.options.push_back({"Advanced", "Load order, files, music", [this] { go_ = Go::Advanced; }});
+        d.options.push_back({"Mod settings", "Which mod wins, files, downloads", [this] { go_ = Go::Settings; }});
         d.options.push_back({"Close", "", [] {}});
         open(std::move(d));
     }

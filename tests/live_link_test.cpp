@@ -30,6 +30,8 @@
 #include "../src/battle_driver.h"
 #include "../src/battle_layout.h"
 #include "../src/live_link.h"
+#include "../src/netplay_car.h"
+#include "../src/netplay_trace.h"
 #include "core/memory.h"
 #include "vfs/custom_map.h"
 
@@ -51,6 +53,12 @@ const float *camera_chase_eye() { static const float eye[3]{}; return eye; }  //
 
 EEState g_ee{};
 uint8_t *g_ram = nullptr;
+namespace netplay_car { bool is_human(uint32_t car) { return ee_r32(car + kType) == 0x50; } }
+namespace motion_watch {
+const Car &car(uint32_t) { static const Car none; return none; }
+const Clock &clock() { static const Clock none; return none; }
+void reset() {}
+}
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }

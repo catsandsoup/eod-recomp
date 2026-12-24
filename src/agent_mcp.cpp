@@ -780,6 +780,8 @@ private:
         std::map<int, Car> cars;
         const uint32_t v0 = s.value("vblank", 0u);
         uint32_t v1 = v0;
+        const bool jumps = get(a, "jumps", false);
+        if (jumps) command({{"cmd", "race.motion"}, {"reset", true}});
         t0 = Clock::now();
         double prev = 0;
         size_t samples = 0;
@@ -840,6 +842,23 @@ private:
         if (get(a, "per_car", false)) {
             out["columns"] = {"slot", "laps", "off_line_median", "off_line_p95", "top_speed_mps", "longest_stop_s", "damage", "wrecked"};
             out["table"] = std::move(table);
+        }
+        if (jumps) {
+            // Limits: no car hops more than 3 cm or 2 degrees, none stands still while it has speed, no world step is late or skipped.
+            const Json m = command({{"cmd", "race.motion"}});
+            Json bad = Json::array();
+            double hop = 0, turn = 0;
+            int frozen = 0;
+            for (const auto &c : m["cars"]) {
+                if (!c[1].get<bool>() && !c[2].get<bool>()) continue;   // a computer driver simulated here: the game's own crashes, no network
+                hop = std::max(hop, c[5].get<double>());
+                turn = std::max(turn, c[8].get<double>());
+                frozen += c[9].get<int>();
+                if (c[4].get<int>() || c[7].get<int>() || c[9].get<int>()) bad.push_back(c);
+            }
+            const Json &clock = m["clock"];
+            out["motion"] = {{"ok", bad.empty() && clock["late"] == 0 && clock["skipped"] == 0}, {"worst_hop_cm", r2(hop)}, {"worst_turn_deg", r2(turn)},
+                             {"times_frozen", frozen}, {"clock", clock}, {"fields", m["fields"]}, {"cars_over_the_limit", bad}};
         }
         Result result;
         result.data = std::move(out);
@@ -1115,8 +1134,8 @@ void Agent::add_tools() {
         {"game_command", "Send any live-link command (src/live_link.cpp execute_on_ee): sim {op: pause|resume|step, frames}, car.pose, car.reset, cam, freecam, ctl, map.load, race.cars, race.line, peek, poke. For engineering checks; test players' flows with the input tools.",
          R"j({"request":{"type":"object","description":"For example {\"cmd\":\"sim\",\"op\":\"pause\"}"}})j", {"request"},
          [this](const Json &a) { Result r; r.data = ask(a["request"]); return r; }},
-        {"race_measure", "Watch the running race: laps, distance from the racing line, stuck, fallen or reversed cars, game speed and frame rate. per_car adds one row per car.",
-         R"j({"seconds":{"type":"number","description":"Default 45"},"wait_for_cars_s":{"type":"number"},"stuck_s":{"type":"number"},"per_car":{"type":"boolean"}})j", {},
+        {"race_measure", "Watch the running race: laps, distance from the racing line, stuck, fallen or reversed cars, game speed and frame rate. per_car adds one row per car. jumps judges every car on every world step: motion.ok is true when no car hops over 3 cm or 2 degrees or stands still with speed, and no step is late or skipped.",
+         R"j({"seconds":{"type":"number","description":"Default 45"},"wait_for_cars_s":{"type":"number"},"stuck_s":{"type":"number"},"per_car":{"type":"boolean"},"jumps":{"type":"boolean"}})j", {},
          [this](const Json &a) { return measure_race(a); }},
         {"mod_pack", "Package a folder (DATA/..., optional preview.png) as an .eodmod and check it.",
          R"({"folder":{"type":"string"},"out":{"type":"string"},"kind":{"type":"string"},"title":{"type":"string"},"author":{"type":"string"},"description":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"id":{"type":"string","description":"keep the same id for a new version"},"version":{"type":"integer"},"overwrite":{"type":"boolean"}})",

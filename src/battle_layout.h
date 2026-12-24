@@ -216,6 +216,15 @@ constexpr uint32_t kTrailerDriverList = kWreckerList + ((kCtrlListSize + 15) & ~
 // the 0x30-byte block at 0x3D7238, its count +0x2C). Past 20 cars the flags ran over the block's count, the director
 // state at 0x3D7270 / 0x3D7288 / 0x3D72A8 and the announcer object pointer 0x3D72C0 (MemFree bad cookie at the race end).
 constexpr uint32_t kIncidentFlags = 0x000C6C00;  // uint8_t[kMaxCars]
+// Announcer race order (filled by 0x2568C0, cleared by 0x257050 / 0x257310), one byte per car, native 24 each:
+// car by place 0x4A0CF8, place by car now 0x4A0D10 and one update ago 0x4A0D28 (swapped through the pointers
+// 0x3D22C4 / 0x3D22C8), best place by car 0x4A0D40. Past 24 cars each ran into the next and into the "said" flags at
+// 0x4A0D58. The clear loop writes 5 cars a turn, so 130 bytes.
+constexpr uint32_t kAnnouncerStride = 0x90;
+constexpr uint32_t kAnnouncerOrder = 0x000C6C80;
+constexpr uint32_t kAnnouncerPlaceA = kAnnouncerOrder + kAnnouncerStride;
+constexpr uint32_t kAnnouncerPlaceB = kAnnouncerPlaceA + kAnnouncerStride;
+constexpr uint32_t kAnnouncerBest = kAnnouncerPlaceB + kAnnouncerStride;
 // Event list of the selected added track (src/mod_tracks.cpp): its mod_track.val, relocated in place.
 constexpr uint32_t kModTrackEves = 0x000C7000;
 constexpr uint32_t kModTrackEvesSize = 0x2000;
@@ -284,7 +293,8 @@ static_assert(kGuestEnd <= kGhostSlots && kGhostSlots + kMaxCars * 4 <= kInterlu
               kEveChassisHandles + kChassisCapacity * 4 <= kTexRemaps &&
               kTexRemapCap >= 32 + 4 * kMaxCars && kTexRemaps + kTexRemapCap * kTexRemapStride <= kDerbyAiList &&
               kDerbyAiList + kMaxCars * 4 + 4 <= kPaceCarList && kTrailerDriverList + kCtrlListSize <= kIncidentFlags &&
-              kIncidentFlags + kMaxCars <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= kSpecialEvent && kSpecialEvent + kSpecialEventSize <= kModCarVehicles && kModCarText + 32 <= 0x000FE000 &&
+              kIncidentFlags + kMaxCars <= kAnnouncerOrder && kMaxCars + 4 <= kAnnouncerStride &&
+              kAnnouncerBest + kAnnouncerStride <= kModTrackEves && kModTrackRecords + kModTrackRecordsSize <= kSpecialEvent && kSpecialEvent + kSpecialEventSize <= kModCarVehicles && kModCarText + 32 <= 0x000FE000 &&
               kKillDerbySize < 0x8000 && kTrailerMasterSize < 0x8000 && kFootballMasterSize < 0x8000 &&
               kModelSlots % 8 == 0 && kModelSlots < 0x8000);
 

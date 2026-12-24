@@ -1,10 +1,8 @@
-// trigger_driving_map.h - shared Xbox/PlayStation controller trigger-driving mapper.
+// trigger_driving_map.h - which controller button does what while driving (Config::drive_pad).
 //
-// When modern trigger-driving is active (RT = analog gas, LT = analog brake),
-// the native PS2 L2 action (Chicken Launch / Turbo Boost / Look Back) cannot stay
-// on LT without conflicting with braking. We auto-assign RB / R1 (when pressed
-// alone, without L1) to fire PAD_L2 (with full pressure) while preserving the
-// L1+R1 mod-combo modifier chord and keeping R3 as a secondary L2 alias.
+// A place on the controller is a PadButton bit; PAD_L2 and PAD_R2 mean the left and right trigger. The game's own
+// layout stays at its first set, so every action has one bit the game reads: Cross gas, Square brake, Triangle reverse,
+// R1 handbrake, L1 look back, Circle camera, L2 turbo or weapon, Select back on the track. Start always pauses.
 #pragma once
 #include "platform.h"
 
@@ -12,66 +10,51 @@
 
 namespace pad_mapping {
 
-// Modern trigger-driving remaps RT/LT -> Cross/Square and RB/R1 -> L2 ONLY while
-// driving gameplay is active and the overlay menu is closed, so RB/R1 tab
-// switching and L2/R2 mod reordering work in the overlay even when paused mid-race.
-inline bool should_use_modern_triggers(bool driving, bool menu_open) {
-    return driving && !menu_open;
-}
+enum DriveAction { DRIVE_GAS, DRIVE_BRAKE, DRIVE_REVERSE, DRIVE_HANDBRAKE, DRIVE_LOOK_BACK, DRIVE_CAMERA, DRIVE_WEAPON, DRIVE_RECOVER, DRIVE_COUNT };
+inline constexpr uint16_t kDriveBit[DRIVE_COUNT] = {PAD_CROSS, PAD_SQUARE, PAD_TRIANGLE, PAD_R1, PAD_L1, PAD_CIRCLE, PAD_L2, PAD_SELECT};
+struct DriveSet { const char *name; uint16_t pad[DRIVE_COUNT]; };
+// The first is ours; the other two are the original game's Normal and Type 2.
+inline constexpr DriveSet kDriveSets[] = {
+    {"Triggers", {PAD_R2, PAD_L2, PAD_TRIANGLE, PAD_SQUARE, PAD_L1, PAD_CIRCLE, PAD_R1, PAD_SELECT}},
+    {"Face buttons", {PAD_CROSS, PAD_SQUARE, PAD_TRIANGLE, PAD_R1, PAD_L1, PAD_CIRCLE, PAD_L2, PAD_SELECT}},
+    {"Shoulder buttons", {PAD_R2, PAD_L1, PAD_TRIANGLE, PAD_CIRCLE, PAD_CROSS, PAD_R1, PAD_L2, PAD_SELECT}}};
+// Every button an action can be moved to, in the order a list shows them.
+inline constexpr uint16_t kDriveButtons[] = {PAD_CROSS, PAD_CIRCLE, PAD_SQUARE, PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2,
+                                             PAD_SELECT, PAD_L3, PAD_R3, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
 
-inline void apply_gamepad_driving_layout(HostPadState &out,
-                                         uint8_t lt,
-                                         uint8_t rt,
-                                         bool modern_triggers,
-                                         bool graphics_chord,
-                                         uint8_t digital_threshold = 30) {
-    if (modern_triggers) {
-        // Physical face buttons (or a keyboard sharing this port) are full travel;
-        // partial trigger pressure must not reduce their existing pressure.
-        if (out.buttons & PAD_CROSS) out.pressure[6] = 255;
-        if (out.buttons & PAD_SQUARE) out.pressure[7] = 255;
+// Only while driving with the menu closed: menus and the Career's own screens read the plain buttons.
+inline bool should_use_modern_triggers(bool driving, bool menu_open) { return driving && !menu_open; }
 
-        const bool l1_held = (out.buttons & PAD_L1) != 0;
-        const bool r1_held = (out.buttons & PAD_R1) != 0;
-        const bool l1_r1_chord = l1_held && r1_held;
-
-        // Auto-assign RB/R1 (when pressed alone, not part of the L1+R1 mod chord)
-        // to PAD_L2 (Chicken Launch / Turbo Boost) with zero conflict with RT/LT.
-        if (r1_held && !l1_held) {
-            out.buttons &= ~PAD_R1;
-            out.buttons |= PAD_L2;
-            out.pressure[10] = 255;
-        }
-
-        // Stick clicks: R3 remains a secondary alias for PAD_L2 (unless the
-        // L1+R1+R3 graphics chord is active); L3 maps to PAD_R2 (reverse).
-        const uint16_t clicks = out.buttons & (PAD_L3 | PAD_R3);
-        out.buttons &= ~(PAD_L3 | PAD_R3);
-        if (clicks & PAD_R3) {
-            if (graphics_chord && l1_r1_chord) {
-                out.buttons |= PAD_R3;
-            } else {
-                out.buttons |= PAD_L2;
-                out.pressure[10] = 255;
-            }
-        }
-        if (clicks & PAD_L3) {
-            out.buttons |= PAD_R2;
-            out.pressure[11] = 255;
-        }
-
-        // Modern analog triggers: RT -> Cross (gas), LT -> Square (brake).
-        if (rt > digital_threshold) out.buttons |= PAD_CROSS;
-        if (lt > digital_threshold) out.buttons |= PAD_SQUARE;
-        if (rt > out.pressure[6]) out.pressure[6] = rt;
-        if (lt > out.pressure[7]) out.pressure[7] = lt;
-    } else {
-        // Classic PS2 layout (or in-menu): LT -> L2, RT -> R2.
-        if (lt > digital_threshold) out.buttons |= PAD_L2;
-        if (rt > digital_threshold) out.buttons |= PAD_R2;
+// `out` holds the plain buttons; lt and rt are the triggers.
+inline void apply_gamepad_driving_layout(HostPadState &out, uint8_t lt, uint8_t rt, bool driving,
+                                         const uint16_t (&map)[DRIVE_COUNT] = kDriveSets[0].pad, uint8_t digital_threshold = 30) {
+    const uint16_t lt_bit = lt > digital_threshold ? PAD_L2 : 0, rt_bit = rt > digital_threshold ? PAD_R2 : 0;
+    if (!driving) {
+        out.buttons |= lt_bit | rt_bit;
         if (lt > out.pressure[10]) out.pressure[10] = lt;
         if (rt > out.pressure[11]) out.pressure[11] = rt;
+        return;
     }
+    const uint16_t held = out.buttons | lt_bit | rt_bit;
+    // LB and RB together hold the cheat combinations: every plain button passes, none of their actions fire.
+    const bool combo = (held & (PAD_L1 | PAD_R1)) == (PAD_L1 | PAD_R1);
+    uint16_t free = held;  // buttons with no action of their own keep a useful one
+    out.buttons = combo ? out.buttons : held & PAD_START;
+    const auto press = [&](int action, uint8_t pressure) {
+        static constexpr int kPressure[DRIVE_COUNT] = {6, 7, 4, 9, 8, 5, 10, -1};
+        if (pressure > digital_threshold) out.buttons |= kDriveBit[action];
+        if (const int k = kPressure[action]; k >= 0 && pressure > out.pressure[k]) out.pressure[k] = pressure;
+    };
+    for (int a = 0; a < DRIVE_COUNT; ++a) {
+        press(a, map[a] == PAD_L2 ? lt : map[a] == PAD_R2 ? rt : !combo && held & map[a] ? 255 : 0);
+        free &= uint16_t(~map[a]);
+    }
+    if (combo) return;
+    if (free & PAD_CROSS) press(DRIVE_GAS, 255);
+    if (free & PAD_SQUARE) press(DRIVE_BRAKE, 255);
+    if (free & PAD_R3) press(DRIVE_WEAPON, 255);
+    if (free & PAD_L3) { out.buttons |= PAD_R2; out.pressure[11] = 255; }
+    out.buttons |= free & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
 }
 
 }  // namespace pad_mapping

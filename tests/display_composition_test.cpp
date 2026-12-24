@@ -13,6 +13,9 @@
 extern "C" { uint8_t *g_ram = nullptr; }
 uint64_t kernel_vblank_count() { return 0; }
 uint64_t kernel_menu_hold_frames() { return 0; }
+bool mac_app_quit_keys_held() { return false; }
+bool mac_app_close_button_held() { return false; }
+void mac_app_note_close_button() {}
 void gs_editor_preview_software_frame(bool) {} // no renderer/GS in this CPU-only display test
 uint64_t platform_time_us() { return 0; }
 bool mac_app_settings() { return false; }

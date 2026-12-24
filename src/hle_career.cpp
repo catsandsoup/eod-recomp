@@ -811,7 +811,7 @@ std::string guest_str(uint32_t a, size_t max) {
 // Opens a pick in the Unified UI and holds the game until the player answers (-1 = explicit back, -2 = cancel/close/unwind).
 int unified_pick(const unified_results::PickScreen &screen) {
     const char *headless = std::getenv("EOD_HEADLESS");
-    if ((headless && headless[0] == '1') || !g_config.unified_frontend) {
+    if (headless && headless[0] == '1') {
         return -2;
     }
     unified_results::eve_pick_open(screen);
@@ -830,11 +830,9 @@ int unified_pick(const unified_results::PickScreen &screen) {
 extern "C" void f_003711E8(void) {
     ee_w32(0x003E5B54, 0);
     unified_results::PickScreen eves;
-    eves.title = "CHOOSE EVE";
-    eves.back_label = "BACK TO FREE ROAM";
-    eves.back_help = "Leave Choose Eve and keep driving.";
+    eves.title = "CHOOSE AN EVE";
     if (guest_call(f_002E27F8, 2)) {
-        eves.note = "CAREER WON: NO EVES LEFT";
+        eves.note = "You have won this Career. There are no Eves left.";
     } else {
         const uint32_t rank = guest_call(f_002E0F10, 0);
         const uint32_t entries = guest_call(f_002E5238, 0);
@@ -846,9 +844,11 @@ extern "C" void f_003711E8(void) {
             if (listed < 41) ee_w32(0x004DD6D8 + 4 * listed, (uint32_t)eve);
             ++listed;
             const uint32_t info = guest_call(f_00125558, (uint32_t)eve);
-            const std::string track = guest_str(info + 0x08, 32);
-            eves.options.push_back({eve, guest_str(info + 0x28, 40), "[ ENTER EVE ]",
-                                    "Enter this Eve at " + track + ". Its field is drawn once and raced for every event."});
+            std::string track = guest_str(info + 0x08, 32);
+            if (track == "Springfield") track = "Ashland";  // the names every other page uses
+            else if (track == "Bemidji") track = "Hampton";
+            eves.options.push_back({.id = eve, .name = guest_str(info + 0x28, 40), .value = "At " + track,
+                                    .help = "An Eve at " + track + ". The same drivers race you in every event.", .track = track});
         }
         ee_w32(0x004DDAA8, std::min<uint32_t>(listed, 41));
     }
@@ -862,16 +862,16 @@ extern "C" void f_003711E8(void) {
         }
         // "Drive which car?" (0x36C0E8, retail 4 rows): every garage car (GarageExpansion up to 16).
         unified_results::PickScreen cars;
-        cars.title = "DRIVE WHICH CAR?";
-        cars.back_label = "BACK TO EVE LIST";
-        cars.back_help = "Choose a different Eve.";
+        cars.title = "WHICH CAR?";
+        cars.cars = true;
         const int current = (int)guest_call(f_002E2EC8, 0);
         const int count = (int)guest_call(f_002E1BB0, 0);
         cars.start = current;  // the car being driven, so a quick confirm never swaps it for the first in the garage
         for (int slot = 0; slot < count; ++slot) {
             const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
-            const std::string name = guest_str(guest_call(f_0012A460, vehicle) + 0x08, 32);
-            cars.options.push_back({slot, name, slot == current ? "[ DRIVING ]" : "[ DRIVE ]", "Race this Eve in your " + name + "."});
+            const uint32_t info = guest_call(f_0012A460, vehicle);
+            const std::string name = guest_str(info + 0x08, 32);
+            cars.options.push_back({.id = slot, .name = name, .value = slot == current ? "You are in it now" : "In your garage", .help = "Race this Eve in your " + name + ".", .car = ee_r32(info + 4), .now = slot == current});
         }
         const int slot = unified_pick(cars);
         if (slot == -1) continue;  // explicit Back -> return to Eve list

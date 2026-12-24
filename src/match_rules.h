@@ -23,9 +23,10 @@ struct Rules {
     int laps = 0;          // 1..kMaxLaps (online lobby; offline uses PendingOfflineMatch::laps)
     int targets = 0;       // 0 = default, -1 = ALL VS 1, 1..kMaxTargets = explicit target count
     int drivers = 0;       // dares: -1 easier, 1 harder computer drivers
+    int difficulty = 0;    // computer drivers: 0 = the event's own, 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend
     bool operator==(const Rules &o) const {
         return kills == o.kills && time_limit_s == o.time_limit_s &&
-               flags == o.flags && laps == o.laps && targets == o.targets && drivers == o.drivers;
+               flags == o.flags && laps == o.laps && targets == o.targets && drivers == o.drivers && difficulty == o.difficulty;
     }
 };
 
@@ -35,6 +36,8 @@ constexpr int kNativeFlags = 4, kMaxFlags = 99;
 constexpr int kMaxLaps = 50;
 constexpr int kTargetsAllVs1 = -1, kMaxTargets = 127;
 
+inline constexpr const char *kDifficulty[] = {"Rookie", "Pro", "Veteran", "Champ", "Legend"};  // the game's own names
+
 inline Rules clamp(Rules r) {
     r.kills = r.kills <= 0 ? 0 : std::min(r.kills, kMaxKills);
     r.time_limit_s = r.time_limit_s <= 0 ? 0 : std::clamp(r.time_limit_s, kMinTime, kMaxTime);
@@ -43,6 +46,7 @@ inline Rules clamp(Rules r) {
     if (r.targets < kTargetsAllVs1) r.targets = kTargetsAllVs1;
     else if (r.targets > kMaxTargets) r.targets = kMaxTargets;
     r.drivers = std::clamp(r.drivers, -1, 1);
+    r.difficulty = std::clamp(r.difficulty, 0, 5);
     return r;
 }
 
@@ -86,15 +90,22 @@ inline int step_value(int v, int dir, int min, int max, int (*step_of)(int)) {
     if (next > max) return v == max ? 0 : max;
     return next;
 }
+// The same for a goal whose usual number is known: 0 stands where that number is, and the ends meet.
+inline int step_goal(int v, int dir, int native, int max, int (*step_of)(int)) {
+    if (v <= 0) v = native;
+    const int next = dir >= 0 ? v + step_of(v) : v - step_of(v - 1);
+    const int to = next < 1 ? max : next > max ? (v == max ? 1 : max) : next;
+    return to == native ? 0 : to;
+}
 inline int step_kills(int v, int dir) {
-    return step_value(v, dir, 1, kMaxKills, [](int x) { return x < 20 ? 1 : x < 100 ? 5 : 50; });
+    return step_goal(v, dir, kNativeKills, kMaxKills, [](int x) { return x < 20 ? 1 : x < 100 ? 5 : 50; });
 }
 inline int step_time(int v, int dir) {
     return step_value(v, dir, kMinTime, kMaxTime, [](int x) { return x < 300 ? 30 : x < 900 ? 60 : 300; });
 }
 inline int step_laps(int v, int dir) { return step_value(v, dir, 1, kMaxLaps, [](int) { return 1; }); }
 inline int step_flags(int v, int dir) {
-    return step_value(v, dir, 1, kMaxFlags, [](int x) { return x < 20 ? 1 : 5; });
+    return step_goal(v, dir, kNativeFlags, kMaxFlags, [](int x) { return x < 20 ? 1 : 5; });
 }
 inline int step_targets(int v, int dir) {
     // Cycle: 0 (GAME DEFAULT) <-> -1 (ALL VS 1) <-> 2..kMaxTargets

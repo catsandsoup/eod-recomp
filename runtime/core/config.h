@@ -109,7 +109,17 @@ struct Config {
     bool mono = false;           // both ears hear everything
     // [Input] keyboard bindings: key names separated by commas (see key_code)
     std::string keys[KEY_COUNT];
-    bool vibration = true;
+    bool vibration[4] = {true, true, true, true};  // each player
+    // which button does what while driving, by pad_mapping::DriveAction (runtime/platform/trigger_driving_map.h)
+    uint16_t drive_pad[8] = {0x0200, 0x0100, 0x1000, 0x8000, 0x0400, 0x2000, 0x0800, 0x0001};
+    int quick_events = 1;            // Quick Race: 1 = one race, 3, 5 or 7 = an Eve of that many events
+    std::string own_eve_track, own_eve;  // the player's own Eve: its track, and "event|event|event"
+    int ai_difficulty = 2;           // computer drivers in Quick Race: 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend
+    bool lobbies_open_only = true, lobbies_no_mods = false;  // the public lobby list shows: only ones to join; none with mods
+    std::string lobbies_mode;        // only this mode, empty = any
+    int lobbies_sort = 0;            // 0 best, 1 fullest, 2 nearest first
+    bool kph = false;                // speeds in KPH, not MPH
+    std::string button_pictures = "auto";  // auto | xbox | playstation
     // per player (P1, P2) left-stick shaping, input mapping only (frontend::shape_axis):
     // inner dead zone %, outer saturation %, steering response curve (100 = linear)
     int stick_deadzone[2] = {0, 0};
@@ -121,13 +131,11 @@ struct Config {
 #ifndef _WIN32  // SDL3 input options
     int keyboard_port = -1;          // -1: automatic, 0: disabled, 1 or 2: player port
     std::string keyboard_layout = "racing"; // racing (context-aware WASD/arrows) | original (Key_* bindings)
-    std::string controller_layout = "modern"; // modern (default: RT = analog gas, LT = analog brake) | original (PS2 L2/R2)
 #endif
     // [System]
     std::string memcard_dir;  // empty: <game folder>/memcard
     std::string data_dir;     // empty: the executable's folder
     bool pause_in_menu = true;  // the game stops while the in-game menu (F1) is open
-    bool unified_frontend = true; // boot into Unified PLAY Hub at Main Menu (false = Classic PS2 Menus)
     bool fast_boot = true;      // instant PC boot: skip intros, title screen, memcard & loading holds
     bool skip_intros = true;    // skip startup .PSS intro movies (Atari / Infogrames / Monster Games)
     bool skip_memcard = true;   // skip PS2 memory card boot hold/prompt delays (save still loads)

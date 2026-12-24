@@ -221,7 +221,7 @@ static void test_verbose_mode(const fs::path &root) {
     CHECK(config_load(host_path_utf8(ini), loaded_off));
     CHECK(loaded_off.verbose_logging == false);
 
-    // 2. Environment variable override EOD_VERBOSE=1 overrides VerboseLogging=0
+    // 2. The settings file is the only source: EOD_VERBOSE=1 stopped overriding it on 2026-12-13
 #ifdef _WIN32
     _putenv_s("EOD_VERBOSE", "1");
 #else
@@ -229,7 +229,7 @@ static void test_verbose_mode(const fs::path &root) {
 #endif
     Config env_cfg;
     CHECK(config_load(host_path_utf8(ini), env_cfg));
-    CHECK(env_cfg.verbose_logging == true);
+    CHECK(env_cfg.verbose_logging == false);
 #ifdef _WIN32
     _putenv_s("EOD_VERBOSE", "");
 #else

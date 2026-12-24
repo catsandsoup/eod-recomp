@@ -18,7 +18,9 @@
 using namespace garage_relay;
 
 // A bad connection between every pair of players, for testing the game (never set on the live server).
-struct Trouble { double delay_ms = 0, jitter_ms = 0, loss = 0; bool on() const { return delay_ms > 0 || jitter_ms > 0 || loss > 0; } };
+struct Trouble { double delay_ms = 0, jitter_ms = 0, loss = 0; bool wifi = false; bool on() const { return delay_ms > 0 || jitter_ms > 0 || loss > 0 || wifi; } };
+// A laptop's Wi-Fi goes quiet for 30-110 ms every second or so, then delivers everything it held back at once.
+struct Radio { double quiet_until = 0, next_quiet = 0, last_due = 0; };
 struct Late { double due; Address to; std::vector<uint8_t> data; bool operator<(const Late &o) const { return due > o.due; } };
 
 static int month() { const std::time_t t = std::time(nullptr); std::tm u{}; gmtime_r(&t, &u); return u.tm_year * 12 + u.tm_mon; }
@@ -34,9 +36,10 @@ int main(int argc, char **argv) {
         else if (a == "--delay") { trouble.delay_ms = std::atof(next); ++i; }       // one way, milliseconds
         else if (a == "--jitter") { trouble.jitter_ms = std::atof(next); ++i; }     // up to this much more
         else if (a == "--loss") { trouble.loss = std::atof(next) / 100; ++i; }      // percent
+        else if (a == "--wifi") trouble.wifi = true;                               // every player is on Wi-Fi
         else if (a == "--lost-welcome") lost_welcome = true;                       // direct route: the host's WELCOME never arrives
         else { std::fprintf(stderr, "usage: garage_relay [--bind IP] [--port N] [--state FILE] [--relay-only]\n"
-                                    "testing: [--delay MS] [--jitter MS] [--loss PERCENT] [--lost-welcome]\n"); return 2; }
+                                    "testing: [--delay MS] [--jitter MS] [--loss PERCENT] [--wifi] [--lost-welcome]\n"); return 2; }
     }
     const int fd = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in me{}; me.sin_family = AF_INET; me.sin_port = htons(uint16_t(port));
@@ -57,6 +60,7 @@ int main(int argc, char **argv) {
     };
     struct Gateway { int fd = -1; Address guest, host; uint16_t port = 0; };
     std::map<uint16_t, Gateway> gateways;
+    std::map<uint64_t, Radio> radios;
     const Relay *relay_ptr = nullptr;
     Relay relay([&](const Address &to, const uint8_t *data, size_t n) {
         if (lost_welcome && data[4] == 'P' && !relay_ptr->hosting(to)) {
@@ -78,7 +82,16 @@ int main(int argc, char **argv) {
         if (!trouble.on() || data[4] != 'D') { transmit(to, data, n); return; }
         std::uniform_real_distribution<double> roll(0, 1);
         if (roll(dice) < trouble.loss) return;
-        late.push({clock() + (trouble.delay_ms + roll(dice) * trouble.jitter_ms) / 1000, to, {data, data + n}});
+        double due = clock() + (trouble.delay_ms + roll(dice) * trouble.jitter_ms) / 1000;
+        if (trouble.wifi) {
+            Radio &radio = radios[uint64_t(to.ip) << 16 | to.port];
+            if (due >= radio.next_quiet) {
+                if (radio.next_quiet > 0) radio.quiet_until = due + .03 + .08 * roll(dice);
+                radio.next_quiet = due + .3 + 1.8 * roll(dice);
+            }
+            due = radio.last_due = std::max({due, radio.quiet_until, radio.last_due + 1e-5});   // in order
+        }
+        late.push({due, to, {data, data + n}});
     }, secret, direct && !trouble.on());
     relay_ptr = &relay;
     int current = month();

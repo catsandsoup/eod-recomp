@@ -14,9 +14,39 @@
 #include "battle_layout.h"
 #include "career_upgrades.h"
 #include "platform/platform.h"
+#include "mod_cars.h"
+#include "native_save.h"
+#include "native_garage.h"
+#include "netplay_car.h"
+#include "paint_studio.h"
 
 EEState g_ee{};
 uint8_t *g_ram = nullptr;
+
+// The Paint Shop is closed throughout.
+namespace native_garage { uint32_t live_owner() { return 0; } bool live_body_matrix(float *) { return false; } }
+namespace netplay_car { bool read(uint32_t, State &) { return false; } }
+namespace paint_studio {
+Studio &Studio::instance() { alignas(Studio) static unsigned char closed[sizeof(Studio)]{}; return reinterpret_cast<Studio &>(closed); }
+CameraBasis Studio::get_camera_basis() const { return {}; }
+}
+
+namespace mod_cars { uint32_t disc_vehicle_count() { return MEM_LW(0x439700); } const Driver *driver(uint32_t) { return nullptr; } }
+namespace native_save {
+std::string profile_path() { return "none"; }
+bool has_valid_save() { return false; }
+bool load_into_ee() { return false; }
+bool save_from_ee() { return false; }
+}
+extern "C" void f_002DD5B8() {}
+extern "C" void f_002DD718() {}
+extern "C" void f_002E0138() {}
+extern "C" void f_002E1638() {}
+extern "C" void f_002E2420() {}
+extern "C" void f_00171110() {}
+extern "C" void f_001D94D8() {}
+extern "C" void f_0016FF70_orig() {}
+extern "C" void f_003698E8_orig() {}
 
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
@@ -83,8 +113,6 @@ extern "C" void f_0036E9C0_orig() {
     s_buyscreen_orig_calls++;
     if (s_buyscreen_hook) s_buyscreen_hook();
 }
-static int s_get_slot_orig_calls;
-extern "C" void f_00370DD8_orig() { s_get_slot_orig_calls++; g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002DFDF8_orig() { g_ee.r[2].sd[0] = 0x01; }
 extern "C" void f_002DED18_orig() { g_ee.r[2].sd[0] = 4; }
 extern "C" void f_002E1BB0_orig() { g_ee.r[2].sd[0] = 4; }
@@ -95,16 +123,12 @@ extern "C" void decomp_career_validate_part_purchase(void) { f_002DED18_orig(); 
 extern "C" void decomp_career_garage_get_count(void) { f_002E1BB0_orig(); }
 extern "C" void decomp_career_garage_add_car(void) { f_002E1BC0_orig(); }
 extern "C" void decomp_career_garage_get_tuning(void) { f_002E1380_orig(); }
-extern "C" void f_0016F4E8_orig() {}
-extern "C" void f_0016F748_orig() {}
 extern "C" void f_0012BEB8_orig() { g_ee.r[2].sd[0] = 0; }
 extern "C" void f_0016F480() {}
 extern "C" void f_002DE250() { g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002E2318() {}
 extern "C" void f_002E23A8() {}
 extern "C" void f_002E2420_orig() {}
-extern "C" void f_0016F4E8();
-extern "C" void f_0016F748();
 extern "C" void f_002DFDF8();
 extern "C" void f_002DED18();
 extern "C" void f_002E1BB0();
@@ -120,7 +144,6 @@ extern "C" void f_002E35F0();
 extern "C" void f_001741C0();
 extern "C" void f_003702F0();
 extern "C" void f_0036E9C0();
-extern "C" void f_00370DD8();
 
 static int failures = 0;
 static void check(bool ok, const char *what) {
@@ -328,31 +351,6 @@ int main() {
         f_003702F0();
         check(s_banner.find("PAGE 2 OF 2") != std::string::npos, "live paging: L2/R2 advanced to page 2");
         check(MEM_LW(0x4AB130) != 0, "dealer slots updated with new car index");
-
-        // Test get_slot_for_car with vehicle in yard vs vehicle off-page
-        g_ee.r[4].uw[0] = 800; // in yard
-        s_get_slot_orig_calls = 0;
-        f_00370DD8();
-        check(s_get_slot_orig_calls == 1, "in-yard vehicle delegates to orig");
-
-        g_ee.r[4].uw[0] = 999; // off-page car
-        MEM_SW(0x004DD388 + 0x280, 3); // UI row 3 selected
-        s_get_slot_orig_calls = 0;
-        f_00370DD8();
-        check(s_get_slot_orig_calls == 0 && g_ee.r[2].sd[0] == 3, "off-page vehicle returns UI slot 3 without panic");
-
-        // Verify f_0016F748 and f_0016F4E8 prevent 'car 10 not found' panic:
-        const uint32_t home_obj = 0x65000;
-        MEM_SW(0x3CDA04, home_obj);
-        for (int s = 0; s < 5; s++) MEM_SW(home_obj + 0x4BC + 4 * s, 5 + s); // Page 0 had cars 5..9
-        g_ee.r[4].uw[0] = home_obj;
-        g_ee.r[5].uw[0] = 10; // Page 1 car 10 queried
-        f_0016F748();
-        check(g_ee.r[2].sd[0] == 0, "f_0016F748 maps car 10 to slot 0 without panic");
-
-        g_ee.r[4].uw[0] = 10;
-        f_0016F4E8();
-        check(g_ee.r[2].sd[0] == 0, "f_0016F4E8 maps car 10 to slot 0 without panic");
 
         // Live page cycle backward via PAD_L1 (gamepad L1 / keyboard Q)
         career_vblank(PAD_L1);

@@ -15,7 +15,9 @@ const char *const kKeys[] = {"Enter", "Esc", "Space", "R", "Q", "E", "PgUp", "Pg
 }  // namespace
 
 std::string upper(std::string t) { for (char &c : t) c = char(toupper((unsigned char)c)); return t; }
-double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+static double g_passed = 0;
+void pass(double s) { g_passed += s; }
+double seconds() { return g_passed + std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 Input Kit::settle(const Input &given) {
     Input in = given;

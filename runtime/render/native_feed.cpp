@@ -805,6 +805,7 @@ constexpr uint32_t kSpriteReserveRa = 0x364584; // reserve in 0x364548 (simple e
 constexpr uint32_t kAtlasReserveRa = 0x3642F4;  // reserve in 0x3642B8 (atlas effect sprites)
 constexpr uint32_t kMlist = 0x4D6F10;           // the mlist 0x358BD0 draws (set by 0x3582B8)
 constexpr uint32_t kMaterialPacket = 0x4D7C54;  // material packet 0x35BA10 sends (sun quad for 0x6A)
+constexpr uint32_t kDefaultMaterialPacket = 0x4D7C5C;  // this frame's packet for records without their own (0x35A6E0)
 bool g_in_water = false;
 bool g_in_flare = false;
 bool g_in_shadow = false;
@@ -1364,7 +1365,7 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
         g_cooked_world_packets.erase_overlap(addr, end, [](const WorldSubmission &) { return 16u; });
     if (!g_scene_clear_packets.empty())
         g_scene_clear_packets.erase_overlap(addr, end, [](const SceneClear &sc) {
-            return (scene_clear_qwc(sc.target) + 1u) * 16u;
+            return (scene_clear_qwc(sc) + 1u) * 16u;
         });
     if (clear) g_scene_clear_packets.insert_or_assign(addr, *clear);
     if (!g_display_copy_packets.empty())
@@ -1417,10 +1418,10 @@ void ee_packet_reserved(uint32_t addr, uint32_t qwc, uint32_t ra, const SceneCle
 }
 
 bool take_scene_clear(uint32_t dma_tag, uint32_t qwc, SceneClear &clear) {
-    if ((qwc != kSceneClearDirectQwc && qwc != 6) || !scene_clear_enabled()) return false;
+    if (qwc < 6 || qwc > kSceneClearDirectQwc || !scene_clear_enabled()) return false;
     FeedLock lk;
     return g_scene_clear_packets.take(dma_tag, [&](const SceneClear &sc) {
-        return qwc == scene_clear_qwc(sc.target);
+        return qwc == scene_clear_qwc(sc);
     }, clear);
 }
 
@@ -1610,6 +1611,16 @@ void apply_material() {
     if (m == g_applied && g_applied_frame == g_frame_vb) return;
     g_applied = m;
     g_applied_frame = g_frame_vb;
+    if (m && m == MEM_LW(kDefaultMaterialPacket)) {
+        // 0x35A6E0 unpacks 80 zero qwords at 0x8F itself, not through 0x35A810: no dents. Without this a cockpit's
+        // parts keep the dents of whichever car was drawn before them. Packet memory is reused, so look here first.
+        for (uint32_t q = 0x8F; q < 0x8F + 80; q++) {
+            std::memset(g_vu[q], 0, sizeof g_vu[q]);
+            g_vu_from[q] = m;
+            g_vu_comps[q] = 3;
+        }
+        return;
+    }
     auto it = g_uploads.find(m);
     if (it == g_uploads.end()) return;
     const Upload &u = it->second;

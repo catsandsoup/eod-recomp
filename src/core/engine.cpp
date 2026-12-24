@@ -140,8 +140,9 @@ fs::path expected_track_path(const Engine& e, std::string_view track) {
     if (const auto slash = t.find_last_of("/\\"); slash != std::string::npos) t.erase(0, slash + 1);
     for (std::string_view ext : {".eodtrack", ".trk"})
         if (t.size() > ext.size() && t.compare(t.size() - ext.size(), ext.size(), ext) == 0) t.resize(t.size() - ext.size());
-    // Player-facing names whose disc file stem differs (8.3 names on the retail disc).
+    // Player-facing names whose disc file stem differs (8.3 names on the retail disc, and the event lists' own names).
     static constexpr struct { std::string_view name, stem; } kAliases[] = {
+        {"ashland", "spring_1"},  {"hampton", "bemidji"},      {"home", "homebase"},
         {"woodly", "afton"},      {"springfield", "spring_1"}, {"emptytrack", "emptyt_1"}, {"homeba_1", "homebase"},
         {"dennis_1", "dennison"}, {"hastin_1", "hastings"},    {"mankat_1", "mankato"},    {"bemidj_1", "bemidji"},
     };

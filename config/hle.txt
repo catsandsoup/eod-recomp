@@ -484,3 +484,5 @@
 002D4698 replace  # PaintShopSaveLegacyPant: no-op, skips legacy 256x256 PS2 Pant memory card bake (src/hle_paintkit.cpp)
 0034E8D0 wrap     # Paint Studio pillarbox skip: clears a0 when Paint Studio is active (src/hle_paintkit.cpp)
 00335518 wrap     # connected controller count: the seats joined in the Unified UI
+0015EA98 wrap DriverStrength  # Quick Race and lobby difficulty (src/session_start.cpp)
+00114330 wrap     # the original pause menu opens: never during an online race (src/netplay_trace.cpp)

@@ -19,7 +19,7 @@ namespace netplay {
 // 20: variable-sized, losslessly encoded room appearance with explicit baked dimensions.
 // 19: bounded baked room appearances with host verification.
 // 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 26;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 27;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
@@ -78,6 +78,7 @@ inline void put_rules(Writer &w, const match_rules::Rules &r) {
     w.u8(static_cast<uint32_t>(c.flags)); w.u8(static_cast<uint32_t>(c.laps));
     w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.targets)));
     w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.drivers)));
+    w.u8(static_cast<uint32_t>(c.difficulty));
 }
 inline match_rules::Rules get_rules(Reader &r) {
     match_rules::Rules out;
@@ -86,6 +87,7 @@ inline match_rules::Rules get_rules(Reader &r) {
     if (!r.ok) return match_rules::Rules{};
     if (r.p < r.e) out.targets = static_cast<int>(static_cast<int8_t>(r.u8()));
     if (r.p < r.e) out.drivers = static_cast<int>(static_cast<int8_t>(r.u8()));
+    if (r.p < r.e) out.difficulty = static_cast<int>(r.u8());
     return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
 }
 inline void put_event_results(Writer &w, const std::vector<EventResultRow> &rows) {

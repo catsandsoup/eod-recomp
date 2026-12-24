@@ -429,6 +429,37 @@ int main() {
     for (const auto &entry : fs::directory_iterator(fs::path(dest).parent_path()))
         CHECK(entry.path().filename().string().find("disc.partial.") != 0);
 
+    // A stopped import goes on from the files it finished, and a file damaged since is noticed and copied again.
+    {
+        const std::string part = tmp + "/resume/disc", work = part + ".unfinished";
+        uint64_t whole = 0;
+        r = disc_import(iso_path, part, id, [&](uint64_t done, uint64_t total, const std::string &) { whole = total; return done < total / 3; });
+        CHECK(r.status == DiscStatus::Cancelled && !fs::exists(part) && fs::exists(work + ".list"));
+        CHECK(slurp(work + "/SLUS_209.10") == elf);
+        // the right size with the wrong contents: only reading it back can tell
+        auto bad = elf;
+        bad[bad.size() / 2] ^= 1;
+        spit(work + "/SLUS_209.10", bad);
+        r = disc_import(iso_path, part, id);
+        CHECK(r.status == DiscStatus::IoError && !fs::exists(part));
+        uint64_t last = 0;
+        r = disc_import(iso_path, part, id, [&](uint64_t done, uint64_t total, const std::string &) { CHECK(done >= last && total == whole); last = done; return true; });
+        CHECK(r.ok() && last == whole);
+        CHECK(slurp(part + "/SLUS_209.10") == elf && disc_check_folder(part, id).ok());
+        CHECK(!fs::exists(work) && !fs::exists(work + ".list"));
+        // an unfinished copy beside an installed one is dropped at the next start
+        r = disc_import(iso_path, part, id, [](uint64_t done, uint64_t total, const std::string &) { return done < total / 3; });
+        CHECK(r.status == DiscStatus::Cancelled && fs::exists(work));
+        CHECK(disc_recover_install(part).ok() && !fs::exists(work) && disc_check_folder(part, id).ok());
+    }
+    // Finding a copy: other images are passed over, one folder down is looked into.
+    CHECK(disc_check(iso_path, id).ok() && disc_check(dest, id).ok() && disc_check(tmp + "/junk.iso", id).status == DiscStatus::NotDisc);
+    fs::create_directories(tmp + "/look/deeper");
+    spit(tmp + "/look/junk.iso", pattern(50000, 6));
+    CHECK(disc_find({tmp + "/nowhere", tmp + "/look"}, id).empty());
+    spit(tmp + "/look/deeper/mine.iso", img);
+    CHECK(fs::path(disc_find({tmp + "/nowhere", tmp + "/look"}, id)).filename() == "mine.iso");
+
     // A file where the parent folder should be is a player-visible error.
     spit(tmp + "/blocked", pattern(10, 2));
     r = disc_import(iso_path, tmp + "/blocked/disc", id);

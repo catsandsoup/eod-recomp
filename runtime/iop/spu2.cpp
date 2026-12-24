@@ -743,6 +743,7 @@ void spu2_update() {
         for (int16_t &x : buf) x = (int16_t)((x * v) >> 8);
     }
     overlay_mix_audio(buf.data(), frames);  // the front end's menu sounds (runtime/ui)
+    if (g_config.mono) for (size_t i = 0; i + 1 < buf.size(); i += 2) buf[i] = buf[i + 1] = int16_t((int(buf[i]) + buf[i + 1]) / 2);
     dump_audio(buf.data(), frames);
     // (Sound can be switched on and off in the in-game menu)
     static bool tried = g_audio_open;

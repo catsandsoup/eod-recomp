@@ -6440,7 +6440,8 @@ bool gs_clear_scene(const gs::Env &env, const SceneClear &clear, const int *boun
     flush();
 
     gs::hw::NativeSurfaces surfaces{};
-    const bool depth_only = clear.target == SceneClearTarget::Depth || clear.target == SceneClearTarget::RectDepth;
+    const bool depth_only = clear.target == SceneClearTarget::Depth || clear.target == SceneClearTarget::RectDepth ||
+        clear.target == SceneClearTarget::ViewDepth;
     const bool bootstrap = clear.target == SceneClearTarget::Bootstrap;
     if (!bounds) g_r.sun_view.reset();
     const uint32_t rows = bounds ? bounds[3] : (bootstrap ? env.scy1 + 1 : 448);
@@ -7336,7 +7337,8 @@ bool gs_draw(const gs::Env &e, const gs::Vertex &v, const gs::Vertex *b, const g
                 OnlyClear &oc = g_only_clears[(uint32_t)e.fbp];
                 oc.depth = true;
                 oc.z = (float)((double)v.z / depth_range(e.zpsm));
-                if ((e.fbmsk & 0xFFFFFFu) != 0xFFFFFFu) {
+                const bool depth_only = e.ate && e.atst == 0 && e.afail == 2;  // alpha NEVER, ZB_ONLY
+                if ((e.fbmsk & 0xFFFFFFu) != 0xFFFFFFu && !depth_only) {
                     oc.color = true;
                     oc.r = v.r / 255.0f;
                     oc.g = v.g / 255.0f;

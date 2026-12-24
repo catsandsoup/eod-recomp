@@ -10,6 +10,8 @@ bool mac_app_prepare(std::string &data, const std::string &config, bool headless
 bool mac_app_prepare(std::string &data, const std::string &config, bool headless, const DiscId &id, std::string *problem);
 // Remembers a verified disc folder in place or installs an image into Application Support/disc.
 std::string mac_app_install_disc(const std::string &source, const std::string &config, const DiscId &id);
+// The first start: always copies, so a USB stick can go afterwards. Returns "" or a message for the player.
+std::string mac_app_copy_disc(const std::string &source, const std::string &config, const DiscId &id, const DiscProgress &progress);
 bool mac_app_settings();
 // Integrated content (Phantom, Battle, NASCAR Cup + native) is activated automatically before
 // streaming starts; there is no player-facing chooser. EOD_MOD_DIR is the developer override and

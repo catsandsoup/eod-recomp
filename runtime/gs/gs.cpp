@@ -1240,14 +1240,16 @@ constexpr uint64_t kClearStripTag = 0x2000000000008014ull;
 constexpr uint64_t kClearStripRegs = 0x55;
 
 bool matches_clear_packet(const native::SceneClear &clear, const uint8_t *packet, uint32_t qwc) {
-    if (scene_capture::g_on || scene_emit::capture_requested() || qwc != native::kSceneClearDirectQwc) return false;
+    if (scene_capture::g_on || scene_emit::capture_requested() || qwc != native::scene_clear_qwc(clear)) return false;
+    const uint64_t strips = uint64_t(clear.right - clear.left) / 32;
     const uint64_t header[][2] = {
         {0x3003400000000001ull, 0x1ee},
-        {clear.target == native::SceneClearTarget::Depth ? kDepthClearTest : 0x30000, 0x47},
+        {clear.target == native::SceneClearTarget::Depth || clear.target == native::SceneClearTarget::ViewDepth
+             ? kDepthClearTest : 0x30000, 0x47},
         {clear.zbuf, 0x4e},
         {(clear.rgba & 0xffu) | ((uint64_t)((clear.rgba >> 8) & 0xffu) << 32),
          ((clear.rgba >> 16) & 0xffu) | ((uint64_t)(clear.rgba >> 24) << 32)},
-        {kClearStripTag, kClearStripRegs},
+        {(kClearStripTag & ~0x7fffull) | strips, kClearStripRegs},
     };
     if (memcmp(packet, header, sizeof header) != 0) return false;
     for (int x = clear.left; x < clear.right; x += 32) {
@@ -1307,7 +1309,8 @@ bool apply_movie_clear(const uint8_t *packet, uint32_t caller) {
 
 bool apply_rect_clear(const native::SceneClear &clear, const uint8_t *packet, uint32_t qwc) {
     const auto &ctx = st.ctx[0];
-    const bool depth_only = clear.target == native::SceneClearTarget::RectDepth;
+    const bool strips = clear.target == native::SceneClearTarget::ViewDepth;
+    const bool depth_only = strips || clear.target == native::SceneClearTarget::RectDepth;
     const uint64_t test = depth_only ? kDepthClearTest : 0x30000;
     const auto xy = [](int x, int y) { return uint64_t(uint32_t(x) << 4) | (uint64_t(uint32_t(y) << 4) << 32); };
     const uint64_t first = xy(clear.left, clear.top), last = xy(clear.right, clear.bottom);
@@ -1315,7 +1318,8 @@ bool apply_rect_clear(const native::SceneClear &clear, const uint8_t *packet, ui
     const uint64_t color_hi = ((clear.rgba >> 16) & 255) | (uint64_t(clear.rgba >> 24) << 32);
     const uint64_t expected[] = {0x5003400000008001ull, 0x551ee, test, 0x47, clear.zbuf, 0x4e,
                                  color_lo, color_hi, first, 0, last, 0};
-    if (qwc != sizeof expected / 16 || memcmp(packet, expected, sizeof expected) ||
+    if ((strips ? !matches_clear_packet(clear, packet, qwc)
+                : qwc != sizeof expected / 16 || memcmp(packet, expected, sizeof expected)) ||
         scene_capture::g_on || scene_emit::capture_requested() || (modern::g_on && modern::live()) || g_trace ||
         !native::enabled() || !hw::g_on || (g_path[GIF_PATH2].in_packet && g_path[GIF_PATH2].nloop) ||
         !(st.prmodecont & 1) || st.scanmsk || ctx.frame != 0xa008c || clear.zbuf != 0x0a000118)
@@ -1338,15 +1342,19 @@ bool apply_rect_clear(const native::SceneClear &clear, const uint8_t *packet, ui
         if (!depth_only) vram_mark(env.fbp, env.fbw, env.fpsm_mem, rect[0], rect[1], rect[2]-rect[0], rect[3]-rect[1]);
         vram_mark(env.zbp, env.fbw, env.zpsm, rect[0], rect[1], rect[2]-rect[0], rect[3]-rect[1]);
     }
-    packed_reg(5, first, 0, false);
+    packed_reg(5, strips ? xy(clear.right - 32, clear.top) : first, 0, false);
     packed_reg(5, last, 0, false);
     auto &path = g_path[GIF_PATH2];
     path = PathState{};
-    path.tag_lo = expected[0]; path.tag_hi = expected[1]; path.nreg = 5; path.eop = true;
+    path.tag_lo = strips ? (kClearStripTag & ~0x7fffull) | uint64_t(clear.right - clear.left) / 32 : expected[0];
+    path.tag_hi = strips ? kClearStripRegs : expected[1];
+    path.nreg = strips ? 2 : 5;
+    path.eop = true;
     return true;
 }
 bool apply_scene_clear(const native::SceneClear &clear, const uint8_t *packet, uint32_t qwc) {
-    if (native::is_rect_clear(clear.target)) return apply_rect_clear(clear, packet, qwc);
+    if (native::is_rect_clear(clear.target) || clear.target == native::SceneClearTarget::ViewDepth)
+        return apply_rect_clear(clear, packet, qwc);
     const auto &ctx = st.ctx[0];
     const bool depth_only = clear.target == native::SceneClearTarget::Depth;
     const bool bootstrap = clear.target == native::SceneClearTarget::Bootstrap;
@@ -2241,7 +2249,7 @@ uint64_t run_cmds(const uint8_t *c, size_t size, bool live) {
                 if (g_have_ordered_scene_clear) {
                     g_have_ordered_scene_clear = false;
                     const uint32_t tag = g_ordered_scene_clear.target == native::SceneClearTarget::ColorAndDepth ? kGifSceneClear : 0;
-                    if (h[2] == tag && h[3] == native::scene_clear_qwc(g_ordered_scene_clear.target) * 16 &&
+                    if (h[2] == tag && h[3] == native::scene_clear_qwc(g_ordered_scene_clear) * 16 &&
                         apply_scene_clear(g_ordered_scene_clear, d, h[3] / 16)) break;
                 }
                 if (h[2] == kGifDisplayCopy && h[3] == native::kDisplayCopyDirectQwc * 16 && g_have_ordered_display_copy) {

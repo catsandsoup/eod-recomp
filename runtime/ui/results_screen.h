@@ -2,7 +2,7 @@
 // Replaces the retail post-race screen ("You Finished Nth In The Event / Continue / View Replay"), whose
 // awards record holds 20 finishers (eve_info 0x1314, clamps 0x200B8C / 0x200CE0 / 0x201BB8).
 // Data: race_results::collect() (src/race_results.h) fills RaceResults from the game's own results struct.
-// Drawn by frontend_draw::draw_results from overlay_frame (runtime/ui/overlay_core.cpp) while active().
+// Shown by race_screens.cpp while active().
 #pragma once
 #include <cstdint>
 #include <string>
@@ -47,7 +47,7 @@ struct RaceResults {
     bool eve_final = false;             // the Eve is complete
 };
 
-enum class Choice : uint8_t { None, Continue, Restart };
+enum class Choice : uint8_t { None, Continue, Restart, Replay };
 
 // Opens the results view over everything (game, hub). Thread-safe; replaces any open results.
 void show(const RaceResults &results);
@@ -55,6 +55,24 @@ void hide();
 bool active();
 // The open view belongs to a waiting game loop (Career Eve): the overlay does not act on its choice.
 bool game_owned();
+void answer(Choice c);  // from the results page: closes the view
+// "Watch the replay": src/race_replay.cpp plays it on the game thread, the results page draws over it.
+struct Replay {
+    enum class Command : uint8_t { None, PlayPause, Restart, NextCar, CarBefore, Camera, Stop };
+    bool on = false, playing = false;
+    int camera = 0;   // 0..4
+    int slot = -1;    // the car being watched
+    float at = 0;     // 0..1
+};
+Replay replay();
+void replay_do(Replay::Command c);   // menu
+void replay_begin();                 // game thread, as the next three
+Replay::Command replay_take();
+void replay_say(const Replay &now);
+void replay_end();
+// The page may offer the replay: the game waits at the end of the race, which is still loaded.
+void allow_replay(bool on);
+bool replay_allowed();
 // The player's decision (Accept = Continue, Reset = Restart), consumed once. Lifecycle polls this after show().
 Choice take_choice();
 
@@ -75,9 +93,13 @@ void set_scroll(int first_visible, int visible_rows);
 struct PickOption {
     int id = -1;                  // Eve index (0x3C4D08 + eve * 0x84) or garage slot
     std::string name, value, help;
+    std::string track;            // its picture ("" none)
+    uint32_t car = 0;             // its portrait (vehicle number)
+    bool now = false;             // the one being driven
 };
 struct PickScreen {
-    std::string title, note, back_label, back_help;  // note: shown under the title ("" none)
+    std::string title, note;      // note: shown when there is nothing to choose
+    bool cars = false;            // garage cars, not Eves
     std::vector<PickOption> options;
     int start = 0;  // the option highlighted first
 };
@@ -87,6 +109,9 @@ bool eve_pick_take_open();       // overlay: true once after eve_pick_open (open
 PickScreen eve_pick_screen();
 void eve_pick_answer(int id);    // overlay: closes the pick
 bool eve_pick_take(int &id);     // game thread: true once answered
+// Answered, and the page still stands while the game runs on to its next choice (or closes the menu).
+bool eve_pick_closing();
+void eve_pick_closed();
 
 // "1st", "2nd", "23rd", "111th", "128th".
 std::string ordinal(int n);

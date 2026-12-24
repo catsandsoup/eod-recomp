@@ -557,7 +557,8 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
     const bool moved = s.name != page_;
     if (moved) { page_ = s.name; page_t_ = now_; ring_ready_ = false; if (s.tabs.empty()) line_ready_ = false; }
     // the picture
-    if (s.over_race) {
+    if (s.bare) fade(-ox_ / u_, 820, W_ + ox_ / u_, 1080, rgb(0x0d0f12, 0), rgb(0x0d0f12, contrast_ ? 255 : 225), false);
+    else if (s.over_race) {
         dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0x0d0f12, contrast_ ? 235 : 120));
         const float e0 = -ox_ / u_, e1 = W_ + ox_ / u_;
         fade(e0, 0, W_ * 0.6f, 1080, rgb(0x0d0f12, 225), rgb(0x0d0f12, 0), true);
@@ -629,7 +630,8 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
     if (s.side) {
         const bool lines = s.kind == K::Lines;
         const float gap = 48, n = float(s.columns.size()), w = (W_ - 192 - gap * (n - 1)) / n, x = narrow() ? 740.0f : 880.0f;
-        const Box b = lines ? Box{W_ - 96 - w, base + side_y_ + 10 - sc, w, bottom_ - (base + side_y_ + 10 - sc) - 6} : Box{x, 150, W_ - 96 - x, bottom_ - 150};
+        const float tx = std::max(W_ * 0.66f, W_ - 96 - 660);
+        const Box b = s.bare ? Box{96, 54, W_ - 192, bottom_ - 54} : s.kind == K::Tiles ? Box{tx, 138, W_ - 96 - tx, top_ - 150} : lines ? Box{W_ - 96 - w, base + side_y_ + 10 - sc, w, bottom_ - (base + side_y_ + 10 - sc) - 6} : Box{x, 150, W_ - 96 - x, bottom_ - 150};
         if (b.h > 120) s.side(b);
     }
     if (at >= 0 && !dialog_open_) {

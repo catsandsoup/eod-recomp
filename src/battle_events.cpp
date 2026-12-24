@@ -45,6 +45,7 @@ constexpr uint32_t kEves = 0x003C4D08, kEveStride = 0x84, kEveCapacity = 40;
 constexpr uint32_t kEveCount = 0x003C4CF4, kContestCount = 0x003C4CF8, kMode = 0x003C4C04;
 constexpr uint32_t kRoots = 0x003C4C70, kRootCount = 0x003C4CF0; // 0x124870 records every VAL root
 constexpr uint32_t kBattle = 0x18000224;
+constexpr uint32_t kStuntMan = 0x0C00011B;  // the event type
 constexpr uint32_t kArcade = 0x12F, kMulti = 0x131, kCareerMode = 0x130;
 constexpr uint32_t kSectionVtable = 0x003F21B0;
 constexpr uint32_t kRootVtable = 0x003F2190;
@@ -615,4 +616,18 @@ extern "C" void f_001515B8(void) {
         }
     }
     f_001515B8_orig();
+    // Some unused stunt courses still ask for a floating arrow the disc no longer has. Its arrow sign takes the place.
+    if (object(contest, 0x28) && ee_r32(contest + 8) == kStuntMan) {
+        uint32_t count = 0;
+        const uint32_t sections = battle_events_sections(ee_r32(kExternalRoot), count);
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t pairs = ee_r32(sections + i * 0x1C + 0x10), n = ee_r32(sections + i * 0x1C + 0xC);
+            if (n > 1024 || !object(pairs, n * 8)) continue;
+            for (uint32_t k = 0; k < n; ++k) {
+                const uint32_t value = ee_r32(pairs + k * 8 + 4);
+                constexpr char sign[] = "arrow_wall";
+                if (string_equals(value, "arrow_floater")) for (uint32_t c = 0; c < sizeof sign; ++c) ee_w8(value + c, uint8_t(sign[c]));
+            }
+        }
+    }
 }

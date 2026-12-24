@@ -118,62 +118,7 @@ void test_4_1_native_resolution_and_ui() {
         host.resolutions.erase(std::unique(host.resolutions.begin(), host.resolutions.end()), host.resolutions.end());
     }
     menu.set_host(host);
-    menu.set_tab(frontend::Tab::Graphics);
-    menu.open();
-
-    auto find_row = [&](const std::string &id) -> int {
-        const auto &rows = menu.rows();
-        for (size_t i = 0; i < rows.size(); ++i) {
-            if (rows[i].id == id) return static_cast<int>(i);
-        }
-        return -1;
-    };
-
-    CHECK(find_row("scale") < 0);
-    CHECK(find_row("aspect") < 0);
-    const int res_idx = find_row("resolution");
-    const int apply_idx = find_row("apply_resolution");
-    const int vsync_idx = find_row("vsync");
-    CHECK(res_idx >= 0 && apply_idx >= 0 && vsync_idx >= 0);
-    if (res_idx >= 0 && apply_idx >= 0 && vsync_idx >= 0) {
-        CHECK(menu.rows()[res_idx].note == "LIVE");
-        CHECK(menu.rows()[vsync_idx].note == "LIVE");
-        CHECK(!menu.rows()[apply_idx].enabled);
-
-        // Stage a new resolution (must not change cfg until Apply/Accept)
-        menu.select(res_idx);
-        frontend::Input in{};
-        in.dx = 1;
-        auto fx = menu.update(in);
-        CHECK(cfg.width == native.first && cfg.height == native.second);
-        CHECK(!fx.resolution);
-        CHECK(menu.rows()[apply_idx].enabled);
-
-        // Accept via Apply button -> commits live + marks save
-        menu.select(apply_idx);
-        in = {};
-        in.accept = true;
-        fx = menu.update(in);
-        CHECK(fx.resolution && fx.save);
-        CHECK(cfg.width != native.first || cfg.height != native.second);
-        CHECK(cfg.aspect == "display");
-        CHECK(cfg.render_scale == 0);
-        CHECK(cfg.resolution_explicit);
-
-        // Live VSync toggle -> immediate effect, no restart
-        menu.select(vsync_idx);
-        in = {};
-        in.accept = true;
-        fx = menu.update(in);
-        CHECK(!cfg.vsync && fx.vsync && fx.save);
-
-        // Reset Defaults on Graphics tab must emit live fullscreen/vsync/resolution effects
-        in = {};
-        in.reset = true;
-        fx = menu.update(in);
-        CHECK(cfg.vsync && cfg.render_scale == 0 && cfg.aspect == "display");
-        CHECK(fx.vsync && fx.fullscreen && fx.resolution && fx.save);
-    }
+    CHECK(menu.available_resolutions().size() >= 2);  // the Picture page itself: frontend_menu_test.cpp
 
     // Persistence in eod.ini
     const auto ini_path = (std::filesystem::temp_directory_path() / "eod_phase4a_test.ini").string();

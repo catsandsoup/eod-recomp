@@ -8,11 +8,14 @@
 // plugged into the machine does not disturb the result.
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <iterator>
 
+#include "core/config.h"
 #include "platform/sdl3/sdl_input.h"
 
 namespace {
@@ -404,9 +407,13 @@ void test_saved_keyboard_port_does_not_take_controller_p1() {
     detach(a); detach(b); sdl_input::close_all();
 }
 
-void test_modern_triggers() {
-    sdl_input::set_controller_layout(true);
-    sdl_input::set_keyboard_port(0, true);  // legacy reserved port: P2 pad carries the trigger checks
+void test_driving_buttons() {  // the set "Triggers": RT gas, LT brake, X handbrake, RB turbo or weapon, LB look back
+    sdl_input::set_keyboard_port(0, true);  // reserved port: the P2 pad carries the trigger checks
+    const auto drive = [](int port) {
+        HostPadState s;
+        sdl_input::read_gamepad(sdl_input::port_gamepad(port), &s, true, true);
+        return s;
+    };
     Pad a, b;
     attach(a, 0x0E6F, 0x011F, "PDP Xbox 360 Rock Candy");
     attach(b, 0x045E, 0x028E, "Xbox 360 Controller");
@@ -414,69 +421,77 @@ void test_modern_triggers() {
         set_axis(*p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, kTriggerRest);
         set_axis(*p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, kTriggerRest);
     }
-    set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0); // half travel, P2
-    HostPadState s = read_port(1);
-    CHECK(s.buttons == PAD_CROSS && s.pressure[6] > 100 && s.pressure[6] < 160, "RT half is analog Cross");
-    CHECK(s.pressure[10] == 0 && s.pressure[11] == 0, "modern has no original L2/R2 pressure");
-    CHECK(read_port(0).buttons == 0 && read_port(0).pressure[6] == 0, "P1 unaffected by P2 trigger");
+    set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);  // half travel, P2
+    HostPadState s = drive(1);
+    CHECK(s.buttons == PAD_CROSS && s.pressure[6] > 100 && s.pressure[6] < 160, "RT half is half gas");
+    CHECK(s.pressure[10] == 0 && s.pressure[11] == 0, "the triggers press nothing else");
+    CHECK(drive(0).buttons == 0 && drive(0).pressure[6] == 0, "P1 unaffected by P2 trigger");
     HostPadState menu;
     sdl_input::read_menu_gamepad(sdl_input::port_gamepad(1), &menu);
-    CHECK(menu.buttons == PAD_R2 && !(menu.buttons & PAD_CROSS), "menu RT cannot confirm in Modern driving layout");
+    CHECK(menu.buttons == PAD_R2 && !(menu.buttons & PAD_CROSS), "menu RT cannot confirm");
     CHECK(menu.pressure[11] > 100 && menu.pressure[6] == 0, "menu retains raw trigger pressure");
 
     set_axis(b, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
-    HostPadState other = read_port(sdl_input::port_of(b.id));
+    const HostPadState other = drive(sdl_input::port_of(b.id));
     CHECK(other.buttons == PAD_SQUARE && other.pressure[7] == 255 && other.pressure[6] == 0, "other pad LT brakes independently");
     set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -30000);
-    s = read_port(1);
-    CHECK(s.buttons == 0 && s.pressure[6] > 0 && s.pressure[6] <= sdl_input::kTriggerDigital, "light RT pressure without digital Cross");
+    s = drive(1);
+    CHECK(s.buttons == 0 && s.pressure[6] > 0 && s.pressure[6] <= sdl_input::kTriggerDigital, "light RT is light gas without the button");
     set_button(a, SDL_GAMEPAD_BUTTON_SOUTH, true);
-    CHECK(read_port(1).pressure[6] == 255, "physical A stays full pressure with light RT");
+    CHECK(drive(1).pressure[6] == 255, "A, free in this set, stays full gas with light RT");
     set_button(a, SDL_GAMEPAD_BUTTON_SOUTH, false);
     set_axis(a, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
     set_button(a, SDL_GAMEPAD_BUTTON_WEST, true);
-    CHECK(read_port(1).pressure[7] == 255, "physical X stays full pressure with partial LT");
+    s = drive(1);
+    CHECK((s.buttons & PAD_R1) && s.pressure[9] == 255 && s.pressure[7] < 160, "X is the handbrake and leaves the brake alone");
     set_button(a, SDL_GAMEPAD_BUTTON_WEST, false);
     HostPadState keyboard;
     keyboard.connected = true;
     keyboard.buttons = PAD_CROSS | PAD_SQUARE;
-    sdl_input::read_gamepad(sdl_input::port_gamepad(1), &keyboard);
+    keyboard.pressure[6] = keyboard.pressure[7] = 255;
+    sdl_input::read_gamepad(sdl_input::port_gamepad(1), &keyboard, true, true);
     CHECK(keyboard.pressure[6] == 255 && keyboard.pressure[7] == 255, "shared keyboard stays at full pressure");
-    s = read_port(1);
+    s = drive(1);
     CHECK(s.pressure[6] > 0 && s.pressure[6] < 31 && s.pressure[7] > 100 && s.pressure[7] < 160,
           "released face/keyboard input returns to partial triggers");
     set_axis(a, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, kTriggerRest);
     set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, kTriggerRest);
-    s = read_port(1);
+    s = drive(1);
     CHECK(s.buttons == 0 && s.pressure[6] == 0 && s.pressure[7] == 0, "released triggers return to neutral");
-    // native L2/R2 actions stay reachable on the stick clicks (Battle weapon = L2)
-    set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
-    s = read_port(1);
-    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255, "modern right stick click is L2 (weapon)");
+    const auto one = [&](SDL_GamepadButton button) {
+        set_button(a, button, true);
+        const HostPadState now = drive(1);
+        set_button(a, button, false);
+        return now;
+    };
+    s = one(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255, "RB fires the weapon");
+    s = one(SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255, "the right stick click, free in this set, fires it too");
+    CHECK(one(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER).buttons == PAD_L1, "LB looks back");
+    s = one(SDL_GAMEPAD_BUTTON_LEFT_STICK);
+    CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255, "left stick click is R2");
     set_button(a, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
-    s = read_port(1);
-    CHECK(s.buttons == (PAD_L1 | PAD_R1 | PAD_L2) && s.pressure[10] == 255,
-          "pads without the graphics shortcut keep the weapon mapping during the chord");
-    HostPadState chord;
-    sdl_input::read_gamepad(sdl_input::port_gamepad(1), &chord, true, true);
-    CHECK(chord.buttons == (PAD_L1 | PAD_R1 | PAD_R3) && chord.pressure[10] == 0,
-          "graphics shortcut delivers R3 without firing the weapon");
+    set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
+    s = drive(1);
+    CHECK(s.buttons == (PAD_L1 | PAD_R1 | PAD_R3) && s.pressure[10] == 0, "LB and RB together pass the plain buttons and fire nothing");
     set_button(a, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
-    set_button(a, SDL_GAMEPAD_BUTTON_LEFT_STICK, true);
-    s = read_port(1);
-    CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255, "modern left stick click is R2");
-    set_button(a, SDL_GAMEPAD_BUTTON_LEFT_STICK, false);
-    set_button(a, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
-    CHECK(read_port(1).buttons == PAD_L1, "modern bumpers stay L1/R1");
-    set_button(a, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false);
-    sdl_input::read_menu_gamepad(sdl_input::port_gamepad(1), &menu);
-    sdl_input::set_controller_layout(false);
+    // a player's own choice: gas on B, brake on RB; what stood there takes the triggers, as the Controls page swaps them
+    uint16_t before[8];
+    std::copy(std::begin(g_config.drive_pad), std::end(g_config.drive_pad), before);
+    g_config.drive_pad[0] = PAD_CIRCLE;
+    g_config.drive_pad[1] = PAD_R1;
+    g_config.drive_pad[5] = PAD_R2;
+    g_config.drive_pad[6] = PAD_L2;
+    CHECK(one(SDL_GAMEPAD_BUTTON_EAST).buttons == PAD_CROSS, "gas moved to B");
+    CHECK(one(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER).buttons & PAD_SQUARE, "brake moved to RB");
+    std::copy(before, before + 8, g_config.drive_pad);
     set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
     s = read_port(1);
-    CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255 && s.pressure[6] == 0, "switching back restores Original PS2 mapping");
+    CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255 && s.pressure[6] == 0, "outside a race the triggers are plain L2 and R2");
     detach(a); detach(b); sdl_input::close_all();
 }
 
@@ -498,7 +513,7 @@ int main() {
     test_two_pads_no_keyboard();
     test_keyboard_on_player_2();
     test_saved_keyboard_port_does_not_take_controller_p1();
-    test_modern_triggers();
+    test_driving_buttons();
     SDL_Quit();
     printf("%d checks passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

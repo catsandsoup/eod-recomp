@@ -1,8 +1,10 @@
 // config.cpp - eod.ini reading and writing.
 #include "host_file.h"
 #include "config.h"
+#include "../platform/trigger_driving_map.h"
 #include "../../src/battle_layout.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -115,6 +117,7 @@ bool config_load(const std::string &path, Config &c) {
     if (&c == &g_config) g_config_path = path;
     std::ifstream file(host_path(path));
     const bool file_loaded = file.is_open();
+    bool face_buttons = false;  // [Input] ControllerLayout=original
     int input_defaults = 0;  // [Input] InputDefaults: 2 = written after triggers became the default
     bool saw_legacy_remaster_look = false;
     int settings_version = 0;  // [Video] SettingsVersion
@@ -216,7 +219,25 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "Volume")) c.volume = num(0, 100);
             else if (ieq(k, "Mono")) c.mono = to_bool(v);
         } else if (ieq(section, "Input")) {
-            if (ieq(k, "Vibration")) c.vibration = to_bool(v);
+            if (ieq(k, "Vibration")) std::fill(std::begin(c.vibration), std::end(c.vibration), to_bool(v));
+            else if (ieq(k, "P1Vibration") || ieq(k, "P2Vibration") || ieq(k, "P3Vibration") || ieq(k, "P4Vibration")) c.vibration[k[1] - '1'] = to_bool(v);
+            else if (ieq(k, "ButtonPictures") && (ieq(v, "xbox") || ieq(v, "playstation"))) c.button_pictures = ieq(v, "xbox") ? "xbox" : "playstation";
+            else if (ieq(k, "LobbiesOpenOnly")) c.lobbies_open_only = to_bool(v);
+            else if (ieq(k, "LobbiesNoMods")) c.lobbies_no_mods = to_bool(v);
+            else if (ieq(k, "LobbiesMode")) c.lobbies_mode = v;
+            else if (ieq(k, "LobbiesSort")) c.lobbies_sort = num(0, 2);
+            else if (ieq(k, "ComputerDrivers")) c.ai_difficulty = num(1, 5);
+            else if (ieq(k, "QuickEvents")) c.quick_events = num(1, 7) | 1;
+            else if (ieq(k, "OwnEveTrack")) c.own_eve_track = v;
+            else if (ieq(k, "OwnEve")) c.own_eve = v;
+            else if (ieq(k, "SpeedInKPH")) c.kph = to_bool(v);
+            else if (ieq(k, "DrivingButtons")) {  // eight different buttons, or none of it
+                unsigned b[8] = {};
+                bool ok = sscanf(v.c_str(), "%u,%u,%u,%u,%u,%u,%u,%u", b, b + 1, b + 2, b + 3, b + 4, b + 5, b + 6, b + 7) == 8;
+                unsigned seen = 0x0008;  // Start always pauses
+                for (unsigned x : b) { ok = ok && x && x <= 0x8000 && !(x & (x - 1)) && !(seen & x); seen |= x; }
+                if (ok) { for (int i = 0; i < 8; ++i) c.drive_pad[i] = (uint16_t)b[i]; face_buttons = false; }
+            }
             else if (ieq(k, "P1Deadzone")) c.stick_deadzone[0] = num(0, 50);
             else if (ieq(k, "P2Deadzone")) c.stick_deadzone[1] = num(0, 50);
             else if (ieq(k, "P1OuterDeadzone")) c.stick_outer[0] = num(50, 100);
@@ -229,9 +250,8 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "P2TriggerCurve")) c.trigger_curve[1] = num(50, 300);
 #ifndef _WIN32  // SDL3 input options
             else if (ieq(k, "KeyboardPort")) c.keyboard_port = num(-1, 2);
+            else if (ieq(k, "ControllerLayout")) face_buttons = ieq(v, "original");
             else if (ieq(k, "InputDefaults")) input_defaults = atoi(v.c_str());
-            else if (ieq(k, "ControllerLayout") && (ieq(v, "original") || ieq(v, "modern")))
-                c.controller_layout = ieq(v, "modern") ? "modern" : "original";
             else if (ieq(k, "KeyboardLayout") && (ieq(v, "original") || ieq(v, "racing")))
                 c.keyboard_layout = ieq(v, "racing") ? "racing" : "original";
 #endif
@@ -279,18 +299,14 @@ bool config_load(const std::string &path, Config &c) {
             if (ieq(k, "MemoryCard")) c.memcard_dir = v;
             else if (ieq(k, "DataPath")) c.data_dir = v;
             else if (ieq(k, "PauseInMenu")) c.pause_in_menu = to_bool(v);
-            else if (ieq(k, "UnifiedFrontEnd")) c.unified_frontend = to_bool(v);
             else if (ieq(k, "FastBoot")) c.fast_boot = to_bool(v);
             else if (ieq(k, "SkipIntros")) c.skip_intros = to_bool(v);
             else if (ieq(k, "SkipMemcard")) c.skip_memcard = to_bool(v);
             else if (ieq(k, "VerboseLogging")) c.verbose_logging = to_bool(v);
         }
     }
-#ifndef _WIN32
-    // Older files stored ControllerLayout=original only because it was the default then; analog
-    // trigger gas/brake is the default now (an explicit choice is kept once the file is rewritten).
-    if (file_loaded && input_defaults < 2) c.controller_layout = "modern";
-#endif
+    // A file from before DrivingButtons that chose the original controller layout keeps it.
+    if (face_buttons && input_defaults >= 2) std::copy(std::begin(pad_mapping::kDriveSets[1].pad), std::end(pad_mapping::kDriveSets[1].pad), c.drive_pad);
     // v1.1.3: Migrate stale R7-poisoned eod.ini files (Look=Remaster/Modern persisted RenderScale=6
     // and FrameSkip=0 from EOD_R7_RELEASE, causing 7-11 FPS stalls on upgrade).
     if (saw_legacy_remaster_look) {
@@ -373,7 +389,11 @@ bool config_save(const std::string &path, const Config &c) {
 #ifndef _WIN32
     fprintf(f, "KeyboardPort=%d\n", c.keyboard_port);
 #endif
-    fprintf(f, "Vibration=%d\n", c.vibration ? 1 : 0);
+    for (int p = 0; p < 4; ++p) fprintf(f, "P%dVibration=%d\n", p + 1, c.vibration[p] ? 1 : 0);
+    fprintf(f, "DrivingButtons=%u", (unsigned)c.drive_pad[0]);
+    for (int i = 1; i < 8; ++i) fprintf(f, ",%u", (unsigned)c.drive_pad[i]);
+    fprintf(f, "\nLobbiesOpenOnly=%d\nLobbiesNoMods=%d\nLobbiesMode=%s\nLobbiesSort=%d\n", c.lobbies_open_only ? 1 : 0, c.lobbies_no_mods ? 1 : 0, c.lobbies_mode.c_str(), c.lobbies_sort);
+    fprintf(f, "\nButtonPictures=%s\nSpeedInKPH=%d\nComputerDrivers=%d\nQuickEvents=%d\nOwnEveTrack=%s\nOwnEve=%s\n", c.button_pictures.c_str(), c.kph ? 1 : 0, c.ai_difficulty, c.quick_events, c.own_eve_track.c_str(), c.own_eve.c_str());
     for (int p = 0; p < 2; p++) {
         fprintf(f, "P%dDeadzone=%d        ; left stick inner dead zone, percent (input mapping only)\n", p + 1, c.stick_deadzone[p]);
         fprintf(f, "P%dOuterDeadzone=%d  ; stick travel that already counts as full lock, percent\n", p + 1, c.stick_outer[p]);
@@ -382,7 +402,6 @@ bool config_save(const std::string &path, const Config &c) {
         fprintf(f, "P%dTriggerCurve=%d   ; 100 = linear trigger travel\n", p + 1, c.trigger_curve[p]);
     }
 #ifndef _WIN32
-    fprintf(f, "ControllerLayout=%s     ; modern: RT/LT analog gas/brake, stick clicks = L2/R2; original: PS2 L2/R2\n", c.controller_layout.c_str());
     fprintf(f, "InputDefaults=2\n");
     fprintf(f, "KeyboardLayout=%s\n", c.keyboard_layout.c_str());
 #endif
@@ -431,7 +450,6 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "MemoryCard=%s\n", c.memcard_dir.c_str());
     fprintf(f, "DataPath=%s\n", c.data_dir.c_str());
     fprintf(f, "PauseInMenu=%d        ; the game stops while the in-game menu (F1) is open\n", c.pause_in_menu ? 1 : 0);
-    fprintf(f, "UnifiedFrontEnd=%d    ; 1: boot into Unified PLAY Hub; 0: Classic PS2 Menus\n", c.unified_frontend ? 1 : 0);
     fprintf(f, "FastBoot=%d           ; 1: skip intros, title screen, memcard & loading screen hold delays\n", c.fast_boot ? 1 : 0);
     fprintf(f, "SkipIntros=%d         ; 1: skip startup .PSS intro movies\n", c.skip_intros ? 1 : 0);
     fprintf(f, "SkipMemcard=%d        ; 1: skip PS2 memory card boot hold/prompt delays (save still loads)\n", c.skip_memcard ? 1 : 0);

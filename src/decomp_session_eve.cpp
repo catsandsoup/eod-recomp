@@ -8,12 +8,14 @@
 // stack frames, callee return addresses ($ra), and $v0/$a* exit state so EOD_DIFF
 // achieves 0 mismatches against the recompiled originals.
 
+#include "netplay_session.h"
 #include "battle_layout.h"
 #include "decomp_session_eve.h"
 
 #include "core/diff_harness.h"
 #include "ee.h"
 
+#include <cstdio>
 #include <cstdint>
 
 namespace {
@@ -2197,7 +2199,15 @@ void f_002A2C98(void) { eod_eve_002A2C98(); }
 void f_002A3220(void) { eod_eve_002A3220(); }
 void f_00123B98(void) { eod_eve_00123B98(); }
 
-void f_00176710(void) { eod_eve_00176710(); }
+void f_00176710(void) {
+    // The others race on: nothing may stop one player's world while an online race runs.
+    if (netplay::session().event_active() && netplay::session().step_allowed()) {
+        std::fprintf(stderr, "[netplay] refused to pause an online race (asked at %08x)\n", g_ee.r[31].uw[0]);
+        set(2, 1);
+        return;
+    }
+    eod_eve_00176710();
+}
 void f_001766F8(void) { eod_eve_001766F8(); }
 void f_001D5420(void) { eod_eve_001D5420(); }
 void f_001D5438(void) { eod_eve_001D5438(); }

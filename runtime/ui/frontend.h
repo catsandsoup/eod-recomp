@@ -1,15 +1,7 @@
-// frontend.h - the in-game front end (recomp settings, mods, network-play setup).
+// frontend.h - what the menu knows and does: settings, mods, set-up of a race, online play. No ImGui and no OS calls.
 //
-// Platform-independent model: tabs, rows, controller-first navigation and the
-// changes the rows make to the settings (Config). No ImGui, no OS calls: the
-// overlay (overlay_core.cpp) feeds Input, applies Effects and draws the View
-// (frontend_draw.cpp). Unit-tested by tests/frontend_menu_test.cpp.
-//
-// Top bar: HOME | CAREER | QUICK RACE | MULTIPLAYER | MODS | SETTINGS | CHEATS (L1/R1, see nav_index).
-// L2/R2 switch sections inside a screen. D-pad/stick moves, left/right changes "< value >" rows,
-// Cross/A selects or toggles, Circle/B goes back (closes at the top level), Square/X opens details,
-// Triangle/Y resets the tab to defaults. The native game menus are
-// untouched: this front end only holds recomp settings, mods and online setup.
+// The pages (play_ui, menu_screens, race_screens, online_screens) draw themselves and ask this model for values and
+// changes; the overlay (overlay_core.cpp) feeds Input and applies Effects. Unit-tested by tests/frontend_menu_test.cpp.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -74,21 +66,6 @@ private:
 
 enum class Sound { None, Move, Select, Back, Tab, Error };
 
-enum class RowKind { Header, Choice, Toggle, Action, Info, Check, Text };
-
-struct Row {
-    std::string id;
-    RowKind kind = RowKind::Info;
-    std::string label, value;
-    std::string note;   // "LIVE", "NEXT LAUNCH", "NEXT EVENT", "BUILT-IN", ...
-    std::string help;   // right-hand panel text
-    bool enabled = true;
-    bool warn = false;  // drawn red (conflicts, errors)
-    bool good = false;  // drawn green (connected, intact)
-    float slider_fraction = -1;  // 0..1 draws a track in the value area
-    bool checked = false;  // Check rows
-};
-
 // The custom music library as the MODS tab sees it (runtime/iop/custom_music.h; the host
 // supplies an adapter, so this model stays free of audio and OS code).
 struct MusicSong {
@@ -115,7 +92,6 @@ struct Effects {
     bool fullscreen = false;     // apply cfg.fullscreen to the window
     bool resolution = false;     // apply cfg.width x cfg.height live (zero restart)
     bool vsync = false;          // apply cfg.vsync live (zero restart)
-    bool toggle_plume_look = false;
     bool audio = false;          // volume / sound on-off changed
     bool verbose_logging = false; // verbose logging toggled live
     bool toggle_visual_inspector = false; // toggle F9 Visual & Geometry Inspector live
@@ -134,8 +110,6 @@ struct Effects {
     std::string disc_path;
 };
 
-enum class PlumeLook { Unavailable, Classic, Modern };
-
 // Live facts the host supplies each frame (device names, mods root, version...).
 struct HostInfo {
     std::string version = "0.0.0";
@@ -146,8 +120,6 @@ struct HostInfo {
     std::string log_path;           // active persistent session log file (or log dir)
     std::string crash_dir;          // directory where automatic crash dumps are saved
     bool pause_supported = true;
-    PlumeLook plume_look = PlumeLook::Unavailable;
-    bool legacy_modern_available = false;
     bool visual_inspector_active = false;
     std::vector<std::pair<int, int>> resolutions;  // enumerated OS display modes (WxH, sorted)
 };
@@ -156,7 +128,7 @@ struct HostInfo {
 // carries out where to go next.
 class Page {
 public:
-    enum class Go { Stay, Home, PrevTab, NextTab, Race, RaceSetup, Advanced };
+    enum class Go { Stay, Home, PrevTab, NextTab, Race, RaceSetup, Settings };
     struct Frame {
         float w = 1280, h = 720;
         Glyphs glyphs = Glyphs::PlayStation;
@@ -178,6 +150,7 @@ struct EventLaunch {
     uint32_t vehicle = 0;
     bool split = false, own_cars = false;  // own cars: the seats' cars in place of `car`
     int ai = -1, laps = -1, drivers = 0;
+    bool eve = false;  // one event of an Eve (quick_eve.h), not a dare
 };
 enum class DaresView { Dares, Result, Pick };  // Pick: choosing one for the lobby
 struct DaresAsk { DaresView view = DaresView::Dares; int dare = 0; };
@@ -195,10 +168,13 @@ public:
     virtual void prepare(const Page::Frame &f) = 0;  // while other tabs show
     virtual void opened() = 0;                       // the menu opened, or a garage visit ended
     virtual const std::vector<Spot> &spots() const = 0;
+    virtual bool takes_key() const { return false; }   // the next key is an answer, not a menu key
+    virtual bool takes_text() const { return false; }  // letters are being typed
 };
 
 class Menu {
 public:
+    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer, SeatSetup, DaresHub };
     explicit Menu(Config &cfg);
     ~Menu();
     Config &cfg() { return cfg_; }
@@ -208,7 +184,7 @@ public:
     void set_network(std::shared_ptr<game_frontend::Network> n);
     void remember_join(const game_frontend::Command &command);
     void set_music(std::shared_ptr<MusicSource> m) { music_ = std::move(m); }
-    bool music_open() const { return music_open_; }
+    MusicSource *music() const { return music_.get(); }
     game_frontend::Network *network() { return net_.get(); }
 
     // Opens on the remembered tab; clears transient states (rebind, details, text).
@@ -217,33 +193,52 @@ public:
 
     Tab tab() const { return tab_; }
     void set_tab(Tab t);
-    int selected() const { return sel_[error_active() ? (int)Tab::Count : (int)tab_]; }
-    void select(int row);
-    const std::vector<Row> &rows() { return rows_for(error_active() ? Tab::Count : tab_); }
-    std::vector<Row> &rows_for(Tab t);
-    bool details_open() const { return details_; }
-    int rebinding() const { return rebind_; }   // pad key index waiting for a keyboard key, -1 none
-    bool editing_text() const { return !text_id_.empty(); }
-    const std::string &text_value() const { return text_; }
-    const std::string &pic_track() const { return pic_track_; }
-    uint32_t pic_car() const { return pic_car_; }
-    const char *online_modal_title() const;
-    bool garage_code_hidden() const { return garage_code_hidden_; }  // lobby HIDE GARAGE CODE (streamers)
-    int online_browse_tab() const { return online_browse_tab_; }      // 0 FRIENDS, 1 LOCAL NETWORK
-    int online_lobby_tab() const { return online_lobby_tab_; }        // 0 LOBBY, 1 RACE RULES
+    int rebinding() const { return hub() && hub()->takes_key() ? 0 : -1; }  // 0: a page waits for a key to put on a button
+    bool editing_text() const { return hub() && hub()->takes_text(); }
+    bool garage_code_hidden() const { return garage_code_hidden_; }  // for streaming
     std::string copy_text();       // what Cmd+C copies on this screen (the hosted Garage Code), "" if nothing
     bool dirty() const { return dirty_; }
     void clear_dirty() { dirty_ = false; }
+    void mark_dirty() { dirty_ = true; }
 
-    // The Workshop fills the MODS tab when set; its ADVANCED opens the mod manager below.
+    // The Workshop fills the MODS tab; from it Mod settings opens (a page of menu_screens.cpp).
     void set_workshop(std::unique_ptr<Page> page) { workshop_ = std::move(page); }
     Page *workshop_page() const { return workshop_.get(); }
-    Page *workshop() const { return !error_active() && tab_ == Tab::Mods && !music_open_ && !mods_advanced_ && workshop_live_ ? workshop_.get() : nullptr; }
+    Page *workshop() const { return !hub() && !error_active() && tab_ == Tab::Mods && workshop_live_ ? workshop_.get() : nullptr; }
 
     void set_hub(std::unique_ptr<HubPage> page) { hub_ = std::move(page); }
     HubPage *hub_page() const { return hub_.get(); }
     HubPage *hub() const;  // the page when it is what shows now
     void set_dares_page(std::unique_ptr<HubPage> page) { dares_ = std::move(page); }
+    void set_screens(std::unique_ptr<HubPage> page) { screens_ = std::move(page); }
+    void set_online(std::unique_ptr<HubPage> page) { online_ = std::move(page); }
+    HubPage *online_page() const { return online_.get(); }
+    void submit_join(game_frontend::Command command);
+    void cancel_join();
+    void retry_join() { if (join_attempt_ && net_) submit_join(*join_attempt_); else cancel_join(); }
+    void leave_online();
+    void hide_garage_code(bool on) { garage_code_hidden_ = on; }
+    void choose_for_lobby(SubScreen s);       // the track, mode or rules page for the lobby; Quick Race keeps its own set-up
+    bool open_online_garage(Effects &fx);     // false: no car to work on
+    HubPage *screens() const { return screens_.get(); }
+    void set_race_pages(std::unique_ptr<HubPage> page) { race_ = std::move(page); }
+    HubPage *race_pages() const { return race_.get(); }
+    void set_setup_page(std::unique_ptr<HubPage> page) { setup_ = std::move(page); }  // shows while error_offers_disc()
+    void leave_race(int nav);   // ends what is being driven and opens that place of the top strip
+    void force_home();          // the same, whatever state the game is in
+    bool mod_settings() const { return mod_settings_; }
+    void close_mod_settings() { mod_settings_ = false; }
+    std::string save_setup_as_file();
+    void drive_career(int place, bool fresh) { career_warp_idx_ = place; launch_career(fresh); }
+    void back_to_pause() { set_tab(Tab::Play); }
+    void first_start_again() { select_home_nav(5); first_run_ = true; }
+    bool keyboard_can_drive(int seat) const;  // a seat whose controller is lost
+    void keyboard_takes_lost_seat(Effects &fx);
+    void go_on_without_lost_seat(Effects &fx) { watch_.end(); fx.close = true; }
+    bool error_offers_disc() const { return error_disc_; }
+    bool error_is_fatal() const { return error_fatal_; }
+    bool over_race() const;  // something is being driven behind the menu
+    std::vector<std::pair<int, int>> available_resolutions() const;
     void open_dares(DaresView view = DaresView::Dares, int dare = 0);
     bool take_dares_ask(DaresAsk &ask);
     void launch_event(const EventLaunch &e, Effects &fx);
@@ -257,7 +252,10 @@ public:
     // Feat prizes (mutator::FeatBits), one switch for Cheats and Feats. Returns the prize that had to go off for it, or 0.
     bool prize_on(uint32_t bit) const;
     uint32_t toggle_prize(uint32_t bit);
-    // The hub page's way in: the same actions the rows run, by row id.
+    // What the race pages change and open, by id.
+    std::vector<std::string> goals();
+    struct Rule { std::string id, value; bool action = false; };
+    std::vector<Rule> rules(int part) const;  // custom rules: 0 the mode, 1 weapons, 2 physics, 3 computer drivers
     void press(const std::string &id, Effects &fx);
     void step(const std::string &id, int dir, Effects &fx);
     void leave_home(Effects &fx);  // Back on HOME: closes over a running race, else stays
@@ -270,12 +268,13 @@ public:
     bool custom_rules_apply() const { return offline_preset_ > 0 || offline_event_ == "Battle"; }  // the engine runs them on a Battle
     std::string save_mode();              // keeps the rules as "My mode N"; returns the name
     int car_browser_seat() const { return car_browser_seat_; }
+    std::vector<std::string> events_on(const std::string &track) const;  // the modes the game has on that track
+    std::vector<std::string> tracks_with_events() const;
     std::string take_launch_error() { return std::exchange(launch_error_, {}); }
     Effects update_seat_screen(const Input &in);
 
-    // MODS tab (mod_manager.h); the Custom Music sub-list stays a row list (music_open()).
     ModManager &mod_manager() { return mods_; }
-    void import_mod_file(const std::string &path) { mods_.import_file(path); }
+    void import_mod_file(const std::string &path) { status_ = mods_.import_file(path); }
     void set_time_ms(uint64_t now_ms) { now_ms_ = now_ms; }  // the host's clock (job polling)
 
     // Split-screen seats ("Press A to join", local_play.h)
@@ -283,7 +282,6 @@ public:
     bool seat_screen_open() const { return !error_active() && tab_ == Tab::Play && sub_screen_ == SubScreen::SeatSetup; }
     void open_seat_screen(int opener_device);
     const std::vector<int> &seat_devices() const { return seat_devices_; }  // committed seats (device per player)
-    int inputs_swap_from() const { return swap_from_; }                      // INPUTS: first port picked for Swap
     // Mid-match controller watch: called every frame (menu open or closed). split_gameplay = a local
     // split-screen match is running. Returns open/close/port_swaps for the host.
     Effects watch_match(const Input &in, bool split_gameplay);
@@ -296,14 +294,8 @@ public:
     bool error_active() const { return !error_title_.empty(); }
     const std::string &error_title() const { return error_title_; }
     const std::string &error_message() const { return error_message_; }
-    bool browsing() const { return browse_; }
-    const std::string &browse_dir() const { return browse_dir_; }
     void set_status(const std::string &s) { status_ = s; }
     const std::string &status() const { return status_; }
-
-    // Scroll offset of the selected tab's list (rows kept visible by the view).
-    int scroll() const { return scroll_[error_active() ? (int)Tab::Count : (int)tab_]; }
-    void set_scroll(int s) { scroll_[error_active() ? (int)Tab::Count : (int)tab_] = s; }
 
     // PLAY Hub state (Screen A: Career / Solo / 2-4P Split-Screen / Online)
     game_frontend::SessionKind session_kind() const { return session_kind_; }
@@ -318,20 +310,12 @@ public:
     const std::string &offline_event() const { return offline_event_; }
     const std::string &offline_custom_map() const { return offline_custom_map_; }
     uint8_t offline_preset() const { return offline_preset_; }
-    int distinct_chassis_count() const;
 
     // Screen B (Visual Mode, Map & Car Browser) & Screen C (Customize Rules Drawer) state
-    enum class SubScreen : uint8_t { None = 0, HomeHub, MultiplayerHub, ModeBrowser, MapBrowser, CarBrowser, RulesDrawer, SeatSetup, DaresHub };
     SubScreen sub_screen() const { return sub_screen_; }
     void set_sub_screen(SubScreen s);
     bool home_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::HomeHub; }
-    bool multiplayer_hub_open() const { return !error_active() && !quick_rail_ && tab_ == Tab::Play && sub_screen_ == SubScreen::MultiplayerHub; }
-    int home_selected() const { return home_sel_; }
-    void set_home_selected(int idx);
-    int multi_selected() const { return multi_sel_; }
-    void set_multi_selected(int idx);
     void activate_home_card(int idx, Effects &fx);
-    void activate_multi_card(int idx, Effects &fx);
     void select_home_nav(int nav_idx);
     // The one tab model: the top bar's pills (HOME, CAREER, QUICK RACE, MULTIPLAYER, MODS, SETTINGS, CHEATS).
     // L1/R1 step between pills (wrapping) on every screen; sections inside a screen are on L2/R2
@@ -340,14 +324,8 @@ public:
     int nav_index() const;
     void step_nav(int dir);
     bool first_run() const { return first_run_; }
-    // RESET DEFAULTS asks first: -1 closed, 0 = KEEP (the default), 1 = RESET. A confirms, B keeps.
-    int reset_confirm() const { return reset_confirm_; }
-    void set_reset_choice(int c) { if (reset_confirm_ >= 0) reset_confirm_ = c ? 1 : 0; }
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
-    int browser_selected() const { return browser_sel_; }
-    void set_browser_selected(int idx) { browser_sel_ = idx; }
-    int browser_first_row() const { return browser_row_; }
     struct BrowserItem {
         std::string id;
         std::string title;
@@ -374,68 +352,31 @@ public:
     void fit_event_to_track();
     void launch_failed(const std::string &why);  // the race could not start: Quick Race again, saying why
     void activate_browser_item(int idx, Effects &fx);
-    int rules_tab() const { return rules_tab_; } // 0=MODE RULES, 1=FEATS & WEAPONS, 2=PHYSICS & SCALE, 3=BOTS & ROLES
-    void set_rules_tab(int t);
     void reset_rules();  // back to the picked mode as it was
 
     // Screen D (In-Match Translucent Pause Rail) state
     bool quick_rail_open() const { return quick_rail_; }
     void set_quick_rail(bool on);
-    bool quick_scoreboard_open() const { return quick_scoreboard_; }
-    bool save_prompt_open() const { return save_prompt_; }
-    bool classic_ps2_mode() const { return !cfg_.unified_frontend; }
 
     // The menu's own defaults per tab (Triangle / Y); exposed for tests.
     void reset_tab(Tab t);
-    void reset_current_tab(Effects &fx);
 
 private:
-    std::string pic_track_;
-    uint32_t pic_car_ = 0;
-    void rebuild(Tab t);
-    void rows_play(std::vector<Row> &r);
-    void rows_graphics(std::vector<Row> &r);
-    void rows_mods(std::vector<Row> &r);
-    void rows_cheats(std::vector<Row> &r);
-    void rows_settings(std::vector<Row> &r);
-    void rows_inputs(std::vector<Row> &r);
-    void rows_online(std::vector<Row> &r);           // frontend_online.cpp
-    bool activate_online(const Row &row, Effects &fx);  // frontend_online.cpp: lobby/browser ids; false = not ours
-    bool update_online(const Input &in, Effects &fx);   // frontend_online.cpp: tabs (L2/R2) + pad code entry
-    void rows_rules_drawer(std::vector<Row> &r);
-    void rows_quick_rail(std::vector<Row> &r);
-    void rows_error(std::vector<Row> &r);
-    void submit_join(game_frontend::Command command);
-    void cancel_join();
-    void close_map_picker();
+    Effects update_page(const Input &in);
+    void lobby_option(const std::string &text);
+    std::vector<std::string> car_names() const;
     void sync_draft_from_preset(uint8_t preset_id);
     void sync_draft_from_config(const mutator::GametypeConfig &cfg, uint8_t preset_id);
     void push_mutator_draft();
     void launch_offline_match(bool split, Effects &fx);
     void commit_seats();
-    void export_share(Effects &fx);
     void launch_career(bool new_career);
-    void change(const Row &row, int dir, Effects &fx);
-    void activate(const Row &row, Effects &fx);
-    std::vector<std::pair<int, int>> available_resolutions() const;
-    void move_selection(int dy);
-    void browse_into(const std::string &dir);
 
     Config &cfg_;
     HostInfo host_;
-    int pending_width_ = 0;
-    int pending_height_ = 0;
     std::shared_ptr<game_frontend::Network> net_;
     std::unique_ptr<game_frontend::Command> join_attempt_;
-    enum class OnlineDialog { None, Connecting, Failure } online_dialog_ = OnlineDialog::None;
-    int online_browse_tab_ = 0, online_lobby_tab_ = 0;
     bool garage_code_hidden_ = false;
-    bool in_lobby_rows_ = false;  // last rows_online built the lobby
-    bool focus_first_row_ = false;  // rows_online just entered the lobby: rebuild focuses START / READY
-    bool confirm_force_start_ = false;
-    int pad_char_ = -1;                 // code entry: alphabet index chosen with the d-pad, -1 none
-    std::string online_error_title_;    // typed join/session error (NOT FOUND, FULL, ...)
-    bool joined_lobby_ = false;
     Tab tab_ = Tab::Play;
     game_frontend::SessionKind session_kind_ = game_frontend::SessionKind::Solo;
     int split_players_ = 2;
@@ -455,24 +396,15 @@ private:
     SubScreen sub_screen_ = SubScreen::None, chooser_back_ = SubScreen::None;
     void leave_chooser() { sub_screen_ = std::exchange(chooser_back_, SubScreen::None); }
     void take_seats(bool split, Effects &fx);  // the joined controllers onto the match's player ports
-    std::unique_ptr<HubPage> dares_;
+    std::unique_ptr<HubPage> dares_, screens_, online_, race_, setup_;
+    struct RaceSetup { std::string track, event, map; uint8_t preset; game_frontend::MutatorDraft draft, base; };
+    std::unique_ptr<RaceSetup> own_setup_;  // Quick Race's, while the lobby borrows its pages
     DaresAsk dares_ask_;
     bool dares_asked_ = false, dare_launched_ = false;
-    int home_sel_ = 0;
-    int multi_sel_ = 0;
     int browser_cat_ = 0;
     size_t seats_checked_ = 0;  // size of the car list the seats were last checked against
-    int browser_sel_ = 0;
-    int browser_row_ = 0;  // first card row shown; only keys and the wheel move it, so a card stays under the mouse
     int car_browser_seat_ = 0;
-    int rules_tab_ = 0;
     bool quick_rail_ = false;
-    bool quick_scoreboard_ = false;
-    bool save_prompt_ = false;
-    game_frontend::TransitionRequest pending_save_jump_{};
-    int sel_[(int)Tab::Count + 1] = {};
-    int scroll_[(int)Tab::Count + 1] = {};
-    std::vector<Row> rows_[(int)Tab::Count + 1];  // [Count] = error screen
     ModManager mods_;
     uint64_t now_ms_ = 0;
     SeatJoin seat_join_;
@@ -481,27 +413,15 @@ private:
     int last_source_ = -1;
     std::unique_ptr<Page> workshop_;
     bool workshop_live_ = false;   // entered since the MODS tab was opened
-    bool mods_advanced_ = false;   // the Workshop's Advanced: the mod manager
+    bool mod_settings_ = false;    // opened from the Workshop
     int workshop_from_ = 0;        // which side step_nav() came from
-    bool mods_live_ = false;  // the mod manager was opened since the MODS tab was entered
-    int swap_from_ = -1;
     std::string toast_;
     std::shared_ptr<MusicSource> music_;
-    std::vector<MusicSong> music_songs_;  // as of the last rows_mods()
-    bool music_open_ = false;
-    int reset_confirm_ = -1;
     bool first_run_ = false;  // this open is the first launch: SETTINGS shows the accessibility setup first
-    int map_return_row_ = -1;
-    std::string remove_player_;
-    bool details_ = false;
-    int rebind_ = -1;
-    std::string text_id_, text_, text_before_;
     bool dirty_ = false;
     std::string status_;
     std::string error_title_, error_message_;
-    bool error_disc_ = false, error_fatal_ = false, browse_ = false;
-    std::string browse_dir_;
-    std::vector<std::string> browse_entries_;  // full paths; "" = "use this folder"
+    bool error_disc_ = false, error_fatal_ = false;
 };
 
 // Steering response (input mapping only; the game's physics is untouched): applies an

@@ -743,7 +743,7 @@ void game_patches_vblank() {
 
     // Track button suppression to protect driving and pause menus
     s_suppressed_pad0_buttons = 0;
-    const bool in_unified_gameplay = g_config.unified_frontend && g_ram &&
+    const bool in_unified_gameplay = g_ram &&
         (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
     if ((netplay_hooks::event_active && netplay_hooks::event_active()) || in_unified_gameplay) {
         // Suppress native PS2 freeze-pause (PAD_START) during online races and Unified Front-End

@@ -9,4 +9,8 @@
 
 namespace play_ui {
 std::unique_ptr<frontend::HubPage> create(const std::string &game_version);
+
+// What the race pages say and show about a mode or a track.
+std::string mode_about(const std::string &event);
+std::string mode_picture(const std::string &event, const std::string &track);
 }

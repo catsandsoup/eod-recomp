@@ -1,7 +1,9 @@
 // sdl_input.cpp - SDL3 game controllers on the two player ports (see sdl_input.h).
 #include "sdl_input.h"
 #include "../trigger_driving_map.h"
+#include "../../core/config.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -13,7 +15,6 @@ namespace {
 int g_keyboard_port = -2; // automatic: keyboard alone P1, with a P1 pad P2
 bool g_keyboard_reserves_port = false; // only an explicit EOD_KEYBOARD_PORT override
 std::string g_port_identity[kPorts];
-bool g_modern_layout = false;
 SDL_JoystickID g_port_pad[kPorts];
 SDL_Gamepad *g_port_gamepad[kPorts];
 
@@ -116,8 +117,6 @@ int keyboard_port_from_env() {
     if (n == 0) return 0;  // older scripts used 0-based "0" for player 1
     return n <= kPorts ? n - 1 : -1;
 }
-
-void set_controller_layout(bool modern) { g_modern_layout = modern; }
 
 void set_keyboard_port(int port, bool reserve_port) {
     g_keyboard_port = port == -2 || (port >= 0 && port < kPorts) ? port : -1;
@@ -270,8 +269,9 @@ uint8_t trigger_byte(Sint16 v) {
     return (uint8_t)(a < 0 ? 0 : a > 255 ? 255 : a);
 }
 
-static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused, bool modern, bool graphics_chord) {
+static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused, bool driving) {
     if (!focused) { *out = HostPadState(); out->connected = true; return; }
+    HostPadState pad;  // apart from `out`: a keyboard may share the port
     static const struct {
         SDL_GamepadButton b;
         uint16_t btn;
@@ -287,10 +287,12 @@ static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused
     };
     out->connected = true;
     for (const auto &m : map)
-        if (SDL_GetGamepadButton(gp, m.b)) out->buttons |= m.btn;
+        if (SDL_GetGamepadButton(gp, m.b)) pad.buttons |= m.btn;
     uint8_t lt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
     uint8_t rt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-    pad_mapping::apply_gamepad_driving_layout(*out, lt, rt, modern, graphics_chord, kTriggerDigital);
+    pad_mapping::apply_gamepad_driving_layout(pad, lt, rt, driving, g_config.drive_pad, kTriggerDigital);
+    out->buttons |= pad.buttons;
+    for (int i = 0; i < 12; ++i) out->pressure[i] = std::max(out->pressure[i], pad.pressure[i]);
     // SDL's Y axes point down like the DualShock's (0 = up); a centred stick
     // leaves the keyboard's steering alone when both share a port
     uint8_t lx = stick_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX));
@@ -303,11 +305,11 @@ static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused
     if (ry != 128) out->ry = ry;
 }
 
-void read_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused, bool graphics_chord) {
-    read_mapped_gamepad(gp, out, focused, g_modern_layout, graphics_chord);
+void read_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused, bool driving) {
+    read_mapped_gamepad(gp, out, focused, driving);
 }
 void read_menu_gamepad(SDL_Gamepad *gp,HostPadState *out,bool focused){
-    read_mapped_gamepad(gp, out, focused, false, false);
+    read_mapped_gamepad(gp, out, focused, false);
 }
 
 bool rumble(int port, uint8_t small_motor, uint8_t large_motor) {

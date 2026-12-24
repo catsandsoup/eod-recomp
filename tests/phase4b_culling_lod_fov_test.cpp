@@ -6,7 +6,6 @@
 #include "draw_distance.h"
 #include "platform/display_rect.h"
 #include "render/world_visibility.h"
-#include "ui/frontend.h"
 
 #include <cmath>
 #include <cstdio>
@@ -355,85 +354,6 @@ void test_permanent_debris_pool_contract() {
     CHECK(steals_ps2 == 28 && live_ps2 == 12);
 }
 
-// 5. Frontend Graphics UI: LIVE Detail Preset + LIVE FOV Slider + Reset Defaults
-void test_frontend_graphics_ui() {
-    Config cfg;
-    frontend::Menu menu(cfg);
-    menu.set_tab(frontend::Tab::Graphics);
-
-    auto find_row = [&](const std::string &id) -> int {
-        const auto &rows = menu.rows();
-        for (size_t i = 0; i < rows.size(); ++i)
-            if (rows[i].id == id) return int(i);
-        return -1;
-    };
-
-    const int detail_idx = find_row("detail");
-    const int fov_idx = find_row("fov");
-    CHECK(detail_idx >= 0);
-    CHECK(fov_idx >= 0);
-    if (detail_idx >= 0 && fov_idx >= 0) {
-        CHECK(menu.rows()[detail_idx].note == "LIVE");
-        CHECK(menu.rows()[fov_idx].note == "LIVE");
-        CHECK(menu.rows()[fov_idx].slider_fraction >= 0.0f && menu.rows()[fov_idx].slider_fraction <= 1.0f);
-
-        // Move to detail and cycle ORIGINAL -> HIGH -> MAXIMUM
-        auto step_to = [&](int target) {
-            for (int guard = 0; guard < 40 && menu.selected() != target; ++guard) {
-                frontend::Input in{};
-                in.dy = (menu.selected() < target) ? 1 : -1;
-                menu.update(in);
-            }
-            CHECK(menu.selected() == target);
-        };
-
-        step_to(detail_idx);
-        {
-            frontend::Input right{};
-            right.dx = 1;
-            const auto fx = menu.update(right);
-            CHECK(cfg.detail == "high");
-            CHECK(fx.save);
-        }
-        {
-            frontend::Input right{};
-            right.dx = 1;
-            menu.update(right);
-            CHECK(cfg.detail == "maximum");
-        }
-
-        // Move to FOV slider and adjust live
-        step_to(fov_idx);
-        CHECK(cfg.fov == 75);
-        {
-            frontend::Input right{};
-            right.dx = 1;
-            const auto fx = menu.update(right);
-            CHECK(cfg.fov == 80);
-            CHECK(fx.save);
-        }
-        for (int i = 0; i < 20; ++i) {
-            frontend::Input right{};
-            right.dx = 1;
-            menu.update(right);
-        }
-        CHECK(cfg.fov == 120);
-        for (int i = 0; i < 20; ++i) {
-            frontend::Input left{};
-            left.dx = -1;
-            menu.update(left);
-        }
-        CHECK(cfg.fov == 60);
-
-        // Reset defaults on Graphics tab restores detail & fov
-        frontend::Input reset{};
-        reset.reset = true;
-        menu.update(reset);
-        CHECK(cfg.fov == 75);
-        CHECK(cfg.detail == "original");
-    }
-}
-
 }  // namespace
 
 int main() {
@@ -441,7 +361,6 @@ int main() {
     test_widescreen_frustum_and_logical_culling();
     test_fov_math_and_config_persistence();
     test_permanent_debris_pool_contract();
-    test_frontend_graphics_ui();
 
     if (g_failures) {
         std::fprintf(stderr, "phase4b_culling_lod_fov_test: %d failure(s)\n", g_failures);

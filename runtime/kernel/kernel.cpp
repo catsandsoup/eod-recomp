@@ -140,6 +140,10 @@ uint32_t g_main_stack, g_main_stack_size;
 
 // timeline
 constexpr double kVblankPeriodUs = 1000000.0 / 59.94;
+uint64_t vblank_period() {
+    const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
+    return uint64_t(kVblankPeriodUs / (online ? netplay_hooks::world_rate : 1.0));
+}
 constexpr double kHsyncUs = 1000000.0 / 15734.0;
 uint64_t g_next_vblank_us;
 uint64_t g_vblank_end_us;
@@ -346,7 +350,7 @@ static void hold_for_menu() {
         if (netplay_hooks::menu_held) netplay_hooks::menu_held();
         overlay_frame();
     }
-    g_next_vblank_us = platform_time_us() + (uint64_t)kVblankPeriodUs;
+    g_next_vblank_us = platform_time_us() + vblank_period();
     spu2_skip_held_time();
 }
 
@@ -360,7 +364,7 @@ void service_events(bool run_alarms) {
     stall_sampler_tick();
     iop_sound_update();
     debug_watch();
-    if (!g_next_vblank_us) g_next_vblank_us = now + (uint64_t)kVblankPeriodUs;
+    if (!g_next_vblank_us) g_next_vblank_us = now + vblank_period();
     if (g_vblank_end_pending && now >= g_vblank_end_us) {
         g_vblank_end_pending = false;
         intc_raise(INTC_VBLANK_E);
@@ -370,7 +374,7 @@ void service_events(bool run_alarms) {
         if (timing_trace) {
             auto &s = eod_timing::state();
             s.vblank_debt_max = std::max(s.vblank_debt_max, now - g_next_vblank_us);
-            if (g_next_vblank_us + (uint64_t)kVblankPeriodUs <= now) ++s.catchups;
+            if (g_next_vblank_us + vblank_period() <= now) ++s.catchups;
         }
         g_vblank_count++;
         func_census_vblank(g_vblank_count);  // EOD_FUNC_CENSUS: one null test when unset
@@ -378,7 +382,7 @@ void service_events(bool run_alarms) {
         // Vblanks missed while the EE was busy are capped to kMaxVblankCatchupFrames
         // (<= 2 consecutive frames); beyond that, resync immediately (BUG-004).
         bool pre_resync = false;
-        bool behind = vblank_schedule_advance(now, (uint64_t)kVblankPeriodUs, g_next_vblank_us, &pre_resync);
+        bool behind = vblank_schedule_advance(now, vblank_period(), g_next_vblank_us, &pre_resync);
         if (timing_trace && pre_resync) ++eod_timing::state().resyncs;
         g_vblank_end_us = behind ? now : now + 1400;
         g_vblank_end_pending = true;
@@ -422,7 +426,7 @@ void service_events(bool run_alarms) {
 #endif
         // Resync after gs_vblank() if presentation stalled for multiple frames (BUG-004).
         const uint64_t after_gs = platform_time_us();
-        if (vblank_resync_after_stall(after_gs, (uint64_t)kVblankPeriodUs, g_next_vblank_us)) {
+        if (vblank_resync_after_stall(after_gs, vblank_period(), g_next_vblank_us)) {
             if (timing_trace) ++eod_timing::state().resyncs;
         }
         if (timing_trace) {
@@ -1183,6 +1187,7 @@ void kernel_set_interrupts_enabled(bool on) {
 bool kernel_in_interrupt() { return g_in_interrupt; }
 uint64_t kernel_vblank_count() { return g_vblank_count; }
 uint64_t kernel_menu_hold_frames() { return g_menu_hold_frames; }
+void kernel_count_menu_frame() { ++g_menu_hold_frames; }  // the setup screen: menus with no game under them
 
 bool kernel_call_trampoline(uint32_t addr) {
     if (addr == kThreadExitAddr) {
