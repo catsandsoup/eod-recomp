@@ -910,6 +910,24 @@ void game_patches_vblank() {
 // what this computer sees. Online the host's order goes in instead, and the rest of the function (leader, callbacks)
 // works from that. Driver: +0x30 progress, +0x3C over the line, +0x40 laps.
 static bool g_order_given = false;
+// Referees look for people by car type: the one everybody hunts, the last person in a derby. Online a computer marks
+// only its own player as one, and each would then referee a different event.
+extern "C" void f_001D97B0_orig(void);
+extern "C" void f_001D97B0(void) {
+    const uint32_t setup = g_ee.r[4].uw[0];
+    std::vector<uint32_t> types;
+    const auto type_at = [&](uint32_t i) { return setup + 0x2C + i * 0x78; };
+    if (netplay_hooks::player_seat && netplay_hooks::event_active && netplay_hooks::event_active()) {
+        const uint32_t cars = std::min(ee_r32(setup + battle_layout::setup_off(0x98C)), battle_layout::kMaxCars);
+        for (uint32_t i = 0; i < cars; ++i) {
+            types.push_back(ee_r32(type_at(i)));
+            if (types[i] == 0x51 && netplay_hooks::player_seat(i)) ee_w32(type_at(i), 0x50);
+        }
+    }
+    f_001D97B0_orig();
+    for (uint32_t i = 0; i < types.size(); ++i) ee_w32(type_at(i), types[i]);
+}
+
 extern "C" void f_001BB680_orig(void);
 extern "C" void f_001BB680(void) {   // may car a0 pass car a1
     if (g_order_given) { g_ee.r[2].ud[0] = 0; return; }

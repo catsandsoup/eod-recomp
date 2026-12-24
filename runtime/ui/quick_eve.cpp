@@ -80,6 +80,10 @@ void took(const unified_results::RaceResults &r) {
     rank();
     done(place, points);
 }
+void same_names(unified_results::RaceResults &r) {
+    if (g_stage == Stage::None) return;
+    for (Entry &e : r.entries) for (const Entry &t : g_eve.table) if (t.slot == e.slot) { e.driver = t.driver; break; }
+}
 void skip() {
     if (g_stage != Stage::Between || over()) return;
     if (g_eve.table.empty()) ++g_owed;

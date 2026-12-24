@@ -265,6 +265,7 @@ void Menu::fit_event_to_track() {
 void Menu::launch_failed(const std::string &why) {
     if (quick_eve::stage() == quick_eve::Stage::Racing) { quick_eve::not_started(); set_tab(Tab::Play); launch_error_ = why; return; }
     if (dare_launched_) { open_dares(); launch_error_ = why; return; }
+    if (net_ && net_->snapshot().phase == game_frontend::Snapshot::Phase::Lobby) { select_home_nav(3); launch_error_ = why; return; }
     select_home_nav(2);
     launch_error_ = why;
     set_status("The race could not start. " + why);

@@ -198,8 +198,14 @@ else()
        ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/event_pictures.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
 endif()
 file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
+set(MENU_PICTURE_LIST "")
+foreach(picture ${MENU_PICTURES})  # every picture in the folder, so none can be forgotten
+  get_filename_component(picture ${picture} NAME_WE)
+  string(APPEND MENU_PICTURE_LIST " X(${picture})")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/menu_picture_list.h CONTENT "#define PICTURES(X)${MENU_PICTURE_LIST}\n" @ONLY)
 set_source_files_properties(${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp PROPERTIES OBJECT_DEPENDS "${MENU_PICTURES}"
-                            COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\"")
+                            COMPILE_DEFINITIONS "EOD_MENU_PICTURES=\"${CMAKE_SOURCE_DIR}/runtime/ui/pictures\";EOD_MENU_PICTURE_LIST=\"${CMAKE_BINARY_DIR}/menu_picture_list.h\"")
 
 if(WIN32)
   # Vulkan is the default Windows GS backend; Direct3D 11 stays selectable

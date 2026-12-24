@@ -237,7 +237,7 @@ class Workshop final : public frontend::Page, page_kit::Kit {
         const Item *i = item(id);
         if (!i) return;
         if (in_lobby_) { say("Leave the lobby to race this on your own"); return; }
-        if (name.empty()) { say("Getting it ready. Try again in a moment"); return; }
+        if (name.empty()) { say("Still loading. Try again soon"); return; }
         track_ = name;
         start_race(upper(i->title), hero_path(*i), "Starting the race");
     }
@@ -287,7 +287,7 @@ class Workshop final : public frontend::Page, page_kit::Kit {
         const bool again = std::all_of(ids.begin(), ids.end(), [&](const std::string &id) { const Item *i = item(id); return i && i->newest(); });
         open({"REMOVE " + upper(what) + "?",
               again ? std::string("You can install ") + (many ? "them" : "it") + " again any time." : std::string(many ? "Some of these are" : "This is") + " not in the Workshop, so you can't install it again from here.",
-              {{many ? "Keep them" : "Keep it", "", [] {}},
+              {{many ? "Cancel" : "Cancel", "", [] {}},
                {"Remove", "Frees " + size_text(bytes), [this, ids, what] { workshop::service().remove(ids); ticked_.clear(); selecting_ = false; say(what + " removed"); }, true}},
               "Keep"});
     }
@@ -327,7 +327,7 @@ class Workshop final : public frontend::Page, page_kit::Kit {
         }});
         if (s.state == State::Installed && i.kind == Kind::Track) {
             d.options.push_back({"Race now", "Last car and rules", [this, i] { race(i.id); }});
-            d.options.push_back({"Set up a race", "Pick cars, laps, mode", [this, i] { track_ = track_of_(i.id); if (track_.empty()) say("Getting it ready. Try again in a moment"); else go_ = Go::RaceSetup; }});
+            d.options.push_back({"Set up a race", "Pick cars, laps, mode", [this, i] { track_ = track_of_(i.id); if (track_.empty()) say("Still loading. Try again soon"); else go_ = Go::RaceSetup; }});
         }
         if (s.state != State::Downloading && !i.versions.empty()) d.options.push_back({"Version history", s.version ? "On version " + std::to_string(s.version) : "Version " + std::to_string(i.newest()->version), [this, i] { versions(i); }});
         if (s.state == State::Installed) d.options.push_back({"Turn off", "Hidden from menus, kept here", [this, i] { workshop::service().set_on(i.id, false); say("Turned off: " + i.title); }});
@@ -343,7 +343,7 @@ class Workshop final : public frontend::Page, page_kit::Kit {
         sound_ = Sound::Select;
         Dialog d{"MANAGE", n ? count_text(n, "item", "items") + ", " + size_text(bytes) + " used" : "Nothing is installed yet.", {}};
         if (n) d.options.push_back({"Select several to remove", "", [this] { selecting_ = true; ticked_.clear(); say("Press the main button on each one"); }});
-        d.options.push_back({"Check for updates", "They install by themselves", [this] { workshop::service().refresh(); say("Checking for updates"); }});
+        d.options.push_back({"Check for updates", "Updates install by themselves", [this] { workshop::service().refresh(); say("Checking for updates"); }});
         d.options.push_back({"Mod settings", "Which mod wins, files, downloads", [this] { go_ = Go::Settings; }});
         d.options.push_back({"Close", "", [] {}});
         open(std::move(d));
@@ -482,9 +482,9 @@ void Workshop::draw_hero() {
     const Item *i = nullptr;
     const auto &shown = hero_shown_;
     if (shown.empty()) {
-        if (tab_ == Mine) { title = "NOTHING HERE YET"; about = "Mods you install, and mods you pick up in lobbies, show up here."; }
+        if (tab_ == Mine) { title = "NOTHING HERE YET"; about = "Mods you install or get from lobbies show up here."; }
         else if (snap_->online == Snapshot::Online::Loading) { title = "ONE MOMENT"; about = "Opening the Workshop."; }
-        else { title = "NOTHING HERE YET"; about = "New ones are added all the time. Have a look again soon."; }
+        else { title = "NOTHING HERE YET"; about = "New ones are added often. Check again soon."; }
     } else if (shown == "retry") {
         title = "CAN'T REACH THE WORKSHOP";
         about = "Check your internet connection. Everything you have installed still works.";
@@ -676,7 +676,7 @@ void Workshop::draw_footer() {
     const Item *i = c && c->collection < 0 && !c->retry ? item(c->id) : nullptr;
     if (dialog_open_) f = {{Key::A, "Select"}, {Key::B, dialog_.back}};
     else if (selecting_) {
-        if (i) f.push_back({Key::A, ticked_.count(i->id) ? "Untick" : "Tick"});
+        if (i) f.push_back({Key::A, ticked_.count(i->id) ? "Unselect" : "Select"});
         if (!ticked_.empty()) f.push_back({Key::X, "Remove " + std::to_string(ticked_.size())});
         f.push_back({Key::B, "Done"});
     } else {

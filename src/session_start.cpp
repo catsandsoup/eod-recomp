@@ -58,8 +58,6 @@ void gs_overlay_redraw();  // runtime/gs/gs.cpp: the menu over the last picture
 extern "C" {
 void f_002A1298_orig(void);
 void f_002BEC08_orig(void);
-void f_002A75E0_orig(void);
-void f_002C7340_orig(void);
 void f_00270C10_orig(void);
 }
 extern uint64_t kernel_vblank_count();
@@ -855,9 +853,8 @@ void start() {
     std::fprintf(stderr, "[SESSION] session returned to the front end\n");
 }
 // Online event (lobby START): the next GameDoSingle (reached through the native main menu's
-// ACTION item) runs with the native car screen shown for real on every machine and the track
-// screen real on the host / answered with the host's pick on guests. The remote players are
-// puppet cars (src/netplay_session.cpp).
+// ACTION item) runs with car, track and event answered from the lobby's choices. The remote players
+// are puppet cars (src/netplay_session.cpp).
 void arm_net(const netplay_hooks::StartInfo &info) {
     P = Plan{};
     P.net = true;
@@ -884,8 +881,12 @@ void arm_net(const netplay_hooks::StartInfo &info) {
         if (eve >= 0 && contest >= 0) {
             P.direct = true; P.eve = (uint32_t)eve; P.contest = (uint32_t)contest; P.car = info.car;
         } else {
-            std::fprintf(stderr, "[SESSION] online direct start impossible (track '%s' event '%s'): native screens\n", info.track.c_str(), info.event.c_str());
+            std::fprintf(stderr, "[SESSION] online race impossible (track '%s' event '%s')\n", info.track.c_str(), info.event.c_str());
         }
+    }
+    if (!P.direct) {  // every screen answers Back, and the game is at the lobby again
+        g_launch_error = info.track + " does not have " + info.event + ".";
+        P.mode_answered = P.car_done = P.track_done = P.event_done = true;
     }
     if (P.direct) {
         dares::Setup s;
@@ -896,7 +897,7 @@ void arm_net(const netplay_hooks::StartInfo &info) {
     }
     request_world(info.track);
     std::fprintf(stderr, "[SESSION] online event %u: %s on %s, vehicle %u (%s, %s)\n", info.event_id, info.event.c_str(), info.track.c_str(), info.car,
-                 info.host ? "host" : "guest", P.direct ? "direct" : "native screens");
+                 info.host ? "host" : "guest", P.direct ? "ready" : "not possible");
 }
 const bool g_arm_registered = [] { netplay_hooks::arm = &arm_net; return true; }();
 
@@ -1343,10 +1344,8 @@ extern "C" void f_002BEC08(void) {
         ret_s32(1);
         return;
     }
-    static bool fast_boot_skipped_title = false;
-    if (!fast_boot_skipped_title && g_config.fast_boot && !pad_script_frame_exact()) {
-        fast_boot_skipped_title = true;
-        std::fprintf(stderr, "[BOOT] title screen skipped (FastBoot=1)\n");
+    if (!pad_script_frame_exact()) {  // Home is the first screen; the opening films have run by now
+        std::fprintf(stderr, "[BOOT] title screen skipped\n");
         ret_s32(1);
         return;
     }
@@ -1509,6 +1508,27 @@ static int wait_at_home() {
     return code;
 }
 
+// Outside Career nobody may see a menu of the original game: only its loading screens still run. A race that would
+// need one (its track, event or car is not there) goes back to the new menus instead, which say why.
+static void race_not_started(const std::string &why) {
+    std::fprintf(stderr, "[SESSION] the race did not start: %s\n", why.c_str());
+    if (g_launch_error.empty()) g_launch_error = why;
+    if (P.net) {  // every screen answers Back; the main menu then tells the lobby that the race is over
+        P.mode_answered = P.car_done = P.track_done = P.event_done = true;
+        return;
+    }
+    P.armed = false;
+    g_unwind_active = true;
+    g_unwind_watchdog_frames = 0;
+}
+static bool original_menu_allowed(uint32_t caller) {
+    if (P.career || ee_r32(kMode) == 0x130 || pad_script_frame_exact()) return true;
+    switch (caller) {
+    case 0x002C1A0C: case 0x002C2018: case 0x002C2178: case 0x002C26F4: case 0x002C6118: return true;  // loading, notice
+    default: return false;
+    }
+}
+
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
@@ -1611,6 +1631,17 @@ extern "C" void f_00270C10(void) {
         menu_answered(-1);
         return;
     }
+    if (!original_menu_allowed(caller)) {
+        static uint32_t again = 0;
+        static uint64_t seen = 0;
+        const uint64_t now = kernel_vblank_count();
+        again = now - seen < 120 ? again + 1 : 1;
+        seen = now;
+        std::fprintf(stderr, "[SESSION] original menu %08x refused\n", caller);
+        if (again >= 3) race_not_started("The game asked for something that is not there.");  // it keeps asking: leave
+        menu_answered(-1);
+        return;
+    }
     struct ActiveMenuCallerGuard {
         uint32_t prev;
         explicit ActiveMenuCallerGuard(uint32_t c) : prev(g_active_menu_caller) { g_active_menu_caller = c; }
@@ -1674,15 +1705,6 @@ extern "C" void f_002A75E0(void) {
         ret_s32(1);
         return;
     }
-    if (P.armed && P.net) {
-        const uint32_t number_ptr = arg_u32(0);
-        f_002A75E0_orig();
-        if (g_ee.r[2].uw[0] && !P.car_done) {
-            P.car_done = true;
-            if (netplay_hooks::car_chosen) netplay_hooks::car_chosen(ee_r32(number_ptr));
-        }
-        return;
-    }
     if (P.armed && !P.car_done) {
         P.car_done = true;
         ee_w32(arg_u32(0), P.car);
@@ -1691,7 +1713,8 @@ extern "C" void f_002A75E0(void) {
         ret_s32(1);
         return;
     }
-    f_002A75E0_orig();
+    race_not_started("No car was chosen.");
+    ret_s32(0);
 }
 
 // Head-to-head join/car screen: (i32 *players, i32 cars[]). Answered once with the requested human count.
@@ -1712,10 +1735,11 @@ bool head_to_head_menu() {
     if (connected < P.req.humans)
         for (connected = 0; connected < P.req.humans && connected < capacity; ++connected) pads[connected] = multitap ? connected : connected * 4;
     if (connected < P.req.humans || native(f_002E66F8) < (uint32_t)P.req.humans) {
-        log("head-to-head: %u seats available for %u requested, using native join lobby",
+        log("head-to-head: %u seats available for %u requested, not enough",
             (uint32_t)connected, (uint32_t)P.req.humans);
-        P.armed = false;
-        return false;
+        race_not_started("There are not enough controllers.");
+        ret_s32(1);
+        return true;
     }
     // Resolve per-seat vehicles (seat_vehicles[i] / seat_cars[i] + seat_paints[i]),
     // keeping vehicle numbers unique across seats (native roster keys humans by vehicle number).
@@ -1765,10 +1789,11 @@ bool head_to_head_menu() {
         }
     }
     if (cars.size() < (size_t)P.req.humans) {
-        log("head-to-head: could not resolve %u distinct vehicles, using native join lobby",
+        log("head-to-head: could not resolve %u distinct vehicles",
             (uint32_t)P.req.humans);
-        P.armed = false;
-        return false;
+        race_not_started("Those cars could not be loaded.");
+        ret_s32(1);
+        return true;
     }
     P.req.local_human_mask = static_cast<uint16_t>((1u << P.req.humans) - 1u);
     P.players_done = true;
@@ -1832,52 +1857,13 @@ extern "C" void f_002C7340(void) {
         ret_s32(1);
         return;
     }
-    if (P.armed && P.net && !P.track_done) {
-        const uint32_t eve_ptr = arg_u32(0), aux_ptr = arg_u32(1), options = arg_u32(2);
-        std::string track;
-        if (netplay_hooks::is_host && netplay_hooks::is_host()) {
-            f_002C7340_orig();
-            if (g_ee.r[2].uw[0]) {
-                P.track_done = true;
-                P.eve = ee_r32(eve_ptr);
-                track = guest_text(kEves + P.eve * kEveStride + 0x28, 40);
-                const std::string stem = eve_track_name(P.eve);
-                request_world(!stem.empty() ? stem : track);
-                if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(track);
-                const int c = find_contest(P.eve, P.req.event);
-                P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
-                if (c < 0) std::fprintf(stderr, "[SESSION] '%s' has no event '%s': native lobby event\n", track.c_str(), P.req.event.c_str());
-            }
-            return;
-        }
-        if (!netplay_hooks::wait_track(track)) { ret_s32(0); return; }
-        const int eve = find_eve(track);
-        if (eve < 0) { std::fprintf(stderr, "[SESSION] unknown track '%s'\n", track.c_str()); ret_s32(0); return; }
-        P.track_done = true; P.eve = (uint32_t)eve;
-        {
-            const std::string stem = eve_track_name(P.eve);
-            request_world(!stem.empty() ? stem : track);
-        }
-        const int c = find_contest(P.eve, P.req.event);
-        P.contest = c < 0 ? 0xFFFFFFFFu : (uint32_t)c;
-        ee_w32(eve_ptr, P.eve); ee_w32(aux_ptr, 5); ee_w32(options + 0x28, 1);
-        log("online track answered: Eve %u", P.eve);
-        ret_s32(1);
-        return;
-    }
     if (P.armed && !P.track_done) {
         if (P.players_done) {
             const int eve = find_event_eve(P.req.track, P.req.event);
             if (const char *reason = eve >= 0 && special_events::known(P.req.event) ? nullptr : head_to_head_track_unavailable(eve)) {
-                std::fprintf(stderr, "[SESSION] head-to-head: track '%s' %s, using native track picker\n",
-                             P.req.track.c_str(), reason);
-                P.armed = false;
-                const uint32_t eve_ptr = arg_u32(0);
-                f_002C7340_orig();
-                if (g_ee.r[2].uw[0] && eve_ptr) {
-                    const std::string picked = eve_track_name(ee_r32(eve_ptr));
-                    if (!picked.empty()) request_world(picked);
-                }
+                std::fprintf(stderr, "[SESSION] head-to-head: track '%s' %s\n", P.req.track.c_str(), reason);
+                race_not_started(P.req.track + " does not have " + P.req.event + " in split-screen.");
+                ret_s32(0);
                 return;
             }
             P.eve = (uint32_t)eve;
@@ -1892,12 +1878,8 @@ extern "C" void f_002C7340(void) {
         ret_s32(1);
         return;
     }
-    const uint32_t eve_ptr = arg_u32(0);
-    f_002C7340_orig();
-    if (g_ee.r[2].uw[0] && eve_ptr) {
-        const std::string picked = eve_track_name(ee_r32(eve_ptr));
-        if (!picked.empty()) request_world(picked);
-    }
+    race_not_started("No track was chosen.");
+    ret_s32(0);
 }
 
 // First event setup of the session: put the chosen event in the native tracker's pending slot
@@ -1973,9 +1955,8 @@ extern "C" void f_00120650(void) {
             native(f_00120BE8, {(uint32_t)pos});
             log("head-to-head: selected tracker position %u (contest %u)", (uint32_t)pos, contest);
         } else {
-            std::fprintf(stderr, "[SESSION] head-to-head: event '%s' unavailable, using native event lobby\n",
-                         wanted.c_str());
-            P.armed = false;
+            std::fprintf(stderr, "[SESSION] head-to-head: event '%s' unavailable\n", wanted.c_str());
+            race_not_started(P.req.track + " does not have " + P.req.event + " in split-screen.");
         }
     }
     if (P.armed && !P.event_done) {
@@ -2001,7 +1982,7 @@ extern "C" void f_00120650(void) {
             laps = P.req.laps;
             log("event pre-selected: tracker position %u (contest %u)", (uint32_t)pos, P.contest);
         } else {
-            log("contest %u is not in the tracker list (%u entries): native lobby", P.contest, count);
+            race_not_started(P.req.track + " does not have " + P.req.event + ".");
         }
     }
     // Developer (EOD_CAREER_EVE + EOD_CAREER_LAST=1, src/hle_dev_career.cpp): a Career Eve starts

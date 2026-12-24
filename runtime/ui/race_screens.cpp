@@ -56,10 +56,10 @@ std::string when(long long t) {
 }
 
 struct Spot8 { const char *name, *line, *picture; int place; };
-constexpr Spot8 kTown[] = {{"Home base", "Your trailer and your car", "menu:Home", 0}, {"Malt Shop", "Side races for cash", "menu:Eagan", 1},
-                           {"Choose an Eve", "The races that raise your rank", "menu:Kenyon", 2}, {"Dealer", "Buy and sell cars", "menu:Baxter", 3},
-                           {"Garage", "Repair, upgrade and paint", "menu:garage", 4}, {"Time Gate 1", "Beat the clock", "menu:Welch", 5},
-                           {"Time Gate 2", "The longer way round", "menu:Hastings", 6}, {"Troy's Place", "Challengers are waiting", "menu:Mankato", 7}};
+constexpr Spot8 kTown[] = {{"Home base", "Your trailer and cars", "menu:Home", 0}, {"Malt Shop", "Side races for cash", "menu:Eagan", 1},
+                           {"Choose an Eve", "Race to raise your rank", "menu:Kenyon", 2}, {"Dealer", "Buy and sell cars", "menu:Baxter", 3},
+                           {"Garage", "Repair, upgrade and paint", "menu:garage", 4}, {"Time Gate 1", "A time trial", "menu:Welch", 5},
+                           {"Time Gate 2", "A longer time trial", "menu:Hastings", 6}, {"Troy's Place", "Race a challenger", "menu:Mankato", 7}};
 
 class RacePages final : public ScreenPage {
   public:
@@ -138,14 +138,14 @@ class RacePages final : public ScreenPage {
         }
         if (show_ == Show::Results) {
             unified_results::View v;
-            if (unified_results::view(v)) { board_ = std::move(v.results); quick_eve::took(board_); }
+            if (unified_results::view(v)) { board_ = std::move(v.results); quick_eve::took(board_); quick_eve::same_names(board_); }
         } else if (show_ == Show::Eve) {
             board_ = {};
             board_.track = quick_eve::now().track;
             board_.entries = quick_eve::now().table;
         }
         // The standings move while an online race goes on behind the menu; a held race stays as it is.
-        else if (show_ == Show::Pause && driving() && (seen_at_ < 0 || (online() && now_ - seen_at_ > 1))) { board_ = race_results::collect(0, true, s_.phase == Phase::Racing ? s_.track_pic : ""); seen_at_ = now_; }
+        else if (show_ == Show::Pause && driving() && (seen_at_ < 0 || (online() && now_ - seen_at_ > 1))) { board_ = race_results::collect(0, true, s_.phase == Phase::Racing ? s_.track_pic : ""); quick_eve::same_names(board_); seen_at_ = now_; }
     }
     bool driving() const { return s_.ee_state > MainMenuState && s_.ee_state != CareerHub && s_.ee_state != CareerRoam; }
 
@@ -190,25 +190,25 @@ class RacePages final : public ScreenPage {
     // ---- leaving ---------------------------------------------------------------------------------
     void leave_to(int nav) { menu_->leave_race(nav); }
     void ask_stuck() {
-        open({.title = "Force the game back Home?", .text = "Use this when a race or a loading screen hangs. This race is lost, everything saved stays.",
-              .options = {{"Stay", "", {}}, {"Force it", "", [this] { menu_->force_home(); say("Back Home. The race was closed"); }, true}}, .back = "Stay"});
+        open({.title = "Force quit to Home?", .text = "Use this if the game is frozen. You lose this race. Your saves are safe.",
+              .options = {{"Cancel", "", {}}, {"Force quit", "", [this] { menu_->force_home(); say("Race closed"); }, true}}, .back = "Cancel"});
     }
     void ask_leave_race() {
-        open({.title = "Leave the race?", .text = quick_eve::stage() == quick_eve::Stage::Racing ? "This ends the Eve. Its points are lost." : "Where to?",
-              .options = {{"Stay", "", {}}, {"Quick Race", "", [this] { leave_to(2); }}, {"Home", "", [this] { leave_to(0); }}}, .back = "Stay"});
+        open({.title = "Quit race?", .text = quick_eve::stage() == quick_eve::Stage::Racing ? "This ends the Eve. You lose your points." : "Choose where to go.",
+              .options = {{"Cancel", "", {}}, {"Quick Race", "", [this] { leave_to(2); }}, {"Home", "", [this] { leave_to(0); }}}, .back = "Cancel"});
     }
     void ask_leave_career() {
         const auto &save = career_saves::current();
         open({.title = "Leave Career?", .text = save.played ? "Last saved " + when(save.played) + "." : "This Career is not saved yet.",
-              .options = {{"Stay", "", {}},
+              .options = {{"Cancel", "", {}},
                           {"Save and leave", "", [this] { if (save_now()) { leave_to(0); } }},
                           {"Leave without saving", "", [this] { leave_to(0); }, true}},
-              .back = "Stay"});
+              .back = "Cancel"});
     }
     bool save_now() {
         send(CK::CareerSaveNow);  // runs now, on this thread
         s_ = menu_->network() ? menu_->network()->snapshot() : game_frontend::Snapshot{};
-        say(s_.career_save_ok ? "Saved" : s_.career_save_message.empty() ? "It could not be saved" : s_.career_save_message);
+        say(s_.career_save_ok ? "Saved" : s_.career_save_message.empty() ? "Save failed" : s_.career_save_message);
         if (!s_.career_save_ok) sound_ = Sound::Error;
         return s_.career_save_ok;
     }
@@ -225,33 +225,33 @@ class RacePages final : public ScreenPage {
         const bool net = online(), career = s_.ee_state == CareerEve;
         Screen s = list_page(net ? "pnet" : career ? "peve" : "pause");
         s.over_race = true;
-        s.kicker = net ? "The race goes on without you" : where_in_race();
+        s.kicker = net ? "The race is still running" : where_in_race();
         s.head = net ? "Menu" : "Paused";
         Group g;
-        g.items.push_back(line("resume", "Keep driving", [this] { go_on(); }));
+        g.items.push_back(line("resume", "Resume", [this] { go_on(); }));
         if (net) {
-            if (s_.can_rejoin_lobby) g.items.push_back(line("withdraw", "Leave this race, stay in the lobby", [this] {
-                open({.title = "Leave this race?", .text = "You wait in the lobby until it is over.", .options = {{"Stay", "", {}}, {"Leave this race", "", [this] { send(CK::RejoinLobby); go_on(); }}}, .back = "Stay"});
+            if (s_.can_rejoin_lobby) g.items.push_back(line("withdraw", "Back to lobby", [this] {
+                open({.title = "Go back to the lobby?", .text = "You wait there until the race ends.", .options = {{"Cancel", "", {}}, {"Back to lobby", "", [this] { send(CK::RejoinLobby); go_on(); }}}, .back = "Cancel"});
             }));
-            if (s_.is_host) g.items.push_back(line("end_event", "End the race for everyone", [this] {
-                open({.title = "End the race for everyone?", .text = "All players go back to the lobby.", .options = {{"Stay", "", {}}, {"End it", "", [this] { send(CK::EndEvent); go_on(); }, true}}, .back = "Stay"});
+            if (s_.is_host) g.items.push_back(line("end_event", "End race for everyone", [this] {
+                open({.title = "End race for everyone?", .text = "All players go back to the lobby.", .options = {{"Cancel", "", {}}, {"End race", "", [this] { send(CK::EndEvent); go_on(); }, true}}, .back = "Cancel"});
             }));
-        } else if (!career) g.items.push_back(line("restart", "Restart the race", [this] {
-            open({.title = "Restart the race?", .text = "Everyone goes back to the grid.", .options = {{"Keep driving", "", [this] { go_on(); }}, {"Restart", "", [this] { send(CK::InstantRematch); go_on(); }}}, .back = "Close"});
+        } else if (!career) g.items.push_back(line("restart", "Restart race", [this] {
+            open({.title = "Restart race?", .text = "The race starts over.", .options = {{"Resume", "", [this] { go_on(); }}, {"Restart", "", [this] { send(CK::InstantRematch); go_on(); }}}, .back = "Close"});
         }));
         g.items.push_back(line("settings", "Settings", [this] { menu_->select_home_nav(5); }));
         g.items.push_back(line("cheats", "Cheats", [this] { menu_->select_home_nav(6); }));
-        g.items.push_back(line("stuck", "Stuck? Force it back Home", [this] { ask_stuck(); }));
-        if (net) g.items.push_back(line("leave", "Leave the lobby", [this] {
-            open({.title = "Leave the lobby?", .text = s_.is_host ? "Somebody else becomes the host." : "You can join again while it is open.", .options = {{"Stay", "", {}}, {"Leave", "", [this] { menu_->set_quick_rail(false); menu_->leave_online(); }, true}}, .back = "Stay"});
+        g.items.push_back(line("stuck", "Force quit to Home", [this] { ask_stuck(); }));
+        if (net) g.items.push_back(line("leave", "Leave lobby", [this] {
+            open({.title = "Leave lobby?", .text = s_.is_host ? "Another player becomes the host." : "You can join again while it is open.", .options = {{"Cancel", "", {}}, {"Leave", "", [this] { menu_->set_quick_rail(false); menu_->leave_online(); }, true}}, .back = "Cancel"});
         }, true));
         else if (career) g.items.push_back(line("leave", "Leave Career", [this] { ask_leave_career(); }, true));
-        else g.items.push_back(line("leave", "Leave the race", [this] { ask_leave_race(); }, true));
+        else g.items.push_back(line("leave", "Quit race", [this] { ask_leave_race(); }, true));
         s.columns = {{g}};
         const auto me = mine();
         standings(s, me ? ordinal(me->place) : "Drivers", plural(int(board_.entries.size()), "car", "cars"), false);
         s.back = [this] { go_on(); };
-        s.hints.push_back({Key::B, "Keep driving"});
+        s.hints.push_back({Key::B, "Resume"});
         return s;
     }
     Screen in_town() {
@@ -267,14 +267,14 @@ class RacePages final : public ScreenPage {
             return it;
         };
         Group g, town{.title = "Go to"};
-        g.items.push_back(tile("resume", "Career", "Keep driving", "Back to the road", 4, "menu:Home", "Back to the road.", [this] { go_on(); }));
-        g.items.push_back(tile("save", "Save", "Save now", "Saves by itself too", 2, "", "Writes your Career down now.", [this] { save_now(); }));
-        if (s_.ee_state == CareerRoam) g.items.push_back(tile("paint", "Paint Shop", "Paint this car", "Then drive on", 2, "menu:garage", "Paint the car you are in, then drive on from here.", [this] {
+        g.items.push_back(tile("resume", "Career", "Resume", "Keep driving", 4, "menu:Home", "Keep driving.", [this] { go_on(); }));
+        g.items.push_back(tile("save", "Save", "Save now", "Autosave is on", 2, "", "Save your Career now.", [this] { save_now(); }));
+        if (s_.ee_state == CareerRoam) g.items.push_back(tile("paint", "Paint Shop", "Paint this car", "Change its design", 2, "menu:garage", "Paint the car you are driving.", [this] {
             fx_->garage_request = {native_garage::Origin::Career};
             fx_->open_paint_shop = true;
         }));
         g.items.push_back(tile("settings", "Settings", "Settings", "Picture and sound", 2, "", "Picture, sound, controls and cheats.", [this] { menu_->select_home_nav(5); }));
-        g.items.push_back(tile("leave", "Leave", "Leave Career", "Asks about saving", 2, "", "Back Home. You can save first.", [this] { ask_leave_career(); }));
+        g.items.push_back(tile("leave", "Leave", "Leave Career", "Exit to Home", 2, "", "Exit to Home. You can save first.", [this] { ask_leave_career(); }));
         for (const auto &p : kTown) if (p.place != 5 && p.place != 6) town.items.push_back(tile(p.name, "", p.name, p.line, 2, p.picture, std::string(p.line) + ".", [this, p] {
             Command w{};
             w.kind = CK::CareerWarp;
@@ -286,7 +286,7 @@ class RacePages final : public ScreenPage {
         s.hero = [this, c](const Item *it) { return Words{.kicker = c.name + ", ranked " + ordinal(career_saves::rank()), .title = "Paused", .text = it ? it->help : "", .meta = dollars(career_saves::money()) + " in the bank"}; };
         s.on[Key::X] = [this] { ask_stuck(); };
         s.back = [this] { go_on(); };
-        s.hints = {{Key::A, "Select"}, {Key::X, "Stuck?"}, {Key::B, "Keep driving"}};
+        s.hints = {{Key::A, "Select"}, {Key::X, "Force quit"}, {Key::B, "Resume"}};
         return s;
     }
 
@@ -321,7 +321,7 @@ class RacePages final : public ScreenPage {
         from_row_ = std::clamp(from_row_, 0, std::max(0, n - fits_));
         const int shown = std::min(fits_, n);
         const float row = 6 + 38 * text_, head = 24 + tall(kAll);
-        panel({b.x, b.y, b.w, head + row * float(shown) + 12}, !points_ ? title : quick_eve::stage() != quick_eve::Stage::None && quick_eve::over() ? "How the Eve ended" : "The Eve so far", note);
+        panel({b.x, b.y, b.w, head + row * float(shown) + 12}, points_ ? "Standings" : title, note);
         const bool cars = b.w > 760 && text_ < 1.3f;
         const float number = 34 + wide(kStrong, "128"), end = b.x + b.w - 24;
         for (int i = 0; i < shown; ++i) {
@@ -337,11 +337,12 @@ class RacePages final : public ScreenPage {
             else if (e.status == Status::Wrecked) { right = "Wrecked"; tone = kBad; }
             else if (e.status == Status::Finished && race) { right = clock_text(e.time_s); if (right.empty()) right = "Finished"; tone = kGood; }
             else if (race && !over) right = e.laps >= 0 ? "Lap " + std::to_string(e.laps + 1) : "";
-            else if (over) right = race ? "Did not finish" : "Still going";
+            else if (over) right = race ? "Did not finish" : "Racing";
             const float rw = right.empty() ? 0 : fit(kBody, end, y, b.w * 0.4f, col(tone), right, 1);
             const float room = b.w - number - 48 - rw - 24;
-            const float name = fit(kStrong, b.x + number, y, cars ? room * 0.6f : room, col(e.local ? kAccent : kText), named(e));
-            if (cars && room - name > 150) fit(kBody, b.x + number + room * 0.62f, y, room * 0.36f, col(kGrey), e.car);
+            const float car = b.x + number + (b.w - number) * 0.45f;  // one straight column, whatever stands to its right
+            fit(kStrong, b.x + number, y, cars ? car - b.x - number - 16 : room, col(e.local ? kAccent : kText), named(e));
+            if (cars) fit(kBody, car, y, end - rw - 24 - car, col(kGrey), e.car);
         }
         if (n > shown) {
             const float x = b.x + b.w - 10, h = row * float(shown), len = std::max(30.0f, h * float(shown) / float(n)), y = b.y + head + (h - len) * float(from_row_) / float(n - shown);
@@ -382,7 +383,7 @@ class RacePages final : public ScreenPage {
         s.on[Key::RT] = ask(RC::NextCar);
         s.on[Key::Start] = ask(RC::Restart);
         s.back = [] { unified_results::replay_do(RC::Stop); };
-        s.hints = {{Key::A, r.playing ? "Pause" : "Play"}, {Key::X, "Camera"}, {Key::Y, "Next car"}, {Key::Start, "From the start"}, {Key::B, "Results"}};
+        s.hints = {{Key::A, r.playing ? "Pause" : "Play"}, {Key::X, "Camera"}, {Key::Y, "Next car"}, {Key::Start, "Restart"}, {Key::B, "Results"}};
         return s;
     }
     Screen results() {
@@ -408,15 +409,15 @@ class RacePages final : public ScreenPage {
         } else if (me) {
             if (me->time_s >= 0) s.text = "Your time was " + clock_text(me->time_s) + ". ";
             if (me->best_lap_s >= 0) s.text += "Your best lap was " + clock_text(me->best_lap_s) + ". ";
-            if (eve && me->eve_place > 0) s.text += std::string(board_.eve_final ? "You finish the Eve " : "You are ") + ordinal(me->eve_place) + (board_.eve_final ? "" : " in the Eve") + " with " + plural(me->eve_points, "point", "points") + ".";
+            if (eve && me->eve_place > 0) s.text += std::string(board_.eve_final ? "You finished the Eve " : "You are ") + ordinal(me->eve_place) + (board_.eve_final ? "" : " in the Eve") + " with " + plural(me->eve_points, "point", "points") + ".";
         }
         Group g;
         if (eve) {
             g.items.push_back(line("next", board_.eve_final ? "Back to town" : "Next event", [this] { unified_results::answer(unified_results::Choice::Continue); fx_->close = true; }));
-            g.items.push_back(line("points", points_ ? "See this event" : "See the points", [this] { points_ = !points_; first_ = -1; }));
-            if (!board_.eve_final) g.items.push_back(line("quit", "Leave the Eve", [this] {
-                open({.title = "Leave the Eve?", .text = "You keep the points you have, and miss the events that are left.",
-                      .options = {{"Stay", "", {}}, {"Leave", "", [this] { unified_results::answer(unified_results::Choice::Restart); fx_->close = true; }, true}}, .back = "Stay"});
+            g.items.push_back(line("points", points_ ? "Results" : "Standings", [this] { points_ = !points_; first_ = -1; }));
+            if (!board_.eve_final) g.items.push_back(line("quit", "Quit Eve", [this] {
+                open({.title = "Quit Eve?", .text = "You keep your points but miss the other events.",
+                      .options = {{"Cancel", "", {}}, {"Leave", "", [this] { unified_results::answer(unified_results::Choice::Restart); fx_->close = true; }, true}}, .back = "Cancel"});
             }, true));
             s.back = [this] { bump(-1, 0); };
         } else if (quick_eve::stage() != quick_eve::Stage::None) {
@@ -426,27 +427,27 @@ class RacePages final : public ScreenPage {
                 s.text += plural(e.nights.back().points, "point", "points") + " for the Eve.";
             }
             const auto on = [this] { unified_results::hide(); menu_->back_to_pause(); };
-            g.items.push_back(line("next", quick_eve::over() ? "Who won the Eve" : "The standings", on));
-            if (unified_results::replay_allowed()) g.items.push_back(line("replay", "Watch the replay", [] { unified_results::answer(unified_results::Choice::Replay); }));
+            g.items.push_back(line("next", quick_eve::over() ? "Standings" : "Standings", on));
+            if (unified_results::replay_allowed()) g.items.push_back(line("replay", "Replay", [] { unified_results::answer(unified_results::Choice::Replay); }));
             s.back = on;
         } else {
             g.items.push_back(line("again", "Race again", [this] { unified_results::hide(); send(CK::InstantRematch); fx_->close = true; }));
-            if (unified_results::replay_allowed()) g.items.push_back(line("replay", "Watch the replay", [] { unified_results::answer(unified_results::Choice::Replay); }));
-            g.items.push_back(line("change", "Change the race", [this] { unified_results::hide(); menu_->select_home_nav(2); }));
+            if (unified_results::replay_allowed()) g.items.push_back(line("replay", "Replay", [] { unified_results::answer(unified_results::Choice::Replay); }));
+            g.items.push_back(line("change", "Change race", [this] { unified_results::hide(); menu_->select_home_nav(2); }));
             g.items.push_back(line("home", "Home", [this] { unified_results::hide(); menu_->select_home_nav(0); }));
             s.back = [this] { unified_results::hide(); menu_->select_home_nav(2); };
         }
         s.columns = {{g}};
         standings(s, "Results", plural(int(board_.entries.size()), "car", "cars"), true);
-        if (!eve) s.hints.push_back({Key::B, quick_eve::stage() != quick_eve::Stage::None ? "The standings" : "Quick Race"});
+        if (!eve) s.hints.push_back({Key::B, quick_eve::stage() != quick_eve::Stage::None ? "Standings" : "Quick Race"});
         return s;
     }
 
     // ---- an Eve outside Career ---------------------------------------------------------------------
     void leave_eve() {
         if (quick_eve::over()) { to_quick_race(); return; }
-        open({.title = "Leave the Eve?", .text = quick_eve::now().nights.empty() ? "It has not started yet." : "Your points so far are lost.",
-              .options = {{"Stay", "", {}}, {"Leave", "", [this] { to_quick_race(); }, true}}, .back = "Stay"});
+        open({.title = "Quit Eve?", .text = quick_eve::now().nights.empty() ? "It has not started." : "You lose your points.",
+              .options = {{"Cancel", "", {}}, {"Leave", "", [this] { to_quick_race(); }, true}}, .back = "Cancel"});
     }
     void to_quick_race() { quick_eve::leave(); sub_.clear(); menu_->select_home_nav(2); }
     Screen between() {
@@ -460,10 +461,10 @@ class RacePages final : public ScreenPage {
         Group g;
         if (done) {
             const Entry *me = mine();
-            s.kicker = "The Eve is over, " + e.track;
-            s.head = !me ? "The Eve is over" : me->eve_place == 1 ? "You win the Eve" : "You finish " + ordinal(me->eve_place);
+            s.kicker = "Eve finished, " + e.track;
+            s.head = !me ? "Eve finished" : me->eve_place == 1 ? "You won the Eve" : "You finished " + ordinal(me->eve_place);
             if (me) s.text = plural(me->eve_points, "point", "points") + " from " + plural(int(e.events.size()), "event", "events") + ".";
-            g.items = {line("again", "Drive this Eve again", [this] { quick_eve::again(); choose("eve", "race"); fresh(); }), line("night", "My night", [this] { sub_ = "night"; }), line("done", "Back to Quick Race", [this] { to_quick_race(); })};
+            g.items = {line("again", "Play again", [this] { quick_eve::again(); choose("eve", "race"); fresh(); }), line("night", "My results", [this] { sub_ = "night"; }), line("done", "Back to Quick Race", [this] { to_quick_race(); })};
         } else {
             s.kicker = e.track + ", event " + std::to_string(e.nights.size() + 1) + " of " + std::to_string(e.events.size());
             s.head = next;
@@ -473,18 +474,18 @@ class RacePages final : public ScreenPage {
                 eve_go_ = true;
                 start_race(page_kit::upper(next), play_ui::mode_picture(next, quick_eve::now().track), quick_eve::now().track + ", event " + std::to_string(quick_eve::now().nights.size() + 1) + ".");
             }));
-            g.items.push_back(line("skip", "Skip this event", [this] {
-                open({.title = "Skip this event?", .text = "You get no points for it. Everyone else still races.", .options = {{"Stay", "", {}}, {"Skip it", "", [this] { quick_eve::skip(); choose("eve", "race"); fresh(); }}}, .back = "Stay"});
+            g.items.push_back(line("skip", "Skip event", [this] {
+                open({.title = "Skip event?", .text = "You get 0 points. The others still race.", .options = {{"Cancel", "", {}}, {"Skip", "", [this] { quick_eve::skip(); choose("eve", "race"); fresh(); }}}, .back = "Cancel"});
             }));
-            if (!e.nights.empty()) g.items.push_back(line("night", "My night", [this] { sub_ = "night"; }));
+            if (!e.nights.empty()) g.items.push_back(line("night", "My results", [this] { sub_ = "night"; }));
             g.items.push_back(line("settings", "Settings", [this] { menu_->select_home_nav(5); }));
-            g.items.push_back(line("leave", "Leave the Eve", [this] { leave_eve(); }, true));
+            g.items.push_back(line("leave", "Quit Eve", [this] { leave_eve(); }, true));
         }
         s.columns = {{g}};
         if (board_.entries.empty()) s.side = [this](const Box &b) {
             const auto &e = quick_eve::now();
             const float row = 14 + 40 * text_, head = 24 + tall(kAll);
-            panel({b.x, b.y, b.w, head + row * float(e.events.size()) + 16}, "Tonight", e.nights.empty() ? "Nobody has points yet" : "Points show after a race");
+            panel({b.x, b.y, b.w, head + row * float(e.events.size()) + 16}, "Events", e.nights.empty() ? "No points yet" : "Points show after the next race");
             for (size_t i = 0; i < e.events.size(); ++i) {
                 const float y = b.y + head + row * (float(i) + 0.5f), at = i < e.nights.size() ? fit(kBody, b.x + b.w - 24, y, b.w * 0.25f, kGrey, "Skipped", 1) : 0;
                 fit(kBody, b.x + 24, y, b.w - at - 80, i == e.nights.size() ? kAccent : i < e.nights.size() ? kGrey : kText, std::to_string(i + 1) + ".  " + e.events[i]);
@@ -500,14 +501,14 @@ class RacePages final : public ScreenPage {
         Screen s = list_page("night");
         s.picture = track_picture(e.track);
         const Entry *me = mine();
-        s.kicker = "My night, " + e.track;
+        s.kicker = "My results, " + e.track;
         s.head = plural(me ? me->eve_points : 0, "point", "points");
         if (e.best_lap > 0) s.text = "Your best lap was " + clock_text(e.best_lap) + ".";
-        s.columns = {{Group{.items = {line("back", "Back to the standings", [this] { out(); })}}}};
+        s.columns = {{Group{.items = {line("back", "Back", [this] { out(); })}}}};
         s.side = [this](const Box &b) {
             const auto &nights = quick_eve::now().nights;
             const float row = 14 + 40 * text_, head = 24 + tall(kAll);
-            panel({b.x, b.y, b.w, head + row * float(nights.size()) + 16}, "Event by event", "");
+            panel({b.x, b.y, b.w, head + row * float(nights.size()) + 16}, "Results", "");
             for (size_t i = 0; i < nights.size(); ++i) {
                 const float y = b.y + head + row * (float(i) + 0.5f);
                 const float pts = fit(kStrong, b.x + b.w - 24, y, b.w * 0.2f, kText, plural(nights[i].points, "point", "points"), 1);
@@ -542,11 +543,11 @@ class RacePages final : public ScreenPage {
     Screen own_eve() {
         Screen s;
         s.name = "myeve";
-        s.title = "MY OWN EVE";
+        s.title = "CUSTOM EVE";
         const std::string track = own_track();
         const auto events = own_events();
         Group g;
-        g.items.push_back({.id = "track", .name = track, .note = "The track for the Eve", .help = "Every event is on this track.", .picture = track_picture(track), .press = [this] { pick_event_ = -1; sub_ = "track"; }});
+        g.items.push_back({.id = "track", .name = track, .note = "Track", .help = "Every event is on this track.", .picture = track_picture(track), .press = [this] { pick_event_ = -1; sub_ = "track"; }});
         for (int i = 0; i < int(events.size()); ++i) {
             Item it{.id = "event" + std::to_string(i), .name = std::to_string(i + 1) + ". " + events[size_t(i)], .note = "Event " + std::to_string(i + 1), .help = play_ui::mode_about(events[size_t(i)]), .picture = play_ui::mode_picture(events[size_t(i)], track)};
             it.press = [this, i] { pick_event_ = i; sub_ = "event"; };
@@ -560,7 +561,7 @@ class RacePages final : public ScreenPage {
             };
             g.items.push_back(std::move(it));
         }
-        if (int(events.size()) < quick_eve::kMostEvents) g.items.push_back({.id = "add", .name = "Add an event", .note = std::to_string(events.size()) + " of 7", .value = "+", .help = "Up to seven events, in any order. The same one twice is fine.", .press = [this] { pick_event_ = quick_eve::kMostEvents; sub_ = "event"; }});
+        if (int(events.size()) < quick_eve::kMostEvents) g.items.push_back({.id = "add", .name = "Add an event", .note = std::to_string(events.size()) + " of 7", .value = "+", .help = "Up to 7 events, in any order. You can add the same one twice.", .press = [this] { pick_event_ = quick_eve::kMostEvents; sub_ = "event"; }});
         if (events.empty()) s.start_on = "add";
         const Item *at = nullptr;
         s.columns = {{g}};
@@ -572,22 +573,22 @@ class RacePages final : public ScreenPage {
             quick_eve::begin(track, events);
         };
         s.hero = [events](const Item *it) {
-            Words w{.kicker = "My own Eve", .title = it ? it->name : "", .text = it ? it->help : "", .meta = plural(int(events.size()), "event", "events") + ". Kept for next time."};
-            if (!events.empty()) { w.key = Key::Start; w.button = "Start the Eve"; }
+            Words w{.kicker = "Custom Eve", .title = it ? it->name : "", .text = it ? it->help : "", .meta = plural(int(events.size()), "event", "events") + ". Saved for next time."};
+            if (!events.empty()) { w.key = Key::Start; w.button = "Start Eve"; }
             return w;
         };
         s.on[Key::Start] = go;
         if (one) s.on[Key::X] = [this, track, events, i = std::atoi(at->id.c_str() + 5)] {
             auto now = events;
             if (i < 0 || i >= int(now.size())) return;
-            say(now[size_t(i)] + " taken out");
+            say(now[size_t(i)] + " removed");
             now.erase(now.begin() + i);
             keep(track, now);
             sound_ = Sound::Back;
         };
-        s.hints = {{Key::A, one ? "Swap this event" : at && at->id == "track" ? "Change the track" : "Choose"}};
-        if (one) { s.hints.push_back({Key::LT, "Earlier or later"}); s.hints.push_back({Key::X, "Take out"}); }
-        if (!events.empty()) s.hints.push_back({Key::Start, "Start the Eve"});
+        s.hints = {{Key::A, one ? "Change event" : at && at->id == "track" ? "Change track" : "Choose"}};
+        if (one) { s.hints.push_back({Key::LT, "Move up or down"}); s.hints.push_back({Key::X, "Remove"}); }
+        if (!events.empty()) s.hints.push_back({Key::Start, "Start Eve"});
         s.hints.push_back({Key::B, "Quick Race"});
         s.back = [this] { to_quick_race(); };
         return s;
@@ -602,7 +603,7 @@ class RacePages final : public ScreenPage {
         Group g;
         const std::string now = tracks ? track : pick_event_ < int(events.size()) ? events[size_t(pick_event_)] : "";
         for (const std::string &n : tracks ? menu_->tracks_with_events() : menu_->events_on(track)) {
-            Item it{.id = n, .name = n, .help = tracks ? plural(int(menu_->events_on(n).size()), "event", "events") + " to choose from. Events this track does not have leave your Eve." : play_ui::mode_about(n),
+            Item it{.id = n, .name = n, .help = tracks ? plural(int(menu_->events_on(n).size()), "event", "events") + " to choose from. Events not on this track are removed." : play_ui::mode_about(n),
                     .picture = tracks ? track_picture(n) : play_ui::mode_picture(n, track)};
             it.ticked = n == now;
             it.press = [this, n, tracks, track, events] {
@@ -615,7 +616,7 @@ class RacePages final : public ScreenPage {
         }
         s.start_on = now;
         s.columns = {{g}};
-        s.hero = [](const Item *it) { return Words{.kicker = "My own Eve", .title = it ? it->name : "Nothing here yet", .text = it ? it->help : "The game is still loading. Try again in a moment.", .button = it ? "Choose" : ""}; };
+        s.hero = [](const Item *it) { return Words{.kicker = "Custom Eve", .title = it ? it->name : "Nothing here yet", .text = it ? it->help : "The game is still loading. Try again soon.", .button = it ? "Choose" : ""}; };
         s.back = [this] { out(); };
         s.hints = {{Key::A, "Choose"}, {Key::B, "Back"}};
         return s;
@@ -627,7 +628,7 @@ class RacePages final : public ScreenPage {
     bool still_closing() {  // the race that was left is still being put away
         if (s_.ee_state <= MainMenuState) return false;
         sound_ = Sound::Error;
-        say("One moment, the last race is still closing");
+        say("Please wait, the last race is closing");
         return true;
     }
     Screen career() {
@@ -637,12 +638,12 @@ class RacePages final : public ScreenPage {
         s.tab = 1;
         s.on_tab = [this](int to, int dir) { if (to == 1 + dir) menu_->step_nav(dir); else menu_->select_home_nav(to); };
         const auto c = career_saves::current();
-        Group g{.title = "Start where you like"};
+        Group g{.title = "Start at"};
         for (const auto &p : kTown) {
             Item it;
             it.id = p.name; it.name = p.name; it.note = p.line; it.picture = p.picture;
             it.press = [this, p] {
-                if (!s_.catalog_ready || still_closing()) { if (!s_.catalog_ready) say("One moment, the game is still loading"); return; }
+                if (!s_.catalog_ready || still_closing()) { if (!s_.catalog_ready) say("Please wait, the game is loading"); return; }
                 go_ = p.place;
                 start_race(p.name, p.picture, p.place == 2 ? "Opening the list of Eves." : "Loading the town.");
             };
@@ -655,13 +656,13 @@ class RacePages final : public ScreenPage {
         };
         s.on[Key::X] = [this] { come_from(1); sub_ = "saves"; choose("saves", career_saves::current().id); };
         s.on[Key::Y] = [this, c] {
-            if (c.fresh) { say(c.name + " is new already. Pick where to start"); return; }
+            if (c.fresh) { say(c.name + " is already new. Choose where to start"); return; }
             open({.title = "Start a new Career?", .text = "It gets its own save. " + c.name + " stays as it is.",
-                  .options = {{"Keep going with this one", "", {}}, {"Start a new Career", "", [this] {
+                  .options = {{"Continue this Career", "", {}}, {"Start a new Career", "", [this] {
                       if (still_closing()) return;
                       std::string why;
-                      if (career_saves::start_new(why)) say("New Career ready. It saves by itself"); else { sound_ = Sound::Error; say(why); }
-                  }}}, .back = "Keep going"});
+                      if (career_saves::start_new(why)) say("New Career created. Autosave is on"); else { sound_ = Sound::Error; say(why); }
+                  }}}, .back = "Continue"});
         };
         s.back = [this] { menu_->select_home_nav(0); };
         s.hints = {{Key::A, "Start here"}, {Key::X, "Choose a save"}, {Key::Y, "New Career"}, {Key::B, "Home"}};
@@ -689,7 +690,7 @@ class RacePages final : public ScreenPage {
         s.hero = [all](const Item *it) {
             for (const auto &c : all) if (it && c.id == it->id)
                 return Words{.title = c.name, .text = c.fresh ? "Not started yet." : sum_of(c) + ". " + plural(c.cars, "car", "cars") + ", " + plural(c.eves, "Eve", "Eves") + " done.",
-                             .meta = c.played ? "Last saved " + when(c.played) : "", .button = c.current ? "Keep this one" : "Load this one"};
+                             .meta = c.played ? "Last saved " + when(c.played) : "", .button = c.current ? "Keep this one" : "Load"};
             return Words{};
         };
         const auto at = [this]() -> const career_saves::Save * {
@@ -701,27 +702,27 @@ class RacePages final : public ScreenPage {
         s.on[Key::X] = [this, at] {
             const auto *c = at();
             std::string why;
-            if (c && career_saves::copy(c->id, why)) say("Copied"); else { sound_ = Sound::Error; say(why.empty() ? "It could not be copied" : why); }
+            if (c && career_saves::copy(c->id, why)) say("Copied"); else { sound_ = Sound::Error; say(why.empty() ? "Copy failed" : why); }
         };
         s.on[Key::Y] = [this, at] { if (const auto *c = at()) ask_save(*c); };
         s.back = [this] { out(); };
-        s.hints = {{Key::A, "Load"}, {Key::X, "Make a copy"}, {Key::Y, "Rename or delete"}, {Key::B, "Back"}};
+        s.hints = {{Key::A, "Load"}, {Key::X, "Copy"}, {Key::Y, "Rename or delete"}, {Key::B, "Back"}};
         return s;
     }
     void ask_save(const career_saves::Save c) {
         open({.title = c.name, .options = {{"Back", "", {}},
               {"Rename", "", [this, c] { start_typing("Name this save", "Up to 20 letters.", c.name, 20, [this, c](const std::string &t) {
                   std::string why;
-                  if (t.empty()) say("It keeps the name " + c.name);
+                  if (t.empty()) say("The name stays " + c.name);
                   else if (!career_saves::rename(c.id, t, why)) { sound_ = Sound::Error; say(why); }
               }); }},
               {"Delete", "", [this, c] {
-                  if (career_saves::list().size() < 2) { say("This is your only save. Start a new Career first"); return; }
-                  open({.title = "Delete " + c.name + "?", .text = "It cannot be brought back.", .options = {{"Keep it", "", {}}, {"Delete it", "", [this, c] {
+                  if (career_saves::list().size() < 2) { say("You cannot delete your only save"); return; }
+                  open({.title = "Delete " + c.name + "?", .text = "You cannot undo this.", .options = {{"Cancel", "", {}}, {"Delete", "", [this, c] {
                       std::string why;
                       if (c.current && still_closing()) return;
                       if (career_saves::remove(c.id, why)) say("Deleted"); else { sound_ = Sound::Error; say(why); }
-                  }, true}}, .back = "Keep it"});
+                  }, true}}, .back = "Cancel"});
               }, true}}, .back = "Back"});
     }
 
@@ -748,12 +749,12 @@ class RacePages final : public ScreenPage {
         else s.columns = {{g}};
         const auto &c = career_saves::current();
         s.hero = [this, none, c](const Item *it) {
-            if (none) return Words{.kicker = c.name, .title = "Every Eve is done", .text = pick_.note, .key = Key::B, .button = "Back to town"};
-            return Words{.kicker = c.name + ", ranked " + ordinal(career_saves::rank()), .title = it ? it->name : "", .text = it ? it->help : "", .button = pick_.cars ? "Take this car" : "Drive this Eve"};
+            if (none) return Words{.kicker = c.name, .title = "All Eves finished", .text = pick_.note, .key = Key::B, .button = "Back to town"};
+            return Words{.kicker = c.name + ", ranked " + ordinal(career_saves::rank()), .title = it ? it->name : "", .text = it ? it->help : "", .button = pick_.cars ? "Choose car" : "Start Eve"};
         };
         s.back = [] { unified_results::eve_pick_answer(-1); };
-        if (!none) s.hints = {{Key::A, pick_.cars ? "Take this car" : "Drive this Eve"}};
-        s.hints.push_back({Key::B, pick_.cars ? "Back to the Eves" : "Back to town"});
+        if (!none) s.hints = {{Key::A, pick_.cars ? "Choose car" : "Start Eve"}};
+        s.hints.push_back({Key::B, pick_.cars ? "Back" : "Back to town"});
         return s;
     }
 
@@ -763,13 +764,13 @@ class RacePages final : public ScreenPage {
         Screen s = lines("first", "WELCOME");
         s.picture = "menu:Dundas";
         Config &c = cfg();
-        Group read{.title = "Can you read this comfortably?"}, pad{.title = "Your controller"};
-        read.items = {range("text", "Text size", "Makes all words bigger, everywhere. You can change it later in Settings.", c.text_size, 100, 200, 10, percent),
-                      on_off("contrast", "High contrast", "Black pages, white edges, and the chosen thing in yellow.", c.high_contrast),
+        Group read{.title = "Is this easy to read?"}, pad{.title = "Your controller"};
+        read.items = {range("text", "Text size", "Makes all text bigger.", c.text_size, 100, 200, 10, percent),
+                      on_off("contrast", "High contrast", "Black background, white borders, yellow selection.", c.high_contrast),
                       on_off("less", "Less movement", "Turns off sliding, zooming and fading.", c.less_movement)};
-        Item it = action("pad", "Player 1", "This is what you drive with. Buttons can be changed under Settings, Controls.", {}, menu_->host().device[0].empty() || menu_->host().device[0] == "None" ? "Keyboard" : menu_->host().device[0]);
+        Item it = action("pad", "Player 1", "Your controller. Change its buttons in Settings, Controls.", {}, menu_->host().device[0].empty() || menu_->host().device[0] == "None" ? "Keyboard" : menu_->host().device[0]);
         pad.items = {it, range("volume", "Volume", "Turns all sound up or down together.", c.volume, 0, 100, 5, percent, [this] { if (fx_) fx_->audio = true; }),
-                     action("continue", "Continue", "Straight to Home. Nothing here is final.", [this] { finish_first(); })};
+                     action("continue", "Continue", "Go to Home. You can change this later in Settings.", [this] { finish_first(); })};
         s.columns = {{read}, {pad}};
         s.back = [this] { bump(-1, 0); };
         foot(s);
@@ -786,11 +787,11 @@ class RacePages final : public ScreenPage {
         s.over_race = true;
         s.kicker = "The race is paused";
         s.head = "Player " + std::to_string(seat + 1);
-        s.text = "Your controller went away. Plug it back in or turn it on and the race goes on by itself. Or press " + place(cfg().menu_pad[MENU_ACCEPT]) + " on another controller to take this seat.";
+        s.text = "Controller disconnected. Reconnect it to continue the race. Or press " + place(cfg().menu_pad[MENU_ACCEPT]) + " on another controller to use that one.";
         Group g;
-        g.items.push_back(line("wait", "Wait for the controller", [this] { say("Waiting. It goes on by itself"); }));
+        g.items.push_back(line("wait", "Waiting for controller", [this] { say("The race continues when it reconnects"); }));
         if (menu_->keyboard_can_drive(seat)) g.items.push_back(line("keyboard", "Use the keyboard instead", [this] { menu_->keyboard_takes_lost_seat(*fx_); }));
-        g.items.push_back(line("without", "Go on without player " + std::to_string(seat + 1), [this] { menu_->go_on_without_lost_seat(*fx_); }, true));
+        g.items.push_back(line("without", "Continue without player " + std::to_string(seat + 1), [this] { menu_->go_on_without_lost_seat(*fx_); }, true));
         s.columns = {{g}};
         s.back = [this] { bump(-1, 0); };
         return s;
@@ -808,7 +809,7 @@ class RacePages final : public ScreenPage {
         else {
             g.items.push_back(line("retry", "Try again", [this] { menu_->press("retry", *fx_); }));
             g.items.push_back(line("quit", "Close the game", [this] {
-                open({.title = "Close the game?", .options = {{"Stay", "", {}}, {"Close", "", [this] { menu_->press("quit", *fx_); }, true}}, .back = "Stay"});
+                open({.title = "Close the game?", .options = {{"Cancel", "", {}}, {"Close", "", [this] { menu_->press("quit", *fx_); }, true}}, .back = "Cancel"});
             }, true));
         }
         s.columns = {{g}};

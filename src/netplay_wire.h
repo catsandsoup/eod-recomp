@@ -25,7 +25,7 @@ constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
 constexpr size_t kMaxGridCarsPerPacket = 18;
-constexpr size_t kMaxResultRowsPerPacket = 32;
+constexpr size_t kMaxResultRowsPerPacket = 28, kMaxResultName = 24;
 constexpr size_t kMaxLobbyPlayersPerPacket = 11;
 enum Kind : uint8_t {
     K_JOIN = 1, K_WELCOME, K_REFUSE, K_HEARTBEAT, K_LOBBY, K_START, K_TRACK, K_ROSTER, K_GO, K_END, K_LEAVE,
@@ -52,6 +52,9 @@ constexpr uint8_t K_MUTATOR_TRIGGER = K_MUTATOR_ROUND_ACK + 1;
 constexpr uint8_t K_SUCCESSION = K_MUTATOR_TRIGGER + 1, K_CHAT = K_SUCCESSION + 1;
 // Host -> guests: event u32, serial u32, the running order of every car (races).
 constexpr uint8_t K_STANDINGS = K_CHAT + 1;
+// Host -> guests: event u32, tick u32, words u16, page u8, then a page of the referee's words (netplay_referee.h).
+// Page 255 is soccer's ball: 12 pose, 3 speed and 3 spin floats.
+constexpr uint8_t K_REFEREE = K_STANDINGS + 1, kBallPage = 255;
 // guest phase, reported in heartbeats
 enum Phase : uint8_t { P_LOBBY = 0, P_STARTED, P_CAR_DONE, P_LOADED, P_RACING, P_DONE };
 
@@ -94,8 +97,8 @@ inline match_rules::Rules get_rules(Reader &r) {
     return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
 }
 inline void put_result_row(Writer &w, const EventResultRow &row) {
-    w.u8(row.slot); w.u8(static_cast<uint8_t>(row.state)); w.u8(row.rank); w.str(row.name, 16);
-    if (row.state == EventFinishState::BattleScore) w.u32(static_cast<uint32_t>(row.score));
+    w.u8(row.slot); w.u8(static_cast<uint8_t>(row.state)); w.u8(row.rank); w.str(row.name, kMaxResultName);
+    w.u32(static_cast<uint32_t>(row.score));
     w.u8(row.laps); w.u32(row.time_ms); w.u32(row.best_ms);
 }
 inline EventResultRow get_result_row(Reader &r) {
@@ -104,7 +107,7 @@ inline EventResultRow get_result_row(Reader &r) {
     row.state = static_cast<EventFinishState>(r.u8());
     row.rank = static_cast<uint8_t>(r.u8());
     row.name = r.str();
-    if (row.state == EventFinishState::BattleScore) row.score = static_cast<int32_t>(r.u32());
+    row.score = static_cast<int32_t>(r.u32());
     row.laps = static_cast<uint8_t>(r.u8()); row.time_ms = r.u32(); row.best_ms = r.u32();
     return row;
 }
@@ -115,8 +118,8 @@ inline bool valid_result_rows(const std::vector<EventResultRow> &rows, size_t to
         const bool placed = row.state == EventFinishState::Finished || row.state == EventFinishState::Survivor ||
                             row.state == EventFinishState::BattleScore;
         if (row.slot >= kMaxPlayers || slots[row.slot] || row.state <= EventFinishState::Active ||
-            row.state > EventFinishState::BattleScore || row.rank > total || (placed && !row.rank) ||
-            (row.rank && ranks[row.rank - 1]) || row.name.empty() || row.name.size() > 16) return false;
+            row.state > EventFinishState::Eliminated || row.rank > total || (placed && !row.rank) ||
+            (row.rank && ranks[row.rank - 1]) || row.name.empty() || row.name.size() > kMaxResultName) return false;
         slots[row.slot] = true;
         if (row.rank) ranks[row.rank - 1] = true;
     }
@@ -133,7 +136,7 @@ inline bool get_standings(Reader &r, size_t cars, std::vector<Standing> &out) {
     std::vector<Standing> decoded(cars);
     for (auto &c : decoded) {
         c.slot = static_cast<uint8_t>(r.u8()); c.state = static_cast<EventFinishState>(r.u8()); c.laps = static_cast<uint8_t>(r.u8()); c.time_ms = r.u32();
-        if (c.slot >= cars || seen[c.slot] || c.state > EventFinishState::BattleScore) return false;
+        if (c.slot >= cars || seen[c.slot] || c.state > EventFinishState::Eliminated) return false;
         seen[c.slot] = true;
     }
     if (!r.ok || r.p != r.e) return false;

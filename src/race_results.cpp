@@ -27,6 +27,8 @@
 #include "netplay_puppet.h"
 #include "session_start.h"
 
+extern uint64_t kernel_vblank_count();  // runtime/core/kernel.cpp
+
 namespace race_results {
 namespace {
 constexpr uint32_t kDriverCount = 0x0048522Cu;
@@ -56,7 +58,7 @@ std::string cstr(uint32_t a, uint32_t max) {
 }
 
 // The master's own results (vtable+116) into a guest stack buffer below the current frame.
-bool master_places(std::vector<int> &place, uint32_t cars) {
+bool master_places(std::vector<int> &place, uint32_t cars, bool verdict = false) {
     const uint32_t master = ee_r32(kMasterPtr);
     if (!ptr_ok(master, 4) || !ptr_ok(ee_r32(master), 120)) return false;
     const uint32_t fn = ee_r32(ee_r32(master) + 116);
@@ -74,9 +76,19 @@ bool master_places(std::vector<int> &place, uint32_t cars) {
         place[i] = (int)ee_r32(buf + kRecords + i * kRecordStride);
         any |= place[i] > 0;
     }
-    return any;
+    if (any || !verdict) return any;
+    // One side against the other: +4 is the score of the hunted (0: caught), +8 marks the hunters.
+    bool escaped = false;
+    for (uint32_t i = 0; i < cars; ++i) escaped |= (int)ee_r32(buf + kRecords + i * kRecordStride + 4) > 0;
+    for (uint32_t i = 0; i < cars; ++i) {
+        const bool hunter = ee_r32(buf + kRecords + i * kRecordStride + 8) != 0;
+        place[i] = hunter == escaped ? 2 : 1;
+    }
+    return true;
 }
 }  // namespace
+
+bool referee_places(std::vector<int> &place, uint32_t cars) { place.assign(cars, 0); return master_places(place, cars, true); }
 
 unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const std::string &track, const std::string &event) {
     using unified_results::Entry;
@@ -178,12 +190,13 @@ void log(const unified_results::RaceResults &r) {
         finished += e.status == Status::Finished;
         wrecked += e.status == Status::Wrecked;
         running += e.status == Status::Running;
-        std::fprintf(stderr, "[results] place=%d slot=%d driver=\"%s\" car=\"%s\" %s%s time=%.2f laps=%d\n", e.place, e.slot,
-                     e.driver.c_str(), e.car.c_str(), st, e.local ? " local" : e.human ? " human" : "", e.time_s, e.laps);
+        std::fprintf(stderr, "[results] place=%d slot=%d driver=\"%s\" car=\"%s\" %s%s time=%.2f laps=%d best=%.2f\n", e.place, e.slot,
+                     e.driver.c_str(), e.car.c_str(), st, e.local ? " local" : e.human ? " human" : "", e.time_s, e.laps, e.best_lap_s);
     }
-    std::fprintf(stderr, "[results] summary kind=%s event=\"%s\" track=\"%s\" cars=%zu finished=%d wrecked=%d running=%d laps=%d%s\n",
+    std::fprintf(stderr, "[results] summary kind=%s event=\"%s\" track=\"%s\" cars=%zu finished=%d wrecked=%d running=%d laps=%d%s frame=%llu\n",
                  r.kind == unified_results::Kind::Race ? "race" : "arena", r.event.c_str(), r.track.c_str(), r.entries.size(),
-                 finished, wrecked, running, r.laps_total, r.aborted ? " aborted" : "");
+                 finished, wrecked, running, r.laps_total, r.aborted ? " aborted" : "",
+                 (unsigned long long)kernel_vblank_count());
 }
 
 void tick() {

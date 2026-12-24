@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "../runtime/ui/results_screen.h"
 
@@ -16,6 +17,9 @@ namespace race_results {
 // track / event: display names for the title (empty: taken from the pending offline match when known).
 unified_results::RaceResults collect(uint32_t result_buf = 0, bool aborted = false,
                                      const std::string &track = {}, const std::string &event = {});
+
+// The verdict of an arena event's referee, by slot: 1 for the winners, all of one team alike. False: no referee.
+bool referee_places(std::vector<int> &place, uint32_t cars);
 
 // One "[results]" line per car (place, slot, driver, status, time) plus a summary line.
 void log(const unified_results::RaceResults &r);

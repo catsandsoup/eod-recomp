@@ -75,7 +75,7 @@ std::string track_picture(const std::string &name) {
 }
 // "FIRST TO 5" as the rest of the menu writes it.
 std::string plain(std::string t) {
-    if (t == "GAME DEFAULT") return "Usual";
+    if (t == "GAME DEFAULT") return "Default";
     for (size_t i = 1; i < t.size(); ++i) t[i] = char(std::tolower((unsigned char)t[i]));
     return t;
 }
@@ -84,8 +84,8 @@ int band(unsigned ms) { return ms < 80 ? 0 : ms < 160 ? 1 : 2; }
 std::string state(const PublicLobby &l) {
     return !l.same_version ? "Different version" : l.locked ? "Locked" : l.players >= l.capacity ? "Full" : l.racing ? "Racing now" : l.mods ? "Uses mods" : "";
 }
-const std::vector<std::string> kTabs = {"Race", "Players", "Rules", "Room"};
-const char *const kSorts[] = {"Best first", "Fullest first", "Nearest first"};
+const std::vector<std::string> kTabs = {"Race", "Players", "Rules", "Lobby"};
+const char *const kSorts[] = {"Best match", "Most players", "Best connection"};
 const char *const kSay[] = {"Good race!", "One more?", "Give me a minute", "Follow me", "That was the bus"};
 
 class Online final : public ScreenPage {
@@ -98,6 +98,7 @@ class Online final : public ScreenPage {
         fx_ = &fx;
         sound_ = Sound::None;
         sync();
+        if (!dialog_open_) if (const std::string why = menu.take_launch_error(); !why.empty()) open({.title = "The race did not start", .text = why, .options = {{"Close", "", {}}}});
         if (typing_.on && !dialog_open_) type(in);
         else input(page(), in);
         if (sound_ != Sound::None) fx.sound = sound_;
@@ -244,7 +245,7 @@ class Online final : public ScreenPage {
         for (const auto &l : s_.public_lobbies) if (std::find(modes.begin(), modes.end(), l.mode) == modes.end()) modes.push_back(l.mode);
         if (std::find(modes.begin(), modes.end(), cfg().lobbies_mode) == modes.end()) modes.push_back(cfg().lobbies_mode);
         std::sort(modes.begin() + 1, modes.end());
-        Dialog d{.title = "Which lobbies", .text = hidden_ ? plural(hidden_, "lobby is", "lobbies are") + " hidden." : "Nothing is hidden.", .back = "Done", .focus = focus};
+        Dialog d{.title = "Filter", .text = hidden_ ? plural(hidden_, "lobby is", "lobbies are") + " hidden." : "Nothing is hidden.", .back = "Done", .focus = focus};
         d.options.push_back({"Only ones I can join", cfg().lobbies_open_only ? "On" : "Off", [this, again] { cfg().lobbies_open_only = !cfg().lobbies_open_only; saved(); resort(); again(0)(); }});
         d.options.push_back({"Mode", cfg().lobbies_mode.empty() ? "Any" : cfg().lobbies_mode, [this, modes, again] {
             const size_t at = size_t(std::find(modes.begin(), modes.end(), cfg().lobbies_mode) - modes.begin());
@@ -273,8 +274,8 @@ class Online final : public ScreenPage {
         Group first;
         const PublicLobby *best = nullptr;
         for (const auto &l : lobbies_) if (l.joinable() && !l.racing && (!best || band(l.ping_ms) < band(best->ping_ms) || (band(l.ping_ms) == band(best->ping_ms) && l.players > best->players))) best = &l;
-        if (best) { const PublicLobby l = *best; first.items.push_back(tile("best", "Join the best one", l.host + ", " + l.track, track_picture(l.track), [this, l] { enter(l); })); }
-        first.items.push_back(tile("host", "Host a lobby", "Open your own", "menu:multi", [this] { host(); }));
+        if (best) { const PublicLobby l = *best; first.items.push_back(tile("best", "Quick join", l.host + ", " + l.track, track_picture(l.track), [this, l] { enter(l); })); }
+        first.items.push_back(tile("host", "Host a lobby", "Start a lobby", "menu:multi", [this] { host(); }));
         Item code = tile("code", "Join with a code", "Five letters", "", [this] { ask_code(); });
         code.value = "K7QMX";
         first.items.push_back(code);
@@ -297,11 +298,11 @@ class Online final : public ScreenPage {
         }
         if (g.items.empty()) {
             const bool down = s_.lobby_list == Snapshot::LobbyList::Unavailable, wait = s_.lobby_list == Snapshot::LobbyList::Loading;
-            Item it = tile("none", down ? "Can't load the list" : wait ? "Looking for lobbies" : hidden_ ? "All of them are hidden" : "Nobody here yet",
-                           down ? "Codes still work" : wait ? "One moment" : hidden_ ? "Show all" : "Looks again by itself", "", {});
+            Item it = tile("none", down ? "Can't load the list" : wait ? "Looking for lobbies" : hidden_ ? "All lobbies are hidden" : "No lobbies found",
+                           down ? "You can still use a code" : wait ? "Please wait" : hidden_ ? "Show all" : "Refreshes by itself", "", {});
             it.value = down ? "!" : "...";
             if (hidden_ && !down) it.press = [this] { show_all(); resort(); };
-            else it.press = [this, down] { say(down ? "Join with a code, or host your own" : "It looks again every few seconds"); };
+            else it.press = [this, down] { say(down ? "Join with a code, or host your own" : "Refreshes every few seconds"); };
             g.items.push_back(it);
         }
         rows.push_back(g);
@@ -317,14 +318,14 @@ class Online final : public ScreenPage {
             if (const auto *l = lobby_of(it->id)) {
                 const std::string who = std::to_string(l->players) + " of " + std::to_string(l->capacity) + " players" + (l->ai ? ", plus computer cars" : "") + ".";
                 Words w{.kicker = "Hosted by " + l->host, .title = l->track, .text = l->mode + ". " + who + (l->racing && l->joinable() ? " They are racing. You join after this race." : ""),
-                        .meta = std::string(speed(l->ping_ms)) + " connection, " + std::to_string(l->ping_ms) + " ms" + (l->mods ? ". Fetches " + plural(int(l->mods), "mod", "mods") + " first" : "")};
+                        .meta = std::string(speed(l->ping_ms)) + " connection, " + std::to_string(l->ping_ms) + " ms" + (l->mods ? ". Downloads " + plural(int(l->mods), "mod", "mods") + " first" : "")};
                 if (l->joinable()) w.button = "Join"; else w.text = state(*l) + ". " + w.text;
                 return w;
             }
             if (it->id == "host") return Words{.title = it->name, .text = "You pick the race. Friends join with a five letter code, up to 128 cars. Friends only until you make it public.", .button = "Host"};
             if (it->id == "code") return Words{.title = it->name, .text = "Ask the host for the code at the top of their lobby.", .button = "Type the code"};
             if (it->id == "addr") return Words{.title = it->name, .text = "For a game on your own network or a server you run.", .button = "Type the address"};
-            if (it->id == "none") return Words{.title = it->name, .text = s_.lobby_list == Snapshot::LobbyList::Unavailable ? "The list of public lobbies is not answering. You can still join with a code or an address, or host your own." : hidden_ ? "There are lobbies, but your choices hide them." : "Host one and make it public, and others will find you here.", .button = hidden_ ? "Show all" : ""};
+            if (it->id == "none") return Words{.title = it->name, .text = s_.lobby_list == Snapshot::LobbyList::Unavailable ? "The lobby list is not loading. You can still join with a code or address, or host your own." : hidden_ ? "Your filters hide all lobbies." : "Host one and make it public, and others will find you here.", .button = hidden_ ? "Show all" : ""};
             return Words{.title = it->name, .text = it->note + ".", .button = "Join"};
         };
         const Item *it = chosen(s);
@@ -332,7 +333,7 @@ class Online final : public ScreenPage {
         s.picture = it && !it->picture.empty() ? "" : "menu:multi";
         s.on[Key::X] = [this] { filters(); };
         s.on[Key::Y] = [this] { cfg().lobbies_sort = (cfg().lobbies_sort + 1) % 3; saved(); resort(); say(kSorts[cfg().lobbies_sort]); };
-        s.hints = {{Key::A, it && it->id == "none" ? (hidden_ ? "Show all" : "Look again") : it && it->id == "host" ? "Host" : it && (it->id == "code" || it->id == "addr") ? "Type" : "Join"}, {Key::X, "Which lobbies"}, {Key::Y, "Sort"}, {Key::B, "Home"}};
+        s.hints = {{Key::A, it && it->id == "none" ? (hidden_ ? "Show all" : "Refresh") : it && it->id == "host" ? "Host" : it && (it->id == "code" || it->id == "addr") ? "Type" : "Join"}, {Key::X, "Filter"}, {Key::Y, "Sort"}, {Key::B, "Home"}};
         s.back = [this] { home(); };
         return s;
     }
@@ -351,7 +352,7 @@ class Online final : public ScreenPage {
         s.hero = [this](const Item *) {
             std::string now = s_.status;
             if (s_.map_downloading) now += ", " + std::to_string(s_.map_download_pct) + "%";
-            return Words{.title = s_.is_host || joining_.empty() ? "Opening your lobby" : "Joining " + joining_, .text = now.empty() ? "One moment." : now + ".", .key = Key::B, .button = "Cancel"};
+            return Words{.title = s_.is_host || joining_.empty() ? "Opening your lobby" : "Joining " + joining_, .text = now.empty() ? "Please wait." : now + ".", .key = Key::B, .button = "Cancel"};
         };
         s.hints = {{Key::B, "Cancel"}};
         s.back = [this] { menu_->cancel_join(); say("Cancelled"); };
@@ -368,11 +369,11 @@ class Online final : public ScreenPage {
         case OnlineError::NotFound: title = "No lobby with that code"; text = "Check the five letters with the host. A code stops working when the lobby closes."; again = "Type it again"; break;
         case OnlineError::Content: title = "Different mods"; again = s_.can_match_content ? "Restart and join again" : "Try again"; break;
         case OnlineError::Removed: title = "The host removed you"; text = "You can join another lobby, or open your own."; again.clear(); break;
-        case OnlineError::HostLeft: title = "The session is over"; text = "The host closed the lobby."; again.clear(); break;
-        case OnlineError::ConnectionLost: title = "Connection lost"; text = "The game stopped hearing from the others."; again = "Join again"; break;
+        case OnlineError::HostLeft: title = "The lobby closed"; text = "The host closed the lobby."; again.clear(); break;
+        case OnlineError::ConnectionLost: title = "Connection lost"; text = "You lost contact with the other players."; again = "Join again"; break;
         case OnlineError::TimedOut: title = "No answer"; text = "The host did not answer in time. Their connection may be slow."; break;
         case OnlineError::EventRunning: title = "They are racing"; text = "You can join as soon as this race ends."; break;
-        default: if (inside_) { title = "The session is over"; again = "Join again"; } break;
+        default: if (inside_) { title = "The lobby closed"; again = "Join again"; } break;
         }
         if (inside_ && !s_.retryable_error && !s_.can_match_content) again.clear();
         const auto close = [this] { failing_ = false; menu_->cancel_join(); };
@@ -399,31 +400,31 @@ class Online final : public ScreenPage {
         const int n = int(who_.size()), ai = s_.lobby_ai_count;
         return ai < 0 || ai >= kUsual ? -1 : ai >= kFill ? s_.lobby_capacity : std::min(n + ai, int(battle_layout::kMaxCars));
     }
-    std::string ai_text() const { const int v = s_.lobby_ai_count; return v < 0 || v >= kUsual ? "Usual" : v >= kFill ? "Full" : v ? std::to_string(v) : "None"; }
+    std::string ai_text() const { const int v = s_.lobby_ai_count; return v < 0 || v >= kUsual ? "Default" : v >= kFill ? "Full" : v ? std::to_string(v) : "None"; }
     std::string car_name() const { return option_value("car"); }
     std::vector<std::string> waiting() const {
         std::vector<std::string> out;
-        for (const auto &p : who_) if (!p.is_host && !p.waiting && !p.ready) out.push_back(p.driver + (p.fetching ? " (fetching files)" : ""));
+        for (const auto &p : who_) if (!p.is_host && !p.waiting && !p.ready) out.push_back(p.driver + (p.fetching ? " (downloading files)" : ""));
         return out;
     }
     void leave() {
         if (s_.is_host && who_.size() > 1) {
             std::string next;
             for (const auto &p : who_) if (int(p.slot) == s_.next_host) next = p.driver;
-            open({.title = "Leave the lobby?", .text = next.empty() ? "The others go back to their menus." : next + " becomes the host, and the lobby goes on.",
-                  .options = {{"Stay", "", {}}, {"Leave", "", [this] { gone(); }, true}}, .back = "Stay"});
+            open({.title = "Leave lobby?", .text = next.empty() ? "The others go back to their menus." : next + " becomes the host, and the lobby goes on.",
+                  .options = {{"Cancel", "", {}}, {"Leave", "", [this] { gone(); }, true}}, .back = "Cancel"});
             return;
         }
-        open({.title = s_.is_host ? "Close the lobby?" : "Leave the lobby?", .text = s_.is_host ? "Nobody else is here." : "You can come back with the same code while it is open.",
-              .options = {{"Stay", "", {}}, {s_.is_host ? "Close it" : "Leave", "", [this] { gone(); }, true}}, .back = "Stay"});
+        open({.title = s_.is_host ? "Close lobby?" : "Leave lobby?", .text = s_.is_host ? "Nobody else is here." : "You can come back with the same code while it is open.",
+              .options = {{"Cancel", "", {}}, {s_.is_host ? "Close lobby" : "Leave", "", [this] { gone(); }, true}}, .back = "Cancel"});
     }
     void gone() { inside_ = false; menu_->leave_online(); }
     void go() {
         if (!s_.is_host) {
-            if (s_.map_downloading) { sound_ = Sound::Error; say("Your files are still coming, " + std::to_string(s_.map_download_pct) + "%"); return; }
+            if (s_.map_downloading) { sound_ = Sound::Error; say("Still downloading files, " + std::to_string(s_.map_download_pct) + "%"); return; }
             if (!s_.ready && !s_.car_pic) { sound_ = Sound::Error; say("Pick a car first"); return; }
             send(CK::Ready, "", !s_.ready);
-            say(s_.ready ? "Not ready any more" : "You are ready");
+            say(s_.ready ? "Not ready" : "You are ready");
             return;
         }
         if (s_.can_start) { start(false); return; }
@@ -437,7 +438,7 @@ class Online final : public ScreenPage {
     }
     void start(bool force) { send(CK::Start, "", force); }
     void write() {
-        start_typing("Say something", "Everyone in the lobby can read it.", "", 120, [this](const std::string &t) { if (!t.empty()) send(CK::Chat, t); });
+        start_typing("Write a message", "Everyone in the lobby can read it.", "", 120, [this](const std::string &t) { if (!t.empty()) send(CK::Chat, t); });
         typing_.picture = track_picture(s_.track_pic);
         typing_.rows = {"1234567890", "QWERTYUIOP", "ASDFGHJKL'", "ZXCVBNM,.!", "?-:()"};
     }
@@ -511,7 +512,7 @@ class Online final : public ScreenPage {
     }
     Screen race() {
         Screen s = room(0);
-        Group a{"The race", s_.is_host ? "" : "The host picks these", {}}, b{"You", "", {}};
+        Group a{"The race", s_.is_host ? "" : "Set by the host", {}}, b{"You", "", {}};
         Item track = setting_tile("track", "Track", s_.custom_map_title.empty() ? s_.track_pic : s_.custom_map_title, s_.custom_map_id.empty() ? "" : "Your own map", 4, [this] { menu_->choose_for_lobby(Menu::SubScreen::MapBrowser); }, [this](int d) { option("track", d); });
         track.picture = track_picture(s_.track_pic);
         Item mode = setting_tile("mode", "Mode", s_.dare ? "Dare" : mode_name(), s_.dare ? mode_name() : s_.mutator_draft.preset_id ? "Party mode" : "", 3, [this] { menu_->choose_for_lobby(Menu::SubScreen::ModeBrowser); }, [this](int d) { option("mode", d); });
@@ -523,19 +524,19 @@ class Online final : public ScreenPage {
         for (const auto &g : kGoals) if (const auto *o = find_option(g.id)) {
             const auto name = [id = std::string(g.id)](int v) { return id == "time_limit" ? std::to_string(v / 60) + " minutes" : v < 0 ? std::string("All against 1") : std::to_string(v); };
             a.items.push_back(hosted(setting_tile(g.id, g.name, plain(o->value), "Same for everyone", 2, [this, g, name] {
-                pick(g.name, g.about, g.id, {{"Usual", 0}, {name(g.a), g.a}, {name(g.b), g.b}, {name(g.c), g.c}}, 9999);
+                pick(g.name, g.about, g.id, {{"Default", 0}, {name(g.a), g.a}, {name(g.b), g.b}, {name(g.c), g.c}}, 9999);
             }, [this, id = std::string(g.id)](int d) { option(id, d); })));
         }
         const int all = cars();
         Item ai = setting_tile("ai_bots", "Computer cars", ai_text(), all < 0 ? "Set by the game" : plural(all, "car in all", "cars in all"), 2, [this] {
-            pick("Computer cars", "They fill the seats nobody takes. Up to 128 cars in all.", "ai_bots", {{"Usual", kUsual}, {"None", 0}, {"15", 15}, {"31", 31}, {"63", 63}, {"Full grid", kFill}}, s_.lobby_ai_count);
+            pick("Computer cars", "They fill empty seats, up to 128 cars.", "ai_bots", {{"Default", kUsual}, {"None", 0}, {"15", 15}, {"31", 31}, {"63", 63}, {"Full grid", kFill}}, s_.lobby_ai_count);
         }, [this](int d) { option("ai_bots", d); });
         if (s_.lobby_ai_count >= 0 && s_.lobby_ai_count < kUsual) ai.bar = float(std::min(s_.lobby_ai_count, 127)) / 127;
         a.items.push_back(hosted(ai));
-        if (s_.lobby_ai_count != 0 && find_option("difficulty")) a.items.push_back(hosted(setting_tile("difficulty", "Drivers", option_value("difficulty"), "How good they are", 2, [this] {
+        if (s_.lobby_ai_count != 0 && find_option("difficulty")) a.items.push_back(hosted(setting_tile("difficulty", "Drivers", option_value("difficulty"), "Skill level", 2, [this] {
             pick("Drivers", "How good the computer drivers are.", "difficulty", {{"Rookie", 1}, {"Pro", 2}, {"Veteran", 3}, {"Champ", 4}, {"Legend", 5}}, difficulty());
         }, [this](int d) { option("difficulty", d); })));
-        if (s_.is_host || s_.dare) a.items.push_back(hosted(setting_tile("dare", "Dare", s_.dare ? "Playing one" : "Play one", s_.dare ? "First place wins it" : "Everyone gets its car", 2, [this] { menu_->open_dares(frontend::DaresView::Pick); })));
+        if (s_.is_host || s_.dare) a.items.push_back(hosted(setting_tile("dare", "Dare", s_.dare ? "Playing one" : "Play one", s_.dare ? "First place wins the dare" : "Everyone drives the dare's car", 2, [this] { menu_->open_dares(frontend::DaresView::Pick); })));
 
         const auto *car = find_option("car"), *paint = find_option("paint");
         if (car) {
@@ -544,7 +545,7 @@ class Online final : public ScreenPage {
             b.items.push_back(it);
         } else if (find_option("assigned_car")) b.items.push_back(setting_tile("car", "Car", "School bus", "The host drives it here", 4, [this] { say("In Detention the host always drives the bus"); }));
         if (paint) b.items.push_back(setting_tile("paint", "Paint", plain(paint->value.compare(0, 6, "PAINT ") == 0 ? paint->value.substr(6) : paint->value), "On your car", 2, [this] { if (!busy_ready()) option("paint", 1); }, [this](int d) { if (!busy_ready()) option("paint", d); }));
-        Item g = setting_tile("garage", "Garage", "Tune and paint", s_.ready ? "Not while you are ready" : "Upgrades, paint", 2, [this] { garage(); });
+        Item g = setting_tile("garage", "Garage", "Open garage", s_.ready ? "Not while you are ready" : "Upgrades, paint", 2, [this] { garage(); });
         g.picture = "menu:garage";
         b.items.push_back(g);
         b.items.push_back(setting_tile("p2", "Player 2", s_.local_split_p2 ? "Joined" : "Nobody", "On this screen, second controller", 2, [this] { send(CK::ToggleSplitP2, "", !s_.local_split_p2); }));
@@ -556,8 +557,8 @@ class Online final : public ScreenPage {
             const int all = cars(), n = int(waiting().size());
             std::string text = mode_name() + (laps.empty() || laps == "GAME DEFAULT" ? "" : ", " + laps + " laps") + ", " + (all < 0 ? plural(int(who_.size()), "player", "players") + " and the usual opponents" : plural(all, "car", "cars")) + ".";
             Words w{.kicker = s_.is_host ? "You are the host" : "Hosted by " + host_name(), .title = s_.custom_map_title.empty() ? s_.track_pic : s_.custom_map_title, .text = text, .key = Key::Start};
-            w.meta = s_.map_downloading ? "Fetching files, " + std::to_string(s_.map_download_pct) + "%" : !s_.content_problem.empty() ? s_.content_problem : s_.is_host && n ? plural(n, "player is", "players are") + " not ready" : !s_.is_host || !s_.can_start ? s_.status : "";
-            w.button = s_.is_host ? s_.can_rematch ? "Race again" : "Start race" : s_.ready ? "You are ready" : "I am ready";
+            w.meta = s_.map_downloading ? "Downloading files, " + std::to_string(s_.map_download_pct) + "%" : !s_.content_problem.empty() ? s_.content_problem : s_.is_host && n ? plural(n, "player is", "players are") + " not ready" : !s_.is_host || !s_.can_start ? s_.status : "";
+            w.button = s_.is_host ? s_.can_rematch ? "Race again" : "Start race" : s_.ready ? "You are ready" : "Ready";
             return w;
         };
         s.side = [this](const Box &b) { panels(b); };
@@ -567,7 +568,7 @@ class Online final : public ScreenPage {
     }
     std::string host_name() const { for (const auto &p : who_) if (p.is_host) return p.driver; return "someone"; }
     std::string player_state(const Who &p) const {
-        return p.fetching ? "Fetching files" : p.waiting ? "Next race" : p.is_host ? "Host" : p.ready ? "Ready" : "Not ready";
+        return p.fetching ? "Downloading files" : p.waiting ? "Next race" : p.is_host ? "Host" : p.ready ? "Ready" : "Not ready";
     }
     void panels(const Box &b) {
         const float row = 6 + 36 * text_, head = 24 + tall(kAll);
@@ -592,7 +593,7 @@ class Online final : public ScreenPage {
     }
     void lines_of_chat(const Box &b) {
         float y = b.y + b.h;
-        if (s_.chat.empty()) { put(kBody, b.x + 24, b.y, kGrey, "Nobody has written yet"); return; }
+        if (s_.chat.empty()) { put(kBody, b.x + 24, b.y, kGrey, "No messages yet"); return; }
         for (auto it = s_.chat.rbegin(); it != s_.chat.rend(); ++it) {
             const float name = wide(kStrong, it->name) + 12;
             const float room = std::max(120.0f, b.w - 48 - name);
@@ -608,17 +609,17 @@ class Online final : public ScreenPage {
     // ---- who is here -------------------------------------------------------------------------------
     static std::string key_of(const Who &p) { return std::to_string(p.slot) + ":" + std::to_string(p.identity); }
     void about(const Who &p) {
-        if (p.is_me) { say("That is you"); return; }
+        if (p.is_me) { say("You"); return; }
         Dialog d{.title = p.driver, .text = p.car + (p.is_host ? "" : ", " + std::to_string(p.ping_ms) + " ms") + "."};
         d.options.push_back({"Back", "", {}});
         if (s_.is_host) {
-            d.options.push_back({"Make them the host", "", [this, p] {
+            d.options.push_back({"Make host", "", [this, p] {
                 open({.title = "Make " + p.driver + " the host?", .text = "They pick the race and the rules from then on. You stay in the lobby.",
-                      .options = {{"Stay the host", "", {}}, {"Make them the host", "", [this, p] { send(CK::MakeHost, key_of(p)); }}}, .back = "Stay the host"});
+                      .options = {{"Cancel", "", {}}, {"Make host", "", [this, p] { send(CK::MakeHost, key_of(p)); }}}, .back = "Cancel"});
             }});
-            d.options.push_back({"Remove from the lobby", "", [this, p] {
+            d.options.push_back({"Remove player", "", [this, p] {
                 open({.title = "Remove " + p.driver + "?", .text = "They cannot come back until this lobby closes.",
-                      .options = {{"Keep them", "", {}}, {"Remove", "", [this, p] { send(CK::Kick, key_of(p)); }, true}}, .back = "Keep them"});
+                      .options = {{"Cancel", "", {}}, {"Remove", "", [this, p] { send(CK::Kick, key_of(p)); }, true}}, .back = "Cancel"});
             }, true});
         }
         open(std::move(d));
@@ -685,11 +686,11 @@ class Online final : public ScreenPage {
         who.push_back(hosted(most));
         if (find_option("driver_names")) who.push_back(rule("driver_names", "Names over cars", "Shows who is who while you race."));
         hurt.push_back(rule("rule_damage", "Unbreakable cars", "Cars bend and lose parts but never stop."));
-        hurt.push_back(rule("rule_durability", "Each car is as tough as it looks", "Big cars take more hits than small ones. Off: all the same."));
-        hurt.push_back(rule("rule_recovery", "Put yourself back by hand", "On: a stuck car waits for its driver's button. Off: it is put back on the track by itself."));
+        hurt.push_back(rule("rule_durability", "Bigger cars are tougher", "Big cars take more hits before they wreck."));
+        hurt.push_back(rule("rule_recovery", "Manual reset", "On: press a button to reset a stuck car. Off: it resets by itself."));
         guns.push_back(rule("rule_turbo", "Turbo", "A button for a burst of speed."));
         tune(guns, "tune_turbo", "Turbo strength", "How hard turbo pushes.", netplay_hooks::TurboStrength);
-        guns.push_back(rule("rule_chicken", "Chicken launcher", "Exploding chickens. That is the whole rule."));
+        guns.push_back(rule("rule_chicken", "Chicken launcher", "Everyone can fire exploding chickens."));
         tune(guns, "tune_reload", "Time to reload", "Seconds between chickens.", netplay_hooks::ChickenReload);
         tune(guns, "tune_force", "Blast", "How far a chicken throws a car.", netplay_hooks::ChickenForce);
         tune(guns, "tune_size", "Blast size", "How wide the blast is.", netplay_hooks::ChickenSize);
@@ -706,15 +707,15 @@ class Online final : public ScreenPage {
         std::vector<Item> a, b;
         if (s_.is_host) {
             a.push_back(flips("public_lobby", "Public lobby", "Anyone can find this lobby under Public lobbies. Off: only people with the code, friends and your network.", s_.public_lobby, Done([this] { option("public_lobby", 1); })));
-            a.push_back(flips("lock_room", "Lock the room", "Nobody else can come in, even with the code.", s_.room_locked, Done([this] { send(CK::LockRoom, "", !s_.room_locked); })));
+            a.push_back(flips("lock_room", "Lock lobby", "Nobody else can come in, even with the code.", s_.room_locked, Done([this] { send(CK::LockRoom, "", !s_.room_locked); })));
             a.push_back(flips("late_join", "Join while racing", "New players wait in the lobby and drive the next race.", s_.late_join, Done([this] { send(CK::LateJoin, "", !s_.late_join); })));
-            if (find_option("skip_stuck")) a.push_back(action("skip_stuck", "Skip a stuck download", "Starts without waiting for someone whose files stopped coming.", [this] { option("skip_stuck", 1); say("Not waiting for them any more"); }));
+            if (find_option("skip_stuck")) a.push_back(action("skip_stuck", "Skip a stuck download", "Start without a player whose download stopped.", [this] { option("skip_stuck", 1); say("Not waiting for them any more"); }));
         }
         if (!s_.code.empty()) {
             a.push_back(flips("hide_code", "Hide the code", "Leaves the code out of the corner, for streaming.", menu_->garage_code_hidden(), Done([this] { menu_->hide_garage_code(!menu_->garage_code_hidden()); })));
             a.push_back(action("copy", "Copy the code", "Paste it into a message to your friends.", [this] { ImGui::SetClipboardText(s_.code.c_str()); say(menu_->garage_code_hidden() ? "Copied the code" : "Copied " + s_.code); }));
         }
-        Item bye = action("leave", s_.is_host && who_.size() < 2 ? "Close the lobby" : "Leave the lobby", s_.is_host ? "If others are here, one of them becomes the host." : "You can come back with the code.", [this] { leave(); });
+        Item bye = action("leave", s_.is_host && who_.size() < 2 ? "Close lobby" : "Leave lobby", s_.is_host ? "If others are here, one of them becomes the host." : "You can come back with the code.", [this] { leave(); });
         bye.red = true;
         a.push_back(bye);
         Item mic = flips("mic", "Microphone", "Everyone in the lobby hears you while it is on.", s_.microphone_enabled, Done([this] { send(CK::MicrophoneEnabled, "", !s_.microphone_enabled); }));
@@ -722,12 +723,12 @@ class Online final : public ScreenPage {
         else if (s_.microphone_enabled && s_.deafened) mic.help = "Off while everyone is muted.";
         else if (s_.microphone_enabled && !s_.microphone_capture) mic.help = "No sound is coming in. Check that the game may use the microphone, and which one is chosen in your computer's settings.";
         b.push_back(mic);
-        b.push_back(flips("mute", "Mute everyone", "You hear nobody. They still hear you if your microphone is on.", s_.muted, Done([this] { send(CK::Muted, "", !s_.muted); })));
-        b.push_back(flips("deafen", "Mute everyone and me", "Nobody hears anybody, on your side.", s_.deafened, Done([this] { send(CK::Deafened, "", !s_.deafened); })));
+        b.push_back(flips("mute", "Mute everyone", "You do not hear anyone. They still hear you if your microphone is on.", s_.muted, Done([this] { send(CK::Muted, "", !s_.muted); })));
+        b.push_back(flips("deafen", "Mute everyone and me", "You do not hear anyone and they do not hear you.", s_.deafened, Done([this] { send(CK::Deafened, "", !s_.deafened); })));
         const Done loud = [this] { fx_->audio = true; send(CK::VoiceVolume, "", false, float(cfg().voice_volume)); };
         b.push_back(range("voicevolume", "Voice volume", "How loud the other players are.", cfg().voice_volume, 0, 200, 5, percent, loud));
-        b.push_back(on_off("voicefocus", "Quieter while people talk", "Engines and music go quieter so you can hear them.", cfg().lower_game_during_voice, [this] { fx_->audio = true; }));
-        s.columns = {{{"Room", "", a}}, {{"Voice", "", b}}};
+        b.push_back(on_off("voicefocus", "Lower game sound for voices", "Engines and music go quieter so you can hear them.", cfg().lower_game_during_voice, [this] { fx_->audio = true; }));
+        s.columns = {{{"Lobby", "", a}}, {{"Voice", "", b}}};
         s.status = s_.route;
         return kept(s);
     }
@@ -739,8 +740,8 @@ class Online final : public ScreenPage {
         s.name = "chat";
         s.title = "LOBBY";
         s.kicker = "Chat";
-        s.head = "Say it fast";
-        s.text = "Ready-made lines, or write your own.";
+        s.head = "Quick messages";
+        s.text = "Pick one, or write your own.";
         s.picture = track_picture(s_.track_pic);
         Group g;
         g.items.push_back(action("write", "Write a message", "", [this] { write(); }));
@@ -763,7 +764,7 @@ class Online final : public ScreenPage {
             s.kind = Screen::Kind::Words;
             s.picture = track_picture(s_.track_pic);
             s.hero = [this, over](const Item *) {
-                Words w{.title = over ? "Back to the lobby" : s_.track_pic, .text = over ? "One moment." : "Starting for everyone."};
+                Words w{.title = over ? "Back to lobby" : s_.track_pic, .text = over ? "Please wait." : "Starting for everyone."};
                 if (s_.is_host && !over) { w.key = Key::B; w.button = "Cancel"; }
                 return w;
             };
@@ -773,32 +774,32 @@ class Online final : public ScreenPage {
         }
         s.kind = Screen::Kind::Menu;
         s.over_race = true;
-        s.kicker = "The race goes on";
+        s.kicker = "Race still running";
         s.head = s_.track_pic;
         s.text = mode_name() + ", " + plural(int(who_.size()), "player", "players") + ".";
         Group g;
-        g.items.push_back(action("resume", "Back to the race", "", [this] { fx_->close = true; }));
+        g.items.push_back(action("resume", "Resume", "", [this] { fx_->close = true; }));
         g.items.push_back(action("write", "Write a message", "", [this] { write(); }));
         g.items.push_back(flips("mic", "Microphone", "", s_.microphone_enabled, Done([this] { send(CK::MicrophoneEnabled, "", !s_.microphone_enabled); })));
         g.items.push_back(flips("mute", "Mute everyone", "", s_.muted, Done([this] { send(CK::Muted, "", !s_.muted); })));
-        if (s_.is_host) g.items.push_back(action("end", "End the race for everyone", "", [this] {
-            open({.title = "End the race?", .text = "Everyone goes back to the lobby.", .options = {{"Keep racing", "", {}}, {"End it", "", [this] { send(CK::EndEvent); }, true}}, .back = "Keep racing"});
+        if (s_.is_host) g.items.push_back(action("end", "End race for everyone", "", [this] {
+            open({.title = "End race?", .text = "Everyone goes back to the lobby.", .options = {{"Cancel", "", {}}, {"End race", "", [this] { send(CK::EndEvent); }, true}}, .back = "Cancel"});
         }));
-        else if (s_.can_rejoin_lobby) g.items.push_back(action("withdraw", "Wait in the lobby", "", [this] {
-            open({.title = "Leave this race?", .text = "You keep your place for the next one.", .options = {{"Keep racing", "", {}}, {"Go to the lobby", "", [this] { send(CK::RejoinLobby); }, true}}, .back = "Keep racing"});
+        else if (s_.can_rejoin_lobby) g.items.push_back(action("withdraw", "Back to lobby", "", [this] {
+            open({.title = "Go back to the lobby?", .text = "You keep your place for the next race.", .options = {{"Cancel", "", {}}, {"Back to lobby", "", [this] { send(CK::RejoinLobby); }, true}}, .back = "Cancel"});
         }));
-        Item bye = action("leave", "Leave the lobby", "", [this] { ask_quit(); });
+        Item bye = action("leave", "Leave lobby", "", [this] { ask_quit(); });
         bye.red = true;
         g.items.push_back(bye);
         s.columns = {{g}};
         s.side = [this](const Box &b) { panels(b); };
         s.back = [this] { fx_->close = true; };
-        s.hints = {{Key::A, "Select"}, {Key::B, "Back to the race"}};
+        s.hints = {{Key::A, "Select"}, {Key::B, "Resume"}};
         return s;
     }
     void ask_quit() {
-        open({.title = "Leave the lobby?", .text = s_.is_host && who_.size() > 1 ? "The race ends for you, and someone else becomes the host." : "The others keep racing.",
-              .options = {{"Stay", "", {}}, {"Leave", "", [this] { gone(); }, true}}, .back = "Stay"});
+        open({.title = "Leave lobby?", .text = s_.is_host && who_.size() > 1 ? "The race ends for you, and someone else becomes the host." : "The others keep racing.",
+              .options = {{"Cancel", "", {}}, {"Leave", "", [this] { gone(); }, true}}, .back = "Cancel"});
     }
 
     Snapshot s_;

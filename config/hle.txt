@@ -489,3 +489,4 @@
 00114330 wrap     # the original pause menu opens: never during an online race (src/netplay_trace.cpp)
 001B7560 wrap     # race running order: online it is the host's (src/game_patches.cpp)
 001BB680 wrap     # "may this car pass that one" inside it
+001D97B0 wrap     # an arena event gets its referee: online every player counts as one (src/game_patches.cpp)

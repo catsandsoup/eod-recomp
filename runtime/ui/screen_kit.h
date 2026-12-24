@@ -86,8 +86,8 @@ class ScreenPage : public frontend::HubPage, protected Board {
         return it;
     }
     void ask_reset(const std::string &what, Done go) {
-        open({.title = "Put " + what + " back?", .text = "Everything on this page goes back to how it came.",
-              .options = {{"Keep mine", "", {}}, {"Put it back", "", [this, what, go] { go(); say(what + " is back to how it came"); }, true}}, .back = "Keep mine"});
+        open({.title = "Reset " + what + "?", .text = "All settings on this page go back to normal.",
+              .options = {{"Cancel", "", {}}, {"Reset", "", [this, what, go] { go(); say(what + " reset"); }, true}}, .back = "Cancel"});
     }
     Screen lines(const std::string &name, const std::string &title) {
         Screen s;
@@ -108,7 +108,7 @@ class ScreenPage : public frontend::HubPage, protected Board {
             else if (it->bar < 0 && it->press) s.hints.push_back({Key::A, it->step ? "Change" : "Open"});
             if (it->step && !it->toggle) { s.hints.push_back({Key::LT, "Less"}); s.hints.push_back({Key::RT, "More"}); }
         }
-        if (s.on.count(Key::Y)) s.hints.push_back({Key::Y, "Put back"});
+        if (s.on.count(Key::Y)) s.hints.push_back({Key::Y, "Reset"});
         s.hints.push_back({Key::B, back});
         return s;
     }

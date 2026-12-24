@@ -408,12 +408,12 @@ void test_atomic_warp_and_puppet_snap() {
     auto shown1 = rem.advance(0, 1.0f, 0);
     require(near(shown1.pose[9], 0.0f), "initial puppet at origin");
 
-    // Normal large move with same warp_gen blends smoothly (~halfway)
+    // A correction with the same warp_gen glides; only a distance no car can cover is a put-back
     netplay_car::State s_blend = s1;
-    s_blend.pose[9] = 100.0f; s_blend.warp_gen = 0;
+    s_blend.pose[9] = 6.0f; s_blend.warp_gen = 0;
     rem.push(12, s_blend);
     auto shown_blend = rem.advance(0, 1.0f, 0);
-    require(shown_blend.pose[9] > 1.0f && shown_blend.pose[9] < 95.0f, "same warp_gen blends smoothly");
+    require(shown_blend.pose[9] > 0.01f && shown_blend.pose[9] < 5.5f, "same warp_gen blends smoothly");
 
     // Warp with bumped warp_gen snaps instantly to (250, 2, -80) on first advance
     netplay_car::State s_warp = s1;

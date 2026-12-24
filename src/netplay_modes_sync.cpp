@@ -7,20 +7,20 @@ namespace netplay::modes_sync {
 
 v3::ModeSyncKind mode_kind_from_event_type(uint32_t event_type_code) {
     switch (event_type_code) {
-        case 2: case 4: case 6: return v3::ModeSyncKind::Trailer;
-        case 37: return v3::ModeSyncKind::ChainRace;
-        case 20: return v3::ModeSyncKind::Gauntlet;
-        case 35: return v3::ModeSyncKind::Detention;
-        case 30: case 32: case 33: case 1: case 7: case 17: return v3::ModeSyncKind::Derby;
-        case 36: return v3::ModeSyncKind::Battle;
-        case 21: return v3::ModeSyncKind::Soccer;
-        case 34: return v3::ModeSyncKind::CaptureFlag;
-        case 26: return v3::ModeSyncKind::Wrangling;
-        case 19: return v3::ModeSyncKind::RedRover;
-        case 22: return v3::ModeSyncKind::KingOfRing;
-        case 28: return v3::ModeSyncKind::SurvivalRing;
-        case 23: return v3::ModeSyncKind::PointToPoint;
-        case 27: case 29: case 3: return v3::ModeSyncKind::Stunt;
+        // The low byte tells the events apart; the rest are flags.
+        case 0x2B02: case 0x3904: case 0x01002906: return v3::ModeSyncKind::Trailer;
+        case 0x8125: return v3::ModeSyncKind::ChainRace;
+        case 0x4214: return v3::ModeSyncKind::Gauntlet;
+        case 0x09002223: return v3::ModeSyncKind::Detention;
+        case 0x1880221E: case 0x18802220: case 0x18802221: return v3::ModeSyncKind::Derby;
+        case 0x18000224: return v3::ModeSyncKind::Battle;
+        case 0x18000215: return v3::ModeSyncKind::Soccer;
+        case 0x18006222: return v3::ModeSyncKind::CaptureFlag;
+        case 0x0880421A: return v3::ModeSyncKind::Wrangling;
+        case 0x08882213: return v3::ModeSyncKind::RedRover;
+        case 0x18800216: return v3::ModeSyncKind::KingOfRing;
+        case 0x1800421C: return v3::ModeSyncKind::SurvivalRing;
+        case 0x08000217: return v3::ModeSyncKind::PointToPoint;
         default: return v3::ModeSyncKind::Race;
     }
 }

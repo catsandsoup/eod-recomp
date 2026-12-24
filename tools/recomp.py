@@ -318,6 +318,10 @@ WORD_PATCHES[0x0012AB38] = (0x2A42001F, 0x2A420000 | (BATTLE["kChassisCapacity"]
 WORD_PATCHES[0x0012AB5C] = (0x2408001E, 0x24080000 | BATTLE["kChassisCapacity"])
 # WrangleMaster (0x1597E8) allocates its grown master (chase targets moved to +kWrangleTargets, one word per car).
 WORD_PATCHES[0x001597FC] = (0x24040060, 0x24040000 | (BATTLE["kWrangleTargets"] + BATTLE["kMaxCars"] * 4))
+# StopAndGoMgr (0x1714B0) keeps a 0x1C record per car at +0xA4, room for 20; one more car wrote over +0x2D8 and past
+# the end. The records move behind the native object (only 0x171BB4 addresses them), one per possible car.
+WORD_PATCHES[0x001714E8] = (0x240402DC, 0x24040000 | (0x2DC + BATTLE["kMaxCars"] * 0x1C))
+WORD_PATCHES[0x00171BB4] = (0x244200A4, 0x24420000 | 0x2DC)
 # RosterSelectContest (0x12AEF0) frame (0x280) growth constants:
 # sp+0x00 special-chassis string pointers (20 -> kChassisCapacity),
 # sp+0x50 chassis-used flags (32 -> kChassisCapacity), sp+0xD0 driver-used flags (32 -> kChassisCapacity).

@@ -743,10 +743,11 @@ int main() {
             }
         }
         {   // An Eve offers each mode once under its plain name, and Drive again keeps the track.
-            const auto kept = net->snap.retail_track_events;
-            net->snap.retail_track_events[0] = {"Battle (1v1, humans only)", "Figure-8", "Battle (4 AI)", "Battle (8 AI)"};
-            CHECK((cm.events_on(net->snap.retail_tracks[0]) == std::vector<std::string>{"Figure-8", "Battle"}));
-            net->snap.retail_track_events = kept;
+            const auto tracks = net->snap.retail_tracks; const auto events = net->snap.retail_track_events;
+            net->snap.retail_tracks = {"Gilroy"};
+            net->snap.retail_track_events = {{"Battle (1v1, humans only)", "Figure-8", "Battle (4 AI)", "Battle (8 AI)"}};
+            CHECK((cm.events_on("Gilroy") == std::vector<std::string>{"Figure-8", "Battle"}));
+            net->snap.retail_tracks = tracks; net->snap.retail_track_events = events;
             quick_eve::begin("Gilroy", {"Figure-8", "Battle"});
             quick_eve::skip(); quick_eve::skip();
             CHECK(quick_eve::over());
@@ -961,7 +962,7 @@ int main() {
         CHECK(net->got.back().kind == CK::Kick && net->got.back().text == "1:41");
         // a map still on its way shows on that player
         s.players[1].map_ready = false;
-        CHECK(words(o, "who:1:42").find("Fetching files") != std::string::npos);
+        CHECK(words(o, "who:1:42").find("Downloading files") != std::string::npos);
         // somebody joining never moves the choice
         go(o, "who:1:42");
         s.players.push_back({2, "CAL", false});

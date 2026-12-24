@@ -49,6 +49,8 @@
 #include "special_events.h"
 #include "battle_bots.h"
 #include "netplay_trace.h"
+#include "netplay_referee.h"
+#include "last_man.h"
 #include "race_results.h"
 #include "../runtime/platform/platform.h"
 #include "../runtime/ui/overlay.h"
@@ -797,6 +799,23 @@ struct Session::Impl {
     std::vector<Standing> standings;           // the host's running order, first car first (races)
     uint32_t standings_serial = 0;
     uint64_t last_standings_send = 0;
+    std::vector<uint8_t> out_order;            // host, Last Man: cars that are out, first one first
+    netplay_referee::Sender referee_sender;
+    netplay_referee::Follower referee;
+    struct RefereePage { uint32_t tick; size_t first; std::vector<uint32_t> words; };
+    std::vector<RefereePage> referee_pages;    // guest: arrived since the last step
+    std::array<std::pair<uint32_t, netplay_car::State>, 64> ball_seen{};
+    uint32_t ball_tick = 0, referee_sent = 0;
+    uint32_t ball_logged = 0;
+    float ball_worst = 0;                      // metres between the two balls at the same moment
+    std::optional<std::pair<uint32_t, netplay_car::State>> host_ball;
+    void referee_step();
+    bool ranks_on_track() const { return completion_mode == EventCompletionMode::Race || completion_mode == EventCompletionMode::LastMan; }
+    void note_out(int slot) { if (std::find(out_order.begin(), out_order.end(), slot) == out_order.end()) out_order.push_back(static_cast<uint8_t>(slot)); }
+    EventFinishState standing_state(size_t slot) const {
+        for (const auto &car : standings) if (car.slot == slot) return car.state;
+        return EventFinishState::Active;
+    }
     Standing local_crossing;
     bool skip_results = false;                 // the player here has seen enough
     uint8_t skip_votes = 0, skip_needed = 0;
@@ -1264,6 +1283,25 @@ struct Session::Impl {
     void send_succession() {
         Writer w; put_succession(w, succession);
         for (const auto &[id, p] : peers) if (p.alive) send_to(p.addr, K_SUCCESSION, 0, w);
+    }
+    std::string driver_name_of(uint8_t slot) const {
+        if (slot >= roster.size()) return {};
+        const auto owner = roster[slot].owner;
+        if (owner == 0xFF) return "AI Driver " + std::to_string(slot + 1);
+        if (role == Role::Host) { if (!owner) return name; const auto it = peers.find(owner); return it != peers.end() ? it->second.name : std::string{}; }
+        for (const auto &p : lobby_players) if (p.id == owner) return p.name;
+        return {};
+    }
+    // The host went away in the middle of a race: the order at that moment goes into the lobby chat, which moves along.
+    void note_stopped_race() {
+        if (role != Role::Guest || !go || result_until || standings.empty()) return;
+        std::string text;
+        for (size_t i = 0; i < standings.size(); ++i) {
+            const bool mine = standings[i].slot == my_slot;
+            if (i >= 3 && !mine) continue;
+            text += (text.empty() ? "" : ", ") + std::to_string(i + 1) + " " + (mine ? std::string("you") : driver_name_of(standings[i].slot));
+        }
+        add_chat((chat.empty() ? 0 : chat.back().serial) + 1, kMaxPlayers, "Race stopped", text);
     }
     // Leave this lobby for its next host. Called with the old lobby still intact.
     void begin_move(bool try_old_host) {
@@ -3403,7 +3441,7 @@ void Session::poll_move(uint64_t t) {
     }
     const bool direct = next.ip && (!GarageRelay::configured() || std::getenv("EOD_NETPLAY_NO_INTERNET"));
     if (direct) {
-        const in_addr ip{htonl(next.ip)};
+        in_addr ip{}; ip.s_addr = htonl(next.ip);   // on Windows the first member is a single byte
         char text[INET_ADDRSTRLEN] = {};
         inet_ntop(AF_INET, &ip, text, sizeof text);
         submit({K::JoinAddress, text});
@@ -3961,6 +3999,7 @@ void Session::poll() {
                 if (!d.lobby_received || sender != 0 || !get_succession(r, next)) continue;
                 d.succession = std::move(next);
                 if (!d.succession.now) continue;
+                if (in_event_) d.note_stopped_race();
                 d.begin_move(false);
                 if (in_event_) { d.abort_requested = true; session_abort_event(); }
                 return;
@@ -4332,7 +4371,8 @@ void Session::poll() {
                 for (const auto &row : rows) {
                     valid &= row.slot < d.roster.size();
                     if (row.state == EventFinishState::Finished) valid &= d.completion_mode == EventCompletionMode::Race;
-                    if (row.state == EventFinishState::Survivor) valid &= d.completion_mode == EventCompletionMode::Derby;
+                    if (row.state == EventFinishState::Survivor) valid &= d.completion_mode == EventCompletionMode::Derby || d.completion_mode == EventCompletionMode::LastMan;
+                    if (row.state == EventFinishState::Eliminated) valid &= d.completion_mode == EventCompletionMode::LastMan;
                     if (row.state == EventFinishState::Completed) valid &= d.completion_mode == EventCompletionMode::Native;
                     if (row.state == EventFinishState::BattleScore) valid &= d.completion_mode == EventCompletionMode::Battle;
                     if (d.completion_mode == EventCompletionMode::Battle)
@@ -4350,10 +4390,26 @@ void Session::poll() {
             } else if (kind == K_STANDINGS) {
                 const uint32_t id = r.u32(), serial = r.u32();
                 std::vector<Standing> cars;
-                if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go || d.completion_mode != EventCompletionMode::Race ||
+                if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go || !d.ranks_on_track() ||
                     static_cast<int32_t>(serial - d.standings_serial) <= 0 || !get_standings(r, d.roster.size(), cars)) continue;
                 d.standings_serial = serial;
                 d.standings = std::move(cars);
+            } else if (kind == K_REFEREE) {
+                const uint32_t id = r.u32(), tick = r.u32(), total = r.u16(), page = r.u8();
+                if (!r.ok || sender != 0 || id != d.event_id || !in_event_ || !d.bound || !d.go || d.abort_requested || d.result_until) continue;
+                if (page == kBallPage) {
+                    netplay_car::State s;
+                    for (float &v : s.pose) v = r.f32();
+                    for (float &v : s.vel) v = r.f32();
+                    for (float &v : s.ang) v = r.f32();
+                    if (r.ok && r.p == r.e && netplay_car::valid_state(s) && (!d.host_ball || tick > d.host_ball->first)) d.host_ball = {tick, s};
+                    continue;
+                }
+                const size_t first = page * netplay_referee::kPageWords;
+                if (first >= total || size_t(r.e - r.p) != 4 * std::min(netplay_referee::kPageWords, total - first) || d.referee_pages.size() > 32) continue;
+                Impl::RefereePage in{tick, first, {}};
+                while (r.p < r.e) in.words.push_back(r.u32());
+                d.referee_pages.push_back(std::move(in));
             } else if (kind == K_BATTLE_STATE) {
                 const uint32_t id = r.u32();
                 BattleFramePage pg{};
@@ -4812,6 +4868,7 @@ void Session::poll() {
         }
         if (d.host_activity.expired(d.loading_event(in_event_))) {
             if (d.lobby_received) {     // rejoin, or gather at the next host
+                if (in_event_) d.note_stopped_race();
                 d.begin_move(true);
                 if (in_event_) { d.abort_requested = true; session_abort_event(); }
                 return;
@@ -4887,7 +4944,8 @@ bool Session::take_start(StartInfo &out) {
     d.completion.reset(d.completion_mode, 0);
     d.local_finish = EventFinishState::Active;
     d.local_terminal_ms = 0;
-    d.crossed.clear(); d.standings.clear(); d.standings_serial = 0; d.local_crossing = {};
+    d.crossed.clear(); d.standings.clear(); d.standings_serial = 0; d.local_crossing = {}; d.out_order.clear();
+    d.referee_sender = {}; d.referee = {}; d.referee_pages.clear(); d.ball_seen = {}; d.host_ball.reset(); d.ball_tick = d.referee_sent = 0;
     d.skip_results = false; d.skip_votes = d.skip_needed = 0; d.watch_next = false; d.watching = -1; d.motion_logged_at = 0;
     d.finish_countdown = d.result_until = d.last_outcome_send = 0;
     d.result_event = 0;
@@ -5028,7 +5086,7 @@ std::string Session::strip() const {
 // track. It replaces the order the game on each computer worked out for itself, before anything reads that.
 bool Session::race_order(uint32_t *order, uint32_t cars) {
     Impl &d = *d_;
-    if (!in_event_ || !d.bound || !d.go || d.completion_mode != EventCompletionMode::Race || cars != d.roster.size()) return false;
+    if (!in_event_ || !d.bound || !d.go || !d.ranks_on_track() || cars != d.roster.size()) return false;
     if (d.results_official(cars)) {
         for (uint32_t i = 0; i < cars; ++i) order[i] = d.result_rows[i].slot;
         return true;
@@ -5050,6 +5108,13 @@ bool Session::race_order(uint32_t *order, uint32_t cars) {
             else if (car.state == EventFinishState::Finished) { car.state = EventFinishState::Active; car.time_ms = 0; }
             d.standings.push_back(car);
         }
+        if (d.completion_mode == EventCompletionMode::LastMan) {
+            for (const int slot : last_man::elimination_order()) d.note_out(slot);
+            for (auto &car : d.standings) if (car.state == EventFinishState::Totalled) d.note_out(car.slot);
+            const auto out = [&](const Standing &car) { return std::find(d.out_order.begin(), d.out_order.end(), car.slot) - d.out_order.begin(); };
+            for (auto &car : d.standings) if (car.state == EventFinishState::Active && out(car) < std::ptrdiff_t(d.out_order.size())) car.state = EventFinishState::Eliminated;
+            std::stable_sort(d.standings.begin(), d.standings.end(), [&](const Standing &a, const Standing &b) { return out(a) > out(b); });
+        }
         rank_standings(d.standings);
     }
     if (d.standings.size() != cars) return false;
@@ -5061,8 +5126,10 @@ std::array<uint8_t, EventCompletion::kSlots> Session::Impl::official_places(cons
     std::array<uint8_t, EventCompletion::kSlots> places{};
     std::vector<std::pair<int64_t, uint8_t>> order;   // smallest first
     std::map<int, int> native;
-    if (completion_mode == EventCompletionMode::Native)
-        for (const auto &e : race_results::collect().entries) native[e.slot] = e.place;
+    std::vector<int> verdict;
+    if (!standings.size() || ee_r32(kNativeEventType) == 0x2B02)   // a trailer race is won on points
+        if (race_results::referee_places(verdict, static_cast<uint32_t>(roster.size())))
+            for (size_t i = 0; i < verdict.size(); ++i) native[int(i)] = verdict[i] > 0 ? verdict[i] : 1000;
     std::vector<Standing> lying = standings;
     for (auto &car : lying) if (car.state == EventFinishState::Finished && completion.participates(car.slot) && completion.state(car.slot) != EventFinishState::Finished) car.state = EventFinishState::TimedOut;
     rank_standings(lying);
@@ -5072,7 +5139,9 @@ std::array<uint8_t, EventCompletion::kSlots> Session::Impl::official_places(cons
         int64_t key = 0;
         switch (completion_mode) {
         case EventCompletionMode::Race:
+        case EventCompletionMode::LastMan:
             key = std::find_if(lying.begin(), lying.end(), [&](const Standing &c) { return c.slot == slot; }) - lying.begin();
+            if (native.count(slot)) key += int64_t(native[slot]) * 1000;
             break;
         case EventCompletionMode::Derby:   // the last one running wins; who was wrecked later stands higher
             key = state == EventFinishState::Survivor ? -2 : state == EventFinishState::Totalled ? (int64_t(1) << 60) - int64_t(completion.observed_ms(i)) :
@@ -5135,14 +5204,7 @@ void Session::Impl::describe_ending(game_frontend::Ending &out) const {
     out.total = static_cast<int>(roster.size());
     out.my_state = static_cast<int>(local_finish);
     if (local_crossing.time_ms) out.my_time_s = local_crossing.time_ms / 1000.f;
-    const auto name_of = [&](uint8_t slot) -> std::string {
-        if (slot >= roster.size()) return {};
-        const auto owner = roster[slot].owner;
-        if (owner == 0xFF) return "AI Driver " + std::to_string(slot + 1);
-        if (role == Role::Host) { if (!owner) return name; const auto it = peers.find(owner); return it != peers.end() ? it->second.name : std::string{}; }
-        for (const auto &p : lobby_players) if (p.id == owner) return p.name;
-        return {};
-    };
+    const auto name_of = [&](uint8_t slot) { return driver_name_of(slot); };
     int place = 0;
     if (result_until) {
         for (const auto &row : result_rows) {
@@ -5201,6 +5263,8 @@ void Session::Impl::log_motion(uint64_t t, bool last) {
                  clock.steps, clock.late, clock.doubled, clock.skipped, clock.worst_ms, ping, jitter, delay, host_lead);
     motion_watch::reset();
 }
+int Session::own_slot() const { return in_event_ ? d_->my_slot : -1; }
+float Session::results_seconds_left() const { const uint64_t now = now_us(); return d_->result_until > now ? (d_->result_until - now) / 1e6f : 0.f; }
 const std::vector<EventResultRow> *Session::event_results() const {
     return in_event_ && !d_->abort_requested && d_->result_until &&
            now_us() + kResultsDisplayUs >= d_->result_until ? &d_->result_rows : nullptr;
@@ -5528,6 +5592,8 @@ void Session::race_frame() {
         // A special-mode vote requires the local controller's actual end flag.
         if (d.completion_mode == EventCompletionMode::Native && d.local_finish == EventFinishState::Active)
             d.local_finish = EventFinishState::Completed;
+        if (d.completion_mode == EventCompletionMode::LastMan && d.local_finish == EventFinishState::Active)
+            d.local_finish = d.standing_state(d.my_slot);
         if (d.local_finish != EventFinishState::Active) {
             if (d.native_lap_driver && d.local_finish == EventFinishState::Finished) {
                 const auto driver = ee_r32(battle_layout::kDriverTable + 4 * d.my_slot);
@@ -5567,14 +5633,24 @@ void Session::race_frame() {
             const float clock = native_float(kNativeRaceClock);
             mode_timeout = d.mode_deadline > 0 && clock >= d.mode_deadline;
         }
-        // A wrecked host's local end vote never stops surviving guests. A
-        // completed host objective, a real mode timer or all terminal drivers
-        // can close the round. Special modes keep their native scoring rules.
+        // The host being out never stops the others. The referee, a real mode
+        // timer or every driver being out closes the round.
+        bool objective = false;
+        if (d.completion_mode == EventCompletionMode::Native) objective = netplay_referee::ended(ee_r32(kNativeEventType));
+        if (d.completion_mode == EventCompletionMode::LastMan)
+            for (const auto &car : d.standings) {
+                d.completion.record(car.slot, car.state, now);
+                objective |= car.laps && car.laps >= ee_r32(0x0048501C);
+            }
         BattleStandings battle;
         const bool battle_finished = d.completion_mode == EventCompletionMode::Battle &&
                                      read_battle_standings(d.roster.size(), eligible_battle_slots(), battle);
-        if (d.completion.update(now, mode_timeout, battle_finished || d.local_finish == EventFinishState::Completed)) {
+        if (d.completion.update(now, mode_timeout, battle_finished || objective)) {
             const auto places = d.official_places(battle);
+            std::vector<int> verdict;   // whole teams share a place
+            if (d.completion_mode == EventCompletionMode::Native) race_results::referee_places(verdict, static_cast<uint32_t>(d.roster.size()));
+            std::map<int, std::string> drivers;   // the computer drivers have names of their own
+            for (auto &e : race_results::collect().entries) if (!e.driver.empty()) drivers[e.slot] = e.driver;
             for (size_t i = 0; i < d.roster.size(); ++i) {
                 const auto owner = d.roster[i].owner;
                 const auto peer = d.peers.find(owner);
@@ -5582,14 +5658,14 @@ void Session::race_frame() {
                 if (d.completion.participates(i)) car.state = d.completion.state(i);
                 else if (const auto it = d.crossed.find(static_cast<uint8_t>(i)); it != d.crossed.end()) car = it->second;
                 else if (car.state != EventFinishState::Totalled)
-                    car.state = d.completion_mode == EventCompletionMode::Race ? EventFinishState::TimedOut : EventFinishState::Completed;
+                    car.state = d.ranks_on_track() ? EventFinishState::TimedOut : EventFinishState::Completed;
                 if (car.state == EventFinishState::Finished) { if (const auto it = d.crossed.find(static_cast<uint8_t>(i)); it != d.crossed.end()) car = it->second; }
                 else car.time_ms = 0;
                 std::string name = owner == 0 ? d.name :
-                    owner == 0xFF ? "AI Driver " + std::to_string(i + 1) :
+                    owner == 0xFF ? (drivers.count(int(i)) ? drivers[int(i)] : "AI Driver " + std::to_string(i + 1)) :
                     peer != d.peers.end() ? peer->second.name : "Driver " + std::to_string(owner + 1);
                 d.result_rows.push_back({static_cast<uint8_t>(i), car.state, places[i], std::move(name),
-                                         car.state == EventFinishState::BattleScore ? battle.points[i] : 0, car.laps, car.time_ms, car.best_ms});
+                                         car.state == EventFinishState::BattleScore ? battle.points[i] : i < verdict.size() ? verdict[i] : 0, car.laps, car.time_ms, car.best_ms});
             }
             std::stable_sort(d.result_rows.begin(), d.result_rows.end(), [](const auto &left, const auto &right) {
                 const auto order = [](uint8_t rank) { return rank ? rank : EventCompletion::kSlots + 1; };
@@ -6091,7 +6167,7 @@ void Session::step_begin() {
         SlotMask participants;
         for (size_t i = 0; i < d.roster.size(); ++i) {
             if (d.completion_mode == EventCompletionMode::Derby || d.completion_mode == EventCompletionMode::Battle ||
-                d.roster[i].owner != 0xFF)
+                d.completion_mode == EventCompletionMode::LastMan || d.roster[i].owner != 0xFF)
                 slot_set(participants, i);
         }
         d.completion.reset(d.completion_mode, participants);
@@ -6328,6 +6404,90 @@ uint32_t Session::host_settles() const {
     const Impl &d = *d_;
     return in_event_ && d.role == Impl::Role::Guest && d.last_verdict && d.tick < d.last_verdict + 10 ? netplay_car::car_of_slot(d.my_slot) : 0;
 }
+bool Session::player_seat(uint32_t slot) const { return slot < d_->roster.size() && d_->roster[slot].owner != 0xFF; }
+
+int Session::last_man_out(uint32_t slot) const {
+    const Impl &d = *d_;
+    if (!in_event_ || d.role != Impl::Role::Guest) return -1;
+    return d.standing_state(slot) == EventFinishState::Eliminated;
+}
+
+// After every world step. Host: the score goes out ten times a second. Guest: it is held against the score kept here.
+void Session::Impl::referee_step() {
+    const uint32_t type = ee_r32(kNativeEventType);
+    if (role == Role::Guest && completion_mode == EventCompletionMode::LastMan) {
+        for (const auto &car : standings) {
+            const uint32_t driver = ee_r32(battle_layout::kDriverTable + 4 * car.slot);
+            if (car.state != EventFinishState::Eliminated || !driver || (driver & 3) || driver > EE_RAM_SIZE - 0x100 || ee_r32(driver + 0x94) == 3) continue;
+            ee_w32(driver + 0x94, 3);
+            const auto saved = g_ee;
+            g_ee.r[4].ud[0] = driver; g_ee.r[31].ud[0] = 0;
+            ee_call(0x001B9578);   // out of the race: stops the car and tells the player
+            g_ee = saved;
+        }
+    }
+    if (completion_mode == EventCompletionMode::Battle) return;   // it has its own (BattleFrame)
+    const auto where = netplay_referee::regions(type);
+    if (where.empty()) return;
+    const auto own = netplay_referee::capture(where);
+    netplay_car::State ball_now;
+    const bool have_ball = netplay_referee::read_ball(type, ball_now);
+    if (role == Role::Host) {
+        // About 30 KB/s for one friend, shared out when there are many.
+        const uint32_t every = 6 * std::max<uint32_t>(1, (static_cast<uint32_t>(alive_count()) + 3) / 4);
+        if (tick - referee_sent < every) return;
+        referee_sent = tick;
+        const auto send = [&](const Writer &w) { for (const auto &kv : peers) if (kv.second.alive && kv.second.waiting_event != event_id) send_to(kv.second.addr, K_REFEREE, 0, w); };
+        for (const uint8_t page : referee_sender.due(own, tick, 3)) {
+            Writer w; w.u32(event_id); w.u32(tick); w.u16(static_cast<uint32_t>(own.size())); w.u8(page);
+            for (size_t i = page * netplay_referee::kPageWords; i < std::min(own.size(), (page + 1) * netplay_referee::kPageWords); ++i) w.u32(own[i]);
+            send(w);
+        }
+        if (have_ball) {
+            Writer w; w.u32(event_id); w.u32(tick); w.u16(0); w.u8(kBallPage);
+            for (float v : ball_now.pose) w.f32(v);
+            for (float v : ball_now.vel) w.f32(v);
+            for (float v : ball_now.ang) w.f32(v);
+            send(w);
+        }
+        return;
+    }
+    referee.remember(tick, own);
+    for (const auto &page : referee_pages)
+        for (const auto &fix : referee.compare(page.tick, page.first, page.words, EE_RAM_SIZE)) {
+            static const bool dbg = std::getenv("EOD_NETPLAY_DEBUG") != nullptr;
+            if (dbg) std::fprintf(stderr, "[referee] t=%u type=%x word=%zu here=%08x host=%08x\n", tick, type, fix.word, own[fix.word], fix.value);
+            netplay_referee::write(where, fix.word, fix.value);
+        }
+    referee_pages.clear();
+    if (!have_ball) return;
+    ball_seen[tick % ball_seen.size()] = {tick, ball_now};
+    if (!host_ball || host_ball->first <= ball_tick) return;
+    const auto &[at, theirs] = *host_ball;
+    const auto &seen = ball_seen[std::min(at, tick) % ball_seen.size()];
+    ball_tick = at;
+    if (seen.first != std::min(at, tick)) return;
+    float place[3], speed[3], spin[3], off = 0;
+    for (int k = 0; k < 3; ++k) {
+        place[k] = theirs.pose[9 + k] - seen.second.pose[9 + k];
+        speed[k] = theirs.vel[k] - seen.second.vel[k];
+        spin[k] = theirs.ang[k] - seen.second.ang[k];
+        off += place[k] * place[k];
+    }
+    off = std::sqrt(off);
+    ball_worst = std::max(ball_worst, off);
+    static const bool dbg = std::getenv("EOD_NETPLAY_DEBUG") != nullptr;
+    if (dbg && at / 300 != ball_logged) { ball_logged = at / 300; std::fprintf(stderr, "[referee] t=%u ball off by %.2f m, worst %.2f m\n", tick, off, ball_worst); ball_worst = 0; }
+    if (off < .03f) return;
+    const float take = off > 6.f ? 1.f : .3f;   // a small difference closes over a few updates, a goal reset at once
+    const auto shift = [&](netplay_car::State &s) {
+        for (int k = 0; k < 3; ++k) { s.pose[9 + k] += place[k] * take; s.vel[k] += speed[k] * take; s.ang[k] += spin[k] * take; }
+    };
+    shift(ball_now);
+    netplay_referee::write_ball(ball_now);
+    for (auto &past : ball_seen) if (tick - past.first < ball_seen.size()) shift(past.second);   // or the same error would count twice
+}
+
 void Session::step_end() {
     Impl &d = *d_;
     if (!in_event_ || !d.bound || !d.go || d.abort_requested || d.result_until || d.role == Impl::Role::None) return;
@@ -6361,6 +6521,7 @@ void Session::step_end() {
             ++observation.tick;
         }
     }
+    d.referee_step();
     // Update Wave 3 mode sync (green flag lock, trailer hitch->DNF, damage/totaled parity).
     {
         auto &ms = netplay::modes_sync::engine();
@@ -6522,6 +6683,8 @@ const bool g_registered = [] {
     H::menu_leave = [] { session().menu_leave(); };
     H::menu_held = [] { session().menu_held(); };
     H::take_start = [](H::StartInfo &i) { return session().take_start(i); };
+    H::player_seat = [](uint32_t slot) { return session().player_seat(slot); };
+    H::last_man_out = [](uint32_t slot) { return session().last_man_out(slot); };
     H::race_order = [](uint32_t *order, uint32_t cars) { return session().race_order(order, cars); };
     H::official_results = [](unified_results::RaceResults &r) { session().official_results(r); };
     H::race_running = [] { return session().event_active() && session().step_allowed(); };

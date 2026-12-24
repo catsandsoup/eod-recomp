@@ -1,4 +1,5 @@
 #include "netplay_event_completion.h"
+#include "netplay_referee.h"
 #include "netplay_wire.h"
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +43,32 @@ int main() {
     CHECK(event_completion_mode(0x100210f) == EventCompletionMode::Race);
     CHECK(event_completion_mode(0x1880221e) == EventCompletionMode::Derby);
     CHECK(event_completion_mode(0x18000224) == EventCompletionMode::Battle);
-    CHECK(event_completion_mode(0x2b02) == EventCompletionMode::Native);
+    CHECK(event_completion_mode(0x2b02) == EventCompletionMode::Race);
+    CHECK(event_completion_mode(0x11f) == EventCompletionMode::Race);
+    CHECK(event_completion_mode(0x82118) == EventCompletionMode::LastMan);
+    CHECK(event_completion_mode(0x18000215) == EventCompletionMode::Native);
+    {
+        EventCompletion last;   // the host going out does not end it; one car left does
+        last.reset(EventCompletionMode::LastMan, 0b111);
+        last.record(0, EventFinishState::Eliminated, 1000000);
+        CHECK(!last.update(1100000));
+        last.record(2, EventFinishState::Totalled, 1200000);
+        CHECK(last.update(1300000));
+        CHECK(last.state(1) == EventFinishState::Survivor && last.state(0) == EventFinishState::Eliminated);
+    }
+    {
+        netplay_referee::Follower guest;
+        constexpr uint32_t kRam = 0x10000000;
+        const auto play = [&](uint32_t from, uint32_t to, std::vector<uint32_t> words) { for (uint32_t t = from; t < to; ++t) guest.remember(t, words); };
+        play(1, 40, {1, 0x00200000, 5});
+        CHECK(guest.compare(36, 0, {1, 0x00300000, 5}, kRam).empty());      // an address is never taken over
+        play(40, 50, {2, 0x00200000, 5});
+        CHECK(guest.compare(46, 0, {1, 0, 5}, kRam).empty());               // scored here a moment before the host
+        CHECK(guest.compare(47, 0, {2, 0, 6}, kRam).empty());               // a new difference waits
+        play(50, 66, {2, 0x00200000, 5});
+        const auto fix = guest.compare(62, 0, {2, 0, 6}, kRam);
+        CHECK(fix.size() == 1 && fix[0].word == 2 && fix[0].value == 6);    // and then the host is right
+    }
 
     EventCompletion race;
     race.reset(EventCompletionMode::Race, 0b0111);

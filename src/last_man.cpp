@@ -2,6 +2,7 @@
 
 #include "battle_layout.h"
 #include "core/memory.h"
+#include "netplay_hooks.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -49,6 +50,8 @@ extern "C" int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) {
     const int laps = static_cast<int>(ee_r32(kRaceLaps));
     const int completed = std::max(0, static_cast<int>(ee_r32(driver + kDrvLap)) - 1);
     const int left = last_man::survivors(cars, laps, completed);
+    const int host_says = netplay_hooks::last_man_out ? netplay_hooks::last_man_out(ee_r32(driver + kDrvSlot)) : -1;
+    if (host_says >= 0) return host_says ? 0 : cars;   // the caller puts out every car ranked below the number left
     if (rank > left) {
         const int slot = static_cast<int>(ee_r32(driver + kDrvSlot));
         if (std::find(g_order.begin(), g_order.end(), slot) == g_order.end()) g_order.push_back(slot);

@@ -128,7 +128,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         const Dare &d = dare(choice_.id);
         std::vector<Row> out;
         const auto add = [&](const char *id, const char *name, std::string value) { out.push_back({id, name, std::move(value), easier(id) ? "Win won't count" : "", true}); };
-        add("players", "Players", split() ? number(humans()) + " players" : "Just me");
+        add("players", "Players", split() ? number(humans()) + " players" : "1 player");
         add("car", split() ? "Your cars" : "Your car", !choice_.own ? "Original, " + car_name(d.car) : split() ? "Everyone's own" : car_name(menu_->split_seats()[0].car_model));
         add("ai", "Opponents", choice_.ai < 0 ? "Original, " + number(std::max(0, d.cars - humans())) : number(choice_.ai));
         if (d.laps) add("laps", "Laps", choice_.laps < 0 ? "Original, " + number(d.laps) : number(choice_.laps));
@@ -180,7 +180,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
     }
     void online(const std::string &track, const std::string &event) {
         sound_ = Sound::Select;
-        if (!menu_->play_online(track, event)) { sound_ = Sound::Error; say("Online play is not ready yet. Try again in a moment"); }
+        if (!menu_->play_online(track, event)) { sound_ = Sound::Error; say("Online play is still loading. Try again soon"); }
     }
     void online_dare() { const Dare &d = dare(choice_.id); online(d.track, dares::event_name(d)); }
 
@@ -263,13 +263,13 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         p[1] = std::clamp(p[1], 0, std::max(0, int(shelves_[size_t(p[0])].tiles.size()) - 1));
     }
     void build_feats() {
-        Shelf todo{"Still to do", "", {}}, won{"Won", "Turn a prize on or off here. It is the same switch as in Cheats", {}};
+        Shelf todo{"Not done", "", {}}, won{"Won", "Turn prizes on or off here, or in Cheats", {}};
         const auto tile = [&](int f) {
             const bool on = menu_->prize_on(prize(f)), done = f == kLostPrize || feats::done(f);
             Tile t{.id = "feat:" + number(f), .name = f == kLostPrize ? "Precious Cars" : feats::all()[size_t(f)].name, .note = f == kLostPrize ? "One-hit wrecks" : prize_name(f), .value = on ? "On" : "Off", .value_col = on ? kAccent : kGrey, .item = f};
             if (!done) {
                 const auto p = feats::progress(f);
-                t.value = p.need > 1 && p.have >= 0 ? number(p.have) + " of " + number(p.need) : "Not yet";
+                t.value = p.need > 1 && p.have >= 0 ? number(p.have) + " of " + number(p.need) : "Not done";
                 t.value_col = kText;
                 if (p.need > 1 && p.have >= 0) t.meter = float(p.have) / float(p.need);
             }
@@ -295,7 +295,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             w.about = about(r.id);
             w.meta = d.circuit == dares::kCircuits - 1 ? "A bonus dare. It does not change your prize." : why.empty() ? "A win here counts." : "Just for fun: this win will not count, because " + why + ".";
             w.meta_col = d.circuit == dares::kCircuits - 1 ? kGrey : why.empty() ? kGood : kWarn;
-            w.button = "Start the dare";
+            w.button = "Start dare";
             w.key = Key::Start;
             w.picture = picture();
             return w;
@@ -308,7 +308,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             w.kind = "Lost Event";
             w.about = e->about;
             w.meta = t->note + " have a course for it.";
-            w.button = "Set up this race";
+            w.button = "Race setup";
             w.links = {{Key::Y, "Play online"}};
         } else if (view_ == View::Dares) {
             const Dare &d = dare(t->item);
@@ -317,7 +317,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             w.meta = line(d) + (t->tick ? " Won." : "");
             if (t->tick) w.meta_col = kGood;
             if (t->locked) return w;
-            w.button = picking_ ? "Choose this dare" : t->tick ? "Play it again" : "Take the dare";
+            w.button = picking_ ? "Choose this dare" : t->tick ? "Play again" : "Play dare";
             if (!picking_) w.links = {{Key::X, "Set up"}, {Key::Y, "Play online"}};
         } else {
             const int f = t->item;
@@ -328,7 +328,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             w.about = lost ? "The original game had this ninth prize, but no feat ever gave it. It is yours from the start." : feats::all()[size_t(f)].goal;
             w.prize = lost ? "One hit and you are out." : std::string("Prize: ") + prize_name(f) + ". " + feats::all()[size_t(f)].prize_about;
             if (!done && t->meter >= 0) w.meta = t->value + (f == 2 ? ", your best Eve so far" : "");
-            w.button = done ? turn : feat_race(f).first ? "Set up this race" : "Go to " + where;
+            w.button = done ? turn : feat_race(f).first ? "Race setup" : "Go to " + where;
             if (!done && usable(f)) w.links = {{Key::X, turn}};
             w.picture = feat_race(f).first ? event_pictures::event(feat_race(f).second) : where == "Career" ? "menu:Home" : where == "Dares" ? event_pictures::dare(26) : event_pictures::event("No-Rules Race");
         }
@@ -405,7 +405,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         }
         if (in.close || in.key == 'S' || (in.click && hit(in, AreaButton))) { start(); return; }
         if (in.back) { sound_ = Sound::Back; stand_on(choice_.id); show(View::Dares); return; }
-        if (in.details) { choice_ = {choice_.id}; if (split()) menu_->set_session_kind_here(SessionKind::Solo); sound_ = Sound::Select; say("Back to the original settings"); return; }
+        if (in.details) { choice_ = {choice_.id}; if (split()) menu_->set_session_kind_here(SessionKind::Solo); sound_ = Sound::Select; say("Settings reset"); return; }
         if (in.reset) { online_dare(); return; }
         if (in.dy) { row_ = (row_ + (in.dy > 0 ? 1 : n - 1)) % n; sound_ = Sound::Move; return; }
         if (turn) { step_dir_ = turn; change(rows[size_t(row_)].id, turn); }
@@ -419,10 +419,10 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         const Dare *n = dares::next();
         if (out_.online && !net) return {{"dares", "Back to dares", "", "", false}};
         if ((!net || menu_->hosting()) && out_.won && n) out.push_back({"next", "Next dare", std::string(n->name) + ", " + n->track});
-        if (!net || menu_->hosting()) out.push_back({"again", out_.won || net ? "Play it again" : "Try again"});
-        if (net) { out.push_back({"lobby", "Back to the lobby"}); if (!menu_->hosting()) out.push_back({"leave", "Leave lobby"}); return out; }
-        out.push_back({"setup", "Change the setup"});
-        if (out_.finished_all) out.push_back({"prize", "See your prize"});
+        if (!net || menu_->hosting()) out.push_back({"again", out_.won || net ? "Play again" : "Try again"});
+        if (net) { out.push_back({"lobby", "Back to lobby"}); if (!menu_->hosting()) out.push_back({"leave", "Leave lobby"}); return out; }
+        out.push_back({"setup", "Change setup"});
+        if (out_.finished_all) out.push_back({"prize", "View prize"});
         out.push_back({"dares", "Back to dares"});
         return out;
     }
@@ -668,8 +668,8 @@ void DaresPage::draw_result() {
     if (out_.won && counts && out_.online) text = "You finished first, so the win is yours. ";
     if (out_.won && counts && !out_.online && humans() > 1 && out_.winner) text = "Player " + number(out_.winner) + " finished first, and that counts for all of you. ";
     if (!out_.won && out_.place > 1) text = "You finished " + number(out_.place) + " of " + number(out_.cars) + ". ";
-    text += out_.won ? counts ? bonus ? "A bonus dare, done." : number(dares::won_count()) + " of 26 dares won." : "Good drive, but the dare is not won, because " + out_.easier + "."
-                     : menu_->online_lobby() && !menu_->hosting() ? "Only first place counts. The host picks what is next." : "Only first place counts. Have another go.";
+    text += out_.won ? counts ? bonus ? "A bonus dare, done." : number(dares::won_count()) + " of 26 dares won." : "Dare not won, because " + out_.easier + "."
+                     : menu_->online_lobby() && !menu_->hosting() ? "Only first place wins. The host picks the next race." : "Only first place wins. Try again.";
     const float w = std::min(W_ - 192, 860.0f);
     for (const auto &l : crisp::wrap(kLead, text, w * u_, 3)) { put(kLead, 96, y, kText, l, soft); y += tall(kLead); }
     std::string gift, inside;
@@ -698,13 +698,13 @@ void DaresPage::draw_hints() {
     Hints h;
     const Tile *t = current();
     if (dialog_open_) h = {{Key::A, "Select"}, {Key::B, dialog_.back}};
-    else if (view_ == View::Setup) h = {{Key::Start, "Start the dare"}, {Key::LT, ""}, {Key::RT, "Change"}, {Key::X, "Original settings"}, {Key::Y, "Play online"}, {Key::B, "Back"}};
-    else if (view_ == View::Result) h = {{Key::A, "Select"}, {Key::B, menu_->online_lobby() ? "Back to the lobby" : "Back to dares"}};
+    else if (view_ == View::Setup) h = {{Key::Start, "Start dare"}, {Key::LT, ""}, {Key::RT, "Change"}, {Key::X, "Original settings"}, {Key::Y, "Play online"}, {Key::B, "Back"}};
+    else if (view_ == View::Result) h = {{Key::A, "Select"}, {Key::B, menu_->online_lobby() ? "Back to lobby" : "Back to dares"}};
     else {
-        const std::string home = picking_ ? "Back to the lobby" : "Home";
-        if (t && view_ == View::Lost) h = {{Key::A, "Set up this race"}, {Key::Y, "Play online"}};
-        else if (t && view_ == View::Feats) h = {{Key::A, t->item == kLostPrize || feats::done(t->item) ? "Turn on or off" : feat_race(t->item).first ? "Set up this race" : "Go there"}};
-        else if (t && !t->locked) { h = {{Key::A, picking_ ? "Choose this dare" : t->tick ? "Play it again" : "Take the dare"}}; if (!picking_) { h.push_back({Key::X, "Set up"}); h.push_back({Key::Y, "Play online"}); } }
+        const std::string home = picking_ ? "Back to lobby" : "Home";
+        if (t && view_ == View::Lost) h = {{Key::A, "Race setup"}, {Key::Y, "Play online"}};
+        else if (t && view_ == View::Feats) h = {{Key::A, t->item == kLostPrize || feats::done(t->item) ? "Turn on or off" : feat_race(t->item).first ? "Race setup" : "Go there"}};
+        else if (t && !t->locked) { h = {{Key::A, picking_ ? "Choose this dare" : t->tick ? "Play again" : "Play dare"}}; if (!picking_) { h.push_back({Key::X, "Set up"}); h.push_back({Key::Y, "Play online"}); } }
         h.push_back({Key::B, home});
     }
     footer(h);

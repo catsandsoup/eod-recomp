@@ -81,6 +81,10 @@ public:
     bool step_allowed() const;                    // false while online grid is blocked/aborting
     void race_frame();                            // after native frame publication, before the exit gate
     const std::vector<EventResultRow> *event_results() const;
+    int own_slot() const;                         // the grid seat of the driver here, -1 outside an event
+    float results_seconds_left() const;
+    bool player_seat(uint32_t slot) const;             // a person drives this car, on whichever computer
+    int last_man_out(uint32_t slot) const;             // netplay_hooks::last_man_out
     bool race_order(uint32_t *order, uint32_t cars);   // puts the host's running order over the one worked out here
     void official_results(unified_results::RaceResults &out) const;
     const std::string &last_error() const { return error_; }

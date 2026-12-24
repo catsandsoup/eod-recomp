@@ -65,7 +65,7 @@ constexpr RuleWords kRules[] = {
     {"draft_deadly", "Leader loses health", "Being in first place slowly hurts your car."}, {"draft_invincible", "Unbreakable cars", "Cars never wreck."}, {"draft_grav", "Gravity", "Low is the moon, high is glued down.", 0.1f, 4.0f, true},
     {"draft_mass", "Car weight", "Heavier cars hit harder.", 0.25f, 5.0f, true}, {"draft_grip", "Tyre grip", "Low slides like ice, high sticks like a slot car.", 0.2f, 3.0f, true}, {"draft_torque", "Engine power", "How hard cars pull away.", 0.25f, 3.0f, true},
     {"draft_speed", "Top speed", "How fast cars can go.", 0.4f, 3.0f, true}, {"draft_dmg", "Damage taken", "How much each hit hurts.", 0.0f, 5.0f, true}, {"play_ai", "Opponents", "How many computer drivers join, up to 128 cars in total."},
-    {"draft_save_json", "Save as my own mode", "Keeps these rules in Choose a mode, under My modes. It gets a name by itself, no typing."}};
+    {"draft_save_json", "Save as my own mode", "Saves these rules as a mode under Choose a mode, My modes."}};
 
 template <size_t N> const char *about_of(const Words2 (&list)[N], const std::string &name) {
     for (const auto &w : list) if (name == w.name) return w.about;
@@ -83,17 +83,17 @@ std::string class_name(const std::string &c) {
     for (size_t i = 1; i < out.size(); ++i) out[i] = char(tolower((unsigned char)out[i]));
     return out;
 }
-std::string series_about(const std::string &s) { return s + " car. Races its own series" + (s.find("irt") != s.npos || s.find("obby") != s.npos ? ", happiest on dirt." : ", happiest on tarmac."); }
+std::string series_about(const std::string &s) { return s + " car. Races its own series" + (s.find("irt") != s.npos || s.find("obby") != s.npos ? ", best on dirt." : ", best on tarmac."); }
 // The paint a seat wears: "24 Jeff Gordon", or "3 of 5" on a car whose paints have no names.
 std::string paint_name(uint32_t number, int paint, int count) {
     const std::string named = added_car::label(number);
     return named.empty() ? std::to_string(paint + 1) + " of " + std::to_string(count) : named;
 }
 const char *class_about(const std::string &c) {
-    if (c == "COMPACT") return "Light, quick and easy to throw around.";
-    if (c == "MIDSIZE") return "Solid all-rounder that can take a hit.";
+    if (c == "COMPACT") return "Light, quick and easy to turn.";
+    if (c == "MIDSIZE") return "Good all-rounder that can take a hit.";
     if (c == "MUSCLE") return "Big engine, big hits, big slides.";
-    if (c == "SPECIAL") return "Heavy, odd and hard to ignore.";
+    if (c == "SPECIAL") return "Heavy and odd.";
     if (c == "TRAILERS") return "No engine at all. Good luck.";
     if (c == "CAREER") return "Your own car, in the paint it wears in Career.";
     return "Added from the Workshop.";
@@ -225,12 +225,12 @@ class Play final : public HubPage, page_kit::Kit {
     std::string reads(const std::string &row) const {
         Menu::RaceNumbers n = menu_->race_numbers();
         const int v = field(n, row);
-        if (row == "play_ai") return v < 0 ? "Usual" : v == 0 ? "None" : v >= room() ? "Full, " + std::to_string(room()) : std::to_string(v);
-        if (row == "play_laps") return v < 1 ? "Usual" : std::to_string(v);
+        if (row == "play_ai") return v < 0 ? "Default" : v == 0 ? "None" : v >= room() ? "Full, " + std::to_string(room()) : std::to_string(v);
+        if (row == "play_laps") return v < 1 ? "Default" : std::to_string(v);
         if (row == "play_kills") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeKills) : std::to_string(v);
-        if (row == "play_time") return v < 1 ? "Usual" : clock_text(v);
+        if (row == "play_time") return v < 1 ? "Default" : clock_text(v);
         if (row == "play_flags") return v < 1 ? "Default, " + std::to_string(match_rules::kNativeFlags) : std::to_string(v);
-        return v == 0 ? "Usual" : v < 0 ? "All against 1" : std::to_string(v);
+        return v == 0 ? "Default" : v < 0 ? "All against 1" : std::to_string(v);
     }
     static std::string quick_text(const std::string &row, int v) {
         if (row == "play_ai") return std::to_string(v + 1) + " cars";
@@ -244,7 +244,7 @@ class Play final : public HubPage, page_kit::Kit {
         std::string out = mode_name();
         const auto add = [&](const std::string &t) { if (!t.empty()) out += ", " + t; };
         const auto n = menu_->race_numbers();
-        add(n.ai >= 0 ? std::to_string(std::min(n.ai, room()) + humans()) + " cars" : "usual opponents");
+        add(n.ai >= 0 ? std::to_string(std::min(n.ai, room()) + humans()) + " cars" : "default opponents");
         for (const auto &g : goals_) {
             if (g == "play_laps" && n.laps > 0) add(plural(n.laps, "lap", "laps"));
             if (g == "play_kills") add("first to " + plural(n.rules.kills > 0 ? n.rules.kills : match_rules::kNativeKills, "kill", "kills"));
@@ -334,10 +334,10 @@ class Play final : public HubPage, page_kit::Kit {
         return c;
     }
     Cell number_cell(const std::string &row) const {
-        Cell c{.id = row, .name = number(row)->name, .note = "The usual", .value = reads(row)};
+        Cell c{.id = row, .name = number(row)->name, .note = "Default", .value = reads(row)};
         if (c.value.compare(0, 9, "Default, ") == 0) c.value = c.value.substr(9);
-        else if (c.value == "Usual") c.value = "Usual", c.note = "Set by the game";
-        else c.note = "Your choice";
+        else if (c.value == "Default") c.value = "Default", c.note = "Set by the game";
+        else c.note = "Changed";
         return c;
     }
     void build() {
@@ -361,29 +361,29 @@ class Play final : public HubPage, page_kit::Kit {
             // Only what this race has: its own numbers, and custom rules where the game runs them.
             std::vector<Cell> race{{.id = "track", .name = "Track", .note = m.offline_custom_map().empty() ? "Original track" : "Your own map", .picture = track_picture(m.offline_track()), .value = track_name()},
                                    {.id = "mode", .name = "Mode", .note = m.offline_preset() ? "Party mode" : "Original mode", .picture = mode_picture(), .value = mode_name()}};
-            if (eve()) { race[1].note = "Or build your own Eve"; race[1].value = "Picked for you"; }
+            if (eve()) { race[1].note = "Or build a custom Eve"; race[1].value = "Random events"; }
             else for (const auto &g : goals_) race.push_back(number_cell(g));
             race.push_back(ai);
-            if (bots) race.push_back({.id = "drivers", .name = "Drivers", .note = m.cfg().ai_difficulty == 2 ? "The usual" : "Your choice", .value = match_rules::kDifficulty[std::clamp(m.cfg().ai_difficulty, 1, 5) - 1]});
+            if (bots) race.push_back({.id = "drivers", .name = "Drivers", .note = "Skill level", .value = match_rules::kDifficulty[std::clamp(m.cfg().ai_difficulty, 1, 5) - 1]});
             if (m.custom_rules_apply() && !eve()) race.push_back({.id = "rules", .name = "Custom rules", .note = "Weapons, physics", .value = n ? std::to_string(n) + " changed" : "Standard"});
-            std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 players", .value = split() ? plural(humans(), "player", "players") : "Just me"}};
+            std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 players", .value = split() ? plural(humans(), "player", "players") : "1 player"}};
             for (int i = 0; i < humans(); ++i) who.push_back(car_cell(i));
             if (!split()) {
                 const int paints = std::max(1, m.paint_count(0));
                 who.push_back({.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = paint_name(seat(0).vehicle_num, seat(0).paint, m.paint_count(0)), .meter = float(seat(0).paint + 1) / float(paints)});
-                who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, paint", .picture = "menu:garage", .value = "Tune and paint"});
+                who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, paint", .picture = "menu:garage", .value = "Open garage"});
             }
-            if (eve_fits()) who.push_back({.id = "events", .name = "How long", .note = eve() ? "Points decide the winner" : "Or a whole Eve", .value = eve() ? "Eve of " + std::to_string(m.cfg().quick_events) : "One race", .meter = float(m.cfg().quick_events / 2) / 3});
+            if (eve_fits()) who.push_back({.id = "events", .name = "Length", .note = eve() ? "Most points wins" : "One race or an Eve", .value = eve() ? "Eve of " + std::to_string(m.cfg().quick_events) : "One race", .meter = float(m.cfg().quick_events / 2) / 3});
             cols_ = std::max({cols_, int(race.size()), int(who.size())});
             col_w_ = (W_ - 192 - 24 * float(cols_ - 1)) / float(cols_);
             for (size_t k = 0; k < race.size(); ++k) race[k].number = int(k) + 1;
             for (int k = 0, room_left = cols_ - int(race.size()); k < room_left; ++k) ++race[size_t(k % 2)].span;  // track, then mode, take the free room
-            add("Set up the race", race);
+            add("Race setup", race);
             const int spare = cols_ - int(who.size());  // the row always fills the page
             if (!split()) who[1].span += spare;
             else if (spare >= humans()) for (int i = 1; i <= humans(); ++i) who[size_t(i)].span += spare / humans();
             else who[0].span += spare;
-            add("Who is driving", who);
+            add("Players and cars", who);
         } else if (view_ == View::Pick) {
             items_ = m.browser_items();
             std::vector<Cell> cells;
@@ -451,9 +451,9 @@ class Play final : public HubPage, page_kit::Kit {
         w.title = c->name;
         w.picture = c->picture;
         if (view_ == View::Home) {
-            static constexpr const char *kAbout[] = {"Drive the town, enter an Eve and keep your garage running.", "Jump into a lobby, or open your own and invite friends.", "Any track, any car, any rules. Up to 128 cars.",
-                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place.", "Win every dare on five circuits, pull off eight feats, and unlock turbo, chickens and worse."};
-            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings", "Take a dare"};
+            static constexpr const char *kAbout[] = {"Drive around town, race in Eves and upgrade your cars.", "Join a lobby, or host your own and invite friends.", "Any track, any car, any rules. Up to 128 cars.",
+                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place.", "Win dares on five circuits and complete eight feats to unlock prizes."};
+            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings", "Choose a dare"};
             w.about = kAbout[c->card];
             w.button = kVerb[c->card];
             return w;
@@ -461,16 +461,16 @@ class Play final : public HubPage, page_kit::Kit {
         if (view_ == View::Pick) {
             const auto &it = items_[size_t(c->item)];
             w.kind = c->note + ",  " + std::to_string(c->item + 1) + " of " + std::to_string(items_.size());
-            if (c->now) { w.meta = "Picked now"; w.meta_col = kGood; }
-            if (it.is_save_new) { w.kind = "Your own mode"; w.about = "Keeps the rules you have now as your own mode, ready to pick next time."; w.button = "Save"; w.picture = track_picture(m.offline_track()); }
+            if (c->now) { w.meta = "Selected"; w.meta_col = kGood; }
+            if (it.is_save_new) { w.kind = "Your own mode"; w.about = "Saves your current rules as a mode."; w.button = "Save"; w.picture = track_picture(m.offline_track()); }
             else if (it.is_car) {
                 w.about = !it.series.empty() ? series_about(it.series) : class_about(it.is_trailer ? "TRAILERS" : it.is_modded ? "MODDED" : it.badge);
-                w.button = "Drive this";
+                w.button = "Choose";
                 w.car = c->car;
                 w.model = c->model;
                 w.seat = m.car_browser_seat();
-            } else if (sub_ == Sub::MapBrowser) { const char *a = about_of(kTracks, c->name); w.about = a ? a : it.is_custom_map ? "Made in the Track Editor." : "Added from the Workshop."; w.button = "Race here"; }
-            else { const char *a = it.preset_id > 0 && !it.is_custom_mode ? kParty[it.preset_id].about : about_of(kModes, c->name); if (const auto *cut = a ? nullptr : special_events::restored(c->name)) a = cut->about; w.about = a ? a : it.is_custom_mode ? "Your own rules." : it.subtitle; w.button = "Play this"; }
+            } else if (sub_ == Sub::MapBrowser) { const char *a = about_of(kTracks, c->name); w.about = a ? a : it.is_custom_map ? "Made in the Track Editor." : "Added from the Workshop."; w.button = "Choose"; }
+            else { const char *a = it.preset_id > 0 && !it.is_custom_mode ? kParty[it.preset_id].about : about_of(kModes, c->name); if (const auto *cut = a ? nullptr : special_events::restored(c->name)) a = cut->about; w.about = a ? a : it.is_custom_mode ? "Your own rules." : it.subtitle; w.button = "Choose"; }
             return w;
         }
         w.kind = split() ? "Split-screen, " + std::to_string(humans()) + " players" : "Quick Race";
@@ -478,7 +478,7 @@ class Play final : public HubPage, page_kit::Kit {
         w.about = summary();
         if (eve()) { w.kind = "An Eve of Destruction"; w.about = std::to_string(m.cfg().quick_events) + " events in a row. Most points at the end wins."; }
         if (!split()) w.meta = "You drive the " + car_name(seat(0).car_model) + ", " + (added_car::label(seat(0).vehicle_num).empty() ? "paint " + std::to_string(seat(0).paint + 1) : added_car::label(seat(0).vehicle_num));
-        w.button = eve() ? "Start the Eve" : "Start race";
+        w.button = eve() ? "Start Eve" : "Start race";
         w.key = Key::Start;
         w.other = verb(*c);
         w.picture = track_picture(m.offline_track());
@@ -509,7 +509,7 @@ class Play final : public HubPage, page_kit::Kit {
     void events_dialog() {
         Dialog d{.title = "HOW LONG", .text = "One race, or a whole Eve: several events in a row on this track, with points for every place.", .focus = std::clamp(menu_->cfg().quick_events / 2, 0, 3)};
         for (const int n : {1, 3, 5, 7}) d.options.push_back({n == 1 ? "One race" : "An Eve of " + std::to_string(n), "", [this, n] { set_events(n); }});
-        d.options.push_back({"Build my own Eve", "", [] { quick_eve::build(); }});
+        d.options.push_back({"Build a custom Eve", "", [] { quick_eve::build(); }});
         open(std::move(d));
     }
     void step(const Cell &c, int dir) {
@@ -522,10 +522,10 @@ class Play final : public HubPage, page_kit::Kit {
     }
     void set_drivers(int level) { menu_->cfg().ai_difficulty = level; menu_->mark_dirty(); fx_->save = true; }
     static const char *drivers_about(int level) {
-        return level == 1 ? "Slow and careful" : level == 2 ? "The usual" : level == 3 ? "Quicker, few mistakes" : level == 4 ? "Fast and hard to pass" : "As good as they get";
+        return level == 1 ? "Slow and careful" : level == 2 ? "Default" : level == 3 ? "Fast, few mistakes" : level == 4 ? "Very fast, hard to pass" : "The best";
     }
     void drivers_dialog() {
-        Dialog d{.title = "DRIVERS", .text = "How good the computer drivers are. Kept for every Quick Race.", .focus = std::clamp(menu_->cfg().ai_difficulty, 1, 5) - 1};
+        Dialog d{.title = "DRIVERS", .text = "How good the computer drivers are. Saved for all Quick Races.", .focus = std::clamp(menu_->cfg().ai_difficulty, 1, 5) - 1};
         for (int i = 1; i <= 5; ++i) d.options.push_back({match_rules::kDifficulty[i - 1], drivers_about(i), [this, i] { set_drivers(i); }});
         open(std::move(d));
     }
@@ -535,7 +535,7 @@ class Play final : public HubPage, page_kit::Kit {
         const auto set = [this, row](int v) { auto now = menu_->race_numbers(); field(now, row) = row == "play_ai" ? std::min(v, room()) : v; menu_->set_race_numbers(now); };
         Dialog d{.title = upper(n.name), .text = n.about, .options = {{"Done", "Left and right to change", {}}}};
         for (const int v : n.quick) d.options.push_back({quick_text(row, v), "", [set, v] { set(v); }});
-        d.options.push_back({"Usual", "", [set, row] { set(row == "play_ai" || row == "play_laps" ? -1 : 0); }});
+        d.options.push_back({"Default", "", [set, row] { set(row == "play_ai" || row == "play_laps" ? -1 : 0); }});
         d.number = [this, row] { return reads(row); };
         d.step = [this, row](int dir) { menu_->step(row, dir, *fx_); };
         d.undo = [this, was] { menu_->set_race_numbers(was); };
@@ -554,11 +554,11 @@ class Play final : public HubPage, page_kit::Kit {
     }
     void garage(const std::string &seat_id) {
         menu_->press(seat_id + "_garage", *fx_);
-        if (fx_->sound == Sound::Error) { sound_ = Sound::Error; say("The game is still reading its cars. Try again in a moment"); }
+        if (fx_->sound == Sound::Error) { sound_ = Sound::Error; say("Cars are still loading. Try again soon"); }
     }
     void players_dialog() {
         Dialog d{.title = "WHO IS PLAYING?", .text = "Friends can join on this screen, each with their own controller.", .focus = split() ? 1 : 0};
-        d.options = {{"Just me", "", [this] { menu_->set_session_kind(SessionKind::Solo); }}, {"Split-screen", "2 to 4 players", [this] { menu_->press("seat_setup", *fx_); }}, {"Close", "", {}}};
+        d.options = {{"1 player", "", [this] { menu_->set_session_kind(SessionKind::Solo); }}, {"Split-screen", "2 to 4 players", [this] { menu_->press("seat_setup", *fx_); }}, {"Close", "", {}}};
         open(std::move(d));
     }
     void grid_dialog() {
@@ -705,7 +705,7 @@ class Play final : public HubPage, page_kit::Kit {
         if (in.dy) { line_ = (line_ + (in.dy > 0 ? 1 : n - 1)) % n; sound_ = Sound::Move; return; }
         if (in.wheel) { line_ = std::clamp(line_ + (in.wheel > 0 ? -1 : 1), 0, n - 1); sound_ = Sound::Move; return; }
         const Line l = lines_[size_t(line_)];
-        if (l.action) { if (accept) { sound_ = Sound::Select; if (l.id == "undo") { menu_->reset_rules(); say("Back to " + mode_name() + " as it was"); } else menu_->press(l.id, *fx_); } return; }
+        if (l.action) { if (accept) { sound_ = Sound::Select; if (l.id == "undo") { menu_->reset_rules(); say(mode_name() + " rules reset"); } else menu_->press(l.id, *fx_); } return; }
         if (accept) turn = 1;
         if (turn) { step_dir_ = turn; menu_->step(l.id, turn, *fx_); sound_ = Sound::Move; }
     }
@@ -837,7 +837,7 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
             const float fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
             dl_->AddImageRounded(ImTextureID(pic.tex), t0, p1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f),
                                  ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
-        } else value = c.car ? c.name : "One moment";
+        } else value = c.car ? c.name : "Please wait";
     } else if (!c.picture.empty()) {
         const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
         if (tex) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
@@ -998,7 +998,7 @@ void Play::draw_shelves() {
         }
     dl_->PopClipRect();
     if (view_ == View::Pick && sub_ == Sub::CarBrowser && items_.empty())
-        put(kBody, 96, kTop0 + 14, kText, menu_->browser_category() == 7 ? "Paint your car in Career and it waits here, ready to race anywhere." : "Nothing here yet. The Workshop has more cars.");
+        put(kBody, 96, kTop0 + 14, kText, menu_->browser_category() == 7 ? "Cars you paint in Career show up here." : "Nothing here yet. The Workshop has more cars.");
     if (shelves_.empty() || shelves_[size_t(p[0])].cells.empty()) return;
     if (view_ == View::Pick && shelves_.size() > 1) {  // where this row is among all of them
         const float x = W_ - 60, h = 968 - kTop0 - 28, n = float(shelves_.size()), len = std::max(48.0f, h / n), at = (h - len) * std::clamp(sc / std::max(1.0f, (tile_h_ + row_gap_) * (n - 1)), 0.0f, 1.0f);
@@ -1081,7 +1081,7 @@ void Play::draw_lines() {
 void Play::draw_seats() {
     const auto &join = menu_->seat_join();
     const int n = join.joined();
-    put(kRaceLine, 96, 190, kText, n < 2 ? "Everyone presses their main button. Two to four can play." : std::to_string(n) + " players in. " + (n < 4 ? "Room for more." : "Full house."));
+    put(kRaceLine, 96, 190, kText, n < 2 ? "Each player presses their main button. 2 to 4 players." : std::to_string(n) + " players in. " + (n < 4 ? "More can join." : "All 4 joined."));
     const float gap = 24, w = (W_ - 192 - gap * 3) / 4, y = 300, h = 560;
     const float in = crisp::ease((now_ - enter_t_) / 0.2f);
     for (int i = 0; i < 4; ++i) {
@@ -1112,7 +1112,7 @@ void Play::draw_seats() {
             centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
         }
         dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : kEdge), 10 * u_, 0, (s.joined ? 3 : 1) * std::max(1.0f, u_));
-        spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Free place", "row", X(x), Y(yy), w * u_, h * u_, s.joined});
+        spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Empty", "row", X(x), Y(yy), w * u_, h * u_, s.joined});
     }
 }
 
@@ -1130,7 +1130,7 @@ void Play::draw_hints() {
         if (c->id.ends_with("_car")) h.push_back({Key::X, "Paint and garage"});
         if (c->id == "play_ai") h.push_back({Key::X, "See the grid"});
         if (car_shown_) h.push_back({Key::Stick, "Turn"});
-        if (!narrow()) h.push_back({Key::Start, eve() ? "Start the Eve" : "Start race"});
+        if (!narrow()) h.push_back({Key::Start, eve() ? "Start Eve" : "Start race"});
         h.push_back({Key::B, "Home"});
     }
     footer(h);

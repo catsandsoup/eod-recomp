@@ -34,6 +34,7 @@ void again();       // the same Eve from the start
 void racing();      // the next event was started
 void not_started(); // it could not start: back to the page before it
 void took(const unified_results::RaceResults &r);  // that event is over
+void same_names(unified_results::RaceResults &r);  // the game picks new names for every race: an Eve keeps those of its first
 void skip();        // the player gets nothing for it, the others race on
 void leave();
 

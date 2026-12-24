@@ -166,7 +166,7 @@ All 23 rows: Racing (turbo, chickens, unbreakable, 7 prizes, 4 strengths), Caree
 ## The original game's own menus: every screen the program opens outside Career
 Method, 2026-12-24: all `.lyt` layouts decoded with `tools/formats/layt.py`, then every layout name in `SLUS_209.10` traced to the function that opens it. 134 names; the ones not listed here are Career screens (`tu*`, `buy*`, `malt*`, `hc_*`, `gate*`, `rank_*`, `won`, `locker`, `*choose_eve`, `sell_car`, `repair`, `teleport`, `tel_drive`, `last_eve`, `saveprompt`, `upgradecar`, `endsection`, `infotext`, `cecar`) or cannot be reached (another game's leftovers: `RaceSet*`, `op*`, `leagues`, `eves`, `mpeves`, `Replay*`, `trackpoint`, `NamedSaveFile`, `OpenFile`, `pkit_*`, `e3chal`, `techdemo`, `home`, `loadkiosk`, `imgtest`, `alt_start`, `yesnocan`, `creatsrv`).
 
-Today `f_002A1298` (`src/session_start.cpp`) still runs the original main menu under the hub. The build must stop calling `f_002A1298_orig`, `f_002C7340_orig` and the other `_orig` menu calls, not cover them.
+State 2026-12-24: `f_00270C10` (`src/session_start.cpp`) is the only door to an original screen. Outside Career `original_menu_allowed()` lets just the loading screens through (2C1A0C, 2C2018, 2C2178, 2C26F4, 2C6118); every other caller is answered -1 and logged `[SESSION] original menu XXXXXXXX refused`. Three refusals within 120 frames end the attempt and the page that started it shows "The race did not start". `f_002A1298_orig` still runs as the game's main loop, but its screen (caller 2A16D8) is answered in code and never opens. The car and track screens' own code is no longer called.
 
 | Original screen (opener) | What it can do | New home | Today |
 |---|---|---|---|
@@ -175,29 +175,29 @@ Today `f_002A1298` (`src/session_start.cpp`) still runs the original main menu u
 | `arcade` 2C0EB0 | Race, Dare, Save; also opens options and unlock list | Quick Race, Dares; saves by itself | Replaced |
 | `s_and_m` 2C0BB8 | Single or Multi | Quick Race, Split-Screen | Answered in code |
 | `track1` / `track23` / `track4` 2C7340 | Track | Choose a track | Replaced |
-| same: `#ai_strength`, 5 levels, `0x3EC458`: 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend (4-player screen has none, no computer cars) | How good computer drivers are | **AI difficulty**, see below | **LOST**: the code always writes 1 (Pro) |
-| same: `#event_count`: 1, 3, 5, 7 events | An Eve: several events in a row on one track, with points | Race length > An Eve of 3, 5 or 7 events | **LOST** |
-| `myoeve` 2C6BE8, `addevent` 2C6500, `remevent` 2C6878, `chtrack` 2C6190 (track value 1000, needs Career finished: `until_career_done`) | My Own Eve: add and remove events, pick ONE track (`chtrack`) and add events legal at it, start | Quick Race > My own Eve, open to all | **LOST** |
-| `carchoose` 2A4FC8, `carclass` 2C9930, `Drivers` 2A59E0 | Class, car, paint, driver name; speed, handling, durability | Choose a car, Garage | Driver name of each seat: **LOST** offline |
-| `rollcall` 2B7710 | Press to join, class, car, name for 4 players | Split-Screen join | Names: **LOST** |
+| same: `#ai_strength`, 5 levels, `0x3EC458`: 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend (4-player screen has none, no computer cars) | How good computer drivers are | **AI difficulty**, see below | Built |
+| same: `#event_count`: 1, 3, 5, 7 events | An Eve: several events in a row on one track, with points | Race length > An Eve of 3, 5 or 7 events | Built |
+| `myoeve` 2C6BE8, `addevent` 2C6500, `remevent` 2C6878, `chtrack` 2C6190 (track value 1000, needs Career finished: `until_career_done`) | My Own Eve: add and remove events, pick ONE track (`chtrack`) and add events legal at it, start | Quick Race > My own Eve, open to all | Built |
+| `carchoose` 2A4FC8, `carclass` 2C9930, `Drivers` 2A59E0 | Class, car, paint, driver name; speed, handling, durability | Choose a car, Garage | Built, but players 2 to 4 cannot set a name: **NOT BUILT** |
+| `rollcall` 2B7710 | Press to join, class, car, name for 4 players | Split-Screen join | Built, but players 2 to 4 cannot set a name: **NOT BUILT** |
 | `chalcat` 2CB410, `chal` 2CA068, `dd_chsr` 2CAEA0 | Dares: 5 chapters x 6, medals, car | Dares page | Replaced |
-| `turaceday` 378E50, `tustand(_mp)` 378060, `tuevent_mp` 379728, `tueventconfirm`, `tuexit` 378808 (used by an Action Eve too) | Next event, skip event, standings between events, choose the next event, leave | Eve page between events | **LOST** outside Career |
-| `endeve(mp)` 376F00 / 377600, `evesum` 376348, `awards` 37C8E8 | Final standings, total points, hits, kills, bonuses, awards; Exit, Restart Eve | Results, Eve edition: standings and My night | **LOST** outside Career |
-| Race over panel 0x1039B0; `tureplay` (cameras, focus car, restart, pause, exit) | Watch the replay | Results > Watch the replay | **LOST**: the panel is hidden |
+| `turaceday` 378E50, `tustand(_mp)` 378060, `tuevent_mp` 379728, `tueventconfirm`, `tuexit` 378808 (used by an Action Eve too) | Next event, skip event, standings between events, choose the next event, leave | Eve page between events | Built |
+| `endeve(mp)` 376F00 / 377600, `evesum` 376348, `awards` 37C8E8 | Final standings, total points, hits, kills, bonuses, awards; Exit, Restart Eve | Results, Eve edition: standings and My night | Built |
+| Race over panel 0x1039B0; `tureplay` (cameras, focus car, restart, pause, exit) | Watch the replay | Results > Watch the replay | Built |
 | Pause: Resume, Restart, End Race | | Pause | Replaced |
 | `options` 2A1CA8 | Volume, Audio/Video, Setup, Extras | Settings | Replaced |
 | `sound` 2A4B30 | Music, effects, announcer volume | Settings > Sound | Replaced |
 | `display` 2A3CF0, `s_adjust` 2A3B40 | 4:3 or 16:9, screen position | Not needed: the picture always fits the screen | Replaced |
-| same: Mono, Stereo, Dolby Pro Logic II | Sound output | Settings > Sound > Speakers: Stereo or Mono | Mono: **LOST** |
-| `controller` 2AABD8 | Normal, Type 1, Type 2 button sets | Controls > Driving buttons: three ready-made sets, then change any one | Sets **LOST** |
+| same: Mono, Stereo, Dolby Pro Logic II | Sound output | Settings > Sound > Speakers: Stereo or Mono | Built |
+| `controller` 2AABD8 | Normal, Type 1, Type 2 button sets | Controls > Driving buttons: three ready-made sets, then change any one | Built |
 | `vibration` 2CD828 / 2CDD08 | On/off for each player | Controls, one line for each player | One switch for all |
-| `setup` 2CD590: Speed MPH / KPH | Units | Settings > Game > Speed shown in | **LOST** |
-| `rating` 2ABA08, `unlock` 2C3088 | Reputation points and what they open: 16 cars and tracks, 500 to 70000 points (`unlock.val`) | Dares > Prizes: points and what comes next; Unlock all stays in Cheats | **LOST** |
+| `setup` 2CD590: Speed MPH / KPH | Units | Settings > Game > Speed shown in | Built |
+| `rating` 2ABA08, `unlock` 2C3088 | Reputation points and what they open: 16 cars and tracks, 500 to 70000 points (`unlock.val`) | Dares > Prizes: points and what comes next; Unlock all stays in Cheats | **NOT BUILT** |
 | `feats` 2C3358 | Feats, done or how to earn | Dares > Feats | Replaced |
-| `videos` 2CCF08 | 10 event films, opened by Career rank (`vidrank.val`: Compact Derby, Chain Race, Boat Race, Derby Basics, Derby Strategy, Flagpole Race, Camper Race, Figure 8 Bus Race, Car Soccer, Extreme) | Settings > Extras > Films | **LOST** |
-| `credits` | Credits | Settings > Extras > Credits | **LOST** |
-| `loadbth` 2C1CA8, `gensave*`, `gmem3lin`, `gsaving`, `mem3line`, `msaving`, `namenter` 2B6938 | Choose a save, save now, name it, errors | Saves by itself; Career page: Choose a save, Make a copy | Memory card dialogs answered in code; choosing a save **LOST** |
-| `loadtrk` 2C18B8, `loading` 2C2420, `l-hint*.img` | Loading picture and driving hints | Our race splash, with the hints | Hints **LOST** |
+| `videos` 2CCF08 | 10 event films, opened by Career rank (`vidrank.val`: Compact Derby, Chain Race, Boat Race, Derby Basics, Derby Strategy, Flagpole Race, Camper Race, Figure 8 Bus Race, Car Soccer, Extreme) | Settings > Extras > Films | Built |
+| `credits` | Credits | Settings > Extras > Credits | Built |
+| `loadbth` 2C1CA8, `gensave*`, `gmem3lin`, `gsaving`, `mem3line`, `msaving`, `namenter` 2B6938 | Choose a save, save now, name it, errors | Saves by itself; Career page: Choose a save, Make a copy | Built |
+| `loadtrk` 2C18B8, `loading` 2C2420, `l-hint*.img` | Loading picture and driving hints | Our race splash, with the hints | **NOT BUILT** |
 | `cancel`, `input`, `ok`, `yesno` | Small questions | The new dialog | Must never open |
 
 ## AI difficulty (owner, 2026-12-24: a real setting, working everywhere)

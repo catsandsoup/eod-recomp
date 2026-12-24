@@ -471,7 +471,7 @@ void ps_show_toast(const std::string &message) {
 }
 void ps_launch_desktop(const std::string &path,const std::string &editor,const std::string &session) {
     if(ps_desktop_busy())return;
-    if(!overlay_platform_can_pick_file()){ps_show_toast("Desktop applications are unavailable in headless mode");return;}
+    if(!overlay_platform_can_pick_file()){ps_show_toast("This needs the game window");return;}
     g_paint_desktop_session=session;
     g_paint_desktop_task=std::async(std::launch::async,[path,editor]{return paint_shop_desktop::open_path(path,editor);});
 }
@@ -1489,7 +1489,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
             else hints={{"D-pad","Navigate"},{"A",action},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
         }else{
-            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"Left/Right","Fine adjust"},{"Enter","Commit"},{"Esc","Cancel"}};
+            if(!s.scalar_id.empty()&&s.mode!=PaintMode::ScalarExact)hints={{"Left/Right","Fine adjust"},{"Enter","Done"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Camera)hints={{"Right-drag","Orbit"},{"Wheel","Zoom"},{"Enter","Done"},{"Esc","Restore camera"}};
             else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit)hints={{"Drag","Move"},{"Arrows","Nudge"},{"[/]","Rotate"},{"Tab","Settings"},{"Enter","Place"},{"Esc","Cancel"}};
             else if(s.mode==PaintMode::Color&&s.color_sampling)hints={{"Click","Sample paint"},{"Esc","Cancel eyedropper"}};
@@ -2052,7 +2052,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             } else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
                 const auto &mesh=studio.mesh_triangles();
                 std::string target=!s.projector_mode?"UV artwork":s.projector_triangle<mesh.size()
-                    ?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose a paintable surface";
+                    ?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose a part to paint";
                 if(s.projector_mode&&s.projector_triangle<mesh.size())if(const auto surface=surface_of(mesh[s.projector_triangle]);surface!=paint_studio::PaintSurface::Body){
                     static std::string mirror_key;static bool mirrors=false;
                     if(const auto key=studio.car_stem()+paint_studio::surface_name(surface);key!=mirror_key){mirror_key=key;mirrors=studio.surface_mirrors(surface);}
@@ -2086,14 +2086,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(s.mode==PaintMode::Placement) {
                     at(22,578);if(button("ps_stamp_vinyl","Place artwork",{332*px,40*px},place_ready()))place_commit();
                 } else {
-                    at(22,578);if(button("ps_transform_apply","Commit",{332*px,40*px},place_ready()))place_commit();
+                    at(22,578);if(button("ps_transform_apply","Done",{332*px,40*px},place_ready()))place_commit();
                 }
                 at(22,622);if(button("ps_transform_cancel","Cancel",{332*px,40*px}))ps_cancel(studio);
             } else if(s.tab==PaintTab::Finish) {
                 if(s.wear_open) {
                     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,5*px});
                     if(button("ps_wear_back","Return to finishes",{0,32*px},true)) { ps_cancel_preview(studio);s.wear_open=false; }
-                    ImGui::TextColored(accent,"AUTHORED WEAR · Cosmetic layer");
+                    ImGui::TextColored(accent,"WEAR AND SCRATCHES");
                     const bool previewing=s.wear_preview;
                     if(!previewing){
                         paint_studio::WearSettings existing;
@@ -2128,7 +2128,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(button("ps_wear_apply","Apply wear",{185*px,36*px})){
                             const bool ok=studio.commit_edit();s.wear_preview=false;
                             if(ok){s.wear_edit_id=s.wear_candidate_id;s.selected_layer=s.wear_candidate_id;}
-                            s.wear_candidate_id=0;ps_result(ok,"Wear layer applied","Unable to apply wear");
+                            s.wear_candidate_id=0;ps_result(ok,"Wear added","The wear could not be added");
                         }
                         if(button("ps_wear_cancel","Cancel preview",{165*px,36*px}))ps_cancel_preview(studio);
                     }else if(button("ps_wear_preview","Preview wear",{185*px,36*px},s.scalar_id.empty())){
@@ -2142,7 +2142,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             }else{studio.cancel_edit();ps_show_toast("Wear unavailable: target has shared UVs or layer is locked.");}
                         }
                     }
-                    ImGui::TextWrapped("Cosmetic wear is independent of crash damage.");
+                    ImGui::TextWrapped("This is only for looks. Crash damage is separate.");
                     ImGui::PopStyleVar();
                 } else {
                     struct FinishCard{FinishKind kind;const char *id,*label;int tile;};
@@ -2153,7 +2153,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     const auto *part=ps_part_target(s.paint_target);
                     if(part&&(is_unglossed(part->part)||!studio.part_coats()[part->part].painted)){
                         at(22,60);ImGui::PushTextWrapPos(354*px);
-                        ImGui::TextWrapped(is_unglossed(part->part)?"This part takes a colour only. Choose another region to change its finish.":"Paint this bumper first, then choose its finish.");
+                        ImGui::TextWrapped(is_unglossed(part->part)?"This part can only change colour. Pick another part to change its finish.":"Paint this bumper first, then choose its finish.");
                         ImGui::PopTextWrapPos();
                         at(22,120);if(button("ps_finish_body","Change the body finish",{332*px,34*px})){s.paint_target.clear();s.focus="ps_finish_solid";}
                     }else for(int i=0;i<7;++i){const auto &card=cards[i];at(22+(i%4)*84,56+(i/4)*102);
@@ -2178,8 +2178,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     at(22,329);if(button("ps_light_night","Night",{162*px,32*px},true,lighting==Light::Night))studio.set_preview_lighting(Light::Night);
                     at(192,329);if(button("ps_light_neutral","Neutral",{162*px,32*px},true,lighting==Light::Neutral))studio.set_preview_lighting(Light::Neutral);
                     at(22,367);if(button("ps_compare_applied",studio.applied_comparison()?"Return to working":"Compare applied",{332*px,34*px},studio.has_applied_preview(),studio.applied_comparison()))studio.set_applied_comparison(!studio.applied_comparison());
-                    at(22,408);if(button("ps_wear_open","Authored wear",{162*px,34*px})){studio.set_applied_comparison(false);ps_cancel_preview(studio);ps_body_target();s.wear_open=true;}
-                    at(192,408);if(button("ps_finish_properties",finish_properties_open?"Hide properties":"Finish properties",{162*px,34*px})){finish_properties_open=!finish_properties_open;if(finish_properties_open)s.focus="ps_roughness";}
+                    at(22,408);if(button("ps_wear_open","Wear and scratches",{162*px,34*px})){studio.set_applied_comparison(false);ps_cancel_preview(studio);ps_body_target();s.wear_open=true;}
+                    at(192,408);if(button("ps_finish_properties",finish_properties_open?"Hide properties":"Finish settings",{162*px,34*px})){finish_properties_open=!finish_properties_open;if(finish_properties_open)s.focus="ps_roughness";}
                     at(22,449);if(button("ps_keep_rust",studio.keep_rust()?"Keep rust: On":"Keep rust: Off",{162*px,34*px},studio.can_keep_rust(),studio.keep_rust())){
                         studio.set_applied_comparison(false);ps_cancel_preview(studio);studio.set_keep_rust(!studio.keep_rust());}
                     if(native_garage::live_owner()){at(192,457);ImGui::TextDisabled("Live Career damage");}
@@ -2254,12 +2254,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 heading("MY GROUPS",17.f);
                 const bool refresh_groups=button("ps_groups_refresh","Refresh groups",{0,30*px});
                 if(!s.reusable_groups_loaded||refresh_groups){s.reusable_groups=studio.reusable_groups();s.reusable_groups_loaded=true;}
-                if(s.reusable_groups.empty()){ImGui::TextWrapped("Save selected artwork in Layer Manager. Compatible groups appear here.");}
+                if(s.reusable_groups.empty()){ImGui::TextWrapped("Save artwork as a group in Layers and it shows up here.");}
                 else{
                     for(const auto &group:s.reusable_groups){
                         const std::string label=group.name+" ("+std::to_string(group.layer_count)+")";
                         if(button("ps_group_insert_"+group.id,label.c_str(),{200*px,32*px},!studio.source_read_only())){
-                            const bool ok=studio.insert_reusable_group(group.id);ps_result(ok,"Editable group added","Group unavailable or incompatible with this design");
+                            const bool ok=studio.insert_reusable_group(group.id);ps_result(ok,"Group added","This group does not fit this car");
                             if(ok&&!studio.layers().empty())s.selected_layer=studio.layers().back().id;
                         }
 
@@ -2328,21 +2328,21 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 adjust("ps_text_background_alpha","Background opacity",background_alpha,.25f,0.f,1.f);
                 if(background_alpha!=old_alpha)style.background_rgba=(style.background_rgba&0xFFFFFF00u)|static_cast<uint32_t>(std::lround(background_alpha*255.f));
                 if(changed){if(!editing||studio.set_layer_text_style(selected->id,style,fill)){s.text_style=style;s.text_fill=fill;}}
-                ImGui::TextWrapped("Lettering supports A-Z, 0-9, # and spaces (64 characters). Select existing text in Layer Manager to restyle.");
+                ImGui::TextWrapped("You can use A-Z, 0-9, # and spaces, up to 64. To change text you already added, pick it in Layers.");
             } else if(s.tab==PaintTab::Layers) {
                 if(s.group_preview){
-                    ImGui::TextColored(accent,"GROUP ORDER PREVIEW");
+                    ImGui::TextColored(accent,"MOVE GROUP");
                     if(button("ps_group_preview_up","Group up"))studio.move_group(s.selected_layer,1);ImGui::SameLine();
                     if(button("ps_group_preview_down","Group down"))studio.move_group(s.selected_layer,-1);
-                    if(button("ps_group_preview_apply","Apply order")){studio.commit_edit();s.group_preview=false;}ImGui::SameLine();
-                    if(button("ps_group_preview_cancel","Cancel order")){studio.cancel_edit();s.group_preview=false;}
+                    if(button("ps_group_preview_apply","Keep order")){studio.commit_edit();s.group_preview=false;}ImGui::SameLine();
+                    if(button("ps_group_preview_cancel","Cancel")){studio.cancel_edit();s.group_preview=false;}
                     for(auto it=studio.layers().rbegin();it!=studio.layers().rend();++it){
                         if(it->group_id)ImGui::TextColored(accent,"%s / %s",it->group_name.c_str(),it->name.c_str());
                         else ImGui::TextUnformatted(it->name.c_str());
                     }
                 }else{
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,4*px});
-                if(button("ps_group_layers","Group selection",{-1,32*px},s.selected_layers.size()>1)){std::snprintf(s.text,sizeof(s.text),"Group");s.text_target=2;ps_mode(PaintMode::LayerName,"ps_text_done");}
+                if(button("ps_group_layers","Group these",{-1,32*px},s.selected_layers.size()>1)){std::snprintf(s.text,sizeof(s.text),"Group");s.text_target=2;ps_mode(PaintMode::LayerName,"ps_text_done");}
 
                 if(button("ps_group_save","Save reusable artwork",{-1,32*px},!studio.source_read_only()&&(!s.selected_layers.empty()||s.selected_layer!=0))){std::snprintf(s.text,sizeof(s.text),"My group");s.text_target=6;ps_mode(PaintMode::LayerName,"ps_text_done");}
                 auto layers=studio.layers();
@@ -2352,13 +2352,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(sel_it!=layers.end()){
                     const auto &layer=*sel_it;const auto id=std::to_string(layer.id);
                     divider();
-                    if(layer.group_id){if(button("ps_group_reorder_"+id,"Reorder group",{-1,32*px},!layer.locked)&&studio.begin_edit())s.group_preview=true;}
+                    if(layer.group_id){if(button("ps_group_reorder_"+id,"Move group",{-1,32*px},!layer.locked)&&studio.begin_edit())s.group_preview=true;}
                     if(layer.kind=="text"){if(button("ps_layer_typography_"+id,"Typography",{-1,32*px},!layer.locked)){ps_switch_tab(studio,PaintTab::Text);}}
 
                     if(button("ps_layer_ungroup_"+id,"Ungroup",{-1,32*px},layer.group_id!=0&&!layer.locked))studio.ungroup_layer(layer.id);
                     if(button("ps_layer_external_"+id,"Edit externally",{-1,32*px},!layer.locked&&(layer.kind=="paint"||layer.kind=="import")&&!layer.asset_key.starts_with("wear-v1:"))){
                         const std::string dir=studio.user_data_root()+"/liveries/external";std::error_code ec;std::filesystem::create_directories(host_path(dir),ec);s.external_path=dir+"/working-"+std::to_string(platform_time_us())+".png";
-                        if(!ec&&studio.start_external_edit(layer.id,s.external_path)){s.external_watching=true;s.external_changed=false;ps_mode(PaintMode::External,"ps_external_open");}else ps_show_toast("Unable to export this raster layer");}
+                        if(!ec&&studio.start_external_edit(layer.id,s.external_path)){s.external_watching=true;s.external_changed=false;ps_mode(PaintMode::External,"ps_external_open");}else ps_show_toast("This layer could not be saved as a picture");}
                     if(layer.surface==paint_studio::PaintSurface::Body&&(layer.kind=="fill"||layer.kind=="decal"||layer.kind=="text")){
 
                         const auto finish_label=std::string("Material: ")+paint_studio::finish_kind_name(layer.finish);
@@ -2419,9 +2419,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(s.fill_mode==0)ok=studio.fill_whole_car(s.art_color,studio.active_finish());
                         else if(s.fill_mode==1)ok=studio.fill_part(s.fill_part,s.art_color);
                         else ok=studio.fill_raster_layer(s.selected_layer,s.art_color,s.fill_mode==3?s.fill_part:std::string{});
-                        if(ok)s.fill_preview=true;else{studio.cancel_edit();ps_show_toast("No fillable area or the requested paint mask overlaps another panel.");}
+                        if(ok)s.fill_preview=true;else{studio.cancel_edit();ps_show_toast("Nothing to fill here. Try another part.");}
                     }
-                    ImGui::TextWrapped("Select a panel using the reticle, then preview and confirm the fill.");
+                    ImGui::TextWrapped("Point at a part of the car, then fill it.");
                 }
                 float radius=studio.brush_size_px(),hardness=studio.brush_hardness(),opacity=studio.brush_opacity();
                 ImGui::SetNextItemWidth(182*px);if(slider("ps_brush_radius","Radius",radius,1,256,"%.0f px"))studio.set_brush_size_px(radius);
@@ -2439,19 +2439,19 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_save_as","Save As",{-1,36*px},!studio.source_read_only())){s.save_apply=false;s.save_exit=false;std::snprintf(s.text,sizeof(s.text),"New Design");ps_mode(PaintMode::SaveAs,"ps_save_as_confirm");}
                 if(button("ps_design_library","Design Library",{-1,36*px}))ps_switch_tab(studio,PaintTab::Library);
                 if(button("ps_recover","Recover Draft",{-1,36*px},studio.has_draft())){s.pending_preset="@recover";s.pending_stock=0;s.pending_design.clear();ps_mode(PaintMode::Replace,"ps_replace_cancel");}
-                if(button("ps_import_png","Import Artwork",{-1,36*px})){s.folder=studio.user_data_root();ps_mode(PaintMode::FileBrowser);}
-                if(button("ps_export_png","Export PNG",{-1,36*px})){
+                if(button("ps_import_png","Add picture",{-1,36*px})){s.folder=studio.user_data_root();ps_mode(PaintMode::FileBrowser);}
+                if(button("ps_export_png","Save as picture",{-1,36*px})){
                     const std::string dir=studio.user_data_root()+"/liveries/exports";std::error_code ec;std::filesystem::create_directories(host_path(dir),ec);
-                    ps_result(!ec&&studio.export_png(dir+"/paint-"+std::to_string(platform_time_us())+".png"),"Exported paint PNG","Export failed");}
-                if(button("ps_export_template","UV Template",{-1,36*px})){const std::string dir=studio.user_data_root()+"/liveries/exports/template-"+std::to_string(platform_time_us());ps_result(studio.export_uv_template(dir),"Exported UV template and paint","Template export failed");}
+                    ps_result(!ec&&studio.export_png(dir+"/paint-"+std::to_string(platform_time_us())+".png"),"Picture saved","Could not save the picture");}
+                if(button("ps_export_template","UV Template",{-1,36*px})){const std::string dir=studio.user_data_root()+"/liveries/exports/template-"+std::to_string(platform_time_us());ps_result(studio.export_uv_template(dir),"Template and paint saved","Could not save the template");}
                 if(button("ps_share","Share saved design",{-1,36*px},!studio.is_dirty()&&!studio.design_id().empty()&&!studio.source_read_only()&&!s.layout_hash.empty())){s.share_remix=false;s.shared_package.clear();s.room_offer_picker=false;s.gallery_update_of.clear();s.gallery_update_version=1;s.gallery_visibility=0;s.gallery_title=studio.title();s.gallery_tags.clear();s.gallery_rights=false;if(!gallery.creator().empty())std::snprintf(s.creator,sizeof(s.creator),"%s",gallery.creator().c_str());ps_mode(PaintMode::Share,"ps_share_export");}
                 if(s.external_watching){if(button("ps_external_session","External edit session",{-1,36*px}))ps_mode(PaintMode::External,"ps_external_accept");}
-                ImGui::TextUnformatted("Texture resolution");
+                ImGui::TextUnformatted("Paint detail");
                 const uint32_t sizes[]={2048,4096,8192};const char *ids[]={"ps_res_2k","ps_res_4k","ps_res_8k"};const char *labels[]={"2K","4K","8K"};
                 for(int i=0;i<3;++i){if(i)ImGui::SameLine();if(button(ids[i],labels[i],{64*px,36*px},!studio.source_read_only(),studio.width()==sizes[i]))studio.set_resolution(sizes[i],sizes[i]/2);}
                 if(studio.source_read_only())ImGui::TextWrapped("This shared design is licensed for use only. Open a different design to edit artwork.");
-                else if(studio.is_dirty())ImGui::TextDisabled("Save a revision before sharing it.");
-                else if(s.layout_hash.empty())ImGui::TextDisabled("A verified vehicle layout is required for sharing.");
+                else if(studio.is_dirty())ImGui::TextDisabled("Save it before you share it.");
+                else if(s.layout_hash.empty())ImGui::TextDisabled("This car cannot share designs yet.");
                 ImGui::PopStyleVar();
             } else if(s.tab==PaintTab::Library) {
                 if(s.library_refresh) {
@@ -2461,7 +2461,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     s.gallery_offset=0;
                 }
                 const auto room_offers=netplay::session().design_offers();
-                if(s.library_page!=2){if(button("ps_library_refresh","Refresh local",{125*scale,0})){s.library_refresh=true;}if(s.library_page==1)ImGui::SameLine();}
+                if(s.library_page!=2){if(button("ps_library_refresh","Refresh",{125*scale,0})){s.library_refresh=true;}if(s.library_page==1)ImGui::SameLine();}
                 if(s.library_page==1){if(button("ps_library_show_hidden",s.show_hidden?"Hide hidden designs":"Show hidden designs",{},true,s.show_hidden)){s.show_hidden=!s.show_hidden;s.gallery_offset=0;}}
                 if(s.library_page!=2)divider();
                 const auto thumb=[&](const std::string &path) {
@@ -2517,9 +2517,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if((count-s.gallery_offset)%3!=0)ImGui::SameLine(0,12*px);
                     }
                     ImGui::NewLine();
-                    if(!count)ImGui::TextDisabled("Save a design to build your local library.");
+                    if(!count)ImGui::TextDisabled("Designs you save show up here.");
                 } else if(s.library_page==3){
-                    ImGui::TextDisabled("Original paint appearances compatible with this vehicle.");
+                    ImGui::TextDisabled("The paint jobs this car came with.");
                     for(const auto &stock:studio.stock_paints()){
                         if(!paged())continue;
                         const std::string label=stock.label.empty()?stock.tex_name:stock.label;
@@ -2531,7 +2531,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 } else if(s.library_page==1||s.library_page==4) {
                     ImGui::TextUnformatted("Verified downloads and room offers");
                     if(!room_offers.empty()) {
-                        ImGui::TextDisabled("Room offers · confirm download before opening verified artwork");
+                        ImGui::TextDisabled("Offered by players in your lobby");
                         if(!gallery.configured()&&std::any_of(room_offers.begin(),room_offers.end(),[](const auto& o){return !o.package_size;}))ImGui::TextDisabled("Hosted offers require the Gallery service. Room package gifts arrive directly through the room.");
                         if(gallery.state()==paint_gallery::State::Error)ImGui::TextWrapped("%s",gallery.error().c_str());
                         if(gallery.state()==paint_gallery::State::Busy)ImGui::TextDisabled("Contacting gallery service…");
@@ -2545,14 +2545,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             thumb(verified->preview_path);
                             ImGui::TextWrapped("%s · %s",verified->metadata.title.c_str(),verified->metadata.creator.c_str());
                             const bool compatible=verified->metadata.car_stem==studio.car_stem()&&verified->metadata.vehicle_layout==s.layout_hash;
-                            if(!compatible)ImGui::TextDisabled("Select the compatible vehicle to import.");
-                            if(button("ps_room_review_"+id,"Review verified design",{},compatible)) {
+                            if(!compatible)ImGui::TextDisabled("Pick the car this design is for.");
+                            if(button("ps_room_review_"+id,"Look at design",{},compatible)) {
                                 s.chosen_revision=*verified;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_cancel");
                                 netplay::session().ignore_design_offer(id);
                             }
                         } else {
                             ImGui::TextWrapped("%s offered: %s",offer.sender_name.c_str(),offer.title.c_str());
-                            ImGui::TextDisabled("Unverified revision %.16s",offer.revision.c_str());
+                            ImGui::TextDisabled("Not checked yet: %.16s",offer.revision.c_str());
                             if(offer.package_size){
                                 ImGui::TextDisabled("Direct room gift · %.1f MB",offer.package_size/1048576.f);
                                 if(room_transfer.key==id&&room_transfer.active){
@@ -2565,7 +2565,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                     }
                                 }
                             }else if(button("ps_room_download_"+id,"Download & verify offer",{},gallery.configured()&&gallery.state()!=paint_gallery::State::Busy)){
-                                if(!gallery.download(offer.revision))ps_show_toast("Could not start the offered revision download.");
+                                if(!gallery.download(offer.revision))ps_show_toast("The download did not start. Try again.");
                             }
                         }
                         ImGui::SameLine();if(button("ps_room_ignore_"+id,"Ignore"))netplay::session().ignore_design_offer(id);
@@ -2583,10 +2583,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             if(std::none_of(friends.begin(),friends.end(),[&](const auto& f){return f.channel==offer.channel;}))continue;
                             const bool compatible=offer.car_stem==studio.car_stem()&&offer.layout==s.layout_hash;
                             ImGui::TextWrapped("%s sent %s · %.1f MiB",offer.sender.c_str(),offer.title.c_str(),offer.byte_size/1048576.f);
-                            ImGui::TextDisabled("%s · %s",offer.permission=="editable_remix"?"Remix permitted":"Baked only",compatible?"Compatible vehicle":"Different vehicle/layout");
+                            ImGui::TextDisabled("%s · %s",offer.permission=="editable_remix"?"Others may change it":"Cannot be changed",compatible?"For this car":"For another car");
                             auto cached=std::find_if(s.cached_designs.begin(),s.cached_designs.end(),[&](const auto& item){return item.revision==offer.revision;});
                             if(cached!=s.cached_designs.end()){
-                                if(button("ps_friend_review_"+offer.id,"Review verified friend gift",{},compatible)){
+                                if(button("ps_friend_review_"+offer.id,"Look at gift",{},compatible)){
                                     s.chosen_revision=*cached;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_cancel");
                                 }
                             }else if(button("ps_friend_accept_"+offer.id,"Accept & verify friend gift",{},gallery.state()!=paint_gallery::State::Busy&&compatible)){
@@ -2604,16 +2604,16 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         const bool compatible=revision.metadata.car_stem==studio.car_stem()&&revision.metadata.vehicle_layout==s.layout_hash;
                         const std::string label=revision.metadata.title+" · "+revision.metadata.creator+
                             (revision.metadata.permission==paint_library::Permission::EditableRemix?" · Remix allowed":" · Baked only")+
-                            (hidden?" · Hidden":"")+(compatible?"":" · Incompatible layout");
+                            (hidden?" · Hidden":"")+(compatible?"":" · Does not fit this car");
                         if(button("ps_cached_"+revision.revision,label.c_str(),{std::min(400*scale,ImGui::GetContentRegionAvail().x),50*scale},compatible)){
                             s.chosen_revision=revision;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_cancel");
                         }
                     }
-                    if(!count)ImGui::TextDisabled("No visible downloads. Verify a shared file or download a Community design.");
+                    if(!count)ImGui::TextDisabled("No downloads yet. Get a design from Community or open a shared file.");
                 } else {
                     const bool busy=gallery.state()==paint_gallery::State::Busy;
                     at(932,0);
-                    if(button("ps_library_publish","Publish design",{188*px,44*px},!studio.is_dirty()&&!studio.design_id().empty()&&!studio.source_read_only()&&!s.layout_hash.empty())){
+                    if(button("ps_library_publish","Share design",{188*px,44*px},!studio.is_dirty()&&!studio.design_id().empty()&&!studio.source_read_only()&&!s.layout_hash.empty())){
                         s.share_remix=false;s.shared_package.clear();s.room_offer_picker=false;s.gallery_update_of.clear();s.gallery_update_version=1;s.gallery_visibility=0;s.gallery_title=studio.title();s.gallery_tags.clear();s.gallery_rights=false;
                         if(!gallery.creator().empty())std::snprintf(s.creator,sizeof(s.creator),"%s",gallery.creator().c_str());ps_mode(PaintMode::Share,"ps_share_export");
                     }
@@ -2627,7 +2627,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         at(752,56);if(button("ps_gallery_sort",("Sort: "+std::string(gallery_sort_labels[s.gallery_sort])).c_str(),{368*px,44*px},!busy&&!s.gallery_own)){
                             s.gallery_sort=(s.gallery_sort+1)%4;s.gallery_offset=0;public_search();
                         }
-                        at(0,116);ImGui::TextColored(ImVec4(.61f,.87f,.74f,1),"Compatible only");
+                        at(0,116);ImGui::TextColored(ImVec4(.61f,.87f,.74f,1),"Fits this car");
                         const auto finish=std::find(std::begin(gallery_finishes),std::end(gallery_finishes),s.gallery_finish_filter);
                         const size_t finish_index=finish==std::end(gallery_finishes)?0:size_t(finish-std::begin(gallery_finishes));
                         at(162,116);if(button("ps_gallery_finish",gallery_finish_labels[finish_index],{156*px,40*px},!busy&&!s.gallery_own)){
@@ -2649,7 +2649,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             at(648,row);if(button("ps_gallery_favorites",s.gallery_favorites_only?"Favorites: on":"Favorites",{152*px,36*px},true,s.gallery_favorites_only)){s.gallery_favorites_only=!s.gallery_favorites_only;s.gallery_offset=0;}
                             at(808,row);if(button("ps_gallery_filters_reset","Reset",{118*px,36*px},!busy)){s.gallery_finish_filter.clear();s.gallery_creator_filter.clear();s.gallery_query.clear();s.gallery_sort=0;s.gallery_favorites_only=false;s.gallery_offset=0;public_search();}
                             if(gallery.creator().empty()){
-                                at(0,row+42);if(button("ps_gallery_register","Create creator profile",{260*px,36*px},!busy)){s.text[0]=0;s.text_target=4;ps_mode(PaintMode::GalleryText,"ps_text_done");}
+                                at(0,row+42);if(button("ps_gallery_register","Make creator profile",{260*px,36*px},!busy)){s.text[0]=0;s.text_target=4;ps_mode(PaintMode::GalleryText,"ps_text_done");}
                                 grid_y=252*px;
                             }else grid_y=212*px;
                         }
@@ -2671,7 +2671,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                 pic=ps_gallery_body(listing.preview_path,listing.layout,{listing.roughness,listing.metallic,listing.clearcoat,listing.paint_effect});
                                 if(!pic.ok())pic=ps_thumbnail(listing.preview_path);
                             }
-                            const std::string meta=listing.creator+" · "+(listing.permission=="editable_remix"?"Remix allowed":"Baked only")+" · "+std::to_string(listing.likes)+" likes"+
+                            const std::string meta=listing.creator+" · "+(listing.permission=="editable_remix"?"Remix allowed":"Cannot be changed")+" · "+std::to_string(listing.likes)+" likes"+
                                 (s.gallery_own?" · "+listing.status+" · "+listing.visibility:"")+(hidden?" · Hidden":"")+(compatible?"":" · Other vehicle")+
                                 (s.favorite_revisions.contains(listing.revision)?" · Favorite":"")+(cached==s.cached_designs.end()?"":" · Verified");
                             const size_t index=count-s.gallery_offset-1;
@@ -2682,14 +2682,14 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             if(s.listing.revision.empty())s.listing=listing;
                         }
                         ImGui::SetCursorPos({0,std::max(684*px,grid_y+std::min<size_t>(2,(count+2)/3)*248*px)});
-                        if(!busy&&!count)ImGui::TextDisabled("No visible compatible results.");
+                        if(!busy&&!count)ImGui::TextDisabled("Nothing found for this car.");
                         if(!s.gallery_own){
-                            ImGui::TextDisabled("Loaded %zu of %zu compatible results",gallery.listings().size(),gallery.total());
+                            ImGui::TextDisabled("Showing %zu of %zu",gallery.listings().size(),gallery.total());
                             if(gallery.can_search_more()){
                                 ImGui::SetCursorPos({964*px,std::max(662*px,grid_y+std::min<size_t>(2,(count+2)/3)*248*px)});if(button("ps_gallery_load_more","Load more",{156*px,42*px},!busy))gallery.search_more();
                             }
                         }
-                    } else ImGui::TextUnformatted("Local designs and previously downloaded revisions remain available.");
+                    } else ImGui::TextUnformatted("Designs on this computer still work.");
                 }
                 if(s.gallery_offset>=count&&s.gallery_offset>0)s.gallery_offset=0;
                 if(count>per_page){if(button("ps_library_previous","Previous",{},s.gallery_offset>0))s.gallery_offset-=per_page;ImGui::SameLine();
@@ -2751,10 +2751,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         else if(found!=gallery.listings().end())s.listing=*found;
         zoom(1.f);
         if(window("##GalleryBrowseRail",w-742*px,panel_top,710*px,dock_y-panel_top)){
-            if(gallery.listings().empty()){heading("COMMUNITY DESIGNS",22.f);ImGui::TextDisabled("Select a listing to inspect it.");}
+            if(gallery.listings().empty()){heading("COMMUNITY DESIGNS",22.f);ImGui::TextDisabled("Pick a design to see more.");}
             else{
                 at(20,20);heading(s.listing.title.c_str(),24.f);
-                at(20,70);ImGui::TextDisabled("%s · Revision %u · %s",s.listing.creator.c_str(),s.listing.version,s.listing.car_stem.c_str());
+                at(20,70);ImGui::TextDisabled("%s · Version %u · %s",s.listing.creator.c_str(),s.listing.version,s.listing.car_stem.c_str());
                 const auto cached=std::find_if(s.cached_designs.begin(),s.cached_designs.end(),[&](const auto &revision){return revision.revision==s.listing.revision;});
                 ui_preview::Pic pic{};
                 if(cached!=s.cached_designs.end()){
@@ -2768,7 +2768,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(20,106);const auto a=ImGui::GetCursorScreenPos();const ImVec2 b{a.x+670*px,a.y+330*px};auto *draw=ImGui::GetWindowDrawList();
                 draw->AddRectFilled(a,b,IM_COL32(19,24,30,255),4*px);
                 if(pic.ok()){const float pw=std::min(670*px,330*px*pic.aspect),ph=pw/pic.aspect;const ImVec2 mn{a.x+(670*px-pw)/2,a.y+(330*px-ph)/2};draw->AddImage(static_cast<ImTextureID>(pic.tex),mn,{mn.x+pw,mn.y+ph});}
-                else {const char *message="Loading verified browse preview";const auto ts=ImGui::CalcTextSize(message);draw->AddText({(a.x+b.x-ts.x)/2,(a.y+b.y-ts.y)/2},IM_COL32(167,176,185,255),message);}
+                else {const char *message="Loading preview";const auto ts=ImGui::CalcTextSize(message);draw->AddText({(a.x+b.x-ts.x)/2,(a.y+b.y-ts.y)/2},IM_COL32(167,176,185,255),message);}
                 draw->AddRect(a,b,IM_COL32(65,73,83,255),4*px);ImGui::Dummy({670*px,330*px});
                 at(20,452);property("Permission",s.listing.permission=="editable_remix"?"Allow editable remix":"Baked appearance only");
                 property("Likes",std::to_string(s.listing.likes));
@@ -2832,7 +2832,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             ImGui::PopID();
             if(offer){
                 at(18,584);
-                if(button("garage_part_confirm","Confirm installation",{340*px,44*px},part_fit.can_install)){
+                if(button("garage_part_confirm","Install",{340*px,44*px},part_fit.can_install)){
                     std::string error;
                     const bool ok=native_garage::install_part(s.pending_part,error);
                     ps_result(ok,"Part installed",error);if(ok)ps_mode(PaintMode::Browse);
@@ -2865,9 +2865,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 draw->AddLine({origin.x+28*px,origin.y+78*px},{origin.x+mw-28*px,origin.y+78*px},paint_ui::tokens::col_border_metal(85),px);
                 at(28,110);ImGui::TextUnformatted(studio.title().c_str());
                 at(28,150);progress_bar(studio.save_progress(),{mw-56*px,18*px});
-                at(28,236);ImGui::TextWrapped("Writing an independent revision. Your current applied design remains active until all files are ready.");
-                at(28,400);ImGui::TextDisabled("The working design stays available if saving is cancelled.");
-                at(28,470);if(button("ps_save_cancel",studio.save_cancelling()?"Cancelling after current file":"Cancel save",{mw-56*px,50*px},!studio.save_cancelling()))studio.cancel_save_apply();
+                at(28,236);ImGui::TextWrapped("Saving a new copy. The car keeps its old paint until this is done.");
+                at(28,400);ImGui::TextDisabled("You keep your work if you cancel.");
+                at(28,470);if(button("ps_save_cancel",studio.save_cancelling()?"Cancelling...":"Cancel save",{mw-56*px,50*px},!studio.save_cancelling()))studio.cancel_save_apply();
             } else if(s.mode==PaintMode::Exit) {
                 heading("UNSAVED CHANGES",25.f);divider();ImGui::TextWrapped("The car only wears this paint after Save & Apply. A draft waits here for next time.");divider();
                 if(bumpers_missed){
@@ -2880,10 +2880,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_modal_cancel","Keep Editing",{-1,40*scale}))ps_mode(PaintMode::Browse);
             } else if(s.mode==PaintMode::DraftFound) {
                 heading("UNFINISHED PAINT",25.f);divider();ImGui::TextWrapped("This car has paint you had not put on it yet. Do you want to carry on with it?");divider();
-                if(button("ps_draft_continue","Carry on painting",{-1,40*scale})){ps_result(studio.recover_draft(),"Unfinished paint opened. Save & Apply puts it on the car","Unable to open the unfinished paint");ps_mode(PaintMode::Browse);}
+                if(button("ps_draft_continue","Carry on painting",{-1,40*scale})){ps_result(studio.recover_draft(),"Unfinished paint opened. Save & Apply puts it on the car","The unfinished paint could not be opened");ps_mode(PaintMode::Browse);}
                 if(button("ps_draft_later","Start from the paint on the car",{-1,40*scale})){ps_mode(PaintMode::Browse);ps_show_toast("Your unfinished paint stays in Files, Recover Draft");}
             } else if(s.mode==PaintMode::PartTarget) {
-                heading("PAINT REGION",21.f);divider();ImGui::TextWrapped("Panels that share texture space may change together.");
+                heading("PART TO PAINT",21.f);divider();ImGui::TextWrapped("Some parts change together.");
                 const char *target_return=s.tab==PaintTab::Finish&&s.wear_open?"ps_wear_target":"ps_swatch_0";
                 const bool wear=s.tab==PaintTab::Finish&&s.wear_open;
                 if(button("ps_target_all",!wear&&studio.supports_part(paint_studio::CarPart::FrontBumper)?"Whole body and bumpers":"Whole body",{-1,40*px},true,s.paint_target.empty())){s.paint_target.clear();ps_mode(PaintMode::Browse,target_return);}
@@ -2911,19 +2911,19 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_target_cancel","Cancel",{-1,40*px}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Replace) {
                 const bool racing=!s.pending_preset.empty()&&s.pending_preset!="@recover"&&s.pending_preset!="reset_stock";
-                ImGui::TextColored(accent,racing?"RACING PRESET OPTIONS":"OPEN / REPLACE WORKING DESIGN");const bool factory=s.pending_stock||s.pending_preset=="reset_stock";
+                ImGui::TextColored(accent,racing?"READY-MADE DESIGN":"OPEN THIS DESIGN");const bool factory=s.pending_stock||s.pending_preset=="reset_stock";
                 ImGui::TextWrapped(racing?s.pending_preset=="m3_gtr"?"Add editable artwork, or replace everything: the vinyls, panel, bumper and rim paint on the car go. Undo brings them back."
                                                                        :"Add editable artwork, or replace the vinyls and panel paint on the car. Undo brings them back."
                     :factory?"This puts the factory paint back. Your colours, vinyls, bumper, rim and interior paint go. Undo brings them back."
-                    :studio.is_dirty()?"This opens in place of the paint you are working on, which will be kept in the Design Library.":"This opens in place of the paint you are working on.");
+                    :studio.is_dirty()?"This replaces the paint you are working on. Your paint is kept in the Design Library.":"This replaces the paint you are working on.");
                 if(racing){
                     if(button("ps_preset_preview",s.preset_preview?"Restore working design":"Preview replacement",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
-                        else if(studio.begin_edit()){if(studio.apply_racing_preset(s.pending_preset))s.preset_preview=true;else{studio.cancel_edit();ps_show_toast("Unable to preview this preset");}}
+                        else if(studio.begin_edit()){if(studio.apply_racing_preset(s.pending_preset))s.preset_preview=true;else{studio.cancel_edit();ps_show_toast("This design could not be shown");}}
                     }
-                    if(button("ps_preset_add_group","Add editable group",{-1,38*scale})){
+                    if(button("ps_preset_add_group","Add to my paint",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
-                        const bool ok=studio.apply_racing_preset(s.pending_preset,true);ps_result(ok,"Editable preset added","Unable to add preset group");if(ok)ps_mode(PaintMode::Browse);
+                        const bool ok=studio.apply_racing_preset(s.pending_preset,true);ps_result(ok,"Design added","The design could not be added");if(ok)ps_mode(PaintMode::Browse);
                     }
                     if(button("ps_preset_variant","Save as variant",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
@@ -2952,7 +2952,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_replace_cancel","Cancel",{-1,42*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact) {
                 const bool hex=s.mode==PaintMode::Hex,save=s.mode==PaintMode::SaveAs,layer_name=s.mode==PaintMode::LayerName,gallery_text=s.mode==PaintMode::GalleryText,exact=s.mode==PaintMode::ScalarExact;
-                heading(hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME REUSABLE GROUP":s.text_target==7?"NAME PRESET VARIANT":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"TYPE A NUMBER":"EDIT TEXT / NUMBER",25.f);divider();
+                heading(hex?"ENTER HEX COLOR":save?"SAVE AS":layer_name?(s.text_target==6?"NAME THIS GROUP":s.text_target==7?"NAME THIS DESIGN":"NAME LAYER / GROUP"):gallery_text?(s.text_target==3?"SEARCH COMMUNITY":s.text_target==6?"FILTER BY CREATOR":(s.text_target==4||s.text_target==7)?"CREATOR ALIAS":s.text_target==8?"PUBLICATION TITLE":s.text_target==9?"TAGS · SEPARATE WITH SPACES":"REPORT DESIGN"):exact?"TYPE A NUMBER":"EDIT TEXT / NUMBER",25.f);divider();
                 if(exact)ImGui::Text("%s, from %g to %g",s.scalar_label.c_str(),s.scalar_lo,s.scalar_hi);
                 char *dst=hex?s.hex:s.text;const size_t cap=hex?sizeof(s.hex):sizeof(s.text);
                 if(s.last_input_pad){
@@ -2978,11 +2978,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(s.save_apply){if(studio.begin_save_apply(dst))ps_mode(PaintMode::Saving,"ps_save_cancel");else ps_show_toast("Unable to begin save. Choose a valid name.");}
                     else if(studio.save_as(dst,false)){ps_show_toast("Design saved. The car wears it after Save & Apply");ps_mode(PaintMode::Browse);}else ps_show_toast("Unable to save design. Choose a valid name.");
                 }
-                if(layer_name&&button("ps_text_done",s.text_target>=6?"Save":"Apply name",{-1,37*scale},dst[0]!=0)){
+                if(layer_name&&button("ps_text_done",s.text_target>=6?"Save":"Save name",{-1,37*scale},dst[0]!=0)){
                     bool ok=false;
-                    if(s.text_target==6){const auto ids=s.selected_layers.empty()?std::vector<uint32_t>{s.selected_layer}:s.selected_layers;ok=studio.save_reusable_group(ids,dst);s.reusable_groups_loaded=false;ps_result(ok,"Reusable group saved","Unable to save group. Select compatible artwork layers.");}
-                    else if(s.text_target==7){ok=studio.save_preset_variant(s.pending_preset,dst);ps_result(ok,"Preset variant saved; working design kept","Unable to save variant");}
-                    else {ok=s.text_target==2?studio.group_layers(s.selected_layers,dst):studio.rename_layer(s.selected_layer,dst);ps_result(ok,"Name applied","Unable to apply name");}
+                    if(s.text_target==6){const auto ids=s.selected_layers.empty()?std::vector<uint32_t>{s.selected_layer}:s.selected_layers;ok=studio.save_reusable_group(ids,dst);s.reusable_groups_loaded=false;ps_result(ok,"Group saved","The group could not be saved. Pick artwork layers only.");}
+                    else if(s.text_target==7){ok=studio.save_preset_variant(s.pending_preset,dst);ps_result(ok,"Saved as a new design","Unable to save variant");}
+                    else {ok=s.text_target==2?studio.group_layers(s.selected_layers,dst):studio.rename_layer(s.selected_layer,dst);ps_result(ok,"Name applied","The name could not be saved");}
                     if(ok){s.selected_layers.clear();ps_mode(PaintMode::Browse);}
                 }
                 if(gallery_text&&button("ps_text_done","Confirm",{-1,37*scale},s.text_target==3||s.text_target==6||s.text_target==9||dst[0]!=0)){
@@ -2999,13 +2999,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         ps_mode(PaintMode::Browse);
                     }
                 }
-                if(exact&&button("ps_text_done","Apply exact value",{-1,37*scale})){char *end=nullptr;const float value=std::strtof(dst,&end);if(end&&end!=dst&&!*end&&std::isfinite(value)&&value>=s.scalar_lo&&value<=s.scalar_hi){s.scalar_exact_id=s.scalar_id;s.scalar_exact_value=value;ps_mode(s.scalar_return_mode,s.scalar_id.c_str());}else ps_show_toast("Enter a number in the allowed range");}
+                if(exact&&button("ps_text_done","Set",{-1,37*scale})){char *end=nullptr;const float value=std::strtof(dst,&end);if(end&&end!=dst&&!*end&&std::isfinite(value)&&value>=s.scalar_lo&&value<=s.scalar_hi){s.scalar_exact_id=s.scalar_id;s.scalar_exact_value=value;ps_mode(s.scalar_return_mode,s.scalar_id.c_str());}else ps_show_toast("Enter a number in the allowed range");}
                 if(lettering){
                     const std::string value(dst);
                     const bool valid=!value.empty()&&value.size()<=64&&std::all_of(value.begin(),value.end(),[](unsigned char c){return c==' '||c=='#'||(c>='0'&&c<='9')||(c>='A'&&c<='Z')||(c>='a'&&c<='z');});
                     if(!valid)ImGui::TextDisabled("Enter up to 64 letters, digits, # or spaces.");
-                    if(button("ps_text_done",s.text_target==8?"Apply wording":"Continue to placement",{-1,37*scale},valid)){
-                        if(s.text_target==8){const bool ok=studio.set_layer_text(s.selected_layer,value);ps_result(ok,"Text updated","Unable to update selected text");if(ok)ps_mode(PaintMode::Browse);}
+                    if(button("ps_text_done",s.text_target==8?"Save text":"Continue to placement",{-1,37*scale},valid)){
+                        if(s.text_target==8){const bool ok=studio.set_layer_text(s.selected_layer,value);ps_result(ok,"Text updated","The text could not be changed");if(ok)ps_mode(PaintMode::Browse);}
                         else{s.text_placement=true;s.position_valid=false;s.anchor_locked=false;s.preview_layer=0;
                             if(s.last_input_pad&&studio.active_preset()==paint_studio::CameraPreset::Hero34){s.pointer_x=.55f;s.pointer_y=.56f;}
                             s.width=.14f;s.height=.085f;s.rotation=0;s.projector_mode=true;s.projector_triangle=UINT32_MAX;s.vinyl_skew=0;s.mirror=false;s.mirror_mode=0;s.transform_flip=false;s.last_transform_u=-1;ps_mode(PaintMode::Placement,"ps_stamp_vinyl");}
@@ -3015,7 +3015,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(gallery_text&&s.text_target>=7)ps_mode(PaintMode::Share,"ps_share_export");else ps_cancel(studio);
                 }
             } else if(s.mode==PaintMode::FileBrowser) {
-                heading("IMPORT ARTWORK",25.f);divider();ImGui::TextWrapped("%s",s.folder.c_str());
+                heading("ADD PICTURE",25.f);divider();ImGui::TextWrapped("%s",s.folder.c_str());
                 if(button("ps_file_os","Choose file using system browser",{-1,0},overlay_platform_can_pick_file()&&!g_paint_picker.pending)){
                     if(overlay_platform_pick_file(OverlayFilePickKind::Artwork))
                         g_paint_picker={OverlayFilePickKind::Artwork,studio.vehicle_id(),studio.garage_slot(),{},true};
@@ -3029,7 +3029,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
                 std::sort(entries.begin(),entries.end(),[](const auto&a,const auto&b){return a.path().filename()<b.path().filename();});
                 for(const auto &entry:entries){const auto path=host_path_utf8(entry.path()),label=host_path_utf8(entry.path().filename());if(button("ps_file_"+path,label.c_str(),{-1,0})) {std::error_code type_ec;if(entry.is_directory(type_ec)){s.folder=path;s.focus.clear();}else{s.import_path=path;s.cached_selection=false;ps_mode(PaintMode::Import,"ps_import_confirm");}}}
-                if(ec)ImGui::TextDisabled("Folder unavailable");
+                if(ec)ImGui::TextDisabled("This folder cannot be opened");
                 if(button("ps_file_cancel","Cancel",{-1,0}))ps_cancel(studio);
             } else if(s.mode==PaintMode::External) {
                 heading("EXTERNAL ARTWORK EDIT",26.f);divider();
@@ -3037,7 +3037,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 ImGui::TextWrapped("%s",host_path_utf8(host_path(s.external_path).filename()).c_str());
                 const bool busy=ps_desktop_busy()||g_paint_picker.pending;
                 const float edit_column=(ImGui::GetContentRegionAvail().x-7*scale)/2;
-                if(button("ps_external_open",s.external_editor.empty()?"Open in default application":"Open in selected editor",{edit_column,36*scale},!busy&&overlay_platform_can_pick_file()))
+                if(button("ps_external_open",s.external_editor.empty()?"Open in default application":"Open in your picture editor",{edit_column,36*scale},!busy&&overlay_platform_can_pick_file()))
                     ps_launch_desktop(s.external_path,s.external_editor,s.external_path);
                 ImGui::SameLine();if(button("ps_external_choose","Choose image editor…",{edit_column,36*scale},!busy&&paint_shop_desktop::editor_supported()&&overlay_platform_can_pick_file())) {
                     if(overlay_platform_pick_file(OverlayFilePickKind::Editor))
@@ -3069,15 +3069,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     };
                     compare("Current in game",current);ImGui::SameLine();compare("External editor",external);
                 }
-                if(button("ps_external_accept",conflict?"Replace current layer with external copy":"Accept external update",{edit_column,42*scale},s.external_changed)){ps_result(studio.accept_external_edit(conflict),"External image applied","Update rejected: locked/missing layer or changed dimensions; import as new layer instead");}
-                ImGui::SameLine();if(button("ps_external_import_new","Import external copy as new layer",{edit_column,42*scale},s.external_changed)){if(studio.import_png(s.external_path)){studio.stop_external_edit();s.external_watching=false;ps_mode(PaintMode::Browse);}}
+                if(button("ps_external_accept",conflict?"Replace this layer with your edited copy":"Accept external update",{edit_column,42*scale},s.external_changed)){ps_result(studio.accept_external_edit(conflict),"External image applied","Update rejected: locked/missing layer or changed dimensions; import as new layer instead");}
+                ImGui::SameLine();if(button("ps_external_import_new","Add your edited copy as a new layer",{edit_column,42*scale},s.external_changed)){if(studio.import_png(s.external_path)){studio.stop_external_edit();s.external_watching=false;ps_mode(PaintMode::Browse);}}
                 if(button("ps_external_continue","Continue editing while watching",{edit_column,42*scale}))ps_mode(PaintMode::Browse);
                 ImGui::SameLine();if(button("ps_external_stop","Stop watching / keep current",{edit_column,42*scale})){studio.stop_external_edit();s.external_watching=false;ps_mode(PaintMode::Browse);}
             } else if(s.mode==PaintMode::GalleryDetail) {
                 heading("COMMUNITY DESIGN",26.f);divider();
                 const auto live_listing=std::find_if(gallery.listings().begin(),gallery.listings().end(),[&](const auto &entry){return entry.revision==s.listing.revision;});
                 if(live_listing!=gallery.listings().end())s.listing=*live_listing;
-                ImGui::TextWrapped("%s",s.listing.title.c_str());ImGui::Text("Creator: %s",s.listing.creator.c_str());ImGui::Text("Permission: %s",s.listing.permission=="editable_remix"?"Editable remix allowed":"Baked appearance only");ImGui::Text("Revision: %.24s",s.listing.revision.c_str());
+                ImGui::TextWrapped("%s",s.listing.title.c_str());ImGui::Text("Creator: %s",s.listing.creator.c_str());ImGui::Text("Permission: %s",s.listing.permission=="editable_remix"?"Editable remix allowed":"Baked appearance only");ImGui::Text("Version: %.24s",s.listing.revision.c_str());
                 ImGui::Text("Status: %s · %s",s.listing.status.c_str(),s.listing.visibility.c_str());
                 const bool busy=gallery.state()==paint_gallery::State::Busy;
                 ImGui::Text("Finish: %s   ·   Download: %.2f MiB   ·   %llu likes",s.listing.finish.c_str(),s.listing.byte_size/1048576.0,static_cast<unsigned long long>(s.listing.likes));
@@ -3099,19 +3099,19 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(pic.ok()){ImGui::TextDisabled("Verified artwork on vehicle body");ImGui::Image(static_cast<ImTextureID>(pic.tex),{400*scale,225*scale});}
                     else {pic=ps_thumbnail(verified->preview_path);if(pic.ok()){ImGui::TextDisabled("Verified UV artwork preview");ImGui::Image(static_cast<ImTextureID>(pic.tex),{200*scale,100*scale});}}
                     const bool compatible=verified->metadata.car_stem==studio.car_stem()&&verified->metadata.vehicle_layout==s.layout_hash;
-                    if(!compatible)ImGui::TextDisabled("Select this design's vehicle to import it.");
-                    if(button("ps_gallery_import","Save verified design to My Designs",{-1,42*scale},compatible)) {s.chosen_revision=*verified;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_confirm");}
+                    if(!compatible)ImGui::TextDisabled("Pick the car this design is for.");
+                    if(button("ps_gallery_import","Save to My Designs",{-1,42*scale},compatible)) {s.chosen_revision=*verified;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_confirm");}
                 } else {
                     if(!s.listing.preview_path.empty()){
                         auto pic=ps_gallery_body(s.listing.preview_path,s.listing.layout,{s.listing.roughness,s.listing.metallic,s.listing.clearcoat,s.listing.paint_effect});
                         if(!pic.ok())pic=ps_thumbnail(s.listing.preview_path);
-                        if(pic.ok()){ImGui::TextDisabled("Verified browse preview · download design to import");ImGui::Image(static_cast<ImTextureID>(pic.tex),{400*scale,225*scale});}
+                        if(pic.ok()){ImGui::TextDisabled("Preview. Download the design to use it.");ImGui::Image(static_cast<ImTextureID>(pic.tex),{400*scale,225*scale});}
                     }
                     if(s.listing.status!="published")ImGui::TextDisabled("Download available after publication is approved.");
                     if(button("ps_gallery_download","Download & verify",{-1,42*scale},!busy&&s.listing.status=="published"))gallery.download(s.listing.revision);
                 }
-                if(gallery.creator().empty())ImGui::TextDisabled("Create a creator profile to report this listing.");
-                else if(s.listing.status!="published"||s.listing.visibility=="private")ImGui::TextDisabled("Reports are available for published shared designs.");
+                if(gallery.creator().empty())ImGui::TextDisabled("Make a creator profile to report this design.");
+                else if(s.listing.status!="published"||s.listing.visibility=="private")ImGui::TextDisabled("Only shared designs can be reported.");
                 else if(s.text_target!=5) {
                     if(button("ps_gallery_report","Report design",{-1,36*scale},!busy))s.text_target=5;
                 } else {
@@ -3129,29 +3129,29 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 const auto targets=netplay::session().design_share_targets();
                 const bool hosted=s.listing.status=="published"&&(s.listing.visibility=="public"||s.listing.visibility=="unlisted");
                 if(hosted&&!targets.empty()) {
-                    if(button("ps_room_share_toggle",s.room_offer_picker?"Cancel room share":"Share with a room player",{-1,36*scale},gallery.connected()))s.room_offer_picker=!s.room_offer_picker;
+                    if(button("ps_room_share_toggle",s.room_offer_picker?"Cancel":"Share with a player here",{-1,36*scale},gallery.connected()))s.room_offer_picker=!s.room_offer_picker;
                     if(s.room_offer_picker) {
-                        ImGui::TextWrapped("Choose one room player. They receive a revision offer and decide whether to download it.");
+                        ImGui::TextWrapped("Pick a player. They choose if they want to download it.");
                         for(const auto& target:targets) {
                             const std::string label="Offer to "+target.name;
                             if(button("ps_room_send_"+std::to_string(target.id),label.c_str(),{-1,32*scale})) {
                                 if(netplay::session().offer_design(target,s.listing.revision,s.listing.title)) {
                                     ps_show_toast("Offer queued for "+target.name+". Delivery is not confirmed.");s.room_offer_picker=false;
-                                } else ps_show_toast("Could not queue the room offer. Check the player or try again.");
+                                } else ps_show_toast("It could not be sent. Try again.");
                             }
                         }
                     }
-                } else if(netplay::session().active())ImGui::TextDisabled("Room sharing needs an approved public or unlisted revision and another player in the lobby.");
+                } else if(netplay::session().active())ImGui::TextDisabled("Share this design online first, and have another player in your lobby.");
                 const auto remembered=netplay::session().design_friends();
                 const bool friend_share_allowed=s.listing.status=="published"&&(s.listing.visibility!="private"||s.listing.creator==gallery.creator());
                 if(friend_share_allowed){
-                    if(button("ps_friend_share_toggle",s.friend_offer_picker?"Cancel friend share":"Share with remembered friend",{-1,36*scale},gallery.configured()&&!gallery.creator().empty()&&!remembered.empty())){
+                    if(button("ps_friend_share_toggle",s.friend_offer_picker?"Cancel":"Share with remembered friend",{-1,36*scale},gallery.configured()&&!gallery.creator().empty()&&!remembered.empty())){
                         s.friend_offer_picker=!s.friend_offer_picker;s.friend_share_rights=false;
                     }
                     if(remembered.empty())ImGui::TextDisabled("No remembered friends yet. Play together first.");
                     if(s.friend_offer_picker){
-                        ImGui::TextWrapped("The friend will receive this revision in Shared With Me, even if away from the room. They choose whether to download and apply it.");
-                        if(button("ps_friend_share_rights",s.friend_share_rights?"Sharing rights confirmed":"Confirm sharing rights",{-1,34*scale},true,s.friend_share_rights))s.friend_share_rights=!s.friend_share_rights;
+                        ImGui::TextWrapped("Your friend finds it in Shared With Me and chooses if they want to use it.");
+                        if(button("ps_friend_share_rights",s.friend_share_rights?"You may share this artwork":"I may share this artwork",{-1,34*scale},true,s.friend_share_rights))s.friend_share_rights=!s.friend_share_rights;
                         for(size_t i=0;i<remembered.size();++i){
                             if(button("ps_friend_send_"+std::to_string(i),("Send to "+remembered[i].name).c_str(),{-1,32*scale},s.friend_share_rights&&gallery.state()!=paint_gallery::State::Busy)){
                                 if(gallery.send_friend_offer(remembered[i].channel,s.listing.revision,true)){s.friend_offer_picker=false;s.friend_share_rights=false;}
@@ -3161,7 +3161,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     }
                 }
                 const bool hidden=s.hidden_revisions.contains(s.listing.revision);
-                if(button("ps_gallery_hide",hidden?"Show design in my gallery":"Hide design locally",{-1,36*scale})) {
+                if(button("ps_gallery_hide",hidden?"Show design in my gallery":"Hide this design",{-1,36*scale})) {
                     std::string error;
                     if(paint_gallery_preferences::set_hidden(studio.user_data_root(),s.hidden_revisions,s.listing.revision,!hidden,error)) {
                         ps_show_toast(hidden?"Design restored to your gallery":"Design hidden on this machine");
@@ -3174,24 +3174,24 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
                 const bool own=s.listing.creator==gallery.creator()&&!gallery.creator().empty();
                 const bool same_layout=s.listing.car_stem==studio.car_stem()&&s.listing.layout==s.layout_hash;
-                if(own&&s.listing.newer_revision.empty()&&(!same_layout||studio.is_dirty()||studio.source_read_only()))ImGui::TextDisabled("Save an editable design for this vehicle before publishing an update.");
-                if(own&&s.listing.newer_revision.empty()&&s.listing.version<UINT32_MAX&&button("ps_gallery_update","Publish current saved design as an update",{-1,36*scale},!busy&&same_layout&&!studio.is_dirty()&&!studio.source_read_only()&&!studio.design_id().empty())) {
+                if(own&&s.listing.newer_revision.empty()&&(!same_layout||studio.is_dirty()||studio.source_read_only()))ImGui::TextDisabled("Save a design for this car before you share an update.");
+                if(own&&s.listing.newer_revision.empty()&&s.listing.version<UINT32_MAX&&button("ps_gallery_update","Share your saved design as an update",{-1,36*scale},!busy&&same_layout&&!studio.is_dirty()&&!studio.source_read_only()&&!studio.design_id().empty())) {
                     s.gallery_update_of=s.listing.revision;s.gallery_update_version=s.listing.version+1;s.share_remix=s.listing.permission=="editable_remix";
                     s.shared_package.clear();s.last_shared_code.clear();s.gallery_visibility=0;s.gallery_title=studio.title();s.gallery_tags.clear();s.gallery_rights=false;
                     std::snprintf(s.creator,sizeof(s.creator),"%s",gallery.creator().c_str());ps_mode(PaintMode::Share,"ps_share_export");
                 }
                 if(!s.listing.newer_revision.empty()) {
-                    ImGui::TextColored(accent,"New version available · applied revision remains pinned");
+                    ImGui::TextColored(accent,"New version available. Your car keeps this one.");
                     if(gallery.downloaded().revision==s.listing.newer_revision) {
                         const auto &next=gallery.downloaded();const auto &m=next.metadata;
                         const paint_studio::PaintMaterial material{m.roughness,m.metallic,m.clearcoat,m.paint_effect};
                         auto newer=ps_gallery_body(next.preview_path,m.vehicle_layout,material);
-                        if(newer.ok()){ImGui::TextDisabled("New revision · verified vehicle body");ImGui::Image(static_cast<ImTextureID>(newer.tex),{240*scale,135*scale});}
-                        else {newer=ps_thumbnail(next.preview_path);if(newer.ok()){ImGui::TextDisabled("New revision · verified UV artwork");ImGui::Image(static_cast<ImTextureID>(newer.tex),{200*scale,100*scale});}}
+                        if(newer.ok()){ImGui::TextDisabled("New version, on the car");ImGui::Image(static_cast<ImTextureID>(newer.tex),{240*scale,135*scale});}
+                        else {newer=ps_thumbnail(next.preview_path);if(newer.ok()){ImGui::TextDisabled("New version, flat picture");ImGui::Image(static_cast<ImTextureID>(newer.tex),{200*scale,100*scale});}}
                         if(button("ps_gallery_update_preview","Save newer version to My Designs",{-1,36*scale},same_layout)){
                             s.chosen_revision=gallery.downloaded();s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_cancel");
                         }
-                    } else if(button("ps_gallery_update_download","Download newer revision",{-1,36*scale},!busy))gallery.download(s.listing.newer_revision);
+                    } else if(button("ps_gallery_update_download","Download new version",{-1,36*scale},!busy))gallery.download(s.listing.newer_revision);
                 }
                 if(!gallery.message().empty())ImGui::TextWrapped("%s",gallery.message().c_str());
                 if(button("ps_gallery_back","Back",{-1,42*scale}))ps_mode(PaintMode::Browse);
@@ -3214,11 +3214,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     std::snprintf(s.text,sizeof(s.text),"%s",s.creator);s.text_target=7;ps_mode(PaintMode::GalleryText,"ps_text_done");
                 }
                 if(!s.gallery_update_of.empty())ImGui::TextWrapped("Publication update · Version %u · Previous %.16s",s.gallery_update_version,s.gallery_update_of.c_str());
-                ImGui::TextWrapped("Choose whether recipients may edit the original artwork.");
+                ImGui::TextWrapped("Choose if others may change your artwork.");
                 const float permission_w=(ImGui::GetContentRegionAvail().x-7*scale)/2;
-                if(button("ps_share_baked","Baked only",{permission_w,36*scale},true,!s.share_remix)&&s.share_remix){s.share_remix=false;s.shared_package.clear();s.last_shared_code.clear();}
+                if(button("ps_share_baked","Cannot be changed",{permission_w,36*scale},true,!s.share_remix)&&s.share_remix){s.share_remix=false;s.shared_package.clear();s.last_shared_code.clear();}
                 ImGui::SameLine();if(button("ps_share_editable","Allow editable remix",{permission_w,36*scale},!studio.source_read_only(),s.share_remix)&&!s.share_remix){s.share_remix=true;s.shared_package.clear();s.last_shared_code.clear();}
-                if(button("ps_share_export","Export verified package",{-1,42*scale},s.creator[0]!='\0')) {
+                if(button("ps_share_export","Save as a file to share",{-1,42*scale},s.creator[0]!='\0')) {
                     const std::string dir=studio.user_data_root()+"/liveries/exports";std::error_code ec;std::filesystem::create_directories(host_path(dir),ec);
                     paint_library::ShareMetadata metadata;metadata.title=s.gallery_title;metadata.creator=s.creator;metadata.car_stem=studio.car_stem();metadata.design_id=studio.design_id();metadata.vehicle_layout=s.layout_hash;metadata.permission=s.share_remix?paint_library::Permission::EditableRemix:paint_library::Permission::BakedOnly;
                     std::istringstream tag_stream(s.gallery_tags);std::string tag;while(tag_stream>>tag)metadata.tags.push_back(std::move(tag));
@@ -3226,17 +3226,17 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     for(const auto &design:paint_library::list_local(studio.user_data_root(),studio.car_stem()))if(design.design_id==studio.design_id()){
                         metadata.parent_revision=design.revision;break;
                     }
-                    paint_library::SharedRevision result;std::string error;const bool ok=!ec&&paint_library::export_revision(studio.user_data_root(),metadata,dir+"/livery-"+std::to_string(platform_time_us())+".eodlivery",result,error);ps_result(ok,"Share package exported: "+host_path_utf8(host_path(result.package_path).filename()),error.empty()?"Export failed":error);if(ok){s.last_shared_code=result.revision;s.shared_package=result.package_path;}
+                    paint_library::SharedRevision result;std::string error;const bool ok=!ec&&paint_library::export_revision(studio.user_data_root(),metadata,dir+"/livery-"+std::to_string(platform_time_us())+".eodlivery",result,error);ps_result(ok,"Share package exported: "+host_path_utf8(host_path(result.package_path).filename()),error.empty()?"Could not save the picture":error);if(ok){s.last_shared_code=result.revision;s.shared_package=result.package_path;}
                 }
                 if(!s.shared_package.empty()){ImGui::TextUnformatted("Verified share package ready");
                     ImGui::SameLine();if(button("ps_share_folder","Open export folder",{180*scale,25*scale},!ps_desktop_busy()&&overlay_platform_can_pick_file()))
                         ps_launch_desktop(host_path_utf8(host_path(s.shared_package).parent_path()),{},s.shared_package);
                     const auto room_targets=netplay::session().design_share_targets();
                     if(!room_targets.empty()){
-                        ImGui::TextWrapped("Gift the verified package to one room player. They choose whether to receive or ignore it. Packages up to 64 MiB are supported.");
-                        if(button("ps_local_room_share",s.room_offer_picker?"Cancel room gift":"Gift directly to room player",{-1,36*scale}))s.room_offer_picker=!s.room_offer_picker;
+                        ImGui::TextWrapped("Send this design to one player here. They choose if they want it. The limit is 64 MB.");
+                        if(button("ps_local_room_share",s.room_offer_picker?"Cancel":"Send to a player here",{-1,36*scale}))s.room_offer_picker=!s.room_offer_picker;
                         if(s.room_offer_picker){
-                            if(button("ps_local_room_rights",s.gallery_rights?"Confirmed: I have permission to share this artwork":"Confirm permission to share artwork",{-1,34*scale},true,s.gallery_rights))s.gallery_rights=!s.gallery_rights;
+                            if(button("ps_local_room_rights",s.gallery_rights?"Confirmed: I have permission to share this artwork":"I may share this artwork",{-1,34*scale},true,s.gallery_rights))s.gallery_rights=!s.gallery_rights;
                             for(const auto& target:room_targets){
                                 if(button("ps_local_room_target_"+std::to_string(target.id),("Gift to "+target.name).c_str(),{-1,36*scale},s.gallery_rights)){
                                     std::string error;
@@ -3251,27 +3251,27 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(button("ps_visibility_public","Public",{},true,s.gallery_visibility==0))s.gallery_visibility=0;ImGui::SameLine();
                         if(button("ps_visibility_unlisted","Unlisted",{},true,s.gallery_visibility==1))s.gallery_visibility=1;ImGui::SameLine();
                         if(button("ps_visibility_private","Private",{},true,s.gallery_visibility==2))s.gallery_visibility=2;
-                        if(s.gallery_visibility!=2&&button("ps_gallery_rights",s.gallery_rights?"Confirmed: I have permission to share this artwork":"Confirm permission to share artwork",{-1,34*scale},true,s.gallery_rights))s.gallery_rights=!s.gallery_rights;
-                        if(button("ps_gallery_publish",s.gallery_visibility==2?"Save private revision online":"Publish to Community",{-1,38*scale},gallery.state()!=paint_gallery::State::Busy&&(s.gallery_visibility==2||s.gallery_rights))) {
+                        if(s.gallery_visibility!=2&&button("ps_gallery_rights",s.gallery_rights?"Confirmed: I have permission to share this artwork":"I may share this artwork",{-1,34*scale},true,s.gallery_rights))s.gallery_rights=!s.gallery_rights;
+                        if(button("ps_gallery_publish",s.gallery_visibility==2?"Save online, only for you":"Share to Community",{-1,38*scale},gallery.state()!=paint_gallery::State::Busy&&(s.gallery_visibility==2||s.gallery_rights))) {
                             const char* visibility=s.gallery_visibility==0?"public":s.gallery_visibility==1?"unlisted":"private";
                             if(!gallery.publish(s.shared_package,s.last_shared_code,visibility,s.gallery_rights))ps_show_toast("Unable to start publication. Check your creator account and try again.");
                         }
                         if(gallery.state()==paint_gallery::State::Busy){const float progress=gallery.upload_progress();
-                            if(progress>=0.f){ImGui::TextUnformatted(progress>=1.f?"Upload sent · awaiting service receipt":"Transferring verified package");progress_bar(progress,{-1,20*scale});}
+                            if(progress>=0.f){ImGui::TextUnformatted(progress>=1.f?"Upload sent · awaiting service receipt":"Sending design");progress_bar(progress,{-1,20*scale});}
                             else ImGui::TextUnformatted("Contacting gallery service...");}
                         else if(gallery.state()==paint_gallery::State::Error)ImGui::TextWrapped("%s",gallery.error().c_str());
                         else if(!gallery.message().empty())ImGui::TextWrapped("%s",gallery.message().c_str());
-                    } else if(gallery.configured())ImGui::TextDisabled("Create a creator profile in Community before publishing.");
+                    } else if(gallery.configured())ImGui::TextDisabled("Make a creator profile in Community first.");
                 }
                 if(button("ps_share_cancel","Done / Back",{-1,36*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Import) {
-                if(s.cached_selection){heading("SHARED DESIGN",25.f);divider();ImGui::Text("%s  /  %s",s.chosen_revision.metadata.title.c_str(),s.chosen_revision.metadata.creator.c_str());ImGui::TextUnformatted(s.chosen_revision.metadata.permission==paint_library::Permission::EditableRemix?"Editable remix permitted":"Baked appearance only");ImGui::Text("Revision: %.20s",s.chosen_revision.revision.c_str());
+                if(s.cached_selection){heading("SHARED DESIGN",25.f);divider();ImGui::Text("%s  /  %s",s.chosen_revision.metadata.title.c_str(),s.chosen_revision.metadata.creator.c_str());ImGui::TextUnformatted(s.chosen_revision.metadata.permission==paint_library::Permission::EditableRemix?"Editable remix permitted":"Baked appearance only");ImGui::Text("Version: %.20s",s.chosen_revision.revision.c_str());
                     if(button("ps_import_confirm","Save to My Designs",{-1,40*scale})){paint_library::DesignSummary result;std::string error;if(paint_library::import_revision(studio.user_data_root(),s.chosen_revision,studio.car_stem(),s.layout_hash,result,error)){ps_show_toast("Saved to My Designs");s.cached_selection=false;ps_switch_tab(studio,PaintTab::Library);}else ps_show_toast(error);}
                 } else if([](const std::string &path){auto ext=host_path_utf8(host_path(path).extension());for(char &ch:ext)ch=static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));return ext==".eodlivery";}(s.import_path)) {
-                    heading("VERIFY SHARE PACKAGE",25.f);divider();ImGui::TextWrapped("%s",s.import_path.c_str());ImGui::TextWrapped("Validate the local package and show its revision, compatibility and creator permissions before importing.");
+                    heading("VERIFY SHARE PACKAGE",25.f);divider();ImGui::TextWrapped("%s",s.import_path.c_str());ImGui::TextWrapped("Checks the file and shows which car it is for before you add it.");
                     if(button("ps_import_confirm","Verify package",{-1,40*scale})){std::string error;if(paint_library::cache_local_revision(studio.user_data_root(),s.import_path,s.chosen_revision,error))s.cached_selection=true;else ps_show_toast(error);}
                 } else {
-                    heading("IMPORT ARTWORK",26.f);divider();ImGui::TextWrapped("%s",host_path_utf8(host_path(s.import_path).filename()).c_str());
+                    heading("ADD PICTURE",26.f);divider();ImGui::TextWrapped("%s",host_path_utf8(host_path(s.import_path).filename()).c_str());
                     const auto pic=ps_thumbnail(s.import_path);
                     if(pic.ok()) {
                         at(30,132);const ImVec2 pos=ImGui::GetCursorScreenPos();auto *draw=ImGui::GetWindowDrawList();
@@ -3288,20 +3288,20 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     } else {at(30,132);ImGui::TextDisabled("PNG cannot be decoded. Select another image.");}
                     at(30,356);ImGui::TextWrapped("UV artwork target: %s",s.import_part.empty()?"All paintable artwork":s.import_part.c_str());
                     const auto parts=studio.paintable_parts();
-                    if(button("ps_import_target","Cycle target panel",{},!parts.empty())){
+                    if(button("ps_import_target","Next part",{},!parts.empty())){
                         const auto next=std::find(parts.begin(),parts.end(),s.import_part);
                         s.import_part=s.import_part.empty()?parts.front():next!=parts.end()&&std::next(next)!=parts.end()?*std::next(next):std::string{};
                     }ImGui::SameLine();if(button("ps_import_target_all","All UV artwork",{},!s.import_part.empty()))s.import_part.clear();
                     const bool editable=pic.ok()&&!studio.source_read_only();
                     at(30,430);const float import_w=(mw-88*px)/3;
-                    if(button("ps_import_confirm","Import UV artwork",{import_w,44*px},editable)){if(studio.import_png(s.import_path,s.import_part)){ps_show_toast("Imported editable UV artwork");ps_mode(PaintMode::Browse);}else ps_show_toast("Image or independent panel UV could not be imported");}
+                    if(button("ps_import_confirm","Add flat picture",{import_w,44*px},editable)){if(studio.import_png(s.import_path,s.import_part)){ps_show_toast("Picture added");ps_mode(PaintMode::Browse);}else ps_show_toast("This picture could not be added to this part");}
                     ImGui::SameLine();if(button("ps_import_decal","Place editable decal",{import_w,44*px},editable)){
                         if(studio.begin_edit()) {
                             s.u=.5f;s.v=.5f;s.width=.26f;s.height=std::clamp(s.width/pic.aspect,.005f,2.f);s.rotation=0;
                             s.text_placement=false;s.projector_mode=false;s.projector_triangle=UINT32_MAX;s.vinyl_skew=0;s.transform_flip=false;s.mirror=false;s.mirror_mode=0;s.last_transform_u=-1;s.projector_valid=true;
                             const auto id=studio.add_stripe_or_decal(s.import_path,s.u,s.v,s.width,s.height,0,0xFFFFFFFFu,false);
                             if(id){s.selected_layer=id;s.tab=PaintTab::Vinyl;ps_mode(PaintMode::LayerEdit,"ps_transform_apply");}
-                            else{studio.cancel_edit();ps_show_toast("Decal import failed");}
+                            else{studio.cancel_edit();ps_show_toast("The picture could not be added");}
                         }
                     }
                 }
@@ -3323,7 +3323,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 at(172,170);if(button("ps_camera_done","Done",{146*px,32*px}))ps_mode(s.camera_return_mode,s.camera_return_focus.c_str());
                 at(18,208);if(button("ps_camera_cancel","Restore camera",{300*px,27*px}))ps_cancel(studio);
                 if(window("##PaintCameraFlyout",w-408*px,panel_top,376*px,286*px)){
-                    at(22,14);heading("CAMERA PRESETS",20.f);divider();
+                    at(22,14);heading("CAMERA VIEWS",20.f);divider();
                     constexpr const char *views[]={"Hero","Left","Right","Front","Rear","Roof","Hood"};
                     static_assert(std::size(views)==static_cast<int>(paint_studio::CameraPreset::Count));
                     for(int i=0;i<int(std::size(views));++i){
@@ -3403,7 +3403,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         }
         if(sample_accept||(!s.last_input_pad&&surface&&click_started)){
             if(hit.hit){s.candidate=studio.eyedropper_at_uv(hit.uv[0],hit.uv[1])|255u;ps_sync_hex();s.color_sampling=false;s.focus="ps_custom_apply";}
-            else ps_show_toast("Choose a paintable surface");
+            else ps_show_toast("Choose a part to paint");
         }
     }
     const bool paused_transform=s.mode==PaintMode::Camera&&
@@ -4233,8 +4233,12 @@ void overlay_enable() {
         const int dare = dares::take_played();
         const auto show_dare = [dare] { g_menu->open_dares(dares::outcome().ready ? frontend::DaresView::Result : frontend::DaresView::Dares, dare); };
         // A hub the player already has open (quit / mode jump unwinding behind it) keeps its screen.
-        if (g_open) { if (dare && g_menu && (g_menu->home_hub_open() || dares::outcome().online)) show_dare(); return; }
         const std::string failed = session_take_launch_error();
+        if (g_open) {
+            if (g_menu && !failed.empty()) g_menu->launch_failed(failed);
+            else if (dare && g_menu && (g_menu->home_hub_open() || dares::outcome().online)) show_dare();
+            return;
+        }
         if (g_menu) {
             g_menu->set_quick_rail(false);
             if (failed.empty()) g_menu->set_tab(frontend::Tab::Play);
@@ -4438,6 +4442,7 @@ void overlay_show_error(const std::string &title, const std::string &message, bo
     g_menu->show_error(title, message, offer_disc);
     g_open = true;
 }
+extern "C" void live_link_pump();  // src/live_link.cpp: the test tools
 bool overlay_fatal_screen(const std::string &title, const std::string &message) {
     if (!g_available) return false;  // Renderer startup failed before the overlay could draw.
     g_fatal_screen = true;
@@ -4452,6 +4457,7 @@ bool overlay_fatal_screen(const std::string &title, const std::string &message) 
         gs_overlay_redraw();
         platform_sleep_us(16000);
         if (!platform_pump()) app_exit(0);
+        live_link_pump();
         overlay_frame();
     }
     return true;
@@ -4472,6 +4478,55 @@ void overlay_show_online() {
 void overlay_resume_join(const game_frontend::Command &command) {
     g_resumed_invite = std::make_unique<game_frontend::Command>(command);
     netplay::session().submit(command);
+}
+
+// Everyone's result on one screen, whatever the size of the field: more cars, more columns.
+static void draw_event_results(ImDrawList *dl, float w, float h, const std::vector<netplay::EventResultRow> &rows) {
+    using netplay::EventFinishState;
+    const int cars = static_cast<int>(rows.size()), columns = cars <= 14 ? 1 : cars <= 36 ? 2 : cars <= 75 ? 3 : 4;
+    const int lines = (cars + columns - 1) / columns;
+    const float scale = std::min(w / 1280.f, h / 720.f);
+    const float line = std::min(34.f, 560.f / std::max(lines, 1)) * scale, text = std::min(line * .82f, 24.f * scale);
+    const float column = (columns == 1 ? 560.f : columns == 2 ? 500.f : columns == 3 ? 400.f : 306.f) * scale, pad = 20.f * scale;
+    const float width = column * columns + pad * 2, top = 64.f * scale, height = top + line * lines + 44.f * scale;
+    const float x = (w - width) * .5f, y = (h - height) * .5f;
+    const auto words = [&](float at, float row, float size, ImU32 color, const std::string &t, float room) {
+        const ImVec4 clip(at, row, at + room, row + size * 1.5f);
+        dl->AddText(g_font_main, size, ImVec2(at, row), color, t.c_str(), nullptr, 0.f, &clip);
+    };
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + width, y + height), IM_COL32(14, 17, 24, 240), 8.f * scale);
+    words(x + pad, y + 14.f * scale, 34.f * scale, IM_COL32(255, 170, 60, 255), "Results", width);
+    const int mine = netplay::session().own_slot();
+    for (int i = 0; i < cars; ++i) {
+        const auto &row = rows[i];
+        std::string status;
+        switch (row.state) {
+        case EventFinishState::Finished: {
+            char t[24]; std::snprintf(t, sizeof t, "%u:%02u.%02u", row.time_ms / 60000, row.time_ms / 1000 % 60, row.time_ms / 10 % 100);
+            status = row.time_ms ? t : "Finished"; break;
+        }
+        case EventFinishState::Totalled: status = "Wrecked"; break;
+        case EventFinishState::Completed: status = row.score == 1 ? "Won" : ""; break;
+        case EventFinishState::Eliminated: status = "Out"; break;
+        case EventFinishState::BattleScore: status = std::to_string(row.score) + (row.score == 1 ? " point" : " points"); break;
+        case EventFinishState::Withdrawn: status = "Left the race"; break;
+        case EventFinishState::Disconnected: status = "Lost connection"; break;
+        case EventFinishState::TimedOut: status = row.laps ? std::to_string(row.laps) + (row.laps == 1 ? " lap" : " laps") : "Still running"; break;
+        case EventFinishState::Survivor: status = "Last one running"; break;
+        case EventFinishState::Active: break;
+        }
+        const float at = x + pad + column * (i / lines), row_y = y + top + line * (i % lines), place = text * 1.9f;
+        const bool me = row.slot == mine;
+        if (me) dl->AddRectFilled(ImVec2(at - 6.f * scale, row_y - line * .06f), ImVec2(at + column - 10.f * scale, row_y + line * .94f), IM_COL32(200, 112, 20, 235), 4.f * scale);
+        const ImU32 color = me ? IM_COL32(255, 255, 255, 255) : row.rank == 1 ? IM_COL32(255, 200, 90, 255) : IM_COL32(230, 232, 238, 255);
+        const float side = g_font_main->CalcTextSizeA(text, FLT_MAX, 0.f, status.c_str()).x, right = at + column - 18.f * scale;
+        words(at, row_y, text, color, row.rank ? std::to_string(row.state == EventFinishState::Completed && row.score > 0 ? row.score : row.rank) : "-", place);
+        words(at + place, row_y, text, color, row.name, right - side - at - place - 8.f * scale);
+        words(right - side, row_y, text, color, status, side + 2.f);
+    }
+    const int left = static_cast<int>(std::ceil(netplay::session().results_seconds_left()));
+    words(x + pad, y + height - 34.f * scale, 20.f * scale, IM_COL32(255, 170, 60, 255),
+          left > 0 ? "Back to the lobby in " + std::to_string(left) : "Back to the lobby...", width);
 }
 
 void overlay_frame() {
@@ -4913,39 +4968,7 @@ void overlay_frame() {
         race_screens::draw_label(dl, float(w), float(h), label);
     }
     if (!strip.empty() && !g_open) race_screens::draw_line(dl, float(w), float(h), strip);
-    if (event_results) {
-        using netplay::EventFinishState;
-        const float scale = std::min(w / 720.f, h / 640.f);
-        const float width = 490.f * scale;
-        const float height = (93.f + 27.f * event_results->size()) * scale;
-        const float x = (w - width) * 0.5f, y = (h - height) * 0.5f;
-        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + width, y + height), IM_COL32(24, 14, 8, 245), 8.f * scale);
-        dl->AddText(g_font_main, 31.f * scale, ImVec2(x + 24.f * scale, y + 14.f * scale),
-                    IM_COL32(255, 180, 80, 255), "Event results");
-        float row_y = y + 59.f * scale;
-        for (const auto &row : *event_results) {
-            std::string status;
-            switch (row.state) {
-            case EventFinishState::Finished: status = "Finished"; break;
-            case EventFinishState::Totalled: status = "Totalled"; break;
-            case EventFinishState::Completed: status = "Event complete"; break;
-            case EventFinishState::BattleScore: status = std::to_string(row.score) + (row.score == 1 ? " point" : " points"); break;
-            case EventFinishState::Withdrawn: status = "Withdrew"; break;
-            case EventFinishState::Disconnected: status = "Disconnected"; break;
-            case EventFinishState::TimedOut: status = "Time expired"; break;
-            case EventFinishState::Survivor: status = "Winner"; break;
-            case EventFinishState::Active: break;
-            }
-            const std::string rank = row.rank ? std::to_string(row.rank) : "-";
-            const auto color = IM_COL32(250, 240, 225, 255);
-            dl->AddText(g_font_main, 22.f * scale, ImVec2(x + 24.f * scale, row_y), color, rank.c_str());
-            dl->AddText(g_font_main, 22.f * scale, ImVec2(x + 70.f * scale, row_y), color, row.name.c_str());
-            dl->AddText(g_font_main, 22.f * scale, ImVec2(x + 325.f * scale, row_y), color, status.c_str());
-            row_y += 27.f * scale;
-        }
-        dl->AddText(g_font_main, 20.f * scale, ImVec2(x + 24.f * scale, row_y + 3.f * scale),
-                    IM_COL32(255, 180, 80, 255), "Returning to the lobby...");
-    }
+    if (event_results) draw_event_results(dl, float(w), float(h), *event_results);
     if (!speakers.empty()) race_screens::draw_speakers(dl, float(w), float(h), speakers);
     if (!engine_status.empty()) {
         const bool can_retry = engine_state.state == eod::engine::CookState::Failed;

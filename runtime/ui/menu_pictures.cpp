@@ -1,4 +1,4 @@
-// menu_pictures.cpp - see menu_pictures.h. EOD_MENU_PICTURES is the folder (CMakeLists.txt).
+// menu_pictures.cpp - see menu_pictures.h. EOD_MENU_PICTURES is the folder, EOD_MENU_PICTURE_LIST the list made from it (CMakeLists.txt).
 #include "menu_pictures.h"
 
 #define TEXT_(x) #x
@@ -15,9 +15,7 @@
 #define BACK ".text\n"
 #endif
 
-#define PICTURES(X) \
-    X(Anoka) X(Ashland) X(Baxter) X(Dennison) X(Dundas) X(Eagan) X(Gilroy) X(Hampton) X(Hastings) X(Home) X(Kenyon) X(Mankato) X(Welch) X(Woodly) \
-    X(editor) X(garage) X(multi) X(settings)
+#include EOD_MENU_PICTURE_LIST  // PICTURES(X): one X(name) per picture in the folder
 
 #define EMBED(name) \
     __asm__(DATA ".balign 16\n.globl " LABEL(name) "\n" LABEL(name) ":\n.incbin \"" EOD_MENU_PICTURES "/" #name ".jpg\"\n" \

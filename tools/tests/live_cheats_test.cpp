@@ -89,6 +89,9 @@ extern "C" void f_0018F2A8_orig() {
 }
 extern "C" void decomp_human_driver_update() { f_0018F2A8_orig(); }
 extern "C" void f_001A2D20_orig() {}
+extern "C" void f_001B7560_orig() {}
+extern "C" void f_001BB680_orig() {}
+extern "C" void f_001D97B0_orig() {}
 extern "C" void eod_battle_001A2D20(void) { f_001A2D20_orig(); }
 extern "C" void f_001671E8() {}
 bool battle_bots_is_ai_slot(uint32_t) { return false; }

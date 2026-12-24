@@ -263,7 +263,7 @@ struct Command {
         SelectCustomMap,
         // Unified Front-End commands (Phases 2-5)
         LaunchTransition, UpdateMutatorDraft, SaveCustomGametype,
-        CareerWarp, CareerSaveNow, NextRound, InstantRematch, ClassicPS2Menus, ToggleSplitP2,
+        CareerWarp, CareerSaveNow, NextRound, InstantRematch, ToggleSplitP2,
         MakeHost,           // host: text = "slot:identity", as Kick; the lobby moves to that player
         Chat,               // text to everyone in the lobby
         MutePlayer,         // text = "slot:identity", enabled = silence them on this computer

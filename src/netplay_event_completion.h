@@ -10,8 +10,8 @@
 
 namespace netplay {
 
-enum class EventCompletionMode { Native, Race, Derby, Battle };
-enum class EventFinishState : uint8_t { Active, Finished, Totalled, Disconnected, TimedOut, Survivor, Withdrawn, Completed, BattleScore };
+enum class EventCompletionMode { Native, Race, Derby, Battle, LastMan };
+enum class EventFinishState : uint8_t { Active, Finished, Totalled, Disconnected, TimedOut, Survivor, Withdrawn, Completed, BattleScore, Eliminated };
 
 // Native session event types at SessionDescription + 0x9A4 (SLUS_209.10).
 inline EventCompletionMode event_completion_mode(uint32_t event_type) {
@@ -28,7 +28,14 @@ inline EventCompletionMode event_completion_mode(uint32_t event_type) {
     case 0x0000210E: // Jump Race
     case 0x01002105: // Figure-8
     case 0x0100210F: // Figure-8 Jump Race
+    case 0x0000011F: // School Bus Race
+    case 0x00008125: // Chain Race
+    case 0x00002B02: // Trailer Race: the finish ends it, the referee's points decide it
+    case 0x00003904: // Egg Trailer Race
+    case 0x01002906: // Figure-8 Trailer Race
         return EventCompletionMode::Race;
+    case 0x00082118: // Last Man Race
+        return EventCompletionMode::LastMan;
     case 0x1880221E: // Demolition Derby
         return EventCompletionMode::Derby;
     case 0x18000224: // Battle
@@ -89,7 +96,7 @@ struct EventResultRow {
     EventFinishState state;
     uint8_t rank;
     std::string name;
-    int32_t score = 0;
+    int32_t score = 0;                   // battle points; in other arena events the place, shared by a whole team
     uint8_t laps = 0;                    // laps completed
     uint32_t time_ms = 0, best_ms = 0;   // race time and best lap, 0 = none
 };
@@ -135,8 +142,9 @@ public:
             state != EventFinishState::Withdrawn) return;
         const uint64_t at = observed_at ? std::min(observed_at, now) : now;
         if (deadline_ && (at >= deadline_ || now >= deadline_ + kReportSettleUs)) return;
+        if (state == EventFinishState::Eliminated && mode_ != EventCompletionMode::LastMan) return;
         const bool native_end = mode_ == EventCompletionMode::Native && state == EventFinishState::Completed;
-        if (!native_end && state != EventFinishState::Finished && state != EventFinishState::Totalled &&
+        if (!native_end && state != EventFinishState::Finished && state != EventFinishState::Totalled && state != EventFinishState::Eliminated &&
             state != EventFinishState::Disconnected && state != EventFinishState::Withdrawn) return;
         if (state == EventFinishState::Finished) {
             if (mode_ != EventCompletionMode::Race) return;
@@ -161,6 +169,9 @@ public:
             if (!host_objective_ended) return false;
         } else if (mode_ == EventCompletionMode::Native) {
             if (active && !mode_timed_out && !host_objective_ended) return false;
+        } else if (mode_ == EventCompletionMode::LastMan) {
+            if (active > 1 && !host_objective_ended) return false;
+            if (active == 1) slots_[last_slot] = {EventFinishState::Survivor, 1};
         } else if (mode_ == EventCompletionMode::Derby) {
             if (active > 1 && !mode_timed_out) return false;
             // The other owner's wreck report can arrive a few frames later.
