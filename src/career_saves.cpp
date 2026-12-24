@@ -182,10 +182,12 @@ int money() {
     return bank && !(bank & 3) && bank < EE_RAM_SIZE - 8 ? int(ee_r32(bank + 4)) : current().money;
 }
 
+int shown_rank(const Save &save) { return g_config.career_rank && save.rank == 2 ? 1 : save.rank; }  // the Top rank cheat (hle_career.cpp)
+
 int rank() {
     const uint32_t at = g_ram ? ee_r32(0x3D9394) : 0;
     const int r = at && !(at & 3) && at < EE_RAM_SIZE - 8 ? int(ee_r32(at)) + 1 : current().rank;
-    return g_config.career_rank && r == 2 ? 1 : r;  // the Top rank cheat, as the dial in the town shows it (hle_career.cpp)
+    return shown_rank({.rank = r});
 }
 
 bool load(const std::string &id, std::string &why) {

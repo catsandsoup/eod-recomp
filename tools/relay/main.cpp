@@ -1,5 +1,6 @@
 // Garage Code server for the Always Free Oracle VM (Linux; also runs on macOS for tests).
 // Build: g++ -std=c++20 -O2 -o garage_relay tools/relay/main.cpp
+#include <cmath>
 #include "relay_core.h"
 #include <arpa/inet.h>
 #include <cerrno>
@@ -18,7 +19,7 @@
 using namespace garage_relay;
 
 // A bad connection between every pair of players, for testing the game (never set on the live server).
-struct Trouble { double delay_ms = 0, jitter_ms = 0, loss = 0; bool wifi = false; bool on() const { return delay_ms > 0 || jitter_ms > 0 || loss > 0 || wifi; } };
+struct Trouble { double delay_ms = 0, jitter_ms = 0, loss = 0; bool wifi = false, airdrop = false; bool on() const { return delay_ms > 0 || jitter_ms > 0 || loss > 0 || wifi || airdrop; } };
 // A laptop's Wi-Fi goes quiet for 30-110 ms every second or so, then delivers everything it held back at once.
 struct Radio { double quiet_until = 0, next_quiet = 0, last_due = 0; };
 struct Late { double due; Address to; std::vector<uint8_t> data; bool operator<(const Late &o) const { return due > o.due; } };
@@ -36,10 +37,11 @@ int main(int argc, char **argv) {
         else if (a == "--delay") { trouble.delay_ms = std::atof(next); ++i; }       // one way, milliseconds
         else if (a == "--jitter") { trouble.jitter_ms = std::atof(next); ++i; }     // up to this much more
         else if (a == "--loss") { trouble.loss = std::atof(next) / 100; ++i; }      // percent
+        else if (a == "--airdrop") trouble.airdrop = true;                         // every player is a Mac whose radio leaves the network twice a second
         else if (a == "--wifi") trouble.wifi = true;                               // every player is on Wi-Fi
         else if (a == "--lost-welcome") lost_welcome = true;                       // direct route: the host's WELCOME never arrives
         else { std::fprintf(stderr, "usage: garage_relay [--bind IP] [--port N] [--state FILE] [--relay-only]\n"
-                                    "testing: [--delay MS] [--jitter MS] [--loss PERCENT] [--wifi] [--lost-welcome]\n"); return 2; }
+                                    "testing: [--delay MS] [--jitter MS] [--loss PERCENT] [--wifi] [--airdrop] [--lost-welcome]\n"); return 2; }
     }
     const int fd = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in me{}; me.sin_family = AF_INET; me.sin_port = htons(uint16_t(port));
@@ -90,6 +92,15 @@ int main(int argc, char **argv) {
                 radio.next_quiet = due + .3 + 1.8 * roll(dice);
             }
             due = radio.last_due = std::max({due, radio.quiet_until, radio.last_due + 1e-5});   // in order
+        }
+        if (trouble.airdrop) {
+            // Measured on a MacBook with AirDrop on: up to 95 ms of silence every 0.524 s (512 Wi-Fi time units).
+            // The sender's radio is away first, then the receiver's.
+            Radio &radio = radios[uint64_t(to.ip) << 16 | to.port];
+            const unsigned sender = unsigned(data[kHeader + 4]) << 8 | data[kHeader + 5];
+            for (const unsigned radio_id : {sender, unsigned(to.port)})
+                if (const double at = std::fmod(due + (radio_id % 7) * .075, .524288); at < .095) due += .095 - at;
+            due = radio.last_due = std::max(due, radio.last_due + 1e-5);
         }
         late.push({due, to, {data, data + n}});
     }, secret, direct && !trouble.on());

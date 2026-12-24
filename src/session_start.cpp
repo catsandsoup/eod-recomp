@@ -1302,6 +1302,14 @@ uint32_t session_single_event_contest() {
     return 0xFFFFFFFFu;
 }
 
+bool session_test_auto_drive() {
+    static const bool enabled = [] {
+        const char *fixture = std::getenv("EOD_NETPLAY_TEST_NATIVE_LAP");
+        return netplay_impact_fixture::test_session() && fixture && (*fixture == '1' || *fixture == '2');
+    }();
+    return enabled;
+}
+
 bool session_test_native_lap() {
     static const bool enabled = [] {
         const char *fixture = std::getenv("EOD_NETPLAY_TEST_NATIVE_LAP");

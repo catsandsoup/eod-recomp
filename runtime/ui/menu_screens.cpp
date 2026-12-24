@@ -624,7 +624,9 @@ class Screens final : public screen_kit::ScreenPage {
             (a.size() < 8 ? a : b).push_back(it);
         }
         s.columns = {{{"Driving", "", a}}, {{"The rest", "", b}}};
+#ifndef _WIN32
         if (cfg().keyboard_layout == "racing") s.status = "W A S D and the arrows always drive too";
+#endif
         s.on[Key::Y] = [this] { ask_reset("Keyboard keys", [this] { const Config d; for (int i = 0; i < KEY_COUNT; ++i) cfg().keys[i] = d.keys[i]; fx_->keys = true; saved(); }); };
         return foot(s);
     }

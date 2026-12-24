@@ -42,12 +42,12 @@ int points_for(int place) {
 }
 
 void build() { g_stage = Stage::Build; }
-void begin(const std::string &track, std::vector<std::string> events) {
+void begin(std::string track, std::vector<std::string> events) {
     if (events.empty()) return;
     if (int(events.size()) > kMostEvents) events.resize(kMostEvents);
     g_eve = {};
     g_owed = 0;
-    g_eve.track = track;
+    g_eve.track = std::move(track);
     g_eve.events = std::move(events);
     g_stage = Stage::Between;
 }

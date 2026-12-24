@@ -7,7 +7,9 @@
 #include "native_garage_scene.h"
 #include "paint_uv_domain.h"
 #include "platform/platform.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <future>
 #include <mutex>
 #include <unordered_map>
@@ -179,6 +181,8 @@ void wear(std::array<Coat, WearCount> &coats, paint_studio::Studio::SavedAppeara
 }
 namespace {
 std::shared_ptr<const Car> load(const Want &want) {
+    static std::mutex one;
+    const std::lock_guard only(one);
     static std::unordered_map<std::string, std::shared_ptr<const Mesh>> meshes;  // one loader at a time
     auto car = std::make_shared<Car>();
     car->want = want;
@@ -192,17 +196,139 @@ std::shared_ptr<const Car> load(const Want &want) {
     const Coat stock{stock_paint(want.number), {}};
     for (int n = Body; n <= Trim; ++n) car->coats[n] = stock;
     paint_studio::Studio::SavedAppearance mine;
-    if (want.seat_slot && paint_studio::Studio::saved_appearance(g_user, g_disc, want.number, want.seat_slot, want.model, mine)) {
+    constexpr uint32_t kCareerCars = 800;  // races list the Career's cars from here up (paint_studio.cpp)
+    if (want.garage >= 0 ? paint_studio::Studio::saved_appearance(g_user, g_disc, want.number >= kCareerCars ? want.number - kCareerCars : want.number, want.garage, want.model, mine)
+                         : want.seat_slot && paint_studio::Studio::saved_appearance(g_user, g_disc, want.number, want.seat_slot, want.model, mine)) {
         wear(car->coats, std::move(mine));
     }
     return car;
+}
+
+// The lights of runtime/render/menu_model.hlsl without shadows and mirrors, which a tile is too small to show.
+std::shared_ptr<const Image> draw_portrait(const Car &car) {
+    constexpr int kW = 520, kH = 300, kFine = 2, w = kW * kFine, h = kH * kFine;
+    if (!car.mesh) return {};
+    View v;
+    v.mesh = car.mesh;
+    v.w = w;
+    v.h = h;
+    orbit(v, 0.62f, 0.14f, 1.32f);
+    struct Dot { float c[3]{}, a = 0, z = 1e9f; };
+    std::vector<Dot> dots(size_t(w) * h);
+    const auto dot = [](const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    const auto unit = [&](std::array<float, 3> a) { const float l = std::sqrt(std::max(1e-9f, dot(a.data(), a.data()))); return std::array<float, 3>{a[0] / l, a[1] / l, a[2] / l}; };
+    const auto key = unit({-0.42f, 0.86f, 0.46f}), rim = unit({0.55f, 0.42f, -0.72f});
+    for (const bool clear : {false, true})
+        for (const Range &r : car.mesh->ranges) {
+            const Coat &coat = car.coats[r.wear];
+            const Image *t = coat.image ? coat.image.get() : r.image.get();
+            const float metal = coat.image ? coat.material.metallic : r.material.metallic;
+            // the size of picture that suits a tile, so fine lettering does not sparkle
+            uint32_t tw = t ? t->w : 1, th = t ? t->h : 1;
+            const uint8_t *texels = t ? t->rgba.data() : nullptr;
+            while (texels && tw > 512 && th > 1) { texels += size_t(tw) * th * 4; tw /= 2; th /= 2; }
+            for (uint32_t i = r.first; i + 2 < r.first + r.count; i += 3) {
+                const Vertex *p[3] = {&car.mesh->vertices[i], &car.mesh->vertices[i + 1], &car.mesh->vertices[i + 2]};
+                float x[3], y[3], q[3];
+                bool behind = false;
+                for (int k = 0; k < 3; ++k) {
+                    const float d[3] = {p[k]->pos[0] - v.eye[0], p[k]->pos[1] - v.eye[1], p[k]->pos[2] - v.eye[2]}, z = dot(d, v.forward);
+                    behind |= z < 0.05f;
+                    q[k] = 1 / z;
+                    x[k] = (0.5f + 0.5f * dot(d, v.right) * q[k] / v.tan_x) * w;
+                    y[k] = (0.5f - 0.5f * dot(d, v.up) * q[k] / v.tan_y) * h;
+                }
+                const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+                if (behind || std::fabs(area) < 1e-6f) continue;
+                const int x0 = std::max(0, int(std::min({x[0], x[1], x[2]}))), x1 = std::min(w - 1, int(std::max({x[0], x[1], x[2]})) + 1);
+                const int y0 = std::max(0, int(std::min({y[0], y[1], y[2]}))), y1 = std::min(h - 1, int(std::max({y[0], y[1], y[2]})) + 1);
+                for (int py = y0; py <= y1; ++py)
+                    for (int px = x0; px <= x1; ++px) {
+                        const float fx = float(px) + 0.5f, fy = float(py) + 0.5f;
+                        float b[3] = {((x[1] - fx) * (y[2] - fy) - (x[2] - fx) * (y[1] - fy)) / area, ((x[2] - fx) * (y[0] - fy) - (x[0] - fx) * (y[2] - fy)) / area, 0};
+                        b[2] = 1 - b[0] - b[1];
+                        if (b[0] < 0 || b[1] < 0 || b[2] < 0) continue;
+                        Dot &out = dots[size_t(py) * w + px];
+                        const float z = 1 / (b[0] * q[0] + b[1] * q[1] + b[2] * q[2]);
+                        if (z >= out.z) continue;
+                        const auto at = [&](auto get) { return (b[0] * q[0] * get(*p[0]) + b[1] * q[1] * get(*p[1]) + b[2] * q[2] * get(*p[2])) * z; };
+                        float rgb[3] = {0.3f, 0.3f, 0.3f}, a = 1;
+                        if (texels) {
+                            const float u = at([](const Vertex &o) { return o.uv[0]; }), s = at([](const Vertex &o) { return o.uv[1]; });
+                            const uint32_t tx = std::min(tw - 1, uint32_t((u - std::floor(u)) * float(tw))), ty = std::min(th - 1, uint32_t((s - std::floor(s)) * float(th)));
+                            const uint8_t *c = texels + (size_t(ty) * tw + tx) * 4;
+                            for (int k = 0; k < 3; ++k) rgb[k] = std::pow(float(c[k]) / 255, 2.2f);
+                            a = float(c[3]) / 255;
+                        }
+                        if (clear ? a < 0.03f || a >= 0.98f : a < 0.98f) continue;
+                        auto n = unit({at([](const Vertex &o) { return o.normal[0]; }), at([](const Vertex &o) { return o.normal[1]; }), at([](const Vertex &o) { return o.normal[2]; })});
+                        const auto to_eye = unit({v.eye[0] - at([](const Vertex &o) { return o.pos[0]; }), v.eye[1] - at([](const Vertex &o) { return o.pos[1]; }), v.eye[2] - at([](const Vertex &o) { return o.pos[2]; })});
+                        if (dot(n.data(), to_eye.data()) < 0) n = {-n[0], -n[1], -n[2]};
+                        const auto half = unit({to_eye[0] + key[0], to_eye[1] + key[1], to_eye[2] + key[2]});
+                        const float nv = dot(n.data(), to_eye.data()), warm = std::max(0.0f, dot(n.data(), key.data())), cool = std::max(0.0f, dot(n.data(), rim.data())), up = n[1] * 0.5f + 0.5f;
+                        const float shine = std::pow(std::max(0.0f, dot(n.data(), half.data())), 60.0f) * 0.35f + 0.25f * std::pow(1 - std::min(1.0f, nv), 5.0f);
+                        static constexpr float kSky[3] = {0.42f, 0.43f, 0.46f}, kLow[3] = {0.11f, 0.12f, 0.15f}, kWarm[3] = {2.05f, 1.95f, 1.80f}, kCool[3] = {0.42f, 0.55f, 0.80f};
+                        for (int k = 0; k < 3; ++k) {
+                            const float light = kLow[k] + (kSky[k] - kLow[k]) * up + 0.34f * nv + kWarm[k] * warm + kCool[k] * cool;
+                            const float c = std::pow(1 - std::exp(-1.35f * (rgb[k] * (1 - metal * 0.5f) * light + shine)), 1 / 2.2f);
+                            out.c[k] = clear ? out.c[k] * (1 - a) + c * a : c;
+                        }
+                        out.a = clear ? out.a + (1 - out.a) * a : 1;
+                        if (!clear) out.z = z;
+                    }
+            }
+        }
+    std::vector<uint8_t> rgba(size_t(kW) * kH * 4);
+    for (int y = 0; y < kH; ++y)
+        for (int x = 0; x < kW; ++x) {
+            float c[3]{}, a = 0;
+            for (int j = 0; j < kFine; ++j) for (int i = 0; i < kFine; ++i) {
+                const Dot &d = dots[size_t(y * kFine + j) * w + size_t(x * kFine + i)];
+                for (int k = 0; k < 3; ++k) c[k] += d.c[k];
+                a += d.a;
+            }
+            uint8_t *o = &rgba[(size_t(y) * kW + x) * 4];
+            for (int k = 0; k < 3; ++k) o[k] = uint8_t(std::clamp(a > 0 ? c[k] / a : 0.0f, 0.0f, 1.0f) * 255 + 0.5f);
+            o[3] = uint8_t(a / (kFine * kFine) * 255 + 0.5f);
+        }
+    return make_image(kW, kH, std::move(rgba));
 }
 
 std::vector<std::shared_ptr<const Car>> g_ready;  // newest last
 std::shared_ptr<const Car> g_last;
 std::future<std::shared_ptr<const Car>> g_loading;
 unsigned g_designs = 0, g_loading_designs = 0;
+
+struct Portrait { Want want; unsigned designs = 0; std::shared_ptr<const Image> image; };
+std::vector<Portrait> g_portraits;
+std::future<Portrait> g_painter;
+
+void find_folders() {
+    if (!g_disc.empty()) return;
+    const auto &studio = paint_studio::Studio::instance();
+    g_user = studio.user_data_root();
+    g_disc = !g_game_root.empty() ? g_game_root : !g_config.data_dir.empty() ? g_config.data_dir : studio.game_data_root();
+}
 }  // namespace
+
+std::shared_ptr<const Image> portrait(const Want &want) {
+    if (want.model.empty()) return {};
+    const auto of = [](const Want &w) { return std::find_if(g_portraits.begin(), g_portraits.end(), [&](const Portrait &p) { return p.want == w; }); };
+    if (g_painter.valid() && g_painter.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        Portrait made = g_painter.get();
+        if (const auto old = of(made.want); old != g_portraits.end()) *old = std::move(made);
+        else g_portraits.push_back(std::move(made));
+    }
+    const auto it = of(want);
+    if ((it == g_portraits.end() || it->designs != g_designs) && !g_painter.valid()) {
+        find_folders();
+        g_painter = std::async(std::launch::async, [want, designs = g_designs] {
+            const auto car = load(want);
+            return Portrait{want, designs, car ? draw_portrait(*car) : nullptr};
+        });
+    }
+    return it == g_portraits.end() ? nullptr : it->image;  // a design changed: the old picture stands until the new one is there
+}
 
 std::shared_ptr<const Car> get(const Want &want) {
     if (want.model.empty()) return {};
@@ -220,11 +346,7 @@ std::shared_ptr<const Car> get(const Want &want) {
             return g_last;
         }
     if (!g_loading.valid()) {
-        if (g_disc.empty()) {
-            const auto &studio = paint_studio::Studio::instance();
-            g_user = studio.user_data_root();
-            g_disc = !g_game_root.empty() ? g_game_root : !g_config.data_dir.empty() ? g_config.data_dir : studio.game_data_root();
-        }
+        find_folders();
         g_loading_designs = g_designs;
         g_loading = std::async(std::launch::async, load, want);
     }

@@ -86,8 +86,8 @@ class Workshop final : public frontend::Page, page_kit::Kit {
     }
 
     const std::string &track() const override { return track_; }
-    void draw(ImDrawList *dl, const Frame &f) override;
-    void prepare(const Frame &f) override { size(f); }
+    void draw(ImDrawList *dl, const frontend::Page::Frame &f) override;
+    void prepare(const frontend::Page::Frame &f) override { size(f); }
 
   private:
     // ---- model ---------------------------------------------------------------------------------
@@ -692,7 +692,7 @@ void Workshop::draw_footer() {
     footer(f);
 }
 
-void Workshop::draw(ImDrawList *dl, const Frame &f) {
+void Workshop::draw(ImDrawList *dl, const frontend::Page::Frame &f) {
     tick();
     dl_ = dl;
     size(f);

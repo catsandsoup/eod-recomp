@@ -321,7 +321,7 @@ class RacePages final : public ScreenPage {
         from_row_ = std::clamp(from_row_, 0, std::max(0, n - fits_));
         const int shown = std::min(fits_, n);
         const float row = 6 + 38 * text_, head = 24 + tall(kAll);
-        panel({b.x, b.y, b.w, head + row * float(shown) + 12}, points_ ? "The Eve so far" : title, note);
+        panel({b.x, b.y, b.w, head + row * float(shown) + 12}, !points_ ? title : quick_eve::stage() != quick_eve::Stage::None && quick_eve::over() ? "How the Eve ended" : "The Eve so far", note);
         const bool cars = b.w > 760 && text_ < 1.3f;
         const float number = 34 + wide(kStrong, "128"), end = b.x + b.w - 24;
         for (int i = 0; i < shown; ++i) {
@@ -340,13 +340,21 @@ class RacePages final : public ScreenPage {
             else if (over) right = race ? "Did not finish" : "Still going";
             const float rw = right.empty() ? 0 : fit(kBody, end, y, b.w * 0.4f, col(tone), right, 1);
             const float room = b.w - number - 48 - rw - 24;
-            const float name = fit(kStrong, b.x + number, y, cars ? room * 0.6f : room, col(e.local ? kAccent : kText), e.driver);
+            const float name = fit(kStrong, b.x + number, y, cars ? room * 0.6f : room, col(e.local ? kAccent : kText), named(e));
             if (cars && room - name > 150) fit(kBody, b.x + number + room * 0.62f, y, room * 0.36f, col(kGrey), e.car);
         }
         if (n > shown) {
             const float x = b.x + b.w - 10, h = row * float(shown), len = std::max(30.0f, h * float(shown) / float(n)), y = b.y + head + (h - len) * float(from_row_) / float(n - shown);
             dl_->AddRectFilled(P(x, y), P(x + 5, y + len), kAccent, 3 * u_);
         }
+    }
+
+    // The game calls a player "player1"; offline that is the name in Settings, or Player 1.
+    std::string named(const Entry &e) const {
+        const std::string &d = e.driver;
+        if (!e.local || d.size() != 7 || d.compare(0, 6, "player") || d[6] < '1' || d[6] > '4') return d;
+        const std::string &mine = menu_->cfg().nickname;
+        return d[6] == '1' && !mine.empty() ? mine : std::string("Player ") + d[6];
     }
 
     // ---- Results -----------------------------------------------------------------------------------
@@ -357,7 +365,7 @@ class RacePages final : public ScreenPage {
         Screen s;
         s.name = "replay"; s.title = ""; s.kind = Screen::Kind::Words; s.bare = s.over_race = true;
         std::string who;
-        for (const auto &e : board_.entries) if (e.slot == r.slot) who = e.driver + ", " + ordinal(e.place);
+        for (const auto &e : board_.entries) if (e.slot == r.slot) who = named(e) + ", " + ordinal(e.place);
         s.side = [this, r, who](const Box &b) {
             const std::string words = std::string(kCamera[std::clamp(r.camera, 0, 4)]) + (who.empty() ? "" : ", " + who);
             const float h = tall(kStrong) + 24, a = wide(kStrong, "Replay") + 16, w = std::min(b.w, a + wide(kBody, words) + 48);
@@ -473,7 +481,15 @@ class RacePages final : public ScreenPage {
             g.items.push_back(line("leave", "Leave the Eve", [this] { leave_eve(); }, true));
         }
         s.columns = {{g}};
-        if (board_.entries.empty()) s.side = [this](const Box &b) { panel({b.x, b.y, b.w, 24 + tall(kAll) + 70}, "Tonight", quick_eve::now().nights.empty() ? "Nobody has points yet" : "Points show after a race"); std::string all; for (const auto &n : quick_eve::now().events) all += (all.empty() ? "" : ", ") + n; fit(kBody, b.x + 24, b.y + 24 + tall(kAll) + 28, b.w - 48, kText, all); };
+        if (board_.entries.empty()) s.side = [this](const Box &b) {
+            const auto &e = quick_eve::now();
+            const float row = 14 + 40 * text_, head = 24 + tall(kAll);
+            panel({b.x, b.y, b.w, head + row * float(e.events.size()) + 16}, "Tonight", e.nights.empty() ? "Nobody has points yet" : "Points show after a race");
+            for (size_t i = 0; i < e.events.size(); ++i) {
+                const float y = b.y + head + row * (float(i) + 0.5f), at = i < e.nights.size() ? fit(kBody, b.x + b.w - 24, y, b.w * 0.25f, kGrey, "Skipped", 1) : 0;
+                fit(kBody, b.x + 24, y, b.w - at - 80, i == e.nights.size() ? kAccent : i < e.nights.size() ? kGrey : kText, std::to_string(i + 1) + ".  " + e.events[i]);
+            }
+        };
         else standings(s, "Standings", "After event " + std::to_string(e.nights.size()) + " of " + std::to_string(e.events.size()), true);
         s.back = [this] { leave_eve(); };
         s.hints.push_back({Key::B, done ? "Quick Race" : "Leave"});
@@ -607,7 +623,7 @@ class RacePages final : public ScreenPage {
 
     // ---- Career ------------------------------------------------------------------------------------
     uint32_t car_number(const std::string &name) const { for (const auto &c : s_.car_catalog) if (c.model == name) return c.vehicle_num; return 0; }
-    static std::string sum_of(const career_saves::Save &c) { return c.fresh ? "Not started yet" : "Ranked " + ordinal(c.rank) + ", " + dollars(c.money); }
+    static std::string sum_of(const career_saves::Save &c) { return c.fresh ? "Not started yet" : "Ranked " + ordinal(career_saves::shown_rank(c)) + ", " + dollars(c.money); }
     bool still_closing() {  // the race that was left is still being put away
         if (s_.ee_state <= MainMenuState) return false;
         sound_ = Sound::Error;
@@ -719,6 +735,7 @@ class RacePages final : public ScreenPage {
         for (const auto &o : pick_.options) {
             Item it;
             it.id = std::to_string(o.id); it.name = o.name; it.note = o.value; it.help = o.help; it.car = o.car;
+            if (o.car) it.model = o.name, it.garage = o.id;
             if (!o.track.empty()) it.picture = track_picture(o.track);
             if (it.picture.empty() && !it.car) it.picture = "menu:Kenyon";
             it.ticked = o.now;
@@ -757,6 +774,7 @@ class RacePages final : public ScreenPage {
         s.back = [this] { bump(-1, 0); };
         foot(s);
         s.hints.pop_back();
+        s.on[Key::Start] = [this] { finish_first(); };
         s.hints.push_back({Key::Start, "Continue"});
         return s;
     }

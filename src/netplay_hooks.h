@@ -5,6 +5,7 @@
 #include "netplay_slot_mask.h"
 #include "match_rules.h"
 #include <string>
+namespace unified_results { struct RaceResults; }
 namespace netplay_hooks {
 enum RaceRule { Turbo = 1, Chickens = 2, Invincible = 4, Durability = 8, ManualRecovery = 16 };
 inline int (*race_rules)() = nullptr; // -1 uses personal offline settings
@@ -45,6 +46,8 @@ inline uint32_t online_cheats(uint32_t native, bool battle, bool turbo, bool chi
 struct StartInfo { std::string event, track; uint32_t event_id = 0, seed = 0, car = 0; bool host = false; match_rules::Rules rules{}; };   // track/car set: direct start
 inline bool title_screen = false;
 inline bool main_selection_active = false;
+inline bool (*race_order)(uint32_t *order, uint32_t cars) = nullptr;            // online: the host's running order replaces the one given
+inline void (*official_results)(unified_results::RaceResults &) = nullptr;      // online: the host's places, times and laps
 inline bool (*race_running)() = nullptr;                      // an online race is under way: nothing may pause it
 inline double world_rate = 1.0;   // online guest: how much faster or slower the world runs to meet the host's clock
 inline void (*menu_enter)() = nullptr;                        // the native main menu loop starts / ends

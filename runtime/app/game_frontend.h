@@ -21,6 +21,25 @@ struct Player {
     uint64_t identity = 0;
     bool waiting = false;
     bool map_ready = true;
+    std::string driver, car;          // who, and what they drive
+    uint32_t vehicle_num = 0;         // the car's portrait
+    unsigned ping_ms = 0;
+    bool is_host = false, is_me = false;
+    int download_pct = 100;           // of the track and mods the lobby needs
+};
+
+// How an online event comes to its end.
+struct Ending {
+    enum class Stage { None, LeaderFinished, IFinished, Results, Returning } stage = Stage::None;
+    float seconds_left = -1;          // of this stage, < 0 = open
+    int my_place = 0, my_state = 0;   // my_state: netplay::EventFinishState
+    float my_time_s = -1;
+    std::string leader_name;
+    int still_racing = 0, total = 0;
+    int watching_slot = -1;           // the car the camera follows, -1 = my own
+    bool can_watch = false;           // Command::WatchNext
+    int skip_votes = 0, skip_needed = 0;   // Command::SkipResults
+    std::string next;                 // what follows
 };
 
 struct Option {
@@ -234,6 +253,7 @@ struct Snapshot {
     MutatorDraft mutator_draft;
     std::vector<LobbySlot> roster_slots;  // one per grid slot (battle_layout::kMaxCars)
     std::vector<ScoreboardRow> scoreboard;
+    Ending ending;
 };
 
 struct Command {
@@ -246,6 +266,8 @@ struct Command {
         CareerWarp, CareerSaveNow, NextRound, InstantRematch, ClassicPS2Menus, ToggleSplitP2,
         MakeHost,           // host: text = "slot:identity", as Kick; the lobby moves to that player
         Chat,               // text to everyone in the lobby
+        MutePlayer,         // text = "slot:identity", enabled = silence them on this computer
+        SkipResults, WatchNext,  // while Snapshot::ending says so
         LockRoom, LateJoin  // host admission gates (enabled = on); Start with enabled = start with unready players
     };
     Kind kind{};

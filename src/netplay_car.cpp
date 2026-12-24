@@ -280,7 +280,7 @@ void Remote::push(uint32_t tick, const State &s) {
         spacing_ = std::max(std::min(gap, 20.f), spacing_ + (gap - spacing_) * .1f);
         const float late = offset_ - arrival;
         offset_ -= late * (late < 0 ? 1.f : .03f);
-        jitter_ = std::max(std::max(late, 0.f), jitter_ * .985f);
+        jitter_ = std::max(std::max(late, 0.f), jitter_ * .998f);
     }
     ring_.push_back({tick, s});
     if (ring_.size() > 90) ring_.erase(ring_.begin(), ring_.begin() + 30);
@@ -356,7 +356,7 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     // Follow the target: ride its velocity and turn rate, and let a critically damped spring close what is left. One
     // spring at every size of error: a gain that changed with the distance made cars shake by a centimetre and a degree.
     constexpr float kDt = 1.f / 60.f;
-    const bool held = head_ - float(ring_.back().tick) >= kExtrapolateMax;   // sample() stands still from here on
+    const bool held = stalled() || head_ - float(ring_.back().tick) >= kExtrapolateMax;   // the target stands still from here on
     State moved = shown_;
     for (int i = 0; i < 3; ++i) {
         // A new snapshot corrects the speed in one step: hand the jump to the spring, so the car changes speed smoothly.

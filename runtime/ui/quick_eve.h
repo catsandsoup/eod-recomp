@@ -29,7 +29,7 @@ const Eve &now();
 bool over();        // every event is done
 
 void build();       // opens "My own Eve"
-void begin(const std::string &track, std::vector<std::string> events);
+void begin(std::string track, std::vector<std::string> events);
 void again();       // the same Eve from the start
 void racing();      // the next event was started
 void not_started(); // it could not start: back to the page before it

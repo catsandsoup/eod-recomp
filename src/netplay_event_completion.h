@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "netplay_slot_mask.h"
 
 namespace netplay {
@@ -61,6 +62,22 @@ private:
     uint32_t sampled_at_ = 0, best_rtt_ = 0, offset_ = 0;
 };
 
+// The length of a route: the best ping of the last 10 to 20 seconds. A laptop's radio leaves the network twice a
+// second (AirDrop); pings that meet those pauses drift in and out of step with them and say nothing about the route.
+class RoutePing {
+public:
+    void observe(uint32_t ping_ms, uint32_t now_ms) {
+        if (!known_ || now_ms - since_ >= 10000) { before_ = known_ ? best_ : ping_ms; best_ = ping_ms; since_ = now_ms; known_ = true; }
+        else if (ping_ms < best_) best_ = ping_ms;
+    }
+    bool known() const { return known_; }
+    uint32_t ms() const { return std::min(best_, before_); }
+
+private:
+    bool known_ = false;
+    uint32_t best_ = 0, before_ = 0, since_ = 0;
+};
+
 struct EventResultSlot {
     EventFinishState state = EventFinishState::Active;
     uint8_t rank = 0;
@@ -73,7 +90,24 @@ struct EventResultRow {
     uint8_t rank;
     std::string name;
     int32_t score = 0;
+    uint8_t laps = 0;                    // laps completed
+    uint32_t time_ms = 0, best_ms = 0;   // race time and best lap, 0 = none
 };
+
+// One car in the host's running order: the only ranking anybody shows in an online race.
+struct Standing {
+    uint8_t slot = 0;
+    EventFinishState state = EventFinishState::Active;
+    uint8_t laps = 0;
+    uint32_t time_ms = 0, best_ms = 0;
+};
+// Cars over the line go first, by race time; the rest keep the order they came in (their place on the track).
+inline void rank_standings(std::vector<Standing> &cars) {
+    std::stable_sort(cars.begin(), cars.end(), [](const Standing &a, const Standing &b) {
+        const bool fa = a.state == EventFinishState::Finished, fb = b.state == EventFinishState::Finished;
+        return fa != fb ? fa : fa && a.time_ms < b.time_ms;
+    });
+}
 
 class EventCompletion {
 public:
@@ -171,6 +205,7 @@ public:
     uint64_t deadline() const { return deadline_; }
     EventFinishState state(std::size_t slot) const { return slots_[slot].state; }
     uint8_t rank(std::size_t slot) const { return slots_[slot].rank; }
+    uint64_t observed_ms(std::size_t slot) const { return slots_[slot].observed_at_ms; }
 
 private:
     EventCompletionMode mode_ = EventCompletionMode::Native;

@@ -70,7 +70,7 @@ public:
     // and a car that ran out of road earlier stood still, then leapt.
     static constexpr float kExtrapolateMax = 45.f;
     static constexpr unsigned kStallSteps = 30;   // half a second without a newer snapshot
-    static constexpr float kSpring = 12.f, kSpringFar = 24.f, kSpringUp = 10.f;   // per second; far = 8 m off
+    static constexpr float kSpring = 7.f, kSpringFar = 24.f, kSpringUp = 10.f;   // per second; far = 8 m off
     void push(uint32_t tick, const State &s);
     bool ready() const { return !ring_.empty(); }
     float proximity_to(const State &car) const;
@@ -83,6 +83,7 @@ public:
     float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
     // The sender's tick on this machine's step clock, with arrival jitter removed.
     uint32_t local_tick(uint32_t sender_tick, uint32_t local_now) const;
+    float jitter() const { return jitter_; }       // steps the latest packets came late
     float newest_tick() const { return ring_.empty() ? 0.f : (float)ring_.back().tick; }
 private:
     struct Entry { uint32_t tick; State s; };

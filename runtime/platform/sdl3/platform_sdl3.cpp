@@ -436,9 +436,7 @@ void platform_fatal_message(const char *msg) {
     if (g_audio) SDL_PauseAudioStreamDevice(g_audio);  // the stopped game would otherwise loop its last buffer
 #ifndef EOD_DISPLAY_BACKEND_TEST
     // Plain words only; the technical message is in crash.log.
-    if (!overlay_fatal_screen("SOMETHING WENT WRONG",
-                              "The game ran into a problem and has to start over. "
-                              "Choose RETURN TO TITLE SCREEN to start the game again.")) {
+    if (!overlay_fatal_screen("The game stopped", "It ran into a problem and has to start over. What went wrong is written down in crash.log.")) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Eve of Destruction", msg, g_window);
         app_exit(3);
     }

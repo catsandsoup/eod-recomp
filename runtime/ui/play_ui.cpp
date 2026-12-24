@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "../../src/battle_layout.h"
+#include "../../src/career_saves.h"
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
 #include "../../src/special_events.h"
@@ -35,7 +36,6 @@ const char *const kTop[] = {"Home", "Career", "Quick Race", "Multiplayer", "Work
 const char *const kSections[] = {"Mode", "Weapons", "Physics", "Drivers"};
 constexpr ImU32 kSeatCol[4] = {rgb(0xffab47), rgb(0x5fb0ff), rgb(0x7ddb7a), rgb(0xe58bff)};
 constexpr ImU32 kSeatInk = rgb(0x10131a);
-constexpr float kRest = 0.62f, kTilt = 0.14f;  // how a car stands before anyone turns it
 
 struct Words2 { const char *name, *about; };
 constexpr Words2 kTracks[] = {
@@ -176,7 +176,7 @@ class Play final : public HubPage, page_kit::Kit {
         else if (view_ == View::Join) join_input(given);
         else if (view_ == View::Rules) rules_input(in);
         else shelf_input(in);
-        turn_input(given);
+        turn_car(given);
         if (sound_ != Sound::None) fx.sound = sound_;
         sync();
         fx_ = nullptr;
@@ -346,7 +346,7 @@ class Play final : public HubPage, page_kit::Kit {
         Menu &m = *menu_;
         if (view_ == View::Home) {
             const auto &career = snap_.career;
-            add("", {{.id = "home_card:0", .name = "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career.rank) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
+            add("", {{.id = "home_card:0", .name = "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career_saves::rank()) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
                      {.id = "home_card:5", .name = "Dares and Feats", .note = std::to_string(dares::won_count()) + " of 26 dares won", .picture = "menu:Gilroy", .card = 5},
                      {.id = "home_card:2", .name = "Quick Race", .note = "1 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
@@ -371,7 +371,7 @@ class Play final : public HubPage, page_kit::Kit {
             if (!split()) {
                 const int paints = std::max(1, m.paint_count(0));
                 who.push_back({.id = "paint", .name = "Paint", .note = "On your " + car_name(seat(0).car_model), .value = paint_name(seat(0).vehicle_num, seat(0).paint, m.paint_count(0)), .meter = float(seat(0).paint + 1) / float(paints)});
-                who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, Paint Shop", .picture = "menu:garage", .value = "Tune and paint"});
+                who.push_back({.id = "garage", .name = "Garage", .note = "Upgrades, paint", .picture = "menu:garage", .value = "Tune and paint"});
             }
             if (eve_fits()) who.push_back({.id = "events", .name = "How long", .note = eve() ? "Points decide the winner" : "Or a whole Eve", .value = eve() ? "Eve of " + std::to_string(m.cfg().quick_events) : "One race", .meter = float(m.cfg().quick_events / 2) / 3});
             cols_ = std::max({cols_, int(race.size()), int(who.size())});
@@ -714,30 +714,6 @@ class Play final : public HubPage, page_kit::Kit {
         sound_ = fx.sound;
         if (!menu_->toast().empty() && fx.sound == Sound::Error) say(menu_->toast());
     }
-    // The right stick or a drag on the car turns it; letting go of a drag lets it roll out.
-    void turn_input(const Input &in) {
-        const float dt = std::clamp(now_ - turn_t_, 0.0f, 0.1f);
-        turn_t_ = now_;
-        const bool free = car_shown_ && !dialog_open_ && !racing_;
-        if (in.mouse_down && !dragging_ && in.click && free && in.mx > X(W_ * 0.42f) && in.my > Y(120) && in.my < Y(545) && !hit(in, AreaButton) && !hit(in, AreaMore)) { dragging_ = true; drag_x_ = in.mx; drag_y_ = in.my; }
-        if (!in.mouse_down) dragging_ = false;
-        if (dragging_) {
-            const float dx = (in.mx - drag_x_) / u_ * 0.0062f, dy = (in.my - drag_y_) / u_ * 0.003f;
-            drag_x_ = in.mx, drag_y_ = in.my;
-            yaw_ -= dx;
-            pitch_ += dy;
-            if (dt > 0) spin_ += (-dx / dt - spin_) * std::min(1.0f, dt * 18);
-        } else {
-            const auto curve = [](float v) { return v * std::fabs(v); };
-            const float want = free ? -curve(in.turn) * 3.4f : 0;
-            spin_ += (want - spin_) * std::min(1.0f, dt * (std::fabs(want) > 0.01f ? 12.0f : 4.5f));
-            if (std::fabs(spin_) < 0.002f) spin_ = 0;
-            yaw_ += spin_ * dt;
-            if (free) pitch_ += curve(in.tilt) * 0.9f * dt;
-        }
-        pitch_ = std::clamp(pitch_, 0.02f, 0.62f);
-    }
-
     // The fly-by film of the track on show, once it has been there long enough not to be passing by.
     uint32_t film() {
         const bool here = !car_shown_ && !racing_ && (view_ == View::Race || (view_ == View::Pick && sub_ == Sub::MapBrowser));
@@ -747,7 +723,6 @@ class Play final : public HubPage, page_kit::Kit {
     }
 
     // ---- drawing ---------------------------------------------------------------------------------
-    bool show_car(const Words &w);
     void draw_header();
     void draw_words();
     void draw_shelves();
@@ -786,39 +761,7 @@ class Play final : public HubPage, page_kit::Kit {
     std::map<std::string, crisp::Glide> focus_, meters_;
     std::map<std::string, std::pair<std::string, float>> values_;  // what each setting last read, and since when
     int step_dir_ = 1;
-
-    bool car_shown_ = false, dragging_ = false;
-    float yaw_ = kRest, pitch_ = kTilt, spin_ = 0, turn_t_ = 0, drag_x_ = 0, drag_y_ = 0;
-    std::shared_ptr<const menu_car::Car> car_;
-    std::shared_ptr<const menu_model::View> model_;
-    std::array<float, 5> model_at_{};
 };
-
-// Puts the car on show; false until its model is read (the picture stays up meanwhile).
-bool Play::show_car(const Words &w) {
-    if (!w.car || !menu_model::available()) return false;
-    const auto origin = split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo;
-    const auto car = menu_car::get({w.model, w.car, native_garage::design_slot(origin, w.seat)});
-    if (!car || !car->mesh) return false;
-    int pw, ph;
-    picture_box(pw, ph);
-    const std::array<float, 5> at{yaw_, pitch_, float(pw), float(ph), view_ == View::Race ? 0.21f : 0.10f};  // Quick Race has less room under it
-    if (car != car_ || at != model_at_ || !model_) {
-        car_ = car;
-        model_at_ = at;
-        auto v = std::make_shared<menu_model::View>();
-        v->mesh = car->mesh;
-        v->coats = car->coats;
-        v->w = pw;
-        v->h = ph;
-        v->centre_x = 0.12f;
-        v->centre_y = at[4];
-        menu_model::orbit(*v, yaw_, pitch_, view_ == View::Race ? 0.94f : 1.0f);
-        model_ = v;
-        menu_model::show(model_);
-    }
-    return true;
-}
 
 void Play::draw_header() {
     const bool main = view_ == View::Home || view_ == View::Race, tight = narrow();
@@ -888,7 +831,7 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
     std::string value = c.value;
     if (c.car || !c.model.empty()) {  // the game's own portrait, cropped to fill
         crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
-        const auto pic = ui_preview::car(c.car);
+        const auto pic = car_portrait({c.model, c.car, native_garage::design_slot(split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo, menu_->car_browser_seat())});
         if (pic.ok()) {
             const float want = (p1.x - t0.x) / (p1.y - t0.y), have = pic.aspect;
             const float fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
@@ -966,7 +909,7 @@ void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, flo
     bool art = false;
     crisp::box(dl_, t0, t1, r, ink(crisp::mix(rgb(0x2a323f), rgb(0x5a4022), focus)), ink(crisp::mix(rgb(0x181d26), rgb(0x3a2a18), focus)));
     if (c.car) {
-        if (const auto pic = ui_preview::car(c.car); pic.ok()) {
+        if (const auto pic = car_portrait({c.model, c.car, native_garage::design_slot(split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo, menu_->car_browser_seat())}); pic.ok()) {
             const ImVec2 q0(std::max(t0.x, t1.x - (t1.y - t0.y) * 1.72f), t0.y);
             const float want = (t1.x - q0.x) / (t1.y - q0.y), have = pic.aspect, fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
             dl_->AddImageRounded(ImTextureID(pic.tex), q0, t1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f), ink(IM_COL32(v, v, v, 255)), r);
@@ -1223,7 +1166,9 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
     spots_.clear();
     dl_->Flags |= ImDrawListFlags_AntiAliasedLines | ImDrawListFlags_AntiAliasedFill;
     next_ = words();
-    car_shown_ = show_car(next_);
+    const auto origin = split() ? native_garage::Origin::SplitScreen : native_garage::Origin::Solo;
+    const bool setup = view_ == View::Race;  // less room under the car
+    show_car({next_.model, next_.car, native_garage::design_slot(origin, next_.seat)}, setup ? 0.21f : 0.10f, setup ? 0.94f : 1.0f);
     backdrop(car_shown_ ? kLiveCar : next_.picture, view_ == View::Join || view_ == View::Rules, film());
     if (view_ == View::Rules) dl_->AddRectFilled(P(-ox_ / u_, 0), P(W_ + ox_ / u_, 1080), rgb(0x0d0f12, 150));
     draw_header();

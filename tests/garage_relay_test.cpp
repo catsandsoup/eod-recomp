@@ -83,6 +83,15 @@ int main() {
         b.packet(2, 'H', room + cookie, 1);
         require(!b.relay.rooms(), "a cookie only works from its own address");
     }
+    {   // The game crashed while hosting, and hosts again from the same address before the old room expires.
+        Bench b; b.admit(1, 'H', room);
+        const std::string key(20, 'n');
+        const std::string cookie = b.packet(1, 'H', key + std::string(16, '\0'), 9)[0].body();
+        const auto again = b.packet(1, 'H', key + cookie, 9);
+        require(again.size() == 1 && again[0].kind() == 'R', "a restarted host gets its new room at once");
+        require(b.relay.rooms() == 1 && b.admit(2, 'j', key)[0].kind() == 'R', "friends can join the restarted host");
+        require(b.admit(3, 'j', room)[0].body() == "N", "the dead room is gone");
+    }
     {
         Bench b(false);
         b.admit(1, 'H', room);

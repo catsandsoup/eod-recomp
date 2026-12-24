@@ -223,6 +223,9 @@ private:
     void enroll(const Address &from, char kind, const Token &token, const uint8_t *body, size_t size, double now) {
         if (size != 36) return;
         if (!proven(from, token, kind + text(token.data(), token.size()) + text(body, 20), body + 20, now)) return;
+        // The cookie proves this is the same address, so a different token is the same computer starting over
+        // (the game crashed or was closed by force). Its old membership must not hold the address for a lease.
+        if (const auto old = members_.find(from); old != members_.end() && !same(old->second.token, token)) remove(from);
         Key key; std::copy_n(body, 20, key.begin());
         if (kind != 'H') if (const auto alias = aliases_.find(key); alias != aliases_.end()) key = alias->second;
         auto room = rooms_.find(key);

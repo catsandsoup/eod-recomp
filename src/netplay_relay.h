@@ -52,7 +52,7 @@ public:
     void admit(const std::string &attempt, uint64_t now);
     void welcomed(int fd) const { transmit(fd, 'F', nullptr, 0); }
     bool has_joining_guest(uint64_t now) const;
-    char error() const { return error_; }
+    char error() const { return error_; }   // 'S': the server knows this address but ignores it (an older game's room still holds it)
 
 private:
     struct Resolution;
@@ -67,6 +67,7 @@ private:
     struct Admission { uint64_t until; bool finished; };
     std::map<std::string, Admission> admissions_;
     char error_ = 0;
+    unsigned unheard_ = 0;   // proven requests sent in a row without any answer
     std::vector<PublicLobby> lobbies_, pages_;
     ListState list_state_ = ListState::Loading;
     uint64_t rtt_ = 0, asked_at_ = 0, refresh_at_ = 0;

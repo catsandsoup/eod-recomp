@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+bool session_test_auto_drive(); // The computer drives this player's car: 1 = the one-lap fixture below, 2 = whole races as chosen in the lobby.
 bool session_test_native_lap(); // Headless native-driver integration fixture.
 
 struct SessionRequest {

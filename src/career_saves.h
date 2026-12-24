@@ -19,6 +19,7 @@ const std::vector<Save> &list();
 const Save &current();
 int money();  // of the Career being played, this moment
 int rank();   // the same, 1 = best
+int shown_rank(const Save &save);  // as the dial in the town shows it once that save is played
 
 // Only while no Career is being driven (the game's memory is loaded again). False: nothing changed, `why` says it plainly.
 bool load(const std::string &id, std::string &why);

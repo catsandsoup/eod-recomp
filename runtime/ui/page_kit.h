@@ -2,6 +2,7 @@
 // the picture behind the page, tabs, dialogs, toasts, the selection ring and the "Starting the race" picture.
 // A page derives from Kit. Positions are design units: the page is 1080 high and W_ (1440..3840) wide.
 #pragma once
+#include <array>
 #include <functional>
 #include <map>
 #include <string>
@@ -9,6 +10,8 @@
 
 #include "crisp.h"
 #include "frontend.h"
+#include "../../src/menu_car.h"
+#include "ui_preview.h"
 
 namespace page_kit {
 
@@ -36,6 +39,9 @@ using Hints = std::vector<std::pair<Key, std::string>>;
 std::string upper(std::string t);
 double seconds();
 void pass(double s);  // moves that clock on, so a test need not wait for a page to arrive
+
+// A car for a tile: the disc's portrait, or for a car that has none (the Career's) one drawn from its model and paint.
+ui_preview::Pic car_portrait(const menu_car::Want &want);
 
 struct Option { std::string label, note; std::function<void()> run; bool danger = false; };
 struct Dialog {
@@ -88,6 +94,10 @@ class Kit {
     static constexpr const char *kLiveCar = "car";
     // film: a moving picture that fades in over the still one (0 = none).
     void backdrop(const std::string &path, bool full = false, uint32_t film = 0);
+    // Puts a car on show as kLiveCar; false until its model is read (the picture stays up meanwhile). low: how far its
+    // middle stands above the picture's.
+    bool show_car(const menu_car::Want &want, float low = 0.10f, float zoom = 1);
+    void turn_car(const Input &in);  // the right stick or a drag turns it; letting go of a drag lets it roll out
     float backdrop_shape() const { return W_ * 0.78f / 844; }
     void picture_box(int &w, int &h) const { w = int(W_ * 0.78f * u_ + 0.5f); h = int(844 * u_ + 0.5f); }  // pixels
     // The strip of tabs with its LB / RB; returns where it ends.
@@ -116,6 +126,7 @@ class Kit {
     float race_t_ = 0;
     float press_t_ = -9;
     bool ring_ready_ = false, line_ready_ = false;
+    bool car_shown_ = false;
 
   private:
     std::string toast_, race_title_, race_pic_, race_line_;
@@ -131,6 +142,12 @@ class Kit {
     std::vector<Layer> layers_;
     uint32_t film_ = 0;
     crisp::Glide film_in_;
+    static constexpr float kRest = 0.62f, kTilt = 0.14f;  // how a car stands before anyone turns it
+    bool car_drag_ = false;
+    float yaw_ = kRest, pitch_ = kTilt, spin_ = 0, turn_t_ = 0, drag_x_ = 0, drag_y_ = 0;
+    std::shared_ptr<const menu_car::Car> car_;
+    std::shared_ptr<const menu_model::View> model_;
+    std::array<float, 6> model_at_{};
 };
 
 }  // namespace page_kit

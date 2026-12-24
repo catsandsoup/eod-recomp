@@ -72,6 +72,13 @@ void f_00113FF8(void) {
     if (enabled) g_editor_native_frame.end_draw();
 }
 
+// The dial: its own units flag (+0x6C, 0 MPH) was only ever set by a debug menu, so Settings > Game answers here.
+void f_00127050_orig(void);
+void f_00127050(void) {
+    ee_w32(g_ee.r[4].uw[0] + 0x6C, g_config.kph);
+    f_00127050_orig();
+}
+
 void f_00106338_orig(void);
 void f_00106338(void) {
     const bool enabled = editor_test_startup::state().enabled();

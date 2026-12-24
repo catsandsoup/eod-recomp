@@ -23,6 +23,7 @@
 #include "core/memory.h"
 #include "added_car_files.h"
 #include "netplay_car.h"
+#include "netplay_hooks.h"
 #include "netplay_puppet.h"
 #include "session_start.h"
 
@@ -164,6 +165,7 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
     std::stable_sort(out.entries.begin(), out.entries.end(), [](const Entry &a, const Entry &b) {
         return a.place != b.place ? a.place < b.place : a.slot < b.slot;
     });
+    if (netplay_hooks::official_results) netplay_hooks::official_results(out);
     return out;
 }
 

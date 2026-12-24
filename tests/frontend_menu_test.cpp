@@ -13,6 +13,7 @@
 #include "ui/page_kit.h"
 #include "ui/overlay.h"
 #include "ui/play_ui.h"
+#include "ui/quick_eve.h"
 #include "ui/race_screens.h"
 #include "ui/results_screen.h"
 #include "ui/track_film.h"
@@ -44,7 +45,7 @@ bool overlay_platform_open_folder(const std::string &) { return true; }
 void platform_get_controller(int, HostPadState *out) { *out = {}; }
 std::string g_game_root;
 namespace menu_model { void orbit(View &, float, float, float) {} void show(std::shared_ptr<const View>) {} bool available() { return false; } }
-namespace menu_car { std::shared_ptr<const Car> get(const Want &) { return {}; } void designs_changed() {} }
+namespace menu_car { std::shared_ptr<const Car> get(const Want &) { return {}; } std::shared_ptr<const menu_model::Image> portrait(const Want &) { return {}; } void designs_changed() {} }
 namespace track_film { void set_folder(const std::string &) {} uint32_t play(const std::string &, float) { return 0; } bool still(const std::string &, std::vector<uint8_t> &, int &, int &) { return false; } }
 namespace ui_preview { Pic car(uint32_t) { return {}; } std::string added_track_picture(const std::string &) { return {}; } }
 namespace event_pictures { std::string dare(int) { return {}; } std::string event(const std::string &) { return {}; } std::string party(int) { return {}; } }
@@ -57,6 +58,8 @@ static std::vector<Save> saves{{.id = "a", .name = "Career 1", .current = true, 
 const std::vector<Save> &list() { return saves; }
 const Save &current() { return saves[0]; }
 int money() { return 0; }
+int rank() { return 40; }
+int shown_rank(const Save &save) { return save.rank; }
 bool load(const std::string &, std::string &) { return true; }
 bool start_new(std::string &) { saves[0].fresh = true; return true; }
 bool copy(const std::string &, std::string &) { return true; }
@@ -739,6 +742,18 @@ int main() {
                 CHECK(!cm.update(in).close && cm.hub());
             }
         }
+        {   // An Eve offers each mode once under its plain name, and Drive again keeps the track.
+            const auto kept = net->snap.retail_track_events;
+            net->snap.retail_track_events[0] = {"Battle (1v1, humans only)", "Figure-8", "Battle (4 AI)", "Battle (8 AI)"};
+            CHECK((cm.events_on(net->snap.retail_tracks[0]) == std::vector<std::string>{"Figure-8", "Battle"}));
+            net->snap.retail_track_events = kept;
+            quick_eve::begin("Gilroy", {"Figure-8", "Battle"});
+            quick_eve::skip(); quick_eve::skip();
+            CHECK(quick_eve::over());
+            quick_eve::again();
+            CHECK(!quick_eve::over() && quick_eve::now().track == "Gilroy" && quick_eve::now().events.size() == 2);
+            quick_eve::leave();
+        }
         // Career: Pause has Save, the Paint Shop and the places; leaving asks, with Stay first
         net->snap.ee_state = 6;
         cm.set_quick_rail(true);
@@ -908,6 +923,9 @@ int main() {
         s.map_downloading = false;
         start();
         CHECK(net->got.back().kind == CK::Ready && net->got.back().enabled);
+        const auto readies = net->count(CK::Ready);
+        look(o); in = none(); in.key = 'S'; o.update(in);  // the key drawn on the button
+        CHECK(net->count(CK::Ready) == readies + 1);
         fx = press(o, "garage");
         CHECK(fx.open_paint_shop && !fx.close && fx.garage_request.origin == native_garage::Origin::Online && fx.garage_request.vehicle_id == 866);
         s.ready = true;

@@ -193,6 +193,7 @@ void Board::move(const Screen &s, int dx, int dy, bool wheel) {
 
 void Board::input(const Screen &s, const Input &in) {
     lay(s);
+    turn_car(in);
     if (dialog_open_) { dialog_input(in); return; }
     const int at = find(s);
     if (!in.mouse_down) dragging_.clear();
@@ -230,6 +231,7 @@ void Board::input(const Screen &s, const Input &in) {
         if (k == Key::LT) turn = -1;
         if (k == Key::RT) turn = 1;
     }
+    if (in.key == 'S' && s.on.count(Key::Start)) more.close = true;  // the S shown beside Start on a keyboard
     const int now = find(s);
     const Item *it = now < 0 ? nullptr : slots_[size_t(now)].it;
     if (more.back) { sound_ = Sound::Back; from_ = -1; if (s.back) { const auto back = s.back; back(); } return; }
@@ -398,7 +400,7 @@ void Board::draw_tile(const Slot &sl, float y, float f, float in) {
     bool art = false;
     if (it.car) {
         crisp::box(dl_, t0, p1, r, col(rgb(0x2c3441)), col(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
-        if (const auto pic = ui_preview::car(it.car); pic.ok()) {
+        if (const auto pic = car_portrait({it.model, it.car, 0, it.garage}); pic.ok()) {
             const float want = (p1.x - t0.x) / (p1.y - t0.y), have = pic.aspect, fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
             dl_->AddImageRounded(ImTextureID(pic.tex), t0, p1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f), tint, r, ImDrawFlags_RoundCornersTop);
             art = true;
@@ -440,7 +442,7 @@ void Board::draw_setting(const Slot &sl, float y, float f, float in) {
     const ImVec2 t0(sx(sl.x), sy(y)), t1(sx(sl.x + sl.w), sy(y + sl.h));
     plate(t0, t1, r, f, in);
     if (!contrast_ && it.car) {
-        if (const auto pic = ui_preview::car(it.car); pic.ok()) {
+        if (const auto pic = car_portrait({it.model, it.car, 0, it.garage}); pic.ok()) {
             const ImVec2 q0(std::max(t0.x, t1.x - (t1.y - t0.y) * 1.72f), t0.y);
             const float want = (t1.x - q0.x) / (t1.y - q0.y), have = pic.aspect, fu = have > want ? want / have : 1, fv = have > want ? 1 : have / want, du = pic.u1 - pic.u0, dv = pic.v1 - pic.v0;
             dl_->AddImageRounded(ImTextureID(pic.tex), q0, t1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f), col(rgb(0xdddddd)), r);
@@ -527,7 +529,8 @@ void Board::draw_key(const Slot &sl, float y, float f, float in) {
 
 void Board::prompts(const Screen &s) {
     const Hints dialog{{Key::A, dialog_.number ? "Done" : "Select"}, {Key::B, dialog_.back}};
-    const Hints &h = dialog_open_ ? dialog : s.hints;
+    Hints h = dialog_open_ ? dialog : s.hints;
+    if (car_shown_ && !dialog_open_) h.insert(h.end() - (h.empty() ? 0 : 1), {Key::Stick, "Turn"});
     const auto need = [&](float gap) {
         float w = 0;
         for (const auto &[k, l] : h) w += glyph_width(k) + 11 + (l.empty() ? 0 : wide(kBody, l) + gap);
@@ -561,11 +564,13 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
     else if (s.over_race) {
         dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0x0d0f12, contrast_ ? 235 : 120));
         const float e0 = -ox_ / u_, e1 = W_ + ox_ / u_;
-        fade(e0, 0, W_ * 0.6f, 1080, rgb(0x0d0f12, 225), rgb(0x0d0f12, 0), true);
+        fade(e0, 0, W_ * 0.6f, 1080, rgb(0x0d0f12, 242), rgb(0x0d0f12, 0), true);
         fade(e0, 700, e1, 1080, rgb(0x0d0f12, 0), rgb(0x0d0f12, 235), false);
     } else {
         std::string picture = !s.picture.empty() ? s.picture : it ? it->picture : "";
-        backdrop(picture, false);
+        const bool live = !contrast_ && s.picture.empty() && it && it->car && show_car({it->model, it->car, 0, it->garage}, 0.21f, 0.94f);
+        if (!live) car_shown_ = false;
+        backdrop(live ? kLiveCar : picture, false);
         if (contrast_) dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0, 225));
         else if (s.kind == K::Lines || s.kind == K::Keys) dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0x0d0f12, 150));
     }

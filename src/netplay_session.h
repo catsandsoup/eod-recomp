@@ -81,6 +81,8 @@ public:
     bool step_allowed() const;                    // false while online grid is blocked/aborting
     void race_frame();                            // after native frame publication, before the exit gate
     const std::vector<EventResultRow> *event_results() const;
+    bool race_order(uint32_t *order, uint32_t cars);   // puts the host's running order over the one worked out here
+    void official_results(unified_results::RaceResults &out) const;
     const std::string &last_error() const { return error_; }
     std::string strip() const;
     std::vector<names::Tag> driver_tags();

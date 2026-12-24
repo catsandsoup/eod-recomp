@@ -1282,12 +1282,12 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
         for (uint32_t i = 0; i < n; ++i) {
             const auto &c = motion_watch::car(i);
-            arr.push_back({i, c.human, c.remote, c.steps, c.hops, c.worst_hop * 100.f, c.worst_tick, c.turn_hops, c.worst_turn, c.frozen, c.placed});
+            arr.push_back({i, c.human, c.remote, c.steps, c.hops, c.worst_hop * 100.f, c.worst_tick, c.turn_hops, c.worst_turn, c.frozen, c.placed, c.surges, c.worst_surge, c.surge_steps ? c.surge_sum / c.surge_steps : 0.f});
         }
         const auto clock = motion_watch::clock();
         if (read_boolish(req, "reset", false)) motion_watch::reset();
         Json r = make_base_reply(req, true);
-        r["fields"] = {"slot", "human", "remote", "steps", "hops", "worst_hop_cm", "worst_tick", "turn_hops", "worst_turn_deg", "times_frozen", "placed"};
+        r["fields"] = {"slot", "human", "remote", "steps", "hops", "worst_hop_cm", "worst_tick", "turn_hops", "worst_turn_deg", "times_frozen", "placed", "surges", "worst_surge_pct", "mean_surge_pct"};
         r["cars"] = std::move(arr);
         r["clock"] = {{"steps", clock.steps}, {"late", clock.late}, {"doubled", clock.doubled}, {"skipped", clock.skipped}, {"worst_ms", clock.worst_ms}};
         finish_req(pr, std::move(r));

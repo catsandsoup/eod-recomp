@@ -16,7 +16,9 @@ struct Item {
     std::string id, name, note;    // note: the second line of a tile, small grey words on a line
     std::string value, help;       // help: the sentence in the heading while this is chosen
     std::string picture;           // crisp::picture path
-    uint32_t car = 0;              // a car's portrait
+    uint32_t car = 0;              // a car's portrait, and with `model` the car itself behind the page
+    std::string model;             // session_catalog::Vehicle::name
+    int garage = -1;               // its place in the Career's garage: it wears that design
     int span = 0;                  // a setting tile, this many twelfths wide; 0 = a picture tile
     float bar = -1;                // 0..1: how far along its range
     bool toggle = false, on = false, ticked = false, red = false, quiet = false;  // quiet: the heading leaves the value out

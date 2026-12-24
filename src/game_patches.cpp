@@ -905,3 +905,49 @@ void game_patches_vblank() {
         platform_set_aspect(aspect);
     }
 }
+
+// Running order of a race: 0xA2400 lists the driver slots, first car first. The game bubble-sorts it on every step from
+// what this computer sees. Online the host's order goes in instead, and the rest of the function (leader, callbacks)
+// works from that. Driver: +0x30 progress, +0x3C over the line, +0x40 laps.
+static bool g_order_given = false;
+extern "C" void f_001BB680_orig(void);
+extern "C" void f_001BB680(void) {   // may car a0 pass car a1
+    if (g_order_given) { g_ee.r[2].ud[0] = 0; return; }
+    f_001BB680_orig();
+}
+extern "C" void f_001B7560_orig(void);
+extern "C" void f_001B7560(void) {
+    const uint32_t cars = ee_r32(0x0048522C);
+    if (!netplay_hooks::race_order || !netplay_hooks::event_active || !netplay_hooks::event_active() || cars < 2 || cars > battle_layout::kMaxCars) { f_001B7560_orig(); return; }
+    uint32_t order[battle_layout::kMaxCars], driver[battle_layout::kMaxCars];
+    for (uint32_t i = 0; i < cars; ++i) {
+        order[i] = ee_r32(battle_layout::kContestRankA + 4 * i);
+        driver[i] = ee_r32(battle_layout::kDriverTable + 4 * i);
+        if (!driver[i] || (driver[i] & 3) || driver[i] > EE_RAM_SIZE - 0x100) { f_001B7560_orig(); return; }
+    }
+    const auto saved = g_ee;
+    const auto passes = [&](uint32_t a, uint32_t b) {
+        if (a >= cars || b >= cars) return false;
+        g_ee.r[4].ud[0] = a; g_ee.r[5].ud[0] = b;
+        f_001BB680_orig();
+        if (!g_ee.r[2].ud[0]) return false;
+        const uint32_t da = driver[a], db = driver[b];
+        if (!ee_r32(da + 0x3C) && !ee_r32(db + 0x3C)) {
+            const int32_t la = int32_t(ee_r32(da + 0x40)), lb = int32_t(ee_r32(db + 0x40));
+            if (la != lb) return la > lb;
+        }
+        return ee_r32(db + 0x30) < ee_r32(da + 0x30);
+    };
+    bool moved = true;
+    for (uint32_t pass = 0; moved && pass <= cars; ++pass) {
+        moved = false;
+        for (uint32_t i = cars - 1; i > 0; --i)
+            if (passes(order[i], order[i - 1])) { std::swap(order[i], order[i - 1]); moved = true; }
+    }
+    g_ee = saved;
+    netplay_hooks::race_order(order, cars);
+    for (uint32_t i = 0; i < cars; ++i) ee_w32(battle_layout::kContestRankA + 4 * i, order[i]);
+    g_order_given = true;
+    f_001B7560_orig();
+    g_order_given = false;
+}

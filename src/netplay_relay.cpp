@@ -140,6 +140,7 @@ void GarageRelay::poll(int fd, uint64_t now) {
         std::array<uint8_t, 36> request;
         std::copy(key_.begin(), key_.end(), request.begin());
         std::copy(cookie_.begin(), cookie_.end(), request.begin() + 20);
+        if (host_ && cookie_ != decltype(cookie_){} && ++unheard_ > 4) error_ = 'S';
         transmit(fd, host_ ? 'H' : force_ ? 'j' : 'J', request.data(), request.size());
     }
 }
@@ -152,6 +153,7 @@ bool GarageRelay::receive(const sockaddr_in &source, uint8_t *packet, int &size,
         !std::equal(token_.begin(), token_.end(), packet + 5)) return true;
     auto body = packet + kHeader;
     const size_t n = static_cast<size_t>(received) - kHeader;
+    unheard_ = 0;
     presence_key_.clear();
     switch (packet[4]) {
     case 'Q':

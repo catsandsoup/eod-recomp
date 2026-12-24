@@ -7,6 +7,27 @@
     if (!(condition)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #condition); std::exit(1); } \
 } while (false)
 
+// One page after another, each with its length, as they arrive.
+static void put_rows(netplay::Writer &w, const std::vector<netplay::EventResultRow> &rows) {
+    for (uint8_t page = 0; page < netplay::event_results_page_count(rows.size()); ++page) {
+        netplay::Writer one; netplay::put_event_results_page(one, rows, page);
+        w.u16(uint32_t(one.b.size())); w.b.insert(w.b.end(), one.b.begin(), one.b.end());
+    }
+}
+static bool get_rows(netplay::Reader &r, std::vector<netplay::EventResultRow> &rows) {
+    std::vector<netplay::EventResultRow> all;
+    for (uint8_t next = 0, pages = 1; next < pages; ++next) {
+        const size_t size = r.u16();
+        if (!r.ok || size_t(r.e - r.p) < size) return false;
+        netplay::Reader one(r.p, size); r.p += size;
+        uint8_t total = 0, page = 0; std::vector<netplay::EventResultRow> part;
+        if (!netplay::get_event_results_page(one, total, page, pages, part) || page != next) return false;
+        for (auto &row : part) all.push_back(std::move(row));
+    }
+    if (r.p != r.e || !netplay::validate_assembled_event_results(all)) return false;
+    rows = std::move(all);
+    return true;
+}
 int main() {
     using namespace netplay;
     constexpr uint64_t second = 1000000;
@@ -102,6 +123,18 @@ int main() {
     clock.observe(18, 750, 999);
     CHECK(clock.host_ms(10) == 110);
 
+    // Pings every 0.5 s against a radio that is away 95 ms every 0.524 s: they drift through the pauses for seconds.
+    RoutePing route;
+    uint32_t longest = 0, at = 0xfffff000u;   // the clock wraps on the way
+    for (int i = 0; i < 400; ++i, at += 500) {
+        const uint32_t phase = uint32_t(i * 500) % 524;
+        route.observe(16 + (phase < 95 ? 95 - phase : 0), at);
+        if (i > 20) longest = std::max(longest, route.ms());
+    }
+    CHECK(longest == 16);
+    for (int i = 0; i < 44; ++i, at += 500) route.observe(80, at);   // another route
+    CHECK(route.ms() == 80);
+
     EventCompletion derby;
     derby.reset(EventCompletionMode::Derby, 0b0111);
     derby.record(2, totalled, second);
@@ -153,24 +186,24 @@ int main() {
     CHECK(battle.state(0) == EventFinishState::BattleScore && battle.state(2) == EventFinishState::Withdrawn);
 
     Writer battle_wire;
-    put_event_results(battle_wire, {{1, EventFinishState::BattleScore, 1, "Guest", 5},
+    put_rows(battle_wire, {{1, EventFinishState::BattleScore, 1, "Guest", 5},
                                     {0, EventFinishState::BattleScore, 2, "Host", -2}});
     Reader battle_reader(battle_wire.b.data(), battle_wire.b.size());
     std::vector<EventResultRow> battle_rows;
-    CHECK(get_event_results(battle_reader, battle_rows));
+    CHECK(get_rows(battle_reader, battle_rows));
     CHECK(battle_rows.size() == 2 && battle_rows[0].score == 5 && battle_rows[1].score == -2);
 
     Writer writer;
-    put_event_results(writer, {{1, finished, 1, "Guest"}, {2, totalled, 0, "Host"}});
+    put_rows(writer, {{1, finished, 1, "Guest"}, {2, totalled, 0, "Host"}});
     Reader reader(writer.b.data(), writer.b.size());
     std::vector<EventResultRow> rows;
-    CHECK(get_event_results(reader, rows));
+    CHECK(get_rows(reader, rows));
     CHECK(rows.size() == 2 && rows[0].rank == 1 && rows[1].state == totalled && rows[1].name == "Host");
     Reader truncated(writer.b.data(), writer.b.size() - 1);
-    CHECK(!get_event_results(truncated, rows));
+    CHECK(!get_rows(truncated, rows));
     CHECK(rows.size() == 2);
     Writer duplicate;
-    put_event_results(duplicate, {{1, finished, 1, "Guest"}, {1, totalled, 0, "Host"}});
+    put_rows(duplicate, {{1, finished, 1, "Guest"}, {1, totalled, 0, "Host"}});
     Reader invalid(duplicate.b.data(), duplicate.b.size());
-    CHECK(!get_event_results(invalid, rows));
+    CHECK(!get_rows(invalid, rows));
 }

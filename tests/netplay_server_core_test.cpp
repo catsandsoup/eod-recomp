@@ -32,6 +32,28 @@ extern "C" void ee_write32_slow(uint32_t a, uint32_t v) { std::memcpy(g_ram + a,
 extern "C" uint64_t ee_read64_slow(uint32_t a) { uint64_t v; std::memcpy(&v, g_ram + a, 8); return v; }
 extern "C" void ee_write64_slow(uint32_t a, uint64_t v) { std::memcpy(g_ram + a, &v, 8); }
 
+// One page after another, each with its length, as they arrive.
+static void put_rows(netplay::Writer &w, const std::vector<netplay::EventResultRow> &rows) {
+    for (uint8_t page = 0; page < netplay::event_results_page_count(rows.size()); ++page) {
+        netplay::Writer one; netplay::put_event_results_page(one, rows, page);
+        w.u16(uint32_t(one.b.size())); w.b.insert(w.b.end(), one.b.begin(), one.b.end());
+    }
+}
+static bool get_rows(netplay::Reader &r, std::vector<netplay::EventResultRow> &rows) {
+    std::vector<netplay::EventResultRow> all;
+    for (uint8_t next = 0, pages = 1; next < pages; ++next) {
+        const size_t size = r.u16();
+        if (!r.ok || size_t(r.e - r.p) < size) return false;
+        netplay::Reader one(r.p, size); r.p += size;
+        uint8_t total = 0, page = 0; std::vector<netplay::EventResultRow> part;
+        if (!netplay::get_event_results_page(one, total, page, pages, part) || page != next) return false;
+        for (auto &row : part) all.push_back(std::move(row));
+    }
+    if (r.p != r.e || !netplay::validate_assembled_event_results(all)) return false;
+    rows = std::move(all);
+    return true;
+}
+
 namespace {
 
 void require(bool ok, const char *msg) {
@@ -264,7 +286,7 @@ void test_headless_wire_and_relay_smoke() {
 // Wire round-trips past the old 16-player / u16-mask cap (protocol 16).
 void test_wide_grid_wire() {
     using namespace netplay;
-    static_assert(kProtocol == 27 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
+    static_assert(kProtocol == 28 && kMaxPlayers == static_cast<int>(battle_layout::kMaxCars));
     static_assert(EventCompletion::kSlots == battle_layout::kMaxCars);
     for (int n : {17, 32, 64, kMaxPlayers}) {
         // K_START participant mask: every guest slot survives, nothing else is set.
@@ -286,17 +308,17 @@ void test_wide_grid_wire() {
             rows.push_back({static_cast<uint8_t>(n - 1 - i), EventFinishState::Finished, static_cast<uint8_t>(i + 1),
                             "P" + std::to_string(i), 0});
         Writer rw;
-        put_event_results(rw, rows);
+        put_rows(rw, rows);
         Reader rr(rw.b.data(), rw.b.size());
         std::vector<EventResultRow> got;
-        require(get_event_results(rr, got) && got.size() == size_t(n) && got.back().slot == 0 && got.front().rank == 1,
+        require(get_rows(rr, got) && got.size() == size_t(n) && got.back().slot == 0 && got.front().rank == 1,
                 "event results round-trip at 17/32/64/kMaxCars players");
         // Duplicate slot still rejected.
         rows[1].slot = rows[0].slot;
         Writer dw;
-        put_event_results(dw, rows);
+        put_rows(dw, rows);
         Reader dr(dw.b.data(), dw.b.size());
-        require(!get_event_results(dr, got), "duplicate result slot rejected");
+        require(!get_rows(dr, got), "duplicate result slot rejected");
 
         // Completion tracks every participant slot.
         EventCompletion c;
@@ -306,10 +328,10 @@ void test_wide_grid_wire() {
     // A slot id at kMaxCars is rejected on the wire.
     std::vector<EventResultRow> bad{{static_cast<uint8_t>(kMaxPlayers), EventFinishState::Finished, 1, "X", 0}};
     Writer bw;
-    put_event_results(bw, bad);
+    put_rows(bw, bad);
     Reader br(bw.b.data(), bw.b.size());
     std::vector<EventResultRow> out;
-    require(!get_event_results(br, out), "slot >= kMaxCars rejected");
+    require(!get_rows(br, out), "slot >= kMaxCars rejected");
     // Mask bytes with a bit past kMaxCars are rejected (only possible when kMaxCars is not a multiple of 8).
     if (kMaxSlotBits % 8) {
         std::vector<uint8_t> raw(kSlotMaskBytes, 0xFF);

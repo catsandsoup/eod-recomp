@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 #include "../../src/workshop_service.h"
 #include "overlay.h"
@@ -104,6 +105,72 @@ float Kit::glyph(Key k, float x, float yc, float a) {
     dl_->AddRect(P(x + 1, y + 1), P(x + w - 1, y + 37), crisp::alpha(edge, a), (r - 1) * u_, 0, 2 * u_);
     put(kKey, x + (w - wide(kKey, label)) * 0.5f, yc - tall(kKey) * 0.5f, crisp::alpha(ink, a), label);
     return w;
+}
+
+ui_preview::Pic car_portrait(const menu_car::Want &want) {
+    if (want.garage < 0)
+        if (const auto pic = ui_preview::car(want.number); pic.ok()) return pic;
+    struct Drawn { std::shared_ptr<const menu_model::Image> image; ui_preview::Pic pic; };
+    static std::map<std::string, Drawn> kept;
+    const auto image = menu_car::portrait(want);
+    if (!image) return {};
+    Drawn &d = kept[want.model + "/" + std::to_string(want.number) + "/" + std::to_string(want.garage) + "/" + std::to_string(want.seat_slot)];
+    if (d.image != image) {
+        d.image = image;
+        std::vector<uint32_t> px(size_t(image->w) * image->h);
+        std::memcpy(px.data(), image->rgba.data(), px.size() * 4);
+        d.pic.tex = overlay_set_texture(d.pic.tex, int(image->w), int(image->h), std::move(px));
+        d.pic.aspect = float(image->w) / float(image->h);
+    }
+    return d.pic;
+}
+
+bool Kit::show_car(const menu_car::Want &want, float low, float zoom) {
+    car_shown_ = false;
+    if (!want.number || !menu_model::available()) return false;
+    const auto car = menu_car::get(want);
+    if (!car || !car->mesh) return false;
+    int pw, ph;
+    picture_box(pw, ph);
+    const std::array<float, 6> at{yaw_, pitch_, float(pw), float(ph), low, zoom};
+    if (car != car_ || at != model_at_ || !model_) {
+        car_ = car;
+        model_at_ = at;
+        auto v = std::make_shared<menu_model::View>();
+        v->mesh = car->mesh;
+        v->coats = car->coats;
+        v->w = pw;
+        v->h = ph;
+        v->centre_x = 0.12f;
+        v->centre_y = low;
+        menu_model::orbit(*v, yaw_, pitch_, zoom);
+        model_ = v;
+        menu_model::show(model_);
+    }
+    return car_shown_ = true;
+}
+
+void Kit::turn_car(const Input &in) {
+    const float dt = std::clamp(now_ - turn_t_, 0.0f, 0.1f);
+    turn_t_ = now_;
+    const bool free = car_shown_ && !dialog_open_ && !racing_;
+    if (in.mouse_down && !car_drag_ && in.click && free && in.mx > X(W_ * 0.42f) && in.my > Y(120) && in.my < Y(545) && !hit(in, AreaButton) && !hit(in, AreaMore) && !hit(in, AreaRow)) { car_drag_ = true; drag_x_ = in.mx; drag_y_ = in.my; }
+    if (!in.mouse_down) car_drag_ = false;
+    if (car_drag_) {
+        const float dx = (in.mx - drag_x_) / u_ * 0.0062f, dy = (in.my - drag_y_) / u_ * 0.003f;
+        drag_x_ = in.mx, drag_y_ = in.my;
+        yaw_ -= dx;
+        pitch_ += dy;
+        if (dt > 0) spin_ += (-dx / dt - spin_) * std::min(1.0f, dt * 18);
+    } else {
+        const auto curve = [](float v) { return v * std::fabs(v); };
+        const float want = free ? -curve(in.turn) * 3.4f : 0;
+        spin_ += (want - spin_) * std::min(1.0f, dt * (std::fabs(want) > 0.01f ? 12.0f : 4.5f));
+        if (std::fabs(spin_) < 0.002f) spin_ = 0;
+        yaw_ += spin_ * dt;
+        if (free) pitch_ += curve(in.tilt) * 0.9f * dt;
+    }
+    pitch_ = std::clamp(pitch_, 0.02f, 0.62f);
 }
 
 void Kit::backdrop(const std::string &path, bool full, uint32_t film) {

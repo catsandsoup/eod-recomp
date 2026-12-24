@@ -220,8 +220,17 @@ bool Menu::retail_track_offers(const std::string &track, const std::string &even
 
 std::vector<std::string> Menu::events_on(const std::string &track) const {
     const auto snap = net_ ? net_->snapshot() : game_frontend::Snapshot{};
-    for (size_t t = 0; t < snap.retail_tracks.size() && t < snap.retail_track_events.size(); ++t) if (snap.retail_tracks[t] == track) return snap.retail_track_events[t];
-    return {};
+    std::vector<std::string> out;
+    for (size_t t = 0; t < snap.retail_tracks.size() && t < snap.retail_track_events.size(); ++t) {
+        if (snap.retail_tracks[t] != track) continue;
+        for (const std::string &raw : snap.retail_track_events[t]) {  // Battle comes in several sizes: one name, and Opponents says how many
+            if (raw == "Battle (1v1, humans only)") continue;
+            const std::string e = raw.compare(0, 8, "Battle (") == 0 ? "Battle" : raw;
+            if (std::find(out.begin(), out.end(), e) == out.end()) out.push_back(e);
+        }
+        break;
+    }
+    return out;
 }
 std::vector<std::string> Menu::tracks_with_events() const {
     std::vector<std::string> out;
@@ -964,6 +973,7 @@ void Menu::set_network(std::shared_ptr<game_frontend::Network> n) {
 void Menu::open() {
     if (music_) music_->rescan();
     status_.clear();
+    if (race_) race_->opened();  // a second Pause in one race starts afresh: new standings, Keep driving chosen
     mods_.set_mods_root(host_.mods_root);
     mods_.refresh_library();
     bool net_active = false;

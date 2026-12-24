@@ -3,6 +3,7 @@
 #include "battle_layout.h"
 #include "decomp_online_sim.h"
 #include "netplay_trace.h"
+#include "session_start.h"
 #include "netplay_car.h"
 #include "netplay_impact_fixture.h"
 #include "netplay_impacts.h"
@@ -244,7 +245,7 @@ extern "C" void f_00189648(void) {
 
 namespace motion_watch {
 namespace {
-struct Last { uint32_t car = 0, n = 0; float x[3] = {}, z[3] = {}, nose = 0, turn = 0, turn_change = 0; uint32_t still = 0; };
+struct Last { uint32_t car = 0, n = 0; float path = 0, driven = 0; float x[3] = {}, z[3] = {}, nose = 0, turn = 0, turn_change = 0; uint32_t still = 0; };
 Car g_cars[battle_layout::kMaxCars];
 Last g_last[battle_layout::kMaxCars];
 Clock g_clock;
@@ -297,6 +298,15 @@ static void step() {
             c.hops += hop > kHop;
             if (hop > c.worst_hop) { c.worst_hop = hop; c.worst_tick = tick; }
             const float speed = std::hypot(s.vel[0], s.vel[2]);
+            l.path += moved; l.driven += speed / 60.f;
+            if (l.n % 10 == 0) {
+                if (l.driven > 1.4f) {   // above 30 km/h
+                    const float surge = std::fabs(l.path / l.driven - 1.f) * 100.f;
+                    ++c.surge_steps; c.surge_sum += surge; c.surges += surge > kSurge;
+                    c.worst_surge = std::max(c.worst_surge, surge);
+                }
+                l.path = l.driven = 0;
+            }
             l.still = speed > 3.f && moved < .2f * speed / 60.f ? l.still + 1 : 0;
             c.frozen += l.still == 4;   // one step is a car meeting a wall
             c.turn_hops += turn_hop > kTurnHop;
@@ -344,7 +354,7 @@ extern "C" void f_00177718(void) {
    if (!netplay_car::is_puppet(car)) {
     // LOG-003 / ASSERT-HUMAN-CONTROL: Once race is green (0x3cf198 != 0) or past countdown,
     // ensure no non-wrecked local human car remains stuck in rolling-start autopilot (+0x08).
-    if (netplay_car::is_human(car) && (ee_r32(0x3cf198) != 0 || native_tick >= 60)) {
+    if (!session_test_auto_drive() && netplay_car::is_human(car) && (ee_r32(0x3cf198) != 0 || native_tick >= 60)) {
      const uint32_t wrapper = ee_r32(car + 0x1C1C);
      if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
       const uint32_t active_drv = ee_r32(wrapper + 0x10);
@@ -511,7 +521,7 @@ extern "C" void f_00190A38(void) {
  uint32_t driver = R[5].uw[0];
  // LOG-003 / ASSERT-HUMAN-CONTROL: In active online races after green flag (started != 0),
  // prevent stale rolling-start or sync flags from handing a non-wrecked local human car to AI autopilot.
- if (netplay::session().event_active() && ee_r32(0x3cf198) != 0 &&
+ if (!session_test_auto_drive() && netplay::session().event_active() && ee_r32(0x3cf198) != 0 &&
      wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
   const uint32_t car = ee_r32(wrapper + 32);
   const uint32_t autopilot = ee_r32(wrapper + 8);
