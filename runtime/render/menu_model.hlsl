@@ -7,12 +7,13 @@ struct Scene {
     float4 view;       // picture size, shadow map size, world size of one shadow texel
 };
 struct Draw {
-    float4 material;   // roughness, metallic, clear coat, effect (1 flakes, 2 pearl)
-    float4 mode;       // 0 solid, 1 see-through; body paint; unused
+    float4 material;   // roughness, metallic, clear coat, effect (1 flakes, 2 pearl, 3 iridescent)
+    float4 mode;       // 0 solid, 1 see-through; body paint; the finish is in finish_map; unused
 };
 [[vk::push_constant]] Draw draw;
 [[vk::binding(0, 0)]] Texture2D<float4> albedo_map;
 [[vk::binding(1, 0)]] SamplerState albedo_sampler;
+[[vk::binding(2, 0)]] Texture2D<float4> finish_map;
 [[vk::binding(0, 1)]] ConstantBuffer<Scene> scene;
 [[vk::binding(1, 1)]] Texture2D<float> shadow_map;
 
@@ -104,23 +105,52 @@ float ggx(float nh, float rough) {
     return a / (3.14159265 * d * d);
 }
 
+// As iridescent_shift in native_shaders.hlsl.
+float3 iridescent_shift(float3 rgb, float turn, float facing) {
+    const float high = max(rgb.r, max(rgb.g, rgb.b)), range = high - min(rgb.r, min(rgb.g, rgb.b));
+    float hue = 0.0;
+    if (range > 1e-4) {
+        hue = high == rgb.r ? (rgb.g - rgb.b) / range : high == rgb.g ? 2.0 + (rgb.b - rgb.r) / range : 4.0 + (rgb.r - rgb.g) / range;
+        hue /= 6.0;
+    }
+    const float t = smoothstep(0.12, 0.8, 1.0 - facing);
+    hue = frac(hue + 1.0 + t * (turn > 0.5 ? turn - 1.0 : turn));
+    const float saturation = lerp(high > 1e-4 ? range / high : 0.0, 0.85, t);
+    const float value = max(high, 0.55 * t);
+    return value * lerp(1.0.xxx, saturate(abs(frac(hue + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0), saturation);
+}
+
 float4 ps_menu_model(Surface i, bool front : SV_IsFrontFace) : SV_Target0 {
     const float4 t = albedo_map.Sample(albedo_sampler, i.uv);
     if (draw.mode.x < 0.5 ? t.a < 0.5 : t.a < 0.03 || t.a >= 0.98) discard;
     const bool paint = draw.mode.y > 0.5;
-    float rough = clamp(draw.material.x, 0.08, 1.0);
-    const float metal = saturate(draw.material.y), coat = saturate(draw.material.z);
+    float4 finish = draw.material;
+    if (draw.mode.z > 0.5) {
+        uint w, h;
+        finish_map.GetDimensions(w, h);
+        finish.xyz = finish_map.Sample(albedo_sampler, i.uv).xyz;
+        // the effect is a category, so never read it between two texels
+        const uint code = (uint)round(finish_map.Load(int3(min(uint2(frac(i.uv) * float2(w, h)), uint2(w - 1, h - 1)), 0)).a * 4.0);
+        finish.w = code == 4u ? 2.0 : code == 3u ? 3.0 : code == 2u ? 1.0 : 0.0;
+    }
+    const float rough = clamp(finish.x, 0.08, 1.0), coat = saturate(finish.z);
+    float metal = saturate(finish.y);
     float3 albedo = pow(saturate(t.rgb), 2.2);
     const float3 v = normalize(scene.eye.xyz - i.world);
     float3 n = normalize(i.normal);
     if (dot(n, v) < 0) n = normalize(n - 2.0 * dot(n, v) * v * 0.98);   // sheet metal seen from behind
-    if (draw.material.w > 0.5 && draw.material.w < 1.5) {              // metal flakes
+    const float3 smooth = n;                                           // the lacquer lies smooth over the flakes
+    if (finish.w > 0.5 && finish.w < 1.5) {                            // metal flakes, gone where one is smaller than a pixel
         const float3 cell = floor(i.world * 260.0);
         const float3 h = frac(sin(float3(dot(cell, float3(127.1, 311.7, 74.7)), dot(cell, float3(269.5, 183.3, 246.1)), dot(cell, float3(113.5, 271.9, 124.6)))) * 43758.5453);
-        n = normalize(n + (h - 0.5) * 0.10);
+        const float across = max(length(ddx(i.world)), length(ddy(i.world))) * 260.0;
+        n = normalize(n + (h - 0.5) * 0.06 * (1.0 - smoothstep(0.2, 0.7, across)));
     }
     const float nv = saturate(dot(n, v)) + 1e-4;
-    if (draw.material.w > 1.5) {                                       // pearl
+    if (finish.w > 2.5) {                                              // iridescent: metallic holds the second colour
+        albedo = pow(saturate(iridescent_shift(saturate(t.rgb), metal, nv)), 2.2);
+        metal = 0.45;
+    } else if (finish.w > 1.5) {                                       // pearl
         const float3 shift = 0.5 + 0.5 * cos(6.2831853 * (float3(0.0, 0.33, 0.67) + nv * 0.9));
         albedo = lerp(albedo, albedo * 0.55 + shift * 0.30, 0.45);
     }
@@ -141,10 +171,13 @@ float4 ps_menu_model(Surface i, bool front : SV_IsFrontFace) : SV_Target0 {
     c += studio(r, rough) * fresnel * open * (paint ? 1.0 : 0.6);
     const float nh = saturate(dot(n, normalize(v + key))), nr = saturate(dot(n, normalize(v + rim)));
     const float shine = 0.25 / max(0.12, nv);
-    c += fresnel * shine * (warm * ggx(nh, max(rough, 0.16)) + cool * ggx(nr, max(rough, 0.16)));
+    const float spot = max(rough, finish.w > 0.5 && finish.w < 1.5 ? 0.34 : 0.16);   // flakes scatter it, they are no mirrors
+    c += fresnel * shine * (warm * ggx(nh, spot) + cool * ggx(nr, spot));
     if (coat > 0.0) {
-        const float f = (0.04 + 0.96 * fall) * coat;
-        c = c * (1.0 - f) + studio(r, 0.03) * f * open + warm * f * shine * min(ggx(nh, 0.2), 30.0);
+        const float facing = saturate(dot(smooth, v)) + 1e-4;
+        const float f = (0.04 + 0.96 * pow(1.0 - facing, 5.0)) * coat;
+        c = c * (1.0 - f) + studio(reflect(-v, smooth), 0.03) * f * open
+            + warm * f * 0.25 / max(0.12, facing) * min(ggx(saturate(dot(smooth, normalize(v + key))), 0.2), 30.0);
     }
     c = 1.0 - exp(-c * 1.35);
     return float4(pow(saturate(c), 1.0 / 2.2) + dither(i.pos.xy), draw.mode.x < 0.5 ? 1.0 : t.a);

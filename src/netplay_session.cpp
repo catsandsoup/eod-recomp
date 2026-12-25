@@ -34,6 +34,7 @@
 #include "mutator_presets.h"
 #include "../runtime/core/cpu.h"
 #include <bitset>
+#include <future>
 #include "netplay_content.h"
 #include "../runtime/app/online_profile.h"
 #include "../runtime/mods/mod_library.h"
@@ -469,6 +470,8 @@ struct Session::Impl {
     mod_stream::GuestModStreamer guest_mods;
     uint64_t last_mod_manifest_send = 0;
     livery::Asset local_appearance;
+    struct LoadedPaint { livery::Asset asset; std::string stem, car_layout; size_t budget=0; };
+    std::future<LoadedPaint> appearance_loading;  // reading and packing a large design takes half a second
     std::map<uint8_t,livery::Download> appearance_downloads;
     std::map<uint8_t,livery::Asset> pinned_appearances;
     std::map<uint32_t,uint64_t> appearance_bindings;
@@ -1513,7 +1516,18 @@ struct Session::Impl {
         }
         appearance_downloads[offer.owner].offer(offer);
     }
+    void take_loaded_appearance(bool wait) {
+        if(!appearance_loading.valid()||(!wait&&appearance_loading.wait_for(std::chrono::seconds(0))!=std::future_status::ready))return;
+        auto loaded=appearance_loading.get();
+        if(!loaded.car_layout.empty()&&appearance_layouts.size()<kMaxPlayers)appearance_layouts.emplace(loaded.stem,loaded.car_layout);
+        const auto owner=role==Role::Host?uint8_t(0):my_id;
+        // Another car, seat or connection since: read it again.
+        if(loaded.asset.offer.vehicle!=my_vehicle||loaded.asset.offer.owner!=owner||loaded.budget!=appearance_local_budget){appearance_local_checked=false;return;}
+        if(appearance_compatible(loaded.asset.offer))local_appearance=std::move(loaded.asset);
+    }
     void refresh_local_appearance(uint64_t now) {
+        take_loaded_appearance(false);
+        if(appearance_loading.valid())return;
         if(now<next_appearance_local || paint_studio::Studio::instance().is_open()) return;
         next_appearance_local=now+250000;
         std::error_code ec;
@@ -1526,15 +1540,19 @@ struct Session::Impl {
            appearance_binding_present==present&&appearance_local_budget==budget&&(!present||appearance_binding_stamp==stamp))return;
         appearance_local_checked=true;appearance_binding_present=present;appearance_binding_stamp=stamp;appearance_local_budget=budget;
         const auto stem=appearance_stem(my_vehicle);
-        std::vector<uint8_t> bytes;std::string layout;
-        livery::Asset next;
-        next.offer={owner,0,my_vehicle,{},{}};
-        uint32_t width=0,height=0,source_width=0,source_height=0;
-        if(!stem.empty()&&paint_studio::Studio::instance().read_network_appearance(my_vehicle,-7,stem,layout,bytes,budget,width,height,source_width,source_height)){
-            next=livery::make_asset(owner,my_vehicle,layout,std::move(bytes),width,height,source_width,source_height);
-            if(!appearance_compatible(next.offer)) next={livery::Offer{owner,0,my_vehicle,{},{}},{}};
-        }
-        local_appearance=std::move(next);
+        local_appearance={livery::Offer{owner,0,my_vehicle,{},{}},{}};
+        if(stem.empty())return;
+        const auto known=appearance_layouts.find(stem);
+        appearance_loading=std::async(std::launch::async,[owner,budget,stem,vehicle=my_vehicle,car_layout=known==appearance_layouts.end()?std::string{}:known->second]{
+            const auto& studio=paint_studio::Studio::instance();
+            LoadedPaint out{{livery::Offer{owner,0,vehicle,{},{}},{}},stem,car_layout,budget};
+            std::vector<uint8_t> bytes;std::string layout;uint32_t width=0,height=0,source_width=0,source_height=0;
+            if(studio.read_network_appearance(vehicle,-7,stem,layout,bytes,budget,width,height,source_width,source_height)){
+                out.asset=livery::make_asset(owner,vehicle,layout,std::move(bytes),width,height,source_width,source_height);
+                if(out.car_layout.empty())out.car_layout=studio.network_layout(stem);
+            }
+            return out;
+        });
     }
     livery::Asset available_appearance(uint8_t owner,bool pinned) const {
         if(pinned){const auto it=pinned_appearances.find(owner);return it==pinned_appearances.end()?livery::Asset{}:it->second;}
@@ -1545,6 +1563,11 @@ struct Session::Impl {
         if(it->second.failed())a={livery::Offer{a.offer.owner,a.offer.event,a.offer.vehicle,{},{}},{}};
         if(role==Role::Host){auto p=peers.find(owner);if(p==peers.end()||!p->second.alive||p->second.vehicle!=a.offer.vehicle)return {};}
         return a;
+    }
+    game_frontend::WornPaint worn_paint(uint8_t owner,uint32_t vehicle) const {
+        const auto a=owner==(role==Role::Host?uint8_t(0):my_id)?local_appearance:available_appearance(owner,false);
+        if(!a.verified()||a.offer.vehicle!=vehicle)return {};
+        return {vehicle,a.offer.width,a.offer.height,a.bytes};
     }
     std::string appearance_label(uint8_t owner) const {
         const auto me=role==Role::Host?uint8_t(0):my_id;
@@ -1566,8 +1589,8 @@ struct Session::Impl {
         const uint32_t epoch=active_event?event_id:0;
         if(epoch!=appearance_event){
             clear_appearance_bindings();pinned_appearances.clear();
+            if(epoch){next_appearance_local=0;refresh_local_appearance(now);take_loaded_appearance(true);}  // the race wears it from the start
             if(epoch&&role==Role::Host){
-                next_appearance_local=0; refresh_local_appearance(now);
                 for(unsigned i=0;i<kMaxPlayers;++i){auto a=available_appearance(static_cast<uint8_t>(i),false);if(a.verified()){a.offer.event=epoch;pinned_appearances[static_cast<uint8_t>(i)]=std::move(a);}}
             }
             appearance_event=epoch;next_appearance_offer=0;next_appearance_request=0;
@@ -2533,6 +2556,7 @@ game_frontend::Snapshot Session::snapshot() const {
             auto &out = s.players.back();
             out.driver = p.name; out.car = detention && p.id == 0 ? "School bus" : p.vname; out.vehicle_num = p.vehicle;
             out.ping_ms = p.ping; out.is_host = p.id == 0; out.is_me = p.id == local_id; out.download_pct = p.download_pct;
+            out.paint = d.worn_paint(p.id, p.vehicle);
         };
         if (d.phase_ending(in_event_)) d.describe_ending(s.ending);
         if (d.role == Impl::Role::Host) {
@@ -4416,6 +4440,9 @@ void Session::poll() {
                     d.ensure_defaults();
                     for (int i = 0; i < netplay_hooks::TuneCount; ++i) d.tuning[i] = std::clamp(tune[i], netplay_hooks::tune_ranges[i].lo, netplay_hooks::tune_ranges[i].hi);
                     d.rules = rules; d.event_id = id; d.event_name = ev; d.pending_start = true; d.start_info = {ev, tr, id, seed, d.my_vehicle, false};
+                    // Who only watches sits in the host's seat, so the game must build the host's car there.
+                    if (d.spectator)
+                        for (const auto &p : d.lobby_players) if (p.id == 0 && session_catalog::online_vehicle_is_drivable(p.vehicle)) d.start_info.car = p.vehicle;
                     d.event_ai_count = resolve_guest_start_ai_count(
                         start_ai_byte, d.event_name == session_catalog::kHumanBattle,
                         d.lobby_ai_count, participants);
@@ -5242,6 +5269,7 @@ bool Session::take_start(StartInfo &out) {
 }
 void Session::car_chosen(uint32_t vehicle, const std::string &) {
     Impl &d = *d_;
+    if (d.spectator) { d.car_done = true; d.my_phase = P_CAR_DONE; return; }  // the host's car, not the one picked here
     if (!session_catalog::online_vehicle_is_drivable(vehicle)) {
         error_ = d.last_error = "The selected vehicle cannot be driven in this online event. Choose a drivable car.";
         d.my_vehicle = 0;

@@ -1,15 +1,16 @@
 #include "vinyl_library.h"
 #include "core/host_file.h"
+#include "paint_png.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <unordered_map>
 #include <unordered_set>
 
 #ifdef _WIN32
@@ -432,26 +433,48 @@ std::unordered_map<uint32_t, std::string> find_names(const fs::path &game, const
     return out;
 }
 
-std::vector<Item> list_wraps(const fs::path &folder) {
-    std::vector<Item> out;
-    std::error_code ec;
-    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
-        auto ext = host_path_utf8(it->path().extension());
-        for (char &c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
-        if (ext != ".dds") continue;
-        const auto stem = host_path_utf8(it->path().stem());
-        if (stem.size() > 64 || !std::all_of(stem.begin(), stem.end(), [](unsigned char c) { return c < 128 && (std::isalnum(c) || c == '_' || c == '-'); })) continue;
-        Item item;
-        item.id = "hd." + stem;
-        item.name = title_case(stem.starts_with("GENERIC_") ? std::string_view(stem).substr(8) : std::string_view(stem));
-        item.category = Category::HdWraps;
-        item.original = false;
-        item.image = host_path_utf8(it->path());
-        item.placement = {.5f, .5f, 1, 1, 0, false, true, false};
-        out.push_back(std::move(item));
+// Lettering reads the right way on both sides of the car.
+constexpr Category kLettering[] = {Category::Numbers, Category::Emblems, Category::Flags, Category::CarMakers, Category::Brands};
+
+// GENERIC_KINGSGENERIC is Kings, 300C_CS_300C is 300C and RX8_YUMI is RX8 Yumi.
+std::string wrap_name(const std::string &stem) {
+    if (stem == "GENERIC_HEROCAR") return "M3 GTR";
+    std::vector<std::string> words;
+    for (size_t from = 0; from < stem.size();) {
+        const size_t to = std::min(stem.find_first_of("_ ", from), stem.size());
+        std::string word = stem.substr(from, to - from);
+        from = to + 1;
+        if (const size_t at = word.find("GENERIC"); at != std::string::npos) word.erase(at, 7);
+        if (word == "CS") continue;
+        if (word.starts_with("RED") && word.size() > 6) word.erase(0, 3);  // a boss's second car
+        if (word == "CE") word = "Collector";
+        else if (word.starts_with("CE") && word.size() > 5) word.erase(0, 2);
+        if (word.empty()) continue;
+        if (word.size() > 4 && std::none_of(word.begin(), word.end(), [](char c) { return c >= '0' && c <= '9'; })) word = title_case(word);
+        if (std::find(words.begin(), words.end(), word) == words.end()) words.push_back(word);
     }
-    std::sort(out.begin(), out.end(), [](const Item &a, const Item &b) { return a.name < b.name; });
-    return out;
+    // The driver comes first, and the car by its proper name.
+    static constexpr const char *kCars[][2] = {{"Challengern", "Challenger"}, {"CHARGER69", "Charger '69"}, {"CHARGER06", "Charger '06"}, {"CORVETTEZ06", "Corvette Z06"},
+        {"LANCEREVO9", "Lancer Evo"}, {"CAYMANS", "Cayman S"}, {"Caymans", "Cayman S"}, {"Carreragt", "Carrera GT"}, {"Eclipsegt", "Eclipse GT"}, {"Fordgt", "Ford GT"}, {"Jaguarxk", "Jaguar XK"},
+        {"MAZDASPEED3", "Mazdaspeed 3"}, {"Mustanggt", "Mustang GT"}, {"Mustangshlbyo", "Shelby GT500 '67"}, {"Imprezawrxsti", "Impreza"}};
+    for (auto &word : words) for (const auto &car : kCars) if (word == car[0]) word = car[1];
+    static constexpr const char *kPeople[] = {"Angie", "Kenji", "Wolf", "Darius", "Cross", "Neville", "Sal", "Samson", "Yumi", "Colin", "Nikki"};
+    if (words.size() > 1) for (const char *who : kPeople) if (title_case(words.back()) == who) { words.insert(words.begin(), std::string(who) + ":"); words.pop_back(); break; }
+    std::string out;
+    for (const auto &word : words) out += (out.empty() ? "" : " ") + word;
+    return out.empty() ? title_case(stem) : out;
+}
+
+bool picture_size(const fs::path &path, bool png, uint32_t &w, uint32_t &h) {
+    FILE *f = host_fopen(host_path_utf8(path).c_str(), "rb");
+    if (!f) return false;
+    uint8_t d[32]{};
+    const bool ok = std::fread(d, 1, sizeof d, f) == sizeof d;
+    std::fclose(f);
+    if (!ok) return false;
+    if (png) { w = uint32_t(d[16]) << 24 | d[17] << 16 | d[18] << 8 | d[19]; h = uint32_t(d[20]) << 24 | d[21] << 16 | d[22] << 8 | d[23]; }
+    else { std::memcpy(&h, d + 12, 4); std::memcpy(&w, d + 16, 4); }
+    return w && h && w <= 8192 && h <= 8192;
 }
 
 fs::path wrap_folder(const fs::path &pack) {
@@ -471,7 +494,7 @@ bool is_carbon(const fs::path &folder) {
 }  // namespace
 
 const char *category_name(Category c) {
-    static constexpr const char *names[] = {"Full wraps", "HD wraps", "Stripes", "Car stripes", "Pinstripes", "Flames", "Tribal", "Racing",
+    static constexpr const char *names[] = {"Bosses", "Full wraps", "Stripes", "Car stripes", "Pinstripes", "Flames", "Tribal", "Racing",
         "Numbers", "Shapes", "Patterns", "Derby", "Emblems", "National flags", "Two-tone", "Body graphics", "Crews", "Car makers", "Brands", "Specials"};
     static_assert(std::size(names) == size_t(Category::Count));
     return c < Category::Count ? names[size_t(c)] : "";
@@ -577,20 +600,54 @@ bool decode(std::string_view text, Art &out) {
     return get_art(in, out) && in.at == bytes.size();
 }
 
-bool read_dds(const std::string &path_utf8, uint32_t max_side, Image &out) {
-    std::string d;
-    if (!read_file(host_path(path_utf8), d, 128u << 20) || d.size() < 128 || std::memcmp(d.data(), "DDS ", 4)) return false;
-    uint32_t h = value<uint32_t>(d, 12), w = value<uint32_t>(d, 16);
-    const uint32_t mips = std::max(1u, value<uint32_t>(d, 28));
-    const std::string_view format(d.data() + 84, 4);
-    const size_t block = format == "DXT1" ? 8 : format == "DXT5" || format == "DXT3" ? 16 : 0;
-    if (!block || !w || !h || w > 8192 || h > 8192) return false;
-    size_t at = 128;
-    const auto bytes = [&] { return size_t((w + 3) / 4) * ((h + 3) / 4) * block; };
-    for (uint32_t m = 1; m < mips && std::max(w, h) > max_side && at + bytes() < d.size(); ++m) { at += bytes(); w = std::max(1u, w / 2); h = std::max(1u, h / 2); }
-    if (d.size() - at < bytes()) return false;
+std::vector<Item> list_pictures(const std::string &folder_utf8) {
+    std::vector<Item> out;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(host_path(folder_utf8), ec), end; !ec && it != end; it.increment(ec)) {
+        auto ext = host_path_utf8(it->path().extension());
+        for (char &c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+        if (ext != ".dds" && ext != ".png") continue;
+        const auto stem = host_path_utf8(it->path().stem()), shelf = host_path_utf8(it->path().parent_path().filename());
+        if (stem.empty() || stem.size() > 64) continue;
+        Item item;
+        item.id = "picture." + shelf + "." + stem;
+        item.name = title_case(stem);
+        item.category = Category::Specials;
+        for (size_t c = 0; c < size_t(Category::Count); ++c) {
+            const std::string_view name = category_name(Category(c));
+            if (std::equal(name.begin(), name.end(), shelf.begin(), shelf.end(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); })) item.category = Category(c);
+        }
+        item.image = host_path_utf8(it->path());
+        const bool wrap = item.category == Category::Wraps || item.category == Category::Bosses;
+        if (wrap) {
+            item.name = wrap_name(stem);
+            item.placement = {.5f, .5f, 1, 1, 0, false, true, false};
+        } else {
+            uint32_t w = 0, h = 0;
+            if (!picture_size(it->path(), ext == ".png", w, h)) continue;
+            const float scale = std::min(.3f / float(w), .15f / float(h));
+            item.placement.width = float(w) * scale; item.placement.height = float(h) * scale;
+            for (const auto c : kLettering) item.placement.readable |= item.category == c;
+        }
+        out.push_back(std::move(item));
+    }
+    std::sort(out.begin(), out.end(), [](const Item &a, const Item &b) { return a.name < b.name; });
+    return out;
+}
+
+bool read_picture(const std::string &path_utf8, uint32_t max_side, Image &out) {
+    if (path_utf8.size() > 4 && (path_utf8.ends_with(".png") || path_utf8.ends_with(".PNG"))) {
+        out = {};
+        return paint_png::read_png_rgba(path_utf8, out.width, out.height, out.rgba) && out.width && out.height && out.width <= 8192 && out.height <= 8192;
+    }
+    return read_dds(path_utf8, max_side, out);
+}
+
+namespace {
+size_t block_size(std::string_view format) { return format == "DXT1" ? 8 : format == "DXT5" || format == "DXT3" ? 16 : 0; }
+void decode_blocks(const uint8_t *src, std::string_view format, uint32_t w, uint32_t h, Image &out) {
+    const size_t block = block_size(format);
     out = {w, h, std::vector<uint8_t>(size_t(w) * h * 4)};
-    const auto *src = reinterpret_cast<const uint8_t *>(d.data()) + at;
     for (uint32_t by = 0; by < h; by += 4) for (uint32_t bx = 0; bx < w; bx += 4, src += block) {
         uint8_t alpha[16];
         std::fill_n(alpha, 16, uint8_t(255));
@@ -622,7 +679,144 @@ bool read_dds(const std::string &path_utf8, uint32_t max_side, Image &out) {
             o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = block == 16 ? alpha[y * 4 + x] : p[3];
         }
     }
+}
+
+bool unpack_jdlz(std::string_view in, std::string &out, size_t size) {
+    const auto byte = [&](size_t at) -> uint32_t { return at < in.size() ? uint8_t(in[at]) : 0u; };
+    const size_t start = out.size(), end = start + size;
+    uint32_t copies = 1, longs = 1;
+    for (size_t at = 0; out.size() < end;) {
+        if (at >= in.size()) return false;
+        if (copies == 1) copies = byte(at++) | 0x100;
+        if (longs == 1) longs = byte(at++) | 0x100;
+        if (copies & 1) {
+            const uint32_t a = byte(at), b = byte(at + 1);
+            at += 2;
+            const size_t length = longs & 1 ? (b | (a & 0xF0) << 4) + 3 : (a & 0x1F) + 3, back = longs & 1 ? (a & 0x0F) + 1 : (b | (a & 0xE0) << 3) + 17;
+            if (back > out.size() - start || length > end - out.size()) return false;
+            for (size_t n = 0; n < length; ++n) out.push_back(out[out.size() - back]);
+            longs >>= 1;
+        } else out.push_back(char(byte(at++)));
+        copies >>= 1;
+    }
     return true;
+}
+bool unpack_huff(std::string_view in, std::string &out, size_t size) {
+    size_t bit = 0;
+    const auto bits = [&](int count) {
+        uint32_t v = 0;
+        for (; count > 0; --count, ++bit) v = v << 1 | (bit / 8 < in.size() ? uint8_t(in[bit / 8]) >> (7 - bit % 8) & 1 : 0);
+        return v;
+    };
+    const auto number = [&] {
+        int n = 2;
+        while (!bits(1)) if (++n > 24) return 0u;
+        return bits(n) + (1u << n) - 4;
+    };
+    const uint32_t kind = bits(16);
+    if ((kind & 0xFEFF) != 0x30FB) return false;
+    if (kind & 0x100) bits(24);
+    if (bits(24) != size) return false;
+    const uint32_t clue = bits(8);
+    uint32_t delta[33]{}, limit[33]{}, chars = 0, code = 0;
+    int longest = 1;
+    for (;; ++longest) {
+        if (longest > 16) return false;
+        code <<= 1;
+        delta[longest] = code - chars;
+        const uint32_t count = number();
+        chars += count; code += count;
+        if (chars > 256) return false;
+        limit[longest] = code;
+        if (count && !(code << (16 - longest) & 0xFFFF)) break;
+    }
+    uint8_t symbols[256]{};
+    bool used[256]{};
+    uint32_t next = 255;
+    for (uint32_t n = 0; n < chars; ++n) {
+        uint32_t leap = number() + 1;
+        for (int turns = 0; leap; ++turns) {
+            if (turns > 70000) return false;
+            next = (next + 1) & 255;
+            if (!used[next]) --leap;
+        }
+        used[next] = true;
+        symbols[n] = uint8_t(next);
+    }
+    const size_t start = out.size(), end = start + size;
+    for (;;) {
+        if (bit / 8 > in.size()) return false;
+        uint32_t v = 0;
+        int length = 0;
+        do { if (++length > longest) return false; v = v << 1 | bits(1); } while (v >= limit[length]);
+        const uint32_t at = v - delta[length];
+        if (at >= chars) return false;
+        if (symbols[at] != clue) { if (out.size() >= end) return false; out.push_back(char(symbols[at])); continue; }
+        if (const uint32_t run = number()) {
+            if (out.size() == start || run > end - out.size()) return false;
+            out.append(run, out.back());
+        } else if (bits(1)) break;
+        else { if (out.size() >= end) return false; out.push_back(char(bits(8))); }
+    }
+    return out.size() == end;
+}
+bool unpack_texture(std::string_view in, std::string &out, size_t size) {
+    out.assign(size, 0);
+    size_t filled = 0;
+    std::string piece;
+    for (size_t at = 0; filled < size && value<uint32_t>(in, at) == 0x55441122u;) {
+        const uint32_t length = value<uint32_t>(in, at + 4), packed = value<uint32_t>(in, at + 8), to = value<uint32_t>(in, at + 12);
+        if (packed < 40 || packed > in.size() - at || to > size || length > size - to) return false;
+        const auto data = in.substr(at + 24, packed - 24);
+        piece.clear();
+        if (data.starts_with("JDLZ") ? !unpack_jdlz(data.substr(16), piece, length) : data.starts_with("HUFF") ? !unpack_huff(data.substr(16), piece, length) : true) return false;
+        std::copy(piece.begin(), piece.end(), out.begin() + to);
+        filled += length;
+        at += (packed + 3) & ~size_t(3);
+    }
+    return filled == size;
+}
+}  // namespace
+
+bool read_dds(const std::string &path_utf8, uint32_t max_side, Image &out) {
+    std::string d;
+    if (!read_file(host_path(path_utf8), d, 128u << 20) || d.size() < 128 || std::memcmp(d.data(), "DDS ", 4)) return false;
+    uint32_t h = value<uint32_t>(d, 12), w = value<uint32_t>(d, 16);
+    const uint32_t mips = std::max(1u, value<uint32_t>(d, 28));
+    const std::string_view format(d.data() + 84, 4);
+    const size_t block = block_size(format);
+    if (!block || !w || !h || w > 8192 || h > 8192) return false;
+    size_t at = 128;
+    const auto bytes = [&] { return size_t((w + 3) / 4) * ((h + 3) / 4) * block; };
+    for (uint32_t m = 1; m < mips && std::max(w, h) > max_side && at + bytes() < d.size(); ++m) { at += bytes(); w = std::max(1u, w / 2); h = std::max(1u, h / 2); }
+    if (d.size() - at < bytes()) return false;
+    decode_blocks(reinterpret_cast<const uint8_t *>(d.data()) + at, format, w, h, out);
+    return true;
+}
+
+// Carbon keeps each texture as a row of packed pieces, its name and size in the last 0x94 bytes.
+bool read_carbon_wraps(const std::string &game_folder, const WrapVisit &visit) {
+    std::string data, raw;
+    if (!read_file(host_path(game_folder) / "CARS" / "PRECOMPVINYLS" / "PRECOMPVINYLS.BIN", data, 64u << 20)) return false;
+    for (const auto &package : chunks(data)) if (package.id == 0xB3300000u) for (const auto &part : chunks(package.data)) if (part.id == 0xB3310000u)
+        for (const auto &list : chunks(part.data)) if (list.id == 0x33310003u) for (size_t at = 0; at + 24 <= list.data.size(); at += 24) {
+            const uint32_t from = value<uint32_t>(list.data, at + 4), packed = value<uint32_t>(list.data, at + 8), size = value<uint32_t>(list.data, at + 12);
+            if (from > data.size() || packed > data.size() - from || size < 0x94 || size > 32u << 20 || !unpack_texture(std::string_view(data).substr(from, packed), raw, size)) continue;
+            const std::string_view info = std::string_view(raw).substr(size - 0x94);
+            const uint32_t w = value<uint16_t>(info, 0x28), h = value<uint16_t>(info, 0x2A);
+            const auto text = info.substr(0x59, 0x23), format = info.substr(0x88, 4);
+            const size_t need = size_t((w + 3) / 4) * ((h + 3) / 4) * block_size(format);
+            if (!need || need > size - 0x94 || w > 4096 || h > 4096) continue;
+            Image picture;
+            decode_blocks(reinterpret_cast<const uint8_t *>(raw.data()), format, w, h, picture);
+            if (!visit(std::string(text.substr(0, text.find('\0'))), std::move(picture))) return true;
+        }
+    return true;
+}
+
+Category wrap_category(std::string_view name) {
+    for (const char *who : {"_REDANGIE", "_ANGIE", "_REDKENJI", "_KENJI", "_REDWOLF", "_WOLF", "_DARIUS", "_CROSS", "_HEROCAR"}) if (name.ends_with(who)) return Category::Bosses;
+    return Category::Wraps;
 }
 
 Sources find_sources() {
@@ -690,14 +884,15 @@ std::vector<Item> read_carbon(const std::string &game_folder, std::string &error
     std::unordered_set<std::string> ids;
     for (size_t i = 0; i < found.size(); ++i) {
         Item item;
-        item.original = false;
-        const auto name = names.find(found[i].first);
+                const auto name = names.find(found[i].first);
         const std::string raw = name == names.end() ? "SPECIAL_" + std::to_string(i) : name->second;
         name_item(raw, item);
         if (name == names.end()) { item.category = Category::Specials; item.name = "Special " + std::to_string(i); }
         item.id = "nfsc." + raw;
         while (!ids.insert(item.id).second) { item.id += "b"; item.name += " B"; }
-        if (convert_vinyl(found[i].second, item)) out.push_back(std::move(item));
+        if (!convert_vinyl(found[i].second, item)) continue;
+        for (const auto c : kLettering) item.placement.readable |= item.category == c;
+        out.push_back(std::move(item));
     }
     if (out.empty()) error = "No vinyls found in this Carbon install";
     return out;
@@ -737,8 +932,7 @@ bool read_pack(const std::string &path_utf8, std::vector<Item> &items) {
     const auto count = in.get<uint32_t>();
     for (uint32_t i = 0; i < count; ++i) {
         Item item;
-        item.original = false;
-        item.id = in.text(128); item.name = in.text(128);
+                item.id = in.text(128); item.name = in.text(128);
         const auto category = in.get<uint8_t>();
         if (category >= uint8_t(Category::Count)) return false;
         item.category = Category(category);
@@ -752,143 +946,6 @@ bool read_pack(const std::string &path_utf8, std::vector<Item> &items) {
         items.push_back(std::move(item));
     }
     return in.ok;
-}
-
-// ---- library ---------------------------------------------------------------
-Library &Library::instance() { static Library library; return library; }
-Library::~Library() {
-    stop_ = true;
-    if (worker_.joinable()) worker_.join();
-    if (thumbnails_.joinable()) thumbnails_.join();
-}
-
-void Library::rebuild(std::vector<Item> carbon, std::vector<Item> wraps) {
-    items_.clear();
-    add_builtin(items_);
-    carbon_ = !carbon.empty(); wraps_ = !wraps.empty();
-    for (auto *list : {&carbon, &wraps}) for (auto &item : *list) items_.push_back(std::move(item));
-    for (auto &list : index_) list.clear();
-    for (uint32_t i = 0; i < items_.size(); ++i) index_[size_t(items_[i].category)].push_back(i);
-    ++revision_;
-}
-
-void Library::open(const std::string &user_data_root) {
-    if (open_ && root_ == user_data_root) return;
-    if (worker_running_) return;
-    open_ = true;
-    root_ = user_data_root;
-    const fs::path folder = host_path(root_) / "vinyls";
-    std::vector<Item> carbon;
-    if (!read_pack(host_path_utf8(folder / "carbon.eodvinyls"), carbon)) carbon.clear();
-    auto wraps = list_wraps(folder / "wraps");
-    const bool complete = !carbon.empty() && !wraps.empty();
-    rebuild(std::move(carbon), std::move(wraps));
-    if (!complete) import_from({});
-}
-
-void Library::import_from(const Sources &chosen) {
-    if (worker_running_) return;
-    if (worker_.joinable()) worker_.join();
-    worker_running_ = true;
-    const bool need_carbon = !carbon_ || !chosen.carbon.empty(), need_wraps = !wraps_ || !chosen.pack.empty();
-    worker_ = std::thread([this, chosen, need_carbon, need_wraps, root = root_] {
-        const bool automatic = chosen.carbon.empty() && chosen.pack.empty();
-        const Sources from = automatic ? find_sources() : chosen;
-        const fs::path folder = host_path(root) / "vinyls";
-        std::error_code ec;
-        std::vector<Item> carbon, wraps;
-        std::string message;
-        if (need_carbon && !from.carbon.empty()) {
-            carbon = read_carbon(from.carbon, message);
-            fs::create_directories(folder, ec);
-            if (!carbon.empty() && !write_pack(host_path_utf8(folder / "carbon.eodvinyls"), carbon)) message = "Imported vinyls could not be saved";
-        }
-        if (need_wraps && !from.pack.empty() && !stop_) {
-            // Copied under a temporary name so a half-finished copy is never listed.
-            const auto staging = folder / "wraps.tmp";
-            fs::remove_all(staging, ec);
-            fs::create_directories(staging, ec);
-            bool ok = !ec;
-            for (const auto &item : list_wraps(host_path(from.pack))) {
-                if (stop_ || !ok) break;
-                fs::copy_file(host_path(item.image), staging / host_path(item.image).filename(), ec);
-                ok = !ec;
-            }
-            if (ok && !stop_) { fs::remove_all(folder / "wraps", ec); fs::rename(staging, folder / "wraps", ec); ok = !ec; }
-            if (!ok || stop_) { fs::remove_all(staging, ec); if (!stop_) message = "The HD wraps could not be copied"; }
-            else wraps = list_wraps(folder / "wraps");
-        }
-        if (message.empty()) {
-            if (!carbon.empty() || !wraps.empty()) message = "Added " + std::to_string(carbon.size() + wraps.size()) + " vinyls from Need for Speed Carbon";
-            else if (!automatic) message = "No Carbon vinyls found there";
-        }
-        std::lock_guard lock(mutex_);
-        pending_carbon_ = std::move(carbon); pending_wraps_ = std::move(wraps); pending_message_ = std::move(message);
-        pending_ = true;
-        worker_running_ = false;
-    });
-}
-
-void Library::poll() {
-    std::vector<Item> carbon, wraps;
-    {
-        std::lock_guard lock(mutex_);
-        if (!pending_) return;
-        pending_ = false;
-        message_ = std::move(pending_message_);
-        carbon = std::move(pending_carbon_); wraps = std::move(pending_wraps_);
-        pending_carbon_.clear(); pending_wraps_.clear(); pending_message_.clear();
-    }
-    if (carbon.empty() && wraps.empty()) return;
-    if (carbon.empty()) for (const auto &i : items_) if (!i.original && i.art) carbon.push_back(i);
-    if (wraps.empty()) for (const auto &i : items_) if (!i.original && !i.art) wraps.push_back(i);
-    rebuild(std::move(carbon), std::move(wraps));
-}
-
-std::shared_ptr<const Image> Library::thumbnail(uint32_t index) {
-    if (index >= items_.size()) return {};
-    const auto &item = items_[index];
-    std::lock_guard lock(mutex_);
-    if (const auto it = done_.find(item.id); it != done_.end()) return it->second;
-    done_.emplace(item.id, nullptr);
-    wanted_.emplace_back(item.id, item);
-    if (!thumbnails_.joinable()) thumbnails_ = std::thread([this] { thumbnail_loop(); });
-    return {};
-}
-
-void Library::thumbnail_loop() {
-    while (!stop_) {
-        Item item;
-        {
-            std::lock_guard lock(mutex_);
-            if (!wanted_.empty()) { item = std::move(wanted_.back().second); wanted_.pop_back(); }  // what is on screen now comes first
-        }
-        if (item.id.empty()) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); continue; }
-        Image source;
-        if (item.art) source = rasterize(*item.art, {}, kThumbnail);
-        else read_dds(item.image, kThumbnail * 2, source);
-        auto square = std::make_shared<Image>(Image{kThumbnail, kThumbnail, std::vector<uint8_t>(size_t(kThumbnail) * kThumbnail * 4)});
-        if (source.width && source.height) {
-            const float scale = float(std::max(source.width, source.height)) / kThumbnail;
-            const float ox = (kThumbnail - source.width / scale) * .5f, oy = (kThumbnail - source.height / scale) * .5f;
-            for (uint32_t y = 0; y < kThumbnail; ++y) for (uint32_t x = 0; x < kThumbnail; ++x) {
-                const int x0 = int((x - ox) * scale), y0 = int((y - oy) * scale), n = std::max(1, int(scale));
-                float sum[4]{}; int used = 0;
-                for (int j = 0; j < n; ++j) for (int i = 0; i < n; ++i) {
-                    ++used;
-                    if (float(x) < ox || float(y) < oy || x0 + i < 0 || y0 + j < 0 || x0 + i >= int(source.width) || y0 + j >= int(source.height)) continue;
-                    const uint8_t *p = &source.rgba[(size_t(y0 + j) * source.width + x0 + i) * 4];
-                    for (int c = 0; c < 3; ++c) sum[c] += p[c] * float(p[3]);
-                    sum[3] += p[3];
-                }
-                uint8_t *o = &square->rgba[(size_t(y) * kThumbnail + x) * 4];
-                for (int c = 0; c < 3; ++c) o[c] = sum[3] > 0 ? uint8_t(sum[c] / sum[3]) : 0;
-                o[3] = uint8_t(sum[3] / used);
-            }
-        }
-        std::lock_guard lock(mutex_);
-        done_[item.id] = std::move(square);
-    }
 }
 
 }  // namespace vinyl

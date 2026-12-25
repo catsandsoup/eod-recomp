@@ -298,7 +298,7 @@ float3 flake_normal(float3 n, float2 uv) {
     float2 random = frac(sin(float2(dot(cell,float2(127.1,311.7)),
                                      dot(cell,float2(269.5,183.3)))) * 43758.5453);
     float phi = 6.2831853 * random.x;
-    float radius = 0.33 * sqrt(random.y);
+    float radius = 0.20 * sqrt(random.y);
     float3 tangent = normalize(cross(abs(n.y) < 0.98 ? float3(0,1,0) : float3(1,0,0),n));
     float3 bitangent = cross(n,tangent);
     return normalize(n + radius * (cos(phi)*tangent + sin(phi)*bitangent));
@@ -378,8 +378,8 @@ float3 authored_paint(float3 albedo_srgb, float3 normal, float3 to_camera, float
         const float fv = max(1e-3,saturate(dot(fn,view)));
         const float fh = saturate(dot(fn,h));
         const float footprint = max(length(ddx(uv)),length(ddy(uv)))*1536.0;
-        const float resolved = 1.0-smoothstep(0.45,1.5,footprint);
-        const float flake_roughness = max(0.08,roughness*0.52);
+        const float resolved = 1.0-smoothstep(0.12,0.5,footprint);  // under two pixels each they are noise
+        const float flake_roughness = max(0.2,roughness*0.8);
         const float flake = ggx_distribution(fh,flake_roughness)*smith_mask(fv,flake_roughness)*
                             smith_mask(fl,flake_roughness)/max(4.0*fv*fl,1e-4);
         const float averaged_roughness = min(1.0,sqrt(roughness*roughness+0.035));

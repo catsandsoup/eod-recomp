@@ -847,7 +847,7 @@ class Online final : public ScreenPage {
         for (const Parked *c : order) {
             const float in = still_ ? 1 : std::clamp((now_ - c->born) / 0.95f, 0.0f, 1.0f), away = c->gone < 0 ? 0 : std::clamp((now_ - c->gone) / 0.6f, 0.0f, 1.0f);
             const float a = std::min(1.0f, in * 5) * (1 - away), w = c->w.at(now_), x = c->x.at(now_) + (1 - crisp::ease(in)) * b.w * 0.8f - away * away * b.w * 0.5f, y = c->y.at(now_);
-            const auto pic = car_portrait({model_of(c->who.vehicle_num), c->who.vehicle_num, 0});
+            const auto pic = car_portrait({model_of(c->who.vehicle_num), c->who.vehicle_num, 0, -1, c->who.paint});
             const float h = w / (pic.ok() ? std::max(0.5f, pic.aspect) : 1.7f), y0 = y - h * 0.5f;
             if (pic.ok()) dl_->AddImage(ImTextureID(pic.tex), P(x, y0), P(x + w, y0 + h), ImVec2(pic.u0, pic.v0), ImVec2(pic.u1, pic.v1), crisp::alpha(IM_COL32_WHITE, a));
             if (const float lit = c->light.at(now_) * a; lit > 0.01f && !contrast_) {

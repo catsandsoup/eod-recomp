@@ -14,6 +14,13 @@ namespace game_frontend {
 
 enum class SessionKind : uint8_t { Career = 0, Solo = 1, SplitScreen = 2, Online = 3 };
 
+// A player's own paint as it arrived. One picture keeps one address, so comparing pointers is enough.
+struct WornPaint {
+    uint32_t vehicle = 0, width = 0, height = 0;
+    std::shared_ptr<const std::vector<uint8_t>> bytes;
+    bool operator==(const WornPaint &) const = default;
+};
+
 struct Player {
     unsigned slot = 0;
     std::string name;
@@ -26,6 +33,7 @@ struct Player {
     unsigned ping_ms = 0;
     bool is_host = false, is_me = false;
     int download_pct = 100;           // of the track and mods the lobby needs
+    WornPaint paint;                  // empty: stock paint, or not here yet
 };
 
 // How an online event comes to its end.

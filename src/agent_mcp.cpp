@@ -1285,13 +1285,43 @@ private:
         };
         const auto pad = [&](const char *name, const Json &held, const char *mode) { step(name, "game_pad", {{"steps", Json::array({held, {{"frames", 4}}})}}, mode); };
         const auto press = [&](const char *name, const char *button, const char *mode) { pad(name, {{"buttons", {button}}, {"frames", 3}}, mode); };
+        const auto has = [&](const std::string &id) { const Json ui = call("game_ui", Json::object()).data; for (const Json &w : ui["widgets"]) if (w.value("id", "") == id) return true; return false; };
         const auto choose = [&] {
             call("game_click", {{"widget", "ps_tab_vinyls"}});
+            if (!has(widget)) { call("game_click", {{"widget", "ps_vinyl_shelf"}}); call("game_click", {{"widget", "ps_vinyl_shelf_0"}}); }
             wait({{"widget", widget}});
             step("choose", "game_click", {{"widget", widget}}, "placement");
         };
         const auto layers = [&] { return command({{"cmd", "paint.state"}}).value("layers", Json::array()).size(); };
         const size_t before = layers();
+        // A vinyl from an installed pack: it lands where it belongs, moves, turns and leaves nothing behind.
+        call("game_click", {{"widget", "ps_tab_vinyls"}});
+        // The first visit may still be building the packs, with the list locked until they are in.
+        const auto open_list = [&] { const Json ui = call("game_ui", Json::object()).data; for (const Json &w : ui["widgets"]) if (w.value("id", "") == "ps_vinyl_shelf") return w.value("enabled", false); return false; };
+        for (int n = 0; n < 90 && !open_list(); ++n) sleep_ms(1000);
+        call("game_click", {{"widget", "ps_vinyl_shelf"}});
+        if (const bool packs = has("ps_vinyl_shelf_1"); packs) {
+            const Json tree = call("game_ui", Json::object()).data;
+            std::string shelf = "ps_vinyl_shelf_1";
+            for (const Json &w : tree["widgets"]) if (w.value("label", "") == "Flames") shelf = w.value("id", shelf);
+            call("game_click", {{"widget", shelf}});
+            const auto top = [&] { return command({{"cmd", "paint.state"}})["layers"].back(); };
+            step("choose from a pack", "game_click", {{"widget", "ps_vinyl_item_0"}}, "layer_edit");
+            const Json was = top();
+            if (layers() <= before) problems.push_back("the pack's vinyl was not added");
+            if (controller) {
+                pad("move pack vinyl", {{"lx", .8}, {"frames", 30}}, "layer_edit");
+                pad("turn pack vinyl", {{"rx", .7}, {"frames", 30}}, "layer_edit");
+            } else {
+                step("move pack vinyl", "game_mouse", {{"path", {{640, 350}, {700, 340}, {590, 345}}}, {"button", "left"}, {"frames", 60}}, "layer_edit");
+                step("turn pack vinyl", "game_click", {{"widget", "ps_place_turn_more"}}, "layer_edit");
+            }
+            const Json now = top();
+            if (std::abs(now.value("uv_x", 0.0) - was.value("uv_x", 0.0)) + std::abs(now.value("uv_y", 0.0) - was.value("uv_y", 0.0)) < .002) problems.push_back("the pack's vinyl did not move");
+            if (now.value("rot_deg", 0.0) == was.value("rot_deg", 0.0)) problems.push_back("the pack's vinyl did not turn");
+            step("cancel pack vinyl", "game_key", {{"key", "escape"}}, "browse");
+            if (layers() != before) problems.push_back("cancel left the pack's vinyl behind");
+        }
         choose();
         if (controller) {
             pad("move", {{"lx", -.8}, {"ly", .1}, {"frames", 40}}, "placement");

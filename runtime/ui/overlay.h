@@ -143,7 +143,7 @@ void overlay_platform_set_cursor_unlocked(bool unlocked);
 // Native "open file" dialog for mod files (.eodmod / .eodshare). pick_file starts it (non-blocking; false when the
 // platform has none); picked_file returns true once with the chosen path ("" = cancelled).
 bool overlay_platform_can_pick_file();
-enum class OverlayFilePickKind { Mod, Artwork, Editor };
+enum class OverlayFilePickKind { Mod, Artwork, Editor, Vinyls };
 bool overlay_platform_pick_file(OverlayFilePickKind kind = OverlayFilePickKind::Mod);
 bool overlay_platform_picked_file(std::string &path);
 // Shows a folder in the computer's own file browser (false: there is no such folder).

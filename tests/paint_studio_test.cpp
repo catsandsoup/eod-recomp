@@ -6,6 +6,7 @@
 #include "paint_network_raster.h"
 #include "render/native_renderer.h"
 #include "paint_projection.h"
+#include "paint_sheet.h"
 #include "paint_uv_domain.h"
 #include "core/host_file.h"
 #include "render/native_renderer.h"
@@ -652,12 +653,13 @@ void test_reusable_group_store(const std::filesystem::path &tmp_root) {
     CHECK(studio.undo());CHECK(studio.canvas_sha256()==baseline);
     CHECK(studio.redo());CHECK(studio.canvas_sha256()==expected);
     const auto count=studio.layers().size();
-    CHECK(studio.apply_racing_preset("m3_gtr",true));
+    CHECK(!studio.apply_racing_preset("m3_gtr",true));
+    CHECK(studio.apply_racing_preset("side_stripes",true));
     CHECK(studio.layers().size()>count);
     CHECK(studio.layers()[1].kind=="text");
     CHECK(studio.undo());CHECK(studio.canvas_sha256()==expected);
     const auto current=studio.design_id();const auto title=studio.title();const auto dirty=studio.is_dirty();
-    CHECK(studio.save_preset_variant("m3_gtr","Blue variant"));
+    CHECK(studio.save_variant([&]{return studio.apply_racing_preset("m3_gtr");},"Blue variant"));
     CHECK(studio.design_id()==current&&studio.title()==title&&studio.is_dirty()==dirty);
     CHECK(studio.canvas_sha256()==expected);
     CHECK(studio.apply_racing_preset("racing_stripes"));
@@ -1132,6 +1134,49 @@ void test_authored_wear(const std::filesystem::path &tmp_root) {
 
 }  // namespace
 
+// Some cars lay a small bar over the texels of the hood. A wrap must show the hood its
+// own piece on every texel, whichever of the two comes first in the model.
+void test_wrap_shared_texels() {
+    using namespace paint_studio;
+    const auto quad = [](std::vector<MeshTriangle> &mesh, std::array<std::array<float, 3>, 4> p, std::array<float, 3> n, std::array<float, 4> uv) {
+        const float at[4][2] = {{uv[0], uv[1]}, {uv[2], uv[1]}, {uv[2], uv[3]}, {uv[0], uv[3]}};
+        for (const auto &corner : {std::array{0, 1, 2}, std::array{0, 2, 3}}) {
+            MeshTriangle t;
+            for (int i = 0; i < 3; ++i) {
+                std::copy(p[size_t(corner[i])].begin(), p[size_t(corner[i])].end(), t.v[i]);
+                std::copy(n.begin(), n.end(), t.n[i]);
+                std::copy_n(at[corner[i]], 2, t.uv[i]);
+            }
+            mesh.push_back(t);
+        }
+    };
+    const auto car = [&](bool bar_first) {
+        std::vector<MeshTriangle> mesh;
+        const auto bar = [&] { quad(mesh, {{{-.9f, .2f, -1.9f}, {-.8f, .2f, -1.9f}, {-.8f, .2f, -1.7f}, {-.9f, .2f, -1.7f}}}, {0, 1, 0}, {.1f, .1f, .5f, .9f}); };
+        if (bar_first) bar();
+        quad(mesh, {{{-1, 1, -2}, {1, 1, -2}, {1, 1, 2}, {-1, 1, 2}}}, {0, 1, 0}, {.1f, .1f, .5f, .9f});
+        quad(mesh, {{{1, 0, -2}, {1, 0, 2}, {1, 1, 2}, {1, 1, -2}}}, {1, 0, 0}, {.6f, .1f, .9f, .4f});
+        if (!bar_first) bar();
+        return mesh;
+    };
+    for (const bool bar_first : {true, false}) {
+        const auto mesh = car(bar_first);
+        const auto layout = sheet::measure(mesh);
+        CHECK(layout.valid());
+        const sheet::Map map(mesh, layout, 128, 64, PaintSurface::Body, {});
+        int wrong = 0;
+        for (int y = 8; y < 56; ++y) for (int x = 15; x < 62; ++x) {
+            const float across = (x / 127.f - .1f) / .4f * 2.f - 1.f, along = (y / 63.f - .1f) / .8f * 4.f - 2.f;
+            const auto value = map.texels[size_t(y) * 128 + x];
+            if (value == sheet::none) { ++wrong; continue; }
+            const auto p = sheet::unpack(value);
+            wrong += std::abs((p.x - .5f) * layout.width - across) > .05f || std::abs((sheet::centre_y - p.y) * layout.height - along) > .05f;
+        }
+        CHECK(wrong == 0);
+        for (const auto &row : map.rows) CHECK(row.shared.empty());
+    }
+}
+
 int main() {
     const auto tmp_dir = std::filesystem::temp_directory_path() / "eod_paint_studio_test_tmp";
     TempDirGuard guard(tmp_dir);
@@ -1145,6 +1190,7 @@ int main() {
     test_surface_projector(tmp_dir);
     test_bumpers_and_rims(tmp_dir);
     test_partial_repaint(tmp_dir);
+    test_wrap_shared_texels();
 
     if (g_failures > 0) {
         std::cerr << "paint_studio_test: " << g_failures << " failure(s)\n";

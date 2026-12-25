@@ -1,4 +1,4 @@
-// Shared native bounded PNG decoder for Paint Shop, imported livery packages and gallery service.
+// Shared native bounded PNG decoder and writer for Paint Shop, imported livery packages and gallery service.
 #pragma once
 #include "core/host_file.h"
 #include <algorithm>
@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 namespace paint_png {
 inline uint32_t png_crc32(const uint8_t *data, size_t len) {
@@ -397,6 +398,107 @@ inline bool read_png_rgba(const std::string &path_utf8, uint32_t &out_w, uint32_
         prev.swap(cur);
     }
     return true;
+}
+
+// Deflate with the format's fixed codes: one pass, most of the gain on flat paint and empty artwork.
+inline std::vector<uint8_t> zlib_pack(const std::vector<uint8_t> &raw) {
+    std::vector<uint8_t> out{0x78, 0x01};
+    out.reserve(raw.size() / 8 + 64);
+    uint64_t held = 0;
+    int have = 0;
+    const auto bits = [&](uint32_t value, int count) {
+        held |= uint64_t(value) << have;
+        for (have += count; have >= 8; have -= 8, held >>= 8) out.push_back(uint8_t(held));
+    };
+    struct Code { uint16_t value; uint8_t length; };
+    static const auto symbols = [] {
+        std::array<Code, 288> table{};
+        for (int s = 0; s < 288; ++s) {
+            const int length = s < 144 ? 8 : s < 256 ? 9 : s < 280 ? 7 : 8;
+            const int code = s < 144 ? 0x30 + s : s < 256 ? 0x190 + s - 144 : s < 280 ? s - 256 : 0xC0 + s - 280;
+            uint16_t turned = 0;
+            for (int i = 0; i < length; ++i) turned = uint16_t(turned | ((code >> i & 1) << (length - 1 - i)));
+            table[size_t(s)] = {turned, uint8_t(length)};
+        }
+        return table;
+    }();
+    const auto symbol = [&](int s) { bits(symbols[size_t(s)].value, symbols[size_t(s)].length); };
+    const auto copy = [&](uint32_t length, uint32_t distance) {
+        if (length == 258) symbol(285);
+        else {
+            uint32_t v = length - 3, extra = 0;
+            if (v >= 8) { extra = 0; for (uint32_t k = v; k >= 8; k >>= 1) ++extra; }
+            symbol(int(257 + (extra ? 4 * extra + (v >> extra) : v)));
+            if (extra) bits(v & ((1u << extra) - 1), int(extra));
+        }
+        const uint32_t v = distance - 1;
+        uint32_t extra = 0;
+        for (uint32_t k = v; k >= 4; k >>= 1) ++extra;
+        const uint32_t code = extra ? 2 * extra + (v >> extra) : v;
+        uint32_t turned = 0;
+        for (int i = 0; i < 5; ++i) turned |= (code >> i & 1) << (4 - i);
+        bits(turned, 5);
+        if (extra) bits(v & ((1u << extra) - 1), int(extra));
+    };
+    bits(1, 1); bits(1, 2);
+    std::vector<uint32_t> last(1u << 15, 0);  // position + 1
+    const size_t n = raw.size();
+    for (size_t at = 0; at < n;) {
+        size_t length = 0, distance = 0;
+        if (at + 4 <= n) {
+            uint32_t word;
+            std::memcpy(&word, raw.data() + at, 4);
+            auto &slot = last[(word * 2654435761u) >> 17];
+            if (slot && at + 1 - slot <= 32768) {
+                const size_t from = slot - 1, most = std::min<size_t>(258, n - at);
+                while (length < most && raw[from + length] == raw[at + length]) ++length;
+                distance = at - from;
+            }
+            slot = uint32_t(at + 1);
+        }
+        if (length >= 4) { copy(uint32_t(length), uint32_t(distance)); at += length; }
+        else symbol(raw[at++]);
+    }
+    symbol(256);
+    if (have) bits(0, 8 - have);
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n;) {
+        for (const size_t stop = std::min(n, i + 3800); i < stop; ++i) { a += raw[i]; b += a; }
+        a %= 65521; b %= 65521;
+    }
+    for (const uint32_t v : {b >> 8, b, a >> 8, a}) out.push_back(uint8_t(v));
+    return out;
+}
+
+inline bool write_png_rgba(const std::string &path_utf8, uint32_t w, uint32_t h, const uint8_t *rgba) {
+    if (w == 0 || h == 0 || !rgba) return false;
+    const size_t row = size_t(w) * 4;
+    std::vector<uint8_t> raw((row + 1) * h);
+    for (uint32_t y = 0; y < h; ++y) {
+        uint8_t *dst = &raw[y * (row + 1)];
+        const uint8_t *src = rgba + y * row;
+        dst[0] = 1;  // each pixel less the one before it
+        for (size_t i = 0; i < row; ++i) dst[1 + i] = uint8_t(src[i] - (i < 4 ? 0 : src[i - 4]));
+    }
+    std::vector<uint8_t> file{137, 80, 78, 71, 13, 10, 26, 10};
+    const auto be32 = [&](uint32_t v) { for (int s = 24; s >= 0; s -= 8) file.push_back(uint8_t(v >> s)); };
+    const auto chunk = [&](const char *type, const std::vector<uint8_t> &data) {
+        be32(uint32_t(data.size()));
+        const size_t from = file.size();
+        file.insert(file.end(), type, type + 4);
+        file.insert(file.end(), data.begin(), data.end());
+        be32(png_crc32(file.data() + from, file.size() - from));
+    };
+    std::vector<uint8_t> header;
+    for (const uint32_t v : {w, h}) for (int s = 24; s >= 0; s -= 8) header.push_back(uint8_t(v >> s));
+    header.insert(header.end(), {8, 6, 0, 0, 0});
+    chunk("IHDR", header);
+    chunk("IDAT", zlib_pack(raw));
+    chunk("IEND", {});
+    FILE *f = host_fopen(path_utf8.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(file.data(), 1, file.size(), f) == file.size();
+    return std::fclose(f) == 0 && ok;
 }
 
 } // namespace paint_png

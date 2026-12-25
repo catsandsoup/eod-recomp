@@ -27,7 +27,11 @@ struct Mesh {
     std::vector<Range> ranges;
     float low[3]{}, high[3]{};      // bounds, wheels included; low[1] is the floor
 };
-struct Coat { std::shared_ptr<const Image> image; Material material; };  // no image: Range::image stays
+struct Coat {
+    std::shared_ptr<const Image> image;   // none: Range::image stays
+    Material material;
+    std::shared_ptr<const Image> finish;  // each point's roughness, metallic, coat and effect (pack_paint_effect) instead of material
+};
 
 struct View {
     std::shared_ptr<const Mesh> mesh;
