@@ -254,6 +254,7 @@ uint64_t g_at = 0;
 }  // namespace
 const Car &car(uint32_t slot) { return g_cars[slot]; }
 const Clock &clock() { return g_clock; }
+void put_back(uint32_t slot) { if (slot < std::size(g_last)) { ++g_cars[slot].placed; g_last[slot] = {}; } }
 void reset() {
     std::fill(std::begin(g_cars), std::end(g_cars), Car{});
     std::fill(std::begin(g_last), std::end(g_last), Last{});

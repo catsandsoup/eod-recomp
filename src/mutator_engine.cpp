@@ -137,6 +137,8 @@ void Engine::clear_config() {
 }
 
 void Engine::reset_match() {
+    mutator_hooks::last_car_wins = false;
+    mutator_hooks::royale.reset();
     match_active_ = false;
     pending_initial_round_ = false;
     is_authority_ = true;
@@ -403,6 +405,8 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
     last_tick_ = 0;
     latest_round_ = RoundPacket{};
     match_active_ = true;
+    mutator_hooks::last_car_wins = (config_.base_rule_flags & RF_PUSH_OFF) != 0;
+    mutator_hooks::royale.reset();
     mutator_hooks::suppress_weapons = !config_uses_weapons(config_);
 
     // Build deterministic micro-round order (optionally Fisher-Yates shuffled from seed)

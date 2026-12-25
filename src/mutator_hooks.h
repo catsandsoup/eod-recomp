@@ -5,6 +5,7 @@
 // mutator_engine.cpp.
 #include "mutator_schema.h"
 #include "battle_layout.h"
+#include "battle_royale.h"
 #include "core/memory.h"
 #include <array>
 #include <cstdint>
@@ -61,6 +62,8 @@ struct HudSnapshot {
 
 inline bool active = false;
 inline bool suppress_weapons = false;
+inline bool last_car_wins = false;             // Battle Royale: one life each, kills do not end it
+inline battle_royale::Referee royale{};
 inline uint32_t active_rule_flags = 0;
 inline uint8_t global_warp_gen = 0;
 inline std::array<SlotState, mutator::kMaxSlots> slots{};

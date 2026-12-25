@@ -96,7 +96,7 @@ inline GametypeConfig make_battle_royale_preset() {
     storm.extents[1] = 20.0f;
     storm.extents[2] = 95.0f;
     storm.shrink_rate_mps = 1.15f;
-    storm.min_radius_m = 12.0f;
+    storm.min_radius_m = 0.0f;  // closes completely: two careful drivers must not keep it going
     storm.dps_outside = 0.14f;
     storm.color_rgba = 0xFF3A7BFFu; // Glowing storm blue-violet (ABGR/RGBA handled in overlay)
     cfg.base_triggers.push_back(storm);

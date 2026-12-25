@@ -4059,7 +4059,7 @@ void name_race_buttons() {
         mine = text;
     };
     write(0x003EF9A8, "Press the SELECT button", 48, "Reset: " + reset);  // under "Get back in the race!"
-    write(0x003F7560, "Press the SELECT button to respawn", 40, "Press " + reset + " to respawn");
+    write(0x003F7560, "Press the SELECT button to respawn", 40, mutator_hooks::last_car_wins ? std::string("You are out. Last car running wins.") : "Press " + reset + " to respawn");
     write(0x003F81F0, "Press the START button and jump to your home for repairs", 64, "Press " + pause + " and jump to your home for repairs");
 }
 
