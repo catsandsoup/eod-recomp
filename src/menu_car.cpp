@@ -170,8 +170,9 @@ void wear(std::array<Coat, WearCount> &coats, paint_studio::Studio::SavedAppeara
     const auto put = [&](Wear where, paint_studio::PartImage &from, Material plain) {
         if (from.rgba.empty()) return;
         const auto &m = from.material;
+        const bool finish = from.finish.size() == from.rgba.size();
         if (auto image = make_image(from.width, from.height, std::move(from.rgba)))
-            coats[where] = {std::move(image), from.pbr ? Material{m.roughness, m.metallic, m.clearcoat, float(m.effect)} : plain};
+            coats[where] = {std::move(image), from.pbr ? Material{m.roughness, m.metallic, m.clearcoat, float(m.effect)} : plain, finish ? make_image(from.width, from.height, std::move(from.finish)) : nullptr};
     };
     put(Body, design.body, {});
     put(FrontBumper, design.bumpers[0], {});
@@ -197,7 +198,8 @@ std::shared_ptr<const Car> load(const Want &want) {
     for (int n = Body; n <= Trim; ++n) car->coats[n] = stock;
     paint_studio::Studio::SavedAppearance mine;
     constexpr uint32_t kCareerCars = 800;  // races list the Career's cars from here up (paint_studio.cpp)
-    if (want.garage >= 0 ? paint_studio::Studio::saved_appearance(g_user, g_disc, want.number >= kCareerCars ? want.number - kCareerCars : want.number, want.garage, want.model, mine)
+    if (want.sent.bytes ? paint_studio::Studio::sent_appearance(*want.sent.bytes, want.sent.width, want.sent.height, g_disc, mine)
+        : want.garage >= 0 ? paint_studio::Studio::saved_appearance(g_user, g_disc, want.number >= kCareerCars ? want.number - kCareerCars : want.number, want.garage, want.model, mine)
                          : want.seat_slot && paint_studio::Studio::saved_appearance(g_user, g_disc, want.number, want.seat_slot, want.model, mine)) {
         wear(car->coats, std::move(mine));
     }
@@ -318,6 +320,9 @@ std::shared_ptr<const Image> portrait(const Want &want) {
         Portrait made = g_painter.get();
         if (const auto old = of(made.want); old != g_portraits.end()) *old = std::move(made);
         else g_portraits.push_back(std::move(made));
+        // Other players' paint is large and never comes back once they change it.
+        const auto sent = [](const Portrait &p) { return p.want.sent.bytes != nullptr; };
+        if (std::count_if(g_portraits.begin(), g_portraits.end(), sent) > 16) g_portraits.erase(std::find_if(g_portraits.begin(), g_portraits.end(), sent));
     }
     const auto it = of(want);
     if ((it == g_portraits.end() || it->designs != g_designs) && !g_painter.valid()) {

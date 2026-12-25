@@ -194,6 +194,8 @@ bool overlay_platform_pick_file(OverlayFilePickKind kind) {
             ? L"Artwork and livery packages (*.png;*.eodlivery)\0*.png;*.eodlivery\0"
             : kind == OverlayFilePickKind::Editor
             ? L"Applications (*.exe)\0*.exe\0"
+            : kind == OverlayFilePickKind::Vinyls
+            ? L"Need for Speed Carbon or an HD vinyl pack (NFSC.exe;VINYLS.BIN;*.dds)\0*.exe;VINYLS.BIN;*.dds\0"
             : L"Mod files (*.eodmod;*.eodshare)\0*.eodmod;*.eodshare\0All files\0*.*\0";
         ofn.lpstrFile = file;
         ofn.nMaxFile = 1024;

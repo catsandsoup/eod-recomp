@@ -125,13 +125,18 @@ float Kit::glyph(Key k, float x, float yc, float a) {
 }
 
 ui_preview::Pic car_portrait(const menu_car::Want &want) {
-    if (want.garage < 0)
+    if (want.garage < 0 && !want.sent.bytes)
         if (const auto pic = ui_preview::car(want.number); pic.ok()) return pic;
     struct Drawn { std::shared_ptr<const menu_model::Image> image; ui_preview::Pic pic; };
     static std::map<std::string, Drawn> kept;
     const auto image = menu_car::portrait(want);
+    if (!image && want.sent.bytes) return car_portrait({want.model, want.number});  // stock paint until it is drawn
     if (!image) return {};
-    Drawn &d = kept[want.model + "/" + std::to_string(want.number) + "/" + std::to_string(want.garage) + "/" + std::to_string(want.seat_slot)];
+    // Other players' paint is never the same twice: a few pictures are used again and again.
+    static std::array<Drawn, 16> lent;
+    static size_t next_lent = 0;
+    const auto shown = std::find_if(lent.begin(), lent.end(), [&](const Drawn &o) { return o.image == image; });
+    Drawn &d = want.sent.bytes ? shown != lent.end() ? *shown : lent[next_lent++ % lent.size()] : kept[want.model + "/" + std::to_string(want.number) + "/" + std::to_string(want.garage) + "/" + std::to_string(want.seat_slot)];
     if (d.image != image) {
         d.image = image;
         // The disc's pictures have empty edges: the same here, so that all cars are one size side by side.

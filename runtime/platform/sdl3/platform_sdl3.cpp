@@ -858,7 +858,9 @@ bool overlay_platform_pick_file(OverlayFilePickKind kind) {
 #else
     static const SDL_DialogFileFilter editors[] = {{"Applications", "*"}};
 #endif
+    static const SDL_DialogFileFilter vinyls[] = {{"Need for Speed Carbon or an HD vinyl pack", "exe;bin;BIN;dds"}};
     const auto *filters = kind == OverlayFilePickKind::Artwork ? artwork :
+                          kind == OverlayFilePickKind::Vinyls ? vinyls :
                           kind == OverlayFilePickKind::Editor ? editors : mods;
     SDL_ShowOpenFileDialog(on_file_picked, nullptr, g_window, filters, 1, nullptr, false);
     return true;

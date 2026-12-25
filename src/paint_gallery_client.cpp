@@ -192,7 +192,7 @@ Result listing_result(Http response,bool append=false){
             const auto value=i[key].get<float>();return std::isfinite(value)?std::clamp(value,0.f,1.f):fallback;
         };
         l.roughness=material("roughness",0.5f);l.metallic=material("metallic",0);l.clearcoat=material("clearcoat",0);
-        l.paint_effect=static_cast<uint8_t>(std::min(2u,i.value("paint_effect",0u)));l.pbr=i.value("pbr",false);
+        l.paint_effect=static_cast<uint8_t>(std::min(3u,i.value("paint_effect",0u)));l.pbr=i.value("pbr",false);
         if(i.contains("version")&&i["version"].is_number_unsigned())l.version=i["version"].get<uint32_t>();
         l.newer_revision=field(i,"newer_revision");l.updates_revision=field(i,"updates_revision");
         r.listings.push_back(std::move(l));

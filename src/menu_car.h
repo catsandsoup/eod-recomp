@@ -2,6 +2,7 @@
 #pragma once
 #include "paint_studio.h"
 #include "render/menu_model.h"
+#include "app/game_frontend.h"
 #include <memory>
 #include <string>
 
@@ -11,6 +12,7 @@ struct Want {
     uint32_t number = 0;   // the vehicle number: picks the paint
     int seat_slot = 0;     // whose garage designs it wears (native_garage::design_slot), 0 stock paint only
     int garage = -1;       // a car of the Career's own garage: its place there, instead of a seat
+    game_frontend::WornPaint sent;  // another player's own paint, instead of either
     bool operator==(const Want &) const = default;
 };
 struct Car {

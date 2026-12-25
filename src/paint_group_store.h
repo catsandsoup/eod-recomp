@@ -1,6 +1,7 @@
 #pragma once
 
 #include "paint_studio.h"
+#include "vinyl_library.h"
 #include "core/host_file.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include <algorithm>
@@ -23,7 +24,7 @@ struct Document {
     bool has_uv_raster = false;
 };
 constexpr size_t max_layers = 2048;
-constexpr size_t max_manifest_bytes = 8 * 1024 * 1024;
+constexpr size_t max_manifest_bytes = 32 * 1024 * 1024;
 inline bool artwork_kind(const Layer &l) {
     return l.kind == "decal" || l.kind == "text" || l.kind == "paint" || l.kind == "import";
 }
@@ -38,13 +39,15 @@ inline bool safe_shape(std::string_view s) {
 inline bool valid_layer(const Layer &l) {
     auto in_range = [](float v, float lo, float hi) { return std::isfinite(v) && v >= lo && v <= hi; };
     return l.id && artwork_kind(l) && l.name.size() <= 128 && l.text.size() <= 128 &&
-        (l.kind != "decal" || l.asset_key == "embedded_png" || safe_shape(l.asset_key)) &&
+        (l.kind != "decal" || l.asset_key == "embedded_png" || l.vinyl || safe_shape(l.asset_key)) &&
+        (l.asset_key == "vinyl") == bool(l.vinyl) && (!l.vinyl || l.vinyl_colors.size() == l.vinyl->parts) &&
+        (!l.sheet || ((l.kind == "decal" || l.kind == "text") && l.projector_triangle == UINT32_MAX)) &&
         in_range(l.opacity, 0.f, 1.f) && in_range(l.uv_x, 0.f, 1.f) && in_range(l.uv_y, 0.f, 1.f) &&
         in_range(l.uv_w, .005f, 2.f) && in_range(l.uv_h, .005f, 2.f) && std::isfinite(l.rot_deg) &&
         in_range(l.skew,-1.f,1.f) && in_range(l.projector_depth,.005f,1.f) && in_range(l.projector_angle,1.f,89.f) &&
         (l.projector_triangle==UINT32_MAX || l.kind=="decal" || l.kind=="text") &&
         l.finish < FinishKind::Count && valid_text_style(l.text_style) && in_range(l.material.roughness, .05f, 1.f) &&
-        in_range(l.material.metallic, 0.f, 1.f) && in_range(l.material.clearcoat, 0.f, 1.f) && l.material.effect <= 2;
+        in_range(l.material.metallic, 0.f, 1.f) && in_range(l.material.clearcoat, 0.f, 1.f) && l.material.effect <= 4;
 }
 inline bool compatible(const Document &d, std::string_view stem, std::string_view layout, std::string_view origin) {
     // Provenance is currently a single immutable parent. Shared artwork can
@@ -58,7 +61,7 @@ inline fs::path layer_image(const fs::path &dir, uint32_t id) {
     return dir / ("layer_" + std::to_string(id) + ".png");
 }
 inline Json encode_layer(const Layer &l) {
-    return {{"id",l.id},{"name",l.name},{"kind",l.kind},{"visible",l.visible},{"color_rgba",l.color_rgba},
+    Json out = {{"id",l.id},{"name",l.name},{"kind",l.kind},{"visible",l.visible},{"color_rgba",l.color_rgba},
             {"finish",static_cast<uint32_t>(l.finish)},{"opacity",l.opacity},{"uv_x",l.uv_x},{"uv_y",l.uv_y},
             {"uv_w",l.uv_w},{"uv_h",l.uv_h},{"rot_deg",l.rot_deg},{"flip_x",l.flip_x},{"asset_key",l.asset_key},
             {"skew",l.skew},{"projector_triangle",l.projector_triangle},{"projector_depth",l.projector_depth},{"projector_angle",l.projector_angle},
@@ -66,7 +69,9 @@ inline Json encode_layer(const Layer &l) {
             {"text_face",static_cast<uint32_t>(l.text_style.face)},{"text_align",static_cast<uint32_t>(l.text_style.align)},
             {"text_tracking",l.text_style.tracking},{"text_width",l.text_style.width},{"text_outline",l.text_style.outline},
             {"text_outline_rgba",l.text_style.outline_rgba},{"text_background_rgba",l.text_style.background_rgba},
-            {"roughness",l.material.roughness},{"metallic",l.material.metallic},{"clearcoat",l.material.clearcoat},{"paint_effect",l.material.effect}};
+            {"roughness",l.material.roughness},{"metallic",l.material.metallic},{"clearcoat",l.material.clearcoat},{"paint_effect",l.material.effect},{"sheet",l.sheet}};
+    if (l.vinyl) { out["vinyl"] = ::vinyl::encode(*l.vinyl); out["vinyl_colors"] = l.vinyl_colors; }
+    return out;
 }
 inline bool decode_layer(const Json &j, Layer &l) {
     // JSON type/size checks and the valid_layer domain checks happen before any
@@ -97,8 +102,15 @@ inline bool decode_layer(const Json &j, Layer &l) {
     l.text_style.background_rgba = j.value("text_background_rgba",0u);
     l.pbr = j.at("pbr").get<bool>(); l.material = {j.at("roughness").get<float>(),j.at("metallic").get<float>(),j.at("clearcoat").get<float>()};
     const auto effect=j.value("paint_effect",0);
-    if(effect<0||effect>2)return false;
+    if(effect<0||effect>3)return false;
     l.material.effect=static_cast<uint8_t>(effect);
+    l.sheet = j.value("sheet",false);
+    if (l.asset_key == "vinyl") {
+        ::vinyl::Art art;
+        if (!::vinyl::decode(j.at("vinyl").get_ref<const std::string &>(),art)) return false;
+        for (const auto &c : j.at("vinyl_colors")) { if (!c.is_number_unsigned() || c.get<uint64_t>() > UINT32_MAX) return false; l.vinyl_colors.push_back(c.get<uint32_t>()); }
+        l.vinyl = std::make_shared<const ::vinyl::Art>(std::move(art));
+    }
     return valid_layer(l);
 }
 inline bool write_manifest(const fs::path &dir, const Document &d) {

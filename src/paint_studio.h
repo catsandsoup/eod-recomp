@@ -21,9 +21,11 @@
 #include "paint_uv_domain.h"
 
 namespace paint_network_raster { struct Parts; }
+namespace vinyl { struct Art; struct Item; }
 
 namespace paint_studio {
 namespace projection { struct Coverage; struct SharedTexels; }
+namespace sheet { struct Layout; struct Map; }
 
 enum class CameraPreset : uint32_t {
     Hero34 = 0,
@@ -171,6 +173,7 @@ struct PartImage {
     std::vector<uint8_t> rgba;
     bool pbr = false;
     PaintMaterial material{};
+    std::vector<uint8_t> finish;  // each point's own finish, as large as rgba; empty: material everywhere
 };
 struct PartImages {
     std::array<PartImage, 2> bumpers;  // front, rear
@@ -236,6 +239,11 @@ struct Layer {
     float projector_depth = .25f;
     float projector_angle = 60.f;
     PaintSurface surface = PaintSurface::Body;
+    // Lies on the unfolded car (paint_sheet.h) and so also reaches the bumpers. uv_x and
+    // uv_y are its place on the sheet, uv_w and uv_h lengths as fractions of the car's.
+    bool sheet = false;
+    std::shared_ptr<const vinyl::Art> vinyl;  // asset_key "vinyl": its picture is drawn from this
+    std::vector<uint32_t> vinyl_colors;       // the player's choice for its leading palette entries
     bool operator==(const Layer &) const = default;
 };
 
@@ -368,7 +376,8 @@ public:
     bool preview_override_active() const { return preview_override_active_; }
     bool is_dirty() const { return dirty_; }
     bool apply_racing_preset(const std::string &preset_id, bool additive = false);
-    bool save_preset_variant(const std::string &preset_id, const std::string &name);
+    // Saves the design as `change` would leave it under a new name; the open design stays as it is.
+    bool save_variant(const std::function<bool()> &change, const std::string &name);
     std::vector<std::string> stock_liveries() const;
     bool apply_stock_livery(uint32_t paint_vehicle_id);
     bool apply_stock_livery(const std::string &paint_name);
@@ -381,6 +390,17 @@ public:
     uint32_t add_stripe_or_decal(const std::string &shape_or_asset,
                                  float u, float v, float w, float h,
                                  float rot_deg, uint32_t rgba, bool symmetry);
+    // Puts a library vinyl where it belongs on this car. 0 when it cannot be read.
+    uint32_t add_vinyl(const vinyl::Item &item, bool mirror);
+    bool set_vinyl_color(uint32_t layer_id, size_t part, uint32_t rgba);
+    // The unfolded car; not valid() on a car without paint.
+    const sheet::Layout &sheet_layout();
+    // Between the screen and the unfolded car. False where the car is not, or is turned away.
+    bool sheet_from_screen(float norm_x, float norm_y, float aspect, float &u, float &v);
+    bool screen_from_sheet(float u, float v, float aspect, float &norm_x, float &norm_y);
+    // Corners -.5...5 of a sheet layer on the sheet, and the way back.
+    void sheet_layer_point(const Layer &layer, float x, float y, float &u, float &v);
+    bool set_mirrored(uint32_t layer_id, bool on);  // adds or removes the other side's copy
     uint32_t eyedropper_at_uv(float u, float v) const;
     bool eyedropper_at_screen(float nx, float ny, float aspect, uint32_t &out_rgba);
 
@@ -402,6 +422,7 @@ public:
     bool unlink_mirror(uint32_t layer_id);
     bool move_group(uint32_t layer_id,int direction);
     bool set_layer_material(uint32_t layer_id, FinishKind finish);
+    bool match_car_finish(uint32_t layer_id);  // artwork shines like the paint under it
     PaintMaterial base_material() const;
     bool set_base_material(PaintMaterial material);
     bool group_layers(const std::vector<uint32_t> &ids, const std::string &name);
@@ -468,6 +489,8 @@ public:
     static std::vector<CareerCar> career_cars(const std::string &user_root);
     static bool saved_appearance(const std::string &user_root, const std::string &game_root, uint32_t vehicle_id, int garage_slot,
                                  const std::string &car_stem, SavedAppearance &out);
+    // The paint another player sent, as read_network_appearance packed it.
+    static bool sent_appearance(const std::vector<uint8_t> &bytes, uint32_t width, uint32_t height, const std::string &game_root, SavedAppearance &out);
     bool bind_saved_livery_for_car(uint32_t vehicle_id, int garage_slot,
                                    const std::string &car_stem, uint32_t model_handle);
 
@@ -712,6 +735,14 @@ private:
     std::vector<std::shared_ptr<const projection::SharedTexels>> shared_texels_;  // of triangles_ as they were at shared_mesh_
     const projection::SharedTexels *shared_texels(PaintSurface surface, uint32_t w, uint32_t h);
     uint32_t shared_mesh_ = 0;
+    struct Sheet;
+    std::shared_ptr<Sheet> sheet_;  // the unfolded car, of triangles_ as they were at its mesh
+    Sheet &unfolded();
+    // Smaller copies of vinyl pictures, so that they do not shimmer where they are drawn small.
+    struct Scaled { std::weak_ptr<const RasterImage> source; std::vector<std::shared_ptr<const RasterImage>> levels; };
+    std::vector<Scaled> scaled_;
+    std::shared_ptr<const RasterImage> sized_for(const std::shared_ptr<const RasterImage> &image, float texels_across);
+    std::shared_ptr<const RasterImage> vinyl_raster(const Layer &layer) const;
     std::array<BumperPicture, 2> composed_bumpers_;
     Parallel parallel_;
     int batch_depth_ = 0;

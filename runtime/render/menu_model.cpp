@@ -101,6 +101,7 @@ struct Texture {
     std::shared_ptr<const Image> source;
     std::unique_ptr<RenderTexture> texture;
     std::unique_ptr<RenderDescriptorSet> set;
+    const Image *finish = nullptr;  // the finish picture in the set
 };
 struct Old {  // freed once the GPU is past it
     uint64_t serial = 0;
@@ -131,8 +132,8 @@ struct Gpu {
 } g;
 
 RenderDescriptorSetDesc picture_desc() {
-    static const RenderDescriptorRange ranges[] = {{RenderDescriptorRangeType::TEXTURE, 0, 1}, {RenderDescriptorRangeType::SAMPLER, 1, 1}};
-    return RenderDescriptorSetDesc(ranges, 2);
+    static const RenderDescriptorRange ranges[] = {{RenderDescriptorRangeType::TEXTURE, 0, 1}, {RenderDescriptorRangeType::SAMPLER, 1, 1}, {RenderDescriptorRangeType::TEXTURE, 2, 1}};
+    return RenderDescriptorSetDesc(ranges, 3);
 }
 RenderDescriptorSetDesc scene_desc() {
     static const RenderDescriptorRange ranges[] = {{RenderDescriptorRangeType::CONSTANT_BUFFER, 0, 1}, {RenderDescriptorRangeType::TEXTURE, 1, 1}};
@@ -217,10 +218,25 @@ template <class T> void retire(uint64_t serial, std::unique_ptr<T> &what) {
     g.old.push_back(std::move(o));
 }
 
-RenderDescriptorSet *picture(RenderCommandList *list, const std::shared_ptr<const Image> &image, uint64_t serial) {
+RenderDescriptorSet *picture(RenderCommandList *list, const std::shared_ptr<const Image> &image, uint64_t serial, const std::shared_ptr<const Image> &finish = {}) {
     const auto &source = image ? image : g.white;
+    if (finish && !picture(list, finish, serial)) return nullptr;
+    const auto finish_at = finish ? g.textures.find(finish.get()) : g.textures.end();
+    RenderTexture *finish_texture = finish_at != g.textures.end() ? finish_at->second.texture.get() : nullptr;
     auto &t = g.textures[source.get()];
-    if (t.set) return t.set.get();
+    if (t.set && t.finish == finish.get()) return t.set.get();
+    const auto bind = [&](RenderTexture *texture) {
+        auto set = g.dev->createDescriptorSet(picture_desc());
+        if (!set) return false;
+        set->setTexture(0, texture, RenderTextureLayout::SHADER_READ);
+        set->setSampler(1, g.sampler.get());
+        set->setTexture(2, finish_texture ? finish_texture : texture, RenderTextureLayout::SHADER_READ);
+        retire(serial, t.set);
+        t.set = std::move(set);
+        t.finish = finish.get();
+        return true;
+    };
+    if (t.texture) return bind(t.texture.get()) ? t.set.get() : nullptr;
     const uint32_t w = source->w, h = source->h, levels = source->levels;
     std::vector<uint64_t> at(levels);
     uint64_t bytes = 0;
@@ -230,9 +246,8 @@ RenderDescriptorSet *picture(RenderCommandList *list, const std::shared_ptr<cons
     }
     auto texture = g.dev->createTexture(RenderTextureDesc::Texture2D(w, h, levels, RenderFormat::R8G8B8A8_UNORM));
     auto staging = g.dev->createBuffer(RenderBufferDesc::UploadBuffer(bytes));
-    auto set = g.dev->createDescriptorSet(picture_desc());
     auto *to = staging ? static_cast<uint8_t *>(staging->map()) : nullptr;
-    if (!texture || !set || !to) { g.textures.erase(source.get()); return nullptr; }
+    if (!texture || !to) { g.textures.erase(source.get()); return nullptr; }
     const uint8_t *from = source->rgba.data();
     for (uint32_t l = 0; l < levels; ++l) {
         const uint32_t lw = std::max(1u, w >> l), lh = std::max(1u, h >> l), row = (lw * 4 + 255) & ~255u;
@@ -246,13 +261,10 @@ RenderDescriptorSet *picture(RenderCommandList *list, const std::shared_ptr<cons
                                 RenderTextureCopyLocation::PlacedFootprint(staging.get(), RenderFormat::R8G8B8A8_UNORM, lw, lh, 1, ((lw * 4 + 255) & ~255u) / 4, at[l]));
     }
     list->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(texture.get(), RenderTextureLayout::SHADER_READ));
-    set->setTexture(0, texture.get(), RenderTextureLayout::SHADER_READ);
-    set->setSampler(1, g.sampler.get());
     retire(serial, staging);
     t.source = source;
     t.texture = std::move(texture);
-    t.set = std::move(set);
-    return t.set.get();
+    return bind(t.texture.get()) ? t.set.get() : nullptr;
 }
 
 void row(float (&out)[4], const float (&axis)[3], const float (&origin)[3], float scale, float add = 0) {
@@ -365,14 +377,17 @@ bool draw(void *command_buffer, uint64_t image, uint64_t recording, uint64_t com
 
     const VkCommandBuffer owned = vk_list->vk;
     vk_list->vk = static_cast<VkCommandBuffer>(command_buffer);
-    struct Piece { const Range *range; RenderDescriptorSet *set; Material material; };
+    struct Piece { const Range *range; RenderDescriptorSet *set; Material material; bool finish; };
     std::vector<Piece> pieces;
     std::vector<const Image *> used{g.white.get()};
     for (const auto &r : mesh.ranges) {
         const Coat &coat = view->coats[r.wear];
         const auto &own = r.wear != Fixed && coat.image ? coat.image : r.image;
-        if (auto *set = picture(list, own, recording)) pieces.push_back({&r, set, r.wear != Fixed && coat.image ? coat.material : r.material});
+        const bool worn = r.wear != Fixed && coat.image;
+        const auto finish = worn ? coat.finish : nullptr;
+        if (auto *set = picture(list, own, recording, finish)) pieces.push_back({&r, set, worn ? coat.material : r.material, finish != nullptr});
         if (own) used.push_back(own.get());
+        if (finish) used.push_back(finish.get());
     }
     RenderDescriptorSet *plain = picture(list, g.white, recording);
 
@@ -411,7 +426,7 @@ bool draw(void *command_buffer, uint64_t image, uint64_t recording, uint64_t com
         list->setPipeline(pass ? g.clear.get() : g.solid.get());
         for (const auto &p : pieces) {
             const DrawConstants d{{p.material.roughness, p.material.metallic, p.material.coat, p.material.effect},
-                                  {float(pass), p.range->wear != Fixed && p.range->wear < Rim0 ? 1.0f : 0.0f, 0, 0}};
+                                  {float(pass), p.range->wear != Fixed && p.range->wear < Rim0 ? 1.0f : 0.0f, p.finish ? 1.0f : 0.0f, 0}};
             list->setGraphicsDescriptorSet(p.set, 0);
             list->setGraphicsPushConstants(0, &d, 0, sizeof d);
             list->drawInstanced(p.range->count, 1, p.range->first, 0);

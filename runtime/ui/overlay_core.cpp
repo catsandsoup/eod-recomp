@@ -90,6 +90,8 @@
 #include "../../src/netplay_session.h"
 #include "../../src/mutator_hooks.h"
 #include "../../src/paint_studio.h"
+#include "../../src/paint_sheet.h"
+#include "../../src/vinyl_packs.h"
 #include "../../src/paint_projection.h"
 #include "../../src/paint_library.h"
 #include "../../src/paint_gallery_client.h"
@@ -384,6 +386,14 @@ struct PaintStudioUiState {
     bool reusable_groups_loaded = false;
     bool preset_preview = false;
     bool text_placement = false, position_valid = false;
+    // The layer being edited lies on the unfolded car: u and v are its place there, and
+    // width and height are lengths as fractions of the car's.
+    bool sheet = false;
+    bool sheet_copy = false;
+    float sheet_grab_u = 0, sheet_grab_v = 0, sheet_start_u = 0, sheet_start_v = 0;
+    int vinyl_shelf = -1, vinyl_page = 0;  // -1: basic shapes
+    size_t vinyl_part = 0;
+    bool vinyl_shelves_open = false;
     paint_studio::TextStyle text_style{};
     uint32_t text_fill = 0xFFFFFFFFu;
     int selected_shape = 0;
@@ -500,7 +510,7 @@ bool ps_keeps_focus() {
     return (g_ps_ui.mode==PaintMode::Placement&&g_ps_ui.focus=="ps_stamp_vinyl")||(g_ps_ui.mode==PaintMode::LayerEdit&&g_ps_ui.focus=="ps_transform_apply");
 }
 // Artwork on the car itself has the screen to itself (paint_place_view.h). A flat sheet keeps the side panels.
-bool ps_placing() { return (g_ps_ui.mode==PaintMode::Placement||g_ps_ui.mode==PaintMode::LayerEdit)&&g_ps_ui.projector_mode&&!g_ps_ui.uv_split&&!ps_flat_only()&&!Studio::instance().hud_hidden(); }
+bool ps_placing() { return (g_ps_ui.mode==PaintMode::Placement||g_ps_ui.mode==PaintMode::LayerEdit)&&(g_ps_ui.projector_mode||g_ps_ui.sheet)&&!g_ps_ui.uv_split&&!ps_flat_only()&&!Studio::instance().hud_hidden(); }
 const char *ps_place_commit() { return g_ps_ui.mode==PaintMode::LayerEdit?"ps_transform_apply":"ps_stamp_vinyl"; }
 bool ps_on_car() { return g_ps_ui.focus.empty()||g_ps_ui.focus==ps_place_commit(); }  // otherwise All settings is open
 // The side of the car in view, as in paint_place::kSides and CameraPreset from Left on.
@@ -546,6 +556,7 @@ float ps_roof_height(const Studio &studio, float aspect) {
 void ps_mode(PaintMode mode, const char *focus = "") {
     if((mode==PaintMode::Placement||mode==PaintMode::LayerEdit)&&g_ps_ui.mode!=PaintMode::Camera&&g_ps_ui.mode!=PaintMode::ScalarExact){g_ps_ui.pad_aiming=false;g_ps_ui.place_base=0;g_ps_ui.upright_triangle=UINT32_MAX;}
     g_ps_ui.mode = mode;
+    if(mode==PaintMode::Browse||mode==PaintMode::Placement)g_ps_ui.sheet=false;
     if(mode!=PaintMode::GalleryDetail){g_ps_ui.friend_offer_picker=false;g_ps_ui.friend_share_rights=false;}
     if(mode!=PaintMode::Color)g_ps_ui.color_sampling=false;
     const bool typing = mode==PaintMode::Hex || mode==PaintMode::Text || mode==PaintMode::SaveAs ||
@@ -553,6 +564,78 @@ void ps_mode(PaintMode mode, const char *focus = "") {
     g_ps_ui.focus = typing && g_ps_ui.last_input_pad ? "ps_key_0" : focus;
     g_ps_ui.controls.clear();
     g_ps_ui.select_id.clear();
+}
+// Opens a layer for moving, turning and sizing. The caller has begun the edit.
+void ps_edit_layer(const paint_studio::Layer &layer) {
+    auto &s=g_ps_ui;
+    s.selected_layer=layer.id;s.u=layer.uv_x;s.v=layer.uv_y;s.width=layer.uv_w;s.height=layer.uv_h;s.rotation=layer.rot_deg;s.mirror=layer.mirror_id!=0;s.mirror_mode=s.mirror?(layer.mirror_readable?1:2):0;
+    s.transform_flip=layer.flip_x;s.projector_valid=true;s.last_transform_u=-1;s.projector_triangle=layer.projector_triangle;s.projector_mode=layer.projector_triangle!=UINT32_MAX;
+    s.projector_depth=layer.projector_depth;s.projector_angle=layer.projector_angle;s.vinyl_skew=layer.skew;s.text_placement=layer.kind=="text";
+    ps_mode(PaintMode::LayerEdit,"ps_transform_apply");
+    s.sheet=layer.sheet;s.vinyl_part=0;s.transform_handle=0;
+    if(s.sheet){s.upright_rotation=std::round(s.rotation/90)*90;s.upright_flip=false;s.aspect_locked=true;}
+}
+// A library vinyl goes straight to where it belongs on the car, ready to adjust.
+void ps_add_vinyl(Studio &studio,const vinyl::Item &item) {
+    if(!studio.begin_edit())return;
+    const auto id=studio.add_vinyl(item,item.placement.mirror);
+    const auto layers=studio.layers();
+    const auto layer=std::find_if(layers.begin(),layers.end(),[&](const auto &l){return l.id==id;});
+    if(!id||layer==layers.end()){studio.cancel_edit();ps_show_toast("This vinyl could not be added to this car");return;}
+    const int seen=ps_side(studio);
+    if(item.placement.stretch)studio.set_camera_preset(paint_studio::CameraPreset::Hero34);
+    else if(layer->uv_x>.3f&&layer->uv_x<.7f)ps_look_at_side(studio,layer->uv_y<.4f?5:4);
+    else if(!layer->mirror_id||seen>1)ps_look_at_side(studio,layer->uv_x>.5f?1:0);
+    ps_edit_layer(*layer);
+}
+const vinyl::Item *ps_m3_gtr() { return vinyl::Packs::instance().find(".GENERIC_HEROCAR"); }
+bool ps_apply_preset(Studio &studio,const std::string &preset,bool add=false) {
+    if(preset!="m3_gtr")return studio.apply_racing_preset(preset,add);
+    const auto *wrap=ps_m3_gtr();
+    if(!wrap)return false;
+    const paint_studio::Studio::Batch one_repaint(studio);
+    const bool inside=studio.edit_active();
+    if(!inside&&!studio.begin_edit())return false;
+    const bool ok=(add||studio.apply_racing_preset(preset))&&studio.add_vinyl(*wrap,false)!=0;
+    if(!inside){if(ok)studio.commit_edit();else studio.cancel_edit();}
+    return ok;
+}
+// Which way the hand moves artwork: over a mirrored copy, sideways is the other way round.
+float ps_sheet_way(float u) { const auto &s=g_ps_ui;return s.mirror&&std::abs(u-(1-s.u))<std::abs(u-s.u)?-1.f:1.f; }
+// Moves artwork on the unfolded car the way a stick or arrow points on the screen.
+void ps_sheet_move(Studio &studio,float x,float y,float distance,float aspect) {
+    auto &s=g_ps_ui;
+    const float length_in=std::hypot(x,y);
+    if(length_in<1e-4f)return;
+    float u0,v0,u1,v1,sign=1,at_x=.5f,at_y=.5f;
+    if(!studio.screen_from_sheet(s.u,s.v,aspect,at_x,at_y)||at_x<.05f||at_x>.95f||at_y<.05f||at_y>.95f)
+        if(!s.mirror||!studio.screen_from_sheet(1-s.u,s.v,aspect,at_x,at_y))at_x=at_y=.5f;
+    if(!studio.sheet_from_screen(at_x,at_y,aspect,u0,v0)){at_x=at_y=.5f;if(!studio.sheet_from_screen(at_x,at_y,aspect,u0,v0))return;}
+    const float dx=x/length_in*.012f/aspect,dy=y/length_in*.012f;
+    if(!studio.sheet_from_screen(at_x+dx,at_y+dy,aspect,u1,v1)||std::hypot(u1-u0,v1-v0)>.1f){sign=-1;if(!studio.sheet_from_screen(at_x-dx,at_y-dy,aspect,u1,v1))return;}
+    const auto &car=studio.sheet_layout();
+    const float du=(u1-u0)*car.width*sign,dv=(v1-v0)*car.height*sign,length=std::hypot(du,dv);
+    if(length<1e-6f)return;
+    s.u=std::clamp(s.u+du/length*distance*car.body_length/car.width*ps_sheet_way(u0),0.f,1.f);
+    s.v=std::clamp(s.v+dv/length*distance*car.body_length/car.height,0.f,1.f);
+}
+uint32_t ps_picture_texture(const std::shared_ptr<const vinyl::Image> &picture) {
+    std::vector<uint32_t> pixels(size_t(picture->width)*picture->height);
+    std::memcpy(pixels.data(),picture->rgba.data(),pixels.size()*4);
+    return add_texture(int(picture->width),int(picture->height),pixels.data());
+}
+uint32_t ps_library_thumb(uint32_t index) {
+    static std::unordered_map<std::string,uint32_t> textures;
+    auto &packs=vinyl::Packs::instance();
+    auto &texture=textures[packs.items()[index].id];
+    if(!texture)if(const auto picture=packs.thumbnail(index))texture=ps_picture_texture(picture);
+    return texture;
+}
+// Shelves with something on them, basic shapes first.
+std::vector<int> ps_vinyl_shelves() {
+    std::vector<int> out{-1};
+    for(int n=0;n<int(vinyl::Category::Count);++n)if(!vinyl::Packs::instance().in(vinyl::Category(n)).empty())out.push_back(n);
+    return out;
 }
 void ps_cancel_preview(Studio &studio) {
     if(g_ps_ui.group_preview||g_ps_ui.fill_preview){studio.cancel_edit();g_ps_ui.group_preview=g_ps_ui.fill_preview=false;}
@@ -886,6 +969,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         s.gallery_configured=true;
     }
     gallery.poll();
+    vinyl::Packs::instance().open(studio.user_data_root());
+    vinyl::Packs::instance().poll();
     if(s.gallery_unlisting&&gallery.state()!=paint_gallery::State::Busy){
         s.gallery_unlisting=false;
         if(gallery.state()==paint_gallery::State::Ready){
@@ -1069,6 +1154,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     }
     if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
         const char *commit=s.mode==PaintMode::Placement?"ps_stamp_vinyl":"ps_transform_apply";
+        const float widest=s.sheet?2.f:1.f;
         if(s.mode==PaintMode::Placement&&!s.position_valid) {  // new artwork starts on the car, ready to move
             s.pointer_x=s.pointer_y=.5f;
             s.pad_aiming=s.anchor_locked=ps_aim(studio,static_cast<float>(w)/h);
@@ -1097,14 +1183,17 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 studio.orbit_camera(rx*(.35f+.65f*std::abs(rx))*dt*3.f,ry*(.35f+.65f*std::abs(ry))*dt*2.2f);
                 studio.zoom_camera((lt-rt)*dt*3);
             } else {
-                const float old=s.width;s.width=std::clamp(s.width*std::exp((rt-lt)*dt*.9f),.01f,1.f);
-                s.height=std::clamp(s.aspect_locked?s.height*s.width/old:s.height*std::exp((rt-lt)*dt*.9f),.01f,1.f);
+                const float old=s.width;s.width=std::clamp(s.width*std::exp((rt-lt)*dt*.9f),.01f,widest);
+                s.height=std::clamp(s.aspect_locked?s.height*s.width/old:s.height*std::exp((rt-lt)*dt*.9f),.01f,widest);
                 s.rotation=std::remainder(s.rotation+turn_way*rx*std::abs(rx)*dt*110,360.f);
             }
             // A light touch creeps, a full push crosses the car in about a second, at
             // the same speed in every direction.
             const float tilt=std::hypot(lx,ly),step=tilt*std::min(tilt,1.f)*dt*.85f,aspect=static_cast<float>(w)/h;
-            if(s.mode==PaintMode::LayerEdit&&!s.projector_mode) {
+            if(s.sheet) {
+                if(tilt>0&&!looking)ps_sheet_move(studio,lx,ly,step*.55f,aspect);
+                if(nudging)ps_sheet_move(studio,float(move_x),float(move_y),nudge,aspect);
+            } else if(s.mode==PaintMode::LayerEdit&&!s.projector_mode) {
                 s.u=std::clamp(s.u+lx*dt*.3f+move_x*nudge,0.f,1.f);s.v=std::clamp(s.v+ly*dt*.3f+move_y*nudge,0.f,1.f);
             } else if(s.mode==PaintMode::Placement||tilt>0||nudging||(looking&&s.pad_aiming)) {
                 if(!s.pad_aiming&&(s.last_input_pad||s.mode==PaintMode::LayerEdit)) {  // start on the artwork being moved, or in the middle of the car
@@ -1921,7 +2010,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         if(studio.commit_edit()){s.selected_layer=s.preview_layer;s.preview_layer=0;ps_mode(PaintMode::Browse,s.text_placement?"":kPaintShapes[s.selected_shape].id);ps_show_toast(one_side?"Added to this side only. Turn on Mirror to do both sides.":"Artwork added");}
     };
     const auto next_mirror=[&] {
-        if(s.mode==PaintMode::LayerEdit) {
+        if(s.sheet) {  // both read, reflected, this side only
+            if(s.mirror_mode==1)studio.set_mirror_readable(s.selected_layer,false);
+            else if(s.mirror_mode==2)studio.set_mirrored(s.selected_layer,false);
+            else {studio.set_mirrored(s.selected_layer,true);studio.set_mirror_readable(s.selected_layer,true);}
+            s.mirror_mode=(s.mirror_mode+1)%3;s.mirror=s.mirror_mode!=0;
+        } else if(s.mode==PaintMode::LayerEdit) {
             if(s.mirror){s.mirror_mode=s.mirror_mode==1?2:1;studio.set_mirror_readable(s.selected_layer,s.mirror_mode==1);}
         } else {
             if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}
@@ -1931,7 +2025,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
     };
     if(!studio.hud_hidden()) {
         zoom(library_page?(s.library_page==2?1.f:1.2f):kPanelZoom);
-        const float compact_height=std::min(dock_y-panel_top,(no_parts?146.f:s.mode==PaintMode::Color?692.f:s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit?694.f:s.tab==PaintTab::Finish?(s.wear_open||finish_properties_open?680.f:555.f):s.tab==PaintTab::Presets?600.f:s.tab==PaintTab::Vinyl?650.f:s.tab==PaintTab::Files?560.f:650.f)*px);
+        const float compact_height=std::min(dock_y-panel_top,(no_parts?146.f:s.mode==PaintMode::Color?692.f:s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit?(s.sheet?824.f:694.f):s.tab==PaintTab::Finish?(s.wear_open||finish_properties_open?680.f:555.f):s.tab==PaintTab::Presets?600.f:s.tab==PaintTab::Vinyl?650.f:s.tab==PaintTab::Files?560.f:650.f)*px);
         if(!modal&&(!placing||!ps_on_car())) {
         if(window(library_page?"##GalleryBrowsePane":"##PaintShopDock",library_page?32*px:w-408*px,
                   panel_top,library_page?1120*px:376*px,
@@ -2061,7 +2155,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(s.mode==PaintMode::Color&&!s.color_sampling)ps_preview_color(studio,s.candidate);
             } else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
                 const auto &mesh=studio.mesh_triangles();
-                std::string target=!s.projector_mode?"All artwork":s.projector_triangle<mesh.size()
+                std::string target=s.sheet?"Wrapped over the whole car":!s.projector_mode?"All artwork":s.projector_triangle<mesh.size()
                     ?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose a part to paint";
                 if(s.projector_mode&&s.projector_triangle<mesh.size())if(const auto surface=surface_of(mesh[s.projector_triangle]);surface!=paint_studio::PaintSurface::Body){
                     static std::string mirror_key;static bool mirrors=false;
@@ -2070,35 +2164,59 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(mirrors)target+="\nThis bumper mirrors its artwork side to side";
                 }
                 at(22,56);ImGui::TextWrapped("%s",target.c_str());
+                float down=0;  // a vinyl's colors come first
+                if(s.sheet) {
+                    const auto layers=studio.layers();
+                    const auto layer=std::find_if(layers.begin(),layers.end(),[&](const auto &l){return l.id==s.selected_layer;});
+                    if(layer!=layers.end()&&!layer->vinyl_colors.empty()) {
+                        down=130;
+                        s.vinyl_part=std::min(s.vinyl_part,layer->vinyl_colors.size()-1);
+                        at(22,92);ImGui::TextDisabled("Colors");
+                        for(size_t n=0;n<layer->vinyl_colors.size()&&n<6;++n) {
+                            at(104+float(n)*42,88);ImGui::PushID(int(n));
+                            const bool hit=color_widget("##vinylPart",layer->vinyl_colors[n],{38*px,24*px},s.vinyl_part==n);ImGui::PopID();
+                            if(register_item("ps_vinyl_part_"+std::to_string(n),("Color "+std::to_string(n+1)).c_str(),"swatch",true,s.vinyl_part==n,hit))s.vinyl_part=n;
+                        }
+                        for(int n=0;n<36;++n) {
+                            at(22+float(n%12)*28,120+float(n/12)*29);ImGui::PushID(100+n);
+                            const bool on=layer->vinyl_colors[s.vinyl_part]==kPaintColors[n];
+                            const bool hit=color_widget("##vinylColor",kPaintColors[n],{25*px,25*px},on);ImGui::PopID();
+                            if(register_item("ps_vinyl_color_"+std::to_string(n),kPaintColorNames[n],"swatch",true,on,hit))studio.set_vinyl_color(layer->id,s.vinyl_part,kPaintColors[n]);
+                        }
+                    }
+                }
                 const float sw=185*px;
-                auto parameter=[&](float y,const char *id,const char *label,float &v,float low,float high,const char *fmt){at(22,y);ImGui::SetNextItemWidth(sw);return slider(id,label,v,low,high,fmt);};
+                auto parameter=[&](float y,const char *id,const char *label,float &v,float low,float high,const char *fmt){at(22,y+down);ImGui::SetNextItemWidth(sw);return slider(id,label,v,low,high,fmt);};
                 parameter(94,"ps_vinyl_u","Position X",s.u,0,1,"%.3f");
                 parameter(134,"ps_vinyl_v","Position Y",s.v,0,1,"%.3f");
                 parameter(174,"ps_vinyl_rot","Rotation",s.rotation,-180,180,"%.0f deg");
                 const float old_width=s.width,old_height=s.height;
-                const bool width_changed=parameter(214,"ps_vinyl_w","Width",s.width,.01f,1,"%.3f");
-                const bool height_changed=parameter(254,"ps_vinyl_h","Height",s.height,.01f,1,"%.3f");
-                if(s.aspect_locked){if(width_changed)s.height=std::clamp(old_height*s.width/old_width,.01f,1.f);else if(height_changed)s.width=std::clamp(old_width*s.height/old_height,.01f,1.f);}
+                const bool width_changed=parameter(214,"ps_vinyl_w","Width",s.width,.01f,s.sheet?2.f:1.f,"%.3f");
+                const bool height_changed=parameter(254,"ps_vinyl_h","Height",s.height,.01f,s.sheet?2.f:1.f,"%.3f");
+                if(s.aspect_locked){const float most=s.sheet?2.f:1.f;if(width_changed)s.height=std::clamp(old_height*s.width/old_width,.01f,most);else if(height_changed)s.width=std::clamp(old_width*s.height/old_height,.01f,most);}
                 parameter(294,"ps_vinyl_skew","Skew",s.vinyl_skew,-1,1,"%.2f");
-                at(22,334);if(toggle("ps_vinyl_aspect","Lock aspect",s.aspect_locked,{162*px,34*px}))s.aspect_locked=!s.aspect_locked;
-                at(192,334);if(toggle("ps_vinyl_flip","Flip",s.transform_flip,{162*px,34*px})){s.transform_flip=!s.transform_flip;s.last_transform_u=-1;}
+                at(22,334+down);if(toggle("ps_vinyl_aspect","Lock aspect",s.aspect_locked,{162*px,34*px}))s.aspect_locked=!s.aspect_locked;
+                at(192,334+down);if(toggle("ps_vinyl_flip","Flip",s.transform_flip,{162*px,34*px})){s.transform_flip=!s.transform_flip;s.last_transform_u=-1;}
                 if(s.mode==PaintMode::Placement){
-                    at(22,374);if(button("ps_vinyl_projection",s.projector_mode?"Paint on: car":"Paint on: flat sheet",{332*px,34*px})){if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}s.projector_mode=!s.projector_mode;s.last_transform_u=-1;}
+                    at(22,374+down);if(button("ps_vinyl_projection",s.projector_mode?"Paint on: car":"Paint on: flat sheet",{332*px,34*px})){if(s.preview_layer){studio.cancel_edit();s.preview_layer=0;}s.projector_mode=!s.projector_mode;s.last_transform_u=-1;}
                     constexpr const char* mirrors[]={"Mirror: off","Mirror: readable pair","Mirror: exact reflection","Mirror: independent copy"};
-                    at(22,414);if(button("ps_vinyl_mirror",mirrors[s.mirror_mode],{332*px,34*px}))next_mirror();
+                    at(22,414+down);if(button("ps_vinyl_mirror",mirrors[s.mirror_mode],{332*px,34*px}))next_mirror();
+                } else if(s.sheet) {
+                    constexpr const char *both[]={"Mirror: this side only","Mirror: both sides read","Mirror: exact reflection"};
+                    at(22,374+down);if(button("ps_vinyl_mirror_mode",both[s.mirror_mode],{332*px,34*px}))next_mirror();
                 } else if(s.mirror){
-                    at(22,374);if(button("ps_vinyl_mirror_mode",s.mirror_mode==1?"Mirror: readable pair":"Mirror: exact reflection",{332*px,34*px}))next_mirror();
-                    at(22,414);if(button("ps_vinyl_unlink","Unlink pair",{332*px,34*px})){if(studio.unlink_mirror(s.selected_layer))s.mirror=false;}
+                    at(22,374+down);if(button("ps_vinyl_mirror_mode",s.mirror_mode==1?"Mirror: readable pair":"Mirror: exact reflection",{332*px,34*px}))next_mirror();
+                    at(22,414+down);if(button("ps_vinyl_unlink","Unlink pair",{332*px,34*px})){if(studio.unlink_mirror(s.selected_layer))s.mirror=false;}
                 }
                 if(s.projector_mode){parameter(454,"ps_vinyl_depth","Wrap depth",s.projector_depth,.005f,1,"%.3f");parameter(494,"ps_vinyl_angle","Wrap angle",s.projector_angle,1,89,"%.0f deg");}
-                at(22,538);if(button("ps_transform_camera","Camera",{332*px,34*px}))begin_camera();
+                at(22,538+down);if(button("ps_transform_camera","Camera",{332*px,34*px}))begin_camera();
                 place_artwork();
                 if(s.mode==PaintMode::Placement) {
-                    at(22,578);if(button("ps_stamp_vinyl","Place artwork",{332*px,40*px},place_ready()))place_commit();
+                    at(22,578+down);if(button("ps_stamp_vinyl","Place artwork",{332*px,40*px},place_ready()))place_commit();
                 } else {
-                    at(22,578);if(button("ps_transform_apply","Done",{332*px,40*px},place_ready()))place_commit();
+                    at(22,578+down);if(button("ps_transform_apply","Done",{332*px,40*px},place_ready()))place_commit();
                 }
-                at(22,622);if(button("ps_transform_cancel","Cancel",{332*px,40*px}))ps_cancel(studio);
+                at(22,622+down);if(button("ps_transform_cancel","Cancel",{332*px,40*px}))ps_cancel(studio);
             } else if(s.tab==PaintTab::Finish) {
                 if(s.wear_open) {
                     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,5*px});
@@ -2218,14 +2336,18 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
             } else if(s.tab==PaintTab::Presets) {
                 static constexpr const char *presets[]={"racing_stripes","two_tone","side_stripes","m3_gtr","reset_stock"};
-                static constexpr const char *labels[]={"Racing stripes","Two-tone","Side stripes","Blue racing","Restore stock"};
+                static constexpr const char *labels[]={"Racing stripes","Two-tone","Side stripes","M3 GTR","Restore stock"};
                 static constexpr const char *ids[]={"ps_preset_racing_stripes","ps_preset_two_tone","ps_preset_side_stripes","ps_preset_m3_gtr","ps_preset_reset_stock"};
+                const auto *gtr=ps_m3_gtr();
                 for(int i=0;i<5;++i){
+                    if(i==3&&!gtr)continue;  // needs the vinyl pack it comes in
                     const bool clicked=button(ids[i],"##preset",{-1,60*px});
                     widgets.back().label=labels[i];
                     const auto a=ImGui::GetItemRectMin(),b=ImGui::GetItemRectMax();
                     auto *draw=ImGui::GetWindowDrawList();
                     paint_ui::kit::DrawPresetSample(draw,{a.x+8*px,a.y+8*px},px,i,studio.color_rgba());
+                    if(i==3)if(const uint32_t picture=ps_library_thumb(uint32_t(gtr-vinyl::Packs::instance().items().data())))
+                        draw->AddImage(static_cast<ImTextureID>(picture),{a.x+34*px,a.y+8*px},{a.x+78*px,a.y+52*px});
                     const bool focused=ImGui::IsItemHovered()||((s.keyboard_nav||s.last_input_pad)&&s.focus==ids[i]);
                     const auto tint=focused?paint_ui::tokens::col_amber_bright():paint_ui::tokens::col_text_primary();
                     paint_ui::kit::DrawShadowedText(draw,font,16*px,{a.x+120*px,a.y+22*px},tint,labels[i],px);
@@ -2242,6 +2364,52 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             } else if(s.tab==PaintTab::Vinyl) {
                 const float bw=162*px;
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,5*px});
+                auto &packs=vinyl::Packs::instance();
+                const auto shelves=ps_vinyl_shelves();
+                auto shelf=std::find(shelves.begin(),shelves.end(),s.vinyl_shelf);
+                if(shelf==shelves.end()){shelf=shelves.begin();s.vinyl_shelf=-1;s.vinyl_page=0;}
+                const auto turn_shelf=[&](int by){s.vinyl_shelf=shelves[size_t(int(shelf-shelves.begin())+by+int(shelves.size()))%shelves.size()];s.vinyl_page=0;s.vinyl_shelves_open=false;};
+                if(button("ps_vinyl_shelf_less","<",{40*px,34*px},shelves.size()>1))turn_shelf(-1);
+                ImGui::SameLine();
+                const std::string shelf_name=*shelf<0?"Basic shapes":std::string(vinyl::category_name(vinyl::Category(*shelf)))+" ("+std::to_string(packs.in(vinyl::Category(*shelf)).size())+")";
+                if(button("ps_vinyl_shelf",shelf_name.c_str(),{236*px,34*px},shelves.size()>1,s.vinyl_shelves_open))s.vinyl_shelves_open=!s.vinyl_shelves_open;
+                ImGui::SameLine();if(button("ps_vinyl_shelf_more",">",{40*px,34*px},shelves.size()>1))turn_shelf(1);
+                if(s.vinyl_shelves_open) {
+                    for(size_t n=0;n<shelves.size();++n) {
+                        if(n%2)ImGui::SameLine();
+                        const char *name=shelves[n]<0?"Basic shapes":vinyl::category_name(vinyl::Category(shelves[n]));
+                        if(button("ps_vinyl_shelf_"+std::to_string(n),name,{bw,34*px},true,shelves[n]==s.vinyl_shelf)){s.vinyl_shelf=shelves[n];s.vinyl_page=0;s.vinyl_shelves_open=false;}
+                    }
+                } else if(*shelf>=0) {
+                    const auto &found=packs.in(vinyl::Category(*shelf));
+                    constexpr int per_page=12;
+                    const int pages=(int(found.size())+per_page-1)/per_page;
+                    s.vinyl_page=std::clamp(s.vinyl_page,0,pages-1);
+                    const uint32_t *chosen=nullptr;
+                    const float tw=105*px,th=98*px;
+                    for(int n=s.vinyl_page*per_page;n<std::min(int(found.size()),(s.vinyl_page+1)*per_page);++n) {
+                        if(n%3)ImGui::SameLine();
+                        const auto &item=packs.items()[found[size_t(n)]];
+                        const auto a=ImGui::GetCursorScreenPos();
+                        if(button("ps_vinyl_item_"+std::to_string(n%per_page),"##item",{tw,th},!studio.source_read_only()))chosen=&found[size_t(n)];
+                        widgets.back().label=item.name;
+                        auto *draw=ImGui::GetWindowDrawList();
+                        const ImVec2 mn{a.x+(tw-68*px)*.5f,a.y+5*px},mx{mn.x+68*px,mn.y+68*px};
+                        draw->AddRectFilled(mn,mx,IM_COL32(126,130,134,255),3*px);  // dark and light artwork both show on it
+                        if(const auto tex=ps_library_thumb(found[size_t(n)]))draw->AddImage(static_cast<ImTextureID>(tex),mn,mx);
+                        draw->PushClipRect({a.x+4*px,a.y},{a.x+tw-4*px,a.y+th},true);
+                        const auto size=font->CalcTextSizeA(14*px,FLT_MAX,0,item.name.c_str());
+                        paint_ui::kit::DrawShadowedText(draw,font,14*px,{a.x+std::max(4*px,(tw-size.x)*.5f),a.y+77*px},paint_ui::tokens::col_text_primary(),item.name.c_str(),px);
+                        draw->PopClipRect();
+                    }
+                    if(pages>1) {
+                        if(button("ps_vinyl_page_less","<",{40*px,30*px}))s.vinyl_page=(s.vinyl_page+pages-1)%pages;
+                        ImGui::SameLine();
+                        if(button("ps_vinyl_page",("Page "+std::to_string(s.vinyl_page+1)+" of "+std::to_string(pages)).c_str(),{236*px,30*px}))s.vinyl_page=(s.vinyl_page+1)%pages;
+                        ImGui::SameLine();if(button("ps_vinyl_page_more",">",{40*px,30*px}))s.vinyl_page=(s.vinyl_page+1)%pages;
+                    }
+                    if(chosen)ps_add_vinyl(studio,packs.items()[*chosen]);
+                } else {
                 for(int i=0;i<8;++i) {
                     if(i%2)ImGui::SameLine();
                     const auto &shape=kPaintShapes[i];const auto a=ImGui::GetCursorScreenPos();
@@ -2261,6 +2429,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_tab_tools","Brush tools",{0,32*px}))ps_switch_tab(studio,PaintTab::Tools);
                 ImGui::SameLine();if(button("ps_tab_text","Text / Numbers",{0,32*px}))ps_switch_tab(studio,PaintTab::Text);
                 for(int i=0;i<12;++i){if(i%6)ImGui::SameLine();ImGui::PushID(i);const bool clicked=color_widget("##artColor",kPaintColors[i],{34*px,26*px},s.art_color==kPaintColors[i]);if(register_item("ps_vinyl_swatch_"+std::to_string(i),kPaintColorNames[i],"swatch",true,s.art_color==kPaintColors[i],clicked))s.art_color=kPaintColors[i];ImGui::PopID();}
+                heading("MORE VINYLS",17.f);
+                ImGui::TextWrapped("%s",packs.importing()?"Reading Need for Speed Carbon...":!packs.message().empty()?packs.message().c_str():"Download vinyl packs from the Workshop in Mods.");
+                if(button("ps_vinyl_import",packs.has_carbon()?"Import Carbon again":"Import from Need for Speed Carbon",{-1,34*px},!packs.importing())) {
+                    if(overlay_platform_pick_file(OverlayFilePickKind::Vinyls))g_paint_picker={OverlayFilePickKind::Vinyls,studio.vehicle_id(),studio.garage_slot(),{},true};
+                    else ps_show_toast("This needs the game window");
+                }
                 heading("MY GROUPS",17.f);
                 const bool refresh_groups=button("ps_groups_refresh","Refresh groups",{0,30*px});
                 if(!s.reusable_groups_loaded||refresh_groups){s.reusable_groups=studio.reusable_groups();s.reusable_groups_loaded=true;}
@@ -2274,6 +2448,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         }
 
                     }
+                }
                 }
                 ImGui::PopStyleVar();
             } else if(s.tab==PaintTab::Text) {
@@ -2371,10 +2546,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         if(!ec&&studio.start_external_edit(layer.id,s.external_path)){s.external_watching=true;s.external_changed=false;ps_mode(PaintMode::External,"ps_external_open");}else ps_show_toast("This layer could not be saved as a picture");}
                     if(layer.surface==paint_studio::PaintSurface::Body&&(layer.kind=="fill"||layer.kind=="decal"||layer.kind=="text")){
 
-                        const auto finish_label=std::string("Material: ")+paint_studio::finish_kind_name(layer.finish);
+                        const bool matching=layer.kind!="fill"&&!layer.pbr;  // artwork shines like the paint under it
+                        const auto finish_label=std::string("Finish: ")+(matching?"same as the car":paint_studio::finish_kind_name(layer.finish));
                         if(button("ps_layer_material_"+id,finish_label.c_str(),{-1,32*px},!layer.locked&&!studio.source_read_only())){
                             const auto next=static_cast<FinishKind>((static_cast<unsigned>(layer.finish)+1)%static_cast<unsigned>(FinishKind::Count));
-                            studio.set_layer_material(layer.id,next);
+                            if(matching)studio.set_layer_material(layer.id,FinishKind::Solid);
+                            else if(layer.kind!="fill"&&next==FinishKind{})studio.match_car_finish(layer.id);
+                            else studio.set_layer_material(layer.id,next);
                         }
                     }
                 }
@@ -2397,7 +2575,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(icon_tile("ps_layer_dn_"+id,"Lower",tile_w,!layer.locked))studio.move_layer(layer.id,-1);
                     ImGui::SameLine();
                     if(icon_tile("ps_layer_edit_"+id,"Move",tile_w,!layer.locked&&(layer.kind=="decal"||layer.kind=="text"))&&studio.begin_edit()){
-                        s.selected_layer=layer.id;s.u=layer.uv_x;s.v=layer.uv_y;s.width=layer.uv_w;s.height=layer.uv_h;s.rotation=layer.rot_deg;s.mirror=layer.mirror_id!=0;s.mirror_mode=s.mirror?(layer.mirror_readable?1:2):0;s.transform_flip=layer.flip_x;s.projector_valid=true;s.last_transform_u=-1;s.projector_triangle=layer.projector_triangle;s.projector_mode=layer.projector_triangle!=UINT32_MAX;s.projector_depth=layer.projector_depth;s.projector_angle=layer.projector_angle;s.vinyl_skew=layer.skew;s.text_placement=layer.kind=="text";ps_mode(PaintMode::LayerEdit,"ps_transform_apply");}
+                        ps_edit_layer(layer);}
                     ImGui::SameLine();
                     if(icon_tile("ps_layer_del_"+id,"Delete",tile_w,!layer.locked&&layer.kind!="fill")){const std::string name=layer.name;if(studio.delete_layer(layer.id))ps_show_toast("Deleted "+name+". Undo brings it back.");}
                     float op=layer.opacity;ImGui::SetNextItemWidth(120*px);ImGui::BeginDisabled(layer.locked);
@@ -2929,11 +3107,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(racing){
                     if(button("ps_preset_preview",s.preset_preview?"Restore working design":"Preview replacement",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
-                        else if(studio.begin_edit()){if(studio.apply_racing_preset(s.pending_preset))s.preset_preview=true;else{studio.cancel_edit();ps_show_toast("This design could not be shown");}}
+                        else if(studio.begin_edit()){if(ps_apply_preset(studio,s.pending_preset))s.preset_preview=true;else{studio.cancel_edit();ps_show_toast("This design could not be shown");}}
                     }
                     if(button("ps_preset_add_group","Add to my paint",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
-                        const bool ok=studio.apply_racing_preset(s.pending_preset,true);ps_result(ok,"Design added","The design could not be added");if(ok)ps_mode(PaintMode::Browse);
+                        const bool ok=ps_apply_preset(studio,s.pending_preset,true);ps_result(ok,"Design added","The design could not be added");if(ok)ps_mode(PaintMode::Browse);
                     }
                     if(button("ps_preset_variant","Save as variant",{-1,38*scale})){
                         if(s.preset_preview){studio.cancel_edit();s.preset_preview=false;}
@@ -2955,7 +3133,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     if(s.preset_preview){ok=studio.commit_edit();s.preset_preview=false;}
                     else if(!s.pending_design.empty()){ok=studio.load_design(s.pending_stem,s.pending_design);if(ok)s.pending_binding=true;}
                     else if(s.pending_preset=="@recover")ok=studio.recover_draft();
-                    else if(!s.pending_preset.empty())ok=studio.apply_racing_preset(s.pending_preset);
+                    else if(!s.pending_preset.empty())ok=ps_apply_preset(studio,s.pending_preset);
                     else if(s.pending_stock)ok=studio.apply_stock_livery(s.pending_stock);
                     if(kept!="!")ps_result(ok,!kept.empty()?"Opened. Your earlier paint is in the Design Library as \""+kept+"\"":racing||factory?"Done. Undo brings your earlier paint back":"Opened","Unable to load design");if(ok)ps_mode(PaintMode::Browse);
                 }
@@ -2991,7 +3169,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(layer_name&&button("ps_text_done",s.text_target>=6?"Save":"Save name",{-1,37*scale},dst[0]!=0)){
                     bool ok=false;
                     if(s.text_target==6){const auto ids=s.selected_layers.empty()?std::vector<uint32_t>{s.selected_layer}:s.selected_layers;ok=studio.save_reusable_group(ids,dst);s.reusable_groups_loaded=false;ps_result(ok,"Group saved","The group could not be saved. Pick artwork layers only.");}
-                    else if(s.text_target==7){ok=studio.save_preset_variant(s.pending_preset,dst);ps_result(ok,"Saved as a new design","Unable to save variant");}
+                    else if(s.text_target==7){ok=studio.save_variant([&]{return ps_apply_preset(studio,s.pending_preset);},dst);ps_result(ok,"Saved as a new design","Unable to save variant");}
                     else {ok=s.text_target==2?studio.group_layers(s.selected_layers,dst):studio.rename_layer(s.selected_layer,dst);ps_result(ok,"Name applied","The name could not be saved");}
                     if(ok){s.selected_layers.clear();ps_mode(PaintMode::Browse);}
                 }
@@ -3310,7 +3488,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             s.u=.5f;s.v=.5f;s.width=.26f;s.height=std::clamp(s.width/pic.aspect,.005f,2.f);s.rotation=0;
                             s.text_placement=false;s.projector_mode=false;s.projector_triangle=UINT32_MAX;s.vinyl_skew=0;s.transform_flip=false;s.mirror=false;s.mirror_mode=0;s.last_transform_u=-1;s.projector_valid=true;
                             const auto id=studio.add_stripe_or_decal(s.import_path,s.u,s.v,s.width,s.height,0,0xFFFFFFFFu,false);
-                            if(id){s.selected_layer=id;s.tab=PaintTab::Vinyl;ps_mode(PaintMode::LayerEdit,"ps_transform_apply");}
+                            if(id){s.selected_layer=id;s.tab=PaintTab::Vinyl;s.sheet=false;ps_mode(PaintMode::LayerEdit,"ps_transform_apply");}
                             else{studio.cancel_edit();ps_show_toast("The picture could not be added");}
                         }
                     }
@@ -3365,6 +3543,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             state.panel=surface==paint_studio::PaintSurface::Body?"On the body":std::string("On the ")+ps_surface_label(surface);
             for(size_t n=7;n<state.panel.size();++n)state.panel[n]=char(std::tolower(static_cast<unsigned char>(state.panel[n])));
         }
+        if(s.sheet)state.panel="Wrapped over the car";
         state.name=s.text_placement?s.text:kPaintShapes[s.selected_shape].label;
         if(s.mode==PaintMode::LayerEdit)for(const auto &layer:studio.layers())if(layer.id==s.selected_layer)state.name=layer.name;
         state.side=ps_side(studio);state.editing=s.mode==PaintMode::LayerEdit;state.settings=!on_car;state.ready=place_ready();
@@ -3373,8 +3552,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         constexpr const char *mirrors[]={"Off","Both read","Reflected","Two copies"};
         state.tiles={{"ps_place_size","Size",std::to_string(percent)+"%","",true},{"ps_place_turn","Turn",std::to_string(turned)+"\xC2\xB0","",true},
             {"ps_place_flip","Flip",s.transform_flip!=s.upright_flip?"On":"Off",s.last_input_pad?xbox?"LS":"L3":"F",false}};
-        if(!state.editing||s.mirror)state.tiles.push_back({"ps_place_mirror","Mirror",s.mirror_mode&&!s.mirror?"Not here":mirrors[s.mirror_mode],s.last_input_pad?xbox?"RS":"R3":"M",false});
-        state.tiles.push_back({"ps_place_settings","All settings","Stretch, wrap","",false});
+        if(!state.editing||s.mirror||s.sheet)state.tiles.push_back({"ps_place_mirror","Mirror",s.mirror_mode&&!s.mirror?"Not here":mirrors[s.mirror_mode],s.last_input_pad?xbox?"RS":"R3":"M",false});
+        state.tiles.push_back({"ps_place_settings","All settings",s.sheet?"Colors, stretch":"Stretch, wrap","",false});
         const frontend::Page::Frame frame{float(w),float(h),glyphs,menu_defaults.menu_pad,g_menu?std::clamp(g_menu->cfg().text_size,100,200)/100.f:1.f};
         const bool mouse=ps_mouse_allowed()&&!s.last_input_pad&&!io.WantCaptureMouse;
         const bool clicked=mouse&&lmb&&!s.previous_lmb;
@@ -3384,7 +3563,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             widgets.push_back({c.id,c.label,c.role,c.a.x,c.a.y,c.b.x-c.a.x,c.b.y-c.a.y,c.enabled,c.selected});
             if(paint_shop_input::activate(c.enabled,clicked&&inside,c.id,remote,s.select_id,consumed)){s.select_id.clear();place_action=c.id;}
         }
-        const auto resize=[&](float to){const float by=to/std::max(1.f,float(percent));s.width=std::clamp(s.width*by,.01f,1.f);s.height=std::clamp(s.height*by,.01f,1.f);};
+        const auto resize=[&](float to){const float by=to/std::max(1.f,float(percent));const float most=s.sheet?2.f:1.f;s.width=std::clamp(s.width*by,.01f,most);s.height=std::clamp(s.height*by,.01f,most);};
         const float way=s.upright_flip?-1.f:1.f;
         if(place_action.starts_with("ps_side_"))ps_look_at_side(studio,place_action.back()-'0');
         else if(place_action=="ps_place_size_less")resize(float(std::max(5,percent-5)));
@@ -3422,6 +3601,60 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         using namespace paint_studio::projection;
         const bool manipulating=paused_transform||s.mode==PaintMode::LayerEdit||s.anchor_locked;
         if(paused_transform||!lmb)s.transform_handle=0;
+        if(s.sheet) {
+            paint_studio::Layer shown;
+            shown.uv_x=s.u;shown.uv_y=s.v;shown.uv_w=s.width;shown.uv_h=s.height;shown.rot_deg=s.rotation;shown.skew=s.vinyl_skew;
+            const float aspect=static_cast<float>(w)/h;
+            if(s.mirror&&!s.transform_handle) {  // handles go to the copy in view
+                float u,v,x,y;
+                s.sheet_copy=studio.sheet_from_screen(.5f,.5f,aspect,u,v)&&std::abs(u-.5f)>.1f?ps_sheet_way(u)<0:!studio.screen_from_sheet(s.u,s.v,aspect,x,y)&&studio.screen_from_sheet(1-s.u,s.v,aspect,x,y);
+            }
+            if(!s.mirror)s.sheet_copy=false;
+            if(s.sheet_copy){shown.uv_x=1-s.u;shown.rot_deg=-s.rotation;shown.skew=-s.vinyl_skew;}
+            const float way=s.sheet_copy?-1.f:1.f;
+            const auto &car=studio.sheet_layout();
+            const auto on_screen=[&](float u,float v,ImVec2 &out){float x,y;if(!studio.screen_from_sheet(u,v,aspect,x,y))return false;out={x*w,y*h};return true;};
+            const auto spot=[&](float x,float y,ImVec2 &out){float u,v;studio.sheet_layer_point(shown,x,y,u,v);return on_screen(u,v,out);};
+            const auto col=IM_COL32(255,175,67,255);
+            dl->PushClipRect({0,stage_top},{float(w),dock_y},true);
+            constexpr float corners[5][2]={{-.5f,-.5f},{.5f,-.5f},{.5f,.5f},{-.5f,.5f},{-.5f,-.5f}};
+            constexpr int steps=14;
+            for(int side=0;side<4;++side) {  // the outline follows the car; parts out of sight are left out
+                ImVec2 last;bool had=false;
+                for(int n=0;n<=steps;++n) {
+                    const float k=float(n)/steps;ImVec2 at;
+                    const bool seen=spot(corners[side][0]+(corners[side+1][0]-corners[side][0])*k,corners[side][1]+(corners[side+1][1]-corners[side][1])*k,at);
+                    if(seen&&had&&std::hypot(at.x-last.x,at.y-last.y)<.25f*h)dl->AddLine(last,at,col,2*scale);
+                    last=at;had=seen;
+                }
+            }
+            ImVec2 handles[6];bool shows[6];
+            shows[0]=spot(0,0,handles[0]);
+            for(int n=0;n<4;++n)shows[n+1]=spot(corners[n][0],corners[n][1],handles[n+1]);
+            shows[5]=spot(0,-.75f,handles[5]);
+            for(int n=1;n<5;++n)if(shows[n])dl->AddRectFilled({handles[n].x-5*scale,handles[n].y-5*scale},{handles[n].x+5*scale,handles[n].y+5*scale},col);
+            for(const int n:{0,5})if(shows[n])dl->AddCircle(handles[n],7*scale,col,24,2*scale);
+            dl->PopClipRect();
+            float u=0,v=0;
+            const auto reach=[&]{return std::max(1e-4f,std::hypot((u-shown.uv_x)*car.width,(v-s.v)*car.height));};
+            const auto angle=[&]{return std::atan2((v-s.v)*car.height,(u-shown.uv_x)*car.width);};
+            if(!paused_transform&&!s.last_input_pad&&surface&&click_started&&studio.sheet_from_screen(g_mx/w,g_my/h,aspect,u,v)) {
+                s.transform_handle=1;s.focus=ps_place_commit();
+                float best=14*scale;
+                for(int n=1;n<6;++n)if(shows[n])if(const float away=std::hypot(g_mx-handles[n].x,g_my-handles[n].y);away<best){best=away;s.transform_handle=n+1;}
+                s.sheet_grab_u=u;s.sheet_grab_v=v;s.sheet_start_u=s.u;s.sheet_start_v=s.v;
+                s.drag_start_width=s.width;s.drag_start_height=s.height;s.drag_start_rotation=s.rotation;s.drag_start_distance=reach();s.drag_start_angle=angle();
+            } else if(!paused_transform&&lmb&&s.transform_handle&&studio.sheet_from_screen(g_mx/w,g_my/h,aspect,u,v)) {
+                if(s.transform_handle==1) {
+                    s.u=std::clamp(s.sheet_start_u+(u-s.sheet_grab_u)*way,0.f,1.f);
+                    s.v=std::clamp(s.sheet_start_v+v-s.sheet_grab_v,0.f,1.f);
+                } else if(s.transform_handle==6)s.rotation=std::remainder(s.drag_start_rotation+way*(angle()-s.drag_start_angle)*57.2957795f,360.f);
+                else {
+                    const float ratio=reach()/s.drag_start_distance;
+                    s.width=std::clamp(s.drag_start_width*ratio,.01f,2.f);s.height=std::clamp(s.drag_start_height*ratio,.01f,2.f);
+                }
+            }
+        }
         if(manipulating&&s.projector_mode&&s.projector_triangle!=UINT32_MAX){
             Frame anchor;
             const auto& mesh=studio.mesh_triangles();
@@ -3450,7 +3683,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
             }
         }
-        if(!s.last_input_pad&&surface&&s.transform_handle<=1&&(!manipulating||lmb)) {
+        if(!s.sheet&&!s.last_input_pad&&surface&&s.transform_handle<=1&&(!manipulating||lmb)) {
             s.pointer_x=g_mx/w;s.pointer_y=g_my/h;
             const float aspect=static_cast<float>(w)/h;
             const bool on_car=ps_aim(studio,aspect);
@@ -4900,6 +5133,10 @@ void overlay_frame() {
                     for(char &ch:ext)ch=static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
                     if(ext==".png"||ext==".eodlivery"){g_ps_ui.import_path=picked;g_ps_ui.cached_selection=false;ps_mode(PaintMode::Import,"ps_import_confirm");}
                     else ps_show_toast("Choose PNG artwork or an EOD livery package.");
+                } else if(!picked.empty()&&request.kind==OverlayFilePickKind::Vinyls) {
+                    const auto from=vinyl::sources_near(picked);
+                    if(from.carbon.empty()&&from.pack.empty())ps_show_toast("No Carbon vinyls found there. Choose a file in the game's own folder.");
+                    else vinyl::Packs::instance().import_from(from);
                 } else if(!picked.empty()&&same&&request.kind==OverlayFilePickKind::Editor&&
                           g_ps_ui.mode==PaintMode::External&&g_ps_ui.external_path==request.working_path) {
                     g_ps_ui.external_editor=picked;

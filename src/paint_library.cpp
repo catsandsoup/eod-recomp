@@ -1,3 +1,4 @@
+#include "vinyl_library.h"
 #include "paint_library.h"
 #include "paint_png.h"
 #include "core/host_file.h"
@@ -16,7 +17,7 @@ namespace {
 namespace fs = std::filesystem;
 namespace mods = eod::mods;
 using Json = nlohmann::json;
-constexpr size_t kMetadataLimit = 4 * 1024 * 1024;
+constexpr size_t kMetadataLimit = 32 * 1024 * 1024;  // a design carries the outlines of its vinyls
 constexpr uint64_t kShareLimit = 256ull * 1024 * 1024;
 constexpr size_t kMaxLayerFiles = 1024;
 
@@ -220,6 +221,12 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
             h == source.end() || !h->is_number_unsigned() || h->get<uint64_t>() != height ||
             source["layers"].size() > kMaxLayerFiles) { error = "Editable document dimensions or layer count are invalid"; return false; }
         if (source.contains("part_coats") && !part_coats_valid(source["part_coats"])) { error = "Invalid bumper or rim paint"; return false; }
+        const size_t vinyls = source.contains("vinyls") && source["vinyls"].is_array() ? source["vinyls"].size() : 0;
+        for (size_t n = 0; n < vinyls; ++n) {
+            vinyl::Art art;
+            const auto &text = source["vinyls"][n];
+            if (!text.is_string() || !vinyl::decode(text.get_ref<const std::string &>(), art)) { error = "Invalid vinyl artwork"; return false; }
+        }
         std::set<uint64_t> ids;
         auto number = [](const Json& layer, const char* name, double min, double max) {
             auto value = layer.find(name);
@@ -254,6 +261,9 @@ bool validate_extracted(const fs::path& dir, const ShareMetadata& m, std::string
             }
             if (kind == "decal" && !asset.empty() && (!safe_component(asset) || asset.ends_with(".png"))) {
                 error = "Shared decals must embed their artwork"; return false;
+            }
+            if (asset == "vinyl" && (kind != "decal" || !layer.contains("vinyl") || !layer["vinyl"].is_number_unsigned() || layer["vinyl"].get<uint64_t>() >= vinyls)) {
+                error = "A vinyl is missing its artwork"; return false;
             }
             if (raster) {
                 uint32_t lw = 0, lh = 0;

@@ -4,6 +4,8 @@
 #include "added_car_files.h"
 #include "paint_studio.h"
 #include "paint_projection.h"
+#include "paint_sheet.h"
+#include "vinyl_library.h"
 #include "paint_group_store.h"
 #include "paint_png.h"
 #include "paint_network_raster.h"
@@ -34,9 +36,6 @@
 #include <span>
 #include <utility>
 #include <sstream>
-#ifdef EOD_HAVE_ZLIB
-#include <zlib.h>
-#endif
 
 namespace paint_studio {
 
@@ -246,131 +245,7 @@ std::string sha256_hex(const uint8_t *data, size_t len) {
     return out;
 }
 
-// ============================================================================
-// Self-contained RGBA32 PNG Codec (RFC 1950/1951 inflate + stored-block writer)
-// Supports up to 8192x8192 images with zero external library dependencies.
-// ============================================================================
-
-using paint_png::png_crc32;
-
-bool write_png_rgba(const std::string &path_utf8, uint32_t w, uint32_t h, const uint8_t *rgba) {
-    if (w == 0 || h == 0 || !rgba) return false;
-    FILE *f = host_fopen(path_utf8.c_str(), "wb");
-    if (!f) return false;
-
-    auto write_be32 = [&](uint32_t v) {
-        const uint8_t b[4] = {
-            static_cast<uint8_t>((v >> 24) & 0xFFu),
-            static_cast<uint8_t>((v >> 16) & 0xFFu),
-            static_cast<uint8_t>((v >> 8) & 0xFFu),
-            static_cast<uint8_t>(v & 0xFFu)
-        };
-        std::fwrite(b, 1, 4, f);
-    };
-    auto write_chunk = [&](const char type[4], const uint8_t *payload, size_t len) {
-        write_be32(static_cast<uint32_t>(len));
-        std::vector<uint8_t> crc_buf(4 + len);
-        std::memcpy(crc_buf.data(), type, 4);
-        if (len > 0) std::memcpy(crc_buf.data() + 4, payload, len);
-        std::fwrite(crc_buf.data(), 1, crc_buf.size(), f);
-        write_be32(png_crc32(crc_buf.data(), crc_buf.size()));
-    };
-
-    static constexpr uint8_t kSig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
-    std::fwrite(kSig, 1, 8, f);
-
-    uint8_t ihdr[13] = {
-        static_cast<uint8_t>((w >> 24) & 0xFFu), static_cast<uint8_t>((w >> 16) & 0xFFu),
-        static_cast<uint8_t>((w >> 8) & 0xFFu),  static_cast<uint8_t>(w & 0xFFu),
-        static_cast<uint8_t>((h >> 24) & 0xFFu), static_cast<uint8_t>((h >> 16) & 0xFFu),
-        static_cast<uint8_t>((h >> 8) & 0xFFu),  static_cast<uint8_t>(h & 0xFFu),
-        8,  // bit depth
-        6,  // color type: RGBA
-        0, 0, 0
-    };
-    write_chunk("IHDR", ihdr, 13);
-
-    // Flatten raw scanlines (Sub filter = type 1 improves compression dramatically on flat paint/alpha).
-    const size_t row_bytes = static_cast<size_t>(w) * 4u;
-    const size_t raw_size = (row_bytes + 1u) * static_cast<size_t>(h);
-    std::vector<uint8_t> raw;
-    raw.resize(raw_size);
-    for (uint32_t y = 0; y < h; ++y) {
-        uint8_t *dst = raw.data() + static_cast<size_t>(y) * (row_bytes + 1u);
-        const uint8_t *src = rgba + static_cast<size_t>(y) * row_bytes;
-#ifdef EOD_HAVE_ZLIB
-        dst[0] = 1;  // filter Sub (prev pixel left)
-        for (size_t i = 0; i < 4u && i < row_bytes; ++i) dst[1 + i] = src[i];
-        for (size_t i = 4u; i < row_bytes; ++i) dst[1 + i] = static_cast<uint8_t>(src[i] - src[i - 4u]);
-#else
-        dst[0] = 0;  // filter None
-        std::memcpy(dst + 1, src, row_bytes);
-#endif
-    }
-
-    std::vector<uint8_t> zlib;
-#ifdef EOD_HAVE_ZLIB
-    uLongf comp_cap = compressBound(static_cast<uLong>(raw.size()));
-    zlib.resize(comp_cap);
-    if (compress2(zlib.data(), &comp_cap, raw.data(), static_cast<uLong>(raw.size()), Z_BEST_SPEED) == Z_OK) {
-        zlib.resize(static_cast<size_t>(comp_cap));
-    } else {
-        zlib.clear();
-    }
-#endif
-    if (zlib.empty()) {
-        // Fallback: uncompressed zlib stored blocks (filter byte must be 0 if we fell back from Sub).
-#ifdef EOD_HAVE_ZLIB
-        for (uint32_t y = 0; y < h; ++y) {
-            uint8_t *dst = raw.data() + static_cast<size_t>(y) * (row_bytes + 1u);
-            dst[0] = 0;
-            std::memcpy(dst + 1, rgba + static_cast<size_t>(y) * row_bytes, row_bytes);
-        }
-#endif
-        const size_t max_block = 65535u;
-        const size_t num_blocks = (raw_size + max_block - 1u) / max_block;
-        zlib.reserve(2u + raw_size + num_blocks * 5u + 4u);
-        zlib.push_back(0x78u);  // CMF: deflate, 32K window
-        zlib.push_back(0x01u);  // FLG: no dict, check bits
-
-        uint32_t adler_a = 1u, adler_b = 0u;
-        for (size_t i = 0; i < raw.size(); ++i) {
-            adler_a += raw[i];
-            if (adler_a >= 65521u) adler_a -= 65521u;
-            adler_b += adler_a;
-            if (adler_b >= 65521u) adler_b -= 65521u;
-        }
-
-        size_t offset = 0;
-        while (offset < raw.size()) {
-            const size_t chunk_len = std::min(max_block, raw.size() - offset);
-            const bool is_last = (offset + chunk_len == raw.size());
-            zlib.push_back(is_last ? 0x01u : 0x00u);
-            const uint16_t len16 = static_cast<uint16_t>(chunk_len);
-            const uint16_t nlen16 = static_cast<uint16_t>(~len16);
-            zlib.push_back(static_cast<uint8_t>(len16 & 0xFFu));
-            zlib.push_back(static_cast<uint8_t>((len16 >> 8) & 0xFFu));
-            zlib.push_back(static_cast<uint8_t>(nlen16 & 0xFFu));
-            zlib.push_back(static_cast<uint8_t>((nlen16 >> 8) & 0xFFu));
-            zlib.insert(zlib.end(), raw.begin() + static_cast<std::ptrdiff_t>(offset),
-                        raw.begin() + static_cast<std::ptrdiff_t>(offset + chunk_len));
-            offset += chunk_len;
-        }
-
-        const uint32_t adler = (adler_b << 16) | adler_a;
-        zlib.push_back(static_cast<uint8_t>((adler >> 24) & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>((adler >> 16) & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>((adler >> 8) & 0xFFu));
-        zlib.push_back(static_cast<uint8_t>(adler & 0xFFu));
-    }
-
-    write_chunk("IDAT", zlib.data(), zlib.size());
-    write_chunk("IEND", nullptr, 0);
-
-    const bool ok = std::ferror(f) == 0;
-    std::fclose(f);
-    return ok;
-}
+using paint_png::write_png_rgba;
 
 using paint_png::read_png_rgba;
 
@@ -396,6 +271,7 @@ struct CleanCoat {
     uint32_t width=0,height=0;
     std::vector<uint8_t> rust;     // factory rust, for players who keep it
     std::vector<uint8_t> details;  // RGBA, alpha 0 where only paint shows
+    std::vector<uint8_t> lamps;    // 255 on the front and rear details, which wraps leave clear
 };
 // Lamps, grilles and roof signs whose picture is too close to the bodywork
 // around it to be found by comparison. Texels, end exclusive.
@@ -534,7 +410,7 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
     }
     // Details come back as clean neutral metal, glass and shadow, with the
     // brown and the speckle taken out.
-    out.width=w;out.height=h;out.rust.resize(count);out.details.assign(count*4,0);
+    out.width=w;out.height=h;out.rust.resize(count);out.details.assign(count*4,0);out.lamps.assign(count,0);
     for(size_t k=0;k<count;++k){
         out.rust[k]=!clean_livery&&warm[k]&&chroma[k]>14.f?255:0;
         if(!keep[k])continue;
@@ -542,6 +418,7 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
         const float y=.5f*luma(colour[k].data())+.5f*median(scratch);
         for(int c=0;c<3;++c)out.details[k*4+c]=clamp_u8(y);
         out.details[k*4+3]=255;
+        out.lamps[k]=used[k]==2?255:0;
     }
     if(w==256&&h==128&&factory.size()==count*4)for(const auto& mark:kMarkedDetails){
         if(mark.stem!=stem)continue;
@@ -549,7 +426,7 @@ CleanCoat derive_clean_coat(const std::vector<std::vector<uint8_t>>& paints,uint
             const size_t k=size_t(y)*w+size_t(x);
             const float grey=luma(colour[k].data())*mark.tone;
             for(int c=0;c<3;++c)out.details[k*4+c]=mark.colour?factory[k*4+c]:clamp_u8(grey);
-            out.details[k*4+3]=255;out.rust[k]=0;
+            out.details[k*4+3]=255;out.rust[k]=0;out.lamps[k]=255;
         }
     }
     return out;
@@ -830,7 +707,7 @@ void eval_finish_pixel(FinishKind finish, uint32_t base_rgba,
     const uint8_t ba = rgba_a(base_rgba);
 
     switch (finish) {
-        case FinishKind::Solid:
+        case FinishKind::Solid:  // metal flakes and pearl come from the light on them, not from the picture
         default:
             out[0] = rgba_r(base_rgba);
             out[1] = rgba_g(base_rgba);
@@ -838,37 +715,13 @@ void eval_finish_pixel(FinishKind finish, uint32_t base_rgba,
             out[3] = ba;
             return;
 
-        case FinishKind::Metallic: {
-            const float flake = (hash2f(static_cast<int>(x), static_cast<int>(y), 11u) - 0.5f) * 28.0f;
-            const float sheen = 0.90f + 0.22f * std::sin((u * 2.0f + v) * kPi);
-            out[0] = clamp_u8(br * sheen + flake + 8.0f);
-            out[1] = clamp_u8(bg * sheen + flake + 8.0f);
-            out[2] = clamp_u8(bb * sheen + flake + 10.0f);
-            out[3] = ba;
-            return;
-        }
-
         case FinishKind::Matte: {
             const float lum = 0.299f * br + 0.587f * bg + 0.114f * bb;
-            const float grain = (hash2f(static_cast<int>(x), static_cast<int>(y), 23u) - 0.5f) * 8.0f;
             const float sat = 0.82f;
             const float dim = 0.90f;
-            out[0] = clamp_u8((lum + (br - lum) * sat) * dim + grain);
-            out[1] = clamp_u8((lum + (bg - lum) * sat) * dim + grain);
-            out[2] = clamp_u8((lum + (bb - lum) * sat) * dim + grain);
-            out[3] = ba;
-            return;
-        }
-
-        case FinishKind::Pearl: {
-            const float phase = (u * 1.4f + v * 0.9f) * kPi * 2.0f;
-            const float ir = 26.0f * std::sin(phase);
-            const float ig = 26.0f * std::sin(phase + 2.0943951f);
-            const float ib = 26.0f * std::sin(phase + 4.1887902f);
-            const float flake = (hash2f(static_cast<int>(x), static_cast<int>(y), 37u) - 0.5f) * 14.0f;
-            out[0] = clamp_u8(br * 0.92f + ir + flake + 14.0f);
-            out[1] = clamp_u8(bg * 0.92f + ig + flake + 14.0f);
-            out[2] = clamp_u8(bb * 0.92f + ib + flake + 16.0f);
+            out[0] = clamp_u8((lum + (br - lum) * sat) * dim);
+            out[1] = clamp_u8((lum + (bg - lum) * sat) * dim);
+            out[2] = clamp_u8((lum + (bb - lum) * sat) * dim);
             out[3] = ba;
             return;
         }
@@ -1984,7 +1837,7 @@ void Studio::populate_stock_paints() {
             if (coat.width) {
                 auto map=std::make_shared<RasterImage>(),details=std::make_shared<RasterImage>();
                 map->width=details->width=w; map->height=details->height=h; map->rgba.assign(size_t(w)*h*4u,255);
-                for (size_t k=0; k<coat.rust.size(); ++k) map->rgba[k*4]=coat.rust[k];
+                for (size_t k=0; k<coat.rust.size(); ++k) { map->rgba[k*4]=coat.rust[k]; map->rgba[k*4+1]=coat.lamps[k]; }
                 details->rgba=coat.details;
                 clean_coat_=std::move(map); details_=std::move(details);
             }
@@ -2746,7 +2599,10 @@ namespace {
 struct PixelRect { int x0, y0, x1, y1; };
 bool png_asset(const std::string &key) { return key.size() >= 4 && to_lower_ascii(key.substr(key.size() - 4)) == ".png"; }
 bool surface_vinyl(const Layer &l) { return (l.kind == "decal" || l.kind == "text") && l.projector_triangle != UINT32_MAX; }
+bool placed_vinyl(const Layer &l) { return l.sheet || surface_vinyl(l); }
 bool same_projection(const Layer &a, const Layer &b) {
+    if (a.sheet && b.sheet) return a.uv_x == b.uv_x && a.uv_y == b.uv_y && a.uv_w == b.uv_w && a.uv_h == b.uv_h &&
+        a.rot_deg == b.rot_deg && a.skew == b.skew && a.flip_x == b.flip_x;
     return surface_vinyl(a) && surface_vinyl(b) && a.projector_triangle == b.projector_triangle && a.surface == b.surface &&
            a.uv_x == b.uv_x && a.uv_y == b.uv_y && a.uv_w == b.uv_w && a.uv_h == b.uv_h && a.rot_deg == b.rot_deg && a.skew == b.skew &&
            a.flip_x == b.flip_x && a.projector_depth == b.projector_depth && a.projector_angle == b.projector_angle;
@@ -2761,6 +2617,258 @@ PixelRect flat_bounds(const Layer &layer, uint32_t width, uint32_t height) {
 }
 }  // namespace
 
+// The unfolded car and where every texel of each picture lies on it.
+struct Studio::Sheet {
+    uint32_t mesh = 0;
+    sheet::Layout layout;
+    std::array<std::array<float, 4>, 3> bounds;  // of each surface on the sheet: x0, y0, x1, y1
+    std::array<std::shared_ptr<const sheet::Map>, 3> maps;
+    struct Face { uint32_t triangle; sheet::Point at[3]; };
+    std::vector<Face> faces;
+    sheet::Placement placement(const Layer &l) const {
+        return {l.uv_x, l.uv_y, l.uv_w * layout.body_length, l.uv_h * layout.body_length, l.rot_deg, l.skew, l.flip_x};
+    }
+    bool reaches(const Layer &l, PaintSurface surface) const {
+        if (!layout.valid()) return false;
+        float low[2]{2, 2}, high[2]{-2, -2};
+        const auto place = placement(l);
+        for (float x : {-.5f, .5f}) for (float y : {-.5f, .5f}) {
+            const auto p = sheet::place(layout, place, x, y);
+            low[0] = std::min(low[0], p.x); high[0] = std::max(high[0], p.x);
+            low[1] = std::min(low[1], p.y); high[1] = std::max(high[1], p.y);
+        }
+        const auto &b = bounds[static_cast<size_t>(surface)];
+        return low[0] <= b[2] && high[0] >= b[0] && low[1] <= b[3] && high[1] >= b[1];
+    }
+    const sheet::Map &map(const std::vector<MeshTriangle> &triangles, PaintSurface surface, uint32_t w, uint32_t h, const Parallel &parallel) {
+        auto &known = maps[static_cast<size_t>(surface)];
+        if (!known || known->width != w || known->height != h) known = std::make_shared<sheet::Map>(triangles, layout, w, h, surface, parallel);
+        return *known;
+    }
+};
+
+Studio::Sheet &Studio::unfolded() {
+    if (!sheet_ || sheet_->mesh != mesh_revision_) {
+        auto next = std::make_shared<Sheet>();
+        next->mesh = mesh_revision_;
+        next->layout = sheet::measure(triangles_);
+        next->bounds.fill({2, 2, -1, -1});
+        if (next->layout.valid()) for (const auto &t : triangles_) {
+            if (!t.paintable) continue;
+            auto &b = next->bounds[static_cast<size_t>(surface_of(t))];
+            Sheet::Face face{uint32_t(&t - triangles_.data()), {}};
+            int placed = 0;
+            for (int i = 0; i < 3; ++i) {
+                sheet::Point p;
+                if (!sheet::unfold(next->layout, projection::vec(t.v[i]), projection::vec(t.n[i]), sheet::face_direction(t), p)) continue;
+                b = {std::min(b[0], p.x), std::min(b[1], p.y), std::max(b[2], p.x), std::max(b[3], p.y)};
+                face.at[i] = p;
+                ++placed;
+            }
+            if (placed == 3) next->faces.push_back(face);
+        }
+        sheet_ = std::move(next);
+    }
+    return *sheet_;
+}
+
+const sheet::Layout &Studio::sheet_layout() { return unfolded().layout; }
+
+bool Studio::sheet_from_screen(float norm_x, float norm_y, float aspect, float &u, float &v) {
+    const auto &car = unfolded();
+    const auto hit = raycast_screen(norm_x, norm_y, aspect);
+    sheet::Point p;
+    if (!car.layout.valid() || !hit.hit || hit.tri_idx >= triangles_.size() ||
+        !sheet::unfold(car.layout, projection::vec(hit.pos), projection::vec(hit.normal), sheet::face_direction(triangles_[hit.tri_idx]), p)) return false;
+    u = p.x; v = p.y;
+    return true;
+}
+
+bool Studio::screen_from_sheet(float u, float v, float aspect, float &norm_x, float &norm_y) {
+    using namespace projection;
+    const auto &car = unfolded();
+    const auto camera = get_camera_basis();
+    const float reach = std::tan(camera.fov_deg * .00872664626f);
+    float nearest = 1e30f;
+    for (const auto &face : car.faces) {
+        const auto &a = face.at[0], &b = face.at[1], &c = face.at[2];
+        if (u < std::min({a.x, b.x, c.x}) || u > std::max({a.x, b.x, c.x}) || v < std::min({a.y, b.y, c.y}) || v > std::max({a.y, b.y, c.y})) continue;
+        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if (std::abs(area) < 1e-12f) continue;
+        const float wb = ((u - a.x) * (c.y - a.y) - (c.x - a.x) * (v - a.y)) / area, wc = ((b.x - a.x) * (v - a.y) - (u - a.x) * (b.y - a.y)) / area;
+        if (wb < 0 || wc < 0 || wb + wc > 1) continue;
+        const auto &t = triangles_[face.triangle];
+        const V3 away = sub(interpolate(t.v, {1 - wb - wc, wb, wc}), vec(camera.eye));
+        const float depth = dot(away, vec(camera.forward));
+        if (depth < 1e-3f || depth >= nearest || dot(sheet::face_direction(t), away) >= 0) continue;
+        nearest = depth;
+        norm_x = .5f + .5f * dot(away, vec(camera.right)) / (depth * reach * aspect);
+        norm_y = .5f - .5f * dot(away, vec(camera.up)) / (depth * reach);
+    }
+    if (nearest > 1e29f) return false;
+    const auto front = raycast_screen(norm_x, norm_y, aspect);  // hidden behind another part?
+    return !front.hit || dot(sub(vec(front.pos), vec(camera.eye)), vec(camera.forward)) > nearest - .03f * car.layout.body_length;
+}
+
+void Studio::sheet_layer_point(const Layer &layer, float x, float y, float &u, float &v) {
+    const auto &car = unfolded();
+    const auto p = sheet::place(car.layout, car.placement(layer), x, y);
+    u = p.x; v = p.y;
+}
+
+bool Studio::set_mirrored(uint32_t id, bool on) {
+    Layer *layer = find_layer(id);
+    if (source_read_only_ || !layer || layer->locked || !layer->sheet || next_layer_id_ >= UINT32_MAX - 3) return false;
+    Layer *mirror = find_layer(layer->mirror_id);
+    if (on == (mirror != nullptr)) return true;
+    if (mirror && mirror->locked) return false;
+    preview_override_active_ = false;
+    push_undo_snapshot();
+    if (mirror) {
+        const uint32_t gone = mirror->id;
+        layer->mirror_id = 0;
+        layer_rasters_.erase(gone);
+        std::erase_if(layers_, [&](const Layer &l) { return l.id == gone; });
+    } else {
+        Layer copy = *layer;
+        copy.id = next_layer_id_++;
+        copy.mirror_id = id;
+        copy.name += " (Mirror)";
+        copy.uv_x = 1.f - copy.uv_x;
+        copy.rot_deg = -copy.rot_deg;
+        copy.skew = -copy.skew;
+        copy.flip_x = copy.mirror_readable ? copy.flip_x : !copy.flip_x;
+        layer->mirror_id = copy.id;
+        if (const auto it = layer_rasters_.find(id); it != layer_rasters_.end()) { const auto raster = it->second; layer_rasters_[copy.id] = raster; }
+        layers_.insert(layers_.begin() + (layer - layers_.data()) + 1, std::move(copy));
+    }
+    dirty_ = true;
+    composite_and_upload();
+    return true;
+}
+
+std::shared_ptr<const Studio::RasterImage> Studio::sized_for(const std::shared_ptr<const RasterImage> &image, float texels_across) {
+    std::erase_if(scaled_, [](const Scaled &s) { return s.source.expired(); });
+    size_t level = 0;
+    for (float width = float(image->width); width > texels_across * 1.5f && level < 12; width *= .5f) ++level;
+    if (!level) return image;
+    auto known = std::find_if(scaled_.begin(), scaled_.end(), [&](const Scaled &s) { return s.source.lock() == image; });
+    if (known == scaled_.end()) known = scaled_.insert(scaled_.end(), Scaled{image, {}});
+    while (known->levels.size() < level) {
+        const RasterImage &from = known->levels.empty() ? *image : *known->levels.back();
+        if (from.width < 4 || from.height < 4) break;
+        auto half = std::make_shared<RasterImage>();
+        half->width = from.width / 2; half->height = from.height / 2;
+        half->rgba.resize(size_t(half->width) * half->height * 4u);
+        run_parallel(half->height, [&](size_t y) {
+            for (size_t x = 0; x < half->width; ++x) {
+                uint32_t sum[4]{};
+                for (size_t k = 0; k < 4; ++k) {
+                    const uint8_t *p = &from.rgba[((2 * y + k / 2) * from.width + 2 * x + k % 2) * 4u];
+                    for (int c = 0; c < 3; ++c) sum[c] += uint32_t(p[c]) * p[3];
+                    sum[3] += p[3];
+                }
+                uint8_t *o = &half->rgba[(y * half->width + x) * 4u];
+                for (int c = 0; c < 3; ++c) o[c] = sum[3] ? uint8_t((sum[c] + sum[3] / 2) / sum[3]) : 0;
+                o[3] = uint8_t((sum[3] + 2) / 4);
+            }
+        });
+        known->levels.push_back(std::move(half));
+    }
+    return known->levels.empty() ? image : known->levels[std::min(level, known->levels.size()) - 1];
+}
+
+std::shared_ptr<const Studio::RasterImage> Studio::vinyl_raster(const Layer &layer) const {
+    // A mirror wears the picture its partner already has.
+    for (const auto &other : layers_)
+        if (other.id != layer.id && other.vinyl == layer.vinyl && other.vinyl_colors == layer.vinyl_colors)
+            if (const auto it = layer_rasters_.find(other.id); it != layer_rasters_.end()) return it->second;
+    auto drawn = ::vinyl::rasterize(*layer.vinyl, layer.vinyl_colors, 1024);
+    return std::make_shared<RasterImage>(RasterImage{drawn.width, drawn.height, std::move(drawn.rgba)});
+}
+
+uint32_t Studio::add_vinyl(const ::vinyl::Item &item, bool mirror) {
+    if (!open_ || source_read_only_ || next_layer_id_ >= UINT32_MAX - 3) return 0;
+    const auto &layout = sheet_layout();
+    if (!layout.valid()) return 0;
+    Layer layer;
+    layer.name = item.name;
+    layer.kind = "decal";
+    layer.sheet = true;
+    const auto &place = item.placement;
+    const float across = place.stretch ? layout.width / layout.body_length : 1.f, along = place.stretch ? layout.height / layout.body_length : 1.f;
+    layer.uv_x = clampf(place.u, 0.f, 1.f);
+    layer.uv_y = clampf(place.v, 0.f, 1.f);
+    layer.uv_w = clampf(place.width * across, .005f, 2.f);
+    layer.uv_h = clampf(place.height * along, .005f, 2.f);
+    layer.rot_deg = std::remainder(place.rotation, 360.f);
+    layer.mirror_readable = place.readable;
+    std::shared_ptr<const RasterImage> raster;
+    if (item.art) {
+        layer.asset_key = "vinyl";
+        layer.vinyl = item.art;
+        layer.vinyl_colors.assign(item.art->palette.begin(), item.art->palette.begin() + item.art->parts);
+        raster = vinyl_raster(layer);
+    } else {
+        ::vinyl::Image image;
+        if (!::vinyl::read_picture(item.image, 2048, image)) return 0;
+        layer.asset_key = "embedded_png";
+        raster = std::make_shared<RasterImage>(RasterImage{image.width, image.height, std::move(image.rgba)});
+    }
+    preview_override_active_ = false;
+    push_undo_snapshot();
+    layer.id = next_layer_id_++;
+    layer_rasters_[layer.id] = raster;
+    layers_.push_back(layer);
+    const uint32_t id = layer.id;
+    if (mirror) {
+        layers_.back().mirror_id = next_layer_id_;
+        layer.id = next_layer_id_++;
+        layer.mirror_id = id;
+        layer.name += " (Mirror)";
+        layer.uv_x = 1.f - layer.uv_x;
+        layer.rot_deg = -layer.rot_deg;
+        layer.flip_x = !layer.mirror_readable;
+        layer_rasters_[layer.id] = raster;
+        layers_.push_back(std::move(layer));
+    }
+    dirty_ = true;
+    composite_and_upload();
+    return id;
+}
+
+bool Studio::set_vinyl_color(uint32_t id, size_t part, uint32_t rgba) {
+    Layer *layer = find_layer(id);
+    if (source_read_only_ || !layer || layer->locked || !layer->vinyl || part >= layer->vinyl_colors.size()) return false;
+    if (layer->vinyl_colors[part] == rgba) return true;
+    push_undo_snapshot();
+    preview_override_active_ = false;
+    layer->vinyl_colors[part] = rgba;
+    layer_rasters_[id] = vinyl_raster(*layer);
+    if (Layer *mirror = find_layer(layer->mirror_id); mirror && !mirror->locked && mirror->vinyl == layer->vinyl) {
+        mirror->vinyl_colors = layer->vinyl_colors;
+        layer_rasters_[mirror->id] = layer_rasters_[id];
+    }
+    dirty_ = true;
+    composite_and_upload();
+    return true;
+}
+
+bool Studio::match_car_finish(uint32_t id) {
+    Layer *layer = find_layer(id);
+    if (source_read_only_ || !layer || layer->locked || (layer->kind != "text" && layer->kind != "decal")) return false;
+    push_undo_snapshot();
+    preview_override_active_ = false;
+    for (Layer *one : {layer, find_layer(layer->mirror_id)}) if (one && !one->locked) {
+        one->finish = FinishKind::Solid;
+        one->material = {};
+        one->pbr = false;
+    }
+    dirty_ = true;
+    composite_and_upload();
+    return true;
+}
+
 // `previous` is from the same mesh and size, so its placements can be reused.
 const projection::SharedTexels *Studio::shared_texels(PaintSurface surface, uint32_t w, uint32_t h) {
     if (surface != PaintSurface::Body) return nullptr;
@@ -2774,14 +2882,23 @@ const projection::SharedTexels *Studio::shared_texels(PaintSurface surface, uint
 Studio::Artwork Studio::gather_artwork(PaintSurface surface, uint32_t w, uint32_t h, const Artwork *previous) {
     Artwork art;
     for (const auto &layer : layers_) {
-        if (layer.surface != surface || !layer.visible || layer.opacity <= 0.f) continue;
+        if ((layer.surface != surface && !layer.sheet) || !layer.visible || layer.opacity <= 0.f) continue;
+        if (layer.sheet && !unfolded().reaches(layer, surface)) continue;
         std::shared_ptr<const RasterImage> raster;
         if (const auto it = layer_rasters_.find(layer.id); it != layer_rasters_.end()) raster = it->second;
         const bool vinyl = surface_vinyl(layer);
         if (!raster && !vinyl && (layer.kind == "decal" || layer.kind == "text") && png_asset(layer.asset_key))
             raster = load_decal_png_cached(layer.asset_key);
         std::shared_ptr<const projection::Coverage> coverage;
-        if (vinyl) {
+        if (layer.sheet) {
+            auto &car = unfolded();
+            const auto place = car.placement(layer);
+            const auto &map = car.map(triangles_, surface, w, h, parallel_);
+            if (raster) raster = sized_for(raster, place.width / map.texel);
+            if (previous) for (size_t n = 0; n < previous->layers.size() && !coverage; ++n)
+                if (previous->layers[n].id == layer.id && same_projection(previous->layers[n], layer)) coverage = previous->coverage[n];
+            if (!coverage) coverage = std::make_shared<projection::Coverage>(sheet::coverage(map, car.layout, place, !layer.mirror_id, parallel_));
+        } else if (vinyl) {
             if (previous) for (size_t n = 0; n < previous->layers.size() && !coverage; ++n)
                 if (same_projection(previous->layers[n], layer)) coverage = previous->coverage[n];
             projection::Frame frame;
@@ -2809,7 +2926,7 @@ Studio::Artwork Studio::gather_artwork(PaintSurface surface, uint32_t w, uint32_
 void Studio::mark_changes(const Artwork &before, const Artwork &after, const Tiles *strokes, Tiles &dirty) {
     const auto mark = [&](const Artwork &art, size_t n) {
         const auto &layer = art.layers[n];
-        if (surface_vinyl(layer)) { if (art.coverage[n]) dirty.add(*art.coverage[n]); }
+        if (placed_vinyl(layer)) { if (art.coverage[n]) dirty.add(*art.coverage[n]); }
         else if (layer.kind == "decal" || layer.kind == "text") {
             const auto b = flat_bounds(layer, uint32_t(dirty.width), uint32_t(dirty.height));
             dirty.add(b.x0, b.y0, b.x1, b.y1);
@@ -2832,7 +2949,7 @@ template <class Blend>
 void Studio::draw_projected_layer(const Layer &layer, const RasterImage *image, const projection::Coverage &coverage,
                                   uint8_t *canvas, uint32_t w, uint32_t h,
                                   int x0, int y0, int x1, int y1, Blend &&blend) const {
-    if(!image && layer.asset_key=="embedded_png")return;
+    if(!image && (layer.asset_key=="embedded_png" || layer.asset_key=="vinyl"))return;
     const float layer_op=clampf(layer.opacity,0.f,1.f);
     const float inv_w=1.f/float(w-1),inv_h=1.f/float(h-1);
     const float ta=layer_op*float(rgba_a(layer.color_rgba))/255.f;
@@ -2846,7 +2963,20 @@ void Studio::draw_projected_layer(const Layer &layer, const RasterImage *image, 
         const auto s=projection::decode(packed);
         uint8_t* dst=canvas+(size_t(y)*w+size_t(x))*4u;
         uint8_t c[4];
-        if(image){
+        if(image && layer.sheet){
+            const float fx=clampf((s.x+.5f)*float(image->width)-.5f,0.f,float(image->width-1)),fy=clampf((s.y+.5f)*float(image->height)-.5f,0.f,float(image->height-1));
+            const uint32_t ix=uint32_t(fx),iy=uint32_t(fy),jx=std::min(ix+1,image->width-1),jy=std::min(iy+1,image->height-1);
+            const float tx=fx-float(ix),ty=fy-float(iy);
+            float sum[4]{};
+            const auto add=[&](uint32_t px,uint32_t py,float weight){
+                const uint8_t* p=image->rgba.data()+(size_t(py)*image->width+px)*4u;const float a=weight*float(p[3]);
+                sum[0]+=a*float(p[0]);sum[1]+=a*float(p[1]);sum[2]+=a*float(p[2]);sum[3]+=a;
+            };
+            add(ix,iy,(1-tx)*(1-ty));add(jx,iy,tx*(1-ty));add(ix,jy,(1-tx)*ty);add(jx,jy,tx*ty);
+            if(sum[3]<=.5f)continue;
+            const auto tint=[&](float v,uint8_t by){return uint8_t(v/sum[3]*float(by)/255.f+.5f);};
+            blend(dst,tint(sum[0],rgba_r(layer.color_rgba)),tint(sum[1],rgba_g(layer.color_rgba)),tint(sum[2],rgba_b(layer.color_rgba)),ta*sum[3]/255.f);
+        }else if(image){
             const auto sx=std::min(image->width-1,uint32_t((s.x+.5f)*float(image->width-1)+.5f));
             const auto sy=std::min(image->height-1,uint32_t((s.y+.5f)*float(image->height-1)+.5f));
             const uint8_t* p=image->rgba.data()+(size_t(sy)*image->width+sx)*4u;
@@ -2934,7 +3064,7 @@ float Studio::surface_height(PaintSurface surface) const {
 Studio::PartState Studio::part_state() const {
     PartState state{livery_id_, width_, height_, mesh_revision_, shown_coats(), {}, {}, factory_paint_};
     for (const auto &layer : layers_) {
-        if (layer.surface == PaintSurface::Body || !layer.visible || layer.opacity <= 0.f) continue;
+        if ((layer.surface == PaintSurface::Body && !layer.sheet) || !layer.visible || layer.opacity <= 0.f) continue;
         state.art.push_back(layer);
         const auto raster = layer_rasters_.find(layer.id);
         state.rasters.push_back(raster == layer_rasters_.end() ? nullptr : raster->second);
@@ -2978,7 +3108,7 @@ bool Studio::draw_bumper(PaintSurface surface, Tiles &dirty) {
     auto coat = composed_parts_->coats[static_cast<CarPart>(n)];
     coat.material = {};  // changes how the paint shines, not the picture
     const bool has_art = std::any_of(layers_.begin(), layers_.end(), [&](const Layer &l) {
-        return l.surface == surface && l.visible && l.opacity > 0.f;
+        return l.visible && l.opacity > 0.f && (l.sheet ? unfolded().reaches(l, surface) : l.surface == surface);
     });
     if (picture.mesh != mesh_revision_ || picture.width != width_ || picture.height != height_ ||
         picture.coat != coat || picture.factory != factory_paint_)
@@ -3351,6 +3481,7 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
         id != "m3_gtr" && id != "reset_stock") {
         return false;
     }
+    if (additive && id == "m3_gtr") return false;
     if (id == "reset_stock") {
         if (additive) return false;
         const auto existing = std::find_if(stock_paints_.begin(), stock_paints_.end(), [&](const auto &stock) {
@@ -3452,33 +3583,12 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
         push_decal("Side Slash L", "slant_stripe", 0.24f, 0.54f, 0.16f, 0.42f, 18.0f, main_col);
         push_decal("Side Slash R", "slant_stripe", 0.76f, 0.54f, 0.16f, 0.42f, -18.0f, main_col, true);
     } else if (id == "m3_gtr") {
-        // Iconic silver metallic base + royal blue twin hood/roof stripes + side sweeps + A-pillar accents.
-        const uint32_t silver = make_rgba(200, 205, 212, 255);
-        const uint32_t royal_blue = make_rgba(29, 78, 216, 255);
-        const uint32_t navy_trim = make_rgba(15, 41, 112, 255);
-        if (!additive) {
-            layers_.clear();
-            layer_rasters_.clear();
-            color_rgba_ = silver;
-            active_finish_ = FinishKind::Metallic;
-            ensure_base(silver, FinishKind::Metallic, "GTR Silver Metallic");
-        }
-
-        // Twin hood/roof racing stripes + outer navy pinstripes
-        push_decal("GTR Center Stripe L", "stripe", 0.462f, 0.50f, 0.048f, 1.00f, 0.0f, royal_blue);
-        push_decal("GTR Center Stripe R", "stripe", 0.538f, 0.50f, 0.048f, 1.00f, 0.0f, royal_blue);
-        push_decal("GTR Hood Trim L", "stripe", 0.428f, 0.50f, 0.012f, 1.00f, 0.0f, navy_trim);
-        push_decal("GTR Hood Trim R", "stripe", 0.572f, 0.50f, 0.012f, 1.00f, 0.0f, navy_trim);
-
-        // Side sweeps
-        push_decal("GTR Side Sweep L", "slant_stripe", 0.23f, 0.56f, 0.22f, 0.52f, 22.0f, royal_blue);
-        push_decal("GTR Side Sweep R", "slant_stripe", 0.77f, 0.56f, 0.22f, 0.52f, -22.0f, royal_blue, true);
-        push_decal("GTR Side Trim L", "slant_stripe", 0.19f, 0.62f, 0.07f, 0.46f, 22.0f, navy_trim);
-        push_decal("GTR Side Trim R", "slant_stripe", 0.81f, 0.62f, 0.07f, 0.46f, -22.0f, navy_trim, true);
-
-        // A-pillar accents
-        push_decal("GTR A-Pillar L", "slant_stripe", 0.36f, 0.34f, 0.045f, 0.28f, -28.0f, navy_trim);
-        push_decal("GTR A-Pillar R", "slant_stripe", 0.64f, 0.34f, 0.045f, 0.28f, 28.0f, navy_trim, true);
+        // The bare silver car; the wrap itself comes from a vinyl pack.
+        color_rgba_ = make_rgba(200, 205, 212, 255);
+        active_finish_ = FinishKind::Metallic;
+        layers_.clear();
+        layer_rasters_.clear();
+        ensure_base(color_rgba_, FinishKind::Metallic, "GTR Silver Metallic");
     }
 
     if (!additive) carry_bumpers(before);
@@ -3486,10 +3596,10 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
     return true;
 }
 
-bool Studio::save_preset_variant(const std::string &preset_id, const std::string &name) {
+bool Studio::save_variant(const std::function<bool()> &change, const std::string &name) {
     if (name.empty() || name.size() > 128 || !begin_edit()) return false;
     bool ok = false;
-    if (apply_racing_preset(preset_id)) {
+    if (change()) {
         const std::string previous_title = title_;
         title_ = name;
         ok = write_design(revision_id(),false);
@@ -4072,7 +4182,7 @@ bool Studio::set_projector_transform(uint32_t id, uint32_t triangle, float u, fl
                                      float rot, bool flip_x, float skew, float depth, float angle) {
     if (source_read_only_) return false;
     Layer *layer = find_layer(id);
-    if (!layer || layer->locked || (layer->kind != "text" && layer->kind != "decal") ||
+    if (!layer || layer->locked || (layer->kind != "text" && layer->kind != "decal") || (layer->sheet && triangle != UINT32_MAX) ||
         !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(w) || !std::isfinite(h) || !std::isfinite(rot) ||
         !std::isfinite(skew) || !std::isfinite(depth) || !std::isfinite(angle)) return false;
     Layer* mirror=find_layer(layer->mirror_id);
@@ -4242,7 +4352,7 @@ bool Studio::save_reusable_group(const std::vector<uint32_t> &ids, const std::st
         Layer saved = layer;
         saved.group_id = 0;
         saved.group_name.clear();
-        auto stored = layer_rasters_.find(layer.id);
+        auto stored = layer.vinyl ? layer_rasters_.end() : layer_rasters_.find(layer.id);
         const bool png_decal = layer.kind == "decal" && layer.asset_key.size() >= 4 && to_lower_ascii(layer.asset_key.substr(layer.asset_key.size()-4)) == ".png";
         if (stored != layer_rasters_.end() || png_decal) {
             RasterImage decoded;
@@ -4297,6 +4407,7 @@ bool Studio::insert_reusable_group(const std::string &id) {
     for (const Layer &layer : doc->layers) {
         if (layer.kind == "text" && !valid_stencil_text(layer.text)) return false;
         mapping.emplace(layer.id,next++);
+        if (layer.vinyl) images.emplace(mapping.at(layer.id),vinyl_raster(layer));
         if (!group_store::embedded_raster(layer)) continue;
         auto image = std::make_shared<RasterImage>();
         if (!read_png_rgba(host_path_utf8(group_store::layer_image(dir,layer.id)),image->width,image->height,image->rgba)) return false;
@@ -4483,7 +4594,7 @@ void Studio::composite_and_upload(int x0, int y0, int x1, int y1) {
     if(mapped && material_canvas_.size()!=expected) { material_canvas_.resize(expected); keep=false; }
     if(!mapped)material_canvas_.clear();
 
-    if (clean_coat_ && (preview_override_active_ || std::any_of(layers_.begin(), layers_.end(), [](const Layer &l) { return l.stock_tinted; })) &&
+    if (clean_coat_ && (preview_override_active_ || std::any_of(layers_.begin(), layers_.end(), [](const Layer &l) { return l.stock_tinted || l.sheet; })) &&
         (!clean_coat_scaled_ || clean_coat_scaled_->width!=width_ || clean_coat_scaled_->height!=height_)) {
         auto scaled=std::make_shared<RasterImage>();
         scaled->width=width_;scaled->height=height_;
@@ -4713,6 +4824,22 @@ void Studio::draw_body(const Artwork &art, bool mapped, int x0, int y0, int x1, 
                     }
                 }
             }
+        } else if (layer.sheet) {
+            // The factory picture's lamps and grilles stay clear of artwork that covers whole
+            // panels, unless a coat of paint has already covered them.
+            bool lamps_show=false;
+            for (size_t n=0; n<index; ++n) {
+                const Layer& under=art.layers[n];
+                if (!under.visible) continue;
+                if (under.kind=="stock") lamps_show=true;
+                else if (under.kind=="fill" && under.opacity>=.999f && rgba_a(under.color_rgba)==255) lamps_show=false;
+            }
+            const uint8_t* lamps=lamps_show&&clean_coat_&&clean_coat_scaled_&&clean_coat_scaled_->width==width_&&clean_coat_scaled_->height==height_?clean_coat_scaled_->rgba.data():nullptr;
+            if (art.coverage[index]) draw_projected_layer(layer,raster.get(),*art.coverage[index],canvas_.data(),width_,height_,x0,y0,x1,y1,
+                [&](uint8_t* dst,uint8_t r,uint8_t g,uint8_t b,float coverage){
+                    if(lamps)coverage*=1.f-float(lamps[(dst-canvas_.data())+1])/255.f;
+                    if(coverage>0.f)blend(dst,r,g,b,coverage);
+                });
         } else if (surface_vinyl(layer)) {
             if (art.coverage[index]) draw_projected_layer(layer,raster.get(),*art.coverage[index],canvas_.data(),width_,height_,x0,y0,x1,y1,blend);
         } else if (layer.kind == "decal" || layer.kind == "text") {
@@ -5003,6 +5130,7 @@ bool Studio::write_design(const std::string &id, bool apply) {
     for (const auto &l : layers_) {
         if (save_worker_job_ && save_worker_job_->cancel) return false;
         if (l.kind == "paint" || l.kind == "stock" || l.kind == "import" || l.kind == "decal") {
+            if (l.vinyl) continue;  // saved as outlines in design.json
             auto it = layer_rasters_.find(l.id);
             if (l.kind == "decal" && l.asset_key.size() >= 4 &&
                 to_lower_ascii(l.asset_key.substr(l.asset_key.size() - 4)) == ".png" && it == layer_rasters_.end()) {
@@ -5054,8 +5182,15 @@ bool Studio::write_design(const std::string &id, bool apply) {
        << "  \"metallic\": " << material.metallic << ",\n"
        << "  \"clearcoat\": " << material.clearcoat << ",\n"
        << "  \"paint_effect\": " << unsigned(material.effect) << ",\n"
-       << part_coats_json(part_coats_)
-       << "  \"layers\": [\n";
+       << part_coats_json(part_coats_);
+    // Each vinyl once, however many layers wear it.
+    std::vector<const ::vinyl::Art *> vinyls;
+    for (const auto &l : layers_) if (l.vinyl && std::find(vinyls.begin(), vinyls.end(), l.vinyl.get()) == vinyls.end()) {
+        dj << (vinyls.empty() ? "  \"vinyls\": [\n    " : ",\n    ") << '"' << ::vinyl::encode(*l.vinyl) << '"';
+        vinyls.push_back(l.vinyl.get());
+    }
+    if (!vinyls.empty()) dj << "\n  ],\n";
+    dj << "  \"layers\": [\n";
     for (size_t i = 0; i < layers_.size(); ++i) {
         const auto &l = layers_[i];
         dj << "    {\n"
@@ -5097,7 +5232,13 @@ bool Studio::write_design(const std::string &id, bool apply) {
            << "      \"metallic\": " << l.material.metallic << ",\n"
            << "      \"clearcoat\": " << l.material.clearcoat << ",\n"
            << "      \"paint_effect\": " << unsigned(l.material.effect) << ",\n"
-           << "      \"asset_key\": " << json_escape((l.kind == "decal" || l.kind == "import") && layer_rasters_.contains(l.id) ? "embedded_png" : l.asset_key) << "\n"
+           << "      \"sheet\": " << (l.sheet ? "true" : "false") << ",\n";
+        if (l.vinyl) {
+            dj << "      \"vinyl\": " << std::find(vinyls.begin(), vinyls.end(), l.vinyl.get()) - vinyls.begin() << ",\n      \"vinyl_colors\": [";
+            for (size_t n = 0; n < l.vinyl_colors.size(); ++n) dj << (n ? ", " : "") << l.vinyl_colors[n];
+            dj << "],\n";
+        }
+        dj << "      \"asset_key\": " << json_escape(l.vinyl ? "vinyl" : (l.kind == "decal" || l.kind == "import") && layer_rasters_.contains(l.id) ? "embedded_png" : l.asset_key) << "\n"
            << "    }" << (i + 1 < layers_.size() ? "," : "") << "\n";
     }
     dj << "  ]\n}\n";
@@ -5225,6 +5366,12 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
     std::vector<Layer> loaded_layers;
     std::unordered_map<uint32_t, std::shared_ptr<const RasterImage>> loaded_rasters;
     uint32_t loaded_next_id = 1;
+    std::vector<std::shared_ptr<const ::vinyl::Art>> vinyls;
+    if (const JsonVal *list = root.find("vinyls"); list && list->type == JsonVal::Array) for (const auto &text : list->arr) {
+        ::vinyl::Art art;
+        if (!::vinyl::decode(text.as_str(), art)) return false;
+        vinyls.push_back(std::make_shared<const ::vinyl::Art>(std::move(art)));
+    }
 
     if (const JsonVal *arr = root.find("layers"); arr && arr->type == JsonVal::Array) {
         for (const auto &item : arr->arr) {
@@ -5264,6 +5411,20 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
             if (!origin.empty() && l.kind == "decal" && (l.asset_key.find('/') != std::string::npos ||
                 l.asset_key.find('\\') != std::string::npos || l.asset_key.find(':') != std::string::npos ||
                 (l.asset_key.size() >= 4 && to_lower_ascii(l.asset_key.substr(l.asset_key.size() - 4)) == ".png"))) return false;
+            l.sheet = item.find("sheet") && item.find("sheet")->as_bool(false);
+            if (l.sheet && ((l.kind != "decal" && l.kind != "text") || l.projector_triangle != UINT32_MAX)) return false;
+            if (l.asset_key == "vinyl") {
+                uint32_t index = 0;
+                const auto *colors = item.find("vinyl_colors");
+                if (l.kind != "decal" || !bounded_uint(item, "vinyl", UINT32_MAX, UINT32_MAX, index) || index >= vinyls.size() ||
+                    !colors || colors->type != JsonVal::Array || colors->arr.size() != vinyls[index]->parts) return false;
+                l.vinyl = vinyls[index];
+                for (const auto &value : colors->arr) {
+                    const double n = value.as_num(-1);
+                    if (!(n >= 0 && n <= UINT32_MAX) || std::floor(n) != n) return false;
+                    l.vinyl_colors.push_back(uint32_t(n));
+                }
+            }
             l.locked = item.find("locked") && item.find("locked")->as_bool(false);
             if (!bounded_uint(item, "group_id", 0, UINT32_MAX - 2, l.group_id)) return false;
             l.group_name = item.find("group_name") ? item.find("group_name")->as_str() : "";
@@ -5372,6 +5533,7 @@ bool Studio::load_design(const std::string &car_stem, const std::string &design_
     layers_ = std::move(loaded_layers);
     layer_rasters_ = std::move(loaded_rasters);
     next_layer_id_ = loaded_next_id;
+    for (const auto &layer : layers_) if (layer.vinyl) layer_rasters_[layer.id] = vinyl_raster(layer);
     for (const auto &layer : layers_) {
         if (layer.kind == "fill" || layer.kind == "stock") {
             color_rgba_ = layer.color_rgba;
@@ -5743,7 +5905,23 @@ bool Studio::saved_appearance(const std::string &user_root, const std::string &g
     if (const auto *field = design.find("metallic")) m.metallic = static_cast<float>(field->as_num());
     if (const auto *field = design.find("clearcoat")) m.clearcoat = static_cast<float>(field->as_num());
     m.effect = read_paint_effect(design);
+    if (uint32_t w = 0, h = 0; !read_png_rgba(host_path_utf8(folder / "material.png"), w, h, out.body.finish) || w != out.body.width || h != out.body.height) out.body.finish.clear();
     auto parts = saved_part_images(folder, design);
+    out.bumpers = std::move(parts.bumpers);
+    if (parts.rims)
+        for (size_t n = 0; n < out.rims.size(); ++n) out.rims[n] = tinted_part(n, false, parts.rims_rgba, game_root);
+    if (parts.interior)
+        for (size_t n = 0; n < out.interior.size(); ++n) out.interior[n] = tinted_part(n, true, parts.interior_rgba, game_root);
+    return true;
+}
+
+bool Studio::sent_appearance(const std::vector<uint8_t> &bytes, uint32_t width, uint32_t height, const std::string &game_root, SavedAppearance &out) {
+    out = {};
+    paint_network_raster::Parts sent;
+    if (!paint_network_raster::decode(bytes, width, height, &out.body.rgba, &out.body.finish, &sent)) { out = {}; return false; }
+    out.body.width = width, out.body.height = height, out.body.pbr = bytes[0] != 0;
+    out.body.material = {bytes[1] / 255.f, bytes[2] / 255.f, bytes[3] / 255.f, static_cast<uint8_t>(bytes[0] ? bytes[0] - 1 : 0)};
+    auto parts = network_part_images(std::move(sent));
     out.bumpers = std::move(parts.bumpers);
     if (parts.rims)
         for (size_t n = 0; n < out.rims.size(); ++n) out.rims[n] = tinted_part(n, false, parts.rims_rgba, game_root);
@@ -5754,7 +5932,7 @@ bool Studio::saved_appearance(const std::string &user_root, const std::string &g
 
 Studio::SavedAppearance Studio::look(uint32_t widest) const {
     SavedAppearance out;
-    const auto shrunk = [&](uint32_t w, uint32_t h, const std::vector<uint8_t> &rgba, const PaintMaterial &material) {
+    const auto shrunk = [&](uint32_t w, uint32_t h, const std::vector<uint8_t> &rgba, const PaintMaterial &material, const std::vector<uint8_t> &finish = {}) {
         PartImage image;
         if (rgba.size() != size_t(w) * h * 4) return image;
         uint32_t step = 1;
@@ -5762,14 +5940,18 @@ Studio::SavedAppearance Studio::look(uint32_t widest) const {
         image.width = w / step, image.height = std::max(1u, h / step);
         image.pbr = true;
         image.material = material;
-        if (step == 1) { image.rgba = rgba; return image; }
-        image.rgba.resize(size_t(image.width) * image.height * 4);
-        for (uint32_t y = 0; y < image.height; ++y)
-            for (uint32_t x = 0; x < image.width; ++x) std::memcpy(&image.rgba[(size_t(y) * image.width + x) * 4], &rgba[(size_t(y) * step * w + size_t(x) * step) * 4], 4);
+        const auto smaller = [&](const std::vector<uint8_t> &from, std::vector<uint8_t> &to) {
+            if (step == 1) { to = from; return; }
+            to.resize(size_t(image.width) * image.height * 4);
+            for (uint32_t y = 0; y < image.height; ++y)
+                for (uint32_t x = 0; x < image.width; ++x) std::memcpy(&to[(size_t(y) * image.width + x) * 4], &from[(size_t(y) * step * w + size_t(x) * step) * 4], 4);
+        };
+        smaller(rgba, image.rgba);
+        if (finish.size() == rgba.size()) smaller(finish, image.finish);
         return image;
     };
     if (applied_comparison_) out.body = shrunk(applied_preview_width_, applied_preview_height_, applied_preview_rgba_, applied_preview_material_);
-    else out.body = shrunk(width_, height_, canvas_, preview_material());
+    else out.body = shrunk(width_, height_, canvas_, preview_material(), material_canvas_);
     const auto coats = shown_coats();
     for (size_t n = 0; n < 2; ++n)
         if (const auto &image = bumpers_[n]) {
