@@ -23,8 +23,8 @@ constexpr Pick kEvents[] = {
     // the restored ones
     {"Stunt Man", "film:EXTREME@34893838"}, {"Jump Race, Old Course", "menu:oldjump"}, {"Backward Race", "film:BACKWARD@32731150"}, {"Reverse Race", "menu:reverse"},
     {"Figure-8 Trailer Race", "film:CAMPER@46698510"}};
-constexpr const char *kParty[] = {"", "menu:royale", "menu:tips", "menu:infection", "menu:destructionware", "menu:fiesta", "menu:chaingang"};
-constexpr const char *kPartyTracks[] = {"", "Eagan", "Kenyon", "Woodly", "Gilroy", "Mankato", "Hastings"};
+constexpr const char *kParty[] = {"", "", "menu:tips", "menu:infection", "menu:destructionware", "menu:fiesta", "menu:chaingang"};
+constexpr const char *kPartyTracks[] = {"", "", "Kenyon", "Woodly", "Gilroy", "Mankato", "Hastings"};
 
 // Until its own photo is in runtime/ui/pictures, an event shows the track instead.
 std::string ready(const std::string &picture, const std::string &track) {

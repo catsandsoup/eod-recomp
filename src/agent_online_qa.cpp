@@ -574,7 +574,7 @@ Json set_race(const Json &a, Host &h) {
         mode = least_used(names, "mode");
     } else if (mode.find(':') == std::string::npos && !here.empty()) {
         const auto it = std::find_if(here.begin(), here.end(), [&](const std::string &m) { return lower(m) == lower(mode) || (lower(mode) == "battle" && m.rfind("Battle", 0) == 0); });
-        static const char *const party[] = {"battle royale", "tips", "infection", "destructionware", "fiesta roulette", "chain gang"};
+        static const char *const party[] = {"tips", "infection", "destructionware", "fiesta roulette", "chain gang"};
         const bool is_party = std::any_of(std::begin(party), std::end(party), [&](const char *p) { return lower(mode).find(p) != std::string::npos; });
         if (it == here.end() && !is_party) fail("\"" + mode + "\" is not a mode of " + track + ". It has: " + Json(here).dump());
     }
@@ -587,7 +587,6 @@ Json set_race(const Json &a, Host &h) {
         choose_option(h, "laps", laps);
     }
     const Json s = state(h, "host");
-    if (const std::string now = lower(s["rules"].value("mode", "")); mode.find(':') == std::string::npos && lower(mode).rfind("battle royale", 0) == 0 && now != "battle royale") fail(track + " has no Battle Royale, the lobby shows " + now);
     Json out = {{"track", s["rules"].value("track", s.value("track", ""))}, {"mode", s["rules"].value("mode", "")}, {"cars", s["cars"]}, {"laps", s["rules"].value("laps", "")}, {"players", s["players"].size()}};
     if (lower(s.value("track", "")) != lower(after(track)) && track.find("cmap:") == std::string::npos) fail("The lobby went to " + out.dump() + " instead of " + track + ", " + mode);
     Json past = history();

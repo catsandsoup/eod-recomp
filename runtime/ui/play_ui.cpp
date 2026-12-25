@@ -54,7 +54,7 @@ constexpr Words2 kModes[] = {
     {"Red Rover", "Drive across the field without getting wrecked. Most points wins."}, {"Survival", "Get to each safe ring before time runs out."}, {"Gauntlet", "One player drives the hearse. Everyone else tries to wreck it."}, {"Detention", "One player drives the school bus. Everyone else tries to wreck it."},
     {"Wrangling", "Catch the runaway car before time runs out."}, {"Soccer Match", "Hit the giant ball into the other goal. Most goals wins."}, {"Capture the Flag", "Take the flag and bring it back. First to the target wins."}};
 constexpr Words2 kParty[] = {  // by mutator::PRESET_*
-    {"Standard", "The original rules."}, {"Battle Royale", "Stay in the safe zone as it shrinks. Last car running wins."}, {"Tips", "One car is tagged. Hit another car to pass it on before time runs out."},
+    {"Standard", "The original rules."}, {"", ""}, {"Tips", "One car is tagged. Hit another car to pass it on before time runs out."},
     {"Infection", "One car starts infected. Every car it hits is infected too."}, {"DestructionWare", "The rules change every 25 seconds."},
     {"Fiesta Roulette", "Weapons, gravity and grip change every 20 seconds."}, {"Chain Gang", "You are chained to another car. Everyone has turbo."}, {"My own mode", "Your own rules."}};
 struct RuleWords { const char *id, *name, *about; float low = 0, high = 0; bool rolled = false; };  // the range, for its bar; rolled: Fiesta Roulette picks it

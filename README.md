@@ -57,11 +57,10 @@ New tracks and cars, inside the game, one press away. Pick one, install it, race
 
 ---
 
-## Six New Ways to Lose Friends
+## Five New Ways to Lose Friends
 
 | | |
 |---|---|
-| 👑 **Battle Royale** | A storm closes in. Stay in the circle, wreck everyone else, be the last car running. |
 | 🏷️ **Tips** | One car carries a lit fuse. Hit somebody to pass it on before it blows. |
 | 🧟 **Infection** | One car starts infected. Everyone it hits joins the horde. |
 | 🎲 **DestructionWare** | Rapid-fire mini-games: chicken sumo, one-hit turbo madness, raining chickens. |

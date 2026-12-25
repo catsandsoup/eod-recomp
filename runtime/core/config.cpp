@@ -271,7 +271,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "ChickenReload")) { const float r = (float)atof(v.c_str()); if (r >= 0.25f && r <= 10.0f) c.chicken_reload = r; }
             else if (ieq(k, "BattleBots")) c.battle_bots = to_bool(v);
             else if (ieq(k, "SinglePlayerBattle") || ieq(k, "SPBattle")) c.sp_battle_mode = to_bool(v);
-            else if (ieq(k, "OfflineGametype")) c.offline_gametype = num(0, 15);
+            else if (ieq(k, "OfflineGametype")) { c.offline_gametype = num(0, 15); if (c.offline_gametype == 1) c.offline_gametype = 0; }   // 1 was Battle Royale
             else if (ieq(k, "OfflineAIBots")) c.offline_ai_bots = num(0, static_cast<int>(battle_layout::kMaxCars) - 1);
             else if (ieq(k, "FeatPrizes")) c.feat_prizes = (uint32_t)std::strtoul(v.c_str(), nullptr, 0) & 0x7E4u;
             else if (ieq(k, "Invincible") || ieq(k, "GodMode")) c.cheat_invincible = to_bool(v);
@@ -429,7 +429,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "ChickenReload=%.2f    ; seconds between chicken shots (default 3.0)\n", c.chicken_reload);
     fprintf(f, "BattleBots=%d         ; 1: fill Battle to four participants; restart event to apply\n", c.battle_bots ? 1 : 0);
     fprintf(f, "SinglePlayerBattle=%d ; 1: inject Battle Mode into single player action menus with AI\n", c.sp_battle_mode ? 1 : 0);
-    fprintf(f, "OfflineGametype=%d    ; 0: Standard (Vanilla), 1..7: offline Mutator Gametype preset\n", c.offline_gametype);
+    fprintf(f, "OfflineGametype=%d    ; 0: Standard (Vanilla), 2..7: offline Mutator Gametype preset\n", c.offline_gametype);
     fprintf(f, "OfflineAIBots=%d      ; 0: Auto, 1..%u: explicit offline AI bot count (%u cars max)\n", c.offline_ai_bots,
             battle_layout::kMaxCars - 1, battle_layout::kMaxCars);
     fprintf(f, "CareerMoney=%d        ; 1: Career money never drops below $10,000 (winnings still add)\n", c.career_money ? 1 : 0);

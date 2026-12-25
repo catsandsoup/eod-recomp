@@ -8,6 +8,7 @@
 #include "../runtime/core/crash_context.h"
 #include "../runtime/core/host_file.h"
 #include "netplay_session.h"
+uint64_t kernel_vblank_count();
 #include "join_link.h"
 #include "netplay_snapshot.h"
 #include "decomp_session_eve.h"
@@ -2252,7 +2253,7 @@ struct Session::Impl {
             track_name = value;   // ensure_defaults keeps the mode when this track has it
         } else if (const size_t bar = value.find('|'); what == "mode" && bar != std::string::npos) {
             const session_catalog::Track *t = find_track(track_name);
-            if (!t || n < 0 || n >= int(mutator::preset_count())) return;
+            if (!t || !mutator::preset_offered(n)) return;
             const std::string contest = value.substr(bar + 1), battle = battle_event_for_track(t);
             if (n == mutator::PRESET_STANDARD && contest != battle && std::find(t->events.begin(), t->events.end(), contest) == t->events.end()) return;
             if (n != mutator::PRESET_STANDARD && battle.empty()) return;
@@ -2311,7 +2312,7 @@ struct Session::Impl {
                 }
                 if (!bev.empty()) {
                     for (uint8_t p = 1; p < mutator::preset_count(); ++p) {
-                        entries.push_back({p, bev});
+                        if (mutator::preset_offered(p)) entries.push_back({p, bev});
                     }
                 }
                 if (!entries.empty()) {
@@ -2784,7 +2785,8 @@ game_frontend::Snapshot Session::snapshot() const {
         }
     }
     // Modes catalog: Retail + Party & Arena + Custom JSON
-    for (uint8_t pid = mutator::PRESET_BATTLE_ROYALE; pid < mutator::PRESET_CUSTOM_JSON; ++pid) {
+    for (uint8_t pid = 1; pid < mutator::PRESET_CUSTOM_JSON; ++pid) {
+        if (!mutator::preset_offered(pid)) continue;
         game_frontend::GameModeEntry me;
         me.id = "preset:" + std::to_string(pid);
         me.name = mutator::preset_label(pid);
@@ -2792,7 +2794,7 @@ game_frontend::Snapshot Session::snapshot() const {
         me.description = mutator::preset_description(pid);
         me.preset_id = pid;
         me.uses_weapons = mutator::preset_uses_weapons(pid);
-        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_BATTLE_ROYALE || pid == mutator::PRESET_DESTRUCTIONWARE);
+        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE);
         s.modes.push_back(std::move(me));
     }
     for (const auto &cg : catalog_cache::global().gametypes()) {
@@ -3395,7 +3397,7 @@ void Session::submit(game_frontend::Command c) {
         if (d.role == Impl::Role::Guest) return;
         d.host_mutator_draft = c.draft;
         d.has_host_mutator_draft = true;
-        if (d.role == Impl::Role::Host && c.draft.preset_id < mutator::preset_count()) {
+        if (d.role == Impl::Role::Host && mutator::preset_offered(c.draft.preset_id)) {
             d.gametype_preset = c.draft.preset_id;
             d.ensure_defaults();
         }
@@ -5759,9 +5761,9 @@ void Session::Impl::log_motion(uint64_t t, bool last) {
     if (role == Role::Host) for (const auto &kv : peers) if (kv.second.alive) ping = std::max(ping, float(kv.second.route.ms()));
     const auto clock = motion_watch::clock();
     std::fprintf(stderr, "[motion] event=%u protocol=%u track=\"%s\" mode=\"%s\" tick=%u %s cars=%u failing=%u | hop worst %.1f cm (slot %u tick %u) over limit %u | turn worst %.2f deg over limit %u | frozen %u placed %u | speed off mean %.1f%% worst %.0f%% over limit %u of %u | "
-                         "steps %u late %u doubled %u skipped %u worst %.0f ms | ping %.0f ms arrival jitter %.1f steps shown behind %.1f steps clock gap %.1f steps\n",
+                         "steps %u late %u doubled %u skipped %u worst %.0f ms | ping %.0f ms arrival jitter %.1f steps shown behind %.1f steps clock gap %.1f steps world rate %.3f vblanks %llu\n",
                  event_id, unsigned(kProtocol), start_info.track.c_str(), start_info.event.c_str(), tick, role == Role::Host ? "host" : "guest", cars, bad, hop * 100.f, worst, worst_tick, hops, turn, turns, frozen, placed, windows ? surge_sum / windows : 0.f, surge, surges, windows,
-                 clock.steps, clock.late, clock.doubled, clock.skipped, clock.worst_ms, ping, jitter, delay, host_lead);
+                 clock.steps, clock.late, clock.doubled, clock.skipped, clock.worst_ms, ping, jitter, delay, host_lead, netplay_hooks::world_rate, static_cast<unsigned long long>(kernel_vblank_count()));
     motion_watch::reset();
 }
 bool Session::event_starting() const { return d_->pending_start; }
@@ -6910,6 +6912,13 @@ void Session::step_begin() {
     // A computer that could not keep up drops the time it lost, and a guest hears the start one trip late: its race
     // clock stayed behind for good. Run a little faster or slower until both worlds show the same moment.
     netplay_hooks::world_rate = d.role == Impl::Role::Guest && std::fabs(d.host_lead) > 1.f ? 1.0 + std::clamp(d.host_lead * .0015f, -.06f, .06f) : 1.0;
+    if (netplay_hooks::world_rate != 1.0) {
+        // The game counts the steps it owes from real time (0x178670, 16683 us each, since the moment kept here) and made
+        // up for every slower or faster frame. That moment moves along, so the other pace stays.
+        constexpr uint32_t kStepsSince = 0x00447388;
+        const uint64_t since = (uint64_t(ee_r32(kStepsSince + 4)) << 32 | ee_r32(kStepsSince)) + int64_t(16683.0 / netplay_hooks::world_rate - 16683.0);
+        ee_w32(kStepsSince, uint32_t(since)); ee_w32(kStepsSince + 4, uint32_t(since >> 32));
+    }
     if (d.role == Impl::Role::Guest) {
         if (d.predicted_impact_at && now_us() >= d.prediction_deadline) {
             d.predicted_impact_at = 0;
