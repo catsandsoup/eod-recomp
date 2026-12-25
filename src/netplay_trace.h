@@ -19,4 +19,5 @@ struct Clock { uint32_t steps = 0, late = 0, doubled = 0, skipped = 0; float wor
 const Car &car(uint32_t slot);
 const Clock &clock();
 void reset();
+void put_back(uint32_t slot);   // it returned to the race somewhere else: no hop, however short the way
 }

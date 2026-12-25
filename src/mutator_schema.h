@@ -177,7 +177,7 @@ struct GametypeConfig {
         t.spline_pct = std::isfinite(t.spline_pct) ? (t.spline_pct - std::floor(t.spline_pct)) : 0.0f;
         t.dwell_sec = std::isfinite(t.dwell_sec) ? std::clamp(t.dwell_sec, 0.0f, 30.0f) : 0.0f;
         t.shrink_rate_mps = std::isfinite(t.shrink_rate_mps) ? std::clamp(t.shrink_rate_mps, 0.0f, 50.0f) : 0.0f;
-        t.min_radius_m = std::isfinite(t.min_radius_m) ? std::clamp(t.min_radius_m, 2.0f, 200.0f) : 8.0f;
+        t.min_radius_m = std::isfinite(t.min_radius_m) ? std::clamp(t.min_radius_m, 0.0f, 200.0f) : 8.0f;
         t.dps_outside = std::isfinite(t.dps_outside) ? std::clamp(t.dps_outside, 0.0f, 2.0f) : 0.0f;
         for (int i = 0; i < 3; ++i) {
             if (!std::isfinite(t.origin[i])) t.origin[i] = 0.0f;

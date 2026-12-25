@@ -587,6 +587,7 @@ Json set_race(const Json &a, Host &h) {
         choose_option(h, "laps", laps);
     }
     const Json s = state(h, "host");
+    if (const std::string now = lower(s["rules"].value("mode", "")); mode.find(':') == std::string::npos && lower(mode).rfind("battle royale", 0) == 0 && now != "battle royale") fail(track + " has no Battle Royale, the lobby shows " + now);
     Json out = {{"track", s["rules"].value("track", s.value("track", ""))}, {"mode", s["rules"].value("mode", "")}, {"cars", s["cars"]}, {"laps", s["rules"].value("laps", "")}, {"players", s["players"].size()}};
     if (lower(s.value("track", "")) != lower(after(track)) && track.find("cmap:") == std::string::npos) fail("The lobby went to " + out.dump() + " instead of " + track + ", " + mode);
     Json past = history();

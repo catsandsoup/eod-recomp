@@ -308,7 +308,7 @@ bool read_battle_standings(size_t count, const SlotMask &eligible, BattleStandin
         const uint32_t record = master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride;
         standings.points[slot] = static_cast<int32_t>(ee_r32(record + 0x0C) - ee_r32(record + 0x14));
         standings.place[slot] = ++rank;
-        if (rank == 1 && standings.points[slot] < match_rules::kill_target()) return false;
+        if (rank == 1 && !mutator_hooks::last_car_wins && standings.points[slot] < match_rules::kill_target()) return false;
     }
     return rank > 0;
 }
@@ -2333,7 +2333,7 @@ struct Session::Impl {
             if (std::find(models.begin(), models.end(), want) != models.end()) {
                 my_model = want;
                 my_paint = 0;
-            }
+            } else if (role != Role::None) last_error = want.rfind("Trailer", 0) == 0 ? "Trailers cannot be driven online. Pick another car." : want + " cannot be driven online. Pick another car.";
         } else if (what.compare(0, 12, "car_vehicle:") == 0) {
             const auto number = static_cast<uint32_t>(std::strtoul(what.c_str() + 12, nullptr, 10));
             for (const auto &v : session_catalog::vehicles()) {
@@ -6114,6 +6114,10 @@ void Session::race_frame() {
     }
 
     if (!d.result_until && d.completion_mode == EventCompletionMode::Battle) battle_frame(now);
+    if (mutator_hooks::last_car_wins && d.local_finish == EventFinishState::Active && d.my_slot >= 0 && !d.spectator) {   // out for good: he may watch
+        const uint32_t car = netplay_car::car_of_slot(d.my_slot);
+        if (d.battle.seats[d.my_slot].dead || (car && ee_r32(car + 0x1BE8) >= 10)) { d.local_finish = EventFinishState::Totalled; d.local_terminal_ms = static_cast<uint32_t>(now / 1000); }
+    }
     if (!d.result_until) test_terminal_records(d.event_id, d.tick, d.my_slot, d.roster, d.role == Impl::Role::Host);
     const bool native_end = ee_r32(kNativeRaceState) == 3;
     if (d.completion_mode != EventCompletionMode::Battle && d.local_finish == EventFinishState::Active &&
@@ -6191,7 +6195,7 @@ void Session::race_frame() {
         });
         if (driving) d.people_done = 0;
         else if (!d.people_done) d.people_done = now;
-        else if (d.completion_mode != EventCompletionMode::Native && now - d.people_done > 8000000) objective = true;
+        else if (d.completion_mode != EventCompletionMode::Native && d.completion_mode != EventCompletionMode::Battle && now - d.people_done > 8000000) objective = true;
         BattleStandings battle;
         const bool battle_finished = d.completion_mode == EventCompletionMode::Battle &&
                                      read_battle_standings(d.roster.size(), eligible_battle_slots(), battle);
@@ -6281,6 +6285,7 @@ bool Session::remote_driver_car(uint32_t car) const {
 // Native humans reach this request through the SELECT input path. The host
 // alone accepts a new life and runs the track's native spawn rotation.
 bool Session::battle_respawn(uint32_t master, uint32_t slot) {
+    if (mutator_hooks::last_car_wins) return true;   // one life each, alone too
     Impl &d = *d_;
     if (!in_event_ || d.completion_mode != EventCompletionMode::Battle || !d.bound) return false;
     if (!d.go || d.abort_requested || d.result_until || !master || master != ee_r32(0x003CF194) ||
@@ -6318,6 +6323,7 @@ bool Session::battle_respawn(uint32_t master, uint32_t slot) {
                 d.remote[slot].reset();
                 d.shown.erase(slot); // the post-step puppet writer must discard its pre-respawn pose too
             }
+            motion_watch::put_back(slot);
             std::fprintf(stderr, "[netplay] Battle respawn event=%u slot=%u death=%u stamp=%u damage=%.4f pos=%.2f,%.2f,%.2f\n",
                          d.event_id, slot, ee_r32(record + 0x10), life.spawn_tick, life.spawn.damage,
                          life.spawn.pose[9], life.spawn.pose[10], life.spawn.pose[11]);
@@ -6361,6 +6367,7 @@ void Session::battle_frame(uint64_t now) {
                         d.predicted_impact_at = 0; d.last_impact_resolution = d.tick; d.before_contact = host.spawn;
                         d.impact_easing.stop();
                     }
+                    motion_watch::put_back(static_cast<uint32_t>(i));
                     std::fprintf(stderr, "[netplay] Battle respawn applied event=%u slot=%zu death=%u stamp=%u damage=%.4f pos=%.2f,%.2f,%.2f\n",
                                  d.event_id, i, host.deaths, host.spawn_tick, host.spawn.damage,
                                  host.spawn.pose[9], host.spawn.pose[10], host.spawn.pose[11]);

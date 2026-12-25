@@ -9,8 +9,11 @@
 #include "session_start.h"
 #include "battle_layout.h"
 #include "match_rules.h"
+#include "mutator_hooks.h"
+#include "netplay_car.h"
 #include "netplay_hooks.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -76,6 +79,29 @@ extern "C" void f_002D58E8(void) {
 // reaches the end-of-event path without playing a match. Developer only.
 #include "decomp_battle_ai.h"
 
+extern "C" void f_00201938(void);   // BattlePublishFinalStandings(ranking, count, flags)
+
+// Battle Royale is over when one car is left. Its order is the order the cars went out in, not the kills.
+static void royale_update(uint32_t master, const netplay::SlotMask &eligible) {
+    if (ee_r32(master + 4) != 1 || (netplay_hooks::chicken_authority && netplay_hooks::chicken_authority() == 0)) return;   // a guest waits for the host
+    const uint32_t count = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
+    netplay::SlotMask running;
+    for (uint32_t slot = 0; slot < count; ++slot) {
+        const uint32_t car = netplay_car::car_of_slot(slot);
+        const bool dead = ee_r32(master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride + 4) != 0;
+        netplay::slot_set(running, slot, car && !dead && ee_r32(car + 0x1BE8) < 10 && netplay::slot_in(eligible, slot));
+    }
+    if (!mutator_hooks::royale.update(running)) return;
+    const auto places = mutator_hooks::royale.places(count);
+    for (uint32_t i = 0; i < count; ++i) ee_w32(master + battle_layout::kRanking + 4 * i, places[i]);
+    ee_w32(master + 4, 2);
+    std::fprintf(stderr, "[battle] last car running: slot %u of %u, match finished\n", places[0], count);
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = master + battle_layout::kRanking; g_ee.r[5].ud[0] = count; g_ee.r[6].ud[0] = 0;
+    f_00201938();
+    g_ee = saved;
+}
+
 extern "C" void f_00167D58(void) {
     static long updates = 0;
     static const char *text = std::getenv("EOD_BATTLE_END_AFTER");
@@ -85,7 +111,8 @@ extern "C" void f_00167D58(void) {
         std::fprintf(stderr, "[BATTLE_END] gave participant 1 a winning lead after %ld updates\n", updates);
     }
     const uint32_t master = arg_u32(0);
-    const netplay::SlotMask eligible = netplay_hooks::eligible_battle_slots ? netplay_hooks::eligible_battle_slots() : netplay::SlotMask().set();
+    netplay::SlotMask eligible = netplay_hooks::eligible_battle_slots ? netplay_hooks::eligible_battle_slots() : netplay::SlotMask().set();
+    if (mutator_hooks::last_car_wins) { royale_update(master, eligible); eligible.reset(); }   // no number of kills wins it
     if (eligible.all() || ee_r32(master + 4) != 1) { eod_battle_00167D58(); return; }
 
     // Only the host's eligible competitors may trigger a native victory. Keep

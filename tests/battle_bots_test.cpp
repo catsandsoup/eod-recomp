@@ -229,6 +229,24 @@ void placement() {
     g_ee.r[4].ud[0] = master; g_ee.r[5].ud[0] = out; g_ee.r[6].ud[0] = 3; f_00167C70();
     require(placementOriginal == 1 && !grounding, "no respawn records: native behaviour only");
 }
+void freeReturnSpot() {
+    reset();
+    constexpr uint32_t master = 0x62000, car0 = 0x70000;
+    const auto put = [](uint32_t at, float x) { uint32_t u; std::memcpy(&u, &x, 4); ee_w32(at, u); };
+    ee_w32(master + battle_layout::kRespawnCount, 4);
+    ee_w32(master + battle_layout::kCount, 3);
+    for (uint32_t i = 0; i < 4; ++i) put(master + 0x10 + i * 0x44 + 0x24, 50.f * float(i));   // spots at 0, 50, 100, 150
+    const float at[3] = {49.f, 0.f, 110.f};   // car 0 stands on spot 1
+    for (uint32_t i = 0; i < 3; ++i) { ee_w32(battle_layout::kParticipantTable + 4 * i, car0 + i * 0x2000); put(car0 + i * 0x2000 + 0x88, at[i]); }
+    const auto pick = [&](uint32_t original, uint32_t returning) {   // the original's choice stays in v0
+        g_ee.r[4].ud[0] = master; g_ee.r[5].ud[0] = returning; g_ee.r[2].ud[0] = master + 0x10 + original * 0x44;
+        f_001673B8();
+        return (g_ee.r[2].uw[0] - master - 0x10) / 0x44;
+    };
+    require(pick(2, 1) == 2, "a free spot stays as the original chose it");
+    require(pick(1, 1) == 0, "a taken spot is swapped for the one with the most room");
+    require(pick(1, 0) == 1, "the returning car's own wreck does not block it");
+}
 void mountedSpawns() {
     using namespace eod::vfs;
     reset();
@@ -444,6 +462,6 @@ void davmapGuardCases() {
 }
 
 int main() {
-    countCases(); davmapGuardCases(); killNames(); weaponsAndIdentity(); offlineMutatorWeaponOrder(); capacity(); variantCounts(); mountedSpawns(); placement(); mixedClasses();
+    countCases(); davmapGuardCases(); killNames(); weaponsAndIdentity(); offlineMutatorWeaponOrder(); capacity(); variantCounts(); freeReturnSpot(); mountedSpawns(); placement(); mixedClasses();
     std::puts("Battle construction bridge checks passed");
 }

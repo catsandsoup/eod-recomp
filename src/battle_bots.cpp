@@ -305,9 +305,44 @@ extern "C" void f_00167A88(void) {
     ee_w32(master + battle_layout::kSpawnIndex, 0);
 }
 
+// The original picks a return spot by the average distance to everybody. With a full grid somebody may still stand on it:
+// then the spot with the most room is used.
+static float room_at(const float spot[3], uint32_t returning, uint32_t cars) {
+    float nearest = 1e9f;
+    for (uint32_t slot = 0; slot < cars; ++slot) {
+        const uint32_t car = slot == returning ? 0 : ee_r32(battle_layout::kParticipantTable + 4 * slot);
+        if (!car || (car & 3u) || car > EE_RAM_SIZE - 0x1C34) continue;
+        float d = 0;
+        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(car + 0x88 + 4 * i); float v; std::memcpy(&v, &bits, 4); d += (v - spot[i]) * (v - spot[i]); }
+        if (d < nearest) nearest = d;
+    }
+    return nearest;
+}
+static void take_free_return_spot(uint32_t master, uint32_t returning) {
+    constexpr uint32_t kFirst = 0x10, kStride = 0x44, kPosition = 0x24;
+    constexpr float kClear = 7.0f * 7.0f;   // a bus and a car, end to end
+    const uint32_t spots = std::min<uint32_t>(ee_r32(master + battle_layout::kRespawnCount), 16), cars = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
+    const auto room = [&](uint32_t record) {
+        float p[3];
+        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(record + kPosition + 4 * i); std::memcpy(&p[i], &bits, 4); }
+        return room_at(p, returning, cars);
+    };
+    const uint32_t chosen = g_ee.r[2].uw[0];
+    if (chosen < master + kFirst || chosen >= master + kFirst + spots * kStride) return;
+    float best = room(chosen);
+    if (best >= kClear) return;
+    for (uint32_t i = 0; i < spots; ++i)
+        if (const float r = room(master + kFirst + i * kStride); r > best) { best = r; g_ee.r[2].sd[0] = static_cast<int32_t>(master + kFirst + i * kStride); }
+}
+
 extern "C" void f_001673B8(void) {
     auto map = eod::vfs::active_map();
-    if (!map || !map->replace_retail_spawns) { eod_battle_001673B8(); return; }
+    if (!map || !map->replace_retail_spawns) {
+        const uint32_t master = arg_u32(0), returning = arg_u32(1);
+        eod_battle_001673B8();
+        take_free_return_spot(master, returning);
+        return;
+    }
     const auto &poses = map->battle_respawns.empty() ? map->grid_starts : map->battle_respawns;
     uint32_t master = arg_u32(0);
     uint32_t sequence = ee_r32(master + battle_layout::kSpawnIndex);

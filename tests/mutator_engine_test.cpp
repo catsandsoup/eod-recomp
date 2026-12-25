@@ -630,6 +630,28 @@ void test_battle_royale_shrinking_storm() {
     eng.clear_config();
 }
 
+void test_battle_royale_last_car_wins() {
+    auto &eng = mutator::engine();
+    eng.set_config(mutator::make_battle_royale_preset());
+    require(eng.config().base_triggers[0].min_radius_m == 0.0f, "the safe circle closes completely");
+    eng.on_world_bound(40, 1u, true, 0);
+    require(mutator_hooks::last_car_wins, "Battle Royale: one life each");
+    battle_royale::Referee r;
+    const auto cars = [](std::initializer_list<size_t> list) { netplay::SlotMask m; for (size_t i : list) m[i] = true; return m; };
+    require(!r.update(cars({})) && !r.update(cars({2})), "cars that are still appearing end nothing");
+    require(!r.update(cars({0, 1, 2, 3})), "all run");
+    require(!r.update(cars({0, 2, 3})) && !r.update(cars({0, 1, 2})), "two are left; a second life does not count");
+    require(r.out(1) && r.out(3) && !r.out(0), "who is out stays out");
+    require(r.update(cars({2})), "one is left: over");
+    require(r.places(5) == std::vector<uint32_t>({2, 0, 3, 1, 4}), "winner, then the last one out first");
+    r.reset();
+    require(!r.update(cars({0, 1})) && r.update(cars({})) && r.places(2).size() == 2, "the last two at once still end it");
+    eng.set_config(mutator::make_tips_tag_preset());
+    eng.on_world_bound(41, 1u, true, 0);
+    require(!mutator_hooks::last_car_wins, "other party modes keep their rules");
+    eng.clear_config();
+}
+
 void test_halo_infection_tag() {
     std::memset(g_ram, 0, EE_RAM_SIZE);
     constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000, kCar2 = 0x00148000;
@@ -1035,6 +1057,7 @@ int main() {
     test_micro_rounds_and_round_packet();
     test_presets_and_trigger_wire_codec();
     test_battle_royale_shrinking_storm();
+    test_battle_royale_last_car_wins();
     test_halo_infection_tag();
     test_ctf_flag_and_stop_and_go();
     test_chain_tether_and_trailer_detach();
