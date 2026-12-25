@@ -275,7 +275,7 @@ class RacePages final : public ScreenPage {
         s.top = 480;
         const auto tile = [](const char *id, const char *name, const char *value, const char *note, int span, const char *picture, const std::string &help, Done go) {
             Item it;
-            it.id = id; it.name = name; it.value = value; it.note = note; it.span = span; it.picture = picture; it.help = help; it.press = std::move(go);
+            it.id = id; it.name = name; it.value = value; it.note = note; it.span = span; it.picture = picture; it.scene = true; it.help = help; it.press = std::move(go);
             return it;
         };
         Group g, town{.title = "Go to"};
@@ -652,7 +652,7 @@ class RacePages final : public ScreenPage {
         Group g{.title = "Start at"};
         for (const auto &p : kTown) {
             Item it;
-            it.id = p.name; it.name = p.name; it.note = p.line; it.picture = p.picture;
+            it.id = p.name; it.name = p.name; it.note = p.line; it.picture = p.picture; it.scene = true;
             it.press = [this, p] {
                 if (!s_.catalog_ready || still_closing()) { if (!s_.catalog_ready) say("Please wait, the game is loading"); return; }
                 go_ = p.place;
@@ -688,7 +688,7 @@ class RacePages final : public ScreenPage {
         for (size_t i = 0; i < all.size(); ++i) {
             const auto &c = all[i];
             Item it;
-            it.id = c.id; it.name = c.name; it.note = sum_of(c); it.picture = kTown[i % std::size(kTown)].picture; it.ticked = c.current;
+            it.id = c.id; it.name = c.name; it.note = sum_of(c); it.picture = kTown[i % std::size(kTown)].picture; it.scene = true; it.ticked = c.current;
             it.press = [this, c] {
                 std::string why;
                 if (!c.current && (still_closing() || !career_saves::load(c.id, why))) { if (!why.empty()) { sound_ = Sound::Error; say(why); } return; }
@@ -749,7 +749,7 @@ class RacePages final : public ScreenPage {
             it.id = std::to_string(o.id); it.name = o.name; it.note = o.value; it.help = o.help; it.car = o.car;
             if (o.car) it.model = o.name, it.garage = o.id;
             if (!o.track.empty()) it.picture = track_picture(o.track);
-            if (it.picture.empty() && !it.car) it.picture = "menu:Kenyon";
+            if (it.picture.empty() && !it.car) it.picture = "menu:Kenyon", it.scene = true;
             it.ticked = o.now;
             it.press = [this, id = o.id] { unified_results::eve_pick_answer(id); };
             g.items.push_back(std::move(it));

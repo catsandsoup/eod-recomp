@@ -6,6 +6,7 @@
 #include "present_timing.h"
 #include "core/trace.h"
 #include "core/prof.h"
+#include "core/crash_context.h"
 #ifndef _WIN32
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_metal.h>
@@ -1673,8 +1674,15 @@ inline bool Context::init(bool withWindow) {
                 prop.deviceName, VK_API_VERSION_MAJOR(prop.apiVersion), VK_API_VERSION_MINOR(prop.apiVersion),
                 VK_API_VERSION_PATCH(prop.apiVersion), vendor, prop.vendorID, prop.deviceID,
                 drv.driverName[0] ? drv.driverName : "?", drv.driverInfo, prop.driverVersion, n);
+        vkGetPhysicalDeviceMemoryProperties(physical, &memories);
+        uint64_t local = 0;
+        for (uint32_t i = 0; i < memories.memoryHeapCount; ++i)
+            if (memories.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) local = std::max<uint64_t>(local, memories.memoryHeaps[i].size);
+        snprintf(crash_context::gpu, sizeof crash_context::gpu, "%s | %s 0x%04X:0x%04X | driver %s %s (0x%08X) | Vulkan %u.%u.%u | %llu MB video memory | %u GPU(s)",
+                 prop.deviceName, vendor, prop.vendorID, prop.deviceID, drv.driverName[0] ? drv.driverName : "?", drv.driverInfo, prop.driverVersion,
+                 VK_API_VERSION_MAJOR(prop.apiVersion), VK_API_VERSION_MINOR(prop.apiVersion), VK_API_VERSION_PATCH(prop.apiVersion),
+                 (unsigned long long)(local >> 20), n);
     }
-    vkGetPhysicalDeviceMemoryProperties(physical, &memories);
     vkGetPhysicalDeviceQueueFamilyProperties(physical, &n, nullptr);
     std::vector<VkQueueFamilyProperties> queues(n);
     vkGetPhysicalDeviceQueueFamilyProperties(physical, &n, queues.data());

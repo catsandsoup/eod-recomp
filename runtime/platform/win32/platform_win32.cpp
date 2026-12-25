@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "../../../src/netplay_hooks.h"
+#include "../../../src/join_link.h"
 #include "../../core/config.h"
 #include "../../app/windows_settings.h"
 #include "../../core/memory.h"
@@ -149,6 +150,10 @@ std::atomic<int> g_refresh_hz{-1};  // -1 = not read since the last WM_DISPLAYCH
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (overlay_wndproc(h, msg, wp, lp)) return 0;  // the in-game menu
     switch (msg) {
+    case WM_COPYDATA: {   // an invite link, from the copy of the game that Windows started for it
+        const auto *data = reinterpret_cast<const COPYDATASTRUCT *>(lp);
+        return data && data->dwData == 0x454F444A && data->lpData && data->cbData <= 64 && join_link::receive(std::string(static_cast<const char *>(data->lpData), data->cbData));
+    }
     case WM_CLOSE:
         g_quit = true;
         return 0;

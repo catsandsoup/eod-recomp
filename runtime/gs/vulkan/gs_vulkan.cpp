@@ -3730,6 +3730,46 @@ void stream_editor_frame(bool fresh_scanout) {
     g_dev->submit(false, false);
 }
 
+// The crash report's picture (core/crash_context.h): the game's own frame without the menu and text layer. One copy
+// when asked for, never waited on; the reporter reads the mapped memory on its own thread.
+void crash_picture() {
+    static ID3D11Texture2D *target, *staging;
+    static uint64_t pending;
+    if (crash_context::picture.load(std::memory_order_acquire) != crash_context::Wanted) return;
+    constexpr int width = crash_context::kPictureW, height = crash_context::kPictureH;
+    if (pending) {
+        if (pending > g_dev->completed) return;
+        pending = 0;
+        crash_context::picture_rgba = static_cast<const uint32_t *>(staging->host.map);
+        crash_context::picture.store(crash_context::Ready, std::memory_order_release);
+        return;
+    }
+    if (!g_have_last) return;
+    if (!staging) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = width;
+        desc.Height = height;
+        desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+        if (!target && FAILED(CHECK(g_dev->CreateTexture2D(&desc, nullptr, &target)))) return;
+        desc.BindFlags = 0;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(CHECK(g_dev->CreateTexture2D(&desc, nullptr, &staging)))) { staging = nullptr; return; }
+    }
+    int x, y, w, h;
+    platform_display_rect(width, height, &x, &y, &w, &h);
+    const float black[4] = {0, 0, 0, 1};
+    g_ctx->ClearRenderTargetView(target, black);
+    compose(target, width, height, x, y, w, h, true);
+    g_ctx->CopyResource(staging, target);
+    g_ctx->host_read_barrier();
+    pending = g_dev->serial;
+    g_state_valid = false;
+}
+
 void show(bool vsync, bool fresh_scanout) {
     EOD_ZONE("gs.show");
     g_dev->gpu_report();
@@ -3767,6 +3807,7 @@ void show(bool vsync, bool fresh_scanout) {
             draw_overlay(back, g_dev->extent.width, g_dev->extent.height);
             const bool accepted = g_dev->present();
             if (accepted) hud_trace_present(fresh_scanout);
+            if (accepted) crash_picture();
             if (accepted)
                 presentation::total_presents.fetch_add(1, std::memory_order_relaxed);
             if (accepted && fresh_scanout && g_have_last)

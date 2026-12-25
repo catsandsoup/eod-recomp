@@ -66,13 +66,14 @@ size_t receive(char* data,size_t unit,size_t count,void* context){
     auto n=unit*count;if(n>b.limit-b.bytes.size())return 0;b.bytes.append(data,n);return n;
 }
 Http request(const std::string& endpoint,const std::string& token,const std::string& path,
-             const std::string& method,const std::string& payload,const char* content_type,size_t limit,Progress* progress=nullptr,long timeout_seconds=90){
+             const std::string& method,const std::string& payload,const char* content_type,size_t limit,Progress* progress=nullptr,long timeout_seconds=90,const std::string& api_key={}){
     Http result;static const bool curl_initialized=curl_global_init(CURL_GLOBAL_DEFAULT)==CURLE_OK;
     if(!curl_initialized){result.error="Could not initialise gallery networking";return result;}
     auto* curl=curl_easy_init();if(!curl){result.error="Could not initialise gallery request";return result;}
     ResponseBuffer buffer{{},limit};curl_slist* headers=nullptr;
     if(!token.empty())headers=curl_slist_append(headers,("Authorization: Bearer "+token).c_str());
     if(content_type)headers=curl_slist_append(headers,(std::string("Content-Type: ")+content_type).c_str());
+    if(!api_key.empty())headers=curl_slist_append(headers,("apikey: "+api_key).c_str());
     headers=curl_slist_append(headers,"Expect:");
     const std::string url=endpoint+path;
     curl_easy_setopt(curl,CURLOPT_URL,url.c_str());curl_easy_setopt(curl,CURLOPT_HTTPHEADER,headers);
@@ -111,7 +112,7 @@ std::wstring wide(const std::string& value){
     return out;
 }
 Http request(const std::string& endpoint,const std::string& token,const std::string& path,
-             const std::string& method,const std::string& payload,const char* content_type,size_t limit,Progress* progress=nullptr,long timeout_seconds=90){
+             const std::string& method,const std::string& payload,const char* content_type,size_t limit,Progress* progress=nullptr,long timeout_seconds=90,const std::string& api_key={}){
     Http result;
     const auto url=wide(endpoint+path),verb=wide(method);
     URL_COMPONENTS parts{};parts.dwStructSize=sizeof(parts);
@@ -135,6 +136,7 @@ Http request(const std::string& endpoint,const std::string& token,const std::str
     if(!WinHttpSetOption(req.value,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof(policy))){result.error="Unable to restrict gallery redirects";return result;}
     std::wstring headers;
     if(!token.empty())headers+=L"Authorization: Bearer "+wide(token)+L"\r\n";
+    if(!api_key.empty())headers+=L"apikey: "+wide(api_key)+L"\r\n";
     if(content_type)headers+=L"Content-Type: "+wide(content_type)+L"\r\n";
     if(payload.size()>MAXDWORD){result.error="Gallery request too large";return result;}
     const auto size=static_cast<DWORD>(payload.size());
@@ -164,7 +166,7 @@ Http request(const std::string& endpoint,const std::string& token,const std::str
     return result;
 }
 #else
-Http request(const std::string&,const std::string&,const std::string&,const std::string&,const std::string&,const char*,size_t,Progress* = nullptr,long = 90){return {0,{},"Gallery transport is unavailable in this build"};}
+Http request(const std::string&,const std::string&,const std::string&,const std::string&,const std::string&,const char*,size_t,Progress* = nullptr,long = 90,const std::string& = {}){return {0,{},"Gallery transport is unavailable in this build"};}
 #endif
 struct Result {std::vector<FriendOffer> friend_offers;bool replace_inbox=false;std::string dismissed_offer;bool ok=false,connected=false;std::string error,message,creator,token;std::vector<Listing> listings;paint_library::SharedRevision downloaded;bool replace_list=false,append_list=false;size_t total=0,next_offset=0;std::string changed_revision;uint64_t likes=0;bool liked=false;};
 Result json_result(Http http,Json& json){
@@ -431,4 +433,9 @@ bool Client::report(const std::string& revision,const std::string& reason){if(im
     return impl_->start([=](std::string endpoint,std::string token,std::string){Json j;auto r=json_result(request(endpoint,token,"/v1/reports","POST",Json{{"revision",revision},{"reason",reason}}.dump(),"application/json",kMaxJson),j);if(r.ok)r.message="Report received";return r;});}
 bool Client::unlist(const std::string& revision){if(impl_->token.empty()||!valid_hash(revision))return false;
     return impl_->start([=](std::string endpoint,std::string token,std::string){Json j;auto r=json_result(request(endpoint,token,"/v1/unlist","POST",Json{{"revision",revision}}.dump(),"application/json",kMaxJson),j);if(r.ok)r.message="Listing made private";return r;});}
+Reply post_json(const std::string& endpoint, const std::string& path, const std::string& api_key, const std::string& json, size_t limit, long timeout_seconds) {
+    if (!endpoint_valid(endpoint)) return {0, {}, "Not a safe address"};
+    Http r = request(endpoint, {}, path, "POST", json, "application/json", limit, nullptr, timeout_seconds, api_key);
+    return {r.code, std::move(r.body), std::move(r.error)};
+}
 } // namespace paint_gallery

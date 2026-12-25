@@ -70,6 +70,7 @@ uint64_t platform_time_us();
 int platform_cpu_count();
 // Physical cores among them (fewer than platform_cpu_count() with hyper-threading).
 int platform_core_count();
+void platform_copy_text(const char *text);  // SDL builds: to the computer's clipboard
 void platform_sleep_us(uint32_t us);
 // Sleeps up to `us` without spinning; platform_wake_sleeper() (any thread) ends it early.
 void platform_sleep_us_wakeable(uint32_t us);

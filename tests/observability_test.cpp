@@ -6,6 +6,7 @@
 #include "core/config.h"
 #include "core/crash_handler.h"
 #include "core/log.h"
+#include "../src/crash_report_upload.h"
 
 #include <atomic>
 #include <cstdio>
@@ -49,6 +50,22 @@ static std::string read_all(const fs::path &p) {
     std::ostringstream ss;
     ss << in.rdbuf();
     return ss.str();
+}
+
+// Nothing that names a player, a computer or a lobby leaves in a crash report; what explains the crash stays.
+static void test_personal_data_removed() {
+    const std::string out = crash_reports::without_personal_data(
+        "SessionLog: /Users/jsmith/Library/x.log\nMinidump: C:\\Users\\John Smith\\AppData\\eod.dmp\nC:/Users/jsmith/eod\n"
+        "peer 203.0.113.77:27015 via 2001:db8:0:1:2:3:4:5 and fe80::1c2a\nJoining Garage Code K7QD2\nlobby_name=x code=ZZ9QX token: abc.def-123\n"
+        "driver=\"Speedy Pete\" car=\"Hearse\" laps=3\n[chat] Speedy: meet me at 5\nmail bob@example.org\n"
+        "Smithy-PC joined, SPEEDKING won\n[2026-12-25 16:30:59] [core] ok\n#01 eod.exe+0x1234\n5 eod 0x01 _ZN8netplay7Session4tickEv + 12\n",
+        {"Smithy-PC", "SpeedKing", "", "a.b"});
+    for (const char *gone : {"jsmith", "John Smith", "203.0.113", "2001:db8", "1c2a", "K7QD2", "ZZ9QX", "abc.def", "Pete", "meet me", "bob@", "Smithy", "SPEEDKING"}) {
+        if (out.find(gone) != out.npos) { std::fprintf(stderr, "still there: %s\n%s\n", gone, out.c_str()); ++g_failures; }
+    }
+    for (const char *kept : {"Library/x.log", "AppData\\eod.dmp", "car=\"Hearse\" laps=3", "[2026-12-25 16:30:59]", "eod.exe+0x1234", "_ZN8netplay7Session4tickEv + 12"}) {
+        if (out.find(kept) == out.npos) { std::fprintf(stderr, "lost: %s\n%s\n", kept, out.c_str()); ++g_failures; }
+    }
 }
 
 static void fake_ee_state_dump(FILE *out) {
@@ -392,6 +409,7 @@ int main(int argc, char **argv) {
     test_persistent_logging_and_rotation(root);
     test_verbose_mode(root);
     test_crash_rotation(root);
+    test_personal_data_removed();
 #ifdef _WIN32
     test_crash_dump_mode(utf8_args[0].c_str(), root, "seh", "--trigger-seh-crash", "EXCEPTION_ACCESS_VIOLATION");
 #else

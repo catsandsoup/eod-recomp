@@ -6,6 +6,7 @@
 #include "menu_pictures.h"
 #include "overlay.h"
 #include "track_film.h"
+#include "ui_preview.h"
 
 #include <algorithm>
 #include <chrono>
@@ -236,6 +237,18 @@ float run(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const std
 }
 
 // ---- pictures ----------------------------------------------------------------------------------
+// The loading screen art of each track, and where the town's sign stands in it (pixels below the tip): a crop keeps it whole.
+struct Town { const char *name, *file; float x0, y0, x1, y1; };
+constexpr Town kTowns[] = {
+    {"Anoka", "l-anoka.img", 58, 213, 126, 294}, {"Ashland", "l-springfield.img", 320, 2, 408, 80}, {"Baxter", "l-baxter.img", 364, 22, 436, 104},
+    {"Dennison", "l-dennison.img", 78, 242, 164, 324}, {"Dundas", "l-dundas.img", 78, 274, 152, 362}, {"Eagan", "l-eagan.img", 260, 283, 326, 360},
+    {"Gilroy", "l-gilroy.img", 387, 208, 455, 288}, {"Hampton", "l-bemidji.img", 362, 250, 448, 336}, {"Hastings", "l-hastings.img", 26, 158, 114, 236},
+    {"Home", "l-homebase.img", 432, 58, 496, 136}, {"Kenyon", "l-kenyon.img", 338, 116, 412, 200}, {"Mankato", "l-mankato.img", 160, 248, 244, 330},
+    {"Welch", "l-welch.img", 414, 176, 480, 216}, {"Woodly", "l-afton.img", 54, 18, 134, 92}};
+const Town *town(std::string_view name) {
+    for (const Town &t : kTowns) if (name == t.name) return &t;
+    return nullptr;
+}
 struct Want { std::string key, path; int w, h; float fx, fy; };
 struct Shown { uint32_t tex = 0; bool failed = false; uint64_t used = 0; size_t pixels = 0; };
 struct Loader {
@@ -309,6 +322,7 @@ void load_loop() {
     std::string last_path;
     std::vector<uint8_t> image;  // the last decoded file: a tile and its big picture often share one
     int iw = 0, ih = 0;
+    const Town *sign = nullptr;
     float shape = 1;  // of a pixel: the disc's films have narrow ones
     while (!l.quit) {
         if (l.todo.empty()) { l.cv.wait(lk); continue; }
@@ -320,8 +334,10 @@ void load_loop() {
             image.clear();
             std::vector<uint8_t> file;
             std::span<const uint8_t> bytes;
-            if (want.path.starts_with("film:")) {}  // read below
-            else if (want.path.starts_with("menu:")) bytes = menu_pictures::find(std::string_view(want.path).substr(5));
+            sign = want.path.starts_with("town:") ? town(std::string_view(want.path).substr(5)) : nullptr;
+            if (sign && !ui_preview::track_art(sign->file, iw, ih, image)) { image.clear(); sign = nullptr; }  // no art: the track's scene
+            if (sign || want.path.starts_with("film:")) {}  // read, or read below
+            else if (want.path.starts_with("menu:") || want.path.starts_with("town:")) bytes = menu_pictures::find(std::string_view(want.path).substr(5));
             else {
                 std::ifstream in(host_path(want.path), std::ios::binary);
                 file.assign(std::istreambuf_iterator<char>(in), {});
@@ -340,7 +356,12 @@ void load_loop() {
         if (!image.empty()) {
             const float want_aspect = float(want.w) / float(want.h) / shape, have = float(iw) / float(ih);
             const float cw = have > want_aspect ? float(ih) * want_aspect : float(iw), ch = have > want_aspect ? float(ih) : float(iw) / want_aspect;
-            resample(image.data(), iw, ih, (float(iw) - cw) * want.fx, (float(ih) - ch) * want.fy, cw, ch, want.w, want.h, d.px);
+            float x = (float(iw) - cw) * want.fx, y = (float(ih) - ch) * want.fy;
+            if (sign) {
+                x = std::clamp(std::min(std::max(x, sign->x1 - cw), sign->x0), 0.0f, float(iw) - cw);
+                y = std::clamp(std::min(std::max(y, sign->y1 - ch), sign->y0), 0.0f, float(ih) - ch);
+            }
+            resample(image.data(), iw, ih, x, y, cw, ch, want.w, want.h, d.px);
         }
         lk.lock();
         if (d.px.empty()) l.bad[want.path] = true;
@@ -528,6 +549,9 @@ uint32_t picture(const std::string &path, int w, int h, float fx, float fy) {
     if (!l.thread.joinable()) l.thread = std::thread(load_loop);
     l.cv.notify_one();
     return 0;
+}
+std::string small_picture(const std::string &path) {
+    return path.starts_with("menu:") && town(std::string_view(path).substr(5)) ? "town:" + path.substr(5) : path;
 }
 bool picture_failed(const std::string &path) {
     Loader &l = loader();

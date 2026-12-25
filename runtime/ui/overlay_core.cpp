@@ -3827,6 +3827,9 @@ void ensure_context() {
     if (g_context) return;
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+#if defined(EOD_SDL3) && !defined(_WIN32)   // without it a copy button reaches only Dear ImGui's own clipboard here
+    ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [](ImGuiContext *, const char *text) { platform_copy_text(text); };
+#endif
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
@@ -4736,6 +4739,7 @@ static bool draw_ending(ImDrawList *dl, float w, float h) {
         out.note = "The others are waiting for you";
         out.alarm = true;
     } else return false;
+    if (g_race_chat.on) out.button.clear();   // Enter sends, and the line being written lies over the strip
     race_screens::draw_ending(dl, w, h, out);
     return true;
 }

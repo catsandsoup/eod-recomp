@@ -31,6 +31,8 @@ inline float get_signed(Bits &b, float scale, unsigned n) {
 }
 }  // namespace detail
 
+constexpr int32_t kAutomatic = -10;   // the gear of a car that changes gear by itself: every driver but one on manual
+
 inline Record encode(uint8_t slot, uint32_t age, const netplay_car::State &s) {
     using namespace detail;
     Record out{};
@@ -65,6 +67,7 @@ inline bool decode(const uint8_t *data, uint8_t &slot, uint32_t &age, netplay_ca
     netplay_car::quat_to_matrix(q, s.pose);
     s.steer = get_signed(b, 255.f, 9); s.gas = get_signed(b, 63.f, 7); s.brake = get_signed(b, 63.f, 7);
     s.handbrake = b.get(1) ? 1.f : 0.f; s.gear = int32_t(b.get(4) << 28) >> 28;
+    if (s.gear == -8) s.gear = kAutomatic;   // it left as the lowest number four bits hold; as a real gear it reads past the ratios and the car explodes
     s.warp_gen = uint8_t(b.get(8)); s.damage = float(b.get(12)) / 1023.f; s.damage_stage = b.get(4);
     return s.damage <= 4.f && s.damage_stage <= 12 && netplay_car::valid_state(s);
 }

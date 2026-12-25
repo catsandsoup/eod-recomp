@@ -1,4 +1,5 @@
 #include "../display_rect.h"
+#include "../../../src/join_link.h"
 #include "../presentation.h"
 #include "../editor_test_startup.h"
 #include "../../gs/gs.h"
@@ -304,6 +305,8 @@ static void update_display_refresh() {
     presentation::refresh_period_ns.store(period, std::memory_order_relaxed);
 }
 
+void platform_copy_text(const char *text) { SDL_SetClipboardText(text); }
+
 bool platform_init(const PlatformConfig &cfg) {
     g_cfg = cfg;
     presentation::set_drawable_size(cfg.width, cfg.height);
@@ -518,6 +521,10 @@ bool platform_pump() {
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             for (int p = 0; p < kPorts; ++p) sdl_input::rumble(p, 0, 0);
+            break;
+        case SDL_EVENT_DROP_FILE:   // a Mac delivers an opened link this way
+        case SDL_EVENT_DROP_TEXT:
+            if (e.drop.data && join_link::receive(e.drop.data) && g_window) SDL_RaiseWindow(g_window);
             break;
         case SDL_EVENT_QUIT:
             return false;

@@ -1,4 +1,5 @@
-Eve of Destruction Remaster
+Eve of Destruction Remaster 1.2
+Remaster by Monty Giovenco / catsandsoup
 Windows x64
 https://github.com/catsandsoup/eod-recomp
 

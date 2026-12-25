@@ -8,10 +8,11 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>CFBundleVersion</key><string>1</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Eve of Destruction invite</string><key>CFBundleURLSchemes</key><array><string>eod</string></array></dict></array>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrefersDisplaySafeAreaCompatibilityMode</key><false/>
 <key>NSMicrophoneUsageDescription</key><string>Eve of Destruction uses the microphone for live voice chat in online multiplayer.</string>
 <key>LSEnvironment</key><dict><key>EOD_SKIP_MOVIES</key><string>1</string></dict>
-<key>NSHumanReadableCopyright</key><string>Unofficial fan remaster. Requires your own game disc.</string>
+<key>NSHumanReadableCopyright</key><string>Unofficial fan remaster by Monty Giovenco / catsandsoup. Requires your own game disc.</string>
 </dict></plist>

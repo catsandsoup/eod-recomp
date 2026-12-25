@@ -876,7 +876,7 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
                                  ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
         } else value = c.car ? c.name : "Please wait";
     } else if (!c.picture.empty()) {
-        const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
+        const uint32_t tex = crisp::picture(c.card >= 0 ? c.picture : crisp::small_picture(c.picture), int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
         if (tex) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
         else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
     } else crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
@@ -953,7 +953,7 @@ void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, flo
             art = true;
         }
     } else if (!c.picture.empty() && !contrast_) {
-        if (const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(tile_h_ * u_ * 1.03f + 0.5f))) { quad_picture(tex, t0, t1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersAll); art = true; }
+        if (const uint32_t tex = crisp::picture(c.card >= 0 ? c.picture : crisp::small_picture(c.picture), int(w * u_ * 1.03f + 0.5f), int(tile_h_ * u_ * 1.03f + 0.5f))) { quad_picture(tex, t0, t1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersAll); art = true; }
     }
     if (art && c.car && c.span > 1) art = false;  // the words have their own room
     if (art) {  // words stay readable over any picture

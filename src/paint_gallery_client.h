@@ -5,6 +5,10 @@
 #include <vector>
 
 namespace paint_gallery {
+// One JSON POST over the gallery's transport (certificates checked, no redirects) for other parts of the game:
+// src/crash_report_upload.cpp. code 0: no answer, see error.
+struct Reply { long code = 0; std::string body, error; };
+Reply post_json(const std::string& endpoint, const std::string& path, const std::string& api_key, const std::string& json, size_t limit, long timeout_seconds);
 enum class State { Offline, Idle, Busy, Ready, Error };
 struct Listing {
     std::string revision, title, creator, car_stem, layout, permission, visibility, status, parent_revision;

@@ -7,6 +7,7 @@
 #include "watch_camera.h"
 #include "../runtime/core/host_file.h"
 #include "netplay_session.h"
+#include "join_link.h"
 #include "netplay_snapshot.h"
 #include "decomp_session_eve.h"
 #include "netplay_impacts.h"
@@ -3626,6 +3627,14 @@ void Session::poll() {
         std::fprintf(stderr, "[netplay] rejoining the saved lobby with the selected local content\n");
         overlay_resume_join(*invite);
     }
+    if (const std::string code = join_link::waiting(); !code.empty()) {   // an invite link: now, or as soon as the menu is back
+        if (d.role != Impl::Role::None && d.code == code) join_link::done();
+        else if (d.role == Impl::Role::None && d.in_menu && !in_event_ && !d.pending_join && !d.move.active && !session_transition_pending()) {
+            join_link::done();
+            overlay_resume_join({game_frontend::Command::Kind::JoinCode, code});
+            overlay_show_online();
+        }
+    }
     auto_drive(now_us());
     if (d.pending_join) {   // HOST/JOIN pressed while the content check was running
         netplay::ContentFingerprint ready;
@@ -4756,11 +4765,13 @@ void Session::poll() {
             }
         }
         d.host_mods.poll_stalls(t);
-        if (!in_event_ && !d.pending_start && !d.host_mods.manifest().empty() &&
+        // During a race too: a late arrival's one copy can get lost, and they could neither watch nor get ready.
+        if (!d.host_mods.manifest().empty() &&
             t - d.last_mod_manifest_send >= 500000) {
             d.last_mod_manifest_send = t;
             for (const auto &kv : d.peers) {
-                if (kv.second.alive && !d.host_mods.peer_ready_for_start(kv.first)) {
+                const bool in_lobby = (!in_event_ && !d.pending_start) || kv.second.waiting_event == d.event_id;
+                if (kv.second.alive && in_lobby && !d.host_mods.peer_ready_for_start(kv.first)) {
                     d.send_mod_manifest(&kv.second.addr);
                 }
             }
@@ -6021,6 +6032,8 @@ void Session::event_ended() {
         for (auto &kv : d.peers) d.send_to(kv.second.addr, K_END, 0, w);
     }
     d.my_phase = P_LOBBY; d.go = false; d.strip.clear(); d.spectator = false; d.seat = -1;
+    // Who comes back to watch the same event gets the grid again. Pages can overtake the start: the old grid must not confirm them.
+    if (d.role == Impl::Role::Guest) d.grid_event = d.applied_grid_event = 0;
     for (auto &kv : d.peers) kv.second.watching = 0;
     if (d.role == Impl::Role::Host) d.evening.ended(now_us());
     d.event_guest_mask.reset();
@@ -6653,7 +6666,7 @@ void Session::step_begin() {
             if (d.initial_grid.size() != cars.size()) { fail_grid("The host's starting grid has a different number of cars."); return; }
             // Apply once, including our own human, before acknowledging. Later
             // snapshots never write the local owner's slot.
-            for (uint32_t i = 0; i < cars.size(); ++i) { netplay_car::write(cars[i], d.initial_grid[i]); find_on_track(i, true); }
+            for (uint32_t i = 0; i < cars.size(); ++i) { netplay_car::set_down(cars[i], d.initial_grid[i]); find_on_track(i, true); }
             d.applied_grid_event = d.event_id;
             Writer ack; ack.u32(d.event_id); d.send_to(d.host_addr, K_GRID_ACK, d.my_id, ack);
             if (!wait_until([&] { return d.go; }, 180000, "Waiting for everyone to confirm the starting grid") || d.abort_requested) {
@@ -6891,8 +6904,8 @@ void Session::step_begin() {
         const netplay_car::State &shown = d.shown[kv.first];
         const auto was = [&](int i) { return native_float(car + netplay_car::kPose + 4 * i) - shown.pose[i]; };
         const bool moved_away = std::hypot(was(9), was(10), was(11)) > 8.f;
-        netplay_car::write(car, shown);
-        if (moved_away) find_on_track(kv.first, false);
+        if (moved_away) { netplay_car::set_down(car, shown); find_on_track(kv.first, false); }
+        else netplay_car::write(car, shown);
         netplay_car::write_condition(car, shown);
     }
     d.towed_place();

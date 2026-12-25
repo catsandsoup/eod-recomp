@@ -305,6 +305,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "FastBoot")) c.fast_boot = to_bool(v);
             else if (ieq(k, "SkipIntros")) c.skip_intros = to_bool(v);
             else if (ieq(k, "SkipMemcard")) c.skip_memcard = to_bool(v);
+            else if (ieq(k, "SendCrashReports")) c.send_crash_reports = to_bool(v);
             else if (ieq(k, "VerboseLogging")) c.verbose_logging = to_bool(v);
         }
     }
@@ -457,6 +458,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "FastBoot=%d           ; 1: skip intros, title screen, memcard & loading screen hold delays\n", c.fast_boot ? 1 : 0);
     fprintf(f, "SkipIntros=%d         ; 1: skip startup .PSS intro movies\n", c.skip_intros ? 1 : 0);
     fprintf(f, "SkipMemcard=%d        ; 1: skip PS2 memory card boot hold/prompt delays (save still loads)\n", c.skip_memcard ? 1 : 0);
+    fprintf(f, "SendCrashReports=%d   ; 1: send crash files, without personal data, at the next start\n", c.send_crash_reports ? 1 : 0);
     fprintf(f, "VerboseLogging=%d     ; 1: emit detailed runtime diagnostics to the session log\n", c.verbose_logging ? 1 : 0);
     const bool wrote_settings = !ferror(f);
     return fclose(f) == 0 && wrote_settings;

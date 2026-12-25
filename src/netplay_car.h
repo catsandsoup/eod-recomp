@@ -35,6 +35,10 @@ void write_controls(uint32_t car, const State &s);
 void release_controls(uint32_t car);
 void write_condition(uint32_t car, const State &s);
 void write(uint32_t car, const State &s);   // body record + car copies
+// A wheel remembers the ground it last stood on. Moved to lower ground with that memory, a car counts as metres underground
+// and is shot into the air. Until the next ground lookup the wheels of this body hang free.
+void lift_wheels(uint32_t body);
+void set_down(uint32_t car, const State &s);
 void before_step();                         // world-step wrapper hooks
 void after_step();
 

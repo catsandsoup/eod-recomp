@@ -34,6 +34,7 @@
 #endif
 
 #include "../core/config.h"
+#include "../core/crash_context.h"
 #include "../core/frame_pacing.h"
 #include "../core/log.h"
 #include "../hw/hw.h"
@@ -3365,6 +3366,7 @@ void gs_notify_display_change() {
 }
 
 void gs_menu_hold_frame(uint64_t n) {
+    crash_context::beat();
     if (g_opt_screenshot_every && n % (uint64_t)g_opt_screenshot_every == 0) {
         char path[1024];
         snprintf(path, sizeof path, "%s/menu_%05llu.png", g_opt_screenshot_dir.c_str(), (unsigned long long)n);
@@ -3384,6 +3386,7 @@ void gs_vblank() {
     g_frames++;
     g_ee_vblanks = g_frames;
     log_frame(g_frames);
+    crash_context::beat();
     if (g_threaded) {
         uint64_t f = g_frames;
         const uint32_t aspect = presentation::tag(eod_presentation_aspect());

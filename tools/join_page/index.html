@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Invite page, served at https://catsandsoup.github.io/eod-mods/join/#CODE (src/join_link.h kPage). The code stays after
+     the #, so it is never sent to the web server. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join my Eve of Destruction lobby</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Join my Eve of Destruction lobby">
+<meta property="og:description" content="Click to open the game and race.">
+<meta name="theme-color" content="#f0a020">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14110e;color:#f3ede4;font:18px/1.5 system-ui,sans-serif}
+main{width:min(30rem,calc(100vw - 3rem));padding:2rem 0}
+h1{font-size:2rem;line-height:1.15;margin:0 0 1rem}
+a{color:#f6b549}
+a.go{display:block;text-align:center;background:#f0a020;color:#14110e;font-weight:700;font-size:1.3rem;padding:1rem;border-radius:.5rem;text-decoration:none}
+a.go:hover{background:#ffb93f} a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+strong{font-size:1.4rem;letter-spacing:.15em}
+.small{color:#b9afa2;font-size:1rem}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<section id="good" hidden>
+<h1>Join the lobby</h1>
+<p>Your browser will ask to open Eve of Destruction. Say yes.</p>
+<a class="go" id="go" href="#">Open the game</a>
+<p>Lobby code: <strong id="code"></strong></p>
+<p class="small">Nothing happens? Open the game yourself, go to Online and type the code.<br>
+You need version 1.2 or later: <a href="https://github.com/catsandsoup/eod-recomp/releases">get the game</a>.</p>
+</section>
+<section id="bad" hidden>
+<h1>This invite link is not complete</h1>
+<p>Ask your friend to copy the invite link again from their lobby.</p>
+</section>
+<noscript>Open the game, go to Online and type the last five characters of this page's address.</noscript>
+</main>
+<script>
+function show() {
+  const code = location.hash.slice(1).toUpperCase();
+  const good = /^[2-9A-HJKMNP-Z]{5}$/.test(code);
+  document.getElementById('good').hidden = !good;
+  document.getElementById('bad').hidden = good;
+  if (!good) return;
+  const link = 'eod://join/' + code;
+  document.getElementById('code').textContent = code;
+  document.getElementById('go').href = link;
+  location.href = link;
+}
+addEventListener('hashchange', show);
+show();
+</script>
+</body>
+</html>

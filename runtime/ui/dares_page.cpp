@@ -559,7 +559,7 @@ void DaresPage::draw_tile(const Tile &t, float x, float y, float focus, float a)
     face(t0, t1, r, focus, a);
     crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
     if (!t.picture.empty())
-        if (const uint32_t tex = crisp::picture(t.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f))) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
+        if (const uint32_t tex = crisp::picture(crisp::small_picture(t.picture), int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f))) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
     const std::string big = t.locked ? "Locked" : t.value;
     if (!big.empty()) {
         const Style &st = t.locked || wide(kValue, big) > w - 32 ? kAll : kValue;

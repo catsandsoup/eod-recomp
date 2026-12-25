@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/crash_context.h"
 #include "../core/eod_tracy.h"
 #include "../core/log.h"
 #include "../platform/platform.h"
@@ -257,7 +258,9 @@ void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
         std::lock_guard<std::mutex> lock(g_added_mutex);
         for (const AddedFile &f : g_added) {
             const uint64_t fs = (uint64_t)f.lsn * kSector, a = std::max(pos, fs), b = std::min<uint64_t>(end, fs + f.bytes.size());
-            if (a < b) memcpy(out + (a - pos), f.bytes.data() + (a - fs), (size_t)(b - a));
+            if (a >= b) continue;
+            memcpy(out + (a - pos), f.bytes.data() + (a - fs), (size_t)(b - a));
+            if (eod_profile::has_suffix_ci(f.name.c_str(), ".trk")) std::snprintf(crash_context::track, sizeof crash_context::track, "%s", f.name.c_str());
         }
     }
     const bool prof = eod_profile::enabled();
@@ -267,6 +270,7 @@ void disc_read(uint32_t lsn, uint8_t *out, uint32_t bytes) {
         uint64_t a = std::max(pos, fs), b = std::min(end, fe);
         const size_t chunk = (size_t)(b - a);
         const bool is_trk = eod_profile::has_suffix_ci(f.host_path.c_str(), ".trk");
+        if (is_trk) std::snprintf(crash_context::track, sizeof crash_context::track, "%s", f.host_path.c_str() + f.host_path.find_last_of("/\\") + 1);
         const bool is_car = !is_trk && eod_profile::has_suffix_ci(f.host_path.c_str(), ".car");
         const uint64_t t0 = (prof && (is_trk || is_car)) ? eod_profile::now_ns() : 0;
         if (!f.synthetic.empty()) {

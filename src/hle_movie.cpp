@@ -81,7 +81,7 @@ void f_00127050(void) {
     const uint32_t shown = ee_r32(0x003C3A6C), drive = shown && shown < EE_RAM_SIZE - 64 ? ee_r32(shown + 48) : 0;
     const uint32_t gear = drive && !(drive & 3) && drive < EE_RAM_SIZE - 128 ? drive + 72 : 0;
     const int32_t was = gear ? int32_t(ee_r32(gear)) : 0;
-    if (was < -1 || was > 8) { std::fprintf(stderr, "[dial] gear %d drive %x\n", was, drive); ee_w32(gear, 3); }
+    if (was < -1 || was > 8) { ee_w32(gear, 3); }
     f_00127050_orig();
     if (was < -1 || was > 8) ee_w32(gear, uint32_t(was));
 }

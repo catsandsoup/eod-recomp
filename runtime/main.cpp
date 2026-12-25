@@ -9,8 +9,10 @@
 #include <chrono>
 #include <thread>
 #include "../src/agent_mcp.h"
+#include "../src/join_link.h"
 #include "../src/paint_studio.h"
 #include "../src/workshop_service.h"
+#include "../src/crash_report_upload.h"
 #include "vfs/custom_map.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
@@ -171,12 +173,14 @@ static int save_edit(int argc, char **argv) {
 static bool g_game_started = false;
 
 [[noreturn]] void app_exit(int code) {
+    crash_reports::closing();
     // Closing the window with the Paint Shop open keeps the unsaved work; the shop offers it next time.
     paint_studio::Studio::instance().keep_unsaved_work();
     // Quit never hangs: a teardown step stuck on a stalled worker (GS drain, engine jobs) ends the process anyway.
     std::thread([code] {
         std::this_thread::sleep_for(std::chrono::seconds(3));
         std::fprintf(stderr, "[core] shutdown took over 3 s; exiting now\n");
+        crash_reports::closed(false);
         std::fflush(nullptr);
         _exit(code);
     }).detach();
@@ -203,6 +207,7 @@ static bool g_game_started = false;
     LOG(LOG_CORE, "shutting down cleanly (exit code %d)", code);
     log_close();
     fflush(nullptr);
+    crash_reports::closed(true);
     _exit(code);
 }
 
@@ -331,6 +336,7 @@ int g_opt_screenshot_every = 0; // dump a screenshot every N frames
 std::string g_opt_screenshot_dir = ".";
 
 static void on_signal(int sig) {
+    crash_reports::closed(true);  // asked to stop from outside
     log_write(LOG_CORE, "signal %d - state dump:", sig);
     cpu_dump_state();
     _Exit(1);
@@ -575,6 +581,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     windows_utf8_arguments(argc, argv);
 #endif
+    if (join_link::hand_over(argc, argv)) return 0;
     online_profile::initialize(argv);
 #ifdef __APPLE__
     mac_app_apply_bundle_defaults(); // persisted settings are loaded below
@@ -603,6 +610,7 @@ int main(int argc, char **argv) {
 #endif
     }
     if (agent_mcp::requested(argc, argv)) return agent_mcp::run(argc, argv, config_path);
+    if (!getenv("EOD_LIVE_PORT")) join_link::register_program();
     config_load(config_path);
     if (!g_config.resolution_explicit) {
         const DisplayMode native = platform_native_resolution();
@@ -645,6 +653,7 @@ int main(int argc, char **argv) {
             return argv[++i];
         };
         if (a == "--data") data_dir = next();
+        else if (join_link::receive(a)) {}   // an invite link opened the game
         else if (a == "--map") map_path = next();
         else if (a == "--config") next();
         else if (a == "--renderer") g_config.renderer = next();
@@ -748,6 +757,8 @@ int main(int argc, char **argv) {
     }
     log_write_startup_header(g_config, EOD_RECOMP_VERSION, argv[0], config_path.c_str(),
                              data_dir.c_str(), crash_dir.c_str());
+    if (!cfg.headless && !replay && !vu_bench_file && !import_card)
+        crash_reports::start(crash_dir, log_file_path(), config_path, EOD_RECOMP_VERSION, argv[0]);
 #ifndef _WIN32
     if (list_pads || watch_pads > 0) return platform_list_pads(watch_pads);
 #endif

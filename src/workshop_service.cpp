@@ -3,6 +3,7 @@
 
 #include "../runtime/mods/mod_library.h"
 #include "../runtime/mods/mod_package.h"
+#include "../runtime/core/crash_context.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -407,7 +408,9 @@ struct Service::Impl {
     }
 
     // Empty = installed. "stopped" = the player or a race interrupted it.
+    struct Trouble { std::string step, detail; long http = 0; uint32_t version = 0; uint64_t bytes = 0, size = 0; } trouble;  // of the running job, for the error report
     std::string run(const Job &job) {
+        trouble = {"catalogue", {}, 0, job.version};
         Item item;
         Release rel;
         std::vector<std::string> mirrors;
@@ -420,6 +423,9 @@ struct Service::Impl {
             rel = *r;
             mirrors = catalog.mirrors;
         }
+        trouble.step = "disk";
+        trouble.version = rel.version;
+        trouble.size = rel.size;
         const fs::path part = part_file(job);
         std::error_code ec;
         fs::create_directories(part.parent_path(), ec);
@@ -437,6 +443,7 @@ struct Service::Impl {
         const int most = std::max(4, int(mirrors.size()) * 2);
         for (int attempt = 0;; ++attempt, ++at) {
             bool damaged = false;
+            trouble.step = "download";
             uint64_t have = fs::exists(part, ec) ? fs::file_size(part, ec) : 0;
             if (ec || have > rel.size) { fs::remove(part, ec); have = 0; }
             Net net = Net::Ok;
@@ -462,6 +469,9 @@ struct Service::Impl {
                 };
                 net = http_get(g);
                 out.close();
+                trouble.http = g.code;
+                trouble.bytes = have;
+                trouble.detail = std::string(net == Net::Offline ? "offline" : net == Net::Refused ? "refused" : "short") + ", address " + std::to_string(at % mirrors.size());
                 if (!disk_ok) return "It could not be saved to disk.";
                 if (!wanted()) return "stopped";
                 if (g.code == 416) { fs::remove(part, ec); have = 0; }  // the rest we asked for does not exist
@@ -482,6 +492,8 @@ struct Service::Impl {
         }
         good_mirror = at % mirrors.size();
         if (!wanted()) return "stopped";
+        trouble.step = "install";
+        trouble.detail.clear();
         mods::Manifest m;
         if (!mods::read_manifest(part, m, err) || m.id != item.id || m.version != rel.version || m.kind != item.kind) {
             fs::remove(part, ec);
@@ -495,6 +507,7 @@ struct Service::Impl {
         }
         if (!lib().install(part, err)) {
             std::fprintf(stderr, "[workshop] %s: %s\n", item.title.c_str(), err.c_str());
+            trouble.detail = err;
             return mods::last_failure() == mods::Failure::NoSpace ? "Not enough space on this computer." : "It could not be installed.";
         }
         if (was_off) lib().set_enabled(job.id, false);
@@ -565,6 +578,9 @@ struct Service::Impl {
                 lk.unlock();
                 publish();
                 const std::string why = run(job);
+                if (!why.empty() && why != "stopped")
+                    crash_context::problem("download", {{"mod", job.id}, {"mod_version", std::to_string(trouble.version)}, {"step", trouble.step}, {"error", why}, {"detail", trouble.detail},
+                                                        {"http", std::to_string(trouble.http)}, {"bytes", std::to_string(trouble.bytes)}, {"size", std::to_string(trouble.size)}, {"update", job.update ? "1" : "0"}});
                 lk.lock();
                 const bool stopped = why == "stopped", by_player = stop_id == job.id;
                 running.clear();

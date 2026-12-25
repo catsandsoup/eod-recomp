@@ -47,6 +47,7 @@ std::string g_game_root;
 namespace menu_model { void orbit(View &, float, float, float) {} void show(std::shared_ptr<const View>) {} bool available() { return false; } }
 namespace menu_car { std::shared_ptr<const Car> get(const Want &) { return {}; } std::shared_ptr<const menu_model::Image> portrait(const Want &) { return {}; } void designs_changed() {} }
 namespace track_film { void set_folder(const std::string &) {} uint32_t play(const std::string &, float) { return 0; } bool still(const std::string &, std::vector<uint8_t> &, int &, int &) { return false; } }
+namespace ui_preview { bool track_art(const std::string &, int &, int &, std::vector<uint8_t> &) { return false; } }
 namespace ui_preview { Pic car(uint32_t) { return {}; } std::string added_track_picture(const std::string &) { return {}; } }
 namespace event_pictures { std::string dare(int) { return {}; } std::string event(const std::string &) { return {}; } std::string party(int) { return {}; } }
 namespace special_events { std::string plain_name(const std::string &e) { return e; } const Restored *restored(const std::string &) { return nullptr; } }
@@ -119,6 +120,10 @@ static void fit_pages(Menu &m) {
 }
 static ImDrawList *canvas() {
     static ImDrawListSharedData shared;
+    if (shared.CircleSegmentMaxError <= 0) {   // the real frame sets these; without them round corners divide by zero, which stops x86
+        shared.CurveTessellationTol = 1.25f;
+        shared.SetCircleTessellationMaxError(0.30f);
+    }
     static ImDrawList list(&shared);
     list._ResetForNewFrame();
     list.PushClipRectFullScreen();

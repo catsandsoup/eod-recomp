@@ -147,6 +147,25 @@ void write(uint32_t car, const State &s) {
     write_controls(car, s);
 }
 
+void lift_wheels(uint32_t B) {
+    if (!B) return;
+    for (uint32_t off : {0x90u, 0xA0u}) for (uint32_t i = 0; i < 3; ++i) wf(B + off + 4 * i, 0.f);   // force, torque
+    const uint32_t wheels = ee_r32(0x494D34) + (B - ee_r32(0x494D30)) / 0xB0 * 0x1F0;                // WheelSet, vehicle_dynamics.cpp
+    if (!valid(wheels, 0x1F0)) return;
+    for (uint32_t i = 0; i < 4; ++i) {
+        for (uint32_t off : {0x00u, 0x20u, 0x30u, 0x90u, 0xA0u, 0xB0u, 0xC0u}) wf(wheels + off + 4 * i, 0.f);   // travel, its rate, spin, slip
+        for (uint32_t axis = 0; axis < 3; ++axis) {
+            wf(wheels + 0x110 + 0x10 * i + 4 * axis, axis == 1 ? 1.f : 0.f);                                       // ground normal
+            wf(wheels + 0x150 + 0x10 * i + 4 * axis, rf(B + 4 * axis) - (axis == 1 ? 100.f : 0.f));                // ground point
+        }
+    }
+}
+void set_down(uint32_t car, const State &s) {
+    write(car, s);
+    lift_wheels(body_of(car));
+    if (mutator_hooks::native_set_car_pose) mutator_hooks::native_set_car_pose(car, s.pose);
+}
+
 State lerp(const State &a, const State &b, float t) {
     State o = a;
     auto L = [&](float x, float y) { return x + (y - x) * t; };

@@ -44,6 +44,9 @@ void shadow(ImDrawList *dl, ImVec2 a, ImVec2 b, float blur, ImU32 col, bool outs
 // The texture of an image file, cropped to fill w x h pixels (focus = which part to keep, 0..1), or 0 until ready.
 uint32_t picture(const std::string &path, int w, int h, float focus_x = 0.5f, float focus_y = 0.5f);
 bool picture_failed(const std::string &path);
+// The picture for a small square: an original track shows its loading screen art (map, photo, the town's sign).
+// Any other path comes back as it is. Behind a page the track's own scene stays.
+std::string small_picture(const std::string &path);
 
 ImU32 alpha(ImU32 col, float a);
 ImU32 mix(ImU32 a, ImU32 b, float t);

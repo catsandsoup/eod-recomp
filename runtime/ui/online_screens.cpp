@@ -8,6 +8,7 @@
 #include "../../src/mutator_schema.h"
 #include "../../src/netplay_invariants.h"
 #include "../../src/netplay_online_wire.h"
+#include "../../src/join_link.h"
 #include "../../src/special_events.h"
 #include "../../src/netplay_hooks.h"
 #include "event_pictures.h"
@@ -1053,6 +1054,7 @@ class Online final : public ScreenPage {
         }
         if (!s_.code.empty()) {
             a.push_back(flips("hide_code", "Hide the code", "Leaves the code out of the corner, for streaming.", menu_->garage_code_hidden(), Done([this] { menu_->hide_garage_code(!menu_->garage_code_hidden()); })));
+            a.push_back(action("invite", "Copy invite link", "Paste it into Discord or any chat. It opens the game in this lobby.", [this] { ImGui::SetClipboardText(join_link::web(s_.code).c_str()); say("Copied the invite link"); }));
             a.push_back(action("copy", "Copy the code", "Paste it into a message to your friends.", [this] { ImGui::SetClipboardText(s_.code.c_str()); say(menu_->garage_code_hidden() ? "Copied the code" : "Copied " + s_.code); }));
         }
         Item bye = action("leave", s_.is_host && who_.size() < 2 ? "Close lobby" : "Leave lobby", s_.is_host ? "If others are here, one of them becomes the host." : "You can come back with the code.", [this] { leave(); });

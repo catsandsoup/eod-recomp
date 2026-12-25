@@ -242,8 +242,9 @@ STRUCT_GROW = [
       0x30F640, 0x30F6C4, 0x30F6D4, 0x30F740, 0x30F764, 0x30F774, 0x30F78C, 0x30F790, 0x30F7A0, 0x30F7A4,
       0x30F7AC, 0x30F7D8, 0x30F7E4, 0x30F7F0, 0x30F81C], 0x4B0, 0x4CC, BATTLE["kMaxCars"] * 0x3C),
     # NoRulesSubtaskMgr (0xAC, ptr 0x3CD94C, ctor 0x1689E0): +4 cursor, +8 20 car records of 8, count at
-    # +0xA8 (= records +0xA0, set by 0x168DF8).
-    ([0x168E18], 0xA0, 0xA4, BATTLE["kMaxCars"] * 8),
+    # +0xA8 (= records +0xA0, set by 0x168DF8, walked by 0x16BD38: with the old count it freed 20 cars only, and the
+    # hit listeners of the others stayed on the list 0x3CD9E0. A later race closed that list into a circle: 0x168EE0 hung).
+    ([0x168E18, 0x16BD54, 0x16BD7C], 0xA0, 0xA4, BATTLE["kMaxCars"] * 8),
     ([0x1690CC], 0xA8, 0xAC, 8 + BATTLE["kMaxCars"] * 8),
 ]
 WORD_PATCHES[0x001689EC] = (0x240400AC, 0x24040000 | (0xC + BATTLE["kMaxCars"] * 8))

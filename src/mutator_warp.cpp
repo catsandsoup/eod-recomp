@@ -14,7 +14,6 @@ namespace {
 
 constexpr uint32_t kBodyCountAddr = 0x00494D28;
 constexpr uint32_t kBodyArrayAddr = 0x00494D30;
-constexpr uint32_t kWheelArrayAddr = 0x00494D34;
 constexpr uint32_t kEntityListAddr = battle_layout::kCarObjList;
 constexpr uint32_t kEntityCountAddr = 0x003CE548;
 constexpr uint32_t kDriverTableAddr = battle_layout::kDriverTable;
@@ -57,19 +56,6 @@ void fallback_repair_car(uint32_t car) {
     // Reattach all 8 detachable panels (state = 0)
     for (uint32_t i = 0; i < 8u; ++i) {
         ee_w32(car + 0x13E8u + i * 0x18u + 0x14u, 0u);
-    }
-}
-
-void zero_wheel_set(uint32_t body_idx) {
-    const uint32_t base = ee_r32(kWheelArrayAddr);
-    if (!base) return;
-    const uint32_t w = base + body_idx * 0x1F0u;
-    if (!valid_ram(w, 0x1F0u)) return;
-    // WheelSet layout (src/vehicle_dynamics.cpp):
-    //   +0x00 travel, +0x10 angle, +0x20 travelRate, +0x30 spinRate,
-    //   +0x90..+0xCF slip[4]
-    for (uint32_t off : {0x00u, 0x20u, 0x30u, 0x90u, 0xA0u, 0xB0u, 0xC0u}) {
-        for (uint32_t lane = 0; lane < 4u; ++lane) wf(w + off + lane * 4u, 0.0f);
     }
 }
 
@@ -134,7 +120,7 @@ bool warp_slot(uint32_t slot, const WarpPose &target, bool repair) {
             }
         }
         // 2. Zero WheelSet travel/spin/slip to avoid one-frame suspension impulse spikes
-        zero_wheel_set(static_cast<uint32_t>(body_idx));
+        netplay_car::lift_wheels(B);
     }
 
     // 3. Write Car copies & propagate scene/spatial-hash bounds
