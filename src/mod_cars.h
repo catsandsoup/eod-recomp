@@ -43,6 +43,7 @@ const std::array<float, 5> *gears(const std::string &series, const std::string &
 
 void apply();                                      // guest thread
 uint32_t disc_vehicle_count();                     // vehicles in the guest table that came from the disc
+uint32_t disc_drivers();                          // rows of the driver table that came from the disc, 0 = all of them
 void assign_field(uint32_t description);           // guest thread, before 0x1116E0 resolves the records
 int disc_row(const std::string &disc_path);        // like mod_tracks::disc_row
 }  // namespace mod_cars

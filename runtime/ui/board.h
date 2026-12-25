@@ -15,7 +15,8 @@ using namespace page_kit;
 struct Item {
     std::string id, name, note;    // note: the second line of a tile, small grey words on a line
     std::string value, help;       // help: the sentence in the heading while this is chosen
-    std::string picture;           // crisp::picture path
+    std::string picture;           // crisp::picture path; the square of a track shows crisp::small_picture of it
+    bool scene = false;            // not a track: the square keeps the picture itself
     uint32_t car = 0;              // a car's portrait, and with `model` the car itself behind the page
     std::string model;             // session_catalog::Vehicle::name
     int garage = -1;               // its place in the Career's garage: it wears that design

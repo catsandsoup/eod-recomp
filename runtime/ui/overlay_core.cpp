@@ -1,3 +1,4 @@
+#include "../../src/play_stats.h"
 #include "../../src/added_car_files.h"
 #include "../../src/mod_tracks.h"
 #include "../../src/hle_career.h"
@@ -4060,6 +4061,9 @@ void ensure_context() {
     if (g_context) return;
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+#if defined(EOD_SDL3) && !defined(_WIN32)   // without it a copy button reaches only Dear ImGui's own clipboard here
+    ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [](ImGuiContext *, const char *text) { platform_copy_text(text); };
+#endif
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
@@ -4137,6 +4141,7 @@ void refresh_host() {
         hi.resolutions.emplace_back(dm.width, dm.height);
     }
     hi.visual_inspector_active = visual_inspector::is_active();
+    hi.play_stats = play_stats::available;
     g_menu->set_host(hi);
 }
 
@@ -4917,12 +4922,7 @@ static void read_ending() {
         unsigned mine = 255;
         for (const auto &p : snapshot.players) if (p.name.find(" (YOU)") != std::string::npos) mine = p.slot;
         g_race_chat.read(snapshot, mine, now);
-        const int slot = g_ending.now.watching_slot;
-        if (slot != g_ending.named) {
-            g_ending.named = slot;
-            g_ending.watching.clear();
-            if (slot >= 0) for (const auto &e : race_results::collect(0, true).entries) if (e.slot == slot) g_ending.watching = e.driver;
-        }
+        g_ending.watching = g_ending.now.watching_name;
         if (g_ending.now.stage != Stage::Results) g_ending.voted = false;
         g_idle.read(now, g_touched_at);
     }
@@ -4969,6 +4969,7 @@ static bool draw_ending(ImDrawList *dl, float w, float h) {
         out.note = "The others are waiting for you";
         out.alarm = true;
     } else return false;
+    if (g_race_chat.on) out.button.clear();   // Enter sends, and the line being written lies over the strip
     race_screens::draw_ending(dl, w, h, out);
     return true;
 }
@@ -5021,8 +5022,10 @@ static void draw_event_results(ImDrawList *dl, float w, float h, const std::vect
         words(right - side, row_y, text, color, status, side + 2.f);
     }
     const int left = static_cast<int>(std::ceil(netplay::session().results_seconds_left()));
-    words(x + pad, y + height - 34.f * scale, 20.f * scale, IM_COL32(255, 170, 60, 255),
-          left > 0 ? "Back to the lobby in " + std::to_string(left) : "Back to the lobby...", width);
+    // Beside the heading: chat lies over the lower left corner.
+    const std::string back = left > 0 ? "Back to the lobby in " + std::to_string(left) : "Back to the lobby...";
+    const float back_w = g_font_main->CalcTextSizeA(20.f * scale, FLT_MAX, 0.f, back.c_str()).x;
+    words(x + width - pad - back_w, y + 24.f * scale, 20.f * scale, IM_COL32(255, 170, 60, 255), back, back_w + 2.f);
     const auto &e = g_ending.now;
     if (e.skip_needed > 0 && left > 0) {
         const std::string count = e.skip_needed > 1 ? " (" + std::to_string(e.skip_votes) + " of " + std::to_string(e.skip_needed) + ")" : "";
@@ -5207,7 +5210,7 @@ void overlay_frame() {
     }
     const bool inspect_active = visual_inspector::is_active();
     const std::string inspect_toast = visual_inspector::toast_message(platform_time_us());
-    const std::vector<race_screens::Said> said = g_open || !netplay::session().event_active() ? std::vector<race_screens::Said>{} : g_race_chat.shown(platform_time_us());
+    std::vector<race_screens::Said> said = g_open || !netplay::session().event_active() ? std::vector<race_screens::Said>{} : g_race_chat.shown(platform_time_us());
     static bool was_online_race = false;
     if (const bool now = netplay::session().event_active(); now != was_online_race) {
         was_online_race = now;
@@ -5299,7 +5302,7 @@ void overlay_frame() {
 #else
     eod::live_link::update_runtime_telemetry(detect_renderer_backend(), false, io.DeltaTime * 1000.0f);
 #endif
-    if (!g_open && mutator_hud_visible) {
+    if (!g_open && mutator_hud_visible && !event_results) {
         const auto &mh = msnap.hud;
         const bool tips_beacon = ((mh.active_rule_flags & mutator::RF_TIPS_TAG) != 0) &&
             mh.tips_in_slot < mutator::kMaxSlots;
@@ -5488,6 +5491,7 @@ void overlay_frame() {
     if (!g_open && draw_ending(dl, float(w), float(h)) && (strip.starts_with("Finish") || strip.starts_with("Totalled"))) strip.clear();
     if (!strip.empty() && !g_open) race_screens::draw_line(dl, float(w), float(h), strip);
     if (event_results) draw_event_results(dl, float(w), float(h), *event_results);
+    if (event_results && !g_race_chat.on) std::erase_if(said, [](const auto &s) { return s.name.empty(); });   // the table says who won and who is wrecked
     if (!said.empty() || g_race_chat.on) race_screens::draw_chat(dl, float(w), float(h), said, g_race_chat.on ? &g_race_chat.typed : nullptr);
     if (!speakers.empty()) race_screens::draw_speakers(dl, float(w), float(h), speakers);
     if (!engine_status.empty()) {

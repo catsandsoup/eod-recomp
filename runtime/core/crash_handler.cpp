@@ -23,7 +23,9 @@
 #include <windows.h>
 #include <dbghelp.h>
 #else
+#include <cerrno>
 #include <fcntl.h>
+#include <pthread.h>
 #include <unistd.h>
 #if defined(__APPLE__) || defined(__GLIBC__)
 #include <execinfo.h>
@@ -132,6 +134,50 @@ const char *exception_code_name(DWORD code) {
     case EXCEPTION_STACK_OVERFLOW: return "EXCEPTION_STACK_OVERFLOW";
     default: return "UNKNOWN_EXCEPTION";
     }
+}
+
+#if defined(_M_X64) || defined(__x86_64__)
+// The crashed code's own frames as module+offset, from the exception's registers: the frames of this handler are not in it.
+void write_windows_crash_stack(FILE *out, const CONTEXT *at) {
+    if (!at) return;
+    std::fprintf(out, "\n--- Crash Stack ---\n");
+    CONTEXT ctx = *at;
+    for (int i = 0; i < 48 && ctx.Rip; ++i) {
+        char name[MAX_PATH] = "<unknown>";
+        HMODULE mod = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCSTR>(ctx.Rip), &mod) && mod && GetModuleFileNameA(mod, name, sizeof name) > 0)
+            if (const char *slash = std::strrchr(name, '\\')) std::memmove(name, slash + 1, std::strlen(slash + 1) + 1);
+        std::fprintf(out, "  #%02d %s+0x%llx\n", i, name, (unsigned long long)(ctx.Rip - (DWORD64)(uintptr_t)mod));
+        std::fflush(out);  // a damaged stack may end the walk badly
+        DWORD64 base = 0;
+        if (PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(ctx.Rip, &base, nullptr)) {
+            void *data = nullptr;
+            DWORD64 frame = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fn, &ctx, &data, &frame, nullptr);
+        } else {  // a leaf, or a jump to nowhere: the return address is on top of the stack
+            MEMORY_BASIC_INFORMATION info{};
+            if (!VirtualQuery(reinterpret_cast<void *>(ctx.Rsp), &info, sizeof info) || info.State != MEM_COMMIT || (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) break;
+            ctx.Rip = *reinterpret_cast<DWORD64 *>(ctx.Rsp);
+            ctx.Rsp += 8;
+        }
+    }
+}
+#endif
+
+// The dump that may be sent: threads, stacks and modules. Stack memory keeps only what is needed to walk it (texts and
+// other data are zeroed) and module paths lose their folders. The rich .dmp beside it stays on the player's computer.
+bool write_small_dump(const char *path, EXCEPTION_POINTERS *ep) {
+    if (!g_pMiniDumpWriteDump) return false;
+    wchar_t wide[1024];
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 1024) <= 0) return false;
+    HANDLE file = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    MINIDUMP_EXCEPTION_INFORMATION info{GetCurrentThreadId(), ep, FALSE};
+    const auto type = MINIDUMP_TYPE(MiniDumpFilterMemory | MiniDumpFilterModulePaths | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
+    const bool ok = g_pMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, type, ep ? &info : nullptr, nullptr, nullptr) != FALSE;
+    CloseHandle(file);
+    return ok;
 }
 
 void write_windows_backtrace(FILE *out) {
@@ -287,6 +333,10 @@ void write_windows_crash(const char *reason, EXCEPTION_POINTERS *ep) {
                      g_last_dump, dump_ok ? "written" : "failed", dump_bytes);
 
         write_windows_registers(out, ep ? ep->ContextRecord : nullptr);
+        std::fflush(out);
+#if defined(_M_X64) || defined(__x86_64__)
+        write_windows_crash_stack(out, ep ? ep->ContextRecord : nullptr);
+#endif
         write_windows_backtrace(out);
 
         if (g_ee_state_callback) {
@@ -297,6 +347,9 @@ void write_windows_crash(const char *reason, EXCEPTION_POINTERS *ep) {
         std::fclose(out);
     }
 
+    char small[1024 + 8];
+    std::snprintf(small, sizeof small, "%.*s.small.mdmp", int(std::strlen(g_last_dump) - 4), g_last_dump);
+    write_small_dump(small, ep);
     std::fprintf(stderr, "[crash] %s\n[crash] report: %s\n[crash] dump:   %s (%s)\n",
                  reason ? reason : "fatal crash", g_last_report, g_last_dump, dump_ok ? "ok" : "failed");
     std::fflush(stderr);
@@ -345,6 +398,22 @@ void eod_on_signal(int sig) {
 #else  // macOS / POSIX
 
 char g_alt_stack_mem[131072];
+pthread_t g_watched{};
+std::atomic<bool> g_watching{false};
+std::atomic<int> g_freeze_fd{-1};
+
+void on_freeze_signal(int) {
+    const int keep = errno, fd = g_freeze_fd.exchange(-1);
+    if (fd >= 0) {
+#if defined(__APPLE__) || defined(__GLIBC__)
+        void *frames[64];
+        const int n = backtrace(frames, 64);
+        if (n > 0) backtrace_symbols_fd(frames, n, fd);
+#endif
+        close(fd);
+    }
+    errno = keep;
+}
 std::terminate_handler g_prev_terminate = nullptr;
 
 // Pure async-signal-safe UTC timestamp (YYYYMMDD_HHMMSS) avoiding localtime_r locks.
@@ -549,6 +618,7 @@ void crash_handler_init(const CrashHandlerConfig &cfg) {
             if (!ec && cfg.max_dumps > 0) {
                 rotate_crash_files(dir, ".txt", cfg.max_dumps);
                 rotate_crash_files(dir, ".dmp", cfg.max_dumps);
+                rotate_crash_files(dir, ".mdmp", cfg.max_dumps);
             }
         } catch (...) {
         }
@@ -616,6 +686,31 @@ void crash_handler_shutdown() {
     };
     for (int s : sigs) std::signal(s, SIG_DFL);
     if (g_prev_terminate) std::set_terminate(g_prev_terminate);
+#endif
+}
+
+void crash_handler_watch_this_thread() {
+#ifndef _WIN32
+    if (g_watching.exchange(true)) return;
+    g_watched = pthread_self();
+    struct sigaction sa{};
+    sa.sa_handler = on_freeze_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+    sigaction(SIGUSR2, &sa, nullptr);
+#endif
+}
+
+void crash_handler_write_freeze(const char *path) {
+#ifdef _WIN32
+    write_small_dump(path, nullptr);
+#else
+    if (!g_watching.load()) return;
+    const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return;
+    write_str_fd(fd, "--- Native Stack Backtrace ---\n");
+    if (const int old = g_freeze_fd.exchange(fd); old >= 0) close(old);  // the last one was never answered
+    pthread_kill(g_watched, SIGUSR2);
 #endif
 }
 

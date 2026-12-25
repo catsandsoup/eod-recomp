@@ -2,6 +2,7 @@
 #include "netplay_invariants.h"
 #include "netplay_report.h"
 #include "netplay_session.h"
+#include "race_results.h"
 #include "watch_camera.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 
@@ -43,6 +44,22 @@ std::string report_json() {
         for (const auto &r : *rows) results.push_back({r.rank, r.name, r.score});
         out["results"] = std::move(results);
     }
+    // The running order as this player's own screen has it, then the final table (src/agent_online_qa.cpp compares players).
+    if (s.phase == decltype(s.phase)::Racing || s.phase == decltype(s.phase)::Results) {
+        static constexpr const char *kState[] = {"finished", "running", "wrecked", "quit"};  // unified_results::Status
+        const auto now = race_results::collect();
+        const bool race = now.kind == unified_results::Kind::Race;
+        Json rows = Json::array();
+        for (const auto &e : now.entries) {
+            const char *how = kState[size_t(e.status)];
+            rows.push_back({e.slot, e.place, e.laps, race || e.status != unified_results::Status::Finished ? how : "in", e.driver, e.time_s, e.human});
+        }
+        out["standings_fields"] = {"slot", "place", "laps", "state", "name", "time_s", "person"};
+        out["standings_kind"] = race ? "race" : "arena";
+        out["standings_official"] = session().event_results() != nullptr;
+        out["standings"] = std::move(rows);
+    }
+    for (size_t i = 0; i < s.retail_tracks.size() && i < s.retail_track_events.size(); ++i) if (s.retail_tracks[i] == s.track_pic) out["modes_here"] = s.retail_track_events[i];
     if (!s.public_lobbies.empty()) {
         Json list = Json::array();
         for (const auto &l : s.public_lobbies)

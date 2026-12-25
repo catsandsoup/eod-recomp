@@ -116,13 +116,14 @@ class RacePages final : public ScreenPage {
     }
 
   private:
-    enum class Show { Fault, Lost, Results, Pick, First, Pause, Eve, Career };
+    enum class Show { Fault, Lost, Results, Pick, First, Ask, Pause, Eve, Career };
     Show which() const {
         if (menu_->error_active()) return Show::Fault;
         if (menu_->lost_seat() >= 0) return Show::Lost;
         if (unified_results::active() || unified_results::replay().on) return Show::Results;
         if (unified_results::eve_pick_active() || unified_results::eve_pick_closing()) return Show::Pick;
         if (menu_->first_run()) return Show::First;
+        if (menu_->asks_play_stats()) return Show::Ask;
         return menu_->quick_rail_open() ? Show::Pause : quick_eve::showing() ? Show::Eve : Show::Career;
     }
     void sync() {
@@ -172,6 +173,7 @@ class RacePages final : public ScreenPage {
         case Show::Pick: return pick();
         case Show::Eve: return quick_eve::stage() == quick_eve::Stage::Build ? sub_.empty() ? own_eve() : own_eve_pick() : sub_ == "night" ? my_night() : between();
         case Show::First: return first_start();
+        case Show::Ask: return ask_play_stats();
         case Show::Pause: return s_.ee_state == CareerHub || s_.ee_state == CareerRoam ? in_town() : sub_ == "chat" && online() ? race_chat() : pause();
         default: return sub_ == "saves" ? saves() : career();
         }
@@ -275,7 +277,7 @@ class RacePages final : public ScreenPage {
         s.top = 480;
         const auto tile = [](const char *id, const char *name, const char *value, const char *note, int span, const char *picture, const std::string &help, Done go) {
             Item it;
-            it.id = id; it.name = name; it.value = value; it.note = note; it.span = span; it.picture = picture; it.help = help; it.press = std::move(go);
+            it.id = id; it.name = name; it.value = value; it.note = note; it.span = span; it.picture = picture; it.scene = true; it.help = help; it.press = std::move(go);
             return it;
         };
         Group g, town{.title = "Go to"};
@@ -365,6 +367,9 @@ class RacePages final : public ScreenPage {
     // The game calls a player "player1"; offline that is the name in Settings, or Player 1.
     std::string named(const Entry &e) const {
         const std::string &d = e.driver;
+        int seats = 0, seat = 0;   // split-screen: the game made names up for players 2 to 4; seats are in grid order
+        if (e.local) for (const auto &x : board_.entries) if (x.local) { ++seats; seat += x.slot < e.slot; }
+        if (seats > 1) return menu_->player_name(seat);
         if (!e.local || d.size() != 7 || d.compare(0, 6, "player") || d[6] < '1' || d[6] > '4') return d;
         return menu_->player_name(d[6] - '1');
     }
@@ -652,7 +657,7 @@ class RacePages final : public ScreenPage {
         Group g{.title = "Start at"};
         for (const auto &p : kTown) {
             Item it;
-            it.id = p.name; it.name = p.name; it.note = p.line; it.picture = p.picture;
+            it.id = p.name; it.name = p.name; it.note = p.line; it.picture = p.picture; it.scene = true;
             it.press = [this, p] {
                 if (!s_.catalog_ready || still_closing()) { if (!s_.catalog_ready) say("Please wait, the game is loading"); return; }
                 go_ = p.place;
@@ -688,7 +693,7 @@ class RacePages final : public ScreenPage {
         for (size_t i = 0; i < all.size(); ++i) {
             const auto &c = all[i];
             Item it;
-            it.id = c.id; it.name = c.name; it.note = sum_of(c); it.picture = kTown[i % std::size(kTown)].picture; it.ticked = c.current;
+            it.id = c.id; it.name = c.name; it.note = sum_of(c); it.picture = kTown[i % std::size(kTown)].picture; it.scene = true; it.ticked = c.current;
             it.press = [this, c] {
                 std::string why;
                 if (!c.current && (still_closing() || !career_saves::load(c.id, why))) { if (!why.empty()) { sound_ = Sound::Error; say(why); } return; }
@@ -749,7 +754,7 @@ class RacePages final : public ScreenPage {
             it.id = std::to_string(o.id); it.name = o.name; it.note = o.value; it.help = o.help; it.car = o.car;
             if (o.car) it.model = o.name, it.garage = o.id;
             if (!o.track.empty()) it.picture = track_picture(o.track);
-            if (it.picture.empty() && !it.car) it.picture = "menu:Kenyon";
+            if (it.picture.empty() && !it.car) it.picture = "menu:Kenyon", it.scene = true;
             it.ticked = o.now;
             it.press = [this, id = o.id] { unified_results::eve_pick_answer(id); };
             g.items.push_back(std::move(it));
@@ -788,6 +793,21 @@ class RacePages final : public ScreenPage {
         s.hints.pop_back();
         s.on[Key::Start] = [this] { finish_first(); };
         s.hints.push_back({Key::Start, "Continue"});
+        return s;
+    }
+
+    Screen ask_play_stats() {
+        const auto answer = [this](int a) { sound_ = Sound::Select; cfg().play_stats = a; saved(); };
+        Screen s = list_page("ask_stats");
+        s.picture = "menu:Dundas";
+        s.head = "Share play statistics?";
+        s.text = "This sends what you play and for how long, how online, Career and mods go, and how the game runs on your computer. Never your name, chat or lobby codes.";
+        Group g;
+        g.items = {line("stats_yes", "Share", [answer] { answer(1); }), line("stats_no", "No thanks", [answer] { answer(2); })};
+        s.columns = {{g}};
+        s.start_on = "stats_no";  // a second press on Continue is not a yes
+        s.back = [answer] { answer(2); };
+        s.hints = {{Key::A, "Select"}, {Key::B, "No thanks"}};
         return s;
     }
 

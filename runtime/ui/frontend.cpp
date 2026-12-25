@@ -694,7 +694,7 @@ std::string Menu::save_mode() {
 HubPage *Menu::hub() const {
     using SK = game_frontend::SessionKind;
     if (error_active()) return error_disc_ && setup_ ? setup_.get() : race_.get();
-    if (watch_.lost_seat() >= 0 || unified_results::active() || unified_results::replay().on || unified_results::eve_pick_active() || unified_results::eve_pick_closing() || first_run_) return race_.get();
+    if (watch_.lost_seat() >= 0 || unified_results::active() || unified_results::replay().on || unified_results::eve_pick_active() || unified_results::eve_pick_closing() || first_run_ || asks_play_stats()) return race_.get();
     if (tab_ != Tab::Play) return tab_ != Tab::Mods || mod_settings_ ? screens_.get() : nullptr;
     if (quick_rail_ || quick_eve::showing()) return race_.get();
     if (sub_screen_ == SubScreen::DaresHub) return dares_.get();
@@ -1362,6 +1362,7 @@ void Menu::commit_seats() {
         split_seats_[i].device_label = i < (int)seat_devices_.size()
                                            ? (seat_devices_[i] == kKeyboardDevice ? "Keyboard" : friendly_device_name(host_.device[seat_devices_[i]], host_.xbox[seat_devices_[i]]))
                                            : "";
+        if (split_seats_[i].pad_port >= 0 && split_seats_[i].device_label == "Keyboard") split_seats_[i].device_label = "Controller " + std::to_string(split_seats_[i].pad_port + 1);
     }
 }
 

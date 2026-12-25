@@ -244,6 +244,19 @@ int main() {
         }
     }
     {
+        // A phone hotspot: 30 ms, then nothing for 0.6 s and everything at once. The close car keeps its place in time.
+        Remote live; std::vector<std::pair<uint32_t, uint32_t>> flying; State shown; float worst = 0;
+        const auto at = [](uint32_t t) { return make(20.f * t / 60.f, 0, 0, 20, 0); };
+        for (uint32_t t = 0; t < 900; ++t) {
+            if (t % 8 == 0) flying.push_back({std::max(t + 2, t % 300 > 200 && t % 300 < 238 ? t - t % 300 + 238 + (t % 300 - 200) / 3 : 0u), 100 + t});
+            for (size_t i = 0; i < flying.size();) if (flying[i].first <= t) { live.push(flying[i].second, at(flying[i].second)); flying.erase(flying.begin() + i); } else ++i;
+            if (!live.ready()) continue;
+            shown = live.advance(100, 1, 60);
+            if (t % 300 > 262 && t > 300) worst = std::fmax(worst, std::fabs(shown.pose[9] - at(100 + t).pose[9]));
+        }
+        require(worst < 5.f, "a gap in the packets does not move a close car back in time");
+    }
+    {
         Remote short_buffer, long_buffer;
         State recent, delayed;
         for (uint32_t tick = 0; tick < 240; ++tick) {

@@ -464,7 +464,7 @@ void Board::draw_tile(const Slot &sl, float y, float f, float in) {
             art = true;
         }
     } else if (!it.picture.empty()) {
-        if (const uint32_t tex = crisp::picture(it.picture, int(sl.w * u_ * 1.03f + 0.5f), int(ph * u_ * 1.03f + 0.5f))) quad_picture(tex, t0, p1, 1, tint, r, ImDrawFlags_RoundCornersTop);
+        if (const uint32_t tex = crisp::picture(it.scene ? it.picture : crisp::small_picture(it.picture), int(sl.w * u_ * 1.03f + 0.5f), int(ph * u_ * 1.03f + 0.5f))) quad_picture(tex, t0, p1, 1, tint, r, ImDrawFlags_RoundCornersTop);
         else crisp::box(dl_, t0, p1, r, col(rgb(0x2c3441)), col(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
         art = true;
     } else crisp::box(dl_, t0, p1, r, col(rgb(0x1a2028)), col(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
@@ -536,7 +536,7 @@ void Board::draw_room(const Slot &sl, float y, float f, float in) {
         const float beat = still_ ? 0.5f : 0.5f + 0.5f * std::sin(now_ * 3.6f - y * 0.006f);
         dl_->AddRectFilled(t0, ImVec2(sx(sl.x + pw), t1.y), col(rgb(0x3a4454, int(90 + 120 * beat))), r, ImDrawFlags_RoundCornersLeft);
     } else if (!it.picture.empty())
-        if (const uint32_t tex = crisp::picture(it.picture, int(pw * u_ * 1.02f + 0.5f), int(sl.h * u_ * 1.02f + 0.5f))) quad_picture(tex, t0, ImVec2(sx(sl.x + pw), t1.y), 1, col(IM_COL32(int(v), int(v), int(v), 255)), r, ImDrawFlags_RoundCornersLeft);
+        if (const uint32_t tex = crisp::picture(it.scene ? it.picture : crisp::small_picture(it.picture), int(pw * u_ * 1.02f + 0.5f), int(sl.h * u_ * 1.02f + 0.5f))) quad_picture(tex, t0, ImVec2(sx(sl.x + pw), t1.y), 1, col(IM_COL32(int(v), int(v), int(v), 255)), r, ImDrawFlags_RoundCornersLeft);
     float right = sl.x + sl.w - 24;
     if (it.signal > 0) {
         const ImU32 on = it.signal == 3 ? kGood : it.signal == 2 ? kAccent : kBad;
@@ -571,7 +571,7 @@ void Board::draw_setting(const Slot &sl, float y, float f, float in) {
             dl_->AddImageRounded(ImTextureID(pic.tex), q0, t1, ImVec2(pic.u0 + du * (1 - fu) * 0.5f, pic.v0 + dv * (1 - fv) * 0.5f), ImVec2(pic.u1 - du * (1 - fu) * 0.5f, pic.v1 - dv * (1 - fv) * 0.5f), col(rgb(0xdddddd)), r);
         }
     } else if (!contrast_ && !it.picture.empty()) {
-        if (const uint32_t tex = crisp::picture(it.picture, int(sl.w * u_ * 1.02f + 0.5f), int(sl.h * u_ * 1.02f + 0.5f))) {
+        if (const uint32_t tex = crisp::picture(it.scene ? it.picture : crisp::small_picture(it.picture), int(sl.w * u_ * 1.02f + 0.5f), int(sl.h * u_ * 1.02f + 0.5f))) {
             quad_picture(tex, t0, t1, 1, col(rgb(0xffffff, int(115 + 50 * f))), r, ImDrawFlags_RoundCornersAll);
             const ImU32 deep = crisp::mix(rgb(0x0b0d11, 215), rgb(0x2a1c0c, 225), f);
             crisp::box(dl_, ImVec2(t0.x, sy(y + sl.h * 0.3f)), t1, r, col(crisp::alpha(deep, 0)), col(deep), ImDrawFlags_RoundCornersBottom);

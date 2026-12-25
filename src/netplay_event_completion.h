@@ -55,18 +55,22 @@ public:
     void observe(uint32_t sent, uint32_t received, uint32_t host) {
         const uint32_t rtt = received - sent;
         if (rtt > 2000) return;
-        if (sampled_ && received - sampled_at_ < 30000 && rtt > best_rtt_) return;
-        sampled_ = true;
-        sampled_at_ = received;
-        best_rtt_ = rtt;
-        offset_ = host - (sent + rtt / 2);
+        const uint32_t offset = host - (sent + rtt / 2);
+        if (!sampled_ || rtt <= best_rtt_) { take(rtt, offset, received); return; }
+        // The route may have become longer: every 30 seconds the best reading since then counts, never one bad one.
+        if (rtt <= next_rtt_) { next_rtt_ = rtt; next_offset_ = offset; }
+        if (received - sampled_at_ >= 30000) take(next_rtt_, next_offset_, received);
     }
     uint32_t host_ms(uint32_t local) const { return local + offset_; }
     uint32_t round_trip_ms() const { return best_rtt_; }
 
 private:
+    void take(uint32_t rtt, uint32_t offset, uint32_t now) {
+        sampled_ = true; sampled_at_ = now; best_rtt_ = rtt; offset_ = offset; next_rtt_ = UINT32_MAX;
+    }
     bool sampled_ = false;
     uint32_t sampled_at_ = 0, best_rtt_ = 0, offset_ = 0;
+    uint32_t next_rtt_ = UINT32_MAX, next_offset_ = 0;
 };
 
 // The length of a route: the best ping of the last 10 to 20 seconds. A laptop's radio leaves the network twice a
@@ -182,7 +186,7 @@ public:
                 if (now < derby_settle_until_) return false;
             }
             if (active == 1) slots_[last_slot] = {EventFinishState::Survivor, 1};
-        } else if (active != 0 && (!deadline_ || now < deadline_ + kReportSettleUs)) {
+        } else if (active != 0 && !mode_timed_out && (!deadline_ || now < deadline_ + kReportSettleUs)) {
             return false;
         }
         if (active != 0) {

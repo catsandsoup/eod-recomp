@@ -400,12 +400,13 @@ void test_mtu_chunking_128_cars() {
         namespace snap = netplay::snapshot;
         static_assert(kOuterHeaderBytes + snap::kHostHeaderBytes + snap::kMaxCars * snap::kCarBytes <= kMaxDatagramBytes);
         for (size_t i = 0; i < N; ++i) {
-            const auto car = make_car(i);
+            auto car = make_car(i);
+            if (i & 1) car.gear = snap::kAutomatic;   // nearly every car: sent as -8, it exploded on the others' screens
             const auto record = snap::encode(static_cast<uint8_t>(i), 5, car);
             uint8_t slot = 0; uint32_t age = 0; netplay_car::State got{};
             require(snap::decode(record.data(), slot, age, got) && slot == i && age == 5, "K_SNAP record round-trip");
             require(std::fabs(got.pose[9] - car.pose[9]) < .002f && std::fabs(got.vel[0] - car.vel[0]) < .02f &&
-                    got.gear == 2 && got.damage <= car.damage && got.damage > car.damage - .002f &&
+                    got.gear == car.gear && got.damage <= car.damage && got.damage > car.damage - .002f &&
                     got.damage_stage == 1 && got.warp_gen == car.warp_gen, "K_SNAP record fields");
         }
         for (const size_t guests : {size_t(1), size_t(31), size_t(127)}) {

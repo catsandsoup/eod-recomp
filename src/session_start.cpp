@@ -11,6 +11,7 @@
 //             then 0x2A30B0 runs the same track screen (0x2C7340) and event setup (0x120650)
 //   0x120650  per-event setup (EveTracker at 0x3C4BF8 -> contest -> roster -> session description)
 //   0x120BE8  SelectEvent(pos): tracker vtable +0x14 (0x121850: pending = pos) then 0x3C4BE8 = 1, the flag the in-world event list sets
+#include "play_stats.h"
 #include "extras.h"
 #include "added_car_files.h"
 #include "mod_cars.h"
@@ -2265,6 +2266,7 @@ static void record_finish() {
     }
     dares::finish(end);
     g_finish_recorded = true;
+    if (!P.net) play_stats::count(P.req.humans > 1 ? "done:split" : "done:solo");
     if (!P.net && !dares::find(P.req.event)) {  // a dare has its own result page
         g_finished_results = results;
         g_finished_results_ready = true;
@@ -2281,6 +2283,7 @@ extern "C" void f_001039B0(void) {
         if (ee_r32(0x00437BAC) == 0) {
             g_eve_results = race_results::collect(0, false);
             g_eve_results_ready = true;
+            play_stats::count("done:career");
             race_results::log(g_eve_results);
         }
         log("career eve race over -> Unified UI results");
@@ -2305,8 +2308,9 @@ extern "C" void f_001039B0(void) {
 
 // Around the race loop 0x114020 (RunRaceContest). Split-screen never draws the panel above and skips the post-race
 // screen below, so its finish is kept here, while the drivers and cars still exist.
-void session_race_loop_begins() { g_finish_recorded = false; }
+void session_race_loop_begins() { g_finish_recorded = false; play_stats::race_begins(); }
 void session_race_loop_ended() {
+    play_stats::race_ended();
     if (!session_unified_match() || P.net || P.req.humans < 2 || g_finish_recorded || g_unwind_active || ee_r32(0x00437BAC) != 0) return;
     feats::check();
     record_finish();

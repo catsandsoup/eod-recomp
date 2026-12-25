@@ -138,6 +138,8 @@ Sculpt the ground, lay the track, park a few hundred wrecks on it and press **Pl
 
 **Can I play online today?** Yes. Host a lobby, share your code and go.
 
+**Does it send anything?** If the game crashes, it sends the crash details, your hardware and a picture of the race at the next start, never your name. Turn it off in Settings, Help. Play statistics (tracks, cars, modes and mods you play, online and Career, frame rate) are sent only if you say yes.
+
 ---
 
 ## Legal & Credits
@@ -146,6 +148,7 @@ This is an unofficial, non-commercial fan project. It is **not affiliated with o
 
 ### Credits
 
+* **Remaster by Monty Giovenco / catsandsoup.**
 * Built on the original static recompilation work of [eod-recomp by pareidolico](https://github.com/pareidolico/eod-recomp), itself inspired by N64Recomp and Zelda64Recomp.
 * Grown into a full PC & Mac remaster with the Plume renderer, online multiplayer, 128-car grids, new party modes, the Unified Play Hub, the mod library and the World Editor.
 * Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built them.

@@ -74,19 +74,6 @@ struct Index {
     }
 } g_big, g_uicar, g_retail_uicar;
 
-std::string slug(const std::string &name) {
-    std::string s;
-    for (char c : name) if (std::isalnum((unsigned char)c)) s.push_back((char)std::tolower((unsigned char)c));
-    if (s.size() > 2 && s.substr(s.size() - 2) == "mp") s.resize(s.size() - 2);
-    if (s == "home" || s == "homeba1") return "homebase";
-    if (s == "woodly" || s == "afton") return "afton";
-    if (s == "spring1") return "springfield";
-    if (s == "dennis1") return "dennison";
-    if (s == "hastin1") return "hastings";
-    if (s == "mankat1") return "mankato";
-    if (s == "bemidj1") return "bemidji";
-    return s;
-}
 // ---- zlib inflate (RFC 1950/1951), enough for PNG IDAT: stored, fixed and dynamic Huffman blocks.
 struct Inflate {
     const uint8_t *p;
@@ -337,29 +324,18 @@ static std::string (*g_added_picture)(const std::string &) = nullptr;
 void set_added_track_pictures(std::string (*path_of)(const std::string &)) { g_added_picture = path_of; }
 std::string added_track_picture(const std::string &name) { return g_added_picture ? g_added_picture(name) : std::string(); }
 
-Pic track(const std::string &name) {
-    if (g_added_picture)
-        if (const std::string path = g_added_picture(name); !path.empty())
-            if (const Pic p = file(path); p.ok()) return p;
-    const std::string key = "t:" + name;
-    auto it = g_cache.find(key);
-    if (it != g_cache.end()) return it->second;
-    Pic p;
+bool track_art(const std::string &file, int &w, int &h, std::vector<uint8_t> &rgba) {
     std::vector<uint8_t> t;
-    if (g_add && g_big.open("DATA/RES/UIBIG.RES") && (g_big.read("l-" + slug(name) + ".img", t) || g_big.read("l-default.img", t)) && t.size() >= 64 + 1024 + 512 * 512) {
-        const uint32_t w = rd32(&t[0]), h = rd32(&t[4]);
-        if (w == 512 && h == 512) {
-            std::vector<uint32_t> rgba((size_t)w * h);
-            uint32_t pal[256];
-            for (int i = 0; i < 256; i++) { const uint8_t *c = &t[64 + 4 * i]; pal[i] = c[0] | (c[1] << 8) | (c[2] << 16) | 0xFF000000u; }
-            for (size_t i = 0; i < rgba.size(); i++) rgba[i] = pal[t[64 + 1024 + i]];
-            p.tex = g_add((int)w, (int)h, rgba.data());
-            p.v0 = 132.0f / 512; p.v1 = 1;          // the map with the photo and the name label (the top band is a hint text)
-            p.aspect = 512.0f / (512 - 132);
-        }
+    constexpr size_t kTop = 132;  // rows of the driving tip above the map
+    if (!g_big.open("DATA/RES/UIBIG.RES") || !g_big.read(file, t) || t.size() < 64 + 1024 + 512 * 512 || rd32(&t[0]) != 512 || rd32(&t[4]) != 512) return false;
+    w = 512;
+    h = int(512 - kTop);
+    rgba.resize(size_t(w) * size_t(h) * 4);
+    for (size_t i = 0; i < size_t(w) * size_t(h); ++i) {
+        std::memcpy(&rgba[i * 4], &t[64 + 4 * size_t(t[64 + 1024 + kTop * 512 + i])], 3);
+        rgba[i * 4 + 3] = 255;
     }
-    g_cache[key] = p;
-    return p;
+    return true;
 }
 
 Pic car(uint32_t number) {

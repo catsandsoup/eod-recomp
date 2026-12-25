@@ -876,7 +876,7 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
                                  ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
         } else value = c.car ? c.name : "Please wait";
     } else if (!c.picture.empty()) {
-        const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
+        const uint32_t tex = crisp::picture(c.card >= 0 ? c.picture : crisp::small_picture(c.picture), int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
         if (tex) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
         else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
     } else crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
@@ -953,7 +953,7 @@ void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, flo
             art = true;
         }
     } else if (!c.picture.empty() && !contrast_) {
-        if (const uint32_t tex = crisp::picture(c.picture, int(w * u_ * 1.03f + 0.5f), int(tile_h_ * u_ * 1.03f + 0.5f))) { quad_picture(tex, t0, t1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersAll); art = true; }
+        if (const uint32_t tex = crisp::picture(c.card >= 0 ? c.picture : crisp::small_picture(c.picture), int(w * u_ * 1.03f + 0.5f), int(tile_h_ * u_ * 1.03f + 0.5f))) { quad_picture(tex, t0, t1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersAll); art = true; }
     }
     if (art && c.car && c.span > 1) art = false;  // the words have their own room
     if (art) {  // words stay readable over any picture
@@ -1132,7 +1132,7 @@ void Play::draw_seats() {
         if (s.joined) {
             const auto &host = menu_->host();
             std::string pad = s.device == frontend::kKeyboardDevice ? "Keyboard" : frontend::friendly_device_name(host.device[s.device], host.xbox[s.device]);
-            if (pad.empty()) pad = "Controller " + std::to_string(s.device + 1);
+            if (pad.empty() || (pad == "Keyboard" && s.device != frontend::kKeyboardDevice)) pad = "Controller " + std::to_string(s.device + 1);
             if (const auto pic = car_portrait({seat(i).car_model, seat(i).vehicle_num, 0}); pic.ok()) {
                 const float half = w * 0.62f, ph = half * 2 / std::max(0.5f, pic.aspect), py = yy + 172 - ph * 0.5f;  // the portrait has wide empty edges
                 dl_->PushClipRect(P(x, yy), P(x + w, yy + 318), true);
@@ -1148,7 +1148,7 @@ void Play::draw_seats() {
             tx += put(kRow, tx, yy + 180, ink(kText), a) + 12;
             tx += glyph(Key::A, tx, yy + 197, in) + 12;
             put(kRow, tx, yy + 180, ink(kText), b);
-            centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
+            if (frame_.glyphs != Glyphs::Keyboard) centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
         }
         dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : kEdge), 10 * u_, 0, (s.joined ? 3 : 1) * std::max(1.0f, u_));
         spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Empty", "row", X(x), Y(yy), w * u_, h * u_, s.joined});

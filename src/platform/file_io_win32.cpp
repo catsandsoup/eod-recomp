@@ -1,6 +1,13 @@
 // Windows implementation of src/platform/file_io.h.
 #include "platform/file_io.h"
 
+// PrefetchVirtualMemory needs Windows 8 headers; some toolchains default lower.
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602
+#undef _WIN32_WINNT
+#undef WINVER
+#define _WIN32_WINNT 0x0A00
+#define WINVER 0x0A00
+#endif
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

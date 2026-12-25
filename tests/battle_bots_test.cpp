@@ -326,7 +326,7 @@ extern "C" void eod_battle_00119428() { f_00119428_orig(); }
 extern "C" void eod_battle_001116E0() { f_001116E0_orig(); }
 extern "C" void f_0012AEF0_orig() { ++rosterOriginal; std::memset(&g_ee, 0x11, sizeof(g_ee)); g_ee.r[16].ud[0] = 55; }
 void mod_cars_draw_roster(void (*native)(void)) { native(); }  // no added cars
-namespace mod_cars { void assign_field(uint32_t) {} }
+namespace mod_cars { uint32_t disc_drivers() { return 0; } void assign_field(uint32_t) {} }
 extern "C" void f_00167A88_orig() {}
 extern "C" void f_001673B8_orig() {}
 extern "C" void f_00167C70_orig() {

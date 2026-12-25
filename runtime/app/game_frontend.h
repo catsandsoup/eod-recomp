@@ -45,6 +45,7 @@ struct Ending {
     std::string leader_name;
     int still_racing = 0, total = 0;
     int watching_slot = -1;           // the car the camera follows, -1 = my own
+    std::string watching_name;
     bool can_watch = false;           // Command::WatchNext
     int skip_votes = 0, skip_needed = 0;   // Command::SkipResults
     std::string next;                 // what follows

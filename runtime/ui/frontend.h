@@ -121,6 +121,7 @@ struct HostInfo {
     std::string crash_dir;          // directory where automatic crash dumps are saved
     bool pause_supported = true;
     bool visual_inspector_active = false;
+    bool play_stats = false;        // play statistics can be sent: the player is asked once
     std::vector<std::pair<int, int>> resolutions;  // enumerated OS display modes (WxH, sorted)
 };
 
@@ -341,6 +342,8 @@ public:
     int nav_index() const;
     void step_nav(int dir);
     bool first_run() const { return first_run_; }
+    // "Share play statistics?", once, in place of Home. Anything online goes first; then it waits for the next Home.
+    bool asks_play_stats() const { return host_.play_stats && !cfg_.play_stats && !first_run_ && !net_busy_ && !join_attempt_ && home_hub_open() && !over_race(); }
     int browser_category() const { return browser_cat_; }
     void set_browser_category(int c);
     struct BrowserItem {

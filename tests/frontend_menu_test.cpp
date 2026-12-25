@@ -47,6 +47,7 @@ std::string g_game_root;
 namespace menu_model { void orbit(View &, float, float, float) {} void show(std::shared_ptr<const View>) {} bool available() { return false; } }
 namespace menu_car { std::shared_ptr<const Car> get(const Want &) { return {}; } std::shared_ptr<const menu_model::Image> portrait(const Want &) { return {}; } void designs_changed() {} }
 namespace track_film { void set_folder(const std::string &) {} uint32_t play(const std::string &, float) { return 0; } bool still(const std::string &, std::vector<uint8_t> &, int &, int &) { return false; } }
+namespace ui_preview { bool track_art(const std::string &, int &, int &, std::vector<uint8_t> &) { return false; } }
 namespace ui_preview { Pic car(uint32_t) { return {}; } std::string added_track_picture(const std::string &) { return {}; } }
 namespace event_pictures { std::string dare(int) { return {}; } std::string event(const std::string &) { return {}; } std::string party(int) { return {}; } }
 namespace special_events { std::string plain_name(const std::string &e) { return e; } const Restored *restored(const std::string &) { return nullptr; } }
@@ -119,6 +120,10 @@ static void fit_pages(Menu &m) {
 }
 static ImDrawList *canvas() {
     static ImDrawListSharedData shared;
+    if (shared.CircleSegmentMaxError <= 0) {   // the real frame sets these; without them round corners divide by zero, which stops x86
+        shared.CurveTessellationTol = 1.25f;
+        shared.SetCircleTessellationMaxError(0.30f);
+    }
     static ImDrawList list(&shared);
     list._ResetForNewFrame();
     list.PushClipRectFullScreen();
@@ -840,6 +845,33 @@ int main() {
         CHECK(!am.first_run() && a.first_run_done && fx.save && am.nav_index() == 0);
         am.open();
         CHECK(!am.first_run());
+        // Play statistics are asked for once, at Home, only when they can be sent, and are off until a yes.
+        CHECK(!am.asks_play_stats() && a.play_stats == 0);
+        frontend::HostInfo host = am.host();
+        host.play_stats = true;
+        am.set_host(host);
+        am.update(none());
+        CHECK(am.asks_play_stats() && shows(am, "stats_yes") && shows(am, "stats_no"));
+        for (int text : {100, 200}) { a.text_size = text; for (const auto &s : look(am, 1280, 720)) CHECK(s.x >= -1 && s.x + s.w <= 1281 && s.y + s.h <= 721); }
+        a.text_size = 100;
+        am.select_home_nav(3);
+        CHECK(!am.asks_play_stats());  // online is never held up
+        am.select_home_nav(0);
+        look(am);
+        in = none(); in.accept = true;
+        fx = am.update(in);
+        CHECK(a.play_stats == 2 && fx.save && !am.asks_play_stats());  // a hasty second press on Continue is a no
+        am.open();
+        CHECK(!am.asks_play_stats());
+        a.play_stats = 0;
+        am.update(none());
+        press(am, "stats_yes");
+        CHECK(a.play_stats == 1 && !am.asks_play_stats());
+        a.play_stats = 0;
+        am.update(none());
+        in = none(); in.back = true;
+        am.update(in);
+        CHECK(a.play_stats == 2);
         // menu buttons: a taken one swaps, so every action keeps a button; the seat screen follows
         am.set_tab(Tab::Settings);
         in = none(); in.next_tab = true;
@@ -957,6 +989,21 @@ int main() {
         start();
         CHECK(net->count(CK::Start) == 0);
         s.can_start = true;
+        {   // the question about players who are not ready follows them: one gets ready, the last one leaves
+            const auto were = s.players;
+            const size_t starts = net->count(CK::Start);
+            s.can_start = false; s.can_force_start = true;
+            s.players.push_back({2, "CAT", false});
+            start();
+            CHECK(asking(o));
+            s.players[1].ready = true;
+            look(o); o.update(none()); look(o);
+            CHECK(asking(o));
+            s.players.pop_back();
+            o.update(none()); look(o);
+            CHECK(!asking(o) && net->count(CK::Start) == starts);
+            s.players = were; s.can_force_start = false; s.can_start = true;
+        }
         start();
         CHECK(net->got.back().kind == CK::Start);
         for (int i = 0; i < 2; ++i) { in = none(); in.next_tab = true; o.update(in); look(o); }  // past the Eve

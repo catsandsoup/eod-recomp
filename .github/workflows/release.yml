@@ -121,12 +121,13 @@ jobs:
           else
             ${{ matrix.strip }} -o pkg/eod.exe build/eod.exe
             (cd pkg && zip -9 -q ../out/${{ matrix.archive }} eod.exe README.txt licenses/*)
+            (cd build && zip -9 -q ../out/eod-win64-symbols.zip eod.exe)  # names for this build's crash reports (crash_reports keep_symbols)
           fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: out/${{ matrix.archive }}
+          path: out/*
           retention-days: 3
 
   build-macos-arm64:
@@ -212,8 +213,8 @@ jobs:
             tag="build-$GITHUB_RUN_NUMBER"
           fi
           cd out
-          sha256sum eod-win64.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg > SHA256SUMS
-          files="eod-win64.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg SHA256SUMS"
+          sha256sum eod-win64.zip eod-win64-symbols.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg > SHA256SUMS
+          files="eod-win64.zip eod-win64-symbols.zip eod-linux-x86_64.tar.gz eod-macos-arm64.dmg SHA256SUMS"
           case "$tag" in
             v1.1.1|v1.1.1-*)
               gh release create "$tag" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \

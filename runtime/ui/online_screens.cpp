@@ -8,6 +8,7 @@
 #include "../../src/mutator_schema.h"
 #include "../../src/netplay_invariants.h"
 #include "../../src/netplay_online_wire.h"
+#include "../../src/join_link.h"
 #include "../../src/special_events.h"
 #include "../../src/netplay_hooks.h"
 #include "event_pictures.h"
@@ -17,7 +18,7 @@
 
 namespace online_screens {
 // What went wrong, from the session's own sentence.
-enum class OnlineError { None, Generic, NotFound, Full, Version, Content, Removed, HostLeft, ConnectionLost, TimedOut, EventRunning, Password, FriendsOnly };
+enum class OnlineError { None, Generic, NotFound, Full, Locked, Version, Content, Removed, HostLeft, ConnectionLost, TimedOut, EventRunning, Password, FriendsOnly };
 static bool has(const std::string &s, const char *needle) { return s.find(needle) != std::string::npos; }
 static OnlineError classify_online_error(const std::string &m, bool can_match_content) {
     if (m.empty()) return OnlineError::None;
@@ -29,6 +30,7 @@ static OnlineError classify_online_error(const std::string &m, bool can_match_co
     if (has(m, "Lost connection") || has(m, "stopped receiving") || has(m, "Could not reach the internet")) return OnlineError::ConnectionLost;
     if (has(m, "different game version") || has(m, "older lobby")) return OnlineError::Version;
     if (has(m, "is full")) return OnlineError::Full;
+    if (has(m, "has locked")) return OnlineError::Locked;
     if (has(m, "event is running")) return OnlineError::EventRunning;
     if (has(m, "not found") || has(m, "not hosting right now") || has(m, "Garage Code") || has(m, "not in your list"))
         return OnlineError::NotFound;
@@ -105,6 +107,7 @@ class Online final : public ScreenPage {
         fx_ = &fx;
         sound_ = Sound::None;
         sync();
+        refresh_unready();
         if (!dialog_open_) if (const std::string why = menu.take_launch_error(); !why.empty()) open({.title = "The race did not start", .text = why, .options = {{"Close", "", {}}}});
         if (chat_types(in)) {}
         else if (typing_.on && !dialog_open_) type(in);
@@ -403,7 +406,8 @@ class Online final : public ScreenPage {
         const auto kind = classify_online_error(s_.error, s_.can_match_content);
         std::string title = "Could not connect", text = s_.error, again = "Try again";
         switch (kind) {
-        case OnlineError::Full: title = "This lobby is full or locked"; text = "A seat may open after this race."; break;
+        case OnlineError::Full: title = "This lobby is full"; text = "A seat may open after this race."; break;
+        case OnlineError::Locked: title = "This lobby is locked"; text = "The host can unlock it for you."; break;
         case OnlineError::Version: title = "Different versions"; text = "You and the host have different versions of the game. Update the older one, then join again."; again.clear(); break;
         case OnlineError::NotFound: if (!typed_) { title = "This lobby has closed"; text.clear(); again.clear(); break; } title = "No lobby with that code"; text = "Check the five letters with the host. A code stops working when the lobby closes."; again = "Type it again"; break;
         case OnlineError::Content: title = "Different mods"; again = s_.can_match_content ? "Restart and join again" : "Try again"; break;
@@ -497,12 +501,27 @@ class Online final : public ScreenPage {
         }
         if (s_.can_start) { start(false); return; }
         if (!s_.can_force_start) { sound_ = Sound::Error; say(s_.status.empty() ? "Not everyone is here yet" : s_.status); return; }
+        ask_unready();
+    }
+    void ask_unready() {
         const auto who = waiting();
         std::string names;
         for (size_t i = 0; i < std::min<size_t>(5, who.size()); ++i) names += (i ? ", " : "") + who[i];
         if (who.size() > 5) names += " and " + std::to_string(who.size() - 5) + " more";
+        asked_ = who;
         open({.title = who.size() == 1 ? "1 player is not ready" : std::to_string(who.size()) + " players are not ready", .text = names + ".",
               .options = {{"Wait for them", "", {}}, {"Start without them", "", [this] { start(true); }}}, .back = "Wait"});
+    }
+    std::vector<std::string> asked_;   // the players the open question is about
+    void refresh_unready() {           // they get ready or leave while the host decides
+        if (asked_.empty()) return;
+        if (!dialog_open_ || dialog_.back != "Wait") { asked_.clear(); return; }
+        const auto who = waiting();
+        if (who == asked_) return;
+        const int focus = dialog_.focus;
+        if (who.empty()) { asked_.clear(); close_dialog(); say("Everyone is ready"); return; }
+        ask_unready();
+        dialog_.focus = focus;
     }
     void start(bool force) { send(CK::Start, "", force); }
     void write() { write_chat(track_picture(s_.track_pic)); }
@@ -690,7 +709,7 @@ class Online final : public ScreenPage {
         for (const int n : {3, 5, 7}) d.options.push_back({std::to_string(n) + " events", "", [this, n] { evening("mix:" + std::to_string(n)); choose("lob1", "ev0"); }});
         open(std::move(d));
     }
-    static constexpr std::array<const char *, 3> kWho{"public", "code", "friends"}, kWhoNames{"Everyone", "With the code", "Past players"};
+    static constexpr std::array<const char *, 3> kWho{"public", "code", "friends"}, kWhoNames{"Everyone", "By code", "Past players"};
     Screen eve() {
         const auto &e = s_.evening;
         const int people = int(who_.size()), done = e.running ? e.next : e.stage == Stage::Over ? int(e.plan.size()) : 0;
@@ -1053,6 +1072,7 @@ class Online final : public ScreenPage {
         }
         if (!s_.code.empty()) {
             a.push_back(flips("hide_code", "Hide the code", "Leaves the code out of the corner, for streaming.", menu_->garage_code_hidden(), Done([this] { menu_->hide_garage_code(!menu_->garage_code_hidden()); })));
+            a.push_back(action("invite", "Copy invite link", "Paste it into Discord or any chat. It opens the game in this lobby.", [this] { ImGui::SetClipboardText(join_link::web(s_.code).c_str()); say("Copied the invite link"); }));
             a.push_back(action("copy", "Copy the code", "Paste it into a message to your friends.", [this] { ImGui::SetClipboardText(s_.code.c_str()); say(menu_->garage_code_hidden() ? "Copied the code" : "Copied " + s_.code); }));
         }
         Item bye = action("leave", s_.is_host && who_.size() < 2 ? "Close lobby" : "Leave lobby", s_.is_host ? "If others are here, one of them becomes the host." : "You can come back with the code.", [this] { leave(); });

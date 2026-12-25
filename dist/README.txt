@@ -1,4 +1,5 @@
-Eve of Destruction Remaster
+Eve of Destruction Remaster 1.2
+Remaster by Monty Giovenco / catsandsoup
 Windows x64
 https://github.com/catsandsoup/eod-recomp
 
@@ -38,6 +39,17 @@ Others silences incoming speech and Deafen also switches off transmission.
 SETTINGS
 Change graphics, controls, mods and audio in the remaster menu.
 eodsetup.exe also provides Windows setup and save-import tools.
+
+CRASH REPORTS
+If the game crashes, it sends the crash details, your computer's hardware
+and a picture of the race to the developer at the next start, without your
+name. To turn this off: Settings, Help, Send crash reports.
+
+PLAY STATISTICS
+The game asks once if it may send what you play and for how long, how online,
+Career and mods go, and how it runs on your computer. Never your name, chat
+or lobby codes. Nothing is sent unless you say yes. To change it: Settings,
+Help, Share play statistics.
 
 Bring your own North American PS2 copy (SLUS_209.10 v1.00).
 No game data is included.

@@ -1,4 +1,5 @@
 #include "log.h"
+#include "crash_context.h"
 
 #include <algorithm>
 #include <atomic>
@@ -468,6 +469,7 @@ void fatal(const char *fmt, ...) {
             std::fflush(stderr);
         }
     }
+    if (crash_context::on_fatal) crash_context::on_fatal(buf);
     platform_fatal_message(buf);
 #if defined(_WIN32) && defined(EOD_R7_RELEASE)
     // The player already acknowledged the fatal dialog. Avoid a second CRT crash dialog.

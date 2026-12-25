@@ -6,6 +6,8 @@
 #include "core/config.h"
 #include "core/crash_handler.h"
 #include "core/log.h"
+#include "../src/crash_report_upload.h"
+#include "../src/play_stats.h"
 
 #include <atomic>
 #include <cstdio>
@@ -49,6 +51,63 @@ static std::string read_all(const fs::path &p) {
     std::ostringstream ss;
     ss << in.rdbuf();
     return ss.str();
+}
+
+// Nothing that names a player, a computer or a lobby leaves in a crash report; what explains the crash stays.
+static void test_personal_data_removed() {
+    const std::string out = crash_reports::without_personal_data(
+        "SessionLog: /Users/jsmith/Library/x.log\nMinidump: C:\\Users\\John Smith\\AppData\\eod.dmp\nC:/Users/jsmith/eod\n"
+        "peer 203.0.113.77:27015 via 2001:db8:0:1:2:3:4:5 and fe80::1c2a\nJoining Garage Code K7QD2\nlobby_name=x code=ZZ9QX token: abc.def-123\n"
+        "driver=\"Speedy Pete\" car=\"Hearse\" laps=3\n[chat] Speedy: meet me at 5\nmail bob@example.org\n"
+        "Smithy-PC joined, SPEEDKING won\n[2026-12-25 16:30:59] [core] ok\n#01 eod.exe+0x1234\n5 eod 0x01 _ZN8netplay7Session4tickEv + 12\n",
+        {"Smithy-PC", "SpeedKing", "", "a.b"});
+    for (const char *gone : {"jsmith", "John Smith", "203.0.113", "2001:db8", "1c2a", "K7QD2", "ZZ9QX", "abc.def", "Pete", "meet me", "bob@", "Smithy", "SPEEDKING"}) {
+        if (out.find(gone) != out.npos) { std::fprintf(stderr, "still there: %s\n%s\n", gone, out.c_str()); ++g_failures; }
+    }
+    for (const char *kept : {"Library/x.log", "AppData\\eod.dmp", "car=\"Hearse\" laps=3", "[2026-12-25 16:30:59]", "eod.exe+0x1234", "_ZN8netplay7Session4tickEv + 12"}) {
+        if (out.find(kept) == out.npos) { std::fprintf(stderr, "lost: %s\n%s\n", kept, out.c_str()); ++g_failures; }
+    }
+}
+
+// Play statistics: no file and no row before a yes, only plain words in a row, each part once, all gone after a no.
+static void test_play_stats() {
+    const fs::path file = fs::temp_directory_path() / "eod_play_stats_test.json";
+    std::error_code ec;
+    fs::remove(file, ec);
+    const std::string path = file.string(), day = "2026-12-25", later = "2026-12-26";
+    play_stats::Book book;
+    book.open(path, false);
+    book.add(day, "race:solo", 1);
+    book.save();
+    CHECK(book.next(day).empty() && !fs::exists(file));
+
+    book.open(path, true);
+    book.about({{"version", "1.2"}, {"os", "windows"}, {"gpu", play_stats::gpu_name("NVIDIA GeForce RTX 3060 | 10DE 0x1234 | driver x")}, {"screen", play_stats::screen_class(1920, 1080)}, {"nickname", "Speedy Pete"}});
+    for (const char *k : {"track:Anoka", "mode:No-Rules Race", "car:Hearse"}) book.add(day, k, 2);
+    for (const char *k : {"track:C:\\Users\\pete", "chat:hi@example.org", "Pete", "track:one\ntwo", "car:a name that is far too long to be one of the game", "x:\"quoted\""}) book.add(day, k, 1);
+    book.state(day, {{"eves", 12}, {"has:Hearse", 1}, {"mail:a@b.c", 1}});
+    const std::string row = book.next(day);
+    for (const char *kept : {"\"track:Anoka\":2", "\"mode:No-Rules Race\":2", "\"eves\":12", "\"day\":\"2026-12-25\"", "\"part\":1", "NVIDIA GeForce RTX 3060\"", "1080p"}) CHECK(row.find(kept) != row.npos);
+    for (const char *gone : {"Users", "example", "Pete", "two", "far too", "quoted", "a@b", "nickname", "driver"}) CHECK(row.find(gone) == row.npos);
+    CHECK(row.size() < 600);
+    // Nobody answered: the same part again, also after a restart; what comes later is the next part.
+    book.answered(false);
+    book.add(day, "race:solo", 1);
+    book.save();
+    play_stats::Book again;
+    again.open(path, true);
+    CHECK(again.next(later) == row);
+    again.answered(true);
+    const std::string second = again.next(later);
+    CHECK(second.find("\"part\":2") != second.npos && second.find("Anoka") == second.npos && second.find("race:solo") != second.npos);
+    again.answered(true);
+    CHECK(again.next(later).empty());
+    // Whatever a message of a failed join holds, only a fixed word leaves.
+    CHECK(play_stats::join_reason("The host has a different game version. Host runs 1.1") == "version");
+    CHECK(play_stats::join_reason("Lobby not found. Check the Garage Code, then try again.") == "not found");
+    CHECK(play_stats::join_reason("Pete's secret lobby") == "other");
+    again.open(path, false);
+    CHECK(!fs::exists(file) && again.next(later).empty());
 }
 
 static void fake_ee_state_dump(FILE *out) {
@@ -392,6 +451,8 @@ int main(int argc, char **argv) {
     test_persistent_logging_and_rotation(root);
     test_verbose_mode(root);
     test_crash_rotation(root);
+    test_play_stats();
+    test_personal_data_removed();
 #ifdef _WIN32
     test_crash_dump_mode(utf8_args[0].c_str(), root, "seh", "--trigger-seh-crash", "EXCEPTION_ACCESS_VIOLATION");
 #else

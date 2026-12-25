@@ -15,6 +15,10 @@ struct CrashHandlerConfig {
 
 void crash_handler_init(const CrashHandlerConfig &cfg);
 void crash_handler_shutdown();
+// The game stands still: writes where into `path` (Windows: small dump of every thread; others: the stack of `thread`,
+// which a signal interrupts). Not from the thread that stands still.
+void crash_handler_watch_this_thread();
+void crash_handler_write_freeze(const char *path);
 std::string crash_handler_dir();
 std::string crash_handler_last_report_path();
 std::string crash_handler_last_dump_path();

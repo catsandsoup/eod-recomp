@@ -6,6 +6,7 @@
 //   physics master: contiguous 0xB0-byte records at *(0x494D30), count *(0x494D28):
 //   +0x00 position, +0x10/+0x20/+0x30 rotation rows, +0x40 quaternion xyzw, +0x50 linear
 //   velocity, +0x60 angular velocity. The car's copies are refreshed from it every step.
+#include <cmath>
 #include <cstdint>
 #include <vector>
 #include "netplay_puppet.h"
@@ -35,6 +36,10 @@ void write_controls(uint32_t car, const State &s);
 void release_controls(uint32_t car);
 void write_condition(uint32_t car, const State &s);
 void write(uint32_t car, const State &s);   // body record + car copies
+// A wheel remembers the ground it last stood on. Moved to lower ground with that memory, a car counts as metres underground
+// and is shot into the air. Until the next ground lookup the wheels of this body hang free.
+void lift_wheels(uint32_t body);
+void set_down(uint32_t car, const State &s);
 void before_step();                         // world-step wrapper hooks
 void after_step();
 
@@ -77,6 +82,12 @@ public:
     State advance(int buffer_ms = 100, float proximity = 0, unsigned rtt_ms = 0);
     bool stalled() const { return steps_since_sample_ == kStallSteps; }
     void follow_native(const State &s) { shown_ = s; rest_springs(); }
+    // First update of a race: the car has rolled off the grid by itself, so glide from there. A car metres off is placed.
+    void start_from(const State &s) {
+        if (shown_init_ || ring_.empty()) return;
+        const float *at = ring_.back().s.pose;
+        if (std::hypot(at[9] - s.pose[9], at[10] - s.pose[10], at[11] - s.pose[11]) < 3.f) { follow_native(s); shown_init_ = true; }
+    }
     // The game's own physics moved this car for a while (a crash): go on from there without a jump.
     void resume(const State &s) { restart_timeline(); steps_since_sample_ = 0; follow_native(s); shown_init_ = true; }
     void reset() { restart_timeline(); shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }
@@ -92,7 +103,7 @@ private:
     uint32_t steps_ = 0;                           // local world steps, the clock arrivals are measured on
     float offset_ = 0, jitter_ = 0, spacing_ = 2;  // sender tick minus local step; lateness; gap between snapshots
     unsigned steps_since_sample_ = 0;
-    bool head_init_ = false, shown_init_ = false;
+    bool head_init_ = false, shown_init_ = false, clock_ = false;
     bool warp_gen_init_ = false;
     uint8_t warp_gen_ = 0;
     State shown_;
@@ -101,7 +112,7 @@ private:
     void rest_springs() {
         for (int i = 0; i < 3; ++i) { fix_vel_[i] = fix_turn_[i] = 0; path_vel_[i] = shown_.vel[i]; path_turn_[i] = shown_.ang[i]; }
     }
-    void restart_timeline() { ring_.clear(); head_init_ = false; jitter_ = 0; spacing_ = 2; }
+    void restart_timeline() { ring_.clear(); head_init_ = clock_ = false; jitter_ = 0; spacing_ = 2; }
     State sample(float tick) const;
 };
 }  // namespace netplay_car
