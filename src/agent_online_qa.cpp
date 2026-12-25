@@ -574,7 +574,7 @@ Json set_race(const Json &a, Host &h) {
         mode = least_used(names, "mode");
     } else if (mode.find(':') == std::string::npos && !here.empty()) {
         const auto it = std::find_if(here.begin(), here.end(), [&](const std::string &m) { return lower(m) == lower(mode) || (lower(mode) == "battle" && m.rfind("Battle", 0) == 0); });
-        static const char *const party[] = {"tips", "infection", "destructionware", "fiesta roulette", "chain gang"};
+        static const char *const party[] = {"tips", "infection", "destructionware", "fiesta roulette"};
         const bool is_party = std::any_of(std::begin(party), std::end(party), [&](const char *p) { return lower(mode).find(p) != std::string::npos; });
         if (it == here.end() && !is_party) fail("\"" + mode + "\" is not a mode of " + track + ". It has: " + Json(here).dump());
     }

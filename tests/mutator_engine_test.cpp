@@ -553,6 +553,7 @@ void test_presets_and_trigger_wire_codec() {
     require(!mutator::build_preset(mutator::PRESET_STANDARD, cfg), "Standard preset yields no mutator config");
     require(!mutator::preset_offered(mutator::PRESET_RETIRED) && !mutator::build_preset(mutator::PRESET_RETIRED, cfg), "Battle Royale is not offered");
     for (uint8_t id = mutator::PRESET_TIPS_TAG; id < mutator::PRESET_COUNT; ++id) {
+        if (!mutator::preset_offered(id)) { mutator::GametypeConfig none; require(!mutator::build_preset(id, none), "a retired mode builds nothing"); continue; }
         mutator::GametypeConfig p;
         require(mutator::build_preset(id, p), "built-in preset constructs cleanly");
         netplay::Writer w;
@@ -909,10 +910,23 @@ void test_tips_hot_potato_tag() {
     eng.clear_config();
 }
 
+static mutator::GametypeConfig chained_pairs_mode() {
+    using namespace mutator;
+    GametypeConfig cfg;
+    cfg.id = "chained_pairs";
+    cfg.name = "Chained pairs";
+    cfg.default_track = "Anoka";
+    cfg.base_rule_flags = RF_CHAIN_TETHER;
+    cfg.base_feats = FB_TURBO;
+    cfg.base_traits.damage_taken_scale = 0.75f;
+    cfg.base_traits.torque_scale = 1.25f;
+    cfg.sanitize();
+    return cfg;
+}
+
 void test_mode_weapon_suppression_policy() {
     // Pure driving/tag/chain modes suppress weapon launchers; Fiesta/BR/Infection/DestructionWare enable them.
     require(!mutator::preset_uses_weapons(mutator::PRESET_TIPS_TAG), "Tips (Tag) suppresses weapon launchers");
-    require(!mutator::preset_uses_weapons(mutator::PRESET_CHAIN_GANG), "Chain Gang suppresses weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_INFECTION), "Infection enables weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_DESTRUCTIONWARE), "DestructionWare enables weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_FIESTA_ROULETTE), "Fiesta Roulette enables weapon launchers");
@@ -922,7 +936,7 @@ void test_mode_weapon_suppression_policy() {
     require(mutator_hooks::suppress_weapons, "Engine sets suppress_weapons for Tips (Tag)");
     eng.set_config(mutator::make_fiesta_roulette_preset());
     require(!mutator_hooks::suppress_weapons, "Engine enables weapons for Fiesta Roulette");
-    eng.set_config(mutator::make_chain_gang_preset());
+    eng.set_config(chained_pairs_mode());
     require(mutator_hooks::suppress_weapons, "Engine sets suppress_weapons for Chain Gang");
     eng.clear_config();
     require(!mutator_hooks::suppress_weapons, "clear_config resets suppress_weapons");
@@ -932,7 +946,7 @@ void test_json_serialize_roundtrip() {
     require(mutator::slugify_gametype_id("My Crazy Tag! #2") == "my_crazy_tag_2", "slugify_gametype_id normalizes cleanly");
     require(mutator::slugify_gametype_id("   ") == "custom_mode", "slugify_gametype_id handles blank input");
 
-    for (uint8_t pid = mutator::PRESET_TIPS_TAG; pid <= mutator::PRESET_CHAIN_GANG; ++pid) {
+    for (uint8_t pid = mutator::PRESET_TIPS_TAG; pid <= mutator::PRESET_FIESTA_ROULETTE; ++pid) {
         mutator::GametypeConfig orig;
         require(mutator::build_preset(pid, orig), "build_preset succeeds");
         const std::string json = mutator::serialize_gametype_json(orig);

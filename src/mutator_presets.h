@@ -14,18 +14,18 @@ namespace mutator {
 
 enum PresetId : uint8_t {
     PRESET_STANDARD = 0,
-    PRESET_RETIRED = 1,   // was Battle Royale, not offered; saves and lobbies carry these numbers, so it stays unused
+    PRESET_RETIRED = 1,   // was Battle Royale; saves and lobbies carry these numbers, so a retired one stays unused
     PRESET_TIPS_TAG = 2,
     PRESET_INFECTION = 3,
     PRESET_DESTRUCTIONWARE = 4,
     PRESET_FIESTA_ROULETTE = 5,
-    PRESET_CHAIN_GANG = 6,
+    PRESET_RETIRED_2 = 6,   // was Chain Gang; it comes back as a Chain Race with players chained together
     PRESET_CUSTOM_JSON = 7,
     PRESET_COUNT = 8,
 };
 
 inline uint8_t preset_count() { return PRESET_COUNT; }
-inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id != PRESET_RETIRED; }
+inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id != PRESET_RETIRED && id != PRESET_RETIRED_2; }
 
 inline const char *preset_label(uint8_t id) {
     switch (id) {
@@ -34,7 +34,6 @@ inline const char *preset_label(uint8_t id) {
     case PRESET_INFECTION:       return "INFECTION (TAG)";
     case PRESET_DESTRUCTIONWARE: return "DESTRUCTIONWARE";
     case PRESET_FIESTA_ROULETTE: return "FIESTA ROULETTE";
-    case PRESET_CHAIN_GANG:      return "CHAIN GANG";
     case PRESET_CUSTOM_JSON:     return "CUSTOM JSON";
     default:                     return "STANDARD (VANILLA)";
     }
@@ -47,7 +46,6 @@ inline const char *preset_description(uint8_t id) {
     case PRESET_INFECTION:       return "Halo-style Infection tag: Alpha Infected hunts Survivors. Contact converts!";
     case PRESET_DESTRUCTIONWARE: return "Fast 25s micro-rounds: Low-G Chicken Sumo, One-Hit Suicide & Raining Chickens.";
     case PRESET_FIESTA_ROULETTE: return "Randomizes weapons, gravity, mass, grip & speed traits every 20 seconds.";
-    case PRESET_CHAIN_GANG:      return "Pairs drivers together with live spring-damper chain tethers + Turbo.";
     case PRESET_CUSTOM_JSON:     return "Loads EOD_GAMETYPE_JSON or mods/gametypes/custom.json (falls back to DestructionWare).";
     default:                     return "";
     }
@@ -56,7 +54,6 @@ inline const char *preset_description(uint8_t id) {
 inline bool preset_uses_weapons(uint8_t id) {
     switch (id) {
     case PRESET_TIPS_TAG:
-    case PRESET_CHAIN_GANG:
         return false;
     default:
         return true;
@@ -242,19 +239,6 @@ inline GametypeConfig make_fiesta_roulette_preset() {
     return cfg;
 }
 
-inline GametypeConfig make_chain_gang_preset() {
-    GametypeConfig cfg;
-    cfg.id = "chain_gang_demolition";
-    cfg.name = "Chain Gang";
-    cfg.default_track = "Anoka";
-    cfg.base_rule_flags = RF_CHAIN_TETHER;
-    cfg.base_feats = FB_TURBO;
-    cfg.base_traits.damage_taken_scale = 0.75f;
-    cfg.base_traits.torque_scale = 1.25f;
-    cfg.sanitize();
-    return cfg;
-}
-
 // Build GametypeConfig for a preset ID. Returns false for PRESET_STANDARD (vanilla).
 inline bool build_preset(uint8_t id, GametypeConfig &out) {
     switch (id) {
@@ -271,9 +255,6 @@ inline bool build_preset(uint8_t id, GametypeConfig &out) {
         return true;
     case PRESET_FIESTA_ROULETTE:
         out = make_fiesta_roulette_preset();
-        return true;
-    case PRESET_CHAIN_GANG:
-        out = make_chain_gang_preset();
         return true;
     case PRESET_CUSTOM_JSON: {
         const char *env_path = std::getenv("EOD_GAMETYPE_JSON");

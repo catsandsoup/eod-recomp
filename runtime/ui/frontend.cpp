@@ -394,7 +394,6 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             {mutator::PRESET_DESTRUCTIONWARE, "Woodly",      true},
             {mutator::PRESET_INFECTION,       "Hastings",    false},
             {mutator::PRESET_FIESTA_ROULETTE, "Ashland", false},
-            {mutator::PRESET_CHAIN_GANG,      "Mankato",     false},
         };
         for (const auto &p : kParty) {
             BrowserItem it;

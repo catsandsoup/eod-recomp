@@ -514,7 +514,7 @@ DARES: game_launch {"player_data":false,"race":{"mode":"action","track":"Gilroy"
 DARES ONLINE: on the host click dare, click dare:N (scroll with down until it is listed), enter; both games then show the dare's own car. A win is kept only from the final results. DARES IN SPLIT-SCREEN: controllers 4, Dares page, space, row:players, each controller presses a, controller 1 presses start twice.
 PHOTOS: race_photos {"folder":DIR,"name":"figure8"}. An event picture goes to runtime/ui/pictures/NAME.jpg, 1600 wide; the build adds every file there and runtime/ui/event_pictures.cpp says which event shows it.
 DRIVE: ai_drives:false, then game_pad {"steps":[{"buttons":["a"],"lx":-0.4,"frames":120}]}. game_ui shows the pause page after start.
-PARTY MODES start from the menu: home_card:2, mode, e, e, then preset:2 Tips, 3 Infection, 4 DestructionWare, 5 Fiesta Roulette, 6 Chain Gang; track, track:NAME; s starts. Launch with ai_drives:true.
+PARTY MODES start from the menu: home_card:2, mode, e, e, then preset:2 Tips, 3 Infection, 4 DestructionWare, 5 Fiesta Roulette; track, track:NAME; s starts. Launch with ai_drives:true.
 SPLIT-SCREEN: controllers 2 to 4 and race.humans.
 SPREAD: at least three tracks, 24 to 80 cars, never the same track every run.)"},
         {"paint", R"(CHECK after any change: paint_check with input mouse, then input controller. ok must be true for both. It chooses, moves, cancels, places, undoes and redoes with real input and compares a full repaint.

@@ -271,7 +271,7 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "ChickenReload")) { const float r = (float)atof(v.c_str()); if (r >= 0.25f && r <= 10.0f) c.chicken_reload = r; }
             else if (ieq(k, "BattleBots")) c.battle_bots = to_bool(v);
             else if (ieq(k, "SinglePlayerBattle") || ieq(k, "SPBattle")) c.sp_battle_mode = to_bool(v);
-            else if (ieq(k, "OfflineGametype")) { c.offline_gametype = num(0, 15); if (c.offline_gametype == 1) c.offline_gametype = 0; }   // 1 was Battle Royale
+            else if (ieq(k, "OfflineGametype")) { c.offline_gametype = num(0, 15); if (c.offline_gametype == 1 || c.offline_gametype == 6) c.offline_gametype = 0; }   // were Battle Royale and Chain Gang
             else if (ieq(k, "OfflineAIBots")) c.offline_ai_bots = num(0, static_cast<int>(battle_layout::kMaxCars) - 1);
             else if (ieq(k, "FeatPrizes")) c.feat_prizes = (uint32_t)std::strtoul(v.c_str(), nullptr, 0) & 0x7E4u;
             else if (ieq(k, "Invincible") || ieq(k, "GodMode")) c.cheat_invincible = to_bool(v);

@@ -56,7 +56,7 @@ constexpr Words2 kModes[] = {
 constexpr Words2 kParty[] = {  // by mutator::PRESET_*
     {"Standard", "The original rules."}, {"", ""}, {"Tips", "One car is tagged. Hit another car to pass it on before time runs out."},
     {"Infection", "One car starts infected. Every car it hits is infected too."}, {"DestructionWare", "The rules change every 25 seconds."},
-    {"Fiesta Roulette", "Weapons, gravity and grip change every 20 seconds."}, {"Chain Gang", "You are chained to another car. Everyone has turbo."}, {"My own mode", "Your own rules."}};
+    {"Fiesta Roulette", "Weapons, gravity and grip change every 20 seconds."}, {"", ""}, {"My own mode", "Your own rules."}};
 struct RuleWords { const char *id, *name, *about; float low = 0, high = 0; bool rolled = false; };  // the range, for its bar; rolled: Fiesta Roulette picks it
 constexpr RuleWords kRules[] = {
     {"draft_fuse", "Fuse", "How long the tagged car has before it blows.", 5.0f, 120.0f}, {"draft_storm_r", "Safe zone size", "How big the safe zone is at the start.", 20.0f, 250.0f},
