@@ -86,17 +86,18 @@ inline uint32_t resolve_grid_driver_count(uint32_t local_humans, uint32_t remote
 // - 1..kMaxLobbyCapacity slots
 // - every non-AI owner is < kMaxLobbyCapacity and appears at most once
 // - host (owner 0) and the local guest (local_id) are both present
+// - a watcher has no seat: local_id is not looked at
 template <typename SlotT>
-inline bool validate_guest_roster(const std::vector<SlotT> &slots, uint8_t local_id,
+inline bool validate_guest_roster(const std::vector<SlotT> &slots, uint8_t local_id, bool watcher = false,
                                   size_t max_slots = LobbyInvariants::kMaxLobbyCapacity) {
-    if (slots.empty() || slots.size() > max_slots || local_id == 0 || local_id >= max_slots) return false;
+    if (slots.empty() || slots.size() > max_slots || (local_id == 0 && !watcher) || local_id >= max_slots) return false;
     std::array<bool, LobbyInvariants::kMaxLobbyCapacity> seen{};
     for (const auto &s : slots) {
         if (s.owner == LobbyInvariants::kAiOwner) continue;
         if (s.owner >= max_slots || seen[s.owner]) return false;
         seen[s.owner] = true;
     }
-    return seen[0] && seen[local_id];
+    return seen[0] && (watcher || seen[local_id]);
 }
 
 // Deterministic per-tick boundary state machine for both in-process online

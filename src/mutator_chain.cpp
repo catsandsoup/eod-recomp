@@ -41,7 +41,8 @@ void ChainSystem::reset() {
 void ChainSystem::setup_pairs(uint32_t slot_count, float rest_len_m, float stiffness, float damping) {
     pairs_.clear();
     const uint32_t count = std::min<uint32_t>(slot_count, kMaxSlots);
-    for (uint32_t i = 0; i + 1 < count && pairs_.size() < kMaxChainPairs; i += 2) {
+    // With an odd grid the car left alone is the first slot, a computer driver offline: the player has the last one.
+    for (uint32_t i = count & 1u; i + 1 < count && pairs_.size() < kMaxChainPairs; i += 2) {
         ChainPair p;
         p.slot_a = static_cast<uint8_t>(i);
         p.slot_b = static_cast<uint8_t>(i + 1);

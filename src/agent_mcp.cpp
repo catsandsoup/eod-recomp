@@ -28,6 +28,9 @@
 #include <netinet/in.h>
 #include <spawn.h>
 #include <sys/socket.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -116,6 +119,13 @@ bool process_alive(long pid) {
 #else
     int status = 0;
     if (waitpid(pid_t(pid), &status, WNOHANG) == pid_t(pid)) return false;
+#ifdef __APPLE__
+    // Started by another server that has not collected it yet: a closed game still answers kill().
+    int query[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, int(pid)};
+    kinfo_proc info{};
+    size_t size = sizeof info;
+    if (sysctl(query, 4, &info, &size, nullptr, 0) == 0 && (size == 0 || info.kp_proc.p_stat == SZOMB)) return false;
+#endif
     return kill(pid_t(pid), 0) == 0;
 #endif
 }
@@ -462,6 +472,7 @@ TEXT FIELD: click it, game_text, enter. escape cancels.
 CHECK every changed control: it does something visible with mouse, keys and pad; back returns where it came from; nothing is cut off at 1280x720 and 1920x1080; no original game menu ever shows.)"},
         {"online", R"(START: online_start {"guests":1}: games "host" and "guest" are in one lobby on a private relay. Nothing leaves this computer. End: online_stop.
 LATE ARRIVAL: online_start {"guests":0}, press s, then online_join {"game":"guest","code":CODE}.
+WATCH A RACE: host clicks solo (Race now), a second game joins with online_join, then clicks watch. online_state shows "watching": spectator, slot, camera, still_racing. Enter or e: next car, q: car before, space: camera, r: free camera (w a s d q e, arrows, mouse), escape: pause page. Finished and wrecked drivers have the same keys.
 READ: online_state per game. phase: lobby, loading, racing, results, error. eve.stage: lobby, waiting_race, countdown, starting, racing, over. Compare host and guest: plan, votes, table, results and chat must be equal. "me" and "ready" differ.
 LOBBY TABS in order: Race, Eve, Players, Rules, Lobby. e goes right, q left. The host and guest see the same tabs; a guest cannot change the race.
 FLOWS a player takes:
@@ -476,10 +487,12 @@ EDGES worth a run: guest joins mid-race; guest leaves and returns; host leaves m
 TRAPS: a lobby code changes per lobby. A stray enter on the Online page hosts a lobby. Joining needs the same game version and mods.)"},
         {"races", R"(START: game_launch {"race":{"mode":"action","track":"Hastings","event":"Shortcut Race","car":"Hurricane","ai":39,"laps":3}}; track, event and car are required. ai_drives (default) lets the computer drive your seat. Wrong names show in problems. Then game_wait {"screen":"race_live","timeout_s":40} before you measure.
 JUDGE: race_measure {"seconds":45}: laps, distance from the line, stuck, fallen, reversed cars, speed, frame rate. per_car for rows, jumps for hops and late steps.
-FINISH: race_finish {"win":true} plays the event out and returns places and what was recorded. over:false means call it again. Without win it only watches.
+FINISH: race_finish {"win":true} plays the event out and returns places and what was recorded. over:false means call it again. Without win it only watches. The laps are really driven, about 75 s each, so for a quick win take an arena event: it is over once every rival is wrecked.
 DARES: game_launch {"player_data":false,"race":{"mode":"action","track":"Gilroy","event":"Dare 26: The Gauntlet","car":"Hearse","ai":11}}; names, tracks, cars and grids are in src/special_events.cpp kDares. A win counts only with the dare's own car and at least its cars, laps and drivers. Then race_finish, and game_launch {"restart":true,"keep_data":true} to see that it is still won. Lost events start by name too ("Stunt Man", "Reverse Race").
+DARES ONLINE: on the host click dare, click dare:N (scroll with down until it is listed), enter; both games then show the dare's own car. A win is kept only from the final results. DARES IN SPLIT-SCREEN: controllers 4, Dares page, space, row:players, each controller presses a, controller 1 presses start twice.
 PHOTOS: race_photos {"folder":DIR,"name":"figure8"}. An event picture goes to runtime/ui/pictures/NAME.jpg, 1600 wide; the build adds every file there and runtime/ui/event_pictures.cpp says which event shows it.
 DRIVE: ai_drives:false, then game_pad {"steps":[{"buttons":["a"],"lx":-0.4,"frames":120}]}. game_ui shows the pause page after start.
+PARTY MODES start from the menu: home_card:2, mode, e, e, then preset:1 Battle Royale, 2 Tips, 3 Infection, 4 DestructionWare, 5 Fiesta Roulette, 6 Chain Gang; track, track:NAME; s starts. Launch with ai_drives:true.
 SPLIT-SCREEN: controllers 2 to 4 and race.humans.
 SPREAD: at least three tracks, 24 to 80 cars, never the same track every run.)"},
         {"paint", R"(CHECK after any change: paint_check with input mouse, then input controller. ok must be true for both. It chooses, moves, cancels, places, undoes and redoes with real input and compares a full repaint.
@@ -557,7 +570,7 @@ private:
 
     // Lines that mean something went wrong, from the console and the log.
     Json problems() {
-        static const std::regex bad("FATAL|unmapped|signal [0-9]+ -|Can't load|not found \\(is the game|\\[SESSION\\] (no |unknown)|are required|does not have", std::regex::icase);
+        static const std::regex bad("FATAL|unmapped|signal [0-9]+ -|Can't load|not found \\(is the game|\\[SESSION\\] (no |unknown|Eve [0-9]+ has no event)|are required|does not have", std::regex::icase);
         Json out = Json::array();
         if (!session().dir.empty())
             for (const char *file : {"console.log", "game.log"})
@@ -780,6 +793,13 @@ private:
             sleep_ms(150);
         }
         share_prepared_assets(data / "cooked", agent_root() / "cooked");
+        if (racing) {  // the event is looked up in the game's first moments: say at once when it does not exist
+            static const std::regex refused("\\[SESSION\\] (unknown|Eve [0-9]+ has no event)"), going("\\[SESSION\\] (event pre-selected|start:|head-to-head|career start)");
+            for (int n = 0; n < 60 && written(0, going).empty(); ++n) {
+                if (const auto no = written(0, refused); !no.empty()) fail(no.back());
+                sleep_ms(100);
+            }
+        }
         Result r;
         r.data = {{"game", game_}, {"problems", problems()}, {"pid", pid}, {"port", port}, {"dir", session().dir}, {"executable", program}, {"now", where()}};
         return r;
@@ -834,7 +854,7 @@ private:
         return out;
     }
 
-    // Stays with the running event until it is over. win: the first player's car (the last one on the grid) takes no
+    // Stays with the running event until it is over. win: this copy's player (the last one of them in split-screen) takes no
     // damage and every rival is one hit from a wreck; the driving, the laps and the finish are the game's own.
     Result finish_race(const Json &a) {
         const double limit = std::clamp(get(a, "timeout_s", 100.0), 5.0, 900.0);
@@ -847,13 +867,25 @@ private:
         while (gone < 5 && seconds_since(t0) < limit) {
             const Json s = command({{"cmd", "race.cars"}});
             const Json &list = s["cars"];
-            if (list.empty()) { gone += cars > 0; sleep_ms(200); continue; }
+            if (list.empty()) {
+                static const std::regex summary(R"(\[results\] summary .*cars=([0-9]+))");
+                std::smatch count;
+                if (const auto ended = cars ? std::vector<std::string>{} : written(from, summary); !ended.empty() && std::regex_search(ended.back(), count, summary)) {
+                    cars = std::stoul(count[1]);  // it was over before this call
+                    gone = 5;
+                    continue;
+                }
+                gone += cars > 0;
+                sleep_ms(200);
+                continue;
+            }
             gone = 0;
             cars = list.size();
             wrecked = size_t(std::count_if(list.begin(), list.end(), [](const Json &c) { return c[9].get<bool>(); }));
             if (win && s.value("race_tick", 0u) > 0) {
                 const Json at = command({{"cmd", "peek"}, {"addr", battle_layout::kParticipantTable}, {"count", battle_layout::kMaxCars}})["values"];
-                const int mine = list.back()[0];
+                int mine = list.back()[0];
+                for (const Json &c : list) if (c[12].get<bool>() && !c[13].get<bool>()) mine = c[0];  // online the grid is mixed
                 for (const Json &c : list) {
                     const uint32_t car = at[size_t(c[0].get<int>())];
                     const bool me = c[0] == mine;
@@ -900,11 +932,23 @@ private:
         static constexpr View views[] = {{2.6, 6.5, 1.5, -.22, -.09}, {-3.2, 7.5, 2.0, .24, -.09}, {0, 9.5, 3.4, 0, -.16}, {4.5, 5.0, 1.2, -.42, -.09}};
         Json paths = Json::array();
         for (const View &v : views) {
+            int subject = -1;                 // the player's car
+            if (get(a, "in_air", false)) {    // or whichever car is at the top of a real jump next
+                for (const auto from = Clock::now(); seconds_since(from) < 25;) {
+                    const Json cars = command({{"cmd", "race.cars"}})["cars"];
+                    if (cars.empty()) break;
+                    const auto row = std::find_if(cars.begin(), cars.end(), [&](const Json &c) { return c[0] == subject; });
+                    if (row != cars.end() && (*row)[5].get<double>() < 2) break;
+                    if (row == cars.end()) for (const Json &c : cars) if (c[5].get<double>() > 4 && c[7].get<double>() > .7 && !c[9].get<bool>()) subject = c[0];
+                    sleep_ms(8);
+                }
+            }
             command({{"cmd", "sim"}, {"op", "pause"}});
             sleep_ms(150);
             const Json cars = command({{"cmd", "race.cars"}})["cars"];
             if (cars.empty()) { ask({{"cmd", "sim"}, {"op", "resume"}}); break; }  // the event ended first
-            const Json &me = cars.back();
+            const auto flying = std::find_if(cars.begin(), cars.end(), [&](const Json &c) { return c[0] == subject; });
+            const Json &me = flying != cars.end() ? *flying : cars.back();
             const double yaw = std::atan2(me[10].get<double>(), me[11].get<double>()), s = std::sin(yaw), c = std::cos(yaw);
             command({{"cmd", "freecam"}, {"on", true}, {"yaw", yaw + v.turn}, {"pitch", v.tilt},
                      {"pos", {me[1].get<double>() - s * v.back + c * v.side, me[2].get<double>() + v.up, me[3].get<double>() - c * v.back - s * v.side}}});
@@ -1466,7 +1510,7 @@ void Agent::add_tools() {
          R"j({"win":{"type":"boolean"},"timeout_s":{"type":"number","description":"Default 100. Returns over: false when time is up; call it again"},"from_start":{"type":"boolean","description":"Read what this game logged from its start (default true)"}})j", {},
          [this](const Json &a) { return finish_race(a); }},
         {"race_photos", "Take four clean pictures of the player's car in the running race, from both sides, above and close, without gauges. For menu pictures and for looking at a track. Read them with your file tool.",
-         R"j({"folder":{"type":"string"},"name":{"type":"string"},"after_s":{"type":"number","description":"Racing time before the first one (default 8; 1 for Push-Off, Red Rover and other short events)"},"gap_s":{"type":"number","description":"Between pictures, default 2"}})j", {"folder"},
+         R"j({"folder":{"type":"string"},"name":{"type":"string"},"after_s":{"type":"number","description":"Racing time before the first one (default 8; 1 for Push-Off, Red Rover and other short events)"},"gap_s":{"type":"number","description":"Between pictures, default 2"},"in_air":{"type":"boolean","description":"Take each of whichever car is at the top of a jump"}})j", {"folder"},
          [this](const Json &a) { return race_photos(a); }},
         {"mod_pack", "Package a folder (DATA/..., optional preview.png) as an .eodmod and check it.",
          R"({"folder":{"type":"string"},"out":{"type":"string"},"kind":{"type":"string"},"title":{"type":"string"},"author":{"type":"string"},"description":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"id":{"type":"string","description":"keep the same id for a new version"},"version":{"type":"integer"},"overwrite":{"type":"boolean"}})",

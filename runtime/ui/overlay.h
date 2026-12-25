@@ -104,6 +104,8 @@ void overlay_char(unsigned c);
 void overlay_paste(const char *utf8);
 std::string overlay_copy_text();
 void overlay_mouse_move(float x, float y);
+bool overlay_mouse_looks();                     // the mouse turns a camera: hide and hold it, and send how far it moved
+void overlay_mouse_look(float dx, float dy);
 void overlay_mouse_button(bool down);
 void overlay_mouse_button_ex(int button, bool down);  // 0=LMB, 1=RMB, 2=MMB
 void overlay_mouse_wheel(float dy);

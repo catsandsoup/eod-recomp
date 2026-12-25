@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -100,6 +101,9 @@
 #include "../../src/core/engine.h"
 #include "../../src/editor/editor_ui.h"
 #include "../../src/live_link.h"
+#include "../../src/watch_camera.h"
+#include "../../src/netplay_referee.h"
+#include "../../src/battle_layout.h"
 #include "screen_kit.h"
 extern "C" void f_00176710(void);  // RequestPhysicsPause
 extern "C" void f_001766F8(void);  // RequestPhysicsUnpause
@@ -3950,6 +3954,44 @@ struct OnlineEnding {
     bool asks() const { return now.can_watch || (now.stage == game_frontend::Ending::Stage::Results && now.skip_needed > 0 && !voted); }
 };
 OnlineEnding g_ending;
+// Whoever has no car left to drive looks around. One press each: X and Y as every page draws them, Q and LB the car before.
+enum class Look { Next, Before, Camera, Fly };
+bool look_around(Look what) {
+    if (g_open || !g_ending.now.can_watch) return false;
+    if (what == Look::Camera) watch_camera::next();
+    else if (what == Look::Fly) watch_camera::toggle_free();
+    else {
+        if (g_ending.now.still_racing < 1 && !watch_camera::free()) return false;
+        watch_camera::follow();
+        game_frontend::Command c{};
+        c.kind = game_frontend::Command::Kind::WatchNext;
+        c.value = what == Look::Before ? -1.f : 1.f;
+        netplay::session().submit(std::move(c));
+        g_ending.read_at = 0;
+    }
+    play(frontend::Sound::Move);
+    return true;
+}
+// Arena events end when the cars have done something, so one that stands still holds everybody up. True after ten seconds
+// with nothing pressed and a car that at most creeps (in gear it rolls by itself, about 3 m/s).
+struct Idle {
+    static constexpr uint64_t kAfter = 10000000;
+    uint64_t since = 0;
+    bool on = false;
+    void read(uint64_t now, uint64_t touched) {
+        const auto number = [](uint32_t at) { return std::bit_cast<float>(ee_r32(at)); };
+        const uint32_t type = g_ram ? ee_r32(0x003CF19C) : 0;
+        const int slot = netplay::session().own_slot();
+        const uint32_t car = g_ram && slot >= 0 && uint32_t(slot) < battle_layout::kMaxCars ? ee_r32(battle_layout::kParticipantTable + uint32_t(slot) * 4) : 0;
+        on = false;
+        if (g_ending.now.stage != game_frontend::Ending::Stage::None || !gameplay_runs() || !ee_r32(0x003CDA8C) || !car || (car & 3) || car >= EE_RAM_SIZE - 0x2000 ||
+            netplay_referee::regions(type).empty() || netplay_referee::ended(type)) { since = 0; return; }
+        if (!since || touched > since || std::hypot(number(car + 0x104), number(car + 0x10C)) > 8) since = now;
+        if (now - since > kAfter && overlay_platform_keys_held()) since = now;  // held down against a wall
+        on = now - since > kAfter;
+    }
+};
+Idle g_idle;
 // What was said lately in an online race, and the message being typed (T, or the Chat line of the pause page).
 struct RaceChat {
     struct Line { uint32_t serial; race_screens::Said said; uint64_t at; };
@@ -3981,6 +4023,7 @@ struct RaceChat {
 };
 RaceChat g_race_chat;
 
+std::atomic<uint64_t> g_touched_at{0};  // the last time a key or a controller was used
 // Three texts the race itself shows name a button. They name the one this player has: a key, or a place on the controller
 // touched last.
 std::atomic<int> g_driving_pad{-1};  // the port, or -1: the keyboard
@@ -4010,7 +4053,7 @@ void name_race_buttons() {
         for (size_t i = 0; i < room; ++i) ee_w8(uint32_t(at + i), i < text.size() ? uint8_t(text[i]) : 0);
         mine = text;
     };
-    write(0x003EF9A8, "Press the SELECT button", 48, "Press " + reset + " to reset");  // under "Get back in the race!"
+    write(0x003EF9A8, "Press the SELECT button", 48, "Reset: " + reset);  // under "Get back in the race!"
     write(0x003F7560, "Press the SELECT button to respawn", 40, "Press " + reset + " to respawn");
     write(0x003F81F0, "Press the START button and jump to your home for repairs", 64, "Press " + pause + " and jump to your home for repairs");
 }
@@ -4030,6 +4073,7 @@ frontend::Input gather_input(bool &toggled) {
         in.port_connected[p] = s.connected;
         in.port_pressed[p] = f.pressed;
         if (f.pressed || f.dx || f.dy) g_driving_pad = p;
+        if (s.connected && (s.buttons || f.dx || f.dy)) g_touched_at = platform_time_us();
         if (p == 0) {  // the controller that was driving goes away: the race waits (split-screen has its own page)
             static uint64_t drove = 0;
             const auto pushed = [](uint8_t v) { return v < 88 || v > 168; };
@@ -4048,6 +4092,18 @@ frontend::Input gather_input(bool &toggled) {
             continue;
         }
         if (!g_open && (f.pressed & g_config.menu_pad[MENU_ACCEPT])) g_ending.pressed = true;
+        if (!g_open && g_ending.now.stage != game_frontend::Ending::Stage::None && (f.pressed || f.dx || f.dy)) {
+            bool xbox = false;
+            overlay_platform_device(p, &xbox);
+            if (g_config.button_pictures != "auto") xbox = g_config.button_pictures == "xbox";
+            g_glyphs = xbox ? frontend::Glyphs::Xbox : frontend::Glyphs::PlayStation;
+        }
+        if (!g_open && g_ending.now.can_watch) {
+            if (f.pressed & PAD_SQUARE) look_around(Look::Camera);
+            if (f.pressed & PAD_TRIANGLE) look_around(Look::Fly);
+            if (!watch_camera::free() && (f.pressed & PAD_L1)) look_around(Look::Before);   // flying, they go up and down
+            if (!watch_camera::free() && (f.pressed & PAD_R1)) look_around(Look::Next);
+        }
         // The results view takes the controller even with the menu closed (Continue / Restart / scroll).
         if (!g_open && !unified_results::active()) continue;
         const uint16_t pr = f.pressed;
@@ -4075,7 +4131,6 @@ frontend::Input gather_input(bool &toggled) {
         const auto axis = [](int raw) { const float v = float(raw - 128), dead = 14; return std::fabs(v) <= dead ? 0.0f : std::clamp((v - std::copysign(dead, v)) / (127 - dead), -1.0f, 1.0f); };
         if (s.connected && in.turn == 0 && in.tilt == 0) { in.turn = axis(s.rx); in.tilt = axis(s.ry); }
     }
-    name_race_buttons();
     in.dx = g_rep_x.step(dx, now);
     in.dy = g_rep_y.step(dy, now);
     in.page = g_rep_page.step(page, now);
@@ -4444,6 +4499,14 @@ bool overlay_key(int vk, bool down) {
         play(frontend::Sound::Select);
         return true;
     }
+    if (!g_open && down && g_ending.now.stage != game_frontend::Ending::Stage::None) g_glyphs = frontend::Glyphs::Keyboard;
+    if (!g_open && watch_camera::key(vk, down)) return true;
+    if (!g_open && down && g_ending.now.can_watch) {
+        if (vk == 0x20 && look_around(Look::Camera)) return true;
+        if (vk == 'R' && look_around(Look::Fly)) return true;
+        if ((vk == 'Q' || vk == 0x25) && look_around(Look::Before)) return true;
+        if ((vk == 'E' || vk == 0x27) && look_around(Look::Next)) return true;
+    }
     if (!g_open && down && vk == 0x0D && g_ending.asks()) { g_ending.pressed = true; return true; }
     // The results view (menu closed) owns the keyboard: Enter/Esc continue to the hub, R restarts, arrows scroll;
     // F1 continues to the hub too, so the hub is never hidden behind the results.
@@ -4462,7 +4525,7 @@ bool overlay_key(int vk, bool down) {
             return true;
         }
     }
-    if (down) g_driving_pad = -1;
+    if (down) { g_driving_pad = -1; g_touched_at = platform_time_us(); }
     if (!g_open) return false;
     // Let the platform's focused F9 shortcut through during ordinary menu navigation.
     if (down && vk == 0x78 && g_menu && g_menu->rebinding() < 0 &&
@@ -4493,6 +4556,8 @@ std::string overlay_copy_text() {
     if (Studio::instance().is_open()) return g_ps_ui.mode==PaintMode::External?g_ps_ui.external_path:g_ps_ui.last_shared_code;
     return g_open && g_menu ? g_menu->copy_text() : std::string();
 }
+bool overlay_mouse_looks() { return watch_camera::free() && !g_open && !g_race_chat.on; }
+void overlay_mouse_look(float dx, float dy) { watch_camera::look(dx, dy); }
 void overlay_mouse_move(float x, float y) {
     if(Studio::instance().is_open()&&!ps_mouse_allowed())return;
     if (g_context && (eod::editor::is_open() || paint_studio::Studio::instance().is_open())) ImGui::GetIO().AddMousePosEvent(x, y);
@@ -4609,7 +4674,7 @@ static std::string clock_text(float seconds) {
 }
 static void read_ending() {
     using Stage = game_frontend::Ending::Stage;
-    if (!netplay::session().event_active()) { g_ending = {}; g_race_chat.lines.clear(); g_race_chat.primed = false; if (g_race_chat.on) g_race_chat.close(); return; }
+    if (!netplay::session().event_active()) { g_ending = {}; g_idle = {}; g_race_chat.lines.clear(); g_race_chat.primed = false; if (g_race_chat.on) g_race_chat.close(); return; }
     if (g_open && g_race_chat.on) g_race_chat.on = false;
     const uint64_t now = platform_time_us();
     if (now - g_ending.read_at > 100000) {
@@ -4626,11 +4691,13 @@ static void read_ending() {
             if (slot >= 0) for (const auto &e : race_results::collect(0, true).entries) if (e.slot == slot) g_ending.watching = e.driver;
         }
         if (g_ending.now.stage != Stage::Results) g_ending.voted = false;
+        g_idle.read(now, g_touched_at);
     }
     if (!std::exchange(g_ending.pressed, false) || g_open || !g_ending.asks()) return;
+    if (g_ending.now.can_watch) { look_around(Look::Next); return; }
     game_frontend::Command c{};
-    c.kind = g_ending.now.can_watch ? game_frontend::Command::Kind::WatchNext : game_frontend::Command::Kind::SkipResults;
-    g_ending.voted = !g_ending.now.can_watch;
+    c.kind = game_frontend::Command::Kind::SkipResults;
+    g_ending.voted = true;
     netplay::session().submit(std::move(c));
     g_ending.read_at = 0;
     play(frontend::Sound::Select);
@@ -4654,8 +4721,20 @@ static bool draw_ending(ImDrawList *dl, float w, float h) {
         if (mine == State::Finished && e.my_place > 0) out.value = unified_results::ordinal(e.my_place);
         if (e.still_racing > 0) out.note = std::to_string(e.still_racing) + " still racing";
         if (e.seconds_left >= 0) out.note += (out.note.empty() ? "Results in " : ", results in ") + clock_text(e.seconds_left);
-        if (!g_ending.watching.empty()) out.note += (out.note.empty() ? "" : ". ") + ("Watching " + g_ending.watching);
-        if (e.can_watch && e.still_racing > 0) out.button = g_ending.watching.empty() ? "Watch another car" : "Next car";
+        if (e.spectator) { out.head = "Watching"; out.value = g_ending.watching; }
+        else if (!g_ending.watching.empty()) out.note += (out.note.empty() ? "" : ". ") + ("Watching " + g_ending.watching);
+        if (e.can_watch) {
+            const std::string camera = watch_camera::name();
+            if (watch_camera::free()) out.note = g_glyphs == frontend::Glyphs::Keyboard ? "Free camera: W A S D, Q, E, mouse. Shift is faster" : g_glyphs == frontend::Glyphs::Xbox ? "Free camera: sticks, LB, RB. RT is faster" : "Free camera: sticks, L1, R1. R2 is faster";
+            else if (!camera.empty()) out.note += (out.note.empty() ? "" : ". ") + ("Camera: " + camera);
+            out.button = watch_camera::free() ? "Follow a car" : g_ending.watching.empty() ? "Watch another car" : "Next car";
+            out.camera = watch_camera::free() ? "" : "Camera";
+            out.fly = watch_camera::free() ? "Back" : "Free camera";
+        }
+    } else if (g_idle.on) {
+        out.head = "You are idle";
+        out.note = "The others are waiting for you";
+        out.alarm = true;
     } else return false;
     race_screens::draw_ending(dl, w, h, out);
     return true;
@@ -4766,6 +4845,7 @@ void overlay_frame() {
     const auto msnap = mutator_hooks::copy_render_snapshot();
     const bool mutator_hud_visible = msnap.hud.visible &&
         (netplay::session().event_active() || (g_ram && ee_r32(0x0048522C) != 0 && ee_r32(0x003CF194) != 0));
+    name_race_buttons();
     if (!g_context) {
         // Before the first use Start wakes the menu: gather_input below then sees the press (pause, or the Start+Select chord).
         bool start = false;
@@ -4897,7 +4977,7 @@ void overlay_frame() {
         if (now && g_menu && g_menu->network()) online_screens::race_begins(g_menu->network()->snapshot());
     }
     const bool cover = page_kit::cover_up(g_open || paint_studio_open || eod::editor::is_open() || (netplay::session().active() && !was_online_race), gameplay_runs());
-    if (!cover && said.empty() && !g_race_chat.on && !g_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    if (!cover && said.empty() && !g_race_chat.on && !g_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !mutator_hud_visible && strip.empty() && !g_idle.on && g_ending.now.stage == game_frontend::Ending::Stage::None && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
         publish_ui_tree("gameplay", {});
 #ifdef TRACY_ENABLE

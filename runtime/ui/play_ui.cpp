@@ -46,17 +46,17 @@ constexpr Words2 kTracks[] = {
     {"Home", "Open country around your own garage."}, {"Kenyon", "Fast dirt under the big Kenyon sign."}, {"Mankato", "Paved, fast and out in the hills."},
     {"Welch", "Short, tight and rough."}, {"Woodly", "Wide open dirt with trees in the way."}};
 constexpr Words2 kModes[] = {
-    {"Battle", "Wreck everyone. First to the kill target wins."}, {"No-Rules Race", "Full contact, first over the line."}, {"Figure-8", "The track crosses itself. So do the cars."}, {"Figure-8 Jump Race", "One crossing, one jump, a lot of near misses."},
-    {"Jump Race", "Race over the big jumps."}, {"Knock-Out", "Hit hard and stay in one piece."}, {"Last Man Race", "Last place goes out. Keep moving."}, {"Suicide Race", "Half the grid drives the wrong way."},
-    {"School Bus Race", "Everyone drives a bus."}, {"Trailer Race", "Tow a trailer. Use it."}, {"Chain Race", "Two cars, one chain."}, {"Whip Around Race", "Out, around and back again."},
-    {"Flagpole Race", "Around the pole and home."}, {"Forward-Backward Race", "One lap forward, one in reverse."}, {"Stop-and-Go Race", "Stop on the mark or lose the lap."},
-    {"Shortcut Race", "The short way is the dangerous way."}, {"Point-To-Point Race", "No laps. Just get there."}, {"Demolition Derby", "Hit hard. Most points wins."}, {"Push-Off", "Shove everyone out of the ring."},
-    {"Red Rover", "Cross the field and survive."}, {"Survival", "Stay alive as long as you can."}, {"Gauntlet", "Protect the hearse, or stop it."}, {"Detention", "Chase down the school bus."},
-    {"Wrangling", "Round up the runaways before time is up."}, {"Soccer Match", "Cars, a giant ball and two goals."}, {"Capture the Flag", "Grab it, run, and do not get hit."}};
+    {"Battle", "Wreck other cars to score. First to the target wins."}, {"No-Rules Race", "A race with full contact. Finish first to win."}, {"Figure-8", "The track crosses itself, so cars come from the side. Finish first to win."}, {"Figure-8 Jump Race", "A crossing and a jump on every lap. Finish first to win."},
+    {"Jump Race", "A race over big jumps. Finish first to win."}, {"Knock-Out", "Knock the other cars out. If you are knocked out, it is over."}, {"Last Man Race", "The car in last place goes out. Last car left wins."}, {"Suicide Race", "Half the cars drive the wrong way. Finish first to win."},
+    {"School Bus Race", "Everyone drives a bus. Finish first to win."}, {"Trailer Race", "Every car pulls a trailer. Finish first to win."}, {"Chain Race", "Two cars are chained together. Finish first to win."}, {"Whip Around Race", "Drive out, turn around and race back. Finish first to win."},
+    {"Flagpole Race", "Drive around the flagpole every lap. Finish first to win."}, {"Forward-Backward Race", "Drive one lap forward, then one in reverse. Finish first to win."}, {"Stop-and-Go Race", "Stop at the mark every lap, then go. Finish first to win."},
+    {"Shortcut Race", "Shortcuts save time but are risky. Finish first to win."}, {"Point-To-Point Race", "One drive from start to end, no laps. Finish first to win."}, {"Demolition Derby", "Wreck the other cars to score. Most points wins."}, {"Push-Off", "Push the other cars out of the ring. Most points wins."},
+    {"Red Rover", "Drive across the field without getting wrecked. Most points wins."}, {"Survival", "Get to each safe ring before time runs out."}, {"Gauntlet", "One player drives the hearse. Everyone else tries to wreck it."}, {"Detention", "One player drives the school bus. Everyone else tries to wreck it."},
+    {"Wrangling", "Catch the runaway car before time runs out."}, {"Soccer Match", "Hit the giant ball into the other goal. Most goals wins."}, {"Capture the Flag", "Take the flag and bring it back. First to the target wins."}};
 constexpr Words2 kParty[] = {  // by mutator::PRESET_*
-    {"Standard", "The original rules, nothing added."}, {"Battle Royale", "The safe zone shrinks. Last car running wins."}, {"Tips", "Hot potato. One car has 25 seconds to tag someone else or it blows."},
-    {"Infection", "One infected car. Every hit makes another."}, {"DestructionWare", "Quick 25 second rounds, and the rules change every time."},
-    {"Fiesta Roulette", "Weapons, gravity and grip reroll every 20 seconds."}, {"Chain Gang", "Drivers chained in pairs, with turbo."}, {"My own mode", "Your own rules."}};
+    {"Standard", "The original rules."}, {"Battle Royale", "Stay in the safe zone as it shrinks. Last car running wins."}, {"Tips", "One car is tagged. Hit another car to pass it on before time runs out."},
+    {"Infection", "One car starts infected. Every car it hits is infected too."}, {"DestructionWare", "The rules change every 25 seconds."},
+    {"Fiesta Roulette", "Weapons, gravity and grip change every 20 seconds."}, {"Chain Gang", "You are chained to another car. Everyone has turbo."}, {"My own mode", "Your own rules."}};
 struct RuleWords { const char *id, *name, *about; float low = 0, high = 0; bool rolled = false; };  // the range, for its bar; rolled: Fiesta Roulette picks it
 constexpr RuleWords kRules[] = {
     {"draft_fuse", "Fuse", "How long the tagged car has before it blows.", 5.0f, 120.0f}, {"draft_storm_r", "Safe zone size", "How big the safe zone is at the start.", 20.0f, 250.0f},

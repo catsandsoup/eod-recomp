@@ -40,6 +40,7 @@ struct Ending {
     bool can_watch = false;           // Command::WatchNext
     int skip_votes = 0, skip_needed = 0;   // Command::SkipResults
     std::string next;                 // what follows
+    bool spectator = false;           // came to watch: has no car in this race
 };
 
 // What the lobby does between races (src/netplay_eve.h). Command::Evening changes it.
@@ -228,6 +229,7 @@ struct Snapshot {
     enum class Microphone { Unavailable, NotRequested, Requesting, Granted, Denied, DeviceLost };
     Microphone microphone = Microphone::Unavailable;
     bool can_cancel = false, can_start = false, can_rematch = false, can_rejoin_lobby = false;
+    bool can_watch = false, watch_asked = false;   // in the lobby during a race: Command::Watch
     int dare = 0;  // the dare this lobby plays (dares::Dare::id), 0 = none
     bool is_host = false, ready = false, muted = false, deafened = false, microphone_enabled = false;
     bool local_split_p2 = false; // RT-13/RT-20: 2P couch split-screen online (Pad 1 + Pad 2)
@@ -297,7 +299,8 @@ struct Command {
         // text: "vote:1" from anyone; from the host "wait", "hold", "skip", "start", "stop", "again", "add", "clear", "mix:5",
         // "remove:2", "up:2", "laps:2:5", "ai:2:31", "start_at:3", "auto", "votes"
         Evening,
-        Password            // text: sent with the next join
+        Password,           // text: sent with the next join
+        Watch               // from the lobby into the race that is running, while Snapshot::can_watch. WatchNext: value < 0 = the car before
     };
     Kind kind{};
     std::string text;

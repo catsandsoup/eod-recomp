@@ -68,6 +68,8 @@ inline void overlay_char(unsigned) {}
 inline void overlay_paste(const char *) {}
 inline std::string overlay_copy_text() { return {}; }
 inline void overlay_mouse_move(float, float) {}
+inline bool overlay_mouse_looks() { return false; }
+inline void overlay_mouse_look(float, float) {}
 inline void overlay_mouse_button(bool) {}
 inline void overlay_mouse_button_ex(int, bool) {}
 inline void overlay_mouse_wheel(float) {}
@@ -492,6 +494,10 @@ bool platform_pump() {
         const char *value = getenv("EOD_SCRIPT_INPUT_ONLY");
         return value && std::strcmp(value, "1") == 0 && pad_script_spec(0);
     }();
+    if (g_window && !g_headless) {
+        static bool held = false;
+        if (const bool looks = overlay_mouse_looks(); looks != held) SDL_SetWindowRelativeMouseMode(g_window, held = looks);
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
 #ifdef __APPLE__
@@ -523,6 +529,7 @@ bool platform_pump() {
             break;
         case SDL_EVENT_MOUSE_MOTION: {
             const float d = g_window ? SDL_GetWindowPixelDensity(g_window) : 1.0f;
+            if (overlay_mouse_looks()) { overlay_mouse_look(e.motion.xrel, e.motion.yrel); break; }
             overlay_mouse_move(e.motion.x * d, e.motion.y * d);
             break;
         }

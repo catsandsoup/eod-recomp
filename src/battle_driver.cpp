@@ -1,3 +1,4 @@
+#include "watch_camera.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
 // Battle has no native AI controller: arena factory 0x138288 chooses NullDriver.
@@ -518,7 +519,7 @@ void battle_driver_reset(){
 
 bool battle_driver_is_free_cam() {
     poll_pie_live_control();
-    return g_pie_ctrl.free_cam;
+    return g_pie_ctrl.free_cam || watch_camera::free();
 }
 
 void battle_driver_set_live_control(const PieLiveControlUpdate &u) {

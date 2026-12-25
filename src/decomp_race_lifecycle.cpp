@@ -8,6 +8,7 @@
 // preview hooks in their original wrapper files.
 //
 // Full ledger & struct offsets: docs/DECOMP_RACE_LIFECYCLE.md.
+#include "session_start.h"
 #include "battle_layout.h"
 #include "decomp_race_lifecycle.h"
 
@@ -355,7 +356,9 @@ void decomp_00114358(void) {
         }
 
         // Main race frame loop
+        session_race_loop_begins();
         call(f_00114020, 0x00114548);
+        session_race_loop_ended();
 
         call(f_0022DA58, 0x00114550);
         if (reg64(2) != 0) {
@@ -395,6 +398,7 @@ void decomp_00114358(void) {
                 }
             }
         }
+        if (session_split_results_ready()) call(f_0010BBA0, 0x00114620);  // the original skips this step in split-screen
 
         if (!retry) break;
 

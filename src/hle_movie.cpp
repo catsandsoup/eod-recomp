@@ -76,7 +76,14 @@ void f_00113FF8(void) {
 void f_00127050_orig(void);
 void f_00127050(void) {
     ee_w32(g_ee.r[4].uw[0] + 0x6C, g_config.kph);
+    // Its names go from R (-1) to 8TH. The box of a car driven on another computer can hold anything else: read past them,
+    // the dial says "(null) GEAR" or worse. The record it reads: 0x3C3A6C, the drive line at +48, the gear there at +72.
+    const uint32_t shown = ee_r32(0x003C3A6C), drive = shown && shown < EE_RAM_SIZE - 64 ? ee_r32(shown + 48) : 0;
+    const uint32_t gear = drive && !(drive & 3) && drive < EE_RAM_SIZE - 128 ? drive + 72 : 0;
+    const int32_t was = gear ? int32_t(ee_r32(gear)) : 0;
+    if (was < -1 || was > 8) { std::fprintf(stderr, "[dial] gear %d drive %x\n", was, drive); ee_w32(gear, 3); }
     f_00127050_orig();
+    if (was < -1 || was > 8) ee_w32(gear, uint32_t(was));
 }
 
 void f_00106338_orig(void);

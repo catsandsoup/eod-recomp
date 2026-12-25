@@ -865,11 +865,21 @@ class LabelKit final : page_kit::Kit {
         if (!e.head.empty()) draw({.head = e.head, .value = e.value, .notes = e.note.empty() ? std::vector<std::string>{} : std::vector<std::string>{e.note}, .alarm = e.alarm});
         if (e.button.empty()) return;
         frame_.glyphs = e.glyphs;
-        const float tw = wide(kStrong, e.button), bw = glyph_width(page_kit::Key::A) + tw + 60, bh = tall(kStrong) + 20;
-        const float x = e.right > 0 ? (e.right - ox_) / u_ - bw : (W_ - bw) * 0.5f, y = e.bottom > 0 ? (e.bottom - oy_) / u_ - bh : 1048 - bh;
+        frame_.pad = g_config.menu_pad;
+        std::vector<std::pair<page_kit::Key, std::string>> all{{page_kit::Key::A, e.button}};
+        if (!e.camera.empty()) all.push_back({page_kit::Key::X, e.camera});
+        if (!e.fly.empty()) all.push_back({page_kit::Key::Y, e.fly});
+        float bw = 48 - 32;
+        for (const auto &[key, word] : all) bw += glyph_width(key) + 12 + wide(kStrong, word) + 32;
+        const float bh = tall(kStrong) + 20;
+        float x = e.right > 0 ? (e.right - ox_) / u_ - bw : (W_ - bw) * 0.5f;
+        const float y = e.bottom > 0 ? (e.bottom - oy_) / u_ - bh : 1048 - bh;
         plate(x, y, bw, bh, kEdge);
-        const float used = glyph(page_kit::Key::A, x + 24, y + bh * 0.5f);
-        put(kStrong, x + 24 + used + 12, y + 10, kText, e.button);
+        x += 24;
+        for (const auto &[key, word] : all) {
+            x += glyph(key, x, y + bh * 0.5f) + 12;
+            x += put(kStrong, x, y + 10, kText, word) + 32;
+        }
     }
     void speakers(const std::vector<std::string> &names) {
         float y = 150;

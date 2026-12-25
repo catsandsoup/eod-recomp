@@ -46,6 +46,20 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
         if (wp >= 32 && wp < 127) overlay_char((unsigned)wp);
         return true;
     case WM_MOUSEMOVE:
+        if (overlay_mouse_looks()) {   // measured from the middle of the window, and put back there
+            RECT r; GetClientRect((HWND)hwnd, &r);
+            const int cx = r.right / 2, cy = r.bottom / 2, x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+            static ULONGLONG last = 0;
+            const ULONGLONG now = GetTickCount64();
+            if (x != cx || y != cy) {
+                if (now - last < 1000) overlay_mouse_look((float)(x - cx), (float)(y - cy));   // the first one only says where it was
+                last = now;
+                POINT middle{cx, cy};
+                ClientToScreen((HWND)hwnd, &middle);
+                SetCursorPos(middle.x, middle.y);
+            }
+            return true;
+        }
         overlay_mouse_move((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
         return overlay_menu_open() || visual_inspector::is_active();
     case WM_LBUTTONDOWN:

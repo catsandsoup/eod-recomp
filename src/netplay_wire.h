@@ -63,6 +63,9 @@ constexpr uint8_t K_EVENING = K_TOWED + 1, K_VOTE = K_EVENING + 1;
 // Host -> players in the lobby during a race: event u32, cars u8, laps u8, count u8, then {name, laps u8, state u8} in running order.
 constexpr uint8_t K_LIVE = K_VOTE + 1;
 constexpr size_t kLiveRows = 10;
+// Guest in the lobby -> host: event u32, on u8. The host then sends it the event as it does to a driver, and K_GO also
+// carries the race's tick u32 and clock f32. The watcher has no car: it sends nothing about the race.
+constexpr uint8_t K_WATCH = K_LIVE + 1;
 // Chat from nobody: joined, left, wrecked, won.
 constexpr uint8_t kSystemChat = 254;
 // guest phase, reported in heartbeats

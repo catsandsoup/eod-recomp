@@ -520,13 +520,17 @@ class Online final : public ScreenPage {
         s.on[Key::Start] = [this] { go(); };
         s.on[Key::Y] = [this] { come_from(1); chat_ = true; };
         if (s_.is_host && (s_.evening.seconds_left >= 0 || (s_.evening.held && s_.evening.running))) s.on[Key::X] = [this] { evening("hold"); };
+        if (s_.can_watch) s.on[Key::X] = [this] { watch(); };
         return s;
     }
+    void watch() { send(CK::Watch); say("Loading the race"); }
+    Item watch_tile() { return setting_tile("watch", "Race", s_.watch_asked ? "Loading" : "Watch", "See it live", 3, [this] { if (s_.can_watch) watch(); }); }
+    bool may_watch() const { return s_.can_watch || s_.watch_asked; }
     void room_hints(Screen &s, const char *a, bool turn) {
         s.hints.clear();
         if (a) s.hints.push_back({Key::A, a});
         if (turn) { s.hints.push_back({Key::LT, "Less"}); s.hints.push_back({Key::RT, "More"}); }
-        if (s.on.count(Key::X)) s.hints.push_back({Key::X, s_.evening.held ? "Go on" : "Stop countdown"});
+        if (s.on.count(Key::X)) s.hints.push_back({Key::X, s_.can_watch ? "Watch" : s_.evening.held ? "Go on" : "Stop countdown"});
         s.hints.push_back({Key::Start, start_word()});
         s.hints.push_back({Key::Y, "Chat"});
         s.hints.push_back({Key::B, "Leave"});
@@ -612,6 +616,7 @@ class Online final : public ScreenPage {
         if (s_.is_host || s_.dare) a.items.push_back(hosted(setting_tile("dare", "Dare", s_.dare ? "Playing one" : "Play one", s_.dare ? "First place wins the dare" : "Everyone drives the dare's car", 2, [this] { menu_->open_dares(frontend::DaresView::Pick); })));
 
         const auto *car = find_option("car"), *paint = find_option("paint");
+        if (may_watch()) b.items.push_back(watch_tile());
         if (car) {
             Item it = setting_tile("car", "Car", car->value, "Any car, any class", 4, [this] { if (!busy_ready()) menu_->choose_for_lobby(Menu::SubScreen::CarBrowser); }, [this](int d) { if (!busy_ready()) option("car", d); });
             if (!on_grid()) { it.car = s_.car_pic; it.model = car->value; }  // there it stands on the grid
@@ -702,6 +707,7 @@ class Online final : public ScreenPage {
             }
             rows.push_back(g);
         }
+        if (may_watch()) rows.push_back({"", "", {watch_tile()}});
         Group plan{e.plan.empty() ? "Events" : plural(int(e.plan.size()), "event", "events"), "", {}};
         for (int i = 0; i < int(e.plan.size()); ++i) {
             const auto &ev = e.plan[size_t(i)];

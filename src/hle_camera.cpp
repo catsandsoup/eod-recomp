@@ -14,6 +14,7 @@
 #include <cstring>
 #include <utility>
 #include <vector>
+#include "watch_camera.h"
 #include "battle_driver.h"
 #include "battle_layout.h"
 #include "core/config.h"
@@ -176,8 +177,11 @@ static void apply_free_cam_override() {
     if (vb != g_free_cam.last_vblank) {
         const float dt = std::clamp(static_cast<float>(vb - g_free_cam.last_vblank) * (1.0f / 60.0f), 0.0f, 0.1f);
         g_free_cam.last_vblank = vb;
+        const watch_camera::Move keys = watch_camera::move();
         HostPadState pad{};
         platform_get_pad(0, &pad);
+        if (keys.keyboard) { pad = {}; pad.lx = pad.ly = pad.rx = pad.ry = 128; }   // the same keys may also be bound to driving
+        if (watch_camera::free()) pad.buttons &= ~(PAD_CIRCLE | PAD_SQUARE | PAD_TRIANGLE | PAD_CROSS);   // those pick the camera and the car
         auto axis = [](uint8_t v) -> float {
             const float f = (static_cast<float>(v) - 128.0f) / 127.0f;
             return std::fabs(f) < 0.15f ? 0.0f : f;
@@ -192,25 +196,37 @@ static void apply_free_cam_override() {
         if (pad.buttons & PAD_R1) move_u += 1.0f;
         if (pad.buttons & PAD_L1) move_u -= 1.0f;
 
-        float look_x = axis(pad.rx);
-        float look_y = -axis(pad.ry);
+        move_f += keys.forward; move_r += keys.right; move_u += keys.up;
+        float look_x = axis(pad.rx) + keys.turn;
+        float look_y = -axis(pad.ry) + keys.tilt;
         if (pad.buttons & PAD_CIRCLE) look_x += 0.8f;
         if (pad.buttons & PAD_SQUARE) look_x -= 0.8f;
         if (pad.buttons & PAD_TRIANGLE) look_y += 0.8f;
         if (pad.buttons & PAD_CROSS) look_y -= 0.8f;
 
-        g_free_cam.yaw += look_x * 2.1f * dt;
-        g_free_cam.pitch = std::clamp(g_free_cam.pitch + look_y * 1.6f * dt, -1.45f, 1.45f);
+        g_free_cam.yaw += look_x * 2.1f * dt + watch_camera::take_yaw();
+        g_free_cam.pitch = std::clamp(g_free_cam.pitch + look_y * 1.6f * dt + watch_camera::take_pitch(), -1.45f, 1.45f);
 
         const float cy = std::cos(g_free_cam.yaw), sy = std::sin(g_free_cam.yaw);
         const float cp = std::cos(g_free_cam.pitch), sp = std::sin(g_free_cam.pitch);
         const float fwd[3] = {sy * cp, sp, cy * cp};
         const float right[3] = {cy, 0.0f, -sy};
-        const float speed = (pad.buttons & PAD_R2) ? 90.0f : ((pad.buttons & PAD_L2) ? 12.0f : 35.0f);
+        const float speed = (pad.buttons & PAD_R2) || keys.fast ? 90.0f : ((pad.buttons & PAD_L2) || keys.slow ? 12.0f : 35.0f);
         for (int i = 0; i < 3; ++i) {
             g_free_cam.pos[i] += (fwd[i] * move_f + right[i] * move_r) * speed * dt;
         }
         g_free_cam.pos[1] += move_u * speed * dt;
+        // Under the ground there is nothing but black. The nearest car stands on it; away from that car it may slope down.
+        if (watch_camera::free()) {
+            float nearest = 1e9f, ground = 0;
+            for (uint32_t slot = 0; slot < battle_layout::kMaxCars; ++slot) {
+                const uint32_t body = ee_r32(battle_layout::kParticipantTable + slot * 4);
+                if (!body || (body & 3) || body > EE_RAM_SIZE - 0x1C34) continue;
+                const float d = std::hypot(cam_rf(body + 0x88) - g_free_cam.pos[0], cam_rf(body + 0x90) - g_free_cam.pos[2]);
+                if (d < nearest) { nearest = d; ground = cam_rf(body + 0x8C); }
+            }
+            if (nearest < 1e8f) g_free_cam.pos[1] = std::max(g_free_cam.pos[1], ground + 1.8f - std::max(0.0f, nearest - 30.0f) * 0.15f);
+        }
     }
 
     const float cy = std::cos(g_free_cam.yaw), sy = std::sin(g_free_cam.yaw);

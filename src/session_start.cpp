@@ -811,7 +811,14 @@ void start() {
     const std::string event = session_event_name(P.req);
     if (blank_creator_eve(eve)) battle_events_begin_blank_map(static_cast<uint32_t>(eve));
     const int contest = split ? -1 : find_contest((uint32_t)eve, event);
-    if (!split && contest < 0) { std::fprintf(stderr, "[SESSION] Eve %d has no event '%s'\n", eve, event.c_str()); return; }
+    if (!split && contest < 0) {
+        std::string offered;
+        for (uint32_t c = 0; c < ee_r32(kContestCount) && c < battle_layout::kContestCapacity; ++c)
+            if (ee_r32(battle_layout::kContestTable + c * battle_layout::kContestStride + 4) == uint32_t(eve))
+                offered += (offered.empty() ? "" : ", ") + guest_text(native(f_001252C0, {c}), 40);
+        std::fprintf(stderr, "[SESSION] Eve %d has no event '%s'. It has: %s\n", eve, event.c_str(), offered.c_str());
+        return;
+    }
     const long car = find_car(P.req.car, P.req.paint);
     if (car < 0) { std::fprintf(stderr, "[SESSION] no vehicle '%s' paint %d\n", P.req.car.c_str(), P.req.paint); return; }
     P.car = (uint32_t)car;
@@ -2247,6 +2254,23 @@ extern "C" void f_00114358() {
 // Continue (0x1132C8) clears the frame-loop flag 0x437BB8. A session match never shows it: the first frame it
 // would draw, the final standings (live race director / master, every car) are kept for the Unified UI results
 // view and the loop flag is cleared exactly as Continue does, so the contest ends and unwinds to the main menu.
+static bool g_finish_recorded = false;  // this local race's result was kept
+static void record_finish() {
+    const auto results = race_results::collect(0, false);
+    race_results::log(results);
+    dares::Finish end{.cars = int(results.entries.size()), .online = P.net, .cheats = cheats_on()};
+    for (const auto &e : results.entries) if (e.local && (!end.place || e.place < end.place)) {
+        end.place = e.place;  // the players sit at the end of the grid, in order
+        end.player = 1 + int(std::count_if(results.entries.begin(), results.entries.end(), [&](const auto &o) { return o.local && o.slot < e.slot; }));
+    }
+    dares::finish(end);
+    g_finish_recorded = true;
+    if (!P.net && !dares::find(P.req.event)) {  // a dare has its own result page
+        g_finished_results = results;
+        g_finished_results_ready = true;
+    }
+}
+
 extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
     if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
@@ -2265,21 +2289,33 @@ extern "C" void f_001039B0(void) {
     }
     if (finished && !g_net_finish_done && (!P.net || dares::find(P.req.event))) {
         g_net_finish_done = P.net;
-        const auto results = race_results::collect(0, false);
-        race_results::log(results);
-        dares::Finish end{.cars = int(results.entries.size()), .online = P.net, .cheats = cheats_on()};
-        for (const auto &e : results.entries) if (e.local && (!end.place || e.place < end.place)) { end.place = e.place; end.player = e.slot + 1; }
-        dares::finish(end);
-        if (!P.net && !dares::find(P.req.event)) {  // a dare has its own result page
-            g_finished_results = results;
-            g_finished_results_ready = true;
+        // Online others still race: only a crossed finish line is final. A wrecked car, or an arena, waits for the shared results.
+        bool final = !P.net;
+        if (P.net) {
+            const auto now = race_results::collect(0, false);
+            for (const auto &e : now.entries) final |= e.local && now.kind == unified_results::Kind::Race && e.status == unified_results::Status::Finished;
         }
+        if (final) record_finish();
     }
     // Online the race goes on for the others: the shared countdown and results end it (Session::event_frame).
     if (P.net) return;
     log("race over -> leave the race for the Unified UI");
     ee_w32(0x00437BB8, 0);
 }
+
+// Around the race loop 0x114020 (RunRaceContest). Split-screen never draws the panel above and skips the post-race
+// screen below, so its finish is kept here, while the drivers and cars still exist.
+void session_race_loop_begins() { g_finish_recorded = false; }
+void session_race_loop_ended() {
+    if (!session_unified_match() || P.net || P.req.humans < 2 || g_finish_recorded || g_unwind_active || ee_r32(0x00437BAC) != 0) return;
+    feats::check();
+    record_finish();
+}
+// Online the shared results end the event. An arena event has drawn no panel by then, so its dare is kept here.
+void session_online_event_over() {
+    if (P.net && !g_finish_recorded && dares::find(P.req.event)) record_finish();
+}
+bool session_split_results_ready() { return session_unified_match() && !P.net && P.req.humans > 1 && g_finished_results_ready; }
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
@@ -2289,7 +2325,7 @@ extern "C" void f_0010BBA0(void) {
     g_finished_results_ready = false;
     const auto results = g_finished_results;
     log("race over -> Unified UI results");
-    unified_results::allow_replay(ee_r32(0x00482560) > 60);  // frames recorded
+    unified_results::allow_replay(P.req.humans < 2 && ee_r32(0x00482560) > 60);  // frames recorded
     do {
         unified_results::show(results);
         while (unified_results::active() && !g_unwind_active) {

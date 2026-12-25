@@ -28,6 +28,7 @@ struct Area {
 struct Ending {
     std::string head, value, note;
     std::string button;            // "" = nothing to press
+    std::string camera, fly;       // two more beside it, for who watches: X and Y
     float right = 0, bottom = 0;   // where the button ends, in pixels; 0 = the middle of the bottom
     frontend::Glyphs glyphs = frontend::Glyphs::PlayStation;
     bool alarm = false;

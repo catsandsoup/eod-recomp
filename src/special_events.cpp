@@ -61,36 +61,36 @@ namespace {
 // player_driver, max_cars, laps). A list without max_cars means 14. Laps are what is raced: the original runs a tenth
 // of the listed count (0x10A2F8 with the default race length), except in the Gauntlets.
 constexpr std::array<Dare, kCount> kDares{{
-    {1, 0, 0, "Suicide Surprise", "Dundas", "Hurricane", 199, 14, 4, "Half the grid drives the wrong way. Finish first."},
-    {2, 0, 1, "Demolition Derby", "Eagan", "Durand", 68, 14, 0, "Hit hard and wreck everyone. Most points wins."},
-    {3, 0, 2, "Figure 8 Jump Race", "Baxter", "Empire", 232, 14, 4, "One crossing, one jump, a lot of near misses. Finish first."},
-    {4, 0, 3, "No Rules Race", "Ashland", "Gladiator", 13, 8, 3, "Full contact over the big jumps. Finish first."},
-    {5, 1, 10, "Whip Around Race", "Anoka", "Hurricane", 311, 12, 4, "Out, around and back again. Finish first."},
-    {6, 1, 11, "Shortcut Race", "Eagan", "Limo", 378, 14, 4, "The short way is the dangerous way. Finish first."},
-    {7, 1, 12, "Figure 8 Jump Race", "Dundas", "Gladiator", 211, 14, 5, "One crossing, one jump, a lot of near misses. Finish first."},
-    {8, 1, 13, "No Rules Race", "Woodly", "Mongoose", 53, 8, 3, "Full contact over the big jumps. Finish first."},
-    {9, 1, 14, "Suicide Race", "Hampton", "Durand", 186, 14, 4, "Half the grid drives the wrong way. Finish first."},
-    {10, 1, 15, "Flagpole Race", "Gilroy", "Venom", 156, 8, 4, "Around the pole and home. Finish first."},
-    {11, 2, 20, "Push Off", "Baxter", "Limo", 76, 14, 0, "Shove the others out of the ring. Most points wins."},
-    {12, 2, 21, "Chain Race", "Woodly", "Outlaw", 193, 14, 3, "Two cars, one chain. Finish first."},
-    {13, 2, 22, "Red Rover", "Ashland", "Arrow", 299, 8, 0, "Cross the field, hit hard and survive. Most points wins."},
-    {14, 2, 23, "Point to Point", "Dennison", "Rocket", 80, 14, 0, "No laps to learn. Get there first."},
-    {15, 2, 24, "Trailer Derby", "Mankato", "Outlaw", 11, 8, 3, "Tow a trailer. Use it. Finish first."},
-    {16, 2, 25, "Demolition Derby", "Woodly", "Cannon", 22, 14, 0, "Hit hard and wreck everyone. Most points wins."},
-    {17, 3, 30, "School Bus Race", "Kenyon", "Bus", 790, 6, 4, "Everyone drives a bus. Finish first."},
-    {18, 3, 31, "Shortcut Race", "Mankato", "Hearse", 502, 14, 4, "The short way is the dangerous way. Finish first."},
-    {19, 3, 32, "Flagpole Race", "Dennison", "Copcar", 504, 14, 3, "Around the pole and home. Finish first."},
-    {20, 3, 33, "Red Rover", "Woodly", "Postal", 503, 14, 0, "Cross the field, hit hard and survive. Most points wins."},
-    {21, 3, 34, "Push Off", "Anoka", "Ambulance", 601, 14, 0, "Shove the others out of the ring. Most points wins."},
-    {22, 3, 35, "Figure 8 Bus Race", "Dundas", "Bus", 791, 14, 4, "A bus, a crossing and no brakes to speak of. Finish first."},
-    {23, 4, 40, "Figure 8 Jump Race", "Gilroy", "Postal", 503, 14, 4, "One crossing, one jump, a lot of near misses. Finish first."},
-    {24, 4, 41, "Trailer Derby", "Gilroy", "Ambulance", 601, 8, 3, "Tow a trailer. Use it. Finish first."},
-    {25, 4, 42, "Flagpole Race", "Gilroy", "Bus", 620, 8, 4, "Around the pole and home. Finish first."},
-    {26, 4, 43, "The Gauntlet", "Gilroy", "Hearse", 502, 12, 5, "You drive the hearse and everyone wants to stop you."},
-    {27, 5, 50, "The Gauntlet 2", "Gilroy", "Hearse", 502, 12, 5, "You drive the hearse and everyone wants to stop you, even more."},
-    {28, 5, 51, "Detention", "Baxter", "Bus", 790, 11, 6, "You drive the school bus. Everyone else is after you."},
-    {29, 5, 52, "Soccer", "Hampton", "Ambulance", 601, 6, 0, "Cars, a giant ball and two goals. Win the match."},
-    {30, 5, 53, "Wrangling", "Hampton", "Outlaw", 133, 2, 0, "Rope the runaway before time is up."},
+    {1, 0, 0, "Suicide Surprise", "Dundas", "Hurricane", 199, 14, 4, "Half the cars drive the wrong way. Finish first to win."},
+    {2, 0, 1, "Demolition Derby", "Eagan", "Durand", 68, 14, 0, "Wreck the other cars to score. Most points wins."},
+    {3, 0, 2, "Figure 8 Jump Race", "Baxter", "Empire", 232, 14, 4, "A crossing and a jump on every lap. Finish first to win."},
+    {4, 0, 3, "No Rules Race", "Ashland", "Gladiator", 13, 8, 3, "A race with full contact. Finish first to win."},
+    {5, 1, 10, "Whip Around Race", "Anoka", "Hurricane", 311, 12, 4, "Drive out, turn around and race back. Finish first to win."},
+    {6, 1, 11, "Shortcut Race", "Eagan", "Limo", 378, 14, 4, "Shortcuts save time but are risky. Finish first to win."},
+    {7, 1, 12, "Figure 8 Jump Race", "Dundas", "Gladiator", 211, 14, 5, "A crossing and a jump on every lap. Finish first to win."},
+    {8, 1, 13, "No Rules Race", "Woodly", "Mongoose", 53, 8, 3, "A race with full contact. Finish first to win."},
+    {9, 1, 14, "Suicide Race", "Hampton", "Durand", 186, 14, 4, "Half the cars drive the wrong way. Finish first to win."},
+    {10, 1, 15, "Flagpole Race", "Gilroy", "Venom", 156, 8, 4, "Drive around the flagpole every lap. Finish first to win."},
+    {11, 2, 20, "Push Off", "Baxter", "Limo", 76, 14, 0, "Push the other cars out of the ring. Most points wins."},
+    {12, 2, 21, "Chain Race", "Woodly", "Outlaw", 193, 14, 3, "Two cars are chained together. Finish first to win."},
+    {13, 2, 22, "Red Rover", "Ashland", "Arrow", 299, 8, 0, "Drive across the field without getting wrecked. Most points wins."},
+    {14, 2, 23, "Point to Point", "Dennison", "Rocket", 80, 14, 0, "One drive from start to end, no laps. Finish first to win."},
+    {15, 2, 24, "Trailer Derby", "Mankato", "Outlaw", 11, 8, 3, "Every car pulls a trailer. Finish first to win."},
+    {16, 2, 25, "Demolition Derby", "Woodly", "Cannon", 22, 14, 0, "Wreck the other cars to score. Most points wins."},
+    {17, 3, 30, "School Bus Race", "Kenyon", "Bus", 790, 6, 4, "Everyone drives a bus. Finish first to win."},
+    {18, 3, 31, "Shortcut Race", "Mankato", "Hearse", 502, 14, 4, "Shortcuts save time but are risky. Finish first to win."},
+    {19, 3, 32, "Flagpole Race", "Dennison", "Copcar", 504, 14, 3, "Drive around the flagpole every lap. Finish first to win."},
+    {20, 3, 33, "Red Rover", "Woodly", "Postal", 503, 14, 0, "Drive across the field without getting wrecked. Most points wins."},
+    {21, 3, 34, "Push Off", "Anoka", "Ambulance", 601, 14, 0, "Push the other cars out of the ring. Most points wins."},
+    {22, 3, 35, "Figure 8 Bus Race", "Dundas", "Bus", 791, 14, 4, "Everyone drives a bus on a track that crosses itself. Finish first to win."},
+    {23, 4, 40, "Figure 8 Jump Race", "Gilroy", "Postal", 503, 14, 4, "A crossing and a jump on every lap. Finish first to win."},
+    {24, 4, 41, "Trailer Derby", "Gilroy", "Ambulance", 601, 8, 3, "Every car pulls a trailer. Finish first to win."},
+    {25, 4, 42, "Flagpole Race", "Gilroy", "Bus", 620, 8, 4, "Drive around the flagpole every lap. Finish first to win."},
+    {26, 4, 43, "The Gauntlet", "Gilroy", "Hearse", 502, 12, 5, "You drive the hearse and everyone tries to wreck you. Finish first to win."},
+    {27, 5, 50, "The Gauntlet 2", "Gilroy", "Hearse", 502, 12, 5, "You drive the hearse and everyone tries even harder to wreck you. Finish first to win."},
+    {28, 5, 51, "Detention", "Baxter", "Bus", 790, 11, 6, "You drive the school bus and everyone tries to wreck you. Finish first to win."},
+    {29, 5, 52, "Soccer", "Hampton", "Ambulance", 601, 6, 0, "Hit the giant ball into the other goal. Most goals wins."},
+    {30, 5, 53, "Wrangling", "Hampton", "Outlaw", 133, 2, 0, "Catch the runaway car before time runs out."},
 }};
 constexpr const char *kCircuitNames[kCircuits] = {"A Crash Course", "The Technical Circuit", "The Destruction Circuit", "The Specialty Circuit", "Good Luck Out There!", "Lost Dares"};
 constexpr uint32_t kMainMask = (1u << kMain) - 1;
@@ -237,14 +237,14 @@ const Dare *next() {
 namespace feats {
 namespace {
 constexpr std::array<Feat, kCount> kFeats{{
-    {"Dare Champion", "Win all 26 dares.", "Turbo Boost", "Delightful and improbable acceleration.", "dares", mutator::FB_TURBO},
-    {"Clean Sweep", "Wreck every other car in a Point-To-Point Race.", "Deadly Ambition", "The leader's health slowly drains away.", "race", mutator::FB_DEADLY_AMBITION},
-    {"Crowd Pleaser", "Max out the Hits meter 15 times in one Career Eve.", "Buh-Kwawk", "Partly cloudy with a 100% chance of chickens.", "career", mutator::FB_RAIN_CHICKENS},
-    {"Quick Exit", "Destroy your own car within 55 seconds, outside Career.", "Chicken Fight", "Armed with exploding chickens, victory is assured.", "race", mutator::FB_CHICKEN_STRAIGHT},
-    {"Fast Lasso", "Wrangle a car in 9 seconds.", "Hardcore Mode", "Possibly harder than you will enjoy.", "race", mutator::FB_HARDCORE},
-    {"Not a Scratch", "Win a Figure-8 Jump Race with hardly a scratch: 10% damage at most.", "Fast Forward", "Impatient? Everything runs faster.", "race", mutator::FB_FAST_FORWARD},
-    {"Hundred Wrecks", "Wreck 100 cars in Career.", "Olde Tyme Racyng", "Newly discovered racing footage from 1912.", "career", mutator::FB_SEPIA},
-    {"Number One", "Become the top driver in Career.", "AI Vengeance", "Vengeful drivers lay the smack down on you.", "career", mutator::FB_AI_VENGEANCE},
+    {"Dare Champion", "Win all 26 dares.", "Turbo Boost", "A burst of extra speed.", "dares", mutator::FB_TURBO},
+    {"Clean Sweep", "Wreck every other car in a Point-To-Point Race.", "Deadly Ambition", "The car in first place slowly loses health.", "race", mutator::FB_DEADLY_AMBITION},
+    {"Crowd Pleaser", "Max out the Hits meter 15 times in one Career Eve.", "Buh-Kwawk", "Chickens rain from the sky.", "career", mutator::FB_RAIN_CHICKENS},
+    {"Quick Exit", "Destroy your own car within 55 seconds, outside Career.", "Chicken Fight", "Your car fires exploding chickens.", "race", mutator::FB_CHICKEN_STRAIGHT},
+    {"Fast Lasso", "Wrangle a car in 9 seconds.", "Hardcore Mode", "Everything is harder.", "race", mutator::FB_HARDCORE},
+    {"Not a Scratch", "Win a Figure-8 Jump Race with 10% damage or less.", "Fast Forward", "The game runs faster.", "race", mutator::FB_FAST_FORWARD},
+    {"Hundred Wrecks", "Wreck 100 cars in Career.", "Olde Tyme Racyng", "The game looks like an old film.", "career", mutator::FB_SEPIA},
+    {"Number One", "Become the top driver in Career.", "AI Vengeance", "Computer drivers attack you more.", "career", mutator::FB_AI_VENGEANCE},
 }};
 std::atomic<int> g_hits{-1}, g_wrecks{-1};
 }  // namespace
@@ -311,12 +311,12 @@ struct Cut {
 constexpr const char *kEverywhere = "Anoka Ashland Baxter Dennison Dundas Eagan Gilroy Hampton Hastings Kenyon Mankato Welch Woodly";
 constexpr const char *kAllButWelch = "Anoka Ashland Baxter Dennison Dundas Eagan Gilroy Hampton Hastings Kenyon Mankato Woodly";  // Welch has no trailer or figure-8 layout
 constexpr Cut kCut[] = {
-    {{"Stunt Man", "stuntman", 0x0C00011B, "Hit every jump and ring on the course before the clock runs out."}, "Ashland Baxter Dennison Eagan Hampton Hastings Kenyon Mankato Woodly",
+    {{"Stunt Man", "stuntman", 0x0C00011B, "Take every jump and ring before time runs out."}, "Ashland Baxter Dennison Eagan Hampton Hastings Kenyon Mankato Woodly",
      "time_limit=120;max_cars=1;laps=1;draw_helper_arrow=yes"},
-    {{"Jump Race, Old Course", "jump_race", 0x210E, "The first version of the jump course, before it was changed."}, kAllButWelch, "external_table=c_jump_race;laps=5;max_cars=8"},
-    {{"Backward Race", "bwd_race", 0x02002109, "The whole race in reverse gear."}, "Ashland Dennison", "external_table=c_backwards_race;laps=5;max_cars=10"},
-    {{"Reverse Race", "reverse_race", 0x0020210D, "The usual track, the other way around."}, kEverywhere, "external_table=c_normal_race;laps=5;max_cars=14"},
-    {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "A trailer, a crossing and bad ideas."}, kAllButWelch, "external_table=c_figure8_race;laps=5;max_cars=8"},
+    {{"Jump Race, Old Course", "jump_race", 0x210E, "The first version of the jump course. Finish first to win."}, kAllButWelch, "external_table=c_jump_race;laps=5;max_cars=8"},
+    {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=5;max_cars=10"},
+    {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=5;max_cars=14"},
+    {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=5;max_cars=8"},
 };
 
 const Cut *cut(const std::string &event) {

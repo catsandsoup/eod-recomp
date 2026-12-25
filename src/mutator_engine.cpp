@@ -565,6 +565,9 @@ void Engine::tick(uint32_t sim_tick) {
         }
     }
 
+    // The match starts before its cars exist, so the pairs are made on the first tick that has them.
+    if ((mutator_hooks::active_rule_flags & RF_CHAIN_TETHER) && !chains_.has_chains()) chains_.setup_pairs(active_slot_count());
+
     if (is_authority_) {
         const uint32_t count = active_slot_count();
         const auto tr = triggers_.tick_host(dt, sim_tick, count, local_slot_,

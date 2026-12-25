@@ -159,6 +159,10 @@ bool session_parse(const char *text, SessionRequest &out, std::string &err);
 // Canonical contest name for the request ("Battle (8 AI)" for event=Battle;ai=8).
 std::string session_event_name(const SessionRequest &r);
 // Explicit AI count override from EOD_DIRECT_START (0..127), or -1 if unspecified.
+void session_race_loop_begins();
+void session_race_loop_ended();         // keeps a split-screen finish
+bool session_split_results_ready();
+void session_online_event_over();        // keeps an online dare
 int session_ai_override();
 // Active single-event contest ID when a direct/online/offline single-event launch is armed,
 // or 0xFFFFFFFFu for multi-event Eves (Career / native Arcade).
