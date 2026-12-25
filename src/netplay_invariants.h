@@ -19,7 +19,7 @@ struct LobbyInvariants {
     static constexpr int kMinLobbyCapacity = 2;
     static constexpr int kMaxLobbyCapacity = static_cast<int>(kMaxSlotBits);  // battle_layout::kMaxCars
     static constexpr int kMaxExplicitAiBots = kMaxLobbyCapacity - 1;
-    static constexpr int kAiFillToMax = kMaxLobbyCapacity;  // AI byte value meaning "fill to lobby capacity"
+    static constexpr int kAiFillToMax = kMaxLobbyCapacity;  // lobby car total: the largest grid
     static constexpr int kAiGameDefault = kAiFillToMax + 1;  // AI byte value meaning "the event's retail roster" (lobby default)
     static constexpr uint32_t kTrailerEventFlag = 0x800u;
     static constexpr uint8_t kAiOwner = 0xFFu;
@@ -44,16 +44,13 @@ inline uint32_t max_drivers_for_event(uint32_t event_type, uint32_t max_vehicles
 
 // Canonical event AI bot count shared between host K::Start and guest K_START:
 //   -1      = event default: the retail roster (lobby GAME DEFAULT, 1v1 human Battle)
-//   0..kMaxExplicitAiBots = explicit AI count, clamped so humans + AI <= max_capacity
-inline int resolve_event_ai_count(bool human_battle, int lobby_ai_count, unsigned lobby_capacity, uint32_t human_count) {
-    if (human_battle || lobby_ai_count < 0 || lobby_ai_count >= LobbyInvariants::kAiGameDefault) return -1;
+//   0..kMaxExplicitAiBots = computer cars in this race
+// lobby_cars is what the host chose: 0 = players only, 1..kAiFillToMax = ALL cars together, players included,
+// so the total stays the same while people come and go. The computer cars are worked out once, at the start.
+inline int resolve_event_ai_count(bool human_battle, int lobby_cars, uint32_t human_count) {
+    if (human_battle || lobby_cars < 0 || lobby_cars >= LobbyInvariants::kAiGameDefault) return -1;
     const int clamped_humans = std::clamp(static_cast<int>(human_count), 1, LobbyInvariants::kMaxLobbyCapacity);
-    const int remaining_global = std::max(0, LobbyInvariants::kMaxLobbyCapacity - clamped_humans);
-    if (lobby_ai_count >= LobbyInvariants::kAiFillToMax) {
-        const int cap = std::clamp(static_cast<int>(lobby_capacity), LobbyInvariants::kMinLobbyCapacity, LobbyInvariants::kMaxLobbyCapacity);
-        return std::clamp(cap - clamped_humans, 0, remaining_global);
-    }
-    return std::clamp(lobby_ai_count, 0, std::min(LobbyInvariants::kMaxExplicitAiBots, remaining_global));
+    return std::max(0, lobby_cars - clamped_humans);
 }
 
 // Validate the K_START trailing AI byte on the wire.
@@ -64,15 +61,15 @@ inline bool valid_start_ai_byte(uint32_t start_ai_byte) {
 }
 
 // Resolve guest event_ai_count from K_START wire byte + lobby fallback.
-inline int resolve_guest_start_ai_count(uint32_t start_ai_byte, bool human_battle, int lobby_ai_count,
-                                        unsigned lobby_capacity, const SlotMask &participant_mask) {
+inline int resolve_guest_start_ai_count(uint32_t start_ai_byte, bool human_battle, int lobby_cars,
+                                        const SlotMask &participant_mask) {
     const uint32_t humans = 1u + static_cast<uint32_t>(participant_mask.count());
     if (start_ai_byte == LobbyInvariants::kStartAiEventDefault) return -1;
     if (start_ai_byte <= static_cast<uint32_t>(LobbyInvariants::kMaxExplicitAiBots)) {
         const int remaining = std::max(0, LobbyInvariants::kMaxLobbyCapacity - static_cast<int>(humans));
         return std::min(static_cast<int>(start_ai_byte), remaining);
     }
-    return resolve_event_ai_count(human_battle, lobby_ai_count, lobby_capacity, humans);
+    return resolve_event_ai_count(human_battle, lobby_cars, humans);
 }
 
 // Resolve final driver count for Battle/Race grid construction given local

@@ -241,12 +241,13 @@ void Easing::step(State &car) {
 static bool put_elsewhere(const State &from, const State &to, float seconds) {
     float off = 0;
     for (int i = 0; i < 3; ++i) { const float d = to.pose[9 + i] - from.pose[9 + i] - .5f * (from.vel[i] + to.vel[i]) * seconds; off += d * d; }
-    // Back on its wheels some metres off, facing another way: that is a put-back too. The rest is a correction and glides.
+    // Back on its wheels some metres off, facing another way: that is a put-back too. The rest is a correction and glides:
+    // its owner already spreads one over many steps (Easing), so it never shows up as metres between two updates.
     float same = 0;
     for (int i = 0; i < 9; ++i) same += from.pose[i] * to.pose[i];
     const float spin = std::max(std::hypot(from.ang[0], from.ang[1], from.ang[2]), std::hypot(to.ang[0], to.ang[1], to.ang[2]));
     const float turned = std::acos(std::clamp(.5f * (same - 1.f), -1.f, 1.f));
-    const float reach = (turned > .8f + 1.5f * spin * seconds ? 3.f : Easing::kFar) + 12.f * seconds;
+    const float reach = (turned > .8f + 1.5f * spin * seconds ? 3.f : 8.f) + 12.f * seconds;
     return off > reach * reach;
 }
 void Remote::push(uint32_t tick, const State &s) {

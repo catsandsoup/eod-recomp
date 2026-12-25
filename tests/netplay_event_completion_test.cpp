@@ -186,6 +186,9 @@ int main() {
     CHECK(derby.state(0) == timed_out);
     CHECK(derby.state(1) == timed_out);
     CHECK(derby.state(2) == totalled);
+    derby.reset(EventCompletionMode::Derby, 0b0111);   // nobody wrecked, every clock ran out: the referee ends it
+    CHECK(!derby.update(second));
+    CHECK(derby.update(second, false, true));
 
     EventCompletion objective;
     objective.reset(EventCompletionMode::Native, 0b111);

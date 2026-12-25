@@ -86,6 +86,9 @@ class Screens final : public screen_kit::ScreenPage {
             else if (t == Tab::Settings && cheats) set_ = Help;
             else if (t == Tab::Settings && (set_ == Picture || set_ == Controls)) set_ = Game;
         }
+        if (menu_->take_prizes_ask()) { come_from(1); forget("prizes"); fresh(); sub_ = "prizes"; prizes_tab_ = true; }
+        else if (sub_ != "prizes") prizes_tab_ = false;
+        if (menu_->take_names_ask()) into("names");
     }
     void to_setting(int n, int dir) {
         come_from(dir);
@@ -106,6 +109,7 @@ class Screens final : public screen_kit::ScreenPage {
         if (sub_ == "keysmap") return keysmap();
         if (sub_ == "sticks") return sticks();
         if (sub_ == "film") return film();
+        if (sub_ == "names") return names_page();
         if (sub_ == "prizes") return prizes();
         if (sub_ == "credits") return credits();
         if (tab_ == Tab::Cheats) return cheats();
@@ -137,6 +141,7 @@ class Screens final : public screen_kit::ScreenPage {
         return s;
     }
     // ---- Picture -----------------------------------------------------------------------------------
+    bool prizes_tab_ = false;  // Prizes was opened as a tab of Dares and Feats
     struct Keep { bool on = false; int w = 0, h = 0; float until = 0; };
     static std::string size_name(int w, int h) { return std::to_string(w) + " x " + std::to_string(h); }
     void put_size(int w, int h) {
@@ -281,10 +286,10 @@ class Screens final : public screen_kit::ScreenPage {
             songs_t_ = -1;
             say(on ? "All songs are on" : "All songs are off");
         };
-        side.push_back(action("allon", "Turn all songs on", "Plays every song.", [all] { all(true); }));
-        side.push_back(action("alloff", "Turn all songs off", "Plays none of them.", [all] { all(false); }));
-        side.push_back(action("rescan", "Look for new songs", "Checks the folder again.", [this] { menu_->music()->rescan(); songs_t_ = -1; say("Looking for songs"); }));
-        side.push_back(action("folder", "Open the music folder", lib ? "Put songs here: " + lib->folder() : "", [this] { overlay_platform_open_folder(menu_->music()->folder()); }));
+        side.push_back(action("allon", "All songs on", "Plays every song.", [all] { all(true); }));
+        side.push_back(action("alloff", "All songs off", "Plays none of them.", [all] { all(false); }));
+        side.push_back(action("rescan", "Find new songs", "Checks the folder again.", [this] { menu_->music()->rescan(); songs_t_ = -1; say("Looking for songs"); }));
+        side.push_back(action("folder", "Music folder", lib ? "Put songs here: " + lib->folder() : "", [this] { overlay_platform_open_folder(menu_->music()->folder()); }));
         s.columns = {{{"Songs in your music folder", "", list}}, {{"What plays", "", side}}};
         if (looking) s.status = "Getting songs ready: " + std::to_string(done) + " of " + std::to_string(total);
         return foot(s);
@@ -373,8 +378,8 @@ class Screens final : public screen_kit::ScreenPage {
             overlay_platform_open_folder(menu_->mod_manager().mods_root() + "/import");
             say("Put the file in this folder, then open this page again");
         }));
-        files.push_back(action("export", "Save a mod as a file", "Makes one file you can give to a friend.", [this] { save_which(); }));
-        files.push_back(action("export_folder", "Open the folder of saved files", "Where they are kept.", [this] {
+        files.push_back(action("export", "Export mod", "Makes one file you can give to a friend.", [this] { save_which(); }));
+        files.push_back(action("export_folder", "Exported mods", "Where they are kept.", [this] {
             if (!overlay_platform_open_folder(menu_->mod_manager().mods_root() + "/export")) say("No saved files yet");
         }));
         using J = eod::mods::JobStatus;
@@ -385,7 +390,7 @@ class Screens final : public screen_kit::ScreenPage {
             const std::string how = j.state == J::Failed ? "Did not work" : j.state == J::Queued ? "Waiting" : j.state == J::Retrying ? "Again in " + std::to_string((j.retry_in_ms + 999) / 1000) + " s" : percent(int(j.progress * 100));
             moving.push_back(action(("job:" + j.key).c_str(), j.title.empty() ? "A mod" : j.title, j.error.empty() ? "Downloading." : j.error, [this, j] { about_job(j); }, how));
         }
-        if (any) moving.push_back(action("stop_all", "Stop all downloads", "Finished parts are kept for next time.", [this] { menu_->mod_manager().cancel_all(); say("Downloads stopped"); }));
+        if (any) moving.push_back(action("stop_all", "Stop downloads", "Finished parts are kept for next time.", [this] { menu_->mod_manager().cancel_all(); say("Downloads stopped"); }));
         size_t lobby = 0;
         uint64_t bytes = 0;
         for (const auto &g : mods.received()) {
@@ -395,7 +400,7 @@ class Screens final : public screen_kit::ScreenPage {
                       .options = {{"Cancel", "", {}}, {"Delete", "", [this, g] { say(menu_->mod_manager().remove_received(g.path)); }, true}}, .back = "Cancel"});
             }, size_words(g.size)));
         }
-        if (lobby) got.push_back(action("clear_got", "Delete all from lobbies", "Frees " + size_words(bytes) + ". Your own files stay.", [this] {
+        if (lobby) got.push_back(action("clear_got", "Delete lobby files", "Frees " + size_words(bytes) + ". Your own files stay.", [this] {
             open({.title = "Delete everything from lobbies?", .text = "Your own files and mods stay.",
                   .options = {{"Cancel", "", {}}, {"Delete all", "", [this] { say(menu_->mod_manager().clear_received()); }, true}}, .back = "Cancel"});
         }));
@@ -423,18 +428,39 @@ class Screens final : public screen_kit::ScreenPage {
         s.columns = {{{"Driving", "", {choice("speed", "Speed shown in", "Used on the dial and in the garage.", {"MPH", "KPH"}, c.kph, [this](int i) { cfg().kph = i != 0; saved(); }),
                                        flips("recovery", "Auto reset", back.c_str(), !c.manual_recovery, Done([this] { cfg().manual_recovery = !cfg().manual_recovery; changed(); })),
                                        on_off("durability", "Bigger cars are tougher", tough.c_str(), c.car_durability)}},
-                      {"Player", "", {action("nickname", "Name", "Other players see this over your car. Leave it empty for a random one.", [this] {
-                           start_typing("Your name", "Up to 24 letters. Empty gives you a random one.", cfg().nickname, 24, [this](const std::string &t) {
-                               cfg().nickname = t;
-                               if (auto *n = menu_->network()) { game_frontend::Command k{}; k.kind = game_frontend::Command::Kind::Nickname; k.text = t; n->submit(k); }
-                               saved();
-                           });
-                       }, c.nickname.empty() ? "Random" : c.nickname)}}},
+                      {"Names", "", names()}},
                      {{"Starting and pausing", "", {on_off("fast_boot", "Skip intro videos", "Goes straight to Home when the game starts.", c.fast_boot),
                                                     on_off("skip_memcard", "Load saves in background", "The game starts without waiting for your saves.", c.skip_memcard),
                                                     on_off("pause", "Pause race in menus", "The race pauses while a menu is open. Not online.", c.pause_in_menu)}},
                       {"Online", "", {range("snapshot_buffer", "Smoothing", "Higher helps with a bad connection but shows other cars slightly late.", c.snapshot_buffer_ms, 60, 140, 20, [](int v) { return std::to_string(v) + " ms"; })}}}};
         return foot(s, home());
+    }
+
+    // Player 1's name is also the one other players see online.
+    std::vector<Item> names() {
+        static const char *const kIds[] = {"nickname", "name2", "name3", "name4"}, *const kName[] = {"Player 1", "Player 2", "Player 3", "Player 4"};
+        std::vector<Item> out;
+        for (int i = 0; i < 4; ++i) {
+            const std::string now = i ? cfg().player_names[i - 1] : cfg().nickname;
+            out.push_back(action(kIds[i], kName[i], i ? "Shown in split-screen results." : "Other players see this over your car. Leave it empty for a random one.", [this, i, now] {
+                start_typing(i ? std::string(kName[i]) : "Your name", i ? "Up to 24 letters." : "Up to 24 letters. Empty gives you a random one.", now, 24, [this, i](const std::string &t) {
+                    (i ? cfg().player_names[i - 1] : cfg().nickname) = t;
+                    if (auto *n = menu_->network(); n && !i) { game_frontend::Command k{}; k.kind = game_frontend::Command::Kind::Nickname; k.text = t; n->submit(k); }
+                    saved();
+                });
+            }, !now.empty() ? now : i ? "Not set" : "Random"));
+        }
+        return out;
+    }
+    Screen names_page() {
+        Screen s = lines("names", "NAMES");
+        s.columns = {{{"Players", "", names()}}, {}};
+        s.back = [this] {
+            out();
+            menu_->select_home_nav(2);
+            menu_->set_session_kind_here(game_frontend::SessionKind::SplitScreen);
+        };
+        return foot(s);
     }
 
     // ---- Controls ----------------------------------------------------------------------------------
@@ -783,23 +809,43 @@ class Screens final : public screen_kit::ScreenPage {
     Screen prizes() {
         Screen s;
         s.name = "prizes"; s.title = "PRIZES";
+        if (prizes_tab_) {
+            s.title = "DARES AND FEATS";
+            s.tabs = {"Dares", "Feats", "Lost Events", "Prizes"};
+            s.tab = 3;
+            s.on_tab = [this](int to, int) {
+                using V = frontend::DaresView;
+                if (to == 3) return;
+                out();
+                menu_->open_dares(to == 1 ? V::Feats : to == 2 ? V::Lost : V::Dares);
+            };
+        }
         const int have = extras::points();
         Group g{.title = "You have " + number(have) + (have == 1 ? " point" : " points")};
         const auto shot = menu_->network() ? menu_->network()->snapshot() : game_frontend::Snapshot{};
+        s.road = 0;
+        int last = 0;
         for (const auto &p : extras::prizes()) {
             Item it;
             it.id = it.name = p.name; it.note = number(p.points) + " points"; it.ticked = p.open;
-            if (p.car) { for (const auto &c : shot.car_catalog) if (c.model == p.name) { it.car = c.vehicle_num; break; } }
+            if (p.car) { for (const auto &c : shot.car_catalog) if (c.model == p.name) { it.car = c.vehicle_num; it.model = c.model; break; } }
             else it.picture = "menu:" + p.name;
             if (!p.open) it.bar = float(have) / float(std::max(1, p.points));
             it.value = p.car ? "Car" : "Track";
             it.help = p.open ? "Yours." : number(p.points - have) + " points to go.";
             it.press = [this] { bump(1, 0); };
+            // where the points stand between the last prize won and the next
+            if (p.points <= have) { s.road = float(g.items.size()); last = p.points; }
+            else if (s.start_on.empty()) {
+                s.start_on = it.id;
+                const float part = float(have - last) / float(std::max(1, p.points - last));
+                s.road = g.items.empty() ? part * 0 : s.road + part;
+            }
             g.items.push_back(std::move(it));
         }
         s.columns = {{g}};
         s.hero = [](const Item *it) { return it ? Words{.kicker = it->value, .title = it->name, .text = it->help, .meta = "Hits, wrecks and good places in any race earn points."} : Words{}; };
-        s.back = [this] { out(); };
+        s.back = [this] { const bool home = prizes_tab_; out(); if (home) menu_->select_home_nav(0); };
         s.hints = {{Key::B, "Back"}};
         return s;
     }
@@ -889,12 +935,12 @@ class Screens final : public screen_kit::ScreenPage {
         }
         const std::string notes = std::filesystem::path(h.log_path).extension().empty() ? h.log_path : std::filesystem::path(h.log_path).parent_path().string();
         const auto folder = [this](const std::string &dir) { return Done([this, dir] { if (dir.empty() || !overlay_platform_open_folder(dir)) { sound_ = Sound::Error; say("That folder is not there yet"); } }); };
-        s.columns = {{{"Problems", "", {action("report", "Create bug report", "Puts the logs in one file to share.", [this] { report(); }), on_off("verbose_logging", "Detailed log", "Saves more detail for bug reports. Slows the game a little.", c.verbose_logging, [this] { fx_->verbose_logging = true; }),
+        s.columns = {{{"Problems", "", {action("report", "Bug report", "Puts the logs in one file to share.", [this] { report(); }), on_off("verbose_logging", "Detailed log", "Saves more detail for bug reports. Slows the game a little.", c.verbose_logging, [this] { fx_->verbose_logging = true; }),
                                                        flips("visual_inspector", "Inspect objects", "Pauses the race and names what you click. For mod makers.", h.visual_inspector_active, Done([this] { fx_->toggle_visual_inspector = true; if (!menu_->host().visual_inspector_active) fx_->close = true; })),
-                                                       action("log_path", "Open log folder", "Log files, newest first.", folder(notes)),
-                                                       action("crash_dir", "Open the crash folder", "Crash files are saved here.", folder(h.crash_dir), crashes_ ? std::to_string(crashes_) + (crashes_ == 1 ? " file" : " files") : "Empty")}}},
+                                                       action("log_path", "Log folder", "Log files, newest first.", folder(notes)),
+                                                       action("crash_dir", "Crash folder", "Crash files are saved here.", folder(h.crash_dir), crashes_ ? std::to_string(crashes_) + (crashes_ == 1 ? " file" : " files") : "Empty")}}},
                      {{"About", "", {action("version", "Version", "The version you are playing.", [this] { say("This is version " + menu_->host().version); }, h.version),
-                                      action("first", "Show first setup again", "Text size, contrast and controller.", [this] { if (!busy()) menu_->first_start_again(); }),
+                                      action("first", "First setup", "Text size, contrast and controller.", [this] { if (!busy()) menu_->first_start_again(); }),
                                       action("legal", "Legal", "Legal notice.", [this] { open({.title = "Legal", .text = "This is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Atari, Monster Games or the owners of any trademarks. All names belong to their owners. You need your own copy of the game to play.", .options = {{"Back", "", {}}}, .back = "Back"}); })}}}};
         return foot(s, home());
     }

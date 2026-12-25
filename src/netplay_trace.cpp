@@ -402,6 +402,7 @@ extern "C" void f_00114330(void) {
   std::fprintf(stderr, "[netplay] original pause menu refused, kind %u, asked at %08x\n", R[4].uw[0], R[31].uw[0]);
   return;
  }
+ if (original_pause_refused()) return;
  f_00114330_orig();
 }
 

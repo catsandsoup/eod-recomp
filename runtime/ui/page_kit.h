@@ -38,6 +38,13 @@ using Hints = std::vector<std::pair<Key, std::string>>;
 
 std::string upper(std::string t);
 double seconds();
+std::string tip(const std::string &event);  // a driving tip for this kind of race, another one each time
+// The start picture stays over the game until the track is there, so nobody sees the original loading screen.
+// menu: a page is up, which draws it itself. live: the race or the town runs. False when there is nothing to draw.
+bool cover_up(bool menu, bool live);
+// The same picture for a race that no page starts. lights: 0 none, 1 three red lamps and green, 2 green at once.
+void start_cover(const std::string &title, const std::string &picture, const std::string &line, const std::string &event, int lights);
+void draw_cover(ImDrawList *dl, const frontend::Page::Frame &f);
 void pass(double s);  // moves that clock on, so a test need not wait for a page to arrive
 
 // A car for a tile: the disc's portrait, or for a car that has none (the Career's) one drawn from its model and paint.
@@ -88,6 +95,7 @@ class Kit {
     bool narrow() const { return W_ < 1800 || text_ > 1.15f; }
 
     float glyph(Key k, float x, float yc, float a = 1);  // one button prompt centred on yc; returns its width
+    float key_zoom() const;
     float glyph_width(Key k) const;
     // The picture behind the page, upper right; a new path cross-fades. Shades keep words readable over it.
     // kLiveCar: the turning car (runtime/render/menu_model.h) instead of a file.
@@ -102,14 +110,26 @@ class Kit {
     void picture_box(int &w, int &h) const { w = int(W_ * 0.78f * u_ + 0.5f); h = int(844 * u_ + 0.5f); }  // pixels
     // The strip of tabs with its LB / RB; returns where it ends.
     float tabs(const std::vector<std::string> &names, int on, float x, const Style &style, float pad);
+    // What can be chosen stands on a plate: its face, then what is on it, then its edge. High contrast is black and
+    // white, and yellow when chosen; ink() is the colour of words on it.
+    void face(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
+    void edge(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
+    void plate(ImVec2 a, ImVec2 b, float r, float focus, float in = 1) { face(a, b, r, focus, in); edge(a, b, r, focus, in); }
+    ImU32 ink(float focus, ImU32 usual) const { return contrast_ ? (focus > 0.5f ? IM_COL32(0, 0, 0, 255) : kText) : usual; }
     void ring(float x, float y, float w, float h, float opacity);  // travels to the focused thing
     void main_button(Key key, const std::string &label, float x, float y, float a, float &w, float &h);
     void downloads(float at);
     void footer(const Hints &hints);
     void draw_dialog();
     void draw_toast();
-    void start_race(const std::string &title, const std::string &picture, const std::string &line) { racing_ = true; race_title_ = title; race_pic_ = picture; race_line_ = line; race_t_ = now_; }
-    void draw_race();
+    // event: what kind of race it is, or "Career": it picks the tip.
+    void start_race(const std::string &title, const std::string &picture, const std::string &line, const std::string &event = "", bool cover = true);
+    void draw_race(float out = 1);
+    void lamps(int red, bool green, float a = 1, float y = 260);  // the start lights: this many red, or all green
+    // A green rubber stamp, tilted, its middle at cx, cy. since: seconds since it began to fall; it lands after kLand.
+    static constexpr float kLand = 0.28f;
+    void stamp(const Style &s, const std::string &word, float cx, float cy, float since = 9, float a = 1);
+    float thud(float since) const;  // how far the page jumps when a stamp lands, in units
 
     const double epoch_ = seconds();
     float now_ = 0;
@@ -124,12 +144,13 @@ class Kit {
     float dialog_t_ = -9;
     bool racing_ = false;
     float race_t_ = 0;
+    std::string race_title_, race_pic_, race_line_, race_tip_;
     float press_t_ = -9;
     bool ring_ready_ = false, line_ready_ = false;
     bool car_shown_ = false;
 
   private:
-    std::string toast_, race_title_, race_pic_, race_line_;
+    std::string toast_;
     float toast_t_ = -99, bump_t_ = -9, gone_t_ = -1;  // gone: when the backdrop started to leave
     ImVec2 bump_{};
     bool mouse_rests_ = true;

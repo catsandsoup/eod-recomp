@@ -28,6 +28,9 @@
 bool session_test_auto_drive(); // The computer drives this player's car: 1 = the one-lap fixture below, 2 = whole races as chosen in the lobby.
 bool session_test_native_lap(); // Headless native-driver integration fixture.
 
+// The original pause menu asked to open (a controller went away): the new Pause opens instead. Always true.
+bool original_pause_refused();
+
 struct SessionRequest {
     std::string mode = "action";   // "action" or "career"
     std::string track;             // Eve track: internal id ("Anoka") or display name

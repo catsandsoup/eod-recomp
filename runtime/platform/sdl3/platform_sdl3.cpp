@@ -72,6 +72,7 @@ inline void overlay_mouse_button(bool) {}
 inline void overlay_mouse_button_ex(int, bool) {}
 inline void overlay_mouse_wheel(float) {}
 inline bool overlay_menu_open() { return false; }
+inline bool overlay_writing() { return false; }
 inline bool overlay_captures_input() { return false; }
 namespace frontend { inline uint8_t shape_axis(uint8_t v, int, int, int) { return v; }
 inline uint8_t shape_trigger(uint8_t v, int, int) { return v; } }
@@ -555,7 +556,7 @@ bool platform_pump() {
             if (!g_headless && !(e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_F && (e.key.mod & SDL_KMOD_GUI)))) {
                 // the in-game front end: F1 / Cmd+, open it (Esc stays the game's); while open it takes every key
                 const int vk = (e.key.scancode == SDL_SCANCODE_COMMA && (e.key.mod & SDL_KMOD_GUI)) ? 0x70 : scancode_to_vk(e.key.scancode);
-                const bool open = overlay_menu_open();
+                const bool open = overlay_menu_open() || overlay_writing();
                 if (vk == 0x70 && e.key.repeat) break;
                 // clipboard in the menu: Cmd+V / Ctrl+V pastes into a text field, Cmd+C / Ctrl+C copies the Garage Code
                 if (open && (e.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL)) && !e.key.repeat) {
@@ -890,7 +891,7 @@ void platform_get_pad(int port, HostPadState *out) {
         return;
     }
     auto ctx = keyboard_context(); // also observed in headless/scripted tests
-    if (port == sdl_input::keyboard_port()) read_keyboard(out, ctx);
+    if (port == sdl_input::keyboard_port()) { if (overlay_writing()) out->connected = true; else read_keyboard(out, ctx); }
     if (SDL_Gamepad *gp = sdl_input::port_gamepad(port)) {
         const bool focused = g_headless || input_focused();
         sdl_input::read_gamepad(gp, out, focused, ctx == keyboard_input::Context::Driving);

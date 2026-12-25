@@ -88,6 +88,16 @@ bool ended(uint32_t type) {
     }
 }
 
+bool out_of_derby(uint32_t slot) {
+    const uint32_t m = referee();
+    return m && slot < battle_layout::kRaceMasterSlots && ee_r32(m + 8 + slot * 0x48 + 0x2C) != 0;
+}
+
+uint32_t cars_home(uint32_t type) {
+    const uint32_t m = type == kPointToPoint ? referee() : 0;
+    return m ? ee_r32(m + battle_layout::kP2PTail + 8) : 0;
+}
+
 // The ball is a plain body, far smaller than a car: only its place and speeds are at a car's offsets.
 bool read_ball(uint32_t type, netplay_car::State &s) {
     const uint32_t b = type == kSoccer ? ee_r32(kSoccerBall) : 0;

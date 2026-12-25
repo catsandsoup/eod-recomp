@@ -29,10 +29,11 @@ class ScreenPage : public frontend::HubPage, protected Board {
   public:
     void prepare(const frontend::Page::Frame &f) override { size(f); }
     const std::vector<Spot> &spots() const override { return spots_; }
-    bool takes_text() const override { return typing_.on; }
+    bool takes_text() const override { return typing_.on || (chatting() && !dialog_open_); }
 
   protected:
     virtual Screen page() = 0;
+    virtual bool chatting() const { return false; }   // the chat page shows: a letter on the keyboard starts a message
     virtual void out() = 0;  // Back, on a page made by lines()
 
     Config &cfg() const { return menu_->cfg(); }
@@ -169,7 +170,7 @@ class ScreenPage : public frontend::HubPage, protected Board {
             return;
         }
         if (in.erase) { erase(); return; }
-        if (in.kb_back) { typing_ = {}; come_from(-1); sound_ = Sound::Back; return; }
+        if (in.kb_back) { typing_ = {}; writing_ = false; come_from(-1); sound_ = Sound::Back; return; }
         if (in.kb_accept) { sound_ = Sound::Select; finish(); return; }
         input(keys_page(), in);
     }
@@ -183,6 +184,7 @@ class ScreenPage : public frontend::HubPage, protected Board {
         s.text = typing_.text;
         s.typed = typing_.value;
         s.boxes = typing_.boxes;
+        s.over_race = writing_ && menu_->quick_rail_open();
         const bool words = !typing_.boxes && !typing_.small;
         std::vector<Group> rows;
         for (const auto &r : typing_.rows) {
@@ -208,7 +210,7 @@ class ScreenPage : public frontend::HubPage, protected Board {
         rows.push_back(last);
         s.columns = {rows};
         s.start_on = typing_.start_on;
-        s.back = [this] { typing_ = {}; };
+        s.back = [this] { typing_ = {}; writing_ = false; };
         s.on[Key::X] = [this] { erase(); };
         if (words) s.on[Key::Y] = [this] { add(' '); };
         s.on[Key::Start] = [this] { finish(); };
@@ -217,6 +219,64 @@ class ScreenPage : public frontend::HubPage, protected Board {
         return s;
     }
 
+    // ---- chat: the lobby and the pause page of an online race -------------------------------------
+    static constexpr unsigned kNobody = 254;   // from the game itself: who came, who left, who is wrecked
+    void send_chat(const std::string &t) {
+        if (t.empty() || !menu_->network()) return;
+        game_frontend::Command c{};
+        c.kind = game_frontend::Command::Kind::Chat;
+        c.text = t;
+        menu_->network()->submit(std::move(c));
+    }
+    bool chat_types(const Input &in) {
+        if (typing_.on || dialog_open_ || !chatting() || in.paste.empty()) return false;
+        write_chat(chat_picture_);
+        type(in);
+        return true;
+    }
+    void write_chat(const std::string &picture) {
+        start_typing("Write a message", "", std::exchange(draft_, {}), 120, [this](const std::string &t) { writing_ = false; send_chat(t); });
+        writing_ = true;
+        typing_.picture = picture;
+        typing_.rows = {"1234567890", "QWERTYUIOP", "ASDFGHJKL'", "ZXCVBNM,.!", "?-:()"};
+    }
+    void keep_draft() { if (typing_.on && writing_) draft_ = typing_.value; writing_ = false; }   // the page went in the middle of a sentence
+    void chat_lines(const Box &b, const std::vector<game_frontend::ChatLine> &chat, unsigned mine) {
+        float y = b.y + b.h;
+        if (chat.empty()) { put(kBody, b.x + 24, b.y, kGrey, "No messages yet"); return; }
+        for (auto it = chat.rbegin(); it != chat.rend(); ++it) {
+            const bool nobody = it->slot == kNobody;
+            const float name = nobody ? 0 : wide(kStrong, it->name) + 12;
+            const auto lines = crisp::wrap(kBody, it->text, std::max(120.0f, b.w - 48 - name) * u_, 3);
+            y -= tall(kBody) * float(std::max<size_t>(1, lines.size()));
+            if (y < b.y - 1) break;
+            if (!nobody) put(kStrong, b.x + 24, y, it->slot == mine ? kAccent : contrast_ ? kText : rgb(0xffc48a), it->name);
+            float ly = y;
+            for (const auto &l : lines) { put(kBody, b.x + 24 + name, ly, nobody && !contrast_ ? kGrey : kText, l); ly += tall(kBody); }
+        }
+    }
+    Screen chat_page(const std::string &title, const std::string &picture, const std::vector<game_frontend::ChatLine> &chat, unsigned mine) {
+        static constexpr const char *kSay[] = {"Good race!", "One more?", "Give me a minute", "Follow me", "That was the bus", "Sorry!", "Nice hit!"};
+        Screen s;
+        s.kind = Screen::Kind::Menu;
+        s.name = "chat";
+        chat_picture_ = picture;
+        s.title = title;
+        s.head = "Chat";
+        s.picture = picture;
+        Group g;
+        g.items.push_back(action("write", "Write a message", "", [this, picture] { write_chat(picture); }));
+        for (const char *t : kSay) g.items.push_back(action(t, t, "", [this, t] { send_chat(t); }));
+        s.columns = {{g}};
+        s.side = [this, chat, mine](const Box &b) { panel(b, "", ""); chat_lines({b.x, b.y + 20, b.w, b.h - 40}, chat, mine); };
+        s.on[Key::Y] = [this, picture] { write_chat(picture); };
+        s.back = [this] { out(); };
+        s.hints = {{Key::A, "Send"}, {Key::Y, "Write"}, {Key::B, "Back"}};
+        return s;
+    }
+
+    bool writing_ = false;    // the keyboard is open for a chat message
+    std::string draft_, chat_picture_;
     Menu *menu_ = nullptr;
     Effects *fx_ = nullptr;
     std::vector<Spot> spots_;

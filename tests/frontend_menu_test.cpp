@@ -50,7 +50,7 @@ namespace track_film { void set_folder(const std::string &) {} uint32_t play(con
 namespace ui_preview { Pic car(uint32_t) { return {}; } std::string added_track_picture(const std::string &) { return {}; } }
 namespace event_pictures { std::string dare(int) { return {}; } std::string event(const std::string &) { return {}; } std::string party(int) { return {}; } }
 namespace special_events { std::string plain_name(const std::string &e) { return e; } const Restored *restored(const std::string &) { return nullptr; } }
-namespace dares { int won_count() { return 0; } }
+namespace dares { int won_count() { return 0; } const Dare *next() { return nullptr; } }
 namespace native_garage { int design_slot(Origin, int) { return 0; } }
 namespace race_results { unified_results::RaceResults collect(uint32_t, bool, const std::string &, const std::string &) { return {}; } }
 namespace career_saves {
@@ -749,6 +749,15 @@ int main() {
             CHECK((cm.events_on("Gilroy") == std::vector<std::string>{"Figure-8", "Battle"}));
             net->snap.retail_tracks = tracks; net->snap.retail_track_events = events;
             quick_eve::begin("Gilroy", {"Figure-8", "Battle"});
+            {   // a driver keeps the name and the car of the first event
+                unified_results::RaceResults r;
+                r.entries = {{.place = 1, .slot = 3, .driver = "Bob Pool", .car = "Rocket"}};
+                quick_eve::racing(); quick_eve::took(r);
+                r.entries = {{.place = 1, .slot = 3, .driver = "Ted Finger", .car = "Bus"}};
+                quick_eve::racing(); quick_eve::took(r); quick_eve::same_names(r);
+                CHECK(r.entries[0].driver == "Bob Pool" && quick_eve::now().table[0].driver == "Bob Pool" && quick_eve::now().table[0].car == "Rocket");
+            }
+            quick_eve::again();
             quick_eve::skip(); quick_eve::skip();
             CHECK(quick_eve::over());
             quick_eve::again();
@@ -950,13 +959,19 @@ int main() {
         s.can_start = true;
         start();
         CHECK(net->got.back().kind == CK::Start);
-        in = none(); in.next_tab = true; o.update(in);
+        for (int i = 0; i < 2; ++i) { in = none(); in.next_tab = true; o.update(in); look(o); }  // past the Eve
         CHECK(shows(o, "who:1:41"));
-        press(o, "who:1:41"); answer(o, 2);
+        press(o, "who:1:41"); answer(o, 1);  // Mute, then Unmute
+        CHECK(net->got.back().kind == CK::MutePlayer && net->got.back().text == "1:41" && net->got.back().enabled);
+        s.players[1].muted = true;
+        press(o, "who:1:41"); answer(o, 1);
+        CHECK(net->got.back().kind == CK::MutePlayer && !net->got.back().enabled);
+        s.players[1].muted = false;
+        press(o, "who:1:41"); answer(o, 3);
         CHECK(asking(o) && net->count(CK::Kick) == 0);
         push(o);
         CHECK(net->count(CK::Kick) == 0);
-        press(o, "who:1:41"); answer(o, 2);
+        press(o, "who:1:41"); answer(o, 3);
         s.players[1].identity = 42;  // somebody else took the seat while it was asked
         answer(o, 1);
         CHECK(net->got.back().kind == CK::Kick && net->got.back().text == "1:41");

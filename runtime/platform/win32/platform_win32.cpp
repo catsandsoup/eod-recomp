@@ -510,7 +510,7 @@ void platform_get_pad(int port, HostPadState *out) {
                 snap[vk] = g_keys[vk] || (has_focus && (GetAsyncKeyState(vk) & 0x8000) != 0);
                 any_held |= g_keys[vk] != 0;
             }
-            focused = has_focus || any_held;
+            focused = (has_focus || any_held) && !overlay_writing();
         }
         const bool racing_layout = true;
         const bool paintkit_active = eod_is_paintkit_painting_active();

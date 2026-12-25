@@ -96,6 +96,7 @@ struct PadStep {
     std::vector<std::string> buttons;  // pad_a, pad_lb, ... as input.tap
     float lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
     int frames = 1;
+    bool unplugged = false;  // the controller is gone for these frames
 };
 
 struct WorldBridgeOps {
@@ -110,6 +111,7 @@ struct WorldBridgeOps {
     bool (*input_idle)() = nullptr;  // every queued tap, key and controller step has played
     void (*tick_inputs)() = nullptr;
     UiTreeFn get_ui_tree = nullptr;
+    std::string (*online_state)() = nullptr;  // JSON, src/netplay_report.cpp
 };
 
 void set_guest_ops(const GuestOps &ops);

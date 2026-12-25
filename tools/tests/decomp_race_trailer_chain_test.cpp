@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+namespace netplay_towed { bool may_break(uint32_t) { return true; } }   // no online race here
 
 EEState g_ee{};
 VUState g_vu0{};

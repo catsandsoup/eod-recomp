@@ -1,4 +1,5 @@
 // Netplay state sync: wire format, quaternion/pose maths, remote-car smoothing, puppet writes.
+#include "netplay_eve.h"
 #include "core/memory.h"
 #include "netplay_car.h"
 #include "netplay_peer_activity.h"
@@ -266,12 +267,12 @@ int main() {
         const auto shown = remote.advance();
         require(shown.damage == hit.damage && shown.damage_stage == 3, "damage bypasses pose interpolation and stale snapshots");
     }
-    // a big correction is blended over several steps, never teleported
+    // a correction is blended over several steps, never teleported
     {
         Remote live; State shown;
         for (uint32_t t = 0; t < 60; ++t) { if (t % 2 == 0) live.push(t, make(0, 0, 0, 0, 0)); if (live.ready()) shown = live.advance(); }
-        for (uint32_t t = 60; t < 120; ++t) { if (t % 2 == 0) live.push(t, make(20, 0, 0, 0, 0)); shown = live.advance(); if (t == 70) require(shown.pose[9] < 19.5f, "correction is not an instant teleport"); }
-        require(std::fabs(shown.pose[9] - 20.f) < 0.2f, "correction converges");
+        for (uint32_t t = 60; t < 120; ++t) { if (t % 2 == 0) live.push(t, make(6, 0, 0, 0, 0)); shown = live.advance(); if (t == 70) require(shown.pose[9] < 5.9f, "correction is not an instant teleport"); }
+        require(std::fabs(shown.pose[9] - 6.f) < 0.2f, "correction converges");
     }
     // A car on a bend, through late and lost updates, must not shake from step to step.
     {
@@ -425,6 +426,64 @@ int main() {
         netplay::Reader r(w.b.data(), w.b.size()); uint8_t slot; uint32_t tick; State decoded;
         require(!netplay::get_car(r, slot, tick, decoded), "invalid wire position rejected");
         bad.pose[9] = 1e30f; require(!valid_state(bad), "corrupt terrain-scale position rejected");
+    }
+    // Between races: alone -> waiting race -> someone joins -> the real race; an Eve runs to its champion.
+    {
+        using namespace netplay::eve;
+        Host h;
+        uint64_t now = kSecond;
+        Facts f; f.can_start = true;
+        const auto step = [&](uint64_t later) { f.now = now += later; return h.step(f); };
+        h.wait(); step(1);
+        require(step(1) == Do::StartWaiting, "alone: the waiting race starts");
+        h.started(false); f.in_event = true;
+        require(step(100 * kSecond) == Do::Nothing && !h.state.deadline_ms, "alone: it goes on");
+        f.people = 2; f.fresh = 1; step(1);
+        require(h.state.deadline_ms != 0, "someone joined: a countdown");
+        f.people = 1; f.fresh = 0; step(1);
+        require(!h.state.deadline_ms, "they left again: no countdown");
+        f.people = 2; f.fresh = 1; step(1); f.everyone_ready = true; step(1);
+        require(step(kReadyUs - 2) == Do::Nothing && step(2) == Do::EndWaiting, "everyone ready: a few seconds");
+        h.ended(now); f.in_event = false; f.fresh = 0; f.everyone_ready = false;
+        require(step(1) == Do::StartReal, "the real race follows at once");
+        h.started(true); f.in_event = true; h.finished({{"Ana", true, 1, 100}}); h.ended(now); f.in_event = false;
+        require(step(1000 * kSecond) == Do::Nothing && h.state.table.empty(), "a plain lobby waits for its host");
+
+        h.others = [](const Event &e, size_t n) { return std::vector<Event>(n, Event{"Elsewhere", e.contest}); };
+        for (const char *track : {"Anoka", "Gilroy", "Baxter"}) h.state.plan.push_back({track, "No-Rules Race"});
+        h.begin(now);
+        for (int race = 0; race < 3; ++race) {
+            if (race == 1) { h.vote(1, 1); h.vote(2, 1); h.vote(2, 0); h.vote(3, 1); }
+            while (step(kSecond) != Do::StartReal) require(now < 5000 * kSecond, "the next event starts by itself");
+            h.started(true); f.in_event = true;
+            h.finished({{"Ana", true, race == 2 ? 2 : 1, race == 2 ? 85 : 100}, {"Bo", true, race == 2 ? 1 : 2, race == 2 ? 100 : 85}, {"Ana", false, 3, 75}});
+            h.finished({{"Ana", true, 1, 100}});   // told twice, counted once
+            h.ended(now); f.in_event = false;
+        }
+        require(h.state.stage == Stage::Over && !h.state.running && h.state.table.size() == 3, "three events and it is over");
+        require(h.state.table[0].name == "Ana" && h.state.table[0].points == 285 && h.state.table[0].wins == 2 && h.state.table[1].points == 270, "points add up");
+        require(h.state.plan[1].track == "Elsewhere" && h.state.plan[2].track == "Baxter", "the vote changed the second event only");
+        netplay::eve::State got; std::vector<uint8_t> whole;
+        for (int i = 0; i < 150; ++i) h.state.table.push_back({"Driver number " + std::to_string(i), false, uint16_t(i)});
+        h.state.drivers.assign(78, "Somebody Smith");
+        const auto wire = encode(h.state);
+        Pages pages;
+        const uint8_t count = uint8_t((wire.size() + kPageBytes - 1) / kPageBytes);
+        for (int i = count; i-- > 0;) require(pages.take(7, uint8_t(i), count, wire.data() + i * kPageBytes, std::min(kPageBytes, wire.size() - i * kPageBytes), whole) == (i == 0), "whole only when every page is here");
+        require(decode(whole.data(), whole.size(), got) && got == h.state, "every player holds the same table");
+        netplay::eve::State quit = got; quit.running = true; quit.stage = Stage::Racing;   // the host left on the last event's results
+        Host heir; heir.adopt(quit, now);
+        require(!heir.state.running && heir.state.stage == Stage::Over, "no extra race after the last event");
+        quit.next = 1; heir.others = h.others; heir.adopt(quit, now);
+        require(heir.state.running && heir.state.table.size() == got.table.size() && heir.chosen(), "a new host goes on with the same points");
+        heir.vote(1, 1); heir.replace({"Home", "No-Rules Race"});
+        require(heir.chosen()->track == "Home" && heir.state.plan[1].track == "Home", "what the host changes by hand stays");
+        Host lone; f = {}; f.can_start = true;
+        const auto alone = [&](uint64_t later) { f.now = now += later; return lone.step(f); };
+        lone.wait(); alone(1); alone(1); lone.started(false); f.in_event = true; f.people = f.here = 2; f.fresh = 1;
+        alone(1); alone(kJoinedUs); lone.ended(now); f = {}; f.can_start = true; f.here = 1;
+        require(alone(1) == Do::StartWaiting, "whoever came left while the waiting race closed: wait on");
+        for (size_t cut = 0; cut < wire.size(); cut += 97) require(!decode(wire.data(), cut, got), "a cut message is refused");
     }
     std::puts("netplay_state_test ok");
     return 0;

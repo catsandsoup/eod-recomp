@@ -42,6 +42,24 @@ struct Ending {
     std::string next;                 // what follows
 };
 
+// What the lobby does between races (src/netplay_eve.h). Command::Evening changes it.
+struct Evening {
+    enum class Stage { Lobby, Waiting, Countdown, Starting, Racing, Over } stage = Stage::Lobby;
+    struct Event { std::string track, mode; int laps = 0, ai = 0; };
+    struct Row { std::string name; bool person = false, me = false; int points = 0, last = 0, wins = 0; };
+    struct Car { std::string name; int laps = 0; bool out = false, finished = false; };
+    bool running = false, held = false, auto_start = false, vote = true;
+    bool waits = false;               // host: drives until enough people are here
+    int start_at = 2, next = 0;
+    float seconds_left = -1;          // until the next race starts, < 0 = no countdown
+    std::vector<Event> plan, choices;
+    std::vector<int> votes;
+    int my_vote = -1;
+    std::vector<Row> table;
+    std::vector<Car> live;            // for a player in the lobby during a race: the first cars
+    int live_cars = 0, live_laps = 0;
+};
+
 struct Option {
     std::string id, label, value;
     bool editable = false;
@@ -58,7 +76,10 @@ struct PublicLobby {
     std::string code, host, track, mode;   // join with Command::JoinCode, text = code
     unsigned players = 0, capacity = 0, ai = 0, mods = 0, ping_ms = 0;
     bool locked = false, racing = false, late_join = true, same_version = true;
-    bool joinable() const { return same_version && !locked && players < capacity && (!racing || late_join); }
+    bool password = false, waiting_race = false;   // waiting_race: the host drives until someone comes
+    unsigned event = 0, events = 0;                // an Eve: event 2 of 5
+    std::string name;                              // empty: the host's name is enough
+    bool joinable() const { return same_version && !locked && players < capacity && (!racing || late_join || waiting_race); }
 };
 
 struct ChatLine {
@@ -254,6 +275,10 @@ struct Snapshot {
     std::vector<LobbySlot> roster_slots;  // one per grid slot (battle_layout::kMaxCars)
     std::vector<ScoreboardRow> scoreboard;
     Ending ending;
+    Evening evening;
+    std::string lobby_name, password;           // password: host only
+    bool password_kept = false;                 // the lobby came with a password from its old host
+    bool friends_only = false, wants_password = false;   // wants_password: the lobby that refused needs one
 };
 
 struct Command {
@@ -268,7 +293,11 @@ struct Command {
         Chat,               // text to everyone in the lobby
         MutePlayer,         // text = "slot:identity", enabled = silence them on this computer
         SkipResults, WatchNext,  // while Snapshot::ending says so
-        LockRoom, LateJoin  // host admission gates (enabled = on); Start with enabled = start with unready players
+        LockRoom, LateJoin, // host admission gates (enabled = on); Start with enabled = start with unready players
+        // text: "vote:1" from anyone; from the host "wait", "hold", "skip", "start", "stop", "again", "add", "clear", "mix:5",
+        // "remove:2", "up:2", "laps:2:5", "ai:2:31", "start_at:3", "auto", "votes"
+        Evening,
+        Password            // text: sent with the next join
     };
     Kind kind{};
     std::string text;

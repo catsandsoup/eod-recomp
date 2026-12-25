@@ -574,13 +574,13 @@ void Workshop::draw_tile(const Cell &c, float x, float y, float w, float focus, 
     const ImVec2 t0(sx(x), sy(y)), t1(sx(x + w), sy(y + tile_h_));
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
     const float r = 8 * u_ * s;
-    crisp::box(dl_, t0, t1, r, ink(crisp::mix(rgb(0x242b36), rgb(0x5a4022), focus)), ink(crisp::mix(rgb(0x1a202a), rgb(0x46321c), focus)));
+    face(t0, t1, r, focus, a);
     if (c.collection >= 0 || c.retry) {
         const std::string t = c.retry ? "Try again" : snap_->collections[size_t(c.collection)].tile.empty() ? "All of " + snap_->collections[size_t(c.collection)].title : snap_->collections[size_t(c.collection)].tile;
         const auto lines = crisp::wrap(kAll, t, (w - 40) * u_, 3);
         float ly = cy - tall(kAll) * float(lines.size()) * 0.5f;
-        for (const auto &l : lines) { put(kAll, cx - wide(kAll, l) * 0.5f, ly, ink(kText), l); ly += tall(kAll); }
-        dl_->AddRect(t0, t1, ink(kEdge), r, 0, std::max(1.0f, u_));
+        for (const auto &l : lines) { put(kAll, cx - wide(kAll, l) * 0.5f, ly, ink(this->ink(focus, kText)), l); ly += tall(kAll); }
+        edge(t0, t1, r, focus, a);
         return;
     }
     const Item *i = item(c.id);
@@ -616,9 +616,9 @@ void Workshop::draw_tile(const Cell &c, float x, float y, float w, float focus, 
     const bool grown = focus > 0.5f;  // at rest either size is drawn exactly; in between it is stretched a touch
     const float zoom = focus <= 0 || focus >= 1 ? 1 : grown ? s / 1.03f : s;
     const Style &name = grown ? kNameOn : kName, &line = grown ? kStateOn : kState;
-    put(name, tx, ty, ink(kText), crisp::ellipsis(kName, i->title, (w - 28) * u_), {}, zoom);
-    put(line, tx, ty + tall(name) * zoom, ink(col), crisp::ellipsis(kState, state, (w - 28) * u_), {}, zoom);
-    dl_->AddRect(t0, t1, ink(crisp::mix(kEdge, rgb(0x6b5130), focus)), r, 0, std::max(1.0f, u_));
+    put(name, tx, ty, ink(this->ink(focus, kText)), crisp::ellipsis(kName, i->title, (w - 28) * u_), {}, zoom);
+    put(line, tx, ty + tall(name) * zoom, ink(this->ink(focus, col)), crisp::ellipsis(kState, state, (w - 28) * u_), {}, zoom);
+    edge(t0, t1, r, focus, a);
     if (selecting_ && ticked_.count(i->id)) {
         const ImVec2 m(sx(x + w - 38), sy(y + 38));
         dl_->AddCircleFilled(m, 26 * u_, kAccent, 40);
@@ -648,7 +648,7 @@ void Workshop::draw_rows() {
             if (ry > 980 || ry + tile_h_ < shelf_top_ - 20) continue;
             if (!pass && !rows_[r].title.empty()) {
                 const float hw = put(kShelf, 96, ry - head, kText, rows_[r].title);
-                if (!rows_[r].note.empty()) put(kBody, 96 + hw + 14, ry - head + (head - tall(kBody)) * 0.5f, kGrey, rows_[r].note);
+                if (!rows_[r].note.empty()) put(kBody, 96 + hw + 14, ry - head + (head - tall(kBody)) * 0.5f, contrast_ ? kText : kGrey, rows_[r].note);
             }
             for (size_t c = 0; c < rows_[r].cells.size(); ++c) {
                 const bool on = int(r) == p[0] && int(c) == p[1];

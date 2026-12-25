@@ -148,6 +148,7 @@ struct Config {
     // online events keep the PS2 pools so every peer simulates the same; src/debris_pool.cpp)
     bool expand_debris = true;
     // [Online]
+    std::string player_names[3]; // split-screen players 2 to 4; empty: "Player 2"
     std::string nickname; // empty chooses a new callsign for each online session
     int snapshot_buffer_ms = 100;
     // [Cheats & Gameplay Mods]

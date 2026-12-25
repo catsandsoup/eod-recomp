@@ -1,8 +1,8 @@
 # Remaining unified UI screens mock-up
-Status: CURRENT. Waiting for the owner's yes on the whole set. Same tokens, type and motion as `../main_menu/built/` and `../workshop/to-build/`. Nothing here is in the game yet. Covers: Multiplayer, lobby, chat, Career tab, Choose Eve, Settings, Controls, Cheats, mod settings, pause, results, notices, first launch.
+Status: TO BUILD, signed off 2026-12-24; the screens are in the game. Same tokens, type and motion as `../main_menu/built/` and `../workshop/to-build/`. Covers: Multiplayer, lobby, chat, Career tab, Choose Eve, Settings, Controls, Cheats, mod settings, pause, results, notices, first launch.
 
 ## Use
-Double-click `current/index.html`. Controller, mouse, or: arrows, Enter = A, Esc = B, X, Y, Q/E = LB/RB, Z/C = LT/RT, Space = Start. The blue strip jumps to any screen and state; it is a test aid.
+Double-click `to-build/index.html`. Controller, mouse, or: arrows, Enter = A, Esc = B, X, Y, Q/E = LB/RB, Z/C = LT/RT, Space = Start. The blue strip jumps to any screen and state; it is a test aid.
 
 ## Rules of the design
 - Settings, Cheats and the lobby are full-screen places like the Workshop: own title, own tabs on LB/RB. LB on the first tab or RB on the last steps to the neighbouring hub tab; B goes Home.
@@ -190,15 +190,19 @@ State 2026-12-24: `f_00270C10` (`src/session_start.cpp`) is the only door to an 
 | `display` 2A3CF0, `s_adjust` 2A3B40 | 4:3 or 16:9, screen position | Not needed: the picture always fits the screen | Replaced |
 | same: Mono, Stereo, Dolby Pro Logic II | Sound output | Settings > Sound > Speakers: Stereo or Mono | Built |
 | `controller` 2AABD8 | Normal, Type 1, Type 2 button sets | Controls > Driving buttons: three ready-made sets, then change any one | Built |
-| `vibration` 2CD828 / 2CDD08 | On/off for each player | Controls, one line for each player | One switch for all |
+| `vibration` 2CD828 / 2CDD08 | On/off for each player | Controls, one line for each player | Built |
 | `setup` 2CD590: Speed MPH / KPH | Units | Settings > Game > Speed shown in | Built |
-| `rating` 2ABA08, `unlock` 2C3088 | Reputation points and what they open: 16 cars and tracks, 500 to 70000 points (`unlock.val`) | Dares > Prizes: points and what comes next; Unlock all stays in Cheats | **NOT BUILT** |
+| `rating` 2ABA08, `unlock` 2C3088 | Reputation points and what they open: 16 cars and tracks, 500 to 70000 points (`unlock.val`) | Dares > Prizes: points and what comes next; Unlock all stays in Cheats | **NOT BUILT**, mock-up `../polish/` |
 | `feats` 2C3358 | Feats, done or how to earn | Dares > Feats | Replaced |
 | `videos` 2CCF08 | 10 event films, opened by Career rank (`vidrank.val`: Compact Derby, Chain Race, Boat Race, Derby Basics, Derby Strategy, Flagpole Race, Camper Race, Figure 8 Bus Race, Car Soccer, Extreme) | Settings > Extras > Films | Built |
 | `credits` | Credits | Settings > Extras > Credits | Built |
 | `loadbth` 2C1CA8, `gensave*`, `gmem3lin`, `gsaving`, `mem3line`, `msaving`, `namenter` 2B6938 | Choose a save, save now, name it, errors | Saves by itself; Career page: Choose a save, Make a copy | Built |
-| `loadtrk` 2C18B8, `loading` 2C2420, `l-hint*.img` | Loading picture and driving hints | Our race splash, with the hints | **NOT BUILT** |
+| `loadtrk` 2C18B8, `loading` 2C2420, `l-hint*.img` | Loading picture and driving hints | Our race splash, with the hints | **NOT BUILT**, mock-up `../polish/` |
 | `cancel`, `input`, `ok`, `yesno` | Small questions | The new dialog | Must never open |
+
+Original pause menu and its "reconnect the controller" box: only `f_00116558` switches them on. It is wrapped (`config/hle.txt`) and always refused, logged `[SESSION] original pause menu refused`. Controller lost: solo opens Pause, split-screen waits on our own page.
+
+Known, not menu work: quitting an online race while it loads, several times in a row, can close the game (`Can't load resource set ".trk"`); fast random input in Career once ended in a game panic.
 
 ## AI difficulty (owner, 2026-12-24: a real setting, working everywhere)
 - Original table `0x3F6A30` read by `0x15F4D8`: Rookie = easy; Pro = half way to medium; Veteran = medium; Champ = half way to hard; Legend = hard. It blends each event's own `easy/medium/hard` speed and skill figures. Stored at race setup +0x28 (`kSessionAIStrength`). Written in 3 places by `src/session_start.cpp` as 1.

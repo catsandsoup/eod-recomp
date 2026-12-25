@@ -76,6 +76,8 @@
 #include "menu_screens.h"
 #include "online_screens.h"
 #include "race_screens.h"
+#include "page_kit.h"
+#include "../../src/race_results.h"
 #include "../../src/extras.h"
 #include "setup_screen.h"
 #include "../../src/special_events.h"
@@ -91,12 +93,14 @@
 #include "../../src/paint_gallery_client.h"
 #include "../../src/native_garage.h"
 #include "../platform/headless_controller.h"
+#include "../platform/trigger_driving_map.h"
 #include "../../src/native_garage_damage.h"
 #include "../../src/session_start.h"
 #include "../../src/catalog_cache.h"
 #include "../../src/core/engine.h"
 #include "../../src/editor/editor_ui.h"
 #include "../../src/live_link.h"
+#include "screen_kit.h"
 extern "C" void f_00176710(void);  // RequestPhysicsPause
 extern "C" void f_001766F8(void);  // RequestPhysicsUnpause
 extern "C" void f_002E2EC8(void);  // CareerGetActiveGarageSlot() -> slot index
@@ -204,6 +208,7 @@ std::string shown_design(const paint_library::DesignSummary &design) {
 menu_input::PadEdges g_pads[4];
 frontend::Repeater g_rep_x, g_rep_y, g_rep_page;
 frontend::Glyphs g_glyphs = frontend::Glyphs::PlayStation;
+bool g_release_keys_only;
 bool g_release_wait;  // the game stays neutral until the closing buttons are released
 
 // queued keyboard / mouse input (EE thread only: platform pump and overlay_frame share it)
@@ -1484,7 +1489,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             else if(modal)hints={{"D-pad","Navigate"},{"A",action},{"B","Cancel"}};
             else if(direct_garage)hints={{"D-pad","Navigate"},{"A","Open"},{"B","Return"},{"Y","Camera"},{"RS","Orbit"}};
             else if(s.tab==PaintTab::Tools)hints={{"LS","Aim"},{"RT","Paint"},{"D-pad","Tools"},{"A",action},{"L3/R3","Undo / redo"},{"Y","Camera"},{"B","Back"}};
-            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush / UV"},{"Y","Camera"},{"B","Back"}};
+            else if(s.tab==PaintTab::Vinyl)hints={{"D-pad","Browse"},{"A",action},{"View","Next panel"},{"LB/RB","Tab"},{"X","Brush"},{"Y","Camera"},{"B","Back"}};
             else if(s.tab==PaintTab::Base)hints={{"D-pad","Choose"},{"A",action},{"X","Custom color"},{"LB/RB","Tab"},{"L3/R3","Undo / redo"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Y","Camera"},{"B","Back"}};
             else if(library_page)hints={{"D-pad","Browse"},{"A","View design"},{"LB/RB","Tab"},{"B","Back"}};
             else hints={{"D-pad","Navigate"},{"A",action},{"B","Back"},{"View","Next panel"},{"LB/RB","Tab"},{"RS","Orbit"},{"LT/RT","Zoom"},{"Menu","Commands"},{"Y","Camera"}};
@@ -2051,7 +2056,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(s.mode==PaintMode::Color&&!s.color_sampling)ps_preview_color(studio,s.candidate);
             } else if(s.mode==PaintMode::Placement||s.mode==PaintMode::LayerEdit) {
                 const auto &mesh=studio.mesh_triangles();
-                std::string target=!s.projector_mode?"UV artwork":s.projector_triangle<mesh.size()
+                std::string target=!s.projector_mode?"All artwork":s.projector_triangle<mesh.size()
                     ?ps_clean_panel_name(mesh[s.projector_triangle].part_name):"Choose a part to paint";
                 if(s.projector_mode&&s.projector_triangle<mesh.size())if(const auto surface=surface_of(mesh[s.projector_triangle]);surface!=paint_studio::PaintSurface::Body){
                     static std::string mirror_key;static bool mirrors=false;
@@ -2139,7 +2144,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                             else id=studio.add_wear_layer(s.wear);
                             if(id&&studio.set_layer_opacity(id,s.wear_opacity)){
                                 s.wear_candidate_id=id;s.wear_preview=true;s.focus="ps_wear_apply";
-                            }else{studio.cancel_edit();ps_show_toast("Wear unavailable: target has shared UVs or layer is locked.");}
+                            }else{studio.cancel_edit();ps_show_toast("No wear here. This part shares its paint, or the layer is locked.");}
                         }
                     }
                     ImGui::TextWrapped("This is only for looks. Crash damage is separate.");
@@ -2248,7 +2253,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                                                     paint_ui::tokens::col_text_primary(),shape.label,px);
                     if(clicked){s.selected_shape=i;s.width=shape.w;s.height=shape.h;s.rotation=0;s.text_placement=false;s.position_valid=false;s.anchor_locked=false;s.preview_layer=0;s.projector_mode=true;s.projector_triangle=UINT32_MAX;s.projector_depth=.25f;s.projector_angle=60.f;s.vinyl_skew=0;s.mirror=false;s.mirror_mode=0;s.transform_flip=false;s.last_transform_u=-1;ps_mode(PaintMode::Placement,"ps_stamp_vinyl");}
                 }
-                if(button("ps_tab_tools","Brush / UV Tools",{0,32*px}))ps_switch_tab(studio,PaintTab::Tools);
+                if(button("ps_tab_tools","Brush tools",{0,32*px}))ps_switch_tab(studio,PaintTab::Tools);
                 ImGui::SameLine();if(button("ps_tab_text","Text / Numbers",{0,32*px}))ps_switch_tab(studio,PaintTab::Text);
                 for(int i=0;i<12;++i){if(i%6)ImGui::SameLine();ImGui::PushID(i);const bool clicked=color_widget("##artColor",kPaintColors[i],{34*px,26*px},s.art_color==kPaintColors[i]);if(register_item("ps_vinyl_swatch_"+std::to_string(i),kPaintColorNames[i],"swatch",true,s.art_color==kPaintColors[i],clicked))s.art_color=kPaintColors[i];ImGui::PopID();}
                 heading("MY GROUPS",17.f);
@@ -2429,8 +2434,8 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 ImGui::SetNextItemWidth(182*px);if(slider("ps_brush_opacity","Opacity",opacity,0,1,"%.2f"))studio.set_brush_opacity(opacity);
                 if(toggle("ps_brush_symmetry","Mirror strokes",studio.symmetry(),{-1,34*px},!s.drawing&&!s.fill_preview))
                     studio.set_symmetry(!studio.symmetry());
-                if(toggle("ps_uv_workspace","UV / 3D split",s.uv_split,{-1,34*px}))s.uv_split=!s.uv_split;
-                if(s.uv_split&&toggle("ps_uv_guides","Show UV guides",s.uv_guides,{-1,34*px}))s.uv_guides=!s.uv_guides;
+                if(toggle("ps_uv_workspace","Flat and 3D view",s.uv_split,{-1,34*px}))s.uv_split=!s.uv_split;
+                if(s.uv_split&&toggle("ps_uv_guides","Show part outlines",s.uv_guides,{-1,34*px}))s.uv_guides=!s.uv_guides;
                 ImGui::TextWrapped("%s",s.last_input_pad?"Aim with the left stick and hold RT to paint.":"Drag on the car to paint. Right-drag turns the car.");
             } else if(s.tab==PaintTab::Files) {
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{8*px,6*px});
@@ -2443,7 +2448,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_export_png","Save as picture",{-1,36*px})){
                     const std::string dir=studio.user_data_root()+"/liveries/exports";std::error_code ec;std::filesystem::create_directories(host_path(dir),ec);
                     ps_result(!ec&&studio.export_png(dir+"/paint-"+std::to_string(platform_time_us())+".png"),"Picture saved","Could not save the picture");}
-                if(button("ps_export_template","UV Template",{-1,36*px})){const std::string dir=studio.user_data_root()+"/liveries/exports/template-"+std::to_string(platform_time_us());ps_result(studio.export_uv_template(dir),"Template and paint saved","Could not save the template");}
+                if(button("ps_export_template","Save a blank template",{-1,36*px})){const std::string dir=studio.user_data_root()+"/liveries/exports/template-"+std::to_string(platform_time_us());ps_result(studio.export_uv_template(dir),"Template and paint saved","Could not save the template");}
                 if(button("ps_share","Share saved design",{-1,36*px},!studio.is_dirty()&&!studio.design_id().empty()&&!studio.source_read_only()&&!s.layout_hash.empty())){s.share_remix=false;s.shared_package.clear();s.room_offer_picker=false;s.gallery_update_of.clear();s.gallery_update_version=1;s.gallery_visibility=0;s.gallery_title=studio.title();s.gallery_tags.clear();s.gallery_rights=false;if(!gallery.creator().empty())std::snprintf(s.creator,sizeof(s.creator),"%s",gallery.creator().c_str());ps_mode(PaintMode::Share,"ps_share_export");}
                 if(s.external_watching){if(button("ps_external_session","External edit session",{-1,36*px}))ps_mode(PaintMode::External,"ps_external_accept");}
                 ImGui::TextUnformatted("Paint detail");
@@ -3097,7 +3102,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     const paint_studio::PaintMaterial material{m.roughness,m.metallic,m.clearcoat,m.paint_effect};
                     auto pic=ps_gallery_body(verified->preview_path,m.vehicle_layout,material);
                     if(pic.ok()){ImGui::TextDisabled("Verified artwork on vehicle body");ImGui::Image(static_cast<ImTextureID>(pic.tex),{400*scale,225*scale});}
-                    else {pic=ps_thumbnail(verified->preview_path);if(pic.ok()){ImGui::TextDisabled("Verified UV artwork preview");ImGui::Image(static_cast<ImTextureID>(pic.tex),{200*scale,100*scale});}}
+                    else {pic=ps_thumbnail(verified->preview_path);if(pic.ok()){ImGui::TextDisabled("Preview");ImGui::Image(static_cast<ImTextureID>(pic.tex),{200*scale,100*scale});}}
                     const bool compatible=verified->metadata.car_stem==studio.car_stem()&&verified->metadata.vehicle_layout==s.layout_hash;
                     if(!compatible)ImGui::TextDisabled("Pick the car this design is for.");
                     if(button("ps_gallery_import","Save to My Designs",{-1,42*scale},compatible)) {s.chosen_revision=*verified;s.cached_selection=true;ps_mode(PaintMode::Import,"ps_import_confirm");}
@@ -3286,12 +3291,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         at(620,158);property("Aspect ratio",std::to_string(pic.aspect));
                         at(620,210);property("Target",s.import_part.empty()?"All paintable artwork":s.import_part);
                     } else {at(30,132);ImGui::TextDisabled("PNG cannot be decoded. Select another image.");}
-                    at(30,356);ImGui::TextWrapped("UV artwork target: %s",s.import_part.empty()?"All paintable artwork":s.import_part.c_str());
+                    at(30,356);ImGui::TextWrapped("Goes on: %s",s.import_part.empty()?"All paintable artwork":s.import_part.c_str());
                     const auto parts=studio.paintable_parts();
                     if(button("ps_import_target","Next part",{},!parts.empty())){
                         const auto next=std::find(parts.begin(),parts.end(),s.import_part);
                         s.import_part=s.import_part.empty()?parts.front():next!=parts.end()&&std::next(next)!=parts.end()?*std::next(next):std::string{};
-                    }ImGui::SameLine();if(button("ps_import_target_all","All UV artwork",{},!s.import_part.empty()))s.import_part.clear();
+                    }ImGui::SameLine();if(button("ps_import_target_all","All artwork",{},!s.import_part.empty()))s.import_part.clear();
                     const bool editable=pic.ok()&&!studio.source_read_only();
                     at(30,430);const float import_w=(mw-88*px)/3;
                     if(button("ps_import_confirm","Add flat picture",{import_w,44*px},editable)){if(studio.import_png(s.import_path,s.import_part)){ps_show_toast("Picture added");ps_mode(PaintMode::Browse);}else ps_show_toast("This picture could not be added to this part");}
@@ -3691,7 +3696,7 @@ void ps_draw_uv_preview(int w,int h,float top,float bottom,ImDrawList *dl) {
     if(tex)dl->AddImage(static_cast<ImTextureID>(tex),s.uv_min,s.uv_max);
     dl->AddLine({split,top},{split,bottom},IM_COL32(114,121,130,255),2.f);
     if(s.uv_guides){dl->PushClipRect(s.uv_min,s.uv_max,true);const auto &triangles=studio.mesh_triangles();const size_t stride=std::max<size_t>(1,(triangles.size()+1999)/2000);for(size_t index=0;index<triangles.size();index+=stride){const auto &triangle=triangles[index];for(int i=0;i<3;++i){const int j=(i+1)%3;dl->AddLine({s.uv_min.x+triangle.uv[i][0]*fit_w,s.uv_min.y+triangle.uv[i][1]*fit_h},{s.uv_min.x+triangle.uv[j][0]*fit_w,s.uv_min.y+triangle.uv[j][1]*fit_h},IM_COL32(244,245,245,100),.8f);}}dl->PopClipRect();}
-    dl->AddText({16.f,top+8.f},IM_COL32_WHITE,"UV · paintable texture");if(split<w)dl->AddText({split+16.f,top+8.f},IM_COL32_WHITE,"Live vehicle");
+    dl->AddText({16.f,top+8.f},IM_COL32_WHITE,"Flat paint");if(split<w)dl->AddText({split+16.f,top+8.f},IM_COL32_WHITE,"Your car");
 }
 
 // ------------------------------------------------------------------ sounds
@@ -3931,12 +3936,87 @@ bool trigger_visual_inspector_click(int px, int py) {
     return true;
 }
 
+bool gameplay_runs() { return g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0); }
 // A local (not online) match is running: the split-screen controller watch applies.
-bool local_gameplay() {
-    return !netplay::session().active() && g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
+bool local_gameplay() { return !netplay::session().active() && gameplay_runs(); }
+
+// The end of an online race: the words over it and its one button, while the menu is closed.
+struct OnlineEnding {
+    game_frontend::Ending now;
+    uint64_t read_at = 0;
+    bool pressed = false, voted = false;
+    int named = -1;
+    std::string watching;
+    bool asks() const { return now.can_watch || (now.stage == game_frontend::Ending::Stage::Results && now.skip_needed > 0 && !voted); }
+};
+OnlineEnding g_ending;
+// What was said lately in an online race, and the message being typed (T, or the Chat line of the pause page).
+struct RaceChat {
+    struct Line { uint32_t serial; race_screens::Said said; uint64_t at; };
+    std::vector<Line> lines;
+    std::string typed;
+    std::atomic<bool> on{false};
+    bool key_held = false, primed = false;   // key_held: the T that opened it is not a letter
+    game_frontend::Evening evening;
+    void close() { on = false; g_release_wait = g_release_keys_only = true; }   // a pad may be driving
+    void read(const game_frontend::Snapshot &s, unsigned mine, uint64_t now) {
+        evening = s.evening;
+        for (const auto &c : s.chat) if (lines.empty() ? true : int32_t(c.serial - lines.back().serial) > 0)
+            lines.push_back({c.serial, {c.slot == 254 ? "" : c.name, c.text, c.slot == mine, 1}, primed ? now : 0});   // older than the race: known already
+        primed = true;
+        if (lines.size() > 24) lines.erase(lines.begin(), lines.end() - 24);
+    }
+    std::vector<race_screens::Said> shown(uint64_t now) const {
+        std::vector<race_screens::Said> out;
+        constexpr uint64_t kStay = 9000000, kLeave = 600000;
+        for (const auto &l : lines) {
+            race_screens::Said s = l.said;
+            if (!on) { if (!l.at || now - l.at > kStay) continue; s.strong = std::min(1.0f, float(kStay - (now - l.at)) / float(kLeave)); }
+            out.push_back(std::move(s));
+        }
+        const size_t most = on ? 8 : 5;
+        if (out.size() > most) out.erase(out.begin(), out.end() - long(most));
+        return out;
+    }
+};
+RaceChat g_race_chat;
+
+// Three texts the race itself shows name a button. They name the one this player has: a key, or a place on the controller
+// touched last.
+std::atomic<int> g_driving_pad{-1};  // the port, or -1: the keyboard
+void name_race_buttons() {
+    if (!g_ram) return;
+    std::string reset, pause = "Esc";
+    const int port = g_driving_pad;
+    if (port < 0) reset = g_config.keys[KEY_SELECT].substr(0, g_config.keys[KEY_SELECT].find(','));
+    if (reset.empty()) {
+        bool xbox = false;
+        overlay_platform_device(std::max(0, port), &xbox);
+        if (g_config.button_pictures != "auto") xbox = g_config.button_pictures == "xbox";
+        for (const auto &p : screen_kit::kPlaces) {
+            if (p.bit == g_config.drive_pad[pad_mapping::DRIVE_RECOVER]) reset = xbox ? p.xbox : p.ps;
+            if (p.bit == PAD_START && port >= 0) pause = xbox ? p.xbox : p.ps;
+        }
+    }
+    const auto write = [](uint32_t at, const char *was, size_t room, std::string text) {
+        text.resize(std::min(text.size(), room - 1));
+        static std::map<uint32_t, std::string> ours;
+        const auto there = [at](const std::string &t) {
+            for (size_t i = 0; i <= t.size(); ++i) if (uint8_t(ee_r32(uint32_t(at + i) & ~3u) >> (8 * ((at + i) & 3))) != uint8_t(t.c_str()[i])) return false;
+            return true;
+        };
+        std::string &mine = ours[at];
+        if (there(text) || (!there(was) && (mine.empty() || !there(mine)))) return;  // right already, or not loaded yet
+        for (size_t i = 0; i < room; ++i) ee_w8(uint32_t(at + i), i < text.size() ? uint8_t(text[i]) : 0);
+        mine = text;
+    };
+    write(0x003EF9A8, "Press the SELECT button", 48, "Press " + reset + " to reset");  // under "Get back in the race!"
+    write(0x003F7560, "Press the SELECT button to respawn", 40, "Press " + reset + " to respawn");
+    write(0x003F81F0, "Press the START button and jump to your home for repairs", 64, "Press " + pause + " and jump to your home for repairs");
 }
 
 // Controller + keyboard + mouse -> one frame of menu input.
+std::atomic<bool> g_pause_asked{false};
 frontend::Input gather_input(bool &toggled) {
     frontend::Input in;
     const uint64_t now = platform_time_us() / 1000;
@@ -3949,6 +4029,16 @@ frontend::Input gather_input(bool &toggled) {
         // per-pad edges for "Press A to join" and the mid-match controller watch (the menu may be closed)
         in.port_connected[p] = s.connected;
         in.port_pressed[p] = f.pressed;
+        if (f.pressed || f.dx || f.dy) g_driving_pad = p;
+        if (p == 0) {  // the controller that was driving goes away: the race waits (split-screen has its own page)
+            static uint64_t drove = 0;
+            const auto pushed = [](uint8_t v) { return v < 88 || v > 168; };
+            if (s.connected && (s.buttons || pushed(s.lx) || pushed(s.rx) || pushed(s.ry))) drove = now;
+            else if (!s.connected && drove) {
+                if (now - drove < 30000 && !netplay::session().event_active()) g_pause_asked = true;
+                drove = 0;
+            }
+        }
         if (f.toggle) { toggled = true; continue; }
         const bool in_gameplay = netplay::session().event_active() ||
             (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
@@ -3957,6 +4047,7 @@ frontend::Input gather_input(bool &toggled) {
             toggled = true;
             continue;
         }
+        if (!g_open && (f.pressed & g_config.menu_pad[MENU_ACCEPT])) g_ending.pressed = true;
         // The results view takes the controller even with the menu closed (Continue / Restart / scroll).
         if (!g_open && !unified_results::active()) continue;
         const uint16_t pr = f.pressed;
@@ -3984,6 +4075,7 @@ frontend::Input gather_input(bool &toggled) {
         const auto axis = [](int raw) { const float v = float(raw - 128), dead = 14; return std::fabs(v) <= dead ? 0.0f : std::clamp((v - std::copysign(dead, v)) / (127 - dead), -1.0f, 1.0f); };
         if (s.connected && in.turn == 0 && in.tilt == 0) { in.turn = axis(s.rx); in.tilt = axis(s.ry); }
     }
+    name_race_buttons();
     in.dx = g_rep_x.step(dx, now);
     in.dy = g_rep_y.step(dy, now);
     in.page = g_rep_page.step(page, now);
@@ -4249,11 +4341,13 @@ void overlay_enable() {
     });
 }
 bool overlay_menu_open() { return g_open || paint_studio::Studio::instance().is_open(); }
+bool overlay_writing() { return g_race_chat.on; }
 bool overlay_captures_input() { return g_open || g_release_wait || unified_results::active() || eod::editor::captures_input() || paint_studio::Studio::instance().is_open() || visual_inspector::is_active(); }
 // Never hold the game when an online session is active (Hosting, Connecting, Lobby, or Racing): holding the EE
 // thread freezes the local simulation, which desyncs multiplayer. Which tab is on screen never matters, so
 // switching tabs never resumes a held game or its music; the network pump keeps running while the game is
 // held (hold_for_menu draws the menu through overlay_frame, which polls the session).
+void overlay_ask_pause() { g_pause_asked = true; }
 bool overlay_paused() {
     if (netplay::session().active()) return false;
     if (eod::editor::captures_input()) return true;
@@ -4325,6 +4419,24 @@ bool overlay_key(int vk, bool down) {
     // Career/Solo/Split-Screen), Esc opens the Screen D translucent Quick Pause Rail.
     const bool in_gameplay = netplay::session().event_active() ||
         (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
+    if (vk == 0x54 && !down) g_race_chat.key_held = false;
+    if (g_race_chat.on) {
+        if (!down) return false;
+        if (vk == 0x1B) { g_race_chat.typed.clear(); g_race_chat.close(); }
+        else if (vk == 0x08) { if (!g_race_chat.typed.empty()) g_race_chat.typed.pop_back(); }
+        else if (vk == 0x0D) {
+            if (!g_race_chat.typed.empty()) { game_frontend::Command c{}; c.kind = game_frontend::Command::Kind::Chat; c.text = std::exchange(g_race_chat.typed, {}); netplay::session().submit(std::move(c)); }
+            g_race_chat.close();
+        }
+        return true;
+    }
+    if (!g_open && down && vk == 0x54 && netplay::session().event_active() && !unified_results::active() && !g_ctrl && !g_alt &&
+        std::none_of(std::begin(g_config.keys), std::end(g_config.keys), [](const std::string &k) { return k == "T" || k == "t"; })) {   // unless it drives
+        g_race_chat.key_held = true;
+        g_race_chat.on = true;
+        play(frontend::Sound::Move);
+        return true;
+    }
     if (!g_open && down && vk == 0x1B && in_gameplay) {
         if (!g_context) ensure_context();
         if (g_menu) g_menu->set_quick_rail(true);
@@ -4332,6 +4444,7 @@ bool overlay_key(int vk, bool down) {
         play(frontend::Sound::Select);
         return true;
     }
+    if (!g_open && down && vk == 0x0D && g_ending.asks()) { g_ending.pressed = true; return true; }
     // The results view (menu closed) owns the keyboard: Enter/Esc continue to the hub, R restarts, arrows scroll;
     // F1 continues to the hub too, so the hub is never hidden behind the results.
     if (!g_open && unified_results::active()) {
@@ -4349,6 +4462,7 @@ bool overlay_key(int vk, bool down) {
             return true;
         }
     }
+    if (down) g_driving_pad = -1;
     if (!g_open) return false;
     // Let the platform's focused F9 shortcut through during ordinary menu navigation.
     if (down && vk == 0x78 && g_menu && g_menu->rebinding() < 0 &&
@@ -4362,11 +4476,17 @@ void overlay_char(unsigned c) {
         ImGui::GetIO().AddInputCharacter(c);
         return;
     }
+    if (g_race_chat.on) {
+        if ((c == 't' || c == 'T') && g_race_chat.key_held) return;
+        if (c >= ' ' && c <= '~' && g_race_chat.typed.size() < 120) g_race_chat.typed += char(c);
+        return;
+    }
     if (g_open) g_chars.push_back(c);
 }
 void overlay_paste(const char *utf8) {
     if (!utf8) return;
     if (g_context && Studio::instance().is_open()) { if(ps_mouse_allowed())ImGui::GetIO().AddInputCharactersUTF8(utf8); return; }
+    if (g_race_chat.on) { for (const char *c = utf8; *c && g_race_chat.typed.size() < 120; ++c) if (*c >= ' ' && *c <= '~') g_race_chat.typed += *c; return; }
     if (g_open) g_paste.append(utf8, strnlen(utf8, 256));
 }
 std::string overlay_copy_text() {
@@ -4481,6 +4601,65 @@ void overlay_resume_join(const game_frontend::Command &command) {
 }
 
 // Everyone's result on one screen, whatever the size of the field: more cars, more columns.
+static std::string clock_text(float seconds) {
+    const int s = std::max(0, int(std::ceil(seconds)));
+    char t[16];
+    std::snprintf(t, sizeof t, "%d:%02d", s / 60, s % 60);
+    return t;
+}
+static void read_ending() {
+    using Stage = game_frontend::Ending::Stage;
+    if (!netplay::session().event_active()) { g_ending = {}; g_race_chat.lines.clear(); g_race_chat.primed = false; if (g_race_chat.on) g_race_chat.close(); return; }
+    if (g_open && g_race_chat.on) g_race_chat.on = false;
+    const uint64_t now = platform_time_us();
+    if (now - g_ending.read_at > 100000) {
+        g_ending.read_at = now;
+        const auto snapshot = netplay::session().snapshot();
+        g_ending.now = snapshot.ending;
+        unsigned mine = 255;
+        for (const auto &p : snapshot.players) if (p.name.find(" (YOU)") != std::string::npos) mine = p.slot;
+        g_race_chat.read(snapshot, mine, now);
+        const int slot = g_ending.now.watching_slot;
+        if (slot != g_ending.named) {
+            g_ending.named = slot;
+            g_ending.watching.clear();
+            if (slot >= 0) for (const auto &e : race_results::collect(0, true).entries) if (e.slot == slot) g_ending.watching = e.driver;
+        }
+        if (g_ending.now.stage != Stage::Results) g_ending.voted = false;
+    }
+    if (!std::exchange(g_ending.pressed, false) || g_open || !g_ending.asks()) return;
+    game_frontend::Command c{};
+    c.kind = g_ending.now.can_watch ? game_frontend::Command::Kind::WatchNext : game_frontend::Command::Kind::SkipResults;
+    g_ending.voted = !g_ending.now.can_watch;
+    netplay::session().submit(std::move(c));
+    g_ending.read_at = 0;
+    play(frontend::Sound::Select);
+}
+// True when it said what the session's own line would say.
+static bool draw_ending(ImDrawList *dl, float w, float h) {
+    using Stage = game_frontend::Ending::Stage;
+    using State = netplay::EventFinishState;
+    const auto &e = g_ending.now;
+    race_screens::Ending out;
+    out.glyphs = g_glyphs;
+    out.alarm = e.seconds_left >= 0 && e.seconds_left < 10;
+    if (e.stage == Stage::LeaderFinished) {
+        out.head = "Time left";
+        out.value = clock_text(e.seconds_left);
+        if (!e.leader_name.empty()) out.note = e.leader_name + " finished first";
+    } else if (e.stage == Stage::IFinished) {
+        const State mine = State(e.my_state);
+        out.alarm = false;
+        out.head = mine == State::Totalled ? "You are wrecked" : mine == State::Eliminated ? "You are out" : "You finished";
+        if (mine == State::Finished && e.my_place > 0) out.value = unified_results::ordinal(e.my_place);
+        if (e.still_racing > 0) out.note = std::to_string(e.still_racing) + " still racing";
+        if (e.seconds_left >= 0) out.note += (out.note.empty() ? "Results in " : ", results in ") + clock_text(e.seconds_left);
+        if (!g_ending.watching.empty()) out.note += (out.note.empty() ? "" : ". ") + ("Watching " + g_ending.watching);
+        if (e.can_watch && e.still_racing > 0) out.button = g_ending.watching.empty() ? "Watch another car" : "Next car";
+    } else return false;
+    race_screens::draw_ending(dl, w, h, out);
+    return true;
+}
 static void draw_event_results(ImDrawList *dl, float w, float h, const std::vector<netplay::EventResultRow> &rows) {
     using netplay::EventFinishState;
     const int cars = static_cast<int>(rows.size()), columns = cars <= 14 ? 1 : cars <= 36 ? 2 : cars <= 75 ? 3 : 4;
@@ -4495,7 +4674,11 @@ static void draw_event_results(ImDrawList *dl, float w, float h, const std::vect
         dl->AddText(g_font_main, size, ImVec2(at, row), color, t.c_str(), nullptr, 0.f, &clip);
     };
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + width, y + height), IM_COL32(14, 17, 24, 240), 8.f * scale);
-    words(x + pad, y + 14.f * scale, 34.f * scale, IM_COL32(255, 170, 60, 255), "Results", width);
+    // In an Eve: which event this was, and the points each car got for it.
+    const auto &eve = g_race_chat.evening;
+    const bool points = eve.running && eve.next > 0 && !eve.table.empty();
+    const std::string heading = points ? "Event " + std::to_string(eve.next) + " of " + std::to_string(eve.plan.size()) : "Results";
+    words(x + pad, y + 14.f * scale, 34.f * scale, IM_COL32(255, 170, 60, 255), heading, width);
     const int mine = netplay::session().own_slot();
     for (int i = 0; i < cars; ++i) {
         const auto &row = rows[i];
@@ -4515,18 +4698,25 @@ static void draw_event_results(ImDrawList *dl, float w, float h, const std::vect
         case EventFinishState::Survivor: status = "Last one running"; break;
         case EventFinishState::Active: break;
         }
+        if (points && columns < 4) for (const auto &r : eve.table) if (r.name == row.name && r.person == netplay::session().player_seat(row.slot)) { if (r.last) status += (status.empty() ? "+" : ",  +") + std::to_string(r.last); break; }
         const float at = x + pad + column * (i / lines), row_y = y + top + line * (i % lines), place = text * 1.9f;
         const bool me = row.slot == mine;
         if (me) dl->AddRectFilled(ImVec2(at - 6.f * scale, row_y - line * .06f), ImVec2(at + column - 10.f * scale, row_y + line * .94f), IM_COL32(200, 112, 20, 235), 4.f * scale);
         const ImU32 color = me ? IM_COL32(255, 255, 255, 255) : row.rank == 1 ? IM_COL32(255, 200, 90, 255) : IM_COL32(230, 232, 238, 255);
         const float side = g_font_main->CalcTextSizeA(text, FLT_MAX, 0.f, status.c_str()).x, right = at + column - 18.f * scale;
-        words(at, row_y, text, color, row.rank ? std::to_string(row.state == EventFinishState::Completed && row.score > 0 ? row.score : row.rank) : "-", place);
+        words(at, row_y, text, color, row.rank ? std::to_string(row.state != EventFinishState::BattleScore && row.score > 0 ? row.score : row.rank) : "-", place);
         words(at + place, row_y, text, color, row.name, right - side - at - place - 8.f * scale);
         words(right - side, row_y, text, color, status, side + 2.f);
     }
     const int left = static_cast<int>(std::ceil(netplay::session().results_seconds_left()));
     words(x + pad, y + height - 34.f * scale, 20.f * scale, IM_COL32(255, 170, 60, 255),
           left > 0 ? "Back to the lobby in " + std::to_string(left) : "Back to the lobby...", width);
+    const auto &e = g_ending.now;
+    if (e.skip_needed > 0 && left > 0) {
+        const std::string count = e.skip_needed > 1 ? " (" + std::to_string(e.skip_votes) + " of " + std::to_string(e.skip_needed) + ")" : "";
+        if (g_ending.voted) words(x + width * .5f, y + height - 34.f * scale, 20.f * scale, IM_COL32(230, 232, 238, 255), "Waiting for the others" + count, width * .5f - pad);
+        else race_screens::draw_ending(dl, w, h, {.button = "Continue" + count, .right = x + width - pad, .bottom = y + height - 6.f * scale, .glyphs = g_glyphs});
+    }
 }
 
 void overlay_frame() {
@@ -4556,7 +4746,7 @@ void overlay_frame() {
     // The original main menu never stands uncovered: whatever closed the hub there (F1, Back, a failed start), it returns.
     static int uncovered = 0;
     uncovered = g_available && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
-                session_main_menu_idle() ? uncovered + 1 : 0;
+                session_main_menu_idle() && !netplay::session().event_starting() ? uncovered + 1 : 0;
     if (uncovered >= 3) { uncovered = 0; session_return_to_hub(); }
     if (g_available && g_editor_return_to_menu && !eod::editor::is_open()) {
         g_editor_return_to_menu = false;
@@ -4597,6 +4787,7 @@ void overlay_frame() {
     }
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
+    if (g_pause_asked.exchange(false) && !g_open && g_menu->over_race() && !g_menu->watches_seats()) toggled = true;  // split-screen has its own page for this
     if (!paint_studio::Studio::instance().is_open()) {
         std::string act_id;
         {
@@ -4672,16 +4863,17 @@ void overlay_frame() {
     }
     if (g_release_wait) {
         bool any = false;
-        for (int p = 0; p < 4; p++) {
+        for (int p = 0; p < 4 && !g_release_keys_only; p++) {
             HostPadState s;
             overlay_platform_pad(p, &s);
             any |= s.connected && s.buttons;
         }
         any |= overlay_platform_keys_held();  // e.g. the Esc/Enter that closed the menu: not a game press
-        if (!any) g_release_wait = false;
+        if (!any) g_release_wait = g_release_keys_only = false;
     }
     workshop::service().set_racing(!g_open && (local_gameplay() || netplay::session().event_active()));  // no downloads in a race
-    const std::string strip = netplay::session().strip();
+    read_ending();
+    std::string strip = netplay::session().strip();
     const auto *event_results = netplay::session().event_results();
     // First-launch cook / cooked-file check (src/core/engine.h), drawn over the hub and the game.
     const std::string engine_status = eod::engine::status_line();
@@ -4698,7 +4890,14 @@ void overlay_frame() {
     }
     const bool inspect_active = visual_inspector::is_active();
     const std::string inspect_toast = visual_inspector::toast_message(platform_time_us());
-    if (!g_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
+    const std::vector<race_screens::Said> said = g_open || !netplay::session().event_active() ? std::vector<race_screens::Said>{} : g_race_chat.shown(platform_time_us());
+    static bool was_online_race = false;
+    if (const bool now = netplay::session().event_active(); now != was_online_race) {
+        was_online_race = now;
+        if (now && g_menu && g_menu->network()) online_screens::race_begins(g_menu->network()->snapshot());
+    }
+    const bool cover = page_kit::cover_up(g_open || paint_studio_open || eod::editor::is_open() || (netplay::session().active() && !was_online_race), gameplay_runs());
+    if (!cover && said.empty() && !g_race_chat.on && !g_open && !eod::editor::is_open() && !paint_studio_open && !inspect_active && inspect_toast.empty() && engine_status.empty() && !g_config.show_fps && !mutator_hud_visible && strip.empty() && speakers.empty() && !event_results && tags.empty()) {
         g_status_retry_rect = {};
         publish_ui_tree("gameplay", {});
 #ifdef TRACY_ENABLE
@@ -4775,7 +4974,8 @@ void overlay_frame() {
                               : "unified_menu";
         publish_ui_tree(scr, std::move(widgets));
     } else {
-        publish_ui_tree("gameplay", {});
+        if (cover) page_kit::draw_cover(dl, frame);
+        publish_ui_tree(cover ? "loading" : "gameplay", {});
     }
 #ifdef TRACY_ENABLE
     eod::live_link::update_runtime_telemetry(detect_renderer_backend(), true, io.DeltaTime * 1000.0f);
@@ -4967,8 +5167,11 @@ void overlay_frame() {
         if (!mh.zone_warning.empty()) label.warnings.push_back({mh.zone_warning, mh.zone_warning.find("OUTSIDE") != std::string::npos});
         race_screens::draw_label(dl, float(w), float(h), label);
     }
+    // the session's own words for the same thing give way
+    if (!g_open && draw_ending(dl, float(w), float(h)) && (strip.starts_with("Finish") || strip.starts_with("Totalled"))) strip.clear();
     if (!strip.empty() && !g_open) race_screens::draw_line(dl, float(w), float(h), strip);
     if (event_results) draw_event_results(dl, float(w), float(h), *event_results);
+    if (!said.empty() || g_race_chat.on) race_screens::draw_chat(dl, float(w), float(h), said, g_race_chat.on ? &g_race_chat.typed : nullptr);
     if (!speakers.empty()) race_screens::draw_speakers(dl, float(w), float(h), speakers);
     if (!engine_status.empty()) {
         const bool can_retry = engine_state.state == eod::engine::CookState::Failed;

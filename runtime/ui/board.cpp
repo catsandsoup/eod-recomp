@@ -72,6 +72,55 @@ void Board::lay(const Screen &s) {
         tall_ = y;
         return;
     }
+    if (s.kind == K::Rooms) {
+        const float w = rooms_wide(), gap = 12, h = 30 + tall(kName) + tall(kState), bh = 26 + 34 * t;
+        float y = 0;
+        int row = 0;
+        for (const auto &g : s.columns[0]) {
+            if (g.items.empty()) continue;
+            if (!g.title.empty()) { if (y > 0) y += 10; heads_.push_back({&g, 96, y, int(heads_.size())}); y += tall(kStrong) + 8; }
+            const int n = int(g.items.size()), across = g.strip ? t > 1.3f || W_ < 1500 ? std::min(2, n) : n : 1;
+            for (int k = 0; k < n; ++k) {
+                const float cell = (w - gap * float(across - 1)) / float(across);
+                slots_.push_back({&g.items[size_t(k)], 96 + float(k % across) * (cell + gap), y, cell, g.strip ? bh : h, row, int(heads_.size()) - 1});
+                if (k % across == across - 1 || k == n - 1) { y += (g.strip ? bh : h) + gap; ++row; }
+            }
+        }
+        tall_ = y;
+        top_ = 142;
+        return;
+    }
+    if (s.kind == K::Grid) {  // everything fits, nothing scrolls
+        const float gap = 14, side = grid_wide(), x0 = W_ - 96 - side, half = (side - gap) * 0.5f, low = 128;
+        top_ = 134;
+        const float view = bottom_ - top_ - 16;
+        int rows = 0, row = 0;
+        const auto place = [&](const Group &g, float h) {
+            int used = 0;
+            for (size_t k = 0; k < g.items.size(); ++k) {
+                const bool wide_one = g.items[k].span >= 3 || (!used && (k + 1 == g.items.size() || g.items[k + 1].span >= 3));
+                if (h > 0) slots_.push_back({&g.items[k], x0 + float(used) * (half + gap), float(row) * (h + gap), wide_one ? side : half, h, row, 0});
+                if (wide_one || used) ++row, used = 0; else used = 1;
+            }
+        };
+        for (const auto &g : s.columns[0]) if (!g.strip) place(g, 0);
+        rows = std::max(1, row);
+        row = 0;
+        for (const auto &g : s.columns[0]) if (!g.strip) place(g, std::min(150.0f, (view + gap) / float(rows) - gap));
+        for (const auto &g : s.columns[0]) if (g.strip && !g.items.empty()) {
+            float parts = 0, x = 96;
+            for (const auto &it : g.items) parts += float(std::max(1, it.span));
+            const float each = (x0 - 40 - 96 - gap * float(g.items.size() - 1)) / parts;
+            for (const auto &it : g.items) {
+                const float w = each * float(std::max(1, it.span));
+                slots_.push_back({&it, x, view - low, w, low, row, 0});
+                x += w + gap;
+            }
+            ++row;
+        }
+        tall_ = view;
+        return;
+    }
     // Tiles: setting tiles by twelfths, picture tiles by columns; both start a new row when one is full.
     const int cols = std::clamp(int((W_ - 168) / (344 * (1 + (t - 1) * 0.6f))), 2, 8);
     const float gap = 24, pw = (room - gap * float(cols - 1)) / float(cols), ph = 183 - 50 * (t - 1) + 23 + 68 * t;
@@ -89,7 +138,7 @@ void Board::lay(const Screen &s) {
         const int full = small ? 12 : cols;
         for (const auto &it : g.items) {
             const int span = small ? std::min(12, std::max(least, it.span)) : 1;
-            if (used + span > full) { y += (small ? sh + 14 : ph + 26); ++row; used = 0; }
+            if (used + span > full && s.road < 0) { y += (small ? sh + 14 : ph + 26); ++row; used = 0; }
             slots_.push_back({&it, 96 + float(used) * (small ? twelfth + sg : pw + gap), y, small ? twelfth * float(span) + sg * float(span - 1) : pw, small ? sh : ph, row, int(heads_.size()) - 1});
             used += span;
         }
@@ -104,6 +153,7 @@ void Board::lay(const Screen &s) {
         y += small ? sh + 14 : ph + 26;
         ++row;
     }
+    if (s.road >= 0) for (auto &sl : slots_) sl.x -= along_.at(now_);
     tall_ = y;
     top_ = (s.top > 0 ? s.top : settings ? 524.0f : 548.0f) + (s.top > 0 ? 0.0f : 40 * (t - 1));
 }
@@ -159,7 +209,18 @@ void Board::move(const Screen &s, int dx, int dy, bool wheel) {
     const Slot here = slots_[size_t(at)];
     const bool lines = s.kind == Screen::Kind::Lines, list = lines || s.kind == Screen::Kind::Menu;
     int to = -1;
-    if (list && dy) {
+    if (s.kind == Screen::Kind::Grid) {  // the nearest one that way
+        const float hx = here.x + here.w * 0.5f, hy = here.y + here.h * 0.5f;
+        float best = 1e9f;
+        for (int k = 0; k < n; ++k) {
+            const Slot &o = slots_[size_t(k)];
+            const float ahead = dx ? (dx > 0 ? o.x - here.x - here.w : here.x - o.x - o.w) : dy > 0 ? o.y - here.y - here.h : here.y - o.y - o.h;
+            if (k == at || ahead < -1) continue;
+            const float off = dx ? std::max({0.0f, o.y - hy, hy - o.y - o.h}) : std::max({0.0f, o.x - hx, hx - o.x - o.w});
+            const float d = ahead + off * 2 + 0.01f * (dx ? std::fabs(o.y - here.y) : std::fabs(o.x - here.x));
+            if (d < best) best = d, to = k;
+        }
+    } else if (list && dy) {
         for (int k = 1; k <= n && to < 0; ++k) {
             const int j = ((at + dy * k) % n + n) % n;
             if (wheel && (dy > 0 ? j < at : j > at)) break;  // the wheel stops at the end
@@ -207,7 +268,7 @@ void Board::input(const Screen &s, const Input &in) {
     bool accept = in.accept;
     int turn = in.section;
     if (const Area *a = hit(in, AreaRow); a && a->a < int(slots_.size())) {
-        const bool rests = s.kind != Screen::Kind::Tiles || (a->y1 - a->y0) / u_ > slots_[size_t(a->a)].h - 1;  // a half-shown tile would scroll away
+        const bool rests = s.road >= 0 ? a->x0 >= X(90) && a->x1 <= X(W_ - 90) : (s.kind != Screen::Kind::Tiles && s.kind != Screen::Kind::Rooms) || (a->y1 - a->y0) / u_ > slots_[size_t(a->a)].h - 1;  // a half-shown tile would scroll away
         if (a->a != at && (in.click || (in.mouse_moved && rests))) { take(s, a->a); sound_ = Sound::Move; }
         if (in.click) {
             if (hit(in, AreaLess)) turn = -1;
@@ -277,16 +338,6 @@ float Board::fit(const Style &s, float x, float yc, float room, ImU32 col, const
     return w;
 }
 
-void Board::plate(ImVec2 a, ImVec2 b, float r, float f, float in) {
-    if (contrast_) {
-        dl_->AddRectFilled(a, b, crisp::alpha(f > 0.5f ? kYellow : IM_COL32(0, 0, 0, 255), in), r);
-        dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), r, 0, 2 * u_);
-        return;
-    }
-    crisp::box(dl_, a, b, r, crisp::alpha(crisp::mix(rgb(0x252c37, 240), rgb(0x5a4022), f), in), crisp::alpha(crisp::mix(rgb(0x1d232d, 240), rgb(0x46321c), f), in));
-    dl_->AddRect(a, b, crisp::alpha(crisp::mix(kEdge, rgb(0x6b5130), f), in), r, 0, std::max(1.0f, u_));
-}
-
 void Board::panel(const Box &b, const std::string &title, const std::string &note) {
     const ImVec2 p0 = P(b.x, b.y), p1 = P(b.x + b.w, b.y + b.h);
     dl_->AddRectFilled(p0, p1, contrast_ ? IM_COL32(0, 0, 0, 255) : rgb(0x141920, 236), 10 * u_);
@@ -322,12 +373,17 @@ void Board::draw_words(const Screen &s, const Item *it) {
         y += 24;
         const bool blink = std::fmod(now_, 1.0f) < 0.5f || still_;
         if (s.boxes) for (int k = 0; k < s.boxes; ++k) {
-            const float bx = 96 + float(k) * 106;
-            const bool here = k == int(s.typed.size());
-            dl_->AddRectFilled(P(bx, y), P(bx + 90, y + 110), rgb(0x141920), 10 * u_);
-            dl_->AddRect(P(bx, y), P(bx + 90, y + 110), here ? kAccent : contrast_ ? IM_COL32_WHITE : kEdge, 10 * u_, 0, 3 * u_);
-            if (k < int(s.typed.size())) fit(kHeroLong, bx + 45, y + 58, 90, kText, std::string(1, s.typed[size_t(k)]), 0.5f);
-            else if (here && blink) dl_->AddRectFilled(P(bx + 43, y + 30), P(bx + 47, y + 82), kAccent);
+            // licence plates: a letter drops in and the plate turns from an empty frame to painted metal
+            const float bx = 96 + float(k) * 188, pw = 168;
+            const bool full = k < int(s.typed.size()), here = k == int(s.typed.size());
+            const float in = glide("plate/" + std::to_string(k), full ? 1.0f : 0.0f, full ? 0.2f : 0.1f), drop = full ? 34 * (1 - in) : 0;
+            const ImVec2 a = P(bx, y - drop), b = P(bx + pw, y + 110 - drop);
+            dl_->AddRectFilled(P(bx, y), P(bx + pw, y + 110), rgb(0x141920), 12 * u_);
+            if (in > 0.01f && !contrast_) crisp::box(dl_, a, b, 12 * u_, crisp::alpha(rgb(0xf3efe2), in), crisp::alpha(rgb(0xcfc8b4), in));
+            dl_->AddRect(full ? a : P(bx, y), full ? b : P(bx + pw, y + 110), here ? kAccent : contrast_ ? IM_COL32_WHITE : full ? rgb(0x6b6656) : kEdge, 12 * u_, 0, 3 * u_);
+            for (const float px : {bx + 26, bx + pw - 26}) dl_->AddCircleFilled(P(px, y + 16 - drop), 5 * u_, full && !contrast_ ? rgb(0x7c7664) : rgb(0x38414f), 16);
+            if (full) fit(kHeroLong, bx + pw * 0.5f, y + 62 - drop, pw, contrast_ ? kText : kDark, std::string(1, s.typed[size_t(k)]), 0.5f);
+            else if (here && blink) dl_->AddRectFilled(P(bx + pw * 0.5f - 2, y + 32), P(bx + pw * 0.5f + 2, y + 86), kAccent);
         } else {
             const float bw = std::min(1140.0f, W_ - 192);
             dl_->AddRectFilled(P(96, y + 10), P(96 + bw, y + 100), rgb(0x141920), 10 * u_);
@@ -347,11 +403,13 @@ void Board::draw_words(const Screen &s, const Item *it) {
     if (since >= 0.08f || still_) shown_ = next_;
     const Words &w = shown_;
     const float a = still_ ? 1 : since < 0.08f ? 1 - since / 0.08f : std::min(1.0f, (since - 0.08f) / 0.16f);
-    const float x = 96 + 14 * (since < 0.08f ? 1 - a : 1 - crisp::ease((since - 0.08f) / 0.2f)), room = (s.kind == K::Words ? W_ * 0.7f : W_ * 0.62f) - 96;
+    const bool rooms = s.kind == K::Rooms;
+    const Box side = panel_box();
+    const float x = (rooms ? side.x + 36 : 96.0f) + 14 * (since < 0.08f ? 1 - a : 1 - crisp::ease((since - 0.08f) / 0.2f)), room = rooms ? side.w - 72 : s.kind == K::Grid ? W_ - 96 - grid_wide() - 40 - 96 : (s.kind == K::Words ? W_ * 0.7f : W_ * 0.62f) - 96;
     const auto col = [&](ImU32 c) { return crisp::alpha(c, a); };
     const crisp::Shadow soft{1, 8, rgb(0, int(255 * a))};
-    const float end = s.kind == K::Words ? 960.0f : top_ - 12;
-    float y = s.kind == K::Words ? 340.0f : 150.0f;
+    const float end = rooms ? side.y + side.h - 26 : s.kind == K::Words ? 960.0f : s.kind == K::Grid ? 440.0f : top_ - 12;
+    float y = rooms ? side.y + side.h * 0.47f : s.kind == K::Words ? 340.0f : 150.0f;
     const Style &big = w.title.size() > 17 ? kHeroLong : kHero;
     const float button = w.button.empty() ? 0 : 36 + 34 * std::max(1.0f, text_) + 14;
     // What does not fit goes in this order: the last line, the words above, then the sentence gets shorter.
@@ -432,6 +490,71 @@ void Board::draw_tile(const Slot &sl, float y, float f, float in) {
     }
 }
 
+// The picture of what is chosen, over the words that draw_words writes in the lower half.
+void Board::draw_panel(const std::string &picture) {
+    const Box b = panel_box();
+    if (contrast_) { dl_->AddRect(P(b.x, b.y), P(b.x + b.w, b.y + b.h), kText, 14 * u_, 0, 2 * u_); return; }
+    const int pw = int(b.w * u_ + 0.5f), ph = int(b.h * u_ + 0.5f);
+    if (picture != panel_now_ && (picture.empty() || crisp::picture(picture, pw, ph))) { panel_was_ = panel_now_; panel_now_ = picture; panel_t_ = now_; }
+    const float in = still_ ? 1 : std::clamp((now_ - panel_t_) / 0.25f, 0.0f, 1.0f);
+    crisp::box(dl_, P(b.x, b.y), P(b.x + b.w, b.y + b.h), 14 * u_, rgb(0x242b36), rgb(0x161b23));
+    const auto draw = [&](const std::string &p, float a, float zoom) {
+        if (p.empty() || a <= 0) return;
+        if (const uint32_t tex = crisp::picture(p, pw, ph)) quad_picture(tex, P(b.x, b.y), P(b.x + b.w, b.y + b.h), zoom, IM_COL32(255, 255, 255, int(255 * a)), 14 * u_, ImDrawFlags_RoundCornersAll);
+    };
+    if (in < 1) draw(panel_was_, 1, 1);
+    draw(panel_now_, in, still_ ? 1 : 1.05f - 0.05f * crisp::ease((now_ - panel_t_) / 1.2f));
+    const float seam = in_units(std::floor(Y(b.y + b.h * 0.62f)) - oy_);  // on a whole pixel, or the two shades show a line
+    fade(b.x, b.y + b.h * 0.25f, b.x + b.w, seam, rgb(0x0d0f12, 0), rgb(0x0d0f12, 232), false);
+    dl_->AddRectFilled(P(b.x, seam), P(b.x + b.w, b.y + b.h), rgb(0x0d0f12, 232), 14 * u_, ImDrawFlags_RoundCornersBottom);
+    dl_->AddRect(P(b.x, b.y), P(b.x + b.w, b.y + b.h), kEdge, 14 * u_, 0, std::max(1.0f, 1.5f * u_));
+}
+// Joining: the panel's picture grows until it fills the screen.
+void Board::draw_moves(const Screen &s) {
+    const float t = (now_ - grow_t_) / 0.62f;
+    if (!s.grow || t >= 1 || still_ || contrast_ || panel_now_.empty()) return;
+    const float k = crisp::ease(t), e0 = -ox_ / u_, e1 = W_ + ox_ / u_;
+    const Box b = panel_box();
+    const auto mix = [&](float a, float z) { return a + (z - a) * k; };
+    if (const uint32_t tex = crisp::picture(panel_now_, int(b.w * u_ + 0.5f), int(b.h * u_ + 0.5f)))
+        quad_picture(tex, P(mix(b.x, e0), mix(b.y, 0)), P(mix(b.x + b.w, e1), mix(b.y + b.h, 1080)), 1, IM_COL32(255, 255, 255, int(255 * std::min(1.0f, (1 - t) * 2.5f))), 14 * u_ * (1 - k), ImDrawFlags_RoundCornersAll);
+}
+
+// One room: its picture, its name and what is going on, how full it is and the connection. A strip's items are buttons.
+void Board::draw_room(const Slot &sl, float y, float f, float in) {
+    const Item &it = *sl.it;
+    const float s = 1 + 0.012f * f, cx = sl.x + sl.w * 0.5f, cy = y + sl.h * 0.5f, r = 10 * u_;
+    const auto sx = [&](float v) { return X(cx + (v - cx) * s); };
+    const auto sy = [&](float v) { return Y(cy + (v - cy) * s); };
+    const auto col = [&](ImU32 c) { return crisp::alpha(c, in); };
+    const ImVec2 t0(sx(sl.x), sy(y)), t1(sx(sl.x + sl.w), sy(y + sl.h));
+    plate(t0, t1, r, f, in);
+    const bool button = it.note.empty() && it.picture.empty() && !it.wait;
+    if (button) { fit(kRow, cx, cy, sl.w - 24, col(ink(f, kText)), it.name, 0.5f); return; }
+    const float pw = sl.h * 1.62f, tx = sl.x + (it.picture.empty() && !it.wait ? 24 : pw + 22), v = it.lock.empty() ? 215 + 40 * f : 90;
+    if (it.wait) {
+        const float beat = still_ ? 0.5f : 0.5f + 0.5f * std::sin(now_ * 3.6f - y * 0.006f);
+        dl_->AddRectFilled(t0, ImVec2(sx(sl.x + pw), t1.y), col(rgb(0x3a4454, int(90 + 120 * beat))), r, ImDrawFlags_RoundCornersLeft);
+    } else if (!it.picture.empty())
+        if (const uint32_t tex = crisp::picture(it.picture, int(pw * u_ * 1.02f + 0.5f), int(sl.h * u_ * 1.02f + 0.5f))) quad_picture(tex, t0, ImVec2(sx(sl.x + pw), t1.y), 1, col(IM_COL32(int(v), int(v), int(v), 255)), r, ImDrawFlags_RoundCornersLeft);
+    float right = sl.x + sl.w - 24;
+    if (it.signal > 0) {
+        const ImU32 on = it.signal == 3 ? kGood : it.signal == 2 ? kAccent : kBad;
+        for (int k = 2; k >= 0; --k) { const float h = 12 + 9 * float(k); dl_->AddRectFilled(P(right - 9, cy + 15 - h), P(right, cy + 15), col(k < it.signal ? ink(f, on) : rgb(0xffffff, 45)), 2 * u_); right -= 14; }
+        right -= 14;
+    }
+    if (!it.value.empty()) {
+        const float vw = wide(kAll, it.value);
+        const float go = turned("room/" + it.id, it.value);  // a changed number rolls in
+        fit(kAll, right - vw, cy - 10 * (1 - go), vw + 4, col(ink(f, kText)), it.value);
+        if (it.bar >= 0) bar(dl_, P(right - vw, y + sl.h - 16), P(right, y + sl.h - 10), glide("bar/" + it.id, it.bar, 0.4f), col(rgb(0xffffff, 40)), col(ink(f, kAccent)));
+        right -= vw + 24;
+    }
+    const float ny = cy - (tall(kName) + tall(kState)) * 0.5f, room = right - tx;
+    fit(kName, tx, ny + tall(kName) * 0.5f, room, col(it.lock.empty() ? ink(f, kText) : ink(f, rgb(0x9aa3af))), it.name);
+    fit(kState, tx, ny + tall(kName) + tall(kState) * 0.5f, room, col(ink(f, rgb(0xbcc4cf))), it.note);
+}
+
 // What it is on top, what it is set to in large type, a word about it below.
 void Board::draw_setting(const Slot &sl, float y, float f, float in) {
     const Item &it = *sl.it;
@@ -456,12 +579,12 @@ void Board::draw_setting(const Slot &sl, float y, float f, float in) {
     }
     const crisp::Shadow soft = contrast_ ? crisp::Shadow{} : crisp::Shadow{1, 6, rgb(0, int(200 * in))};
     const bool arrows = it.step && !it.toggle && (text_ < 1.15f && W_ >= 1700 ? true : f > 0.5f);
-    const float lx = in_units(sx(sl.x + pad) - ox_), room = sl.w - pad * 2, foot = y + sl.h - (it.bar >= 0 ? 20 : 12) - tall(kState), vc = (y + 11 + tall(kBody) + foot) * 0.5f;
+    const float lx = in_units(sx(sl.x + pad) - ox_), room = sl.w - pad * 2, foot = y + sl.h - (it.bar >= 0 ? 20 : 12) - (sl.h < 160 ? 0 : tall(kState)), vc = (y + 11 + tall(kBody) + foot) * 0.5f;
     fit(kBody, lx, y + 11 + tall(kBody) * 0.5f, room, col(ink(f, rgb(0xd5dae2))), it.name, 0, soft);
     const std::string value = it.toggle ? (it.on ? "On" : "Off") : it.value;
     const float go = turned(it.id, value);
     fit(wide(kValue, value) <= room - (arrows ? 96 : 0) ? kValue : kAll, lx + float(turn_) * 16 * (1 - go), vc, room - (arrows ? 96 : 0), crisp::alpha(col(ink(f, kText)), 0.25f + 0.75f * go), value, 0, soft);
-    if (wide(kState, it.note) / text_ <= room) fit(kState, lx, foot + tall(kState) * 0.5f, room, col(ink(f, rgb(0xc6ccd6))), it.note, 0, soft);
+    if (sl.h >= 160 && wide(kState, it.note) / text_ <= room) fit(kState, lx, foot + tall(kState) * 0.5f, room, col(ink(f, rgb(0xc6ccd6))), it.note, 0, soft);
     if (arrows) for (const int side : {-1, 1}) {
         const ImVec2 m(sx(sl.x + sl.w - (side < 0 ? 78 : 32)), Y(vc));
         const float d = 10 * u_ * float(side), push = turn_ == side ? 5 * (1 - go) * u_ * float(side) : 0;
@@ -558,6 +681,11 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
     const int at = find(s);
     const Item *it = at < 0 ? nullptr : slots_[size_t(at)].it;
     const bool moved = s.name != page_;
+    if (moved) {
+        if (s.grow && was_rooms_) grow_t_ = now_;
+        if (page_ == "joining" && s.kind != K::Rooms && !still_) door_t_ = now_;  // in: the garage door rolls up on the lobby
+    }
+    was_rooms_ = s.kind == K::Rooms;
     if (moved) { page_ = s.name; page_t_ = now_; ring_ready_ = false; if (s.tabs.empty()) line_ready_ = false; }
     // the picture
     if (s.bare) fade(-ox_ / u_, 820, W_ + ox_ / u_, 1080, rgb(0x0d0f12, 0), rgb(0x0d0f12, contrast_ ? 255 : 225), false);
@@ -566,6 +694,10 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
         const float e0 = -ox_ / u_, e1 = W_ + ox_ / u_;
         fade(e0, 0, W_ * 0.6f, 1080, rgb(0x0d0f12, 242), rgb(0x0d0f12, 0), true);
         fade(e0, 700, e1, 1080, rgb(0x0d0f12, 0), rgb(0x0d0f12, 235), false);
+    } else if (s.kind == K::Rooms) {
+        car_shown_ = false;
+        dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), contrast_ ? IM_COL32(0, 0, 0, 255) : kInk);
+        draw_panel(it && !it->picture.empty() ? it->picture : s.picture);
     } else {
         std::string picture = !s.picture.empty() ? s.picture : it ? it->picture : "";
         const bool live = !contrast_ && s.picture.empty() && it && it->car && show_car({it->model, it->car, 0, it->garage}, 0.21f, 0.94f);
@@ -573,7 +705,20 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
         backdrop(live ? kLiveCar : picture, false);
         if (contrast_) dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0, 225));
         else if (s.kind == K::Lines || s.kind == K::Keys) dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), rgb(0x0d0f12, 150));
+        else if (s.kind == K::Grid) {  // the track goes dark towards the ground the cars stand on
+            const float e0 = -ox_ / u_, e1 = W_ + ox_ / u_;
+            fade(e0, 0, e1, 620, rgb(0x0d0f12, 90), kInk, false);
+            dl_->AddRectFilled(P(e0, 620), ImVec2(frame_.w, frame_.h), kInk);
+            const float far = 490, near = 1080, vx = W_ * 0.46f;  // its painted lines run away from us
+            fade(e0, far, e1, near, rgb(0x262b34, 0), rgb(0x262b34, 230), false);
+            for (int k = -7; k <= 8; ++k) {
+                const float n = vx + float(k) * 400 - 260, f = vx + float(k) * 110;
+                const ImVec2 q[4] = {P(f, far), P(f + 2, far), P(n + 9, near), P(n, near)};
+                dl_->AddConvexPolyFilled(q, 4, rgb(0xffffff, 15));
+            }
+        }
     }
+    draw_moves(s);
     // the title line
     if (!s.title.empty() || !s.tabs.empty()) {
         const bool tight = narrow() && s.tabs.size() > 3;
@@ -598,13 +743,31 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
     }
     if (moved) scroll_.jump(scroll_to_); else scroll_.go(scroll_to_, now_, 0.2f);
     const float sc = scroll_.at(now_), base = top_ + lead;
+    float ahead = 0;  // how far the road has still to slide
+    if (s.road >= 0 && at >= 0) {
+        const float was = along_.at(now_), x = slots_[size_t(at)].x + was, w = slots_[size_t(at)].w, end = slots_.back().x + was + w - (W_ - 96);
+        const float to = std::clamp(x + w * 0.5f - W_ * 0.5f, 0.0f, std::max(0.0f, end));
+        if (moved) { along_.jump(to); driven_.jump(still_ ? s.road : 0); } else along_.go(to, now_, 0.22f);
+        if (now_ - page_t_ > 0.15f) driven_.go(s.road, now_, 1.1f);
+        for (auto &sl : slots_) sl.x += was - along_.at(now_);
+        ahead = to - along_.at(now_);
+        const auto stop = [&](float n) { const auto &first = slots_.front(); return first.x + first.w * 0.5f + n * (slots_.size() > 1 ? slots_[1].x - first.x : 0); };
+        const float ry = base + slots_.front().y + slots_.front().h + 34, mark = stop(driven_.at(now_)), far = slots_.back().x + w;
+        dl_->AddRectFilled(P(slots_.front().x, ry), P(far, ry + 34), rgb(contrast_ ? 0 : 0x2a303a), 8 * u_);
+        if (contrast_) dl_->AddRect(P(slots_.front().x, ry), P(far, ry + 34), kText, 8 * u_, 0, 2 * u_);
+        for (float x = slots_.front().x + 20; x + 30 < far; x += 62) dl_->AddRectFilled(P(x, ry + 15), P(x + 30, ry + 19), rgb(0xffffff, 60), 2 * u_);
+        dl_->AddRectFilled(P(slots_.front().x, ry), P(mark, ry + 34), crisp::alpha(kAccentLow, 0.85f), 8 * u_);
+        for (size_t k = 0; k < slots_.size(); ++k) dl_->AddRectFilled(P(stop(float(k)) - 3, ry - 12), P(stop(float(k)) + 3, ry + 34), slots_[k].it->ticked ? kAccent : rgb(0x8a94a3), 3 * u_);
+        crisp::shadow(dl_, P(mark - 11, ry - 13), P(mark + 11, ry + 47), 18 * u_, crisp::alpha(kAccent, 0.6f));
+        dl_->AddRectFilled(P(mark - 11, ry - 13), P(mark + 11, ry + 47), kAccent, 7 * u_);
+    }
     const auto shown = [&](float y) { return crisp::ease(std::clamp((now_ - page_t_ - std::max(0.0f, y - sc) * 0.0002f) / 0.2f, 0.0f, 1.0f)); };
     dl_->PushClipRect(P(0, top_), P(W_, bottom_), true);
     for (const auto &h : heads_) {
         const float y = base + h.y - sc, in = shown(h.y);
-        if (y > bottom_ || y < top_ - 90 * text_) continue;
         const bool here = at >= 0 && slots_[size_t(at)].group == h.index, big = s.kind == K::Tiles;
         const Style &st = big ? kShelf : kStrong;
+        if (y + tall(st) * 0.8f > bottom_ || y + tall(st) * 0.3f < top_) continue;  // never just the edge of a word
         const float w = put(st, h.x, y, crisp::alpha(here && !big ? kAccent : big ? kText : rgb(0xdfe4eb), in), h.g->title, kSoft);
         if (!h.g->note.empty()) put(kBody, h.x + w + 16, y + (tall(st) - tall(kBody)) * 0.5f, crisp::alpha(contrast_ ? kText : kGrey, in), h.g->note, kSoft);
     }
@@ -621,14 +784,15 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
             const std::string value = sl.it->toggle ? (sl.it->on ? "On" : "Off") : sl.it->value;
             spots.push_back({sl.it->id, (sl.it->name.empty() ? sl.it->value : value.empty() ? sl.it->name : sl.it->name + ": " + value) + (sl.it->lock.empty() ? "" : " (" + sl.it->lock + ")"), sl.it->toggle ? "toggle" : sl.it->step ? "choice" : "button", X(sl.x), Y(a0), sl.w * u_, (a1 - a0) * u_, on});
         }
-        if (s.kind == K::Keys) draw_key(sl, y, f, in);
-        else if (s.kind != K::Tiles) draw_line(sl, y, f, in);
+        if (s.kind == K::Rooms) draw_room(sl, y, f, in);
+        else if (s.kind == K::Keys) draw_key(sl, y, f, in);
+        else if (s.kind != K::Tiles && s.kind != K::Grid) draw_line(sl, y, f, in);
         else if (sl.it->span) draw_setting(sl, y, f, in);
         else draw_tile(sl, y, f, in);
     }
     dl_->PopClipRect();
     if (tall_ + lead * 2 > view + 12) {  // where this is among all of it
-        const float x = s.kind == K::Menu ? 96 + (narrow() ? 600.0f : 720.0f) + 14 : W_ - 60, h = view - 28, len = std::max(48.0f, h * view / tall_), y = (h - len) * std::clamp(sc / std::max(1.0f, tall_ + lead * 2 - view), 0.0f, 1.0f);
+        const float x = s.kind == K::Rooms ? 96 + rooms_wide() + 12 : s.kind == K::Menu ? 96 + (narrow() ? 600.0f : 720.0f) + 14 : W_ - 60, h = view - 28, len = std::max(48.0f, h * view / tall_), y = (h - len) * std::clamp(sc / std::max(1.0f, tall_ + lead * 2 - view), 0.0f, 1.0f);
         dl_->AddRectFilled(P(x, top_ + 14), P(x + 8, top_ + 14 + h), rgb(0xffffff, 26), 4 * u_);
         dl_->AddRectFilled(P(x, top_ + 14 + y), P(x + 8, top_ + 14 + y + len), kAccent, 4 * u_);
     }
@@ -636,14 +800,14 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
         const bool lines = s.kind == K::Lines;
         const float gap = 48, n = float(s.columns.size()), w = (W_ - 192 - gap * (n - 1)) / n, x = narrow() ? 740.0f : 880.0f;
         const float tx = std::max(W_ * 0.66f, W_ - 96 - 660);
-        const Box b = s.bare ? Box{96, 54, W_ - 192, bottom_ - 54} : s.kind == K::Tiles ? Box{tx, 138, W_ - 96 - tx, top_ - 150} : lines ? Box{W_ - 96 - w, base + side_y_ + 10 - sc, w, bottom_ - (base + side_y_ + 10 - sc) - 6} : Box{x, 150, W_ - 96 - x, bottom_ - 150};
+        const Box b = s.bare ? Box{96, 54, W_ - 192, bottom_ - 54} : s.kind == K::Grid ? Box{96, 450, W_ - 192 - grid_wide() - 40, bottom_ - 16 - 128 - 14 - 450} : s.kind == K::Tiles ? Box{tx, 138, W_ - 96 - tx, top_ - 150} : lines ? Box{W_ - 96 - w, base + side_y_ + 10 - sc, w, bottom_ - (base + side_y_ + 10 - sc) - 6} : Box{x, 150, W_ - 96 - x, bottom_ - 150};
         if (b.h > 120) s.side(b);
     }
     if (at >= 0 && !dialog_open_) {
         const Slot &me = slots_[size_t(at)];
-        const float m = s.kind != K::Tiles ? 5.0f : me.it->span ? 7.0f : 9.0f;
+        const float m = s.kind != K::Tiles && s.kind != K::Grid ? 5.0f : me.it->span ? 7.0f : 9.0f;
         dl_->PushClipRect(P(-ox_ / u_, top_ - 14), P(W_ + ox_ / u_, bottom_ + 14), true);
-        ring(me.x - m, base + me.y - scroll_to_ - m, me.w + m * 2, me.h + m * 2, crisp::ease((now_ - page_t_) / 0.2f));
+        ring(me.x - ahead - m, base + me.y - scroll_to_ - m, me.w + m * 2, me.h + m * 2, crisp::ease((now_ - page_t_) / 0.2f));
         dl_->PopClipRect();
     }
     draw_dialog();
@@ -652,6 +816,12 @@ void Board::paint(const Screen &s, std::vector<frontend::HubPage::Spot> &spots) 
         for (const Area &o : areas_) if (o.kind == AreaOption && o.a < int(dialog_.options.size())) spots.push_back({"option:" + std::to_string(o.a), dialog_.options[size_t(o.a)].label, "button", o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, o.a == dialog_.focus});
     }
     prompts(s);
+    if (const float t = (now_ - door_t_) / 0.5f; t < 1) {  // a rolling door, slat by slat
+        const float up = crisp::ease(std::max(0.0f, t)), e0 = -ox_ / u_, e1 = W_ + ox_ / u_, low = 1080 * (1 - up);
+        dl_->AddRectFilled(P(e0, -oy_ / u_), P(e1, low), rgb(0x39414d));
+        for (float y = low - 60; y > -60; y -= 60) { fade(e0, y, e1, y + 54, rgb(0x4a5360), rgb(0x2b323c), false); }
+        dl_->AddRectFilled(P(e0, low - 14), P(e1, low), kAccentLow);
+    }
     draw_toast();
     draw_race();
 }

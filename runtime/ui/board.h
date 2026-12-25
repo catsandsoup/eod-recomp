@@ -23,12 +23,14 @@ struct Item {
     float bar = -1;                // 0..1: how far along its range
     bool toggle = false, on = false, ticked = false, red = false, quiet = false;  // quiet: the heading leaves the value out
     std::string lock;              // closed: this word stands over the darkened picture
+    int signal = 0;                // Rooms: 1 to 3 bars of connection; 0 draws none
+    bool wait = false;             // Rooms: still loading, it breathes
     std::string why;               // cannot be used now, and why
     std::function<void()> press = {};
     std::function<void(int)> step = {};
     std::function<void(float)> slide = {};  // the bar was dragged to 0..1
 };
-struct Group { std::string title, note; std::vector<Item> items; };
+struct Group { std::string title, note; std::vector<Item> items; bool strip = false; };  // strip: Rooms, buttons side by side; Grid, the row along the bottom
 struct Words {
     std::string kicker, title, text, meta;
     Key key = Key::A;
@@ -38,7 +40,9 @@ struct Words {
 struct Box { float x, y, w, h; };  // design units
 
 struct Screen {
-    enum class Kind { Tiles, Lines, Menu, Keys, Words };
+    // Rooms: a list on the left, and the chosen one's picture and words in a big panel on the right.
+    // Grid: setting tiles down the right and, for groups marked strip, along the bottom. `side` has the free middle.
+    enum class Kind { Tiles, Lines, Menu, Keys, Words, Rooms, Grid };
     Kind kind = Kind::Tiles;
     std::string name;              // which page this is: motion and the remembered place go by it
     std::string title = "EVE OF DESTRUCTION";
@@ -49,6 +53,8 @@ struct Screen {
     std::string picture;           // empty: the chosen item's own
     bool over_race = false;        // the race stays visible behind it
     bool bare = false;             // over_race, and nothing darkens it: only `side` (the whole page) and the prompts
+    bool grow = false;             // comes in by growing out of the panel of the Rooms page before it
+    float road = -1;               // Tiles: all in one row along a road, and how far along it the player is (0 = the first tile, 1.5 = halfway from the second to the third)
     float top = 0;                 // Tiles: where the first row starts; 0 = the usual place
     std::vector<std::vector<Group>> columns = {{}};  // Lines: side by side. Everything else uses the first
     std::function<Words(const Item *)> hero;
@@ -75,9 +81,7 @@ class Board : protected Kit {
     void come_from(int dir) { from_ = float(dir); }
 
     // Pieces for `side` panels.
-    void plate(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
     void panel(const Box &b, const std::string &title, const std::string &note);
-    ImU32 ink(float focus, ImU32 usual) const { return contrast_ ? (focus > 0.5f ? IM_COL32(0, 0, 0, 255) : kText) : usual; }
     // Words that do not fit get smaller, never under 26, and only then lose their end. y = the middle of the line.
     float fit(const Style &s, float x, float yc, float room, ImU32 col, const std::string &t, float align = 0, const crisp::Shadow &sh = {});
     float since_page() const { return now_ - page_t_; }
@@ -97,6 +101,12 @@ class Board : protected Kit {
     void draw_tile(const Slot &sl, float y, float f, float in);
     void draw_setting(const Slot &sl, float y, float f, float in);
     void draw_line(const Slot &sl, float y, float f, float in);
+    void draw_room(const Slot &sl, float y, float f, float in);
+    void draw_panel(const std::string &picture);
+    void draw_moves(const Screen &s);
+    Box panel_box() const { const float x = 96 + rooms_wide() + 44; return {x, 150, W_ - 96 - x, kFoot - 160}; }
+    float grid_wide() const { return std::max(534.0f, W_ * 0.29f); }  // Grid: the column on the right
+    float rooms_wide() const { return (W_ - 192) * (text_ > 1.3f ? 0.56f : 0.53f); }
     void draw_key(const Slot &sl, float y, float f, float in);
     void prompts(const Screen &s);
     float turned(const std::string &id, const std::string &value);
@@ -106,10 +116,12 @@ class Board : protected Kit {
     std::vector<Head> heads_;
     float top_ = 0, bottom_ = kFoot, tall_ = 0;  // the part that scrolls, and how much there is
     std::map<std::string, Place> place_;
-    std::string page_, words_key_;
+    std::string page_, words_key_, panel_now_, panel_was_;
+    float panel_t_ = -9, grow_t_ = -9, door_t_ = -9;
+    bool was_rooms_ = false;
     Words shown_, next_;
     float page_t_ = 0, words_t_ = 0, from_ = 1, scroll_to_ = 0;
-    crisp::Glide scroll_;
+    crisp::Glide scroll_, along_, driven_;  // along: how far a road has slid; driven: the marker on it
     std::map<std::string, crisp::Glide> glides_;
     std::map<std::string, std::pair<std::string, float>> values_;
     std::string dragging_;

@@ -394,6 +394,13 @@ Pic car(uint32_t number) {
         if (!loaded && g_retail_uicar.open("DATA/RES/UICAR.RES", false)) {
             loaded = (g_retail_uicar.read(tm0_entry, t) || g_retail_uicar.read(tex_entry, t)) && ui_art::decode_tex(t, img);
         }
+        // A car stands on nothing: solid corners are a developer's test card left on the disc (296, a Hurricane).
+        // Without a picture the menu draws the car from its model.
+        if (loaded && img.w > 4 && img.h > 4) {
+            const auto solid = [&](int x, int y) { return (img.rgba[size_t(y) * size_t(img.w) + size_t(x)] >> 24) > 200; };
+            loaded = !(solid(1, 1) && solid(img.w - 2, 1));
+            if (!loaded) std::fprintf(stderr, "[ui] car %u has only a test card for a picture\n", number);
+        }
         if (loaded) {
             p.tex = g_add(img.w, img.h, img.rgba.data());
             p.aspect = (float)img.w / (float)img.h;

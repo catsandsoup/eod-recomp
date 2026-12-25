@@ -496,10 +496,12 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
         if (it.is_car && it.id.compare(0, 4, "car:") == 0) {
             const std::string model = it.id.substr(4);
             const int seat = std::clamp(car_browser_seat_, 0, 3);
-            split_seats_[seat].car_model = model;
-            split_seats_[seat].vehicle_num = it.car_num;
-            split_seats_[seat].paint = it.paint;
-            if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
+            const bool lobby = net_ && session_kind_ == game_frontend::SessionKind::Online;
+            if (!lobby) {  // the lobby's car is not the one for Quick Race
+                split_seats_[seat].car_model = model;
+                split_seats_[seat].vehicle_num = it.car_num;
+                split_seats_[seat].paint = it.paint;
+            } else {
                 game_frontend::Command opt{};
                 opt.kind = game_frontend::Command::Kind::Option;
                 opt.text = it.is_career ? "car_vehicle:" + std::to_string(it.car_num) : "car_model:" + model;
@@ -714,6 +716,7 @@ void Menu::choose_for_lobby(SubScreen s) {
     if (!net_) return;
     const auto snap = net_->snapshot();
     if (!own_setup_) own_setup_ = std::make_unique<RaceSetup>(RaceSetup{offline_track_, offline_event_, offline_custom_map_, offline_preset_, mutator_draft_, draft_base_});
+    car_browser_seat_ = 0;
     session_kind_ = game_frontend::SessionKind::Online;
     offline_track_ = snap.track_pic;
     offline_custom_map_ = snap.custom_map_id;
@@ -727,7 +730,7 @@ bool Menu::open_online_garage(Effects &fx) {
     const auto s = net_ ? net_->snapshot() : game_frontend::Snapshot{};
     if (s.phase != game_frontend::Snapshot::Phase::Lobby || s.ready || !s.car_pic) return false;
     const auto car = std::find_if(s.car_catalog.begin(), s.car_catalog.end(), [&](const auto &c) {
-        return s.car_pic >= c.vehicle_num && s.car_pic - c.vehicle_num < uint32_t(std::max(1, c.paint_count));
+        return wears(c, s.car_pic);
     });
     if (car == s.car_catalog.end()) return false;
     fx.garage_request = {native_garage::Origin::Online, s.car_pic, 0, car->model};

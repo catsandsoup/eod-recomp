@@ -67,7 +67,6 @@ void took(const unified_results::RaceResults &r) {
     for (const Entry &e : r.entries) {  // a driver keeps the grid slot for the whole Eve
         auto at = std::find_if(g_eve.table.begin(), g_eve.table.end(), [&](const Entry &t) { return t.slot == e.slot; });
         if (at == g_eve.table.end()) { g_eve.table.push_back(e); at = g_eve.table.end() - 1; at->eve_points = 0; }
-        at->car = e.car;
         at->local = e.local;
         at->place = points_for(e.place);
         at->eve_points += at->place;

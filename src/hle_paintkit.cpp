@@ -34,6 +34,7 @@
 #include "native_garage_parts.h"
 #include "native_garage_retail_parts.h"
 #include "netplay_car.h"
+#include "netplay_report.h"
 #include "netplay_session.h"
 #include "platform/platform.h"
 #include "platform/headless_controller.h"
@@ -812,7 +813,7 @@ struct PaintBridgeRegistrar {
             std::vector<HostPadState> states;
             for (const auto &step : steps) {
                 HostPadState state;
-                state.connected = true;
+                state.connected = !step.unplugged;
                 for (const auto &name : step.buttons) {
                     const auto button = headless_controller::state_for(name);
                     if (!button || !button->buttons) return false;  // sticks have their own fields
@@ -850,6 +851,7 @@ struct PaintBridgeRegistrar {
             return idle;
         };
         wops.tick_inputs = tick_live_link_inputs;
+        wops.online_state = netplay::report_json;
         eod::live_link::set_world_bridge_ops(wops);
         session_set_paint_sync_hook(eod_paintkit_sync_bindings);
     }

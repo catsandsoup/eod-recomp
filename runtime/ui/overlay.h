@@ -54,10 +54,13 @@ void overlay_enable();
 void overlay_frame();
 // The menu is open: the game gets no keyboard or controller input.
 bool overlay_menu_open();
+// A chat message is being typed over an online race: letters go there, the keyboard does not drive, controllers do.
+bool overlay_writing();
 // The game's input is neutral: the menu is open, or the buttons that closed it are still held.
 bool overlay_captures_input();
 // The game is held while the menu is open (Settings > Pause game in this menu).
 bool overlay_paused();
+void overlay_ask_pause();  // the game wants to pause (a controller went away): Pause opens on the next frame
 void overlay_toggle();
 // Opens the menu on the ONLINE tab (the lobby comes back after an online event).
 void overlay_show_online();

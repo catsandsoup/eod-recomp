@@ -95,24 +95,17 @@ void test_bot_count_and_grid_size_invariants() {
     constexpr int FILL = LobbyInvariants::kAiFillToMax;
     static_assert(FILL == M && LobbyInvariants::kMaxExplicitAiBots == M - 1 && FILL < 0xFE);
     // 1v1 human battle always returns -1 (event default).
-    require(resolve_event_ai_count(true, 0, 2, 2) == -1, "human battle returns -1");
-    require(resolve_event_ai_count(true, FILL, M, 2) == -1, "human battle ignores FILL TO MAX");
+    require(resolve_event_ai_count(true, 0, 2) == -1, "human battle returns -1");
+    require(resolve_event_ai_count(true, FILL, 2) == -1, "human battle ignores the car total");
+    require(resolve_event_ai_count(false, LobbyInvariants::kAiGameDefault, 2) == -1, "default keeps the event's own field");
+    require(resolve_event_ai_count(false, 0, 4) == 0, "players only");
 
-    // OFF (0) -> 0 AI bots.
-    require(resolve_event_ai_count(false, 0, M, 4) == 0, "OFF returns 0 bots");
-
-    // Explicit AI clamped to remaining seats (kMaxCars - humans); no 16-car cap.
-    require(resolve_event_ai_count(false, 4, M, 2) == 4, "2 humans + 4 AI fits");
-    require(resolve_event_ai_count(false, 19, M, 1) == 19, "1 human + 19 AI (20 cars) fits");
-    require(resolve_event_ai_count(false, 63, M, 1) == 63, "1 human + 63 AI (64 cars) fits");
-    require(resolve_event_ai_count(false, M - 1, M, 4) == M - 4, "4 humans + max AI clamps to kMaxCars - 4");
-    require(resolve_event_ai_count(false, 8, M, M) == 0, "full grid of humans leaves 0 AI seats");
-
-    // FILL TO MAX respects host lobby_capacity.
-    require(resolve_event_ai_count(false, FILL, 8, 3) == 5, "FILL TO MAX with cap 8 and 3 humans -> 5 AI");
-    require(resolve_event_ai_count(false, FILL, 32, 1) == 31, "FILL TO MAX with cap 32 and 1 human -> 31 AI");
-    require(resolve_event_ai_count(false, FILL, M, 1) == M - 1, "FILL TO MAX with cap kMaxCars -> kMaxCars-1 AI");
-    require(resolve_event_ai_count(false, FILL, 4, 4) == 0, "FILL TO MAX with full cap 4 -> 0 AI");
+    // The host chooses all cars together: the total holds while people come and go.
+    for (int total : {24, 32, 48, 64, 80, M})
+        for (int humans : {1, 2, 3, 20})
+            require(humans + resolve_event_ai_count(false, total, uint32_t(humans)) == total, "players + computer cars = the chosen total");
+    require(resolve_event_ai_count(false, 24, 30) == 0, "more players than the total: no computer cars");
+    require(resolve_event_ai_count(false, M, M) == 0, "full grid of humans leaves 0 AI seats");
 
     // Wire byte validation for K_START.
     for (uint32_t b = 0; b < uint32_t(M); ++b) require(valid_start_ai_byte(b), "0..kMaxCars-1 valid start AI byte");
@@ -122,20 +115,20 @@ void test_bot_count_and_grid_size_invariants() {
 
     // Host and guest must compute identical event_ai_count for all valid configs.
     const SlotMask mask_3_guests = slot_mask_from64((1u << 1) | (1u << 2) | (1u << 3)); // 4 humans total
-    const int host_fill = resolve_event_ai_count(false, FILL, 12, 4);
-    const int guest_explicit = resolve_guest_start_ai_count(static_cast<uint32_t>(host_fill), false, FILL, 12, mask_3_guests);
-    const int guest_legacy = resolve_guest_start_ai_count(0xFEu, false, FILL, 12, mask_3_guests);
-    require(host_fill == 8 && guest_explicit == 8 && guest_legacy == 8, "host/guest FILL TO MAX parity");
-    require(resolve_guest_start_ai_count(0xFFu, true, 0, 2, slot_mask_from64(1u << 1)) == -1, "guest 0xFF -> -1");
+    const int host_fill = resolve_event_ai_count(false, 12, 4);
+    const int guest_explicit = resolve_guest_start_ai_count(static_cast<uint32_t>(host_fill), false, 12, mask_3_guests);
+    const int guest_legacy = resolve_guest_start_ai_count(0xFEu, false, 12, mask_3_guests);
+    require(host_fill == 8 && guest_explicit == 8 && guest_legacy == 8, "host/guest car total parity");
+    require(resolve_guest_start_ai_count(0xFFu, true, 0, slot_mask_from64(1u << 1)) == -1, "guest 0xFF -> -1");
     // Guests in slots past the old 16-bit mask count as humans.
     SlotMask wide;
     for (int i = 1; i < 40; ++i) wide[i] = true;  // 40 humans
-    require(resolve_guest_start_ai_count(uint32_t(M - 1), false, 0, M, wide) == M - 40, "guest explicit byte clamped to remaining seats");
+    require(resolve_guest_start_ai_count(uint32_t(M - 1), false, 0, wide) == M - 40, "guest explicit byte clamped to remaining seats");
     for (int humans : {17, 32, 64, M}) {
         SlotMask g;
         for (int i = 1; i < humans; ++i) g[i] = true;
-        const int host = resolve_event_ai_count(false, FILL, M, humans);
-        require(host == M - humans && resolve_guest_start_ai_count(uint32_t(host), false, FILL, M, g) == host,
+        const int host = resolve_event_ai_count(false, FILL, humans);
+        require(host == M - humans && resolve_guest_start_ai_count(uint32_t(host), false, FILL, g) == host,
                 "host/guest AI parity at 17/32/64/kMaxCars humans");
     }
 

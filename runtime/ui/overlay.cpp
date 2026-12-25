@@ -42,7 +42,7 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
         overlay_key((int)wp, false);
         return false;  // (the game's key state still sees the release)
     case WM_CHAR:
-        if (!overlay_menu_open()) return false;
+        if (!overlay_menu_open() && !overlay_writing()) return false;
         if (wp >= 32 && wp < 127) overlay_char((unsigned)wp);
         return true;
     case WM_MOUSEMOVE:

@@ -173,10 +173,11 @@ public:
             if (active > 1 && !host_objective_ended) return false;
             if (active == 1) slots_[last_slot] = {EventFinishState::Survivor, 1};
         } else if (mode_ == EventCompletionMode::Derby) {
-            if (active > 1 && !mode_timed_out) return false;
+            // Its referee also ends it: drivers whose clock ran out are not wrecked.
+            if (active > 1 && !mode_timed_out && !host_objective_ended) return false;
             // The other owner's wreck report can arrive a few frames later.
             // A short settle window lets a final mutual wreck end without a winner.
-            if (active == 1 && !mode_timed_out) {
+            if (active == 1 && !mode_timed_out && !host_objective_ended) {
                 if (!derby_settle_until_) derby_settle_until_ = now + kDerbySettleUs;
                 if (now < derby_settle_until_) return false;
             }

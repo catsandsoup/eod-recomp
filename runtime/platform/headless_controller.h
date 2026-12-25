@@ -100,6 +100,7 @@ public:
                 current_ = neutral();
             }
         }
+        if (!current_.connected) return false;  // pulled out for a while
         out = current_;
         return true;
     }

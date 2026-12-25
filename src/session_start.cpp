@@ -54,6 +54,7 @@
 
 void race_replay_run();    // src/race_replay.cpp
 void gs_overlay_redraw();  // runtime/gs/gs.cpp: the menu over the last picture
+void overlay_ask_pause();  // runtime/ui/overlay.h
 
 extern "C" {
 void f_002A1298_orig(void);
@@ -166,6 +167,7 @@ struct Plan {
     bool players_done = false;  // humans > 1: the head-to-head join/car screen was answered
     bool mode_answered = false;   // online: the Arcade single/multi prompt was answered once
     bool net = false;   // online event (lobby START)
+    std::string net_track;
     bool direct = false; // online event with track, event and car chosen in the lobby: every native screen is auto-answered
     // mode=career: the main menu answers Career once; the Career's opening screens are answered until the hub
     // has said Drive Around (then src/career_warp.cpp takes over in free roam).
@@ -858,6 +860,7 @@ void start() {
 void arm_net(const netplay_hooks::StartInfo &info) {
     P = Plan{};
     P.net = true;
+    P.net_track = trim(info.track);
     P.req.rules = info.rules;
     if (info.rules.laps > 0) P.req.laps = info.rules.laps;
     match_rules::set_active(info.rules);
@@ -1521,6 +1524,13 @@ static void race_not_started(const std::string &why) {
     g_unwind_active = true;
     g_unwind_watchdog_frames = 0;
 }
+bool original_pause_refused() {
+    std::fprintf(stderr, "[SESSION] original pause menu refused\n");
+    overlay_ask_pause();
+    return true;
+}
+// Every original menu over a race (Resume, Restart, Quit; also "reconnect the controller") is shown by this call.
+extern "C" void f_00116558(void) { original_pause_refused(); }
 static bool original_menu_allowed(uint32_t caller) {
     if (P.career || ee_r32(kMode) == 0x130 || pad_script_frame_exact()) return true;
     switch (caller) {
@@ -1850,6 +1860,22 @@ extern "C" void f_002C7340(void) {
         return;
     }
     if (P.armed && P.net && P.direct) {
+        // The menus let go of the Eve list now and then (0x1255A0), also after the lobby armed this race: the game would
+        // then look for a track without a name and stop. Read the list again; if the Eve is really gone, say so.
+        const auto named = [] { return !guest_text(kEves + P.eve * kEveStride + 0x28, 40).empty(); };
+        if (ee_r32(kEveCount) <= P.eve || !named()) {
+            std::fprintf(stderr, "[SESSION] online: Eve list gone before the track screen (count %u), reading it again\n", ee_r32(kEveCount));
+            mod_tracks::select(P.net_track); special_events::select(P.req.event, P.net_track);
+            reload_action_eves();
+            const int eve = find_event_eve(P.net_track, P.req.event);
+            const int contest = eve < 0 ? -1 : find_contest(uint32_t(eve), P.req.event);
+            if (eve >= 0 && contest >= 0) { P.eve = uint32_t(eve); P.contest = uint32_t(contest); }
+            if (eve < 0 || contest < 0 || !named()) {
+                race_not_started(P.net_track + " could not be loaded.");
+                ret_s32(0);
+                return;
+            }
+        }
         P.track_done = true;
         ee_w32(arg_u32(0), P.eve); ee_w32(arg_u32(1), 5); ee_w32(arg_u32(2) + 0x28, 1);
         if (netplay_hooks::track_chosen) netplay_hooks::track_chosen(special_events::known(P.req.event) ? P.req.track : guest_text(kEves + P.eve * kEveStride + 0x28, 40));

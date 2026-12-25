@@ -8,6 +8,7 @@
 // against the recompiled SLUS_209.10 originals.
 #include "battle_layout.h"
 #include "decomp_race_trailer_chain.h"
+#include "netplay_towed.h"
 #include <vector>
 
 #include "core/diff_harness.h"
@@ -2208,7 +2209,10 @@ void f_001DAE68(void) { diff_run(0x001DAE68u, decomp_001DAE68, f_001DAE68_orig);
 void f_001DB2B0(void) { diff_run(0x001DB2B0u, decomp_001DB2B0, f_001DB2B0_orig); }
 void f_001DB2D8(void) { diff_run(0x001DB2D8u, decomp_001DB2D8, f_001DB2D8_orig); }
 void f_001DB300(void) { diff_run(0x001DB300u, decomp_001DB300, f_001DB300_orig); }
-void f_001DB360(void) { diff_run(0x001DB360u, decomp_001DB360, f_001DB360_orig); }
+void f_001DB360(void) {
+    if (!netplay_towed::may_break(reg(4))) return;   // online the host decides
+    diff_run(0x001DB360u, decomp_001DB360, f_001DB360_orig);
+}
 void f_001DB438(void) { diff_run(0x001DB438u, decomp_001DB438, f_001DB438_orig); }
 void f_001DB9B0(void) { diff_run(0x001DB9B0u, decomp_001DB9B0, f_001DB9B0_orig); }
 void f_001DB9E0(void) { diff_run(0x001DB9E0u, decomp_001DB9E0, f_001DB9E0_orig); }

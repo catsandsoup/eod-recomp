@@ -27,6 +27,15 @@ struct Rumble {
 Rumble g_rumble[kPorts];
 constexpr Uint32 kRumbleMs = 1000;
 
+// A controller that gets a player number counts it out: one buzz for player 1, two for player 2 and so on. Xbox One and
+// Series pads have no player lights, so this is the only sign every kind of controller can give.
+struct Buzz {
+    int left = 0;  // changes still to come: on, off, on, off...
+    uint64_t next_ms = 0;
+};
+Buzz g_buzz[kPorts];
+constexpr Uint32 kBuzzOnMs = 130, kBuzzOffMs = 170;
+
 const char *driver_name(SDL_GUID guid) {
     switch (guid.data[14]) {
     case 'h': return "HIDAPI";
@@ -93,7 +102,19 @@ int free_port() {
 void stop_rumble(int port) {
     if (g_port_gamepad[port] && (g_rumble[port].small_motor || g_rumble[port].large_motor))
         SDL_RumbleGamepad(g_port_gamepad[port], 0, 0, 0);
+    if (g_port_gamepad[port] && g_buzz[port].left) SDL_RumbleGamepad(g_port_gamepad[port], 0, 0, 0);
+    g_buzz[port] = Buzz();
     g_rumble[port] = Rumble();
+}
+
+// Lights the port's number on the controller (PlayStation colour and lights, Xbox 360 ring) and counts it out.
+void show_player(int port) {
+    SDL_Gamepad *gp = g_port_gamepad[port];
+    if (!gp) return;
+    // SDL sends nothing when the number is the one it guessed itself, so clear it first.
+    if (SDL_GetGamepadPlayerIndex(gp) == port) SDL_SetGamepadPlayerIndex(gp, -1);
+    SDL_SetGamepadPlayerIndex(gp, port);
+    g_buzz[port] = g_config.vibration[port] ? Buzz{(port + 1) * 2, SDL_GetTicks()} : Buzz();
 }
 
 }  // namespace
@@ -195,7 +216,7 @@ void on_added(SDL_JoystickID id) {
     g_port_pad[p] = id;
     g_port_gamepad[p] = gp;
     g_rumble[p] = Rumble();
-    SDL_SetGamepadPlayerIndex(gp, p);  // Xbox 360 ring LED shows the player
+    show_player(p);
     fprintf(stderr, "[input] player %d: %s (%04x:%04x, %s, %s)%s\n", p + 1, pad_name(id), SDL_GetGamepadVendor(gp),
             SDL_GetGamepadProduct(gp), type_name(id), driver_name(SDL_GetGamepadGUIDForID(id)),
             p == g_keyboard_port ? " with the keyboard" : "");
@@ -227,8 +248,8 @@ void swap_ports(int a, int b) {
     std::swap(g_port_pad[a], g_port_pad[b]);
     std::swap(g_port_gamepad[a], g_port_gamepad[b]);
     std::swap(g_rumble[a], g_rumble[b]);
-    for (int p = 0; p < kPorts; p++)
-        if (g_port_gamepad[p]) SDL_SetGamepadPlayerIndex(g_port_gamepad[p], p);
+    for (int p : {a, b}) g_buzz[p] = Buzz();
+    for (int p : {a, b}) show_player(p);
     fprintf(stderr, "[input] player ports %d and %d swapped\n", a + 1, b + 1);
 }
 
@@ -321,6 +342,7 @@ bool rumble(int port, uint8_t small_motor, uint8_t large_motor) {
     if (!changed && !(on && now - r.sent_ms >= kRumbleMs / 2)) return true;
     r.small_motor = small_motor;
     r.large_motor = large_motor;
+    if (g_buzz[port].left) { r.sent_ms = 0; return true; }  // update_rumble sends it when the count is over
     r.sent_ms = now;
     // large motor = low frequency (0-255); the small one is on/off on a DualShock 2
     return SDL_RumbleGamepad(g_port_gamepad[port], (Uint16)(large_motor * 257), small_motor ? 0xFFFF : 0,
@@ -328,6 +350,14 @@ bool rumble(int port, uint8_t small_motor, uint8_t large_motor) {
 }
 
 void update_rumble() {
+    const uint64_t now = SDL_GetTicks();
+    for (int p = 0; p < kPorts; p++) {
+        Buzz &b = g_buzz[p];
+        if (!b.left || !g_port_gamepad[p] || now < b.next_ms) continue;
+        const bool on = b.left-- % 2 == 0;
+        SDL_RumbleGamepad(g_port_gamepad[p], on ? 0x9000 : 0, on ? 0x9000 : 0, on ? kBuzzOnMs : 0);
+        b.next_ms = now + (on ? kBuzzOnMs : kBuzzOffMs);
+    }
     for (int p = 0; p < kPorts; p++)
         if (g_rumble[p].small_motor || g_rumble[p].large_motor) rumble(p, g_rumble[p].small_motor, g_rumble[p].large_motor);
 }
@@ -469,7 +499,6 @@ int list_pads(int watch_seconds) {
         for (int i = 0; i < nn; i++) on_added(gids[i]);
         SDL_free(gids);
         uint64_t end = SDL_GetTicks() + (uint64_t)watch_seconds * 1000;
-        uint64_t rumble_until[kPorts] = {};
         bool had_pad[kPorts] = {};
         while (SDL_GetTicks() < end) {
             SDL_Event e;
@@ -482,15 +511,6 @@ int list_pads(int watch_seconds) {
             }
             for (int p = 0; p < kPorts; p++) {
                 SDL_Gamepad *gp = g_port_gamepad[p];
-                if (gp && !rumble_until[p]) {
-                    rumble(p, 1, 160);
-                    rumble_until[p] = SDL_GetTicks() + 300;
-                } else if (!gp) {
-                    rumble_until[p] = 0;
-                } else if (rumble_until[p] > 1 && SDL_GetTicks() >= rumble_until[p]) {
-                    rumble(p, 0, 0);
-                    rumble_until[p] = 1;
-                }
                 HostPadState s;
                 if (gp) read_gamepad(gp, &s);
                 if (gp || had_pad[p]) log_state(p, s);

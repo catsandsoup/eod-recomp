@@ -23,6 +23,8 @@ std::vector<Region> regions(uint32_t event_type);           // empty: this event
 std::vector<uint32_t> capture(const std::vector<Region> &where);
 void write(const std::vector<Region> &where, size_t word, uint32_t value);
 bool ended(uint32_t event_type);                            // the referee has blown the whistle
+bool out_of_derby(uint32_t slot);                          // wrecked, or 60 seconds without a hit
+uint32_t cars_home(uint32_t event_type);                   // point-to-point: how many have arrived; 0 in other events
 bool read_ball(uint32_t event_type, netplay_car::State &s); // soccer's ball; false in every other event
 void write_ball(const netplay_car::State &s);
 

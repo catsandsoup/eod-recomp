@@ -17,6 +17,20 @@ const char *const kKeys[] = {"Enter", "Esc", "Space", "R", "Q", "E", "PgUp", "Pg
 
 std::string upper(std::string t) { for (char &c : t) c = char(toupper((unsigned char)c)); return t; }
 static double g_passed = 0;
+// What the eight tip cards of the original loading screen (UIBIG.RES L-Hint1..8) tell the driver.
+std::string tip(const std::string &event) {
+    static constexpr const char *kFor[][2] = {
+        {"Whip Around Race", "Pull the handbrake to spin around fast."},
+        {"Shortcut Race", "The back half of the pack gets the shortcut, so hanging back can pay off."},
+        {"Trailer Race", "Lose your trailer and you are out. Go for the other trailers."},
+        {"Detention", "The bus has to wreck every car before the race is over."}};
+    static constexpr const char *kCareer[] = {"Sponsors pay for big hits and wrecks.", "Some damage is permanent. Keep an eye out for a new car."};
+    static constexpr const char *kAny[] = {"Smoking and stopped cars are the easiest to wreck.", "Tougher cars take more hits, and hit harder too."};
+    static unsigned turn = 0;
+    for (const auto &t : kFor) if (event == t[0]) return t[1];
+    ++turn;
+    return event == "Career" ? kCareer[turn % 2] : kAny[turn % 2];
+}
 void pass(double s) { g_passed += s; }
 double seconds() { return g_passed + std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -59,9 +73,12 @@ void Kit::quad_picture(uint32_t tex, ImVec2 a, ImVec2 b, float zoom, ImU32 tint,
     else dl_->AddImage(ImTextureID(tex), a, b, ImVec2(m, m), ImVec2(1 - m, 1 - m), tint);
 }
 
+// The box is one height at every text size, so its letters stop growing where they would leave it.
+float Kit::key_zoom() const { return std::min(1.0f, 34 / tall(kKey)); }
 float Kit::glyph_width(Key k) const {
-    if (frame_.glyphs == Glyphs::Keyboard) return kKeys[int(k)][1] ? std::max(38.0f, wide(kKey, kKeys[int(k)]) + 22) : 38.0f;
-    return k < Key::LB ? 38.0f : k == Key::Start ? std::max(38.0f, wide(kKey, "Start") + 22) : 52.0f;
+    const auto room = [&](const char *t) { return std::max(38.0f, wide(kKey, t) * key_zoom() + 22); };
+    if (frame_.glyphs == Glyphs::Keyboard) return kKeys[int(k)][1] ? room(kKeys[int(k)]) : 38.0f;
+    return k < Key::LB ? 38.0f : k == Key::Start ? room("Start") : std::max(52.0f, room("RB"));
 }
 
 // One button prompt, centred on yc; returns its width. Follows the device in use and the player's own button layout.
@@ -100,10 +117,10 @@ float Kit::glyph(Key k, float x, float yc, float a) {
             if (label == "Y") { edge = rgb(0xf1c64d); ink = rgb(0xffe08d); }
         }
     }
-    const float w = label.size() == 1 ? 38 : std::max(38.0f, wide(kKey, label) + 22);
+    const float z = key_zoom(), w = label.size() == 1 ? 38 : std::max(38.0f, wide(kKey, label) * z + 22);
     dl_->AddRectFilled(P(x, y), P(x + w, y + 38), crisp::alpha(rgb(0x0f1217), a), r * u_);
     dl_->AddRect(P(x + 1, y + 1), P(x + w - 1, y + 37), crisp::alpha(edge, a), (r - 1) * u_, 0, 2 * u_);
-    put(kKey, x + (w - wide(kKey, label)) * 0.5f, yc - tall(kKey) * 0.5f, crisp::alpha(ink, a), label);
+    put(kKey, x + (w - wide(kKey, label) * z) * 0.5f, yc - tall(kKey) * z * 0.5f, crisp::alpha(ink, a), label, {}, z);
     return w;
 }
 
@@ -117,9 +134,11 @@ ui_preview::Pic car_portrait(const menu_car::Want &want) {
     Drawn &d = kept[want.model + "/" + std::to_string(want.number) + "/" + std::to_string(want.garage) + "/" + std::to_string(want.seat_slot)];
     if (d.image != image) {
         d.image = image;
-        std::vector<uint32_t> px(size_t(image->w) * image->h);
-        std::memcpy(px.data(), image->rgba.data(), px.size() * 4);
-        d.pic.tex = overlay_set_texture(d.pic.tex, int(image->w), int(image->h), std::move(px));
+        // The disc's pictures have empty edges: the same here, so that all cars are one size side by side.
+        const size_t w = image->w, h = image->h, mx = want.garage < 0 ? w * 8 / 100 : 0, my = want.garage < 0 ? h * 8 / 100 : 0, row = w + mx * 2;
+        std::vector<uint32_t> px(row * (h + my * 2));
+        for (size_t y = 0; y < h; ++y) std::memcpy(&px[(y + my) * row + mx], image->rgba.data() + y * w * 4, w * 4);
+        d.pic.tex = overlay_set_texture(d.pic.tex, int(row), int(h + my * 2), std::move(px));
         d.pic.aspect = float(image->w) / float(image->h);
     }
     return d.pic;
@@ -175,7 +194,7 @@ void Kit::turn_car(const Input &in) {
 
 void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     (void)full;
-    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), kInk);
+    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), contrast_ ? IM_COL32(0, 0, 0, 255) : kInk);
     if (contrast_) return;  // no pictures behind words
     const float x0 = W_ * 0.22f, h = 844;
     int pw, ph;
@@ -211,11 +230,24 @@ void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     fade(0, 0, W_, 1080 * 0.18f, rgb(0x0d0f12, 204), none, false);
 }
 
+void Kit::face(ImVec2 a, ImVec2 b, float r, float f, float in) {
+    if (contrast_) dl_->AddRectFilled(a, b, crisp::alpha(f > 0.5f ? kYellow : IM_COL32(0, 0, 0, 255), in), r);
+    else crisp::box(dl_, a, b, r, crisp::alpha(crisp::mix(rgb(0x252c37, 240), rgb(0x5a4022), f), in), crisp::alpha(crisp::mix(rgb(0x1d232d, 240), rgb(0x46321c), f), in));
+}
+void Kit::edge(ImVec2 a, ImVec2 b, float r, float f, float in) {
+    if (contrast_) dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), r, 0, 2 * u_);
+    else dl_->AddRect(a, b, crisp::alpha(crisp::mix(kEdge, rgb(0x6b5130), f), in), r, 0, std::max(1.0f, u_));
+}
+
 float Kit::tabs(const std::vector<std::string> &names, int on, float x, const Style &style, float pad) {
+    float all = glyph_width(Key::LB) + glyph_width(Key::RB);
+    for (const auto &n : names) all += wide(style, n) + pad * 2;
+    const float z = std::min(1.0f, (W_ - 40 - x) / std::max(1.0f, all)), down = tall(style) * (1 - z) * 0.5f;  // large text: they shrink together to stay on the screen
+    pad *= z;
     x += glyph(Key::LB, x, 84);
     for (int i = 0; i < int(names.size()); ++i) {
-        const float w = wide(style, names[size_t(i)]) + pad * 2;
-        put(style, x + pad, 68, i == on ? kAccent : rgb(0xc6ccd6), names[size_t(i)]);
+        const float w = wide(style, names[size_t(i)]) * z + pad * 2;
+        put(style, x + pad, 68 + down, i == on ? kAccent : contrast_ ? kText : rgb(0xc6ccd6), names[size_t(i)], {}, z);
         areas_.push_back({X(x), Y(54), X(x + w), Y(114), AreaTab, i, 0});
         if (i == on) {
             if (!line_ready_) { line_x_.jump(x); line_w_.jump(w); line_ready_ = true; }
@@ -365,9 +397,86 @@ void Kit::draw_dialog() {
     if (first + shown < n) arrow(ty - row * 0.5f, 1);
 }
 
-void Kit::draw_race() {
+void Kit::stamp(const Style &s, const std::string &word, float cx, float cy, float since, float a) {
+    if (since <= 0) return;
+    const float t = still_ ? 1 : std::min(1.0f, since / kLand), grow = 1 + 1.6f * (1 - t) * (1 - t), in = a * std::min(1.0f, t * 2.5f);
+    const float w = wide(s, word), h = s.size * text_, px = s.size * 0.38f, py = s.size * 0.10f, thick = std::max(2.0f, s.size * 0.11f);
+    const int from = dl_->VtxBuffer.Size;
+    const ImVec2 p0 = P(cx - w * 0.5f - px, cy - h * 0.5f - py), p1 = P(cx + w * 0.5f + px, cy + h * 0.5f + py);
+    dl_->AddRectFilled(p0, p1, crisp::alpha(kInk, in * 0.72f), thick * 2 * u_);
+    dl_->AddRect(p0, p1, crisp::alpha(kGood, in), thick * 2 * u_, 0, thick * u_);
+    put(s, cx - w * 0.5f, cy - tall(s) * 0.47f, crisp::alpha(kGood, in), word);
+    const ImVec2 m = P(cx, cy);
+    const float c = std::cos(-0.122f) * grow, n = std::sin(-0.122f) * grow;  // 7 degrees
+    for (int i = from; i < dl_->VtxBuffer.Size; ++i) {
+        ImVec2 &p = dl_->VtxBuffer[i].pos;
+        const float x = p.x - m.x, y = p.y - m.y;
+        p = {m.x + x * c - y * n, m.y + x * n + y * c};
+    }
+}
+float Kit::thud(float since) const {
+    const float t = since - kLand;
+    return still_ || t < 0 || t > 0.32f ? 0 : -14 * (1 - t / 0.32f) * std::fabs(std::sin(t * 42));
+}
+
+namespace {
+struct Start { std::string title, picture, line, tip; double at = 0, gone = -1, ran = -1; bool on = false, left = false, idle = false; int lights = 0; } start;
+}
+void start_cover(const std::string &title, const std::string &picture, const std::string &line, const std::string &event, int lights) {
+    start = {title, picture, line, tip(event), seconds(), -1, -1, true};
+    start.lights = lights;
+}
+void Kit::lamps(int red, bool green, float a, float y) {
+    for (int k = 0; k < 3; ++k) {
+        const ImVec2 c = P(W_ * 0.5f + float(k - 1) * 170, y);
+        const bool on = green || k < red;
+        const ImU32 lamp = !on ? rgb(0x1b0d0d) : green ? rgb(0x54e06b) : rgb(0xff3b2f);
+        const float r = 62 * u_;
+        if (on && !contrast_) crisp::shadow(dl_, ImVec2(c.x - r * 0.6f, c.y - r * 0.6f), ImVec2(c.x + r * 0.6f, c.y + r * 0.6f), 90 * u_, crisp::alpha(lamp, a * 0.7f), false);
+        dl_->AddCircleFilled(c, r + 7 * u_, crisp::alpha(rgb(0x2b313b), a), 64);
+        dl_->AddCircleFilled(c, r, crisp::alpha(lamp, a), 64);
+    }
+}
+void Kit::start_race(const std::string &title, const std::string &picture, const std::string &line, const std::string &event, bool cover) {
+    racing_ = true;
+    race_t_ = now_;
+    race_title_ = title; race_pic_ = picture; race_line_ = line; race_tip_ = tip(event);
+    start = {title, picture, line, race_tip_, seconds(), -1, -1, cover};
+}
+bool cover_up(bool menu, bool live) {
+    if (!start.on) return false;
+    const double now = seconds();
+    if (menu) { if (start.left || now - start.at > 8) start.on = false; return false; }  // it came back: the start failed
+    start.left = true;
+    if (!live) start.idle = true;  // the race before this one has been let go
+    if (!live || !(start.idle || now - start.at > 4)) start.ran = -1;
+    else if (start.ran < 0) start.ran = now;
+    if (start.ran >= 0 && start.gone < 0 && now - start.ran > 0.25) start.gone = now;  // the old loading words go a moment after the race is there
+    if ((start.gone >= 0 && now - start.gone > 0.3) || now - start.at > 20) start.on = false;
+    return start.on;
+}
+void draw_cover(ImDrawList *dl, const frontend::Page::Frame &f) {
+    static struct Cover : Kit {
+        void draw(ImDrawList *dl, const Frame &f) {
+            tick();
+            dl_ = dl;
+            size(f);
+            racing_ = true;
+            race_t_ = now_ - float(seconds() - start.at) - (start.lights ? 0.3f : 0);  // no page showed it before: there at once
+            race_title_ = start.title; race_pic_ = start.picture; race_line_ = start.line; race_tip_ = start.tip;
+            const float out = start.gone < 0 ? 1 : 1 - std::min(1.0f, float(seconds() - start.gone) / 0.3f);
+            draw_race(out);
+            if (!start.lights) return;
+            const float t = float(seconds() - start.at) + (start.lights == 2 ? 0.42f : 0), a = out * std::clamp((1.8f - t) / 0.3f, 0.0f, 1.0f);
+            if (a > 0) lamps(std::min(3, 1 + int(t / 0.14f)), t >= 0.42f, a);  // quick: a track is there in under a second
+        }
+    } cover;
+    cover.draw(dl, f);
+}
+
+void Kit::draw_race(float out) {
     if (!racing_) return;
-    const float t = now_ - race_t_, a = std::clamp(t / 0.3f, 0.0f, 1.0f), zoom = still_ ? 1 : 1.12f - 0.12f * crisp::ease(t / 0.9f);
+    const float t = now_ - race_t_, a = out * std::clamp(t / 0.3f, 0.0f, 1.0f), zoom = still_ ? 1 : 1.12f - 0.12f * crisp::ease(t / 0.9f);
     dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), crisp::alpha(kInk, a));
     if (const uint32_t tex = crisp::picture(race_pic_, int(frame_.w), int(frame_.h))) quad_picture(tex, ImVec2(0, 0), ImVec2(frame_.w, frame_.h), zoom, IM_COL32(255, 255, 255, int(255 * a)));
     const float top = 1080 - 70 - 44 - 140 - 200;
@@ -375,6 +484,12 @@ void Kit::draw_race() {
     dl_->AddRectFilled(P(0, 1080 - (1080 - top) * 0.2f), P(W_, 1080), rgb(0, int(238 * a)));
     put(kRace, 80, 1080 - 70 - 44 - 140, crisp::alpha(kText, a), crisp::ellipsis(kRace, race_title_, (W_ - 160) * u_));
     put(kRaceLine, 80, 1080 - 70 - 44, crisp::alpha(kText, a), race_line_);
+    if (t > 1.2f) put(kRaceLine, W_ - 80 - wide(kRaceLine, "Loading"), 1080 - 70 - 44, crisp::alpha(kAccent, a * std::min(1.0f, (t - 1.2f) * 3) * (still_ ? 1 : 0.7f + 0.3f * std::sin(now_ * 4))), "Loading");
+    if (race_tip_.empty()) return;
+    fade(0, 0, W_, 260, rgb(0, int(210 * a)), rgb(0, 0), false);
+    const float x = 80 + put(kAll, 80, 66, crisp::alpha(kAccent, a), "TIP") + 22;
+    float y = 70;
+    for (const auto &l : crisp::wrap(kRaceLine, race_tip_, (W_ - 80 - x) * u_, 2)) { put(kRaceLine, x, y, crisp::alpha(kText, a), l); y += tall(kRaceLine); }
 }
 
 void Kit::size(const Frame &f) {

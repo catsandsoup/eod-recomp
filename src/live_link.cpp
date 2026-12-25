@@ -1441,6 +1441,15 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    if (cmd == "online.state") {
+        const auto fn = eod::live_link::world_bridge_ops().online_state;
+        Json r = make_base_reply(req, true);
+        if (fn) r["online"] = Json::parse(fn(), nullptr, false);
+        else r = make_err_reply(req, "Online play is not available here");
+        finish_req(pr, std::move(r));
+        return;
+    }
+
     if (cmd == "ui.tree") {
         std::string screen;
         std::vector<eod::live_link::UiWidgetNode> widgets;
@@ -1601,7 +1610,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             for (const Json &j : req["steps"]) {
                 if (!j.is_object()) continue;
                 eod::live_link::PadStep step{{}, axis(j, "lx", -1), axis(j, "ly", -1), axis(j, "rx", -1), axis(j, "ry", -1),
-                                             axis(j, "lt", 0), axis(j, "rt", 0), std::clamp(read_int_field(j, "frames", 4), 1, 3600)};
+                                             axis(j, "lt", 0), axis(j, "rt", 0), std::clamp(read_int_field(j, "frames", 4), 1, 3600), j.value("unplugged", false)};
                 if (j.contains("buttons") && j["buttons"].is_array())
                     for (const Json &b : j["buttons"]) if (b.is_string()) step.buttons.push_back(to_lower_ascii(b.get<std::string>()));
                 steps.push_back(std::move(step));

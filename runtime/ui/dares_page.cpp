@@ -25,7 +25,7 @@ using game_frontend::SessionKind;
 using Sub = Menu::SubScreen;
 
 constexpr ImU32 kWarn = rgb(0xffc48a), kSoft = rgb(0xc6ccd6);
-const std::vector<std::string> kTabs = {"Dares", "Feats", "Lost Events"};
+const std::vector<std::string> kTabs = {"Dares", "Feats", "Lost Events", "Prizes"};
 
 std::string car_name(const std::string &n) {
     if (n == "Copcar") return "Cop Car";
@@ -54,6 +54,7 @@ std::string closed_because(const Dare &d) {
 
 enum class View { Dares, Feats, Lost, Setup, Result };
 constexpr int kLostPrize = feats::kCount;
+constexpr float kStamp = 0.57f;  // the picture stands a moment before the stamp falls
 
 struct Tile {
     std::string id, name, note, picture, value;
@@ -164,7 +165,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         const Dare &d = dare(choice_.id);
         Dialog box{.title = split() ? "YOUR CARS" : "YOUR CAR", .text = "This dare gives you the " + car_name(d.car) + ". A win counts only in that car.", .focus = choice_.own ? 1 : 0};
         box.options = {{"Original, " + car_name(d.car), "", [this] { choice_.own = false; }}};
-        for (int i = 0; i < humans(); ++i) box.options.push_back({split() ? "Player " + number(i + 1) : "Choose my own", car_name(menu_->split_seats()[size_t(i)].car_model), [this, i] { choose_car(i); }});
+        for (int i = 0; i < humans(); ++i) box.options.push_back({split() ? menu_->player_name(i) : "Choose my own", car_name(menu_->split_seats()[size_t(i)].car_model), [this, i] { choose_car(i); }});
         open(std::move(box));
     }
     std::string picture() const { return event_pictures::dare(choice_.id); }
@@ -172,7 +173,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         press_t_ = now_;
         sound_ = Sound::Select;
         const Dare &d = dare(choice_.id);
-        start_race(upper(d.name), picture(), line(d));
+        start_race(upper(d.name), picture(), line(d), dares::event_name(d));
     }
     void launch() {
         const Dare &d = dare(choice_.id);
@@ -225,7 +226,7 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
             picking_ = ask.view == DaresView::Pick;
             if (ask.dare) { pick(ask.dare); stand_on(ask.dare); }
             out_ = ask.view == DaresView::Result ? dares::take_outcome() : dares::Outcome{};
-            show(out_.ready ? View::Result : View::Dares);
+            show(out_.ready ? View::Result : ask.view == DaresView::Feats ? View::Feats : ask.view == DaresView::Lost ? View::Lost : View::Dares);
             if (out_.ready) win_t_ = now_;
         }
         if (const std::string why = menu_->take_launch_error(); !why.empty())
@@ -360,7 +361,8 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
     void shelf_input(const Input &in) {
         if (!picking_) {
             const Area *a = hit(in, AreaTab);
-            const int step = in.next_tab ? 1 : in.prev_tab ? 2 : 0, to = a && in.click ? a->a : (int(view_) + step) % 3;
+            const int step = in.next_tab ? 1 : in.prev_tab ? 2 : 0, to = a && in.click ? a->a : (int(view_) + (step == 2 ? 3 : step)) % 4;
+            if (to == 3) { sound_ = Sound::Tab; menu_->open_prizes(); return; }
             if (to != int(view_)) { sound_ = Sound::Tab; show(View(to)); return; }
             if (a && in.click) return;
         }
@@ -552,7 +554,7 @@ void DaresPage::draw_tile(const Tile &t, float x, float y, float focus, float a)
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
     const ImVec2 t0(sx(x), sy(y)), t1(sx(x + w), sy(y + tile_h_)), p1(t1.x, sy(y + pic_h_));
     const int v = t.locked ? 70 : int(219 + 36 * focus);
-    crisp::box(dl_, t0, t1, r, ink(crisp::mix(rgb(0x242b36), rgb(0x5a4022), focus)), ink(crisp::mix(rgb(0x1a202a), rgb(0x46321c), focus)));
+    face(t0, t1, r, focus, a);
     crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
     if (!t.picture.empty())
         if (const uint32_t tex = crisp::picture(t.picture, int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f))) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
@@ -567,16 +569,10 @@ void DaresPage::draw_tile(const Tile &t, float x, float y, float focus, float a)
     }
     const float tx = in_units(sx(x + 14) - ox_), ty = in_units(sy(y + pic_h_ + 11) - oy_), zoom = focus <= 0 || focus >= 1 ? 1 : focus > 0.5f ? s / 1.03f : s;
     const Style &name = focus > 0.5f ? kNameOn : kName, &note = focus > 0.5f ? kStateOn : kState;
-    put(name, tx, ty, ink(t.locked ? rgb(0x8f98a5) : kText), crisp::ellipsis(kName, t.name, (w - 28) * u_), {}, zoom);
-    put(note, tx, ty + tall(name) * zoom, ink(rgb(0xbcc4cf)), crisp::ellipsis(kState, t.note, (w - 28) * u_), {}, zoom);
-    dl_->AddRect(t0, t1, ink(crisp::mix(kEdge, rgb(0x6b5130), focus)), r, 0, std::max(1.0f, u_));
-    if (t.tick) {
-        const ImVec2 m(sx(x + w - 35), sy(y + 35));
-        dl_->AddCircleFilled(m, 23 * u_, ink(rgb(0x173521)), 40);
-        dl_->AddCircle(m, 22 * u_, ink(rgb(0x6fd07b)), 40, 2 * u_);
-        const ImVec2 k[3] = {{m.x - 9 * u_, m.y + 0.5f * u_}, {m.x - 2.5f * u_, m.y + 7 * u_}, {m.x + 10 * u_, m.y - 7 * u_}};
-        dl_->AddPolyline(k, 3, ink(kGood), 0, 4 * u_);
-    }
+    put(name, tx, ty, ink(this->ink(focus, t.locked ? rgb(0x8f98a5) : kText)), crisp::ellipsis(kName, t.name, (w - 28) * u_), {}, zoom);
+    put(note, tx, ty + tall(name) * zoom, ink(this->ink(focus, rgb(0xbcc4cf))), crisp::ellipsis(kState, t.note, (w - 28) * u_), {}, zoom);
+    edge(t0, t1, r, focus, a);
+    if (t.tick) stamp(kShelf, "WON", in_units(sx(x + w - 62) - ox_), in_units(sy(y + 40) - oy_), 9, a);
 }
 
 // One shelf for each circuit: up and down change the shelf, left and right slide along it.
@@ -634,22 +630,22 @@ void DaresPage::draw_rows(const std::vector<Row> &rows, float x, float y, float 
         if (!ring_ready_) g.jump(on ? 1.0f : 0.0f); else g.go(on ? 1.0f : 0.0f, now_, 0.14f);
         const float f = g.at(now_);
         const ImVec2 a = P(x, ry), b = P(x + w, ry + h);
-        crisp::box(dl_, a, b, 8 * u_, ink(crisp::mix(rgb(0x252c37, 240), rgb(0x5a4022), f)), ink(crisp::mix(rgb(0x1f2530, 240), rgb(0x46321c), f)));
-        dl_->AddRect(a, b, ink(kEdge), 8 * u_, 0, std::max(1.0f, u_));
-        const float nw = put(kRow, x + 24, ty, ink(kText), r.name);
+        face(a, b, 8 * u_, f, in);
+        edge(a, b, 8 * u_, f, in);
+        const float nw = put(kRow, x + 24, ty, ink(this->ink(f, kText)), r.name);
         areas_.push_back({a.x, a.y, b.x, b.y, AreaRow, k, 0});
         spots_.push_back({"row:" + r.id, r.value.empty() ? r.name : r.name + ": " + r.value, r.turns ? "choice" : "button", a.x, a.y, b.x - a.x, b.y - a.y, on});
         if (r.turns) {
             const float vw = wide(kRow, r.value), vx = right - 26 - vw;
-            put(kRow, vx, ty, ink(kText), r.value);
-            if (!r.note.empty() && x + 24 + nw + 16 + wide(kBody, r.note) < vx - 40) put(kBody, x + 24 + nw + 16, ry + (h - tall(kBody)) * 0.5f, ink(kWarn), r.note);
+            put(kRow, vx, ty, ink(this->ink(f, kText)), r.value);
+            if (!r.note.empty() && x + 24 + nw + 16 + wide(kBody, r.note) < vx - 40) put(kBody, x + 24 + nw + 16, ry + (h - tall(kBody)) * 0.5f, ink(this->ink(f, kWarn)), r.note);
             for (const int side : {-1, 1}) {
                 const ImVec2 m = P(side < 0 ? vx - 22 : right - 8, ry + h * 0.5f);
                 const float d = 8 * u_ * float(side);
-                dl_->AddTriangleFilled(ImVec2(m.x - d * 0.7f, m.y - 10 * u_), ImVec2(m.x - d * 0.7f, m.y + 10 * u_), ImVec2(m.x + d, m.y), ink(crisp::mix(rgb(0x667080), kAccent, f)));
+                dl_->AddTriangleFilled(ImVec2(m.x - d * 0.7f, m.y - 10 * u_), ImVec2(m.x - d * 0.7f, m.y + 10 * u_), ImVec2(m.x + d, m.y), ink(this->ink(f, crisp::mix(rgb(0x667080), kAccent, f))));
                 areas_.push_back({m.x - 22 * u_, a.y, m.x + 22 * u_, b.y, AreaLess, k, side});
             }
-        } else if (!r.value.empty()) put(kBody, right - wide(kBody, r.value), ry + (h - tall(kBody)) * 0.5f, ink(kGrey), r.value);
+        } else if (!r.value.empty()) put(kBody, right - wide(kBody, r.value), ry + (h - tall(kBody)) * 0.5f, ink(this->ink(f, kGrey)), r.value);
     }
     ring(x - 6, y + float(row_) * step - 6, w + 12, h + 12, crisp::ease((now_ - enter_t_) / 0.2f));
 }
@@ -659,14 +655,15 @@ void DaresPage::draw_result() {
     const bool counts = out_.easier.empty(), bonus = d.circuit == dares::kCircuits - 1;
     float y = 130;
     const crisp::Shadow soft{1, 8, rgb(0)};
-    put(kStrong, 96, y, kAccent, std::string(dares::circuit_name(d.circuit)) + (bonus || d.circuit != 4 ? ". " : " ") + d.name + ", " + d.track, soft);
+    put(kStrong, 96, y, kAccent, std::string(dares::circuit_name(d.circuit)) + (bonus || d.circuit != 4 ? ". " : " ") + (out_.won && counts ? "" : std::string(d.name) + ", ") + d.track, soft);
     y += tall(kStrong) + 16;
     const float pop = crisp::ease(std::clamp((now_ - win_t_) / 0.32f, 0.0f, 1.0f));
-    put(kHero, 96 + 30 * (1 - pop), y, crisp::alpha(kText, pop), out_.won ? counts ? "DARE WON" : "FIRST PLACE" : "NOT THIS TIME", {2, 14, rgb(0, 204)});
+    put(kHero, 96 + 30 * (1 - pop), y, crisp::alpha(kText, pop), out_.won ? counts ? upper(d.name) : "FIRST PLACE" : "NOT THIS TIME", {2, 14, rgb(0, 204)});
+    if (out_.won && counts) stamp(kRace, "DARE WON", std::max(96 + 860 + 60 + (W_ - 1016 - 40) * 0.5f, W_ * 0.70f), 330, now_ - win_t_ - kStamp);
     y += tall(kHero) + 12;
     std::string text;
     if (out_.won && counts && out_.online) text = "You finished first, so the win is yours. ";
-    if (out_.won && counts && !out_.online && humans() > 1 && out_.winner) text = "Player " + number(out_.winner) + " finished first, and that counts for all of you. ";
+    if (out_.won && counts && !out_.online && humans() > 1 && out_.winner) text = menu_->player_name(out_.winner - 1) + " finished first, and that counts for all of you. ";
     if (!out_.won && out_.place > 1) text = "You finished " + number(out_.place) + " of " + number(out_.cars) + ". ";
     text += out_.won ? counts ? bonus ? "A bonus dare, done." : number(dares::won_count()) + " of 26 dares won." : "Dare not won, because " + out_.easier + "."
                      : menu_->online_lobby() && !menu_->hosting() ? "Only first place wins. The host picks the next race." : "Only first place wins. Try again.";
@@ -726,7 +723,10 @@ void DaresPage::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
     spots_.clear();
     dl_->Flags |= ImDrawListFlags_AntiAliasedLines | ImDrawListFlags_AntiAliasedFill;
     if (view_ == View::Result) {
+        const float shake = out_.won && out_.easier.empty() ? thud(now_ - win_t_ - kStamp) * u_ : 0;
+        oy_ += shake;
         backdrop(event_pictures::dare(out_.id), true);
+        oy_ -= shake;
         draw_result();
     } else {
         next_ = words();

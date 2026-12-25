@@ -294,6 +294,9 @@ bool config_load(const std::string &path, Config &c) {
             if (ieq(k, "CarLooks")) c.car_looks = v;
         } else if (ieq(section, "Online")) {
             if (ieq(k, "Nickname")) c.nickname = v;
+            if (ieq(k, "Player2Name")) c.player_names[0] = v;
+            if (ieq(k, "Player3Name")) c.player_names[1] = v;
+            if (ieq(k, "Player4Name")) c.player_names[2] = v;
             else if (ieq(k, "SnapshotBufferMs")) c.snapshot_buffer_ms = num(60, 140);
         } else if (ieq(section, "System")) {
             if (ieq(k, "MemoryCard")) c.memcard_dir = v;
@@ -445,6 +448,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "\n[Career]\n; career cars shown as another car or paint job (career vehicle:vehicle, set by the save editor)\n");
     fprintf(f, "CarLooks=%s\n", c.car_looks.c_str());
     fprintf(f, "\n[Online]\nNickname=%s\n", c.nickname.c_str());
+    for (int i = 0; i < 3; ++i) fprintf(f, "Player%dName=%s\n", i + 2, c.player_names[i].c_str());
     fprintf(f, "SnapshotBufferMs=%d\n", c.snapshot_buffer_ms);
     fprintf(f, "\n[System]\n");
     fprintf(f, "MemoryCard=%s\n", c.memcard_dir.c_str());

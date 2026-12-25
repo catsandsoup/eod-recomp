@@ -98,7 +98,8 @@ class RacePages final : public ScreenPage {
                     else if (start(in)) in = {};
                 }
             }
-            if (typing_.on) type(in);
+            if (chat_types(in)) {}
+            else if (typing_.on) type(in);
             else input(page(), in);
         }
         if (sound_ != Sound::None) fx.sound = sound_;
@@ -129,6 +130,7 @@ class RacePages final : public ScreenPage {
         const Show now = which();
         if (now != show_) {  // whatever was open belongs to the page that went
             show_ = now;
+            keep_draft();
             dialog_open_ = false;
             typing_ = {};
             sub_.clear();
@@ -160,6 +162,7 @@ class RacePages final : public ScreenPage {
         return false;
     }
 
+    bool chatting() const override { return show_ == Show::Pause && sub_ == "chat" && online() && s_.ee_state != CareerHub && s_.ee_state != CareerRoam; }
     Screen page() override {
         if (typing_.on) return keys_page();
         switch (show_) {
@@ -169,7 +172,7 @@ class RacePages final : public ScreenPage {
         case Show::Pick: return pick();
         case Show::Eve: return quick_eve::stage() == quick_eve::Stage::Build ? sub_.empty() ? own_eve() : own_eve_pick() : sub_ == "night" ? my_night() : between();
         case Show::First: return first_start();
-        case Show::Pause: return s_.ee_state == CareerHub || s_.ee_state == CareerRoam ? in_town() : pause();
+        case Show::Pause: return s_.ee_state == CareerHub || s_.ee_state == CareerRoam ? in_town() : sub_ == "chat" && online() ? race_chat() : pause();
         default: return sub_ == "saves" ? saves() : career();
         }
     }
@@ -230,10 +233,12 @@ class RacePages final : public ScreenPage {
         Group g;
         g.items.push_back(line("resume", "Resume", [this] { go_on(); }));
         if (net) {
+            g.items.push_back(line("chat", "Chat", [this] { come_from(1); sub_ = "chat"; }));
+            g.items.back().value = "T";
             if (s_.can_rejoin_lobby) g.items.push_back(line("withdraw", "Back to lobby", [this] {
                 open({.title = "Go back to the lobby?", .text = "You wait there until the race ends.", .options = {{"Cancel", "", {}}, {"Back to lobby", "", [this] { send(CK::RejoinLobby); go_on(); }}}, .back = "Cancel"});
             }));
-            if (s_.is_host) g.items.push_back(line("end_event", "End race for everyone", [this] {
+            if (s_.is_host) g.items.push_back(line("end_event", "End race", [this] {
                 open({.title = "End race for everyone?", .text = "All players go back to the lobby.", .options = {{"Cancel", "", {}}, {"End race", "", [this] { send(CK::EndEvent); go_on(); }, true}}, .back = "Cancel"});
             }));
         } else if (!career) g.items.push_back(line("restart", "Restart race", [this] {
@@ -241,7 +246,7 @@ class RacePages final : public ScreenPage {
         }));
         g.items.push_back(line("settings", "Settings", [this] { menu_->select_home_nav(5); }));
         g.items.push_back(line("cheats", "Cheats", [this] { menu_->select_home_nav(6); }));
-        g.items.push_back(line("stuck", "Force quit to Home", [this] { ask_stuck(); }));
+        g.items.push_back(line("stuck", "Force quit", [this] { ask_stuck(); }));
         if (net) g.items.push_back(line("leave", "Leave lobby", [this] {
             open({.title = "Leave lobby?", .text = s_.is_host ? "Another player becomes the host." : "You can join again while it is open.", .options = {{"Cancel", "", {}}, {"Leave", "", [this] { menu_->set_quick_rail(false); menu_->leave_online(); }, true}}, .back = "Cancel"});
         }, true));
@@ -252,6 +257,13 @@ class RacePages final : public ScreenPage {
         standings(s, me ? ordinal(me->place) : "Drivers", plural(int(board_.entries.size()), "car", "cars"), false);
         s.back = [this] { go_on(); };
         s.hints.push_back({Key::B, "Resume"});
+        return s;
+    }
+    Screen race_chat() {
+        unsigned mine = 255;
+        for (const auto &p : s_.players) if (p.name.find(" (YOU)") != std::string::npos) mine = p.slot;
+        Screen s = chat_page("", "", s_.chat, mine);
+        s.over_race = true;
         return s;
     }
     Screen in_town() {
@@ -354,8 +366,7 @@ class RacePages final : public ScreenPage {
     std::string named(const Entry &e) const {
         const std::string &d = e.driver;
         if (!e.local || d.size() != 7 || d.compare(0, 6, "player") || d[6] < '1' || d[6] > '4') return d;
-        const std::string &mine = menu_->cfg().nickname;
-        return d[6] == '1' && !mine.empty() ? mine : std::string("Player ") + d[6];
+        return menu_->player_name(d[6] - '1');
     }
 
     // ---- Results -----------------------------------------------------------------------------------
@@ -403,8 +414,8 @@ class RacePages final : public ScreenPage {
             for (const auto &e : board_.entries) if (e.local) own.push_back(&e);
             std::sort(own.begin(), own.end(), [](const Entry *a, const Entry *b) { return a->slot < b->slot; });
             const auto best = std::min_element(own.begin(), own.end(), [](const Entry *a, const Entry *b) { return a->place < b->place; });
-            s.head = "Player " + std::to_string(best - own.begin() + 1) + " wins";
-            for (size_t i = 0; i < own.size(); ++i) s.text += (i ? ", player " : "Player ") + std::to_string(i + 1) + " " + ordinal(own[i]->place);
+            s.head = menu_->player_name(int(best - own.begin())) + " wins";
+            for (size_t i = 0; i < own.size(); ++i) s.text += (i ? ", " : "") + menu_->player_name(int(i)) + " " + ordinal(own[i]->place);
             s.text += ".";
         } else if (me) {
             if (me->time_s >= 0) s.text = "Your time was " + clock_text(me->time_s) + ". ";
@@ -417,7 +428,7 @@ class RacePages final : public ScreenPage {
             g.items.push_back(line("points", points_ ? "Results" : "Standings", [this] { points_ = !points_; first_ = -1; }));
             if (!board_.eve_final) g.items.push_back(line("quit", "Quit Eve", [this] {
                 open({.title = "Quit Eve?", .text = "You keep your points but miss the other events.",
-                      .options = {{"Cancel", "", {}}, {"Leave", "", [this] { unified_results::answer(unified_results::Choice::Restart); fx_->close = true; }, true}}, .back = "Cancel"});
+                      .options = {{"Cancel", "", {}}, {"Quit Eve", "", [this] { unified_results::answer(unified_results::Choice::Restart); fx_->close = true; }, true}}, .back = "Cancel"});
             }, true));
             s.back = [this] { bump(-1, 0); };
         } else if (quick_eve::stage() != quick_eve::Stage::None) {
@@ -447,7 +458,7 @@ class RacePages final : public ScreenPage {
     void leave_eve() {
         if (quick_eve::over()) { to_quick_race(); return; }
         open({.title = "Quit Eve?", .text = quick_eve::now().nights.empty() ? "It has not started." : "You lose your points.",
-              .options = {{"Cancel", "", {}}, {"Leave", "", [this] { to_quick_race(); }, true}}, .back = "Cancel"});
+              .options = {{"Cancel", "", {}}, {"Quit Eve", "", [this] { to_quick_race(); }, true}}, .back = "Cancel"});
     }
     void to_quick_race() { quick_eve::leave(); sub_.clear(); menu_->select_home_nav(2); }
     Screen between() {
@@ -472,7 +483,7 @@ class RacePages final : public ScreenPage {
             g.items.push_back(line("race", "Race", [this, next] {
                 if (still_closing()) return;
                 eve_go_ = true;
-                start_race(page_kit::upper(next), play_ui::mode_picture(next, quick_eve::now().track), quick_eve::now().track + ", event " + std::to_string(quick_eve::now().nights.size() + 1) + ".");
+                start_race(page_kit::upper(next), play_ui::mode_picture(next, quick_eve::now().track), quick_eve::now().track + ", event " + std::to_string(quick_eve::now().nights.size() + 1) + ".", next);
             }));
             g.items.push_back(line("skip", "Skip event", [this] {
                 open({.title = "Skip event?", .text = "You get 0 points. The others still race.", .options = {{"Cancel", "", {}}, {"Skip", "", [this] { quick_eve::skip(); choose("eve", "race"); fresh(); }}}, .back = "Cancel"});
@@ -493,7 +504,7 @@ class RacePages final : public ScreenPage {
         };
         else standings(s, "Standings", "After event " + std::to_string(e.nights.size()) + " of " + std::to_string(e.events.size()), true);
         s.back = [this] { leave_eve(); };
-        s.hints.push_back({Key::B, done ? "Quick Race" : "Leave"});
+        s.hints.push_back({Key::B, done ? "Quick Race" : "Quit Eve"});
         return s;
     }
     Screen my_night() {
@@ -645,7 +656,7 @@ class RacePages final : public ScreenPage {
             it.press = [this, p] {
                 if (!s_.catalog_ready || still_closing()) { if (!s_.catalog_ready) say("Please wait, the game is loading"); return; }
                 go_ = p.place;
-                start_race(p.name, p.picture, p.place == 2 ? "Opening the list of Eves." : "Loading the town.");
+                start_race(p.name, p.picture, p.place == 2 ? "Opening the list of Eves." : "Loading the town.", "Career", p.place != 2);
             };
             g.items.push_back(std::move(it));
         }
@@ -764,7 +775,7 @@ class RacePages final : public ScreenPage {
         Screen s = lines("first", "WELCOME");
         s.picture = "menu:Dundas";
         Config &c = cfg();
-        Group read{.title = "Is this easy to read?"}, pad{.title = "Your controller"};
+        Group read{.title = "Is this easy to read?"}, pad{.title = "Controller and sound"};
         read.items = {range("text", "Text size", "Makes all text bigger.", c.text_size, 100, 200, 10, percent),
                       on_off("contrast", "High contrast", "Black background, white borders, yellow selection.", c.high_contrast),
                       on_off("less", "Less movement", "Turns off sliding, zooming and fading.", c.less_movement)};
@@ -786,12 +797,12 @@ class RacePages final : public ScreenPage {
         const int seat = menu_->lost_seat();
         s.over_race = true;
         s.kicker = "The race is paused";
-        s.head = "Player " + std::to_string(seat + 1);
+        s.head = menu_->player_name(seat);
         s.text = "Controller disconnected. Reconnect it to continue the race. Or press " + place(cfg().menu_pad[MENU_ACCEPT]) + " on another controller to use that one.";
         Group g;
         g.items.push_back(line("wait", "Waiting for controller", [this] { say("The race continues when it reconnects"); }));
-        if (menu_->keyboard_can_drive(seat)) g.items.push_back(line("keyboard", "Use the keyboard instead", [this] { menu_->keyboard_takes_lost_seat(*fx_); }));
-        g.items.push_back(line("without", "Continue without player " + std::to_string(seat + 1), [this] { menu_->go_on_without_lost_seat(*fx_); }, true));
+        if (menu_->keyboard_can_drive(seat)) g.items.push_back(line("keyboard", "Use keyboard", [this] { menu_->keyboard_takes_lost_seat(*fx_); }));
+        g.items.push_back(line("without", "Drop player " + std::to_string(seat + 1), [this] { menu_->go_on_without_lost_seat(*fx_); }, true));
         s.columns = {{g}};
         s.back = [this] { bump(-1, 0); };
         return s;
@@ -805,7 +816,7 @@ class RacePages final : public ScreenPage {
         s.head = menu_->error_title();
         s.text = menu_->error_message();
         Group g;
-        if (menu_->error_is_fatal()) g.items.push_back(line("quit", "Start the game again", [this] { menu_->press("quit", *fx_); }));
+        if (menu_->error_is_fatal()) g.items.push_back(line("quit", "Restart game", [this] { menu_->press("quit", *fx_); }));
         else {
             g.items.push_back(line("retry", "Try again", [this] { menu_->press("retry", *fx_); }));
             g.items.push_back(line("quit", "Close the game", [this] {
@@ -850,6 +861,16 @@ class LabelKit final : page_kit::Kit {
         plate((W_ - bw) * 0.5f, 28, bw, bh, kEdge);
         put(kStrong, (W_ - tw * z) * 0.5f, 38, kText, words, {}, z);
     }
+    void ending(const Ending &e) {
+        if (!e.head.empty()) draw({.head = e.head, .value = e.value, .notes = e.note.empty() ? std::vector<std::string>{} : std::vector<std::string>{e.note}, .alarm = e.alarm});
+        if (e.button.empty()) return;
+        frame_.glyphs = e.glyphs;
+        const float tw = wide(kStrong, e.button), bw = glyph_width(page_kit::Key::A) + tw + 60, bh = tall(kStrong) + 20;
+        const float x = e.right > 0 ? (e.right - ox_) / u_ - bw : (W_ - bw) * 0.5f, y = e.bottom > 0 ? (e.bottom - oy_) / u_ - bh : 1048 - bh;
+        plate(x, y, bw, bh, kEdge);
+        const float used = glyph(page_kit::Key::A, x + 24, y + bh * 0.5f);
+        put(kStrong, x + 24 + used + 12, y + 10, kText, e.button);
+    }
     void speakers(const std::vector<std::string> &names) {
         float y = 150;
         for (const auto &n : names) {
@@ -861,6 +882,34 @@ class LabelKit final : page_kit::Kit {
             }
             put(kStrong, 94, y + 9, kText, n);
             y += bh + 8;
+        }
+    }
+    // The newest at the bottom, over the lower left corner. `typed`: what is being written, nullptr = nothing.
+    void chat(const std::vector<Said> &lines, const std::string *typed) {
+        const float room = W_ * 0.36f, row = tall(kBody) + 12;
+        float y = 1048;
+        if (typed) {
+            y -= row + 14;
+            plate(32, y, room, row + 8, kAccent);
+            std::string t = *typed;   // the end always shows
+            while (t.size() > 1 && wide(kBody, t) > room - 60) t.erase(t.begin());
+            const float used = t.empty() ? 0 : put(kBody, 50, y + 10, kText, t);
+            if (t.empty()) put(kBody, 58, y + 10, kGrey, "Enter to send");
+            if (std::fmod(float(ImGui::GetTime()), 1.0f) < 0.5f || still_) dl_->AddRectFilled(P(52 + used, y + 8), P(55 + used, y + row), kAccent);
+        }
+        for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
+            const float name = it->name.empty() ? 0 : wide(kStrong, it->name) + 12;
+            const auto words = crisp::wrap(kBody, it->text, std::max(120.0f, room - 36 - name) * u_, 2);
+            float w = 0;
+            for (const auto &l : words) w = std::max(w, wide(kBody, l));
+            const float h = tall(kBody) * float(std::max<size_t>(1, words.size())) + 8;
+            y -= h + 5;
+            if (y < 420) break;
+            const auto col = [&](ImU32 c) { return crisp::alpha(c, still_ ? 1 : it->strong); };
+            dl_->AddRectFilled(P(32, y), P(32 + 36 + name + w, y + h), col(rgb(0x0d0f12, contrast_ ? 255 : 190)), 8 * u_);
+            if (name > 0) put(kStrong, 50, y + 3, col(it->mine ? kAccent : contrast_ ? kText : rgb(0xffc48a)), it->name);
+            float ly = y + 4;
+            for (const auto &l : words) { put(kBody, 50 + name, ly, col(it->name.empty() && !contrast_ ? rgb(0xc6ccd6) : kText), l); ly += tall(kBody); }
         }
     }
     void frame_rate(const std::string &words, float right, float top) {
@@ -920,8 +969,10 @@ std::unique_ptr<frontend::HubPage> create() { return std::make_unique<RacePages>
 void draw_label(ImDrawList *dl, float w, float h, const Label &label) {
     if (!label.head.empty() || !label.value.empty() || !label.notes.empty() || !label.warnings.empty()) kit(dl, w, h).draw(label);
 }
+void draw_ending(ImDrawList *dl, float w, float h, const Ending &e) { kit(dl, w, h).ending(e); }
 void draw_line(ImDrawList *dl, float w, float h, const std::string &words) { kit(dl, w, h).line(words); }
 void draw_speakers(ImDrawList *dl, float w, float h, const std::vector<std::string> &names) { kit(dl, w, h).speakers(names); }
+void draw_chat(ImDrawList *dl, float w, float h, const std::vector<Said> &lines, const std::string *typed) { kit(dl, w, h).chat(lines, typed); }
 void draw_frame_rate(ImDrawList *dl, float w, float h, const std::string &words, float right, float top) { kit(dl, w, h).frame_rate(words, right, top); }
 Area draw_status(ImDrawList *dl, float w, float h, const std::string &words, float progress, const std::string &button, float mx, float my) { return kit(dl, w, h).status(words, progress, button, mx, my); }
 }  // namespace race_screens

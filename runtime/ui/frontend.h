@@ -152,7 +152,7 @@ struct EventLaunch {
     int ai = -1, laps = -1, drivers = 0;
     bool eve = false;  // one event of an Eve (quick_eve.h), not a dare
 };
-enum class DaresView { Dares, Result, Pick };  // Pick: choosing one for the lobby
+enum class DaresView { Dares, Result, Pick, Feats, Lost };  // Pick: choosing one for the lobby
 struct DaresAsk { DaresView view = DaresView::Dares; int dare = 0; };
 
 class Menu;
@@ -171,6 +171,13 @@ public:
     virtual bool takes_key() const { return false; }   // the next key is an answer, not a menu key
     virtual bool takes_text() const { return false; }  // letters are being typed
 };
+
+// Whether a vehicle number is one of a model's paints.
+inline bool wears(const game_frontend::CarEntry &c, uint32_t number) {
+    if (c.numbers.empty()) return number >= c.vehicle_num && number - c.vehicle_num < uint32_t(c.paint_count > 1 ? c.paint_count : 1);
+    for (const uint32_t n : c.numbers) if (n == number) return true;
+    return false;
+}
 
 class Menu {
 public:
@@ -241,6 +248,15 @@ public:
     std::vector<std::pair<int, int>> available_resolutions() const;
     void open_dares(DaresView view = DaresView::Dares, int dare = 0);
     bool take_dares_ask(DaresAsk &ask);
+    // A player on this screen: the name they gave, or "Player 2".
+    std::string player_name(int seat) const {
+        const std::string &n = seat <= 0 || seat > 3 ? cfg_.nickname : cfg_.player_names[seat - 1];
+        return n.empty() ? "Player " + std::to_string(seat + 1) : n;
+    }
+    void open_names() { select_home_nav(5); names_asked_ = true; }  // Quick Race's split-screen players; menu_screens draws it
+    bool take_names_ask() { return std::exchange(names_asked_, false); }
+    void open_prizes() { select_home_nav(5); prizes_asked_ = true; }  // the Prizes tab of Dares and Feats; menu_screens draws it
+    bool take_prizes_ask() { return std::exchange(prizes_asked_, false); }
     void launch_event(const EventLaunch &e, Effects &fx);
     void preselect_race(const std::string &track, const std::string &event);  // Quick Race with both picked
     bool play_online(const std::string &track, const std::string &event);     // in the player's lobby, opened when there is none
@@ -286,6 +302,7 @@ public:
     // split-screen match is running. Returns open/close/port_swaps for the host.
     Effects watch_match(const Input &in, bool split_gameplay);
     int lost_seat() const { return watch_.lost_seat(); }
+    bool watches_seats() const { return watch_.active(); }
     const std::string &toast() const { return toast_; }
 
     // Error screen (missing/corrupt content, no disc): replaces the tabs until resolved.
@@ -400,6 +417,7 @@ private:
     struct RaceSetup { std::string track, event, map; uint8_t preset; game_frontend::MutatorDraft draft, base; };
     std::unique_ptr<RaceSetup> own_setup_;  // Quick Race's, while the lobby borrows its pages
     DaresAsk dares_ask_;
+    bool prizes_asked_ = false, names_asked_ = false;
     bool dares_asked_ = false, dare_launched_ = false;
     int browser_cat_ = 0;
     size_t seats_checked_ = 0;  // size of the car list the seats were last checked against

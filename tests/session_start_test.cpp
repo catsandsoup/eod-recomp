@@ -70,6 +70,7 @@ uint8_t *g_ram = nullptr;
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
 void gs_overlay_redraw() {}
+void overlay_ask_pause() {}
 void race_replay_run() {}
 namespace extras { void at_home() {} }
 extern "C" {

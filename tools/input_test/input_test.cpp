@@ -234,6 +234,21 @@ void test_rock_candy_with_keyboard() {
     set_axis(rc, SDL_GAMEPAD_AXIS_RIGHTX, 0);
     set_axis(rc, SDL_GAMEPAD_AXIS_RIGHTY, 0);
 
+    // a new pad counts out its player number (here 2), and rumble asked for meanwhile waits
+    int buzzes = 0;
+    bool was_on = false;
+    sdl_input::rumble(1, 0, 90);
+    const Uint64 until = SDL_GetTicks() + 1000;
+    while (SDL_GetTicks() < until && rc.rumble_low != 90 * 257) {
+        sdl_input::update_rumble();
+        const bool on = rc.rumble_low == 0x9000;
+        buzzes += on && !was_on;
+        was_on = on;
+        SDL_Delay(5);
+    }
+    CHECK(buzzes == 2, "player 2 counts two buzzes (%d)", buzzes);
+    CHECK(rc.rumble_low == 90 * 257, "held rumble follows the count (%04x)", rc.rumble_low);
+
     // rumble: large motor = low frequency, small motor (on/off) = high frequency
     CHECK(sdl_input::rumble(1, 1, 128), "rumble on a pad");
     CHECK(rc.rumble_low == 128 * 257 && rc.rumble_high == 0xFFFF, "rumble %04x %04x", rc.rumble_low,

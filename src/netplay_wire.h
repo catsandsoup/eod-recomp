@@ -55,6 +55,16 @@ constexpr uint8_t K_STANDINGS = K_CHAT + 1;
 // Host -> guests: event u32, tick u32, words u16, page u8, then a page of the referee's words (netplay_referee.h).
 // Page 255 is soccer's ball: 12 pose, 3 speed and 3 spin floats.
 constexpr uint8_t K_REFEREE = K_STANDINGS + 1, kBallPage = 255;
+// Both ways: event u32, tick u32, then rows of netplay_towed (what hangs behind each car).
+constexpr uint8_t K_TOWED = K_REFEREE + 1;
+// Host -> guests: serial u32, page u8, pages u8, a part of eve::encode() (netplay_eve.h) until the guest has it all.
+// Guest -> host: that serial u32, event u32, vote u8.
+constexpr uint8_t K_EVENING = K_TOWED + 1, K_VOTE = K_EVENING + 1;
+// Host -> players in the lobby during a race: event u32, cars u8, laps u8, count u8, then {name, laps u8, state u8} in running order.
+constexpr uint8_t K_LIVE = K_VOTE + 1;
+constexpr size_t kLiveRows = 10;
+// Chat from nobody: joined, left, wrecked, won.
+constexpr uint8_t kSystemChat = 254;
 // guest phase, reported in heartbeats
 enum Phase : uint8_t { P_LOBBY = 0, P_STARTED, P_CAR_DONE, P_LOADED, P_RACING, P_DONE };
 
