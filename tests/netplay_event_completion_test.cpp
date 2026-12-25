@@ -149,6 +149,17 @@ int main() {
     clock.observe(18, 750, 999);
     CHECK(clock.host_ms(10) == 110);
 
+    // A phone hotspot: one reading a second, now and then very late. The slow one that falls on the 30th second does not count.
+    EventHostClock phone;
+    int32_t off = 0;
+    for (uint32_t i = 0; i < 200; ++i) {
+        const uint32_t sent = 1000 * i, back = i % 10 == 0 && i ? 985 : i ? 40 + i % 7 : 30;   // the first reading is the best
+        phone.observe(sent, sent + back, sent + back - 15 + 5000);                             // the way back is the slow one's rest
+        off = std::max(off, std::abs(int32_t(phone.host_ms(0)) - 5000));
+        CHECK(phone.round_trip_ms() < 60);
+    }
+    CHECK(off < 20);
+
     // Pings every 0.5 s against a radio that is away 95 ms every 0.524 s: they drift through the pauses for seconds.
     RoutePing route;
     uint32_t longest = 0, at = 0xfffff000u;   // the clock wraps on the way

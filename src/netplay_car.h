@@ -103,7 +103,7 @@ private:
     uint32_t steps_ = 0;                           // local world steps, the clock arrivals are measured on
     float offset_ = 0, jitter_ = 0, spacing_ = 2;  // sender tick minus local step; lateness; gap between snapshots
     unsigned steps_since_sample_ = 0;
-    bool head_init_ = false, shown_init_ = false;
+    bool head_init_ = false, shown_init_ = false, clock_ = false;
     bool warp_gen_init_ = false;
     uint8_t warp_gen_ = 0;
     State shown_;
@@ -112,7 +112,7 @@ private:
     void rest_springs() {
         for (int i = 0; i < 3; ++i) { fix_vel_[i] = fix_turn_[i] = 0; path_vel_[i] = shown_.vel[i]; path_turn_[i] = shown_.ang[i]; }
     }
-    void restart_timeline() { ring_.clear(); head_init_ = false; jitter_ = 0; spacing_ = 2; }
+    void restart_timeline() { ring_.clear(); head_init_ = clock_ = false; jitter_ = 0; spacing_ = 2; }
     State sample(float tick) const;
 };
 }  // namespace netplay_car

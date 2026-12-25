@@ -75,7 +75,14 @@ void race_tab(Host &h) {
 std::vector<std::string> page(Host &h, const char *opener, const std::vector<std::string> &kinds, const std::string &wanted) {
     click(h, "host", opener);
     rest(1);
-    h.call("game_scroll", {{"game", "host"}, {"notches", 40}, {"x", 400}, {"y", 500}});
+    for (Json was; ;) {   // to the top, however long the list is
+        h.call("game_scroll", {{"game", "host"}, {"notches", 40}, {"x", 400}, {"y", 500}});
+        rest(.3);
+        Json now = Json::array();
+        for (const auto &w : ui(h, "host")) now.push_back(w.value("id", ""));
+        if (now == was) break;
+        was = std::move(now);
+    }
     std::vector<std::string> seen;
     for (int still = 0; still < 3;) {
         rest(.25);

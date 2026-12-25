@@ -80,7 +80,7 @@ std::string cars_class(int cars) { return cars <= 8 ? "1-8" : cars <= 16 ? "9-16
 std::string join_reason(const std::string &error) {
     static constexpr std::pair<const char *, const char *> kCauses[] = {
         {"different game version", "version"}, {"older lobby", "version"}, {"password", "password"}, {"friends only", "friends only"},
-        {"event is running", "race running"}, {"is full", "full"}, {"oom not found", "not found"}, {"obby not found", "not found"}, {"not hosting", "not found"},
+        {"event is running", "race running"}, {"is full", "full"}, {"has locked", "full"}, {"oom not found", "not found"}, {"obby not found", "not found"}, {"not hosting", "not found"},
         {"connect directly", "network"}, {"reach the internet", "no internet"}, {"service unavailable", "no answer"},
         {"did not respond", "no answer"}, {"did not arrive", "no answer"}, {"not reach the host", "no answer"}, {"ost connection", "lost"},
         {"closed the game", "host left"}, {"network port", "port in use"}, {"Garage Code", "typing"}, {"address does not", "typing"},

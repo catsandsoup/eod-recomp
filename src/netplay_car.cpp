@@ -285,8 +285,9 @@ void Remote::push(uint32_t tick, const State &s) {
         shown_init_ = false;
     } else if (stalled()) {
         // The native body has moved during the gap. Resume from that body
-        // without interpolating through poses from before the outage.
-        restart_timeline();
+        // without interpolating through poses from before the outage. The sender's clock ran on meanwhile:
+        // learnt again from the first late packet it was half a second wrong, and close cars jumped.
+        ring_.clear();
     }
     warp_gen_init_ = true;
     warp_gen_ = s.warp_gen;
@@ -294,9 +295,9 @@ void Remote::push(uint32_t tick, const State &s) {
     // The least delayed packets show the sender's true clock; the rest show the jitter. The slow
     // fall follows a sender whose clock runs behind ours, or a route that became longer.
     const float arrival = float(int64_t(tick) - int64_t(steps_));
-    if (ring_.empty()) offset_ = arrival;
+    if (!clock_) { offset_ = arrival; clock_ = true; }
     else {
-        const float gap = float(tick - ring_.back().tick);
+        const float gap = ring_.empty() ? spacing_ : float(tick - ring_.back().tick);
         spacing_ = std::max(std::min(gap, 20.f), spacing_ + (gap - spacing_) * .1f);
         const float late = offset_ - arrival;
         offset_ -= late * (late < 0 ? 1.f : .03f);

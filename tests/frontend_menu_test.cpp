@@ -989,6 +989,21 @@ int main() {
         start();
         CHECK(net->count(CK::Start) == 0);
         s.can_start = true;
+        {   // the question about players who are not ready follows them: one gets ready, the last one leaves
+            const auto were = s.players;
+            const size_t starts = net->count(CK::Start);
+            s.can_start = false; s.can_force_start = true;
+            s.players.push_back({2, "CAT", false});
+            start();
+            CHECK(asking(o));
+            s.players[1].ready = true;
+            look(o); o.update(none()); look(o);
+            CHECK(asking(o));
+            s.players.pop_back();
+            o.update(none()); look(o);
+            CHECK(!asking(o) && net->count(CK::Start) == starts);
+            s.players = were; s.can_force_start = false; s.can_start = true;
+        }
         start();
         CHECK(net->got.back().kind == CK::Start);
         for (int i = 0; i < 2; ++i) { in = none(); in.next_tab = true; o.update(in); look(o); }  // past the Eve

@@ -757,7 +757,7 @@ struct Session::Impl {
     uint32_t tick = 0;       // world steps since GO
     int my_slot = -1; int my_slot_p2 = -1; bool bound = false;
     bool local_split_p2 = false;  // lobby P2 seat (Unified UI roster row)
-    // host admission gates and kick bans (UI flags only; refusals reuse K_REFUSE 3 = full, 2 = event running)
+    // host admission gates and kick bans (UI flags only; K_REFUSE 3 = full, 8 = locked, 9 = removed before, 2 = event running)
     bool room_locked = false, late_join = true;
     bool public_lobby = false;          // listed for everyone
     uint64_t last_described = 0;
@@ -3818,7 +3818,9 @@ void Session::poll() {
                     const bool known = std::any_of(d.friends.begin(), d.friends.end(), [&](const auto &f) { return f.name == nm; });   // came with the code this time
                     if (d.friends_only && !known && now_us() > d.moved_until && (friend_secret.empty() || friend_secret == d.code)) { w.u8(7); d.send_to(from, K_REFUSE, 0, w); continue; }
                     if (round_active && !d.late_join && !d.evening.waiting_race()) { w.u8(2); d.send_to(from, K_REFUSE, 0, w); continue; }
-                    if ((d.room_locked && now_us() > d.moved_until) || banned || id >= kMaxPlayers || 1 + d.alive_count() >= (int)d.capacity()) { w.u8(3); d.send_to(from, K_REFUSE, 0, w); continue; }
+                    if (d.room_locked && now_us() > d.moved_until) { w.u8(8); d.send_to(from, K_REFUSE, 0, w); continue; }
+                    if (banned) { w.u8(9); d.send_to(from, K_REFUSE, 0, w); continue; }
+                    if (id >= kMaxPlayers || 1 + d.alive_count() >= (int)d.capacity()) { w.u8(3); d.send_to(from, K_REFUSE, 0, w); continue; }
                     Peer p; p.identity = ++d.next_peer_identity; p.addr = from; p.id = id; p.requested_name = nm; p.name = d.available_name(nm,id);
                     p.join_attempt = attempt;
                     p.waiting_event = round_active ? d.event_id : 0;
@@ -4168,6 +4170,8 @@ void Session::poll() {
                     d.wants_password = why == 6;
                     d.fail_guest_join(why == 6 ? (d.join_password.empty() ? "This lobby has a password." : "That is not the password.")
                                       : why == 7 ? "This lobby is for friends only."
+                                      : why == 8 ? "The host has locked this lobby."
+                                      : why == 9 ? "Removed from the lobby by the host."
                                       : why == 2 ? "An event is running. You can join when it ends."
                                                : why == 4 ? "The host is running an older lobby without mod streaming. Ask the host to update."
                                                           : "The game is full.");
