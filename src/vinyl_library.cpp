@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -909,6 +910,26 @@ std::vector<Item> read_carbon(const std::string &game_folder, std::string &error
     return out;
 }
 
+// Packs name their vinyls after Carbon's files. People read crews and cars by their proper names.
+std::string proper_name(const std::string &name) {
+    static constexpr const char *kWords[][2] = {{"Stacked", "Stacked Deck"}, {"Generic", "Crew"}, {"Generic3", "3"}, {"Generic4", "4"}, {"Generic5", "5"}, {"Dariushenchman", "Darius Henchman"},
+        {"Tfk", "TFK"}, {"Lesamurai", "Le Samurai"}, {"Rotor4", "Rotor 4"}, {"787", "Rotor 4"}, {"240sx", "240SX"}, {"300c", "300C"}, {"350z", "350Z"}, {"911turbo", "911 Turbo"},
+        {"997gt3rs", "911 GT3 RS"}, {"Camaron", "Camaro Concept"}, {"Carreragt", "Carrera GT"}, {"Caymans", "Cayman S"}, {"Ccx", "CCX"}, {"Challenger71", "Challenger '71"}, {"Challengern", "Challenger"},
+        {"Challengern2", "Challenger 2"}, {"Charger69", "Charger '69"}, {"Charger06", "Charger '06"}, {"Clk500", "CLK 500"}, {"Corvettez06", "Corvette Z06"}, {"Db9", "DB9"}, {"Eclipsegt", "Eclipse GT"},
+        {"Fordgt", "Ford GT"}, {"Fordgt2", "Ford GT 2"}, {"Fordgt3", "Ford GT 3"}, {"Gto", "GTO"}, {"Gt500", "GT500"}, {"Imprezawrxsti", "Impreza WRX STI"}, {"Sti", "STI"}, {"Is300", "IS 300"},
+        {"Jaguarxk", "Jaguar XK"}, {"Lancerevo9", "Lancer Evo 9"}, {"Mazdaspeed3", "Mazdaspeed 3"}, {"Mr2", "MR2"}, {"Murcielago640", "Murcielago LP640"}, {"Mustanggt", "Mustang GT"},
+        {"Mustangshlbyn", "Shelby GT500"}, {"Mustangshlbyn2", "Shelby GT500 2"}, {"Mustangshlbyn3", "Shelby GT500 3"}, {"Mustangshlbyo", "Shelby GT500 '67"}, {"Rx7", "RX7"}, {"Rx8", "RX8"}, {"Sl65", "SL 65"}, {"Slr", "SLR"}};
+    std::string out;
+    for (size_t from = 0; from < name.size();) {
+        const size_t to = std::min(name.find(' ', from), name.size());
+        std::string word = name.substr(from, to - from);
+        for (const auto &known : kWords) if (word == known[0]) { word = known[1]; break; }
+        if (!word.empty()) out += (out.empty() ? "" : " ") + word;
+        from = to + 1;
+    }
+    return out;
+}
+
 constexpr std::string_view kPackMagic = "EODVINYL1";
 bool write_pack(const std::string &path_utf8, const std::vector<Item> &items) {
     Writer w;
@@ -941,12 +962,14 @@ bool read_pack(const std::string &path_utf8, std::vector<Item> &items) {
     if (!read_file(host_path(path_utf8), data, 256u << 20) || !data.starts_with(kPackMagic)) return false;
     Reader in{data, kPackMagic.size()};
     const auto count = in.get<uint32_t>();
+    std::map<std::string, int> used;
     for (uint32_t i = 0; i < count; ++i) {
         Item item;
-                item.id = in.text(128); item.name = in.text(128);
+        item.id = in.text(128); item.name = proper_name(in.text(128));
         const auto category = in.get<uint8_t>();
         if (category >= uint8_t(Category::Count)) return false;
         item.category = Category(category);
+        if (const int n = ++used[std::to_string(category) + item.name]; n > 1) item.name += " " + std::to_string(n);
         auto &p = item.placement;
         for (float *f : {&p.u, &p.v, &p.width, &p.height, &p.rotation}) if (!std::isfinite(*f = in.get<float>())) return false;
         const auto flags = in.get<uint8_t>();
