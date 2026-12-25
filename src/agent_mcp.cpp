@@ -482,6 +482,7 @@ PICKERS open as a dialog with option:N; find N by its label in game_ui.
 TEXT FIELD: click it, game_text, enter. escape cancels.
 CHECK every changed control: it does something visible with mouse, keys and pad; back returns where it came from; nothing is cut off at 1280x720 and 1920x1080; no original game menu ever shows.)"},
         {"online", R"(START: online_start {"guests":1}: games "host" and "guest" are in one lobby on a private relay. Nothing leaves this computer. End: online_stop.
+TWO COMPUTERS (Mac and Windows): one agent online_start {"guests":0,"live":true,"ai_drives":true}, sends the code, the other online_join {"game":"guest","code":CODE,"live":true,"ai_drives":true}; guest key s, host online_race {"start":true}. Same game version on both. Windows needs live: it has no private relay. Compare online_state {"full":true} after the finish and the [motion] and "Garage Code route" lines of game_log. Leave the lobby private: public ones show to real players.
 LATE ARRIVAL: online_start {"guests":0}, press s, then online_join {"game":"guest","code":CODE}.
 WATCH A RACE: host clicks solo (Race now), a second game joins with online_join, then clicks watch. online_state shows "watching": spectator, slot, camera, still_racing. Enter or e: next car, q: car before, space: camera, r: free camera (w a s d q e, arrows, mouse), escape: pause page. Finished and wrecked drivers have the same keys.
 WHOLE RACE JUDGED IN ONE CALL: online_qa (topic online_qa). SET THE RACE BY NAME: online_race.
@@ -530,6 +531,11 @@ NAMES IN WINDOWS STACKS: release files are stripped. For every release keep the 
 FIRST TIME: tools/crash_server/schema.sql in the SQL editor of the Supabase project, then {"action":"setup"} and run the line it prints there. The key stays on this computer.
 TEST: environment EOD_CRASH_TEST=start|crash|freeze|problem breaks a game on purpose, EOD_CRASH_SERVER=project lets a test game send (off by default in game_launch, 300 menu or race steps in); delete the rows afterwards.
 MACHINE SIDE: src/crash_report_upload.cpp; report an error that is no crash with crash_context::problem(type, fields) from any file.)"},
+        {"stats", R"(READ: play_stats {"question":"overview"} (players per day, who comes back, time spent), popular (tracks, modes, cars, grid sizes), online (joins and why they fail, lost connections, ping, relay), performance (frame rate by graphics card, system, screen), mods, career, trends (versions side by side, older months). days up to 90, version to look at one.
+WHO: only players who said yes at Home or in Settings, Help. They are not all players: compare shares, not totals. Nothing about fewer than 3 players is shown; left_out counts it.
+WORDS: "own" is a home-made or unpublished track, mode or car; "mod 1a2b3c4d" and mod ids are the first eight signs of the id in the public catalogue; "from" classes give the lower edge (fps 58 = 58 to 89); time_spent is seconds, menus left alone for five minutes do not count; races_finished against races_by_kind gives who quit.
+KEY: the reader key of crash_reports. SERVER: tools/crash_server/play_stats.sql after schema.sql. One row per player and day; after 90 days only monthly sums stay.
+GAME SIDE: count one more thing with play_stats::count("kind:word") (src/play_stats.h), fixed words only, never something a player typed. Test games (EOD_CRASH_SERVER=off) neither ask nor count.)"},
         {"debug", R"(FIRST: game_state problems, then game_log {"console":true,"lines":80} (menus, network, crashes) and game_log {"match":"regex"} (engine log). game_launch returns dir: the run's folder with both logs.
 WAIT FOR A LINE: game_wait {"log":"standings committed","timeout_s":120}.
 FREEZE: "not answering" means the main loop is stuck; "exited or crashed" means read the console tail.
@@ -599,10 +605,11 @@ private:
     // Lines that mean something went wrong, from the console and the log.
     Json problems() {
         static const std::regex bad("FATAL|unmapped|signal [0-9]+ -|Can't load|not found \\(is the game|\\[SESSION\\] (no |unknown|Eve [0-9]+ has no event)|are required|does not have", std::regex::icase);
+        static const std::vector<const char *> words = {"fatal", "unmapped", "signal ", "can't load", "not found (is", "[session] ", "are required", "does not have"};  // one of these is in every match
         Json out = Json::array();
         if (!session().dir.empty())
             for (const char *file : {"console.log", "game.log"})
-                for (auto &line : tail(host_path(session().dir) / file, 10, "", &bad)) if (std::find(out.begin(), out.end(), line) == out.end()) out.push_back(line.substr(0, 400));
+                for (auto &line : tail(host_path(session().dir) / file, 10, "", &bad, &words)) if (std::find(out.begin(), out.end(), line) == out.end()) out.push_back(line.substr(0, 400));
         return out;
     }
 
@@ -860,11 +867,16 @@ private:
         out << '\n' << get<std::string>(args, "ini", "") << '\n';
     }
 
-    static std::vector<std::string> tail(const fs::path &path, size_t lines, const std::string &containing, const std::regex *match = nullptr) {
+    static std::vector<std::string> tail(const fs::path &path, size_t lines, const std::string &containing, const std::regex *match = nullptr, const std::vector<const char *> *words = nullptr) {
         std::ifstream in(path);
         std::deque<std::string> kept;
         for (std::string line; std::getline(in, line);) {
             if (!containing.empty() && line.find(containing) == std::string::npos) continue;
+            if (words) {   // std::regex reads about 1 MB a second on Windows; a log has many
+                std::string low = line;
+                for (char &c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
+                if (std::none_of(words->begin(), words->end(), [&](const char *w) { return low.find(w) != std::string::npos; })) continue;
+            }
             if (match && !std::regex_search(line, *match)) continue;
             kept.push_back(std::move(line));
             if (kept.size() > lines) kept.pop_front();
@@ -1255,7 +1267,8 @@ private:
         }
     }
     void open_online(const Json &args) {
-        launch({{"restart", true}, {"local_relay", true}, {"nickname", game_}, {"ai_drives", get(args, "ai_drives", false)}, {"width", get(args, "width", 1280)}, {"height", get(args, "height", 720)}, {"uncapped", false}});
+        const bool live = get(args, "live", false);
+        launch({{"restart", true}, {"local_relay", !live}, {"network", live}, {"nickname", get(args, "nickname", game_)}, {"ai_drives", get(args, "ai_drives", false)}, {"width", get(args, "width", 1280)}, {"height", get(args, "height", 720)}, {"uncapped", false}});
         call("game_wait", {{"widget", "home_card:1"}, {"timeout_s", 60}});
         call("game_click", {{"widget", "home_card:1"}});
     }
@@ -1275,7 +1288,7 @@ private:
     }
     Result online_start(const Json &args) {
         const int guests = std::clamp(get(args, "guests", 1), 0, 3);
-        start_line(agent_online_qa::line_of(args));
+        if (!get(args, "live", false)) start_line(agent_online_qa::line_of(args));
         game_ = "host";
         open_online(args);
         call("game_wait", {{"widget", "host"}});
@@ -1604,19 +1617,22 @@ void Agent::add_tools() {
              return r;
          }},
         {"game_guide", "How to use these tools well: recipes, screen and control ids, traps. Read topic start before your first game of a session, and the topic of what you test. No game needed.",
-         R"j({"topic":{"type":"string","enum":["start","menus","online","online_qa","races","paint","mods","crashes","debug"]}})j", {},
+         R"j({"topic":{"type":"string","enum":["start","menus","online","online_qa","races","paint","mods","crashes","stats","debug"]}})j", {},
          [](const Json &a) { Result r; r.data = guide(get<std::string>(a, "topic", "start")); return r; }},
         {"crash_reports", "Crashes, freezes and errors that players' games sent in. groups: the same problem counted together, most players first. list: single reports of one group, or the newest. get: saves one report's files (stack, log, picture, dump) and returns the summary. No game needed. Topic crashes of game_guide.",
          R"j({"action":{"type":"string","enum":["groups","list","get","delete","setup","keep_symbols"]},"group":{"type":"string","description":"list: a fingerprint from groups"},"id":{"type":"string"},"kind":{"type":"string","description":"groups: crash, freeze, fatal, ended, download, connection"},"version":{"type":"string"},"limit":{"type":"integer"},"file":{"type":"string","description":"keep_symbols: the unstripped game file of a release"}})j", {},
          [](const Json &a) { Result r; r.data = Json::parse(crash_reports::reader(a.dump())); return r; }},
+        {"play_stats", "How people play, from players who agreed to share it: players per day and who comes back, favourite tracks, modes and cars, online success and why joins fail, ping, frame rates by graphics card, mods, Career, versions. Compact tables. No game needed. Topic stats of game_guide.",
+         R"j({"question":{"type":"string","enum":["overview","popular","online","performance","mods","career","trends"]},"days":{"type":"integer","minimum":1,"maximum":90,"description":"Default 30"},"version":{"type":"string"},"limit":{"type":"integer","description":"Lines per table, default 15"}})j", {},
+         [](const Json &a) { Result r; r.data = Json::parse(crash_reports::play_reader(a.dump())); return r; }},
         {"game_steps", "Run many tool calls in one: the fastest way to play a known path. Each step is {tool, args}; args may name another game. Stops at the first step that fails and says which. Returns each step's short answer and the last picture.",
          R"j({"steps":{"type":"array","minItems":1,"maxItems":60,"items":{"type":"object","properties":{"tool":{"type":"string"},"args":{"type":"object"}},"required":["tool"]}},"full":{"type":"boolean","description":"Every step's whole answer instead of the short one"}})j", {"steps"},
          [this](const Json &a) { return steps(a); }},
-        {"online_start", "Start a host and its guests on this computer, over a private relay, and bring them into one lobby by the menus. Returns the lobby of each. Then act on one game with game: \"host\", \"guest\", \"guest2\"... Nothing reaches the internet. Close them all with online_stop.",
-         R"j({"guests":{"type":"integer","minimum":0,"maximum":3,"description":"Default 1"},"ai_drives":{"type":"boolean","description":"The computer drives the players' cars, so races end by themselves (default false)"},"connection":{"type":"string","enum":["none","good","typical","bad","awful"],"description":"Network between the games: ping about 0, 24, 56, 96, 220 ms, with jitter and loss. Default none"},"delay_ms":{"type":"number","description":"Own values, one pass of four in a ping"},"jitter_ms":{"type":"number"},"loss_percent":{"type":"number"},"hiccup_ms":{"type":"number","description":"Every 5 s nothing arrives for this long"},"width":{"type":"integer"},"height":{"type":"integer"}})j", {},
+        {"online_start", "Start a host and its guests on this computer, over a private relay, and bring them into one lobby by the menus. Returns the lobby of each. Then act on one game with game: \"host\", \"guest\", \"guest2\"... Nothing reaches the internet unless live is set. Close them all with online_stop.",
+         R"j({"guests":{"type":"integer","minimum":0,"maximum":3,"description":"Default 1; 0 with live"},"live":{"type":"boolean","description":"Through the real public server, to play with another computer: give its agent the code. The lobby stays private. Default false: nothing leaves this computer"},"nickname":{"type":"string","maxLength":24},"ai_drives":{"type":"boolean","description":"The computer drives the players' cars, so races end by themselves (default false)"},"connection":{"type":"string","enum":["none","good","typical","bad","awful"],"description":"Network between the games: ping about 0, 24, 56, 96, 220 ms, with jitter and loss. Default none"},"delay_ms":{"type":"number","description":"Own values, one pass of four in a ping"},"jitter_ms":{"type":"number"},"loss_percent":{"type":"number"},"hiccup_ms":{"type":"number","description":"Every 5 s nothing arrives for this long"},"width":{"type":"integer"},"height":{"type":"integer"}})j", {},
          [this](const Json &a) { return online_start(a); }},
         {"online_join", "Send one game into a lobby by its code, through the menus: a late arrival during a race, or someone coming back. Starts that game if it is not running; a running one must show the Online page.",
-         R"j({"code":{"type":"string"},"ai_drives":{"type":"boolean"},"width":{"type":"integer"},"height":{"type":"integer"}})j", {"code"},
+         R"j({"code":{"type":"string"},"live":{"type":"boolean","description":"Through the real public server, to play with another computer: give its agent the code. The lobby stays private. Default false: nothing leaves this computer"},"nickname":{"type":"string","maxLength":24},"ai_drives":{"type":"boolean"},"width":{"type":"integer"},"height":{"type":"integer"}})j", {"code"},
          [this](const Json &a) { return online_join(a); }},
         {"online_state", "The lobby, countdown, Eve, votes, points, chat, running order and results as this player has them, as data. Call it for two games and compare: they must agree. standings is the first five and every person; full gives every car.",
          R"j({"full":{"type":"boolean"}})j", {},

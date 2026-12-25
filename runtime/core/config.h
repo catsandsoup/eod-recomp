@@ -140,6 +140,7 @@ struct Config {
     bool skip_intros = true;    // skip startup .PSS intro movies (Atari / Infogrames / Monster Games)
     bool skip_memcard = true;   // skip PS2 memory card boot hold/prompt delays (save still loads)
     bool send_crash_reports = true; // crash files without personal data go to the project's server at the next start
+    int play_stats = 0;         // play statistics (src/play_stats.h): 0 not asked yet, 1 yes, 2 no
     bool verbose_logging = false; // emit detailed runtime diagnostics to the session log
     // [Gameplay] each car's damage_scale (from its file; the game ignores it,
     // its menu durability ratings follow it) multiplies the damage it takes

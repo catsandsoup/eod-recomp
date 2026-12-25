@@ -691,7 +691,7 @@ class Online final : public ScreenPage {
         for (const int n : {3, 5, 7}) d.options.push_back({std::to_string(n) + " events", "", [this, n] { evening("mix:" + std::to_string(n)); choose("lob1", "ev0"); }});
         open(std::move(d));
     }
-    static constexpr std::array<const char *, 3> kWho{"public", "code", "friends"}, kWhoNames{"Everyone", "With the code", "Past players"};
+    static constexpr std::array<const char *, 3> kWho{"public", "code", "friends"}, kWhoNames{"Everyone", "By code", "Past players"};
     Screen eve() {
         const auto &e = s_.evening;
         const int people = int(who_.size()), done = e.running ? e.next : e.stage == Stage::Over ? int(e.plan.size()) : 0;

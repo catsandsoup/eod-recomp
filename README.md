@@ -138,6 +138,8 @@ Sculpt the ground, lay the track, park a few hundred wrecks on it and press **Pl
 
 **Can I play online today?** Yes. Host a lobby, share your code and go.
 
+**Does it send anything?** If the game crashes, it sends the crash details, your hardware and a picture of the race at the next start, never your name. Turn it off in Settings, Help. Play statistics (tracks, cars, modes and mods you play, online and Career, frame rate) are sent only if you say yes.
+
 ---
 
 ## Legal & Credits

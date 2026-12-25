@@ -1132,7 +1132,7 @@ void Play::draw_seats() {
         if (s.joined) {
             const auto &host = menu_->host();
             std::string pad = s.device == frontend::kKeyboardDevice ? "Keyboard" : frontend::friendly_device_name(host.device[s.device], host.xbox[s.device]);
-            if (pad.empty()) pad = "Controller " + std::to_string(s.device + 1);
+            if (pad.empty() || (pad == "Keyboard" && s.device != frontend::kKeyboardDevice)) pad = "Controller " + std::to_string(s.device + 1);
             if (const auto pic = car_portrait({seat(i).car_model, seat(i).vehicle_num, 0}); pic.ok()) {
                 const float half = w * 0.62f, ph = half * 2 / std::max(0.5f, pic.aspect), py = yy + 172 - ph * 0.5f;  // the portrait has wide empty edges
                 dl_->PushClipRect(P(x, yy), P(x + w, yy + 318), true);
@@ -1148,7 +1148,7 @@ void Play::draw_seats() {
             tx += put(kRow, tx, yy + 180, ink(kText), a) + 12;
             tx += glyph(Key::A, tx, yy + 197, in) + 12;
             put(kRow, tx, yy + 180, ink(kText), b);
-            centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
+            if (frame_.glyphs != Glyphs::Keyboard) centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
         }
         dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : kEdge), 10 * u_, 0, (s.joined ? 3 : 1) * std::max(1.0f, u_));
         spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Empty", "row", X(x), Y(yy), w * u_, h * u_, s.joined});

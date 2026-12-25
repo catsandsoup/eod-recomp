@@ -139,7 +139,7 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
         }
         e.human = netplay_car::is_human(car);
         e.local = e.human && !netplay_car::is_puppet(car);
-        const bool wrecked = ptr_ok(car, 0x1C34) && ee_r32(car + 0x1BE8) != 0;
+        const bool wrecked = ptr_ok(car, 0x1C34) && ee_r32(car + 0x1BE8) >= 10;  // 1 to 4: damaged, still driving
         row.rank = (int)ee_r32(d + 0x44);
         if (row.rank <= 0) row.rank = 0x10000 + (int)i;
         bool finished = false;

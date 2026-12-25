@@ -5,6 +5,7 @@
 #include <ws2tcpip.h>
 #endif
 #include "watch_camera.h"
+#include "../runtime/core/crash_context.h"
 #include "../runtime/core/host_file.h"
 #include "netplay_session.h"
 #include "join_link.h"
@@ -866,7 +867,8 @@ struct Session::Impl {
     std::vector<std::vector<EventResultRow>> results_rx_pages;
     void reset_results_rx() { results_rx_event = 0; results_rx_total = 0; results_rx_pages_mask = 0; results_rx_pages.clear(); }
     float mode_deadline = 0;
-    uint64_t stragglers_until = 0;             // host, point-to-point: set by the first car home
+    uint64_t stragglers_until = 0;             // host: the race ends then; set by cars that crossed the line
+    size_t cars_home = 0;
     std::vector<EventResultRow> result_rows;
     std::map<uint8_t, Standing> crossed;       // host: cars over the line, with the time their own computer measured
     std::vector<Standing> standings;           // the host's running order, first car first (races)
@@ -1224,7 +1226,7 @@ struct Session::Impl {
             const std::string candidate = preferred.substr(0, 16 - suffix.size()) + suffix;
             bool used = slot != 0 && name == candidate;
             for (const auto &kv : peers)
-                if (kv.first != slot && kv.second.alive && kv.second.name == candidate) used = true;
+                if (kv.first != slot && kv.second.alive && kv.second.name == candidate && !kv.second.activity.quiet()) used = true;   // quiet: most likely the same player, back after a crash
             if (!used) return candidate;
         }
     }
@@ -2461,7 +2463,7 @@ game_frontend::Snapshot Session::snapshot() const {
     } else if (!GarageRelay::configured() || std::getenv("EOD_NETPLAY_NO_INTERNET")) s.lobby_list = S::LobbyList::Unavailable;
     if (d.move.active && (d.role == Impl::Role::None || (d.role == Impl::Role::Guest && !d.lobby_received))) {
         s.phase = S::Phase::Connecting; s.can_cancel = true;
-        s.status = d.move.stop < d.move.stops.size() && !d.move.stops[d.move.stop].id ? "Reconnecting to the lobby" : "The host left. Moving to the new host";
+        s.status = d.move.stop < d.move.stops.size() && !d.move.stops[d.move.stop].id ? "The host stopped answering. Reconnecting" : "The host left. Moving to the new host";
     } else if (d.role == Impl::Role::None && d.pending_join && !in_event_) {
         s.phase = S::Phase::CheckingCompatibility; s.status = "Checking your game files"; s.can_cancel = true;
     } else if (d.role == Impl::Role::None) {
@@ -3943,8 +3945,9 @@ void Session::poll() {
                     std::fprintf(stderr, "[netplay] player %u withdrew from event %u, staying in lobby\n", p.id, d.event_id);
                 }
                 if (echo && echo == p.last_ts_sent) {
-                    p.ping_ms = now_ms() - echo;
-                    p.route.observe(p.ping_ms, now_ms());
+                    // One echo also counts the wait for the guest's next HELLO; the shortest recent one is the ping.
+                    p.route.observe(now_ms() - echo, now_ms());
+                    p.ping_ms = uint32_t(p.route.ms());
                 }
             } else if (kind == K_CHAT) {
                 const uint32_t serial = r.u32(); r.u8();
@@ -4603,6 +4606,12 @@ void Session::poll() {
                     static_cast<int32_t>(serial - d.standings_serial) <= 0 || !get_standings(r, d.roster.size(), cars)) continue;
                 d.standings_serial = serial;
                 d.standings = std::move(cars);
+                // Who came in late has counted the laps only since then: the gauge shows the host's count.
+                if (d.spectator && in_event_ && d.go) for (const auto &car : d.standings) {
+                    const uint32_t driver = car.slot < battle_layout::kMaxCars ? ee_r32(battle_layout::kDriverTable + 4 * car.slot) : 0, laps = ee_r32(0x0048501C);
+                    if (car.state != EventFinishState::Active || !driver || (driver & 3) || driver > EE_RAM_SIZE - 0x44 || car.laps >= laps) continue;
+                    if (ee_r32(driver + 0x40) < car.laps + 1u) ee_w32(driver + 0x40, car.laps + 1u);
+                }
             } else if (kind == K_TOWED) {
                 const uint32_t id = r.u32(), tick = r.u32();
                 if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go || d.abort_requested) continue;
@@ -5137,6 +5146,7 @@ void Session::poll() {
             d.send_to(d.host_addr, K_HEARTBEAT, d.my_id, w);
         }
         if (d.host_activity.expired(d.loading_event(in_event_))) {
+            crash_context::problem("connection", {{"reason", "host stopped answering"}, {"step", d.loading_event(in_event_) ? "loading" : in_event_ ? "race" : d.lobby_received ? "lobby" : "joining"}});
             if (d.lobby_received) {     // rejoin, or gather at the next host
                 if (in_event_) d.note_stopped_race();
                 d.begin_move(true);
@@ -5222,7 +5232,7 @@ bool Session::take_start(StartInfo &out) {
     d.finish_countdown = d.result_until = d.last_outcome_send = 0;
     d.result_event = 0;
     d.reset_results_rx();
-    d.mode_deadline = 0; d.stragglers_until = 0;
+    d.mode_deadline = 0; d.stragglers_until = 0; d.cars_home = 0;
     d.result_rows.clear();
     d.name_geometry_ready = false;
     d.name_camera = {};
@@ -5672,6 +5682,7 @@ void Session::Impl::describe_ending(game_frontend::Ending &out) const {
     if (standings.empty() && can_watch(true)) for (size_t i = 0; i < roster.size(); ++i) out.still_racing += drives(i);
     out.can_watch = can_watch(true);
     out.watching_slot = watching;
+    out.watching_name = watching >= 0 ? driver_name_of(static_cast<uint8_t>(watching)) : std::string{};
     out.spectator = spectator;
     out.skip_votes = skip_votes; out.skip_needed = skip_needed;
     const auto seconds = [&](uint64_t until) { return until > now ? (until - now) / 1e6f : 0.f; };
@@ -6119,7 +6130,12 @@ void Session::race_frame() {
             // Point-to-point has no clock of its own: as in any race, the first car home starts the countdown.
             if (!d.stragglers_until && netplay_referee::cars_home(ee_r32(kNativeEventType))) d.stragglers_until = now + EventCompletion::kCountdownUs;
             mode_timeout |= d.stragglers_until && now >= d.stragglers_until;
-        }
+        } else if (!d.completion.deadline()) {
+            // A person home starts the countdown. With only computer cars home, a damaged car must not hold the results up
+            // for minutes: half a minute after the last of them crossed the line, the same countdown runs.
+            if (d.crossed.size() != d.cars_home && (!d.stragglers_until || d.stragglers_until > now + EventCompletion::kCountdownUs)) { d.cars_home = d.crossed.size(); d.stragglers_until = now + 2 * EventCompletion::kCountdownUs; }
+            mode_timeout = d.stragglers_until && now >= d.stragglers_until;
+        } else d.stragglers_until = 0;
         // The host being out never stops the others. The referee, a real mode
         // timer or every driver being out closes the round.
         bool objective = false;
@@ -6192,7 +6208,7 @@ void Session::race_frame() {
             }
             d.evening.finished(finishes);
         } else {
-            d.finish_countdown = d.stragglers_until ? d.stragglers_until : d.completion.deadline();
+            d.finish_countdown = d.stragglers_until ? (d.stragglers_until - now <= EventCompletion::kCountdownUs ? d.stragglers_until : 0) : d.completion.deadline();
         }
     }
 
@@ -6900,6 +6916,7 @@ void Session::step_begin() {
                 for (const auto &player : d.lobby_players)
                     if (player.id == owner) { route_rtt += player.ping; break; }
         }
+        if (netplay_car::State native; netplay_car::read(car, native)) kv.second.start_from(native);
         d.shown[kv.first] = kv.second.advance(g_config.snapshot_buffer_ms, proximity, route_rtt);
         const netplay_car::State &shown = d.shown[kv.first];
         const auto was = [&](int i) { return native_float(car + netplay_car::kPose + 4 * i) - shown.pose[i]; };

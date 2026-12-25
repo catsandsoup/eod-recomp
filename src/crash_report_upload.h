@@ -22,5 +22,6 @@ std::string build_id(const std::string &executable);
 
 // The owner's side (args and result are JSON text). Throws std::runtime_error with a plain message.
 std::string reader(const std::string &args);
+std::string play_reader(const std::string &args);  // play statistics (play_stats.h), with the same key
 
 }  // namespace crash_reports

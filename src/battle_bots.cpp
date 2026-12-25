@@ -509,7 +509,8 @@ std::string driver_text(uint32_t addr, uint32_t size) {
 void field_names_build() {
     FieldNames &f = g_field_names;
     const uint32_t table = ee_r32(kDriverTable);
-    const int32_t count = static_cast<int32_t>(ee_r32(kDriverCount));
+    const uint32_t disc = mod_cars::disc_drivers();   // not those of installed mods: every computer must make the same names
+    const int32_t count = static_cast<int32_t>(disc ? disc : ee_r32(kDriverCount));
     if (f.built || !ram_object(table, 1) || count <= 0) return;
     auto add = [](std::vector<std::string> &v, const std::string &x) { if (!x.empty() && std::find(v.begin(), v.end(), x) == v.end()) v.push_back(x); };
     for (int32_t i = 0; i < count; ++i) {

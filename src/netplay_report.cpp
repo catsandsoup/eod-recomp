@@ -46,7 +46,7 @@ std::string report_json() {
     }
     // The running order as this player's own screen has it, then the final table (src/agent_online_qa.cpp compares players).
     if (s.phase == decltype(s.phase)::Racing || s.phase == decltype(s.phase)::Results) {
-        static constexpr const char *kState[] = {"finished", "wrecked", "quit", "running"};
+        static constexpr const char *kState[] = {"finished", "running", "wrecked", "quit"};  // unified_results::Status
         const auto now = race_results::collect();
         const bool race = now.kind == unified_results::Kind::Race;
         Json rows = Json::array();

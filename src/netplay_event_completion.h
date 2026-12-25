@@ -182,7 +182,7 @@ public:
                 if (now < derby_settle_until_) return false;
             }
             if (active == 1) slots_[last_slot] = {EventFinishState::Survivor, 1};
-        } else if (active != 0 && (!deadline_ || now < deadline_ + kReportSettleUs)) {
+        } else if (active != 0 && !mode_timed_out && (!deadline_ || now < deadline_ + kReportSettleUs)) {
             return false;
         }
         if (active != 0) {

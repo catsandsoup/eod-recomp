@@ -300,6 +300,7 @@ void apply() {
 
 // Each AI car takes a driver from the series of a human (shared out when humans drive different ones). An AI next to a
 // human in a disc car stays a disc car. Repeats are named by the caller, as in every field larger than its roster.
+uint32_t disc_drivers() { return g_disc_nd; }
 void assign_field(uint32_t description) {
     const auto humans = human_series();
     if (std::all_of(humans.begin(), humans.end(), [](const Series *s) { return !s; })) return;

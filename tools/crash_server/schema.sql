@@ -1,7 +1,8 @@
 -- Crash report server (Supabase, free plan). Run the whole file in the project's SQL editor; it can be run again.
 -- Then add the reader: the crash_reports tool of the game's MCP server, action "setup", prints that one line.
 -- The public key reaches four functions. submit_crash adds; the other three need the reader token, of which only
--- the SHA-256 is stored here. Also switch off in the dashboard: new user sign-up and the realtime service. The tables sit in a schema the web API does not expose, with row security and no policy.
+-- the SHA-256 is stored here. Also switch off in the dashboard: new user sign-up and the realtime service.
+-- The tables sit in a schema the web API does not expose, with row security and no policy.
 create schema if not exists crash;
 revoke all on schema crash from public, anon, authenticated;
 

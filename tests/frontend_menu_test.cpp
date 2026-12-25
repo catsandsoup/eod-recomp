@@ -845,6 +845,33 @@ int main() {
         CHECK(!am.first_run() && a.first_run_done && fx.save && am.nav_index() == 0);
         am.open();
         CHECK(!am.first_run());
+        // Play statistics are asked for once, at Home, only when they can be sent, and are off until a yes.
+        CHECK(!am.asks_play_stats() && a.play_stats == 0);
+        frontend::HostInfo host = am.host();
+        host.play_stats = true;
+        am.set_host(host);
+        am.update(none());
+        CHECK(am.asks_play_stats() && shows(am, "stats_yes") && shows(am, "stats_no"));
+        for (int text : {100, 200}) { a.text_size = text; for (const auto &s : look(am, 1280, 720)) CHECK(s.x >= -1 && s.x + s.w <= 1281 && s.y + s.h <= 721); }
+        a.text_size = 100;
+        am.select_home_nav(3);
+        CHECK(!am.asks_play_stats());  // online is never held up
+        am.select_home_nav(0);
+        look(am);
+        in = none(); in.accept = true;
+        fx = am.update(in);
+        CHECK(a.play_stats == 2 && fx.save && !am.asks_play_stats());  // a hasty second press on Continue is a no
+        am.open();
+        CHECK(!am.asks_play_stats());
+        a.play_stats = 0;
+        am.update(none());
+        press(am, "stats_yes");
+        CHECK(a.play_stats == 1 && !am.asks_play_stats());
+        a.play_stats = 0;
+        am.update(none());
+        in = none(); in.back = true;
+        am.update(in);
+        CHECK(a.play_stats == 2);
         // menu buttons: a taken one swaps, so every action keeps a button; the seat screen follows
         am.set_tab(Tab::Settings);
         in = none(); in.next_tab = true;

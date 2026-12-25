@@ -6,6 +6,7 @@
 //   physics master: contiguous 0xB0-byte records at *(0x494D30), count *(0x494D28):
 //   +0x00 position, +0x10/+0x20/+0x30 rotation rows, +0x40 quaternion xyzw, +0x50 linear
 //   velocity, +0x60 angular velocity. The car's copies are refreshed from it every step.
+#include <cmath>
 #include <cstdint>
 #include <vector>
 #include "netplay_puppet.h"
@@ -81,6 +82,12 @@ public:
     State advance(int buffer_ms = 100, float proximity = 0, unsigned rtt_ms = 0);
     bool stalled() const { return steps_since_sample_ == kStallSteps; }
     void follow_native(const State &s) { shown_ = s; rest_springs(); }
+    // First update of a race: the car has rolled off the grid by itself, so glide from there. A car metres off is placed.
+    void start_from(const State &s) {
+        if (shown_init_ || ring_.empty()) return;
+        const float *at = ring_.back().s.pose;
+        if (std::hypot(at[9] - s.pose[9], at[10] - s.pose[10], at[11] - s.pose[11]) < 3.f) { follow_native(s); shown_init_ = true; }
+    }
     // The game's own physics moved this car for a while (a crash): go on from there without a jump.
     void resume(const State &s) { restart_timeline(); steps_since_sample_ = 0; follow_native(s); shown_init_ = true; }
     void reset() { restart_timeline(); shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }

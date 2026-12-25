@@ -3,6 +3,7 @@
 
 #include "../runtime/mods/mod_library.h"
 #include "../runtime/mods/mod_package.h"
+#include "play_stats.h"
 #include "../runtime/core/crash_context.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 
@@ -578,6 +579,7 @@ struct Service::Impl {
                 lk.unlock();
                 publish();
                 const std::string why = run(job);
+                if (why.empty()) play_stats::count("dlok:" + job.id.substr(0, 8));
                 if (!why.empty() && why != "stopped")
                     crash_context::problem("download", {{"mod", job.id}, {"mod_version", std::to_string(trouble.version)}, {"step", trouble.step}, {"error", why}, {"detail", trouble.detail},
                                                         {"http", std::to_string(trouble.http)}, {"bytes", std::to_string(trouble.bytes)}, {"size", std::to_string(trouble.size)}, {"update", job.update ? "1" : "0"}});

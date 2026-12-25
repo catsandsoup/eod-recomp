@@ -462,8 +462,8 @@ float text(ImDrawList *dl, const Style &s, float x, float y, ImU32 col, const st
         const float al = float(sh.col >> IM_COL32_A_SHIFT & 0xFF) / 255.0f;
         for (int i = 0; i < 8; ++i) {
             const float an = float(i) * 0.785398f;
-            run(dl, s, x + std::cos(an) * sigma * 1.35f, oy + std::sin(an) * sigma * 1.35f, alpha(sh.col, 0.075f / std::max(al, 0.01f) * al), t);
-            run(dl, s, x + std::cos(an + 0.39f) * sigma * 0.6f, oy + std::sin(an + 0.39f) * sigma * 0.6f, alpha(sh.col, 0.12f), t);
+            run(dl, s, x + std::cos(an) * sigma * 1.35f, oy + std::sin(an) * sigma * 1.35f, alpha(sh.col, 0.075f / std::max(al, 0.01f) * al), t, zoom);
+            run(dl, s, x + std::cos(an + 0.39f) * sigma * 0.6f, oy + std::sin(an + 0.39f) * sigma * 0.6f, alpha(sh.col, 0.12f), t, zoom);
         }
     }
     return run(dl, s, x, top, col, t, zoom);

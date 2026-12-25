@@ -116,13 +116,14 @@ class RacePages final : public ScreenPage {
     }
 
   private:
-    enum class Show { Fault, Lost, Results, Pick, First, Pause, Eve, Career };
+    enum class Show { Fault, Lost, Results, Pick, First, Ask, Pause, Eve, Career };
     Show which() const {
         if (menu_->error_active()) return Show::Fault;
         if (menu_->lost_seat() >= 0) return Show::Lost;
         if (unified_results::active() || unified_results::replay().on) return Show::Results;
         if (unified_results::eve_pick_active() || unified_results::eve_pick_closing()) return Show::Pick;
         if (menu_->first_run()) return Show::First;
+        if (menu_->asks_play_stats()) return Show::Ask;
         return menu_->quick_rail_open() ? Show::Pause : quick_eve::showing() ? Show::Eve : Show::Career;
     }
     void sync() {
@@ -172,6 +173,7 @@ class RacePages final : public ScreenPage {
         case Show::Pick: return pick();
         case Show::Eve: return quick_eve::stage() == quick_eve::Stage::Build ? sub_.empty() ? own_eve() : own_eve_pick() : sub_ == "night" ? my_night() : between();
         case Show::First: return first_start();
+        case Show::Ask: return ask_play_stats();
         case Show::Pause: return s_.ee_state == CareerHub || s_.ee_state == CareerRoam ? in_town() : sub_ == "chat" && online() ? race_chat() : pause();
         default: return sub_ == "saves" ? saves() : career();
         }
@@ -365,6 +367,9 @@ class RacePages final : public ScreenPage {
     // The game calls a player "player1"; offline that is the name in Settings, or Player 1.
     std::string named(const Entry &e) const {
         const std::string &d = e.driver;
+        int seats = 0, seat = 0;   // split-screen: the game made names up for players 2 to 4; seats are in grid order
+        if (e.local) for (const auto &x : board_.entries) if (x.local) { ++seats; seat += x.slot < e.slot; }
+        if (seats > 1) return menu_->player_name(seat);
         if (!e.local || d.size() != 7 || d.compare(0, 6, "player") || d[6] < '1' || d[6] > '4') return d;
         return menu_->player_name(d[6] - '1');
     }
@@ -788,6 +793,21 @@ class RacePages final : public ScreenPage {
         s.hints.pop_back();
         s.on[Key::Start] = [this] { finish_first(); };
         s.hints.push_back({Key::Start, "Continue"});
+        return s;
+    }
+
+    Screen ask_play_stats() {
+        const auto answer = [this](int a) { sound_ = Sound::Select; cfg().play_stats = a; saved(); };
+        Screen s = list_page("ask_stats");
+        s.picture = "menu:Dundas";
+        s.head = "Share play statistics?";
+        s.text = "This sends what you play and for how long, how online, Career and mods go, and how the game runs on your computer. Never your name, chat or lobby codes.";
+        Group g;
+        g.items = {line("stats_yes", "Share", [answer] { answer(1); }), line("stats_no", "No thanks", [answer] { answer(2); })};
+        s.columns = {{g}};
+        s.start_on = "stats_no";  // a second press on Continue is not a yes
+        s.back = [answer] { answer(2); };
+        s.hints = {{Key::A, "Select"}, {Key::B, "No thanks"}};
         return s;
     }
 

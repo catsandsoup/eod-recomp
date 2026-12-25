@@ -507,6 +507,7 @@ void Engine::refresh_hud(uint32_t sim_tick) {
     h.visible = match_active_ && has_config_;
     h.gametype_name = config_.name;
     h.round_title = active_round_title_.empty() ? config_.name : active_round_title_;
+    if (config_.id == "standard") h.round_title.clear();   // the original rules need no title
     h.round_number = round_serial_ > 0 ? round_serial_ : (current_round_ + 1u);
     h.total_rounds = static_cast<uint32_t>(config_.micro_rounds.size());
     if (round_duration_ticks_ > 0) {
