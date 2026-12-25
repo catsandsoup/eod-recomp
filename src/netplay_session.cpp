@@ -5486,6 +5486,10 @@ std::array<uint8_t, EventCompletion::kSlots> Session::Impl::official_places(cons
 void Session::official_results(unified_results::RaceResults &out) const {
     const Impl &d = *d_;
     if (!in_event_ || !d.bound || !d.go) return;
+    // The game calls every person "player1".
+    for (auto &e : out.entries)
+        if (size_t(e.slot) < d.roster.size() && d.roster[e.slot].owner != 0xFF)
+            if (auto who = d.driver_name_of(static_cast<uint8_t>(e.slot)); !who.empty()) e.driver = std::move(who);
     using unified_results::Status;
     std::map<int, std::pair<int, Standing>> cars;   // slot: place, state
     if (d.results_official(d.roster.size()))

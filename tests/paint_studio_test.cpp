@@ -7,6 +7,8 @@
 #include "render/native_renderer.h"
 #include "paint_projection.h"
 #include "paint_sheet.h"
+#include "paint_png.h"
+#include "vinyl_library.h"
 #include "paint_uv_domain.h"
 #include "core/host_file.h"
 #include "render/native_renderer.h"
@@ -1136,6 +1138,24 @@ void test_authored_wear(const std::filesystem::path &tmp_root) {
 
 // Some cars lay a small bar over the texels of the hood. A wrap must show the hood its
 // own piece on every texel, whichever of the two comes first in the model.
+void test_wrap_shelves() {
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / "eod_wrap_shelves";
+    const uint8_t dot[4] = {1, 2, 3, 255};
+    for (const char *file : {"Bosses/R8_DARIUS.png", "Full wraps/GENERIC_STACKEDGENERIC1.png", "Full wraps/GENERIC_BUSHIDO.png", "Full wraps/GENERIC_COROLLA.png"}) {
+        fs::create_directories((root / file).parent_path());
+        paint_png::write_png_rgba(host_path_utf8(root / file), 1, 1, dot);
+    }
+    std::map<std::string, vinyl::Category> got;
+    for (const auto &item : vinyl::list_pictures(host_path_utf8(root))) {
+        if (!item.placement.stretch) std::exit((std::cerr << "a crew wrap must still cover the whole car\n", 1));
+        got[item.name] = item.category;
+    }
+    fs::remove_all(root);
+    const std::map<std::string, vinyl::Category> want{{"Darius: R8", vinyl::Category::Bosses}, {"Stacked Deck 1", vinyl::Category::Crews}, {"Bushido", vinyl::Category::Crews}, {"Corolla", vinyl::Category::Wraps}};
+    if (got != want) std::exit((std::cerr << "wraps stand on the wrong shelf or have the wrong name\n", 1));
+}
+
 void test_wrap_shared_texels() {
     using namespace paint_studio;
     const auto quad = [](std::vector<MeshTriangle> &mesh, std::array<std::array<float, 3>, 4> p, std::array<float, 3> n, std::array<float, 4> uv) {
@@ -1190,6 +1210,7 @@ int main() {
     test_surface_projector(tmp_dir);
     test_bumpers_and_rims(tmp_dir);
     test_partial_repaint(tmp_dir);
+    test_wrap_shelves();
     test_wrap_shared_texels();
 
     if (g_failures > 0) {

@@ -118,19 +118,24 @@ void Packs::start(Sources from, bool search) {
         std::error_code ec;
         size_t added = 0;
         if (import) {
-            if (search) from = find_sources();
+            // Unasked, a pack that is here already stays as it is, switched off or not.
+            bool skip_vinyls = false, skip_wraps = false;
+            if (search) {
+                from = find_sources();
+                for (const auto &mod : mods::global_library().list()) skip_vinyls |= mod.m.id == kCarbonMod, skip_wraps |= mod.m.id == kWrapsMod;
+            }
             const fs::path staging = root / ("vinyl_import_" + mods::random_hex(6));
             std::string error;
-            if (!from.carbon.empty()) {
+            if (!from.carbon.empty() && !skip_vinyls) {
                 const auto items = read_carbon(from.carbon, error);
                 const auto folder = staging / "carbon";
                 fs::create_directories(folder / "VINYLS", ec);
                 if (!items.empty()) {
                     if (!write_pack(host_path_utf8(folder / "VINYLS" / "carbon.eodvinyls"), items)) error = "The vinyls could not be saved";
-                    else if (install(folder, kCarbonMod, "Need for Speed Carbon vinyls", "Every vinyl from your own copy of the game. Made on this computer and never uploaded.", items, error)) added += items.size();
+                    else if (install(folder, kCarbonMod, "Need for Speed Carbon vinyls", "Every vinyl from your own copy of the game. Made on this computer and never uploaded.", items, error)) { added += items.size(); if (!search) mods::global_library().set_enabled(kCarbonMod, true); }
                 }
             }
-            if (!stop_) {
+            if (!stop_ && !skip_wraps) {
                 // The HD pack holds every wrap the game has, redrawn; without it the game's own serve.
                 const auto folder = staging / "wraps";
                 bool saved = true;
@@ -146,7 +151,7 @@ void Packs::start(Sources from, bool search) {
                 } else if (!from.carbon.empty()) read_carbon_wraps(from.carbon, keep);
                 const auto wraps = list_pictures(host_path_utf8(folder / "VINYLS"));
                 if (!saved) error = "The full-car wraps could not be saved";
-                else if (!stop_ && !wraps.empty() && install(folder, kWrapsMod, "Carbon full-car wraps", "Boss, crew and M3 GTR wraps from your own copy of the game. Made on this computer and never uploaded.", wraps, error)) added += wraps.size();
+                else if (!stop_ && !wraps.empty() && install(folder, kWrapsMod, "Carbon full-car wraps", "Boss, crew and M3 GTR wraps from your own copy of the game. Made on this computer and never uploaded.", wraps, error)) { added += wraps.size(); if (!search) mods::global_library().set_enabled(kWrapsMod, true); }
             }
             fs::remove_all(staging, ec);
             LOG(LOG_CORE, "[vinyls] import from '%s' and '%s': %zu added%s%s", from.carbon.c_str(), from.pack.c_str(), added, error.empty() ? "" : ", ", error.c_str());

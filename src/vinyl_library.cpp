@@ -437,6 +437,15 @@ std::unordered_map<uint32_t, std::string> find_names(const fs::path &game, const
 constexpr Category kLettering[] = {Category::Numbers, Category::Emblems, Category::Flags, Category::CarMakers, Category::Brands};
 
 // GENERIC_KINGSGENERIC is Kings, 300C_CS_300C is 300C and RX8_YUMI is RX8 Yumi.
+// Wraps of a whole crew, which stand with the crew's other designs. Null for any other wrap.
+const char *crew_wrap(std::string_view stem) {
+    static constexpr const char *kWraps[][2] = {{"21STSTREET", "21st Street"}, {"BLACKHEARTSGENERIC", "Black Hearts"}, {"BUSHIDO", "Bushido"}, {"COLIBRISGENERIC", "Colibris"},
+        {"INFERNO", "Inferno"}, {"INFERNOGENERIC", "Inferno 2"}, {"KINGSGENERIC", "Kings"}, {"LESAMURAI", "Le Samurai"}, {"ROTOR4GENERIC", "Rotor 4"}, {"SCORPIOS", "Scorpios"},
+        {"SCORPIOSGENERIC", "Scorpios 2"}, {"STACKEDGENERIC1", "Stacked Deck 1"}, {"STACKEDGENERIC2", "Stacked Deck 2"}, {"STACKEDGENERIC3", "Stacked Deck 3"},
+        {"STACKEDGENERIC4", "Stacked Deck 4"}, {"TFK", "TFK"}};
+    if (stem.starts_with("GENERIC_")) for (const auto &wrap : kWraps) if (stem.substr(8) == wrap[0]) return wrap[1];
+    return nullptr;
+}
 std::string wrap_name(const std::string &stem) {
     if (stem == "GENERIC_HEROCAR") return "M3 GTR";
     std::vector<std::string> words;
@@ -620,7 +629,9 @@ std::vector<Item> list_pictures(const std::string &folder_utf8) {
         item.image = host_path_utf8(it->path());
         const bool wrap = item.category == Category::Wraps || item.category == Category::Bosses;
         if (wrap) {
-            item.name = wrap_name(stem);
+            const char *crew = crew_wrap(stem);
+            item.name = crew ? crew : wrap_name(stem);
+            if (crew) item.category = Category::Crews;
             item.placement = {.5f, .5f, 1, 1, 0, false, true, false};
         } else {
             uint32_t w = 0, h = 0;
