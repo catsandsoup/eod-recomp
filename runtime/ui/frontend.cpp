@@ -391,7 +391,6 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
     if (browser_cat_ == 0 || browser_cat_ == 2) {
         static const struct { uint8_t preset; const char *art; bool feat; } kParty[] = {
             {mutator::PRESET_TIPS_TAG,        "Anoka",       true},
-            {mutator::PRESET_BATTLE_ROYALE,   "Home",        true},
             {mutator::PRESET_DESTRUCTIONWARE, "Woodly",      true},
             {mutator::PRESET_INFECTION,       "Hastings",    false},
             {mutator::PRESET_FIESTA_ROULETTE, "Ashland", false},
@@ -1094,7 +1093,7 @@ std::vector<Menu::Rule> Menu::rules(int part) const {
     if (part == 0) {
         out.push_back({"draft_preset", mutator::preset_label(d.preset_id)});
         if (match_rules::mode_uses_tips_fuse(d.preset_id, d.rule_flags)) number("draft_fuse", d.tips_fuse_sec, " S");
-        if (match_rules::mode_is_battle_royale(d.preset_id, d.rule_flags)) {
+        if (match_rules::mode_has_safe_zone(d.rule_flags)) {
             number("draft_storm_r", d.storm_radius_m, " M");
             number("draft_storm_s", d.storm_shrink_mps, " M/S");
             number("draft_storm_dps", d.storm_dps * 100.0f, "%/S");
@@ -1216,7 +1215,9 @@ void Menu::step(const std::string &id, int dir, Effects &fx) {
     if (online_lobby() && !hosting()) { fx.sound = Sound::Error; return; }  // the host's rules
     if (id == "draft_preset") {
         const int n = int(mutator::preset_count());
-        offline_preset_ = uint8_t((int(mutator_draft_.preset_id) + by + n) % n);
+        int next = mutator_draft_.preset_id;
+        do next = (next + (by < 0 ? n - 1 : 1)) % n; while (!mutator::preset_offered(next));
+        offline_preset_ = uint8_t(next);
         sync_draft_from_preset(offline_preset_);
         push_mutator_draft();
         return;

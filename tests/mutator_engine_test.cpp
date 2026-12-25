@@ -551,7 +551,8 @@ void test_micro_rounds_and_round_packet() {
 void test_presets_and_trigger_wire_codec() {
     mutator::GametypeConfig cfg;
     require(!mutator::build_preset(mutator::PRESET_STANDARD, cfg), "Standard preset yields no mutator config");
-    for (uint8_t id = mutator::PRESET_BATTLE_ROYALE; id < mutator::PRESET_COUNT; ++id) {
+    require(!mutator::preset_offered(mutator::PRESET_RETIRED) && !mutator::build_preset(mutator::PRESET_RETIRED, cfg), "Battle Royale is not offered");
+    for (uint8_t id = mutator::PRESET_TIPS_TAG; id < mutator::PRESET_COUNT; ++id) {
         mutator::GametypeConfig p;
         require(mutator::build_preset(id, p), "built-in preset constructs cleanly");
         netplay::Writer w;
@@ -594,7 +595,35 @@ void test_presets_and_trigger_wire_codec() {
     require(!mutator::get_mutator_triggers(bad, dummy), "truncated K_MUTATOR_TRIGGER rejected");
 }
 
-void test_battle_royale_shrinking_storm() {
+static mutator::GametypeConfig shrinking_zone_mode() {
+    using namespace mutator;
+    GametypeConfig cfg;
+    cfg.id = "shrinking_zone";
+    cfg.name = "Shrinking zone";
+    cfg.default_track = "Homebase";
+    cfg.base_rule_flags = RF_PUSH_OFF;
+    cfg.base_feats = FB_CHICKEN_STRAIGHT | FB_TURBO;
+    cfg.base_traits.damage_taken_scale = 0.85f;
+    cfg.base_traits.chicken_reload_sec = 2.5f;
+
+    TriggerDef storm;
+    storm.id = 1;
+    storm.kind = TriggerKind::RingOut;
+    storm.anchor = AnchorKind::ArenaCenter;
+    storm.extents[0] = 95.0f;
+    storm.extents[1] = 20.0f;
+    storm.extents[2] = 95.0f;
+    storm.shrink_rate_mps = 1.15f;
+    storm.min_radius_m = 0.0f;  // closes completely: two careful drivers must not keep it going
+    storm.dps_outside = 0.14f;
+    storm.color_rgba = 0xFF3A7BFFu; // Glowing storm blue-violet (ABGR/RGBA handled in overlay)
+    cfg.base_triggers.push_back(storm);
+
+    cfg.sanitize();
+    return cfg;
+}
+
+void test_shrinking_zone() {
     std::memset(g_ram, 0, EE_RAM_SIZE);
     constexpr uint32_t kCar0 = 0x00140000, kCar1 = 0x00144000;
     constexpr uint32_t kMaster = 0x00120000;
@@ -612,17 +641,17 @@ void test_battle_royale_shrinking_storm() {
     wf(kCar1 + 0x1BEC, 0.0f); ee_w32(kCar1 + 0x1BE8, 0);
 
     auto &eng = mutator::engine();
-    eng.set_config(mutator::make_battle_royale_preset());
+    eng.set_config(shrinking_zone_mode());
     eng.on_world_bound(20, 0xBEEFu, true, 1);
 
     const float initial_r = eng.triggers().triggers()[0].radius;
-    require(near(initial_r, 95.0f), "Battle Royale storm starts at 95m");
+    require(near(initial_r, 95.0f), "the zone starts at 95m");
 
     // Simulate 8 seconds (480 ticks at 60 Hz; dps_outside=0.14 -> >1.0 damage wrecks slot 1)
     for (uint32_t tick = 1; tick <= 480; ++tick) eng.tick(tick);
 
     const float shrunk_r = eng.triggers().triggers()[0].radius;
-    require(shrunk_r < initial_r - 8.0f && shrunk_r >= 12.0f, "Battle Royale storm shrinks monotonically");
+    require(shrunk_r < initial_r - 8.0f && shrunk_r >= 12.0f, "the zone shrinks monotonically");
     require(near(rf(kCar0 + 0x1BEC), 0.0f) && ee_r32(kCar0 + 0x1BE8) == 0u, "car inside safe zone takes zero storm damage");
     require(ee_r32(kCar1 + 0x1BE8) >= 10u && eng.triggers().eliminated_mask()[1],
             "car outside storm wrecks and is marked eliminated");
@@ -630,12 +659,12 @@ void test_battle_royale_shrinking_storm() {
     eng.clear_config();
 }
 
-void test_battle_royale_last_car_wins() {
+void test_last_car_wins() {
     auto &eng = mutator::engine();
-    eng.set_config(mutator::make_battle_royale_preset());
+    eng.set_config(shrinking_zone_mode());
     require(eng.config().base_triggers[0].min_radius_m == 0.0f, "the safe circle closes completely");
     eng.on_world_bound(40, 1u, true, 0);
-    require(mutator_hooks::last_car_wins, "Battle Royale: one life each");
+    require(mutator_hooks::last_car_wins, "one life each");
     battle_royale::Referee r;
     const auto cars = [](std::initializer_list<size_t> list) { netplay::SlotMask m; for (size_t i : list) m[i] = true; return m; };
     require(!r.update(cars({})) && !r.update(cars({2})), "cars that are still appearing end nothing");
@@ -884,7 +913,6 @@ void test_mode_weapon_suppression_policy() {
     // Pure driving/tag/chain modes suppress weapon launchers; Fiesta/BR/Infection/DestructionWare enable them.
     require(!mutator::preset_uses_weapons(mutator::PRESET_TIPS_TAG), "Tips (Tag) suppresses weapon launchers");
     require(!mutator::preset_uses_weapons(mutator::PRESET_CHAIN_GANG), "Chain Gang suppresses weapon launchers");
-    require(mutator::preset_uses_weapons(mutator::PRESET_BATTLE_ROYALE), "Battle Royale enables weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_INFECTION), "Infection enables weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_DESTRUCTIONWARE), "DestructionWare enables weapon launchers");
     require(mutator::preset_uses_weapons(mutator::PRESET_FIESTA_ROULETTE), "Fiesta Roulette enables weapon launchers");
@@ -904,7 +932,7 @@ void test_json_serialize_roundtrip() {
     require(mutator::slugify_gametype_id("My Crazy Tag! #2") == "my_crazy_tag_2", "slugify_gametype_id normalizes cleanly");
     require(mutator::slugify_gametype_id("   ") == "custom_mode", "slugify_gametype_id handles blank input");
 
-    for (uint8_t pid = mutator::PRESET_BATTLE_ROYALE; pid <= mutator::PRESET_CHAIN_GANG; ++pid) {
+    for (uint8_t pid = mutator::PRESET_TIPS_TAG; pid <= mutator::PRESET_CHAIN_GANG; ++pid) {
         mutator::GametypeConfig orig;
         require(mutator::build_preset(pid, orig), "build_preset succeeds");
         const std::string json = mutator::serialize_gametype_json(orig);
@@ -1056,8 +1084,8 @@ int main() {
     test_atomic_warp_and_puppet_snap();
     test_micro_rounds_and_round_packet();
     test_presets_and_trigger_wire_codec();
-    test_battle_royale_shrinking_storm();
-    test_battle_royale_last_car_wins();
+    test_shrinking_zone();
+    test_last_car_wins();
     test_halo_infection_tag();
     test_ctf_flag_and_stop_and_go();
     test_chain_tether_and_trailer_detach();

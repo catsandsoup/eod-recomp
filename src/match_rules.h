@@ -221,10 +221,9 @@ inline bool mode_uses_tips_fuse(uint8_t preset_id, uint32_t rule_flags) {
     return preset_id == kPresetTipsTag || (rule_flags & kRfTipsTag) != 0;
 }
 
-inline bool mode_is_battle_royale(uint8_t preset_id, uint32_t rule_flags) {
-    constexpr uint8_t kPresetBattleRoyale = 1;  // mutator::PRESET_BATTLE_ROYALE
+inline bool mode_has_safe_zone(uint32_t rule_flags) {
     constexpr uint32_t kRfPushOff = 0x04000000u; // mutator::RF_PUSH_OFF
-    return preset_id == kPresetBattleRoyale || (rule_flags & kRfPushOff) != 0;
+    return (rule_flags & kRfPushOff) != 0;
 }
 
 inline bool mode_uses_fiesta_interval(uint8_t preset_id, uint32_t rule_flags) {

@@ -665,9 +665,6 @@ int main() {
         hub.press("open_rules_drawer", fx);
         CHECK(hub.sub_screen() == Sub::RulesDrawer);
         hub.step("draft_preset", 1, fx);
-        CHECK(hub.mutator_draft().preset_id == 1 && !rule(hub, 0, "draft_storm_r").empty() && !rule(hub, 0, "draft_storm_s").empty() && !rule(hub, 0, "draft_storm_dps").empty());
-        CHECK(rule(hub, 0, "draft_fuse").empty() && rule(hub, 0, "draft_fiesta").empty() && rule(hub, 0, "draft_shuffle").empty());
-        hub.step("draft_preset", 1, fx);
         CHECK(hub.mutator_draft().preset_id == 2 && !hub.mutator_draft().uses_weapons && !rule(hub, 0, "draft_fuse").empty() && rule(hub, 0, "draft_storm_r").empty() && rule(hub, 0, "draft_fiesta").empty());
         CHECK(net->got.back().kind == CK::UpdateMutatorDraft);
         CHECK(rule(hub, 1, "draft_chickens").empty() && rule(hub, 1, "draft_chicken_reload").empty() && rule(hub, 1, "draft_chicken_force").empty());

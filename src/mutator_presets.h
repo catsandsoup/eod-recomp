@@ -14,7 +14,7 @@ namespace mutator {
 
 enum PresetId : uint8_t {
     PRESET_STANDARD = 0,
-    PRESET_BATTLE_ROYALE = 1,
+    PRESET_RETIRED = 1,   // was Battle Royale, not offered; saves and lobbies carry these numbers, so it stays unused
     PRESET_TIPS_TAG = 2,
     PRESET_INFECTION = 3,
     PRESET_DESTRUCTIONWARE = 4,
@@ -25,11 +25,11 @@ enum PresetId : uint8_t {
 };
 
 inline uint8_t preset_count() { return PRESET_COUNT; }
+inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id != PRESET_RETIRED; }
 
 inline const char *preset_label(uint8_t id) {
     switch (id) {
     case PRESET_STANDARD:        return "STANDARD (VANILLA)";
-    case PRESET_BATTLE_ROYALE:   return "BATTLE ROYALE";
     case PRESET_TIPS_TAG:        return "TIPS (TAG)";
     case PRESET_INFECTION:       return "INFECTION (TAG)";
     case PRESET_DESTRUCTIONWARE: return "DESTRUCTIONWARE";
@@ -43,7 +43,6 @@ inline const char *preset_label(uint8_t id) {
 inline const char *preset_description(uint8_t id) {
     switch (id) {
     case PRESET_STANDARD:        return "Vanilla retail rules with no custom mutator overlay.";
-    case PRESET_BATTLE_ROYALE:   return "Shrinking safe-zone storm anchored to arena center. Stay inside or burn!";
     case PRESET_TIPS_TAG:        return "Hot Potato Elimination: 1 random car starts IN with a 25s fuse. Tap to pass it (3.5s immunity); hit 0s and you're out!";
     case PRESET_INFECTION:       return "Halo-style Infection tag: Alpha Infected hunts Survivors. Contact converts!";
     case PRESET_DESTRUCTIONWARE: return "Fast 25s micro-rounds: Low-G Chicken Sumo, One-Hit Suicide & Raining Chickens.";
@@ -76,33 +75,6 @@ inline bool config_uses_weapons(const GametypeConfig &cfg) {
         if ((mr.global_feats & kWeaponBits) != 0) return true;
     }
     return (cfg.base_rule_flags & (RF_TIPS_TAG | RF_CHAIN_TETHER)) == 0;
-}
-
-inline GametypeConfig make_battle_royale_preset() {
-    GametypeConfig cfg;
-    cfg.id = "homebase_battle_royale";
-    cfg.name = "Battle Royale";
-    cfg.default_track = "Homebase";
-    cfg.base_rule_flags = RF_PUSH_OFF;
-    cfg.base_feats = FB_CHICKEN_STRAIGHT | FB_TURBO;
-    cfg.base_traits.damage_taken_scale = 0.85f;
-    cfg.base_traits.chicken_reload_sec = 2.5f;
-
-    TriggerDef storm;
-    storm.id = 1;
-    storm.kind = TriggerKind::RingOut;
-    storm.anchor = AnchorKind::ArenaCenter;
-    storm.extents[0] = 95.0f;
-    storm.extents[1] = 20.0f;
-    storm.extents[2] = 95.0f;
-    storm.shrink_rate_mps = 1.15f;
-    storm.min_radius_m = 0.0f;  // closes completely: two careful drivers must not keep it going
-    storm.dps_outside = 0.14f;
-    storm.color_rgba = 0xFF3A7BFFu; // Glowing storm blue-violet (ABGR/RGBA handled in overlay)
-    cfg.base_triggers.push_back(storm);
-
-    cfg.sanitize();
-    return cfg;
 }
 
 inline GametypeConfig make_tips_tag_preset() {
@@ -288,9 +260,6 @@ inline bool build_preset(uint8_t id, GametypeConfig &out) {
     switch (id) {
     case PRESET_STANDARD:
         return false;
-    case PRESET_BATTLE_ROYALE:
-        out = make_battle_royale_preset();
-        return true;
     case PRESET_TIPS_TAG:
         out = make_tips_tag_preset();
         return true;
