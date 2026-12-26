@@ -6887,10 +6887,19 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             const uint32_t mid = world->model_ids[i];
             if (mid >= world->models.size()) continue;
             const auto &mdl = world->models[mid];
-            // Static track geometry only: Simple Model (0) and Optional Terrain (20).
+            // Static track geometry: Simple Model (0), Optional Terrain (20), and Facing Test (33, Career signs/billboards).
             // Point-Facing (1), Axis-Facing (2), animated drones, rotators, flares, etc.
             // run via display objects (run_mlist_display_objects_pass).
-            if (mdl.subtype != 0 && mdl.subtype != 20) continue;
+            if (mdl.subtype != 0 && mdl.subtype != 20 && mdl.subtype != 33) continue;
+            if (mdl.subtype == 33 && i < world->world_matrices.size()) {
+                // Exact PS2 Facing Test (f_00223D28): visible iff dot(pos - cam, normal) < 0.
+                const float *mat = world->world_matrices[i].m;
+                const float dx = mat[12] - cam_pkt.position[0];
+                const float dy = mat[13] - cam_pkt.position[1];
+                const float dz = mat[14] - cam_pkt.position[2];
+                const float nlen2 = mdl.pivot[0] * mdl.pivot[0] + mdl.pivot[1] * mdl.pivot[1] + mdl.pivot[2] * mdl.pivot[2];
+                if (nlen2 > 1e-6f && (dx * mdl.pivot[0] + dy * mdl.pivot[1] + dz * mdl.pivot[2]) >= 0.0f) continue;
+            }
             if (mdl.subtype == 20) {
                 if (i >= world->cold.size()) continue;
                 const int32_t cm = world->cold[i].cond_mode;

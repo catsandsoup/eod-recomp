@@ -84,6 +84,7 @@ static uint32_t g_stub_join_next = 0x00500000;
 static uint32_t g_stub_contest_names[4] = {};
 void f_002A3220() { std::abort(); }
 void f_0013D448_orig() {} void f_001039B0_orig() {} void f_0010BBA0_orig() {} void f_001147C8() {} void f_00175648() {} void f_001766F8() {}
+void eod_eve_0011F640() {}
 void f_002031F8() {} void f_002DE1F8() {} void f_0035C3F8() {} void f_0038FF40() {}
 
 void f_002B9858() { g_ee.r[2].ud[0] = g_stub_join_next; g_stub_join_next += 0x40; }

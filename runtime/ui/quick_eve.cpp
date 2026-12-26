@@ -56,17 +56,37 @@ void racing() { if (g_stage == Stage::Between && !over()) g_stage = Stage::Racin
 void not_started() { if (g_stage == Stage::Racing) g_stage = Stage::Between; }
 void leave() { g_stage = Stage::None; g_eve = {}; }
 
+// Grid slots shift whenever an event's car count changes (PS2 puts humans at the end, or slot 0 in Chain Race).
+// Key Eve standings by stable group ordinal: local seats 0..3, AI drivers 1000+ai_index.
+int stable_id(const std::vector<Entry> &entries, const Entry &e) {
+    int ord = 0;
+    for (const Entry &o : entries)
+        if (o.local == e.local && o.slot < e.slot) ++ord;
+    return e.local ? ord : (1000 + ord);
+}
+
 void took(const unified_results::RaceResults &r) {
     if (g_stage != Stage::Racing || over()) return;
     int place = 0, points = 0;
     if (g_eve.table.empty()) {
-        for (Entry e : r.entries) { e.eve_points = 0; g_eve.table.push_back(e); }
+        for (Entry e : r.entries) {
+            e.slot = stable_id(r.entries, e);
+            e.eve_points = 0;
+            g_eve.table.push_back(std::move(e));
+        }
         for (; g_owed > 0; --g_owed) without_player();
     }
     for (Entry &e : g_eve.table) e.place = 0;
-    for (const Entry &e : r.entries) {  // a driver keeps the grid slot for the whole Eve
-        auto at = std::find_if(g_eve.table.begin(), g_eve.table.end(), [&](const Entry &t) { return t.slot == e.slot; });
-        if (at == g_eve.table.end()) { g_eve.table.push_back(e); at = g_eve.table.end() - 1; at->eve_points = 0; }
+    for (const Entry &e : r.entries) {
+        const int id = stable_id(r.entries, e);
+        auto at = std::find_if(g_eve.table.begin(), g_eve.table.end(), [&](const Entry &t) { return t.slot == id; });
+        if (at == g_eve.table.end()) {
+            Entry added = e;
+            added.slot = id;
+            added.eve_points = 0;
+            g_eve.table.push_back(std::move(added));
+            at = g_eve.table.end() - 1;
+        }
         at->local = e.local;
         at->place = points_for(e.place);
         at->eve_points += at->place;
@@ -81,7 +101,10 @@ void took(const unified_results::RaceResults &r) {
 }
 void same_names(unified_results::RaceResults &r) {
     if (g_stage == Stage::None) return;
-    for (Entry &e : r.entries) for (const Entry &t : g_eve.table) if (t.slot == e.slot) { e.driver = t.driver; break; }
+    for (Entry &e : r.entries) {
+        const int id = stable_id(r.entries, e);
+        for (const Entry &t : g_eve.table) if (t.slot == id) { e.driver = t.driver; break; }
+    }
 }
 void skip() {
     if (g_stage != Stage::Between || over()) return;

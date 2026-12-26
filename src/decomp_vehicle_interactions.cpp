@@ -765,8 +765,8 @@ void contest_award_damage_credit_impl(void) {
                 for (uint32_t p = row + byte_off; p < row + 0x24u; p += 12u) {
                     copy3(p, p + 12u);
                 }
-                sw(row + 0x24u, 0xFFFFFFFFu);
             }
+            sw(row + 0x24u, 0xFFFFFFFFu);
             break;
         }
         byte_off += 12u;
@@ -777,8 +777,8 @@ void contest_award_damage_credit_impl(void) {
                 for (uint32_t p = row + byte_off; p < row + 0x24u; p += 12u) {
                     copy3(p, p + 12u);
                 }
-                sw(row + 0x24u, 0xFFFFFFFFu);
             }
+            sw(row + 0x24u, 0xFFFFFFFFu);
             break;
         }
         idx += 2;

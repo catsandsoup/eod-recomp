@@ -1896,13 +1896,14 @@ inline bool Context::resize(bool checkChanges) {
     if (w <= 0 || h <= 0)
         return false;
     VkSurfaceCapabilitiesKHR caps;
-    require(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps), "surface caps");
-    uint32_t n;
-    require(vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &n, nullptr), "count surface formats");
-    if (!n) throw std::runtime_error("the Vulkan driver reported no display formats for this window");
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps) != VK_SUCCESS)
+        return false;
+    uint32_t n = 0;
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &n, nullptr) != VK_SUCCESS || !n)
+        return false;
     std::vector<VkSurfaceFormatKHR> formats(n);
-    require(vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &n, formats.data()), "read surface formats");
-    if (!n) throw std::runtime_error("the Vulkan driver reported no display formats for this window");
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &n, formats.data()) != VK_SUCCESS || !n)
+        return false;
     formats.resize(n);
     auto format = formats[0];
     for (auto f : formats)
@@ -1981,10 +1982,18 @@ inline bool Context::resize(bool checkChanges) {
     for (auto &f : garbage)
         f();
     garbage.clear();
-    if (swap)
-        vkDestroySwapchainKHR(device, swap, nullptr);
-    swap = VK_NULL_HANDLE;
-    require(vkCreateSwapchainKHR(device, &s, nullptr, &swap), "swapchain");
+    VkSwapchainKHR old_swap = swap;
+    s.oldSwapchain = old_swap;
+    VkSwapchainKHR new_swap = VK_NULL_HANDLE;
+    const VkResult cr = vkCreateSwapchainKHR(device, &s, nullptr, &new_swap);
+    if (old_swap)
+        vkDestroySwapchainKHR(device, old_swap, nullptr);
+    swap = new_swap;
+    if (cr != VK_SUCCESS || !swap) {
+        swap = VK_NULL_HANDLE;
+        swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
+        return false;
+    }
     swapConfig = s;
     extent = size;
     windowWidthAtResize = w;
@@ -2046,15 +2055,22 @@ inline Texture *Context::acquire(bool /*frameVsync*/) {
 #endif
     }();
     if (early_scene_submit && recording && !waitAcquire) submit(false, false);
-    auto r = vkAcquireNextImageKHR(device, swap, UINT64_MAX, acquired, VK_NULL_HANDLE, &backIndex);
+    // Bounded timeout (100 ms) prevents indefinite WSI hangs on fullscreen Alt-Tab.
+    auto r = vkAcquireNextImageKHR(device, swap, 100'000'000ULL, acquired, VK_NULL_HANDLE, &backIndex);
     swapStatus = r;
     constexpr VkResult kFullScreenExclusiveLost = static_cast<VkResult>(-1000255000);  // VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == kFullScreenExclusiveLost) {
+    if (r == VK_TIMEOUT || r == VK_NOT_READY) {
+        swapStatus = VK_SUCCESS;
+        return nullptr;
+    }
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR || r == kFullScreenExclusiveLost) {
         swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
         return nullptr;
     }
-    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
-        require(r, "acquire swap image");
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) {
+        swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
+        return nullptr;
+    }
     waitAcquire = true;
     complete = presentDone[backIndex];
     auto *t = back[backIndex];
@@ -2100,10 +2116,10 @@ inline bool Context::present() {
     // again on the next acquire, when the drawable may have been restored.
     if (r != VK_SUCCESS) {
         constexpr VkResult kFullScreenExclusiveLost = static_cast<VkResult>(-1000255000);  // VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR || r == kFullScreenExclusiveLost) {
+        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR || r == VK_ERROR_SURFACE_LOST_KHR || r == kFullScreenExclusiveLost) {
             swapStatus = (r == VK_SUBOPTIMAL_KHR) ? r : VK_ERROR_OUT_OF_DATE_KHR;
         } else {
-            require(r, "present");
+            swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
         }
     }
     return r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR;

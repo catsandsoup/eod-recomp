@@ -4670,6 +4670,19 @@ bool overlay_in_screenshots() {
     return !(e && e[0] == '0');
 }
 
+void overlay_focus_lost() {
+    g_shift = false;
+    g_ctrl = false;
+    g_alt = false;
+    if (g_context) {
+        ImGuiIO &io = ImGui::GetIO();
+        io.AddKeyEvent(ImGuiMod_Ctrl, false);
+        io.AddKeyEvent(ImGuiMod_Shift, false);
+        io.AddKeyEvent(ImGuiMod_Alt, false);
+        io.AddFocusEvent(false);
+    }
+}
+
 bool overlay_key(int vk, bool down) {
     if (vk == 0x10) g_shift = down;
     if (vk == 0x11) g_ctrl = down;

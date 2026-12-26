@@ -77,9 +77,17 @@ bool master_places(std::vector<int> &place, uint32_t cars, bool verdict = false)
         any |= place[i] > 0;
     }
     if (any || !verdict) return any;
-    // One side against the other: +4 is the score of the hunted (0: caught), +8 marks the hunters.
+    // One side against the other (Gauntlet, Detention, Wrangling): +4 is the score of the hunted, +8 marks hunters.
+    bool asymmetric = false;
+    for (uint32_t i = 0; i < cars; ++i) asymmetric |= ee_r32(buf + kRecords + i * kRecordStride + 8) != 0;
+    if (!asymmetric) return false;
+    const uint32_t vtable = ee_r32(master);
+    constexpr uint32_t kGauntletMasterVtable = 0x003F4B08u;
     bool escaped = false;
-    for (uint32_t i = 0; i < cars; ++i) escaped |= (int)ee_r32(buf + kRecords + i * kRecordStride + 4) > 0;
+    for (uint32_t i = 0; i < cars; ++i) {
+        const int score = (int)ee_r32(buf + kRecords + i * kRecordStride + 4);
+        escaped |= (vtable == kGauntletMasterVtable) ? (score >= 100) : (score > 0);
+    }
     for (uint32_t i = 0; i < cars; ++i) {
         const bool hunter = ee_r32(buf + kRecords + i * kRecordStride + 8) != 0;
         place[i] = hunter == escaped ? 2 : 1;
@@ -117,7 +125,7 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
             have_places |= place[i] > 0;
         }
     }
-    if (!have_places && arena) have_places = master_places(place, cars);
+    if (!have_places && arena) have_places = master_places(place, cars, !aborted);
 
     const int race_laps = arena ? 0 : (int)ee_r32(kRaceLaps);
     if (!arena) out.laps_total = std::max(0, race_laps);

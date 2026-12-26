@@ -1280,7 +1280,7 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
     // 1. Scene graph leaves (LOD 0, no sky, no never-spawned dynos).
     std::unordered_map<uint32_t, size_t> decoded_by_off;
     for (size_t i = 0; i < scene.unique_models.size(); ++i) decoded_by_off[scene.unique_models[i].model_offset] = i;
-    static const std::set<std::string> kFacing = {"Point-Facing", "Axis-Facing", "Multi-Facing", "Facing Test"};
+    static const std::set<std::string> kFacing = {"Point-Facing", "Axis-Facing", "Multi-Facing"};
     for (size_t li = 0; li < scene.leaves.size(); ++li) {
         const SceneLeaf &leaf = scene.leaves[li];
         if (!leaf.lod_primary || !leaf.model_offset) continue;
@@ -1300,7 +1300,10 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
             markers.push_back({A::MarkerKind::EventStart, "NamedPoint_" + std::to_string(li), {}, uint32_t(li),
                                {hdr.header_center[0], hdr.header_center[1], hdr.header_center[2]}, {0, 0, 0}});
         const bool dyno = category == "dyno";
-        const std::string key = "graf@" + std::to_string(leaf.model_offset);
+        const bool facing_test = (leaf.kind == 1u && leaf.subtype == 33u);
+        const std::string key = facing_test
+            ? ("graf@" + std::to_string(leaf.model_offset) + "@" + std::to_string(leaf.record_offset))
+            : ("graf@" + std::to_string(leaf.model_offset));
         auto mit = model_by_key.find(key);
         if (mit == model_by_key.end()) {
             PendingModel pm;
@@ -1319,7 +1322,16 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
                 ok = pack_model(hdr, pivot, pm, true);
             }
             if (!ok) continue;
-            for (int k = 0; k < 3; ++k) pm.pivot[k] = hdr.header_center[k];
+            if (facing_test && size_t(leaf.record_offset) + 0x50u <= graf->size) {
+                // PS2 Facing Test (f_00223D28): GRAF record +0x20=pos, +0x2C..+0x4F=3x3 basis (row 2 at +0x44 is facing normal).
+                for (int k = 0; k < 3; ++k) {
+                    uint32_t u = 0;
+                    std::memcpy(&u, gd + leaf.record_offset + 0x44u + size_t(k) * 4u, 4);
+                    std::memcpy(&pm.pivot[k], &u, 4);
+                }
+            } else {
+                for (int k = 0; k < 3; ++k) pm.pivot[k] = hdr.header_center[k];
+            }
             char buf[16];
             std::snprintf(buf, sizeof buf, "_%05x", leaf.model_offset);
             std::string base = pm.textures.empty() ? lower(leaf.subtype_name) : stem_of(pm.textures[0]);

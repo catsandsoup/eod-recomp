@@ -195,12 +195,11 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             toggle_fullscreen();
             return 0;
         }
-        if (wp == VK_F4) break;
-        g_keys[wp & 255] = true;
-        return 0;
+        // Let Windows handle Alt+Tab, Alt+F4, Alt+Space, and Alt menu activation cleanly.
+        break;
     case WM_SYSKEYUP:
         g_keys[wp & 255] = false;
-        return 0;
+        break;
     case WM_KEYDOWN:
         if ((wp == VK_ESCAPE || wp == VK_F5) && getenv("EOD_EDITOR_MAP_TEST")) {
             g_quit = true;
@@ -220,8 +219,21 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_RBUTTONDOWN:
         if (GetFocus() != h) SetFocus(h);
         break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) {
+            memset(g_keys, 0, sizeof g_keys);
+            ReleaseCapture();
+            ClipCursor(nullptr);
+            overlay_focus_lost();
+            for (int p = 0; p < 4; ++p) platform_pad_rumble(p, 0, 0);
+        }
+        break;
     case WM_KILLFOCUS:
         memset(g_keys, 0, sizeof g_keys);
+        ReleaseCapture();
+        ClipCursor(nullptr);
+        overlay_focus_lost();
+        for (int p = 0; p < 4; ++p) platform_pad_rumble(p, 0, 0);
         return 0;
     }
     return DefWindowProcA(h, msg, wp, lp);

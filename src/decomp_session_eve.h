@@ -31,6 +31,7 @@ extern "C" {
 
 // ---- Session, Contest, Event & Split-Screen Entry Points ----
 extern int g_contest_run_depth;  // > 0 inside ContestRun 0x114860 (an Eve's contest loop)
+void eod_eve_0011F640(void);  // RaceDayDo
 void eod_eve_00114860(void);  // ContestRun (contest race loop)
 void eod_eve_00120650(void);  // EventSetupSelectInitial (companion to session_start.cpp wrap)
 void eod_eve_00120BE8(void);  // SelectEvent

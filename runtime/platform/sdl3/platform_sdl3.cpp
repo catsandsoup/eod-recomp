@@ -520,6 +520,8 @@ bool platform_pump() {
                 presentation::set_drawable_size(e.window.data1, e.window.data2);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (g_window) SDL_SetWindowRelativeMouseMode(g_window, false);
+            overlay_focus_lost();
             for (int p = 0; p < kPorts; ++p) sdl_input::rumble(p, 0, 0);
             break;
         case SDL_EVENT_DROP_FILE:   // a Mac delivers an opened link this way

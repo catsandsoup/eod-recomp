@@ -487,6 +487,28 @@ int main() {
         g_ee.r[5].sd[0] = 2;
         g_ee.fpr[12].f = 0.42f;
         verify_exact("ContestAwardDamageCredit_evict", f_00202DA8, f_00202DA8_orig, kMemLo, kMemHi);
+
+        // BUG-5 regression: hitting the exact same victim twice when it sits in slot 3
+        // must accumulate in slot 3 ([-1, -1, -1, 5]) and NEVER duplicate into slot 2 (two health bars).
+        for (int s = 0; s < 4; ++s) {
+            MEM_SW(row + static_cast<uint32_t>(s * 12), 0xFFFFFFFFu);
+            MEM_SW(row + static_cast<uint32_t>(s * 12 + 4), 0u);
+            swf(row + static_cast<uint32_t>(s * 12 + 8), 0.0f);
+        }
+        reset_regs();
+        g_ee.r[4].sd[0] = 5;
+        g_ee.r[5].sd[0] = 2;
+        g_ee.fpr[12].f = 0.25f;
+        verify_exact("ContestAwardDamageCredit_first_hit_slot3", f_00202DA8, f_00202DA8_orig, kMemLo, kMemHi);
+        reset_regs();
+        g_ee.r[4].sd[0] = 5;
+        g_ee.r[5].sd[0] = 2;
+        g_ee.fpr[12].f = 0.30f;
+        verify_exact("ContestAwardDamageCredit_repeat_hit_slot3_single_bar", f_00202DA8, f_00202DA8_orig, kMemLo, kMemHi);
+        if (static_cast<int32_t>(MEM_LW(row + 0x18u)) != -1 || static_cast<int32_t>(MEM_LW(row + 0x24u)) != 5) {
+            std::fprintf(stderr, "FAIL: repeat hit on slot 3 duplicated opponent health bar into slot 2\n");
+            return 1;
+        }
     }
 
     // -------------------------------------------------------------------------

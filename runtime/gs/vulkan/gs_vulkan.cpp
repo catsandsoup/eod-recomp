@@ -3820,6 +3820,9 @@ void show(bool vsync, bool fresh_scanout) {
                 std::fprintf(stderr, "[editor-test] Vulkan race scanout present accepted: frame=%llu\n",
                     (unsigned long long)g_frame_no);
             g_stats.presents++;
+        } else {
+            // Minimized or Alt-Tabbed away: still flush recorded GPU work so command buffers never pile up.
+            g_dev->submit(false);
         }
     } else {
         g_dev->submit(false);

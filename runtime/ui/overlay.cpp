@@ -33,8 +33,10 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
     switch (msg) {
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
-        // Alt+Enter and F11 still switch fullscreen
-        if (wp == VK_F11 || (msg == WM_SYSKEYDOWN && wp == VK_RETURN)) return false;
+        // Never eat OS Alt combos (Alt+Tab, Alt+F4, Alt+Space, Alt+Enter) or F11
+        if (wp == VK_F11) return false;
+        if (msg == WM_SYSKEYDOWN && (wp == VK_RETURN || wp == VK_TAB || wp == VK_F4 || wp == VK_SPACE || wp == VK_MENU))
+            return false;
         if (lp & (1 << 30) && wp == VK_F1) return true;  // auto-repeat
         return overlay_key((int)wp, true);
     case WM_KEYUP:

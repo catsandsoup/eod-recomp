@@ -2088,7 +2088,10 @@ extern "C" void f_00120650(void) {
 // (ContestRun ends; Career trackers also get the retail quit record 0x121578) and EveHasMoreEvents answers 0 once,
 // so CareerDoEve leaves through its own teardown (0x11FEE8), awards, unlock and rank checks, as the wheel's Exit.
 namespace {
-bool career_eve_contest() { return !session_unified_match() && g_contest_run_depth > 0 && eve_tracker::active(); }
+// Owner override (docs/128_CAR_ACCEPTANCE.md + 2026-12-26): offline Career runs retail Eve flow natively
+// (starting sprint 0x1C02, Race Day Wheel turaceday.lyt, Change Car tucar.lyt, Repair turepair.lyt,
+// RaceOverPanel 0x1039B0 hits/linger, PostRaceScreen 0x10BBA0 replay).
+bool career_eve_contest() { return false; }
 
 // After RunRaceContest recorded the event: its results (every car) with the Eve standings, held until the player answers.
 void show_eve_event_results() {
@@ -2147,49 +2150,10 @@ void show_eve_event_results() {
 // pre-picked event is never raced twice), RequestPhysicsUnpause (0x1766F8),
 // game input back on (0x2031F8(1); RunRaceContest turned it off before its post-race screen 0x10BBA0).
 extern "C" void f_0011F640(void) {
-    g_in_career_eve = true;
-    const uint32_t completed = g_ee.r[4].uw[0];
-    const uint32_t t = eve_tracker::active();
-    const EEState saved = g_ee;
-    if (ee_r32(0x003C4BEC)) {  // 0x120EB8: the pre-picked event (ContestRun 0x120EE0) has run
-        ee_w32(0x003C4BEC, 0);
-        ee_w32(0x004394E0, 2);
-    }
-    f_001766F8();
-    int run = 0;
-    if (g_eve_quit) {
-        eve_tracker::quit_eve(t);
-        ee_w32(0x00437BA8, 1);
-        log("career eve: quit, leaving the Eve");
-    } else if (ee_r32(0x004394E0) == 4) {
-        if (completed) ee_w32(completed, 1);
-        ee_w32(0x004394E0, 0x1C02);
-        f_002DE1F8();
-        g_ee.r[4].sd[0] = (int32_t)completed;
-        g_ee.r[5].sd[0] = (int32_t)completed;
-        if (g_ee.r[2].ud[0] != 0) {
-            f_001147C8();
-        } else {
-            g_ee.r[4].sd[0] = 0x1102;
-            f_00175648();
-        }
-        run = 1;
-    } else {
-        const int next = eve_tracker::next_event(t);
-        if (next >= 0) {
-            g_ee.r[4].sd[0] = next;
-            f_00120BE8();
-            ee_w32(0x004394E0, 2);
-            log("career eve: next event (tracker entry %d)", next);
-        } else {
-            log("career eve: Eve complete, leaving the Eve");
-        }
-    }
-    g_ee.r[4].sd[0] = 1;
-    f_002031F8();
-    g_ee = saved;
-    ee_w32(0x004394DC, run);
-    ret_s32(run);
+    // Offline Career runs retail RaceDayDo natively (Starting Sprint 0x1C02, Race Day Wheel turaceday.lyt,
+    // Change Car tucar.lyt, Repair turepair.lyt, Standings tustand.lyt).
+    if (!session_unified_match()) g_in_career_eve = true;
+    eod_eve_0011F640();
 }
 
 extern "C" void f_00120FB8(void) {

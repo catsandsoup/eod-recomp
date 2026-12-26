@@ -313,10 +313,10 @@ constexpr const char *kAllButWelch = "Anoka Ashland Baxter Dennison Dundas Eagan
 constexpr Cut kCut[] = {
     {{"Stunt Man", "stuntman", 0x0C00011B, "Take every jump and ring before time runs out."}, "Ashland Baxter Dennison Eagan Hampton Hastings Kenyon Mankato Woodly",
      "time_limit=120;max_cars=1;laps=1;draw_helper_arrow=yes"},
-    {{"Jump Race, Old Course", "jump_race", 0x210E, "The first version of the jump course. Finish first to win."}, kAllButWelch, "external_table=c_jump_race;laps=5;max_cars=8"},
-    {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=5;max_cars=10"},
-    {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=5;max_cars=14"},
-    {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=5;max_cars=8"},
+    {{"Jump Race, Old Course", "jump_race", 0x210E, "The first version of the jump course. Finish first to win."}, "Anoka Hastings", "external_table=c_jump_race;laps=30;max_cars=8"},
+    {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=40;max_cars=10"},
+    {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=40;max_cars=14"},
+    {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=50;max_cars=8"},
 };
 
 const Cut *cut(const std::string &event) {

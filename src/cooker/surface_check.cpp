@@ -30,7 +30,7 @@ struct Overlap {
 using PartPair = std::pair<uint32_t, uint32_t>;  // first < second
 
 // The cooked world pass draws these; everything else (sky, lights, movers) has its own path.
-bool in_world_pass(const A::Model &m) { return m.subtype == 0 || m.subtype == 20; }
+bool in_world_pass(const A::Model &m) { return m.subtype == 0 || m.subtype == 20 || m.subtype == 33; }
 
 std::string name_of(const TrackSurfaces &s, uint32_t material) {
     if (material >= s.materials.size() || s.materials[material].name >= s.strings.size()) return {};

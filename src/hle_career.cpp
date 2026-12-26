@@ -364,9 +364,11 @@ extern "C" void f_003698E8(void) {
     f_003698E8_orig();
     s_lot.clear();
     s_lot_parked = 0;
-    if (!g_config.career_all_cars || !sane(map, 0x248 + 4 * battle_layout::kChassisCapacity)) return;
+    constexpr uint32_t kDavmapChassisCount = 0x7Cu + battle_layout::kDavmapShift;
+    constexpr uint32_t kDavmapChassisBase  = 0x80u + battle_layout::kDavmapShift;
+    if (!g_config.career_all_cars || !sane(map, battle_layout::kDavmapSize)) return;
     uint32_t n = ee_r32(map);
-    if (n < 10 || n > battle_layout::kSetupCapacity || ee_r32(map + 0x244) != n) return;
+    if (n < 10 || n > battle_layout::kSetupCapacity || ee_r32(map + kDavmapChassisCount) != n) return;
     const std::vector<Offer> cat = dealer_catalog();
     for (uint32_t bay = 0; bay < 5; bay++) {
         const uint32_t slot = ee_r32(kShopSlots + 4 * bay);
@@ -389,14 +391,45 @@ extern "C" void f_003698E8(void) {
         }
         if (!driver) break;
         ee_w32(map + 4 + 4 * n, driver);
-        ee_w32(map + 0x248 + 4 * n, o.vehicle);
+        ee_w32(map + kDavmapChassisBase + 4 * n, o.vehicle);
         s_lot.push_back({o, n, kParked + (int)s_lot_parked});
         s_lot_parked++;
         n++;
     }
     ee_w32(map, n);
-    ee_w32(map + 0x244, n);
+    ee_w32(map + kDavmapChassisCount, n);
     LOG(LOG_CORE, "career dealer: lot of %zu cars (%u parked from participant %u)", s_lot.size(), s_lot_parked, s_lot_first_parked);
+}
+
+// DAVMapLoadCustom (0x002E2C20): Malt Shop & Troy's Place save their custom roster via f_002E5E18 -> f_002E2D50
+// in the retail 0xF8 DAVMap layout (m @ +0x7C, chassis[30] @ +0x80) at static 0x004AAFDC. Because battle_layout
+// expanded DAVMap to kDavmapSize (0x888, m @ +0x444, chassis[] @ +0x448), copying only 0xF8 bytes left the grown
+// chassis count/array as uninitialized stack garbage, freezing or crashing Malt Shop / Troy's Place launches.
+extern "C" void f_002E2C20(void) {
+    const uint32_t dst = g_ee.r[4].uw[0];
+    if (!g_ram || ee_r32(0x003D93A0) == 0 || ee_r32(0x004AAFD8) == 0) {
+        g_ee.r[2].ud[0] = 0ull;
+        return;
+    }
+    if (!sane(dst, battle_layout::kDavmapSize)) {
+        g_ee.r[2].ud[0] = 0ull;
+        return;
+    }
+    constexpr uint32_t kCustomDavmap = 0x004AAFDCu;
+    constexpr uint32_t kRetailMax    = 30u;
+    constexpr uint32_t kDstChassisCount = 0x7Cu + battle_layout::kDavmapShift;
+    constexpr uint32_t kDstChassisBase  = 0x80u + battle_layout::kDavmapShift;
+    std::memset(g_ram + dst, 0, battle_layout::kDavmapSize);
+    const uint32_t n = std::min<uint32_t>(ee_r32(kCustomDavmap + 0x00u), kRetailMax);
+    ee_w32(dst + 0x00u, n);
+    for (uint32_t i = 0; i < kRetailMax; ++i)
+        ee_w32(dst + 0x04u + i * 4u, ee_r32(kCustomDavmap + 0x04u + i * 4u));
+    const uint32_t m = std::min<uint32_t>(ee_r32(kCustomDavmap + 0x7Cu), kRetailMax);
+    ee_w32(dst + kDstChassisCount, m);
+    for (uint32_t i = 0; i < kRetailMax; ++i)
+        ee_w32(dst + kDstChassisBase + i * 4u, ee_r32(kCustomDavmap + 0x80u + i * 4u));
+    LOG(LOG_CORE, "career custom roster: relocated DAVMap (n=%u, m=%u) into grown layout at 0x%08X", n, m, dst);
+    g_ee.r[2].sd[0] = 1;
 }
 
 // HomeSpawnLocation(home, out, participant, kind): the appended lot cars start on their parking spots.
@@ -827,75 +860,10 @@ int unified_pick(const unified_results::PickScreen &screen) {
     return id;
 }
 
+extern "C" void f_003711E8_orig(void);
 extern "C" void f_003711E8(void) {
-    ee_w32(0x003E5B54, 0);
-    unified_results::PickScreen eves;
-    eves.title = "CHOOSE AN EVE";
-    if (guest_call(f_002E27F8, 2)) {
-        eves.note = "You have won this Career. There are no Eves left.";
-    } else {
-        const uint32_t rank = guest_call(f_002E0F10, 0);
-        const uint32_t entries = guest_call(f_002E5238, 0);
-        uint32_t listed = 0;
-        for (uint32_t i = 0; i < entries; ++i) {
-            const uint32_t rec = guest_call(f_002E52B8, i);
-            if (!guest_call(f_002E5200, rank, i)) continue;
-            const int eve = (int)ee_r32(rec);
-            if (listed < 41) ee_w32(0x004DD6D8 + 4 * listed, (uint32_t)eve);
-            ++listed;
-            const uint32_t info = guest_call(f_00125558, (uint32_t)eve);
-            std::string track = guest_str(info + 0x08, 32);
-            if (track == "Springfield") track = "Ashland";  // the names every other page uses
-            else if (track == "Bemidji") track = "Hampton";
-            eves.options.push_back({.id = eve, .name = guest_str(info + 0x28, 40), .value = "At " + track,
-                                    .help = "An Eve at " + track + ". The same drivers race you in every event.", .track = track});
-        }
-        ee_w32(0x004DDAA8, std::min<uint32_t>(listed, 41));
-    }
-    for (;;) {
-        std::fprintf(stderr, "[CAREER] Choose Eve: %zu Eves listed in the Unified UI\n", eves.options.size());
-        const int eve = unified_pick(eves);
-        if (eve < 0) {
-            std::fprintf(stderr, "[CAREER] Choose Eve: back to free roam\n");
-            g_ee.r[2].sd[0] = 0;
-            return;
-        }
-        // "Drive which car?" (0x36C0E8, retail 4 rows): every garage car (GarageExpansion up to 16).
-        unified_results::PickScreen cars;
-        cars.title = "WHICH CAR?";
-        cars.cars = true;
-        const int current = (int)guest_call(f_002E2EC8, 0);
-        const int count = (int)guest_call(f_002E1BB0, 0);
-        cars.start = current;  // the car being driven, so a quick confirm never swaps it for the first in the garage
-        for (int slot = 0; slot < count; ++slot) {
-            const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
-            const uint32_t info = guest_call(f_0012A460, vehicle);
-            const std::string name = guest_str(info + 0x08, 32);
-            cars.options.push_back({.id = slot, .name = name, .value = slot == current ? "You are in it now" : "In your garage", .help = "Race this Eve in your " + name + ".", .car = ee_r32(info + 4), .now = slot == current});
-        }
-        const int slot = unified_pick(cars);
-        if (slot == -1) continue;  // explicit Back -> return to Eve list
-        if (slot < 0) {            // Close / Start / Unwind / Headless -> cancel out cleanly
-            std::fprintf(stderr, "[CAREER] Choose Eve: cancelled from car picker\n");
-            g_ee.r[2].sd[0] = 0;
-            return;
-        }
-        if (slot != current) {  // 0x36CEC8: make it the driven car (0x2E2ED8) and swap the free-roam body (0x2E2420)
-            const uint32_t vehicle = ee_r32(guest_call(f_002E4280, (uint32_t)slot) + 4);
-            guest_call(f_002E2ED8, (uint32_t)slot);
-            const EEState saved = g_ee;
-            g_ee.r[4].ud[0] = vehicle;
-            g_ee.r[5].ud[0] = 1;
-            g_ee.r[6].ud[0] = 0;
-            g_ee.r[31].ud[0] = 0;
-            f_002E2420();
-            g_ee = saved;
-        }
-        std::fprintf(stderr, "[CAREER] Choose Eve: Eve %d chosen, garage slot %d\n", eve, slot);
-        guest_call(f_00372160, (uint32_t)eve);  // 0x2E2F38 + 0x2E0D50, as the retail Enter
-        g_ee.r[2].sd[0] = 1;
-        return;
-    }
+    // Owner override (docs/128_CAR_ACCEPTANCE.md + 2026-12-26): offline Career runs retail ChooseEve natively.
+    f_003711E8_orig();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

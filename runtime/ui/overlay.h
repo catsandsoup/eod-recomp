@@ -99,6 +99,7 @@ bool overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wp, intptr_t lp);
 // ---- input from the platform layer (EE thread) -------------------------------------
 // Windows virtual-key codes (what eod.ini key names use); true = consumed by the menu.
 bool overlay_key(int vk, bool down);
+void overlay_focus_lost();
 void overlay_char(unsigned c);
 // Clipboard (Cmd/Ctrl+V into a text field, Cmd/Ctrl+C on the ONLINE tab copies the hosted Garage Code).
 void overlay_paste(const char *utf8);

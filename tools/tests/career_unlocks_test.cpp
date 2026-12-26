@@ -47,6 +47,8 @@ extern "C" void f_00171110() {}
 extern "C" void f_001D94D8() {}
 extern "C" void f_0016FF70_orig() {}
 extern "C" void f_003698E8_orig() {}
+extern "C" void f_003711E8_orig() {}
+extern "C" void f_002E2C20(void);
 
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
@@ -475,6 +477,32 @@ int main() {
     int32_t res = eod::AutoShopPurchasePartWithMultiStage(0, 2);
     check(res == 4, "AutoShopPurchasePartWithMultiStage successfully swaps category 0 part");
     check(eod::CDBupgr_GetCarPart(0, 0, &installed_key) && installed_key == 2, "category 0 part updated to key 2");
+
+    // 6. Malt Shop / Troy's Place custom roster DAVMap relocation (BUG-3: 0xF8 -> 0x888)
+    {
+        constexpr uint32_t kCustomFlag = 0x004AAFD8u;
+        constexpr uint32_t kCustomBuf  = 0x004AAFDCu;
+        constexpr uint32_t kDst        = 0x00024000u;
+        MEM_SW(0x003D93A0u, 1u);
+        MEM_SW(kCustomFlag, 1u);
+        MEM_SW(kCustomBuf + 0x00u, 4u);
+        for (uint32_t i = 0; i < 4; ++i) MEM_SW(kCustomBuf + 0x04u + i * 4u, 100u + i);
+        MEM_SW(kCustomBuf + 0x7Cu, 4u);
+        for (uint32_t i = 0; i < 4; ++i) MEM_SW(kCustomBuf + 0x80u + i * 4u, 200u + i);
+        // Poison destination with stack garbage at the grown +0x444/+0x448 offsets first
+        std::memset(g_ram + kDst, 0xA5, battle_layout::kDavmapSize);
+        g_ee.r[4].uw[0] = kDst;
+        f_002E2C20();
+        check(g_ee.r[2].sd[0] == 1, "f_002E2C20 returns 1 when custom roster active");
+        check(MEM_LW(kDst + 0x00u) == 4u && MEM_LW(kDst + 0x04u) == 100u && MEM_LW(kDst + 0x10u) == 103u,
+              "f_002E2C20 copies driver count and ids");
+        check(MEM_LW(kDst + 0x7Cu + battle_layout::kDavmapShift) == 4u,
+              "f_002E2C20 relocates chassis count m from +0x7C to grown +0x444");
+        check(MEM_LW(kDst + 0x80u + battle_layout::kDavmapShift) == 200u &&
+              MEM_LW(kDst + 0x8Cu + battle_layout::kDavmapShift) == 203u,
+              "f_002E2C20 relocates chassis[] from +0x80 to grown +0x448");
+        check(MEM_LW(kDst + 0x7Cu) == 0u, "f_002E2C20 clears old +0x7C offset");
+    }
 
     if (failures) { std::fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     std::puts("career unlocks: ok");

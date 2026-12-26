@@ -1214,6 +1214,63 @@ int main() {
         CHECK(std::memcmp(&state, &before_bad_delta, sizeof(state)) == 0);
     }
 
+    // BUG-4 regression: Freeplay Eve scoring across changing grid sizes (8 -> 12 -> 14 -> 8 -> Chain slot 0)
+    {
+        auto make_race = [](int total, int player_slot, int player_place) {
+            unified_results::RaceResults r;
+            int next_ai_place = 1;
+            for (int s = 0; s < total; ++s) {
+                unified_results::Entry e;
+                e.slot = s;
+                e.local = (s == player_slot);
+                e.human = e.local;
+                e.driver = e.local ? "player1" : ("AI_" + std::to_string(s));
+                if (e.local) {
+                    e.place = player_place;
+                } else {
+                    if (next_ai_place == player_place) ++next_ai_place;
+                    e.place = next_ai_place++;
+                }
+                r.entries.push_back(e);
+            }
+            return r;
+        };
+        quick_eve::begin("Anoka", {"Jump Race, Old Course", "Gauntlet", "Jump Race", "Demolition Derby", "Chain Race"});
+        // Event 1: 8 cars, player at slot 7, wins 1st (100 pts)
+        quick_eve::racing();
+        auto r1 = make_race(8, 7, 1);
+        quick_eve::took(r1);
+        // Event 2: 12 cars (Gauntlet), player shifts to slot 11, wins 1st (200 pts total)
+        quick_eve::racing();
+        auto r2 = make_race(12, 11, 1);
+        quick_eve::took(r2);
+        quick_eve::same_names(r2);
+        // Event 3: 14 cars, player shifts to slot 13, wins 1st (300 pts total)
+        quick_eve::racing();
+        auto r3 = make_race(14, 13, 1);
+        quick_eve::took(r3);
+        // Event 4: shrinking grid back to 8 cars (slot 7), wins 1st (400 pts total, zero duplicate local rows)
+        quick_eve::racing();
+        auto r4 = make_race(8, 7, 1);
+        quick_eve::took(r4);
+        // Event 5: Chain Race reverses player to slot 0 (14 cars), wins 1st (500 pts total)
+        quick_eve::racing();
+        auto r5 = make_race(14, 0, 1);
+        quick_eve::took(r5);
+
+        int local_rows = 0, player_pts = 0, max_ai_pts = 0;
+        for (const auto &e : quick_eve::now().table) {
+            if (e.local) { ++local_rows; player_pts = e.eve_points; }
+            else max_ai_pts = std::max(max_ai_pts, e.eve_points);
+        }
+        CHECK(local_rows == 1);
+        CHECK(player_pts == 500);
+        CHECK(max_ai_pts < player_pts);
+        // AI slot 7 must NEVER steal "player1" name on Event 2
+        CHECK(r2.entries[7].driver != "player1" && r2.entries[11].driver == "player1");
+        quick_eve::leave();
+    }
+
     std::printf("%s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

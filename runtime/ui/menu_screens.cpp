@@ -201,6 +201,7 @@ class Screens final : public screen_kit::ScreenPage {
         a.push_back(on_off("fullscreen", "Full screen", "Off puts the game in a window you can move.", c.fullscreen, [this] { fx_->fullscreen = true; }));
         a.push_back(range("fov", "Field of view", "How wide the camera sees.", c.fov, eod_fov::kMinFovDeg, eod_fov::kMaxFovDeg, eod_fov::kFovStepDeg,
                           [](int v) { return std::to_string(v) + "\xc2\xb0"; }, [this] { saved(); }));
+        a.push_back(on_off("extra_cameras", "Extra camera views", "Adds far chase, rear, overhead and TV cameras to the view button.", c.extra_cameras));
         a.push_back(choice("smooth", "Picture scaling", "How the picture is fitted to your screen when the sizes differ.", {"Sharp", "Smooth"}, c.smooth_display, [this](int i) { cfg().smooth_display = i != 0; changed(); }));
         b.push_back(on_off("vsync", "VSync", "Stops the picture tearing. Off gives the highest frame rate.", c.vsync, [this] { fx_->vsync = true; saved(); }));
         if (!c.vsync) b.push_back(choice("fps_limit", "Frame limit", "The most frames per second. A limit keeps the computer cooler.", {"Just below screen rate", "No limit", "60", "120", "144", "165", "240"}, limit,

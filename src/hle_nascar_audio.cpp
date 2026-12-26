@@ -573,7 +573,7 @@ bool is_nascar_car(uint32_t car_ptr) {
                                    prof, idx)) {
         return true;
     }
-    if (valt_has_key(trans_sec, "ratio")) {
+    if (valt_has_key(trans_sec, "gear_set")) {
         return true;
     }
     return false;
