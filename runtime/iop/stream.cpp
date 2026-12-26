@@ -36,6 +36,7 @@
 #include "../platform/platform.h"
 #include "custom_music.h"
 #include "iop.h"
+#include "menu_music.h"
 #include "music_core.h"
 #include "music_blocks.h"
 #include "spu2.h"
@@ -437,6 +438,7 @@ void read_bank() {
         disc_read(f.lsn, raw.data(), (uint32_t)raw.size());
         g_bank_lsn = f.lsn;
         g_music_recs = music::parse_bank_music(raw.data(), tab.size());
+        if (f.synthetic.empty()) menu_music::set_bank(f.host_path, g_music_recs);
         LOG(LOG_SND, "stream: SPEECH.BNK at lsn %u, %zu music records", f.lsn, g_music_recs.size());
         return;
     }
@@ -541,6 +543,7 @@ void iop_stream_init() {
             memcpy(g_cfg, buf, sizeof g_cfg);
             if (g_cfg[1] != 4) WARN("stream: protocol version %u (expected 4)", g_cfg[1]);
             build_disc();
+            if (!g_bank_read) read_bank();
             memset(buf, 0, kMaxToc * 24);
             for (size_t i = 0; i < g_toc.size(); i++) {
                 uint8_t *e = buf + i * 24;

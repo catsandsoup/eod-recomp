@@ -292,12 +292,12 @@ int main() {
     in = none(); in.prev_tab = true;
     for (int i = 0; i < 7 && !shows(m, "sfxvolume"); ++i) m.update(in);
     CHECK(shows(m, "sfxvolume"));
-    CHECK(cfg.menu_music_volume == 0 && cfg.music_volume == 100 && cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
+    CHECK(cfg.menu_music_volume == 10 && cfg.music_volume == 100 && cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
     fx = turn(m, "volume", 1);
     CHECK(cfg.volume == 100);
     fx = turn(m, "volume", -1);
     CHECK(cfg.volume == 95 && fx.audio && m.dirty());
-    turn(m, "menumusicvolume", -1);
+    for (int i = 0; i < 3; ++i) turn(m, "menumusicvolume", -1);
     CHECK(cfg.menu_music_volume == 0 && words(m, "menumusicvolume").find("0%") != std::string::npos);
     fx = turn(m, "menumusicvolume", 1);
     CHECK(cfg.menu_music_volume == 5 && fx.audio && cfg.music_volume == 100);
@@ -316,7 +316,7 @@ int main() {
     CHECK(!cfg.lower_game_during_voice && cfg.voice_volume == 200);
     Config heard = cfg;
     fx = reset_page(m);
-    CHECK(fx.audio && cfg.voice_volume == 100 && cfg.lower_game_during_voice && cfg.volume == 100 && cfg.menu_music_volume == 0 && cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
+    CHECK(fx.audio && cfg.voice_volume == 100 && cfg.lower_game_during_voice && cfg.volume == 100 && cfg.menu_music_volume == 10 && cfg.engine_volume == 100 && cfg.sfx_volume == 100 && cfg.announcer_volume == 100);
 
     // Controls: a key is waited for, Esc leaves it; two seats swap; sticks shape
     m.set_tab(Tab::Inputs);
@@ -390,7 +390,7 @@ int main() {
         std::ofstream(root / "old.ini") << "[Audio]\nMusicVolume=35\nVolume=70\n";
         Config old;
         CHECK(config_load((root / "old.ini").string(), old));
-        CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.menu_music_volume == 0 && old.music_volume == 35 && old.engine_volume == 100 && old.sfx_volume == 100 && old.announcer_volume == 100 && old.volume == 70);
+        CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.menu_music_volume == 10 && old.music_volume == 35 && old.engine_volume == 100 && old.sfx_volume == 100 && old.announcer_volume == 100 && old.volume == 70);
     }
     fx = reset_page(m);
     CHECK(fx.save && cfg.career_money && cfg.career_free_swap && cfg.career_killable && !cfg.cheat_chickens && !cfg.cheat_turbo);

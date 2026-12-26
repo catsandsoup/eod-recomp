@@ -30,6 +30,8 @@ void spu2_set_callbacks(void (*trans_done)(int channel), void (*irq)(int core));
 
 // Produces the audio due since the last call (wall clock driven).
 void spu2_update();
+// While the game is held behind a menu nothing above runs: keeps the menu music and menu sounds going.
+void spu2_held_update();
 // Forget the audio due while the game was held (in-game menu): resume without a drop.
 void spu2_skip_held_time();
 

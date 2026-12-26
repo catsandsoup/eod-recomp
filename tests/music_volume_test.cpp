@@ -13,9 +13,11 @@ bool platform_audio_open(int){return false;}
 void platform_audio_submit(const int16_t*,int){}
 int platform_audio_queued_frames(){return 0;}
 void overlay_mix_audio(int16_t*,int){}
+std::atomic<bool> g_movie_playing{false};
 namespace custom_music {
 static int test_host_slot=-1;
 void host_begin_block(){}
+std::vector<menu_music::Own> ready_files(){return {};}
 bool host_active(int slot){return slot==test_host_slot;}
 bool host_frame(int slot,int& l,int& r){l=r=12000;return host_active(slot);}
 }
@@ -40,19 +42,19 @@ static int sample(int volume,int voice,bool song,bool custom=false,bool in_race=
 }
 
 int main() {
- // 1. Defaults: Menu Music is strictly OFF (0%) by default while all other channels default to 100%.
+ // 1. Defaults: menu music is quiet, everything else full.
  {
   Config def;
-  assert(def.menu_music_volume==0);
+  assert(def.menu_music_volume==10);
   assert(def.music_volume==100);
   assert(def.engine_volume==100);
   assert(def.sfx_volume==100);
   assert(def.announcer_volume==100);
  }
 
- // 2. Menu Music stays strictly ZERO by default (menu_music_volume=0) even while Race/Custom Music=100%.
+ // 2. At 0% the menus are silent even while Race/Custom Music=100%.
  {
-  g_config=Config();
+  g_config=Config(); g_config.menu_music_volume=0;
   assert(g_config.menu_music_volume==0 && g_config.music_volume==100);
   // Stock music on voice 1 (Channel 1 ring 0x1F4000..0x1FC000): silent with or without music_blocks tag.
   assert(sample_voice(0,1,0x1F4000,0x1F4000,true,false,false,false)==0);
@@ -79,8 +81,8 @@ int main() {
   g_config.menu_music_volume=100;
   assert(sample_voice(0,1,0x1F4000,0x1F4000,true,false,false,false)==race_stock);
   // Retail menu music (song.sfx via Music::Play f_0023CE80) plays as a regular SPU2 SRAM voice
-  // (Core 0/1 Voice 2..23), NOT on Stream Channel 1. It MUST be strictly silent by default
-  // (menu_music_volume=0) even while sfx_volume=100, music_volume=100, and even if in_race=true.
+  // (Core 0/1 Voice 2..23), NOT on Stream Channel 1. It MUST be strictly silent
+  // at menu_music_volume=0 even while sfx_volume=100, music_volume=100, and even if in_race=true.
   constexpr uint32_t kMenuSongSsa=0x050000;
   assert(sample_voice(0,5,kMenuSongSsa,kMenuSongSsa,false,false,false,false,true)==0);
   assert(sample_voice(1,3,kMenuSongSsa,kMenuSongSsa,false,false,false,true,true)==0);
@@ -95,7 +97,7 @@ int main() {
   g_config.sfx_volume=0; g_config.music_volume=0;
   assert(sample_voice(0,5,kMenuSongSsa,kMenuSongSsa,false,false,false,false,true)==menu_sfx_half);
   // Resetting menu_music_volume back to 0 silences song.sfx even with sfx_volume=100 & music_volume=100.
-  g_config=Config();
+  g_config=Config(); g_config.menu_music_volume=0;
   assert(sample_voice(0,5,kMenuSongSsa,kMenuSongSsa,false,false,false,false,true)==0);
   // Overwriting SPU2 SRAM clears menu_music_ssa classification so reused slots act as normal SFX.
   spu2_init();
@@ -169,5 +171,30 @@ int main() {
  sample(100,0,true);const uint8_t zero[16]{};
  spu2_sram_write(music_blocks::first,zero,sizeof zero);
  assert(!music_blocks::contains(music_blocks::first));
+ // 6. The menus' own player: every song once, silent at 0, fades out for a race and carries on after it.
+ {
+  const char *path="menu_music_test.bnk";
+  FILE *f=fopen(path,"wb");assert(f);
+  for(int song=0;song<2;++song)for(int b=0;b<128*200;++b){uint8_t block[16]={0,0};for(int i=2;i<16;++i)block[i]=song?0x22:0x11;fwrite(block,1,16,f);}
+  fclose(f);
+  const uint32_t bytes=128*200*16;
+  menu_music::set_bank(path,{{1,0,bytes},{2,bytes/2048,bytes}});
+  assert(menu_music::ready());
+  g_config=Config();g_config.menu_music_volume=100;
+  // The game's own loop makes way for the player.
+  assert(sample_voice(0,5,0x050000,0x050000,false,false,false,false,true)==0);
+  std::vector<int16_t> out(48000*2);
+  const auto play=[&](bool wanted,int volume){std::fill(out.begin(),out.end(),int16_t(0));menu_music::mix(out.data(),48000,wanted,volume);return int(out[out.size()-2]);};
+  assert(play(true,0)==0);
+  const int first=play(true,100);assert(first==4096||first==8192);
+  assert(std::abs(play(true,10)*10-first)<=10);
+  assert(play(false,100)==0&&out[100]!=0);  // fades, not cut
+  assert(play(false,100)==0&&out[100]==0);
+  assert(play(true,100)==first);            // the same song goes on
+  bool other=false;for(int i=0;i<40;++i)other|=play(true,100)==(first==4096?8192:4096);
+  assert(other);
+  menu_music::reset();assert(!menu_music::ready());
+  std::remove(path);
+ }
  std::puts("Granular audio & menu music volume real mixer checks passed");
 }

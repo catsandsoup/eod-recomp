@@ -98,7 +98,7 @@ struct Config {
     bool first_run_done = false; // the first menu open shows the accessibility settings before HOME
     // [Audio]
     bool audio = true;
-    int menu_music_volume = 0;   // music in menus, hubs, and garages (0 = OFF by default)
+    int menu_music_volume = 10;  // music in menus, hubs, and garages
     int music_volume = 100;      // in-race and custom soundtrack volume (0-100 percent)
     int engine_volume = 100;     // vehicle engine audio (0-100 percent)
     int sfx_volume = 100;        // collisions, tires, explosions, crowd, UI effects (0-100 percent)

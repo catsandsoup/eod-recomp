@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "menu_music.h"
+
 namespace custom_music {
 
 enum class State { Pending, Scanning, Ready, Skipped, Protected };
@@ -41,6 +43,7 @@ void set_packs(std::vector<Pack> packs);
 std::vector<Song> songs();
 Progress progress();
 int ready_count();  // decoded and enabled
+std::vector<menu_music::Own> ready_files();  // those songs in the cache, for the menus
 void set_enabled(const std::string &rel, bool on);
 std::string root_dir();
 

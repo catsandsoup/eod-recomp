@@ -374,6 +374,13 @@ int ready_count() {
     for (const Song &s : g.songs) n += s.state == State::Ready && s.enabled;
     return n;
 }
+std::vector<menu_music::Own> ready_files() {
+    std::lock_guard<std::mutex> lk(g.m);
+    std::vector<menu_music::Own> out;
+    for (size_t i = 0; i < g.songs.size() && i < g.keys.size(); i++)
+        if (g.songs[i].state == State::Ready && g.songs[i].enabled) out.push_back({cache_path(g.keys[i]), g.songs[i].gain});
+    return out;
+}
 void set_enabled(const std::string &rel, bool on) {
     std::lock_guard<std::mutex> lk(g.m);
     for (Song &s : g.songs)

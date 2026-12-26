@@ -9,6 +9,7 @@
 #include "spu2.h"
 
 #include "custom_music.h"
+#include "menu_music.h"
 #include "music_core.h"
 
 #include <algorithm>
@@ -26,6 +27,8 @@
 #include "../platform/platform.h"
 #include "../ui/overlay.h"
 #include "../core/prof.h"
+
+extern std::atomic<bool> g_movie_playing;  // hle_movie.cpp
 
 namespace {
 
@@ -296,9 +299,9 @@ void adma_sample(Core &c, int ch, int &l, int &r) {
 void mix(int16_t *out, int frames) {
     if (frames <= 0) return;
     custom_music::host_begin_block();  // publishes a custom song the loader thread finished
-    const int eff_menu_music_vol = std::clamp(g_config.menu_music_volume, 0, 100);
-    const int eff_music_vol = std::clamp(
-        g_in_race.load(std::memory_order_relaxed) ? g_config.music_volume : g_config.menu_music_volume, 0, 100);
+    // The menus play every song (menu_music.h); the game's one short menu loop only stands in when there are none.
+    const int eff_menu_music_vol = menu_music::ready() ? 0 : std::clamp(g_config.menu_music_volume, 0, 100);
+    const int eff_music_vol = g_in_race.load(std::memory_order_relaxed) ? std::clamp(g_config.music_volume, 0, 100) : eff_menu_music_vol;
     const int eff_engine_vol = std::clamp(g_config.engine_volume, 0, 100);
     const int eff_sfx_vol = std::clamp(g_config.sfx_volume, 0, 100);
     const int eff_announcer_vol = std::clamp(g_config.announcer_volume, 0, 100);
@@ -710,7 +713,42 @@ bool spu2_is_menu_music_ssa(uint32_t ssa) {
     return g_menu_music_ssa.test((ssa & (kRamSize - 1)) >> 4);
 }
 
+// The last steps of every block: the menus' music, the overall volume, menu sounds and voices, then the device.
+static bool finish(std::vector<int16_t> &buf, int frames) {
+    menu_music::mix(buf.data(), frames, !g_in_race.load(std::memory_order_relaxed) && !g_movie_playing.load(std::memory_order_relaxed), g_config.menu_music_volume);
+    if (g_config.volume < 100) {
+        int v = g_config.volume * 256 / 100;
+        for (int16_t &x : buf) x = (int16_t)((x * v) >> 8);
+    }
+    overlay_mix_audio(buf.data(), frames);  // the front end's menu sounds (runtime/ui)
+    if (g_config.mono) for (size_t i = 0; i + 1 < buf.size(); i += 2) buf[i] = buf[i + 1] = int16_t((int(buf[i]) + buf[i + 1]) / 2);
+    dump_audio(buf.data(), frames);
+    // (Sound can be switched on and off in the in-game menu)
+    static bool tried = g_audio_open;
+    if (!g_audio_open && !tried && g_config.audio) {
+        tried = true;
+        g_audio_open = platform_audio_open(kRate);
+    }
+    const bool submit = g_audio_open && g_config.audio && platform_audio_queued_frames() < kRate / 5;
+    if (submit) platform_audio_submit(buf.data(), frames);
+    return submit;
+}
+
+static uint64_t g_held_at = 0;  // when the held menus were last fed; 0 while the game runs
+
+void spu2_held_update() {
+    const uint64_t now = platform_time_us();
+    if (!g_t0) return;
+    int frames = g_held_at ? int(std::min<uint64_t>((now - g_held_at) * kRate / 1000000, kRate / 10)) : kRate / 10;
+    if (g_held_at && g_audio_open && platform_audio_queued_frames() < kRate / 15) frames += kRate / 30;  // running low
+    g_held_at = now;
+    static std::vector<int16_t> buf;
+    buf.assign((size_t)frames * 2, 0);
+    finish(buf, frames);
+}
+
 void spu2_skip_held_time() {
+    g_held_at = 0;
     if (g_t0) g_produced = (platform_time_us() - g_t0) * kRate / 1000000;
 }
 
@@ -738,21 +776,7 @@ void spu2_update() {
     static std::vector<int16_t> buf;
     buf.resize((size_t)frames * 2);
     mix(buf.data(), frames);
-    if (g_config.volume < 100) {
-        int v = g_config.volume * 256 / 100;
-        for (int16_t &x : buf) x = (int16_t)((x * v) >> 8);
-    }
-    overlay_mix_audio(buf.data(), frames);  // the front end's menu sounds (runtime/ui)
-    if (g_config.mono) for (size_t i = 0; i + 1 < buf.size(); i += 2) buf[i] = buf[i + 1] = int16_t((int(buf[i]) + buf[i + 1]) / 2);
-    dump_audio(buf.data(), frames);
-    // (Sound can be switched on and off in the in-game menu)
-    static bool tried = g_audio_open;
-    if (!g_audio_open && !tried && g_config.audio) {
-        tried = true;
-        g_audio_open = platform_audio_open(kRate);
-    }
-    const bool submit = g_audio_open && g_config.audio && platform_audio_queued_frames() < kRate / 5;
-    if (submit) platform_audio_submit(buf.data(), frames);
+    const bool submit = finish(buf, frames);
     if (timing_trace) {
         auto &s = eod_timing::state();
         s.audio_mixed += frames;
