@@ -1875,7 +1875,7 @@ struct Session::Impl {
             }
         }
         out.custom_json = mutator::serialize_gametype_json(cfg);
-        out.summary_lines.push_back(preset_id < mutator::preset_count() ? mutator::preset_description(preset_id) : "Custom Gametype");
+        out.summary_lines.push_back(preset_id < mutator::preset_count() ? mutator::preset_description(preset_id) : "Your own rules.");
         if (!out.uses_weapons) out.summary_lines.push_back("Weapons: OFF (Mode Enforced)");
         else if (out.feat_bits & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR))
             out.summary_lines.push_back("Weapons: Chickens ON");
@@ -1896,7 +1896,7 @@ struct Session::Impl {
             ok = mutator::build_preset(gametype_preset, cfg);
         } else {
             cfg.id = "standard";
-            cfg.name = "Standard (Vanilla)";
+            cfg.name = "Standard";
             ok = true;
         }
         if (!ok) return;

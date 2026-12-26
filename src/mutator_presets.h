@@ -29,24 +29,24 @@ inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id !
 
 inline const char *preset_label(uint8_t id) {
     switch (id) {
-    case PRESET_STANDARD:        return "STANDARD (VANILLA)";
-    case PRESET_TIPS_TAG:        return "TIPS (TAG)";
-    case PRESET_INFECTION:       return "INFECTION (TAG)";
-    case PRESET_DESTRUCTIONWARE: return "DESTRUCTIONWARE";
-    case PRESET_FIESTA_ROULETTE: return "FIESTA ROULETTE";
-    case PRESET_CUSTOM_JSON:     return "CUSTOM JSON";
-    default:                     return "STANDARD (VANILLA)";
+    case PRESET_STANDARD:        return "Standard";
+    case PRESET_TIPS_TAG:        return "Tips";
+    case PRESET_INFECTION:       return "Infection";
+    case PRESET_DESTRUCTIONWARE: return "DestructionWare";
+    case PRESET_FIESTA_ROULETTE: return "Fiesta Roulette";
+    case PRESET_CUSTOM_JSON:     return "Custom rules";
+    default:                     return "Standard";
     }
 }
 
 inline const char *preset_description(uint8_t id) {
     switch (id) {
-    case PRESET_STANDARD:        return "Vanilla retail rules with no custom mutator overlay.";
-    case PRESET_TIPS_TAG:        return "Hot Potato Elimination: 1 random car starts IN with a 25s fuse. Tap to pass it (3.5s immunity); hit 0s and you're out!";
-    case PRESET_INFECTION:       return "Halo-style Infection tag: Alpha Infected hunts Survivors. Contact converts!";
-    case PRESET_DESTRUCTIONWARE: return "Fast 25s micro-rounds: Low-G Chicken Sumo, One-Hit Suicide & Raining Chickens.";
-    case PRESET_FIESTA_ROULETTE: return "Randomizes weapons, gravity, mass, grip & speed traits every 20 seconds.";
-    case PRESET_CUSTOM_JSON:     return "Loads EOD_GAMETYPE_JSON or mods/gametypes/custom.json (falls back to DestructionWare).";
+    case PRESET_STANDARD:        return "The original rules.";
+    case PRESET_TIPS_TAG:        return "One car is tagged. Hit another car to pass it on before time runs out.";
+    case PRESET_INFECTION:       return "One car starts infected. Every car it hits is infected too.";
+    case PRESET_DESTRUCTIONWARE: return "The rules change every 25 seconds.";
+    case PRESET_FIESTA_ROULETTE: return "Weapons, gravity and grip change every 20 seconds.";
+    case PRESET_CUSTOM_JSON:     return "Your own rules.";
     default:                     return "";
     }
 }

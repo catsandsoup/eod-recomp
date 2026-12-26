@@ -3478,10 +3478,31 @@ bool Studio::apply_racing_preset(const std::string &preset_id, bool additive) {
     if (source_read_only_) return false;
     const std::string id = to_lower_ascii(preset_id);
     if (id != "racing_stripes" && id != "two_tone" && id != "side_stripes" &&
-        id != "m3_gtr" && id != "reset_stock") {
+        id != "m3_gtr" && id != "reset_stock" && id != "start_blank") {
         return false;
     }
-    if (additive && id == "m3_gtr") return false;
+    if (additive && (id == "m3_gtr" || id == "start_blank")) return false;
+    if (id == "start_blank") {
+        preview_override_active_ = false;
+        push_undo_snapshot();
+        layers_.clear();
+        layer_rasters_.clear();
+        part_coats_ = {};
+        Layer fill;
+        fill.id = next_layer_id_++;
+        fill.name = std::string("Base ") + finish_kind_name(active_finish_);
+        fill.kind = "fill";
+        fill.visible = true;
+        fill.color_rgba = color_rgba_ | 0xFFu;
+        fill.finish = active_finish_;
+        fill.material = material_properties(active_finish_);
+        fill.pbr = true;
+        fill.opacity = 1.0f;
+        layers_.push_back(std::move(fill));
+        dirty_ = true;
+        composite_and_upload();
+        return true;
+    }
     if (id == "reset_stock") {
         if (additive) return false;
         const auto existing = std::find_if(stock_paints_.begin(), stock_paints_.end(), [&](const auto &stock) {
@@ -5322,6 +5343,62 @@ bool Studio::apply_saved_revision(const std::string &id) {
     discard_autosave();
     fs::remove_all(store_root / host_path(stem) / host_path(draft_id()), ec);
     fs::remove_all(store_root / host_path(stem) / (".backup_" + draft_id()), ec);
+    return true;
+}
+
+bool Studio::delete_design(const std::string &car_stem, const std::string &design_id) {
+    namespace fs = std::filesystem;
+    const std::string stem = sanitize_stem(car_stem);
+    if (stem.empty() || !valid_design_id(design_id)) return false;
+    const fs::path store_root = host_path(user_data_root()) / "liveries";
+    const fs::path target = store_root / host_path(stem) / host_path(design_id);
+    std::error_code ec;
+    if (!fs::exists(target, ec)) return false;
+    fs::remove_all(target, ec);
+    if (ec) return false;
+    fs::remove_all(store_root / host_path(stem) / (".backup_" + design_id), ec);
+
+    // Clean any garage_bindings.json entries pointing at the deleted design.
+    const fs::path bindings_path = store_root / "garage_bindings.json";
+    if (fs::exists(bindings_path, ec)) {
+        std::string existing;
+        JsonVal root;
+        if (read_text_file(bindings_path, existing) && parse_json(existing, root)) {
+            if (const JsonVal *b = root.find("bindings"); b && b->type == JsonVal::Object) {
+                std::unordered_map<std::string, std::pair<std::string, std::string>> bindings_map;
+                bool changed = false;
+                for (const auto &[k, val] : b->obj) {
+                    const std::string cs = val.find("car_stem") ? val.find("car_stem")->as_str() : "";
+                    const std::string did = val.find("design_id") ? val.find("design_id")->as_str() : "";
+                    if (cs == stem && did == design_id) {
+                        changed = true;
+                        continue;
+                    }
+                    if (!cs.empty() && !did.empty()) bindings_map[k] = {cs, did};
+                }
+                if (changed) {
+                    std::ostringstream bj;
+                    bj << "{\n  \"schema_version\": 1,\n  \"bindings\": {\n";
+                    size_t idx = 0;
+                    for (const auto &[k, val] : bindings_map) {
+                        bj << "    " << json_escape(k) << ": { \"car_stem\": " << json_escape(val.first)
+                           << ", \"design_id\": " << json_escape(val.second) << " }"
+                           << (++idx < bindings_map.size() ? "," : "") << "\n";
+                    }
+                    bj << "  }\n}\n";
+                    const fs::path binding_tmp = store_root / (".bindings_" + revision_id() + ".tmp");
+                    if (write_text_file(binding_tmp, bj.str())) {
+                        fs::rename(binding_tmp, bindings_path, ec);
+                        if (ec) { std::error_code ignored; fs::remove(binding_tmp, ignored); }
+                    }
+                }
+            }
+        }
+    }
+    if (design_id_ == design_id && car_stem_ == stem) {
+        design_id_.clear();
+        dirty_ = true;
+    }
     return true;
 }
 

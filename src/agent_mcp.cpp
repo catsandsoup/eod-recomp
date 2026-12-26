@@ -1425,8 +1425,10 @@ private:
         call("game_click", {{"widget", "ps_tab_vinyls"}});
         // The first visit may still be building the packs, with the list locked until they are in.
         const auto open_list = [&] { const Json ui = call("game_ui", Json::object()).data; for (const Json &w : ui["widgets"]) if (w.value("id", "") == "ps_vinyl_shelf") return w.value("enabled", false); return false; };
-        for (int n = 0; n < 90 && !open_list(); ++n) sleep_ms(1000);
-        call("game_click", {{"widget", "ps_vinyl_shelf"}});
+        // Without any pack there is one shelf and nothing to open.
+        bool listed = open_list();
+        for (int n = 0; n < 20 && !listed; ++n) { sleep_ms(1000); listed = open_list(); }
+        if (listed) call("game_click", {{"widget", "ps_vinyl_shelf"}});
         if (const bool packs = has("ps_vinyl_shelf_1"); packs) {
             const Json tree = call("game_ui", Json::object()).data;
             std::string shelf = "ps_vinyl_shelf_1";

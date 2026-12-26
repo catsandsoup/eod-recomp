@@ -36,6 +36,9 @@ std::string number(int n) { return std::to_string(n); }
 std::string line(const Dare &d, const char *who = "you drive") {
     return std::string(d.track) + ", " + number(d.cars) + " cars" + (d.laps ? ", " + number(d.laps) + " laps" : "") + ", " + who + " the " + car_name(d.car) + ".";
 }
+// The dare in one line: the event, where, and in what.
+std::string brief(const Dare &d) { return std::string(d.name) + " at " + d.track + " in the " + car_name(d.car) + "."; }
+std::string field(const Dare &d) { return number(d.cars) + " cars" + (d.laps ? ", " + number(d.laps) + " laps" : "") + "."; }
 std::vector<const Dare *> in_circuit(int c) {
     std::vector<const Dare *> out;
     for (const Dare &d : dares::all()) if (d.circuit == c) out.push_back(&d);
@@ -316,8 +319,8 @@ class DaresPage final : public frontend::HubPage, page_kit::Kit {
         } else if (view_ == View::Dares) {
             const Dare &d = dare(t->item);
             w.kind = dares::circuit_name(d.circuit);
-            w.about = t->locked ? closed_because(d) : d.about;
-            w.meta = line(d) + (t->tick ? " Won." : "");
+            w.about = t->locked ? closed_because(d) : brief(d);
+            w.meta = field(d) + (t->tick ? " Won." : "");
             if (t->tick) w.meta_col = kGood;
             if (t->locked) return w;
             w.button = picking_ ? "Choose" : t->tick ? "Play again" : "Play";

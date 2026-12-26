@@ -153,9 +153,6 @@ void Menu::activate_home_card(int idx, Effects &fx) {
         session_kind_ = game_frontend::SessionKind::Solo;
         sub_screen_ = SubScreen::None;
         break;
-    case 3: // TRACK EDITOR
-        fx.open_editor = true;
-        break;
     case 4: // SETTINGS & GRAPHICS
         set_tab(Tab::Graphics);
         break;
@@ -412,10 +409,10 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
         // track when it offers the mode, else the first track that does. Battle (4 AI)/(8 AI)
         // collapse to one "Battle": AI BOTS sets the car count.
         static const struct { const char *name; const char *desc; } kDesc[] = {
-            {"Battle", "Open-arena combat. Set AI BOTS and KILLS TO WIN below."},
-            {"No-Rules Race", "Full-contact oval & dirt racing."},
-            {"Figure-8 Jump Race", "High-speed intersection mayhem."},
-            {"Demolition Derby", "Last car running in the pit."},
+            {"Battle", "Wreck other cars to score. First to the target wins."},
+            {"No-Rules Race", "A race with full contact. Finish first to win."},
+            {"Figure-8 Jump Race", "A crossing and a jump on every lap. Finish first to win."},
+            {"Demolition Derby", "Wreck the other cars to score. Most points wins."},
         };
         auto norm = [](const std::string &e) { return e.compare(0, 8, "Battle (") == 0 ? std::string("Battle") : e; };
         std::vector<std::string> names, arts;
@@ -450,7 +447,7 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             it.id = "custom:" + m.id;
             it.title = upper(m.name);
             it.subtitle = m.description;
-            it.badge = "CUSTOM JSON";
+            it.badge = "My mode";
             it.track_art = m.default_track.empty() ? "Anoka" : m.default_track;
             it.is_custom_mode = true;
             seen_modes.push_back(m.id);
@@ -462,15 +459,15 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             it.id = "custom:" + g.config.id;
             it.title = upper(g.config.name.empty() ? g.config.id : g.config.name);
             it.subtitle = g.filename;
-            it.badge = "CUSTOM JSON";
+            it.badge = "My mode";
             it.track_art = g.config.default_track.empty() ? "Anoka" : g.config.default_track;
             it.is_custom_mode = true;
             out.push_back(std::move(it));
         }
         BrowserItem add;
         add.id = "save_new_mode";
-        add.title = "+ SAVE CURRENT AS NEW MODE";
-        add.subtitle = "Writes current ruleset to mods/gametypes/<id>.json";
+        add.title = "Save as my own mode";
+        add.subtitle = "Saves these rules as a mode.";
         add.badge = "CREATE";
         add.track_art = offline_track_.empty() ? "Anoka" : offline_track_;
         add.is_save_new = true;
@@ -580,7 +577,7 @@ void Menu::sync_draft_from_preset(uint8_t preset_id) {
     if (mutator::build_preset(preset_id, cfg)) { sync_draft_from_config(cfg, preset_id); return; }
     cfg = {};
     cfg.id = "standard";
-    cfg.name = "Standard (Vanilla)";
+    cfg.name = "Standard";
     sync_draft_from_config(cfg, preset_id);
     mutator_draft_.uses_weapons = true;
     mutator_draft_.custom_json.clear();
@@ -619,12 +616,12 @@ void Menu::sync_draft_from_config(const mutator::GametypeConfig &cfg, uint8_t pr
     mutator_draft_.custom_json = mutator::serialize_gametype_json(cfg);
     mutator_draft_.summary_lines.clear();
     mutator_draft_.summary_lines.push_back(mutator::preset_description(preset_id));
-    if (!mutator_draft_.uses_weapons) mutator_draft_.summary_lines.push_back("Weapons: OFF (Mode Enforced)");
+    if (!mutator_draft_.uses_weapons) mutator_draft_.summary_lines.push_back("No weapons");
     else if (mutator_draft_.feat_bits & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR))
-        mutator_draft_.summary_lines.push_back("Weapons: Chickens ON");
+        mutator_draft_.summary_lines.push_back("Chicken launchers on");
     if (mutator_draft_.rule_flags & mutator::RF_TIPS_TAG) {
         char buf[64];
-        snprintf(buf, sizeof buf, "Personal Fuse: %.0fs | Immunity: 3.5s", mutator_draft_.tips_fuse_sec);
+        snprintf(buf, sizeof buf, "%.0f seconds to pass it on", mutator_draft_.tips_fuse_sec);
         mutator_draft_.summary_lines.push_back(buf);
     }
     draft_base_ = mutator_draft_;

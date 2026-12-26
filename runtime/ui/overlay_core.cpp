@@ -226,7 +226,6 @@ std::string g_paste;
 float g_mx = -1, g_my = -1, g_wheel;
 bool g_mouse_moved, g_click, g_mouse_down;
 race_screens::Area g_status_retry_rect{};
-bool g_editor_return_to_menu = false;
 bool g_shift;
 bool g_ctrl;
 bool g_alt;
@@ -405,7 +404,7 @@ struct PaintStudioUiState {
     std::string scalar_label;
     bool scalar_transaction = false, scalar_replace = false;
     PaintMode scalar_return_mode=PaintMode::Browse;
-    std::string pending_preset, pending_design, pending_stem;
+    std::string pending_preset, pending_design, pending_stem, delete_armed;
     uint32_t pending_stock = 0;
     std::string import_path, folder;
     std::string import_part;
@@ -1293,7 +1292,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImGui::PushID(id.c_str());ImGui::BeginDisabled(!enabled);
         using Tone=paint_ui::kit::ControlTone;
         const bool primary=id=="ps_modal_save"||id=="ps_custom_apply"||id=="ps_stamp_vinyl"||id=="ps_transform_apply"||id=="ps_wear_apply"||id=="ps_gallery_publish"||id=="ps_gallery_view_design"||id=="ps_import_confirm"||id=="ps_import_decal"||id=="ps_room_send"||id=="ps_camera_done"||id=="ps_save_as_confirm"||id=="garage_part_confirm"||id=="ps_replace_confirm";
-        const bool destructive=id=="ps_modal_discard"||id=="ps_exit"||id.starts_with("ps_layer_del_")||id=="ps_gallery_unlist";
+        const bool destructive=id=="ps_modal_discard"||id=="ps_exit"||id.starts_with("ps_layer_del_")||id=="ps_stack_del"||id=="ps_replace_delete"||id=="ps_gallery_unlist";
         const auto tone=primary?Tone::Primary:id=="ps_save"?Tone::Saved:destructive?Tone::Destructive:Tone::Neutral;
         ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(0,0,0,0));
@@ -2335,11 +2334,11 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     }
                 }
             } else if(s.tab==PaintTab::Presets) {
-                static constexpr const char *presets[]={"racing_stripes","two_tone","side_stripes","m3_gtr","reset_stock"};
-                static constexpr const char *labels[]={"Racing stripes","Two-tone","Side stripes","M3 GTR","Restore stock"};
-                static constexpr const char *ids[]={"ps_preset_racing_stripes","ps_preset_two_tone","ps_preset_side_stripes","ps_preset_m3_gtr","ps_preset_reset_stock"};
+                static constexpr const char *presets[]={"racing_stripes","two_tone","side_stripes","m3_gtr","reset_stock","start_blank"};
+                static constexpr const char *labels[]={"Racing stripes","Two-tone","Side stripes","M3 GTR","Restore stock","Start blank"};
+                static constexpr const char *ids[]={"ps_preset_racing_stripes","ps_preset_two_tone","ps_preset_side_stripes","ps_preset_m3_gtr","ps_preset_reset_stock","ps_preset_start_blank"};
                 const auto *gtr=ps_m3_gtr();
-                for(int i=0;i<5;++i){
+                for(int i=0;i<6;++i){
                     if(i==3&&!gtr)continue;  // needs the vinyl pack it comes in
                     const bool clicked=button(ids[i],"##preset",{-1,60*px});
                     widgets.back().label=labels[i];
@@ -2429,11 +2428,9 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 if(button("ps_tab_tools","Brush tools",{0,32*px}))ps_switch_tab(studio,PaintTab::Tools);
                 ImGui::SameLine();if(button("ps_tab_text","Text / Numbers",{0,32*px}))ps_switch_tab(studio,PaintTab::Text);
                 for(int i=0;i<12;++i){if(i%6)ImGui::SameLine();ImGui::PushID(i);const bool clicked=color_widget("##artColor",kPaintColors[i],{34*px,26*px},s.art_color==kPaintColors[i]);if(register_item("ps_vinyl_swatch_"+std::to_string(i),kPaintColorNames[i],"swatch",true,s.art_color==kPaintColors[i],clicked))s.art_color=kPaintColors[i];ImGui::PopID();}
-                heading("MORE VINYLS",17.f);
-                ImGui::TextWrapped("%s",packs.importing()?"Reading Need for Speed Carbon...":!packs.message().empty()?packs.message().c_str():"Download vinyl packs from the Workshop in Mods.");
-                if(button("ps_vinyl_import",packs.has_carbon()?"Import Carbon again":"Import from Need for Speed Carbon",{-1,34*px},!packs.importing())) {
-                    if(overlay_platform_pick_file(OverlayFilePickKind::Vinyls))g_paint_picker={OverlayFilePickKind::Vinyls,studio.vehicle_id(),studio.garage_slot(),{},true};
-                    else ps_show_toast("This needs the game window");
+                if(!packs.has_carbon()){
+                    heading("MORE VINYLS",17.f);
+                    ImGui::TextWrapped("Download vinyl packs from the Workshop in Mods.");
                 }
                 heading("MY GROUPS",17.f);
                 const bool refresh_groups=button("ps_groups_refresh","Refresh groups",{0,30*px});
@@ -2700,7 +2697,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         const auto pic=ps_thumbnail(design.preview_path);
                         const std::string meta=(design.creator.empty()?"Owned":"From "+design.creator)+(design.baked_only?" · Baked only":" · Editable")+(design.design_id==studio.design_id()?" · Current":"");
                         if(gallery_card("ps_design_"+design.design_id,shown_design(design),meta,pic)) {
-                            s.pending_design=design.design_id;s.pending_stem=design.car_stem;s.pending_preset.clear();s.pending_stock=0;ps_mode(PaintMode::Replace,"ps_replace_cancel");
+                            s.delete_armed.clear();s.pending_design=design.design_id;s.pending_stem=design.car_stem;s.pending_preset.clear();s.pending_stock=0;ps_mode(PaintMode::Replace,"ps_replace_cancel");
                         }
                         if((count-s.gallery_offset)%3!=0)ImGui::SameLine(0,12*px);
                     }
@@ -2929,7 +2926,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     draw->PopClipRect();
                 }
                 ImGui::EndChild();
-                if(button("ps_stack_add","Add artwork",{-1,36*px},s.mode==PaintMode::Browse&&!studio.source_read_only()))ps_switch_tab(studio,PaintTab::Vinyl);
+                const float row_w=std::max(120*px,(ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemSpacing.x)*.5f);
+                if(button("ps_stack_add","Add artwork",{row_w,36*px},s.mode==PaintMode::Browse&&!studio.source_read_only()))ps_switch_tab(studio,PaintTab::Vinyl);
+                ImGui::SameLine();
+                const auto sel_it=std::find_if(layers.begin(),layers.end(),[&](const auto &l){return l.id==s.selected_layer;});
+                const bool can_del=s.mode==PaintMode::Browse&&!studio.source_read_only()&&sel_it!=layers.end()&&!sel_it->locked&&sel_it->kind!="fill";
+                if(button("ps_stack_del","Delete",{row_w,36*px},can_del)){const std::string name=sel_it->name;if(studio.delete_layer(sel_it->id))ps_show_toast("Deleted "+name+". Undo brings it back.");}
             }ImGui::End();
         }
     }
@@ -3044,7 +3046,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         const auto region_rows=[&]{size_t n=studio.paintable_parts().size();if(!(s.tab==PaintTab::Finish&&s.wear_open))for(const auto &part:kPaintPartTargets)n+=studio.supports_part(part.part);return n;};
         const bool region_match=regions&&!(s.tab==PaintTab::Finish&&s.wear_open)&&studio.body_coat()&&!ps_separate_areas(studio).empty();
         const bool bumpers_missed=s.mode==PaintMode::Exit&&ps_bumpers_missed(studio);
-        const float mh=std::min(h*.82f,(regions?206.f+49.f*(region_rows()+region_match):s.mode==PaintMode::DraftFound?300.f:s.mode==PaintMode::Exit?(bumpers_missed?500.f:396.f):s.mode==PaintMode::Replace?(s.pending_preset.empty()||s.pending_preset=="@recover"||s.pending_preset=="reset_stock"?330.f:466.f):s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:s.mode==PaintMode::Hex||s.mode==PaintMode::ScalarExact?430.f:typing?530.f:660.f)*px);
+        const float mh=std::min(h*.82f,(regions?206.f+49.f*(region_rows()+region_match):s.mode==PaintMode::DraftFound?300.f:s.mode==PaintMode::Exit?(bumpers_missed?500.f:396.f):s.mode==PaintMode::Replace?(!s.pending_design.empty()?384.f:s.pending_preset.empty()||s.pending_preset=="@recover"||s.pending_preset=="reset_stock"||s.pending_preset=="start_blank"?330.f:466.f):s.mode==PaintMode::Commands?410.f:saving?538.f:importing?532.f:review?952.5f:s.mode==PaintMode::Hex||s.mode==PaintMode::ScalarExact?430.f:typing?530.f:660.f)*px);
         const float modal_y=(h-mh)*.5f;
         if(window("##PaintShopDialog",camera_mode?32*px:regions?w-408*px:(w-mw)/2,camera_mode?dock_y-258*px:regions?panel_top:modal_y,camera_mode?350*px:mw,camera_mode?258*px:mh)) {
             if(s.mode==PaintMode::Saving) {
@@ -3098,10 +3100,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 }
                 if(button("ps_target_cancel","Cancel",{-1,40*px}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Replace) {
-                const bool racing=!s.pending_preset.empty()&&s.pending_preset!="@recover"&&s.pending_preset!="reset_stock";
-                ImGui::TextColored(accent,racing?"READY-MADE DESIGN":"OPEN THIS DESIGN");const bool factory=s.pending_stock||s.pending_preset=="reset_stock";
+                const bool blank=s.pending_preset=="start_blank";
+                const bool racing=!s.pending_preset.empty()&&s.pending_preset!="@recover"&&s.pending_preset!="reset_stock"&&!blank;
+                ImGui::TextColored(accent,racing?"READY-MADE DESIGN":blank?"START BLANK":"OPEN THIS DESIGN");const bool factory=s.pending_stock||s.pending_preset=="reset_stock";
                 ImGui::TextWrapped(racing?s.pending_preset=="m3_gtr"?"Add editable artwork, or replace everything: the vinyls, panel, bumper and rim paint on the car go. Undo brings them back."
                                                                        :"Add editable artwork, or replace the vinyls and panel paint on the car. Undo brings them back."
+                    :blank?"This takes everything off and leaves one plain coat of paint. Undo brings your earlier paint back."
                     :factory?"This puts the factory paint back. Your colours, vinyls, bumper, rim and interior paint go. Undo brings them back."
                     :studio.is_dirty()?"This replaces the paint you are working on. Your paint is kept in the Design Library.":"This replaces the paint you are working on.");
                 if(racing){
@@ -3118,12 +3122,12 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                         std::snprintf(s.text,sizeof(s.text),"%s variant",studio.title().c_str());s.text_target=7;ps_mode(PaintMode::LayerName,"ps_text_done");
                     }
                 }
-                if((racing||factory)&&!s.preset_preview&&studio.is_dirty()&&button("ps_replace_draft","Save Draft",{-1,42*scale}))ps_save_draft(studio);
-                if(button("ps_replace_confirm",racing?"Replace design":factory?"Use factory paint":"Open it",{-1,42*scale})) {
+                if((racing||factory||blank)&&!s.preset_preview&&studio.is_dirty()&&button("ps_replace_draft","Save Draft",{-1,42*scale}))ps_save_draft(studio);
+                if(button("ps_replace_confirm",racing?"Replace design":blank?"Start blank":factory?"Use factory paint":"Open it",{-1,42*scale})) {
                     bool ok=false;
                     // Opening another design clears Undo, so unsaved work goes to the library first.
                     std::string kept;
-                    if(!racing&&!factory&&studio.is_dirty()&&!studio.source_read_only()){
+                    if(!racing&&!factory&&!blank&&studio.is_dirty()&&!studio.source_read_only()){
                         kept=studio.title().substr(0,100)+" (unsaved)";
                         if(!studio.save_as(kept,false)){ps_result(false,"","Could not keep your current paint, so nothing was opened. Free some disk space and retry.");kept="!";}
                         s.library_refresh=true;
@@ -3135,7 +3139,15 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                     else if(s.pending_preset=="@recover")ok=studio.recover_draft();
                     else if(!s.pending_preset.empty())ok=ps_apply_preset(studio,s.pending_preset);
                     else if(s.pending_stock)ok=studio.apply_stock_livery(s.pending_stock);
-                    if(kept!="!")ps_result(ok,!kept.empty()?"Opened. Your earlier paint is in the Design Library as \""+kept+"\"":racing||factory?"Done. Undo brings your earlier paint back":"Opened","Unable to load design");if(ok)ps_mode(PaintMode::Browse);
+                    if(kept!="!")ps_result(ok,!kept.empty()?"Opened. Your earlier paint is in the Design Library as \""+kept+"\"":racing||factory||blank?"Done. Undo brings your earlier paint back":"Opened","Unable to load design");if(ok)ps_mode(PaintMode::Browse);
+                }
+                if(!s.pending_design.empty()&&button("ps_replace_delete",s.delete_armed==s.pending_design?"Press again to delete for good":"Delete design",{-1,42*scale})) {
+                    if(s.delete_armed!=s.pending_design)s.delete_armed=s.pending_design;
+                    else {
+                    const bool ok=studio.delete_design(s.pending_stem,s.pending_design);
+                    if(ok){s.pending_design.clear();s.pending_stem.clear();s.library_refresh=true;ps_mode(PaintMode::Browse);}
+                    s.delete_armed.clear();ps_result(ok,"Design deleted","Could not delete the design");
+                    }
                 }
                 if(button("ps_replace_cancel","Cancel",{-1,42*scale}))ps_cancel(studio);
             } else if(s.mode==PaintMode::Hex||s.mode==PaintMode::Text||s.mode==PaintMode::SaveAs||s.mode==PaintMode::LayerName||s.mode==PaintMode::GalleryText||s.mode==PaintMode::ScalarExact) {
@@ -4452,11 +4464,6 @@ void apply(const frontend::Effects &fx) {
     }
     if (fx.pick_mod_file && !overlay_platform_pick_file()) g_menu->set_status("No file picker here: use the import folder");
     if (fx.open) open_menu(true);
-    if (fx.open_editor) {
-        open_menu(false);
-        g_editor_return_to_menu = true;
-        eod::editor::open_home();
-    }
     // A choice is on disk at once; a bar being dragged is written when it is let go.
     if (fx.save || (g_menu->dirty() && !g_mouse_held)) {
         config_save(g_config_path);
@@ -4679,14 +4686,6 @@ bool overlay_key(int vk, bool down) {
             if (ik != ImGuiKey_None) io.AddKeyEvent(ik, down);
         }
         ps_handle_key(vk, down);
-        return true;
-    }
-    // F10 toggles the native C++20 In-Engine World Editor.
-    if (down && vk == 0x79) {
-        if (!g_context) ensure_context();
-        if (g_open) open_menu(false);
-        eod::editor::toggle();
-        play(eod::editor::is_open() ? frontend::Sound::Select : frontend::Sound::Back);
         return true;
     }
     if (eod::editor::is_open()) {
@@ -5063,11 +5062,6 @@ void overlay_frame() {
     uncovered = g_available && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
                 session_main_menu_idle() && !netplay::session().event_starting() ? uncovered + 1 : 0;
     if (uncovered >= 3) { uncovered = 0; session_return_to_hub(); }
-    if (g_available && g_editor_return_to_menu && !eod::editor::is_open()) {
-        g_editor_return_to_menu = false;
-        ensure_context();
-        open_menu(true);
-    }
     if (g_available && g_resumed_invite) {
         overlay_show_online();
         g_menu->remember_join(*g_resumed_invite);

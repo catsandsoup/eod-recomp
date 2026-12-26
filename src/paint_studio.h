@@ -472,6 +472,7 @@ public:
     bool external_edit_changed() const;
     void stop_external_edit();
     bool load_design(const std::string &car_stem, const std::string &design_id);
+    bool delete_design(const std::string &car_stem, const std::string &design_id);
     bool export_png(const std::string &path_utf8, bool with_uv_wireframe = false) const;
     bool import_png(const std::string &path_utf8, const std::string &part = {});
     // Read-only baked network appearance, reduced only to meet the byte budget.

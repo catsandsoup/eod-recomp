@@ -57,7 +57,7 @@ New tracks and cars, inside the game, one press away. Pick one, install it, race
 
 ---
 
-## Five New Ways to Lose Friends
+## Four New Ways to Lose Friends
 
 | | |
 |---|---|
@@ -65,7 +65,6 @@ New tracks and cars, inside the game, one press away. Pick one, install it, race
 | 🧟 **Infection** | One car starts infected. Everyone it hits joins the horde. |
 | 🎲 **DestructionWare** | Rapid-fire mini-games: chicken sumo, one-hit turbo madness, raining chickens. |
 | 🎰 **Fiesta Roulette** | The rules change every few seconds. Good luck. |
-| ⛓️ **Chain Gang** | You're chained to your partner. Work together, or drag them into the wall. |
 
 The classics are here too: Detention, Gauntlet, Red Rover, Trailer Race, Chicken, Figure 8 and the rest, on every track that suits them.
 
