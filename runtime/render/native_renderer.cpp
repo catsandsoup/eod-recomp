@@ -7018,9 +7018,11 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : uint8_t(d.covered << 2);
                 if (tier != ct_bound_bias) {
                     ct_bound_bias = tier;
-                    if (tier == 2u)      cl->setDepthBias(8.0f, 2.5e-4f, 1.5f);
+                    // Tyre wear and lines lie up to 1 cm under the road they mark: lifted by 4 pixels of level ground.
+                    if (tier == 2u)      cl->setDepthBias(8.0f, 1e-3f, 4.0f);
                     else if (tier == 1u) cl->setDepthBias(4.0f, 2.5e-4f, 1.0f);
-                    else if (tier)       cl->setDepthBias(-4.0f * d.covered, -2.5e-4f, -1.0f * d.covered);  // covered: step back
+                    else if (tier)       cl->setDepthBias(-4.0f * d.covered, -5e-4f * d.covered, -1.0f * d.covered);  // covered: step back.
+                    // The limit grows with the layer: level ground reaches it at any distance, and two layers held at one limit flicker.
                     else                 cl->setDepthBias(0.0f, 0.0f, 0.0f);
                 }
             }
