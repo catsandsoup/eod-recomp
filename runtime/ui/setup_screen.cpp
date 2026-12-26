@@ -134,7 +134,7 @@ class SetupPage final : public ScreenPage {
         s.picture = "menu:Gilroy";
         const bool looking = search_.valid();
         Item dev;
-        dev.id = "developer"; dev.name = "Developer's copy"; dev.picture = "menu:Dennison"; dev.scene = true;
+        dev.id = "developer"; dev.name = "Find my copy"; dev.picture = "menu:Dennison"; dev.scene = true;
         dev.note = looking ? "Looking for it" : !looked_ ? "Finds it for you" : found_.empty() ? "Not found yet" : file_name(found_);
         dev.press = [this] { if (looked_ && !found_.empty()) copy(found_); else look(true); };
         Item own;

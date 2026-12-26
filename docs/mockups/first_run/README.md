@@ -5,7 +5,7 @@ Status: BUILT 2026-12-24 in `runtime/ui/setup_screen.cpp`. Replaces `V.find` and
 Open `current/index.html`. Arrows, Enter, Esc, mouse or controller. The blue strip jumps to any state.
 
 ## Flow
-start -> Developer's copy (a disc image found on this computer, never a download) | pick -> copy -> ready -> Home. No page needs a file the player does not have yet.
+start -> Find my copy (a disc image found on this computer, never a download) | pick -> copy -> ready -> Home. No page needs a file the player does not have yet.
 
 ## Build notes
 - `run_setup_screen` (`runtime/main.cpp`) draws the UI with no game loaded and hands `setup_screen::Host` the importer on Mac and Windows. Ready restarts the program.
