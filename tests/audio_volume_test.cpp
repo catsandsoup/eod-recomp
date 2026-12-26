@@ -7,7 +7,9 @@ namespace custom_music {  // no custom songs in this test
 void host_begin_block() {}
 bool host_frame(int, int &, int &) { return false; }
 bool host_active(int) { return false; }
+std::vector<menu_music::Own> ready_files() { return {}; }
 }  // namespace custom_music
+std::atomic<bool> g_movie_playing{false};
 void overlay_mix_audio(int16_t *, int) {}  // the front end's menu sounds are not part of this test
 #include <cmath>
 uint8_t *g_iop_ram;
