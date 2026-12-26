@@ -2102,6 +2102,30 @@ struct Session::Impl {
         }
         return nullptr;
     }
+    // The host's page lists this player without a car: the host lacks its mod, and nobody could start the race.
+    // Take the host's car, or one from the disc when the host's own mod is not here yet.
+    void swap_missing_car() {
+        if (!session_catalog::ready() || !my_vehicle) return;
+        const auto entry = [&](unsigned id) { return std::find_if(lobby_players.begin(), lobby_players.end(), [id](const auto &p) { return p.id == id; }); };
+        const auto me = entry(my_id), host = entry(0);
+        // The name must match: a page sent before the last change says nothing about the car picked now.
+        if (me == lobby_players.end() || me->vehicle || me->vname != my_vname) return;
+        const std::string had = my_vname;
+        const uint32_t want = host != lobby_players.end() && host->vehicle != my_vehicle ? host->vehicle : 0;
+        const session_catalog::Vehicle *pick = nullptr;
+        for (const auto &v : session_catalog::vehicles()) {
+            if (!session_catalog::is_online_driver_choice(v)) continue;
+            if (v.number == want) { pick = &v; break; }
+            if (!pick && added_car::label(v.number).empty()) pick = &v;
+        }
+        if (!pick) return;
+        const auto paints = session_catalog::paints(pick->name);
+        my_model = pick->name;
+        my_paint = static_cast<int>(std::find(paints.begin(), paints.end(), pick->number) - paints.begin());
+        ensure_defaults();
+        last_error = "The host does not have " + had + ". You drive " + my_vname + " here.";
+        std::fprintf(stderr, "[netplay] %s\n", last_error.c_str());
+    }
     void ensure_defaults() {
         if (!session_catalog::ready()) return;
         if (!find_track(track_name)) {
@@ -2364,7 +2388,7 @@ struct Session::Impl {
     std::vector<LobbyPlayer> make_lobby() const {
         std::vector<LobbyPlayer> v;
         v.push_back({0, name, true, my_vname, 0, false, my_vehicle, 100});
-        for (const auto &kv : peers) if (kv.second.alive) v.push_back({kv.first, kv.second.name, kv.second.ready && !missing_car(kv.second), kv.second.vname, (uint16_t)kv.second.ping_ms, event_id && kv.second.waiting_event == event_id && (go || pending_start || my_phase != P_LOBBY), kv.second.vehicle, kv.second.download_pct});
+        for (const auto &kv : peers) if (kv.second.alive) v.push_back({kv.first, kv.second.name, kv.second.ready && !missing_car(kv.second), kv.second.vname, (uint16_t)kv.second.ping_ms, event_id && kv.second.waiting_event == event_id && (go || pending_start || my_phase != P_LOBBY), missing_car(kv.second) ? 0u : kv.second.vehicle, kv.second.download_pct});
         return v;
     }
     void put_lobby_page(Writer &w, const std::vector<LobbyPlayer> &v, uint8_t page, uint32_t ts, bool round_active, bool waiting) {
@@ -4331,6 +4355,7 @@ void Session::poll() {
                 }
                 d.lobby_capacity = capacity;
                 d.lobby_players = std::move(players);
+                if (!in_event_ && !d.pending_start) d.swap_missing_car();
                 d.lobby_event = std::move(event);
                 d.lobby_track = std::move(track);
                 d.lobby_gametype_preset = remote_preset;
