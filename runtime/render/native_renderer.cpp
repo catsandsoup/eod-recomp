@@ -6688,7 +6688,10 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
             low.reserve(sv.size());
             for (unsigned char c : sv) low.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
             if (low == "light.tex" || low == "light2.tex" || low.find("flare") != std::string::npos ||
-                low.find("glow") != std::string::npos) {
+                low.find("glow") != std::string::npos ||
+                // Light on solid black in the disc's tracks (bridge stars, lamps, lens spots): without adding, a black square.
+                low == "glare.tex" || low == "lt-1.tex" || low == "redlight.tex" || low == "ma-blit3.tex" ||
+                low == "lensf.tex" || low == "lensf2.tex") {
                 ct.tex_additive[i] = 1u;
             }
         }
@@ -6948,7 +6951,9 @@ void draw_cooked_world(const WorldSubmission &cmd) {
         // Blend/decal/add pass: preserve submission order so coplanar track layers & decals
         // composite in deterministic painter's order under GREATER_EQUAL.
         if (!blend_pass) {
-            std::sort(ct.draws.begin(), ct.draws.end(), [](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
+            // Added light goes last: it writes no depth, so solid parts behind it would paint over it.
+            std::sort(ct.draws.begin(), ct.draws.end(), [pipe_add](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
+                if ((a.pipe_key == pipe_add) != (b.pipe_key == pipe_add)) return b.pipe_key == pipe_add;
                 return a.sort_key < b.sort_key;
             });
         }
