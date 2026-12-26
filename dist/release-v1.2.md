@@ -69,6 +69,7 @@ You need your own copy of the original North American game. No game content is i
 - Real pictures of tracks, cars and events.
 - New race results and split-screen results.
 - Shorter, clearer words on every page.
+- The game's full soundtrack plays quietly in the menus. Change it in **Settings, Sound**.
 - Text up to twice the size, high contrast, and a setting for less movement.
 - Change any controller button or keyboard key.
 
