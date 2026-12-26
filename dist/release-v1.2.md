@@ -92,7 +92,7 @@ You need your own copy of the original North American game. No game content is i
 - On a slow connection, other cars can jump a little.
 - A new lobby starts as **By code**. To show it in the public list, open the **Lobby** tab and set **Who can join** to **Everyone**.
 - The back panels of some cars, such as the Hearse and the bus, can shake a little while you drive.
-- Older graphics cards can stutter in big crashes at very high resolutions. Lower the internal resolution in **Settings, Picture**.
+- Older graphics cards can stutter in big crashes at very high resolutions. Lower **Resolution** in **Settings, Picture**.
 - The Mac game isn't notarized by Apple, so the first start needs **Open Anyway**.
 
 Found something? [Tell us here](https://github.com/catsandsoup/eod-recomp/issues).
