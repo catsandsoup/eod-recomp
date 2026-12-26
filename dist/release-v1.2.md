@@ -1,6 +1,6 @@
 # Test Drive: Eve of Destruction Remastered 1.2
 
-**Up to 128 cars. One dirt track. Play online.** This is the biggest update so far, and it's free on Windows and Mac.
+**Up to 128 cars. One dirt track. Play online.** This is the biggest update so far, and it's free on Windows.
 
 You need your own copy of the original North American game. No game content is included in the download.
 
@@ -9,11 +9,8 @@ You need your own copy of the original North American game. No game content is i
 | | File | Needs |
 |---|---|---|
 | **Windows** | `Eve-of-Destruction-Windows-x64.zip` | Windows 10 or 11, 64-bit |
-| **Mac** | `Eve-of-Destruction-macOS-arm64.dmg` | Apple silicon (M1 or newer), macOS 12 or newer |
 
 **Windows:** unzip it and double-click `eod.exe`. If Windows shows a warning, click **More info**, then **Run anyway**.
-
-**Mac:** open the disk image and drag the game to Applications. If the first start is blocked, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 **Updating?** Your saves, settings, paint and mods are kept. Everyone in an online lobby needs 1.2.
 
@@ -25,6 +22,7 @@ You need your own copy of the original North American game. No game content is i
 - **Eves online.** Line up to seven events, collect points across all of them and crown one champion. Vote on what comes next.
 - **Dares online.** Take on a dare with friends.
 - **Watch the race.** Arrived late? Watch it live, then drive the next one.
+- **Your car is yours.** Fixed online races where the computer kept driving your car: steering, gas and brakes are under your full control.
 - **Better on slow connections.** Smoother cars on phone hotspots. After a stutter, your game catches up with everyone else's instead of staying behind.
 - **Everyone sees your paint**, in the lobby and on the track.
 - **Mods are handled for you.** Join a modded lobby and the game gets what you need.
@@ -82,7 +80,6 @@ You need your own copy of the original North American game. No game content is i
 ## Under the bonnet
 
 - Crash fixes across racing, menus and online play.
-- The Mac game has everything built in. Nothing else to install.
 - If the game crashes, it sends a report so it can be fixed: crash details, your hardware and a picture of the race, never your name. Turn it off in **Settings, Help**.
 - The game asks once if it may share what you play and how it runs. Nothing is sent unless you say yes.
 
@@ -93,7 +90,6 @@ You need your own copy of the original North American game. No game content is i
 - A new lobby starts as **By code**. To show it in the public list, open the **Lobby** tab and set **Who can join** to **Everyone**.
 - The back panels of some cars, such as the Hearse and the bus, can shake a little while you drive.
 - Older graphics cards can stutter in big crashes at very high resolutions. Lower **Resolution** in **Settings, Picture**.
-- The Mac game isn't notarized by Apple, so the first start needs **Open Anyway**.
 
 Found something? [Tell us here](https://github.com/catsandsoup/eod-recomp/issues).
 
