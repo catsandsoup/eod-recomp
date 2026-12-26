@@ -10,4 +10,6 @@ charcoal rounded-square badge, checkered flags and a derby car silhouette.
 
 `tools/macos/bundle.py` uses macOS `sips` and `iconutil` to create all standard
 16–1024 pixel representations in a temporary directory, then signs the bundle.
+`tools/windows_icon.ico` (16-256 pixels) is the same picture for the Windows programs;
+make it again when the PNG changes.
 The PNG is the editable source; generated `.icns` stays in the local app.

@@ -282,7 +282,7 @@ bool platform_init(const PlatformConfig &cfg) {
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandleA(nullptr);
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));  // tools/windows_icon.ico
     wc.lpszClassName = "EodWindow";
     RegisterClassA(&wc);
     build_key_map();
