@@ -352,23 +352,8 @@ extern "C" void f_00177718(void) {
    if (!netplay_car::is_puppet(car) || native_tick <= 60) {
     netplay::impacts::clamp_native_car_velocities(car, native_tick, is_stunt, grav_scale);
    }
-   if (!netplay_car::is_puppet(car)) {
-    // LOG-003 / ASSERT-HUMAN-CONTROL: Once race is green (0x3cf198 != 0) or past countdown,
-    // ensure no non-wrecked local human car remains stuck in rolling-start autopilot (+0x08).
-    if (!session_test_auto_drive() && netplay_car::is_human(car) && (ee_r32(0x3cf198) != 0 || native_tick >= 60)) {
-     const uint32_t wrapper = ee_r32(car + 0x1C1C);
-     if (wrapper && !(wrapper & 3) && wrapper <= EE_RAM_SIZE - 0x38) {
-      const uint32_t active_drv = ee_r32(wrapper + 0x10);
-      const uint32_t auto_drv   = ee_r32(wrapper + 0x08);
-      const uint32_t player_drv = ee_r32(wrapper + 0x0C);
-      netplay_car::State hst;
-      if (player_drv && active_drv == auto_drv && netplay_car::read(car, hst) && hst.damage_stage < 10) {
-       ee_w32(wrapper + 0x10, player_drv);
-       ee_w32(0x3ce55c, 0); // clear force_auto
-      }
-     }
-    }
-   }
+   // Never write the active driver (wrapper +0x10) here: f_00190A38 is the only handover. It stops the computer's driver
+   // and starts the player's, and does neither when the player is already marked active.
    if (native_tick <= 60) {
     if (const uint32_t trl = netplay_car::attached_trailer(car)) {
      netplay::impacts::clamp_native_car_velocities(trl, native_tick, is_stunt, grav_scale);
