@@ -28,10 +28,10 @@ Every track is drawn in full, all the way to the horizon, at your screen's own r
 
 **Eve of Destruction finally goes online.** Host a game, share a short Garage Code, and your friends are in.
 
-* **Voice chat built in**, in the lobby and on the track.
-* **Your game, your rules.** The host picks the track, the mode and the mods. AI drivers fill the empty seats.
-* **Mods sort themselves out.** Join a modded game and everything you need downloads for you.
-* **Rematch in seconds.** The whole party lands back in the lobby together.
+- **Voice chat built in**, in the lobby and on the track.
+- **Your game, your rules.** The host picks the track, the mode and the mods. AI drivers fill the empty seats.
+- **Mods sort themselves out.** Join a modded game and everything you need downloads for you.
+- **Rematch in seconds.** The whole party lands back in the lobby together.
 
 Prefer the couch? **Two to four players in split-screen**, in races, derbies, battles and every new party mode.
 
@@ -80,12 +80,12 @@ Start in a trailer with a rusty wreck. End up a legend. The full Career is here,
 
 ## Made for Your Machine
 
-* **Any screen.** Widescreen, ultrawide, up to 5K, with your own field of view.
-* **As fast as your PC goes.** Uncapped, or matched to your monitor.
-* **Better light.** Soft shadows, reflections and bloom, all adjustable.
-* **Pick up any controller.** Xbox, DualShock and DualSense work straight away. So do keyboard and mouse.
-* **Your own soundtrack.** Drop in your music and tune out the rest.
-* **Comfortable for everyone.** Text up to double size, high contrast, and warnings that never rely on colour alone.
+- **Any screen.** Widescreen, ultrawide, up to 5K, with your own field of view.
+- **As fast as your PC goes.** Uncapped, or matched to your monitor.
+- **Better light.** Soft shadows, reflections and bloom, all adjustable.
+- **Pick up any controller.** Xbox, DualShock and DualSense work straight away. So do keyboard and mouse.
+- **Your own soundtrack.** Drop in your music and tune out the rest.
+- **Comfortable for everyone.** Text up to double size, high contrast, and warnings that never rely on colour alone.
 
 ---
 
@@ -120,9 +120,14 @@ Sculpt the ground, lay the track, park a few hundred wrecks on it and press **Pl
 
 | | You need |
 |---|---|
-| **Windows** | Windows 10 or 11, 64-bit |
+| **Windows** | Windows 10 or 11 (64-bit), 4 GB RAM, and a **Vulkan 1.3**–capable GPU |
 | **Mac** | Any Apple silicon Mac (M1 or newer), macOS 12 or newer |
 | **Both** | Your own copy of the original North American game |
+
+**Tested hardware:**
+- **Dev & Windows build:** 2017 27" 5K iMac (Radeon Pro 580 8 GB, Boot Camp Windows)
+- **Mainline Mac testing:** MacBook Pro (Apple M2 Pro, 10-core CPU / 16-core GPU, 16 GB RAM)
+- **Low-spec community benchmark:** **60 FPS on High at 1366×768** on a 4 GB RAM laptop with an **Intel Celeron 4205U** and **Intel UHD 610** integrated graphics *(full 128-car grids and optional visual add-ons will want a stronger multi-core CPU and more RAM)*
 
 ---
 
@@ -136,6 +141,8 @@ Sculpt the ground, lay the track, park a few hundred wrecks on it and press **Pl
 
 **Can I play online today?** Yes. Host a lobby, share your code and go.
 
+**The launcher opens, but gameplay and car previews are a black screen?** Your GPU or driver likely doesn't support **Vulkan 1.3** (for example, older AMD Radeon R5 chips capped at Vulkan 1.1/1.2). Update your graphics drivers first—if your GPU doesn't support Vulkan 1.3, it can't run the renderer yet.
+
 **Does it send anything?** If the game crashes, it sends the crash details, your hardware and a picture of the race at the next start, never your name. Turn it off in Settings, Help. Play statistics (tracks, cars, modes and mods you play, online and Career, frame rate) are sent only if you say yes.
 
 ---
@@ -146,7 +153,7 @@ This is an unofficial, non-commercial fan project. It is **not affiliated with o
 
 ### Credits
 
-* **Remaster by Monty Giovenco / catsandsoup.**
-* Built on the original static recompilation work of [eod-recomp by pareidolico](https://github.com/pareidolico/eod-recomp), itself inspired by N64Recomp and Zelda64Recomp.
-* Grown into a full PC & Mac remaster with the Plume renderer, online multiplayer, 128-car grids, new party modes, the Unified Play Hub, the mod library and the World Editor.
-* Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built them.
+- **Remaster by Monty Giovenco / catsandsoup.**
+- Built on the original static recompilation work of [eod-recomp by pareidolico](https://github.com/pareidolico/eod-recomp), itself inspired by N64Recomp and Zelda64Recomp.
+- Grown into a full PC & Mac remaster with the Plume renderer, online multiplayer, 128-car grids, new party modes, the Unified Play Hub, the mod library and the World Editor.
+- Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built them.
