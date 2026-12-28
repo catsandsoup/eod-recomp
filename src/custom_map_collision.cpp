@@ -85,8 +85,10 @@ bool box_face(const P* vertices, P normal, P start, P end, const std::array<P, 3
 }
 } // namespace
 
-bool CustomMapCollision::build(const std::vector<MapPoint>& vertices, const std::vector<uint32_t>& indices) {
+bool CustomMapCollision::build(const std::vector<MapPoint>& vertices, const std::vector<uint32_t>& indices,
+                               const std::vector<uint8_t>& surfaces) {
     if (indices.empty() || indices.size() % 3 || indices.size() / 3 >= UINT32_MAX / 2) return false;
+    if (!surfaces.empty() && surfaces.size() != indices.size() / 3) return false;
     if (!std::all_of(vertices.begin(), vertices.end(), finite)) return false;
     CustomMapCollision next;
     next.triangles_.reserve(indices.size() / 3);
@@ -94,8 +96,10 @@ bool CustomMapCollision::build(const std::vector<MapPoint>& vertices, const std:
         if (indices[i] >= vertices.size() || indices[i + 1] >= vertices.size() ||
             indices[i + 2] >= vertices.size())
             return false;
+        const uint32_t tri_idx = uint32_t(i / 3);
+        const uint32_t surf = surfaces.empty() ? 6u : uint32_t(surfaces[tri_idx]);
         Triangle t{
-            {vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]}, {}, uint32_t(i / 3)};
+            {vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]}, {}, tri_idx, surf};
         t.normal = cross(sub(t.vertices[1], t.vertices[0]), sub(t.vertices[2], t.vertices[0]));
         const float n = std::sqrt(dot(t.normal, t.normal));
         if (!std::isfinite(n)) return false;
@@ -105,6 +109,11 @@ bool CustomMapCollision::build(const std::vector<MapPoint>& vertices, const std:
     }
     if (next.triangles_.empty()) return false;
     next.partition(0, static_cast<uint32_t>(next.triangles_.size()));
+    if (!next.nodes_.empty()) {
+        const auto& root = next.nodes_[0];
+        next.world_extent_ = std::max({1000.0f, std::abs(root.low[0]), std::abs(root.high[0]),
+                                       std::abs(root.low[2]), std::abs(root.high[2])});
+    }
     *this = std::move(next);
     return true;
 }
@@ -176,7 +185,7 @@ bool CustomMapCollision::ground(const P& top, float bottom, MapContact& hit) con
             if (dot(cross(edge, sub(p, t.vertices[i])), t.normal) < -1e-5f) return;
         }
         best = t.ordinal;
-        hit = {p, normal, top[1] > bottom ? (top[1] - y) / (top[1] - bottom) : 0.f, 0};
+        hit = {p, normal, top[1] > bottom ? (top[1] - y) / (top[1] - bottom) : 0.f, 0, t.surface};
     });
     return best != UINT32_MAX;
 }

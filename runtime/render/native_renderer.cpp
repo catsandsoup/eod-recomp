@@ -6916,6 +6916,17 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             if (cooked_cull && frustum.valid) {
                 const auto &bb = world->world_aabbs[i];
                 if (world_visibility::aabb_outside_frustum_simd(frustum, bb.min, bb.max)) continue;
+                // Forge-scale distance-tiered culling for large worlds (>15k objects):
+                // keep macro landmarks, terrain, sky, and roads visible at any range, while
+                // smoothly culling small clutter/foliage props beyond their visual horizon.
+                if (n_obj > 15000 && mdl.radius < 28.0f) {
+                    const float cx = 0.5f * (bb.min[0] + bb.max[0]) - cam_pkt.position[0];
+                    const float cy = 0.5f * (bb.min[1] + bb.max[1]) - cam_pkt.position[1];
+                    const float cz = 0.5f * (bb.min[2] + bb.max[2]) - cam_pkt.position[2];
+                    const float d2 = cx * cx + cy * cy + cz * cz;
+                    const float max_d = (mdl.radius < 10.0f) ? 650.0f : 1450.0f;
+                    if (d2 > max_d * max_d) continue;
+                }
             }
             ++visible;
             for (uint32_t pi = p_begin; pi < p_end && pi < world->mesh_parts.size(); ++pi) {

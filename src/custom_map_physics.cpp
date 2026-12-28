@@ -155,7 +155,7 @@ extern "C" void f_00212500() {
         if (mesh->ground(top, top[1] - 25.f, contact)) {
             write_point(sample, contact.point);
             write_point(normal, contact.normal);
-            ee_w32(material, 6); // asphalt
+            ee_w32(material, contact.surface);
             g_ee.r[2].sd[0] = 1;
         } else {
             g_ee.r[2].sd[0] = 0;
@@ -169,7 +169,7 @@ extern "C" void f_00212500() {
     if (mesh->ground(top, retail_y, contact)) {
         write_point(sample, contact.point);
         write_point(normal, contact.normal);
-        ee_w32(material, 6); // asphalt
+        ee_w32(material, contact.surface);
         g_ee.r[2].sd[0] = 1;
     }
 }
@@ -210,10 +210,45 @@ extern "C" void f_001DE7B0() {
     wheel_mesh = previous;
     wheel_replaces_retail = prev_replace;
     if (valid) {
-        for (uint32_t i = 0; i < count; ++i)
-            if (cars[i].active)
-                resolve_body(map->collision, bodies + 0xB0 * i, wheels + 0x1F0 * i, cars[i].box,
-                             cars[i].start);
+        const bool is_open_world = !map->visual_track.empty();
+        struct SafePose { P pos{}; bool has = false; };
+        static std::array<SafePose, kMaxCars> last_safe{};
+        static std::string last_map_sha;
+        if (is_open_world && last_map_sha != map->sha256) {
+            last_safe = {};
+            last_map_sha = map->sha256;
+        }
+        for (uint32_t i = 0; i < count; ++i) {
+            if (!cars[i].active) continue;
+            const uint32_t body = bodies + 0xB0 * i;
+            const uint32_t wh = wheels + 0x1F0 * i;
+            // Skip OBB sweep on teleport frames (e.g. car.pose or Last-Safe-Road reset >15 m in 1 tick)
+            // so teleports never sweep through walls or impart phantom velocity.
+            const P cur_center = add(point(body), world_vector(axes(body), cars[i].box.center));
+            const P step_d = sub(cur_center, cars[i].start);
+            if (dot(step_d, step_d) <= 225.0f) {
+                resolve_body(map->collision, body, wh, cars[i].box, cars[i].start);
+            }
+            if (is_open_world) {
+                const P cur = point(body);
+                MapContact ghit{};
+                const bool on_road = cur[1] > -105.0f &&
+                                     map->collision.ground({cur[0], cur[1] + 1.0f, cur[2]}, cur[1] - 2.5f, ghit);
+                if (on_road) {
+                    last_safe[i] = {{cur[0], ghit.point[1] + 0.65f, cur[2]}, true};
+                } else if (last_safe[i].has && (cur[1] < last_safe[i].pos[1] - 18.0f || cur[1] < -108.0f)) {
+                    // Automatic Last-Safe-Road fall-off safety net: snap cleanly back to road before falling
+                    const P delta = sub(last_safe[i].pos, cur);
+                    write_point(body, last_safe[i].pos);
+                    write_point(body + 0x50, {0.f, 0.f, 0.f});
+                    write_point(body + 0x60, {0.f, 0.f, 0.f});
+                    for (unsigned w = 0; w < 4; ++w) {
+                        const uint32_t hub = wh + 0x40 + w * 0x10;
+                        write_point(hub, add(point(hub), delta));
+                    }
+                }
+            }
+        }
     }
 }
 

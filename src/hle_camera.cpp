@@ -341,8 +341,11 @@ extern "C" void f_0034E530() {
     }
     if (apply_main_3d) {
         const auto cmap = eod::vfs::active_map();
-        if (cmap && !cmap->visual_track.empty() && g_ee.fpr[13].f < 14000.0f) {
-            g_ee.fpr[13].f = 14000.0f;
+        if (cmap && !cmap->visual_track.empty()) {
+            const float dynamic_far = battle_driver_is_free_cam()
+                                          ? std::max(14000.0f, cmap->collision.world_extent() * 3.0f)
+                                          : 5500.0f;
+            if (g_ee.fpr[13].f < dynamic_far) g_ee.fpr[13].f = dynamic_far;
         }
     }
 

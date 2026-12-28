@@ -266,14 +266,18 @@ CompileResult compile_eodmap(const CompileInput &in, const std::filesystem::path
     const std::string spawns_s = spawns.dump(-1, ' ', true);
     const std::string glb_s = build_glb(verts, cols, indices);
 
-    std::string col_s("EODCOL1\0", 8);
-    col_s.reserve(16u + verts.size() * 12u + indices.size() * 4u);
+    const bool has_surfaces = (in.tri_surfaces != nullptr && !indices.empty());
+    std::string col_s(has_surfaces ? "EODCOL2\0" : "EODCOL1\0", 8);
+    col_s.reserve(16u + verts.size() * 12u + indices.size() * 4u + (has_surfaces ? indices.size() / 3u : 0u));
     append_u32(col_s, static_cast<uint32_t>(verts.size()));
     append_u32(col_s, static_cast<uint32_t>(indices.size()));
     for (const auto &v : verts) {
         for (float f : v) append_f32(col_s, f);
     }
     for (uint32_t idx : indices) append_u32(col_s, idx);
+    if (has_surfaces) {
+        col_s.append(reinterpret_cast<const char *>(in.tri_surfaces), indices.size() / 3u);
+    }
 
     Json manifest = {
         {"version", 1},

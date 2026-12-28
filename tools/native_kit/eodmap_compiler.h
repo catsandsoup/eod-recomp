@@ -26,6 +26,7 @@ struct CompileInput {
     uint32_t vertex_count = 0;
     const uint32_t *indices = nullptr;
     uint32_t index_count = 0;
+    const uint8_t *tri_surfaces = nullptr;  // optional: index_count / 3 retail SCOL surface IDs (emits EODCOL2)
     std::vector<CompileSpawn> spawns;
 };
 

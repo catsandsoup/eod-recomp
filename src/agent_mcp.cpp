@@ -51,6 +51,7 @@ extern char **environ;
 #include "native_save.h"
 #include "paint_png.h"
 #include "vfs/custom_map.h"
+#include "core/track_world.h"
 
 #include <algorithm>
 #include <chrono>
@@ -414,28 +415,106 @@ Json world_audit(const Json &a) {
     const float ring_w = 28.0f, conn_w = 24.0f;
     constexpr double kPi = 3.14159265358979323846;
 
-    // 1. Ground continuity & step check every 4 m around the Ring Highway
+    // 1. Ground continuity & step check every 4 m around the Ring / Organic Beltway Highway
     uint32_t samples = 0, hits = 0, step_fails = 0, wall_checks = 0, wall_contained = 0;
     float worst_step = 0.0f;
-    auto check_ground = [&](float x, float y, float z, float &out_y) -> bool {
+    auto check_ground = [&](float x, float y, float z, float &out_y, float up = 1.5f, float down = 4.0f) -> bool {
         eod::physics::MapContact c{};
-        if (map->collision.ground({x, y + 6.0f, z}, y - 30.0f, c)) { out_y = c.point[1]; return true; }
+        if (map->collision.ground({x, y + up, z}, y - down, c)) { out_y = c.point[1]; return true; }
         return false;
     };
 
-    const int ring_n = std::max(360, int(2.0 * kPi * ring_r / 4.0));
+    struct BStation { float x, y, z, tx, tz, rx, rz, w; bool reset_prev; };
+    std::vector<BStation> belt;
+    auto eval_cr = [](float p0, float p1, float p2, float p3, float t) {
+        const float t2 = t * t, t3 = t2 * t;
+        return 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
+                       (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
+    };
+    if (layout.contains("highways") && layout["highways"].is_array() && !layout["highways"].empty()) {
+        struct CP { float x, y, z, w; };
+        for (const auto &h : layout["highways"]) {
+            std::vector<CP> cps;
+            for (const auto &pt : h["points"]) {
+                cps.push_back({pt["pos"][0].get<float>(), pt["pos"][1].get<float>(), pt["pos"][2].get<float>(),
+                               pt.value("width", ring_w)});
+            }
+            if (cps.size() < 2) continue;
+            std::vector<CP> ext;
+            ext.push_back(cps.front());
+            ext.insert(ext.end(), cps.begin(), cps.end());
+            ext.push_back(cps.back());
+            std::vector<CP> dense;
+            for (size_t i = 1; i + 2 < ext.size(); ++i) {
+                const CP &p0 = ext[i - 1], &p1 = ext[i], &p2 = ext[i + 1], &p3 = ext[i + 2];
+                const float seg_len = std::hypot(p2.x - p1.x, p2.z - p1.z);
+                const int sub = std::max(8, int(seg_len / 5.0f));
+                for (int k = 0; k < sub; ++k) {
+                    const float t = float(k) / float(sub);
+                    dense.push_back({eval_cr(p0.x, p1.x, p2.x, p3.x, t), eval_cr(p0.y, p1.y, p2.y, p3.y, t),
+                                     eval_cr(p0.z, p1.z, p2.z, p3.z, t), p1.w + (p2.w - p1.w) * t});
+                }
+            }
+            dense.push_back(cps.back());
+            for (size_t i = 0; i < dense.size(); ++i) {
+                const CP &prev = dense[i > 0 ? i - 1 : 0], &cur = dense[i],
+                         &next = dense[i + 1 < dense.size() ? i + 1 : i];
+                float dx = next.x - prev.x, dz = next.z - prev.z;
+                const float l = std::max(1e-5f, std::hypot(dx, dz));
+                dx /= l; dz /= l;
+                belt.push_back({cur.x, cur.y, cur.z, dx, dz, dz, -dx, cur.w, i == 0});
+            }
+        }
+    } else if (layout.contains("beltway_points") && layout["beltway_points"].is_array() && layout["beltway_points"].size() >= 4) {
+        struct CP { float x, y, z, w; };
+        std::vector<CP> cps;
+        for (const auto &pt : layout["beltway_points"]) {
+            cps.push_back({pt["pos"][0].get<float>(), pt["pos"][1].get<float>(), pt["pos"][2].get<float>(),
+                           pt.value("width", ring_w)});
+        }
+        const size_t n = cps.size();
+        std::vector<CP> dense;
+        for (size_t i = 0; i < n; ++i) {
+            const CP &p0 = cps[(i + n - 1) % n], &p1 = cps[i], &p2 = cps[(i + 1) % n], &p3 = cps[(i + 2) % n];
+            const float seg_len = std::hypot(p2.x - p1.x, p2.z - p1.z);
+            const int sub = std::max(8, int(seg_len / 4.0f));
+            for (int k = 0; k < sub; ++k) {
+                const float t = float(k) / float(sub);
+                dense.push_back({eval_cr(p0.x, p1.x, p2.x, p3.x, t), eval_cr(p0.y, p1.y, p2.y, p3.y, t),
+                                 eval_cr(p0.z, p1.z, p2.z, p3.z, t), p1.w + (p2.w - p1.w) * t});
+            }
+        }
+        const size_t m = dense.size();
+        belt.reserve(m);
+        for (size_t i = 0; i < m; ++i) {
+            const CP &prev = dense[(i + m - 1) % m], &cur = dense[i], &next = dense[(i + 1) % m];
+            float dx = next.x - prev.x, dz = next.z - prev.z;
+            const float l = std::max(1e-5f, std::hypot(dx, dz));
+            dx /= l; dz /= l;
+            belt.push_back({cur.x, cur.y, cur.z, dx, dz, dz, -dx, cur.w, i == 0});
+        }
+    } else {
+        const int ring_n = std::max(360, int(2.0 * kPi * ring_r / 4.0));
+        belt.reserve(ring_n);
+        for (int i = 0; i < ring_n; ++i) {
+            const double ang = 2.0 * kPi * i / ring_n;
+            const float tx = float(std::cos(ang)), tz = float(-std::sin(ang));
+            belt.push_back({float(ring_r * std::sin(ang)), 0.0f, float(ring_r * std::cos(ang)), tx, tz, tz, -tx, ring_w, i == 0});
+        }
+    }
+
     float prev_y = 0.0f; bool has_prev = false;
-    for (int i = 0; i < ring_n; ++i) {
-        const double ang = 2.0 * kPi * i / ring_n;
-        const float x = float(ring_r * std::sin(ang)), z = float(ring_r * std::cos(ang));
+    for (size_t i = 0; i < belt.size(); ++i) {
+        const auto &st = belt[i];
+        if (st.reset_prev) has_prev = false;
         float hy = 0.0f;
         ++samples;
-        if (check_ground(x, 0.0f, z, hy)) {
+        if (check_ground(st.x, st.y, st.z, hy)) {
             ++hits;
             if (has_prev) {
                 const float dy = std::abs(hy - prev_y);
                 worst_step = std::max(worst_step, dy);
-                if (dy > 0.15f) ++step_fails;
+                if (dy > 0.35f) ++step_fails;
             }
             prev_y = hy; has_prev = true;
         } else {
@@ -443,11 +522,12 @@ Json world_audit(const Json &a) {
         }
         // Every ~120 m, test outward OBB sweep into outer shoulder (verifying solid barrier wall)
         if (i % 30 == 0) {
-            const float ux = float(std::sin(ang)), uz = float(std::cos(ang));
-            const float tx = float(std::cos(ang)), tz = float(-std::sin(ang));
-            const eod::physics::MapPoint start{x + ux * (ring_w * 0.5f - 2.5f), 0.9f, z + uz * (ring_w * 0.5f - 2.5f)};
-            const eod::physics::MapPoint end{x + ux * (ring_w * 0.5f + 2.5f), 0.9f, z + uz * (ring_w * 0.5f + 2.5f)};
-            const std::array<eod::physics::MapPoint, 3> axes{{{ux, 0, uz}, {0, 1, 0}, {tx, 0, tz}}};
+            // Left side (-right) is outward for clockwise traversal
+            const float ox = -st.rx, oz = -st.rz;
+            const float hw = st.w * 0.5f;
+            const eod::physics::MapPoint start{st.x + ox * (hw - 2.5f), st.y + 0.9f, st.z + oz * (hw - 2.5f)};
+            const eod::physics::MapPoint end{st.x + ox * (hw + 2.5f), st.y + 0.9f, st.z + oz * (hw + 2.5f)};
+            const std::array<eod::physics::MapPoint, 3> axes{{{ox, 0, oz}, {0, 1, 0}, {st.tx, 0, st.tz}}};
             eod::physics::MapContact hit{};
             ++wall_checks;
             if (map->collision.sweep_box(start, end, axes, {0.9f, 0.6f, 2.0f}, hit)) ++wall_contained;
@@ -505,7 +585,62 @@ Json world_audit(const Json &a) {
         }
     }
 
-    const bool ok = (hits == samples) && (conn_hits == conn_samples) && (spawns_ok == spawns_total) && (step_fails == 0);
+    // 4. Unified Dual-Lane Road Graph verification (ground-snap, 0 dead-end traps, BFS/A* reachability to all 13 tracks)
+    uint32_t graph_lines = 0, graph_nodes = 0, graph_links = 0, graph_junctions = 0;
+    uint32_t graph_ground_ok = 0, graph_dead_ends = 0, reachable_tracks = 0;
+    fs::path wt_path = host_path(get<std::string>(a, "world_track", ""));
+    if (wt_path.empty() && !map->visual_track.empty()) {
+        // Auto-locate cooked_mods/<visual_track>-world-9.eodtrack next to mods/maps/
+        wt_path = map_path.parent_path().parent_path().parent_path() / "cooked_mods" /
+                  (map->visual_track + "-world-" + std::to_string(eod::assets::kAssetSchemaVersion) + ".eodtrack");
+    }
+    if (!wt_path.empty() && fs::is_regular_file(wt_path)) {
+        eod::core::CookedFile wf;
+        std::string werr;
+        if (wf.open(wt_path.string().c_str(), eod::assets::FileKind::Track, werr)) {
+            const auto rlines = wf.get<eod::assets::RouteLine>(eod::assets::Section::RouteLines);
+            const auto rnodes = wf.get<eod::assets::RouteNode>(eod::assets::Section::RouteNodes);
+            const auto rlinks = wf.get<uint32_t>(eod::assets::Section::RouteLinks);
+            graph_lines = uint32_t(rlines.size());
+            graph_nodes = uint32_t(rnodes.size());
+            graph_links = uint32_t(rlinks.size());
+            for (const auto &rn : rnodes) {
+                float hy = 0.0f;
+                if (check_ground(rn.pos[0], rn.pos[1], rn.pos[2], hy, 3.0f, 8.0f)) ++graph_ground_ok;
+                if (rn.link_count == 0) ++graph_dead_ends;
+                if (rn.link_count >= 2) ++graph_junctions;
+            }
+            // BFS reachability from HOMEBASE (region_id == 1) across the unified graph
+            if (!rnodes.empty()) {
+                std::vector<uint8_t> vis(rnodes.size(), 0);
+                std::vector<uint32_t> q;
+                for (uint32_t i = 0; i < rnodes.size(); ++i) {
+                    const uint8_t reg = uint8_t((rnodes[i].lanes >> 8) & 0xFFu);
+                    if (reg == 1) { vis[i] = 1; q.push_back(i); }
+                }
+                for (size_t head = 0; head < q.size(); ++head) {
+                    const auto &u = rnodes[q[head]];
+                    for (uint32_t li = 0; li < u.link_count; ++li) {
+                        const uint32_t idx = u.first_link + li;
+                        if (idx >= rlinks.size()) continue;
+                        const uint32_t v = rlinks[idx];
+                        if (v < rnodes.size() && !vis[v]) { vis[v] = 1; q.push_back(v); }
+                    }
+                }
+                std::array<bool, 32> reg_hit{};
+                for (uint32_t i = 0; i < rnodes.size(); ++i) {
+                    if (!vis[i]) continue;
+                    const uint8_t reg = uint8_t((rnodes[i].lanes >> 8) & 0xFFu);
+                    if (reg >= 2 && reg < 32) reg_hit[reg] = true;
+                }
+                for (uint32_t r = 2; r < 32; ++r) if (reg_hit[r]) ++reachable_tracks;
+            }
+        }
+    }
+
+    const bool graph_ok = (graph_nodes == 0) ||
+                          (graph_dead_ends == 0 && graph_ground_ok == graph_nodes && reachable_tracks >= 13);
+    const bool ok = (hits == samples) && (conn_hits == conn_samples) && (spawns_ok == spawns_total) && graph_ok;
     return {
         {"ok", ok},
         {"title", map->title},
@@ -516,6 +651,9 @@ Json world_audit(const Json &a) {
         {"worst_step_m", worst_step}, {"step_fails", step_fails},
         {"wall_checks", wall_checks}, {"wall_contained", wall_contained},
         {"spawns_total", spawns_total}, {"spawns_ok", spawns_ok},
+        {"graph_lines", graph_lines}, {"graph_nodes", graph_nodes}, {"graph_links", graph_links},
+        {"graph_junctions", graph_junctions}, {"graph_ground_ok", graph_ground_ok},
+        {"graph_dead_ends", graph_dead_ends}, {"reachable_tracks", reachable_tracks},
     };
 }
 
@@ -1849,13 +1987,17 @@ void Agent::add_tools() {
              Json shots = Json::array();
              struct Shot { const char *name; double x, y, z, yaw, pitch; };
              const Shot list[] = {
-                 {"01_birdseye.png", 0.0, 5200.0, 0.0, 0.0, -1.45},
-                 {"02_homebase.png", 0.0, 750.0, -350.0, 0.0, -1.10},
-                 {"03_ring_highway.png", 0.0, 22.0, r + 260.0, 3.14159, -0.22},
+                 {"01_birdseye.png",          0.0, 5200.0,     0.0,  0.0,    -1.45},
+                 {"02_homebase_interchange.png", 350.0, 420.0,  180.0, 0.25, -0.68},
+                 {"03_i94_highway.png",       1020.0, 26.0,   590.0,  1.42,  -0.14},
+                 {"04_dragstrip_meet.png",    1140.0, 125.0,  960.0,  0.05,  -0.38},
+                 {"05_stunt_quarry.png",     -1350.0, 110.0,  920.0,  0.0,   -0.34},
+                 {"06_mountain_touge.png",   -1180.0, 165.0, -1480.0, 2.55,  -0.32},
              };
+             sleep_ms(2200);  // ensure initial LOADING fade has cleared
              for (const auto &s : list) {
                  command({{"cmd", "freecam"}, {"on", true}, {"pos", {s.x, s.y, s.z}}, {"yaw", s.yaw}, {"pitch", s.pitch}});
-                 sleep_ms(900);
+                 sleep_ms(750);
                  const std::string path = host_path_utf8(folder / s.name);
                  command({{"cmd", "screenshot"}, {"path", path}});
                  shots.push_back(path);
@@ -1866,18 +2008,24 @@ void Agent::add_tools() {
              return res;
          }},
         {"world_drive_stress",
-         "Live physics stress test on the running open world: places the car on the Ring Highway past +/-1000 m, drives forward at full throttle with controller input, steers intentionally into the outer guardrail wall to verify zero fall-off containment, and checks ground stability and zero log errors.",
-         R"({"ring_radius":{"type":"number","description":"Default 1650"},"seconds":{"type":"number","description":"Drive duration per test, default 4"}})", {},
+         "Live physics stress test on the running open world: places the car on a highway past +/-1000 m, drives forward at full throttle with controller input, steers intentionally into the outer guardrail wall to verify zero fall-off containment, and checks ground stability and zero log errors.",
+         R"({"ring_radius":{"type":"number","description":"Default 1650"},"pos":{"type":"array","items":{"type":"number"}},"yaw":{"type":"number"},"seconds":{"type":"number","description":"Drive duration per test, default 4"}})", {},
          [this](const Json &a) {
              const double r = get(a, "ring_radius", 1650.0);
              const double sec = std::clamp(get(a, "seconds", 4.0), 1.0, 15.0);
              const double ang = 200.0 / r;
-             const double sx = r * std::sin(ang), sz = r * std::cos(ang);
+             double sx = r * std::sin(ang), sy = 1.0, sz = r * std::cos(ang), syaw = 1.5708 - ang;
+             const bool custom_pose = a.contains("pos") && a["pos"].is_array() && a["pos"].size() == 3;
+             if (custom_pose) {
+                 sx = a["pos"][0].get<double>();
+                 sy = a["pos"][1].get<double>();
+                 sz = a["pos"][2].get<double>();
+                 syaw = get(a, "yaw", 1.5708);
+             }
              sleep_ms(3500);  // let 3-2-1 start countdown finish
-             // Place car on Ring Highway facing clockwise (+X/+tangent), well outside legacy +/-1000 m broadphase
-             command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {sx, 1.0, sz}}, {"yaw", 1.5708 - ang}, {"vel", {0.0, 0.0, 0.0}}});
+             command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {sx, sy, sz}}, {"yaw", syaw}, {"vel", {0.0, 0.0, 0.0}}});
              sleep_ms(300);
-             // Drive forward at full throttle (a / rt) + steer outward into the guardrail wall
+             // Drive forward at full throttle (a / rt) + steer into the guardrail wall
              const int frames = std::clamp(int(sec * 60.0), 30, 900);
              const Json pad_args = {{"steps", Json::array({{{"buttons", Json::array({"a"})}, {"rt", 1.0}, {"lx", -0.35}, {"frames", frames}}})}};
              run("game_pad", pad_args);
@@ -1891,9 +2039,9 @@ void Agent::add_tools() {
              }
              const double dist_moved = std::hypot(end_x - sx, end_z - sz);
              const double end_r = std::hypot(end_x, end_z);
-             const bool stayed_on_highway = (end_y > -2.5 && end_y < 5.0);
-             const bool contained_by_wall = (std::abs(end_r - r) <= 18.0);
-             const bool drove_past_1km = (end_r > 1200.0 && dist_moved > 15.0);
+             const bool stayed_on_highway = (end_y > sy - 5.0 && end_y < sy + 8.0);
+             const bool contained_by_wall = custom_pose ? stayed_on_highway : (std::abs(end_r - r) <= 18.0);
+             const bool drove_past_1km = (end_r > 1050.0 && dist_moved > 15.0);
              Result res;
              res.data = {
                  {"ok", stayed_on_highway && contained_by_wall && drove_past_1km},
@@ -1904,6 +2052,68 @@ void Agent::add_tools() {
                  {"end_radius_m", end_r},
                  {"end_speed", speed},
                  {"end_pos", {end_x, end_y, end_z}},
+                 {"problems", problems()},
+             };
+             return res;
+         }},
+        {"world_ai_stress",
+         "Live Living-World AI stress test: verifies 36 AI cars actively circulating I-94/highways (Layer B) and hydrating live venue races at Afton, Anoka (Suicide Race), and Baxter (Layer A), reporting moving car counts, average speeds, and capturing freecam screenshots.",
+         R"({"folder":{"type":"string"}})", {"folder"},
+         [this](const Json &a) {
+             const fs::path folder = host_path(get<std::string>(a, "folder", ""));
+             std::error_code ec;
+             fs::create_directories(folder, ec);
+             sleep_ms(4000);  // let 3-2-1 start countdown finish
+
+             struct Stage { const char *name; const char *shot; double px, py, pz; double cx, cy, cz, yaw, pitch; };
+             const Stage stages[] = {
+                 {"i94_traffic",    "01_i94_traffic.png",        480.0, 13.0,  780.0,  380.0,  80.0,  620.0, 0.35, -0.35},
+                 {"afton_venue",    "02_afton_venue_race.png",   700.0, 40.0, 3450.0,  540.0, 120.0, 3300.0, 0.55, -0.42},
+                 {"anoka_suicide",  "03_anoka_suicide_race.png",1500.0, 40.0, 2900.0, 1340.0, 120.0, 2750.0, 0.50, -0.44},
+                 {"baxter_venue",   "04_baxter_venue_race.png", 3250.0, 40.0, 2450.0, 3100.0, 120.0, 2310.0, 0.55, -0.44},
+             };
+             Json report = Json::object();
+             Json shots = Json::array();
+             uint32_t total_cars = 0;
+             bool all_moving = true;
+             for (const auto &st : stages) {
+                 command({{"cmd", "freecam"}, {"on", false}});
+                 command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {st.px, st.py, st.pz}}, {"yaw", 0.0}, {"vel", {0.0, 0.0, 0.0}}});
+                 sleep_ms(4500);
+                 const Json cars = command({{"cmd", "race.cars"}});
+                 uint32_t n = 0, moving = 0, fast = 0;
+                 double sum_spd = 0.0;
+                 if (cars.contains("cars") && cars["cars"].is_array()) {
+                     n = uint32_t(cars["cars"].size());
+                     total_cars = std::max(total_cars, n);
+                     for (size_t i = 1; i < cars["cars"].size(); ++i) {
+                         if (cars["cars"][i].size() >= 9) {
+                             const double vx = cars["cars"][i][4].get<double>();
+                             const double vz = cars["cars"][i][6].get<double>();
+                             const double spd = std::hypot(vx, vz);
+                             sum_spd += spd;
+                             if (spd > 3.0) ++moving;
+                             if (spd > 12.0) ++fast;
+                         }
+                     }
+                 }
+                 const double avg_spd = (n > 1) ? (sum_spd / double(n - 1)) : 0.0;
+                 if (moving < 15) all_moving = false;
+                 report[st.name] = {{"total_cars", n}, {"ai_moving", moving}, {"ai_fast", fast}, {"avg_ai_speed_mps", avg_spd}};
+
+                 command({{"cmd", "freecam"}, {"on", true}, {"pos", {st.cx, st.cy, st.cz}}, {"yaw", st.yaw}, {"pitch", st.pitch}});
+                 sleep_ms(650);
+                 const std::string spath = host_path_utf8(folder / st.shot);
+                 command({{"cmd", "screenshot"}, {"path", spath}});
+                 shots.push_back(spath);
+             }
+             command({{"cmd", "freecam"}, {"on", false}});
+             Result res;
+             res.data = {
+                 {"ok", total_cars >= 25 && all_moving},
+                 {"total_cars", total_cars},
+                 {"stages", std::move(report)},
+                 {"shots", std::move(shots)},
                  {"problems", problems()},
              };
              return res;

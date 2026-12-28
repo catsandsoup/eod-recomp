@@ -5,6 +5,7 @@
 // Supply its missing input policy after the native AICar update, not
 // at vblank. NullDriver does not join the native driver update list. Native cars retain physics, damage, recovery and weapon ownership.
 #include "battle_driver.h"
+#include "open_world_ai.h"
 #include "decomp_battle_ai.h"
 #include "battle_bots.h"
 #include "netplay_puppet.h"
@@ -513,6 +514,7 @@ void apply_live_car_tuner_and_arcade(uint32_t player_car) {
 void battle_driver_reset(){
     states={};
     navigation.reset();
+    if (open_world_ai::g_reset_hook) open_world_ai::g_reset_hook();
     g_pie_ctrl.applied_ride_height=0.0f;
     g_pie_ctrl.ride_height_car=0;
 }
@@ -658,7 +660,12 @@ extern "C" void f_001A2D20(){
     for(uint32_t i=0;i<count;++i) {
         if(!battle_bots_is_ai_slot(i)) continue;
         uint32_t car=ee_r32(battle_layout::kParticipantTable+i*4);
-        if(car==updated_car){drive(i,car,master,count);return;}
+        if(car==updated_car){
+            if (open_world_ai::g_drive_slot_hook && open_world_ai::g_drive_slot_hook(i, car, master, count))
+                return;
+            drive(i,car,master,count);
+            return;
+        }
     }
 }
 

@@ -21,7 +21,7 @@ namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::json;
 using View = std::string_view;
-constexpr size_t package_limit = 256u << 20;
+constexpr size_t package_limit = 1024u << 20;  // 1 GiB Forge-scale open-world package limit
 constexpr std::array<const char *, 4> names{"manifest.json", "spawns.json", "scene.glb", "collision.eodcol"};
 
 void require(bool condition, const char *message) {
@@ -126,9 +126,13 @@ std::vector<MapSpawn> poses(const Json &array) {
 }
 
 void geometry(CustomMap &map, View scene, View col) {
-    require(col.substr(0, 8) == View("EODCOL1\0", 8), "Unknown collision format");
+    const bool is_v1 = (col.substr(0, 8) == View("EODCOL1\0", 8));
+    const bool is_v2 = (col.substr(0, 8) == View("EODCOL2\0", 8));
+    require(is_v1 || is_v2, "Unknown collision format");
     const uint64_t count = u32(col, 8), indices = u32(col, 12);
-    require(indices % 3 == 0 && col.size() == 16 + count * 12 + indices * 4, "Invalid collision dimensions");
+    const uint64_t base_size = 16 + count * 12 + indices * 4;
+    const uint64_t expected_size = is_v2 ? (base_size + indices / 3) : base_size;
+    require(indices % 3 == 0 && col.size() == expected_size, "Invalid collision dimensions");
     require(scene.substr(0, 4) == "glTF" && u32(scene, 4) == 2 && u32(scene, 8) == scene.size() &&
             scene.substr(16, 4) == "JSON", "Invalid GLB header");
     size_t json_size = u32(scene, 12);
@@ -155,7 +159,7 @@ void geometry(CustomMap &map, View scene, View col) {
                 accessors.at(i).at("type") == (i == 2 ? "SCALAR" : "VEC3"), "Unexpected GLB layout");
     }
     require(bin.substr(0, count * 12) == col.substr(16, count * 12) &&
-            bin.substr(count * 24) == col.substr(16 + count * 12), "Scene and collision geometry differ");
+            bin.substr(count * 24) == col.substr(16 + count * 12, indices * 4), "Scene and collision geometry differ");
     for (auto *array : {&map.vertices, &map.colors}) {
         array->resize(count);
         for (auto &p : *array) for (float &x : p) {
@@ -173,7 +177,12 @@ void geometry(CustomMap &map, View scene, View col) {
         map.indices.push_back(index);
         bin.remove_prefix(4);
     }
-    require(map.collision.build(map.vertices, map.indices), "Invalid collision mesh");
+    std::vector<uint8_t> surfaces;
+    if (is_v2 && indices > 0) {
+        const auto *sp = reinterpret_cast<const uint8_t *>(col.data() + base_size);
+        surfaces.assign(sp, sp + indices / 3);
+    }
+    require(map.collision.build(map.vertices, map.indices, surfaces), "Invalid collision mesh");
 }
 
 // Keep extracted VFS files alive until the last reader releases this mount.
@@ -225,7 +234,7 @@ std::shared_ptr<MountedMap> parse_map(const std::array<View, 4> &members) {
     map->ai_waypoints = poses(spawns.at("ai_waypoints"));
     if (spawns.contains("navigation_route")) {
         const auto &route = spawns.at("navigation_route");
-        require(route.is_array() && route.size() >= 3 && route.size() <= 4096, "Invalid navigation route size");
+        require(route.is_array() && route.size() >= 3 && route.size() <= 65536, "Invalid navigation route size");
         for (const MapSpawn &pose : poses(route)) map->navigation_route.push_back(pose.position);
         for (size_t i = 0; i < map->navigation_route.size(); ++i) {
             const auto &a = map->navigation_route[i];

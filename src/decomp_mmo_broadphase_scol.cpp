@@ -188,13 +188,16 @@ constexpr uint32_t kScolPlaneSurfaceTypeOff    = 0x10u;        // (+16) int16 su
 constexpr uint32_t kOverlayVtQueryGroundOff    = 0x10u;        // (+16) QueryGround(obj, pos, norm, mat)
 
 // Clamp a world coordinate shifted by (+/-6.0f + origin) * inv_cell to [0, 99]
-// using exact PS2 single-precision arithmetic. On open-world tracks, widen from
-// [-1000, +1000)m (20m cells) to [-5000, +5000)m (100m cells) while preserving
+// using exact PS2 single-precision arithmetic. On open-world / Forge-scale maps,
+// dynamically scale origin and cell size from the loaded map's actual XZ extent
+// so ANY map size (10 km, 25 km, 100 km) works natively while preserving
 // byte-exact retail parity when no open-world map is active.
-inline int32_t broadphase_coord_to_cell(float coord, bool is_max, bool open_world) {
+inline int32_t broadphase_coord_to_cell(float coord, bool is_max, float dynamic_origin) {
     const float half = bf(kBroadphaseHalfExtentBits);
-    const float origin = open_world ? 5000.0f : bf(kBroadphaseOriginOffsetBits);
-    const float inv_cell = open_world ? 0.01f : bf(kBroadphaseInvCellSizeBits);
+    const bool scaled_world = (dynamic_origin > 1000.0f);
+    const float origin = scaled_world ? dynamic_origin : bf(kBroadphaseOriginOffsetBits);
+    const float inv_cell = scaled_world ? (float(kBroadphaseGridDim) / (2.0f * dynamic_origin))
+                                        : bf(kBroadphaseInvCellSizeBits);
     const float shifted = is_max ? fadd_ps2(coord, half) : fsub_ps2(coord, half);
     const float scaled = fmul_ps2(fadd_ps2(shifted, origin), inv_cell);
     int32_t cell = fcvtw_ps2(scaled);
@@ -221,14 +224,15 @@ void decomp_001D57A8(void) {
     const uint32_t pos_ptr = reg(6);
     const auto cmap = eod::vfs::active_map();
     const bool open_world = cmap && !cmap->visual_track.empty();
+    const float dynamic_origin = open_world ? std::max(5000.0f, cmap->collision.world_extent() + 1000.0f) : 1000.0f;
 
     const float x = bf(lwu(pos_ptr));
-    const int32_t x_min = broadphase_coord_to_cell(x, false, open_world);
-    const int32_t x_max = broadphase_coord_to_cell(x, true, open_world);
+    const int32_t x_min = broadphase_coord_to_cell(x, false, dynamic_origin);
+    const int32_t x_max = broadphase_coord_to_cell(x, true, dynamic_origin);
 
     const float z = bf(lwu(pos_ptr + 8u));
-    const int32_t z_min = broadphase_coord_to_cell(z, false, open_world);
-    const int32_t z_max = broadphase_coord_to_cell(z, true, open_world);
+    const int32_t z_min = broadphase_coord_to_cell(z, false, dynamic_origin);
+    const int32_t z_max = broadphase_coord_to_cell(z, true, dynamic_origin);
 
     const uint32_t grid_base = lwu(kGlobalBroadphaseGridPtr);
     if (grid_base == 0u && mmo_pools::lifted_enabled()) {
@@ -623,14 +627,21 @@ void decomp_00227950(void) {
         const float y = bf(lwu(pos_vec3 + 4u));
         const float z = bf(lwu(pos_vec3 + 8u));
         eod::physics::MapContact contact{};
-        if (cmap->collision.ground({x, y + 8.0f, z}, y - 200.0f, contact)) {
+        bool hit_ground = false;
+        if (std::isfinite(y) && std::fabs(y) < 1000.0f) {
+            hit_ground = cmap->collision.ground({x, y + 8.0f, z}, y - 200.0f, contact);
+        }
+        if (!hit_ground) {
+            hit_ground = cmap->collision.ground({x, 500.0f, z}, -500.0f, contact);
+        }
+        if (hit_ground) {
             sw(pos_vec3 + 4u, std::bit_cast<uint32_t>(contact.point[1]));
             if (out_normal) {
                 sw(out_normal + 0u, std::bit_cast<uint32_t>(contact.normal[0]));
                 sw(out_normal + 4u, std::bit_cast<uint32_t>(contact.normal[1]));
                 sw(out_normal + 8u, std::bit_cast<uint32_t>(contact.normal[2]));
             }
-            if (out_surface) sw(out_surface, 6u);
+            if (out_surface) sw(out_surface, contact.surface);
             if (io_sector_id) sh(io_sector_id, 0u);
             set(2, 1);
             return;

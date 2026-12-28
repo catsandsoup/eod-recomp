@@ -114,7 +114,19 @@ extern "C" void f_0012C158(void) {
     const uint32_t ai = battle ? battle_events_ai_for_contest(contest) : 0;
     const bool fill = !ai && battle && g_config.battle_bots;
     const int override_ai = session_ai_override();
+    const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
     eod_battle_0012C158();
+    // On open-world maps offline, automatically spawn 36 living-world AI cars (24 highway traffic/racing packs
+    // + 12 Layer A venue race pool cars) unless an explicit positive ai= override or EOD_OPEN_WORLD_AI=0 is set.
+    const auto cmap = eod::vfs::active_map();
+    if (!online && battle && cmap && !cmap->visual_track.empty() && humans >= 1 && humans <= 4) {
+        const char* env_ai = std::getenv("EOD_OPEN_WORLD_AI");
+        const int want_ai = env_ai ? std::atoi(env_ai) : (override_ai > 0 ? override_ai : (g_config.offline_ai_bots > 0 ? g_config.offline_ai_bots : 36));
+        if (want_ai > 0) {
+            ret_s32(static_cast<int32_t>(std::min(humans + static_cast<uint32_t>(want_ai), max_drivers)));
+            return;
+        }
+    }
     // Explicit EOD_DIRECT_START ai=<0..127|255> override: works on Battle AND any Race/Derby/Gauntlet
     // template so "Force Free Roam" (ai=0) spawns only the player car on that exact map variation,
     // ai=1..127 spawns the requested AI count, and ai=255 (fill-to-max) fills the grid with 2-slot
@@ -135,7 +147,6 @@ extern "C" void f_0012C158(void) {
         ret_s32(static_cast<int32_t>(total));
         return;
     }
-    const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
     if (!online && g_config.offline_ai_bots > 0 && humans >= 1 && humans <= 4) {
         uint32_t total = 0;
         if (g_config.offline_ai_bots == 255) {
