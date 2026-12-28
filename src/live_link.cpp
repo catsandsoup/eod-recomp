@@ -695,7 +695,9 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             finish_req(pr, make_err_reply(req, err));
             return;
         }
-        if (!pr->prebuilt_map->base_arena.empty()) {
+        if (!pr->prebuilt_map->visual_track.empty()) {
+            eod::engine::request_world_track(pr->prebuilt_map->visual_track);
+        } else if (!pr->prebuilt_map->base_arena.empty()) {
             eod::engine::request_track(pr->prebuilt_map->base_arena);
         }
         Json r = make_base_reply(req, true);

@@ -14,6 +14,7 @@ struct MapSpawn {
 struct CustomMap {
     virtual ~CustomMap() = default;
     std::string title, author, base_arena, sha256;
+    std::string visual_track;  // optional cooked world (cooked_mods/<stem>-world-<schema>.eodtrack) drawn instead of the vertex-colour scene
     bool replace_retail_spawns = true, validated = false;
     std::vector<MapSpawn> grid_starts, battle_respawns, checkpoints, finish_gates, ai_waypoints;
     std::vector<MapPoint> navigation_route, vertices, colors;

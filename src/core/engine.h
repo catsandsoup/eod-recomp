@@ -51,6 +51,8 @@ bool retry_cook();
 void request_track(std::string_view track);
 // The same for a track that is not on the disc (a track mod): `trk` is cooked on first use to
 // <app_data>/cooked_mods/<stem>-<key>.eodtrack, `key` being the file's content hash.
+// A cooked world built by the open-world stitcher: cooked_mods/<stem>-world-<schema>.eodtrack.
+void request_world_track(std::string_view stem);
 void request_added_track(std::string_view stem, const std::filesystem::path& trk, std::string_view key);
 void set_active_event(std::string_view event_name);
 std::string active_event();

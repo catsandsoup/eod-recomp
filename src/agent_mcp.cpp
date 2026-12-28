@@ -50,6 +50,7 @@ extern char **environ;
 #include "mods/mod_package.h"
 #include "native_save.h"
 #include "paint_png.h"
+#include "vfs/custom_map.h"
 
 #include <algorithm>
 #include <chrono>
@@ -395,6 +396,129 @@ Json surface_report(const fs::path &eodtrack, size_t limit) {
     return {{"triangles", r.triangles}, {"separated_m2", std::llround(r.layered_area)}, {"totals", sum}, {"issues", lines}};
 }
 
+// ---- open-world stress & geometry audit (no running game needed) ---------------------------------
+Json world_audit(const Json &a) {
+    const fs::path map_path = host_path(get<std::string>(a, "map", ""));
+    const fs::path layout_path = host_path(get<std::string>(a, "layout", ""));
+    std::string err;
+    const auto map = eod::vfs::inspect_map(map_path, err);
+    if (!map) fail("Cannot inspect map: " + err);
+    Json layout;
+    {
+        std::ifstream in(layout_path);
+        if (!in) fail("Cannot read layout: " + host_path_utf8(layout_path));
+        layout = Json::parse(in);
+    }
+
+    const double ring_r = layout.value("ring_radius_m", 1650.0);
+    const float ring_w = 28.0f, conn_w = 24.0f;
+    constexpr double kPi = 3.14159265358979323846;
+
+    // 1. Ground continuity & step check every 4 m around the Ring Highway
+    uint32_t samples = 0, hits = 0, step_fails = 0, wall_checks = 0, wall_contained = 0;
+    float worst_step = 0.0f;
+    auto check_ground = [&](float x, float y, float z, float &out_y) -> bool {
+        eod::physics::MapContact c{};
+        if (map->collision.ground({x, y + 6.0f, z}, y - 30.0f, c)) { out_y = c.point[1]; return true; }
+        return false;
+    };
+
+    const int ring_n = std::max(360, int(2.0 * kPi * ring_r / 4.0));
+    float prev_y = 0.0f; bool has_prev = false;
+    for (int i = 0; i < ring_n; ++i) {
+        const double ang = 2.0 * kPi * i / ring_n;
+        const float x = float(ring_r * std::sin(ang)), z = float(ring_r * std::cos(ang));
+        float hy = 0.0f;
+        ++samples;
+        if (check_ground(x, 0.0f, z, hy)) {
+            ++hits;
+            if (has_prev) {
+                const float dy = std::abs(hy - prev_y);
+                worst_step = std::max(worst_step, dy);
+                if (dy > 0.15f) ++step_fails;
+            }
+            prev_y = hy; has_prev = true;
+        } else {
+            has_prev = false;
+        }
+        // Every ~120 m, test outward OBB sweep into outer shoulder (verifying solid barrier wall)
+        if (i % 30 == 0) {
+            const float ux = float(std::sin(ang)), uz = float(std::cos(ang));
+            const float tx = float(std::cos(ang)), tz = float(-std::sin(ang));
+            const eod::physics::MapPoint start{x + ux * (ring_w * 0.5f - 2.5f), 0.9f, z + uz * (ring_w * 0.5f - 2.5f)};
+            const eod::physics::MapPoint end{x + ux * (ring_w * 0.5f + 2.5f), 0.9f, z + uz * (ring_w * 0.5f + 2.5f)};
+            const std::array<eod::physics::MapPoint, 3> axes{{{ux, 0, uz}, {0, 1, 0}, {tx, 0, tz}}};
+            eod::physics::MapContact hit{};
+            ++wall_checks;
+            if (map->collision.sweep_box(start, end, axes, {0.9f, 0.6f, 2.0f}, hit)) ++wall_contained;
+        }
+    }
+
+    // 2. Ground continuity across all 17 S-curve connectors
+    uint32_t conn_samples = 0, conn_hits = 0;
+    for (const auto &c : layout["connectors"]) {
+        const float p0[3] = {c["start_pos"][0], c["start_pos"][1], c["start_pos"][2]};
+        const float p1[3] = {c["end_pos"][0], c["end_pos"][1], c["end_pos"][2]};
+        const float t0[3] = {c["start_tangent"][0], 0.0f, c["start_tangent"][2]};
+        const float t1[3] = {c["end_tangent"][0], 0.0f, c["end_tangent"][2]};
+        const float s_lat = c.value("s_curve_lateral_m", 0.0f);
+        const float len = std::hypot(p1[0] - p0[0], p1[2] - p0[2]);
+        const float rx = t0[2], rz = -t0[0];
+        const int steps = std::max(16, int(len / 4.0f));
+        float py = 0.0f; bool hp = false;
+        for (int i = 0; i <= steps; ++i) {
+            const float u = float(i) / float(steps);
+            const float u2 = u * u, u3 = u2 * u;
+            const float h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+            float x = h00 * p0[0] + h10 * len * t0[0] + h01 * p1[0] + h11 * len * t1[0];
+            float y = h00 * p0[1] + h10 * len * t0[1] + h01 * p1[1] + h11 * len * t1[1];
+            float z = h00 * p0[2] + h10 * len * t0[2] + h01 * p1[2] + h11 * len * t1[2];
+            if (std::abs(s_lat) > 1e-4f) {
+                const float env = std::sin(float(kPi) * u);
+                const float lat = s_lat * std::sin(float(2.0 * kPi) * u) * env * env;
+                x += rx * lat; z += rz * lat;
+            }
+            float hy = 0.0f;
+            ++conn_samples;
+            if (check_ground(x, y, z, hy)) {
+                ++conn_hits;
+                if (hp) {
+                    const float dy = std::abs(hy - py);
+                    worst_step = std::max(worst_step, dy);
+                    if (dy > 0.25f) ++step_fails;
+                }
+                py = hy; hp = true;
+            } else {
+                hp = false;
+            }
+        }
+        (void)conn_w;
+    }
+
+    // 3. Spawn ground-snap verification
+    uint32_t spawns_ok = 0, spawns_total = 0;
+    for (const auto *list : {&map->grid_starts, &map->battle_respawns}) {
+        for (const auto &sp : *list) {
+            ++spawns_total;
+            float hy = 0.0f;
+            if (check_ground(sp.position[0], sp.position[1], sp.position[2], hy)) ++spawns_ok;
+        }
+    }
+
+    const bool ok = (hits == samples) && (conn_hits == conn_samples) && (spawns_ok == spawns_total) && (step_fails == 0);
+    return {
+        {"ok", ok},
+        {"title", map->title},
+        {"visual_track", map->visual_track},
+        {"triangles", map->indices.size() / 3u},
+        {"ring_samples", samples}, {"ring_hits", hits},
+        {"connector_samples", conn_samples}, {"connector_hits", conn_hits},
+        {"worst_step_m", worst_step}, {"step_fails", step_fails},
+        {"wall_checks", wall_checks}, {"wall_contained", wall_contained},
+        {"spawns_total", spawns_total}, {"spawns_ok", spawns_ok},
+    };
+}
+
 Json track_check(const Json &a) {
     const fs::path path = host_path(get<std::string>(a, "path", ""));
     const size_t limit = size_t(std::max(0, get(a, "limit", 8)));
@@ -558,7 +682,7 @@ public:
 
     const std::vector<Tool> &tools() const { return tools_; }
     // Tools that act on a game take its name; everything a tool calls in turn stays on that game.
-    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
+    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "world_audit" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
 
     Result run(const std::string &name, Json args) {
         game_ = "main";
@@ -784,6 +908,7 @@ private:
             for (const char *part : {"liveries", "saves", "memcard"})
                 if (fs::exists(player_ / part, ec)) fs::copy(player_ / part, data / part, fs::copy_options::recursive, ec);
             link_tree(player_ / "mods", data / "mods");
+            link_tree(player_ / "cooked_mods", data / "cooked_mods");
         }
         fs::create_directories(data / "memcard", ec);
         for (const fs::path &made : {player_ / "cooked", agent_root() / "cooked"}) share_prepared_assets(made, data / "cooked");
@@ -821,14 +946,22 @@ private:
         }
         if (!std::getenv("EOD_DATA") && fs::exists(player_ / "disc", ec)) set_env("EOD_DATA", host_path_utf8(player_ / "disc"));
         const std::string program = get<std::string>(args, "executable", executable_);
-        const long pid = start_process({program, "--config", host_path_utf8(ini), get(args, "fullscreen", false) ? "--fullscreen" : "--windowed", "--verbose",
-                                        "--log-file", host_path_utf8(dir / "game.log")}, dir / "console.log");
+        const std::string custom_map = get<std::string>(args, "map", "");
+        const bool direct_map = !custom_map.empty();
+        std::vector<std::string> cmd_args = {program, "--config", host_path_utf8(ini),
+                                             get(args, "fullscreen", false) ? "--fullscreen" : "--windowed", "--verbose",
+                                             "--log-file", host_path_utf8(dir / "game.log")};
+        if (direct_map) {
+            cmd_args.push_back("--map");
+            cmd_args.push_back(custom_map);
+        }
+        const long pid = start_process(cmd_args, dir / "console.log");
         session() = {pid, port, host_path_utf8(dir), true};
         std::ofstream(session_file(game_)) << Json{{"pid", pid}, {"port", port}, {"dir", session().dir}};
         const auto limit = Clock::now() + std::chrono::seconds(90);
         while (Clock::now() < limit) {
             if (!process_alive(pid)) fail("The game exited while starting. Console:\n" + join(tail(dir / "console.log", 30, "")));
-            if (auto reply = request_reply(port, {{"cmd", "ui.tree"}}); reply && (racing || reply->value("screen", "") == "home_hub")) break;
+            if (auto reply = request_reply(port, {{"cmd", "ui.tree"}}); reply && (racing || direct_map || reply->value("screen", "") == "home_hub")) break;
             sleep_ms(150);
         }
         share_prepared_assets(data / "cooked", agent_root() / "cooked");
@@ -1532,8 +1665,8 @@ void Agent::add_tools() {
     const auto raw = [this](Json request) { Result r; r.data = command(std::move(request)); return r; };
     tools_ = {
         {"game_launch",
-         "Start the real game in a window for testing and wait for the main menu. It runs on a private copy of the player's settings, saves and liveries, so nothing you do reaches the player's files. Muted and cut off from the internet and LAN unless asked. mods installs .eodmod files first. race starts straight in an event, skipping the menus. Use one game unless you are testing online play: then launch the second under another game name.",
-         R"j({"local_relay":{"type":"boolean","description":"Online play between games on this computer only, over a private relay. online_start does this for you"},"nickname":{"type":"string","maxLength":15},"restart":{"type":"boolean","description":"Close a game that is already running first"},"player_data":{"type":"boolean","description":"Copy the player's saves and liveries (default true); false starts empty"},"keep_data":{"type":"boolean","description":"Start again on this game name's last run: its saves, records and settings as it left them. Use it with restart to check that something is still there"},"controllers":{"type":"integer","minimum":1,"maximum":4,"description":"Virtual controllers plugged in (2-4 for split-screen)"},"width":{"type":"integer"},"height":{"type":"integer"},"fullscreen":{"type":"boolean"},"uncapped":{"type":"boolean","description":"No frame-rate limit (default true)"},"sound":{"type":"boolean"},"mods":{"type":"array","items":{"type":"string"},"description":".eodmod files"},"race":{"type":"object","description":"{mode: action, track, event, car, ai, laps, humans}"},"ai_drives":{"type":"boolean","description":"The event's own AI drives every player seat (default true with race)"},"network":{"type":"boolean","description":"Allow the internet relay and LAN"},"ini":{"type":"string","description":"Extra eod.ini text"},"executable":{"type":"string","description":"Another eod build, for before/after comparisons"}})j",
+         "Start the real game in a window for testing and wait for the main menu. It runs on a private copy of the player's settings, saves and liveries, so nothing you do reaches the player's files. Muted and cut off from the internet and LAN unless asked. mods installs .eodmod files first. race starts straight in an event, skipping the menus. map mounts an .eodmap (including OPEN_WORLD) directly. Use one game unless you are testing online play: then launch the second under another game name.",
+         R"j({"local_relay":{"type":"boolean","description":"Online play between games on this computer only, over a private relay. online_start does this for you"},"nickname":{"type":"string","maxLength":15},"restart":{"type":"boolean","description":"Close a game that is already running first"},"player_data":{"type":"boolean","description":"Copy the player's saves and liveries (default true); false starts empty"},"keep_data":{"type":"boolean","description":"Start again on this game name's last run: its saves, records and settings as it left them. Use it with restart to check that something is still there"},"controllers":{"type":"integer","minimum":1,"maximum":4,"description":"Virtual controllers plugged in (2-4 for split-screen)"},"width":{"type":"integer"},"height":{"type":"integer"},"fullscreen":{"type":"boolean"},"uncapped":{"type":"boolean","description":"No frame-rate limit (default true)"},"sound":{"type":"boolean"},"mods":{"type":"array","items":{"type":"string"},"description":".eodmod files"},"map":{"type":"string","description":"Path to a custom/open-world .eodmap to mount and launch directly"},"race":{"type":"object","description":"{mode: action, track, event, car, ai, laps, humans}"},"ai_drives":{"type":"boolean","description":"The event's own AI drives every player seat (default true with race)"},"network":{"type":"boolean","description":"Allow the internet relay and LAN"},"ini":{"type":"string","description":"Extra eod.ini text"},"executable":{"type":"string","description":"Another eod build, for before/after comparisons"}})j",
          {}, [this](const Json &a) { return launch(a); }},
         {"game_stop", "Close the game started by game_launch and list the problems in its log. This is cleanup, not a test of quitting: test that through the menus.", "{}", {},
          [this](const Json &) { Result r; r.data = stop(); return r; }},
@@ -1701,6 +1834,80 @@ void Agent::add_tools() {
          "path is one .eodmod, .trk or .eodtrack, or a folder of them.",
          R"({"path":{"type":"string"},"limit":{"type":"integer","description":"lines per kind of problem, default 8"}})", {"path"},
          [](const Json &a) { Result r; r.data = track_check(a); return r; }},
+        {"world_audit",
+         "Deterministic geometry & collision audit of an open-world .eodmap against world_layout.json (no running game needed): verifies 100% BVH ground continuity across the Ring Highway and all 17 connectors, max step height, solid shoulder barrier wall containment, and 100% spawn ground-snap.",
+         R"({"map":{"type":"string"},"layout":{"type":"string"}})", {"map", "layout"},
+         [](const Json &a) { Result r; r.data = world_audit(a); return r; }},
+        {"world_panorama",
+         "Capture bird's-eye, Homebase, and highway close-up screenshots of the running open-world game via freecam into folder.",
+         R"({"folder":{"type":"string"},"ring_radius":{"type":"number","description":"Default 1650"}})", {"folder"},
+         [this](const Json &a) {
+             const fs::path folder = host_path(get<std::string>(a, "folder", ""));
+             std::error_code ec;
+             fs::create_directories(folder, ec);
+             const double r = get(a, "ring_radius", 1650.0);
+             Json shots = Json::array();
+             struct Shot { const char *name; double x, y, z, yaw, pitch; };
+             const Shot list[] = {
+                 {"01_birdseye.png", 0.0, 5200.0, 0.0, 0.0, -1.45},
+                 {"02_homebase.png", 0.0, 750.0, -350.0, 0.0, -1.10},
+                 {"03_ring_highway.png", 0.0, 22.0, r + 260.0, 3.14159, -0.22},
+             };
+             for (const auto &s : list) {
+                 command({{"cmd", "freecam"}, {"on", true}, {"pos", {s.x, s.y, s.z}}, {"yaw", s.yaw}, {"pitch", s.pitch}});
+                 sleep_ms(900);
+                 const std::string path = host_path_utf8(folder / s.name);
+                 command({{"cmd", "screenshot"}, {"path", path}});
+                 shots.push_back(path);
+             }
+             command({{"cmd", "freecam"}, {"on", false}});
+             Result res;
+             res.data = {{"ok", true}, {"shots", std::move(shots)}, {"problems", problems()}};
+             return res;
+         }},
+        {"world_drive_stress",
+         "Live physics stress test on the running open world: places the car on the Ring Highway past +/-1000 m, drives forward at full throttle with controller input, steers intentionally into the outer guardrail wall to verify zero fall-off containment, and checks ground stability and zero log errors.",
+         R"({"ring_radius":{"type":"number","description":"Default 1650"},"seconds":{"type":"number","description":"Drive duration per test, default 4"}})", {},
+         [this](const Json &a) {
+             const double r = get(a, "ring_radius", 1650.0);
+             const double sec = std::clamp(get(a, "seconds", 4.0), 1.0, 15.0);
+             const double ang = 200.0 / r;
+             const double sx = r * std::sin(ang), sz = r * std::cos(ang);
+             sleep_ms(3500);  // let 3-2-1 start countdown finish
+             // Place car on Ring Highway facing clockwise (+X/+tangent), well outside legacy +/-1000 m broadphase
+             command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {sx, 1.0, sz}}, {"yaw", 1.5708 - ang}, {"vel", {0.0, 0.0, 0.0}}});
+             sleep_ms(300);
+             // Drive forward at full throttle (a / rt) + steer outward into the guardrail wall
+             const int frames = std::clamp(int(sec * 60.0), 30, 900);
+             const Json pad_args = {{"steps", Json::array({{{"buttons", Json::array({"a"})}, {"rt", 1.0}, {"lx", -0.35}, {"frames", frames}}})}};
+             run("game_pad", pad_args);
+             const Json cars = command({{"cmd", "race.cars"}});
+             double end_x = 0, end_y = 0, end_z = 0, speed = 0;
+             if (cars.contains("cars") && !cars["cars"].empty() && cars["cars"][0].size() >= 9) {
+                 end_x = cars["cars"][0][1].get<double>();
+                 end_y = cars["cars"][0][2].get<double>();
+                 end_z = cars["cars"][0][3].get<double>();
+                 speed = cars["cars"][0][8].get<double>();
+             }
+             const double dist_moved = std::hypot(end_x - sx, end_z - sz);
+             const double end_r = std::hypot(end_x, end_z);
+             const bool stayed_on_highway = (end_y > -2.5 && end_y < 5.0);
+             const bool contained_by_wall = (std::abs(end_r - r) <= 18.0);
+             const bool drove_past_1km = (end_r > 1200.0 && dist_moved > 15.0);
+             Result res;
+             res.data = {
+                 {"ok", stayed_on_highway && contained_by_wall && drove_past_1km},
+                 {"stayed_on_highway", stayed_on_highway},
+                 {"contained_by_wall", contained_by_wall},
+                 {"drove_past_1km", drove_past_1km},
+                 {"dist_moved_m", dist_moved},
+                 {"end_radius_m", end_r},
+                 {"end_speed", speed},
+                 {"end_pos", {end_x, end_y, end_z}},
+                 {"problems", problems()},
+             };
+             return res;
+         }},
         {"paint_open", "Go to the Paint Shop from the main menu or from Career, the way a player does (Career, Home base, Esc, Paint Shop). via direct opens it at once for a car_stem such as ROCKET or TAXI: quicker, but it skips the menus, so it proves nothing about them.",
          R"j({"via":{"type":"string","enum":["menus","direct"]},"car_stem":{"type":"string"},"vehicle_id":{"type":"integer"}})j", {}, [this](const Json &a) { return open_paint(a); }},
         {"paint_check", "The standard check after any Paint Shop change. Goes to the Paint Shop, then chooses, moves, cancels, places, undoes and redoes a vinyl with real mouse or controller input (the controller run also works a slider in the settings panel), and reports frame and repaint times for each step, any step that did not do what it should, and whether the picture matches a full repaint. Run it once per input. Leaves the design as it was.",

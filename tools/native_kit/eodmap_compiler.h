@@ -19,6 +19,7 @@ struct CompileInput {
     std::string author;
     std::string base_arena = "AFTON";
     bool replace_retail_spawns = true;
+    std::string visual_track;  // optional: cooked world stem drawn with retail textures (see open_world.cpp)
     // Flat packed buffers: vertex_count * 3 floats, vertex_count * 3 floats (RGB [0..1]), index_count uint32s
     const float *positions_xyz = nullptr;
     const float *colors_rgb = nullptr;

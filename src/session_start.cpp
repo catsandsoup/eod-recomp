@@ -267,6 +267,7 @@ int find_eve(const std::string &track) {
 
 // The world, and for a track added by a mod its Eve, for the next session. Guest thread.
 void request_world(const std::string &track) {
+    if (const auto map = eod::vfs::active_map(); map && !map->visual_track.empty()) return eod::engine::request_world_track(map->visual_track);
     if (const auto *t = mod_tracks::find(trim(track))) eod::engine::request_added_track(t->stem, t->archive, t->key);
     else eod::engine::request_track(track);
 }
@@ -789,7 +790,7 @@ void start() {
         P.req.track = map->base_arena;
         P.req.event = "Battle";
         P.req.ai = 0;
-        if (P.req.car.empty()) P.req.car = "Algar";
+        if (P.req.car.empty()) P.req.car = "Rocket";
     }
     P.requested = true;
     match_rules::set_active(P.req.rules);

@@ -16,6 +16,7 @@ using eod::physics::MapContact;
 using P = eod::physics::MapPoint;
 
 thread_local const CustomMapCollision* wheel_mesh{};
+thread_local bool wheel_replaces_retail{};
 constexpr uint32_t kMaxCars = battle_layout::kMaxCars;
 bool ram(uint32_t ptr, uint32_t size) {
     return ptr && !(ptr & 3u) && ptr <= EE_RAM_SIZE - size;
@@ -69,6 +70,12 @@ bool chassis_box(uint32_t index, BodyBox& box) {
     }
     box = {scale(add(lo, hi), .5f), scale(sub(hi, lo), .5f)};
     return box.half[0] > 0 && box.half[1] > 0 && box.half[2] > 0;
+}
+BodyBox chassis_box_or_default(uint32_t index) {
+    BodyBox box{};
+    if (chassis_box(index, box)) return box;
+    // Standard EOD vehicle half-extents (width ~1.9m, height ~1.1m, length ~4.5m) when bone table isn't populated.
+    return {{0.f, 0.65f, 0.f}, {0.95f, 0.55f, 2.25f}};
 }
 using Basis = std::array<P, 3>;
 Basis axes(uint32_t body) {
@@ -125,19 +132,41 @@ void resolve_body(const CustomMapCollision& mesh, uint32_t body, uint32_t wheels
 } // namespace
 
 extern "C" void f_00212500() {
-    if (!wheel_mesh) {
-        eod_physics_00212500();
-        return;
+    const CustomMapCollision* mesh = wheel_mesh;
+    bool replaces = wheel_replaces_retail;
+    std::shared_ptr<const eod::vfs::CustomMap> held_map;
+    if (!mesh) {
+        held_map = eod::vfs::active_map();
+        if (held_map && (held_map->replace_retail_spawns || !held_map->visual_track.empty())) {
+            mesh = &held_map->collision;
+            replaces = true;
+        } else {
+            eod_physics_00212500();
+            return;
+        }
     }
     // a0 is the retail SCOL cache, a1 is xyz in/out, a2 is the output
     // normal and a3 is the material. Preserve the native index for next tick.
     const uint32_t sample = g_ee.r[5].uw[0], normal = g_ee.r[6].uw[0], material = g_ee.r[7].uw[0];
     P top = point(sample);
+    if (replaces) {
+        top[1] += .5f;
+        MapContact contact;
+        if (mesh->ground(top, top[1] - 25.f, contact)) {
+            write_point(sample, contact.point);
+            write_point(normal, contact.normal);
+            ee_w32(material, 6); // asphalt
+            g_ee.r[2].sd[0] = 1;
+        } else {
+            g_ee.r[2].sd[0] = 0;
+        }
+        return;
+    }
     eod_physics_00212500();
     top[1] += .05f; // permit small penetration, while allowing travel below a bridge
     const float retail_y = g_ee.r[2].ud[0] ? point(sample)[1] : top[1] - 10.f;
     MapContact contact;
-    if (wheel_mesh->ground(top, retail_y, contact)) {
+    if (mesh->ground(top, retail_y, contact)) {
         write_point(sample, contact.point);
         write_point(normal, contact.normal);
         ee_w32(material, 6); // asphalt
@@ -154,7 +183,9 @@ extern "C" void f_001DE7B0() {
     // Hold one immutable mount across every vehicle, both wheel sample calls
     // and chassis response, including a concurrent editor reload/disconnect.
     const auto* previous = wheel_mesh;
+    const bool prev_replace = wheel_replaces_retail;
     wheel_mesh = &map->collision;
+    wheel_replaces_retail = map->replace_retail_spawns || !map->visual_track.empty();
     const uint32_t count = ee_r32(0x494D28), bodies = ee_r32(0x494D30);
     const uint32_t wheels = ee_r32(0x494D34), disabled = ee_r32(0x494D3C);
     const bool valid = count <= kMaxCars && count == ee_r32(0x3CE548) && ram(bodies, count * 0xB0) &&
@@ -168,7 +199,8 @@ extern "C" void f_001DE7B0() {
     if (valid) {
         for (uint32_t i = 0; i < count; ++i) {
             auto& car = cars[i];
-            if (ee_r32(disabled + 4 * i) || !chassis_box(i, car.box)) continue;
+            if (ee_r32(disabled + 4 * i)) continue;
+            car.box = chassis_box_or_default(i);
             const uint32_t body = bodies + 0xB0 * i;
             car.start = add(point(body), world_vector(axes(body), car.box.center));
             car.active = true;
@@ -176,6 +208,7 @@ extern "C" void f_001DE7B0() {
     }
     eod_physics_001DE7B0();
     wheel_mesh = previous;
+    wheel_replaces_retail = prev_replace;
     if (valid) {
         for (uint32_t i = 0; i < count; ++i)
             if (cars[i].active)

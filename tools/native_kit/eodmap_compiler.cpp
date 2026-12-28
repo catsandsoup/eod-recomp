@@ -283,6 +283,7 @@ CompileResult compile_eodmap(const CompileInput &in, const std::filesystem::path
         {"replace_retail_spawns", in.replace_retail_spawns},
         {"validated", false},
     };
+    if (!in.visual_track.empty()) manifest["visual_track"] = in.visual_track;
     const std::string manifest_canon = manifest.dump(-1, ' ', true);
 
     std::string digest_in;

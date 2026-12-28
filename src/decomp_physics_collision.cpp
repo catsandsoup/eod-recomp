@@ -33,6 +33,7 @@
 #include "decomp_physics_collision.h"
 
 #include "core/diff_harness.h"
+#include "vfs/custom_map.h"
 #include "core/memory.h"
 #include "ee.h"
 #include "physics_transfer.h"
@@ -350,6 +351,8 @@ void car_update_out_of_bounds_recovery_impl(void) {
             off_track = 0u;
         } else if (cur_event_flags == kEventTypeSpecialOffTrack &&
                    lwu(person_state + 136u) == 0u) {
+            off_track = 0u;
+        } else if (auto cmap = eod::vfs::active_map(); cmap && (cmap->replace_retail_spawns || !cmap->visual_track.empty())) {
             off_track = 0u;
         } else {
             off_track = lwu(spline_state + 36u);

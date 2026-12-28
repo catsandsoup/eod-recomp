@@ -6,6 +6,7 @@
 #include "core/jobs.h"
 #include "asset_library.h"
 #include "eodmap_compiler.h"
+#include "open_world.h"
 #include "mods/mod_package.h"
 #include "workshop_catalog.h"
 
@@ -166,11 +167,12 @@ int main(int argc, char **argv) {
                      "  %s decode-modl <archive> <member>\n"
                      "  %s decode-tex <archive> <member>\n"
                      "  %s build-blank-eodmap <out.eodmap> [half_extent_m]\n"
+                     "  %s build-open-world <cooked/tracks dir> <world_layout.json> <out.eodmap> [out.eodtrack]\n"
                      "  %s cook <disc_root> <cooked_dir>\n"
                      "  %s nascar-tracks <nascar_disc_root> <disc_root> <out_dir>\n"
                      "  %s nascar-cars <nascar_disc_root> <disc_root> <out_dir>\n"
                      "  %s workshop <eod-mods_folder> <yyyy-mm-dd> <note_for_players> <file.eodmod>...\n",
-                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                     argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
 
@@ -302,6 +304,21 @@ int main(int argc, char **argv) {
         std::printf("ok=1 verts=%u tris=%u sha256=%s elapsed_ms=%.2f path=%s\n",
                     res.vertex_count, res.triangle_count, res.sha256.c_str(),
                     res.elapsed_ms, res.output_path.c_str());
+        return 0;
+    }
+
+    if (cmd == "build-open-world" && argc >= 5) {
+        const auto res = nk::build_open_world(host_path(argv[2]), host_path(argv[3]), host_path(argv[4]),
+                                              argc >= 6 ? host_path(argv[5]) : std::filesystem::path{},
+                                              argc >= 7 ? host_path(argv[6]) : std::filesystem::path{});
+        if (!res.ok) {
+            std::fprintf(stderr, "error: %s\n", res.error.c_str());
+            return 1;
+        }
+        std::printf("ok=1 objects=%u tris=%u spawns=%u missed=%u stripped_walls=%u hwy_walls=%u guardrails=%u pillars=%u lamps=%u signs=%u sky_tris=%u x=[%.0f,%.0f] z=[%.0f,%.0f] sha256=%s\n",
+                    res.objects, res.triangles, res.spawns, res.spawns_missed, res.stripped_walls,
+                    res.highway_walls, res.guardrails, res.pillars, res.lamps, res.signs, res.sky_tris,
+                    res.min_x, res.max_x, res.min_z, res.max_z, res.sha256.c_str());
         return 0;
     }
 

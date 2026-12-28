@@ -273,7 +273,7 @@ void world_frame_render() {
     auto custom_map = eod::vfs::active_map();
     const bool has_custom = custom_map && !custom_map->indices.empty();
     const eod::core::TrackWorld *cooked =
-        (!g_config.remaster_engine && !has_custom && native::enabled() && !diff_in_original_side())
+        (!g_config.remaster_engine && (!has_custom || !custom_map->visual_track.empty()) && native::enabled() && !diff_in_original_side())
             ? eod::engine::active_track()
             : nullptr;
 

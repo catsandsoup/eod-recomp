@@ -26,6 +26,7 @@
 #include "platform/display_rect.h"
 #include "platform/platform.h"
 #include "platform/presentation.h"
+#include "vfs/custom_map.h"
 
 extern "C" void f_0034E530_orig();
 extern uint64_t kernel_vblank_count();
@@ -337,6 +338,12 @@ extern "C" void f_0034E530() {
 
     if (apply_main_3d && fov_deg != eod_fov::kDefaultFovDeg) {
         g_ee.fpr[14].f = eod_fov::apply_fov_radians(orig_fov, fov_deg, xscale);
+    }
+    if (apply_main_3d) {
+        const auto cmap = eod::vfs::active_map();
+        if (cmap && !cmap->visual_track.empty() && g_ee.fpr[13].f < 14000.0f) {
+            g_ee.fpr[13].f = 14000.0f;
+        }
     }
 
     static unsigned count;

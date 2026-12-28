@@ -41,7 +41,9 @@
 #include "core/diff_harness.h"
 #include "ee.h"
 #include "mmo_entity_pools.h"
+#include "vfs/custom_map.h"
 
+#include <bit>
 #include <cstdint>
 
 extern "C" {
@@ -185,12 +187,14 @@ constexpr uint32_t kScolPlaneStride            = 0x14u;        // 20 bytes per p
 constexpr uint32_t kScolPlaneSurfaceTypeOff    = 0x10u;        // (+16) int16 surface/material ID
 constexpr uint32_t kOverlayVtQueryGroundOff    = 0x10u;        // (+16) QueryGround(obj, pos, norm, mat)
 
-// Clamp a world coordinate shifted by (+/-6.0f + 1000.0f) * 0.05f to [0, 99]
-// using exact PS2 single-precision arithmetic.
-inline int32_t broadphase_coord_to_cell(float coord, bool is_max) {
+// Clamp a world coordinate shifted by (+/-6.0f + origin) * inv_cell to [0, 99]
+// using exact PS2 single-precision arithmetic. On open-world tracks, widen from
+// [-1000, +1000)m (20m cells) to [-5000, +5000)m (100m cells) while preserving
+// byte-exact retail parity when no open-world map is active.
+inline int32_t broadphase_coord_to_cell(float coord, bool is_max, bool open_world) {
     const float half = bf(kBroadphaseHalfExtentBits);
-    const float origin = bf(kBroadphaseOriginOffsetBits);
-    const float inv_cell = bf(kBroadphaseInvCellSizeBits);
+    const float origin = open_world ? 5000.0f : bf(kBroadphaseOriginOffsetBits);
+    const float inv_cell = open_world ? 0.01f : bf(kBroadphaseInvCellSizeBits);
     const float shifted = is_max ? fadd_ps2(coord, half) : fsub_ps2(coord, half);
     const float scaled = fmul_ps2(fadd_ps2(shifted, origin), inv_cell);
     int32_t cell = fcvtw_ps2(scaled);
@@ -208,20 +212,23 @@ inline int32_t broadphase_coord_to_cell(float coord, bool is_max) {
 //                                  const float* pos_vec3)
 // ----------------------------------------------------------------------------
 // Maps an XZ position with +/-6.0m half-extent onto the 100x100 spatial hash
-// grid at *(0x0048D2B4) (20m cells covering [-1000, +1000)m) and writes 1, 2,
-// or 4 distinct cell-head addresses into out_cells[0..3].
+// grid at *(0x0048D2B4) (20m cells covering [-1000, +1000)m, or 100m cells
+// covering [-5000, +5000)m on open-world maps) and writes 1, 2, or 4 distinct
+// cell-head addresses into out_cells[0..3].
 void decomp_001D57A8(void) {
     const uint32_t out_cells = reg(4);
     const uint32_t out_count = reg(5);
     const uint32_t pos_ptr = reg(6);
+    const auto cmap = eod::vfs::active_map();
+    const bool open_world = cmap && !cmap->visual_track.empty();
 
     const float x = bf(lwu(pos_ptr));
-    const int32_t x_min = broadphase_coord_to_cell(x, false);
-    const int32_t x_max = broadphase_coord_to_cell(x, true);
+    const int32_t x_min = broadphase_coord_to_cell(x, false, open_world);
+    const int32_t x_max = broadphase_coord_to_cell(x, true, open_world);
 
     const float z = bf(lwu(pos_ptr + 8u));
-    const int32_t z_min = broadphase_coord_to_cell(z, false);
-    const int32_t z_max = broadphase_coord_to_cell(z, true);
+    const int32_t z_min = broadphase_coord_to_cell(z, false, open_world);
+    const int32_t z_max = broadphase_coord_to_cell(z, true, open_world);
 
     const uint32_t grid_base = lwu(kGlobalBroadphaseGridPtr);
     if (grid_base == 0u && mmo_pools::lifted_enabled()) {
@@ -611,6 +618,27 @@ void decomp_00227950(void) {
     const uint32_t out_normal = reg(5);
     const uint32_t out_surface = reg(6);
     const uint32_t io_sector_id = reg(7);
+    if (auto cmap = eod::vfs::active_map(); cmap && !cmap->visual_track.empty()) {
+        const float x = bf(lwu(pos_vec3 + 0u));
+        const float y = bf(lwu(pos_vec3 + 4u));
+        const float z = bf(lwu(pos_vec3 + 8u));
+        eod::physics::MapContact contact{};
+        if (cmap->collision.ground({x, y + 8.0f, z}, y - 200.0f, contact)) {
+            sw(pos_vec3 + 4u, std::bit_cast<uint32_t>(contact.point[1]));
+            if (out_normal) {
+                sw(out_normal + 0u, std::bit_cast<uint32_t>(contact.normal[0]));
+                sw(out_normal + 4u, std::bit_cast<uint32_t>(contact.normal[1]));
+                sw(out_normal + 8u, std::bit_cast<uint32_t>(contact.normal[2]));
+            }
+            if (out_surface) sw(out_surface, 6u);
+            if (io_sector_id) sh(io_sector_id, 0u);
+            set(2, 1);
+            return;
+        }
+        if (io_sector_id) sh(io_sector_id, static_cast<uint16_t>(-1));
+        set(2, 0);
+        return;
+    }
     int32_t hit = 0;
 
     {

@@ -204,6 +204,11 @@ std::shared_ptr<MountedMap> parse_map(const std::array<View, 4> &members) {
     require(!map->base_arena.empty() && map->base_arena.size() <= 64 &&
             map->base_arena.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_ -") ==
             std::string::npos, "Invalid arena ID");
+    if (manifest.contains("visual_track")) {
+        manifest.at("visual_track").get_to(map->visual_track);
+        require(map->visual_track.size() < 64 && map->visual_track.find_first_not_of(
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos, "Invalid visual track");
+    }
     manifest.at("validated").get_to(map->validated);
     manifest.at("replace_retail_spawns").get_to(map->replace_retail_spawns);
     manifest.at("sha256").get_to(map->sha256);

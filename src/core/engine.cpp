@@ -255,6 +255,12 @@ void request_track(std::string_view track) {
     if (!path.empty()) queue_track(track, std::move(path), {});
 }
 
+void request_world_track(std::string_view stem) {
+    if (!g || stem.empty()) return;
+    const std::string file = std::string(stem) + "-world-" + std::to_string(assets::kAssetSchemaVersion) + ".eodtrack";
+    queue_track(stem, g->cooked.parent_path() / "cooked_mods" / file, {});
+}
+
 void request_added_track(std::string_view stem, const fs::path& trk, std::string_view key) {
     if (!g || stem.empty() || trk.empty()) return;
     const std::string file = std::string(stem) + "-" + std::string(key.substr(0, 16)) + "-" +

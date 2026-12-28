@@ -6,6 +6,7 @@
 #include "core/cpu.h"
 #include "core/config.h"
 #include "decomp_physics_collision.h"
+#include "vfs/custom_map.h"
 namespace {
 constexpr uint32_t auto_reset=0x485098;
 bool ram(uint32_t a,uint32_t n) { return a && !(a&3) && a<EE_RAM_SIZE && n<=EE_RAM_SIZE-a; }
@@ -22,7 +23,9 @@ extern "C" void f_001B8370() {
     const bool reversed_slot = valid_pcar && mutator_hooks::suppress_wrong_way(car);
     const bool manual_human = valid_pcar && MEM_LW(car+480)==0x50 &&
         netplay_hooks::rule(netplay_hooks::ManualRecovery, g_config.manual_recovery);
-    if (!reversed_slot && !manual_human) {
+    const auto cmap = eod::vfs::active_map();
+    const bool open_world = cmap && (cmap->replace_retail_spawns || !cmap->visual_track.empty());
+    if (!reversed_slot && !manual_human && !open_world) {
         eod_physics_001B8370(); return;
     }
     const uint32_t enabled=MEM_LW(auto_reset);
