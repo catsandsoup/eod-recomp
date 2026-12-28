@@ -35,6 +35,25 @@ def package(game: Path, plume: Path, output: Path, preview: Path | None = None, 
         runtime = stage / "GameRuntime.bundle"
         run(sys.executable, tools / "macos/bundle.py", runtime, game, env=env)
         runtime_contents = runtime / "Contents"
+        icd_dir = runtime_contents / "Resources/vulkan/icd.d"
+        fw_dir = runtime_contents / "Frameworks"
+        if not (icd_dir / "MoltenVK_icd.json").is_file():
+            import json
+            mvk = Path("/opt/homebrew/opt/molten-vk")
+            vl = Path("/opt/homebrew/opt/vulkan-loader/lib")
+            icd_dir.mkdir(parents=True, exist_ok=True)
+            for src_lib in (mvk / "lib/libMoltenVK.dylib", vl / "libvulkan.1.dylib"):
+                dst_lib = fw_dir / src_lib.name
+                if src_lib.is_file() and not dst_lib.exists():
+                    shutil.copyfile(src_lib, dst_lib)
+                    dst_lib.chmod(0o755)
+                    run("codesign", "--force", "--sign", "-", dst_lib)
+            icd_src = mvk / "etc/vulkan/icd.d/MoltenVK_icd.json"
+            if icd_src.is_file():
+                data = json.loads(icd_src.read_text())
+                data["ICD"]["library_path"] = "../../../Frameworks/libMoltenVK.dylib"
+                (icd_dir / "MoltenVK_icd.json").write_text(json.dumps(data, indent=2))
+            run("codesign", "--force", "--sign", "-", runtime)
         if not (runtime_contents / "Resources/vulkan/icd.d/MoltenVK_icd.json").is_file():
             raise ValueError("Build the game with Plume and Vulkan before packaging the editor")
         icon = runtime_contents / "Resources/AppIcon.icns"
