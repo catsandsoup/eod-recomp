@@ -184,10 +184,14 @@ struct Station {
     V3 pos, tan, right;
     float arc = 0.0f;
     float width = 24.0f;
+    float bank_deg = 0.0f;
 };
 
 struct HighwayRibbon {
     std::string name;
+    std::string material = "tarmac_hwy";  // tarmac_hwy | tarmac_rural | dirt | concrete
+    std::string guardrail = "auto";       // none | w_beam | jersey | auto
+    float shoulder_width = 5.0f;
     bool is_ring = false;
     bool is_highway = false;
     float width = 24.0f;
@@ -209,13 +213,16 @@ bool in_opening(const V3& p, const std::vector<Opening>& openings) {
 HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
     HighwayRibbon r;
     r.name = h.value("name", "highway");
+    r.material = h.value("material", "tarmac_hwy");
+    r.guardrail = h.value("guardrail", "auto");
+    r.shoulder_width = h.value("shoulder_width", 5.0f);
     r.is_ring = h.value("closed", false);
     r.is_highway = true;
-    struct CP { V3 pos; float w; };
+    struct CP { V3 pos; float w; float bank; };
     std::vector<CP> cps;
     for (const Json& pt : h["points"]) {
         cps.push_back({{pt["pos"][0].get<float>(), pt["pos"][1].get<float>(), pt["pos"][2].get<float>()},
-                       pt.value("width", 28.0f)});
+                       pt.value("width", 28.0f), pt.value("bank_deg", 0.0f)});
     }
     if (cps.size() < 2) return r;
     r.width = cps[0].w;
@@ -238,7 +245,8 @@ HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
                 dense.push_back({{cr(p0.pos[0], p1.pos[0], p2.pos[0], p3.pos[0], t),
                                   cr(p0.pos[1], p1.pos[1], p2.pos[1], p3.pos[1], t),
                                   cr(p0.pos[2], p1.pos[2], p2.pos[2], p3.pos[2], t)},
-                                 p1.w + (p2.w - p1.w) * t});
+                                 p1.w + (p2.w - p1.w) * t,
+                                 p1.bank + (p2.bank - p1.bank) * t});
             }
         }
         dense.push_back(dense.front());
@@ -257,7 +265,8 @@ HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
                 dense.push_back({{cr(p0.pos[0], p1.pos[0], p2.pos[0], p3.pos[0], t),
                                   cr(p0.pos[1], p1.pos[1], p2.pos[1], p3.pos[1], t),
                                   cr(p0.pos[2], p1.pos[2], p2.pos[2], p3.pos[2], t)},
-                                 p1.w + (p2.w - p1.w) * t});
+                                 p1.w + (p2.w - p1.w) * t,
+                                 p1.bank + (p2.bank - p1.bank) * t});
             }
         }
         dense.push_back(cps.back());
@@ -267,9 +276,9 @@ HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
             const V3 t1 = norm({dense.back().pos[0] - dense[dense.size() - 2].pos[0], 0.0f,
                                 dense.back().pos[2] - dense[dense.size() - 2].pos[2]});
             CP pre{{dense.front().pos[0] - t0[0] * 4.0f, dense.front().pos[1], dense.front().pos[2] - t0[2] * 4.0f},
-                   dense.front().w};
+                   dense.front().w, dense.front().bank};
             CP post{{dense.back().pos[0] + t1[0] * 4.0f, dense.back().pos[1], dense.back().pos[2] + t1[2] * 4.0f},
-                    dense.back().w};
+                    dense.back().w, dense.back().bank};
             dense.insert(dense.begin(), pre);
             dense.push_back(post);
         }
@@ -286,7 +295,7 @@ HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
         else
             tan = norm({dense[i + 1].pos[0] - dense[i - 1].pos[0], 0.0f, dense[i + 1].pos[2] - dense[i - 1].pos[2]});
         const V3 right{tan[2], 0.0f, -tan[0]};
-        r.stations.push_back({dense[i].pos, tan, right, arc, dense[i].w});
+        r.stations.push_back({dense[i].pos, tan, right, arc, dense[i].w, dense[i].bank});
     }
     return r;
 }
@@ -294,8 +303,11 @@ HighwayRibbon build_catmull_rom_ribbon(const Json& h) {
 HighwayRibbon build_connector_ribbon(const Json& c) {
     HighwayRibbon r;
     r.name = c.value("name", "connector");
+    r.material = c.value("material", "tarmac_rural");
+    r.guardrail = c.value("guardrail", "auto");
+    r.shoulder_width = c.value("shoulder_width", 5.0f);
     r.is_ring = false;
-    r.width = kConnectorWidthM;
+    r.width = c.value("width", kConnectorWidthM);
     const V3 p0{c["start_pos"][0].get<float>(), c["start_pos"][1].get<float>(), c["start_pos"][2].get<float>()};
     const V3 p1{c["end_pos"][0].get<float>(), c["end_pos"][1].get<float>(), c["end_pos"][2].get<float>()};
     const V3 t0 = norm({c["start_tangent"][0].get<float>(), 0.0f, c["start_tangent"][2].get<float>()});
@@ -865,6 +877,15 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
     auto global_cell_key = [](float x, float z) -> std::pair<int, int> {
         return {int(std::floor(x / 25.0f)), int(std::floor(z / 25.0f))};
     };
+    struct PortalSnap {
+        V3 pos{};
+        float sum_y = 0.0f;
+        uint32_t count = 0;
+        float radius = 22.0f;
+        bool is_cutout = false;
+        float road_y() const { return count > 0 ? (sum_y / float(count)) : pos[1]; }
+    };
+    std::vector<PortalSnap> portal_snaps;
 
     for (const Json& r : layout["regions"]) {
         const std::string name = r["name"];
@@ -894,6 +915,19 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         };
 
         uint32_t kept = 0, stripped = 0;
+        const size_t snap_start = portal_snaps.size();
+        if (r.contains("portal") && r["portal"].contains("world_pos")) {
+            portal_snaps.push_back({{r["portal"]["world_pos"][0].get<float>(),
+                                     r["portal"]["world_pos"][1].get<float>(),
+                                     r["portal"]["world_pos"][2].get<float>()},
+                                    0.0f, 0, 24.0f, false});
+        }
+        for (const Json& c : r.value("cutout_volumes", Json::array())) {
+            portal_snaps.push_back({{c["center"][0].get<float>(),
+                                     c["center"][1].get<float>(),
+                                     c["center"][2].get<float>()},
+                                    0.0f, 0, 26.0f, true});
+        }
         for (const auto& t : f.get<A::CollisionTri>(A::Section::CollisionTris)) {
             V3 a = place.point(t.v[0]), b = place.point(t.v[1]), c = place.point(t.v[2]);
             const V3 n = place.dir(t.normal);
@@ -913,10 +947,31 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
                 tc.sum_y += mid[1];
                 ++tc.cnt;
             }
+            // Capture real retail drivable road elevation near portals & cutout volumes for <2 cm snapping
+            if (n[1] > 0.85f) {
+                for (size_t si = snap_start; si < portal_snaps.size(); ++si) {
+                    const float dx = mid[0] - portal_snaps[si].pos[0];
+                    const float dz = mid[2] - portal_snaps[si].pos[2];
+                    if (dx * dx + dz * dz <= 22.0f * 22.0f && std::abs(mid[1] - portal_snaps[si].pos[1]) < 12.0f) {
+                        portal_snaps[si].sum_y += mid[1];
+                        ++portal_snaps[si].count;
+                    }
+                }
+            }
             for (const V3* p : {&a, &b, &c}) {
                 minx = std::min<double>(minx, (*p)[0]); maxx = std::max<double>(maxx, (*p)[0]);
                 minz = std::min<double>(minz, (*p)[2]); maxz = std::max<double>(maxz, (*p)[2]);
             }
+        }
+        // Emit solid collision apron safety pads beneath stripped SOBL cutout volumes so exposed
+        // decorative retail aprons/bridges can NEVER be fallen through!
+        for (size_t si = snap_start; si < portal_snaps.size(); ++si) {
+            if (!portal_snaps[si].is_cutout) continue;
+            const float ay = portal_snaps[si].road_y() - 0.03f;
+            const float cx = portal_snaps[si].pos[0], cz = portal_snaps[si].pos[2];
+            const float hw = 14.0f;
+            col_mesh.quad({cx - hw, ay, cz - hw}, {cx - hw, ay, cz + hw},
+                          {cx + hw, ay, cz + hw}, {cx + hw, ay, cz - hw}, {.27f, .27f, .29f}, 0);
         }
         // Dilate SCOL 25m cell hull by trim_pad for visual farmland trimming
         std::set<std::pair<int, int>> trim_hull;
@@ -1148,6 +1203,43 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         ribbons.push_back(build_connector_ribbon(c));
     }
 
+    // 2b. Portal Vertex Elevation Snap: smoothly weld non-ring ribbon endpoints onto real retail road
+    //     elevations (< 2 cm seam delta) so Homebase exits & all 13 portals have zero vertical steps.
+    auto snap_ribbon_end = [&](HighwayRibbon& rb, bool at_start) {
+        if (rb.is_ring || rb.stations.size() < 4) return;
+        const size_t end_idx = at_start ? 0 : (rb.stations.size() - 1);
+        const V3 ep = rb.stations[end_idx].pos;
+        float best_d2 = 26.0f * 26.0f;
+        const PortalSnap* best_snap = nullptr;
+        for (const auto& ps : portal_snaps) {
+            if (ps.count == 0) continue;
+            const float dx = ep[0] - ps.pos[0], dz = ep[2] - ps.pos[2];
+            const float d2 = dx * dx + dz * dz;
+            if (d2 < best_d2 && std::abs(ep[1] - ps.road_y()) < 8.0f) {
+                best_d2 = d2;
+                best_snap = &ps;
+            }
+        }
+        if (!best_snap) return;
+        const float dy = best_snap->road_y() - ep[1];
+        if (std::abs(dy) < 0.005f) return;
+        const float blend_len = 35.0f;
+        const float end_arc = rb.stations[end_idx].arc;
+        for (auto& st : rb.stations) {
+            const float dist = std::abs(st.arc - end_arc);
+            if (dist < blend_len) {
+                const float t = 1.0f - (dist / blend_len);
+                const float w = t * t * (3.0f - 2.0f * t);
+                st.pos[1] += dy * w;
+            }
+        }
+        ++res.portal_snaps;
+    };
+    for (HighwayRibbon& rb : ribbons) {
+        snap_ribbon_end(rb, true);
+        snap_ribbon_end(rb, false);
+    }
+
     // Punch automatic wall/parapet openings at:
     //  (a) Every track portal (4 Homebase exits + 13 track portals)
     //  (b) Every connector start & end
@@ -1189,111 +1281,18 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         }
     }
 
-    // 3. Emit Highway Collision (decks + watertight 2.6 m solid barrier walls) & Visual Highway Geometry + Sloped Embankments
-    MeshPartBuilder vis_asphalt, vis_concrete, vis_skirt;
-    const V3 road_col{.27f, .27f, .29f}, wall_col{.55f, .52f, .48f};
-
-    for (const HighwayRibbon& rb : ribbons) {
-        for (size_t i = 0; i + 1 < rb.stations.size(); ++i) {
-            const Station& s0 = rb.stations[i];
-            const Station& s1 = rb.stations[i + 1];
-            const float hw0 = s0.width * 0.5f, hw1 = s1.width * 0.5f;
-            const V3 l0 = sub(s0.pos, mul(s0.right, hw0)), r0 = add(s0.pos, mul(s0.right, hw0));
-            const V3 l1 = sub(s1.pos, mul(s1.right, hw1)), r1 = add(s1.pos, mul(s1.right, hw1));
-
-            // Collision road deck (surface 0 = retail asphalt)
-            col_mesh.quad(l0, l1, r1, r0, road_col, 0);
-
-            // Visual road deck (along-road UVs: 1 tile per 10 m, daytime brightness)
-            const float v0 = s0.arc * 0.1f, v1 = s1.arc * 0.1f;
-            const float u_span = s0.width * 0.1f;
-            vis_asphalt.add_quad(l0, l1, r1, r0, {0.0f, v0}, {0.0f, v1}, {u_span, v1}, {u_span, v0}, 0x90);
-
-            // Visual bridge underside (so looking up from below shows solid concrete, never invisible backface)
-            const V3 bl0{l0[0], l0[1] - kFasciaDepthM, l0[2]}, br0{r0[0], r0[1] - kFasciaDepthM, r0[2]};
-            const V3 bl1{l1[0], l1[1] - kFasciaDepthM, l1[2]}, br1{r1[0], r1[1] - kFasciaDepthM, r1[2]};
-            vis_concrete.add_quad(bl0, br0, br1, bl1, {0, v0}, {u_span, v0}, {u_span, v1}, {0, v1}, 0x50);
-
-            // Both sides: concrete fascia + sloped earthen embankment + concrete parapet + solid 2.6 m collision barrier wall
-            for (int side : {-1, 1}) {
-                const V3 e0 = side < 0 ? l0 : r0;
-                const V3 e1 = side < 0 ? l1 : r1;
-                const V3 out0 = mul(s0.right, float(side));
-                const V3 out1 = mul(s1.right, float(side));
-                const V3 mid{(e0[0] + e1[0]) * 0.5f, (e0[1] + e1[1]) * 0.5f, (e0[2] + e1[2]) * 0.5f};
-
-                // Bridge side fascia (always present below deck)
-                const V3 f0{e0[0], e0[1] - kFasciaDepthM, e0[2]}, f1{e1[0], e1[1] - kFasciaDepthM, e1[2]};
-                if (side > 0) vis_concrete.add_quad(f0, e0, e1, f1, {0, v0}, {0.4f, v0}, {0.4f, v1}, {0, v1}, 0x60);
-                else          vis_concrete.add_quad(e0, f0, f1, e1, {0.4f, v0}, {0, v0}, {0, v1}, {0.4f, v1}, 0x60);
-
-                if (in_opening(mid, global_openings)) continue;
-
-                // Watertight 2.6 m tall, 1.0 m thick solid concrete barrier wall in collision:
-                // inner face normal points strictly INWARD toward the road centerline so sweep_box
-                // always pushes cars back onto the road (never outward off the edge!).
-                const V3 wb0{e0[0], e0[1] - 0.4f, e0[2]}, wb1{e1[0], e1[1] - 0.4f, e1[2]};
-                const V3 wt0{e0[0], e0[1] + 2.6f, e0[2]}, wt1{e1[0], e1[1] + 2.6f, e1[2]};
-                const V3 wo0 = add(wt0, mul(out0, 1.0f)), wo1 = add(wt1, mul(out1, 1.0f));
-                const V3 wob0 = add(wb0, mul(out0, 1.0f)), wob1 = add(wb1, mul(out1, 1.0f));
-                if (side > 0) {
-                    col_mesh.quad(wb0, wb1, wt1, wt0, wall_col);
-                    col_mesh.quad(wt0, wt1, wo1, wo0, wall_col);
-                    col_mesh.quad(wo0, wo1, wob1, wob0, wall_col);
-                } else {
-                    col_mesh.quad(wb0, wt0, wt1, wb1, wall_col);
-                    col_mesh.quad(wt0, wo0, wo1, wt1, wall_col);
-                    col_mesh.quad(wo0, wob0, wob1, wo1, wall_col);
-                }
-                ++res.highway_walls;
-
-                // Visual 1.15 m concrete Jersey parapet (inner face, top cap, outer face)
-                const V3 i0{e0[0], e0[1] + kParapetHeightM, e0[2]};
-                const V3 i1{e1[0], e1[1] + kParapetHeightM, e1[2]};
-                const V3 o0 = add(i0, mul(out0, kParapetWidthM));
-                const V3 o1 = add(i1, mul(out1, kParapetWidthM));
-                const V3 ob0 = add(e0, mul(out0, kParapetWidthM));
-                const V3 ob1 = add(e1, mul(out1, kParapetWidthM));
-                if (side > 0) {
-                    vis_concrete.add_quad(e0, i0, i1, e1, {0, v0}, {0.3f, v0}, {0.3f, v1}, {0, v1}, 0x80);
-                    vis_concrete.add_quad(i0, o0, o1, i1, {0, v0}, {0.2f, v0}, {0.2f, v1}, {0, v1}, 0x88);
-                    vis_concrete.add_quad(o0, ob0, ob1, o1, {0.3f, v0}, {0, v0}, {0, v1}, {0.3f, v1}, 0x68);
-                } else {
-                    vis_concrete.add_quad(i0, e0, e1, i1, {0.3f, v0}, {0, v0}, {0, v1}, {0.3f, v1}, 0x80);
-                    vis_concrete.add_quad(o0, i0, i1, o1, {0.2f, v0}, {0, v0}, {0, v1}, {0.2f, v1}, 0x88);
-                    vis_concrete.add_quad(ob0, o0, o1, ob1, {0, v0}, {0.3f, v0}, {0.3f, v1}, {0, v1}, 0x68);
-                }
-            }
-        }
-    }
-
-    // 4. Continuous Sculpted, Drivable County Terrain Heightfield (ZERO flat green abyss, ZERO 114m stilts!)
-    //    - 180 x 180 grid covering full county with rolling 5-18 m hills, +90..+135 m mountain ridge peaks,
-    //      sunken -18 m Texas Speedway valley bowl, and carved dirt dustbowls in the play pockets.
-    //    - Mathematically conforms smoothly to every highway/connector elevation (cut-and-fill embankments!)
-    //      and every retail track's outer edge elevation, with an automatic interior hole mask so terrain
-    //      never pokes through a retail stadium floor.
-    //    - 3-material terrain visuals (grass / dirt / rock) + real EODCOL2 surface IDs (5 / 2 / 14).
+    // 3. Continuous Sculpted, Drivable County Terrain Heightfield (ZERO hole-masking, ZERO void slits, ZERO road clips!)
+    //    - 240 x 240 continuous heightfield (NEVER deletes quads near tracks; strictly clamps vertices inside
+    //      retail tracks to <= track_min_y - 0.50 m and vertices inside road corridors to <= road_y - 0.45 m).
+    //    - Mode C Bridge/Viaduct aware: road anchors > 14 m above base terrain do NOT pull terrain up into a dirt wall.
+    //    - Supports optional World Editor `terrain_delta.bin` (sculpted height deltas + 4-layer surface paint).
     const float extent = std::ceil(float(std::max({std::abs(minx), std::abs(maxx), std::abs(minz), std::abs(maxz)}) + 600.0) / 500.0f) * 500.0f;
-    constexpr int kGridN = 180;
+    constexpr int kGridN = 240;
     const float g_step = (2.0f * extent) / float(kGridN);
     std::vector<float> height_grid((kGridN + 1) * (kGridN + 1), 0.0f);
-    MeshPartBuilder vis_dirt, vis_rock;
-
-    // Collect downsampled highway anchor points (every 20 m) for fast smooth terrain conformance.
-    // Skip the elevated I-94 overpass span directly above US-169 so US-169 passes cleanly underneath!
-    struct RoadAnchor { float x, y, z, hw; };
-    std::vector<RoadAnchor> road_anchors;
-    for (const HighwayRibbon& rb : ribbons) {
-        const bool is_i94 = contains_ci(rb.name, "I-94");
-        const bool is_spiral = contains_ci(rb.name, "SPIRAL");
-        for (size_t i = 0; i < rb.stations.size(); i += 4) {
-            const auto& st = rb.stations[i];
-            if (is_i94 && std::hypot(st.pos[0] - 480.0f, st.pos[2] - 780.0f) < 165.0f) continue;
-            if (is_spiral) continue;
-            road_anchors.push_back({st.pos[0], st.pos[1], st.pos[2], st.width * 0.5f});
-        }
-    }
+    std::vector<uint8_t> surf_override(kGridN * kGridN, 0xFFu);
+    MeshPartBuilder vis_asphalt, vis_concrete, vis_skirt, vis_dirt, vis_rock;
+    const V3 road_col{.27f, .27f, .29f}, wall_col{.55f, .52f, .48f};
 
     auto smoothstep = [](float e0, float e1, float x) -> float {
         const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
@@ -1301,7 +1300,11 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
     };
 
     // Procedural Midwest county elevation + mountain peaks + sunken bowls + dustbowls
+    const bool is_blank_template = layout.value("layout_mode", "") == "blank_template";
     auto base_terrain_y = [&](float x, float z) -> float {
+        if (is_blank_template) {
+            return 0.0f;
+        }
         // Gentle multi-octave rolling Midwest farmland hills (5..16 m)
         float h = 4.0f + 5.5f * std::sin(x * 0.0014f + 0.4f) * std::cos(z * 0.0013f - 0.3f)
                        + 3.2f * std::sin(x * 0.0037f - z * 0.0029f)
@@ -1366,15 +1369,85 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         return h;
     };
 
-    // Build height grid conforming smoothly to highways AND retail track perimeters
+    // Collect downsampled highway anchor points (every 15 m) for fast smooth terrain conformance.
+    // Skip elevated bridges (> 14 m above base terrain) and I-94 overpass above US-169 so Mode C bridges
+    // stay true viaducts instead of pulling up giant earthen walls.
+    struct RoadAnchor { float x, y, z, hw; bool is_bridge; };
+    std::vector<RoadAnchor> road_anchors;
+    for (const HighwayRibbon& rb : ribbons) {
+        const bool is_i94 = contains_ci(rb.name, "I-94");
+        const bool is_spiral = contains_ci(rb.name, "SPIRAL");
+        for (size_t i = 0; i < rb.stations.size(); i += 3) {
+            const auto& st = rb.stations[i];
+            const bool overpass = (is_i94 && std::hypot(st.pos[0] - 480.0f, st.pos[2] - 780.0f) < 165.0f) || is_spiral;
+            const float dh = st.pos[1] - base_terrain_y(st.pos[0], st.pos[2]);
+            road_anchors.push_back({st.pos[0], st.pos[1], st.pos[2], st.width * 0.5f, overpass || (dh > 14.0f)});
+        }
+    }
+
+    // Optional World Editor terrain_delta.bin overlay (sculpted height deltas + painted EODCOL2 surfaces)
+    std::vector<float> editor_height_delta;
+    uint32_t editor_delta_n = 0;
+    float editor_delta_extent = 0.0f;
+    std::vector<uint8_t> editor_surf_paint;
+    {
+        const fs::path delta_path = layout_json.parent_path() / "terrain_delta.bin";
+        std::ifstream df(delta_path, std::ios::binary);
+        if (df) {
+            TerrainDeltaHeader hdr{};
+            df.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
+            if (df && std::memcmp(hdr.magic, "EODTDLT1", 8) == 0 && hdr.grid_n >= 16 && hdr.grid_n <= 1024 && hdr.extent_m > 100.0f) {
+                const size_t vcnt = size_t(hdr.grid_n + 1) * size_t(hdr.grid_n + 1);
+                const size_t ccnt = size_t(hdr.grid_n) * size_t(hdr.grid_n);
+                editor_height_delta.resize(vcnt);
+                editor_surf_paint.resize(ccnt, 0xFFu);
+                df.read(reinterpret_cast<char*>(editor_height_delta.data()), std::streamsize(vcnt * sizeof(float)));
+                df.read(reinterpret_cast<char*>(editor_surf_paint.data()), std::streamsize(ccnt));
+                if (df) {
+                    editor_delta_n = hdr.grid_n;
+                    editor_delta_extent = hdr.extent_m;
+                    std::fprintf(stderr, "[open-world] loaded terrain_delta.bin (%ux%u, extent=%.0fm)\n",
+                                 editor_delta_n, editor_delta_n, editor_delta_extent);
+                } else {
+                    editor_height_delta.clear();
+                    editor_surf_paint.clear();
+                }
+            }
+        }
+    }
+    auto sample_editor_delta = [&](float x, float z) -> float {
+        if (editor_delta_n == 0 || editor_height_delta.empty()) return 0.0f;
+        const float step = (2.0f * editor_delta_extent) / float(editor_delta_n);
+        const float fx = std::clamp((x + editor_delta_extent) / step, 0.0f, float(editor_delta_n) - 1e-3f);
+        const float fz = std::clamp((z + editor_delta_extent) / step, 0.0f, float(editor_delta_n) - 1e-3f);
+        const uint32_t ix = uint32_t(fx), iz = uint32_t(fz);
+        const float tx = fx - ix, tz = fz - iz;
+        const size_t stride = size_t(editor_delta_n) + 1;
+        const float h00 = editor_height_delta[iz * stride + ix];
+        const float h10 = editor_height_delta[iz * stride + ix + 1];
+        const float h01 = editor_height_delta[(iz + 1) * stride + ix];
+        const float h11 = editor_height_delta[(iz + 1) * stride + ix + 1];
+        return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    };
+    auto sample_editor_surf = [&](float x, float z) -> uint8_t {
+        if (editor_delta_n == 0 || editor_surf_paint.empty()) return 0xFFu;
+        const float step = (2.0f * editor_delta_extent) / float(editor_delta_n);
+        const int ix = std::clamp(int((x + editor_delta_extent) / step), 0, int(editor_delta_n) - 1);
+        const int iz = std::clamp(int((z + editor_delta_extent) / step), 0, int(editor_delta_n) - 1);
+        return editor_surf_paint[size_t(iz) * editor_delta_n + size_t(ix)];
+    };
+
+    // Build continuous height grid conforming smoothly to highways AND retail track perimeters
     for (int gz = 0; gz <= kGridN; ++gz) {
         const float z = -extent + gz * g_step;
         for (int gx = 0; gx <= kGridN; ++gx) {
             const float x = -extent + gx * g_step;
-            float h = base_terrain_y(x, z);
+            float h = base_terrain_y(x, z) + sample_editor_delta(x, z);
 
             // Conform smoothly to nearby retail track perimeter cells (within 150 m)
+            // AND strictly clamp interior track vertices below track_min_y - 0.50 m (zero poking through, ZERO void holes!)
             float trk_w = 0.0f, trk_y = 0.0f;
+            float inside_track_cap = 1e9f;
             const auto [cx0, cz0] = global_cell_key(x, z);
             for (int dz = -6; dz <= 6; ++dz) {
                 for (int dx = -6; dx <= 6; ++dx) {
@@ -1382,10 +1455,13 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
                     if (it == global_track_cells.end()) continue;
                     const float tx = (cx0 + dx + 0.5f) * 25.0f, tz = (cz0 + dz + 0.5f) * 25.0f;
                     const float d = std::hypot(x - tx, z - tz);
+                    if (d < 36.0f) {
+                        inside_track_cap = std::min(inside_track_cap, it->second.min_y - 0.50f);
+                    }
                     if (d < 150.0f) {
                         const float w = (1.0f - smoothstep(15.0f, 150.0f, d));
                         const float w2 = w * w;
-                        trk_y += (it->second.min_y - 0.35f) * w2;
+                        trk_y += (it->second.min_y - 0.45f) * w2;
                         trk_w += w2;
                     }
                 }
@@ -1395,23 +1471,25 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
                 h = h * (1.0f - blend) + (trk_y / trk_w) * blend;
             }
 
-            // Conform smoothly to nearby highways (cut-and-fill embankment within 120 m).
-            // Inside 36 m of any road deck, strictly cap terrain <= min_road_y - 0.45 m so grass
-            // NEVER pokes through underpasses, cloverleaf ramps, or banked corners!
+            // Conform smoothly to nearby non-bridge highways (Mode A & Mode B cut-and-fill within 120 m).
+            // Inside ra.hw + g_step * 1.05 m of ANY road deck, strictly cap terrain <= min_road_y - 0.45 m so
+            // NO diagonal terrain triangle (even across a full grid cell) can ever slice above asphalt!
+            const float clamp_pad = std::max(28.0f, g_step * 1.05f);
             float best_d = 120.0f, best_hy = h;
             float min_close_y = 1e9f;
             for (const auto& ra : road_anchors) {
                 const float dx = x - ra.x, dz = z - ra.z;
-                if (std::abs(dx) > best_d || std::abs(dz) > best_d) continue;
+                if (std::abs(dx) > 120.0f || std::abs(dz) > 120.0f) continue;
                 const float d = std::hypot(dx, dz);
-                if (d < best_d) { best_d = d; best_hy = ra.y - 0.35f; }
-                if (d < ra.hw + 22.0f) min_close_y = std::min(min_close_y, ra.y - 0.45f);
+                if (!ra.is_bridge && d < best_d) { best_d = d; best_hy = ra.y - 0.40f; }
+                if (d < ra.hw + clamp_pad) min_close_y = std::min(min_close_y, ra.y - 0.45f);
             }
             if (best_d < 120.0f) {
-                const float w = 1.0f - smoothstep(18.0f, 120.0f, best_d);
+                const float w = 1.0f - smoothstep(16.0f, 120.0f, best_d);
                 h = h * (1.0f - w) + best_hy * w;
             }
             if (min_close_y < 1e8f) h = std::min(h, min_close_y);
+            if (inside_track_cap < 1e8f) h = std::min(h, inside_track_cap);
             height_grid[gz * (kGridN + 1) + gx] = h;
         }
     }
@@ -1428,15 +1506,140 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
     };
 
-    // Emit sculpted terrain triangles (skipping interior retail track cells so nothing pokes through!)
+    // 4. Emit Highway Collision (decks + 2-band shoulder skirts + watertight 2.6 m barrier walls)
+    //    & Visual Highway Geometry with banking, per-ribbon material (tarmac/dirt/concrete), and U: 0->1 lane lines!
+    for (const HighwayRibbon& rb : ribbons) {
+        const bool is_dirt_road = (rb.material == "dirt");
+        const bool is_concrete_road = (rb.material == "concrete");
+        const uint8_t road_surf = is_dirt_road ? 2 : 0;
+        const bool want_guardrail = (rb.guardrail != "none");
+        const float sh_w = std::clamp(rb.shoulder_width, 3.0f, 12.0f);
+
+        for (size_t i = 0; i + 1 < rb.stations.size(); ++i) {
+            const Station& s0 = rb.stations[i];
+            const Station& s1 = rb.stations[i + 1];
+            const float hw0 = s0.width * 0.5f, hw1 = s1.width * 0.5f;
+            // Apply road banking around tangent
+            const float b0 = s0.bank_deg * float(kPi / 180.0);
+            const float b1 = s1.bank_deg * float(kPi / 180.0);
+            const V3 rvec0{s0.right[0] * std::cos(b0), std::sin(b0), s0.right[2] * std::cos(b0)};
+            const V3 rvec1{s1.right[0] * std::cos(b1), std::sin(b1), s1.right[2] * std::cos(b1)};
+            const V3 l0 = sub(s0.pos, mul(rvec0, hw0)), r0 = add(s0.pos, mul(rvec0, hw0));
+            const V3 l1 = sub(s1.pos, mul(rvec1, hw1)), r1 = add(s1.pos, mul(rvec1, hw1));
+
+            // Collision road deck (surface 0 = retail asphalt, surface 2 = retail dirt)
+            col_mesh.quad(l0, l1, r1, r0, is_dirt_road ? V3{.52f, .41f, .28f} : road_col, road_surf);
+
+            // Visual road deck: U in [0.0..1.0] across road width so white edge lines & yellow centerlines align!
+            const float v0 = s0.arc * 0.1f, v1 = s1.arc * 0.1f;
+            if (is_dirt_road) {
+                const float u_span = s0.width * 0.08f;
+                vis_dirt.add_quad(l0, l1, r1, r0, {0.0f, v0}, {0.0f, v1}, {u_span, v1}, {u_span, v0}, 0x90);
+            } else if (is_concrete_road) {
+                const float u_span = s0.width * 0.1f;
+                vis_concrete.add_quad(l0, l1, r1, r0, {0.0f, v0}, {0.0f, v1}, {u_span, v1}, {u_span, v0}, 0x90);
+            } else {
+                vis_asphalt.add_quad(l0, l1, r1, r0, {0.0f, v0}, {0.0f, v1}, {1.0f, v1}, {1.0f, v0}, 0x92);
+            }
+
+            // Visual bridge underside (so looking up from below shows solid concrete, never invisible backface)
+            const V3 bl0{l0[0], l0[1] - kFasciaDepthM, l0[2]}, br0{r0[0], r0[1] - kFasciaDepthM, r0[2]};
+            const V3 bl1{l1[0], l1[1] - kFasciaDepthM, l1[2]}, br1{r1[0], r1[1] - kFasciaDepthM, r1[2]};
+            vis_concrete.add_quad(bl0, br0, br1, bl1, {0, v0}, {1.0f, v0}, {1.0f, v1}, {0, v1}, 0x50);
+
+            const float mid_x = 0.5f * (s0.pos[0] + s1.pos[0]);
+            const float mid_z = 0.5f * (s0.pos[2] + s1.pos[2]);
+            const float terr_y = sample_terrain_y(mid_x, mid_z);
+            const float dh = 0.5f * (s0.pos[1] + s1.pos[1]) - terr_y;
+            const bool is_bridge_mode = (dh > 14.0f);
+
+            // Both sides: concrete fascia + 2-band road shoulder skirt (Mode A/B) + parapet & collision barrier
+            for (int side : {-1, 1}) {
+                const V3 e0 = side < 0 ? l0 : r0;
+                const V3 e1 = side < 0 ? l1 : r1;
+                const V3 out0 = mul(s0.right, float(side));
+                const V3 out1 = mul(s1.right, float(side));
+                const V3 mid{(e0[0] + e1[0]) * 0.5f, (e0[1] + e1[1]) * 0.5f, (e0[2] + e1[2]) * 0.5f};
+
+                // Bridge side fascia (always present below deck)
+                const V3 f0{e0[0], e0[1] - kFasciaDepthM, e0[2]}, f1{e1[0], e1[1] - kFasciaDepthM, e1[2]};
+                if (side > 0) vis_concrete.add_quad(f0, e0, e1, f1, {0, v0}, {0.4f, v0}, {0.4f, v1}, {0, v1}, 0x60);
+                else          vis_concrete.add_quad(e0, f0, f1, e1, {0.4f, v0}, {0, v0}, {0, v1}, {0.4f, v1}, 0x60);
+
+                if (in_opening(mid, global_openings)) continue;
+
+                // 2-Band Road Shoulder Skirt for Mode A (0-6m Hug/Grade) & Mode B (6-14m Tall Embankment):
+                // Seals the road edge seamlessly into the continuous heightfield with ZERO blue void gaps!
+                if (!is_bridge_mode) {
+                    const V3 sh0 = add({e0[0], e0[1] - 0.32f, e0[2]}, mul(out0, sh_w));
+                    const V3 sh1 = add({e1[0], e1[1] - 0.32f, e1[2]}, mul(out1, sh_w));
+                    const float berm_w = sh_w + std::clamp(8.0f + std::max(0.0f, dh) * 1.6f, 10.0f, 26.0f);
+                    const V3 bm0_xz = add(e0, mul(out0, berm_w));
+                    const V3 bm1_xz = add(e1, mul(out1, berm_w));
+                    const V3 bm0{bm0_xz[0], std::min(sh0[1] - 0.35f, sample_terrain_y(bm0_xz[0], bm0_xz[2]) - 0.55f), bm0_xz[2]};
+                    const V3 bm1{bm1_xz[0], std::min(sh1[1] - 0.35f, sample_terrain_y(bm1_xz[0], bm1_xz[2]) - 0.55f), bm1_xz[2]};
+                    if (side > 0) {
+                        // Band 1: Gravel/dirt shoulder (visual + collision surface=2)
+                        col_mesh.quad(e0, e1, sh1, sh0, {.50f, .41f, .29f}, 2);
+                        vis_dirt.add_quad(e0, e1, sh1, sh0, {0, v0}, {0, v1}, {0.5f, v1}, {0.5f, v0}, 0x82);
+                        // Band 2: Sloped grassy earthen berm into terrain (visual + collision surface=5)
+                        col_mesh.quad(sh0, sh1, bm1, bm0, {.26f, .38f, .20f}, 5);
+                        vis_skirt.add_quad(sh0, sh1, bm1, bm0, {0, v0 * 0.25f}, {0, v1 * 0.25f}, {0.6f, v1 * 0.25f}, {0.6f, v0 * 0.25f}, 0x7A);
+                    } else {
+                        col_mesh.quad(sh0, sh1, e1, e0, {.50f, .41f, .29f}, 2);
+                        vis_dirt.add_quad(sh0, sh1, e1, e0, {0.5f, v0}, {0.5f, v1}, {0, v1}, {0, v0}, 0x82);
+                        col_mesh.quad(bm0, bm1, sh1, sh0, {.26f, .38f, .20f}, 5);
+                        vis_skirt.add_quad(bm0, bm1, sh1, sh0, {0.6f, v0 * 0.25f}, {0.6f, v1 * 0.25f}, {0, v1 * 0.25f}, {0, v0 * 0.25f}, 0x7A);
+                    }
+                }
+
+                if (!want_guardrail && !is_bridge_mode) continue;
+
+                // Watertight 2.6 m tall, 1.0 m thick solid concrete barrier wall in collision:
+                // inner face normal points strictly INWARD toward the road centerline so sweep_box
+                // always pushes cars back onto the road (never outward off the edge!).
+                const V3 wb0{e0[0], e0[1] - 0.4f, e0[2]}, wb1{e1[0], e1[1] - 0.4f, e1[2]};
+                const V3 wt0{e0[0], e0[1] + 2.6f, e0[2]}, wt1{e1[0], e1[1] + 2.6f, e1[2]};
+                const V3 wo0 = add(wt0, mul(out0, 1.0f)), wo1 = add(wt1, mul(out1, 1.0f));
+                const V3 wob0 = add(wb0, mul(out0, 1.0f)), wob1 = add(wb1, mul(out1, 1.0f));
+                if (side > 0) {
+                    col_mesh.quad(wb0, wb1, wt1, wt0, wall_col);
+                    col_mesh.quad(wt0, wt1, wo1, wo0, wall_col);
+                    col_mesh.quad(wo0, wo1, wob1, wob0, wall_col);
+                } else {
+                    col_mesh.quad(wb0, wt0, wt1, wb1, wall_col);
+                    col_mesh.quad(wt0, wo0, wo1, wt1, wall_col);
+                    col_mesh.quad(wo0, wob0, wob1, wo1, wall_col);
+                }
+                ++res.highway_walls;
+
+                // Visual 1.15 m concrete Jersey parapet (inner face, top cap, outer face)
+                const V3 i0{e0[0], e0[1] + kParapetHeightM, e0[2]};
+                const V3 i1{e1[0], e1[1] + kParapetHeightM, e1[2]};
+                const V3 o0 = add(i0, mul(out0, kParapetWidthM));
+                const V3 o1 = add(i1, mul(out1, kParapetWidthM));
+                const V3 ob0 = add(e0, mul(out0, kParapetWidthM));
+                const V3 ob1 = add(e1, mul(out1, kParapetWidthM));
+                if (side > 0) {
+                    vis_concrete.add_quad(e0, i0, i1, e1, {0, v0}, {0.3f, v0}, {0.3f, v1}, {0, v1}, 0x80);
+                    vis_concrete.add_quad(i0, o0, o1, i1, {0, v0}, {0.2f, v0}, {0.2f, v1}, {0, v1}, 0x88);
+                    vis_concrete.add_quad(o0, ob0, ob1, o1, {0.3f, v0}, {0, v0}, {0, v1}, {0.3f, v1}, 0x68);
+                } else {
+                    vis_concrete.add_quad(i0, e0, e1, i1, {0.3f, v0}, {0, v0}, {0, v1}, {0.3f, v1}, 0x80);
+                    vis_concrete.add_quad(o0, i0, i1, o1, {0.2f, v0}, {0, v0}, {0, v1}, {0.2f, v1}, 0x88);
+                    vis_concrete.add_quad(ob0, o0, o1, ob1, {0, v0}, {0.3f, v0}, {0.3f, v1}, {0, v1}, 0x68);
+                }
+            }
+        }
+    }
+
+    // Emit continuous sculpted terrain triangles (ZERO hole-masking -> ZERO blue void gaps!)
     uint32_t terrain_tris = 0;
     for (int gz = 0; gz < kGridN; ++gz) {
         const float z0 = -extent + gz * g_step, z1 = z0 + g_step;
         for (int gx = 0; gx < kGridN; ++gx) {
             const float x0 = -extent + gx * g_step, x1 = x0 + g_step;
             const float mx = 0.5f * (x0 + x1), mz = 0.5f * (z0 + z1);
-            // Hole mask: skip cells directly inside a retail track's interior
-            if (global_track_cells.find(global_cell_key(mx, mz)) != global_track_cells.end()) continue;
 
             const V3 a{x0, height_grid[gz * (kGridN + 1) + gx], z0};
             const V3 b{x0, height_grid[(gz + 1) * (kGridN + 1) + gx], z1};
@@ -1444,15 +1647,22 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
             const V3 d{x1, height_grid[gz * (kGridN + 1) + gx + 1], z0};
             const V3 n = norm(cross(sub(b, a), sub(c, a)));
 
-            // Classify biome surface: Rock on steep slopes (>26 deg), Dirt in dustbowls/dunes, Grass elsewhere
-            const bool is_rock = (std::abs(n[1]) < 0.89f) || (a[1] > 58.0f);
-            const bool is_dirt = !is_rock && (
-                std::hypot(mx + 1350.0f, mz - 1220.0f) < 310.0f ||   // Pocket 1: Stunt Quarry Dustbowl
-                std::hypot(mx - 1380.0f, mz + 420.0f)  < 280.0f ||   // Pocket 3: Wrecking Yard Bowl
-                std::hypot(mx + 1550.0f, mz + 450.0f)  < 340.0f ||   // Pocket 5: SW Dirt Dunes & Mud Bowls
-                (std::abs(mx - 150.0f) < 60.0f && mz < -1180.0f && mz > -1720.0f)  // Pocket 4: Dirt Shortcut Trail
-            );
-            const uint8_t surf_id = is_rock ? 14 : (is_dirt ? 2 : 5);
+            // Respect World Editor 4-layer surface paint override if present; otherwise classify by biome/slope
+            const uint8_t painted = sample_editor_surf(mx, mz);
+            bool is_rock = false, is_dirt = false;
+            if (painted != 0xFFu) {
+                is_rock = (painted == 14u);
+                is_dirt = (painted == 2u);
+            } else if (!is_blank_template) {
+                is_rock = (std::abs(n[1]) < 0.89f) || (a[1] > 58.0f);
+                is_dirt = !is_rock && (
+                    std::hypot(mx + 1350.0f, mz - 1220.0f) < 310.0f ||   // Pocket 1: Stunt Quarry Dustbowl
+                    std::hypot(mx - 1380.0f, mz + 420.0f)  < 280.0f ||   // Pocket 3: Wrecking Yard Bowl
+                    std::hypot(mx + 1550.0f, mz + 450.0f)  < 340.0f ||   // Pocket 5: SW Dirt Dunes & Mud Bowls
+                    (std::abs(mx - 150.0f) < 60.0f && mz < -1180.0f && mz > -1720.0f)  // Pocket 4: Dirt Shortcut Trail
+                );
+            }
+            const uint8_t surf_id = (painted != 0xFFu) ? painted : (is_rock ? 14 : (is_dirt ? 2 : 5));
             const V3 col = is_rock ? V3{.46f, .44f, .40f} : (is_dirt ? V3{.52f, .41f, .28f} : V3{.26f, .38f, .20f});
             col_mesh.quad(a, b, c, d, col, surf_id);
             terrain_tris += 2;
@@ -1468,12 +1678,13 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
             else vis_skirt.add_quad(a, b, c, d, uva, uvb, uvc, uvd, shade);
         }
     }
-    std::fprintf(stderr, "[open-world] sculpted county terrain: %u drivable tris (peaks +135m, 0 flat void)\n", terrain_tris);
+    std::fprintf(stderr, "[open-world] continuous county terrain: %u drivable tris (0 hole-mask voids, %u portal snaps)\n",
+                 terrain_tris, res.portal_snaps);
 
-    // 4b. Authored Solid Play-Zone Structures:
+    // 4b. Authored Solid Play-Zone Structures (skipped on blank_template worlds):
     //     - Pocket 2 (NE): Ashland 1.0 km Paved Drag Strip + 120m Concrete Donut Skidpad (Y = +14.2 m)
     //     - Pocket 1 (NW): 4 Solid Parabolic Stunt Mega-Ramps (including one aimed over I-94!)
-    {
+    if (!is_blank_template) {
         // 1.0 km Paved Drag Strip (x = 660..1660, z = 1310..1350, Y = 14.25m) + paved access ramp from US-169 North!
         const float dy = 14.25f;
         for (int i = 0; i < 40; ++i) {
@@ -1536,7 +1747,7 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
     if (want_visual) {
         std::fprintf(stderr, "[open-world] textures: %zu unique (%u duplicates eliminated)\n",
                      o.textures.size(), tex_dedup_hits);
-        const uint32_t asphalt_mat  = pick_material(o, {"w-road1", "h-road1", "road2", "hwyrd1", "gp-road", "highway"});
+        const uint32_t asphalt_mat  = pick_material(o, {"anoka_highway", "hwyrd1", "h-road1", "w-road1", "road2", "gp-road", "highway"});
         const uint32_t concrete_mat = pick_material(o, {"barrier2", "barrier", "conc", "c-conc1"});
         const uint32_t grass_mat    = pick_material(o, {"w-grass1", "outgrs", "grass2", "grass"});
         const uint32_t dirt_mat     = pick_material(o, {"dirt", "mud", "sand", "gravel", "track"}, grass_mat);
@@ -1753,6 +1964,7 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
         }
 
         // ---- Populate ALL 6 Enclosed Play-Zone Pockets (Zero Dead Space — Forza / BeamNG Sandbox!) ----
+        if (!is_blank_template) {
         // Pocket 1 (NW Stunt Quarry & Mega-Ramp Park): rows of jump trailers, tire stacks, barrels, billboards
         for (int i = 0; i < 6; ++i) {
             place_grounded(trail_kit, "stunt_jump_trailer", -1335.0f + i * 7.5f, 1225.0f + i * 2.0f, 105.0f, 1.0f);
@@ -1823,7 +2035,71 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
                 place_grounded(tree_kit, "county_grove_tree", tx, tz, rng_f(0, 360), rng_f(0.85f, 1.65f));
             }
         }
-        std::fprintf(stderr, "[open-world] placed %u authored pocket + roadside + forest retail props\n", pocket_props);
+        }  // !is_blank_template
+
+        // ---- World Editor Custom Placed & Scattered Retail Props ----
+        if (layout.contains("custom_props") && layout["custom_props"].is_array()) {
+            auto kit_for_cat = [&](const std::string& cat) -> const KitAsset* {
+                if (cat == "barriers")   return &gr_kit;
+                if (cat == "trees")      return &tree_kit;
+                if (cat == "barns")      return &barn_kit;
+                if (cat == "trailers")   return &trail_kit;
+                if (cat == "tires")      return &tire_kit;
+                if (cat == "barrels" || cat == "haybales") return &barrel_kit;
+                if (cat == "billboards") return &billb_kit;
+                if (cat == "lamps")      return &lmp_kit;
+                if (cat == "signs")      return &sgn_kit;
+                return &barrel_kit;
+            };
+            for (const Json& cp : layout["custom_props"]) {
+                const std::string cat = cp.value("category", "barrels");
+                const std::string col_cls = cp.value("collision_class", "smashable");
+                const float px = cp["pos"][0].get<float>();
+                const float pz = cp["pos"][2].get<float>();
+                const float py = cp.value("ground_snap", true) ? (sample_terrain_y(px, pz) - 0.15f) : cp["pos"][1].get<float>();
+                const float yaw = cp.value("yaw_deg", 0.0f);
+                const float scl = cp.value("scale", 1.0f);
+                if (cat == "ramps") {
+                    // Solid parabolic jump ramp placed from the editor
+                    const double rad = yaw * kPi / 180.0;
+                    const V3 fwd{float(std::sin(rad)), 0.0f, float(std::cos(rad))};
+                    const V3 right{fwd[2], 0.0f, -fwd[0]};
+                    const float rw = 12.0f * scl, rl = 28.0f * scl, rh = 5.5f * scl;
+                    for (int si = 0; si < 6; ++si) {
+                        const float u0 = float(si) / 6.0f, u1 = float(si + 1) / 6.0f;
+                        const V3 p0 = add({px, py + rh * u0 * u0, pz}, mul(fwd, (u0 - 0.5f) * rl));
+                        const V3 p1 = add({px, py + rh * u1 * u1, pz}, mul(fwd, (u1 - 0.5f) * rl));
+                        const V3 l0 = sub(p0, mul(right, rw * 0.5f)), r0 = add(p0, mul(right, rw * 0.5f));
+                        const V3 l1 = sub(p1, mul(right, rw * 0.5f)), r1 = add(p1, mul(right, rw * 0.5f));
+                        if (col_cls == "solid") col_mesh.quad(l0, l1, r1, r0, {.65f, .52f, .28f}, 0);
+                        vis_concrete.add_quad(l0, l1, r1, r0, {0, u0 * 2}, {0, u1 * 2}, {2, u1 * 2}, {2, u0 * 2}, 0x94);
+                    }
+                    ++pocket_props;
+                } else {
+                    const KitAsset* kit = kit_for_cat(cat);
+                    if (kit && kit->model_id != A::kInvalid) {
+                        o.add_instance(kit->model_id, "ed_" + cat, {px, py, pz}, yaw, {scl, scl, scl});
+                        ++pocket_props;
+                        if (col_cls == "solid") {
+                            // Emit a matching solid AABB collision block for SOLID-tagged props
+                            const float hx = std::max(1.2f, kit->sx * 0.5f * scl);
+                            const float hy = std::max(1.5f, kit->sy * scl);
+                            const float hz = std::max(1.2f, kit->sz * 0.5f * scl);
+                            const V3 b0{px - hx, py, pz - hz}, b1{px + hx, py, pz - hz},
+                                     b2{px + hx, py, pz + hz}, b3{px - hx, py, pz + hz};
+                            const V3 t0{px - hx, py + hy, pz - hz}, t1{px + hx, py + hy, pz - hz},
+                                     t2{px + hx, py + hy, pz + hz}, t3{px - hx, py + hy, pz + hz};
+                            col_mesh.quad(b0, b1, t1, t0, wall_col);
+                            col_mesh.quad(b1, b2, t2, t1, wall_col);
+                            col_mesh.quad(b2, b3, t3, t2, wall_col);
+                            col_mesh.quad(b3, b0, t0, t3, wall_col);
+                            col_mesh.quad(t0, t1, t2, t3, wall_col);
+                        }
+                    }
+                }
+            }
+        }
+        std::fprintf(stderr, "[open-world] placed %u authored pocket + roadside + forest + editor retail props\n", pocket_props);
 
         // Install scaled retail AFTON.TRK sky dome
         if (!disc_root.empty()) res.sky_tris = append_afton_sky_dome(o, disc_root);
@@ -1847,9 +2123,31 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
     std::vector<eod::physics::MapPoint> verts(in.vertex_count);
     for (uint32_t i = 0; i < in.vertex_count; ++i)
         verts[i] = {col_mesh.pos[i * 3], col_mesh.pos[i * 3 + 1], col_mesh.pos[i * 3 + 2]};
-    if (!ground.build(verts, col_mesh.idx)) {
+    if (!ground.build(verts, col_mesh.idx, col_mesh.surf)) {
         res.error = "collision build failed";
         return res;
+    }
+
+    // Quick built-in QA seam/void/clip audit along every constructed ribbon
+    for (const HighwayRibbon& rb : ribbons) {
+        float prev_hy = 0.0f;
+        bool has_prev = false;
+        for (const Station& st : rb.stations) {
+            eod::physics::MapContact hit{};
+            if (ground.ground({st.pos[0], st.pos[1] + 1.5f, st.pos[2]}, st.pos[1] - 4.0f, hit)) {
+                if ((hit.surface == 5u || hit.surface == 14u) && hit.point[1] > st.pos[1] + 0.15f) {
+                    ++res.terrain_clips;
+                }
+                if (has_prev) {
+                    res.worst_seam_step_m = std::max(res.worst_seam_step_m, std::abs(hit.point[1] - prev_hy));
+                }
+                prev_hy = hit.point[1];
+                has_prev = true;
+            } else {
+                ++res.void_gaps;
+                has_prev = false;
+            }
+        }
     }
 
     // 6b. Build Unified Dual-Lane Highway Road Node Graph + Stitch Interchanges & Track Portals -> OPEN_WORLD-world-9.eodtrack
@@ -2108,6 +2406,58 @@ OpenWorldResult build_open_world(const fs::path& cooked_tracks, const fs::path& 
                 }
             }
             if (best_j != A::kInvalid) { o.route_adj[i].push_back(best_j); ++rescued; }
+        }
+
+        // Emit World Editor placeable Ambient Venue Arenas (Figure-8 Jump, Suicide Race, Oval, Demolition, Cruise)
+        if (layout.contains("ambient_arenas") && layout["ambient_arenas"].is_array()) {
+            uint8_t next_reg = 40;
+            for (const Json& ar : layout["ambient_arenas"]) {
+                const std::string aname = ar.value("name", "CUSTOM_ARENA");
+                const std::string kind = ar.value("event_kind", "figure8_jump");
+                const float cx = ar["center"][0].get<float>();
+                const float cy = ar["center"][1].get<float>();
+                const float cz = ar["center"][2].get<float>();
+                const float rad = std::clamp(ar.value("radius_m", 95.0f), 35.0f, 350.0f);
+                const bool is_fig8 = (kind == "figure8_jump");
+                const bool is_suicide = (kind == "suicide_race");
+                const uint32_t first_node = uint32_t(o.route_nodes.size());
+                const int n_pts = 32;
+                float cum_len = 0.0f;
+                V3 prev_p{};
+                for (int k = 0; k < n_pts; ++k) {
+                    const float t = float(k) / float(n_pts) * 2.0f * float(kPi);
+                    float px = cx + rad * std::cos(t);
+                    float pz = cz + (is_fig8 ? (rad * 0.55f * std::sin(2.0f * t)) : (rad * 0.65f * std::sin(t)));
+                    const float t_next = float((k + 1) % n_pts) / float(n_pts) * 2.0f * float(kPi);
+                    float nx = cx + rad * std::cos(t_next);
+                    float nz = cz + (is_fig8 ? (rad * 0.55f * std::sin(2.0f * t_next)) : (rad * 0.65f * std::sin(t_next)));
+                    float py = cy;
+                    eod::physics::MapContact hit{};
+                    if (ground.ground({px, py + 15.0f, pz}, py - 40.0f, hit)) py = hit.point[1];
+                    const V3 tan = norm({nx - px, 0.0f, nz - pz});
+                    const float seg_l = (k > 0) ? std::hypot(px - prev_p[0], pz - prev_p[2]) : 0.0f;
+                    cum_len += seg_l;
+                    prev_p = {px, py, pz};
+                    A::RouteNode rn{};
+                    rn.pos[0] = px; rn.pos[1] = py; rn.pos[2] = pz;
+                    rn.tangent[0] = tan[0]; rn.tangent[1] = 0.0f; rn.tangent[2] = tan[2];
+                    rn.segment_length = seg_l;
+                    rn.cumulative_length = cum_len;
+                    rn.width = 14.0f;
+                    rn.lanes = pack_node_meta(2, next_reg, 30.0f);
+                    rn.flags = RN_PAVED | RN_VENUE_LOOP | (is_suicide ? RN_SUICIDE_REV : 0u);
+                    o.route_nodes.push_back(rn);
+                    o.route_adj.push_back({first_node + uint32_t((k + 1) % n_pts)});
+                }
+                A::RouteLine rl{};
+                rl.name = o.add_string("ARENA_" + aname);
+                rl.first_node = first_node;
+                rl.node_count = uint32_t(n_pts);
+                rl.flags = 4u;
+                rl.lap_length = cum_len;
+                o.route_lines.push_back(rl);
+                ++next_reg;
+            }
         }
 
         // Flatten adjacency into RouteLinks

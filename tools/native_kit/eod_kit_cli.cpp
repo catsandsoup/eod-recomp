@@ -315,9 +315,10 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "error: %s\n", res.error.c_str());
             return 1;
         }
-        std::printf("ok=1 objects=%u tris=%u spawns=%u missed=%u stripped_walls=%u hwy_walls=%u guardrails=%u pillars=%u lamps=%u signs=%u sky_tris=%u x=[%.0f,%.0f] z=[%.0f,%.0f] sha256=%s\n",
+        std::printf("ok=1 objects=%u tris=%u spawns=%u missed=%u stripped_walls=%u hwy_walls=%u guardrails=%u pillars=%u lamps=%u signs=%u sky_tris=%u portal_snaps=%u void_gaps=%u terrain_clips=%u worst_step=%.3f x=[%.0f,%.0f] z=[%.0f,%.0f] sha256=%s\n",
                     res.objects, res.triangles, res.spawns, res.spawns_missed, res.stripped_walls,
                     res.highway_walls, res.guardrails, res.pillars, res.lamps, res.signs, res.sky_tris,
+                    res.portal_snaps, res.void_gaps, res.terrain_clips, res.worst_seam_step_m,
                     res.min_x, res.max_x, res.min_z, res.max_z, res.sha256.c_str());
         return 0;
     }

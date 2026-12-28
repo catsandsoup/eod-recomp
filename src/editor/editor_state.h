@@ -12,6 +12,7 @@
 
 #include "core/spatial.h"
 #include "core/track_world.h"
+#include "editor/editor_open_world.h"
 
 namespace eod::editor {
 
@@ -29,7 +30,11 @@ enum class EditorTool : std::uint8_t {
     Scale,    // T
     Place,    // P
     Scatter,  // B
-    Road,     // ILIN route editing
+    Road,     // Road Spline / ILIN route editing
+    Terrain,  // Terrain Sculpt & Surface Paint
+    Cutout,   // Cutout Volume OBB editing
+    AiNodes,  // Visual AI Road Node Graph
+    Arena,    // Placeable Live Ambient Venue Arenas
 };
 
 enum class TransformSpace : std::uint8_t {
@@ -260,6 +265,11 @@ struct EditorState {
     bool layer_show_barriers = true;
     bool layer_show_routes = true;
     bool layer_show_markers = true;
+    bool layer_show_open_world = true;
+    bool layer_show_ai_graph = true;
+
+    // Open-World Layout, Spline, Terrain, Scatter, AI & Arena document state
+    OpenWorldDoc open_world{};
 
     // 3D Viewport interaction state
     bool viewport_rmb_dragging = false;

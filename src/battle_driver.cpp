@@ -663,6 +663,11 @@ extern "C" void f_001A2D20(){
         if(car==updated_car){
             if (open_world_ai::g_drive_slot_hook && open_world_ai::g_drive_slot_hook(i, car, master, count))
                 return;
+            // FR-12: Strictly disable Battle chase/ram AI fallback on open-world maps.
+            const auto active_map = eod::vfs::active_map();
+            if (active_map && !active_map->visual_track.empty()) {
+                return;
+            }
             drive(i,car,master,count);
             return;
         }

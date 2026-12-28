@@ -274,7 +274,42 @@ void draw_3d_viewport(float vx0, float vy0, float vx1, float vy1, float s, float
         if (ImGui::IsKeyDown(ImGuiKey_Q)) st.camera.pos.y -= step;
     }
 
-    // LMB click (non-drag): raycast pick object
+    // Helper: raycast cursor to world ground (TrackWorld BVH or Y=0 plane fallback)
+    auto raycast_ground = [&](float mx, float my, core::Vec3& out_pt) -> bool {
+        const float rx = (mx - cx) / focal_y;
+        const float ry = (cy - my) / focal_y;
+        const core::Vec3 ray_dir = v_norm(v_add(v_add(fwd, v_mul(right, rx)), v_mul(cam_up, ry)));
+        core::RayHit hit;
+        if (pick_object_at_ray(st.camera.pos, ray_dir, 8000.f, hit) && hit.index != assets::kInvalid) {
+            out_pt = v_add(st.camera.pos, v_mul(ray_dir, hit.t));
+            return true;
+        }
+        if (std::fabs(ray_dir.y) > 1e-4f) {
+            const float t = (0.f - st.camera.pos.y) / ray_dir.y;
+            if (t > 0.5f && t < 12000.f) {
+                out_pt = v_add(st.camera.pos, v_mul(ray_dir, t));
+                const auto gy = query_ground_height(out_pt.x, out_pt.z);
+                if (gy) out_pt.y = *gy;
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Continuous LMB brush painting for Terrain Sculpt/Paint in Open-World mode
+    if (st.open_world.active && st.tool == EditorTool::Terrain && vp_hover &&
+        ImGui::IsMouseDown(ImGuiMouseButton_Left) && !st.viewport_rmb_dragging) {
+        core::Vec3 hit_pt{};
+        if (raycast_ground(io.MousePos.x, io.MousePos.y, hit_pt)) {
+            const float step_str = st.open_world.brush_strength * std::clamp(dt * 8.f, 0.05f, 1.5f);
+            st.open_world.terrain.apply_brush(st.open_world.terrain_brush, hit_pt.x, hit_pt.z,
+                                              st.open_world.brush_radius_m, step_str,
+                                              st.open_world.flatten_target_y, st.open_world.paint_surface_id);
+            st.open_world.dirty = true;
+        }
+    }
+
+    // LMB click (non-drag): raycast pick object or execute active Open-World creation tool
     if (vp_hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         st.viewport_lmb_down = true;
         st.viewport_lmb_down_x = io.MousePos.x;
@@ -285,13 +320,80 @@ void draw_3d_viewport(float vx0, float vy0, float vx1, float vy1, float s, float
         const float dx = io.MousePos.x - st.viewport_lmb_down_x;
         const float dy = io.MousePos.y - st.viewport_lmb_down_y;
         if (vp_hover && (dx * dx + dy * dy) <= (6.f * s) * (6.f * s)) {
-            const float rx = (io.MousePos.x - cx) / focal_y;
-            const float ry = (cy - io.MousePos.y) / focal_y;
-            const core::Vec3 ray_dir = v_norm(v_add(v_add(fwd, v_mul(right, rx)), v_mul(cam_up, ry)));
-            core::RayHit hit;
-            if (pick_object_at_ray(st.camera.pos, ray_dir, 5000.f, hit) && hit.index != assets::kInvalid) {
-                st.selected_object = hit.index;
-                refresh_selected_overlap();
+            core::Vec3 ground_pt{};
+            const bool got_ground = raycast_ground(io.MousePos.x, io.MousePos.y, ground_pt);
+            if (st.open_world.active && got_ground && st.tool == EditorTool::Road) {
+                auto& ow = st.open_world;
+                if (ow.selected_highway < 0 || ow.selected_highway >= int(ow.highways.size())) {
+                    OwHighwaySpline sp;
+                    sp.name = "ROAD_SPLINE_" + std::to_string(ow.highways.size() + 1);
+                    ow.highways.push_back(std::move(sp));
+                    ow.selected_highway = int(ow.highways.size()) - 1;
+                }
+                core::Vec3 pt_pos = ground_pt;
+                float pt_w = 26.f;
+                std::string snap_lbl;
+                if (find_nearest_portal_snap(ow, ground_pt.x, ground_pt.z, 32.f, pt_pos, pt_w, snap_lbl)) {
+                    log_msg(0, "Road Spline magnet-snapped to %s (seam < 2 cm PASS)", snap_lbl.c_str());
+                }
+                ow.highways[ow.selected_highway].points.push_back({pt_pos, pt_w, 0.f});
+                ow.selected_spline_pt = int(ow.highways[ow.selected_highway].points.size()) - 1;
+                ow.dirty = true;
+                refresh_open_world_diagnostics(ow);
+            } else if (st.open_world.active && got_ground && st.tool == EditorTool::Place) {
+                static constexpr const char* kCats[] = {
+                    "barriers", "haybales", "tires", "barrels", "trees", "barns", "trailers", "billboards", "ramps"};
+                static constexpr const char* kCls[] = {"solid", "smashable", "visual_only"};
+                OwCustomProp p;
+                p.category = kCats[std::clamp(st.open_world.prop_category_idx, 0, 8)];
+                p.collision_class = kCls[std::clamp(st.open_world.prop_collision_idx, 0, 2)];
+                p.pos = {ground_pt.x, ground_pt.y - 0.15f, ground_pt.z};
+                p.ground_snap = true;
+                st.open_world.custom_props.push_back(std::move(p));
+                st.open_world.selected_prop = int(st.open_world.custom_props.size()) - 1;
+                st.open_world.dirty = true;
+            } else if (st.open_world.active && got_ground && st.tool == EditorTool::Scatter) {
+                const int n_added = scatter_props_at(st.open_world, ground_pt.x, ground_pt.z);
+                log_msg(0, "Scatter brush placed %d props (road exclusion %s)",
+                        n_added, st.open_world.scatter_exclude_roads ? "ON" : "OFF");
+            } else if (st.open_world.active && got_ground && st.tool == EditorTool::Arena) {
+                OwAmbientArena ar;
+                ar.name = "ARENA_" + std::to_string(st.open_world.ambient_arenas.size() + 1);
+                ar.center = ground_pt;
+                st.open_world.ambient_arenas.push_back(std::move(ar));
+                st.open_world.selected_arena = int(st.open_world.ambient_arenas.size()) - 1;
+                st.open_world.dirty = true;
+                log_msg(0, "Placed Ambient Venue Arena at (%.1f, %.1f, %.1f)", ground_pt.x, ground_pt.y, ground_pt.z);
+            } else if (st.open_world.active && got_ground && st.tool == EditorTool::AiNodes) {
+                OwCustomAiNode node;
+                node.pos = ground_pt;
+                const int new_idx = int(st.open_world.custom_ai_nodes.size());
+                if (st.open_world.selected_ai_node >= 0 &&
+                    st.open_world.selected_ai_node < int(st.open_world.custom_ai_nodes.size())) {
+                    st.open_world.custom_ai_nodes[st.open_world.selected_ai_node].links.push_back(new_idx);
+                }
+                st.open_world.custom_ai_nodes.push_back(std::move(node));
+                st.open_world.selected_ai_node = new_idx;
+                st.open_world.dirty = true;
+            } else if (st.open_world.active && got_ground && st.tool == EditorTool::Cutout) {
+                if (st.open_world.selected_region >= 0 &&
+                    st.open_world.selected_region < int(st.open_world.regions.size())) {
+                    OwCutoutVolume cv;
+                    cv.center = ground_pt;
+                    st.open_world.regions[st.open_world.selected_region].cutouts.push_back(cv);
+                    st.open_world.selected_cutout =
+                        int(st.open_world.regions[st.open_world.selected_region].cutouts.size()) - 1;
+                    st.open_world.dirty = true;
+                }
+            } else if (st.tool != EditorTool::Terrain) {
+                const float rx = (io.MousePos.x - cx) / focal_y;
+                const float ry = (cy - io.MousePos.y) / focal_y;
+                const core::Vec3 ray_dir = v_norm(v_add(v_add(fwd, v_mul(right, rx)), v_mul(cam_up, ry)));
+                core::RayHit hit;
+                if (pick_object_at_ray(st.camera.pos, ray_dir, 5000.f, hit) && hit.index != assets::kInvalid) {
+                    st.selected_object = hit.index;
+                    refresh_selected_overlap();
+                }
             }
         }
     }
@@ -523,6 +625,134 @@ void draw_3d_viewport(float vx0, float vy0, float vx1, float vy1, float s, float
         }
     }
 
+    // 6b. Open-World 3D Overlays (Regions + Overlap Highlight, Portal Sockets, Cutouts, Grade-Colored Road Splines,
+    //     Ambient Venue Arenas, Custom Props, AI Graph, and Terrain/Scatter Brush Ring)
+    if (st.open_world.active && st.layer_show_open_world) {
+        const auto& ow = st.open_world;
+        auto draw_circle_3d = [&](core::Vec3 center, float rad, ImU32 col, float thick, int segs = 28) {
+            for (int i = 0; i < segs; ++i) {
+                const float a0 = float(i) / float(segs) * 6.2831853f;
+                const float a1 = float(i + 1) / float(segs) * 6.2831853f;
+                draw_3d_line({center.x + std::cos(a0) * rad, center.y, center.z + std::sin(a0) * rad},
+                             {center.x + std::cos(a1) * rad, center.y, center.z + std::sin(a1) * rad}, col, thick);
+            }
+        };
+
+        // Regions & Portal Sockets
+        for (int ri = 0; ri < int(ow.regions.size()); ++ri) {
+            const auto& r = ow.regions[ri];
+            const bool is_sel = (ri == ow.selected_region);
+            const ImU32 rcol = r.overlapping ? col_u32(0xEF4444u, 235)
+                             : is_sel        ? col_u32(kColAccent, 240)
+                                             : col_u32(0x38BDF8u, 150);
+            draw_circle_3d({r.translation.x, r.translation.y + 1.5f, r.translation.z},
+                           r.approx_radius_m, rcol, (is_sel ? 2.4f : 1.4f) * s, 32);
+            ImVec2 lp;
+            if (project_3d({r.translation.x, r.translation.y + 18.f, r.translation.z}, lp)) {
+                dl->AddText(lp, rcol, r.name.c_str());
+            }
+            if (r.has_portal) {
+                draw_circle_3d({r.portal_pos.x, r.portal_pos.y + 0.8f, r.portal_pos.z},
+                               r.portal_width * 0.5f, col_u32(0x22C55Eu, 240), 2.2f * s, 18);
+                draw_3d_line({r.portal_pos.x, r.portal_pos.y + 1.f, r.portal_pos.z},
+                             {r.portal_pos.x + r.portal_tangent.x * 22.f, r.portal_pos.y + 1.f,
+                              r.portal_pos.z + r.portal_tangent.z * 22.f},
+                             col_u32(0x22C55Eu, 245), 2.4f * s);
+            }
+            // Cutout volumes
+            for (int ci = 0; ci < int(r.cutouts.size()); ++ci) {
+                const auto& cv = r.cutouts[ci];
+                const bool csel = (is_sel && ci == ow.selected_cutout);
+                assets::Aabb cb{{cv.center.x - cv.half_extents.x, cv.center.y - cv.half_extents.y,
+                                 cv.center.z - cv.half_extents.z},
+                                {cv.center.x + cv.half_extents.x, cv.center.y + cv.half_extents.y,
+                                 cv.center.z + cv.half_extents.z}};
+                draw_aabb_wire(cb, csel ? col_u32(0xFACC15u, 255) : col_u32(0xF97316u, 195), (csel ? 2.4f : 1.4f) * s);
+            }
+        }
+
+        // Road Splines with live Grade % color-coding (Green <6%, Yellow 6-8%, Red >8%)
+        for (int hi = 0; hi < int(ow.highways.size()); ++hi) {
+            const auto& h = ow.highways[hi];
+            const bool hsel = (hi == ow.selected_highway);
+            const size_t n = h.points.size();
+            const size_t segs = (h.closed && n >= 3) ? n : (n > 0 ? n - 1 : 0);
+            for (size_t i = 0; i < segs; ++i) {
+                const auto& a = h.points[i].pos;
+                const auto& b = h.points[(i + 1) % n].pos;
+                const float horiz = std::max(1.f, std::hypot(b.x - a.x, b.z - a.z));
+                const float grade_pct = std::abs(b.y - a.y) / horiz * 100.f;
+                const ImU32 gcol = grade_pct > 8.f ? col_u32(0xEF4444u, 245)
+                                 : grade_pct > 6.f ? col_u32(0xFACC15u, 240)
+                                 : hsel            ? col_u32(0x22C55Eu, 250)
+                                                   : col_u32(0x34D399u, 190);
+                draw_3d_line({a.x, a.y + 1.2f, a.z}, {b.x, b.y + 1.2f, b.z}, gcol, (hsel ? 3.0f : 1.8f) * s);
+            }
+            for (int pi = 0; pi < int(n); ++pi) {
+                ImVec2 sp;
+                if (project_3d({h.points[pi].pos.x, h.points[pi].pos.y + 1.5f, h.points[pi].pos.z}, sp)) {
+                    const bool psel = hsel && (pi == ow.selected_spline_pt);
+                    dl->AddCircleFilled(sp, (psel ? 6.f : 3.5f) * s,
+                                        psel ? col_u32(kColAccent, 255) : col_u32(0xFFFFFFu, 220));
+                }
+            }
+        }
+
+        // Placeable Live Ambient Venue Arenas (Figure-8 or Oval preview)
+        for (int ai = 0; ai < int(ow.ambient_arenas.size()); ++ai) {
+            const auto& ar = ow.ambient_arenas[ai];
+            const bool asel = (ai == ow.selected_arena);
+            const ImU32 acol = asel ? col_u32(kColAccent, 255) : col_u32(0xF59E0Bu, 220);
+            const bool is_fig8 = (ar.event_kind == "figure8_jump");
+            const int n_pts = 32;
+            for (int k = 0; k < n_pts; ++k) {
+                const float t0 = float(k) / float(n_pts) * 6.2831853f;
+                const float t1 = float(k + 1) / float(n_pts) * 6.2831853f;
+                const core::Vec3 p0{ar.center.x + ar.radius_m * std::cos(t0), ar.center.y + 1.5f,
+                                    ar.center.z + (is_fig8 ? ar.radius_m * 0.55f * std::sin(2.f * t0)
+                                                           : ar.radius_m * 0.65f * std::sin(t0))};
+                const core::Vec3 p1{ar.center.x + ar.radius_m * std::cos(t1), ar.center.y + 1.5f,
+                                    ar.center.z + (is_fig8 ? ar.radius_m * 0.55f * std::sin(2.f * t1)
+                                                           : ar.radius_m * 0.65f * std::sin(t1))};
+                draw_3d_line(p0, p1, acol, (asel ? 2.8f : 1.8f) * s);
+            }
+            ImVec2 ap;
+            if (project_3d({ar.center.x, ar.center.y + 12.f, ar.center.z}, ap)) {
+                char abuf[96];
+                std::snprintf(abuf, sizeof abuf, "%s (%d cars)", ar.name.c_str(), ar.car_count);
+                dl->AddText(ap, acol, abuf);
+            }
+        }
+
+        // Custom AI Nodes & Links
+        if (st.layer_show_ai_graph) {
+            for (int ni = 0; ni < int(ow.custom_ai_nodes.size()); ++ni) {
+                const auto& nd = ow.custom_ai_nodes[ni];
+                for (int dst : nd.links) {
+                    if (dst >= 0 && dst < int(ow.custom_ai_nodes.size())) {
+                        const auto& b = ow.custom_ai_nodes[dst];
+                        draw_3d_line({nd.pos.x, nd.pos.y + 1.4f, nd.pos.z},
+                                     {b.pos.x, b.pos.y + 1.4f, b.pos.z}, col_u32(0xA855F7u, 235), 2.2f * s);
+                    }
+                }
+                ImVec2 np;
+                if (project_3d({nd.pos.x, nd.pos.y + 1.4f, nd.pos.z}, np)) {
+                    dl->AddCircleFilled(np, (ni == ow.selected_ai_node ? 6.f : 4.f) * s, col_u32(0xA855F7u, 250));
+                }
+            }
+        }
+
+        // Live Brush Ring Preview under cursor for Terrain / Scatter tools
+        if (vp_hover && (st.tool == EditorTool::Terrain || st.tool == EditorTool::Scatter)) {
+            core::Vec3 hp{};
+            if (raycast_ground(io.MousePos.x, io.MousePos.y, hp)) {
+                const float rad = (st.tool == EditorTool::Terrain) ? ow.brush_radius_m : ow.scatter_radius_m;
+                const ImU32 bcol = (st.tool == EditorTool::Terrain) ? col_u32(0x22D3EEu, 240) : col_u32(0x4ADE80u, 240);
+                draw_circle_3d({hp.x, hp.y + 0.8f, hp.z}, rad, bcol, 2.2f * s, 28);
+            }
+        }
+    }
+
     // 7. Top-left viewport HUD pill
     char line1[192];
     if (world && world->loaded()) {
@@ -638,12 +868,50 @@ void draw_home_hub(float w, float h, float s) {
 
     // Hero Banner
     ImGui::PushStyleColor(ImGuiCol_ChildBg, col_hex(0x28211Cu));
-    ImGui::BeginChild("##HeroBanner", ImVec2(content_w, 98.f * s), true);
-    ImGui::TextColored(col_hex(kColAccent), "WORLD EDITOR STUDIO");
-    ImGui::TextWrapped("Edit cooked tracks in real time with zero-copy arenas, spatial XZ/BVH queries, "
-                       "and instant in-process Play Test.");
-    ImGui::TextColored(col_hex(kColTextDim), "Cooked Tracks: %zu  |  Saved Projects: %zu",
-                       st.cooked_tracks.size(), st.recent_projects.size());
+    ImGui::BeginChild("##HeroBanner", ImVec2(content_w, 134.f * s), true);
+    ImGui::TextColored(col_hex(kColAccent), "REDWOOD COUNTY & EOD FORGE WORLD EDITOR");
+    ImGui::TextWrapped("Edit single tracks or full multi-track open worlds with 3D road splines, live terrain sculpting & "
+                       "surface grip painting, Forge asset scatter brushes, ambient venue arenas, and 1-click Re-Cook & Drive.");
+    ImGui::Dummy(ImVec2(0.f, 4.f * s));
+    ImGui::PushStyleColor(ImGuiCol_Button, col_hex(kColAccent));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col_hex(kColAccentHover));
+    if (ImGui::Button("Open Multi-Track World (open_world_layout.json)")) {
+        std::string err;
+        const auto lp = default_open_world_layout_path();
+        if (load_open_world_layout(st.open_world, lp, err)) {
+            st.explorer_tab = 5;
+            open_track_in_editor("OPEN_WORLD", st.open_world.world_name);
+            log_msg(0, "Loaded Open-World layout '%s' (%zu regions, %zu highways)",
+                    st.open_world.world_name.c_str(), st.open_world.regions.size(), st.open_world.highways.size());
+        } else {
+            log_msg(2, "Failed to open layout: %s", err.c_str());
+        }
+    }
+    ImGui::PopStyleColor(2);
+    ImGui::SameLine();
+    if (ImGui::Button("New Blank 5 km Template")) {
+        std::string err;
+        const auto outp = editor_projects_dir() / "blank_5km_layout.json";
+        if (create_blank_open_world_template(st.open_world, outp, "BLANK_5KM", 5.f, err)) {
+            st.explorer_tab = 5;
+            st.mode = EditorMode::Editing;
+            recook_open_world(st.open_world, false);
+        } else {
+            log_msg(2, "Blank template failed: %s", err.c_str());
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("New Blank 10 km Template")) {
+        std::string err;
+        const auto outp = editor_projects_dir() / "blank_10km_layout.json";
+        if (create_blank_open_world_template(st.open_world, outp, "BLANK_10KM", 10.f, err)) {
+            st.explorer_tab = 5;
+            st.mode = EditorMode::Editing;
+            recook_open_world(st.open_world, false);
+        } else {
+            log_msg(2, "Blank template failed: %s", err.c_str());
+        }
+    }
     ImGui::EndChild();
     ImGui::PopStyleColor();
 
@@ -937,6 +1205,12 @@ void draw_top_toolbar(float w, float menu_h, float toolbar_h, float s, core::Tra
         tool_btn("P", EditorTool::Place);
         tool_btn("B", EditorTool::Scatter);
         tool_btn("Road", EditorTool::Road);
+        if (st.open_world.active) {
+            tool_btn("Terr", EditorTool::Terrain);
+            tool_btn("Cut", EditorTool::Cutout);
+            tool_btn("AI", EditorTool::AiNodes);
+            tool_btn("Arena", EditorTool::Arena);
+        }
         ImGui::SameLine(0.f, 8.f * s);
 
         // World / Local toggle
@@ -956,14 +1230,24 @@ void draw_top_toolbar(float w, float menu_h, float toolbar_h, float s, core::Tra
         snap_btn("15 deg", st.snap_angle);
         ImGui::SameLine(0.f, 8.f * s);
 
-        // Green PLAY TEST button
+        // Green PLAY TEST or 1-Click Re-Cook & Drive button
         ImGui::PushStyleColor(ImGuiCol_Button, col_hex(kColPlayGreen));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col_hex(kColPlayGreenHov));
-        if (ImGui::Button("PLAY TEST")) {
+        if (st.open_world.active) {
+            if (ImGui::Button("RE-COOK & DRIVE")) {
+                recook_open_world(st.open_world, true);
+            }
+        } else if (ImGui::Button("PLAY TEST")) {
             enter_pie(PieLaunchMode::FreeRoam);
         }
         ImGui::PopStyleColor(2);
-        ImGui::SameLine(0.f, 8.f * s);
+        ImGui::SameLine(0.f, 6.f * s);
+        if (st.open_world.active) {
+            if (ImGui::Button("Audit Seams")) {
+                recook_open_world(st.open_world, false);
+            }
+            ImGui::SameLine(0.f, 6.f * s);
+        }
 
         // Event Template selector
         ImGui::SetNextItemWidth(120.f * s);
@@ -1202,6 +1486,113 @@ void draw_left_explorer(float left_w, float top_y, float drawer_h, float s, core
                 ImGui::EndTabItem();
             }
 
+            // ---- Tab 6: Open World Outliner (Regions / Road Splines / Cutouts / Arenas / Props / AI Nodes)
+            if (st.open_world.active && ImGui::BeginTabItem("Open World")) {
+                st.explorer_tab = 5;
+                auto& ow = st.open_world;
+                ImGui::TextColored(col_hex(kColAccent), "%s%s", ow.world_name.c_str(), ow.dirty ? " *" : "");
+                if (ImGui::SmallButton("Save Layout")) {
+                    std::string err;
+                    if (save_open_world_layout(ow, ow.layout_path, err)) {
+                        ow.dirty = false;
+                        ow.terrain.dirty = false;
+                        log_msg(0, "Saved layout '%s'", ow.layout_path.string().c_str());
+                    } else {
+                        log_msg(2, "Save failed: %s", err.c_str());
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Re-Cook")) recook_open_world(ow, false);
+
+                if (ow.last_audit.ran) {
+                    const ImVec4 ac = ow.last_audit.passed ? col_hex(0x4ADE80u) : col_hex(0xFACC15u);
+                    ImGui::TextColored(ac, "%s", ow.last_audit.summary.c_str());
+                }
+                ImGui::Separator();
+
+                ImGui::BeginChild("##OwOutlinerScroll", ImVec2(0.f, 0.f), false);
+                if (ImGui::CollapsingHeader("Track Regions", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    for (int i = 0; i < int(ow.regions.size()); ++i) {
+                        const auto& r = ow.regions[i];
+                        const bool sel = (ow.selected_region == i);
+                        if (r.overlapping) ImGui::PushStyleColor(ImGuiCol_Text, col_hex(0xEF4444u));
+                        char lbl[96];
+                        std::snprintf(lbl, sizeof lbl, "%s (Y=%.0fm)%s##reg%d", r.name.c_str(), r.translation.y,
+                                      r.overlapping ? " [OVERLAP]" : "", i);
+                        if (ImGui::Selectable(lbl, sel)) {
+                            ow.selected_region = i;
+                            ow.selected_highway = -1;
+                            ow.selected_arena = -1;
+                            ow.selected_ai_node = -1;
+                            st.camera.pos = {r.translation.x, r.translation.y + 120.f, r.translation.z - 220.f};
+                            st.camera.pitch_deg = -28.f;
+                        }
+                        if (r.overlapping) ImGui::PopStyleColor();
+                    }
+                }
+                if (ImGui::CollapsingHeader("Road Splines", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    if (ImGui::SmallButton("+ New Road Spline")) {
+                        OwHighwaySpline sp;
+                        sp.name = "ROAD_SPLINE_" + std::to_string(ow.highways.size() + 1);
+                        ow.highways.push_back(std::move(sp));
+                        ow.selected_highway = int(ow.highways.size()) - 1;
+                        st.tool = EditorTool::Road;
+                        ow.dirty = true;
+                    }
+                    for (int i = 0; i < int(ow.highways.size()); ++i) {
+                        const auto& h = ow.highways[i];
+                        const bool sel = (ow.selected_highway == i);
+                        char lbl[128];
+                        std::snprintf(lbl, sizeof lbl, "%s [%s] (%zu pts)##hwy%d",
+                                      h.name.c_str(), h.material.c_str(), h.points.size(), i);
+                        if (ImGui::Selectable(lbl, sel)) {
+                            ow.selected_highway = i;
+                            ow.selected_spline_pt = h.points.empty() ? -1 : 0;
+                            ow.selected_region = -1;
+                            ow.selected_arena = -1;
+                            st.tool = EditorTool::Road;
+                            if (!h.points.empty()) {
+                                st.camera.pos = {h.points[0].pos.x, h.points[0].pos.y + 80.f, h.points[0].pos.z - 140.f};
+                            }
+                        }
+                    }
+                }
+                if (ImGui::CollapsingHeader("Ambient Venue Arenas", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    if (ImGui::SmallButton("+ Drop Ambient Arena")) {
+                        st.tool = EditorTool::Arena;
+                        log_msg(0, "Click anywhere in 3D Viewport to drop an Ambient Venue Arena.");
+                    }
+                    for (int i = 0; i < int(ow.ambient_arenas.size()); ++i) {
+                        const auto& ar = ow.ambient_arenas[i];
+                        char lbl[128];
+                        std::snprintf(lbl, sizeof lbl, "%s [%s, %d cars]##ar%d",
+                                      ar.name.c_str(), ar.event_kind.c_str(), ar.car_count, i);
+                        if (ImGui::Selectable(lbl, ow.selected_arena == i)) {
+                            ow.selected_arena = i;
+                            ow.selected_region = -1;
+                            ow.selected_highway = -1;
+                            st.camera.pos = {ar.center.x, ar.center.y + 90.f, ar.center.z - 160.f};
+                        }
+                    }
+                }
+                if (ImGui::CollapsingHeader("Placed Props & AI Nodes")) {
+                    ImGui::Text("Custom Props: %zu", ow.custom_props.size());
+                    if (ImGui::SmallButton("Clear Custom Props") && !ow.custom_props.empty()) {
+                        ow.custom_props.clear();
+                        ow.selected_prop = -1;
+                        ow.dirty = true;
+                    }
+                    ImGui::Text("Custom AI Nodes: %zu", ow.custom_ai_nodes.size());
+                    if (ImGui::SmallButton("Clear AI Nodes") && !ow.custom_ai_nodes.empty()) {
+                        ow.custom_ai_nodes.clear();
+                        ow.selected_ai_node = -1;
+                        ow.dirty = true;
+                    }
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+
             ImGui::EndTabBar();
         }
     }
@@ -1219,6 +1610,151 @@ void draw_right_inspector(float w, float right_w, float top_y, float drawer_h, f
     if (ImGui::Begin("##EodInspectorDrawer", nullptr, flags)) {
         ImGui::TextColored(col_hex(kColAccent), "INSPECTOR");
         ImGui::Separator();
+
+        // Open-World Mode Tool & Selection Inspector (Regions, Road Splines, Cutouts, Terrain, Scatter, Arenas, AI)
+        if (st.open_world.active) {
+            auto& ow = st.open_world;
+            if (st.tool == EditorTool::Terrain) {
+                ImGui::TextColored(col_hex(0x22D3EEu), "TERRAIN SCULPT & SURFACE PAINT");
+                static constexpr const char* kBrushNames[] = {
+                    "Raise", "Lower", "Smooth", "Flatten", "Conform-to-Roads", "Surface Paint"};
+                int bmode = int(ow.terrain_brush);
+                if (ImGui::Combo("Brush", &bmode, kBrushNames, IM_ARRAYSIZE(kBrushNames))) {
+                    ow.terrain_brush = TerrainBrushMode(bmode);
+                }
+                ImGui::DragFloat("Radius (m)", &ow.brush_radius_m, 1.f, 15.f, 250.f, "%.0f m");
+                ImGui::DragFloat("Strength", &ow.brush_strength, 0.1f, 0.2f, 15.f, "%.1f");
+                if (ow.terrain_brush == TerrainBrushMode::Flatten) {
+                    ImGui::DragFloat("Target Y (m)", &ow.flatten_target_y, 0.5f, -60.f, 140.f, "%.1f m");
+                }
+                if (ow.terrain_brush == TerrainBrushMode::SurfacePaint) {
+                    static constexpr const char* kSurfNames[] = {"Grass (5)", "Dirt/Mud (2)", "Rock (14)", "Asphalt (0)"};
+                    static constexpr std::uint8_t kSurfIds[] = {5, 2, 14, 0};
+                    int sidx = ow.paint_surface_id == 5 ? 0 : ow.paint_surface_id == 2 ? 1 : ow.paint_surface_id == 14 ? 2 : 3;
+                    if (ImGui::Combo("Grip Surface", &sidx, kSurfNames, IM_ARRAYSIZE(kSurfNames))) {
+                        ow.paint_surface_id = kSurfIds[sidx];
+                    }
+                }
+                if (ImGui::Button("Conform Terrain to Roads & Tracks", ImVec2(-1.f, 0.f))) {
+                    conform_terrain_to_roads(ow);
+                }
+                ImGui::TextColored(col_hex(kColTextDim), "Hold LMB in 3D Viewport to sculpt/paint.");
+                ImGui::Separator();
+            } else if (st.tool == EditorTool::Place || st.tool == EditorTool::Scatter) {
+                ImGui::TextColored(col_hex(0x4ADE80u), "FORGE RETAIL ASSET PALETTE");
+                static constexpr const char* kPropCats[] = {
+                    "Barriers", "Haybales", "Tires", "Barrels", "Trees", "Barns", "Trailers", "Billboards", "Jump Ramps"};
+                static constexpr const char* kColCls[] = {"SOLID", "SMASHABLE / DRIVE-THROUGH", "VISUAL_ONLY"};
+                ImGui::Combo("Category", &ow.prop_category_idx, kPropCats, IM_ARRAYSIZE(kPropCats));
+                ImGui::Combo("Collision", &ow.prop_collision_idx, kColCls, IM_ARRAYSIZE(kColCls));
+                if (st.tool == EditorTool::Scatter) {
+                    ImGui::DragFloat("Brush Radius", &ow.scatter_radius_m, 1.f, 10.f, 220.f, "%.0f m");
+                    ImGui::DragFloat("Poisson Spacing", &ow.scatter_spacing_m, 0.5f, 4.f, 50.f, "%.1f m");
+                    ImGui::DragFloat("Scale Jitter", &ow.scatter_scale_jitter, 0.01f, 0.f, 0.5f, "%.2f");
+                    ImGui::Checkbox("Exclude Road Asphalt", &ow.scatter_exclude_roads);
+                }
+                ImGui::TextColored(col_hex(kColTextDim), "Click in 3D Viewport to %s.",
+                                   st.tool == EditorTool::Scatter ? "scatter props" : "drop single prop");
+                ImGui::Separator();
+            } else if (ow.selected_region >= 0 && ow.selected_region < int(ow.regions.size())) {
+                auto& r = ow.regions[ow.selected_region];
+                ImGui::TextColored(col_hex(0x38BDF8u), "REGION: %s (ID %d)", r.name.c_str(), r.region_id);
+                if (r.overlapping) ImGui::TextColored(col_hex(0xEF4444u), "WARNING: SCOL Footprint Overlap!");
+                if (ImGui::DragFloat3("Translation", &r.translation.x, 2.f, -20000.f, 20000.f, "%.1f")) {
+                    ow.dirty = true;
+                    refresh_open_world_diagnostics(ow);
+                }
+                if (ImGui::DragFloat("Yaw (Pitch/Roll 0)", &r.yaw_deg, 1.f, -360.f, 360.f, "%.1f deg")) {
+                    ow.dirty = true;
+                }
+                if (ImGui::Checkbox("Daytime Relight", &r.relight_daytime)) ow.dirty = true;
+                if (ImGui::DragFloat("Farmland Trim (m)", &r.trim_padding_m, 5.f, 0.f, 500.f, "%.0f m")) ow.dirty = true;
+                ImGui::Text("Cutout Volumes: %zu", r.cutouts.size());
+                if (ImGui::SmallButton("+ Add Cutout Volume")) {
+                    OwCutoutVolume cv;
+                    cv.center = r.has_portal ? r.portal_pos : r.translation;
+                    r.cutouts.push_back(cv);
+                    ow.selected_cutout = int(r.cutouts.size()) - 1;
+                    ow.dirty = true;
+                }
+                if (ow.selected_cutout >= 0 && ow.selected_cutout < int(r.cutouts.size())) {
+                    auto& cv = r.cutouts[ow.selected_cutout];
+                    if (ImGui::DragFloat3("Cutout Center", &cv.center.x, 1.f)) ow.dirty = true;
+                    if (ImGui::DragFloat3("Half Extents", &cv.half_extents.x, 0.5f, 2.f, 120.f)) ow.dirty = true;
+                    if (ImGui::DragFloat("Cutout Yaw", &cv.yaw_deg, 1.f, -360.f, 360.f)) ow.dirty = true;
+                }
+                ImGui::Separator();
+            } else if (ow.selected_highway >= 0 && ow.selected_highway < int(ow.highways.size())) {
+                auto& h = ow.highways[ow.selected_highway];
+                ImGui::TextColored(col_hex(0x34D399u), "ROAD SPLINE: %s", h.name.c_str());
+                static constexpr const char* kMatLabels[] = {
+                    "Retail Tarmac (Lane Lines)", "Retail Rural Asphalt", "Retail Dirt Road", "Concrete Speedway"};
+                static constexpr const char* kMatIds[] = {"tarmac_hwy", "tarmac_rural", "dirt", "concrete"};
+                int midx = h.material == "tarmac_rural" ? 1 : h.material == "dirt" ? 2 : h.material == "concrete" ? 3 : 0;
+                if (ImGui::Combo("Surface Material", &midx, kMatLabels, IM_ARRAYSIZE(kMatLabels))) {
+                    h.material = kMatIds[midx];
+                    ow.dirty = true;
+                }
+                static constexpr const char* kGrLabels[] = {"Auto on Drop-Offs", "W-Beam", "Concrete Jersey", "None"};
+                static constexpr const char* kGrIds[] = {"auto", "w_beam", "jersey", "none"};
+                int gidx = h.guardrail == "w_beam" ? 1 : h.guardrail == "jersey" ? 2 : h.guardrail == "none" ? 3 : 0;
+                if (ImGui::Combo("Guardrail", &gidx, kGrLabels, IM_ARRAYSIZE(kGrLabels))) {
+                    h.guardrail = kGrIds[gidx];
+                    ow.dirty = true;
+                }
+                if (ImGui::DragFloat("Shoulder Width", &h.shoulder_width, 0.25f, 3.f, 12.f, "%.1f m")) ow.dirty = true;
+                if (ImGui::Checkbox("Closed Loop", &h.closed)) ow.dirty = true;
+                if (ow.selected_spline_pt >= 0 && ow.selected_spline_pt < int(h.points.size())) {
+                    auto& pt = h.points[ow.selected_spline_pt];
+                    ImGui::Text("Control Point #%d / %zu", ow.selected_spline_pt + 1, h.points.size());
+                    if (ImGui::DragFloat3("Pt Pos", &pt.pos.x, 1.f)) {
+                        ow.dirty = true;
+                        refresh_open_world_diagnostics(ow);
+                    }
+                    if (ImGui::DragFloat("Width (m)", &pt.width, 0.5f, 12.f, 36.f, "%.1f m")) ow.dirty = true;
+                    if (ImGui::DragFloat("Banking (deg)", &pt.bank_deg, 0.25f, -12.f, 12.f, "%.1f deg")) ow.dirty = true;
+                    if (ImGui::SmallButton("Delete Point") && h.points.size() > 2) {
+                        h.points.erase(h.points.begin() + ow.selected_spline_pt);
+                        ow.selected_spline_pt = std::min(ow.selected_spline_pt, int(h.points.size()) - 1);
+                        ow.dirty = true;
+                        refresh_open_world_diagnostics(ow);
+                    }
+                }
+                ImGui::TextColored(ow.last_audit.max_grade_pct > 8.f ? col_hex(0xEF4444u) : col_hex(0x4ADE80u),
+                                   "Max Grade: %.1f%% (%u steep >8%%)", ow.last_audit.max_grade_pct, ow.last_audit.steep_segments);
+                ImGui::Separator();
+            } else if (ow.selected_arena >= 0 && ow.selected_arena < int(ow.ambient_arenas.size())) {
+                auto& ar = ow.ambient_arenas[ow.selected_arena];
+                ImGui::TextColored(col_hex(0xF59E0Bu), "AMBIENT VENUE ARENA: %s", ar.name.c_str());
+                static constexpr const char* kEvtLabels[] = {
+                    "Figure-8 Jump Race", "Suicide Race (50% Rev)", "Oval Race", "Demolition Chaos", "Cruise Loop"};
+                static constexpr const char* kEvtIds[] = {"figure8_jump", "suicide_race", "oval", "demolition", "cruise"};
+                int eidx = ar.event_kind == "suicide_race" ? 1 : ar.event_kind == "oval" ? 2
+                         : ar.event_kind == "demolition" ? 3 : ar.event_kind == "cruise" ? 4 : 0;
+                if (ImGui::Combo("Behavior", &eidx, kEvtLabels, IM_ARRAYSIZE(kEvtLabels))) {
+                    ar.event_kind = kEvtIds[eidx];
+                    ow.dirty = true;
+                }
+                if (ImGui::DragInt("Car Count", &ar.car_count, 0.2f, 4, 24)) ow.dirty = true;
+                if (ImGui::DragFloat("Arena Radius", &ar.radius_m, 2.f, 35.f, 350.f, "%.0f m")) ow.dirty = true;
+                if (ImGui::DragFloat3("Center", &ar.center.x, 1.f)) ow.dirty = true;
+                ImGui::TextColored(col_hex(0x4ADE80u), "Aggression: Non-Hostile Race/Cruise (Safe)");
+                if (ImGui::SmallButton("Delete Arena")) {
+                    ow.ambient_arenas.erase(ow.ambient_arenas.begin() + ow.selected_arena);
+                    ow.selected_arena = -1;
+                    ow.dirty = true;
+                }
+                ImGui::Separator();
+            } else if (ow.selected_ai_node >= 0 && ow.selected_ai_node < int(ow.custom_ai_nodes.size())) {
+                auto& nd = ow.custom_ai_nodes[ow.selected_ai_node];
+                ImGui::TextColored(col_hex(0xA855F7u), "AI ROAD NODE #%d", ow.selected_ai_node);
+                if (ImGui::DragFloat3("Node Pos", &nd.pos.x, 1.f)) ow.dirty = true;
+                if (ImGui::DragFloat("Speed Limit (m/s)", &nd.speed_mps, 1.f, 10.f, 65.f)) ow.dirty = true;
+                if (ImGui::DragFloat("Lane Width (m)", &nd.width_m, 0.5f, 8.f, 32.f)) ow.dirty = true;
+                ImGui::Text("Outgoing Links: %zu", nd.links.size());
+                ImGui::Separator();
+            }
+        }
 
         if (world && world->loaded() && st.selected_object < world->object_count()) {
             const std::uint32_t idx = st.selected_object;

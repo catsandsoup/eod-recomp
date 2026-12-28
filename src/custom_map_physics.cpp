@@ -211,8 +211,47 @@ extern "C" void f_001DE7B0() {
     wheel_replaces_retail = prev_replace;
     if (valid) {
         const bool is_open_world = !map->visual_track.empty();
-        struct SafePose { P pos{}; bool has = false; };
-        static std::array<SafePose, kMaxCars> last_safe{};
+        // FR-15: 2-second ring buffer (120 physics ticks @ 60 Hz) of flat-road poses
+        // (normal.y > 0.95, asphalt surface==0 or dirt road surface==2) so fall-off recovery
+        // always places the car cleanly back on flat road from ~2 seconds earlier.
+        constexpr uint32_t kSafeRingSize = 120u;
+        struct SafeRing {
+            std::array<P, kSafeRingSize> poses{};
+            uint32_t head = 0;
+            uint32_t count = 0;
+            P fallback{};
+            bool has_fallback = false;
+            void push_road(const P& p) {
+                poses[head] = p;
+                head = (head + 1u) % kSafeRingSize;
+                if (count < kSafeRingSize) ++count;
+            }
+            bool get_recovery(P& out) const {
+                if (count > 0) {
+                    // Oldest entry in the ~2-second window (back on the flat road before leaving edge)
+                    const uint32_t oldest = (count == kSafeRingSize) ? head : 0u;
+                    out = poses[oldest];
+                    return true;
+                }
+                if (has_fallback) {
+                    out = fallback;
+                    return true;
+                }
+                return false;
+            }
+            bool get_latest(P& out) const {
+                if (count > 0) {
+                    out = poses[(head + kSafeRingSize - 1u) % kSafeRingSize];
+                    return true;
+                }
+                if (has_fallback) {
+                    out = fallback;
+                    return true;
+                }
+                return false;
+            }
+        };
+        static std::array<SafeRing, kMaxCars> last_safe{};
         static std::string last_map_sha;
         if (is_open_world && last_map_sha != map->sha256) {
             last_safe = {};
@@ -232,19 +271,30 @@ extern "C" void f_001DE7B0() {
             if (is_open_world) {
                 const P cur = point(body);
                 MapContact ghit{};
-                const bool on_road = cur[1] > -105.0f &&
-                                     map->collision.ground({cur[0], cur[1] + 1.0f, cur[2]}, cur[1] - 2.5f, ghit);
-                if (on_road) {
-                    last_safe[i] = {{cur[0], ghit.point[1] + 0.65f, cur[2]}, true};
-                } else if (last_safe[i].has && (cur[1] < last_safe[i].pos[1] - 18.0f || cur[1] < -108.0f)) {
-                    // Automatic Last-Safe-Road fall-off safety net: snap cleanly back to road before falling
-                    const P delta = sub(last_safe[i].pos, cur);
-                    write_point(body, last_safe[i].pos);
-                    write_point(body + 0x50, {0.f, 0.f, 0.f});
-                    write_point(body + 0x60, {0.f, 0.f, 0.f});
-                    for (unsigned w = 0; w < 4; ++w) {
-                        const uint32_t hub = wh + 0x40 + w * 0x10;
-                        write_point(hub, add(point(hub), delta));
+                const bool hit_ground = cur[1] > -105.0f &&
+                                        map->collision.ground({cur[0], cur[1] + 1.0f, cur[2]}, cur[1] - 2.5f, ghit);
+                const bool flat_surface = hit_ground && ghit.normal[1] > 0.95f;
+                const bool on_road_surf = flat_surface && (ghit.surface == 0u || ghit.surface == 2u);
+                if (on_road_surf) {
+                    last_safe[i].push_road({cur[0], ghit.point[1] + 0.65f, cur[2]});
+                } else if (flat_surface && !last_safe[i].has_fallback) {
+                    last_safe[i].fallback = {cur[0], ghit.point[1] + 0.65f, cur[2]};
+                    last_safe[i].has_fallback = true;
+                }
+                P latest_safe{};
+                if (!hit_ground && last_safe[i].get_latest(latest_safe) &&
+                    (cur[1] < latest_safe[1] - 18.0f || cur[1] < -108.0f)) {
+                    P recover_pos{};
+                    if (last_safe[i].get_recovery(recover_pos)) {
+                        // Automatic Last-Safe-Road fall-off safety net: snap cleanly back to flat road from ~2s ago
+                        const P delta = sub(recover_pos, cur);
+                        write_point(body, recover_pos);
+                        write_point(body + 0x50, {0.f, 0.f, 0.f});
+                        write_point(body + 0x60, {0.f, 0.f, 0.f});
+                        for (unsigned w = 0; w < 4; ++w) {
+                            const uint32_t hub = wh + 0x40 + w * 0x10;
+                            write_point(hub, add(point(hub), delta));
+                        }
                     }
                 }
             }
