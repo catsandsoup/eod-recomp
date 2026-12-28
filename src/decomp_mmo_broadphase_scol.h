@@ -31,7 +31,9 @@ void f_001BF3F8(void);  // SnapshotCaptureEntities
 void f_001BEF40(void);  // ReplayApplyEntities
 void f_001BFA30(void);  // IsReplayOrOverrideActive
 void f_00189E80(void);  // ProcessDeferredEventSlot
+void f_00227878(void);  // ScolQueryStaticGroundFast
 void f_00227950(void);  // ScolQueryStaticGround
+void f_00227A18(void);  // ScolQueryHeightOnly
 void f_00227830(void);  // ScolGetSectorDynamicMask
 void f_00217240(void);  // QueryDynamicOverlayGround
 void f_00217220(void);  // GetGlobalDynamicCollisionMask

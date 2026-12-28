@@ -54,7 +54,9 @@ void f_001BF3F8_orig(void);
 void f_001BEF40_orig(void);
 void f_001BFA30_orig(void);
 void f_00189E80_orig(void);
+void f_00227878_orig(void);
 void f_00227950_orig(void);
+void f_00227A18_orig(void);
 void f_00227830_orig(void);
 void f_00217240_orig(void);
 void f_00217220_orig(void);
@@ -694,6 +696,10 @@ void decomp_00227950(void) {
 // Returns the 16-bit dynamic collision overlay bitmask (+0x1E) stored inside
 // the 32-byte SCOL sector record for *sector_id_ptr.
 void decomp_00227830(void) {
+    if (auto cmap = eod::vfs::active_map(); cmap && !cmap->visual_track.empty()) {
+        set(2, 0);
+        return;
+    }
     const int32_t sector_id = static_cast<int32_t>(lh(reg(4)));
     const uint32_t scol = lwu(kGlobalScolDataPtr);
     const uint32_t sectors_base = lwu(scol + kScolSectorsArrayOff);
@@ -766,7 +772,32 @@ void f_001BF3F8(void) { diff_run(0x001BF3F8u, decomp_001BF3F8, f_001BF3F8_orig);
 void f_001BEF40(void) { diff_run(0x001BEF40u, decomp_001BEF40, f_001BEF40_orig); }
 void f_001BFA30(void) { diff_run(0x001BFA30u, decomp_001BFA30, f_001BFA30_orig); }
 void f_00189E80(void) { diff_run(0x00189E80u, decomp_00189E80, f_00189E80_orig); }
+void f_00227878(void) {
+    if (auto cmap = eod::vfs::active_map(); cmap && !cmap->visual_track.empty()) {
+        decomp_00227950();
+        return;
+    }
+    f_00227878_orig();
+}
 void f_00227950(void) { diff_run(0x00227950u, decomp_00227950, f_00227950_orig); }
+void f_00227A18(void) {
+    if (auto cmap = eod::vfs::active_map(); cmap && !cmap->visual_track.empty()) {
+        const uint32_t xz_ptr = reg(4);
+        const uint32_t io_sector_id = reg(5);
+        const float x = bf(lwu(xz_ptr + 0u));
+        const float z = bf(lwu(xz_ptr + 4u));
+        eod::physics::MapContact contact{};
+        if (cmap->collision.ground({x, 500.0f, z}, -500.0f, contact)) {
+            if (io_sector_id) sh(io_sector_id, 0u);
+            g_ee.fpr[0].f = contact.point[1];
+            return;
+        }
+        if (io_sector_id) sh(io_sector_id, static_cast<uint16_t>(-1));
+        g_ee.fpr[0].u = 0u;
+        return;
+    }
+    f_00227A18_orig();
+}
 void f_00227830(void) { diff_run(0x00227830u, decomp_00227830, f_00227830_orig); }
 void f_00217240(void) { diff_run(0x00217240u, decomp_00217240, f_00217240_orig); }
 void f_00217220(void) { diff_run(0x00217220u, decomp_00217220, f_00217220_orig); }
