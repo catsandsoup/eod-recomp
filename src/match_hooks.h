@@ -2,6 +2,7 @@
 // the game keeps its own rules). Slots are places in the participant table, as at car + 0x1DC; `by` is -1 for the world.
 #pragma once
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace netplay { struct Writer; struct Reader; }
@@ -26,4 +27,6 @@ namespace match_control {
 // Host: the pages that are due for the guests, empty most of the time. Guest: one page; false if it is broken.
 std::vector<netplay::Writer> due(uint64_t now_us);
 bool receive(netplay::Reader &r);
+// The menu's: this event with the next green light, by the host or offline. Empty: the next race is an ordinary one.
+bool start_event(std::string_view name);
 }  // namespace match_control

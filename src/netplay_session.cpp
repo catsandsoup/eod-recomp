@@ -2811,8 +2811,8 @@ game_frontend::Snapshot Session::snapshot() const {
         }
     }
     // Modes catalog: Retail + Party & Arena + Custom JSON
-    for (uint8_t pid = 1; pid < mutator::PRESET_CUSTOM_JSON; ++pid) {
-        if (!mutator::preset_offered(pid)) continue;
+    for (uint8_t pid = 1; pid < mutator::PRESET_COUNT; ++pid) {
+        if (!mutator::preset_offered(pid) || pid == mutator::PRESET_CUSTOM_JSON) continue;
         game_frontend::GameModeEntry me;
         me.id = "preset:" + std::to_string(pid);
         me.name = mutator::preset_label(pid);
@@ -2820,7 +2820,7 @@ game_frontend::Snapshot Session::snapshot() const {
         me.description = mutator::preset_description(pid);
         me.preset_id = pid;
         me.uses_weapons = mutator::preset_uses_weapons(pid);
-        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE);
+        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE || pid == mutator::PRESET_CROWN_RUN);
         s.modes.push_back(std::move(me));
     }
     for (const auto &cg : catalog_cache::global().gametypes()) {
@@ -3170,6 +3170,7 @@ void Session::submit(game_frontend::Command c) {
             d.event_ai_count = std::max(d.event_ai_count, 1 + static_cast<int>(d.event_guest_mask.count()));
         d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
+            match_control::start_event(d.gametype_preset == mutator::PRESET_CROWN_RUN ? mutator::preset_label(d.gametype_preset) : "");
             mutator::GametypeConfig preset_cfg;
             std::string draft_err;
             if (d.has_host_mutator_draft && !d.host_mutator_draft.custom_json.empty() &&

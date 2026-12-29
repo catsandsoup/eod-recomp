@@ -21,7 +21,8 @@ enum PresetId : uint8_t {
     PRESET_FIESTA_ROULETTE = 5,
     PRESET_RETIRED_2 = 6,   // was Chain Gang; it comes back as a Chain Race with players chained together
     PRESET_CUSTOM_JSON = 7,
-    PRESET_COUNT = 8,
+    PRESET_CROWN_RUN = 8,   // match_events.h: a match by event_rules.h, not a GametypeConfig
+    PRESET_COUNT = 9,
 };
 
 inline uint8_t preset_count() { return PRESET_COUNT; }
@@ -35,6 +36,7 @@ inline const char *preset_label(uint8_t id) {
     case PRESET_DESTRUCTIONWARE: return "DestructionWare";
     case PRESET_FIESTA_ROULETTE: return "Fiesta Roulette";
     case PRESET_CUSTOM_JSON:     return "Custom rules";
+    case PRESET_CROWN_RUN:       return "Crown Run";
     default:                     return "Standard";
     }
 }
@@ -47,6 +49,7 @@ inline const char *preset_description(uint8_t id) {
     case PRESET_DESTRUCTIONWARE: return "The rules change every 25 seconds.";
     case PRESET_FIESTA_ROULETTE: return "Weapons, gravity and grip change every 20 seconds.";
     case PRESET_CUSTOM_JSON:     return "Your own rules.";
+    case PRESET_CROWN_RUN:       return "Two teams, one crown. Wreck the king to take it, then hold the castle as it moves.";
     default:                     return "";
     }
 }

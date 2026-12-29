@@ -113,6 +113,18 @@ void Ground::measure() {
     }
 }
 
+Vec Ground::open_near(Vec p, float room, float within) const {
+    Vec best = p;
+    float least = within * within;
+    if (!ready_ || this->room(p) >= room) return p;
+    for (size_t c = 0; c < room_.size(); ++c) {
+        if (!(state_[c] & kOpen) || room_[c] < room) continue;
+        const Vec at = middle(static_cast<int>(c));
+        const float d = (at.x - p.x) * (at.x - p.x) + (at.z - p.z) * (at.z - p.z);
+        if (d < least) least = d, best = at;
+    }
+    return best;
+}
 float Ground::room(Vec p) const {
     const int c = ready_ ? cell(p) : -1;
     if (c < 0) return 0;

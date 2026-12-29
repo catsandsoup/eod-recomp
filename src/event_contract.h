@@ -52,6 +52,7 @@ inline constexpr Contract kContracts[] = {
     {0x0000210E, "Jump Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race},
     {0x0100210F, "Figure-8 Jump Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race},
     {0x00402112, "Stop-and-Go Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race},
+    {0x00142928, "Everything Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race, Rig::Trailer},   // src/special_events.cpp
     {0x00042119, "Whip Around Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race},
     {0x0000011F, "School Bus Race", Referee::None, Start::Grid, Out::Wrecked, Finish::Laps, Order::Track, Online::Race},
     {0x00082118, "Last Man Race", Referee::None, Start::Grid, Out::LastOfLap, Finish::LastCar, Order::Track, Online::LastMan},

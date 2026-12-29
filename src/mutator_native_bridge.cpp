@@ -163,6 +163,7 @@ void host_show_hud_banner(const char *text, int duration_ms) {
 
 void host_offline_world_construct(uint32_t description) {
     if (!g_ram || !description || (description & 3u) || description > EE_RAM_SIZE - battle_layout::setup_off(0x9A8u)) return;
+    match_control::start_event({});
     // Arena custom modes (Tips, Infection, DestructionWare, Fiesta)
     // require the Battle event template (0x18000224) for open-field respawns, AI, and weapons.
     // Never apply them onto retail Races, Derbies, or Career events.
@@ -173,6 +174,8 @@ void host_offline_world_construct(uint32_t description) {
     mutator::GametypeConfig preset_cfg;
     bool have_cfg = false;
     const PendingOfflineMatch &pending = session_pending_offline();
+    const int chosen = pending.active ? pending.has_custom_mutator ? 0 : pending.gametype_preset : g_config.offline_gametype;
+    if (chosen == mutator::PRESET_CROWN_RUN) match_control::start_event(mutator::preset_label(mutator::PRESET_CROWN_RUN));
     if (pending.active) {
         if (pending.has_custom_mutator && !pending.mutator_json.empty()) {
             std::string err;

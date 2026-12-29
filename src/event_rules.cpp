@@ -59,6 +59,7 @@ void Rules::clean() {
         z.points_per_second = in_range(z.points_per_second, -1000, 1000, 0);
         z.hurts_per_second = in_range(z.hurts_per_second, 0, 10, 0);
     }
+    std::erase_if(deal, [&](uint8_t r) { return r >= roles.size(); });
     if (!(endings & 31u)) endings = kTime;
     if ((endings & kTime) && time_limit == 0) time_limit = 180;
 }
@@ -86,7 +87,7 @@ Rules retail(const events::Contract &c) {
     case Finish::Score: r.endings = kScore; r.score_target = 10; break;
     case Finish::Player: r.endings = kTime; r.time_limit = 7200; break;
     }
-    if (c.order == Order::Track) r.order = {Key::Home, Key::Survived, Key::Score, Key::Wrecks, Key::FewestLost, Key::DamageGiven, Key::LeastDamage, Key::ZoneTime};
+    if (c.order == Order::Track) r.order = {Key::Home, Key::Survived, Key::Score, Key::Wrecks, Key::FewestLost, Key::DamageGiven, Key::LeastDamage, Key::ZoneTime, Key::OnTrack};
     switch (c.referee) {
     case Referee::RedRover: r.order[0] = Key::Survived; r.per_wreck = 0; break;
     case Referee::Gauntlet: case Referee::Detention: {   // the hunted get home, the others stop them
@@ -125,7 +126,10 @@ Rules retail(const events::Contract &c) {
 
 // ---- The match ----
 void Match::tell(What what, int car, int other, float value, std::string text) {
-    if (told_.size() < 1024) told_.push_back({what, static_cast<int16_t>(car), static_cast<int16_t>(other), value, std::move(text)});
+    if (told_.size() >= 1024) return;
+    const auto role = [&](int i) { return i >= 0 && i < cars_ ? state_[i].role : kSame; };
+    const bool zone = what == What::ZoneEntered || what == What::ZoneLeft;   // `other` is the zone there
+    told_.push_back({what, static_cast<int16_t>(car), static_cast<int16_t>(other), value, std::move(text), role(car), zone ? kSame : role(other)});
 }
 void Match::say(std::string text) {
     text_ = text.substr(0, 80);
@@ -161,6 +165,7 @@ void Match::give(int car, uint8_t role, bool first) {
     s.role = role;
     s.can = r.can;
     s.wants = r.wants;
+    if (s.wants.car == car) s.wants = {.want = ai::Want::SurvivePassive};   // the one everybody is after does not hunt itself
     if (first || r.own_traits) s.traits = r.own_traits ? r.traits : ai::roll(seed_, static_cast<uint32_t>(car));
     s.lives = r.can.lives;
     touch();
@@ -168,8 +173,13 @@ void Match::give(int car, uint8_t role, bool first) {
 bool Match::set_role(int car, uint8_t role) {
     if (car < 0 || car >= cars_ || !state_[car].in_field || role >= rules_.roles.size()) return false;
     if (state_[car].role == role) return true;
-    const uint8_t was = state_[car].role;
+    CarState &s = state_[car];
+    const uint8_t was = s.role;
+    const int spent = s.can.lives == kForever ? 0 : s.can.lives - s.lives;
     give(car, role, false);
+    // What it has lost it has lost: no new lives by changing sides, and no death by it either.
+    if (s.out) s.lives = 0;
+    else if (s.lives != kForever) s.lives = static_cast<int16_t>(std::max(1, s.lives - spent));
     tell(What::RoleChanged, car, kNobody, was);
     return true;
 }
@@ -179,7 +189,7 @@ Permissions *Match::permissions(int car) {
     return &state_[car].can;
 }
 bool Match::order(int car, const ai::Intent &wants) {
-    if (car < 0 || car >= cars_ || !state_[car].in_field) return false;
+    if (car < 0 || car >= cars_ || !state_[car].in_field || wants.car == car) return false;
     state_[car].wants = wants;
     touch();
     return true;
@@ -187,7 +197,7 @@ bool Match::order(int car, const ai::Intent &wants) {
 bool Match::order_role(int role, const ai::Intent &wants) {
     if (role < 0 || role >= static_cast<int>(rules_.roles.size())) return false;
     rules_.roles[role].wants = wants;
-    for (int i = 0; i < cars_; ++i) if (state_[i].in_field && state_[i].role == role) state_[i].wants = wants;
+    for (int i = 0; i < cars_; ++i) if (state_[i].in_field && state_[i].role == role && wants.car != i) state_[i].wants = wants;
     touch();
     return true;
 }
@@ -199,7 +209,18 @@ bool Match::character(int car, const ai::Traits &traits) {
 }
 void Match::add_score(int car, float points) {
     if (car < 0 || car >= cars_ || !state_[car].in_field || !std::isfinite(points) || points == 0) return;
-    state_[car].score += points;
+    state_[car].score = std::clamp(state_[car].score + std::clamp(points, -kMostPoints, kMostPoints), -kMostPoints, kMostPoints);
+    touch();
+}
+bool Match::set_lives(int car, int lives) {
+    if (car < 0 || car >= cars_ || !state_[car].in_field || lives == 0) return false;
+    state_[car].can.lives = state_[car].lives = static_cast<int16_t>(std::clamp(lives, kForever, 1000));
+    touch();
+    return true;
+}
+void Match::tidy() {
+    rules_.clean();
+    for (int i = 0; i < cars_; ++i) clean(state_[i].can);
     touch();
 }
 int Match::find_role(std::string_view name) const {
@@ -278,6 +299,7 @@ void Match::wrecked(int i) {
         tell(What::Out, i, by);
     } else {
         s.back_at = clock_ + s.can.respawn_after;
+        s.asked_at = 0;
     }
     touch();
 }
@@ -315,13 +337,15 @@ void Match::step(float dt, std::span<const CarNow> cars) {
         if (!s.in_field || s.out || s.home) continue;
         if (!cars[i].there) { leave(i); continue; }
         if (s.wrecked) {
-            if (s.back_at > 0 && clock_ >= s.back_at) {
-                s.back_at = 0;
+            if (clock_ >= s.back_at && !(s.asked_at > 0 && !cars[i].wrecked)) {
+                s.back_at = clock_ + 5;   // asked again if the game could not do it
+                s.asked_at = clock_;
                 back_.push_back(static_cast<int16_t>(i));
                 ++s.returns;
                 touch();
-            } else if (s.back_at <= 0 && !cars[i].wrecked) {   // it stands on its wheels again
+            } else if (s.asked_at > 0 && !cars[i].wrecked) {   // it stands on its wheels again
                 s.wrecked = false;
+                s.asked_at = 0;
                 s.safe_until = clock_ + s.can.safe_after_respawn;
                 tell(What::Respawn, i);
                 touch();
@@ -329,6 +353,11 @@ void Match::step(float dt, std::span<const CarNow> cars) {
         } else if (cars[i].wrecked) {
             wrecked(i);
         }
+        s.on_track = cars[i].on_track;
+        for (; s.lap < cars[i].lap; ++s.lap) tell(What::Lap, i, kNobody, static_cast<float>(s.lap + 1));
+        if (cars[i].trailer_lost && !s.trailer_lost) tell(What::TrailerLost, i);
+        s.trailer_lost = cars[i].trailer_lost;
+        if (cars[i].finished) { tell(What::Finished, i); home(i); continue; }
         if (!s.out && !s.wrecked) {
             s.survived += dt;
             if (s.can.scores) s.score += rules_.per_second_alive * dt;
@@ -373,8 +402,11 @@ bool Match::ahead(int a, int b, bool &same) const {
         case Key::DamageGiven: p = x.given; q = y.given; break;
         case Key::LeastDamage: p = -x.taken; q = -y.taken; break;
         case Key::ZoneTime: p = x.zone_time; q = y.zone_time; break;
+        case Key::OnTrack: p = x.on_track ? -x.on_track : -1e6f; q = y.on_track ? -y.on_track : -1e6f; break;   // the game's own place knows the laps
         }
-        if (std::fabs(p - q) > 1e-3f) return p > q;
+        // Rounded, not compared with a margin: a is level with b and b with c, so a is level with c.
+        const int64_t whole = std::llround(static_cast<double>(p) * 1000), other = std::llround(static_cast<double>(q) * 1000);
+        if (whole != other) return whole > other;
     }
     same = true;
     return a < b;
@@ -382,6 +414,12 @@ bool Match::ahead(int a, int b, bool &same) const {
 std::vector<Standing> Match::ranking() const {
     std::vector<Standing> r;
     for (int i = 0; i < cars_; ++i) if (state_[i].in_field) r.push_back({static_cast<int16_t>(i), 0});
+    // A guest does not know all that counts: it takes the host's word.
+    if (std::any_of(r.begin(), r.end(), [&](Standing s) { return state_[s.car].place != 0; })) {
+        for (Standing &s : r) s.place = state_[s.car].place;
+        std::stable_sort(r.begin(), r.end(), [](Standing a, Standing b) { return a.place < b.place; });
+        return r;
+    }
     bool same;
     // The side that has won stands first, whatever its cars scored.
     std::sort(r.begin(), r.end(), [&](Standing a, Standing b) {
@@ -485,6 +523,8 @@ std::vector<netplay::Writer> Match::write() const {
     std::vector<netplay::Writer> pages(1);
     netplay::Writer &w = pages[0];
     const auto head = [&](netplay::Writer &p) { p.u32(revision_); p.u8(static_cast<uint32_t>(&p == &pages[0] ? 0 : pages.size() - 1)); p.u8(0); };
+    std::array<uint16_t, kMaxCars> place{};
+    for (const Standing s : ranking()) place[static_cast<size_t>(s.car)] = s.place;
     head(w);
     w.u8(static_cast<uint32_t>(phase_)); w.f32(clock_); w.f32(until_); w.f32(rules_.time_limit); w.f32(rules_.score_target);
     w.u8(rules_.side_scores); w.u16(static_cast<uint32_t>(cars_)); w.u16(static_cast<uint16_t>(winner_)); w.u16(static_cast<uint16_t>(winner_side_));
@@ -503,10 +543,10 @@ std::vector<netplay::Writer> Match::write() const {
     for (int i = 0; i < cars_; ++i) {
         const CarState &s = state_[i];
         if (!s.in_field) continue;
-        if (pages.size() == 2 || pages.back().b.size() + 48 > kPageBytes) { pages.emplace_back(); head(pages.back()); }
+        if (pages.size() == 2 || pages.back().b.size() + 50 > kPageBytes) { pages.emplace_back(); head(pages.back()); }
         netplay::Writer &p = pages.back();
         p.u8(static_cast<uint32_t>(i)); p.u8(s.role); p.u16(static_cast<uint16_t>(s.lives)); p.f32(s.score); p.u16(s.wrecks); p.u16(s.lost);
-        p.u8(s.out | s.home << 1 | s.wrecked << 2); p.f32(s.safe_until); p.u8(s.returns);
+        p.u8(s.out | s.home << 1 | s.wrecked << 2); p.f32(s.safe_until); p.u8(s.returns); p.u16(place[static_cast<size_t>(i)]);
         put(p, s.can);
     }
     for (netplay::Writer &p : pages) p.b[5] = static_cast<uint8_t>(pages.size());
@@ -515,6 +555,7 @@ std::vector<netplay::Writer> Match::write() const {
 bool Match::read(netplay::Reader &r) {
     const uint32_t revision = r.u32(), page = r.u8(), pages = r.u8();
     if (!r.ok || !pages || page >= pages || pages > 32) return false;
+    if (const uint32_t late = revision_ - revision; late && late < 4096) return true;   // overtaken on the way
     if (page == 0) {
         Match m = *this;
         const uint32_t phase = r.u8();
@@ -556,7 +597,7 @@ bool Match::read(netplay::Reader &r) {
         s.role = static_cast<uint8_t>(r.u8()); s.lives = static_cast<int16_t>(r.u16()); s.score = r.f32();
         s.wrecks = static_cast<uint16_t>(r.u16()); s.lost = static_cast<uint16_t>(r.u16());
         const uint32_t f = r.u8();
-        s.out = f & 1; s.home = f & 2; s.wrecked = f & 4; s.safe_until = r.f32(); s.returns = static_cast<uint8_t>(r.u8());
+        s.out = f & 1; s.home = f & 2; s.wrecked = f & 4; s.safe_until = r.f32(); s.returns = static_cast<uint8_t>(r.u8()); s.place = static_cast<uint16_t>(r.u16());
         s.can = get(r);
         if (!r.ok || s.role >= kMaxRoles || !std::isfinite(s.score) || !std::isfinite(s.safe_until)) return false;
         got.emplace_back(i, s);

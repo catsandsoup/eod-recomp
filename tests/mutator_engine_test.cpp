@@ -552,7 +552,7 @@ void test_presets_and_trigger_wire_codec() {
     mutator::GametypeConfig cfg;
     require(!mutator::build_preset(mutator::PRESET_STANDARD, cfg), "Standard preset yields no mutator config");
     require(!mutator::preset_offered(mutator::PRESET_RETIRED) && !mutator::build_preset(mutator::PRESET_RETIRED, cfg), "Battle Royale is not offered");
-    for (uint8_t id = mutator::PRESET_TIPS_TAG; id < mutator::PRESET_COUNT; ++id) {
+    for (uint8_t id = mutator::PRESET_TIPS_TAG; id <= mutator::PRESET_CUSTOM_JSON; ++id) {
         if (!mutator::preset_offered(id)) { mutator::GametypeConfig none; require(!mutator::build_preset(id, none), "a retired mode builds nothing"); continue; }
         mutator::GametypeConfig p;
         require(mutator::build_preset(id, p), "built-in preset constructs cleanly");

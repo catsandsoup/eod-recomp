@@ -2,9 +2,12 @@
 
 #include "match_script.h"   // before cpu.h, whose names get into the way of the JSON library
 #include "battle_layout.h"
+#include "netplay_towed.h"
+#include "track_fire.h"
 #include "battle_driver.h"
 #include "chicken_weapon.h"
 #include "event_rules.h"
+#include "match_events.h"
 #include "mutator_hooks.h"
 #include "mutator_warp.h"
 #include "netplay_car.h"
@@ -12,6 +15,7 @@
 #include "ring_spawn.h"
 #include "core/cpu.h"
 #include "core/memory.h"
+#include "platform/platform.h"
 
 
 #include <algorithm>
@@ -29,6 +33,7 @@ namespace {
 using Json = nlohmann::json;
 constexpr uint32_t kSimTime = 0x003CDACCu, kStarted = 0x003CF198u, kReferee = 0x003CF194u, kGateA = 0x0044744Cu, kGateB = 0x00447454u;
 constexpr uint32_t kWreck = 0x1BE8u, kDamage = 0x1BECu, kBodies = 0x00494D30u, kTunings = 0x00494D38u, kCourses = 0x003CD1B4u, kCourseRows = 0x003CD190u;
+constexpr uint8_t kDealt = 254;                 // for the event to hand out
 constexpr int kSlots = static_cast<int>(std::min<uint32_t>(battle_layout::kMaxCars, match::kMaxCars));
 
 struct Handling { uint32_t car = 0, body = 0, tuning = 0; std::array<float, 4> inertia{}, soft{}, air{}; std::array<std::array<float, 4>, 7> spring{}; std::array<float, 4> grip{}; std::array<float, 11> engine{}; std::array<std::array<float, 4>, 6> gears{}; };
@@ -40,14 +45,18 @@ constexpr uint32_t kEngine = 0x3D8u, kGearCount = 0x410u, kGears = 0x414u;
 struct State {
     match::Match match;
     match::Rules waiting;                       // to start with the green light
+    match::Plot waiting_plot, plot;             // what the event does by itself
     std::vector<uint8_t> waiting_roles;
     uint32_t waiting_seed = 0;
-    bool waits = false;
+    bool waits = false, of_menu = false;        // of_menu: goes with the race it was chosen for, if that never starts
     float now = 0, last = -1;
     std::array<ai::Brain, match::kMaxCars> brains;
     std::array<Handling, match::kMaxCars> handling{};
     std::array<mutator::WarpPose, match::kMaxCars> grid{};
     std::array<uint8_t, match::kMaxCars> returns{};
+    std::array<uint32_t, match::kMaxCars> towed{};
+    bool settle = false;                        // the zones were placed by the arena's outline, not by somebody who knows the ground
+    std::vector<ai::Vec> settled;               // where they were put
     int cars = 0;
     std::vector<ai::Car> seen;
     std::vector<ai::Obstacle> obstacles;
@@ -223,10 +232,25 @@ void look() {
     s.zones.clear();
     for (const match::Zone &z : s.match.rules().zones) s.zones.push_back(z.shape);
 }
-void begin(const match::Rules &rules, const std::vector<uint8_t> &roles, uint32_t seed) {
+void begin(match::Rules rules, const match::Plot &plot, std::vector<uint8_t> roles, uint32_t seed) {
     State &s = S();
     s.cars = count();
     s.last = -1;
+    look_at_places();
+    s.plot = plot;
+    s.settle = rules.arena_units;
+    s.settled.clear();
+    for (int i = 0; i < s.cars; ++i) s.towed[static_cast<size_t>(i)] = netplay_towed::towed_by(netplay_car::car_of_slot(static_cast<uint32_t>(i)));
+    if (rules.arena_units) {                    // without an outline: the field the cars start on, and room around it
+        std::vector<ai::Vec> field = s.edge;
+        if (field.empty()) for (int i = 0; i < s.cars; ++i) if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i))) field.push_back({rf(car + 0x88), rf(car + 0x90)});
+        float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+        for (const ai::Vec p : field) x0 = std::min(x0, p.x), x1 = std::max(x1, p.x), z0 = std::min(z0, p.z), z1 = std::max(z1, p.z);
+        if (!field.empty()) s.plot.fit(rules, {(x0 + x1) / 2, (z0 + z1) / 2, std::max((x1 - x0) / 2, 30.0f), std::max((z1 - z0) / 2, 30.0f)});
+    }
+    s.plot.start(seed);
+    // The deal: one starting place after the other.
+    if (!rules.deal.empty()) for (size_t i = 0; i < roles.size(); ++i) if (roles[i] == kDealt) roles[i] = rules.deal[i % rules.deal.size()];
     std::vector<uint8_t> field(roles.begin(), roles.begin() + std::min<long>(static_cast<long>(roles.size()), s.cars));
     s.match.start(rules, field, seed);
     for (int i = 0; i < s.cars; ++i) {
@@ -234,7 +258,6 @@ void begin(const match::Rules &rules, const std::vector<uint8_t> &roles, uint32_
         if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i)))
             s.grid[static_cast<size_t>(i)] = mutator::make_yaw_pose(rf(car + 0x88), rf(car + 0x8C), rf(car + 0x90), std::atan2(rf(car + 0x7C), rf(car + 0x84)));
     }
-    look_at_places();
     std::vector<ai::Ground::Seed> stand;
     for (int i = 0; i < s.cars; ++i) if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i))) stand.push_back({{rf(car + 0x88), rf(car + 0x90)}, rf(car + 0x8C)});
     s.ground.begin(stand);
@@ -311,7 +334,7 @@ const match::Match &match() { return S().match; }
 static void reset() {
     State &s = S();
     const bool waits = s.waits;             // a match asked for before the race is loaded stays asked for
-    s.match.stop();
+    s.match = {};                           // the numbering of its pages too: the next host starts from its own
     install(false);
     s.handling = {};
     s.ground.clear();
@@ -326,7 +349,7 @@ static void tick() {
     State &s = S();
     if (guest()) s.waits = false;           // asked for before this game became somebody's guest
     if (!s.match.on() && !s.waits) return;
-    if (s.waits && !guest() && green() && count() > 0) { s.waits = false; begin(s.waiting, s.waiting_roles, s.waiting_seed); }
+    if (s.waits && !guest() && green() && count() > 0) { s.waits = false; begin(s.waiting, s.waiting_plot, s.waiting_roles, s.waiting_seed); }
     if (!s.match.on()) return;
     s.now = rf(kSimTime);
     const float dt = s.last < 0 || s.now < s.last ? 0 : s.now - s.last;
@@ -348,11 +371,34 @@ static void tick() {
                     g_ee = saved;
                 }
             }
-            cars[static_cast<size_t>(i)] = {{rf(car + 0x88), rf(car + 0x90)}, true, wrecked(car)};
+            match::CarNow &now = cars[static_cast<size_t>(i)];
+            now = {{rf(car + 0x88), rf(car + 0x90)}, true, wrecked(car)};
+            // The race: driver +0x40 the lap it is on, +0x44 its place, +0x34 its race is over.
+            const uint32_t driver = ee_r32(battle_layout::kDriverTable + 4 * static_cast<uint32_t>(i)), laps = ee_r32(0x0048501C);
+            if (!laps || !in_ram(driver, 0x48) || ee_r32(driver + 4) != car) continue;
+            const int lap = static_cast<int>(ee_r32(driver + 0x40));
+            now.lap = static_cast<uint16_t>(std::clamp(lap - 1, 0, static_cast<int>(std::min(laps, 999u))));
+            now.on_track = static_cast<uint16_t>(std::clamp(static_cast<int>(ee_r32(driver + 0x44)), 0, match::kMaxCars));
+            now.finished = !now.wrecked && ee_r32(driver + 0x34) && lap >= static_cast<int>(laps);
+            if (const uint32_t towed = s.towed[static_cast<size_t>(i)]; towed && in_ram(towed, 0x1C68)) now.trailer_lost = ee_r32(towed + 0x1C64) != 0;
         }
         s.match.step(dt, std::span(cars).first(static_cast<size_t>(s.cars)));
         for (const int16_t car : s.match.respawns()) put_back(car);
-        for (match::Happening &h : s.match.take()) {
+        std::vector<match::Happening> news = s.match.take();
+        s.plot.step(s.match, news);             // what it does is news of the next step
+        // An outline knows nothing of the pond in the middle: a zone goes to the nearest ground with room for a few cars.
+        if (s.settle && s.ground.ready()) {
+            const auto &zones = std::as_const(s.match).rules().zones;
+            s.settled.resize(zones.size(), {1e9f, 1e9f});
+            for (size_t k = 0; k < zones.size(); ++k) {
+                const ai::Vec at = zones[k].shape.at;
+                if (at.x == s.settled[k].x && at.z == s.settled[k].z) continue;
+                const ai::Vec to = s.settled[k] = s.ground.open_near(at, std::min(8.0f, zones[k].shape.radius / 2), 200);
+                if (to.x != at.x || to.z != at.z) s.match.rules().zones[k].shape.at = to;
+            }
+        }
+        for (const std::string &t : s.plot.take_troubles()) std::fprintf(stderr, "[match] left out: %s\n", t.c_str());
+        for (match::Happening &h : news) {
             std::fprintf(stderr, "[match] %.1f %s car %d other %d %s\n", s.match.clock(), match::name(h.what), h.car, h.other, h.text.c_str());
             if (s.diary.size() >= 200) s.diary.erase(s.diary.begin(), s.diary.begin() + 100);
             s.diary.push_back(std::move(h));
@@ -437,10 +483,25 @@ bool receive(netplay::Reader &r) {
 }
 
 namespace {
-Json answer(const Json &request) {
+void start(const match::Rules &rules, const match::Plot &plot, std::vector<uint8_t> roles, uint32_t seed, bool of_menu) {
+    State &s = S();
+    stop();
+    s.diary.clear();
+    s.of_menu = of_menu;
+    if (!of_menu && green() && count() > 0) begin(rules, plot, std::move(roles), seed);
+    else { s.waiting = rules; s.waiting_plot = plot; s.waiting_roles = std::move(roles); s.waiting_seed = seed; s.waits = true; }
+}
+Json answer(Json request, bool of_menu = false) {
     State &s = S();
     const std::string cmd = request.value("cmd", "");
     const auto wrong = [](const std::string &why) { return Json{{"ok", false}, {"error", why}}; };
+    if (cmd == "match.fire") {                  // what can burn here; "light": its number
+        if (request.contains("light")) track_fire::light(request["light"].get<int>());
+        Json all = Json::array();
+        track_fire::Thing t;
+        for (int i = 0; i < track_fire::count(); ++i) if (track_fire::look(i, t)) all.push_back({t.x, t.y, t.z, static_cast<int>(t.state)});
+        return {{"ok", true}, {"things", all}};
+    }
     if (cmd == "match.state") {
         Json r = match::describe(s.match);
         r["ok"] = true;
@@ -451,14 +512,20 @@ Json answer(const Json &request) {
         r["diary"] = std::move(diary);
         return r;
     }
-    if (guest()) return wrong("the host decides");
+    if (guest() && !of_menu) return wrong("the host decides");
     std::string why;
     if (cmd == "match.start") {
         if (mutator_hooks::active) return wrong("a party mode is running");
         match::Rules rules;
+        if (request.contains("event")) {
+            const match_events::Event *e = match_events::find(request["event"].get<std::string>());
+            if (!e) return wrong("there is no event " + request["event"].dump());
+            request["rules"] = Json::parse(e->rules);
+        }
         if (!request.contains("rules")) return wrong("which rules?");
-        if (!match::read_rules(request["rules"], rules, why)) return wrong(why);
-        std::vector<uint8_t> roles(static_cast<size_t>(kSlots), 0);
+        match::Plot plot;
+        if (!match::read_rules(request["rules"], rules, why) || !plot.read(request["rules"], why)) return wrong(why);
+        std::vector<uint8_t> roles(static_cast<size_t>(kSlots), rules.deal.empty() ? 0 : kDealt);
         if (request.contains("cars")) {
             if (!request["cars"].is_object()) return wrong("cars has to be an object");
             const auto role = [&](const Json &name, uint8_t &out) {
@@ -477,10 +544,7 @@ Json answer(const Json &request) {
             }
         }
         const uint32_t seed = request.value("seed", 1u);
-        stop();
-        s.diary.clear();
-        if (green() && count() > 0) begin(rules, roles, seed);
-        else { s.waiting = rules; s.waiting_roles = roles; s.waiting_seed = seed; s.waits = true; }
+        start(rules, plot, std::move(roles), seed, of_menu);
         return {{"ok", true}, {"waits", s.waits}};
     }
     if (cmd == "match.do") {
@@ -499,7 +563,15 @@ Json answer(const Json &request) {
 }  // namespace
 std::string command(const std::string &request) {
     const Json j = Json::parse(request, nullptr, false);
-    return (j.is_object() ? answer(j) : Json{{"ok", false}, {"error", "not a JSON object"}}).dump(-1, ' ', false, Json::error_handler_t::replace);   // a name from the net may be anything
+    Json r{{"ok", false}, {"error", "not a JSON object"}};
+    try { if (j.is_object()) r = answer(j); }
+    catch (const Json::exception &e) { r["error"] = e.what(); }      // a word of the wrong kind
+    return r.dump(-1, ' ', false, Json::error_handler_t::replace);   // a name from the net may be anything
+}
+bool start_event(std::string_view name) {
+    State &s = S();
+    if (name.empty()) { if (s.of_menu) s.waits = s.of_menu = false; return true; }
+    return match_events::find(name) && answer(Json{{"cmd", "match.start"}, {"event", name}, {"seed", static_cast<uint32_t>(platform_time_us()) | 1}}, true).value("ok", false);
 }
 [[maybe_unused]] static const bool installed = [] {
     match_hooks::step = tick;

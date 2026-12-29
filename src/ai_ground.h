@@ -31,6 +31,7 @@ public:
     size_t cells() const { return open_count_; }
 
     float room(Vec p) const;                    // m to the nearest wall, 0 where no car can be
+    Vec open_near(Vec p, float room, float within) const;   // the nearest place with so much room round it; p if there is none
     // How far a car of this half width gets in a straight line, at most the whole way.
     float free_way(Vec from, Vec to, float half_width = 1.0f) const;
     bool straight(Vec from, Vec to, float half_width = 1.0f) const;

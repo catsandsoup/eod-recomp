@@ -18,6 +18,7 @@ namespace match {
 
 inline constexpr int kMaxCars = 256, kMaxRoles = 16, kMaxZones = 32, kForever = -1, kNobody = -1;
 inline constexpr uint8_t kNoZone = 255, kSame = 255;
+inline constexpr float kMostPoints = 1e7f;
 
 struct Permissions {
     uint8_t side = 0;             // cars of one side win together
@@ -56,7 +57,7 @@ struct Zone {
 };
 
 enum Ending : uint32_t { kLastCar = 1, kLastSide = 2, kScore = 4, kTime = 8, kAllHome = 16 };
-enum class Key : uint8_t { Score, Home /* earlier is better */, Survived, Wrecks, FewestLost, DamageGiven, LeastDamage, ZoneTime };
+enum class Key : uint8_t { Score, Home /* earlier is better */, Survived, Wrecks, FewestLost, DamageGiven, LeastDamage, ZoneTime, OnTrack /* laps and place in the race */ };
 
 struct Rules {
     std::string name;
@@ -69,9 +70,11 @@ struct Rules {
     uint8_t time_winner = kSame;      // side that has won when time runs out (survivors); kSame: the ranking decides
     float per_wreck = 1, per_loss = 0, per_home = 0, per_second_alive = 0;
     float credit_for = 4;             // seconds after a hit during which a wreck belongs to whoever hit it
-    std::array<Key, 8> order{Key::Score, Key::Survived, Key::Wrecks, Key::FewestLost, Key::DamageGiven, Key::LeastDamage, Key::ZoneTime, Key::Home};
+    std::array<Key, 9> order{Key::Score, Key::Survived, Key::Wrecks, Key::FewestLost, Key::DamageGiven, Key::LeastDamage, Key::ZoneTime, Key::Home, Key::OnTrack};
     std::vector<Role> roles{Role{}};
     std::vector<Zone> zones;
+    std::vector<uint8_t> deal;        // roles handed out by starting place, in turn; empty: everybody the first
+    bool arena_units = false;         // zones are placed from -1 to 1 across the arena; fit() turns that into metres
     void clean();                     // everything into range; a broken script cannot break the game
 };
 
@@ -80,10 +83,16 @@ struct Rules {
 Rules retail(const events::Contract &contract);
 
 enum class Phase : uint8_t { Off, Countdown, Running, Overtime, Over };
-enum class What : uint8_t { Go, Wrecked, Out, Respawn, RoleChanged, ZoneEntered, ZoneLeft, ZoneContested, NewLeader, Overtime, Over, Text };
-struct Happening { What what; int16_t car = kNobody, other = kNobody; float value = 0; std::string text; };
+enum class What : uint8_t { Go, Wrecked, Out, Respawn, RoleChanged, ZoneEntered, ZoneLeft, ZoneContested, NewLeader, Overtime, Over, Text, Lap, Finished, TrailerLost };
+struct Happening { What what; int16_t car = kNobody, other = kNobody; float value = 0; std::string text; uint8_t role = kSame, other_role = kSame; };   // roles: at that moment
 
-struct CarNow { ai::Vec at; bool there = false, wrecked = false; };
+struct CarNow {
+    ai::Vec at;
+    bool there = false, wrecked = false;
+    // In a lap race:
+    uint16_t lap = 0, on_track = 0;      // rounds completed; place on the road, 1 the first, 0 for none
+    bool finished = false, trailer_lost = false;
+};
 
 struct CarState {
     bool in_field = false, out = false, home = false, wrecked = false;
@@ -94,9 +103,12 @@ struct CarState {
     ai::Traits traits;
     float score = 0, survived = 0, zone_time = 0, given = 0, taken = 0, home_at = 0;
     uint16_t wrecks = 0, lost = 0;
+    uint16_t lap = 0, on_track = 0;
+    bool trailer_lost = false;
+    uint16_t place = 0;   // at a guest: what the host says
     uint8_t returns = 0;  // how often it was put back: whoever owns the car does it when this changes
     // The host's own:
-    float back_at = 0, safe_until = 0, hit_at = -1e9f;
+    float back_at = 0, asked_at = 0, safe_until = 0, hit_at = -1e9f;
     int16_t hit_by = kNobody;
     uint32_t zones = 0;   // bit per zone it is in
 };
@@ -131,8 +143,10 @@ public:
     bool order(int car, const ai::Intent &wants);
     bool order_role(int role, const ai::Intent &wants);
     bool character(int car, const ai::Traits &traits);
-    bool set_role(int car, uint8_t role);
+    bool set_role(int car, uint8_t role);              // the lives it has lost stay lost
     void add_score(int car, float points);
+    bool set_lives(int car, int lives);                 // from now on, not counting what it has lost
+    void tidy();                                        // after a script had its hands in: everything back into range
     void end(int winner_side = kNobody);                // the script has decided
     void say(std::string text);
     int find_role(std::string_view name) const;
