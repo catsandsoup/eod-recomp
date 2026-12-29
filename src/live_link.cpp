@@ -11,6 +11,7 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <csignal>
 #include <cerrno>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -1992,6 +1993,9 @@ void init_sockets() {
         return WSAStartup(MAKEWORD(2, 2), &wsa) == 0;
     }();
     (void)wsa_ok;
+#else
+    // An editor may hang up before its answer is ready. That must not end the game.
+    signal(SIGPIPE, SIG_IGN);
 #endif
 }
 

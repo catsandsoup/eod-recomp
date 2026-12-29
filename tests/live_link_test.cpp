@@ -706,6 +706,18 @@ int main(int argc, char **argv) {
         CHECK(!r_click_bad.value("ok", true));
 
         close_client(cli);
+
+        // 12. A client that hangs up before its answers arrive must not take the game down.
+        for (int i = 0; i < 4; ++i) {
+            ClientSock gone = connect_localhost(port);
+            const std::string body = "{\"id\":1,\"cmd\":\"race.cars\"}";
+            const std::string ask = std::string{char(body.size()), 0, 0, 0} + body;
+            for (int k = 0; k < 20; ++k) send(gone, ask.data(), ask.size(), 0);
+            close_client(gone);
+        }
+        ClientSock back = connect_localhost(port);
+        CHECK(rpc(back, {{"id", 29}, {"cmd", "race.cars"}}).value("id", 0) == 29);
+        close_client(back);
     } catch (const std::exception &e) {
         std::fprintf(stderr, "Exception in live_link_test: %s\n", e.what());
         ++g_failures;
