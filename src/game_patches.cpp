@@ -604,9 +604,14 @@ extern "C" void f_0017E000(void) {
             last_state = state; last_held = held;
         }
     }
-    const uint32_t iface = arg_u32(0), car = arg_u32(1), input = arg_u32(2);
+    const uint32_t iface = arg_u32(0), car = arg_u32(1);
+    uint32_t input = arg_u32(2);
     if (mutator_hooks::suppress_weapons) return;
-    if (match_hooks::may_fire && chicken_weapon::valid(car, 0x1E4) && !match_hooks::may_fire(static_cast<int>(ee_r32(car + 0x1DC)))) return;
+    if (match_hooks::may_fire && chicken_weapon::valid(car, 0x1E4) && !match_hooks::may_fire(static_cast<int>(ee_r32(car + 0x1DC)))) {
+        input = battle_layout::kScratch + 0x3F0;   // nobody pulls the trigger; what is in the air flies on and it reloads
+        ee_w32(input, 0);
+        g_ee.r[6].ud[0] = input;
+    }
     const int authority = netplay_hooks::chicken_authority ? netplay_hooks::chicken_authority() : -1;
     if (authority >= 0 && netplay_car::is_puppet(car)) return;
     const bool capture = authority >= 0 && netplay_hooks::chicken_launch &&

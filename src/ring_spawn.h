@@ -23,6 +23,20 @@ struct Plan {
     bool fits = false;        // everybody was
     bool rings = true;        // false: rings would not hold them, they stand in rows
 };
+// Which of these places has the most room round it, where cars stand; clear2: the square of that room.
+struct Roomiest { int place = -1; float clear2 = -1; };
+template <class Places, class Cars>
+Roomiest roomiest(const Places &places, const Cars &cars) {
+    Roomiest best;
+    int i = 0;
+    for (const Point &p : places) {
+        float nearest = 1e18f;
+        for (const Point &c : cars) nearest = std::min(nearest, (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z));
+        if (nearest > best.clear2) best = {i, nearest};
+        ++i;
+    }
+    return best;
+}
 using Stands = std::function<bool(const Spot &)>;  // can a car stand here? (level ground, no wall)
 
 // Two cars overlap unless one of their four sides separates them.

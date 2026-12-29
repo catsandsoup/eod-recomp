@@ -229,6 +229,7 @@ void placement() {
     g_ee.r[4].ud[0] = master; g_ee.r[5].ud[0] = out; g_ee.r[6].ud[0] = 3; f_00167C70();
     require(placementOriginal == 1 && !grounding, "no respawn records: native behaviour only");
 }
+std::vector<float> startedAt;   // x of each car's starting place
 void freeReturnSpot() {
     reset();
     constexpr uint32_t master = 0x62000, car0 = 0x70000;
@@ -246,6 +247,16 @@ void freeReturnSpot() {
     require(pick(2, 1) == 2, "a free spot stays as the original chose it");
     require(pick(1, 1) == 0, "a taken spot is swapped for the one with the most room");
     require(pick(1, 0) == 1, "the returning car's own wreck does not block it");
+    // Every spot taken, 150 m of cars: back where a car started that has since left; nowhere better, the best spot stays.
+    for (uint32_t i = 0; i < 4; ++i) { ee_w32(battle_layout::kParticipantTable + 4 * i, car0 + i * 0x2000); put(car0 + i * 0x2000 + 0x88, 50.f * float(i) + 1); }
+    ee_w32(master + battle_layout::kCount, 5);
+    startedAt = {2, 52, 400, 102, 152};
+    pick(1, 4);
+    require(getf(g_ee.r[2].uw[0] + 0x24) == 400, "with every spot taken a free starting place is used");
+    startedAt = {1, 51, 101, 151, 1};
+    require(pick(1, 4) < 4, "no starting place has more room: one of the spots stays");
+    startedAt.clear();
+    require(pick(1, 4) < 4, "without starting places one of the spots stays");
 }
 void mountedSpawns() {
     using namespace eod::vfs;
@@ -333,6 +344,12 @@ void capacity() {
 
 void battle_driver_reset() { ++resetCalls; }
 void grid_spawn_reset() {}
+bool grid_spawn_pose(uint32_t slot, float (&pose)[12]) {
+    if (slot >= startedAt.size()) return false;
+    std::fill(std::begin(pose), std::end(pose), 0.0f);
+    pose[9] = startedAt[slot];
+    return true;
+}
 uint32_t battle_events_ai_for_contest(uint32_t c) { return c && c == variantContest ? variantAi : 0; }
 extern "C" void f_00166B50_orig() {
     g_ee.r[4].ud[0] = drawSlot; f_00119428(); drawResult = g_ee.r[2].uw[0];

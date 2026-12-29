@@ -15,6 +15,7 @@
 #include "grid_spawn.h"
 #include "mod_cars.h"
 #include "event_contract.h"
+#include "ring_spawn.h"
 #include "match_rules.h"
 #include "session_start.h"
 #include "special_chassis.h"
@@ -25,6 +26,8 @@
 #include "core/memory.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -102,14 +105,13 @@ extern "C" void f_0012C158(void) {
     const bool flag_event = events::of(event_type).referee == events::Referee::Capture;
     const bool soccer_event = events::of(event_type).referee == events::Referee::Soccer;
     constexpr uint32_t kFlagMasterMaxCars = 20u;
-    constexpr uint32_t kSoccerMasterMaxCars = 10u; // SoccerMaster embeds two fixed 5-car team arrays (stride 0x15C)
     uint32_t max_drivers = netplay::max_drivers_for_event(
         event_type, battle_layout::kMaxCars);
     if (flag_event) {
         max_drivers = std::min(max_drivers, kFlagMasterMaxCars);
     }
     if (soccer_event) {
-        max_drivers = std::min(max_drivers, kSoccerMasterMaxCars);
+        max_drivers &= ~1u;   // two equal teams
     }
     // "Battle (4 AI)" / "Battle (8 AI)": the humans plus that many AI, within the
     // ten cars native 0x12C158 already allows two humans. Their participant
@@ -319,34 +321,37 @@ extern "C" void f_00167A88(void) {
     ee_w32(master + battle_layout::kSpawnIndex, 0);
 }
 
-// The original picks a return spot by the average distance to everybody. With a full grid somebody may still stand on it:
-// then the spot with the most room is used.
-static float room_at(const float spot[3], uint32_t returning, uint32_t cars) {
-    float nearest = 1e9f;
-    for (uint32_t slot = 0; slot < cars; ++slot) {
-        const uint32_t car = slot == returning ? 0 : ee_r32(battle_layout::kParticipantTable + 4 * slot);
-        if (!car || (car & 3u) || car > EE_RAM_SIZE - 0x1C34) continue;
-        float d = 0;
-        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(car + 0x88 + 4 * i); float v; std::memcpy(&v, &bits, 4); d += (v - spot[i]) * (v - spot[i]); }
-        if (d < nearest) nearest = d;
-    }
-    return nearest;
-}
+// The original picks one of at most 16 return spots by the average distance to everybody. With a full grid somebody may
+// still stand on it: then the spot with the most room is used, and when all of them are taken, where cars started counts too.
 static void take_free_return_spot(uint32_t master, uint32_t returning) {
     constexpr uint32_t kFirst = 0x10, kStride = 0x44, kPosition = 0x24;
     constexpr float kClear = 7.0f * 7.0f;   // a bus and a car, end to end
-    const uint32_t spots = std::min<uint32_t>(ee_r32(master + battle_layout::kRespawnCount), 16), cars = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
-    const auto room = [&](uint32_t record) {
-        float p[3];
-        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(record + kPosition + 4 * i); std::memcpy(&p[i], &bits, 4); }
-        return room_at(p, returning, cars);
-    };
+    const uint32_t spots = std::min<uint32_t>(ee_r32(master + battle_layout::kRespawnCount), 16), count = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
+    const auto place = [](uint32_t a) { const uint32_t x = ee_r32(a), z = ee_r32(a + 8); return ring_spawn::Point{std::bit_cast<float>(x), std::bit_cast<float>(z)}; };
+    std::vector<ring_spawn::Point> cars, places;
+    for (uint32_t slot = 0; slot < count; ++slot) {
+        const uint32_t car = slot == returning ? 0 : ee_r32(battle_layout::kParticipantTable + 4 * slot);
+        if (car && !(car & 3u) && car <= EE_RAM_SIZE - 0x1C34) cars.push_back(place(car + 0x88));
+    }
     const uint32_t chosen = g_ee.r[2].uw[0];
     if (chosen < master + kFirst || chosen >= master + kFirst + spots * kStride) return;
-    float best = room(chosen);
-    if (best >= kClear) return;
-    for (uint32_t i = 0; i < spots; ++i)
-        if (const float r = room(master + kFirst + i * kStride); r > best) { best = r; g_ee.r[2].sd[0] = static_cast<int32_t>(master + kFirst + i * kStride); }
+    if (ring_spawn::roomiest(std::vector{place(chosen + kPosition)}, cars).clear2 >= kClear) return;
+    for (uint32_t i = 0; i < spots; ++i) places.push_back(place(master + kFirst + i * kStride + kPosition));
+    ring_spawn::Roomiest best = ring_spawn::roomiest(places, cars);
+    if (best.clear2 < kClear) {
+        std::vector<std::array<float, 12>> started;
+        places.clear();
+        for (uint32_t slot = 0; slot < count; ++slot)
+            if (float pose[12]; grid_spawn_pose(slot, pose)) started.push_back(std::to_array(pose)), places.push_back({pose[9], pose[11]});
+        if (const ring_spawn::Roomiest other = ring_spawn::roomiest(places, cars); other.clear2 > best.clear2) {
+            const uint32_t out = battle_layout::kScratch + 0x100;   // read before anything else runs
+            for (uint32_t i = 0; i < kStride / 4; ++i) ee_w32(out + 4 * i, i < 12 ? std::bit_cast<uint32_t>(started[static_cast<size_t>(other.place)][i]) : 0);
+            g_ee.r[2].sd[0] = static_cast<int32_t>(out);
+            std::fprintf(stderr, "[battle] all %u return spots are taken: car %u comes back where car %d started, %.1f m from the next car\n", spots, returning, other.place, std::sqrt(other.clear2));
+            return;
+        }
+    }
+    g_ee.r[2].sd[0] = static_cast<int32_t>(master + kFirst + static_cast<uint32_t>(best.place) * kStride);
 }
 
 extern "C" void f_001673B8(void) {

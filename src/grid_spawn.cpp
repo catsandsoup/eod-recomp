@@ -272,6 +272,12 @@ void grid_spawn_reset() {
     g_final = false;
 }
 
+bool grid_spawn_pose(uint32_t slot, float (&pose)[12]) {
+    if (slot >= g_slots.size() || !g_slots[slot].set) return false;
+    std::memcpy(pose, g_slots[slot].pose.data(), sizeof pose);
+    return true;
+}
+
 extern "C" void f_001D92A8(void) {
     const uint32_t out = g_ee.r[4].uw[0], index = g_ee.r[5].uw[0];
     port_001D92A8();

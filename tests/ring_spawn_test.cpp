@@ -107,6 +107,17 @@ int main() {
         const Plan p = plan(arenas[2].outline, 110, {5.8f, 1.6f});
         check(p.fits && !p.rings, "110 buses fit in rows", "rectangle", 110);
     }
+    // Coming back: the place with the most room, also when a car stands on each of the first sixteen.
+    {
+        const Plan p = plan(arenas[0].outline, 80);
+        std::vector<Point> places, cars;
+        for (const Spot &s : p.spots) places.push_back({s.x, s.z});
+        for (size_t i = 0; i < places.size(); ++i) if (i != 63) cars.push_back(places[i]);
+        const std::vector<Point> first(places.begin(), places.begin() + 16);
+        check(roomiest(first, cars).clear2 == 0, "sixteen places taken by sixteen cars", "round 40 m", 80);
+        check(roomiest(places, cars).place == 63 && roomiest(places, cars).clear2 > 4, "the one free place of 80 is not found", "round 40 m", 80);
+        check(roomiest(std::vector<Point>{}, cars).place == -1, "a place out of nothing", "-", 0);
+    }
     // Too small, no arena, no ground: told, not stacked.
     check(!plan(round_arena(9, 9, 16), 100).fits, "100 cars cannot fit", "round 9 m", 100);
     check(!plan(std::vector<Point>{{0, 0}, {9, 0}}, 4).fits, "two points are no arena", "line", 4);

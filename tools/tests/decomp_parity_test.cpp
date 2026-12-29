@@ -158,6 +158,23 @@ const Site kSites[] = {
 #undef TABLE
 #undef DECLARE
 };
+// Soccer: a random team size or car number says nothing, because the original only has five seats a side and stops the
+// game when a car sits in none. So its referee gets what a real one holds: at most five a side, each car in one seat.
+uint32_t g_under_test = 0, g_soccer = 0;  // g_soccer: a referee handed over as the first argument
+constexpr uint32_t kSoccerReferee = 0x3CD5BCu, kSoccerObject = 0x00310000u;
+bool soccer() { return g_under_test >= 0x14C268u && g_under_test <= 0x1500D0u; }
+bool soccer_word(uint32_t a, uint64_t h, uint32_t &w) {
+    if (a == kSoccerReferee) return w = kSoccerObject, true;
+    if (g_under_test == 0x1500D0u && a == g_soccer + 0x10u) return w = h % 5, true;  // a driver's place in the team
+    for (const uint32_t referee : {g_soccer, kSoccerObject}) {
+        const uint32_t at = a - referee;
+        if (at == 4) return w = h % 6, true;
+        if (at == 0x7A8 || at == 0xE98) return w = h % 6 - 1, true;
+        for (uint32_t team = 0; team < 2; ++team)
+            for (uint32_t i = 0; i < 5; ++i) if (at == 0xC8 + team * 0x6F0 + i * 0x15C) return w = i * 2 + team, true;
+    }
+    return false;
+}
 uint32_t untouched(uint32_t word, size_t calls) {
     for (const Table &t : kTables)
         if (word - (t.base >> 2) < t.entries) {
@@ -166,6 +183,7 @@ uint32_t untouched(uint32_t word, size_t calls) {
             return w;
         }
     const uint64_t h = mix(g_round * 0x9E3779B97F4A7C15ull + word);
+    if (uint32_t w = 0; soccer() && soccer_word(word << 2, h, w)) return w;
     if (word - (kDriverTable >> 2) < 128u) return h & 1 ? 0x00200000u + (static_cast<uint32_t>(h >> 32) & 0x000FFFF0u) : 0u;  // cars or nobody
     // One word in eight changes whenever something was called, as other code would change it.
     return shaped((h >> 20 & 7) == 0 ? mix(h + calls) : h);
@@ -278,6 +296,12 @@ void begin(Run &run, uint64_t round) {
     for (int f = 0; f < 32; ++f) g_ee.fpr[f].f = static_cast<float>(static_cast<int32_t>(mix(round * 131 + f) % 4001) - 2000) / (round & 1 ? 2000.0f : 20.0f);
     for (int r : {16, 17, 18, 19, 20, 21, 22, 23, 30}) g_ee.r[r].sd[0] = 0x00C0DE00 + r;  // no number of the game, so it is known again
     for (int f = 20; f < 32; ++f) g_ee.fpr[f].u = 0x3F8C0DE0u + f;
+    if (g_soccer = 0; soccer()) {
+        if (g_under_test != 0x14C268u && g_under_test != 0x14C388u && g_under_test != 0x14C6B8u) g_ee.r[4].sd[0] = 0x00200000 + (mix(round * 5 + 4) & 0xFFFF0);  // those take a driver
+        g_soccer = g_ee.r[4].uw[0];
+        if (g_under_test == 0x14F8C0u || g_under_test == 0x14FB00u) g_ee.r[5].sd[0] = mix(round * 7) % 2, g_ee.r[6].sd[0] = mix(round * 9) % 5;
+        if (g_under_test == 0x14C918u) g_ee.r[6].sd[0] = mix(round * 7) % 11;
+    }
     g_ee.r[29].sd[0] = kStack;
     g_ee.r[31].sd[0] = 0x00123458;
     if (&run != &g_original) return;
@@ -400,6 +424,7 @@ int main(int argc, char **argv) {
         const std::vector<uint32_t> words = numbers_of(port.address);
         g_words = &words;
         uint64_t good = 0, bad = 0;
+        g_under_test = port.address;
         for (g_round = 1; g_round <= rounds; ++g_round) {
             for (Run *run : {&g_original, &g_port}) {
                 begin(*run, g_round);

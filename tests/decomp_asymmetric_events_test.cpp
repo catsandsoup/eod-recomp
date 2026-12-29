@@ -1,6 +1,7 @@
 // tests/decomp_asymmetric_events_test.cpp - Unit tests for multi-target modes
 // (Gauntlet multi-hearse, Detention multi-bus, Wrangling multi-quarry, Soccer
 // >10-car overflow cap + multi-ball metadata, and shared siren dispatch 0x1DA018).
+#include "soccer_teams.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
@@ -8,6 +9,7 @@
 #include "ee.h"
 #include "match_rules.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -786,17 +788,16 @@ int main() {
     }
 
     // -------------------------------------------------------------------------
-    // 5. Soccer >10-car overflow cap + multi-ball metadata (0x14B1F0)
+    // 5. Soccer teams of any size (0x14B1F0): everyone in one team, nobody on another's seat, the goals untouched.
     // -------------------------------------------------------------------------
-    {
+    for (const int cars : {6, 10, 14, 40, 100, 128}) {
         match_rules::Rules r{};
         r.targets = 3;
         match_rules::set_active(r);
-
-        uint32_t types14[14];
-        for (int i = 0; i < 14; ++i) types14[i] = (i == 0) ? 0x50u : 0x51u;
-        s_soccer_max_cars = 14;
-        setup_desc(14, types14);
+        std::vector<uint32_t> types(cars, 0x51u);
+        types[0] = 0x50u;
+        s_soccer_max_cars = 10;
+        setup_desc(cars, types.data());
         MEM_SW(kValWrapBase + 0x20u, kValObjBase);
         MEM_SW(kValObjBase + 0x00u, kValObjVt);
         MEM_SW(kValObjVt + 0x20u, 0x00310000u);
@@ -817,13 +818,39 @@ int main() {
         reset_regs();
         g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
         f_0014B1F0();
-        const uint32_t soc = g_ee.r[2].uw[0];
-
-        check(MEM_LW(soc + decomp_asymmetric::kSoccerOffCarsPerTeam) == 5u, "soccer inline capped at 5/team");
-        check(MEM_LW(soc + 0x790u) == kSplineGoal1, "soccer goal_1 not corrupted");
-        check(MEM_LW(soc + 0xE80u) == kSplineGoal2, "soccer goal_2 not corrupted");
-        check(decomp_asymmetric::soccer_extra_slots().size() == 4u, "soccer 4 overflow slots tracked");
+        const int32_t soc = static_cast<int32_t>(g_ee.r[2].uw[0]);
+        const int32_t each = static_cast<int32_t>(MEM_LW(soc + decomp_asymmetric::kSoccerOffCarsPerTeam));
+        check(each == cars / 2, "soccer: half the cars in each team");
+        check(MEM_LW(soc + 0x790u) == kSplineGoal1 && MEM_LW(soc + 0xE80u) == kSplineGoal2, "soccer: a seat lies on a goal");
+        std::vector<int> seen(cars);
+        std::vector<int32_t> seats;
+        for (int32_t team = 0; team < 2; ++team)
+            for (int32_t i = 0; i < each; ++i) {
+                const int32_t s = soccer_teams::seat(soc, team, i);
+                seats.push_back(s);
+                const uint32_t car = MEM_LW(s + 4);
+                if (car < static_cast<uint32_t>(cars)) ++seen[car];
+                check(MEM_LW(s + soccer_teams::kGoals) == 0, "soccer: goals at the start");
+                check(s + soccer_teams::kSeat <= soc + soccer_teams::bytes(each), "soccer: a seat past the end of the referee");
+            }
+        check(std::count(seen.begin(), seen.end(), 1) == cars, "soccer: every car has one seat");
+        std::sort(seats.begin(), seats.end());
+        for (size_t i = 1; i < seats.size(); ++i) check(seats[i] - seats[i - 1] >= soccer_teams::kSeat, "soccer: two seats share memory");
+        check(soccer_teams::places(soc, each) + cars * 4 <= soc + soccer_teams::bytes(each), "soccer: places past the end");
         check(decomp_asymmetric::soccer_ball_count() == 3, "soccer 3 balls tracked");
+    }
+    {   // Where they line up: apart from each other and the first five, on the field. A field too small says so.
+        const auto field = [](float wide) { return [wide](float, float side) { return std::fabs(side) + 1.5f <= wide / 2; }; };
+        const auto spots = soccer_teams::line_up(59, 55, field(60));
+        check(spots.size() == 59, "soccer line-up: 64 a side on half a 110 x 60 m field");
+        std::vector<soccer_teams::Spot> all = {{4, 0}, {8, 4}, {8, -4}, {12, 4}, {12, -4}};
+        for (const auto &s : spots) {
+            for (const auto &o : all) check(std::fabs(s.out - o.out) >= 6 || std::fabs(s.side - o.side) >= 3.9f, "soccer line-up: two cars share a place");
+            check(s.out < 55 && std::fabs(s.side) < 29, "soccer line-up: off the field");
+            all.push_back(s);
+        }
+        check(soccer_teams::line_up(59, 20, field(12)).size() < 10, "soccer line-up: a small field took everyone");
+        check(soccer_teams::line_up(59, 55, [](float, float) { return false; }).empty(), "soccer line-up: places without a field");
     }
 
     if (s_failures != 0) {

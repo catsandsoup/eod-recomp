@@ -19,6 +19,7 @@
 
 #include "core/diff_harness.h"
 #include "match_rules.h"
+#include "soccer_teams.h"
 #include "special_chassis.h"
 #include "core/memory.h"
 #include "ee.h"
@@ -425,10 +426,14 @@ void decomp_0014B1F0(void) {
     const uint32_t sp = reg(29);
     const uint32_t desc = reg(4);
 
-    setu(4, kSoccerMasterSize);
+    const int32_t desc_count = lw(desc + kDescOffCarCount);
+    const int32_t wanted_per_team = std::min(desc_count / 2, soccer_teams::kMostPerTeam);
+    const uint32_t size = static_cast<uint32_t>(soccer_teams::bytes(wanted_per_team));
+    setu(4, size);
     setu(5, kStrSoccerMaster);
     call(f_0012E870, 0x0014B240u);
     const uint32_t master = reg(2);
+    for (uint32_t at = kSoccerMasterSize; at < size; at += 4) sw(master + at, 0u);
 
     sw(master + 0x00u, kSoccerVtableAddr);
 
@@ -457,18 +462,8 @@ void decomp_0014B1F0(void) {
     set(6, 10);
     call_at(lwu(val_vt + 0x20u), 0x0014B408u);
 
-    int32_t cap = reg_s32(2);
-    const int32_t desc_count = lw(desc + kDescOffCarCount);
-    const int32_t max_inline = static_cast<int32_t>(kSoccerInlineSlotsPerTeam * 2u);
-    if (desc_count < cap) {
-        cap = desc_count;
-    } else if (desc_count > cap && desc_count <= max_inline) {
-        // User/custom setup requested more cars than the track's default SoccerMaxCars (e.g. 6 on Baxter);
-        // expand up to the 5v5 (10-car) inline team capacity so all spawned cars (0..desc_count-1) are assigned.
-        cap = desc_count;
-    }
-    const int32_t raw_per_team = (cap + (cap < 0 ? 1 : 0)) >> 1;
-    const int32_t cars_per_team = std::min<int32_t>(raw_per_team, static_cast<int32_t>(kSoccerInlineSlotsPerTeam));
+    // SoccerMaxCars of the track (the answer) is not a limit any more: everyone plays.
+    const int32_t cars_per_team = wanted_per_team;
     sw(master + kSoccerOffCarsPerTeam, static_cast<uint32_t>(cars_per_team));
 
     setu(4, kStrSoccerBound);
@@ -788,6 +783,34 @@ void decomp_0014B1F0(void) {
             setu(6, dir_addr);
             call(f_001D8F58, 0x0014BE84u);
         }
+
+        // Everyone past the fifth.
+        const int32_t more = cars_per_team - soccer_teams::kInside;
+        if (more > 0) {
+            const float goal_x = bf(lwu(master + goal_xz_off + 0u)), goal_z = bf(lwu(master + goal_xz_off + 8u));
+            const auto at = [&](float out, float side) { return std::pair{goal_x + d_x * out - d_z * side, goal_z + d_z * out + d_x * side}; };
+            const auto fits = [&](float out, float side) {
+                for (const auto &[o, a] : {std::pair{-3.0f, -1.5f}, {-3.0f, 1.5f}, {3.0f, -1.5f}, {3.0f, 1.5f}}) {
+                    const auto [x, z] = at(out + o, side + a);
+                    if (!point_in_spline(lwu(master + kSoccerOffBoundId), fb(x), fb(z), 0x0014BE84u)) return false;
+                }
+                return true;
+            };
+            const auto spots = soccer_teams::line_up(more, dir_len / 2, fits);
+            if (static_cast<int32_t>(spots.size()) < more)
+                std::fprintf(stderr, "[soccer] the field has places for %zu a side, %d play\n", spots.size() + soccer_teams::kInside, cars_per_team);
+            for (int32_t i = 0; i < more; ++i) {
+                const uint32_t pose = static_cast<uint32_t>(soccer_teams::seat(static_cast<int32_t>(master), static_cast<int32_t>(team), i + soccer_teams::kInside) + soccer_teams::kStart);
+                const auto [x, z] = i < static_cast<int32_t>(spots.size()) ? at(spots[i].out, spots[i].side) : at(8, 4);   // the start grid moves whoever shares a place
+                sw(sp + 0x80u, fb(x));
+                sw(sp + 0x84u, fb(z));
+                setu(4, pose);
+                setu(5, sp + 0x80u);
+                setu(6, dir_addr);
+                call(f_001D8F58, 0x0014BE84u);
+                if (i >= static_cast<int32_t>(spots.size())) sh(pose + 0x40u, 0xFFFFu);
+            }
+        }
     }
 
     // Assign non-AI (human) participants first, then AI participants, alternating teams.
@@ -799,10 +822,7 @@ void decomp_0014B1F0(void) {
 
     int32_t cur_team = 0;
     const uint32_t records = desc + kDescOffRecords;
-    const int32_t inline_total = lw(master + kSoccerOffCarsPerTeam) << 1;
-    const int32_t total_slots = (desc_count > static_cast<int32_t>(kSoccerInlineSlotsPerTeam * 2u))
-                                    ? std::min<int32_t>(desc_count, static_cast<int32_t>(battle_layout::kMaxCars))
-                                    : inline_total;
+    const int32_t total_slots = cars_per_team << 1;
 
     for (int32_t pass = 0; pass < 2; ++pass) {
         const bool want_ai = (pass == 1);
@@ -820,18 +840,14 @@ void decomp_0014B1F0(void) {
             if (!want_ai) {
                 sw(master + kSoccerOffAssignedHumans, lwu(master + kSoccerOffAssignedHumans) + 1u);
             }
-            if (slot_in_team < kSoccerInlineSlotsPerTeam) {
-                const uint32_t slot_addr =
-                    master + kSoccerOffTeam0 + t_idx * kSoccerTeamStride + slot_in_team * kSoccerSpawnSlotStride;
-                sw(slot_addr + 0x00u, desc_rec);
-                sw(slot_addr + 0x04u, static_cast<uint32_t>(i));
+            const uint32_t slot_addr = static_cast<uint32_t>(
+                soccer_teams::seat(static_cast<int32_t>(master), cur_team, static_cast<int32_t>(slot_in_team)));
+            sw(slot_addr + 0x00u, desc_rec);
+            sw(slot_addr + 0x04u, static_cast<uint32_t>(i));
 
-                setu(4, slot_addr + 0x4Cu);
-                setu(5, desc_rec + 0x04u);
-                call(f_0013D2F8, want_ai ? 0x0014BFDCu : 0x0014BF34u);
-            } else {
-                soccer_extra_slots().push_back(SoccerExtraSlot{i, t_idx, desc_rec});
-            }
+            setu(4, slot_addr + 0x4Cu);
+            setu(5, desc_rec + 0x04u);
+            call(f_0013D2F8, want_ai ? 0x0014BFDCu : 0x0014BF34u);
 
             cur_team = 1 - cur_team;
             sw(t_count_addr, slot_in_team + 1u);
@@ -2422,7 +2438,6 @@ void f_0013F780(void) { diff_run(0x0013F780u, decomp_0013F780, f_0013F780_orig);
 void f_0014B1F0(void) {
     const uint32_t desc = reg(4);
     const int32_t desc_count = lw(desc + kDescOffCarCount);
-    soccer_extra_slots().clear();
     if (desc_count <= 6) {
         diff_run(0x0014B1F0u, decomp_0014B1F0, f_0014B1F0_orig);
     } else {

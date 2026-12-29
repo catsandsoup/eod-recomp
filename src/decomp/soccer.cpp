@@ -1,6 +1,9 @@
 // Soccer: ball, goals, teams and their drivers.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "../soccer_teams.h"
+
+#include <algorithm>
 
 extern "C" {
 void f_00115AD0(void), f_00119290(void), f_0011B2E8(void), f_0011B960(void), f_0011BB98(void), f_0011C278(void), f_0011C490(void);
@@ -21,6 +24,44 @@ void f_003A7068(void), f_003A70E0(void);
 }
 
 using namespace decomp_lang;
+using soccer_teams::seat;
+
+namespace {
+int32_t per_team(int32_t self) { return i32(self + 4); }
+// The names on screen: five of each side. People sit first.
+int32_t rows_shown(int32_t self) { return std::min(per_team(self), soccer_teams::kInside); }
+struct Seat { int32_t team = -1, i = 0; };
+template <class Is>
+Seat find_seat(int32_t self, Is is) {
+    for (int32_t team = 0; team < 2; ++team)
+        for (int32_t i = 0; i < per_team(self); ++i)
+            if (is(seat(self, team, i))) return {team, i};
+    return {};
+}
+Seat seat_of_driver(int32_t self, int32_t driver) { return find_seat(self, [&](int32_t s) { return i32(i32(s) + 0x68) == driver; }); }
+Seat seat_of_car(int32_t self, int32_t car) { return find_seat(self, [&](int32_t s) { return i32(s + 4) == car; }); }
+// Goals of a car's team and its own, which put the cars in order. -1 for a car in no team, as in the original.
+int32_t score_of_car(int32_t self, int32_t car) {
+    const Seat s = seat_of_car(self, car);
+    if (s.team < 0) {
+        call(f_00331DF0, 0x14EE94, 0x3F4DA0 /* "get_score_by_car: car %d not found!" */, car);
+        return -1;
+    }
+    return i32(self + s.team * soccer_teams::kTeam + 0x7B0) + i32(seat(self, s.team, s.i) + soccer_teams::kGoals);
+}
+// How many cars are ahead of each car.
+int32_t rank_cars(int32_t self) {
+    const int32_t cars = per_team(self) * 2, places = soccer_teams::places(self, per_team(self));
+    int32_t score[soccer_teams::kMostPerTeam * 2];
+    for (int32_t car = 0; car < cars; ++car) score[car] = score_of_car(self, car);
+    for (int32_t car = 0; car < cars; ++car) {
+        int32_t ahead = 0;
+        for (int32_t other = 0; other < cars; ++other) ahead += score[car] < score[other];
+        i32(places + car * 4) = ahead;
+    }
+    return places;
+}
+}  // namespace
 
 static void decomp_0014A240(void) {
     Frame frame(0x60);
@@ -679,391 +720,68 @@ DECOMP_PORT(0014C258, 0)
 
 static void decomp_0014C268(void) {
     Frame frame(0x10);
-    const int32_t self = arg(0);
-    int32_t v3;
-    int32_t i;
-    int32_t v9;
-    int32_t v10;
-    int32_t v12;
-    int32_t v13;
-    int32_t v14;
-    int32_t v15;
-    int32_t v19;
-    int32_t v22;
-    int32_t v23;
-    int32_t v27;
-    v3 = i32(0x3CD5BC);
-    i = 0;
-    v9 = 0;
-    v10 = i32(v3 + 4);
-    for (;;) {
-        v12 = 0;
-        if (v10 > 0) {
-            v13 = i32(v3 + 4);
-            v14 = v9 + v3 + 0xC4;
-            v15 = v13 & 3;
-            if (v13 > 0) {
-                if (v15 == 0) {
-                    v23 = i32(v14);
-                    goto L14C30C;
-                }
-                if (v15 < 2) {
-                    v22 = i32(v14);
-                    goto L14C2F0;
-                }
-                v19 = i32(v14);
-                if (v15 >= 3) {
-                    v12 = 1;
-                    if (i32(v19 + 0x68) == self) goto L14C348;
-                    v14 += 0x15C;
-                    v19 = i32(v14);
-                }
-                ++v12;
-                if (i32(v19 + 0x68) == self) goto L14C348;
-                v14 += 0x15C;
-            }
-            v22 = i32(v14);
-L14C2F0:
-            ++v12;
-            if (i32(v22 + 0x68) == self) goto L14C348;
-            v14 += 0x15C;
-            if (v12 >= v13) goto L14C35C;
-L14C308:
-            for (;;) {
-                v23 = i32(v14);
-                break;
-            }
-L14C30C:
-            v27 = i;
-            if (i32(v23 + 0x68) == self) break;
-            v27 = i;
-            if (i32(i32(v14 + 0x15C) + 0x68) == self) break;
-            v27 = i;
-            if (i32(i32(v14 + 0x2B8) + 0x68) == self) break;
-            v12 += 4;
-            if (i32(i32(v14 + 0x414) + 0x68) != self) {
-                v14 += 0x570;
-                if (v12 < v13) goto L14C308;
-                goto L14C35C;
-            }
-L14C348:
-            v27 = i;
-            break;
-        }
-L14C35C:
-        ++i;
-        v9 += 0x6F0;
-        if (i >= 2) {
-            call(f_00331DF0, 0x14C378, 0x3F4EA8 /* "SoccerMaster::GetDriverTeam: driver %d not found!" */, self, v12, i);
-            v27 = -1;
-            break;
-        }
-    }
-    return ret(v27);
+    const int32_t driver = arg(0);
+    const Seat s = seat_of_driver(i32(0x3CD5BC), driver);
+    if (s.team < 0) call(f_00331DF0, 0x14C378, 0x3F4EA8 /* "SoccerMaster::GetDriverTeam: driver %d not found!" */, driver);
+    return ret(s.team);
 }
 DECOMP_PORT(0014C268, 0)
 
 static void decomp_0014C388(void) {
     Frame frame(0x10);
-    const int32_t self = arg(0);
-    int32_t v3;
-    int32_t i;
-    int32_t v9;
-    int32_t v10;
-    int32_t v12;
-    int32_t v13;
-    int32_t v14;
-    int32_t v15;
-    int32_t v19;
-    int32_t v22;
-    int32_t v23;
-    int32_t v24;
-    int32_t v30;
-    v3 = i32(0x3CD5BC);
-    i = 0;
-    v9 = 0;
-    v10 = i32(v3 + 4);
-    for (;;) {
-        v12 = 0;
-        if (v10 > 0) {
-            v13 = i32(v3 + 4);
-            v14 = v9 + v3 + 0xC4;
-            v15 = v13 & 3;
-            if (v13 > 0) {
-                if (v15 == 0) {
-                    v24 = i32(v14);
-                    goto L14C434;
-                }
-                if (v15 < 2) {
-                    v23 = i32(v14);
-                    goto L14C414;
-                }
-                v19 = i32(v14);
-                if (v15 >= 3) {
-                    v12 = 1;
-                    if (i32(v19 + 0x68) == self) break;
-                    v14 += 0x15C;
-                    v19 = i32(v14);
-                }
-                v22 = v12;
-                if (i32(v19 + 0x68) == self) return ret(v22);
-                v14 += 0x15C;
-                ++v12;
-            }
-            v23 = i32(v14);
-L14C414:
-            v22 = v12;
-            if (i32(v23 + 0x68) == self) return ret(v22);
-            ++v12;
-            v14 += 0x15C;
-            if (v12 >= v13) goto L14C48C;
-L14C430:
-            for (;;) {
-                v24 = i32(v14);
-                break;
-            }
-L14C434:
-            if (i32(v24 + 0x68) == self) {
-                v22 = v12;
-                return ret(v22);
-            }
-            v30 = v12 + 1;
-            if (i32(i32(v14 + 0x15C) + 0x68) != self) {
-                v30 = v12 + 2;
-                if (i32(i32(v14 + 0x2B8) + 0x68) != self) {
-                    v30 = v12 + 3;
-                    if (i32(i32(v14 + 0x414) + 0x68) != self) {
-                        v12 += 4;
-                        v14 += 0x570;
-                        if (v12 < v13) goto L14C430;
-                        goto L14C48C;
-                    }
-                }
-            }
-            v22 = v30;
-            return ret(v22);
-        }
-L14C48C:
-        ++i;
-        v9 += 0x6F0;
-        if (i >= 2) {
-            call(f_00331DF0, 0x14C4A8, 0x3F4E70 /* "SoccerMaster::GetDriverPosition: driver %d not found!" */, self, v12);
-            break;
-        }
-    }
-    v22 = 0;
-    return ret(v22);
+    const int32_t driver = arg(0);
+    const Seat s = seat_of_driver(i32(0x3CD5BC), driver);
+    if (s.team < 0) call(f_00331DF0, 0x14C4A8, 0x3F4E70 /* "SoccerMaster::GetDriverPosition: driver %d not found!" */, driver);
+    return ret(s.i);
 }
 DECOMP_PORT(0014C388, 0)
 
 static void decomp_0014C4B8(void) {
     Frame frame(0x20);
-    const int32_t self = arg(0);
-    const int32_t b = arg(1);
-    int32_t v33;
-    int32_t v34;
-    int32_t i;
-    int32_t v13;
-    int32_t v14;
-    int32_t v15;
-    int32_t j;
-    int32_t v26;
-    int32_t v31;
-    i = 0;
-    if (i32(i32(0x3CD5BC) + 4) > 0) {
-        v13 = 0x6F0;
-        v14 = 0;
-        v15 = i32(0x3CD5BC);
-        for (;;) {
-            ++i;
-            if (i32(i32(v15 + v14 + 0xC4) + 0x68) == b) goto L14C558;
-            v14 += 0x15C;
-            if (i >= i32(v15 + 4)) break;
-        }
+    const int32_t out = arg(0);
+    const int32_t driver = arg(1);
+    const int32_t self = i32(0x3CD5BC);
+    const Seat s = seat_of_driver(self, driver);
+    if (s.team < 0) {
+        call(f_00331DF0, 0x14C598, 0x3F4E38 /* "SoccerMaster::FindGoalForDriver: driver %d not found!" */, driver);
+        for (int32_t i = 0; i < 3; ++i) i32(out + i * 4) = 0;
+        return ret(out);
     }
-    j = 0;
-    if (i32(i32(0x3CD5BC) + 4) > 0) {
-        v13 = 0;
-        v26 = 0x6F0;
-        for (;;) {
-            v15 = i32(0x3CD5BC);
-            if (i32(i32(v15 + v26 + 0xC4) + 0x68) == b) goto L14C558;
-            ++j;
-            v26 += 0x15C;
-            if (j >= i32(v15 + 4)) break;
-        }
-    }
-    call(f_00331DF0, 0x14C598, 0x3F4E38 /* "SoccerMaster::FindGoalForDriver: driver %d not found!" */, b);
-    i32(self) = 0;
-    i32(self + 4) = 0;
-    i32(self + 8) = 0;
-    v34 = self;
-    return ret(v34);
-L14C558:
-    v31 = v13 + v15;
-    v33 = i32(v31 + 0x7A4);
-    u64(self) = u64(v31 + 0x79C);
-    i32(self + 8) = v33;
-    v34 = self;
-    return ret(v34);
+    const int32_t goal = self + (1 - s.team) * soccer_teams::kTeam + 0x79C;
+    u64(out) = u64(goal);
+    i32(out + 8) = i32(goal + 8);
+    return ret(out);
 }
 DECOMP_PORT(0014C4B8, 0)
 
 static void decomp_0014C5B8(void) {
     Frame frame(0x20);
-    const int32_t self = arg(0);
-    const int32_t b = arg(1);
-    int32_t v33;
-    int32_t v34;
-    int32_t i;
-    int32_t v10;
-    int32_t v13;
-    int32_t v15;
-    int32_t v16;
-    int32_t j;
-    int32_t v26;
-    int32_t v31;
-    i = 0;
-    v10 = i32(0x3CD5BC);
-    if (i32(v10 + 4) > 0) {
-        v13 = 0;
-        v15 = 0;
-        v16 = i32(0x3CD5BC);
-        for (;;) {
-            ++i;
-            if (i32(i32(v16 + v15 + 0xC4) + 0x68) == b) goto L14C658;
-            v15 += 0x15C;
-            if (i >= i32(v16 + 4)) {
-                v10 = i32(0x3CD5BC);
-                break;
-            }
-        }
+    const int32_t out = arg(0);
+    const int32_t driver = arg(1);
+    const int32_t self = i32(0x3CD5BC);
+    const Seat s = seat_of_driver(self, driver);
+    if (s.team < 0) {
+        call(f_00331DF0, 0x14C698, 0x3F4E38 /* "SoccerMaster::FindGoalForDriver: driver %d not found!" */, driver);
+        for (int32_t i = 0; i < 3; ++i) i32(out + i * 4) = 0;
+        return ret(out);
     }
-    j = 0;
-    if (i32(v10 + 4) > 0) {
-        v13 = 0x6F0;
-        v26 = 0x6F0;
-        for (;;) {
-            v16 = i32(0x3CD5BC);
-            if (i32(i32(v16 + v26 + 0xC4) + 0x68) == b) goto L14C658;
-            ++j;
-            v26 += 0x15C;
-            if (j >= i32(v16 + 4)) break;
-        }
-    }
-    call(f_00331DF0, 0x14C698, 0x3F4E38 /* "SoccerMaster::FindGoalForDriver: driver %d not found!" */, b);
-    i32(self) = 0;
-    i32(self + 4) = 0;
-    i32(self + 8) = 0;
-    v34 = self;
-    return ret(v34);
-L14C658:
-    v31 = v13 + v16;
-    v33 = i32(v31 + 0x7A4);
-    u64(self) = u64(v31 + 0x79C);
-    i32(self + 8) = v33;
-    v34 = self;
-    return ret(v34);
+    const int32_t goal = self + (s.team) * soccer_teams::kTeam + 0x79C;
+    u64(out) = u64(goal);
+    i32(out + 8) = i32(goal + 8);
+    return ret(out);
 }
 DECOMP_PORT(0014C5B8, 0)
 
 static void decomp_0014C6B8(void) {
     Frame frame(0x10);
-    const int32_t self = arg(0);
-    int32_t v3;
-    int32_t i;
-    int32_t v9;
-    int32_t v10;
-    int32_t v12;
-    int32_t v13;
-    int32_t v14;
-    int32_t v15;
-    int32_t v16;
-    int32_t v17;
-    int32_t v21;
-    int32_t v23;
-    int32_t v25;
-    int32_t v26;
-    v3 = i32(0x3CD5BC);
-    i = 0;
-    v9 = 0;
-    v10 = i32(v3 + 4);
-    v12 = v3 + 0x7AC;
-    for (;;) {
-        v13 = 0;
-        if (v10 > 0) {
-            v14 = i32(v3 + 4);
-            v15 = v12;
-            v16 = v9 + v3 + 0xC4;
-            v17 = v14 & 3;
-            if (v14 > 0) {
-                if (v17 == 0) {
-                    v26 = i32(v16);
-                    goto L14C774;
-                }
-                if (v17 < 2) {
-                    v25 = i32(v16);
-                    goto L14C754;
-                }
-                v21 = i32(v16);
-                if (v17 >= 3) {
-                    if (i32(v21 + 0x68) == self) {
-                        v23 = i32(v12);
-                        break;
-                    }
-                    v16 += 0x15C;
-                    v13 = 1;
-                    v21 = i32(v16);
-                }
-                ++v13;
-                if (i32(v21 + 0x68) == self) goto L14C7B0;
-                v16 += 0x15C;
-            }
-            v25 = i32(v16);
-L14C754:
-            ++v13;
-            if (i32(v25 + 0x68) == self) goto L14C7B0;
-            v16 += 0x15C;
-            if (v13 >= v14) goto L14C7C4;
-L14C770:
-            for (;;) {
-                v26 = i32(v16);
-                break;
-            }
-L14C774:
-            if (i32(v26 + 0x68) == self) {
-                v23 = i32(v15);
-                break;
-            }
-            if (i32(i32(v16 + 0x15C) + 0x68) == self) {
-                v23 = i32(v15);
-                break;
-            }
-            if (i32(i32(v16 + 0x2B8) + 0x68) == self) {
-                v23 = i32(v15);
-                break;
-            }
-            v13 += 4;
-            if (i32(i32(v16 + 0x414) + 0x68) != self) {
-                v16 += 0x570;
-                if (v13 < v14) goto L14C770;
-                goto L14C7C4;
-            }
-L14C7B0:
-            v23 = i32(v15);
-            break;
-        }
-L14C7C4:
-        ++i;
-        v9 += 0x6F0;
-        v12 += 0x6F0;
-        if (i >= 2) {
-            call(f_00331DF0, 0x14C7E4, 0x3F4DF8 /* "SoccerMaster::MustDriverGoOverAndBack: driver %d not found!" */, self, v13);
-            v23 = 0;
-            break;
-        }
+    const int32_t driver = arg(0);
+    const int32_t self = i32(0x3CD5BC);
+    const Seat s = seat_of_driver(self, driver);
+    if (s.team < 0) {
+        call(f_00331DF0, 0x14C7E4, 0x3F4DF8 /* "SoccerMaster::MustDriverGoOverAndBack: driver %d not found!" */, driver);
+        return ret(0);
     }
-    return ret(v23);
+    return ret(i32(self + s.team * soccer_teams::kTeam + 0x7AC));
 }
 DECOMP_PORT(0014C6B8, 0)
 
@@ -1100,23 +818,13 @@ static void decomp_0014C838(void) {
     const int32_t b = arg(1);
     call(f_003A5FD0, 0x14C860, b, 0, 0x620);
     i8(b + 8) = 0;
-    i32(b) = i32(self + 4) * 2;
-    int32_t i = 0;
-    if (i32(self + 4) * 2 > 0) {
-        int32_t v23 = (int32_t)((uint32_t)i >> 0x1F);
-        for (;;) {
-            int32_t v27 = (i + v23) >> 1;
-            int32_t v30 = i - v27 * 2;
-            ++i;
-            int32_t v39 = i32(self + (v27 * 0x15C + v30 * 0x6F0) + 0xC8);
-            i32(v39 * 0xC + b + 0x10) = i32(self + v39 * 4 + 0xEB4) + 1;
-            v23 = (int32_t)((uint32_t)i >> 0x1F);
-            if (i >= i32(self + 4) * 2) break;
-        }
+    i32(b) = per_team(self) * 2;
+    for (int32_t i = 0; i < per_team(self) * 2; ++i) {
+        const int32_t car = i32(seat(self, i & 1, i >> 1) + 4);
+        i32(car * 0xC + b + 0x10) = i32(soccer_teams::places(self, per_team(self)) + car * 4) + 1;
     }
-    int32_t v51 = i32(self + 8);
-    i32(b + 4) = v51;
-    return ret(v51);
+    i32(b + 4) = i32(self + 8);
+    return ret(i32(self + 8));
 }
 DECOMP_PORT(0014C838, 0)
 
@@ -1132,27 +840,8 @@ static void decomp_0014C918(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v29;
-    int32_t v4 = i32(self + 4);
-    int32_t v7 = 0;
-    if (v4 * 2 > 0) {
-        int32_t i = 1;
-        if (i32(self + 0xC8) != c) {
-            for (;;) {
-                int32_t v14 = (int32_t)((uint32_t)i >> 0x1F);
-                if (i >= v4 * 2) break;
-                int32_t v18 = (i + v14) >> 1;
-                v29 = self + (i - v18 * 2) * 0x6F0 + v18 * 0x15C + 0xC4;
-                ++i;
-                if (i32(v29 + 4) == c) {
-                    v7 = v29;
-                    break;
-                }
-            }
-        } else {
-            v7 = self + 0xC4;
-        }
-    }
+    const Seat mine = seat_of_car(self, c);
+    const int32_t v7 = mine.team < 0 ? 0 : seat(self, mine.team, mine.i);
     int32_t v31 = v7 + 8;
     int32_t v34 = b;
     if (((v31 | b) & 7) == 0) {
@@ -1298,7 +987,7 @@ static void decomp_0014CA60(void) {
                 int32_t v89 = v84 * 4;
                 i32(frame.sp + 0xB0) = v84 + 1;
                 for (;;) {
-                    int32_t v101 = self + v84 * 0x6F0 + i * 0x15C + 0xC4;
+                    int32_t v101 = seat(self, v84, i);
                     if (i32(i32(v101)) != 0x51) {
                         v121 = i32(v89 + 0x446E88);
                     } else {
@@ -1379,7 +1068,7 @@ static void decomp_0014CA60(void) {
     call(f_00327878, 0x14D11C);
     return ret(call(f_0034F710, 0x14D124));
 }
-DECOMP_PORT(0014CA60, 0)
+DECOMP_PORT(0014CA60, kDiffNoResult)  // 0x14D248 answers 1 whatever it returns
 
 static void decomp_0014D158(void) {
     Frame frame(0x130);
@@ -1392,10 +1081,9 @@ static void decomp_0014D158(void) {
     int32_t i = 0;
     if (v13 * 2 > 0) {
         for (;;) {
-            int32_t v24 = (i + (int32_t)((uint32_t)i >> 0x1F)) >> 1;
-            int32_t v33 = v24 * 0x15C + (i - v24 * 2) * 0x6F0;
+            const int32_t s = seat(self, i & 1, i >> 1);
             ++i;
-            if (i32(self + v33 + 0xC8) == v10) v15 = i32(self + v33 + 0x210);
+            if (i32(s + 4) == v10) v15 = i32(s + soccer_teams::kGoals);
             if (i >= v13 * 2 || v15 != -1) break;
         }
     }
@@ -1549,12 +1237,12 @@ static void decomp_0014D270(void) {
                     r1147 = r1142 + 3.0f;
                     r1155 = call_f(f_0011DBD0, 0x14DE10) - r1146;
                     r1161 = r1146 + r1155;
-                    r1162 = f32(frame.sp + 0x48) * to_float(i32(self + 4)) + 6.0f;
+                    r1162 = f32(frame.sp + 0x48) * to_float(rows_shown(self)) + 6.0f;
                     call(f_0011C278, 0x14DE44, 0x7F000000, r1146, r1147, Num(206.0f), r1162);
                     call(f_0011C278, 0x14DE5C, 0x7F000000, Num(r1161 - 206.0f), r1147, Num(206.0f), r1162);
                     call(f_0011C278, 0x14DE84, 0x7F000000, Num(r1146 + 206.0f + 3.0f), r1147, Num(r1155 - 412.0f - 6.0f), r1162);
                     call(f_0014FD80, 0x14DEA0, self, Num(f32(frame.sp + 0x44)), Num(r1142 - r1162 * 0.5f));
-                    if (i32(self + 4) <= 0) {
+                    if (rows_shown(self) <= 0) {
                         v1254 = i32(0x446E88);
                     } else {
                         for (;;) {
@@ -1562,11 +1250,11 @@ static void decomp_0014D270(void) {
                             call(f_0014FB00, 0x14DEF0, self, 0, m, Num(r1146 + 3.0f), r1211, r1127);
                             call(f_0014FB00, 0x14DF18, self, 1, m, Num(r1161 - 3.0f - 150.0f), r1211, r1127);
                             if (i32(self + 8) < 2) {
-                                v1252 = i32(self + 4);
+                                v1252 = rows_shown(self);
                             } else {
                                 call(f_0014F8C0, 0x14DF40, self, 0, m, r1134, r1138);
                                 call(f_0014F8C0, 0x14DF58, self, 1, m, r1134, r1138);
-                                v1252 = i32(self + 4);
+                                v1252 = rows_shown(self);
                             }
                             ++m;
                             v1254 = i32(0x446E88);
@@ -1582,8 +1270,8 @@ static void decomp_0014D270(void) {
                     if (i32(self + 0xC) == 0) {
                         v1427 = self;
                     } else {
-                        if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14E1D0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r1127, Num(f32(frame.sp + 0x3C)), Num(f32(frame.sp + 0x38) - f32(frame.sp + 0x48) * to_float(i32(self + 4) + 1)));
-                        if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14E21C, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r1127, Num(f32(frame.sp + 0x40)), Num(f32(frame.sp + 0x38) - f32(frame.sp + 0x48) * to_float(i32(self + 4) + 1)));
+                        if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14E1D0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r1127, Num(f32(frame.sp + 0x3C)), Num(f32(frame.sp + 0x38) - f32(frame.sp + 0x48) * to_float(rows_shown(self) + 1)));
+                        if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14E21C, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r1127, Num(f32(frame.sp + 0x40)), Num(f32(frame.sp + 0x38) - f32(frame.sp + 0x48) * to_float(rows_shown(self) + 1)));
                         v1427 = self;
                     }
                     v337 = call(f_0014F828, 0x14E228, v1427, 0x28);
@@ -1611,12 +1299,12 @@ static void decomp_0014D270(void) {
                     r810 = r805 + 3.0f;
                     r818 = call_f(f_0011DBD0, 0x14E31C) - r809;
                     r824 = r809 + r818;
-                    r825 = f32(frame.sp + 0x5C) * to_float(i32(self + 4)) + 6.0f;
+                    r825 = f32(frame.sp + 0x5C) * to_float(rows_shown(self)) + 6.0f;
                     call(f_0011C278, 0x14E350, 0x7F000000, r809, r810, Num(206.0f), r825);
                     call(f_0011C278, 0x14E368, 0x7F000000, Num(r824 - 206.0f), r810, Num(206.0f), r825);
                     call(f_0011C278, 0x14E390, 0x7F000000, Num(r809 + 206.0f + 3.0f), r810, Num(r818 - 412.0f - 6.0f), r825);
                     call(f_0014FD80, 0x14E3AC, self, Num(f32(frame.sp + 0x58)), Num(r805 - r825 * 0.5f));
-                    if (i32(self + 4) <= 0) {
+                    if (rows_shown(self) <= 0) {
                         v917 = i32(0x446E88);
                     } else {
                         for (;;) {
@@ -1624,11 +1312,11 @@ static void decomp_0014D270(void) {
                             call(f_0014FB00, 0x14E400, self, 0, k, Num(r809 + 3.0f), r874, r82);
                             call(f_0014FB00, 0x14E428, self, 1, k, Num(r824 - 3.0f - 150.0f), r874, r82);
                             if (i32(self + 8) < 2) {
-                                v915 = i32(self + 4);
+                                v915 = rows_shown(self);
                             } else {
                                 call(f_0014F8C0, 0x14E450, self, 0, k, r797, r801);
                                 call(f_0014F8C0, 0x14E468, self, 1, k, r797, r801);
-                                v915 = i32(self + 4);
+                                v915 = rows_shown(self);
                             }
                             ++k;
                             v917 = i32(0x446E88);
@@ -1643,12 +1331,12 @@ static void decomp_0014D270(void) {
                     call(f_0011B960, 0x14E688, v1037 | (((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v990 >> 8) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) * 0x100) | ((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v990 >> 0x10) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) << 0x10)), 0x11, 0x3F4D38, i32(self + 0xEA0), v1037, Num(f32(frame.sp + 0x58)), Num(r824 - 206.0f + 3.0f), r976);
                     v337 = i32(self + 0xC);
                     if (v337 == 0) return ret(v337);
-                    if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14E6E0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r82, Num(f32(frame.sp + 0x50)), Num(f32(frame.sp + 0x4C) - f32(frame.sp + 0x5C) * to_float(i32(self + 4) + 1)));
+                    if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14E6E0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r82, Num(f32(frame.sp + 0x50)), Num(f32(frame.sp + 0x4C) - f32(frame.sp + 0x5C) * to_float(rows_shown(self) + 1)));
                     v337 = i32(self + 0xE9C);
                     if (v337 == 0) return ret(v337);
                     r365 = f32(frame.sp + 0x5C);
                     r368 = f32(frame.sp + 0x4C);
-                    r370 = to_float(i32(self + 4) + 1);
+                    r370 = to_float(rows_shown(self) + 1);
                     r371 = f32(frame.sp + 0x54);
                 } else {
                     if (v23 == 6) {
@@ -1673,12 +1361,12 @@ static void decomp_0014D270(void) {
                         r446 = r441 + 3.0f;
                         r454 = call_f(f_0011DBD0, 0x14E820) - r445;
                         r460 = r445 + r454;
-                        r461 = f32(frame.sp + 0x70) * to_float(i32(self + 4)) + 6.0f;
+                        r461 = f32(frame.sp + 0x70) * to_float(rows_shown(self)) + 6.0f;
                         call(f_0011C278, 0x14E854, 0x7F000000, r445, r446, Num(206.0f), r461);
                         call(f_0011C278, 0x14E86C, 0x7F000000, Num(r460 - 206.0f), r446, Num(206.0f), r461);
                         call(f_0011C278, 0x14E894, 0x7F000000, Num(r445 + 206.0f + 3.0f), r446, Num(r454 - 412.0f - 6.0f), r461);
                         call(f_0014FD80, 0x14E8B0, self, Num(f32(frame.sp + 0x6C)), Num(r441 - r461 * 0.5f));
-                        if (i32(self + 4) <= 0) {
+                        if (rows_shown(self) <= 0) {
                             v553 = i32(0x446E88);
                         } else {
                             for (;;) {
@@ -1686,11 +1374,11 @@ static void decomp_0014D270(void) {
                                 call(f_0014FB00, 0x14E900, self, 0, j, Num(r445 + 3.0f), r510, r426);
                                 call(f_0014FB00, 0x14E928, self, 1, j, Num(r460 - 3.0f - 150.0f), r510, r426);
                                 if (i32(self + 8) < 2) {
-                                    v551 = i32(self + 4);
+                                    v551 = rows_shown(self);
                                 } else {
                                     call(f_0014F8C0, 0x14E950, self, 0, j, r433, r437);
                                     call(f_0014F8C0, 0x14E968, self, 1, j, r433, r437);
-                                    v551 = i32(self + 4);
+                                    v551 = rows_shown(self);
                                 }
                                 ++j;
                                 v553 = i32(0x446E88);
@@ -1704,8 +1392,8 @@ static void decomp_0014D270(void) {
                         v673 = ((int32_t)((uint32_t)v626 >> 0x18) << 0x18) | (to_int(max(0.0f, min(to_float(v626 & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF);
                         call(f_0011B960, 0x14EB88, v673 | (((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v626 >> 8) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) * 0x100) | ((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v626 >> 0x10) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) << 0x10)), 0x11, 0x3F4D38, i32(self + 0xEA0), v673, Num(f32(frame.sp + 0x6C)), Num(r460 - 206.0f + 3.0f), r612);
                         if (i32(self + 0xC) != 0) {
-                            if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14EBE0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r426, Num(f32(frame.sp + 0x64)), Num(f32(frame.sp + 0x60) - f32(frame.sp + 0x70) * to_float(i32(self + 4) + 1)));
-                            if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14EC2C, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r426, Num(f32(frame.sp + 0x68)), Num(f32(frame.sp + 0x60) - f32(frame.sp + 0x70) * to_float(i32(self + 4) + 1)));
+                            if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14EBE0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r426, Num(f32(frame.sp + 0x64)), Num(f32(frame.sp + 0x60) - f32(frame.sp + 0x70) * to_float(rows_shown(self) + 1)));
+                            if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14EC2C, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r426, Num(f32(frame.sp + 0x68)), Num(f32(frame.sp + 0x60) - f32(frame.sp + 0x70) * to_float(rows_shown(self) + 1)));
                         }
                         r741 = to_float(0xB3 - call(f_0014FFF0, 0x14EC34, self)) * 0.016683351f;
                         goto L14EC68;
@@ -1735,12 +1423,12 @@ static void decomp_0014D270(void) {
                     r101 = r96 + 3.0f;
                     r109 = call_f(f_0011DBD0, 0x14D92C) - r100;
                     r115 = r100 + r109;
-                    r116 = f32(frame.sp + 0x34) * to_float(i32(self + 4)) + 6.0f;
+                    r116 = f32(frame.sp + 0x34) * to_float(rows_shown(self)) + 6.0f;
                     call(f_0011C278, 0x14D960, 0x7F000000, r100, r101, Num(206.0f), r116);
                     call(f_0011C278, 0x14D978, 0x7F000000, Num(r115 - 206.0f), r101, Num(206.0f), r116);
                     call(f_0011C278, 0x14D9A0, 0x7F000000, Num(r100 + 206.0f + 3.0f), r101, Num(r109 - 412.0f - 6.0f), r116);
                     call(f_0014FD80, 0x14D9BC, self, Num(f32(frame.sp + 0x30)), Num(r96 - r116 * 0.5f));
-                    if (i32(self + 4) <= 0) {
+                    if (rows_shown(self) <= 0) {
                         v208 = i32(0x446E88);
                     } else {
                         for (;;) {
@@ -1748,11 +1436,11 @@ static void decomp_0014D270(void) {
                             call(f_0014FB00, 0x14DA10, self, 0, i, Num(r100 + 3.0f), r165, r82);
                             call(f_0014FB00, 0x14DA38, self, 1, i, Num(r115 - 3.0f - 150.0f), r165, r82);
                             if (i32(self + 8) < 2) {
-                                v206 = i32(self + 4);
+                                v206 = rows_shown(self);
                             } else {
                                 call(f_0014F8C0, 0x14DA60, self, 0, i, r88, r92);
                                 call(f_0014F8C0, 0x14DA78, self, 1, i, r88, r92);
-                                v206 = i32(self + 4);
+                                v206 = rows_shown(self);
                             }
                             ++i;
                             v208 = i32(0x446E88);
@@ -1767,12 +1455,12 @@ static void decomp_0014D270(void) {
                     call(f_0011B960, 0x14DC98, v328 | (((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v281 >> 8) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) * 0x100) | ((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v281 >> 0x10) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) << 0x10)), 0x11, 0x3F4D38, i32(self + 0xEA0), v328, Num(f32(frame.sp + 0x30)), Num(r115 - 206.0f + 3.0f), r267);
                     v337 = i32(self + 0xC);
                     if (v337 == 0) return ret(v337);
-                    if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14DCF0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r82, Num(f32(frame.sp + 0x28)), Num(f32(frame.sp + 0x24) - f32(frame.sp + 0x34) * to_float(i32(self + 4) + 1)));
+                    if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14DCF0, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r82, Num(f32(frame.sp + 0x28)), Num(f32(frame.sp + 0x24) - f32(frame.sp + 0x34) * to_float(rows_shown(self) + 1)));
                     v337 = i32(self + 0xE9C);
                     if (v337 == 0) return ret(v337);
                     r365 = f32(frame.sp + 0x34);
                     r368 = f32(frame.sp + 0x24);
-                    r370 = to_float(i32(self + 4) + 1);
+                    r370 = to_float(rows_shown(self) + 1);
                     r371 = f32(frame.sp + 0x2C);
                 }
                 v337 = call(f_0011B960, 0x14E72C, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r82, r371, Num(r368 - r365 * r370));
@@ -1799,12 +1487,12 @@ static void decomp_0014D270(void) {
             r1501 = r1496 + 3.0f;
             r1509 = call_f(f_0011DBD0, 0x14D3D8) - r1500;
             r1515 = r1500 + r1509;
-            r1516 = f32(frame.sp + 0x20) * to_float(i32(self + 4)) + 6.0f;
+            r1516 = f32(frame.sp + 0x20) * to_float(rows_shown(self)) + 6.0f;
             call(f_0011C278, 0x14D40C, 0x7F000000, r1500, r1501, Num(206.0f), r1516);
             call(f_0011C278, 0x14D424, 0x7F000000, Num(r1515 - 206.0f), r1501, Num(206.0f), r1516);
             call(f_0011C278, 0x14D44C, 0x7F000000, Num(r1500 + 206.0f + 3.0f), r1501, Num(r1509 - 412.0f - 6.0f), r1516);
             call(f_0014FD80, 0x14D468, self, Num(f32(frame.sp + 0x1C)), Num(r1496 - r1516 * 0.5f));
-            if (i32(self + 4) <= 0) {
+            if (rows_shown(self) <= 0) {
                 v1609 = i32(0x446E88);
             } else {
                 for (;;) {
@@ -1812,11 +1500,11 @@ static void decomp_0014D270(void) {
                     call(f_0014FB00, 0x14D4C0, self, 0, n, Num(r1500 + 3.0f), r1566, r1481);
                     call(f_0014FB00, 0x14D4E8, self, 1, n, Num(r1515 - 3.0f - 150.0f), r1566, r1481);
                     if (i32(self + 8) < 2) {
-                        v1607 = i32(self + 4);
+                        v1607 = rows_shown(self);
                     } else {
                         call(f_0014F8C0, 0x14D510, self, 0, n, r1488, r1492);
                         call(f_0014F8C0, 0x14D528, self, 1, n, r1488, r1492);
-                        v1607 = i32(self + 4);
+                        v1607 = rows_shown(self);
                     }
                     ++n;
                     v1609 = i32(0x446E88);
@@ -1832,8 +1520,8 @@ static void decomp_0014D270(void) {
             if (i32(self + 0xC) == 0) {
                 v1782 = i32(self);
             } else {
-                if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14D7A4, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r1481, Num(f32(frame.sp + 0x14)), Num(f32(frame.sp + 0x10) - f32(frame.sp + 0x20) * to_float(i32(self + 4) + 1)));
-                if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14D7F0, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r1481, Num(f32(frame.sp + 0x18)), Num(f32(frame.sp + 0x10) - f32(frame.sp + 0x20) * to_float(i32(self + 4) + 1)));
+                if (i32(self + 0x7AC) != 0) call(f_0011B960, 0x14D7A4, -256, 9, 0x3F4D58 /* "Take it over and back!" */, r1481, Num(f32(frame.sp + 0x14)), Num(f32(frame.sp + 0x10) - f32(frame.sp + 0x20) * to_float(rows_shown(self) + 1)));
+                if (i32(self + 0xE9C) != 0) call(f_0011B960, 0x14D7F0, -256, 0xA, 0x3F4D58 /* "Take it over and back!" */, r1481, Num(f32(frame.sp + 0x18)), Num(f32(frame.sp + 0x10) - f32(frame.sp + 0x20) * to_float(rows_shown(self) + 1)));
                 v1782 = i32(self);
             }
             r1788 = call_f_at(i32(v1782 + 0x34), 0x14D800, self);
@@ -1873,158 +1561,22 @@ DECOMP_PORT(0014ED10, 0)
 static void decomp_0014ED38(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
-    int32_t i;
-    int32_t v19;
-    int32_t v24;
-    int32_t v25;
-    int32_t v26;
-    int32_t v28;
-    int32_t v29;
-    int32_t v30;
-    int32_t v31;
-    int32_t v32;
-    int32_t v35;
-    int32_t v39;
-    int32_t v43;
-    int32_t j;
-    int32_t v57;
-    int32_t v66;
-    int32_t v68;
-    int32_t v72;
-    int32_t v73;
-    int32_t v74;
-    int32_t v75;
-    int32_t v77;
-    int32_t v81;
-    int32_t v85;
-    int32_t k;
-    int32_t v99;
-    i = 0;
-    for (;;) {
-        v19 = i * 0x6F0;
-        i32(v19 + self + 0x7A8) = -1;
-        i32(v19 + self + 0x7AC) = 0;
-        i32(v19 + self + 0x7B0) = 0;
-        i32(v19 + self + 0x210) = 0;
-        i32(v19 + self + 0x780) = 0;
-        i32(v19 + self + 0x36C) = 0;
-        i32(v19 + self + 0x4C8) = 0;
-        i32(v19 + self + 0x624) = 0;
-        ++i;
-        if (i >= 2) {
-            v24 = i32(self + 4);
-            v25 = 0;
-            i32(self + 0xEA4) = 0;
-            i32(self + 0xEB0) = -1;
-            v26 = v24 * 2;
-            i32(self + 0xEAC) = 0;
-            i32(self + 0xF04) = 0;
-            i32(self + 0xF08) = -1;
-            i32(self + 0xF14) = 0;
-            i32(self + 0xEA8) = 0;
-            if (v26 > 0) {
-                v28 = self + 0x210;
-                for (;;) {
-                    v29 = v25 * 4;
-                    v30 = v28;
-                    v31 = v25 + 1;
-                    v32 = v24;
-                    v35 = 0;
-                    if (v24 > 0) {
-                        v39 = v35 * 0x15C;
-                        for (;;) {
-                            ++v35;
-                            if (i32(self + v39 + 0xC8) == v25) {
-                                v43 = v28 + v39;
-                                goto L14EE68;
-                            }
-                            if (v35 >= v32) break;
-                            v39 = v35 * 0x15C;
-                        }
-                    }
-                    v28 = v30 + 0x6F0;
-                    j = 0;
-                    if (v32 > 0) {
-                        v35 = j * 0x15C;
-                        for (;;) {
-                            ++j;
-                            if (i32(self + v35 + 0x7B8) == v25) {
-                                v43 = v28 + v35;
-                                goto L14EE68;
-                            }
-                            v35 = j * 0x15C;
-                            if (j >= v32) break;
-                        }
-                    }
-                    v57 = -1;
-                    call(f_00331DF0, 0x14EE94, 0x3F4DA0 /* "get_score_by_car: car %d not found!" */, v25, v35);
-                    goto L14EE94;
-L14EE68:
-                    v57 = i32(v28 + 0x5A0) + i32(v43);
-L14EE94:
-                    v66 = self + v29 + 0xEB4;
-                    i32(v66) = 0;
-                    v24 = i32(self + 4);
-                    v68 = 0;
-                    if (v24 * 2 > 0) {
-                        v72 = self + 0x210;
-                        for (;;) {
-                            v73 = v68 + 1;
-                            v74 = v72;
-                            v75 = v24;
-                            v77 = 0;
-                            if (v24 > 0) {
-                                v81 = v77 * 0x15C;
-                                for (;;) {
-                                    ++v77;
-                                    if (i32(self + v81 + 0xC8) == v68) {
-                                        v85 = v72 + v81;
-                                        goto L14EF38;
-                                    }
-                                    v81 = v77 * 0x15C;
-                                    if (v77 >= v75) break;
-                                }
-                            }
-                            v72 = v74 + 0x6F0;
-                            k = 0;
-                            if (v75 > 0) {
-                                v77 = k * 0x15C;
-                                for (;;) {
-                                    ++k;
-                                    if (i32(self + v77 + 0x7B8) == v68) {
-                                        v85 = v72 + v77;
-                                        goto L14EF38;
-                                    }
-                                    v77 = k * 0x15C;
-                                    if (k >= v75) break;
-                                }
-                            }
-                            call(f_00331DF0, 0x14EF5C, 0x3F4DA0 /* "get_score_by_car: car %d not found!" */, v68, v77);
-                            v99 = -1;
-                            goto L14EF60;
-L14EF38:
-                            v99 = i32(v72 + 0x5A0) + i32(v85);
-L14EF60:
-                            if (v57 >= v99) {
-                                v24 = i32(self + 4);
-                            } else {
-                                i32(v66) = i32(v66) + 1;
-                                v24 = i32(self + 4);
-                            }
-                            v68 = v73;
-                            v72 = self + 0x210;
-                            if (v68 >= v24 * 2) break;
-                        }
-                    }
-                    v25 = v31;
-                    v26 = v25 < v24 * 2;
-                    v28 = self + 0x210;
-                    if (v26 == 0) break;
-                }
-            }
-            return ret(v26);
-        }
+    for (int32_t team = 0; team < 2; ++team) {
+        const int32_t t = self + team * soccer_teams::kTeam;
+        i32(t + 0x7A8) = -1;   // who touched the ball last
+        i32(t + 0x7AC) = 0;    // must go over and back
+        i32(t + 0x7B0) = 0;    // goals
+        for (int32_t i = 0; i < std::max(per_team(self), soccer_teams::kInside); ++i) i32(seat(self, team, i) + soccer_teams::kGoals) = 0;
     }
+    i32(self + 0xEA4) = 0;
+    i32(self + 0xEB0) = -1;
+    i32(self + 0xEAC) = 0;
+    i32(self + 0xF04) = 0;
+    i32(self + 0xF08) = -1;
+    i32(self + 0xF14) = 0;
+    i32(self + 0xEA8) = 0;
+    rank_cars(self);
+    return ret(0);
 }
 DECOMP_PORT(0014ED38, 0)
 
@@ -2041,35 +1593,11 @@ static void decomp_0014EFD0(void) {
     Num r277;
     Num r278;
     int32_t v26;
-    int32_t v297;
-    int32_t v299;
-    int32_t v301;
-    int32_t v302;
-    int32_t v303;
-    int32_t v304;
-    int32_t v305;
-    int32_t v308;
-    int32_t v312;
-    int32_t v316;
-    int32_t j;
-    int32_t v330;
-    int32_t v340;
-    int32_t v342;
-    int32_t v346;
-    int32_t v347;
-    int32_t v348;
-    int32_t v349;
-    int32_t v351;
-    int32_t v355;
-    int32_t v359;
-    int32_t k;
-    int32_t v373;
     int32_t v127;
     int32_t v132;
     int32_t i;
     int32_t v135;
     int32_t v140;
-    int32_t v143;
     int32_t v146;
     int32_t contest_car;
     int32_t v155;
@@ -2160,13 +1688,12 @@ static void decomp_0014EFD0(void) {
                 v135 = v127 + 1;
                 for (;;) {
                     v140 = v127 * 0x6F0;
-                    v143 = i * 0x15C;
-                    v146 = i32(self + (v143 + v140) + 0xC8);
+                    v146 = i32(seat(self, v127, i) + 4);
                     contest_car = call(f_001BBED0, 0x14F0E0, v146);
                     v155 = call_at(i32(i32(contest_car) + 0x10), 0x14F0F4, contest_car);
                     if (i32(v155 + 0x8C) == 0) {
                         car = call(f_00179A08, 0x14F11C, v146);
-                        if (call(f_001500A8, 0x14F12C, self, car) != 0) call_at(i32(i32(car + 0x98) + 0x50), 0x14F150, car, self + v140 + v143 + 0xCC);
+                        if (call(f_001500A8, 0x14F12C, self, car) != 0) call_at(i32(i32(car + 0x98) + 0x50), 0x14F150, car, seat(self, v127, i) + soccer_teams::kStart);
                         if (car != i32(frame.sp + 0x30)) {
                             v132 = i32(self + 4);
                         } else {
@@ -2195,7 +1722,7 @@ static void decomp_0014EFD0(void) {
                         v212 = i32(self + 0xE98);
                         i32(self + 0xEA0) = i32(self + 0xEA0) + 1;
                         if (v212 >= 0) {
-                            v218 = self + v212 * 0x15C + 0x900;
+                            v218 = seat(self, 1, v212) + soccer_teams::kGoals;
                             i32(v218) = i32(v218) + 1;
                         }
                         i32(self + 0xE9C) = v210;
@@ -2217,7 +1744,7 @@ static void decomp_0014EFD0(void) {
                     v231 = i32(self + 0x7A8);
                     i32(self + 0x7B0) = i32(self + 0x7B0) + 1;
                     if (v231 >= 0) {
-                        v237 = self + v231 * 0x15C + 0x210;
+                        v237 = seat(self, 0, v231) + soccer_teams::kGoals;
                         i32(v237) = i32(v237) + 1;
                     }
                     i32(self + 0x7AC) = v229;
@@ -2265,110 +1792,10 @@ L14F2AC:
                     i32(self + 0xF04) = 1;
                 }
                 call(f_00150078, 0x14F408, self);
-                v297 = i32(self + 4);
-                v299 = 0;
-                if (v297 * 2 > 0) {
-                    v301 = self + 0x210;
-                    for (;;) {
-                        v302 = v299 * 4;
-                        v303 = v301;
-                        v304 = v299 + 1;
-                        v305 = v297;
-                        v308 = 0;
-                        if (v297 > 0) {
-                            v312 = v308 * 0x15C;
-                            for (;;) {
-                                ++v308;
-                                if (i32(self + v312 + 0xC8) == v299) {
-                                    v316 = v301 + v312;
-                                    goto L14F4A0;
-                                }
-                                v312 = v308 * 0x15C;
-                                if (v308 >= v305) break;
-                            }
-                        }
-                        v301 = v303 + 0x6F0;
-                        j = 0;
-                        if (v305 > 0) {
-                            v308 = j * 0x15C;
-                            for (;;) {
-                                ++j;
-                                if (i32(self + v308 + 0x7B8) == v299) {
-                                    v316 = v301 + v308;
-                                    goto L14F4A0;
-                                }
-                                v308 = j * 0x15C;
-                                if (j >= v305) break;
-                            }
-                        }
-                        v330 = -1;
-                        call(f_00331DF0, 0x14F4D0, 0x3F4DA0 /* "get_score_by_car: car %d not found!" */, v299, v308, v301, v299, v305, 0x6F0, v303);
-                        goto L14F4D0;
-L14F4A0:
-                        v330 = i32(v301 + 0x5A0) + i32(v316);
-L14F4D0:
-                        v340 = self + v302 + 0xEB4;
-                        i32(v340) = 0;
-                        v297 = i32(self + 4);
-                        v342 = 0;
-                        if (v297 * 2 > 0) {
-                            v346 = self + 0x210;
-                            for (;;) {
-                                v347 = v342 + 1;
-                                v348 = v346;
-                                v349 = v297;
-                                v351 = 0;
-                                if (v297 > 0) {
-                                    v355 = v351 * 0x15C;
-                                    for (;;) {
-                                        ++v351;
-                                        if (i32(self + v355 + 0xC8) == v342) {
-                                            v359 = v346 + v355;
-                                            goto L14F570;
-                                        }
-                                        v355 = v351 * 0x15C;
-                                        if (v351 >= v349) break;
-                                    }
-                                }
-                                v346 = v348 + 0x6F0;
-                                k = 0;
-                                if (v349 > 0) {
-                                    v351 = k * 0x15C;
-                                    for (;;) {
-                                        ++k;
-                                        if (i32(self + v351 + 0x7B8) == v342) {
-                                            v359 = v346 + v351;
-                                            goto L14F570;
-                                        }
-                                        v351 = k * 0x15C;
-                                        if (k >= v349) break;
-                                    }
-                                }
-                                call(f_00331DF0, 0x14F598, 0x3F4DA0 /* "get_score_by_car: car %d not found!" */, v342, v351, v346, v349, v342, 0x6F0, v348);
-                                v373 = -1;
-                                goto L14F59C;
-L14F570:
-                                v373 = i32(v346 + 0x5A0) + i32(v359);
-L14F59C:
-                                if (v330 >= v373) {
-                                    v297 = i32(self + 4);
-                                } else {
-                                    i32(v340) = i32(v340) + 1;
-                                    v297 = i32(self + 4);
-                                }
-                                v342 = v347;
-                                v346 = self + 0x210;
-                                if (v342 >= v297 * 2) break;
-                            }
-                        }
-                        v299 = v304;
-                        v301 = self + 0x210;
-                        if (v299 >= v297 * 2) break;
-                    }
-                }
+                const int32_t places = rank_cars(self);
                 v20 = 7;
                 if (i32(self + 0xF04) != 7) break;
-                v20 = call(f_00201938, 0x14F600, self + 0xEB4, v297 * 2, 1);
+                v20 = call(f_00201938, 0x14F600, places, per_team(self) * 2, 1);
                 break;
             }
         }
@@ -2435,7 +1862,7 @@ static void decomp_0014F8C0(void) {
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
     int32_t v83;
-    int32_t v27 = self + b * 0x6F0 + c * 0x15C + 0xC4;
+    int32_t v27 = seat(self, b, c);
     int32_t v32 = i32(v27);
     int32_t v33 = i32(v32);
     if (v33 == 0x51) return ret(v33);
@@ -2461,9 +1888,8 @@ static void decomp_0014F8C0(void) {
             v79 = v83;
         } else {
             v83 = v79 + 1;
-            int32_t v86 = v79 * 0x6F0;
             for (;;) {
-                int32_t v92 = self + v86 + v82 * 0x15C + 0xC4;
+                int32_t v92 = seat(self, v79, v82);
                 if (v79 == b && v82 == c) {
                     ++v82;
                 } else {
@@ -2474,7 +1900,6 @@ static void decomp_0014F8C0(void) {
                         r81 = min(r98 * r98 + r97 * r97, r81);
                     }
                 }
-                v86 = v79 * 0x6F0;
                 if (v82 >= v73) {
                     v79 = v83;
                     break;
@@ -2499,7 +1924,7 @@ static void decomp_0014FB00(void) {
     const Num x2 = arg_f(2);
     int32_t v9 = b * 4 + 0x446E88;
     int32_t v35 = i32(v9);
-    int32_t v68 = self + b * 0x6F0 + c * 0x15C + 0xC4;
+    int32_t v68 = seat(self, b, c);
     int32_t v95 = ((int32_t)((uint32_t)v35 >> 0x18) << 0x18) | (to_int(max(0.0f, min(to_float(v35 & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF);
     call(f_0011B960, 0x14FC74, v95 | (((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v35 >> 8) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) * 0x100) | ((to_int(max(0.0f, min(to_float((int32_t)((uint32_t)v35 >> 0x10) & 0xFF) / 255.0f, 1.0f)) * 191.0f + 64.0f) & 0xFF) << 0x10)), 9, 0x3F4D40, v68 + 0x4C, v95, f, g, h, x2, x0, x1);
     int32_t v105 = i32(v9);
@@ -2548,32 +1973,15 @@ DECOMP_PORT(0014FE68, 0)
 static void decomp_0014FE78(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
-    int32_t v49;
-    int32_t v9 = 0;
-    int32_t v18 = i32(self + 4);
-    for (;;) {
-        int32_t i = 0;
-        if (v18 <= 0) {
-            ++v9;
-        } else {
-            int32_t v20 = v9 + 1;
-            int32_t v23 = i * 0x15C;
-            for (;;) {
-                int32_t v26 = v9 * 0x6F0;
-                ++i;
-                int32_t car = call(f_00179A08, 0x14FEE8, i32(self + (v23 + v26) + 0xC8));
-                call_at(i32(i32(car + 0x98) + 0x50), 0x14FF08, car, self + v26 + v23 + 0xCC);
-                v18 = i32(self + 4);
-                v23 = i * 0x15C;
-                if (i >= v18) {
-                    v9 = v20;
-                    break;
-                }
-            }
+    for (int32_t team = 0; team < 2; ++team) {
+        for (int32_t i = 0; i < per_team(self); ++i) {
+            const int32_t s = seat(self, team, i);
+            if (i >= soccer_teams::kInside && i16(s + 0x48) == -1) continue;   // the half was full: that car stays where it is
+            const int32_t car = call(f_00179A08, 0x14FEE8, i32(s + 4));
+            call_at(i32(i32(car + 0x98) + 0x50), 0x14FF08, car, s + soccer_teams::kStart);
         }
-        v49 = v9 < 2;
-        if (v49 == 0) return ret(v49);
     }
+    return ret(0);
 }
 DECOMP_PORT(0014FE78, kDiffNoResult)
 
@@ -2791,7 +2199,7 @@ static void decomp_001500D0(void) {
             v90 = 0;
             r91 = f32(frame.sp + 0x14);
             r92 = f32(frame.sp + 0x18);
-            v111 = i32(self + 0x10);
+            v111 = soccer_teams::job(i32(self + 0x10));
             r117 = -(max(r77, min((f32(frame.sp + 0x20) * r89 + r77 * r91 + f32(frame.sp + 0x28) * r92 - -1.0f) / 2.0f, 1.0f)) * -5.0f + 5.0f);
             f32(frame.sp + 0x30) = f32(v60) + r89 * r117;
             f32(frame.sp + 0x34) = f32(v60 + 4) + r91 * r117;

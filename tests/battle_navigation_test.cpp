@@ -57,6 +57,10 @@ int main() {
     check(out.x>0);
     check(nav.waypoint(2,1,{0,0},{1,0},10,{95,100},out));
     check(out.x>0);
+    // Every car of a full grid keeps its own direction.
+    check(nav.waypoint(127,1,{0,0},{1,0},10,{100,95},out) && nav.waypoint(126,1,{0,0},{1,0},10,{95,100},out));
+    check(nav.waypoint(127,1,{0,0},{1,0},10,{95,100},out) && out.x>0);
+    check(nav.waypoint(126,1,{0,0},{1,0},10,{100,95},out) && out.z>0);
     // Changing opponent clears that hysteresis and chooses the shorter arc.
     check(nav.waypoint(2,3,{0,0},{1,0},10,{95,100},out));
     check(out.z>0);

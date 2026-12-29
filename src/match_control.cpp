@@ -247,19 +247,16 @@ void put_back(int slot) {
         g_ee = saved;
         return;
     }
-    int best = slot;
-    float clear = -1;
+    std::vector<ring_spawn::Point> places, cars;
+    std::vector<int> whose;
     for (int k = 0; k < s.cars; ++k) {
         const float *p = s.grid[static_cast<size_t>(k)].pose;
-        if (p[9] == 0 && p[10] == 0 && p[11] == 0) continue;
-        float nearest = 1e9f;
-        for (int i = 0; i < s.cars; ++i) {
-            const uint32_t car = i == slot ? 0 : netplay_car::car_of_slot(static_cast<uint32_t>(i));
-            if (car) nearest = std::min(nearest, std::hypot(rf(car + 0x88) - p[9], rf(car + 0x90) - p[11]));
-        }
-        if (nearest > clear) clear = nearest, best = k;
+        if (p[9] != 0 || p[10] != 0 || p[11] != 0) places.push_back({p[9], p[11]}), whose.push_back(k);
+        const uint32_t car = k == slot ? 0 : netplay_car::car_of_slot(static_cast<uint32_t>(k));
+        if (car) cars.push_back({rf(car + 0x88), rf(car + 0x90)});
     }
-    if (clear >= 0) mutator::warp_slot(static_cast<uint32_t>(slot), s.grid[static_cast<size_t>(best)], true);
+    const int best = ring_spawn::roomiest(places, cars).place;
+    if (best >= 0) mutator::warp_slot(static_cast<uint32_t>(slot), s.grid[static_cast<size_t>(whose[static_cast<size_t>(best)])], true);
 }
 
 void show(const std::string &text) { mutator_hooks::queue_banner(text.c_str(), 3000); }

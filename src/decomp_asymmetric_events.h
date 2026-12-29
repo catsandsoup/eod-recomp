@@ -130,21 +130,9 @@ inline constexpr uint32_t kBattlePartMsgQueueOff   = 0x46Cu;      // 1132
 // ---- Shared EventMaster pointer (SLUS_209.10) ----
 inline constexpr uint32_t kEventMasterPtrAddr      = 0x003CF194u; // g_EventMaster*
 
-// ---- Soccer inline slot capacity ----
-inline constexpr uint32_t kSoccerInlineSlotsPerTeam = 5u;
-
 // ---- Who is hunted (header-only inline so hle_lod.cpp / tests have zero extra link deps) ----
 inline hunt::Targets &gauntlet_hunt() { static hunt::Targets t; return t; }
 inline hunt::Targets &detention_hunt() { static hunt::Targets t; return t; }
-struct SoccerExtraSlot {
-    int32_t participant_slot = -1;
-    uint32_t team = 0;
-    uint32_t desc_rec = 0;
-};
-inline std::vector<SoccerExtraSlot> &soccer_extra_slots() {
-    static std::vector<SoccerExtraSlot> v;
-    return v;
-}
 inline int32_t &soccer_ball_count() {
     static int32_t n = 1;
     return n;
@@ -152,7 +140,6 @@ inline int32_t &soccer_ball_count() {
 inline void clear_multitarget_state() {
     gauntlet_hunt().clear();
     detention_hunt().clear();
-    soccer_extra_slots().clear();
     soccer_ball_count() = 1;
 }
 inline int32_t gauntlet_target_count() { return gauntlet_hunt().count(); }
