@@ -22,7 +22,7 @@ void f_0012A620_orig(void);
 void f_0012A680_orig(void);
 void f_0012A700_orig(void);
 void f_0012C898_orig(void);
-void f_00164218_orig(void);
+void port_00164218(void);
 void f_00111F10_orig(void);
 void f_00112A70_orig(void);
 void f_00112948_orig(void);
@@ -408,7 +408,7 @@ extern "C" void f_0012C898(void) {  // stats of a chassis; stops the game on an 
 }
 extern "C" void f_00164218(void) {  // class of a chassis
     if (mod_cars::car(mod_cars::guest_text(g_ee.r[4].uw[0], 32))) { g_ee.r[2].ud[0] = mod_cars::kClass; return; }
-    f_00164218_orig();
+    port_00164218();
 }
 extern "C" void f_00111F10(void) {  // loads what every race shares
     f_00111F10_orig();

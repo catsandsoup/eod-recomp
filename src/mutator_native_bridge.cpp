@@ -8,11 +8,13 @@
 #include "battle_driver.h"
 #include "netplay_names.h"
 #include "battle_layout.h"
+#include "match_control.h"
 #include "session_start.h"
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "platform/platform.h"
+
 
 #include <algorithm>
 #include <cmath>
@@ -161,6 +163,7 @@ void host_show_hud_banner(const char *text, int duration_ms) {
 
 void host_offline_world_construct(uint32_t description) {
     if (!g_ram || !description || (description & 3u) || description > EE_RAM_SIZE - battle_layout::setup_off(0x9A8u)) return;
+    match_control::start_event({});
     // Arena custom modes (Tips, Infection, DestructionWare, Fiesta)
     // require the Battle event template (0x18000224) for open-field respawns, AI, and weapons.
     // Never apply them onto retail Races, Derbies, or Career events.
@@ -171,6 +174,12 @@ void host_offline_world_construct(uint32_t description) {
     mutator::GametypeConfig preset_cfg;
     bool have_cfg = false;
     const PendingOfflineMatch &pending = session_pending_offline();
+    const int chosen = pending.active ? pending.gametype_preset : g_config.offline_gametype;
+    if (const char *event = mutator::preset_match(static_cast<uint8_t>(std::clamp(chosen, 0, 255))); *event) {
+        mutator::engine().clear_config();       // the last race's party mode, before the match looks for one
+        match_control::start_event(event);
+        return;
+    }
     if (pending.active) {
         if (pending.has_custom_mutator && !pending.mutator_json.empty()) {
             std::string err;
@@ -249,6 +258,7 @@ extern "C" void eod_live_link_bind_guest() {
     ops.pause_audio = ee_pause_audio;
     ops.resume_audio = ee_resume_audio;
     ops.set_live_ctrl = battle_driver_set_live_control;
+    ops.match_command = match_control::command;
     ops.get_live_ctrl = battle_driver_get_live_control;
     ops.set_free_cam_pose = eod_camera_set_free_pose;
     eod::live_link::set_guest_ops(ops);

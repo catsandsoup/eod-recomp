@@ -576,6 +576,7 @@ void tick_live_link_inputs() {
         }
     }
     for (const auto &k : release_keys) {
+        headless_controller::held_keys.set(k.vk, false);
         overlay_key(k.vk, false);
 #ifdef _WIN32
         if (k.post_win32_msg) {
@@ -841,7 +842,12 @@ struct PaintBridgeRegistrar {
             overlay_key(vk, true);
             held.insert(held.begin(), vk);
             std::lock_guard<std::mutex> lk(g_input_mu);
-            for (int k : held) g_pending_keys.push_back({k, frames, false});
+            for (int k : held) {
+                headless_controller::held_keys.set(k, true);
+                const auto same = std::find_if(g_pending_keys.begin(), g_pending_keys.end(), [&](const PendingKeyRelease &p) { return p.vk == k; });
+                if (same != g_pending_keys.end()) same->remaining_frames = std::max(same->remaining_frames, frames);   // still down: held longer
+                else g_pending_keys.push_back({k, frames, false});
+            }
             return true;
         };
         wops.input_idle = []() -> bool {

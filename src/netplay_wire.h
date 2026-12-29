@@ -66,6 +66,8 @@ constexpr size_t kLiveRows = 10;
 // Guest in the lobby -> host: event u32, on u8. The host then sends it the event as it does to a driver, and K_GO also
 // carries the race's tick u32 and clock f32. The watcher has no car: it sends nothing about the race.
 constexpr uint8_t K_WATCH = K_LIVE + 1;
+// Host -> guests: event u32, then one page of match::Match::write() (event_rules.h): rules, roles and scores of the match.
+constexpr uint8_t K_MATCH = K_WATCH + 1;
 // Chat from nobody: joined, left, wrecked, won.
 constexpr uint8_t kSystemChat = 254;
 // guest phase, reported in heartbeats

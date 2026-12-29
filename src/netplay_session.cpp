@@ -32,6 +32,7 @@ uint64_t kernel_vblank_count();
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
 #include "battle_driver.h"
+#include "match_hooks.h"
 #include "mutator_engine.h"
 #include "mutator_hooks.h"
 #include "mutator_presets.h"
@@ -53,6 +54,7 @@ uint64_t kernel_vblank_count();
 #include "session_start.h"
 #include "special_events.h"
 #include "battle_bots.h"
+#include "special_chassis.h"
 #include "netplay_trace.h"
 #include "netplay_referee.h"
 #include "netplay_towed.h"
@@ -2809,8 +2811,8 @@ game_frontend::Snapshot Session::snapshot() const {
         }
     }
     // Modes catalog: Retail + Party & Arena + Custom JSON
-    for (uint8_t pid = 1; pid < mutator::PRESET_CUSTOM_JSON; ++pid) {
-        if (!mutator::preset_offered(pid)) continue;
+    for (uint8_t pid = 1; pid < mutator::PRESET_COUNT; ++pid) {
+        if (!mutator::preset_offered(pid) || pid == mutator::PRESET_CUSTOM_JSON) continue;
         game_frontend::GameModeEntry me;
         me.id = "preset:" + std::to_string(pid);
         me.name = mutator::preset_label(pid);
@@ -2818,7 +2820,7 @@ game_frontend::Snapshot Session::snapshot() const {
         me.description = mutator::preset_description(pid);
         me.preset_id = pid;
         me.uses_weapons = mutator::preset_uses_weapons(pid);
-        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE);
+        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE || pid == mutator::PRESET_CROWN_RUN || pid == mutator::PRESET_BURN_THE_HAY);
         s.modes.push_back(std::move(me));
     }
     for (const auto &cg : catalog_cache::global().gametypes()) {
@@ -3168,9 +3170,13 @@ void Session::submit(game_frontend::Command c) {
             d.event_ai_count = std::max(d.event_ai_count, 1 + static_cast<int>(d.event_guest_mask.count()));
         d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
+            const std::string_view own = mutator::preset_match(d.gametype_preset);   // not one of the engine's: it stays out of it
+            if (!own.empty()) mutator::engine().clear_config();
+            match_control::start_event(own);
             mutator::GametypeConfig preset_cfg;
             std::string draft_err;
-            if (d.has_host_mutator_draft && !d.host_mutator_draft.custom_json.empty() &&
+            if (!own.empty()) {
+            } else if (d.has_host_mutator_draft && !d.host_mutator_draft.custom_json.empty() &&
                 mutator::parse_gametype_json(d.host_mutator_draft.custom_json, preset_cfg, draft_err)) {
                 mutator::engine().set_config(preset_cfg);
             } else if (mutator::build_preset(d.gametype_preset, preset_cfg)) {
@@ -4565,6 +4571,9 @@ void Session::poll() {
                     Writer ack; ack.u32(id); ack.u32(pkt.round_serial);
                     d.send_to(d.host_addr, K_MUTATOR_ROUND_ACK, d.my_id, ack);
                 }
+            } else if (kind == K_MATCH) {
+                const uint32_t id = r.u32();
+                if (r.ok && id == d.event_id && in_event_ && d.bound && d.go) match_control::receive(r);
             } else if (kind == K_MUTATOR_TRIGGER) {
                 const uint32_t id = r.u32();
                 mutator::TriggerSyncPacket pkt;
@@ -4986,6 +4995,12 @@ void Session::poll() {
                 }
             }
         }
+        // The match of a mode: rules, roles, scores (match_control.h).
+        if (in_event_ && d.bound && d.go)
+            for (const Writer &page : match_control::due(t)) {
+                Writer w; w.u32(d.event_id); w.b.insert(w.b.end(), page.b.begin(), page.b.end());
+                for (const auto &kv : d.peers) if (d.sees(kv.second)) d.send_to(kv.second.addr, K_MATCH, 0, w);
+            }
         if (in_event_ && d.bound && d.go && !d.abort_requested && !d.result_until && !d.standings.empty() && t - d.last_standings_send >= 200000) {
             d.last_standings_send = t;
             Writer w; w.u32(d.event_id); w.u32(++d.standings_serial);
@@ -5476,7 +5491,7 @@ std::array<uint8_t, EventCompletion::kSlots> Session::Impl::official_places(cons
     std::vector<std::pair<int64_t, uint8_t>> order;   // smallest first
     std::map<int, int> native;
     std::vector<int> verdict;
-    if (!standings.size() || ee_r32(kNativeEventType) == 0x2B02)   // a trailer race is won on points
+    if (!standings.size() || events::running().referee == events::Referee::Trailer)   // a trailer race is won on points
         if (race_results::referee_places(verdict, static_cast<uint32_t>(roster.size())))
             for (size_t i = 0; i < verdict.size(); ++i) native[int(i)] = verdict[i] > 0 ? verdict[i] : 1000;
     std::vector<Standing> lying = standings;
@@ -5955,7 +5970,7 @@ void Session::roster_pre(uint32_t description) {
         for (int pass = 0; pass < 2 && host_slot == count; ++pass)
             for (uint32_t i = 0; i < count; ++i) {
                 if (ee_r32(rec(i) + 0x68) == d.my_vehicle &&
-                    (pass || battle_bots_human_special(event_code, ee_r32(rec(i) + 0x6C)))) {
+                    (pass || special_chassis::drives(event_code, ee_r32(rec(i) + 0x6C)))) {
                     host_slot = i;
                     break;
                 }
@@ -6206,7 +6221,7 @@ void Session::race_frame() {
         // The host being out never stops the others. The referee, a real mode
         // timer or every driver being out closes the round.
         bool objective = false;
-        if (d.completion_mode == EventCompletionMode::Native || d.completion_mode == EventCompletionMode::Derby) objective = netplay_referee::ended(ee_r32(kNativeEventType));
+        if (d.completion_mode == EventCompletionMode::Native || d.completion_mode == EventCompletionMode::Derby) objective = events::over();
         if (d.completion_mode == EventCompletionMode::LastMan)
             for (const auto &car : d.standings) {
                 d.completion.record(car.slot, car.state, now);

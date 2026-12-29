@@ -14,7 +14,11 @@
 #include "eve_tracker.h"
 #include "grid_spawn.h"
 #include "mod_cars.h"
+#include "event_contract.h"
+#include "ring_spawn.h"
+#include "match_rules.h"
 #include "session_start.h"
+#include "special_chassis.h"
 #include "visual_car_list.h"
 
 #include "core/config.h"
@@ -22,6 +26,8 @@
 #include "core/memory.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -95,18 +101,11 @@ extern "C" void f_0012C158(void) {
     const uint32_t humans = ee_r32(kHumanCount);
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
-    // Capture/Downtown (34). Point-To-Point (0x08000217) runs P2PMaster, grown to kMaxCars (battle_layout kP2P*).
-    const bool flag_event = (event_type & 0xFFu) == 34u;
-    const bool soccer_event = ((event_type & 0xFFu) == 21u);
-    constexpr uint32_t kFlagMasterMaxCars = 20u;
-    constexpr uint32_t kSoccerMasterMaxCars = 10u; // SoccerMaster embeds two fixed 5-car team arrays (stride 0x15C)
+    const bool soccer_event = events::of(event_type).referee == events::Referee::Soccer;
     uint32_t max_drivers = netplay::max_drivers_for_event(
         event_type, battle_layout::kMaxCars);
-    if (flag_event) {
-        max_drivers = std::min(max_drivers, kFlagMasterMaxCars);
-    }
     if (soccer_event) {
-        max_drivers = std::min(max_drivers, kSoccerMasterMaxCars);
+        max_drivers &= ~1u;   // two equal teams
     }
     // "Battle (4 AI)" / "Battle (8 AI)": the humans plus that many AI, within the
     // ten cars native 0x12C158 already allows two humans. Their participant
@@ -316,34 +315,37 @@ extern "C" void f_00167A88(void) {
     ee_w32(master + battle_layout::kSpawnIndex, 0);
 }
 
-// The original picks a return spot by the average distance to everybody. With a full grid somebody may still stand on it:
-// then the spot with the most room is used.
-static float room_at(const float spot[3], uint32_t returning, uint32_t cars) {
-    float nearest = 1e9f;
-    for (uint32_t slot = 0; slot < cars; ++slot) {
-        const uint32_t car = slot == returning ? 0 : ee_r32(battle_layout::kParticipantTable + 4 * slot);
-        if (!car || (car & 3u) || car > EE_RAM_SIZE - 0x1C34) continue;
-        float d = 0;
-        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(car + 0x88 + 4 * i); float v; std::memcpy(&v, &bits, 4); d += (v - spot[i]) * (v - spot[i]); }
-        if (d < nearest) nearest = d;
-    }
-    return nearest;
-}
+// The original picks one of at most 16 return spots by the average distance to everybody. With a full grid somebody may
+// still stand on it: then the spot with the most room is used, and when all of them are taken, where cars started counts too.
 static void take_free_return_spot(uint32_t master, uint32_t returning) {
     constexpr uint32_t kFirst = 0x10, kStride = 0x44, kPosition = 0x24;
     constexpr float kClear = 7.0f * 7.0f;   // a bus and a car, end to end
-    const uint32_t spots = std::min<uint32_t>(ee_r32(master + battle_layout::kRespawnCount), 16), cars = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
-    const auto room = [&](uint32_t record) {
-        float p[3];
-        for (uint32_t i = 0; i < 3; ++i) { const uint32_t bits = ee_r32(record + kPosition + 4 * i); std::memcpy(&p[i], &bits, 4); }
-        return room_at(p, returning, cars);
-    };
+    const uint32_t spots = std::min<uint32_t>(ee_r32(master + battle_layout::kRespawnCount), 16), count = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), battle_layout::kCapacity);
+    const auto place = [](uint32_t a) { const uint32_t x = ee_r32(a), z = ee_r32(a + 8); return ring_spawn::Point{std::bit_cast<float>(x), std::bit_cast<float>(z)}; };
+    std::vector<ring_spawn::Point> cars, places;
+    for (uint32_t slot = 0; slot < count; ++slot) {
+        const uint32_t car = slot == returning ? 0 : ee_r32(battle_layout::kParticipantTable + 4 * slot);
+        if (car && !(car & 3u) && car <= EE_RAM_SIZE - 0x1C34) cars.push_back(place(car + 0x88));
+    }
     const uint32_t chosen = g_ee.r[2].uw[0];
     if (chosen < master + kFirst || chosen >= master + kFirst + spots * kStride) return;
-    float best = room(chosen);
-    if (best >= kClear) return;
-    for (uint32_t i = 0; i < spots; ++i)
-        if (const float r = room(master + kFirst + i * kStride); r > best) { best = r; g_ee.r[2].sd[0] = static_cast<int32_t>(master + kFirst + i * kStride); }
+    if (ring_spawn::roomiest(std::vector{place(chosen + kPosition)}, cars).clear2 >= kClear) return;
+    for (uint32_t i = 0; i < spots; ++i) places.push_back(place(master + kFirst + i * kStride + kPosition));
+    ring_spawn::Roomiest best = ring_spawn::roomiest(places, cars);
+    if (best.clear2 < kClear) {
+        std::vector<std::array<float, 12>> started;
+        places.clear();
+        for (uint32_t slot = 0; slot < count; ++slot)
+            if (float pose[12]; grid_spawn_pose(slot, pose)) started.push_back(std::to_array(pose)), places.push_back({pose[9], pose[11]});
+        if (const ring_spawn::Roomiest other = ring_spawn::roomiest(places, cars); other.clear2 > best.clear2) {
+            const uint32_t out = battle_layout::kScratch + 0x100;   // read before anything else runs
+            for (uint32_t i = 0; i < kStride / 4; ++i) ee_w32(out + 4 * i, i < 12 ? std::bit_cast<uint32_t>(started[static_cast<size_t>(other.place)][i]) : 0);
+            g_ee.r[2].sd[0] = static_cast<int32_t>(out);
+            std::fprintf(stderr, "[battle] all %u return spots are taken: car %u comes back where car %d started, %.1f m from the next car\n", spots, returning, other.place, std::sqrt(other.clear2));
+            return;
+        }
+    }
+    g_ee.r[2].sd[0] = static_cast<int32_t>(master + kFirst + static_cast<uint32_t>(best.place) * kStride);
 }
 
 extern "C" void f_001673B8(void) {
@@ -380,6 +382,14 @@ extern "C" void f_00167C70(void) {
     eod_battle_00167C70();
 }
 
+// Capture the flag starts everybody in one line, 8 m apart: 128 cars would reach half a kilometre each way. The line ends
+// after 20; the rest name a place on it again, so the start grid finds them ground near it (src/grid_spawn.cpp).
+extern "C" void port_00165230(void);
+extern "C" void f_00165230(void) {
+    if (const uint32_t car = arg_u32(2); car >= 20 && car < battle_layout::kMaxCars) g_ee.r[6].ud[0] = car % 20;
+    port_00165230();
+}
+
 namespace {
 // Native vehicle/driver tables (0x12A508 / 0x12A560): 0x54-byte records.
 // Vehicle: +4 number, +8 chassis name[32], +0x40 class (0 compact, 1 midsize,
@@ -402,6 +412,14 @@ bool same_text(uint32_t a, uint32_t b, uint32_t size) {
     return true;
 }
 } // namespace
+
+uint32_t world_seat_chassis(uint32_t seat) {
+    if (!ram_object(battle_description, battle_layout::setup_off(0x9A8)) || seat >= ee_r32(battle_description + battle_layout::setup_off(0x98C))) return 0;
+    const uint32_t number = ee_r32(battle_description + 0x2C + seat * 0x78 + 0x6C), vehicles = ee_r32(kVehicleTable), n = ee_r32(kVehicleCount);
+    if (n > 4096 || !ram_object(vehicles, n * kRecordStride)) return 0;
+    for (uint32_t i = 0; i < n; ++i) if (ee_r32(vehicles + i * kRecordStride + 4) == number) return vehicles + i * kRecordStride + 8;
+    return 0;
+}
 
 // Mixed classes for an added Battle (N AI) contest. Native 0x12AEF0 picks the
 // event's drivers from the Eve's DAVMap, whose drivers all match the Eve's
@@ -482,35 +500,11 @@ bool pending_field = false;
 uint32_t davmap_contest = 0xFFFFFFFFu;  // contest of the roster 0x12AEF0 is building
 }
 
-// Special-chassis table 0x3CBEE8 (4 x 0x14: event type, +4 per-difficulty, +8 humans drive it, +0xC every human,
-// +0x10 chassis name; read by 0x12C580 / 0x12C398 / 0x12C2F0). True when `vehicle` (table 0x3CBEE4, 0x54 each,
-// number +4, name +8) is the chassis an event of this type gives its humans (Gauntlet hearse, Detention bus).
-bool battle_bots_human_special(uint32_t event_type, uint32_t vehicle) {
-    uint32_t name = 0;
-    for (uint32_t i = 0; i < 4 && !name; ++i) {
-        const uint32_t e = 0x003CBEE8u + i * 0x14u;
-        if (event_type && ee_r32(e) == event_type && ee_r32(e + 8)) name = ee_r32(e + 0x10);
-    }
-    if (!name) return false;
-    const uint32_t table = ee_r32(0x003CBEE4u), count = ee_r32(0x00439704u);
-    for (uint32_t i = 0; i < count && i < 4096 && ram_object(table, (i + 1) * 0x54u); ++i) {
-        const uint32_t v = table + i * 0x54u;
-        if (ee_r32(v + 4) != vehicle) continue;
-        for (uint32_t k = 0; k < 32; ++k) {
-            const uint8_t a = ee_r8(v + 8 + k), b = ee_r8(name + k);
-            if (std::tolower(a) != std::tolower(b)) return false;
-            if (!a) return true;
-        }
-        return false;
-    }
-    return false;
-}
-
 // 0x12AEF0's 128-car fallback (tools/recomp.py inject 0x12B68C) skips chassis reserved for the humans.
 extern "C" int eod_davmap_human_special(uint32_t chassis) {
     const uint32_t cp = davmap_contest < battle_layout::kContestCapacity
         ? battle_layout::kContestTable + davmap_contest * battle_layout::kContestStride : 0;
-    return cp && ram_object(cp, 0x14) && battle_bots_human_special(ee_r32(cp + 8), chassis);
+    return cp && ram_object(cp, 0x14) && special_chassis::drives(ee_r32(cp + 8), chassis);
 }
 
 extern "C" void f_0012AEF0(void) {
@@ -677,6 +671,37 @@ void name_repeated_drivers(uint32_t description) {
     }
     if (renamed) std::fprintf(stderr, "[roster] %d repeated drivers named (field of %d)\n", renamed, n);
 }
+
+// Gauntlet and Detention with several targets, or without people: the game gives the hearse / bus to humans only, so
+// computer drivers take the wheel of the missing ones. The event then picks its targets by the car they sit in
+// (choose_targets, src/decomp_asymmetric_events.cpp). Online the host's grid already carries them.
+void seat_hunted_drivers(uint32_t description) {
+    using namespace decomp_battle;
+    if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const uint32_t type = ee_r32(description + battle_layout::setup_off(0x9A4));
+    if (type != special_chassis::kGauntlet && type != special_chassis::kDetention) return;
+    const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
+    if (online && !(netplay_hooks::is_host && netplay_hooks::is_host())) return;
+    uint32_t hunted = 0;
+    if (!special_chassis::vehicle(type, hunted)) return;
+    const int n = std::min<int>(static_cast<int>(ee_r32(description + kDescOffCarCount)), static_cast<int>(battle_layout::kSetupCapacity));
+    const auto record = [&](int i) { return description + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride; };
+    const auto person = [&](int i) {
+        if (online && netplay_hooks::player_seat && netplay_hooks::player_seat(static_cast<uint32_t>(i))) return true;
+        const int32_t id = static_cast<int32_t>(ee_r32(record(i) + kCarOffDriverId));
+        for (uint32_t h = 0; h < ee_r32(kHumanCount) && h < 8; ++h)
+            if (static_cast<int32_t>(ee_r32(kHumanTable + h * kRecordStride + 4)) == id) return true;
+        return id < 0;  // a ghost
+    };
+    int missing = n > 1 ? match_rules::target_count(n, 1) : 0;
+    for (int i = 0; i < n; ++i) missing -= special_chassis::drives(type, ee_r32(record(i) + 0x6C));
+    for (int i = 0; i < n && missing > 0; ++i) {
+        if (person(i) || special_chassis::drives(type, ee_r32(record(i) + 0x6C))) continue;
+        ee_w32(record(i) + 0x6C, hunted);
+        std::fprintf(stderr, "[roster] computer driver in seat %d takes the hunted car %u\n", i, hunted);
+        --missing;
+    }
+}
 }  // namespace
 
 extern "C" void f_001116E0(void) {
@@ -697,6 +722,7 @@ extern "C" void f_001116E0(void) {
     if (std::exchange(pending_field, false)) mod_cars::assign_field(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_pre(description);
     keep_eve_field(description);
+    seat_hunted_drivers(description);
     eod_battle_001116E0();
     name_repeated_drivers(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_post(description);

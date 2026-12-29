@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "battle_layout.h"
+#include "event_contract.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "added_car_files.h"
@@ -81,12 +82,11 @@ bool master_places(std::vector<int> &place, uint32_t cars, bool verdict = false)
     bool asymmetric = false;
     for (uint32_t i = 0; i < cars; ++i) asymmetric |= ee_r32(buf + kRecords + i * kRecordStride + 8) != 0;
     if (!asymmetric) return false;
-    const uint32_t vtable = ee_r32(master);
-    constexpr uint32_t kGauntletMasterVtable = 0x003F4B08u;
+    const bool gauntlet = events::running().referee == events::Referee::Gauntlet;
     bool escaped = false;
     for (uint32_t i = 0; i < cars; ++i) {
         const int score = (int)ee_r32(buf + kRecords + i * kRecordStride + 4);
-        escaped |= (vtable == kGauntletMasterVtable) ? (score >= 100) : (score > 0);
+        escaped |= gauntlet ? (score >= 100) : (score > 0);
     }
     for (uint32_t i = 0; i < cars; ++i) {
         const bool hunter = ee_r32(buf + kRecords + i * kRecordStride + 8) != 0;

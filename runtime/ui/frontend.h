@@ -281,7 +281,7 @@ public:
     void resolve_seats();                 // every seat's car name to its vehicle number, once the game has listed its cars
     int paint_count(int seat) const;
     int rules_changed() const;            // custom rules that differ from the mode's own
-    bool custom_rules_apply() const { return offline_preset_ > 0 || offline_event_ == "Battle"; }  // the engine runs them on a Battle
+    bool custom_rules_apply() const;  // the engine runs them on a Battle, unless the mode has a match of its own
     std::string save_mode();              // keeps the rules as "My mode N"; returns the name
     int car_browser_seat() const { return car_browser_seat_; }
     std::vector<std::string> events_on(const std::string &track) const;  // the modes the game has on that track

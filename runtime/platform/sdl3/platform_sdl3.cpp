@@ -261,7 +261,11 @@ bool eod_is_paintkit_painting_active() {
 
 void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
     out->connected = true;
-    if (g_headless) return;
+    bool agent = false;
+#ifndef EOD_DISPLAY_BACKEND_TEST
+    agent = headless_controller::enabled() && headless_controller::held_keys.used;
+#endif
+    if (g_headless && !agent) return;
     keyboard_input::Keys keys{};
     bool embedded_input = false;
 #ifndef EOD_DISPLAY_BACKEND_TEST
@@ -272,9 +276,12 @@ void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
         const bool *physical = SDL_GetKeyboardState(nullptr);
         for (const auto &m : g_keyboard_scancodes) keys[m.first] = physical[m.second];
     }
+#ifndef EOD_DISPLAY_BACKEND_TEST
+    if (agent) for (size_t vk = 0; vk < headless_controller::held_keys.down.size(); ++vk) if (headless_controller::held_keys.down[vk]) keys[vk] = true;
+#endif
     const bool paintkit_active = eod_is_paintkit_painting_active();
     *out = g_keyboard.read(keys, ctx, g_config.keyboard_layout == "racing", g_key_map,
-                           input_focused(), paintkit_active);
+                           agent || input_focused(), paintkit_active);
     if (g_key_timing_pending && g_key_timing_lines < 256) {
         uint64_t now = SDL_GetTicksNS();
         fprintf(stderr, "[input-timing] keyboard_sample buttons=%04x event_age_us=%llu\n", out->buttons,
@@ -924,7 +931,8 @@ void platform_get_pad(int port, HostPadState *out) {
 #ifndef EOD_DISPLAY_BACKEND_TEST
     // Let the same headless controller operate retail garage menus on the
     // gameplay side of the overlay handoff. The capture guard above still wins.
-    if (g_headless || headless_controller::virtual_pads()) headless_controller::poll(port, out);
+    if ((g_headless || headless_controller::virtual_pads()) &&
+        !(port == sdl_input::keyboard_port() && headless_controller::held_keys.used && headless_controller::tap_queue(port).idle())) headless_controller::poll(port, out);
 #endif
     // EOD_PAD_SCRIPT / EOD_PAD_SCRIPT1 (automated tests) replace the port
     if (!pad_script_state(port, out)) {

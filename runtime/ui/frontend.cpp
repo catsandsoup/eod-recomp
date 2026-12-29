@@ -246,6 +246,11 @@ std::string Menu::track_for(const std::string &event, const std::string &wish) c
 }
 
 void Menu::fit_event_to_track() {
+    if (!mutator::preset_fits(static_cast<uint8_t>(offline_preset_), offline_custom_map_.empty() ? offline_track_ : "")) {
+        offline_preset_ = mutator::PRESET_STANDARD;
+        sync_draft_from_preset(mutator::PRESET_STANDARD);
+        push_mutator_draft();
+    }
     if (!offline_custom_map_.empty() || retail_track_offers(offline_track_, offline_event_)) return;
     if (offline_preset_ > 0) {  // the party modes are played on a Battle
         offline_preset_ = mutator::PRESET_STANDARD;
@@ -391,8 +396,11 @@ std::vector<Menu::BrowserItem> Menu::browser_items() const {
             {mutator::PRESET_DESTRUCTIONWARE, "Woodly",      true},
             {mutator::PRESET_INFECTION,       "Hastings",    false},
             {mutator::PRESET_FIESTA_ROULETTE, "Ashland", false},
+            {mutator::PRESET_CROWN_RUN,       "Gilroy",      true},
+            {mutator::PRESET_BURN_THE_HAY,    "Mankato",     true},
         };
         for (const auto &p : kParty) {
+            if (!mutator::preset_offered(p.preset)) continue;
             BrowserItem it;
             it.id = "preset:" + std::to_string(p.preset);
             it.title = mutator::preset_label(p.preset);
@@ -530,7 +538,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
     if (it.id.compare(0, 7, "preset:") == 0) {
         offline_preset_ = it.preset_id;
         offline_event_ = "Battle";
-        if (!retail_track_offers(offline_track_, offline_event_)) { offline_track_ = track_for(offline_event_, it.track_art); offline_custom_map_.clear(); }
+        if (!retail_track_offers(offline_track_, offline_event_) || !mutator::preset_fits(static_cast<uint8_t>(it.preset_id), offline_custom_map_.empty() ? offline_track_ : "")) { offline_track_ = track_for(offline_event_, it.track_art); offline_custom_map_.clear(); }
         sync_draft_from_preset(it.preset_id);
         push_mutator_draft();
     } else if (it.id.compare(0, 7, "retail:") == 0) {
@@ -784,6 +792,9 @@ void Menu::leave_home(Effects &fx) {
     fx.sound = Sound::Back;
 }
 
+bool Menu::custom_rules_apply() const {
+    return (offline_preset_ > 0 || offline_event_ == "Battle") && !*mutator::preset_match(static_cast<uint8_t>(offline_preset_));
+}
 void Menu::push_mutator_draft() {
     mutator::GametypeConfig cfg;
     std::string err;

@@ -336,6 +336,8 @@ INJECT_BEFORE = {
     0x00200C2C: (0xDFBF0070, "eod_awards_fix_humans(R[19].uw[0]);", []),
     0x00200D7C: (0xDFBF0070, "eod_awards_fix_humans(R[19].uw[0]);", []),
     0x00201BB8: (0x3C02003D, "if (R[5].sw[0] > %d) R[5].sd[0] = %d;" % (BATTLE["kAwardsEntries"], BATTLE["kAwardsEntries"]), []),
+    # RaceSetParticipantResult(slot, place): slot 20 and up wrote over the next fields and records.
+    0x002018E0: (0x3C02003D, "if (R[4].uw[0] >= %du) return;" % BATTLE["kAwardsEntries"], []),
     # DAVMap generic drivers (0x12AEF0): the retail roster holds fewer named drivers than a big grid needs
     # and the best-ranked search (0x12B530) fails forever once every one is used. Clear the used flags
     # (sp+0x19C -> flags, a3 candidates) and search again so drivers repeat instead.

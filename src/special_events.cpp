@@ -310,6 +310,7 @@ struct Cut {
 // settings are those of the closest event the disc does list.
 constexpr const char *kEverywhere = "Anoka Ashland Baxter Dennison Dundas Eagan Gilroy Hampton Hastings Kenyon Mankato Welch Woodly";
 constexpr const char *kAllButWelch = "Anoka Ashland Baxter Dennison Dundas Eagan Gilroy Hampton Hastings Kenyon Mankato Woodly";  // Welch has no trailer or figure-8 layout
+constexpr uint32_t kEverythingRace = 0x00142928;
 constexpr Cut kCut[] = {
     {{"Stunt Man", "stuntman", 0x0C00011B, "Take every jump and ring before time runs out."}, "Ashland Baxter Dennison Eagan Hampton Hastings Kenyon Mankato Woodly",
      "time_limit=120;max_cars=1;laps=1;draw_helper_arrow=yes"},
@@ -317,6 +318,8 @@ constexpr Cut kCut[] = {
     {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=40;max_cars=10"},
     {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=40;max_cars=14"},
     {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=50;max_cars=8"},
+    // Not from the disc: its trailer, whip-around and shortcut flags in one type, on the jump course.
+    {{"Everything Race", "everything_race", kEverythingRace, "Trailers, jumps and the shortcut, and you turn around every lap. Finish first to win."}, kAllButWelch, "external_table=c_jump_race;laps=30;max_cars=8"},
 };
 
 const Cut *cut(const std::string &event) {
@@ -407,7 +410,15 @@ void list_stunt_man() {
     constexpr uint32_t kEnd = 0x003C3BFC, kStuntMan = 0x003C3C08;  // {type, name, shown name}
     if (ee_r32(kEnd)) return;
     for (uint32_t i = 0; i < 12; i += 4) ee_w32(kEnd + i, ee_r32(kStuntMan + i));
-    ee_w32(kStuntMan, 0);
+    // After it, over the ones that stay dropped: the types that are ours.
+    const uint32_t text = kStuntMan + 24;
+    static constexpr char kName[] = "everything_race", kShown[] = "Everything Race";
+    put_text(text, kName);
+    put_text(text + 16, kShown);
+    ee_w32(kStuntMan, kEverythingRace);
+    ee_w32(kStuntMan + 4, text);
+    ee_w32(kStuntMan + 8, text + 16);
+    ee_w32(kStuntMan + 12, 0);
 }
 
 void load_selected() {

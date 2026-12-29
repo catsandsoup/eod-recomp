@@ -10,6 +10,7 @@
 //
 // EOD_POKE=addr=value,... (hex, 32-bit words) writes arbitrary words every
 // vblank (testing patches).
+#include "match_hooks.h"
 #include "../runtime/core/host_file.h"
 #include <atomic>
 #include <cctype>
@@ -302,9 +303,10 @@ extern "C" void f_0018AFE0(void) {
 // Native car setup copies the driver identity to car+1E0 (50 = human).
 // This covers P1-P4 regardless of world slot, leaving AI damage native.
 // Existing damage and already detached panels are not repaired.
-static bool invincible_human(uint32_t car) {
+static bool invincible_human(uint32_t car, int by = -1) {
     if (!car || (car & 3) || car > EE_RAM_SIZE - 0x1E4) return false;
     if (mutator_hooks::car_invincible(car)) return true;
+    if (match_hooks::damage && match_hooks::damage(by, static_cast<int>(ee_r32(car + 0x1DC)), 1.0f) <= 0) return true;
     return netplay_hooks::rule(netplay_hooks::Invincible, g_config.cheat_invincible) &&
         (ee_r32(car + 0x1E0) == 0x50 ||
         (netplay_hooks::remote_driver_car && netplay_hooks::remote_driver_car(car)));
@@ -317,7 +319,7 @@ extern "C" void f_0018AD20(void) {
 extern "C" void car_apply_collision_damage(void);  // 0x18CA98 as readable C++ (src/car_damage.cpp)
 extern "C" void f_0018CA98(void) {
     const uint32_t car = g_ee.r[4].uw[0];
-    if (!invincible_human(car)) {
+    if (!invincible_human(car, g_ee.r[8].sw[0])) {
         if (const auto *slot_st = mutator_hooks::state_for_car(car)) {
             const uint32_t saved_cheats = ee_r32(0x003C4190);
             uint32_t masked = saved_cheats;
@@ -351,6 +353,7 @@ extern "C" void f_001B5840(void) {
     race_census();
     race_results::tick();
     if (mutator_hooks::on_world_tick) mutator_hooks::on_world_tick();
+    if (match_hooks::step) match_hooks::step();
     const uint32_t flags = ee_r32(0x003C4190);
     // The inline feat targets the selected driver, not every world car:
     // 1B5C00 indexes 485230 by 485280; driver+4 is its car.
@@ -475,6 +478,7 @@ extern "C" void f_0018F2A8(void) {
     } else if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) < 4) {
         pie_update_split_seat(car, ee_r32(driver + 0x34));
     }
+    if (car && match_hooks::driven) match_hooks::driven(car, false);
     const auto *slot_st = (car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) ? mutator_hooks::state_for_car(car) : nullptr;
     const bool turbo_allowed = slot_st
         ? ((slot_st->feat_bits & mutator::FB_TURBO) != 0)
@@ -600,8 +604,14 @@ extern "C" void f_0017E000(void) {
             last_state = state; last_held = held;
         }
     }
-    const uint32_t iface = arg_u32(0), car = arg_u32(1), input = arg_u32(2);
+    const uint32_t iface = arg_u32(0), car = arg_u32(1);
+    uint32_t input = arg_u32(2);
     if (mutator_hooks::suppress_weapons) return;
+    if (match_hooks::may_fire && chicken_weapon::valid(car, 0x1E4) && !match_hooks::may_fire(static_cast<int>(ee_r32(car + 0x1DC)))) {
+        input = battle_layout::kScratch + 0x3F0;   // nobody pulls the trigger; what is in the air flies on and it reloads
+        ee_w32(input, 0);
+        g_ee.r[6].ud[0] = input;
+    }
     const int authority = netplay_hooks::chicken_authority ? netplay_hooks::chicken_authority() : -1;
     if (authority >= 0 && netplay_car::is_puppet(car)) return;
     const bool capture = authority >= 0 && netplay_hooks::chicken_launch &&
@@ -912,7 +922,7 @@ void game_patches_vblank() {
 static bool g_order_given = false;
 // Referees look for people by car type: the one everybody hunts, the last person in a derby. Online a computer marks
 // only its own player as one, and each would then referee a different event.
-extern "C" void f_001D97B0_orig(void);
+extern "C" void port_001D97B0(void);
 extern "C" void f_001D97B0(void) {
     const uint32_t setup = g_ee.r[4].uw[0];
     std::vector<uint32_t> types;
@@ -924,30 +934,30 @@ extern "C" void f_001D97B0(void) {
             if (types[i] == 0x51 && netplay_hooks::player_seat(i)) ee_w32(type_at(i), 0x50);
         }
     }
-    f_001D97B0_orig();
+    port_001D97B0();
     for (uint32_t i = 0; i < types.size(); ++i) ee_w32(type_at(i), types[i]);
 }
 
-extern "C" void f_001BB680_orig(void);
+extern "C" void port_001BB680(void);
 extern "C" void f_001BB680(void) {   // may car a0 pass car a1
     if (g_order_given) { g_ee.r[2].ud[0] = 0; return; }
-    f_001BB680_orig();
+    port_001BB680();
 }
-extern "C" void f_001B7560_orig(void);
+extern "C" void port_001B7560(void);
 extern "C" void f_001B7560(void) {
     const uint32_t cars = ee_r32(0x0048522C);
-    if (!netplay_hooks::race_order || !netplay_hooks::event_active || !netplay_hooks::event_active() || cars < 2 || cars > battle_layout::kMaxCars) { f_001B7560_orig(); return; }
+    if (!netplay_hooks::race_order || !netplay_hooks::event_active || !netplay_hooks::event_active() || cars < 2 || cars > battle_layout::kMaxCars) { port_001B7560(); return; }
     uint32_t order[battle_layout::kMaxCars], driver[battle_layout::kMaxCars];
     for (uint32_t i = 0; i < cars; ++i) {
         order[i] = ee_r32(battle_layout::kContestRankA + 4 * i);
         driver[i] = ee_r32(battle_layout::kDriverTable + 4 * i);
-        if (!driver[i] || (driver[i] & 3) || driver[i] > EE_RAM_SIZE - 0x100) { f_001B7560_orig(); return; }
+        if (!driver[i] || (driver[i] & 3) || driver[i] > EE_RAM_SIZE - 0x100) { port_001B7560(); return; }
     }
     const auto saved = g_ee;
     const auto passes = [&](uint32_t a, uint32_t b) {
         if (a >= cars || b >= cars) return false;
         g_ee.r[4].ud[0] = a; g_ee.r[5].ud[0] = b;
-        f_001BB680_orig();
+        port_001BB680();
         if (!g_ee.r[2].ud[0]) return false;
         const uint32_t da = driver[a], db = driver[b];
         if (!ee_r32(da + 0x3C) && !ee_r32(db + 0x3C)) {
@@ -966,6 +976,6 @@ extern "C" void f_001B7560(void) {
     netplay_hooks::race_order(order, cars);
     for (uint32_t i = 0; i < cars; ++i) ee_w32(battle_layout::kContestRankA + 4 * i, order[i]);
     g_order_given = true;
-    f_001B7560_orig();
+    port_001B7560();
     g_order_given = false;
 }

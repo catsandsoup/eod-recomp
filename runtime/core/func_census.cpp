@@ -18,16 +18,21 @@ struct Census {
     uint64_t start_vb = 0, frames = 0;
     uint64_t first_vb = 0, last_vb = 0;  // vblanks seen while counting
     bool started = false, written = false;
+    bool races = false;               // EOD_FUNC_CENSUS_RACES: only while a race setup is alive
+    std::vector<uint32_t> before;     // the counts when that began; empty between races
+    std::vector<uint64_t> in_races;   // what the finished ones added up to
 };
 Census *g_state = nullptr;
 
 void write_dump() {
     Census &c = *g_state;
     if (c.written || !g_ee_census) return;
-    c.written = true;
-    std::vector<std::pair<uint32_t, uint32_t>> rows;
-    for (uint32_t i = 0; i < kSlots; i++)
-        if (g_ee_census[i]) rows.emplace_back(kBase + (i << 2), g_ee_census[i]);
+    c.written = !c.races;
+    std::vector<std::pair<uint32_t, uint64_t>> rows;
+    for (uint32_t i = 0; i < kSlots; i++) {
+        const uint64_t n = c.races ? c.in_races[i] + (c.before.empty() ? 0u : g_ee_census[i] - c.before[i]) : g_ee_census[i];
+        if (n) rows.emplace_back(kBase + (i << 2), n);
+    }
     std::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) {
         return a.second != b.second ? a.second > b.second : a.first < b.first;
     });
@@ -41,13 +46,15 @@ void write_dump() {
                     "# measured_vblanks %llu\n# functions %zu\n",
                  c.label.empty() ? "-" : c.label.c_str(), (unsigned long long)c.first_vb,
                  (unsigned long long)c.last_vb, (unsigned long long)measured, rows.size());
-    for (const auto &r : rows) std::fprintf(f, "0x%08X %u\n", r.first, r.second);
+    for (const auto &r : rows) std::fprintf(f, "0x%08X %llu\n", r.first, (unsigned long long)r.second);
     std::fclose(f);
-    std::fprintf(stderr, "[census] %zu functions over %llu vblanks -> %s\n", rows.size(),
+    if (!c.races) std::fprintf(stderr, "[census] %zu functions over %llu vblanks -> %s\n", rows.size(),
                  (unsigned long long)measured, c.path.c_str());
 }
 
-void at_exit() { func_census_flush(); }
+void at_exit() {
+    if (!g_state->races || g_state->started) func_census_flush();  // the launcher inherits the setting and never runs a race
+}
 
 uint64_t env_u64(const char *name) {
     const char *e = std::getenv(name);
@@ -69,6 +76,8 @@ struct Init {
         g_state->start_vb = env_u64("EOD_FUNC_CENSUS_START_VB");
         g_state->frames = env_u64("EOD_FUNC_CENSUS_FRAMES");
         g_ee_census = static_cast<uint32_t *>(std::calloc(kSlots, sizeof(uint32_t)));
+        g_state->races = env_u64("EOD_FUNC_CENSUS_RACES") != 0;
+        if (g_state->races) g_state->in_races.assign(kSlots, 0);
         std::atexit(at_exit);
         std::fprintf(stderr, "[census] counting guest functions -> %s (start vb %llu, frames %llu)\n", path,
                      (unsigned long long)g_state->start_vb, (unsigned long long)g_state->frames);
@@ -90,7 +99,23 @@ void func_census_vblank_slow(uint64_t vb) {
         c.first_vb = vb;
     }
     c.last_vb = vb;
+    if (c.races) {  // a game that is closed or crashes still leaves its last ten seconds behind
+        if (!c.before.empty() && vb % 600 == 0) write_dump();
+        return;
+    }
     if (c.frames && vb - c.first_vb >= c.frames) write_dump();
+}
+
+void func_census_race(bool begins) {
+    if (!g_state || !g_state->races || !g_ee_census || begins != g_state->before.empty()) return;
+    Census &c = *g_state;
+    if (begins) {
+        c.before.assign(g_ee_census, g_ee_census + kSlots);
+        return;
+    }
+    for (uint32_t i = 0; i < kSlots; i++) c.in_races[i] += g_ee_census[i] - c.before[i];
+    c.before.clear();
+    write_dump();
 }
 
 void func_census_flush() {

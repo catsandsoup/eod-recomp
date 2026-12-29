@@ -70,7 +70,9 @@ extern EEState g_ee;
  * "MemAlloc(...): exceeded stack" crash). Host pages are committed only when touched (calloc of
  * a large block is lazily zero-mapped), so memory use grows with what the game actually uses.
  * Must stay a power of two (DMA masks with EE_RAM_SIZE - 1) and below 0x10000000 (I/O space). */
+#ifndef EE_RAM_SIZE  /* 0 in decomp_parity_test: every access goes through the ee_*_slow functions */
 #define EE_RAM_SIZE 0x08000000u
+#endif
 
 extern uint8_t *g_ram;   /* guest main memory (+ guard) */
 

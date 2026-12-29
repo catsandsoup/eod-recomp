@@ -45,7 +45,7 @@ void toggle_from_input(const char *) { ++input_toggles; }
 // Mock native functions
 extern "C" void f_001244A8();
 extern "C" void f_001244A8_orig() {}
-extern "C" void f_001384C0_orig(void) {}
+extern "C" void port_001384C0(void) {}
 extern "C" void f_00165E10_orig() { std::abort(); }
 extern "C" void eod_online_sim_00165E10() { f_00165E10_orig(); }
 extern "C" void car_setup_damage_and_panels() { std::abort(); }
@@ -89,9 +89,9 @@ extern "C" void f_0018F2A8_orig() {
 }
 extern "C" void decomp_human_driver_update() { f_0018F2A8_orig(); }
 extern "C" void f_001A2D20_orig() {}
-extern "C" void f_001B7560_orig() {}
-extern "C" void f_001BB680_orig() {}
-extern "C" void f_001D97B0_orig() {}
+extern "C" void port_001B7560() {}
+extern "C" void port_001BB680() {}
+extern "C" void port_001D97B0() {}
 extern "C" void eod_battle_001A2D20(void) { f_001A2D20_orig(); }
 extern "C" void f_001671E8() {}
 bool battle_bots_is_ai_slot(uint32_t) { return false; }

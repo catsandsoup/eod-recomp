@@ -320,7 +320,8 @@ endif()
 option(EOD_FUNC_CENSUS "compile the EOD_FUNC_CENSUS guest function census hook" ${_eod_census_default})
 if(EOD_FUNC_CENSUS)
   target_compile_definitions(eod_gen PRIVATE EE_FUNC_CENSUS)
-  set_property(SOURCE ${CMAKE_SOURCE_DIR}/runtime/core/func_census.cpp APPEND PROPERTY COMPILE_DEFINITIONS EE_FUNC_CENSUS)
+  file(GLOB _eod_ports CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/decomp/*.cpp)
+  set_property(SOURCE ${CMAKE_SOURCE_DIR}/runtime/core/func_census.cpp ${_eod_ports} APPEND PROPERTY COMPILE_DEFINITIONS EE_FUNC_CENSUS)
 endif()
 target_include_directories(eod_gen PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${GEN_DIR})
 
@@ -502,6 +503,21 @@ if(BUILD_TESTING)
   target_include_directories(battle_navigation_test PRIVATE src)
   add_test(NAME battle_course_navigation COMMAND battle_navigation_test)
   set_tests_properties(battle_course_navigation PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
+  add_executable(ring_spawn_test tests/ring_spawn_test.cpp)
+  target_include_directories(ring_spawn_test PRIVATE src)
+  add_test(NAME RingSpawn COMMAND ring_spawn_test)
+  add_executable(derby_rules_test tests/derby_rules_test.cpp)
+  target_include_directories(derby_rules_test PRIVATE src)
+  add_test(NAME DerbyRules COMMAND derby_rules_test)
+  add_executable(ai_intent_test tests/ai_intent_test.cpp src/ai_intent.cpp src/ai_ground.cpp)
+  target_include_directories(ai_intent_test PRIVATE src)
+  add_test(NAME AiIntent COMMAND ai_intent_test)
+  add_executable(event_rules_test tests/event_rules_test.cpp src/event_rules.cpp src/match_script.cpp src/ai_intent.cpp src/ai_ground.cpp)
+  target_include_directories(event_rules_test PRIVATE runtime runtime/include src tools/editor/third_party)
+  add_test(NAME EventRules COMMAND event_rules_test)
+  add_executable(match_red_team_test tests/match_red_team_test.cpp src/event_rules.cpp src/match_script.cpp src/ai_intent.cpp src/ai_ground.cpp)
+  target_include_directories(match_red_team_test PRIVATE runtime runtime/include src tools/editor/third_party)
+  add_test(NAME MatchRedTeam COMMAND match_red_team_test)
   add_executable(battle_events_test tests/battle_events_test.cpp src/battle_events.cpp)
   target_include_directories(battle_events_test PRIVATE runtime runtime/include src)
   add_test(NAME battle_event_resources COMMAND battle_events_test)
@@ -743,6 +759,13 @@ if(BUILD_TESTING)
     set(EOD_RACE_TRAILER_CHAIN_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_race_trailer_chain_test_gen)
     set(EOD_RACE_TRAILER_CHAIN_TEST_SOURCES
       ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_010.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_011.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_012.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_013.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_014.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_016.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_017.c
+      ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_018.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_019.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_028.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_029.c
@@ -750,13 +773,13 @@ if(BUILD_TESTING)
       ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}/rec_046.c)
     add_custom_command(OUTPUT ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
-        --only 13F3F0,13FB08,1402D0,140358,140608,140718,140860,140D38,140E18,141310,141430,1415E8,1418C0,141930,141AA8,141B08,174710,1747D8,174860,174A98,174B20,174BC0,174C40,174D28,174DB8,174FC0,174FD8,175150,175190,1AD7F8,1AE188,1AE2C8,1DAE68,1DB2B0,1DB2D8,1DB300,1DB360,1DB438,1DB9B0,1DB9E0,1DBCD8,2149E8
+        --only 1D97B0,1DA4E8,1DA528,141680,144858,141870,141868,14ED10,14ECF0,149F38,149EF8,1582C8,1582C0,153770,153768,159DE8,159DD8,161C80,161C78,140CE0,140CD8,164D30,164D18,166438,166460,167FC8,167FB8,16FDB0,16FD88,174BA8,174BA0,13F3F0,13FB08,1402D0,140358,140608,140718,140860,140D38,140E18,141310,141430,1415E8,1418C0,141930,141AA8,141B08,174710,1747D8,174860,174A98,174B20,174BC0,174C40,174D28,174DB8,174FC0,174FD8,175150,175190,1AD7F8,1AE188,1AE2C8,1DAE68,1DB2B0,1DB2D8,1DB300,1DB360,1DB438,1DB9B0,1DB9E0,1DBCD8,2149E8
         --out ${EOD_RACE_TRAILER_CHAIN_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_race_trailer_chain_test tools/tests/decomp_race_trailer_chain_test.cpp
-      src/decomp_race_trailer_chain.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_race_trailer_chain.cpp src/event_contract.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES})
     target_include_directories(eod_decomp_race_trailer_chain_test PRIVATE runtime runtime/include src)
     add_test(NAME DecompRaceTrailerChain COMMAND eod_decomp_race_trailer_chain_test)
@@ -799,13 +822,13 @@ if(BUILD_TESTING)
       ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}/rec_036.c)
     add_custom_command(OUTPUT ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py
-        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0,147AF0,149A10,149BF8,149C20,149F08,149F90,14A0E8,159B60,164E60,165E88,165F08,166468,166480,166708,1DA018,15A4E8
+        --only 147920,165D20,13F780,14B1F0,1645B0,1597E8,166F48,1675C0,147AF0,149A10,149BF8,149C20,149F08,149F90,14A0E8,159B60,164E60,165E88,165F08,166468,166480,166708,1DA018,15A4E8,147BF8,147CD0,149AD8,1662B8,166A38,165F58,1660A0,166918,165C98,165CE8,165E80,165EC0,165ED0,165ED8,165EF0,166200,166208,166218,1663D8,166438,166460,166950,1669A8,1669B0,1669B8,1669C0,1669C8,1669D0,1669D8,166A00,166AF8
         --out ${EOD_ASYMMETRIC_EVENTS_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_asymmetric_events_test tools/tests/decomp_asymmetric_events_test.cpp
-      src/decomp_asymmetric_events.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_asymmetric_events.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES})
     target_include_directories(eod_decomp_asymmetric_events_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -818,6 +841,53 @@ if(BUILD_TESTING)
       src/decomp_asymmetric_events.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c)
     target_include_directories(multitarget_asymmetric_events_test PRIVATE runtime runtime/include src)
     add_test(NAME MultiTargetAsymmetricEvents COMMAND multitarget_asymmetric_events_test)
+
+    # Every port of src/decomp/ against its original on random worlds. The list of ports is the DECOMP_PORT lines themselves.
+    file(GLOB EOD_PORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/decomp/*.cpp)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${EOD_PORT_SOURCES})
+    set(EOD_PORT_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_parity_test_gen)
+    set(EOD_PORT_ADDRESSES)
+    set(EOD_PORT_LIST "")
+    foreach(source ${EOD_PORT_SOURCES})
+      file(STRINGS ${source} lines REGEX "^DECOMP_PORT")
+      foreach(line ${lines})
+        string(REGEX REPLACE "^DECOMP_PORT(_INSIDE)?.00([0-9A-F]+).*" "\\2" address "${line}")
+        list(APPEND EOD_PORT_ADDRESSES ${address})
+        string(APPEND EOD_PORT_LIST "PORT(00${address})\n")
+      endforeach()
+    endforeach()
+    file(CONFIGURE OUTPUT ${EOD_PORT_TEST_GEN}/decomp_parity_ports.inc CONTENT "${EOD_PORT_LIST}" @ONLY)
+    set(EOD_PORT_ORIGINALS)
+    foreach(source ${GEN_SOURCES})
+      file(STRINGS ${source} lines REGEX "^void f_[0-9A-F]+_orig.void. ")
+      set(wanted FALSE)
+      foreach(line ${lines})
+        string(REGEX REPLACE "^void f_00([0-9A-F]+)_orig.*" "\\1" address "${line}")
+        if(address IN_LIST EOD_PORT_ADDRESSES)
+          set(wanted TRUE)
+          break()
+        endif()
+      endforeach()
+      if(wanted)
+        get_filename_component(name ${source} NAME)
+        list(APPEND EOD_PORT_ORIGINALS ${EOD_PORT_TEST_GEN}/${name})
+      endif()
+    endforeach()
+    string(REPLACE ";" "," EOD_PORT_ONLY "${EOD_PORT_ADDRESSES}")
+    add_custom_command(OUTPUT ${EOD_PORT_ORIGINALS}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py --only ${EOD_PORT_ONLY} --out ${EOD_PORT_TEST_GEN}
+      DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      VERBATIM)
+    add_executable(eod_decomp_parity_test tools/tests/decomp_parity_test.cpp ${EOD_PORT_SOURCES} runtime/core/mmi.c ${EOD_PORT_ORIGINALS})
+    target_include_directories(eod_decomp_parity_test PRIVATE runtime runtime/include src tools/tests ${EOD_PORT_TEST_GEN})
+    target_compile_definitions(eod_decomp_parity_test PRIVATE EE_RAM_SIZE=0 DECOMP_PARITY_TEST EOD_GAME_PROGRAM="${CMAKE_SOURCE_DIR}/SLUS_209.10")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(eod_decomp_parity_test PRIVATE -fno-strict-aliasing -fwrapv -ffp-contract=off)
+    endif()
+    foreach(part RANGE 1 4)
+      add_test(NAME DecompParity-${part} COMMAND eod_decomp_parity_test 200 ${part}/4)
+    endforeach()
 
     set(EOD_VEHICLE_INTERACTIONS_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_vehicle_interactions_test_gen)
     set(EOD_VEHICLE_INTERACTIONS_TEST_SOURCES
@@ -858,7 +928,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_session_eve_test tools/tests/decomp_session_eve_test.cpp
-      src/decomp_session_eve.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_session_eve.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_SESSION_EVE_TEST_SOURCES})
     target_include_directories(eod_decomp_session_eve_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

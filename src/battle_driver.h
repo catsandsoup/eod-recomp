@@ -3,6 +3,10 @@
 
 // Called before a new native world is constructed; guest pointers can be reused.
 void battle_driver_reset();
+// Set the pedals of a car whose driver has just had its say; gear -10 drives on by itself, -1 reverses.
+void battle_driver_controls(uint32_t car, float steer, float gas, float brake, float handbrake, int gear);
+// One pull of the trigger, if that slot has a loaded launcher.
+void battle_driver_fire(uint32_t slot, uint32_t car);
 
 // Apply World Editor controls after the native HumanDriver has produced its input.
 void pie_update_player(uint32_t car);

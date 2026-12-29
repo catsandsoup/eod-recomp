@@ -6,6 +6,8 @@
 #include "platform.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstdlib>
 #include <deque>
 #include <mutex>
@@ -31,6 +33,16 @@ inline bool enabled() {
     const auto is_one = [](const char *value) { return value && std::string_view(value) == "1"; };
     return is_one(std::getenv("EOD_HEADLESS")) && is_one(std::getenv("EOD_HEADLESS_UI"));
 }
+
+// Keys an agent holds down (virtual-key codes). The game's own keyboard reading adds them to the real ones, so keyboard
+// driving is tested through the same code a player uses.
+struct HeldKeys {
+    std::array<std::atomic<bool>, 256> down{};
+    std::atomic<bool> used{false};              // ever: from then on an idle test controller does not speak over the keyboard
+    void set(int vk, bool on) { if (vk > 0 && vk < 256) { down[static_cast<size_t>(vk)] = on; if (on) used = true; } }
+    bool any() const { return std::any_of(down.begin(), down.end(), [](const auto &k) { return k.load(); }); }
+};
+inline HeldKeys held_keys;
 
 inline std::optional<HostPadState> state_for(std::string_view name) {
     HostPadState state;

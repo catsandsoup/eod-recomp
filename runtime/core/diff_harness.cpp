@@ -68,6 +68,24 @@ bool watched(uint32_t addr) {
     return false;
 }
 
+// EOD_ORIG=<hex from>-<hex to>,...: ports in these ranges stand aside and the original runs, to halve the way to a faulty one.
+bool stands_aside(uint32_t addr) {
+    static const std::vector<std::pair<uint32_t, uint32_t>> ranges = [] {
+        std::vector<std::pair<uint32_t, uint32_t>> r;
+        for (const char *p = std::getenv("EOD_ORIG"); p && *p;) {
+            char *end;
+            const uint32_t from = (uint32_t)std::strtoul(p, &end, 16);
+            const uint32_t to = *end == '-' ? (uint32_t)std::strtoul(end + 1, &end, 16) : from;
+            r.push_back({from, to});
+            p = *end ? end + 1 : end;
+        }
+        return r;
+    }();
+    for (const auto &[from, to] : ranges)
+        if (addr >= from && addr <= to) return true;
+    return false;
+}
+
 // Everything a call can change that the harness restores between the two runs.
 struct Snapshot {
     EEState ee;
@@ -119,6 +137,7 @@ void report_at_exit() {
 int compare(uint32_t addr, const Snapshot &orig, uint32_t caller_sp, unsigned flags, uint32_t retired_vfs) {
     std::vector<int> kGpr = {2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31};
     std::vector<int> kFpr = {20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+    if (flags & kDiffNoResult) kGpr.erase(kGpr.begin());  // $v0
     if (flags & kDiffRet64) kGpr.push_back(3);
     if (flags & kDiffFloatRet) kFpr.push_back(0);
     int bad = 0;
@@ -128,9 +147,9 @@ int compare(uint32_t addr, const Snapshot &orig, uint32_t caller_sp, unsigned fl
     char t[160];
     for (int r : kGpr)
         if (std::memcmp(&g_ee.r[r], &orig.ee.r[r], 16)) {
-            std::snprintf(t, sizeof t, "r%d new %016llx%016llx orig %016llx%016llx", r, (unsigned long long)g_ee.r[r].ud[1],
+            std::snprintf(t, sizeof t, "r%d new %016llx%016llx orig %016llx%016llx back to %08x", r, (unsigned long long)g_ee.r[r].ud[1],
                           (unsigned long long)g_ee.r[r].ud[0], (unsigned long long)orig.ee.r[r].ud[1],
-                          (unsigned long long)orig.ee.r[r].ud[0]);
+                          (unsigned long long)orig.ee.r[r].ud[0], orig.ee.r[31].uw[0]);
             note(t);
         }
     for (int f : kFpr)
@@ -202,7 +221,7 @@ void diff_report() {
 }
 
 void diff_run(uint32_t addr, void (*replacement)(void), void (*original)(void), unsigned flags) {
-    if (g_side == Side::kOriginal) {
+    if (g_side == Side::kOriginal || stands_aside(addr)) {
         original();
         return;
     }

@@ -12,7 +12,7 @@ bool finite(Point p) { return std::isfinite(p.x)&&std::isfinite(p.z); }
 float distance(Point a,Point b) { return std::hypot(a.x-b.x,a.z-b.z); }
 float number(Reader r,uint32_t a) { uint32_t u=r.word(r.context,a);float f;std::memcpy(&f,&u,4);return f; }
 }
-void Navigation::reset() { nodes_.clear();choices_={};resource_=root_=count_=0;length_=0; }
+void Navigation::reset() { nodes_.clear();choices_.clear();resource_=root_=count_=0;length_=0; }
 bool Navigation::refresh(Reader r) {
     if (!r.word) {reset();return false;}
     const uint32_t entries=r.word(r.context,0x3CD1B4);
@@ -52,7 +52,7 @@ bool Navigation::refresh(Reader r) {
 }
 bool Navigation::waypoint(uint32_t slot,uint32_t opponent,Point car,Point heading,
                           float speed,Point target,Point &out) {
-    if(slot>=choices_.size() || nodes_.empty() || !finite(car) || !finite(target) ||
+    if(slot>=1024 || nodes_.empty() || !finite(car) || !finite(target) ||
        !finite(heading) || !std::isfinite(speed)) return false;
     struct Projection { float along=0,error=std::numeric_limits<float>::infinity();Point tangent; };
     auto project=[&](Point p,bool bot) {
@@ -72,6 +72,7 @@ bool Navigation::waypoint(uint32_t slot,uint32_t opponent,Point car,Point headin
         }
         return best;
     };
+    if(slot>=choices_.size()) choices_.resize(slot+1);
     auto &choice=choices_[slot];
     const Projection a=project(car,true),b=project(target,false);
     // Course following is useful close to a racing line. It cannot plan a safe

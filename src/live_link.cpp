@@ -1274,6 +1274,14 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    if (cmd.starts_with("match.")) {   // rules, roles and orders of a match: src/match_script.h has the words
+        Json r = make_base_reply(req, true);
+        if (ops.match_command) r.update(Json::parse(ops.match_command(req.dump())));
+        else r["ok"] = false;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
     if (cmd == "race.cars") {  // every car's motion in one frame; line progress is worked out by the caller
         Json arr = Json::array();
         const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
