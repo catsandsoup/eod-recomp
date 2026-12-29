@@ -762,7 +762,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_race_trailer_chain_test tools/tests/decomp_race_trailer_chain_test.cpp
-      src/decomp_race_trailer_chain.cpp src/event_contract.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_race_trailer_chain.cpp src/event_contract.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_RACE_TRAILER_CHAIN_TEST_SOURCES})
     target_include_directories(eod_decomp_race_trailer_chain_test PRIVATE runtime runtime/include src)
     add_test(NAME DecompRaceTrailerChain COMMAND eod_decomp_race_trailer_chain_test)
@@ -810,7 +810,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_asymmetric_events_test tools/tests/decomp_asymmetric_events_test.cpp
-      src/decomp_asymmetric_events.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_asymmetric_events.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_ASYMMETRIC_EVENTS_TEST_SOURCES})
     target_include_directories(eod_decomp_asymmetric_events_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -863,7 +863,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       VERBATIM)
     add_executable(eod_decomp_session_eve_test tools/tests/decomp_session_eve_test.cpp
-      src/decomp_session_eve.cpp src/race_setup.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
+      src/decomp_session_eve.cpp src/race_setup.cpp runtime/core/func_census.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c
       ${EOD_SESSION_EVE_TEST_SOURCES})
     target_include_directories(eod_decomp_session_eve_test PRIVATE runtime runtime/include src)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
