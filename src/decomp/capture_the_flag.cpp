@@ -418,7 +418,7 @@ static void decomp_00165230(void) {
     i32(b + 0x44) = 2;
     return ret(1);
 }
-DECOMP_PORT(00165230, 0)
+DECOMP_PORT_INSIDE(00165230, 0)  // src/battle_bots.cpp folds a long start line
 
 static void decomp_001653D8(void) {
     Frame frame(0x50);

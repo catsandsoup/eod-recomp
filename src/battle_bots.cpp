@@ -101,15 +101,9 @@ extern "C" void f_0012C158(void) {
     const uint32_t humans = ee_r32(kHumanCount);
     const uint32_t event_type = ram_object(contest, 0x14) ? ee_r32(contest + 8) : 0;
     const bool battle = humans >= 1 && humans <= 4 && event_type == kBattle;
-    // Capture/Downtown (34). Point-To-Point (0x08000217) runs P2PMaster, grown to kMaxCars (battle_layout kP2P*).
-    const bool flag_event = events::of(event_type).referee == events::Referee::Capture;
     const bool soccer_event = events::of(event_type).referee == events::Referee::Soccer;
-    constexpr uint32_t kFlagMasterMaxCars = 20u;
     uint32_t max_drivers = netplay::max_drivers_for_event(
         event_type, battle_layout::kMaxCars);
-    if (flag_event) {
-        max_drivers = std::min(max_drivers, kFlagMasterMaxCars);
-    }
     if (soccer_event) {
         max_drivers &= ~1u;   // two equal teams
     }
@@ -386,6 +380,14 @@ extern "C" void f_00167C70(void) {
         return;
     }
     eod_battle_00167C70();
+}
+
+// Capture the flag starts everybody in one line, 8 m apart: 128 cars would reach half a kilometre each way. The line ends
+// after 20; the rest name a place on it again, so the start grid finds them ground near it (src/grid_spawn.cpp).
+extern "C" void port_00165230(void);
+extern "C" void f_00165230(void) {
+    if (const uint32_t car = arg_u32(2); car >= 20 && car < battle_layout::kMaxCars) g_ee.r[6].ud[0] = car % 20;
+    port_00165230();
 }
 
 namespace {

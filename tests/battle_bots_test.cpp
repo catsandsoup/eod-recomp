@@ -372,6 +372,9 @@ extern "C" void f_00167C70_orig() {
     ee_w32(out + 0x44, 2);
     std::memset(&g_ee, 0x3C, sizeof(g_ee)); g_ee.r[2].ud[0] = 1; g_ee.r[16].ud[0] = 77;
 }
+uint32_t lineCar = 0;
+extern "C" void port_00165230(void) { lineCar = arg_u32(2); }
+extern "C" void f_00165230(void);
 extern "C" void eod_battle_00167A88(void) { f_00167A88_orig(); }
 extern "C" void eod_battle_001673B8(void) { f_001673B8_orig(); }
 extern "C" void eod_battle_00167C70(void) { f_00167C70_orig(); }
@@ -478,7 +481,14 @@ void davmapGuardCases() {
     require(g_ee.r[2].uw[0] == 15, "special-chassis contest fills to the humans plus offline AI");
 }
 
+void flagLine() {
+    for (const auto &[car, place] : {std::pair{0u, 0u}, {19u, 19u}, {20u, 0u}, {63u, 3u}, {127u, 7u}, {500u, 500u}}) {
+        g_ee.r[6].ud[0] = car; f_00165230();
+        require(lineCar == place, "capture the flag: the start line ends after 20");
+    }
+}
 int main() {
+    flagLine();
     countCases(); davmapGuardCases(); killNames(); weaponsAndIdentity(); offlineMutatorWeaponOrder(); capacity(); variantCounts(); freeReturnSpot(); mountedSpawns(); placement(); mixedClasses();
     std::puts("Battle construction bridge checks passed");
 }
