@@ -91,7 +91,7 @@ void read_may(Words &w, Permissions &p, const Rules &r) {
     w.yes("targetable", p.targetable); w.yes("scores", p.scores); w.yes("must_win", p.must_win);
     if (const Json *v = w.find("after_wreck")) p.after_wreck = *v == "same" ? kSame : static_cast<uint8_t>(role_of(*v, r));
     w.number("gives", p.gives); w.number("takes", p.takes);
-    w.number("speed", p.speed); w.number("power", p.power); w.number("grip", p.grip); w.number("mass", p.mass);
+    w.number("speed", p.speed); w.number("power", p.power); w.number("grip", p.grip); w.number("mass", p.mass); w.number("torch", p.torch);
 }
 bool read_order(Words &w, ai::Intent &out, const Rules &r) {
     const Json *order = w.find("order");
@@ -139,6 +139,8 @@ void read_plain(Words &w, Rules &r) {
     w.number("countdown", r.countdown); w.number("time_limit", r.time_limit); w.number("score_target", r.score_target);
     w.number("overtime", r.overtime); w.number("credit_for", r.credit_for);
     w.number("per_wreck", r.per_wreck); w.number("per_loss", r.per_loss); w.number("per_home", r.per_home); w.number("per_second_alive", r.per_second_alive);
+    w.number("per_lit", r.per_lit); w.number("hay_regrows", r.hay_regrows);
+    if (const Json *v = w.find("people")) r.people = static_cast<uint8_t>(role_of(*v, r));
     w.yes("side_scores", r.side_scores); w.whole("time_winner", r.time_winner, 0, 31);
     if (r.time_winner != kSame && std::none_of(r.roles.begin(), r.roles.end(), [&](const Role &o) { return o.can.side == r.time_winner; }))
         throw Wrong{"nobody plays for side " + std::to_string(r.time_winner)};
@@ -328,7 +330,7 @@ bool Plot::read(const Json &rules, std::string &error) try {
         Words w(one);
         When n;
         if (const Json *v = w.find("happens")) {
-            for (int k = 0; k <= static_cast<int>(What::TrailerLost); ++k) if (k != static_cast<int>(What::Over) && k != static_cast<int>(What::Text) && *v == name(static_cast<What>(k))) n.what = k;
+            for (int k = 0; k <= static_cast<int>(What::Lit); ++k) if (k != static_cast<int>(What::Over) && k != static_cast<int>(What::Text) && *v == name(static_cast<What>(k))) n.what = k;
             if (n.what == kNobody) throw Wrong{v->dump() + " never happens"};
         }
         const Json *role = w.find("role"), *by = w.find("by"), *zone = w.find("zone"), *ifs = w.find("if"), *act = w.find("do"), *pick = w.find("pick");
@@ -514,11 +516,11 @@ void Plot::step(Match &m, std::span<const Happening> happened) {
 
 const char *name(Phase p) { constexpr const char *k[] = {"off", "countdown", "running", "overtime", "over"}; return k[static_cast<int>(p)]; }
 const char *name(What w) {
-    constexpr const char *k[] = {"go", "wrecked", "out", "respawn", "role_changed", "zone_entered", "zone_left", "zone_contested", "new_leader", "overtime", "over", "text", "lap", "finished", "trailer_lost"};
+    constexpr const char *k[] = {"go", "wrecked", "out", "respawn", "role_changed", "zone_entered", "zone_left", "zone_contested", "new_leader", "overtime", "over", "text", "lap", "finished", "trailer_lost", "lit"};
     return k[static_cast<int>(w)];
 }
 Json describe(const Match &m) {
-    Json r = {{"phase", name(m.phase())}, {"name", m.rules().name}, {"clock", m.clock()}, {"left", m.left()}, {"winner", m.winner()}, {"winner_side", m.winner_side()}};
+    Json r = {{"phase", name(m.phase())}, {"name", m.rules().name}, {"clock", m.clock()}, {"left", m.left()}, {"winner", m.winner()}, {"winner_side", m.winner_side()}, {"hay", m.hay()}, {"hay_lit", m.lit_now()}};
     Json cars = Json::array();
     for (const Standing s : m.ranking()) {
         const CarState &c = m.car(s.car);

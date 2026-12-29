@@ -301,7 +301,7 @@ Owner goal (2026-12-29): the top difficulty dodges traffic, wrecks and chickens,
 ### 4. Orders and `AiTraits`: done for the native drivers
 - [ai_intent.h](../src/ai_intent.h) `ai::Want`, `ai::Traits`, `ai::Brain`: pure, no event checks. [ai_ground.h](../src/ai_ground.h) gives them walls and holes.
 - [match_control.h](../src/match_control.h) binds them to the game, [match_script.h](../src/match_script.h) holds the words of the JSON interface, [event_rules.h](../src/event_rules.h) the rules (zones, roles, weapons, damage, speed, health, who can be a target). Host decides, guests get the result.
-- Limits: the retail referees except Battle and Derby keep running beside a match. Lap races have no referee end. A match countdown does not freeze cars. Drivers do not weigh ground surface types.
+- Limits: the retail referees except Battle and Derby keep running beside a match. Lap races have no referee end. A match countdown does not freeze cars and shows a second red count after the game's own, so it is 0 by default. Drivers do not weigh ground surface types.
 
 ### 5 to 8. Every mode: own code 100%
 Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capture the Flag, Soccer, Point-to-Point and the cut events. `Traits` do NOT reach the retail race AI; its tactics and grudges stay as the original has them. No track offers Capture the Flag (`0x18006222`), so it was never raced live.
@@ -320,3 +320,27 @@ A trailer is a full car object from the same setup `0x185470`: mass, engine, gea
 - **Chain with a person at both ends.** `netplay_towed::chain_drivers()` halves the seats in `netplay_session.cpp`; the second half becomes `towed_cars`. Each towing player's computer reports where the towed car hangs; only the host breaks hitches. Needs one owner per pair and a rule for wreck, finish and disconnect.
 - **200 cars.** Fine already: slot ids on the wire (u8, up to 253), `ai::kMaxCars` and `match::kMaxCars` (256). Not fine: `battle_layout::kMaxCars` = 128 and the fixed tables behind it. `kRaceRecords` `0xA3000` (0x44 + N * 0x78, must end before `0xA7000`) holds about 136; also `kRaceStandings`, `kRacePairs`, `kLeadLapFlags`, `kAiCarInfoTable`, the weapon registry at `0xB4000` and the netplay masks.
 - Two real machines online; look and feel (Awaiting Human Visual/Feel Sign-Off).
+
+## Conditions and timed events in a match
+- `Plot` in [match_script.h](../src/match_script.h): "when" lists (time, score, lit hay, cars left ...) that change rules, roles, zones and orders in mid-match. Built in: `kCrownRun`, `kEverythingRace`, `kBurnTheHay` in [match_events.h](../src/match_events.h). `Last Ring` and `Fiesta` in `tests/match_modded_events.h` are test events only: Battle Royale is retired and stays out of the menu.
+- Red team: `match_red_team_test` (bad input, wrong hosts, impossible rules, both ways round).
+- Fire: `ObjectFireMan` at `*(0x3DC094)`, records +8 stride 0x28, count +0x2808, state +0x24 (0 whole, 1 burning, 2 burnt), burns 12.5 s. [track_fire.h](../src/track_fire.h) counts, lights and regrows; 64 fires at once, 4 under `EOD_DIFF`. Hay: Gilroy 50, Ashland 41, Mankato 39, Hastings 25, other tracks none.
+
+## Burn the Hay: parked
+`PRESET_BURN_THE_HAY` is built but `preset_offered` hides it. The owner saw it on 2026-12-30: the other drivers circle and do nothing, and it feels thrown together. Cause: all farmers have `survive_passive` or `hunt_role`, no `ai::Want` knows about hay. Wanted: hay to set on fire with chickens and by touch, 3 minutes, builds keyboard control. Needs a design the owner agrees to, drivers with a real job (burn hay, guard hay), and play through the game MCP. Never proven: a chicken lighting hay, a run by keyboard that lights any (`game_key` holds keys while driving since this change; one unfinished script run scored 0).
+
+## What is still original code
+Of 13,449 functions 3,918 are C++. Of the 4,080 that ran in races of 23 events 1,861 are; 226 of the rest lie below `0x210000`, the game code.
+
+| Range | Still original | What |
+|---|---|---|
+| `0x100000`-`0x110000` | 242 of 247 | program start, main loop and pads |
+| `0x118000`-`0x138000` | 385 of 774 | setup, Eves, roster, track loading |
+| `0x1E0000`-`0x210000` | 189 of 441 | cars' looks, awards, career |
+| `0x210000`-`0x308000` | nearly all | drawing, effects, menus, camera shake, sound |
+| `0x308000`-`0x320000` | 271 of 385 | effects around fire |
+| `0x320000`-`0x3C0000` | nearly all | console library: maths, files, sound, threads |
+
+- `0x114CE8` stays original: it holds `eod_setup_enter` / `eod_setup_leave` inside the function. `0x20E360` and `0x20EBE8` too: patch sites. `0x1D31E0` and `0x1185D8` too: they pass leftover registers to print-style functions.
+- A port must keep `setup_fix()` wherever the original calls `eod_setup_fix`: it moves the race setup above the original car limit. The parity test does not see it missing.
+- Drawing (`0x210000` up) is to be replaced by native Plume calls, not ported function by function (CLAUDE.md, VU/GS elimination).

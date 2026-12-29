@@ -3427,6 +3427,14 @@ bool look(int n, Thing &out) {
     out = {static_cast<Num>(f32(where + 0x28)).v, static_cast<Num>(f32(where + 0x2C)).v, static_cast<Num>(f32(where + 0x30)).v, static_cast<State>(std::clamp<int32_t>(i32(thing + 0x24), 0, 2))};
     return true;
 }
+bool regrow(int n) {
+    Thing t;
+    if (!look(n, t) || t.state != State::Burnt) return false;
+    const int32_t thing = things() + kThings + n * kThingSize;
+    i32(thing + 0x24) = 0;
+    f32(i32(thing) + 0x44) = 1.0f;   // its brightness
+    return true;
+}
 bool light(int n) {
     Thing t;
     if (!look(n, t) || t.state != State::Whole) return false;

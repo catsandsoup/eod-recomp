@@ -2820,7 +2820,7 @@ game_frontend::Snapshot Session::snapshot() const {
         me.description = mutator::preset_description(pid);
         me.preset_id = pid;
         me.uses_weapons = mutator::preset_uses_weapons(pid);
-        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE || pid == mutator::PRESET_CROWN_RUN);
+        me.featured = (pid == mutator::PRESET_TIPS_TAG || pid == mutator::PRESET_DESTRUCTIONWARE || pid == mutator::PRESET_CROWN_RUN || pid == mutator::PRESET_BURN_THE_HAY);
         s.modes.push_back(std::move(me));
     }
     for (const auto &cg : catalog_cache::global().gametypes()) {
@@ -3170,10 +3170,13 @@ void Session::submit(game_frontend::Command c) {
             d.event_ai_count = std::max(d.event_ai_count, 1 + static_cast<int>(d.event_guest_mask.count()));
         d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
-            match_control::start_event(d.gametype_preset == mutator::PRESET_CROWN_RUN ? mutator::preset_label(d.gametype_preset) : "");
+            const std::string_view own = mutator::preset_match(d.gametype_preset);   // not one of the engine's: it stays out of it
+            if (!own.empty()) mutator::engine().clear_config();
+            match_control::start_event(own);
             mutator::GametypeConfig preset_cfg;
             std::string draft_err;
-            if (d.has_host_mutator_draft && !d.host_mutator_draft.custom_json.empty() &&
+            if (!own.empty()) {
+            } else if (d.has_host_mutator_draft && !d.host_mutator_draft.custom_json.empty() &&
                 mutator::parse_gametype_json(d.host_mutator_draft.custom_json, preset_cfg, draft_err)) {
                 mutator::engine().set_config(preset_cfg);
             } else if (mutator::build_preset(d.gametype_preset, preset_cfg)) {

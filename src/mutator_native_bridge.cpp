@@ -174,8 +174,12 @@ void host_offline_world_construct(uint32_t description) {
     mutator::GametypeConfig preset_cfg;
     bool have_cfg = false;
     const PendingOfflineMatch &pending = session_pending_offline();
-    const int chosen = pending.active ? pending.has_custom_mutator ? 0 : pending.gametype_preset : g_config.offline_gametype;
-    if (chosen == mutator::PRESET_CROWN_RUN) match_control::start_event(mutator::preset_label(mutator::PRESET_CROWN_RUN));
+    const int chosen = pending.active ? pending.gametype_preset : g_config.offline_gametype;
+    if (const char *event = mutator::preset_match(static_cast<uint8_t>(std::clamp(chosen, 0, 255))); *event) {
+        mutator::engine().clear_config();       // the last race's party mode, before the match looks for one
+        match_control::start_event(event);
+        return;
+    }
     if (pending.active) {
         if (pending.has_custom_mutator && !pending.mutator_json.empty()) {
             std::string err;

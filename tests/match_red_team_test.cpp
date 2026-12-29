@@ -490,10 +490,74 @@ void everything() {
     h.run(1);
     check(sane(h.m), "a mad lap counter");
 }
+// Burn the Hay: one driver, farmers in the way, a field of hay.
+void hay() {
+    Rules r;
+    std::string why;
+    const Json rules = Json::parse(match_events::kBurnTheHay.rules);
+    check(read_rules(rules, r, why), "Burn the Hay reads: " + why);
+    Plot plot;
+    check(plot.read(rules, why), "and so does what it does by itself: " + why);
+    const uint8_t burner = r.people;
+    check(burner != kSame && r.roles[burner].name == "burner" && r.roles[burner].can.torch > 0 && r.roles[0].can.torch == 0, "people carry the torch, farmers do not");
+    r.countdown = 0;
+    Match m;
+    std::vector<uint8_t> roles(6, 0);
+    roles[2] = burner;
+    m.start(r, roles, 1);
+    plot.start(1);
+    std::vector<CarNow> cars(6);
+    for (size_t i = 0; i < cars.size(); ++i) cars[i] = {{static_cast<float>(i) * 20, 0}, true, false};
+    const auto run = [&](float seconds) { for (float t = 0; t < seconds; t += 1 / 60.0f) { m.step(1 / 60.0f, cars); const auto news = m.take(); plot.step(m, news); } };
+    check(!m.light(0, 2), "no hay, no fire");
+    m.hay(60);
+    run(0.1f);
+    for (int bad : {-1, 60, 255, 256, 1 << 30}) check(!m.light(bad, 2), "no such bale: " + std::to_string(bad));
+    check(m.car(2).score == 0 && m.lit_now() == 0, "and no points for it");
+    const float slow = m.car(2).can.speed;
+    check(m.light(0, 2) && !m.light(0, 2) && m.car(2).score == 1, "a bale counts once while it burns");
+    check(m.light(1, kNobody) && m.light(2, 999) && m.car(2).score == 1, "what others light is no point");
+    check(m.light(3, 0) && m.car(0).score == 0, "a farmer earns nothing");
+    run(0.1f);
+    check(m.car(2).can.speed == slow, "one bale: still slow");
+    float speed = slow;
+    for (int k = 0; k < 45; ++k) {
+        m.light(4 + k, 2);
+        run(0.1f);
+        check(m.car(2).can.speed >= speed, "it never gets slower for doing well");
+        speed = m.car(2).can.speed;
+        const bool awake = m.car(0).wants.want == ai::Want::HuntRole;
+        check(awake == (m.car(2).score >= 28), "the farmers wake up at twenty-eight, not before: " + std::to_string(m.car(2).score));
+    }
+    check(speed > 1 && plot.take_troubles().empty(), "in the end faster than ever");
+    // At a guest.
+    Match guest;
+    for (const netplay::Writer &w : m.write()) { netplay::Reader g(w.b.data(), w.b.size()); check(guest.read(g), "page"); }
+    bool same = guest.hay() == 60 && guest.lit_now() == m.lit_now();
+    for (int k = -1; k < 80; ++k) same &= guest.lit(k) == m.lit(k);
+    check(same, "a guest sees the same bales burn");
+    run(31);
+    check(m.lit_now() == 0 && m.light(0, 2) && m.car(2).score == 47, "it grows back and counts again");
+    run(180);
+    check(m.phase() == Phase::Over && m.winner() == 2 && m.clock() < 181, "three minutes, and the burner has won");
+    check(!m.light(5, 2), "after the end nothing counts");
+    // Two at once can jump a step: the pace follows all the same.
+    m.start(r, roles, 1); m.hay(40); plot.start(1); run(0.1f);
+    for (int k = 0; k < 16; ++k) m.light(k, 2);
+    run(0.1f);
+    check(m.car(2).can.speed == 0.8f, "sixteen with one chicken");
+    // Settings nobody can play.
+    for (const auto &[key, v] : std::vector<std::pair<const char *, Json>>{{"per_lit", "many"}, {"hay_regrows", nullptr}, {"people", "ghost"}, {"people", 3}}) {
+        Json bad = rules; bad[key] = v;
+        check(!read_rules(bad, r, why), std::string("refused: ") + key + " " + v.dump());
+    }
+    Json odd = rules; odd["hay_regrows"] = 1; odd["roles"][1]["torch"] = 1e9;
+    check(read_rules(odd, r, why) && r.hay_regrows >= 13 && r.roles[1].can.torch <= 30, "hay does not grow back while it burns, and no torch lights the whole track");
+}
 }  // namespace
 
 int main() {
-    impossible_numbers(); nonsense(); lives_in_the_middle(); a_return_that_fails(); hair_apart(); bad_connection(); storm(); plots(); crown_run(); last_ring(); fiesta(); everything();
+    impossible_numbers(); nonsense(); lives_in_the_middle(); a_return_that_fails(); hair_apart(); bad_connection(); storm(); plots(); crown_run(); last_ring(); fiesta(); everything(); hay();
     std::printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;
 }

@@ -9,6 +9,7 @@
 #include "netplay_wire.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -19,6 +20,7 @@ namespace match {
 inline constexpr int kMaxCars = 256, kMaxRoles = 16, kMaxZones = 32, kForever = -1, kNobody = -1;
 inline constexpr uint8_t kNoZone = 255, kSame = 255;
 inline constexpr float kMostPoints = 1e7f;
+inline constexpr int kMaxHay = 256;
 
 struct Permissions {
     uint8_t side = 0;             // cars of one side win together
@@ -35,6 +37,7 @@ struct Permissions {
     uint8_t after_wreck = kSame;  // role it takes when wrecked (tagged, turned)
     float gives = 1, takes = 1;   // damage factors
     float speed = 1, power = 1, grip = 1, mass = 1;
+    float torch = 0;              // metres: hay this near catches fire, also from its chickens; 0: it lights nothing
     bool operator==(const Permissions &) const = default;
 };
 struct Role {
@@ -61,14 +64,16 @@ enum class Key : uint8_t { Score, Home /* earlier is better */, Survived, Wrecks
 
 struct Rules {
     std::string name;
-    float countdown = 3;
+    float countdown = 0;              // seconds more after the green light: the game has counted down already
     uint32_t endings = kLastCar;      // whichever comes first
     float time_limit = 0;             // seconds, 0 none
     float score_target = 0;
     bool side_scores = false;         // the target and the winner are a side's sum
     float overtime = 0;               // seconds more, when time is up and the first place is shared; the next to lead wins
     uint8_t time_winner = kSame;      // side that has won when time runs out (survivors); kSame: the ranking decides
-    float per_wreck = 1, per_loss = 0, per_home = 0, per_second_alive = 0;
+    float per_wreck = 1, per_loss = 0, per_home = 0, per_second_alive = 0, per_lit = 0;
+    float hay_regrows = 0;            // seconds after it was lit, 0 never
+    uint8_t people = kSame;           // role of everybody who is not a computer driver; kSame: as the others
     float credit_for = 4;             // seconds after a hit during which a wreck belongs to whoever hit it
     std::array<Key, 9> order{Key::Score, Key::Survived, Key::Wrecks, Key::FewestLost, Key::DamageGiven, Key::LeastDamage, Key::ZoneTime, Key::Home, Key::OnTrack};
     std::vector<Role> roles{Role{}};
@@ -83,7 +88,7 @@ struct Rules {
 Rules retail(const events::Contract &contract);
 
 enum class Phase : uint8_t { Off, Countdown, Running, Overtime, Over };
-enum class What : uint8_t { Go, Wrecked, Out, Respawn, RoleChanged, ZoneEntered, ZoneLeft, ZoneContested, NewLeader, Overtime, Over, Text, Lap, Finished, TrailerLost };
+enum class What : uint8_t { Go, Wrecked, Out, Respawn, RoleChanged, ZoneEntered, ZoneLeft, ZoneContested, NewLeader, Overtime, Over, Text, Lap, Finished, TrailerLost, Lit };
 struct Happening { What what; int16_t car = kNobody, other = kNobody; float value = 0; std::string text; uint8_t role = kSame, other_role = kSame; };   // roles: at that moment
 
 struct CarNow {
@@ -130,6 +135,11 @@ public:
     void hit(int by, int victim, float damage);         // happened: for credit, grudges and tie-breaks
     float zone_hurts(int car) const;                    // damage per second its place in the zones costs it right now
     void home(int car);                                 // reached its goal or finished the race
+    void hay(int things);                               // how much there is to burn on this track
+    bool light(int thing, int car);                     // it caught fire, by a car or kNobody; false: it burns already
+    int hay() const { return hay_; }
+    bool lit(int thing) const { return thing >= 0 && thing < hay_ && lit_[static_cast<size_t>(thing)]; }
+    int lit_now() const { return static_cast<int>(lit_.count()); }
     void leave(int car);                                // its player has gone
     bool may_fire(int car) const;
     bool may_target(int by, int victim) const;
@@ -180,6 +190,9 @@ private:
     std::vector<Happening> told_;
     std::vector<int16_t> back_;
     std::string text_;
+    std::bitset<kMaxHay> lit_;
+    std::array<float, kMaxHay> lit_at_{};
+    int hay_ = 0;
     uint8_t said_ = 0;
     Phase phase_ = Phase::Off;
     float clock_ = 0, until_ = 0;

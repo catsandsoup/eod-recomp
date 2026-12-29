@@ -17,6 +17,7 @@ void clean(Permissions &p) {
     p.gives = in_range(p.gives, 0, 20, 1); p.takes = in_range(p.takes, 0, 20, 1);
     p.speed = in_range(p.speed, 0.1f, 4, 1); p.power = in_range(p.power, 0.1f, 5, 1);
     p.grip = in_range(p.grip, 0.1f, 4, 1); p.mass = in_range(p.mass, 0.1f, 10, 1);
+    p.torch = in_range(p.torch, 0, 30, 0);
 }
 void clean(ai::Zone &z) {
     z.at.x = in_range(z.at.x, -1e5f, 1e5f, 0); z.at.z = in_range(z.at.z, -1e5f, 1e5f, 0);
@@ -25,26 +26,28 @@ void clean(ai::Zone &z) {
 void put(netplay::Writer &w, const Permissions &p) {
     w.u8(p.side); w.u16(static_cast<uint16_t>(p.lives)); w.u8(p.after_wreck);
     w.u8(p.attacks | p.weapons << 1 | p.hurt << 2 | p.hurts_friends << 3 | p.targetable << 4 | p.scores << 5 | p.must_win << 6);
-    for (float v : {p.respawn_after, p.safe_after_respawn, p.gives, p.takes, p.speed, p.power, p.grip, p.mass}) w.u16(static_cast<uint32_t>(std::lround(v * 1000 > 65535 ? 65535 : v * 1000)));
+    for (float v : {p.respawn_after, p.safe_after_respawn, p.gives, p.takes, p.speed, p.power, p.grip, p.mass, p.torch}) w.u16(static_cast<uint32_t>(std::lround(v * 1000 > 65535 ? 65535 : v * 1000)));
 }
 Permissions get(netplay::Reader &r) {
     Permissions p;
     p.side = static_cast<uint8_t>(r.u8()); p.lives = static_cast<int16_t>(r.u16()); p.after_wreck = static_cast<uint8_t>(r.u8());
     const uint32_t f = r.u8();
     p.attacks = f & 1; p.weapons = f & 2; p.hurt = f & 4; p.hurts_friends = f & 8; p.targetable = f & 16; p.scores = f & 32; p.must_win = f & 64;
-    for (float *v : {&p.respawn_after, &p.safe_after_respawn, &p.gives, &p.takes, &p.speed, &p.power, &p.grip, &p.mass}) *v = static_cast<float>(r.u16()) / 1000;
+    for (float *v : {&p.respawn_after, &p.safe_after_respawn, &p.gives, &p.takes, &p.speed, &p.power, &p.grip, &p.mass, &p.torch}) *v = static_cast<float>(r.u16()) / 1000;
     clean(p);
     return p;
 }
 }  // namespace
 
 void Rules::clean() {
-    countdown = in_range(countdown, 0, 60, 3);
+    countdown = in_range(countdown, 0, 60, 0);
     time_limit = in_range(time_limit, 0, 7200, 0);
     score_target = in_range(score_target, 0, 1e6f, 0);
     overtime = in_range(overtime, 0, 600, 0);
     credit_for = in_range(credit_for, 0, 60, 4);
-    for (float *v : {&per_wreck, &per_loss, &per_home, &per_second_alive}) *v = in_range(*v, -1e4f, 1e4f, 0);
+    for (float *v : {&per_wreck, &per_loss, &per_home, &per_second_alive, &per_lit}) *v = in_range(*v, -1e4f, 1e4f, 0);
+    hay_regrows = in_range(hay_regrows, 0, 3600, 0);
+    if (hay_regrows > 0) hay_regrows = std::max(hay_regrows, 15.0f);   // it burns for 12.5
     if (roles.empty()) roles.emplace_back();
     if (roles.size() > kMaxRoles) roles.resize(kMaxRoles);
     for (Role &r : roles) {
@@ -60,6 +63,7 @@ void Rules::clean() {
         z.hurts_per_second = in_range(z.hurts_per_second, 0, 10, 0);
     }
     std::erase_if(deal, [&](uint8_t r) { return r >= roles.size(); });
+    if (people >= roles.size()) people = kSame;
     if (!(endings & 31u)) endings = kTime;
     if ((endings & kTime) && time_limit == 0) time_limit = 180;
 }
@@ -310,6 +314,24 @@ void Match::home(int i) {
     if (state_[i].can.scores) state_[i].score += rules_.per_home;
     touch();
 }
+void Match::hay(int things) {
+    hay_ = std::clamp(things, 0, kMaxHay);
+    lit_.reset();
+    touch();
+}
+bool Match::light(int thing, int i) {
+    if (!running() || thing < 0 || thing >= hay_ || lit(thing)) return false;
+    lit_.set(static_cast<size_t>(thing));
+    lit_at_[static_cast<size_t>(thing)] = clock_;
+    if (in(i)) {
+        if (state_[i].can.scores) state_[i].score += rules_.per_lit;
+    } else {
+        i = kNobody;
+    }
+    tell(What::Lit, i, kNobody, static_cast<float>(thing));
+    touch();
+    return true;
+}
 void Match::leave(int i) {
     if (i < 0 || i >= cars_ || !state_[i].in_field || state_[i].out) return;
     state_[i].out = true;
@@ -363,6 +385,8 @@ void Match::step(float dt, std::span<const CarNow> cars) {
             if (s.can.scores) s.score += rules_.per_second_alive * dt;
         }
     }
+    if (rules_.hay_regrows > 0 && lit_.any())
+        for (int k = 0; k < hay_; ++k) if (lit(k) && clock_ >= lit_at_[static_cast<size_t>(k)] + rules_.hay_regrows) lit_.reset(static_cast<size_t>(k)), touch();
     for (size_t k = 0; k < rules_.zones.size(); ++k) {
         const Zone &z = rules_.zones[k];
         uint32_t sides = 0;
@@ -529,6 +553,12 @@ std::vector<netplay::Writer> Match::write() const {
     w.u8(static_cast<uint32_t>(phase_)); w.f32(clock_); w.f32(until_); w.f32(rules_.time_limit); w.f32(rules_.score_target);
     w.u8(rules_.side_scores); w.u16(static_cast<uint32_t>(cars_)); w.u16(static_cast<uint16_t>(winner_)); w.u16(static_cast<uint16_t>(winner_side_));
     w.str(rules_.name, 40); w.u8(said_); w.str(text_, 80);
+    w.u16(static_cast<uint32_t>(hay_));
+    for (int k = 0; k < hay_; k += 8) {
+        uint32_t eight = 0;
+        for (int b = 0; b < 8; ++b) eight |= static_cast<uint32_t>(lit(k + b)) << b;
+        w.u8(eight);
+    }
     w.u8(static_cast<uint32_t>(rules_.zones.size()));
     for (const Zone &z : rules_.zones) {
         w.f32(z.shape.at.x); w.f32(z.shape.at.z); w.f32(z.shape.radius); w.f32(z.shape.half_z); w.f32(z.shape.yaw);
@@ -562,6 +592,11 @@ bool Match::read(netplay::Reader &r) {
         m.clock_ = r.f32(); m.until_ = r.f32(); m.rules_.time_limit = r.f32(); m.rules_.score_target = r.f32();
         m.rules_.side_scores = r.u8(); m.cars_ = static_cast<int>(r.u16()); m.winner_ = static_cast<int16_t>(r.u16()); m.winner_side_ = static_cast<int16_t>(r.u16());
         m.rules_.name = r.str(); m.said_ = static_cast<uint8_t>(r.u8()); m.text_ = r.str();
+        const uint32_t hay = r.u16();
+        if (!r.ok || hay > kMaxHay) return false;
+        m.hay_ = static_cast<int>(hay);
+        m.lit_.reset();
+        for (uint32_t k = 0; k < hay; k += 8) for (uint32_t b = 0, eight = r.u8(); b < 8 && k + b < hay; ++b) m.lit_.set(k + b, eight >> b & 1);
         const uint32_t zones = r.u8();
         if (!r.ok || phase > static_cast<uint32_t>(Phase::Over) || m.cars_ > kMaxCars || zones > kMaxZones || !std::isfinite(m.clock_) || !std::isfinite(m.until_)) return false;
         m.rules_.zones.resize(zones);

@@ -4,7 +4,7 @@
 namespace modded {
 // The ring closes in steps, outside it costs you; one life; the last one left. Weapons only once the ring is small.
 inline constexpr char kLastRing[] = R"json({
-"name": "Last Ring", "countdown": 3, "ends": ["last_car", "time"], "time_limit": 240, "arena_units": true, "per_wreck": 1,
+"name": "Last Ring", "ends": ["last_car", "time"], "time_limit": 240, "arena_units": true, "per_wreck": 1,
 "order": ["survived", "wrecks"],
 "roles": [
   {"name": "driver", "lives": 1, "weapons": false, "order": "stay_in_zone", "zone": "ring", "traits": "survivor"},
@@ -19,7 +19,7 @@ inline constexpr char kLastRing[] = R"json({
 })json";
 // Every 15 seconds the rules change for everybody, and never to what they were.
 inline constexpr char kFiesta[] = R"json({
-"name": "Fiesta", "countdown": 3, "ends": ["score", "time"], "time_limit": 150, "score_target": 15, "per_wreck": 1, "per_loss": -0.5,
+"name": "Fiesta", "ends": ["score", "time"], "time_limit": 150, "score_target": 15, "per_wreck": 1, "per_loss": -0.5,
 "roles": [{"name": "guest", "lives": -1, "respawn_after": 3, "order": "hunt_role", "of": "guest"},
           {"name": "pinata", "lives": -1, "respawn_after": 3, "weapons": false, "takes": 0.4, "speed": 1.2, "power": 1.3, "order": "flee_from_role", "of": "guest"}],
 "when": [

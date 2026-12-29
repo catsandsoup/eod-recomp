@@ -2,14 +2,184 @@
 00100138 main [V]  # Game main(argc, argv); boots IOP, mounts archives, runs frame loop -> docs/INDEX.md
 00106338 RaceDrawGameplayViewports [V]  # Gameplay-state draw callback: world viewport overlays and per-player HUD via 00101618/00101C00; editor readiness evidence -> docs/TRACK_ENVIRONMENT_WORKFLOW.md
 0010AFA0 EventTypeGetDisplayName [V]  # Resolves event-type ID to localized display string; wrapped for Battle (4 AI)/(8 AI) -> docs/BATTLE_RECOVERY.md
+00111000 RaceLoop_111000 [I]  # src/decomp/race_loop.cpp
+00111100 RaceLoop_111100 [I]  # src/decomp/race_loop.cpp
+00111108 RaceLoop_111108 [I]  # src/decomp/race_loop.cpp
+00111138 RaceLoop_111138 [I]  # src/decomp/race_loop.cpp
+00111150 RaceLoop_111150 [I]  # src/decomp/race_loop.cpp
+00111158 RaceLoop_111158 [I]  # src/decomp/race_loop.cpp
+00111160 RaceLoop_111160 [I]  # src/decomp/race_loop.cpp
+00111168 RaceLoop_111168 [I]  # src/decomp/race_loop.cpp
+00111170 RaceLoop_111170 [I]  # src/decomp/race_loop.cpp
+00111178 RaceLoop_111178 [I]  # src/decomp/race_loop.cpp
+00111180 RaceLoop_111180 [I]  # src/decomp/race_loop.cpp
+00111188 RaceLoop_111188 [I]  # src/decomp/race_loop.cpp
+00111190 RaceLoop_111190 [I]  # src/decomp/race_loop.cpp
+00111198 RaceLoop_111198 [I]  # src/decomp/race_loop.cpp
+001111A0 RaceLoop_1111A0 [I]  # src/decomp/race_loop.cpp
+001111A8 RaceLoop_1111A8 [I]  # src/decomp/race_loop.cpp
+001111B0 RaceLoop_1111B0 [I]  # src/decomp/race_loop.cpp
+001111B8 RaceLoop_1111B8 [I]  # src/decomp/race_loop.cpp
+001111C0 RaceLoop_1111C0 [I]  # src/decomp/race_loop.cpp
+001111C8 RaceLoop_1111C8 [I]  # src/decomp/race_loop.cpp
+001111D0 RaceLoop_1111D0 [I]  # src/decomp/race_loop.cpp
+001111D8 RaceLoop_1111D8 [I]  # src/decomp/race_loop.cpp
+001111E0 RaceLoop_1111E0 [I]  # src/decomp/race_loop.cpp
+001111E8 RaceLoop_1111E8 [I]  # src/decomp/race_loop.cpp
+00111210 RaceLoop_111210 [I]  # src/decomp/race_loop.cpp
+00111238 RaceLoop_111238 [I]  # src/decomp/race_loop.cpp
+001114E0 RaceLoop_1114E0 [I]  # src/decomp/race_loop.cpp
+00111550 RaceLoop_111550 [I]  # src/decomp/race_loop.cpp
+00111558 RaceLoop_111558 [I]  # src/decomp/race_loop.cpp; uses "bristol", "sears"
 001116E0 RosterResolveCarDescriptions [V]  # Resolves driver/vehicle description records for event roster; wrapped for multi-class Battle AI -> docs/BATTLE_RECOVERY.md
+00111E10 RaceLoop_111E10 [I]  # src/decomp/race_loop.cpp
+00111E78 RaceLoop_111E78 [I]  # src/decomp/race_loop.cpp
+00111F10 RaceLoop_111F10 [I]  # src/decomp/race_loop.cpp; uses "preload_track", "racesnd.res", "speech"
+001120D8 RaceLoop_1120D8 [I]  # src/decomp/race_loop.cpp; uses "GameGetTrackInfoTable: No track info: tr", "%s_%s", "game: Track info does not contain table "
+00112250 RaceLoop_112250 [I]  # src/decomp/race_loop.cpp
+00112260 RaceLoop_112260 [I]  # src/decomp/race_loop.cpp
+00112270 RaceLoop_112270 [I]  # src/decomp/race_loop.cpp
+00112278 RaceLoop_112278 [I]  # src/decomp/race_loop.cpp
 00112298 CareerRun [V]  # Career driver: hub, free roam, Eves; started by main menu result 15 -> docs/CAREER_WARP.md
+00112380 RaceLoop_112380 [I]  # src/decomp/race_loop.cpp
+001123D8 RaceLoop_1123D8 [I]  # src/decomp/race_loop.cpp
+00112408 RaceLoop_112408 [I]  # src/decomp/race_loop.cpp; uses "pitstall: player #%d:%d is ok.", "pitstall: swapped player #%d:%d w/ ai #%"
+00112538 RaceLoop_112538 [I]  # src/decomp/race_loop.cpp; uses "info", "actual_length_miles"
+001125C0 RaceLoop_1125C0 [I]  # src/decomp/race_loop.cpp
+001125E8 RaceLoop_1125E8 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112798 RaceLoop_112798 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112948 RaceLoop_112948 [I]  # src/decomp/race_loop.cpp; uses "race.res", "%s.trk"
+00112A08 RaceLoop_112A08 [I]  # src/decomp/race_loop.cpp; uses "%s.trk", "race.res"
+00112A70 RaceLoop_112A70 [I]  # src/decomp/race_loop.cpp; uses "race.res", "%s.trk", "texcache: %s has %dK resident, req'ing %"
+00112B48 RaceLoop_112B48 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112BE0 RaceLoop_112BE0 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112C80 RaceLoop_112C80 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112CC8 RaceLoop_112CC8 [I]  # src/decomp/race_loop.cpp; uses "%s.car"
+00112D10 RaceLoop_112D10 [I]  # src/decomp/race_loop.cpp
+00112D48 RaceLoop_112D48 [I]  # src/decomp/race_loop.cpp
+00112DD8 RaceLoop_112DD8 [I]  # src/decomp/race_loop.cpp
+00112E30 RaceLoop_112E30 [I]  # src/decomp/race_loop.cpp
+00112E60 RaceLoop_112E60 [I]  # src/decomp/race_loop.cpp; uses "DEMO"
+00112F18 RaceLoop_112F18 [I]  # src/decomp/race_loop.cpp
+00112F60 RaceLoop_112F60 [I]  # src/decomp/race_loop.cpp
+00112F68 RaceLoop_112F68 [I]  # src/decomp/race_loop.cpp
+00112F78 RaceLoop_112F78 [I]  # src/decomp/race_loop.cpp; uses "Are you sure you want", "to abandon this dare?", "escape_confirm_exit: somebody is a liar!"
+001132C8 RaceLoop_1132C8 [I]  # src/decomp/race_loop.cpp; uses "%sstate\\%s.ste"
+001134E0 RaceLoop_1134E0 [I]  # src/decomp/race_loop.cpp; uses "intro cancelled by button %d / c: %d"
+001136C0 RaceLoop_1136C0 [I]  # src/decomp/race_loop.cpp
+00113800 RaceLoop_113800 [I]  # src/decomp/race_loop.cpp
+00113918 RaceLoop_113918 [I]  # src/decomp/race_loop.cpp; uses "physics must be paused to start dma test"
+00113B28 RaceLoop_113B28 [I]  # src/decomp/race_loop.cpp
+00113C78 RaceLoop_113C78 [I]  # src/decomp/race_loop.cpp
+00113D10 RaceLoop_113D10 [I]  # src/decomp/race_loop.cpp
+00113D90 RaceLoop_113D90 [I]  # src/decomp/race_loop.cpp
+00113EE8 RaceLoop_113EE8 [I]  # src/decomp/race_loop.cpp
 00113FF8 SessionDrawFrame [V]  # Dispatches current session scene through table 003C3CF8, including loading/interlude states; wraps frame draw scope -> docs/TRACK_ENVIRONMENT_WORKFLOW.md
+00114020 RaceLoop_114020 [I]  # src/decomp/race_loop.cpp; uses "game_loop: The Race is over"
+001141F8 RaceLoop_1141F8 [I]  # src/decomp/race_loop.cpp
+00114330 RaceLoop_114330 [I]  # src/decomp/race_loop.cpp
 00114358 RunRaceContest [I]  # Race lifecycle and cleanup; checked by the Eve loop -> docs/NETPLAY_STATE_SYNC.md
+001147C8 RaceLoop_1147C8 [I]  # src/decomp/race_loop.cpp
+00114CE0 RaceLoop_114CE0 [I]  # src/decomp/race_loop.cpp
+001151B0 RaceLoop_1151B0 [I]  # src/decomp/race_loop.cpp
+00115568 RaceLoop_115568 [I]  # src/decomp/race_loop.cpp
+00115570 RaceLoop_115570 [I]  # src/decomp/race_loop.cpp
+00115578 RaceLoop_115578 [I]  # src/decomp/race_loop.cpp
+001155B8 RaceLoop_1155B8 [I]  # src/decomp/race_loop.cpp
+001155C8 RaceLoop_1155C8 [I]  # src/decomp/race_loop.cpp
+00115758 RaceLoop_115758 [I]  # src/decomp/race_loop.cpp
+00115760 RaceLoop_115760 [I]  # src/decomp/race_loop.cpp; uses "race_camera%d"
+001159C0 RaceLoop_1159C0 [I]  # src/decomp/race_loop.cpp; uses "EscapeMenu:Resume", "EscapeMenu:Restart", "EscapeMenu:EndRace"
+00115A78 RaceLoop_115A78 [I]  # src/decomp/race_loop.cpp
+00115A98 RaceLoop_115A98 [I]  # src/decomp/race_loop.cpp
+00115AA8 RaceLoop_115AA8 [I]  # src/decomp/race_loop.cpp
+00115AD0 RaceLoop_115AD0 [I]  # src/decomp/race_loop.cpp
+00115B10 RaceLoop_115B10 [I]  # src/decomp/race_loop.cpp
+00115B70 RaceLoop_115B70 [I]  # src/decomp/race_loop.cpp
+00115C08 RaceLoop_115C08 [I]  # src/decomp/race_loop.cpp; uses "Total frames: %d   Total time: %1.1f", "Avg FPS: %1.1f  Avg ms/f: %1.2f"
+00115D20 RaceLoop_115D20 [I]  # src/decomp/race_loop.cpp
+00115D28 RaceLoop_115D28 [I]  # src/decomp/race_loop.cpp
+00115D30 RaceLoop_115D30 [I]  # src/decomp/race_loop.cpp
+00115D38 RaceLoop_115D38 [I]  # src/decomp/race_loop.cpp
+00115D40 RaceLoop_115D40 [I]  # src/decomp/race_loop.cpp
+00115E80 RaceLoop_115E80 [I]  # src/decomp/race_loop.cpp; uses "Please reconnect the controller to", "to controller port 1"
+001163C8 RaceLoop_1163C8 [I]  # src/decomp/race_loop.cpp
 00116558 RaceShowOriginalMenu [V]  # Shows an original menu over a race (Resume/Restart/Quit, reconnect the controller); replaced: the new Pause opens (src/session_start.cpp)
+00116600 RaceLoop_116600 [I]  # src/decomp/race_loop.cpp
+00116660 RaceLoop_116660 [I]  # src/decomp/race_loop.cpp
+00116718 RaceLoop_116718 [I]  # src/decomp/race_loop.cpp
+00116768 RaceLoop_116768 [I]  # src/decomp/race_loop.cpp
+00116778 RaceLoop_116778 [I]  # src/decomp/race_loop.cpp
+00116910 RaceLoop_116910 [I]  # src/decomp/race_loop.cpp
+00116990 RaceLoop_116990 [I]  # src/decomp/race_loop.cpp
+00116A18 RaceLoop_116A18 [I]  # src/decomp/race_loop.cpp
+00116AC8 RaceLoop_116AC8 [I]  # src/decomp/race_loop.cpp
+00116B30 RaceLoop_116B30 [I]  # src/decomp/race_loop.cpp
+00116B38 RaceLoop_116B38 [I]  # src/decomp/race_loop.cpp
+00116BB8 RaceLoop_116BB8 [I]  # src/decomp/race_loop.cpp
+00116C08 RaceLoop_116C08 [I]  # src/decomp/race_loop.cpp; uses "escape-menu", "pause.art"
+00116CD0 RaceLoop_116CD0 [I]  # src/decomp/race_loop.cpp
+00116D00 RaceLoop_116D00 [I]  # src/decomp/race_loop.cpp
+00116D20 RaceLoop_116D20 [I]  # src/decomp/race_loop.cpp
+00116D28 RaceLoop_116D28 [I]  # src/decomp/race_loop.cpp
+00116D38 RaceLoop_116D38 [I]  # src/decomp/race_loop.cpp; uses "simulation", "Why get a filename for gc type %d", "best_ever"
+00116E38 RaceLoop_116E38 [I]  # src/decomp/race_loop.cpp; uses "~ghostcar", "%sghostcar"
+00116EA0 RaceLoop_116EA0 [I]  # src/decomp/race_loop.cpp
+00116EB0 RaceLoop_116EB0 [I]  # src/decomp/race_loop.cpp; uses "ghost: Can't save to %s"
+001170C0 RaceLoop_1170C0 [I]  # src/decomp/race_loop.cpp
+001170D0 RaceLoop_1170D0 [I]  # src/decomp/race_loop.cpp; uses ".res", "ghostcar.res", "get_line_name: unknown src %d"
+00117438 RaceLoop_117438 [I]  # src/decomp/race_loop.cpp; uses "ghost: Loading trackline %s (%s) [%f sec", "ghost: Can't load trackline for %s (lt %"
+001175C8 RaceLoop_1175C8 [I]  # src/decomp/race_loop.cpp; uses "ghostcar.res", "ghost: Can't run gauntlet event without ", "*ghostcar.res/%s_e.ili"
+00117840 RaceLoop_117840 [I]  # src/decomp/race_loop.cpp; uses "ghost: no lame ghostcar.", "Ghost::lame", "LiveGhost::frames"
+00117A68 RaceLoop_117A68 [I]  # src/decomp/race_loop.cpp; uses "ghost: Loading custom %s (%s) [%+6.3f se", "Ghost::custom", "LiveGhost::frames"
+00117F80 RaceLoop_117F80 [I]  # src/decomp/race_loop.cpp; uses "offsets.h"
+00118090 RaceLoop_118090 [I]  # src/decomp/race_loop.cpp; uses "stock", "ghost: %8x replacing illegal chassis %s "
+00118348 RaceLoop_118348 [I]  # src/decomp/race_loop.cpp; uses "line_basename", "GhostBegin: how bizarre, no player car.", "GhostBegin(): Somehow I added more than "
+00118800 RaceLoop_118800 [I]  # src/decomp/race_loop.cpp
+00118820 RaceLoop_118820 [I]  # src/decomp/race_loop.cpp
+00118970 RaceLoop_118970 [I]  # src/decomp/race_loop.cpp
+00118978 RaceLoop_118978 [I]  # src/decomp/race_loop.cpp
+00118988 RaceLoop_118988 [I]  # src/decomp/race_loop.cpp; uses "ghostcar: Bad Version", "ghostcar: Bogus data", "ghostcar: Mismatched size (%d vs %d, %d "
+00118B50 RaceLoop_118B50 [I]  # src/decomp/race_loop.cpp
+00118B58 RaceLoop_118B58 [I]  # src/decomp/race_loop.cpp
+00118BB0 RaceLoop_118BB0 [I]  # src/decomp/race_loop.cpp
+00118CF8 RaceLoop_118CF8 [I]  # src/decomp/race_loop.cpp
+00118DF8 RaceLoop_118DF8 [I]  # src/decomp/race_loop.cpp
+00118E68 RaceLoop_118E68 [I]  # src/decomp/race_loop.cpp
+00118F48 RaceLoop_118F48 [I]  # src/decomp/race_loop.cpp
+00118F50 RaceLoop_118F50 [I]  # src/decomp/race_loop.cpp
+00119058 RaceLoop_119058 [I]  # src/decomp/race_loop.cpp
+00119068 RaceLoop_119068 [I]  # src/decomp/race_loop.cpp
+00119078 RaceLoop_119078 [I]  # src/decomp/race_loop.cpp
+001190A8 RaceLoop_1190A8 [I]  # src/decomp/race_loop.cpp; uses "foobaz", "%s\\%s"
+001191D8 RaceLoop_1191D8 [I]  # src/decomp/race_loop.cpp
+00119238 RaceLoop_119238 [I]  # src/decomp/race_loop.cpp
+00119260 RaceLoop_119260 [I]  # src/decomp/race_loop.cpp
+00119280 RaceLoop_119280 [I]  # src/decomp/race_loop.cpp
+00119290 RaceLoop_119290 [I]  # src/decomp/race_loop.cpp
+001192D0 RaceLoop_1192D0 [I]  # src/decomp/race_loop.cpp
+001192E0 RaceLoop_1192E0 [I]  # src/decomp/race_loop.cpp; uses "Jul 13 2004 10:39:38 N PS2-NTSC GCC-2.9 "
+001192F0 RaceLoop_1192F0 [I]  # src/decomp/race_loop.cpp; uses "player%d"
+001193B0 RaceLoop_1193B0 [I]  # src/decomp/race_loop.cpp
+001193D0 RaceLoop_1193D0 [I]  # src/decomp/race_loop.cpp
+001193F0 RaceLoop_1193F0 [I]  # src/decomp/race_loop.cpp
+001193F8 RaceLoop_1193F8 [I]  # src/decomp/race_loop.cpp
+00119410 RaceLoop_119410 [I]  # src/decomp/race_loop.cpp
 00119428 HudGetParticipantDisplayName [V]  # Returns participant display name for HUD/kill messages -> docs/BATTLE_RECOVERY.md
+00119440 RaceLoop_119440 [I]  # src/decomp/race_loop.cpp; uses "%s%d"
+00119488 RaceLoop_119488 [I]  # src/decomp/race_loop.cpp
+00119498 RaceLoop_119498 [I]  # src/decomp/race_loop.cpp
+001194A8 RaceLoop_1194A8 [I]  # src/decomp/race_loop.cpp
+001194B8 RaceLoop_1194B8 [I]  # src/decomp/race_loop.cpp
+001194C0 RaceLoop_1194C0 [I]  # src/decomp/race_loop.cpp
+00119620 RaceLoop_119620 [I]  # src/decomp/race_loop.cpp
+00119780 RaceLoop_119780 [I]  # src/decomp/race_loop.cpp
+001197E0 RaceLoop_1197E0 [I]  # src/decomp/race_loop.cpp
 00119888 HudDrawLeftRaceRows [V]  # Draws left-anchored position/lap/damage HUD rows in race viewports -> docs/HUD_EDGE_ANCHORS.md
 00119F40 HudDrawRightSpeedRows [V]  # Draws right-anchored speedometer/tachometer HUD rows in race viewports -> docs/HUD_EDGE_ANCHORS.md
+0011A690 RaceLoop_11A690 [I]  # src/decomp/race_loop.cpp; uses "get_center_item_color(%d) - not a center"
+0011A700 RaceLoop_11A700 [I]  # src/decomp/race_loop.cpp
+0011ACC0 RaceLoop_11ACC0 [I]  # src/decomp/race_loop.cpp; uses "get_center_item_scale(%d) - not a center"
 0011DC30 HudGetRightEdge [V]  # Returns the right HUD endpoint used by the speed and skull/count rows -> docs/HUD_EDGE_ANCHORS.md
 00120650 EventSetupSelectInitial [V]  # Per-event setup screen initial contest selection; wrapped by EOD_DIRECT_START -> docs/INDEX.md
 00120740 Eve_120740 [I]  # src/decomp/eves.cpp; uses "Heatman: Warning: empty results.  No con"
@@ -2642,6 +2812,18 @@
 001A4CB8 NetCar_1A4CB8 [I]  # src/decomp/net_car.cpp
 001A5840 NetCar_1A5840 [I]  # src/decomp/net_car.cpp
 001A59D0 NetCar_1A59D0 [I]  # src/decomp/net_car.cpp
+001A6F78 Controller_1A6F78 [I]  # src/decomp/controllers.cpp; uses "Joy AX+", "JoyAXPlus", "Joy AY+"
+001A8900 Controller_1A8900 [I]  # src/decomp/controllers.cpp
+001A8AD0 Controller_1A8AD0 [I]  # src/decomp/controllers.cpp
+001A8C30 Controller_1A8C30 [I]  # src/decomp/controllers.cpp; uses "rdtrdmg.sfx"
+001A9018 Controller_1A9018 [I]  # src/decomp/controllers.cpp
+001A93B8 Controller_1A93B8 [I]  # src/decomp/controllers.cpp
+001A9758 Controller_1A9758 [I]  # src/decomp/controllers.cpp; uses "ControlExists: unhandled axis %d"
+001A98A0 Controller_1A98A0 [I]  # src/decomp/controllers.cpp
+001A99F0 Controller_1A99F0 [I]  # src/decomp/controllers.cpp; uses "ControlStrings:JoyAXPlus", "ControlStrings:JoyAYPlus", "ControlStrings:JoyBXPlus"
+001A9E58 Controller_1A9E58 [I]  # src/decomp/controllers.cpp
+001A9EA8 Controller_1A9EA8 [I]  # src/decomp/controllers.cpp
+001A9F60 Controller_1A9F60 [I]  # src/decomp/controllers.cpp
 001AA038 Obstacle_1AA038 [I]  # src/decomp/obstacles.cpp
 001AA070 Obstacle_1AA070 [I]  # src/decomp/obstacles.cpp
 001AA100 Obstacle_1AA100 [I]  # src/decomp/obstacles.cpp
@@ -3027,6 +3209,81 @@
 001BDF50 Collision_1BDF50 [I]  # src/decomp/collisions.cpp
 001BDF90 Collision_1BDF90 [I]  # src/decomp/collisions.cpp
 001BDFE0 Collision_1BDFE0 [I]  # src/decomp/collisions.cpp
+001BE050 TrackTree_1BE050 [I]  # src/decomp/track_tree.cpp
+001BE0F0 TrackTree_1BE0F0 [I]  # src/decomp/track_tree.cpp; uses "FramePool::mFrames"
+001BE158 TrackTree_1BE158 [I]  # src/decomp/track_tree.cpp
+001BE2F8 TrackTree_1BE2F8 [I]  # src/decomp/track_tree.cpp; uses "replay: Allocing %d:%2.2ds (%dK) frames "
+001BE3B8 TrackTree_1BE3B8 [I]  # src/decomp/track_tree.cpp; uses "FramePool::Read - Can't load data (%d K)", "ReplayLoad: Failed to read frames.", "ReplayLoad: clearly bogus data size (%d "
+001BE598 TrackTree_1BE598 [I]  # src/decomp/track_tree.cpp
+001BE5F0 TrackTree_1BE5F0 [I]  # src/decomp/track_tree.cpp
+001BE780 TrackTree_1BE780 [I]  # src/decomp/track_tree.cpp
+001BE878 TrackTree_1BE878 [I]  # src/decomp/track_tree.cpp
+001BE9D0 TrackTree_1BE9D0 [I]  # src/decomp/track_tree.cpp
+001BEA20 TrackTree_1BEA20 [I]  # src/decomp/track_tree.cpp; uses "Very unlikely replay data: [rpsize was %"
+001BEAC8 TrackTree_1BEAC8 [I]  # src/decomp/track_tree.cpp
+001BEAF8 TrackTree_1BEAF8 [I]  # src/decomp/track_tree.cpp
+001BEB70 TrackTree_1BEB70 [I]  # src/decomp/track_tree.cpp
+001BEBC0 TrackTree_1BEBC0 [I]  # src/decomp/track_tree.cpp
+001BEC18 TrackTree_1BEC18 [I]  # src/decomp/track_tree.cpp
+001BECA0 TrackTree_1BECA0 [I]  # src/decomp/track_tree.cpp
+001BEDC8 TrackTree_1BEDC8 [I]  # src/decomp/track_tree.cpp; uses "ReplayPacketQueue(file)"
+001BEEE8 TrackTree_1BEEE8 [I]  # src/decomp/track_tree.cpp
+001BF250 TrackTree_1BF250 [I]  # src/decomp/track_tree.cpp
+001BF408 TrackTree_1BF408 [I]  # src/decomp/track_tree.cpp; uses "PhysReplayUninstallEventHandler: couldn'"
+001BF4C8 TrackTree_1BF4C8 [I]  # src/decomp/track_tree.cpp
+001BF810 TrackTree_1BF810 [I]  # src/decomp/track_tree.cpp
+001BF878 TrackTree_1BF878 [I]  # src/decomp/track_tree.cpp
+001BF8B0 TrackTree_1BF8B0 [I]  # src/decomp/track_tree.cpp
+001BF8C8 TrackTree_1BF8C8 [I]  # src/decomp/track_tree.cpp
+001BF8D0 TrackTree_1BF8D0 [I]  # src/decomp/track_tree.cpp
+001BF8E8 TrackTree_1BF8E8 [I]  # src/decomp/track_tree.cpp
+001BF920 TrackTree_1BF920 [I]  # src/decomp/track_tree.cpp
+001BF928 TrackTree_1BF928 [I]  # src/decomp/track_tree.cpp; uses "replay: done creating", "ReplayPacketQueue::recording"
+001BF9D0 TrackTree_1BF9D0 [I]  # src/decomp/track_tree.cpp
+001BFA40 TrackTree_1BFA40 [I]  # src/decomp/track_tree.cpp
+001BFAA0 TrackTree_1BFAA0 [I]  # src/decomp/track_tree.cpp
+001BFAC0 TrackTree_1BFAC0 [I]  # src/decomp/track_tree.cpp
+001BFAD8 TrackTree_1BFAD8 [I]  # src/decomp/track_tree.cpp
+001BFB88 TrackTree_1BFB88 [I]  # src/decomp/track_tree.cpp
+001BFBE0 TrackTree_1BFBE0 [I]  # src/decomp/track_tree.cpp
+001BFC98 TrackTree_1BFC98 [I]  # src/decomp/track_tree.cpp
+001BFCE8 TrackTree_1BFCE8 [I]  # src/decomp/track_tree.cpp
+001BFDD8 TrackTree_1BFDD8 [I]  # src/decomp/track_tree.cpp
+001BFE08 TrackTree_1BFE08 [I]  # src/decomp/track_tree.cpp
+001BFE30 TrackTree_1BFE30 [I]  # src/decomp/track_tree.cpp
+001BFE48 TrackTree_1BFE48 [I]  # src/decomp/track_tree.cpp
+001BFE88 TrackTree_1BFE88 [I]  # src/decomp/track_tree.cpp
+001BFEA0 TrackTree_1BFEA0 [I]  # src/decomp/track_tree.cpp
+001BFEC0 TrackTree_1BFEC0 [I]  # src/decomp/track_tree.cpp
+001BFEC8 TrackTree_1BFEC8 [I]  # src/decomp/track_tree.cpp
+001BFEE8 TrackTree_1BFEE8 [I]  # src/decomp/track_tree.cpp
+001BFF18 TrackTree_1BFF18 [I]  # src/decomp/track_tree.cpp
+001BFF70 TrackTree_1BFF70 [I]  # src/decomp/track_tree.cpp
+001BFFB0 TrackTree_1BFFB0 [I]  # src/decomp/track_tree.cpp
+001BFFD0 TrackTree_1BFFD0 [I]  # src/decomp/track_tree.cpp
+001C0018 TrackTree_1C0018 [I]  # src/decomp/track_tree.cpp
+001C0090 TrackTree_1C0090 [I]  # src/decomp/track_tree.cpp
+001C0188 TrackTree_1C0188 [I]  # src/decomp/track_tree.cpp; uses "Invalid call to takeSpace"
+001C02B0 TrackTree_1C02B0 [I]  # src/decomp/track_tree.cpp
+001C0318 TrackTree_1C0318 [I]  # src/decomp/track_tree.cpp
+001C0328 TrackTree_1C0328 [I]  # src/decomp/track_tree.cpp
+001C03A8 TrackTree_1C03A8 [I]  # src/decomp/track_tree.cpp
+001C03B0 TrackTree_1C03B0 [I]  # src/decomp/track_tree.cpp; uses "Invalid call to takeSpace"
+001C0470 TrackTree_1C0470 [I]  # src/decomp/track_tree.cpp; uses "Invalid call to takeSpace"
+001C04C8 TrackTree_1C04C8 [I]  # src/decomp/track_tree.cpp
+001C0518 TrackTree_1C0518 [I]  # src/decomp/track_tree.cpp
+001C05C8 TrackTree_1C05C8 [I]  # src/decomp/track_tree.cpp
+001C05F0 TrackTree_1C05F0 [I]  # src/decomp/track_tree.cpp
+001C0608 TrackTree_1C0608 [I]  # src/decomp/track_tree.cpp
+001C0620 TrackTree_1C0620 [I]  # src/decomp/track_tree.cpp
+001C0640 TrackTree_1C0640 [I]  # src/decomp/track_tree.cpp
+001C0648 TrackTree_1C0648 [I]  # src/decomp/track_tree.cpp
+001C0660 TrackTree_1C0660 [I]  # src/decomp/track_tree.cpp
+001C06F8 TrackTree_1C06F8 [I]  # src/decomp/track_tree.cpp; uses "FramePool::Read - Can't load data (%d K)"
+001C07F0 TrackTree_1C07F0 [I]  # src/decomp/track_tree.cpp
+001C0820 TrackTree_1C0820 [I]  # src/decomp/track_tree.cpp
+001C0878 TrackTree_1C0878 [I]  # src/decomp/track_tree.cpp; uses "SolBuilder::StaticObjectList"
+001C0D60 TrackTree_1C0D60 [I]  # src/decomp/track_tree.cpp; uses "QuadTree::children", "add_object(QuadTree): Object not in any "
 001C1240 TrackObject_1C1240 [I]  # src/decomp/track_objects.cpp
 001C1520 TrackObject_1C1520 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
 001C16B0 TrackObject_1C16B0 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
@@ -3037,9 +3294,159 @@
 001C1DC0 TrackObject_1C1DC0 [I]  # src/decomp/track_objects.cpp
 001C1DF8 TrackObject_1C1DF8 [I]  # src/decomp/track_objects.cpp
 001C1F68 TrackObject_1C1F68 [I]  # src/decomp/track_objects.cpp; uses "SolBuilder::StaticObject[]"
+001C2110 Camera_1C2110 [I]  # src/decomp/cameras.cpp
+001C21B0 Camera_1C21B0 [I]  # src/decomp/cameras.cpp
+001C22C0 Camera_1C22C0 [I]  # src/decomp/cameras.cpp
+001C22C8 Camera_1C22C8 [I]  # src/decomp/cameras.cpp
+001C24A0 Camera_1C24A0 [I]  # src/decomp/cameras.cpp
+001C29E8 Camera_1C29E8 [I]  # src/decomp/cameras.cpp; uses "crash_vol", "cheer3.sfx"
+001C2D10 Camera_1C2D10 [I]  # src/decomp/cameras.cpp
+001C3028 Camera_1C3028 [I]  # src/decomp/cameras.cpp
+001C3070 Camera_1C3070 [I]  # src/decomp/cameras.cpp
 001C31A0 CameraDirectorUpdate [V]  # CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage -> docs/CAREER_UNLOCKS.md
+001C33C8 Camera_1C33C8 [I]  # src/decomp/cameras.cpp
+001C39B0 Camera_1C39B0 [I]  # src/decomp/cameras.cpp; uses "physcam: Clock looped during camera tran"
+001C3F68 Camera_1C3F68 [I]  # src/decomp/cameras.cpp
+001C4318 Camera_1C4318 [I]  # src/decomp/cameras.cpp
+001C5158 Camera_1C5158 [I]  # src/decomp/cameras.cpp
+001C5160 Camera_1C5160 [I]  # src/decomp/cameras.cpp
+001C5338 Camera_1C5338 [I]  # src/decomp/cameras.cpp
+001C57F0 Camera_1C57F0 [I]  # src/decomp/cameras.cpp
+001C5800 Camera_1C5800 [I]  # src/decomp/cameras.cpp; uses "physcam: %d != %d (tv = %d)"
+001C5FE0 Camera_1C5FE0 [I]  # src/decomp/cameras.cpp
+001C71F8 Camera_1C71F8 [I]  # src/decomp/cameras.cpp
+001C75C8 Camera_1C75C8 [I]  # src/decomp/cameras.cpp
+001C75D8 Camera_1C75D8 [I]  # src/decomp/cameras.cpp
+001C75E8 Camera_1C75E8 [I]  # src/decomp/cameras.cpp
+001C7608 Camera_1C7608 [I]  # src/decomp/cameras.cpp
+001C7610 Camera_1C7610 [I]  # src/decomp/cameras.cpp
+001C7618 Camera_1C7618 [I]  # src/decomp/cameras.cpp
+001C81F0 Camera_1C81F0 [I]  # src/decomp/cameras.cpp
+001C8610 Camera_1C8610 [I]  # src/decomp/cameras.cpp
+001C8798 Camera_1C8798 [I]  # src/decomp/cameras.cpp
+001C8DD0 Camera_1C8DD0 [I]  # src/decomp/cameras.cpp
+001C9290 Camera_1C9290 [I]  # src/decomp/cameras.cpp
+001C92A8 Camera_1C92A8 [I]  # src/decomp/cameras.cpp
+001C9490 Camera_1C9490 [I]  # src/decomp/cameras.cpp
+001C99F8 Camera_1C99F8 [I]  # src/decomp/cameras.cpp; uses "fff?"
+001C9FC0 Camera_1C9FC0 [I]  # src/decomp/cameras.cpp
+001CA588 Camera_1CA588 [I]  # src/decomp/cameras.cpp
+001CAB50 Camera_1CAB50 [I]  # src/decomp/cameras.cpp
+001CB640 Camera_1CB640 [I]  # src/decomp/cameras.cpp
+001CBC88 Camera_1CBC88 [I]  # src/decomp/cameras.cpp; uses "camera_car: unexpected camera type %d"
+001CC380 Camera_1CC380 [I]  # src/decomp/cameras.cpp; uses "PhysCam warning: car pit mode is invalid", "Unknown camera %d"
+001CD428 Camera_1CD428 [I]  # src/decomp/cameras.cpp
+001CD738 Camera_1CD738 [I]  # src/decomp/cameras.cpp; uses "fov", "new_fov", "type"
+001CDC70 Camera_1CDC70 [I]  # src/decomp/cameras.cpp; uses "yes"
+001CE098 Camera_1CE098 [I]  # src/decomp/cameras.cpp
+001CE0C0 Camera_1CE0C0 [I]  # src/decomp/cameras.cpp; uses "location_x", "location_y", "location_z"
+001CE490 Camera_1CE490 [I]  # src/decomp/cameras.cpp
+001CE6B0 Camera_1CE6B0 [I]  # src/decomp/cameras.cpp
+001CE908 Camera_1CE908 [I]  # src/decomp/cameras.cpp; uses "  solution: %.3f", "    too many solutions, discarding %.3f", "** PhysCam: lon_idx < old_lon_idx, but l"
+001CF1F0 Camera_1CF1F0 [I]  # src/decomp/cameras.cpp
+001CF400 Camera_1CF400 [I]  # src/decomp/cameras.cpp; uses "Preparing regions (%d)", "  Region %d:", "  ...is ok for event type"
+001CF620 Camera_1CF620 [I]  # src/decomp/cameras.cpp
+001CF6F8 Camera_1CF6F8 [I]  # src/decomp/cameras.cpp; uses "Region longitudes: (%d)", "  %2d: %.3f  %.3f", " +%2d: %.3f  %.3f"
+001CF9C0 Camera_1CF9C0 [I]  # src/decomp/cameras.cpp; uses "find_best_region: didn't find any with C", "find_best_region: didn't find any, tryin"
+001CFCD0 Camera_1CFCD0 [I]  # src/decomp/cameras.cpp; uses "camera2.val", "cam", "physcam: too many TV cameras!"
+001D0858 Camera_1D0858 [I]  # src/decomp/cameras.cpp; uses "camera3.val"
+001D0868 Camera_1D0868 [I]  # src/decomp/cameras.cpp
+001D0A98 Camera_1D0A98 [I]  # src/decomp/cameras.cpp
+001D0EE0 Camera_1D0EE0 [I]  # src/decomp/cameras.cpp; uses "location_x", "location_y", "location_z"
+001D10C0 Camera_1D10C0 [I]  # src/decomp/cameras.cpp; uses "Unrecognized camera type (%d) (id=%d)"
+001D1D58 Camera_1D1D58 [I]  # src/decomp/cameras.cpp; uses "NICE_CAMERA_NAME", "Left Car Camera", "Right Car Camera"
+001D1E08 Camera_1D1E08 [I]  # src/decomp/cameras.cpp
 001D2DC8 CameraDirectorPlayTrack [V]  # CameraDirectorPlayTrack: tracks active clip track -> docs/CAREER_UNLOCKS.md
+001D34C8 RaceFrame_1D34C8 [I]  # src/decomp/race_frame.cpp
+001D3570 RaceFrame_1D3570 [I]  # src/decomp/race_frame.cpp
+001D3A98 RaceFrame_1D3A98 [I]  # src/decomp/race_frame.cpp
+001D3AE8 RaceFrame_1D3AE8 [I]  # src/decomp/race_frame.cpp
+001D3AF8 RaceFrame_1D3AF8 [I]  # src/decomp/race_frame.cpp
+001D3B10 RaceFrame_1D3B10 [I]  # src/decomp/race_frame.cpp
+001D3B78 RaceFrame_1D3B78 [I]  # src/decomp/race_frame.cpp
+001D3D08 RaceFrame_1D3D08 [I]  # src/decomp/race_frame.cpp
+001D3D80 RaceFrame_1D3D80 [I]  # src/decomp/race_frame.cpp
+001D3E50 RaceFrame_1D3E50 [I]  # src/decomp/race_frame.cpp
+001D3E68 RaceFrame_1D3E68 [I]  # src/decomp/race_frame.cpp
+001D3F78 RaceFrame_1D3F78 [I]  # src/decomp/race_frame.cpp
+001D3F98 RaceFrame_1D3F98 [I]  # src/decomp/race_frame.cpp
 001D3FB8 StartCrashOrbitPause [I]  # Requests the single-view crash orbit pause -> docs/NETPLAY_STATE_SYNC.md
+001D4088 RaceFrame_1D4088 [I]  # src/decomp/race_frame.cpp
+001D40C0 RaceFrame_1D40C0 [I]  # src/decomp/race_frame.cpp
+001D4140 RaceFrame_1D4140 [I]  # src/decomp/race_frame.cpp
+001D4160 RaceFrame_1D4160 [I]  # src/decomp/race_frame.cpp
+001D4178 RaceFrame_1D4178 [I]  # src/decomp/race_frame.cpp
+001D4190 RaceFrame_1D4190 [I]  # src/decomp/race_frame.cpp
+001D41B0 RaceFrame_1D41B0 [I]  # src/decomp/race_frame.cpp
+001D41E8 RaceFrame_1D41E8 [I]  # src/decomp/race_frame.cpp; uses "Physcam: get_camera_frame: Unsupported c"
+001D43F0 RaceFrame_1D43F0 [I]  # src/decomp/race_frame.cpp
+001D4448 RaceFrame_1D4448 [I]  # src/decomp/race_frame.cpp
+001D44D0 RaceFrame_1D44D0 [I]  # src/decomp/race_frame.cpp
+001D4528 RaceFrame_1D4528 [I]  # src/decomp/race_frame.cpp
+001D4580 RaceFrame_1D4580 [I]  # src/decomp/race_frame.cpp
+001D45C8 RaceFrame_1D45C8 [I]  # src/decomp/race_frame.cpp
+001D4618 RaceFrame_1D4618 [I]  # src/decomp/race_frame.cpp
+001D46B8 RaceFrame_1D46B8 [I]  # src/decomp/race_frame.cpp
+001D46D0 RaceFrame_1D46D0 [I]  # src/decomp/race_frame.cpp
+001D46E0 RaceFrame_1D46E0 [I]  # src/decomp/race_frame.cpp
+001D4728 RaceFrame_1D4728 [I]  # src/decomp/race_frame.cpp; uses "%s/%s", "qcamera3.qrs", "qcamera3.val"
+001D47C0 RaceFrame_1D47C0 [I]  # src/decomp/race_frame.cpp
+001D4810 RaceFrame_1D4810 [I]  # src/decomp/race_frame.cpp
+001D4848 RaceFrame_1D4848 [I]  # src/decomp/race_frame.cpp
+001D48B0 RaceFrame_1D48B0 [I]  # src/decomp/race_frame.cpp
+001D4908 RaceFrame_1D4908 [I]  # src/decomp/race_frame.cpp
+001D4990 RaceFrame_1D4990 [I]  # src/decomp/race_frame.cpp
+001D49F0 RaceFrame_1D49F0 [I]  # src/decomp/race_frame.cpp
+001D4A70 RaceFrame_1D4A70 [I]  # src/decomp/race_frame.cpp
+001D4AA8 RaceFrame_1D4AA8 [I]  # src/decomp/race_frame.cpp
+001D4AC0 RaceFrame_1D4AC0 [I]  # src/decomp/race_frame.cpp
+001D4B10 RaceFrame_1D4B10 [I]  # src/decomp/race_frame.cpp
+001D4B28 RaceFrame_1D4B28 [I]  # src/decomp/race_frame.cpp
+001D4C90 RaceFrame_1D4C90 [I]  # src/decomp/race_frame.cpp
+001D4CB0 RaceFrame_1D4CB0 [I]  # src/decomp/race_frame.cpp
+001D4D10 RaceFrame_1D4D10 [I]  # src/decomp/race_frame.cpp
+001D4D28 RaceFrame_1D4D28 [I]  # src/decomp/race_frame.cpp
+001D4D38 RaceFrame_1D4D38 [I]  # src/decomp/race_frame.cpp
+001D4D50 RaceFrame_1D4D50 [I]  # src/decomp/race_frame.cpp
+001D4D60 RaceFrame_1D4D60 [I]  # src/decomp/race_frame.cpp
+001D4D88 RaceFrame_1D4D88 [I]  # src/decomp/race_frame.cpp
+001D4DA8 RaceFrame_1D4DA8 [I]  # src/decomp/race_frame.cpp
+001D4DC8 RaceFrame_1D4DC8 [I]  # src/decomp/race_frame.cpp
+001D4E48 RaceFrame_1D4E48 [I]  # src/decomp/race_frame.cpp
+001D4EC8 RaceFrame_1D4EC8 [I]  # src/decomp/race_frame.cpp
+001D4F48 RaceFrame_1D4F48 [I]  # src/decomp/race_frame.cpp
+001D4FC0 RaceFrame_1D4FC0 [I]  # src/decomp/race_frame.cpp
+001D5008 RaceFrame_1D5008 [I]  # src/decomp/race_frame.cpp
+001D50A0 RaceFrame_1D50A0 [I]  # src/decomp/race_frame.cpp
+001D51D0 RaceFrame_1D51D0 [I]  # src/decomp/race_frame.cpp
+001D51F8 RaceFrame_1D51F8 [I]  # src/decomp/race_frame.cpp
+001D5220 RaceFrame_1D5220 [I]  # src/decomp/race_frame.cpp
+001D5298 RaceFrame_1D5298 [I]  # src/decomp/race_frame.cpp
+001D53D8 RaceFrame_1D53D8 [I]  # src/decomp/race_frame.cpp
+001D53F8 RaceFrame_1D53F8 [I]  # src/decomp/race_frame.cpp
+001D54C8 RaceFrame_1D54C8 [I]  # src/decomp/race_frame.cpp
+001D54E8 RaceFrame_1D54E8 [I]  # src/decomp/race_frame.cpp
+001D54F8 RaceFrame_1D54F8 [I]  # src/decomp/race_frame.cpp
+001D5500 RaceFrame_1D5500 [I]  # src/decomp/race_frame.cpp
+001D5508 RaceFrame_1D5508 [I]  # src/decomp/race_frame.cpp
+001D5510 RaceFrame_1D5510 [I]  # src/decomp/race_frame.cpp
+001D5518 RaceFrame_1D5518 [I]  # src/decomp/race_frame.cpp
+001D5520 RaceFrame_1D5520 [I]  # src/decomp/race_frame.cpp
+001D5528 RaceFrame_1D5528 [I]  # src/decomp/race_frame.cpp
+001D5530 RaceFrame_1D5530 [I]  # src/decomp/race_frame.cpp
+001D5558 RaceFrame_1D5558 [I]  # src/decomp/race_frame.cpp
+001D5570 RaceFrame_1D5570 [I]  # src/decomp/race_frame.cpp
+001D5580 RaceFrame_1D5580 [I]  # src/decomp/race_frame.cpp
+001D5AA0 RaceFrame_1D5AA0 [I]  # src/decomp/race_frame.cpp
+001D5C08 RaceFrame_1D5C08 [I]  # src/decomp/race_frame.cpp; uses "pgfx_handler: Unrecognized event type %d"
+001D5D30 RaceFrame_1D5D30 [I]  # src/decomp/race_frame.cpp
+001D5D40 RaceFrame_1D5D40 [I]  # src/decomp/race_frame.cpp
+001D5D50 RaceFrame_1D5D50 [I]  # src/decomp/race_frame.cpp
+001D5D80 RaceFrame_1D5D80 [I]  # src/decomp/race_frame.cpp
+001D5E20 RaceFrame_1D5E20 [I]  # src/decomp/race_frame.cpp
+001D5EB8 RaceFrame_1D5EB8 [I]  # src/decomp/race_frame.cpp
+001D5F30 RaceFrame_1D5F30 [I]  # src/decomp/race_frame.cpp
+001D5FA8 RaceFrame_1D5FA8 [I]  # src/decomp/race_frame.cpp
 001D6008 GroundContact_1D6008 [I]  # src/decomp/ground_contact.cpp
 001D6078 GroundContact_1D6078 [I]  # src/decomp/ground_contact.cpp
 001D60E8 GroundContact_1D60E8 [I]  # src/decomp/ground_contact.cpp
@@ -3222,6 +3629,16 @@
 001E3F08 Panel_1E3F08 [I]  # src/decomp/panels.cpp; uses "rot_x", "rot_y", "rot_z"
 001E3F58 Panel_1E3F58 [I]  # src/decomp/panels.cpp
 001E3F88 Panel_1E3F88 [I]  # src/decomp/panels.cpp
+001E6FA0 Flyover_1E6FA0 [I]  # src/decomp/flyover.cpp; uses "nobody", "all", "last"
+001E7288 Flyover_1E7288 [I]  # src/decomp/flyover.cpp
+001E7670 Flyover_1E7670 [I]  # src/decomp/flyover.cpp
+001E7780 Flyover_1E7780 [I]  # src/decomp/flyover.cpp; uses "interlude_name", "interlude: can't find %s", "default"
+001E8860 Flyover_1E8860 [I]  # src/decomp/flyover.cpp
+001E88C0 Flyover_1E88C0 [I]  # src/decomp/flyover.cpp; uses "action_list", "intrlude.val"
+001E8948 Flyover_1E8948 [I]  # src/decomp/flyover.cpp
+001E8AD8 Flyover_1E8AD8 [I]  # src/decomp/flyover.cpp; uses "interlude: unhandled event type %d", "interlude: song %u (I:%d, O:%d)", "interlude: unhandled teleport where %d"
+001E9938 Flyover_1E9938 [I]  # src/decomp/flyover.cpp
+001E9E78 Flyover_1E9E78 [I]  # src/decomp/flyover.cpp
 001F0828 Award_1F0828 [I]  # src/decomp/awards.cpp
 001F0870 Award_1F0870 [I]  # src/decomp/awards.cpp
 001F0888 Award_1F0888 [I]  # src/decomp/awards.cpp
@@ -3402,6 +3819,28 @@
 00205218 FeatsUnlockAllCheats [V]  # Writes 0xFFFFFFFF to g_FeatCheatUnlockMask (0x003D18E4) -> docs/GAMEPLAY_MODS_RE.md
 00205368 FeatsGetCompletedUnion [V]  # Returns union of completed feat bits across career/profile -> docs/GAMEPLAY_MODS_RE.md
 0020D220 MRAnimCreate [V]  # Creates skeletal animation instance ("mrAnim: num_bones < 60"); checked by EOD_HEAP_CHECK -> docs/INDEX.md
+0020E198 RaceFrame_20E198 [I]  # src/decomp/race_frame.cpp
+0020E1A0 RaceFrame_20E1A0 [I]  # src/decomp/race_frame.cpp
+0020E1C0 RaceFrame_20E1C0 [I]  # src/decomp/race_frame.cpp
+0020E1C8 RaceFrame_20E1C8 [I]  # src/decomp/race_frame.cpp
+0020E1D0 RaceFrame_20E1D0 [I]  # src/decomp/race_frame.cpp
+0020E1D8 RaceFrame_20E1D8 [I]  # src/decomp/race_frame.cpp
+0020E220 RaceFrame_20E220 [I]  # src/decomp/race_frame.cpp
+0020E228 RaceFrame_20E228 [I]  # src/decomp/race_frame.cpp
+0020E230 RaceFrame_20E230 [I]  # src/decomp/race_frame.cpp
+0020E298 RaceFrame_20E298 [I]  # src/decomp/race_frame.cpp
+0020E7A0 RaceFrame_20E7A0 [I]  # src/decomp/race_frame.cpp
+0020E7B0 RaceFrame_20E7B0 [I]  # src/decomp/race_frame.cpp
+0020E7C0 RaceFrame_20E7C0 [I]  # src/decomp/race_frame.cpp; uses "WorldEndCommon", "PhysicsStop", "EfxEnd"
+0020EAF8 RaceFrame_20EAF8 [I]  # src/decomp/race_frame.cpp
+0020EB20 RaceFrame_20EB20 [I]  # src/decomp/race_frame.cpp
+0020EB40 RaceFrame_20EB40 [I]  # src/decomp/race_frame.cpp
+0020EBA0 RaceFrame_20EBA0 [I]  # src/decomp/race_frame.cpp
+0020EC00 RaceFrame_20EC00 [I]  # src/decomp/race_frame.cpp
+0020ECE0 RaceFrame_20ECE0 [I]  # src/decomp/race_frame.cpp
+0020EEC0 RaceFrame_20EEC0 [I]  # src/decomp/race_frame.cpp
+0020F0D8 RaceFrame_20F0D8 [I]  # src/decomp/race_frame.cpp
+0020F168 RaceFrame_20F168 [I]  # src/decomp/race_frame.cpp
 0020F2D8 ViewportRenderFinish [I]  # ViewportRenderFinish: lift single-viewport flare check for split-screen parity (src/native_shadows_flares.cpp) -> docs/NATIVE_RENDERER.md
 0020F4A0 VisualCarFrameRender [V]  # Ordered visual-car model pass between queue begin and flush -> docs/LOD_RUNTIME.md
 0020FD48 SceneCreateCarAndWeapons [V]  # Constructs visual/physics car scene and attaches weapons; wrapped for AI Battle bots -> docs/BATTLE_RECOVERY.md
@@ -3411,6 +3850,46 @@
 00212B58 CameraBuildViewportProjection [V]  # Configures per-viewport near/far plane and fog range; wrapped for 2P/Horizon draw distance -> docs/LOD_CULLING_INVESTIGATION.md
 00212DB0 DrawDistanceGetFar [V]  # Returns g_DrawDistanceFar (0x00495D58) -> docs/LOD_CULLING_INVESTIGATION.md
 00212DF0 ConfigGetHighDetailCar [V]  # Returns high_detail_car flag -> docs/LOD_CULLING_INVESTIGATION.md
+00213120 RaceFrame_213120 [I]  # src/decomp/race_frame.cpp
+00213140 RaceFrame_213140 [I]  # src/decomp/race_frame.cpp
+00213160 RaceFrame_213160 [I]  # src/decomp/race_frame.cpp
+002131D0 RaceFrame_2131D0 [I]  # src/decomp/race_frame.cpp
+002131E8 RaceFrame_2131E8 [I]  # src/decomp/race_frame.cpp
+00213210 RaceFrame_213210 [I]  # src/decomp/race_frame.cpp
+00213238 RaceFrame_213238 [I]  # src/decomp/race_frame.cpp
+00213250 RaceFrame_213250 [I]  # src/decomp/race_frame.cpp
+00213260 RaceFrame_213260 [I]  # src/decomp/race_frame.cpp
+00213270 RaceFrame_213270 [I]  # src/decomp/race_frame.cpp
+00213450 RaceFrame_213450 [I]  # src/decomp/race_frame.cpp
+00213578 RaceFrame_213578 [I]  # src/decomp/race_frame.cpp
+00213588 RaceFrame_213588 [I]  # src/decomp/race_frame.cpp
+002135D0 RaceFrame_2135D0 [I]  # src/decomp/race_frame.cpp
+002135E0 RaceFrame_2135E0 [I]  # src/decomp/race_frame.cpp
+002135F0 RaceFrame_2135F0 [I]  # src/decomp/race_frame.cpp
+00213640 RaceFrame_213640 [I]  # src/decomp/race_frame.cpp
+00213740 RaceFrame_213740 [I]  # src/decomp/race_frame.cpp
+00213748 RaceFrame_213748 [I]  # src/decomp/race_frame.cpp
+00213750 RaceFrame_213750 [I]  # src/decomp/race_frame.cpp
+00213898 RaceFrame_213898 [I]  # src/decomp/race_frame.cpp
+002138F0 RaceFrame_2138F0 [I]  # src/decomp/race_frame.cpp
+00213928 RaceFrame_213928 [I]  # src/decomp/race_frame.cpp
+002139C0 RaceFrame_2139C0 [I]  # src/decomp/race_frame.cpp
+00213AB8 RaceFrame_213AB8 [I]  # src/decomp/race_frame.cpp
+00213B98 RaceFrame_213B98 [I]  # src/decomp/race_frame.cpp
+00213CA8 RaceFrame_213CA8 [I]  # src/decomp/race_frame.cpp
+00213D60 RaceFrame_213D60 [I]  # src/decomp/race_frame.cpp
+00213E30 RaceFrame_213E30 [I]  # src/decomp/race_frame.cpp; uses "GetShadowDist called for an invalid obje"
+00213E58 RaceFrame_213E58 [I]  # src/decomp/race_frame.cpp; uses "GetShadowModel called for an invalid obj"
+00213E80 RaceFrame_213E80 [I]  # src/decomp/race_frame.cpp
+00213E88 RaceFrame_213E88 [I]  # src/decomp/race_frame.cpp
+00213EF8 RaceFrame_213EF8 [I]  # src/decomp/race_frame.cpp
+00213F28 RaceFrame_213F28 [I]  # src/decomp/race_frame.cpp
+00213FB8 RaceFrame_213FB8 [I]  # src/decomp/race_frame.cpp
+00213FC0 RaceFrame_213FC0 [I]  # src/decomp/race_frame.cpp
+00213FC8 RaceFrame_213FC8 [I]  # src/decomp/race_frame.cpp
+00213FD8 RaceFrame_213FD8 [I]  # src/decomp/race_frame.cpp
+00213FE0 RaceFrame_213FE0 [I]  # src/decomp/race_frame.cpp
+00213FE8 RaceFrame_213FE8 [I]  # src/decomp/race_frame.cpp
 00214678 GrafTrackLoad [V]  # Loads track.grf and relocates its mlists; wrapped: DrawDistance scales each LOD group's final cutoff -> docs/LOD_CULLING_INVESTIGATION.md
 00214B68 WorldFrameRender [I]  # WorldFrameRender: mlist calc and world passes 0..4 around the queued frame -> docs/NATIVE_RENDERER.md
 00217DF0 VisualCarInit [V]  # Initializes visual car struct (+0x74 handles, +0xF8 LOD records, +0x21C/+0x220/+0x224 pointers) -> docs/LOD_RUNTIME.md

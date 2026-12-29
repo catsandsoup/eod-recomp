@@ -232,6 +232,47 @@ void look() {
     s.zones.clear();
     for (const match::Zone &z : s.match.rules().zones) s.zones.push_back(z.shape);
 }
+void show(const std::string &text) { mutator_hooks::queue_banner(text.c_str(), 3000); }
+// Hay: a car with a torch lights what it comes near, and so does its chicken. What burns for another reason (a burning
+// car, a gas tank) counts as lit by nobody.
+void burn_hay() {
+    State &s = S();
+    if (!s.match.hay()) return;
+    track_fire::Thing t;
+    if (guest()) {                              // here only what the host says is made to look so
+        for (int n = 0; n < s.match.hay(); ++n) if (track_fire::look(n, t)) {
+            if (s.match.lit(n)) track_fire::light(n);
+            else track_fire::regrow(n);
+        }
+        return;
+    }
+    struct Torch { float x, y, z, reach; int car; };
+    std::vector<Torch> torches;
+    for (int i = 0; i < s.cars; ++i) {
+        const float reach = s.match.car(i).can.torch;
+        const uint32_t car = reach > 0 && s.match.in(i) ? netplay_car::car_of_slot(static_cast<uint32_t>(i)) : 0;
+        if (!car || wrecked(car)) continue;
+        torches.push_back({rf(car + 0x88), rf(car + 0x8C), rf(car + 0x90), reach, i});
+        if (const uint32_t weapon = chicken_weapon::interface_for(static_cast<uint32_t>(i))) {
+            const uint32_t body = weapon - chicken_weapon::kInterface;
+            if (ee_r32(body + 0x1F4)) torches.push_back({rf(body + 0x88), rf(body + 0x8C), rf(body + 0x90), std::max(reach, 3.0f), i});
+        }
+    }
+    for (int n = 0; n < s.match.hay(); ++n) {
+        if (!track_fire::look(n, t)) continue;
+        if (s.match.lit(n)) continue;
+        if (t.state == track_fire::State::Burnt) { track_fire::regrow(n); continue; }
+        if (t.state == track_fire::State::Burning) { s.match.light(n, match::kNobody); continue; }
+        const Torch *nearest = nullptr;
+        float best = 0;
+        for (const Torch &o : torches) {
+            const float d = std::hypot(o.x - t.x, o.z - t.z);
+            if (d <= o.reach && std::fabs(o.y - t.y) < 5 && (!nearest || d < best)) nearest = &o, best = d;
+        }
+        if (nearest && s.match.running() && track_fire::light(n)) s.match.light(n, nearest->car);
+    }
+}
+
 void begin(match::Rules rules, const match::Plot &plot, std::vector<uint8_t> roles, uint32_t seed) {
     State &s = S();
     s.cars = count();
@@ -252,7 +293,11 @@ void begin(match::Rules rules, const match::Plot &plot, std::vector<uint8_t> rol
     // The deal: one starting place after the other.
     if (!rules.deal.empty()) for (size_t i = 0; i < roles.size(); ++i) if (roles[i] == kDealt) roles[i] = rules.deal[i % rules.deal.size()];
     std::vector<uint8_t> field(roles.begin(), roles.begin() + std::min<long>(static_cast<long>(roles.size()), s.cars));
+    if (rules.people != match::kSame) for (int i = 0; i < static_cast<int>(field.size()); ++i)
+        if (field[static_cast<size_t>(i)] != match::kSame && netplay_car::is_human(netplay_car::car_of_slot(static_cast<uint32_t>(i)))) field[static_cast<size_t>(i)] = rules.people;
     s.match.start(rules, field, seed);
+    s.match.hay(track_fire::count());
+    if (rules.per_lit > 0 && !s.match.hay()) show("There is no hay on this track. Try Mankato or Gilroy.");
     for (int i = 0; i < s.cars; ++i) {
         s.brains[static_cast<size_t>(i)].reset(seed * 31u + static_cast<uint32_t>(i) + 1);
         if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i)))
@@ -290,7 +335,6 @@ void put_back(int slot) {
     if (best >= 0) mutator::warp_slot(static_cast<uint32_t>(slot), s.grid[static_cast<size_t>(whose[static_cast<size_t>(best)])], true);
 }
 
-void show(const std::string &text) { mutator_hooks::queue_banner(text.c_str(), 3000); }
 void draw() {   // the clock, the name and the zones, by the overlay that shows them for the party modes
     State &s = S();
     if (mutator_hooks::active) return;
@@ -300,6 +344,7 @@ void draw() {   // the clock, the name and the zones, by the overlay that shows 
     if (!hud.visible && !s.drew) return;
     s.drew = hud.visible;
     hud.gametype_name = s.match.rules().name;
+    if (s.match.hay() && s.match.lit_now()) hud.gametype_name += "  " + std::to_string(s.match.lit_now()) + " burning";
     hud.remaining_sec = std::max(s.match.left(), 0.0f);
     mutator_hooks::active_triggers.clear();
     if (!hud.visible) return;
@@ -420,6 +465,7 @@ static void tick() {
         keep_handling(i, car);
         set_handling(i, p.mass, p.grip, p.speed, p.power);
     }
+    burn_hay();
     if (!guest()) survey();
     look();
     draw();
@@ -571,7 +617,9 @@ std::string command(const std::string &request) {
 bool start_event(std::string_view name) {
     State &s = S();
     if (name.empty()) { if (s.of_menu) s.waits = s.of_menu = false; return true; }
-    return match_events::find(name) && answer(Json{{"cmd", "match.start"}, {"event", name}, {"seed", static_cast<uint32_t>(platform_time_us()) | 1}}, true).value("ok", false);
+    const Json r = !match_events::find(name) ? Json{{"error", "there is no such event"}} : answer(Json{{"cmd", "match.start"}, {"event", name}, {"seed", static_cast<uint32_t>(platform_time_us()) | 1}}, true);
+    if (!r.value("ok", false)) std::fprintf(stderr, "[match] \"%.*s\" does not start: %s\n", static_cast<int>(name.size()), name.data(), r.value("error", "").c_str());
+    return r.value("ok", false);
 }
 [[maybe_unused]] static const bool installed = [] {
     match_hooks::step = tick;

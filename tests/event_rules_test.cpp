@@ -238,7 +238,7 @@ void a_broken_script() {
     r.roles[0].can.lives = 0; r.roles[0].can.gives = INFINITY; r.roles[0].can.after_wreck = 200; r.roles[0].traits.aggression = 90;
     r.zones[0].shape.radius = -4;
     r.clean();
-    CHECK(r.countdown == 3 && r.time_limit == 180 && r.endings == kTime && r.roles.size() == kMaxRoles && r.zones.size() == kMaxZones, "clean");
+    CHECK(r.countdown == 0 && r.time_limit == 180 && r.endings == kTime && r.roles.size() == kMaxRoles && r.zones.size() == kMaxZones, "clean");
     CHECK(r.roles[0].can.lives == 1 && r.roles[0].can.gives == 1 && r.roles[0].can.after_wreck == kSame && r.roles[0].traits.aggression == 1 && r.zones[0].shape.radius >= 1, "clean role");
     Match m;
     m.start(Rules{}, {}, 1); m.step(NAN, {}); m.step(1, {}); m.hit(5, 5, 1); m.home(3); m.leave(-3); m.add_score(500, 1);

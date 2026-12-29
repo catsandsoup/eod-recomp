@@ -9,7 +9,7 @@ struct Event { std::string_view name, rules; };
 // king earns points only inside the castle, and the castle moves. A team far behind gets faster, and at the end the
 // king is as fragile as anybody and worth twice as much.
 inline constexpr Event kCrownRun{"Crown Run", R"json({
-"name": "Crown Run", "countdown": 3, "ends": ["score", "time"], "score_target": 120, "side_scores": true,
+"name": "Crown Run", "ends": ["score", "time"], "score_target": 120, "side_scores": true,
 "time_limit": 180, "overtime": 30, "per_wreck": 1, "arena_units": true, "deal": ["red", "blue"],
 "roles": [
   {"name": "red",       "side": 0, "lives": -1, "respawn_after": 4, "hurts_friends": false, "order": "hunt_role", "of": ["blue", "blue king"]},
@@ -64,6 +64,28 @@ inline constexpr Event kCrownRun{"Crown Run", R"json({
     {"do": "traits", "who": {"role": "red"}, "traits": "hunter"}, {"do": "traits", "who": {"role": "blue"}, "traits": "hunter"},
     {"do": "say", "text": "Last stand: double points"}]}]
 })json"};
-inline constexpr const Event *kAll[] = {&kCrownRun};
+// Three minutes, a field full of hay and a car that sets fire to it. It begins slow and forgiving, for hands that are new
+// to a keyboard, and gets quicker and finer with every few bales; the farmers only wake up once it goes well.
+inline constexpr Event kBurnTheHay{"Burn the Hay", R"json({
+"name": "Burn the Hay", "ends": ["time"], "time_limit": 180, "per_wreck": 0, "per_lit": 1, "hay_regrows": 30,
+"people": "burner", "order": ["score"],
+"roles": [
+  {"name": "farmer", "side": 1, "lives": -1, "weapons": false, "scores": false, "must_win": false, "hurt": false, "order": "survive_passive", "top_speed": 7, "traits": "rookie"},
+  {"name": "burner", "side": 0, "lives": -1, "hurt": false, "torch": 5, "speed": 0.45, "power": 0.6, "grip": 1.4}],
+"when": [
+  {"happens": "go", "do": {"do": "say", "text": "Set the hay on fire: touch it, or shoot it"}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 6, "at_most": 14}, "do": {"do": "may", "who": "it", "speed": 0.6, "power": 0.75, "torch": 4.2}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 15, "at_most": 27}, "do": {"do": "may", "who": "it", "speed": 0.8, "power": 0.9, "grip": 1.2, "torch": 3.6}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 28, "at_most": 42}, "do": {"do": "may", "who": "it", "speed": 1, "power": 1, "grip": 1, "torch": 3}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 43}, "do": {"do": "may", "who": "it", "speed": 1.15, "power": 1.2, "torch": 3}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 6}, "times": 1, "do": {"do": "say", "text": "Six bales! A little faster now"}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 15}, "times": 1, "do": {"do": "say", "text": "Fifteen! Faster still"}},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 28}, "times": 1, "do": [
+    {"do": "say", "text": "Twenty-eight! Full speed, and the farmers are awake"},
+    {"do": "order", "who": {"role": "farmer"}, "order": "hunt_role", "of": "burner", "top_speed": 14}]},
+  {"happens": "lit", "role": "burner", "if": {"it": "score", "at_least": 43}, "times": 1, "do": {"do": "say", "text": "Forty-three! The whole field is burning"}},
+  {"at": 150, "do": {"do": "say", "text": "Thirty seconds left"}}]
+})json"};
+inline constexpr const Event *kAll[] = {&kCrownRun, &kBurnTheHay};
 inline const Event *find(std::string_view name) { for (const Event *e : kAll) if (e->name == name) return e; return nullptr; }
 }  // namespace match_events

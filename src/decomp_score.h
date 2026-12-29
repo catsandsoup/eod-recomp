@@ -52,6 +52,8 @@ inline const std::vector<Block> &shared() {
         {"Flagpole", {{0x1DB400, 0x1DD000}}},
         {"Car solver, doors and hoods", {{0x1DD000, 0x1E4000}}},
         {"Awards and style points", {{0x1F0800, 0x205000}}},
+        {"Race loop and setup", {{0x110000, 0x120000}}},
+        {"Fire", {{0x30AD28, 0x311100}}},
     };
     return all;
 }
