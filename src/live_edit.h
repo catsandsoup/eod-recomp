@@ -53,6 +53,15 @@ void publish_view(const View &view);
 // Editor lines for the frame being drawn with `view`. Call with world_mutex() held for reading.
 Strokes marks(const View &view);
 
+// What a point of the picture looks at, 0..1 from the top left. `solid` is the distance to the first
+// thing on the ray, or -1 for the sky.
+struct Aim {
+    float eye[3]{}, dir[3]{};
+    float solid = -1;
+};
+bool aim(float u, float v, Aim &out);
+bool ground_below(const float p[3], float &y);
+
 void prepare(const nlohmann::json &req);
 // False when `cmd` is not a live-edit command. Otherwise `reply` holds "ok" and, on failure, "error".
 bool handle(const std::string &cmd, const nlohmann::json &req, nlohmann::json &reply);

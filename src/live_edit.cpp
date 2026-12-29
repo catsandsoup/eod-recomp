@@ -488,6 +488,17 @@ Json view_json(const View &v) {
     return {{"u", v.u}, {"v", v.v}, {"w", v.w}, {"eye", v.eye}};
 }
 
+bool picture_ray(const View &view, float u, float v, float o[3], float d[3]) {
+    double a[3], b[3];
+    for (int k = 0; k < 3; ++k) a[k] = view.u[k] - u * view.w[k], b[k] = view.v[k] - v * view.w[k], o[k] = view.eye[k];
+    double r[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    const double len = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+    if (!(len > 0)) return false;
+    const double sign = r[0] * view.w[0] + r[1] * view.w[1] + r[2] * view.w[2] < 0 ? -1 / len : 1 / len;
+    for (int k = 0; k < 3; ++k) d[k] = float(r[k] * sign);
+    return true;
+}
+
 // {"uv":[x,y]} picks under a point of the picture; {"origin","dir"} casts any ray.
 Json raycast(const Json &req) {
     const View view = current_view();
@@ -504,13 +515,7 @@ Json raycast(const Json &req) {
     float uv[2];
     if (vec("uv", uv, 2)) {
         if (!view.valid) return fail("The game has not drawn the track yet");
-        double a[3], b[3];
-        for (int k = 0; k < 3; ++k) a[k] = view.u[k] - uv[0] * view.w[k], b[k] = view.v[k] - uv[1] * view.w[k], o[k] = view.eye[k];
-        double r[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-        const double len = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-        if (!(len > 0)) return fail("The view is not usable");
-        const double sign = r[0] * view.w[0] + r[1] * view.w[1] + r[2] * view.w[2] < 0 ? -1 / len : 1 / len;
-        for (int k = 0; k < 3; ++k) d[k] = float(r[k] * sign);
+        if (!picture_ray(view, uv[0], uv[1], o, d)) return fail("The view is not usable");
     } else if (!vec("origin", o, 3) || !vec("dir", d, 3)) {
         return fail("world.raycast needs uv, or origin and dir");
     }
@@ -557,6 +562,21 @@ Json scene_objects() {
     }
     return {{"ok", true}, {"track", std::string(w->name())}, {"objects", std::move(list)},
             {"walls_removed", game::removed_disc_collision().walls}, {"ground_removed", game::removed_disc_collision().ground}};
+}
+
+// {"entity_id"}: the box around an object where it is now.
+Json entity_bounds(const Json &req) {
+    const std::uint64_t id = req.value("entity_id", std::uint64_t{0});
+    const assets::Aabb *box = nullptr;
+    const auto list = instances();
+    for (const auto &i : *list)
+        if (i.id == id && !i.ghost) box = &i.bounds;
+    const auto *w = engine::active_track();
+    if (const auto it = g_scene.existing_ids.find(id); !box && w && it != g_scene.existing_ids.end())
+        for (const auto &o : g_scene.track.all())
+            if (o.number == it->second) box = &w->world_aabbs[o.object];
+    if (!box) return fail("The game does not show that object");
+    return {{"ok", true}, {"min", box->min}, {"max", box->max}};
 }
 
 // {"points":[x,z,x,z,...]}: the drivable ground under each point, null where there is none.
@@ -689,6 +709,22 @@ void prepare(const Json &req) {
     want(req);
 }
 
+bool aim(float u, float v, Aim &out) {
+    const View view = current_view();
+    if (!view.valid || !std::isfinite(u) || !std::isfinite(v) || !picture_ray(view, u, v, out.eye, out.dir)) return false;
+    const Hit hit = cast(out.eye, out.dir, 20000.f, view.event_mask, {});
+    out.solid = hit.t < 20000.f ? hit.t : -1.f;
+    return true;
+}
+
+bool ground_below(const float p[3], float &y) {
+    const auto *w = engine::active_track();
+    core::RayHit hit;
+    if (!w || !core::raycast_collision(*w, {p[0], p[1], p[2]}, {0, -1, 0}, 4000.f, hit)) return false;
+    y = p[1] - hit.t;
+    return true;
+}
+
 bool handle(const std::string &cmd, const Json &req, Json &reply) {
     bool changed = true, solid = true;
     if (g_scene.generation != engine::active_generation()) adopt_track();
@@ -725,6 +761,7 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
         changed = false;
         if (cmd == "world.raycast") reply = raycast(req);
         else if (cmd == "scene.objects") reply = scene_objects();
+        else if (cmd == "entity.bounds") reply = entity_bounds(req);
         else if (cmd == "model.have" || cmd == "model.load") reply = model_reply(req);
         else if (cmd == "world.ground") reply = ground(req);
         else if (cmd == "scene.marks") reply = set_marks(req);

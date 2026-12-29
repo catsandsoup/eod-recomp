@@ -22,6 +22,7 @@
 
 #include "../runtime/core/host_file.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
+#include "live_car_grab.h"
 #include "live_edit.h"
 #include "live_link.h"
 #include "editor/editor_mcp_bridge.h"
@@ -262,6 +263,42 @@ void apply_car_pose(uint32_t slot, uint32_t car, const float pose_4x3[12],
         wf(car + kCarAngVel + static_cast<uint32_t>(i) * 4u, angvel[i]);
     }
     if (ops.set_car_pose) ops.set_car_pose(car, pose_4x3);
+}
+
+eod::live_link::CarGrab g_grab;  // game thread only
+
+double now_s() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+// Puts the held car under the cursor and stops it. True when it touches the ground.
+bool hold_car(const eod::live_link::GuestOps &ops, float pos[3]) {
+    const uint32_t car = resolve_car(g_grab.slot);
+    eod::live_edit::Aim aim;
+    if (!car || !eod::live_edit::aim(g_grab.cursor[0], g_grab.cursor[1], aim)) return false;
+    g_grab.place(aim.eye, aim.dir, aim.solid, now_s(), pos);
+    const float above[3] = {pos[0], pos[1] + 3.0f, pos[2]};
+    float ground = 0.0f;
+    const bool low = eod::live_edit::ground_below(above, ground) && pos[1] < ground + eod::live_link::CarGrab::kRideHeight;
+    if (low) pos[1] = ground + eod::live_link::CarGrab::kRideHeight;
+    float pose[12];
+    make_yaw_rot(g_grab.yaw, pose);
+    for (int i = 0; i < 3; ++i) pose[9 + i] = pos[i];
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    apply_car_pose(g_grab.slot, car, pose, zero, zero, ops);
+    clear_recovery_timers(g_grab.slot);
+    return low;
+}
+
+// Lets the car go with the speed of the hand, or standing still.
+void drop_car(const eod::live_link::GuestOps &ops, bool throw_it, float pos[3], float vel[3]) {
+    const bool low = hold_car(ops, pos);
+    g_grab.let_go(now_s(), low, vel);
+    if (!throw_it) vel[0] = vel[1] = vel[2] = 0.0f;
+    const uint32_t car = resolve_car(g_grab.slot);
+    if (!car) return;
+    float pose[12];
+    for (int i = 0; i < 12; ++i) pose[i] = rf(car + kCarPose + static_cast<uint32_t>(i) * 4u);
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    apply_car_pose(g_grab.slot, car, pose, vel, zero, ops);
 }
 
 struct PendingReq {
@@ -779,6 +816,69 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         Json r = make_base_reply(req, true);
         r["slot"] = slot;
         r["pos"] = {pose[9], pose[10], pose[11]};
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    // {"uv":[x,y],"reach":m} takes hold of the nearest car under the cursor, if it is closer than `reach`.
+    if (cmd == "car.grab" || cmd == "car.drag") {
+        float uv[2] = {};
+        const bool ok = req.contains("uv") && req["uv"].is_array() && req["uv"].size() == 2 && req["uv"][0].is_number() && req["uv"][1].is_number();
+        if (ok) uv[0] = req["uv"][0].get<float>(), uv[1] = req["uv"][1].get<float>();
+        if (!ok || !std::isfinite(uv[0]) || !std::isfinite(uv[1])) {
+            finish_req(pr, make_err_reply(req, cmd + " needs uv"));
+            return;
+        }
+        if (cmd == "car.grab") {
+            eod::live_edit::Aim aim;
+            if (!eod::live_edit::aim(uv[0], uv[1], aim)) {
+                finish_req(pr, make_err_reply(req, "The game has not drawn the track yet"));
+                return;
+            }
+            const float reach = aim.solid > 0.0f ? aim.solid + 1.6f : 20000.0f;
+            const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
+            float best = reach;
+            g_grab.active = false;
+            for (uint32_t i = 0; i < n; ++i) {
+                const uint32_t car = resolve_car(i);
+                if (!car || netplay_car::is_puppet(car)) continue;
+                float at[3], to[3], along = 0.0f, off = 0.0f;
+                for (int k = 0; k < 3; ++k) {
+                    at[k] = rf(car + kCarPose + 36u + static_cast<uint32_t>(k) * 4u);
+                    to[k] = at[k] + (k == 1 ? 0.3f : 0.0f) - aim.eye[k];
+                    along += to[k] * aim.dir[k];
+                }
+                for (int k = 0; k < 3; ++k) off += (to[k] - along * aim.dir[k]) * (to[k] - along * aim.dir[k]);
+                if (!(along > 0.0f) || along >= best || off > 1.5f * 1.5f) continue;
+                best = along;
+                const float fx = rf(car + kCarPose + 24u), fz = rf(car + kCarPose + 32u);
+                g_grab.yaw = std::hypot(fx, fz) > 1e-4f ? std::atan2(fx, fz) : 0.0f;
+                g_grab.begin(i, at, aim.eye, aim.dir, along, now_s());
+            }
+        }
+        g_grab.cursor[0] = uv[0], g_grab.cursor[1] = uv[1];
+        g_grab.heard = now_s();
+        Json r = make_base_reply(req, true);
+        r["slot"] = g_grab.active ? Json(g_grab.slot) : Json(nullptr);
+        if (float pos[3] = {}; g_grab.active) {
+            hold_car(ops, pos);
+            r["pos"] = {pos[0], pos[1], pos[2]};
+        }
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "car.drop") {  // {"throw":true} keeps the speed of the hand
+        Json r = make_base_reply(req, true);
+        r["slot"] = nullptr;
+        if (g_grab.active) {
+            float pos[3] = {}, vel[3] = {};
+            const bool paused = server().pause_hold || (g_ram && ee_r32(kAddrPauseState) != 0u);
+            r["slot"] = g_grab.slot;
+            drop_car(ops, read_boolish(req, "throw", false) && !paused, pos, vel);
+            r["pos"] = {pos[0], pos[1], pos[2]};
+            r["vel"] = {vel[0], vel[1], vel[2]};
+        }
         finish_req(pr, std::move(r));
         return;
     }
@@ -2227,6 +2327,11 @@ extern "C" void live_link_pump() {
             std::fprintf(stderr, "[live_link] command exception: %s\n", e.what());
             finish_req(pr, make_err_reply(pr->req, std::string("live_link error: ") + e.what()));
         }
+    }
+    if (g_grab.active) {
+        float pos[3] = {}, vel[3] = {};
+        if (now_s() - g_grab.heard > eod::live_link::CarGrab::kTimeout) drop_car(ops, false, pos, vel);
+        else hold_car(ops, pos);
     }
     eod::live_edit::tick();
 }
