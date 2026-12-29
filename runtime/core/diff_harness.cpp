@@ -68,6 +68,24 @@ bool watched(uint32_t addr) {
     return false;
 }
 
+// EOD_ORIG=<hex from>-<hex to>,...: ports in these ranges stand aside and the original runs, to halve the way to a faulty one.
+bool stands_aside(uint32_t addr) {
+    static const std::vector<std::pair<uint32_t, uint32_t>> ranges = [] {
+        std::vector<std::pair<uint32_t, uint32_t>> r;
+        for (const char *p = std::getenv("EOD_ORIG"); p && *p;) {
+            char *end;
+            const uint32_t from = (uint32_t)std::strtoul(p, &end, 16);
+            const uint32_t to = *end == '-' ? (uint32_t)std::strtoul(end + 1, &end, 16) : from;
+            r.push_back({from, to});
+            p = *end ? end + 1 : end;
+        }
+        return r;
+    }();
+    for (const auto &[from, to] : ranges)
+        if (addr >= from && addr <= to) return true;
+    return false;
+}
+
 // Everything a call can change that the harness restores between the two runs.
 struct Snapshot {
     EEState ee;
@@ -203,7 +221,7 @@ void diff_report() {
 }
 
 void diff_run(uint32_t addr, void (*replacement)(void), void (*original)(void), unsigned flags) {
-    if (g_side == Side::kOriginal) {
+    if (g_side == Side::kOriginal || stands_aside(addr)) {
         original();
         return;
     }

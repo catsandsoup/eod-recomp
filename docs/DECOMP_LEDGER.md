@@ -111,7 +111,7 @@ All of them are also listed in 0x3345B8. The scan catches only one code pattern,
 
 ### Physics and scoring hidden outside the mode code
 - **Trailer hitch and chain:** 0x1DAE68 (036:3037) and 0x1AD7F8 (028:5292), both P. Stiffness is about 175,197. A trailer breaks at 3.05 m and a chain at 10 m. A broken chain rejoins after 5 s.
-- **Trailer bit in car setup:** 0x185470 (022:1426), M.
+- **What makes a car a trailer:** driver kind `0x56` at car +0x1E0 (`P` human, `A` AI, `N` network); see "Trailer as a vehicle" below.
 - **Global damage:** `0x3CF190` multiplies every mode's damage value.
 - **Push-Off:** the shared referee has no fall height or gravity rule. "Fallen off" is a flat 2-D outline test.
 - **Derby:** when the last human is out, 0x1440B8 (011:2050) **invents kills and places** for the remaining cars.
@@ -147,9 +147,10 @@ A 40 m round arena holds about 74 cars on ring one and 60 on ring two, so 100 ca
 | Cars overall (raised from 20) | 128 | [battle_layout.h:36](../src/battle_layout.h#L36) |
 | Cars by human count (1/2/3/4) | 99 / 10 / 4 / 4 | table 0x3F0910, used by 0x12C158 |
 | Outline points | 256 | 0x1511F0 |
-| Battle respawn points | 16 | Battle referee +0x450 |
-| **Bots with route finding** | **12** | [battle_navigation.h:21](../src/battle_navigation.h#L21) |
-| Soccer players per team | 5 | Soccer referee |
+| Battle respawn points | lifted (was 16) | [battle_bots.cpp](../src/battle_bots.cpp) |
+| Bots with route finding | lifted (was 12) | [battle_navigation.h](../src/battle_navigation.h) |
+| Soccer players per team | 64 (was 5; HUD still lists 5) | [soccer_teams.h](../src/soccer_teams.h) |
+| Capture the Flag start line | lifted (was 20) | [battle_bots.cpp](../src/battle_bots.cpp) |
 | Survival circles | 8 | 0x1608F8 |
 | Awards list | 20 | [battle_layout.h:133](../src/battle_layout.h#L133) |
 | Different car models loaded | 6 | [mutator_schema.h](../src/mutator_schema.h) |
@@ -274,7 +275,7 @@ Owner goal (2026-12-29): the top difficulty dodges traffic, wrecks and chickens,
 | AI skill and catch-up | `0x15EA98` picks skill per contest, track and Eve; `0x15ED10` applies it; `0x160018` reads `catchup.val` (`compare_car_pct`, `begin_t`, `effect_t`, `speed_factor`) | Difficulty levels get their own numbers here |
 | AI racing line | `0x13A3A0`, `0x1393D0` place a car on the line; `0x13C0B8`, `0x13C2E8`, `0x13C4E0` "Proxer" work out gaps between cars | Input for a clean line and for dodging |
 | AI look-ahead | `0x163560` reads `lineinfo.val` (`min_lookahead`, `max_lookahead`, `exit_path`); `0x15DDE0` reads per-track exceptions (`moveout`, `rightwall`) | How early a driver reacts |
-| AI driver | `0x192378` loads `moveout_factor`, `pushout_factor`, `min_temperance`, `pass_hys_*`; `0x193C48`, `0x193718`, `0x195998`, `0x197008` not traced yet | Passing and weaving; whether wrecks and chickens are seen at all is not known yet |
+| AI driver | `0x192378` loads `moveout_factor`, `pushout_factor`, `min_temperance`, `pass_hys_*`; `0x193C48`, `0x193718`, `0x195998`, `0x197008` not traced yet | Passing and weaving. It never reads the wreck state (+0x1BE8) or the weapon list: a wreck is a slow car on the line, a chicken does not exist. Only the drivers of `ai_intent.h` dodge both |
 | AI tactics and grudges | `0x1689E0` builds the "Director": per car a `VengeanceTG`, plus two weighted lists | Aggression, who is hunted, and how |
 
 `0x1689E0` fills the lists by weight: attack = Spinner 6, RearEnder 10, Checker 10; position = Blocker 2 and 10, Checker 15. `0x1699B0` gives each driver one random starting rival (0 to 9984 per other car, highest wins) and reads `vengeance_idle_t`. "Hunt the leader" belongs in the target choice, `0x16CB10`.
@@ -293,3 +294,29 @@ Owner goal (2026-12-29): the top difficulty dodges traffic, wrecks and chickens,
 - `events::over()` and `events::still_in(slot)` answer for the running event, lap races included. They are also the game's own entry points `0x1DA4E8` and `0x1DA528`.
 - Read by `event_completion_mode`, `mode_kind_from_event_type`, `classify_mode`, `race_results.cpp`, `session_start.cpp`, `battle_bots.cpp`.
 - Start, Out, Finish and Order are descriptions so far: placing, update and ranking still run in each referee. Slices 3 to 8 move them behind the contract.
+
+### 3. Derby family and ring spawn: done
+[grid_spawn.cpp](../src/grid_spawn.cpp) places by distance along the outline and adds inner rings. An all-AI derby runs to its last car. Tests: `RingSpawn`, `battle_bots_test`.
+
+### 4. Orders and `AiTraits`: done for the native drivers
+- [ai_intent.h](../src/ai_intent.h) `ai::Want`, `ai::Traits`, `ai::Brain`: pure, no event checks. [ai_ground.h](../src/ai_ground.h) gives them walls and holes.
+- [match_control.h](../src/match_control.h) binds them to the game, [match_script.h](../src/match_script.h) holds the words of the JSON interface, [event_rules.h](../src/event_rules.h) the rules (zones, roles, weapons, damage, speed, health, who can be a target). Host decides, guests get the result.
+- Limits: the retail referees except Battle and Derby keep running beside a match. Lap races have no referee end. A match countdown does not freeze cars. Drivers do not weigh ground surface types.
+
+### 5 to 8. Every mode: own code 100%
+Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capture the Flag, Soccer, Point-to-Point and the cut events. `Traits` do NOT reach the retail race AI; its tactics and grudges stay as the original has them. No track offers Capture the Flag (`0x18006222`), so it was never raced live.
+
+### Cars and the race around them
+- `src/decomp/*.cpp`, one file per block; `decomp_score` lists the blocks. Which functions a race runs at all: `config/race_census.txt` (4,080, from races of 23 events).
+- Ports were drafted from the program by a tool and then proven, so many locals still carry numbers (`v34`) instead of names.
+- Proof per port: `eod_decomp_parity_test [rounds] [address]`, original and port side by side in random worlds; then `EOD_DIFF` in live races.
+- Traps the random worlds do not show: a port that forgets a float result (`kDiffFloatRet`), found by a race that hung while loading. `EOD_ORIG=<from>-<to>,...` runs the originals in a range, to halve the way to a faulty port.
+- Harmless in `EOD_DIFF`: upper half of `$v0` only; `$v0` after a void function (mark `kDiffNoResult`); `0x1378A8` once while loading, where a thread switches inside the comparison.
+
+## Trailer as a vehicle
+A trailer is a full car object from the same setup `0x185470`: mass, engine, gears, tyres, wheelbase all come from its info. Different: driver kind `0x56`, hitch fields from +0x1C58, collision box 0.762 m shorter in front unless the event has the chain flag `0x8000`. An event record holds kind +0x00, driver +0x68, vehicle +0x6C, flags +0x70. `0x1116E0` appends one `0x56` record per driver. So a drivable trailer is a record of kind `P` or `A` with a trailer's vehicle id. Not tried yet.
+
+## Still open
+- **Chain with a person at both ends.** `netplay_towed::chain_drivers()` halves the seats in `netplay_session.cpp`; the second half becomes `towed_cars`. Each towing player's computer reports where the towed car hangs; only the host breaks hitches. Needs one owner per pair and a rule for wreck, finish and disconnect.
+- **200 cars.** Fine already: slot ids on the wire (u8, up to 253), `ai::kMaxCars` and `match::kMaxCars` (256). Not fine: `battle_layout::kMaxCars` = 128 and the fixed tables behind it. `kRaceRecords` `0xA3000` (0x44 + N * 0x78, must end before `0xA7000`) holds about 136; also `kRaceStandings`, `kRacePairs`, `kLeadLapFlags`, `kAiCarInfoTable`, the weapon registry at `0xB4000` and the netplay masks.
+- Two real machines online; look and feel (Awaiting Human Visual/Feel Sign-Off).

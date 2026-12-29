@@ -6417,7 +6417,7 @@ static void decomp_001A2A70(void) {
     i32(self + 0x1C10) = 1;
     return ret(1);
 }
-DECOMP_PORT(001A2A70, 0)
+DECOMP_PORT(001A2A70, kDiffNoResult)
 
 static void decomp_001A2AB0(void) {
     Frame frame(0x20);

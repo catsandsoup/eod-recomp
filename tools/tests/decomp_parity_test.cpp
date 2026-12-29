@@ -380,6 +380,7 @@ void ee_write32_slow(uint32_t a, uint32_t v) { write(a, v); }
 void ee_write64_slow(uint32_t a, uint64_t v) { write(a, v); }
 void ee_write128_slow(uint32_t a, const R128 *v) { for (int i = 0; i < 4; ++i) write(a + i * 4, v->uw[i]); }
 void ee_service_interrupts(void) { step(); }
+void eod_awards_fix_humans(uint32_t record) { MEM_SW(record + 0x130C, static_cast<uint32_t>(g_round) + 7); }  // leaves a mark: both sides have to call it
 int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) { return static_cast<int32_t>(shaped(mix(g_round + driver * 7ull + static_cast<uint32_t>(rank)))); }
 void ee_break(uint32_t, uint32_t) { std::longjmp(g_out, 1); }
 void ee_call(uint32_t target) {

@@ -535,15 +535,20 @@ DECOMP_PORT(001387A8, 0)
 
 static void decomp_001387D8(void) {
     Frame frame(0x20);
+    Num r36;
     int32_t v8 = (call(f_001767A8, 0x1387E8) >> 8) & 1;
-    if (v8 != 0) {
-        call(f_001767A8, 0x138800);
+    if (v8 == 0) {
+        r36 = 4.0f;
+    } else {
+        int32_t v9 = 0;
+        if (((call(f_001767A8, 0x138800) >> 8) & 1) != 0) v9 = i32(0x3CD100) == 0;
         int32_t v20 = i32(0x3CD0F8);
         v8 = (v20 + (int32_t)((uint32_t)(v20 + 1) >> 0x1F) + 1) >> 1;
+        r36 = to_float(v9) * f32(0x3EB1FC) + 4.0f + to_float(v8) * f32(0x3EB200);
     }
-    return ret(v8);
+    return ret_f(r36, v8);
 }
-DECOMP_PORT(001387D8, kDiffNoResult)
+DECOMP_PORT(001387D8, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_00138890(void) {
     // reads register 2 on entry: v2
@@ -5696,27 +5701,42 @@ static void decomp_0013E630(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     int32_t v34;
+    Num r44;
     Num r11 = f32(self + 0xC) - f32(self);
     if (abs(r11) <= 1.1920929e-06f) {
         v34 = -1;
         i32(0x446D48) = -1;
+        r44 = 0.0f;
     } else {
         if (abs(f32(self + 0x14) - f32(self + 8)) <= 1.1920929e-06f) {
-            int32_t v60 = 1;
-            if (!((f32(self + 0x10) - f32(self + 4)) * r11 < 0.0f)) v60 = 0;
-            v34 = v60 != 0 ? -3 : -2;
+            Num r51 = f32(self + 0x10) - f32(self + 4);
+            Num r52 = r51 * r11;
+            r44 = r51 * r51 / (r11 + r11);
+            if (r52 < 0.0f) r44 = -r44;
+            int32_t v57 = 1;
+            if (!(r52 < 0.0f)) v57 = 0;
+            v34 = v57 != 0 ? -3 : -2;
             i32(0x446D48) = v34;
-        } else if (call(f_0013E4A0, 0x13E6B8, self, frame.sp, frame.sp + 4) == 0) {
-            v34 = -4;
-            i32(0x446D48) = -4;
         } else {
-            v34 = -5;
-            i32(0x446D48) = -5;
+            int32_t v28 = call(f_0013E4A0, 0x13E6B8, self, frame.sp, frame.sp + 4);
+            Num r31 = f32(frame.sp);
+            if (v28 == 0) {
+                v34 = -4;
+                i32(0x446D48) = -4;
+                r44 = f32(frame.sp + 4);
+            } else {
+                Num r33 = f32(self + 0x14);
+                v34 = -5;
+                Num r35 = f32(self + 0x10);
+                Num r37 = f32(self + 4);
+                i32(0x446D48) = -5;
+                r44 = (r33 * r31 + r35 - r37) / max(0.01f, r31);
+            }
         }
     }
-    return ret(v34);
+    return ret_f(r44, v34);
 }
-DECOMP_PORT(0013E630, kDiffNoResult)
+DECOMP_PORT(0013E630, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0013E798(void) {
     Frame frame(0x10);

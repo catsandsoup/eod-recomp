@@ -1780,4 +1780,4 @@ static void decomp_00187BC8(void) {
     if (v1 != 0) return ret(v1);
     return tail(f_00187BE8);
 }
-DECOMP_PORT(00187BC8, 0)
+DECOMP_PORT(00187BC8, kDiffNoResult)

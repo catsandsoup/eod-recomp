@@ -177,9 +177,9 @@ static void decomp_0015DD00(void) {
 DECOMP_PORT(0015DD00, kDiffFloatRet)
 
 static void decomp_0015DD38(void) {
-    return ret(0x3D0000);
+    return ret_f(f32(0x3CD750), 0x3D0000);
 }
-DECOMP_PORT(0015DD38, kDiffNoResult)
+DECOMP_PORT(0015DD38, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0015DD48(void) {
     i32(0x3CD75C) = 0;
@@ -998,9 +998,10 @@ static void decomp_0015F550(void) {
     int32_t v5 = call(f_001B1358, 0x15F564, self);
     f32(frame.sp) = 0.92f;
     call(f_001B1200, 0x15F584, v5, frame.sp);
-    return ret(call(f_001B0AC8, 0x15F58C, v5));
+    int32_t v18 = call(f_001B0AC8, 0x15F58C, v5);
+    return ret_f(f32(frame.sp), v18);
 }
-DECOMP_PORT(0015F550, kDiffNoResult)
+DECOMP_PORT(0015F550, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0015F5A0(void) {
     const int32_t self = arg(0);

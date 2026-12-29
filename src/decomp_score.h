@@ -40,6 +40,18 @@ inline const std::vector<Block> &shared() {
         {"Human driver", {{0x18E000, 0x1919E8}}},
         {"Collision shapes", {{0x198D10, 0x1A2D20}}},
         {"Tyres", {{0x1B1000, 0x1B4000}}},
+        {"Eves and contests", {{0x120000, 0x128000}}},           // what is on offer and what comes next
+        {"Roster and prizes", {{0x128000, 0x12E000}}},
+        {"Track ground", {{0x134000, 0x137A00}}},
+        {"Lap dares", {{0x171000, 0x174710}}},                   // Stop-and-Go, Whip Around, challenges on the road
+        {"Race session and world", {{0x175220, 0x17A000}}},      // phases, clock, participants, physics steps
+        {"Chicken gun and controls", {{0x17E000, 0x184000}}},
+        {"Obstacles on the track", {{0x1AA000, 0x1AD7F8}, {0x1AE000, 0x1B0000}}},
+        {"Results", {{0x1B0000, 0x1B1000}}},
+        {"Collision pairs", {{0x1BC400, 0x1BE000}, {0x1C1000, 0x1C2000}}},
+        {"Flagpole", {{0x1DB400, 0x1DD000}}},
+        {"Car solver, doors and hoods", {{0x1DD000, 0x1E4000}}},
+        {"Awards and style points", {{0x1F0800, 0x205000}}},
     };
     return all;
 }

@@ -12,24 +12,382 @@
 00119F40 HudDrawRightSpeedRows [V]  # Draws right-anchored speedometer/tachometer HUD rows in race viewports -> docs/HUD_EDGE_ANCHORS.md
 0011DC30 HudGetRightEdge [V]  # Returns the right HUD endpoint used by the speed and skull/count rows -> docs/HUD_EDGE_ANCHORS.md
 00120650 EventSetupSelectInitial [V]  # Per-event setup screen initial contest selection; wrapped by EOD_DIRECT_START -> docs/INDEX.md
+00120740 Eve_120740 [I]  # src/decomp/eves.cpp; uses "Heatman: Warning: empty results.  No con"
+001207A8 Eve_1207A8 [I]  # src/decomp/eves.cpp
+001207D8 Eve_1207D8 [I]  # src/decomp/eves.cpp
+00120818 Eve_120818 [I]  # src/decomp/eves.cpp
+00120838 Eve_120838 [I]  # src/decomp/eves.cpp
+00120930 Eve_120930 [I]  # src/decomp/eves.cpp
+00120940 Eve_120940 [I]  # src/decomp/eves.cpp
+00120A18 Eve_120A18 [I]  # src/decomp/eves.cpp
+00120A78 Eve_120A78 [I]  # src/decomp/eves.cpp
+00120A80 Eve_120A80 [I]  # src/decomp/eves.cpp
+00120AC8 Eve_120AC8 [I]  # src/decomp/eves.cpp
+00120B10 Eve_120B10 [I]  # src/decomp/eves.cpp
+00120B40 Eve_120B40 [I]  # src/decomp/eves.cpp
+00120B88 Eve_120B88 [I]  # src/decomp/eves.cpp
+00120BB8 Eve_120BB8 [I]  # src/decomp/eves.cpp
+00120C28 Eve_120C28 [I]  # src/decomp/eves.cpp
+00120C50 Eve_120C50 [I]  # src/decomp/eves.cpp
+00120C80 Eve_120C80 [I]  # src/decomp/eves.cpp
+00120CB0 Eve_120CB0 [I]  # src/decomp/eves.cpp
+00120CE0 Eve_120CE0 [I]  # src/decomp/eves.cpp
+00120D10 Eve_120D10 [I]  # src/decomp/eves.cpp
+00120D40 Eve_120D40 [I]  # src/decomp/eves.cpp
+00120D78 Eve_120D78 [I]  # src/decomp/eves.cpp
+00120DA8 Eve_120DA8 [I]  # src/decomp/eves.cpp
+00120DD8 Eve_120DD8 [I]  # src/decomp/eves.cpp
+00120E08 Eve_120E08 [I]  # src/decomp/eves.cpp
+00120E78 Eve_120E78 [I]  # src/decomp/eves.cpp
+00120EB8 Eve_120EB8 [I]  # src/decomp/eves.cpp
+00120EE0 Eve_120EE0 [I]  # src/decomp/eves.cpp
+00120F30 Eve_120F30 [I]  # src/decomp/eves.cpp
+00120F48 Eve_120F48 [I]  # src/decomp/eves.cpp
+00120F58 Eve_120F58 [I]  # src/decomp/eves.cpp
 00120FB8 EveHasMoreEvents [V]  # Returns whether the current Eve has remaining contests; wrapped to unwind after an online event -> docs/INDEX.md
+00120FF8 Eve_120FF8 [I]  # src/decomp/eves.cpp
+00121028 Eve_121028 [I]  # src/decomp/eves.cpp
+00121038 Eve_121038 [I]  # src/decomp/eves.cpp
+00121090 Eve_121090 [I]  # src/decomp/eves.cpp
+001210C8 Eve_1210C8 [I]  # src/decomp/eves.cpp
+001210D0 Eve_1210D0 [I]  # src/decomp/eves.cpp
+001210D8 Eve_1210D8 [I]  # src/decomp/eves.cpp
+00121138 Eve_121138 [I]  # src/decomp/eves.cpp
+00121140 Eve_121140 [I]  # src/decomp/eves.cpp
+001213D8 Eve_1213D8 [I]  # src/decomp/eves.cpp
+001213F8 Eve_1213F8 [I]  # src/decomp/eves.cpp
+00121418 Eve_121418 [I]  # src/decomp/eves.cpp
+00121480 Eve_121480 [I]  # src/decomp/eves.cpp
+001214B8 Eve_1214B8 [I]  # src/decomp/eves.cpp
+001214C8 Eve_1214C8 [I]  # src/decomp/eves.cpp
+001214D0 Eve_1214D0 [I]  # src/decomp/eves.cpp
+00121578 Eve_121578 [I]  # src/decomp/eves.cpp
+00121850 Eve_121850 [I]  # src/decomp/eves.cpp
+00121858 Eve_121858 [I]  # src/decomp/eves.cpp
+00121988 Eve_121988 [I]  # src/decomp/eves.cpp
+00121990 Eve_121990 [I]  # src/decomp/eves.cpp
+001220C0 Eve_1220C0 [I]  # src/decomp/eves.cpp
+001220C8 Eve_1220C8 [I]  # src/decomp/eves.cpp
+001225D8 Eve_1225D8 [I]  # src/decomp/eves.cpp
+001225F0 Eve_1225F0 [I]  # src/decomp/eves.cpp
+001225F8 Eve_1225F8 [I]  # src/decomp/eves.cpp
+00122600 Eve_122600 [I]  # src/decomp/eves.cpp
+00122608 Eve_122608 [I]  # src/decomp/eves.cpp
+00122730 Eve_122730 [I]  # src/decomp/eves.cpp
+001227A0 Eve_1227A0 [I]  # src/decomp/eves.cpp
+001227A8 Eve_1227A8 [I]  # src/decomp/eves.cpp
+001227D0 Eve_1227D0 [I]  # src/decomp/eves.cpp
+001227E0 Eve_1227E0 [I]  # src/decomp/eves.cpp
+001227F0 Eve_1227F0 [I]  # src/decomp/eves.cpp
+001227F8 Eve_1227F8 [I]  # src/decomp/eves.cpp
+00122800 Eve_122800 [I]  # src/decomp/eves.cpp
+00122A80 Eve_122A80 [I]  # src/decomp/eves.cpp
+00122A90 Eve_122A90 [I]  # src/decomp/eves.cpp
+00122AA0 Eve_122AA0 [I]  # src/decomp/eves.cpp
+00122AA8 Eve_122AA8 [I]  # src/decomp/eves.cpp
+00122B70 Eve_122B70 [I]  # src/decomp/eves.cpp
+00122B88 Eve_122B88 [I]  # src/decomp/eves.cpp
+00122BB0 Eve_122BB0 [I]  # src/decomp/eves.cpp
+00122C98 Eve_122C98 [I]  # src/decomp/eves.cpp
+00122D28 Eve_122D28 [I]  # src/decomp/eves.cpp
+00122D80 Eve_122D80 [I]  # src/decomp/eves.cpp
+001236A0 Eve_1236A0 [I]  # src/decomp/eves.cpp; uses "RacePointsGet: unsupported league %d"
+00123778 Eve_123778 [I]  # src/decomp/eves.cpp
+001237B0 Eve_1237B0 [I]  # src/decomp/eves.cpp
+00123890 Eve_123890 [I]  # src/decomp/eves.cpp
+00123958 Eve_123958 [I]  # src/decomp/eves.cpp
+00123960 Eve_123960 [I]  # src/decomp/eves.cpp
+00123968 Eve_123968 [I]  # src/decomp/eves.cpp
+00123970 Eve_123970 [I]  # src/decomp/eves.cpp
+00123978 Eve_123978 [I]  # src/decomp/eves.cpp
+00123980 Eve_123980 [I]  # src/decomp/eves.cpp; uses "%d:%s%d"
 001244A8 EveLoadContests [V]  # Loads Eve contest descriptors into g_EveContestTable; wrapped to inject solo/AI Battle events -> docs/BATTLE_RECOVERY.md
+00124808 Eve_124808 [I]  # src/decomp/eves.cpp; uses "Eve: %s shouldn't have a %s field"
+00124870 Eve_124870 [I]  # src/decomp/eves.cpp
+00124CA0 Eve_124CA0 [I]  # src/decomp/eves.cpp
+00124CE0 Eve_124CE0 [I]  # src/decomp/eves.cpp
+00124CE8 Eve_124CE8 [I]  # src/decomp/eves.cpp; uses "Make Your Own"
+00124D70 Eve_124D70 [I]  # src/decomp/eves.cpp
+00124D98 Eve_124D98 [I]  # src/decomp/eves.cpp; uses "display_order"
+00124E08 Eve_124E08 [I]  # src/decomp/eves.cpp; uses "get_mode_info: can't find mode %d"
+00124F60 Eve_124F60 [I]  # src/decomp/eves.cpp
+00124F78 Eve_124F78 [I]  # src/decomp/eves.cpp
+00125008 Eve_125008 [I]  # src/decomp/eves.cpp
+001250E0 Eve_1250E0 [I]  # src/decomp/eves.cpp
+00125298 Eve_125298 [I]  # src/decomp/eves.cpp
 001252C0 EveGetContestDisplayName [V]  # Returns display title for an Eve contest entry -> docs/BATTLE_RECOVERY.md
+001253A0 Eve_1253A0 [I]  # src/decomp/eves.cpp
+00125448 Eve_125448 [I]  # src/decomp/eves.cpp
+00125528 Eve_125528 [I]  # src/decomp/eves.cpp
+00125540 Eve_125540 [I]  # src/decomp/eves.cpp
+00125548 Eve_125548 [I]  # src/decomp/eves.cpp
+00125558 Eve_125558 [I]  # src/decomp/eves.cpp
+00125590 Eve_125590 [I]  # src/decomp/eves.cpp
+001255A0 Eve_1255A0 [I]  # src/decomp/eves.cpp
+00125648 Eve_125648 [I]  # src/decomp/eves.cpp; uses "get_mode_info: can't find mode %d"
+001257C0 Eve_1257C0 [I]  # src/decomp/eves.cpp; uses "LAST LAP", "LAPS TO GO", "BEST LAP"
+00125EC8 Eve_125EC8 [I]  # src/decomp/eves.cpp; uses "preferred_dash%d"
+00125ED8 Eve_125ED8 [I]  # src/decomp/eves.cpp; uses "shortcut_side", "right", "left"
+001260A0 Eve_1260A0 [I]  # src/decomp/eves.cpp
+00126158 Eve_126158 [I]  # src/decomp/eves.cpp
+00126248 Eve_126248 [I]  # src/decomp/eves.cpp; uses "Lap  Info", "Best:", "LAST:"
+00126520 Eve_126520 [I]  # src/decomp/eves.cpp; uses "TIMED  LAP"
+00126570 Eve_126570 [I]  # src/decomp/eves.cpp; uses "Green Flag", "Yellow Flag", "Caution"
+00126D80 Eve_126D80 [I]  # src/decomp/eves.cpp
+00127050 Eve_127050 [I]  # src/decomp/eves.cpp; uses "MPH", "KPH", "%s GEAR"
+00127890 Eve_127890 [I]  # src/decomp/eves.cpp; uses "Get back in the race!", "Press the SELECT button"
+00127970 Eve_127970 [I]  # src/decomp/eves.cpp; uses "rdtrdmg.sfx", "Back up!", "Get back there!"
+00127C00 Eve_127C00 [I]  # src/decomp/eves.cpp
+00127C48 Eve_127C48 [I]  # src/decomp/eves.cpp
+00127CB0 Eve_127CB0 [I]  # src/decomp/eves.cpp
+00127DE8 Eve_127DE8 [I]  # src/decomp/eves.cpp
+00128090 Roster_128090 [I]  # src/decomp/roster.cpp; uses "x%d"
+001283A8 Roster_1283A8 [I]  # src/decomp/roster.cpp
+00128520 Roster_128520 [I]  # src/decomp/roster.cpp
+00128550 Roster_128550 [I]  # src/decomp/roster.cpp; uses "Please try again"
+001285D8 Roster_1285D8 [I]  # src/decomp/roster.cpp; uses "Now you must drive FORWARDS!", "Now you must drive BACKWARDS!", "Now you must go the OTHER WAY!"
+00128680 Roster_128680 [I]  # src/decomp/roster.cpp; uses "You have missed the flagpole!"
+001286E0 Roster_1286E0 [I]  # src/decomp/roster.cpp
+001286E8 Roster_1286E8 [I]  # src/decomp/roster.cpp
+001287A8 Roster_1287A8 [I]  # src/decomp/roster.cpp
+001287B0 Roster_1287B0 [I]  # src/decomp/roster.cpp
+00128818 Roster_128818 [I]  # src/decomp/roster.cpp
+00128860 Roster_128860 [I]  # src/decomp/roster.cpp
+00128890 Roster_128890 [I]  # src/decomp/roster.cpp; uses "RacingOverlay"
+001288A0 Roster_1288A0 [I]  # src/decomp/roster.cpp; uses "I thought nobody was calling this! - Vic"
+001288B0 Roster_1288B0 [I]  # src/decomp/roster.cpp
+001288B8 Roster_1288B8 [I]  # src/decomp/roster.cpp
+001288C0 Roster_1288C0 [I]  # src/decomp/roster.cpp
+001288C8 Roster_1288C8 [I]  # src/decomp/roster.cpp
+001288F0 Roster_1288F0 [I]  # src/decomp/roster.cpp; uses "<unknown>"
+00128900 Roster_128900 [I]  # src/decomp/roster.cpp
+00128908 Roster_128908 [I]  # src/decomp/roster.cpp
+00128910 Roster_128910 [I]  # src/decomp/roster.cpp
+00128918 Roster_128918 [I]  # src/decomp/roster.cpp
+00128920 Roster_128920 [I]  # src/decomp/roster.cpp; uses "ct.res"
+00128930 Roster_128930 [I]  # src/decomp/roster.cpp; uses "ct.res"
+00128940 Roster_128940 [I]  # src/decomp/roster.cpp
+00128958 Roster_128958 [I]  # src/decomp/roster.cpp
+00128A10 Roster_128A10 [I]  # src/decomp/roster.cpp
+00128A30 Roster_128A30 [I]  # src/decomp/roster.cpp; uses "*%s/%s.tex", "ct.res", "Using default car texture: %s"
+00128A90 Roster_128A90 [I]  # src/decomp/roster.cpp
+00128AC0 Roster_128AC0 [I]  # src/decomp/roster.cpp
+00128AF0 Roster_128AF0 [I]  # src/decomp/roster.cpp
+00128BE8 Roster_128BE8 [I]  # src/decomp/roster.cpp
+00128CB0 Roster_128CB0 [I]  # src/decomp/roster.cpp
+00128CD0 Roster_128CD0 [I]  # src/decomp/roster.cpp; uses "%s%d.tex"
+00128DB8 Roster_128DB8 [I]  # src/decomp/roster.cpp
+00128DC0 Roster_128DC0 [I]  # src/decomp/roster.cpp
+00128ED0 Roster_128ED0 [I]  # src/decomp/roster.cpp
+00129060 Roster_129060 [I]  # src/decomp/roster.cpp; uses "driver: Beginning hardcore vehicle verif", "!!I'm surprised texture %s does not exis", "driver: Verify failed!! (%2.1f seconds)"
+00129210 Roster_129210 [I]  # src/decomp/roster.cpp; uses "dirt.val", "buycar.val"
+00129260 Roster_129260 [I]  # src/decomp/roster.cpp; uses "driver", "vehicle"
+00129338 Roster_129338 [I]  # src/decomp/roster.cpp; uses "name", "number", "driver: Driver index %d has no name"
+00129558 Roster_129558 [I]  # src/decomp/roster.cpp; uses "name", "number", "vehicle index %d"
+00129B30 Roster_129B30 [I]  # src/decomp/roster.cpp; uses "driver: Drivers %s and %s have the same ", "driver: two vehicles (%s and %s) have th"
+00129CB8 Roster_129CB8 [I]  # src/decomp/roster.cpp
+00129CD8 Roster_129CD8 [I]  # src/decomp/roster.cpp; uses "Player-%d"
+00129D88 Roster_129D88 [I]  # src/decomp/roster.cpp
+00129D90 Roster_129D90 [I]  # src/decomp/roster.cpp; uses "body_style", "chevy", "pontiac"
+00129E48 Roster_129E48 [I]  # src/decomp/roster.cpp
+00129E68 Roster_129E68 [I]  # src/decomp/roster.cpp
+00129F50 Roster_129F50 [I]  # src/decomp/roster.cpp
+00129F88 Roster_129F88 [I]  # src/decomp/roster.cpp
+00129FA0 Roster_129FA0 [I]  # src/decomp/roster.cpp
+00129FC0 Roster_129FC0 [I]  # src/decomp/roster.cpp
+0012A0B8 Roster_12A0B8 [I]  # src/decomp/roster.cpp
+0012A1A0 Roster_12A1A0 [I]  # src/decomp/roster.cpp
+0012A220 Roster_12A220 [I]  # src/decomp/roster.cpp
+0012A260 Roster_12A260 [I]  # src/decomp/roster.cpp
+0012A270 Roster_12A270 [I]  # src/decomp/roster.cpp
+0012A280 Roster_12A280 [I]  # src/decomp/roster.cpp
+0012A2D8 Roster_12A2D8 [I]  # src/decomp/roster.cpp
+0012A2F0 Roster_12A2F0 [I]  # src/decomp/roster.cpp
+0012A368 Roster_12A368 [I]  # src/decomp/roster.cpp
+0012A3C0 Roster_12A3C0 [I]  # src/decomp/roster.cpp
+0012A450 Roster_12A450 [I]  # src/decomp/roster.cpp
+0012A460 Roster_12A460 [I]  # src/decomp/roster.cpp
+0012A508 Roster_12A508 [I]  # src/decomp/roster.cpp
+0012A550 Roster_12A550 [I]  # src/decomp/roster.cpp
+0012A560 Roster_12A560 [I]  # src/decomp/roster.cpp
+0012A608 Roster_12A608 [I]  # src/decomp/roster.cpp
+0012A620 Roster_12A620 [I]  # src/decomp/roster.cpp
+0012A680 Roster_12A680 [I]  # src/decomp/roster.cpp; uses "DriverInfoList", "VehicleInfoList"
+0012AEE8 Roster_12AEE8 [I]  # src/decomp/roster.cpp
 0012AEF0 RosterSelectContest [V]  # Records active contest before resolving AI car descriptions -> docs/BATTLE_RECOVERY.md
+0012BBD8 Roster_12BBD8 [I]  # src/decomp/roster.cpp
+0012BE98 Roster_12BE98 [I]  # src/decomp/roster.cpp
+0012BEB8 Roster_12BEB8 [I]  # src/decomp/roster.cpp
+0012C048 Roster_12C048 [I]  # src/decomp/roster.cpp
+0012C0B0 Roster_12C0B0 [I]  # src/decomp/roster.cpp
+0012C110 Roster_12C110 [I]  # src/decomp/roster.cpp
 0012C158 RosterBuildEventParticipants [V]  # Builds participant slot count and AI fill for an event -> docs/BATTLE_RECOVERY.md
+0012C1C0 Roster_12C1C0 [I]  # src/decomp/roster.cpp
+0012C1F8 Roster_12C1F8 [I]  # src/decomp/roster.cpp
+0012C298 Roster_12C298 [I]  # src/decomp/roster.cpp
+0012C2F0 Roster_12C2F0 [I]  # src/decomp/roster.cpp; uses "davmap: contest %s (%d) has no special c"
+0012C398 Roster_12C398 [I]  # src/decomp/roster.cpp
+0012C430 Roster_12C430 [I]  # src/decomp/roster.cpp
+0012C480 Roster_12C480 [I]  # src/decomp/roster.cpp; uses "davmap: map has %d drivers and %d vehicl"
+0012C580 Roster_12C580 [I]  # src/decomp/roster.cpp
+0012C5D8 Roster_12C5D8 [I]  # src/decomp/roster.cpp; uses "car_stats.val", "carstats", "chassis"
+0012C828 Roster_12C828 [I]  # src/decomp/roster.cpp
+0012C878 Roster_12C878 [I]  # src/decomp/roster.cpp
 0012C898 CarStatsLookup [V]  # Looks up 20-byte CarStatsEntry by chassis name string -> docs/CAREER_UPGRADES_DECOMPILATION.md
 0012C940 PointsRosterLoad [V]  # Parses points-based track/car unlock roster -> docs/GAMEPLAY_MODS_RE.md
+0012CA90 Roster_12CA90 [I]  # src/decomp/roster.cpp
 0012CAB8 PointsRosterUnlockAll [V]  # Sets unlocked flag on all loaded rows in g_PointsUnlockRoster -> docs/GAMEPLAY_MODS_RE.md
+0012CAE8 Roster_12CAE8 [I]  # src/decomp/roster.cpp
+0012CAF8 Roster_12CAF8 [I]  # src/decomp/roster.cpp
+0012CB28 Roster_12CB28 [I]  # src/decomp/roster.cpp
+0012CBD0 Roster_12CBD0 [I]  # src/decomp/roster.cpp
 0012CC40 TrackPickerIsUnlocked [V]  # Checks whether a track row is unlocked in g_PointsUnlockRoster -> docs/GAMEPLAY_MODS_RE.md
+0012CD10 Roster_12CD10 [I]  # src/decomp/roster.cpp; uses "car"
+0012CDE0 Roster_12CDE0 [I]  # src/decomp/roster.cpp
+0012CE10 Roster_12CE10 [I]  # src/decomp/roster.cpp
+0012CE30 Roster_12CE30 [I]  # src/decomp/roster.cpp
+0012CF00 Roster_12CF00 [I]  # src/decomp/roster.cpp
+0012CF18 Roster_12CF18 [I]  # src/decomp/roster.cpp
+0012CF28 Roster_12CF28 [I]  # src/decomp/roster.cpp
+0012CF38 Roster_12CF38 [I]  # src/decomp/roster.cpp
+0012CF58 Roster_12CF58 [I]  # src/decomp/roster.cpp
+0012CF78 Roster_12CF78 [I]  # src/decomp/roster.cpp
 0012CF98 UnlockAllActionPrizes [V]  # Unlocks action-mode tracks, vehicles, and reputation prizes -> docs/GAMEPLAY_MODS_RE.md
+0012D018 Roster_12D018 [I]  # src/decomp/roster.cpp
+0012D028 Roster_12D028 [I]  # src/decomp/roster.cpp
+0012D090 Roster_12D090 [I]  # src/decomp/roster.cpp
+0012D0A0 Roster_12D0A0 [I]  # src/decomp/roster.cpp
+0012D0B0 Roster_12D0B0 [I]  # src/decomp/roster.cpp
+0012D0C0 Roster_12D0C0 [I]  # src/decomp/roster.cpp
+0012D0F0 Roster_12D0F0 [I]  # src/decomp/roster.cpp
+0012D0F8 Roster_12D0F8 [I]  # src/decomp/roster.cpp; uses "prof: out of room for callbacks (%s)"
+0012D150 Roster_12D150 [I]  # src/decomp/roster.cpp; uses "prof: can't remove callback %s"
+0012D1A8 Roster_12D1A8 [I]  # src/decomp/roster.cpp
+0012D3F8 Roster_12D3F8 [I]  # src/decomp/roster.cpp
+0012D670 Roster_12D670 [I]  # src/decomp/roster.cpp
+0012D678 Roster_12D678 [I]  # src/decomp/roster.cpp
+0012D680 Roster_12D680 [I]  # src/decomp/roster.cpp
+0012D6A0 Roster_12D6A0 [I]  # src/decomp/roster.cpp
+0012D6B8 Roster_12D6B8 [I]  # src/decomp/roster.cpp
+0012D720 Roster_12D720 [I]  # src/decomp/roster.cpp
+0012D728 Roster_12D728 [I]  # src/decomp/roster.cpp
+0012D730 Roster_12D730 [I]  # src/decomp/roster.cpp
+0012D750 Roster_12D750 [I]  # src/decomp/roster.cpp
+0012D758 Roster_12D758 [I]  # src/decomp/roster.cpp
+0012D760 Roster_12D760 [I]  # src/decomp/roster.cpp
+0012D7C8 Roster_12D7C8 [I]  # src/decomp/roster.cpp; uses "prof: out of profs for %s"
+0012D880 Roster_12D880 [I]  # src/decomp/roster.cpp
+0012D898 Roster_12D898 [I]  # src/decomp/roster.cpp; uses "hrprof: %7d usec avg for %s"
+0012D910 Roster_12D910 [I]  # src/decomp/roster.cpp
+0012D930 Roster_12D930 [I]  # src/decomp/roster.cpp; uses "prof: out of custom counters (%s)"
+0012DA58 Roster_12DA58 [I]  # src/decomp/roster.cpp
+0012DB00 Roster_12DB00 [I]  # src/decomp/roster.cpp
+0012DB48 Roster_12DB48 [I]  # src/decomp/roster.cpp
 0012DB78 MemFree [V]  # Stack/pool allocator free(ptr); checked by EOD_HEAP_CHECK -> docs/INDEX.md
+0012DC28 Roster_12DC28 [I]  # src/decomp/roster.cpp
+0012DC30 Roster_12DC30 [I]  # src/decomp/roster.cpp
+0012DC38 Roster_12DC38 [I]  # src/decomp/roster.cpp
+0012DC40 Roster_12DC40 [I]  # src/decomp/roster.cpp; uses "Do not use free()"
+0012DC50 Roster_12DC50 [I]  # src/decomp/roster.cpp
+0012DC58 Roster_12DC58 [I]  # src/decomp/roster.cpp; uses "Can't alloc %dK", "stack_base = 0x%x, stack_size = %d", "stack range: 0x%x --> 0x%x"
+0012DCF0 Roster_12DCF0 [I]  # src/decomp/roster.cpp; uses "Max alloc: %dK  Highest address: 0x%x (%", "Lowest address: 0x%x (%dK)  Range: %dK", "Unused: %dK"
 0012DDB8 MemAlloc [V]  # Stack/pool allocator alloc(pool, size, name); asserts "Out of memory (requested=%d, available=%d)" -> docs/INDEX.md
 0012DEC8 MemPoolGetAvailable [I]  # Returns available bytes in memory pool -> docs/INDEX.md
+0012DF20 Roster_12DF20 [I]  # src/decomp/roster.cpp; uses "MemFree: bad cookie at %x", "MemFree: overrun: footer cookie corrupti", "MemFree: underrun: header cookie corrupt"
 0012F3C8 RngNextFloat01 [V]  # Advances primary LCG (g_RngState0) and returns float in [0, 1) -> docs/INDEX.md
 0012F470 RngNextRange [V]  # Advances primary LCG (g_RngState0) and returns bounded integer -> docs/INDEX.md
 0012F4F0 RngNextSignedFloat [V]  # Advances primary LCG (g_RngState0) and returns signed float -> docs/INDEX.md
 001323E8 ResLoadAsset [V]  # Loads asset from mounted .car/.trk/.res archive into memory pool -> docs/LOD_CULLING_INVESTIGATION.md
+00134048 Terrain_134048 [I]  # src/decomp/terrain.cpp; uses "*locale.res/usenglish_lang.lng", "res/usenglish_lang.lng", "glish_lang.lng"
+00134278 Terrain_134278 [I]  # src/decomp/terrain.cpp; uses "%d/%d/%d"
+001342A8 Terrain_1342A8 [I]  # src/decomp/terrain.cpp; uses "Can't load %s", "Bad version on %s"
+00134420 Terrain_134420 [I]  # src/decomp/terrain.cpp; uses "Units:MetersAbbreviation", "Units:KilometersAbbreviation", "Units:CubicCentimetersAbbreviation"
+00134620 Terrain_134620 [I]  # src/decomp/terrain.cpp
+001346F0 Terrain_1346F0 [I]  # src/decomp/terrain.cpp
+00134708 Terrain_134708 [I]  # src/decomp/terrain.cpp
+00134728 Terrain_134728 [I]  # src/decomp/terrain.cpp
+001347D0 Terrain_1347D0 [I]  # src/decomp/terrain.cpp
+00134878 Terrain_134878 [I]  # src/decomp/terrain.cpp; uses "%s - %s - %d"
+001348B0 Terrain_1348B0 [I]  # src/decomp/terrain.cpp
+001348F0 Terrain_1348F0 [I]  # src/decomp/terrain.cpp
+00134960 Terrain_134960 [I]  # src/decomp/terrain.cpp; uses "%d.%d"
+00134A10 Terrain_134A10 [I]  # src/decomp/terrain.cpp
+00134A48 Terrain_134A48 [I]  # src/decomp/terrain.cpp
 00134A70 TrackRelocateSectionTable [I]  # Relocates loaded track section pointers in place -> docs/BATTLE_RECOVERY.md
+00134D60 Terrain_134D60 [I]  # src/decomp/terrain.cpp
+00134D68 Terrain_134D68 [I]  # src/decomp/terrain.cpp
+00134D88 Terrain_134D88 [I]  # src/decomp/terrain.cpp; uses "Attempt to call ValueFileLoadHumanReadab"
+00134DB0 Terrain_134DB0 [I]  # src/decomp/terrain.cpp
+00134DD0 Terrain_134DD0 [I]  # src/decomp/terrain.cpp
+00134DF0 Terrain_134DF0 [I]  # src/decomp/terrain.cpp
+00134E78 Terrain_134E78 [I]  # src/decomp/terrain.cpp
+00134EA0 Terrain_134EA0 [I]  # src/decomp/terrain.cpp
+00134F28 Terrain_134F28 [I]  # src/decomp/terrain.cpp; uses "ValueTable "%s" not found in %d tables"
+00134FC8 Terrain_134FC8 [I]  # src/decomp/terrain.cpp
+00134FD0 Terrain_134FD0 [I]  # src/decomp/terrain.cpp
+00135090 Terrain_135090 [I]  # src/decomp/terrain.cpp
+00135098 Terrain_135098 [I]  # src/decomp/terrain.cpp
+00135138 Terrain_135138 [I]  # src/decomp/terrain.cpp; uses "@%s"
+001351C8 Terrain_1351C8 [I]  # src/decomp/terrain.cpp; uses "basis_x", "basis_y", "basis_z"
+00135360 Terrain_135360 [I]  # src/decomp/terrain.cpp; uses "%f, %f", "Bad vector value "%s" for "%s" in "%s""
+00135420 Terrain_135420 [I]  # src/decomp/terrain.cpp; uses "%f, %f, %f", "Bad vector value "%s" for "%s" in "%s""
+001354F0 Terrain_1354F0 [I]  # src/decomp/terrain.cpp; uses "%f, %f", "Bad scale value "%s" for "%s" in "%s""
+001355A8 Terrain_1355A8 [I]  # src/decomp/terrain.cpp; uses "Can't find enum value "%s" for "%s" in ""
+00135680 Terrain_135680 [I]  # src/decomp/terrain.cpp; uses "yes"
+001356B8 Terrain_1356B8 [I]  # src/decomp/terrain.cpp
+001356F0 Terrain_1356F0 [I]  # src/decomp/terrain.cpp
+00135720 Terrain_135720 [I]  # src/decomp/terrain.cpp; uses "ValueTable: Can't find entry "%s" in "%s"
+00135798 Terrain_135798 [I]  # src/decomp/terrain.cpp
+001357E0 Terrain_1357E0 [I]  # src/decomp/terrain.cpp
+00135800 Terrain_135800 [I]  # src/decomp/terrain.cpp
+00135818 Terrain_135818 [I]  # src/decomp/terrain.cpp
+00135820 Terrain_135820 [I]  # src/decomp/terrain.cpp
+00135848 Terrain_135848 [I]  # src/decomp/terrain.cpp
+00135870 Terrain_135870 [I]  # src/decomp/terrain.cpp
+001359A8 Terrain_1359A8 [I]  # src/decomp/terrain.cpp
+00135A38 Terrain_135A38 [I]  # src/decomp/terrain.cpp
+00135AE0 Terrain_135AE0 [I]  # src/decomp/terrain.cpp
+00135B48 Terrain_135B48 [I]  # src/decomp/terrain.cpp
+00135BB0 Terrain_135BB0 [I]  # src/decomp/terrain.cpp
+00135C18 Terrain_135C18 [I]  # src/decomp/terrain.cpp
+00135C80 Terrain_135C80 [I]  # src/decomp/terrain.cpp
+00135D38 Terrain_135D38 [I]  # src/decomp/terrain.cpp
+00135D40 Terrain_135D40 [I]  # src/decomp/terrain.cpp
+00135D48 Terrain_135D48 [I]  # src/decomp/terrain.cpp; uses "StateLoader::Eat: Saved dataname is too ", "StateLoader::Eat: Saved data as %s, load", "StateLoader::Eat: Saved data as (%s/%d),"
+00135E80 Terrain_135E80 [I]  # src/decomp/terrain.cpp
+00135EA0 Terrain_135EA0 [I]  # src/decomp/terrain.cpp
+00135EB8 Terrain_135EB8 [I]  # src/decomp/terrain.cpp; uses "StateSaver:Eat: Can't write for elem %s"
+00135F90 Terrain_135F90 [I]  # src/decomp/terrain.cpp
+00135FA8 Terrain_135FA8 [I]  # src/decomp/terrain.cpp
+00135FC8 Terrain_135FC8 [I]  # src/decomp/terrain.cpp
+00136070 Terrain_136070 [I]  # src/decomp/terrain.cpp
+001360D0 Terrain_1360D0 [I]  # src/decomp/terrain.cpp; uses "options.cfg", "OptionsFile", "Can't load %s"
+001361D0 Terrain_1361D0 [I]  # src/decomp/terrain.cpp; uses "Couldn't load %s"
+00136218 Terrain_136218 [I]  # src/decomp/terrain.cpp; uses "OptionsDefault: can't load %s"
+00136288 Terrain_136288 [I]  # src/decomp/terrain.cpp; uses "opt: callback %s (%x) was never removed"
+001363A0 Terrain_1363A0 [I]  # src/decomp/terrain.cpp
+001363C0 Terrain_1363C0 [I]  # src/decomp/terrain.cpp; uses "yes"
+001364D0 Terrain_1364D0 [I]  # src/decomp/terrain.cpp; uses "yes"
+00136618 Terrain_136618 [I]  # src/decomp/terrain.cpp; uses "Couldn't open options file: %s", "Can't get section for %s", "opt: bad section on line d"
+00136D68 Terrain_136D68 [I]  # src/decomp/terrain.cpp; uses "OPTIONS WARNING: truncating option name "
+00136F18 Terrain_136F18 [I]  # src/decomp/terrain.cpp
+00137178 Terrain_137178 [I]  # src/decomp/terrain.cpp
+00137198 Terrain_137198 [I]  # src/decomp/terrain.cpp
+00137270 Terrain_137270 [I]  # src/decomp/terrain.cpp
+001372A8 Terrain_1372A8 [I]  # src/decomp/terrain.cpp
+001372B8 Terrain_1372B8 [I]  # src/decomp/terrain.cpp; uses "OptionsAddPatchup: can't find %s : %s"
+001373C0 Terrain_1373C0 [I]  # src/decomp/terrain.cpp; uses "opt: removing non-existent callback %d", "opt: removing callback that doesn't matc"
+00137450 Terrain_137450 [I]  # src/decomp/terrain.cpp; uses "opt: too many callbacks (%s)"
+00137568 Terrain_137568 [I]  # src/decomp/terrain.cpp; uses "OPTIONS WARNING: truncating "%s" ->"%s""
+00137620 Terrain_137620 [I]  # src/decomp/terrain.cpp
+001376A8 Terrain_1376A8 [I]  # src/decomp/terrain.cpp; uses "yes"
+00137750 Terrain_137750 [I]  # src/decomp/terrain.cpp
+001377C0 Terrain_1377C0 [I]  # src/decomp/terrain.cpp
+00137838 Terrain_137838 [I]  # src/decomp/terrain.cpp
+001378A8 Terrain_1378A8 [I]  # src/decomp/terrain.cpp
+00137940 Terrain_137940 [I]  # src/decomp/terrain.cpp
+001379B0 Terrain_1379B0 [I]  # src/decomp/terrain.cpp
+001379C0 Terrain_1379C0 [I]  # src/decomp/terrain.cpp; uses "yes"
 00137A68 AiLine_137A68 [I]  # src/decomp/ai_racing_line.cpp; uses "ai: Can't load centerline", "ai: no shortcut racing line found, short", "ai: no backward racing line found, fwd/b"
 00137BB8 AiLine_137BB8 [I]  # src/decomp/ai_racing_line.cpp; uses "greenflag_lon", "flag_offset", "rtt_greenflag_lon"
 00137ED8 AiLine_137ED8 [I]  # src/decomp/ai_racing_line.cpp
@@ -298,6 +656,7 @@
 0013EB40 AiLine_13EB40 [I]  # src/decomp/ai_racing_line.cpp
 0013EB48 AiLine_13EB48 [I]  # src/decomp/ai_racing_line.cpp
 0013EDA0 AiLine_13EDA0 [I]  # src/decomp/ai_racing_line.cpp
+0013EEF0 LineTable_13EEF0 [I]  # src/decomp/line_table.cpp
 0013F1E8 Arena_13F1E8 [I]  # src/decomp/arena.cpp
 0013F8B8 Arena_13F8B8 [I]  # src/decomp/arena.cpp
 0013F8C0 Arena_13F8C0 [I]  # src/decomp/arena.cpp
@@ -1316,18 +1675,235 @@
 0016F4E8 HomebaseGetSlotForCar [V]  # Maps car index to homebase lot slot safely -> docs/CAREER_UNLOCKS.md
 0016F748 HomebaseGetBuySlotForCar [V]  # Maps car to homebase buy slot 0..4 without asserting -> docs/CAREER_UNLOCKS.md
 0016FE48 HomeDriverUpdate [V]  # Career free-roam Home Driver per-frame update (vtable 0x3F8398); wrapped for the Career warp -> docs/CAREER_WARP.md
+00171030 Dare_171030 [I]  # src/decomp/dares.cpp
+001710A0 Dare_1710A0 [I]  # src/decomp/dares.cpp
+001710A8 Dare_1710A8 [I]  # src/decomp/dares.cpp
+001710B0 Dare_1710B0 [I]  # src/decomp/dares.cpp
+001710B8 Dare_1710B8 [I]  # src/decomp/dares.cpp
+001710C0 Dare_1710C0 [I]  # src/decomp/dares.cpp
+001710C8 Dare_1710C8 [I]  # src/decomp/dares.cpp
+001710D0 Dare_1710D0 [I]  # src/decomp/dares.cpp
+001710D8 Dare_1710D8 [I]  # src/decomp/dares.cpp
+001710E0 Dare_1710E0 [I]  # src/decomp/dares.cpp
+001710E8 Dare_1710E8 [I]  # src/decomp/dares.cpp
+001710F8 Dare_1710F8 [I]  # src/decomp/dares.cpp
+00171100 Dare_171100 [I]  # src/decomp/dares.cpp
+00171108 Dare_171108 [I]  # src/decomp/dares.cpp
+00171110 Dare_171110 [I]  # src/decomp/dares.cpp
+00171160 Dare_171160 [I]  # src/decomp/dares.cpp
+001711A0 Dare_1711A0 [I]  # src/decomp/dares.cpp
+001711B0 Dare_1711B0 [I]  # src/decomp/dares.cpp
+001714A8 Dare_1714A8 [I]  # src/decomp/dares.cpp
+001714B0 Dare_1714B0 [I]  # src/decomp/dares.cpp; uses "StopAndGoMgr"
+00171A18 Dare_171A18 [I]  # src/decomp/dares.cpp
+00171A68 Dare_171A68 [I]  # src/decomp/dares.cpp
+00171B10 Dare_171B10 [I]  # src/decomp/dares.cpp
+00171B20 Dare_171B20 [I]  # src/decomp/dares.cpp; uses "SAGSubtaskManager: bad state %d"
+00172200 Dare_172200 [I]  # src/decomp/dares.cpp
+00172268 Dare_172268 [I]  # src/decomp/dares.cpp
+00172270 Dare_172270 [I]  # src/decomp/dares.cpp
+00172288 Dare_172288 [I]  # src/decomp/dares.cpp
+00172290 Dare_172290 [I]  # src/decomp/dares.cpp
+00172298 Dare_172298 [I]  # src/decomp/dares.cpp
+001722A0 Dare_1722A0 [I]  # src/decomp/dares.cpp
+001722A8 Dare_1722A8 [I]  # src/decomp/dares.cpp
+001722B0 Dare_1722B0 [I]  # src/decomp/dares.cpp
+001722B8 Dare_1722B8 [I]  # src/decomp/dares.cpp
+001722E0 Dare_1722E0 [I]  # src/decomp/dares.cpp
+001722F8 Dare_1722F8 [I]  # src/decomp/dares.cpp
+00172308 Dare_172308 [I]  # src/decomp/dares.cpp
+00172310 Dare_172310 [I]  # src/decomp/dares.cpp
+00172360 Dare_172360 [I]  # src/decomp/dares.cpp; uses "WhipAroundSubtaskManager", "whip_around_start_t"
+001723D0 Dare_1723D0 [I]  # src/decomp/dares.cpp
+001728B0 Dare_1728B0 [I]  # src/decomp/dares.cpp
+001728B8 Dare_1728B8 [I]  # src/decomp/dares.cpp
+001728C8 Dare_1728C8 [I]  # src/decomp/dares.cpp
+001728D0 Dare_1728D0 [I]  # src/decomp/dares.cpp
+001728D8 Dare_1728D8 [I]  # src/decomp/dares.cpp
+001728E0 Dare_1728E0 [I]  # src/decomp/dares.cpp
+001728E8 Dare_1728E8 [I]  # src/decomp/dares.cpp
+001728F0 Dare_1728F0 [I]  # src/decomp/dares.cpp
+001728F8 Dare_1728F8 [I]  # src/decomp/dares.cpp
+00172900 Dare_172900 [I]  # src/decomp/dares.cpp
+00172908 Dare_172908 [I]  # src/decomp/dares.cpp
+00172930 Dare_172930 [I]  # src/decomp/dares.cpp
+00172A70 Dare_172A70 [I]  # src/decomp/dares.cpp
+00172BE0 Dare_172BE0 [I]  # src/decomp/dares.cpp; uses "interlude.art", "RTT: Couldn't load msg box art %s", "impactol.gtx"
+00172C60 Dare_172C60 [I]  # src/decomp/dares.cpp; uses "RTT: Didn't load msg font!!!!!"
+00172E58 Dare_172E58 [I]  # src/decomp/dares.cpp; uses "rtt_finish_lon", "rtt_reset_lon", "rtt_points"
+00172F80 Dare_172F80 [I]  # src/decomp/dares.cpp
+00173118 Challenge_173118 [I]  # src/decomp/challenges.cpp
+00173120 Challenge_173120 [I]  # src/decomp/challenges.cpp; uses "rdtrdmg.sfx"
+00173878 Challenge_173878 [I]  # src/decomp/challenges.cpp; uses "See Ya!", "and won %d Reputation Point%s!", "car"
+00173C68 Challenge_173C68 [I]  # src/decomp/challenges.cpp
+00173CE0 Challenge_173CE0 [I]  # src/decomp/challenges.cpp
+00174070 Challenge_174070 [I]  # src/decomp/challenges.cpp
+001740D0 Challenge_1740D0 [I]  # src/decomp/challenges.cpp
+001740E0 Challenge_1740E0 [I]  # src/decomp/challenges.cpp
+001740E8 Challenge_1740E8 [I]  # src/decomp/challenges.cpp
+001740F8 Challenge_1740F8 [I]  # src/decomp/challenges.cpp
 001741C0 CareerIsFreeRoamActive [V]  # Returns non-zero during Career free-roam / challenge staging; wrapped by KillableChallengers -> docs/CAREER_UNLOCKS.md
+001741D8 Challenge_1741D8 [I]  # src/decomp/challenges.cpp
+001741F0 Challenge_1741F0 [I]  # src/decomp/challenges.cpp
+00174228 Challenge_174228 [I]  # src/decomp/challenges.cpp
+00174238 Challenge_174238 [I]  # src/decomp/challenges.cpp
+00174258 Challenge_174258 [I]  # src/decomp/challenges.cpp
+001742B0 Challenge_1742B0 [I]  # src/decomp/challenges.cpp
+001742D0 Challenge_1742D0 [I]  # src/decomp/challenges.cpp
+00174320 Challenge_174320 [I]  # src/decomp/challenges.cpp
+00174400 Challenge_174400 [I]  # src/decomp/challenges.cpp
+00174528 Challenge_174528 [I]  # src/decomp/challenges.cpp
+001745C0 Challenge_1745C0 [I]  # src/decomp/challenges.cpp
+00174630 Challenge_174630 [I]  # src/decomp/challenges.cpp
+00174648 Challenge_174648 [I]  # src/decomp/challenges.cpp
+00174668 Challenge_174668 [I]  # src/decomp/challenges.cpp
+00174680 Challenge_174680 [I]  # src/decomp/challenges.cpp
+00174690 Challenge_174690 [I]  # src/decomp/challenges.cpp
+001746A8 Challenge_1746A8 [I]  # src/decomp/challenges.cpp
 00174A80 Hitch_174A80 [I]  # src/decomp/hitches.cpp
 00174A88 Hitch_174A88 [I]  # src/decomp/hitches.cpp
 00174B70 Hitch_174B70 [I]  # src/decomp/hitches.cpp
 00174BA0 Hitch_174BA0 [I]  # src/decomp/hitches.cpp
 00174BA8 Hitch_174BA8 [I]  # src/decomp/hitches.cpp
 00174D88 Hitch_174D88 [I]  # src/decomp/hitches.cpp
+00175220 Challenge_175220 [I]  # src/decomp/challenges.cpp
+00175468 Session_175468 [I]  # src/decomp/race_session.cpp
+00175470 Session_175470 [I]  # src/decomp/race_session.cpp; uses "can't get physics out of init", "physics"
+00175550 Session_175550 [I]  # src/decomp/race_session.cpp; uses "can't get physics to end"
+00175600 Session_175600 [I]  # src/decomp/race_session.cpp; uses "physics: hey, phys-fader was active (res"
+00175638 Session_175638 [I]  # src/decomp/race_session.cpp
+00175648 Session_175648 [I]  # src/decomp/race_session.cpp; uses "physics: hey, phys-fader was active! (ne"
+00175718 Session_175718 [I]  # src/decomp/race_session.cpp
+00175750 Session_175750 [I]  # src/decomp/race_session.cpp
+00175758 Session_175758 [I]  # src/decomp/race_session.cpp; uses "can't get physics to restart", "can't get physics to postrace phobs"
+00175890 Session_175890 [I]  # src/decomp/race_session.cpp
+001758B8 Session_1758B8 [I]  # src/decomp/race_session.cpp
+00175958 Session_175958 [I]  # src/decomp/race_session.cpp
+00175960 Session_175960 [I]  # src/decomp/race_session.cpp
+00175A28 Session_175A28 [I]  # src/decomp/race_session.cpp
+00175A68 Session_175A68 [I]  # src/decomp/race_session.cpp
+00175AF0 Session_175AF0 [I]  # src/decomp/race_session.cpp; uses "%d:%s", "%s%02d%c%01d", "%s%s%01d:%02d%c%01d"
+00175D60 Session_175D60 [I]  # src/decomp/race_session.cpp; uses "-%dL", "+%s", "+%1.3f"
+00175F00 Session_175F00 [I]  # src/decomp/race_session.cpp; uses "Unknown physics state: %d"
+00176080 Session_176080 [I]  # src/decomp/race_session.cpp
+00176090 Session_176090 [I]  # src/decomp/race_session.cpp
+001760C0 Session_1760C0 [I]  # src/decomp/race_session.cpp
+001761A0 Session_1761A0 [I]  # src/decomp/race_session.cpp
+001761D0 Session_1761D0 [I]  # src/decomp/race_session.cpp
+001761E0 Session_1761E0 [I]  # src/decomp/race_session.cpp
+001761F0 Session_1761F0 [I]  # src/decomp/race_session.cpp
+00176200 Session_176200 [I]  # src/decomp/race_session.cpp; uses "High_Scores:DNF"
+00176278 Session_176278 [I]  # src/decomp/race_session.cpp
+001762F8 Session_1762F8 [I]  # src/decomp/race_session.cpp
+00176388 Session_176388 [I]  # src/decomp/race_session.cpp
+001763C0 Session_1763C0 [I]  # src/decomp/race_session.cpp
+001763F0 Session_1763F0 [I]  # src/decomp/race_session.cpp
+00176410 Session_176410 [I]  # src/decomp/race_session.cpp
+001764D8 Session_1764D8 [I]  # src/decomp/race_session.cpp
+00176598 Session_176598 [I]  # src/decomp/race_session.cpp
+001765F0 Session_1765F0 [I]  # src/decomp/race_session.cpp
+00176600 Session_176600 [I]  # src/decomp/race_session.cpp
+00176620 Session_176620 [I]  # src/decomp/race_session.cpp
+00176630 Session_176630 [I]  # src/decomp/race_session.cpp
+00176638 Session_176638 [I]  # src/decomp/race_session.cpp
+00176640 Session_176640 [I]  # src/decomp/race_session.cpp
+00176658 Session_176658 [I]  # src/decomp/race_session.cpp
 00176698 RaceSessionInitPhase [V]  # Initializes race-start phase and RNG epoch; wrapped for netplay lockstep -> docs/INDEX.md
+001766C8 Session_1766C8 [I]  # src/decomp/race_session.cpp
+001766D8 Session_1766D8 [I]  # src/decomp/race_session.cpp
+001766E8 Session_1766E8 [I]  # src/decomp/race_session.cpp
+00176728 Session_176728 [I]  # src/decomp/race_session.cpp
+00176738 Session_176738 [I]  # src/decomp/race_session.cpp
+00176748 Session_176748 [I]  # src/decomp/race_session.cpp
+00176758 Session_176758 [I]  # src/decomp/race_session.cpp
+00176768 Session_176768 [I]  # src/decomp/race_session.cpp
+00176778 Session_176778 [I]  # src/decomp/race_session.cpp
+00176788 Session_176788 [I]  # src/decomp/race_session.cpp
+001767A8 Session_1767A8 [I]  # src/decomp/race_session.cpp
+001767B8 Session_1767B8 [I]  # src/decomp/race_session.cpp
+001767D8 Session_1767D8 [I]  # src/decomp/race_session.cpp
+00176840 Session_176840 [I]  # src/decomp/race_session.cpp
+00176860 Session_176860 [I]  # src/decomp/race_session.cpp
+00176888 Session_176888 [I]  # src/decomp/race_session.cpp
+001768D8 Session_1768D8 [I]  # src/decomp/race_session.cpp
 00176918 RaceSessionSeedRng [V]  # Seeds per-session race RNG state; wrapped for netplay lockstep -> docs/INDEX.md
+001769A8 Session_1769A8 [I]  # src/decomp/race_session.cpp; uses "util_centerline", "Physics", "phob_list"
+00176DA8 Session_176DA8 [I]  # src/decomp/race_session.cpp
+00176FA8 Session_176FA8 [I]  # src/decomp/race_session.cpp
+00177248 Session_177248 [I]  # src/decomp/race_session.cpp
+00177268 Session_177268 [I]  # src/decomp/race_session.cpp
+00177320 Session_177320 [I]  # src/decomp/race_session.cpp
+00177328 Session_177328 [I]  # src/decomp/race_session.cpp
+00177348 Session_177348 [I]  # src/decomp/race_session.cpp
+00177368 Session_177368 [I]  # src/decomp/race_session.cpp
+00177388 Session_177388 [I]  # src/decomp/race_session.cpp
+001773B0 Session_1773B0 [I]  # src/decomp/race_session.cpp
+001773D8 Session_1773D8 [I]  # src/decomp/race_session.cpp
+00177400 Session_177400 [I]  # src/decomp/race_session.cpp
 00177718 WorldSimulationStep [V]  # Main per-tick world physics and entity simulation step; netplay lockstep boundary -> docs/INDEX.md
+00178378 World_178378 [I]  # src/decomp/world.cpp
+001783E0 World_1783E0 [I]  # src/decomp/world.cpp; uses "Can't find phobtype %s", "Creating phobtype %s is forbidden", "Can't create phobtype %s"
+00178548 World_178548 [I]  # src/decomp/world.cpp; uses "ptick"
 00178670 WorldStepCount [I]  # netplay state sync -> docs/NETPLAY_STATE_SYNC.md
+00178930 World_178930 [I]  # src/decomp/world.cpp
+001789A0 World_1789A0 [I]  # src/decomp/world.cpp
+00178B88 World_178B88 [I]  # src/decomp/world.cpp
+00178BE0 World_178BE0 [I]  # src/decomp/world.cpp; uses "PhysTaskDumpCars: %2d - (%3.2f, %3.2f, %"
+00178DA0 World_178DA0 [I]  # src/decomp/world.cpp
+00178DB0 World_178DB0 [I]  # src/decomp/world.cpp
+00178DC0 World_178DC0 [I]  # src/decomp/world.cpp
+00178E08 World_178E08 [I]  # src/decomp/world.cpp
+00178EE8 World_178EE8 [I]  # src/decomp/world.cpp
+00178F18 World_178F18 [I]  # src/decomp/world.cpp
+00178F58 World_178F58 [I]  # src/decomp/world.cpp
+00178FC8 World_178FC8 [I]  # src/decomp/world.cpp
+00179028 World_179028 [I]  # src/decomp/world.cpp
+00179060 World_179060 [I]  # src/decomp/world.cpp
+00179098 World_179098 [I]  # src/decomp/world.cpp; uses "ObstaclePowerUp"
+001790C8 World_1790C8 [I]  # src/decomp/world.cpp; uses "CheckPoint"
+001790F8 World_1790F8 [I]  # src/decomp/world.cpp; uses "Wobble"
+00179128 World_179128 [I]  # src/decomp/world.cpp; uses "ObstacleChunk"
+00179158 World_179158 [I]  # src/decomp/world.cpp; uses "WheelPhob"
+00179188 World_179188 [I]  # src/decomp/world.cpp; uses "PhobStatic"
+001791B8 World_1791B8 [I]  # src/decomp/world.cpp; uses "NetCar"
+001791E8 World_1791E8 [I]  # src/decomp/world.cpp; uses "GhostCar"
+00179218 World_179218 [I]  # src/decomp/world.cpp
+00179290 World_179290 [I]  # src/decomp/world.cpp
+001792B0 World_1792B0 [I]  # src/decomp/world.cpp
+001794D8 World_1794D8 [I]  # src/decomp/world.cpp
+00179518 World_179518 [I]  # src/decomp/world.cpp
+001795E8 World_1795E8 [I]  # src/decomp/world.cpp
+001795F8 World_1795F8 [I]  # src/decomp/world.cpp
+00179608 World_179608 [I]  # src/decomp/world.cpp
+00179640 World_179640 [I]  # src/decomp/world.cpp; uses "ConvertPTimeToPhysicsTick: bad approxima"
+001796E0 World_1796E0 [I]  # src/decomp/world.cpp; uses "ConvertPhysicsTickToPTime: bad approxima"
+00179770 World_179770 [I]  # src/decomp/world.cpp; uses "ConvertPTimeToPhysicsTime: bad approxima"
+00179828 World_179828 [I]  # src/decomp/world.cpp
+00179868 World_179868 [I]  # src/decomp/world.cpp
+00179878 World_179878 [I]  # src/decomp/world.cpp
+00179888 World_179888 [I]  # src/decomp/world.cpp
+00179898 World_179898 [I]  # src/decomp/world.cpp
+001798A8 World_1798A8 [I]  # src/decomp/world.cpp; uses "Can't find message size for type %s"
+00179900 World_179900 [I]  # src/decomp/world.cpp
+00179910 World_179910 [I]  # src/decomp/world.cpp
+00179920 World_179920 [I]  # src/decomp/world.cpp
+00179948 World_179948 [I]  # src/decomp/world.cpp
 00179A08 CarGetByParticipantIndex [V]  # Returns Car pointer for participant slot index -> docs/BATTLE_RECOVERY.md
+00179A20 World_179A20 [I]  # src/decomp/world.cpp
+00179AC0 World_179AC0 [I]  # src/decomp/world.cpp
+00179AD0 World_179AD0 [I]  # src/decomp/world.cpp
+00179AE8 World_179AE8 [I]  # src/decomp/world.cpp
+00179AF8 World_179AF8 [I]  # src/decomp/world.cpp
+00179B08 World_179B08 [I]  # src/decomp/world.cpp
+00179B30 World_179B30 [I]  # src/decomp/world.cpp
+00179B58 World_179B58 [I]  # src/decomp/world.cpp
+00179BD0 World_179BD0 [I]  # src/decomp/world.cpp
+00179C30 World_179C30 [I]  # src/decomp/world.cpp
+00179C40 World_179C40 [I]  # src/decomp/world.cpp
+00179CB8 World_179CB8 [I]  # src/decomp/world.cpp
+00179CE8 World_179CE8 [I]  # src/decomp/world.cpp
+00179DA8 World_179DA8 [I]  # src/decomp/world.cpp; uses "status", "offset", "type"
+00179F40 World_179F40 [I]  # src/decomp/world.cpp
 0017A490 Body_17A490 [I]  # src/decomp/bodies.cpp
 0017A498 SceneObjectUpdateBounds [I]  # Propagates world transform to scene bounding sphere -> docs/BATTLE_RECOVERY.md
 0017A6A8 Body_17A6A8 [I]  # src/decomp/bodies.cpp
@@ -1423,7 +1999,18 @@
 0017E4D8 ChickenWeaponStartCooldown [V]  # Starts reload cooldown at body+0x1E0/0x1E4 (3.0s native, only while the weapon cheat is on); wrapped: always initialised, ChickenReload -> docs/BATTLE_RECOVERY.md
 0017E5C8 ChickenWeaponUpdate [V]  # Advances projectile flight, reload state machine, and collision checks -> docs/BATTLE_RECOVERY.md
 0017E718 ChickenWeaponDetonate [V]  # Triggers explosion SFX, particle burst, and radial shockwave at impact point -> docs/BATTLE_RECOVERY.md
+0017E968 Chicken_17E968 [I]  # src/decomp/chicken_flight.cpp
 0017EA10 ChickenWeaponInit [V]  # Initializes projectile scene nodes, SFX handles, and weapon registry entry -> docs/BATTLE_RECOVERY.md
+0017EC58 Chicken_17EC58 [I]  # src/decomp/chicken_flight.cpp
+0017F4E0 Chicken_17F4E0 [I]  # src/decomp/chicken_flight.cpp
+0017F530 Chicken_17F530 [I]  # src/decomp/chicken_flight.cpp
+0017F5D0 PlayerControls_17F5D0 [I]  # src/decomp/player_controls.cpp; uses "I don't expect PhysDriverUpdate (fg) to ", "driver: controller changed for player %d", "steer_dead_spot"
+00180A00 PlayerControls_180A00 [I]  # src/decomp/player_controls.cpp; uses "driver: controller changed for player %d", "steer_dead_spot", "throttle_dead_spot"
+00181EA0 PlayerControls_181EA0 [I]  # src/decomp/player_controls.cpp; uses "driver: controller changed for player %d", "rdtrdmg.sfx", "steer_dead_spot"
+001832A8 PlayerControls_1832A8 [I]  # src/decomp/player_controls.cpp; uses "bg_update", "smoothing", "steer_dead_spot"
+00183C28 PlayerControls_183C28 [I]  # src/decomp/player_controls.cpp; uses "DriverInterface"
+00183F78 PlayerControls_183F78 [I]  # src/decomp/player_controls.cpp
+00183FB0 PlayerControls_183FB0 [I]  # src/decomp/player_controls.cpp
 00184098 CarSetup_184098 [I]  # src/decomp/car_setup.cpp
 001840E8 CarSetup_1840E8 [I]  # src/decomp/car_setup.cpp
 001840F8 CarSetup_1840F8 [I]  # src/decomp/car_setup.cpp
@@ -1474,6 +2061,7 @@
 00187708 CarSetup_187708 [I]  # src/decomp/car_setup.cpp
 001877C8 CarSetup_1877C8 [I]  # src/decomp/car_setup.cpp
 00187BC8 CarSetup_187BC8 [I]  # src/decomp/car_setup.cpp
+00187BE8 CarStep_187BE8 [I]  # src/decomp/car_step.cpp
 00188F20 CarResetForRespawn [V]  # Clears velocity, repairs damage/wheels/panels, and resets deform bones -> docs/BATTLE_RECOVERY.md
 00188FB0 Car_188FB0 [I]  # src/decomp/car.cpp
 00189380 Car_189380 [I]  # src/decomp/car.cpp
@@ -2033,6 +2621,51 @@
 001A2C68 Shape_1A2C68 [I]  # src/decomp/collision_shapes.cpp
 001A2CA0 Shape_1A2CA0 [I]  # src/decomp/collision_shapes.cpp
 001A2D20 AICarUpdate [V]  # Per-frame AI vehicle controller update; wrapped to drive Battle bots -> docs/BATTLE_RECOVERY.md
+001A2E10 NetCar_1A2E10 [I]  # src/decomp/net_car.cpp
+001A2EB0 NetCar_1A2EB0 [I]  # src/decomp/net_car.cpp
+001A2F28 NetCar_1A2F28 [I]  # src/decomp/net_car.cpp
+001A2FE0 NetCar_1A2FE0 [I]  # src/decomp/net_car.cpp
+001A3028 NetCar_1A3028 [I]  # src/decomp/net_car.cpp
+001A3030 NetCar_1A3030 [I]  # src/decomp/net_car.cpp
+001A3038 NetCar_1A3038 [I]  # src/decomp/net_car.cpp
+001A3040 NetCar_1A3040 [I]  # src/decomp/net_car.cpp
+001A30F0 NetCar_1A30F0 [I]  # src/decomp/net_car.cpp
+001A3118 NetCar_1A3118 [I]  # src/decomp/net_car.cpp
+001A3268 NetCar_1A3268 [I]  # src/decomp/net_car.cpp; uses "NetCar::pkt array"
+001A3330 NetCar_1A3330 [I]  # src/decomp/net_car.cpp
+001A33C8 NetCar_1A33C8 [I]  # src/decomp/net_car.cpp; uses "Netcar::ProcessState: This can't be mean"
+001A33D8 NetCar_1A33D8 [I]  # src/decomp/net_car.cpp
+001A34B8 NetCar_1A34B8 [I]  # src/decomp/net_car.cpp
+001A3888 NetCar_1A3888 [I]  # src/decomp/net_car.cpp; uses "netcar: Impossible pit mode"
+001A3A80 NetCar_1A3A80 [I]  # src/decomp/net_car.cpp
+001A41B8 NetCar_1A41B8 [I]  # src/decomp/net_car.cpp
+001A4CB8 NetCar_1A4CB8 [I]  # src/decomp/net_car.cpp
+001A5840 NetCar_1A5840 [I]  # src/decomp/net_car.cpp
+001A59D0 NetCar_1A59D0 [I]  # src/decomp/net_car.cpp
+001AA038 Obstacle_1AA038 [I]  # src/decomp/obstacles.cpp
+001AA070 Obstacle_1AA070 [I]  # src/decomp/obstacles.cpp
+001AA100 Obstacle_1AA100 [I]  # src/decomp/obstacles.cpp
+001AA140 Obstacle_1AA140 [I]  # src/decomp/obstacles.cpp
+001AA150 Obstacle_1AA150 [I]  # src/decomp/obstacles.cpp
+001AA160 Obstacle_1AA160 [I]  # src/decomp/obstacles.cpp; uses "Unknown"
+001AA1D0 Obstacle_1AA1D0 [I]  # src/decomp/obstacles.cpp
+001AA230 Obstacle_1AA230 [I]  # src/decomp/obstacles.cpp
+001AA3B8 Obstacle_1AA3B8 [I]  # src/decomp/obstacles.cpp
+001AA408 Obstacle_1AA408 [I]  # src/decomp/obstacles.cpp
+001AA490 Obstacle_1AA490 [I]  # src/decomp/obstacles.cpp
+001AA4F0 Obstacle_1AA4F0 [I]  # src/decomp/obstacles.cpp
+001AA860 Obstacle_1AA860 [I]  # src/decomp/obstacles.cpp; uses "ball:ball-volume", "wedge:ball-volume", "barrel:flat-volume"
+001ABF80 Obstacle_1ABF80 [I]  # src/decomp/obstacles.cpp
+001AC248 Obstacle_1AC248 [I]  # src/decomp/obstacles.cpp
+001AC250 Obstacle_1AC250 [I]  # src/decomp/obstacles.cpp
+001AC418 Obstacle_1AC418 [I]  # src/decomp/obstacles.cpp
+001AC490 Obstacle_1AC490 [I]  # src/decomp/obstacles.cpp
+001AC538 Obstacle_1AC538 [I]  # src/decomp/obstacles.cpp
+001ACE18 Obstacle_1ACE18 [I]  # src/decomp/obstacles.cpp
+001ACFA0 Obstacle_1ACFA0 [I]  # src/decomp/obstacles.cpp
+001AD270 Obstacle_1AD270 [I]  # src/decomp/obstacles.cpp
+001AD410 Obstacle_1AD410 [I]  # src/decomp/obstacles.cpp
+001AD4F0 Obstacle_1AD4F0 [I]  # src/decomp/obstacles.cpp
 001ADA40 Hitch_1ADA40 [I]  # src/decomp/hitches.cpp
 001ADAF0 Hitch_1ADAF0 [I]  # src/decomp/hitches.cpp; uses "PowerUp: (%f,%f,%f)", "pwrup:sphvol"
 001ADC40 Hitch_1ADC40 [I]  # src/decomp/hitches.cpp
@@ -2045,6 +2678,79 @@
 001ADF40 Hitch_1ADF40 [I]  # src/decomp/hitches.cpp
 001ADF78 Hitch_1ADF78 [I]  # src/decomp/hitches.cpp
 001ADFD8 Hitch_1ADFD8 [I]  # src/decomp/hitches.cpp
+001AE088 Obstacle_1AE088 [I]  # src/decomp/obstacles.cpp
+001AE0B8 Obstacle_1AE0B8 [I]  # src/decomp/obstacles.cpp; uses "chunk-volume"
+001AE140 Obstacle_1AE140 [I]  # src/decomp/obstacles.cpp
+001AE430 Obstacle_1AE430 [I]  # src/decomp/obstacles.cpp
+001AE490 Obstacle_1AE490 [I]  # src/decomp/obstacles.cpp
+001AE498 Obstacle_1AE498 [I]  # src/decomp/obstacles.cpp
+001AE4D0 Obstacle_1AE4D0 [I]  # src/decomp/obstacles.cpp
+001AE508 Obstacle_1AE508 [I]  # src/decomp/obstacles.cpp; uses "fencepole: binding to %p"
+001AE5E0 Obstacle_1AE5E0 [I]  # src/decomp/obstacles.cpp
+001AE650 Obstacle_1AE650 [I]  # src/decomp/obstacles.cpp
+001AE668 Obstacle_1AE668 [I]  # src/decomp/obstacles.cpp
+001AE680 Obstacle_1AE680 [I]  # src/decomp/obstacles.cpp
+001AE718 Obstacle_1AE718 [I]  # src/decomp/obstacles.cpp
+001AE800 Obstacle_1AE800 [I]  # src/decomp/obstacles.cpp
+001AE838 Obstacle_1AE838 [I]  # src/decomp/obstacles.cpp; uses "obst", "fencepst"
+001AE898 Obstacle_1AE898 [I]  # src/decomp/obstacles.cpp
+001AE8A8 Obstacle_1AE8A8 [I]  # src/decomp/obstacles.cpp
+001AE8B0 Obstacle_1AE8B0 [I]  # src/decomp/obstacles.cpp
+001AE8B8 Obstacle_1AE8B8 [I]  # src/decomp/obstacles.cpp
+001AE8C0 Obstacle_1AE8C0 [I]  # src/decomp/obstacles.cpp
+001AE8C8 Obstacle_1AE8C8 [I]  # src/decomp/obstacles.cpp
+001AE8D0 Obstacle_1AE8D0 [I]  # src/decomp/obstacles.cpp
+001AE8D8 Obstacle_1AE8D8 [I]  # src/decomp/obstacles.cpp
+001AE8E8 Obstacle_1AE8E8 [I]  # src/decomp/obstacles.cpp
+001AE8F0 Obstacle_1AE8F0 [I]  # src/decomp/obstacles.cpp
+001AE8F8 Obstacle_1AE8F8 [I]  # src/decomp/obstacles.cpp
+001AE900 Obstacle_1AE900 [I]  # src/decomp/obstacles.cpp
+001AE908 Obstacle_1AE908 [I]  # src/decomp/obstacles.cpp
+001AE920 Obstacle_1AE920 [I]  # src/decomp/obstacles.cpp
+001AE928 Obstacle_1AE928 [I]  # src/decomp/obstacles.cpp
+001AE930 Obstacle_1AE930 [I]  # src/decomp/obstacles.cpp
+001AE938 Obstacle_1AE938 [I]  # src/decomp/obstacles.cpp
+001AE940 Obstacle_1AE940 [I]  # src/decomp/obstacles.cpp
+001AEE98 Obstacle_1AEE98 [I]  # src/decomp/obstacles.cpp
+001AF018 Obstacle_1AF018 [I]  # src/decomp/obstacles.cpp
+001AF060 Obstacle_1AF060 [I]  # src/decomp/obstacles.cpp
+001AF098 Obstacle_1AF098 [I]  # src/decomp/obstacles.cpp
+001AF118 Obstacle_1AF118 [I]  # src/decomp/obstacles.cpp; uses "corner-alloc", "corners"
+001AF160 Obstacle_1AF160 [I]  # src/decomp/obstacles.cpp
+001AF190 Obstacle_1AF190 [I]  # src/decomp/obstacles.cpp; uses "corner"
+001AF208 Obstacle_1AF208 [I]  # src/decomp/obstacles.cpp
+001AF270 Obstacle_1AF270 [I]  # src/decomp/obstacles.cpp
+001AF278 Obstacle_1AF278 [I]  # src/decomp/obstacles.cpp
+001AF280 Obstacle_1AF280 [I]  # src/decomp/obstacles.cpp
+001AF288 Obstacle_1AF288 [I]  # src/decomp/obstacles.cpp
+001AF290 Obstacle_1AF290 [I]  # src/decomp/obstacles.cpp
+001AF3E8 Obstacle_1AF3E8 [I]  # src/decomp/obstacles.cpp
+001AF620 Obstacle_1AF620 [I]  # src/decomp/obstacles.cpp
+001AF718 Obstacle_1AF718 [I]  # src/decomp/obstacles.cpp
+001AF7A0 Obstacle_1AF7A0 [I]  # src/decomp/obstacles.cpp
+001AF878 Obstacle_1AF878 [I]  # src/decomp/obstacles.cpp
+001AF948 Obstacle_1AF948 [I]  # src/decomp/obstacles.cpp
+001AFD00 Obstacle_1AFD00 [I]  # src/decomp/obstacles.cpp; uses "record_file_list"
+001AFE90 Obstacle_1AFE90 [I]  # src/decomp/obstacles.cpp
+001AFEA0 Obstacle_1AFEA0 [I]  # src/decomp/obstacles.cpp
+001AFEB0 Obstacle_1AFEB0 [I]  # src/decomp/obstacles.cpp
+001B0018 Result_1B0018 [I]  # src/decomp/race_results.cpp; uses "CarLapTable", "RaceResultTable", "record:RaceResults"
+001B0490 Result_1B0490 [I]  # src/decomp/race_results.cpp; uses "RecordProcessState unsupported"
+001B04A0 Result_1B04A0 [I]  # src/decomp/race_results.cpp
+001B07F8 Result_1B07F8 [I]  # src/decomp/race_results.cpp; uses "record.cpp: double_official_result_bug.."
+001B0988 Result_1B0988 [I]  # src/decomp/race_results.cpp; uses "record.cpp: double_official_result_bug.."
+001B0AC8 Result_1B0AC8 [I]  # src/decomp/race_results.cpp
+001B0AE0 Result_1B0AE0 [I]  # src/decomp/race_results.cpp; uses "RecordMgr: resetting records, version ch"
+001B0C50 Result_1B0C50 [I]  # src/decomp/race_results.cpp
+001B0C70 Result_1B0C70 [I]  # src/decomp/race_results.cpp
+001B0C88 Result_1B0C88 [I]  # src/decomp/race_results.cpp
+001B0CA0 Result_1B0CA0 [I]  # src/decomp/race_results.cpp
+001B0CB8 Result_1B0CB8 [I]  # src/decomp/race_results.cpp
+001B0CD8 Result_1B0CD8 [I]  # src/decomp/race_results.cpp; uses "record: not recording top5/top10/wins (f"
+001B0D80 Result_1B0D80 [I]  # src/decomp/race_results.cpp
+001B0D90 Result_1B0D90 [I]  # src/decomp/race_results.cpp; uses "record: not recording high score (fast h"
+001B0FC8 Result_1B0FC8 [I]  # src/decomp/race_results.cpp
+001B0FD8 Result_1B0FD8 [I]  # src/decomp/race_results.cpp; uses "record: not recording high score (fast h"
 001B11C8 Tyre_1B11C8 [I]  # src/decomp/tyres.cpp
 001B1200 Tyre_1B1200 [I]  # src/decomp/tyres.cpp
 001B1240 Tyre_1B1240 [I]  # src/decomp/tyres.cpp
@@ -2261,9 +2967,104 @@
 001BC3E8 LapRules_1BC3E8 [I]  # src/decomp/lap_rules.cpp
 001BC3F0 LapRules_1BC3F0 [I]  # src/decomp/lap_rules.cpp
 001BC3F8 LapRules_1BC3F8 [I]  # src/decomp/lap_rules.cpp; uses "Deity:centerline"
+001BC488 Collision_1BC488 [I]  # src/decomp/collisions.cpp
+001BC490 Collision_1BC490 [I]  # src/decomp/collisions.cpp
+001BC538 Collision_1BC538 [I]  # src/decomp/collisions.cpp
+001BC540 Collision_1BC540 [I]  # src/decomp/collisions.cpp
+001BC548 Collision_1BC548 [I]  # src/decomp/collisions.cpp
+001BC550 Collision_1BC550 [I]  # src/decomp/collisions.cpp
+001BC5F0 Collision_1BC5F0 [I]  # src/decomp/collisions.cpp
+001BC5F8 Collision_1BC5F8 [I]  # src/decomp/collisions.cpp
+001BC650 Collision_1BC650 [I]  # src/decomp/collisions.cpp
+001BC658 Collision_1BC658 [I]  # src/decomp/collisions.cpp
+001BC660 Collision_1BC660 [I]  # src/decomp/collisions.cpp
+001BC680 Collision_1BC680 [I]  # src/decomp/collisions.cpp
+001BC688 Collision_1BC688 [I]  # src/decomp/collisions.cpp
+001BC690 Collision_1BC690 [I]  # src/decomp/collisions.cpp
+001BC698 Collision_1BC698 [I]  # src/decomp/collisions.cpp
+001BC6A0 Collision_1BC6A0 [I]  # src/decomp/collisions.cpp
+001BC6C0 Collision_1BC6C0 [I]  # src/decomp/collisions.cpp
+001BC6C8 Collision_1BC6C8 [I]  # src/decomp/collisions.cpp
+001BC6E0 Collision_1BC6E0 [I]  # src/decomp/collisions.cpp
+001BC710 Collision_1BC710 [I]  # src/decomp/collisions.cpp
+001BC728 Collision_1BC728 [I]  # src/decomp/collisions.cpp
+001BC730 Collision_1BC730 [I]  # src/decomp/collisions.cpp
+001BC738 Collision_1BC738 [I]  # src/decomp/collisions.cpp
+001BC740 Collision_1BC740 [I]  # src/decomp/collisions.cpp
+001BC750 Collision_1BC750 [I]  # src/decomp/collisions.cpp
+001BC7A8 Collision_1BC7A8 [I]  # src/decomp/collisions.cpp
+001BC808 Collision_1BC808 [I]  # src/decomp/collisions.cpp
+001BC830 Collision_1BC830 [I]  # src/decomp/collisions.cpp
+001BC838 Collision_1BC838 [I]  # src/decomp/collisions.cpp
+001BC840 Collision_1BC840 [I]  # src/decomp/collisions.cpp
+001BC848 Collision_1BC848 [I]  # src/decomp/collisions.cpp
+001BC850 Collision_1BC850 [I]  # src/decomp/collisions.cpp
+001BC858 Collision_1BC858 [I]  # src/decomp/collisions.cpp
+001BC868 Collision_1BC868 [I]  # src/decomp/collisions.cpp
+001BC870 Collision_1BC870 [I]  # src/decomp/collisions.cpp
+001BC878 Collision_1BC878 [I]  # src/decomp/collisions.cpp
+001BC8F8 Collision_1BC8F8 [I]  # src/decomp/collisions.cpp
+001BC900 Collision_1BC900 [I]  # src/decomp/collisions.cpp; uses "CollisionSoundMan"
+001BC958 Collision_1BC958 [I]  # src/decomp/collisions.cpp
+001BC968 Collision_1BC968 [I]  # src/decomp/collisions.cpp
+001BD1A0 Collision_1BD1A0 [I]  # src/decomp/collisions.cpp
+001BD2A0 Collision_1BD2A0 [I]  # src/decomp/collisions.cpp
+001BD2A8 Collision_1BD2A8 [I]  # src/decomp/collisions.cpp; uses "collide: failed to rebind sound"
+001BD480 Collision_1BD480 [I]  # src/decomp/collisions.cpp; uses "collide: sound pool %d is empty!", "sound pool"
+001BD5F0 Collision_1BD5F0 [I]  # src/decomp/collisions.cpp
+001BD7C8 Collision_1BD7C8 [I]  # src/decomp/collisions.cpp
+001BD878 Collision_1BD878 [I]  # src/decomp/collisions.cpp
+001BD8F0 Collision_1BD8F0 [I]  # src/decomp/collisions.cpp
+001BD928 Collision_1BD928 [I]  # src/decomp/collisions.cpp
+001BD970 Collision_1BD970 [I]  # src/decomp/collisions.cpp; uses "collide: tree nodes can't have the same "
+001BD9B8 Collision_1BD9B8 [I]  # src/decomp/collisions.cpp
+001BDA78 Collision_1BDA78 [I]  # src/decomp/collisions.cpp
+001BDBD8 Collision_1BDBD8 [I]  # src/decomp/collisions.cpp
+001BDD28 Collision_1BDD28 [I]  # src/decomp/collisions.cpp
+001BDE60 Collision_1BDE60 [I]  # src/decomp/collisions.cpp
+001BDEB0 Collision_1BDEB0 [I]  # src/decomp/collisions.cpp
+001BDEB8 Collision_1BDEB8 [I]  # src/decomp/collisions.cpp
+001BDF50 Collision_1BDF50 [I]  # src/decomp/collisions.cpp
+001BDF90 Collision_1BDF90 [I]  # src/decomp/collisions.cpp
+001BDFE0 Collision_1BDFE0 [I]  # src/decomp/collisions.cpp
+001C1240 TrackObject_1C1240 [I]  # src/decomp/track_objects.cpp
+001C1520 TrackObject_1C1520 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C16B0 TrackObject_1C16B0 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C1838 TrackObject_1C1838 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C19A8 TrackObject_1C19A8 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C1B20 TrackObject_1C1B20 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C1C60 TrackObject_1C1C60 [I]  # src/decomp/track_objects.cpp; uses "Too many static objects (more than %d)!"
+001C1DC0 TrackObject_1C1DC0 [I]  # src/decomp/track_objects.cpp
+001C1DF8 TrackObject_1C1DF8 [I]  # src/decomp/track_objects.cpp
+001C1F68 TrackObject_1C1F68 [I]  # src/decomp/track_objects.cpp; uses "SolBuilder::StaticObject[]"
 001C31A0 CameraDirectorUpdate [V]  # CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage -> docs/CAREER_UNLOCKS.md
 001D2DC8 CameraDirectorPlayTrack [V]  # CameraDirectorPlayTrack: tracks active clip track -> docs/CAREER_UNLOCKS.md
 001D3FB8 StartCrashOrbitPause [I]  # Requests the single-view crash orbit pause -> docs/NETPLAY_STATE_SYNC.md
+001D6008 GroundContact_1D6008 [I]  # src/decomp/ground_contact.cpp
+001D6078 GroundContact_1D6078 [I]  # src/decomp/ground_contact.cpp
+001D60E8 GroundContact_1D60E8 [I]  # src/decomp/ground_contact.cpp
+001D6138 GroundContact_1D6138 [I]  # src/decomp/ground_contact.cpp
+001D6188 GroundContact_1D6188 [I]  # src/decomp/ground_contact.cpp
+001D6198 GroundContact_1D6198 [I]  # src/decomp/ground_contact.cpp
+001D61A8 GroundContact_1D61A8 [I]  # src/decomp/ground_contact.cpp
+001D61B0 GroundContact_1D61B0 [I]  # src/decomp/ground_contact.cpp
+001D61C0 GroundContact_1D61C0 [I]  # src/decomp/ground_contact.cpp
+001D61D0 GroundContact_1D61D0 [I]  # src/decomp/ground_contact.cpp
+001D61E0 GroundContact_1D61E0 [I]  # src/decomp/ground_contact.cpp
+001D6D08 GroundContact_1D6D08 [I]  # src/decomp/ground_contact.cpp; uses "spotter: too many phrases"
+001D6D58 GroundContact_1D6D58 [I]  # src/decomp/ground_contact.cpp
+001D6F70 GroundContact_1D6F70 [I]  # src/decomp/ground_contact.cpp
+001D7098 GroundContact_1D7098 [I]  # src/decomp/ground_contact.cpp; uses "Car low", "carlo.sfx carleft.sfx", "carhi.sfx carrt.sfx"
+001D8530 GroundContact_1D8530 [I]  # src/decomp/ground_contact.cpp
+001D8538 GroundContact_1D8538 [I]  # src/decomp/ground_contact.cpp
+001D8540 GroundContact_1D8540 [I]  # src/decomp/ground_contact.cpp
+001D8548 GroundContact_1D8548 [I]  # src/decomp/ground_contact.cpp
+001D8550 GroundContact_1D8550 [I]  # src/decomp/ground_contact.cpp
+001D8558 GroundContact_1D8558 [I]  # src/decomp/ground_contact.cpp
+001D86A8 GroundContact_1D86A8 [I]  # src/decomp/ground_contact.cpp
+001D8828 GroundContact_1D8828 [I]  # src/decomp/ground_contact.cpp; uses "info", "house_car_frame64"
+001D8AF8 GroundContact_1D8AF8 [I]  # src/decomp/ground_contact.cpp
+001D8DE8 GroundContact_1D8DE8 [I]  # src/decomp/ground_contact.cpp
 001D8F58 TerrainSnapTransformToGround [V]  # Raycasts terrain and aligns 4x3 transform to ground height/normal -> docs/BATTLE_RECOVERY.md
 001D9290 Referee_1D9290 [I]  # src/decomp/referee.cpp
 001D92A0 Referee_1D92A0 [I]  # src/decomp/referee.cpp
@@ -2350,11 +3151,254 @@
 001DB268 Hitch_1DB268 [I]  # src/decomp/hitches.cpp
 001DB330 Hitch_1DB330 [I]  # src/decomp/hitches.cpp
 001DB398 Hitch_1DB398 [I]  # src/decomp/hitches.cpp; uses "trlr_car"
+001DB428 Flagpole_1DB428 [I]  # src/decomp/flagpole.cpp
+001DBCA0 Flagpole_1DBCA0 [I]  # src/decomp/flagpole.cpp
+001DBFA8 Flagpole_1DBFA8 [I]  # src/decomp/flagpole.cpp
+001DBFF8 Flagpole_1DBFF8 [I]  # src/decomp/flagpole.cpp; uses "FlagpoleMgr"
+001DC030 Flagpole_1DC030 [I]  # src/decomp/flagpole.cpp; uses "FlagPole"
+001DC098 Flagpole_1DC098 [I]  # src/decomp/flagpole.cpp
+001DC0B0 Flagpole_1DC0B0 [I]  # src/decomp/flagpole.cpp
+001DC768 Flagpole_1DC768 [I]  # src/decomp/flagpole.cpp
+001DC7B0 Flagpole_1DC7B0 [I]  # src/decomp/flagpole.cpp
+001DC878 Flagpole_1DC878 [I]  # src/decomp/flagpole.cpp
+001DC888 Flagpole_1DC888 [I]  # src/decomp/flagpole.cpp
+001DC890 Flagpole_1DC890 [I]  # src/decomp/flagpole.cpp
+001DC8A0 Flagpole_1DC8A0 [I]  # src/decomp/flagpole.cpp
+001DC8F8 Flagpole_1DC8F8 [I]  # src/decomp/flagpole.cpp; uses "flagpole-tube"
+001DCCB8 Flagpole_1DCCB8 [I]  # src/decomp/flagpole.cpp
+001DCD40 Flagpole_1DCD40 [I]  # src/decomp/flagpole.cpp
+001DCE58 Flagpole_1DCE58 [I]  # src/decomp/flagpole.cpp
+001DCE60 Flagpole_1DCE60 [I]  # src/decomp/flagpole.cpp
+001DCE68 Flagpole_1DCE68 [I]  # src/decomp/flagpole.cpp
+001DCE70 Flagpole_1DCE70 [I]  # src/decomp/flagpole.cpp
+001DCE78 Flagpole_1DCE78 [I]  # src/decomp/flagpole.cpp
+001DCE80 Flagpole_1DCE80 [I]  # src/decomp/flagpole.cpp
+001DCEA8 Flagpole_1DCEA8 [I]  # src/decomp/flagpole.cpp
+001DCEC0 Flagpole_1DCEC0 [I]  # src/decomp/flagpole.cpp
+001DCFD0 Flagpole_1DCFD0 [I]  # src/decomp/flagpole.cpp
+001DCFD8 Flagpole_1DCFD8 [I]  # src/decomp/flagpole.cpp
+001DD050 Mass_1DD050 [I]  # src/decomp/car_masses.cpp; uses "masslist", "cslist", "cclist"
+001DD2F8 Mass_1DD2F8 [I]  # src/decomp/car_masses.cpp
+001DD500 Mass_1DD500 [I]  # src/decomp/car_masses.cpp
+001DD760 Mass_1DD760 [I]  # src/decomp/car_masses.cpp
+001DE0D0 Mass_1DE0D0 [I]  # src/decomp/car_masses.cpp
+001DE580 Mass_1DE580 [I]  # src/decomp/car_masses.cpp
+001DF480 Mass_1DF480 [I]  # src/decomp/car_masses.cpp
 001DF9A0 DeformResetMeshVertices [I]  # Resets deformed car mesh vertices and bone offsets to rest state -> docs/NASCAR_A2_RECOVERY.md
+001E0558 Panel_1E0558 [I]  # src/decomp/panels.cpp
+001E0578 Panel_1E0578 [I]  # src/decomp/panels.cpp
+001E05A8 Panel_1E05A8 [I]  # src/decomp/panels.cpp
+001E0648 Panel_1E0648 [I]  # src/decomp/panels.cpp
+001E0660 Panel_1E0660 [I]  # src/decomp/panels.cpp
+001E0668 Panel_1E0668 [I]  # src/decomp/panels.cpp
+001E06A8 Panel_1E06A8 [I]  # src/decomp/panels.cpp
+001E06C8 Panel_1E06C8 [I]  # src/decomp/panels.cpp
+001E06E8 Panel_1E06E8 [I]  # src/decomp/panels.cpp
+001E0730 Panel_1E0730 [I]  # src/decomp/panels.cpp
+001E0788 Panel_1E0788 [I]  # src/decomp/panels.cpp
+001E08A0 Panel_1E08A0 [I]  # src/decomp/panels.cpp
+001E0950 Panel_1E0950 [I]  # src/decomp/panels.cpp
+001E0958 Panel_1E0958 [I]  # src/decomp/panels.cpp
 001E0DC8 DetachedPanelPoolInit [V]  # Initializes detached body panel phob pool at 0x00494D60 -> docs/INDEX.md
+001E1E40 Panel_1E1E40 [I]  # src/decomp/panels.cpp
 001E1E88 DetachedPanelSpawn [V]  # Spawns detached hood/door/bumper/fender/decklid phob into 0x00494D60 -> docs/INDEX.md
+001E1F18 Panel_1E1F18 [I]  # src/decomp/panels.cpp
+001E1FC8 Panel_1E1FC8 [I]  # src/decomp/panels.cpp
 001E25C8 DetachedPanelPhobUpdate [V]  # Steps detached panel rigid body physics and ground contacts -> docs/INDEX.md
+001E2728 Panel_1E2728 [I]  # src/decomp/panels.cpp
+001E2738 Panel_1E2738 [I]  # src/decomp/panels.cpp
+001E28B8 Panel_1E28B8 [I]  # src/decomp/panels.cpp; uses "panelvol"
 001E29C0 DetachedPanelPoolClear [V]  # Releases all detached panel phobs in 0x00494D60 -> docs/INDEX.md
+001E2A18 Panel_1E2A18 [I]  # src/decomp/panels.cpp
+001E2A70 Panel_1E2A70 [I]  # src/decomp/panels.cpp
+001E2B90 Panel_1E2B90 [I]  # src/decomp/panels.cpp
+001E30E0 Panel_1E30E0 [I]  # src/decomp/panels.cpp
+001E3150 Panel_1E3150 [I]  # src/decomp/panels.cpp
+001E3168 Panel_1E3168 [I]  # src/decomp/panels.cpp
+001E35F0 Panel_1E35F0 [I]  # src/decomp/panels.cpp
+001E3750 Panel_1E3750 [I]  # src/decomp/panels.cpp
+001E3CA8 Panel_1E3CA8 [I]  # src/decomp/panels.cpp
+001E3E88 Panel_1E3E88 [I]  # src/decomp/panels.cpp; uses "%s: %1.2f,%1.2f,%1.2f"
+001E3F08 Panel_1E3F08 [I]  # src/decomp/panels.cpp; uses "rot_x", "rot_y", "rot_z"
+001E3F58 Panel_1E3F58 [I]  # src/decomp/panels.cpp
+001E3F88 Panel_1E3F88 [I]  # src/decomp/panels.cpp
+001F0828 Award_1F0828 [I]  # src/decomp/awards.cpp
+001F0870 Award_1F0870 [I]  # src/decomp/awards.cpp
+001F0888 Award_1F0888 [I]  # src/decomp/awards.cpp
+001F08A0 Award_1F08A0 [I]  # src/decomp/awards.cpp
+001F08B8 Award_1F08B8 [I]  # src/decomp/awards.cpp
+001F08D0 Award_1F08D0 [I]  # src/decomp/awards.cpp
+001F0970 Award_1F0970 [I]  # src/decomp/awards.cpp
+001F0A10 Award_1F0A10 [I]  # src/decomp/awards.cpp
+001F0AB8 Award_1F0AB8 [I]  # src/decomp/awards.cpp
+001F0AC8 Award_1F0AC8 [I]  # src/decomp/awards.cpp
+001F0AD8 Award_1F0AD8 [I]  # src/decomp/awards.cpp
+001F0AF8 Award_1F0AF8 [I]  # src/decomp/awards.cpp
+001F0B80 Award_1F0B80 [I]  # src/decomp/awards.cpp; uses "%s %d"
+001F0C88 Award_1F0C88 [I]  # src/decomp/awards.cpp
+001F0C90 Award_1F0C90 [I]  # src/decomp/awards.cpp
+001F0D68 Award_1F0D68 [I]  # src/decomp/awards.cpp
+001F0D78 Award_1F0D78 [I]  # src/decomp/awards.cpp
+001F0D88 Award_1F0D88 [I]  # src/decomp/awards.cpp; uses "intrlude.val"
+001F0DC8 Award_1F0DC8 [I]  # src/decomp/awards.cpp
+001F0E08 Award_1F0E08 [I]  # src/decomp/awards.cpp
+001F0E28 Award_1F0E28 [I]  # src/decomp/awards.cpp
+001F0EC0 Award_1F0EC0 [I]  # src/decomp/awards.cpp
+001F0FA8 Award_1F0FA8 [I]  # src/decomp/awards.cpp
+001F12F0 Award_1F12F0 [I]  # src/decomp/awards.cpp; uses "titles.val", "Awards: value file 'titles.val' not foun", "title"
+001F1548 Award_1F1548 [I]  # src/decomp/awards.cpp; uses "awards.val", "Awards: value file 'awards.val' not foun", "award"
+001F17F8 Award_1F17F8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f seconds"
+001F1B00 Award_1F1B00 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f seconds"
+001F1E08 Award_1F1E08 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F2350 Award_1F2350 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F2818 Award_1F2818 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f feet"
+001F2D08 Award_1F2D08 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f feet"
+001F31F8 Award_1F31F8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f feet"
+001F3820 Award_1F3820 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F3DA0 Award_1F3DA0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F42C0 Award_1F42C0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F47F0 Award_1F47F0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F4AA0 Award_1F4AA0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F4F08 Award_1F4F08 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F5490 Award_1F5490 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F5878 Award_1F5878 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F5C78 Award_1F5C78 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F6080 Award_1F6080 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F6480 Award_1F6480 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F6710 Award_1F6710 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F6B18 Award_1F6B18 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F6DA8 Award_1F6DA8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F7048 Award_1F7048 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F72E8 Award_1F72E8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F7580 Award_1F7580 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F7820 Award_1F7820 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F7D10 Award_1F7D10 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F8200 Award_1F8200 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F8770 Award_1F8770 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F8B38 Award_1F8B38 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F8EE0 Award_1F8EE0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f mph"
+001F94B0 Award_1F94B0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!", "%.3f mph"
+001F9A80 Award_1F9A80 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001F9E60 Award_1F9E60 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FA240 Award_1FA240 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FA620 Award_1FA620 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FAA00 Award_1FAA00 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FACC8 Award_1FACC8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FB068 Award_1FB068 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FB460 Award_1FB460 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FB740 Award_1FB740 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FB9F0 Award_1FB9F0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FBCA8 Award_1FBCA8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FBF28 Award_1FBF28 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FC300 Award_1FC300 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FC610 Award_1FC610 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FC900 Award_1FC900 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FCBF0 Award_1FCBF0 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FCEC8 Award_1FCEC8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FD368 Award_1FD368 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FD638 Award_1FD638 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+001FD960 Award_1FD960 [I]  # src/decomp/awards.cpp
+001FDB20 Award_1FDB20 [I]  # src/decomp/awards.cpp
+001FDDE0 Award_1FDDE0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FE2C0 Award_1FE2C0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FE520 Award_1FE520 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FE6A8 Award_1FE6A8 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FE7E0 Award_1FE7E0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FEB10 Award_1FEB10 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FEE50 Award_1FEE50 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FEFC0 Award_1FEFC0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FF288 Award_1FF288 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FF400 Award_1FF400 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FF578 Award_1FF578 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FF7C8 Award_1FF7C8 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FFB48 Award_1FFB48 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+001FFED0 Award_1FFED0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00200218 Award_200218 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+002005A0 Award_2005A0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+002007A8 Award_2007A8 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+002009B0 Award_2009B0 [I]  # src/decomp/awards.cpp; uses "Awards:eve_info"
+00200B10 Award_200B10 [I]  # src/decomp/awards.cpp
+00200C58 Award_200C58 [I]  # src/decomp/awards.cpp
+00200C68 Award_200C68 [I]  # src/decomp/awards.cpp
+00200DA8 Award_200DA8 [I]  # src/decomp/awards.cpp
+00200DB8 Award_200DB8 [I]  # src/decomp/awards.cpp
+00200F60 Award_200F60 [I]  # src/decomp/awards.cpp
+00200F70 Award_200F70 [I]  # src/decomp/awards.cpp
+002010C8 Award_2010C8 [I]  # src/decomp/awards.cpp
+00201368 Award_201368 [I]  # src/decomp/awards.cpp
+00201520 Award_201520 [I]  # src/decomp/awards.cpp
+00201638 Award_201638 [I]  # src/decomp/awards.cpp
+002016B8 Award_2016B8 [I]  # src/decomp/awards.cpp
+00201728 Award_201728 [I]  # src/decomp/awards.cpp; uses "Didn't find player %d in event %d"
+00201848 Award_201848 [I]  # src/decomp/awards.cpp
+002018E0 Award_2018E0 [I]  # src/decomp/awards.cpp
+00201938 Award_201938 [I]  # src/decomp/awards.cpp
+00201BB8 Award_201BB8 [I]  # src/decomp/awards.cpp
+00201E58 Award_201E58 [I]  # src/decomp/awards.cpp
+00201FA0 Award_201FA0 [I]  # src/decomp/awards.cpp
+00201FF0 Award_201FF0 [I]  # src/decomp/awards.cpp; uses "AwardsGetDriverEveTitle: tried to get ti"
+00202088 Award_202088 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+00202100 Award_202100 [I]  # src/decomp/awards.cpp; uses "AwardsGetDriverAward: WARNING: driver %d"
+002021C0 Award_2021C0 [I]  # src/decomp/awards.cpp; uses "AwardsGetDriverAwardCount: WARNING: driv"
+00202238 Award_202238 [I]  # src/decomp/awards.cpp
+00202328 Award_202328 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00202420 Award_202420 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00202518 Award_202518 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00202610 Award_202610 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00202708 Award_202708 [I]  # src/decomp/awards.cpp
+00202710 Award_202710 [I]  # src/decomp/awards.cpp
+00202730 Award_202730 [I]  # src/decomp/awards.cpp
+00202750 Award_202750 [I]  # src/decomp/awards.cpp
+00202788 Award_202788 [I]  # src/decomp/awards.cpp; uses "AwardsAdvanceRound: %d rounds passed"
+002027E0 Award_2027E0 [I]  # src/decomp/awards.cpp
+00202898 Award_202898 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+00202910 Award_202910 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+002029B8 Award_2029B8 [I]  # src/decomp/awards.cpp; uses "get_award_type: type %d not found!"
+00202A28 Award_202A28 [I]  # src/decomp/awards.cpp
+00202AA0 Award_202AA0 [I]  # src/decomp/awards.cpp; uses "Awards: get_title_info did not find titl"
+00202B10 Award_202B10 [I]  # src/decomp/awards.cpp
+00202B70 Award_202B70 [I]  # src/decomp/awards.cpp; uses "went out of bounds", "car was impaired", "timer ran out"
+00202BE0 Award_202BE0 [I]  # src/decomp/awards.cpp; uses "dmg_car_info"
+00202C18 Award_202C18 [I]  # src/decomp/awards.cpp
+00202D70 Award_202D70 [I]  # src/decomp/awards.cpp
+00202FB0 Award_202FB0 [I]  # src/decomp/awards.cpp
+00203150 Feat_203150 [I]  # src/decomp/feats.cpp
+002031C0 Feat_2031C0 [I]  # src/decomp/feats.cpp
+002031F8 Feat_2031F8 [I]  # src/decomp/feats.cpp
+00203218 Feat_203218 [I]  # src/decomp/feats.cpp
+00203238 Feat_203238 [I]  # src/decomp/feats.cpp
+00203248 Feat_203248 [I]  # src/decomp/feats.cpp
+00203258 Feat_203258 [I]  # src/decomp/feats.cpp; uses "CSReplayEndReplayPlayback"
+00203280 Feat_203280 [I]  # src/decomp/feats.cpp; uses "CSReplayStartReplayPlayback"
+002032B0 Feat_2032B0 [I]  # src/decomp/feats.cpp
+002032C8 Feat_2032C8 [I]  # src/decomp/feats.cpp
+002032E8 Feat_2032E8 [I]  # src/decomp/feats.cpp
+002033D0 Feat_2033D0 [I]  # src/decomp/feats.cpp
+002034A0 Feat_2034A0 [I]  # src/decomp/feats.cpp; uses "%s x%d", "HITS!"
+00203620 Feat_203620 [I]  # src/decomp/feats.cpp; uses "popupfnt.gtx", "Excite: Couldn't get font popupfnt.gtx!!", "excite.sfx"
+00203770 Feat_203770 [I]  # src/decomp/feats.cpp
+00203920 Feat_203920 [I]  # src/decomp/feats.cpp
+00203B78 Feat_203B78 [I]  # src/decomp/feats.cpp; uses " %d%%", " x%d", "HITS%s"
+00204078 Feat_204078 [I]  # src/decomp/feats.cpp
+002040C8 Feat_2040C8 [I]  # src/decomp/feats.cpp
+002040E0 Feat_2040E0 [I]  # src/decomp/feats.cpp
+002040F8 Feat_2040F8 [I]  # src/decomp/feats.cpp
+00204148 Feat_204148 [I]  # src/decomp/feats.cpp
+00204200 Feat_204200 [I]  # src/decomp/feats.cpp
+002042B8 Feat_2042B8 [I]  # src/decomp/feats.cpp
+00204330 Feat_204330 [I]  # src/decomp/feats.cpp
+002043D0 Feat_2043D0 [I]  # src/decomp/feats.cpp
+00204488 Feat_204488 [I]  # src/decomp/feats.cpp
+002044E0 Feat_2044E0 [I]  # src/decomp/feats.cpp
+00204568 Feat_204568 [I]  # src/decomp/feats.cpp
+002045B8 Feat_2045B8 [I]  # src/decomp/feats.cpp
+002045C8 Feat_2045C8 [I]  # src/decomp/feats.cpp
+00204608 Feat_204608 [I]  # src/decomp/feats.cpp
+00204620 Feat_204620 [I]  # src/decomp/feats.cpp
+00204748 Feat_204748 [I]  # src/decomp/feats.cpp; uses "value"
+002049E8 Feat_2049E8 [I]  # src/decomp/feats.cpp; uses "value"
+00204CA8 Feat_204CA8 [I]  # src/decomp/feats.cpp; uses "value"
+00204F68 Feat_204F68 [I]  # src/decomp/feats.cpp; uses "common.res/feats.val", "feat", "map"
 00205218 FeatsUnlockAllCheats [V]  # Writes 0xFFFFFFFF to g_FeatCheatUnlockMask (0x003D18E4) -> docs/GAMEPLAY_MODS_RE.md
 00205368 FeatsGetCompletedUnion [V]  # Returns union of completed feat bits across career/profile -> docs/GAMEPLAY_MODS_RE.md
 0020D220 MRAnimCreate [V]  # Creates skeletal animation instance ("mrAnim: num_bones < 60"); checked by EOD_HEAP_CHECK -> docs/INDEX.md
@@ -2415,6 +3459,118 @@
 002E5758 CareerLoadChallengesVal [V]  # Loads challenges.val / home_challenges.val into 0x003CD910; wrapped by OpenCareer -> docs/CAREER_UNLOCKS.md
 002E6C78 CareerApplyPostEveRank [V]  # Applies new player rank after an Eve; wrapped by CareerRank to prevent forced retirement -> docs/CAREER_UNLOCKS.md
 00304D50 FlareRender [I]  # FlareRender: sun glare & point-light flares (src/native_shadows_flares.cpp) -> docs/NATIVE_RENDERER.md
+0030AD28 Fire_30AD28 [I]  # src/decomp/fire.cpp
+0030AE30 Fire_30AE30 [I]  # src/decomp/fire.cpp
+0030AEA0 Fire_30AEA0 [I]  # src/decomp/fire.cpp
+0030B0B8 Fire_30B0B8 [I]  # src/decomp/fire.cpp
+0030B0D8 Fire_30B0D8 [I]  # src/decomp/fire.cpp
+0030B0E8 Fire_30B0E8 [I]  # src/decomp/fire.cpp
+0030B0F8 Fire_30B0F8 [I]  # src/decomp/fire.cpp
+0030B108 Fire_30B108 [I]  # src/decomp/fire.cpp
+0030B118 Fire_30B118 [I]  # src/decomp/fire.cpp
+0030B1A8 Fire_30B1A8 [I]  # src/decomp/fire.cpp
+0030B210 Fire_30B210 [I]  # src/decomp/fire.cpp
+0030B3C8 Fire_30B3C8 [I]  # src/decomp/fire.cpp
+0030B3D0 Fire_30B3D0 [I]  # src/decomp/fire.cpp
+0030B630 Fire_30B630 [I]  # src/decomp/fire.cpp
+0030B7C0 Fire_30B7C0 [I]  # src/decomp/fire.cpp; uses "ground fire"
+0030B950 Fire_30B950 [I]  # src/decomp/fire.cpp; uses "EngineFireMan tab", "engine", "arm"
+0030BB40 Fire_30BB40 [I]  # src/decomp/fire.cpp
+0030BBD8 Fire_30BBD8 [I]  # src/decomp/fire.cpp
+0030BDC8 Fire_30BDC8 [I]  # src/decomp/fire.cpp
+0030BF98 Fire_30BF98 [I]  # src/decomp/fire.cpp
+0030C170 Fire_30C170 [I]  # src/decomp/fire.cpp; uses "engine fire"
+0030C2F0 Fire_30C2F0 [I]  # src/decomp/fire.cpp
+0030C368 Fire_30C368 [I]  # src/decomp/fire.cpp
+0030C598 Fire_30C598 [I]  # src/decomp/fire.cpp
+0030C630 Fire_30C630 [I]  # src/decomp/fire.cpp; uses "ring fire"
+0030C9D0 Fire_30C9D0 [I]  # src/decomp/fire.cpp
+0030CB78 Fire_30CB78 [I]  # src/decomp/fire.cpp
+0030CC08 Fire_30CC08 [I]  # src/decomp/fire.cpp
+0030CCB0 Fire_30CCB0 [I]  # src/decomp/fire.cpp
+0030D010 Fire_30D010 [I]  # src/decomp/fire.cpp
+0030D160 Fire_30D160 [I]  # src/decomp/fire.cpp
+0030D1F0 Fire_30D1F0 [I]  # src/decomp/fire.cpp
+0030D260 Fire_30D260 [I]  # src/decomp/fire.cpp
+0030D2D8 Fire_30D2D8 [I]  # src/decomp/fire.cpp
+0030D320 Fire_30D320 [I]  # src/decomp/fire.cpp
+0030D340 Fire_30D340 [I]  # src/decomp/fire.cpp
+0030D390 Fire_30D390 [I]  # src/decomp/fire.cpp
+0030D3D0 Fire_30D3D0 [I]  # src/decomp/fire.cpp
+0030D3F8 Fire_30D3F8 [I]  # src/decomp/fire.cpp; uses "object fire"
+0030D5A8 Fire_30D5A8 [I]  # src/decomp/fire.cpp; uses "barrel fire"
+0030D740 Fire_30D740 [I]  # src/decomp/fire.cpp; uses "fire: exceeded MAX_BARRELS"
+0030D880 Fire_30D880 [I]  # src/decomp/fire.cpp
+0030DB10 Fire_30DB10 [I]  # src/decomp/fire.cpp
+0030DCD0 Fire_30DCD0 [I]  # src/decomp/fire.cpp
+0030DF20 Fire_30DF20 [I]  # src/decomp/fire.cpp; uses "fire: unexpected rect surface idx %d"
+0030E158 Fire_30E158 [I]  # src/decomp/fire.cpp
+0030E310 Fire_30E310 [I]  # src/decomp/fire.cpp
+0030E368 Fire_30E368 [I]  # src/decomp/fire.cpp
+0030E458 Fire_30E458 [I]  # src/decomp/fire.cpp
+0030E898 Fire_30E898 [I]  # src/decomp/fire.cpp
+0030EAA0 Fire_30EAA0 [I]  # src/decomp/fire.cpp
+0030EE18 Fire_30EE18 [I]  # src/decomp/fire.cpp
+0030EE80 Fire_30EE80 [I]  # src/decomp/fire.cpp
+0030EE88 Fire_30EE88 [I]  # src/decomp/fire.cpp
+0030EFD8 Fire_30EFD8 [I]  # src/decomp/fire.cpp
+0030F120 Fire_30F120 [I]  # src/decomp/fire.cpp
+0030F180 Fire_30F180 [I]  # src/decomp/fire.cpp; uses "debris fire"
+0030F2F0 Fire_30F2F0 [I]  # src/decomp/fire.cpp
+0030F310 Fire_30F310 [I]  # src/decomp/fire.cpp
+0030F338 Fire_30F338 [I]  # src/decomp/fire.cpp
+0030F368 Fire_30F368 [I]  # src/decomp/fire.cpp
+0030F400 Fire_30F400 [I]  # src/decomp/fire.cpp; uses "ExhaustTorchMan"
+0030F478 Fire_30F478 [I]  # src/decomp/fire.cpp
+0030F500 Fire_30F500 [I]  # src/decomp/fire.cpp
+0030F608 Fire_30F608 [I]  # src/decomp/fire.cpp; uses "fire: numerical error with backfire text"
+0030F7A0 Fire_30F7A0 [I]  # src/decomp/fire.cpp
+0030F800 Fire_30F800 [I]  # src/decomp/fire.cpp
+0030F830 Fire_30F830 [I]  # src/decomp/fire.cpp
+0030F860 Fire_30F860 [I]  # src/decomp/fire.cpp
+0030F930 Fire_30F930 [I]  # src/decomp/fire.cpp
+0030F968 Fire_30F968 [I]  # src/decomp/fire.cpp
+0030FB18 Fire_30FB18 [I]  # src/decomp/fire.cpp
+0030FB50 Fire_30FB50 [I]  # src/decomp/fire.cpp
+0030FC10 Fire_30FC10 [I]  # src/decomp/fire.cpp
+0030FC30 Fire_30FC30 [I]  # src/decomp/fire.cpp
+0030FDB0 Fire_30FDB0 [I]  # src/decomp/fire.cpp; uses "fire: exceeded MAX_FLAMMABLE_OBJECTS"
+0030FED0 Fire_30FED0 [I]  # src/decomp/fire.cpp
+0030FF48 Fire_30FF48 [I]  # src/decomp/fire.cpp
+0030FF90 Fire_30FF90 [I]  # src/decomp/fire.cpp
+0030FFE0 Fire_30FFE0 [I]  # src/decomp/fire.cpp
+003100E0 Fire_3100E0 [I]  # src/decomp/fire.cpp
+00310190 Fire_310190 [I]  # src/decomp/fire.cpp
+00310240 Fire_310240 [I]  # src/decomp/fire.cpp
+003102B8 Fire_3102B8 [I]  # src/decomp/fire.cpp
+003102E0 Fire_3102E0 [I]  # src/decomp/fire.cpp
+00310320 Fire_310320 [I]  # src/decomp/fire.cpp; uses "fire: exceeded ring fire limit"
+003103A0 Fire_3103A0 [I]  # src/decomp/fire.cpp
+00310408 Fire_310408 [I]  # src/decomp/fire.cpp
+00310480 Fire_310480 [I]  # src/decomp/fire.cpp
+00310488 Fire_310488 [I]  # src/decomp/fire.cpp
+00310530 Fire_310530 [I]  # src/decomp/fire.cpp
+00310600 Fire_310600 [I]  # src/decomp/fire.cpp
+00310648 Fire_310648 [I]  # src/decomp/fire.cpp
+00310760 Fire_310760 [I]  # src/decomp/fire.cpp
+00310830 Fire_310830 [I]  # src/decomp/fire.cpp
+00310A10 Fire_310A10 [I]  # src/decomp/fire.cpp
+00310A48 Fire_310A48 [I]  # src/decomp/fire.cpp
+00310A88 Fire_310A88 [I]  # src/decomp/fire.cpp
+00310B58 Fire_310B58 [I]  # src/decomp/fire.cpp
+00310BF8 Fire_310BF8 [I]  # src/decomp/fire.cpp
+00310C70 Fire_310C70 [I]  # src/decomp/fire.cpp
+00310CB8 Fire_310CB8 [I]  # src/decomp/fire.cpp
+00310D38 Fire_310D38 [I]  # src/decomp/fire.cpp
+00310D80 Fire_310D80 [I]  # src/decomp/fire.cpp
+00310E58 Fire_310E58 [I]  # src/decomp/fire.cpp
+00310EA0 Fire_310EA0 [I]  # src/decomp/fire.cpp
+00310ED8 Fire_310ED8 [I]  # src/decomp/fire.cpp
+00310F60 Fire_310F60 [I]  # src/decomp/fire.cpp; uses "RingFireMan", "ObjectFireMan"
+00310FC8 Fire_310FC8 [I]  # src/decomp/fire.cpp
+00310FD0 Fire_310FD0 [I]  # src/decomp/fire.cpp
+00310FF0 Fire_310FF0 [I]  # src/decomp/fire.cpp; uses "texfx: Unsupported texture type 0x%x (li"
+003110D0 Fire_3110D0 [I]  # src/decomp/fire.cpp
 00325728 WaterDraw [I]  # WaterDraw(surface): tiles through the immediate geometry API -> docs/NATIVE_RENDERER.md
 00325E40 WaterSimulate [I]  # WaterSimulate: car splashes -> docs/NATIVE_RENDERER.md
 00326168 WaterDrawIfPresent [I]  # WaterDrawIfPresent -> docs/NATIVE_RENDERER.md

@@ -547,9 +547,9 @@ DECOMP_PORT(0018A9D8, 0)
 
 static void decomp_0018A9E0(void) {
     // reads register 2 on entry: v1
-    return;
+    return ret_f(0.0f);
 }
-DECOMP_PORT(0018A9E0, kDiffNoResult)
+DECOMP_PORT(0018A9E0, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0018A9F0(void) {
     // reads register 2 on entry: v1
@@ -565,9 +565,9 @@ DECOMP_PORT(0018AA00, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0018AA10(void) {
     // reads register 2 on entry: v1
-    return;
+    return ret_f(0.0f);
 }
-DECOMP_PORT(0018AA10, kDiffNoResult)
+DECOMP_PORT(0018AA10, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_0018AA20(void) {
     const int32_t self = arg(0);

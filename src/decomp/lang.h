@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 
 #ifdef DECOMP_PARITY_TEST
 void decomp_parity_args(unsigned given);  // which arguments the port gives its next call: bit n $a0 + n, bit 8 + n $f12 + n
@@ -54,6 +55,10 @@ inline int32_t mulhu(int32_t a, int32_t b) { return static_cast<int32_t>((static
 inline uint64_t load64(uint32_t a) { return MEM_LW(a) | static_cast<uint64_t>(MEM_LW(a + 4u)) << 32; }  // at any multiple of 4
 inline void store64(uint32_t a, uint64_t v) { MEM_SW(a, static_cast<uint32_t>(v)); MEM_SW(a + 4u, static_cast<uint32_t>(v >> 32)); }
 inline R128 load128(uint32_t a) { R128 v; MEM_LQ(a, &v); return v; }
+// Four words put together: low_halves(third, low_words(second, first)). A lone word is spread over 64 bits with its sign.
+inline R128 low_words(int32_t second, int32_t first) { R128 v; v.sd[0] = first; v.sd[1] = second; std::swap(v.uw[1], v.uw[2]); return v; }
+inline R128 low_halves(int32_t third, const R128 &low) { R128 v = low; v.sd[1] = third; return v; }
+inline R128 low_halves(const R128 &high, const R128 &low) { R128 v = low; v.ud[1] = high.ud[0]; return v; }
 template <class T, class Load, class Store>
 struct Cell {
     uint32_t at;
@@ -99,6 +104,7 @@ inline int32_t result_hi() { return g_ee.r[3].sw[0]; }
 inline Num result_f() { return g_ee.fpr[0].f; }
 inline void ret(int32_t v) { g_ee.r[2].sd[0] = v; }
 inline void ret(uint64_t v) { g_ee.r[2].ud[0] = v; }
+inline void ret(const R128 &v) { g_ee.r[2] = v; }
 inline void ret_f(Num v) { g_ee.fpr[0].f = v.v; }
 template <class T>
 void ret_f(Num v, T left) { g_ee.fpr[0].f = v.v; ret(left); }  // `left`: what the original leaves in the integer result
