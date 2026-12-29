@@ -319,6 +319,7 @@ static void reset() {
 
 static void tick() {
     State &s = S();
+    if (guest()) s.waits = false;           // asked for before this game became somebody's guest
     if (!s.match.on() && !s.waits) return;
     if (s.waits && !guest() && green() && count() > 0) { s.waits = false; begin(s.waiting, s.waiting_roles, s.waiting_seed); }
     if (!s.match.on()) return;
@@ -493,7 +494,7 @@ Json answer(const Json &request) {
 }  // namespace
 std::string command(const std::string &request) {
     const Json j = Json::parse(request, nullptr, false);
-    return (j.is_object() ? answer(j) : Json{{"ok", false}, {"error", "not a JSON object"}}).dump();
+    return (j.is_object() ? answer(j) : Json{{"ok", false}, {"error", "not a JSON object"}}).dump(-1, ' ', false, Json::error_handler_t::replace);   // a name from the net may be anything
 }
 [[maybe_unused]] static const bool installed = [] {
     match_hooks::step = tick;

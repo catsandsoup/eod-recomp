@@ -494,10 +494,16 @@ std::vector<netplay::Writer> Match::write() const {
         w.f32(z.shape.at.x); w.f32(z.shape.at.z); w.f32(z.shape.radius); w.f32(z.shape.half_z); w.f32(z.shape.yaw);
         w.u8(z.on | z.shown << 1 | z.hurts_inside << 2); w.f32(z.hurts_per_second);
     }
+    // The second page: what the roles and zones are called.
+    pages.emplace_back();
+    head(pages.back());
+    pages.back().u8(static_cast<uint32_t>(rules_.roles.size()));
+    for (const Role &o : rules_.roles) pages.back().str(o.name, 20);
+    for (const Zone &z : rules_.zones) pages.back().str(z.name, 20);
     for (int i = 0; i < cars_; ++i) {
         const CarState &s = state_[i];
         if (!s.in_field) continue;
-        if (pages.size() == 1 || pages.back().b.size() + 48 > kPageBytes) { pages.emplace_back(); head(pages.back()); }
+        if (pages.size() == 2 || pages.back().b.size() + 48 > kPageBytes) { pages.emplace_back(); head(pages.back()); }
         netplay::Writer &p = pages.back();
         p.u8(static_cast<uint32_t>(i)); p.u8(s.role); p.u16(static_cast<uint16_t>(s.lives)); p.f32(s.score); p.u16(s.wrecks); p.u16(s.lost);
         p.u8(s.out | s.home << 1 | s.wrecked << 2); p.f32(s.safe_until); p.u8(s.returns);
@@ -517,7 +523,7 @@ bool Match::read(netplay::Reader &r) {
         m.rules_.name = r.str(); m.said_ = static_cast<uint8_t>(r.u8()); m.text_ = r.str();
         const uint32_t zones = r.u8();
         if (!r.ok || phase > static_cast<uint32_t>(Phase::Over) || m.cars_ > kMaxCars || zones > kMaxZones || !std::isfinite(m.clock_) || !std::isfinite(m.until_)) return false;
-        m.rules_.zones.assign(zones, {});
+        m.rules_.zones.resize(zones);
         for (Zone &z : m.rules_.zones) {
             z.shape = {{r.f32(), r.f32()}, r.f32(), r.f32(), r.f32()};
             const uint32_t f = r.u8();
@@ -528,6 +534,18 @@ bool Match::read(netplay::Reader &r) {
         m.phase_ = static_cast<Phase>(phase);
         m.revision_ = revision;
         *this = std::move(m);
+        return true;
+    }
+    if (page == 1) {
+        const uint32_t roles = r.u8();
+        if (!r.ok || roles > kMaxRoles) return false;
+        std::vector<Role> named(roles);
+        std::vector<std::string> zones;
+        for (Role &o : named) o.name = r.str();
+        while (r.ok && r.p < r.e) zones.push_back(r.str());
+        if (!r.ok || zones.size() > kMaxZones) return false;
+        rules_.roles = std::move(named);
+        for (size_t i = 0; i < std::min(zones.size(), rules_.zones.size()); ++i) rules_.zones[i].name = zones[i];
         return true;
     }
     std::vector<std::pair<int, CarState>> got;

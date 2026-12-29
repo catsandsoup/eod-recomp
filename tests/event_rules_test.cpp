@@ -291,6 +291,7 @@ void sync() {
                 CHECK(a.can.weapons == b.can.weapons && a.can.side == b.can.side && std::fabs(a.can.speed - b.can.speed) < 0.002f && std::fabs(a.can.takes - b.can.takes) < 0.002f, "seed %u car %d may do other things", seed, i);
                 CHECK(g.m.may_fire(i) == guest.may_fire(i) && std::fabs(g.m.damage(0, i, 1) - guest.damage(0, i, 1)) < 0.03f, "car %d: other answers", i);
             }
+            CHECK(guest.rules().roles.size() == g.m.rules().roles.size() && guest.rules().roles[0].name == g.m.rules().roles[0].name && guest.rules().zones[0].name == g.m.rules().zones[0].name, "names");
             CHECK(guest.rules().zones[0].shape.at.x == g.m.rules().zones[0].shape.at.x, "zone");
         }
     }
