@@ -153,6 +153,16 @@ struct Existing {        // change to an object that belongs to the track
     Mat4 transform{};
     bool moved = false, visible = true, deleted = false;
 };
+struct Outline {         // shape outline around one object, wherever it is right now
+    std::uint64_t entity = 0;
+    std::uint32_t object = kNone;    // when it belongs to the track
+    std::shared_ptr<const Edges> edges;
+    Paint paint;
+};
+struct Marks {
+    std::vector<Outline> outlines;
+    std::vector<Line> lines;
+};
 struct Scene {
     std::unordered_map<std::uint64_t, Placed> placed;
     std::unordered_map<std::uint64_t, std::uint32_t> existing_ids;        // entity -> retail model offset
@@ -167,6 +177,7 @@ struct Scene {
 
 std::mutex g_publish_mu;
 std::shared_ptr<const InstanceList> g_instances = std::make_shared<InstanceList>();
+std::shared_ptr<const Marks> g_marks = std::make_shared<Marks>();
 View g_view;
 
 core::TrackWorld *track() { return const_cast<core::TrackWorld *>(engine::active_track()); }
@@ -223,6 +234,41 @@ void apply_existing(core::TrackWorld &w, std::uint32_t offset, const Existing &e
     w.set_hidden(obj, !e.visible);
 }
 
+std::unordered_map<std::uint32_t, std::shared_ptr<const Edges>> g_track_edges;      // game thread, by model
+std::unordered_map<std::uint64_t, std::shared_ptr<const Edges>> g_model_edges;      // game thread, by serial
+
+void publish_marks(std::shared_ptr<const Marks> marks) {
+    std::lock_guard lock(g_publish_mu);
+    g_marks = std::move(marks);
+}
+
+std::shared_ptr<const Edges> edges_of(const core::TrackWorld &w, std::uint32_t object) {
+    auto &slot = g_track_edges[w.model_ids[object]];
+    if (!slot) {
+        const auto verts = w.file().get<A::Vertex>(A::Section::Vertices);
+        const auto tris = w.file().get<std::uint32_t>(A::Section::Indices);
+        const auto &model = w.models[w.model_ids[object]];
+        EdgeBuilder b;
+        for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
+            const auto &p = w.mesh_parts[k];
+            b.add(verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count));
+        }
+        slot = b.finish();
+    }
+    return slot;
+}
+std::shared_ptr<const Edges> edges_of(const Model &model) {
+    auto &slot = g_model_edges[model.serial];
+    if (!slot) {
+        EdgeBuilder b;
+        for (const auto &p : model.mesh.parts)
+            b.add(std::span(model.mesh.vertices).subspan(p.base_vertex, p.vertex_count),
+                  std::span(model.mesh.indices).subspan(p.first_index, p.index_count));
+        slot = b.finish();
+    }
+    return slot;
+}
+
 bool track_matches() {
     const auto *w = engine::active_track();
     return w && lower(w->name()) == lower(g_scene.environment);
@@ -232,6 +278,8 @@ void adopt_track() {
     g_scene.generation = engine::active_generation();
     g_scene.object_of_offset.clear();
     g_scene.collision_dirty = true;
+    publish_marks(std::make_shared<Marks>());   // they name objects of the track that just went away
+    g_track_edges.clear();
     auto *w = track();
     if (!w || !track_matches()) return;
     for (std::uint32_t i = 0; i < w->object_count(); ++i)
@@ -549,7 +597,16 @@ Json raycast(const Json &req) {
         r["normal"] = hit.normal;
         r["distance"] = hit.t;
         r["entity_id"] = hit.entity;
-        if (hit.object != kNone) r["track_object"] = std::string(engine::active_track()->object_name(hit.object));
+        if (hit.object != kNone) {
+            const auto &w = *engine::active_track();
+            r["track_object"] = std::string(w.object_name(hit.object));
+            // Wide pieces you can drive on are the ground, not a thing standing on it.
+            const auto &box = w.world_aabbs[hit.object];
+            const float x = o[0] + d[0] * hit.t, y = o[1] + d[1] * hit.t, z = o[2] + d[2] * hit.t;
+            core::RayHit floor;
+            r["is_ground"] = std::min(box.max[0] - box.min[0], box.max[2] - box.min[2]) > 6.f && hit.normal[1] > .5f &&
+                             core::raycast_collision(w, {x, y + .4f, z}, {0, -1, 0}, .8f, floor);
+        }
     }
     return r;
 }
@@ -578,6 +635,59 @@ Json ground(const Json &req) {
     return {{"ok", true}, {"heights", heights}, {"normals", normals}};
 }
 
+// {"outlines":[{"entity_id","color","width"}], "lines":[{"points":[x,y,z,...],"color","width","drape"}]}
+// replaces every editor line. "drape" lays the line on the ground.
+Json set_marks(const Json &req) {
+    auto next = std::make_shared<Marks>();
+    auto list = [&](const char *key) { return req.contains(key) && req[key].is_array() ? req[key] : Json::array(); };
+    auto paint = [](const Json &j) {
+        Paint p;
+        if (j.contains("color") && j["color"].is_array() && j["color"].size() == 4)
+            for (int k = 0; k < 4; ++k)
+                if (j["color"][k].is_number()) p.color[k] = std::clamp(j["color"][k].get<float>(), 0.f, 1.f);
+        if (j.contains("width") && j["width"].is_number()) p.width = std::clamp(j["width"].get<float>(), .5f, 16.f);
+        return p;
+    };
+    const auto *w = engine::active_track();
+    for (const auto &j : list("outlines")) {
+        Outline o;
+        if (!j.is_object() || !read_id(j, "entity_id", o.entity)) return fail("An outline needs an entity_id");
+        o.paint = paint(j);
+        if (const auto it = g_scene.placed.find(o.entity); it != g_scene.placed.end()) {
+            if (it->second.model) o.edges = edges_of(*it->second.model);
+        } else if (const auto known = g_scene.existing_ids.find(o.entity); w && known != g_scene.existing_ids.end()) {
+            if (const auto obj = g_scene.object_of_offset.find(known->second); obj != g_scene.object_of_offset.end()) {
+                o.object = obj->second;
+                o.edges = edges_of(*w, o.object);
+            }
+        }
+        if (o.edges) next->outlines.push_back(std::move(o));
+    }
+    std::size_t total = 0;
+    for (const auto &j : list("lines")) {
+        if (!j.is_object() || !j.contains("points") || !j["points"].is_array() || j["points"].size() % 3) return fail("A line needs points as x, y, z");
+        const auto &pts = j["points"];
+        if ((total += pts.size() / 3) > 65536) return fail("Too many line points");
+        Line line;
+        line.paint = paint(j);
+        const bool drape = j.contains("drape") && j["drape"].is_boolean() && j["drape"].get<bool>();
+        for (std::size_t i = 0; i < pts.size(); i += 3) {
+            Point p;
+            for (int k = 0; k < 3; ++k) {
+                if (!pts[i + k].is_number() || !std::isfinite(p[k] = pts[i + k].get<float>())) return fail("A line point is not a number");
+            }
+            core::RayHit hit;
+            constexpr float kReach = 30.f;
+            if (drape && w && core::raycast_collision(*w, {p[0], p[1] + kReach, p[2]}, {0, -1, 0}, 2 * kReach, hit)) p[1] += kReach - hit.t + .03f;
+            line.points.push_back(p);
+        }
+        next->lines.push_back(std::move(line));
+    }
+    const auto shown = next->outlines.size();
+    publish_marks(std::move(next));
+    return {{"ok", true}, {"outlines", shown}};
+}
+
 } // namespace
 
 std::shared_ptr<const InstanceList> instances() {
@@ -591,6 +701,28 @@ std::shared_mutex &world_mutex() {
 void publish_view(const View &view) {
     std::lock_guard lock(g_publish_mu);
     g_view = view;
+}
+
+Strokes marks(const View &view) {
+    std::shared_ptr<const Marks> m;
+    {
+        std::lock_guard lock(g_publish_mu);
+        m = g_marks;
+    }
+    Strokes out;
+    const auto placed = m->outlines.empty() ? nullptr : instances();
+    for (const auto &o : m->outlines) {
+        const auto *w = engine::active_track();
+        if (o.object != kNone) {
+            if (w && o.object < w->object_count() && w->object_alive(o.object)) out.outline(view, *o.edges, w->world_matrices[o.object], o.paint);
+            continue;
+        }
+        for (const auto &i : *placed)
+            if (i.id == o.entity && !i.ghost) out.outline(view, *o.edges, i.world, o.paint);
+    }
+    for (const auto &l : m->lines)
+        for (std::size_t i = 1; i < l.points.size(); ++i) out.line(view, l.points[i - 1], l.points[i], l.paint);
+    return out;
 }
 
 void prepare(const Json &req) {
@@ -639,6 +771,7 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
         changed = false;
         if (cmd == "world.raycast") reply = raycast(req);
         else if (cmd == "world.ground") reply = ground(req);
+        else if (cmd == "scene.marks") reply = set_marks(req);
         else if (cmd == "world.view") {
             const View v = current_view();
             reply = v.valid ? view_json(v) : fail("The game has not drawn the track yet");

@@ -16,6 +16,7 @@
 
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "core/track_world.h"
+#include "live_marks.h"
 #include "render/cooked_interior.h"
 
 namespace eod::live_edit {
@@ -48,6 +49,8 @@ using InstanceList = std::vector<Instance>;
 std::shared_ptr<const InstanceList> instances();
 std::shared_mutex &world_mutex();      // shared while drawing the track, exclusive while editing it
 void publish_view(const View &view);
+// Editor lines for the frame being drawn with `view`. Call with world_mutex() held for reading.
+Strokes marks(const View &view);
 
 void prepare(const nlohmann::json &req);
 // False when `cmd` is not a live-edit command. Otherwise `reply` holds "ok" and, on failure, "error".

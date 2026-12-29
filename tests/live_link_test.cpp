@@ -543,6 +543,9 @@ int main(int argc, char **argv) {
                  {{"cmd", "entity.delete"}, {"entity_id", 5}},
                  {{"cmd", "entity.meta"}, {"entity_id", 5}, {"visible", false}},
                  {{"cmd", "scene.resync"}},
+                 {{"cmd", "scene.marks"}, {"outlines", {{{"entity_id", 0}}}}},
+                 {{"cmd", "scene.marks"}, {"lines", {{{"points", {1, 2}}}}}},
+                 {{"cmd", "scene.marks"}, {"lines", {{{"points", {1, 2, "x"}}}}}},
                  {{"cmd", "world.view"}},
                  {{"cmd", "world.raycast"}, {"uv", {0.5, 0.5}}},
                  {{"cmd", "world.ground"}, {"points", {0, 0}}}}) {

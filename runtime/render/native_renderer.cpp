@@ -6889,9 +6889,9 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     }
     const world_visibility::Frustum6 frustum =
         world_visibility::frustum6_from_clip_rows(vp_cx_f, vp_cy_f, vp_cz_f, vp_cw_f);
-    if (!room && !cmd.packet.pass) {
+    eod::live_edit::View view;
+    if (!room) {
         // Where a world point lands on the picture (0..1 across the drawn area), for the editor.
-        eod::live_edit::View view;
         const double wide = sx1 + 1 - sx0, high = sy1 + 1 - sy0;
         if (wide > 0 && high > 0) {
             for (int c = 0; c < 4; ++c) {
@@ -6902,7 +6902,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             std::copy_n(cam_pkt.position, 3, view.eye);
             view.event_mask = cmd.event_mask;
             view.valid = true;
-            eod::live_edit::publish_view(view);
+            if (!cmd.packet.pass) eod::live_edit::publish_view(view);
         }
     }
 
@@ -7184,6 +7184,36 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             }
             if (!gpu.draws.empty())
                 record_draws(gpu, mesh.parts, [&](uint32_t i) { return list[i]->world.m; }, ghost ? 72.0f : 128.0f);
+        }
+    }
+    // Creation Kit lines come last, over the finished track but behind whatever is in front of them.
+    if (live && blend_pass && view.valid) {
+        const auto strokes = eod::live_edit::marks(view);
+        const uint64_t bytes = strokes.vertices.size() * sizeof(Vertex);
+        auto buffer = bytes ? g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(bytes, plume::RenderBufferFlag::VERTEX)) : nullptr;
+        auto *pl = buffer ? g_r.scene.pipeline(pipe_blend) : nullptr;
+        if (void *dst = pl ? buffer->map() : nullptr) {
+            std::memcpy(dst, strokes.vertices.data(), bytes);
+            buffer->unmap();
+            cl->setGraphicsPipelineLayout(g_r.scene.layout());
+            const plume::RenderVertexBufferView vbv(buffer->at(0), bytes);
+            const plume::RenderInputSlot slot(0, sizeof(Vertex));
+            cl->setVertexBuffers(0, &vbv, 1, &slot);
+            cl->setPipeline(pl);
+            if (g_r.scene.dynamic_depth_bias()) cl->setDepthBias(8.0f, 1e-3f, 4.0f);
+            cl->setGraphicsDescriptorSet(texture_set(&g_r.white, 8), 0);
+            PushConstants pc{};
+            std::copy_n(vp_cx_f, 4, pc.cx), std::copy_n(vp_cy_f, 4, pc.cy), std::copy_n(vp_cz_f, 4, pc.cz), std::copy_n(vp_cw_f, 4, pc.cw);
+            for (const auto &run : strokes.runs) {
+                pc.ambient[3] = run.alpha * 255.0f;
+                cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
+                cl->drawInstanced(run.count, 1, run.first, 0);
+            }
+        }
+        if (buffer) {
+            Trash used{g_r.vb};
+            used.buf = std::move(buffer);
+            g_r.trash.push_back(std::move(used));
         }
     }
     if (!blend_pass) ++ct.frames_drawn;
