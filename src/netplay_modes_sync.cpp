@@ -1,4 +1,5 @@
 #include "netplay_modes_sync.h"
+#include "event_contract.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -6,21 +7,22 @@
 namespace netplay::modes_sync {
 
 v3::ModeSyncKind mode_kind_from_event_type(uint32_t event_type_code) {
-    switch (event_type_code) {
-        // The low byte tells the events apart; the rest are flags.
-        case 0x2B02: case 0x3904: case 0x01002906: return v3::ModeSyncKind::Trailer;
-        case 0x8125: return v3::ModeSyncKind::ChainRace;
-        case 0x4214: return v3::ModeSyncKind::Gauntlet;
-        case 0x09002223: return v3::ModeSyncKind::Detention;
-        case 0x1880221E: case 0x18802220: case 0x18802221: return v3::ModeSyncKind::Derby;
-        case 0x18000224: return v3::ModeSyncKind::Battle;
-        case 0x18000215: return v3::ModeSyncKind::Soccer;
-        case 0x18006222: return v3::ModeSyncKind::CaptureFlag;
-        case 0x0880421A: return v3::ModeSyncKind::Wrangling;
-        case 0x08882213: return v3::ModeSyncKind::RedRover;
-        case 0x18800216: return v3::ModeSyncKind::KingOfRing;
-        case 0x1800421C: return v3::ModeSyncKind::SurvivalRing;
-        case 0x08000217: return v3::ModeSyncKind::PointToPoint;
+    const events::Contract *c = events::find(event_type_code);
+    if (!c) return v3::ModeSyncKind::Race;
+    if (c->rig == events::Rig::Chain) return v3::ModeSyncKind::ChainRace;
+    if (c->rig == events::Rig::Trailer) return v3::ModeSyncKind::Trailer;
+    switch (c->referee) {
+        case events::Referee::Gauntlet: return v3::ModeSyncKind::Gauntlet;
+        case events::Referee::Detention: return v3::ModeSyncKind::Detention;
+        case events::Referee::Derby: return v3::ModeSyncKind::Derby;
+        case events::Referee::Battle: return v3::ModeSyncKind::Battle;
+        case events::Referee::Soccer: return v3::ModeSyncKind::Soccer;
+        case events::Referee::Capture: return v3::ModeSyncKind::CaptureFlag;
+        case events::Referee::Wrangling: return v3::ModeSyncKind::Wrangling;
+        case events::Referee::RedRover: return v3::ModeSyncKind::RedRover;
+        case events::Referee::King: return v3::ModeSyncKind::KingOfRing;
+        case events::Referee::Survival: return v3::ModeSyncKind::SurvivalRing;
+        case events::Referee::PointToPoint: return v3::ModeSyncKind::PointToPoint;
         default: return v3::ModeSyncKind::Race;
     }
 }

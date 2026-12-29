@@ -41,6 +41,7 @@ extern char **environ;
 
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "battle_layout.h"
+#include "decomp_score.h"
 #include "cooker/cooker.h"
 #include "cooker/surface_check.h"
 #include "core/jobs.h"
@@ -820,7 +821,7 @@ public:
 
     const std::vector<Tool> &tools() const { return tools_; }
     // Tools that act on a game take its name; everything a tool calls in turn stays on that game.
-    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "world_audit" && tool != "qa_full_audit" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
+    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "world_audit" && tool != "decomp_score" && tool != "qa_full_audit" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
 
     Result run(const std::string &name, Json args) {
         game_ = "main";
@@ -1972,6 +1973,17 @@ void Agent::add_tools() {
          "path is one .eodmod, .trk or .eodtrack, or a folder of them.",
          R"({"path":{"type":"string"},"limit":{"type":"integer","description":"lines per kind of problem, default 8"}})", {"path"},
          [](const Json &a) { Result r; r.data = track_check(a); return r; }},
+        {"decomp_score",
+         "How much of each game mode is decompiled, from the sources (no game needed): percent of its own code that is C++ now, and with the shared AI, lap and referee code it runs on. "
+         "With mode, the functions still to do, largest first.",
+         R"({"mode":{"type":"string","description":"A name from the answer without mode"},"limit":{"type":"integer","description":"functions listed, default 20"},"sources":{"type":"string","description":"Source folder, default the current one"}})", {},
+         [](const Json &a) {
+             Result r; std::string err;
+             const std::string where = get<std::string>(a, "sources", "");
+             r.data = decomp_score::report(where.empty() ? fs::current_path() : host_path(where), get<std::string>(a, "mode", ""), size_t(std::max(0, get(a, "limit", 20))), err);
+             if (!err.empty()) fail(err);
+             return r;
+         }},
         {"world_audit",
          "Deterministic geometry & collision audit of an open-world .eodmap against world_layout.json (no running game needed): verifies 100% BVH ground continuity across the Ring Highway and all 17 connectors, max step height, solid shoulder barrier wall containment, and 100% spawn ground-snap.",
          R"({"map":{"type":"string"},"layout":{"type":"string"}})", {"map", "layout"},

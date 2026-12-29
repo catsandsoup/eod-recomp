@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "core/memory.h"
 #include "decomp_race_trailer_chain.h"
+#include "event_contract.h"
 #include "ee.h"
 
 #include <algorithm>
@@ -194,6 +195,11 @@ void f_001DB9B0_orig(void);
 void f_001DB9E0_orig(void);
 void f_001DBCD8_orig(void);
 void f_002149E8_orig(void);
+void f_001D97B0_orig(void);  // builds the referee for an event type
+void f_001DA4E8_orig(void);
+void f_001DA528_orig(void);
+void f_001DA4E8(void);
+void f_001DA528(void);
 
 void ee_service_interrupts(void) { std::abort(); }
 void ee_syscall(uint32_t) { std::abort(); }
@@ -201,7 +207,37 @@ void ee_trap(uint32_t) { std::abort(); }
 void ee_jump(uint32_t) { std::abort(); }
 void ee_trace_push(uint32_t) {}
 
+// Referees as 0x1D97B0 builds them, with the methods "still in" (+0x24) and "over" (+0x28) of their tables.
+static events::Referee s_built = events::Referee::None;
+#define REFEREES(X) \
+    X(RedRover, , 00141870, 00141868) X(Soccer, 0014B1F0, 0014ED10, 0014ECF0) \
+    X(Gauntlet, 00147920, 00149F38, 00149EF8) X(King, 00157AA8, 001582C8, 001582C0) \
+    X(PointToPoint, 001523B0, 00153770, 00153768) X(Wrangling, 001597E8, 00159DE8, 00159DD8) \
+    X(Survival, 001608F8, 00161C80, 00161C78) X(Derby, 0013F780, 00140CE0, 00140CD8) \
+    X(Capture, 001645B0, 00164D30, 00164D18) X(Detention, 00165D20, 00166438, 00166460) \
+    X(Battle, 00167F30, 00167FC8, 00167FB8) X(FreeRoam, 0016EF58, 0016FDB0, 0016FD88) \
+    X(Trailer, , 00174BA8, 00174BA0)
+#define DECLARE(kind, ctor, in, over) void f_##in(void); void f_##over(void);
+REFEREES(DECLARE)
+#undef DECLARE
+struct RefereeMethods { events::Referee kind; uint32_t vtable; void (*in)(void); void (*over)(void); };
+#define ROW(kind, ctor, in, over) {events::Referee::kind, 0x005F0000u + 0x40u * static_cast<uint32_t>(events::Referee::kind), f_##in, f_##over},
+static const RefereeMethods kReferees[] = {REFEREES(ROW)};
+#undef ROW
+// The builders that are not part of this test say which one was called; Red Rover's and the trailers' are the real ones.
+#define BUILDER(address, kind) void f_##address(void) { s_built = events::Referee::kind; g_ee.r[2].sd[0] = 0; }
+BUILDER(0014B1F0, Soccer) BUILDER(00147920, Gauntlet) BUILDER(00157AA8, King) BUILDER(001523B0, PointToPoint)
+BUILDER(001597E8, Wrangling) BUILDER(001608F8, Survival) BUILDER(0013F780, Derby) BUILDER(001645B0, Capture)
+BUILDER(00165D20, Detention) BUILDER(00167F30, Battle) BUILDER(0016EF58, FreeRoam) BUILDER(00145EE8, Jump) BUILDER(00145B78, Jump)
+void f_00331DF0(void) { std::abort(); }   // the panic for a type without a referee
+void f_002E2B80(void) { g_ee.r[2].sd[0] = 0; }
+void f_0015C708(void) { std::abort(); }   // Stunt Man never gets this far
+
 void ee_call(uint32_t target) {
+    for (const auto &m : kReferees) {
+        if (target == m.vtable + 0x1000u) return m.in();
+        if (target == m.vtable + 0x1004u) return m.over();
+    }
     record_call(target);
     if (target == 0x00600100u) {
         // Football/DemoDerby slot check vtable+156(master, car, slot)
@@ -213,6 +249,8 @@ void ee_call(uint32_t target) {
     } else if (target == 0x00600200u) {
         // comp vtable+60
         g_ee.r[2].sd[0] = 0;
+    } else if (target == 0x00600210u) {
+        g_ee.r[2].sd[0] = 1;   // the same, wrecked
     } else if (target == 0x00600300u) {
         // TrailerMasterIsPlayerActiveOrRanked vtable+36(master, slot)
         g_ee.r[2].sd[0] = 0;
@@ -294,15 +332,6 @@ void f_00179A08(void) {
     record_call(0x00179A08u);
     const uint32_t idx = g_ee.r[4].uw[0];
     g_ee.r[2].sd[0] = static_cast<int32_t>(s_car_base + idx * s_car_stride);
-}
-void f_00141680(void) {
-    record_call(0x00141680u);
-    const uint32_t slot = g_ee.r[4].uw[0];
-    g_ee.r[2].sd[0] = (MEM_LW(slot + 4u) != 0u) ? 1 : 0;
-}
-void f_00144858(void) {
-    record_call(0x00144858u);
-    g_ee.r[2].sd[0] = (MEM_LW(g_ee.r[4].uw[0] + 44u) == 0u) ? 1 : 0;
 }
 void f_00144730(void) {
     record_call(0x00144730u);
@@ -456,7 +485,7 @@ SIMPLE_STUB(00354D08, 0)
 
 #undef SIMPLE_STUB
 // src/race_setup.cpp (setup-frame registry) also holds eod_awards_fix_humans, which no case reaches.
-void f_00179920(void) { std::abort(); }
+void f_00179920(void) { g_ee.r[2].sd[0] = 0; }
 void f_00213260(void) { std::abort(); }
 } // extern "C"
 
@@ -887,12 +916,92 @@ int main() {
         verify_exact("TrackRenderTeardown_002149E8", f_002149E8, f_002149E8_orig, kMemLo, kMemHi);
     }
 
+    // 5. Every event's contract (src/event_contract.h) against the original game: which referee it builds, whether a
+    //    car is still in and whether the event is over, for random states of every referee and without one.
+    {
+        const uint32_t session = 0x004A0000u;
+        MEM_SW(session + battle_layout::setup_off(2444u), 4u);
+        for (const events::Contract &c : events::kContracts) {
+            auto built = events::Referee::None;
+            if (c.type & 0x600u) {   // 0x1D99A8: the others race for laps
+                MEM_SW(session + battle_layout::setup_off(2468u), c.type);
+                s_built = events::Referee::None;
+                reset_regs();
+                g_ee.r[4].sd[0] = static_cast<int32_t>(session);
+                f_001D97B0_orig();
+                built = s_built;
+                if (const uint32_t object = g_ee.r[2].uw[0]) {
+                    const uint32_t methods = MEM_LW(object);
+                    built = methods == 0x003F3D50u ? events::Referee::RedRover : methods == 0x003F3E90u ? events::Referee::OldDerby
+                          : methods == 0x003F8A60u ? events::Referee::Trailer : events::Referee::None;
+                }
+            }
+            if (built != c.referee) { std::fprintf(stderr, "FAIL [contract]: %s has another referee\n", c.name); ++s_failures; }
+        }
+
+        constexpr uint32_t kMaster = 0x00530000u, kTable = 0x0053C000u, kSize = 0x9000u;
+        uint32_t seed = 1;
+        const auto next = [&] { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
+        const uint32_t values[] = {0u, 0u, 1u, 1u, 2u, 3u, 7u, 0xFFFFFFFFu};
+        int asked = 0, yes = 0, ended = 0;
+        const auto compare = [&](const char *what, void (*orig)(void), void (*now)(void), uint32_t slot, bool answer) {
+            reset_regs(); g_ee.r[4].sd[0] = static_cast<int32_t>(slot);
+            orig();
+            const uint64_t want = g_ee.r[2].ud[0];
+            bool same = (want != 0) == answer;
+            if (now) {
+                reset_regs(); g_ee.r[4].sd[0] = static_cast<int32_t>(slot);
+                now();
+                same = same && g_ee.r[2].ud[0] == want;
+            }
+            ++asked;
+            if (!same) { std::fprintf(stderr, "FAIL [contract]: %s, %s, slot %u\n", events::running().name, what, slot); ++s_failures; }
+            return want != 0;
+        };
+        for (const RefereeMethods &m : kReferees) {
+            MEM_SW(m.vtable + 0x24u, m.vtable + 0x1000u);
+            MEM_SW(m.vtable + 0x28u, m.vtable + 0x1004u);
+        }
+        for (uint32_t s = 0; s < 128; ++s) MEM_SW(0x00590000u + s * 0x100u, 0x005F8000u + (s & 1u) * 0x40u);
+        MEM_SW(0x005F8000u + 60u, 0x00600200u);
+        MEM_SW(0x005F8040u + 60u, 0x00600210u);
+        for (const RefereeMethods &m : kReferees) {
+            yes = ended = 0;
+            for (const events::Contract &c : events::kContracts) if (c.referee == m.kind) MEM_SW(0x003CF19Cu, c.type);
+            for (int round = 0; round < 400; ++round) {
+                for (uint32_t a = 0; a < kSize; a += 4) MEM_SW(kMaster + a, values[next() % 8]);
+                for (uint32_t a = 0; a < 0x1000u; a += 4) MEM_SW(kTable + a, values[next() % 8]);
+                MEM_SW(kMaster, m.vtable);
+                if (m.kind == events::Referee::RedRover) MEM_SW(kMaster + 8u, kTable);
+                if (m.kind == events::Referee::Detention) MEM_SW(kMaster + 4u, kTable);
+                if (m.kind == events::Referee::Wrangling) MEM_SW(kMaster + 28u, kTable);
+                MEM_SW(0x003CDA00u, round % 3 ? 9u : 0u);   // free roam looks at the game screen
+                MEM_SW(0x003CF194u, kMaster);
+                MEM_SW(0x003CF198u, round % 8 != 0);
+                const bool checked = round < 6;   // through the game's own entry points, all memory compared
+                for (const uint32_t slot : {0u, 1u, 19u, 64u, 127u})
+                    yes += compare("still in", f_001DA528_orig, checked ? f_001DA528 : nullptr, slot, events::still_in(slot));
+                ended += compare("over", f_001DA4E8_orig, checked ? f_001DA4E8 : nullptr, 0, events::over());
+            }
+            if (!yes || yes == 2000 || !ended || ended == 400) { std::fprintf(stderr, "FAIL [contract]: %s never changes\n", events::running().name); ++s_failures; }
+        }
+        MEM_SW(0x003CF194u, 0u);
+        for (const events::Contract &c : events::kContracts) {
+            if (c.referee != events::Referee::None) continue;
+            MEM_SW(0x003CF19Cu, c.type);
+            if (!compare("still in", f_001DA528_orig, f_001DA528, 5, events::still_in(5)) || compare("over", f_001DA4E8_orig, f_001DA4E8, 0, events::over())) {
+                std::fprintf(stderr, "FAIL [contract]: %s, a lap race keeps every car in\n", c.name); ++s_failures;
+            }
+        }
+        std::printf("event contracts: %zu events, %d questions answered as the original\n", std::size(events::kContracts), asked);
+    }
+
     diff_report();
     std::free(g_ram);
     if (s_failures) {
         std::fprintf(stderr, "decomp_race_trailer_chain_test: %d failure(s)\n", s_failures);
         return 1;
     }
-    std::printf("decomp_race_trailer_chain_test: ALL 42 FUNCTIONS PASS (%d cases, 0 mismatches)\n", s_cases);
+    std::printf("decomp_race_trailer_chain_test: ALL 44 FUNCTIONS PASS (%d cases, 0 mismatches)\n", s_cases);
     return 0;
 }

@@ -18,6 +18,7 @@
 
 #include "core/diff_harness.h"
 #include "match_rules.h"
+#include "special_chassis.h"
 #include "core/memory.h"
 #include "ee.h"
 
@@ -37,6 +38,17 @@ void f_00149C20_orig(void);
 void f_00149F08_orig(void);
 void f_00149F90_orig(void);
 void f_0014A0E8_orig(void);
+void f_00147BF8_orig(void);
+void f_00147CD0_orig(void);
+void f_00149AD8_orig(void);
+void f_00149D38_orig(void);
+void f_00149E20_orig(void);
+void f_00149E58_orig(void);
+void f_00165F58_orig(void);
+void f_001660A0_orig(void);
+void f_001662B8_orig(void);
+void f_00166918_orig(void);
+void f_00166A38_orig(void);
 void f_00165D20_orig(void);
 void f_00165E88_orig(void);
 void f_00165F08_orig(void);
@@ -109,7 +121,7 @@ void f_001BC2B0(void);  // RaceGetTotalLaps()
 void f_001BC2C0(void);  // RaceGetParticipantLap(slot)
 void f_001BBED0(void);  // RaceGetParticipantContestObj(slot)
 void f_001BC328(void);  // RaceHasParticipantFinished(slot)
-void f_00166A38(void);  // DetentionDidRunnersWin(master)
+void f_002112E8(void);  // HudGetCarSlot(viewport)
 }
 
 namespace {
@@ -1240,38 +1252,82 @@ void decomp_001675C0(void) {
     f_00201848();
 }
 
-// ---- Multi-target helpers ----
-void populate_targets(std::array<bool, battle_layout::kMaxCars> &arr, int32_t &out_count,
-                      int32_t grid_count, int32_t native_slot) {
-    arr.fill(false);
-    out_count = 0;
-    if (grid_count <= 0) return;
-    const int32_t n = std::min<int32_t>(grid_count, static_cast<int32_t>(battle_layout::kMaxCars));
-    if (match_rules::active().targets == 0) {
-        if (native_slot >= 0 && native_slot < n) {
-            arr[static_cast<size_t>(native_slot)] = true;
-            out_count = 1;
-        }
-        return;
+// ---- Hunted cars ----
+// After the constructor: `slot_addr` holds the first human, or -1.
+void choose_targets(hunt::Targets &targets, uint32_t desc, uint32_t slot_addr) {
+    const int32_t cars = lw(desc + kDescOffCarCount);
+    const uint32_t type = lwu(desc + battle_layout::setup_off(0x9A4u));
+    targets.choose(cars, match_rules::target_count(cars, 1), lw(slot_addr), [&](int i) {
+        return special_chassis::drives(type, lwu(desc + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride + 0x6Cu));
+    });
+    sw(slot_addr, static_cast<uint32_t>(targets.lead()));
+}
+
+// Lets the code that knows one target only (0x3CD584 / 0x3CD8F4) see the one meant for this call.
+class SeenTarget {
+public:
+    SeenTarget(uint32_t addr, int32_t slot) : addr_(addr), saved_(lwu(addr)) { if (slot >= 0) sw(addr, static_cast<uint32_t>(slot)); }
+    ~SeenTarget() { sw(addr_, saved_); }
+    SeenTarget(const SeenTarget &) = delete;
+    SeenTarget &operator=(const SeenTarget &) = delete;
+private:
+    uint32_t addr_, saved_;
+};
+
+// The slot of the car a viewport ($a1 of the HUD methods) follows. Leaves the registers alone.
+int32_t viewer_slot() {
+    const EEState saved = g_ee;
+    setu(4, reg(5));
+    call(f_002112E8, reg(31));
+    const int32_t slot = reg_s32(2);
+    g_ee = saved;
+    return slot;
+}
+
+uint32_t car_of(int32_t slot) {
+    const EEState saved = g_ee;
+    set(4, slot);
+    call(f_00179A08, 0x0014A10Cu);
+    const uint32_t car = reg(2);
+    g_ee = saved;
+    return car;
+}
+
+// The hearse a person sees the arrow of: their own, or the nearest that still drives.
+int32_t hearse_for_viewer(int32_t viewer) {
+    const hunt::Targets &h = gauntlet_hunt();
+    const uint32_t me = h.has(viewer) || viewer < 0 ? 0u : car_of(viewer);
+    if (!me) return h.quarry(viewer);
+    int32_t best = h.lead();
+    float best_d = 0.0f;
+    bool any = false;
+    for (int32_t i = 0; i < h.cars(); ++i) {
+        const uint32_t car = h.driving(i) ? car_of(i) : 0u;
+        if (!car) continue;
+        const float dx = bf(lwu(car + 136u)) - bf(lwu(me + 136u)), dz = bf(lwu(car + 144u)) - bf(lwu(me + 144u));
+        const float d = dx * dx + dz * dz;
+        if (!any || d < best_d) best = i, best_d = d, any = true;
     }
-    const int32_t want = match_rules::target_count(n, 1);
-    const int32_t first = (native_slot >= 0 && native_slot < n) ? native_slot : 0;
-    arr[static_cast<size_t>(first)] = true;
-    out_count = 1;
-    for (int32_t i = 0; i < n && out_count < want; ++i) {
-        if (!arr[static_cast<size_t>(i)]) {
-            arr[static_cast<size_t>(i)] = true;
-            ++out_count;
-        }
+    return best;
+}
+
+// Places of the two sides, 1 for the winners. The last word: posting again replaces.
+void post_sides(const hunt::Targets &targets, int32_t count, bool targets_won) {
+    const EEState saved = g_ee;
+    for (int32_t i = 0; i < count; ++i) {
+        set(4, i);
+        set(5, targets.has(i) == targets_won ? 1 : 2);
+        call(f_002018E0, saved.r[31].uw[0]);
     }
+    g_ee = saved;
 }
 
 bool is_multitarget_slot(uint32_t master, uint32_t vt, int32_t slot) {
     if (vt == kGauntletVtableAddr) {
-        return gauntlet_target_count() > 0 ? is_gauntlet_target(slot) : (slot == lw(kGauntletSlotAddr));
+        return is_gauntlet_target(slot);
     }
     if (vt == kDetentionVtableAddr) {
-        return detention_target_count() > 0 ? is_detention_target(slot) : (slot == lw(kDetentionBusSlotAddr));
+        return is_detention_target(slot);
     }
     if (vt == kWrangleVtableAddr) {
         const int32_t count = lw(master + kWrangleOffCount);
@@ -1391,7 +1447,7 @@ void decomp_00149F08(void) {
 }
 
 // ----------------------------------------------------------------------------
-// 0x0014A0E8  GauntletMaster::checkState(master)
+// 0x0014A0E8  GauntletMaster::checkState(master): 0 the hearse is wrecked, 1 it finished, 2 it drives
 // ----------------------------------------------------------------------------
 void decomp_0014A0E8(void) {
     Frame frame(0x30);
@@ -1416,40 +1472,32 @@ void decomp_0014A0E8(void) {
 void gauntlet_check_state_multitarget(void) {
     Frame frame(0x30);
     const uint32_t master = reg(4);
-    const int32_t count = std::min<int32_t>(lw(master + kGauntletOffCount),
-                                            static_cast<int32_t>(battle_layout::kMaxCars));
-    int32_t first_alive = -1;
-    int32_t any_target = -1;
-    for (int32_t slot = 0; slot < count; ++slot) {
-        if (!is_gauntlet_target(slot)) continue;
-        if (any_target < 0) any_target = slot;
-        set(4, slot);
-        call(f_00179A08, 0x0014A10Cu);
-        const uint32_t car = reg(2);
-        if (car == 0u) continue;
-        const uint32_t ctrl = lwu(car + 608u);
-        if (ctrl == 0u) continue;
+    hunt::Targets &h = gauntlet_hunt();
+    const auto ask = [](uint32_t ctrl, uint32_t method, uint32_t ra) {
         setu(4, ctrl);
-        call_at(lwu(lwu(ctrl) + 60u), 0x0014A124u);
-        if (reg(2) != 0u) {
-            sw(kGauntletSlotAddr, static_cast<uint32_t>(slot));
-            sw(master + kGauntletOffState, 0u);
-            return;
-        }
-        const uint32_t ctrl2 = lwu(car + 608u);
-        setu(4, ctrl2);
-        call_at(lwu(lwu(ctrl2) + 16u), 0x0014A144u);
-        if (lw(reg(2) + 80u) != 3) {
-            if (first_alive < 0) first_alive = slot;
-        }
+        call_at(lwu(lwu(ctrl) + method), ra);
+        return reg(2);
+    };
+    const auto controller = [](int32_t slot) {
+        const uint32_t car = car_of(slot);
+        return car ? lwu(car + 608u) : 0u;
+    };
+    // Before the green light, or put back to "driving" after an end (a new start, the host's word): count afresh.
+    const uint32_t before = lwu(master + kGauntletOffState);
+    if (before == 3u || (before == 2u && h.outcome() != hunt::Outcome::Running)) h.restart();
+    for (int32_t i = 0; i < h.cars(); ++i) {
+        const uint32_t ctrl = h.driving(i) ? controller(i) : 0u;
+        if (!ctrl) continue;
+        if (ask(ctrl, 60u, 0x0014A124u)) h.settle(i, hunt::Fate::Wrecked);
+        else if (lw(ask(ctrl, 16u, 0x0014A144u) + 80u) == 3) h.settle(i, hunt::Fate::Home);
     }
-    if (first_alive >= 0) {
-        sw(kGauntletSlotAddr, static_cast<uint32_t>(first_alive));
-        sw(master + kGauntletOffState, 2u);
-    } else {
-        if (any_target >= 0) sw(kGauntletSlotAddr, static_cast<uint32_t>(any_target));
-        sw(master + kGauntletOffState, 1u);
-    }
+    h.assign_hunters([&](int slot) {
+        const uint32_t ctrl = controller(slot);
+        return ctrl && !ask(ctrl, 60u, 0x0014A124u);
+    });
+    const hunt::Outcome o = h.outcome();
+    sw(kGauntletSlotAddr, static_cast<uint32_t>(h.lead()));
+    sw(master + kGauntletOffState, o == hunt::Outcome::Running ? 2u : o == hunt::Outcome::TargetsWin ? 1u : 0u);
 }
 
 // ----------------------------------------------------------------------------
@@ -1461,7 +1509,10 @@ void decomp_00149F90(void) {
     const int32_t prev_state = lw(master + kGauntletOffState);
     setu(4, master);
     call(f_0014A0E8, 0x00149FB4u);
-    if (prev_state != 2 || lw(master + kGauntletOffState) == 2) return;
+    if (prev_state != 2 || lw(master + kGauntletOffState) == 2) {
+        set(2, 2);
+        return;
+    }
 
     setu(4, master);
     call(f_0014A1C8, 0x00149FD8u);
@@ -1474,26 +1525,7 @@ void decomp_00149F90(void) {
         set(5, rank);
         call(f_002018E0, 0x0014A01Cu);
     }
-}
-
-void gauntlet_update_multitarget(void) {
-    Frame frame(0x50);
-    const uint32_t master = reg(4);
-    const int32_t prev_state = lw(master + kGauntletOffState);
-    setu(4, master);
-    call(f_0014A0E8, 0x00149FB4u);
-    const int32_t cur_state = lw(master + kGauntletOffState);
-    if (prev_state != 2 || cur_state == 2) return;
-
-    const bool hearse_won = (cur_state == 0);
-    const int32_t count = lw(master + kGauntletOffCount);
-    for (int32_t i = 0; i < count; ++i) {
-        const bool is_hearse = is_gauntlet_target(i);
-        const int32_t rank = (is_hearse == hearse_won) ? 1 : 2;
-        set(4, i);
-        set(5, rank);
-        call(f_002018E0, 0x0014A01Cu);
-    }
+    set(2, count > 0 ? lw(kGauntletSlotAddr) : count);
 }
 
 // ----------------------------------------------------------------------------
@@ -1717,27 +1749,52 @@ void detention_update_impl(bool multitarget) {
 
     const uint32_t prev_done = lwu(master + 16u);
     uint32_t done = prev_done;
+    set(2, count - 1);
     const int32_t runner_total = multitarget ? std::max<int32_t>(0, count - detention_target_count()) : (count - 1);
     if (multitarget ? (resolved >= runner_total) : (resolved == runner_total)) {
         done = 1u;
         sw(master + 16u, 1u);
+        set(2, 1);
     }
 
     if (done != 0u && prev_done == 0u) {
         setu(4, master);
         call(f_00166A38, 0x00166898u);
-        const bool runners_won = (reg(2) != 0u);
+        const bool prevented = (reg(2) != 0u);
         const int32_t n = lw(master + kDetentionOffCount);
+        if (multitarget) {
+            post_sides(detention_hunt(), n, prevented);
+            return;
+        }
         for (int32_t i = 0; i < n; ++i) {
-            const bool is_bus = multitarget ? is_detention_target(i) : (i == lw(kDetentionBusSlotAddr));
-            const int32_t rank = is_bus ? (runners_won ? 2 : 1) : (runners_won ? 1 : 2);
             set(4, i);
-            set(5, rank);
+            set(5, (i == lw(kDetentionBusSlotAddr)) == prevented ? 2 : 1);
             call(f_002018E0, 0x001668DCu);
         }
+        set(2, n > 0 ? lw(kDetentionBusSlotAddr) : n);
     }
 }
 void decomp_00166708(void) { detention_update_impl(false); }
+
+// ----------------------------------------------------------------------------
+// 0x00166A38  DetentionMaster::score(master): percent of the runners' laps that were never driven
+// ----------------------------------------------------------------------------
+template <class IsBus>
+void detention_score(int32_t buses, IsBus &&is_bus) {
+    const uint32_t master = reg(4);
+    const int32_t count = lw(master + kDetentionOffCount);
+    const uint32_t tab = lwu(master + kDetentionOffTablePtr);
+    const int32_t total = (count - buses) * lw(master + 32u);
+    int32_t driven = 0;
+    for (int32_t i = 0; i < count; ++i)
+        if (!is_bus(i)) driven += lw(tab + static_cast<uint32_t>(i) * 16u + 8u);
+    const float share = fmin_ps2(fdiv_ps2(static_cast<float>(total - driven), static_cast<float>(total)), 1.0f);
+    const int32_t percent = fcvtw_ps2(fmul_ps2(fmax_ps2(0.0f, share), 100.0f));
+    set(2, percent);
+}
+void decomp_00166A38(void) {
+    detention_score(1, [bus = lw(kDetentionBusSlotAddr)](int32_t i) { return i == bus; });
+}
 
 // ----------------------------------------------------------------------------
 // 0x00159B60  WrangleComputeSlotRole(idx, count)
@@ -1878,18 +1935,13 @@ bool wrangle_spawn_pose() {
 extern "C" {
 
 void f_00147920(void) {
+    const uint32_t desc = reg(4);
     diff_run(0x00147920u, decomp_00147920, f_00147920_orig);
-    const uint32_t master = reg(2);
-    const int32_t count = lw(master + kGauntletOffCount);
-    const int32_t native_slot = lw(kGauntletSlotAddr);
-    populate_targets(gauntlet_targets(), gauntlet_target_count(), count, native_slot);
-    if (match_rules::active().targets != 0 && native_slot < 0 && count > 0) {
-        sw(kGauntletSlotAddr, 0u);
-    }
+    choose_targets(gauntlet_hunt(), desc, kGauntletSlotAddr);
 }
 
 void f_00147AF0(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x00147AF0u, decomp_00147AF0, f_00147AF0_orig);
         return;
     }
@@ -1897,7 +1949,7 @@ void f_00147AF0(void) {
 }
 
 void f_00149A10(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x00149A10u, decomp_00149A10, f_00149A10_orig);
         return;
     }
@@ -1905,7 +1957,7 @@ void f_00149A10(void) {
 }
 
 void f_00149BF8(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x00149BF8u, decomp_00149BF8, f_00149BF8_orig);
         return;
     }
@@ -1915,7 +1967,7 @@ void f_00149BF8(void) {
 }
 
 void f_00149C20(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x00149C20u, decomp_00149C20, f_00149C20_orig);
         return;
     }
@@ -1923,46 +1975,93 @@ void f_00149C20(void) {
 }
 
 void f_00149F08(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x00149F08u, decomp_00149F08, f_00149F08_orig);
         return;
     }
-    if (!is_gauntlet_target(reg_s32(5))) {
-        set(2, 0);
-        return;
-    }
-    set(2, (lwu(reg(4) + kGauntletOffState) < 1u) ? 1 : 0);
-}
-
-void f_00149F90(void) {
-    if (match_rules::active().targets == 0) {
-        diff_run(0x00149F90u, decomp_00149F90, f_00149F90_orig);
-        return;
-    }
-    gauntlet_update_multitarget();
+    set(2, gauntlet_hunt().fate(reg_s32(5)) == hunt::Fate::Wrecked ? 1 : 0);
 }
 
 void f_0014A0E8(void) {
-    if (match_rules::active().targets == 0) {
+    if (!gauntlet_hunt().extended()) {
         diff_run(0x0014A0E8u, decomp_0014A0E8, f_0014A0E8_orig);
         return;
     }
     gauntlet_check_state_multitarget();
 }
 
-void f_00165D20(void) {
-    diff_run(0x00165D20u, decomp_00165D20, f_00165D20_orig);
-    const uint32_t master = reg(2);
-    const int32_t count = lw(master + kDetentionOffCount);
-    const int32_t native_slot = lw(kDetentionBusSlotAddr);
-    populate_targets(detention_targets(), detention_target_count(), count, native_slot);
-    if (match_rules::active().targets != 0 && native_slot < 0 && count > 0) {
-        sw(kDetentionBusSlotAddr, 0u);
+void f_00149F90(void) {
+    const uint32_t master = reg(4);
+    const uint32_t before = lwu(master + kGauntletOffState);
+    if (gauntlet_hunt().extended()) f_0014A0E8();
+    else diff_run(0x00149F90u, decomp_00149F90, f_00149F90_orig);
+    // Retail places the sides by laps driven: a hearse wrecked after its first lap came out ahead.
+    const uint32_t after = lwu(master + kGauntletOffState);
+    if (before == 2u && after < 2u) post_sides(gauntlet_hunt(), lw(master + kGauntletOffCount), after == 1u);
+}
+
+// The computer drivers' side (GauntletSubtaskMgr, one for the event). Everything below 0x147CD0 reads its quarry from
+// 0x3CD584 (0x147F10, 0x148178, 0x148540, 0x1485F0, 0x1486A8), so each car gets its own for the length of the call.
+// The blockades (0x148838, one set per event) follow the lead.
+void f_00147BF8(void) {
+    const uint32_t mgr = reg(4);
+    f_00147BF8_orig();
+    const hunt::Targets &h = gauntlet_hunt();
+    if (!h.extended()) return;
+    for (int32_t i = 0; i < h.cars(); ++i)
+        if (h.has(i)) sw(mgr + 8u + static_cast<uint32_t>(i) * 0x18u, 5u);  // drives as the hearse
+}
+
+void f_00147CD0(void) {
+    if (!gauntlet_hunt().extended()) return f_00147CD0_orig();
+    const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(reg_s32(7)));
+    f_00147CD0_orig();
+}
+
+void f_00149D38(void) {
+    if (!gauntlet_hunt().extended()) return f_00149D38_orig();
+    const SeenTarget seen(kGauntletSlotAddr, hearse_for_viewer(viewer_slot()));
+    f_00149D38_orig();
+}
+
+void f_00149E20(void) {
+    if (!gauntlet_hunt().extended()) return f_00149E20_orig();
+    const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(viewer_slot()));
+    f_00149E20_orig();
+}
+
+void f_00149E58(void) {
+    if (!gauntlet_hunt().extended()) return f_00149E58_orig();
+    const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(viewer_slot()));
+    f_00149E58_orig();
+}
+
+// Final results rows (out +0x10, 12 bytes a car): +4 a target's score, +8 marks a hunter. The original fills the lead's.
+void f_00149AD8(void) {
+    const uint32_t master = reg(4), rows = reg(5) + 0x10u;
+    f_00149AD8_orig();
+    const hunt::Targets &h = gauntlet_hunt();
+    if (!h.extended()) return;
+    const EEState saved = g_ee;
+    for (int32_t i = 0; i < h.cars(); ++i) {
+        if (!h.has(i)) continue;
+        const SeenTarget seen(kGauntletSlotAddr, i);
+        setu(4, master);
+        call(f_0014A1C8, 0x00149B14u);
+        sw(rows + static_cast<uint32_t>(i) * 12u + 4u, reg(2));
+        sw(rows + static_cast<uint32_t>(i) * 12u + 8u, 0u);
     }
+    g_ee = saved;
+}
+
+void f_00165D20(void) {
+    const uint32_t desc = reg(4);
+    diff_run(0x00165D20u, decomp_00165D20, f_00165D20_orig);
+    choose_targets(detention_hunt(), desc, kDetentionBusSlotAddr);
 }
 
 void f_00165E88(void) {
-    if (match_rules::active().targets == 0) {
+    if (!detention_hunt().extended()) {
         diff_run(0x00165E88u, decomp_00165E88, f_00165E88_orig);
         return;
     }
@@ -1978,7 +2077,7 @@ void f_00165E88(void) {
 }
 
 void f_00165F08(void) {
-    if (match_rules::active().targets == 0) {
+    if (!detention_hunt().extended()) {
         diff_run(0x00165F08u, decomp_00165F08, f_00165F08_orig);
         return;
     }
@@ -1995,7 +2094,7 @@ void f_00165F08(void) {
 }
 
 void f_00166468(void) {
-    if (match_rules::active().targets == 0) {
+    if (!detention_hunt().extended()) {
         diff_run(0x00166468u, decomp_00166468, f_00166468_orig);
         return;
     }
@@ -2005,7 +2104,7 @@ void f_00166468(void) {
 }
 
 void f_00166480(void) {
-    if (match_rules::active().targets == 0) {
+    if (!detention_hunt().extended()) {
         diff_run(0x00166480u, decomp_00166480, f_00166480_orig);
         return;
     }
@@ -2013,11 +2112,66 @@ void f_00166480(void) {
 }
 
 void f_00166708(void) {
-    if (match_rules::active().targets == 0) {
-        diff_run(0x00166708u, decomp_00166708, f_00166708_orig);
+    if (detention_hunt().extended()) return detention_update_impl(true);
+    const uint32_t master = reg(4);
+    const bool over = lwu(master + 16u) != 0u;
+    diff_run(0x00166708u, decomp_00166708, f_00166708_orig);
+    if (over || lwu(master + 16u) == 0u) return;
+    // Retail hands the bus second place for every lap it prevented; its own results screen counts them for the bus.
+    const EEState saved = g_ee;
+    setu(4, master);
+    call(f_00166A38, 0x00166898u);
+    const bool prevented = reg(2) != 0u;
+    g_ee = saved;
+    post_sides(detention_hunt(), lw(master + kDetentionOffCount), prevented);
+}
+
+void f_00166A38(void) {
+    const hunt::Targets &h = detention_hunt();
+    if (!h.extended()) {
+        diff_run(0x00166A38u, decomp_00166A38, f_00166A38_orig);
         return;
     }
-    detention_update_impl(true);
+    detention_score(h.count(), [&](int32_t i) { return h.has(i); });
+}
+
+void f_00165F58(void) {
+    const hunt::Targets &h = detention_hunt();
+    if (!h.extended()) return f_00165F58_orig();
+    const SeenTarget seen(kDetentionBusSlotAddr, h.quarry(viewer_slot()));
+    // It counts every unsettled row but one bus as a runner: settle the other buses while it looks.
+    const uint32_t tab = lwu(reg(4) + kDetentionOffTablePtr);
+    const auto mark = [&](uint32_t v) {
+        for (int32_t i = 0; i < h.cars(); ++i) if (h.has(i)) sw(tab + static_cast<uint32_t>(i) * 16u + 4u, v);
+    };
+    mark(1u);
+    f_00165F58_orig();
+    mark(0u);
+}
+
+void f_001660A0(void) {
+    if (!detention_hunt().extended()) return f_001660A0_orig();
+    const SeenTarget seen(kDetentionBusSlotAddr, detention_hunt().quarry(viewer_slot()));
+    f_001660A0_orig();
+}
+
+void f_00166918(void) {
+    if (!detention_hunt().extended()) return f_00166918_orig();
+    const SeenTarget seen(kDetentionBusSlotAddr, detention_hunt().quarry(viewer_slot()));
+    f_00166918_orig();
+}
+
+void f_001662B8(void) {
+    const uint32_t rows = reg(5) + 0x10u;
+    f_001662B8_orig();
+    const hunt::Targets &h = detention_hunt();
+    if (!h.extended()) return;
+    const uint32_t score = lwu(rows + static_cast<uint32_t>(lw(kDetentionBusSlotAddr)) * 12u + 4u);
+    for (int32_t i = 0; i < h.cars(); ++i) {
+        if (!h.has(i)) continue;
+        sw(rows + static_cast<uint32_t>(i) * 12u + 4u, score);  // the buses share it
+        sw(rows + static_cast<uint32_t>(i) * 12u + 8u, 0u);
+    }
 }
 
 void f_0013F780(void) { diff_run(0x0013F780u, decomp_0013F780, f_0013F780_orig); }
@@ -2057,23 +2211,14 @@ void f_00164E60(void) { diff_run(0x00164E60u, decomp_00164E60, f_00164E60_orig);
 void f_00166F48(void) { diff_run(0x00166F48u, decomp_00166F48, f_00166F48_orig); }
 void f_001675C0(void) { diff_run(0x001675C0u, decomp_001675C0, f_001675C0_orig); }
 void f_001DA018(void) {
-    if (match_rules::active().targets == 0) {
-        diff_run(0x001DA018u, decomp_001DA018, f_001DA018_orig);
-        return;
-    }
-    const int32_t slot = reg_s32(4);
     const uint32_t master = lwu(kEventMasterPtrAddr);
-    if (master == 0u) {
-        set(2, 0);
-        return;
-    }
-    const uint32_t vt = lwu(master);
-    if (vt == kGauntletVtableAddr || vt == kDetentionVtableAddr || vt == kWrangleVtableAddr) {
-        set(2, is_multitarget_slot(master, vt, slot) ? 1 : 0);
-        return;
-    }
-    decomp_001DA018();
+    const uint32_t vt = master ? lwu(master) : 0u;
+    const bool chosen = match_rules::active().targets != 0;
+    const bool native = vt == kGauntletVtableAddr ? chosen || gauntlet_hunt().extended()
+                      : vt == kDetentionVtableAddr ? chosen || detention_hunt().extended()
+                      : vt == kWrangleVtableAddr && chosen;
+    if (native) set(2, is_multitarget_slot(master, vt, reg_s32(4)) ? 1 : 0);
+    else diff_run(0x001DA018u, decomp_001DA018, f_001DA018_orig);
 }
 
 }  // extern "C"
-

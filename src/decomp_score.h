@@ -1,0 +1,131 @@
+// How much of each game mode still runs as original console code. The original game keeps every mode in blocks of
+// neighbouring functions, so a mode's own code is a list of address ranges. A function is done when config/hle.txt
+// puts C++ in its place: `wrap` (compared with the original by EOD_DIFF) or `replace` (native).
+#pragma once
+
+#include "../tools/editor/third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace decomp_score {
+
+struct Range { uint32_t from, to; };
+struct Block { const char *name; std::vector<Range> ranges; };
+struct Mode { const char *name; std::vector<Range> own; std::vector<const char *> uses; };
+
+// Code several modes run on. Changing how a mode's cars drive means doing its AI block too.
+inline const std::vector<Block> &shared() {
+    static const std::vector<Block> all = {
+        {"Race AI", {{0x137A00, 0x13F1E8}, {0x15D9A0, 0x1606A0}, {0x167FF0, 0x16EF58}, {0x18B000, 0x197000}}},
+        {"Lap rules", {{0x1B4000, 0x1BC400}}},
+        {"Referee and start grid", {{0x1511F0, 0x151D08}, {0x1D9200, 0x1DAE68}}},
+        {"Arena rules and AI", {{0x13F1E8, 0x145B78}}},
+    };
+    return all;
+}
+
+inline const std::vector<Mode> &modes() {
+    static const std::vector<Mode> all = {
+        {"Detention", {{0x165C98, 0x166B00}}, {"Race AI", "Lap rules", "Referee and start grid"}},
+        {"Wrangling", {{0x159590, 0x15BBE8}}, {"Referee and start grid"}},
+        {"Soccer", {{0x14A240, 0x1511F0}}, {"Referee and start grid"}},
+        {"Trailer and Chain", {{0x174710, 0x175220}, {0x1AD7F8, 0x1AE000}, {0x1DAE68, 0x1DB400}}, {"Race AI", "Lap rules", "Referee and start grid"}},
+        {"Gauntlet", {{0x1476C8, 0x14A240}}, {"Race AI", "Lap rules", "Referee and start grid"}},
+        {"Derby, Push-Off, Knock-Out, Red Rover", {{0x13F1E8, 0x145B78}}, {"Referee and start grid"}},
+        {"Survival", {{0x1606A0, 0x1633B0}}, {"Referee and start grid"}},
+        {"Capture the Flag", {{0x164358, 0x165C98}}, {"Referee and start grid"}},
+        {"Battle", {{0x166B00, 0x167FF0}}, {"Referee and start grid"}},
+        {"Point-to-Point", {{0x151D08, 0x157AA8}}, {"Referee and start grid"}},
+        {"King of the Ring (unused)", {{0x157AA8, 0x159590}}, {"Referee and start grid"}},
+        {"Jump for Dough, Accuracy Jump (cut)", {{0x145B78, 0x1476C8}}, {"Referee and start grid"}},
+        {"Stunt Man (cut)", {{0x15BBE8, 0x15D9A0}}, {"Referee and start grid"}},
+    };
+    return all;
+}
+
+// `sources` is the folder that holds config/hle.txt and gen/. With `only`, what that mode still needs, largest first.
+inline nlohmann::json report(const std::filesystem::path &sources, std::string_view only, size_t limit, std::string &error) {
+    using Json = nlohmann::json;
+    std::map<uint32_t, uint32_t> size;  // address -> instructions
+    std::set<uint32_t> done;
+    std::map<uint32_t, std::string> names;
+    const auto lines = [](const std::filesystem::path &file, auto &&each) {
+        std::ifstream in(file);
+        for (std::string line; std::getline(in, line);) each(line);
+    };
+    const auto address = [](const std::string &text, size_t at, uint32_t &out) {
+        if (text.size() < at + 8) return false;
+        out = 0;
+        for (size_t i = at; i < at + 8; ++i) {
+            const char c = text[i];
+            const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (digit < 0) return false;
+            out = out * 16 + static_cast<uint32_t>(digit);
+        }
+        return true;
+    };
+    uint32_t a = 0;
+    std::error_code ec;
+    for (const auto &e : std::filesystem::directory_iterator(sources / "gen", ec))
+        if (e.path().extension() == ".c" && e.path().filename().string().rfind("rec_", 0) == 0)
+            lines(e.path(), [&](const std::string &l) { if (l.rfind("void f_", 0) == 0 && l.back() == '{' && address(l, 7, a)) size[a] = 0; });
+    lines(sources / "config/hle.txt", [&](const std::string &l) {
+        if (address(l, 0, a) && (l.find(" wrap") == 8 || l.find(" replace") == 8)) done.insert(a);
+    });
+    lines(sources / "config/symbols.txt", [&](const std::string &l) {
+        if (address(l, 0, a) && l.size() > 9) names[a] = l.substr(9, l.find(' ', 9) - 9);
+    });
+    if (size.empty() || done.empty()) { error = "gen/ and config/hle.txt were not found; run this from the source folder after a build"; return {}; }
+    for (auto it = size.begin(); it != size.end(); ++it) {
+        const auto next = std::next(it);
+        it->second = next == size.end() ? 1 : (next->first - it->first) / 4;
+    }
+
+    struct Sum { uint32_t functions = 0, functions_done = 0, code = 0, code_done = 0; };
+    const auto add = [&](Sum &sum, const std::vector<Range> &ranges, std::vector<uint32_t> *left) {
+        for (const Range &r : ranges)
+            for (auto it = size.lower_bound(r.from); it != size.end() && it->first < r.to; ++it) {
+                const bool ok = done.count(it->first) != 0;
+                ++sum.functions; sum.code += it->second;
+                if (ok) { ++sum.functions_done; sum.code_done += it->second; }
+                else if (left) left->push_back(it->first);
+            }
+    };
+    const auto percent = [](const Sum &s) { return s.code ? static_cast<int>(100ull * s.code_done / s.code) : 0; };  // rounded down: 100 means all
+    const auto row = [&](const Sum &s) {
+        return Json{{"percent", percent(s)}, {"functions", s.functions}, {"done", s.functions_done}, {"instructions", s.code}, {"instructions_left", s.code - s.code_done}};
+    };
+    Json out;
+    for (const Block &b : shared()) { Sum s; add(s, b.ranges, nullptr); out["shared"][b.name] = row(s); }
+    for (const Mode &m : modes()) {
+        if (!only.empty() && only != m.name) continue;
+        Sum own; std::vector<uint32_t> left;
+        add(own, m.own, &left);
+        Json r = row(own);
+        Sum whole = own;
+        for (const char *use : m.uses) for (const Block &b : shared()) if (std::string_view(use) == b.name) add(whole, b.ranges, nullptr);
+        r["percent_with_shared"] = percent(whole);
+        r["uses"] = m.uses;
+        if (!only.empty()) {
+            std::stable_sort(left.begin(), left.end(), [&](uint32_t x, uint32_t y) { return size[x] > size[y]; });
+            for (size_t i = 0; i < left.size() && i < limit; ++i) {
+                char text[16]; std::snprintf(text, sizeof text, "%06X", left[i]);
+                r["left"].push_back({{"address", text}, {"instructions", size[left[i]]}, {"name", names.count(left[i]) ? names[left[i]] : ""}});
+            }
+        }
+        out["modes"][m.name] = r;
+    }
+    if (!only.empty() && !out.contains("modes")) error = "No such mode. Call it without one to see the names";
+    return out;
+}
+
+}  // namespace decomp_score

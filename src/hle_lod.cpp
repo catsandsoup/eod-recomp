@@ -158,7 +158,7 @@ extern "C" void f_0021ABF8() {
     }
     uint32_t detention_flags_addr = 0u;
     uint32_t detention_flags_orig = 0u;
-    if (!diff_in_original_side() && match_rules::active().targets != 0 && ram(object, 0x44)) {
+    if (!diff_in_original_side() && (match_rules::active().targets != 0 || decomp_asymmetric::detention_hunt().extended()) && ram(object, 0x44)) {
         const int32_t car_slot = static_cast<int32_t>(ee_r32(object + 0x40));
         if (decomp_asymmetric::is_detention_target(car_slot)) {
             const uint32_t contest_idx = ee_r32(battle_layout::kSetupGlobal + battle_layout::setup_off(0x9D0u));

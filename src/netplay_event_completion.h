@@ -6,43 +6,18 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "event_contract.h"
 #include "netplay_slot_mask.h"
 
 namespace netplay {
 
-enum class EventCompletionMode { Native, Race, Derby, Battle, LastMan };
+using EventCompletionMode = events::Online;
 enum class EventFinishState : uint8_t { Active, Finished, Totalled, Disconnected, TimedOut, Survivor, Withdrawn, Completed, BattleScore, Eliminated };
 
-// Native session event types at SessionDescription + 0x9A4 (SLUS_209.10).
+// The session's event type (SessionDescription + 0x9A4).
 inline EventCompletionMode event_completion_mode(uint32_t event_type) {
-    switch (event_type) {
-    case 0x00042108: // Forward-Backward Race
-    case 0x02002109: // Backward Race
-    case 0x0001210A: // Suicide Race
-    case 0x0010210B: // Shortcut Race
-    case 0x0002210C: // Flagpole Race
-    case 0x0020210D: // Reverse Race
-    case 0x00402112: // Stop-and-Go Race
-    case 0x00042119: // Whip Around Race
-    case 0x00002110: // No-Rules Race
-    case 0x0000210E: // Jump Race
-    case 0x01002105: // Figure-8
-    case 0x0100210F: // Figure-8 Jump Race
-    case 0x0000011F: // School Bus Race
-    case 0x00008125: // Chain Race
-    case 0x00002B02: // Trailer Race: the finish ends it, the referee's points decide it
-    case 0x00003904: // Egg Trailer Race
-    case 0x01002906: // Figure-8 Trailer Race
-        return EventCompletionMode::Race;
-    case 0x00082118: // Last Man Race
-        return EventCompletionMode::LastMan;
-    case 0x1880221E: // Demolition Derby
-        return EventCompletionMode::Derby;
-    case 0x18000224: // Battle
-        return EventCompletionMode::Battle;
-    default:
-        return EventCompletionMode::Native;
-    }
+    const events::Contract *c = events::find(event_type);
+    return c ? c->online : EventCompletionMode::Native;
 }
 
 // All wire timestamps are milliseconds modulo 2^32. Signed differences

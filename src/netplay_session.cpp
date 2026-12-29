@@ -53,6 +53,7 @@ uint64_t kernel_vblank_count();
 #include "session_start.h"
 #include "special_events.h"
 #include "battle_bots.h"
+#include "special_chassis.h"
 #include "netplay_trace.h"
 #include "netplay_referee.h"
 #include "netplay_towed.h"
@@ -5476,7 +5477,7 @@ std::array<uint8_t, EventCompletion::kSlots> Session::Impl::official_places(cons
     std::vector<std::pair<int64_t, uint8_t>> order;   // smallest first
     std::map<int, int> native;
     std::vector<int> verdict;
-    if (!standings.size() || ee_r32(kNativeEventType) == 0x2B02)   // a trailer race is won on points
+    if (!standings.size() || events::running().referee == events::Referee::Trailer)   // a trailer race is won on points
         if (race_results::referee_places(verdict, static_cast<uint32_t>(roster.size())))
             for (size_t i = 0; i < verdict.size(); ++i) native[int(i)] = verdict[i] > 0 ? verdict[i] : 1000;
     std::vector<Standing> lying = standings;
@@ -5955,7 +5956,7 @@ void Session::roster_pre(uint32_t description) {
         for (int pass = 0; pass < 2 && host_slot == count; ++pass)
             for (uint32_t i = 0; i < count; ++i) {
                 if (ee_r32(rec(i) + 0x68) == d.my_vehicle &&
-                    (pass || battle_bots_human_special(event_code, ee_r32(rec(i) + 0x6C)))) {
+                    (pass || special_chassis::drives(event_code, ee_r32(rec(i) + 0x6C)))) {
                     host_slot = i;
                     break;
                 }
@@ -6206,7 +6207,7 @@ void Session::race_frame() {
         // The host being out never stops the others. The referee, a real mode
         // timer or every driver being out closes the round.
         bool objective = false;
-        if (d.completion_mode == EventCompletionMode::Native || d.completion_mode == EventCompletionMode::Derby) objective = netplay_referee::ended(ee_r32(kNativeEventType));
+        if (d.completion_mode == EventCompletionMode::Native || d.completion_mode == EventCompletionMode::Derby) objective = events::over();
         if (d.completion_mode == EventCompletionMode::LastMan)
             for (const auto &car : d.standings) {
                 d.completion.record(car.slot, car.state, now);

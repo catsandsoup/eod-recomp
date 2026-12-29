@@ -23,6 +23,7 @@
 #include "native_garage.h"
 #include "career_upgrades.h"
 #include "battle_bots.h"
+#include "special_chassis.h"
 #include "battle_layout.h"
 #include "battle_events.h"
 #include "netplay_hooks.h"
@@ -2043,7 +2044,7 @@ extern "C" void f_00120650(void) {
             for (uint32_t i = 0; i < pcount && i < battle_layout::kCapacity; ++i) {
                 const uint32_t rec = session + 0x2C + i * 0x78;
                 // The roster put this human in the event's own chassis (Gauntlet hearse, Detention bus): keep it.
-                if (ee_r32(rec) == 0x50 && battle_bots_human_special(event_type, ee_r32(rec + 0x6C))) continue;
+                if (ee_r32(rec) == 0x50 && special_chassis::drives(event_type, ee_r32(rec + 0x6C))) continue;
                 if (ee_r32(rec) == 0x50 && (ee_r8(rec + 0x70) & 3) == 0) {
                     if (ee_r32(rec + 0x6C) != (uint32_t)override_car) {
                         ee_w32(rec + 0x6C, (uint32_t)override_car);
@@ -2058,10 +2059,10 @@ extern "C" void f_00120650(void) {
         }
     }
     if (laps < 0 || ee_r32(session + kSessionContest) != selected_contest) return;
-    // Gauntlet (type 20) and Detention (type 35) also run on the lap count (0x48501C: Hearse / bus laps).
+    // Gauntlet and Detention also run on the lap count (0x48501C: Hearse / bus laps).
     const uint32_t event_code = ee_r32(session + kSessionEventType);
-    const uint32_t event_type = event_code & 0xFFu;
-    if (!(event_code & kLapRaceFlag) && event_type != 20u && event_type != 35u) {
+    const events::Referee referee = events::of(event_code).referee;
+    if (!(event_code & kLapRaceFlag) && referee != events::Referee::Gauntlet && referee != events::Referee::Detention) {
         log("laps= ignored for contest %u (no lap race)", selected_contest);
         return;
     }

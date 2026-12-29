@@ -1,0 +1,281 @@
+# DECOMP_LEDGER: game modes, events and AI
+
+**TLDR**
+- **Who runs the rules:** almost every event with special rules is run by one "referee" object, built in one function. Plain lap races have no referee, so their rules are scattered through the lap code.
+- **How native it is:** very little is truly native. Most "decompiled" modes are C++ copies that still work on the old console memory.
+- **Gauntlet is broken online:** wrecking the hearse is scored as a hearse win. Extra hearses are also never hunted.
+- **Derby ring:** it has no radius or spacing. It places cars on the points of the arena outline, so extra cars stack.
+- **AI personality:** arena AI picks targets by dice roll. Race AI already has a real grudge system you can build on.
+- **`.eodmode` and `AiTraits`:** neither exists in the source yet. The closest base is `GametypeConfig` in [mutator_schema.h](../src/mutator_schema.h).
+
+Read-only audit of commit 0466295 (2026-12-29). Line numbers are of that commit. Corrections and slice status are at the end and win over the text above them.
+
+**Key**
+- `036:1275-1402` means `gen/rec_036.c`, lines 1275-1402.
+- **M** = recompiled MIPS.
+- **P** = C++ port that still runs on console memory, checked against the original by `EOD_DIFF`.
+- **N** = native C++20.
+
+---
+
+## 1. Events and modes
+
+### Shared control points
+
+| Job | Address | Where | Status |
+|---|---|---|---|
+| Install referee (only if `type & 0x600`) | 0x1D99A8 | 036:1405-1514 | M |
+| Pick referee by event type | 0x1D97B0 | 036:1275-1402, [game_patches.cpp:916](../src/game_patches.cpp#L916) | P |
+| Referee update | 0x1DA720 | 036:2417-2430 | M |
+| Green light | 0x1DA618 | 036:2337-2354 | M |
+| Is this car still in? | 0x1DA528 | 036:2259-2283 | M |
+| Damage multiplier per car | 0x1DA388 | 036:2132-2155 | M |
+| Car contact / car impaired | 0x1DA4A0 / 0x1DA468 | 036:2217-2236 / 2199-2214 | M / P |
+| Start position | 0x1D92A8 | 036:920-1058, [grid_spawn.cpp](../src/grid_spawn.cpp) | P + N |
+| Respawn to track | 0x1B63E8 | 030:2283-2539 | M |
+| Final / live results | 0x1D9B60 / 0x1D9C78 | 036:1517-1585 / 1588-1698 | M |
+| Countdown state (`0x4472C0`) | 0x176798 | 019:4956, [decomp_race_lifecycle.cpp:133](../src/decomp_race_lifecycle.cpp#L133) | P |
+| Announcer | 0x2563C0 / 0x257630 | 057:209 / 057:1371 | M / P |
+| Crash camera | 0x1D3FB8 | 035:1328 | P |
+
+Each referee has a method table. These offsets are the natural `.eodmode` hooks:
+
+| Offset | Hook | Offset | Hook |
+|---|---|---|---|
+| +0C | update | +60 | on kill |
+| +10 | reset | +64 | spawn |
+| +18 | green light | +68 | battle respawn |
+| +24 | still in | +70 | damage scale |
+| +28 | is over | +74 / +78 | final / live results |
+| +34 | closing delay (3 s) | +84 | map label |
+| +40 / +44 | HUD draw / HUD flags | +88 | flashing light |
+| +48 | result message | +90 | is hunter |
+| +5C | on contact | +94 | is out |
+
+### Lap races (no referee)
+
+Types: No-Rules, Figure-8, Fig-8 Jump, Jump, Backward, Forward-Backward, Suicide, Shortcut, Flagpole, Reverse, Stop-and-Go, Last Man, Whip Around, School Bus, Eve Win.
+
+| Lever | Function | Where | Status |
+|---|---|---|---|
+| Per-car race state, green light | 0x1B88E0 | 030:4643-5209 | M |
+| Lap crossing, finish, Last Man | 0x1B9650 | 030:5480-6012 | M |
+| Last Man survivors per lap | hook at 0x1B9A00 | [last_man.cpp](../src/last_man.cpp) | N |
+| Race order | 0x1B7560 | 030:3416-3621 | P |
+| Pass checks | 0x1BB680 | 031:1454-1489 | P |
+| Recovery countdown | 0x1B8370 | 030:4320-4640 | P |
+| Timed damage feat | 0x1B5840 | 030:1562-2058 | P |
+
+These functions test the event bits directly, so they are the hidden rule sites:
+
+| Rule | Bit | Functions that test it |
+|---|---|---|
+| Suicide | 0x10000 | 137A68, 138738, 138F70, 138FB0, 1B4CB8, 1B7A00 |
+| Flagpole | 0x20000 | 128680, 13EA18, 1689E0, 1B7A00, 1B8370, 1BB2F8, 1BB3F0 |
+| Whip Around / Forward-Backward | 0x40000 | 1285D8, 137A68, 187248, 192378, 1B9650 |
+| Last Man | 0x80000 | 101510, 1B9650 |
+| Shortcut | 0x100000 | 127DE8, 137A68, 1B4088, 1B88E0, 2E2FC0 |
+| Stop-and-Go | 0x400000 | 127970 |
+| Backward / Figure-8 | 0x2000000 / 0x1000000 | 13AD10 |
+
+All of them are also listed in 0x3345B8. The scan catches only one code pattern, so treat it as a minimum.
+
+### Referee events
+
+| Event | Functions | Status | Hardcoded levers |
+|---|---|---|---|
+| **Demolition Derby, Push-Off, Knock-Out** (one shared referee) | create 13F780 (010:3812)<br>update 140860 (010:4985)<br>contact 140E18 (010:5380)<br>end 1443E8 (011:2261)<br>rank 144418 (011:2277) | create, update, contact: P<br>rest: M | Out if wrecked, idle or outside `ringout`. Idle limit is 30 s, or 60 s with 2 or fewer left. Kill credit needs a hit within 239 ticks (about 4 s). A knock-out gives +1, a wreck +2. Strong hit = impact² over 640,000. Ends at one car left **or no humans left**. |
+| **Red Rover** | 13F3F0 (010:3575)<br>140358 (010:4629)<br>out check 140070 (010:4425) | create, update: P<br>out check: M | End zones, play area, optional death boundary, arena horn. |
+| **Gauntlet** | 147920 (011:6045)<br>149F90 (012:2140)<br>14A0E8 (012:2259) | P; HUD, message, results: M | One hearse. Hunters start 80 m back in 3 lanes at half damage. |
+| **Detention** | 165D20 (016:6345)<br>166708 (017:462) | P; HUD, results: M | The first human is the bus and takes no damage. Runners finish or get busted. |
+| **Wrangling** | 1597E8 (014:5854)<br>update 159E60 (014:6327)<br>damage 15A3B0 (015:187) | create, roles, spawn: P<br>update, damage: M | 60 s, 45 s with 3 humans, 30 s with 4. Non-quarry cars get damage 0. Quarry gets **−10**. |
+| **Survival (save ring)** | 1608F8 (016:592)<br>161CB0 (016:1916)<br>1617A8 (016:1565) | M | 60 s, at most 8 circles, 23 m radius, everyone at half damage. |
+| **Capture the Flag** | 1645B0 (016:4729)<br>164E60 (016:5323)<br>contact 164D48 (016:5250) | create, update: P<br>contact: M | 240 s, 4 flags, damage 0. |
+| **Battle** | 167F30 (017:2133)<br>167D58 (017:2002)<br>kill 166F48 (017:1056)<br>respawn 1671E8 (017:1229) | P except create | 5 net kills, suicide penalty, 2 s respawn, 16 respawn points. |
+| **Soccer** | 14B1F0 (012:3384)<br>14EFD0 (013:219) | create: P<br>update: M | 180 s, 5 players per team stored inline, damage 0. |
+| **Point-to-Point** | 1523B0 (013:3736)<br>153AF8 (013:5258) | M | At most 49 checkpoints, 3 m placement distance. |
+| **King of the Ring** (unused) | 157AA8 (014:3810)<br>158368 (014:4422) | M | 60 s, 12 markers. **No spawn or damage hook.** |
+| **Trailer, Chain** | 174710 (019:2573)<br>174DB8 (019:3052) | P | See the physics list below. |
+| **Stuntman** (cut, restored) | 15C708 (015:2741)<br>15D438 (015:3637) | M | Time limit, score zones, invented AI times. Crashes on purpose if AI joins. |
+| **Accuracy Jump, Jump for Dough** (cut) | 145EE8 (011:4238)<br>145B78 (011:4021) | M | Landing zones; at most 16 targets. |
+| **Old derby** (cut) | 141930 (010:6179) | P | Its own scoring and out check. |
+| **Career free roam** | 16EF58 (018:3206)<br>16FE48 (018:4275) | create: M<br>update: P | Career only. |
+
+### Custom modes (all N)
+- **Selectable:** Tips, Infection, DestructionWare, Fiesta Roulette and Custom rules ([mutator_presets.h](../src/mutator_presets.h)).
+- **Editor test modes:** tag, cat and mouse, juggernaut ([battle_driver.cpp](../src/battle_driver.cpp)).
+- **Retired:** Battle Royale. Its code is still in [battle_royale.h](../src/battle_royale.h) and [ui_mode_huds.cpp](../src/ui_mode_huds.cpp).
+- **To be rebuilt:** Chain Gang, as a chain race with players chained together.
+- **What `GametypeConfig` already has:** roles, zones, triggers, timed rounds, physics scales, sounds.
+- **What it lacks:** spawn layout, scoring and tie-breaks, win conditions, target rules, AI traits.
+
+### Physics and scoring hidden outside the mode code
+- **Trailer hitch and chain:** 0x1DAE68 (036:3037) and 0x1AD7F8 (028:5292), both P. Stiffness is about 175,197. A trailer breaks at 3.05 m and a chain at 10 m. A broken chain rejoins after 5 s.
+- **Trailer bit in car setup:** 0x185470 (022:1426), M.
+- **Global damage:** `0x3CF190` multiplies every mode's damage value.
+- **Push-Off:** the shared referee has no fall height or gravity rule. "Fallen off" is a flat 2-D outline test.
+- **Derby:** when the last human is out, 0x1440B8 (011:2050) **invents kills and places** for the remaining cars.
+- **Gauntlet:** hunters' scores are random (0x14A170, 012:2297).
+
+---
+
+## 2. Spawn, grid and derby ring
+
+**The retail ring** is 0x1511F0 (013:2577-2710), M:
+
+```
+vertex   = floor(car_index × outline_points / car_count)
+position = outline[vertex] + inward_normal × inset     (2 m, or 5 m for the bus)
+```
+
+There is no arc-length step. Once cars outnumber outline points, some must share a point. If the outline is missing, it switches globally to a straight line between `arena_place_a` and `arena_place_b`.
+
+**The current fix** in [grid_spawn.cpp](../src/grid_spawn.cpp) (N) finds cars within 2.5 m of each other and moves them into rows inside the arena. It does not grow a ring, and if no slot is free the car stays stacked.
+
+**Replacement maths:** walk the outline by distance, and add inner rings only when needed.
+
+```
+ring k inset  = 2 m + k × 7 m
+ring capacity = floor(perimeter_k / 3.2 m)
+add rings until total capacity ≥ cars, then spread cars evenly by distance
+```
+
+A 40 m round arena holds about 74 cars on ring one and 60 on ring two, so 100 cars fit. Small arenas still need the ground check and a clear "too many cars" result.
+
+| Cap that blocks growth | Value | Where |
+|---|---|---|
+| Cars overall (raised from 20) | 128 | [battle_layout.h:36](../src/battle_layout.h#L36) |
+| Cars by human count (1/2/3/4) | 99 / 10 / 4 / 4 | table 0x3F0910, used by 0x12C158 |
+| Outline points | 256 | 0x1511F0 |
+| Battle respawn points | 16 | Battle referee +0x450 |
+| **Bots with route finding** | **12** | [battle_navigation.h:21](../src/battle_navigation.h#L21) |
+| Soccer players per team | 5 | Soccer referee |
+| Survival circles | 8 | 0x1608F8 |
+| Awards list | 20 | [battle_layout.h:133](../src/battle_layout.h#L133) |
+| Different car models loaded | 6 | [mutator_schema.h](../src/mutator_schema.h) |
+
+---
+
+## 3. AI
+
+### Low-level driving (keep separate from intent)
+
+| Job | Address | Status |
+|---|---|---|
+| Steer | 0x18AA80 (023:760) | M |
+| Throttle / brake | 0x18AA70 / 0x18AA68 | P |
+| Handbrake / gear | 0x18AA78 / 0x18AA58 | M |
+| AI car update | 0x1A2D20 (027:895) | P |
+| Arena stuck recovery | 0x144BC0 (011:2849) | M |
+| Race driver | 0x193718, 0x194600, 0x195568 (024) | M |
+| Battle bot driving | [battle_driver.cpp:63](../src/battle_driver.cpp#L63) | N |
+
+### Who decides what
+
+| Brain | Function | How it picks |
+|---|---|---|
+| Driver choice per event | 0x138288 (009:2306), M | By event type. Unknown types get a **driver that does nothing**. |
+| Derby | 0x145498 (011:3504), M | 30% random outline point, 70% random living car |
+| Push-Off, Knock-Out | 0x145718 (011:3696), M | 45 / 30 / 25% dice roll |
+| Race grudge | 0x16BCD0 (017:6586), M | Adds impact² to the attacker's score |
+| Race target | 0x16CB10 (018:813), M | Goes for the worst offender above 50,000 |
+| Race chase length | 0x16C0B0 (018:50), M | Random times, scaled by a driver stat |
+| Race tactic | 0x16CE58 (018:1004), M | Weighted random |
+| Skill | 0x15EA98 (P), 0x15F310 (M) | Difficulty and driver strength |
+| Battle | [battle_driver.cpp](../src/battle_driver.cpp), N | Nearest car, rechosen every 0.65 s |
+| Other arena modes | 141C60, 1500D0, 154670, 1584F0, 15A7D0, 1620B8, M | One driver per mode |
+
+### Why Gauntlet breaks
+
+1. **The result is backwards online.** State 0 means *wrecked*: the game reads its `IsWrecked()` flag and shows "Your car is wrecked". The multi-target code treats 0 as a hearse win ([decomp_asymmetric_events.cpp:1488](../src/decomp_asymmetric_events.cpp#L1488)).
+2. **It runs in every default online Gauntlet.** [match_rules.h:213](../src/match_rules.h#L213) always picks at least one target, which selects this path even with a single hearse.
+3. **The test locks the bug in.** [decomp_asymmetric_events_test.cpp:386](../tests/decomp_asymmetric_events_test.cpp#L386) labels the wreck flag "finished".
+4. **The first wrecked hearse ends the event**, even with others still driving.
+5. **All hunters chase one car.** Eight AI functions read the single target `0x3CD584` directly: 147BF8, 147F10, 148178, 148540, 1485F0, 1486A8, 148838 and 149280.
+6. **No human means no target.** The slot becomes −1, so all-AI games have no hearse to chase.
+7. **Extra targets may not be in hearses.** Targets are the lowest slots, while car models are assigned elsewhere.
+8. **Offline, more than one lap can misjudge.** A hearse wrecked after a completed lap appears to still rank first (0x14A1C8). I inferred this from the lap maths.
+
+### Where `AiTraits` plugs in
+
+| Trait | Arena modes | Races | Battle |
+|---|---|---|---|
+| `aggression` | Dice weights in 145498 and 145718 | Chase length 16C0B0, tactic weights 16CE58 | Speed and rechoose time |
+| `risk_taking` (Kamikaze) | Allow hits near `ringout`; ignore own damage | Raise ram tactic weight | Full speed when badly damaged |
+| `self_preservation` (Survivor) | Prefer open space; hit just often enough to avoid the 30 s idle limit | Raise the cautious tactic weight | Flee when damaged (reuse the Tips flee code) |
+| `intelligence` | Score targets by angle, distance and damage | Skill 15F310, look-ahead settings | Route finding, **plus new obstacle avoidance: none exists** |
+| `grudge_memory` | New per-car table fed by contact 140E18 | Scale 16BCD0, add fading | Same new table |
+
+Keep one native `AiTraits` per car, seeded from the match seed and changeable by `.eodmode` during play. Each brain should return only an intent (target, goal, style), which the driving layer carries out. Online, the host must own every trait change.
+
+---
+
+## 4. Top 5 hidden traps
+
+1. **Single-target globals** `0x3CD584` (22 functions) and `0x3CD8F4` (11 functions). The C++ target list sits beside them and most code ignores it.
+2. **One global referee** (`0x3CF194`, started flag `0x3CF198`, damage `0x3CF190`). It is empty in lap races, so any new hook silently does nothing there.
+3. **Shared arena state** `0x3CD650` and `0x3CD580`. Spawning, ring-outs and AI all read them, and a missing outline flips the spawn mode for good.
+4. **`match_rules::active()`** ([match_rules.h:54](../src/match_rules.h#L54)). One setting switches Gauntlet and Detention to different code, and that path **skips `EOD_DIFF`**.
+5. **Shared random numbers and "human" checks.** Arena AI choices and Gauntlet's invented scores draw from the same random stream, so changing AI changes results. Derby also ends when no *human* is left, which breaks all-AI games.
+
+### Recommended order
+
+Extend the existing tests rather than adding new ones. Each slice also needs a run in the real game.
+
+| # | Slice | Test gate |
+|---|---|---|
+| 1 | **Gauntlet and Detention:** one native target list, correct result | `DecompAsymmetricEvents`, `MultiTargetAsymmetricEvents`: wreck = hunters win; finish = hearse wins; 1 of 3 wrecked = keep going; no humans still gives a target; every live hearse gets a hunter |
+| 2 | **Event contract:** one native interface, including lap races | `DecompRaceTrailerChain`, `netplay_rules`: every event type gets a non-empty contract; same start, out and finish order as today |
+| 3 | **Derby family and ring spawn** | `DecompRaceTrailerChain`: `EOD_DIFF=1` clean at retail counts; at 30, 64, 100 and 128 cars no overlaps and all inside; all-AI derby reaches one winner with no invented kills |
+| 4 | **Arena AI and `AiTraits`** | `battle_driver_controls`: same seed gives same choices; Kamikaze gets more hits and dies sooner than Survivor over many seeds; a mid-match change applies on the next decision |
+| 5 | **Wrangling, Survival, Red Rover** | `DecompAsymmetricEvents`: role counts, timers, ring-outs and ties |
+| 6 | **Lap rules, Trailer, Chain** | `DecompRaceTrailerChain`: Last Man counts per lap; breaks at 3.05 m and 10 m; rejoin at 5 s |
+| 7 | **Race AI traits** | `DecompRaceTrailerChain`: neutral traits match retail choices; grudge rises with hits and fades |
+| 8 | **Battle, CTF, Soccer, Point-to-Point, cut events** | `battle_bot_construction`, `netplay_modes_sync`: more than 16 respawns, more than 12 routed bots, more than 5 per team |
+
+Slice 1 is first because it is a live bug and small. Slice 2 comes before the rest so each mode is rebuilt only once.
+
+---
+
+## Not fully traced
+- What Wrangling's −10 damage value does further down.
+- The exact name of each race tactic.
+- The announcer's per-event table at `0x3D22E0`, and mode-specific cameras beyond the crash camera.
+- The full driving maths inside each arena driver.
+- How many outline points each retail arena has, so I can't say at what car count each one starts stacking.
+
+---
+
+## Corrections
+These replace what the text above says.
+
+- **Inverted flag, what it hit.** `0x2018E0(slot, place)` writes the post-race awards record (only while `0x3D17FC == 4`), not the online result list. Online places come from method +74 through `race_results.cpp` `master_places`, so a single hearse was judged right there. The live online faults were: the first wrecked hearse ended the event, extra hearses and buses were listed as hunters, and every hunter chased one car.
+- **Retail bug, Gauntlet.** `0x149F90` ranks by laps driven > 0, so a hearse wrecked after its first lap came out ahead. Now ranked by state (0 wrecked, 1 finished).
+- **Retail bug, Detention.** `0x166708` gives the bus place 2 when `0x166A38` (percent of runner laps prevented) is above 0, against its own results screen. Now the bus side wins above 0.
+- **All-AI Gauntlet.** The hearse's own part (state 5, `0x148C88`) just races, so an AI hearse works. Only the seat and the target were missing.
+- **Awards record.** `0x2018E0` had no limit: slot 20 and up wrote over the next fields. Capped at `kAwardsEntries` (`tools/recomp.py`, `INJECT_BEFORE`). **Still open:** `0x201938` (whole order at once; Battle, Soccer, Point-to-Point) has the same missing limit, for its count and for the slots it writes.
+- **Stunt Man has no referee.** Its type fails `type & 0x600`; it runs on its own object at `0x3CF1A0`, one person alone.
+
+## How complete is a mode
+`build/eod --agent decomp_score` (MCP tool `decomp_score`, [decomp_score.h](../src/decomp_score.h)) measures it from the sources. The compiler kept each mode in blocks of neighbouring functions, so a mode's own code is a list of address ranges. A function counts once `config/hle.txt` puts C++ in its place. With `mode` it lists what is left, largest first.
+
+A mode is fully decompiled when:
+1. its own percent and `percent_with_shared` are both 100,
+2. every `wrap` has 0 mismatches in its test and in a live race with `EOD_DIFF=<its addresses>`,
+3. every constant and state in it has a plain name.
+
+The tool proves only the first. A live run with `EOD_DIFF` set turns the raised object limits off (`mmo_pools::lifted_enabled`), so use at most 24 cars: 48 end in "PhobList: out of nodes".
+
+## Slice status
+
+### 1. Gauntlet and Detention: done
+- [hunt_targets.h](../src/hunt_targets.h) `hunt::Targets` holds who is hunted, what became of each, and which hunter chases which. Globals `0x3CD584` / `0x3CD8F4` only mirror `lead()`.
+- Targets: cars in the event's chassis ([special_chassis.h](../src/special_chassis.h)), people first, then the first person, then lowest slots. Online the guest keeps an ordinary car in seat 0 and the host has the hearse further back, so a person alone is not proof. `seat_hunted_drivers` in [battle_bots.cpp](../src/battle_bots.cpp) puts AI drivers in the missing hearses and buses.
+- One human target takes the `diff_run` ports; everything else (`extended()`) takes the native rules in [decomp_asymmetric_events.cpp](../src/decomp_asymmetric_events.cpp).
+- Code below `0x147CD0` and the HUD still read the single global. `SeenTarget` sets it per call. Blockades (`0x148838`) follow the lead only.
+
+### 2. Event contract: done
+- [event_contract.h](../src/event_contract.h) `events::kContracts`: all 33 events of the retail list `0x3C3A70` and 6 cut ones, each with referee, start, out, finish, order and who closes it online.
+- `events::over()` and `events::still_in(slot)` answer for the running event, lap races included. They are also the game's own entry points `0x1DA4E8` and `0x1DA528`.
+- Read by `event_completion_mode`, `mode_kind_from_event_type`, `classify_mode`, `race_results.cpp`, `session_start.cpp`, `battle_bots.cpp`.
+- Start, Out, Finish and Order are descriptions so far: placing, update and ranking still run in each referee. Slices 3 to 8 move them behind the contract.

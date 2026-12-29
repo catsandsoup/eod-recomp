@@ -9,7 +9,9 @@
 #include "core/memory.h"
 #include "decomp_asymmetric_events.h"
 #include "ee.h"
+#include "match_rules.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -97,6 +99,11 @@ static int32_t s_stub_wrangle_diff = 1;
 static int32_t s_stub_wrangle_has_ringout = 1;
 static int32_t s_stub_capture_fail_first = 0;
 
+// Gauntlet / Detention runs: per-car wrecked and finished flags, the places handed out, the quarry each driver sees.
+static constexpr uint32_t kHuntCars = 0x00120000u, kHuntCarStride = 0x400u, kHuntCtrlVt = 0x0012F000u, kHuntTactic = 0x0012F100u;
+static bool s_hunting = false;
+static int32_t s_hunt_wrecked[8], s_hunt_finished[8], s_hunt_lap[8], s_hunt_place[8], s_hunt_quarry[8];
+
 static inline uint32_t f_bits(float v) {
     uint32_t u;
     std::memcpy(&u, &v, 4);
@@ -126,6 +133,15 @@ void f_001645B0_orig(void);
 void f_001597E8_orig(void);
 void f_00166F48_orig(void);
 void f_001675C0_orig(void);
+void f_00166A38_orig(void);
+// HUD and message drawing: not generated here, the cases below do not reach it.
+void f_00149D38_orig(void) { std::abort(); }
+void f_00149E20_orig(void) { std::abort(); }
+void f_00149E58_orig(void) { std::abort(); }
+void f_00165F58_orig(void) { std::abort(); }
+void f_001660A0_orig(void) { std::abort(); }
+void f_00166918_orig(void) { std::abort(); }
+void f_002112E8(void) { std::abort(); }
 
 void ee_service_interrupts(void) { std::abort(); }
 
@@ -179,6 +195,16 @@ void ee_call(uint32_t target) {
         // Battle respawn: ctrl vt+0x38 / phys+0x50
         record_call(target, 2);
         g_ee.r[2].sd[0] = 0;
+    } else if (target == 0x00310030u) {  // controller vt+0x3C: IsWrecked
+        g_ee.r[2].sd[0] = s_hunt_wrecked[MEM_LW(g_ee.r[4].uw[0] + 4u)];
+    } else if (target == 0x00310034u) {  // controller vt+0x10: driver status {+0 lap, +80 == 3 once finished}
+        const uint32_t slot = MEM_LW(g_ee.r[4].uw[0] + 4u), st = kHuntCars + slot * kHuntCarStride + 0x300u;
+        MEM_SW(st, static_cast<uint32_t>(s_hunt_lap[slot]));
+        MEM_SW(st + 80u, s_hunt_finished[slot] ? 3u : 1u);
+        g_ee.r[2].sd[0] = static_cast<int32_t>(st);
+    } else if (target == 0x00310038u) {  // a tactic of the computer drivers: drive(tactic, out, out, slot, ..)
+        s_hunt_quarry[g_ee.r[7].uw[0]] = static_cast<int32_t>(MEM_LW(decomp_asymmetric::kGauntletSlotAddr));
+        g_ee.r[2].sd[0] = 1;
     } else {
         std::fprintf(stderr, "Unexpected ee_call target %08x\n", target);
         std::abort();
@@ -410,6 +436,14 @@ void f_00167E30(void) {
 }
 void f_00179A08(void) {
     record_call(0x00179A08u, 1);
+    if (s_hunting) {
+        const uint32_t slot = g_ee.r[4].uw[0], car = kHuntCars + slot * kHuntCarStride;
+        MEM_SW(car + 608u, car + 0x280u);
+        MEM_SW(car + 0x280u, kHuntCtrlVt);
+        MEM_SW(car + 0x284u, slot);
+        g_ee.r[2].sd[0] = static_cast<int32_t>(car);
+        return;
+    }
     g_ee.r[2].sd[0] = static_cast<int32_t>(kCarBase);
 }
 void f_0018A968(void) {
@@ -440,18 +474,23 @@ void f_00138178(void) { std::abort(); }
 void f_0013A950(void) { std::abort(); }
 void f_0013ABF0(void) { std::abort(); }
 void f_0013EA08(void) { std::abort(); }
-void f_0014A1C8(void) { std::abort(); }
+void f_0014A1C8(void) { g_ee.r[2].sd[0] = (s_hunt_lap[MEM_LW(decomp_asymmetric::kGauntletSlotAddr)] - 1) * 50; }  // 2 laps
+void f_001BC348(void) { g_ee.r[2].sd[0] = 6; }
+void f_00148E90(void) {}
+void f_00148EC0(void) { MEM_SW(g_ee.r[4].uw[0], 7u); }
+void f_00148ED8(void) { std::abort(); }
+void f_00148FB0(void) { std::abort(); }
+void f_001DA580(void) { g_ee.r[2].sd[0] = 1; }
 void f_001657D0(void) { std::abort(); }
 void f_00165B80(void) { std::abort(); }
-void f_00166A38(void) { std::abort(); }
 void f_00178DB0(void) { std::abort(); }
-void f_001BBED0(void) { std::abort(); }
-void f_001BC2B0(void) { std::abort(); }
-void f_001BC2C0(void) { std::abort(); }
-void f_001BC328(void) { std::abort(); }
+void f_001BBED0(void) { f_00179A08(); g_ee.r[2].sd[0] += 0x280; }
+void f_001BC2B0(void) { g_ee.r[2].sd[0] = 2; }
+void f_001BC2C0(void) { g_ee.r[2].sd[0] = s_hunt_lap[g_ee.r[4].uw[0]]; }
+void f_001BC328(void) { g_ee.r[2].sd[0] = s_hunt_finished[g_ee.r[4].uw[0]]; }
 void f_001D95D0(void) { std::abort(); }
 void f_001DA528(void) { std::abort(); }
-void f_002018E0(void) { std::abort(); }
+void f_002018E0(void) { s_hunt_place[g_ee.r[4].uw[0]] = g_ee.r[5].sw[0]; }
 }  // extern "C"
 
 static void check(bool ok, const char *msg) {
@@ -606,8 +645,8 @@ int main() {
         MEM_SW(kStubHeapCursorAddr, kHeapBase);
         reset_regs();
         g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
-        verify_exact("GauntletMaster_no_human", f_00147920, f_00147920_orig, kMemLo, kMemHi);
-        check(static_cast<int32_t>(MEM_LW(decomp_asymmetric::kGauntletSlotAddr)) == -1, "gauntlet ai -> -1");
+        f_00147920();  // the original leaves -1 here: an event without a hearse
+        check(MEM_LW(decomp_asymmetric::kGauntletSlotAddr) == 0u && decomp_asymmetric::is_gauntlet_target(0), "no humans still picks a hearse");
 
         setup_desc(3, types_h0);
         MEM_SW(kStubHeapCursorAddr, kHeapBase);
@@ -642,8 +681,8 @@ int main() {
         MEM_SW(kStubHeapCursorAddr, kHeapBase);
         reset_regs();
         g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
-        verify_exact("DetentionMaster_no_human", f_00165D20, f_00165D20_orig, kMemLo, kMemHi);
-        check(static_cast<int32_t>(MEM_LW(decomp_asymmetric::kDetentionBusSlotAddr)) == -1, "detention ai -> -1");
+        f_00165D20();
+        check(MEM_LW(decomp_asymmetric::kDetentionBusSlotAddr) == 0u && decomp_asymmetric::is_detention_target(0), "no humans still picks a bus");
 
         setup_desc(3, types_h1);
         MEM_SW(kStubHeapCursorAddr, kHeapBase);
@@ -651,6 +690,116 @@ int main() {
         g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
         verify_exact("DetentionMaster_human_slot1", f_00165D20, f_00165D20_orig, kMemLo, kMemHi);
         check(MEM_LW(decomp_asymmetric::kDetentionBusSlotAddr) == 1u, "detention human 1");
+    }
+
+    // -------------------------------------------------------------------------
+    // 2b. Gauntlet and Detention played out: the generated originals with one target, the native rules with several
+    // -------------------------------------------------------------------------
+    {
+        s_hunting = true;
+        MEM_SW(kHuntCtrlVt + 0x3Cu, 0x00310030u);
+        MEM_SW(kHuntCtrlVt + 0x10u, 0x00310034u);
+        MEM_SW(kHuntTactic, kHuntTactic + 0x10u);
+        MEM_SW(kHuntTactic + 0x20u, 0x00310038u);
+        const uint32_t types[] = {0x51u, 0x50u, 0x51u, 0x51u, 0x51u, 0x51u};
+        const auto start = [&](void (*ctor)(void), int targets) {
+            match_rules::Rules rules{};
+            rules.targets = targets;
+            match_rules::set_active(rules);
+            for (int i = 0; i < 8; ++i) s_hunt_wrecked[i] = s_hunt_finished[i] = s_hunt_place[i] = 0, s_hunt_lap[i] = 1;
+            setup_desc(6, types);
+            MEM_SW(kStubHeapCursorAddr, kHeapBase);
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(kDescBase);
+            ctor();
+            return g_ee.r[2].uw[0];
+        };
+        const auto call = [&](void (*fn)(void), uint32_t a0, uint32_t a1 = 0) {
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(a0);
+            g_ee.r[5].sd[0] = static_cast<int32_t>(a1);
+            fn();
+        };
+        const auto sides = [&](std::vector<int> winners) {
+            bool ok = true;
+            for (int i = 0; i < 6; ++i) ok = ok && s_hunt_place[i] == (std::find(winners.begin(), winners.end(), i) != winners.end() ? 1 : 2);
+            return ok;
+        };
+        const uint32_t results = 0x0012E000u;
+        const auto row = [&](uint32_t slot, uint32_t at) { return static_cast<int32_t>(MEM_LW(results + 0x10u + slot * 12u + at)); };
+
+        for (const bool wrecked : {true, false}) {
+            const uint32_t m = start(f_00147920, 0);
+            MEM_SW(m + decomp_asymmetric::kGauntletOffState, 2u);
+            call(f_00149F90, m);
+            check(MEM_LW(m + decomp_asymmetric::kGauntletOffState) == 2u && !s_hunt_place[1], "one hearse drives: keep going");
+            s_hunt_lap[1] = wrecked ? 2 : 3;
+            (wrecked ? s_hunt_wrecked : s_hunt_finished)[1] = 1;
+            call(f_00149F90, m);
+            check(wrecked ? sides({0, 2, 3, 4, 5}) : sides({1}), wrecked ? "wreck = hunters win" : "finish = hearse wins");
+            call(f_00149AD8, m, results);
+            check(row(1, 4) == (wrecked ? 50 : 100) && row(1, 8) == 0 && row(0, 8) == 1, "one hearse: results rows");
+        }
+        {
+            const uint32_t m = start(f_00147920, 3);  // cars 1, 0, 2
+            MEM_SW(m + decomp_asymmetric::kGauntletOffState, 2u);
+            s_hunt_wrecked[1] = 1;
+            call(f_00149F90, m);
+            check(MEM_LW(m + decomp_asymmetric::kGauntletOffState) == 2u && !s_hunt_place[1], "1 of 3 wrecked = keep going");
+
+            // The original drivers' code (0x147BF8, 0x147CD0): hearses get the hearse's part, each hunter its own quarry.
+            const uint32_t mgr = 0x0012C000u, tactics = mgr + 0xC10u;
+            for (uint32_t i = 0; i < 6; ++i) MEM_SW(tactics + i * 8u, kHuntTactic);
+            call(f_00147BF8, mgr);
+            for (uint32_t s = 0; s < 6; ++s) check(MEM_LW(mgr + 8u + s * 0x18u) == (s < 3 ? 5u : 7u), "hearses drive as hearses");
+            int hunted[6] = {};
+            for (uint32_t s = 3; s < 6; ++s) {
+                MEM_SW(mgr + 8u + s * 0x18u, 0u);  // on the first tactic
+                reset_regs();
+                g_ee.r[4].sd[0] = static_cast<int32_t>(mgr);
+                g_ee.r[5].sd[0] = static_cast<int32_t>(mgr + 0xF00u);
+                g_ee.r[6].sd[0] = static_cast<int32_t>(mgr + 0xF10u);
+                g_ee.r[7].sd[0] = static_cast<int32_t>(s);
+                g_ee.r[8].sd[0] = static_cast<int32_t>(mgr + 0xF20u);
+                g_ee.r[9].sd[0] = static_cast<int32_t>(mgr + 0xF30u);
+                f_00147CD0();
+                ++hunted[s_hunt_quarry[s]];
+            }
+            check(hunted[0] >= 1 && hunted[2] >= 1 && hunted[1] == 0, "every live hearse gets a hunter");
+
+            s_hunt_lap[2] = 3;
+            s_hunt_finished[2] = s_hunt_wrecked[0] = 1;
+            call(f_00149F90, m);
+            check(MEM_LW(m + decomp_asymmetric::kGauntletOffState) == 1u && sides({0, 1, 2}), "3 hearses, one home = hearses win");
+            call(f_00149AD8, m, results);
+            check(row(2, 4) == 100 && row(0, 4) == 0 && !row(0, 8) && !row(1, 8) && !row(2, 8) && row(3, 8) == 1, "3 hearses: results rows");
+        }
+        for (const int buses : {0, 2}) for (const bool wrecked : {true, false}) {
+            const uint32_t m = start(f_00165D20, buses);  // bus 1, or buses 1 and 0
+            for (uint32_t i = 0; i < 5; ++i) MEM_SW(m + 12u + i * 4u, 0u);  // the work of 0x165E10, a stub here
+            std::memset(g_ram + MEM_LW(m + 4u), 0, 6u * 16u);
+            for (int i = 0; i < 6; ++i) if (!decomp_asymmetric::is_detention_target(i)) (wrecked ? s_hunt_wrecked : s_hunt_finished)[i] = 1, s_hunt_lap[i] = wrecked ? 1 : 3;
+            for (int tick = 0; tick < 2; ++tick) call(f_00166708, m);
+            check(MEM_LW(m + 16u) == 1u, "detention over");
+            check(sides(buses ? (wrecked ? std::vector{0, 1} : std::vector{2, 3, 4, 5}) : (wrecked ? std::vector{1} : std::vector{0, 2, 3, 4, 5})),
+                  wrecked ? "runners wrecked = the bus side wins" : "runners home = the runners win");
+            call(f_001662B8, m, results);
+            check(row(1, 4) == (wrecked ? 100 : 0) && row(0, 8) == (buses ? 0 : 1) && row(5, 8) == 1, "detention results rows");
+        }
+        start(f_00165D20, 0);
+        for (const uint32_t driven : {0u, 1u, 2u}) {
+            const uint32_t m = 0x0012D000u, tab = m + 0x40u;
+            MEM_SW(m + 4u, tab);
+            MEM_SW(m + 8u, 6u);
+            MEM_SW(m + 32u, 2u);
+            for (uint32_t i = 0; i < 6; ++i) MEM_SW(tab + i * 16u + 8u, i % 2 ? driven : 1u);
+            reset_regs();
+            g_ee.r[4].sd[0] = static_cast<int32_t>(m);
+            verify_exact("DetentionScore", f_00166A38, f_00166A38_orig, kMemLo, kMemHi);
+        }
+        match_rules::set_active({});
+        decomp_asymmetric::clear_multitarget_state();
+        s_hunting = false;
     }
 
     // -------------------------------------------------------------------------

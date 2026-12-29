@@ -18,6 +18,7 @@
 #pragma once
 
 #include "battle_layout.h"
+#include "hunt_targets.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -132,23 +133,9 @@ inline constexpr uint32_t kEventMasterPtrAddr      = 0x003CF194u; // g_EventMast
 // ---- Soccer inline slot capacity ----
 inline constexpr uint32_t kSoccerInlineSlotsPerTeam = 5u;
 
-// ---- Multi-target runtime state (header-only inline so hle_lod.cpp / tests have zero extra link deps) ----
-inline std::array<bool, battle_layout::kMaxCars> &gauntlet_targets() {
-    static std::array<bool, battle_layout::kMaxCars> t{};
-    return t;
-}
-inline std::array<bool, battle_layout::kMaxCars> &detention_targets() {
-    static std::array<bool, battle_layout::kMaxCars> t{};
-    return t;
-}
-inline int32_t &gauntlet_target_count() {
-    static int32_t n = 0;
-    return n;
-}
-inline int32_t &detention_target_count() {
-    static int32_t n = 0;
-    return n;
-}
+// ---- Who is hunted (header-only inline so hle_lod.cpp / tests have zero extra link deps) ----
+inline hunt::Targets &gauntlet_hunt() { static hunt::Targets t; return t; }
+inline hunt::Targets &detention_hunt() { static hunt::Targets t; return t; }
 struct SoccerExtraSlot {
     int32_t participant_slot = -1;
     uint32_t team = 0;
@@ -163,21 +150,15 @@ inline int32_t &soccer_ball_count() {
     return n;
 }
 inline void clear_multitarget_state() {
-    gauntlet_targets().fill(false);
-    detention_targets().fill(false);
-    gauntlet_target_count() = 0;
-    detention_target_count() = 0;
+    gauntlet_hunt().clear();
+    detention_hunt().clear();
     soccer_extra_slots().clear();
     soccer_ball_count() = 1;
 }
-inline bool is_gauntlet_target(int32_t slot) {
-    if (slot < 0 || static_cast<uint32_t>(slot) >= battle_layout::kMaxCars) return false;
-    return gauntlet_targets()[static_cast<size_t>(slot)];
-}
-inline bool is_detention_target(int32_t slot) {
-    if (slot < 0 || static_cast<uint32_t>(slot) >= battle_layout::kMaxCars) return false;
-    return detention_targets()[static_cast<size_t>(slot)];
-}
+inline int32_t gauntlet_target_count() { return gauntlet_hunt().count(); }
+inline int32_t detention_target_count() { return detention_hunt().count(); }
+inline bool is_gauntlet_target(int32_t slot) { return gauntlet_hunt().has(slot); }
+inline bool is_detention_target(int32_t slot) { return detention_hunt().has(slot); }
 
 }  // namespace decomp_asymmetric
 
@@ -187,6 +168,17 @@ extern "C" {
 
 void f_00147920(void);  // GauntletMaster::GauntletMaster
 void f_00147AF0(void);  // GauntletAI::isTargetSlot
+void f_00147BF8(void);  // GauntletAI::reset
+void f_00147CD0(void);  // GauntletAI::driveCar
+void f_00149AD8(void);  // GauntletMaster::finalResults
+void f_00149D38(void);  // GauntletMaster::drawHud
+void f_00149E20(void);  // GauntletMaster::hudFlags
+void f_00149E58(void);  // GauntletMaster::resultMessage
+void f_00165F58(void);  // DetentionMaster::drawHud
+void f_001660A0(void);  // DetentionMaster::resultMessage
+void f_001662B8(void);  // DetentionMaster::finalResults
+void f_00166918(void);  // DetentionMaster::hudFlags
+void f_00166A38(void);  // DetentionMaster::score
 void f_00149A10(void);  // GauntletMaster::HasFlashingLight
 void f_00149BF8(void);  // GauntletMaster::dmgScale
 void f_00149C20(void);  // GauntletMaster::spawnPose
