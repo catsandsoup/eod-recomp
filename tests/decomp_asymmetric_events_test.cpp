@@ -162,7 +162,7 @@ void ee_call(uint32_t target) {
 
 // ---- Stubs for _orig (not exercised when EOD_DIFF is off, required for link) ----
 void f_00147920_orig(void) {}
-void f_0015A4E8_orig(void) {}
+void port_0015A4E8(void) {}
 void f_00147AF0_orig(void) {}
 void f_00149A10_orig(void) {}
 void f_00149BF8_orig(void) {}
@@ -174,12 +174,12 @@ void f_00165D20_orig(void) {}
 // The computer drivers' brain reads its quarry from 0x3CD584; the HUD and messages read "is it me?" from there.
 static uint32_t s_seen_target = 0;
 static void see_gauntlet(void) { s_seen_target = MEM_LW(decomp_asymmetric::kGauntletSlotAddr); }
-void f_00147BF8_orig(void) {}
-void f_00147CD0_orig(void) { see_gauntlet(); }
-void f_00149AD8_orig(void) {}
-void f_00149D38_orig(void) { see_gauntlet(); }
-void f_00149E20_orig(void) { see_gauntlet(); }
-void f_00149E58_orig(void) { see_gauntlet(); }
+void port_00147BF8(void) {}
+void port_00147CD0(void) { see_gauntlet(); }
+void port_00149AD8(void) {}
+void port_00149D38(void) { see_gauntlet(); }
+void port_00149E20(void) { see_gauntlet(); }
+void port_00149E58(void) { see_gauntlet(); }
 void f_00165F58_orig(void) {}
 void f_001660A0_orig(void) {}
 void f_001662B8_orig(void) {}
