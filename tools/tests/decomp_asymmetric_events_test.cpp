@@ -138,9 +138,14 @@ void f_00166F48_orig(void);
 void f_001675C0_orig(void);
 void f_00166A38_orig(void);
 // HUD and message drawing: not generated here, the cases below do not reach it.
-void f_00149D38_orig(void) { std::abort(); }
-void f_00149E20_orig(void) { std::abort(); }
-void f_00149E58_orig(void) { std::abort(); }
+// The ports of src/decomp/ have a test of their own; the native code around them gets the originals here.
+void f_00147BF8_orig(void); void port_00147BF8(void) { f_00147BF8_orig(); }
+void f_00147CD0_orig(void); void port_00147CD0(void) { f_00147CD0_orig(); }
+void f_00149AD8_orig(void); void port_00149AD8(void) { f_00149AD8_orig(); }
+void f_0015A4E8_orig(void); void port_0015A4E8(void) { f_0015A4E8_orig(); }
+void port_00149D38(void) { std::abort(); }
+void port_00149E20(void) { std::abort(); }
+void port_00149E58(void) { std::abort(); }
 void f_002112E8(void) { record_call(0x002112E8u, 1); g_ee.r[2].sd[0] = g_ee.r[4].sw[0] - 100; }  // viewport 100 + n shows car n
 #define DETENTION(X) X(166468) X(165E88) X(165F08) X(165F58) X(1660A0) X(166918) X(1662B8) X(165C98) X(165CE8) X(165E80) X(165EC0) X(165ED0) X(165ED8) X(165EF0) X(166200) X(166208) X(166218) X(1663D8) X(166438) X(166460) X(166950) X(1669A8) X(1669B0) X(1669B8) X(1669C0) X(1669C8) X(1669D0) X(1669D8) X(166A00) X(166AF8)
 #define DECLARE(n) void f_00##n(void); void f_00##n##_orig(void);

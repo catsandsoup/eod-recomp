@@ -30,21 +30,1299 @@
 0012F4F0 RngNextSignedFloat [V]  # Advances primary LCG (g_RngState0) and returns signed float -> docs/INDEX.md
 001323E8 ResLoadAsset [V]  # Loads asset from mounted .car/.trk/.res archive into memory pool -> docs/LOD_CULLING_INVESTIGATION.md
 00134A70 TrackRelocateSectionTable [I]  # Relocates loaded track section pointers in place -> docs/BATTLE_RECOVERY.md
+00137A68 AiLine_137A68 [I]  # src/decomp/ai_racing_line.cpp; uses "ai: Can't load centerline", "ai: no shortcut racing line found, short", "ai: no backward racing line found, fwd/b"
+00137BB8 AiLine_137BB8 [I]  # src/decomp/ai_racing_line.cpp; uses "greenflag_lon", "flag_offset", "rtt_greenflag_lon"
+00137ED8 AiLine_137ED8 [I]  # src/decomp/ai_racing_line.cpp
+00137FC0 AiLine_137FC0 [I]  # src/decomp/ai_racing_line.cpp
+001380B0 AiLine_1380B0 [I]  # src/decomp/ai_racing_line.cpp
+00138170 AiLine_138170 [I]  # src/decomp/ai_racing_line.cpp
+00138178 AiLine_138178 [I]  # src/decomp/ai_racing_line.cpp
 00138288 DriverFactoryCreate [V]  # Creates human/AI/null driver controller for a participant slot -> docs/GAMEPLAY_MODS_RE.md
+001384C0 AiLine_1384C0 [I]  # src/decomp/ai_racing_line.cpp; uses "AIDriver", "LocalCar (ai)"
+00138578 AiLine_138578 [I]  # src/decomp/ai_racing_line.cpp
+001385B0 AiLine_1385B0 [I]  # src/decomp/ai_racing_line.cpp; uses "rtt_pack_lon"
+001385F8 AiLine_1385F8 [I]  # src/decomp/ai_racing_line.cpp
+00138608 AiLine_138608 [I]  # src/decomp/ai_racing_line.cpp; uses "ParkDriver"
+00138648 AiLine_138648 [I]  # src/decomp/ai_racing_line.cpp; uses "ParkDriver"
+00138680 AiLine_138680 [I]  # src/decomp/ai_racing_line.cpp; uses "NullDriver"
+001386B8 AiLine_1386B8 [I]  # src/decomp/ai_racing_line.cpp
+001386D8 AiLine_1386D8 [I]  # src/decomp/ai_racing_line.cpp
+001386F8 AiLine_1386F8 [I]  # src/decomp/ai_racing_line.cpp; uses "AIDriver"
+00138728 AiLine_138728 [I]  # src/decomp/ai_racing_line.cpp
+00138738 AiLine_138738 [I]  # src/decomp/ai_racing_line.cpp
+00138780 AiLine_138780 [I]  # src/decomp/ai_racing_line.cpp
+00138788 AiLine_138788 [I]  # src/decomp/ai_racing_line.cpp
+001387A8 AiLine_1387A8 [I]  # src/decomp/ai_racing_line.cpp
+001387D8 AiLine_1387D8 [I]  # src/decomp/ai_racing_line.cpp
+00138890 AiLine_138890 [I]  # src/decomp/ai_racing_line.cpp
+001388A0 AiLine_1388A0 [I]  # src/decomp/ai_racing_line.cpp
+00138938 AiLine_138938 [I]  # src/decomp/ai_racing_line.cpp
+00138978 AiLine_138978 [I]  # src/decomp/ai_racing_line.cpp
+001389B0 AiLine_1389B0 [I]  # src/decomp/ai_racing_line.cpp; uses "#%3d", "#GST", "#PCE"
+00138AD8 AiLine_138AD8 [I]  # src/decomp/ai_racing_line.cpp; uses "#GST", "#PCE", "#WRK"
+00138BE0 AiLine_138BE0 [I]  # src/decomp/ai_racing_line.cpp
+00138C10 AiLine_138C10 [I]  # src/decomp/ai_racing_line.cpp; uses "pit_over"
+00138C60 AiLine_138C60 [I]  # src/decomp/ai_racing_line.cpp
+00138C70 AiLine_138C70 [I]  # src/decomp/ai_racing_line.cpp
+00138D10 AiLine_138D10 [I]  # src/decomp/ai_racing_line.cpp; uses "yes"
+00138D58 AiLine_138D58 [I]  # src/decomp/ai_racing_line.cpp
+00138DA0 AiLine_138DA0 [I]  # src/decomp/ai_racing_line.cpp; uses "pit_side", "pit_side_2"
+00138E08 AiLine_138E08 [I]  # src/decomp/ai_racing_line.cpp
+00138E18 AiLine_138E18 [I]  # src/decomp/ai_racing_line.cpp
+00138E68 AiLine_138E68 [I]  # src/decomp/ai_racing_line.cpp
+00138E70 AiLine_138E70 [I]  # src/decomp/ai_racing_line.cpp
+00138E90 AiLine_138E90 [I]  # src/decomp/ai_racing_line.cpp
+00138EC8 AiLine_138EC8 [I]  # src/decomp/ai_racing_line.cpp
+00138EE8 AiLine_138EE8 [I]  # src/decomp/ai_racing_line.cpp
+00138F00 AiLine_138F00 [I]  # src/decomp/ai_racing_line.cpp
+00138F60 AiLine_138F60 [I]  # src/decomp/ai_racing_line.cpp
+00138F70 AiLine_138F70 [I]  # src/decomp/ai_racing_line.cpp
+00138FB0 AiLine_138FB0 [I]  # src/decomp/ai_racing_line.cpp
+00138FE8 AiLine_138FE8 [I]  # src/decomp/ai_racing_line.cpp
+00139038 AiLine_139038 [I]  # src/decomp/ai_racing_line.cpp
+001390C0 AiLine_1390C0 [I]  # src/decomp/ai_racing_line.cpp
+00139110 AiLine_139110 [I]  # src/decomp/ai_racing_line.cpp
+00139120 AiLine_139120 [I]  # src/decomp/ai_racing_line.cpp
+00139130 AiLine_139130 [I]  # src/decomp/ai_racing_line.cpp
+00139140 AiLine_139140 [I]  # src/decomp/ai_racing_line.cpp
+00139150 AiLine_139150 [I]  # src/decomp/ai_racing_line.cpp
+00139160 AiLine_139160 [I]  # src/decomp/ai_racing_line.cpp
+00139168 AiLine_139168 [I]  # src/decomp/ai_racing_line.cpp
+00139170 AiLine_139170 [I]  # src/decomp/ai_racing_line.cpp
+00139178 AiLine_139178 [I]  # src/decomp/ai_racing_line.cpp
+00139180 AiLine_139180 [I]  # src/decomp/ai_racing_line.cpp
+00139188 AiLine_139188 [I]  # src/decomp/ai_racing_line.cpp
+001391D8 AiLine_1391D8 [I]  # src/decomp/ai_racing_line.cpp
+001391E0 AiLine_1391E0 [I]  # src/decomp/ai_racing_line.cpp
+001391E8 AiLine_1391E8 [I]  # src/decomp/ai_racing_line.cpp
+00139210 AiLine_139210 [I]  # src/decomp/ai_racing_line.cpp
+00139218 AiLine_139218 [I]  # src/decomp/ai_racing_line.cpp
+00139220 AiLine_139220 [I]  # src/decomp/ai_racing_line.cpp
+00139228 AiLine_139228 [I]  # src/decomp/ai_racing_line.cpp
+00139230 AiLine_139230 [I]  # src/decomp/ai_racing_line.cpp
+00139238 AiLine_139238 [I]  # src/decomp/ai_racing_line.cpp
+00139240 AiLine_139240 [I]  # src/decomp/ai_racing_line.cpp
+00139248 AiLine_139248 [I]  # src/decomp/ai_racing_line.cpp
+00139250 AiLine_139250 [I]  # src/decomp/ai_racing_line.cpp
+00139258 AiLine_139258 [I]  # src/decomp/ai_racing_line.cpp
+00139260 AiLine_139260 [I]  # src/decomp/ai_racing_line.cpp
+00139268 AiLine_139268 [I]  # src/decomp/ai_racing_line.cpp
+00139270 AiLine_139270 [I]  # src/decomp/ai_racing_line.cpp
+00139278 AiLine_139278 [I]  # src/decomp/ai_racing_line.cpp
+00139280 AiLine_139280 [I]  # src/decomp/ai_racing_line.cpp
+00139288 AiLine_139288 [I]  # src/decomp/ai_racing_line.cpp
+00139290 AiLine_139290 [I]  # src/decomp/ai_racing_line.cpp
+00139298 AiLine_139298 [I]  # src/decomp/ai_racing_line.cpp
+001392A0 AiLine_1392A0 [I]  # src/decomp/ai_racing_line.cpp
+001392A8 AiLine_1392A8 [I]  # src/decomp/ai_racing_line.cpp
+001392B0 AiLine_1392B0 [I]  # src/decomp/ai_racing_line.cpp
+001392B8 AiLine_1392B8 [I]  # src/decomp/ai_racing_line.cpp
+001392C8 AiLine_1392C8 [I]  # src/decomp/ai_racing_line.cpp
+001392D0 AiLine_1392D0 [I]  # src/decomp/ai_racing_line.cpp
+001392D8 AiLine_1392D8 [I]  # src/decomp/ai_racing_line.cpp
+001392E0 AiLine_1392E0 [I]  # src/decomp/ai_racing_line.cpp; uses "idriver: SetCar not overridden"
+001392F0 AiLine_1392F0 [I]  # src/decomp/ai_racing_line.cpp
+00139318 AiLine_139318 [I]  # src/decomp/ai_racing_line.cpp
+00139380 AiLine_139380 [I]  # src/decomp/ai_racing_line.cpp
+00139388 AiLine_139388 [I]  # src/decomp/ai_racing_line.cpp
+001393D0 AiLine_1393D0 [I]  # src/decomp/ai_racing_line.cpp; uses "ideal: match inf tri overflow at %.2f, %", "ideal: on track inf tri overflow at %.2f"
+00139968 AiLine_139968 [I]  # src/decomp/ai_racing_line.cpp
+00139B60 AiLine_139B60 [I]  # src/decomp/ai_racing_line.cpp
+00139E10 AiLine_139E10 [I]  # src/decomp/ai_racing_line.cpp
+0013A080 AiLine_13A080 [I]  # src/decomp/ai_racing_line.cpp
+0013A2B0 AiLine_13A2B0 [I]  # src/decomp/ai_racing_line.cpp; uses "Centerline: Can't load centerline (type "
+0013A3A0 AiLine_13A3A0 [I]  # src/decomp/ai_racing_line.cpp
+0013A950 AiLine_13A950 [I]  # src/decomp/ai_racing_line.cpp; uses "CenterLine::convert_meters_to_ilpos(%f/%"
+0013AAE8 AiLine_13AAE8 [I]  # src/decomp/ai_racing_line.cpp
+0013ABF0 AiLine_13ABF0 [I]  # src/decomp/ai_racing_line.cpp; uses "ideal: WARNING, calculating lane latitud"
+0013AD10 AiLine_13AD10 [I]  # src/decomp/ai_racing_line.cpp; uses "line_basename"
+0013ADC0 AiLine_13ADC0 [I]  # src/decomp/ai_racing_line.cpp
+0013AE10 AiLine_13AE10 [I]  # src/decomp/ai_racing_line.cpp
+0013AE50 AiLine_13AE50 [I]  # src/decomp/ai_racing_line.cpp
+0013AE88 AiLine_13AE88 [I]  # src/decomp/ai_racing_line.cpp
+0013AED0 AiLine_13AED0 [I]  # src/decomp/ai_racing_line.cpp
+0013AF20 AiLine_13AF20 [I]  # src/decomp/ai_racing_line.cpp
+0013AF48 AiLine_13AF48 [I]  # src/decomp/ai_racing_line.cpp
+0013AFC0 AiLine_13AFC0 [I]  # src/decomp/ai_racing_line.cpp
+0013B0B8 AiLine_13B0B8 [I]  # src/decomp/ai_racing_line.cpp
+0013B0D0 AiLine_13B0D0 [I]  # src/decomp/ai_racing_line.cpp
+0013B130 AiLine_13B130 [I]  # src/decomp/ai_racing_line.cpp
+0013B198 AiLine_13B198 [I]  # src/decomp/ai_racing_line.cpp
+0013B210 AiLine_13B210 [I]  # src/decomp/ai_racing_line.cpp
+0013B268 AiLine_13B268 [I]  # src/decomp/ai_racing_line.cpp
+0013B2F0 AiLine_13B2F0 [I]  # src/decomp/ai_racing_line.cpp
+0013B358 AiLine_13B358 [I]  # src/decomp/ai_racing_line.cpp
+0013B3B0 AiLine_13B3B0 [I]  # src/decomp/ai_racing_line.cpp
+0013B408 AiLine_13B408 [I]  # src/decomp/ai_racing_line.cpp
+0013B518 AiLine_13B518 [I]  # src/decomp/ai_racing_line.cpp
+0013B5D0 AiLine_13B5D0 [I]  # src/decomp/ai_racing_line.cpp; uses "dlatlong:times"
+0013B610 AiLine_13B610 [I]  # src/decomp/ai_racing_line.cpp
+0013B698 AiLine_13B698 [I]  # src/decomp/ai_racing_line.cpp
+0013B6A8 AiLine_13B6A8 [I]  # src/decomp/ai_racing_line.cpp
+0013B7C0 AiLine_13B7C0 [I]  # src/decomp/ai_racing_line.cpp
+0013B850 AiLine_13B850 [I]  # src/decomp/ai_racing_line.cpp
+0013B868 AiLine_13B868 [I]  # src/decomp/ai_racing_line.cpp
+0013B8B0 AiLine_13B8B0 [I]  # src/decomp/ai_racing_line.cpp
+0013B8F8 AiLine_13B8F8 [I]  # src/decomp/ai_racing_line.cpp
+0013B908 AiLine_13B908 [I]  # src/decomp/ai_racing_line.cpp
+0013B910 AiLine_13B910 [I]  # src/decomp/ai_racing_line.cpp
+0013B948 AiLine_13B948 [I]  # src/decomp/ai_racing_line.cpp
+0013B9C8 AiLine_13B9C8 [I]  # src/decomp/ai_racing_line.cpp
+0013B9D0 AiLine_13B9D0 [I]  # src/decomp/ai_racing_line.cpp
+0013B9D8 AiLine_13B9D8 [I]  # src/decomp/ai_racing_line.cpp
+0013B9E0 AiLine_13B9E0 [I]  # src/decomp/ai_racing_line.cpp
+0013B9E8 AiLine_13B9E8 [I]  # src/decomp/ai_racing_line.cpp
+0013B9F0 AiLine_13B9F0 [I]  # src/decomp/ai_racing_line.cpp
+0013B9F8 AiLine_13B9F8 [I]  # src/decomp/ai_racing_line.cpp
+0013BA08 AiLine_13BA08 [I]  # src/decomp/ai_racing_line.cpp
+0013BA18 AiLine_13BA18 [I]  # src/decomp/ai_racing_line.cpp
+0013BA88 AiLine_13BA88 [I]  # src/decomp/ai_racing_line.cpp
+0013BA98 AiLine_13BA98 [I]  # src/decomp/ai_racing_line.cpp
+0013BAC0 AiLine_13BAC0 [I]  # src/decomp/ai_racing_line.cpp
+0013BAC8 AiLine_13BAC8 [I]  # src/decomp/ai_racing_line.cpp
+0013BAD0 AiLine_13BAD0 [I]  # src/decomp/ai_racing_line.cpp
+0013BB10 AiLine_13BB10 [I]  # src/decomp/ai_racing_line.cpp
+0013BB50 AiLine_13BB50 [I]  # src/decomp/ai_racing_line.cpp
+0013BB58 AiLine_13BB58 [I]  # src/decomp/ai_racing_line.cpp
+0013BB60 AiLine_13BB60 [I]  # src/decomp/ai_racing_line.cpp
+0013BBD8 AiLine_13BBD8 [I]  # src/decomp/ai_racing_line.cpp
+0013BC18 AiLine_13BC18 [I]  # src/decomp/ai_racing_line.cpp
+0013BC20 AiLine_13BC20 [I]  # src/decomp/ai_racing_line.cpp
+0013BC28 AiLine_13BC28 [I]  # src/decomp/ai_racing_line.cpp
+0013BC48 AiLine_13BC48 [I]  # src/decomp/ai_racing_line.cpp
+0013BC70 AiLine_13BC70 [I]  # src/decomp/ai_racing_line.cpp
+0013BC88 AiLine_13BC88 [I]  # src/decomp/ai_racing_line.cpp
+0013BC90 AiLine_13BC90 [I]  # src/decomp/ai_racing_line.cpp
+0013BC98 AiLine_13BC98 [I]  # src/decomp/ai_racing_line.cpp
+0013BCA0 AiLine_13BCA0 [I]  # src/decomp/ai_racing_line.cpp
+0013BCA8 AiLine_13BCA8 [I]  # src/decomp/ai_racing_line.cpp
+0013BCB0 AiLine_13BCB0 [I]  # src/decomp/ai_racing_line.cpp
+0013BCC0 AiLine_13BCC0 [I]  # src/decomp/ai_racing_line.cpp
+0013BCD8 AiLine_13BCD8 [I]  # src/decomp/ai_racing_line.cpp
+0013BCE8 AiLine_13BCE8 [I]  # src/decomp/ai_racing_line.cpp
+0013BCF8 AiLine_13BCF8 [I]  # src/decomp/ai_racing_line.cpp
+0013BD08 AiLine_13BD08 [I]  # src/decomp/ai_racing_line.cpp
+0013BD18 AiLine_13BD18 [I]  # src/decomp/ai_racing_line.cpp
+0013BD78 AiLine_13BD78 [I]  # src/decomp/ai_racing_line.cpp; uses "proxer delta", "proxer tab"
+0013BEB8 AiLine_13BEB8 [I]  # src/decomp/ai_racing_line.cpp
+0013BF38 AiLine_13BF38 [I]  # src/decomp/ai_racing_line.cpp
+0013C0B8 AiLine_13C0B8 [I]  # src/decomp/ai_racing_line.cpp
+0013C2B0 AiLine_13C2B0 [I]  # src/decomp/ai_racing_line.cpp
+0013C2E8 AiLine_13C2E8 [I]  # src/decomp/ai_racing_line.cpp
+0013C4E0 AiLine_13C4E0 [I]  # src/decomp/ai_racing_line.cpp
+0013C898 AiLine_13C898 [I]  # src/decomp/ai_racing_line.cpp
+0013C9C8 AiLine_13C9C8 [I]  # src/decomp/ai_racing_line.cpp
+0013CAE8 AiLine_13CAE8 [I]  # src/decomp/ai_racing_line.cpp
+0013CAF8 AiLine_13CAF8 [I]  # src/decomp/ai_racing_line.cpp
+0013CB30 AiLine_13CB30 [I]  # src/decomp/ai_racing_line.cpp
+0013CB70 AiLine_13CB70 [I]  # src/decomp/ai_racing_line.cpp; uses "Proxer"
+0013CBC8 AiLine_13CBC8 [I]  # src/decomp/ai_racing_line.cpp
+0013CC30 AiLine_13CC30 [I]  # src/decomp/ai_racing_line.cpp
+0013CC70 AiLine_13CC70 [I]  # src/decomp/ai_racing_line.cpp
+0013CD00 AiLine_13CD00 [I]  # src/decomp/ai_racing_line.cpp
+0013CD90 AiLine_13CD90 [I]  # src/decomp/ai_racing_line.cpp
+0013CDA8 AiLine_13CDA8 [I]  # src/decomp/ai_racing_line.cpp
+0013CDE8 AiLine_13CDE8 [I]  # src/decomp/ai_racing_line.cpp
+0013CE60 AiLine_13CE60 [I]  # src/decomp/ai_racing_line.cpp
+0013CE78 AiLine_13CE78 [I]  # src/decomp/ai_racing_line.cpp
+0013CEC8 AiLine_13CEC8 [I]  # src/decomp/ai_racing_line.cpp
+0013CEE0 AiLine_13CEE0 [I]  # src/decomp/ai_racing_line.cpp; uses "AIDriver: league not set!", "%s.val", "Info"
+0013D0A8 AiLine_13D0A8 [I]  # src/decomp/ai_racing_line.cpp; uses "league", "Modified", "Truck"
+0013D2B8 AiLine_13D2B8 [I]  # src/decomp/ai_racing_line.cpp
+0013D2C0 AiLine_13D2C0 [I]  # src/decomp/ai_racing_line.cpp
+0013D2C8 AiLine_13D2C8 [I]  # src/decomp/ai_racing_line.cpp
+0013D2D0 AiLine_13D2D0 [I]  # src/decomp/ai_racing_line.cpp
+0013D2D8 AiLine_13D2D8 [I]  # src/decomp/ai_racing_line.cpp
+0013D2F8 AiLine_13D2F8 [I]  # src/decomp/ai_racing_line.cpp; uses "%c %s"
+0013D3A0 AiLine_13D3A0 [I]  # src/decomp/ai_racing_line.cpp
+0013D3C8 AiLine_13D3C8 [I]  # src/decomp/ai_racing_line.cpp
+0013D3E0 AiLine_13D3E0 [I]  # src/decomp/ai_racing_line.cpp
+0013D448 AiLine_13D448 [I]  # src/decomp/ai_racing_line.cpp
+0013D460 AiLine_13D460 [I]  # src/decomp/ai_racing_line.cpp
+0013D480 AiLine_13D480 [I]  # src/decomp/ai_racing_line.cpp
+0013D4B0 AiLine_13D4B0 [I]  # src/decomp/ai_racing_line.cpp
+0013D4C0 AiLine_13D4C0 [I]  # src/decomp/ai_racing_line.cpp
+0013D530 AiLine_13D530 [I]  # src/decomp/ai_racing_line.cpp
+0013D540 AiLine_13D540 [I]  # src/decomp/ai_racing_line.cpp
+0013D550 AiLine_13D550 [I]  # src/decomp/ai_racing_line.cpp
+0013D740 AiLine_13D740 [I]  # src/decomp/ai_racing_line.cpp
+0013D990 AiLine_13D990 [I]  # src/decomp/ai_racing_line.cpp
+0013D9A8 AiLine_13D9A8 [I]  # src/decomp/ai_racing_line.cpp; uses "idealres: someone tried to use a centerl", "bw_oval.ild", "bw.ild"
+0013DCE0 AiLine_13DCE0 [I]  # src/decomp/ai_racing_line.cpp; uses "ILineDestroy: Unrecognized alloc mode! 0"
+0013DFC0 AiLine_13DFC0 [I]  # src/decomp/ai_racing_line.cpp
+0013E070 AiLine_13E070 [I]  # src/decomp/ai_racing_line.cpp; uses "ideal: bad IdealLineRes version (%d != %", "ideal: IdealLineRes has mismatched sizes"
+0013E160 AiLine_13E160 [I]  # src/decomp/ai_racing_line.cpp
+0013E1B8 AiLine_13E1B8 [I]  # src/decomp/ai_racing_line.cpp
+0013E1C0 AiLine_13E1C0 [I]  # src/decomp/ai_racing_line.cpp; uses "-BW", "-SC", "-GC"
+0013E2C8 AiLine_13E2C8 [I]  # src/decomp/ai_racing_line.cpp
+0013E328 AiLine_13E328 [I]  # src/decomp/ai_racing_line.cpp
+0013E348 AiLine_13E348 [I]  # src/decomp/ai_racing_line.cpp
+0013E358 AiLine_13E358 [I]  # src/decomp/ai_racing_line.cpp
+0013E368 AiLine_13E368 [I]  # src/decomp/ai_racing_line.cpp
+0013E3B0 AiLine_13E3B0 [I]  # src/decomp/ai_racing_line.cpp
+0013E3B8 AiLine_13E3B8 [I]  # src/decomp/ai_racing_line.cpp
+0013E3C0 AiLine_13E3C0 [I]  # src/decomp/ai_racing_line.cpp
+0013E3C8 AiLine_13E3C8 [I]  # src/decomp/ai_racing_line.cpp
+0013E410 AiLine_13E410 [I]  # src/decomp/ai_racing_line.cpp
+0013E418 AiLine_13E418 [I]  # src/decomp/ai_racing_line.cpp
+0013E420 AiLine_13E420 [I]  # src/decomp/ai_racing_line.cpp
+0013E428 AiLine_13E428 [I]  # src/decomp/ai_racing_line.cpp
+0013E430 AiLine_13E430 [I]  # src/decomp/ai_racing_line.cpp
+0013E438 AiLine_13E438 [I]  # src/decomp/ai_racing_line.cpp
+0013E440 AiLine_13E440 [I]  # src/decomp/ai_racing_line.cpp
+0013E448 AiLine_13E448 [I]  # src/decomp/ai_racing_line.cpp
+0013E450 AiLine_13E450 [I]  # src/decomp/ai_racing_line.cpp
+0013E458 AiLine_13E458 [I]  # src/decomp/ai_racing_line.cpp
+0013E460 AiLine_13E460 [I]  # src/decomp/ai_racing_line.cpp
+0013E468 AiLine_13E468 [I]  # src/decomp/ai_racing_line.cpp
+0013E470 AiLine_13E470 [I]  # src/decomp/ai_racing_line.cpp
+0013E478 AiLine_13E478 [I]  # src/decomp/ai_racing_line.cpp
+0013E480 AiLine_13E480 [I]  # src/decomp/ai_racing_line.cpp
+0013E488 AiLine_13E488 [I]  # src/decomp/ai_racing_line.cpp
+0013E490 AiLine_13E490 [I]  # src/decomp/ai_racing_line.cpp
+0013E498 AiLine_13E498 [I]  # src/decomp/ai_racing_line.cpp
+0013E4A0 AiLine_13E4A0 [I]  # src/decomp/ai_racing_line.cpp
+0013E630 AiLine_13E630 [I]  # src/decomp/ai_racing_line.cpp
+0013E798 AiLine_13E798 [I]  # src/decomp/ai_racing_line.cpp
+0013E7B8 AiLine_13E7B8 [I]  # src/decomp/ai_racing_line.cpp
+0013E818 AiLine_13E818 [I]  # src/decomp/ai_racing_line.cpp
+0013E828 AiLine_13E828 [I]  # src/decomp/ai_racing_line.cpp
+0013E890 AiLine_13E890 [I]  # src/decomp/ai_racing_line.cpp
+0013E9B8 AiLine_13E9B8 [I]  # src/decomp/ai_racing_line.cpp
+0013EA08 AiLine_13EA08 [I]  # src/decomp/ai_racing_line.cpp
+0013EA18 AiLine_13EA18 [I]  # src/decomp/ai_racing_line.cpp
+0013EAF0 AiLine_13EAF0 [I]  # src/decomp/ai_racing_line.cpp
+0013EAF8 AiLine_13EAF8 [I]  # src/decomp/ai_racing_line.cpp
+0013EB30 AiLine_13EB30 [I]  # src/decomp/ai_racing_line.cpp
+0013EB38 AiLine_13EB38 [I]  # src/decomp/ai_racing_line.cpp
+0013EB40 AiLine_13EB40 [I]  # src/decomp/ai_racing_line.cpp
+0013EB48 AiLine_13EB48 [I]  # src/decomp/ai_racing_line.cpp
+0013EDA0 AiLine_13EDA0 [I]  # src/decomp/ai_racing_line.cpp
+0013F1E8 Arena_13F1E8 [I]  # src/decomp/arena.cpp
+0013F8B8 Arena_13F8B8 [I]  # src/decomp/arena.cpp
+0013F8C0 Arena_13F8C0 [I]  # src/decomp/arena.cpp
+0013F958 Arena_13F958 [I]  # src/decomp/arena.cpp
+0013F968 Arena_13F968 [I]  # src/decomp/arena.cpp; uses "FootballDriver"
+0013F9B8 Arena_13F9B8 [I]  # src/decomp/arena.cpp; uses "KnockoffDriver"
+0013FA20 Arena_13FA20 [I]  # src/decomp/arena.cpp; uses "DemoDerbyDriver"
+0013FA88 Arena_13FA88 [I]  # src/decomp/arena.cpp
+0013FA98 Arena_13FA98 [I]  # src/decomp/arena.cpp
+00140070 Arena_140070 [I]  # src/decomp/arena.cpp; uses "You left the play area", "You left the zone!", "Your car is wrecked"
+00140178 Arena_140178 [I]  # src/decomp/arena.cpp
+00140220 Arena_140220 [I]  # src/decomp/arena.cpp
+001404D8 Arena_1404D8 [I]  # src/decomp/arena.cpp
+001404E8 Arena_1404E8 [I]  # src/decomp/arena.cpp
+001406B0 Arena_1406B0 [I]  # src/decomp/arena.cpp
+001406B8 Arena_1406B8 [I]  # src/decomp/arena.cpp
+001407B0 Arena_1407B0 [I]  # src/decomp/arena.cpp
+001407B8 Arena_1407B8 [I]  # src/decomp/arena.cpp
+001407C8 Arena_1407C8 [I]  # src/decomp/arena.cpp
+00140BF0 Arena_140BF0 [I]  # src/decomp/arena.cpp
+00140C10 Arena_140C10 [I]  # src/decomp/arena.cpp
+00140CB8 Arena_140CB8 [I]  # src/decomp/arena.cpp
+00140CD8 Arena_140CD8 [I]  # src/decomp/arena.cpp
+00140CE0 Arena_140CE0 [I]  # src/decomp/arena.cpp
+00140F58 Arena_140F58 [I]  # src/decomp/arena.cpp
+00141110 Arena_141110 [I]  # src/decomp/arena.cpp
+00141170 Arena_141170 [I]  # src/decomp/arena.cpp
+001411E0 Arena_1411E0 [I]  # src/decomp/arena.cpp; uses "You're out!", "Your car is wrecked!", "Your time ran out!"
+001413A0 Arena_1413A0 [I]  # src/decomp/arena.cpp
+00141510 Arena_141510 [I]  # src/decomp/arena.cpp
+00141638 Arena_141638 [I]  # src/decomp/arena.cpp
+00141660 Arena_141660 [I]  # src/decomp/arena.cpp
+00141680 Arena_141680 [I]  # src/decomp/arena.cpp
+00141690 Arena_141690 [I]  # src/decomp/arena.cpp
+001416F0 Arena_1416F0 [I]  # src/decomp/arena.cpp
+001416F8 Arena_1416F8 [I]  # src/decomp/arena.cpp
+00141708 Arena_141708 [I]  # src/decomp/arena.cpp
+001417B8 Arena_1417B8 [I]  # src/decomp/arena.cpp
+00141800 Arena_141800 [I]  # src/decomp/arena.cpp
+00141858 Arena_141858 [I]  # src/decomp/arena.cpp
+00141868 Arena_141868 [I]  # src/decomp/arena.cpp
+00141870 Arena_141870 [I]  # src/decomp/arena.cpp
+00141B80 Arena_141B80 [I]  # src/decomp/arena.cpp
+00141BA8 Arena_141BA8 [I]  # src/decomp/arena.cpp
+00141BB8 Arena_141BB8 [I]  # src/decomp/arena.cpp
+00141C18 Arena_141C18 [I]  # src/decomp/arena.cpp
+00141C60 Arena_141C60 [I]  # src/decomp/arena.cpp
+00142318 Arena_142318 [I]  # src/decomp/arena.cpp
+00142370 Arena_142370 [I]  # src/decomp/arena.cpp
+001423A8 Arena_1423A8 [I]  # src/decomp/arena.cpp
+001423B0 Arena_1423B0 [I]  # src/decomp/arena.cpp
+001423B8 Arena_1423B8 [I]  # src/decomp/arena.cpp
+001423E8 Arena_1423E8 [I]  # src/decomp/arena.cpp
+001423F0 Arena_1423F0 [I]  # src/decomp/arena.cpp
+00142410 Arena_142410 [I]  # src/decomp/arena.cpp
+00142418 Arena_142418 [I]  # src/decomp/arena.cpp
+00142BF8 Arena_142BF8 [I]  # src/decomp/arena.cpp
+00142C58 Arena_142C58 [I]  # src/decomp/arena.cpp
+00142CD0 Arena_142CD0 [I]  # src/decomp/arena.cpp
+00142CD8 Arena_142CD8 [I]  # src/decomp/arena.cpp
+00142D08 Arena_142D08 [I]  # src/decomp/arena.cpp
+00142D10 Arena_142D10 [I]  # src/decomp/arena.cpp
+00142D30 Arena_142D30 [I]  # src/decomp/arena.cpp
+00142D38 Arena_142D38 [I]  # src/decomp/arena.cpp; uses "ai kod: don't know how to think about st", "ai kod: unhandled mode %d"
+00143818 Arena_143818 [I]  # src/decomp/arena.cpp
+00143870 Arena_143870 [I]  # src/decomp/arena.cpp
+001438E8 Arena_1438E8 [I]  # src/decomp/arena.cpp
+001438F0 Arena_1438F0 [I]  # src/decomp/arena.cpp
+001438F8 Arena_1438F8 [I]  # src/decomp/arena.cpp
+00143928 Arena_143928 [I]  # src/decomp/arena.cpp
+00143930 Arena_143930 [I]  # src/decomp/arena.cpp
+00143950 Arena_143950 [I]  # src/decomp/arena.cpp
+00143958 Arena_143958 [I]  # src/decomp/arena.cpp
+00143990 Arena_143990 [I]  # src/decomp/arena.cpp
+00143A30 Arena_143A30 [I]  # src/decomp/arena.cpp; uses "Stay in the Box!"
+00143BA8 Arena_143BA8 [I]  # src/decomp/arena.cpp
+00143D28 Arena_143D28 [I]  # src/decomp/arena.cpp
+00143D60 Arena_143D60 [I]  # src/decomp/arena.cpp
+00143DA8 Arena_143DA8 [I]  # src/decomp/arena.cpp
+00143DF0 Arena_143DF0 [I]  # src/decomp/arena.cpp; uses "WAITING FOR"
+00143E30 Arena_143E30 [I]  # src/decomp/arena.cpp; uses "LEADER"
+00143F48 Arena_143F48 [I]  # src/decomp/arena.cpp; uses "+1 Point!", "the last car!", " car!"
+001440B8 Arena_1440B8 [I]  # src/decomp/arena.cpp
+00144368 Arena_144368 [I]  # src/decomp/arena.cpp; uses "CARS"
+001443E8 Arena_1443E8 [I]  # src/decomp/arena.cpp
+00144418 Arena_144418 [I]  # src/decomp/arena.cpp
+001445F8 Arena_1445F8 [I]  # src/decomp/arena.cpp; uses "SCORE"
+00144640 Arena_144640 [I]  # src/decomp/arena.cpp
+00144728 Arena_144728 [I]  # src/decomp/arena.cpp
+00144730 Arena_144730 [I]  # src/decomp/arena.cpp
+001447D8 Arena_1447D8 [I]  # src/decomp/arena.cpp; uses "CLOCK"
+00144858 Arena_144858 [I]  # src/decomp/arena.cpp
+00144868 Arena_144868 [I]  # src/decomp/arena.cpp
+00144878 Arena_144878 [I]  # src/decomp/arena.cpp
+001448D8 Arena_1448D8 [I]  # src/decomp/arena.cpp
+00144968 Arena_144968 [I]  # src/decomp/arena.cpp
+00144970 Arena_144970 [I]  # src/decomp/arena.cpp
+00144A18 Arena_144A18 [I]  # src/decomp/arena.cpp; uses "CLOCK"
+00144A90 Arena_144A90 [I]  # src/decomp/arena.cpp
+00144AA0 Arena_144AA0 [I]  # src/decomp/arena.cpp
+00144AB0 Arena_144AB0 [I]  # src/decomp/arena.cpp
+00144AD8 Arena_144AD8 [I]  # src/decomp/arena.cpp; uses "CARS"
+00144B60 Arena_144B60 [I]  # src/decomp/arena.cpp
+00144BB0 Arena_144BB0 [I]  # src/decomp/arena.cpp
+00144BC0 Arena_144BC0 [I]  # src/decomp/arena.cpp
+00144C30 Arena_144C30 [I]  # src/decomp/arena.cpp
+00144C38 Arena_144C38 [I]  # src/decomp/arena.cpp
+00144C40 Arena_144C40 [I]  # src/decomp/arena.cpp
+00144C48 Arena_144C48 [I]  # src/decomp/arena.cpp
+00144C50 Arena_144C50 [I]  # src/decomp/arena.cpp
+00144C58 Arena_144C58 [I]  # src/decomp/arena.cpp
+00144C60 Arena_144C60 [I]  # src/decomp/arena.cpp
+00144C68 Arena_144C68 [I]  # src/decomp/arena.cpp
+00144C70 Arena_144C70 [I]  # src/decomp/arena.cpp
+00144C80 Arena_144C80 [I]  # src/decomp/arena.cpp
+00144C88 Arena_144C88 [I]  # src/decomp/arena.cpp
+00144C90 Arena_144C90 [I]  # src/decomp/arena.cpp
+00144C98 Arena_144C98 [I]  # src/decomp/arena.cpp; uses "idriver: SetCar not overridden"
+00144CA8 Arena_144CA8 [I]  # src/decomp/arena.cpp
+00144D00 Arena_144D00 [I]  # src/decomp/arena.cpp
+00144EF8 Arena_144EF8 [I]  # src/decomp/arena.cpp
+001450A0 Arena_1450A0 [I]  # src/decomp/arena.cpp
+001452B8 Arena_1452B8 [I]  # src/decomp/arena.cpp
+00145498 Arena_145498 [I]  # src/decomp/arena.cpp
+001455B0 Arena_1455B0 [I]  # src/decomp/arena.cpp
+001455E0 Arena_1455E0 [I]  # src/decomp/arena.cpp
+001455F8 Arena_1455F8 [I]  # src/decomp/arena.cpp
+00145610 Arena_145610 [I]  # src/decomp/arena.cpp
+00145648 Arena_145648 [I]  # src/decomp/arena.cpp
+00145678 Arena_145678 [I]  # src/decomp/arena.cpp
+00145688 Arena_145688 [I]  # src/decomp/arena.cpp
+00145690 Arena_145690 [I]  # src/decomp/arena.cpp
+00145718 Arena_145718 [I]  # src/decomp/arena.cpp
+00145780 Arena_145780 [I]  # src/decomp/arena.cpp
+00145830 Arena_145830 [I]  # src/decomp/arena.cpp
+00145840 Arena_145840 [I]  # src/decomp/arena.cpp
+001458A8 Arena_1458A8 [I]  # src/decomp/arena.cpp
+001458F8 Arena_1458F8 [I]  # src/decomp/arena.cpp
+00145948 Arena_145948 [I]  # src/decomp/arena.cpp
+00145998 Arena_145998 [I]  # src/decomp/arena.cpp
+00145A18 Arena_145A18 [I]  # src/decomp/arena.cpp
+00145A90 Arena_145A90 [I]  # src/decomp/arena.cpp
+00145AD0 Arena_145AD0 [I]  # src/decomp/arena.cpp
+00145B78 JumpEvent_145B78 [I]  # src/decomp/jump_events.cpp; uses "stunt_mstr", "stunt_start", "jump_start"
+00145EE8 JumpEvent_145EE8 [I]  # src/decomp/jump_events.cpp; uses "acc_master", "takeoff_1", "takeoff_2"
+001460E0 JumpEvent_1460E0 [I]  # src/decomp/jump_events.cpp
+00146148 JumpEvent_146148 [I]  # src/decomp/jump_events.cpp; uses "HIT TARGET %d!"
+001461F8 JumpEvent_1461F8 [I]  # src/decomp/jump_events.cpp; uses "Target: %d Points!"
+00146290 JumpEvent_146290 [I]  # src/decomp/jump_events.cpp
+00146310 JumpEvent_146310 [I]  # src/decomp/jump_events.cpp
+00146318 JumpEvent_146318 [I]  # src/decomp/jump_events.cpp
+00146320 JumpEvent_146320 [I]  # src/decomp/jump_events.cpp
+00146328 JumpEvent_146328 [I]  # src/decomp/jump_events.cpp
+00146370 JumpEvent_146370 [I]  # src/decomp/jump_events.cpp
+00146598 JumpEvent_146598 [I]  # src/decomp/jump_events.cpp; uses "Out of time!", "Jump: %1.1f'", "Best: %1.1f'"
+00146790 JumpEvent_146790 [I]  # src/decomp/jump_events.cpp
+001467D0 JumpEvent_1467D0 [I]  # src/decomp/jump_events.cpp
+001467F8 JumpEvent_1467F8 [I]  # src/decomp/jump_events.cpp
+00146870 JumpEvent_146870 [I]  # src/decomp/jump_events.cpp; uses "stunts: landed!", "JUMP DIST: %1.1f meters", "stunt: jumping!"
+00146AF8 JumpEvent_146AF8 [I]  # src/decomp/jump_events.cpp
+00146B00 JumpEvent_146B00 [I]  # src/decomp/jump_events.cpp
+00146B08 JumpEvent_146B08 [I]  # src/decomp/jump_events.cpp
+00146B30 JumpEvent_146B30 [I]  # src/decomp/jump_events.cpp
+00146B38 JumpEvent_146B38 [I]  # src/decomp/jump_events.cpp
+00146B40 JumpEvent_146B40 [I]  # src/decomp/jump_events.cpp
+00146B88 JumpEvent_146B88 [I]  # src/decomp/jump_events.cpp
+00146DB0 JumpEvent_146DB0 [I]  # src/decomp/jump_events.cpp; uses "Your Time: %.2f", "time taken: %.2f", "time bonus: %.2f"
+001470D0 JumpEvent_1470D0 [I]  # src/decomp/jump_events.cpp
+001470E0 JumpEvent_1470E0 [I]  # src/decomp/jump_events.cpp
+001470F0 JumpEvent_1470F0 [I]  # src/decomp/jump_events.cpp
+001471A8 JumpEvent_1471A8 [I]  # src/decomp/jump_events.cpp; uses "AccuracyJumpEventMaster: BAD STATE %d!"
+00147508 JumpEvent_147508 [I]  # src/decomp/jump_events.cpp
+00147530 JumpEvent_147530 [I]  # src/decomp/jump_events.cpp
+00147580 JumpEvent_147580 [I]  # src/decomp/jump_events.cpp
+00147588 JumpEvent_147588 [I]  # src/decomp/jump_events.cpp
+001475D8 JumpEvent_1475D8 [I]  # src/decomp/jump_events.cpp
+001475E0 JumpEvent_1475E0 [I]  # src/decomp/jump_events.cpp
+00147608 JumpEvent_147608 [I]  # src/decomp/jump_events.cpp
+00147618 JumpEvent_147618 [I]  # src/decomp/jump_events.cpp
+00147648 JumpEvent_147648 [I]  # src/decomp/jump_events.cpp
+001476C8 Gauntlet_1476C8 [I]  # src/decomp/gauntlet.cpp; uses "GauntletSubtaskMgr"
+00147898 Gauntlet_147898 [I]  # src/decomp/gauntlet.cpp
+00147910 Gauntlet_147910 [I]  # src/decomp/gauntlet.cpp
+001479F0 Gauntlet_1479F0 [I]  # src/decomp/gauntlet.cpp
+00147A00 Gauntlet_147A00 [I]  # src/decomp/gauntlet.cpp; uses "gauntlet", "blockades", "blockade"
+00147AE8 Gauntlet_147AE8 [I]  # src/decomp/gauntlet.cpp
+00147B08 Gauntlet_147B08 [I]  # src/decomp/gauntlet.cpp
+00147B58 Gauntlet_147B58 [I]  # src/decomp/gauntlet.cpp
+00147BF8 Gauntlet_147BF8 [I]  # src/decomp/gauntlet.cpp
+00147CD0 Gauntlet_147CD0 [I]  # src/decomp/gauntlet.cpp
+00147E70 Gauntlet_147E70 [I]  # src/decomp/gauntlet.cpp
+00147EB8 Gauntlet_147EB8 [I]  # src/decomp/gauntlet.cpp
+00147EE0 Gauntlet_147EE0 [I]  # src/decomp/gauntlet.cpp
+00147F08 Gauntlet_147F08 [I]  # src/decomp/gauntlet.cpp
+00147F10 Gauntlet_147F10 [I]  # src/decomp/gauntlet.cpp
+00148178 Gauntlet_148178 [I]  # src/decomp/gauntlet.cpp
+00148530 Gauntlet_148530 [I]  # src/decomp/gauntlet.cpp
+00148538 Gauntlet_148538 [I]  # src/decomp/gauntlet.cpp
+00148540 Gauntlet_148540 [I]  # src/decomp/gauntlet.cpp
+001485E8 Gauntlet_1485E8 [I]  # src/decomp/gauntlet.cpp
+001485F0 Gauntlet_1485F0 [I]  # src/decomp/gauntlet.cpp
+001486A8 Gauntlet_1486A8 [I]  # src/decomp/gauntlet.cpp
+00148830 Gauntlet_148830 [I]  # src/decomp/gauntlet.cpp
+00148838 Gauntlet_148838 [I]  # src/decomp/gauntlet.cpp
+00148928 Gauntlet_148928 [I]  # src/decomp/gauntlet.cpp
+00148AE0 Gauntlet_148AE0 [I]  # src/decomp/gauntlet.cpp
+00148B28 Gauntlet_148B28 [I]  # src/decomp/gauntlet.cpp
+00148B58 Gauntlet_148B58 [I]  # src/decomp/gauntlet.cpp
+00148BB8 Gauntlet_148BB8 [I]  # src/decomp/gauntlet.cpp
+00148C80 Gauntlet_148C80 [I]  # src/decomp/gauntlet.cpp
+00148C88 Gauntlet_148C88 [I]  # src/decomp/gauntlet.cpp
+00148C90 Gauntlet_148C90 [I]  # src/decomp/gauntlet.cpp
+00148CF8 Gauntlet_148CF8 [I]  # src/decomp/gauntlet.cpp; uses "unk"
+00148D70 Gauntlet_148D70 [I]  # src/decomp/gauntlet.cpp
+00148D98 Gauntlet_148D98 [I]  # src/decomp/gauntlet.cpp
+00148DC8 Gauntlet_148DC8 [I]  # src/decomp/gauntlet.cpp
+00148E18 Gauntlet_148E18 [I]  # src/decomp/gauntlet.cpp
+00148E20 Gauntlet_148E20 [I]  # src/decomp/gauntlet.cpp
+00148E28 Gauntlet_148E28 [I]  # src/decomp/gauntlet.cpp
+00148E30 Gauntlet_148E30 [I]  # src/decomp/gauntlet.cpp
+00148E38 Gauntlet_148E38 [I]  # src/decomp/gauntlet.cpp
+00148E50 Gauntlet_148E50 [I]  # src/decomp/gauntlet.cpp
+00148E58 Gauntlet_148E58 [I]  # src/decomp/gauntlet.cpp
+00148E60 Gauntlet_148E60 [I]  # src/decomp/gauntlet.cpp
+00148E68 Gauntlet_148E68 [I]  # src/decomp/gauntlet.cpp
+00148E90 Gauntlet_148E90 [I]  # src/decomp/gauntlet.cpp
+00148EC0 Gauntlet_148EC0 [I]  # src/decomp/gauntlet.cpp
+00148ED8 Gauntlet_148ED8 [I]  # src/decomp/gauntlet.cpp
+00148FB0 Gauntlet_148FB0 [I]  # src/decomp/gauntlet.cpp
+00148FD0 Gauntlet_148FD0 [I]  # src/decomp/gauntlet.cpp
+00149128 Gauntlet_149128 [I]  # src/decomp/gauntlet.cpp
+00149218 Gauntlet_149218 [I]  # src/decomp/gauntlet.cpp
+00149280 Gauntlet_149280 [I]  # src/decomp/gauntlet.cpp
+00149458 Gauntlet_149458 [I]  # src/decomp/gauntlet.cpp
+001494C0 Gauntlet_1494C0 [I]  # src/decomp/gauntlet.cpp
+001494E0 Gauntlet_1494E0 [I]  # src/decomp/gauntlet.cpp
+001495F0 Gauntlet_1495F0 [I]  # src/decomp/gauntlet.cpp
+001496F8 Gauntlet_1496F8 [I]  # src/decomp/gauntlet.cpp
+00149770 Gauntlet_149770 [I]  # src/decomp/gauntlet.cpp; uses "name", "<unnamed>", "base_lon"
+001499D0 Gauntlet_1499D0 [I]  # src/decomp/gauntlet.cpp
+00149A28 Gauntlet_149A28 [I]  # src/decomp/gauntlet.cpp
+00149A30 Gauntlet_149A30 [I]  # src/decomp/gauntlet.cpp
+00149A40 Gauntlet_149A40 [I]  # src/decomp/gauntlet.cpp
+00149AD8 Gauntlet_149AD8 [I]  # src/decomp/gauntlet.cpp
+00149D38 Gauntlet_149D38 [I]  # src/decomp/gauntlet.cpp; uses "Get that car!"
+00149E20 Gauntlet_149E20 [I]  # src/decomp/gauntlet.cpp
+00149E58 Gauntlet_149E58 [I]  # src/decomp/gauntlet.cpp; uses "You can't stop it!", "Your car is wrecked", "Awesome!"
+00149EF8 Gauntlet_149EF8 [I]  # src/decomp/gauntlet.cpp
+00149F28 Gauntlet_149F28 [I]  # src/decomp/gauntlet.cpp
+00149F38 Gauntlet_149F38 [I]  # src/decomp/gauntlet.cpp
+00149F60 Gauntlet_149F60 [I]  # src/decomp/gauntlet.cpp
+00149F78 Gauntlet_149F78 [I]  # src/decomp/gauntlet.cpp
+0014A050 Gauntlet_14A050 [I]  # src/decomp/gauntlet.cpp
+0014A070 Gauntlet_14A070 [I]  # src/decomp/gauntlet.cpp
+0014A078 Gauntlet_14A078 [I]  # src/decomp/gauntlet.cpp
+0014A080 Gauntlet_14A080 [I]  # src/decomp/gauntlet.cpp
+0014A088 Gauntlet_14A088 [I]  # src/decomp/gauntlet.cpp
+0014A090 Gauntlet_14A090 [I]  # src/decomp/gauntlet.cpp
+0014A0A0 Gauntlet_14A0A0 [I]  # src/decomp/gauntlet.cpp
+0014A170 Gauntlet_14A170 [I]  # src/decomp/gauntlet.cpp
+0014A1C8 Gauntlet_14A1C8 [I]  # src/decomp/gauntlet.cpp
+0014A240 Soccer_14A240 [I]  # src/decomp/soccer.cpp
+0014A2D0 Soccer_14A2D0 [I]  # src/decomp/soccer.cpp
+0014A2D8 Soccer_14A2D8 [I]  # src/decomp/soccer.cpp
+0014ADA8 Soccer_14ADA8 [I]  # src/decomp/soccer.cpp
+0014B1E8 Soccer_14B1E8 [I]  # src/decomp/soccer.cpp
+0014C0F0 Soccer_14C0F0 [I]  # src/decomp/soccer.cpp
+0014C188 Soccer_14C188 [I]  # src/decomp/soccer.cpp; uses "SoccerBall"
+0014C1E0 Soccer_14C1E0 [I]  # src/decomp/soccer.cpp; uses "Soccer"
+0014C258 Soccer_14C258 [I]  # src/decomp/soccer.cpp
+0014C268 Soccer_14C268 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster::GetDriverTeam: driver %d n"
+0014C388 Soccer_14C388 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster::GetDriverPosition: driver "
+0014C4B8 Soccer_14C4B8 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster::FindGoalForDriver: driver "
+0014C5B8 Soccer_14C5B8 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster::FindGoalForDriver: driver "
+0014C6B8 Soccer_14C6B8 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster::MustDriverGoOverAndBack: d"
+0014C7F8 Soccer_14C7F8 [I]  # src/decomp/soccer.cpp
+0014C808 Soccer_14C808 [I]  # src/decomp/soccer.cpp
+0014C818 Soccer_14C818 [I]  # src/decomp/soccer.cpp
+0014C828 Soccer_14C828 [I]  # src/decomp/soccer.cpp
+0014C830 Soccer_14C830 [I]  # src/decomp/soccer.cpp
+0014C838 Soccer_14C838 [I]  # src/decomp/soccer.cpp
+0014C910 Soccer_14C910 [I]  # src/decomp/soccer.cpp
+0014C918 Soccer_14C918 [I]  # src/decomp/soccer.cpp
+0014CA60 Soccer_14CA60 [I]  # src/decomp/soccer.cpp
+0014D158 Soccer_14D158 [I]  # src/decomp/soccer.cpp; uses "You scored %d goal%s"
+0014D248 Soccer_14D248 [I]  # src/decomp/soccer.cpp
+0014D270 Soccer_14D270 [I]  # src/decomp/soccer.cpp; uses "Soccer game state is UNKNOWN (%d), not a", "Take it over and back!", "Soccer game is over, why are you drawing"
+0014ECE8 Soccer_14ECE8 [I]  # src/decomp/soccer.cpp
+0014ECF0 Soccer_14ECF0 [I]  # src/decomp/soccer.cpp
+0014ED00 Soccer_14ED00 [I]  # src/decomp/soccer.cpp
+0014ED10 Soccer_14ED10 [I]  # src/decomp/soccer.cpp
+0014ED38 Soccer_14ED38 [I]  # src/decomp/soccer.cpp; uses "get_score_by_car: car %d not found!"
+0014EFD0 Soccer_14EFD0 [I]  # src/decomp/soccer.cpp; uses "SoccerMaster: invalid state %d!", "get_score_by_car: car %d not found!"
+0014F768 Soccer_14F768 [I]  # src/decomp/soccer.cpp
+0014F778 Soccer_14F778 [I]  # src/decomp/soccer.cpp
+0014F788 Soccer_14F788 [I]  # src/decomp/soccer.cpp
+0014F828 Soccer_14F828 [I]  # src/decomp/soccer.cpp; uses "%s Scores!"
+0014F8C0 Soccer_14F8C0 [I]  # src/decomp/soccer.cpp
+0014FB00 Soccer_14FB00 [I]  # src/decomp/soccer.cpp
+0014FD80 Soccer_14FD80 [I]  # src/decomp/soccer.cpp; uses "%1.1d:%02d"
+0014FE00 Soccer_14FE00 [I]  # src/decomp/soccer.cpp
+0014FE40 Soccer_14FE40 [I]  # src/decomp/soccer.cpp
+0014FE68 Soccer_14FE68 [I]  # src/decomp/soccer.cpp
+0014FE78 Soccer_14FE78 [I]  # src/decomp/soccer.cpp
+0014FF68 Soccer_14FF68 [I]  # src/decomp/soccer.cpp
+0014FF98 Soccer_14FF98 [I]  # src/decomp/soccer.cpp
+0014FFF0 Soccer_14FFF0 [I]  # src/decomp/soccer.cpp
+00150008 Soccer_150008 [I]  # src/decomp/soccer.cpp
+00150040 Soccer_150040 [I]  # src/decomp/soccer.cpp
+00150068 Soccer_150068 [I]  # src/decomp/soccer.cpp
+00150078 Soccer_150078 [I]  # src/decomp/soccer.cpp
+001500A8 Soccer_1500A8 [I]  # src/decomp/soccer.cpp
+001500D0 Soccer_1500D0 [I]  # src/decomp/soccer.cpp
+001509D8 Soccer_1509D8 [I]  # src/decomp/soccer.cpp
+00150A18 Soccer_150A18 [I]  # src/decomp/soccer.cpp
+00150A20 Soccer_150A20 [I]  # src/decomp/soccer.cpp
+00150A28 Soccer_150A28 [I]  # src/decomp/soccer.cpp
+00150A50 Soccer_150A50 [I]  # src/decomp/soccer.cpp
+00150A58 Soccer_150A58 [I]  # src/decomp/soccer.cpp
+00150AC8 Soccer_150AC8 [I]  # src/decomp/soccer.cpp
+00150AE0 Soccer_150AE0 [I]  # src/decomp/soccer.cpp
+00150B60 Soccer_150B60 [I]  # src/decomp/soccer.cpp
+00150B90 Soccer_150B90 [I]  # src/decomp/soccer.cpp
+00150BA8 Soccer_150BA8 [I]  # src/decomp/soccer.cpp; uses "ball-volume"
+00150CA0 Soccer_150CA0 [I]  # src/decomp/soccer.cpp
+00150CC0 Soccer_150CC0 [I]  # src/decomp/soccer.cpp
+00150D10 Soccer_150D10 [I]  # src/decomp/soccer.cpp
+00150D80 Soccer_150D80 [I]  # src/decomp/soccer.cpp
+00150D88 Soccer_150D88 [I]  # src/decomp/soccer.cpp
+00150D90 Soccer_150D90 [I]  # src/decomp/soccer.cpp
+00150D98 Soccer_150D98 [I]  # src/decomp/soccer.cpp
+00150DA0 Soccer_150DA0 [I]  # src/decomp/soccer.cpp
+00150DA8 Soccer_150DA8 [I]  # src/decomp/soccer.cpp
+00150DB0 Soccer_150DB0 [I]  # src/decomp/soccer.cpp
+00150DB8 Soccer_150DB8 [I]  # src/decomp/soccer.cpp
+00150DC8 Soccer_150DC8 [I]  # src/decomp/soccer.cpp
+00150DD0 Soccer_150DD0 [I]  # src/decomp/soccer.cpp
+00150DD8 Soccer_150DD8 [I]  # src/decomp/soccer.cpp
+00150DE0 Soccer_150DE0 [I]  # src/decomp/soccer.cpp; uses "idriver: SetCar not overridden"
+00150DF0 Soccer_150DF0 [I]  # src/decomp/soccer.cpp
+00150E70 Soccer_150E70 [I]  # src/decomp/soccer.cpp
+00150FC8 Soccer_150FC8 [I]  # src/decomp/soccer.cpp; uses "arena bound1", "bound%d", "%f, %f"
+001511F0 Referee_1511F0 [I]  # src/decomp/referee.cpp; uses "bus"
+00151408 Referee_151408 [I]  # src/decomp/referee.cpp
 001515B8 TrackLookupBattleSection [V]  # Looks up c_battle section for a track; wrapped to supply Welch Battle table -> docs/BATTLE_RECOVERY.md
+00151700 Referee_151700 [I]  # src/decomp/referee.cpp
+00151720 Referee_151720 [I]  # src/decomp/referee.cpp
+00151758 Referee_151758 [I]  # src/decomp/referee.cpp
+00151768 Referee_151768 [I]  # src/decomp/referee.cpp; uses "%s: no %s table in "%s""
+00151840 Referee_151840 [I]  # src/decomp/referee.cpp
+00151878 Referee_151878 [I]  # src/decomp/referee.cpp
+00151930 Referee_151930 [I]  # src/decomp/referee.cpp
+00151958 Referee_151958 [I]  # src/decomp/referee.cpp; uses "arena_place_a", "arena_place_b"
+001519E8 Referee_1519E8 [I]  # src/decomp/referee.cpp; uses "arena bound2"
+00151B28 Referee_151B28 [I]  # src/decomp/referee.cpp; uses "arenabnd", "arenabnd: Table "%s" not found "
+00151BA0 Referee_151BA0 [I]  # src/decomp/referee.cpp; uses "arenabnd", "arenabnd: Table "%s" not found ", "empty bound"
+00151C50 Referee_151C50 [I]  # src/decomp/referee.cpp
+00151D08 PointToPoint_151D08 [I]  # src/decomp/point_to_point.cpp
+00151F60 PointToPoint_151F60 [I]  # src/decomp/point_to_point.cpp; uses "checkpnt", "path", "start_mod"
+001523B0 PointToPoint_1523B0 [I]  # src/decomp/point_to_point.cpp; uses "P2PMaster", "laps", "placer_help"
+00152E40 PointToPoint_152E40 [I]  # src/decomp/point_to_point.cpp
+00152EE8 PointToPoint_152EE8 [I]  # src/decomp/point_to_point.cpp; uses "P2PSM"
+00152F20 PointToPoint_152F20 [I]  # src/decomp/point_to_point.cpp; uses "P2PDriver"
+00152F78 PointToPoint_152F78 [I]  # src/decomp/point_to_point.cpp
+00153190 PointToPoint_153190 [I]  # src/decomp/point_to_point.cpp
+00153198 PointToPoint_153198 [I]  # src/decomp/point_to_point.cpp
+001531A8 PointToPoint_1531A8 [I]  # src/decomp/point_to_point.cpp
+00153240 PointToPoint_153240 [I]  # src/decomp/point_to_point.cpp; uses "You finished %s", "Missed the Time by %s", "You Won by %s"
+00153390 PointToPoint_153390 [I]  # src/decomp/point_to_point.cpp; uses "Time remaining:", "Time Over:", "%s%s"
+001535D8 PointToPoint_1535D8 [I]  # src/decomp/point_to_point.cpp
+00153730 PointToPoint_153730 [I]  # src/decomp/point_to_point.cpp
+00153768 PointToPoint_153768 [I]  # src/decomp/point_to_point.cpp
+00153770 PointToPoint_153770 [I]  # src/decomp/point_to_point.cpp
+00153798 PointToPoint_153798 [I]  # src/decomp/point_to_point.cpp
+00153AF8 PointToPoint_153AF8 [I]  # src/decomp/point_to_point.cpp
+001540C0 PointToPoint_1540C0 [I]  # src/decomp/point_to_point.cpp
+00154108 PointToPoint_154108 [I]  # src/decomp/point_to_point.cpp
+00154450 PointToPoint_154450 [I]  # src/decomp/point_to_point.cpp
+001544A0 PointToPoint_1544A0 [I]  # src/decomp/point_to_point.cpp
+001544C8 PointToPoint_1544C8 [I]  # src/decomp/point_to_point.cpp
+001544E8 PointToPoint_1544E8 [I]  # src/decomp/point_to_point.cpp
+00154628 PointToPoint_154628 [I]  # src/decomp/point_to_point.cpp
+00154630 PointToPoint_154630 [I]  # src/decomp/point_to_point.cpp
+00154638 PointToPoint_154638 [I]  # src/decomp/point_to_point.cpp
+00154640 PointToPoint_154640 [I]  # src/decomp/point_to_point.cpp
+00154648 PointToPoint_154648 [I]  # src/decomp/point_to_point.cpp
+00154670 PointToPoint_154670 [I]  # src/decomp/point_to_point.cpp
+00156A70 PointToPoint_156A70 [I]  # src/decomp/point_to_point.cpp
+00156AB8 PointToPoint_156AB8 [I]  # src/decomp/point_to_point.cpp
+00156AE8 PointToPoint_156AE8 [I]  # src/decomp/point_to_point.cpp
+00156AF0 PointToPoint_156AF0 [I]  # src/decomp/point_to_point.cpp
+00156AF8 PointToPoint_156AF8 [I]  # src/decomp/point_to_point.cpp
+00156B20 PointToPoint_156B20 [I]  # src/decomp/point_to_point.cpp
+00156B28 PointToPoint_156B28 [I]  # src/decomp/point_to_point.cpp
+00156B48 PointToPoint_156B48 [I]  # src/decomp/point_to_point.cpp
+00156B60 PointToPoint_156B60 [I]  # src/decomp/point_to_point.cpp
+00157038 PointToPoint_157038 [I]  # src/decomp/point_to_point.cpp
+00157528 PointToPoint_157528 [I]  # src/decomp/point_to_point.cpp
+00157770 PointToPoint_157770 [I]  # src/decomp/point_to_point.cpp
+001577C0 PointToPoint_1577C0 [I]  # src/decomp/point_to_point.cpp
+001577D0 PointToPoint_1577D0 [I]  # src/decomp/point_to_point.cpp
+00157840 PointToPoint_157840 [I]  # src/decomp/point_to_point.cpp
+00157848 PointToPoint_157848 [I]  # src/decomp/point_to_point.cpp
+00157850 PointToPoint_157850 [I]  # src/decomp/point_to_point.cpp
+00157858 PointToPoint_157858 [I]  # src/decomp/point_to_point.cpp
+00157860 PointToPoint_157860 [I]  # src/decomp/point_to_point.cpp
+00157868 PointToPoint_157868 [I]  # src/decomp/point_to_point.cpp
+00157870 PointToPoint_157870 [I]  # src/decomp/point_to_point.cpp
+00157898 PointToPoint_157898 [I]  # src/decomp/point_to_point.cpp
+001578A0 PointToPoint_1578A0 [I]  # src/decomp/point_to_point.cpp
+001578A8 PointToPoint_1578A8 [I]  # src/decomp/point_to_point.cpp
+001578B0 PointToPoint_1578B0 [I]  # src/decomp/point_to_point.cpp
+001578B8 PointToPoint_1578B8 [I]  # src/decomp/point_to_point.cpp
+001578C0 PointToPoint_1578C0 [I]  # src/decomp/point_to_point.cpp
+001578C8 PointToPoint_1578C8 [I]  # src/decomp/point_to_point.cpp
+001578D0 PointToPoint_1578D0 [I]  # src/decomp/point_to_point.cpp
+001578E0 PointToPoint_1578E0 [I]  # src/decomp/point_to_point.cpp
+001578E8 PointToPoint_1578E8 [I]  # src/decomp/point_to_point.cpp
+001578F0 PointToPoint_1578F0 [I]  # src/decomp/point_to_point.cpp
+001578F8 PointToPoint_1578F8 [I]  # src/decomp/point_to_point.cpp; uses "idriver: SetCar not overridden"
+00157908 PointToPoint_157908 [I]  # src/decomp/point_to_point.cpp
+00157958 PointToPoint_157958 [I]  # src/decomp/point_to_point.cpp
+00157AA0 PointToPoint_157AA0 [I]  # src/decomp/point_to_point.cpp
+00157AA8 KingOfTheRing_157AA8 [I]  # src/decomp/king_of_the_ring.cpp; uses "KingOfRingMaster", "kingofring::tab", "arena_ring_radius"
+00157D40 KingOfTheRing_157D40 [I]  # src/decomp/king_of_the_ring.cpp
+00157D90 KingOfTheRing_157D90 [I]  # src/decomp/king_of_the_ring.cpp; uses "KingOfRingDriver"
+00157DE0 KingOfTheRing_157DE0 [I]  # src/decomp/king_of_the_ring.cpp
+00157DE8 KingOfTheRing_157DE8 [I]  # src/decomp/king_of_the_ring.cpp
+00157DF8 KingOfTheRing_157DF8 [I]  # src/decomp/king_of_the_ring.cpp
+00157E88 KingOfTheRing_157E88 [I]  # src/decomp/king_of_the_ring.cpp
+00157F08 KingOfTheRing_157F08 [I]  # src/decomp/king_of_the_ring.cpp; uses "%s is King of the Ring", "You are the King of the Ring (%1.1f seco"
+00157FE0 KingOfTheRing_157FE0 [I]  # src/decomp/king_of_the_ring.cpp; uses "Time Remaining:", "%2.1f", "Time in Center: %2.1f"
+001582C0 KingOfTheRing_1582C0 [I]  # src/decomp/king_of_the_ring.cpp
+001582C8 KingOfTheRing_1582C8 [I]  # src/decomp/king_of_the_ring.cpp
+001582D8 KingOfTheRing_1582D8 [I]  # src/decomp/king_of_the_ring.cpp
+001582F0 KingOfTheRing_1582F0 [I]  # src/decomp/king_of_the_ring.cpp
+00158368 KingOfTheRing_158368 [I]  # src/decomp/king_of_the_ring.cpp
+00158468 KingOfTheRing_158468 [I]  # src/decomp/king_of_the_ring.cpp
+001584F0 KingOfTheRing_1584F0 [I]  # src/decomp/king_of_the_ring.cpp
+00158BD0 KingOfTheRing_158BD0 [I]  # src/decomp/king_of_the_ring.cpp
+00158C28 KingOfTheRing_158C28 [I]  # src/decomp/king_of_the_ring.cpp
+00158C58 KingOfTheRing_158C58 [I]  # src/decomp/king_of_the_ring.cpp
+00158C60 KingOfTheRing_158C60 [I]  # src/decomp/king_of_the_ring.cpp
+00158C68 KingOfTheRing_158C68 [I]  # src/decomp/king_of_the_ring.cpp
+00158C90 KingOfTheRing_158C90 [I]  # src/decomp/king_of_the_ring.cpp
+00158C98 KingOfTheRing_158C98 [I]  # src/decomp/king_of_the_ring.cpp
+00158CB8 KingOfTheRing_158CB8 [I]  # src/decomp/king_of_the_ring.cpp
+00158CC0 KingOfTheRing_158CC0 [I]  # src/decomp/king_of_the_ring.cpp
+00158D88 KingOfTheRing_158D88 [I]  # src/decomp/king_of_the_ring.cpp
+00158EA0 KingOfTheRing_158EA0 [I]  # src/decomp/king_of_the_ring.cpp
+00158ED0 KingOfTheRing_158ED0 [I]  # src/decomp/king_of_the_ring.cpp
+00158EF0 KingOfTheRing_158EF0 [I]  # src/decomp/king_of_the_ring.cpp
+00158F40 KingOfTheRing_158F40 [I]  # src/decomp/king_of_the_ring.cpp
+00158F50 KingOfTheRing_158F50 [I]  # src/decomp/king_of_the_ring.cpp
+00158FC0 KingOfTheRing_158FC0 [I]  # src/decomp/king_of_the_ring.cpp
+00158FC8 KingOfTheRing_158FC8 [I]  # src/decomp/king_of_the_ring.cpp
+00158FD0 KingOfTheRing_158FD0 [I]  # src/decomp/king_of_the_ring.cpp
+00158FD8 KingOfTheRing_158FD8 [I]  # src/decomp/king_of_the_ring.cpp
+00158FE0 KingOfTheRing_158FE0 [I]  # src/decomp/king_of_the_ring.cpp
+00158FE8 KingOfTheRing_158FE8 [I]  # src/decomp/king_of_the_ring.cpp
+00158FF0 KingOfTheRing_158FF0 [I]  # src/decomp/king_of_the_ring.cpp
+00158FF8 KingOfTheRing_158FF8 [I]  # src/decomp/king_of_the_ring.cpp
+00159008 KingOfTheRing_159008 [I]  # src/decomp/king_of_the_ring.cpp
+00159010 KingOfTheRing_159010 [I]  # src/decomp/king_of_the_ring.cpp
+00159018 KingOfTheRing_159018 [I]  # src/decomp/king_of_the_ring.cpp
+00159020 KingOfTheRing_159020 [I]  # src/decomp/king_of_the_ring.cpp; uses "idriver: SetCar not overridden"
+00159030 KingOfTheRing_159030 [I]  # src/decomp/king_of_the_ring.cpp
+00159068 KingOfTheRing_159068 [I]  # src/decomp/king_of_the_ring.cpp
+00159300 KingOfTheRing_159300 [I]  # src/decomp/king_of_the_ring.cpp
+00159570 KingOfTheRing_159570 [I]  # src/decomp/king_of_the_ring.cpp
+00159578 KingOfTheRing_159578 [I]  # src/decomp/king_of_the_ring.cpp
+00159590 Wrangling_159590 [I]  # src/decomp/wrangling.cpp
+00159AC0 Wrangling_159AC0 [I]  # src/decomp/wrangling.cpp
+00159B10 Wrangling_159B10 [I]  # src/decomp/wrangling.cpp; uses "WringleDriver"
+00159BA0 Wrangling_159BA0 [I]  # src/decomp/wrangling.cpp; uses "Wrangle: unrecognized ai strength (%d)"
+00159C20 Wrangling_159C20 [I]  # src/decomp/wrangling.cpp
+00159C38 Wrangling_159C38 [I]  # src/decomp/wrangling.cpp
+00159C40 Wrangling_159C40 [I]  # src/decomp/wrangling.cpp
+00159C50 Wrangling_159C50 [I]  # src/decomp/wrangling.cpp
+00159D00 Wrangling_159D00 [I]  # src/decomp/wrangling.cpp
+00159DD8 Wrangling_159DD8 [I]  # src/decomp/wrangling.cpp
+00159DE8 Wrangling_159DE8 [I]  # src/decomp/wrangling.cpp
+00159E60 Wrangling_159E60 [I]  # src/decomp/wrangling.cpp
+0015A140 Wrangling_15A140 [I]  # src/decomp/wrangling.cpp
+0015A148 Wrangling_15A148 [I]  # src/decomp/wrangling.cpp
+0015A198 Wrangling_15A198 [I]  # src/decomp/wrangling.cpp; uses "You failed!", "You took out %d of them!", "You took them all out!"
+0015A378 Wrangling_15A378 [I]  # src/decomp/wrangling.cpp
+0015A388 Wrangling_15A388 [I]  # src/decomp/wrangling.cpp
+0015A398 Wrangling_15A398 [I]  # src/decomp/wrangling.cpp
+0015A3B0 Wrangling_15A3B0 [I]  # src/decomp/wrangling.cpp
+0015A3F0 Wrangling_15A3F0 [I]  # src/decomp/wrangling.cpp
+0015A4E8 Wrangling_15A4E8 [I]  # src/decomp/wrangling.cpp
+0015A678 Wrangling_15A678 [I]  # src/decomp/wrangling.cpp
+0015A748 Wrangling_15A748 [I]  # src/decomp/wrangling.cpp
+0015A7D0 Wrangling_15A7D0 [I]  # src/decomp/wrangling.cpp; uses "WrangleDriver: Invalid state %d"
+0015AE90 Wrangling_15AE90 [I]  # src/decomp/wrangling.cpp
+0015AEC8 Wrangling_15AEC8 [I]  # src/decomp/wrangling.cpp
+0015AED0 Wrangling_15AED0 [I]  # src/decomp/wrangling.cpp
+0015AEF8 Wrangling_15AEF8 [I]  # src/decomp/wrangling.cpp
+0015AF00 Wrangling_15AF00 [I]  # src/decomp/wrangling.cpp
+0015AF20 Wrangling_15AF20 [I]  # src/decomp/wrangling.cpp
+0015AF90 Wrangling_15AF90 [I]  # src/decomp/wrangling.cpp
+0015AF98 Wrangling_15AF98 [I]  # src/decomp/wrangling.cpp
+0015B060 Wrangling_15B060 [I]  # src/decomp/wrangling.cpp
+0015B068 Wrangling_15B068 [I]  # src/decomp/wrangling.cpp; uses "SCORE", "TIME %2.2fs."
+0015B2A0 Wrangling_15B2A0 [I]  # src/decomp/wrangling.cpp
+0015B308 Wrangling_15B308 [I]  # src/decomp/wrangling.cpp
+0015B328 Wrangling_15B328 [I]  # src/decomp/wrangling.cpp
+0015B330 Wrangling_15B330 [I]  # src/decomp/wrangling.cpp
+0015B380 Wrangling_15B380 [I]  # src/decomp/wrangling.cpp
+0015B3F0 Wrangling_15B3F0 [I]  # src/decomp/wrangling.cpp
+0015B3F8 Wrangling_15B3F8 [I]  # src/decomp/wrangling.cpp
+0015B400 Wrangling_15B400 [I]  # src/decomp/wrangling.cpp
+0015B408 Wrangling_15B408 [I]  # src/decomp/wrangling.cpp
+0015B410 Wrangling_15B410 [I]  # src/decomp/wrangling.cpp
+0015B418 Wrangling_15B418 [I]  # src/decomp/wrangling.cpp
+0015B420 Wrangling_15B420 [I]  # src/decomp/wrangling.cpp
+0015B428 Wrangling_15B428 [I]  # src/decomp/wrangling.cpp
+0015B430 Wrangling_15B430 [I]  # src/decomp/wrangling.cpp
+0015B440 Wrangling_15B440 [I]  # src/decomp/wrangling.cpp
+0015B448 Wrangling_15B448 [I]  # src/decomp/wrangling.cpp
+0015B450 Wrangling_15B450 [I]  # src/decomp/wrangling.cpp
+0015B458 Wrangling_15B458 [I]  # src/decomp/wrangling.cpp; uses "idriver: SetCar not overridden"
+0015B468 Wrangling_15B468 [I]  # src/decomp/wrangling.cpp
+0015B528 Wrangling_15B528 [I]  # src/decomp/wrangling.cpp
+0015B7E8 Wrangling_15B7E8 [I]  # src/decomp/wrangling.cpp
+0015B7F0 Wrangling_15B7F0 [I]  # src/decomp/wrangling.cpp
+0015B968 Wrangling_15B968 [I]  # src/decomp/wrangling.cpp
+0015B978 Wrangling_15B978 [I]  # src/decomp/wrangling.cpp
+0015BBE8 StuntMan_15BBE8 [I]  # src/decomp/stunt_man.cpp
+0015BC38 StuntMan_15BC38 [I]  # src/decomp/stunt_man.cpp; uses "InstantArenaFaker"
+0015BCD0 StuntMan_15BCD0 [I]  # src/decomp/stunt_man.cpp; uses "ArenaFaker"
+0015BD78 StuntMan_15BD78 [I]  # src/decomp/stunt_man.cpp
+0015BD88 StuntMan_15BD88 [I]  # src/decomp/stunt_man.cpp; uses "InstantArenaFaker: new times", "  car %d%c : %.3f"
+0015BE98 StuntMan_15BE98 [I]  # src/decomp/stunt_man.cpp
+0015BEB8 StuntMan_15BEB8 [I]  # src/decomp/stunt_man.cpp
+0015BEF0 StuntMan_15BEF0 [I]  # src/decomp/stunt_man.cpp
+0015BF08 StuntMan_15BF08 [I]  # src/decomp/stunt_man.cpp
+0015BF28 StuntMan_15BF28 [I]  # src/decomp/stunt_man.cpp
+0015BF38 StuntMan_15BF38 [I]  # src/decomp/stunt_man.cpp
+0015BF40 StuntMan_15BF40 [I]  # src/decomp/stunt_man.cpp
+0015BF48 StuntMan_15BF48 [I]  # src/decomp/stunt_man.cpp
+0015BF50 StuntMan_15BF50 [I]  # src/decomp/stunt_man.cpp
+0015BF58 StuntMan_15BF58 [I]  # src/decomp/stunt_man.cpp
+0015BF60 StuntMan_15BF60 [I]  # src/decomp/stunt_man.cpp
+0015BFD0 StuntMan_15BFD0 [I]  # src/decomp/stunt_man.cpp
+0015BFD8 StuntMan_15BFD8 [I]  # src/decomp/stunt_man.cpp
+0015BFE0 StuntMan_15BFE0 [I]  # src/decomp/stunt_man.cpp
+0015BFE8 StuntMan_15BFE8 [I]  # src/decomp/stunt_man.cpp
+0015BFF0 StuntMan_15BFF0 [I]  # src/decomp/stunt_man.cpp
+0015C008 StuntMan_15C008 [I]  # src/decomp/stunt_man.cpp
+0015C108 StuntMan_15C108 [I]  # src/decomp/stunt_man.cpp
+0015C160 StuntMan_15C160 [I]  # src/decomp/stunt_man.cpp
+0015C170 StuntMan_15C170 [I]  # src/decomp/stunt_man.cpp
+0015C180 StuntMan_15C180 [I]  # src/decomp/stunt_man.cpp
+0015C188 StuntMan_15C188 [I]  # src/decomp/stunt_man.cpp
+0015C190 StuntMan_15C190 [I]  # src/decomp/stunt_man.cpp
+0015C1A0 StuntMan_15C1A0 [I]  # src/decomp/stunt_man.cpp; uses "Pos.", "Name", "Time"
+0015C420 StuntMan_15C420 [I]  # src/decomp/stunt_man.cpp
+0015C5F8 StuntMan_15C5F8 [I]  # src/decomp/stunt_man.cpp
+0015C658 StuntMan_15C658 [I]  # src/decomp/stunt_man.cpp
+0015C660 StuntMan_15C660 [I]  # src/decomp/stunt_man.cpp
+0015C668 StuntMan_15C668 [I]  # src/decomp/stunt_man.cpp
+0015C670 StuntMan_15C670 [I]  # src/decomp/stunt_man.cpp
+0015C690 StuntMan_15C690 [I]  # src/decomp/stunt_man.cpp
+0015C6A8 StuntMan_15C6A8 [I]  # src/decomp/stunt_man.cpp
+0015C6D0 StuntMan_15C6D0 [I]  # src/decomp/stunt_man.cpp
+0015C708 StuntMan_15C708 [I]  # src/decomp/stunt_man.cpp; uses "Stuntman", "time_limit", "ai_awesome_time"
+0015CD08 StuntMan_15CD08 [I]  # src/decomp/stunt_man.cpp
+0015CD80 StuntMan_15CD80 [I]  # src/decomp/stunt_man.cpp; uses "Stuntman events shouldn't have AI!"
+0015CDA8 StuntMan_15CDA8 [I]  # src/decomp/stunt_man.cpp
+0015CDB0 StuntMan_15CDB0 [I]  # src/decomp/stunt_man.cpp
+0015CDD8 StuntMan_15CDD8 [I]  # src/decomp/stunt_man.cpp
+0015CDE0 StuntMan_15CDE0 [I]  # src/decomp/stunt_man.cpp
+0015CDF0 StuntMan_15CDF0 [I]  # src/decomp/stunt_man.cpp
+0015CE48 StuntMan_15CE48 [I]  # src/decomp/stunt_man.cpp; uses "You finished in %.2f seconds"
+0015CED8 StuntMan_15CED8 [I]  # src/decomp/stunt_man.cpp; uses "%.2f"
+0015D260 StuntMan_15D260 [I]  # src/decomp/stunt_man.cpp
+0015D2B0 StuntMan_15D2B0 [I]  # src/decomp/stunt_man.cpp
+0015D2B8 StuntMan_15D2B8 [I]  # src/decomp/stunt_man.cpp
+0015D308 StuntMan_15D308 [I]  # src/decomp/stunt_man.cpp
+0015D310 StuntMan_15D310 [I]  # src/decomp/stunt_man.cpp
+0015D338 StuntMan_15D338 [I]  # src/decomp/stunt_man.cpp
+0015D348 StuntMan_15D348 [I]  # src/decomp/stunt_man.cpp
+0015D398 StuntMan_15D398 [I]  # src/decomp/stunt_man.cpp
+0015D3A8 StuntMan_15D3A8 [I]  # src/decomp/stunt_man.cpp
+0015D3B8 StuntMan_15D3B8 [I]  # src/decomp/stunt_man.cpp
+0015D438 StuntMan_15D438 [I]  # src/decomp/stunt_man.cpp
+0015D888 StuntMan_15D888 [I]  # src/decomp/stunt_man.cpp
+0015D8C8 StuntMan_15D8C8 [I]  # src/decomp/stunt_man.cpp
+0015D9A0 AiSkill_15D9A0 [I]  # src/decomp/ai_skill.cpp
+0015DA10 AiSkill_15DA10 [I]  # src/decomp/ai_skill.cpp
+0015DA18 AiSkill_15DA18 [I]  # src/decomp/ai_skill.cpp
+0015DA20 AiSkill_15DA20 [I]  # src/decomp/ai_skill.cpp
+0015DA28 AiSkill_15DA28 [I]  # src/decomp/ai_skill.cpp
+0015DA30 AiSkill_15DA30 [I]  # src/decomp/ai_skill.cpp
+0015DA38 AiSkill_15DA38 [I]  # src/decomp/ai_skill.cpp
+0015DA40 AiSkill_15DA40 [I]  # src/decomp/ai_skill.cpp
+0015DA48 AiSkill_15DA48 [I]  # src/decomp/ai_skill.cpp
+0015DA50 AiSkill_15DA50 [I]  # src/decomp/ai_skill.cpp; uses "unrecognized power factor state."
+0015DC00 AiSkill_15DC00 [I]  # src/decomp/ai_skill.cpp; uses "power_factor_hp_effect"
+0015DCF8 AiSkill_15DCF8 [I]  # src/decomp/ai_skill.cpp
+0015DD00 AiSkill_15DD00 [I]  # src/decomp/ai_skill.cpp
+0015DD38 AiSkill_15DD38 [I]  # src/decomp/ai_skill.cpp
+0015DD48 AiSkill_15DD48 [I]  # src/decomp/ai_skill.cpp
+0015DD60 AiSkill_15DD60 [I]  # src/decomp/ai_skill.cpp
+0015DD68 AiSkill_15DD68 [I]  # src/decomp/ai_skill.cpp; uses "start_power_factor", "power_fade_interval"
+0015DDE0 AiSkill_15DDE0 [I]  # src/decomp/ai_skill.cpp; uses "ai: track has %d ai-exception%s", "exception", "AIException"
+0015E0E0 AiSkill_15E0E0 [I]  # src/decomp/ai_skill.cpp
+0015E148 AiSkill_15E148 [I]  # src/decomp/ai_skill.cpp
+0015E168 AiSkill_15E168 [I]  # src/decomp/ai_skill.cpp
+0015E1C0 AiSkill_15E1C0 [I]  # src/decomp/ai_skill.cpp; uses "pushpass_factor", "moveout_factor", "push_sensitivity"
+0015E278 AiSkill_15E278 [I]  # src/decomp/ai_skill.cpp; uses "AI: Warning: table "%s" has no element ""
+0015E2D8 AiSkill_15E2D8 [I]  # src/decomp/ai_skill.cpp
+0015E528 AiSkill_15E528 [I]  # src/decomp/ai_skill.cpp; uses "easy_skill_range", "skill_range", "speed_factor"
+0015E778 AiSkill_15E778 [I]  # src/decomp/ai_skill.cpp
+0015EA98 AiSkill_15EA98 [I]  # src/decomp/ai_skill.cpp; uses "speed_factor", "skill_range", "Skill"
+0015ED10 AiSkill_15ED10 [I]  # src/decomp/ai_skill.cpp; uses "skill: override %.2f/%.2f", "AI: Warning: No ghost data.", "rtt_speed_factor"
+0015F1C0 AiSkill_15F1C0 [I]  # src/decomp/ai_skill.cpp; uses "set %f %f", "attract %d", "off"
+0015F310 AiSkill_15F310 [I]  # src/decomp/ai_skill.cpp
+0015F470 AiSkill_15F470 [I]  # src/decomp/ai_skill.cpp
+0015F4A8 AiSkill_15F4A8 [I]  # src/decomp/ai_skill.cpp
+0015F4B8 AiSkill_15F4B8 [I]  # src/decomp/ai_skill.cpp
+0015F4C0 AiSkill_15F4C0 [I]  # src/decomp/ai_skill.cpp
+0015F4D8 AiSkill_15F4D8 [I]  # src/decomp/ai_skill.cpp; uses "Unrecognized AI Strength %d"
+0015F550 AiSkill_15F550 [I]  # src/decomp/ai_skill.cpp
+0015F5A0 AiSkill_15F5A0 [I]  # src/decomp/ai_skill.cpp
+0015F5E8 AiSkill_15F5E8 [I]  # src/decomp/ai_skill.cpp
+0015F680 AiSkill_15F680 [I]  # src/decomp/ai_skill.cpp
+0015F6F8 AiSkill_15F6F8 [I]  # src/decomp/ai_skill.cpp
+0015F770 AiSkill_15F770 [I]  # src/decomp/ai_skill.cpp
+0015F7A8 AiSkill_15F7A8 [I]  # src/decomp/ai_skill.cpp
+0015F7D8 AiSkill_15F7D8 [I]  # src/decomp/ai_skill.cpp
+0015F7E8 AiSkill_15F7E8 [I]  # src/decomp/ai_skill.cpp
+0015F878 AiSkill_15F878 [I]  # src/decomp/ai_skill.cpp
+0015F888 AiSkill_15F888 [I]  # src/decomp/ai_skill.cpp; uses "rtt_speed_factor"
+0015F8D0 AiSkill_15F8D0 [I]  # src/decomp/ai_skill.cpp
+0015F9F0 AiSkill_15F9F0 [I]  # src/decomp/ai_skill.cpp; uses "speed_factor", "skill_range"
+0015FA90 AiSkill_15FA90 [I]  # src/decomp/ai_skill.cpp
+0015FCB0 AiSkill_15FCB0 [I]  # src/decomp/ai_skill.cpp
+0015FDC0 AiSkill_15FDC0 [I]  # src/decomp/ai_skill.cpp
+0015FEF8 AiSkill_15FEF8 [I]  # src/decomp/ai_skill.cpp
+0015FF68 AiSkill_15FF68 [I]  # src/decomp/ai_skill.cpp
+0015FFA0 AiSkill_15FFA0 [I]  # src/decomp/ai_skill.cpp
+0015FFB0 AiSkill_15FFB0 [I]  # src/decomp/ai_skill.cpp; uses "AI: Warning: No ghost data."
+0015FFF0 AiSkill_15FFF0 [I]  # src/decomp/ai_skill.cpp
+00160018 AiSkill_160018 [I]  # src/decomp/ai_skill.cpp; uses "catchup.val", "no catchup.val?", "begin_t"
+001602E8 AiSkill_1602E8 [I]  # src/decomp/ai_skill.cpp
+00160498 AiSkill_160498 [I]  # src/decomp/ai_skill.cpp
+001605E8 AiSkill_1605E8 [I]  # src/decomp/ai_skill.cpp
+00160618 AiSkill_160618 [I]  # src/decomp/ai_skill.cpp
+00160638 AiSkill_160638 [I]  # src/decomp/ai_skill.cpp
+00160648 AiSkill_160648 [I]  # src/decomp/ai_skill.cpp
+00160658 AiSkill_160658 [I]  # src/decomp/ai_skill.cpp
+00160670 AiSkill_160670 [I]  # src/decomp/ai_skill.cpp
+00160698 AiSkill_160698 [I]  # src/decomp/ai_skill.cpp
+001606A0 Survival_1606A0 [I]  # src/decomp/survival.cpp
+001608F8 Survival_1608F8 [I]  # src/decomp/survival.cpp; uses "SaveRingMaster", "saveringmr::tab", "attacker_start"
+001611F8 Survival_1611F8 [I]  # src/decomp/survival.cpp
+00161280 Survival_161280 [I]  # src/decomp/survival.cpp; uses "SaveRingDriver"
+001612D0 Survival_1612D0 [I]  # src/decomp/survival.cpp
+001612E0 Survival_1612E0 [I]  # src/decomp/survival.cpp
+001612F0 Survival_1612F0 [I]  # src/decomp/survival.cpp
+001614F8 Survival_1614F8 [I]  # src/decomp/survival.cpp
+00161500 Survival_161500 [I]  # src/decomp/survival.cpp
+00161630 Survival_161630 [I]  # src/decomp/survival.cpp
+00161640 Survival_161640 [I]  # src/decomp/survival.cpp
+001616E0 Survival_1616E0 [I]  # src/decomp/survival.cpp
+001617A8 Survival_1617A8 [I]  # src/decomp/survival.cpp
+001617C8 Survival_1617C8 [I]  # src/decomp/survival.cpp
+00161A50 Survival_161A50 [I]  # src/decomp/survival.cpp; uses "SaveRingMaster::DrawCustomClosure with g", "Wait for end of event", "Couldn't stop the car"
+00161BA8 Survival_161BA8 [I]  # src/decomp/survival.cpp
+00161C38 Survival_161C38 [I]  # src/decomp/survival.cpp
+00161C78 Survival_161C78 [I]  # src/decomp/survival.cpp
+00161C80 Survival_161C80 [I]  # src/decomp/survival.cpp
+00161C90 Survival_161C90 [I]  # src/decomp/survival.cpp
+00161CB0 Survival_161CB0 [I]  # src/decomp/survival.cpp
+00161EE8 Survival_161EE8 [I]  # src/decomp/survival.cpp
+00161F80 Survival_161F80 [I]  # src/decomp/survival.cpp
+00162050 Survival_162050 [I]  # src/decomp/survival.cpp
+001620B8 Survival_1620B8 [I]  # src/decomp/survival.cpp; uses "SaveRingDriver: invalid state %d"
+001628B8 Survival_1628B8 [I]  # src/decomp/survival.cpp
+001628D8 Survival_1628D8 [I]  # src/decomp/survival.cpp
+001628E0 Survival_1628E0 [I]  # src/decomp/survival.cpp
+00162908 Survival_162908 [I]  # src/decomp/survival.cpp
+00162910 Survival_162910 [I]  # src/decomp/survival.cpp
+00162930 Survival_162930 [I]  # src/decomp/survival.cpp
+00162938 Survival_162938 [I]  # src/decomp/survival.cpp
+00162968 Survival_162968 [I]  # src/decomp/survival.cpp
+001629A0 Survival_1629A0 [I]  # src/decomp/survival.cpp; uses "Get to Ring %d"
+00162A28 Survival_162A28 [I]  # src/decomp/survival.cpp
+00162A50 Survival_162A50 [I]  # src/decomp/survival.cpp; uses "TIME %2.1f", "SCORE %d", "POINT"
+00162CD0 Survival_162CD0 [I]  # src/decomp/survival.cpp
+00162D08 Survival_162D08 [I]  # src/decomp/survival.cpp
+00162D88 Survival_162D88 [I]  # src/decomp/survival.cpp
+00162E00 Survival_162E00 [I]  # src/decomp/survival.cpp
+00162E10 Survival_162E10 [I]  # src/decomp/survival.cpp
+00162E60 Survival_162E60 [I]  # src/decomp/survival.cpp
+00162ED0 Survival_162ED0 [I]  # src/decomp/survival.cpp
+00162ED8 Survival_162ED8 [I]  # src/decomp/survival.cpp
+00162EE0 Survival_162EE0 [I]  # src/decomp/survival.cpp
+00162EE8 Survival_162EE8 [I]  # src/decomp/survival.cpp
+00162EF0 Survival_162EF0 [I]  # src/decomp/survival.cpp
+00162EF8 Survival_162EF8 [I]  # src/decomp/survival.cpp
+00162F00 Survival_162F00 [I]  # src/decomp/survival.cpp
+00162F08 Survival_162F08 [I]  # src/decomp/survival.cpp
+00162F10 Survival_162F10 [I]  # src/decomp/survival.cpp
+00162F20 Survival_162F20 [I]  # src/decomp/survival.cpp
+00162F28 Survival_162F28 [I]  # src/decomp/survival.cpp
+00162F30 Survival_162F30 [I]  # src/decomp/survival.cpp
+00162F38 Survival_162F38 [I]  # src/decomp/survival.cpp; uses "idriver: SetCar not overridden"
+00162F48 Survival_162F48 [I]  # src/decomp/survival.cpp
+00162FF8 Survival_162FF8 [I]  # src/decomp/survival.cpp; uses "Motivated to invalid state %d"
+001631C0 Survival_1631C0 [I]  # src/decomp/survival.cpp
+00163200 Survival_163200 [I]  # src/decomp/survival.cpp
+00163288 Survival_163288 [I]  # src/decomp/survival.cpp
+001633B0 AiLookAhead_1633B0 [I]  # src/decomp/ai_look_ahead.cpp
+001633C0 AiLookAhead_1633C0 [I]  # src/decomp/ai_look_ahead.cpp; uses "LineInfo", "exceptions", "lookahead"
+00163550 AiLookAhead_163550 [I]  # src/decomp/ai_look_ahead.cpp
+00163560 AiLookAhead_163560 [I]  # src/decomp/ai_look_ahead.cpp; uses "lineinfo.val", "default", "LineInfo"
+00163858 AiLookAhead_163858 [I]  # src/decomp/ai_look_ahead.cpp
+00163880 AiLookAhead_163880 [I]  # src/decomp/ai_look_ahead.cpp
+00163AF8 AiLookAhead_163AF8 [I]  # src/decomp/ai_look_ahead.cpp
+00163B48 AiLookAhead_163B48 [I]  # src/decomp/ai_look_ahead.cpp
+00163B58 AiLookAhead_163B58 [I]  # src/decomp/ai_look_ahead.cpp; uses "LineInfo", "min_lookahead", "max_lookahead"
+00163C50 AiLookAhead_163C50 [I]  # src/decomp/ai_look_ahead.cpp; uses "min_lookahead", "max_lookahead", "min_lookahead_m"
+00163D10 AiLookAhead_163D10 [I]  # src/decomp/ai_look_ahead.cpp; uses "lineinfo", "exit_path"
+00163DA0 AiLookAhead_163DA0 [I]  # src/decomp/ai_look_ahead.cpp; uses "lookahead", "min_t", "max_t"
+00163EC0 AiLookAhead_163EC0 [I]  # src/decomp/ai_look_ahead.cpp
+00163F00 AiLookAhead_163F00 [I]  # src/decomp/ai_look_ahead.cpp; uses "default"
+00163FB8 AiLookAhead_163FB8 [I]  # src/decomp/ai_look_ahead.cpp
+00163FF8 AiLookAhead_163FF8 [I]  # src/decomp/ai_look_ahead.cpp
+00164050 AiLookAhead_164050 [I]  # src/decomp/ai_look_ahead.cpp; uses "carclass.val", "carclass: no class file?"
+00164148 AiLookAhead_164148 [I]  # src/decomp/ai_look_ahead.cpp
+00164168 AiLookAhead_164168 [I]  # src/decomp/ai_look_ahead.cpp
+00164180 AiLookAhead_164180 [I]  # src/decomp/ai_look_ahead.cpp
+00164218 AiLookAhead_164218 [I]  # src/decomp/ai_look_ahead.cpp; uses "chassis"
+00164318 AiLookAhead_164318 [I]  # src/decomp/ai_look_ahead.cpp
+00164358 CaptureTheFlag_164358 [I]  # src/decomp/capture_the_flag.cpp
+00164A28 CaptureTheFlag_164A28 [I]  # src/decomp/capture_the_flag.cpp
+00164A78 CaptureTheFlag_164A78 [I]  # src/decomp/capture_the_flag.cpp
+00164AE8 CaptureTheFlag_164AE8 [I]  # src/decomp/capture_the_flag.cpp
+00164B00 CaptureTheFlag_164B00 [I]  # src/decomp/capture_the_flag.cpp
+00164B08 CaptureTheFlag_164B08 [I]  # src/decomp/capture_the_flag.cpp
+00164B20 CaptureTheFlag_164B20 [I]  # src/decomp/capture_the_flag.cpp
+00164C58 CaptureTheFlag_164C58 [I]  # src/decomp/capture_the_flag.cpp
+00164C68 CaptureTheFlag_164C68 [I]  # src/decomp/capture_the_flag.cpp
+00164C80 CaptureTheFlag_164C80 [I]  # src/decomp/capture_the_flag.cpp
+00164D18 CaptureTheFlag_164D18 [I]  # src/decomp/capture_the_flag.cpp
+00164D30 CaptureTheFlag_164D30 [I]  # src/decomp/capture_the_flag.cpp
+00164D48 CaptureTheFlag_164D48 [I]  # src/decomp/capture_the_flag.cpp
+00164FA0 CaptureTheFlag_164FA0 [I]  # src/decomp/capture_the_flag.cpp
+001650E0 CaptureTheFlag_1650E0 [I]  # src/decomp/capture_the_flag.cpp
+001650E8 CaptureTheFlag_1650E8 [I]  # src/decomp/capture_the_flag.cpp
+001650F0 CaptureTheFlag_1650F0 [I]  # src/decomp/capture_the_flag.cpp; uses "Better luck next time", "You won!", "You tied"
+001651D8 CaptureTheFlag_1651D8 [I]  # src/decomp/capture_the_flag.cpp
+001651E8 CaptureTheFlag_1651E8 [I]  # src/decomp/capture_the_flag.cpp
+00165200 CaptureTheFlag_165200 [I]  # src/decomp/capture_the_flag.cpp
+00165220 CaptureTheFlag_165220 [I]  # src/decomp/capture_the_flag.cpp
+00165230 CaptureTheFlag_165230 [I]  # src/decomp/capture_the_flag.cpp
+001653D8 CaptureTheFlag_1653D8 [I]  # src/decomp/capture_the_flag.cpp
+00165488 CaptureTheFlag_165488 [I]  # src/decomp/capture_the_flag.cpp
+001654F0 CaptureTheFlag_1654F0 [I]  # src/decomp/capture_the_flag.cpp
+00165538 CaptureTheFlag_165538 [I]  # src/decomp/capture_the_flag.cpp
+00165720 CaptureTheFlag_165720 [I]  # src/decomp/capture_the_flag.cpp
+001657D0 CaptureTheFlag_1657D0 [I]  # src/decomp/capture_the_flag.cpp
+001658E0 CaptureTheFlag_1658E0 [I]  # src/decomp/capture_the_flag.cpp; uses "FLAGS", "TIME %s", "FLAG: %s"
+00165B80 CaptureTheFlag_165B80 [I]  # src/decomp/capture_the_flag.cpp
+00165C78 CaptureTheFlag_165C78 [I]  # src/decomp/capture_the_flag.cpp
 00165E10 DetentionSetupParticipants [I]  # Initial participant setup for Detention, including the bus role -> docs/NETPLAY_STATE_SYNC.md
+00166B00 Battle_166B00 [I]  # src/decomp/battle.cpp
 00166B50 BattleDrawKillMessages [V]  # Draws HUD kill attribution banner during Battle matches -> docs/BATTLE_RECOVERY.md
 00166C38 BattleCreate [V]  # Allocates and initializes BattleMaster match controller -> docs/BATTLE_RECOVERY.md
+00166C60 Battle_166C60 [I]  # src/decomp/battle.cpp; uses "battle", "respawn"
+00166D80 Battle_166D80 [I]  # src/decomp/battle.cpp
+00166DA0 Battle_166DA0 [I]  # src/decomp/battle.cpp
+00166E00 Battle_166E00 [I]  # src/decomp/battle.cpp; uses "SCORE"
 001671E8 BattleCheckSelectRespawn [I]  # Battle SELECT respawn request validates delay and chooses spawn -> docs/BATTLE_RECOVERY.md
+00167238 Battle_167238 [I]  # src/decomp/battle.cpp
 00167340 BattleInitParticipants [V]  # Initializes per-car BattleMaster participant records and spawns -> docs/BATTLE_RECOVERY.md
 001675C0 BattleRespawnCar [V]  # Resets damage, detaches/reattaches parts, and teleports wrecked car to spawn point -> docs/BATTLE_RECOVERY.md
+00167658 Battle_167658 [I]  # src/decomp/battle.cpp
+001677D8 Battle_1677D8 [I]  # src/decomp/battle.cpp
+00167848 Battle_167848 [I]  # src/decomp/battle.cpp
+001678A8 Battle_1678A8 [I]  # src/decomp/battle.cpp
+00167908 Battle_167908 [I]  # src/decomp/battle.cpp
+00167940 Battle_167940 [I]  # src/decomp/battle.cpp
+00167B98 Battle_167B98 [I]  # src/decomp/battle.cpp
+00167BD0 Battle_167BD0 [I]  # src/decomp/battle.cpp
+00167C68 Battle_167C68 [I]  # src/decomp/battle.cpp
 00167C70 BattlePlaceInitialCars [V]  # Places Battle participants on initial spawn transforms; wrapped for >4 cars -> docs/BATTLE_RECOVERY.md
 00167D58 BattleUpdate [V]  # Per-frame BattleMaster state machine, scoring, and respawn tick -> docs/BATTLE_RECOVERY.md
+00167E30 Battle_167E30 [I]  # src/decomp/battle.cpp
+00167E70 Battle_167E70 [I]  # src/decomp/battle.cpp
+00167F20 Battle_167F20 [I]  # src/decomp/battle.cpp
+00167F30 Battle_167F30 [I]  # src/decomp/battle.cpp; uses "BattleMaster"
+00167F70 Battle_167F70 [I]  # src/decomp/battle.cpp
+00167F90 Battle_167F90 [I]  # src/decomp/battle.cpp
+00167F98 Battle_167F98 [I]  # src/decomp/battle.cpp
+00167FA8 Battle_167FA8 [I]  # src/decomp/battle.cpp
+00167FB0 Battle_167FB0 [I]  # src/decomp/battle.cpp
+00167FB8 Battle_167FB8 [I]  # src/decomp/battle.cpp
+00167FC8 Battle_167FC8 [I]  # src/decomp/battle.cpp
+00167FD8 Battle_167FD8 [I]  # src/decomp/battle.cpp
+00167FE0 Battle_167FE0 [I]  # src/decomp/battle.cpp
+00167FF0 AiTactics_167FF0 [I]  # src/decomp/ai_tactics.cpp
+001680E0 AiTactics_1680E0 [I]  # src/decomp/ai_tactics.cpp; uses "TargetBlender::pool"
+00168170 AiTactics_168170 [I]  # src/decomp/ai_tactics.cpp
+00168178 AiTactics_168178 [I]  # src/decomp/ai_tactics.cpp
+00168398 AiTactics_168398 [I]  # src/decomp/ai_tactics.cpp; uses "TargetBlender::pool"
+001684D0 AiTactics_1684D0 [I]  # src/decomp/ai_tactics.cpp; uses "SideTG::pool"
+00168560 AiTactics_168560 [I]  # src/decomp/ai_tactics.cpp; uses "Positioner::pool"
+001685F0 AiTactics_1685F0 [I]  # src/decomp/ai_tactics.cpp; uses "Blocker::pool"
+00168680 AiTactics_168680 [I]  # src/decomp/ai_tactics.cpp; uses "Rammer::pool"
+00168710 AiTactics_168710 [I]  # src/decomp/ai_tactics.cpp; uses "Checker::pool"
+001687A0 AiTactics_1687A0 [I]  # src/decomp/ai_tactics.cpp; uses "RearEnder::pool"
+00168830 AiTactics_168830 [I]  # src/decomp/ai_tactics.cpp; uses "Spinner::pool"
+001688C0 AiTactics_1688C0 [I]  # src/decomp/ai_tactics.cpp; uses "ParkerTG::pool"
+00168950 AiTactics_168950 [I]  # src/decomp/ai_tactics.cpp; uses "MotiveTG::pool"
+001689E0 AiTactics_1689E0 [I]  # src/decomp/ai_tactics.cpp; uses "NoRulesSubtaskMgr", "rdtrdmg.sfx", "Director"
+00168BE8 AiTactics_168BE8 [I]  # src/decomp/ai_tactics.cpp
+00168BF0 AiTactics_168BF0 [I]  # src/decomp/ai_tactics.cpp
+00168BF8 AiTactics_168BF8 [I]  # src/decomp/ai_tactics.cpp
+00168C00 AiTactics_168C00 [I]  # src/decomp/ai_tactics.cpp
+00168C08 AiTactics_168C08 [I]  # src/decomp/ai_tactics.cpp
+00168C10 AiTactics_168C10 [I]  # src/decomp/ai_tactics.cpp
+00168C18 AiTactics_168C18 [I]  # src/decomp/ai_tactics.cpp
+00168C88 AiTactics_168C88 [I]  # src/decomp/ai_tactics.cpp
+00168DA0 AiTactics_168DA0 [I]  # src/decomp/ai_tactics.cpp
+00168DF8 AiTactics_168DF8 [I]  # src/decomp/ai_tactics.cpp
+00168EE0 AiTactics_168EE0 [I]  # src/decomp/ai_tactics.cpp
+00168FB8 AiTactics_168FB8 [I]  # src/decomp/ai_tactics.cpp
+00168FF8 AiTactics_168FF8 [I]  # src/decomp/ai_tactics.cpp
+00169038 AiTactics_169038 [I]  # src/decomp/ai_tactics.cpp
+00169078 AiTactics_169078 [I]  # src/decomp/ai_tactics.cpp
+001690B8 AiTactics_1690B8 [I]  # src/decomp/ai_tactics.cpp
+00169100 AiTactics_169100 [I]  # src/decomp/ai_tactics.cpp
+001694A8 AiTactics_1694A8 [I]  # src/decomp/ai_tactics.cpp
+001694D0 AiTactics_1694D0 [I]  # src/decomp/ai_tactics.cpp
+00169530 AiTactics_169530 [I]  # src/decomp/ai_tactics.cpp
+00169768 AiTactics_169768 [I]  # src/decomp/ai_tactics.cpp
+001697F8 AiTactics_1697F8 [I]  # src/decomp/ai_tactics.cpp
+00169868 AiTactics_169868 [I]  # src/decomp/ai_tactics.cpp
+00169878 AiTactics_169878 [I]  # src/decomp/ai_tactics.cpp
+001698C0 AiTactics_1698C0 [I]  # src/decomp/ai_tactics.cpp
+00169920 AiTactics_169920 [I]  # src/decomp/ai_tactics.cpp; uses "MotiveTG::pool"
+001699B0 AiTactics_1699B0 [I]  # src/decomp/ai_tactics.cpp; uses "vengeance_idle_t"
+00169C10 AiTactics_169C10 [I]  # src/decomp/ai_tactics.cpp
+00169CC8 AiTactics_169CC8 [I]  # src/decomp/ai_tactics.cpp
+00169D10 AiTactics_169D10 [I]  # src/decomp/ai_tactics.cpp
+00169D70 AiTactics_169D70 [I]  # src/decomp/ai_tactics.cpp; uses "ParkerTG::pool"
+00169E00 AiTactics_169E00 [I]  # src/decomp/ai_tactics.cpp
+00169EA8 AiTactics_169EA8 [I]  # src/decomp/ai_tactics.cpp; uses "Mentally Ill"
+00169EB8 AiTactics_169EB8 [I]  # src/decomp/ai_tactics.cpp
+00169FD0 AiTactics_169FD0 [I]  # src/decomp/ai_tactics.cpp
+0016A070 AiTactics_16A070 [I]  # src/decomp/ai_tactics.cpp
+0016A0A8 AiTactics_16A0A8 [I]  # src/decomp/ai_tactics.cpp
+0016A0B8 AiTactics_16A0B8 [I]  # src/decomp/ai_tactics.cpp
+0016A100 AiTactics_16A100 [I]  # src/decomp/ai_tactics.cpp
+0016A160 AiTactics_16A160 [I]  # src/decomp/ai_tactics.cpp; uses "Spinner::pool"
+0016A1F0 AiTactics_16A1F0 [I]  # src/decomp/ai_tactics.cpp
+0016A238 AiTactics_16A238 [I]  # src/decomp/ai_tactics.cpp
+0016A280 AiTactics_16A280 [I]  # src/decomp/ai_tactics.cpp
+0016A2E0 AiTactics_16A2E0 [I]  # src/decomp/ai_tactics.cpp; uses "RearEnder::pool"
+0016A370 AiTactics_16A370 [I]  # src/decomp/ai_tactics.cpp
+0016A3B8 AiTactics_16A3B8 [I]  # src/decomp/ai_tactics.cpp
+0016A400 AiTactics_16A400 [I]  # src/decomp/ai_tactics.cpp
+0016A460 AiTactics_16A460 [I]  # src/decomp/ai_tactics.cpp; uses "Checker::pool"
+0016A4F0 AiTactics_16A4F0 [I]  # src/decomp/ai_tactics.cpp
+0016A538 AiTactics_16A538 [I]  # src/decomp/ai_tactics.cpp
+0016A580 AiTactics_16A580 [I]  # src/decomp/ai_tactics.cpp
+0016A5E0 AiTactics_16A5E0 [I]  # src/decomp/ai_tactics.cpp; uses "Rammer::pool"
+0016A670 AiTactics_16A670 [I]  # src/decomp/ai_tactics.cpp
+0016A6B8 AiTactics_16A6B8 [I]  # src/decomp/ai_tactics.cpp
+0016A718 AiTactics_16A718 [I]  # src/decomp/ai_tactics.cpp; uses "Blocker::pool"
+0016A7A8 AiTactics_16A7A8 [I]  # src/decomp/ai_tactics.cpp
+0016A7F8 AiTactics_16A7F8 [I]  # src/decomp/ai_tactics.cpp
+0016A848 AiTactics_16A848 [I]  # src/decomp/ai_tactics.cpp
+0016A890 AiTactics_16A890 [I]  # src/decomp/ai_tactics.cpp
+0016A8F0 AiTactics_16A8F0 [I]  # src/decomp/ai_tactics.cpp; uses "Positioner::pool"
+0016A980 AiTactics_16A980 [I]  # src/decomp/ai_tactics.cpp
+0016A9C8 AiTactics_16A9C8 [I]  # src/decomp/ai_tactics.cpp
+0016AA28 AiTactics_16AA28 [I]  # src/decomp/ai_tactics.cpp; uses "SideTG::pool"
+0016AAB8 AiTactics_16AAB8 [I]  # src/decomp/ai_tactics.cpp
+0016AC78 AiTactics_16AC78 [I]  # src/decomp/ai_tactics.cpp; uses "Danger-Grandma"
+0016AC88 AiTactics_16AC88 [I]  # src/decomp/ai_tactics.cpp
+0016AE80 AiTactics_16AE80 [I]  # src/decomp/ai_tactics.cpp; uses "Grandma"
+0016AE90 AiTactics_16AE90 [I]  # src/decomp/ai_tactics.cpp
+0016B0A8 AiTactics_16B0A8 [I]  # src/decomp/ai_tactics.cpp; uses "HitCar"
+0016B0B8 AiTactics_16B0B8 [I]  # src/decomp/ai_tactics.cpp
+0016B230 AiTactics_16B230 [I]  # src/decomp/ai_tactics.cpp; uses "Catchup"
+0016B240 AiTactics_16B240 [I]  # src/decomp/ai_tactics.cpp
+0016B260 AiTactics_16B260 [I]  # src/decomp/ai_tactics.cpp
+0016B268 AiTactics_16B268 [I]  # src/decomp/ai_tactics.cpp; uses "Pass-through"
+0016B278 AiTactics_16B278 [I]  # src/decomp/ai_tactics.cpp
+0016B2F8 AiTactics_16B2F8 [I]  # src/decomp/ai_tactics.cpp
+0016B340 AiTactics_16B340 [I]  # src/decomp/ai_tactics.cpp
+0016B3A0 AiTactics_16B3A0 [I]  # src/decomp/ai_tactics.cpp; uses "TargetBlender::pool"
+0016B430 AiTactics_16B430 [I]  # src/decomp/ai_tactics.cpp
+0016B468 AiTactics_16B468 [I]  # src/decomp/ai_tactics.cpp
+0016B478 AiTactics_16B478 [I]  # src/decomp/ai_tactics.cpp
+0016B508 AiTactics_16B508 [I]  # src/decomp/ai_tactics.cpp; uses "Blend DONE: %s", "Blend"
+0016B630 AiTactics_16B630 [I]  # src/decomp/ai_tactics.cpp
+0016B690 AiTactics_16B690 [I]  # src/decomp/ai_tactics.cpp
+0016B708 AiTactics_16B708 [I]  # src/decomp/ai_tactics.cpp
+0016B748 AiTactics_16B748 [I]  # src/decomp/ai_tactics.cpp
+0016B750 AiTactics_16B750 [I]  # src/decomp/ai_tactics.cpp
+0016B790 AiTactics_16B790 [I]  # src/decomp/ai_tactics.cpp
+0016B888 AiTactics_16B888 [I]  # src/decomp/ai_tactics.cpp
+0016B8C0 AiTactics_16B8C0 [I]  # src/decomp/ai_tactics.cpp
+0016B8F8 AiTactics_16B8F8 [I]  # src/decomp/ai_tactics.cpp
+0016B958 AiTactics_16B958 [I]  # src/decomp/ai_tactics.cpp
+0016B990 AiTactics_16B990 [I]  # src/decomp/ai_tactics.cpp
+0016B998 AiTactics_16B998 [I]  # src/decomp/ai_tactics.cpp
+0016B9A0 AiTactics_16B9A0 [I]  # src/decomp/ai_tactics.cpp
+0016B9A8 AiTactics_16B9A8 [I]  # src/decomp/ai_tactics.cpp
+0016B9B0 AiTactics_16B9B0 [I]  # src/decomp/ai_tactics.cpp
+0016B9D8 AiTactics_16B9D8 [I]  # src/decomp/ai_tactics.cpp
+0016BA60 AiTactics_16BA60 [I]  # src/decomp/ai_tactics.cpp
+0016BB38 AiTactics_16BB38 [I]  # src/decomp/ai_tactics.cpp
+0016BB60 AiTactics_16BB60 [I]  # src/decomp/ai_tactics.cpp
+0016BB88 AiTactics_16BB88 [I]  # src/decomp/ai_tactics.cpp
+0016BC00 AiTactics_16BC00 [I]  # src/decomp/ai_tactics.cpp
+0016BC30 AiTactics_16BC30 [I]  # src/decomp/ai_tactics.cpp; uses "INV", "XXX"
+0016BC70 AiTactics_16BC70 [I]  # src/decomp/ai_tactics.cpp
+0016BC78 AiTactics_16BC78 [I]  # src/decomp/ai_tactics.cpp
+0016BCA0 AiTactics_16BCA0 [I]  # src/decomp/ai_tactics.cpp
+0016BCB8 AiTactics_16BCB8 [I]  # src/decomp/ai_tactics.cpp
+0016BCC0 AiTactics_16BCC0 [I]  # src/decomp/ai_tactics.cpp
+0016BCC8 AiTactics_16BCC8 [I]  # src/decomp/ai_tactics.cpp
+0016BCD0 AiTactics_16BCD0 [I]  # src/decomp/ai_tactics.cpp
+0016BD38 AiTactics_16BD38 [I]  # src/decomp/ai_tactics.cpp
+0016BDA8 AiTactics_16BDA8 [I]  # src/decomp/ai_tactics.cpp
+0016BDB0 AiTactics_16BDB0 [I]  # src/decomp/ai_tactics.cpp
+0016BDB8 AiTactics_16BDB8 [I]  # src/decomp/ai_tactics.cpp; uses "MotiveTG"
+0016BDC8 AiTactics_16BDC8 [I]  # src/decomp/ai_tactics.cpp
+0016BE68 AiTactics_16BE68 [I]  # src/decomp/ai_tactics.cpp
+0016BEA0 AiTactics_16BEA0 [I]  # src/decomp/ai_tactics.cpp; uses "SubtaskTG"
+0016BEB0 AiTactics_16BEB0 [I]  # src/decomp/ai_tactics.cpp
+0016BEB8 AiTactics_16BEB8 [I]  # src/decomp/ai_tactics.cpp
+0016BEC0 AiTactics_16BEC0 [I]  # src/decomp/ai_tactics.cpp
+0016C028 AiTactics_16C028 [I]  # src/decomp/ai_tactics.cpp; uses "Parker"
+0016C038 AiTactics_16C038 [I]  # src/decomp/ai_tactics.cpp
+0016C0B0 AiTactics_16C0B0 [I]  # src/decomp/ai_tactics.cpp
+0016C1E8 AiTactics_16C1E8 [I]  # src/decomp/ai_tactics.cpp
+0016C2A8 AiTactics_16C2A8 [I]  # src/decomp/ai_tactics.cpp; uses "VengeanceTG"
+0016C2B8 AiTactics_16C2B8 [I]  # src/decomp/ai_tactics.cpp
+0016C310 AiTactics_16C310 [I]  # src/decomp/ai_tactics.cpp
+0016C370 AiTactics_16C370 [I]  # src/decomp/ai_tactics.cpp
+0016C3D0 AiTactics_16C3D0 [I]  # src/decomp/ai_tactics.cpp
+0016C568 AiTactics_16C568 [I]  # src/decomp/ai_tactics.cpp
+0016C608 AiTactics_16C608 [I]  # src/decomp/ai_tactics.cpp
+0016C678 AiTactics_16C678 [I]  # src/decomp/ai_tactics.cpp
+0016C708 AiTactics_16C708 [I]  # src/decomp/ai_tactics.cpp
+0016C758 AiTactics_16C758 [I]  # src/decomp/ai_tactics.cpp
+0016C790 AiTactics_16C790 [I]  # src/decomp/ai_tactics.cpp
+0016C7C8 AiTactics_16C7C8 [I]  # src/decomp/ai_tactics.cpp
+0016C858 AiTactics_16C858 [I]  # src/decomp/ai_tactics.cpp
+0016C860 AiTactics_16C860 [I]  # src/decomp/ai_tactics.cpp
+0016C868 AiTactics_16C868 [I]  # src/decomp/ai_tactics.cpp
+0016C870 AiTactics_16C870 [I]  # src/decomp/ai_tactics.cpp
+0016C878 AiTactics_16C878 [I]  # src/decomp/ai_tactics.cpp
+0016C880 AiTactics_16C880 [I]  # src/decomp/ai_tactics.cpp
+0016C888 AiTactics_16C888 [I]  # src/decomp/ai_tactics.cpp
+0016C890 AiTactics_16C890 [I]  # src/decomp/ai_tactics.cpp
+0016C900 AiTactics_16C900 [I]  # src/decomp/ai_tactics.cpp
+0016C9C8 AiTactics_16C9C8 [I]  # src/decomp/ai_tactics.cpp
+0016CA20 AiTactics_16CA20 [I]  # src/decomp/ai_tactics.cpp
+0016CA40 AiTactics_16CA40 [I]  # src/decomp/ai_tactics.cpp
+0016CB10 AiTactics_16CB10 [I]  # src/decomp/ai_tactics.cpp
+0016CE58 AiTactics_16CE58 [I]  # src/decomp/ai_tactics.cpp
+0016CEF0 AiTactics_16CEF0 [I]  # src/decomp/ai_tactics.cpp
+0016CEF8 AiTactics_16CEF8 [I]  # src/decomp/ai_tactics.cpp
+0016CF08 AiTactics_16CF08 [I]  # src/decomp/ai_tactics.cpp
+0016D360 AiTactics_16D360 [I]  # src/decomp/ai_tactics.cpp; uses "Spinner"
+0016D370 AiTactics_16D370 [I]  # src/decomp/ai_tactics.cpp
+0016D3C0 AiTactics_16D3C0 [I]  # src/decomp/ai_tactics.cpp
+0016D3C8 AiTactics_16D3C8 [I]  # src/decomp/ai_tactics.cpp
+0016D3D8 AiTactics_16D3D8 [I]  # src/decomp/ai_tactics.cpp
+0016D808 AiTactics_16D808 [I]  # src/decomp/ai_tactics.cpp; uses "RearEnder"
+0016D818 AiTactics_16D818 [I]  # src/decomp/ai_tactics.cpp
+0016D868 AiTactics_16D868 [I]  # src/decomp/ai_tactics.cpp
+0016D870 AiTactics_16D870 [I]  # src/decomp/ai_tactics.cpp
+0016DCB0 AiTactics_16DCB0 [I]  # src/decomp/ai_tactics.cpp; uses "Checker"
+0016DCC0 AiTactics_16DCC0 [I]  # src/decomp/ai_tactics.cpp
+0016DD38 AiTactics_16DD38 [I]  # src/decomp/ai_tactics.cpp
+0016DDA0 AiTactics_16DDA0 [I]  # src/decomp/ai_tactics.cpp
+0016DDA8 AiTactics_16DDA8 [I]  # src/decomp/ai_tactics.cpp
+0016DDB8 AiTactics_16DDB8 [I]  # src/decomp/ai_tactics.cpp
+0016E158 AiTactics_16E158 [I]  # src/decomp/ai_tactics.cpp; uses "Slow-Blocker", "Stop-Blocker"
+0016E178 AiTactics_16E178 [I]  # src/decomp/ai_tactics.cpp
+0016E1C8 AiTactics_16E1C8 [I]  # src/decomp/ai_tactics.cpp
+0016E280 AiTactics_16E280 [I]  # src/decomp/ai_tactics.cpp
+0016E2D8 AiTactics_16E2D8 [I]  # src/decomp/ai_tactics.cpp
+0016E2E0 AiTactics_16E2E0 [I]  # src/decomp/ai_tactics.cpp
+0016E3B8 AiTactics_16E3B8 [I]  # src/decomp/ai_tactics.cpp
+0016E408 AiTactics_16E408 [I]  # src/decomp/ai_tactics.cpp
+0016E520 AiTactics_16E520 [I]  # src/decomp/ai_tactics.cpp
+0016E568 AiTactics_16E568 [I]  # src/decomp/ai_tactics.cpp
+0016E598 AiTactics_16E598 [I]  # src/decomp/ai_tactics.cpp
+0016E5D8 AiTactics_16E5D8 [I]  # src/decomp/ai_tactics.cpp
+0016E5E0 AiTactics_16E5E0 [I]  # src/decomp/ai_tactics.cpp
+0016E838 AiTactics_16E838 [I]  # src/decomp/ai_tactics.cpp; uses "Rammer"
+0016E848 AiTactics_16E848 [I]  # src/decomp/ai_tactics.cpp
+0016E898 AiTactics_16E898 [I]  # src/decomp/ai_tactics.cpp
+0016E8A0 AiTactics_16E8A0 [I]  # src/decomp/ai_tactics.cpp
+0016EBA8 AiTactics_16EBA8 [I]  # src/decomp/ai_tactics.cpp; uses "Positioner"
+0016EBB8 AiTactics_16EBB8 [I]  # src/decomp/ai_tactics.cpp
+0016EC18 AiTactics_16EC18 [I]  # src/decomp/ai_tactics.cpp
+0016EC20 AiTactics_16EC20 [I]  # src/decomp/ai_tactics.cpp
+0016EEE8 AiTactics_16EEE8 [I]  # src/decomp/ai_tactics.cpp; uses "Side"
+0016EEF8 AiTactics_16EEF8 [I]  # src/decomp/ai_tactics.cpp
+0016EF48 AiTactics_16EF48 [I]  # src/decomp/ai_tactics.cpp
+0016EF50 AiTactics_16EF50 [I]  # src/decomp/ai_tactics.cpp
 0016F488 HomeTeleportToArea [V]  # Jump To teleport (area index 0..7, teleport.lyt order); EOD_DIRECT_START mode=career -> docs/CAREER_WARP.md
 0016F4E8 HomebaseGetSlotForCar [V]  # Maps car index to homebase lot slot safely -> docs/CAREER_UNLOCKS.md
 0016F748 HomebaseGetBuySlotForCar [V]  # Maps car to homebase buy slot 0..4 without asserting -> docs/CAREER_UNLOCKS.md
 0016FE48 HomeDriverUpdate [V]  # Career free-roam Home Driver per-frame update (vtable 0x3F8398); wrapped for the Career warp -> docs/CAREER_WARP.md
 001741C0 CareerIsFreeRoamActive [V]  # Returns non-zero during Career free-roam / challenge staging; wrapped by KillableChallengers -> docs/CAREER_UNLOCKS.md
+00174A80 Hitch_174A80 [I]  # src/decomp/hitches.cpp
+00174A88 Hitch_174A88 [I]  # src/decomp/hitches.cpp
+00174B70 Hitch_174B70 [I]  # src/decomp/hitches.cpp
+00174BA0 Hitch_174BA0 [I]  # src/decomp/hitches.cpp
+00174BA8 Hitch_174BA8 [I]  # src/decomp/hitches.cpp
+00174D88 Hitch_174D88 [I]  # src/decomp/hitches.cpp
 00176698 RaceSessionInitPhase [V]  # Initializes race-start phase and RNG epoch; wrapped for netplay lockstep -> docs/INDEX.md
 00176918 RaceSessionSeedRng [V]  # Seeds per-session race RNG state; wrapped for netplay lockstep -> docs/INDEX.md
 00177718 WorldSimulationStep [V]  # Main per-tick world physics and entity simulation step; netplay lockstep boundary -> docs/INDEX.md
@@ -78,19 +1356,398 @@
 0018F2A8 HumanDriverUpdate [V]  # Reads pad input, updates steering/ pedals, triggers weapons and Turbo Boost -> docs/GAMEPLAY_MODS_RE.md
 00190A38 DriverWrapperSetActive [V]  # Driver wrapper (car+0x1C1C): makes a1 (wrapper+8 or +12) the active driver; wrapped for EOD_NETPLAY_DEBUG -> docs/NETPLAY_STATE_SYNC.md
 00191548 ReplayRecordHumanTick [V]  # Encodes/decodes 6-byte per-tick human control record -> docs/INDEX.md
+001919E8 AiDriver_1919E8 [I]  # src/decomp/ai_driver.cpp; uses "idriver: SetCar not overridden"
+001919F8 AiDriver_1919F8 [I]  # src/decomp/ai_driver.cpp
+00191A00 AiDriver_191A00 [I]  # src/decomp/ai_driver.cpp
+00191A08 AiDriver_191A08 [I]  # src/decomp/ai_driver.cpp
+00191A58 AiDriver_191A58 [I]  # src/decomp/ai_driver.cpp
+00191AE0 AiDriver_191AE0 [I]  # src/decomp/ai_driver.cpp
+00191EE8 AiDriver_191EE8 [I]  # src/decomp/ai_driver.cpp
+00191F58 AiDriver_191F58 [I]  # src/decomp/ai_driver.cpp; uses "all"
+001921C8 AiDriver_1921C8 [I]  # src/decomp/ai_driver.cpp
+00192240 AiDriver_192240 [I]  # src/decomp/ai_driver.cpp
+001922A0 AiDriver_1922A0 [I]  # src/decomp/ai_driver.cpp; uses "AIDriver::Connect(): Car %d: already con"
+00192338 AiDriver_192338 [I]  # src/decomp/ai_driver.cpp
+00192378 AiDriver_192378 [I]  # src/decomp/ai_driver.cpp; uses "moveout_timer_f", "yellow_moveout_f", "pushout_factor"
+001926E8 AiDriver_1926E8 [I]  # src/decomp/ai_driver.cpp; uses "speed_factor"
+00192AF0 AiDriver_192AF0 [I]  # src/decomp/ai_driver.cpp
+00192B18 AiDriver_192B18 [I]  # src/decomp/ai_driver.cpp
+00192B40 AiDriver_192B40 [I]  # src/decomp/ai_driver.cpp
+00192C60 AiDriver_192C60 [I]  # src/decomp/ai_driver.cpp
+00192DE0 AiDriver_192DE0 [I]  # src/decomp/ai_driver.cpp
+001931E8 AiDriver_1931E8 [I]  # src/decomp/ai_driver.cpp
+00193718 AiDriver_193718 [I]  # src/decomp/ai_driver.cpp
+00193C48 AiDriver_193C48 [I]  # src/decomp/ai_driver.cpp
+00194078 AiDriver_194078 [I]  # src/decomp/ai_driver.cpp
+001941B8 AiDriver_1941B8 [I]  # src/decomp/ai_driver.cpp; uses "driver: Everything is okay.  Verify comp", "AIDriver: Unrecognized flag %d"
+001942A8 AiDriver_1942A8 [I]  # src/decomp/ai_driver.cpp
+00194470 AiDriver_194470 [I]  # src/decomp/ai_driver.cpp
+00194600 AiDriver_194600 [I]  # src/decomp/ai_driver.cpp
+00194908 AiDriver_194908 [I]  # src/decomp/ai_driver.cpp
+00194C40 AiDriver_194C40 [I]  # src/decomp/ai_driver.cpp
+00194C48 AiDriver_194C48 [I]  # src/decomp/ai_driver.cpp
+00194D30 AiDriver_194D30 [I]  # src/decomp/ai_driver.cpp
+00194D90 AiDriver_194D90 [I]  # src/decomp/ai_driver.cpp
+00194DD8 AiDriver_194DD8 [I]  # src/decomp/ai_driver.cpp; uses "unused"
+00194DE8 AiDriver_194DE8 [I]  # src/decomp/ai_driver.cpp
+00194DF8 AiDriver_194DF8 [I]  # src/decomp/ai_driver.cpp
+00194E18 AiDriver_194E18 [I]  # src/decomp/ai_driver.cpp
+001951F0 AiDriver_1951F0 [I]  # src/decomp/ai_driver.cpp
+001951F8 AiDriver_1951F8 [I]  # src/decomp/ai_driver.cpp
+00195458 AiDriver_195458 [I]  # src/decomp/ai_driver.cpp
+00195568 AiDriver_195568 [I]  # src/decomp/ai_driver.cpp
+001957D0 AiDriver_1957D0 [I]  # src/decomp/ai_driver.cpp
+00195998 AiDriver_195998 [I]  # src/decomp/ai_driver.cpp
+001962D8 AiDriver_1962D8 [I]  # src/decomp/ai_driver.cpp
+001963F8 AiDriver_1963F8 [I]  # src/decomp/ai_driver.cpp
+00196870 AiDriver_196870 [I]  # src/decomp/ai_driver.cpp
+001969D8 AiDriver_1969D8 [I]  # src/decomp/ai_driver.cpp
+00196B70 AiDriver_196B70 [I]  # src/decomp/ai_driver.cpp; uses "driver: Everything is okay.  Verify comp"
+00196F70 AiDriver_196F70 [I]  # src/decomp/ai_driver.cpp
+00197008 AiDriver_197008 [I]  # src/decomp/ai_driver.cpp
+00197758 AiDriver_197758 [I]  # src/decomp/ai_driver.cpp
+001977E8 AiDriver_1977E8 [I]  # src/decomp/ai_driver.cpp
+00197838 AiDriver_197838 [I]  # src/decomp/ai_driver.cpp
+00197890 AiDriver_197890 [I]  # src/decomp/ai_driver.cpp
+001978C8 AiDriver_1978C8 [I]  # src/decomp/ai_driver.cpp
+001978D0 AiDriver_1978D0 [I]  # src/decomp/ai_driver.cpp
+001978D8 AiDriver_1978D8 [I]  # src/decomp/ai_driver.cpp
+00197918 AiDriver_197918 [I]  # src/decomp/ai_driver.cpp
+00197988 AiDriver_197988 [I]  # src/decomp/ai_driver.cpp
+00197AC0 AiDriver_197AC0 [I]  # src/decomp/ai_driver.cpp
+00197B60 AiDriver_197B60 [I]  # src/decomp/ai_driver.cpp
+00197BB8 AiDriver_197BB8 [I]  # src/decomp/ai_driver.cpp
+00197BE0 AiDriver_197BE0 [I]  # src/decomp/ai_driver.cpp
+00197C00 AiDriver_197C00 [I]  # src/decomp/ai_driver.cpp
+00197C50 AiDriver_197C50 [I]  # src/decomp/ai_driver.cpp
+00197CF0 AiDriver_197CF0 [I]  # src/decomp/ai_driver.cpp
+00197CF8 AiDriver_197CF8 [I]  # src/decomp/ai_driver.cpp
+00197D48 AiDriver_197D48 [I]  # src/decomp/ai_driver.cpp
+00197D50 AiDriver_197D50 [I]  # src/decomp/ai_driver.cpp
+00197D70 AiDriver_197D70 [I]  # src/decomp/ai_driver.cpp
+00197D90 AiDriver_197D90 [I]  # src/decomp/ai_driver.cpp
+00197D98 AiDriver_197D98 [I]  # src/decomp/ai_driver.cpp
+00197E50 AiDriver_197E50 [I]  # src/decomp/ai_driver.cpp
+00197EC0 AiDriver_197EC0 [I]  # src/decomp/ai_driver.cpp
+00197FC8 AiDriver_197FC8 [I]  # src/decomp/ai_driver.cpp
+00197FE8 AiDriver_197FE8 [I]  # src/decomp/ai_driver.cpp
+00198050 AiDriver_198050 [I]  # src/decomp/ai_driver.cpp
+001980A0 AiDriver_1980A0 [I]  # src/decomp/ai_driver.cpp
+00198180 AiDriver_198180 [I]  # src/decomp/ai_driver.cpp
+001981F8 AiDriver_1981F8 [I]  # src/decomp/ai_driver.cpp
+001982D0 AiDriver_1982D0 [I]  # src/decomp/ai_driver.cpp
+001982D8 AiDriver_1982D8 [I]  # src/decomp/ai_driver.cpp
+001982E0 AiDriver_1982E0 [I]  # src/decomp/ai_driver.cpp
+00198320 AiDriver_198320 [I]  # src/decomp/ai_driver.cpp
+001983F0 AiDriver_1983F0 [I]  # src/decomp/ai_driver.cpp
+00198480 AiDriver_198480 [I]  # src/decomp/ai_driver.cpp
+001984B8 AiDriver_1984B8 [I]  # src/decomp/ai_driver.cpp
+001984C0 AiDriver_1984C0 [I]  # src/decomp/ai_driver.cpp
+001984E8 AiDriver_1984E8 [I]  # src/decomp/ai_driver.cpp
+00198500 AiDriver_198500 [I]  # src/decomp/ai_driver.cpp
+00198508 AiDriver_198508 [I]  # src/decomp/ai_driver.cpp; uses "AIDriver: Unrecognized ReplayPacket...tr"
+00198570 AiDriver_198570 [I]  # src/decomp/ai_driver.cpp
+001985A0 AiDriver_1985A0 [I]  # src/decomp/ai_driver.cpp
+001986C8 AiDriver_1986C8 [I]  # src/decomp/ai_driver.cpp
+00198780 AiDriver_198780 [I]  # src/decomp/ai_driver.cpp
+001987A8 AiDriver_1987A8 [I]  # src/decomp/ai_driver.cpp
+001987D8 AiDriver_1987D8 [I]  # src/decomp/ai_driver.cpp
+00198800 AiDriver_198800 [I]  # src/decomp/ai_driver.cpp
+00198828 AiDriver_198828 [I]  # src/decomp/ai_driver.cpp
+00198860 AiDriver_198860 [I]  # src/decomp/ai_driver.cpp
+00198870 AiDriver_198870 [I]  # src/decomp/ai_driver.cpp
+00198878 AiDriver_198878 [I]  # src/decomp/ai_driver.cpp
+00198888 AiDriver_198888 [I]  # src/decomp/ai_driver.cpp
+001988D8 AiDriver_1988D8 [I]  # src/decomp/ai_driver.cpp
+001988E8 AiDriver_1988E8 [I]  # src/decomp/ai_driver.cpp
+001988F0 AiDriver_1988F0 [I]  # src/decomp/ai_driver.cpp
+001988F8 AiDriver_1988F8 [I]  # src/decomp/ai_driver.cpp
+00198908 AiDriver_198908 [I]  # src/decomp/ai_driver.cpp
+00198918 AiDriver_198918 [I]  # src/decomp/ai_driver.cpp
+00198920 AiDriver_198920 [I]  # src/decomp/ai_driver.cpp
+00198930 AiDriver_198930 [I]  # src/decomp/ai_driver.cpp
+00198938 AiDriver_198938 [I]  # src/decomp/ai_driver.cpp
+00198940 AiDriver_198940 [I]  # src/decomp/ai_driver.cpp
+00198970 AiDriver_198970 [I]  # src/decomp/ai_driver.cpp
+00198988 AiDriver_198988 [I]  # src/decomp/ai_driver.cpp
+00198998 AiDriver_198998 [I]  # src/decomp/ai_driver.cpp
+001989B0 AiDriver_1989B0 [I]  # src/decomp/ai_driver.cpp
+001989D8 AiDriver_1989D8 [I]  # src/decomp/ai_driver.cpp
+00198A00 AiDriver_198A00 [I]  # src/decomp/ai_driver.cpp
+00198A10 AiDriver_198A10 [I]  # src/decomp/ai_driver.cpp
+00198A30 AiDriver_198A30 [I]  # src/decomp/ai_driver.cpp
+00198A48 AiDriver_198A48 [I]  # src/decomp/ai_driver.cpp
+00198A78 AiDriver_198A78 [I]  # src/decomp/ai_driver.cpp
+00198A80 AiDriver_198A80 [I]  # src/decomp/ai_driver.cpp
+00198A88 AiDriver_198A88 [I]  # src/decomp/ai_driver.cpp
+00198AA0 AiDriver_198AA0 [I]  # src/decomp/ai_driver.cpp
+00198AA8 AiDriver_198AA8 [I]  # src/decomp/ai_driver.cpp
+00198AB8 AiDriver_198AB8 [I]  # src/decomp/ai_driver.cpp
+00198AF0 AiDriver_198AF0 [I]  # src/decomp/ai_driver.cpp
+00198B00 AiDriver_198B00 [I]  # src/decomp/ai_driver.cpp
+00198B10 AiDriver_198B10 [I]  # src/decomp/ai_driver.cpp
+00198B18 AiDriver_198B18 [I]  # src/decomp/ai_driver.cpp
+00198B28 AiDriver_198B28 [I]  # src/decomp/ai_driver.cpp
+00198B30 AiDriver_198B30 [I]  # src/decomp/ai_driver.cpp
+00198B38 AiDriver_198B38 [I]  # src/decomp/ai_driver.cpp
+00198B40 AiDriver_198B40 [I]  # src/decomp/ai_driver.cpp
+00198B50 AiDriver_198B50 [I]  # src/decomp/ai_driver.cpp
+00198B58 AiDriver_198B58 [I]  # src/decomp/ai_driver.cpp
+00198B60 AiDriver_198B60 [I]  # src/decomp/ai_driver.cpp
+00198B68 AiDriver_198B68 [I]  # src/decomp/ai_driver.cpp
+00198B70 AiDriver_198B70 [I]  # src/decomp/ai_driver.cpp
+00198B80 AiDriver_198B80 [I]  # src/decomp/ai_driver.cpp
+00198B88 AiDriver_198B88 [I]  # src/decomp/ai_driver.cpp
+00198B98 AiDriver_198B98 [I]  # src/decomp/ai_driver.cpp
+00198BA0 AiDriver_198BA0 [I]  # src/decomp/ai_driver.cpp
+00198BB0 AiDriver_198BB0 [I]  # src/decomp/ai_driver.cpp
+00198C38 AiDriver_198C38 [I]  # src/decomp/ai_driver.cpp
+00198C40 AiDriver_198C40 [I]  # src/decomp/ai_driver.cpp
+00198C58 AiDriver_198C58 [I]  # src/decomp/ai_driver.cpp
+00198C60 AiDriver_198C60 [I]  # src/decomp/ai_driver.cpp
+00198C68 AiDriver_198C68 [I]  # src/decomp/ai_driver.cpp
+00198C70 AiDriver_198C70 [I]  # src/decomp/ai_driver.cpp
+00198C78 AiDriver_198C78 [I]  # src/decomp/ai_driver.cpp
+00198C80 AiDriver_198C80 [I]  # src/decomp/ai_driver.cpp
+00198C88 AiDriver_198C88 [I]  # src/decomp/ai_driver.cpp
+00198C90 AiDriver_198C90 [I]  # src/decomp/ai_driver.cpp
+00198C98 AiDriver_198C98 [I]  # src/decomp/ai_driver.cpp
+00198CA0 AiDriver_198CA0 [I]  # src/decomp/ai_driver.cpp
+00198CA8 AiDriver_198CA8 [I]  # src/decomp/ai_driver.cpp
+00198CB8 AiDriver_198CB8 [I]  # src/decomp/ai_driver.cpp
+00198CC0 AiDriver_198CC0 [I]  # src/decomp/ai_driver.cpp
+00198CC8 AiDriver_198CC8 [I]  # src/decomp/ai_driver.cpp
+00198CD0 AiDriver_198CD0 [I]  # src/decomp/ai_driver.cpp; uses "idriver: SetCar not overridden"
+00198CE0 AiDriver_198CE0 [I]  # src/decomp/ai_driver.cpp
+00198D08 AiDriver_198D08 [I]  # src/decomp/ai_driver.cpp
 001A2D20 AICarUpdate [V]  # Per-frame AI vehicle controller update; wrapped to drive Battle bots -> docs/BATTLE_RECOVERY.md
+001ADA40 Hitch_1ADA40 [I]  # src/decomp/hitches.cpp
+001ADAF0 Hitch_1ADAF0 [I]  # src/decomp/hitches.cpp; uses "PowerUp: (%f,%f,%f)", "pwrup:sphvol"
+001ADC40 Hitch_1ADC40 [I]  # src/decomp/hitches.cpp
+001ADC60 Hitch_1ADC60 [I]  # src/decomp/hitches.cpp
+001ADC88 Hitch_1ADC88 [I]  # src/decomp/hitches.cpp; uses "powerup: respawn!"
+001ADDC8 Hitch_1ADDC8 [I]  # src/decomp/hitches.cpp
+001ADDD8 Hitch_1ADDD8 [I]  # src/decomp/hitches.cpp
+001ADE20 Hitch_1ADE20 [I]  # src/decomp/hitches.cpp
+001ADEE0 Hitch_1ADEE0 [I]  # src/decomp/hitches.cpp
+001ADF40 Hitch_1ADF40 [I]  # src/decomp/hitches.cpp
+001ADF78 Hitch_1ADF78 [I]  # src/decomp/hitches.cpp
+001ADFD8 Hitch_1ADFD8 [I]  # src/decomp/hitches.cpp
 001B2868 DetachedWheelPoolReset [V]  # Clears 16-entry detached wheel phob ring buffer at 0x00484E68 -> docs/INDEX.md
 001B2DD8 DetachedWheelPoolFreeAll [V]  # Frees all active detached wheel phobs in 0x00484E68 -> docs/INDEX.md
 001B2E78 DetachedWheelPhobUpdate [V]  # Steps detached wheel rigid body and settles after 40s lifetime -> docs/INDEX.md
 001B3068 DetachedWheelSpawn [V]  # Spawns flying wheel phob when a car hub shears off -> docs/INDEX.md
 001B3180 DetachedWheelDebrisResetCount [I]  # wheel debris count reset (src/debris_pool.cpp; EOD_DIFF) -> docs/NATIVE_RENDERER.md
 001B3190 DetachedWheelDebrisResetRing [I]  # wheel debris count and ring reset (src/debris_pool.cpp; EOD_DIFF) -> docs/NATIVE_RENDERER.md
+001B4060 LapRules_1B4060 [I]  # src/decomp/lap_rules.cpp
+001B4078 LapRules_1B4078 [I]  # src/decomp/lap_rules.cpp
+001B4080 LapRules_1B4080 [I]  # src/decomp/lap_rules.cpp
+001B4088 LapRules_1B4088 [I]  # src/decomp/lap_rules.cpp; uses "shortcut_check_lon", "pitlane_penalty1", "pitlane_penalty2"
+001B4630 LapRules_1B4630 [I]  # src/decomp/lap_rules.cpp
+001B47D0 LapRules_1B47D0 [I]  # src/decomp/lap_rules.cpp
+001B47D8 LapRules_1B47D8 [I]  # src/decomp/lap_rules.cpp
+001B47E8 LapRules_1B47E8 [I]  # src/decomp/lap_rules.cpp; uses "paceproxy", "Deity:centerline", "wreckerproxy"
+001B4AE8 LapRules_1B4AE8 [I]  # src/decomp/lap_rules.cpp; uses "DeityRegisterWrecker: Can't find wrecker"
+001B4BD0 LapRules_1B4BD0 [I]  # src/decomp/lap_rules.cpp; uses "DeityRegisterPaceCar: Can't find pacecar"
+001B4CB8 LapRules_1B4CB8 [I]  # src/decomp/lap_rules.cpp; uses "deity: init weekend", "deity: doing fake qualify", "qualify_laps"
+001B5000 LapRules_1B5000 [I]  # src/decomp/lap_rules.cpp
+001B54A0 LapRules_1B54A0 [I]  # src/decomp/lap_rules.cpp
+001B54B0 LapRules_1B54B0 [I]  # src/decomp/lap_rules.cpp
 001B5840 TimedDamageFeatUpdate [V]  # Applies leader/timed damage feat; wrapped for Invincible -> docs/GAMEPLAY_MODS_RE.md
+001B6070 LapRules_1B6070 [I]  # src/decomp/lap_rules.cpp
+001B61E8 LapRules_1B61E8 [I]  # src/decomp/lap_rules.cpp
+001B62D0 LapRules_1B62D0 [I]  # src/decomp/lap_rules.cpp
+001B63E8 LapRules_1B63E8 [I]  # src/decomp/lap_rules.cpp; uses "DeityTeleportToLine(%d): no such proxy"
+001B6800 LapRules_1B6800 [I]  # src/decomp/lap_rules.cpp
+001B69D8 LapRules_1B69D8 [I]  # src/decomp/lap_rules.cpp
+001B6C60 LapRules_1B6C60 [I]  # src/decomp/lap_rules.cpp; uses "deity: hey, rec'd lap > num_laps+1 (%d/%"
+001B6D68 LapRules_1B6D68 [I]  # src/decomp/lap_rules.cpp
+001B6E78 LapRules_1B6E78 [I]  # src/decomp/lap_rules.cpp; uses "deity: driver %d starting out impaired"
+001B7198 LapRules_1B7198 [I]  # src/decomp/lap_rules.cpp
+001B71B0 LapRules_1B71B0 [I]  # src/decomp/lap_rules.cpp
+001B71E8 LapRules_1B71E8 [I]  # src/decomp/lap_rules.cpp
+001B73F8 LapRules_1B73F8 [I]  # src/decomp/lap_rules.cpp
+001B7560 LapRules_1B7560 [I]  # src/decomp/lap_rules.cpp
+001B78B8 LapRules_1B78B8 [I]  # src/decomp/lap_rules.cpp
+001B7A00 LapRules_1B7A00 [I]  # src/decomp/lap_rules.cpp; uses "Unknown restart type: %d"
+001B7E58 LapRules_1B7E58 [I]  # src/decomp/lap_rules.cpp
+001B7E78 LapRules_1B7E78 [I]  # src/decomp/lap_rules.cpp
+001B8050 LapRules_1B8050 [I]  # src/decomp/lap_rules.cpp; uses "Deity:center_line"
+001B8208 LapRules_1B8208 [I]  # src/decomp/lap_rules.cpp
+001B8260 LapRules_1B8260 [I]  # src/decomp/lap_rules.cpp
 001B8370 CarRecoveryCountdownUpdate [V]  # Updates rollover/wrong-way reset timer and SELECT manual recovery -> docs/MANUAL_RECOVERY.md
+001B88E0 LapRules_1B88E0 [I]  # src/decomp/lap_rules.cpp
+001B9220 LapRules_1B9220 [I]  # src/decomp/lap_rules.cpp
+001B94B0 LapRules_1B94B0 [I]  # src/decomp/lap_rules.cpp
+001B9578 LapRules_1B9578 [I]  # src/decomp/lap_rules.cpp
+001B9650 LapRules_1B9650 [I]  # src/decomp/lap_rules.cpp; uses "deity: Hacking in Checker flag for in-th", "deity: skipping checker (car %d)", "deity: car %d is skipping checker (non-r"
+001B9ED0 LapRules_1B9ED0 [I]  # src/decomp/lap_rules.cpp; uses "deity: forcing pit donut on #%d (yl = %d", "s/f-line", "pit-exit"
+001BA150 LapRules_1BA150 [I]  # src/decomp/lap_rules.cpp
+001BA2B0 LapRules_1BA2B0 [I]  # src/decomp/lap_rules.cpp; uses "dump follow", "%s leads alone", "lane %d led by %s, at lat %+.1f"
+001BA580 LapRules_1BA580 [I]  # src/decomp/lap_rules.cpp; uses "Rst", "Lead: #%2d Lap: %3d Best: %3d %3s %s %s ", "Flag: %s"
+001BAD10 LapRules_1BAD10 [I]  # src/decomp/lap_rules.cpp; uses "rdtrdmg.sfx", "Cannot throw yellow in this product", "Restart requested"
+001BAF10 LapRules_1BAF10 [I]  # src/decomp/lap_rules.cpp
+001BAF68 LapRules_1BAF68 [I]  # src/decomp/lap_rules.cpp
+001BAF78 LapRules_1BAF78 [I]  # src/decomp/lap_rules.cpp
+001BB000 LapRules_1BB000 [I]  # src/decomp/lap_rules.cpp
+001BB030 LapRules_1BB030 [I]  # src/decomp/lap_rules.cpp
+001BB038 LapRules_1BB038 [I]  # src/decomp/lap_rules.cpp
+001BB040 LapRules_1BB040 [I]  # src/decomp/lap_rules.cpp
+001BB0F0 LapRules_1BB0F0 [I]  # src/decomp/lap_rules.cpp
+001BB120 LapRules_1BB120 [I]  # src/decomp/lap_rules.cpp
+001BB180 LapRules_1BB180 [I]  # src/decomp/lap_rules.cpp
+001BB1A8 LapRules_1BB1A8 [I]  # src/decomp/lap_rules.cpp
+001BB1F0 LapRules_1BB1F0 [I]  # src/decomp/lap_rules.cpp
+001BB238 LapRules_1BB238 [I]  # src/decomp/lap_rules.cpp
+001BB280 LapRules_1BB280 [I]  # src/decomp/lap_rules.cpp
+001BB290 LapRules_1BB290 [I]  # src/decomp/lap_rules.cpp
+001BB2F8 LapRules_1BB2F8 [I]  # src/decomp/lap_rules.cpp
+001BB3F0 LapRules_1BB3F0 [I]  # src/decomp/lap_rules.cpp
+001BB450 LapRules_1BB450 [I]  # src/decomp/lap_rules.cpp
+001BB498 LapRules_1BB498 [I]  # src/decomp/lap_rules.cpp
+001BB4A0 LapRules_1BB4A0 [I]  # src/decomp/lap_rules.cpp; uses "qualify_bias"
+001BB538 LapRules_1BB538 [I]  # src/decomp/lap_rules.cpp
+001BB680 LapRules_1BB680 [I]  # src/decomp/lap_rules.cpp
+001BB708 LapRules_1BB708 [I]  # src/decomp/lap_rules.cpp
+001BB848 LapRules_1BB848 [I]  # src/decomp/lap_rules.cpp
+001BB850 LapRules_1BB850 [I]  # src/decomp/lap_rules.cpp
+001BB8A0 LapRules_1BB8A0 [I]  # src/decomp/lap_rules.cpp
+001BB8B8 LapRules_1BB8B8 [I]  # src/decomp/lap_rules.cpp
+001BB928 LapRules_1BB928 [I]  # src/decomp/lap_rules.cpp
+001BB938 LapRules_1BB938 [I]  # src/decomp/lap_rules.cpp
+001BB968 LapRules_1BB968 [I]  # src/decomp/lap_rules.cpp
+001BBA70 LapRules_1BBA70 [I]  # src/decomp/lap_rules.cpp
+001BBB18 LapRules_1BBB18 [I]  # src/decomp/lap_rules.cpp
+001BBB60 LapRules_1BBB60 [I]  # src/decomp/lap_rules.cpp
+001BBBB0 LapRules_1BBBB0 [I]  # src/decomp/lap_rules.cpp
+001BBC98 LapRules_1BBC98 [I]  # src/decomp/lap_rules.cpp
+001BBD88 LapRules_1BBD88 [I]  # src/decomp/lap_rules.cpp
+001BBE58 LapRules_1BBE58 [I]  # src/decomp/lap_rules.cpp
+001BBEB8 LapRules_1BBEB8 [I]  # src/decomp/lap_rules.cpp
+001BBED0 LapRules_1BBED0 [I]  # src/decomp/lap_rules.cpp
+001BBEE8 LapRules_1BBEE8 [I]  # src/decomp/lap_rules.cpp
+001BBF00 LapRules_1BBF00 [I]  # src/decomp/lap_rules.cpp
+001BBF38 LapRules_1BBF38 [I]  # src/decomp/lap_rules.cpp
+001BBFF0 LapRules_1BBFF0 [I]  # src/decomp/lap_rules.cpp
+001BC000 LapRules_1BC000 [I]  # src/decomp/lap_rules.cpp
+001BC010 LapRules_1BC010 [I]  # src/decomp/lap_rules.cpp
+001BC030 LapRules_1BC030 [I]  # src/decomp/lap_rules.cpp
+001BC070 LapRules_1BC070 [I]  # src/decomp/lap_rules.cpp
+001BC080 LapRules_1BC080 [I]  # src/decomp/lap_rules.cpp
+001BC090 LapRules_1BC090 [I]  # src/decomp/lap_rules.cpp
+001BC0A8 LapRules_1BC0A8 [I]  # src/decomp/lap_rules.cpp
+001BC0B8 LapRules_1BC0B8 [I]  # src/decomp/lap_rules.cpp
+001BC138 LapRules_1BC138 [I]  # src/decomp/lap_rules.cpp
+001BC208 LapRules_1BC208 [I]  # src/decomp/lap_rules.cpp
+001BC228 LapRules_1BC228 [I]  # src/decomp/lap_rules.cpp
+001BC260 LapRules_1BC260 [I]  # src/decomp/lap_rules.cpp
+001BC288 LapRules_1BC288 [I]  # src/decomp/lap_rules.cpp
+001BC2A0 LapRules_1BC2A0 [I]  # src/decomp/lap_rules.cpp
+001BC2B0 LapRules_1BC2B0 [I]  # src/decomp/lap_rules.cpp
+001BC2C0 LapRules_1BC2C0 [I]  # src/decomp/lap_rules.cpp
+001BC2E0 LapRules_1BC2E0 [I]  # src/decomp/lap_rules.cpp
+001BC2F8 LapRules_1BC2F8 [I]  # src/decomp/lap_rules.cpp
+001BC310 LapRules_1BC310 [I]  # src/decomp/lap_rules.cpp
+001BC328 LapRules_1BC328 [I]  # src/decomp/lap_rules.cpp
+001BC348 LapRules_1BC348 [I]  # src/decomp/lap_rules.cpp
+001BC358 LapRules_1BC358 [I]  # src/decomp/lap_rules.cpp
+001BC360 LapRules_1BC360 [I]  # src/decomp/lap_rules.cpp
+001BC368 LapRules_1BC368 [I]  # src/decomp/lap_rules.cpp
+001BC3B0 LapRules_1BC3B0 [I]  # src/decomp/lap_rules.cpp
+001BC3D8 LapRules_1BC3D8 [I]  # src/decomp/lap_rules.cpp
+001BC3E0 LapRules_1BC3E0 [I]  # src/decomp/lap_rules.cpp
+001BC3E8 LapRules_1BC3E8 [I]  # src/decomp/lap_rules.cpp
+001BC3F0 LapRules_1BC3F0 [I]  # src/decomp/lap_rules.cpp
+001BC3F8 LapRules_1BC3F8 [I]  # src/decomp/lap_rules.cpp; uses "Deity:centerline"
 001C31A0 CameraDirectorUpdate [V]  # CameraDirectorUpdate: injects 360 orbit & turntable in showroom/garage -> docs/CAREER_UNLOCKS.md
 001D2DC8 CameraDirectorPlayTrack [V]  # CameraDirectorPlayTrack: tracks active clip track -> docs/CAREER_UNLOCKS.md
 001D3FB8 StartCrashOrbitPause [I]  # Requests the single-view crash orbit pause -> docs/NETPLAY_STATE_SYNC.md
 001D8F58 TerrainSnapTransformToGround [V]  # Raycasts terrain and aligns 4x3 transform to ground height/normal -> docs/BATTLE_RECOVERY.md
+001D9290 Referee_1D9290 [I]  # src/decomp/referee.cpp
+001D92A0 Referee_1D92A0 [I]  # src/decomp/referee.cpp
+001D92A8 Referee_1D92A8 [I]  # src/decomp/referee.cpp; uses "physics/PlaceCar: unknown start mode %d"
+001D94B8 Referee_1D94B8 [I]  # src/decomp/referee.cpp
+001D94D8 Referee_1D94D8 [I]  # src/decomp/referee.cpp
+001D9558 Referee_1D9558 [I]  # src/decomp/referee.cpp
+001D95D0 Referee_1D95D0 [I]  # src/decomp/referee.cpp
+001D9648 Referee_1D9648 [I]  # src/decomp/referee.cpp
+001D9760 Referee_1D9760 [I]  # src/decomp/referee.cpp
+001D97B0 Referee_1D97B0 [I]  # src/decomp/referee.cpp; uses "Can't create master for arena event 0x%x"
+001D99A8 Referee_1D99A8 [I]  # src/decomp/referee.cpp; uses "ai_awesome_time", "ai_terrible_time", "ai_count"
+001D9B60 Referee_1D9B60 [I]  # src/decomp/referee.cpp
+001D9C78 Referee_1D9C78 [I]  # src/decomp/referee.cpp
+001D9E40 Referee_1D9E40 [I]  # src/decomp/referee.cpp
+001D9E50 Referee_1D9E50 [I]  # src/decomp/referee.cpp
+001D9EC0 Referee_1D9EC0 [I]  # src/decomp/referee.cpp
+001D9F10 Referee_1D9F10 [I]  # src/decomp/referee.cpp
+001D9F58 Referee_1D9F58 [I]  # src/decomp/referee.cpp
+001D9F98 Referee_1D9F98 [I]  # src/decomp/referee.cpp
+001D9FD8 Referee_1D9FD8 [I]  # src/decomp/referee.cpp
+001DA058 Referee_1DA058 [I]  # src/decomp/referee.cpp
+001DA0B0 Referee_1DA0B0 [I]  # src/decomp/referee.cpp
+001DA0F0 Referee_1DA0F0 [I]  # src/decomp/referee.cpp
+001DA130 Referee_1DA130 [I]  # src/decomp/referee.cpp
+001DA170 Referee_1DA170 [I]  # src/decomp/referee.cpp
+001DA1B0 Referee_1DA1B0 [I]  # src/decomp/referee.cpp
+001DA1F0 Referee_1DA1F0 [I]  # src/decomp/referee.cpp
+001DA230 Referee_1DA230 [I]  # src/decomp/referee.cpp
+001DA270 Referee_1DA270 [I]  # src/decomp/referee.cpp
+001DA2A0 Referee_1DA2A0 [I]  # src/decomp/referee.cpp
+001DA2E0 Referee_1DA2E0 [I]  # src/decomp/referee.cpp
+001DA328 Referee_1DA328 [I]  # src/decomp/referee.cpp
+001DA358 Referee_1DA358 [I]  # src/decomp/referee.cpp
+001DA388 Referee_1DA388 [I]  # src/decomp/referee.cpp
+001DA3E0 Referee_1DA3E0 [I]  # src/decomp/referee.cpp
+001DA418 Referee_1DA418 [I]  # src/decomp/referee.cpp
+001DA4A0 Referee_1DA4A0 [I]  # src/decomp/referee.cpp
+001DA580 Referee_1DA580 [I]  # src/decomp/referee.cpp
+001DA5D8 Referee_1DA5D8 [I]  # src/decomp/referee.cpp
+001DA5E8 Referee_1DA5E8 [I]  # src/decomp/referee.cpp
+001DA618 Referee_1DA618 [I]  # src/decomp/referee.cpp
+001DA658 Referee_1DA658 [I]  # src/decomp/referee.cpp
+001DA6B0 Referee_1DA6B0 [I]  # src/decomp/referee.cpp
+001DA6E8 Referee_1DA6E8 [I]  # src/decomp/referee.cpp
+001DA720 Referee_1DA720 [I]  # src/decomp/referee.cpp
+001DA750 Referee_1DA750 [I]  # src/decomp/referee.cpp
+001DA788 Referee_1DA788 [I]  # src/decomp/referee.cpp
+001DA7F0 Referee_1DA7F0 [I]  # src/decomp/referee.cpp
+001DA7F8 Referee_1DA7F8 [I]  # src/decomp/referee.cpp
+001DA858 Referee_1DA858 [I]  # src/decomp/referee.cpp
+001DA8C0 Referee_1DA8C0 [I]  # src/decomp/referee.cpp
+001DA8E8 Referee_1DA8E8 [I]  # src/decomp/referee.cpp
+001DA8F0 Referee_1DA8F0 [I]  # src/decomp/referee.cpp
+001DA8F8 Referee_1DA8F8 [I]  # src/decomp/referee.cpp
+001DA900 Referee_1DA900 [I]  # src/decomp/referee.cpp
+001DA908 Referee_1DA908 [I]  # src/decomp/referee.cpp
+001DA910 Referee_1DA910 [I]  # src/decomp/referee.cpp
+001DA918 Referee_1DA918 [I]  # src/decomp/referee.cpp
+001DA920 Referee_1DA920 [I]  # src/decomp/referee.cpp
+001DA928 Referee_1DA928 [I]  # src/decomp/referee.cpp
+001DA930 Referee_1DA930 [I]  # src/decomp/referee.cpp
+001DA938 Referee_1DA938 [I]  # src/decomp/referee.cpp
+001DA940 Referee_1DA940 [I]  # src/decomp/referee.cpp
+001DA948 Referee_1DA948 [I]  # src/decomp/referee.cpp
+001DA950 Referee_1DA950 [I]  # src/decomp/referee.cpp
+001DA958 Referee_1DA958 [I]  # src/decomp/referee.cpp
+001DA960 Referee_1DA960 [I]  # src/decomp/referee.cpp
+001DA968 Referee_1DA968 [I]  # src/decomp/referee.cpp
+001DA978 Referee_1DA978 [I]  # src/decomp/referee.cpp
+001DA980 Referee_1DA980 [I]  # src/decomp/referee.cpp
+001DA988 Referee_1DA988 [I]  # src/decomp/referee.cpp
+001DA9B0 Referee_1DA9B0 [I]  # src/decomp/referee.cpp
+001DA9B8 Referee_1DA9B8 [I]  # src/decomp/referee.cpp
+001DA9C0 Referee_1DA9C0 [I]  # src/decomp/referee.cpp
+001DA9C8 Referee_1DA9C8 [I]  # src/decomp/referee.cpp
+001DA9F0 Referee_1DA9F0 [I]  # src/decomp/referee.cpp
+001DAAD8 Referee_1DAAD8 [I]  # src/decomp/referee.cpp; uses "alarm: too many events!"
+001DADA8 Referee_1DADA8 [I]  # src/decomp/referee.cpp
+001DADE0 Referee_1DADE0 [I]  # src/decomp/referee.cpp
+001DADF0 Referee_1DADF0 [I]  # src/decomp/referee.cpp
+001DAE28 Referee_1DAE28 [I]  # src/decomp/referee.cpp; uses "alarm_event"
+001DB158 Hitch_1DB158 [I]  # src/decomp/hitches.cpp
+001DB268 Hitch_1DB268 [I]  # src/decomp/hitches.cpp
+001DB330 Hitch_1DB330 [I]  # src/decomp/hitches.cpp
+001DB398 Hitch_1DB398 [I]  # src/decomp/hitches.cpp; uses "trlr_car"
 001DF9A0 DeformResetMeshVertices [I]  # Resets deformed car mesh vertices and bone offsets to rest state -> docs/NASCAR_A2_RECOVERY.md
 001E0DC8 DetachedPanelPoolInit [V]  # Initializes detached body panel phob pool at 0x00494D60 -> docs/INDEX.md
 001E1E88 DetachedPanelSpawn [V]  # Spawns detached hood/door/bumper/fender/decklid phob into 0x00494D60 -> docs/INDEX.md

@@ -912,7 +912,7 @@ void game_patches_vblank() {
 static bool g_order_given = false;
 // Referees look for people by car type: the one everybody hunts, the last person in a derby. Online a computer marks
 // only its own player as one, and each would then referee a different event.
-extern "C" void f_001D97B0_orig(void);
+extern "C" void port_001D97B0(void);
 extern "C" void f_001D97B0(void) {
     const uint32_t setup = g_ee.r[4].uw[0];
     std::vector<uint32_t> types;
@@ -924,30 +924,30 @@ extern "C" void f_001D97B0(void) {
             if (types[i] == 0x51 && netplay_hooks::player_seat(i)) ee_w32(type_at(i), 0x50);
         }
     }
-    f_001D97B0_orig();
+    port_001D97B0();
     for (uint32_t i = 0; i < types.size(); ++i) ee_w32(type_at(i), types[i]);
 }
 
-extern "C" void f_001BB680_orig(void);
+extern "C" void port_001BB680(void);
 extern "C" void f_001BB680(void) {   // may car a0 pass car a1
     if (g_order_given) { g_ee.r[2].ud[0] = 0; return; }
-    f_001BB680_orig();
+    port_001BB680();
 }
-extern "C" void f_001B7560_orig(void);
+extern "C" void port_001B7560(void);
 extern "C" void f_001B7560(void) {
     const uint32_t cars = ee_r32(0x0048522C);
-    if (!netplay_hooks::race_order || !netplay_hooks::event_active || !netplay_hooks::event_active() || cars < 2 || cars > battle_layout::kMaxCars) { f_001B7560_orig(); return; }
+    if (!netplay_hooks::race_order || !netplay_hooks::event_active || !netplay_hooks::event_active() || cars < 2 || cars > battle_layout::kMaxCars) { port_001B7560(); return; }
     uint32_t order[battle_layout::kMaxCars], driver[battle_layout::kMaxCars];
     for (uint32_t i = 0; i < cars; ++i) {
         order[i] = ee_r32(battle_layout::kContestRankA + 4 * i);
         driver[i] = ee_r32(battle_layout::kDriverTable + 4 * i);
-        if (!driver[i] || (driver[i] & 3) || driver[i] > EE_RAM_SIZE - 0x100) { f_001B7560_orig(); return; }
+        if (!driver[i] || (driver[i] & 3) || driver[i] > EE_RAM_SIZE - 0x100) { port_001B7560(); return; }
     }
     const auto saved = g_ee;
     const auto passes = [&](uint32_t a, uint32_t b) {
         if (a >= cars || b >= cars) return false;
         g_ee.r[4].ud[0] = a; g_ee.r[5].ud[0] = b;
-        f_001BB680_orig();
+        port_001BB680();
         if (!g_ee.r[2].ud[0]) return false;
         const uint32_t da = driver[a], db = driver[b];
         if (!ee_r32(da + 0x3C) && !ee_r32(db + 0x3C)) {
@@ -966,6 +966,6 @@ extern "C" void f_001B7560(void) {
     netplay_hooks::race_order(order, cars);
     for (uint32_t i = 0; i < cars; ++i) ee_w32(battle_layout::kContestRankA + 4 * i, order[i]);
     g_order_given = true;
-    f_001B7560_orig();
+    port_001B7560();
     g_order_given = false;
 }

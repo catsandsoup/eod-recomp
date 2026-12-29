@@ -153,6 +153,13 @@ static inline void swf(uint32_t addr, float v) { MEM_SW(addr, f_bits(v)); }
 
 extern "C" {
 // Recompiled originals
+// Ported in src/decomp/: the original stands in here, that file has its own check (decomp_parity_test).
+#define ORIGINAL(address) void f_##address##_orig(void); void f_##address(void) { f_##address##_orig(); }
+ORIGINAL(00140CD8) ORIGINAL(00140CE0) ORIGINAL(00141680) ORIGINAL(00141868) ORIGINAL(00141870)
+ORIGINAL(00144858) ORIGINAL(00149EF8) ORIGINAL(00149F38) ORIGINAL(0014ECF0) ORIGINAL(0014ED10)
+ORIGINAL(00153768) ORIGINAL(00153770) ORIGINAL(001582C0) ORIGINAL(001582C8)
+ORIGINAL(00159DD8) ORIGINAL(00159DE8) ORIGINAL(00161C78) ORIGINAL(00161C80) ORIGINAL(00164D18) ORIGINAL(00164D30) ORIGINAL(00167FB8) ORIGINAL(00167FC8) ORIGINAL(00174BA0) ORIGINAL(00174BA8)
+#undef ORIGINAL
 void f_0013F3F0_orig(void);
 void f_0013FB08_orig(void);
 void f_001402D0_orig(void);

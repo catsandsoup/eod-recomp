@@ -21,7 +21,7 @@
 #pragma once
 #include <cstdint>
 
-enum : unsigned { kDiffRet64 = 1, kDiffFloatRet = 2 };
+enum : unsigned { kDiffRet64 = 1, kDiffFloatRet = 2, kDiffNoResult = 4 };  // kDiffNoResult: no caller reads $v0, so what is left in it is not compared
 void diff_run(uint32_t addr, void (*replacement)(void), void (*original)(void), unsigned flags = 0);
 // True while the original side of a comparison runs (its guest results are kept, but the
 // replacement side repeats every nested call): host-side bookkeeping done there is undone.

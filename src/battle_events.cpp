@@ -36,7 +36,7 @@
 
 extern "C" void f_001252C0_orig(void);
 extern "C" void f_0010AFA0_orig(void);
-extern "C" void f_001515B8_orig(void);
+extern "C" void port_001515B8(void);
 extern "C" void f_00135BB0(void);
 
 namespace {
@@ -615,7 +615,7 @@ extern "C" void f_001515B8(void) {
             return;
         }
     }
-    f_001515B8_orig();
+    port_001515B8();
     // Some unused stunt courses still ask for a floating arrow the disc no longer has. Its arrow sign takes the place.
     if (object(contest, 0x28) && ee_r32(contest + 8) == kStuntMan) {
         uint32_t count = 0;

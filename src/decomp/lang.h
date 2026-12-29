@@ -10,7 +10,7 @@
 #include <type_traits>
 
 #ifdef DECOMP_PARITY_TEST
-void decomp_parity_args(int whole, int real);  // how many arguments the port gives its next call
+void decomp_parity_args(unsigned given);  // which arguments the port gives its next call: bit n $a0 + n, bit 8 + n $f12 + n
 #endif
 
 namespace decomp_lang {
@@ -46,13 +46,14 @@ inline Num rsqrt(Num a, Num b) { return frsqrt_ps2(a.v, b.v); }  // a / sqrt(b)
 inline Num to_float(int32_t n) { return static_cast<float>(n); }
 inline int32_t to_int(Num a) { return fcvtw_ps2(a.v); }
 inline int32_t quotient(int32_t n, int32_t d) { return d == 0 ? (n < 0 ? 1 : -1) : d == -1 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n / d; }
-inline int32_t remainder(int32_t n, int32_t d) { return d == 0 ? n : d == -1 ? 0 : n % d; }
+inline int32_t modulo(int32_t n, int32_t d) { return d == 0 ? n : d == -1 ? 0 : n % d; }
 inline int32_t mulh(int32_t a, int32_t b) { return static_cast<int32_t>((static_cast<int64_t>(a) * b) >> 32); }
 inline int32_t mulhu(int32_t a, int32_t b) { return static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(a)) * static_cast<uint32_t>(b)) >> 32); }
 
 // ---- game memory: i32(object + offset) reads and assigns ----
 inline uint64_t load64(uint32_t a) { return MEM_LW(a) | static_cast<uint64_t>(MEM_LW(a + 4u)) << 32; }  // at any multiple of 4
 inline void store64(uint32_t a, uint64_t v) { MEM_SW(a, static_cast<uint32_t>(v)); MEM_SW(a + 4u, static_cast<uint32_t>(v >> 32)); }
+inline R128 load128(uint32_t a) { R128 v; MEM_LQ(a, &v); return v; }
 template <class T, class Load, class Store>
 struct Cell {
     uint32_t at;
@@ -76,6 +77,7 @@ DECOMP_CELL(I8, i8, int32_t, static_cast<int8_t>(MEM_LB(a)), MEM_SB(a, static_ca
 DECOMP_CELL(U8, u8, int32_t, static_cast<uint8_t>(MEM_LB(a)), MEM_SB(a, static_cast<uint8_t>(v)))
 DECOMP_CELL(F32, f32, Num, bits(MEM_LW(a)), MEM_SW(a, bits_of(v)))
 DECOMP_CELL(U64, u64, uint64_t, load64(a), store64(a, v))
+DECOMP_CELL(Q128, q128, R128, load128(a), MEM_SQ(a, &v))
 #undef DECOMP_CELL
 // Comparisons and sums of two cells: the operands convert, C++ only needs to be told to which type.
 #define DECOMP_F32_OP(op, result) \
@@ -116,20 +118,20 @@ struct Frame {
 struct Keep {};
 inline constexpr Keep kKeep{};  // an argument the callee has but does not read here
 namespace detail {
-struct Slots { int whole = 0, real = 0; };
+struct Slots { int whole = 0, real = 0; unsigned given = 0; void whole_given() { given |= 1u << whole; } void real_given() { given |= 0x100u << real; } };
 inline void put(Slots &s, Keep) { ++s.whole; }
-inline void put(Slots &s, Num v) { g_ee.fpr[12 + s.real++].f = v.v; }
+inline void put(Slots &s, Num v) { s.real_given(); g_ee.fpr[12 + s.real++].f = v.v; }
 void put(Slots &, float) = delete;  // would arrive as a whole number
 inline void put(Slots &s, F32 v) { put(s, static_cast<Num>(v)); }
-inline void put(Slots &s, int32_t v) { g_ee.r[kFirstArg + s.whole++].sd[0] = v; }
-inline void put(Slots &s, uint64_t v) { g_ee.r[kFirstArg + s.whole++].ud[0] = v; }  // a pair of floats travels in one register
+inline void put(Slots &s, int32_t v) { s.whole_given(); g_ee.r[kFirstArg + s.whole++].sd[0] = v; }
+inline void put(Slots &s, uint64_t v) { s.whole_given(); g_ee.r[kFirstArg + s.whole++].ud[0] = v; }  // a pair of floats travels in one register
 inline void put(Slots &s, U64 v) { put(s, static_cast<uint64_t>(v)); }
 template <class... A>
 void args(A... a) {
     Slots s;
     (put(s, a), ...);
 #ifdef DECOMP_PARITY_TEST
-    decomp_parity_args(s.whole, s.real);
+    decomp_parity_args(s.given);
 #endif
 }
 }  // namespace detail
@@ -141,6 +143,8 @@ int32_t call(void (*fn)(void), uint32_t back, A... a) {
     fn();
     return result();
 }
+template <class... A>
+uint64_t call_wide(void (*fn)(void), uint32_t back, A... a) { call(fn, back, a...); return g_ee.r[2].ud[0]; }  // a double
 template <class... A>
 Num call_f(void (*fn)(void), uint32_t back, A... a) { call(fn, back, a...); return result_f(); }
 template <class... A>

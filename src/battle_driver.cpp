@@ -24,7 +24,6 @@
 #include <cstdlib>
 #include <limits>
 
-extern "C" void f_001A2D20_orig();
 extern "C" void f_0017E000();
 extern "C" void f_001671E8();
 namespace {
@@ -676,13 +675,13 @@ extern "C" void f_001A2D20(){
 
 // Builds the car of the current seat (descriptor at *0x447444). With "AI drives" on, a player's seat (bit 2 of +0xD8)
 // is built with the event's own AI driver, so it races exactly like its opponents; cameras and HUD stay the player's.
-extern "C" void f_001384C0_orig(void);
+extern "C" void port_001384C0(void);
 extern "C" void f_001384C0(void) {
     poll_pie_live_control();
     const uint32_t flags = ee_r32(0x447444) + 0xD8;
     const uint8_t seat = ee_r8(flags);
     const bool replace = g_pie_ctrl.ai_autodrive && (seat & 4);
     if (replace) ee_w8(flags, uint8_t(seat & ~4u));
-    f_001384C0_orig();
+    port_001384C0();
     if (replace) ee_w8(flags, seat);
 }

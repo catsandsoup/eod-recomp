@@ -119,6 +119,7 @@ void report_at_exit() {
 int compare(uint32_t addr, const Snapshot &orig, uint32_t caller_sp, unsigned flags, uint32_t retired_vfs) {
     std::vector<int> kGpr = {2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31};
     std::vector<int> kFpr = {20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+    if (flags & kDiffNoResult) kGpr.erase(kGpr.begin());  // $v0
     if (flags & kDiffRet64) kGpr.push_back(3);
     if (flags & kDiffFloatRet) kFpr.push_back(0);
     int bad = 0;

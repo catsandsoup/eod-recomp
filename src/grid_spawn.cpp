@@ -32,7 +32,7 @@
 #include <vector>
 
 extern "C" {
-void f_001D92A8_orig(void);
+void port_001D92A8(void);
 void f_001D8F58(void);  // TerrainSnapTransformToGround(out_pose, pt_xz, dir_xz)
 }
 
@@ -274,7 +274,7 @@ void grid_spawn_reset() {
 
 extern "C" void f_001D92A8(void) {
     const uint32_t out = g_ee.r[4].uw[0], index = g_ee.r[5].uw[0];
-    f_001D92A8_orig();
+    port_001D92A8();
     if (index >= g_slots.size() || !out || (out & 3) || out > EE_RAM_SIZE - kPoseBytes) return;
     const float p[3] = {rf(out + kPos), rf(out + kPos + 4), rf(out + kPos + 8)};
     if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) return;

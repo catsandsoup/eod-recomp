@@ -1,10 +1,9 @@
-// Every ported function of src/decomp_race_ai*.cpp against the original, on random worlds. Memory has no contents of its
+// Every ported function of src/decomp/ against the original, on random worlds. Memory has no contents of its
 // own: a word nobody wrote yet is a hash of the round, its address and how many calls were made, shaped like the game's
 // data (pointers, small counts, -1, floats). Callees are never run: each call is recorded with the arguments it takes and
 // answers with another hash. Both sides must return the same registers, make the same calls in the same order and leave
-// the same memory. usage: [rounds per function] [address]
+// the same memory. usage: [rounds per function] [address, or part/parts]
 #include "core/diff_harness.h"
-#include "decomp_race_ai.h"
 #include "ee.h"
 
 #include <algorithm>
@@ -26,26 +25,28 @@ extern "C" { uint32_t g_setup_live_n = 0; uint32_t g_setup_live[EOD_SETUP_MAX_LI
 
 extern "C" {
 #define DECLARE(address, whole, real) void f_##address(void);
-#include "decomp_race_ai_callees.inc"
+#include "decomp_parity_callees.inc"
 #undef DECLARE
-#define DECLARE(address) void f_##address(void); void f_##address##_orig(void);
-RACE_AI_PORTS(DECLARE)
+#define DECLARE(address) void entry_##address(void); void f_##address##_orig(void);
+#define PORT(address) DECLARE(address)
+#include "decomp_parity_ports.inc"
+#undef PORT
 #undef DECLARE
 }
 
 namespace {
-constexpr uint32_t kStack = 0x007F0000u;
+constexpr uint32_t kStack = 0x007F0000u, kDriverTable = 0x0009F400u;  // src/battle_layout.h
 struct Port { uint32_t address; void (*entry)(void); void (*original)(void); };
 const Port kPorts[] = {
-#define ROW(address) {0x##address, f_##address, f_##address##_orig},
-    RACE_AI_PORTS(ROW)
-#undef ROW
+#define PORT(address) {0x##address, entry_##address, f_##address##_orig},
+#include "decomp_parity_ports.inc"
+#undef PORT
 };
 // What each callee takes: bit n of `whole` is $a0 + n, of `real` $f12 + n.
 struct Callee { uint32_t address, whole, real; };
 const Callee kCallees[] = {
 #define DECLARE(address, whole, real) {0x##address, whole, real},
-#include "decomp_race_ai_callees.inc"
+#include "decomp_parity_callees.inc"
 #undef DECLARE
 };
 
@@ -84,7 +85,10 @@ struct Overlay {
     }
 };
 struct Call {
-    uint32_t address, value[17], given = ~0u;
+    uint32_t address;
+    uint64_t value[17];
+    uint32_t given = ~0u;
+    uint32_t back = 0;
 };
 struct Run {
     Overlay memory;
@@ -95,23 +99,96 @@ struct Run {
 Run g_original, g_port, *g_run = nullptr;
 uint32_t g_steps = 0;
 std::jmp_buf g_out;
+std::vector<uint64_t> g_homes;  // what the registers a function must keep held on entry
 bool g_inside = false;
 
 void step() {
     if (++g_steps > 40000 || g_run->memory.written.size() > 30000) std::longjmp(g_out, 1);
 }
-uint32_t untouched(uint32_t word) {
+// The game program's own bytes: constants of the code under test and its jump tables.
+const std::vector<uint8_t> &program() {
+    static const std::vector<uint8_t> bytes = [] {
+        std::vector<uint8_t> data;
+        if (std::FILE *f = std::fopen(EOD_GAME_PROGRAM, "rb")) {
+            uint8_t block[65536];
+            for (size_t n; (n = std::fread(block, 1, sizeof block, f)) > 0;) data.insert(data.end(), block, block + n);
+            std::fclose(f);
+        }
+        return data;
+    }();
+    return bytes;
+}
+// Callees that answer with a double, which fills the whole register.
+const uint32_t kWide[] = {
+    0,
+#define DECLARE(address, whole, real)
+#define TABLE(base, entries)
+#define WIDE(address) address,
+#define SITE(back, mask)
+#include "decomp_parity_callees.inc"
+#undef SITE
+#undef WIDE
+#undef TABLE
+#undef DECLARE
+};
+struct Table { uint32_t base, entries; };
+const Table kTables[] = {
+    {0, 0},
+#define DECLARE(address, whole, real)
+#define TABLE(base, entries) {base, entries},
+#define WIDE(address)
+#define SITE(back, mask)
+#include "decomp_parity_callees.inc"
+#undef SITE
+#undef WIDE
+#undef TABLE
+#undef DECLARE
+};
+// Calls through a pointer, by the address they return to: the argument registers the original writes just before.
+struct Site { uint32_t back, mask; };
+const Site kSites[] = {
+    {0, 0},
+#define DECLARE(address, whole, real)
+#define TABLE(base, entries)
+#define WIDE(address)
+#define SITE(back, mask) {back, mask},
+#include "decomp_parity_callees.inc"
+#undef SITE
+#undef WIDE
+#undef TABLE
+#undef DECLARE
+};
+uint32_t untouched(uint32_t word, size_t calls) {
+    for (const Table &t : kTables)
+        if (word - (t.base >> 2) < t.entries) {
+            uint32_t w;
+            std::memcpy(&w, &program()[(word << 2) - 0x100000u + 0x1000u], 4);
+            return w;
+        }
     const uint64_t h = mix(g_round * 0x9E3779B97F4A7C15ull + word);
+    if (word - (kDriverTable >> 2) < 128u) return h & 1 ? 0x00200000u + (static_cast<uint32_t>(h >> 32) & 0x000FFFF0u) : 0u;  // cars or nobody
     // One word in eight changes whenever something was called, as other code would change it.
-    return shaped((h >> 20 & 7) == 0 ? mix(h + g_run->calls.size()) : h);
+    return shaped((h >> 20 & 7) == 0 ? mix(h + calls) : h);
+}
+// Where the original parked its caller's registers. A port has nothing there, so a round in which random numbers lead an
+// index of a local array to such a place says nothing.
+std::vector<uint32_t> g_parked;
+bool parked(uint32_t word) { return std::find(g_parked.begin(), g_parked.end(), word) != g_parked.end(); }
+bool g_unfair = false;
+void touch(uint32_t word) {
+    if (g_run != &g_port || word >= (kStack >> 2) || !parked(word)) return;
+    g_unfair = true;
+    std::longjmp(g_out, 1);
 }
 uint32_t load(uint32_t word) {
     step();
+    touch(word);
     const Overlay::Slot &s = g_run->memory.at(word);
-    return s.stamp == g_run->memory.stamp ? s.value : untouched(word);
+    return s.stamp == g_run->memory.stamp ? s.value : untouched(word, g_run->calls.size());
 }
 void store(uint32_t word, uint32_t value) {
     step();
+    touch(word);
     Overlay::Slot &s = g_run->memory.at(word);
     if (s.stamp != g_run->memory.stamp) g_run->memory.written.push_back(word), s.word = word, s.stamp = g_run->memory.stamp;
     s.value = value;
@@ -138,7 +215,12 @@ T read(uint32_t a) {
 template <class T>
 void write(uint32_t a, T v) {
     sane(a);
-    if (a < 0x100u) std::longjmp(g_out, 1);  // a small number is no place to write to
+    if (a < 0x00090000u || a - 0x02000000u < 0x6E000000u || a >= 0x70004000u) std::longjmp(g_out, 1);  // no place to write to: a small number, or a float
+    if (g_run == &g_original && a < kStack && a + 0x4000u >= kStack && sizeof(T) >= 4) {
+        uint64_t bits = 0;
+        std::memcpy(&bits, &v, sizeof v);
+        for (const uint64_t home : g_homes) if (bits == home && home != 0 && !parked(a >> 2)) { g_parked.push_back(a >> 2); if (sizeof(T) == 8) g_parked.push_back((a >> 2) + 1); break; }
+    }
     if (sizeof(T) >= 4 && a % 4 == 0) {
         uint32_t w[2] = {};
         std::memcpy(w, &v, sizeof v);
@@ -156,9 +238,9 @@ void write(uint32_t a, T v) {
 
 void answer(uint32_t address, uint32_t whole, uint32_t real) {
     step();
-    Call c{address, {}, ~0u};
+    Call c{address, {}, ~0u, 0};
     for (int i = 0; i < 8; ++i) {
-        if (whole >> i & 1) c.value[i] = g_ee.r[4 + i].uw[0];
+        if (whole >> i & 1) c.value[i] = g_ee.r[4 + i].ud[0];
         if (real >> i & 1) c.value[8 + i] = g_ee.fpr[12 + i].u;
     }
     c.value[16] = g_ee.r[29].uw[0];
@@ -167,7 +249,7 @@ void answer(uint32_t address, uint32_t whole, uint32_t real) {
     for (int i = 0; i < 8; ++i) {  // locals handed out by address come back filled
         const uint32_t p = g_ee.r[4 + i].uw[0];
         if ((whole >> i & 1) && p >= g_ee.r[29].uw[0] && p < kStack + 64u)
-            for (uint32_t n = 0; n < 2; ++n) store((p >> 2) + n, shaped(mix(h + p + n)));
+            for (uint32_t n = 0; n < 2; ++n) if (!parked((p >> 2) + n)) store((p >> 2) + n, shaped(mix(h + p + n)));
     }
     for (int r : {1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25}) g_ee.r[r].sd[0] = static_cast<int32_t>(shaped(mix(h + r)));
     for (int f = 0; f < 20; ++f) g_ee.fpr[f].u = shaped(mix(h + 64 + f));
@@ -176,6 +258,7 @@ void answer(uint32_t address, uint32_t whole, uint32_t real) {
     g_ee.facc = 0.5f;
     g_ee.fcc = 1;
     g_ee.r[2].sd[0] = static_cast<int32_t>((h & 6) == 0 ? 0u : (h & 6) == 2 ? 1u : shaped(mix(h + 2)));
+    for (const uint32_t wide : kWide) if (wide != 0u && address == wide) g_ee.r[2].ud[0] = mix(h + 3);
 }
 
 uint32_t g_given = ~0u;  // which argument registers the port set before a call through a pointer
@@ -193,24 +276,32 @@ void begin(Run &run, uint64_t round) {
     for (int r = 1; r < 32; ++r) g_ee.r[r].sd[0] = static_cast<int32_t>(shaped(mix(round * 77 + r)));
     for (int r = 4; r < 8; ++r) if (mix(round * 3 + r) % 3) g_ee.r[r].sd[0] = 0x00200000 + (mix(round * 5 + r) & 0xFFFF0);
     for (int f = 0; f < 32; ++f) g_ee.fpr[f].f = static_cast<float>(static_cast<int32_t>(mix(round * 131 + f) % 4001) - 2000) / (round & 1 ? 2000.0f : 20.0f);
+    for (int r : {16, 17, 18, 19, 20, 21, 22, 23, 30}) g_ee.r[r].sd[0] = 0x00C0DE00 + r;  // no number of the game, so it is known again
+    for (int f = 20; f < 32; ++f) g_ee.fpr[f].u = 0x3F8C0DE0u + f;
     g_ee.r[29].sd[0] = kStack;
     g_ee.r[31].sd[0] = 0x00123458;
+    if (&run != &g_original) return;
+    g_parked.clear();
+    g_homes.clear();
+    for (int r : {16, 17, 18, 19, 20, 21, 22, 23, 30, 31}) g_homes.push_back(g_ee.r[r].ud[0]);
+    for (int f = 20; f < 32; ++f) g_homes.push_back(g_ee.fpr[f].u);
 }
 
 int compare(uint32_t address, bool report) {
     int bad = 0;
-    const auto say = [&](const char *what, uint32_t a, uint32_t want, uint32_t got) {
-        if (bad++ < 6 && report) std::printf("  %06X round %llu: %s %X: original %08X, port %08X\n", address, static_cast<unsigned long long>(g_round), what, a, want, got);
+    const auto say = [&](const char *what, uint32_t a, uint64_t want, uint64_t got) {
+        if (bad++ < 6 && report) std::printf("  %06X round %llu: %s %X: original %08llX, port %08llX\n", address, static_cast<unsigned long long>(g_round), what, a, static_cast<unsigned long long>(want), static_cast<unsigned long long>(got));
     };
     const EEState &o = g_original.after, &p = g_port.after;
     for (int r : {2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31})
-        if (o.r[r].ud[0] != p.r[r].ud[0]) say("register", r, o.r[r].uw[0], p.r[r].uw[0]);
+        if (o.r[r].ud[0] != p.r[r].ud[0]) say("register", r, o.r[r].ud[0], p.r[r].ud[0]);
     if ((g_flags & kDiffFloatRet) && o.fpr[0].u != p.fpr[0].u) say("float result", 0, o.fpr[0].u, p.fpr[0].u);
     for (int f = 20; f < 32; ++f) if (o.fpr[f].u != p.fpr[f].u) say("float register", f, o.fpr[f].u, p.fpr[f].u);
     if (g_original.calls.size() != g_port.calls.size()) say("number of calls", 0, g_original.calls.size(), g_port.calls.size());
     for (size_t i = 0; i < std::min(g_original.calls.size(), g_port.calls.size()); ++i) {
         const Call &a = g_original.calls[i], &b = g_port.calls[i];
         if (a.address != b.address) { say("call", static_cast<uint32_t>(i), a.address, b.address); break; }
+        if (b.back) for (const Site &site : kSites) if (site.back == b.back && (site.mask & ~b.given)) say("argument left out, call returning to", site.back, site.mask, b.given & 0xFFFFu);
         for (int n = 0; n < 17; ++n) if ((b.given >> n & 1) && a.value[n] != b.value[n]) say(n < 8 ? "call argument a" : n < 16 ? "call argument f" : "call stack", a.address * 16 + n, a.value[n], b.value[n]);
         if (bad) break;
     }
@@ -218,33 +309,28 @@ int compare(uint32_t address, bool report) {
         for (uint32_t word : run->memory.written) {
             const uint32_t a = word << 2;
             if (a < kStack && a + 0x40000u >= kStack) continue;  // the callee's own stack
-            const auto last = [&](Run &r) { g_run = &r; const Overlay::Slot &s = r.memory.at(word); return s.stamp == r.memory.stamp ? s.value : untouched(word); };
-            const uint32_t x = last(g_original), y = last(g_port);
-            if (x != y) say("memory", a, x, y);
+            // A side that never wrote the word agrees when the other one only put back what was there: an unaligned copy
+            // rewrites its neighbours.
+            const Overlay::Slot &x = g_original.memory.at(word), &y = g_port.memory.at(word);
+            const bool wrote_x = x.stamp == g_original.memory.stamp, wrote_y = y.stamp == g_port.memory.stamp;
+            bool same = wrote_x && wrote_y && x.value == y.value;
+            for (size_t calls = 0; wrote_x != wrote_y && !same && calls <= g_original.calls.size(); ++calls) same = untouched(word, calls) == (wrote_x ? x.value : y.value);
+            if (!same) say("memory", a, wrote_x ? x.value : untouched(word, 0), wrote_y ? y.value : untouched(word, 0));
         }
     return bad;
 }
 
 // Numbers worth meeting: the constants in the original's own code, read from the game program.
 std::vector<uint32_t> numbers_of(uint32_t address) {
-    static const std::vector<uint8_t> program = [] {
-        std::vector<uint8_t> data;
-        if (std::FILE *f = std::fopen(EOD_GAME_PROGRAM, "rb")) {
-            uint8_t block[65536];
-            for (size_t n; (n = std::fread(block, 1, sizeof block, f)) > 0;) data.insert(data.end(), block, block + n);
-            std::fclose(f);
-        }
-        return data;
-    }();
     uint32_t end = address + 0x1000;
     for (const Port &p : kPorts) if (p.address > address) end = std::min(end, p.address);
     std::vector<uint32_t> found;
     uint32_t upper[32] = {};
     for (uint32_t a = address; a < end; a += 4) {
         const size_t at = a - 0x100000u + 0x1000u;
-        if (at + 4 > program.size()) break;
+        if (at + 4 > program().size()) break;
         uint32_t w;
-        std::memcpy(&w, &program[at], 4);
+        std::memcpy(&w, &program()[at], 4);
         const uint32_t op = w >> 26, rs = w >> 21 & 31, rt = w >> 16 & 31;
         const uint32_t whole = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(w)));
         if (op == 15) { upper[rt] = w << 16; if (upper[rt] >= 0x01000000u) found.push_back(upper[rt]); }
@@ -256,7 +342,7 @@ std::vector<uint32_t> numbers_of(uint32_t address) {
 }
 }  // namespace
 
-void decomp_parity_args(int whole, int real) { g_given = ((1u << whole) - 1u) | ((1u << real) - 1u) << 8; }
+void decomp_parity_args(unsigned given) { g_given = given; }
 
 extern "C" {
 uint8_t ee_read8_slow(uint32_t a) { return read<uint8_t>(a); }
@@ -270,16 +356,18 @@ void ee_write32_slow(uint32_t a, uint32_t v) { write(a, v); }
 void ee_write64_slow(uint32_t a, uint64_t v) { write(a, v); }
 void ee_write128_slow(uint32_t a, const R128 *v) { for (int i = 0; i < 4; ++i) write(a + i * 4, v->uw[i]); }
 void ee_service_interrupts(void) { step(); }
+int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) { return static_cast<int32_t>(shaped(mix(g_round + driver * 7ull + static_cast<uint32_t>(rank)))); }
 void ee_break(uint32_t, uint32_t) { std::longjmp(g_out, 1); }
 void ee_call(uint32_t target) {
     answer(target, 0xFF, 0xFF);
     g_run->calls.back().given = g_given | 1u << 16;  // the original cannot say what its callee takes
+    g_run->calls.back().back = g_ee.r[31].uw[0];
 }
 void ee_call_unknown(uint32_t target) { ee_call(target); }
 void ee_jump(uint32_t target) { ee_call(target); }
 void ee_jump_unknown(uint32_t target) { ee_call(target); }
 #define DECLARE(address, whole, real) __attribute__((weak)) void f_##address(void) { answer(0x##address, whole, real); }
-#include "decomp_race_ai_callees.inc"
+#include "decomp_parity_callees.inc"
 #undef DECLARE
 }
 
@@ -297,11 +385,16 @@ void diff_run(uint32_t address, void (*replacement)(void), void (*)(void), unsig
 
 int main(int argc, char **argv) {
     const uint64_t rounds = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 400;
-    const uint32_t only = argc > 2 ? static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 16)) : 0;
+    unsigned part = 0, parts = 0;
+    if (argc > 2 && std::strchr(argv[2], '/')) std::sscanf(argv[2], "%u/%u", &part, &parts);
+    const uint32_t only = argc > 2 && !parts ? static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 16)) : 0;
+    size_t tested = 0;
     int failed = 0, thin = 0;
     uint64_t compared = 0;
     for (const Port &port : kPorts) {
         if (only && port.address != only) continue;
+        if (parts && static_cast<size_t>(&port - kPorts) % parts != part - 1) continue;
+        ++tested;
         g_first = true;
         port.entry();
         const std::vector<uint32_t> words = numbers_of(port.address);
@@ -310,12 +403,14 @@ int main(int argc, char **argv) {
         for (g_round = 1; g_round <= rounds; ++g_round) {
             for (Run *run : {&g_original, &g_port}) {
                 begin(*run, g_round);
+                if (run == &g_original) g_unfair = false;
                 if (setjmp(g_out)) run->gave_up = true;
                 else (run == &g_original ? port.original : g_replacement)();
                 run->after = g_ee;
                 if (run == &g_original && run->gave_up) break;
             }
             if (g_original.gave_up) continue;  // an endless list or a deliberate stop in this random world
+            if (g_unfair) continue;
             ++good;
             if (g_port.gave_up) { if (++bad == 1) std::printf("  %06X round %llu: the port does not end\n", port.address, static_cast<unsigned long long>(g_round)); }
             else if (compare(port.address, bad == 0)) ++bad;
@@ -324,6 +419,6 @@ int main(int argc, char **argv) {
         if (bad) ++failed, std::printf("FAIL %06X: %llu of %llu rounds differ\n", port.address, static_cast<unsigned long long>(bad), static_cast<unsigned long long>(good));
         else if (good * 20 < rounds) ++thin, std::printf("thin %06X: only %llu rounds end\n", port.address, static_cast<unsigned long long>(good));
     }
-    std::printf("%zu functions, %llu comparisons, %d differ, %d hardly tested\n", std::size(kPorts), static_cast<unsigned long long>(compared), failed, thin);
-    return failed ? 1 : 0;
+    std::printf("%zu functions, %llu comparisons, %d differ, %d hardly tested\n", tested, static_cast<unsigned long long>(compared), failed, thin);
+    return failed || tested == 0 ? 1 : 0;
 }

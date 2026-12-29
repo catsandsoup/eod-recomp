@@ -78,7 +78,7 @@ void f_001147C8(void);
 void f_0035C3F8(void);  // FrameWaitVblank (vblank / draw completion)
 void f_0038FF40(void);  // PadRead(port, slot, out)
 void f_002A2C98(void);
-void f_0013D448_orig(void);
+void port_0013D448(void);
 void f_002A3220(void);
 void f_002B9858(void);
 void f_002E66B8(void);
@@ -1836,15 +1836,15 @@ bool head_to_head_menu() {
 // How strong the computer drivers are: (out {skill range, speed factor}, session). Races with easy, medium and hard
 // numbers blend them by the session's level 0..4. Events with a single number (dares, Career Eves, most mod tracks)
 // ignore the level, so the chosen difficulty moves their speed by the usual distance between two levels.
-extern "C" void f_0015EA98_orig(void);
+extern "C" void port_0015EA98(void);
 extern "C" void f_0015EA98(void) {
     const int level = match_rules::active().difficulty - 1;
-    if (level < 0) { f_0015EA98_orig(); return; }
+    if (level < 0) { port_0015EA98(); return; }
     const uint32_t out = arg_u32(0), session = arg_u32(1), back = g_ee.r[31].uw[0];
     const auto at = [&](int l) {
         g_ee.r[4].ud[0] = out; g_ee.r[5].ud[0] = session; g_ee.r[31].ud[0] = back;
         ee_w32(session + 0x28, uint32_t(l));
-        f_0015EA98_orig();
+        port_0015EA98();
         return std::pair{ee_r32(out), ee_r32(out + 4)};
     };
     const auto pro = at(1), now = level == 1 ? pro : at(level);
@@ -2194,7 +2194,7 @@ void session_abort_event() {
 // an old menu. In a session that can be an empty port, and the race then stops to wait for it. One player is always on pad 1.
 extern "C" void f_0013D448() {
     if (P.armed && P.req.humans <= 1 && g_ee.r[5].uw[0] == 0) g_ee.r[4].ud[0] = 0;
-    f_0013D448_orig();
+    port_0013D448();
 }
 
 // The native contest clears the exit flag during teardown. Its caller ContestRun (0x114860, loop at

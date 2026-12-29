@@ -88,7 +88,7 @@ inline nlohmann::json report(const std::filesystem::path &sources, std::string_v
     });
     for (const char *folder : {"src", "runtime"})
         for (std::filesystem::recursive_directory_iterator it(sources / folder, ec), end; !ec && it != end; it.increment(ec)) {
-            if (it->path().extension() != ".cpp") continue;
+            if (it->path().extension() != ".cpp" || it->path().stem().string().ends_with(" 2")) continue;  // "name 2.cpp" is a leftover copy, not built
             lines(it->path(), [&](const std::string &l) {
                 for (size_t at = l.find("_orig()"); at != std::string::npos; at = l.find("_orig()", at + 1))
                     if (at >= 10 && l.compare(at - 10, 2, "f_") == 0 && address(l, at - 8, a)) done.erase(a);

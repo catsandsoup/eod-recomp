@@ -38,12 +38,12 @@ void f_00149C20_orig(void);
 void f_00149F08_orig(void);
 void f_00149F90_orig(void);
 void f_0014A0E8_orig(void);
-void f_00147BF8_orig(void);
-void f_00147CD0_orig(void);
-void f_00149AD8_orig(void);
-void f_00149D38_orig(void);
-void f_00149E20_orig(void);
-void f_00149E58_orig(void);
+void port_00147BF8(void);
+void port_00147CD0(void);
+void port_00149AD8(void);
+void port_00149D38(void);
+void port_00149E20(void);
+void port_00149E58(void);
 void f_00165F58_orig(void);
 void f_001660A0_orig(void);
 void f_001662B8_orig(void);
@@ -83,7 +83,7 @@ void f_0014B1F0_orig(void);
 void f_001645B0_orig(void);
 void f_001597E8_orig(void);
 void f_00159B60_orig(void);
-void f_0015A4E8_orig(void);
+void port_0015A4E8(void);
 void f_00164E60_orig(void);
 void f_00166F48_orig(void);
 void f_001675C0_orig(void);
@@ -2245,7 +2245,7 @@ void f_00149F90(void) {
 // The blockades (0x148838, one set per event) follow the lead.
 void f_00147BF8(void) {
     const uint32_t mgr = reg(4);
-    f_00147BF8_orig();
+    port_00147BF8();
     const hunt::Targets &h = gauntlet_hunt();
     if (!h.extended()) return;
     for (int32_t i = 0; i < h.cars(); ++i)
@@ -2253,33 +2253,33 @@ void f_00147BF8(void) {
 }
 
 void f_00147CD0(void) {
-    if (!gauntlet_hunt().extended()) return f_00147CD0_orig();
+    if (!gauntlet_hunt().extended()) return port_00147CD0();
     const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(reg_s32(7)));
-    f_00147CD0_orig();
+    port_00147CD0();
 }
 
 void f_00149D38(void) {
-    if (!gauntlet_hunt().extended()) return f_00149D38_orig();
+    if (!gauntlet_hunt().extended()) return port_00149D38();
     const SeenTarget seen(kGauntletSlotAddr, hearse_for_viewer(viewer_slot()));
-    f_00149D38_orig();
+    port_00149D38();
 }
 
 void f_00149E20(void) {
-    if (!gauntlet_hunt().extended()) return f_00149E20_orig();
+    if (!gauntlet_hunt().extended()) return port_00149E20();
     const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(viewer_slot()));
-    f_00149E20_orig();
+    port_00149E20();
 }
 
 void f_00149E58(void) {
-    if (!gauntlet_hunt().extended()) return f_00149E58_orig();
+    if (!gauntlet_hunt().extended()) return port_00149E58();
     const SeenTarget seen(kGauntletSlotAddr, gauntlet_hunt().quarry(viewer_slot()));
-    f_00149E58_orig();
+    port_00149E58();
 }
 
 // Final results rows (out +0x10, 12 bytes a car): +4 a target's score, +8 marks a hunter. The original fills the lead's.
 void f_00149AD8(void) {
     const uint32_t master = reg(4), rows = reg(5) + 0x10u;
-    f_00149AD8_orig();
+    port_00149AD8();
     const hunt::Targets &h = gauntlet_hunt();
     if (!h.extended()) return;
     const EEState saved = g_ee;
@@ -2436,7 +2436,7 @@ void f_001597E8(void) {
     if (const int s = match_rules::active().time_limit_s; s > 0) sw(reg(2) + kWrangleOffTimeLimit, fb(static_cast<float>(s)));
 }
 void f_0015A4E8(void) {
-    if (!wrangle_spawn_pose()) f_0015A4E8_orig();  // retail group sizes keep the native line
+    if (!wrangle_spawn_pose()) port_0015A4E8();  // retail group sizes keep the native line
 }
 void f_00159B60(void) {
     if (match_rules::active().targets == 0) {
