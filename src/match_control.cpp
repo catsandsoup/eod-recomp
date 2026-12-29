@@ -338,18 +338,14 @@ void put_back(int slot) {
 void draw() {   // the clock, the name and the zones, by the overlay that shows them for the party modes
     State &s = S();
     if (mutator_hooks::active) return;
-    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
-    auto &hud = mutator_hooks::hud;
-    hud.visible = s.match.on();
-    if (!hud.visible && !s.drew) return;
-    s.drew = hud.visible;
-    hud.gametype_name = s.match.rules().name;
-    if (s.match.hay() && s.match.lit_now()) hud.gametype_name += "  " + std::to_string(s.match.lit_now()) + " burning";
-    hud.remaining_sec = std::max(s.match.left(), 0.0f);
-    mutator_hooks::active_triggers.clear();
-    if (!hud.visible) return;
+    const bool on = s.match.on();
+    if (!on && !s.drew) return;
+    s.drew = on;
+    // The ground's height is asked of the game, which may draw a frame meanwhile and take hud_mutex on this very thread.
+    // So the zones are made before the lock.
+    std::vector<mutator::ActiveTriggerState> zones;
     uint16_t id = 0;
-    for (const match::Zone &z : s.match.rules().zones) {
+    if (on) for (const match::Zone &z : s.match.rules().zones) {
         ++id;
         if (!z.on || !z.shown) continue;
         mutator::ActiveTriggerState t;
@@ -359,8 +355,16 @@ void draw() {   // the clock, the name and the zones, by the overlay that shows 
         if (mutator_hooks::ground_snap_y) mutator_hooks::ground_snap_y(t.center[0], t.center[2], t.center[1]);
         t.radius = z.shape.radius; t.extents[0] = z.shape.radius; t.extents[2] = z.shape.half_z > 0 ? z.shape.half_z : z.shape.radius;
         t.yaw_rad = z.shape.yaw;
-        mutator_hooks::active_triggers.push_back(t);
+        zones.push_back(t);
     }
+    std::string title = s.match.rules().name;
+    if (s.match.hay() && s.match.lit_now()) title += "  " + std::to_string(s.match.lit_now()) + " burning";
+    std::lock_guard<std::mutex> lock(mutator_hooks::hud_mutex);
+    auto &hud = mutator_hooks::hud;
+    hud.visible = on;
+    hud.gametype_name = std::move(title);
+    hud.remaining_sec = std::max(s.match.left(), 0.0f);
+    mutator_hooks::active_triggers.assign(zones.begin(), zones.end());
 }
 void stop() {
     State &s = S();
@@ -433,13 +437,13 @@ static void tick() {
         s.plot.step(s.match, news);             // what it does is news of the next step
         // An outline knows nothing of the pond in the middle: a zone goes to the nearest ground with room for a few cars.
         if (s.settle && s.ground.ready()) {
-            const auto &zones = std::as_const(s.match).rules().zones;
+            const auto &zones = s.match.rules().zones;
             s.settled.resize(zones.size(), {1e9f, 1e9f});
             for (size_t k = 0; k < zones.size(); ++k) {
                 const ai::Vec at = zones[k].shape.at;
                 if (at.x == s.settled[k].x && at.z == s.settled[k].z) continue;
                 const ai::Vec to = s.settled[k] = s.ground.open_near(at, std::min(8.0f, zones[k].shape.radius / 2), 200);
-                if (to.x != at.x || to.z != at.z) s.match.rules().zones[k].shape.at = to;
+                if (to.x != at.x || to.z != at.z) s.match.edit().zones[k].shape.at = to;
             }
         }
         for (const std::string &t : s.plot.take_troubles()) std::fprintf(stderr, "[match] left out: %s\n", t.c_str());

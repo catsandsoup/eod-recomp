@@ -585,7 +585,7 @@ std::vector<netplay::Writer> Match::write() const {
 bool Match::read(netplay::Reader &r) {
     const uint32_t revision = r.u32(), page = r.u8(), pages = r.u8();
     if (!r.ok || !pages || page >= pages || pages > 32) return false;
-    if (const uint32_t late = revision_ - revision; late && late < 4096) return true;   // overtaken on the way
+    if (const uint32_t late = heard_ - revision; late && late < 4096) return true;   // overtaken on the way
     if (page == 0) {
         Match m = *this;
         const uint32_t phase = r.u8();
@@ -608,7 +608,7 @@ bool Match::read(netplay::Reader &r) {
         }
         if (!r.ok || r.p != r.e) return false;
         m.phase_ = static_cast<Phase>(phase);
-        m.revision_ = revision;
+        m.revision_ = m.heard_ = revision;
         *this = std::move(m);
         return true;
     }

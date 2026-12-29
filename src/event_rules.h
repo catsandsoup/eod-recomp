@@ -146,7 +146,7 @@ public:
     bool in(int car) const { return car >= 0 && car < cars_ && state_[car].in_field && !state_[car].out && !state_[car].home; }
 
     // For scripts. Everything takes effect at once, and at the guests with the next packet.
-    Rules &rules() { touch(); return rules_; }
+    Rules &edit() { touch(); return rules_; }      // to change them: every call counts as a change
     const Rules &rules() const { return rules_; }
     const CarState &car(int i) const { return state_[i]; }
     Permissions *permissions(int car);                  // null for no such car
@@ -196,7 +196,7 @@ private:
     uint8_t said_ = 0;
     Phase phase_ = Phase::Off;
     float clock_ = 0, until_ = 0;
-    uint32_t revision_ = 0, seed_ = 0, sides_ = 0;   // sides_: every side that has had to win, also when all its cars have changed since
+    uint32_t revision_ = 0, heard_ = 0, seed_ = 0, sides_ = 0;   // sides_: every side that has had to win, also when all its cars have changed since
     int cars_ = 0, winner_ = kNobody, winner_side_ = kNobody, leader_ = kNobody;
 };
 

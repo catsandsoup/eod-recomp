@@ -201,7 +201,7 @@ void one(Match &m, const Json &j) {
         Permissions none;
         const Json &who = j["who"];
         // also whoever gets the role later
-        read_may(w, who.contains("role") ? m.rules().roles[static_cast<size_t>(role_of(who["role"], m.rules()))].can : none, m.rules());
+        read_may(w, who.contains("role") ? m.edit().roles[static_cast<size_t>(role_of(who["role"], m.rules()))].can : none, m.rules());
         w.done();
     } else if (verb == "traits") {
         const std::vector<int> cars = who_of(w, m);
@@ -220,7 +220,7 @@ void one(Match &m, const Json &j) {
         const Json *z = w.find("zone");
         if (!z) throw Wrong{"which zone?"};
         const int k = zone_of(*z, m.rules());
-        Zone &zone = m.rules().zones[static_cast<size_t>(k)];
+        Zone &zone = m.edit().zones[static_cast<size_t>(k)];
         read_zone(w, zone, m.rules());
         float grow = 0, least = 1;
         w.number("grow", grow); w.number("least", least);
@@ -234,7 +234,7 @@ void one(Match &m, const Json &j) {
         w.done();
         for (int car : cars) m.add_score(car, points);
     } else if (verb == "rules") {
-        read_plain(w, m.rules());
+        read_plain(w, m.edit());
         w.done();
     } else if (verb == "say") {
         std::string text;

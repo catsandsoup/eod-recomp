@@ -147,10 +147,10 @@ void zones() {
     g.cars[0].at = {50, 0};
     g.run(5);
     CHECK(std::fabs(g.m.car(1).score - 5) < 0.1f && g.count(What::ZoneLeft, 0) == 1, "%.2f", g.m.car(1).score);
-    g.m.rules().zones[0].on = false;    // switched off, moved and back on, in the middle of the match
+    g.m.edit().zones[0].on = false;    // switched off, moved and back on, in the middle of the match
     g.run(2);
     CHECK(std::fabs(g.m.car(1).score - 5) < 0.1f, "a zone that is off pays");
-    g.m.rules().zones[0] = {"hill", {{50, 0}, 5, 0, 0}, ~0u, 1, 0.25f, false, true, true, true};
+    g.m.edit().zones[0] = {"hill", {{50, 0}, 5, 0, 0}, ~0u, 1, 0.25f, false, true, true, true};
     g.run(1);
     CHECK(g.m.car(0).score > 4.8f && g.m.zone_hurts(0) == 0 && g.m.zone_hurts(1) == 0.25f, "moved; outside it hurts");
     g.run(6);
@@ -267,7 +267,7 @@ void sync() {
                 g.m.set_role(pick(cars), static_cast<uint8_t>(pick(4)));
                 g.m.add_score(car, static_cast<float>(pick(9)) + 0.5f);
             }
-            if (Rules &live = g.m.rules(); !live.zones.empty()) live.zones[0].shape.at.x += 3;
+            if (Rules &live = g.m.edit(); !live.zones.empty()) live.zones[0].shape.at.x += 3;
             g.run(0.5f);
             const auto pages = g.m.write();
             CHECK(pages.size() < 32, "%zu pages", pages.size());
@@ -283,6 +283,12 @@ void sync() {
                 netplay::Reader in(p.b.data(), p.b.size());
                 CHECK(guest.read(in), "seed %u: refused", seed);
             }
+            // Looking is no change, and what a guest changes by itself must not make it deaf to the host.
+            const uint32_t looked = g.m.revision();
+            for (const Zone &z : g.m.rules().zones) CHECK(z.shape.radius > 0, "radius");
+            CHECK(g.m.revision() == looked, "reading the rules counted as a change");
+            for (int k = 0; k < 50; ++k) guest.edit();
+            for (const netplay::Writer &p : g.m.write()) { netplay::Reader in(p.b.data(), p.b.size()); CHECK(guest.read(in), "again"); }
             CHECK(guest.phase() == g.m.phase() && guest.revision() == g.m.revision() && std::fabs(guest.clock() - g.m.clock()) < 1e-3f, "match");
             for (int i = 0; i < cars; ++i) {
                 const CarState &a = g.m.car(i), &b = guest.car(i);

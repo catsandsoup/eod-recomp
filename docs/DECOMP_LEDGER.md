@@ -326,6 +326,9 @@ A trailer is a full car object from the same setup `0x185470`: mass, engine, gea
 - Red team: `match_red_team_test` (bad input, wrong hosts, impossible rules, both ways round).
 - Fire: `ObjectFireMan` at `*(0x3DC094)`, records +8 stride 0x28, count +0x2808, state +0x24 (0 whole, 1 burning, 2 burnt), burns 12.5 s. [track_fire.h](../src/track_fire.h) counts, lights and regrows; 64 fires at once, 4 under `EOD_DIFF`. Hay: Gilroy 50, Ashland 41, Mankato 39, Hastings 25, other tracks none.
 
+- `Match::rules()` reads, `Match::edit()` counts as a change and is sent to the guests. A guest drops pages older than the last it heard (`heard_`).
+- Make what `mutator_hooks::hud` shows before taking `hud_mutex`: a call into original code may draw a frame on the same thread and take it again (froze online matches).
+
 ## Burn the Hay: parked
 `PRESET_BURN_THE_HAY` is built but `preset_offered` hides it. The owner saw it on 2026-12-30: the other drivers circle and do nothing, and it feels thrown together. Cause: all farmers have `survive_passive` or `hunt_role`, no `ai::Want` knows about hay. Wanted: hay to set on fire with chickens and by touch, 3 minutes, builds keyboard control. Needs a design the owner agrees to, drivers with a real job (burn hay, guard hay), and play through the game MCP. Never proven: a chicken lighting hay, a run by keyboard that lights any (`game_key` holds keys while driving since this change; one unfinished script run scored 0).
 
