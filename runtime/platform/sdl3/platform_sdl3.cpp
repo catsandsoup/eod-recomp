@@ -70,6 +70,7 @@ inline void overlay_paste(const char *) {}
 inline std::string overlay_copy_text() { return {}; }
 inline void overlay_mouse_move(float, float) {}
 inline bool overlay_mouse_looks() { return false; }
+inline void overlay_focus_lost() {}
 inline void overlay_mouse_look(float, float) {}
 inline void overlay_mouse_button(bool) {}
 inline void overlay_mouse_button_ex(int, bool) {}

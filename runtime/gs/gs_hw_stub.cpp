@@ -29,6 +29,7 @@ void reset() {}
 void finish() {}
 void stats_line(char *buf, size_t size) { snprintf(buf, size, "software renderer"); }
 bool native_texture_on_cpu(uint32_t, uint32_t) { return true; }  // no GPU copy exists
+bool native_upload_unordered(uint32_t, uint32_t) { return true; }
 
 }  // namespace hw
 }  // namespace gs

@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import subprocess
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,12 +17,27 @@ LINE_RE = re.compile(
 DOC_LINK_RE = re.compile(r"->\s*(docs/[A-Za-z0-9_./-]+\.md)")
 
 
+# Notes cite docs that left the tree with this commit (CLAUDE.md, "Docs"); they are read with git show.
+DOCS_ARCHIVE = "ac4d471"
+
+
+def archived_docs():
+    """Docs in the archive commit, or None where git or that commit is not there (source zip, shallow clone)."""
+    try:
+        run = subprocess.run(["git", "-C", ROOT, "ls-tree", "-r", "--name-only", DOCS_ARCHIVE, "docs/"],
+                             capture_output=True, text=True)
+    except OSError:
+        return None
+    return set(run.stdout.split("\n")) if run.returncode == 0 else None
+
+
 class TestSymbolsDB(unittest.TestCase):
     def test_symbols_format_and_uniqueness(self):
         self.assertTrue(os.path.exists(SYMBOLS_PATH))
         seen_addrs = {}
         seen_names = {}
         entries = []
+        archive = archived_docs()
 
         with open(SYMBOLS_PATH, encoding="utf-8") as f:
             for lineno, raw in enumerate(f, 1):
@@ -49,9 +65,11 @@ class TestSymbolsDB(unittest.TestCase):
                 entries.append((addr, name, tag, note, lineno))
 
                 for doc_rel in DOC_LINK_RE.findall(note):
-                    doc_abs = os.path.join(ROOT, doc_rel)
-                    self.assertTrue(
-                        os.path.exists(doc_abs),
+                    if os.path.exists(os.path.join(ROOT, doc_rel)) or archive is None:
+                        continue
+                    self.assertIn(
+                        doc_rel,
+                        archive,
                         f"config/symbols.txt:{lineno}: missing linked doc {doc_rel}",
                     )
 

@@ -1,6 +1,8 @@
 #include "plume_scene.h"
 #include "plume_vulkan.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -21,6 +23,31 @@ constexpr RenderFormat format = RenderFormat::R8G8B8A8_UNORM;
 
 bool matches(const uint8_t *pixel, int r, int g, int b) {
     return std::abs(pixel[0] - r) <= 1 && std::abs(pixel[1] - g) <= 1 && std::abs(pixel[2] - b) <= 1;
+}
+
+// The colour the Modern shader stores for an authored sRGB colour: hdr_encode(srgb_to_linear(c)) in
+// native_modern.hlsl. Unlit surfaces are first brightened by luminance.
+std::array<int, 3> modern_tone(float r, float g, float b, bool unlit) {
+    std::array<float, 3> c{std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)};
+    if (unlit) {
+        const float t = std::clamp((0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2] - 0.55f) / 0.43f, 0.f, 1.f);
+        for (float &v : c) v *= 1.f + t * t * (3.f - 2.f * t) * 0.85f;
+    }
+    const float low = std::min({c[0], c[1], c[2]});
+    const float offset = low < 0.08f ? low - 6.25f * low * low : 0.04f;
+    for (float &v : c) v -= offset;
+    const float peak = std::max({c[0], c[1], c[2]});
+    if (peak >= 0.76f) {
+        const float d = 0.24f, compressed = 1.f - d * d / (peak + d - 0.76f);
+        const float grey = 1.f - 1.f / (0.15f * (peak - compressed) + 1.f);
+        for (float &v : c) v = v * compressed / peak * (1.f - grey) + compressed * grey;
+    }
+    std::array<int, 3> out{};
+    for (int i = 0; i < 3; ++i) {
+        const float v = std::clamp(c[i], 0.f, 1.f);
+        out[i] = int(std::lround(255.f * (v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.f / 2.4f) - 0.055f)));
+    }
+    return out;
 }
 
 enum class Draw { Classic, ModernFog, ModernTexture, ModernZeroAlpha, PaintStandard, PaintFlake, PaintPearl, PaintIridescent };
@@ -154,13 +181,17 @@ bool render(RenderDevice &dev, PipelineCache &scene, Draw draw, uint32_t *observ
         if(observed)*observed=uint32_t(middle[0])|(uint32_t(middle[1])<<8)|(uint32_t(middle[2])<<16);
     } else if (draw == Draw::ModernTexture) {
         auto pixel = [&](uint32_t x, uint32_t y) { return bytes + (y * width + x) * 4; };
-        drawn = matches(pixel(24, 24), 255, 0, 0) && matches(pixel(40, 24), 0, 255, 0) &&
-                matches(pixel(29, 38), 0, 0, 255) && matches(pixel(34, 38), 255, 255, 0);
+        auto shows = [&](uint32_t x, uint32_t y, float r, float g, float b) {
+            const auto want = modern_tone(r, g, b, true);
+            return matches(pixel(x, y), want[0], want[1], want[2]);
+        };
+        drawn = shows(24, 24, 1, 0, 0) && shows(40, 24, 0, 1, 0) && shows(29, 38, 0, 0, 1) && shows(34, 38, 1, 1, 0);
         if (!drawn) std::fprintf(stderr, "Modern decal did not sample the four UV quadrants\n");
     } else if (draw == Draw::ModernZeroAlpha) {
         drawn = matches(middle, 0, 0, 255) && middle[3] == 0 && bytes[3] == 255;
     } else {
-        drawn = modern ? matches(middle, 0, 255, 0) : matches(middle, 180, 85, 45);
+        const auto fog_tone = modern_tone(0, 1, 0, false);
+        drawn = modern ? matches(middle, fog_tone[0], fog_tone[1], fog_tone[2]) : matches(middle, 180, 85, 45);
     }
     const bool valid = drawn && matches(bytes, 0, 0, draw == Draw::ModernZeroAlpha ? 255 : 0);
     readback->unmap();
