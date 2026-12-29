@@ -12,6 +12,7 @@
 
 #include "core/engine.h"
 #include "custom_map_collision.h"
+#include "live_models.h"
 
 namespace eod::live_edit {
 namespace {
@@ -26,121 +27,6 @@ std::string lower(std::string_view s) {
     std::string out(s);
     for (char &c : out) c = char(std::tolower(static_cast<unsigned char>(c)));
     return out;
-}
-std::string stem_of(std::string_view s) {
-    const auto dot = s.find_last_of('.');
-    return lower(dot == std::string_view::npos ? s : s.substr(0, dot));
-}
-
-// ------------------------------------------------------------------ models
-struct ModelCache {
-    std::mutex mu;
-    std::unordered_map<std::string, std::shared_ptr<const Model>> models;   // by asset key
-    std::unordered_map<std::string, std::unique_ptr<core::CookedFile>> files;
-    std::uint64_t next_serial = 1;
-} g_cache;
-
-const core::CookedFile *open_file(const fs::path &path, A::FileKind kind) {
-    const std::string key = path.string();
-    auto &slot = g_cache.files[key];
-    if (!slot) {
-        slot = std::make_unique<core::CookedFile>();
-        std::string err;
-        std::error_code ec;
-        if (fs::is_regular_file(path, ec)) slot->open(key.c_str(), kind, err);
-    }
-    return slot->is_open() ? slot.get() : nullptr;
-}
-
-std::shared_ptr<const Model> build_model(const core::CookedFile &f, const A::Model &src, bool from_scene) {
-    const auto parts = f.get<A::MeshPart>(A::Section::MeshParts);
-    const auto verts = f.get<A::Vertex>(A::Section::Vertices);
-    const auto indices = f.get<std::uint32_t>(A::Section::Indices);
-    const auto materials = f.get<A::Material>(A::Section::Materials);
-    const auto textures = f.get<A::TextureDesc>(A::Section::Textures);
-    const auto texels = f.raw(A::Section::TexelData);
-    auto out = std::make_shared<Model>();
-    auto &mesh = out->mesh;
-    std::unordered_map<std::uint32_t, std::uint32_t> texture_slot;
-    for (std::uint32_t i = src.first_part; i < src.first_part + src.part_count && i < parts.size(); ++i) {
-        A::MeshPart p = parts[i];
-        if (!p.index_count || p.material >= materials.size()) continue;
-        const std::uint32_t tex = materials[p.material].texture;
-        if (tex >= textures.size()) continue;
-        const auto &td = textures[tex];
-        if (td.texel_offset + td.texel_bytes > texels.size()) continue;
-        const auto [it, added] = texture_slot.try_emplace(tex, std::uint32_t(mesh.textures.size()));
-        if (added) {
-            A::TextureDesc copy = td;
-            copy.alpha = materials[p.material].alpha;
-            // Mip levels are aligned from the start of the section, so keep this texture on the same boundary.
-            mesh.texels.resize(A::align_up(mesh.texels.size()));
-            copy.texel_offset = mesh.texels.size();
-            mesh.texels.insert(mesh.texels.end(), texels.begin() + std::ptrdiff_t(td.texel_offset),
-                               texels.begin() + std::ptrdiff_t(td.texel_offset + td.texel_bytes));
-            mesh.textures.push_back(copy);
-            mesh.texture_names.push_back(lower(f.str(td.name)));
-        }
-        const std::uint32_t first_vertex = std::uint32_t(mesh.vertices.size());
-        const std::uint32_t first_index = std::uint32_t(mesh.indices.size());
-        mesh.vertices.insert(mesh.vertices.end(), verts.begin() + p.base_vertex, verts.begin() + p.base_vertex + p.vertex_count);
-        mesh.indices.insert(mesh.indices.end(), indices.begin() + p.first_index, indices.begin() + p.first_index + p.index_count);
-        p.base_vertex = first_vertex;
-        p.first_index = first_index;
-        p.material = it->second;
-        mesh.parts.push_back(p);
-    }
-    if (mesh.parts.empty()) return nullptr;
-    out->bounds = src.local_bounds;
-    if (from_scene) {
-        out->base[0] = .5f * (src.local_bounds.min[0] + src.local_bounds.max[0]);
-        out->base[1] = src.local_bounds.min[1];
-        out->base[2] = .5f * (src.local_bounds.min[2] + src.local_bounds.max[2]);
-    }
-    out->serial = g_cache.next_serial++;
-    return out;
-}
-
-std::shared_ptr<const Model> find_in_file(const core::CookedFile &f, std::uint32_t source_offset, const std::string &stem) {
-    for (const auto &m : f.get<A::Model>(A::Section::Models)) {
-        const bool match = source_offset ? m.source_offset == source_offset
-                                         : !m.source_offset && stem_of(f.str(m.name)) == stem;
-        if (match)
-            if (auto model = build_model(f, m, source_offset != 0)) return model;
-    }
-    return nullptr;
-}
-
-// Asset keys: "univ/<TRK|RES|CAR>/<ARCHIVE>/<graf_0xOFFSET | file.mod>".
-std::shared_ptr<const Model> model_for(const std::string &key) {
-    std::lock_guard lock(g_cache.mu);
-    if (const auto it = g_cache.models.find(key); it != g_cache.models.end()) return it->second;
-    std::vector<std::string> part;
-    for (std::size_t at = 0; at <= key.size();) {
-        const auto slash = std::min(key.find('/', at), key.size());
-        part.push_back(key.substr(at, slash - at));
-        at = slash + 1;
-    }
-    const fs::path cooked = engine::cooked_dir();
-    if (part.size() != 4 || part[0] != "univ" || cooked.empty()) return nullptr;
-    std::uint32_t offset = 0;
-    if (part[3].rfind("graf_0x", 0) == 0) offset = std::uint32_t(std::strtoul(part[3].c_str() + 7, nullptr, 16));
-    const std::string stem = stem_of(part[3]);
-    std::shared_ptr<const Model> found;
-    if (part[1] == "CAR") {
-        if (const auto *f = open_file(cooked / "cars" / (part[2] + ".eodcar"), A::FileKind::Car)) found = find_in_file(*f, 0, stem);
-    } else {
-        if (const auto *f = open_file(cooked / "tracks" / (part[2] + ".eodtrack"), A::FileKind::Track)) found = find_in_file(*f, offset, stem);
-        // Shared props (RES archives) are cooked into the tracks that use them.
-        std::error_code ec;
-        if (!found && !offset)
-            for (const auto &e : fs::directory_iterator(cooked / "tracks", ec)) {
-                if (e.path().extension() != ".eodtrack") continue;
-                if (const auto *f = open_file(e.path(), A::FileKind::Track); f && (found = find_in_file(*f, 0, stem))) break;
-            }
-    }
-    if (found) g_cache.models.emplace(key, found);
-    return found;
 }
 
 // ------------------------------------------------------------------ scene (game thread)
@@ -305,9 +191,12 @@ void rebuild_collision() {
     };
     for (const auto &i : *instances()) {
         if (i.ghost) continue;
-        for (const auto &p : i.model->mesh.parts)
+        for (std::size_t k = 0; k < i.model->mesh.parts.size(); ++k) {
+            if (i.model->shadow[k]) continue;
+            const auto &p = i.model->mesh.parts[k];
             add(std::span(i.model->mesh.vertices).subspan(p.base_vertex, p.vertex_count),
                 std::span(i.model->mesh.indices).subspan(p.first_index, p.index_count), 0, i.world);
+        }
     }
     // Barriers are boxes 1.5 m a side before scaling, standing on their origin.
     std::array<A::Vertex, 8> box{};
@@ -740,6 +629,11 @@ Strokes marks(const View &view) {
 }
 
 void prepare(const Json &req) {
+    const std::string cmd = req.contains("cmd") && req["cmd"].is_string() ? req["cmd"].get<std::string>() : "";
+    if (cmd == "model.load") return load_model_request(req);
+    if (cmd == "model.have" && req.contains("keys") && req["keys"].is_array())
+        for (const auto &k : req["keys"])
+            if (k.is_string()) model_for(k.get<std::string>());
     auto want = [](const Json &e) {
         if (e.is_object() && e.contains("asset_key") && e["asset_key"].is_string() && !e.contains("retail_object"))
             model_for(e["asset_key"].get<std::string>());
@@ -784,6 +678,7 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
     } else {
         changed = false;
         if (cmd == "world.raycast") reply = raycast(req);
+        else if (cmd == "model.have" || cmd == "model.load") reply = model_reply(req);
         else if (cmd == "world.ground") reply = ground(req);
         else if (cmd == "scene.marks") reply = set_marks(req);
         else if (cmd == "world.view") {

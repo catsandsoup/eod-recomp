@@ -25,6 +25,7 @@ struct Model {
     native::Interior mesh;             // one object, ready for the cooked-world renderer
     assets::Aabb bounds{};             // of the mesh
     float base[3]{};                   // mesh point that sits at the entity origin
+    std::vector<bool> shadow;          // by mesh part: a shadow painted on the ground, not solid
     std::uint64_t serial = 0;          // unique for the life of the process (GPU cache key)
 };
 
