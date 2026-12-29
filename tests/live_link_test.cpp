@@ -30,6 +30,7 @@
 #include "../src/battle_driver.h"
 #include "../src/battle_layout.h"
 #include "../src/live_link.h"
+#include "../src/live_track.h"
 #include "../src/netplay_car.h"
 #include "../src/netplay_trace.h"
 #include "core/memory.h"
@@ -60,6 +61,18 @@ const Clock &clock() { static const Clock none; return none; }
 void reset() {}
 }
 namespace eod::editor { std::string submit_editor_mcp_json(const std::string &, int) { return "{\"ok\":false}"; } }
+// The running game's side of track editing (src/live_track_game.cpp): no game here, so nothing to find.
+namespace eod::live_edit::game {
+void set_display_edit(std::uint32_t, const DisplayEdit *, const float[3]) {}
+void clear_display_edits() {}
+const Drawn *last_drawn(std::uint32_t) { return nullptr; }
+std::uint32_t frame() { return 0; }
+std::vector<Breakable> breakables() { return {}; }
+void place_breakable(std::uint32_t, const core::Mat4 &) {}
+std::vector<core::Mat4> remove_disc_collision(const std::vector<std::vector<float>> &, const std::vector<std::vector<float>> &) { return {}; }
+bool disc_collision_intact() { return true; }
+RemovedCollision removed_disc_collision() { return {}; }
+}
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }

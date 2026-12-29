@@ -996,9 +996,18 @@ std::vector<Template> discover_templates(const Disc &disc, const std::string &di
 }
 
 // ------------------------------------------------------- obstacle table
+// The game rests an obstacle one inch clear of the ground unless its table says otherwise.
+constexpr float kRestGap = 0.0254f;
+void raise(M4 &m, float height) {
+    for (int r = 0; r < 3; ++r) m.m[r * 4 + 3] += m.m[r * 4 + 1] * height;
+}
+
 struct Obstacle {
     std::string model, type;
     std::optional<std::array<float, 12>> local_frame;
+    std::optional<float> drop;     // how far above its marker the object rests; none: on its lowest point
+    struct Part { std::string model, type; std::array<float, 12> frame; };
+    std::vector<Part> parts;       // a group (tyre stack, bale wall) is made of other obstacles
 };
 
 std::optional<std::array<float, 12>> local_frame(const std::map<std::string, const KeyValueSection *> &by_name,
@@ -1025,6 +1034,19 @@ std::optional<std::array<float, 12>> local_frame(const std::map<std::string, con
     for (float x : ol) if (k < 12) f[k++] = x;
     if (k != 12) return std::nullopt;
     return f;
+}
+
+// A value of the section or of what it is derived from. The tables are loose about capitals.
+std::string inherited(const std::map<std::string, const KeyValueSection *> &by_name, const KeyValueSection &from, const char *key) {
+    const KeyValueSection *s = &from;
+    for (int depth = 0; s && depth < 8; ++depth) {
+        if (auto *v = get(*s, key)) return *v;
+        const std::string parent = lower(s->parent);
+        s = nullptr;
+        if (parent.empty()) break;
+        for (const auto &[name, section] : by_name) if (lower(name) == parent) s = section;
+    }
+    return {};
 }
 
 std::unordered_map<std::string, Obstacle> obstacle_table(const Disc &disc, const Archive &trk) {
@@ -1060,6 +1082,17 @@ std::unordered_map<std::string, Obstacle> obstacle_table(const Disc &disc, const
                 else if (have_phys && phys_frame && lower(phys_name) == lower(*nm)) o.local_frame = phys_frame;
                 else if (have_phys && phys_frame && o.type == "wall" && !get(s, "dx") && starts(phys_name, "conc_wall_phys"))
                     o.local_frame = phys_frame;
+                if (auto *d = get(s, "drop_height"))
+                    if (const auto f = parse_floats(*d); !f.empty()) o.drop = f[0];
+                if (o.type == "composite")
+                    for (const auto &[key, ref] : s.pairs) {
+                        if (key != "@object") continue;
+                        const auto part = by_name.find(ref);
+                        if (part == by_name.end()) continue;
+                        const auto frame = local_frame(by_name, get(*part->second, "@local_frame"));
+                        const std::string model = inherited(by_name, *part->second, "model");
+                        if (frame && !model.empty()) o.parts.push_back({model, inherited(by_name, *part->second, "type"), *frame});
+                    }
                 table[lower(*nm)] = o;
             }
             prev = is_dyno ? nullptr : &s;
@@ -1378,7 +1411,8 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
     std::vector<const ArchiveEntry *> va0s;
     for (const auto &e : trk.entries()) {
         const std::string nl = lower(e.name);
-        if (starts(nl, "c_") && fourcc_of(e) == "VALT") va0s.push_back(&e);
+        // def_objects.val stands on the track in every event.
+        if ((starts(nl, "c_") || nl == "def_objects.val") && fourcc_of(e) == "VALT") va0s.push_back(&e);
     }
     std::sort(va0s.begin(), va0s.end(), [](const ArchiveEntry *a, const ArchiveEntry *b) {
         const std::string la = lower(a->name), lb = lower(b->name);
@@ -1391,7 +1425,7 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
         const uint8_t *vd = trk.member_ptr(*ev);
         const std::string_view vs(reinterpret_cast<const char *>(vd), ev->size);
         const auto secs = read_table({&trk, ev, false});
-        struct Prop { std::string section, dyno; std::array<float, 12> frame; };
+        struct Prop { std::string section, dyno; std::array<float, 12> frame; std::optional<Obstacle> part; };
         std::vector<Prop> props;
         bool bad = false;
         for (const auto &s : secs) {
@@ -1400,21 +1434,38 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
             if (!f || !d) continue;
             size_t count = 0;
             for (size_t p = vs.find(*f); p != std::string_view::npos; p = vs.find(*f, p + 1)) ++count;
-            Prop pr{s.name, *d, {}};
+            Prop pr{s.name, *d, {}, {}};
             if (count != 1 || !decode_frame64(*f, pr.frame)) { bad = true; break; }
             props.push_back(std::move(pr));
         }
         if (bad) continue;  // the table is rejected as a whole
+        std::vector<Prop> single;
         for (const auto &pr : props) {
+            const auto group = obstacles.find(lower(pr.dyno));
+            if (group == obstacles.end() || group->second.parts.empty()) {
+                single.push_back(pr);
+                continue;
+            }
+            M4 whole = from_rows(pr.frame.data());
+            raise(whole, group->second.drop.value_or(0.f));
+            for (const auto &part : group->second.parts) {
+                const M4 at = mul(whole, from_rows(part.frame.data()));
+                Prop one{pr.section, pr.dyno, {}, Obstacle{part.model, part.type, {}, 0.f, {}}};
+                for (int c = 0; c < 4; ++c)
+                    for (int r = 0; r < 3; ++r) one.frame[size_t(c * 3 + r)] = at.m[r * 4 + c];
+                single.push_back(std::move(one));
+            }
+        }
+        for (const auto &pr : single) {
             auto oit = obstacles.find(lower(pr.dyno));
-            const Obstacle *ob = oit == obstacles.end() ? nullptr : &oit->second;
+            const Obstacle *ob = pr.part ? &*pr.part : oit == obstacles.end() ? nullptr : &oit->second;
             M4 m = from_rows(pr.frame.data());
             if (ob && ob->local_frame) m = mul(m, from_rows(ob->local_frame->data()));
             float pos[3], hpr[3], scl[3];
             decompose(m, pos, hpr, scl);
             if (!ob || ob->model.empty()) {
                 const auto k = std::make_tuple(lower(pr.dyno), std::lround(pos[0]), std::lround(pos[2]));
-                if (seen_ev.insert(k).second)
+                if (lower(ev->name) != "def_objects.val" && seen_ev.insert(k).second)
                     markers.push_back({A::MarkerKind::EventStart, pr.dyno, ev->name, ev_index, {pos[0], pos[1], pos[2]}, {hpr[0], 0, 0}});
                 ++ev_index;
                 continue;
@@ -1438,6 +1489,9 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
                 }
             }
             if (mit != model_by_key.end()) {
+                    const bool standing = ob->type != "wall" && ob->type != "animation" && ob->type != "sound" && ob->type != "gfx";
+                    raise(m, ob->drop ? *ob->drop : !standing ? 0.f : kRestGap - models[mit->second].lo[1]);
+                    for (int k = 0; k < 3; ++k) pos[k] = m.m[k * 4 + 3];
                 SceneObject o{};
                 o.model = mit->second;
                 o.name = pr.dyno + " (" + models[o.model].name + ")";
@@ -1481,7 +1535,7 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
     std::vector<uint32_t> masks(objects.size(), 0xFFFFFFFFu);
     for (size_t i = 0; i < objects.size(); ++i) {
         const auto &o = objects[i];
-        if (o.category != "event-prop" && o.category != "optional-terrain") continue;
+        if ((o.category != "event-prop" && o.category != "optional-terrain") || lower(o.event_member) == "def_objects.val") continue;
         uint32_t m = 0;
         for (size_t t = 0; t < templates.size(); ++t) {
             const auto &tp = templates[t];

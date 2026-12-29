@@ -3220,7 +3220,7 @@ bool overlay_pipeline() {
 
 ID3D11ShaderResourceView *overlay_srv(uint32_t id) {
     OverlayTexture t;
-    if (!overlay_texture(id, t) || !t.rgba || t.w <= 0 || t.h <= 0) return nullptr;
+    if (!overlay_texture(id, t) || !t.rgba || t.w <= 0 || t.h <= 0 || t.w > 16384 || t.h > 16384) return nullptr;
     if (id >= g_overlay_tex.size()) {
         g_overlay_tex.resize(id + 1, nullptr);
         g_overlay_gen.resize(id + 1, 0);

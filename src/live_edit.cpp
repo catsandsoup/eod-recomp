@@ -13,6 +13,7 @@
 #include "core/engine.h"
 #include "custom_map_collision.h"
 #include "live_models.h"
+#include "live_track.h"
 
 namespace eod::live_edit {
 namespace {
@@ -52,14 +53,15 @@ struct Marks {
 };
 struct Scene {
     std::unordered_map<std::uint64_t, Placed> placed;
-    std::unordered_map<std::uint64_t, std::uint32_t> existing_ids;        // entity -> retail model offset
+    std::unordered_map<std::uint64_t, std::uint32_t> existing_ids;        // entity -> number on the disc
     std::unordered_map<std::uint32_t, std::uint64_t> entity_of;           // and back
-    std::unordered_map<std::uint32_t, Existing> existing;                 // by retail model offset
+    std::unordered_map<std::uint32_t, Existing> existing;                 // by number on the disc
     std::string environment;                                             // track the offsets belong to
-    std::unordered_map<std::uint32_t, std::uint32_t> object_of_offset;    // active track
+    TrackObjects track;                                                  // of the active track
     std::uint64_t generation = ~0ull;
     Placed ghost;
     bool collision_dirty = false;
+    bool used = false;           // an editor has asked for something
 } g_scene;
 
 std::mutex g_publish_mu;
@@ -91,34 +93,8 @@ void publish_instances() {
     g_instances = std::move(list);
 }
 
-// Static track objects the cooked world draws and can therefore move (native_renderer.cpp draw_cooked_world).
-bool editable(const core::TrackWorld &w, std::uint32_t i) {
-    if (i >= w.cold.size() || w.model_ids[i] >= w.models.size()) return false;
-    const auto subtype = w.models[w.model_ids[i]].subtype;
-    return !(w.cold[i].flags & A::OBJ_EVENT_MEMBER) && w.cold[i].lod_level <= 0 &&
-           (subtype == 0 || subtype == 20 || subtype == 33);
-}
-bool drawn(const core::TrackWorld &w, std::uint32_t i, std::uint32_t event_mask) {
-    if (!w.object_alive(i) || !editable(w, i)) return false;
-    if (w.models[w.model_ids[i]].subtype != 20) return true;
-    const std::int32_t mode = w.cold[i].cond_mode;
-    return mode > 0 && (event_mask & (1u << (std::uint32_t(mode - 1) & 31u)));
-}
-
-void apply_existing(core::TrackWorld &w, std::uint32_t offset, const Existing &e) {
-    const auto it = g_scene.object_of_offset.find(offset);
-    if (it == g_scene.object_of_offset.end()) return;
-    const std::uint32_t obj = it->second;
-    const auto original = w.file().get<Mat4>(A::Section::ObjWorldMatrices);
-    const auto &local = w.models[w.model_ids[obj]].local_bounds;
-    const float base[3] = {.5f * (local.min[0] + local.max[0]), local.min[1], .5f * (local.min[2] + local.max[2])};
-    const Mat4 m = e.moved ? mesh_to_world(e.transform, base) : original[obj];
-    std::unique_lock lock(world_mutex());
-    w.set_world_matrix(obj, m);
-    w.world_matrices[obj] = m;          // set_world_matrix drops shear
-    w.world_aabbs[obj] = core::transform_aabb(local, m);
-    w.set_deleted(obj, e.deleted);
-    w.set_hidden(obj, !e.visible);
+void apply_existing(core::TrackWorld &w, std::uint32_t number, const Existing &e) {
+    if (auto *o = g_scene.track.find(number)) g_scene.track.apply(w, *o, e.moved ? &e.transform : nullptr, e.deleted || !e.visible);
 }
 
 std::unordered_map<std::uint32_t, std::shared_ptr<const Edges>> g_track_edges;      // game thread, by model
@@ -163,21 +139,25 @@ bool track_matches() {
 
 void adopt_track() {
     g_scene.generation = engine::active_generation();
-    g_scene.object_of_offset.clear();
+    g_scene.track.clear();
     g_scene.collision_dirty = true;
     publish_marks(std::make_shared<Marks>());   // they name objects of the track that just went away
     g_track_edges.clear();
     auto *w = track();
-    if (!w || !track_matches()) return;
-    for (std::uint32_t i = 0; i < w->object_count(); ++i)
-        if (editable(*w, i)) g_scene.object_of_offset.try_emplace(w->cold[i].model_offset, i);
+    if (!w) return;
+    g_scene.track.adopt(*w);
+    if (!track_matches()) return;
     for (const auto &[offset, e] : g_scene.existing) apply_existing(*w, offset, e);
 }
 
-// Solid geometry of everything placed, plus track objects at their new position. A moved track
-// object also leaves its original collision behind: the disc stores that merged with the ground.
+View current_view();
+
+// Solid geometry of everything placed, plus track objects at their new position. The disc's own walls
+// and raised ground go away with the object they belong to.
 void rebuild_collision() {
     g_scene.collision_dirty = false;
+    std::vector<std::vector<float>> leaving;     // triangles of moved and removed objects, where they were
+    std::vector<std::vector<float>> staying;     // and of the untouched ones around them
     std::vector<physics::MapPoint> points;
     std::vector<std::uint32_t> indices;
     auto add = [&](std::span<const A::Vertex> verts, std::span<const std::uint32_t> tri, std::uint32_t offset, const Mat4 &m) {
@@ -209,17 +189,49 @@ void rebuild_collision() {
     if (const auto *w = engine::active_track(); w && track_matches()) {
         const auto verts = w->file().get<A::Vertex>(A::Section::Vertices);
         const auto tris = w->file().get<std::uint32_t>(A::Section::Indices);
-        for (const auto &[offset, e] : g_scene.existing) {
-            const auto it = g_scene.object_of_offset.find(offset);
-            if (!e.moved || e.deleted || !e.visible || it == g_scene.object_of_offset.end()) continue;
-            const auto &model = w->models[w->model_ids[it->second]];
+        const auto triangles = [&](const TrackObject &o) {
+            std::vector<float> out;
+            const auto &model = w->models[w->model_ids[o.object]];
             for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
                 const auto &p = w->mesh_parts[k];
-                add(verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count), 0,
-                    w->world_matrices[it->second]);
+                for (const auto i : tris.subspan(p.first_index, p.index_count))
+                    for (int r = 0; r < 3; ++r) {
+                        const float *v = verts[p.base_vertex + i].p, *m = o.original.m;
+                        out.push_back(m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r]);
+                    }
+            }
+            return out;
+        };
+        std::vector<A::Aabb> around;
+        for (const auto &o : g_scene.track.all()) {
+            const bool physical = o.kind == TrackKind::Breakable;
+            if (!o.changed && !o.gone) continue;
+            if (!physical) {
+                const auto &mesh = leaving.emplace_back(triangles(o));
+                A::Aabb b{{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
+                for (std::size_t i = 0; i < mesh.size(); ++i) b.min[i % 3] = std::min(b.min[i % 3], mesh[i] - 1), b.max[i % 3] = std::max(b.max[i % 3], mesh[i] + 1);
+                around.push_back(b);
+            }
+            if (o.gone || (physical && !(w->edit_flags[o.object] & core::EDIT_DRAW_STATIC))) continue;
+            const auto &model = w->models[w->model_ids[o.object]];
+            for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
+                const auto &p = w->mesh_parts[k];
+                add(verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count), 0, multiply(o.change, o.original));
             }
         }
+        const std::uint32_t events = current_view().event_mask;
+        for (const auto &o : g_scene.track.all()) {
+            if (o.kind != TrackKind::Scenery || o.changed || o.gone || core::turns_to_camera(w->models[w->model_ids[o.object]].subtype) ||
+                !g_scene.track.present(*w, o, events)) continue;
+            const auto &b = w->world_aabbs[o.object];
+            if (std::any_of(around.begin(), around.end(), [&](const A::Aabb &a) {
+                    return b.min[0] < a.max[0] && b.max[0] > a.min[0] && b.min[2] < a.max[2] && b.max[2] > a.min[2]; }))
+                staying.push_back(triangles(o));
+        }
     }
+    for (int i = 0; i < 8; ++i)
+        for (int k = 0; k < 3; ++k) box[i].p[k] = i >> k & 1 ? .5f : -.5f;
+    for (const Mat4 &wall : game::remove_disc_collision(leaving, staying)) add(box, kBoxFaces, 0, wall);
     auto next = std::make_shared<physics::CustomMapCollision>();
     physics::set_live_collision(next->build(points, indices) ? next : nullptr);
 }
@@ -258,7 +270,7 @@ std::string put_entity(const Json &e) {
         g_scene.existing[offset] = change;
         auto *w = track();
         if (!w || !track_matches()) return "The game is on a different track";
-        if (!g_scene.object_of_offset.contains(offset)) return "The game cannot move this track object";
+        if (!g_scene.track.find(offset)) return "The game cannot move this track object";
         apply_existing(*w, offset, change);
         return {};
     }
@@ -318,7 +330,7 @@ Json resync(const Json &req) {
     Json r = put_entities(req["entities"]);
     r["track"] = engine::active_track() ? std::string(engine::active_track()->name()) : "";
     r["track_matches"] = track_matches();
-    r["track_objects"] = g_scene.object_of_offset.size();
+    r["track_objects"] = g_scene.track.all().size();
     return r;
 }
 
@@ -334,7 +346,7 @@ Json move_entity(const Json &req) {
     const auto it = g_scene.existing_ids.find(id);
     if (it == g_scene.existing_ids.end()) return fail("The game does not have object #" + std::to_string(id));
     auto *w = track();
-    if (!w || !g_scene.object_of_offset.contains(it->second)) return fail("The game cannot move this track object");
+    if (!w || !g_scene.track.find(it->second)) return fail("The game cannot move this track object");
     auto &e = g_scene.existing[it->second];
     e.transform = t;
     e.moved = true;
@@ -357,12 +369,20 @@ Json change_entity(const Json &req, bool remove) {
     const auto it = g_scene.existing_ids.find(id);
     if (it == g_scene.existing_ids.end()) return fail("The game does not have object #" + std::to_string(id));
     auto *w = track();
-    if (!w || !g_scene.object_of_offset.contains(it->second)) return fail("The game cannot change this track object");
+    if (!w || !g_scene.track.find(it->second)) return fail("The game cannot change this track object");
     auto &e = g_scene.existing[it->second];
     if (remove) e.deleted = true;
     else e.visible = visible;
     apply_existing(*w, it->second, e);
     return {{"ok", true}};
+}
+
+View current_view();
+// An object as the camera sees it: flat trees and lamps turn towards it.
+Mat4 seen_matrix(const core::TrackWorld &w, std::uint32_t object, const View &view) {
+    const auto subtype = w.models[w.model_ids[object]].subtype;
+    const float forward[3] = {float(view.w[0]), float(view.w[1]), float(view.w[2])};
+    return core::turns_to_camera(subtype) ? core::facing_matrix(subtype, w.world_matrices[object], forward) : w.world_matrices[object];
 }
 
 // ------------------------------------------------------------------ picking
@@ -437,15 +457,20 @@ Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_ma
     if (const auto *w = engine::active_track()) {
         const auto verts = w->file().get<A::Vertex>(A::Section::Vertices);
         const auto tris = w->file().get<std::uint32_t>(A::Section::Indices);
+        const View view = current_view();
         for (std::uint32_t i = 0; i < w->object_count(); ++i) {
-            if (!drawn(*w, i, event_mask) || !ray_box(o, d, w->world_aabbs[i], hit.t)) continue;
-            const auto owner = g_scene.entity_of.find(w->cold[i].model_offset);
+            const auto *thing = g_scene.track.of_object(i);
+            if (!thing || thing->object != i || !g_scene.track.present(*w, *thing, event_mask)) continue;
+            const auto &model = w->models[w->model_ids[i]];
+            const bool turns = core::turns_to_camera(model.subtype);
+            if (!ray_box(o, d, turns ? core::facing_bounds(w->world_aabbs[i]) : w->world_aabbs[i], hit.t)) continue;
+            const Mat4 at = seen_matrix(*w, i, view);
+            const auto owner = g_scene.entity_of.find(thing->number);
             const std::uint64_t id = owner == g_scene.entity_of.end() ? 0 : owner->second;
             if (id && skip.contains(id)) continue;
-            const auto &model = w->models[w->model_ids[i]];
             for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
                 const auto &p = w->mesh_parts[k];
-                if (ray_mesh(o, d, w->world_matrices[i], verts.subspan(p.base_vertex, p.vertex_count),
+                if (ray_mesh(o, d, at, verts.subspan(p.base_vertex, p.vertex_count),
                              tris.subspan(p.first_index, p.index_count), hit))
                     hit.entity = id, hit.object = i;
             }
@@ -503,6 +528,7 @@ Json raycast(const Json &req) {
         if (hit.object != kNone) {
             const auto &w = *engine::active_track();
             r["track_object"] = std::string(w.object_name(hit.object));
+            if (const auto *o = g_scene.track.of_object(hit.object)) r["track_number"] = o->number;
             // Wide pieces you can drive on are the ground, not a thing standing on it.
             const auto &box = w.world_aabbs[hit.object];
             const float x = o[0] + d[0] * hit.t, y = o[1] + d[1] * hit.t, z = o[2] + d[2] * hit.t;
@@ -512,6 +538,25 @@ Json raycast(const Json &req) {
         }
     }
     return r;
+}
+
+// Everything on the track that can be picked, moved and removed.
+Json scene_objects() {
+    const auto *w = engine::active_track();
+    if (!w) return fail("No track is loaded");
+    Json list = Json::array();
+    const std::uint32_t mask = current_view().event_mask;
+    for (const auto &o : g_scene.track.all()) {
+        const auto &model = w->models[w->model_ids[o.object]];
+        const char *kind = o.kind == TrackKind::Scenery ? "scenery" : o.kind == TrackKind::Display ? "display" : "breakable";
+        Json j = {{"number", o.number}, {"kind", kind}, {"name", std::string(w->str(model.name))}, {"subtype", model.subtype},
+                  {"model_offset", model.source_offset}, {"transform", o.home.m},
+                  {"min", w->world_aabbs[o.object].min}, {"max", w->world_aabbs[o.object].max},
+                  {"in_race", o.gone || o.kind == TrackKind::Display || g_scene.track.present(*w, o, mask)}, {"placed", g_scene.track.placed(*w, o)}};
+        list.push_back(std::move(j));
+    }
+    return {{"ok", true}, {"track", std::string(w->name())}, {"objects", std::move(list)},
+            {"walls_removed", game::removed_disc_collision().walls}, {"ground_removed", game::removed_disc_collision().ground}};
 }
 
 // {"points":[x,z,x,z,...]}: the drivable ground under each point, null where there is none.
@@ -559,8 +604,8 @@ Json set_marks(const Json &req) {
         if (const auto it = g_scene.placed.find(o.entity); it != g_scene.placed.end()) {
             if (it->second.model) o.edges = edges_of(*it->second.model);
         } else if (const auto known = g_scene.existing_ids.find(o.entity); w && known != g_scene.existing_ids.end()) {
-            if (const auto obj = g_scene.object_of_offset.find(known->second); obj != g_scene.object_of_offset.end()) {
-                o.object = obj->second;
+            if (const auto *obj = g_scene.track.find(known->second)) {
+                o.object = obj->object;
                 o.edges = edges_of(*w, o.object);
             }
         }
@@ -617,7 +662,7 @@ Strokes marks(const View &view) {
     for (const auto &o : m->outlines) {
         const auto *w = engine::active_track();
         if (o.object != kNone) {
-            if (w && o.object < w->object_count() && w->object_alive(o.object)) out.outline(view, *o.edges, w->world_matrices[o.object], o.paint);
+            if (w && o.object < w->object_count() && w->object_alive(o.object)) out.outline(view, *o.edges, seen_matrix(*w, o.object, view), o.paint);
             continue;
         }
         for (const auto &i : *placed)
@@ -647,6 +692,7 @@ void prepare(const Json &req) {
 bool handle(const std::string &cmd, const Json &req, Json &reply) {
     bool changed = true, solid = true;
     if (g_scene.generation != engine::active_generation()) adopt_track();
+    if (auto *w = track(); w && (cmd == "world.raycast" || cmd == "scene.objects")) g_scene.track.refresh(*w);
     if (cmd == "entity.spawn") {
         const std::string why = req.contains("entity") ? put_entity(req["entity"]) : "entity is missing";
         reply = why.empty() ? Json{{"ok", true}} : fail(why);
@@ -678,6 +724,7 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
     } else {
         changed = false;
         if (cmd == "world.raycast") reply = raycast(req);
+        else if (cmd == "scene.objects") reply = scene_objects();
         else if (cmd == "model.have" || cmd == "model.load") reply = model_reply(req);
         else if (cmd == "world.ground") reply = ground(req);
         else if (cmd == "scene.marks") reply = set_marks(req);
@@ -687,6 +734,7 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
             if (v.valid) reply["ok"] = true;
         } else return false;
     }
+    g_scene.used = true;
     if (changed) {
         publish_instances();
         if (solid) g_scene.collision_dirty = true;
@@ -696,6 +744,9 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
 
 void tick() {
     if (g_scene.generation != engine::active_generation()) adopt_track();
+    if (!g_scene.used) return;           // an ordinary race, without an editor
+    if (auto *w = track()) g_scene.track.refresh(*w);
+    if (!game::disc_collision_intact()) g_scene.collision_dirty = true;
     if (g_scene.collision_dirty) rebuild_collision();
 }
 

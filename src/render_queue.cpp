@@ -22,6 +22,7 @@
 //
 // Live native rendering extends each bucket with host records after the guest pool fills. Original
 // and EOD_DIFF use the guest layout and its original limit so the recompiled code can compare state.
+#include "live_track_hooks.h"
 #include "core/prof.h"
 #include "core/config.h"
 #include "core/cpu.h"
@@ -579,7 +580,10 @@ extern "C" void eod_rq_0034C9C0(void) { diff_run(0x0034C9C0, begin_frame, f_0034
 extern "C" void eod_rq_0034C930(void) { diff_run(0x0034C930, flush_layers_0_to_8, f_0034C930_orig); }
 extern "C" void eod_rq_0034C860(void) { diff_run(0x0034C860, flush_layer_9, f_0034C860_orig); }
 extern "C" void eod_rq_0034AF98(void) { diff_run(0x0034AF98, flush, f_0034AF98_orig); }
-extern "C" void f_0034CC98(void) { diff_run(0x0034CC98, submit_static, f_0034CC98_orig); }
+extern "C" void f_0034CC98(void) {
+    if (eod::live_edit::hook_submit(true)) return;
+    diff_run(0x0034CC98, submit_static, f_0034CC98_orig);
+}
 
 // Retain the generated guest allocation and teardown for Original and D2.
 extern "C" void f_0034D1F8(void) {

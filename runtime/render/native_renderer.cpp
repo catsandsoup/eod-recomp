@@ -6914,6 +6914,9 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     const uint32_t pipe_add = uint32_t(B_ADD) | (1u << 4) | (0u << 6) | (1u << 7) | (color_mask << 8);
 
     ct.draws.clear();
+    const float forward[3] = {vp_cw_f[0], vp_cw_f[1], vp_cw_f[2]};
+    static std::unordered_map<uint32_t, eod::core::Mat4> turned;
+    turned.clear();
     // Replace outdoor geometry in both passes. Everything below uses the
     // same camera, depth target, pipelines and draw loop as the track.
     if (room && !blend_pass) {
@@ -6934,7 +6937,8 @@ void draw_cooked_world(const WorldSubmission &cmd) {
         EOD_TRACE_ZONE("cooked_world_frustum_cull");
         for (size_t i = 0; i < n_obj; ++i) {
             if (!world->object_alive(i)) continue;
-            if (i < world->cold.size()) {
+            const bool as_scenery = world->edit_flags[i] & eod::core::EDIT_DRAW_STATIC;
+            if (!as_scenery && i < world->cold.size()) {
                 const auto &cold = world->cold[i];
                 if (cold.flags & eod::assets::OBJ_EVENT_MEMBER) continue;
                 if (cold.lod_level > 0) continue;
@@ -6943,9 +6947,11 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             if (mid >= world->models.size()) continue;
             const auto &mdl = world->models[mid];
             // Static track geometry: Simple Model (0), Optional Terrain (20), and Facing Test (33, Career signs/billboards).
-            // Point-Facing (1), Axis-Facing (2), animated drones, rotators, flares, etc.
+            // Trees, lamp posts and lamps (1, 2) turn to the camera below.
+            // Animated drones, rotators, flares, etc.
             // run via display objects (run_mlist_display_objects_pass).
-            if (mdl.subtype != 0 && mdl.subtype != 20 && mdl.subtype != 33) continue;
+            const bool turns = eod::core::turns_to_camera(mdl.subtype);
+            if (!as_scenery && !turns && mdl.subtype != 0 && mdl.subtype != 20 && mdl.subtype != 33) continue;
             if (mdl.subtype == 33 && i < world->world_matrices.size()) {
                 // Exact PS2 Facing Test (f_00223D28): visible iff dot(pos - cam, normal) < 0.
                 const float *mat = world->world_matrices[i].m;
@@ -6968,7 +6974,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             if (p_begin >= p_end) continue;
             ++tested;
             if (cooked_cull && frustum.valid) {
-                const auto &bb = world->world_aabbs[i];
+                const auto bb = turns ? eod::core::facing_bounds(world->world_aabbs[i]) : world->world_aabbs[i];
                 if (cooked_culled(frustum, bb)) continue;
                 // Forge-scale distance-tiered culling for large worlds (>15k objects):
                 // keep macro landmarks, terrain, sky, and roads visible at any range, while
@@ -6983,6 +6989,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 }
             }
             ++visible;
+            if (turns) turned.insert_or_assign(uint32_t(i), eod::core::facing_matrix(mdl.subtype, world->world_matrices[i], forward));
             for (uint32_t pi = p_begin; pi < p_end && pi < world->mesh_parts.size(); ++pi) {
                 const auto &part = world->mesh_parts[pi];
                 if (!part.index_count) continue;
@@ -7152,7 +7159,11 @@ void draw_cooked_world(const WorldSubmission &cmd) {
         }
 
         record_draws(ct, room ? std::span<const eod::assets::MeshPart>(room->parts) : world->mesh_parts,
-                     [&](uint32_t obj) { return room ? cmd.interior.matrix : world->world_matrices[obj].m; }, 128.0f);
+                     [&](uint32_t obj) {
+                         if (room) return static_cast<const float *>(cmd.interior.matrix);
+                         const auto it = turned.find(obj);
+                         return static_cast<const float *>(it == turned.end() ? world->world_matrices[obj].m : it->second.m);
+                     }, 128.0f);
         ct.total_draws += ct.draws.size();
         EOD_PLOT("CookedWorldDraws", (int64_t)ct.draws.size());
     }

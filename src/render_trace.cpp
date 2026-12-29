@@ -7,6 +7,7 @@
 //
 // Checks it reports: whether batch emission (0x35CB88) ever happens outside a flush (0x34AF98), whether
 // queued records equal flushed records, and which callers queue through 0x34BDA8 / 0x34BF90.
+#include "live_track_hooks.h"
 #include "gs/material_state.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
@@ -296,6 +297,7 @@ extern "C" void f_0034AF98(void) {
 }
 
 extern "C" void f_0034BDA8(void) {
+    if (eod::live_edit::hook_submit(false)) return;
     if (!g_on) return eod_rq_0034BDA8();
     const bool log = tick();
     const uint32_t r = ra(), model = arg(0), mat = arg(2), flags = arg(3), p0 = pool();

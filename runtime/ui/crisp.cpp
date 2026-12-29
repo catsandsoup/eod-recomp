@@ -168,7 +168,9 @@ Letters build(Letters g) {
     g.atlas = std::make_unique<ImFontAtlas>();
     g.fonts.assign(g.styles.size(), nullptr);
     g.atlas->TexGlyphPadding = 4;  // run() draws one pixel more on every side, where thicken() may have spilled
-    g.atlas->Flags |= ImFontAtlasFlags_NoMouseCursors | ImFontAtlasFlags_NoBakedLines;
+    // On a large sharp screen the usual 4096 makes the sheet taller than the 16384 a graphics chip takes.
+    g.atlas->TexDesiredWidth = 8192;
+    g.atlas->Flags |= ImFontAtlasFlags_NoMouseCursors | ImFontAtlasFlags_NoBakedLines | ImFontAtlasFlags_NoPowerOfTwoHeight;
     for (size_t i = 0; i < g.styles.size(); ++i) {
         for (size_t k = 0; k < i && !g.fonts[i]; ++k) if (same(g.styles[k], g.styles[i])) g.fonts[i] = g.fonts[k];
         if (g.fonts[i]) continue;

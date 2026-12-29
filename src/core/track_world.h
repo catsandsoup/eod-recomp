@@ -11,6 +11,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -43,6 +44,38 @@ struct Decomposed {
 Decomposed decompose_matrix_hpr(const Mat4& m);
 // World AABB of the 8 transformed corners of `local` (port of WorldObject.world_aabb).
 assets::Aabb transform_aabb(const assets::Aabb& local, const Mat4& m);
+
+// Trees, lamp posts and lamps are flat pictures that always show their front: Axis-Facing (2) turns
+// about its upright axis, Point-Facing (1) every way. Moving and sizing one works as for any object.
+inline bool turns_to_camera(std::uint32_t subtype) { return subtype == 1 || subtype == 2; }
+inline Mat4 facing_matrix(std::uint32_t subtype, const Mat4& world, const float forward[3]) {
+    const float flat = std::hypot(forward[0], forward[2]);
+    const float right[3] = {flat > 1e-5f ? forward[2] / flat : 1.f, 0.f, flat > 1e-5f ? -forward[0] / flat : 0.f};
+    float up[3] = {0.f, 1.f, 0.f};
+    if (subtype == 1) {
+        const float n = std::hypot(flat, forward[1]);
+        const float f[3] = {forward[0] / n, forward[1] / n, forward[2] / n};
+        up[0] = f[1] * right[2], up[1] = f[2] * right[0] - f[0] * right[2], up[2] = -f[1] * right[0];
+    }
+    const float away[3] = {right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]};
+    const float* axis[3] = {right, up, away};
+    Mat4 out = world;
+    for (int c = 0; c < 3; ++c) {
+        const float size = std::sqrt(world.m[c * 4] * world.m[c * 4] + world.m[c * 4 + 1] * world.m[c * 4 + 1] + world.m[c * 4 + 2] * world.m[c * 4 + 2]);
+        for (int k = 0; k < 3; ++k) out.m[c * 4 + k] = axis[c][k] * size;
+    }
+    return out;
+}
+// Room for the picture whichever way it is turned.
+inline assets::Aabb facing_bounds(const assets::Aabb& b) {
+    float middle[3], reach = 0;
+    for (int k = 0; k < 3; ++k) middle[k] = .5f * (b.min[k] + b.max[k]), reach += (b.max[k] - middle[k]) * (b.max[k] - middle[k]);
+    reach = std::sqrt(reach);
+    assets::Aabb out{};
+    for (int k = 0; k < 3; ++k) out.min[k] = middle[k] - reach, out.max[k] = middle[k] + reach;
+    return out;
+}
+
 
 class CookedFile {
 public:
@@ -78,7 +111,8 @@ private:
     std::span<const char> strings_;
 };
 
-enum EditFlags : std::uint8_t { EDIT_DELETED = 1u << 0, EDIT_HIDDEN = 1u << 1, EDIT_TRANSFORMED = 1u << 2 };
+enum EditFlags : std::uint8_t { EDIT_DELETED = 1u << 0, EDIT_HIDDEN = 1u << 1, EDIT_TRANSFORMED = 1u << 2,
+                                 EDIT_DRAW_STATIC = 1u << 3 };  // draw a breakable as scenery, although physics owns it
 
 // Immutable snapshot of TrackWorld's mutable hot SoA arrays for instant in-process PIE restore
 // and background autosave serialization.

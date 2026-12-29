@@ -18,6 +18,7 @@
 // same return addresses and stack frame, the same memory writes and the same $v0, so EOD_DIFF can
 // prove it against the recompiled original (runtime/core/diff_harness.h). The native renderer is
 // fed from here (runtime/render/native_renderer.h): world leaves, the sun-facing quad, water.
+#include "live_track_hooks.h"
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
@@ -227,6 +228,7 @@ void emit_cooked_world_pass(uint32_t pass, uint32_t event_mask) {
 
 void run_mlist_display_objects_pass(uint32_t mlist, int32_t pass) {
     if (!mlist) return;
+    eod::live_edit::hook_display_pass(true);
     const uint32_t pr = mlist + 0x40 + (uint32_t)pass * 16;
     const int32_t first = lw(pr), last = lw(pr + 4);
     for (int32_t k = first; k < last;) {
@@ -238,11 +240,13 @@ void run_mlist_display_objects_pass(uint32_t mlist, int32_t pass) {
         call_at(fn, 0x358F10);
         IRQ_CHECK();
     }
+    eod::live_edit::hook_display_pass(false);
 }
 
 // ---------------------------------------------------------------------------------------------
 // 0x214B68 WorldFrameRender
 void world_frame_render() {
+    eod::live_edit::hook_world_frame();
     if (g_config.remaster_engine) {
         remaster::ee_begin_frame(kernel_vblank_count());
         remaster::ee_sync_world_from_ram("TRACK");

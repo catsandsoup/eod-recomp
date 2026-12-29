@@ -1353,7 +1353,7 @@ if(BUILD_TESTING)
   add_executable(netplay_content_test tests/netplay_content_test.cpp)
   target_include_directories(netplay_content_test PRIVATE src)
   add_test(NAME netplay_content COMMAND netplay_content_test)
-  add_executable(live_link_test tests/live_link_test.cpp src/live_link.cpp src/live_edit.cpp src/live_models.cpp src/live_marks.cpp
+  add_executable(live_link_test tests/live_link_test.cpp src/live_link.cpp src/live_edit.cpp src/live_track.cpp src/live_models.cpp src/live_marks.cpp
                  runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
   target_include_directories(live_link_test PRIVATE runtime runtime/include src)
   if(WIN32)
