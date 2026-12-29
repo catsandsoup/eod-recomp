@@ -23,7 +23,9 @@ for key in ["EOD_GS_REPLAY_STOP", "EOD_GS_REPLAY_TRACE", "EOD_GS_DUMP", "EOD_GS_
 def render(case, renderer, scale=1):
     fixture = work / (case + ".gsd")
     subprocess.run([str(generator), case, str(fixture)], check=True)
-    run_env = dict(env, EOD_SCREENSHOT_SCALE=str(scale)) if scale > 1 else env
+    run_env = dict(env, EOD_GS_REPLAY_SCALE=str(scale))
+    if scale > 1:
+        run_env["EOD_SCREENSHOT_SCALE"] = str(scale)
     settings = config
     if scale > 1:
         settings = work / f"pixels{scale}.ini"

@@ -51,6 +51,7 @@ void native_end();
 bool native_display_copy(const Env &e);
 void native_display_copy_fallback();
 bool native_texture_on_cpu(uint32_t first_page, uint32_t count);
+bool native_upload_unordered(uint32_t first_page, uint32_t count);
 bool native_texture_region_on_cpu(const Env &e);
 const hosttex::Store *native_host_textures();
 #endif
@@ -137,6 +138,9 @@ void native_display_copy_fallback() {
 }
 bool native_texture_on_cpu(uint32_t first_page, uint32_t count) {
     return g_vk && vulkan::native_texture_on_cpu(first_page, count);
+}
+bool native_upload_unordered(uint32_t first_page, uint32_t count) {
+    return g_vk && vulkan::native_upload_unordered(first_page, count);
 }
 bool native_texture_region_on_cpu(const Env &e) {
     return g_vk && vulkan::native_texture_region_on_cpu(e);

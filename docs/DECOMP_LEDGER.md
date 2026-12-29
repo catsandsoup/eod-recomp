@@ -316,6 +316,14 @@ Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capt
 ## Trailer as a vehicle
 A trailer is a full car object from the same setup `0x185470`: mass, engine, gears, tyres, wheelbase all come from its info. Different: driver kind `0x56`, hitch fields from +0x1C58, collision box 0.762 m shorter in front unless the event has the chain flag `0x8000`. An event record holds kind +0x00, driver +0x68, vehicle +0x6C, flags +0x70. `0x1116E0` appends one `0x56` record per driver. So a drivable trailer is a record of kind `P` or `A` with a trailer's vehicle id. Not tried yet.
 
+## Next, in this order (2026-12-30)
+Owner rule: any wild setup must work whenever someone builds it, and the setup screen offers only what works. The owner's words for the goal: every function triggered in every type of race and race setup decompiled, so mods are flawless.
+1. The rest of the race code: the functions below `0x210000` that still run in races, then what affects a race in `0x222000`-`0x234000` (moving track objects, weapon balls, object properties). Drawing, sound output, files and console library get native replacements, not ports. The owner has not confirmed this scope in so many words.
+2. Weakly tested ports ("thin" in `eod_decomp_parity_test`): cases that reach their branches.
+3. Setups, each proven live offline and online: role, side and car model as free choices (50 attacking buses against 150 survivors in Detention, 127 Moth survivors against one human); chain race with 16 people in 8 pairs; a copied Trailer Race where every vehicle is a trailer; 200 cars or an honest limit.
+4. Top difficulty for the retail race AI: dodge traffic, wrecks and chickens, clean line, vengeance, hunt the leader in any mode.
+5. Burn the Hay, redesigned with the owner first.
+
 ## Still open
 - **Chain with a person at both ends.** `netplay_towed::chain_drivers()` halves the seats in `netplay_session.cpp`; the second half becomes `towed_cars`. Each towing player's computer reports where the towed car hangs; only the host breaks hitches. Needs one owner per pair and a rule for wreck, finish and disconnect.
 - **200 cars.** Fine already: slot ids on the wire (u8, up to 253), `ai::kMaxCars` and `match::kMaxCars` (256). Not fine: `battle_layout::kMaxCars` = 128 and the fixed tables behind it. `kRaceRecords` `0xA3000` (0x44 + N * 0x78, must end before `0xA7000`) holds about 136; also `kRaceStandings`, `kRacePairs`, `kLeadLapFlags`, `kAiCarInfoTable`, the weapon registry at `0xB4000` and the netplay masks.

@@ -117,7 +117,7 @@ void test_sun_and_scene_capture_budgets() {
 
     // Ensure sun_cascades::make_view accepts custom bounded resolution cleanly.
     const auto view = native::sun_cascades::make_view({0.0, 2.0, 0.0}, {0.0, 0.0, 1.0}, {0.3, -0.9, 0.2}, 1024u);
-    CHECK(view.box[0].radius == 24.0 && view.box[1].radius == 120.0);
+    CHECK(view.box[0].radius == 28.0 && view.box[1].radius == 144.0);  // near cars and road, far buildings and banks
 
     // Scene capture parity for 1x..3x and bounding for 6x/8x + ultrawide.
     const auto c1 = native::compute_scene_capture_extent(640, 448, 1, true);

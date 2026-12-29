@@ -93,6 +93,7 @@ inline void modern_draw(modern::Frame *f) { delete f; }
 #endif
 // True when these GS pages' current contents live only in CPU VRAM (always, without a GPU backend).
 bool native_texture_on_cpu(uint32_t first_page, uint32_t count);
+bool native_upload_unordered(uint32_t first_page, uint32_t count);  // uploads: also nothing queued or deferred there
 #ifdef EOD_PLUME
 // The native renderer (render/native_renderer.h), Vulkan backend only: the frame buffer (and
 // depth buffer) surfaces of e, with the backend's work so far ended, for plume commands recorded

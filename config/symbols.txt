@@ -1,7 +1,9 @@
 00100008 _start [V]  # ELF entry point -> docs/INDEX.md
 00100138 main [V]  # Game main(argc, argv); boots IOP, mounts archives, runs frame loop -> docs/INDEX.md
+001039B0 RaceOverPanel [I]  # RaceOverPanel ("You Finished Nth In The Event"): a session match leaves the race for the Unified UI results (src/session_start.cpp)
 00106338 RaceDrawGameplayViewports [V]  # Gameplay-state draw callback: world viewport overlays and per-player HUD via 00101618/00101C00; editor readiness evidence -> docs/TRACK_ENVIRONMENT_WORKFLOW.md
 0010AFA0 EventTypeGetDisplayName [V]  # Resolves event-type ID to localized display string; wrapped for Battle (4 AI)/(8 AI) -> docs/BATTLE_RECOVERY.md
+0010BBA0 PostRaceScreen [I]  # post-race screen after the race loop: never for a session match (src/session_start.cpp)
 00111000 RaceLoop_111000 [I]  # src/decomp/race_loop.cpp
 00111100 RaceLoop_111100 [I]  # src/decomp/race_loop.cpp
 00111108 RaceLoop_111108 [I]  # src/decomp/race_loop.cpp
@@ -80,6 +82,7 @@
 00114330 RaceLoop_114330 [I]  # src/decomp/race_loop.cpp
 00114358 RunRaceContest [I]  # Race lifecycle and cleanup; checked by the Eve loop -> docs/NETPLAY_STATE_SYNC.md
 001147C8 RaceLoop_1147C8 [I]  # src/decomp/race_loop.cpp
+00114860 ContestRun [V]  # ContestRun (src/decomp_session_eve.cpp; EOD_DIFF)
 00114CE0 RaceLoop_114CE0 [I]  # src/decomp/race_loop.cpp
 001151B0 RaceLoop_1151B0 [I]  # src/decomp/race_loop.cpp
 00115568 RaceLoop_115568 [I]  # src/decomp/race_loop.cpp
@@ -132,6 +135,7 @@
 001175C8 RaceLoop_1175C8 [I]  # src/decomp/race_loop.cpp; uses "ghostcar.res", "ghost: Can't run gauntlet event without ", "*ghostcar.res/%s_e.ili"
 00117840 RaceLoop_117840 [I]  # src/decomp/race_loop.cpp; uses "ghost: no lame ghostcar.", "Ghost::lame", "LiveGhost::frames"
 00117A68 RaceLoop_117A68 [I]  # src/decomp/race_loop.cpp; uses "ghost: Loading custom %s (%s) [%+6.3f se", "Ghost::custom", "LiveGhost::frames"
+00117CF0 GhostSetupSlots [V]  # GhostSetupSlots as readable C++ (src/decomp_ghost_race.cpp; EOD_DIFF); grid slots past 20 use battle_layout kGhostSlots
 00117F80 RaceLoop_117F80 [I]  # src/decomp/race_loop.cpp; uses "offsets.h"
 00118090 RaceLoop_118090 [I]  # src/decomp/race_loop.cpp; uses "stock", "ghost: %8x replacing illegal chassis %s "
 00118348 RaceLoop_118348 [I]  # src/decomp/race_loop.cpp; uses "line_basename", "GhostBegin: how bizarre, no player car.", "GhostBegin(): Somehow I added more than "
@@ -181,6 +185,7 @@
 0011A700 RaceLoop_11A700 [I]  # src/decomp/race_loop.cpp
 0011ACC0 RaceLoop_11ACC0 [I]  # src/decomp/race_loop.cpp; uses "get_center_item_scale(%d) - not a center"
 0011DC30 HudGetRightEdge [V]  # Returns the right HUD endpoint used by the speed and skull/count rows -> docs/HUD_EDGE_ANCHORS.md
+0011F640 RaceDayDo [V]  # RaceDayDo: retail Starting Sprint + Race Day Wheel (turaceday/turepair/tucar) for offline Career (src/decomp_session_eve.cpp; EOD_DIFF)
 00120650 EventSetupSelectInitial [V]  # Per-event setup screen initial contest selection; wrapped by EOD_DIRECT_START -> docs/INDEX.md
 00120740 Eve_120740 [I]  # src/decomp/eves.cpp; uses "Heatman: Warning: empty results.  No con"
 001207A8 Eve_1207A8 [I]  # src/decomp/eves.cpp
@@ -197,6 +202,7 @@
 00120B40 Eve_120B40 [I]  # src/decomp/eves.cpp
 00120B88 Eve_120B88 [I]  # src/decomp/eves.cpp
 00120BB8 Eve_120BB8 [I]  # src/decomp/eves.cpp
+00120BE8 SelectEvent [V]  # SelectEvent (src/decomp_session_eve.cpp; EOD_DIFF)
 00120C28 Eve_120C28 [I]  # src/decomp/eves.cpp
 00120C50 Eve_120C50 [I]  # src/decomp/eves.cpp
 00120C80 Eve_120C80 [I]  # src/decomp/eves.cpp
@@ -224,6 +230,7 @@
 001210D8 Eve_1210D8 [I]  # src/decomp/eves.cpp
 00121138 Eve_121138 [I]  # src/decomp/eves.cpp
 00121140 Eve_121140 [I]  # src/decomp/eves.cpp
+001212C8 CareerTrackerReadStandings [I]  # Career read standings (vtable +0x64)
 001213D8 Eve_1213D8 [I]  # src/decomp/eves.cpp
 001213F8 Eve_1213F8 [I]  # src/decomp/eves.cpp
 00121418 Eve_121418 [I]  # src/decomp/eves.cpp
@@ -231,19 +238,25 @@
 001214B8 Eve_1214B8 [I]  # src/decomp/eves.cpp
 001214C8 Eve_1214C8 [I]  # src/decomp/eves.cpp
 001214D0 Eve_1214D0 [I]  # src/decomp/eves.cpp
+00121508 CareerTrackerClearStandings [I]  # Career clear standings (vtable +0x24)
 00121578 Eve_121578 [I]  # src/decomp/eves.cpp
+00121590 CareerTrackerRecord [I]  # Career record (vtable +0x1C)
 00121850 Eve_121850 [I]  # src/decomp/eves.cpp
 00121858 Eve_121858 [I]  # src/decomp/eves.cpp
+001218C0 CareerTrackerInit [I]  # Career tracker init
 00121988 Eve_121988 [I]  # src/decomp/eves.cpp
 00121990 Eve_121990 [I]  # src/decomp/eves.cpp
 001220C0 Eve_1220C0 [I]  # src/decomp/eves.cpp
 001220C8 Eve_1220C8 [I]  # src/decomp/eves.cpp
+00122338 EveTrackerOverallStandings [I]  # overall standings (vtable +0x68)
 001225D8 Eve_1225D8 [I]  # src/decomp/eves.cpp
 001225F0 Eve_1225F0 [I]  # src/decomp/eves.cpp
 001225F8 Eve_1225F8 [I]  # src/decomp/eves.cpp
 00122600 Eve_122600 [I]  # src/decomp/eves.cpp
 00122608 Eve_122608 [I]  # src/decomp/eves.cpp
+00122650 EveTrackerInterimStandings [I]  # interim standings (vtable +0x50)
 00122730 Eve_122730 [I]  # src/decomp/eves.cpp
+00122768 EveTrackerResetEvents [I]  # reset events (vtable +0x48)
 001227A0 Eve_1227A0 [I]  # src/decomp/eves.cpp
 001227A8 Eve_1227A8 [I]  # src/decomp/eves.cpp
 001227D0 Eve_1227D0 [I]  # src/decomp/eves.cpp
@@ -251,18 +264,26 @@
 001227F0 Eve_1227F0 [I]  # src/decomp/eves.cpp
 001227F8 Eve_1227F8 [I]  # src/decomp/eves.cpp
 00122800 Eve_122800 [I]  # src/decomp/eves.cpp
+00122810 SeasonTrackerSimulatedStandings [I]  # Season simulated standings (vtable +0x24)
+00122898 SeasonTrackerRecordAndSettle [I]  # Season record and settle (vtable +0x20)
+001229F0 SeasonTrackerRecord [I]  # Season record (vtable +0x1C)
 00122A80 Eve_122A80 [I]  # src/decomp/eves.cpp
 00122A90 Eve_122A90 [I]  # src/decomp/eves.cpp
 00122AA0 Eve_122AA0 [I]  # src/decomp/eves.cpp
 00122AA8 Eve_122AA8 [I]  # src/decomp/eves.cpp
+00122AE8 SeasonTrackerInit [I]  # Season tracker init
 00122B70 Eve_122B70 [I]  # src/decomp/eves.cpp
 00122B88 Eve_122B88 [I]  # src/decomp/eves.cpp
 00122BB0 Eve_122BB0 [I]  # src/decomp/eves.cpp
 00122C98 Eve_122C98 [I]  # src/decomp/eves.cpp
 00122D28 Eve_122D28 [I]  # src/decomp/eves.cpp
 00122D80 Eve_122D80 [I]  # src/decomp/eves.cpp
+001232C8 SeasonTrackerReadStandings [I]  # Season read standings
+001233C8 SeasonTrackerFinishEve [I]  # Season Eve finish
+00123560 EveTrackerRecordEvent [I]  # record one event
 001236A0 Eve_1236A0 [I]  # src/decomp/eves.cpp; uses "RacePointsGet: unsupported league %d"
 00123778 Eve_123778 [I]  # src/decomp/eves.cpp
+00123798 EvePointsForPlace [I]  # EvePointsForPlace: 20 - place, 0 past 20th
 001237B0 Eve_1237B0 [I]  # src/decomp/eves.cpp
 00123890 Eve_123890 [I]  # src/decomp/eves.cpp
 00123958 Eve_123958 [I]  # src/decomp/eves.cpp
@@ -271,6 +292,7 @@
 00123970 Eve_123970 [I]  # src/decomp/eves.cpp
 00123978 Eve_123978 [I]  # src/decomp/eves.cpp
 00123980 Eve_123980 [I]  # src/decomp/eves.cpp; uses "%d:%s%d"
+00123B98 EveLoadContest [V]  # EveLoadContest (src/decomp_session_eve.cpp; EOD_DIFF; contains 00123EE0 7-unique-chassis cap)
 001244A8 EveLoadContests [V]  # Loads Eve contest descriptors into g_EveContestTable; wrapped to inject solo/AI Battle events -> docs/BATTLE_RECOVERY.md
 00124808 Eve_124808 [I]  # src/decomp/eves.cpp; uses "Eve: %s shouldn't have a %s field"
 00124870 Eve_124870 [I]  # src/decomp/eves.cpp
@@ -383,6 +405,7 @@
 0012A608 Roster_12A608 [I]  # src/decomp/roster.cpp
 0012A620 Roster_12A620 [I]  # src/decomp/roster.cpp
 0012A680 Roster_12A680 [I]  # src/decomp/roster.cpp; uses "DriverInfoList", "VehicleInfoList"
+0012A700 RosterDrawForMenus [I]  # src/mod_cars.cpp: menu and Career rosters draw from the disc's cars unless the player drives an added one
 0012AEE8 Roster_12AEE8 [I]  # src/decomp/roster.cpp
 0012AEF0 RosterSelectContest [V]  # Records active contest before resolving AI car descriptions -> docs/BATTLE_RECOVERY.md
 0012BBD8 Roster_12BBD8 [I]  # src/decomp/roster.cpp
@@ -467,6 +490,10 @@
 0012F3C8 RngNextFloat01 [V]  # Advances primary LCG (g_RngState0) and returns float in [0, 1) -> docs/INDEX.md
 0012F470 RngNextRange [V]  # Advances primary LCG (g_RngState0) and returns bounded integer -> docs/INDEX.md
 0012F4F0 RngNextSignedFloat [V]  # Advances primary LCG (g_RngState0) and returns signed float -> docs/INDEX.md
+0012F690 PoolInit [I]  # PoolInit: forgets grown blocks of a reused pool address
+0012F718 PoolDestroy [I]  # PoolDestroy: frees the grown blocks
+0012FB58 PoolReset [I]  # PoolReset: re-threads the grown blocks
+0012FBE0 PoolAlloc [I]  # PoolAlloc: grows by another native-sized block when empty
 001323E8 ResLoadAsset [V]  # Loads asset from mounted .car/.trk/.res archive into memory pool -> docs/LOD_CULLING_INVESTIGATION.md
 00134048 Terrain_134048 [I]  # src/decomp/terrain.cpp; uses "*locale.res/usenglish_lang.lng", "res/usenglish_lang.lng", "glish_lang.lng"
 00134278 Terrain_134278 [I]  # src/decomp/terrain.cpp; uses "%d/%d/%d"
@@ -828,6 +855,8 @@
 0013EDA0 AiLine_13EDA0 [I]  # src/decomp/ai_racing_line.cpp
 0013EEF0 LineTable_13EEF0 [I]  # src/decomp/line_table.cpp
 0013F1E8 Arena_13F1E8 [I]  # src/decomp/arena.cpp
+0013F3F0 RaceMasterCtor [V]  # RaceMasterCtor / FootballMaster / DemoDerbyMaster ctor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+0013F780 KillDerbyMasterCtor [V]  # KillDerbyMaster::KillDerbyMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 0013F8B8 Arena_13F8B8 [I]  # src/decomp/arena.cpp
 0013F8C0 Arena_13F8C0 [I]  # src/decomp/arena.cpp
 0013F958 Arena_13F958 [I]  # src/decomp/arena.cpp
@@ -836,27 +865,38 @@
 0013FA20 Arena_13FA20 [I]  # src/decomp/arena.cpp; uses "DemoDerbyDriver"
 0013FA88 Arena_13FA88 [I]  # src/decomp/arena.cpp
 0013FA98 Arena_13FA98 [I]  # src/decomp/arena.cpp
+0013FB08 FootballMasterInitBounds [V]  # FootballMasterInitBounds (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00140070 Arena_140070 [I]  # src/decomp/arena.cpp; uses "You left the play area", "You left the zone!", "Your car is wrecked"
 00140178 Arena_140178 [I]  # src/decomp/arena.cpp
 00140220 Arena_140220 [I]  # src/decomp/arena.cpp
+001402D0 FootballMasterResetCounters [V]  # FootballMasterResetCounters (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00140358 FootballMasterUpdate [V]  # FootballMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001404D8 Arena_1404D8 [I]  # src/decomp/arena.cpp
 001404E8 Arena_1404E8 [I]  # src/decomp/arena.cpp
+00140608 FootballMasterDtor [V]  # FootballMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001406B0 Arena_1406B0 [I]  # src/decomp/arena.cpp
 001406B8 Arena_1406B8 [I]  # src/decomp/arena.cpp
+00140718 FootballMasterInitSlots [V]  # FootballMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001407B0 Arena_1407B0 [I]  # src/decomp/arena.cpp
 001407B8 Arena_1407B8 [I]  # src/decomp/arena.cpp
 001407C8 Arena_1407C8 [I]  # src/decomp/arena.cpp
+00140860 FootballMasterStep [V]  # FootballMasterStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00140BF0 Arena_140BF0 [I]  # src/decomp/arena.cpp
 00140C10 Arena_140C10 [I]  # src/decomp/arena.cpp
 00140CB8 Arena_140CB8 [I]  # src/decomp/arena.cpp
 00140CD8 Arena_140CD8 [I]  # src/decomp/arena.cpp
 00140CE0 Arena_140CE0 [I]  # src/decomp/arena.cpp
+00140D38 FootballMasterWaveReset [V]  # FootballMasterWaveReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00140E18 FootballMasterOnContact [V]  # FootballMasterOnContact (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00140F58 Arena_140F58 [I]  # src/decomp/arena.cpp
 00141110 Arena_141110 [I]  # src/decomp/arena.cpp
 00141170 Arena_141170 [I]  # src/decomp/arena.cpp
 001411E0 Arena_1411E0 [I]  # src/decomp/arena.cpp; uses "You're out!", "Your car is wrecked!", "Your time ran out!"
+00141310 DemoDerbyMasterInitSlots [V]  # DemoDerbyMasterInitSlots (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001413A0 Arena_1413A0 [I]  # src/decomp/arena.cpp
+00141430 DemoDerbyMasterReset [V]  # DemoDerbyMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00141510 Arena_141510 [I]  # src/decomp/arena.cpp
+001415E8 DemoDerbyMasterDtor [V]  # DemoDerbyMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00141638 Arena_141638 [I]  # src/decomp/arena.cpp
 00141660 Arena_141660 [I]  # src/decomp/arena.cpp
 00141680 Arena_141680 [I]  # src/decomp/arena.cpp
@@ -869,6 +909,10 @@
 00141858 Arena_141858 [I]  # src/decomp/arena.cpp
 00141868 Arena_141868 [I]  # src/decomp/arena.cpp
 00141870 Arena_141870 [I]  # src/decomp/arena.cpp
+001418C0 DemoDerbyMasterReset2 [V]  # DemoDerbyMasterReset2 (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00141930 DemoDerbyMasterUpdate [V]  # DemoDerbyMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00141AA8 DemoDerbyMasterOnHit [V]  # DemoDerbyMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00141B08 RaceMasterBaseDtor [V]  # RaceMasterBaseDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00141B80 Arena_141B80 [I]  # src/decomp/arena.cpp
 00141BA8 Arena_141BA8 [I]  # src/decomp/arena.cpp
 00141BB8 Arena_141BB8 [I]  # src/decomp/arena.cpp
@@ -1010,9 +1054,11 @@
 001476C8 Gauntlet_1476C8 [I]  # src/decomp/gauntlet.cpp; uses "GauntletSubtaskMgr"
 00147898 Gauntlet_147898 [I]  # src/decomp/gauntlet.cpp
 00147910 Gauntlet_147910 [I]  # src/decomp/gauntlet.cpp
+00147920 GauntletMasterCtor [V]  # GauntletMaster::GauntletMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001479F0 Gauntlet_1479F0 [I]  # src/decomp/gauntlet.cpp
 00147A00 Gauntlet_147A00 [I]  # src/decomp/gauntlet.cpp; uses "gauntlet", "blockades", "blockade"
 00147AE8 Gauntlet_147AE8 [I]  # src/decomp/gauntlet.cpp
+00147AF0 GauntletAIIsTargetSlot [V]  # GauntletAI::isTargetSlot, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00147B08 Gauntlet_147B08 [I]  # src/decomp/gauntlet.cpp
 00147B58 Gauntlet_147B58 [I]  # src/decomp/gauntlet.cpp
 00147BF8 Gauntlet_147BF8 [I]  # src/decomp/gauntlet.cpp
@@ -1067,18 +1113,23 @@
 001496F8 Gauntlet_1496F8 [I]  # src/decomp/gauntlet.cpp
 00149770 Gauntlet_149770 [I]  # src/decomp/gauntlet.cpp; uses "name", "<unnamed>", "base_lon"
 001499D0 Gauntlet_1499D0 [I]  # src/decomp/gauntlet.cpp
+00149A10 GauntletMasterHasFlashingLight [V]  # GauntletMaster::HasFlashingLight, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00149A28 Gauntlet_149A28 [I]  # src/decomp/gauntlet.cpp
 00149A30 Gauntlet_149A30 [I]  # src/decomp/gauntlet.cpp
 00149A40 Gauntlet_149A40 [I]  # src/decomp/gauntlet.cpp
 00149AD8 Gauntlet_149AD8 [I]  # src/decomp/gauntlet.cpp
+00149BF8 GauntletMasterDmgScale [V]  # GauntletMaster::dmgScale, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00149C20 GauntletMasterSpawnPose [V]  # GauntletMaster::spawnPose, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00149D38 Gauntlet_149D38 [I]  # src/decomp/gauntlet.cpp; uses "Get that car!"
 00149E20 Gauntlet_149E20 [I]  # src/decomp/gauntlet.cpp
 00149E58 Gauntlet_149E58 [I]  # src/decomp/gauntlet.cpp; uses "You can't stop it!", "Your car is wrecked", "Awesome!"
 00149EF8 Gauntlet_149EF8 [I]  # src/decomp/gauntlet.cpp
+00149F08 GauntletMasterCanFinish [V]  # GauntletMaster::canFinish, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00149F28 Gauntlet_149F28 [I]  # src/decomp/gauntlet.cpp
 00149F38 Gauntlet_149F38 [I]  # src/decomp/gauntlet.cpp
 00149F60 Gauntlet_149F60 [I]  # src/decomp/gauntlet.cpp
 00149F78 Gauntlet_149F78 [I]  # src/decomp/gauntlet.cpp
+00149F90 GauntletMasterUpdate [V]  # GauntletMaster::update, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 0014A050 Gauntlet_14A050 [I]  # src/decomp/gauntlet.cpp
 0014A070 Gauntlet_14A070 [I]  # src/decomp/gauntlet.cpp
 0014A078 Gauntlet_14A078 [I]  # src/decomp/gauntlet.cpp
@@ -1086,6 +1137,7 @@
 0014A088 Gauntlet_14A088 [I]  # src/decomp/gauntlet.cpp
 0014A090 Gauntlet_14A090 [I]  # src/decomp/gauntlet.cpp
 0014A0A0 Gauntlet_14A0A0 [I]  # src/decomp/gauntlet.cpp
+0014A0E8 GauntletMasterCheckState [V]  # GauntletMaster::checkState, multi-target hearses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 0014A170 Gauntlet_14A170 [I]  # src/decomp/gauntlet.cpp
 0014A1C8 Gauntlet_14A1C8 [I]  # src/decomp/gauntlet.cpp
 0014A240 Soccer_14A240 [I]  # src/decomp/soccer.cpp
@@ -1093,6 +1145,7 @@
 0014A2D8 Soccer_14A2D8 [I]  # src/decomp/soccer.cpp
 0014ADA8 Soccer_14ADA8 [I]  # src/decomp/soccer.cpp
 0014B1E8 Soccer_14B1E8 [I]  # src/decomp/soccer.cpp
+0014B1F0 SoccerMasterCtor [V]  # SoccerMaster::SoccerMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 0014C0F0 Soccer_14C0F0 [I]  # src/decomp/soccer.cpp
 0014C188 Soccer_14C188 [I]  # src/decomp/soccer.cpp; uses "SoccerBall"
 0014C1E0 Soccer_14C1E0 [I]  # src/decomp/soccer.cpp; uses "Soccer"
@@ -1299,8 +1352,10 @@
 00159570 KingOfTheRing_159570 [I]  # src/decomp/king_of_the_ring.cpp
 00159578 KingOfTheRing_159578 [I]  # src/decomp/king_of_the_ring.cpp
 00159590 Wrangling_159590 [I]  # src/decomp/wrangling.cpp
+001597E8 WrangleMasterCtor [V]  # WrangleMaster::WrangleMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00159AC0 Wrangling_159AC0 [I]  # src/decomp/wrangling.cpp
 00159B10 Wrangling_159B10 [I]  # src/decomp/wrangling.cpp; uses "WringleDriver"
+00159B60 WrangleComputeSlotRole [V]  # WrangleComputeSlotRole, multi-target quarries (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00159BA0 Wrangling_159BA0 [I]  # src/decomp/wrangling.cpp; uses "Wrangle: unrecognized ai strength (%d)"
 00159C20 Wrangling_159C20 [I]  # src/decomp/wrangling.cpp
 00159C38 Wrangling_159C38 [I]  # src/decomp/wrangling.cpp
@@ -1566,6 +1621,7 @@
 00164218 AiLookAhead_164218 [I]  # src/decomp/ai_look_ahead.cpp; uses "chassis"
 00164318 AiLookAhead_164318 [I]  # src/decomp/ai_look_ahead.cpp
 00164358 CaptureTheFlag_164358 [I]  # src/decomp/capture_the_flag.cpp
+001645B0 CaptureMasterCtor [V]  # CaptureMaster::CaptureMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00164A28 CaptureTheFlag_164A28 [I]  # src/decomp/capture_the_flag.cpp
 00164A78 CaptureTheFlag_164A78 [I]  # src/decomp/capture_the_flag.cpp
 00164AE8 CaptureTheFlag_164AE8 [I]  # src/decomp/capture_the_flag.cpp
@@ -1578,6 +1634,7 @@
 00164D18 CaptureTheFlag_164D18 [I]  # src/decomp/capture_the_flag.cpp
 00164D30 CaptureTheFlag_164D30 [I]  # src/decomp/capture_the_flag.cpp
 00164D48 CaptureTheFlag_164D48 [I]  # src/decomp/capture_the_flag.cpp
+00164E60 CaptureMasterUpdate [V]  # CaptureMaster::update, host time limit / flags to win (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00164FA0 CaptureTheFlag_164FA0 [I]  # src/decomp/capture_the_flag.cpp
 001650E0 CaptureTheFlag_1650E0 [I]  # src/decomp/capture_the_flag.cpp
 001650E8 CaptureTheFlag_1650E8 [I]  # src/decomp/capture_the_flag.cpp
@@ -1596,7 +1653,41 @@
 001658E0 CaptureTheFlag_1658E0 [I]  # src/decomp/capture_the_flag.cpp; uses "FLAGS", "TIME %s", "FLAG: %s"
 00165B80 CaptureTheFlag_165B80 [I]  # src/decomp/capture_the_flag.cpp
 00165C78 CaptureTheFlag_165C78 [I]  # src/decomp/capture_the_flag.cpp
+00165C98 Detention_165C98 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165CE8 Detention_165CE8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165D20 DetentionMasterCtor [V]  # DetentionMaster::DetentionMaster (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00165E10 DetentionSetupParticipants [I]  # Initial participant setup for Detention, including the bus role -> docs/NETPLAY_STATE_SYNC.md
+00165E80 Detention_165E80 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165E88 DetentionMasterSpawnOrRole [V]  # DetentionMaster::spawnOrRole, multi-target buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165EC0 Detention_165EC0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165ED0 Detention_165ED0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165ED8 Detention_165ED8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165EF0 Detention_165EF0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165F08 DetentionMasterIsHunter [V]  # DetentionMaster::isHunter, multi-target buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00165F58 Detention_165F58 [I]  # DetentionMaster::drawHud, several hunted cars (src/decomp_asymmetric_events.cpp)
+001660A0 Detention_1660A0 [I]  # DetentionMaster::resultMessage, several hunted cars (src/decomp_asymmetric_events.cpp)
+00166200 Detention_166200 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166208 Detention_166208 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166218 Detention_166218 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001662B8 Detention_1662B8 [I]  # DetentionMaster::finalResults, several hunted cars (src/decomp_asymmetric_events.cpp)
+001663D8 Detention_1663D8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166438 Detention_166438 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166460 Detention_166460 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166468 DetentionMasterDmgScale [V]  # DetentionMaster::dmgScale, multi-target buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166480 DetentionMasterSpawnPose [V]  # DetentionMaster::spawnPose, multi-target buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166708 DetentionMasterUpdate [V]  # DetentionMaster::update, multi-target buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166918 Detention_166918 [I]  # DetentionMaster::hudFlags, several hunted cars (src/decomp_asymmetric_events.cpp)
+00166950 Detention_166950 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669A8 Detention_1669A8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669B0 Detention_1669B0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669B8 Detention_1669B8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669C0 Detention_1669C0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669C8 Detention_1669C8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669D0 Detention_1669D0 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+001669D8 Detention_1669D8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166A00 Detention_166A00 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166A38 Detention_166A38 [I]  # DetentionMaster::score, several buses (src/decomp_asymmetric_events.cpp; EOD_DIFF)
+00166AF8 Detention_166AF8 [I]  # Detention (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 00166B00 Battle_166B00 [I]  # src/decomp/battle.cpp
 00166B50 BattleDrawKillMessages [V]  # Draws HUD kill attribution banner during Battle matches -> docs/BATTLE_RECOVERY.md
 00166C38 BattleCreate [V]  # Allocates and initializes BattleMaster match controller -> docs/BATTLE_RECOVERY.md
@@ -1604,9 +1695,11 @@
 00166D80 Battle_166D80 [I]  # src/decomp/battle.cpp
 00166DA0 Battle_166DA0 [I]  # src/decomp/battle.cpp
 00166E00 Battle_166E00 [I]  # src/decomp/battle.cpp; uses "SCORE"
+00166F48 BattleMasterParticipantKilled [V]  # BattleMaster::participantKilled (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001671E8 BattleCheckSelectRespawn [I]  # Battle SELECT respawn request validates delay and chooses spawn -> docs/BATTLE_RECOVERY.md
 00167238 Battle_167238 [I]  # src/decomp/battle.cpp
 00167340 BattleInitParticipants [V]  # Initializes per-car BattleMaster participant records and spawns -> docs/BATTLE_RECOVERY.md
+001673B8 BattleLookupRespawnPose [V]  # decomp_battle_ai.cpp (diff_run) + Battle respawn pose lookup in mounted creator map
 001675C0 BattleRespawnCar [V]  # Resets damage, detaches/reattaches parts, and teleports wrecked car to spawn point -> docs/BATTLE_RECOVERY.md
 00167658 Battle_167658 [I]  # src/decomp/battle.cpp
 001677D8 Battle_1677D8 [I]  # src/decomp/battle.cpp
@@ -1614,6 +1707,7 @@
 001678A8 Battle_1678A8 [I]  # src/decomp/battle.cpp
 00167908 Battle_167908 [I]  # src/decomp/battle.cpp
 00167940 Battle_167940 [I]  # src/decomp/battle.cpp
+00167A88 BattleBuildSpawnTable [V]  # decomp_battle_ai.cpp (diff_run) + Battle spawn table construction from mounted creator map
 00167B98 Battle_167B98 [I]  # src/decomp/battle.cpp
 00167BD0 Battle_167BD0 [I]  # src/decomp/battle.cpp
 00167C68 Battle_167C68 [I]  # src/decomp/battle.cpp
@@ -1845,6 +1939,7 @@
 0016F4E8 HomebaseGetSlotForCar [V]  # Maps car index to homebase lot slot safely -> docs/CAREER_UNLOCKS.md
 0016F748 HomebaseGetBuySlotForCar [V]  # Maps car to homebase buy slot 0..4 without asserting -> docs/CAREER_UNLOCKS.md
 0016FE48 HomeDriverUpdate [V]  # Career free-roam Home Driver per-frame update (vtable 0x3F8398); wrapped for the Career warp -> docs/CAREER_WARP.md
+0016FF70 HomeSpawnLocation [I]  # HomeSpawnLocation: the appended dealer lot cars start on parking spots behind the bays
 00171030 Dare_171030 [I]  # src/decomp/dares.cpp
 001710A0 Dare_1710A0 [I]  # src/decomp/dares.cpp
 001710A8 Dare_1710A8 [I]  # src/decomp/dares.cpp
@@ -1930,12 +2025,25 @@
 00174680 Challenge_174680 [I]  # src/decomp/challenges.cpp
 00174690 Challenge_174690 [I]  # src/decomp/challenges.cpp
 001746A8 Challenge_1746A8 [I]  # src/decomp/challenges.cpp
+00174710 TrailerMasterCtor [V]  # TrailerMasterCtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001747D8 TrailerMasterReset [V]  # TrailerMasterReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174860 TrailerMasterBuildResults [V]  # TrailerMasterBuildResults (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00174A80 Hitch_174A80 [I]  # src/decomp/hitches.cpp
 00174A88 Hitch_174A88 [I]  # src/decomp/hitches.cpp
+00174A98 TrailerMasterIsPlayerActiveOrRanked [V]  # TrailerMasterIsPlayerActiveOrRanked (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174B20 TrailerMasterIsPlayerVariant [V]  # TrailerMasterIsPlayerVariant (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00174B70 Hitch_174B70 [I]  # src/decomp/hitches.cpp
 00174BA0 Hitch_174BA0 [I]  # src/decomp/hitches.cpp
 00174BA8 Hitch_174BA8 [I]  # src/decomp/hitches.cpp
+00174BC0 TrailerMasterOnCollision [V]  # TrailerMasterOnCollision (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174C40 TrailerMasterUpdateHudToast [V]  # TrailerMasterUpdateHudToast (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174D28 TrailerMasterDrawEggHud [V]  # TrailerMasterDrawEggHud (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00174D88 Hitch_174D88 [I]  # src/decomp/hitches.cpp
+00174DB8 TrailerMasterUpdate [V]  # TrailerMasterUpdate (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174FC0 TrailerMasterDtor [V]  # TrailerMasterDtor (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00174FD8 TrailerMasterSortStandings [V]  # TrailerMasterSortStandings (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00175150 TrailerMasterOnLap [V]  # TrailerMasterOnLap (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+00175190 TrailerMasterOnHit [V]  # TrailerMasterOnHit (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00175220 Challenge_175220 [I]  # src/decomp/challenges.cpp
 00175468 Session_175468 [I]  # src/decomp/race_session.cpp
 00175470 Session_175470 [I]  # src/decomp/race_session.cpp; uses "can't get physics out of init", "physics"
@@ -1982,6 +2090,8 @@
 001766C8 Session_1766C8 [I]  # src/decomp/race_session.cpp
 001766D8 Session_1766D8 [I]  # src/decomp/race_session.cpp
 001766E8 Session_1766E8 [I]  # src/decomp/race_session.cpp
+001766F8 RequestPhysicsUnpause [V]  # RequestPhysicsUnpause (src/decomp_session_eve.cpp; EOD_DIFF)
+00176710 RequestPhysicsPause [V]  # RequestPhysicsPause (src/decomp_session_eve.cpp; EOD_DIFF)
 00176728 Session_176728 [I]  # src/decomp/race_session.cpp
 00176738 Session_176738 [I]  # src/decomp/race_session.cpp
 00176748 Session_176748 [I]  # src/decomp/race_session.cpp
@@ -1989,6 +2099,7 @@
 00176768 Session_176768 [I]  # src/decomp/race_session.cpp
 00176778 Session_176778 [I]  # src/decomp/race_session.cpp
 00176788 Session_176788 [I]  # src/decomp/race_session.cpp
+00176798 RaceGetModeState [V]  # RaceGetModeState as readable C++ (src/decomp_race_lifecycle.cpp; EOD_DIFF); solo editor map preview countdown hook
 001767A8 Session_1767A8 [I]  # src/decomp/race_session.cpp
 001767B8 Session_1767B8 [I]  # src/decomp/race_session.cpp
 001767D8 Session_1767D8 [I]  # src/decomp/race_session.cpp
@@ -2002,6 +2113,7 @@
 00176FA8 Session_176FA8 [I]  # src/decomp/race_session.cpp
 00177248 Session_177248 [I]  # src/decomp/race_session.cpp
 00177268 Session_177268 [I]  # src/decomp/race_session.cpp
+00177288 WorldRegisterParticipantCar [V]  # WorldRegisterParticipantCar (src/mmo_entity_pools.cpp; EOD_DIFF)
 00177320 Session_177320 [I]  # src/decomp/race_session.cpp
 00177328 Session_177328 [I]  # src/decomp/race_session.cpp
 00177348 Session_177348 [I]  # src/decomp/race_session.cpp
@@ -2011,6 +2123,10 @@
 001773D8 Session_1773D8 [I]  # src/decomp/race_session.cpp
 00177400 Session_177400 [I]  # src/decomp/race_session.cpp
 00177718 WorldSimulationStep [V]  # Main per-tick world physics and entity simulation step; netplay lockstep boundary -> docs/INDEX.md
+001779C0 EntityMatrixOrthonormalizeRoundRobin [V]  # EntityMatrixOrthonormalizeRoundRobin (src/decomp_mmo_sim.cpp; EOD_DIFF)
+00177B40 SimSnapshotHistoryStep [V]  # SimSnapshotHistoryStep (src/decomp_mmo_sim.cpp; EOD_DIFF)
+00177CA0 DynamicEntitiesPhysicsStep [V]  # DynamicEntitiesPhysicsStep (src/decomp_mmo_sim.cpp; EOD_DIFF)
+00178258 DynamicEntitiesPostStep [V]  # DynamicEntitiesPostStep (src/decomp_mmo_sim.cpp; EOD_DIFF)
 00178378 World_178378 [I]  # src/decomp/world.cpp
 001783E0 World_1783E0 [I]  # src/decomp/world.cpp; uses "Can't find phobtype %s", "Creating phobtype %s is forbidden", "Can't create phobtype %s"
 00178548 World_178548 [I]  # src/decomp/world.cpp; uses "ptick"
@@ -2040,6 +2156,8 @@
 00179218 World_179218 [I]  # src/decomp/world.cpp
 00179290 World_179290 [I]  # src/decomp/world.cpp
 001792B0 World_1792B0 [I]  # src/decomp/world.cpp
+001792E8 TrackRacePreStep [V]  # TrackRacePreStep (src/decomp_mmo_sim.cpp; EOD_DIFF)
+001793B8 TrackRaceMidStep [V]  # TrackRaceMidStep (src/decomp_mmo_sim.cpp; EOD_DIFF)
 001794D8 World_1794D8 [I]  # src/decomp/world.cpp
 00179518 World_179518 [I]  # src/decomp/world.cpp
 001795E8 World_1795E8 [I]  # src/decomp/world.cpp
@@ -2162,13 +2280,17 @@
 0017DA50 Body_17DA50 [I]  # src/decomp/bodies.cpp
 0017DA58 ChickenExplosionApplyShockwave [V]  # Applies radial blast damage and physics impulse; wrapped for ChickenForceScale/RadiusScale -> docs/BATTLE_RECOVERY.md
 0017DD38 Body_17DD38 [I]  # src/decomp/bodies.cpp
+0017DDB0 WeaponRegistryUnregister [V]  # decomp_chicken_weapon.cpp (diff_run): WeaponRegistryUnregister
 0017DE30 WeaponRegistryRegister [V]  # Registers (interface, owner_idx, slot) into g_WeaponRegistry -> docs/BATTLE_RECOVERY.md
 0017DE78 WeaponRegistryQuery [V]  # Looks up registered weapon interface for (owner_idx, slot) -> docs/BATTLE_RECOVERY.md
 0017DFA8 ChickenWeaponAlloc [V]  # Allocates 0x228-byte Ball/chicken projectile object -> docs/BATTLE_RECOVERY.md
 0017E000 ChickenWeaponTrigger [V]  # Fires chicken projectile from car muzzle pose (straight Battle, mortar, or rain) -> docs/BATTLE_RECOVERY.md
+0017E440 ChickenWeaponGetHudStatus [V]  # decomp_chicken_weapon.cpp (diff_run): ChickenWeaponGetHudStatus
 0017E4D8 ChickenWeaponStartCooldown [V]  # Starts reload cooldown at body+0x1E0/0x1E4 (3.0s native, only while the weapon cheat is on); wrapped: always initialised, ChickenReload -> docs/BATTLE_RECOVERY.md
+0017E520 ChickenWeaponCaptureReplayState [V]  # decomp_chicken_weapon.cpp (diff_run): ChickenWeaponCaptureReplayState
 0017E5C8 ChickenWeaponUpdate [V]  # Advances projectile flight, reload state machine, and collision checks -> docs/BATTLE_RECOVERY.md
 0017E718 ChickenWeaponDetonate [V]  # Triggers explosion SFX, particle burst, and radial shockwave at impact point -> docs/BATTLE_RECOVERY.md
+0017E8C0 ChickenWeaponRetire [V]  # decomp_chicken_weapon.cpp (diff_run): ChickenWeaponRetire
 0017E968 Chicken_17E968 [I]  # src/decomp/chicken_flight.cpp
 0017EA10 ChickenWeaponInit [V]  # Initializes projectile scene nodes, SFX handles, and weapon registry entry -> docs/BATTLE_RECOVERY.md
 0017EC58 Chicken_17EC58 [I]  # src/decomp/chicken_flight.cpp
@@ -2236,6 +2358,8 @@
 00188FB0 Car_188FB0 [I]  # src/decomp/car.cpp
 00189380 Car_189380 [I]  # src/decomp/car.cpp
 00189648 CarApplySolvedContact [V]  # Receives the solved impulse for a contact body -> src/netplay_trace.cpp
+00189D08 CarSyncFromRigidBody [V]  # CarSyncFromRigidBody (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+00189E80 ProcessDeferredEventSlot [V]  # ProcessDeferredEventSlot (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 00189F50 Car_189F50 [I]  # src/decomp/car.cpp
 0018A068 Car_18A068 [I]  # src/decomp/car.cpp
 0018A608 Car_18A608 [I]  # src/decomp/car.cpp
@@ -2344,8 +2468,12 @@
 0018AFD8 Car_18AFD8 [I]  # src/decomp/car.cpp
 0018AFE0 CarSetupDamageAndPanels [V]  # Computes chassis mass damage multiplier (car+0x4B0) and panel table; wrapped for DamageScale -> docs/NASCAR_A2_RECOVERY.md
 0018B728 Car_18B728 [I]  # src/decomp/car.cpp
+0018C148 CarCommitVisualDentsAndPanels [V]  # CarCommitVisualDentsAndPanels (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018C6B8 CarDentBone [V]  # CarDentBone (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
 0018CA98 CarApplyCollisionDamage [V]  # Evaluates collision impulse, deforms Bone.mvl, and updates damage/wreck state -> docs/CAREER_UNLOCKS.md
 0018CFE8 CarUpdateDetachablePanels [V]  # Checks bone displacement thresholds against 8 detachable panel rows -> docs/NASCAR_A2_RECOVERY.md
+0018D878 CarApplyDamageSnapshot [V]  # CarApplyDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+0018DA38 CarCaptureDamageSnapshot [V]  # CarCaptureDamageSnapshot (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
 0018DBF8 CarInitDetachablePanelTable [V]  # Populates 8 detachable panel entries (doors, hood, decklid, bumpers, fenders) -> docs/NASCAR_A2_RECOVERY.md
 0018E280 HumanDriver_18E280 [I]  # src/decomp/human_driver.cpp
 0018E338 HumanDriver_18E338 [I]  # src/decomp/human_driver.cpp; uses "PlayerDriver", "Hybrid", "LocalCar (player)"
@@ -2385,6 +2513,7 @@
 00190A30 HumanDriver_190A30 [I]  # src/decomp/human_driver.cpp
 00190A38 DriverWrapperSetActive [V]  # Driver wrapper (car+0x1C1C): makes a1 (wrapper+8 or +12) the active driver; wrapped for EOD_NETPLAY_DEBUG -> docs/NETPLAY_STATE_SYNC.md
 00190AA0 HumanDriver_190AA0 [I]  # src/decomp/human_driver.cpp
+00190B00 CarCollisionHeavyHitTrigger [V]  # CarCollisionHeavyHitTrigger (src/decomp_session_eve.cpp; EOD_DIFF)
 00190C30 HumanDriver_190C30 [I]  # src/decomp/human_driver.cpp
 00190C58 HumanDriver_190C58 [I]  # src/decomp/human_driver.cpp
 00190CA8 HumanDriver_190CA8 [I]  # src/decomp/human_driver.cpp
@@ -2610,6 +2739,7 @@
 00198D10 Shape_198D10 [I]  # src/decomp/collision_shapes.cpp
 001992C0 Shape_1992C0 [I]  # src/decomp/collision_shapes.cpp
 00199478 Shape_199478 [I]  # src/decomp/collision_shapes.cpp
+0019A030 SphereVsSphereCollide [V]  # SphereVsSphereCollide (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
 0019A1C0 Shape_19A1C0 [I]  # src/decomp/collision_shapes.cpp
 0019A5A0 Shape_19A5A0 [I]  # src/decomp/collision_shapes.cpp
 0019AF60 Shape_19AF60 [I]  # src/decomp/collision_shapes.cpp
@@ -2618,6 +2748,8 @@
 0019B958 Shape_19B958 [I]  # src/decomp/collision_shapes.cpp
 0019BB70 Shape_19BB70 [I]  # src/decomp/collision_shapes.cpp
 0019BEF0 Shape_19BEF0 [I]  # src/decomp/collision_shapes.cpp; uses "radius", "world_pt", "travel"
+0019C110 SphereColliderPreStep [V]  # SphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
+0019C288 SphereColliderCollideWith [V]  # SphereColliderCollideWith (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
 0019C458 Shape_19C458 [I]  # src/decomp/collision_shapes.cpp
 0019CA80 Shape_19CA80 [I]  # src/decomp/collision_shapes.cpp; uses "rdtrdmg.sfx", "flatsphere: Can't collide with type %s"
 0019CCA0 Shape_19CCA0 [I]  # src/decomp/collision_shapes.cpp
@@ -2683,6 +2815,7 @@
 001A1050 Shape_1A1050 [I]  # src/decomp/collision_shapes.cpp
 001A10F8 Shape_1A10F8 [I]  # src/decomp/collision_shapes.cpp
 001A1238 Shape_1A1238 [I]  # src/decomp/collision_shapes.cpp
+001A12D8 WheelSphereColliderPreStep [V]  # WheelSphereColliderPreStep (src/decomp_mmo_entity_physics.cpp; EOD_DIFF)
 001A1398 Shape_1A1398 [I]  # src/decomp/collision_shapes.cpp
 001A1498 Shape_1A1498 [I]  # src/decomp/collision_shapes.cpp
 001A1540 Shape_1A1540 [I]  # src/decomp/collision_shapes.cpp
@@ -2848,12 +2981,14 @@
 001AD270 Obstacle_1AD270 [I]  # src/decomp/obstacles.cpp
 001AD410 Obstacle_1AD410 [I]  # src/decomp/obstacles.cpp
 001AD4F0 Obstacle_1AD4F0 [I]  # src/decomp/obstacles.cpp
+001AD7F8 SpringDamperTetherStep [V]  # SpringDamperTetherStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001ADA40 Hitch_1ADA40 [I]  # src/decomp/hitches.cpp
 001ADAF0 Hitch_1ADAF0 [I]  # src/decomp/hitches.cpp; uses "PowerUp: (%f,%f,%f)", "pwrup:sphvol"
 001ADC40 Hitch_1ADC40 [I]  # src/decomp/hitches.cpp
 001ADC60 Hitch_1ADC60 [I]  # src/decomp/hitches.cpp
 001ADC88 Hitch_1ADC88 [I]  # src/decomp/hitches.cpp; uses "powerup: respawn!"
 001ADDC8 Hitch_1ADDC8 [I]  # src/decomp/hitches.cpp
+001ADDD0 PostPhysicsContactFlush [V]  # PostPhysicsContactFlush (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 001ADDD8 Hitch_1ADDD8 [I]  # src/decomp/hitches.cpp
 001ADE20 Hitch_1ADE20 [I]  # src/decomp/hitches.cpp
 001ADEE0 Hitch_1ADEE0 [I]  # src/decomp/hitches.cpp
@@ -2863,6 +2998,8 @@
 001AE088 Obstacle_1AE088 [I]  # src/decomp/obstacles.cpp
 001AE0B8 Obstacle_1AE0B8 [I]  # src/decomp/obstacles.cpp; uses "chunk-volume"
 001AE140 Obstacle_1AE140 [I]  # src/decomp/obstacles.cpp
+001AE188 TetherConstraintInitTwoBody [V]  # TetherConstraintInitTwoBody (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001AE2C8 TetherConstraintInitSingle [V]  # TetherConstraintInitSingle (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001AE430 Obstacle_1AE430 [I]  # src/decomp/obstacles.cpp
 001AE490 Obstacle_1AE490 [I]  # src/decomp/obstacles.cpp
 001AE498 Obstacle_1AE498 [I]  # src/decomp/obstacles.cpp
@@ -3228,7 +3365,9 @@
 001BECA0 TrackTree_1BECA0 [I]  # src/decomp/track_tree.cpp
 001BEDC8 TrackTree_1BEDC8 [I]  # src/decomp/track_tree.cpp; uses "ReplayPacketQueue(file)"
 001BEEE8 TrackTree_1BEEE8 [I]  # src/decomp/track_tree.cpp
+001BEF40 ReplayApplyEntities [V]  # ReplayApplyEntities (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 001BF250 TrackTree_1BF250 [I]  # src/decomp/track_tree.cpp
+001BF3F8 SnapshotCaptureEntities [V]  # SnapshotCaptureEntities (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 001BF408 TrackTree_1BF408 [I]  # src/decomp/track_tree.cpp; uses "PhysReplayUninstallEventHandler: couldn'"
 001BF4C8 TrackTree_1BF4C8 [I]  # src/decomp/track_tree.cpp
 001BF810 TrackTree_1BF810 [I]  # src/decomp/track_tree.cpp
@@ -3240,6 +3379,7 @@
 001BF920 TrackTree_1BF920 [I]  # src/decomp/track_tree.cpp
 001BF928 TrackTree_1BF928 [I]  # src/decomp/track_tree.cpp; uses "replay: done creating", "ReplayPacketQueue::recording"
 001BF9D0 TrackTree_1BF9D0 [I]  # src/decomp/track_tree.cpp
+001BFA30 IsReplayOrOverrideActive [V]  # IsReplayOrOverrideActive (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 001BFA40 TrackTree_1BFA40 [I]  # src/decomp/track_tree.cpp
 001BFAA0 TrackTree_1BFAA0 [I]  # src/decomp/track_tree.cpp
 001BFAC0 TrackTree_1BFAC0 [I]  # src/decomp/track_tree.cpp
@@ -3314,6 +3454,7 @@
 001C57F0 Camera_1C57F0 [I]  # src/decomp/cameras.cpp
 001C5800 Camera_1C5800 [I]  # src/decomp/cameras.cpp; uses "physcam: %d != %d (tv = %d)"
 001C5FE0 Camera_1C5FE0 [I]  # src/decomp/cameras.cpp
+001C6A50 CrashOrbitCameraUpdate [V]  # CrashOrbitCameraUpdate (src/decomp_session_eve.cpp; EOD_DIFF)
 001C71F8 Camera_1C71F8 [I]  # src/decomp/cameras.cpp
 001C75C8 Camera_1C75C8 [I]  # src/decomp/cameras.cpp
 001C75D8 Camera_1C75D8 [I]  # src/decomp/cameras.cpp
@@ -3371,6 +3512,7 @@
 001D3F78 RaceFrame_1D3F78 [I]  # src/decomp/race_frame.cpp
 001D3F98 RaceFrame_1D3F98 [I]  # src/decomp/race_frame.cpp
 001D3FB8 StartCrashOrbitPause [I]  # Requests the single-view crash orbit pause -> docs/NETPLAY_STATE_SYNC.md
+001D4078 CamSuppressCrashOrbitSet [V]  # CamSuppressCrashOrbitSet (src/decomp_session_eve.cpp; EOD_DIFF)
 001D4088 RaceFrame_1D4088 [I]  # src/decomp/race_frame.cpp
 001D40C0 RaceFrame_1D40C0 [I]  # src/decomp/race_frame.cpp
 001D4140 RaceFrame_1D4140 [I]  # src/decomp/race_frame.cpp
@@ -3424,6 +3566,8 @@
 001D5298 RaceFrame_1D5298 [I]  # src/decomp/race_frame.cpp
 001D53D8 RaceFrame_1D53D8 [I]  # src/decomp/race_frame.cpp
 001D53F8 RaceFrame_1D53F8 [I]  # src/decomp/race_frame.cpp
+001D5420 CamMotionBlurRequest [V]  # CamMotionBlurRequest (src/decomp_session_eve.cpp; EOD_DIFF)
+001D5438 CamMotionBlurStep [V]  # CamMotionBlurStep (src/decomp_session_eve.cpp; EOD_DIFF)
 001D54C8 RaceFrame_1D54C8 [I]  # src/decomp/race_frame.cpp
 001D54E8 RaceFrame_1D54E8 [I]  # src/decomp/race_frame.cpp
 001D54F8 RaceFrame_1D54F8 [I]  # src/decomp/race_frame.cpp
@@ -3437,7 +3581,13 @@
 001D5558 RaceFrame_1D5558 [I]  # src/decomp/race_frame.cpp
 001D5570 RaceFrame_1D5570 [I]  # src/decomp/race_frame.cpp
 001D5580 RaceFrame_1D5580 [I]  # src/decomp/race_frame.cpp
+001D5590 PhobListInit [V]  # PhobListInit (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5768 PhobListShutdown [V]  # PhobListShutdown (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D57A8 BroadphaseQueryCells [V]  # BroadphaseQueryCells (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+001D5A28 PhobListRemove [V]  # PhobListRemove (src/mmo_entity_pools.cpp; EOD_DIFF)
 001D5AA0 RaceFrame_1D5AA0 [I]  # src/decomp/race_frame.cpp
+001D5AF0 PhobListInsert [V]  # PhobListInsert (src/mmo_entity_pools.cpp; EOD_DIFF)
+001D5B60 PhobListGetCell [V]  # PhobListGetCell (src/mmo_entity_pools.cpp; EOD_DIFF)
 001D5C08 RaceFrame_1D5C08 [I]  # src/decomp/race_frame.cpp; uses "pgfx_handler: Unrecognized event type %d"
 001D5D30 RaceFrame_1D5D30 [I]  # src/decomp/race_frame.cpp
 001D5D40 RaceFrame_1D5D40 [I]  # src/decomp/race_frame.cpp
@@ -3493,6 +3643,7 @@
 001D9F58 Referee_1D9F58 [I]  # src/decomp/referee.cpp
 001D9F98 Referee_1D9F98 [I]  # src/decomp/referee.cpp
 001D9FD8 Referee_1D9FD8 [I]  # src/decomp/referee.cpp
+001DA018 EventMasterHasFlashingLight [V]  # EventMaster::HasFlashingLight dispatch, multi-target siren/lights (src/decomp_asymmetric_events.cpp; EOD_DIFF)
 001DA058 Referee_1DA058 [I]  # src/decomp/referee.cpp
 001DA0B0 Referee_1DA0B0 [I]  # src/decomp/referee.cpp
 001DA0F0 Referee_1DA0F0 [I]  # src/decomp/referee.cpp
@@ -3509,7 +3660,10 @@
 001DA388 Referee_1DA388 [I]  # src/decomp/referee.cpp
 001DA3E0 Referee_1DA3E0 [I]  # src/decomp/referee.cpp
 001DA418 Referee_1DA418 [I]  # src/decomp/referee.cpp
+001DA468 ContestNotifyCarImpaired [V]  # ContestNotifyCarImpaired (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
 001DA4A0 Referee_1DA4A0 [I]  # src/decomp/referee.cpp
+001DA4E8 EventIsOver [I]  # is the event over (src/event_contract.cpp; EOD_DIFF)
+001DA528 EventCarStillIn [I]  # is this car still in the event (src/event_contract.cpp; EOD_DIFF)
 001DA580 Referee_1DA580 [I]  # src/decomp/referee.cpp
 001DA5D8 Referee_1DA5D8 [I]  # src/decomp/referee.cpp
 001DA5E8 Referee_1DA5E8 [I]  # src/decomp/referee.cpp
@@ -3554,12 +3708,21 @@
 001DADE0 Referee_1DADE0 [I]  # src/decomp/referee.cpp
 001DADF0 Referee_1DADF0 [I]  # src/decomp/referee.cpp
 001DAE28 Referee_1DAE28 [I]  # src/decomp/referee.cpp; uses "alarm_event"
+001DAE68 TrailerCarSetupTether [V]  # TrailerCarSetupTether (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DB158 Hitch_1DB158 [I]  # src/decomp/hitches.cpp
 001DB268 Hitch_1DB268 [I]  # src/decomp/hitches.cpp
+001DB2B0 TrailerCarGetPartnerSlot [V]  # TrailerCarGetPartnerSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001DB2D8 TrailerCarToGlobalParticipantSlot [V]  # TrailerCarToGlobalParticipantSlot (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001DB300 TrailerCarIsHitchBroken [V]  # TrailerCarIsHitchBroken (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DB330 Hitch_1DB330 [I]  # src/decomp/hitches.cpp
+001DB360 TrailerCarBreakHitch [V]  # TrailerCarBreakHitch (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DB398 Hitch_1DB398 [I]  # src/decomp/hitches.cpp; uses "trlr_car"
 001DB428 Flagpole_1DB428 [I]  # src/decomp/flagpole.cpp
+001DB438 TrailerCarStep [V]  # TrailerCarStep (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001DB9B0 TrailerCarReglueReset [V]  # TrailerCarReglueReset (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
+001DB9E0 TrailerCarInitHitchOrChainAnchors [V]  # TrailerCarInitHitchOrChainAnchors (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DBCA0 Flagpole_1DBCA0 [I]  # src/decomp/flagpole.cpp
+001DBCD8 TrailerCarReglueToPartner [V]  # TrailerCarReglueToPartner (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 001DBFA8 Flagpole_1DBFA8 [I]  # src/decomp/flagpole.cpp
 001DBFF8 Flagpole_1DBFF8 [I]  # src/decomp/flagpole.cpp; uses "FlagpoleMgr"
 001DC030 Flagpole_1DC030 [I]  # src/decomp/flagpole.cpp; uses "FlagPole"
@@ -3590,6 +3753,7 @@
 001DD760 Mass_1DD760 [I]  # src/decomp/car_masses.cpp
 001DE0D0 Mass_1DE0D0 [I]  # src/decomp/car_masses.cpp
 001DE580 Mass_1DE580 [I]  # src/decomp/car_masses.cpp
+001DE7B0 ChassisSweptBoxCollide [V]  # ChassisSweptBoxCollide / VehiclePhysicsStep as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); resolves swept chassis boxes against mounted portable map triangles
 001DF480 Mass_1DF480 [I]  # src/decomp/car_masses.cpp
 001DF9A0 DeformResetMeshVertices [I]  # Resets deformed car mesh vertices and bone offsets to rest state -> docs/NASCAR_A2_RECOVERY.md
 001E0558 Panel_1E0558 [I]  # src/decomp/panels.cpp
@@ -3778,6 +3942,7 @@
 00202BE0 Award_202BE0 [I]  # src/decomp/awards.cpp; uses "dmg_car_info"
 00202C18 Award_202C18 [I]  # src/decomp/awards.cpp
 00202D70 Award_202D70 [I]  # src/decomp/awards.cpp
+00202DA8 ContestAwardDamageCredit [V]  # ContestAwardDamageCredit (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
 00202FB0 Award_202FB0 [I]  # src/decomp/awards.cpp
 00203150 Feat_203150 [I]  # src/decomp/feats.cpp
 002031C0 Feat_2031C0 [I]  # src/decomp/feats.cpp
@@ -3817,7 +3982,9 @@
 00204CA8 Feat_204CA8 [I]  # src/decomp/feats.cpp; uses "value"
 00204F68 Feat_204F68 [I]  # src/decomp/feats.cpp; uses "common.res/feats.val", "feat", "map"
 00205218 FeatsUnlockAllCheats [V]  # Writes 0xFFFFFFFF to g_FeatCheatUnlockMask (0x003D18E4) -> docs/GAMEPLAY_MODS_RE.md
+00205230 FeatMarkDone [I]  # a feat is done: the Career win is kept in the honest record (src/special_events.cpp)
 00205368 FeatsGetCompletedUnion [V]  # Returns union of completed feat bits across career/profile -> docs/GAMEPLAY_MODS_RE.md
+00205388 FeatsTestAll [I]  # the eight feat tests: checked at every race end against the honest record (src/special_events.cpp)
 0020D220 MRAnimCreate [V]  # Creates skeletal animation instance ("mrAnim: num_bones < 60"); checked by EOD_HEAP_CHECK -> docs/INDEX.md
 0020E198 RaceFrame_20E198 [I]  # src/decomp/race_frame.cpp
 0020E1A0 RaceFrame_20E1A0 [I]  # src/decomp/race_frame.cpp
@@ -3846,6 +4013,7 @@
 0020FD48 SceneCreateCarAndWeapons [V]  # Constructs visual/physics car scene and attaches weapons; wrapped for AI Battle bots -> docs/BATTLE_RECOVERY.md
 00211318 ViewGetLodDistanceFactor [V]  # Returns view-count LOD distance multiplier from 0x004062A8 ({1, 1, 2, 2}) -> docs/LOD_CULLING_INVESTIGATION.md
 00211378 ViewGetActiveViewportCount [V]  # Returns active split-screen viewport count (g_ActiveViewportCount at 0x003D1A74) -> docs/LOD_CULLING_INVESTIGATION.md
+00212500 WheelGroundQuery [V]  # WheelGroundQuery as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); merges portable map triangle samples into native wheel ground query
 00212808 DrawDistanceApplyOption [V]  # Maps draw_distance option (0/1/2) to 1150/725/300 at g_DrawDistanceFar (0x00495D58) -> docs/LOD_CULLING_INVESTIGATION.md
 00212B58 CameraBuildViewportProjection [V]  # Configures per-viewport near/far plane and fog range; wrapped for 2P/Horizon draw distance -> docs/LOD_CULLING_INVESTIGATION.md
 00212DB0 DrawDistanceGetFar [V]  # Returns g_DrawDistanceFar (0x00495D58) -> docs/LOD_CULLING_INVESTIGATION.md
@@ -3861,6 +4029,7 @@
 00213260 RaceFrame_213260 [I]  # src/decomp/race_frame.cpp
 00213270 RaceFrame_213270 [I]  # src/decomp/race_frame.cpp
 00213450 RaceFrame_213450 [I]  # src/decomp/race_frame.cpp
+002134A0 CarMgrInit [I]  # CarMgrInit: CarMgr::info sized for the grid (src/car_slots.cpp, battle_layout.h kCarMgr*)
 00213578 RaceFrame_213578 [I]  # src/decomp/race_frame.cpp
 00213588 RaceFrame_213588 [I]  # src/decomp/race_frame.cpp
 002135D0 RaceFrame_2135D0 [I]  # src/decomp/race_frame.cpp
@@ -3891,7 +4060,10 @@
 00213FE0 RaceFrame_213FE0 [I]  # src/decomp/race_frame.cpp
 00213FE8 RaceFrame_213FE8 [I]  # src/decomp/race_frame.cpp
 00214678 GrafTrackLoad [V]  # Loads track.grf and relocates its mlists; wrapped: DrawDistance scales each LOD group's final cutoff -> docs/LOD_CULLING_INVESTIGATION.md
+002149E8 TrackRenderTeardown [V]  # TrackRenderTeardown / legacy DetachTrailer symbol (src/decomp_race_trailer_chain.cpp; EOD_DIFF)
 00214B68 WorldFrameRender [I]  # WorldFrameRender: mlist calc and world passes 0..4 around the queued frame -> docs/NATIVE_RENDERER.md
+00217220 GetGlobalDynamicCollisionMask [V]  # GetGlobalDynamicCollisionMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+00217240 QueryDynamicOverlayGround [V]  # QueryDynamicOverlayGround (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 00217DF0 VisualCarInit [V]  # Initializes visual car struct (+0x74 handles, +0xF8 LOD records, +0x21C/+0x220/+0x224 pointers) -> docs/LOD_RUNTIME.md
 002189C8 VisualCarSubmitModel [V]  # Selects active LOD handle from +0x21C[+0x54C] and submits to renderer -> docs/LOD_CULLING_INVESTIGATION.md
 00218C38 VisualCarSubmitWheelsAndParts [V]  # Submits car wheels, windows, and detachable parts for selected LOD -> docs/LOD_CULLING_INVESTIGATION.md
@@ -3900,17 +4072,49 @@
 0021C130 VisualCarCloneShared [V]  # Clones visual car object aliasing shared model handles (+0x74) and LOD table (+0xF8) -> docs/LOD_RUNTIME.md
 0021C370 VisualCarUpdateTransforms [V]  # Walks the visual-car roster and updates each transform -> docs/LOD_RUNTIME.md
 0021C6E0 VisualCarSelectLodIndex [V]  # Computes camera distance and selects LOD index (+0x54C) for a single visual car -> docs/LOD_RUNTIME.md
+00220740 LooseWheelDraw [I]  # detached and showroom wheels: painted rims take the owning car's paint (src/hle_paintkit.cpp)
 00220788 WheelSelectSlowOrFastModel [V]  # Chooses 3D slow wheel mesh vs card fast wheel by speed/LOD; wrapped for Cup wheels -> docs/NASCAR_CUP_WHEELS.md
+00221B18 FlareSourceAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221CC8 FogColorAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D08 SunIntensityAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D48 ShadowColorAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221D88 AmbientColorAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221DC8 SunAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00221E00 SkyAlloc [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002224C0 FlareSourceInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223488 FogColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002234E0 FogColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223520 SunIntensityApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223548 SunIntensityInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002235D8 ShadowColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002235F8 ShadowColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223638 AmbientColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223678 AmbientColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002236A8 SunDraw [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002236B0 SunApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002237D8 SunInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 00223800 SkyDestroy [I]  # SkyDestroy (vtable 0x408318 slot 2) -> docs/NATIVE_RENDERER.md
 00223858 SkyDraw [I]  # SkyDraw: dome parts through the draw queue -> docs/NATIVE_RENDERER.md
+00223A50 SkyInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00227830 ScolGetSectorDynamicMask [V]  # ScolGetSectorDynamicMask (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+00227878 ScolQueryStaticGroundFast [V]  # ScolQueryStaticGroundFast (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+00227950 ScolQueryStaticGround [V]  # ScolQueryStaticGround (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
+00227A18 ScolQueryHeightOnly [V]  # ScolQueryHeightOnly (src/decomp_mmo_broadphase_scol.cpp; EOD_DIFF)
 00227EE8 ChickenWeaponCreateForCar [V]  # Constructs and registers a chicken launcher for car slot -> docs/BATTLE_RECOVERY.md
 0023C400 LoadEngineSound [I]  # Loads retail engine parameters or the NASCAR ESFX override -> docs/NASCAR_HOLISTIC_LIFECYCLE_AUDIT.md
 0023C8D0 MixEngineSound [I]  # Updates the running car engine mix -> docs/NASCAR_HOLISTIC_LIFECYCLE_AUDIT.md
+00257630 IncidentMonitorTick [V]  # IncidentMonitorTick (src/decomp_session_eve.cpp; EOD_DIFF)
+00266AD8 IncidentEvaluateAndTriggerCrashCam [V]  # IncidentEvaluateAndTriggerCrashCam (src/decomp_session_eve.cpp; EOD_DIFF)
+00267310 IncidentIsHumanCar [V]  # IncidentIsHumanCar (src/decomp_session_eve.cpp; EOD_DIFF)
 00270C10 MenuRun [I]  # Runs one menu screen to a result; wrapped to auto-answer the Arcade single/multi prompt for online events -> docs/NETPLAY_STATE_SYNC.md
 002A1298 MainMenuUpdate [V]  # Main menu state machine; wrapped by EOD_DIRECT_START -> docs/INDEX.md
+002A2C98 GameDoSingle [V]  # GameDoSingle (src/decomp_session_eve.cpp; EOD_DIFF)
+002A3220 GameDoHeadToHead [V]  # GameDoHeadToHead (src/decomp_session_eve.cpp; EOD_DIFF; RT-13 2P split-screen online)
 002A75E0 SinglePlayerCarSelectUpdate [V]  # Action/Single car selection screen; wrapped by EOD_DIRECT_START -> docs/INDEX.md
+002A7B10 CarScreenListA [I]  # src/mod_cars.cpp: the native car screens list the disc's cars only
 002A8EF0 CarChooseSetLabel [V]  # Stores the text pointer at a0+4; wrapped for the Arcade paint-label badge -> docs/UI_MENU_ENGINE.md
 002B6DB8 CheatExecuteMasterUnlock [V]  # Master unlock helper calling track, feat, Eve, and Dare unlock routines -> docs/GAMEPLAY_MODS_RE.md
+002B99C8 CarScreenListB [I]  # see src/mod_cars.cpp
 002BEC08 TitleScreenUpdate [V]  # Title screen update; wrapped by EOD_DIRECT_START -> docs/INDEX.md
 002C0BB8 ArcadeSingleOrMultiPromptScreen [I]  # Main menu ACTION: s_and_m.lyt 'single / multi' prompt (MenuRun call at 0x2C0DC0 returns 1 = single, 4 = multi, -1 = back), then GameDoSingle; auto-answered single for online events -> docs/NETPLAY_STATE_SYNC.md
 002C1224 CareerStripMasterCheatBit [V]  # Clears bit 0 of g_CheatMask (0x003C4190) on Career entry -> docs/GAMEPLAY_MODS_RE.md
@@ -3918,6 +4122,9 @@
 002C2188 LoadingScreenMenuProgress [V]  # Front-end/menu archive loading progress callback (0x004AF6C0); wrapped for NVMe turbo loading -> docs/INDEX.md
 002C7340 SinglePlayerTrackSelectUpdate [V]  # Action/Single track selection screen; wrapped by EOD_DIRECT_START -> docs/INDEX.md
 002CD418 CareerUnlockAllVenueEves [V]  # Unlocks all Eve events across Career venues -> docs/GAMEPLAY_MODS_RE.md
+002D4698 PaintShopSaveLegacyPant [I]  # PaintShopSaveLegacyPant: no-op, skips legacy 256x256 PS2 Pant memory card bake (src/hle_paintkit.cpp)
+002D5180 PaintShopMenuLoop [I]  # PaintShopMenuLoop: replaces legacy pkit_*.lyt MenuRun loop with native C++20 Paint Studio rendering f_002AE250(model_control) (src/hle_paintkit.cpp)
+002D5760 PaintShopRun [I]  # PaintShopRun: wraps retail indoor 3D Paint Garage loader/teardown (paintkit.res/paint.mod + car) and restores saved liveries on Homebase reload (src/hle_paintkit.cpp)
 002D58E8 CareerFreeRoamRun [V]  # Runs Career dirt free-roam / challenge driving loop; wrapped by EOD_CAREER_EVE -> docs/CAREER_UNLOCKS.md
 002DED18 AutoShopPurchasePart [V]  # Validates and purchases an upgrade part; wrapped by MultiStageUpgrades -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002DFDF8 AutoShopGetClassPartMask [V]  # Returns 32-bit part eligibility bitmask for chassis class -> docs/CAREER_UPGRADES_DECOMPILATION.md
@@ -3930,14 +4137,24 @@
 002E1960 CDBupgr_AddPart [V]  # Appends installed part record to CDBupgr -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1BB0 CareerGetGarageCarCount [V]  # Returns number of cars currently owned in garage -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1BC0 CareerAddCarToGarage [V]  # Allocates and initializes new 0x300-byte garage slot -> docs/CAREER_UPGRADES_DECOMPILATION.md
+002E1D18 CareerGarageGetSlotVehicleId [I]  # CareerGarageGetSlotVehicleId: returns valid vehicle_id for extended garage slots 4..15 (src/career_upgrades.cpp)
 002E2708 AutoShopGetVehicleStats [V]  # Computes ratings and applies +1 per installed category -> docs/CAREER_UPGRADES_DECOMPILATION.md
+002E2C20 DAVMapLoadCustom [I]  # DAVMapLoadCustom (Malt Shop / Troy's Place): relocate retail 0xF8 custom roster into grown 0x888 DAVMap (src/hle_career.cpp)
 002E35F0 AutoShopSetAvailable [V]  # Builds 5-slot dealer stock array at 0x00497254; wrapped by AllCars with L1/R1 paging -> docs/CAREER_UNLOCKS.md
 002E3BC8 CareerCalcTradeInDepreciation [V]  # Computes 10% trade-in depreciation; wrapped by FreeSwap to return 0 -> docs/CAREER_UNLOCKS.md
 002E3E70 CareerGetOwnedCarResaleValue [V]  # Computes 90% resale value of owned car; wrapped by FreeSwap for 100% refund -> docs/CAREER_UNLOCKS.md
 002E5200 CareerIsEveRankEligible [V]  # Tests whether player rank qualifies for an Eve; wrapped by OpenCareer -> docs/CAREER_UNLOCKS.md
 002E5758 CareerLoadChallengesVal [V]  # Loads challenges.val / home_challenges.val into 0x003CD910; wrapped by OpenCareer -> docs/CAREER_UNLOCKS.md
 002E6C78 CareerApplyPostEveRank [V]  # Applies new player rank after an Eve; wrapped by CareerRank to prevent forced retirement -> docs/CAREER_UNLOCKS.md
+002E8D20 EngineSmokeUpdate [V]  # EngineSmokeUpdate (src/decomp_vehicle_interactions.cpp; EOD_DIFF)
+002F10D0 ParticleStep [I]  # ParticleStep: native simulation step, fmod angle wrap (a huge/non-finite angle hung the retail loop)
 00304D50 FlareRender [I]  # FlareRender: sun glare & point-light flares (src/native_shadows_flares.cpp) -> docs/NATIVE_RENDERER.md
+003052F0 FlareSourceAppend [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00305350 SunFlareSetEnabled [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00305360 SunFlareSetIntensity [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+003053C0 SunFlareSetColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0030AA00 ShadowSetAlphaFromColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0030AA10 ShadowSetDirection [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 0030AD28 Fire_30AD28 [I]  # src/decomp/fire.cpp
 0030AE30 Fire_30AE30 [I]  # src/decomp/fire.cpp
 0030AEA0 Fire_30AEA0 [I]  # src/decomp/fire.cpp
@@ -4056,7 +4273,15 @@
 00326188 WaterCreate [I]  # WaterCreate(pos, axis a, axis b): only with one view; SplitScreenParity creates it in split screen too (P8) -> docs/NATIVE_RENDERER.md
 00331DF0 Panic [V]  # Fatal error handler panic(fmt, ...); logs message and halts -> docs/INDEX.md
 00331E48 DebugPrintf [V]  # Retail stripped debug printf(fmt, ...); replaced by runtime logger (--log game) -> docs/INDEX.md
+00335518 PadGetConnectedCount [I]  # connected controller count: the seats joined in the Unified UI
 00337718 TimerGetMs [V]  # Returns elapsed timer milliseconds; wrapped to skip artificial post-load & memory card wait loops -> docs/INDEX.md
+00338588 MemCardSystemCheckSpace [I]  # MemCardSystemCheckSpace: clears no-space flag [0x4B26F4]=0, returns immediately (src/hle_career.cpp)
+003386B8 MemCardAutoLoad [I]  # MemCardAutoLoad: loads <user_data_root>/saves/profile.json with legacy migration (src/hle_career.cpp)
+00338850 MemCardLoad [I]  # MemCardLoad: loads <user_data_root>/saves/profile.json into EE sections (src/hle_career.cpp)
+00338F88 MemCardSave [I]  # MemCardSave: saves EE sections to <user_data_root>/saves/profile.json (src/hle_career.cpp)
+00339A30 MemCardCheckState [I]  # MemCardCheckState: 3 if valid profile.json or migratable legacy save, 2 otherwise (src/hle_career.cpp)
+00339F58 MemCardModal [I]  # MemCardModal funnel: suppresses all 11 legacy PS2 Memory Card modals (src/hle_career.cpp)
+0033A110 MemCardIconCheck [I]  # icon.sys existence/size check: returns 1 unconditionally (src/hle_career.cpp)
 0033D408 StrmMountArchive [V]  # Mounts stream archive ("strm: '%s' not found") -> docs/INDEX.md
 0033D4F8 StrmFindFile [V]  # Looks up file path in mounted stream TOC; wrapped for mod overlay & missing-file log -> docs/INDEX.md
 0033D8E8 StrmOpenFile [V]  # Opens stream file handle by TOC index -> docs/INDEX.md
@@ -4082,13 +4307,22 @@
 0034D088 RenderQueueFreePool [I]  # Releases the model table and draw-record pool -> docs/EE_RENDER_SUBMISSION.md
 0034D1F8 RenderQueueAllocatePool [I]  # Allocates the model table and draw-record pool and clears the buckets -> docs/EE_RENDER_SUBMISSION.md
 0034D328 DisplaySetAspectMode [V]  # Sets aspect mode (0=4:3, 1=16:9 widescreen, 2=letterbox) and xScale at 0x003DD658 -> docs/NATIVE_CAMERA_ASPECT.md
+0034D8A0 ViewportSet [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 0034E308 FrustumTestSphere [V]  # Tests world sphere (center $a0, radius $f12) against camera frustum -> docs/LOD_CULLING_INVESTIGATION.md
 0034E530 ProjectionSetPerspective [V]  # Computes perspective projection matrix, near/far (0x004CD370), and frustum tangents -> docs/NATIVE_CAMERA_ASPECT.md
+0034E848 FogSetColorPacked [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E868 CommitSunDirectionAndIntensity [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E880 SetSunDirection [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E8A8 SetDirectionalLightColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0034E8D0 PillarboxDraw [I]  # Paint Studio pillarbox skip: clears a0 when Paint Studio is active (src/hle_paintkit.cpp)
 0034EE70 SphereImmSubmit [I]  # SphereImmSubmit(obj*) -> docs/NATIVE_RENDERER.md
 0034EEB8 SphereImmSubmitTransformed [I]  # SphereImmSubmitTransformed(obj*, mat*) -> docs/NATIVE_RENDERER.md
+0034F570 SetLightIntensity [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0034F5A0 SetAmbientColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 0034F620 ProjectionGetFovLodScale [V]  # Returns tan(ref_fov/2)/tan(cur_fov/2) LOD distance compensation -> docs/LOD_CULLING_INVESTIGATION.md
 0034FA98 CameraCalcDistanceToPoint [V]  # Returns Euclidean distance from active camera (0x004CD31C) to world point -> docs/LOD_CULLING_INVESTIGATION.md
 00352D28 TextureSubsystemInit [V]  # Initializes GS texture manager and allocates mip0 streaming cache (0x64000 bytes) -> docs/TEXTURE_FORMAT_NOTES.md
+00353470 TextureSlotNoteDistance [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 003537F0 TextureRegisterHiResMip0 [V]  # Registers loaded .tm0 hi-res texture payload with texture cache entry -> docs/LOD_CULLING_INVESTIGATION.md
 003543D0 TextureMip0PoolInit [V]  # Allocates ring buffer for on-demand .tm0 high-res mip0 textures (0x004A9830) -> docs/TEXTURE_FORMAT_NOTES.md
 003545B8 TextureLoadHiResTm0 [V]  # Streams .tm0 high-res mip0 companion for a .tex texture -> docs/LOD_CULLING_INVESTIGATION.md
@@ -4107,10 +4341,18 @@
 0035CD28 Vu1WriteMatrixPacket [I]  # matrix packet (VU1 TOPS+0..6) -> docs/NATIVE_RENDERER.md
 0035D170 ShadowEmitBatchPass [I]  # ShadowEmitBatchPass: emit matrix + shadow batch DMA REF (src/native_shadows_flares.cpp) -> docs/NATIVE_RENDERER.md
 0035D298 ShadowEmitBatch [I]  # emit one shadow batch -> docs/NATIVE_RENDERER.md
+0035D710 GsSyncPollCopyA [I]  # idle loop on the draw-done word 0x3E57F0
+0035D898 GsSyncPollCopyB [I]  # idle loop on the draw-done word 0x3E57F0
 0035DBD8 BonePaletteWrite [I]  # BonePaletteWrite (src/bone_pose.cpp, readable C++; EOD_DIFF checks it) -> docs/NATIVE_RENDERER.md
 0035DD28 DentOffsetWrite [I]  # DentOffsetWrite: car dent offsets to VU1 0x90 (src/bone_pose.cpp, readable C++; EOD_DIFF) -> docs/NATIVE_RENDERER.md
 0035DEE0 WorldPacketBegin [I]  # WorldPacketBegin(qwc) -> docs/NATIVE_RENDERER.md
 0035DF10 ImmediateBegin [I]  # ImmediateBegin(numVerts) (VU1 0x0270) -> docs/NATIVE_RENDERER.md
+0035E200 Vu1SetViewport [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E388 Vu1SetDirectionalLightColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E3F0 Vu1SetLightDirection [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E420 Vu1SetAmbientColor [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+0035E518 GsSyncPollCopyC [I]  # idle loop on the draw-done word 0x3E57F0
+0035E718 GsSyncPollCopyD [I]  # idle loop on the draw-done word 0x3E57F0
 0035F9A0 TextureBindBuild [I]  # Builds a VIF texture binding from the game texture and mip records -> docs/EE_RENDER_SUBMISSION.md
 0035FC40 TextureUploadBuild [I]  # palette or mip transfer from 0x35EEA8 (src/native_texture_upload.cpp) -> docs/EE_RENDER_SUBMISSION.md
 00360E18 GsStateInit [I]  # GS state init: publishes its fog constants to the native feed (src/native_fog.cpp) -> docs/NATIVE_RENDERER.md
@@ -4151,6 +4393,7 @@
 003702F0 AutoShopUpdateSelection [V]  # Per-frame AutoShop car list update; wrapped to turn dealer pages on L1/R1 -> docs/CAREER_UNLOCKS.md
 00370608 DealerBuySelected [V]  # Buy screen: trade/pay flow for the highlighted car (a1 = row); returns nonzero when a car was bought; wrapped for dealer paging -> docs/CAREER_UNLOCKS.md
 00370DD8 DealerGetSlotForCar [V]  # Maps vehicle to dealer yard slot without panicking -> docs/CAREER_UNLOCKS.md
+003711E8 ChooseEve [I]  # ChooseEve: runs retail ChooseEve natively for offline Career (src/hle_career.cpp)
 00381BB8 ResetEE [V]  # PS2SDK syscall 0x01
 00381BC8 SetGsCrt [V]  # PS2SDK syscall 0x02 (interlace, display mode, frame/field)
 00381BD8 Exit [V]  # PS2SDK syscall 0x04
@@ -4163,8 +4406,10 @@
 00381CC8 _DisableIntc [V]  # PS2SDK syscall 0x15
 00381CD8 _EnableDmac [V]  # PS2SDK syscall 0x16
 00381CE8 _DisableDmac [V]  # PS2SDK syscall 0x17
+00381D40 MinimapDraw [I]  # live PS2 minimap/radar draw: rollover-safe XZ projection & bounds capture (BUG-014)
 00382198 TerminateThread [V]  # PS2SDK syscall 0x25
 00382218 ChangeThreadPriority [V]  # PS2SDK syscall 0x29
+00382228 MinimapDrawIcon [I]  # live PS2 minimap/radar icon draw: strict bounding-box clamping (BUG-014)
 00382238 RotateThreadReadyQueue [V]  # PS2SDK syscall 0x2B
 00382278 GetThreadId [V]  # PS2SDK syscall 0x2F
 003822A8 SleepThread [V]  # PS2SDK syscall 0x32

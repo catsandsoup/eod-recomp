@@ -29,6 +29,7 @@
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "../src/battle_driver.h"
 #include "../src/battle_layout.h"
+#include "../src/editor/editor_mcp_bridge.h"
 #include "../src/live_link.h"
 #include "../src/netplay_car.h"
 #include "../src/netplay_trace.h"
@@ -58,6 +59,15 @@ namespace motion_watch {
 const Car &car(uint32_t) { static const Car none; return none; }
 const Clock &clock() { static const Clock none; return none; }
 void reset() {}
+}
+// The editor itself is not linked here: record what live_link hands to the bridge and answer it.
+static struct { std::string request; int timeout_ms = 0; std::string reply; } s_editor;
+namespace eod::editor {
+std::string submit_editor_mcp_json(const std::string &request_json, int timeout_ms) {
+    s_editor.request = request_json;
+    s_editor.timeout_ms = timeout_ms;
+    return s_editor.reply;
+}
 }
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
@@ -679,6 +689,21 @@ int main(int argc, char **argv) {
         CHECK(s_world.last_click_x == 640 && s_world.last_click_y == 360 && s_world.last_click_btn == 1);
         Json r_click_bad = rpc(cli, {{"id", 28}, {"cmd", "ui.click"}, {"x", 100}});
         CHECK(!r_click_bad.value("ok", true));
+
+        // 12. editor.*: the whole request reaches the editor bridge, and its answer comes back
+        s_editor.reply = R"({"ok":true,"id":999,"regions":3})";
+        Json r_editor = rpc(cli, {{"id", 29}, {"cmd", "editor.inspect"}, {"depth", 2}});
+        CHECK(r_editor.value("ok", false) && r_editor.value("id", 0) == 29 && r_editor.value("regions", 0) == 3);
+        const Json forwarded = Json::parse(s_editor.request, nullptr, false);
+        CHECK(forwarded.is_object() && forwarded.value("cmd", "") == "editor.inspect" && forwarded.value("depth", 0) == 2);
+        CHECK(s_editor.timeout_ms == 5000);
+        s_editor.reply = R"({"ok":false,"error":"nothing open"})";
+        Json r_cook = rpc(cli, {{"id", 30}, {"cmd", "editor.recook_and_drive"}});
+        CHECK(!r_cook.value("ok", true) && r_cook.value("error", "") == "nothing open");
+        CHECK(s_editor.timeout_ms == 25000);
+        s_editor.reply = "not json";
+        Json r_editor_bad = rpc(cli, {{"id", 31}, {"cmd", "editor.inspect"}});
+        CHECK(!r_editor_bad.value("ok", true));
 
         close_client(cli);
     } catch (const std::exception &e) {
