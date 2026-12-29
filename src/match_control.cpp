@@ -212,6 +212,14 @@ void look() {
         c.health = std::clamp(1 - rf(car + kDamage), 0.0f, 1.0f);
         if (!c.in) s.obstacles.push_back({c.at, 2.4f});
     }
+    // Chickens on their way: the original drivers never look for them (no use of the weapon list in src/decomp/ai_*.cpp).
+    const uint32_t weapons = std::min(ee_r32(battle_layout::kWeaponRegistryCount), battle_layout::kMaxCars);
+    for (uint32_t i = 0; i < weapons; ++i) {
+        const uint32_t weapon = ee_r32(battle_layout::kWeaponRegistry + i * 12 + 8), body = weapon - chicken_weapon::kInterface;
+        if (weapon <= chicken_weapon::kInterface || !chicken_weapon::valid(body, 0x228) || ee_r32(weapon) != 0x3F9528u || !ee_r32(body + 0x1F4)) continue;
+        const ai::Obstacle chicken{{rf(body + 0x88), rf(body + 0x90)}, 3, {rf(body + 0x104), rf(body + 0x10C)}};
+        if (std::isfinite(chicken.at.x + chicken.at.z + chicken.velocity.x + chicken.velocity.z)) s.obstacles.push_back(chicken);
+    }
     s.zones.clear();
     for (const match::Zone &z : s.match.rules().zones) s.zones.push_back(z.shape);
 }

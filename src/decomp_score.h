@@ -34,6 +34,12 @@ inline const std::vector<Block> &shared() {
         {"Lap rules", {{0x1B4000, 0x1BC400}}},
         {"Referee and start grid", {{0x1511F0, 0x151D08}, {0x1D9200, 0x1DAE68}}},
         {"Arena rules and AI", {{0x13F1E8, 0x145B78}}},
+        {"Moving bodies", {{0x17A000, 0x17E000}}},               // pose, forces, impulses, contacts
+        {"Car setup", {{0x184000, 0x188000}}},                   // engine, gears, wheels, a trailer's too
+        {"Car", {{0x188000, 0x18E000}}},                         // controls, damage, wreck, return
+        {"Human driver", {{0x18E000, 0x1919E8}}},
+        {"Collision shapes", {{0x198D10, 0x1A2D20}}},
+        {"Tyres", {{0x1B1000, 0x1B4000}}},
     };
     return all;
 }
@@ -126,6 +132,19 @@ inline nlohmann::json report(const std::filesystem::path &sources, std::string_v
         }
     };
     Json out;
+    // Everything seen running in any race, wherever it lives (config/race_census.txt).
+    Sum seen[2]; std::vector<uint32_t> seen_left;
+    lines(sources / "config/race_census.txt", [&](const std::string &l) {
+        if (!address(l, 0, a) || !size.count(a)) return;
+        Sum &s = seen[a >= 0x214000];
+        const bool ok = done.count(a) != 0;
+        ++s.functions; s.code += size[a];
+        if (ok) ++s.functions_done, s.code_done += size[a];
+        else seen_left.push_back(a);
+    });
+    out["ran in races"] = {{"race code", row(seen[0])}, {"drawing, sound, files and library", row(seen[1])}};
+    if (only == "ran in races") { list_left(out["ran in races"], seen_left); return out; }
+    if (!only.empty()) out = Json();
     for (const Block &b : shared()) {
         Sum s; std::vector<uint32_t> left;
         add(s, b.ranges, &left);

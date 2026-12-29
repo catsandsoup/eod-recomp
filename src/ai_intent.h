@@ -70,7 +70,7 @@ struct Car {
     float health = 1;            // 1 as new, 0 wrecked
 };
 // Something to go round: a wreck, a chicken, a post.
-struct Obstacle { Vec at; float radius = 2; };
+struct Obstacle { Vec at; float radius = 2; Vec velocity; };
 
 struct World {
     float now = 0;                       // seconds; what the last step was is worked out from it

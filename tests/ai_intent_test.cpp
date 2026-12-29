@@ -314,6 +314,37 @@ void intelligence_dodges() {
     std::printf("dodging: %.1f things hit a minute at intelligence 0, %.1f at 1\n", hit[0] / kSeeds, hit[1] / kSeeds);
     CHECK(hit[1] * 3 < hit[0] && hit[1] / kSeeds < 1, "clever %.1f, dull %.1f", hit[1] / kSeeds, hit[0] / kSeeds);
 }
+// A chicken every three seconds, aimed at where the car is about to be. Told of it, a clever driver gets out of the way.
+void dodges_chickens() {
+    int hit[2] = {}, thrown = 0;
+    for (uint32_t seed = 1; seed <= kSeeds; ++seed)
+        for (int k = 0; k < 2; ++k) {
+            Sim s(seed);
+            for (int i = 0; i < 20; ++i) s.line.push_back({42 * std::cos(i * 0.314159f), 42 * std::sin(i * 0.314159f)});
+            s.routes.push_back({s.line, true});
+            Intent lap; lap.want = Want::FollowRoute; lap.speed = 18;
+            s.add({42, 0}, 0, lap, {0.5f, 0.3f, 0.5f, 1.0f, 0.5f});
+            for (int n = 0; n < 20; ++n) {
+                s.run(1.5f);
+                const float a = s.between(-3.1f, 3.1f), flight = 1.5f, round = s.bodies[0].speed / 42 * flight;
+                const Vec from{s.cars[0].at.x + 35 * std::sin(a), s.cars[0].at.z + 35 * std::cos(a)}, to{s.cars[0].at.x * std::cos(round) - s.cars[0].at.z * std::sin(round), s.cars[0].at.z * std::cos(round) + s.cars[0].at.x * std::sin(round)};
+                Obstacle chicken{from, 1, {(to.x - from.x) / flight, (to.z - from.z) / flight}};
+                bool struck = false;
+                for (int f = 0; f < 120; ++f) {
+                    s.objects.assign(k ? 1 : 0, chicken);
+                    s.step();
+                    chicken.at.x += chicken.velocity.x / 60; chicken.at.z += chicken.velocity.z / 60;
+                    struck |= std::hypot(chicken.at.x - s.cars[0].at.x, chicken.at.z - s.cars[0].at.z) < 2.5f;
+                }
+                s.objects.clear();
+                hit[k] += struck;
+                thrown += k;
+            }
+        }
+    std::printf("chickens: of %d thrown, %d hit a driver who is not told, %d one who is\n", thrown, hit[0], hit[1]);
+    CHECK(hit[0] > thrown / 4, "the throws are too easy to miss: %d of %d", hit[0], thrown);
+    CHECK(hit[1] * 2 < hit[0], "told %d, not told %d", hit[1], hit[0]);
+}
 void grudges() {
     int back = 0, forgot = 0;
     for (uint32_t seed = 1; seed <= kSeeds; ++seed)
@@ -517,7 +548,7 @@ void fast_enough() {
 int main() {
     std::vector<std::future<void>> all;
     for (auto *test : {stays_in_zone, comes_back, seeks_zone, flees_role, hunts, defends_zone, escorts, follows_route, characters_differ,
-                       intelligence_dodges, grudges, changes_and_repeats, broken_input, knows_the_ground, drives_round_walls})
+                       intelligence_dodges, dodges_chickens, grudges, changes_and_repeats, broken_input, knows_the_ground, drives_round_walls})
         all.push_back(std::async(std::launch::async, test));
     for (auto &t : all) t.get();
     fast_enough();   // alone, so that the time means something

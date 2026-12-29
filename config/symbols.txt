@@ -1328,11 +1328,94 @@
 00177718 WorldSimulationStep [V]  # Main per-tick world physics and entity simulation step; netplay lockstep boundary -> docs/INDEX.md
 00178670 WorldStepCount [I]  # netplay state sync -> docs/NETPLAY_STATE_SYNC.md
 00179A08 CarGetByParticipantIndex [V]  # Returns Car pointer for participant slot index -> docs/BATTLE_RECOVERY.md
+0017A490 Body_17A490 [I]  # src/decomp/bodies.cpp
 0017A498 SceneObjectUpdateBounds [I]  # Propagates world transform to scene bounding sphere -> docs/BATTLE_RECOVERY.md
+0017A6A8 Body_17A6A8 [I]  # src/decomp/bodies.cpp
+0017A9E8 Body_17A9E8 [I]  # src/decomp/bodies.cpp; uses "Collision volume:  Not supported", "box-volume"
+0017AAA8 Body_17AAA8 [I]  # src/decomp/bodies.cpp
+0017ACE8 Body_17ACE8 [I]  # src/decomp/bodies.cpp
+0017AD08 Body_17AD08 [I]  # src/decomp/bodies.cpp
+0017AD98 Body_17AD98 [I]  # src/decomp/bodies.cpp
+0017AEB8 Body_17AEB8 [I]  # src/decomp/bodies.cpp
+0017AEC0 Body_17AEC0 [I]  # src/decomp/bodies.cpp
+0017AEC8 Body_17AEC8 [I]  # src/decomp/bodies.cpp
+0017AF48 Body_17AF48 [I]  # src/decomp/bodies.cpp
+0017AF50 Body_17AF50 [I]  # src/decomp/bodies.cpp
+0017AF58 Body_17AF58 [I]  # src/decomp/bodies.cpp
 0017AF80 SceneObjectSetPose [V]  # Copies 4x3 pose matrix into object+0x64 and updates scene bounds -> docs/BATTLE_RECOVERY.md
+0017AFF0 Body_17AFF0 [I]  # src/decomp/bodies.cpp
+0017AFF8 Body_17AFF8 [I]  # src/decomp/bodies.cpp
+0017B020 Body_17B020 [I]  # src/decomp/bodies.cpp
+0017B030 Body_17B030 [I]  # src/decomp/bodies.cpp
+0017B050 Body_17B050 [I]  # src/decomp/bodies.cpp
+0017B058 Body_17B058 [I]  # src/decomp/bodies.cpp
+0017B060 Body_17B060 [I]  # src/decomp/bodies.cpp
+0017B068 Body_17B068 [I]  # src/decomp/bodies.cpp
+0017B0A0 Body_17B0A0 [I]  # src/decomp/bodies.cpp
+0017B0A8 Body_17B0A8 [I]  # src/decomp/bodies.cpp
+0017B0B0 Body_17B0B0 [I]  # src/decomp/bodies.cpp
+0017B0B8 Body_17B0B8 [I]  # src/decomp/bodies.cpp
+0017B0C0 Body_17B0C0 [I]  # src/decomp/bodies.cpp
+0017B0C8 Body_17B0C8 [I]  # src/decomp/bodies.cpp
+0017B0D0 Body_17B0D0 [I]  # src/decomp/bodies.cpp
+0017B0D8 Body_17B0D8 [I]  # src/decomp/bodies.cpp
+0017B0E0 Body_17B0E0 [I]  # src/decomp/bodies.cpp
+0017B1C8 Body_17B1C8 [I]  # src/decomp/bodies.cpp
+0017B1D0 Body_17B1D0 [I]  # src/decomp/bodies.cpp
+0017B1D8 Body_17B1D8 [I]  # src/decomp/bodies.cpp
+0017B1E0 Body_17B1E0 [I]  # src/decomp/bodies.cpp
+0017B1E8 Body_17B1E8 [I]  # src/decomp/bodies.cpp
+0017B1F0 Body_17B1F0 [I]  # src/decomp/bodies.cpp
+0017B1F8 Body_17B1F8 [I]  # src/decomp/bodies.cpp
+0017B200 Body_17B200 [I]  # src/decomp/bodies.cpp
+0017B290 Body_17B290 [I]  # src/decomp/bodies.cpp
+0017B298 Body_17B298 [I]  # src/decomp/bodies.cpp
+0017B2C8 Body_17B2C8 [I]  # src/decomp/bodies.cpp
+0017B2E0 Body_17B2E0 [I]  # src/decomp/bodies.cpp
+0017B360 Body_17B360 [I]  # src/decomp/bodies.cpp
+0017B468 Body_17B468 [I]  # src/decomp/bodies.cpp
+0017B470 Body_17B470 [I]  # src/decomp/bodies.cpp
+0017B530 Body_17B530 [I]  # src/decomp/bodies.cpp
+0017B558 Body_17B558 [I]  # src/decomp/bodies.cpp
 0017B708 RigidBodyApplyImpulseAtOffset [V]  # Applies world force/impulse vector at offset on rigid body -> docs/GAMEPLAY_MODS_RE.md
+0017B818 Body_17B818 [I]  # src/decomp/bodies.cpp
 0017B918 ContactRecord [I]  # ContactRecord: contact pool 0x3CE3F0 + 16 per object (src/car_damage.cpp, readable C++; EOD_DIFF) -> docs/NATIVE_RENDERER.md
+0017BA08 Body_17BA08 [I]  # src/decomp/bodies.cpp
+0017BBC0 Body_17BBC0 [I]  # src/decomp/bodies.cpp
+0017CA38 Body_17CA38 [I]  # src/decomp/bodies.cpp
+0017D2C0 Body_17D2C0 [I]  # src/decomp/bodies.cpp
+0017D338 Body_17D338 [I]  # src/decomp/bodies.cpp
+0017D340 Body_17D340 [I]  # src/decomp/bodies.cpp
+0017D370 Body_17D370 [I]  # src/decomp/bodies.cpp
+0017D3A8 Body_17D3A8 [I]  # src/decomp/bodies.cpp; uses "ext_imp_tab"
+0017D470 Body_17D470 [I]  # src/decomp/bodies.cpp
+0017D4C0 Body_17D4C0 [I]  # src/decomp/bodies.cpp
+0017D680 Body_17D680 [I]  # src/decomp/bodies.cpp
+0017D770 Body_17D770 [I]  # src/decomp/bodies.cpp
+0017D860 Body_17D860 [I]  # src/decomp/bodies.cpp
+0017D898 Body_17D898 [I]  # src/decomp/bodies.cpp
+0017D8D8 Body_17D8D8 [I]  # src/decomp/bodies.cpp
+0017D8E0 Body_17D8E0 [I]  # src/decomp/bodies.cpp
+0017D980 Body_17D980 [I]  # src/decomp/bodies.cpp
+0017D990 Body_17D990 [I]  # src/decomp/bodies.cpp
+0017D998 Body_17D998 [I]  # src/decomp/bodies.cpp
+0017D9A0 Body_17D9A0 [I]  # src/decomp/bodies.cpp
+0017D9A8 Body_17D9A8 [I]  # src/decomp/bodies.cpp
+0017D9B0 Body_17D9B0 [I]  # src/decomp/bodies.cpp
+0017D9B8 Body_17D9B8 [I]  # src/decomp/bodies.cpp
+0017D9D0 Body_17D9D0 [I]  # src/decomp/bodies.cpp
+0017D9D8 Body_17D9D8 [I]  # src/decomp/bodies.cpp
+0017D9E0 Body_17D9E0 [I]  # src/decomp/bodies.cpp
+0017D9E8 Body_17D9E8 [I]  # src/decomp/bodies.cpp
+0017D9F0 Body_17D9F0 [I]  # src/decomp/bodies.cpp
+0017D9F8 Body_17D9F8 [I]  # src/decomp/bodies.cpp
+0017DA00 Body_17DA00 [I]  # src/decomp/bodies.cpp
+0017DA38 Body_17DA38 [I]  # src/decomp/bodies.cpp
+0017DA40 Body_17DA40 [I]  # src/decomp/bodies.cpp
+0017DA48 Body_17DA48 [I]  # src/decomp/bodies.cpp
+0017DA50 Body_17DA50 [I]  # src/decomp/bodies.cpp
 0017DA58 ChickenExplosionApplyShockwave [V]  # Applies radial blast damage and physics impulse; wrapped for ChickenForceScale/RadiusScale -> docs/BATTLE_RECOVERY.md
+0017DD38 Body_17DD38 [I]  # src/decomp/bodies.cpp
 0017DE30 WeaponRegistryRegister [V]  # Registers (interface, owner_idx, slot) into g_WeaponRegistry -> docs/BATTLE_RECOVERY.md
 0017DE78 WeaponRegistryQuery [V]  # Looks up registered weapon interface for (owner_idx, slot) -> docs/BATTLE_RECOVERY.md
 0017DFA8 ChickenWeaponAlloc [V]  # Allocates 0x228-byte Ball/chicken projectile object -> docs/BATTLE_RECOVERY.md
@@ -1341,21 +1424,267 @@
 0017E5C8 ChickenWeaponUpdate [V]  # Advances projectile flight, reload state machine, and collision checks -> docs/BATTLE_RECOVERY.md
 0017E718 ChickenWeaponDetonate [V]  # Triggers explosion SFX, particle burst, and radial shockwave at impact point -> docs/BATTLE_RECOVERY.md
 0017EA10 ChickenWeaponInit [V]  # Initializes projectile scene nodes, SFX handles, and weapon registry entry -> docs/BATTLE_RECOVERY.md
+00184098 CarSetup_184098 [I]  # src/decomp/car_setup.cpp
+001840E8 CarSetup_1840E8 [I]  # src/decomp/car_setup.cpp
+001840F8 CarSetup_1840F8 [I]  # src/decomp/car_setup.cpp
+00184138 CarSetup_184138 [I]  # src/decomp/car_setup.cpp
+00184178 CarSetup_184178 [I]  # src/decomp/car_setup.cpp
+001841D8 CarSetup_1841D8 [I]  # src/decomp/car_setup.cpp
+001841E0 CarSetup_1841E0 [I]  # src/decomp/car_setup.cpp
+001841E8 CarSetup_1841E8 [I]  # src/decomp/car_setup.cpp
+001841F0 CarSetup_1841F0 [I]  # src/decomp/car_setup.cpp
+00184200 CarSetup_184200 [I]  # src/decomp/car_setup.cpp
+00184208 CarSetup_184208 [I]  # src/decomp/car_setup.cpp
+00184210 CarSetup_184210 [I]  # src/decomp/car_setup.cpp
+00184218 CarSetup_184218 [I]  # src/decomp/car_setup.cpp
+00184258 CarSetup_184258 [I]  # src/decomp/car_setup.cpp
+00184280 CarSetup_184280 [I]  # src/decomp/car_setup.cpp
+00184360 CarSetup_184360 [I]  # src/decomp/car_setup.cpp
+00184380 CarSetup_184380 [I]  # src/decomp/car_setup.cpp
+00184388 CarSetup_184388 [I]  # src/decomp/car_setup.cpp
+00184390 CarSetup_184390 [I]  # src/decomp/car_setup.cpp
+00184398 CarSetup_184398 [I]  # src/decomp/car_setup.cpp
+001843E0 CarSetup_1843E0 [I]  # src/decomp/car_setup.cpp
+00184400 CarSetup_184400 [I]  # src/decomp/car_setup.cpp
+00184420 CarSetup_184420 [I]  # src/decomp/car_setup.cpp
+00184588 CarSetup_184588 [I]  # src/decomp/car_setup.cpp
+001845A8 CarSetup_1845A8 [I]  # src/decomp/car_setup.cpp
+001845B8 CarSetup_1845B8 [I]  # src/decomp/car_setup.cpp
+001845C8 CarSetup_1845C8 [I]  # src/decomp/car_setup.cpp
+001845D8 CarSetup_1845D8 [I]  # src/decomp/car_setup.cpp
+001846C0 CarSetup_1846C0 [I]  # src/decomp/car_setup.cpp; uses "steer_dead_spot", "throttle_dead_spot", "brake_dead_spot"
+00184FB8 CarSetup_184FB8 [I]  # src/decomp/car_setup.cpp
+00184FC0 CarSetup_184FC0 [I]  # src/decomp/car_setup.cpp
+00184FC8 CarSetup_184FC8 [I]  # src/decomp/car_setup.cpp
+00184FE0 CarSetup_184FE0 [I]  # src/decomp/car_setup.cpp
+00185008 CarSetup_185008 [I]  # src/decomp/car_setup.cpp
+00185010 CarSetup_185010 [I]  # src/decomp/car_setup.cpp
+00185018 CarSetup_185018 [I]  # src/decomp/car_setup.cpp; uses "power_max", "torque_max", "power_rpm"
+00185200 CarSetup_185200 [I]  # src/decomp/car_setup.cpp
+00185248 CarSetup_185248 [I]  # src/decomp/car_setup.cpp
+00185300 CarSetup_185300 [I]  # src/decomp/car_setup.cpp; uses "car: forcing normal damage instead of fu", "car: player_damage_mode = %d"
+00185370 CarSetup_185370 [I]  # src/decomp/car_setup.cpp
+00185390 CarSetup_185390 [I]  # src/decomp/car_setup.cpp
+00185470 CarSetup_185470 [I]  # src/decomp/car_setup.cpp; uses "chase_camera_dist", "rdtrdmg.sfx", "chase_camera_height"
+00186250 CarSetup_186250 [I]  # src/decomp/car_setup.cpp; uses "wheel", "car-volume", "car_box"
 00186DC8 BuildTransmissionShiftTable [I]  # Builds shift data before the NASCAR transmission override -> docs/NASCAR_HOLISTIC_LIFECYCLE_AUDIT.md
+00187168 CarSetup_187168 [I]  # src/decomp/car_setup.cpp
+00187210 CarSetup_187210 [I]  # src/decomp/car_setup.cpp
+00187248 CarSetup_187248 [I]  # src/decomp/car_setup.cpp
+00187708 CarSetup_187708 [I]  # src/decomp/car_setup.cpp
+001877C8 CarSetup_1877C8 [I]  # src/decomp/car_setup.cpp
+00187BC8 CarSetup_187BC8 [I]  # src/decomp/car_setup.cpp
 00188F20 CarResetForRespawn [V]  # Clears velocity, repairs damage/wheels/panels, and resets deform bones -> docs/BATTLE_RECOVERY.md
+00188FB0 Car_188FB0 [I]  # src/decomp/car.cpp
+00189380 Car_189380 [I]  # src/decomp/car.cpp
 00189648 CarApplySolvedContact [V]  # Receives the solved impulse for a contact body -> src/netplay_trace.cpp
+00189F50 Car_189F50 [I]  # src/decomp/car.cpp
+0018A068 Car_18A068 [I]  # src/decomp/car.cpp
+0018A608 Car_18A608 [I]  # src/decomp/car.cpp
+0018A8D8 Car_18A8D8 [I]  # src/decomp/car.cpp
+0018A928 Car_18A928 [I]  # src/decomp/car.cpp
+0018A930 Car_18A930 [I]  # src/decomp/car.cpp
+0018A938 Car_18A938 [I]  # src/decomp/car.cpp
+0018A948 Car_18A948 [I]  # src/decomp/car.cpp
+0018A950 Car_18A950 [I]  # src/decomp/car.cpp
+0018A958 Car_18A958 [I]  # src/decomp/car.cpp
+0018A968 Car_18A968 [I]  # src/decomp/car.cpp
+0018A970 Car_18A970 [I]  # src/decomp/car.cpp
+0018A978 Car_18A978 [I]  # src/decomp/car.cpp
+0018A980 Car_18A980 [I]  # src/decomp/car.cpp
+0018A988 Car_18A988 [I]  # src/decomp/car.cpp
+0018A990 Car_18A990 [I]  # src/decomp/car.cpp
+0018A9A0 Car_18A9A0 [I]  # src/decomp/car.cpp
+0018A9B0 Car_18A9B0 [I]  # src/decomp/car.cpp
+0018A9D8 Car_18A9D8 [I]  # src/decomp/car.cpp
+0018A9E0 Car_18A9E0 [I]  # src/decomp/car.cpp
+0018A9F0 Car_18A9F0 [I]  # src/decomp/car.cpp
+0018AA00 Car_18AA00 [I]  # src/decomp/car.cpp
+0018AA10 Car_18AA10 [I]  # src/decomp/car.cpp
+0018AA20 Car_18AA20 [I]  # src/decomp/car.cpp
+0018AA28 Car_18AA28 [I]  # src/decomp/car.cpp
+0018AA30 Car_18AA30 [I]  # src/decomp/car.cpp
+0018AA40 Car_18AA40 [I]  # src/decomp/car.cpp
+0018AA50 Car_18AA50 [I]  # src/decomp/car.cpp
+0018AA58 Car_18AA58 [I]  # src/decomp/car.cpp
+0018AA60 Car_18AA60 [I]  # src/decomp/car.cpp
 0018AA68 CarSetBrake [V]  # Stores footbrake into car + 0x1B74; wrapped by KillableChallengers (wrecked challenger brakes) -> docs/CAREER_UNLOCKS.md
 0018AA70 CarSetThrottle [V]  # Stores throttle into car + 0x1B70; wrapped by KillableChallengers (wrecked challenger stops) -> docs/CAREER_UNLOCKS.md
+0018AA78 Car_18AA78 [I]  # src/decomp/car.cpp
 0018AA80 CarSetSteering [V]  # Writes normalized steering angle [-1, 1] to car+0x1B6C -> docs/BATTLE_RECOVERY.md
+0018AA88 Car_18AA88 [I]  # src/decomp/car.cpp
+0018AA90 Car_18AA90 [I]  # src/decomp/car.cpp
 0018AAD0 CarCanTakeDamage [V]  # Returns whether car can take damage in current mode; traced by EOD_CAREER_TRACE -> docs/CAREER_UNLOCKS.md
+0018AB88 Car_18AB88 [I]  # src/decomp/car.cpp
+0018AC10 Car_18AC10 [I]  # src/decomp/car.cpp
+0018AD18 Car_18AD18 [I]  # src/decomp/car.cpp
 0018AD20 CarSetScalarDamage [V]  # Sets normalized scalar damage (car+0x1B54); wrapped for Invincible/GodMode -> docs/GAMEPLAY_MODS_RE.md
+0018AD48 Car_18AD48 [I]  # src/decomp/car.cpp
+0018AD50 Car_18AD50 [I]  # src/decomp/car.cpp
+0018AD58 Car_18AD58 [I]  # src/decomp/car.cpp
+0018AD68 Car_18AD68 [I]  # src/decomp/car.cpp
+0018AD70 Car_18AD70 [I]  # src/decomp/car.cpp
+0018AD78 Car_18AD78 [I]  # src/decomp/car.cpp
+0018AD80 Car_18AD80 [I]  # src/decomp/car.cpp
+0018AD88 Car_18AD88 [I]  # src/decomp/car.cpp
+0018AD90 Car_18AD90 [I]  # src/decomp/car.cpp
+0018AD98 Car_18AD98 [I]  # src/decomp/car.cpp
+0018ADA0 Car_18ADA0 [I]  # src/decomp/car.cpp
+0018ADA8 Car_18ADA8 [I]  # src/decomp/car.cpp
+0018ADB0 Car_18ADB0 [I]  # src/decomp/car.cpp
+0018ADB8 Car_18ADB8 [I]  # src/decomp/car.cpp
+0018ADC0 Car_18ADC0 [I]  # src/decomp/car.cpp
+0018ADC8 Car_18ADC8 [I]  # src/decomp/car.cpp
+0018ADD0 Car_18ADD0 [I]  # src/decomp/car.cpp
+0018ADD8 Car_18ADD8 [I]  # src/decomp/car.cpp
+0018ADE0 Car_18ADE0 [I]  # src/decomp/car.cpp
+0018ADF0 Car_18ADF0 [I]  # src/decomp/car.cpp
+0018AE00 Car_18AE00 [I]  # src/decomp/car.cpp
+0018AE08 Car_18AE08 [I]  # src/decomp/car.cpp
+0018AE10 Car_18AE10 [I]  # src/decomp/car.cpp
+0018AE18 Car_18AE18 [I]  # src/decomp/car.cpp
+0018AE20 Car_18AE20 [I]  # src/decomp/car.cpp
+0018AE28 Car_18AE28 [I]  # src/decomp/car.cpp
+0018AE30 Car_18AE30 [I]  # src/decomp/car.cpp
+0018AE38 Car_18AE38 [I]  # src/decomp/car.cpp
+0018AE40 Car_18AE40 [I]  # src/decomp/car.cpp
+0018AE48 Car_18AE48 [I]  # src/decomp/car.cpp
+0018AE50 Car_18AE50 [I]  # src/decomp/car.cpp
+0018AE58 Car_18AE58 [I]  # src/decomp/car.cpp
+0018AE60 Car_18AE60 [I]  # src/decomp/car.cpp
+0018AE68 Car_18AE68 [I]  # src/decomp/car.cpp
+0018AE70 Car_18AE70 [I]  # src/decomp/car.cpp
+0018AE78 Car_18AE78 [I]  # src/decomp/car.cpp
+0018AE80 Car_18AE80 [I]  # src/decomp/car.cpp
+0018AE88 Car_18AE88 [I]  # src/decomp/car.cpp
+0018AE90 Car_18AE90 [I]  # src/decomp/car.cpp
+0018AE98 Car_18AE98 [I]  # src/decomp/car.cpp
+0018AEA0 Car_18AEA0 [I]  # src/decomp/car.cpp
+0018AEA8 Car_18AEA8 [I]  # src/decomp/car.cpp
+0018AEB0 Car_18AEB0 [I]  # src/decomp/car.cpp
+0018AEB8 Car_18AEB8 [I]  # src/decomp/car.cpp
+0018AEC8 Car_18AEC8 [I]  # src/decomp/car.cpp
+0018AED0 Car_18AED0 [I]  # src/decomp/car.cpp
+0018AED8 Car_18AED8 [I]  # src/decomp/car.cpp
+0018AEE0 Car_18AEE0 [I]  # src/decomp/car.cpp
+0018AF50 Car_18AF50 [I]  # src/decomp/car.cpp
+0018AF58 Car_18AF58 [I]  # src/decomp/car.cpp
+0018AF60 Car_18AF60 [I]  # src/decomp/car.cpp
+0018AF68 Car_18AF68 [I]  # src/decomp/car.cpp
+0018AF70 Car_18AF70 [I]  # src/decomp/car.cpp
+0018AF78 Car_18AF78 [I]  # src/decomp/car.cpp
+0018AF80 Car_18AF80 [I]  # src/decomp/car.cpp
+0018AF88 Car_18AF88 [I]  # src/decomp/car.cpp
+0018AF90 Car_18AF90 [I]  # src/decomp/car.cpp
+0018AF98 Car_18AF98 [I]  # src/decomp/car.cpp
+0018AFA8 Car_18AFA8 [I]  # src/decomp/car.cpp
+0018AFB0 Car_18AFB0 [I]  # src/decomp/car.cpp
+0018AFB8 Car_18AFB8 [I]  # src/decomp/car.cpp
+0018AFC0 Car_18AFC0 [I]  # src/decomp/car.cpp
+0018AFC8 Car_18AFC8 [I]  # src/decomp/car.cpp
+0018AFD0 Car_18AFD0 [I]  # src/decomp/car.cpp
+0018AFD8 Car_18AFD8 [I]  # src/decomp/car.cpp
 0018AFE0 CarSetupDamageAndPanels [V]  # Computes chassis mass damage multiplier (car+0x4B0) and panel table; wrapped for DamageScale -> docs/NASCAR_A2_RECOVERY.md
+0018B728 Car_18B728 [I]  # src/decomp/car.cpp
 0018CA98 CarApplyCollisionDamage [V]  # Evaluates collision impulse, deforms Bone.mvl, and updates damage/wreck state -> docs/CAREER_UNLOCKS.md
 0018CFE8 CarUpdateDetachablePanels [V]  # Checks bone displacement thresholds against 8 detachable panel rows -> docs/NASCAR_A2_RECOVERY.md
 0018DBF8 CarInitDetachablePanelTable [V]  # Populates 8 detachable panel entries (doors, hood, decklid, bumpers, fenders) -> docs/NASCAR_A2_RECOVERY.md
+0018E280 HumanDriver_18E280 [I]  # src/decomp/human_driver.cpp
+0018E338 HumanDriver_18E338 [I]  # src/decomp/human_driver.cpp; uses "PlayerDriver", "Hybrid", "LocalCar (player)"
+0018E3E8 HumanDriver_18E3E8 [I]  # src/decomp/human_driver.cpp
+0018E4A8 HumanDriver_18E4A8 [I]  # src/decomp/human_driver.cpp; uses "repl_di"
+0018E678 HumanDriver_18E678 [I]  # src/decomp/human_driver.cpp
+0018E818 HumanDriver_18E818 [I]  # src/decomp/human_driver.cpp
+0018E820 HumanDriver_18E820 [I]  # src/decomp/human_driver.cpp
+0018EC28 HumanDriver_18EC28 [I]  # src/decomp/human_driver.cpp
+0018ED20 HumanDriver_18ED20 [I]  # src/decomp/human_driver.cpp
+0018ED50 HumanDriver_18ED50 [I]  # src/decomp/human_driver.cpp
+0018ED58 HumanDriver_18ED58 [I]  # src/decomp/human_driver.cpp
+0018ED60 HumanDriver_18ED60 [I]  # src/decomp/human_driver.cpp; uses "HybridDriver::GetPitTasks (%d) tick = %d", "ReplayDriver: Out of pit packets!!!", "found slot %d"
+0018EED0 HumanDriver_18EED0 [I]  # src/decomp/human_driver.cpp; uses "auto_shifting", "auto_clutch", "arc_stability_help"
+0018F0A8 HumanDriver_18F0A8 [I]  # src/decomp/human_driver.cpp; uses "ff_jolt"
+0018F138 HumanDriver_18F138 [I]  # src/decomp/human_driver.cpp
+0018F150 HumanDriver_18F150 [I]  # src/decomp/human_driver.cpp
 0018F2A8 HumanDriverUpdate [V]  # Reads pad input, updates steering/ pedals, triggers weapons and Turbo Boost -> docs/GAMEPLAY_MODS_RE.md
+001904B0 HumanDriver_1904B0 [I]  # src/decomp/human_driver.cpp
+00190500 HumanDriver_190500 [I]  # src/decomp/human_driver.cpp
+00190508 HumanDriver_190508 [I]  # src/decomp/human_driver.cpp
+00190518 HumanDriver_190518 [I]  # src/decomp/human_driver.cpp
+00190528 HumanDriver_190528 [I]  # src/decomp/human_driver.cpp
+00190560 HumanDriver_190560 [I]  # src/decomp/human_driver.cpp
+00190568 HumanDriver_190568 [I]  # src/decomp/human_driver.cpp
+001905E8 HumanDriver_1905E8 [I]  # src/decomp/human_driver.cpp
+001905F8 HumanDriver_1905F8 [I]  # src/decomp/human_driver.cpp; uses "auto_shifting", "auto_clutch"
+001906C0 HumanDriver_1906C0 [I]  # src/decomp/human_driver.cpp
+001907C0 HumanDriver_1907C0 [I]  # src/decomp/human_driver.cpp
+00190810 HumanDriver_190810 [I]  # src/decomp/human_driver.cpp
+00190820 HumanDriver_190820 [I]  # src/decomp/human_driver.cpp
+00190868 HumanDriver_190868 [I]  # src/decomp/human_driver.cpp
+00190890 HumanDriver_190890 [I]  # src/decomp/human_driver.cpp
+00190898 HumanDriver_190898 [I]  # src/decomp/human_driver.cpp
+00190900 HumanDriver_190900 [I]  # src/decomp/human_driver.cpp
+001909D0 HumanDriver_1909D0 [I]  # src/decomp/human_driver.cpp
+00190A30 HumanDriver_190A30 [I]  # src/decomp/human_driver.cpp
 00190A38 DriverWrapperSetActive [V]  # Driver wrapper (car+0x1C1C): makes a1 (wrapper+8 or +12) the active driver; wrapped for EOD_NETPLAY_DEBUG -> docs/NETPLAY_STATE_SYNC.md
+00190AA0 HumanDriver_190AA0 [I]  # src/decomp/human_driver.cpp
+00190C30 HumanDriver_190C30 [I]  # src/decomp/human_driver.cpp
+00190C58 HumanDriver_190C58 [I]  # src/decomp/human_driver.cpp
+00190CA8 HumanDriver_190CA8 [I]  # src/decomp/human_driver.cpp
+00190DD8 HumanDriver_190DD8 [I]  # src/decomp/human_driver.cpp
+00190E50 HumanDriver_190E50 [I]  # src/decomp/human_driver.cpp
+00190EC8 HumanDriver_190EC8 [I]  # src/decomp/human_driver.cpp
+00190F88 HumanDriver_190F88 [I]  # src/decomp/human_driver.cpp
+00190FE8 HumanDriver_190FE8 [I]  # src/decomp/human_driver.cpp
+00191028 HumanDriver_191028 [I]  # src/decomp/human_driver.cpp
+00191130 HumanDriver_191130 [I]  # src/decomp/human_driver.cpp
+00191158 HumanDriver_191158 [I]  # src/decomp/human_driver.cpp
+00191180 HumanDriver_191180 [I]  # src/decomp/human_driver.cpp
+00191188 HumanDriver_191188 [I]  # src/decomp/human_driver.cpp
+00191190 HumanDriver_191190 [I]  # src/decomp/human_driver.cpp
+00191198 HumanDriver_191198 [I]  # src/decomp/human_driver.cpp
+001911C0 HumanDriver_1911C0 [I]  # src/decomp/human_driver.cpp
+001911E8 HumanDriver_1911E8 [I]  # src/decomp/human_driver.cpp
+00191210 HumanDriver_191210 [I]  # src/decomp/human_driver.cpp
+00191238 HumanDriver_191238 [I]  # src/decomp/human_driver.cpp
+00191248 HumanDriver_191248 [I]  # src/decomp/human_driver.cpp
+00191270 HumanDriver_191270 [I]  # src/decomp/human_driver.cpp
+00191288 HumanDriver_191288 [I]  # src/decomp/human_driver.cpp
+001912A0 HumanDriver_1912A0 [I]  # src/decomp/human_driver.cpp
+001912B8 HumanDriver_1912B8 [I]  # src/decomp/human_driver.cpp
+001912C8 HumanDriver_1912C8 [I]  # src/decomp/human_driver.cpp
+001912F0 HumanDriver_1912F0 [I]  # src/decomp/human_driver.cpp
+00191350 HumanDriver_191350 [I]  # src/decomp/human_driver.cpp
+00191368 HumanDriver_191368 [I]  # src/decomp/human_driver.cpp
+001913B0 HumanDriver_1913B0 [I]  # src/decomp/human_driver.cpp
+001913F8 HumanDriver_1913F8 [I]  # src/decomp/human_driver.cpp
+00191438 HumanDriver_191438 [I]  # src/decomp/human_driver.cpp
+00191478 HumanDriver_191478 [I]  # src/decomp/human_driver.cpp
+001914D0 HumanDriver_1914D0 [I]  # src/decomp/human_driver.cpp
+001914F8 HumanDriver_1914F8 [I]  # src/decomp/human_driver.cpp
+00191520 HumanDriver_191520 [I]  # src/decomp/human_driver.cpp
 00191548 ReplayRecordHumanTick [V]  # Encodes/decodes 6-byte per-tick human control record -> docs/INDEX.md
+001918A8 HumanDriver_1918A8 [I]  # src/decomp/human_driver.cpp
+001918B0 HumanDriver_1918B0 [I]  # src/decomp/human_driver.cpp
+001918D0 HumanDriver_1918D0 [I]  # src/decomp/human_driver.cpp
+001918F0 HumanDriver_1918F0 [I]  # src/decomp/human_driver.cpp
+00191908 HumanDriver_191908 [I]  # src/decomp/human_driver.cpp
+00191918 HumanDriver_191918 [I]  # src/decomp/human_driver.cpp
+00191920 HumanDriver_191920 [I]  # src/decomp/human_driver.cpp
+00191928 HumanDriver_191928 [I]  # src/decomp/human_driver.cpp
+00191930 HumanDriver_191930 [I]  # src/decomp/human_driver.cpp
+00191938 HumanDriver_191938 [I]  # src/decomp/human_driver.cpp
+00191940 HumanDriver_191940 [I]  # src/decomp/human_driver.cpp
+00191948 HumanDriver_191948 [I]  # src/decomp/human_driver.cpp
+00191958 HumanDriver_191958 [I]  # src/decomp/human_driver.cpp
+00191960 HumanDriver_191960 [I]  # src/decomp/human_driver.cpp
+00191968 HumanDriver_191968 [I]  # src/decomp/human_driver.cpp
+00191990 HumanDriver_191990 [I]  # src/decomp/human_driver.cpp
+001919B8 HumanDriver_1919B8 [I]  # src/decomp/human_driver.cpp
+001919C0 HumanDriver_1919C0 [I]  # src/decomp/human_driver.cpp
+001919C8 HumanDriver_1919C8 [I]  # src/decomp/human_driver.cpp
+001919D0 HumanDriver_1919D0 [I]  # src/decomp/human_driver.cpp
+001919D8 HumanDriver_1919D8 [I]  # src/decomp/human_driver.cpp
+001919E0 HumanDriver_1919E0 [I]  # src/decomp/human_driver.cpp
 001919E8 AiDriver_1919E8 [I]  # src/decomp/ai_driver.cpp; uses "idriver: SetCar not overridden"
 001919F8 AiDriver_1919F8 [I]  # src/decomp/ai_driver.cpp
 00191A00 AiDriver_191A00 [I]  # src/decomp/ai_driver.cpp
@@ -1520,6 +1849,189 @@
 00198CD0 AiDriver_198CD0 [I]  # src/decomp/ai_driver.cpp; uses "idriver: SetCar not overridden"
 00198CE0 AiDriver_198CE0 [I]  # src/decomp/ai_driver.cpp
 00198D08 AiDriver_198D08 [I]  # src/decomp/ai_driver.cpp
+00198D10 Shape_198D10 [I]  # src/decomp/collision_shapes.cpp
+001992C0 Shape_1992C0 [I]  # src/decomp/collision_shapes.cpp
+00199478 Shape_199478 [I]  # src/decomp/collision_shapes.cpp
+0019A1C0 Shape_19A1C0 [I]  # src/decomp/collision_shapes.cpp
+0019A5A0 Shape_19A5A0 [I]  # src/decomp/collision_shapes.cpp
+0019AF60 Shape_19AF60 [I]  # src/decomp/collision_shapes.cpp
+0019B320 Shape_19B320 [I]  # src/decomp/collision_shapes.cpp
+0019B790 Shape_19B790 [I]  # src/decomp/collision_shapes.cpp
+0019B958 Shape_19B958 [I]  # src/decomp/collision_shapes.cpp
+0019BB70 Shape_19BB70 [I]  # src/decomp/collision_shapes.cpp
+0019BEF0 Shape_19BEF0 [I]  # src/decomp/collision_shapes.cpp; uses "radius", "world_pt", "travel"
+0019C458 Shape_19C458 [I]  # src/decomp/collision_shapes.cpp
+0019CA80 Shape_19CA80 [I]  # src/decomp/collision_shapes.cpp; uses "rdtrdmg.sfx", "flatsphere: Can't collide with type %s"
+0019CCA0 Shape_19CCA0 [I]  # src/decomp/collision_shapes.cpp
+0019CCA8 Shape_19CCA8 [I]  # src/decomp/collision_shapes.cpp
+0019CCC8 Shape_19CCC8 [I]  # src/decomp/collision_shapes.cpp
+0019D518 Shape_19D518 [I]  # src/decomp/collision_shapes.cpp; uses "orig_pt", "scale", "max_dist"
+0019D680 Shape_19D680 [I]  # src/decomp/collision_shapes.cpp
+0019D738 Shape_19D738 [I]  # src/decomp/collision_shapes.cpp; uses "SphereGroupPart"
+0019D820 Shape_19D820 [I]  # src/decomp/collision_shapes.cpp
+0019E080 Shape_19E080 [I]  # src/decomp/collision_shapes.cpp; uses "radius", "delta_z", "spring"
+0019E200 Shape_19E200 [I]  # src/decomp/collision_shapes.cpp
+0019E368 Shape_19E368 [I]  # src/decomp/collision_shapes.cpp
+0019E4C0 Shape_19E4C0 [I]  # src/decomp/collision_shapes.cpp
+0019E508 Shape_19E508 [I]  # src/decomp/collision_shapes.cpp
+0019E5F8 Shape_19E5F8 [I]  # src/decomp/collision_shapes.cpp; uses "Unsupported collision type: Tube-%x"
+0019E7F0 Shape_19E7F0 [I]  # src/decomp/collision_shapes.cpp
+0019E820 Shape_19E820 [I]  # src/decomp/collision_shapes.cpp; uses "sphere_radius", "box_flags", "spring"
+0019EA18 Shape_19EA18 [I]  # src/decomp/collision_shapes.cpp
+0019EB60 Shape_19EB60 [I]  # src/decomp/collision_shapes.cpp
+0019ECD0 Shape_19ECD0 [I]  # src/decomp/collision_shapes.cpp
+0019EF20 Shape_19EF20 [I]  # src/decomp/collision_shapes.cpp
+0019F2D0 Shape_19F2D0 [I]  # src/decomp/collision_shapes.cpp; uses "inner_radius", "ring_radius", "spring"
+0019F450 Shape_19F450 [I]  # src/decomp/collision_shapes.cpp; uses "Unsupported collision type: Ring-Ragdoll", "Unsupported collision type: Ring-box", "Unsupported collision type: Ring-%x"
+0019F618 Shape_19F618 [I]  # src/decomp/collision_shapes.cpp
+0019F860 Shape_19F860 [I]  # src/decomp/collision_shapes.cpp; uses "extents", "min", "max"
+0019FAE8 Shape_19FAE8 [I]  # src/decomp/collision_shapes.cpp
+0019FDB0 Shape_19FDB0 [I]  # src/decomp/collision_shapes.cpp
+001A00B8 Shape_1A00B8 [I]  # src/decomp/collision_shapes.cpp
+001A0228 Shape_1A0228 [I]  # src/decomp/collision_shapes.cpp
+001A02B8 Shape_1A02B8 [I]  # src/decomp/collision_shapes.cpp
+001A0308 Shape_1A0308 [I]  # src/decomp/collision_shapes.cpp
+001A03A0 Shape_1A03A0 [I]  # src/decomp/collision_shapes.cpp
+001A0418 Shape_1A0418 [I]  # src/decomp/collision_shapes.cpp
+001A04F8 Shape_1A04F8 [I]  # src/decomp/collision_shapes.cpp
+001A0500 Shape_1A0500 [I]  # src/decomp/collision_shapes.cpp
+001A0518 Shape_1A0518 [I]  # src/decomp/collision_shapes.cpp
+001A0568 Shape_1A0568 [I]  # src/decomp/collision_shapes.cpp
+001A05B0 Shape_1A05B0 [I]  # src/decomp/collision_shapes.cpp
+001A05C0 Shape_1A05C0 [I]  # src/decomp/collision_shapes.cpp
+001A0630 Shape_1A0630 [I]  # src/decomp/collision_shapes.cpp
+001A06D0 Shape_1A06D0 [I]  # src/decomp/collision_shapes.cpp
+001A0720 Shape_1A0720 [I]  # src/decomp/collision_shapes.cpp
+001A0798 Shape_1A0798 [I]  # src/decomp/collision_shapes.cpp
+001A0820 Shape_1A0820 [I]  # src/decomp/collision_shapes.cpp
+001A0858 Shape_1A0858 [I]  # src/decomp/collision_shapes.cpp
+001A08A8 Shape_1A08A8 [I]  # src/decomp/collision_shapes.cpp
+001A08E8 Shape_1A08E8 [I]  # src/decomp/collision_shapes.cpp
+001A0978 Shape_1A0978 [I]  # src/decomp/collision_shapes.cpp
+001A0A08 Shape_1A0A08 [I]  # src/decomp/collision_shapes.cpp
+001A0A88 Shape_1A0A88 [I]  # src/decomp/collision_shapes.cpp
+001A0B00 Shape_1A0B00 [I]  # src/decomp/collision_shapes.cpp
+001A0BC0 Shape_1A0BC0 [I]  # src/decomp/collision_shapes.cpp
+001A0BC8 Shape_1A0BC8 [I]  # src/decomp/collision_shapes.cpp
+001A0C70 Shape_1A0C70 [I]  # src/decomp/collision_shapes.cpp
+001A0CF0 Shape_1A0CF0 [I]  # src/decomp/collision_shapes.cpp
+001A0D70 Shape_1A0D70 [I]  # src/decomp/collision_shapes.cpp
+001A0D78 Shape_1A0D78 [I]  # src/decomp/collision_shapes.cpp
+001A0DC8 Shape_1A0DC8 [I]  # src/decomp/collision_shapes.cpp
+001A0E10 Shape_1A0E10 [I]  # src/decomp/collision_shapes.cpp
+001A0E40 Shape_1A0E40 [I]  # src/decomp/collision_shapes.cpp
+001A0F08 Shape_1A0F08 [I]  # src/decomp/collision_shapes.cpp; uses "vertex_travel"
+001A1018 Shape_1A1018 [I]  # src/decomp/collision_shapes.cpp
+001A1050 Shape_1A1050 [I]  # src/decomp/collision_shapes.cpp
+001A10F8 Shape_1A10F8 [I]  # src/decomp/collision_shapes.cpp
+001A1238 Shape_1A1238 [I]  # src/decomp/collision_shapes.cpp
+001A1398 Shape_1A1398 [I]  # src/decomp/collision_shapes.cpp
+001A1498 Shape_1A1498 [I]  # src/decomp/collision_shapes.cpp
+001A1540 Shape_1A1540 [I]  # src/decomp/collision_shapes.cpp
+001A1548 Shape_1A1548 [I]  # src/decomp/collision_shapes.cpp
+001A15C8 Shape_1A15C8 [I]  # src/decomp/collision_shapes.cpp
+001A15F0 Shape_1A15F0 [I]  # src/decomp/collision_shapes.cpp
+001A1668 Shape_1A1668 [I]  # src/decomp/collision_shapes.cpp
+001A16E8 Shape_1A16E8 [I]  # src/decomp/collision_shapes.cpp
+001A1718 Shape_1A1718 [I]  # src/decomp/collision_shapes.cpp
+001A1748 Shape_1A1748 [I]  # src/decomp/collision_shapes.cpp; uses "spring", "friction", "type"
+001A1848 Shape_1A1848 [I]  # src/decomp/collision_shapes.cpp
+001A1880 Shape_1A1880 [I]  # src/decomp/collision_shapes.cpp
+001A18E8 Shape_1A18E8 [I]  # src/decomp/collision_shapes.cpp
+001A19F8 Shape_1A19F8 [I]  # src/decomp/collision_shapes.cpp
+001A1A00 Shape_1A1A00 [I]  # src/decomp/collision_shapes.cpp
+001A1A08 Shape_1A1A08 [I]  # src/decomp/collision_shapes.cpp
+001A1A20 Shape_1A1A20 [I]  # src/decomp/collision_shapes.cpp
+001A1A28 Shape_1A1A28 [I]  # src/decomp/collision_shapes.cpp
+001A1A38 Shape_1A1A38 [I]  # src/decomp/collision_shapes.cpp
+001A1A40 Shape_1A1A40 [I]  # src/decomp/collision_shapes.cpp
+001A1A48 Shape_1A1A48 [I]  # src/decomp/collision_shapes.cpp
+001A1A50 Shape_1A1A50 [I]  # src/decomp/collision_shapes.cpp
+001A1A58 Shape_1A1A58 [I]  # src/decomp/collision_shapes.cpp
+001A1A60 Shape_1A1A60 [I]  # src/decomp/collision_shapes.cpp
+001A1A68 Shape_1A1A68 [I]  # src/decomp/collision_shapes.cpp
+001A1AA0 Shape_1A1AA0 [I]  # src/decomp/collision_shapes.cpp
+001A1AA8 Shape_1A1AA8 [I]  # src/decomp/collision_shapes.cpp
+001A1AB0 Shape_1A1AB0 [I]  # src/decomp/collision_shapes.cpp
+001A1AB8 Shape_1A1AB8 [I]  # src/decomp/collision_shapes.cpp
+001A1AC0 Shape_1A1AC0 [I]  # src/decomp/collision_shapes.cpp
+001A1AC8 Shape_1A1AC8 [I]  # src/decomp/collision_shapes.cpp
+001A1AD0 Shape_1A1AD0 [I]  # src/decomp/collision_shapes.cpp
+001A1B10 Shape_1A1B10 [I]  # src/decomp/collision_shapes.cpp
+001A1B18 Shape_1A1B18 [I]  # src/decomp/collision_shapes.cpp
+001A1B20 Shape_1A1B20 [I]  # src/decomp/collision_shapes.cpp
+001A1B28 Shape_1A1B28 [I]  # src/decomp/collision_shapes.cpp
+001A1B30 Shape_1A1B30 [I]  # src/decomp/collision_shapes.cpp
+001A1B60 Shape_1A1B60 [I]  # src/decomp/collision_shapes.cpp
+001A1B90 Shape_1A1B90 [I]  # src/decomp/collision_shapes.cpp
+001A1BE0 Shape_1A1BE0 [I]  # src/decomp/collision_shapes.cpp
+001A1BE8 Shape_1A1BE8 [I]  # src/decomp/collision_shapes.cpp
+001A1BF8 Shape_1A1BF8 [I]  # src/decomp/collision_shapes.cpp
+001A1C00 Shape_1A1C00 [I]  # src/decomp/collision_shapes.cpp
+001A1C18 Shape_1A1C18 [I]  # src/decomp/collision_shapes.cpp
+001A1C20 Shape_1A1C20 [I]  # src/decomp/collision_shapes.cpp
+001A1C30 Shape_1A1C30 [I]  # src/decomp/collision_shapes.cpp
+001A1C38 Shape_1A1C38 [I]  # src/decomp/collision_shapes.cpp
+001A1C40 Shape_1A1C40 [I]  # src/decomp/collision_shapes.cpp
+001A1C50 Shape_1A1C50 [I]  # src/decomp/collision_shapes.cpp
+001A1C68 Shape_1A1C68 [I]  # src/decomp/collision_shapes.cpp
+001A1C80 Shape_1A1C80 [I]  # src/decomp/collision_shapes.cpp
+001A1C88 Shape_1A1C88 [I]  # src/decomp/collision_shapes.cpp
+001A1C90 Shape_1A1C90 [I]  # src/decomp/collision_shapes.cpp
+001A1C98 Shape_1A1C98 [I]  # src/decomp/collision_shapes.cpp
+001A1CA0 Shape_1A1CA0 [I]  # src/decomp/collision_shapes.cpp
+001A1CA8 Shape_1A1CA8 [I]  # src/decomp/collision_shapes.cpp
+001A1CB0 Shape_1A1CB0 [I]  # src/decomp/collision_shapes.cpp
+001A1DA0 Shape_1A1DA0 [I]  # src/decomp/collision_shapes.cpp
+001A1DE8 Shape_1A1DE8 [I]  # src/decomp/collision_shapes.cpp
+001A1E28 Shape_1A1E28 [I]  # src/decomp/collision_shapes.cpp
+001A1E50 Shape_1A1E50 [I]  # src/decomp/collision_shapes.cpp
+001A1E58 Shape_1A1E58 [I]  # src/decomp/collision_shapes.cpp
+001A1E60 Shape_1A1E60 [I]  # src/decomp/collision_shapes.cpp
+001A1E68 Shape_1A1E68 [I]  # src/decomp/collision_shapes.cpp
+001A1E70 Shape_1A1E70 [I]  # src/decomp/collision_shapes.cpp
+001A1E78 Shape_1A1E78 [I]  # src/decomp/collision_shapes.cpp
+001A1E98 Shape_1A1E98 [I]  # src/decomp/collision_shapes.cpp
+001A1EC8 Shape_1A1EC8 [I]  # src/decomp/collision_shapes.cpp
+001A1ED0 Shape_1A1ED0 [I]  # src/decomp/collision_shapes.cpp
+001A1ED8 Shape_1A1ED8 [I]  # src/decomp/collision_shapes.cpp
+001A1EE0 Shape_1A1EE0 [I]  # src/decomp/collision_shapes.cpp
+001A1EE8 Shape_1A1EE8 [I]  # src/decomp/collision_shapes.cpp
+001A1EF0 Shape_1A1EF0 [I]  # src/decomp/collision_shapes.cpp
+001A1EF8 Shape_1A1EF8 [I]  # src/decomp/collision_shapes.cpp; uses "GetExtents not defined"
+001A1F08 Shape_1A1F08 [I]  # src/decomp/collision_shapes.cpp
+001A1F10 Shape_1A1F10 [I]  # src/decomp/collision_shapes.cpp
+001A1F18 Shape_1A1F18 [I]  # src/decomp/collision_shapes.cpp
+001A1F20 Shape_1A1F20 [I]  # src/decomp/collision_shapes.cpp
+001A1F28 Shape_1A1F28 [I]  # src/decomp/collision_shapes.cpp
+001A1F30 Shape_1A1F30 [I]  # src/decomp/collision_shapes.cpp
+001A1F38 Shape_1A1F38 [I]  # src/decomp/collision_shapes.cpp
+001A1F40 Shape_1A1F40 [I]  # src/decomp/collision_shapes.cpp
+001A1F48 Shape_1A1F48 [I]  # src/decomp/collision_shapes.cpp
+001A1F50 Shape_1A1F50 [I]  # src/decomp/collision_shapes.cpp
+001A1F58 Shape_1A1F58 [I]  # src/decomp/collision_shapes.cpp
+001A1F80 Shape_1A1F80 [I]  # src/decomp/collision_shapes.cpp
+001A1F88 Shape_1A1F88 [I]  # src/decomp/collision_shapes.cpp
+001A2010 Shape_1A2010 [I]  # src/decomp/collision_shapes.cpp
+001A2088 Shape_1A2088 [I]  # src/decomp/collision_shapes.cpp
+001A2450 Shape_1A2450 [I]  # src/decomp/collision_shapes.cpp
+001A2528 Shape_1A2528 [I]  # src/decomp/collision_shapes.cpp
+001A26E0 Shape_1A26E0 [I]  # src/decomp/collision_shapes.cpp
+001A2728 Shape_1A2728 [I]  # src/decomp/collision_shapes.cpp
+001A27B8 Shape_1A27B8 [I]  # src/decomp/collision_shapes.cpp
+001A2808 Shape_1A2808 [I]  # src/decomp/collision_shapes.cpp
+001A2860 Shape_1A2860 [I]  # src/decomp/collision_shapes.cpp
+001A2918 Shape_1A2918 [I]  # src/decomp/collision_shapes.cpp
+001A2948 Shape_1A2948 [I]  # src/decomp/collision_shapes.cpp
+001A29A8 Shape_1A29A8 [I]  # src/decomp/collision_shapes.cpp
+001A2A70 Shape_1A2A70 [I]  # src/decomp/collision_shapes.cpp
+001A2AB0 Shape_1A2AB0 [I]  # src/decomp/collision_shapes.cpp
+001A2AE8 Shape_1A2AE8 [I]  # src/decomp/collision_shapes.cpp
+001A2B10 Shape_1A2B10 [I]  # src/decomp/collision_shapes.cpp
+001A2BA8 Shape_1A2BA8 [I]  # src/decomp/collision_shapes.cpp
+001A2C40 Shape_1A2C40 [I]  # src/decomp/collision_shapes.cpp
+001A2C68 Shape_1A2C68 [I]  # src/decomp/collision_shapes.cpp
+001A2CA0 Shape_1A2CA0 [I]  # src/decomp/collision_shapes.cpp
 001A2D20 AICarUpdate [V]  # Per-frame AI vehicle controller update; wrapped to drive Battle bots -> docs/BATTLE_RECOVERY.md
 001ADA40 Hitch_1ADA40 [I]  # src/decomp/hitches.cpp
 001ADAF0 Hitch_1ADAF0 [I]  # src/decomp/hitches.cpp; uses "PowerUp: (%f,%f,%f)", "pwrup:sphvol"
@@ -1533,12 +2045,102 @@
 001ADF40 Hitch_1ADF40 [I]  # src/decomp/hitches.cpp
 001ADF78 Hitch_1ADF78 [I]  # src/decomp/hitches.cpp
 001ADFD8 Hitch_1ADFD8 [I]  # src/decomp/hitches.cpp
+001B11C8 Tyre_1B11C8 [I]  # src/decomp/tyres.cpp
+001B1200 Tyre_1B1200 [I]  # src/decomp/tyres.cpp
+001B1240 Tyre_1B1240 [I]  # src/decomp/tyres.cpp
+001B1250 Tyre_1B1250 [I]  # src/decomp/tyres.cpp
+001B1258 Tyre_1B1258 [I]  # src/decomp/tyres.cpp
+001B1270 Tyre_1B1270 [I]  # src/decomp/tyres.cpp
+001B1288 Tyre_1B1288 [I]  # src/decomp/tyres.cpp
+001B12A0 Tyre_1B12A0 [I]  # src/decomp/tyres.cpp
+001B12D8 Tyre_1B12D8 [I]  # src/decomp/tyres.cpp
+001B1318 Tyre_1B1318 [I]  # src/decomp/tyres.cpp
+001B1358 Tyre_1B1358 [I]  # src/decomp/tyres.cpp; uses "RecordMgr", "RecordFID: id %d not found (searched %d)"
+001B1428 Tyre_1B1428 [I]  # src/decomp/tyres.cpp
+001B1468 Tyre_1B1468 [I]  # src/decomp/tyres.cpp
+001B14C0 Tyre_1B14C0 [I]  # src/decomp/tyres.cpp
+001B14E8 Tyre_1B14E8 [I]  # src/decomp/tyres.cpp
+001B1520 Tyre_1B1520 [I]  # src/decomp/tyres.cpp
+001B1540 Tyre_1B1540 [I]  # src/decomp/tyres.cpp
+001B1590 Tyre_1B1590 [I]  # src/decomp/tyres.cpp
+001B15D0 Tyre_1B15D0 [I]  # src/decomp/tyres.cpp
+001B15E0 Tyre_1B15E0 [I]  # src/decomp/tyres.cpp
+001B15F0 Tyre_1B15F0 [I]  # src/decomp/tyres.cpp
+001B1628 Tyre_1B1628 [I]  # src/decomp/tyres.cpp
+001B1660 Tyre_1B1660 [I]  # src/decomp/tyres.cpp
+001B16F8 Tyre_1B16F8 [I]  # src/decomp/tyres.cpp
+001B1710 Tyre_1B1710 [I]  # src/decomp/tyres.cpp
+001B1728 Tyre_1B1728 [I]  # src/decomp/tyres.cpp
+001B1738 Tyre_1B1738 [I]  # src/decomp/tyres.cpp
+001B17A8 Tyre_1B17A8 [I]  # src/decomp/tyres.cpp
+001B17E8 Tyre_1B17E8 [I]  # src/decomp/tyres.cpp
+001B18B8 Tyre_1B18B8 [I]  # src/decomp/tyres.cpp
+001B18C0 Tyre_1B18C0 [I]  # src/decomp/tyres.cpp
+001B1900 Tyre_1B1900 [I]  # src/decomp/tyres.cpp
+001B19F0 Tyre_1B19F0 [I]  # src/decomp/tyres.cpp
+001B1A28 Tyre_1B1A28 [I]  # src/decomp/tyres.cpp
+001B1A88 Tyre_1B1A88 [I]  # src/decomp/tyres.cpp
+001B1B48 Tyre_1B1B48 [I]  # src/decomp/tyres.cpp
+001B1BA8 Tyre_1B1BA8 [I]  # src/decomp/tyres.cpp; uses "magic_b", "magic_c", "magic_d"
+001B1ED0 Tyre_1B1ED0 [I]  # src/decomp/tyres.cpp
+001B2238 Tyre_1B2238 [I]  # src/decomp/tyres.cpp; uses "tire: out of tires! increase MAX_TIRES (", "ref_width"
+001B2458 Tyre_1B2458 [I]  # src/decomp/tyres.cpp
+001B2478 Tyre_1B2478 [I]  # src/decomp/tyres.cpp
+001B2488 Tyre_1B2488 [I]  # src/decomp/tyres.cpp
+001B24C0 Tyre_1B24C0 [I]  # src/decomp/tyres.cpp; uses "tire_list"
+001B2550 Tyre_1B2550 [I]  # src/decomp/tyres.cpp
+001B25D8 Tyre_1B25D8 [I]  # src/decomp/tyres.cpp
+001B2660 Tyre_1B2660 [I]  # src/decomp/tyres.cpp
+001B2688 Tyre_1B2688 [I]  # src/decomp/tyres.cpp
+001B26A8 Tyre_1B26A8 [I]  # src/decomp/tyres.cpp
+001B26C8 Tyre_1B26C8 [I]  # src/decomp/tyres.cpp
+001B2728 Tyre_1B2728 [I]  # src/decomp/tyres.cpp
+001B2750 Tyre_1B2750 [I]  # src/decomp/tyres.cpp
+001B2778 Tyre_1B2778 [I]  # src/decomp/tyres.cpp
+001B2798 Tyre_1B2798 [I]  # src/decomp/tyres.cpp
+001B27C0 Tyre_1B27C0 [I]  # src/decomp/tyres.cpp
+001B27E8 Tyre_1B27E8 [I]  # src/decomp/tyres.cpp
+001B2808 Tyre_1B2808 [I]  # src/decomp/tyres.cpp
+001B2820 Tyre_1B2820 [I]  # src/decomp/tyres.cpp
+001B2850 Tyre_1B2850 [I]  # src/decomp/tyres.cpp
 001B2868 DetachedWheelPoolReset [V]  # Clears 16-entry detached wheel phob ring buffer at 0x00484E68 -> docs/INDEX.md
+001B2990 Tyre_1B2990 [I]  # src/decomp/tyres.cpp
+001B2BE8 Tyre_1B2BE8 [I]  # src/decomp/tyres.cpp
+001B2C20 Tyre_1B2C20 [I]  # src/decomp/tyres.cpp
+001B2D08 Tyre_1B2D08 [I]  # src/decomp/tyres.cpp
+001B2D40 Tyre_1B2D40 [I]  # src/decomp/tyres.cpp
+001B2D58 Tyre_1B2D58 [I]  # src/decomp/tyres.cpp
 001B2DD8 DetachedWheelPoolFreeAll [V]  # Frees all active detached wheel phobs in 0x00484E68 -> docs/INDEX.md
 001B2E78 DetachedWheelPhobUpdate [V]  # Steps detached wheel rigid body and settles after 40s lifetime -> docs/INDEX.md
+001B2F40 Tyre_1B2F40 [I]  # src/decomp/tyres.cpp
+001B3028 Tyre_1B3028 [I]  # src/decomp/tyres.cpp
 001B3068 DetachedWheelSpawn [V]  # Spawns flying wheel phob when a car hub shears off -> docs/INDEX.md
 001B3180 DetachedWheelDebrisResetCount [I]  # wheel debris count reset (src/debris_pool.cpp; EOD_DIFF) -> docs/NATIVE_RENDERER.md
 001B3190 DetachedWheelDebrisResetRing [I]  # wheel debris count and ring reset (src/debris_pool.cpp; EOD_DIFF) -> docs/NATIVE_RENDERER.md
+001B31A8 Tyre_1B31A8 [I]  # src/decomp/tyres.cpp
+001B31B8 Tyre_1B31B8 [I]  # src/decomp/tyres.cpp
+001B31E8 Tyre_1B31E8 [I]  # src/decomp/tyres.cpp; uses "GCar::frame.tab[]"
+001B3320 Tyre_1B3320 [I]  # src/decomp/tyres.cpp
+001B3348 Tyre_1B3348 [I]  # src/decomp/tyres.cpp
+001B33A8 Tyre_1B33A8 [I]  # src/decomp/tyres.cpp
+001B3638 Tyre_1B3638 [I]  # src/decomp/tyres.cpp
+001B3670 Tyre_1B3670 [I]  # src/decomp/tyres.cpp
+001B3690 Tyre_1B3690 [I]  # src/decomp/tyres.cpp
+001B36F8 Tyre_1B36F8 [I]  # src/decomp/tyres.cpp
+001B3770 Tyre_1B3770 [I]  # src/decomp/tyres.cpp
+001B37C0 Tyre_1B37C0 [I]  # src/decomp/tyres.cpp
+001B3860 Tyre_1B3860 [I]  # src/decomp/tyres.cpp
+001B38A8 Tyre_1B38A8 [I]  # src/decomp/tyres.cpp
+001B3910 Tyre_1B3910 [I]  # src/decomp/tyres.cpp
+001B3988 Tyre_1B3988 [I]  # src/decomp/tyres.cpp
+001B39C0 Tyre_1B39C0 [I]  # src/decomp/tyres.cpp
+001B39C8 Tyre_1B39C8 [I]  # src/decomp/tyres.cpp
+001B3B40 Tyre_1B3B40 [I]  # src/decomp/tyres.cpp
+001B3CD0 Tyre_1B3CD0 [I]  # src/decomp/tyres.cpp
+001B3DF8 Tyre_1B3DF8 [I]  # src/decomp/tyres.cpp
+001B3E18 Tyre_1B3E18 [I]  # src/decomp/tyres.cpp
+001B3E70 Tyre_1B3E70 [I]  # src/decomp/tyres.cpp
+001B3EC8 Tyre_1B3EC8 [I]  # src/decomp/tyres.cpp
 001B4060 LapRules_1B4060 [I]  # src/decomp/lap_rules.cpp
 001B4078 LapRules_1B4078 [I]  # src/decomp/lap_rules.cpp
 001B4080 LapRules_1B4080 [I]  # src/decomp/lap_rules.cpp

@@ -129,9 +129,9 @@ int compare(uint32_t addr, const Snapshot &orig, uint32_t caller_sp, unsigned fl
     char t[160];
     for (int r : kGpr)
         if (std::memcmp(&g_ee.r[r], &orig.ee.r[r], 16)) {
-            std::snprintf(t, sizeof t, "r%d new %016llx%016llx orig %016llx%016llx", r, (unsigned long long)g_ee.r[r].ud[1],
+            std::snprintf(t, sizeof t, "r%d new %016llx%016llx orig %016llx%016llx back to %08x", r, (unsigned long long)g_ee.r[r].ud[1],
                           (unsigned long long)g_ee.r[r].ud[0], (unsigned long long)orig.ee.r[r].ud[1],
-                          (unsigned long long)orig.ee.r[r].ud[0]);
+                          (unsigned long long)orig.ee.r[r].ud[0], orig.ee.r[31].uw[0]);
             note(t);
         }
     for (int f : kFpr)

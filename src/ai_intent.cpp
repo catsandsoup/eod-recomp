@@ -409,7 +409,7 @@ float Brain::heading(int self, const World &w, const Traits &t, const Goal &g, f
     };
     for (int i = 0; i < static_cast<int>(w.cars.size()); ++i)
         if (i != self && !(g.contact && i == target_) && w.cars[i].in) add(w.cars[i].at, w.cars[i].velocity * mix(0.2f, 1.0f, t.intelligence), 2 * kCar, g.contact ? minds * (1 - 0.85f * t.aggression) : minds);
-    for (const Obstacle &o : w.obstacles) add(o.at, {}, o.radius + kCar * 0.8f, std::max(minds, t.intelligence * 0.8f));
+    for (const Obstacle &o : w.obstacles) add(o.at, o.velocity, o.radius + kCar * 0.8f, std::max(minds, t.intelligence * 0.8f));
 
     const Ground *ground = walls(w);
     const float target_range = g.contact && target_ != kNobody ? size(w.cars[target_].at - me.at) : size(to);

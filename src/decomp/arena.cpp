@@ -1026,7 +1026,7 @@ L142154:
     }
     return ret(v16);
 }
-DECOMP_PORT(00141C60, 0)
+DECOMP_PORT(00141C60, kDiffNoResult)
 
 static void decomp_00142318(void) {
     Frame frame(0x30);
