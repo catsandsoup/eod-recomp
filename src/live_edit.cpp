@@ -148,6 +148,7 @@ struct Placed {
     std::shared_ptr<const Model> model;
     Mat4 transform{};
     bool visible = true, chaos = false;
+    bool barrier = false;    // an invisible box to drive into, without a model
 };
 struct Existing {        // change to an object that belongs to the track
     Mat4 transform{};
@@ -308,6 +309,14 @@ void rebuild_collision() {
             add(std::span(i.model->mesh.vertices).subspan(p.base_vertex, p.vertex_count),
                 std::span(i.model->mesh.indices).subspan(p.first_index, p.index_count), 0, i.world);
     }
+    // Barriers are boxes 1.5 m a side before scaling, standing on their origin.
+    std::array<A::Vertex, 8> box{};
+    for (int i = 0; i < 8; ++i)
+        box[i].p[0] = i & 1 ? .75f : -.75f, box[i].p[1] = i & 2 ? 1.5f : 0.f, box[i].p[2] = i & 4 ? .75f : -.75f;
+    static constexpr std::uint32_t kBoxFaces[] = {0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2,
+                                                  1, 3, 7, 1, 7, 5, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6};
+    for (const auto &[id, p] : g_scene.placed)
+        if (p.barrier && p.visible) add(box, kBoxFaces, 0, p.transform);
     if (const auto *w = engine::active_track(); w && track_matches()) {
         const auto verts = w->file().get<A::Vertex>(A::Section::Vertices);
         const auto tris = w->file().get<std::uint32_t>(A::Section::Indices);
@@ -364,7 +373,12 @@ std::string put_entity(const Json &e) {
         apply_existing(*w, offset, change);
         return {};
     }
-    if (e.value("kind", std::string("asset_prop")) != "asset_prop") return "Only objects can be shown in the game so far";
+    const std::string kind = e.contains("kind") && e["kind"].is_string() ? e["kind"].get<std::string>() : "asset_prop";
+    if (kind == "invisible_track_barrier" || kind == "invisible_height_barrier") {
+        g_scene.placed[id] = {nullptr, t, visible, e.value("layer", std::string()) == "chaos", true};
+        return {};
+    }
+    if (kind != "asset_prop") return "Folders stay in the editor";
     const std::string key = e.contains("asset_key") && e["asset_key"].is_string() ? e["asset_key"].get<std::string>() : "";
     if (key.empty()) return "The object has no model";
     auto model = model_for(key);
