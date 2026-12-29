@@ -53,6 +53,7 @@ void request_track(std::string_view track);
 // <app_data>/cooked_mods/<stem>-<key>.eodtrack, `key` being the file's content hash.
 // A cooked world built by the open-world stitcher: cooked_mods/<stem>-world-<schema>.eodtrack.
 void request_world_track(std::string_view stem);
+void request_track_path(std::string_view label, const std::filesystem::path& eodtrack_path);
 void request_added_track(std::string_view stem, const std::filesystem::path& trk, std::string_view key);
 void set_active_event(std::string_view event_name);
 std::string active_event();

@@ -216,6 +216,20 @@ void OwTerrainDelta::apply_brush(TerrainBrushMode mode, float wx, float wz, floa
                     h = h + ((sum / float(cnt)) - h) * std::clamp(falloff * 0.5f, 0.f, 1.f);
                     break;
                 }
+                case TerrainBrushMode::Plateau: {
+                    const float flat_t = std::clamp((1.f - d / radius_m) * 2.f, 0.f, 1.f);
+                    h = h + (flatten_target_y - h) * flat_t * 0.65f;
+                    break;
+                }
+                case TerrainBrushMode::RampToHeight: {
+                    h = h + (flatten_target_y - h) * std::clamp(falloff * 0.45f, 0.f, 1.f);
+                    break;
+                }
+                case TerrainBrushMode::Noise: {
+                    const float n = std::sin(x * 0.043f + z * 0.029f) * std::cos(x * 0.019f - z * 0.037f);
+                    h = std::clamp(h + n * strength * falloff, -80.f, 160.f);
+                    break;
+                }
                 default:
                     break;
             }
@@ -455,6 +469,63 @@ bool save_open_world_layout(const OpenWorldDoc& doc, const fs::path& path, std::
         }
         j["hub_spawn_cluster"] = {{"slots", std::move(slots)}};
     }
+
+    Json sclusters = Json::array();
+    for (const auto& sc : doc.spawn_clusters) {
+        sclusters.push_back({
+            {"name", sc.name},
+            {"mode_tag", sc.mode_tag},
+            {"center", {sc.center.x, sc.center.y, sc.center.z}},
+            {"yaw_deg", sc.yaw_deg},
+            {"slot_count", sc.slot_count},
+            {"ghost_sec", sc.ghost_sec},
+        });
+    }
+    if (!sclusters.empty()) j["spawn_clusters"] = std::move(sclusters);
+
+    Json trigs = Json::array();
+    for (const auto& tr : doc.triggers) {
+        trigs.push_back({
+            {"name", tr.name},
+            {"kind", tr.kind},
+            {"pos", {tr.pos.x, tr.pos.y, tr.pos.z}},
+            {"half_extents", {tr.half_extents.x, tr.half_extents.y, tr.half_extents.z}},
+            {"yaw_deg", tr.yaw_deg},
+        });
+    }
+    if (!trigs.empty()) j["triggers"] = std::move(trigs);
+
+    Json pbs = Json::array();
+    for (const auto& pf : doc.prefabs) {
+        Json items = Json::array();
+        for (const auto& it : pf.items) {
+            items.push_back({
+                {"category", it.category},
+                {"collision_class", it.collision_class},
+                {"pos", {it.pos.x, it.pos.y, it.pos.z}},
+                {"yaw_deg", it.yaw_deg},
+                {"scale", it.scale},
+                {"ground_snap", it.ground_snap},
+            });
+        }
+        pbs.push_back({{"name", pf.name}, {"items", std::move(items)}});
+    }
+    if (!pbs.empty()) j["prefabs"] = std::move(pbs);
+
+    Json aib = Json::array();
+    for (const auto& bl : doc.ai_behaviors) {
+        aib.push_back({
+            {"zone_name", bl.zone_name},
+            {"behavior", bl.behavior},
+            {"roster", bl.roster},
+            {"aggression", bl.aggression},
+            {"rubber_band", bl.rubber_band},
+            {"speed_mult", bl.speed_mult},
+            {"hostile_demo", bl.hostile_demo},
+        });
+    }
+    if (!aib.empty()) j["ai_behaviors"] = std::move(aib);
+    // Note: doc.issue_pins are intentionally temporary and NEVER written to exported layout JSON.
 
     Json props = Json::array();
     for (const auto& cp : doc.custom_props) {
@@ -711,11 +782,13 @@ bool recook_open_world(OpenWorldDoc& doc, bool enter_pie_after) {
     }
 
     const fs::path cooked_tracks = engine::cooked_dir() / "tracks";
-    const fs::path mods_dir = engine::cooked_dir().parent_path() / "mods";
+    const fs::path cooked_mods = engine::cooked_dir().parent_path() / "cooked_mods";
+    const fs::path mods_maps_dir = engine::cooked_dir().parent_path() / "mods" / "maps";
     std::error_code ec;
-    fs::create_directories(mods_dir, ec);
-    const fs::path out_eodmap = mods_dir / (doc.world_name + ".eodmap");
-    const fs::path out_world_track = cooked_tracks / "OPEN_WORLD-world-9.eodtrack";
+    fs::create_directories(cooked_mods, ec);
+    fs::create_directories(mods_maps_dir, ec);
+    const fs::path out_eodmap = mods_maps_dir / "EOD_OPEN_WORLD.eodmap";
+    const fs::path out_world_track = cooked_mods / "OPEN_WORLD-world-9.eodtrack";
 
     log_msg(0, "Cooking Open World '%s' in-process...", doc.world_name.c_str());
     const nk::OpenWorldResult r = nk::build_open_world(cooked_tracks, doc.layout_path, out_eodmap, out_world_track);
@@ -763,11 +836,11 @@ bool recook_open_world(OpenWorldDoc& doc, bool enter_pie_after) {
         if (hf) hf << std::hex << h;
     }
 
-    // Hot-reload OPEN_WORLD in the engine
+    // Hot-reload OPEN_WORLD-world-9.eodtrack in the engine
     EditorState& st = state();
     st.preserve_camera_on_load = true;
-    st.active_track_stem = "OPEN_WORLD";
-    engine::request_track("OPEN_WORLD");
+    st.active_track_stem = "OPEN_WORLD-world-9";
+    engine::request_world_track("OPEN_WORLD");
     if (enter_pie_after) {
         enter_pie(PieLaunchMode::FreeRoam);
     }
@@ -788,9 +861,10 @@ bool autocook_open_world_if_stale(const fs::path& layout_path, std::string& out_
     const std::uint64_t cur_hash = fnv1a64_str(content);
 
     const fs::path cooked_tracks = engine::cooked_dir() / "tracks";
-    const fs::path mods_dir = engine::cooked_dir().parent_path() / "mods";
-    const fs::path out_eodmap = mods_dir / "REDWOOD_COUNTY.eodmap";
-    const fs::path out_world_track = cooked_tracks / "OPEN_WORLD-world-9.eodtrack";
+    const fs::path cooked_mods = engine::cooked_dir().parent_path() / "cooked_mods";
+    const fs::path mods_maps_dir = engine::cooked_dir().parent_path() / "mods" / "maps";
+    const fs::path out_eodmap = mods_maps_dir / "EOD_OPEN_WORLD.eodmap";
+    const fs::path out_world_track = cooked_mods / "OPEN_WORLD-world-9.eodtrack";
     const fs::path hash_file = out_eodmap.string() + ".layout.hash";
 
     std::uint64_t prev_hash = 0;
@@ -800,7 +874,8 @@ bool autocook_open_world_if_stale(const fs::path& layout_path, std::string& out_
         return true;
     }
 
-    fs::create_directories(mods_dir, ec);
+    fs::create_directories(cooked_mods, ec);
+    fs::create_directories(mods_maps_dir, ec);
     const nk::OpenWorldResult r = nk::build_open_world(cooked_tracks, layout_path, out_eodmap, out_world_track);
     if (!r.ok) {
         out_msg = "autocook failed: " + r.error;
@@ -809,6 +884,454 @@ bool autocook_open_world_if_stale(const fs::path& layout_path, std::string& out_
     if (std::ofstream hf(hash_file, std::ios::trunc); hf) hf << std::hex << cur_hash;
     out_msg = "autocooked (" + std::to_string(r.objects) + " objs, " + std::to_string(r.triangles) + " tris)";
     return true;
+}
+
+std::string serialize_open_world_layout_json(const OpenWorldDoc& doc, const fs::path& base_path_for_merge) {
+    Json j = Json::object();
+    const fs::path src = base_path_for_merge.empty() ? doc.layout_path : base_path_for_merge;
+    if (!src.empty()) {
+        if (std::ifstream prev(src); prev) {
+            try { j = Json::parse(prev); } catch (...) { j = Json::object(); }
+        }
+    }
+    j["world_name"] = doc.world_name;
+    j["layout_mode"] = doc.layout_mode;
+    j["valley_floor_y"] = doc.valley_floor_y;
+    j["fog"] = {{"start_m", doc.fog_start_m}, {"end_m", doc.fog_end_m}};
+
+    Json old_regions = j.value("regions", Json::array());
+    Json new_regions = Json::array();
+    for (const auto& r : doc.regions) {
+        Json rj = Json::object();
+        for (const auto& old_r : old_regions) {
+            if (old_r.value("name", "") == r.name && old_r.value("region_id", -1) == r.region_id) {
+                rj = old_r;
+                break;
+            }
+        }
+        rj["region_id"] = r.region_id;
+        rj["name"] = r.name;
+        rj["translation"] = {r.translation.x, r.translation.y, r.translation.z};
+        rj["yaw_deg"] = r.yaw_deg;
+        rj["relight_daytime"] = r.relight_daytime;
+        rj["trim_padding_m"] = r.trim_padding_m;
+        if (r.has_portal) {
+            rj["portal"] = {
+                {"world_pos", {r.portal_pos.x, r.portal_pos.y, r.portal_pos.z}},
+                {"world_tangent", {r.portal_tangent.x, r.portal_tangent.y, r.portal_tangent.z}},
+                {"road_width", r.portal_width},
+            };
+        }
+        Json cvs = Json::array();
+        for (const auto& cv : r.cutouts) {
+            cvs.push_back({
+                {"center", {cv.center.x, cv.center.y, cv.center.z}},
+                {"half_extents", {cv.half_extents.x, cv.half_extents.y, cv.half_extents.z}},
+                {"yaw_deg", cv.yaw_deg},
+            });
+        }
+        rj["cutout_volumes"] = std::move(cvs);
+        new_regions.push_back(std::move(rj));
+    }
+    j["regions"] = std::move(new_regions);
+
+    Json hwys = Json::array();
+    for (const auto& h : doc.highways) {
+        Json pts = Json::array();
+        for (const auto& pt : h.points) {
+            pts.push_back({{"pos", {pt.pos.x, pt.pos.y, pt.pos.z}}, {"width", pt.width}, {"bank_deg", pt.bank_deg}});
+        }
+        hwys.push_back({
+            {"name", h.name}, {"kind", h.kind}, {"material", h.material},
+            {"guardrail", h.guardrail}, {"shoulder_width", h.shoulder_width},
+            {"closed", h.closed}, {"points", std::move(pts)},
+        });
+    }
+    j["highways"] = std::move(hwys);
+
+    Json props = Json::array();
+    for (const auto& cp : doc.custom_props) {
+        props.push_back({
+            {"category", cp.category}, {"collision_class", cp.collision_class},
+            {"pos", {cp.pos.x, cp.pos.y, cp.pos.z}}, {"yaw_deg", cp.yaw_deg},
+            {"scale", cp.scale}, {"ground_snap", cp.ground_snap},
+        });
+    }
+    j["custom_props"] = std::move(props);
+
+    Json arenas = Json::array();
+    for (const auto& ar : doc.ambient_arenas) {
+        arenas.push_back({
+            {"name", ar.name}, {"event_kind", ar.event_kind}, {"roster", ar.roster},
+            {"center", {ar.center.x, ar.center.y, ar.center.z}},
+            {"radius_m", ar.radius_m}, {"car_count", ar.car_count}, {"non_hostile", ar.non_hostile},
+        });
+    }
+    j["ambient_arenas"] = std::move(arenas);
+
+    Json ainodes = Json::array();
+    for (const auto& an : doc.custom_ai_nodes) {
+        ainodes.push_back({
+            {"pos", {an.pos.x, an.pos.y, an.pos.z}}, {"speed_mps", an.speed_mps},
+            {"width_m", an.width_m}, {"tag", an.tag}, {"one_way", an.one_way},
+            {"jump_hint", an.jump_hint}, {"offroad_shortcut", an.offroad_shortcut},
+            {"links", an.links},
+        });
+    }
+    j["custom_ai_nodes"] = std::move(ainodes);
+
+    Json sclusters = Json::array();
+    for (const auto& sc : doc.spawn_clusters) {
+        sclusters.push_back({
+            {"name", sc.name}, {"mode_tag", sc.mode_tag},
+            {"center", {sc.center.x, sc.center.y, sc.center.z}},
+            {"yaw_deg", sc.yaw_deg}, {"slot_count", sc.slot_count}, {"ghost_sec", sc.ghost_sec},
+        });
+    }
+    j["spawn_clusters"] = std::move(sclusters);
+
+    Json trigs = Json::array();
+    for (const auto& tr : doc.triggers) {
+        trigs.push_back({
+            {"name", tr.name}, {"kind", tr.kind},
+            {"pos", {tr.pos.x, tr.pos.y, tr.pos.z}},
+            {"half_extents", {tr.half_extents.x, tr.half_extents.y, tr.half_extents.z}},
+            {"yaw_deg", tr.yaw_deg},
+        });
+    }
+    j["triggers"] = std::move(trigs);
+
+    Json aib = Json::array();
+    for (const auto& bl : doc.ai_behaviors) {
+        aib.push_back({
+            {"zone_name", bl.zone_name}, {"behavior", bl.behavior}, {"roster", bl.roster},
+            {"aggression", bl.aggression}, {"rubber_band", bl.rubber_band},
+            {"speed_mult", bl.speed_mult}, {"hostile_demo", bl.hostile_demo},
+        });
+    }
+    j["ai_behaviors"] = std::move(aib);
+    return j.dump(2);
+}
+
+bool apply_open_world_layout_json(OpenWorldDoc& doc, const std::string& json_text, std::string& out_err) {
+    Json j;
+    try {
+        j = Json::parse(json_text);
+    } catch (const std::exception& e) {
+        out_err = std::string("JSON parse error: ") + e.what();
+        return false;
+    }
+    doc.world_name = j.value("world_name", doc.world_name);
+    doc.layout_mode = j.value("layout_mode", doc.layout_mode);
+    doc.valley_floor_y = j.value("valley_floor_y", doc.valley_floor_y);
+    if (j.contains("fog") && j["fog"].is_object()) {
+        doc.fog_start_m = j["fog"].value("start_m", doc.fog_start_m);
+        doc.fog_end_m = j["fog"].value("end_m", doc.fog_end_m);
+    }
+
+    doc.regions.clear();
+    for (const Json& r : j.value("regions", Json::array())) {
+        OwRegion reg;
+        reg.region_id = r.value("region_id", int(doc.regions.size()) + 1);
+        reg.name = r.value("name", "HOMEBASE");
+        if (r.contains("translation") && r["translation"].size() >= 3)
+            reg.translation = {r["translation"][0].get<float>(), r["translation"][1].get<float>(), r["translation"][2].get<float>()};
+        reg.yaw_deg = r.value("yaw_deg", 0.f);
+        reg.relight_daytime = r.value("relight_daytime", false);
+        reg.trim_padding_m = r.value("trim_padding_m", 0.f);
+        if (r.contains("portal") && r["portal"].is_object() && r["portal"].contains("world_pos")) {
+            const Json& pt = r["portal"];
+            reg.has_portal = true;
+            reg.portal_pos = {pt["world_pos"][0].get<float>(), pt["world_pos"][1].get<float>(), pt["world_pos"][2].get<float>()};
+            reg.portal_width = pt.value("road_width", 22.f);
+            if (pt.contains("world_tangent") && pt["world_tangent"].size() >= 3)
+                reg.portal_tangent = {pt["world_tangent"][0].get<float>(), pt["world_tangent"][1].get<float>(), pt["world_tangent"][2].get<float>()};
+        }
+        for (const Json& cv : r.value("cutout_volumes", Json::array())) {
+            OwCutoutVolume c;
+            if (cv.contains("center") && cv["center"].size() >= 3)
+                c.center = {cv["center"][0].get<float>(), cv["center"][1].get<float>(), cv["center"][2].get<float>()};
+            if (cv.contains("half_extents") && cv["half_extents"].size() >= 3)
+                c.half_extents = {cv["half_extents"][0].get<float>(), cv["half_extents"][1].get<float>(), cv["half_extents"][2].get<float>()};
+            c.yaw_deg = cv.value("yaw_deg", 0.f);
+            reg.cutouts.push_back(c);
+        }
+        doc.regions.push_back(std::move(reg));
+    }
+
+    doc.highways.clear();
+    for (const Json& h : j.value("highways", Json::array())) {
+        OwHighwaySpline sp;
+        sp.name = h.value("name", "Highway");
+        sp.kind = h.value("kind", "state");
+        sp.material = h.value("material", "tarmac_hwy");
+        sp.guardrail = h.value("guardrail", "auto");
+        sp.shoulder_width = h.value("shoulder_width", 5.f);
+        sp.closed = h.value("closed", false);
+        for (const Json& pt : h.value("points", Json::array())) {
+            if (!pt.contains("pos") || pt["pos"].size() < 3) continue;
+            sp.points.push_back({{pt["pos"][0].get<float>(), pt["pos"][1].get<float>(), pt["pos"][2].get<float>()},
+                                 pt.value("width", 28.f), pt.value("bank_deg", 0.f)});
+        }
+        doc.highways.push_back(std::move(sp));
+    }
+
+    doc.custom_props.clear();
+    for (const Json& cp : j.value("custom_props", Json::array())) {
+        if (!cp.contains("pos") || cp["pos"].size() < 3) continue;
+        doc.custom_props.push_back({cp.value("category", "barrels"), cp.value("collision_class", "smashable"),
+                                    {cp["pos"][0].get<float>(), cp["pos"][1].get<float>(), cp["pos"][2].get<float>()},
+                                    cp.value("yaw_deg", 0.f), cp.value("scale", 1.f), cp.value("ground_snap", true)});
+    }
+
+    doc.ambient_arenas.clear();
+    for (const Json& ar : j.value("ambient_arenas", Json::array())) {
+        if (!ar.contains("center") || ar["center"].size() < 3) continue;
+        doc.ambient_arenas.push_back({ar.value("name", "Arena"), ar.value("event_kind", "figure8_jump"),
+                                      ar.value("roster", "random_retail"),
+                                      {ar["center"][0].get<float>(), ar["center"][1].get<float>(), ar["center"][2].get<float>()},
+                                      ar.value("radius_m", 95.f), ar.value("car_count", 16), ar.value("non_hostile", true)});
+    }
+
+    doc.custom_ai_nodes.clear();
+    for (const Json& an : j.value("custom_ai_nodes", Json::array())) {
+        if (!an.contains("pos") || an["pos"].size() < 3) continue;
+        OwCustomAiNode n;
+        n.pos = {an["pos"][0].get<float>(), an["pos"][1].get<float>(), an["pos"][2].get<float>()};
+        n.speed_mps = an.value("speed_mps", 32.f);
+        n.width_m = an.value("width_m", 14.f);
+        n.tag = an.value("tag", "CRUISE");
+        n.one_way = an.value("one_way", false);
+        n.jump_hint = an.value("jump_hint", false);
+        n.offroad_shortcut = an.value("offroad_shortcut", false);
+        for (const auto& lk : an.value("links", Json::array())) n.links.push_back(lk.get<int>());
+        doc.custom_ai_nodes.push_back(std::move(n));
+    }
+
+    doc.spawn_clusters.clear();
+    for (const Json& sc : j.value("spawn_clusters", Json::array())) {
+        if (!sc.contains("center") || sc["center"].size() < 3) continue;
+        doc.spawn_clusters.push_back({sc.value("name", "Spawn"), sc.value("mode_tag", "free_roam"),
+                                      {sc["center"][0].get<float>(), sc["center"][1].get<float>(), sc["center"][2].get<float>()},
+                                      sc.value("yaw_deg", 0.f), sc.value("slot_count", 16), sc.value("ghost_sec", 4.f)});
+    }
+
+    doc.triggers.clear();
+    for (const Json& tr : j.value("triggers", Json::array())) {
+        if (!tr.contains("pos") || tr["pos"].size() < 3) continue;
+        OwTrigger t;
+        t.name = tr.value("name", "Trigger");
+        t.kind = tr.value("kind", "checkpoint");
+        t.pos = {tr["pos"][0].get<float>(), tr["pos"][1].get<float>(), tr["pos"][2].get<float>()};
+        if (tr.contains("half_extents") && tr["half_extents"].size() >= 3)
+            t.half_extents = {tr["half_extents"][0].get<float>(), tr["half_extents"][1].get<float>(), tr["half_extents"][2].get<float>()};
+        t.yaw_deg = tr.value("yaw_deg", 0.f);
+        doc.triggers.push_back(std::move(t));
+    }
+
+    doc.ai_behaviors.clear();
+    for (const Json& bl : j.value("ai_behaviors", Json::array())) {
+        doc.ai_behaviors.push_back({bl.value("zone_name", "County"), bl.value("behavior", "highway_cruiser"),
+                                    bl.value("roster", "random"), bl.value("aggression", 0.25f),
+                                    bl.value("rubber_band", 0.f), bl.value("speed_mult", 1.f),
+                                    bl.value("hostile_demo", false)});
+    }
+
+    refresh_open_world_diagnostics(doc);
+    return true;
+}
+
+void commit_open_world_transaction(OpenWorldDoc& doc, const std::string& label,
+                                   std::string before_json, bool capture_terrain,
+                                   std::vector<float> before_height,
+                                   std::vector<std::uint8_t> before_surf) {
+    if (doc.tx_cursor < doc.tx_undo.size()) {
+        doc.tx_undo.resize(doc.tx_cursor);
+    }
+    constexpr std::size_t kMaxTx = 128;
+    if (doc.tx_undo.size() >= kMaxTx) {
+        doc.tx_undo.erase(doc.tx_undo.begin());
+        if (doc.tx_cursor > 0) --doc.tx_cursor;
+    }
+    OpenWorldDoc::Transaction tx;
+    tx.label = label;
+    tx.before_json = std::move(before_json);
+    tx.after_json = serialize_open_world_layout_json(doc);
+    if (capture_terrain) {
+        tx.has_terrain = true;
+        tx.before_height = std::move(before_height);
+        tx.before_surf = std::move(before_surf);
+        tx.after_height = doc.terrain.height_delta;
+        tx.after_surf = doc.terrain.surf_paint;
+    }
+    doc.tx_undo.push_back(std::move(tx));
+    doc.tx_cursor = doc.tx_undo.size();
+    doc.dirty = true;
+}
+
+bool undo_open_world_transaction(OpenWorldDoc& doc, std::string& out_label) {
+    if (doc.tx_cursor == 0 || doc.tx_undo.empty()) return false;
+    --doc.tx_cursor;
+    const auto& tx = doc.tx_undo[doc.tx_cursor];
+    std::string err;
+    if (!apply_open_world_layout_json(doc, tx.before_json, err)) return false;
+    if (tx.has_terrain) {
+        doc.terrain.height_delta = tx.before_height;
+        doc.terrain.surf_paint = tx.before_surf;
+        doc.terrain.dirty = true;
+    }
+    out_label = tx.label;
+    doc.dirty = (doc.tx_cursor > 0);
+    return true;
+}
+
+bool redo_open_world_transaction(OpenWorldDoc& doc, std::string& out_label) {
+    if (doc.tx_cursor >= doc.tx_undo.size()) return false;
+    const auto& tx = doc.tx_undo[doc.tx_cursor];
+    std::string err;
+    if (!apply_open_world_layout_json(doc, tx.after_json, err)) return false;
+    if (tx.has_terrain) {
+        doc.terrain.height_delta = tx.after_height;
+        doc.terrain.surf_paint = tx.after_surf;
+        doc.terrain.dirty = true;
+    }
+    out_label = tx.label;
+    ++doc.tx_cursor;
+    doc.dirty = true;
+    return true;
+}
+
+std::vector<OwPortalSocket> extract_portal_sockets(const OpenWorldDoc& doc) {
+    std::vector<OwPortalSocket> out;
+    auto make_socket = [](const std::string& reg, const std::string& lbl, core::Vec3 c, core::Vec3 tan, float w) {
+        const float l = std::max(1e-5f, std::hypot(tan.x, tan.z));
+        const core::Vec3 t{tan.x / l, 0.f, tan.z / l};
+        const core::Vec3 right{t.z, 0.f, -t.x};
+        const float hw = w * 0.5f;
+        OwPortalSocket s;
+        s.region_name = reg;
+        s.label = lbl;
+        s.center = c;
+        s.tangent = t;
+        s.width = w;
+        s.left_xyz = {c.x - right.x * hw, c.y, c.z - right.z * hw};
+        s.right_xyz = {c.x + right.x * hw, c.y, c.z + right.z * hw};
+        return s;
+    };
+    for (const auto& r : doc.regions) {
+        if (r.has_portal) {
+            out.push_back(make_socket(r.name, r.name + "_PORTAL", r.portal_pos, r.portal_tangent, r.portal_width));
+        }
+        for (size_t i = 0; i < r.cutouts.size(); ++i) {
+            const float rad = r.cutouts[i].yaw_deg * 3.1415926535f / 180.f;
+            out.push_back(make_socket(r.name, r.name + "_EXIT_" + std::to_string(i + 1),
+                                      r.cutouts[i].center, {std::sin(rad), 0.f, std::cos(rad)}, r.portal_width));
+        }
+    }
+    return out;
+}
+
+bool merge_road_junction(OpenWorldDoc& doc, int spline_a, int spline_b, const std::string& mode, std::string& out_err) {
+    if (spline_a < 0 || spline_a >= int(doc.highways.size()) ||
+        spline_b < 0 || spline_b >= int(doc.highways.size()) || spline_a == spline_b) {
+        out_err = "Invalid spline indices for junction merge";
+        return false;
+    }
+    auto& a = doc.highways[spline_a];
+    auto& b = doc.highways[spline_b];
+    if (a.points.size() < 2 || b.points.size() < 2) {
+        out_err = "Both splines must have at least 2 control points";
+        return false;
+    }
+    size_t best_ia = 0, best_ib = 0;
+    float best_d2 = 1e30f;
+    for (size_t ia = 0; ia < a.points.size(); ++ia) {
+        for (size_t ib = 0; ib < b.points.size(); ++ib) {
+            const float dx = a.points[ia].pos.x - b.points[ib].pos.x;
+            const float dz = a.points[ia].pos.z - b.points[ib].pos.z;
+            const float d2 = dx * dx + dz * dz;
+            if (d2 < best_d2) { best_d2 = d2; best_ia = ia; best_ib = ib; }
+        }
+    }
+    const core::Vec3 pa = a.points[best_ia].pos;
+    const core::Vec3 pb = b.points[best_ib].pos;
+    const core::Vec3 mid{0.5f * (pa.x + pb.x), 0.5f * (pa.y + pb.y), 0.5f * (pa.z + pb.z)};
+
+    if (mode == "OVERPASS") {
+        b.points[best_ib].pos.y = std::max(b.points[best_ib].pos.y, pa.y + 6.5f);
+    } else if (mode == "ROUNDABOUT") {
+        OwHighwaySpline rb;
+        rb.name = "ROUNDABOUT_" + a.name + "_" + b.name;
+        rb.kind = "state";
+        rb.material = a.material;
+        rb.guardrail = "auto";
+        rb.closed = true;
+        const float r = 38.f;
+        for (int k = 0; k < 8; ++k) {
+            const float ang = float(k) * (6.2831853f / 8.f);
+            rb.points.push_back({{mid.x + std::cos(ang) * r, mid.y, mid.z + std::sin(ang) * r}, 22.f, 0.f});
+        }
+        doc.highways.push_back(std::move(rb));
+    } else {
+        b.points[best_ib].pos = pa;
+        b.points[best_ib].width = std::clamp(0.5f * (a.points[best_ia].width + b.points[best_ib].width), 12.f, 36.f);
+    }
+    refresh_open_world_diagnostics(doc);
+    return true;
+}
+
+StuntSolution solve_stunt_jump(core::Vec3 launch_pos, core::Vec3 landing_pos,
+                               const std::string& vehicle_preset, float target_speed_mph) {
+    StuntSolution sol;
+    const float g = 9.81f;
+    const float dx = landing_pos.x - launch_pos.x;
+    const float dz = landing_pos.z - launch_pos.z;
+    sol.gap_m = std::hypot(dx, dz);
+    sol.delta_y_m = landing_pos.y - launch_pos.y;
+    const float drag_factor = (vehicle_preset == "bus") ? 0.86f : (vehicle_preset == "truck") ? 0.92f : 0.96f;
+    const float v = std::max(5.f, target_speed_mph * 0.44704f * drag_factor);
+    sol.speed_mps = v;
+
+    float best_theta = 22.f;
+    float best_err = 1e9f;
+    bool found = false;
+    for (float deg = 10.f; deg <= 38.f; deg += 0.5f) {
+        const float rad = deg * 3.1415926535f / 180.f;
+        const float vx = v * std::cos(rad);
+        const float vy = v * std::sin(rad);
+        if (vx < 1.f) continue;
+        const float t = sol.gap_m / vx;
+        const float y_at_gap = vy * t - 0.5f * g * t * t;
+        const float err = std::abs(y_at_gap - sol.delta_y_m);
+        if (err < best_err) {
+            best_err = err;
+            best_theta = deg;
+            sol.airtime_sec = t;
+            sol.apex_height_m = (vy * vy) / (2.f * g);
+            if (err < 1.5f) found = true;
+        }
+    }
+    sol.feasible = found && sol.gap_m >= 5.f;
+    sol.launch_angle_deg = best_theta;
+    const float tan_th = std::tan(best_theta * 3.1415926535f / 180.f);
+    sol.ramp_length_m = std::clamp(sol.gap_m * 0.35f, 12.f, 45.f);
+    sol.ramp_height_m = std::clamp(sol.ramp_length_m * tan_th * 0.65f, 1.5f, 16.f);
+    sol.runup_length_m = std::clamp((v * v) / (2.f * (vehicle_preset == "bus" ? 3.2f : 5.5f)), 35.f, 320.f);
+    sol.landing_downslope_deg = std::clamp(best_theta * 0.85f, 10.f, 32.f);
+    sol.note = sol.feasible ? "Trajectory solved cleanly"
+                            : "Target speed too low for gap/elevation; increase speed or shorten gap";
+    return sol;
+}
+
+bool is_forbidden_retail_path(const fs::path& p) {
+    const std::string fn = p.filename().string();
+    std::string low = fn;
+    for (char& c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (low == "slus_209.10") return true;
+    const std::string ext = p.extension().string();
+    std::string lext = ext;
+    for (char& c : lext) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return (lext == ".trk" || lext == ".car" || lext == ".res" || lext == ".iso");
 }
 
 }  // namespace eod::editor

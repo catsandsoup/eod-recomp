@@ -103,6 +103,7 @@
 #include "../../src/catalog_cache.h"
 #include "../../src/core/engine.h"
 #include "../../src/editor/editor_ui.h"
+#include "../../src/editor/editor_mcp_bridge.h"
 #include "../../src/live_link.h"
 #include "../../src/watch_camera.h"
 #include "../../src/netplay_referee.h"
@@ -4701,6 +4702,10 @@ bool overlay_key(int vk, bool down) {
         ps_handle_key(vk, down);
         return true;
     }
+    if (down && vk == 0x77) {  // F8 toggles native C++20 World Editor
+        eod::editor::toggle();
+        return true;
+    }
     if (eod::editor::is_open()) {
         if (g_context) {
             ImGuiIO &io = ImGui::GetIO();
@@ -5275,6 +5280,15 @@ void overlay_frame() {
                               IM_COL32(14, 12, 10, 180), 3.f * scale);
             dl->AddText(g_font_main, size, ImVec2(x, y), IM_COL32(255, 250, 238, 255), tag.name.c_str());
             dl->PopClipRect();
+        }
+    }
+    eod::editor::drain_editor_mcp_commands();
+    static bool s_auto_editor_checked = false;
+    if (!s_auto_editor_checked) {
+        s_auto_editor_checked = true;
+        const char *env_ed = std::getenv("EOD_START_WORLD_EDITOR");
+        if (env_ed && env_ed[0] == '1') {
+            eod::editor::open_home();
         }
     }
     if (paint_studio_open) {

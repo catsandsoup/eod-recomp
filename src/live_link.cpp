@@ -22,6 +22,7 @@
 #include "../runtime/core/host_file.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "live_link.h"
+#include "editor/editor_mcp_bridge.h"
 #include "battle_layout.h"
 #include "netplay_car.h"
 #include "netplay_puppet.h"
@@ -1040,6 +1041,23 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         r["addr"] = addr;
         r["count"] = count;
         finish_req(pr, std::move(r));
+        return;
+    }
+
+    // ---- Native C++20 World Editor MCP commands --------------------------------------
+    if (cmd.rfind("editor.", 0) == 0) {
+        const int timeout_ms = (cmd == "editor.recook_and_drive") ? 25000 : 5000;
+        const std::string raw = eod::editor::submit_editor_mcp_json(req.dump(), timeout_ms);
+        Json parsed = Json::parse(raw, nullptr, false);
+        if (parsed.is_object()) {
+            Json r = make_base_reply(req, parsed.value("ok", false));
+            for (auto it = parsed.begin(); it != parsed.end(); ++it) {
+                if (!r.contains(it.key())) r[it.key()] = it.value();
+            }
+            finish_req(pr, std::move(r));
+        } else {
+            finish_req(pr, make_err_reply(req, "Invalid JSON from editor MCP bridge"));
+        }
         return;
     }
 

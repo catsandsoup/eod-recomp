@@ -4,6 +4,7 @@
 
 add_library(eod_editor STATIC
   editor_document.cpp
+  editor_mcp_bridge.cpp
   editor_open_world.cpp
   editor_ui.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/native_kit/open_world.cpp

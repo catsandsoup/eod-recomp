@@ -1,5 +1,6 @@
 // Native C++20 In-Engine World Editor UI (Wreckfest 2 flat dark charcoal + orange theme).
 #include "editor/editor_ui.h"
+#include "editor/editor_mcp_bridge.h"
 #include "editor/editor_state.h"
 
 #include <algorithm>
@@ -751,6 +752,39 @@ void draw_3d_viewport(float vx0, float vy0, float vx1, float vy1, float s, float
                 draw_circle_3d({hp.x, hp.y + 0.8f, hp.z}, rad, bcol, 2.2f * s, 28);
             }
         }
+
+        // Dry-run preview highlights (never mutates scene until committed)
+        if (ow.dry_run_preview.active) {
+            for (const auto& seg : ow.dry_run_preview.highlight_segments) {
+                draw_3d_line({seg.first.x, seg.first.y + 2.f, seg.first.z},
+                             {seg.second.x, seg.second.y + 2.f, seg.second.z}, col_u32(0x38BDF8u, 255), 3.f * s);
+            }
+            for (const auto& pt : ow.dry_run_preview.highlight_points) {
+                ImVec2 sp;
+                if (project_3d({pt.x, pt.y + 2.f, pt.z}, sp)) {
+                    dl->AddCircle(sp, 7.f * s, col_u32(0x38BDF8u, 250), 12, 2.f * s);
+                }
+            }
+        }
+
+        // Temporary 3D QA Issue Pins (auto-stripped on .eodmap export)
+        for (const auto& pin : ow.issue_pins) {
+            if (pin.resolved) continue;
+            const ImU32 pcol = (pin.severity == "error") ? col_u32(0xEF4444u, 255)
+                             : (pin.severity == "warn")  ? col_u32(0xFACC15u, 250)
+                                                         : col_u32(0x38BDF8u, 240);
+            const core::Vec3 tip{pin.pos.x, pin.pos.y + 6.f, pin.pos.z};
+            draw_3d_line(pin.pos, tip, pcol, 2.2f * s);
+            ImVec2 sp;
+            if (project_3d(tip, sp)) {
+                const float r = 7.f * s;
+                dl->AddQuadFilled(ImVec2(sp.x, sp.y - r), ImVec2(sp.x + r, sp.y),
+                                  ImVec2(sp.x, sp.y + r), ImVec2(sp.x - r, sp.y), pcol);
+                char plbl[96];
+                std::snprintf(plbl, sizeof plbl, "#%u [%s]", pin.id, pin.category.c_str());
+                dl->AddText(ImVec2(sp.x + r + 3.f * s, sp.y - 7.f * s), pcol, plbl);
+            }
+        }
     }
 
     // 7. Top-left viewport HUD pill
@@ -875,19 +909,30 @@ void draw_home_hub(float w, float h, float s) {
     ImGui::Dummy(ImVec2(0.f, 4.f * s));
     ImGui::PushStyleColor(ImGuiCol_Button, col_hex(kColAccent));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col_hex(kColAccentHover));
-    if (ImGui::Button("Open Multi-Track World (open_world_layout.json)")) {
-        std::string err;
-        const auto lp = default_open_world_layout_path();
-        if (load_open_world_layout(st.open_world, lp, err)) {
-            st.explorer_tab = 5;
-            open_track_in_editor("OPEN_WORLD", st.open_world.world_name);
-            log_msg(0, "Loaded Open-World layout '%s' (%zu regions, %zu highways)",
-                    st.open_world.world_name.c_str(), st.open_world.regions.size(), st.open_world.highways.size());
+    if (ImGui::Button("Open Redwood County (.eodtrack)")) {
+        const auto ow_file = engine::cooked_dir().parent_path() / "cooked_mods" / "OPEN_WORLD-world-9.eodtrack";
+        std::error_code ec;
+        if (std::filesystem::exists(ow_file, ec)) {
+            open_eodtrack_file(ow_file);
         } else {
-            log_msg(2, "Failed to open layout: %s", err.c_str());
+            std::string err;
+            const auto lp = default_open_world_layout_path();
+            if (load_open_world_layout(st.open_world, lp, err)) {
+                st.explorer_tab = 5;
+                st.mode = EditorMode::Editing;
+                recook_open_world(st.open_world, false);
+            } else {
+                log_msg(2, "Could not find OPEN_WORLD-world-9.eodtrack or layout: %s", err.c_str());
+            }
         }
     }
     ImGui::PopStyleColor(2);
+    ImGui::SameLine();
+    if (ImGui::Button("Open .eodtrack File...")) {
+        if (auto chosen = browse_eodtrack_file(); chosen && !chosen->empty()) {
+            open_eodtrack_file(*chosen);
+        }
+    }
     ImGui::SameLine();
     if (ImGui::Button("New Blank 5 km Template")) {
         std::string err;
@@ -1043,6 +1088,15 @@ void draw_top_menu_bar(float w, float menu_h, float s, core::TrackWorld* world) 
     if (ImGui::Begin("##EodEditorMenuBar", nullptr, flags)) {
         if (ImGui::BeginMenuBar()) {
             if (ImGui::BeginMenu("File")) {
+                if (ImGui::MenuItem("Open .eodtrack File...")) {
+                    if (auto chosen = browse_eodtrack_file(); chosen && !chosen->empty()) {
+                        open_eodtrack_file(*chosen);
+                    }
+                }
+                if (ImGui::MenuItem("Open Redwood County (OPEN_WORLD-world-9.eodtrack)")) {
+                    open_eodtrack_file(engine::cooked_dir().parent_path() / "cooked_mods" / "OPEN_WORLD-world-9.eodtrack");
+                }
+                ImGui::Separator();
                 if (ImGui::MenuItem("Home Hub")) {
                     scan_catalogs();
                     st.mode = EditorMode::HomeHub;
@@ -2065,6 +2119,7 @@ void open_home() {
 
 void draw_overlay(float width, float height) {
     EOD_ZONE("eod::editor::draw_overlay");
+    drain_editor_mcp_commands();
     EditorState& st = state();
     if (st.mode == EditorMode::Closed) return;
 

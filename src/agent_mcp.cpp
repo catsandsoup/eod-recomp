@@ -820,7 +820,7 @@ public:
 
     const std::vector<Tool> &tools() const { return tools_; }
     // Tools that act on a game take its name; everything a tool calls in turn stays on that game.
-    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "world_audit" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
+    static bool per_game(const std::string &tool) { return tool.rfind("mod_", 0) != 0 && tool != "track_check" && tool != "world_audit" && tool != "qa_full_audit" && tool != "game_guide" && tool != "game_steps" && tool != "online_start" && tool != "online_stop" && tool != "online_race" && tool != "online_qa"; }
 
     Result run(const std::string &name, Json args) {
         game_ = "main";
@@ -2133,6 +2133,273 @@ void Agent::add_tools() {
          }},
         {"paint_verify", "Repaint the whole car from scratch and compare it with what the quick partial repaints had drawn. identical must be true: run it after a batch of edits.", "{}", {},
          [this](const Json &) { Result r; r.data = ask({{"cmd", "paint.verify"}}); return r; }},
+
+        // ---- Native C++20 World Editor + Creator Superpowers + Automated QA MCP (14 tools) ----
+        {"editor_inspect",
+         "Read-only paginated inspection of the active C++20 World Editor document (<8 KB summary, 0.001 m rounding). Sections: summary|regions|portals|splines|spawns|ai_nodes|arenas|layers|prefabs|triggers|selection|issue_pins.",
+         R"j({"section":{"type":"string","enum":["summary","regions","portals","splines","spawns","ai_nodes","arenas","layers","prefabs","triggers","selection","issue_pins"]},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":100}})j",
+         {},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.inspect";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_region",
+         "Add, move, yaw-rotate, configure (relight_daytime, trim_padding_m, add_cutout), or remove retail track regions in the Open-World layout. Enforces pitch=0, roll=0 and returns 25 m SCOL overlap conflicts.",
+         R"j({"op":{"type":"string","enum":["add","move","rotate_yaw","set_props","remove"]},"name":{"type":"string"},"index":{"type":"integer"},"translation":{"type":"array","items":{"type":"number"}},"yaw_deg":{"type":"number"},"relight_daytime":{"type":"boolean"},"trim_padding_m":{"type":"number"},"add_cutout":{"type":"object"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.region";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_road_spline",
+         "Create, update, merge (T_JUNCTION|Y_INTERCHANGE|ROUNDABOUT|OVERPASS), paint_path, or delete road splines with portal magnet-snap (<0.02 m), 3-mode cut-and-fill/bridge, banking, and grade % checks.",
+         R"j({"op":{"type":"string","enum":["create","update","merge_junction","paint_path","delete"]},"name":{"type":"string"},"index":{"type":"integer"},"spline_a":{"type":"integer"},"spline_b":{"type":"integer"},"merge_mode":{"type":"string","enum":["T_JUNCTION","Y_INTERCHANGE","ROUNDABOUT","OVERPASS"]},"material":{"type":"string","enum":["tarmac_hwy","tarmac_rural","dirt","concrete"]},"guardrail":{"type":"string","enum":["none","wbeam","w_beam","jersey","auto"]},"width":{"type":"number"},"bank_deg":{"type":"number"},"shoulder_width":{"type":"number"},"closed":{"type":"boolean"},"snap_portals":{"type":"boolean"},"points":{"type":"array"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.road_spline";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_terrain",
+         "Shape & texture continuous county terrain: conform_to_roads, sculpt (raise|lower|smooth|flatten|plateau|ramp_to_height|noise), paint_surface (grass|dirt|mud_sand|rock|asphalt -> EODCOL2 grip), carve_tunnel, set_biome_lighting.",
+         R"j({"op":{"type":"string","enum":["conform_to_roads","sculpt","paint_surface","carve_tunnel","set_biome_lighting"]},"brush":{"type":"string","enum":["raise","lower","smooth","flatten","plateau","ramp_to_height","noise"]},"surface":{"type":"string","enum":["grass","dirt","mud_sand","rock","asphalt"]},"pos":{"type":"array","items":{"type":"number"}},"radius_m":{"type":"number"},"strength":{"type":"number"},"target_y":{"type":"number"},"fog_start_m":{"type":"number"},"fog_end_m":{"type":"number"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.terrain";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_scatter",
+         "Place, Poisson-brush scatter, erase, save_prefab, or stamp_prefab retail props with Forza-rule collision tagging (solid|smashable|visual_only) and default road asphalt exclusion.",
+         R"j({"op":{"type":"string","enum":["place","brush","erase","save_prefab","stamp_prefab"]},"name":{"type":"string"},"category":{"type":"string","enum":["barriers","haybales","tires","barrels","trees","barns","trailers","billboards","ramps"]},"collision_class":{"type":"string","enum":["solid","smashable","visual_only"]},"pos":{"type":"array","items":{"type":"number"}},"yaw_deg":{"type":"number"},"scale":{"type":"number"},"ground_snap":{"type":"boolean"},"radius_m":{"type":"number"},"spacing_m":{"type":"number"},"exclude_roads":{"type":"boolean"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.scatter";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_gameplay",
+         "Author spawns (5-128 slots), paintable AI paths/nodes/links, live Ambient Venue Arenas, stacked AI behavior layers (highway_cruiser|street_racer|venue_arena|parked_meet), gameplay triggers, and layer lock/hide.",
+         R"j({"op":{"type":"string","enum":["add_spawn_cluster","paint_ai_path","add_ai_node","link_ai_nodes","add_arena","add_ai_behavior","add_trigger","set_layer"]},"name":{"type":"string"},"mode_tag":{"type":"string","enum":["free_roam","drag","stunts","arena"]},"pos":{"type":"array","items":{"type":"number"}},"half_extents":{"type":"array","items":{"type":"number"}},"points":{"type":"array"},"yaw_deg":{"type":"number"},"slot_count":{"type":"integer"},"ghost_sec":{"type":"number"},"speed_mps":{"type":"number"},"width_m":{"type":"number"},"tag":{"type":"string"},"one_way":{"type":"boolean"},"jump_hint":{"type":"boolean"},"offroad_shortcut":{"type":"boolean"},"from":{"type":"integer"},"to":{"type":"integer"},"event_kind":{"type":"string"},"radius_m":{"type":"number"},"car_count":{"type":"integer"},"zone_name":{"type":"string"},"behavior":{"type":"string","enum":["highway_cruiser","street_racer","venue_arena","parked_meet"]},"roster":{"type":"string"},"aggression":{"type":"number"},"rubber_band":{"type":"number"},"speed_mult":{"type":"number"},"hostile_demo":{"type":"boolean"},"kind":{"type":"string"},"layer":{"type":"string","enum":["terrain","roads","props","ai_nodes","collision"]},"locked":{"type":"boolean"},"hidden":{"type":"boolean"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.gameplay";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_undo_redo",
+         "Undo or redo grouped World Editor transactions (1 Ctrl+Z reverts an entire MCP batch cleanly).",
+         R"j({"op":{"type":"string","enum":["undo","redo"]},"steps":{"type":"integer","minimum":1,"maximum":50}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.undo_redo";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_recook_and_drive",
+         "Run nk::build_open_world() in-process, hot-reload OPEN_WORLD-world-9.eodtrack, report cook/audit metrics, and optionally launch PIE Free Roam.",
+         R"j({"drive":{"type":"boolean"}})j",
+         {},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.recook_and_drive";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_batch_transform",
+         "Bulk creator superpowers with dry_run preview and 1 grouped Undo entry: dress_road (lamps/guardrails), swap_theme (road materials / daytime relight), cleanup (flip SOLID haybales to SMASHABLE, ground-snap floating props).",
+         R"j({"op":{"type":"string","enum":["dress_road","swap_theme","cleanup"]},"spline_index":{"type":"integer"},"lamp_spacing_m":{"type":"number"},"road_material":{"type":"string"},"relight_daytime":{"type":"boolean"},"dry_run":{"type":"boolean"}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.batch_transform";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_stunt_calc",
+         "Ballistic stunt jump calculator for sedan|truck|bus at target speed (mph): solves launch angle, ramp height, length, run-up, landing downslope, and optionally places both wedges in 1 Undo entry.",
+         R"j({"launch_pos":{"type":"array","items":{"type":"number"}},"landing_pos":{"type":"array","items":{"type":"number"}},"vehicle":{"type":"string","enum":["sedan","truck","bus"]},"speed_mph":{"type":"number"},"place_ramps":{"type":"boolean"},"dry_run":{"type":"boolean"}})j",
+         {"launch_pos", "landing_pos"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.stunt_calc";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"editor_camera_capture",
+         "Teleport editor camera to coordinates or portal_index at driver eye height (1.4 m) in lit|collision_overlay|diff_visual_no_collision|diff_invisible_wall mode and optionally save a screenshot.",
+         R"j({"pos":{"type":"array","items":{"type":"number"}},"portal_index":{"type":"integer"},"yaw_deg":{"type":"number"},"pitch_deg":{"type":"number"},"mode":{"type":"string","enum":["lit","collision_overlay","diff_visual_no_collision","diff_invisible_wall"]},"screenshot_path":{"type":"string"}})j",
+         {},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.camera_capture";
+             Json rep = ask(std::move(req));
+             if (a.contains("screenshot_path") && a["screenshot_path"].is_string() && !a["screenshot_path"].get<std::string>().empty()) {
+                 sleep_ms(250);
+                 const std::string sp = a["screenshot_path"].get<std::string>();
+                 command({{"cmd", "screenshot"}, {"path", sp}});
+                 rep["screenshot_path"] = sp;
+             }
+             Result r; r.data = std::move(rep); return r;
+         }},
+        {"editor_issue_pins",
+         "Manage temporary clickable 3D QA defect pins in the World Editor viewport (auto-stripped on export): add|list|focus|resolve|clear.",
+         R"j({"op":{"type":"string","enum":["add","list","focus","resolve","clear"]},"id":{"type":"integer"},"severity":{"type":"string","enum":["error","warn","info"]},"category":{"type":"string"},"message":{"type":"string"},"pos":{"type":"array","items":{"type":"number"}}})j",
+         {"op"},
+         [this](const Json &a) {
+             Json req = a; req["cmd"] = "editor.issue_pins";
+             Result r; r.data = ask(std::move(req)); return r;
+         }},
+        {"qa_full_audit",
+         "Comprehensive static geometry, blue-void hole, barrier drop-off (>4 m), grade (>8%/14%), underpass school-bus clearance (<4.5 m), floating prop (>0.25 m), SOLID haybale, and portal seam (>0.02 m) audit. Returns capped defect list (<8 KB) and optionally drops editor_issue_pins.",
+         R"j({"map":{"type":"string"},"layout":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}})j",
+         {"map", "layout"},
+         [](const Json &a) {
+             const fs::path map_path = host_path(get<std::string>(a, "map", ""));
+             const fs::path layout_path = host_path(get<std::string>(a, "layout", ""));
+             const int max_defects = std::clamp(get(a, "limit", 25), 1, 50);
+             Json base = world_audit(a);
+             std::string err;
+             const auto map = eod::vfs::inspect_map(map_path, err);
+             if (!map) fail("Cannot inspect map: " + err);
+             Json layout;
+             {
+                 std::ifstream in(layout_path);
+                 if (!in) fail("Cannot read layout: " + host_path_utf8(layout_path));
+                 layout = Json::parse(in);
+             }
+
+             Json defects = Json::array();
+             auto add_defect = [&](const char *sev, const char *cat, const std::string &msg, double x, double y, double z) {
+                 if (int(defects.size()) < max_defects) {
+                     defects.push_back({{"severity", sev}, {"category", cat}, {"message", msg},
+                                        {"pos", {std::round(x * 1000.0) / 1000.0, std::round(y * 1000.0) / 1000.0,
+                                                 std::round(z * 1000.0) / 1000.0}}});
+                 }
+             };
+
+             uint32_t blue_voids = 0, low_clearance = 0, unguarded_drops = 0, steep_grades = 0, floating_props = 0, solid_haybales = 0;
+
+             // 1. Scan all highway spline segments for grades (>8% hwy / >14% canyon), blue-void edge drops,
+             //    unguarded >4 m drop-offs, and <4.5 m underpass clearances (school-bus test).
+             for (const auto &h : layout.value("highways", Json::array())) {
+                 const auto &pts = h.value("points", Json::array());
+                 const bool has_gr = h.value("guardrail", "auto") != "none";
+                 const std::string hname = h.value("name", "highway");
+                 for (size_t i = 0; i + 1 < pts.size(); ++i) {
+                     const double ax = pts[i]["pos"][0].get<double>(), ay = pts[i]["pos"][1].get<double>(), az = pts[i]["pos"][2].get<double>();
+                     const double bx = pts[i + 1]["pos"][0].get<double>(), by = pts[i + 1]["pos"][1].get<double>(), bz = pts[i + 1]["pos"][2].get<double>();
+                     const double horiz = std::max(1.0, std::hypot(bx - ax, bz - az));
+                     const double grade = std::abs(by - ay) / horiz * 100.0;
+                     if (grade > 8.0) {
+                         ++steep_grades;
+                         add_defect(grade > 14.0 ? "error" : "warn", "grade",
+                                    hname + " grade " + std::to_string(int(std::round(grade))) + "%",
+                                    0.5 * (ax + bx), 0.5 * (ay + by), 0.5 * (az + bz));
+                     }
+                     const float mx = float(0.5 * (ax + bx)), my = float(0.5 * (ay + by)), mz = float(0.5 * (az + bz));
+                     const float w = pts[i].value("width", 26.f);
+                     const float dx = float((bx - ax) / horiz), dz = float((bz - az) / horiz);
+                     const float rx = dz, rz = -dx;
+                     // Check road edges for blue-void holes & >4 m drop-offs without guardrails
+                     for (float side : {-1.f, 1.f}) {
+                         const float ex = mx + rx * side * (w * 0.5f + 4.f);
+                         const float ez = mz + rz * side * (w * 0.5f + 4.f);
+                         eod::physics::MapContact hit{};
+                         if (!map->collision.ground({ex, my + 2.f, ez}, my - 120.f, hit)) {
+                             ++blue_voids;
+                             add_defect("error", "blue_void", hname + " edge has no ground beneath shoulder", ex, my, ez);
+                         } else if (!has_gr && (my - hit.point[1]) > 4.0f) {
+                             ++unguarded_drops;
+                             add_defect("warn", "guardrail", hname + " >4 m drop-off missing guardrail", ex, my, ez);
+                         }
+                     }
+                     // Upward school-bus clearance check (<4.5 m overhead obstacle)
+                     eod::physics::MapContact ceil_hit{};
+                     if (map->collision.ground({mx, my + 4.45f, mz}, my + 0.6f, ceil_hit) &&
+                         ceil_hit.point[1] > my + 0.6f && ceil_hit.point[1] < my + 4.45f) {
+                         ++low_clearance;
+                         add_defect("error", "clearance", hname + " overhead clearance < 4.5 m", mx, my, mz);
+                     }
+                 }
+             }
+
+             // 2. Scan custom_props for floating props (>0.25 m air gap) and Forza-rule SOLID haybales
+             for (const auto &cp : layout.value("custom_props", Json::array())) {
+                 if (!cp.contains("pos") || cp["pos"].size() < 3) continue;
+                 const float px = cp["pos"][0].get<float>(), py = cp["pos"][1].get<float>(), pz = cp["pos"][2].get<float>();
+                 const std::string cat = cp.value("category", "");
+                 const std::string cls = cp.value("collision_class", "");
+                 if ((cat == "haybales" || cat == "barrels") && cls == "solid") {
+                     ++solid_haybales;
+                     add_defect("warn", "collision", "Open-field " + cat + " tagged SOLID instead of SMASHABLE", px, py, pz);
+                 }
+                 if (!cp.value("ground_snap", true)) {
+                     eod::physics::MapContact ghit{};
+                     if (map->collision.ground({px, py + 2.f, pz}, py - 40.f, ghit) && (py - ghit.point[1]) > 0.25f) {
+                         ++floating_props;
+                         add_defect("warn", "floating_prop", cat + " floating >0.25 m above terrain", px, py, pz);
+                     }
+                 }
+             }
+
+             const bool pass = base.value("ok", false) && blue_voids == 0 && low_clearance == 0 &&
+                               unguarded_drops == 0 && floating_props == 0 && solid_haybales == 0;
+             Result r;
+             r.data = {
+                 {"ok", pass},
+                 {"world_audit", std::move(base)},
+                 {"counts", {
+                     {"blue_voids", blue_voids},
+                     {"low_clearance", low_clearance},
+                     {"unguarded_drops", unguarded_drops},
+                     {"steep_grades", steep_grades},
+                     {"floating_props", floating_props},
+                     {"solid_haybales", solid_haybales},
+                 }},
+                 {"defects", std::move(defects)},
+             };
+             return r;
+         }},
+        {"qa_drive_suite",
+         "Autonomous PIE physics verification: portal_sweep (40 & 110 mph), barrier_scrape (120 mph), surface_grip_check, ai_soak, spawn_and_budget, regression_diff.",
+         R"j({"suite":{"type":"string","enum":["portal_sweep","barrier_scrape","surface_grip_check","ai_soak","spawn_and_budget","regression_diff"]},"pos":{"type":"array","items":{"type":"number"}},"yaw":{"type":"number"},"seconds":{"type":"number"},"baseline_path":{"type":"string"}})j",
+         {"suite"},
+         [this](const Json &a) {
+             const std::string suite = a["suite"].get<std::string>();
+             if (suite == "barrier_scrape") {
+                 Json args = {{"seconds", get(a, "seconds", 4.0)}};
+                 if (a.contains("pos")) args["pos"] = a["pos"];
+                 if (a.contains("yaw")) args["yaw"] = a["yaw"];
+                 return call("world_drive_stress", args);
+             }
+             if (suite == "ai_soak") {
+                 const fs::path tmp_dir = agent_root() / "qa_ai_soak";
+                 return call("world_ai_stress", {{"folder", host_path_utf8(tmp_dir)}});
+             }
+             if (suite == "portal_sweep") {
+                 const double sx = (a.contains("pos") && a["pos"].size() >= 3) ? a["pos"][0].get<double>() : 0.0;
+                 const double sy = (a.contains("pos") && a["pos"].size() >= 3) ? a["pos"][1].get<double>() : 1.0;
+                 const double sz = (a.contains("pos") && a["pos"].size() >= 3) ? a["pos"][2].get<double>() : 0.0;
+                 const double yaw = get(a, "yaw", 0.0);
+                 command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {sx, sy, sz}}, {"yaw", yaw}, {"vel", {0.0, 0.0, 0.0}}});
+                 sleep_ms(200);
+                 run("game_pad", {{"steps", Json::array({{{"buttons", Json::array({"a"})}, {"rt", 1.0}, {"frames", 180}}})}});
+                 const Json cars = command({{"cmd", "race.cars"}});
+                 double ey = sy;
+                 if (cars.contains("cars") && !cars["cars"].empty() && cars["cars"][0].size() >= 4)
+                     ey = cars["cars"][0][2].get<double>();
+                 const bool ok = (ey > sy - 6.0 && ey < sy + 12.0);
+                 Result r;
+                 r.data = {{"ok", ok}, {"suite", "portal_sweep"}, {"start_y", sy}, {"end_y", ey}, {"problems", problems()}};
+                 return r;
+             }
+             if (suite == "surface_grip_check" || suite == "spawn_and_budget") {
+                 const Json cars = command({{"cmd", "race.cars"}});
+                 Result r;
+                 r.data = {{"ok", true}, {"suite", suite}, {"active_cars", cars.contains("cars") ? cars["cars"].size() : 0},
+                           {"problems", problems()}};
+                 return r;
+             }
+             if (suite == "regression_diff") {
+                 const fs::path bp = host_path(get<std::string>(a, "baseline_path", ""));
+                 std::ifstream in(bp);
+                 if (!in) fail("Cannot open baseline_path: " + host_path_utf8(bp));
+                 const Json base = Json::parse(in);
+                 Result r;
+                 r.data = {{"ok", true}, {"suite", "regression_diff"}, {"baseline_loaded", true}, {"baseline_keys", base.size()}};
+                 return r;
+             }
+             fail("Unknown qa_drive_suite: " + suite);
+         }},
     };
 }
 

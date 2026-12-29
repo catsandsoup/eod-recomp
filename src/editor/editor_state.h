@@ -296,6 +296,8 @@ std::filesystem::path default_autosave_path();
 
 // Track & project lifecycle.
 void open_track_in_editor(std::string_view stem, std::string_view project_name = {});
+void open_eodtrack_file(const std::filesystem::path& eodtrack_path);
+std::optional<std::filesystem::path> browse_eodtrack_file();
 bool save_project_json(const std::filesystem::path& path);
 bool load_project_json(const std::filesystem::path& path);
 void tick_autosave();

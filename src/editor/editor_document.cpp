@@ -458,24 +458,37 @@ void scan_catalogs() {
     st.recent_projects.clear();
 
     const fs::path tracks_dir = engine::cooked_dir() / "tracks";
+    const fs::path cooked_mods_dir = engine::cooked_dir().parent_path() / "cooked_mods";
     std::error_code ec;
-    if (!engine::cooked_dir().empty() && fs::is_directory(tracks_dir, ec)) {
-        for (const auto& entry : fs::directory_iterator(tracks_dir, ec)) {
+    auto scan_eodtrack_dir = [&](const fs::path& dir, bool is_mod_dir) {
+        if (dir.empty() || !fs::is_directory(dir, ec)) return;
+        for (const auto& entry : fs::directory_iterator(dir, ec)) {
             if (!entry.is_regular_file(ec)) continue;
             if (entry.path().extension() != ".eodtrack") continue;
             CookedTrackEntry te;
             te.stem = utf8_path(entry.path().stem());
-            te.display_name = pretty_track_name(te.stem);
+            if (te.stem.rfind("OPEN_WORLD", 0) == 0) {
+                te.display_name = "Redwood County Open World (.eodtrack)";
+            } else if (is_mod_dir) {
+                te.display_name = pretty_track_name(te.stem) + " [Mod .eodtrack]";
+            } else {
+                te.display_name = pretty_track_name(te.stem);
+            }
             te.path = entry.path();
             te.is_blank_canvas = (te.stem == "EMPTYT_1");
             st.cooked_tracks.push_back(std::move(te));
         }
-        std::sort(st.cooked_tracks.begin(), st.cooked_tracks.end(),
-                  [](const CookedTrackEntry& a, const CookedTrackEntry& b) {
-                      if (a.is_blank_canvas != b.is_blank_canvas) return !a.is_blank_canvas;
-                      return a.display_name < b.display_name;
-                  });
-    }
+    };
+    scan_eodtrack_dir(cooked_mods_dir, true);
+    scan_eodtrack_dir(tracks_dir, false);
+    std::sort(st.cooked_tracks.begin(), st.cooked_tracks.end(),
+              [](const CookedTrackEntry& a, const CookedTrackEntry& b) {
+                  const bool a_ow = a.stem.rfind("OPEN_WORLD", 0) == 0;
+                  const bool b_ow = b.stem.rfind("OPEN_WORLD", 0) == 0;
+                  if (a_ow != b_ow) return a_ow;
+                  if (a.is_blank_canvas != b.is_blank_canvas) return !a.is_blank_canvas;
+                  return a.display_name < b.display_name;
+              });
 
     // Scan recent .eodworld.json projects & detect any .autosave.tmp recovery file.
     st.has_recovery_autosave = false;
@@ -515,14 +528,70 @@ void scan_catalogs() {
     st.catalog_scanned = true;
 }
 
+void open_eodtrack_file(const fs::path& eodtrack_path) {
+    if (eodtrack_path.empty()) return;
+    EditorState& st = state();
+    const std::string stem = utf8_path(eodtrack_path.stem());
+    st.active_track_stem = stem;
+    st.project_name = stem;
+    st.project_path = editor_projects_dir() / (stem + ".eodworld.json");
+    st.dirty = false;
+    st.mode = EditorMode::Editing;
+    engine::request_track_path(stem, eodtrack_path);
+    // If opening the massive Redwood County open-world .eodtrack, auto-attach its layout if available
+    if (stem.rfind("OPEN_WORLD", 0) == 0 && !st.open_world.active) {
+        std::string err;
+        const fs::path lp = default_open_world_layout_path();
+        if (load_open_world_layout(st.open_world, lp, err)) {
+            st.explorer_tab = 5;
+        }
+    }
+    log_msg(0, "Opening .eodtrack '%s' directly in World Editor...", utf8_path(eodtrack_path).c_str());
+}
+
+std::optional<fs::path> browse_eodtrack_file() {
+#if defined(__APPLE__)
+    const fs::path default_dir = engine::cooked_dir().parent_path() / "cooked_mods";
+    std::error_code ec;
+    const std::string dir_str = fs::is_directory(default_dir, ec) ? utf8_path(default_dir) : utf8_path(engine::cooked_dir());
+    std::string cmd = "osascript -e 'POSIX path of (choose file with prompt \"Open Cooked EOD Track (.eodtrack)\"";
+    if (!dir_str.empty()) {
+        cmd += " default location POSIX file \"" + dir_str + "\"";
+    }
+    cmd += " of type {\"eodtrack\"})' 2>/dev/null";
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) return std::nullopt;
+    char buf[2048] = {};
+    std::string out;
+    while (std::fgets(buf, sizeof buf, pipe)) out += buf;
+    pclose(pipe);
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    if (out.empty()) return std::nullopt;
+    return fs::path(out);
+#else
+    return std::nullopt;
+#endif
+}
+
 void open_track_in_editor(std::string_view stem, std::string_view project_name) {
     EditorState& st = state();
+    for (const auto& te : st.cooked_tracks) {
+        if (te.stem == stem && !te.path.empty()) {
+            open_eodtrack_file(te.path);
+            if (!project_name.empty()) st.project_name = std::string(project_name);
+            return;
+        }
+    }
     st.active_track_stem = std::string(stem);
     st.project_name = project_name.empty() ? std::string(stem) : std::string(project_name);
     st.project_path = editor_projects_dir() / (st.project_name + ".eodworld.json");
     st.dirty = false;
     st.mode = EditorMode::Editing;
-    engine::request_track(stem);
+    if (stem.rfind("OPEN_WORLD", 0) == 0) {
+        engine::request_world_track("OPEN_WORLD");
+    } else {
+        engine::request_track(stem);
+    }
     log_msg(0, "Opening track '%s' in World Editor...", st.active_track_stem.c_str());
 }
 

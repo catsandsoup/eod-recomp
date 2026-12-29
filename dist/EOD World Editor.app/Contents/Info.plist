@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>EOD World Editor</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>eodtrack</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>EOD Cooked Track</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>eod</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.eod-recomp.worldeditor</string>
+	<key>CFBundleName</key>
+	<string>EOD World Editor</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Eve of Destruction invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>eod</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1.2</string>
+	<key>EODIntegratedContentOptional</key>
+	<true/>
+	<key>LSEnvironment</key>
+	<dict>
+		<key>EOD_SKIP_MOVIES</key>
+		<string>1</string>
+		<key>EOD_START_WORLD_EDITOR</key>
+		<string>1</string>
+	</dict>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Unofficial fan remaster by Monty Giovenco / catsandsoup. Requires your own game disc.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Eve of Destruction uses the microphone for live voice chat in online multiplayer.</string>
+	<key>NSPrefersDisplaySafeAreaCompatibilityMode</key>
+	<false/>
+</dict>
+</plist>
