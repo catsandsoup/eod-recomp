@@ -820,7 +820,7 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
-    // {"uv":[x,y],"reach":m} takes hold of the nearest car under the cursor, if it is closer than `reach`.
+    // {"uv":[x,y]} takes hold of the nearest car under the cursor.
     if (cmd == "car.grab" || cmd == "car.drag") {
         float uv[2] = {};
         const bool ok = req.contains("uv") && req["uv"].is_array() && req["uv"].size() == 2 && req["uv"][0].is_number() && req["uv"][1].is_number();
@@ -2259,10 +2259,28 @@ bool is_running() {
 
 } // namespace eod::live_link
 
+#ifndef _WIN32
+// EOD_EDITOR_PID: the Creation Kit that started this game. Its window is hidden, so when the Kit
+// crashes nobody could close it, and it would slow everything down unseen.
+static void leave_with_editor() {
+    const char *env = std::getenv("EOD_EDITOR_PID");
+    const long editor = env ? std::strtol(env, nullptr, 10) : 0;
+    if (editor <= 1) return;
+    std::thread([editor] {
+        while (kill(pid_t(editor), 0) == 0) std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (const char *picture = std::getenv("EOD_EDITOR_FRAME_STREAM")) unlink(picture);
+        std::_Exit(0);
+    }).detach();
+}
+#else
+static void leave_with_editor() {}
+#endif
+
 extern "C" void live_link_init() {
     auto &srv = server();
     if (srv.running.load() || srv.init_attempted) return;
     srv.init_attempted = true;
+    leave_with_editor();
     constexpr uint16_t kDefaultLivePort = 47777u;
     const char *env = std::getenv("EOD_LIVE_PORT");
     uint16_t port = kDefaultLivePort;
