@@ -71,7 +71,7 @@ static void decomp_001511F0(void) {
     i32(b + 0x44) = 2;
     return ret(v30);
 }
-DECOMP_PORT(001511F0, 0)
+DECOMP_PORT_INSIDE(001511F0, 0)
 
 static void decomp_00151408(void) {
     Frame frame(0x20);

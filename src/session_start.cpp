@@ -29,6 +29,7 @@
 #include "netplay_hooks.h"
 #include "netplay_impact_fixture.h"
 #include "decomp_hud_audio_cam.h"
+#include "match_hooks.h"
 #include "match_rules.h"
 #include "mutator_engine.h"
 #include "mutator_hooks.h"
@@ -2243,6 +2244,7 @@ extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
     if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
+    if (!career && !P.net && !g_unwind_active && match_hooks::goes_on && match_hooks::goes_on()) return;
     const bool finished = !g_unwind_active && ee_r32(0x00437BAC) == 0;
     if (finished) feats::check();
     if (career) {

@@ -132,7 +132,7 @@ L13F2C0:
     }
     return ret_f(r59, v51);
 }
-DECOMP_PORT(0013F1E8, kDiffFloatRet | kDiffNoResult)
+DECOMP_PORT(0013F1E8, kDiffNoResult)
 
 static void decomp_0013F8B8(void) {
     const int32_t self = arg(0);
@@ -2401,7 +2401,7 @@ L144228:
     }
     return ret(v45);
 }
-DECOMP_PORT(001440B8, kDiffNoResult)
+DECOMP_PORT_INSIDE(001440B8, kDiffNoResult)
 
 static void decomp_00144368(void) {
     Frame frame(0x10);
@@ -2432,7 +2432,7 @@ static void decomp_001443E8(void) {
     if (i32(self + 0x24AC) >= i32(self + 0x2498) - 1 || i32(self + 0x24A4) == 0) i32(self + 0x249C) = 1;
     return ret(1);
 }
-DECOMP_PORT(001443E8, kDiffNoResult)
+DECOMP_PORT_INSIDE(001443E8, kDiffNoResult)
 
 static void decomp_00144418(void) {
     Frame frame(0x220);

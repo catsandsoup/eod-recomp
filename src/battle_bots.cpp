@@ -406,6 +406,14 @@ bool same_text(uint32_t a, uint32_t b, uint32_t size) {
 }
 } // namespace
 
+uint32_t world_seat_chassis(uint32_t seat) {
+    if (!ram_object(battle_description, battle_layout::setup_off(0x9A8)) || seat >= ee_r32(battle_description + battle_layout::setup_off(0x98C))) return 0;
+    const uint32_t number = ee_r32(battle_description + 0x2C + seat * 0x78 + 0x6C), vehicles = ee_r32(kVehicleTable), n = ee_r32(kVehicleCount);
+    if (n > 4096 || !ram_object(vehicles, n * kRecordStride)) return 0;
+    for (uint32_t i = 0; i < n; ++i) if (ee_r32(vehicles + i * kRecordStride + 4) == number) return vehicles + i * kRecordStride + 8;
+    return 0;
+}
+
 // Mixed classes for an added Battle (N AI) contest. Native 0x12AEF0 picks the
 // event's drivers from the Eve's DAVMap, whose drivers all match the Eve's
 // class, and 0x1116E0 then resolves each description record from its driver
