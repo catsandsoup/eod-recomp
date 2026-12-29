@@ -1975,7 +1975,7 @@ void Agent::add_tools() {
          [](const Json &a) { Result r; r.data = track_check(a); return r; }},
         {"decomp_score",
          "How much of each game mode is decompiled, from the sources (no game needed): percent of its own code that is C++ now, and with the shared AI, lap and referee code it runs on. "
-         "With mode, the functions still to do, largest first.",
+         "With mode (a mode or a shared block such as AI driver), the functions still to do, largest first.",
          R"({"mode":{"type":"string","description":"A name from the answer without mode"},"limit":{"type":"integer","description":"functions listed, default 20"},"sources":{"type":"string","description":"Source folder, default the current one"}})", {},
          [](const Json &a) {
              Result r; std::string err;

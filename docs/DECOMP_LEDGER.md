@@ -266,13 +266,27 @@ A mode is fully decompiled when:
 
 The tool proves only the first. A live run with `EOD_DIFF` set turns the raised object limits off (`mmo_pools::lifted_enabled`), so use at most 24 cars: 48 end in "PhobList: out of nodes".
 
+## Race AI map
+Owner goal (2026-12-29): the top difficulty dodges traffic, wrecks and chickens, drives a clean line, hunts people with a vengeance, and can go for the leader in any mode. The race AI sits in five blocks; `decomp_score` with the block name lists every function still to do. CamelCase and lower_case names are the original developers' own, from the game's strings. Roles are read from those strings and the code around them; only what the last paragraph says was traced line by line.
+
+| Block | What it does | For the goal |
+|---|---|---|
+| AI skill and catch-up | `0x15EA98` picks skill per contest, track and Eve; `0x15ED10` applies it; `0x160018` reads `catchup.val` (`compare_car_pct`, `begin_t`, `effect_t`, `speed_factor`) | Difficulty levels get their own numbers here |
+| AI racing line | `0x13A3A0`, `0x1393D0` place a car on the line; `0x13C0B8`, `0x13C2E8`, `0x13C4E0` "Proxer" work out gaps between cars | Input for a clean line and for dodging |
+| AI look-ahead | `0x163560` reads `lineinfo.val` (`min_lookahead`, `max_lookahead`, `exit_path`); `0x15DDE0` reads per-track exceptions (`moveout`, `rightwall`) | How early a driver reacts |
+| AI driver | `0x192378` loads `moveout_factor`, `pushout_factor`, `min_temperance`, `pass_hys_*`; `0x193C48`, `0x193718`, `0x195998`, `0x197008` not traced yet | Passing and weaving; whether wrecks and chickens are seen at all is not known yet |
+| AI tactics and grudges | `0x1689E0` builds the "Director": per car a `VengeanceTG`, plus two weighted lists | Aggression, who is hunted, and how |
+
+`0x1689E0` fills the lists by weight: attack = Spinner 6, RearEnder 10, Checker 10; position = Blocker 2 and 10, Checker 15. `0x1699B0` gives each driver one random starting rival (0 to 9984 per other car, highest wins) and reads `vengeance_idle_t`. "Hunt the leader" belongs in the target choice, `0x16CB10`.
+
 ## Slice status
 
 ### 1. Gauntlet and Detention: done
 - [hunt_targets.h](../src/hunt_targets.h) `hunt::Targets` holds who is hunted, what became of each, and which hunter chases which. Globals `0x3CD584` / `0x3CD8F4` only mirror `lead()`.
 - Targets: cars in the event's chassis ([special_chassis.h](../src/special_chassis.h)), people first, then the first person, then lowest slots. Online the guest keeps an ordinary car in seat 0 and the host has the hearse further back, so a person alone is not proof. `seat_hunted_drivers` in [battle_bots.cpp](../src/battle_bots.cpp) puts AI drivers in the missing hearses and buses.
 - One human target takes the `diff_run` ports; everything else (`extended()`) takes the native rules in [decomp_asymmetric_events.cpp](../src/decomp_asymmetric_events.cpp).
-- Code below `0x147CD0` and the HUD still read the single global. `SeenTarget` sets it per call. Blockades (`0x148838`) follow the lead only.
+- Detention's own code is all C++ (35 of 35 functions). The brain its runners get (`0x165CE8`) has no plans of its own; how they drive is the shared race AI.
+- Gauntlet code below `0x147CD0` and its HUD still read the single global. `SeenTarget` sets it per call. Blockades (`0x148838`) follow the lead only.
 
 ### 2. Event contract: done
 - [event_contract.h](../src/event_contract.h) `events::kContracts`: all 33 events of the retail list `0x3C3A70` and 6 cut ones, each with referee, start, out, finish, order and who closes it online.

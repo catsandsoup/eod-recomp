@@ -1,6 +1,7 @@
 // How much of each game mode still runs as original console code. The original game keeps every mode in blocks of
 // neighbouring functions, so a mode's own code is a list of address ranges. A function is done when config/hle.txt
-// puts C++ in its place: `wrap` (compared with the original by EOD_DIFF) or `replace` (native).
+// puts C++ in its place: `wrap` (compared with the original by EOD_DIFF) or `replace` (native). A wrapper that calls
+// f_X_orig() itself only adds something around the original, so it does not count; diff_run takes the bare name.
 #pragma once
 
 #include "../tools/editor/third_party/nlohmann/json.hpp"
@@ -20,12 +21,16 @@ namespace decomp_score {
 
 struct Range { uint32_t from, to; };
 struct Block { const char *name; std::vector<Range> ranges; };
-struct Mode { const char *name; std::vector<Range> own; std::vector<const char *> uses; };
+struct Mode { const char *name; std::vector<Range> own; std::vector<const char *> uses; bool race_ai = false; };
 
 // Code several modes run on. Changing how a mode's cars drive means doing its AI block too.
 inline const std::vector<Block> &shared() {
     static const std::vector<Block> all = {
-        {"Race AI", {{0x137A00, 0x13F1E8}, {0x15D9A0, 0x1606A0}, {0x167FF0, 0x16EF58}, {0x18B000, 0x197000}}},
+        {"AI racing line", {{0x137A00, 0x13EEF0}}},              // centre and racing lines, distances between cars
+        {"AI skill and catch-up", {{0x15D9A0, 0x1606A0}}},       // difficulty, speed_factor, catchup.val, track exceptions
+        {"AI look-ahead", {{0x1633B0, 0x164358}}},               // lineinfo.val: how far it looks, where it leaves the line
+        {"AI tactics and grudges", {{0x167FF0, 0x16EF58}}},      // Director, VengeanceTG, Rammer, Spinner, Blocker ...
+        {"AI driver", {{0x1919E8, 0x198D10}, {0x1A2D20, 0x1A2D24}}},  // passing, moving out, pedals and wheel
         {"Lap rules", {{0x1B4000, 0x1BC400}}},
         {"Referee and start grid", {{0x1511F0, 0x151D08}, {0x1D9200, 0x1DAE68}}},
         {"Arena rules and AI", {{0x13F1E8, 0x145B78}}},
@@ -35,11 +40,11 @@ inline const std::vector<Block> &shared() {
 
 inline const std::vector<Mode> &modes() {
     static const std::vector<Mode> all = {
-        {"Detention", {{0x165C98, 0x166B00}}, {"Race AI", "Lap rules", "Referee and start grid"}},
+        {"Detention", {{0x165C98, 0x166B00}}, {"Lap rules", "Referee and start grid"}, true},
         {"Wrangling", {{0x159590, 0x15BBE8}}, {"Referee and start grid"}},
         {"Soccer", {{0x14A240, 0x1511F0}}, {"Referee and start grid"}},
-        {"Trailer and Chain", {{0x174710, 0x175220}, {0x1AD7F8, 0x1AE000}, {0x1DAE68, 0x1DB400}}, {"Race AI", "Lap rules", "Referee and start grid"}},
-        {"Gauntlet", {{0x1476C8, 0x14A240}}, {"Race AI", "Lap rules", "Referee and start grid"}},
+        {"Trailer and Chain", {{0x174710, 0x175220}, {0x1AD7F8, 0x1AE000}, {0x1DAE68, 0x1DB400}}, {"Lap rules", "Referee and start grid"}, true},
+        {"Gauntlet", {{0x1476C8, 0x14A240}}, {"Lap rules", "Referee and start grid"}, true},
         {"Derby, Push-Off, Knock-Out, Red Rover", {{0x13F1E8, 0x145B78}}, {"Referee and start grid"}},
         {"Survival", {{0x1606A0, 0x1633B0}}, {"Referee and start grid"}},
         {"Capture the Flag", {{0x164358, 0x165C98}}, {"Referee and start grid"}},
@@ -52,7 +57,7 @@ inline const std::vector<Mode> &modes() {
     return all;
 }
 
-// `sources` is the folder that holds config/hle.txt and gen/. With `only`, what that mode still needs, largest first.
+// `sources` is the folder that holds config/hle.txt and gen/. With `only`, what that mode or block still needs, largest first.
 inline nlohmann::json report(const std::filesystem::path &sources, std::string_view only, size_t limit, std::string &error) {
     using Json = nlohmann::json;
     std::map<uint32_t, uint32_t> size;  // address -> instructions
@@ -81,6 +86,14 @@ inline nlohmann::json report(const std::filesystem::path &sources, std::string_v
     lines(sources / "config/hle.txt", [&](const std::string &l) {
         if (address(l, 0, a) && (l.find(" wrap") == 8 || l.find(" replace") == 8)) done.insert(a);
     });
+    for (const char *folder : {"src", "runtime"})
+        for (std::filesystem::recursive_directory_iterator it(sources / folder, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->path().extension() != ".cpp") continue;
+            lines(it->path(), [&](const std::string &l) {
+                for (size_t at = l.find("_orig()"); at != std::string::npos; at = l.find("_orig()", at + 1))
+                    if (at >= 10 && l.compare(at - 10, 2, "f_") == 0 && address(l, at - 8, a)) done.erase(a);
+            });
+        }
     lines(sources / "config/symbols.txt", [&](const std::string &l) {
         if (address(l, 0, a) && l.size() > 9) names[a] = l.substr(9, l.find(' ', 9) - 9);
     });
@@ -104,24 +117,39 @@ inline nlohmann::json report(const std::filesystem::path &sources, std::string_v
     const auto row = [&](const Sum &s) {
         return Json{{"percent", percent(s)}, {"functions", s.functions}, {"done", s.functions_done}, {"instructions", s.code}, {"instructions_left", s.code - s.code_done}};
     };
+    const auto list_left = [&](Json &r, std::vector<uint32_t> &left) {
+        std::stable_sort(left.begin(), left.end(), [&](uint32_t x, uint32_t y) { return size[x] > size[y]; });
+        r["left"] = Json::array();
+        for (size_t i = 0; i < left.size() && i < limit; ++i) {
+            char text[16]; std::snprintf(text, sizeof text, "%06X", left[i]);
+            r["left"].push_back({{"address", text}, {"instructions", size[left[i]]}, {"name", names.count(left[i]) ? names[left[i]] : ""}});
+        }
+    };
     Json out;
-    for (const Block &b : shared()) { Sum s; add(s, b.ranges, nullptr); out["shared"][b.name] = row(s); }
+    for (const Block &b : shared()) {
+        Sum s; std::vector<uint32_t> left;
+        add(s, b.ranges, &left);
+        Json r = row(s);
+        if (only == b.name) {
+            list_left(r, left);
+            Json one;
+            one["shared"][b.name] = r;
+            return one;
+        }
+        out["shared"][b.name] = r;
+    }
     for (const Mode &m : modes()) {
         if (!only.empty() && only != m.name) continue;
         Sum own; std::vector<uint32_t> left;
         add(own, m.own, &left);
         Json r = row(own);
         Sum whole = own;
-        for (const char *use : m.uses) for (const Block &b : shared()) if (std::string_view(use) == b.name) add(whole, b.ranges, nullptr);
+        std::vector<std::string> uses(m.uses.begin(), m.uses.end());
+        if (m.race_ai) for (const Block &b : shared()) if (std::string_view(b.name).substr(0, 3) == "AI ") uses.push_back(b.name);
+        for (const std::string &use : uses) for (const Block &b : shared()) if (use == b.name) add(whole, b.ranges, nullptr);
         r["percent_with_shared"] = percent(whole);
-        r["uses"] = m.uses;
-        if (!only.empty()) {
-            std::stable_sort(left.begin(), left.end(), [&](uint32_t x, uint32_t y) { return size[x] > size[y]; });
-            for (size_t i = 0; i < left.size() && i < limit; ++i) {
-                char text[16]; std::snprintf(text, sizeof text, "%06X", left[i]);
-                r["left"].push_back({{"address", text}, {"instructions", size[left[i]]}, {"name", names.count(left[i]) ? names[left[i]] : ""}});
-            }
-        }
+        r["uses"] = uses;
+        if (!only.empty()) list_left(r, left);
         out["modes"][m.name] = r;
     }
     if (!only.empty() && !out.contains("modes")) error = "No such mode. Call it without one to see the names";

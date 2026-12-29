@@ -209,6 +209,12 @@ void ee_trace_push(uint32_t) {}
 
 // Referees as 0x1D97B0 builds them, with the methods "still in" (+0x24) and "over" (+0x28) of their tables.
 static events::Referee s_built = events::Referee::None;
+extern "C" {
+void f_00166438_orig(void);
+void f_00166460_orig(void);
+void f_00166438(void) { f_00166438_orig(); }
+void f_00166460(void) { f_00166460_orig(); }
+}
 #define REFEREES(X) \
     X(RedRover, , 00141870, 00141868) X(Soccer, 0014B1F0, 0014ED10, 0014ECF0) \
     X(Gauntlet, 00147920, 00149F38, 00149EF8) X(King, 00157AA8, 001582C8, 001582C0) \

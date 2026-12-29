@@ -174,19 +174,31 @@ void f_00165D20_orig(void) {}
 // The computer drivers' brain reads its quarry from 0x3CD584; the HUD and messages read "is it me?" from there.
 static uint32_t s_seen_target = 0;
 static void see_gauntlet(void) { s_seen_target = MEM_LW(decomp_asymmetric::kGauntletSlotAddr); }
-static void see_detention(void) { s_seen_target = MEM_LW(decomp_asymmetric::kDetentionBusSlotAddr); }
 void f_00147BF8_orig(void) {}
 void f_00147CD0_orig(void) { see_gauntlet(); }
 void f_00149AD8_orig(void) {}
 void f_00149D38_orig(void) { see_gauntlet(); }
 void f_00149E20_orig(void) { see_gauntlet(); }
 void f_00149E58_orig(void) { see_gauntlet(); }
-void f_00165F58_orig(void) { see_detention(); }
-void f_001660A0_orig(void) { see_detention(); }
-void f_001662B8_orig(void) {
-    MEM_SW(g_ee.r[5].uw[0] + 0x10u + MEM_LW(decomp_asymmetric::kDetentionBusSlotAddr) * 12u + 4u, 75u);
-}
-void f_00166918_orig(void) { see_detention(); }
+void f_00165F58_orig(void) {}
+void f_001660A0_orig(void) {}
+void f_001662B8_orig(void) {}
+void f_00166918_orig(void) {}
+// The rest of Detention has one version for any number of buses; the generated code is compared in the other test.
+#define UNUSED(name) void f_##name(void) {}
+UNUSED(00165C98_orig) UNUSED(00165CE8_orig) UNUSED(00165E80_orig) UNUSED(00165EC0_orig)
+UNUSED(00165ED0_orig) UNUSED(00165ED8_orig) UNUSED(00165EF0_orig) UNUSED(00166200_orig)
+UNUSED(00166208_orig) UNUSED(00166218_orig) UNUSED(001663D8_orig) UNUSED(00166438_orig)
+UNUSED(00166460_orig) UNUSED(00166950_orig) UNUSED(001669A8_orig) UNUSED(001669B0_orig)
+UNUSED(001669B8_orig) UNUSED(001669C0_orig) UNUSED(001669C8_orig) UNUSED(001669D0_orig)
+UNUSED(001669D8_orig) UNUSED(00166A00_orig) UNUSED(00166AF8_orig)
+UNUSED(00119290) UNUSED(0012F2A8) UNUSED(0012DC38) UNUSED(0012DC30) UNUSED(001DA5D8) UNUSED(001DA9C8) UNUSED(00148E68)
+#undef UNUSED
+// What a viewport is shown: the counters by label, and the lines of the result message by format.
+static std::vector<std::pair<uint32_t, int32_t>> s_shown;
+void f_0011DF78(void) { s_shown.push_back({g_ee.r[4].uw[0], g_ee.r[5].sw[0]}); }
+void f_0013F8B8(void) {}
+void f_0011C7B0(void) {}
 void f_00166A38_orig(void) {}
 void f_002112E8(void) { g_ee.r[2].sd[0] = g_ee.r[4].sd[0]; }  // viewport n shows car n
 void f_00165E88_orig(void) {}
@@ -212,7 +224,7 @@ void f_003A5FD0(void) {
     std::memset(g_ram + g_ee.r[4].uw[0], static_cast<uint8_t>(g_ee.r[5].uw[0]), g_ee.r[6].uw[0]);
     g_ee.r[2].sd[0] = static_cast<int32_t>(g_ee.r[4].uw[0]);
 }
-void f_003A7068(void) { g_ee.r[2].sd[0] = 0; }
+void f_003A7068(void) { s_shown.push_back({g_ee.r[5].uw[0], g_ee.r[6].sw[0]}); g_ee.r[2].sd[0] = 0; }
 void f_00151408(void) {
     const uint32_t out = g_ee.r[4].uw[0];
     const uint32_t sp = g_ee.r[5].uw[0];
@@ -692,26 +704,32 @@ int main() {
         check(settle(4), "all runners wrecked = buses win");
         check(settle(1), "one runner wrecked = buses win");
         check(settle(0), "all runners home = runners win");
-        // Both buses share the score, and the HUD's count of runners leaves the second bus out.
-        const uint32_t out = 0x0010C800u;
-        for (uint32_t s = 0; s < 6; ++s) MEM_SW(out + 0x10u + s * 12u + 8u, 1u);
-        reset_regs();
-        g_ee.r[4].sd[0] = static_cast<int32_t>(master);
-        g_ee.r[5].sd[0] = static_cast<int32_t>(out);
-        f_001662B8();
-        for (uint32_t s = 0; s < 6; ++s) {
-            const uint32_t row = out + 0x10u + s * 12u;
-            check(MEM_LW(row + 8u) == (s < 2 ? 0u : 1u), "results: buses are not runners");
-            if (s < 2) check(MEM_LW(row + 4u) == 75u, "results: both buses have the score");
-        }
-        for (void (*fn)(void) : {f_00165F58, f_001660A0, f_00166918}) for (const int32_t bus : {0, 1}) {
+        // Both buses share the score, each has a bus driver's screen, and the other bus is not one of the "Cars" left.
+        const auto at = [&](void (*fn)(void), uint32_t second) {
+            s_shown.clear();
             reset_regs();
             g_ee.r[4].sd[0] = static_cast<int32_t>(master);
-            g_ee.r[5].sd[0] = bus;
+            g_ee.r[5].sd[0] = static_cast<int32_t>(second);
             fn();
-            check(s_seen_target == static_cast<uint32_t>(bus), "each bus has a bus driver's screen");
+        };
+        const uint32_t out = 0x0010C800u;
+        settle(1);
+        at(f_001662B8, out);
+        for (uint32_t s = 0; s < 6; ++s) {
+            const uint32_t row = out + 0x14u + s * 12u;
+            check(MEM_LW(row + 4u) == (s < 2 ? 0u : 1u), "results: buses are not runners");
+            if (s < 2) check(MEM_LW(row) == 25u, "results: both buses have the score");
         }
-        check(MEM_LW(tab + 4u) == 0u && MEM_LW(tab + 20u) == 0u, "the buses' rows are left as they were");
+        MEM_SW(tab + 5u * 16u + 4u, 0u);
+        for (const uint32_t viewer : {0u, 1u, 2u}) {
+            const bool bus = viewer < 2;
+            at(f_00165F58, viewer);
+            check(bus ? s_shown.size() == 2 && s_shown[1] == std::pair<uint32_t, int32_t>{0x003F73D0u, 1} : s_shown.empty(), "both buses see how many runners are left");
+            at(f_001660A0, viewer);
+            check(bus == (s_shown.size() == 2), "both buses are told what became of the runners");
+            at(f_00166918, viewer);
+            check(g_ee.r[2].sw[0] == (bus ? 0x428 : 0x59), "both buses have the bus driver's map");
+        }
         // One runner still driving: keep going.
         MEM_SW(tab + 5u * 16u + 4u, 0u);
         MEM_SW(master + 16u, 0u);

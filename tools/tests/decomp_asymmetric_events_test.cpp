@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #include <vector>
 
 EEState g_ee{};
@@ -51,10 +52,12 @@ struct CallEvent {
 static std::vector<CallEvent> s_orig_calls;
 static std::vector<CallEvent> s_new_calls;
 
+static bool s_any_return_address = false;  // where the console code was called from says nothing about a native method
 static void record_call(uint32_t fn, int n_args = 0, bool has_f12 = false, bool has_f13 = false) {
     CallEvent ev{};
     ev.fn = fn;
     ev.ra = g_ee.r[31].uw[0];
+    if (s_any_return_address) ev.ra = 0;
     if (n_args >= 1) ev.a0 = g_ee.r[4].uw[0];
     if (n_args >= 2) ev.a1 = g_ee.r[5].uw[0];
     if (n_args >= 3) ev.a2 = g_ee.r[6].uw[0];
@@ -138,10 +141,24 @@ void f_00166A38_orig(void);
 void f_00149D38_orig(void) { std::abort(); }
 void f_00149E20_orig(void) { std::abort(); }
 void f_00149E58_orig(void) { std::abort(); }
-void f_00165F58_orig(void) { std::abort(); }
-void f_001660A0_orig(void) { std::abort(); }
-void f_00166918_orig(void) { std::abort(); }
-void f_002112E8(void) { std::abort(); }
+void f_002112E8(void) { record_call(0x002112E8u, 1); g_ee.r[2].sd[0] = g_ee.r[4].sw[0] - 100; }  // viewport 100 + n shows car n
+#define DETENTION(X) X(166468) X(165E88) X(165F08) X(165F58) X(1660A0) X(166918) X(1662B8) X(165C98) X(165CE8) X(165E80) X(165EC0) X(165ED0) X(165ED8) X(165EF0) X(166200) X(166208) X(166218) X(1663D8) X(166438) X(166460) X(166950) X(1669A8) X(1669B0) X(1669B8) X(1669C0) X(1669C8) X(1669D0) X(1669D8) X(166A00) X(166AF8)
+#define DECLARE(n) void f_00##n(void); void f_00##n##_orig(void);
+DETENTION(DECLARE)
+#undef DECLARE
+void f_0011DC90(void) {}  // screen edges the original looks up and never uses
+void f_0011DC50(void) {}
+void f_0011DC30(void) {}
+void f_0011DF78(void) { record_call(0x0011DF78u, 4, true); }
+void f_0013F8B8(void) { record_call(0x0013F8B8u, 2); }
+void f_0011C7B0(void) { g_ee.r[6].ud[0] = MEM_LW(g_ee.r[4].uw[0]); g_ee.r[7].ud[0] = MEM_LW(g_ee.r[4].uw[0] + 19u - 3u); record_call(0x0011C7B0u, 4); }
+void f_00119290(void) { record_call(0x00119290u, 1); }
+void f_0012F2A8(void) { record_call(0x0012F2A8u, 2, true, true); g_ee.fpr[0].u = f_bits(41.7f); }
+void f_0012DC38(void) { record_call(0x0012DC38u, 1); g_ee.r[2].sd[0] = 5; }
+void f_0012DC30(void) { record_call(0x0012DC30u, 1); g_ee.r[2].sd[0] = 6; }
+void f_001DA5D8(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(MEM_LW(0x003CF198u)); }
+void f_001DA9C8(void) { record_call(0x001DA9C8u, 2); g_ee.r[2].sd[0] = 7; }
+void f_00148E68(void) { record_call(0x00148E68u, 2); g_ee.r[2].sd[0] = 8; }
 
 void ee_service_interrupts(void) { std::abort(); }
 
@@ -205,6 +222,9 @@ void ee_call(uint32_t target) {
     } else if (target == 0x00310038u) {  // a tactic of the computer drivers: drive(tactic, out, out, slot, ..)
         s_hunt_quarry[g_ee.r[7].uw[0]] = static_cast<int32_t>(MEM_LW(decomp_asymmetric::kGauntletSlotAddr));
         g_ee.r[2].sd[0] = 1;
+    } else if (target == 0x00310040u) {  // referee vt+0x24: is this car still in
+        record_call(target, 2);
+        g_ee.r[2].sd[0] = g_ee.r[5].sw[0] % 3 ? 1 : 0;
     } else {
         std::fprintf(stderr, "Unexpected ee_call target %08x\n", target);
         std::abort();
@@ -489,7 +509,7 @@ void f_001BC2B0(void) { g_ee.r[2].sd[0] = 2; }
 void f_001BC2C0(void) { g_ee.r[2].sd[0] = s_hunt_lap[g_ee.r[4].uw[0]]; }
 void f_001BC328(void) { g_ee.r[2].sd[0] = s_hunt_finished[g_ee.r[4].uw[0]]; }
 void f_001D95D0(void) { std::abort(); }
-void f_001DA528(void) { std::abort(); }
+void f_001DA528(void) { record_call(0x001DA528u, 1); g_ee.r[2].sd[0] = g_ee.r[4].sw[0] % 2; }
 void f_002018E0(void) { s_hunt_place[g_ee.r[4].uw[0]] = g_ee.r[5].sw[0]; }
 }  // extern "C"
 
@@ -796,6 +816,41 @@ int main() {
             reset_regs();
             g_ee.r[4].sd[0] = static_cast<int32_t>(m);
             verify_exact("DetentionScore", f_00166A38, f_00166A38_orig, kMemLo, kMemHi);
+        }
+        // Every other method of Detention against the original, on random tables.
+        {
+            const struct { const char *name; void (*now)(void); void (*orig)(void); } methods[] = {
+#define ROW(n) {#n, f_00##n, f_00##n##_orig},
+                DETENTION(ROW)
+#undef ROW
+            };
+            const uint32_t m = 0x0012D000u, tab = m + 0x40u, out = 0x0012E000u;
+            uint32_t seed = 7;
+            const auto next = [&](uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 16) % n; };
+            s_any_return_address = true;
+            for (const auto &method : methods) for (int round = 0; round < 40; ++round) {
+                const std::string_view name = method.name;
+                const uint32_t count = next(7), bus = next(6);
+                for (uint32_t w = 0; w < 0x1000u; w += 4) MEM_SW(m + w, next(4));
+                for (uint32_t w = 0; w < 0x700u; w += 4) MEM_SW(out + w, 0xCCCCCCCCu);
+                MEM_SW(m + 4u, name == "166950" && round % 2 ? 0u : tab);
+                MEM_SW(m + 8u, count);
+                MEM_SW(m, m + 0x800u);
+                MEM_SW(m + 0x800u + 36u, 0x00310040u);
+                MEM_SW(m + 32u, 1u + next(3));
+                std::memcpy(g_ram + 0x003F7398u, "You Finished the Race!", 23);
+                MEM_SW(0x003CD8F4u, bus);
+                MEM_SW(0x003CF198u, next(2));
+                MEM_SW(kStubHeapCursorAddr, kHeapBase);
+                const bool viewport = name == "165F58" || name == "1660A0" || name == "166918";
+                const uint32_t second = viewport ? 100u + (round % 2 ? bus : next(6)) : name == "1662B8" || name == "166218" ? out : next(6);
+                reset_regs();
+                g_ee.r[4].sd[0] = static_cast<int32_t>(m);
+                g_ee.r[5].sd[0] = static_cast<int32_t>(second);
+                g_ee.r[6].sd[0] = static_cast<int32_t>(name == "165EC0" || name == "166468" ? out : count);
+                verify_exact(method.name, method.now, method.orig, kMemLo, kMemHi);
+            }
+            s_any_return_address = false;
         }
         match_rules::set_active({});
         decomp_asymmetric::clear_multitarget_state();
