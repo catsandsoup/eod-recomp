@@ -59,6 +59,7 @@ const Car &car(uint32_t) { static const Car none; return none; }
 const Clock &clock() { static const Clock none; return none; }
 void reset() {}
 }
+namespace eod::editor { std::string submit_editor_mcp_json(const std::string &, int) { return "{\"ok\":false}"; } }
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
@@ -530,6 +531,27 @@ int main(int argc, char **argv) {
         // 4. map.load (reject bad expect_sha first, then load valid map)
         Json r_bad_map = rpc(cli, {{"id", 6}, {"cmd", "map.load"}, {"path", map_path.string()}, {"expect_sha", "0000"}});
         CHECK(!r_bad_map.value("ok", true));
+
+        // Live edit: nothing may report success unless the game really holds the object.
+        const Json here = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        for (const Json &bad : std::vector<Json>{
+                 {{"cmd", "entity.spawn"}},
+                 {{"cmd", "entity.spawn"}, {"entity", {{"id", 5}, {"asset_key", "univ/TRK/NOWHERE/graf_0x10"}, {"transform", here}}}},
+                 {{"cmd", "entity.spawn"}, {"entity", {{"id", 5}, {"asset_key", "../../etc/passwd"}, {"transform", here}}}},
+                 {{"cmd", "entity.spawn"}, {"entity", {{"id", 5}, {"asset_key", "x"}, {"transform", {1, 2, 3}}}}},
+                 {{"cmd", "entity.transform"}, {"entity_id", 5}, {"transform", here}},
+                 {{"cmd", "entity.delete"}, {"entity_id", 5}},
+                 {{"cmd", "entity.meta"}, {"entity_id", 5}, {"visible", false}},
+                 {{"cmd", "scene.resync"}},
+                 {{"cmd", "world.view"}},
+                 {{"cmd", "world.raycast"}, {"uv", {0.5, 0.5}}},
+                 {{"cmd", "world.ground"}, {"points", {0, 0}}}}) {
+            const Json r = rpc(cli, bad);
+            CHECK(!r.value("ok", true));
+            CHECK(!r.value("error", std::string()).empty());
+        }
+        CHECK(rpc(cli, {{"cmd", "scene.resync"}, {"environment", "ANOKA"}, {"entities", Json::array()}}).value("ok", false));
+        CHECK(rpc(cli, {{"cmd", "chaos.clean"}}).value("ok", false));
         CHECK(!eod::vfs::active_map());
 
         Json r_map = rpc(cli, {{"id", 7}, {"cmd", "map.load"}, {"path", map_path.string()}});

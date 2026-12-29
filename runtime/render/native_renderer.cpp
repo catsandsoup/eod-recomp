@@ -13,6 +13,7 @@
 #include "core/trace.h"
 #include "native_renderer.h"
 #include "cooked_interior.h"
+#include "../../src/live_edit.h"
 #include "draw_batcher.h"
 #include "hud_trace.h"
 #include "visual_inspector.h"
@@ -36,6 +37,8 @@
 #include <string>
 #include <mutex>
 #include <new>
+#include <shared_mutex>
+#include <span>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -450,6 +453,8 @@ struct Renderer {
         uint64_t total_draws = 0;
         double upload_ms = 0.0;
     } cooked_track, cooked_interior;
+    struct LiveModelGpu { std::shared_ptr<const eod::live_edit::Model> model; CookedTrackGpu gpu; uint64_t last_use = 0; };
+    std::unordered_map<uint64_t, LiveModelGpu> live_models;  // Creation Kit objects, by Model::serial
     InteriorPlacement interior_view{};
     uint64_t frustum_tested_total = 0, frustum_culled_total = 0;
     std::unordered_map<uint64_t, std::shared_ptr<Texture>> textures;  // by content
@@ -6608,15 +6613,8 @@ static void raster_custom_world(const Packet &p, const Mesh &mesh) {
 #endif
 
 #ifdef EOD_PLUME
-bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, const Interior *room) {
-    if (!world || !g_r.ok || !g_r.dev) return false;
-    auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
-    if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
-
-    EOD_TRACE_ZONE("cooked_track_gpu_upload");
-    const uint64_t t0 = platform_time_us();
-
-    // Retire previous track GPU buffers and textures safely after in-flight vblanks.
+void retire_cooked_gpu(Renderer::CookedTrackGpu &ct) {
+    // Retire GPU buffers and textures safely after in-flight vblanks.
     if (ct.vb) {
         Trash tr{g_r.vb};
         tr.buf = std::move(ct.vb);
@@ -6636,9 +6634,23 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
         g_r.trash.push_back(std::move(tr));
     }
     ct.textures.clear();
+}
+
+// `live`: a Creation Kit object's own buffers, filled from `room`.
+bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, const Interior *room,
+                             Renderer::CookedTrackGpu *live = nullptr) {
+    if (!world || !g_r.ok || !g_r.dev) return false;
+    auto &ct = live ? *live : room ? g_r.cooked_interior : g_r.cooked_track;
+    if (live && ct.vb && ct.ib) return true;
+    if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
+
+    EOD_TRACE_ZONE("cooked_track_gpu_upload");
+    const uint64_t t0 = platform_time_us();
+
+    retire_cooked_gpu(ct);
     ct.tex_additive.clear();
     ct.draws.clear();
-    {
+    if (!live) {
         std::lock_guard<std::mutex> lk(g_r.pick_mtx);
         g_r.pick_frame_cur.cooked.clear();
         g_r.pick_frame_last.cooked.clear();
@@ -6683,7 +6695,8 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
     for (size_t i = 0; i < textures.size(); ++i) {
         const auto &td = textures[i];
         {
-            std::string_view sv = room ? std::string_view{} : world->str(td.name);
+            std::string_view sv = room ? (i < room->texture_names.size() ? std::string_view(room->texture_names[i]) : std::string_view{})
+                                       : world->str(td.name);
             std::string low;
             low.reserve(sv.size());
             for (unsigned char c : sv) low.push_back(char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
@@ -6730,12 +6743,20 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
     ct.generation = gen;
     ct.world = world;
     ct.upload_ms = double(platform_time_us() - t0) / 1000.0;
-    std::fprintf(stderr,
+    if (!live) std::fprintf(stderr,
                  "[native] cooked %s uploaded in %.2f ms: %zu verts (%.1f MB), %zu indices (%.1f MB), %u/%zu textures, %u objects (gen=%llu)\n",
                  room ? "paint.mod" : "track", ct.upload_ms, verts.size(), double(vb_bytes) / (1024.0 * 1024.0),
                  indices.size(), double(ib_bytes) / (1024.0 * 1024.0),
                  uploaded_tex, textures.size(), room ? 1u : world->object_count(), (unsigned long long)gen);
     return true;
+}
+
+const bool cooked_cull = [] {
+    const char *v = std::getenv("EOD_FRUSTUM_CULL");
+    return !v || v[0] != '0';
+}();
+bool cooked_culled(const world_visibility::Frustum6 &frustum, const eod::assets::Aabb &box) {
+    return cooked_cull && frustum.valid && world_visibility::aabb_outside_frustum_simd(frustum, box.min, box.max);
 }
 
 void draw_cooked_world(const WorldSubmission &cmd) {
@@ -6756,6 +6777,24 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     const auto *room = cmd.interior.model;
     if (!ensure_cooked_track_gpu(world, gen, room)) return;
     auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
+
+    // Creation Kit objects: upload new models before the pass begins and drop unused ones.
+    const auto live = room ? nullptr : eod::live_edit::instances();
+    if (live) {
+        for (const auto &i : *live) {
+            auto &slot = g_r.live_models[i.model->serial];
+            slot.model = i.model;
+            slot.last_use = g_r.vb;
+            ensure_cooked_track_gpu(world, gen, &i.model->mesh, &slot.gpu);
+        }
+        std::erase_if(g_r.live_models, [](auto &m) {
+            if (g_r.vb - m.second.last_use < 600) return false;
+            retire_cooked_gpu(m.second.gpu);
+            return true;
+        });
+    }
+    // The Creation Kit moves objects on the game thread.
+    std::shared_lock world_lock(eod::live_edit::world_mutex());
 
     EOD_TRACE_ZONE("cooked_world_draw");
     const DrawSurface &surf = cmd.packet.world_surface;
@@ -6850,6 +6889,22 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     }
     const world_visibility::Frustum6 frustum =
         world_visibility::frustum6_from_clip_rows(vp_cx_f, vp_cy_f, vp_cz_f, vp_cw_f);
+    if (!room && !cmd.packet.pass) {
+        // Where a world point lands on the picture (0..1 across the drawn area), for the editor.
+        eod::live_edit::View view;
+        const double wide = sx1 + 1 - sx0, high = sy1 + 1 - sy0;
+        if (wide > 0 && high > 0) {
+            for (int c = 0; c < 4; ++c) {
+                view.u[c] = ((vp_cx[c] + vp_cw[c]) * gw * .5 - sx0 * vp_cw[c]) / wide;
+                view.v[c] = ((vp_cy[c] + vp_cw[c]) * gh * .5 - sy0 * vp_cw[c]) / high;
+                view.w[c] = vp_cw[c];
+            }
+            std::copy_n(cam_pkt.position, 3, view.eye);
+            view.event_mask = cmd.event_mask;
+            view.valid = true;
+            eod::live_edit::publish_view(view);
+        }
+    }
 
     // Collect visible (object, MeshPart) draws for this pass (0 = opaque/cutout, 1 = blend).
     const bool blend_pass = (cmd.packet.pass != 0);
@@ -6897,8 +6952,11 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 const float dx = mat[12] - cam_pkt.position[0];
                 const float dy = mat[13] - cam_pkt.position[1];
                 const float dz = mat[14] - cam_pkt.position[2];
-                const float nlen2 = mdl.pivot[0] * mdl.pivot[0] + mdl.pivot[1] * mdl.pivot[1] + mdl.pivot[2] * mdl.pivot[2];
-                if (nlen2 > 1e-6f && (dx * mdl.pivot[0] + dy * mdl.pivot[1] + dz * mdl.pivot[2]) >= 0.0f) continue;
+                // The sign turns with its object once that is rotated in the editor.
+                float normal[3];
+                for (int r = 0; r < 3; ++r) normal[r] = mat[r] * mdl.pivot[0] + mat[4 + r] * mdl.pivot[1] + mat[8 + r] * mdl.pivot[2];
+                const float nlen2 = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
+                if (nlen2 > 1e-6f && (dx * normal[0] + dy * normal[1] + dz * normal[2]) >= 0.0f) continue;
             }
             if (mdl.subtype == 20) {
                 if (i >= world->cold.size()) continue;
@@ -6909,13 +6967,9 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             const uint32_t p_end = blend_pass ? (mdl.first_part + mdl.part_count) : mdl.first_blend_part;
             if (p_begin >= p_end) continue;
             ++tested;
-            static const bool cooked_cull = [] {
-                const char *v = std::getenv("EOD_FRUSTUM_CULL");
-                return !v || v[0] != '0';
-            }();
             if (cooked_cull && frustum.valid) {
                 const auto &bb = world->world_aabbs[i];
-                if (world_visibility::aabb_outside_frustum_simd(frustum, bb.min, bb.max)) continue;
+                if (cooked_culled(frustum, bb)) continue;
                 // Forge-scale distance-tiered culling for large worlds (>15k objects):
                 // keep macro landmarks, terrain, sky, and roads visible at any range, while
                 // smoothly culling small clutter/foliage props beyond their visual horizon.
@@ -6966,49 +7020,8 @@ void draw_cooked_world(const WorldSubmission &cmd) {
         ct.total_objects_visible += visible;
     }
 
-    if (!ct.draws.empty()) {
-        // Opaque/cutout pass: sort by (pipe_key, tex_idx) to minimize state switches.
-        // Blend/decal/add pass: preserve submission order so coplanar track layers & decals
-        // composite in deterministic painter's order under GREATER_EQUAL.
-        if (!blend_pass) {
-            // Added light goes last: it writes no depth, so solid parts behind it would paint over it.
-            std::sort(ct.draws.begin(), ct.draws.end(), [pipe_add](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
-                if ((a.pipe_key == pipe_add) != (b.pipe_key == pipe_add)) return b.pipe_key == pipe_add;
-                return a.sort_key < b.sort_key;
-            });
-        }
-
-        if (!room && (visual_inspector::is_active() || visual_inspector::is_capture_requested())) {
-            const bool want_cache = visual_inspector::is_active();
-            const bool want_live_pick = visual_inspector::is_capture_requested();
-            Renderer::CachedCookedPass cp{};
-            cp.world = world;
-            cp.generation = gen;
-            std::copy_n(vp_cx, 4, cp.vp_cx);
-            std::copy_n(vp_cy, 4, cp.vp_cy);
-            std::copy_n(vp_cz, 4, cp.vp_cz);
-            std::copy_n(vp_cw, 4, cp.vp_cw);
-            cp.sx0 = sx0; cp.sy0 = sy0; cp.sx1 = sx1; cp.sy1 = sy1;
-            cp.gw = gw; cp.gh = gh;
-            cp.draws.reserve(ct.draws.size());
-            for (size_t di = 0; di < ct.draws.size(); ++di) {
-                const auto &d = ct.draws[di];
-                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : 0u;
-                cp.draws.push_back({d.obj_idx, d.part_idx, d.tex_idx, d.pipe_key, d.mode_x, tier, static_cast<uint32_t>(di)});
-            }
-            std::lock_guard<std::mutex> lk(g_r.pick_mtx);
-            if (want_live_pick && g_r.pick_frame_last.empty()) {
-                int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
-                float ndc_x = 0.0f, ndc_y = 0.0f;
-                visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
-                pick_cached_cooked_pass(cp, ndc_x, ndc_y);
-                visual_inspector::mark_scene_picked();
-            }
-            if (want_cache) {
-                g_r.pick_frame_cur.cooked.push_back(std::move(cp));
-            }
-        }
-
+    // Records one object set's draws: the track, the paint room, or one Creation Kit model.
+    auto record_draws = [&](Renderer::CookedTrackGpu &ct, std::span<const eod::assets::MeshPart> parts, auto &&matrix_of, float vertex_alpha) {
         cl->setGraphicsPipelineLayout(g_r.scene.layout());
         const bool ct_dyn_bias = g_r.scene.dynamic_depth_bias();
         uint8_t ct_bound_bias = 0xFFu;
@@ -7053,7 +7066,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 bound_set = ds;
             }
 
-            const float *M = room ? cmd.interior.matrix : world->world_matrices[d.obj_idx].m;
+            const float *M = matrix_of(d.obj_idx);
             PushConstants pc{};
             for (int c = 0; c < 4; ++c) {
                 const float *col = M + c * 4;
@@ -7083,18 +7096,95 @@ void draw_cooked_world(const WorldSubmission &cmd) {
             if (room) {
                 for(int i=0;i<3;++i) {pc.ambient[i]*=.66f; pc.diffuse[i]*=.5f;}
             }
-            pc.ambient[3] = 128.0f;
+            pc.ambient[3] = vertex_alpha;
             pc.mode[0] = d.mode_x;
             pc.mode[1] = d.mode_y;
             pc.mode[2] = 0x80000000u;  // hardware tex.Sample(smp, uv) with full GPU mipmaps + aniso
             pc.mode[3] = 0;
 
             cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
-            const auto &part = room ? room->parts[d.part_idx] : world->mesh_parts[d.part_idx];
+            const auto &part = parts[d.part_idx];
             cl->drawIndexedInstanced(part.index_count, 1, part.first_index, int32_t(part.base_vertex), 0);
         }
+    };
+
+    if (!ct.draws.empty()) {
+        // Opaque/cutout pass: sort by (pipe_key, tex_idx) to minimize state switches.
+        // Blend/decal/add pass: preserve submission order so coplanar track layers & decals
+        // composite in deterministic painter's order under GREATER_EQUAL.
+        if (!blend_pass) {
+            // Added light goes last: it writes no depth, so solid parts behind it would paint over it.
+            std::sort(ct.draws.begin(), ct.draws.end(), [pipe_add](const Renderer::CookedDraw &a, const Renderer::CookedDraw &b) {
+                if ((a.pipe_key == pipe_add) != (b.pipe_key == pipe_add)) return b.pipe_key == pipe_add;
+                return a.sort_key < b.sort_key;
+            });
+        }
+
+        if (!room && (visual_inspector::is_active() || visual_inspector::is_capture_requested())) {
+            const bool want_cache = visual_inspector::is_active();
+            const bool want_live_pick = visual_inspector::is_capture_requested();
+            Renderer::CachedCookedPass cp{};
+            cp.world = world;
+            cp.generation = gen;
+            std::copy_n(vp_cx, 4, cp.vp_cx);
+            std::copy_n(vp_cy, 4, cp.vp_cy);
+            std::copy_n(vp_cz, 4, cp.vp_cz);
+            std::copy_n(vp_cw, 4, cp.vp_cw);
+            cp.sx0 = sx0; cp.sy0 = sy0; cp.sx1 = sx1; cp.sy1 = sy1;
+            cp.gw = gw; cp.gh = gh;
+            cp.draws.reserve(ct.draws.size());
+            for (size_t di = 0; di < ct.draws.size(); ++di) {
+                const auto &d = ct.draws[di];
+                const uint8_t tier = (d.pipe_key == pipe_blend) ? 2u : (d.pipe_key == pipe_add) ? 1u : 0u;
+                cp.draws.push_back({d.obj_idx, d.part_idx, d.tex_idx, d.pipe_key, d.mode_x, tier, static_cast<uint32_t>(di)});
+            }
+            std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+            if (want_live_pick && g_r.pick_frame_last.empty()) {
+                int cap_px = 0, cap_py = 0, cap_w = 1280, cap_h = 720;
+                float ndc_x = 0.0f, ndc_y = 0.0f;
+                visual_inspector::capture_query(cap_px, cap_py, cap_w, cap_h, ndc_x, ndc_y);
+                pick_cached_cooked_pass(cp, ndc_x, ndc_y);
+                visual_inspector::mark_scene_picked();
+            }
+            if (want_cache) {
+                g_r.pick_frame_cur.cooked.push_back(std::move(cp));
+            }
+        }
+
+        record_draws(ct, room ? std::span<const eod::assets::MeshPart>(room->parts) : world->mesh_parts,
+                     [&](uint32_t obj) { return room ? cmd.interior.matrix : world->world_matrices[obj].m; }, 128.0f);
         ct.total_draws += ct.draws.size();
         EOD_PLOT("CookedWorldDraws", (int64_t)ct.draws.size());
+    }
+
+    // Creation Kit objects, model by model. A ghost is the see-through preview under the cursor.
+    if (live && !live->empty()) {
+        std::unordered_map<uint64_t, std::vector<const eod::live_edit::Instance *>> by_model;
+        for (const auto &i : *live) {
+            if (cooked_culled(frustum, i.bounds) || (i.ghost && !blend_pass)) continue;
+            by_model[(i.model->serial << 1) | uint64_t(i.ghost)].push_back(&i);
+        }
+        for (const auto &[key, list] : by_model) {
+            const auto it = g_r.live_models.find(key >> 1);
+            if (it == g_r.live_models.end() || !it->second.gpu.vb || !it->second.gpu.ib) continue;
+            auto &gpu = it->second.gpu;
+            const auto &mesh = it->second.model->mesh;
+            const bool ghost = key & 1;
+            gpu.draws.clear();
+            for (uint32_t p = 0; p < mesh.parts.size(); ++p) {
+                const uint32_t tex = mesh.parts[p].material;
+                const auto alpha = mesh.textures[tex].alpha;
+                const bool glow = gpu.tex_additive[tex], blend = alpha == eod::assets::AlphaKind::Blend;
+                if (!ghost && (glow || blend) != blend_pass) continue;
+                const bool cut = alpha == eod::assets::AlphaKind::Cutout;
+                const uint32_t mode = M_TME | (cut ? M_TCC | M_ATE | (5u << M_ATST_SHIFT) | M_AFAIL_DISCARD : blend ? M_TCC : 0u);
+                const uint32_t pipe = ghost || blend ? pipe_blend : glow ? pipe_add : pipe_opaque;
+                for (uint32_t i = 0; i < list.size(); ++i)
+                    gpu.draws.push_back({tex, i, p, pipe, tex, mode, cut ? (ghost ? 40u : 192u) : 0u, 0});
+            }
+            if (!gpu.draws.empty())
+                record_draws(gpu, mesh.parts, [&](uint32_t i) { return list[i]->world.m; }, ghost ? 72.0f : 128.0f);
+        }
     }
     if (!blend_pass) ++ct.frames_drawn;
 

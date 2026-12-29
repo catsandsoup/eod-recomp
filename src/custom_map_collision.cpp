@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <mutex>
 
 namespace eod::physics {
 namespace {
@@ -84,6 +85,19 @@ bool box_face(const P* vertices, P normal, P start, P end, const std::array<P, 3
     return true;
 }
 } // namespace
+
+namespace {
+std::mutex live_mu;
+std::shared_ptr<const CustomMapCollision> live_mesh;
+} // namespace
+void set_live_collision(std::shared_ptr<const CustomMapCollision> mesh) {
+    std::lock_guard lock(live_mu);
+    live_mesh = std::move(mesh);
+}
+std::shared_ptr<const CustomMapCollision> live_collision() {
+    std::lock_guard lock(live_mu);
+    return live_mesh;
+}
 
 bool CustomMapCollision::build(const std::vector<MapPoint>& vertices, const std::vector<uint32_t>& indices,
                                const std::vector<uint8_t>& surfaces) {

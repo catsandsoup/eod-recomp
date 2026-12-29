@@ -11,6 +11,7 @@ struct Interior {
     std::vector<eod::assets::MeshPart> parts;
     std::vector<eod::assets::TextureDesc> textures;
     std::vector<std::byte> texels;
+    std::vector<std::string> texture_names;  // lower case; empty when nothing here glows
 };
 struct InteriorPlacement {
     const Interior *model = nullptr; // process-lifetime retail room

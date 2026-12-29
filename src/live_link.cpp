@@ -21,6 +21,7 @@
 
 #include "../runtime/core/host_file.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
+#include "live_edit.h"
 #include "live_link.h"
 #include "editor/editor_mcp_bridge.h"
 #include "battle_layout.h"
@@ -682,6 +683,14 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
             return;
         }
         finish_req(pr, make_err_reply(req, "Unknown sim op (expected pause|resume|step)"));
+        return;
+    }
+
+    if (Json reply; eod::live_edit::handle(cmd, req, reply)) {
+        Json r = make_base_reply(req, reply.value("ok", false));
+        r.update(reply);
+        if (r.contains("error")) r["err"] = r["error"];
+        finish_req(pr, std::move(r));
         return;
     }
 
@@ -1898,6 +1907,7 @@ void serve_client(Sock client) {
             if (!write_frame(client, reply)) break;
             continue;
         }
+        eod::live_edit::prepare(pr->req);
         if (req_cmd == "map.load") {
             const std::string path = read_string_field(pr->req, "path", "");
             const std::string expect_sha = read_string_field(pr->req, "expect_sha", "");
@@ -2214,6 +2224,7 @@ extern "C" void live_link_pump() {
             finish_req(pr, make_err_reply(pr->req, std::string("live_link error: ") + e.what()));
         }
     }
+    eod::live_edit::tick();
 }
 
 extern "C" void live_link_shutdown() {

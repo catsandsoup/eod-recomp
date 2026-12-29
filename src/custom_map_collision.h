@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace eod::physics {
@@ -46,4 +47,8 @@ class CustomMapCollision {
     uint32_t partition(uint32_t first, uint32_t count);
     template <class Visit> void query(const MapPoint& low, const MapPoint& high, Visit&& visit) const;
 };
+
+// Objects the Creation Kit has added to the running track (live_edit.cpp); null when there are none.
+void set_live_collision(std::shared_ptr<const CustomMapCollision> mesh);
+std::shared_ptr<const CustomMapCollision> live_collision();
 } // namespace eod::physics

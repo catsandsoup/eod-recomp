@@ -131,7 +131,7 @@ void resolve_body(const CustomMapCollision& mesh, uint32_t body, uint32_t wheels
 }
 } // namespace
 
-extern "C" void f_00212500() {
+static void wheel_ground_track() {
     const CustomMapCollision* mesh = wheel_mesh;
     bool replaces = wheel_replaces_retail;
     std::shared_ptr<const eod::vfs::CustomMap> held_map;
@@ -174,9 +174,27 @@ extern "C" void f_00212500() {
     }
 }
 
+// The track's own ground, then anything the Creation Kit has put on top of it.
+extern "C" void f_00212500() {
+    const auto live = eod::physics::live_collision();
+    if (!live) return wheel_ground_track();
+    const uint32_t sample = g_ee.r[5].uw[0], normal = g_ee.r[6].uw[0], material = g_ee.r[7].uw[0];
+    P top = point(sample);
+    top[1] += .5f;  // a wheel that has just sunk into a ramp still finds its surface
+    wheel_ground_track();
+    const float below = g_ee.r[2].ud[0] ? point(sample)[1] : top[1] - 10.f;
+    MapContact contact;
+    if (!live->ground(top, below, contact)) return;
+    write_point(sample, contact.point);
+    write_point(normal, contact.normal);
+    ee_w32(material, contact.surface);
+    g_ee.r[2].sd[0] = 1;
+}
+
 extern "C" void f_001DE7B0() {
     const auto map = eod::vfs::active_map();
-    if (!map) {
+    const auto live = eod::physics::live_collision();
+    if (!map && !live) {
         eod_physics_001DE7B0();
         return;
     }
@@ -184,8 +202,10 @@ extern "C" void f_001DE7B0() {
     // and chassis response, including a concurrent editor reload/disconnect.
     const auto* previous = wheel_mesh;
     const bool prev_replace = wheel_replaces_retail;
-    wheel_mesh = &map->collision;
-    wheel_replaces_retail = map->replace_retail_spawns || !map->visual_track.empty();
+    if (map) {
+        wheel_mesh = &map->collision;
+        wheel_replaces_retail = map->replace_retail_spawns || !map->visual_track.empty();
+    }
     const uint32_t count = ee_r32(0x494D28), bodies = ee_r32(0x494D30);
     const uint32_t wheels = ee_r32(0x494D34), disabled = ee_r32(0x494D3C);
     const bool valid = count <= kMaxCars && count == ee_r32(0x3CE548) && ram(bodies, count * 0xB0) &&
@@ -210,7 +230,7 @@ extern "C" void f_001DE7B0() {
     wheel_mesh = previous;
     wheel_replaces_retail = prev_replace;
     if (valid) {
-        const bool is_open_world = !map->visual_track.empty();
+        const bool is_open_world = map && !map->visual_track.empty();
         // FR-15: 2-second ring buffer (120 physics ticks @ 60 Hz) of flat-road poses
         // (normal.y > 0.95, asphalt surface==0 or dirt road surface==2) so fall-off recovery
         // always places the car cleanly back on flat road from ~2 seconds earlier.
@@ -266,7 +286,8 @@ extern "C" void f_001DE7B0() {
             const P cur_center = add(point(body), world_vector(axes(body), cars[i].box.center));
             const P step_d = sub(cur_center, cars[i].start);
             if (dot(step_d, step_d) <= 225.0f) {
-                resolve_body(map->collision, body, wh, cars[i].box, cars[i].start);
+                if (map) resolve_body(map->collision, body, wh, cars[i].box, cars[i].start);
+                if (live) resolve_body(*live, body, wh, cars[i].box, cars[i].start);
             }
             if (is_open_world) {
                 const P cur = point(body);
