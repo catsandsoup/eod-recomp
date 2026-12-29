@@ -8,11 +8,13 @@
 #include "battle_driver.h"
 #include "netplay_names.h"
 #include "battle_layout.h"
+#include "match_control.h"
 #include "session_start.h"
 #include "core/config.h"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "platform/platform.h"
+
 
 #include <algorithm>
 #include <cmath>
@@ -249,6 +251,7 @@ extern "C" void eod_live_link_bind_guest() {
     ops.pause_audio = ee_pause_audio;
     ops.resume_audio = ee_resume_audio;
     ops.set_live_ctrl = battle_driver_set_live_control;
+    ops.match_command = match_control::command;
     ops.get_live_ctrl = battle_driver_get_live_control;
     ops.set_free_cam_pose = eod_camera_set_free_pose;
     eod::live_link::set_guest_ops(ops);

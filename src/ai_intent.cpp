@@ -44,6 +44,7 @@ Vec middle(std::span<const Vec> edge) {
     for (Vec p : edge) m = m + p;
     return edge.empty() ? m : m * (1.0f / static_cast<float>(edge.size()));
 }
+const Ground *walls(const World &w) { return w.ground && w.ground->ready() ? w.ground : nullptr; }
 bool usable(const World &w, int car) { return car >= 0 && car < static_cast<int>(w.cars.size()) && w.cars[car].in; }
 constexpr const char *kNames[kWants] = {"native", "seek_zone", "stay_in_zone", "defend_zone", "flee_from_car", "flee_from_role",
                                         "hunt_car", "hunt_role", "escort_car", "follow_route", "survive_passive"};
@@ -160,6 +161,34 @@ Brain::Goal Brain::goal_for(int self, const World &w, const Intent &in, const Tr
     const auto run = [&](uint32_t roles, int only, float cares) {
         float nearest = 0;
         const Vec out = away(self, w, t, roles, only, nearest);
+        if (const Ground *ground = walls(w)) {
+            // Of all the ways that lead somewhere: the one that ends furthest from them and leaves a way on from there.
+            const float forward = std::atan2(me.forward.x, me.forward.z), far = nearest < cares ? 34.0f : 20.0f;
+            float best = -1e9f;
+            for (int k = 0; k < 24; ++k) {
+                const float a = forward + static_cast<float>(k) * kPi / 12;
+                const Vec d{std::sin(a), std::cos(a)};
+                const float free = ground->free_way(me.at, me.at + d * far);
+                const Vec end = me.at + d * std::max(free - 2, 0.0f);
+                float score = dot(d, unit(out, me.forward)) * 6 - (1 - dot(d, me.forward)) * 3 + std::min(ground->room(end), 8.0f) * 0.8f + std::min(free, 12.0f);
+                for (int j = 0; j < 8; ++j) score += ground->free_way(end, end + Vec{std::sin(a + j * kPi / 4), std::cos(a + j * kPi / 4)} * 16) * 0.12f;
+                float closest = 60, passing = 60;
+                for (int i = 0; i < static_cast<int>(w.cars.size()); ++i) {
+                    const Car &c = w.cars[i];
+                    if (i == self || !c.in || (only != kNobody ? i != only : roles && !(roles >> (c.role & 31) & 1))) continue;
+                    const Vec them = c.at + c.velocity * mix(0.2f, 1.0f, t.intelligence);
+                    closest = std::min(closest, size(end - them));
+                    passing = std::min(passing, size(me.at + d * std::clamp(dot(them - me.at, d), 0.0f, free) - them));
+                }
+                score += closest * 0.6f - std::max(9 - passing, 0.0f) * 2.5f;
+                if (score > best) best = score, g.at = end;
+            }
+            if (size(g.at - me.at) < 6) g.at = me.at + unit(g.at - me.at, me.forward) * 6;
+            g.speed = nearest < cares ? 40 : nearest < cares * 2 ? 18 : 8;
+            g.stop = nearest > cares * 3;
+            g.hurry = nearest < 25;
+            return;
+        }
         // Along the wall rather than into it, and never into the corner.
         const Vec m = middle(w.edge);
         const float room = to_edge(w.edge, me.at);
@@ -183,6 +212,7 @@ Brain::Goal Brain::goal_for(int self, const World &w, const Intent &in, const Tr
         g.at = c.at + c.velocity * lead;
         g.speed = mix(16, 40, std::max(t.aggression, t.risk_taking));
         g.contact = true;
+        if (const Ground *ground = walls(w); ground && !ground->straight(me.at, c.at)) { run_on_until_ = 0; g.at = c.at; return; }   // first get to where it can be seen
         // A circle through here and there: too fast for it, slow down; tighter than the car turns, drive on and come back
         // round. Otherwise it would circle its target forever.
         const Vec to = range < 15 ? d : g.at - me.at;
@@ -197,7 +227,8 @@ Brain::Goal Brain::goal_for(int self, const World &w, const Intent &in, const Tr
         }
         if (w.now < run_on_until_) {
             const Vec on = me.at + me.forward * 18;
-            g.at = to_edge(w.edge, on) > 4 ? on : middle(w.edge);
+            const Ground *ground = walls(w);
+            g.at = ground ? (ground->straight(me.at, on) ? on : c.at) : to_edge(w.edge, on) > 4 ? on : middle(w.edge);
             g.contact = false;
             g.speed = 13;
         } else if (circle < 60) {
@@ -345,6 +376,13 @@ Brain::Goal Brain::goal_for(int self, const World &w, const Intent &in, const Tr
     case Want::SurvivePassive: target_ = kNobody; run(0, kNobody, mix(18, 45, t.self_preservation)); break;
     }
     if (in.speed > 0) g.speed = std::min(g.speed, in.speed);
+    // Something solid in between: round it, by the way there really is. Asking for that is dear, so not every time.
+    if (const Ground *ground = walls(w); ground && !g.stop && !ground->straight(me.at, g.at)) {
+        if (w.now >= route_at_ || size(route_ - me.at) < 8) route_ = ground->toward(me.at, g.at, me.forward), route_at_ = w.now + 0.5f + 0.3f * unit_random(rng_);
+        g.at = route_;
+        g.contact = g.back = false;
+        g.speed = std::min(g.speed, std::max(9.0f, size(g.at - me.at) * 0.9f));
+    }
     return g;
 }
 
@@ -373,6 +411,7 @@ float Brain::heading(int self, const World &w, const Traits &t, const Goal &g, f
         if (i != self && !(g.contact && i == target_) && w.cars[i].in) add(w.cars[i].at, w.cars[i].velocity * mix(0.2f, 1.0f, t.intelligence), 2 * kCar, g.contact ? minds * (1 - 0.85f * t.aggression) : minds);
     for (const Obstacle &o : w.obstacles) add(o.at, {}, o.radius + kCar * 0.8f, std::max(minds, t.intelligence * 0.8f));
 
+    const Ground *ground = walls(w);
     const float target_range = g.contact && target_ != kNobody ? size(w.cars[target_].at - me.at) : size(to);
     const float forward = std::atan2(me.forward.x, me.forward.z);
     float best = want, best_cost = 1e30f;
@@ -402,7 +441,12 @@ float Brain::heading(int self, const World &w, const Traits &t, const Goal &g, f
                 if (gap < 0) cost += things[i].weight * nearer * (0.4f + 0.4f * std::min(-gap, 2.0f)), first = std::min(first, travelled);
                 else if (gap < 2) cost += things[i].weight * nearer * 0.15f * (1 - gap / 2);
             }
-            if (!w.edge.empty()) {
+            if (ground) {
+                // The nose of a car that turns sweeps wider than its middle.
+                const float whole = size(p - from), free = ground->free_way(from, p, 1.4f);
+                if (free < whole - 0.01f) { cost += minds_wall * (0.9f * nearer + 0.5f * (kSteps - s)); first = std::min(first, travelled - whole + free); break; }
+                if (const float room = ground->room(p) - 1.4f; room < 3) cost += minds_wall * nearer * 0.12f * (1 - room / 3);
+            } else if (!w.edge.empty()) {
                 const float room = to_edge(w.edge, p) - kCar;
                 if (room < 0) cost += minds_wall * nearer * 0.9f, first = std::min(first, travelled);
                 else if (room < 4) cost += minds_wall * nearer * 0.15f * (1 - room / 4);
@@ -414,13 +458,16 @@ float Brain::heading(int self, const World &w, const Traits &t, const Goal &g, f
     return best;
 }
 
-Controls Brain::think(int self, const World &w, const Intent &intent, const Traits &raw) {
+Controls Brain::think(int self, const World &world, const Intent &intent, const Traits &raw) {
     Controls out;
+    World w = world;
+    // Whoever stands where the map says nobody can be must not believe it.
+    if (w.ground && self >= 0 && self < static_cast<int>(w.cars.size()) && w.ground->room(w.cars[self].at) <= 0) w.ground = nullptr;
     if (self < 0 || self >= static_cast<int>(w.cars.size()) || !w.cars[self].in || intent.want == Want::Native) { started_ = false; return out.brake = 1, out; }
     const Traits t = clean(raw);
     const Car &me = w.cars[self];
     if (!known(me.at.x + me.at.z + me.velocity.x + me.velocity.z + me.forward.x + me.forward.z)) return out.brake = 1, out;
-    if (!started_ || w.now < last_) { started_ = true; last_ = w.now; plan_at_ = choose_at_ = w.now; run_on_until_ = still_ = 0; reverse_until_ = escape_until_ = 0; }
+    if (!started_ || w.now < last_) { started_ = true; last_ = w.now; plan_at_ = choose_at_ = w.now; run_on_until_ = still_ = route_at_ = 0; reverse_until_ = escape_until_ = 0; }
     const float dt = std::clamp(w.now - last_, 0.0f, 0.1f);
     last_ = w.now;
 
@@ -442,14 +489,19 @@ Controls Brain::think(int self, const World &w, const Intent &intent, const Trai
         if (still_ > 1.2f) {
             const Vec way{std::sin(wanted_), std::cos(wanted_)};
             turn_ = dot(way, right_of(me.forward)) >= 0 ? -1.0f : 1.0f;
-            if (unit_random(rng_) < 0.2f) turn_ = -turn_;
-            reverse_until_ = w.now + 1.0f + 0.6f * unit_random(rng_);
+            if (unit_random(rng_) < (walls(w) ? 0.05f : 0.2f)) turn_ = -turn_;
+            reverse_until_ = w.now + (walls(w) ? 2.0f : 1.0f) + 0.6f * unit_random(rng_);
             escape_until_ = reverse_until_ + 1.0f;
             still_ = 0;
         }
     }
     if (w.now < reverse_until_ && goal_.fence && goal_.fence->holds(me.at, goal_.margin) && !goal_.fence->holds(me.at - me.forward * (2 - std::min(rolling, 0.0f) * 0.5f), goal_.margin))
         reverse_until_ = escape_until_ = w.now;
+    // Backing off a wall: until the nose points where it wants to go, or there is no more room behind.
+    if (const Ground *ground = walls(w); ground && w.now < reverse_until_) {
+        const float free = ground->free_way(me.at, me.at - me.forward * 8, 0.8f), off = std::fabs(std::remainder(wanted_ - std::atan2(me.forward.x, me.forward.z), 2 * kPi));
+        if (free < 1.5f - std::min(rolling, 0.0f) * 0.4f || (off < 0.35f && ground->free_way(me.at, me.at + me.forward * 12, 1.4f) > 9 && w.now > reverse_until_ - 0.9f)) reverse_until_ = w.now, escape_until_ = w.now + 0.6f;
+    }
     if (w.now < reverse_until_) { out.reverse = true; out.gas = 0.9f; out.steer = turn_; return out; }
 
     if (goal_.back) {
@@ -475,7 +527,7 @@ Controls Brain::think(int self, const World &w, const Intent &intent, const Trai
         const Car &c = w.cars[target_];
         const float range = size(c.at - me.at);
         const Vec to = c.at + c.velocity * std::min(range / std::max(speed, 8.0f), mix(0.15f, 0.8f, t.intelligence)) - me.at;
-        striking = range < 20 && dot(to, me.forward) > 0;
+        striking = range < 20 && dot(to, me.forward) > 0 && (!walls(w) || w.ground->straight(me.at, c.at, 0.8f));
         for (const Obstacle &o : w.obstacles) {
             const Vec d = o.at - me.at;
             const float along = dot(d, unit(to));
@@ -493,7 +545,21 @@ Controls Brain::think(int self, const World &w, const Intent &intent, const Trai
     if (!striking) allowed = std::min(allowed, ahead > 0.92f ? 60.0f : ahead > 0.6f ? turning * 1.8f : turning);
     if (clear_ < 1e8f && !striking) allowed = std::min(allowed, std::max(4.0f, clear_ * mix(1.0f, 2.5f, t.risk_taking)));
     if (goal_.hurry) allowed = std::max(allowed, 11.0f);
-    if (rolling < allowed) out.gas = std::clamp((allowed - rolling) * 0.35f, 0.25f, 1.0f);
+    // It has to be able to stop before the wall its curve ends at.
+    if (const Ground *ground = walls(w); ground && !striking) {
+        const float forward = std::atan2(me.forward.x, me.forward.z), off = std::remainder(wanted_ - forward, 2 * kPi), circle = std::max(kTurning, speed * speed / kGrip), far = 3 + speed * speed / 14;
+        Vec p = me.at;
+        float free = 0;
+        for (int s = 1; s <= 10; ++s) {
+            const float h = forward + std::copysign(std::min(far * s / 10 / circle, std::fabs(off)), off);
+            const Vec next = p + Vec{std::sin(h), std::cos(h)} * (far / 10);
+            const float part = ground->free_way(p, next, 0.5f);
+            free += part;
+            if (part < far / 10 - 0.01f) { allowed = std::min(allowed, std::max(std::sqrt(2 * mix(8, 11, t.risk_taking) * std::max(free - 1.5f, 0.0f)), 5.0f)); break; }
+            p = next;
+        }
+    }
+    if (rolling < allowed) out.gas = std::clamp((allowed - rolling) * 0.35f, rolling < 2.5f ? 0.8f : 0.25f, 1.0f);   // out of mud and up a slope it takes all of it
     else if (rolling > allowed + 1.5f) out.brake = std::clamp((rolling - allowed) * 0.12f, 0.15f, 1.0f);
     if (!striking && ahead < 0.1f && speed > 9) out.handbrake = 0.35f;
 

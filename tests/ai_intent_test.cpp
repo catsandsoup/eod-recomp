@@ -17,7 +17,11 @@ std::atomic<int> g_bad = 0;
 #define CHECK(ok, ...) do { if (!(ok) && g_bad++ < 30) std::printf("FAIL line %d: %s  ", __LINE__, #ok), std::printf(__VA_ARGS__), std::printf("\n"); } while (0)
 
 struct Body { float heading = 0, speed = 0; int hits_given = 0, hits_taken = 0, wall = 0, object = 0; float inside = 0; };
+struct Rect { float x0, z0, x1, z1; };
 struct Sim {
+    std::vector<Rect> walls;
+    Ground *ground = nullptr;   // the drivers' map of the walls; null: they do not know them
+    uint8_t blind = 255;         // the role that does not know them either way
     std::vector<Car> cars;
     std::vector<Body> bodies;
     std::vector<Intent> orders;
@@ -48,14 +52,19 @@ struct Sim {
             if (std::hypot(at.x, at.z) > reach) continue;
             bool free = true;
             for (const Car &c : cars) free &= std::hypot(c.at.x - at.x, c.at.z - at.z) > 6;
+            for (const Rect &w : walls) free &= std::hypot(at.x - std::clamp(at.x, w.x0, w.x1), at.z - std::clamp(at.z, w.z0, w.z1)) > 4;
             for (const Obstacle &o : objects) free &= std::hypot(o.at.x - at.x, o.at.z - at.z) > o.radius + 5;
             if (free || tries > 500) return add(at, between(-3.1f, 3.1f), order, t, role);
         }
     }
-    World world() const { return {now, cars, objects, zones, routes, edge}; }
+    World world() const { return {now, cars, objects, zones, routes, walls.empty() ? std::span<const Vec>(edge) : std::span<const Vec>(), ground}; }
     void step(float dt = 1.0f / 60) {
         std::vector<Controls> c(cars.size());
-        for (size_t i = 0; i < cars.size(); ++i) c[i] = brains[i].think(static_cast<int>(i), world(), orders[i], traits[i]);
+        for (size_t i = 0; i < cars.size(); ++i) {
+            World w = world();
+            if (cars[i].role == blind) w.ground = nullptr;
+            c[i] = brains[i].think(static_cast<int>(i), w, orders[i], traits[i]);
+        }
         for (size_t i = 0; i < cars.size(); ++i) {
             if (!cars[i].in) continue;
             Body &b = bodies[i];
@@ -80,7 +89,11 @@ struct Sim {
                 const float dx = cars[i].at.x - o.at.x, dz = cars[i].at.z - o.at.z, d = std::max(std::hypot(dx, dz), 0.01f), gap = d - o.radius - 1.3f;
                 if (gap < 0) cars[i].at.x -= dx / d * gap, cars[i].at.z -= dz / d * gap, block(i, dx / d, dz / d, bodies[i].object);
             }
-            const float r = std::hypot(cars[i].at.x, cars[i].at.z), limit = edge.empty() ? 1e9f : edge[0].x - 1.5f;
+            for (const Rect &w : walls) {
+                const float x = std::clamp(cars[i].at.x, w.x0, w.x1), z = std::clamp(cars[i].at.z, w.z0, w.z1), dx = cars[i].at.x - x, dz = cars[i].at.z - z, d = std::hypot(dx, dz);
+                if (d < 1.3f && d > 0) cars[i].at.x += dx / d * (1.3f - d), cars[i].at.z += dz / d * (1.3f - d), block(i, dx / d, dz / d, bodies[i].wall);
+            }
+            const float r = std::hypot(cars[i].at.x, cars[i].at.z), limit = edge.empty() || !walls.empty() ? 1e9f : edge[0].x - 1.5f;
             if (r > limit) { cars[i].at.x *= limit / r; cars[i].at.z *= limit / r; block(i, -cars[i].at.x / limit, -cars[i].at.z / limit, bodies[i].wall); }
             for (size_t k = i + 1; k < cars.size(); ++k) {
                 if (!cars[k].in) continue;
@@ -363,6 +376,115 @@ void broken_input() {
     Brain b;
     CHECK(b.think(-1, s.world(), {}, {}).brake == 1 && b.think(50, s.world(), {}, {}).brake == 1, "no such car");
 }
+// ---- Walls ----
+// A yard of 100 x 80 m with two buildings, a thin fence and a dead end that opens to the east.
+std::vector<Rect> yard() {
+    return {{-52, -42, 52, -40}, {-52, 40, 52, 42}, {-52, -42, -50, 42}, {50, -42, 52, 42}, {-30, -24, -14, -8}, {14, 8, 34, 20}, {-20, 24, 20, 24.3f},
+            {-10, -16, 16, -14}, {-10, 2, 16, 4}, {-12, -16, -10, 4}};
+}
+Ground map_of(const std::vector<Rect> &walls, Vec from, int at_once = 1 << 30) {
+    Ground g;
+    const Ground::Seed seed{from, 0.4f};
+    g.begin(std::span(&seed, 1));
+    const auto ask = [&](float x, float z, float) {
+        for (const Rect &w : walls) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) return Ground::Probe{true, 3, 1};
+        return Ground::Probe{std::hypot(x, z) < 200, 0, 1};
+    };
+    while (!g.survey(ask, at_once)) {}
+    return g;
+}
+void knows_the_ground() {
+    const std::vector<Rect> walls = yard();
+    const Ground g = map_of(walls, {40, -30}), slow = map_of(walls, {40, -30}, 100);
+    CHECK(g.cells() == slow.cells() && g.cells() > 1200 && g.cells() < 2000, "%zu and %zu cells", g.cells(), slow.cells());   // 100 x 80 m, less the buildings
+    CHECK(g.room({80, 0}) == 0, "it thinks a car gets out of the yard");
+    CHECK(g.room({-22, -16}) == 0, "room inside a building");
+    CHECK(g.room({35, -10}) > 8, "no room in the open: %.1f", g.room({35, -10}));
+    CHECK(std::fabs(g.room({38, 6}) - std::hypot(4.0f, 2.0f)) < 0.8f, "%.2f m to the corner of a building", g.room({38, 6}));
+    CHECK(!g.straight({0, 21}, {0, 30}), "through the thin fence");
+    CHECK(g.straight({30, 0}, {30, -30}), "an open way is not open");
+    CHECK(g.free_way({40, 0}, {40, 100}) > 30 && g.free_way({40, 0}, {40, 100}) < 40, "%.1f m to the wall", g.free_way({40, 0}, {40, 100}));
+    // Every way out of the dead end and round it, driven from point to point, never through a wall.
+    std::mt19937 rng(4);
+    int there = 0, ways = 0;
+    while (ways < 400) {
+        const auto any = [&] { return Vec{std::uniform_real_distribution<float>(-48, 48)(rng), std::uniform_real_distribution<float>(-38, 38)(rng)}; };
+        Vec at = any();
+        const Vec to = any();
+        if (g.room(at) < 2 || g.room(to) < 2) continue;
+        ++ways;
+        for (int leg = 0; leg < 40; ++leg) {
+            const Vec next = g.toward(at, to);
+            CHECK(g.straight(at, next) || std::hypot(next.x - at.x, next.z - at.z) < 6, "a leg through a wall");
+            at = next;
+            if (at.x == to.x && at.z == to.z) { ++there; break; }
+        }
+    }
+    CHECK(there == ways, "%d of %d ways found", there, ways);
+    // A car climbs a slope of 20 degrees and a kerb, not a bank of 50 degrees or a step of 60 cm, and does not drive off a cliff.
+    const auto across = [](auto height, float up) {
+        Ground hill;
+        const Ground::Seed seed{{0, 0}, 0};
+        hill.begin(std::span(&seed, 1));
+        while (!hill.survey([&](float x, float z, float) { return Ground::Probe{std::fabs(z) < 20 && std::fabs(x) < 60, height(x), x > 10 && x < 20 ? up : 1.0f}; }, 5000)) {}
+        return hill.room({40, 0}) > 0;
+    };
+    CHECK(across([](float x) { return std::clamp(x - 10, 0.0f, 10.0f) * 0.364f; }, 0.94f), "20 degrees");
+    CHECK(across([](float x) { return x > 15 ? 0.2f : 0.0f; }, 1), "a kerb");
+    CHECK(!across([](float x) { return std::clamp(x - 10, 0.0f, 10.0f) * 1.19f; }, 0.64f), "50 degrees");
+    CHECK(!across([](float x) { return x > 15 ? 0.6f : 0.0f; }, 1), "a step of 60 cm");
+    CHECK(!across([](float x) { return x > 15 ? -4.0f : 0.0f; }, 1), "a cliff");
+    CHECK(!Ground{}.ready() && Ground{}.room({0, 0}) == 0, "an empty map");
+}
+// With the map a hunter gets round the walls to its prey and the hunted do not end up in a corner; without it, neither.
+void drives_round_walls() {
+    const std::vector<Rect> walls = yard();
+    const Ground map = map_of(walls, {40, -30});
+    int reached = 0, blind = 0, wall = 0, blind_wall = 0;
+    double caught = 0, blind_caught = 0, stood = 0, blind_stood = 0, held = 0;
+    for (uint32_t seed = 1; seed <= kSeeds; ++seed)
+        for (bool knows : {true, false}) {
+            {   // the prey sits in the dead end, the hunter is behind its back wall
+                Sim s(seed);
+                s.walls = walls;
+                s.ground = knows ? const_cast<Ground *>(&map) : nullptr;
+                s.zones.push_back({{-3, -6}, 5, 0, 0});
+                s.add({-3, -6}, 1.57f, zone_order(Want::SeekZone), kOrdinary, 1);
+                s.add({-38, s.between(-6, 20)}, s.between(-3, 3), car_order(Want::HuntCar, 0), kHunter, 2);
+                s.run(25);
+                (knows ? reached : blind) += s.bodies[0].hits_taken > 0;
+            }
+            Sim s(seed);   // the hunter knows the yard both times, the hunted only once
+            s.walls = walls;
+            s.ground = const_cast<Ground *>(&map);
+            s.blind = knows ? 255 : 1;
+            for (int i = 0; i < 5; ++i) s.scatter(role_order(Want::FleeRole, 1u << 2), kSurvivor, 1, 36);
+            s.scatter(role_order(Want::HuntRole, 1u << 1), kHunter, 2, 36);
+            int standing = 0, frames = 0;
+            s.run(40, [&] { for (int i = 0; i < 5; ++i) standing += std::fabs(s.bodies[i].speed) < 1, ++frames; });
+            (knows ? caught : blind_caught) += s.bodies[5].hits_given;
+            (knows ? stood : blind_stood) += static_cast<double>(standing) / frames;
+            for (int i = 0; i < 5; ++i) (knows ? wall : blind_wall) += s.bodies[i].wall;
+            if (!knows) continue;
+            Sim z(seed);   // a zone in the dead end: everybody finds the way in
+            z.walls = walls; z.ground = s.ground;
+            z.zones.push_back({{3, -5}, 7, 0, 0});
+            for (int i = 0; i < 2; ++i) z.scatter(zone_order(Want::StayInZone), kOrdinary, 1, 36);
+            z.run(20);
+            int in = 0;
+            z.run(10, [&] { in += z.zones[0].holds(z.cars[0].at) + z.zones[0].holds(z.cars[1].at); });
+            held += in / 1200.0;
+        }
+    std::printf("walls: prey in a dead end reached %d of %d times, without the map %d; fleeing: caught %.1f / %.1f, into walls %.1f / %.1f, standing %.0f%% / %.0f%%; zone in a dead end held %.0f%%\n",
+                reached, kSeeds, blind, caught / kSeeds, blind_caught / kSeeds, double(wall) / kSeeds, double(blind_wall) / kSeeds, 100 * stood / kSeeds, 100 * blind_stood / kSeeds, 100 * held / kSeeds);
+    CHECK(reached >= kSeeds - 1, "reached %d", reached);
+    CHECK(blind < kSeeds / 2, "without the map it got there %d times: the walls are no test", blind);
+    CHECK(wall * 3 < blind_wall, "into walls %d, blind %d", wall, blind_wall);
+    CHECK(stood < 0.25 * kSeeds, "standing %.2f of the time", stood / kSeeds);
+    CHECK(caught * 1.3 < blind_caught, "caught %.1f, blind %.1f", caught / kSeeds, blind_caught / kSeeds);
+    CHECK(held > 0.8 * kSeeds, "held %.2f", held / kSeeds);
+}
+
 void fast_enough() {
     Sim s(3, 200);
     for (int i = 0; i < 128; ++i) s.scatter(role_order(i % 2 ? Want::HuntRole : Want::FleeRole, i % 2 ? 1u : 2u), roll(1, i), i % 2, 180);
@@ -375,6 +497,19 @@ void fast_enough() {
         s.now += 1.0f / 60;
     }
     std::printf("128 cars: %.2f ms a frame\n", think / 300);
+    const std::vector<Rect> walls = yard();
+    Ground map = map_of(walls, {40, -30});
+    s.ground = &map;
+    double with_walls = 0;
+    for (int i = 0; i < 128; ++i) s.cars[i].at = {s.between(18, 48), s.between(-38, 5)};
+    for (int f = 0; f < 300; ++f) {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 128; ++i) s.brains[i].think(i, s.world(), s.orders[i], s.traits[i]);
+        with_walls += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        s.now += 1.0f / 60;
+    }
+    std::printf("128 cars among walls: %.2f ms a frame\n", with_walls / 300);
+    CHECK(with_walls / 300 < 4, "%.2f ms", with_walls / 300);
     CHECK(think / 300 < 4, "%.2f ms", think / 300);
 }
 }  // namespace
@@ -382,7 +517,7 @@ void fast_enough() {
 int main() {
     std::vector<std::future<void>> all;
     for (auto *test : {stays_in_zone, comes_back, seeks_zone, flees_role, hunts, defends_zone, escorts, follows_route, characters_differ,
-                       intelligence_dodges, grudges, changes_and_repeats, broken_input})
+                       intelligence_dodges, grudges, changes_and_repeats, broken_input, knows_the_ground, drives_round_walls})
         all.push_back(std::async(std::launch::async, test));
     for (auto &t : all) t.get();
     fast_enough();   // alone, so that the time means something

@@ -32,6 +32,7 @@ uint64_t kernel_vblank_count();
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
 #include "battle_driver.h"
+#include "match_hooks.h"
 #include "mutator_engine.h"
 #include "mutator_hooks.h"
 #include "mutator_presets.h"
@@ -4566,6 +4567,9 @@ void Session::poll() {
                     Writer ack; ack.u32(id); ack.u32(pkt.round_serial);
                     d.send_to(d.host_addr, K_MUTATOR_ROUND_ACK, d.my_id, ack);
                 }
+            } else if (kind == K_MATCH) {
+                const uint32_t id = r.u32();
+                if (r.ok && id == d.event_id && in_event_ && d.bound && d.go) match_control::receive(r);
             } else if (kind == K_MUTATOR_TRIGGER) {
                 const uint32_t id = r.u32();
                 mutator::TriggerSyncPacket pkt;
@@ -4987,6 +4991,12 @@ void Session::poll() {
                 }
             }
         }
+        // The match of a mode: rules, roles, scores (match_control.h).
+        if (in_event_ && d.bound && d.go)
+            for (const Writer &page : match_control::due(t)) {
+                Writer w; w.u32(d.event_id); w.b.insert(w.b.end(), page.b.begin(), page.b.end());
+                for (const auto &kv : d.peers) if (d.sees(kv.second)) d.send_to(kv.second.addr, K_MATCH, 0, w);
+            }
         if (in_event_ && d.bound && d.go && !d.abort_requested && !d.result_until && !d.standings.empty() && t - d.last_standings_send >= 200000) {
             d.last_standings_send = t;
             Writer w; w.u32(d.event_id); w.u32(++d.standings_serial);

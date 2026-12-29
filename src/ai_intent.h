@@ -5,6 +5,8 @@
 // Both can change at any moment of a match. The same seed and the same world give the same driving.
 #pragma once
 
+#include "ai_ground.h"
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -12,8 +14,6 @@
 namespace ai {
 
 inline constexpr int kMaxCars = 256, kNobody = -1;
-
-struct Vec { float x = 0, z = 0; };
 
 // 0 to 1 each; the middle is an ordinary driver.
 struct Traits {
@@ -79,6 +79,7 @@ struct World {
     std::span<const Zone> zones;
     std::span<const Route> routes;
     std::span<const Vec> edge;           // outline of the arena; empty: no edge
+    const Ground *ground = nullptr;      // its walls and holes; while this is there and surveyed the edge is not needed
 };
 
 struct Controls {
@@ -112,6 +113,8 @@ private:
     float last_ = 0, choose_at_ = 0, plan_at_ = 0, wanted_ = 0, clear_ = 1e9f;
     float run_on_until_ = 0, still_ = 0, reverse_until_ = 0, escape_until_ = 0, turn_ = 1, side_ = 1;
     Goal goal_{};
+    Vec route_{};            // where the way round the walls leads next
+    float route_at_ = 0;
     bool started_ = false;
 };
 

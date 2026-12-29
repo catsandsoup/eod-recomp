@@ -1,3 +1,4 @@
+#include "match_hooks.h"
 #include "watch_camera.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
@@ -510,7 +511,10 @@ void apply_live_car_tuner_and_arcade(uint32_t player_car) {
 }
 } // namespace
 
+void battle_driver_controls(uint32_t car, float steer, float gas, float brake, float handbrake, int gear) { controls(car, steer, gas, brake, handbrake, gear); }
+void battle_driver_fire(uint32_t slot, uint32_t car) { if (const uint32_t iface = chicken_weapon::interface_for(slot)) trigger(iface, car, ee_r32(iface + 4) == 2); }
 void battle_driver_reset(){
+    if (match_hooks::new_world) match_hooks::new_world();
     states={};
     navigation.reset();
     if (open_world_ai::g_reset_hook) open_world_ai::g_reset_hook();
@@ -651,6 +655,7 @@ extern "C" void f_001A2D20(){
     eod_battle_001A2D20();
     if(!valid(updated_car,0x1C34)) return;
     sync_opt_terrain_mask();
+    struct Orders { uint32_t car; ~Orders() { if (match_hooks::driven) match_hooks::driven(car, true); } } orders{updated_car};  // whatever drove it, an order comes after
     if(ee_r32(0x3CF19C)!=0x18000224) return;
     uint32_t master=ee_r32(0x3CF194);
     if(!valid(master,battle_layout::kMasterSize) || ee_r32(master)!=battle_layout::kMasterVtable) return;

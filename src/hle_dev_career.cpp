@@ -2,6 +2,7 @@
 // loaded Career (CareerDoEve, 0x2DDC08) right where the Career driver (0x112298) would start the
 // free-roam drive (0x2D58E8), as if the player had just driven into the Eve. Once per run; when
 // the Eve ends the game carries on with the normal free roam. Off unless the variable is set.
+#include "match_hooks.h"
 #include "core/cpu.h"
 #include "core/engine.h"
 #include "core/memory.h"
@@ -81,6 +82,16 @@ extern "C" void f_002D58E8(void) {
 
 extern "C" void f_00201938(void);   // BattlePublishFinalStandings(ranking, count, flags)
 
+static void finish_battle(uint32_t master, const std::vector<uint32_t> &places) {
+    const uint32_t count = std::min<uint32_t>(ee_r32(master + battle_layout::kCount), static_cast<uint32_t>(places.size()));
+    for (uint32_t i = 0; i < count; ++i) ee_w32(master + battle_layout::kRanking + 4 * i, places[i]);
+    ee_w32(master + 4, 2);
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = master + battle_layout::kRanking; g_ee.r[5].ud[0] = count; g_ee.r[6].ud[0] = 0;
+    f_00201938();
+    g_ee = saved;
+}
+
 // Battle Royale is over when one car is left. Its order is the order the cars went out in, not the kills.
 static void royale_update(uint32_t master, const netplay::SlotMask &eligible) {
     if (ee_r32(master + 4) != 1 || (netplay_hooks::chicken_authority && netplay_hooks::chicken_authority() == 0)) return;   // a guest waits for the host
@@ -92,14 +103,10 @@ static void royale_update(uint32_t master, const netplay::SlotMask &eligible) {
         netplay::slot_set(running, slot, car && !dead && ee_r32(car + 0x1BE8) < 10 && netplay::slot_in(eligible, slot));
     }
     if (!mutator_hooks::royale.update(running)) return;
-    const auto places = mutator_hooks::royale.places(count);
-    for (uint32_t i = 0; i < count; ++i) ee_w32(master + battle_layout::kRanking + 4 * i, places[i]);
-    ee_w32(master + 4, 2);
+    const auto order = mutator_hooks::royale.places(count);
+    const std::vector<uint32_t> places(order.begin(), order.begin() + count);
+    finish_battle(master, places);
     std::fprintf(stderr, "[battle] last car running: slot %u of %u, match finished\n", places[0], count);
-    const EEState saved = g_ee;
-    g_ee.r[4].ud[0] = master + battle_layout::kRanking; g_ee.r[5].ud[0] = count; g_ee.r[6].ud[0] = 0;
-    f_00201938();
-    g_ee = saved;
 }
 
 extern "C" void f_00167D58(void) {
@@ -112,6 +119,10 @@ extern "C" void f_00167D58(void) {
     }
     const uint32_t master = arg_u32(0);
     netplay::SlotMask eligible = netplay_hooks::eligible_battle_slots ? netplay_hooks::eligible_battle_slots() : netplay::SlotMask().set();
+    if (match_hooks::over) {   // a match of our own judges: no number of kills wins it, its end is the end
+        if (match_hooks::over() && ee_r32(master + 4) == 1) finish_battle(master, match_hooks::places());
+        eligible.reset();
+    }
     if (mutator_hooks::last_car_wins) { royale_update(master, eligible); eligible.reset(); }   // no number of kills wins it
     if (eligible.all() || ee_r32(master + 4) != 1) { eod_battle_00167D58(); return; }
 

@@ -14,6 +14,7 @@
 // Every replacement mirrors the exact PS2 EE FPU ops, guest call order, return
 // addresses ($ra), stack frames, and exit registers so EOD_DIFF proves zero
 // mismatches against the recompiled originals.
+#include "match_hooks.h"
 #include "decomp_asymmetric_events.h"
 
 #include "core/diff_harness.h"
@@ -2450,7 +2451,7 @@ void f_00159B60(void) {
 }
 void f_00164E60(void) { diff_run(0x00164E60u, decomp_00164E60, f_00164E60_orig); }
 void f_00166F48(void) { diff_run(0x00166F48u, decomp_00166F48, f_00166F48_orig); }
-void f_001675C0(void) { diff_run(0x001675C0u, decomp_001675C0, f_001675C0_orig); }
+void f_001675C0(void) { if (match_hooks::may_return && !match_hooks::may_return(g_ee.r[5].sw[0])) return; diff_run(0x001675C0u, decomp_001675C0, f_001675C0_orig); }
 void f_001DA018(void) {
     const uint32_t master = lwu(kEventMasterPtrAddr);
     const uint32_t vt = master ? lwu(master) : 0u;

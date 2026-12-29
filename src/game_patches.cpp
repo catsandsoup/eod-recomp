@@ -10,6 +10,7 @@
 //
 // EOD_POKE=addr=value,... (hex, 32-bit words) writes arbitrary words every
 // vblank (testing patches).
+#include "match_hooks.h"
 #include "../runtime/core/host_file.h"
 #include <atomic>
 #include <cctype>
@@ -302,9 +303,10 @@ extern "C" void f_0018AFE0(void) {
 // Native car setup copies the driver identity to car+1E0 (50 = human).
 // This covers P1-P4 regardless of world slot, leaving AI damage native.
 // Existing damage and already detached panels are not repaired.
-static bool invincible_human(uint32_t car) {
+static bool invincible_human(uint32_t car, int by = -1) {
     if (!car || (car & 3) || car > EE_RAM_SIZE - 0x1E4) return false;
     if (mutator_hooks::car_invincible(car)) return true;
+    if (match_hooks::damage && match_hooks::damage(by, static_cast<int>(ee_r32(car + 0x1DC)), 1.0f) <= 0) return true;
     return netplay_hooks::rule(netplay_hooks::Invincible, g_config.cheat_invincible) &&
         (ee_r32(car + 0x1E0) == 0x50 ||
         (netplay_hooks::remote_driver_car && netplay_hooks::remote_driver_car(car)));
@@ -317,7 +319,7 @@ extern "C" void f_0018AD20(void) {
 extern "C" void car_apply_collision_damage(void);  // 0x18CA98 as readable C++ (src/car_damage.cpp)
 extern "C" void f_0018CA98(void) {
     const uint32_t car = g_ee.r[4].uw[0];
-    if (!invincible_human(car)) {
+    if (!invincible_human(car, g_ee.r[8].sw[0])) {
         if (const auto *slot_st = mutator_hooks::state_for_car(car)) {
             const uint32_t saved_cheats = ee_r32(0x003C4190);
             uint32_t masked = saved_cheats;
@@ -351,6 +353,7 @@ extern "C" void f_001B5840(void) {
     race_census();
     race_results::tick();
     if (mutator_hooks::on_world_tick) mutator_hooks::on_world_tick();
+    if (match_hooks::step) match_hooks::step();
     const uint32_t flags = ee_r32(0x003C4190);
     // The inline feat targets the selected driver, not every world car:
     // 1B5C00 indexes 485230 by 485280; driver+4 is its car.
@@ -475,6 +478,7 @@ extern "C" void f_0018F2A8(void) {
     } else if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) < 4) {
         pie_update_split_seat(car, ee_r32(driver + 0x34));
     }
+    if (car && match_hooks::driven) match_hooks::driven(car, false);
     const auto *slot_st = (car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) ? mutator_hooks::state_for_car(car) : nullptr;
     const bool turbo_allowed = slot_st
         ? ((slot_st->feat_bits & mutator::FB_TURBO) != 0)
@@ -602,6 +606,7 @@ extern "C" void f_0017E000(void) {
     }
     const uint32_t iface = arg_u32(0), car = arg_u32(1), input = arg_u32(2);
     if (mutator_hooks::suppress_weapons) return;
+    if (match_hooks::may_fire && chicken_weapon::valid(car, 0x1E4) && !match_hooks::may_fire(static_cast<int>(ee_r32(car + 0x1DC)))) return;
     const int authority = netplay_hooks::chicken_authority ? netplay_hooks::chicken_authority() : -1;
     if (authority >= 0 && netplay_car::is_puppet(car)) return;
     const bool capture = authority >= 0 && netplay_hooks::chicken_launch &&

@@ -23,6 +23,7 @@ struct GuestOps {
     void (*pause_audio)() = nullptr;
     void (*resume_audio)() = nullptr;
     void (*set_live_ctrl)(const PieLiveControlUpdate &u) = nullptr;
+    std::string (*match_command)(const std::string &json) = nullptr;   // src/match_control.h
     PieLiveControlUpdate (*get_live_ctrl)() = nullptr;
     void (*set_free_cam_pose)(const float pos[3], const float *yaw, const float *pitch) = nullptr;
 };

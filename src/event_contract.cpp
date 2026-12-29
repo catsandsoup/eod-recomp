@@ -1,6 +1,7 @@
 #include "event_contract.h"
 
 #include "battle_layout.h"
+#include "match_hooks.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "ee.h"
@@ -62,10 +63,12 @@ uint32_t ask_still_in(uint32_t m, uint32_t slot) {
 
 void gate_over() {
     const uint32_t m = ee_r32(kReferee);
+    if (match_hooks::over) { g_ee.r[2].sd[0] = match_hooks::over(); return; }
     g_ee.r[2].sd[0] = static_cast<int32_t>(m ? ask_over(m) : 0u);
 }
 void gate_still_in() {
     const uint32_t m = ee_r32(kReferee);
+    if (match_hooks::still_in) { g_ee.r[2].sd[0] = match_hooks::still_in(g_ee.r[4].uw[0]); return; }
     g_ee.r[2].sd[0] = static_cast<int32_t>(!m ? 1u : ee_r32(kStarted) ? ask_still_in(m, g_ee.r[4].uw[0]) : 0u);
 }
 }  // namespace
@@ -78,11 +81,13 @@ uint32_t referee() {
 }
 
 bool over() {
+    if (match_hooks::over) return match_hooks::over();   // a match of our own judges (event_rules.h)
     const uint32_t m = referee();
     return m && ask_over(m);
 }
 
 bool still_in(uint32_t slot) {
+    if (match_hooks::still_in) return match_hooks::still_in(slot);
     const uint32_t m = referee();
     return !m || (ee_r32(kStarted) && ask_still_in(m, slot));
 }
