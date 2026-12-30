@@ -6,6 +6,7 @@
 // Called by: paint_shop, widgets, ui_lists_more, graphics_setup, widgets_events, ui_windows, widgets_scroll, fonts, widgets_more.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E7D0(void), f_0012E870(void), f_00132548(void), f_00132638(void), f_002096C0(void);
@@ -25,10 +26,10 @@ using namespace decomp_lang;
 static void decomp_0033F260(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    int32_t v9 = u8(i32(0x3DD630) + 1) & 4;
+    int32_t v9 = canvas::flags(canvas::target()) & 4;
     if (v9 != 0) return ret(v9);
     call(f_00335D08, 0x33F2A0);
-    int32_t v20 = u8(i32(0x3DD630));
+    int32_t v20 = canvas::format(canvas::target());
     if ((uint32_t)(v20 - 5) < (uint32_t)2) {
         int32_t v31 = (int8_t)v20;
         if (v31 != 5) {
@@ -48,7 +49,7 @@ static void decomp_0033F330(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     call(f_00335D08, 0x33F358);
-    int32_t v16 = u8(i32(0x3DD630));
+    int32_t v16 = canvas::format(canvas::target());
     if ((uint32_t)(v16 - 5) < (uint32_t)2) {
         int32_t v43 = (int8_t)v16;
         if (v43 != 5) {
@@ -98,7 +99,7 @@ static void decomp_0033F428(void) {
     int32_t v60;
     int32_t v61;
     int32_t v62;
-    v3 = i32(0x3DD630);
+    v3 = canvas::target();
     v14 = i32(v3 + 0x1C);
     v19 = (((uint64_t)(int64_t)self >> 0xD) & 0xF8) | (((((uint64_t)(int64_t)self >> 0x13) & 0xFC) * 0x100) | (int32_t)(((uint64_t)(int64_t)self >> 0x18) & 0xF8) << 0x10);
     v20 = i32(v3 + 8);
@@ -113,7 +114,7 @@ static void decomp_0033F428(void) {
             v36 = 0 >= v27 ? 0 : v27;
             v38 = v23 < v22 ? v23 : v22;
             if (v35 < v29) {
-                v41 = i32(0x3DD630);
+                v41 = canvas::target();
                 if (v36 >= v38) return ret(v41);
                 v42 = v29 - v35;
                 v45 = i32(v41 + 0x10);
@@ -169,7 +170,7 @@ L33F5E4:
             }
         }
     }
-    v41 = i32(0x3DD630);
+    v41 = canvas::target();
     return ret(v41);
 }
 DECOMP_PORT(0033F428, 0)
@@ -177,7 +178,7 @@ DECOMP_PORT(0033F428, 0)
 // gxClearNoAlpha
 static void decomp_0033F5F8(void) {
     const int32_t self = arg(0);
-    int32_t v2 = u8(i32(0x3DD630));
+    int32_t v2 = canvas::format(canvas::target());
     if ((uint32_t)(v2 - 5) >= (uint32_t)2) return tail(f_0033F418);
     int32_t v11 = (int8_t)v2;
     if (v11 != 5) return tail(f_00331DF0, 0x427E60 /* "gxClearNoAlpha: bad format %d" */, v11);
@@ -216,12 +217,12 @@ static void decomp_0033F640(void) {
     int32_t v58;
     uint64_t v59;
     int32_t v61;
-    if (i8(i32(0x3DD630)) != 3) {
+    if (i8(canvas::target()) != 3) {
         v7 = ((uint64_t)(int64_t)self >> 0x10) & 0xFFFF;
     } else {
         v7 = self & 0xFFFF;
     }
-    v8 = i32(0x3DD630);
+    v8 = canvas::target();
     v9 = v7 & 0xFFFF;
     v13 = i32(v8 + 8);
     v14 = i32(v8 + 0x1C);
@@ -236,7 +237,7 @@ static void decomp_0033F640(void) {
             v30 = 0 >= v21 ? 0 : v21;
             v32 = v17 < v15 ? v17 : v15;
             if (v29 < v23) {
-                v35 = i32(0x3DD630);
+                v35 = canvas::target();
                 if (v30 >= v32) return ret(v35);
                 v36 = v23 - v29;
                 v39 = i32(v35 + 0x10);
@@ -337,7 +338,7 @@ L33F7B0:
             }
         }
     }
-    v35 = i32(0x3DD630);
+    v35 = canvas::target();
     return ret(v35);
 }
 DECOMP_PORT(0033F640, kDiffNoResult)
@@ -372,7 +373,7 @@ static void decomp_0033F8B8(void) {
     int32_t v48;
     int32_t v49;
     int32_t v50;
-    v3 = i32(0x3DD630);
+    v3 = canvas::target();
     v7 = i32(v3 + 8);
     v8 = i32(v3 + 0x1C);
     v9 = i32(v3 + 0xC);
@@ -386,7 +387,7 @@ static void decomp_0033F8B8(void) {
             v24 = 0 >= v15 ? 0 : v15;
             v26 = v11 < v9 ? v11 : v9;
             if (v23 < v17) {
-                v29 = i32(0x3DD630);
+                v29 = canvas::target();
                 if (v24 >= v26) return ret(v29);
                 v30 = v17 - v23;
                 v33 = i32(v29 + 0x10);
@@ -439,7 +440,7 @@ L33F9F8:
             }
         }
     }
-    v29 = i32(0x3DD630);
+    v29 = canvas::target();
     return ret(v29);
 }
 DECOMP_PORT(0033F8B8, 0)
@@ -449,7 +450,7 @@ static void decomp_0033FA10(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v4 = u8(i32(0x3DD630));
+    int32_t v4 = canvas::format(canvas::target());
     if ((uint32_t)(v4 - 5) >= (uint32_t)2) return tail(f_003489F8, self, b, (int32_t)((uint32_t)(c & 0xF8) >> 3) | (((int32_t)((uint32_t)c >> 8) & 0xF800) | ((int32_t)((uint32_t)c >> 5) & 0x7E0)));
     int32_t v23 = (int8_t)v4;
     if (v23 != 5) return tail(f_00331DF0, 0x427E98 /* "gxPoint32: bad format %d" */, v23, c, c, b);
@@ -463,7 +464,7 @@ static void decomp_0033FA80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     call(f_00335D08, 0x33FAB0);
-    int32_t v19 = u8(i32(0x3DD630));
+    int32_t v19 = canvas::format(canvas::target());
     if ((uint32_t)(v19 - 5) < (uint32_t)2) {
         if ((int8_t)v19 == 5) call(f_00348890, 0x33FB00, self, b);
     } else {
@@ -477,13 +478,13 @@ DECOMP_PORT(0033FA80, kDiffNoResult)
 static void decomp_0033FB28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v3 = i32(0x3DD630);
+    int32_t v3 = canvas::target();
     int32_t v8 = 0;
-    if (self >= i32(v3 + 0x14)) {
-        if (b >= i32(v3 + 0x18) && self < i32(v3 + 0x1C)) v8 = b < i32(v3 + 0x20);
+    if (self >= canvas::clip_left(v3)) {
+        if (b >= canvas::clip_top(v3) && self < canvas::clip_right(v3)) v8 = b < canvas::clip_bottom(v3);
         if (v8 != 0) {
-            int32_t v15 = i32(0x3DD630);
-            int32_t v23 = i32(v15 + 4) + (i32(v15 + 0x10) * b + self * 4);
+            int32_t v15 = canvas::target();
+            int32_t v23 = canvas::points(v15) + (canvas::row_bytes(v15) * b + self * 4);
             int32_t v25 = u8(v23 + 1);
             uint64_t v27 = ((uint64_t)(int64_t)u8(v23) >> 3);
             uint64_t v30 = ((uint64_t)(int64_t)u8(v23 + 2) >> 3);
@@ -501,8 +502,8 @@ static void decomp_0033FBE8(void) {
     const int32_t b = arg(1);
     uint64_t v48;
     call(f_00335D08, 0x33FC14);
-    int32_t v17 = i32(0x3DD630);
-    int32_t v18 = u8(v17);
+    int32_t v17 = canvas::target();
+    int32_t v18 = canvas::format(v17);
     if ((uint32_t)(v18 - 5) < (uint32_t)2) {
         if ((int8_t)v18 != 5) {
             v48 = u64(0x3DD5B0);
@@ -511,11 +512,11 @@ static void decomp_0033FBE8(void) {
         }
     } else {
         int32_t v26 = 0;
-        if (self >= i32(v17 + 0x14)) {
-            if (b >= i32(v17 + 0x18) && self < i32(v17 + 0x1C)) v26 = b < i32(v17 + 0x20);
-            int32_t v33 = i32(0x3DD630);
+        if (self >= canvas::clip_left(v17)) {
+            if (b >= canvas::clip_top(v17) && self < canvas::clip_right(v17)) v26 = b < canvas::clip_bottom(v17);
+            int32_t v33 = canvas::target();
             if (v26 != 0) {
-                int32_t v44 = u16(i32(v33 + 4) + (i32(v33 + 0x10) * b + self * 2));
+                int32_t v44 = u16(canvas::points(v33) + (canvas::row_bytes(v33) * b + self * 2));
                 v48 = ((uint64_t)(int64_t)(uint64_t)((int64_t)(v44 | (v44 << 0x10)) << 0x20) >> 0x20);
                 return ret(v48);
             }
@@ -543,14 +544,14 @@ static void decomp_0033FCF8(void) {
     uint64_t v51;
     v14 = (int32_t)0xFF000000u;
     call(f_00335D08, 0x33FD30);
-    v20 = i32(0x3DD630);
+    v20 = canvas::target();
     v21 = u8(v20);
     if ((uint32_t)(v21 - 5) < (uint32_t)2) {
         if ((int8_t)v21 == 5) {
             v74 = 0;
             if (self >= i32(v20 + 0x14)) {
                 if (b >= i32(v20 + 0x18) && self < i32(v20 + 0x1C)) v74 = b < i32(v20 + 0x20);
-                v81 = i32(0x3DD630);
+                v81 = canvas::target();
                 if (v74 != 0) {
                     v90 = i32(v81 + 4) + (i32(v81 + 0x10) * b + self * 4);
                     v14 = u8(v90) | (int32_t)0xFF000000u | ((u8(v90 + 1) * 0x100) | (u8(v90 + 2) << 0x10));
@@ -561,7 +562,7 @@ static void decomp_0033FCF8(void) {
         v29 = 0;
         if (self >= i32(v20 + 0x14)) {
             if (b >= i32(v20 + 0x18) && self < i32(v20 + 0x1C)) v29 = b < i32(v20 + 0x20);
-            v36 = i32(0x3DD630);
+            v36 = canvas::target();
             if (v29 != 0) {
                 v47 = u16(i32(v36 + 4) + (i32(v36 + 0x10) * b + self * 2));
                 v51 = ((uint64_t)(int64_t)(uint64_t)((int64_t)(v47 | (v47 << 0x10)) << 0x20) >> 0x20);
@@ -586,7 +587,7 @@ static void decomp_0033FED0(void) {
     const int32_t d = arg(3);
     const int32_t e = arg(4);
     call(f_00335D08, 0x33FF18);
-    int32_t v28 = u8(i32(0x3DD630));
+    int32_t v28 = canvas::format(canvas::target());
     int32_t v33 = v28 << 0x18;
     if ((uint32_t)(v28 - 5) < (uint32_t)2) {
         if (v33 >> 0x18 == 5) call(f_00340EF0, 0x33FFA8, self, b, c, d, e);
@@ -719,7 +720,7 @@ static void decomp_0033FFD8(void) {
                 for (;;) {
                     if (v201 >= 0) {
                         v208 = v201 * 4;
-                        if (v201 < i32(i32(0x3DD630) + 0xC)) {
+                        if (v201 < canvas::height(canvas::target())) {
                             f32(v208 + (v188 != 0 ? frame.sp : frame.sp + 0x1000)) = bits(to_int(r195));
                             r195 += to_float(self - c) / to_float(b - d);
                         }
@@ -742,7 +743,7 @@ static void decomp_0033FFD8(void) {
             v228 = v62 == 0 ? d : v225;
             v229 = v61 == 0 ? d : f;
             if (v228 < v229) {
-                v233 = i32(0x3DD630);
+                v233 = canvas::target();
                 v236 = v228 * 4 + v221;
                 v237 = (v229 - v228) & 3;
                 if (v237 != 0) {
@@ -832,7 +833,7 @@ L340774:
             v282 = v270 == 0 ? f : b;
             if (v282 < (v280 == 0 ? f : b)) {
                 v288 = v280 == 0 ? f : b;
-                v289 = i32(0x3DD630);
+                v289 = canvas::target();
                 v292 = (v288 - v282) & 3;
                 v294 = v282 * 4 + (v270 != 0 ? frame.sp : frame.sp + 0x1000);
                 if (v282 < v288) {
@@ -932,7 +933,7 @@ L3408B0:
                 for (;;) {
                     if (v58 >= 0) {
                         v67 = v58 * 4;
-                        if (v58 < i32(i32(0x3DD630) + 0xC)) {
+                        if (v58 < canvas::height(canvas::target())) {
                             f32(v67 + (v43 != 0 ? frame.sp : frame.sp + 0x1000)) = bits(to_int(r53));
                             r53 += to_float(v32) / to_float(v35);
                         }
@@ -955,7 +956,7 @@ L3408B0:
             v87 = v61 == 0 ? f : v84;
             v88 = v62 == 0 ? f : d;
             if (v87 < v88) {
-                v92 = i32(0x3DD630);
+                v92 = canvas::target();
                 v95 = v87 * 4 + v80;
                 v96 = (v88 - v87) & 3;
                 if (v96 != 0) {
@@ -1044,7 +1045,7 @@ L3402F4:
             v143 = v130 == 0 ? b : v139;
             v144 = b >= f ? b : f;
             if (v143 < v144) {
-                v149 = i32(0x3DD630);
+                v149 = canvas::target();
                 v152 = (v144 - v143) & 3;
                 v153 = v143 * 4 + (v130 != 0 ? frame.sp : frame.sp + 0x1000);
                 if (v152 != 0) {
@@ -1132,7 +1133,7 @@ L340950:
     v331 = b >= v326 ? v326 : b;
     if (v331 < (v327 == 0 ? v325 : b)) {
         for (;;) {
-            v337 = i32(0x3DD630);
+            v337 = canvas::target();
             if (v331 >= 0) {
                 v340 = v331 * 4;
                 if (v331 < i32(v337 + 0xC)) {
@@ -1165,7 +1166,7 @@ static void decomp_00340A30(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     int32_t v70;
-    int32_t v3 = i32(0x3DD630);
+    int32_t v3 = canvas::target();
     i32(frame.sp + 4) = self;
     i32(frame.sp + 8) = b;
     int32_t v20 = i8(v3);
@@ -1174,20 +1175,20 @@ static void decomp_00340A30(void) {
     } else {
         int32_t v24 = self - d;
         int32_t v27 = d * 2;
-        int32_t v28 = i32(v3 + 0x14);
+        int32_t v28 = canvas::clip_left(v3);
         int32_t v33 = v27;
         int32_t v36 = i32(frame.sp + 8) - d;
         i32(frame.sp) = v27;
         if (v24 + v27 >= v28) {
-            int32_t v38 = i32(v3 + 0x18);
+            int32_t v38 = canvas::clip_top(v3);
             int32_t v41 = v27;
             if (v36 + v27 >= v38) {
-                int32_t v42 = i32(v3 + 0x1C);
+                int32_t v42 = canvas::clip_right(v3);
                 if (v24 >= v42) {
                     v70 = (int32_t)((uint32_t)c >> 0x18);
                     return ret(v70);
                 }
-                int32_t v46 = i32(v3 + 0x20);
+                int32_t v46 = canvas::clip_bottom(v3);
                 int32_t v49 = v24 < v28;
                 if (v36 < v46) {
                     int32_t v51 = v28 - v24;
@@ -1200,9 +1201,9 @@ static void decomp_00340A30(void) {
                         int32_t v55 = v33 - v54;
                         i32(frame.sp) = v55;
                         v41 = v55;
-                        v46 = i32(v3 + 0x20);
-                        v36 = i32(v3 + 0x18);
-                        v42 = i32(v3 + 0x1C);
+                        v46 = canvas::clip_bottom(v3);
+                        v36 = canvas::clip_top(v3);
+                        v42 = canvas::clip_right(v3);
                     }
                     int32_t v56 = v24 + v27;
                     int32_t v59 = v56 - v42;
@@ -1298,7 +1299,7 @@ static void decomp_00340D80(void) {
     int32_t v52;
     int32_t v53;
     if (c != self && d != b) {
-        v8 = i32(0x3DD630);
+        v8 = canvas::target();
         v9 = i32(v8 + 0x1C);
         v12 = 0;
         if (self < v9) {
@@ -1312,7 +1313,7 @@ static void decomp_00340D80(void) {
                 v26 = v13 < d ? v13 : d;
                 if (v23 < v19) {
                     v12 = v24 < v26;
-                    v27 = i32(0x3DD630);
+                    v27 = canvas::target();
                     if (v12 == 0) return ret(v12);
                     v28 = v19 - v23;
                     v31 = v26 - v24;
@@ -1321,7 +1322,7 @@ static void decomp_00340D80(void) {
                     } else {
                         v33 = e & 0xFFFF;
                     }
-                    v35 = i32(0x3DD630);
+                    v35 = canvas::target();
                     v36 = v33 & 0xFFFF;
                     v39 = i32(v35 + 0x10);
                     v44 = v39 - v28 * 2;
@@ -1405,7 +1406,7 @@ static void decomp_00340EF0(void) {
     int32_t v61;
     int32_t v63;
     if (c != self && d != b) {
-        v11 = i32(0x3DD630);
+        v11 = canvas::target();
         v12 = i32(v11 + 0x1C);
         v15 = 0;
         if (self < v12) {
@@ -1419,7 +1420,7 @@ static void decomp_00340EF0(void) {
                 v29 = v16 < d ? v16 : d;
                 if (v26 < v22) {
                     v15 = v27 < v29;
-                    v30 = i32(0x3DD630);
+                    v30 = canvas::target();
                     if (v15 == 0) return ret(v15);
                     v31 = v22 - v26;
                     v34 = i32(v30 + 0x10);
@@ -1506,7 +1507,7 @@ static void decomp_00341088(void) {
     int32_t v60;
     int32_t v62;
     if (c != self && d != b) {
-        v9 = i32(0x3DD630);
+        v9 = canvas::target();
         v10 = i32(v9 + 0x1C);
         v13 = 0;
         if (self < v10) {
@@ -1520,7 +1521,7 @@ static void decomp_00341088(void) {
                 v27 = v14 < d ? v14 : d;
                 if (v24 < v20) {
                     v13 = v25 < v27;
-                    v28 = i32(0x3DD630);
+                    v28 = canvas::target();
                     if (v13 == 0) return ret(v13);
                     v29 = v20 - v24;
                     v33 = i32(v28 + 0x10);
@@ -2605,7 +2606,7 @@ static void decomp_003426E8(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     call(f_00335D08, 0x342720);
-    call(f_00341258, 0x342750, i32(0x3DD630), b, c, b + i32(self + 8), c + i32(self + 0xC), self, 0, 0);
+    call(f_00341258, 0x342750, canvas::target(), b, c, b + i32(self + 8), c + i32(self + 0xC), self, 0, 0);
     return tail(frame, f_00335D00);
 }
 DECOMP_PORT(003426E8, 0)
@@ -2617,8 +2618,8 @@ static void decomp_00342778(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     call(f_00335D08, 0x3427B0);
-    int32_t v21 = i32(0x3DD630);
-    if ((u8(v21 + 1) & 4) != 0) return tail(frame, f_0035C880, self, b, c);
+    int32_t v21 = canvas::target();
+    if ((canvas::flags(v21) & 4) != 0) return tail(frame, f_0035C880, self, b, c);
     call(f_00341258, 0x342808, self, 0, 0, i32(self + 8), i32(self + 0xC), v21, b, c);
     return tail(frame, f_00335D00);
 }
@@ -2631,7 +2632,7 @@ static void decomp_00342830(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     call(f_00335D08, 0x342868);
-    call(f_00341458, 0x342890, self, 0, 0, i32(self + 8), i32(self + 0xC), i32(0x3DD630), b, c);
+    call(f_00341458, 0x342890, self, 0, 0, i32(self + 8), i32(self + 0xC), canvas::target(), b, c);
     return tail(frame, f_00335D00);
 }
 DECOMP_PORT(00342830, 0)
@@ -2641,13 +2642,13 @@ static void decomp_003428B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v9 = i32(0x3DD630);
-    int32_t v14 = i32(v9 + 0x18);
+    int32_t v9 = canvas::target();
+    int32_t v14 = canvas::clip_top(v9);
     int32_t v16 = b + i32(self + 8) * 2;
     int32_t v17 = i32(self + 0xC) * 2;
-    int32_t v18 = i32(v9 + 0x20);
-    int32_t v20 = i32(v9 + 0x14);
-    int32_t v22 = i32(v9 + 0x1C);
+    int32_t v18 = canvas::clip_bottom(v9);
+    int32_t v20 = canvas::clip_left(v9);
+    int32_t v22 = canvas::clip_right(v9);
     int32_t v23 = c >= v14 ? c : v14;
     int32_t v26 = v17 >= v18 ? v18 : v17;
     int32_t v27 = b < v20 ? v20 : b;
@@ -2658,7 +2659,7 @@ static void decomp_003428B8(void) {
         int32_t v32 = i32(self + 4);
         int32_t v33 = i32(self + 0x10);
         int32_t v34 = v27 * 2;
-        int32_t v35 = i32(0x3DD630);
+        int32_t v35 = canvas::target();
         for (;;) {
             int32_t v36 = v23 - c;
             int32_t v39 = i32(v35 + 0x10);
@@ -2688,7 +2689,7 @@ static void decomp_003428B8(void) {
                 }
             }
             v29 = v23 < v26;
-            v35 = i32(0x3DD630);
+            v35 = canvas::target();
             if (v29 == 0) break;
         }
     }
@@ -2753,7 +2754,7 @@ static void decomp_00342A00(void) {
     int32_t v123;
     int32_t v124;
     int32_t v126;
-    v19 = i32(0x3DD630);
+    v19 = canvas::target();
     v20 = i8(self);
     v21 = i32(v19 + 0x14);
     v22 = i32(v19 + 0x18);
@@ -2884,10 +2885,10 @@ static void decomp_00342E70(void) {
     call(f_00335D08, 0x342EA8);
     int32_t v22 = u8(self);
     if (i8(self) != 5) {
-        v28 = i32(0x3DD630);
+        v28 = canvas::target();
     } else {
-        int32_t v24 = i32(0x3DD630);
-        v28 = i32(0x3DD630);
+        int32_t v24 = canvas::target();
+        v28 = canvas::target();
         if (i8(v24) == 5) {
             call(f_00345BE0, 0x342EF0, self, 0, 0, i32(self + 8), i32(self + 0xC), v24, b, c);
             return tail(frame, f_00335D00);
@@ -2956,7 +2957,7 @@ static void decomp_00342F40(void) {
     call(f_00335D08, 0x342F84);
     v21 = u8(self);
     if ((uint32_t)(v21 - 5) >= (uint32_t)2) {
-        v26 = i32(0x3DD630);
+        v26 = canvas::target();
         if ((uint32_t)(u8(v26) - 5) >= (uint32_t)2) {
             v32 = i32(self + 0xC);
             v33 = i32(v26 + 0xC);
@@ -2984,7 +2985,7 @@ static void decomp_00342F40(void) {
                             v62 = v57 + 1;
                             v64 = v57 * 0x10;
                             for (;;) {
-                                v66 = i32(0x3DD630);
+                                v66 = canvas::target();
                                 v69 = v61 + 1;
                                 v77 = i32(self + 4) + v60 + v56;
                                 v78 = v60 + 0x20;
@@ -3002,7 +3003,7 @@ static void decomp_00342F40(void) {
                                 u64(v86 + 0x10) = v89;
                                 u64(v86 + 0x18) = v90;
                                 v60 += 0x80;
-                                v91 = i32(0x3DD630);
+                                v91 = canvas::target();
                                 v100 = i32(self + 4) + v78 + v56;
                                 v102 = i32(v91 + 4) + (i32(v91 + 0x10) * (v64 + v69) + v59);
                                 v104 = u64(v100 + 8);
@@ -3012,7 +3013,7 @@ static void decomp_00342F40(void) {
                                 u64(v102 + 8) = v104;
                                 u64(v102 + 0x10) = v105;
                                 u64(v102 + 0x18) = v106;
-                                v108 = i32(0x3DD630);
+                                v108 = canvas::target();
                                 v111 = i32(self + 4) + v81 + v56;
                                 v117 = i32(v108 + 4) + (i32(v108 + 0x10) * (v64 + v79) + v59);
                                 v119 = u64(v111 + 8);
@@ -3022,7 +3023,7 @@ static void decomp_00342F40(void) {
                                 u64(v117 + 8) = v119;
                                 u64(v117 + 0x10) = v120;
                                 u64(v117 + 0x18) = v121;
-                                v123 = i32(0x3DD630);
+                                v123 = canvas::target();
                                 v126 = i32(self + 4) + v83 + v56;
                                 v132 = i32(v123 + 4) + (i32(v123 + 0x10) * (v64 + v82) + v59);
                                 v134 = u64(v126 + 8);
@@ -3051,7 +3052,7 @@ L343230:
             return ret(v50);
         }
     }
-    return tail(frame, f_00331DF0, 0x428000 /* "gxps2/gfx: unsupported gxPasteUnswizzle (%d -> %d)" */, (int8_t)v21, i8(i32(0x3DD630)));
+    return tail(frame, f_00331DF0, 0x428000 /* "gxps2/gfx: unsupported gxPasteUnswizzle (%d -> %d)" */, (int8_t)v21, i8(canvas::target()));
 }
 DECOMP_PORT(00342F40, kDiffNoResult)
 
@@ -3097,7 +3098,7 @@ static void decomp_003432C0(void) {
     v8 = i8(self);
     if (v8 != 5) call(f_00331DF0, 0x3432EC, 0x428038 /* "gxSetAlphaFrom: So lame that I only do 8888 (and not %d)" */, v8);
     v15 = i32(self + 0x10);
-    v16 = i32(0x3DD630);
+    v16 = canvas::target();
     v20 = u8(v16);
     v22 = i32(v16 + 0x14);
     v26 = i32(v16 + 0x18);
@@ -3357,7 +3358,7 @@ static void decomp_003436E0(void) {
     v9 = 0;
     v11 = 0;
     v13 = 0;
-    v14 = i32(0x3DD630);
+    v14 = canvas::target();
     v15 = i32(self + 8);
     v16 = i32(v14 + 0x14);
     v18 = i32(self + 0xC);
@@ -3570,13 +3571,13 @@ static void decomp_00343B20(void) {
     v12 = i32(self + 0xC);
     v13 = 0;
     if (v12 > 0) {
-        v15 = i32(0x3DD630);
+        v15 = canvas::target();
         for (;;) {
             v16 = c + v13;
             v20 = 0;
             if (b >= i32(v15 + 0x14)) {
                 if (v16 >= i32(v15 + 0x18) && b < i32(v15 + 0x1C)) v20 = v16 < i32(v15 + 0x20);
-                v26 = i32(0x3DD630);
+                v26 = canvas::target();
                 if (v20 != 0) {
                     v28 = i32(self + 8);
                     i = 0;
@@ -3587,7 +3588,7 @@ static void decomp_00343B20(void) {
                     if (v13 < v28) {
                         v42 = v13 + 1;
                         for (;;) {
-                            v43 = i32(0x3DD630);
+                            v43 = canvas::target();
                             v44 = b + i;
                             v47 = 0;
                             if (v44 >= i32(v43 + 0x14)) {
@@ -3630,7 +3631,7 @@ static void decomp_00343B20(void) {
 L343D4C:
             v13 = v42;
             v115 = v13 < v12;
-            v15 = i32(0x3DD630);
+            v15 = canvas::target();
             if (v115 == 0) break;
         }
     }
@@ -3678,13 +3679,13 @@ static void decomp_00343D70(void) {
     v28 = to_int(1.0f / x0 + 0.5f);
     v29 = 0;
     if (v22 > 0) {
-        v31 = i32(0x3DD630);
+        v31 = canvas::target();
         for (;;) {
             v32 = c + v29;
             v36 = 0;
             if (b >= i32(v31 + 0x14)) {
                 if (v32 >= i32(v31 + 0x18) && b < i32(v31 + 0x1C)) v36 = v32 < i32(v31 + 0x20);
-                v42 = i32(0x3DD630);
+                v42 = canvas::target();
                 if (v36 != 0) {
                     v44 = i32(self + 8);
                     v45 = 0;
@@ -3695,7 +3696,7 @@ static void decomp_00343D70(void) {
                     if (v29 < v44) {
                         v59 = v29 + v26;
                         for (;;) {
-                            v60 = i32(0x3DD630);
+                            v60 = canvas::target();
                             v61 = b + v45;
                             v64 = 0;
                             if (v61 >= i32(v60 + 0x14)) {
@@ -3738,7 +3739,7 @@ static void decomp_00343D70(void) {
 L343FD4:
             v29 = v59;
             v132 = v29 < v22;
-            v31 = i32(0x3DD630);
+            v31 = canvas::target();
             if (v132 == 0) break;
         }
     }
@@ -3754,7 +3755,7 @@ static void decomp_00344000(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     call(f_00335D08, 0x344040);
-    if ((uint32_t)(u8(i32(0x3DD630)) - 5) < (uint32_t)2 && (uint32_t)(u8(self) - 5) < (uint32_t)2) {
+    if ((uint32_t)(canvas::format(canvas::target()) - 5) < (uint32_t)2 && (uint32_t)(u8(self) - 5) < (uint32_t)2) {
         call(f_00343B20, 0x344098, self, b, c, d);
     } else {
         call(f_00331DF0, 0x344080, 0x4280E8 /* "gxBlend: 16-bit canvas support not implemented" */);
@@ -3773,7 +3774,7 @@ static void decomp_003440C8(void) {
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
     call(f_00335D08, 0x344118);
-    if ((uint32_t)(u8(i32(0x3DD630)) - 5) < (uint32_t)2 && (uint32_t)(u8(self) - 5) < (uint32_t)2) {
+    if ((uint32_t)(canvas::format(canvas::target()) - 5) < (uint32_t)2 && (uint32_t)(u8(self) - 5) < (uint32_t)2) {
         call(f_00343D70, 0x344178, self, b, c, d, x0, x1);
     } else {
         call(f_00331DF0, 0x344158, 0x4280E8 /* "gxBlend: 16-bit canvas support not implemented" */);
@@ -3796,8 +3797,8 @@ static void decomp_003441B0(void) {
     const Num x2 = arg_f(2);
     const Num x3 = arg_f(3);
     call(f_00335D08, 0x344220);
-    int32_t v42 = i32(0x3DD630);
-    if ((uint32_t)(u8(v42) - 5) < (uint32_t)2) {
+    int32_t v42 = canvas::target();
+    if ((uint32_t)(canvas::format(v42) - 5) < (uint32_t)2) {
         call(f_00344420, 0x344298, self, v42, b, c, d, e, f, x0, x1, x2, x3);
     } else {
         call(f_00344410, 0x344268);
@@ -3820,8 +3821,8 @@ static void decomp_003442E0(void) {
     const Num x2 = arg_f(2);
     const Num x3 = arg_f(3);
     call(f_00335D08, 0x344350);
-    int32_t v42 = i32(0x3DD630);
-    if ((uint32_t)(u8(v42) - 5) < (uint32_t)2) {
+    int32_t v42 = canvas::target();
+    if ((uint32_t)(canvas::format(v42) - 5) < (uint32_t)2) {
         call(f_00344748, 0x3443C8, self, v42, b, c, d, e, f, x0, x1, x2, x3);
     } else {
         call(f_00344738, 0x344398);
@@ -4130,7 +4131,7 @@ static void decomp_00344A60(void) {
     i32(frame.sp) = c;
     i32(frame.sp + 4) = call(f_003A3BC8, 0x344AD4, Num(1.0f / x0 * 65536.0f));
     i32(frame.sp + 8) = call(f_003A3BC8, 0x344AE0, Num(1.0f / x1 * 65536.0f));
-    v42 = i32(0x3DD630);
+    v42 = canvas::target();
     r45 = f32(self + 0xC);
     v47 = i32(v42 + 0x14);
     v48 = i32(v42 + 0x18);
@@ -4211,7 +4212,7 @@ L344C70:
             v114 = i32(self + 0x10);
             i = 0;
             v118 = (int32_t)((uint32_t)v85 >> 0x10);
-            v119 = i32(0x3DD630);
+            v119 = canvas::target();
             v130 = i32(self + 4);
             v131 = i32(frame.sp + 0x14);
             v133 = i32(v119 + 4) + (i32(frame.sp + 0x18) + i32(v119 + 0x10) * (v106 + i32(frame.sp) + i32(frame.sp + 0xC)));
@@ -4258,17 +4259,17 @@ static void decomp_00344D88(void) {
     i32(frame.sp) = c;
     i32(frame.sp + 4) = call(f_003A3BC8, 0x344E00, Num(1.0f / x0 * 65536.0f));
     i32(frame.sp + 8) = call(f_003A3BC8, 0x344E0C, Num(1.0f / x1 * 65536.0f));
-    int32_t v43 = i32(0x3DD630);
-    int32_t v48 = i32(v43 + 0x14);
-    int32_t v49 = i32(v43 + 0x18);
+    int32_t v43 = canvas::target();
+    int32_t v48 = canvas::clip_left(v43);
+    int32_t v49 = canvas::clip_top(v43);
     int32_t v55 = b < v48 ? v48 - b : 0;
-    int32_t v60 = i32(v43 + 0x1C);
+    int32_t v60 = canvas::clip_right(v43);
     int32_t v62 = b + v55;
     int32_t v63 = to_int(to_float(i32(self + 8)) * x0) - v55;
     int32_t v65 = i32(frame.sp) < v49 ? v49 - i32(frame.sp) : 0;
     i32(frame.sp + 0xC) = to_int(to_float(i32(self + 0xC)) * x1) - v65;
     if (v60 < v62 + v63) v63 = v60 - b - v55;
-    int32_t v73 = i32(v43 + 0x20);
+    int32_t v73 = canvas::clip_bottom(v43);
     int32_t v76 = i32(frame.sp);
     if (v73 < i32(frame.sp) + v65 + i32(frame.sp + 0xC)) i32(frame.sp + 0xC) = v73 - v76 - v65;
     int32_t v79 = i32(frame.sp + 8);
@@ -4292,11 +4293,11 @@ static void decomp_00344D88(void) {
         for (;;) {
             int32_t v103 = i32(self + 0x10);
             int32_t v105 = (int32_t)((uint32_t)v84 >> 0x10);
-            int32_t v106 = i32(0x3DD630);
+            int32_t v106 = canvas::target();
             int32_t i = 0;
             int32_t v120 = i32(self + 4);
             int32_t v121 = i32(frame.sp + 0x14);
-            int32_t v123 = i32(v106 + 4) + (i32(frame.sp + 0x18) + i32(v106 + 0x10) * (v97 + i32(frame.sp) + v65));
+            int32_t v123 = canvas::points(v106) + (i32(frame.sp + 0x18) + canvas::row_bytes(v106) * (v97 + i32(frame.sp) + v65));
             if (v63 <= 0) {
                 v125 = v84 + i32(frame.sp + 8);
                 v126 = v97 + 1;
@@ -4338,18 +4339,18 @@ static void decomp_00345028(void) {
     int32_t v100;
     int32_t v30 = call(f_003A3BC8, 0x34508C, Num(1.0f / x0 * 65536.0f));
     int32_t v35 = call(f_003A3BC8, 0x345098, Num(1.0f / x1 * 65536.0f));
-    int32_t v41 = i32(0x3DD630);
-    int32_t v46 = i32(v41 + 0x14);
-    int32_t v48 = i32(v41 + 0x18);
+    int32_t v41 = canvas::target();
+    int32_t v46 = canvas::clip_left(v41);
+    int32_t v48 = canvas::clip_top(v41);
     int32_t v55 = b < v46 ? v46 - b : 0;
-    int32_t v56 = i32(v41 + 0x1C);
+    int32_t v56 = canvas::clip_right(v41);
     Num r57 = bits(to_int(to_float(i32(self + 0xC)) * x1));
     int32_t v59 = b + v55;
     int32_t v61 = to_int(to_float(i32(self + 8)) * x0) - v55;
     int32_t v63 = c < v48 ? v48 - c : 0;
     int32_t v66 = bits_of(r57) - v63;
     if (v56 < v59 + v61) v61 = v56 - b - v55;
-    int32_t v68 = i32(v41 + 0x20);
+    int32_t v68 = canvas::clip_bottom(v41);
     int32_t v73 = v68 - c;
     if (v68 < c + v63 + v66) v66 = v73 - v63;
     int32_t v76 = v63 * v35;
@@ -4357,12 +4358,12 @@ static void decomp_00345028(void) {
     if (v66 > 0) {
         int32_t v78 = i32(self + 4);
         for (;;) {
-            int32_t v79 = i32(0x3DD630);
+            int32_t v79 = canvas::target();
             int32_t v82 = (int32_t)((uint32_t)v76 >> 0x10);
             int32_t v88 = v55 * v30;
             int32_t v89 = i32(self + 0x10);
             int32_t i = 0;
-            int32_t v98 = i32(v79 + 4) + (i32(v79 + 0x10) * (v77 + c + v63) + v59 * 4);
+            int32_t v98 = canvas::points(v79) + (canvas::row_bytes(v79) * (v77 + c + v63) + v59 * 4);
             if (v61 <= 0) {
                 v100 = v76 + v35;
                 ++v77;
@@ -4403,13 +4404,13 @@ static void decomp_00345210(void) {
         v14 = v3 << 0x18;
     } else {
         v14 = v3 << 0x18;
-        if ((uint32_t)(u8(i32(0x3DD630)) - 5) >= (uint32_t)2) return tail(f_00344A60, self, b, c, x0, x1);
+        if ((uint32_t)(canvas::format(canvas::target()) - 5) >= (uint32_t)2) return tail(f_00344A60, self, b, c, x0, x1);
     }
-    int32_t v25 = i32(0x3DD630);
+    int32_t v25 = canvas::target();
     if (v14 >> 0x18 == 5) {
-        int32_t v27 = u8(i32(0x3DD630));
+        int32_t v27 = canvas::format(canvas::target());
         if ((uint32_t)(v27 - 5) >= (uint32_t)2) return tail(f_00344D88, self, b, c, x0, x1);
-        v25 = i32(0x3DD630);
+        v25 = canvas::target();
         if ((int8_t)v27 == 5) return tail(f_00345028, self, b, c, x0, x1);
     }
     return tail(f_00331DF0, 0x4281A0 /* "Can't zoom from %d -> %d" */, (int8_t)v3, i8(v25), b, 0x3E0000, x0, x1);
@@ -4934,7 +4935,7 @@ static void decomp_00345E40(void) {
             int32_t v36 = b;
             int32_t v37 = b < d ? 1 : -1;
             if (v37 * v36 < v37 * d) {
-                int32_t v46 = i32(0x3DD630);
+                int32_t v46 = canvas::target();
                 for (;;) {
                     if ((u8(v46 + 1) & 4) != 0) {
                         v36 += v37;
@@ -4954,7 +4955,7 @@ static void decomp_00345E40(void) {
                             v36 += v37;
                         }
                     }
-                    v46 = i32(0x3DD630);
+                    v46 = canvas::target();
                     if (v37 * v36 >= v37 * d) break;
                 }
             }
@@ -4965,7 +4966,7 @@ static void decomp_00345E40(void) {
         int32_t v102 = self;
         int32_t v103 = self < c ? 1 : -1;
         if (v103 * v102 < v103 * c) {
-            int32_t v112 = i32(0x3DD630);
+            int32_t v112 = canvas::target();
             for (;;) {
                 if ((u8(v112 + 1) & 4) != 0) {
                     v102 += v103;
@@ -4986,7 +4987,7 @@ static void decomp_00345E40(void) {
                         v102 += v103;
                     }
                 }
-                v112 = i32(0x3DD630);
+                v112 = canvas::target();
                 if (v103 * v102 >= v103 * c) break;
             }
         }
@@ -5002,12 +5003,12 @@ static void decomp_00345E40(void) {
         Num r224 = to_float(b);
         if (v222 != c) {
             for (;;) {
-                int32_t v228 = i32(0x3DD630);
+                int32_t v228 = canvas::target();
                 int32_t v230 = to_int(r224);
-                if ((u8(v228 + 1) & 4) != 0) {
+                if ((canvas::flags(v228) & 4) != 0) {
                     v222 += v217;
                 } else {
-                    int32_t v233 = u8(v228);
+                    int32_t v233 = canvas::format(v228);
                     if ((uint32_t)(v233 - 5) < (uint32_t)2) {
                         int32_t v244 = (int8_t)v233;
                         if (v244 != 5) {
@@ -5032,7 +5033,7 @@ static void decomp_00345E40(void) {
         Num r180 = to_float(self);
         Num r182 = to_float(v173) * to_float(v31) / to_float(v32);
         if (b != d) {
-            int32_t v184 = i32(0x3DD630);
+            int32_t v184 = canvas::target();
             for (;;) {
                 int32_t v186 = to_int(r180);
                 if ((u8(v184 + 1) & 4) != 0) {
@@ -5055,7 +5056,7 @@ static void decomp_00345E40(void) {
                     }
                 }
                 v178 += v173;
-                v184 = i32(0x3DD630);
+                v184 = canvas::target();
                 if (v178 == d) break;
             }
         }
@@ -5252,9 +5253,9 @@ static void decomp_003468A0(void) {
     i32(frame.sp + 0x14) = v21;
     i32(frame.sp + 0x18) = v27;
     for (;;) {
-        int32_t v39 = i32(0x3DD630);
-        if ((u8(v39 + 1) & 4) == 0) {
-            int32_t v43 = u8(v39);
+        int32_t v39 = canvas::target();
+        if ((canvas::flags(v39) & 4) == 0) {
+            int32_t v43 = canvas::format(v39);
             int32_t v47 = v27;
             if ((uint32_t)(v43 - 5) < (uint32_t)2) {
                 int32_t v54 = (int8_t)v43;
@@ -5267,10 +5268,10 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x346978, v47, v31, d);
             }
         }
-        int32_t v65 = i32(0x3DD630);
+        int32_t v65 = canvas::target();
         int32_t v68 = i32(frame.sp + 0x18);
-        if ((u8(v65 + 1) & 4) == 0) {
-            int32_t v69 = u8(v65);
+        if ((canvas::flags(v65) & 4) == 0) {
+            int32_t v69 = canvas::format(v65);
             if ((uint32_t)(v69 - 5) < (uint32_t)2) {
                 int32_t v81 = (int8_t)v69;
                 int32_t v83 = i32(frame.sp + 0x18);
@@ -5283,10 +5284,10 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x3469EC, v68, v31, d);
             }
         }
-        int32_t v93 = i32(0x3DD630);
+        int32_t v93 = canvas::target();
         int32_t v96 = i32(frame.sp + 0x10);
-        if ((u8(v93 + 1) & 4) == 0) {
-            int32_t v97 = u8(v93);
+        if ((canvas::flags(v93) & 4) == 0) {
+            int32_t v97 = canvas::format(v93);
             int32_t v101 = v27;
             if ((uint32_t)(v97 - 5) < (uint32_t)2) {
                 int32_t v109 = (int8_t)v97;
@@ -5299,9 +5300,9 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x346A60, v101, v96, d);
             }
         }
-        int32_t v120 = i32(0x3DD630);
-        if ((u8(v120 + 1) & 4) == 0) {
-            int32_t v125 = u8(v120);
+        int32_t v120 = canvas::target();
+        if ((canvas::flags(v120) & 4) == 0) {
+            int32_t v125 = canvas::format(v120);
             if ((uint32_t)(v125 - 5) < (uint32_t)2) {
                 int32_t v136 = (int8_t)v125;
                 if (v136 != 5) {
@@ -5314,10 +5315,10 @@ static void decomp_003468A0(void) {
             }
         }
         int32_t v147 = i32(frame.sp + 0xC);
-        int32_t v148 = i32(0x3DD630);
+        int32_t v148 = canvas::target();
         int32_t v151 = v21;
-        if ((u8(v148 + 1) & 4) == 0) {
-            int32_t v152 = u8(v148);
+        if ((canvas::flags(v148) & 4) == 0) {
+            int32_t v152 = canvas::format(v148);
             if ((uint32_t)(v152 - 5) < (uint32_t)2) {
                 int32_t v164 = (int8_t)v152;
                 int32_t v166 = i32(frame.sp + 0xC);
@@ -5330,10 +5331,10 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x346B4C, v147, v21, d);
             }
         }
-        int32_t v176 = i32(0x3DD630);
+        int32_t v176 = canvas::target();
         int32_t v179 = i32(frame.sp + 8);
-        if ((u8(v176 + 1) & 4) == 0) {
-            int32_t v180 = u8(v176);
+        if ((canvas::flags(v176) & 4) == 0) {
+            int32_t v180 = canvas::format(v176);
             if ((uint32_t)(v180 - 5) < (uint32_t)2) {
                 int32_t v192 = (int8_t)v180;
                 int32_t v194 = i32(frame.sp + 8);
@@ -5346,10 +5347,10 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x346BC0, v179, v151, d);
             }
         }
-        int32_t v204 = i32(0x3DD630);
+        int32_t v204 = canvas::target();
         int32_t v207 = i32(frame.sp + 0x14);
-        if ((u8(v204 + 1) & 4) == 0) {
-            int32_t v208 = u8(v204);
+        if ((canvas::flags(v204) & 4) == 0) {
+            int32_t v208 = canvas::format(v204);
             if ((uint32_t)(v208 - 5) < (uint32_t)2) {
                 int32_t v220 = (int8_t)v208;
                 if (v220 != 5) {
@@ -5361,10 +5362,10 @@ static void decomp_003468A0(void) {
                 call(f_00348B20, 0x346C34, v147, v207, d);
             }
         }
-        int32_t v231 = i32(0x3DD630);
+        int32_t v231 = canvas::target();
         int32_t v235 = i32(frame.sp + 0x14);
-        if ((u8(v231 + 1) & 4) == 0) {
-            int32_t v236 = u8(v231);
+        if ((canvas::flags(v231) & 4) == 0) {
+            int32_t v236 = canvas::format(v231);
             if ((uint32_t)(v236 - 5) < (uint32_t)2) {
                 int32_t v247 = (int8_t)v236;
                 if (v247 != 5) {
@@ -5580,7 +5581,7 @@ static void decomp_00347118(void) {
     call(f_00335D08, 0x347140);
     int32_t v14 = u8(self);
     if ((uint32_t)(v14 - 5) < (uint32_t)2) {
-        call(f_00331DF0, 0x347344, 0x4281E0 /* "gxMakeMonochrome: bad format %d" */, i8(i32(0x3DD630)));
+        call(f_00331DF0, 0x347344, 0x4281E0 /* "gxMakeMonochrome: bad format %d" */, i8(canvas::target()));
     } else {
         int32_t v21 = (int8_t)v14;
         if (v21 != 4) {
@@ -5709,10 +5710,10 @@ static void decomp_003473E8(void) {
     int32_t v62;
     int32_t v65;
     int32_t v72;
-    v12 = i32(0x3DD630);
+    v12 = canvas::target();
     call(f_0033EDA8, 0x347424, frame.sp, i32(self + 0xC), i32(self + 8), i8(self));
     call(f_00335D08, 0x347434);
-    i32(0x3DD630) = frame.sp;
+    canvas::target() = frame.sp;
     call(f_00335D00, 0x347448);
     v31 = i32(self + 0xC);
     v32 = 0;
@@ -5747,12 +5748,12 @@ static void decomp_003473E8(void) {
                     }
                     v59 = 0;
 L3474E4:
-                    v61 = i32(0x3DD630);
+                    v61 = canvas::target();
                     v62 = v59 & 0xFFFF;
                     v65 = 0;
                     if (v40 >= i32(v61 + 0x14)) {
                         if (i >= i32(v61 + 0x18) && v40 < i32(v61 + 0x1C)) v65 = i < i32(v61 + 0x20);
-                        v72 = i32(0x3DD630);
+                        v72 = canvas::target();
                         if (v65 != 0) i16(i32(v72 + 4) + (i32(v72 + 0x10) * v43 + v40 * 2)) = v62;
                     }
                     ++i;
@@ -5771,10 +5772,10 @@ L3474E4:
     i32(self + 0xC) = v36;
     i32(self + 0x10) = v37;
     call(f_00335D08, 0x3475A8);
-    i32(0x3DD630) = self;
+    canvas::target() = self;
     call(f_00335D00, 0x3475BC);
     call(f_00342778, 0x3475CC, frame.sp, 0, 0);
-    i32(0x3DD630) = v12;
+    canvas::target() = v12;
     call(f_0033EE80, 0x3475D8, frame.sp);
     return ret(call(f_00335D00, 0x3475E8));
 }
@@ -5803,10 +5804,10 @@ static void decomp_00347608(void) {
     int32_t v67;
     int32_t v83;
     int32_t v85;
-    v12 = i32(0x3DD630);
+    v12 = canvas::target();
     call(f_0033EDA8, 0x347644, frame.sp, i32(self + 0xC), i32(self + 8), i8(self));
     call(f_00335D08, 0x347654);
-    i32(0x3DD630) = frame.sp;
+    canvas::target() = frame.sp;
     call(f_00335D00, 0x347668);
     v31 = i32(self + 0xC);
     v32 = v31;
@@ -5835,11 +5836,11 @@ static void decomp_00347608(void) {
                     }
                     v56 = 0;
 L3476F8:
-                    v58 = i32(0x3DD630);
+                    v58 = canvas::target();
                     v61 = 0;
                     if (v37 >= i32(v58 + 0x14)) {
                         if (i >= i32(v58 + 0x18) && v37 < i32(v58 + 0x1C)) v61 = i < i32(v58 + 0x20);
-                        v67 = i32(0x3DD630);
+                        v67 = canvas::target();
                         if (v61 != 0) {
                             i32(i32(v67 + 4) + (i32(v67 + 0x10) * v40 + v37 * 4)) = v56;
                             v34 = i32(self + 8);
@@ -5864,10 +5865,10 @@ L3476F8:
     i32(self + 0xC) = v83;
     i32(self + 0x10) = v85;
     call(f_00335D08, 0x3477B4);
-    i32(0x3DD630) = self;
+    canvas::target() = self;
     call(f_00335D00, 0x3477C8);
     call(f_00342778, 0x3477D8, frame.sp, 0, 0);
-    i32(0x3DD630) = v12;
+    canvas::target() = v12;
     call(f_0033EE80, 0x3477E4, frame.sp);
     return ret(call(f_00335D00, 0x3477F4));
 }
@@ -5940,19 +5941,19 @@ static void decomp_00347948(void) {
     const int32_t e = arg(4);
     int32_t v49;
     int32_t v89;
-    int32_t v12 = i32(0x3DD630);
-    int32_t v14 = u8(v12 + 1) & 4;
+    int32_t v12 = canvas::target();
+    int32_t v14 = canvas::flags(v12) & 4;
     if (v14 == 0 && self != 0) {
-        v14 = d < i32(self + 0x10);
+        v14 = d < stamp::frame_count(self);
         if (v14 != 0) {
-            int32_t v23 = b - i32(self + 8);
-            int32_t v26 = c - i32(self + 0xC);
-            int32_t v27 = i32(v12 + 0x18) - v26;
-            int32_t v29 = i32(v12 + 0x14) - v23;
-            int32_t v32 = i32(self);
-            int32_t v34 = i32(self + 4);
-            int32_t v36 = i32(v12 + 0x20) - v26;
-            int32_t v37 = i32(v12 + 0x1C) - v23;
+            int32_t v23 = b - stamp::origin_x(self);
+            int32_t v26 = c - stamp::origin_y(self);
+            int32_t v27 = canvas::clip_top(v12) - v26;
+            int32_t v29 = canvas::clip_left(v12) - v23;
+            int32_t v32 = stamp::width(self);
+            int32_t v34 = stamp::height(self);
+            int32_t v36 = canvas::clip_bottom(v12) - v26;
+            int32_t v37 = canvas::clip_right(v12) - v23;
             int32_t v39 = -1 < v29 ? v29 : 0;
             int32_t v44 = v34 >= v36 ? v36 : v34;
             int32_t v45 = v32 >= v37 ? v37 : v32;
@@ -5967,10 +5968,10 @@ static void decomp_00347948(void) {
                 int32_t v55 = i32(self + 0x814);
                 int32_t v59 = v34 * d;
                 for (;;) {
-                    int32_t v60 = i32(0x3DD630);
+                    int32_t v60 = canvas::target();
                     int32_t v62 = 0;
                     int32_t v71 = i32((v59 + v54) * 4 + v55);
-                    int32_t v73 = i32(v60 + 4) + (i32(v60 + 0x10) * (v54 + v26) + v23 * 2);
+                    int32_t v73 = canvas::points(v60) + (canvas::row_bytes(v60) * (v54 + v26) + v23 * 2);
                     if (v45 <= 0) {
                         ++v54;
                     } else {
@@ -6039,10 +6040,10 @@ static void decomp_00347B70(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     int32_t v99;
-    int32_t v17 = i32(0x3DD630);
-    i32(0x3DD630) = self;
+    int32_t v17 = canvas::target();
+    canvas::target() = self;
     int32_t v32 = call(f_0033F8B8, 0x347BE4, 0);
-    i32(0x3DD630) = v17;
+    canvas::target() = v17;
     if (b != 0) {
         v32 = d < i32(b + 0x10);
         if (v32 != 0) {
@@ -6061,11 +6062,11 @@ static void decomp_00347B70(void) {
             int32_t v61 = v32 == 0 ? v54 : v50;
             if (v57 < v55) {
                 int32_t v63 = i32(b + 0x814);
-                int32_t v64 = i32(self + 4);
+                int32_t v64 = stamp::height(self);
                 for (;;) {
                     int32_t v69 = 0;
                     int32_t v78 = i32((v44 * d + v57) * 4 + v63);
-                    int32_t v79 = v64 + (i32(self + 0x10) * (v57 + v40) + v42 * 4);
+                    int32_t v79 = v64 + (stamp::frame_count(self) * (v57 + v40) + v42 * 4);
                     if (v61 <= 0) {
                         ++v57;
                     } else {
@@ -6135,10 +6136,10 @@ static void decomp_00347DA0(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     int32_t v89;
-    int32_t v10 = i32(0x3DD630);
-    i32(0x3DD630) = self;
+    int32_t v10 = canvas::target();
+    canvas::target() = self;
     int32_t v22 = call(f_0033F8B8, 0x347DEC, 0);
-    i32(0x3DD630) = v10;
+    canvas::target() = v10;
     if (b != 0) {
         v22 = d < i32(b + 0x10);
         if (v22 != 0) {
@@ -6157,11 +6158,11 @@ static void decomp_00347DA0(void) {
             int32_t v51 = v22 == 0 ? v44 : v40;
             if (v47 < v45) {
                 int32_t v53 = i32(b + 0x814);
-                int32_t v54 = i32(self + 4);
+                int32_t v54 = stamp::height(self);
                 for (;;) {
                     int32_t v59 = 0;
                     int32_t v68 = i32((v34 * d + v47) * 4 + v53);
-                    int32_t v69 = v54 + (i32(self + 0x10) * (v47 + v30) + v32 * 4);
+                    int32_t v69 = v54 + (stamp::frame_count(self) * (v47 + v30) + v32 * 4);
                     if (v51 <= 0) {
                         ++v47;
                     } else {
@@ -6368,7 +6369,7 @@ static void decomp_003483C0(void) {
                 v52 = i8(v35 + 1);
             } else {
                 v38 = self + v32;
-                v39 = i32(0x3DD630);
+                v39 = canvas::target();
                 v42 = b + v24;
                 if ((u8(v39 + 1) & 4) == 0) {
                     v43 = u8(v39);
@@ -6391,7 +6392,7 @@ L3484CC:
             v65 = v32 + 1;
             if (v52 == 0x78) {
                 v67 = self + v65;
-                v68 = i32(0x3DD630);
+                v68 = canvas::target();
                 v71 = b + v24;
                 if ((u8(v68 + 1) & 4) == 0) {
                     v72 = u8(v68);
@@ -6471,7 +6472,7 @@ DECOMP_PORT(00348608, 0)
 static void decomp_00348630(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    if (self != 0 && b < i32(self + 0x10)) return ret(i32(self + b * 4 + 0x414));
+    if (self != 0 && b < stamp::frame_count(self)) return ret(i32(self + b * 4 + 0x414));
     return ret(0);
 }
 DECOMP_PORT(00348630, 0)
@@ -6487,9 +6488,9 @@ static void decomp_00348660(void) {
         i32(b) = 0;
         return;
     }
-    int32_t v4 = i32(self + 8);
+    int32_t v4 = stamp::origin_x(self);
     i32(b) = v4;
-    i32(c) = i32(self + 0xC);
+    i32(c) = stamp::origin_y(self);
     return ret(v4);
 }
 DECOMP_PORT(00348660, kDiffNoResult)
@@ -6498,7 +6499,7 @@ DECOMP_PORT(00348660, kDiffNoResult)
 static void decomp_00348688(void) {
     const int32_t self = arg(0);
     int32_t v0 = 0;
-    if (self != 0) v0 = i32(self + 0x10);
+    if (self != 0) v0 = stamp::frame_count(self);
     return ret(v0);
 }
 DECOMP_PORT(00348688, 0)
@@ -6507,7 +6508,7 @@ DECOMP_PORT(00348688, 0)
 static void decomp_003486A0(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
-    return ret(i32(self + 4));
+    return ret(stamp::height(self));
 }
 DECOMP_PORT(003486A0, 0)
 
@@ -6515,7 +6516,7 @@ DECOMP_PORT(003486A0, 0)
 static void decomp_003486B8(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
-    return ret(i32(self));
+    return ret(stamp::width(self));
 }
 DECOMP_PORT(003486B8, 0)
 
@@ -6526,9 +6527,9 @@ static void decomp_003486D0(void) {
     const int32_t c = arg(2);
     if (self == 0) return ret(0);
     int32_t v4 = 0;
-    int32_t v7 = b - i32(self + 8);
-    int32_t v9 = c - i32(self + 0xC);
-    if (v7 >= 0 && v9 >= 0 && v7 < i32(self)) v4 = v9 < i32(self + 4);
+    int32_t v7 = b - stamp::origin_x(self);
+    int32_t v9 = c - stamp::origin_y(self);
+    if (v7 >= 0 && v9 >= 0 && v7 < stamp::width(self)) v4 = v9 < stamp::height(self);
     return ret(v4);
 }
 DECOMP_PORT(003486D0, 0)
@@ -6642,13 +6643,13 @@ static void decomp_00348890(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v13;
-    int32_t v3 = i32(0x3DD630);
+    int32_t v3 = canvas::target();
     int32_t v7 = 0;
-    if (self < i32(v3 + 0x14)) {
-        v13 = i32(0x3DD630);
+    if (self < canvas::clip_left(v3)) {
+        v13 = canvas::target();
     } else {
-        if (b >= i32(v3 + 0x18) && self < i32(v3 + 0x1C)) v7 = b < i32(v3 + 0x20);
-        v13 = i32(0x3DD630);
+        if (b >= canvas::clip_top(v3) && self < canvas::clip_right(v3)) v7 = b < canvas::clip_bottom(v3);
+        v13 = canvas::target();
         if (v7 != 0) {
             int32_t v21 = i32(v13 + 4) + (i32(v13 + 0x10) * b + self * 4);
             v13 = ~i32(v21);
@@ -6664,13 +6665,13 @@ static void decomp_00348908(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v13;
-    int32_t v3 = i32(0x3DD630);
+    int32_t v3 = canvas::target();
     int32_t v7 = 0;
-    if (self < i32(v3 + 0x14)) {
-        v13 = i32(0x3DD630);
+    if (self < canvas::clip_left(v3)) {
+        v13 = canvas::target();
     } else {
-        if (b >= i32(v3 + 0x18) && self < i32(v3 + 0x1C)) v7 = b < i32(v3 + 0x20);
-        v13 = i32(0x3DD630);
+        if (b >= canvas::clip_top(v3) && self < canvas::clip_right(v3)) v7 = b < canvas::clip_bottom(v3);
+        v13 = canvas::target();
         if (v7 != 0) {
             int32_t v21 = i32(v13 + 4) + (i32(v13 + 0x10) * b + self * 2);
             v13 = ~u16(v21);
@@ -6686,22 +6687,22 @@ static void decomp_00348980(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v3 = i32(0x3DD630);
-    int32_t v7 = self < i32(v3 + 0x14);
+    int32_t v3 = canvas::target();
+    int32_t v7 = self < canvas::clip_left(v3);
     int32_t v8 = 0;
     if (v7 == 0) {
-        v7 = b < i32(v3 + 0x18);
+        v7 = b < canvas::clip_top(v3);
         if (v7 == 0) {
-            v7 = self < i32(v3 + 0x1C);
+            v7 = self < canvas::clip_right(v3);
             if (v7 != 0) {
-                v7 = i32(v3 + 0x20);
+                v7 = canvas::clip_bottom(v3);
                 v8 = b < v7;
             }
         }
-        int32_t v12 = i32(0x3DD630);
+        int32_t v12 = canvas::target();
         if (v8 != 0) {
-            v7 = i32(v12 + 0x10) * b + self * 4;
-            i32(i32(v12 + 4) + v7) = c;
+            v7 = canvas::row_bytes(v12) * b + self * 4;
+            i32(canvas::points(v12) + v7) = c;
         }
     }
     return ret(v7);
@@ -6713,22 +6714,22 @@ static void decomp_003489F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v3 = i32(0x3DD630);
-    int32_t v9 = self < i32(v3 + 0x14);
+    int32_t v3 = canvas::target();
+    int32_t v9 = self < canvas::clip_left(v3);
     int32_t v10 = 0;
     if (v9 == 0) {
-        v9 = b < i32(v3 + 0x18);
+        v9 = b < canvas::clip_top(v3);
         if (v9 == 0) {
-            v9 = self < i32(v3 + 0x1C);
+            v9 = self < canvas::clip_right(v3);
             if (v9 != 0) {
-                v9 = i32(v3 + 0x20);
+                v9 = canvas::clip_bottom(v3);
                 v10 = b < v9;
             }
         }
-        int32_t v14 = i32(0x3DD630);
+        int32_t v14 = canvas::target();
         if (v10 != 0) {
-            v9 = i32(v14 + 0x10) * b + self * 2;
-            i16(i32(v14 + 4) + v9) = c & 0xFFFF;
+            v9 = canvas::row_bytes(v14) * b + self * 2;
+            i16(canvas::points(v14) + v9) = c & 0xFFFF;
         }
     }
     return ret(v9);
@@ -6740,22 +6741,22 @@ static void decomp_00348A70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v3 = i32(0x3DD630);
-    uint64_t v5 = self < i32(v3 + 0x14);
+    int32_t v3 = canvas::target();
+    uint64_t v5 = self < canvas::clip_left(v3);
     int32_t v6 = 0;
     if (v5 == 0) {
-        v5 = b < i32(v3 + 0x18);
+        v5 = b < canvas::clip_top(v3);
         if (v5 == 0) {
-            v5 = self < i32(v3 + 0x1C);
+            v5 = self < canvas::clip_right(v3);
             if (v5 != 0) {
-                v5 = i32(v3 + 0x20);
+                v5 = canvas::clip_bottom(v3);
                 v6 = (int64_t)b < (int64_t)v5;
             }
         }
-        int32_t v10 = i32(0x3DD630);
+        int32_t v10 = canvas::target();
         if (v6 != 0) {
             v5 = (((uint64_t)(int64_t)c >> 0xD) & 0xF8) | (int32_t)0xFF000000u | (((((uint64_t)(int64_t)c >> 0x13) & 0xFC) * 0x100) | (int32_t)(((uint64_t)(int64_t)c >> 0x18) & 0xF8) << 0x10);
-            i32(i32(v10 + 4) + (i32(v10 + 0x10) * b + self * 4)) = v5;
+            i32(canvas::points(v10) + (canvas::row_bytes(v10) * b + self * 4)) = v5;
         }
     }
     return ret(v5);
@@ -6769,22 +6770,22 @@ static void decomp_00348B20(void) {
     const int32_t c = arg(2);
     uint64_t v19;
     int32_t v14;
-    int32_t v3 = i32(0x3DD630);
+    int32_t v3 = canvas::target();
     int32_t v8 = 0;
-    if (self < i32(v3 + 0x14)) {
-        v14 = i32(0x3DD630);
+    if (self < canvas::clip_left(v3)) {
+        v14 = canvas::target();
     } else {
-        if (b >= i32(v3 + 0x18) && self < i32(v3 + 0x1C)) v8 = b < i32(v3 + 0x20);
-        v14 = i32(0x3DD630);
+        if (b >= canvas::clip_top(v3) && self < canvas::clip_right(v3)) v8 = b < canvas::clip_bottom(v3);
+        v14 = canvas::target();
         if (v8 != 0) {
             if (i8(v14) != 3) {
                 v19 = ((uint64_t)(int64_t)c >> 0x10) & 0xFFFF;
             } else {
                 v19 = c & 0xFFFF;
             }
-            int32_t v20 = i32(0x3DD630);
-            v14 = i32(v20 + 0x10) * b + self * 2;
-            i16(i32(v20 + 4) + v14) = v19;
+            int32_t v20 = canvas::target();
+            v14 = canvas::row_bytes(v20) * b + self * 2;
+            i16(canvas::points(v20) + v14) = v19;
         }
     }
     return ret(v14);
@@ -6797,10 +6798,10 @@ static void decomp_00348BB8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v4 = i32(0x3DD630);
-    int32_t v6 = u8(v4 + 1) & 4;
+    int32_t v4 = canvas::target();
+    int32_t v6 = canvas::flags(v4) & 4;
     if (v6 == 0) {
-        int32_t v9 = u8(v4);
+        int32_t v9 = canvas::format(v4);
         if ((uint32_t)(v9 - 5) < (uint32_t)2) {
             int32_t v20 = (int8_t)v9;
             if (v20 != 5) {
@@ -6828,8 +6829,8 @@ static void decomp_00348C40(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     call(f_00335D08, 0x348C6C);
-    int32_t v17 = i32(0x3DD630);
-    i32(0x3DD630) = self;
+    int32_t v17 = canvas::target();
+    canvas::target() = self;
     call(f_00335D00, 0x348C88);
     return ret(v17);
 }
@@ -6838,11 +6839,11 @@ DECOMP_PORT(00348C40, 0)
 // CanvasClipReset
 static void decomp_00348CA8(void) {
     const int32_t self = arg(0);
-    int32_t v1 = i32(self + 8);
-    i32(self + 0x1C) = v1;
-    i32(self + 0x20) = i32(self + 0xC);
-    i32(self + 0x14) = 0;
-    i32(self + 0x18) = 0;
+    int32_t v1 = canvas::width(self);
+    canvas::clip_right(self) = v1;
+    canvas::clip_bottom(self) = canvas::height(self);
+    canvas::clip_left(self) = 0;
+    canvas::clip_top(self) = 0;
     return ret(v1);
 }
 DECOMP_PORT(00348CA8, 0)
@@ -6854,13 +6855,13 @@ static void decomp_00348CC8(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     const int32_t e = arg(4);
-    int32_t v1 = i32(self + 8);
-    int32_t v3 = i32(self + 0xC);
+    int32_t v1 = canvas::width(self);
+    int32_t v3 = canvas::height(self);
     int32_t v7 = -1 < b;
-    i32(self + 0x14) = v7 == 0 ? 0 : b;
-    i32(self + 0x20) = e < v3 ? e : v3;
-    i32(self + 0x18) = -1 >= c ? 0 : c;
-    i32(self + 0x1C) = d < v1 ? d : v1;
+    canvas::clip_left(self) = v7 == 0 ? 0 : b;
+    canvas::clip_bottom(self) = e < v3 ? e : v3;
+    canvas::clip_top(self) = -1 >= c ? 0 : c;
+    canvas::clip_right(self) = d < v1 ? d : v1;
     return ret(v7);
 }
 DECOMP_PORT(00348CC8, kDiffNoResult)
@@ -6941,7 +6942,7 @@ DECOMP_PORT(00348E98, 0)
 
 // CanvasNoTarget
 static void decomp_00348F60(void) {
-    i32(0x3DD630) = 0;
+    canvas::target() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(00348F60, 0)

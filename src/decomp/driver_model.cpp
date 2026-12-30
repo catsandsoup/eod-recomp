@@ -7,6 +7,7 @@
 // Called by: race_session, town, tyres, race_frame, sound, flyover.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/sound.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_001E3150(void), f_001E3168(void), f_001E6AC0(void), f_001E6C10(void);
@@ -1768,7 +1769,7 @@ static void decomp_00237620(void) {
     int32_t v41 = call(f_0023C110, 0x237694);
     int32_t v45 = call(f_0023C130, 0x23769C, v41);
     int32_t v50 = call(f_00239688, 0x2376A8, v37, v45);
-    i32(0x3D21B8) = v50;
+    sound_manager::manager() = v50;
     if (v50 != 0) {
         if (i32(v50) != 0) {
             call(f_0023D0E8, 0x2376C8);
@@ -1776,7 +1777,7 @@ static void decomp_00237620(void) {
             return ret(v58);
         }
         call(f_00239A10, 0x2376D8, v50, 3);
-        i32(0x3D21B8) = 0;
+        sound_manager::manager() = 0;
     }
     call(f_0023B828, 0x2376E8, i32(0x3D21BC) ^ 1);
     v58 = 0;
@@ -1788,9 +1789,9 @@ DECOMP_PORT(00237620, kDiffNoResult)
 static void decomp_00237708(void) {
     Frame frame(0x20);
     call(f_0023D0A8, 0x23771C);
-    int32_t v8 = i32(0x3D21B8);
+    int32_t v8 = sound_manager::manager();
     if (v8 != 0) call(f_00239A10, 0x237730, v8, 3);
-    i32(0x3D21B8) = 0;
+    sound_manager::manager() = 0;
     return tail(frame, f_0023B828, i32(0x3D21BC) ^ 1);
 }
 DECOMP_PORT(00237708, kDiffNoResult)
@@ -1798,21 +1799,21 @@ DECOMP_PORT(00237708, kDiffNoResult)
 // DronesDraw
 static void decomp_00237750(void) {
     const int32_t d = arg(3);
-    return tail(f_0023AF50, i32(0x3D21B8), kKeep, kKeep, d);
+    return tail(f_0023AF50, sound_manager::manager(), kKeep, kKeep, d);
 }
 DECOMP_PORT(00237750, kDiffNoResult)
 
 // DronesDrawShadows
 static void decomp_00237760(void) {
     const int32_t d = arg(3);
-    return tail(f_0023B360, i32(0x3D21B8), kKeep, kKeep, d);
+    return tail(f_0023B360, sound_manager::manager(), kKeep, kKeep, d);
 }
 DECOMP_PORT(00237760, kDiffNoResult)
 
 // DronesUpdate
 static void decomp_00237770(void) {
     const int32_t self = arg(0);
-    return tail(f_0023B398, i32(0x3D21B8), self);
+    return tail(f_0023B398, sound_manager::manager(), self);
 }
 DECOMP_PORT(00237770, kDiffNoResult)
 
@@ -1820,13 +1821,13 @@ DECOMP_PORT(00237770, kDiffNoResult)
 static void decomp_00237780(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    return tail(f_0023B3A0, i32(0x3D21B8), self, b);
+    return tail(f_0023B3A0, sound_manager::manager(), self, b);
 }
 DECOMP_PORT(00237780, kDiffNoResult)
 
 // DronesReset
 static void decomp_00237798(void) {
     const int32_t self = arg(0);
-    return tail(f_0023B440, i32(0x3D21B8), self);
+    return tail(f_0023B440, sound_manager::manager(), self);
 }
 DECOMP_PORT(00237798, 0)

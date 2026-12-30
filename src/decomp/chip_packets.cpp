@@ -10,6 +10,7 @@
 // Native code around it: native_texstate.cpp, native_texture_upload.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_00331DF0(void), f_00331E48(void);
@@ -245,7 +246,7 @@ DECOMP_PORT(00365238, kDiffNoResult)
 
 // DrawStatesAllDirty
 static void decomp_00365270(void) {
-    i32(0x4D8B74) = 0x1FFFFF;
+    draw_state::changed() = 0x1FFFFF;
     return ret(0x1FFFFF);
 }
 DECOMP_PORT(00365270, 0)
@@ -286,11 +287,11 @@ static void decomp_00365350(void) {
         if (d == v11) return ret(v11);
     }
     i32(0x4D8B9C) = self;
-    v11 = i32(0x4D8B74) | 0x40000;
+    v11 = draw_state::changed() | 0x40000;
     i32(0x4D8BA0) = c;
     i32(0x4D8BA4) = b;
     i32(0x4D8BA8) = d;
-    i32(0x4D8B74) = v11;
+    draw_state::changed() = v11;
     return ret(v11);
 }
 DECOMP_PORT(00365350, kDiffNoResult)
@@ -300,11 +301,11 @@ static void decomp_003653C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v6 = i32(0x4D8B74) | 0x20000;
+    int32_t v6 = draw_state::changed() | 0x20000;
     i32(0x4D8B90) = self;
     i32(0x4D8B94) = b;
     i32(0x4D8B98) = c;
-    i32(0x4D8B74) = v6;
+    draw_state::changed() = v6;
     return ret(v6);
 }
 DECOMP_PORT(003653C8, kDiffNoResult)
@@ -324,11 +325,11 @@ DECOMP_PORT(00365478, 0)
 // DepthWriteSet
 static void decomp_003654B8(void) {
     const int32_t self = arg(0);
-    int32_t v1 = i32(0x4D8B7C);
+    int32_t v1 = draw_state::writes_depth();
     if (self != v1) {
-        i32(0x4D8B7C) = self;
-        v1 = i32(0x4D8B74) | 0x4000;
-        i32(0x4D8B74) = v1;
+        draw_state::writes_depth() = self;
+        v1 = draw_state::changed() | 0x4000;
+        draw_state::changed() = v1;
     }
     return ret(v1);
 }
@@ -358,14 +359,14 @@ static void decomp_00365578(void) {
     Frame frame(0x20);
     call(f_00365270, 0x36558C);
     i32(0x4D8B78) = 1;
-    i32(0x4D8B7C) = 1;
+    draw_state::writes_depth() = 1;
     i32(0x4D8BC0) = 1;
     i32(0x4D8BC4) = 0x80;
     i32(0x4D8BB0) = 0;
     i32(0x4D8BAC) = 0;
     call(f_00365308, 0x3655CC, Num(1.0f));
     i32(0x4D8BBC) = 1;
-    i32(0x4D8B74) = 0x1FFFFF;
+    draw_state::changed() = 0x1FFFFF;
     i32(0x4D8BFC) = 0;
     i32(0x4D8C18) = 0;
     return ret(0x1FFFFF);
@@ -438,7 +439,7 @@ static void decomp_003656E0(void) {
     i32(v21 + 0x14) = v47;
     i32(v21 + 0x1C) = 0;
     i32(v21 + 0x20) = 0x40000;
-    i32(0x3E5978) = v21;
+    draw_state::packets() = v21;
     i32(v21 + 0x18) = v47;
     i32(v21 + 0x28) = 0;
     int32_t v52 = call(f_0012E870, 0x3657B8, 0x2C, 0x42A308 /* "gif-dma-pair" */);
@@ -456,7 +457,7 @@ static void decomp_003656E0(void) {
     i32(v52 + 0x14) = v74;
     i32(v52 + 0x1C) = 0;
     i32(0x3E5980) = 0x70000000;
-    i32(0x3E597C) = v52;
+    draw_state::picture_packets() = v52;
     i32(v52 + 0x18) = v74;
     i32(0x3E5984) = 0;
     i32(v52 + 0x28) = 0;
@@ -468,13 +469,13 @@ DECOMP_PORT(003656E0, kDiffNoResult)
 
 // PictureBuffersSwap
 static void decomp_00365868(void) {
-    return tail(f_00366EB0, i32(0x3E597C));
+    return tail(f_00366EB0, draw_state::picture_packets());
 }
 DECOMP_PORT(00365868, kDiffNoResult)
 
 // DmaBankCompletionFence
 static void decomp_00365878(void) {
-    int32_t v2 = i32(0x3E597C);
+    int32_t v2 = draw_state::picture_packets();
     int32_t v7 = i32(v2 + 0x28) * 0x14 + v2;
     int32_t v8 = i32(v7 + 8);
     if (i32(v7 + 0x10) >= v8 + 3) {
@@ -488,25 +489,25 @@ static void decomp_00365878(void) {
             i32(v14 + 0x14) = 0x10000000;
             i32(v14 + 0x18) = 0xE;
             i32(v14 + 0x1C) = 0;
-            int32_t v22 = i32(0x3E597C);
+            int32_t v22 = draw_state::picture_packets();
             int32_t v27 = i32(v22 + 0x28) * 0x14 + v22;
             int32_t v28 = i32(v27 + 8);
             if (i32(v27 + 0x10) >= v28 + 3) if (i32(v27 + 4) + v28 * 0x10 != 0) i32(v27 + 8) = i32(v27 + 8) + 2;
         }
     }
-    return tail(f_00365618, i32(0x3E597C));
+    return tail(f_00365618, draw_state::picture_packets());
 }
 DECOMP_PORT_INSIDE(00365878, kDiffNoResult)
 
 // dmaTrace
 static void decomp_00365948(void) {
     const int32_t self = arg(0);
-    int32_t v2 = i32(0x3E5978);
+    int32_t v2 = draw_state::packets();
     int32_t v11 = i32(v2 + 0x28) * 0x14 + v2;
     int32_t v12 = i32(v11 + 8);
     int32_t v16 = 0;
     if (i32(v11 + 0x10) >= v12 + 1) v16 = i32(v11 + 4) + v12 * 0x10;
-    int32_t v21 = i32(0x3E597C);
+    int32_t v21 = draw_state::picture_packets();
     int32_t v26 = i32(v21 + 0x28) * 0x14 + v21;
     int32_t v27 = i32(v26 + 8);
     int32_t v31 = 0;
@@ -517,13 +518,13 @@ DECOMP_PORT(00365948, 0)
 
 // GeometryBuffersSwap
 static void decomp_003659D8(void) {
-    return tail(f_00366EB0, i32(0x3E5978));
+    return tail(f_00366EB0, draw_state::packets());
 }
 DECOMP_PORT(003659D8, 0)
 
 // GeometryBuffersEndTag
 static void decomp_003659E8(void) {
-    return tail(f_00365680, i32(0x3E5978), 0x3E5900);
+    return tail(f_00365680, draw_state::packets(), 0x3E5900);
 }
 DECOMP_PORT(003659E8, kDiffNoResult)
 
@@ -548,8 +549,8 @@ static void decomp_00365A00(void) {
         }
     }
     call(f_003AFE60, 0x365AB4, 0);
-    int32_t v38 = i32(0x3E5978);
-    int32_t v40 = i32(0x3E597C);
+    int32_t v38 = draw_state::packets();
+    int32_t v40 = draw_state::picture_packets();
     int32_t v53 = i32(i32(v40 + 0x28) * 0x14 + v40 + 8);
     i32(0x4D8C3C) = i32(i32(v38 + 0x28) * 0x14 + v38);
     if (v53 <= 0) {
@@ -557,14 +558,14 @@ static void decomp_00365A00(void) {
     } else {
         v59 = i32(i32(v40 + 0x28) * 0x14 + v40);
     }
-    int32_t v60 = i32(0x3E5978);
-    int32_t v62 = i32(0x3E597C);
+    int32_t v60 = draw_state::packets();
+    int32_t v62 = draw_state::picture_packets();
     int32_t v64 = i32(v60 + 0x28);
     i32(0x4D8C40) = v59;
     i32(v60 + 0x28) = 1 - v64;
     i32(v62 + 0x28) = 1 - i32(v62 + 0x28);
     call(f_00366F58, 0x365B40, i32(v60 + 0x28) * 0x14 + v60);
-    int32_t v76 = i32(0x3E597C);
+    int32_t v76 = draw_state::picture_packets();
     return tail(frame, f_00366F58, i32(v76 + 0x28) * 0x14 + v76);
 }
 DECOMP_PORT(00365A00, kDiffNoResult)
@@ -1172,13 +1173,13 @@ DECOMP_PORT(00366BE8, 0)
 // PacketBuffersFlip
 static void decomp_00366BF0(void) {
     Frame frame(0x50);
-    int32_t v5 = i32(0x3E5978);
+    int32_t v5 = draw_state::packets();
     call(f_00366F58, 0x366C2C, i32(v5 + 0x28) * 0x14 + v5);
-    int32_t v20 = i32(0x3E5978);
-    int32_t v21 = i32(0x3E597C);
+    int32_t v20 = draw_state::packets();
+    int32_t v21 = draw_state::picture_packets();
     i32(v20 + 0x28) = 1 - i32(v20 + 0x28);
     call(f_00366F58, 0x366C50, i32(v21 + 0x28) * 0x14 + v21);
-    int32_t v32 = i32(0x3E597C);
+    int32_t v32 = draw_state::picture_packets();
     int32_t v34 = i32(v32 + 0x28);
     i32(v32 + 0x28) = 1 - v34;
     return ret(v34);
@@ -1196,7 +1197,7 @@ DECOMP_PORT(00366C80, kDiffNoResult)
 static void decomp_00366CD0(void) {
     const int32_t self = arg(0);
     int32_t v16;
-    int32_t v2 = i32(0x3E5978);
+    int32_t v2 = draw_state::packets();
     int32_t v7 = i32(v2 + 0x28) * 0x14 + v2;
     int32_t v8 = i32(v7 + 8);
     if (i32(v7 + 0x10) < v8 + self + 1) {
@@ -1214,8 +1215,8 @@ DECOMP_PORT(00366CD0, 0)
 
 // PacketBuffersFlipOnly
 static void decomp_00366E20(void) {
-    int32_t v2 = i32(0x3E5978);
-    int32_t v4 = i32(0x3E597C);
+    int32_t v2 = draw_state::packets();
+    int32_t v4 = draw_state::picture_packets();
     int32_t v6 = 1 - i32(v2 + 0x28);
     i32(v2 + 0x28) = v6;
     i32(v4 + 0x28) = 1 - i32(v4 + 0x28);
@@ -1227,15 +1228,15 @@ DECOMP_PORT(00366E20, 0)
 static void decomp_00366E58(void) {
     Frame frame(0x30);
     int32_t v8 = result();
-    int32_t v5 = i32(0x3E5978);
+    int32_t v5 = draw_state::packets();
     if (v5 != 0) v8 = call(f_00366ED0, 0x366E7C, v5, 3);
-    i32(0x3E5978) = 0;
-    int32_t v12 = i32(0x3E597C);
+    draw_state::packets() = 0;
+    int32_t v12 = draw_state::picture_packets();
     if (v12 == 0) {
-        i32(0x3E597C) = 0;
+        draw_state::picture_packets() = 0;
     } else {
         v8 = call(f_00366ED0, 0x366E98, v12, 3);
-        i32(0x3E597C) = 0;
+        draw_state::picture_packets() = 0;
     }
     return ret(v8);
 }

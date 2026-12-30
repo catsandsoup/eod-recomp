@@ -6,6 +6,7 @@
 // Called by: widgets, widgets_scroll, widgets_events, widgets_more, car_viewer, menu_save_names, credits, loading_screen, paint_shop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_00132528(void), f_00132638(void), f_00294D40(void);
@@ -488,7 +489,7 @@ DECOMP_PORT(00349A18, kDiffNoResult)
 // ImageFixUp
 static void decomp_00349C18(void) {
     const int32_t self = arg(0);
-    int32_t v2 = i32(self + 8);
+    int32_t v2 = picture_file::part_count(self);
     i32(self + 0x18) = self + 0x20;
     i32(self + 0x1C) = self + v2 * 4 + 0x20;
     int32_t i = 0;
@@ -500,7 +501,7 @@ static void decomp_00349C18(void) {
             if (i >= v2) break;
         }
     }
-    int32_t v14 = u8(self + 0x10);
+    int32_t v14 = picture_file::packing(self);
     int32_t v17 = 1;
     if (v14 != 3 && v14 != 1) {
         v17 = 2;
@@ -546,16 +547,16 @@ static void decomp_00349CA8(void) {
     } else {
         if (v16 != 4) {
             call(f_00331DF0, 0x349CFC, 0x428358 /* "Illegal number of channels: %d" */, v16);
-            v24 = u8(self + 0x10);
+            v24 = picture_file::packing(self);
             goto L349D18;
         }
         v17 = 5;
     }
-    v24 = u8(self + 0x10);
+    v24 = picture_file::packing(self);
 L349D18:
     if (v24 != 3) {
         if (v24 != 1) {
-            v75 = i32(self) * i32(self + 4) * i32(self + 8);
+            v75 = picture_file::width(self) * picture_file::height(self) * picture_file::part_count(self);
             if (v17 != 5) {
                 v76 = v75 * 2;
             } else {
@@ -563,37 +564,37 @@ L349D18:
             }
             v78 = i32(self + 0x1C);
             i32(v78) = call(f_0012E7D0, 0x349DF4, v76, 0x428458 /* "jpeg-decompr" */);
-            call(f_0034AF70, 0x349E28, i32(i32(self + 0x1C)), i32(i32(self + 0x18)), i32(self), i32(self + 4), i32(self + 0xC), v17, kKeep, 0);
-            v45 = i32(self + 8);
+            call(f_0034AF70, 0x349E28, i32(i32(self + 0x1C)), i32(i32(self + 0x18)), picture_file::width(self), picture_file::height(self), i32(self + 0xC), v17, kKeep, 0);
+            v45 = picture_file::part_count(self);
         } else {
-            v49 = i32(self);
+            v49 = picture_file::width(self);
             if (v49 < 0x201) {
-                v52 = i32(self + 4);
+                v52 = picture_file::height(self);
                 if (v52 < 0x201) {
                     call(f_00350210, 0x349DB8, i32(self + 0x1C), i32(i32(self + 0x18)), v49, v52);
-                    v45 = i32(self + 8);
+                    v45 = picture_file::part_count(self);
                     goto L349E2C;
                 }
             }
-            call(f_00331DF0, 0x349DA0, 0x428420 /* "This %d x %d image is too big for the largest texture" */, v49, i32(self + 4));
-            v45 = i32(self + 8);
+            call(f_00331DF0, 0x349DA0, 0x428420 /* "This %d x %d image is too big for the largest texture" */, v49, picture_file::height(self));
+            v45 = picture_file::part_count(self);
         }
     } else {
         call(f_00331E48, 0x349D30, 0x428400 /* "image: IPU image encountered" */);
-        call(f_003557D8, 0x349D50, i32(self + 0x1C), i32(i32(self + 0x18)), i32(self), i32(self + 4), i32(self + 0x14), i32(self + 8));
-        v45 = i32(self + 8);
-        i32(self + 4) = quotient(i32(self + 4), v45);
+        call(f_003557D8, 0x349D50, i32(self + 0x1C), i32(i32(self + 0x18)), picture_file::width(self), picture_file::height(self), i32(self + 0x14), picture_file::part_count(self));
+        v45 = picture_file::part_count(self);
+        picture_file::height(self) = quotient(picture_file::height(self), v45);
     }
 L349E2C:
     v97 = 1;
     if (1 >= v45) {
-        v146 = u8(self + 0x10);
+        v146 = picture_file::packing(self);
     } else {
         v101 = 4;
         for (;;) {
             v103 = i32(self + 0x1C);
-            v104 = i32(self);
-            v105 = i32(self + 4);
+            v104 = picture_file::width(self);
+            v105 = picture_file::height(self);
             v106 = v101 + v103;
             v107 = i32(v106 - 4);
             v110 = v104 * v105;
@@ -603,7 +604,7 @@ L349E2C:
                 v111 = v110 * 4;
             }
             i32(v106) = v107 + v111;
-            v113 = u8(self + 0x10);
+            v113 = picture_file::packing(self);
             if (v113 == 3) {
                 ++v97;
             } else {
@@ -617,17 +618,17 @@ L349E2C:
                         v128 = v126 * 4;
                     }
                     i32(v114) = v127 + v128;
-                    call(f_0034AF70, 0x349F0C, i32(v101 + v103), i32(v101 + i32(self + 0x18)), i32(self), i32(self + 4), i32(self + 0xC), v17, kKeep, 0);
-                    v45 = i32(self + 8);
+                    call(f_0034AF70, 0x349F0C, i32(v101 + v103), i32(v101 + i32(self + 0x18)), picture_file::width(self), picture_file::height(self), i32(self + 0xC), v17, kKeep, 0);
+                    v45 = picture_file::part_count(self);
                 } else {
-                    call(f_00350210, 0x349EB0, v103 + v101, i32(v101 + i32(self + 0x18)), i32(self), i32(self + 4));
-                    v45 = i32(self + 8);
+                    call(f_00350210, 0x349EB0, v103 + v101, i32(v101 + i32(self + 0x18)), picture_file::width(self), picture_file::height(self));
+                    v45 = picture_file::part_count(self);
                 }
                 ++v97;
             }
             v101 += 4;
             if (v97 >= v45) {
-                v146 = u8(self + 0x10);
+                v146 = picture_file::packing(self);
                 break;
             }
         }
@@ -691,7 +692,7 @@ DECOMP_PORT(00349FC0, 0)
 static void decomp_0034A080(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
-    return ret(i32(self + 4));
+    return ret(picture_file::height(self));
 }
 DECOMP_PORT(0034A080, 0)
 
@@ -699,7 +700,7 @@ DECOMP_PORT(0034A080, 0)
 static void decomp_0034A098(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
-    return ret(i32(self));
+    return ret(picture_file::width(self));
 }
 DECOMP_PORT(0034A098, 0)
 

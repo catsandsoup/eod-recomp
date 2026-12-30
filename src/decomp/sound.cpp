@@ -10,6 +10,7 @@
 // Called by: driver_model, menu_settings, race_loop, town, ui_loading, menu_main, voices, race_screens, ui_layout.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/sound.h"
 
 extern "C" {
 void f_0010B830(void), f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012FBC0(void);
@@ -39,11 +40,11 @@ static void decomp_002377B8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x80) = 0x40A020;
-    if (i32(self + 8) != 0) {
-        call(f_0023A770, 0x2377F8, i32(0x3D21B8), self);
-        call(f_0023ACB8, 0x237804, i32(0x3D21B8), i32(self + 8));
-        i32(self + 8) = 0;
+    sound::kind(self) = 0x40A020;
+    if (sound::voice(self) != 0) {
+        call(f_0023A770, 0x2377F8, sound_manager::manager(), self);
+        call(f_0023ACB8, 0x237804, sound_manager::manager(), sound::voice(self));
+        sound::voice(self) = 0;
     }
     int32_t v24 = b & 1;
     if (v24 == 0) return ret(v24);
@@ -166,10 +167,10 @@ static void decomp_00237A28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    call(f_002399F0, 0x237A50, i32(0x3D21B8));
+    call(f_002399F0, 0x237A50, sound_manager::manager());
     int32_t v15 = i32(self + 8);
     call_at(i32(i32(v15) + 0x50), 0x237A64, v15, b);
-    return tail(frame, f_00239A00, i32(0x3D21B8));
+    return tail(frame, f_00239A00, sound_manager::manager());
 }
 DECOMP_PORT(00237A28, kDiffNoResult)
 
@@ -178,27 +179,27 @@ static void decomp_00237A80(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    call(f_002399F0, 0x237AA8, i32(0x3D21B8));
+    call(f_002399F0, 0x237AA8, sound_manager::manager());
     uint64_t v16 = u64(b + 8);
     int32_t v17 = i32(b + 0x10);
     u64(self + 0x6C) = u64(b);
     u64(self + 0x74) = v16;
     i32(self + 0x7C) = v17;
-    return tail(frame, f_00239A00, i32(0x3D21B8));
+    return tail(frame, f_00239A00, sound_manager::manager());
 }
 DECOMP_PORT(00237A80, kDiffNoResult)
 
 // Sound3DNew
 static void decomp_00237AF0(void) {
     Frame frame(0x40);
-    if (i32(0x3D2264) == 0) {
+    if (sound_pools::free_3d_count() == 0) {
         int32_t v13 = call(f_0012E870, 0x237B28, 0x24, 0x409F78 /* "Sound3D::pool" */);
-        i32(0x3D2260) = call(f_0012FCF0, 0x237B3C, v13, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
+        sound_pools::first_free_3d() = call(f_0012FCF0, 0x237B3C, v13, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
     }
-    int32_t v24 = call(f_0012FBE0, 0x237B50, i32(0x3D2260));
-    int32_t v28 = i32(0x3D2264);
-    if (v24 != 0) i32(0x3D2264) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3D2260), v24);
+    int32_t v24 = call(f_0012FBE0, 0x237B50, sound_pools::first_free_3d());
+    int32_t v28 = sound_pools::free_3d_count();
+    if (v24 != 0) sound_pools::free_3d_count() = v28 + 1;
+    return tail(frame, f_0012FBC0, sound_pools::first_free_3d(), v24);
 }
 DECOMP_PORT(00237AF0, 0)
 
@@ -208,7 +209,7 @@ static void decomp_00237B80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v1 = i32(self + 0x10);
+    int32_t v1 = sound::is_audible(self);
     i32(self + 0x84) = 0;
     i32(self + 0x88) = 0;
     if (v1 != 0) {
@@ -232,14 +233,14 @@ static void decomp_00237B80(void) {
                 f32(frame.sp + 8) = r45;
                 if (r48 < 40000.0f) {
                     i32(self + 0x84) = 1;
-                    f32(self + 0x88) = max(min(1.0f, f32(self + 4)) * (4.5f / max(4.5f, sqrt(r48) - max(r45 * 0.75f, 0.0f))), f32(self + 0x88));
+                    f32(self + 0x88) = max(min(1.0f, sound::volume(self)) * (4.5f / max(4.5f, sqrt(r48) - max(r45 * 0.75f, 0.0f))), f32(self + 0x88));
                 }
                 ++i;
                 if (i >= c) break;
             }
         }
         v1 = i32(self + 0x84);
-        if (v1 == 0) i32(self + 0x10) = 0;
+        if (v1 == 0) sound::is_audible(self) = 0;
     }
     return ret(v1);
 }
@@ -258,24 +259,24 @@ static void decomp_00237CE0(void) {
     Num r85;
     int32_t v15 = i32(self + 0x84);
     if (v15 != 0) {
-        int32_t v18 = i32(self + 8);
+        int32_t v18 = sound::voice(self);
         if (call_at(i32(i32(v18) + 0x34), 0x237D30, v18, b, c) == 0) {
-            call_at(i32(i32(self + 0x80) + 0x10), 0x237DCC, self, b, c);
-            int32_t v70 = i32(self + 8);
+            call_at(i32(sound::kind(self) + 0x10), 0x237DCC, self, b, c);
+            int32_t v70 = sound::voice(self);
             v15 = call_at(i32(i32(v70) + 0x30), 0x237DE0, v70, Num(f32(self + 0x88)));
             int32_t i = 0;
-            if (i32(self + 0x14) != 0) {
+            if (sound::is_playing(self) != 0) {
                 Num r79 = 0.0f;
                 Num r80 = 0.0f;
                 Num r81 = 0.0f;
                 Num r82 = 0.0f;
                 if (c <= 0) {
-                    v83 = i32(self + 8);
-                    r85 = f32(self);
+                    v83 = sound::voice(self);
+                    r85 = sound::pitch(self);
                 } else {
-                    v83 = i32(self + 8);
+                    v83 = sound::voice(self);
                     int32_t v84 = i32(self + 0x90);
-                    r85 = f32(self);
+                    r85 = sound::pitch(self);
                     for (;;) {
                         int32_t v93 = i * 0xC + b;
                         int32_t v94 = i32(v93 + 4);
@@ -327,30 +328,30 @@ static void decomp_00237CE0(void) {
                 }
                 Num r179 = 1.0f / max(0.0001f, r81);
                 call_at(i32(i32(v83) + 0x2C), 0x23802C, v83, i, kKeep, v83, Num(r85 * (r82 * r179)), r85, r81);
-                int32_t v189 = i32(self + 8);
+                int32_t v189 = sound::voice(self);
                 call_at(i32(i32(v189) + 0x38), 0x238048, v189, Num(max(-1.0f, min(r79 * r179, 1.0f))));
-                int32_t v200 = i32(self + 8);
+                int32_t v200 = sound::voice(self);
                 v15 = call_at(i32(i32(v200) + 0x3C), 0x238068, v200, Num(max(-1.0f, min(r80 * r179, 1.0f))));
             }
         } else {
-            if (i32(self + 0x64) == 0) {
-                v34 = i32(self + 0x68);
+            if (sound::volume_changed(self) == 0) {
+                v34 = sound::pitch_changed(self);
             } else {
-                int32_t v26 = i32(self + 8);
-                i32(self + 0x64) = 0;
-                call_at(i32(i32(v26) + 0x30), 0x237D5C, v26, Num(f32(self + 4)));
-                v34 = i32(self + 0x68);
+                int32_t v26 = sound::voice(self);
+                sound::volume_changed(self) = 0;
+                call_at(i32(i32(v26) + 0x30), 0x237D5C, v26, Num(sound::volume(self)));
+                v34 = sound::pitch_changed(self);
             }
             if (v34 == 0) {
-                v43 = i32(self + 0x80);
+                v43 = sound::kind(self);
             } else {
-                int32_t v35 = i32(self + 8);
-                i32(self + 0x68) = 0;
-                call_at(i32(i32(v35) + 0x2C), 0x237D80, v35, Num(f32(self)));
-                v43 = i32(self + 0x80);
+                int32_t v35 = sound::voice(self);
+                sound::pitch_changed(self) = 0;
+                call_at(i32(i32(v35) + 0x2C), 0x237D80, v35, Num(sound::pitch(self)));
+                v43 = sound::kind(self);
             }
             call_at(i32(v43 + 0x10), 0x237D98, self, b, c);
-            int32_t v52 = i32(self + 8);
+            int32_t v52 = sound::voice(self);
             v15 = call_at(i32(i32(v52) + 0x4C), 0x237DB0, v52, i32(self + 0x8C), i32(self + 0x90));
         }
     }
@@ -376,7 +377,7 @@ static void decomp_00238098(void) {
         i32(v8 + 0x54) = 1;
         i32(v8 + 0x58) = 0;
     }
-    return tail(frame, f_0023A8D0, i32(0x3D21B8), v8);
+    return tail(frame, f_0023A8D0, sound_manager::manager(), v8);
 }
 DECOMP_PORT(00238098, 0)
 
@@ -400,7 +401,7 @@ static void decomp_00238110(void) {
     i32(v15 + 0x80) = 0x40A020;
     call(f_003A7C70, 0x238174, v15 + 0x3C, self, 0xC);
     i8(v15 + 0x48) = 0;
-    v30 = i32(0x3D21B8);
+    v30 = sound_manager::manager();
     i32(v15 + 8) = 0;
     i32(v15 + 0x4C) = b;
     i32(v15 + 0x54) = 0;
@@ -433,7 +434,7 @@ static void decomp_00238110(void) {
     v35 = call(f_0023A948, 0x238218, v30, self, b);
     i32(v15 + 8) = v35;
     if (v35 != 0) {
-        call(f_0023A760, 0x23822C, i32(0x3D21B8), v15);
+        call(f_0023A760, 0x23822C, sound_manager::manager(), v15);
         v43 = i32(v15 + 8);
         if (v43 != 0) {
             r49 = call_f_at(i32(i32(v43) + 0x58), 0x238248, v43);
@@ -468,7 +469,7 @@ static void decomp_002382A8(void) {
     v18 = call(f_0012E870, 0x2382E4, 0x98, 0x409FA0 /* "SoundDash" */);
     i32(v18 + 0x80) = 0x40A020;
     call(f_003A7C70, 0x238304, v18 + 0x3C, self, 0xC);
-    v33 = i32(0x3D21B8);
+    v33 = sound_manager::manager();
     i32(v18 + 0xC) = -100;
     i32(v18 + 0x80) = 0x409FF0;
     f32(v18 + 0x88) = 1.0f;
@@ -502,7 +503,7 @@ static void decomp_002382A8(void) {
     v39 = call(f_0023A948, 0x2383A4, v33, self, b);
     i32(v18 + 8) = v39;
     if (v39 != 0) {
-        call(f_0023A760, 0x2383B8, i32(0x3D21B8), v18);
+        call(f_0023A760, 0x2383B8, sound_manager::manager(), v18);
         v47 = i32(v18 + 8);
         if (v47 != 0) {
             r53 = call_f_at(i32(i32(v47) + 0x58), 0x2383D4, v47);
@@ -538,17 +539,17 @@ static void decomp_00238440(void) {
     int32_t v40;
     int32_t v55;
     int32_t v60;
-    if (i32(0x3D2264) == 0) {
+    if (sound_pools::free_3d_count() == 0) {
         v25 = call(f_0012E870, 0x238498, 0x24, 0x409F78 /* "Sound3D::pool" */);
-        i32(0x3D2260) = call(f_0012FCF0, 0x2384AC, v25, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
+        sound_pools::first_free_3d() = call(f_0012FCF0, 0x2384AC, v25, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
     }
-    v36 = call(f_0012FBE0, 0x2384C0, i32(0x3D2260));
-    v40 = i32(0x3D2264);
-    if (v36 != 0) i32(0x3D2264) = v40 + 1;
+    v36 = call(f_0012FBE0, 0x2384C0, sound_pools::first_free_3d());
+    v40 = sound_pools::free_3d_count();
+    if (v36 != 0) sound_pools::free_3d_count() = v40 + 1;
     i32(v36 + 0x80) = 0x40A020;
     call(f_003A7C70, 0x2384F0, v36 + 0x3C, self, 0xC);
     i8(v36 + 0x48) = 0;
-    v55 = i32(0x3D21B8);
+    v55 = sound_manager::manager();
     i32(v36 + 0x8C) = c;
     i32(v36 + 0x90) = d;
     i32(v36 + 8) = 0;
@@ -581,7 +582,7 @@ static void decomp_00238440(void) {
     v60 = call(f_0023AAF0, 0x238594, v55, self, b);
     i32(v36 + 8) = v60;
     if (v60 != 0) {
-        call(f_0023A768, 0x2385A8, i32(0x3D21B8), v36);
+        call(f_0023A768, 0x2385A8, sound_manager::manager(), v36);
         v68 = i32(v36 + 8);
         if (v68 != 0) {
             f32(v36 + 0x20) = call_f_at(i32(i32(v68) + 0x58), 0x2385C4, v68);
@@ -616,7 +617,7 @@ static void decomp_00238630(void) {
     v15 = call(f_0012E870, 0x238664, 0x94, 0x409FB8 /* "Sound" */);
     i32(v15 + 0x80) = 0x40A020;
     call(f_003A7C70, 0x238684, v15 + 0x3C, self, 0xC);
-    v30 = i32(0x3D21B8);
+    v30 = sound_manager::manager();
     i32(v15 + 0xC) = -100;
     i32(v15 + 0x80) = 0x409FF0;
     f32(v15 + 0x88) = 1.0f;
@@ -650,7 +651,7 @@ static void decomp_00238630(void) {
     v36 = call(f_0023A948, 0x238724, v30, self, b);
     i32(v15 + 8) = v36;
     if (v36 != 0) {
-        call(f_0023A760, 0x238738, i32(0x3D21B8), v15);
+        call(f_0023A760, 0x238738, sound_manager::manager(), v15);
         v44 = i32(v15 + 8);
         if (v44 != 0) {
             f32(v15 + 0x20) = call_f_at(i32(i32(v44) + 0x58), 0x238754, v44);
@@ -697,33 +698,33 @@ static void decomp_00238810(void) {
     const int32_t c = arg(2);
     int32_t v30;
     int32_t v48;
-    if (i32(self + 0x64) != 0) {
-        int32_t v13 = i32(self + 8);
-        i32(self + 0x64) = 0;
-        call_at(i32(i32(v13) + 0x30), 0x238850, v13, b, c, Num(f32(self + 4)));
+    if (sound::volume_changed(self) != 0) {
+        int32_t v13 = sound::voice(self);
+        sound::volume_changed(self) = 0;
+        call_at(i32(i32(v13) + 0x30), 0x238850, v13, b, c, Num(sound::volume(self)));
     }
-    if (i32(self + 0x68) == 0) {
-        v30 = i32(self + 0x80);
+    if (sound::pitch_changed(self) == 0) {
+        v30 = sound::kind(self);
     } else {
-        int32_t v22 = i32(self + 8);
-        i32(self + 0x68) = 0;
-        call_at(i32(i32(v22) + 0x2C), 0x238874, v22, Num(f32(self)));
-        v30 = i32(self + 0x80);
+        int32_t v22 = sound::voice(self);
+        sound::pitch_changed(self) = 0;
+        call_at(i32(i32(v22) + 0x2C), 0x238874, v22, Num(sound::pitch(self)));
+        v30 = sound::kind(self);
     }
     call_at(i32(v30 + 0x10), 0x23888C, self, b, c);
-    if (i32(self + 0x8C) == 0) {
-        v48 = i32(self + 0x90);
+    if (world_sound::near_changed(self) == 0) {
+        v48 = world_sound::far_changed(self);
     } else {
-        int32_t v40 = i32(self + 8);
-        i32(self + 0x8C) = 0;
-        call_at(i32(i32(v40) + 0x38), 0x2388B0, v40, Num(f32(self + 0x84)));
-        v48 = i32(self + 0x90);
+        int32_t v40 = sound::voice(self);
+        world_sound::near_changed(self) = 0;
+        call_at(i32(i32(v40) + 0x38), 0x2388B0, v40, Num(world_sound::near_distance(self)));
+        v48 = world_sound::far_changed(self);
     }
     if (v48 != 0) {
-        int32_t v50 = i32(self + 8);
+        int32_t v50 = sound::voice(self);
         int32_t v52 = i32(v50);
-        i32(self + 0x90) = 0;
-        v48 = call_at(i32(v52 + 0x3C), 0x2388D8, v50, Num(f32(self + 0x88)));
+        world_sound::far_changed(self) = 0;
+        v48 = call_at(i32(v52 + 0x3C), 0x2388D8, v50, Num(world_sound::far_distance(self)));
     }
     return ret(v48);
 }
@@ -739,11 +740,11 @@ static void decomp_002388F0(void) {
     i32(self + 0x94) = 0;
     int32_t i = 0;
     if (c <= 0) {
-        v8 = i32(self + 0x10);
+        v8 = sound::is_audible(self);
         v21 = i32(self + 0x94);
     } else {
         int32_t v7 = i32(self + 0xC);
-        v8 = i32(self + 0x10);
+        v8 = sound::is_audible(self);
         for (;;) {
             int32_t v10 = i32(self + 0x94);
             int32_t v13 = i * 0xC;
@@ -756,7 +757,7 @@ static void decomp_002388F0(void) {
         }
     }
     int32_t v23 = v8 == 0 ? 0 : v21 != 0;
-    i32(self + 0x10) = v23;
+    sound::is_audible(self) = v23;
     return ret(v23);
 }
 DECOMP_PORT(002388F0, 0)
@@ -772,44 +773,44 @@ static void decomp_00238968(void) {
     int32_t v41;
     Num r47;
     int32_t v28;
-    i32(self + 0x80) = 0x40A020;
+    sound::kind(self) = 0x40A020;
     call(f_003A7C70, 0x2389B0, self + 0x3C, b, 0xC);
     i8(self + 0x48) = 0;
-    v28 = i32(0x3D21B8);
-    i32(self + 8) = 0;
-    i32(self + 0x4C) = c;
-    i32(self + 0x54) = 0;
-    i32(self + 0x50) = 0;
-    i32(self + 0x60) = 0;
-    i32(self + 0x5C) = 0;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
+    v28 = sound_manager::manager();
+    sound::voice(self) = 0;
+    sound::family(self) = c;
+    sound::asks_loop(self) = 0;
+    sound::holds(self) = 0;
+    sound::asks_end(self) = 0;
+    sound::asks_stop(self) = 0;
+    sound::is_audible(self) = 0;
+    sound::is_playing(self) = 0;
+    sound::priority(self) = 0.0f;
+    sound::rank(self) = 0.0f;
     i32(self + 0x6C) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x2C) = 0;
-    i32(self + 0x84) = 0;
+    sound::front_back(self) = 0.0f;
+    sound::balance(self) = 0.0f;
+    sound::reverb(self) = 0.0f;
+    world_sound::near_distance(self) = 0.0f;
     i32(self + 0xC) = -100;
-    i32(self + 0x80) = 0x409FF0;
-    f32(self + 0x88) = 1.0f;
-    i32(self + 0x90) = 1;
-    f32(self) = 1.0f;
-    f32(self + 4) = 1.0f;
-    i32(self + 0x58) = 1;
-    i32(self + 0x68) = 1;
-    i32(self + 0x64) = 1;
-    f32(self + 0x18) = 1.0f;
-    i32(self + 0x30) = 1;
-    i32(self + 0x34) = 1;
-    i32(self + 0x38) = 1;
-    i32(self + 0x8C) = 1;
+    sound::kind(self) = 0x409FF0;
+    world_sound::far_distance(self) = 1.0f;
+    world_sound::far_changed(self) = 1;
+    sound::pitch(self) = 1.0f;
+    sound::volume(self) = 1.0f;
+    sound::asks_play(self) = 1;
+    sound::pitch_changed(self) = 1;
+    sound::volume_changed(self) = 1;
+    sound::loudest(self) = 1.0f;
+    sound::front_back_changed(self) = 1;
+    sound::balance_changed(self) = 1;
+    sound::reverb_changed(self) = 1;
+    world_sound::near_changed(self) = 1;
     v33 = call(f_0023A948, 0x238A50, v28, b, c);
-    i32(self + 8) = v33;
+    sound::voice(self) = v33;
     if (v33 != 0) {
-        call(f_0023A760, 0x238A64, i32(0x3D21B8), self);
-        v41 = i32(self + 8);
+        call(f_0023A760, 0x238A64, sound_manager::manager(), self);
+        v41 = sound::voice(self);
         if (v41 != 0) {
             r47 = call_f_at(i32(i32(v41) + 0x58), 0x238A80, v41);
             goto L238A90;
@@ -818,8 +819,8 @@ static void decomp_00238968(void) {
     r47 = 0.0f;
 L238A90:
     i32(self + 0xC) = d;
-    f32(self + 0x20) = r47;
-    i32(self + 0x80) = 0x409FD8;
+    sound::rank(self) = r47;
+    sound::kind(self) = 0x409FD8;
     return ret(self);
 }
 DECOMP_PORT(00238968, 0)
@@ -832,33 +833,33 @@ static void decomp_00238AC8(void) {
     const int32_t c = arg(2);
     int32_t v30;
     int32_t v48;
-    if (i32(self + 0x64) != 0) {
-        int32_t v13 = i32(self + 8);
-        i32(self + 0x64) = 0;
-        call_at(i32(i32(v13) + 0x30), 0x238B08, v13, b, c, Num(f32(self + 4)));
+    if (sound::volume_changed(self) != 0) {
+        int32_t v13 = sound::voice(self);
+        sound::volume_changed(self) = 0;
+        call_at(i32(i32(v13) + 0x30), 0x238B08, v13, b, c, Num(sound::volume(self)));
     }
-    if (i32(self + 0x68) == 0) {
-        v30 = i32(self + 0x80);
+    if (sound::pitch_changed(self) == 0) {
+        v30 = sound::kind(self);
     } else {
-        int32_t v22 = i32(self + 8);
-        i32(self + 0x68) = 0;
-        call_at(i32(i32(v22) + 0x2C), 0x238B2C, v22, Num(f32(self)));
-        v30 = i32(self + 0x80);
+        int32_t v22 = sound::voice(self);
+        sound::pitch_changed(self) = 0;
+        call_at(i32(i32(v22) + 0x2C), 0x238B2C, v22, Num(sound::pitch(self)));
+        v30 = sound::kind(self);
     }
     call_at(i32(v30 + 0x10), 0x238B44, self, b, c);
-    if (i32(self + 0x8C) == 0) {
-        v48 = i32(self + 0x90);
+    if (world_sound::near_changed(self) == 0) {
+        v48 = world_sound::far_changed(self);
     } else {
-        int32_t v40 = i32(self + 8);
-        i32(self + 0x8C) = 0;
-        call_at(i32(i32(v40) + 0x38), 0x238B68, v40, Num(f32(self + 0x84)));
-        v48 = i32(self + 0x90);
+        int32_t v40 = sound::voice(self);
+        world_sound::near_changed(self) = 0;
+        call_at(i32(i32(v40) + 0x38), 0x238B68, v40, Num(world_sound::near_distance(self)));
+        v48 = world_sound::far_changed(self);
     }
     if (v48 != 0) {
-        int32_t v50 = i32(self + 8);
+        int32_t v50 = sound::voice(self);
         int32_t v52 = i32(v50);
-        i32(self + 0x90) = 0;
-        v48 = call_at(i32(v52 + 0x3C), 0x238B90, v50, Num(f32(self + 0x88)));
+        world_sound::far_changed(self) = 0;
+        v48 = call_at(i32(v52 + 0x3C), 0x238B90, v50, Num(world_sound::far_distance(self)));
     }
     return ret(v48);
 }
@@ -870,50 +871,50 @@ static void decomp_00238BA8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    i32(self + 0x80) = 0x40A020;
+    sound::kind(self) = 0x40A020;
     call(f_003A7C70, 0x238BE8, self + 0x3C, b, 0xC);
     i8(self + 0x48) = 0;
-    int32_t v25 = i32(0x3D21B8);
-    i32(self + 8) = 0;
-    i32(self + 0x4C) = c;
-    i32(self + 0x54) = 0;
-    i32(self + 0x50) = 0;
-    i32(self + 0x60) = 0;
-    i32(self + 0x5C) = 0;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
+    int32_t v25 = sound_manager::manager();
+    sound::voice(self) = 0;
+    sound::family(self) = c;
+    sound::asks_loop(self) = 0;
+    sound::holds(self) = 0;
+    sound::asks_end(self) = 0;
+    sound::asks_stop(self) = 0;
+    sound::is_audible(self) = 0;
+    sound::is_playing(self) = 0;
+    sound::priority(self) = 0.0f;
+    sound::rank(self) = 0.0f;
     i32(self + 0x6C) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x2C) = 0;
-    i32(self + 0x84) = 0;
+    sound::front_back(self) = 0.0f;
+    sound::balance(self) = 0.0f;
+    sound::reverb(self) = 0.0f;
+    world_sound::near_distance(self) = 0.0f;
     i32(self + 0xC) = -100;
-    i32(self + 0x80) = 0x409FF0;
-    f32(self + 0x88) = 1.0f;
-    i32(self + 0x90) = 1;
-    f32(self) = 1.0f;
-    f32(self + 4) = 1.0f;
-    i32(self + 0x58) = 1;
-    i32(self + 0x68) = 1;
-    i32(self + 0x64) = 1;
-    f32(self + 0x18) = 1.0f;
-    i32(self + 0x30) = 1;
-    i32(self + 0x34) = 1;
-    i32(self + 0x38) = 1;
-    i32(self + 0x8C) = 1;
+    sound::kind(self) = 0x409FF0;
+    world_sound::far_distance(self) = 1.0f;
+    world_sound::far_changed(self) = 1;
+    sound::pitch(self) = 1.0f;
+    sound::volume(self) = 1.0f;
+    sound::asks_play(self) = 1;
+    sound::pitch_changed(self) = 1;
+    sound::volume_changed(self) = 1;
+    sound::loudest(self) = 1.0f;
+    sound::front_back_changed(self) = 1;
+    sound::balance_changed(self) = 1;
+    sound::reverb_changed(self) = 1;
+    world_sound::near_changed(self) = 1;
     int32_t v30 = call(f_0023A948, 0x238C88, v25, b, c);
-    i32(self + 8) = v30;
+    sound::voice(self) = v30;
     if (v30 != 0) {
-        call(f_0023A760, 0x238C9C, i32(0x3D21B8), self);
-        int32_t v38 = i32(self + 8);
+        call(f_0023A760, 0x238C9C, sound_manager::manager(), self);
+        int32_t v38 = sound::voice(self);
         if (v38 != 0) {
-            f32(self + 0x20) = call_f_at(i32(i32(v38) + 0x58), 0x238CB8, v38);
+            sound::rank(self) = call_f_at(i32(i32(v38) + 0x58), 0x238CB8, v38);
             return ret(self);
         }
     }
-    f32(self + 0x20) = 0.0f;
+    sound::rank(self) = 0.0f;
     return ret(self);
 }
 DECOMP_PORT(00238BA8, 0)
@@ -926,50 +927,50 @@ static void decomp_00238CF0(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     const int32_t e = arg(4);
-    i32(self + 0x80) = 0x40A020;
+    sound::kind(self) = 0x40A020;
     call(f_003A7C70, 0x238D40, self + 0x3C, b, 0xC);
     i8(self + 0x48) = 0;
-    int32_t v31 = i32(0x3D21B8);
+    int32_t v31 = sound_manager::manager();
     i32(self + 0x8C) = d;
     i32(self + 0x90) = e;
-    i32(self + 8) = 0;
-    i32(self + 0x4C) = c;
-    i32(self + 0x54) = 0;
-    i32(self + 0x50) = 0;
-    i32(self + 0x60) = 0;
-    i32(self + 0x5C) = 0;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
+    sound::voice(self) = 0;
+    sound::family(self) = c;
+    sound::asks_loop(self) = 0;
+    sound::holds(self) = 0;
+    sound::asks_end(self) = 0;
+    sound::asks_stop(self) = 0;
+    sound::is_audible(self) = 0;
+    sound::is_playing(self) = 0;
+    sound::priority(self) = 0.0f;
+    sound::rank(self) = 0.0f;
     i32(self + 0x6C) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x2C) = 0;
+    sound::front_back(self) = 0.0f;
+    sound::balance(self) = 0.0f;
+    sound::reverb(self) = 0.0f;
     i32(self + 0x88) = 0;
     i32(self + 0xC) = -100;
-    f32(self + 0x18) = 1.0f;
-    i32(self + 0x80) = 0x40A008;
+    sound::loudest(self) = 1.0f;
+    sound::kind(self) = 0x40A008;
     i32(self + 0x84) = 1;
-    f32(self) = 1.0f;
-    f32(self + 4) = 1.0f;
-    i32(self + 0x58) = 1;
-    i32(self + 0x68) = 1;
-    i32(self + 0x64) = 1;
-    i32(self + 0x30) = 1;
-    i32(self + 0x34) = 1;
-    i32(self + 0x38) = 1;
+    sound::pitch(self) = 1.0f;
+    sound::volume(self) = 1.0f;
+    sound::asks_play(self) = 1;
+    sound::pitch_changed(self) = 1;
+    sound::volume_changed(self) = 1;
+    sound::front_back_changed(self) = 1;
+    sound::balance_changed(self) = 1;
+    sound::reverb_changed(self) = 1;
     int32_t v36 = call(f_0023AAF0, 0x238DE0, v31, b, c);
-    i32(self + 8) = v36;
+    sound::voice(self) = v36;
     if (v36 != 0) {
-        call(f_0023A768, 0x238DF4, i32(0x3D21B8), self);
-        int32_t v44 = i32(self + 8);
+        call(f_0023A768, 0x238DF4, sound_manager::manager(), self);
+        int32_t v44 = sound::voice(self);
         if (v44 != 0) {
-            f32(self + 0x20) = call_f_at(i32(i32(v44) + 0x58), 0x238E10, v44);
+            sound::rank(self) = call_f_at(i32(i32(v44) + 0x58), 0x238E10, v44);
             return ret(self);
         }
     }
-    f32(self + 0x20) = 0.0f;
+    sound::rank(self) = 0.0f;
     return ret(self);
 }
 DECOMP_PORT(00238CF0, 0)
@@ -978,10 +979,10 @@ DECOMP_PORT(00238CF0, 0)
 static void decomp_00238E50(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
-    int32_t v6 = i32(0x3D2260);
-    i32(0x3D2264) = 0;
+    int32_t v6 = sound_pools::first_free_3d();
+    sound_pools::free_3d_count() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x238E80, v6, 3);
-    i32(0x3D2260) = 0;
+    sound_pools::first_free_3d() = 0;
     return ret(v2);
 }
 DECOMP_PORT(00238E50, 0)
@@ -990,16 +991,16 @@ DECOMP_PORT(00238E50, 0)
 static void decomp_00238E98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x238EB4, i32(0x3D2260), self);
-    int32_t v13 = i32(0x3D2264) - 1;
-    i32(0x3D2264) = v13;
+    call(f_0012FBC0, 0x238EB4, sound_pools::first_free_3d(), self);
+    int32_t v13 = sound_pools::free_3d_count() - 1;
+    sound_pools::free_3d_count() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3D2260);
+        int32_t v14 = sound_pools::first_free_3d();
         if (v14 == 0) {
-            i32(0x3D2260) = 0;
+            sound_pools::first_free_3d() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x238EE4, v14, 3);
-            i32(0x3D2260) = 0;
+            sound_pools::first_free_3d() = 0;
         }
     }
     return ret(v13);
@@ -1009,13 +1010,13 @@ DECOMP_PORT(00238E98, 0)
 // Sound3DNewAgain
 static void decomp_00238EF8(void) {
     Frame frame(0x40);
-    if (i32(0x3D2264) == 0) {
+    if (sound_pools::free_3d_count() == 0) {
         int32_t v13 = call(f_0012E870, 0x238F30, 0x24, 0x409F78 /* "Sound3D::pool" */);
-        i32(0x3D2260) = call(f_0012FCF0, 0x238F44, v13, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
+        sound_pools::first_free_3d() = call(f_0012FCF0, 0x238F44, v13, 0x409F78 /* "Sound3D::pool" */, 0x138, 0x94);
     }
-    int32_t v24 = call(f_0012FBE0, 0x238F58, i32(0x3D2260));
-    int32_t v28 = i32(0x3D2264);
-    if (v24 != 0) i32(0x3D2264) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x238F58, sound_pools::first_free_3d());
+    int32_t v28 = sound_pools::free_3d_count();
+    if (v24 != 0) sound_pools::free_3d_count() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(00238EF8, 0)
@@ -1027,18 +1028,18 @@ static void decomp_00238F88(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     int32_t v30;
-    if (i32(self + 0x64) != 0) {
-        int32_t v13 = i32(self + 8);
-        i32(self + 0x64) = 0;
-        call_at(i32(i32(v13) + 0x30), 0x238FC8, v13, b, c, Num(f32(self + 4)));
+    if (sound::volume_changed(self) != 0) {
+        int32_t v13 = sound::voice(self);
+        sound::volume_changed(self) = 0;
+        call_at(i32(i32(v13) + 0x30), 0x238FC8, v13, b, c, Num(sound::volume(self)));
     }
-    if (i32(self + 0x68) == 0) {
-        v30 = i32(self + 0x80);
+    if (sound::pitch_changed(self) == 0) {
+        v30 = sound::kind(self);
     } else {
-        int32_t v22 = i32(self + 8);
-        i32(self + 0x68) = 0;
-        call_at(i32(i32(v22) + 0x2C), 0x238FEC, v22, Num(f32(self)));
-        v30 = i32(self + 0x80);
+        int32_t v22 = sound::voice(self);
+        sound::pitch_changed(self) = 0;
+        call_at(i32(i32(v22) + 0x2C), 0x238FEC, v22, Num(sound::pitch(self)));
+        v30 = sound::kind(self);
     }
     return ret(call_at(i32(v30 + 0x10), 0x239004, self, b, c));
 }
@@ -1050,27 +1051,27 @@ static void decomp_00239020(void) {
     const int32_t self = arg(0);
     int32_t v15;
     int32_t v24;
-    if (i32(self + 0x30) == 0) {
-        v15 = i32(self + 0x34);
+    if (sound::front_back_changed(self) == 0) {
+        v15 = sound::balance_changed(self);
     } else {
-        int32_t v7 = i32(self + 8);
-        i32(self + 0x30) = 0;
-        call_at(i32(i32(v7) + 0x40), 0x239054, v7, Num(f32(self + 0x24)));
-        v15 = i32(self + 0x34);
+        int32_t v7 = sound::voice(self);
+        sound::front_back_changed(self) = 0;
+        call_at(i32(i32(v7) + 0x40), 0x239054, v7, Num(sound::front_back(self)));
+        v15 = sound::balance_changed(self);
     }
     if (v15 == 0) {
-        v24 = i32(self + 0x38);
+        v24 = sound::reverb_changed(self);
     } else {
-        int32_t v16 = i32(self + 8);
-        i32(self + 0x34) = 0;
-        call_at(i32(i32(v16) + 0x44), 0x239078, v16, Num(f32(self + 0x28)));
-        v24 = i32(self + 0x38);
+        int32_t v16 = sound::voice(self);
+        sound::balance_changed(self) = 0;
+        call_at(i32(i32(v16) + 0x44), 0x239078, v16, Num(sound::balance(self)));
+        v24 = sound::reverb_changed(self);
     }
     if (v24 != 0) {
-        int32_t v26 = i32(self + 8);
+        int32_t v26 = sound::voice(self);
         int32_t v28 = i32(v26);
-        i32(self + 0x38) = 0;
-        v24 = call_at(i32(v28 + 0x48), 0x2390A0, v26, Num(f32(self + 0x2C)));
+        sound::reverb_changed(self) = 0;
+        v24 = call_at(i32(v28 + 0x48), 0x2390A0, v26, Num(sound::reverb(self)));
     }
     return ret(v24);
 }
@@ -1095,33 +1096,33 @@ static void decomp_00239110(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    i32(self + 0x80) = 0x40A020;
+    sound::kind(self) = 0x40A020;
     call(f_003A7C70, 0x239140, self + 0x3C, b, 0xC);
     i32(self + 0xC) = -100;
-    i32(self + 0x4C) = c;
-    f32(self + 0x18) = 1.0f;
-    i32(self + 0x38) = 1;
+    sound::family(self) = c;
+    sound::loudest(self) = 1.0f;
+    sound::reverb_changed(self) = 1;
     i8(self + 0x48) = 0;
-    i32(self + 8) = 0;
-    f32(self) = 1.0f;
-    f32(self + 4) = 1.0f;
-    i32(self + 0x54) = 0;
-    i32(self + 0x50) = 0;
-    i32(self + 0x58) = 1;
-    i32(self + 0x60) = 0;
-    i32(self + 0x5C) = 0;
-    i32(self + 0x68) = 1;
-    i32(self + 0x64) = 1;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
+    sound::voice(self) = 0;
+    sound::pitch(self) = 1.0f;
+    sound::volume(self) = 1.0f;
+    sound::asks_loop(self) = 0;
+    sound::holds(self) = 0;
+    sound::asks_play(self) = 1;
+    sound::asks_end(self) = 0;
+    sound::asks_stop(self) = 0;
+    sound::pitch_changed(self) = 1;
+    sound::volume_changed(self) = 1;
+    sound::is_audible(self) = 0;
+    sound::is_playing(self) = 0;
+    sound::priority(self) = 0.0f;
+    sound::rank(self) = 0.0f;
     i32(self + 0x6C) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x30) = 1;
-    i32(self + 0x28) = 0;
-    i32(self + 0x34) = 1;
-    i32(self + 0x2C) = 0;
+    sound::front_back(self) = 0.0f;
+    sound::front_back_changed(self) = 1;
+    sound::balance(self) = 0.0f;
+    sound::balance_changed(self) = 1;
+    sound::reverb(self) = 0.0f;
     return ret_f(1.0f, self);
 }
 DECOMP_PORT(00239110, kDiffFloatRet)
@@ -1150,7 +1151,7 @@ DECOMP_PORT(002391D0, 0)
 
 // SoundListenerCount
 static void decomp_00239258(void) {
-    return ret(i32(i32(0x3D21B8) + 0xC));
+    return ret(i32(sound_manager::manager() + 0xC));
 }
 DECOMP_PORT(00239258, 0)
 
@@ -1205,21 +1206,21 @@ DECOMP_PORT(00239370, 0)
 
 // SoundThreadPause
 static void decomp_002393A8(void) {
-    i32(i32(0x3D21B8) + 4) = 0;
+    i32(sound_manager::manager() + 4) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002393A8, 0)
 
 // SoundThreadGo
 static void decomp_002393B8(void) {
-    i32(i32(0x3D21B8) + 4) = 1;
+    i32(sound_manager::manager() + 4) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002393B8, kDiffNoResult)
 
 // SoundIsOn
 static void decomp_002393D0(void) {
-    return ret(i32(0x3D21B8) != 0);
+    return ret(sound_manager::manager() != 0);
 }
 DECOMP_PORT(002393D0, 0)
 
@@ -1287,16 +1288,16 @@ static void decomp_00239468(void) {
     const int32_t b = arg(1);
     int32_t v10 = call(f_002377B8, 0x239488, self, 0);
     if ((b & 1) != 0) {
-        call(f_0012FBC0, 0x2394A0, i32(0x3D2260), self);
-        v10 = i32(0x3D2264) - 1;
-        i32(0x3D2264) = v10;
+        call(f_0012FBC0, 0x2394A0, sound_pools::first_free_3d(), self);
+        v10 = sound_pools::free_3d_count() - 1;
+        sound_pools::free_3d_count() = v10;
         if (v10 == 0) {
-            int32_t v23 = i32(0x3D2260);
+            int32_t v23 = sound_pools::first_free_3d();
             if (v23 == 0) {
-                i32(0x3D2260) = 0;
+                sound_pools::first_free_3d() = 0;
             } else {
                 v10 = call_at(i32(i32(v23 + 0x20) + 8), 0x2394D0, v23, 3);
-                i32(0x3D2260) = 0;
+                sound_pools::first_free_3d() = 0;
             }
         }
     }
@@ -3043,7 +3044,7 @@ DECOMP_PORT(0023B608, 0)
 static void decomp_0023B690(void) {
     Frame frame(0x40);
     call(f_00137940, 0x23B6BC, 4, 0x40A298 /* "effects_volume" */, 0x3D2278);
-    call(f_0023C010, 0x23B6CC, Num(f32(0x3D2278)));
+    call(f_0023C010, 0x23B6CC, Num(sound_volume::effects()));
     call(f_00137838, 0x23B6E0, 4, 0x40A2A8 /* "quality" */, 0x3D2280);
     call(f_0023BFF0, 0x23B6E8, i32(0x3D2280));
     call(f_00137838, 0x23B6FC, 4, 0x40A2B0 /* "sound_mode" */, 0x3D2284);
@@ -3055,7 +3056,7 @@ DECOMP_PORT(0023B690, 0)
 static void decomp_0023B718(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    i32(0x496660) = 0;
+    sound_volume::source_count() = 0;
     if (self != 0) {
         call(f_003A5FD0, 0x23B750, 0x496600, 0, 0x20);
         int32_t v16 = i32(0x496618);
@@ -3086,14 +3087,14 @@ static void decomp_0023B828(void) {
     const int32_t self = arg(0);
     int32_t v49;
     int32_t i = 0;
-    if (i32(0x496660) > 0) {
+    if (sound_volume::source_count() > 0) {
         int32_t v23 = i * 8;
         for (;;) {
             int32_t v27 = v23 + 0x496620;
             if (i32(v23 + 0x496624) != 0) call(f_00331DF0, 0x23B8AC, 0x40A300 /* "mixer: "%s" never destroyed their volume handle" */, i32(v27 + 4));
             ++i;
             v23 = i * 8;
-            if (i >= i32(0x496660)) break;
+            if (i >= sound_volume::source_count()) break;
         }
     }
     if (self != 0) {
@@ -3115,7 +3116,7 @@ static void decomp_0023B828(void) {
         }
     }
     call(f_001377C0, 0x23B93C, 4, 0x40A2F0 /* "mixer" */, i32(0x49661C));
-    call(f_001378A8, 0x23B950, 4, 0x40A298 /* "effects_volume" */, Num(f32(0x3D2278)));
+    call(f_001378A8, 0x23B950, 4, 0x40A298 /* "effects_volume" */, Num(sound_volume::effects()));
     call(f_001377C0, 0x23B964, 4, 0x40A2A8 /* "quality" */, i32(0x3D2280));
     call(f_001377C0, 0x23B978, 4, 0x40A2B0 /* "sound_mode" */, i32(0x3D2284));
     return tail(frame, f_001373C0, i32(0x3D2288), 0x23B690);
@@ -3219,7 +3220,7 @@ static void decomp_0023BC78(void) {
     int32_t v20;
     r2 = 1.0f;
     v3 = 0x496620;
-    v4 = i32(0x496660);
+    v4 = sound_volume::source_count();
     v5 = v4;
     if (v4 > 0) {
         v7 = (0 - v5) & 3;
@@ -3276,24 +3277,24 @@ static void decomp_0023BD58(void) {
     const Num x0 = arg_f(0);
     int32_t v21;
     if (self != 0) {
-        int32_t v8 = i32(0x496660);
+        int32_t v8 = sound_volume::source_count();
         v10 = 0x3D0000;
         f32(self) = max(0.0f, min(x0, 1.0f));
         int32_t i = 0;
-        Num r12 = f32(0x3D2278);
+        Num r12 = sound_volume::effects();
         if (v8 <= 0) {
-            f32(0x3D227C) = r12;
+            sound_volume::all() = r12;
         } else {
             int32_t v14 = i * 8;
             for (;;) {
                 int32_t v16 = v14 + 0x496620;
-                int32_t v19 = i32(0x496660);
+                int32_t v19 = sound_volume::source_count();
                 if (i32(v16 + 4) != 0) r12 *= f32(v16);
                 ++i;
                 v21 = i < v19;
                 v14 = i * 8;
                 if (v21 == 0) {
-                    f32(0x3D227C) = r12;
+                    sound_volume::all() = r12;
                     return ret(v21);
                 }
             }
@@ -3322,12 +3323,12 @@ static void decomp_0023BDE0(void) {
     v1 = i32(self);
     if (v1 != 0) {
         i32(v1 + 4) = 0;
-        v4 = i32(0x496660);
+        v4 = sound_volume::source_count();
         if (v4 > 0 && i32(v4 * 8 + 0x49661C) == 0) {
             for (;;) {
                 v11 = 0x496620;
-                v12 = i32(0x496660);
-                i32(0x496660) = v12 - 1;
+                v12 = sound_volume::source_count();
+                sound_volume::source_count() = v12 - 1;
                 if (v12 - 1 <= 0) break;
                 v16 = i32(v11 + v12 * 8 - 0xC);
                 v11 = 0x496620;
@@ -3341,7 +3342,7 @@ static void decomp_0023BDE0(void) {
         }
         v1 = i32(v11 + 0x40);
 L23BE58:
-        r18 = f32(0x3D2278);
+        r18 = sound_volume::effects();
         if (v1 > 0) {
             v19 = v1;
             v21 = (0 - v19) & 3;
@@ -3389,7 +3390,7 @@ L23BEDC:
             goto L23BEDC;
         }
 L23BF24:
-        f32(0x3D227C) = r18;
+        sound_volume::all() = r18;
         i32(self) = 0;
     }
     return ret(v1);
@@ -3399,10 +3400,10 @@ DECOMP_PORT(0023BDE0, kDiffNoResult)
 // VolumeSourceAdd
 static void decomp_0023BF38(void) {
     const int32_t self = arg(0);
-    int32_t v2 = i32(0x496660);
+    int32_t v2 = sound_volume::source_count();
     int32_t v4 = 0;
     if ((uint32_t)v2 < (uint32_t)8) {
-        i32(0x496660) = v2 + 1;
+        sound_volume::source_count() = v2 + 1;
         v4 = v2 * 8 + 0x496620;
         i32(v4 + 4) = self;
         f32(v4) = 1.0f;
@@ -3451,16 +3452,16 @@ static void decomp_0023C010(void) {
     Frame frame(0x20);
     const Num x0 = arg_f(0);
     Num r9 = max(0.0f, min(x0, 1.0f));
-    f32(0x3D2278) = r9;
+    sound_volume::effects() = r9;
     call(f_001378A8, 0x23C04C, 4, 0x40A298 /* "effects_volume" */, r9);
-    Num r19 = f32(0x3D2278);
-    int32_t v21 = i32(0x496660);
+    Num r19 = sound_volume::effects();
+    int32_t v21 = sound_volume::source_count();
     int32_t i = 0;
     if (v21 > 0) {
         int32_t v24 = i * 8;
         for (;;) {
             int32_t v26 = v24 + 0x496620;
-            int32_t v29 = i32(0x496660);
+            int32_t v29 = sound_volume::source_count();
             if (i32(v26 + 4) != 0) r19 *= f32(v26);
             ++i;
             v21 = i < v29;
@@ -3468,14 +3469,14 @@ static void decomp_0023C010(void) {
             if (v21 == 0) break;
         }
     }
-    f32(0x3D227C) = r19;
+    sound_volume::all() = r19;
     return ret(v21);
 }
 DECOMP_PORT(0023C010, 0)
 
 // SoundMasterVolume
 static void decomp_0023C0C0(void) {
-    return ret_f(f32(0x3D227C), 0x3D0000);
+    return ret_f(sound_volume::all(), 0x3D0000);
 }
 DECOMP_PORT(0023C0C0, kDiffFloatRet | kDiffNoResult)
 

@@ -6,6 +6,7 @@
 // Called by: widgets_events, widgets_more, widgets, menu_save_names, widgets_scroll, menu_movies, paint_shop, menu_main, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00270C10(void), f_00271420(void), f_00271490(void), f_00271A28(void), f_00271D08(void), f_00271D50(void), f_00272548(void);
@@ -547,6 +548,6 @@ DECOMP_PORT(00273720, 0)
 
 // UiLayoutItemValue
 static void decomp_00273758(void) {
-    return ret(i32(0x3D7408));
+    return ret(ui_state::layout_value());
 }
 DECOMP_PORT(00273758, 0)

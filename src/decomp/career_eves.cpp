@@ -8,6 +8,7 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/career_save.h"
 
 extern "C" {
 void f_00109E08(void), f_00109E40(void), f_0010AF28(void), f_00119290(void), f_00124F60(void), f_00124F78(void), f_00124F90(void);
@@ -31,7 +32,7 @@ static void decomp_002E4560(void) {
     i32(frame.sp + 0x20) = v16;
     int32_t v25 = call_at(i32(i32(v16) + 8), 0x2E45BC, v16, 0x41F1C8 /* "career_eves" */);
     f32(0x4AE4B8) = call_f_at(i32(i32(v25) + 0x28), 0x2E45E0, v25, 0x41F1D8 /* "purse_multiplier" */, Num(1.0f));
-    i32(0x4AB150) = 0;
+    career_lists::eve_count() = 0;
     for (;;) {
         call(f_003A7068, 0x2E4608, frame.sp, 0x41F1F0 /* "eve%d" */, v9);
         int32_t v54 = call_at(i32(i32(v25) + 0x54), 0x2E461C, v25, frame.sp);
@@ -39,7 +40,7 @@ static void decomp_002E4560(void) {
             v70 = v9 + 1;
         } else {
             int32_t v61 = 0;
-            if (i32(0x4AB150) >= 0x28) {
+            if (career_lists::eve_count() >= 0x28) {
                 call(f_00331DF0, 0x2E4648, 0x41F1F8 /* "cinfo: Too many eves in career (more than %d)!" */, 0x28, 0x420000 /* "Allocated:" */);
                 v61 = 0;
             }
@@ -54,14 +55,14 @@ static void decomp_002E4560(void) {
                         v102 = i32(v54);
                     }
                     int32_t v121 = call_at(i32(v102 + 0x1C), 0x2E4714, v54, 0x41F278 /* "min_rank" */);
-                    int32_t v126 = i32(0x4AB150);
+                    int32_t v126 = career_lists::eve_count();
                     int32_t v130 = 0 >= v121 - 1 ? 0 : v121 - 1;
                     int32_t v139 = i32(i32(v54) + 0x1C);
                     i32(v126 * 0xC + 0x4AB15C) = 0x62 >= v130 ? v130 : 0x63;
                     int32_t v143 = call_at(v139, 0x2E4760, v54, 0x41F288 /* "max_rank" */, v126 * 0xC + 0x4AB158);
-                    int32_t v150 = i32(0x4AB150);
+                    int32_t v150 = career_lists::eve_count();
                     int32_t v151 = 0 >= v143 - 1 ? 0 : v143 - 1;
-                    i32(0x4AB150) = v150 + 1;
+                    career_lists::eve_count() = v150 + 1;
                     i32(v150 * 0xC + 0x4AB160) = 0x62 >= v151 ? v151 : 0x63;
                     break;
                 }
@@ -71,7 +72,7 @@ static void decomp_002E4560(void) {
                     ++v68;
                 } else {
                     v61 = 1;
-                    i32(i32(0x4AB150) * 0xC + 0x4AB158) = v68;
+                    i32(career_lists::eve_count() * 0xC + 0x4AB158) = v68;
                     ++v68;
                 }
             }
@@ -312,7 +313,7 @@ static void decomp_002E4DF0(void) {
     int32_t v37;
     int32_t v43;
     int32_t v4 = 0x63;
-    int32_t v20 = i32(0x4AB150);
+    int32_t v20 = career_lists::eve_count();
     for (;;) {
         int32_t i = 0;
         int32_t j = 0;
@@ -327,13 +328,13 @@ static void decomp_002E4DF0(void) {
                 int32_t v29 = j * 4;
                 ++i;
                 if (i32(v28 + 4) < v4) {
-                    v37 = i32(0x4AB150);
+                    v37 = career_lists::eve_count();
                 } else {
-                    v37 = i32(0x4AB150);
+                    v37 = career_lists::eve_count();
                     if (i32(v28 + 8) < v4) {
                         ++j;
                         i32(frame.sp + v29) = i32(v28);
-                        v37 = i32(0x4AB150);
+                        v37 = career_lists::eve_count();
                     }
                 }
                 v26 = i * 0xC;
@@ -360,7 +361,7 @@ static void decomp_002E4DF0(void) {
             }
             v4 = v23;
         }
-        v20 = i32(0x4AB150);
+        v20 = career_lists::eve_count();
         if (v4 <= 0) return ret(v20);
     }
 }
@@ -529,7 +530,7 @@ DECOMP_PORT(002E51F8, 0)
 
 // CareerEveCount
 static void decomp_002E5238(void) {
-    return ret(i32(0x4AB150));
+    return ret(career_lists::eve_count());
 }
 DECOMP_PORT(002E5238, 0)
 
@@ -539,15 +540,15 @@ static void decomp_002E5248(void) {
     const int32_t self = arg(0);
     int32_t v14;
     int32_t i = 0;
-    if (i32(0x4AB150) > 0) {
+    if (career_lists::eve_count() > 0) {
         for (;;) {
             v14 = i * 0xC + 0x4AB158;
             ++i;
             if (i32(v14) == self) return ret(v14);
-            if (i >= i32(0x4AB150)) break;
+            if (i >= career_lists::eve_count()) break;
         }
     }
-    call(f_00331DF0, 0x2E52A4, 0x41F188 /* "cinfo: Couldn't find eve %d in my list (of %d)" */, self, i32(0x4AB150));
+    call(f_00331DF0, 0x2E52A4, 0x41F188 /* "cinfo: Couldn't find eve %d in my list (of %d)" */, self, career_lists::eve_count());
     v14 = 0;
     return ret(v14);
 }
@@ -650,7 +651,7 @@ static void decomp_002E5328(void) {
             v38 = v39 * 2 - 1 - v36;
         }
         v49 = 1;
-        v52 = i32(v38 * 0x44 + i32(0x3D93E8) + 4);
+        v52 = i32(v38 * 0x44 + career_lists::away_challenges() + 4);
         i32(frame.sp + 0x80) = v41;
         i32(frame.sp + 0x90) = v35;
         v54 = call(f_00128AF0, 0x2E5444, v52);
@@ -763,29 +764,29 @@ static void decomp_002E55B0(void) {
         }
         v40 = v23 * 0x10;
 L2E5660:
-        v44 = i32(0x4AE4D4);
+        v44 = career_lists::challenge_is_home();
         if (i32(v26 + v40) != 1) {
-            v72 = i32(0x4AE4D0);
+            v72 = career_lists::challenge();
             if (v44 == 0) {
-                call(f_002E0E10, 0x2E56FC, i32(0x4AE4D0));
-                call(f_002E1D48, 0x2E571C, i32(i32(0x4AE4D0) * 0x44 + i32(0x3D93E8) + 8));
+                call(f_002E0E10, 0x2E56FC, career_lists::challenge());
+                call(f_002E1D48, 0x2E571C, i32(career_lists::challenge() * 0x44 + career_lists::away_challenges() + 8));
             } else {
-                call(f_002E1D48, 0x2E56EC, i32(v72 * 0x44 + i32(0x3D93F0) + 8));
+                call(f_002E1D48, 0x2E56EC, i32(v72 * 0x44 + career_lists::home_challenges() + 8));
             }
         } else {
             if (v44 == 0) {
-                call(f_002E0E40, 0x2E56A0, i32(0x4AE4D0));
-                v54 = i32(0x4AE4D0) * 0x44;
-                v55 = i32(0x3D93E8);
+                call(f_002E0E40, 0x2E56A0, career_lists::challenge());
+                v54 = career_lists::challenge() * 0x44;
+                v55 = career_lists::away_challenges();
             } else {
-                call(f_002E0CC0, 0x2E5680, i32(0x4AE4D0));
-                v54 = i32(0x4AE4D0) * 0x44;
-                v55 = i32(0x3D93F0);
+                call(f_002E0CC0, 0x2E5680, career_lists::challenge());
+                v54 = career_lists::challenge() * 0x44;
+                v55 = career_lists::home_challenges();
             }
             call(f_002E1D60, 0x2E56C0, i32(v54 + v55 + 8));
         }
     }
-    i32(0x4AE4D0) = -1;
+    career_lists::challenge() = -1;
     return ret(-1);
 }
 DECOMP_PORT(002E55B0, kDiffNoResult)

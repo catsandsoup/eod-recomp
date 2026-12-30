@@ -4,6 +4,7 @@
 // Called by: announcer, announcer_events, voices, announcer_facts.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/announcer.h"
 
 extern "C" {
 void f_00120C50(void), f_00120DA8(void), f_0012DC30(void), f_0012EDC0(void), f_0012F4F0(void), f_001BBED0(void), f_001BBEE8(void);
@@ -19,7 +20,7 @@ using namespace decomp_lang;
 static void decomp_00262090(void) {
     Frame frame(0xC0);
     int32_t v17;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40BD48);
     uint64_t v10 = u64(0x40BD50);
     u64(frame.sp) = u64(0x40BD40);
@@ -43,15 +44,15 @@ static void decomp_00262090(void) {
     u64(frame.sp + 0x40) = u64(v17);
     u64(frame.sp + 0x48) = v20;
     u64(frame.sp + 0x50) = v21;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
         u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
         u64(frame.sp + 0x90) = u64(frame.sp + 0x50);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x2621C4, frame.sp, 2, frame.sp + 0x80);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x2621C4, frame.sp, 2, frame.sp + 0x80);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = 0x12B;
+    announcer::node() = 0x12B;
     return ret(0x12B);
 }
 DECOMP_PORT(00262090, 0)
@@ -60,18 +61,18 @@ DECOMP_PORT(00262090, 0)
 static void decomp_002621F8(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0x113;
+                announcer::node() = 0x113;
                 return ret(0x113);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0x110;
+    announcer::node() = 0x110;
     return ret(0x110);
 }
 DECOMP_PORT(002621F8, 0)
@@ -80,17 +81,17 @@ DECOMP_PORT(002621F8, 0)
 static void decomp_00262278(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0x10F;
+        announcer::node() = 0x10F;
         return ret_f(r3, 0x10F);
     }
-    i32(0x3D22B0) = 0x112;
+    announcer::node() = 0x112;
     return ret_f(r3, 0x112);
 }
 DECOMP_PORT(00262278, kDiffFloatRet)
 
 // AnnounceNode268Go
 static void decomp_002622B0(void) {
-    i32(0x3D22B0) = 0x10E;
+    announcer::node() = 0x10E;
     return ret(0x10E);
 }
 DECOMP_PORT(002622B0, 0)
@@ -99,22 +100,22 @@ DECOMP_PORT(002622B0, 0)
 static void decomp_002622C0(void) {
     Frame frame(0x10);
     int32_t v19;
-    int32_t v6 = i32(0x3D22C4);
-    int32_t v7 = i32(0x3D609C);
-    int32_t v8 = i32(0x3D606C);
+    int32_t v6 = announcer::car_places();
+    int32_t v7 = announcer_facts::accident_other_car();
+    int32_t v8 = announcer_facts::accident_car();
     if (call(f_00258080, 0x2622FC, (uint32_t)u8(v6 + v8) >= (uint32_t)u8(v6 + v7) ? v7 : v8) == 0) {
         v19 = 0x108;
     } else {
         v19 = 0x107;
     }
-    i32(0x3D22B0) = v19;
+    announcer::node() = v19;
     return ret(v19);
 }
 DECOMP_PORT(002622C0, 0)
 
 // AnnounceNode258Go
 static void decomp_00262320(void) {
-    i32(0x3D22B0) = 0x121;
+    announcer::node() = 0x121;
     return ret(0x121);
 }
 DECOMP_PORT(00262320, 0)
@@ -123,10 +124,10 @@ DECOMP_PORT(00262320, 0)
 static void decomp_00262330(void) {
     Num r4 = f32(0x3D60D0);
     if (!(2.6599998f < r4)) {
-        i32(0x3D22B0) = 0x102;
+        announcer::node() = 0x102;
         return ret_f(r4, 0x102);
     }
-    i32(0x3D22B0) = 0x109;
+    announcer::node() = 0x109;
     return ret_f(r4, 0x109);
 }
 DECOMP_PORT(00262330, kDiffFloatRet)
@@ -135,12 +136,12 @@ DECOMP_PORT(00262330, kDiffFloatRet)
 static void decomp_00262370(void) {
     Frame frame(0x20);
     int32_t v15;
-    if (call(f_00258080, 0x26238C, i32(0x3D606C)) == 0 && call(f_00258080, 0x26239C, i32(0x3D609C)) == 0) {
+    if (call(f_00258080, 0x26238C, announcer_facts::accident_car()) == 0 && call(f_00258080, 0x26239C, announcer_facts::accident_other_car()) == 0) {
         v15 = 0x101;
     } else {
         v15 = 0x106;
     }
-    i32(0x3D22B0) = v15;
+    announcer::node() = v15;
     return ret(v15);
 }
 DECOMP_PORT(00262370, 0)
@@ -149,18 +150,18 @@ DECOMP_PORT(00262370, 0)
 static void decomp_002623C8(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0x104;
+                announcer::node() = 0x104;
                 return ret(0x104);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0xFF;
+    announcer::node() = 0xFF;
     return ret(0xFF);
 }
 DECOMP_PORT(002623C8, 0)
@@ -169,28 +170,28 @@ DECOMP_PORT(002623C8, 0)
 static void decomp_00262448(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0xFE;
+        announcer::node() = 0xFE;
         return ret_f(r3, 0xFE);
     }
-    i32(0x3D22B0) = 0x103;
+    announcer::node() = 0x103;
     return ret_f(r3, 0x103);
 }
 DECOMP_PORT(00262448, kDiffFloatRet)
 
 // AnnounceNode252Check
 static void decomp_00262480(void) {
-    if (i32(0x3D6068) != 0xB) {
-        i32(0x3D22B0) = 0x12D;
+    if (announcer_facts::accident_kind() != 0xB) {
+        announcer::node() = 0x12D;
         return ret(0x12D);
     }
-    i32(0x3D22B0) = 0x115;
+    announcer::node() = 0x115;
     return ret(0x115);
 }
 DECOMP_PORT(00262480, 0)
 
 // AnnounceNode251Go
 static void decomp_002624B0(void) {
-    i32(0x3D22B0) = 0xFC;
+    announcer::node() = 0xFC;
     return ret(0xFC);
 }
 DECOMP_PORT(002624B0, 0)
@@ -199,7 +200,7 @@ DECOMP_PORT(002624B0, 0)
 static void decomp_002624C0(void) {
     Frame frame(0xC0);
     int32_t v17;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40BC68);
     uint64_t v10 = u64(0x40BC70);
     u64(frame.sp) = u64(0x40BC60);
@@ -223,15 +224,15 @@ static void decomp_002624C0(void) {
     u64(frame.sp + 0x40) = u64(v17);
     u64(frame.sp + 0x48) = v20;
     u64(frame.sp + 0x50) = v21;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
         u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
         u64(frame.sp + 0x90) = u64(frame.sp + 0x50);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x2625F4, frame.sp, 2, frame.sp + 0x80);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x2625F4, frame.sp, 2, frame.sp + 0x80);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(002624C0, 0)
@@ -253,7 +254,7 @@ static void decomp_00262628(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40BC60) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -263,15 +264,15 @@ static void decomp_00262628(void) {
             u64(frame.sp + 0x100) = u64(v28);
             u64(frame.sp + 0x108) = v31;
             u64(frame.sp + 0x110) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0x140) = u64(frame.sp + 0x100);
                 u64(frame.sp + 0x148) = u64(frame.sp + 0x108);
                 u64(frame.sp + 0x150) = u64(frame.sp + 0x110);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x2627A0, frame.sp, 8, frame.sp + 0x140);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x2627A0, frame.sp, 8, frame.sp + 0x140);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -295,7 +296,7 @@ static void decomp_002627D8(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40BB60) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -305,15 +306,15 @@ static void decomp_002627D8(void) {
             u64(frame.sp + 0x60) = u64(v28);
             u64(frame.sp + 0x68) = v31;
             u64(frame.sp + 0x70) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xA0) = u64(frame.sp + 0x60);
                 u64(frame.sp + 0xA8) = u64(frame.sp + 0x68);
                 u64(frame.sp + 0xB0) = u64(frame.sp + 0x70);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x262950, frame.sp, 3, frame.sp + 0xA0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x262950, frame.sp, 3, frame.sp + 0xA0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0xF9;
+            announcer::node() = 0xF9;
             return ret(0xF9);
         }
     }
@@ -324,7 +325,7 @@ DECOMP_PORT(002627D8, 0)
 static void decomp_00262988(void) {
     Frame frame(0xC0);
     int32_t v17;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40BAC8);
     uint64_t v10 = u64(0x40BAD0);
     u64(frame.sp) = u64(0x40BAC0);
@@ -348,15 +349,15 @@ static void decomp_00262988(void) {
     u64(frame.sp + 0x40) = u64(v17);
     u64(frame.sp + 0x48) = v20;
     u64(frame.sp + 0x50) = v21;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
         u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
         u64(frame.sp + 0x90) = u64(frame.sp + 0x50);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x262ABC, frame.sp, 2, frame.sp + 0x80);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x262ABC, frame.sp, 2, frame.sp + 0x80);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = 0x12B;
+    announcer::node() = 0x12B;
     return ret(0x12B);
 }
 DECOMP_PORT(00262988, 0)
@@ -365,15 +366,15 @@ DECOMP_PORT(00262988, 0)
 static void decomp_00262AF0(void) {
     Frame frame(0x10);
     int32_t v19;
-    int32_t v6 = i32(0x3D22C4);
-    int32_t v7 = i32(0x3D609C);
-    int32_t v8 = i32(0x3D606C);
+    int32_t v6 = announcer::car_places();
+    int32_t v7 = announcer_facts::accident_other_car();
+    int32_t v8 = announcer_facts::accident_car();
     if (call(f_00258080, 0x262B2C, (uint32_t)u8(v6 + v8) >= (uint32_t)u8(v6 + v7) ? v7 : v8) == 0) {
         v19 = 0xF7;
     } else {
         v19 = 0xF6;
     }
-    i32(0x3D22B0) = v19;
+    announcer::node() = v19;
     return ret(v19);
 }
 DECOMP_PORT(00262AF0, 0)
@@ -395,7 +396,7 @@ static void decomp_00262B50(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40BAC0) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -405,15 +406,15 @@ static void decomp_00262B50(void) {
             u64(frame.sp + 0xC0) = u64(v28);
             u64(frame.sp + 0xC8) = v31;
             u64(frame.sp + 0xD0) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0x100) = u64(frame.sp + 0xC0);
                 u64(frame.sp + 0x108) = u64(frame.sp + 0xC8);
                 u64(frame.sp + 0x110) = u64(frame.sp + 0xD0);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x262CC8, frame.sp, 6, frame.sp + 0x100);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x262CC8, frame.sp, 6, frame.sp + 0x100);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -437,7 +438,7 @@ static void decomp_00262D00(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40BA00) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -447,15 +448,15 @@ static void decomp_00262D00(void) {
             u64(frame.sp + 0x80) = u64(v28);
             u64(frame.sp + 0x88) = v31;
             u64(frame.sp + 0x90) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xC0) = u64(frame.sp + 0x80);
                 u64(frame.sp + 0xC8) = u64(frame.sp + 0x88);
                 u64(frame.sp + 0xD0) = u64(frame.sp + 0x90);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x262E78, frame.sp, 4, frame.sp + 0xC0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x262E78, frame.sp, 4, frame.sp + 0xC0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -466,10 +467,10 @@ DECOMP_PORT(00262D00, 0)
 static void decomp_00262EB0(void) {
     Num r4 = f32(0x3D60D0);
     if (!(2.6599998f <= r4)) {
-        i32(0x3D22B0) = 0xF2;
+        announcer::node() = 0xF2;
         return ret_f(r4, 0xF2);
     }
-    i32(0x3D22B0) = 0xF8;
+    announcer::node() = 0xF8;
     return ret_f(r4, 0xF8);
 }
 DECOMP_PORT(00262EB0, kDiffFloatRet)
@@ -478,12 +479,12 @@ DECOMP_PORT(00262EB0, kDiffFloatRet)
 static void decomp_00262EF0(void) {
     Frame frame(0x20);
     int32_t v15;
-    if (call(f_00258080, 0x262F0C, i32(0x3D606C)) == 0 && call(f_00258080, 0x262F1C, i32(0x3D609C)) == 0) {
+    if (call(f_00258080, 0x262F0C, announcer_facts::accident_car()) == 0 && call(f_00258080, 0x262F1C, announcer_facts::accident_other_car()) == 0) {
         v15 = 0xF1;
     } else {
         v15 = 0xF5;
     }
-    i32(0x3D22B0) = v15;
+    announcer::node() = v15;
     return ret(v15);
 }
 DECOMP_PORT(00262EF0, 0)
@@ -492,10 +493,10 @@ DECOMP_PORT(00262EF0, 0)
 static void decomp_00262F48(void) {
     Num r4 = f32(0x3D60D0);
     if (!(r4 < 2.6599998f)) {
-        i32(0x3D22B0) = 0xF0;
+        announcer::node() = 0xF0;
         return ret_f(r4, 0xF0);
     }
-    i32(0x3D22B0) = 0xF4;
+    announcer::node() = 0xF4;
     return ret_f(r4, 0xF4);
 }
 DECOMP_PORT(00262F48, kDiffFloatRet)
@@ -504,17 +505,17 @@ DECOMP_PORT(00262F48, kDiffFloatRet)
 static void decomp_00262F88(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0xEF;
+        announcer::node() = 0xEF;
         return ret_f(r3, 0xEF);
     }
-    i32(0x3D22B0) = 0xF3;
+    announcer::node() = 0xF3;
     return ret_f(r3, 0xF3);
 }
 DECOMP_PORT(00262F88, kDiffFloatRet)
 
 // AnnounceNode237Go
 static void decomp_00262FC0(void) {
-    i32(0x3D22B0) = 0xEE;
+    announcer::node() = 0xEE;
     return ret(0xEE);
 }
 DECOMP_PORT(00262FC0, 0)
@@ -536,7 +537,7 @@ static void decomp_00262FD0(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B980) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -546,15 +547,15 @@ static void decomp_00262FD0(void) {
             u64(frame.sp + 0xA0) = u64(v28);
             u64(frame.sp + 0xA8) = v31;
             u64(frame.sp + 0xB0) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xE0) = u64(frame.sp + 0xA0);
                 u64(frame.sp + 0xE8) = u64(frame.sp + 0xA8);
                 u64(frame.sp + 0xF0) = u64(frame.sp + 0xB0);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263148, frame.sp, 5, frame.sp + 0xE0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263148, frame.sp, 5, frame.sp + 0xE0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -565,7 +566,7 @@ DECOMP_PORT(00262FD0, 0)
 static void decomp_00263180(void) {
     Frame frame(0xC0);
     int32_t v17;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40B8A8);
     uint64_t v10 = u64(0x40B8B0);
     u64(frame.sp) = u64(0x40B8A0);
@@ -589,15 +590,15 @@ static void decomp_00263180(void) {
     u64(frame.sp + 0x40) = u64(v17);
     u64(frame.sp + 0x48) = v20;
     u64(frame.sp + 0x50) = v21;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
         u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
         u64(frame.sp + 0x90) = u64(frame.sp + 0x50);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x2632B4, frame.sp, 2, frame.sp + 0x80);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x2632B4, frame.sp, 2, frame.sp + 0x80);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = 0x12B;
+    announcer::node() = 0x12B;
     return ret(0x12B);
 }
 DECOMP_PORT(00263180, 0)
@@ -619,7 +620,7 @@ static void decomp_002632E8(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B880) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -629,15 +630,15 @@ static void decomp_002632E8(void) {
             u64(frame.sp + 0x80) = u64(v28);
             u64(frame.sp + 0x88) = v31;
             u64(frame.sp + 0x90) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xC0) = u64(frame.sp + 0x80);
                 u64(frame.sp + 0xC8) = u64(frame.sp + 0x88);
                 u64(frame.sp + 0xD0) = u64(frame.sp + 0x90);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263460, frame.sp, 4, frame.sp + 0xC0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263460, frame.sp, 4, frame.sp + 0xC0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -646,12 +647,12 @@ DECOMP_PORT(002632E8, 0)
 
 // AnnounceNode231Check
 static void decomp_00263498(void) {
-    int32_t v2 = i32(0x4A0CF0);
-    if ((v2 + (int32_t)((uint32_t)v2 >> 0x1F)) >> 1 >= i32(0x3D7264)) {
-        i32(0x3D22B0) = 0xE8;
+    int32_t v2 = announcer::lap_count();
+    if ((v2 + (int32_t)((uint32_t)v2 >> 0x1F)) >> 1 >= announcer::laps_to_go()) {
+        announcer::node() = 0xE8;
         return ret(0xE8);
     }
-    i32(0x3D22B0) = 0xEC;
+    announcer::node() = 0xEC;
     return ret(0xEC);
 }
 DECOMP_PORT(00263498, 0)
@@ -660,18 +661,18 @@ DECOMP_PORT(00263498, 0)
 static void decomp_002634D8(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0xEA;
+                announcer::node() = 0xEA;
                 return ret(0xEA);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0xE6;
+    announcer::node() = 0xE6;
     return ret(0xE6);
 }
 DECOMP_PORT(002634D8, 0)
@@ -680,28 +681,28 @@ DECOMP_PORT(002634D8, 0)
 static void decomp_00263558(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0x13B;
+        announcer::node() = 0x13B;
         return ret_f(r3, 0x13B);
     }
-    i32(0x3D22B0) = 0xE9;
+    announcer::node() = 0xE9;
     return ret_f(r3, 0xE9);
 }
 DECOMP_PORT(00263558, kDiffFloatRet)
 
 // AnnounceNode227Check
 static void decomp_00263590(void) {
-    if (i32(0x3D6068) != 0xB) {
-        i32(0x3D22B0) = 0x12F;
+    if (announcer_facts::accident_kind() != 0xB) {
+        announcer::node() = 0x12F;
         return ret(0x12F);
     }
-    i32(0x3D22B0) = 0x115;
+    announcer::node() = 0x115;
     return ret(0x115);
 }
 DECOMP_PORT(00263590, 0)
 
 // AnnounceNode226Go
 static void decomp_002635C0(void) {
-    i32(0x3D22B0) = 0xE3;
+    announcer::node() = 0xE3;
     return ret(0xE3);
 }
 DECOMP_PORT(002635C0, 0)
@@ -710,7 +711,7 @@ DECOMP_PORT(002635C0, 0)
 static void decomp_002635D0(void) {
     Frame frame(0xA0);
     int32_t v13;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40B7A8);
     uint64_t v10 = u64(0x40B7B0);
     u64(frame.sp) = u64(0x40B7A0);
@@ -727,15 +728,15 @@ static void decomp_002635D0(void) {
     u64(frame.sp + 0x20) = u64(v13);
     u64(frame.sp + 0x28) = v16;
     u64(frame.sp + 0x30) = v17;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x60) = u64(frame.sp + 0x20);
         u64(frame.sp + 0x68) = u64(frame.sp + 0x28);
         u64(frame.sp + 0x70) = u64(frame.sp + 0x30);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x2636C4, frame.sp, 1, frame.sp + 0x60);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x2636C4, frame.sp, 1, frame.sp + 0x60);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = 0x12B;
+    announcer::node() = 0x12B;
     return ret(0x12B);
 }
 DECOMP_PORT(002635D0, 0)
@@ -744,7 +745,7 @@ DECOMP_PORT(002635D0, 0)
 static void decomp_002636F8(void) {
     Frame frame(0xA0);
     int32_t v13;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40B788);
     uint64_t v10 = u64(0x40B790);
     u64(frame.sp) = u64(0x40B780);
@@ -761,15 +762,15 @@ static void decomp_002636F8(void) {
     u64(frame.sp + 0x20) = u64(v13);
     u64(frame.sp + 0x28) = v16;
     u64(frame.sp + 0x30) = v17;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x60) = u64(frame.sp + 0x20);
         u64(frame.sp + 0x68) = u64(frame.sp + 0x28);
         u64(frame.sp + 0x70) = u64(frame.sp + 0x30);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x2637EC, frame.sp, 1, frame.sp + 0x60);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x2637EC, frame.sp, 1, frame.sp + 0x60);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = 0x12B;
+    announcer::node() = 0x12B;
     return ret(0x12B);
 }
 DECOMP_PORT(002636F8, 0)
@@ -791,7 +792,7 @@ static void decomp_00263820(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B780) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -801,15 +802,15 @@ static void decomp_00263820(void) {
             u64(frame.sp + 0x60) = u64(v28);
             u64(frame.sp + 0x68) = v31;
             u64(frame.sp + 0x70) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xA0) = u64(frame.sp + 0x60);
                 u64(frame.sp + 0xA8) = u64(frame.sp + 0x68);
                 u64(frame.sp + 0xB0) = u64(frame.sp + 0x70);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263998, frame.sp, 3, frame.sp + 0xA0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263998, frame.sp, 3, frame.sp + 0xA0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -833,7 +834,7 @@ static void decomp_002639D0(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B720) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -843,15 +844,15 @@ static void decomp_002639D0(void) {
             u64(frame.sp + 0x60) = u64(v28);
             u64(frame.sp + 0x68) = v31;
             u64(frame.sp + 0x70) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xA0) = u64(frame.sp + 0x60);
                 u64(frame.sp + 0xA8) = u64(frame.sp + 0x68);
                 u64(frame.sp + 0xB0) = u64(frame.sp + 0x70);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263B48, frame.sp, 3, frame.sp + 0xA0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263B48, frame.sp, 3, frame.sp + 0xA0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -860,12 +861,12 @@ DECOMP_PORT(002639D0, 0)
 
 // AnnounceNode220Check
 static void decomp_00263B80(void) {
-    int32_t v2 = i32(0x4A0CF0);
-    if ((v2 + (int32_t)((uint32_t)v2 >> 0x1F)) >> 1 >= i32(0x3D7264)) {
-        i32(0x3D22B0) = 0xDD;
+    int32_t v2 = announcer::lap_count();
+    if ((v2 + (int32_t)((uint32_t)v2 >> 0x1F)) >> 1 >= announcer::laps_to_go()) {
+        announcer::node() = 0xDD;
         return ret(0xDD);
     }
-    i32(0x3D22B0) = 0xE1;
+    announcer::node() = 0xE1;
     return ret(0xE1);
 }
 DECOMP_PORT(00263B80, 0)
@@ -874,18 +875,18 @@ DECOMP_PORT(00263B80, 0)
 static void decomp_00263BC0(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0xE0;
+                announcer::node() = 0xE0;
                 return ret(0xE0);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0xDC;
+    announcer::node() = 0xDC;
     return ret(0xDC);
 }
 DECOMP_PORT(00263BC0, 0)
@@ -894,28 +895,28 @@ DECOMP_PORT(00263BC0, 0)
 static void decomp_00263C40(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0xDA;
+        announcer::node() = 0xDA;
         return ret_f(r3, 0xDA);
     }
-    i32(0x3D22B0) = 0xDE;
+    announcer::node() = 0xDE;
     return ret_f(r3, 0xDE);
 }
 DECOMP_PORT(00263C40, kDiffFloatRet)
 
 // AnnounceNode216Check
 static void decomp_00263C78(void) {
-    if (i32(0x3D6068) != 0xB) {
-        i32(0x3D22B0) = 0x143;
+    if (announcer_facts::accident_kind() != 0xB) {
+        announcer::node() = 0x143;
         return ret(0x143);
     }
-    i32(0x3D22B0) = 0x115;
+    announcer::node() = 0x115;
     return ret(0x115);
 }
 DECOMP_PORT(00263C78, 0)
 
 // AnnounceNode215Go
 static void decomp_00263CA8(void) {
-    i32(0x3D22B0) = 0xD8;
+    announcer::node() = 0xD8;
     return ret(0xD8);
 }
 DECOMP_PORT(00263CA8, 0)
@@ -937,7 +938,7 @@ static void decomp_00263CB8(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B600) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -947,15 +948,15 @@ static void decomp_00263CB8(void) {
             u64(frame.sp + 0xA0) = u64(v28);
             u64(frame.sp + 0xA8) = v31;
             u64(frame.sp + 0xB0) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xE0) = u64(frame.sp + 0xA0);
                 u64(frame.sp + 0xE8) = u64(frame.sp + 0xA8);
                 u64(frame.sp + 0xF0) = u64(frame.sp + 0xB0);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263E30, frame.sp, 5, frame.sp + 0xE0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263E30, frame.sp, 5, frame.sp + 0xE0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -979,7 +980,7 @@ static void decomp_00263E68(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B560) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -989,15 +990,15 @@ static void decomp_00263E68(void) {
             u64(frame.sp + 0x60) = u64(v28);
             u64(frame.sp + 0x68) = v31;
             u64(frame.sp + 0x70) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xA0) = u64(frame.sp + 0x60);
                 u64(frame.sp + 0xA8) = u64(frame.sp + 0x68);
                 u64(frame.sp + 0xB0) = u64(frame.sp + 0x70);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x263FE0, frame.sp, 3, frame.sp + 0xA0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x263FE0, frame.sp, 3, frame.sp + 0xA0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -1021,7 +1022,7 @@ static void decomp_00264018(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B4A0) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -1031,15 +1032,15 @@ static void decomp_00264018(void) {
             u64(frame.sp + 0x60) = u64(v28);
             u64(frame.sp + 0x68) = v31;
             u64(frame.sp + 0x70) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xA0) = u64(frame.sp + 0x60);
                 u64(frame.sp + 0xA8) = u64(frame.sp + 0x68);
                 u64(frame.sp + 0xB0) = u64(frame.sp + 0x70);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x264190, frame.sp, 3, frame.sp + 0xA0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x264190, frame.sp, 3, frame.sp + 0xA0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -1063,7 +1064,7 @@ static void decomp_002641C8(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B440) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -1073,15 +1074,15 @@ static void decomp_002641C8(void) {
             u64(frame.sp + 0xA0) = u64(v28);
             u64(frame.sp + 0xA8) = v31;
             u64(frame.sp + 0xB0) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xE0) = u64(frame.sp + 0xA0);
                 u64(frame.sp + 0xE8) = u64(frame.sp + 0xA8);
                 u64(frame.sp + 0xF0) = u64(frame.sp + 0xB0);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x264340, frame.sp, 5, frame.sp + 0xE0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x264340, frame.sp, 5, frame.sp + 0xE0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = 0x12B;
+            announcer::node() = 0x12B;
             return ret(0x12B);
         }
     }
@@ -1093,24 +1094,24 @@ static void decomp_00264378(void) {
     Frame frame(0x10);
     int32_t v16;
     int32_t v4 = call(f_0023E7B8, 0x264388, 1);
-    if ((i32(0x3D606C) == v4 || i32(0x3D609C) == v4) && call(f_00120C50, 0x2643B4) > 0) {
+    if ((announcer_facts::accident_car() == v4 || announcer_facts::accident_other_car() == v4) && call(f_00120C50, 0x2643B4) > 0) {
         v16 = 0xD5;
     } else {
         v16 = 0xD0;
     }
-    i32(0x3D22B0) = v16;
+    announcer::node() = v16;
     return ret(v16);
 }
 DECOMP_PORT(00264378, 0)
 
 // AnnounceNode205Check
 static void decomp_002643D8(void) {
-    int32_t v3 = i32(0x3D22C4);
-    if (u8(v3 + i32(0x3D606C)) != 1 && u8(v3 + i32(0x3D609C)) != 1) {
-        i32(0x3D22B0) = 0xCE;
+    int32_t v3 = announcer::car_places();
+    if (u8(v3 + announcer_facts::accident_car()) != 1 && u8(v3 + announcer_facts::accident_other_car()) != 1) {
+        announcer::node() = 0xCE;
         return ret(0xCE);
     }
-    i32(0x3D22B0) = 0xD3;
+    announcer::node() = 0xD3;
     return ret(0xD3);
 }
 DECOMP_PORT(002643D8, 0)
@@ -1119,18 +1120,18 @@ DECOMP_PORT(002643D8, 0)
 static void decomp_00264430(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0xD2;
+                announcer::node() = 0xD2;
                 return ret(0xD2);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0xCD;
+    announcer::node() = 0xCD;
     return ret(0xCD);
 }
 DECOMP_PORT(00264430, 0)
@@ -1139,28 +1140,28 @@ DECOMP_PORT(00264430, 0)
 static void decomp_002644B0(void) {
     Num r3 = f32(0x3D60D0);
     if (!(r3 < 1.0f)) {
-        i32(0x3D22B0) = 0xCC;
+        announcer::node() = 0xCC;
         return ret_f(r3, 0xCC);
     }
-    i32(0x3D22B0) = 0xD1;
+    announcer::node() = 0xD1;
     return ret_f(r3, 0xD1);
 }
 DECOMP_PORT(002644B0, kDiffFloatRet)
 
 // AnnounceNode202Check
 static void decomp_002644E8(void) {
-    if (i32(0x3D6068) != 0xB) {
-        i32(0x3D22B0) = 0xCB;
+    if (announcer_facts::accident_kind() != 0xB) {
+        announcer::node() = 0xCB;
         return ret(0xCB);
     }
-    i32(0x3D22B0) = 0x115;
+    announcer::node() = 0x115;
     return ret(0x115);
 }
 DECOMP_PORT(002644E8, 0)
 
 // AnnounceNode201Go
 static void decomp_00264518(void) {
-    i32(0x3D22B0) = 0xCA;
+    announcer::node() = 0xCA;
     return ret(0xCA);
 }
 DECOMP_PORT(00264518, 0)
@@ -1170,13 +1171,13 @@ static void decomp_00264528(void) {
     Frame frame(0x10);
     int32_t v18;
     int32_t v4 = call(f_0023E7B8, 0x264538, 1);
-    int32_t v9 = i32(0x3D22C4);
-    if ((uint32_t)u8(v9 + v4) >= (uint32_t)u8(v9 + i32(0x3D6048))) {
+    int32_t v9 = announcer::car_places();
+    if ((uint32_t)u8(v9 + v4) >= (uint32_t)u8(v9 + announcer_facts::car())) {
         v18 = 0xC7;
     } else {
         v18 = 0x4C;
     }
-    i32(0x3D22B0) = v18;
+    announcer::node() = v18;
     return ret(v18);
 }
 DECOMP_PORT(00264528, 0)
@@ -1190,7 +1191,7 @@ static void decomp_00264580(void) {
     } else {
         v7 = 0x3F;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(00264580, 0)
@@ -1204,7 +1205,7 @@ static void decomp_002645B8(void) {
     } else {
         v7 = 0x3E;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(002645B8, 0)
@@ -1218,120 +1219,120 @@ static void decomp_002645F0(void) {
     } else {
         v7 = 0x3B;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(002645F0, 0)
 
 // AnnounceNode129Check
 static void decomp_00264628(void) {
-    if (i32(0x3D7264) != 0) {
-        i32(0x3D22B0) = 0x62;
+    if (announcer::laps_to_go() != 0) {
+        announcer::node() = 0x62;
         return ret(0x62);
     }
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(00264628, 0)
 
 // AnnounceNode128Check
 static void decomp_00264650(void) {
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        i32(0x3D22B0) = 0x69;
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        announcer::node() = 0x69;
         return ret(0x69);
     }
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(00264650, 0)
 
 // AnnounceNode127Check
 static void decomp_00264690(void) {
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        i32(0x3D22B0) = 0x68;
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        announcer::node() = 0x68;
         return ret(0x68);
     }
-    i32(0x3D22B0) = 0x80;
+    announcer::node() = 0x80;
     return ret(0x80);
 }
 DECOMP_PORT(00264690, 0)
 
 // AnnounceNode126Check
 static void decomp_002646D0(void) {
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        i32(0x3D22B0) = 0x65;
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        announcer::node() = 0x65;
         return ret(0x65);
     }
-    i32(0x3D22B0) = 0x7F;
+    announcer::node() = 0x7F;
     return ret(0x7F);
 }
 DECOMP_PORT(002646D0, 0)
 
 // AnnounceNode125Check
 static void decomp_00264710(void) {
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        i32(0x3D22B0) = 0x6A;
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        announcer::node() = 0x6A;
         return ret(0x6A);
     }
-    i32(0x3D22B0) = 0x7E;
+    announcer::node() = 0x7E;
     return ret(0x7E);
 }
 DECOMP_PORT(00264710, 0)
 
 // AnnounceNode124Check
 static void decomp_00264750(void) {
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        i32(0x3D22B0) = 0x23;
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        announcer::node() = 0x23;
         return ret(0x23);
     }
-    i32(0x3D22B0) = 0x41;
+    announcer::node() = 0x41;
     return ret(0x41);
 }
 DECOMP_PORT(00264750, 0)
 
 // AnnounceNode123Check
 static void decomp_00264790(void) {
-    Num r12 = to_float(quotient(i32(0x3D7264), i32(0x4A0CF0)));
+    Num r12 = to_float(quotient(announcer::laps_to_go(), announcer::lap_count()));
     Num r13 = 1.0f - r12;
     if (0.25f <= r13) {
         r12 = 0.75f;
         if (r13 <= 0.75f) {
-            i32(0x3D22B0) = 0x80;
+            announcer::node() = 0x80;
             return ret_f(r12, 0x80);
         }
     }
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret_f(r12, -1);
 }
 DECOMP_PORT(00264790, kDiffFloatRet)
 
 // AnnounceNode122Go
 static void decomp_00264810(void) {
-    i32(0x3D22B0) = 0x65;
+    announcer::node() = 0x65;
     return ret(0x65);
 }
 DECOMP_PORT(00264810, 0)
 
 // AnnounceNode117Check
 static void decomp_00264820(void) {
-    int32_t v3 = u8(0x4A0CED);
+    int32_t v3 = announcer::car_count();
     Num r11 = to_float(v3) * 0.25f;
-    if (u8(i32(0x3D22C4) + i32(0x3D6048)) < v3 - to_int(r11)) {
-        i32(0x3D22B0) = 0x77;
+    if (u8(announcer::car_places() + announcer_facts::car()) < v3 - to_int(r11)) {
+        announcer::node() = 0x77;
         return ret_f(r11, 0x77);
     }
-    i32(0x3D22B0) = 0x76;
+    announcer::node() = 0x76;
     return ret_f(r11, 0x76);
 }
 DECOMP_PORT(00264820, kDiffFloatRet)
 
 // AnnounceNode113Check
 static void decomp_00264890(void) {
-    if ((uint32_t)u8(i32(0x3D22C4) + i32(0x3D6048)) >= (uint32_t)6) {
-        i32(0x3D22B0) = 0x73;
+    if ((uint32_t)u8(announcer::car_places() + announcer_facts::car()) >= (uint32_t)6) {
+        announcer::node() = 0x73;
         return ret(0x73);
     }
-    i32(0x3D22B0) = 0x72;
+    announcer::node() = 0x72;
     return ret(0x72);
 }
 DECOMP_PORT(00264890, 0)
@@ -1340,30 +1341,30 @@ DECOMP_PORT(00264890, 0)
 static void decomp_002648D0(void) {
     Frame frame(0x10);
     int32_t v9;
-    if (call(f_00258080, 0x2648E8, i32(0x3D604C)) == 0) {
+    if (call(f_00258080, 0x2648E8, announcer_facts::other_car()) == 0) {
         v9 = 0x6F;
     } else {
         v9 = 0x6E;
     }
-    i32(0x3D22B0) = v9;
+    announcer::node() = v9;
     return ret(v9);
 }
 DECOMP_PORT(002648D0, 0)
 
 // AnnounceNode107Check
 static void decomp_00264910(void) {
-    if (u8(i32(0x3D22C4) + i32(0x3D6048)) != 1) {
-        i32(0x3D22B0) = 0x6D;
+    if (u8(announcer::car_places() + announcer_facts::car()) != 1) {
+        announcer::node() = 0x6D;
         return ret(0x6D);
     }
-    i32(0x3D22B0) = 0x6C;
+    announcer::node() = 0x6C;
     return ret(0x6C);
 }
 DECOMP_PORT(00264910, 0)
 
 // AnnounceNode106Go
 static void decomp_00264950(void) {
-    i32(0x3D22B0) = 0x6B;
+    announcer::node() = 0x6B;
     return ret(0x6B);
 }
 DECOMP_PORT(00264950, 0)
@@ -1385,7 +1386,7 @@ static void decomp_00264960(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B350 /* "=======================CRASHCRASHCRASH======================" */) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -1395,15 +1396,15 @@ static void decomp_00264960(void) {
             u64(frame.sp + 0xA0) = u64(v28);
             u64(frame.sp + 0xA8) = v31;
             u64(frame.sp + 0xB0) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0xE0) = u64(frame.sp + 0xA0);
                 u64(frame.sp + 0xE8) = u64(frame.sp + 0xA8);
                 u64(frame.sp + 0xF0) = u64(frame.sp + 0xB0);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x264AD8, frame.sp, 5, frame.sp + 0xE0);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x264AD8, frame.sp, 5, frame.sp + 0xE0);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = -1;
+            announcer::node() = -1;
             return ret(-1);
         }
     }
@@ -1414,7 +1415,7 @@ DECOMP_PORT(00264960, 0)
 static void decomp_00264B10(void) {
     Frame frame(0xC0);
     int32_t v17;
-    int32_t v6 = i32(0x3D6124);
+    int32_t v6 = announcer::uses_copy();
     uint64_t v9 = u64(0x40B278);
     uint64_t v10 = u64(0x40B280);
     u64(frame.sp) = u64(0x40B270);
@@ -1438,15 +1439,15 @@ static void decomp_00264B10(void) {
     u64(frame.sp + 0x40) = u64(v17);
     u64(frame.sp + 0x48) = v20;
     u64(frame.sp + 0x50) = v21;
-    if (i32(0x4A15C4) == 0) {
+    if (announcer::spoke() == 0) {
         u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
         u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
         u64(frame.sp + 0x90) = u64(frame.sp + 0x50);
-        i32(0x4A15C4) = call(f_0023ECC0, 0x264C44, frame.sp, 2, frame.sp + 0x80);
-        i32(0x3D7220) = 0;
-        i32(0x4A15C0) = 0;
+        announcer::spoke() = call(f_0023ECC0, 0x264C44, frame.sp, 2, frame.sp + 0x80);
+        announcer::event() = 0;
+        announcer::walks_on() = 0;
     }
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(00264B10, 0)
@@ -1468,7 +1469,7 @@ static void decomp_00264C78(void) {
         v3 += 0x20;
         v6 += 0x20;
         if (v3 == 0x40B270) {
-            if (i32(0x3D6124) == 0) {
+            if (announcer::uses_copy() == 0) {
                 v28 = 0x3D7220;
             } else {
                 v28 = 0x4A15A8;
@@ -1478,15 +1479,15 @@ static void decomp_00264C78(void) {
             u64(frame.sp + 0x200) = u64(v28);
             u64(frame.sp + 0x208) = v31;
             u64(frame.sp + 0x210) = v32;
-            if (i32(0x4A15C4) == 0) {
+            if (announcer::spoke() == 0) {
                 u64(frame.sp + 0x240) = u64(frame.sp + 0x200);
                 u64(frame.sp + 0x248) = u64(frame.sp + 0x208);
                 u64(frame.sp + 0x250) = u64(frame.sp + 0x210);
-                i32(0x4A15C4) = call(f_0023ECC0, 0x264DF0, frame.sp, 0x10, frame.sp + 0x240);
-                i32(0x3D7220) = 0;
-                i32(0x4A15C0) = 0;
+                announcer::spoke() = call(f_0023ECC0, 0x264DF0, frame.sp, 0x10, frame.sp + 0x240);
+                announcer::event() = 0;
+                announcer::walks_on() = 0;
             }
-            i32(0x3D22B0) = -1;
+            announcer::node() = -1;
             return ret(-1);
         }
     }
@@ -1505,14 +1506,14 @@ static void decomp_00264E28(void) {
             v11 = 0x7B;
         }
     }
-    i32(0x3D22B0) = v11;
+    announcer::node() = v11;
     return ret(v11);
 }
 DECOMP_PORT(00264E28, 0)
 
 // AnnounceNode99Go
 static void decomp_00264E80(void) {
-    i32(0x3D22B0) = 0x230;
+    announcer::node() = 0x230;
     return ret(0x230);
 }
 DECOMP_PORT(00264E80, 0)
@@ -1532,14 +1533,14 @@ static void decomp_00264E90(void) {
             }
         }
     }
-    i32(0x3D22B0) = v11;
+    announcer::node() = v11;
     return ret(v11);
 }
 DECOMP_PORT(00264E90, 0)
 
 // AnnounceNode97Go
 static void decomp_00264EF8(void) {
-    i32(0x3D22B0) = 0x81;
+    announcer::node() = 0x81;
     return ret(0x81);
 }
 DECOMP_PORT(00264EF8, 0)
@@ -1548,10 +1549,10 @@ DECOMP_PORT(00264EF8, 0)
 static void decomp_00264F08(void) {
     Num r3 = f32(0x3D6058);
     if (!(700.0f < r3)) {
-        i32(0x3D22B0) = 0x60;
+        announcer::node() = 0x60;
         return ret_f(r3, 0x60);
     }
-    i32(0x3D22B0) = 0x5F;
+    announcer::node() = 0x5F;
     return ret_f(r3, 0x5F);
 }
 DECOMP_PORT(00264F08, kDiffFloatRet)
@@ -1560,10 +1561,10 @@ DECOMP_PORT(00264F08, kDiffFloatRet)
 static void decomp_00264F40(void) {
     Num r4 = f32(0x3D6058);
     if (!(1500.0f < r4)) {
-        i32(0x3D22B0) = 0x5C;
+        announcer::node() = 0x5C;
         return ret_f(r4, 0x5C);
     }
-    i32(0x3D22B0) = 0x5E;
+    announcer::node() = 0x5E;
     return ret_f(r4, 0x5E);
 }
 DECOMP_PORT(00264F40, kDiffFloatRet)
@@ -1572,10 +1573,10 @@ DECOMP_PORT(00264F40, kDiffFloatRet)
 static void decomp_00264F80(void) {
     Num r4 = f32(0x3D6058);
     if (!(0.1f < r4)) {
-        i32(0x3D22B0) = 0x5D;
+        announcer::node() = 0x5D;
         return ret_f(r4, 0x5D);
     }
-    i32(0x3D22B0) = 0x5B;
+    announcer::node() = 0x5B;
     return ret_f(r4, 0x5B);
 }
 DECOMP_PORT(00264F80, kDiffFloatRet)
@@ -1584,14 +1585,14 @@ DECOMP_PORT(00264F80, kDiffFloatRet)
 static void decomp_00264FC0(void) {
     Frame frame(0x30);
     int32_t v14;
-    if (u8(i32(0x3D22B0) * 2 + 0x4A0D59) != 1) {
-        int32_t v16 = call(f_001BC310, 0x265008, i32(0x3D6048));
+    if (u8(announcer::node() * 2 + 0x4A0D59) != 1) {
+        int32_t v16 = call(f_001BC310, 0x265008, announcer_facts::car());
         v14 = 0x22B;
-        if (u8(i32(0x3D22C4) + i32(0x3D6048)) >= v16 + 1) v14 = 0x52;
+        if (u8(announcer::car_places() + announcer_facts::car()) >= v16 + 1) v14 = 0x52;
     } else {
         v14 = 0x5A;
     }
-    i32(0x3D22B0) = v14;
+    announcer::node() = v14;
     return ret(v14);
 }
 DECOMP_PORT(00264FC0, 0)
@@ -1600,13 +1601,13 @@ DECOMP_PORT(00264FC0, 0)
 static void decomp_00265048(void) {
     Frame frame(0x20);
     int32_t v17;
-    int32_t v6 = call(f_001BC310, 0x265060, i32(0x3D6048));
-    if (v6 + 1 >= u8(i32(0x3D22C4) + i32(0x3D6048))) {
+    int32_t v6 = call(f_001BC310, 0x265060, announcer_facts::car());
+    if (v6 + 1 >= u8(announcer::car_places() + announcer_facts::car())) {
         v17 = 0x56;
     } else {
         v17 = 0x54;
     }
-    i32(0x3D22B0) = v17;
+    announcer::node() = v17;
     return ret(v17);
 }
 DECOMP_PORT(00265048, 0)
@@ -1616,13 +1617,13 @@ static void decomp_002650A8(void) {
     Frame frame(0x10);
     int32_t v18;
     int32_t v4 = call(f_0023E7B8, 0x2650B8, 1);
-    int32_t v9 = i32(0x3D22C4);
-    if ((uint32_t)u8(v9 + v4) >= (uint32_t)u8(v9 + i32(0x3D6048))) {
+    int32_t v9 = announcer::car_places();
+    if ((uint32_t)u8(v9 + v4) >= (uint32_t)u8(v9 + announcer_facts::car())) {
         v18 = 0x4E;
     } else {
         v18 = 0x4D;
     }
-    i32(0x3D22B0) = v18;
+    announcer::node() = v18;
     return ret(v18);
 }
 DECOMP_PORT(002650A8, 0)
@@ -1632,62 +1633,62 @@ static void decomp_00265100(void) {
     Frame frame(0x10);
     int32_t v19;
     int32_t v4 = call(f_0023E7B8, 0x265110, 1);
-    int32_t v9 = i32(0x3D22C4);
-    int32_t v15 = u8(v9 + v4) - u8(v9 + i32(0x3D6048));
+    int32_t v9 = announcer::car_places();
+    int32_t v15 = u8(v9 + v4) - u8(v9 + announcer_facts::car());
     if (v15 < 0) v15 = 0 - v15;
     if (v15 >= 6) {
         v19 = 0x47;
     } else {
         v19 = 0xBE;
     }
-    i32(0x3D22B0) = v19;
+    announcer::node() = v19;
     return ret(v19);
 }
 DECOMP_PORT(00265100, 0)
 
 // AnnounceNode67Go
 static void decomp_00265168(void) {
-    i32(0x3D22B0) = 0x44;
+    announcer::node() = 0x44;
     return ret(0x44);
 }
 DECOMP_PORT(00265168, 0)
 
 // AnnounceNode66Check
 static void decomp_00265178(void) {
-    int32_t v2 = i32(0x3D6048);
-    if (u8(i32(0x3D22C4) + v2) != u8(v2 + 0xC6E30)) {
-        i32(0x3D22B0) = 0x43;
+    int32_t v2 = announcer_facts::car();
+    if (u8(announcer::car_places() + v2) != u8(v2 + 0xC6E30)) {
+        announcer::node() = 0x43;
         return ret(0x43);
     }
-    i32(0x3D22B0) = 0x48;
+    announcer::node() = 0x48;
     return ret(0x48);
 }
 DECOMP_PORT(00265178, 0)
 
 // AnnounceNode65Go
 static void decomp_002651C0(void) {
-    i32(0x3D22B0) = 0x242;
+    announcer::node() = 0x242;
     return ret(0x242);
 }
 DECOMP_PORT(002651C0, 0)
 
 // AnnounceNode64Go
 static void decomp_002651D0(void) {
-    i32(0x3D22B0) = 0x61;
+    announcer::node() = 0x61;
     return ret(0x61);
 }
 DECOMP_PORT(002651D0, 0)
 
 // AnnounceNode63Go
 static void decomp_002651E0(void) {
-    i32(0x3D22B0) = 0x61;
+    announcer::node() = 0x61;
     return ret(0x61);
 }
 DECOMP_PORT(002651E0, 0)
 
 // AnnounceNode62Go
 static void decomp_002651F0(void) {
-    i32(0x3D22B0) = 0x61;
+    announcer::node() = 0x61;
     return ret(0x61);
 }
 DECOMP_PORT(002651F0, 0)
@@ -1696,13 +1697,13 @@ DECOMP_PORT(002651F0, 0)
 static void decomp_00265200(void) {
     Frame frame(0x20);
     int32_t v20;
-    int32_t v7 = call(f_001BC310, 0x26521C, i32(0x3D604C));
-    if (u8(i32(0x3D22C4) + i32(0x3D604C)) - v7 + 1 < 6) {
+    int32_t v7 = call(f_001BC310, 0x26521C, announcer_facts::other_car());
+    if (u8(announcer::car_places() + announcer_facts::other_car()) - v7 + 1 < 6) {
         v20 = 0x82;
     } else {
         v20 = 0x3D;
     }
-    i32(0x3D22B0) = v20;
+    announcer::node() = v20;
     return ret(v20);
 }
 DECOMP_PORT(00265200, 0)
@@ -1711,84 +1712,84 @@ DECOMP_PORT(00265200, 0)
 static void decomp_00265268(void) {
     Frame frame(0x20);
     int32_t v18;
-    int32_t v6 = call(f_001BC310, 0x265280, i32(0x3D6048));
-    if (v6 - (u8(i32(0x3D22C4) + i32(0x3D6048)) - 1) < 6) {
+    int32_t v6 = call(f_001BC310, 0x265280, announcer_facts::car());
+    if (v6 - (u8(announcer::car_places() + announcer_facts::car()) - 1) < 6) {
         v18 = 0x3A;
     } else {
         v18 = 0x3C;
     }
-    i32(0x3D22B0) = v18;
+    announcer::node() = v18;
     return ret(v18);
 }
 DECOMP_PORT(00265268, 0)
 
 // AnnounceNode56Go
 static void decomp_002652C8(void) {
-    i32(0x3D22B0) = 0x22D;
+    announcer::node() = 0x22D;
     return ret(0x22D);
 }
 DECOMP_PORT(002652C8, 0)
 
 // AnnounceNode55Go
 static void decomp_002652D8(void) {
-    i32(0x3D22B0) = 0x30;
+    announcer::node() = 0x30;
     return ret(0x30);
 }
 DECOMP_PORT(002652D8, 0)
 
 // AnnounceNode54Go
 static void decomp_002652E8(void) {
-    i32(0x3D22B0) = 0x37;
+    announcer::node() = 0x37;
     return ret(0x37);
 }
 DECOMP_PORT(002652E8, 0)
 
 // AnnounceNode53Go
 static void decomp_002652F8(void) {
-    i32(0x3D22B0) = 0x36;
+    announcer::node() = 0x36;
     return ret(0x36);
 }
 DECOMP_PORT(002652F8, 0)
 
 // AnnounceNode48Go
 static void decomp_00265308(void) {
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(00265308, 0)
 
 // AnnounceNode47Go
 static void decomp_00265318(void) {
-    i32(0x3D22B0) = 0x30;
+    announcer::node() = 0x30;
     return ret(0x30);
 }
 DECOMP_PORT(00265318, 0)
 
 // AnnounceNode45Go
 static void decomp_00265328(void) {
-    i32(0x3D22B0) = 0x30;
+    announcer::node() = 0x30;
     return ret(0x30);
 }
 DECOMP_PORT(00265328, 0)
 
 // AnnounceNode44Check
 static void decomp_00265338(void) {
-    if ((uint32_t)u8(i32(0x3D22C4) + i32(0x3D604C)) >= (uint32_t)(int32_t)((uint32_t)u8(0x4A0CED) >> 1)) {
-        i32(0x3D22B0) = 0xC4;
+    if ((uint32_t)u8(announcer::car_places() + announcer_facts::other_car()) >= (uint32_t)(int32_t)((uint32_t)announcer::car_count() >> 1)) {
+        announcer::node() = 0xC4;
         return ret(0xC4);
     }
-    i32(0x3D22B0) = 0xC3;
+    announcer::node() = 0xC3;
     return ret(0xC3);
 }
 DECOMP_PORT(00265338, 0)
 
 // AnnounceNode39Check
 static void decomp_00265380(void) {
-    if ((uint32_t)u8(i32(0x3D22C4) + i32(0x3D6048)) >= (uint32_t)(int32_t)((uint32_t)u8(0x4A0CED) >> 1)) {
-        i32(0x3D22B0) = 0x28;
+    if ((uint32_t)u8(announcer::car_places() + announcer_facts::car()) >= (uint32_t)(int32_t)((uint32_t)announcer::car_count() >> 1)) {
+        announcer::node() = 0x28;
         return ret(0x28);
     }
-    i32(0x3D22B0) = 0x2E;
+    announcer::node() = 0x2E;
     return ret(0x2E);
 }
 DECOMP_PORT(00265380, 0)
@@ -1797,52 +1798,52 @@ DECOMP_PORT(00265380, 0)
 static void decomp_002653C8(void) {
     int32_t v2 = u8(0xC6C80);
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0x29;
+                announcer::node() = 0x29;
                 return ret(0x29);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0x24;
+    announcer::node() = 0x24;
     return ret(0x24);
 }
 DECOMP_PORT(002653C8, 0)
 
 // AnnounceNode34Go
 static void decomp_00265448(void) {
-    i32(0x3D22B0) = 0x7C;
+    announcer::node() = 0x7C;
     return ret(0x7C);
 }
 DECOMP_PORT(00265448, 0)
 
 // AnnounceNode27Go
 static void decomp_00265458(void) {
-    i32(0x3D22B0) = -1;
+    announcer::node() = -1;
     return ret(-1);
 }
 DECOMP_PORT(00265458, 0)
 
 // AnnounceNode21Check
 static void decomp_00265468(void) {
-    int32_t v2 = i32(0x3D6048);
+    int32_t v2 = announcer_facts::car();
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0x18;
+                announcer::node() = 0x18;
                 return ret(0x18);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 0x19;
+    announcer::node() = 0x19;
     return ret(0x19);
 }
 DECOMP_PORT(00265468, 0)
@@ -1856,43 +1857,43 @@ static void decomp_002654E8(void) {
     } else {
         v7 = 0x16;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(002654E8, 0)
 
 // AnnounceNode19Check
 static void decomp_00265520(void) {
-    if (i32(0x3D7264) > 0) {
-        i32(0x3D22B0) = 0x14;
+    if (announcer::laps_to_go() > 0) {
+        announcer::node() = 0x14;
         return ret(0x14);
     }
-    i32(0x3D22B0) = 2;
+    announcer::node() = 2;
     return ret(2);
 }
 DECOMP_PORT(00265520, 0)
 
 // AnnounceNode18Go
 static void decomp_00265548(void) {
-    i32(0x3D22B0) = 0x13;
+    announcer::node() = 0x13;
     return ret(0x13);
 }
 DECOMP_PORT(00265548, 0)
 
 // AnnounceNode11Check
 static void decomp_00265558(void) {
-    if (u8(i32(0x3D22C4) + i32(0x3D6048)) != 1) {
-        i32(0x3D22B0) = 6;
+    if (u8(announcer::car_places() + announcer_facts::car()) != 1) {
+        announcer::node() = 6;
         return ret(6);
     }
-    i32(0x3D22B0) = 0x10;
+    announcer::node() = 0x10;
     return ret(0x10);
 }
 DECOMP_PORT(00265558, 0)
 
 // AnnounceNode7Go
 static void decomp_00265598(void) {
-    i32(0x3D22B0) = 8;
+    announcer::node() = 8;
     return ret(8);
 }
 DECOMP_PORT(00265598, 0)
@@ -1906,27 +1907,27 @@ static void decomp_002655A8(void) {
     } else {
         v7 = 0xC;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(002655A8, 0)
 
 // AnnounceNode5Check
 static void decomp_002655E0(void) {
-    int32_t v2 = i32(0x3D604C);
+    int32_t v2 = announcer_facts::other_car();
     int32_t i = 0;
-    if (u8(0x4A0CEC) != 0) {
+    if (announcer::player_count() != 0) {
         for (;;) {
-            int32_t v10 = u8(0x4A0CEC);
+            int32_t v10 = announcer::player_count();
             if (u8(i + 0x4A0CE8) == v2) {
-                i32(0x3D22B0) = 0xB;
+                announcer::node() = 0xB;
                 return ret(0xB);
             }
             ++i;
             if (i >= v10) break;
         }
     }
-    i32(0x3D22B0) = 6;
+    announcer::node() = 6;
     return ret(6);
 }
 DECOMP_PORT(002655E0, 0)
@@ -1940,7 +1941,7 @@ static void decomp_00265660(void) {
     } else {
         v7 = 0xA;
     }
-    i32(0x3D22B0) = v7;
+    announcer::node() = v7;
     return ret(v7);
 }
 DECOMP_PORT(00265660, 0)
@@ -1955,21 +1956,21 @@ static void decomp_00265698(void) {
     } else {
         v13 = 9;
     }
-    i32(0x3D22B0) = v13;
+    announcer::node() = v13;
     return ret(v13);
 }
 DECOMP_PORT(00265698, 0)
 
 // AnnounceNode2Go
 static void decomp_002656E0(void) {
-    i32(0x3D22B0) = 3;
+    announcer::node() = 3;
     return ret(3);
 }
 DECOMP_PORT(002656E0, 0)
 
 // AnnounceNode1Go
 static void decomp_002656F0(void) {
-    i32(0x3D22B0) = 0x384;
+    announcer::node() = 0x384;
     return ret(0x384);
 }
 DECOMP_PORT(002656F0, 0)
@@ -1995,7 +1996,7 @@ static void decomp_00265700(void) {
             u64(frame.sp + 0x28) = u64(frame.sp + 8);
             u64(frame.sp + 0x30) = u64(frame.sp + 0x10);
             v15 = call(f_0023ECC0, 0x26579C, c, d, frame.sp + 0x20);
-            i32(0x3D7220) = 0;
+            announcer::event() = 0;
         }
         i32(e) = 0;
         i32(f) = v15;
@@ -2007,11 +2008,11 @@ DECOMP_PORT(00265700, 0)
 // AccidentListClear
 static void decomp_002657C8(void) {
     const int32_t self = arg(0);
-    Num r2 = f32(0x4A0CCC);
+    Num r2 = announcer::race_time();
     i32(self + 0x3C1C) = -1;
-    f32(self + 0x3C04) = r2;
+    accident_list::since(self) = r2;
     i32(self + 0x3C14) = 0;
-    i32(self) = 0;
+    accident_list::count(self) = 0;
     i32(self + 0x3C10) = 0;
     i32(self + 0x3C18) = 0;
     return ret(-1);
@@ -2022,14 +2023,14 @@ DECOMP_PORT(002657C8, kDiffNoResult)
 static void decomp_002657F0(void) {
     const int32_t self = arg(0);
     int32_t v16;
-    if (i32(self + 0x3C0C) != 0 && 5.0f < f32(0x4A0CC8)) i32(self + 0x3C0C) = 0;
-    Num r9 = f32(self + 0x3C04);
-    Num r10 = f32(0x4A0CCC);
+    if (accident_list::is_told(self) != 0 && 5.0f < announcer::silence()) accident_list::is_told(self) = 0;
+    Num r9 = accident_list::since(self);
+    Num r10 = announcer::race_time();
     if (0.75f <= r10 - r9) {
-        v16 = i32(self + 0x3C0C);
+        v16 = accident_list::is_told(self);
     } else {
         if (!(r10 < r9)) return ret(0x4A0000);
-        v16 = i32(self + 0x3C0C);
+        v16 = accident_list::is_told(self);
     }
     if (v16 == 0) return tail(f_00265878, self);
     return tail(f_002657C8, self);
@@ -2041,21 +2042,21 @@ static void decomp_00265878(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     int32_t v8 = self;
-    if (i32(self) > 0 && i32(self + 0x3C1C) >= 0) {
+    if (accident_list::count(self) > 0 && i32(self + 0x3C1C) >= 0) {
         if (call(f_00266A78, 0x2658AC, 2) != 0) {
-            if (i32(0x4A0CA8) != 0 && i32(self) >= 0x80) {
+            if (announcer::is_race() != 0 && accident_list::count(self) >= 0x80) {
                 call(f_0023E2F8, 0x265970, 0xD, 1, 0, 0, 0, 0, 0, 0);
             } else {
                 call(f_00266FA8, 0x2658D8, self);
                 if (call(f_00266A18, 0x2658F4) != 0) {
-                    if (~i32(0x3D22B0) == 0) {
+                    if (~announcer::node() == 0) {
                         int32_t v62 = self + i32(self + 0x3C1C) * 0x78;
                         call(f_0023E2F8, 0x265944, 1, 1, 0, i32(v62 + 8), i32(v62 + 0x38), 0, 0, 0);
-                        i32(0x3D7268) = 0;
+                        announcer::is_silenced() = 0;
                     }
                 }
             }
-            i32(self + 0x3C0C) = 1;
+            accident_list::is_told(self) = 1;
         }
         v8 = self;
     }
@@ -2143,12 +2144,12 @@ static void decomp_00265990(void) {
     v33 = call_at(i32(i32(contest_car) + 0x1C), 0x2659F8, contest_car);
     if (call(f_002DD128, 0x265A04, i32(v33 + 0x1E0), 0) != 0) {
         if (b != 0xA) {
-            v59 = i32(self);
+            v59 = accident_list::count(self);
         } else {
             contest_car2 = call(f_001BBED0, 0x265A1C, d);
             v51 = call_at(i32(i32(contest_car2) + 0x1C), 0x265A30, contest_car2);
             if (call(f_002DD128, 0x265A3C, i32(v51 + 0x1E0), 0) == 0) return tail(frame, f_00331E48, 0x40AB58 /* "Announce: Accident tried to add event with non-racing car!" */);
-            v59 = i32(self);
+            v59 = accident_list::count(self);
         }
         i32(frame.sp) = 1;
         v61 = 0;
@@ -2246,14 +2247,14 @@ L265B44:
                 if (i32(v111 + 0xC) != 0 || v308 != 0) i32(frame.sp + 8) = 1;
             }
             f32(v111 + 0x68) = x0;
-            f32(v111 + 0x6C) = f32(0x4A0CCC);
+            f32(v111 + 0x6C) = announcer::race_time();
             i32(v111 + 0x64) = call(f_0023E8D8, 0x265F5C, v111);
         } else {
             if (f32(v111 + 0x68) < x0) f32(v111 + 0x68) = x0;
             if (b == 0xA) {
                 v117 = 0;
                 if (i32(v111 + 0xC) != 0) goto L265F68;
-                v120 = u8(0x4A0CEC);
+                v120 = announcer::player_count();
                 if (i32(v111 + 0x3C) != 0) goto L265F6C;
                 r132 = call_f(f_0039BB28, 0x265C0C, Num(0.3490659f));
                 driver = call(f_001BBEE8, 0x265C18, i32(v111 + 4));
@@ -2287,7 +2288,7 @@ L265B44:
         }
         v117 = 0;
 L265F68:
-        v120 = u8(0x4A0CEC);
+        v120 = announcer::player_count();
 L265F6C:
         v320 = 0;
         if (v120 != 0) {
@@ -2304,13 +2305,13 @@ L265F6C:
                             v346 = i32(i * 0x30 + v111 + 4);
                             ++i;
                             if (u8(v117 + 0x4A0CE8) == v346) {
-                                r333 = f32(0x4A0CCC);
+                                r333 = announcer::race_time();
                                 v335 = v117 * 4 + 0x3D7288;
                                 break;
                             }
                         }
                     } else {
-                        r333 = f32(0x4A0CCC);
+                        r333 = announcer::race_time();
                         v335 = v117 * 4 + 0x3D7288;
                     }
                     v320 = 1;
@@ -2318,7 +2319,7 @@ L265F6C:
                 }
 L266018:
                 v117 = v329;
-                if (v117 >= u8(0x4A0CEC)) break;
+                if (v117 >= announcer::player_count()) break;
             }
         }
         if (b != 0xA) {
@@ -2355,19 +2356,19 @@ L266018:
             if (i32(0x3D7284) != 0) {
                 if (v399 != c || i32(0x3D7274) != d) {
                     if (v399 != d) {
-                        v406 = i32(self);
+                        v406 = accident_list::count(self);
                         goto L2661A8;
                     }
                     if (i32(0x3D7274) != c) {
-                        v406 = i32(self);
+                        v406 = accident_list::count(self);
                         goto L2661A8;
                     }
                 }
                 if (f32(0x3D7280) < x0) f32(0x3D7280) = x0;
             }
-            v406 = i32(self);
+            v406 = accident_list::count(self);
 L2661A8:
-            if (v59 == v406) i32(self) = v59 + 1;
+            if (v59 == v406) accident_list::count(self) = v59 + 1;
         }
         i32(0x3D7240) = i32(0x3D7240) + 1;
         if (b != 0xA) {
@@ -2379,7 +2380,7 @@ L2661A8:
         i32(0x3D723C) = i32(0x3D723C) + 1;
         if (b == 0xA) {
             v427 = 0;
-            if (u8(0x4A0CEC) != 0) {
+            if (announcer::player_count() != 0) {
                 for (;;) {
                     if (u8(v427 + 0x4A0CE8) != i32(v59 * 0x78 + self + 8)) {
                         v441 = v427 + 1;
@@ -2395,7 +2396,7 @@ L2661A8:
                     i8(v427 + 0x4A0CE0) = u8(v427 + 0x4A0CE0) + 1;
 L2662D8:
                     v427 = v441;
-                    if (v427 >= u8(0x4A0CEC)) break;
+                    if (v427 >= announcer::player_count()) break;
                 }
             }
         }
@@ -2476,7 +2477,7 @@ static void decomp_002663C0(void) {
                     goto L266500;
                 }
                 r67 = to_float(v60);
-                r69 = f32(0x4A0CCC);
+                r69 = announcer::race_time();
                 if (!(r62 + (r67 + r67) < r69)) {
                     v56 = 0;
                     if (!(r69 < r62)) goto L266500;
@@ -2534,7 +2535,7 @@ static void decomp_002665C0(void) {
         Num r37 = f32(0x3D241C);
         i32(0x4A0CC8) = 0;
         if (abs(r37) <= 1.1920929e-07f) f32(0x3D2418) = f32(0x3D2414);
-        f32(0x3D241C) = r37 + (f32(0x4A0CCC) - f32(0x4A0CD0));
+        f32(0x3D241C) = r37 + (announcer::race_time() - announcer::time_before());
         call(f_00266A58, 0x2666D8);
         Num r54 = f32(0x3D241C);
         Num r55 = f32(0x3D2418);
@@ -2545,17 +2546,17 @@ static void decomp_002665C0(void) {
         i32(0x3D22D0) = 0;
         if (0.01f < r15) f32(0x3D2418) = f32(0x3D2414);
         Num r23 = f32(0x3D2418);
-        Num r24 = f32(0x4A0CC8);
+        Num r24 = announcer::silence();
         f32(0x3D241C) = 0.0f;
         f32(0x3D2414) = r23 + (1.0f - r23) * max(0.0f, min(r24 + r24, 1.0f));
     }
     call(f_0023BD58, 0x266728, i32(0x4A0CA0), Num(f32(0x3D2414)));
-    Num r76 = f32(0x3D22D4);
+    Num r76 = announcer::last_event_time();
     int32_t v78 = 0x4A0000;
-    if (0.0f < r76 && 5.0f < f32(0x4A0CCC) - r76) {
+    if (0.0f < r76 && 5.0f < announcer::race_time() - r76) {
         v78 = -1;
-        f32(0x3D22D4) = -999.0f;
-        i32(0x3D22B0) = -1;
+        announcer::last_event_time() = -999.0f;
+        announcer::node() = -1;
         i32(0x3D22D0) = 0;
     }
     return ret(v78);
@@ -2565,7 +2566,7 @@ DECOMP_PORT(002665C0, kDiffNoResult)
 // AnnouncerCarsOut
 static void decomp_002667A0(void) {
     int32_t i = 0;
-    int32_t v2 = u8(0x4A0CED);
+    int32_t v2 = announcer::car_count();
     int32_t v3 = 0;
     if (v2 != 0) {
         for (;;) {
@@ -2687,7 +2688,7 @@ static void decomp_00266A78(void) {
     const int32_t self = arg(0);
     int32_t v6;
     int32_t v8;
-    int32_t v2 = i32(0x4A0CA4);
+    int32_t v2 = announcer::race_type();
     int32_t v3 = 0x3D22E0;
     int32_t v4 = 0;
     for (;;) {

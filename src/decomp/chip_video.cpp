@@ -9,6 +9,7 @@
 // Native code around it: render_trace.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -603,10 +604,10 @@ static void decomp_0035BA10(void) {
     Frame frame(0x30);
     if (i32(0x3E57E4) != 0) {
         call(f_0035B3D0, 0x35BA34);
-        i32(0x4D7C4C) = -1;
+        draw_state::camera_sent() = -1;
     }
     int32_t v15 = i32(0x4D7C48);
-    if (v15 != i32(0x4D7C4C) && v15 != 0) {
+    if (v15 != draw_state::camera_sent() && v15 != 0) {
         int32_t v19 = call(f_00366D30, 0x35BA6C, 1);
         if (v19 != 0) {
             i32(v19 + 0xC) = 0x5000000;
@@ -615,7 +616,7 @@ static void decomp_0035BA10(void) {
             i32(v19 + 8) = 0x1000101;
             call(f_00366CD0, 0x35BAAC, 1);
         }
-        i32(0x4D7C4C) = v15;
+        draw_state::camera_sent() = v15;
     }
     int32_t v36 = i32(0x4D7C54);
     if (v36 != i32(0x4D7C58) && v36 != 0) {
@@ -1433,7 +1434,7 @@ static void decomp_0035D9F0(void) {
     Frame frame(0x10);
     call(f_0035A5D8, 0x35DA00, 0);
     call(f_00363640, 0x35DA08);
-    i32(0x4D7C4C) = -1;
+    draw_state::camera_sent() = -1;
     i32(0x4D7D10) = 0;
     return ret(-1);
 }
@@ -1448,7 +1449,7 @@ static void decomp_0035DA30(void) {
     int32_t v26 = 0;
     if (call(f_00363218, 0x35DA84, 0x13F >= v14 ? v14 : 0x140, 0x1FF < v12 ? 0x200 : v12, self) != 0) {
         call(f_0035A5D8, 0x35DA94, 1);
-        i32(0x4D7C4C) = -1;
+        draw_state::camera_sent() = -1;
         v26 = 1;
         i32(0x4D7D10) = 1;
         i32(0x4D7D14) = 1;
@@ -1473,7 +1474,7 @@ static void decomp_0035DAD0(void) {
         call(f_00365270, 0x35DB34);
         call(f_00360C78, 0x35DB3C);
         i32(0x4D7C54) = -1;
-        i32(0x4D7C4C) = -1;
+        draw_state::camera_sent() = -1;
         i32(0x4D7C48) = -1;
         i32(0x4D7C50) = 0;
         i32(0x4D7C58) = -1;
@@ -1590,7 +1591,7 @@ DECOMP_PORT(0035DF78, kDiffNoResult)
 
 // CameraForgetSent
 static void decomp_0035E000(void) {
-    i32(0x4D7C4C) = -1;
+    draw_state::camera_sent() = -1;
     return ret(-1);
 }
 DECOMP_PORT(0035E000, 0)
@@ -1809,7 +1810,7 @@ static void decomp_0035E880(void) {
     call(f_00360C78, 0x35E8C4);
     i32(0x3E57DC) = 1;
     i32(0x4D7C54) = -1;
-    i32(0x4D7C4C) = -1;
+    draw_state::camera_sent() = -1;
     i32(0x4D7C48) = -1;
     i32(0x4D7C50) = 0;
     i32(0x4D7C58) = -1;

@@ -5,6 +5,7 @@
 // Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -268,21 +269,21 @@ static void decomp_00303F88(void) {
                 r83 = f32(v51 + 4);
                 call(f_0034DB80, 0x3040EC, frame.sp, frame.sp + 0x10);
                 i = 0;
-                if (i32(0x3D94F0) <= 0) {
+                if (flares::waiting() <= 0) {
                     v92 = v38 + 1;
-                    v102 = i32(0x3D94F0);
+                    v102 = flares::waiting();
                 } else {
                     v92 = v38 + 1;
                     for (;;) {
                         v97 = i * 0x308;
-                        v100 = i32(0x3D94F0);
+                        v100 = flares::waiting();
                         if (i32(v97 + 0x3D97F8) == v71) {
                             v104 = v97 + 0x3D94F4;
                             goto L304190;
                         }
                         ++i;
                         if (i >= v100) {
-                            v102 = i32(0x3D94F0);
+                            v102 = flares::waiting();
                             break;
                         }
                     }
@@ -291,8 +292,8 @@ static void decomp_00303F88(void) {
                     v118 = 0;
                 } else {
                     i32(v102 * 0x308 + 0x3D94F4) = 0;
-                    v112 = i32(0x3D94F0);
-                    i32(0x3D94F0) = v112 + 1;
+                    v112 = flares::waiting();
+                    flares::waiting() = v112 + 1;
                     v118 = v112 * 0x308 + 0x3D94F4;
                     if (v118 != 0) i32(v118 + 0x304) = v71;
                 }
@@ -355,7 +356,7 @@ static void decomp_00304240(void) {
     r20 = f32(0x3DBF70);
     call(f_0034DB80, 0x30429C, 0x3DBB18, frame.sp);
     v27 = 0;
-    v28 = i32(0x3D94F0);
+    v28 = flares::waiting();
     if (v28 > 0) {
         v32 = v28 & 3;
         v33 = 0x3D97F8;
@@ -421,13 +422,13 @@ L3043B8:
         goto L3043D4;
     }
 L30437C:
-    v49 = i32(0x3D94F0);
+    v49 = flares::waiting();
     if (v49 >= 0xC) {
         v63 = 0;
     } else {
         i32(v49 * 0x308 + 0x3D94F4) = 0;
-        v57 = i32(0x3D94F0);
-        i32(0x3D94F0) = v57 + 1;
+        v57 = flares::waiting();
+        flares::waiting() = v57 + 1;
         v63 = v57 * 0x308 + 0x3D94F4;
         if (v63 != 0) i32(v63 + 0x304) = v13;
     }
@@ -536,7 +537,7 @@ static void decomp_00304448(void) {
     }
 L3045C8:
     i32(0x3DBAEC) = 0;
-    i32(0x3D94F0) = 0;
+    flares::waiting() = 0;
     i32(0x3DBB40) = 0;
     return ret(0x3DB978);
 }
@@ -906,7 +907,7 @@ static void decomp_003051D8(void) {
                 i32(v13) = 0;
                 v13 = v18;
                 if (v12 != -1) break;
-                i32(0x3D94F0) = 0;
+                flares::waiting() = 0;
                 int32_t v26 = 4;
                 for (;;) {
                     --v26;
@@ -1018,7 +1019,7 @@ static void decomp_003055B8(void) {
     int32_t v16;
     int32_t v17;
     int32_t v25;
-    v3 = i32(0x3D94F0);
+    v3 = flares::waiting();
     v5 = 0;
     if (v3 > 0) {
         v8 = v3 & 3;
@@ -1083,13 +1084,13 @@ L30565C:
         return ret(v14 + 0x3D94F4);
     }
 L30569C:
-    v25 = i32(0x3D94F0);
+    v25 = flares::waiting();
     if (v25 >= 0xC) {
         v39 = 0;
     } else {
         i32(v25 * 0x308 + 0x3D94F4) = 0;
-        v33 = i32(0x3D94F0);
-        i32(0x3D94F0) = v33 + 1;
+        v33 = flares::waiting();
+        flares::waiting() = v33 + 1;
         v39 = v33 * 0x308 + 0x3D94F4;
         if (v39 != 0) i32(v39 + 0x304) = self;
     }

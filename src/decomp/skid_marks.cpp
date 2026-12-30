@@ -6,6 +6,7 @@
 // Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC38(void), f_0012E7D0(void), f_002112B8(void), f_002114B0(void), f_002114D0(void), f_002E8768(void);
@@ -24,9 +25,9 @@ static void decomp_002EEB80(void) {
     for (;;) {
         v14 -= 0x30;
         if (v14 == -1) {
-            i32(0x3D9480) = v9;
+            skid_mark::marks() = v9;
             int32_t v15 = call(f_002E87B0, 0x2EEBD4);
-            i32(0x3D9484) = call(f_0012E7D0, 0x2EEBEC, v15 * 0x30, 0x41FF60 /* "skid cartab" */);
+            skid_mark::by_wheel() = call(f_0012E7D0, 0x2EEBEC, v15 * 0x30, 0x41FF60 /* "skid cartab" */);
             i32(0x4AE6B8) = call(f_00355290, 0x2EEC04, i32(0x3D947C), 0);
             return tail(frame, f_002EEC20);
         }
@@ -37,10 +38,10 @@ DECOMP_PORT(002EEB80, kDiffNoResult)
 // SkidMarksReset
 static void decomp_002EEC20(void) {
     Frame frame(0x20);
-    i32(0x4AE6B0) = -1;
-    i32(0x4AE6B4) = -1;
+    skid_mark::oldest() = -1;
+    skid_mark::newest() = -1;
     int32_t v8 = call(f_002E87B0, 0x2EEC48);
-    return tail(frame, f_003A5FD0, i32(0x3D9484), 0, v8 * 0x30);
+    return tail(frame, f_003A5FD0, skid_mark::by_wheel(), 0, v8 * 0x30);
 }
 DECOMP_PORT(002EEC20, kDiffNoResult)
 
@@ -48,7 +49,7 @@ DECOMP_PORT(002EEC20, kDiffNoResult)
 static void decomp_002EEC70(void) {
     Frame frame(0x30);
     int32_t v44;
-    int32_t v5 = i32(0x4AE6B0);
+    int32_t v5 = skid_mark::oldest();
     if (v5 >= 0) {
         int32_t v8 = call(f_002112B8, 0x2EEC94, -1);
         v5 = (uint32_t)v8 < (uint32_t)2;
@@ -60,8 +61,8 @@ static void decomp_002EEC70(void) {
                 Num r28 = call_f(f_0034F4A8, 0x2EECDC, Num(f32(0x4AE6A0)));
                 call(f_0034DFE0, 0x2EECE8, 8);
                 call(f_0034F8D0, 0x2EECF4, i32(0x4AE6B8));
-                int32_t v40 = i32(0x4AE6B0);
-                int32_t v41 = i32(0x4AE6B4);
+                int32_t v40 = skid_mark::oldest();
+                int32_t v41 = skid_mark::newest();
                 int32_t v43 = v41 - v40;
                 if (v41 < v40) {
                     v44 = v43 + 0xC1;
@@ -89,42 +90,42 @@ static void decomp_002EED80(void) {
     const int32_t b = arg(1);
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
-    int32_t v7;
-    int32_t v3 = i32(0x4AE6B0);
+    int32_t mark;
+    int32_t v3 = skid_mark::oldest();
     if (v3 >= 0) {
-        int32_t v9 = i32(0x4AE6B4);
-        if (modulo(v9 + 1, 0xC0) == v3) i32(0x4AE6B0) = modulo(modulo(v9 + 1, 0xC0) + 1, 0xC0);
-        i32(0x4AE6B4) = modulo(v9 + 1, 0xC0);
-        v7 = i32(0x3D9480) + modulo(v9 + 1, 0xC0) * 0x60;
+        int32_t v9 = skid_mark::newest();
+        if (modulo(v9 + 1, 0xC0) == v3) skid_mark::oldest() = modulo(modulo(v9 + 1, 0xC0) + 1, 0xC0);
+        skid_mark::newest() = modulo(v9 + 1, 0xC0);
+        mark = skid_mark::marks() + modulo(v9 + 1, 0xC0) * 0x60;
     } else {
-        i32(0x4AE6B4) = 0;
-        i32(0x4AE6B0) = 0;
-        v7 = i32(0x3D9480);
+        skid_mark::newest() = 0;
+        skid_mark::oldest() = 0;
+        mark = skid_mark::marks();
     }
     int32_t v25 = i32(self + 8);
-    u64(v7) = u64(self);
-    i32(v7 + 8) = v25;
-    i32(v7 + 0xC) = 0;
+    u64(mark) = u64(self);
+    i32(mark + 8) = v25;
+    i32(mark + 0xC) = 0;
     int32_t v28 = i32(self + 8);
-    u64(v7 + 0x30) = u64(self);
-    i32(v7 + 0x38) = v28;
-    f32(v7 + 0x3C) = x1;
+    u64(mark + 0x30) = u64(self);
+    i32(mark + 0x38) = v28;
+    skid_mark::time(mark) = x1;
     int32_t v34 = i32(b + 8);
-    u64(v7 + 0x10) = u64(b);
-    i32(v7 + 0x18) = v34;
-    f32(v7 + 0x1C) = x0;
+    u64(mark + 0x10) = u64(b);
+    i32(mark + 0x18) = v34;
+    skid_mark::strength(mark) = x0;
     int32_t v37 = i32(b + 8);
-    u64(v7 + 0x40) = u64(b);
-    i32(v7 + 0x48) = v37;
-    f32(v7 + 0x4C) = x0;
-    i32(v7 + 0x20) = 0;
-    i32(v7 + 0x28) = 0;
-    i32(v7 + 0x24) = 0;
-    i32(v7 + 0x2C) = 0;
-    i32(v7 + 0x50) = 0;
-    i32(v7 + 0x58) = 0;
-    i32(v7 + 0x54) = 0;
-    return ret(v7);
+    u64(mark + 0x40) = u64(b);
+    i32(mark + 0x48) = v37;
+    skid_mark::strength_end(mark) = x0;
+    i32(mark + 0x20) = 0;
+    i32(mark + 0x28) = 0;
+    i32(mark + 0x24) = 0;
+    skid_mark::half_length(mark) = 0.0f;
+    i32(mark + 0x50) = 0;
+    i32(mark + 0x58) = 0;
+    i32(mark + 0x54) = 0;
+    return ret(mark);
 }
 DECOMP_PORT(002EED80, 0)
 
@@ -192,32 +193,32 @@ DECOMP_PORT(002EEE90, kDiffNoResult)
 static void decomp_002EF010(void) {
     const Num x0 = arg_f(0);
     int32_t v53;
-    int32_t v2 = i32(0x4AE6B0);
-    if (!(20.0f < x0 - f32(v2 * 0x60 + i32(0x3D9480) + 0x3C))) {
-        i32(0x4AE6B0) = v2;
+    int32_t v2 = skid_mark::oldest();
+    if (!(20.0f < x0 - f32(v2 * 0x60 + skid_mark::marks() + 0x3C))) {
+        skid_mark::oldest() = v2;
     } else {
-        int32_t v16 = i32(0x4AE6B4);
+        int32_t v16 = skid_mark::newest();
         for (;;) {
             int32_t v17 = v2 + 1;
             if (v2 == v16) {
-                i32(0x4AE6B0) = -1;
-                i32(0x4AE6B4) = -1;
+                skid_mark::oldest() = -1;
+                skid_mark::newest() = -1;
                 return ret(-1);
             }
             v2 = modulo(v17, 0xC0);
-            v16 = i32(0x4AE6B4);
-            if (!(20.0f < x0 - f32(v2 * 0x60 + i32(0x3D9480) + 0x3C))) {
-                i32(0x4AE6B0) = v2;
+            v16 = skid_mark::newest();
+            if (!(20.0f < x0 - f32(v2 * 0x60 + skid_mark::marks() + 0x3C))) {
+                skid_mark::oldest() = v2;
                 break;
             }
         }
     }
     for (;;) {
         int32_t v43 = v2 * 0x60;
-        int32_t v45 = i32(0x3D9480);
-        int32_t v46 = v2 ^ i32(0x4AE6B4);
+        int32_t v45 = skid_mark::marks();
+        int32_t v46 = v2 ^ skid_mark::newest();
         f32(v43 + v45 + 0x1C) = f32(v43 + v45 + 0x1C) * 0.9975f;
-        v53 = i32(0x3D9480);
+        v53 = skid_mark::marks();
         v2 = modulo(v2 + 1, 0xC0);
         f32(v43 + v53 + 0x4C) = f32(v43 + v53 + 0x4C) * 0.9975f;
         if (v46 == 0) return ret(v53);
@@ -283,7 +284,7 @@ static void decomp_002EF128(void) {
     r51 = f32(v22 + 0x18);
     i32(frame.sp + 0x40) = 0;
     for (;;) {
-        v63 = i32(0x3D9484) + i32(frame.sp + 0x44) + i32(frame.sp + 0x40) * 0xC;
+        v63 = skid_mark::by_wheel() + i32(frame.sp + 0x44) + i32(frame.sp + 0x40) * 0xC;
         if ((i32(v49 + 0x20) & 1) == 0) {
             v184 = i32(frame.sp + 0x40);
             if (i32(v63) == 0) goto L2EF674;
@@ -435,7 +436,7 @@ static void decomp_002EFE58(void) {
     int32_t v13;
     if (!(abs(call_f(f_002114B0, 0x2EFE6C)) <= 1.1920929e-07f)) {
         Num r18 = call_f(f_002114D0, 0x2EFEA0);
-        if (i32(0x4AE6B0) >= 0) call(f_002EF010, 0x2EFEB8, r18);
+        if (skid_mark::oldest() >= 0) call(f_002EF010, 0x2EFEB8, r18);
         int32_t i = 0;
         for (;;) {
             v13 = i < call(f_002E87B0, 0x2EFED4);
@@ -456,16 +457,16 @@ static void decomp_002EFEF8(void) {
     Frame frame(0x30);
     call(f_00351320, 0x2EFF18, i32(0x4AE6B8));
     int32_t v11 = -1;
-    int32_t v12 = i32(0x3D9484);
+    int32_t v12 = skid_mark::by_wheel();
     i32(0x4AE6B8) = -1;
     if (v12 != 0) v11 = call(f_0012DC38, 0x2EFF30, v12);
-    i32(0x3D9484) = 0;
-    int32_t v16 = i32(0x3D9480);
+    skid_mark::by_wheel() = 0;
+    int32_t v16 = skid_mark::marks();
     if (v16 == 0) {
-        i32(0x3D9480) = 0;
+        skid_mark::marks() = 0;
     } else {
         v11 = call(f_0012DC38, 0x2EFF4C, v16);
-        i32(0x3D9480) = 0;
+        skid_mark::marks() = 0;
     }
     return ret(v11);
 }

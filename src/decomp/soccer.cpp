@@ -1,6 +1,7 @@
 // Soccer: ball, goals, teams and their drivers.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 #include "../soccer_teams.h"
 
 #include <algorithm>
@@ -237,7 +238,7 @@ static void decomp_0014A2D8(void) {
     r47 = 0.075f / (r30 / call_f(f_0039BB28, 0x14A370, Num(f32(b) * 0.5f)));
     r50 = call_f(f_0039BD68, 0x14A384, Num(f32(b) * 0.375f));
     r57 = r50 / call_f(f_0039BB28, 0x14A394, Num(f32(b) * 0.375f));
-    r60 = to_float(i32(0x3DC97C));
+    r60 = to_float(view::screen_height());
     if (c == 0) {
         v152 = i32(0x3CD5BC);
         f32(self + 0xC) = f32(v152 + 0xE8C) - f32(v152 + 0x79C);

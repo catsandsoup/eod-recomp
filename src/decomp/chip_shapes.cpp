@@ -8,6 +8,7 @@
 // Native code around it: native_fog.cpp, native_material_state.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_00331DF0(void), f_0034F488(void), f_0034F498(void), f_0035A528(void);
@@ -27,7 +28,7 @@ static void decomp_00360E18(void) {
     i32(0x4D8BD4) = b;
     call(f_00365270, 0x360E3C);
     i32(0x4D8B78) = 1;
-    i32(0x4D8B7C) = 1;
+    draw_state::writes_depth() = 1;
     i32(0x4D8BC0) = 1;
     i32(0x4D8B80) = 0xFF;
     f32(0x4D8B8C) = 0.5f;
@@ -39,7 +40,7 @@ static void decomp_00360E18(void) {
     call(f_00365308, 0x360EB0, Num(1.0f));
     i32(0x4D8B70) = 1;
     i32(0x4D8BBC) = 1;
-    i32(0x4D8B74) = 0x1FFFFF;
+    draw_state::changed() = 0x1FFFFF;
     i32(0x4D8BFC) = 0;
     i32(0x4D8C18) = 0;
     return ret(0x1FFFFF);
@@ -94,7 +95,7 @@ static void decomp_00360EF0(void) {
         call(f_00366CD0, 0x361044, (v33 + 0x70 - v33) >> 4);
         v30 = i32(0x4D8BCC) | 0x80;
         i32(0x4D8BCC) = v30;
-        i32(0x4D8B74) = i32(0x4D8B74) | 0x40;
+        draw_state::changed() = draw_state::changed() | 0x40;
     }
     return ret(v30);
 }
@@ -179,7 +180,7 @@ static void decomp_00361098(void) {
         call(f_00366CD0, 0x3612CC, v111 >> 4);
         v55 = i32(0x4D8BCC) | 0x80;
         i32(0x4D8BCC) = v55;
-        i32(0x4D8B74) = i32(0x4D8B74) | 0x40;
+        draw_state::changed() = draw_state::changed() | 0x40;
     }
     return ret(v55);
 }
@@ -400,7 +401,7 @@ static void decomp_003620A8(void) {
     int32_t v123;
     int32_t v125;
     v15 = (i32(0x4D8BC8) ^ i32(0x4D8BCC)) & 0x3FFF;
-    v19 = (v15 | i32(0x4D8B74)) & -32781;
+    v19 = (v15 | draw_state::changed()) & -32781;
     if (v19 != 0) {
         v15 = call(f_00366D30, 0x362104, 0x40);
         v24 = v15;
@@ -635,7 +636,7 @@ L36256C:
             }
             v209 = i32(0x4D8BC8);
 L362930:
-            i32(0x4D8B74) = 0;
+            draw_state::changed() = 0;
             i32(0x4D8BCC) = v209;
             v15 = call(f_00366CD0, 0x362944, (v207 - v24) >> 4);
         }
@@ -852,7 +853,7 @@ static void decomp_00362E70(void) {
         }
     }
     call(f_00366CD0, 0x3631A4, v164 >> 4);
-    i32(0x4D8B74) = i32(0x4D8B74) | 0x3000C0;
+    draw_state::changed() = draw_state::changed() | 0x3000C0;
     return tail(frame, f_003620A8);
 }
 DECOMP_PORT(00362E70, kDiffNoResult)
@@ -973,25 +974,25 @@ L3633B0:
     call(f_0035E300, 0x3634EC, 0x4D8C00, 0x4D8C04, 0x4D8C08, 0x4D8C0C);
     r138 = call_f(f_0034F498, 0x3634F4);
     f32(0x4D8C10) = r138;
-    i32(0x4D8C14) = i32(0x4D8B7C);
+    i32(0x4D8C14) = draw_state::writes_depth();
     call(f_0034F488, 0x363524, Num(r138 * (to_float(self) / to_float(b)) / (to_float(i32(0x4D8C08)) / to_float(i32(0x4D8C0C)))));
     call(f_0035E200, 0x363540, 0, 0, self, quotient(b * 0x1E0, 0x1C0));
-    if (i32(0x4D8B7C) != 0) {
-        i32(0x4D8B7C) = 0;
-        i32(0x4D8B74) = i32(0x4D8B74) | 0x4000;
+    if (draw_state::writes_depth() != 0) {
+        draw_state::writes_depth() = 0;
+        draw_state::changed() = draw_state::changed() | 0x4000;
     }
     call(f_0035CA98, 0x363564);
     if (call(f_00362968, 0x36356C) != 0) {
         v216 = 1;
         i32(0x4D8BFC) = 1;
     } else {
-        i32(0x4D8B74) = i32(0x4D8B74) | 0x3A00C0;
+        draw_state::changed() = draw_state::changed() | 0x3A00C0;
         call(f_0034F488, 0x363594, Num(f32(0x4D8C10)));
         v183 = i32(0x4D8C14);
-        v186 = i32(0x4D8B74);
-        if (v183 != i32(0x4D8B7C)) {
-            i32(0x4D8B7C) = v183;
-            i32(0x4D8B74) = v186 | 0x4000;
+        v186 = draw_state::changed();
+        if (v183 != draw_state::writes_depth()) {
+            draw_state::writes_depth() = v183;
+            draw_state::changed() = v186 | 0x4000;
         }
         call(f_0035E200, 0x3635DC, i32(0x4D8C00), quotient(i32(0x4D8C04) * 0x1E0, 0x1C0), i32(0x4D8C08), quotient(i32(0x4D8C0C) * 0x1E0, 0x1C0));
         call(f_0035CA98, 0x3635E4);
@@ -1006,13 +1007,13 @@ DECOMP_PORT(00363218, 0)
 // DrawStatesRestore
 static void decomp_00363640(void) {
     Frame frame(0x30);
-    i32(0x4D8B74) = i32(0x4D8B74) | 0x3A00C0;
+    draw_state::changed() = draw_state::changed() | 0x3A00C0;
     call(f_0034F488, 0x363678, Num(f32(0x4D8C10)));
     int32_t v17 = i32(0x4D8C14);
-    int32_t v20 = i32(0x4D8B74);
-    if (v17 != i32(0x4D8B7C)) {
-        i32(0x4D8B7C) = v17;
-        i32(0x4D8B74) = v20 | 0x4000;
+    int32_t v20 = draw_state::changed();
+    if (v17 != draw_state::writes_depth()) {
+        draw_state::writes_depth() = v17;
+        draw_state::changed() = v20 | 0x4000;
     }
     call(f_0035E200, 0x3636CC, i32(0x4D8C00), quotient(i32(0x4D8C04) * 0x1E0, 0x1C0), i32(0x4D8C08), quotient(i32(0x4D8C0C) * 0x1E0, 0x1C0));
     call(f_0035CA98, 0x3636D4);

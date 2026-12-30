@@ -9,6 +9,8 @@
 // Called by: menu_movies, menu_settings, menu_main, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_0010AAC0(void), f_0010AFA0(void), f_001111E8(void), f_00119290(void), f_00119428(void), f_00119488(void), f_0011C278(void);
@@ -97,9 +99,9 @@ static void decomp_002C6190(void) {
     }
     v51 = call(f_0012E870, 0x2C6284, 0x1C, 0x41A528 /* "myo_eve_list" */);
     v59 = call(f_00274E80, 0x2C629C, v51, frame.sp, v20, v14, 0);
-    i32(0x4A8580) = v59;
+    menu_state::own_eve_track() = v59;
     call(f_002750A0, 0x2C62B0, v59, 0);
-    v70 = i32(0x4A8580);
+    v70 = menu_state::own_eve_track();
     i32(v21 + 4) = 0xE;
     i32(v21 + 0xC) = 0;
     i32(v21 + 0x10) = 0;
@@ -128,8 +130,8 @@ static void decomp_002C6190(void) {
     u64(frame.sp + 0x198) = u64(frame.sp + 0x1B8);
     i32(frame.sp + 0x1A0) = i32(frame.sp + 0x1C0);
     v102 = call(f_00270C10, 0x2C63B0, i32(frame.sp + 0x1D4), -999, -999, 3);
-    v108 = call(f_00274FC8, 0x2C63C0, i32(0x4A8580));
-    v112 = i32(0x4A8580);
+    v108 = call(f_00274FC8, 0x2C63C0, menu_state::own_eve_track());
+    v112 = menu_state::own_eve_track();
     if (v112 != 0) call(f_00274F20, 0x2C63D8, v112, 3);
     if (v14 > 0) {
         v119 = frame.sp;
@@ -260,9 +262,9 @@ static void decomp_002C6500(void) {
     }
     v61 = call(f_0012E870, 0x2C6608, 0x1C, 0x41A568 /* "myo_contest_list" */);
     v69 = call(f_00274E80, 0x2C6620, v61, frame.sp, v23, v16, 0);
-    i32(0x4A8580) = v69;
+    menu_state::own_eve_track() = v69;
     call(f_002750A0, 0x2C6634, v69, 0);
-    v80 = i32(0x4A8580);
+    v80 = menu_state::own_eve_track();
     i32(v24 + 4) = 0xE;
     i32(v24 + 0xC) = 0;
     i32(v24 + 0x10) = 0;
@@ -292,8 +294,8 @@ static void decomp_002C6500(void) {
     u64(frame.sp + 0x198) = u64(frame.sp + 0x1B8);
     i32(frame.sp + 0x1A0) = i32(frame.sp + 0x1C0);
     v113 = call(f_00270C10, 0x2C6738, i32(frame.sp + 0x1D0), -999, -999, 3);
-    v119 = call(f_00274FC8, 0x2C6748, i32(0x4A8580));
-    v123 = i32(0x4A8580);
+    v119 = call(f_00274FC8, 0x2C6748, menu_state::own_eve_track());
+    v123 = menu_state::own_eve_track();
     if (v123 != 0) call(f_00274F20, 0x2C6760, v123, 3);
     if (v16 > 0) {
         v130 = frame.sp;
@@ -421,9 +423,9 @@ static void decomp_002C6878(void) {
     }
     v57 = call(f_0012E870, 0x2C6978, 0x1C, 0x41A568 /* "myo_contest_list" */);
     v65 = call(f_00274E80, 0x2C6990, v57, frame.sp, v19, v14, 0);
-    i32(0x4A8580) = v65;
+    menu_state::own_eve_track() = v65;
     call(f_002750A0, 0x2C69A4, v65, 0);
-    v76 = i32(0x4A8580);
+    v76 = menu_state::own_eve_track();
     i32(v20 + 4) = 0xE;
     i32(v20 + 0xC) = 0;
     i32(v20 + 0x10) = 0;
@@ -453,8 +455,8 @@ static void decomp_002C6878(void) {
     u64(frame.sp + 0x198) = u64(frame.sp + 0x1B8);
     i32(frame.sp + 0x1A0) = i32(frame.sp + 0x1C0);
     v109 = call(f_00270C10, 0x2C6AA8, i32(frame.sp + 0x1D0), -999, -999, 3);
-    v115 = call(f_00274FC8, 0x2C6AB8, i32(0x4A8580));
-    v119 = i32(0x4A8580);
+    v115 = call(f_00274FC8, 0x2C6AB8, menu_state::own_eve_track());
+    v119 = menu_state::own_eve_track();
     if (v119 != 0) call(f_00274F20, 0x2C6AD0, v119, 3);
     if (v14 > 0) {
         v126 = frame.sp;
@@ -609,7 +611,7 @@ static void decomp_002C6BE8(void) {
             }
             v70 = call(f_0012E870, 0x2C6D68, 0x1C, 0x41A5E8 /* "button_list" */);
             v78 = call(f_00274E80, 0x2C6D80, v70, i32(frame.sp + 0x180), i32(frame.sp + 0x184), v49, 0);
-            i32(0x4A8580) = v78;
+            menu_state::own_eve_track() = v78;
             call(f_002750A0, 0x2C6D94, v78, 0);
             v90 = call(f_0012E7D0, 0x2C6DA4, 0x200, 0x41A5F8 /* "contest_labels" */);
             i32(0x4A8500) = v90;
@@ -687,7 +689,7 @@ static void decomp_002C6BE8(void) {
                     i32(v178 + 0xC) = 0x40;
                     i32(v178 + 0x10) = 0;
                     i32(v178 + 8) = v176;
-                    v180 = i32(0x4A8580);
+                    v180 = menu_state::own_eve_track();
                     v181 = i32(frame.sp + 0x188);
                     i32(v181 + 4) = 3;
                     i32(v181 + 0xC) = 0x40;
@@ -725,8 +727,8 @@ static void decomp_002C6BE8(void) {
                     u64(frame.sp + 0x128) = u64(frame.sp + 0x148);
                     i32(frame.sp + 0x130) = i32(frame.sp + 0x150);
                     v217 = call(f_00270C10, 0x2C70C4, i32(frame.sp + 0x170), -999, -999, 3);
-                    v223 = call(f_00274FC8, 0x2C70D4, i32(0x4A8580));
-                    v227 = i32(0x4A8580);
+                    v223 = call(f_00274FC8, 0x2C70D4, menu_state::own_eve_track());
+                    v227 = menu_state::own_eve_track();
                     if (v227 != 0) call(f_00274F20, 0x2C70EC, v227, 3);
                     v234 = i32(0x4A8500);
                     if (v234 != 0) call(f_0012DC38, 0x2C7104, v234);
@@ -1240,7 +1242,7 @@ static void decomp_002C7CC0(void) {
     v36 = call(f_0012E870, 0x2C7D64, 0x1C, 0x41A5E8 /* "button_list" */);
     v44 = call(f_00274E80, 0x2C7D7C, v36, i32(frame.sp + 0x398), frame.sp + 0xC0, i32(frame.sp + 0x374), 0);
     v51 = i32(i32(frame.sp + 0x370));
-    i32(0x4A8580) = v44;
+    menu_state::own_eve_track() = v44;
     if (v51 != 0x3E8) {
         call(f_002750A0, 0x2C7DB4, v44, v51);
     } else {
@@ -1390,7 +1392,7 @@ static void decomp_002C7CC0(void) {
             i32(v265 + 8) = v262;
             i32(v267 + 0xC) = 0x40;
             v270 = i32(frame.sp + 0x37C);
-            v271 = i32(0x4A8580);
+            v271 = menu_state::own_eve_track();
             i32(v270 + 0x10) = 0;
             i32(v270 + 0xC) = 0;
             i32(v270 + 4) = 0xE;
@@ -1424,13 +1426,13 @@ static void decomp_002C7CC0(void) {
             u64(frame.sp + 0x338) = u64(frame.sp + 0x358);
             i32(frame.sp + 0x340) = i32(frame.sp + 0x360);
             v298 = call(f_00270C10, 0x2C8304, i32(frame.sp + 0x39C), -999, -999, 3);
-            v304 = call(f_00274FC8, 0x2C8314, i32(0x4A8580));
+            v304 = call(f_00274FC8, 0x2C8314, menu_state::own_eve_track());
             i32(i32(frame.sp + 0x370)) = v304;
             call(f_001377C0, 0x2C8330, 0, 0x41A838 /* "last_eve" */, v304);
-            v316 = i32(0x4A8580);
+            v316 = menu_state::own_eve_track();
             if (v316 != 0) call(f_00274F20, 0x2C8348, v316, 3);
             v322 = i32(frame.sp + 0x374);
-            i32(0x4A8580) = 0;
+            menu_state::own_eve_track() = 0;
             if (v322 > 0) {
                 v323 = v322;
                 v325 = (0 - v323) & 3;
@@ -1779,8 +1781,8 @@ static void decomp_002C8BB8(void) {
     int32_t v25;
     int32_t v61;
     int32_t v31;
-    v14 = call(f_00274FC8, 0x2C8BEC, i32(0x4A8580));
-    v18 = i32(0x4A8580);
+    v14 = call(f_00274FC8, 0x2C8BEC, menu_state::own_eve_track());
+    v18 = menu_state::own_eve_track();
     if (v14 != i32(0x4A84F8)) {
         v19 = 0;
         v20 = call(f_00274FC8, 0x2C8C00, v18);
@@ -2080,9 +2082,9 @@ static void decomp_002C9250(void) {
         call(f_0034F760, 0x2C9284);
         call(f_0034DFE0, 0x2C9294, 4);
         call(f_0034DFE0, 0x2C929C, 8);
-        call(f_002979A8, 0x2C92B0, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
-        Num r33 = to_float(i32(self + 8));
-        Num r36 = to_float(i32(self + 0xC));
+        call(f_002979A8, 0x2C92B0, frame.sp, frame.sp + 4, page::left(self), page::top(self));
+        Num r33 = to_float(page::width(self));
+        Num r36 = to_float(page::height(self));
         call(f_0011C278, 0x2C92DC, 0x7F7F7F7F, Num(f32(frame.sp)), Num(f32(frame.sp + 4)), r33, r36);
         Num r49 = call_f(f_0029DD80, 0x2C92E8, i32(self + 0x1C), 0);
         Num r51 = f32(frame.sp);
@@ -2099,7 +2101,7 @@ static void decomp_002C9358(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41A9B0;
+    page::kind(self) = 0x41A9B0;
     call(f_0029C968, 0x2C9384, i32(self + 0x1C));
     i32(self + 0x1C) = 0;
     return tail(frame, f_001111E8, self, b);
@@ -2146,7 +2148,7 @@ DECOMP_PORT(002C93A8, 0)
 static void decomp_002C9570(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x414148;
+    page::kind(self) = 0x414148;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002C9570, 0)
@@ -2295,7 +2297,7 @@ DECOMP_PORT(002C9640, 0)
 static void decomp_002C9648(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

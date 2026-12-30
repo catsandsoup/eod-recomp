@@ -5698,7 +5698,7 @@
 00278D60 HotKeyInit [I]  # src/decomp/ui_lists_more.cpp
 00278E28 HotKeyActionInit [I]  # src/decomp/ui_lists_more.cpp
 00278E68 WindowIsOverlay [I]  # src/decomp/ui_lists_more.cpp
-00278EA0 WindowUnknown45C [I]  # src/decomp/ui_lists_more.cpp
+00278EA0 WindowGetWidth [I]  # src/decomp/ui_lists_more.cpp
 00278ED8 WindowSetFadeFunction [I]  # src/decomp/ui_lists_more.cpp
 00278F08 WindowSetAnimation [I]  # src/decomp/ui_lists_more.cpp
 00278F38 WindowSetCloseFunction [I]  # src/decomp/ui_lists_more.cpp
@@ -8162,8 +8162,8 @@
 002E18E0 CDBupgr_RemovePart [V]  # Removes installed part from car slot and category -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1960 CDBupgr_AddPart [V]  # Appends installed part record to CDBupgr -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1A08 CareerSetCarTuning [I]  # src/decomp/career_data.cpp; uses "CDBupgr: Error in algorithm/assertions. "
-002E1B90 CareerSetFirstBuy [I]  # src/decomp/career_data.cpp
-002E1BA0 CareerIsFirstBuy [I]  # src/decomp/career_data.cpp
+002E1B90 CareerSetHasFirstCar [I]  # src/decomp/career_data.cpp
+002E1BA0 CareerHasFirstCar [I]  # src/decomp/career_data.cpp
 002E1BB0 CareerGetGarageCarCount [V]  # Returns number of cars currently owned in garage -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1BC0 CareerAddCarToGarage [V]  # Allocates and initializes new 0x300-byte garage slot -> docs/CAREER_UPGRADES_DECOMPILATION.md
 002E1C50 CareerOwnsCar [I]  # src/decomp/career_data.cpp

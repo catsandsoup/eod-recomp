@@ -6,6 +6,7 @@
 // Called by: upgrades, tutorial, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0012A508(void), f_0012A560(void), f_0012DC30(void), f_001D2DC8(void), f_00213238(void);
@@ -387,7 +388,7 @@ DECOMP_PORT(00380C50, 0)
 static void decomp_00380C58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

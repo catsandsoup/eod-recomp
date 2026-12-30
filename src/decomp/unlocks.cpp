@@ -6,6 +6,7 @@
 // Called by: loading_screen, menu_extras, career_run, menu_movies, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -178,7 +179,7 @@ DECOMP_PORT(002C2B68, 0)
 static void decomp_002C2C40(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v10 = call(f_002979A8, 0x2C2C64, self + 0x28, self + 0x2C, i32(self), i32(self + 4));
+    int32_t v10 = call(f_002979A8, 0x2C2C64, self + 0x28, self + 0x2C, page::left(self), page::top(self));
     Num r19 = f32(self + 0x28) + (f32(self + 0x1C) + 5.0f);
     f32(self + 0x28) = r19;
     return ret_f(r19, v10);
@@ -190,7 +191,7 @@ static void decomp_002C2C90(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x419BA0;
+    page::kind(self) = 0x419BA0;
     int32_t v9 = i32(self + 0x24);
     if (v9 != 0) call(f_00298B00, 0x2C2CC4, v9);
     i32(self + 0x24) = 0;
@@ -325,7 +326,7 @@ DECOMP_PORT(002C2D70, 0)
 static void decomp_002C2D78(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }
@@ -677,8 +678,8 @@ static void decomp_002C3758(void) {
     int32_t v134;
     int32_t v120;
     int32_t i = 0;
-    call(f_002979A8, 0x2C37C8, frame.sp + 0x40, frame.sp + 0x44, i32(self), i32(self + 4));
-    Num r33 = to_float(i32(self + 8));
+    call(f_002979A8, 0x2C37C8, frame.sp + 0x40, frame.sp + 0x44, page::left(self), page::top(self));
+    Num r33 = to_float(page::width(self));
     int32_t v35 = call(f_0034A098, 0x2C37D8, i32(self + 0xB4));
     Num r38 = f32(frame.sp + 0x40);
     Num r49 = r38 + r33 - to_float(v35);
@@ -803,7 +804,7 @@ static void decomp_002C3C00(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x419E48;
+    page::kind(self) = 0x419E48;
     call(f_00298B00, 0x2C3C2C, i32(self + 0xB0));
     i32(self + 0xB0) = 0;
     call(f_00349288, 0x2C3C38, i32(self + 0xB4));
@@ -1092,7 +1093,7 @@ DECOMP_PORT(002C40C8, 0)
 static void decomp_002C40D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

@@ -19,6 +19,7 @@
 //   place, 16 bytes: x, y, z and a letter (H M T J P G ?) nobody draws
 // All settings are the constants below; there is no file.
 #include "port.h"
+#include "layout/radar.h"
 
 extern "C" {
 void f_00119290(void), f_0012E870(void), f_00294D40(void), f_00297298(void), f_002972C0(void), f_00297A00(void), f_0034DB70(void);
@@ -61,14 +62,14 @@ static void decomp_00381D40(void) {
     }
     u64(triangles) = u64(kTwoTriangles);
     i32(triangles + 8) = i32(kTwoTriangles + 8);
-    call(f_0034F928, 0x381FD4, i32(radar), layer);
+    call(f_0034F928, 0x381FD4, radar::track_picture(radar), layer);
     call(f_0034DB70, 0x381FE8, corners, kKeep, triangles, 6);
     call(f_0034F888, 0x381FF0);
 
     const Num half = width * 0.5f;  // of the width both ways, so the radar has to be square
     const Num middle_x = left + half, middle_y = top - height * 0.5f;
     for (int32_t i = 0; i < count; ++i) {
-        const Num x = f32(places + i * 0x10) - car_x, z = f32(places + i * 0x10 + 8) - car_z;
+        const Num x = radar_place::x(places + i * radar_place::kSize) - car_x, z = radar_place::z(places + i * radar_place::kSize) - car_z;
         Num across = (x * right_x + z * right_z) * kOneOverReach;
         Num up = (x * ahead_x + z * ahead_z) * kOneOverReach;
         const Num far = max(abs(up), abs(across));
@@ -77,10 +78,10 @@ static void decomp_00381D40(void) {
             across = across * back;
             up = up * back;
         }
-        call(f_00382228, 0x382144, i32(radar + 4), i, Num(middle_x + across * half), Num(middle_y + up * half), Num(kIconHalf));
+        call(f_00382228, 0x382144, radar::icons(radar), i, Num(middle_x + across * half), Num(middle_y + up * half), Num(kIconHalf));
     }
     // The player, always in the middle and pointing up.
-    call(f_002972C0, 0x38218C, i32(radar + 4), Num(middle_x - kIconHalf), Num(middle_y + kIconHalf), Num(kIconHalf * 2.0f), Num(kIconHalf * 2.0f),
+    call(f_002972C0, 0x38218C, radar::icons(radar), Num(middle_x - kIconHalf), Num(middle_y + kIconHalf), Num(kIconHalf * 2.0f), Num(kIconHalf * 2.0f),
          Num(0.0f), Num(0.0f), Num(0.25f), Num(0.5f));
 }
 DECOMP_PORT_INSIDE(00381D40, kDiffNoResult)
@@ -90,7 +91,7 @@ DECOMP_PORT_INSIDE(00381D40, kDiffNoResult)
 static void decomp_003821E0(void) {
     const int32_t radar = arg(0), place = arg(1);
     const Num x = arg_f(0), y = arg_f(1), size = arg_f(2);
-    return tail(f_00382228, i32(radar + 4), place, x, y, Num(size * 0.5f));
+    return tail(f_00382228, radar::icons(radar), place, x, y, Num(size * 0.5f));
 }
 DECOMP_PORT(003821E0, kDiffNoResult)
 
@@ -121,8 +122,8 @@ static void decomp_00382310(void) {
     Frame frame(0x20);
     const int32_t radar = call(f_0012E870, 0x38232C, 8, 0x42E568 /* "radarmap" */);
     call(f_003A5FD0, 0x382340, radar, 0, 8);
-    i32(radar) = call(f_00355290, 0x382350, 0x42E578 /* "radarmap.tex" */, 0);
-    i32(radar + 4) = call(f_00355290, 0x382364, 0x42E588 /* "radaricn.tex" */, 0);
+    radar::track_picture(radar) = call(f_00355290, 0x382350, 0x42E578 /* "radarmap.tex" */, 0);
+    radar::icons(radar) = call(f_00355290, 0x382364, 0x42E588 /* "radaricn.tex" */, 0);
     return ret(radar);
 }
 DECOMP_PORT(00382310, 0)

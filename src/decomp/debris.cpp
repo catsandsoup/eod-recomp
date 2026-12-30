@@ -5,6 +5,7 @@
 // Called by: effects, smoke, fire, weapon_models.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012F470(void), f_002114B0(void), f_002114D0(void), f_0021CAF8(void), f_0021CD90(void), f_002E7D78(void);
@@ -144,15 +145,15 @@ static void decomp_002EDB00(void) {
     f32(frame.sp + 0x3C) = 1.0f;
     i32(frame.sp + 0x40) = 0;
     i32(frame.sp + 0x48) = 0;
-    i32(0x3D9470) = call(f_00303308, 0x2EDC4C, frame.sp, 0x41FEA0 /* "long sparks" */, 0x41FEB0 /* "spark.tex" */);
+    sparks::long_sparks() = call(f_00303308, 0x2EDC4C, frame.sp, 0x41FEA0 /* "long sparks" */, 0x41FEB0 /* "spark.tex" */);
     i32(frame.sp) = 0xA0;
     f32(frame.sp + 4) = 0.3f;
     int32_t v67 = call(f_00303308, 0x2EDC80, frame.sp, 0x41FEC0 /* "short sparks" */, 0x41FEB0 /* "spark.tex" */);
-    int32_t v70 = i32(0x3D9470);
-    i32(0x3D946C) = v67;
+    int32_t v70 = sparks::long_sparks();
+    sparks::short_sparks() = v67;
     call_at(i32(i32(v70) + 0x2C), 0x2EDC98, v70);
     call(f_00308560, 0x2EDCA4);
-    int32_t v82 = i32(0x3D946C);
+    int32_t v82 = sparks::short_sparks();
     call_at(i32(i32(v82) + 0x2C), 0x2EDCB8, v82);
     call(f_00308560, 0x2EDCC4);
     i32(0x3D9478) = call(f_003068D0, 0x2EDCD4, 0, 0x41FED0 /* "debris" */);
@@ -171,24 +172,24 @@ static void decomp_002EDD50(void) {
     call(f_0021CAF8, 0x2EDD74, 0x2EE778);
     call(f_0021CAF8, 0x2EDD80, 0x2EE2A8);
     int32_t v19 = call(f_0021CAF8, 0x2EDD8C, 0x2EE5B0);
-    int32_t v22 = i32(0x3D9474);
+    int32_t v22 = sparks::feathers();
     if (v22 != 0) v19 = call_at(i32(i32(v22) + 8), 0x2EDDA8, v22, 3);
-    i32(0x3D9474) = 0;
+    sparks::feathers() = 0;
     int32_t v30 = i32(0x4AE698);
     if (v30 != 0) v19 = call(f_0030A0B8, 0x2EDDC4, v30);
     i32(0x4AE698) = 0;
     int32_t v34 = i32(0x3D9478);
     if (v34 != 0) v19 = call_at(i32(i32(v34) + 8), 0x2EDDE4, v34, 3);
     i32(0x3D9478) = 0;
-    int32_t v42 = i32(0x3D946C);
+    int32_t v42 = sparks::short_sparks();
     if (v42 != 0) v19 = call_at(i32(i32(v42) + 8), 0x2EDE08, v42, 3);
-    i32(0x3D946C) = 0;
-    int32_t v50 = i32(0x3D9470);
+    sparks::short_sparks() = 0;
+    int32_t v50 = sparks::long_sparks();
     if (v50 == 0) {
-        i32(0x3D9470) = 0;
+        sparks::long_sparks() = 0;
     } else {
         v19 = call_at(i32(i32(v50) + 8), 0x2EDE2C, v50, 3);
-        i32(0x3D9470) = 0;
+        sparks::long_sparks() = 0;
     }
     return ret(v19);
 }
@@ -199,12 +200,12 @@ static void decomp_002EDE48(void) {
     Frame frame(0xA0);
     int32_t v57;
     Num r12 = call_f(f_002114D0, 0x2EDE70);
-    int32_t v15 = i32(0x3D9470);
+    int32_t v15 = sparks::long_sparks();
     call_at(i32(i32(v15) + 0x14), 0x2EDE8C, v15, r12);
-    int32_t v24 = i32(0x3D946C);
+    int32_t v24 = sparks::short_sparks();
     int32_t v25 = i32(v24);
     call_at(i32(v25 + 0x14), 0x2EDEA4, v24, v25, r12);
-    int32_t v33 = i32(0x3D9474);
+    int32_t v33 = sparks::feathers();
     int32_t v34 = i32(v33);
     call_at(i32(v34 + 0x14), 0x2EDEBC, v33, v34, r12);
     int32_t v42 = i32(0x3D9478);
@@ -267,9 +268,9 @@ DECOMP_PORT(002EDE48, kDiffNoResult)
 // SparksDraw
 static void decomp_002EE118(void) {
     Frame frame(0x10);
-    call(f_00303160, 0x2EE130, i32(0x3D9474));
-    call(f_00303160, 0x2EE13C, i32(0x3D9470));
-    call(f_00303160, 0x2EE148, i32(0x3D946C));
+    call(f_00303160, 0x2EE130, sparks::feathers());
+    call(f_00303160, 0x2EE13C, sparks::long_sparks());
+    call(f_00303160, 0x2EE148, sparks::short_sparks());
     call(f_002F00B8, 0x2EE150);
     return tail(frame, f_002EE900);
 }
@@ -307,7 +308,7 @@ static void decomp_002EE160(void) {
     f32(frame.sp + 0x5C) = 1.0f;
     int32_t v39 = call(f_00303308, 0x2EE26C, frame.sp, 0x41FF00 /* "feathers" */, 0x41FF10 /* "feather.tex" */);
     int32_t v42 = i32(v39);
-    i32(0x3D9474) = v39;
+    sparks::feathers() = v39;
     call_at(i32(v42 + 0x2C), 0x2EE288, v39, v42);
     return ret(call(f_00308560, 0x2EE294));
 }
@@ -406,7 +407,7 @@ L2EE478:
             r144 = call_f(f_002E8648, 0x2EE510, Num(-3.0f), Num(3.0f));
             r145 = f32(frame.sp + 4);
             r151 = call_f(f_002E8648, 0x2EE524, Num(-3.0f), Num(3.0f));
-            v152 = i32(0x3D946C);
+            v152 = sparks::short_sparks();
             v159 = i16(0x406408);
             v160 = i32(i32(v152) + 0x18);
             f32(frame.sp + 0x10) = r138 + r137;
@@ -434,14 +435,14 @@ static void decomp_002EE5B0(void) {
     Num r40 = f32(self + 0x10);
     Num r46 = call_f(f_002E8648, 0x2EE64C, Num(-0.15f), Num(0.15f));
     Num r47 = f32(self + 0x14);
-    int32_t v49 = i32(0x3D946C);
+    int32_t v49 = sparks::short_sparks();
     int32_t v52 = i16(self + 0x18);
     int32_t v57 = i32(i32(v49) + 0x18);
     f32(frame.sp) = r33 + r32;
     f32(frame.sp + 4) = r40 + r39;
     f32(frame.sp + 8) = r47 + r46;
     call_at(v57, 0x2EE688, v49, frame.sp, self, v52, -1, r27);
-    int32_t v62 = i32(0x3D9470);
+    int32_t v62 = sparks::long_sparks();
     call_at(i32(i32(v62) + 0x18), 0x2EE6B0, v62, frame.sp, self, i16(self + 0x18), -1, r27);
     Num r79 = call_f(f_002E8648, 0x2EE6BC, Num(-0.15f), Num(0.15f));
     Num r80 = f32(self + 0xC);
@@ -449,14 +450,14 @@ static void decomp_002EE5B0(void) {
     Num r87 = f32(self + 0x10);
     Num r93 = call_f(f_002E8648, 0x2EE6E4, Num(-0.15f), Num(0.15f));
     Num r94 = f32(self + 0x14);
-    int32_t v96 = i32(0x3D946C);
+    int32_t v96 = sparks::short_sparks();
     int32_t v99 = i16(self + 0x18);
     int32_t v104 = i32(i32(v96) + 0x18);
     f32(frame.sp) = r80 + r79;
     f32(frame.sp + 4) = r87 + r86;
     f32(frame.sp + 8) = r94 + r93;
     call_at(v104, 0x2EE720, v96, frame.sp, self, v99, -1, r27);
-    int32_t v109 = i32(0x3D9470);
+    int32_t v109 = sparks::long_sparks();
     call_at(i32(i32(v109) + 0x18), 0x2EE748, v109, frame.sp, self, i16(self + 0x18), -1, r27);
     return ret(0x20);
 }
@@ -506,18 +507,18 @@ L2EE82C:
     call(f_0030B0F8, 0x2EE840, self, Num(r40 * r40));
     v51 = call(f_0012F470, 0x2EE850, 0, 0xA, 0x14);
     i32(frame.sp) = 0;
-    v55 = i32(0x3D9474);
+    v55 = sparks::feathers();
     v56 = i32(v55);
     i32(frame.sp + 4) = 0;
     v57 = i32(v56 + 0x1C);
     i32(frame.sp + 8) = 0;
     call_at(v57, 0x2EE870, v55);
     if (v51 > 0) {
-        v63 = i32(0x3D9474);
+        v63 = sparks::feathers();
         for (;;) {
             ++i;
             call_at(i32(i32(v63) + 0x18), 0x2EE8AC, v63, self, frame.sp, i16(0x406408), -1, Num(1.0f));
-            v63 = i32(0x3D9474);
+            v63 = sparks::feathers();
             if (i >= v51) break;
         }
     }
@@ -579,12 +580,12 @@ static void decomp_002EE9E8(void) {
     int32_t v17 = call(f_0012F470, 0x2EEA24, 0, 1, 2);
     int32_t v20 = v17;
     if (v20 > 0) {
-        int32_t v23 = i32(0x3D9474);
+        int32_t v23 = sparks::feathers();
         for (;;) {
             ++i;
             call_at(i32(i32(v23) + 0x18), 0x2EEA64, v23, self, b, i16(0x406408), -1, Num(1.0f));
             v17 = i < v20;
-            v23 = i32(0x3D9474);
+            v23 = sparks::feathers();
             if (v17 == 0) break;
         }
     }
@@ -615,12 +616,12 @@ DECOMP_PORT(002EEAD8, kDiffNoResult)
 // SparksReset
 static void decomp_002EEB08(void) {
     Frame frame(0x10);
-    int32_t v3 = i32(0x3D9470);
+    int32_t v3 = sparks::long_sparks();
     call_at(i32(i32(v3) + 0xC), 0x2EEB28, v3);
-    int32_t v12 = i32(0x3D946C);
+    int32_t v12 = sparks::short_sparks();
     int32_t v13 = i32(v12);
     call_at(i32(v13 + 0xC), 0x2EEB40, v12, v13);
-    int32_t v20 = i32(0x3D9474);
+    int32_t v20 = sparks::feathers();
     int32_t v21 = i32(v20);
     call_at(i32(v21 + 0xC), 0x2EEB58, v20, v21);
     int32_t v28 = i32(0x3D9478);

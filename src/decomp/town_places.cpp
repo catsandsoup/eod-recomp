@@ -6,6 +6,7 @@
 // Called by: menu_video, race_loop, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0011C278(void), f_0012DC30(void), f_0012DC38(void), f_0012E6C0(void), f_0012E6D0(void);
@@ -153,13 +154,13 @@ static void decomp_003862A0(void) {
         i32(self + 0x28) = v21;
         i32(self + 0x34) = v22;
         i32(self + 0x2C) = v22;
-        call(f_002715E0, 0x38632C, i32(self + 0x1C), v21 - i32(self), v22 - i32(self + 4));
+        call(f_002715E0, 0x38632C, i32(self + 0x1C), v21 - page::left(self), v22 - page::top(self));
         call(f_002BBD98, 0x386334, self + 0x38);
         i32(self + 0x4C) = 0;
     }
     if (i32(self + 0x58) != 0) {
-        i32(self + 0x28) = i32(self);
-        i32(self + 0x2C) = i32(self + 4);
+        i32(self + 0x28) = page::left(self);
+        i32(self + 0x2C) = page::top(self);
         i32(self + 0x30) = i32(self + 0x50);
         i32(self + 0x34) = i32(self + 0x54);
         call(f_002BBD90, 0x386368, self + 0x38);
@@ -169,7 +170,7 @@ static void decomp_003862A0(void) {
     Num r51 = call_f(f_002BBD38, 0x38637C, self + 0x38);
     Num r53 = to_float(i32(self + 0x28));
     Num r59 = to_float(i32(self + 0x2C));
-    call(f_002715E0, 0x3863DC, i32(self + 0x1C), to_int(r53 + (to_float(i32(self + 0x30)) - r53) * r51) - i32(self), to_int(r59 + (to_float(i32(self + 0x34)) - r59) * r51) - i32(self + 4));
+    call(f_002715E0, 0x3863DC, i32(self + 0x1C), to_int(r53 + (to_float(i32(self + 0x30)) - r53) * r51) - page::left(self), to_int(r59 + (to_float(i32(self + 0x34)) - r59) * r51) - page::top(self));
     if (i32(self + 0x40) == 0) {
         v85 = self + 0x88;
     } else {
@@ -202,10 +203,10 @@ static void decomp_003864A0(void) {
     const int32_t self = arg(0);
     i32(self + 0x18) = 1;
     int32_t v10 = call(f_0028D570, 0x3864C8, self);
-    int32_t v13 = i32(self);
+    int32_t v13 = page::left(self);
     i32(self + 0x1C) = v10;
-    i32(self + 0x64) = v13 + i32(self + 8);
-    i32(self + 0x68) = i32(self + 4);
+    i32(self + 0x64) = v13 + page::width(self);
+    i32(self + 0x68) = page::top(self);
     i32(self + 0x60) = v13;
     int32_t v17 = call(f_002E66F8, 0x3864EC);
     int32_t v25 = i32(self + 0x60);
@@ -223,7 +224,7 @@ static void decomp_00386560(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42F198;
+    page::kind(self) = 0x42F198;
     call(f_00386810, 0x386590, self + 0x88, 2);
     call(f_003868D0, 0x38659C, self + 0x6C, 2);
     return tail(frame, f_002BA388, self, b);
@@ -264,14 +265,14 @@ DECOMP_PORT(00386618, 0)
 static void decomp_00386638(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    call(f_002979A8, 0x38666C, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x38666C, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     Num r18 = f32(self + 8);
     Num r20 = f32(self + 0xC);
-    int32_t v25 = call_at(i32(i32(self + 0x14) + 0x5C), 0x38668C, self);
+    int32_t v25 = call_at(i32(page::kind(self) + 0x5C), 0x38668C, self);
     Num r33 = to_float(bits_of(r20)) * 0.5f;
     Num r35 = to_float(bits_of(r18)) * 0.5f;
     call(f_0029AD68, 0x3866D4, v25, i32(self + 0x1C), (int32_t)0xFF000000u, 0x14, Num(f32(frame.sp) + r35 + 2.0f), Num(f32(frame.sp + 4) - r33 - 2.0f), Num(0.0f));
-    int32_t v52 = call_at(i32(i32(self + 0x14) + 0x5C), 0x3866E4, self);
+    int32_t v52 = call_at(i32(page::kind(self) + 0x5C), 0x3866E4, self);
     return ret(call(f_0029AD68, 0x386710, v52, i32(self + 0x1C), -1, 0x14, Num(f32(frame.sp) + r35), Num(f32(frame.sp + 4) - r33), Num(0.0f)));
 }
 DECOMP_PORT(00386638, 0)
@@ -299,12 +300,12 @@ static void decomp_00386790(void) {
     int32_t v11;
     int32_t v3 = b & 0xFFFF;
     if (v3 == 0x125) {
-        call_at(i32(i32(self + 0x14) + 0x60), 0x3867D0, self, v3);
+        call_at(i32(page::kind(self) + 0x60), 0x3867D0, self, v3);
         i32(self + 0x28) = call(f_00337718, 0x3867D8);
     } else {
         v11 = 0;
         if (v3 != 0x127) return ret(v11);
-        call_at(i32(i32(self + 0x14) + 0x64), 0x3867F0, self, v3);
+        call_at(i32(page::kind(self) + 0x64), 0x3867F0, self, v3);
         i32(self + 0x2C) = call(f_00337718, 0x3867F8);
     }
     v11 = 1;
@@ -317,7 +318,7 @@ static void decomp_00386810(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42F1F8;
+    page::kind(self) = 0x42F1F8;
     call(f_00298B00, 0x38683C, i32(self + 0x1C));
     return tail(frame, f_001111E8, self, b);
 }
@@ -327,7 +328,7 @@ DECOMP_PORT(00386810, 0)
 static void decomp_00386858(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    call(f_002979A8, 0x386884, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x386884, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     Num r15 = f32(self + 8);
     Num r17 = f32(self + 0xC);
     Num r22 = call_f(f_00386C50, 0x38689C, i32(self + 0x18));
@@ -339,7 +340,7 @@ DECOMP_PORT(00386858, 0)
 static void decomp_003868D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42F260;
+    page::kind(self) = 0x42F260;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(003868D0, 0)
@@ -485,7 +486,7 @@ DECOMP_PORT(00386B28, 0)
 static void decomp_00386B58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x4183F0;
+    page::kind(self) = 0x4183F0;
     i32(self + 0x24) = 1;
     i32(self + 0x18) = 0;
     i32(self + 0x4C) = 0;
@@ -637,7 +638,7 @@ DECOMP_PORT(00386C20, 0)
 static void decomp_00386C28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

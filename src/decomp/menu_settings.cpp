@@ -7,6 +7,7 @@
 // Called by: menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_00136218(void), f_001376A8(void);
@@ -716,7 +717,7 @@ static void decomp_002A4E48(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x414948;
+    page::kind(self) = 0x414948;
     int32_t v9 = i32(self + 0x38);
     if (v9 != 0) {
         call_at(i32(i32(v9 + 0x80) + 8), 0x2A4E84, v9, 3);
@@ -853,7 +854,7 @@ DECOMP_PORT(002A4F30, 0)
 static void decomp_002A4F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

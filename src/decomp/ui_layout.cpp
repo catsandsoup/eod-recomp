@@ -9,6 +9,7 @@
 // Native code around it: decomp_hud_audio_cam.cpp, netplay_session.cpp, session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -67,7 +68,7 @@ static void decomp_0026D148(void) {
     i32(frame.sp + 0x2C) = 0x22;
     i32(frame.sp + 0x30) = 1;
     if (call(f_00278E68, 0x26D250, i32(frame.sp + 0x24)) != 0) {
-        i32(0x3D7408) = 0;
+        ui_state::layout_value() = 0;
         if (i32(i32(frame.sp)) != 0 && i8(i32(i32(frame.sp))) != 0) {
             int32_t v67 = call(f_0012E870, 0x26D298, 0x370, 0x40FF98 /* "Title" */);
             int32_t v79 = call(f_0028FFE8, 0x26D2C4, v67, 5, 2, i32(i32(frame.sp)), 8, 0, 0);
@@ -76,7 +77,7 @@ static void decomp_0026D148(void) {
         int32_t v91 = call(f_0012E870, 0x26D2EC, 0x258, 0x40FFA0 /* "TitleBar" */);
         int32_t v102 = call(f_0027FBA0, 0x26D314, v91, 4, 1, i32(frame.sp + 4) - 8, 0x22);
         call(f_0027B9F0, 0x26D328, i32(frame.sp + 0x24), v102, -1);
-        i32(0x3D7408) = -1;
+        ui_state::layout_value() = -1;
     }
     call(f_0026AF90, 0x26D348, i32(frame.sp + 0x24), i32(i32(frame.sp) + 0xC));
     call(f_0027E328, 0x26D35C, i32(frame.sp + 0x24), i32(i32(frame.sp) + 8));
@@ -429,7 +430,7 @@ static void decomp_0026D5E8(void) {
     i32(frame.sp + 0x2C) = 0;
     i32(frame.sp + 0x30) = 0;
     i32(frame.sp + 0x34) = 0;
-    i32(0x3D7408) = i32(i32(frame.sp + 0x24) + 0x8C);
+    ui_state::layout_value() = i32(i32(frame.sp + 0x24) + 0x8C);
     i32(frame.sp + 0x38) = 0x15;
     i32(frame.sp + 0x3C) = 2;
     i32(frame.sp + 0x40) = 1;
@@ -1272,7 +1273,7 @@ static void decomp_0026D5E8(void) {
 L2703C4:
     call(f_00331DF0, 0x2703DC, 0x410190 /* "Unknown type: %d" */, i32(i32(frame.sp + 0x24)), c);
 L2703DC:
-    i32(0x3D7408) = -1;
+    ui_state::layout_value() = -1;
     return ret(-1);
 }
 DECOMP_PORT(0026D5E8, kDiffNoResult)
@@ -1354,11 +1355,11 @@ static void decomp_00270430(void) {
                 if (i32(i32(frame.sp + 0x1C) * 0x14 + i32(frame.sp + 0x18) + 4) != 0x7B) {
                     i32(frame.sp + 0x38) = i32(frame.sp + 0x18) + i32(frame.sp + 0x1C) * 0x14;
                     if (i32(i32(frame.sp + 0x38) + 4) == 5 && i32(i32(frame.sp + 0x38)) != 0 && call(f_003A7648, 0x270828, i32(i32(frame.sp + 0x38)), 0x4102C8 /* "__first" */) == 0) {
-                        i32(0x3D7408) = 0;
+                        ui_state::layout_value() = 0;
                         int32_t v344 = call(f_0012E870, 0x27084C, 0x250, 0x40FEC0 /* "Custom" */);
                         int32_t v356 = call(f_00278A98, 0x270878, v344, 0, 0, 0, 0, 0, i32(i32(frame.sp + 0x38) + 8));
                         call(f_0027B9F0, 0x27088C, i32(frame.sp + 0x30), v356, -1);
-                        i32(0x3D7408) = -1;
+                        ui_state::layout_value() = -1;
                     }
                     i32(frame.sp + 0x1C) = i32(frame.sp + 0x1C) + 1;
                 } else {
@@ -1382,11 +1383,11 @@ static void decomp_00270430(void) {
                                 i32(frame.sp + 0x38) = i32(frame.sp + 0x18) + i32(frame.sp + 0x1C) * 0x14;
                                 int32_t v213 = i32(i32(frame.sp + 0x38) + 4);
                                 if (v213 == 6) {
-                                    i32(0x3D7408) = 0;
+                                    ui_state::layout_value() = 0;
                                     int32_t v288 = call(f_0012E870, 0x270A20, 0x258, 0x40FCA0 /* "HotKey" */);
                                     int32_t v300 = call(f_00278D60, 0x270A4C, v288, i32(i32(frame.sp + 0x38) + 0xC), u16(i32(frame.sp + 0x38) + 0x10), i32(i32(frame.sp + 0x38) + 8));
                                     call(f_0027B9F0, 0x270A60, i32(frame.sp + 0x30), v300, -1);
-                                    i32(0x3D7408) = -1;
+                                    ui_state::layout_value() = -1;
                                 } else if (v213 >= 7) {
                                     if (v213 == 8) {
                                         int32_t v248 = i32(i32(frame.sp + 0x38) + 0xC);
@@ -1403,11 +1404,11 @@ static void decomp_00270430(void) {
                                         }
                                     }
                                 } else if (v213 == 5 && i32(i32(frame.sp + 0x38)) == 0) {
-                                    i32(0x3D7408) = 0;
+                                    ui_state::layout_value() = 0;
                                     int32_t v223 = call(f_0012E870, 0x270B78, 0x250, 0x40FEC0 /* "Custom" */);
                                     int32_t v235 = call(f_00278A98, 0x270BA4, v223, 0, 0, 0, 0, 0, i32(i32(frame.sp + 0x38) + 8));
                                     call(f_0027B9F0, 0x270BB8, i32(frame.sp + 0x30), v235, -1);
-                                    i32(0x3D7408) = -1;
+                                    ui_state::layout_value() = -1;
                                 }
                                 i32(frame.sp + 0x1C) = i32(frame.sp + 0x1C) + 1;
                             }

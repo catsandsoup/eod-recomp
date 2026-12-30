@@ -4,6 +4,9 @@
 // Called by: widgets, ui_layout, widgets_more, widgets_events, town_places, town, career_pages, widgets_scroll, ui_loading.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
+#include "layout/widget.h"
+#include "layout/window.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -137,10 +140,10 @@ static void decomp_0027B9F8(void) {
     f32(frame.sp + 0x38) = 0.0f;
     f32(frame.sp + 0x5C) = 0.0f;
     f32(frame.sp + 0x58) = 0.0f;
-    Num r27 = to_float(i32(0x4A1ACC));
+    Num r27 = to_float(ui_state::mouse_x());
     int32_t v36 = view::screen_width();
     Num r38 = to_float(view::screen_height());
-    Num r40 = to_float(i32(0x4A1AD0));
+    Num r40 = to_float(ui_state::mouse_y());
     f32(frame.sp) = r27;
     f32(frame.sp + 0x48) = 0.0f;
     Num r54 = r40 + r38 * 0.014285714f;
@@ -227,43 +230,43 @@ static void decomp_0027BB68(void) {
     if (v20 != 0) call_at(v20, 0x27BBBC);
     if (call(f_00331B20, 0x27BBC4, frame.sp) != 0) {
         v31 = i32(frame.sp + 8);
-        i32(0x4A1ACC) = i32(frame.sp + 4);
-        i32(0x4A1AD0) = v31;
-        if (i32(0x4A1AD4) != 0) {
+        ui_state::mouse_x() = i32(frame.sp + 4);
+        ui_state::mouse_y() = v31;
+        if (window::active() != 0) {
             v36 = i32(frame.sp);
             if ((uint32_t)v36 < (uint32_t)9) {
                 if (v36 == 0) {
-                    call(f_0027F680, 0x27BC58, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F680, 0x27BC58, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
                 } else if (v36 == 1) {
-                    call(f_0027F630, 0x27BC28, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F630, 0x27BC28, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
                 } else if (v36 == 2) {
-                    call(f_0027F568, 0x27BC70, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F568, 0x27BC70, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
                 } else if (v36 == 3) {
-                    call(f_0027F518, 0x27BC40, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F518, 0x27BC40, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
                 } else if (v36 == 6) {
-                    call(f_0027F408, 0x27BCA0, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F408, 0x27BCA0, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
                 } else if (v36 == 7) {
-                    call(f_0027F3D8, 0x27BCB8, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
-                } else if (v36 == 8) call(f_0027F438, 0x27BC88, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0), 0x4A0000);
+                    call(f_0027F3D8, 0x27BCB8, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
+                } else if (v36 == 8) call(f_0027F438, 0x27BC88, window::active(), ui_state::mouse_x(), ui_state::mouse_y(), 0x4A0000);
             }
         }
     }
     v87 = call(f_0033C4E8, 0x27BCC0);
-    v91 = i32(0x4A1AD4);
+    v91 = window::active();
     if (v87 != 0) {
         v92 = call(f_0033C4F8, 0x27BCD0);
-        v95 = i32(0x4A1AD4);
+        v95 = window::active();
         if (v95 == 0) {
             v100 = i32(0x4A1AC8);
             goto L27BD10;
         }
         call(f_0027D240, 0x27BCE4, v95, v92);
-        v91 = i32(0x4A1AD4);
+        v91 = window::active();
     }
     v100 = i32(0x4A1AC8);
     if (v91 != 0) {
         call(f_00335198, 0x27BCF8);
-        v105 = i32(0x4A1AD4);
+        v105 = window::active();
         v100 = i32(0x4A1AC8);
         if (v105 != 0) {
             call(f_0027EB50, 0x27BD0C, v105);
@@ -272,7 +275,7 @@ static void decomp_0027BB68(void) {
     }
 L27BD10:
     if (v14 == v100) {
-        v100 = i32(0x4A1AC0);
+        v100 = window::is_ending();
         if (v100 == 0) {
             v113 = 0x4A1AE8;
             v119 = 0xF;
@@ -288,7 +291,7 @@ L27BD10:
                         call(f_0034D988, 0x27BD8C, 2);
                         call(f_00297A88, 0x27BD94, frame.sp + 0x20);
                         call(f_0034E530, 0x27BDB8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-                        v150 = i32(0x4A1AD4);
+                        v150 = window::active();
                         i32(frame.sp + 0x58) = 0;
                         r156 = to_float(i32(v150 + 0x458));
                         r157 = -to_float(i32(v150 + 0x454));
@@ -307,7 +310,7 @@ L27BD10:
                 }
                 v113 += 4;
                 if (v119 < 0) {
-                    v100 = i32(0x4A1AC0);
+                    v100 = window::is_ending();
                     if (v100 != 0) break;
                     v201 = view::screen_width();
                     v203 = view::screen_height();
@@ -430,8 +433,8 @@ L27C154:
                                 v380 = view::screen_width();
                                 v381 = i32(0x3D7410);
                                 v383 = view::screen_height();
-                                r396 = to_float(i32(0x4A1ACC) - ((v380 + (int32_t)((uint32_t)v380 >> 0x1F)) >> 1));
-                                r398 = to_float(((v383 + (int32_t)((uint32_t)v383 >> 0x1F)) >> 1) - i32(0x4A1AD0));
+                                r396 = to_float(ui_state::mouse_x() - ((v380 + (int32_t)((uint32_t)v380 >> 0x1F)) >> 1));
+                                r398 = to_float(((v383 + (int32_t)((uint32_t)v383 >> 0x1F)) >> 1) - ui_state::mouse_y());
                                 if (v381 == 0) {
                                     call(f_003492A8, 0x27C25C, i32(0x3D740C), 0, r396, r398, Num(0.0f));
                                 } else {
@@ -455,7 +458,7 @@ DECOMP_PORT(0027BB68, kDiffNoResult)
 // WindowDrawFrame
 static void decomp_0027C2B8(void) {
     Frame frame(0x70);
-    int32_t v5 = i32(0x4A1AD4);
+    int32_t v5 = window::active();
     if (v5 != 0) {
         int32_t v7 = i32(v5 + 0x4F0);
         v5 = 3;
@@ -468,10 +471,10 @@ static void decomp_0027C2B8(void) {
             call(f_00297A88, 0x27C338, frame.sp);
             call(f_0034E530, 0x27C35C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
             i32(frame.sp + 0x38) = 0;
-            int32_t v48 = i32(0x4A1AD4);
+            int32_t v48 = window::active();
             Num r50 = f32(frame.sp + 0x38);
-            Num r56 = to_float(i32(v48 + 0x458));
-            Num r59 = -to_float(i32(v48 + 0x454));
+            Num r56 = to_float(window::top(v48));
+            Num r59 = -to_float(window::left(v48));
             f32(frame.sp + 0x34) = r56;
             f32(frame.sp + 0x40) = r59 * f32(frame.sp) + r56 * f32(frame.sp + 0xC) + r50 * f32(frame.sp + 0x18);
             f32(frame.sp + 0x30) = r59;
@@ -481,7 +484,7 @@ static void decomp_0027C2B8(void) {
             f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + f32(frame.sp + 0x44);
             f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + f32(frame.sp + 0x48);
             call(f_0034D7D0, 0x27C424, frame.sp);
-            int32_t v90 = i32(0x4A1AD4);
+            int32_t v90 = window::active();
             if (v90 != 0) call(f_0027DA08, 0x27C438, v90);
             if (call(f_0026A798, 0x27C440) == 0) call(f_0034E8D0, 0x27C450, 1);
             v5 = call(f_0034FC78, 0x27C458);
@@ -495,16 +498,16 @@ DECOMP_PORT(0027C2B8, kDiffNoResult)
 static void decomp_0027C468(void) {
     Frame frame(0x20);
     call(f_0029E688, 0x27C478);
-    int32_t v8 = i32(0x4A1AD4);
+    int32_t v8 = window::active();
     if (v8 != 0) {
-        if (!(f32(0x4A1B38) < 1.0f)) {
+        if (!(ui_state::motion_share() < 1.0f)) {
             call(f_0027F760, 0x27C4C8, v8, 2, 0x4A1B30, Num(1.0f));
         } else {
-            call(f_0027F760, 0x27C4B4, v8, 1, 0x4A1B30, Num(f32(0x4A1B38)));
+            call(f_0027F760, 0x27C4B4, v8, 1, 0x4A1B30, Num(ui_state::motion_share()));
         }
     }
     Num r28 = call_f(f_002718F8, 0x27C4D0);
-    f32(0x4A1B38) = f32(0x4A1B38) + r28 * f32(0x4A1B3C);
+    ui_state::motion_share() = ui_state::motion_share() + r28 * ui_state::motion_speed();
     call(f_0027C2B8, 0x27C4F0);
     call(f_0033EC78, 0x27C4F8);
     return tail(frame, f_0026A9D0);
@@ -519,49 +522,49 @@ static void decomp_0027C508(void) {
     i32(0x4A1AC8) = i32(0x4A1AC8) + 1;
     int32_t v23 = -1;
     if (call(f_0032EDA0, 0x27C554) == 0) {
-        if (i32(self + 0xD20) == 0) {
+        if (window::is_overlay(self) == 0) {
             call(f_0029E5D8, 0x27C580);
         } else {
             call(f_00271930, 0x27C570, 1);
         }
         i32(0x4A1B28) = 1;
         call(f_00331AB8, 0x27C5A4, 0x4A1ACC, 0x4A1AD0, frame.sp);
-        if (i32(self + 0xD20) != 0 && i32(0x4A1AD4) != 0) {
+        if (window::is_overlay(self) != 0 && window::active() != 0) {
             call(f_0027DF08, 0x27C5C4);
-            v50 = i32(0x4A1AD4);
+            v50 = window::active();
         } else {
-            v50 = i32(0x4A1AD4);
+            v50 = window::active();
         }
         i32(0x4A1B30) = 0;
-        i32(0x4A1AD4) = self;
+        window::active() = self;
         i32(0x4A1B34) = 0;
         call(f_002A0C50, 0x27C5EC);
         call(f_0027F830, 0x27C5F4, self);
         call(f_0027F760, 0x27C608, self, 0, 0x4A1B30, Num(0.0f));
         call(f_0012EB60, 0x27C610);
-        i32(0x4A1AC0) = 0;
-        if (v50 != 0) i32(0x4A1AC4) = 0;
+        window::is_ending() = 0;
+        if (v50 != 0) window::result() = 0;
         i32(0x3D7410) = 0;
-        call(f_0027F438, 0x27C65C, i32(0x4A1AD4), i32(0x4A1ACC), i32(0x4A1AD0));
+        call(f_0027F438, 0x27C65C, window::active(), ui_state::mouse_x(), ui_state::mouse_y());
         call(f_0026A9D0, 0x27C664);
         call(f_0026A9D0, 0x27C66C);
-        f32(0x4A1B3C) = 1.0f / max(0.01f, f32(0x4A1B30));
+        ui_state::motion_speed() = 1.0f / max(0.01f, f32(0x4A1B30));
         i32(0x4A1B38) = 0;
-        if (i32(0x4A1AC0) == 0) {
+        if (window::is_ending() == 0) {
             for (;;) {
                 call(f_0029E688, 0x27C6C0);
-                int32_t v109 = i32(0x4A1AD4);
+                int32_t v109 = window::active();
                 if (v109 != 0) {
-                    int32_t v110 = i32(v109 + 0x434);
+                    int32_t v110 = window::pump_function(v109);
                     if (v110 != 0) call_at(v110, 0x27C6E0);
-                    int32_t v117 = i32(0x4A1AD4);
-                    if (!(f32(0x4A1B38) < 1.0f)) {
+                    int32_t v117 = window::active();
+                    if (!(ui_state::motion_share() < 1.0f)) {
                         call(f_0027F760, 0x27C720, v117, 2, 0x4A1B30, Num(1.0f));
                     } else {
-                        call(f_0027F760, 0x27C704, v117, 1, 0x4A1B30, Num(f32(0x4A1B38)));
+                        call(f_0027F760, 0x27C704, v117, 1, 0x4A1B30, Num(ui_state::motion_share()));
                     }
                 }
-                if (f32(0x4A1B38) < 0.65f) {
+                if (ui_state::motion_share() < 0.65f) {
                     for (;;) {
                         if (call(f_0033C4E8, 0x27C750) == 0) break;
                         call(f_0033C4F8, 0x27C748);
@@ -569,50 +572,50 @@ static void decomp_0027C508(void) {
                 }
                 call(f_0027BB68, 0x27C760);
                 Num r145 = call_f(f_002718F8, 0x27C768);
-                f32(0x4A1B38) = f32(0x4A1B38) + r145 * f32(0x4A1B3C);
+                ui_state::motion_share() = ui_state::motion_share() + r145 * ui_state::motion_speed();
                 int32_t v150 = call(f_0032EDA0, 0x27C784);
-                int32_t v154 = i32(0x4A1AC0);
+                int32_t v154 = window::is_ending();
                 if (v150 != 0) {
-                    i32(0x4A1AC4) = -1;
+                    window::result() = -1;
                     break;
                 }
                 if (v154 != 0) break;
             }
         }
         call(f_0032EDA0, 0x27C79C);
-        f32(0x4A1B38) = 1.0f;
+        ui_state::motion_share() = 1.0f;
         call(f_0027F760, 0x27C7C4, self, 0, 0x4A1B30, Num(0.0f));
         Num r173 = f32(0x4A1B34);
         for (;;) {
-            f32(0x4A1B38) = max(f32(0x4A1B38), 0.0f);
+            ui_state::motion_share() = max(ui_state::motion_share(), 0.0f);
             if (call(f_0032EDA0, 0x27C87C) != 0) {
-                i32(0x4A1AC4) = -1;
+                window::result() = -1;
                 break;
             }
             if (0.0f < f32(0x4A1B34)) {
                 call(f_0029E688, 0x27C808);
-                int32_t v191 = i32(0x4A1AD4);
-                if (v191 != 0) call(f_0027F760, 0x27C824, v191, 3, 0x4A1B30, Num(f32(0x4A1B38)));
+                int32_t v191 = window::active();
+                if (v191 != 0) call(f_0027F760, 0x27C824, v191, 3, 0x4A1B30, Num(ui_state::motion_share()));
             }
             call(f_0027C2B8, 0x27C82C);
             call(f_0033EC78, 0x27C834);
-            if (f32(0x4A1B38) == 0.0f) break;
+            if (ui_state::motion_share() == 0.0f) break;
             Num r208 = call_f(f_002718F8, 0x27C850);
-            f32(0x4A1B38) = f32(0x4A1B38) - r208 * (1.0f / max(0.01f, r173));
+            ui_state::motion_share() = ui_state::motion_share() - r208 * (1.0f / max(0.01f, r173));
             call(f_0026A9D0, 0x27C868);
         }
         call(f_0027DF08, 0x27C890);
-        i32(0x4A1AC0) = 0;
+        window::is_ending() = 0;
         call(f_0027F798, 0x27C89C, self);
-        i32(0x4A1AD4) = v50;
+        window::active() = v50;
         i32(0x3D7410) = 0;
         if (v50 != 0) {
-            call(f_0027F438, 0x27C8C4, v50, i32(0x4A1ACC), i32(0x4A1AD0));
-            if (i32(self + 0xD20) == 0) call(f_0027F790, 0x27C8D8);
+            call(f_0027F438, 0x27C8C4, v50, ui_state::mouse_x(), ui_state::mouse_y());
+            if (window::is_overlay(self) == 0) call(f_0027F790, 0x27C8D8);
         }
         call(f_002A0BC8, 0x27C8E0);
-        if (i32(self + 0xD20) == 0) call(f_0029E6D0, 0x27C8F4);
-        v23 = i32(0x4A1AC4);
+        if (window::is_overlay(self) == 0) call(f_0029E6D0, 0x27C8F4);
+        v23 = window::result();
     }
     return ret(v23);
 }
@@ -722,38 +725,38 @@ static void decomp_0027C980(void) {
     uint64_t v153;
     uint64_t v155;
     uint64_t v156;
-    i32(self + 0x4F0) = g;
-    i32(self + 0x454) = c;
+    window::kind(self) = g;
+    window::left(self) = c;
     i32(self + 0x46C) = 1;
-    i32(self + 0x430) = 0;
-    i32(self + 0x434) = 0;
-    i32(self + 0x438) = 0;
-    i32(self + 0x43C) = 0;
-    i32(self + 0x440) = 0;
-    i32(self + 0x444) = 0;
-    i32(self + 0x448) = 0;
-    i32(self + 0x44C) = 0;
-    i32(self + 0x450) = 0;
-    i32(self + 0x468) = 0;
-    i32(self + 0x464) = 0;
-    i32(self + 0x458) = d;
-    i32(self + 0x45C) = e;
-    i32(self + 0x460) = f;
+    window::widget_count(self) = 0;
+    window::pump_function(self) = 0;
+    window::open_function(self) = 0;
+    window::close_function(self) = 0;
+    window::fade(self) = 0;
+    window::fade_function(self) = 0;
+    window::hovered(self) = 0;
+    window::held(self) = 0;
+    window::focused(self) = 0;
+    window::disabled_groups(self) = 0;
+    window::hidden_groups(self) = 0;
+    window::top(self) = d;
+    window::width(self) = e;
+    window::height(self) = f;
     call(f_0033ED98, 0x27C9FC, self + 0xC, 4, 4);
-    i32(self + 0xD20) = 0;
-    i32(self) = 0;
-    i32(self + 4) = 0;
-    i32(self + 8) = 0;
+    window::is_overlay(self) = 0;
+    window::art(self) = 0;
+    window::picture(self) = 0;
+    window::still_picture(self) = 0;
     if (b != 0 && i8(b) != 0) {
         if (call(f_003A7E80, 0x27CA28, b, 0x4111D8 /* ".img" */) == 0) {
-            if (call(f_003A72D8, 0x27CA70, b, 0x411200 /* "dialog" */) == 0) i32(self + 0xD20) = 1;
+            if (call(f_003A72D8, 0x27CA70, b, 0x411200 /* "dialog" */) == 0) window::is_overlay(self) = 1;
         } else {
             if (call(f_001326F8, 0x27CA38, b) == 0) {
                 call(f_00331E48, 0x27CA5C, 0x4111E0 /* "UI: missing background %s" */, b);
                 v46 = self + 0x4EC;
                 goto L27CA7C;
             }
-            i32(self + 8) = call(f_00349078, 0x27CA48, b);
+            window::still_picture(self) = call(f_00349078, 0x27CA48, b);
         }
     }
     v46 = self + 0x4EC;
@@ -779,8 +782,8 @@ L27CA7C:
         i32(v46 - 0x3C) = 0;
         v46 -= 0x40;
         if (v52 < 0) {
-            i32(self + 0x4F4) = 0;
-            i32(self + 0x4F8) = -1;
+            window::item_count(self) = 0;
+            window::item(self) = -1;
             v54 = call(f_002947A8, 0x27CADC);
             v57 = self + 0x700;
             v58 = 0x1B;
@@ -973,7 +976,7 @@ static void decomp_0027D140(void) {
     int32_t v33;
     int32_t v36;
     int32_t v15;
-    int32_t v11 = i32(self + 0x430) - 1;
+    int32_t v11 = window::widget_count(self) - 1;
     if (v11 < 0) {
         v15 = self + 0xC;
     } else {
@@ -992,18 +995,18 @@ static void decomp_0027D140(void) {
         }
     }
     int32_t v27 = call(f_0033EE80, 0x27D1C0, v15);
-    int32_t v30 = i32(self);
+    int32_t v30 = window::art(self);
     if (v30 == 0) {
-        v33 = i32(self + 4);
+        v33 = window::picture(self);
     } else {
         v27 = call(f_00347930, 0x27D1D4, v30);
-        v33 = i32(self + 4);
+        v33 = window::picture(self);
     }
     if (v33 == 0) {
-        v36 = i32(self + 8);
+        v36 = window::still_picture(self);
     } else {
         v27 = call(f_0033F258, 0x27D1E8, v33);
-        v36 = i32(self + 8);
+        v36 = window::still_picture(self);
     }
     if (v36 != 0) v27 = call(f_00349288, 0x27D1FC, v36);
     if ((b & 1) == 0) return ret(v27);
@@ -1027,21 +1030,21 @@ static void decomp_0027D240(void) {
     v2 = 0x4A0000;
     i32(0x4A1AD8) = 0;
     v12 = b & 0xFFFF;
-    if (i32(self + 0x44C) == 0) {
-        v13 = i32(self + 0x450);
+    if (window::held(self) == 0) {
+        v13 = window::focused(self);
         if (v13 == 0) {
-            v31 = i32(self + 0x430);
+            v31 = window::widget_count(self);
         } else {
             v2 = call_at(i32(i32(v13 + 0x248) + 0x60), 0x27D28C, v13, v12);
             if (v2 != 0) return tail(frame, f_0027DD48, kKeep, v12);
-            v31 = i32(self + 0x430);
+            v31 = window::widget_count(self);
         }
         v32 = 0;
         if (v31 > 0) {
             v34 = v32 * 4;
             for (;;) {
                 v37 = i32(self + v34 + 0x30);
-                if (v37 == i32(self + 0x450)) {
+                if (v37 == window::focused(self)) {
                     ++v32;
                 } else {
                     if (i32(v37 + 0x1C) != 0 || 0.0f <= f32(v37 + 0x28)) {
@@ -1054,7 +1057,7 @@ static void decomp_0027D240(void) {
                             v2 = call(f_0027DD48, 0x27D2C0, kKeep, v12);
                             break;
                         }
-                        v31 = i32(self + 0x430);
+                        v31 = window::widget_count(self);
                     }
                     ++v32;
                 }
@@ -1079,7 +1082,7 @@ static void decomp_0027D378(void) {
     int32_t v17;
     int32_t v46;
     int32_t v55;
-    int32_t v4 = i32(self + 0x4F4);
+    int32_t v4 = window::item_count(self);
     if (v4 > 0) {
         int32_t v6 = -1;
         int32_t i = 0;
@@ -1087,7 +1090,7 @@ static void decomp_0027D378(void) {
             v10 = self + 0x504;
             v17 = v6;
         } else {
-            int32_t v8 = i32(self + 0x4F8);
+            int32_t v8 = window::item(self);
             v10 = self + 0x504;
             int32_t v11 = i * 8;
             for (;;) {
@@ -1173,7 +1176,7 @@ static void decomp_0027D378(void) {
         v68 = v17 * 8;
         if (v17 != -1) {
             v68 = self + v68;
-            i32(self + 0x4F8) = i32(v68 + 0x500);
+            window::item(self) = i32(v68 + 0x500);
         }
     }
     return ret(v68);
@@ -1215,14 +1218,14 @@ static void decomp_0027D590(void) {
     const int32_t b = arg(1);
     int32_t v6;
     if (b < 0) {
-        v6 = i32(self + 0x4F4);
+        v6 = window::item_count(self);
     } else {
-        if (b < i32(self + 0x4F4)) {
+        if (b < window::item_count(self)) {
             int32_t v7 = self + b * 8;
-            i32(self + 0x4F8) = i32(v7 + 0x500);
+            window::item(self) = i32(v7 + 0x500);
             return ret(v7);
         }
-        v6 = i32(self + 0x4F4);
+        v6 = window::item_count(self);
     }
     return tail(f_00331E48, 0x411220 /* "SetMenuIndex(%d) out of range (%d)" */, b, v6);
 }
@@ -1267,27 +1270,27 @@ static void decomp_0027D5C8(void) {
     i32(frame.sp + 0x400) = b;
     call(f_003A5FD0, 0x27D60C, frame.sp, 0, 0x400);
     if (i32(self + 0x46C) == 0) {
-        v39 = i32(self + 0x430);
+        v39 = window::widget_count(self);
     } else {
         call(f_00348C40, 0x27D620, self + 0xC);
         call(f_00348CA8, 0x27D628, self + 0xC);
-        v31 = i32(self);
+        v31 = window::art(self);
         if (v31 == 0) {
-            v40 = i32(self + 4);
+            v40 = window::picture(self);
             if (v40 == 0) {
-                if (i32(self + 8) != 0) {
-                    v39 = i32(self + 0x430);
+                if (window::still_picture(self) != 0) {
+                    v39 = window::widget_count(self);
                 } else {
                     call(f_0033F260, 0x27D67C, u64(0x3DD5B0));
-                    v39 = i32(self + 0x430);
+                    v39 = window::widget_count(self);
                 }
             } else {
                 call(f_00342778, 0x27D660, v40, 0, 0);
-                v39 = i32(self + 0x430);
+                v39 = window::widget_count(self);
             }
         } else {
             call(f_00347948, 0x27D644, v31, 0, 0, 0, 0);
-            v39 = i32(self + 0x430);
+            v39 = window::widget_count(self);
         }
     }
     i32(frame.sp + 0x404) = 0;
@@ -1302,7 +1305,7 @@ static void decomp_0027D5C8(void) {
                 v62 = i32(frame.sp + 0x404);
                 if (i32(self + 0x46C) == 0) {
                     i32(frame.sp + 0x414) = v62 + 1;
-                    v65 = i32(self + 0x430);
+                    v65 = window::widget_count(self);
                     goto L27D9AC;
                 }
                 v63 = i32(v56 + 0x248);
@@ -1311,12 +1314,12 @@ static void decomp_0027D5C8(void) {
             v72 = i32(frame.sp + 0x404);
             if (v69 <= 0) {
                 i32(frame.sp + 0x414) = v72 + 1;
-                v65 = i32(self + 0x430);
+                v65 = window::widget_count(self);
             } else {
                 v76 = frame.sp + v54;
                 if (i32(v56 + 0xC) - i32(v56 + 4) <= 0) {
                     i32(frame.sp + 0x414) = i32(frame.sp + 0x404) + 1;
-                    v65 = i32(self + 0x430);
+                    v65 = window::widget_count(self);
                 } else {
                     v79 = i32(v56);
                     v80 = i32(i32(v56 + 0x248) + 0x74);
@@ -1332,11 +1335,11 @@ static void decomp_0027D5C8(void) {
                             if (v87 < v89) call(f_00348CC8, 0x27D758, self + 0xC, v79, v94, v90, v89);
                         }
                         call(f_00348C40, 0x27D760, self + 0xC);
-                        v106 = i32(self);
+                        v106 = window::art(self);
                         if (v106 == 0) {
-                            v114 = i32(self + 4);
+                            v114 = window::picture(self);
                             if (v114 == 0) {
-                                if (i32(self + 8) == 0) call(f_0033F260, 0x27D7B0, u64(0x3DD5B0));
+                                if (window::still_picture(self) == 0) call(f_0033F260, 0x27D7B0, u64(0x3DD5B0));
                             } else {
                                 call(f_00342778, 0x27D798, v114, 0, 0);
                             }
@@ -1345,7 +1348,7 @@ static void decomp_0027D5C8(void) {
                         }
                         call(f_00348CA8, 0x27D7B8, self + 0xC);
                     }
-                    v65 = i32(self + 0x430);
+                    v65 = window::widget_count(self);
                     v130 = 0;
                     if (v65 <= 0) {
                         i32(frame.sp + 0x414) = i32(frame.sp + 0x404) + 1;
@@ -1364,7 +1367,7 @@ static void decomp_0027D5C8(void) {
                                     goto L27D958;
                                 }
                                 if (call_at(i32(i32(v136 + 0x248) + 0x74), 0x27D840, v136, v133) <= 0) {
-                                    v65 = i32(self + 0x430);
+                                    v65 = window::widget_count(self);
                                     goto L27D954;
                                 }
                                 v153 = i32(v136 + 4);
@@ -1383,7 +1386,7 @@ static void decomp_0027D5C8(void) {
                                         }
                                     }
                                 }
-                                v65 = i32(self + 0x430);
+                                v65 = window::widget_count(self);
                                 goto L27D954;
                             }
                             if (i32(v56 + 0x1C) == 0 && !(0.0f <= f32(v56 + 0x28))) goto L27D954;
@@ -1393,7 +1396,7 @@ static void decomp_0027D5C8(void) {
 L27D8E4:
                             call_at(i32(v190 + 0x24), 0x27D8F0, v191, self + 0xC);
                             call(f_00348CA8, 0x27D8F8, self + 0xC);
-                            v65 = i32(self + 0x430);
+                            v65 = window::widget_count(self);
 L27D954:
                             ++v130;
 L27D958:
@@ -1415,7 +1418,7 @@ L27D9B0:
     }
     i32(self + 0x46C) = 0;
     call(f_00348C40, 0x27D9C8, i32(frame.sp + 0x400));
-    return ret(call(f_00342778, 0x27D9D8, self + 0xC, i32(self + 0x454), i32(self + 0x458)));
+    return ret(call(f_00342778, 0x27D9D8, self + 0xC, window::left(self), window::top(self)));
 }
 DECOMP_PORT(0027D5C8, kDiffNoResult)
 
@@ -1452,20 +1455,20 @@ static void decomp_0027DA08(void) {
     int32_t v113;
     Num r118;
     int32_t v122;
-    if (i32(self + 8) == 0) {
+    if (window::still_picture(self) == 0) {
         if (call(f_00273720, 0x27DA7C) == 0) {
-            v30 = i32(self + 0x430);
-        } else if (i32(self + 0xD20) != 0) {
-            v30 = i32(self + 0x430);
+            v30 = window::widget_count(self);
+        } else if (window::is_overlay(self) != 0) {
+            v30 = window::widget_count(self);
         } else {
             call(f_0027FBF8, 0x27DAA4, Num(0.0f), Num(0.0f), Num(0.0f));
             call(f_0034D988, 0x27DAAC, 3);
-            v30 = i32(self + 0x430);
+            v30 = window::widget_count(self);
         }
     } else {
         call(f_002979A8, 0x27DA54, frame.sp + 0x40, frame.sp + 0x44, 0, 0);
-        call(f_003492A8, 0x27DA6C, i32(self + 8), 0, Num(f32(frame.sp + 0x40)), Num(f32(frame.sp + 0x44)), Num(0.0f));
-        v30 = i32(self + 0x430);
+        call(f_003492A8, 0x27DA6C, window::still_picture(self), 0, Num(f32(frame.sp + 0x40)), Num(f32(frame.sp + 0x44)), Num(0.0f));
+        v30 = window::widget_count(self);
     }
     v45 = -1;
     v46 = 0;
@@ -1499,7 +1502,7 @@ static void decomp_0027DA08(void) {
                 }
                 v87 = 0;
                 if (r77 < 0.9f) {
-                    if (i32(self + 0x444) == 0) {
+                    if (window::fade_function(self) == 0) {
                         v136 = i32(v50 + 0x248);
                         goto L27DCD0;
                     }
@@ -1527,7 +1530,7 @@ static void decomp_0027DA08(void) {
                     if (!(0.0f <= r109)) {
                         r118 = f32(v50 + 0x24);
                         if (0.0f <= r118) {
-                            v122 = i32(self + 0x444);
+                            v122 = window::fade_function(self);
                             goto L27DCAC;
                         }
                         r118 = 0.0f;
@@ -1535,7 +1538,7 @@ static void decomp_0027DA08(void) {
                     } else {
                         r118 = 1.0f - r109;
                     }
-                    v122 = i32(self + 0x444);
+                    v122 = window::fade_function(self);
 L27DCAC:
                     call_at(v122, 0x27DCC4, frame.sp, v101, v103, v105, v106, v112 - v113, 0, r118);
                     call(f_00294D68, 0x27DCCC, frame.sp);
@@ -1544,10 +1547,10 @@ L27DCAC:
 L27DCD0:
                 call_at(i32(v136 + 0x28), 0x27DCDC, v50);
                 if (v87 == 0) {
-                    v30 = i32(self + 0x430);
+                    v30 = window::widget_count(self);
                 } else {
                     call(f_00294798, 0x27DCEC);
-                    v30 = i32(self + 0x430);
+                    v30 = window::widget_count(self);
                 }
                 ++v46;
             }
@@ -1578,7 +1581,7 @@ DECOMP_PORT(0027DD48, kDiffNoResult)
 
 // WindowFocusedUnknown
 static void decomp_0027DD98(void) {
-    return tail(f_0027FBF0, i32(0x4A1AD4));
+    return tail(f_0027FBF0, window::active());
 }
 DECOMP_PORT(0027DD98, kDiffNoResult)
 
@@ -1644,10 +1647,10 @@ static void decomp_0027DF50(void) {
     int32_t v4 = i32(self + 0x254);
     if (v4 != 0) {
         int32_t v8 = i32(self + 0x250);
-        int32_t v9 = i32(0x4A1AD4);
-        v4 = i32(v9 + 0x454) + b + i32(self + 0x24C);
-        i32(v9 + 0x454) = v4;
-        i32(v9 + 0x458) = i32(v9 + 0x458) + c + v8;
+        int32_t v9 = window::active();
+        v4 = window::left(v9) + b + i32(self + 0x24C);
+        window::left(v9) = v4;
+        window::top(v9) = window::top(v9) + c + v8;
     }
     return ret(v4);
 }
@@ -1678,7 +1681,7 @@ static void decomp_0027DFC0(void) {
     int32_t v23;
     int32_t i;
     int32_t v26;
-    v9 = i32(0x4A1AD4);
+    v9 = window::active();
     v10 = i32(v9 + 0x450);
     v11 = 0;
     if (v10 != 0) {
@@ -1737,7 +1740,7 @@ static void decomp_0027E0E8(void) {
     int32_t v21;
     int32_t v28;
     int32_t v30;
-    v9 = i32(0x4A1AD4);
+    v9 = window::active();
     v10 = i32(v9 + 0x450);
     v11 = 0;
     if (v10 != 0) v11 = call(f_0027EC08, 0x27E120, v9, v10);
@@ -1790,7 +1793,7 @@ static void decomp_0027E200(void) {
     int32_t v23;
     int32_t i;
     int32_t v26;
-    v9 = i32(0x4A1AD4);
+    v9 = window::active();
     v10 = i32(v9 + 0x450);
     v11 = 0;
     if (v10 != 0) {
@@ -1843,7 +1846,7 @@ static void decomp_0027E328(void) {
     const int32_t b = arg(1);
     int32_t v44;
     int32_t v15;
-    int32_t v12 = i32(self + 0x430);
+    int32_t v12 = window::widget_count(self);
     int32_t i = 0;
     if (v12 > 0) {
         v12 = i * 4;
@@ -1851,21 +1854,21 @@ static void decomp_0027E328(void) {
             v15 = self + v12 + 0x30;
             int32_t v16 = i32(v15);
             if (call_at(i32(i32(v16 + 0x248) + 0x64), 0x27E378, v16) == 0) {
-                v44 = i32(self + 0x430);
+                v44 = window::widget_count(self);
             } else {
                 int32_t v23 = i32(v15);
                 v12 = call_at(i32(i32(v23 + 0x248) + 0x18), 0x27E394, v23);
                 if (v12 == b) {
                     int32_t v29 = i32(v15);
-                    int32_t v30 = i32(self + 0x450);
+                    int32_t v30 = window::focused(self);
                     if (v29 == v30) break;
-                    if (v30 != 0) v12 = call_at(i32(i32(v30 + 0x248) + 0x34), 0x27E3C4, v30);
-                    i32(self + 0x450) = v29;
+                    if (v30 != 0) v12 = call_at(i32(widget::kind(v30) + 0x34), 0x27E3C4, v30);
+                    window::focused(self) = v29;
                     if (v29 == 0) break;
                     v12 = call_at(i32(i32(v29 + 0x248) + 0x30), 0x27E3DC, v29);
                     break;
                 }
-                v44 = i32(self + 0x430);
+                v44 = window::widget_count(self);
             }
             ++i;
             v12 = i * 4;
@@ -1883,12 +1886,12 @@ static void decomp_0027E418(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     int32_t v33;
-    int32_t v12 = i32(self + 0x430);
+    int32_t v12 = window::widget_count(self);
     i32(self + v12 * 4 + 0x30) = b;
-    i32(self + 0x430) = v12 + 1;
-    if (call_at(i32(i32(b + 0x248) + 0x64), 0x27E460, b, v12 + 1, c) != 0 && i32(self + 0x450) == 0 && i32(self + 0xD20) != 0 && b != 0) {
+    window::widget_count(self) = v12 + 1;
+    if (call_at(i32(i32(b + 0x248) + 0x64), 0x27E460, b, v12 + 1, c) != 0 && window::focused(self) == 0 && window::is_overlay(self) != 0 && b != 0) {
         int32_t v25 = i32(b + 0x248);
-        i32(self + 0x450) = b;
+        window::focused(self) = b;
         call_at(i32(v25 + 0x30), 0x27E49C, b);
     }
     if (c >= 0) {
@@ -1940,7 +1943,7 @@ static void decomp_0027E568(void) {
     } else {
         v16 = 0;
     }
-    int32_t v18 = i32(self + 0x430);
+    int32_t v18 = window::widget_count(self);
     int32_t v19 = 0;
     if (v18 > 0) {
         v17 = v19 * 4;
@@ -1950,7 +1953,7 @@ static void decomp_0027E568(void) {
                 ++v19;
             } else {
                 call_at(i32(i32(v22 + 0x248) + 0x20), 0x27E5EC, v22, c, d);
-                v18 = i32(self + 0x430);
+                v18 = window::widget_count(self);
                 ++v19;
             }
             v17 = v19 * 4;
@@ -1968,24 +1971,24 @@ static void decomp_0027E628(void) {
     const int32_t b = arg(1);
     int32_t v8 = 0;
     if (b >= 0) v8 = 1 << (b & 0x1F);
-    int32_t v11 = i32(self + 0x468);
+    int32_t v11 = window::disabled_groups(self);
     int32_t v12 = v8 & v11;
     if (v12 == 0) {
         int32_t v14 = 0;
         if (b >= 0) v14 = 1 << (b & 0x1F);
         v12 = v11 | v14;
-        int32_t v16 = i32(self + 0x430);
-        i32(self + 0x468) = v12;
+        int32_t v16 = window::widget_count(self);
+        window::disabled_groups(self) = v12;
         int32_t v17 = 0;
         if (v16 > 0) {
             v12 = v17 * 4;
             for (;;) {
                 int32_t v21 = i32(self + v12 + 0x30);
-                if ((i32(v21 + 0x240) & i32(self + 0x468)) == 0) {
+                if ((i32(v21 + 0x240) & window::disabled_groups(self)) == 0) {
                     ++v17;
                 } else {
                     call(f_00292388, 0x27E6B4, v21);
-                    v16 = i32(self + 0x430);
+                    v16 = window::widget_count(self);
                     ++v17;
                 }
                 v12 = v17 * 4;
@@ -2004,24 +2007,24 @@ static void decomp_0027E6E0(void) {
     const int32_t b = arg(1);
     int32_t v8 = 0;
     if (b >= 0) v8 = 1 << (b & 0x1F);
-    int32_t v11 = i32(self + 0x468);
+    int32_t v11 = window::disabled_groups(self);
     int32_t v12 = v8 & v11;
     if (v12 != 0) {
         int32_t v14 = 0;
         if (b >= 0) v14 = 1 << (b & 0x1F);
-        int32_t v17 = i32(self + 0x430);
+        int32_t v17 = window::widget_count(self);
         v12 = v11 & ~v14;
         int32_t v18 = 0;
-        i32(self + 0x468) = v12;
+        window::disabled_groups(self) = v12;
         if (v17 > 0) {
             v12 = v18 * 4;
             for (;;) {
                 int32_t v22 = i32(self + v12 + 0x30);
-                if ((i32(v22 + 0x240) & i32(self + 0x468)) != 0) {
+                if ((i32(v22 + 0x240) & window::disabled_groups(self)) != 0) {
                     ++v18;
                 } else {
                     call(f_00292398, 0x27E76C, v22);
-                    v17 = i32(self + 0x430);
+                    v17 = window::widget_count(self);
                     ++v18;
                 }
                 v12 = v18 * 4;
@@ -2041,25 +2044,25 @@ static void decomp_0027E798(void) {
     const Num x0 = arg_f(0);
     int32_t v12 = 0;
     if (b >= 0) v12 = 1 << (b & 0x1F);
-    int32_t v15 = i32(self + 0x464);
+    int32_t v15 = window::hidden_groups(self);
     int32_t v16 = v12 & v15;
     int32_t i = 0;
     if (v16 != 0) {
         int32_t v18 = 0;
         if (b >= 0) v18 = 1 << (b & 0x1F);
-        int32_t v21 = i32(self + 0x430);
+        int32_t v21 = window::widget_count(self);
         int32_t v23 = 0;
-        i32(self + 0x464) = v15 & ~v18;
+        window::hidden_groups(self) = v15 & ~v18;
         if (v21 > 0) {
             int32_t v25 = v23 * 4;
             for (;;) {
                 int32_t v28 = i32(self + v25 + 0x30);
-                if ((i32(v28 + 0x240) & i32(self + 0x464)) != 0) {
+                if ((i32(v28 + 0x240) & window::hidden_groups(self)) != 0) {
                     ++v23;
                 } else {
                     call(f_0027FF10, 0x27E838, v28, x0);
                     ++i;
-                    v21 = i32(self + 0x430);
+                    v21 = window::widget_count(self);
                     ++v23;
                 }
                 v25 = v23 * 4;
@@ -2084,13 +2087,13 @@ static void decomp_0027E888(void) {
     const Num x0 = arg_f(0);
     int32_t v12 = 0;
     if (b >= 0) v12 = 1 << (b & 0x1F);
-    int32_t v15 = i32(self + 0x464);
+    int32_t v15 = window::hidden_groups(self);
     int32_t v16 = v12 & v15;
     if (v16 == 0) {
         int32_t v18 = 0;
         if (b >= 0) v18 = 1 << (b & 0x1F);
-        int32_t v21 = i32(self + 0x430);
-        i32(self + 0x464) = v15 | v18;
+        int32_t v21 = window::widget_count(self);
+        window::hidden_groups(self) = v15 | v18;
         int32_t i = 0;
         int32_t j = 0;
         if (v21 <= 0) {
@@ -2099,10 +2102,10 @@ static void decomp_0027E888(void) {
             int32_t v25 = i * 4;
             for (;;) {
                 int32_t v28 = i32(self + v25 + 0x30);
-                if ((i32(v28 + 0x240) & i32(self + 0x464)) != 0) {
+                if ((i32(v28 + 0x240) & window::hidden_groups(self)) != 0) {
                     call(f_00291160, 0x27E924, v28, x0);
                     ++j;
-                    v21 = i32(self + 0x430);
+                    v21 = window::widget_count(self);
                 }
                 ++i;
                 v25 = i * 4;
@@ -2130,7 +2133,7 @@ static void decomp_0027E970(void) {
     } else {
         v1 = 0;
     }
-    return ret((v1 & i32(self + 0x464)) == 0);
+    return ret((v1 & window::hidden_groups(self)) == 0);
 }
 DECOMP_PORT(0027E970, 0)
 
@@ -2219,7 +2222,7 @@ static void decomp_0027EA98(void) {
     int32_t v12;
     int32_t v16;
     int32_t v18;
-    v11 = i32(self + 0x430);
+    v11 = window::widget_count(self);
     v12 = 0;
     if (v11 > 0) {
         v14 = v12 * 4;
@@ -2235,7 +2238,7 @@ static void decomp_0027EA98(void) {
                 v18 = 1;
             }
             call_at(i32(i32(v16 + 0x248) + 0x2C), 0x27EB1C, v16, b, v18);
-            v11 = i32(self + 0x430);
+            v11 = window::widget_count(self);
             ++v12;
 L27EB24:
             v14 = v12 * 4;
@@ -2252,10 +2255,10 @@ static void decomp_0027EB50(void) {
     const int32_t self = arg(0);
     int32_t v24;
     int32_t v25;
-    int32_t v9 = i32(self + 0x430);
+    int32_t v9 = window::widget_count(self);
     int32_t i = 0;
     if (v9 <= 0) {
-        v24 = i32(self + 0x44C);
+        v24 = window::held(self);
     } else {
         v9 = i * 4;
         for (;;) {
@@ -2264,8 +2267,8 @@ static void decomp_0027EB50(void) {
             ++i;
             call_at(i32(v15 + 0x78), 0x27EBA0, v14, v15);
             v9 = i * 4;
-            if (i >= i32(self + 0x430)) {
-                v24 = i32(self + 0x44C);
+            if (i >= window::widget_count(self)) {
+                v24 = window::held(self);
                 break;
             }
         }
@@ -2273,7 +2276,7 @@ static void decomp_0027EB50(void) {
     if (v24 != 0) {
         v25 = i32(v24 + 0x248);
     } else {
-        v24 = i32(self + 0x448);
+        v24 = window::hovered(self);
         if (v24 == 0) {
             i32(0x3D7410) = 0;
             return ret(v9);
@@ -2290,7 +2293,7 @@ DECOMP_PORT(0027EB50, kDiffNoResult)
 static void decomp_0027EC08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v1 = i32(self + 0x430);
+    int32_t v1 = window::widget_count(self);
     int32_t i = 0;
     if (v1 > 0) {
         int32_t v4 = i * 4;
@@ -2312,7 +2315,7 @@ static void decomp_0027EC50(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     int32_t v36;
-    int32_t v11 = i32(self + 0x430) - 1;
+    int32_t v11 = window::widget_count(self) - 1;
     if (v11 >= 0) {
         int32_t v15 = v11 * 4;
         for (;;) {
@@ -2342,10 +2345,10 @@ static void decomp_0027ED20(void) {
     int32_t v14 = result();
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v9 = i32(self + 0x450);
+    int32_t v9 = window::focused(self);
     if (b != v9) {
-        if (v9 != 0) v14 = call_at(i32(i32(v9 + 0x248) + 0x34), 0x27ED5C, v9, b);
-        i32(self + 0x450) = b;
+        if (v9 != 0) v14 = call_at(i32(widget::kind(v9) + 0x34), 0x27ED5C, v9, b);
+        window::focused(self) = b;
         if (b != 0) v14 = call_at(i32(i32(b + 0x248) + 0x30), 0x27ED74, b);
     }
     return ret(v14);
@@ -2355,7 +2358,7 @@ DECOMP_PORT(0027ED20, 0)
 // WindowMenuUnfocus
 static void decomp_0027ED88(void) {
     const int32_t self = arg(0);
-    i32(self + 0x4F8) = -1;
+    window::item(self) = -1;
     return ret(-1);
 }
 DECOMP_PORT(0027ED88, 0)
@@ -2366,7 +2369,7 @@ static void decomp_0027ED98(void) {
     int32_t v3;
     int32_t v4;
     int32_t i = 0;
-    int32_t v2 = i32(self + 0x4F4);
+    int32_t v2 = window::item_count(self);
     for (;;) {
         v3 = i < v2;
         v4 = i * 8;
@@ -2374,7 +2377,7 @@ static void decomp_0027ED98(void) {
         int32_t v6 = i32(self + v4 + 0x504);
         if (i32(v6 + 0x1C) != 0 || 0.0f <= f32(v6 + 0x28)) {
             v3 = self + v4;
-            i32(self + 0x4F8) = i32(v3 + 0x500);
+            window::item(self) = i32(v3 + 0x500);
             break;
         }
         ++i;
@@ -2389,10 +2392,10 @@ static void decomp_0027EE08(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
     int32_t v11;
-    int32_t v4 = i32(self + 0x4F4);
+    int32_t v4 = window::item_count(self);
     int32_t i = 0;
     if (v4 > 0) {
-        int32_t v6 = i32(self + 0x4F8);
+        int32_t v6 = window::item(self);
         int32_t v8 = i * 8;
         for (;;) {
             if (v6 == i32(self + v8 + 0x500)) {
@@ -2415,14 +2418,14 @@ static void decomp_0027EE68(void) {
     int32_t v28 = result();
     const int32_t self = arg(0);
     int32_t v2 = 0;
-    int32_t v3 = i32(self + 0x4F4);
+    int32_t v3 = window::item_count(self);
     int32_t v4 = v3;
     if (v3 > 0) {
         int32_t v7 = -1;
         for (;;) {
             int32_t i = 0;
             if (v3 > 0) {
-                int32_t v9 = i32(self + 0x4F8);
+                int32_t v9 = window::item(self);
                 int32_t v10 = i * 8;
                 for (;;) {
                     v7 = v9 == i32(self + v10 + 0x500) ? i : v7;
@@ -2436,7 +2439,7 @@ static void decomp_0027EE68(void) {
             int32_t v17 = v16 * 8;
             int32_t v21 = i32(self + v17 + 0x504);
             int32_t v23 = i32(v21 + 0x1C);
-            i32(self + 0x4F8) = i32(self + v17 + 0x500);
+            window::item(self) = i32(self + v17 + 0x500);
             if (v23 == 0 && !(0.0f <= f32(v21 + 0x28))) {
                 ++v2;
             } else {
@@ -2458,7 +2461,7 @@ DECOMP_PORT(0027EE68, kDiffNoResult)
 static void decomp_0027EF38(void) {
     int32_t v30 = result();
     const int32_t self = arg(0);
-    int32_t v2 = i32(self + 0x4F4);
+    int32_t v2 = window::item_count(self);
     int32_t v3 = v2;
     if (v2 > 0) {
         int32_t v4 = 0;
@@ -2467,7 +2470,7 @@ static void decomp_0027EF38(void) {
             for (;;) {
                 int32_t i = 0;
                 if (v2 > 0) {
-                    int32_t v9 = i32(self + 0x4F8);
+                    int32_t v9 = window::item(self);
                     int32_t v10 = i * 8;
                     for (;;) {
                         v7 = v9 == i32(self + v10 + 0x500) ? i : v7;
@@ -2479,7 +2482,7 @@ static void decomp_0027EF38(void) {
                 int32_t v20 = (v7 + 1 >= v3 ? 0 : v7 + 1) * 8;
                 int32_t v23 = i32(self + v20 + 0x504);
                 int32_t v25 = i32(v23 + 0x1C);
-                i32(self + 0x4F8) = i32(self + v20 + 0x500);
+                window::item(self) = i32(self + v20 + 0x500);
                 if (v25 == 0 && !(0.0f <= f32(v23 + 0x28))) {
                     ++v4;
                 } else {
@@ -2504,12 +2507,12 @@ static void decomp_0027F010(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    i32(self + i32(self + 0x4F4) * 8 + 0x500) = b;
-    int32_t v14 = i32(self + 0x4F4);
+    i32(self + window::item_count(self) * 8 + 0x500) = b;
+    int32_t v14 = window::item_count(self);
     i32(self + v14 * 8 + 0x504) = c;
-    i32(self + 0x4F4) = v14 + 1;
+    window::item_count(self) = v14 + 1;
     call(f_003A6130, 0x27F064, self + 0x500, v14 + 1, 8, 0x27F080);
-    i32(self + 0x4F8) = i32(self + 0x500);
+    window::item(self) = i32(self + 0x500);
     return ret(self + 0x4F8);
 }
 DECOMP_PORT(0027F010, 0)
@@ -2535,10 +2538,10 @@ static void decomp_0027F090(void) {
     int32_t v20;
     int32_t v27;
     int32_t v29;
-    v10 = i32(self + 0x450);
+    v10 = window::focused(self);
     v11 = 0;
     if (v10 != 0) v11 = call(f_0027EC08, 0x27F0C4, self, v10);
-    v15 = i32(self + 0x430);
+    v15 = window::widget_count(self);
     v16 = v15;
     v17 = v16 - 1;
     i = 0;
@@ -2554,13 +2557,13 @@ static void decomp_0027F090(void) {
                 v29 = 1;
             }
             if (call_at(i32(i32(v27 + 0x248) + 0x64), 0x27F144, v27, v29) == 0) {
-                v15 = i32(self + 0x430);
+                v15 = window::widget_count(self);
             } else {
                 if (i32(v27 + 0x20) != 0) {
                     v17 = call(f_0027ED20, 0x27F160, self, v27);
                     break;
                 }
-                v15 = i32(self + 0x430);
+                v15 = window::widget_count(self);
             }
             v16 = v15;
 L27F170:
@@ -2587,7 +2590,7 @@ static void decomp_0027F1A8(void) {
     int32_t i;
     int32_t v25;
     int32_t v31;
-    v10 = i32(self + 0x450);
+    v10 = window::focused(self);
     v11 = 0;
     if (v10 != 0) {
         v11 = call(f_0027EC08, 0x27F1DC, self, v10);
@@ -2596,7 +2599,7 @@ static void decomp_0027F1A8(void) {
             return ret(v17);
         }
     }
-    v21 = i32(self + 0x430);
+    v21 = window::widget_count(self);
     v22 = v21;
     v17 = v21 - 1;
     i = 0;
@@ -2612,13 +2615,13 @@ static void decomp_0027F1A8(void) {
                 v33 = 1;
             }
             if (call_at(i32(i32(v31 + 0x248) + 0x64), 0x27F260, v31, v33) == 0) {
-                v21 = i32(self + 0x430);
+                v21 = window::widget_count(self);
             } else {
                 if (i32(v31 + 0x20) != 0) {
                     v17 = call(f_0027ED20, 0x27F27C, self, v31);
                     break;
                 }
-                v21 = i32(self + 0x430);
+                v21 = window::widget_count(self);
             }
             v22 = v21;
 L27F28C:
@@ -2645,23 +2648,23 @@ static void decomp_0027F2D0(void) {
     int32_t v21;
     int32_t v23;
     int32_t v26;
-    v9 = i32(self + 0x450);
+    v9 = window::focused(self);
     v11 = b & 0xFFFF;
     if (v9 == 0) {
-        v20 = i32(self + 0x430);
+        v20 = window::widget_count(self);
     } else {
         if (call_at(i32(i32(v9 + 0x248) + 0x68), 0x27F308, v9, v11) != 0) {
             v19 = 1;
             return ret(v19);
         }
-        v20 = i32(self + 0x430);
+        v20 = window::widget_count(self);
     }
     v21 = 0;
     if (v20 > 0) {
         v23 = v21 * 4;
         for (;;) {
             v26 = i32(self + v23 + 0x30);
-            if (v26 == i32(self + 0x450)) {
+            if (v26 == window::focused(self)) {
                 ++v21;
             } else {
                 if (i32(v26 + 0x1C) != 0 || 0.0f <= f32(v26 + 0x28)) {
@@ -2672,7 +2675,7 @@ static void decomp_0027F2D0(void) {
                     }
                     v19 = 1;
                     if (call_at(i32(i32(v34 + 0x248) + 0x68), 0x27F398, v34, v11, v20) != 0) return ret(v19);
-                    v20 = i32(self + 0x430);
+                    v20 = window::widget_count(self);
                 }
                 ++v21;
             }
@@ -2691,8 +2694,8 @@ static void decomp_0027F3D8(void) {
     Frame frame(0x10);
     int32_t v9 = result();
     const int32_t self = arg(0);
-    int32_t v4 = i32(self + 0x448);
-    if (v4 != 0) v9 = call_at(i32(i32(v4 + 0x248) + 0x50), 0x27F3FC, v4);
+    int32_t v4 = window::hovered(self);
+    if (v4 != 0) v9 = call_at(i32(widget::kind(v4) + 0x50), 0x27F3FC, v4);
     return ret(v9);
 }
 DECOMP_PORT(0027F3D8, kDiffNoResult)
@@ -2702,8 +2705,8 @@ static void decomp_0027F408(void) {
     Frame frame(0x10);
     int32_t v9 = result();
     const int32_t self = arg(0);
-    int32_t v4 = i32(self + 0x448);
-    if (v4 != 0) v9 = call_at(i32(i32(v4 + 0x248) + 0x4C), 0x27F42C, v4);
+    int32_t v4 = window::hovered(self);
+    if (v4 != 0) v9 = call_at(i32(widget::kind(v4) + 0x4C), 0x27F42C, v4);
     return ret(v9);
 }
 DECOMP_PORT(0027F408, kDiffNoResult)
@@ -2723,17 +2726,17 @@ static void decomp_0027F438(void) {
     int32_t v26;
     int32_t v27;
     v6 = 0;
-    v13 = b - i32(self + 0x454);
-    v15 = c - i32(self + 0x458);
+    v13 = b - window::left(self);
+    v15 = c - window::top(self);
     v18 = call(f_0027EC50, 0x27F474, self, v13, v15);
     if (v18 >= 0) v6 = i32(self + v18 * 4 + 0x30);
-    v24 = i32(self + 0x44C);
+    v24 = window::held(self);
     v26 = v6 ^ v24;
     if (v24 != 0) v6 = v26 != 0 ? 0 : v6;
-    v27 = i32(self + 0x448);
+    v27 = window::hovered(self);
     if (v6 != v27) {
         if (v27 != 0) v26 = call_at(i32(i32(v27 + 0x248) + 0x58), 0x27F4B8, v27);
-        i32(self + 0x448) = v6;
+        window::hovered(self) = v6;
         if (v6 == 0) goto L27F4D8;
         v26 = call_at(i32(i32(v6 + 0x248) + 0x54), 0x27F4D0, v6);
     }
@@ -2742,7 +2745,7 @@ static void decomp_0027F438(void) {
         goto L27F4E8;
     }
 L27F4D8:
-    v6 = i32(self + 0x44C);
+    v6 = window::held(self);
     if (v6 == 0) return ret(v26);
     v40 = i32(v6 + 0x248);
 L27F4E8:
@@ -2757,12 +2760,12 @@ static void decomp_0027F518(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v6 = i32(self + 0x454);
-    int32_t v7 = i32(self + 0x458);
-    int32_t v8 = i32(self + 0x44C);
+    int32_t v6 = window::left(self);
+    int32_t v7 = window::top(self);
+    int32_t v8 = window::held(self);
     int32_t v10 = b - v6;
-    if (v8 != 0) v6 = call_at(i32(i32(v8 + 0x248) + 0x44), 0x27F550, v8, v10, c - v7);
-    i32(self + 0x44C) = 0;
+    if (v8 != 0) v6 = call_at(i32(widget::kind(v8) + 0x44), 0x27F550, v8, v10, c - v7);
+    window::held(self) = 0;
     return ret(v6);
 }
 DECOMP_PORT(0027F518, kDiffNoResult)
@@ -2773,20 +2776,20 @@ static void decomp_0027F568(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v9 = i32(self + 0x44C);
+    int32_t v9 = window::held(self);
     if (v9 == 0) {
         int32_t v13 = 0;
-        int32_t v15 = b - i32(self + 0x454);
-        int32_t v17 = c - i32(self + 0x458);
+        int32_t v15 = b - window::left(self);
+        int32_t v17 = c - window::top(self);
         int32_t v20 = call(f_0027EC50, 0x27F5B0, self, v15, v17);
         v9 = v20 * 4;
         if (v20 >= 0) {
             v9 = self + v9;
             v13 = i32(v9 + 0x30);
         }
-        i32(self + 0x44C) = v13;
+        window::held(self) = v13;
         if (v13 != 0) {
-            v9 = i32(self + 0x450);
+            v9 = window::focused(self);
             if (v9 != v13) {
                 v9 = call_at(i32(i32(v13 + 0x248) + 0x64), 0x27F5E4, v13);
                 if (v9 != 0) v9 = call(f_0027ED20, 0x27F5F4, self, v13);
@@ -2805,12 +2808,12 @@ static void decomp_0027F630(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v6 = i32(self + 0x454);
-    int32_t v7 = i32(self + 0x458);
-    int32_t v8 = i32(self + 0x44C);
+    int32_t v6 = window::left(self);
+    int32_t v7 = window::top(self);
+    int32_t v8 = window::held(self);
     int32_t v10 = b - v6;
-    if (v8 != 0) v6 = call_at(i32(i32(v8 + 0x248) + 0x3C), 0x27F668, v8, v10, c - v7);
-    i32(self + 0x44C) = 0;
+    if (v8 != 0) v6 = call_at(i32(widget::kind(v8) + 0x3C), 0x27F668, v8, v10, c - v7);
+    window::held(self) = 0;
     return ret(v6);
 }
 DECOMP_PORT(0027F630, kDiffNoResult)
@@ -2828,20 +2831,20 @@ static void decomp_0027F680(void) {
     int32_t v9;
     int32_t v13;
     int32_t v15;
-    v9 = i32(self + 0x44C);
+    v9 = window::held(self);
     if (v9 == 0) {
         v13 = 0;
-        v15 = b - i32(self + 0x454);
-        v17 = c - i32(self + 0x458);
+        v15 = b - window::left(self);
+        v17 = c - window::top(self);
         v20 = call(f_0027EC50, 0x27F6C8, self, v15, v17);
         if (v20 >= 0) v13 = i32(self + v20 * 4 + 0x30);
-        i32(self + 0x44C) = v13;
+        window::held(self) = v13;
         if (v13 == 0) {
             v33 = self;
         } else {
             v33 = self;
             if (call_at(i32(i32(v13 + 0x248) + 0x64), 0x27F6F0, v13) != 0) {
-                v9 = i32(self + 0x450);
+                v9 = window::focused(self);
                 if (v9 == v13) goto L27F720;
                 v9 = call(f_0027ED20, 0x27F70C, v33, v13);
                 goto L27F720;
@@ -2868,7 +2871,7 @@ static void decomp_0027F760(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v4 = i32(self + 0x440);
+    int32_t v4 = window::fade(self);
     if (v4 != 0) v4 = call_at(v4, 0x27F780, b, c, c);
     return ret(v4);
 }
@@ -2886,12 +2889,12 @@ static void decomp_0027F798(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     int32_t v13;
-    int32_t v8 = i32(self + 0x43C);
+    int32_t v8 = window::close_function(self);
     if (v8 == 0) {
-        v13 = i32(self + 0x430);
+        v13 = window::widget_count(self);
     } else {
         call_at(v8, 0x27F7C4, self);
-        v13 = i32(self + 0x430);
+        v13 = window::widget_count(self);
     }
     int32_t v14 = v13 - 1;
     if (v14 >= 0) {
@@ -2914,7 +2917,7 @@ static void decomp_0027F830(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     int32_t v26;
-    int32_t v9 = i32(self + 0x430);
+    int32_t v9 = window::widget_count(self);
     int32_t i = 0;
     if (v9 > 0) {
         v9 = i * 4;
@@ -2922,18 +2925,18 @@ static void decomp_0027F830(void) {
             int32_t v12 = self + v9 + 0x30;
             int32_t v13 = i32(v12);
             call_at(i32(i32(v13 + 0x248) + 0xC), 0x27F878, v13);
-            if (i32(self + 0x440) == 0) {
-                v26 = i32(self + 0x430);
+            if (window::fade(self) == 0) {
+                v26 = window::widget_count(self);
             } else {
                 call(f_002A0BA0, 0x27F890, i32(i32(v12) + 0x244));
-                v26 = i32(self + 0x430);
+                v26 = window::widget_count(self);
             }
             ++i;
             v9 = i * 4;
             if (i >= v26) break;
         }
     }
-    int32_t v29 = i32(self + 0x438);
+    int32_t v29 = window::open_function(self);
     if (v29 != 0) v9 = call_at(v29, 0x27F8B8, v29);
     return ret(v9);
 }

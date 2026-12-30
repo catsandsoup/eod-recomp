@@ -7,6 +7,8 @@
 // Called by: menu_main, cheats, roster, race_loop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_00109C80(void), f_0010A2F8(void), f_001111E8(void), f_00114860(void), f_00119290(void), f_001193B0(void), f_001193F8(void);
@@ -187,28 +189,28 @@ static void decomp_002C9DD8(void) {
     int32_t v155;
     i = 0;
     v8 = 0;
-    if (i32(0x3D8124) > 0) {
-        v16 = i32(0x3D8130);
+    if (dares::line_count() > 0) {
+        v16 = dares::page();
         for (;;) {
             v23 = i + 0x1A;
             if (((u8(v16 + 0x4A8AFA) >> (i & 0x1F)) & 1) != 0) {
                 v8 = i;
                 call(f_00271420, 0x2C9E5C, v23);
-                v32 = i32(0x3D8124);
+                v32 = dares::line_count();
             } else {
                 call(f_00271490, 0x2C9E44, i + 0x1A);
                 call(f_00271500, 0x2C9E4C, i + 0x14);
-                v32 = i32(0x3D8124);
+                v32 = dares::line_count();
             }
             ++i;
             v38 = i < 6;
             if (i >= v32) break;
-            v16 = i32(0x3D8130);
+            v16 = dares::page();
             if (v38 == 0) break;
         }
     }
     call(f_00271808, 0x2C9E8C, v8);
-    v44 = i32(0x3D8124);
+    v44 = dares::line_count();
     if (v44 < 6) {
         v49 = (6 - v44) & 3;
         v50 = v44 + 0x14;
@@ -424,7 +426,7 @@ static void decomp_002CA068(void) {
             } else {
                 v522 = i32(v507 + 0x80);
                 v527 = call_at(i32(i32(v522) + 0x1C), 0x2CA234, v522, 0x41AFE0 /* "champion_page" */);
-                v506 = v527 == i32(0x3D8130);
+                v506 = v527 == dares::page();
             }
             v539 = v6 * 4;
             if (v506 != 0) {
@@ -435,7 +437,7 @@ static void decomp_002CA068(void) {
             }
             ++i;
         } else {
-            i32(0x3D8124) = v6;
+            dares::line_count() = v6;
             if (v6 < 6) {
                 v68 = u8(0x41AB58);
                 v69 = (6 - v6) & 3;
@@ -637,7 +639,7 @@ L2CA364:
             i32(v200 + 8) = v201;
             v202 = i32(frame.sp + 0xA64);
             i32(v202 + 4) = 5;
-            v203 = i32(0x3D8130);
+            v203 = dares::page();
             i32(v202 + 0x10) = 0;
             i32(v202 + 0xC) = 0;
             i32(v202 + 8) = i32(frame.sp + 0xAC0);
@@ -709,7 +711,7 @@ L2CA364:
                 }
                 v265 = 0;
                 for (;;) {
-                    v270 = i32(0x3D8124);
+                    v270 = dares::line_count();
                     if (v265 >= v270) {
                         v303 = v265 * 0x28;
                         v307 = v303 + frame.sp;
@@ -718,7 +720,7 @@ L2CA364:
                     } else {
                         if (v265 == v270 - 1) {
                             v280 = v270;
-                            if (((u8(0x4A8AF8) >> (i32(0x3D8130) & 0x1F)) & 1) != 0) {
+                            if (((dares::beaten_pages() >> (dares::page() & 0x1F)) & 1) != 0) {
                                 v283 = v265 * 0x28;
                                 v284 = 1;
                                 goto L2CA9B8;
@@ -726,7 +728,7 @@ L2CA364:
                         }
                         v280 = v265 + 1;
                         v283 = v265 * 0x28;
-                        if (((u8(i32(0x3D8130) + 0x4A8AFA) >> (v280 & 0x1F)) & 1) == 0) {
+                        if (((u8(dares::page() + 0x4A8AFA) >> (v280 & 0x1F)) & 1) == 0) {
                             v284 = 0;
                         } else {
                             v284 = 1;
@@ -739,7 +741,7 @@ L2CA9B8:
                     if ((uint32_t)v265 >= (uint32_t)6) {
                         f32(0x3D8138) = call_f(f_0029E6E0, 0x2CAA14);
                         if (call(f_0032EC68, 0x2CAA20) != 0) {
-                            roll = call(f_0012F4F0, 0x2CAA50, 6, i32(0x3D8124));
+                            roll = call(f_0012F4F0, 0x2CAA50, 6, dares::line_count());
                             v331 = i32(roll * 4 + i32(0x3D8140));
                         } else {
                             v331 = call(f_00270C10, 0x2CAA3C, frame.sp + 0x9E0, -999, -999, 3);
@@ -755,52 +757,52 @@ L2CA9B8:
                             v381 = call(f_002C9A60, 0x2CAB18, v331);
                             v356 = i32(frame.sp + 0xA40);
                             if (v381 != 1) goto L2CAD00;
-                            if (v379 >= i32(0x3D8124) - 1) {
-                                v400 = i32(0x3D8130);
-                                v401 = i32(0x3D8120);
-                                if (v400 == v401 - 1) i32(0x3D8134) = ((u8(0x4A8AF8) >> ((v401 - 1) & 0x1F)) & 1) ^ 1;
-                                i8(0x4A8AF8) = u8(0x4A8AF8) | (v381 << (v400 & 0x1F));
+                            if (v379 >= dares::line_count() - 1) {
+                                v400 = dares::page();
+                                v401 = dares::page_count();
+                                if (v400 == v401 - 1) i32(0x3D8134) = ((dares::beaten_pages() >> ((v401 - 1) & 0x1F)) & 1) ^ 1;
+                                i8(0x4A8AF8) = dares::beaten_pages() | (v381 << (v400 & 0x1F));
                                 if (v400 != 0) {
                                     if (v400 < v401 - 1) {
                                         j = 1;
                                         if (1 < v401 - 1) {
-                                            v453 = u8(0x4A8AF8) >> 1;
+                                            v453 = dares::beaten_pages() >> 1;
                                             for (;;) {
-                                                v456 = i32(0x3D8120);
+                                                v456 = dares::page_count();
                                                 if ((v453 & 1) == 0) goto L2CACFC;
                                                 ++j;
-                                                v462 = u8(0x4A8AF8);
+                                                v462 = dares::beaten_pages();
                                                 if (j >= v456 - 1) break;
                                                 v453 = v462 >> (j & 0x1F);
                                             }
                                         }
-                                        i8(0x4A8AF9) = u8(0x4A8AF9) | (1 << ((i32(0x3D8120) - 1) & 0x1F));
+                                        i8(0x4A8AF9) = dares::open_pages() | (1 << ((dares::page_count() - 1) & 0x1F));
                                     }
                                 } else {
                                     v412 = 1;
                                     if (1 < v401 - 1) {
-                                        v417 = i32(0x3D8120);
+                                        v417 = dares::page_count();
                                         v423 = (v417 - 2) & 3;
                                         if (v417 - 1 >= 2) {
                                             if (v423 == 0) {
-                                                v432 = u8(0x4A8AF9);
+                                                v432 = dares::open_pages();
                                                 goto L2CAC4C;
                                             }
                                             if (v423 < 2) {
-                                                v431 = u8(0x4A8AF9);
+                                                v431 = dares::open_pages();
                                                 goto L2CAC2C;
                                             }
-                                            v427 = u8(0x4A8AF9);
+                                            v427 = dares::open_pages();
                                             if (v423 >= 3) {
                                                 v412 = 2;
                                                 i8(0x4A8AF9) = v427 | 2;
-                                                v427 = u8(0x4A8AF9);
+                                                v427 = dares::open_pages();
                                             }
                                             v429 = 1 << (v412 & 0x1F);
                                             ++v412;
                                             i8(0x4A8AF9) = v427 | v429;
                                         }
-                                        v431 = u8(0x4A8AF9);
+                                        v431 = dares::open_pages();
 L2CAC2C:
                                         v433 = 1 << (v412 & 0x1F);
                                         ++v412;
@@ -808,7 +810,7 @@ L2CAC2C:
                                         if (v412 >= v417 - 1) goto L2CACFC;
 L2CAC48:
                                         for (;;) {
-                                            v432 = u8(0x4A8AF9);
+                                            v432 = dares::open_pages();
                                             break;
                                         }
 L2CAC4C:
@@ -824,7 +826,7 @@ L2CAC4C:
                                     }
                                 }
                             } else {
-                                v391 = i32(0x3D8130);
+                                v391 = dares::page();
                                 i8(v391 + 0x4A8AFA) = u8(v391 + 0x4A8AFA) | (1 << ((v379 + 1) & 0x1F));
                             }
                         } else {
@@ -839,7 +841,7 @@ L2CAD00:
                         i32(0x3D8140) = 0;
                         i32(0x3D8148) = 0;
                         i32(0x3D813C) = 0;
-                        i32(0x3D8124) = 0;
+                        dares::line_count() = 0;
                         if (frame.sp + 0x6D0 != v474) {
                             v475 = v474 - 0x28;
                             for (;;) {
@@ -1054,7 +1056,7 @@ static void decomp_002CB2C0(void) {
             int32_t v67 = i32(frame.sp + 0xC0);
             if (v64 != 0) {
                 call(f_003A778C, 0x2CB3A4, v67 * 0x100 + 0x4A85F8, i32(frame.sp + 0xC8));
-                i32(0x3D8120) = i32(0x3D8120) + 1;
+                dares::page_count() = dares::page_count() + 1;
             }
         }
     }
@@ -1113,7 +1115,7 @@ static void decomp_002CB410(void) {
     int32_t v124;
     uint64_t v127;
     i32(frame.sp + 0x2FC) = frame.sp + 0xF0;
-    v7 = i32(0x3D8120);
+    v7 = dares::page_count();
     i32(frame.sp + 0x300) = frame.sp + 0x48;
     i32(frame.sp + 0x2DC) = frame.sp + 0x168;
     i32(frame.sp + 0x304) = frame.sp + 0x1A4;
@@ -1303,20 +1305,20 @@ static void decomp_002CB410(void) {
     i32(frame.sp + 0x280) = i32(frame.sp + 0x2A0);
     for (;;) {
         v144 = 0;
-        if (i32(0x3D8120) > 0) {
+        if (dares::page_count() > 0) {
             for (;;) {
                 v146 = 0;
                 v147 = 0;
-                i32(0x3D8130) = v144;
+                dares::page() = v144;
                 v148 = 0;
                 v149 = v144 + 1;
                 for (;;) {
                     if (v148 >= call(f_00125590, 0x2CB964)) {
-                        if (((u8(0x4A8AF8) >> (v144 & 0x1F)) & 1) == 0) {
+                        if (((dares::beaten_pages() >> (v144 & 0x1F)) & 1) == 0) {
                             v158 = v146;
                             if (v146 > 0) {
                                 v165 = (0 - v146) & 3;
-                                v166 = u8(i32(0x3D8130) + 0x4A8AFA);
+                                v166 = u8(dares::page() + 0x4A8AFA);
                                 if (v165 != 0) {
                                     if (v165 < 3) {
                                         v171 = v166 >> (v146 & 0x1F);
@@ -1351,8 +1353,8 @@ L2CBA44:
                         v144 = v149;
                         v197 = v195 + frame.sp;
                         call_at(i32(i32(v197 + 0x34) + 0x5C), 0x2CBA6C, frame.sp + v195 + 0x20, v147, v146, v197);
-                        i32(0x3D8130) = -1;
-                        if (v144 < i32(0x3D8120)) break;
+                        dares::page() = -1;
+                        if (v144 < dares::page_count()) break;
                         goto L2CBA84;
                     }
                     v210 = call(f_00125558, 0x2CB910, v148);
@@ -1373,12 +1375,12 @@ L2CBA84:
         v245 = v242;
         if (v245 != -1) {
             if (v245 >= 0) {
-                v248 = i32(0x3D8120);
+                v248 = dares::page_count();
                 if (v245 < v248) {
-                    i32(0x3D8130) = v245;
+                    dares::page() = v245;
                     i32(0x3D812C) = modulo(v245 + 1, v248);
                     v242 = call(f_002CA068, 0x2CBAE8);
-                    i32(0x3D8130) = -1;
+                    dares::page() = -1;
                     i32(0x3D812C) = -1;
                     goto L2CBB08;
                 }
@@ -1457,10 +1459,10 @@ static void decomp_002CBC50(void) {
     Frame frame(0x40);
     i32(0x3D812C) = 1;
     i32(0x3D8144) = 1;
-    i32(0x3D8130) = 0;
+    dares::page() = 0;
     call(f_002CAEA0, 0x2CBC88);
     i32(0x3D8144) = 0;
-    i32(0x3D8130) = -1;
+    dares::page() = -1;
     i32(0x3D812C) = -1;
     return ret(-1);
 }
@@ -1469,7 +1471,7 @@ DECOMP_PORT(002CBC50, kDiffNoResult)
 // DareEnd
 static void decomp_002CBCB0(void) {
     i32(0x3D8128) = 0;
-    i32(0x3D8120) = 0;
+    dares::page_count() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002CBCB0, kDiffNoResult)
@@ -1525,11 +1527,11 @@ static void decomp_002CBDA0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     int32_t i = 0;
-    call(f_002979A8, 0x2CBDE0, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x2CBDE0, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     int32_t v20 = i32(self + 0x1C);
     Num r21 = f32(self + 8);
     Num r31 = call_f(f_0029DD80, 0x2CBE0C, i32(self + 0x20), 2);
-    int32_t v34 = i32(self + 0xC);
+    int32_t v34 = page::height(self);
     int32_t v36 = i32(self + 0x20);
     f32(frame.sp) = f32(frame.sp) - r31 * 0.5f;
     Num r44 = call_f(f_0029DC50, 0x2CBE2C, v36, 2) * 0.5f;
@@ -1589,7 +1591,7 @@ DECOMP_PORT(002CBF20, 0)
 static void decomp_002CBF38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41B2C8;
+    page::kind(self) = 0x41B2C8;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002CBF38, 0)
@@ -1661,7 +1663,7 @@ L2CC058:
             }
             return ret(v38);
         }
-        if (((u8(0x4A8AF9) >> (v5 & 0x1F)) & 1) != 0) {
+        if (((dares::open_pages() >> (v5 & 0x1F)) & 1) != 0) {
             call(f_00271420, 0x2CBFB0, v5 + 0x19);
             ++v5;
         } else {
@@ -1716,9 +1718,9 @@ static void decomp_002CC160(void) {
         v39 = i32(self + 0x30);
     } else {
         call(f_002A8018, 0x2CC1A4);
-        v39 = i32(i32(v16 + 0x1C) * 0x6F4 + i32(0x3D74EC) + (i32(v16 + 0x24) * 8 + i32(v16 + 0x20) * 0x58) + 0x14);
+        v39 = i32(i32(v16 + 0x1C) * 0x6F4 + menu_state::cars() + (i32(v16 + 0x24) * 8 + i32(v16 + 0x20) * 0x58) + 0x14);
     }
-    return ret(call(f_0029D728, 0x2CC20C, i32(0x3D74C8), v39, to_int(f32(frame.sp)), to_int(f32(frame.sp + 4)), i32(self + 8), i32(self + 0xC)));
+    return ret(call(f_0029D728, 0x2CC20C, menu_state::car_picture(), v39, to_int(f32(frame.sp)), to_int(f32(frame.sp + 4)), i32(self + 8), i32(self + 0xC)));
 }
 DECOMP_PORT(002CC160, 0)
 
@@ -1726,7 +1728,7 @@ DECOMP_PORT(002CC160, 0)
 static void decomp_002CC228(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x4155C0;
+    page::kind(self) = 0x4155C0;
     i32(self + 0x2C) = 0;
     return tail(f_001111E8, self, b);
 }
@@ -1734,8 +1736,8 @@ DECOMP_PORT(002CC228, 0)
 
 // DareCarPictureRelease
 static void decomp_002CC240(void) {
-    int32_t v1 = i32(0x3D74C4);
-    i32(0x3D74C4) = v1 - 1;
+    int32_t v1 = menu_state::car_picture_users();
+    menu_state::car_picture_users() = v1 - 1;
     if (v1 != 1) return ret(v1 - 1);
     return tail(f_002A8C28);
 }
@@ -1746,13 +1748,13 @@ static void decomp_002CC268(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     int32_t v18;
-    int32_t v5 = i32(0x3D74C4);
+    int32_t v5 = menu_state::car_picture_users();
     if (v5 == 0) {
         call(f_002A8C58, 0x2CC290, self + 0x18);
-        v5 = i32(0x3D74C4);
+        v5 = menu_state::car_picture_users();
     }
-    int32_t v15 = i32(0x3D74C8);
-    i32(0x3D74C4) = v5 + 1;
+    int32_t v15 = menu_state::car_picture();
+    menu_state::car_picture_users() = v5 + 1;
     if (i32(v15 + 8) == 0) {
         v18 = -1;
     } else {
@@ -1810,7 +1812,7 @@ DECOMP_PORT(002CC2D8, 0)
 static void decomp_002CC4A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x414148;
+    page::kind(self) = 0x414148;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002CC4A0, 0)
@@ -1949,7 +1951,7 @@ DECOMP_PORT(002CC548, 0)
 static void decomp_002CC550(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }
@@ -1959,7 +1961,7 @@ DECOMP_PORT(002CC550, 0)
 static void decomp_002CC578(void) {
     Frame frame(0x10);
     int32_t v0 = 0x3D0000;
-    int32_t v3 = i32(0x3D74C8);
+    int32_t v3 = menu_state::car_picture();
     if (v3 != 0) v0 = call_at(i32(i32(v3 + 0x14) + 8), 0x2CC59C, v3, 3);
     return ret(v0);
 }

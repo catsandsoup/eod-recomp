@@ -5,6 +5,7 @@
 // Called by: town, career_results, career_counters, career_pages, bets, dealer, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -270,7 +271,7 @@ static void decomp_0036D748(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     call(f_0036D828, 0x36D75C, self);
-    Num r10 = to_float(i32(self + 8));
+    Num r10 = to_float(page::width(self));
     Num r12 = f32(self + 0x44);
     call(f_00297BD0, 0x36D790, (int32_t)0xFF808C8Cu, Num(r12 + r10 * f32(self + 0x54)), Num(f32(self + 0x48)), Num(r12 + r10), Num(f32(self + 0x50)), Num(0.0f));
     return tail(frame, f_0036D7B0, self);
@@ -294,7 +295,7 @@ static void decomp_0036D7B0(void) {
     int32_t v6 = i32(self + 0x40);
     if (v6 != 0) {
         v9 = i32(self + 0x18);
-        if (v9 != 0) return tail(f_0029B0E8, self + 0x20, v6, (int32_t)0xFFC8C8C8u, 0x14, Num(r5 + to_float(bits_of(r1)) * 0.5f), Num(f32(self + 0x48) - to_float(i32(self + 0xC)) * 0.5f), Num(0.85f), Num(0.0f), Num(1.0f));
+        if (v9 != 0) return tail(f_0029B0E8, self + 0x20, v6, (int32_t)0xFFC8C8C8u, 0x14, Num(r5 + to_float(bits_of(r1)) * 0.5f), Num(f32(self + 0x48) - to_float(page::height(self)) * 0.5f), Num(0.85f), Num(0.0f), Num(1.0f));
     }
     return ret(v9);
 }
@@ -306,7 +307,7 @@ static void decomp_0036D828(void) {
     const int32_t self = arg(0);
     Num r13 = f32(self + 0x44);
     Num r16 = f32(self + 0x48);
-    Num r18 = r13 + to_float(i32(self + 8));
+    Num r18 = r13 + to_float(page::width(self));
     Num r22 = r18 + 2.0f;
     call(f_00297BD0, 0x36D888, (int32_t)0xFF000000u, Num(r13 - 2.0f), Num(r16 + 2.0f), r22, r16, Num(0.0f));
     Num r28 = f32(self + 0x44);
@@ -332,10 +333,10 @@ DECOMP_PORT(0036D938, 0)
 static void decomp_0036D960(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v10 = call(f_002979A8, 0x36D984, self + 0x44, self + 0x48, i32(self), i32(self + 4));
-    Num r22 = f32(self + 0x48) - to_float(i32(self + 0xC));
+    int32_t v10 = call(f_002979A8, 0x36D984, self + 0x44, self + 0x48, page::left(self), page::top(self));
+    Num r22 = f32(self + 0x48) - to_float(page::height(self));
     f32(self + 0x50) = r22;
-    f32(self + 0x4C) = f32(self + 0x44) + to_float(i32(self + 8)) * f32(self + 0x1C);
+    f32(self + 0x4C) = f32(self + 0x44) + to_float(page::width(self)) * f32(self + 0x1C);
     return ret_f(r22, v10);
 }
 DECOMP_PORT(0036D960, kDiffFloatRet)
@@ -345,7 +346,7 @@ static void decomp_0036D9C8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42B588;
+    page::kind(self) = 0x42B588;
     int32_t v9 = i32(self + 0x40);
     if (v9 != 0) {
         call(f_00298B00, 0x36D9FC, v9);
@@ -484,10 +485,10 @@ DECOMP_PORT(0036DDA0, 0)
 static void decomp_0036DE40(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v10 = call(f_002979A8, 0x36DE64, self + 0x84, self + 0x88, i32(self), i32(self + 4));
-    Num r14 = to_float(i32(self + 8));
+    int32_t v10 = call(f_002979A8, 0x36DE64, self + 0x84, self + 0x88, page::left(self), page::top(self));
+    Num r14 = to_float(page::width(self));
     f32(self + 0x8C) = r14;
-    f32(self + 0x90) = to_float(i32(self + 0xC));
+    f32(self + 0x90) = to_float(page::height(self));
     return ret_f(r14, v10);
 }
 DECOMP_PORT(0036DE40, kDiffFloatRet)
@@ -497,7 +498,7 @@ static void decomp_0036DE90(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42B5E8;
+    page::kind(self) = 0x42B5E8;
     int32_t v9 = i32(self + 0x9C);
     if (v9 != 0) call(f_0029C968, 0x36DEC4, v9);
     return tail(frame, f_001111E8, self, b);
@@ -689,7 +690,7 @@ DECOMP_PORT(0036E1A8, 0)
 static void decomp_0036E1B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

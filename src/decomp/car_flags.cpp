@@ -7,6 +7,7 @@
 // Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_00120C50(void), f_00120C80(void), f_00120D10(void), f_00125388(void), f_0012DC38(void), f_0012E7D0(void);
@@ -40,13 +41,13 @@ static void decomp_0032C348(void) {
                 for (;;) {
                     --v31;
                     if (v31 == -1) {
-                        i32(0x3DC1AC) = v26;
+                        car_flags::models() = v26;
                         int32_t v39 = call(f_0012E7D0, 0x32C440, 0x1800, 0x424030 /* "carflag frame tab" */);
                         int32_t v44 = 0x7E;
                         for (;;) {
                             --v44;
                             if (v44 == -1) {
-                                i32(0x3DC1B0) = v39;
+                                car_flags::poles() = v39;
                                 call(f_0032C738, 0x32C46C);
                                 call(f_0032C4C0, 0x32C474);
                                 i32(0x3DC1B8) = call(f_0034CE78, 0x32C480, i32(0x3DC19C));
@@ -71,7 +72,7 @@ DECOMP_PORT(0032C4C0, kDiffNoResult)
 
 // CarFlagsUpdate
 static void decomp_0032C4C8(void) {
-    if (i32(0x3DC1B4) <= 0) return ret(0x3E0000);
+    if (car_flags::model_count() <= 0) return ret(0x3E0000);
     return tail(f_0032DB08);
 }
 DECOMP_PORT(0032C4C8, kDiffNoResult)
@@ -82,7 +83,7 @@ static void decomp_0032C4E8(void) {
     int32_t v3 = call(f_00179888, 0x32C4F8);
     if (v3 == 0) {
         v3 = 0x3E0000;
-        if (i32(0x3DC1B4) > 0) {
+        if (car_flags::model_count() > 0) {
             call(f_0032CFB0, 0x32C518);
             call(f_0032DFA8, 0x32C520);
             return tail(frame, f_0032DB68);
@@ -193,9 +194,9 @@ static void decomp_0032C738(void) {
                 if (call_at(i32(i32(v56) + 0x10), 0x32C7E8, v56, 0x424068 /* "carflag" */) == 0) {
                     call(f_00331E48, 0x32C8CC, 0x424070 /* "carflag: %s has no carflag entry" */, v33 + 0xF8);
                 } else {
-                    int32_t v70 = i32(0x3DC1B4);
+                    int32_t v70 = car_flags::model_count();
                     int32_t v75 = call_at(i32(i32(v56) + 8), 0x32C808, v56, 0x424068 /* "carflag" */);
-                    int32_t v84 = i32(0x3DC1AC);
+                    int32_t v84 = car_flags::models();
                     int32_t v88 = v70 * 0x38 + v84;
                     call_at(i32(i32(v75) + 0x34), 0x32C834, frame.sp + 0x60, v75, 0x424048 /* "offset" */, v84);
                     u64(frame.sp + 0x40) = u64(frame.sp + 0x60);
@@ -207,9 +208,9 @@ static void decomp_0032C738(void) {
                     u64(v88 + 0x24) = u64(frame.sp + 0x40);
                     i32(v88 + 0x2C) = v109;
                     call(f_0032C5F8, 0x32C8A0, v88, frame.sp + 0x50);
-                    int32_t v114 = i32(0x3DC1B4);
-                    i32(v114 * 0x38 + i32(0x3DC1AC) + 0x30) = v4;
-                    i32(0x3DC1B4) = v114 + 1;
+                    int32_t v114 = car_flags::model_count();
+                    i32(v114 * 0x38 + car_flags::models() + 0x30) = v4;
+                    car_flags::model_count() = v114 + 1;
                 }
                 call(f_00134D60, 0x32C8D4, v56);
             }
@@ -223,7 +224,7 @@ DECOMP_PORT(0032C738, kDiffNoResult)
 static void decomp_0032C918(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v18 = i32(0x3DC1B0) + self * 0x30;
+    int32_t v18 = car_flags::poles() + self * 0x30;
     Num r22 = f32(v18 + 0xC);
     Num r24 = f32(v18 + 0x24);
     int32_t v25 = i32(0x3DC1A8) + self * 0x68;
@@ -265,7 +266,7 @@ static void decomp_0032C918(void) {
     int32_t v117 = i32(v114 + 0x2C);
     u64(v115 + 0x24) = u64(v114 + 0x24);
     i32(v115 + 0x2C) = v117;
-    i32(self * 0x38 + i32(0x3DC1AC) + 0x34) = 0;
+    i32(self * 0x38 + car_flags::models() + 0x34) = 0;
     return ret(0x38);
 }
 DECOMP_PORT(0032C918, kDiffNoResult)
@@ -273,14 +274,14 @@ DECOMP_PORT(0032C918, kDiffNoResult)
 // CarFlagsMovePoles
 static void decomp_0032CB88(void) {
     Frame frame(0x60);
-    int32_t v5 = i32(0x3DC1B4);
+    int32_t v5 = car_flags::model_count();
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
             int32_t v17 = i * 0x38;
-            int32_t v20 = call(f_002E8768, 0x32CBD4, i32(v17 + i32(0x3DC1AC) + 0x30));
-            int32_t v30 = v17 + i32(0x3DC1AC);
-            int32_t v31 = i * 0x30 + i32(0x3DC1B0);
+            int32_t v20 = call(f_002E8768, 0x32CBD4, i32(v17 + car_flags::models() + 0x30));
+            int32_t v30 = v17 + car_flags::models();
+            int32_t v31 = i * 0x30 + car_flags::poles();
             if (v31 + 0x24 != v30 + 0x24) {
                 f32(v31 + 0x24) = f32(v30 + 0x24) * f32(v20) + f32(v30 + 0x28) * f32(v20 + 0xC) + f32(v30 + 0x2C) * f32(v20 + 0x18);
                 f32(v31 + 0x28) = f32(v30 + 0x24) * f32(v20 + 4) + f32(v30 + 0x28) * f32(v20 + 0x10) + f32(v30 + 0x2C) * f32(v20 + 0x1C);
@@ -341,10 +342,10 @@ static void decomp_0032CB88(void) {
                 f32(v31 + 8) = r201 * r176 + r205 * r177 + r197 * r178;
                 f32(v31 + 0x14) = r201 * r179 + r205 * r183 + r197 * r184;
             }
-            int32_t v225 = i32(0x3DC1B4);
-            if (i32(i * 0x38 + i32(0x3DC1AC) + 0x34) != 0) {
+            int32_t v225 = car_flags::model_count();
+            if (i32(i * 0x38 + car_flags::models() + 0x34) != 0) {
                 call(f_0032C918, 0x32CF7C, i);
-                v225 = i32(0x3DC1B4);
+                v225 = car_flags::model_count();
             }
             ++i;
             v5 = i < v225;
@@ -358,18 +359,18 @@ DECOMP_PORT(0032CB88, kDiffNoResult)
 // CarFlagsDrawPoles
 static void decomp_0032CFB0(void) {
     Frame frame(0x50);
-    int32_t v5 = i32(0x3DC1B4);
+    int32_t v5 = car_flags::model_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x38;
         for (;;) {
             int32_t v14 = i * v5;
-            int32_t v15 = v14 + i32(0x3DC1AC);
-            int32_t v18 = i32(0x3DC1B4);
+            int32_t v15 = v14 + car_flags::models();
+            int32_t v18 = car_flags::model_count();
             if (i32(v15 + 0x34) != 0) {
                 int32_t v20 = call(f_002E8768, 0x32D000, i32(v15 + 0x30));
-                int32_t v31 = i * 0x30 + i32(0x3DC1B0);
-                int32_t v32 = v14 + i32(0x3DC1AC);
+                int32_t v31 = i * 0x30 + car_flags::poles();
+                int32_t v32 = v14 + car_flags::models();
                 if (v31 + 0x24 != v32 + 0x24) {
                     f32(v31 + 0x24) = f32(v32 + 0x24) * f32(v20) + f32(v32 + 0x28) * f32(v20 + 0xC) + f32(v32 + 0x2C) * f32(v20 + 0x18);
                     f32(v31 + 0x28) = f32(v32 + 0x24) * f32(v20 + 4) + f32(v32 + 0x28) * f32(v20 + 0x10) + f32(v32 + 0x2C) * f32(v20 + 0x1C);
@@ -431,7 +432,7 @@ static void decomp_0032CFB0(void) {
                     f32(v31 + 0x14) = r202 * r180 + r206 * r184 + r198 * r185;
                 }
                 call(f_0032C918, 0x32D390, i);
-                v18 = i32(0x3DC1B4);
+                v18 = car_flags::model_count();
             }
             ++i;
             v5 = 0x38;
@@ -447,7 +448,7 @@ static void decomp_0032D3C0(void) {
     Frame frame(0x30);
     call(f_00211460, 0x32D3D0, frame.sp);
     int32_t v12 = 0;
-    int32_t v21 = i32(0x3DC1B4);
+    int32_t v21 = car_flags::model_count();
     f32(frame.sp) = f32(frame.sp) * 0.000055555563f;
     f32(frame.sp + 8) = f32(frame.sp + 8) * 0.000055555563f;
     f32(frame.sp + 4) = f32(frame.sp + 4) * 0.000055555563f - 0.00054500013f;
@@ -482,7 +483,7 @@ static void decomp_0032D3C0(void) {
                 f32(v45 + 4) = f32(frame.sp + 0x14) + f32(v45 + 4) * -0.98f;
                 f32(v45 + 8) = f32(frame.sp + 0x18) + f32(v45 + 8) * -0.98f;
                 if (v33 < 0) {
-                    int32_t v90 = i32(0x3DC1B4);
+                    int32_t v90 = car_flags::model_count();
                     v12 = v29;
                     i32(v37 + 0x64) = v38;
                     v21 = v12 < v90;
@@ -500,15 +501,15 @@ DECOMP_PORT(0032D3C0, kDiffNoResult)
 // CarFlagsMoveCloth
 static void decomp_0032D590(void) {
     Frame frame(0x90);
-    int32_t v5 = i32(0x3DC1B4);
+    int32_t v5 = car_flags::model_count();
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
-            call(f_002E8768, 0x32D5E0, i32(i32(0x3DC1AC) + i * 0x38 + 0x30));
+            call(f_002E8768, 0x32D5E0, i32(car_flags::models() + i * 0x38 + 0x30));
             int32_t v28 = i * 0x30;
             int32_t v36 = i * 0x68;
             ++i;
-            int32_t v43 = i32(0x3DC1B0) + v28;
+            int32_t v43 = car_flags::poles() + v28;
             v5 = i32(i32(0x3DC1A8) + v36 + 0x60);
             Num r56 = f32(v43 + 0x24) + f32(v43 + 0xC) * 0.3f;
             f32(frame.sp) = r56;
@@ -590,7 +591,7 @@ static void decomp_0032D590(void) {
             f32(frame.sp + 0x24) = r255;
             Num r258 = f32(v5 + 0x2C) - f32(v5 + 0x20);
             f32(frame.sp + 0x28) = r258;
-            int32_t v266 = i < i32(0x3DC1B4);
+            int32_t v266 = i < car_flags::model_count();
             Num r267 = 0.5f - 0.09f / (r252 * r252 + r255 * r255 + r258 * r258 + 0.09f);
             Num r268 = r267 * 0.5f;
             Num r269 = r267 * -0.5f;
@@ -652,14 +653,14 @@ static void decomp_0032DB68(void) {
     int32_t v116;
     Num r117;
     call(f_0034F8D0, 0x32DBAC, i32(0x3DC1BC));
-    if (call(f_0035DF10, 0x32DBBC, i32(0x3DC1B4) * 6) != 0) {
+    if (call(f_0035DF10, 0x32DBBC, car_flags::model_count() * 6) != 0) {
         v33 = u64(0x4240A0);
         v34 = u64(0x4240A8);
         u64(frame.sp) = u64(0x424098);
         u64(frame.sp + 8) = v33;
         u64(frame.sp + 0x10) = v34;
         v35 = 1;
-        v36 = i32(0x3DC1B4);
+        v36 = car_flags::model_count();
         v39 = u64(0x4240B8);
         v40 = u64(0x4240C0);
         u64(frame.sp + 0x20) = u64(0x4240B0);
@@ -678,8 +679,8 @@ static void decomp_0032DB68(void) {
                 v66 = call(f_00120C80, 0x32DCB4);
                 v70 = call(f_00125388, 0x32DCBC, v66);
                 if (((i32(v70 + 8) >> 9) & 1) == 0 || call(f_001D9F98, 0x32DCD8, v41) != 0) {
-                    v96 = i32(0x3DC1B0) + v41 * 0x30;
-                    v101 = i32(v41 * 0x38 + i32(0x3DC1AC) + 0x30);
+                    v96 = car_flags::poles() + v41 * 0x30;
+                    v101 = i32(v41 * 0x38 + car_flags::models() + 0x30);
                     r110 = f32(v96 + 0x24) + f32(v96 + 0xC) * 0.3f;
                     v111 = visual_car(v101 * 4 + 0x3D1C90);
                     v113 = i32(0x3DC1A8);
@@ -725,7 +726,7 @@ L32DEB4:
 L32DEB8:
                 v41 = v171;
 L32DEBC:
-                if (v35 == 0 || v171 >= i32(0x3DC1B4)) break;
+                if (v35 == 0 || v171 >= car_flags::model_count()) break;
             }
         }
         call(f_00361BC8, 0x32DED8);
@@ -746,20 +747,20 @@ static void decomp_0032DF38(void) {
     const int32_t self = arg(0);
     int32_t v18;
     int32_t i = 0;
-    if (i32(0x3DC1B4) > 0) {
+    if (car_flags::model_count() > 0) {
         int32_t v5 = i32(self);
-        int32_t v6 = i32(0x3DC1AC);
-        int32_t v9 = i32(0x3DC1B4);
+        int32_t v6 = car_flags::models();
+        int32_t v9 = car_flags::model_count();
         if (v5 != i32(v6 + 0x30)) {
             for (;;) {
                 ++i;
                 if (i >= v9) break;
-                v18 = i * 0x38 + i32(0x3DC1AC);
+                v18 = i * 0x38 + car_flags::models();
                 if (v5 == i32(v18 + 0x30)) {
                     i32(v18 + 0x34) = 1;
                     break;
                 }
-                v9 = i32(0x3DC1B4);
+                v9 = car_flags::model_count();
             }
         } else {
             i32(v6 + 0x34) = 1;
@@ -780,7 +781,7 @@ static void decomp_0032DFA8(void) {
     int32_t v49;
     int32_t v20;
     int32_t v27;
-    v5 = i32(0x3DC1B4);
+    v5 = car_flags::model_count();
     i = 0;
     if (v5 > 0) {
         v20 = 0;
@@ -800,10 +801,10 @@ static void decomp_0032DFA8(void) {
                 if (call(f_001D9F98, 0x32E070, i) == 0) goto L32E090;
                 v49 = i32(0x3DC1B8);
             }
-            call(f_0034BF90, 0x32E090, v49, i32(0x3DC1B0) + v20, i32(0x3DC1BC));
+            call(f_0034BF90, 0x32E090, v49, car_flags::poles() + v20, i32(0x3DC1BC));
 L32E090:
             ++i;
-            v5 = i < i32(0x3DC1B4);
+            v5 = i < car_flags::model_count();
             v20 += 0x30;
             if (v5 == 0) break;
         }
@@ -814,14 +815,14 @@ DECOMP_PORT(0032DFA8, kDiffNoResult)
 
 // CarFlagsReset
 static void decomp_0032E0D8(void) {
-    int32_t v1 = i32(0x3DC1B4);
+    int32_t v1 = car_flags::model_count();
     int32_t i = 0;
     if (v1 > 0) {
         for (;;) {
             int32_t v8 = i * 0x38;
             ++i;
-            int32_t v11 = i < i32(0x3DC1B4);
-            v1 = v8 + i32(0x3DC1AC);
+            int32_t v11 = i < car_flags::model_count();
+            v1 = v8 + car_flags::models();
             i32(v1 + 0x34) = 1;
             if (v11 == 0) break;
         }
@@ -852,13 +853,13 @@ static void decomp_0032E168(void) {
     call(f_00351320, 0x32E1A4, i32(0x3DC1BC));
     i32(0x3DC1BC) = -1;
     call(f_0034B968, 0x32E1B0, i32(0x3DC1B8));
-    int32_t v24 = i32(0x3DC1B0);
+    int32_t v24 = car_flags::poles();
     i32(0x3DC1B8) = -1;
     if (v24 != 0) call(f_0012DC38, 0x32E1C4, v24);
-    i32(0x3DC1B0) = 0;
-    int32_t v29 = i32(0x3DC1AC);
+    car_flags::poles() = 0;
+    int32_t v29 = car_flags::models();
     if (v29 != 0) call(f_0012DC38, 0x32E1E0, v29);
-    i32(0x3DC1AC) = 0;
+    car_flags::models() = 0;
     int32_t v34 = i32(0x3DC1A8);
     if (v34 == 0) {
         i32(0x3DC1A8) = 0;
@@ -866,7 +867,7 @@ static void decomp_0032E168(void) {
         call(f_0012DC38, 0x32E1F8, v34);
         i32(0x3DC1A8) = 0;
     }
-    i32(0x3DC1B4) = 0;
+    car_flags::model_count() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(0032E168, kDiffNoResult)

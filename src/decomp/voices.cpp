@@ -5,6 +5,8 @@
 // Called by: announcer, announcer_facts, sound, announcer_accidents.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/announcer.h"
+#include "layout/sound.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012ED48(void), f_0012ED60(void);
@@ -130,7 +132,7 @@ static void decomp_0023D3A8(void) {
     int32_t v86;
     int32_t v91;
     int32_t v92;
-    f32(0x3D22A0) = call_f(f_0023C0C0, 0x23D3D8);
+    voice_sound::speech_volume() = call_f(f_0023C0C0, 0x23D3D8);
     f32(0x3D22A4) = call_f(f_0023BC78, 0x23D3E4);
     i32(0x496728) = i32(0x496728) + 1;
     v24 = call(f_00337718, 0x23D400);
@@ -417,7 +419,7 @@ static void decomp_0023D960(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x28) = x0;
+    voice_sound::reverb(self) = x0;
     return;
 }
 DECOMP_PORT(0023D960, 0)
@@ -427,7 +429,7 @@ static void decomp_0023D968(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x24) = x0;
+    voice_sound::balance(self) = x0;
     return;
 }
 DECOMP_PORT(0023D968, 0)
@@ -437,7 +439,7 @@ static void decomp_0023D970(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x20) = x0;
+    voice_sound::front_back(self) = x0;
     return;
 }
 DECOMP_PORT(0023D970, 0)
@@ -447,7 +449,7 @@ static void decomp_0023D978(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x1C) = x0;
+    voice_sound::priority(self) = x0;
     return;
 }
 DECOMP_PORT(0023D978, 0)
@@ -457,7 +459,7 @@ static void decomp_0023D980(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x14) = x0;
+    voice_sound::pitch(self) = x0;
     return;
 }
 DECOMP_PORT(0023D980, 0)
@@ -473,7 +475,7 @@ static void decomp_0023D990(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x10) = x0;
+    voice_sound::volume(self) = x0;
     return;
 }
 DECOMP_PORT(0023D990, 0)
@@ -483,7 +485,7 @@ static void decomp_0023D998(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0x18) = x0;
+    voice_sound::loudest(self) = x0;
     return;
 }
 DECOMP_PORT(0023D998, 0)
@@ -493,20 +495,20 @@ static void decomp_0023D9A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v8 = 1;
-    if (i32(self + 0x34) != 0) {
-        i32(self + 0x34) = 0;
+    if (voice_sound::is_paused(self) != 0) {
+        voice_sound::is_paused(self) = 0;
         if (i32(self + 4) == v8) {
-            v8 = i32(self + 8);
+            v8 = voice_sound::stream(self);
             if (v8 == 0) {
                 int32_t v11 = i32(self + 0xC);
                 if (v11 != 0) {
                     v8 = call(f_0033BCC0, 0x23D9E8, v11);
-                    i32(self + 8) = v8;
+                    voice_sound::stream(self) = v8;
                 }
                 if (v8 != 0) {
                     call(f_0023DC70, 0x23D9FC, self);
-                    int32_t v20 = i32(self + 8);
-                    if (i32(self + 0x30) == 0) return tail(frame, f_0033BC08, v20);
+                    int32_t v20 = voice_sound::stream(self);
+                    if (voice_sound::loops(self) == 0) return tail(frame, f_0033BC08, v20);
                     return tail(frame, f_0033BBC0, v20);
                 }
             }
@@ -520,20 +522,20 @@ DECOMP_PORT(0023D9A0, 0)
 static void decomp_0023DA38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x34);
+    int32_t v6 = voice_sound::is_paused(self);
     if (v6 == 0) {
         v6 = 0x490000;
         if (i32(self + 4) != 3) {
             int32_t v12 = i32(v6 + 0x672C);
-            int32_t v13 = i32(self + 8);
-            i32(self + 0x34) = 1;
+            int32_t v13 = voice_sound::stream(self);
+            voice_sound::is_paused(self) = 1;
             i32(v6 + 0x672C) = v12 + 1;
             if (v13 != 0) {
                 v6 = call(f_0033BB88, 0x23DA88, v13);
-                int32_t v18 = i32(self + 8);
+                int32_t v18 = voice_sound::stream(self);
                 if (v18 != 0) {
                     v6 = call(f_0033BC58, 0x23DA9C, v18);
-                    i32(self + 8) = 0;
+                    voice_sound::stream(self) = 0;
                 }
             }
         }
@@ -546,7 +548,7 @@ DECOMP_PORT(0023DA38, 0)
 static void decomp_0023DAB0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 4);
-    if (v1 == 1 && i32(self + 0x34) != 0) return ret(2);
+    if (v1 == 1 && voice_sound::is_paused(self) != 0) return ret(2);
     return ret(v1);
 }
 DECOMP_PORT(0023DAB0, 0)
@@ -573,16 +575,16 @@ DECOMP_PORT(0023DAE0, 0)
 static void decomp_0023DB58(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 8);
+    int32_t v6 = voice_sound::stream(self);
     if (v6 != 0) {
         call(f_0033BB88, 0x23DB7C, v6);
-        int32_t v11 = i32(self + 8);
+        int32_t v11 = voice_sound::stream(self);
         if (v11 != 0) {
             call(f_0033BC58, 0x23DB90, v11);
-            i32(self + 8) = 0;
+            voice_sound::stream(self) = 0;
         }
     }
-    i32(self + 0x34) = 0;
+    voice_sound::is_paused(self) = 0;
     i32(self + 4) = 3;
     return ret(3);
 }
@@ -591,7 +593,7 @@ DECOMP_PORT(0023DB58, 0)
 // VoiceSoundPlayLoop
 static void decomp_0023DBB0(void) {
     const int32_t self = arg(0);
-    i32(self + 0x30) = 1;
+    voice_sound::loops(self) = 1;
     return tail(f_0023DD98, self);
 }
 DECOMP_PORT(0023DBB0, 0)
@@ -599,7 +601,7 @@ DECOMP_PORT(0023DBB0, 0)
 // VoiceSoundPlayOnce
 static void decomp_0023DBC0(void) {
     const int32_t self = arg(0);
-    i32(self + 0x30) = 0;
+    voice_sound::loops(self) = 0;
     return tail(f_0023DD98, self);
 }
 DECOMP_PORT(0023DBC0, 0)
@@ -621,16 +623,16 @@ static void decomp_0023DBE0(void) {
     int32_t v19;
     int32_t v30;
     i32(self) = 0x40A950;
-    v9 = i32(self + 8);
+    v9 = voice_sound::stream(self);
     if (v9 != 0) {
         call(f_0033BB88, 0x23DC14, v9);
-        v15 = i32(self + 8);
+        v15 = voice_sound::stream(self);
         if (v15 == 0) {
             v19 = i32(self + 0xC);
             goto L23DC30;
         }
         call(f_0033BC58, 0x23DC28, v15);
-        i32(self + 8) = 0;
+        voice_sound::stream(self) = 0;
     }
     v19 = i32(self + 0xC);
 L23DC30:
@@ -650,17 +652,17 @@ static void decomp_0023DC70(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     Num r2 = 0.0f;
-    if (i32(self + 0x34) == 0) {
-        r2 = f32(self + 0x10);
-        if (i32(self + 0x2C) == 0) r2 *= f32(0x3D22A0);
+    if (voice_sound::is_paused(self) == 0) {
+        r2 = voice_sound::volume(self);
+        if (i32(self + 0x2C) == 0) r2 *= voice_sound::speech_volume();
     }
-    call(f_0033BB80, 0x23DCB0, i32(self + 8), r2);
-    call(f_0033BB60, 0x23DCBC, i32(self + 8), Num(f32(self + 0x14)));
-    call(f_0033BB38, 0x23DCC8, i32(self + 8), Num(f32(self + 0x1C)));
+    call(f_0033BB80, 0x23DCB0, voice_sound::stream(self), r2);
+    call(f_0033BB60, 0x23DCBC, voice_sound::stream(self), Num(voice_sound::pitch(self)));
+    call(f_0033BB38, 0x23DCC8, voice_sound::stream(self), Num(voice_sound::priority(self)));
     call(f_0033BB28, 0x23DCD4);
     call(f_0033BB20, 0x23DCE0);
     call(f_0033BB18, 0x23DCEC);
-    return tail(frame, f_0033BB30, i32(self + 8), Num(f32(self + 0x18)));
+    return tail(frame, f_0033BB30, voice_sound::stream(self), Num(voice_sound::loudest(self)));
 }
 DECOMP_PORT(0023DC70, kDiffNoResult)
 
@@ -718,19 +720,19 @@ static void decomp_0023DD98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v6 = i32(self + 0xC);
-    int32_t v7 = i32(self + 8);
+    int32_t v7 = voice_sound::stream(self);
     if (v6 != 0 && v7 == 0) {
         int32_t v8 = call(f_0033BCC0, 0x23DDC4, v6);
         v7 = v8;
-        i32(self + 8) = v8;
+        voice_sound::stream(self) = v8;
     }
     if (v7 != 0) {
         i32(self + 0x48) = 0;
         call(f_0023DC70, 0x23DDE0, self);
-        if (i32(self + 0x30) == 0) {
-            call(f_0033BC08, 0x23DE04, i32(self + 8));
+        if (voice_sound::loops(self) == 0) {
+            call(f_0033BC08, 0x23DE04, voice_sound::stream(self));
         } else {
-            call(f_0033BBC0, 0x23DDF4, i32(self + 8));
+            call(f_0033BBC0, 0x23DDF4, voice_sound::stream(self));
         }
     }
     i32(self + 0x3C) = 0;
@@ -898,7 +900,7 @@ static void decomp_0023E0D8(void) {
                 if (!(r40 < 0.0f)) {
                     if (v37 == 0xFF) goto L23E1CC;
                     r47 = to_float(v37);
-                    r48 = f32(0x4A0CCC);
+                    r48 = announcer::race_time();
                     if (r40 + (r47 + r47) < r48) {
                         v42 = 1;
                         goto L23E1CC;
@@ -939,7 +941,7 @@ static void decomp_0023E228(void) {
     int32_t v5;
     int32_t v7;
     v0 = 0;
-    v4 = i32(0x4A0CA4);
+    v4 = announcer::race_type();
     v5 = 0x3D22E0;
     for (;;) {
         v7 = v0 * 8;
@@ -967,8 +969,8 @@ DECOMP_PORT(0023E228, kDiffNoResult)
 
 // AnnouncerStopSentence
 static void decomp_0023E2C8(void) {
-    i32(0x3D22B0) = -1;
-    f32(0x3D22D4) = -999.0f;
+    announcer::node() = -1;
+    announcer::last_event_time() = -999.0f;
     i32(0x3D22D0) = 0;
     return tail(f_0012ED60, 0);
 }
@@ -1014,8 +1016,8 @@ static void decomp_0023E2F8(void) {
     v28 = call(f_00179888, 0x23E348);
     if (v28 == 0) {
         v28 = 0x3D0000;
-        if (i32(0x3D22B4) != 0) {
-            v28 = i32(0x3D7268);
+        if (announcer::is_on() != 0) {
+            v28 = announcer::is_silenced();
             if (v28 != 0) {
                 v28 = 0x4A0000;
                 if (i32(0x3D22D0) == 0) goto L23E384;
@@ -1025,8 +1027,8 @@ static void decomp_0023E2F8(void) {
 L23E384:
             r38 = f32(v28 + 0xCCC);
             i32(0x3D22D0) = b;
-            f32(0x3D22D4) = r38;
-            if (b != 0) i32(0x3D7268) = 0;
+            announcer::last_event_time() = r38;
+            if (b != 0) announcer::is_silenced() = 0;
             call(f_003A5FD0, 0x23E3B0, 0x3D6048, 0, 0xDC);
             v28 = 0x410000;
             if ((uint32_t)self < (uint32_t)0x10) {
@@ -1035,17 +1037,17 @@ L23E384:
                     u64(0x3D6048) = u64(0x3D7270);
                     u64(0x3D6050) = u64(0x3D7278);
                     u64(0x3D6058) = u64(0x3D7280);
-                    i32(0x3D22B0) = 0;
-                    driver3 = call(f_001BBEE8, 0x23E428, i32(0x3D6048));
+                    announcer::node() = 0;
+                    driver3 = call(f_001BBEE8, 0x23E428, announcer_facts::car());
                     v159 = call_at(i32(i32(driver3) + 0x18), 0x23E43C, driver3);
                     f32(0x3D6060) = f32(v159 + 0x44);
-                    driver4 = call(f_001BBEE8, 0x23E44C, i32(0x3D604C));
+                    driver4 = call(f_001BBEE8, 0x23E44C, announcer_facts::other_car());
                     v171 = call_at(i32(i32(driver4) + 0x18), 0x23E460, driver4);
                     f32(0x3D6064) = f32(v171 + 0x44);
                 } else {
                     if (self == 1) {
                         v87 = i32(0x3D6044);
-                        i32(0x3D22B0) = 0xC8;
+                        announcer::node() = 0xC8;
                         if (v87 != -1) {
                             v89 = v87 * 0x78 + 0x3D242C;
                         } else {
@@ -1086,14 +1088,14 @@ L23E384:
                         u64(v97) = u64(v96);
                         u64(v97 + 8) = v111;
                         u64(v97 + 0x10) = v112;
-                        driver = call(f_001BBEE8, 0x23E594, i32(0x3D606C));
+                        driver = call(f_001BBEE8, 0x23E594, announcer_facts::accident_car());
                         v122 = call_at(i32(i32(driver) + 0x1C), 0x23E5A8, driver);
                         v126 = i32(v122 + 0x118);
                         u64(0x3D60E0) = u64(v122 + 0x110);
                         i32(0x3D60E8) = v126;
                         v28 = 0x3D7220;
-                        if (i32(0x3D6068) != 0xA) goto L23E770;
-                        driver2 = call(f_001BBEE8, 0x23E5D8, i32(0x3D609C));
+                        if (announcer_facts::accident_kind() != 0xA) goto L23E770;
+                        driver2 = call(f_001BBEE8, 0x23E5D8, announcer_facts::accident_other_car());
                         v138 = call_at(i32(i32(driver2) + 0x1C), 0x23E5EC, driver2);
                         v142 = i32(v138 + 0x118);
                         u64(0x3D60EC) = u64(v138 + 0x110);
@@ -1105,7 +1107,7 @@ L23E384:
                         v52 = 0x384;
                     } else {
                         if (self == 4) {
-                            i32(0x3D22B0) = 0x19F;
+                            announcer::node() = 0x19F;
                             u64(0x3D60F8) = u64(0x3D7288);
                             u64(0x3D6100) = u64(0x3D7290);
                             u64(0x3D6108) = u64(0x3D7298);
@@ -1113,7 +1115,7 @@ L23E384:
                             goto L23E76C;
                         }
                         if (self == 5) {
-                            i32(0x3D22B0) = 0x1AA;
+                            announcer::node() = 0x1AA;
                             u64(0x3D60F8) = u64(0x3D7288);
                             u64(0x3D6100) = u64(0x3D7290);
                             u64(0x3D6108) = u64(0x3D7298);
@@ -1128,19 +1130,19 @@ L23E384:
                             v52 = 0x2D0;
                         } else {
                             if (self == 0xA) {
-                                i32(0x3D6114) = d;
-                                i32(0x3D22B0) = 0x2DA;
+                                announcer_facts::told_car() = d;
+                                announcer::node() = 0x2DA;
                                 goto L23E76C;
                             }
                             if (self == 0xB) {
-                                i32(0x3D611C) = e;
-                                i32(0x3D22B0) = 0x2F8;
+                                announcer_facts::told_number() = e;
+                                announcer::node() = 0x2F8;
                                 i32(0x3D6118) = d;
                                 goto L23E76C;
                             }
                             if (self == 0xC) {
                                 i32(0x3D6120) = d;
-                                i32(0x3D22B0) = 0x302;
+                                announcer::node() = 0x302;
                                 goto L23E76C;
                             }
                             if (self == 0xD) {
@@ -1153,12 +1155,12 @@ L23E384:
                             }
                         }
                     }
-                    i32(0x3D22B0) = v52;
+                    announcer::node() = v52;
                 }
 L23E76C:
                 v28 = 0x3D7220;
 L23E770:
-                i32(0x3D7220) = c;
+                announcer::event() = c;
                 i32(v28 + 0x14) = h;
                 i32(v28 + 4) = d;
                 i32(v28 + 8) = e;

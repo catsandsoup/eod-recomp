@@ -5,6 +5,8 @@
 // Called by: unlocks, menu_main, records.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
+#include "layout/page.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -227,8 +229,8 @@ DECOMP_PORT(002C4E20, 0)
 static void decomp_002C4E28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v2 = i32(0x3DC980);
-    int32_t v5 = i32(0x3DC984);
+    int32_t v2 = draw_state::screen_width();
+    int32_t v5 = draw_state::screen_height();
     Num r18 = to_float(v2 + 1);
     Num r21 = to_float(v5 + 1);
     int32_t v28 = i32(self + 4);
@@ -517,7 +519,7 @@ DECOMP_PORT(002C5818, 0)
 static void decomp_002C58B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

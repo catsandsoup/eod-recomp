@@ -9,6 +9,7 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -1966,7 +1967,7 @@ static void decomp_003742D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     i32(0x3E5B70) = 0;
-    i32(self + 0x14) = 0x42C8D0;
+    page::kind(self) = 0x42C8D0;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(003742D8, 0)

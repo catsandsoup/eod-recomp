@@ -5,6 +5,9 @@
 // Called by: ui_layout, car_viewer, paint_shop, widgets_scroll, ui_loading, widgets, widgets_events, menu_race, menu_players.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
+#include "layout/widget.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_00119290(void), f_0012E7D0(void), f_001A8900(void), f_001A8AD0(void), f_001AA160(void), f_002718F8(void), f_00273758(void);
@@ -29,16 +32,16 @@ static void decomp_0028A460(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     Num r59;
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v11 = i32(b + 8);
     int32_t v12 = i32(b + 0xC);
     call(f_002912F8, 0x28A4A4, self, v11, v12, v11 + i32(b + 0x14), v12 + i32(b + 0x18), i32(b + 0x10));
-    i32(self + 0x244) = i32(b + 0x8C);
-    i32(self + 0x248) = 0x411A00;
-    call(f_002979A8, 0x28A4CC, self + 0x24C, self + 0x250, i32(self), i32(self + 4));
+    widget::animation(self) = i32(b + 0x8C);
+    widget::kind(self) = 0x411A00;
+    call(f_002979A8, 0x28A4CC, self + 0x24C, self + 0x250, widget::left(self), widget::top(self));
     i32(self + 0x25C) = -1;
-    f32(self + 0x258) = to_float(i32(self + 0xC) - i32(self + 4));
-    f32(self + 0x254) = to_float(i32(self + 8) - i32(self));
+    f32(self + 0x258) = to_float(widget::bottom(self) - widget::top(self));
+    f32(self + 0x254) = to_float(widget::right(self) - widget::left(self));
     if (b != -64) i32(self + 0x25C) = call(f_00355290, 0x28A520, b + 0x40, 0);
     if ((uint32_t)(i32(self + 0x25C) + 2) < (uint32_t)2) call(f_00331E48, 0x28A540, 0x411820 /* "Widget: ColorBackground can't find texture" */);
     int32_t v56 = i32(b + 0x9C);
@@ -70,7 +73,7 @@ static void decomp_0028A5E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x248) = 0x411A00;
+    widget::kind(self) = 0x411A00;
     call(f_00294BC8, 0x28A60C, i32(self + 0x268));
     int32_t v15 = i32(self + 0x25C);
     if ((uint32_t)(v15 + 2) >= (uint32_t)2) call(f_00351320, 0x28A628, v15);
@@ -103,9 +106,9 @@ static void decomp_0028A650(void) {
                 i32(self + 0x26C) = 0;
             }
         }
-        int32_t v44 = i32(0x3DC984);
+        int32_t v44 = draw_state::screen_height();
         int32_t v54 = i32(self + 0x268);
-        Num r57 = to_float(0 - i32(0x3DC980)) * 0.5f;
+        Num r57 = to_float(0 - draw_state::screen_width()) * 0.5f;
         i32(v54 + 4) = 0;
         Num r58 = to_float(0 - v44) * 0.5f;
         f32(v54 + 0x20) = 1.0f;
@@ -295,9 +298,9 @@ static void decomp_0028A650(void) {
         f32(v256 + 0x30) = f32(self + 0x270) * 0.7f + 0.3f;
         call(f_00294D68, 0x28AD8C, v256);
         call(f_002972C0, 0x28ADB4, i32(self + 0x25C), Num(f32(self + 0x24C)), Num(f32(self + 0x250)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
-        call(f_002972C0, 0x28ADE8, i32(self + 0x25C), Num(f32(self + 0x24C) - to_float(i32(0x3DC980))), Num(f32(self + 0x250)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
-        call(f_002972C0, 0x28AE20, i32(self + 0x25C), Num(f32(self + 0x24C)), Num(f32(self + 0x250) - (to_float(i32(0x3DC984)) + 30.0f)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
-        call(f_002972C0, 0x28AE64, i32(self + 0x25C), Num(f32(self + 0x24C) - to_float(i32(0x3DC980))), Num(f32(self + 0x250) - (to_float(i32(0x3DC984)) + 30.0f)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
+        call(f_002972C0, 0x28ADE8, i32(self + 0x25C), Num(f32(self + 0x24C) - to_float(draw_state::screen_width())), Num(f32(self + 0x250)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
+        call(f_002972C0, 0x28AE20, i32(self + 0x25C), Num(f32(self + 0x24C)), Num(f32(self + 0x250) - (to_float(draw_state::screen_height()) + 30.0f)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
+        call(f_002972C0, 0x28AE64, i32(self + 0x25C), Num(f32(self + 0x24C) - to_float(draw_state::screen_width())), Num(f32(self + 0x250) - (to_float(draw_state::screen_height()) + 30.0f)), Num(f32(self + 0x254)), Num(f32(self + 0x258)), Num(0.0f), Num(0.0f), Num(1.0f), Num(1.0f));
         v23 = call(f_00294798, 0x28AE6C);
     }
     f32(self + 0x264) = r20;
@@ -450,7 +453,7 @@ static void decomp_0028B440(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x248) = 0x411900;
+    widget::kind(self) = 0x411900;
     int32_t v9 = i32(self + 0x24C);
     if (v9 != 0) call(f_0029C968, 0x28B474, v9);
     i32(self + 0x24C) = 0;
@@ -463,7 +466,7 @@ static void decomp_0028B498(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x248) = 0x411980;
+    widget::kind(self) = 0x411980;
     int32_t v9 = i32(self + 0x258);
     if (v9 != 0) call(f_00298B00, 0x28B4CC, v9);
     int32_t v15 = i32(self + 0x25C);
@@ -496,7 +499,7 @@ static void decomp_0028B518(void) {
                 f32(frame.sp) = -259.0f;
                 f32(frame.sp + 4) = 207.0f;
                 if (v58 == 0) {
-                    call(f_002979A8, 0x28B60C, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+                    call(f_002979A8, 0x28B60C, frame.sp, frame.sp + 4, widget::left(self), widget::top(self));
                     f32(frame.sp + 4) = f32(frame.sp + 4) - r48;
                     f32(frame.sp) = f32(frame.sp) - -32.0f;
                 }
@@ -530,7 +533,7 @@ static void decomp_0028B518(void) {
                 }
                 Num r161 = f32(frame.sp + 4);
                 Num r167 = r81 + -32.0f;
-                Num r173 = to_float(call_at(i32(i32(self + 0x248) + 0x74), 0x28B78C, self, r81));
+                Num r173 = to_float(call_at(i32(widget::kind(self) + 0x74), 0x28B78C, self, r81));
                 Num r179 = r173;
                 Num r180 = f32(frame.sp + 4) - r45 - 7.0f;
                 Num r183 = call_f(f_0029DD80, 0x28B7BC, i32(self + 0x25C), 3);
@@ -539,7 +542,7 @@ static void decomp_0028B518(void) {
                 if (v85 != 0) r179 = r173 - (r183 + r189);
                 Num r193 = r167;
                 Num r196 = call_f(f_0029DC50, 0x28B7E8, v190, 5);
-                call(f_0028AEB0, 0x28B818, r167, Num(f32(frame.sp + 4) - r45), r173, Num(to_float(i32(self + 0xC) - i32(self + 4))));
+                call(f_0028AEB0, 0x28B818, r167, Num(f32(frame.sp + 4) - r45), r173, Num(to_float(widget::bottom(self) - widget::top(self))));
                 if (v85 != 0) {
                     r193 = r167 + r183;
                     call(f_0029CA40, 0x28B838, i32(self + 0x25C), 3, r167, r180, Num(0.0f));
@@ -550,7 +553,7 @@ static void decomp_0028B518(void) {
                 if (v233 == 0) v233 = call(f_002755B8, 0x28B888, i32(self + 0x250), v49);
                 call(f_0029B0E8, 0x28B8D0, v233, i32(self + 0x258), -1, 0x14, r235, Num(r180 + 5.0f - r196 * 0.5f), Num(1.2f), Num(0.0f), Num(1.0f));
                 if (v85 != 0) call(f_0029CA40, 0x28B8EC, i32(self + 0x25C), 4, Num(r193 + r179), r180, Num(0.0f));
-                v25 = call(f_0028AF30, 0x28B918, i32(self + 0x260), r167, Num(r161 + r48), r173, Num(to_float(i32(self + 0xC) - i32(self + 4))));
+                v25 = call(f_0028AF30, 0x28B918, i32(self + 0x260), r167, Num(r161 + r48), r173, Num(to_float(widget::bottom(self) - widget::top(self))));
             }
         }
     }
@@ -654,16 +657,16 @@ static void decomp_0028BB78(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v17 = i32(c + 8);
     int32_t v18 = i32(c + 0xC);
     call(f_002912F8, 0x28BBCC, self, v17, v18, v17 + i32(c + 0x14), v18 + i32(c + 0x18), i32(c + 0x10));
     int32_t v27 = i32(c + 0x8C);
     i32(self + 0x250) = b;
-    i32(self + 0x244) = v27;
+    widget::animation(self) = v27;
     i32(self + 0x254) = d;
     int32_t v32 = i32(c + 0xB0);
-    i32(self + 0x248) = 0x411980;
+    widget::kind(self) = 0x411980;
     i32(self + 0x24C) = v32 == 1;
     int32_t v35 = call(f_00298900, 0x28BC04, 0x411888 /* "tabs.gtx" */);
     i32(self + 0x258) = v35;
@@ -682,11 +685,11 @@ DECOMP_PORT(0028BB78, 0)
 static void decomp_0028BC78(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    call(f_002979A8, 0x28BCA4, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x28BCA4, frame.sp, frame.sp + 4, widget::left(self), widget::top(self));
     Num r17 = f32(frame.sp);
     Num r20 = f32(frame.sp + 4);
-    int32_t v21 = call_at(i32(i32(self + 0x248) + 0x74), 0x28BCBC, self);
-    return ret(call(f_0028B3D8, 0x28BCF0, i32(self + 0x24C), r17, r20, Num(to_float(v21)), Num(to_float(i32(self + 0xC) - i32(self + 4)))));
+    int32_t v21 = call_at(i32(widget::kind(self) + 0x74), 0x28BCBC, self);
+    return ret(call(f_0028B3D8, 0x28BCF0, i32(self + 0x24C), r17, r20, Num(to_float(v21)), Num(to_float(widget::bottom(self) - widget::top(self)))));
 }
 DECOMP_PORT(0028BC78, 0)
 
@@ -695,12 +698,12 @@ static void decomp_0028BD08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v11 = i32(b + 8);
     int32_t v12 = i32(b + 0xC);
     call(f_002912F8, 0x28BD4C, self, v11, v12, v11 + i32(b + 0x14), v12 + i32(b + 0x18), i32(b + 0x10));
-    i32(self + 0x244) = i32(b + 0x8C);
-    i32(self + 0x248) = 0x411900;
+    widget::animation(self) = i32(b + 0x8C);
+    widget::kind(self) = 0x411900;
     int32_t v26 = call(f_0029C778, 0x28BD6C, 0x411850 /* "tab_box.art" */);
     i32(self + 0x24C) = v26;
     if (v26 == 0) call(f_00331E48, 0x28BD80, 0x411860 /* "TabItemBox: unable to load box artwork" */);
@@ -718,17 +721,17 @@ static void decomp_0028BD98(void) {
     int32_t v7 = i32(self + 0x278);
     if (v7 != 0) {
         int32_t v13 = i32(self + 0x274) == i32(v7);
-        if (i32(self + 0x14) == 0) {
+        if (widget::is_hovered(self) == 0) {
             v16 = v13;
         } else {
             v16 = v13 != 0 ? 3 : 2;
         }
         int32_t v17 = i32(self + 0x24C);
         if (call_at(i32(i32(v17) + 0x1C), 0x28BDFC, v17) != 3) {
-            v27 = i32(self + 0x20);
+            v27 = widget::is_enabled(self);
         } else {
             v16 = v16 == 3 ? 1 : v16;
-            v27 = i32(self + 0x20);
+            v27 = widget::is_enabled(self);
         }
         v8 = v27 != 0 ? v16 : 2;
     } else {
@@ -765,7 +768,7 @@ static void decomp_0028BE88(void) {
         v10 = 0;
         if (i32(self + 0x274) == i32(v4)) {
             if (v6 == 0x126) {
-                call(f_0027EE68, 0x28BF00, i32(self + 0x34));
+                call(f_0027EE68, 0x28BF00, widget::window(self));
             } else {
                 if (v6 < 0x127) {
                     v10 = 0;
@@ -776,7 +779,7 @@ static void decomp_0028BE88(void) {
                 }
                 v10 = 0;
                 if (v6 != 0x128) return ret(v10);
-                call(f_0027EF38, 0x28BF10, i32(self + 0x34));
+                call(f_0027EF38, 0x28BF10, widget::window(self));
             }
             call(f_00297610, 0x28BF18, 0);
             v10 = 1;
@@ -799,16 +802,16 @@ DECOMP_PORT(0028BF30, 0)
 static void decomp_0028BF40(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    int32_t v14 = call(f_0027F010, 0x28BF74, i32(self + 0x34), i32(self + 0x274), self);
+    int32_t v14 = call(f_0027F010, 0x28BF74, widget::window(self), i32(self + 0x274), self);
     i32(self + 0x278) = v14;
     int32_t v21 = call(f_0012E7D0, 0x28BF8C, 4, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-    int32_t v32 = self + i32(self + 0x238) * 0x10;
+    i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+    int32_t v32 = self + widget::watched_count(self) * 0x10;
     i32(v32 + 0x40) = 4;
     i32(v32 + 0x38) = v14;
-    i32(self + i32(self + 0x238) * 0x10 + 0x44) = v21;
+    i32(self + widget::watched_count(self) * 0x10 + 0x44) = v21;
     int32_t v37 = call(f_003A5E1C, 0x28BFD4, v21, v14, 4);
-    i32(self + 0x238) = i32(self + 0x238) + 1;
+    widget::watched_count(self) = widget::watched_count(self) + 1;
     return ret(v37);
 }
 DECOMP_PORT(0028BF40, 0)
@@ -824,15 +827,15 @@ static void decomp_0028C000(void) {
     const int32_t f = arg(5);
     const int32_t g = arg(6);
     const int32_t h = arg(7);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     call(f_002912F8, 0x28C060, self, c, d, c + e, d + f, 0);
     int32_t v35 = call(f_00273758, 0x28C068);
     i32(self + 0x24C) = g;
     i32(self + 0x250) = c;
     i32(self + 0x254) = d;
     i32(self + 0x258) = 0;
-    i32(self + 0x244) = v35;
-    i32(self + 0x248) = 0x4131F8;
+    widget::animation(self) = v35;
+    widget::kind(self) = 0x4131F8;
     call(f_00286320, 0x28C090, self);
     i32(self + 0x270) = b;
     i32(self + 0x26C) = h;
@@ -840,7 +843,7 @@ static void decomp_0028C000(void) {
     i32(self + 0x268) = 0;
     i32(self + 0x260) = 0;
     i32(self + 0x25C) = 0;
-    i32(self + 0x248) = 0x413170;
+    widget::kind(self) = 0x413170;
     i32(self + 0x274) = call(f_0028BA68, 0x28C0C0, c, d);
     i32(self + 0x278) = 0;
     return ret(self);
@@ -853,7 +856,7 @@ static void decomp_0028C0F8(void) {
     const int32_t b = arg(1);
     Num r21;
     int32_t v26;
-    int32_t v1 = i32(self + 0x24C);
+    int32_t v1 = button_list::lines(self);
     int32_t v2 = i32(v1 + 8);
     int32_t i = 0;
     if (v2 > 0) {
@@ -862,18 +865,18 @@ static void decomp_0028C0F8(void) {
         for (;;) {
             int32_t v11 = i * v2 + v7;
             f32(v11 + 4) = f32(v11);
-            Num r16 = f32(v11 + 8) - f32(self + 0x264) * to_float(b);
+            Num r16 = f32(v11 + 8) - button_list::line_height(self) * to_float(b);
             f32(v11 + 8) = r16;
             if (!(f32(self + 0x26C) < r16)) {
                 r21 = f32(v11 + 8);
             } else {
-                f32(v11 + 8) = r16 - f32(self + 0x268);
+                f32(v11 + 8) = r16 - button_list::list_height(self);
                 r21 = f32(v11 + 8);
             }
             if (!(r21 < f32(self + 0x270))) {
                 v26 = i32(v1 + 8);
             } else {
-                f32(v11 + 8) = r21 + f32(self + 0x268);
+                f32(v11 + 8) = r21 + button_list::list_height(self);
                 v26 = i32(v1 + 8);
             }
             ++i;
@@ -902,16 +905,16 @@ DECOMP_PORT(0028C1A8, 0)
 static void decomp_0028C1F8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    int32_t v14 = call(f_0027F010, 0x28C22C, i32(self + 0x34), i32(self + 0x288), self);
+    int32_t v14 = call(f_0027F010, 0x28C22C, widget::window(self), i32(self + 0x288), self);
     i32(self + 0x284) = v14;
     int32_t v21 = call(f_0012E7D0, 0x28C244, 4, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-    int32_t v32 = self + i32(self + 0x238) * 0x10;
+    i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+    int32_t v32 = self + widget::watched_count(self) * 0x10;
     i32(v32 + 0x40) = 4;
     i32(v32 + 0x38) = v14;
-    i32(self + i32(self + 0x238) * 0x10 + 0x44) = v21;
+    i32(self + widget::watched_count(self) * 0x10 + 0x44) = v21;
     int32_t v37 = call(f_003A5E1C, 0x28C28C, v21, v14, 4);
-    i32(self + 0x238) = i32(self + 0x238) + 1;
+    widget::watched_count(self) = widget::watched_count(self) + 1;
     return ret(v37);
 }
 DECOMP_PORT(0028C1F8, 0)
@@ -943,13 +946,13 @@ static void decomp_0028C308(void) {
         v12 = 0;
         if (i32(self + 0x25C) == i32(v6)) {
             if (v8 == 0x126) {
-                call(f_0027EE68, 0x28C3A0, i32(self + 0x34));
+                call(f_0027EE68, 0x28C3A0, widget::window(self));
                 v12 = 1;
             } else {
                 if (v8 >= 0x127) {
                     v12 = 0;
                     if (v8 == 0x128) {
-                        call(f_0027EF38, 0x28C3B0, i32(self + 0x34));
+                        call(f_0027EF38, 0x28C3B0, widget::window(self));
                         v12 = 1;
                     }
                 } else {
@@ -1000,18 +1003,18 @@ DECOMP_PORT(0028C3D0, kDiffFloatRet)
 static void decomp_0028C448(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    int32_t v12 = call(f_0027F010, 0x28C474, i32(self + 0x34), i32(self + 0x25C), self);
+    int32_t v12 = call(f_0027F010, 0x28C474, widget::window(self), i32(self + 0x25C), self);
     i32(self + 0x260) = v12;
     int32_t v19 = call(f_0012E7D0, 0x28C48C, 4, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 0;
-    int32_t v30 = self + i32(self + 0x238) * 0x10;
+    i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 0;
+    int32_t v30 = self + widget::watched_count(self) * 0x10;
     i32(v30 + 0x40) = 4;
     i32(v30 + 0x38) = v12;
-    i32(self + i32(self + 0x238) * 0x10 + 0x44) = v19;
+    i32(self + widget::watched_count(self) * 0x10 + 0x44) = v19;
     call(f_003A5E1C, 0x28C4D4, v19, v12, 4);
-    int32_t v40 = i32(self + 0x248);
+    int32_t v40 = widget::kind(self);
     int32_t v44 = i32(v40 + 0x70);
-    i32(self + 0x238) = i32(self + 0x238) + 1;
+    widget::watched_count(self) = widget::watched_count(self) + 1;
     return ret(call_at(v44, 0x28C4F8, self, 0, 0, v40));
 }
 DECOMP_PORT(0028C448, 0)
@@ -1021,12 +1024,12 @@ static void decomp_0028C510(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v11 = i32(b + 8);
     int32_t v12 = i32(b + 0xC);
     call(f_002912F8, 0x28C554, self, v11, v12, v11 + i32(b + 0x14), v12 + i32(b + 0x18), i32(b + 0x10));
-    i32(self + 0x244) = i32(b + 0x8C);
-    i32(self + 0x248) = 0x411D00;
+    widget::animation(self) = i32(b + 0x8C);
+    widget::kind(self) = 0x411D00;
     call(f_002979A8, 0x28C57C, self + 0x24C, self + 0x250, i32(b + 8), i32(b + 0xC));
     Num r34 = f32(b + 0x18);
     f32(self + 0x254) = to_float(i32(b + 0x14));
@@ -1068,12 +1071,12 @@ static void decomp_0028C688(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v14 = i32(b + 8);
     int32_t v15 = i32(b + 0xC);
     call(f_002912F8, 0x28C6D4, self, v14, v15, v14 + i32(b + 0x14), v15 + i32(b + 0x18), i32(b + 0x10));
-    i32(self + 0x244) = i32(b + 0x8C);
-    i32(self + 0x248) = 0x411D80;
+    widget::animation(self) = i32(b + 0x8C);
+    widget::kind(self) = 0x411D80;
     call(f_002979A8, 0x28C6FC, self + 0x24C, self + 0x250, i32(b + 8), i32(b + 0xC));
     Num r36 = f32(b + 0x18);
     f32(self + 0x254) = to_float(i32(b + 0x14));
@@ -1119,12 +1122,12 @@ static void decomp_0028C810(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v14 = i32(b + 8);
     int32_t v15 = i32(b + 0xC);
     call(f_002912F8, 0x28C85C, self, v14, v15, v14 + i32(b + 0x14), v15 + i32(b + 0x18), i32(b + 0x10));
-    i32(self + 0x244) = i32(b + 0x8C);
-    i32(self + 0x248) = 0x411E00;
+    widget::animation(self) = i32(b + 0x8C);
+    widget::kind(self) = 0x411E00;
     call(f_002979A8, 0x28C884, self + 0x24C, self + 0x250, i32(b + 8), i32(b + 0xC));
     i32(self + 0x254) = i32(b + 0x9C);
     if (b == -64) {
@@ -1168,14 +1171,14 @@ static void decomp_0028C920(void) {
         for (;;) {
             int32_t v16 = i * 4;
             if (i != i32(v14)) {
-                int32_t v28 = i32(self + 0x34);
+                int32_t v28 = widget::window(self);
                 Num r33 = 0.3f;
                 int32_t v34 = i32(self + v16 + 0x3E0);
                 if (b == 2) r33 = 0.0f;
                 call(f_0027E888, 0x28C9C4, v28, v34, r33);
                 v27 = i32(self + 0x2D0);
             } else {
-                int32_t v17 = i32(self + 0x34);
+                int32_t v17 = widget::window(self);
                 Num r22 = 0.3f;
                 int32_t v23 = i32(self + v16 + 0x3E0);
                 if (b == 2) r22 = 0.0f;
@@ -1187,7 +1190,7 @@ static void decomp_0028C920(void) {
             v14 = i32(self + 0x488);
         }
     }
-    if (i32(self + 0x1C) != 0) i32(self + 0x23C) = 1;
+    if (widget::is_shown(self) != 0) widget::needs_draw(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(0028C920, 0)
@@ -1346,14 +1349,14 @@ static void decomp_0028CC48(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     Num r43;
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v15 = i32(b + 8);
     int32_t v17 = i32(b + 0xC);
     call(f_002912F8, 0x28CC9C, self, v15, v17, v15 + i32(b + 0x14), v17 + i32(b + 0x18), i32(b + 0x10));
     int32_t v26 = i32(b + 0x8C);
     i32(self + 0x24C) = c;
-    i32(self + 0x244) = v26;
-    i32(self + 0x248) = 0x411F80;
+    widget::animation(self) = v26;
+    widget::kind(self) = 0x411F80;
     int32_t v30 = call(f_00298900, 0x28CCBC, b + 0x40);
     i32(self + 0x250) = v30;
     if (v30 == 0) call(f_00331DF0, 0x28CCD4, 0x4115C0 /* "Widget CircleList: Invalid font %s" */, b + 0x40);
@@ -1601,7 +1604,7 @@ static void decomp_0028D2E8(void) {
     const int32_t f = arg(5);
     const int32_t g = arg(6);
     const int32_t h = arg(7);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v31 = i32(frame.sp + 0x90);
     int32_t v33 = i32(frame.sp + 0x98);
     call(f_002912F8, 0x28D354, self, c, d, c + e, d + f, 0);
@@ -1610,12 +1613,12 @@ static void decomp_0028D2E8(void) {
     i32(self + 0x254) = d;
     i32(self + 0x24C) = g;
     i32(self + 0x258) = 0;
-    i32(self + 0x244) = v37;
-    i32(self + 0x248) = 0x4131F8;
+    widget::animation(self) = v37;
+    widget::kind(self) = 0x4131F8;
     call(f_00286320, 0x28D384, self);
     i32(self + 0x270) = b;
     i32(self + 0x26C) = h;
-    i32(self + 0x248) = 0x413400;
+    widget::kind(self) = 0x413400;
     i32(self + 0x264) = v31;
     i32(self + 0x268) = v33;
     i32(self + 0x260) = 0;
@@ -1634,15 +1637,15 @@ static void decomp_0028D3D8(void) {
     const int32_t e = arg(4);
     const int32_t f = arg(5);
     const int32_t g = arg(6);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     call(f_002912F8, 0x28D424, self, b, c, b + e, c + f, d);
     int32_t v28 = call(f_00273758, 0x28D42C);
     i32(self + 0x250) = b;
     i32(self + 0x254) = c;
     i32(self + 0x258) = d;
     i32(self + 0x24C) = g;
-    i32(self + 0x244) = v28;
-    i32(self + 0x248) = 0x4131F8;
+    widget::animation(self) = v28;
+    widget::kind(self) = 0x4131F8;
     call(f_00286320, 0x28D454, self);
     return ret(self);
 }
@@ -1657,7 +1660,7 @@ static void decomp_0028D478(void) {
     int32_t v14;
     int32_t v22;
     int32_t v26;
-    call_at(i32(i32(self + 0x248) + 0x48), 0x28D49C, self);
+    call_at(i32(widget::kind(self) + 0x48), 0x28D49C, self);
     v13 = i32(self + 0x254);
     i32(self + 0x250) = 0;
     if (v13 >= 0) {
@@ -1676,9 +1679,9 @@ static void decomp_0028D478(void) {
 L28D4F4:
     i32(self + 0x258) = v33;
     i32(self + 0x254) = v33;
-    if (i32(self + 0x1C) != 0) {
+    if (widget::is_shown(self) != 0) {
         v33 = 1;
-        i32(self + 0x23C) = 1;
+        widget::needs_draw(self) = 1;
     }
     return ret(v33);
 }
@@ -1689,9 +1692,9 @@ static void decomp_0028D520(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     i32(self + 0x250) = 1;
-    call_at(i32(i32(self + 0x248) + 0x48), 0x28D54C, self);
-    int32_t v14 = i32(self + 0x1C);
-    if (v14 != 0) i32(self + 0x23C) = 1;
+    call_at(i32(widget::kind(self) + 0x48), 0x28D54C, self);
+    int32_t v14 = widget::is_shown(self);
+    if (v14 != 0) widget::needs_draw(self) = 1;
     return ret(v14);
 }
 DECOMP_PORT(0028D520, 0)
@@ -1703,7 +1706,7 @@ static void decomp_0028D570(void) {
     int32_t v10;
     int32_t v28;
     int32_t v6 = 0;
-    int32_t v7 = i32(i32(self + 0x10) + 0x240);
+    int32_t v7 = widget::groups(page::holder(self));
     int32_t v8 = 1;
     for (;;) {
         int32_t v9 = v6 + 1;
@@ -1747,15 +1750,15 @@ static void decomp_0028D640(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    int32_t v15 = i32(self + 0x10);
+    int32_t v15 = page::holder(self);
     int32_t v18 = call(f_0012E7D0, 0x28D678, d, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(v15 + i32(v15 + 0x238) * 0x10 + 0x3C) = b;
-    int32_t v29 = v15 + i32(v15 + 0x238) * 0x10;
+    i32(v15 + widget::watched_count(v15) * 0x10 + 0x3C) = b;
+    int32_t v29 = v15 + widget::watched_count(v15) * 0x10;
     i32(v29 + 0x40) = d;
     i32(v29 + 0x38) = c;
-    i32(v15 + i32(v15 + 0x238) * 0x10 + 0x44) = v18;
+    i32(v15 + widget::watched_count(v15) * 0x10 + 0x44) = v18;
     int32_t v34 = call(f_003A5E1C, 0x28D6C0, v18, c, d);
-    i32(v15 + 0x238) = i32(v15 + 0x238) + 1;
+    widget::watched_count(v15) = widget::watched_count(v15) + 1;
     return ret(v34);
 }
 DECOMP_PORT(0028D640, 0)
@@ -1764,10 +1767,10 @@ DECOMP_PORT(0028D640, 0)
 static void decomp_0028D6E8(void) {
     int32_t v4 = result();
     const int32_t self = arg(0);
-    int32_t v1 = i32(self + 0x10);
+    int32_t v1 = page::holder(self);
     if (v1 != 0) {
         v4 = 1;
-        if (i32(v1 + 0x1C) != 0) i32(v1 + 0x23C) = v4;
+        if (widget::is_shown(v1) != 0) widget::needs_draw(v1) = v4;
     }
     return ret(v4);
 }
@@ -1790,11 +1793,11 @@ static void decomp_0028D718(void) {
     const int32_t c = arg(2);
     int32_t v8 = i32(self + 0x258);
     if (v8 != 0) {
-        if (i32(self + 0x25C) != 0) {
-            int32_t v34 = i32(self + 0x248);
-            int32_t v39 = i32(i32(self + 0x24C));
+        if (scroll_bar::is_level(self) != 0) {
+            int32_t v34 = widget::kind(self);
+            int32_t v39 = i32(scroll_bar::scroll(self));
             int32_t v40 = call_at(i32(v34 + 0x74), 0x28D7DC, self, v34, c);
-            int32_t v45 = i32(self + 0x24C);
+            int32_t v45 = scroll_bar::scroll(self);
             int32_t v55 = i32(v45) - i32(v45 + 4);
             int32_t v58 = to_int(to_float(v39) / to_float(v40) * to_float(b + i32(self + 0x260)));
             i32(v45 + 8) = v58;
@@ -1802,10 +1805,10 @@ static void decomp_0028D718(void) {
             v8 = i32(v45 + 8);
             if (v8 < 0) i32(v45 + 8) = 0;
         } else {
-            int32_t v12 = i32(self + 0x24C);
+            int32_t v12 = scroll_bar::scroll(self);
             int32_t v15 = i32(v12);
             int32_t v27 = v15 - i32(v12 + 4);
-            int32_t v31 = to_int(to_float(v15) / to_float(i32(self + 0xC) - i32(self + 4)) * to_float(c + i32(self + 0x264)));
+            int32_t v31 = to_int(to_float(v15) / to_float(widget::bottom(self) - widget::top(self)) * to_float(c + i32(self + 0x264)));
             i32(v12 + 8) = v31;
             if (v27 < v31) i32(v12 + 8) = v27;
             v8 = i32(v12 + 8);
@@ -1821,7 +1824,7 @@ static void decomp_0028D860(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
     int32_t v4 = i32(self + 0x260);
-    if (v4 != 0) v4 = call_at(i32(i32(self + 0x248) + 0x38), 0x28D884, self);
+    if (v4 != 0) v4 = call_at(i32(widget::kind(self) + 0x38), 0x28D884, self);
     return ret(v4);
 }
 DECOMP_PORT(0028D860, 0)
@@ -1830,7 +1833,7 @@ DECOMP_PORT(0028D860, 0)
 static void decomp_0028D890(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v9 = call_at(i32(i32(self + 0x248) + 0x48), 0x28D8B0, self);
+    int32_t v9 = call_at(i32(widget::kind(self) + 0x48), 0x28D8B0, self);
     i32(self + 0x260) = 0;
     return ret(v9);
 }
@@ -1842,8 +1845,8 @@ static void decomp_0028D8C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     i32(self + 0x260) = 1;
-    int32_t v14 = i32(self);
-    int32_t v15 = call_at(i32(i32(self + 0x248) + 0x74), 0x28D8FC, self, b);
+    int32_t v14 = widget::left(self);
+    int32_t v15 = call_at(i32(widget::kind(self) + 0x74), 0x28D8FC, self, b);
     int32_t v18 = i32(self + 0x258);
     int32_t v20 = i32(self + 0x25C);
     int32_t v35 = quotient((b - v14 - 5) * (v20 - v18), v15 - 0xA) + v18;
@@ -1860,16 +1863,16 @@ static void decomp_0028D958(void) {
     const int32_t self = arg(0);
     int32_t v9 = call(f_00335298, 0x28D978);
     if (v9 != 0) {
-        int32_t v17 = call(f_0027F010, 0x28D994, i32(self + 0x34), i32(self + 0x268), self);
+        int32_t v17 = call(f_0027F010, 0x28D994, widget::window(self), i32(self + 0x268), self);
         i32(self + 0x264) = v17;
         int32_t v24 = call(f_0012E7D0, 0x28D9AC, 4, 0x411328 /* "WidgetNotify::old_data" */);
-        i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-        int32_t v35 = self + i32(self + 0x238) * 0x10;
+        i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+        int32_t v35 = self + widget::watched_count(self) * 0x10;
         i32(v35 + 0x40) = 4;
         i32(v35 + 0x38) = v17;
-        i32(self + i32(self + 0x238) * 0x10 + 0x44) = v24;
+        i32(self + widget::watched_count(self) * 0x10 + 0x44) = v24;
         v9 = call(f_003A5E1C, 0x28D9F4, v24, v17, 4);
-        i32(self + 0x238) = i32(self + 0x238) + 1;
+        widget::watched_count(self) = widget::watched_count(self) + 1;
     }
     return ret(v9);
 }
@@ -1886,32 +1889,32 @@ static void decomp_0028DA20(void) {
     const int32_t f = arg(5);
     const int32_t g = arg(6);
     const int32_t h = arg(7);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     call(f_002912F8, 0x28DA78, self, b, c, b + d, c + e, 0);
     int32_t v33 = call(f_00273758, 0x28DA80);
     i32(self + 0x258) = g;
     i32(self + 0x25C) = h;
     i32(self + 0x24C) = f;
-    i32(self + 0x244) = v33;
-    i32(self + 0x248) = 0x412080;
+    widget::animation(self) = v33;
+    widget::kind(self) = 0x412080;
     int32_t v41 = call(f_0012E7D0, 0x28DAAC, 4, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 0;
-    int32_t v52 = self + i32(self + 0x238) * 0x10;
+    i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 0;
+    int32_t v52 = self + widget::watched_count(self) * 0x10;
     i32(v52 + 0x40) = 4;
     i32(v52 + 0x38) = f;
-    i32(self + i32(self + 0x238) * 0x10 + 0x44) = v41;
+    i32(self + widget::watched_count(self) * 0x10 + 0x44) = v41;
     call(f_003A5E1C, 0x28DAF4, v41, f, 4);
-    i32(self + 0x238) = i32(self + 0x238) + 1;
+    widget::watched_count(self) = widget::watched_count(self) + 1;
     i32(self + 0x250) = call(f_00349078, 0x28DB0C, 0x4114E8 /* "slider1.img" */);
     int32_t v69 = call(f_00349078, 0x28DB1C, 0x4114F8 /* "slider2.img" */);
     int32_t v72 = i32(self + 0x250);
     i32(self + 0x254) = v69;
     if (v72 != 0) {
-        int32_t v73 = i32(self + 8);
-        int32_t v74 = i32(self);
+        int32_t v73 = widget::right(self);
+        int32_t v74 = widget::left(self);
         int32_t v76 = call(f_0034A080, 0x28DB38, v72);
-        i32(self + 8) = i32(self) + (v73 - v74);
-        i32(self + 0xC) = i32(self + 4) + v76;
+        widget::right(self) = widget::left(self) + (v73 - v74);
+        widget::bottom(self) = widget::top(self) + v76;
     }
     i32(self + 0x260) = 0;
     i32(self + 0x264) = 0;
@@ -1926,16 +1929,16 @@ static void decomp_0028DB98(void) {
     const int32_t self = arg(0);
     int32_t v9 = call(f_00335298, 0x28DBB8);
     if (v9 != 0) {
-        int32_t v17 = call(f_0027F010, 0x28DBD4, i32(self + 0x34), i32(self + 0x25C), self);
+        int32_t v17 = call(f_0027F010, 0x28DBD4, widget::window(self), i32(self + 0x25C), self);
         i32(self + 0x258) = v17;
         int32_t v24 = call(f_0012E7D0, 0x28DBEC, 4, 0x411328 /* "WidgetNotify::old_data" */);
-        i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-        int32_t v35 = self + i32(self + 0x238) * 0x10;
+        i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+        int32_t v35 = self + widget::watched_count(self) * 0x10;
         i32(v35 + 0x40) = 4;
         i32(v35 + 0x38) = v17;
-        i32(self + i32(self + 0x238) * 0x10 + 0x44) = v24;
+        i32(self + widget::watched_count(self) * 0x10 + 0x44) = v24;
         v9 = call(f_003A5E1C, 0x28DC34, v24, v17, 4);
-        i32(self + 0x238) = i32(self + 0x238) + 1;
+        widget::watched_count(self) = widget::watched_count(self) + 1;
     }
     return ret(v9);
 }
@@ -1948,14 +1951,14 @@ static void decomp_0028DC60(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     int32_t v17 = i32(b + 8);
     int32_t v19 = i32(b + 0xC);
     call(f_002912F8, 0x28DCB4, self, v17, v19, v17 + i32(b + 0x14), v19 + i32(b + 0x18), 0);
     int32_t v27 = call(f_00273758, 0x28DCBC);
     i32(self + 0x24C) = c;
-    i32(self + 0x244) = v27;
-    i32(self + 0x248) = 0x412200;
+    widget::animation(self) = v27;
+    widget::kind(self) = 0x412200;
     f32(self + 0x250) = 1.0f / to_float(d);
     int32_t v39 = call(f_00349078, 0x28DCF8, 0x4114F8 /* "slider2.img" */);
     int32_t v42 = i32(b + 0xC);
@@ -1975,11 +1978,11 @@ static void decomp_0028DD40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v1 = i32(self + 0x26C);
+    int32_t v1 = slider::bar_left(self);
     int32_t v5 = 0;
-    if (b >= v1 - 0x14 && b < v1 + i32(self + 0x274) + 0x14) {
-        int32_t v10 = i32(self + 0x270);
-        if (c >= v10 - 0x14) v5 = c < v10 + i32(self + 0x278) + 0x14;
+    if (b >= v1 - 0x14 && b < v1 + slider::bar_width(self) + 0x14) {
+        int32_t v10 = slider::bar_top(self);
+        if (c >= v10 - 0x14) v5 = c < v10 + slider::bar_height(self) + 0x14;
     }
     return ret(v5);
 }
@@ -1991,20 +1994,20 @@ static void decomp_0028DD98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    int32_t v7 = i32(self + 0x24C);
+    int32_t v7 = slider::is_held(self);
     if (v7 != 0) {
         v7 = call(f_0028DD40, 0x28DDC0, self, b, c);
         if (v7 != 0) {
-            int32_t v14 = i32(self + 0x274);
-            int32_t v15 = i32(self + 0x25C);
-            Num r19 = f32(self + 0x250);
-            Num r20 = f32(self + 0x254);
+            int32_t v14 = slider::bar_width(self);
+            int32_t v15 = slider::steps(self);
+            Num r19 = slider::lowest(self);
+            Num r20 = slider::highest(self);
             Num r25 = r20 - r19;
             Num r30 = to_float(v15 - 1);
-            Num r48 = r19 + to_float(to_int((r19 + to_float(b - i32(self + 0x26C)) * r25 / to_float(v14 - quotient(v14, v15)) - r19) * r30 / r25 + 0.005f)) * r25 / r30;
+            Num r48 = r19 + to_float(to_int((r19 + to_float(b - slider::bar_left(self)) * r25 / to_float(v14 - quotient(v14, v15)) - r19) * r30 / r25 + 0.005f)) * r25 / r30;
             if (r48 < r19) r48 = r19;
             if (r20 < r48) r48 = r20;
-            v7 = i32(self + 0x258);
+            v7 = slider::value(self);
             f32(v7) = r48;
         }
     }
@@ -2018,16 +2021,16 @@ static void decomp_0028DEA0(void) {
     const int32_t self = arg(0);
     int32_t v9 = call(f_00335298, 0x28DEC0);
     if (v9 != 0) {
-        int32_t v17 = call(f_0027F010, 0x28DEDC, i32(self + 0x34), i32(self + 0x280), self);
+        int32_t v17 = call(f_0027F010, 0x28DEDC, widget::window(self), i32(self + 0x280), self);
         i32(self + 0x27C) = v17;
         int32_t v24 = call(f_0012E7D0, 0x28DEF4, 4, 0x411328 /* "WidgetNotify::old_data" */);
-        i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-        int32_t v35 = self + i32(self + 0x238) * 0x10;
+        i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+        int32_t v35 = self + widget::watched_count(self) * 0x10;
         i32(v35 + 0x40) = 4;
         i32(v35 + 0x38) = v17;
-        i32(self + i32(self + 0x238) * 0x10 + 0x44) = v24;
+        i32(self + widget::watched_count(self) * 0x10 + 0x44) = v24;
         v9 = call(f_003A5E1C, 0x28DF3C, v24, v17, 4);
-        i32(self + 0x238) = i32(self + 0x238) + 1;
+        widget::watched_count(self) = widget::watched_count(self) + 1;
     }
     return ret(v9);
 }
@@ -2056,7 +2059,7 @@ static void decomp_0028DFD8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     call(f_001AA160, 0x28DFF8, self + 0x25C, 0x18, i32(self + 0x278));
-    if (i32(self + 0x1C) != 0) i32(self + 0x23C) = 1;
+    if (widget::is_shown(self) != 0) widget::needs_draw(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(0028DFD8, 0)
@@ -2070,26 +2073,26 @@ static void decomp_0028E018(void) {
     const int32_t d = arg(3);
     const int32_t e = arg(4);
     const int32_t f = arg(5);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     call(f_002912F8, 0x28E060, self, b, c, b, c, 0);
     int32_t v27 = call(f_00273758, 0x28E068);
     i32(self + 0x258) = f;
     i32(self + 0x274) = d;
     i32(self + 0x278) = e;
-    i32(self + 0x24C) = 0;
-    i32(self + 0x250) = 0;
+    text_widget::width(self) = 0;
+    text_widget::height(self) = 0;
     i32(self + 0x254) = 0;
-    i32(self + 0x244) = v27;
-    i32(self + 0x248) = 0x412300;
+    widget::animation(self) = v27;
+    widget::kind(self) = 0x412300;
     call(f_001AA160, 0x28E0A0, self + 0x25C, 0x18, e);
     int32_t v41 = call(f_0012E7D0, 0x28E0B0, 0x10, 0x411328 /* "WidgetNotify::old_data" */);
-    i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 0;
-    int32_t v52 = self + i32(self + 0x238) * 0x10;
+    i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 0;
+    int32_t v52 = self + widget::watched_count(self) * 0x10;
     i32(v52 + 0x40) = 0x10;
     i32(v52 + 0x38) = e;
-    i32(self + i32(self + 0x238) * 0x10 + 0x44) = v41;
+    i32(self + widget::watched_count(self) * 0x10 + 0x44) = v41;
     call(f_003A5E1C, 0x28E0F8, v41, e, 0x10);
-    i32(self + 0x238) = i32(self + 0x238) + 1;
+    widget::watched_count(self) = widget::watched_count(self) + 1;
     call(f_002800C0, 0x28E10C, self);
     return ret(self);
 }
@@ -2186,13 +2189,13 @@ static void decomp_0028E360(void) {
     const int32_t f = arg(5);
     const int32_t g = arg(6);
     call(f_00282CD0, 0x28E384, self, b, c, d * 8, e * 8, f, g, 0);
-    int32_t v25 = i32(self + 8) - i32(self);
+    int32_t v25 = widget::right(self) - widget::left(self);
     i32(self + 0x280) = v25;
-    i32(self + 0x248) = 0x412408;
-    i32(self + 0x284) = i32(self + 0xC) - i32(self + 4);
+    widget::kind(self) = 0x412408;
+    i32(self + 0x284) = widget::bottom(self) - widget::top(self);
     int32_t v27 = call(f_00348598, 0x28E3B4);
-    i32(self + 8) = i32(self) + v25 + 0x12;
-    i32(self + 0xC) = i32(self + 4) + v27 + 2;
+    widget::right(self) = widget::left(self) + v25 + 0x12;
+    widget::bottom(self) = widget::top(self) + v27 + 2;
     return ret(self);
 }
 DECOMP_PORT(0028E360, 0)
@@ -2201,9 +2204,9 @@ DECOMP_PORT(0028E360, 0)
 static void decomp_0028E3F0(void) {
     int32_t v19 = result();
     const int32_t self = arg(0);
-    int32_t v1 = i32(self + 0x250);
+    int32_t v1 = list_box::scroll(self);
     if (v1 != 0) {
-        int32_t v3 = i32(self + 0x26C);
+        int32_t v3 = list_box::chosen(self);
         int32_t v5 = i32(v1 + 4);
         int32_t v6 = i32(v3);
         if (i32(v1 + 8) + v5 - 1 < v6) {
@@ -2232,11 +2235,11 @@ static void decomp_0028E490(void) {
     const int32_t self = arg(0);
     Num r11;
     call(f_0027FD30, 0x28E4A4, self);
-    int32_t v9 = i32(self + 0x250);
+    int32_t v9 = list_box::scroll(self);
     if (v9 == 0) {
         i32(self + 0x274) = 0;
     } else {
-        v9 = i32(self + 0x270);
+        v9 = list_box::mouse_is_outside(self);
         if (v9 == 0) {
             i32(self + 0x274) = 0;
         } else {
@@ -2246,18 +2249,18 @@ static void decomp_0028E490(void) {
             Num r14 = f32(self + 0x274) + r11;
             f32(self + 0x274) = r14;
             if (r14 < 0.0f || 0.15f <= r14) {
-                int32_t v21 = i32(self + 0x250);
-                int32_t v32 = i32(v21 + 8) + i32(self + 0x270);
+                int32_t v21 = list_box::scroll(self);
+                int32_t v32 = i32(v21 + 8) + list_box::mouse_is_outside(self);
                 i32(v21 + 8) = v32;
                 int32_t v35 = i32(v21) - i32(v21 + 4);
                 f32(self + 0x274) = max(r14 - 0.15f, -0.15f);
                 if (v35 < v32) i32(v21 + 8) = v35;
                 if (i32(v21 + 8) < 0) i32(v21 + 8) = 0;
-                if (i32(self + 0x270) >= 0) {
+                if (list_box::mouse_is_outside(self) >= 0) {
                     v9 = i32(v21 + 4);
-                    i32(i32(self + 0x26C)) = i32(v21 + 8) + v9 - 1;
+                    i32(list_box::chosen(self)) = i32(v21 + 8) + v9 - 1;
                 } else {
-                    v9 = i32(self + 0x26C);
+                    v9 = list_box::chosen(self);
                     i32(v9) = i32(v21 + 8);
                 }
             }
@@ -2272,7 +2275,7 @@ static void decomp_0028E5A0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x260);
     if (v1 == 0) return ret(0);
-    if (i32(self + 0x20) == 0) return ret(4);
+    if (widget::is_enabled(self) == 0) return ret(4);
     return ret(i32(v1) == i32(self + 0x264));
 }
 DECOMP_PORT(0028E5A0, 0)
@@ -2283,16 +2286,16 @@ static void decomp_0028E5D8(void) {
     const int32_t self = arg(0);
     int32_t v9 = call(f_00335298, 0x28E5F8);
     if (v9 != 0) {
-        int32_t v17 = call(f_0027F010, 0x28E614, i32(self + 0x34), i32(self + 0x264), self);
+        int32_t v17 = call(f_0027F010, 0x28E614, widget::window(self), i32(self + 0x264), self);
         i32(self + 0x260) = v17;
         int32_t v24 = call(f_0012E7D0, 0x28E62C, 4, 0x411328 /* "WidgetNotify::old_data" */);
-        i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-        int32_t v35 = self + i32(self + 0x238) * 0x10;
+        i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+        int32_t v35 = self + widget::watched_count(self) * 0x10;
         i32(v35 + 0x40) = 4;
         i32(v35 + 0x38) = v17;
-        i32(self + i32(self + 0x238) * 0x10 + 0x44) = v24;
+        i32(self + widget::watched_count(self) * 0x10 + 0x44) = v24;
         v9 = call(f_003A5E1C, 0x28E674, v24, v17, 4);
-        i32(self + 0x238) = i32(self + 0x238) + 1;
+        widget::watched_count(self) = widget::watched_count(self) + 1;
     }
     return ret(v9);
 }
@@ -2317,15 +2320,15 @@ static void decomp_0028E6C8(void) {
     const int32_t e = arg(4);
     const int32_t f = arg(5);
     const int32_t g = arg(6);
-    i32(self + 0x248) = 0x413380;
+    widget::kind(self) = 0x413380;
     call(f_002912F8, 0x28E714, self, b, c, b + d, c + e, 0);
     int32_t v28 = call(f_00273758, 0x28E71C);
     i32(self + 0x258) = f;
-    i32(self + 0x24C) = 0;
-    i32(self + 0x250) = 0;
+    text_widget::width(self) = 0;
+    text_widget::height(self) = 0;
     i32(self + 0x254) = 0;
-    i32(self + 0x244) = v28;
-    i32(self + 0x248) = 0x412618;
+    widget::animation(self) = v28;
+    widget::kind(self) = 0x412618;
     int32_t v33 = call(f_00337718, 0x28E740);
     i32(self + 0x25C) = g;
     i32(self + 0x260) = 0;
@@ -2347,7 +2350,7 @@ static void decomp_0028E788(void) {
         i32(self + 0x270) = i32(0x411440);
     }
     call(f_002800C0, 0x28E7F4, self);
-    if (i32(self + 0x1C) != 0) i32(self + 0x23C) = 1;
+    if (widget::is_shown(self) != 0) widget::needs_draw(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(0028E788, 0)
@@ -2364,7 +2367,7 @@ static void decomp_0028E820(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x2C4);
     if (v1 == 0) return ret(0);
-    if (i32(self + 0x20) == 0) return ret(4);
+    if (widget::is_enabled(self) == 0) return ret(4);
     return ret(i32(v1) == i32(self + 0x2C8));
 }
 DECOMP_PORT(0028E820, 0)
@@ -2375,16 +2378,16 @@ static void decomp_0028E858(void) {
     const int32_t self = arg(0);
     int32_t v9 = call(f_00335298, 0x28E878);
     if (v9 != 0) {
-        int32_t v17 = call(f_0027F010, 0x28E894, i32(self + 0x34), i32(self + 0x2C8), self);
+        int32_t v17 = call(f_0027F010, 0x28E894, widget::window(self), i32(self + 0x2C8), self);
         i32(self + 0x2C4) = v17;
         int32_t v24 = call(f_0012E7D0, 0x28E8AC, 4, 0x411328 /* "WidgetNotify::old_data" */);
-        i32(self + i32(self + 0x238) * 0x10 + 0x3C) = 1;
-        int32_t v35 = self + i32(self + 0x238) * 0x10;
+        i32(self + widget::watched_count(self) * 0x10 + 0x3C) = 1;
+        int32_t v35 = self + widget::watched_count(self) * 0x10;
         i32(v35 + 0x40) = 4;
         i32(v35 + 0x38) = v17;
-        i32(self + i32(self + 0x238) * 0x10 + 0x44) = v24;
+        i32(self + widget::watched_count(self) * 0x10 + 0x44) = v24;
         v9 = call(f_003A5E1C, 0x28E8F4, v24, v17, 4);
-        i32(self + 0x238) = i32(self + 0x238) + 1;
+        widget::watched_count(self) = widget::watched_count(self) + 1;
     }
     return ret(v9);
 }

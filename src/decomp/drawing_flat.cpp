@@ -4,6 +4,7 @@
 // Called by: paint_shop, widgets, widgets_more, pictures, fonts, town_pages, widgets_scroll, backdrops, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC38(void), f_0012E7D0(void), f_0012EF30(void), f_00132548(void), f_002718F8(void), f_00294C28(void);
@@ -335,9 +336,9 @@ static void decomp_002979A8(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    int32_t v2 = i32(0x3DC980);
+    int32_t v2 = draw_state::screen_width();
     f32(self) = to_float(c - ((v2 + (int32_t)((uint32_t)v2 >> 0x1F)) >> 1));
-    int32_t v11 = i32(0x3DC984);
+    int32_t v11 = draw_state::screen_height();
     int32_t v16 = ((v11 + (int32_t)((uint32_t)v11 >> 0x1F)) >> 1) - d;
     f32(b) = to_float(v16);
     return ret(v16);

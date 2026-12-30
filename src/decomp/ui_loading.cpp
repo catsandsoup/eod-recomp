@@ -8,6 +8,7 @@
 // Called by: ui_windows, ui_layout, menu_main, town, cheats, menu_champion, widgets_scroll.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_0011F430(void), f_0011F538(void), f_0012E870(void), f_0012EA98(void), f_00132798(void), f_00132890(void), f_00238630(void);
@@ -225,7 +226,7 @@ L269CE0:
                     for (;;) {
                         if (i32(frame.sp + 0xC) >= 6) {
                             i32(0x4A1914) = -1;
-                            i32(0x3D7408) = -1;
+                            ui_state::layout_value() = -1;
                             if (i32(frame.sp + 8) != 0) call(f_0011F538, 0x26A0E4, 0x40FB98 /* "-UIBegin" */);
                             if (i32(0x3D73A0) == 0 && i32(frame.sp + 4) == 0) i32(0x4A1848) = 1;
                             if (i32(frame.sp + 4) == 0) {
@@ -350,14 +351,14 @@ DECOMP_PORT(0026A198, kDiffNoResult)
 // UiOpenAgain
 static void decomp_0026A6B8(void) {
     Frame frame(0x20);
-    return ret(call(f_00269508, 0x26A6D8, i32(0x3D739C)));
+    return ret(call(f_00269508, 0x26A6D8, ui_state::art_set()));
 }
 DECOMP_PORT(0026A6B8, 0)
 
 // UiCloseForNow
 static void decomp_0026A6F0(void) {
     Frame frame(0x20);
-    return ret(call(f_0026A198, 0x26A710, i32(0x3D739C)));
+    return ret(call(f_0026A198, 0x26A710, ui_state::art_set()));
 }
 DECOMP_PORT(0026A6F0, kDiffNoResult)
 
@@ -386,10 +387,10 @@ static void decomp_0026A7D8(void) {
     Frame frame(0x20);
     i32(0x3D73A0) = 1;
     call(f_0023CF80, 0x26A7FC);
-    call(f_0026A198, 0x26A80C, i32(0x3D739C));
-    i32(0x3D739C) = 2;
+    call(f_0026A198, 0x26A80C, ui_state::art_set());
+    ui_state::art_set() = 2;
     call(f_002A0AD0, 0x26A820);
-    call(f_00269508, 0x26A830, i32(0x3D739C));
+    call(f_00269508, 0x26A830, ui_state::art_set());
     int32_t v25 = call(f_0023CE80, 0x26A838);
     i32(0x3D73A0) = 0;
     return ret(v25);
@@ -401,10 +402,10 @@ static void decomp_0026A858(void) {
     Frame frame(0x20);
     i32(0x3D73A0) = 1;
     call(f_0023CF80, 0x26A87C);
-    call(f_0026A198, 0x26A88C, i32(0x3D739C));
-    i32(0x3D739C) = 1;
+    call(f_0026A198, 0x26A88C, ui_state::art_set());
+    ui_state::art_set() = 1;
     call(f_002A0AE0, 0x26A8A0);
-    call(f_00269508, 0x26A8B0, i32(0x3D739C));
+    call(f_00269508, 0x26A8B0, ui_state::art_set());
     int32_t v25 = call(f_0023CE80, 0x26A8B8);
     i32(0x3D73A0) = 0;
     return ret(v25);
@@ -418,9 +419,9 @@ static void decomp_0026A8D8(void) {
     i32(frame.sp) = self;
     i32(0x3D73A0) = 1;
     call(f_0023CF80, 0x26A904);
-    call(f_0026A198, 0x26A914, i32(0x3D739C));
+    call(f_0026A198, 0x26A914, ui_state::art_set());
     call_at(i32(frame.sp), 0x26A920);
-    call(f_00269508, 0x26A930, i32(0x3D739C));
+    call(f_00269508, 0x26A930, ui_state::art_set());
     int32_t v27 = call(f_0023CE80, 0x26A938);
     i32(0x3D73A0) = 0;
     return ret(v27);
@@ -829,11 +830,11 @@ static void decomp_0026AF90(void) {
     i32(frame.sp + 0x5C) = 0;
     for (;;) {
         if (i32(i32(frame.sp + 0x5C) * 0x40 + i32(frame.sp + 0x44)) == 0) {
-            i32(0x3D7408) = -1;
+            ui_state::layout_value() = -1;
             return ret(-1);
         }
         i32(frame.sp + 0x60) = i32(frame.sp + 0x44) + i32(frame.sp + 0x5C) * 0x40;
-        i32(0x3D7408) = i32(i32(frame.sp + 0x60) + 0x3C);
+        ui_state::layout_value() = i32(i32(frame.sp + 0x60) + 0x3C);
         v49 = i32(i32(frame.sp + 0x60));
         if ((uint32_t)(v49 - 1) >= (uint32_t)0x25) {
             call(f_00331E48, 0x26D0DC, 0x40FEE8 /* "Unknown item type: %d" */, i32(i32(frame.sp + 0x60)));

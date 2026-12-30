@@ -5,6 +5,8 @@
 // Native code around it: hle_movie.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
+#include "layout/canvas.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -30,8 +32,8 @@ static void decomp_0033EB30(void) {
     i8(0x3DC968) = u8(v6 + 0xC);
     int32_t v21 = i32(v6 + 8);
     int32_t v22 = i32(v6);
-    i32(0x3DC980) = 0x280;
-    i32(0x3DC984) = 0x1E0;
+    draw_state::screen_width() = 0x280;
+    draw_state::screen_height() = 0x1E0;
     i32(0x3DC98C) = (int32_t)((uint32_t)v21 >> 3) * v22;
     call(f_00359F80, 0x33EBA8, 6);
     call(f_0035C170, 0x33EBB0);
@@ -180,10 +182,10 @@ static void decomp_0033EDA8(void) {
     i8(self) = v17;
     i8(self + 1) = 0x82;
     int32_t v40 = call(f_0012E9B0, 0x33EE2C, 0x427CC8 /* "canvas" */, b * c * (v26 == 0 ? 4 : 2));
-    i32(self + 0xC) = c;
-    i32(self + 8) = b;
-    i32(self + 4) = v40;
-    i32(self + 0x10) = (v26 != 0 ? 2 : 4) * b;
+    canvas::height(self) = c;
+    canvas::width(self) = b;
+    canvas::points(self) = v40;
+    canvas::row_bytes(self) = (v26 != 0 ? 2 : 4) * b;
     call(f_00348CA8, 0x33EE4C, self);
     return tail(frame, f_00335D00);
 }
@@ -194,7 +196,7 @@ static void decomp_0033EE80(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     call(f_00335D08, 0x33EEA8);
-    call(f_0012DB78, 0x33EEB0, i32(self + 4));
+    call(f_0012DB78, 0x33EEB0, canvas::points(self));
     call(f_003A5FD0, 0x33EEC0, self, 0, 0x24);
     return tail(frame, f_00335D00);
 }

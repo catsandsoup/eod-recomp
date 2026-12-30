@@ -12,6 +12,7 @@
 // Called by: particles, effects, smoke, fireworks, texture_effects, debris, fire, track_effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/particles.h"
 
 extern "C" {
 void f_0012E870(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void), f_00211460(void), f_002E8648(void), f_002F00B8(void);
@@ -32,10 +33,10 @@ static void decomp_002EFFD8(void) {
     const int32_t self = arg(0);
     int32_t v8;
     int32_t i = 0;
-    if (i32(0x3D94D4) > 0) {
+    if (particle_lists::generic_count() > 0) {
         for (;;) {
             v8 = i * 0x18;
-            int32_t v11 = i32(0x3D94D4);
+            int32_t v11 = particle_lists::generic_count();
             if (i32(v8 + 0x4AE6D8) == self) {
                 int32_t v16 = i32(v8 + 0x4AE6DC);
                 i32(v8 + 0x4AE6DC) = v16 - 1;
@@ -92,7 +93,7 @@ static void decomp_002F00B8(void) {
     int32_t v31;
     int32_t v38;
     int32_t i = 0;
-    int32_t v7 = i32(0x3D94E0);
+    int32_t v7 = particle_lists::queued();
     int32_t v8 = 0;
     if (v7 > 0) {
         for (;;) {
@@ -106,7 +107,7 @@ static void decomp_002F00B8(void) {
                 }
                 int32_t v43 = i32(v14 + 0x4AE788);
                 call_at(i32(i32(v43) + 0x10), 0x2F0170, v43);
-                v38 = i32(0x3D94E0);
+                v38 = particle_lists::queued();
             } else {
                 if (v8 != 0) {
                     v31 = i32(v14 + 0x4AE788);
@@ -116,19 +117,19 @@ static void decomp_002F00B8(void) {
                     v31 = i32(v14 + 0x4AE788);
                 }
                 call_at(i32(i32(v31) + 0x10), 0x2F0144, v31);
-                v38 = i32(0x3D94E0);
+                v38 = particle_lists::queued();
             }
             ++i;
             v7 = i < v38;
             if (v7 == 0) {
                 if (v8 == 0) break;
                 v7 = call(f_00363FB0, 0x2F0194, 0);
-                i32(0x3D94E0) = 0;
+                particle_lists::queued() = 0;
                 return ret(v7);
             }
         }
     }
-    i32(0x3D94E0) = 0;
+    particle_lists::queued() = 0;
     return ret(v7);
 }
 DECOMP_PORT(002F00B8, kDiffNoResult)
@@ -142,7 +143,7 @@ static void decomp_002F01B8(void) {
     const Num x2 = arg_f(2);
     const Num x3 = arg_f(3);
     const Num x4 = arg_f(4);
-    return tail(f_00300180, i32(0x3D94D8), self, b, x0, x1, x2, x3, x4);
+    return tail(f_00300180, particle_lists::fading(), self, b, x0, x1, x2, x3, x4);
 }
 DECOMP_PORT(002F01B8, 0)
 
@@ -396,7 +397,7 @@ static void decomp_002F0B50(void) {
     f32(frame.sp + 0x3C) = 1.5f;
     int32_t v39 = call(f_0012E870, 0x2F0C04, 0xB4, 0x420698 /* "generic smoke" */);
     call(f_002F77D8, 0x2F0C20, v39, frame.sp, kKeep, i32(0x3D9490));
-    i32(0x3D94D8) = v39;
+    particle_lists::fading() = v39;
     i32(v39) = 0x4210E8;
     call(f_003A5FD0, 0x2F0C40, frame.sp, 0, 0x80);
     i32(frame.sp) = 0x80;
@@ -420,20 +421,20 @@ DECOMP_PORT(002F0B50, kDiffNoResult)
 // ParticleQueueStandard
 static void decomp_002F0CF8(void) {
     Frame frame(0x50);
-    int32_t v6 = i32(0x3D94E0);
-    int32_t v11 = i32(0x3D94D8);
+    int32_t v6 = particle_lists::queued();
+    int32_t v11 = particle_lists::fading();
     if (v6 >= 0x10) {
         call(f_002F00B8, 0x2F0D30, kKeep, v6);
-        v6 = i32(0x3D94E0);
+        v6 = particle_lists::queued();
     }
     int32_t v18 = v6 + 1;
     int32_t v21 = i32(0x3D94DC);
     i32(v6 * 4 + 0x4AE788) = v11;
-    i32(0x3D94E0) = v18;
+    particle_lists::queued() = v18;
     if (v18 >= 0x10) call(f_002F00B8, 0x2F0D68, kKeep, v18);
-    int32_t v26 = i32(0x3D94E0);
+    int32_t v26 = particle_lists::queued();
     i32(v26 * 4 + 0x4AE788) = v21;
-    i32(0x3D94E0) = v26 + 1;
+    particle_lists::queued() = v26 + 1;
     return tail(frame, f_002F00B8);
 }
 DECOMP_PORT(002F0CF8, kDiffNoResult)
@@ -443,7 +444,7 @@ static void decomp_002F0DA0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
     int32_t v13;
-    if (i32(0x3D94D4) < 8) {
+    if (particle_lists::generic_count() < 8) {
         if (call(f_001326F8, 0x2F0DE8, 0x4206B8 /* "trkefx.val" */) != 0) {
             int32_t v27 = call(f_00134DD0, 0x2F0E0C, 0x4206B8 /* "trkefx.val" */);
             if (call_at(i32(i32(v27) + 0x10), 0x2F0E24, v27, self) != 0) {
@@ -451,14 +452,14 @@ static void decomp_002F0DA0(void) {
                 int32_t v65 = call_at(i32(i32(v55) + 0x14), 0x2F0E7C, v55, 0x420728 /* "texture" */);
                 call(f_003A5FD0, 0x2F0E90, frame.sp, 0, 0x80);
                 call(f_002F01F8, 0x2F0E9C, frame.sp, v55);
-                int32_t v89 = i32(0x3D94D4) * 0x18 + 0x4AE6C8;
+                int32_t v89 = particle_lists::generic_count() * 0x18 + 0x4AE6C8;
                 call(f_003A7C70, 0x2F0EC4, v89, self, 0x10);
                 i8(v89 + 0xF) = 0;
                 int32_t v97 = call(f_002F06C0, 0x2F0ED8, frame.sp, self, v65);
-                int32_t v100 = i32(0x3D94D4);
+                int32_t v100 = particle_lists::generic_count();
                 i32(v89 + 0x14) = 0;
                 i32(v89 + 0x10) = v97;
-                i32(0x3D94D4) = v100 + 1;
+                particle_lists::generic_count() = v100 + 1;
                 call(f_00134D60, 0x2F0EF4, v27);
                 v13 = v89;
             } else {
@@ -481,18 +482,18 @@ DECOMP_PORT(002F0DA0, 0)
 static void decomp_002F0F18(void) {
     Frame frame(0x70);
     int32_t i = 0;
-    if (i32(0x3D94D4) > 0) {
+    if (particle_lists::generic_count() > 0) {
         for (;;) {
-            int32_t v20 = i32(0x3D94E0);
+            int32_t v20 = particle_lists::queued();
             int32_t v23 = i32(i * 0x18 + 0x4AE6D8);
             if (v20 >= 0x10) {
                 call(f_002F00B8, 0x2F0F80, kKeep, v20);
-                v20 = i32(0x3D94E0);
+                v20 = particle_lists::queued();
             }
-            int32_t v29 = i32(0x3D94D4);
+            int32_t v29 = particle_lists::generic_count();
             ++i;
             i32(v20 * 4 + 0x4AE788) = v23;
-            i32(0x3D94E0) = v20 + 1;
+            particle_lists::queued() = v20 + 1;
             if (i >= v29) break;
         }
     }

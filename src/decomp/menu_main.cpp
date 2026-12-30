@@ -9,6 +9,7 @@
 // Native code around it: session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -530,14 +531,14 @@ static void decomp_002A19F0(void) {
         if (v15 != 0) {
             Num r17 = f32(v15 + 0x30);
             if (!(0.999f <= r17)) {
-                int32_t v29 = i32(self);
-                int32_t v31 = i32(self + 4);
+                int32_t v29 = page::left(self);
+                int32_t v31 = page::top(self);
                 f32(frame.sp + 0x90) = 0.0f;
                 f32(frame.sp + 0x94) = 0.0f;
                 int32_t v37 = to_int(max(0.0f, min((1.0f - r17) * 255.0f, 255.0f))) << 0x18;
                 call(f_002979A8, 0x2A1AA4, frame.sp + 0x90, frame.sp + 0x94, v29, v31);
-                Num r49 = f32(frame.sp + 0x94) - to_float(i32(self + 0xC));
-                Num r50 = f32(frame.sp + 0x90) + to_float(i32(self + 8));
+                Num r49 = f32(frame.sp + 0x94) - to_float(page::height(self));
+                Num r50 = f32(frame.sp + 0x90) + to_float(page::width(self));
                 call(f_0034F928, 0x2A1AD0, -1, v15);
                 call(f_00297298, 0x2A1AF0, frame.sp, v37, Num(f32(frame.sp + 0x90)), r49, Num(0.0f), Num(0.0f), Num(0.0f));
                 call(f_00297298, 0x2A1B10, frame.sp + 0x20, v37, r50, r49, Num(0.0f), Num(0.0f), Num(0.0f));
@@ -559,7 +560,7 @@ DECOMP_PORT(002A19F0, 0)
 static void decomp_002A1BB8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x414148;
+    page::kind(self) = 0x414148;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002A1BB8, 0)
@@ -699,7 +700,7 @@ DECOMP_PORT(002A1C60, 0)
 static void decomp_002A1C68(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }
@@ -1039,7 +1040,7 @@ DECOMP_PORT(002A2348, 0)
 static void decomp_002A2510(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x414148;
+    page::kind(self) = 0x414148;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002A2510, 0)
@@ -1178,7 +1179,7 @@ DECOMP_PORT(002A25B8, 0)
 static void decomp_002A25C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

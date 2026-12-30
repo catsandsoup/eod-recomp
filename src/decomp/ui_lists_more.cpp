@@ -3,6 +3,9 @@
 // Called by: dialogs, ui_layout, ui_loading, ui_lists, widgets_scroll, menu_players, menu_eves, widgets_events, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/window.h"
+#include "layout/widget.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_001326F8(void), f_00134708(void), f_00274980(void), f_00278558(void), f_00278958(void);
@@ -123,7 +126,7 @@ static void decomp_00278A98(void) {
     const int32_t f = arg(5);
     const int32_t g = arg(6);
     call(f_002913C0, 0x278B08, self, b, c, b + e, c + f, d);
-    i32(self + 0x248) = 0x410AB0;
+    widget::kind(self) = 0x410AB0;
     i32(self + 0x24C) = g;
     i32(g + 0x10) = self;
     i32(g) = b;
@@ -196,7 +199,7 @@ static void decomp_00278D60(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     call(f_002913C0, 0x278DC0, self, 0, 0, 0, 0, 0);
-    i32(self + 0x248) = 0x410BC8;
+    widget::kind(self) = 0x410BC8;
     call(f_00278E28, 0x278DE4, self + 0x250, b, d);
     i16(self + 0x24C) = c & 0xFFFF;
     return ret(self);
@@ -217,14 +220,14 @@ DECOMP_PORT(00278E28, kDiffNoResult)
 // WindowIsOverlay
 static void decomp_00278E68(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0xD20));
+    return ret(window::is_overlay(self));
 }
 DECOMP_PORT(00278E68, 0)
 
-// WindowUnknown45C
+// WindowGetWidth
 static void decomp_00278EA0(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x45C));
+    return ret(window::width(self));
 }
 DECOMP_PORT(00278EA0, 0)
 
@@ -232,7 +235,7 @@ DECOMP_PORT(00278EA0, 0)
 static void decomp_00278ED8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x444) = b;
+    window::fade_function(self) = b;
     return ret(self);
 }
 DECOMP_PORT(00278ED8, kDiffNoResult)
@@ -241,7 +244,7 @@ DECOMP_PORT(00278ED8, kDiffNoResult)
 static void decomp_00278F08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x440) = b;
+    window::fade(self) = b;
     return ret(self);
 }
 DECOMP_PORT(00278F08, kDiffNoResult)
@@ -250,7 +253,7 @@ DECOMP_PORT(00278F08, kDiffNoResult)
 static void decomp_00278F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x43C) = b;
+    window::close_function(self) = b;
     return ret(self);
 }
 DECOMP_PORT(00278F38, kDiffNoResult)
@@ -259,7 +262,7 @@ DECOMP_PORT(00278F38, kDiffNoResult)
 static void decomp_00278F68(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x438) = b;
+    window::open_function(self) = b;
     return ret(self);
 }
 DECOMP_PORT(00278F68, kDiffNoResult)
@@ -268,7 +271,7 @@ DECOMP_PORT(00278F68, kDiffNoResult)
 static void decomp_00278F98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x434) = b;
+    window::pump_function(self) = b;
     return ret(self);
 }
 DECOMP_PORT(00278F98, kDiffNoResult)
@@ -672,7 +675,7 @@ static void decomp_00279C00(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     int32_t v13 = b & 1;
     if (v13 != 0) v13 = call(f_0012DC30, 0x279C44, self);
     return ret(v13);
@@ -682,8 +685,8 @@ DECOMP_PORT(00279C00, 0)
 // PageInit2
 static void decomp_00279C70(void) {
     const int32_t self = arg(0);
-    i32(self + 0x14) = 0x3ED4F8;
-    i32(self + 0x10) = 0;
+    page::kind(self) = 0x3ED4F8;
+    page::holder(self) = 0;
     return ret(self);
 }
 DECOMP_PORT(00279C70, kDiffNoResult)
@@ -1468,6 +1471,6 @@ DECOMP_PORT(0027B8B8, 0)
 // WindowReady
 static void decomp_0027B8E0(void) {
     i32(0x4A1B28) = 0;
-    return tail(f_0027ED98, i32(0x4A1AD4));
+    return tail(f_0027ED98, window::active());
 }
 DECOMP_PORT(0027B8E0, 0)

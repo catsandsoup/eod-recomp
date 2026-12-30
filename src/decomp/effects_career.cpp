@@ -7,6 +7,7 @@
 // Called by: menu_players, home_challenges, town_places, menu_cars, bets, race_loop, career_run, announcer, point_to_point.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/career_save.h"
 
 extern "C" {
 void f_00119290(void), f_00120BE8(void), f_00120C80(void), f_001252F0(void), f_00125388(void), f_00125558(void), f_0012A560(void);
@@ -29,21 +30,21 @@ DECOMP_PORT(002E6030, 0)
 
 // MaltshopChallenge
 static void decomp_002E6050(void) {
-    if (i32(0x4AE4D4) == 0) return ret(i32(0x3D93E8) + i32(0x4AE4D0) * 0x44);
-    return ret(i32(0x3D93F0) + i32(0x4AE4D0) * 0x44);
+    if (career_lists::challenge_is_home() == 0) return ret(career_lists::away_challenges() + career_lists::challenge() * 0x44);
+    return ret(career_lists::home_challenges() + career_lists::challenge() * 0x44);
 }
 DECOMP_PORT(002E6050, 0)
 
 // MaltshopIsHome
 static void decomp_002E6098(void) {
-    if (i32(0x4AE4D0) != -1 && i32(0x4AE4D4) != 0) return ret(1);
+    if (career_lists::challenge() != -1 && career_lists::challenge_is_home() != 0) return ret(1);
     return ret(0);
 }
 DECOMP_PORT(002E6098, 0)
 
 // MaltshopIsAway
 static void decomp_002E60C8(void) {
-    if (i32(0x4AE4D0) != -1 && i32(0x4AE4D4) == 0) return ret(1);
+    if (career_lists::challenge() != -1 && career_lists::challenge_is_home() == 0) return ret(1);
     return ret(0);
 }
 DECOMP_PORT(002E60C8, 0)
@@ -52,12 +53,12 @@ DECOMP_PORT(002E60C8, 0)
 static void decomp_002E60F8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    int32_t v14 = i32(0x3D93F0) + self * 0x44;
+    int32_t v14 = career_lists::home_challenges() + self * 0x44;
     int32_t v16 = call(f_0012A560, 0x2E612C, i32(v14 + 4));
     call(f_002E5C48, 0x2E6140, v14, v16, 0);
     call(f_002E5E18, 0x2E6150, v14, v16, 0);
-    i32(0x4AE4D0) = self;
-    i32(0x4AE4D4) = 1;
+    career_lists::challenge() = self;
+    career_lists::challenge_is_home() = 1;
     return ret(1);
 }
 DECOMP_PORT(002E60F8, kDiffNoResult)
@@ -67,12 +68,12 @@ static void decomp_002E6180(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v17 = i32(0x3D93E8) + self * 0x44;
+    int32_t v17 = career_lists::away_challenges() + self * 0x44;
     int32_t v19 = call(f_0012A560, 0x2E61BC, i32(v17 + 4));
     call(f_002E5C48, 0x2E61D0, v17, v19, b);
     call(f_002E5E18, 0x2E61E0, v17, v19, b);
-    i32(0x4AE4D0) = self;
-    i32(0x4AE4D4) = 0;
+    career_lists::challenge() = self;
+    career_lists::challenge_is_home() = 0;
     return ret(0x4B0000);
 }
 DECOMP_PORT(002E6180, kDiffNoResult)
@@ -86,7 +87,7 @@ static void decomp_002E6210(void) {
         for (;;) {
             int32_t v10 = call(f_002E0B50, 0x2E6240);
             v23 = 1;
-            if (v10 >= i32(i * 0x44 + i32(0x3D93F0) + 0x2C)) return ret(v23);
+            if (v10 >= i32(i * 0x44 + career_lists::home_challenges() + 0x2C)) return ret(v23);
             ++i;
             if (i >= i32(0x4AE4DC)) break;
         }
@@ -101,7 +102,7 @@ static void decomp_002E6298(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v6 = call(f_002E0B50, 0x2E62AC);
-    return ret(v6 >= i32(self * 0x44 + i32(0x3D93F0) + 0x2C));
+    return ret(v6 >= i32(self * 0x44 + career_lists::home_challenges() + 0x2C));
 }
 DECOMP_PORT(002E6298, 0)
 
@@ -128,7 +129,7 @@ DECOMP_PORT(002E6338, 0)
 // MaltshopHomeGet
 static void decomp_002E6348(void) {
     const int32_t self = arg(0);
-    return ret(i32(0x3D93F0) + self * 0x44);
+    return ret(career_lists::home_challenges() + self * 0x44);
 }
 DECOMP_PORT(002E6348, 0)
 
@@ -139,7 +140,7 @@ static void decomp_002E6360(void) {
     int32_t v15;
     int32_t i = 0;
     if (i32(0x4AE4D8) > 0) {
-        int32_t v11 = i32(0x3D93E8);
+        int32_t v11 = career_lists::away_challenges();
         for (;;) {
             v15 = i * 0x44 + v11;
             ++i;
@@ -148,7 +149,7 @@ static void decomp_002E6360(void) {
         }
     }
     call(f_00331DF0, 0x2E63CC, 0x41F4D0 /* "Maltshop: couldn't find leader %d" */, self, i, 0x4B0000);
-    v15 = i32(0x3D93E8);
+    v15 = career_lists::away_challenges();
     return ret(v15);
 }
 DECOMP_PORT(002E6360, 0)
@@ -158,12 +159,12 @@ static void decomp_002E63E0(void) {
     Frame frame(0x50);
     call(f_00134D60, 0x2E6410, i32(0x3D93F4));
     i32(0x3D93F4) = 0;
-    call(f_0012DC30, 0x2E641C, i32(0x3D93F0));
-    i32(0x3D93F0) = 0;
+    call(f_0012DC30, 0x2E641C, career_lists::home_challenges());
+    career_lists::home_challenges() = 0;
     call(f_00134D60, 0x2E6428, i32(0x3D93EC));
     i32(0x3D93EC) = 0;
-    int32_t v24 = call(f_0012DC30, 0x2E6434, i32(0x3D93E8));
-    i32(0x3D93E8) = 0;
+    int32_t v24 = call(f_0012DC30, 0x2E6434, career_lists::away_challenges());
+    career_lists::away_challenges() = 0;
     return ret(v24);
 }
 DECOMP_PORT(002E63E0, kDiffNoResult)
@@ -172,13 +173,13 @@ DECOMP_PORT(002E63E0, kDiffNoResult)
 static void decomp_002E6458(void) {
     Frame frame(0x30);
     int32_t v9 = call(f_0012E7D0, 0x2E647C, 0xCC0, 0x41F440 /* "MaltShopCList" */);
-    i32(0x3D93E8) = v9;
+    career_lists::away_challenges() = v9;
     i32(0x3D93EC) = call(f_002E5758, 0x2E64A4, 0x4AE4D8, 0x41F450 /* "challenges.val" */, v9, 0x30, 0);
     int32_t v27 = call(f_0012E7D0, 0x2E64BC, 0x880, 0x41F460 /* "MaltShopHList" */);
-    i32(0x3D93F0) = v27;
+    career_lists::home_challenges() = v27;
     int32_t v37 = call(f_002E5758, 0x2E64E0, 0x4AE4DC, 0x41F470 /* "home_challenges.val" */, v27, 0x20, 1);
     i32(0x3D93F4) = v37;
-    i32(0x4AE4D0) = -1;
+    career_lists::challenge() = -1;
     return ret(v37);
 }
 DECOMP_PORT(002E6458, kDiffNoResult)

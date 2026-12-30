@@ -1,6 +1,7 @@
 // The loop a race runs in: pause, finish, pit stalls and the ghost car.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00101460(void), f_00106210(void), f_00106868(void), f_00106928(void), f_001114E0(void), f_00111558(void), f_001116E0(void);
@@ -1104,7 +1105,7 @@ L113150:
     for (;;) {
         call(f_0034D5C0, 0x1131C8);
         call(f_00113EE8, 0x1131D0);
-        call(f_0034D8A0, 0x1131E4, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x1131E4, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x1131EC, 2);
         call(f_0034E530, 0x113210, Num(1.0f), Num(1000.0f), Num(1.4398968f));
         call(f_00297A88, 0x113218, frame.sp + 0x240);
@@ -1581,7 +1582,7 @@ static void decomp_00113EE8(void) {
     } else if (i32(v58 + 0x7BA0) == 0) {
         call(f_0034E120, 0x113FB0);
         int32_t v65 = call(f_00210FB8, 0x113FB8);
-        call(f_0034E198, 0x113FD4, 0, 0, i32(0x3DC978), i32(0x3DC97C), v65 << 0x18);
+        call(f_0034E198, 0x113FD4, 0, 0, view::screen_width(), view::screen_height(), v65 << 0x18);
         v58 = call(f_0034F670, 0x113FDC);
     }
     return ret(v58);

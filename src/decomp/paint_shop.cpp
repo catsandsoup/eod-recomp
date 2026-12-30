@@ -10,6 +10,8 @@
 // Native code around it: hle_dev_career.cpp, hle_paintkit.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/paint.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_00119488(void), f_0012A460(void), f_0012DC30(void), f_0012E870(void), f_00132798(void);
@@ -490,28 +492,28 @@ DECOMP_PORT(002CE250, kDiffNoResult)
 static void decomp_002CE258(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    int32_t v8 = i32(0x3D81C4);
-    i32(self + 0x10) = 0;
+    int32_t v8 = paint_page::car_picture();
+    page::holder(self) = 0;
     i32(self + 0xB0) = 0;
-    i32(self + 0xD8) = 0;
-    i32(self + 0xDC) = 0;
-    i32(self + 0x14) = 0x41C660;
+    paint_page::template_number(self) = 0;
+    paint_page::is_changed(self) = 0;
+    page::kind(self) = 0x41C660;
     call(f_002E4440, 0x2CE290, v8);
-    i32(self + 0xAC) = 0;
+    paint_page::template_count(self) = 0;
     i32(self + 0x2C) = 0;
-    i32(self + 0xE0) = 0;
-    i32(self + 0xF0) = 0;
-    i32(self + 0x114) = 0;
+    paint_page::step(self) = 0;
+    paint_page::one_colour(self) = 0;
+    paint_page::step_before(self) = 0;
     i32(self + 0xE4) = 0;
     i8(self + 0x158) = 0;
     i8(self + 0x118) = 0;
     i32(self + 0xE8) = 0;
-    i32(self + 0xEC) = 0;
-    i32(self + 0xF4) = -1;
+    paint_page::is_applied(self) = 0;
+    paint_page::base_colour(self) = -1;
     int32_t v18 = call(f_0012E870, 0x2CE2D4, 0x1EC, 0x41B828 /* "CarLocationControl" */);
-    i32(self + 0xF8) = call(f_002D6890, 0x2CE2DC, v18);
+    paint_page::car_view(self) = call(f_002D6890, 0x2CE2DC, v18);
     int32_t v28 = call(f_0012E870, 0x2CE2F0, 0x110, 0x41B840 /* "SprayControl" */);
-    i32(self + 0xFC) = call(f_002D1960, 0x2CE2F8, v28);
+    paint_page::spray(self) = call(f_002D1960, 0x2CE2F8, v28);
     int32_t v38 = call(f_0012E870, 0x2CE30C, 4, 0x41B850 /* "BaseColor" */);
     i32(self + 0x100) = call(f_002D6608, 0x2CE314, v38);
     int32_t v48 = call(f_0012E870, 0x2CE328, 0x24, 0x41B860 /* "ColorChooser" */);
@@ -530,30 +532,30 @@ static void decomp_002CE378(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C660;
+    page::kind(self) = 0x41C660;
     int32_t v11 = i32(self + 0x10C);
     if (v11 != 0) call(f_00298B00, 0x2CE3B4, v11);
-    int32_t v17 = i32(self + 0xF8);
+    int32_t v17 = paint_page::car_view(self);
     i32(self + 0x10C) = 0;
     if (v17 != 0) call_at(i32(i32(v17 + 0x1E8) + 8), 0x2CE3D0, v17, 3);
     int32_t v25 = i32(self + 0x104);
-    i32(self + 0xF8) = 0;
+    paint_page::car_view(self) = 0;
     if (v25 != 0) call_at(i32(i32(v25 + 0x14) + 8), 0x2CE3EC, v25, 3);
     int32_t v33 = i32(self + 0x100);
     i32(self + 0x104) = 0;
     if (v33 != 0) call(f_002D7B40, 0x2CE400, v33, 3);
-    int32_t v38 = i32(self + 0xFC);
+    int32_t v38 = paint_page::spray(self);
     i32(self + 0x100) = 0;
     if (v38 != 0) call_at(i32(i32(v38 + 0x14) + 8), 0x2CE41C, v38, 3);
     int32_t i = 0;
-    i32(self + 0xFC) = 0;
-    if (i32(self + 0xAC) > 0) {
+    paint_page::spray(self) = 0;
+    if (paint_page::template_count(self) > 0) {
         int32_t v49 = i * 4;
         for (;;) {
             ++i;
             call(f_00347930, 0x2CE448, i32(self + v49 + 0x2C));
             v49 = i * 4;
-            if (i >= i32(self + 0xAC)) break;
+            if (i >= paint_page::template_count(self)) break;
         }
     }
     return tail(frame, f_001111E8, self, b);
@@ -572,7 +574,7 @@ static void decomp_002CE480(void) {
     int32_t v34;
     call(f_00348CC8, 0x2CE4B0, b, c, d, e, f);
     call(f_002D3668, 0x2CE4BC, i32(self + 0x100), b);
-    int32_t v26 = i32(self + 0xFC);
+    int32_t v26 = paint_page::spray(self);
     if (v26 == 0) {
         v34 = b;
     } else {
@@ -668,7 +670,7 @@ static void decomp_002CE640(void) {
     const int32_t b = arg(1);
     int32_t v17;
     int32_t v8 = b & 0xFFFF;
-    if (i32(self + 0xE0) != 0) {
+    if (paint_page::step(self) != 0) {
         v17 = 0;
     } else {
         if (v8 != 0x20) {
@@ -715,11 +717,11 @@ DECOMP_PORT(002CE640, 0)
 static void decomp_002CE730(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
-    int32_t v12 = i32(self + 0xE0);
+    int32_t v12 = paint_page::step(self);
     if (v12 == 0) {
         v12 = i32(self + 0x10C);
         if (v12 != 0) {
-            call(f_002979A8, 0x2CE78C, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+            call(f_002979A8, 0x2CE78C, frame.sp, frame.sp + 4, page::left(self), page::top(self));
             int32_t v32 = i32(self + 0x10C);
             f32(frame.sp + 4) = f32(frame.sp + 4) - 10.0f;
             f32(frame.sp) = f32(frame.sp) + 10.0f;
@@ -759,9 +761,9 @@ DECOMP_PORT(002CE898, kDiffNoResult)
 // PaintGoSprayColour
 static void decomp_002CE8B0(void) {
     const int32_t self = arg(0);
-    int32_t v3 = i32(self + 0xE0);
-    i32(self + 0xE0) = 2;
-    i32(self + 0x114) = v3;
+    int32_t v3 = paint_page::step(self);
+    paint_page::step(self) = 2;
+    paint_page::step_before(self) = v3;
     return tail(f_002D77B8, self, v3);
 }
 DECOMP_PORT(002CE8B0, kDiffNoResult)
@@ -783,9 +785,9 @@ DECOMP_PORT(002CE8C8, kDiffNoResult)
 // PaintGoStep4
 static void decomp_002CE910(void) {
     const int32_t self = arg(0);
-    int32_t v3 = i32(self + 0xE0);
-    i32(self + 0xE0) = 4;
-    i32(self + 0x114) = v3;
+    int32_t v3 = paint_page::step(self);
+    paint_page::step(self) = 4;
+    paint_page::step_before(self) = v3;
     return tail(f_002D77B8, self, v3);
 }
 DECOMP_PORT(002CE910, kDiffNoResult)
@@ -1076,7 +1078,7 @@ DECOMP_PORT(002CF138, 0)
 static void decomp_002CF188(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v7 = i32(self + 0xE0);
+    int32_t v7 = paint_page::step(self);
     int32_t v9 = v7 < 2;
     if (v7 == 1) {
         v9 = 0x420000 /* "Allocated:" */;
@@ -1102,7 +1104,7 @@ static void decomp_002CF188(void) {
                 i32(self + 0x2E0) = v9;
                 i8(self + 0x2E4) = v107;
             } else if (v7 == v9) {
-                int32_t v49 = i32(self + 0xFC);
+                int32_t v49 = paint_page::spray(self);
                 if (call_at(i32(i32(v49 + 0x14) + 0x78), 0x2CF434, v49) == 0) {
                     uint64_t v78 = u64(0x41BA30 /* "ur car- directional buttons to choose where" */);
                     uint64_t v79 = u64(0x41BA38 /* "directional buttons to choose where" */);
@@ -1349,7 +1351,7 @@ static void decomp_002CF980(void) {
     }
     call(f_002CF818, 0x2CFB0C, v54);
     int32_t v63 = call(f_002D7360, 0x2CFB14, self);
-    call(f_002CE5B0, 0x2CFB24, i32(0x3D8198), i32(self + 0x18), v63);
+    call(f_002CE5B0, 0x2CFB24, paint_page::page(), i32(self + 0x18), v63);
     v57 = 1;
     return ret(v57);
 }
@@ -1403,7 +1405,7 @@ L2CFC5C:
         call(f_002CF818, 0x2CFCB4, self);
         v80 = call(f_002D7360, 0x2CFCBC, self);
         v85 = call(f_002D61F0, 0x2CFCC8, v80);
-        v90 = i32(0x3D8198);
+        v90 = paint_page::page();
         i32(self + 0x4C) = v85;
         v12 = call(f_002CE5B0, 0x2CFCE0, v90, i32(self + 0x18), v80);
     }
@@ -1490,9 +1492,9 @@ static void decomp_002CFED0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v9 = i32(0x3D8198);
-    if (i32(v9 + 0xF0) == 0) {
-        i32(self + 0x24) = i32(v9 + 0xF4);
+    int32_t v9 = paint_page::page();
+    if (paint_page::one_colour(v9) == 0) {
+        i32(self + 0x24) = paint_page::base_colour(v9);
     } else {
         i32(self + 0x18) = b;
         i32(self + 0x24) = i32(v9 + b * 4 + 0x18);
@@ -1524,7 +1526,7 @@ static void decomp_002CFED0(void) {
             if (v19 >= i32(v23 + 0xC) - 1) break;
         }
     }
-    call(f_002CE8B0, 0x2CFFCC, i32(0x3D8198));
+    call(f_002CE8B0, 0x2CFFCC, paint_page::page());
     return tail(frame, f_002CF818, self);
 }
 DECOMP_PORT(002CFED0, kDiffNoResult)
@@ -1535,12 +1537,12 @@ static void decomp_002CFFF0(void) {
     const int32_t self = arg(0);
     int32_t v37;
     Num r39;
-    call(f_002979A8, 0x2D0024, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x2D0024, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     Num r17 = f32(frame.sp);
     Num r19 = f32(self + 0xC);
     Num r22 = f32(self + 8);
     Num r24 = f32(frame.sp + 4);
-    int32_t v28 = call(f_002D61F0, 0x2D0054, i32(i32(0x3D8198) + 0xF4));
+    int32_t v28 = call(f_002D61F0, 0x2D0054, paint_page::base_colour(paint_page::page()));
     call(f_00297BD0, 0x2D0070, v28, r17, r24, Num(r17 + to_float(bits_of(r22))), Num(r24 - to_float(bits_of(r19))), Num(0.0f));
     v37 = result();
     r39 = result_f();
@@ -1562,7 +1564,7 @@ static void decomp_002D0090(void) {
     int32_t v54;
     int32_t v55;
     int32_t v56;
-    v8 = i32(0x3D8198);
+    v8 = paint_page::page();
     v12 = b & 0xFFFF;
     if (i32(v8 + 0xE0) != 1) {
         v19 = 0;
@@ -1737,7 +1739,7 @@ static void decomp_002D0558(void) {
     const int32_t self = arg(0);
     call(f_0033EDA8, 0x2D057C, self + 0x68, 0x40, 0x40, 5);
     i32(self + 0x58) = call(f_003517F0, 0x2D0598, 0x41BB18 /* "decalst~.tex" */, 0, 0x40, 0x40, 1);
-    return tail(frame, f_002D0BE0, i32(0x3D819C));
+    return tail(frame, f_002D0BE0, paint_kit::decals());
 }
 DECOMP_PORT(002D0558, 0)
 
@@ -1815,7 +1817,7 @@ DECOMP_PORT(002D0688, 0)
 // DecalPaletteDropHeld
 static void decomp_002D0740(void) {
     const int32_t self = arg(0);
-    i32(0x3D81A8) = 0;
+    paint_kit::held_decal() = 0;
     return tail(f_002D0688, self);
 }
 DECOMP_PORT(002D0740, kDiffNoResult)
@@ -1826,27 +1828,27 @@ static void decomp_002D0750(void) {
     const int32_t self = arg(0);
     int32_t v10 = i32(self + 0x60);
     int32_t v11 = call(f_002D7220, 0x2D0778, self);
-    int32_t v14 = i32(0x3D819C);
-    if (call(f_002D70E8, 0x2D0788, v14, i32(v14 + 0x34C)) != 0) call(f_002D1168, 0x2D0798, i32(0x3D819C));
+    int32_t v14 = paint_kit::decals();
+    if (call(f_002D70E8, 0x2D0788, v14, i32(v14 + 0x34C)) != 0) call(f_002D1168, 0x2D0798, paint_kit::decals());
     if (v11 != 0) {
-        i32(0x3D81A8) = i32(self + v10 * 4 + 0x18);
+        paint_kit::held_decal() = i32(self + v10 * 4 + 0x18);
         call(f_002D0688, 0x2D07B8, self);
-        call(f_002D05E8, 0x2D07C4, self, i32(0x3D81A8));
-        call(f_002D0FA8, 0x2D07CC, i32(0x3D819C));
-        call(f_002D10E0, 0x2D07D4, i32(0x3D819C));
+        call(f_002D05E8, 0x2D07C4, self, paint_kit::held_decal());
+        call(f_002D0FA8, 0x2D07CC, paint_kit::decals());
+        call(f_002D10E0, 0x2D07D4, paint_kit::decals());
     }
-    return tail(frame, f_002D7208, i32(0x3D819C));
+    return tail(frame, f_002D7208, paint_kit::decals());
 }
 DECOMP_PORT(002D0750, 0)
 
 // DecalPutDownHeld
 static void decomp_002D07F8(void) {
     Frame frame(0x20);
-    int32_t v5 = i32(0x3D819C);
+    int32_t v5 = paint_kit::decals();
     int32_t v7 = call(f_002D70E8, 0x2D0814, v5, i32(v5 + 0x34C));
     if (v7 == 0) return ret(v7);
-    call(f_002D1168, 0x2D0824, i32(0x3D819C));
-    return tail(frame, f_002D7208, i32(0x3D819C));
+    call(f_002D1168, 0x2D0824, paint_kit::decals());
+    return tail(frame, f_002D7208, paint_kit::decals());
 }
 DECOMP_PORT(002D07F8, 0)
 
@@ -2058,7 +2060,7 @@ static void decomp_002D0CB0(void) {
     int32_t v46;
     int32_t v57;
     call(f_00348C40, 0x2D0CE8, self + 0x320);
-    int32_t v19 = i32(0x3D8198);
+    int32_t v19 = paint_page::page();
     int32_t v20 = i32(v19 + 0x14);
     call_at(i32(v20 + 0x20), 0x2D0D00, v19, self + 0x320, v20);
     int32_t v27 = i32(self + 0x344);
@@ -2066,7 +2068,7 @@ static void decomp_002D0CB0(void) {
     if (v27 > 0) {
         int32_t v31 = self + 0x18;
         for (;;) {
-            int32_t v34 = i32(0x3D81A8);
+            int32_t v34 = paint_kit::held_decal();
             if (i32(v31) != -2) {
                 int32_t v35 = v31;
                 if (v31 != v34) {
@@ -2187,7 +2189,7 @@ DECOMP_PORT(002D0EF8, 0)
 // DecalHoldHere
 static void decomp_002D0FA8(void) {
     const int32_t self = arg(0);
-    i32(i32(0x3D81A8)) = i32(self + 0x34C);
+    i32(paint_kit::held_decal()) = i32(self + 0x34C);
     return tail(f_002D0CB0, self);
 }
 DECOMP_PORT(002D0FA8, kDiffNoResult)
@@ -2224,7 +2226,7 @@ DECOMP_PORT(002D1010, 0)
 static void decomp_002D10B0(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0x34C);
-    i32(0x3D81A8) = i32(self + 0x348);
+    paint_kit::held_decal() = i32(self + 0x348);
     i32(self + v3 * 4 + 0x354) = -1;
     i32(self + 0x348) = 0;
     return tail(f_002D0CB0, self);
@@ -2241,9 +2243,9 @@ static void decomp_002D10E0(void) {
         v8 = i32(self + 0x34C);
     }
     int32_t v23 = i32(self + 0x350);
-    i32(self + 0x348) = i32(0x3D81A8);
+    i32(self + 0x348) = paint_kit::held_decal();
     i32(self + v8 * 4 + 0x354) = 1;
-    i32(0x3D81A8) = 0;
+    paint_kit::held_decal() = 0;
     if (v23 == 0) i32(self + 0x350) = 1;
     return tail(frame, f_002D0CB0, self);
 }
@@ -2256,7 +2258,7 @@ static void decomp_002D1168(void) {
     if (i32(self + 0x348) == 0) call(f_002D11C8, 0x2D118C, self);
     call(f_002D10B0, 0x2D1194, self);
     call(f_002D7B78, 0x2D119C, self);
-    call(f_002D05C0, 0x2D11AC, i32(self + 0x31C), i32(0x3D81A8));
+    call(f_002D05C0, 0x2D11AC, i32(self + 0x31C), paint_kit::held_decal());
     call(f_002D0740, 0x2D11B4, i32(self + 0x31C));
     return tail(frame, f_002D0CB0, self);
 }
@@ -2308,7 +2310,7 @@ static void decomp_002D1250(void) {
     int32_t v55;
     int32_t i = 0;
     call(f_00348C40, 0x2D12A4, self + 0x320);
-    int32_t v31 = i32(0x3D8198);
+    int32_t v31 = paint_page::page();
     call_at(i32(i32(v31 + 0x14) + 0x5C), 0x2D12CC, v31, self + 0x320, b, c, d, e);
     int32_t v42 = i32(self + 0x344);
     if (v42 <= 0) {
@@ -2318,7 +2320,7 @@ static void decomp_002D1250(void) {
         for (;;) {
             if (i32(v43) != -2) {
                 int32_t v49 = v43;
-                if (v43 != i32(0x3D81A8)) {
+                if (v43 != paint_kit::held_decal()) {
                     call(f_002D01D8, 0x2D1304, v49, self + 0x320);
                     v42 = i32(self + 0x344);
                 }
@@ -2393,7 +2395,7 @@ static void decomp_002D1420(void) {
             int32_t i = 0;
             i32(v4 + 0x18) = v45;
             int32_t v48 = i32(self + 0x28);
-            i32(frame.sp + 0x6C) = i32(i32(0x3D8198) + 0x18);
+            i32(frame.sp + 0x6C) = i32(paint_page::page() + 0x18);
             int32_t v50 = call(f_0029B2C8, 0x2D1580, v48);
             Num r61 = call_f(f_0029B2D0, 0x2D15A0, i32(self + 0x28), self, Num(1.0f));
             int32_t v62 = i32(frame.sp);
@@ -2521,9 +2523,9 @@ DECOMP_PORT(002D1918, 0)
 static void decomp_002D1960(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    i32(self + 0x10) = 0;
+    page::holder(self) = 0;
     i32(self + 0x18) = 0;
-    i32(self + 0x14) = 0x41C2D8;
+    page::kind(self) = 0x41C2D8;
     f32(self + 0x1C) = 0.0f;
     f32(self + 0x20) = 0.0f;
     call(f_0033EDA8, 0x2D19B4, self + 0x24, 0x200, 0x100, 5);
@@ -2562,7 +2564,7 @@ static void decomp_002D1AA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C2D8;
+    page::kind(self) = 0x41C2D8;
     int32_t v9 = i32(self + 0x108);
     if (v9 != 0) call(f_00349288, 0x2D1AD4, v9);
     int32_t v15 = i32(self + 0x10C);
@@ -2607,14 +2609,14 @@ DECOMP_PORT(002D1B38, 0)
 static void decomp_002D1B70(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
-    int32_t v17 = i32(i32(0x3D8198) + 0xE0) ^ 3;
+    int32_t v17 = paint_page::step(paint_page::page()) ^ 3;
     if (v17 == 0) {
         int32_t v20 = i32(self + 0xFC);
         v17 = -2;
         if (v20 != -1 && v20 != -2) {
-            call(f_002979A8, 0x2D1BEC, frame.sp + 0x90, frame.sp + 0x94, i32(self), i32(self + 4));
-            Num r54 = f32(frame.sp + 0x90) + to_float(i32(self + 8)) * 0.5f;
-            Num r55 = f32(frame.sp + 0x94) - to_float(i32(self + 0xC)) * 0.5f;
+            call(f_002979A8, 0x2D1BEC, frame.sp + 0x90, frame.sp + 0x94, page::left(self), page::top(self));
+            Num r54 = f32(frame.sp + 0x90) + to_float(page::width(self)) * 0.5f;
+            Num r55 = f32(frame.sp + 0x94) - to_float(page::height(self)) * 0.5f;
             Num r59 = max(0.0f, min((to_float(i32(self + 0x9C)) - 1.0f) / 6.0f, 1.0f)) * 15.0f + 5.0f;
             Num r60 = r55 - r59;
             Num r61 = r54 - r59;
@@ -2659,9 +2661,9 @@ static void decomp_002D1E00(void) {
     int32_t v21;
     int32_t v35;
     int32_t v36;
-    int32_t v8 = i32(0x3D8198);
+    int32_t v8 = paint_page::page();
     int32_t v12 = b & 0xFFFF;
-    if (i32(v8 + 0xE0) != 3) {
+    if (paint_page::step(v8) != 3) {
         v21 = 0;
     } else {
         if (i32(self + 0x104) == 0) {
@@ -2695,8 +2697,8 @@ static void decomp_002D1E00(void) {
         } else {
             if (v12 == 0x1B) {
                 call(f_002D2650, 0x2D1EBC, self, 1);
-                call(f_002CE928, 0x2D1EC4, i32(0x3D8198));
-                call(f_002CE638, 0x2D1ECC, i32(0x3D8198));
+                call(f_002CE928, 0x2D1EC4, paint_page::page());
+                call(f_002CE638, 0x2D1ECC, paint_page::page());
                 v21 = 1;
             } else {
                 if (v12 >= 0x1C) {
@@ -2716,7 +2718,7 @@ static void decomp_002D1E00(void) {
                     if (v12 == 0xD) {
                         i32(self + 0x104) = 0;
                         call(f_002CE938, 0x2D1EA0, v8, v12);
-                        call(f_002CF130, 0x2D1EA8, i32(0x3D8198));
+                        call(f_002CF130, 0x2D1EA8, paint_page::page());
                         v21 = 1;
                     }
                 }
@@ -2766,7 +2768,7 @@ static void decomp_002D1FE0(void) {
     int32_t v195;
     int32_t v196;
     int32_t v202;
-    v8 = i32(0x3D8198);
+    v8 = paint_page::page();
     v10 = i32(v8 + 0xE0) ^ 3;
     if (v10 != 0) {
         i32(self + 0x50) = 0;
@@ -2853,8 +2855,8 @@ L2D2348:
         v194 = i32(self + 0xEC);
         v195 = i32(self + 0xF4);
         v196 = i32(self + 0xF0);
-        call(f_002CF138, 0x2D236C, i32(0x3D8198));
-        v202 = i32(0x3D819C);
+        call(f_002CF138, 0x2D236C, paint_page::page());
+        v202 = paint_kit::decals();
         v10 = call_at(i32(i32(v202 + 0x14) + 0x60), 0x2D2390, v202, v194, v195, v196, v193);
     }
     return ret(v10);
@@ -2864,7 +2866,7 @@ DECOMP_PORT(002D1FE0, 0)
 // SprayControlSetColour
 static void decomp_002D23B8(void) {
     const int32_t self = arg(0);
-    return tail(f_002D6AF8, self, i32(i32(0x3D8198) + 0xF4));
+    return tail(f_002D6AF8, self, paint_page::base_colour(paint_page::page()));
 }
 DECOMP_PORT(002D23B8, 0)
 
@@ -2926,9 +2928,9 @@ static void decomp_002D2570(void) {
     int32_t v21;
     int32_t v22;
     int32_t v26;
-    v12 = i32(i32(0x3D8198) + 0xF8);
+    v12 = paint_page::car_view(paint_page::page());
     call_at(i32(i32(v12 + 0x1E8) + 0x1C), 0x2D25AC, v12, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
-    v21 = i32(i32(0x3D8198) + 0xF8);
+    v21 = paint_page::car_view(paint_page::page());
     v22 = i32(v21 + 0x1E8);
     v26 = call_at(i32(v22 + 0x20), 0x2D25C4, v21, frame.sp + 0x10, v22);
     if (v26 != 0) {
@@ -2958,7 +2960,7 @@ static void decomp_002D2650(void) {
     if (b == 0 && abs(f32(self + 0x60) - f32(self + 0x1C)) <= 1.1920929e-07f && abs(f32(self + 0x64) - f32(self + 0x20)) <= 1.1920929e-07f) {
         v35 = 1;
     } else {
-        int32_t v45 = i32(i32(0x3D8198) + 0xF8);
+        int32_t v45 = paint_page::car_view(paint_page::page());
         call_at(i32(i32(v45 + 0x1E8) + 0x1C), 0x2D271C, v45, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10);
         int32_t v53 = i32(frame.sp + 4);
         int32_t v55 = i32(frame.sp + 8);
@@ -3033,29 +3035,29 @@ static void decomp_002D29A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     call(f_002D2650, 0x2D29D8, self, 1);
-    int32_t v23 = i32(i32(0x3D8198) + 0xF8);
+    int32_t v23 = paint_page::car_view(paint_page::page());
     call_at(i32(i32(v23 + 0x1E8) + 0x1C), 0x2D29FC, v23, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
     int32_t v31 = i32(frame.sp);
     int32_t v32 = i32(frame.sp + 4);
     int32_t v33 = i32(frame.sp + 8);
     int32_t v34 = i32(frame.sp + 0xC);
-    call(f_002CF138, 0x2D2A1C, i32(0x3D8198));
-    int32_t v43 = i32(0x3D819C);
+    call(f_002CF138, 0x2D2A1C, paint_page::page());
+    int32_t v43 = paint_kit::decals();
     call_at(i32(i32(v43 + 0x14) + 0x60), 0x2D2A40, v43, v31, v32, v31 + v33, v32 + v34);
     if ((uint32_t)b >= (uint32_t)6) {
         call(f_00331DF0, 0x2D2AD4, 0x41B778 /* "PK: SprayControl: Invalid direction %d" */, b);
     } else if (b == 1) {
-        call(f_002CEFA0, 0x2D2A7C, i32(0x3D8198));
+        call(f_002CEFA0, 0x2D2A7C, paint_page::page());
     } else if (b == 2) {
-        call(f_002CEFF0, 0x2D2A8C, i32(0x3D8198));
+        call(f_002CEFF0, 0x2D2A8C, paint_page::page());
     } else if (b == 3) {
-        call(f_002CF040, 0x2D2A9C, i32(0x3D8198));
+        call(f_002CF040, 0x2D2A9C, paint_page::page());
     } else if (b == 4) {
-        call(f_002CF090, 0x2D2AAC, i32(0x3D8198));
+        call(f_002CF090, 0x2D2AAC, paint_page::page());
     } else if (b == 5) {
-        call(f_002CF0E0, 0x2D2ABC, i32(0x3D8198));
+        call(f_002CF0E0, 0x2D2ABC, paint_page::page());
     } else {
-        call(f_002CEF50, 0x2D2A6C, i32(0x3D8198));
+        call(f_002CEF50, 0x2D2A6C, paint_page::page());
     }
     call(f_002D68D8, 0x2D2ADC, self);
     return ret(call(f_002D2650, 0x2D2AE8, self, 0));
@@ -3078,9 +3080,9 @@ static void decomp_002D2B10(void) {
     int32_t v82;
     int32_t v27;
     int32_t v28;
-    v18 = i32(i32(0x3D8198) + 0xF8);
+    v18 = paint_page::car_view(paint_page::page());
     call_at(i32(i32(v18 + 0x1E8) + 0x1C), 0x2D2B5C, v18, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
-    v27 = i32(i32(0x3D8198) + 0xF8);
+    v27 = paint_page::car_view(paint_page::page());
     v28 = i32(v27 + 0x1E8);
     v32 = call_at(i32(v28 + 0x20), 0x2D2B74, v27, frame.sp + 0x10, v28);
     if (v32 != 1) {
@@ -3420,7 +3422,7 @@ static void decomp_002D31F0(void) {
             u64(frame.sp + 0x190) = v39;
             u64(frame.sp + 0x198) = v40;
             i32(frame.sp + 0x1A0) = i32(0x41BF40);
-            v43 = call(f_002E4440, 0x2D3374, i32(0x3D81C4));
+            v43 = call(f_002E4440, 0x2D3374, paint_page::car_picture());
             v46 = i32(v43 + 0xC);
             v48 = call(f_00134DD0, 0x2D3380, 0x41BF48 /* "regions.val" */);
             i32(frame.sp + 0x260) = v48;
@@ -3527,7 +3529,7 @@ DECOMP_PORT(002D3668, 0)
 static void decomp_002D3698(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C240;
+    page::kind(self) = 0x41C240;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002D3698, 0)
@@ -3536,7 +3538,7 @@ DECOMP_PORT(002D3698, 0)
 static void decomp_002D36B0(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
-    int32_t v25 = i32(i32(0x3D8198) + 0xE0) ^ 4;
+    int32_t v25 = paint_page::step(paint_page::page()) ^ 4;
     if (v25 == 0) {
         int32_t v30 = 0;
         for (;;) {
@@ -3544,7 +3546,7 @@ static void decomp_002D36B0(void) {
             int32_t v42 = v30 + 1;
             int32_t v43 = 0;
             int32_t v44 = v30 * 4;
-            int32_t v45 = i32(0x3D8198);
+            int32_t v45 = paint_page::page();
             for (;;) {
                 int32_t v48 = v43 + v44;
                 call(f_002979A8, 0x2D3788, frame.sp, frame.sp + 4, i32(v45), i32(v45 + 4));
@@ -3555,10 +3557,10 @@ static void decomp_002D36B0(void) {
                 Num r69 = r64 - 15.0f;
                 Num r71 = r65 + 30.0f;
                 call(f_00297BD0, 0x2D37E4, v66, r65, r64, r71, r69, Num(0.0f));
-                int32_t v82 = i32(0x3D8198);
+                int32_t v82 = paint_page::page();
                 if (v48 == i32(self + 0x18)) {
                     call(f_002D3A38, 0x2D3808, r65, r64, r71, r69);
-                    v82 = i32(0x3D8198);
+                    v82 = paint_page::page();
                 }
                 int32_t v95 = v43 + v44 + 1;
                 call(f_002979A8, 0x2D3828, frame.sp, frame.sp + 4, i32(v82), i32(v82 + 4));
@@ -3574,7 +3576,7 @@ static void decomp_002D36B0(void) {
                     call(f_002D3A38, 0x2D38A0, r109, r108, r116, r110);
                     v43 += 2;
                 }
-                v45 = i32(0x3D8198);
+                v45 = paint_page::page();
                 if (v43 >= 4) {
                     v30 = v42;
                     v25 = v30 < 4;
@@ -3594,9 +3596,9 @@ static void decomp_002D3918(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v20;
-    int32_t v8 = i32(0x3D8198);
+    int32_t v8 = paint_page::page();
     int32_t v12 = b & 0xFFFF;
-    if (i32(v8 + 0xE0) != 4) {
+    if (paint_page::step(v8) != 4) {
         v20 = 0;
     } else {
         if (v12 == 0x125) {
@@ -3612,10 +3614,10 @@ static void decomp_002D3918(void) {
                 i32(self + 0x1C) = i32(self + 0x1C) + 1;
             }
         } else if (v12 == 0xD) {
-            int32_t v25 = i32(v8 + 0xFC);
+            int32_t v25 = paint_page::spray(v8);
             int32_t v30 = call_at(i32(i32(v25 + 0x14) + 0x7C), 0x2D39F8, v25, i32(self + 0x18));
-            call(f_002CE5B0, 0x2D3A08, i32(0x3D8198), 0, v30);
-            call(f_002CE8C8, 0x2D3A10, i32(0x3D8198));
+            call(f_002CE5B0, 0x2D3A08, paint_page::page(), 0, v30);
+            call(f_002CE8C8, 0x2D3A10, paint_page::page());
         } else {
             v20 = 0;
             if (v12 != 0x1B) return ret(v20);
@@ -3667,9 +3669,9 @@ static void decomp_002D3B98(void) {
     i32(0x3D81B8) = 6;
     i32(0x3D81B0) = 0x41C738;
     int32_t v29 = call(f_0012E870, 0x2D3C10, 0x318, 0x41C028 /* "template control" */);
-    i32(0x3D8198) = call(f_002CE258, 0x2D3C18, v29);
+    paint_page::page() = call(f_002CE258, 0x2D3C18, v29);
     int32_t v39 = call(f_0012E870, 0x2D3C2C, 0x384, 0x41C040 /* "decal control" */);
-    i32(0x3D819C) = call(f_002D0848, 0x2D3C38, v39);
+    paint_kit::decals() = call(f_002D0848, 0x2D3C38, v39);
     int32_t v50 = call(f_0012E870, 0x2D3C4C, 0x524, 0x41C050 /* "model_control" */);
     i32(0x3D81A0) = call(f_002B3AF8, 0x2D3C64, v50, 0x3D81C0, 0, 0, 4);
     int32_t v65 = call(f_0012E870, 0x2D3C7C, 0x50, 0x41C060 /* "spectrum_control" */);
@@ -3760,7 +3762,7 @@ static void decomp_002D3B98(void) {
             i32(v81 + 0xFC) = call(f_00349078, 0x2D3F6C, 0x41B730 /* "arrow7.img" */);
             i32(v81 + 0x100) = call(f_00349078, 0x2D3F7C, 0x41B740 /* "arrow8.img" */);
             call(f_002D7008, 0x2D3F88, i32(frame.sp + 0x88));
-            int32_t v190 = call(f_002E4440, 0x2D3F94, i32(0x3D81C4));
+            int32_t v190 = call(f_002E4440, 0x2D3F94, paint_page::car_picture());
             int32_t v194 = call(f_0012A460, 0x2D3F9C, i32(v190 + 4));
             int32_t v197 = i32(v194 + 0x3C);
             i32(v81 + 0x158) = 6;
@@ -3778,7 +3780,7 @@ static void decomp_002D3B98(void) {
             i32(v81 + 0x194) = 0;
             call(f_0033EDA8, 0x2D4018, v224, 0x10, 0x10, 5);
             i32(v81 + 0x1E0) = 0;
-            i32(0x3D81BC) = v81;
+            paint_kit::brush() = v81;
             f32(v81 + 0x198) = -1.0f;
             f32(v81 + 0x19C) = -1.0f;
             i32(v81 + 0x1DC) = 0;
@@ -3788,7 +3790,7 @@ static void decomp_002D3B98(void) {
             call(f_002D42B8, 0x2D404C);
             i32(0x3D81C8) = call(f_00335D10, 0x2D4058);
             int32_t v249 = call(f_003517F0, 0x2D407C, i32(0x3D8190), 0, 0x200, 0x100, 0x19);
-            int32_t v254 = i32(0x3D81BC);
+            int32_t v254 = paint_kit::brush();
             i32(0x3D81AC) = v249;
             int32_t v257 = i32(v254 + 0x134);
             int32_t v259 = i32(v254 + 0x138);
@@ -3817,25 +3819,25 @@ static void decomp_002D4170(void) {
     call(f_00354EE0, 0x2D4198, i32(0x3D81AC));
     i32(0x3D81AC) = -1;
     int32_t v17 = call(f_00335CF8, 0x2D41B0);
-    int32_t v20 = i32(0x3D8198);
+    int32_t v20 = paint_page::page();
     i32(0x3D81C8) = 0;
     if (v20 != 0) v17 = call_at(i32(i32(v20 + 0x14) + 8), 0x2D41CC, v20, 3);
-    i32(0x3D8198) = 0;
-    int32_t v28 = i32(0x3D819C);
+    paint_page::page() = 0;
+    int32_t v28 = paint_kit::decals();
     if (v28 != 0) v17 = call_at(i32(i32(v28 + 0x14) + 8), 0x2D41F0, v28, 3);
-    i32(0x3D819C) = 0;
+    paint_kit::decals() = 0;
     int32_t v36 = i32(0x3D81A0);
     if (v36 != 0) v17 = call_at(i32(i32(v36 + 0x14) + 8), 0x2D4214, v36, 3);
     i32(0x3D81A0) = 0;
     int32_t v44 = i32(0x3D81A4);
     if (v44 != 0) v17 = call_at(i32(i32(v44 + 0x14) + 8), 0x2D4238, v44, 3);
     i32(0x3D81A4) = 0;
-    int32_t v52 = i32(0x3D81BC);
+    int32_t v52 = paint_kit::brush();
     if (v52 == 0) {
-        i32(0x3D81BC) = 0;
+        paint_kit::brush() = 0;
     } else {
         v17 = call_at(i32(i32(v52 + 0x14) + 8), 0x2D425C, v52, 3);
-        i32(0x3D81BC) = 0;
+        paint_kit::brush() = 0;
     }
     return ret(v17);
 }
@@ -3863,14 +3865,14 @@ static void decomp_002D42B8(void) {
     Frame frame(0xF0);
     int32_t v132;
     int32_t v27;
-    int32_t v15 = i32(0x3D81B4);
-    i32(frame.sp + 0x48) = i32(0x3D81BC);
+    int32_t v15 = paint_save::designs();
+    i32(frame.sp + 0x48) = paint_kit::brush();
     int32_t i = 0;
     if (i32(v15) > 0) {
         for (;;) {
-            int32_t v20 = i32(0x3D81B4);
+            int32_t v20 = paint_save::designs();
             v27 = v20 + i * 0x10404 + 4;
-            if (i32(v27) != i32(0x3D81C4)) {
+            if (i32(v27) != paint_page::car_picture()) {
                 ++i;
                 if (i >= i32(v20)) break;
             } else {
@@ -3878,22 +3880,22 @@ static void decomp_002D42B8(void) {
                 int32_t v37 = i32(frame.sp + 0x48);
                 int32_t v44 = 1;
                 call(f_0020B078, 0x2D4370, i32(frame.sp + 4), v27 + 0x404, v27 + 4, 0x100, 0x100);
-                call(f_002D7AA8, 0x2D43AC, i32(0x3D8198), 0, frame.sp + 0x30, frame.sp + 0x34, frame.sp + 0x38, frame.sp + 0x3C, frame.sp + 0x40, frame.sp + 0x44);
+                call(f_002D7AA8, 0x2D43AC, paint_page::page(), 0, frame.sp + 0x30, frame.sp + 0x34, frame.sp + 0x38, frame.sp + 0x3C, frame.sp + 0x40, frame.sp + 0x44);
                 int32_t v65 = i32(frame.sp + 0x40);
                 int32_t v67 = i32(frame.sp + 0x44);
                 call(f_00341258, 0x2D43D8, frame.sp, v65, v67, v65 + i32(frame.sp + 0x38), v67 + i32(frame.sp + 0x3C), v37 + 0x164, i32(frame.sp + 0x30), i32(frame.sp + 0x34));
-                int32_t v78 = i32(0x3D8198);
+                int32_t v78 = paint_page::page();
                 for (;;) {
                     call(f_002D7AA8, 0x2D4400, v78, v44, frame.sp + 0x30, frame.sp + 0x34, frame.sp + 0x38, frame.sp + 0x3C, frame.sp + 0x40, frame.sp + 0x44);
                     int32_t v89 = i32(frame.sp + 0x40);
                     int32_t v91 = i32(frame.sp + 0x44);
                     call(f_00341258, 0x2D442C, frame.sp, v89, v91, v89 + i32(frame.sp + 0x38), v91 + i32(frame.sp + 0x3C), v37 + 0x164, i32(frame.sp + 0x30), i32(frame.sp + 0x34));
-                    call(f_002D7AA8, 0x2D4450, i32(0x3D8198), v44 + 1, frame.sp + 0x30, frame.sp + 0x34, frame.sp + 0x38, frame.sp + 0x3C, frame.sp + 0x40, frame.sp + 0x44);
+                    call(f_002D7AA8, 0x2D4450, paint_page::page(), v44 + 1, frame.sp + 0x30, frame.sp + 0x34, frame.sp + 0x38, frame.sp + 0x3C, frame.sp + 0x40, frame.sp + 0x44);
                     v44 += 2;
                     int32_t v113 = i32(frame.sp + 0x40);
                     int32_t v115 = i32(frame.sp + 0x44);
                     call(f_00341258, 0x2D4480, frame.sp, v113, v115, v113 + i32(frame.sp + 0x38), v115 + i32(frame.sp + 0x3C), v37 + 0x164, i32(frame.sp + 0x30), i32(frame.sp + 0x34));
-                    v78 = i32(0x3D8198);
+                    v78 = paint_page::page();
                     if (v44 >= 7) {
                         call(f_0033EE80, 0x2D4494, frame.sp);
                         i32(i32(frame.sp + 0x48) + 0x1E4) = 0;
@@ -3916,23 +3918,23 @@ static void decomp_002D44E8(void) {
     int32_t v61;
     int32_t v2 = 0;
     int32_t i = 0;
-    if (i32(i32(0x3D81B4)) > 0) {
+    if (i32(paint_save::designs()) > 0) {
         v16 = 0x10000;
         for (;;) {
-            int32_t v17 = i32(0x3D81B4);
+            int32_t v17 = paint_save::designs();
             int32_t v24 = v17 + i * (v16 | 0x404) + 4;
-            if (i32(v24) != i32(0x3D81C4)) {
+            if (i32(v24) != paint_page::car_picture()) {
                 v61 = i32(v17);
             } else {
-                int32_t v28 = i32(0x3D8198);
+                int32_t v28 = paint_page::page();
                 call(f_0033EDA8, 0x2D4570, frame.sp, 0x100, 0x100, 5);
                 call(f_002D3668, 0x2D457C, i32(v28 + 0x100), frame.sp);
-                int32_t v40 = i32(v28 + 0xFC);
+                int32_t v40 = paint_page::spray(v28);
                 call_at(i32(i32(v40 + 0x14) + 0x64), 0x2D4590, v40, frame.sp);
                 call(f_0020A810, 0x2D45A8, i32(frame.sp + 4), v24 + 0x404, v24 + 4, 0x100, 0x100);
                 call(f_0033EE80, 0x2D45B0, frame.sp);
                 v2 = 1;
-                v61 = i32(i32(0x3D81B4));
+                v61 = i32(paint_save::designs());
             }
             ++i;
             v16 = i < v61;
@@ -3944,17 +3946,17 @@ static void decomp_002D44E8(void) {
             break;
         }
     }
-    int32_t v64 = i32(0x3D81B4);
-    int32_t v75 = i32(0x3D8198);
+    int32_t v64 = paint_save::designs();
+    int32_t v75 = paint_page::page();
     int32_t v80 = v64 + i32(v64) * 0x10404 + 4;
-    i32(v80) = i32(0x3D81C4);
+    i32(v80) = paint_page::car_picture();
     call(f_0033EDA8, 0x2D4620, frame.sp, 0x100, 0x100, 5);
     call(f_002D3668, 0x2D462C, i32(v75 + 0x100), frame.sp);
-    int32_t v89 = i32(v75 + 0xFC);
+    int32_t v89 = paint_page::spray(v75);
     call_at(i32(i32(v89 + 0x14) + 0x64), 0x2D4640, v89, frame.sp);
     call(f_0020A810, 0x2D4658, i32(frame.sp + 4), v80 + 0x404, v80 + 4, 0x100, 0x100);
     call(f_0033EE80, 0x2D4660, frame.sp);
-    int32_t v109 = i32(0x3D81B4);
+    int32_t v109 = paint_save::designs();
     v16 = i32(v109) + 1;
     i32(v109) = v16;
     return ret(v16);
@@ -3964,7 +3966,7 @@ DECOMP_PORT(002D44E8, 0)
 // PaintSprayMenuLoop
 static void decomp_002D47C8(void) {
     Frame frame(0xD0);
-    int32_t v2 = i32(0x3D81BC);
+    int32_t v2 = paint_kit::brush();
     int32_t v5 = i32(0x3D81A0);
     i32(frame.sp + 4) = 5;
     i32(frame.sp + 8) = v5;
@@ -4011,7 +4013,7 @@ DECOMP_PORT(002D47C8, kDiffNoResult)
 static void decomp_002D4930(void) {
     Frame frame(0x110);
     int32_t v62;
-    int32_t v4 = i32(0x3D81BC);
+    int32_t v4 = paint_kit::brush();
     i32(v4 + 0x108) = call(f_002D61F0, 0x2D4970, i32(v4 + i32(v4 + 0x70) * 4 + 0x30));
     int32_t v20 = i32(0x3D81A0);
     i32(frame.sp + 4) = 5;
@@ -4063,7 +4065,7 @@ DECOMP_PORT(002D4930, 0)
 // PaintSpectrumMenuLoop
 static void decomp_002D4AF8(void) {
     Frame frame(0x110);
-    int32_t v5 = i32(0x3D81BC);
+    int32_t v5 = paint_kit::brush();
     call(f_002CFCF8, 0x2D4B38, v5 + 0x74, i32(v5 + i32(v5 + 0x70) * 4 + 0x30));
     int32_t v21 = i32(0x3D81A0);
     i32(frame.sp + 4) = 5;
@@ -4104,7 +4106,7 @@ static void decomp_002D4AF8(void) {
     i32(frame.sp + 0x90) = i32(frame.sp + 0xB0);
     int32_t v60 = call(f_00270C10, 0x2D4C7C, frame.sp + 0x80, -999, -999, 1);
     if (v60 == -2) {
-        int32_t v64 = i32(0x3D81BC);
+        int32_t v64 = paint_kit::brush();
         v60 = call(f_002D7360, 0x2D4C94, v64 + 0x74);
         i32(v64 + i32(v64 + 0x70) * 4 + 0x30) = v60;
     }
@@ -4152,29 +4154,29 @@ static void decomp_002D4CC0(void) {
     int32_t v210;
     int32_t v232;
     int32_t v234;
-    if (i32(i32(0x3D81BC) + 0x1E4) != 0 && call(f_00271D50, 0x2D4D14, 0x41B910 /* "Apply" */, 0x41B918 /* "Apply changes?" */, 0) != 0) {
-        v24 = i32(0x3D81BC);
-        v25 = i32(0x3D81B4);
+    if (i32(paint_kit::brush() + 0x1E4) != 0 && call(f_00271D50, 0x2D4D14, 0x41B910 /* "Apply" */, 0x41B918 /* "Apply changes?" */, 0) != 0) {
+        v24 = paint_kit::brush();
+        v25 = paint_save::designs();
         v26 = -1;
         i = 0;
         if (i32(v25) <= 0) {
             v33 = frame.sp + 0x30;
         } else {
             v33 = frame.sp + 0x30;
-            if (i32(v25 + 4) != i32(0x3D81C4)) {
+            if (i32(v25 + 4) != paint_page::car_picture()) {
                 v34 = frame.sp + 0x34;
                 v35 = frame.sp + 0x38;
                 v36 = frame.sp + 0x3C;
                 v37 = frame.sp + 0x40;
                 v38 = frame.sp + 0x44;
                 v39 = v24 + 0x164;
-                v40 = i32(0x3D81B4);
+                v40 = paint_save::designs();
                 for (;;) {
                     ++i;
                     if (i >= i32(v40)) goto L2D4DC8;
                     v51 = i32(i * 0x10404 + v40 + 4);
-                    v40 = i32(0x3D81B4);
-                    if (v51 == i32(0x3D81C4)) {
+                    v40 = paint_save::designs();
+                    if (v51 == paint_page::car_picture()) {
                         v26 = i;
                         goto L2D4DC8;
                     }
@@ -4191,32 +4193,32 @@ static void decomp_002D4CC0(void) {
         v39 = v24 + 0x164;
 L2D4DC8:
         if (v26 < 0) {
-            v54 = i32(0x3D81B4);
-            v57 = i32(0x3D81C4);
+            v54 = paint_save::designs();
+            v57 = paint_page::car_picture();
             v26 = i32(v54);
             i32(v54) = v26 + 1;
             i32(v26 * 0x10404 + v54 + 4) = v57;
         }
         v73 = 1;
-        v75 = i32(0x3D81B4) + v26 * 0x10404 + 4;
+        v75 = paint_save::designs() + v26 * 0x10404 + 4;
         i32(frame.sp + 0x60) = v75 + 4;
         i32(frame.sp + 0x64) = v75 + 0x404;
         call(f_0033EDA8, 0x2D4E3C, frame.sp, 0x100, 0x100, 5);
         call(f_00348C40, 0x2D4E44, frame.sp);
         v86 = call(f_002D61F0, 0x2D4E4C, i32(v24 + 0x1E8));
         call(f_0033F330, 0x2D4E54, v86);
-        call(f_002D7AA8, 0x2D4E7C, i32(0x3D8198), 0, v33, v34, v35, v36, v37, v38);
+        call(f_002D7AA8, 0x2D4E7C, paint_page::page(), 0, v33, v34, v35, v36, v37, v38);
         v105 = i32(frame.sp + 0x30);
         v107 = i32(frame.sp + 0x34);
         call(f_00341458, 0x2D4EA8, v39, v105, v107, v105 + i32(frame.sp + 0x38), v107 + i32(frame.sp + 0x3C), frame.sp, i32(frame.sp + 0x40), i32(frame.sp + 0x44));
         for (;;) {
-            call(f_002D7AA8, 0x2D4ED4, i32(0x3D8198), v73, v33, v34, v35, v36, v37, v38);
+            call(f_002D7AA8, 0x2D4ED4, paint_page::page(), v73, v33, v34, v35, v36, v37, v38);
             v130 = i32(frame.sp + 0x30);
             v132 = i32(frame.sp + 0x34);
             call(f_00341458, 0x2D4F00, v39, v130, v132, v130 + i32(frame.sp + 0x38), v132 + i32(frame.sp + 0x3C), frame.sp, i32(frame.sp + 0x40), i32(frame.sp + 0x44));
             v144 = v73 + 1;
             v73 += 2;
-            call(f_002D7AA8, 0x2D4F2C, i32(0x3D8198), v144, v33, v34, v35, v36, v37, v38);
+            call(f_002D7AA8, 0x2D4F2C, paint_page::page(), v144, v33, v34, v35, v36, v37, v38);
             v155 = i32(frame.sp + 0x30);
             v157 = i32(frame.sp + 0x34);
             call(f_00341458, 0x2D4F58, v39, v155, v157, v155 + i32(frame.sp + 0x38), v157 + i32(frame.sp + 0x3C), frame.sp, i32(frame.sp + 0x40), i32(frame.sp + 0x44));
@@ -4228,31 +4230,31 @@ L2D4DC8:
             }
         }
     } else {
-        v182 = i32(0x3D81BC);
+        v182 = paint_kit::brush();
         j = 0;
-        if (i32(i32(0x3D81B4)) > 0) {
+        if (i32(paint_save::designs()) > 0) {
             for (;;) {
-                v188 = i32(0x3D81B4);
+                v188 = paint_save::designs();
                 v195 = v188 + j * 0x10404 + 4;
-                if (i32(v195) != i32(0x3D81C4)) {
+                if (i32(v195) != paint_page::car_picture()) {
                     ++j;
                     if (j >= i32(v188)) break;
                 } else {
                     call(f_0033EDA8, 0x2D4FE8, frame.sp, 0x100, 0x100, 5);
                     v210 = 1;
                     call(f_0020B078, 0x2D5008, i32(frame.sp + 4), v195 + 0x404, v195 + 4, 0x100, 0x100);
-                    call(f_002D7AA8, 0x2D5048, i32(0x3D8198), 0, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
+                    call(f_002D7AA8, 0x2D5048, paint_page::page(), 0, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
                     v232 = i32(frame.sp + 0x58);
                     v234 = i32(frame.sp + 0x5C);
                     call(f_00341258, 0x2D5074, frame.sp, v232, v234, v232 + i32(frame.sp + 0x50), v234 + i32(frame.sp + 0x54), v182 + 0x164, i32(frame.sp + 0x48), i32(frame.sp + 0x4C));
                     for (;;) {
-                        call(f_002D7AA8, 0x2D509C, i32(0x3D8198), v210, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
+                        call(f_002D7AA8, 0x2D509C, paint_page::page(), v210, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
                         v257 = i32(frame.sp + 0x58);
                         v259 = i32(frame.sp + 0x5C);
                         call(f_00341258, 0x2D50C8, frame.sp, v257, v259, v257 + i32(frame.sp + 0x50), v259 + i32(frame.sp + 0x54), v182 + 0x164, i32(frame.sp + 0x48), i32(frame.sp + 0x4C));
                         v271 = v210 + 1;
                         v210 += 2;
-                        call(f_002D7AA8, 0x2D50F4, i32(0x3D8198), v271, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
+                        call(f_002D7AA8, 0x2D50F4, paint_page::page(), v271, frame.sp + 0x48, frame.sp + 0x4C, frame.sp + 0x50, frame.sp + 0x54, frame.sp + 0x58, frame.sp + 0x5C);
                         v282 = i32(frame.sp + 0x58);
                         v284 = i32(frame.sp + 0x5C);
                         call(f_00341258, 0x2D5120, frame.sp, v282, v284, v282 + i32(frame.sp + 0x50), v284 + i32(frame.sp + 0x54), v182 + 0x164, i32(frame.sp + 0x48), i32(frame.sp + 0x4C));
@@ -4273,7 +4275,7 @@ DECOMP_PORT(002D4CC0, 0)
 // PaintShopOpenOn
 static void decomp_002D5390(void) {
     Frame frame(0x10);
-    call(f_002CE538, 0x2D53B8, i32(0x3D8198), i32(0x3D81A0), i32(0x3D81A4));
+    call(f_002CE538, 0x2D53B8, paint_page::page(), i32(0x3D81A0), i32(0x3D81A4));
     return tail(frame, f_002D5180);
 }
 DECOMP_PORT(002D5390, kDiffNoResult)
@@ -4396,14 +4398,14 @@ static void decomp_002D5760(void) {
             call(f_002E2318, 0x2D57F4, v7);
             call(f_002D4278, 0x2D57FC);
             call(f_002D5390, 0x2D5804);
-            if (call(f_002D6240, 0x2D5810, i32(0x3D81C4), frame.sp) == 0) {
+            if (call(f_002D6240, 0x2D5810, paint_page::car_picture(), frame.sp) == 0) {
                 call(f_00331E48, 0x2D5830, 0x41C0A0 /* "Paintkit: no texture generated, no car saved.  Did you not a" */);
             } else {
                 call(f_002D4698, 0x2D5820, i32(frame.sp));
             }
             call(f_002D4170, 0x2D5838);
             call(f_00132798, 0x2D5840, 0x41C090 /* "paintkit.res" */);
-            i32(0x3D81C4) = -1;
+            paint_page::car_picture() = -1;
             call(f_002E2EB8, 0x2D584C);
             call(f_002E23A8, 0x2D5854);
             call(f_002E44D8, 0x2D585C);
@@ -4414,7 +4416,7 @@ static void decomp_002D5760(void) {
             return ret(call(f_002E2ED8, 0x2D5884, v10));
         }
         int32_t v38 = call(f_002E1D18, 0x2D57C0, i);
-        v7 = v38 == i32(0x3D81C4) ? i : v7;
+        v7 = v38 == paint_page::car_picture() ? i : v7;
         ++i;
     }
 }
@@ -4424,7 +4426,7 @@ DECOMP_PORT_INSIDE(002D5760, kDiffNoResult)
 static void decomp_002D58A8(void) {
     Frame frame(0x10);
     call(f_002DA430, 0x2D58B8);
-    return tail(frame, f_00338398, 0x50616E74, 1, i32(0x3D81B4), 0x41014, 0x2D4298);
+    return tail(frame, f_00338398, 0x50616E74, 1, paint_save::designs(), 0x41014, 0x2D4298);
 }
 DECOMP_PORT(002D58A8, kDiffNoResult)
 
@@ -4468,18 +4470,18 @@ static void decomp_002D58E8(void) {
     i32(0x3D81EC) = -1;
     i32(0x3D81E0) = call(f_003517F0, 0x2D5A9C, i32(frame.sp + 0xC), 0, 0x200, 0x100, 0x17);
     i32(0x3D81F0) = -1;
-    int32_t v71 = i32(0x3D81B4);
+    int32_t v71 = paint_save::designs();
     if (i32(v71) > 0) {
         int32_t i = 0;
         call(f_00132890, 0x2D5AC0, 0x41C090 /* "paintkit.res" */);
         for (;;) {
             if (i >= call(f_002E1BB0, 0x2D5B08)) {
-                i32(0x3D81C4) = -1;
+                paint_page::car_picture() = -1;
                 v71 = call(f_00132798, 0x2D5B20, 0x41C090 /* "paintkit.res" */);
                 break;
             }
             int32_t v90 = call(f_002E1D18, 0x2D5AD0, i);
-            i32(0x3D81C4) = v90;
+            paint_page::car_picture() = v90;
             ++i;
             if (call(f_002D6240, 0x2D5AE0, v90, frame.sp + 0x20) != 0) {
                 call(f_002D3B98, 0x2D5AF0);
@@ -4504,7 +4506,7 @@ static void decomp_002D5B60(void) {
     const int32_t self = arg(0);
     int32_t v20;
     int32_t v37;
-    int32_t v3 = i32(0x3D81B4);
+    int32_t v3 = paint_save::designs();
     int32_t i = 0;
     if (i32(v3) > 0) {
         int32_t v10 = 0;
@@ -4515,7 +4517,7 @@ static void decomp_002D5B60(void) {
                 if (i >= i32(v3)) break;
             } else {
                 i32(frame.sp) = i;
-                int32_t v16 = i32(0x3D81B4);
+                int32_t v16 = paint_save::designs();
                 int32_t v17 = i32(v16);
                 i32(v16) = v17 - 1;
                 int32_t v19 = i32(frame.sp);
@@ -4523,7 +4525,7 @@ static void decomp_002D5B60(void) {
                 if (v20 == 0) return ret(v20);
                 int32_t v29 = v19 * 0x10404;
                 for (;;) {
-                    int32_t v31 = v29 + i32(0x3D81B4);
+                    int32_t v31 = v29 + paint_save::designs();
                     int32_t v32 = v31 + 0x10408;
                     int32_t v33 = v31 + 4;
                     if (((v32 | v33) & 7) == 0) {
@@ -4559,7 +4561,7 @@ static void decomp_002D5B60(void) {
                     }
                     i32(v33) = i32(v32);
                     v19 = v37;
-                    v20 = v19 < i32(i32(0x3D81B4));
+                    v20 = v19 < i32(paint_save::designs());
                     v29 = v19 * 0x10404;
                     if (v20 == 0) return ret(v20);
                 }
@@ -4576,11 +4578,11 @@ static void decomp_002D5CF0(void) {
     Frame frame(0x70);
     int32_t v44;
     int32_t v45;
-    int32_t v10 = i32(0x3D81B4);
+    int32_t v10 = paint_save::designs();
     int32_t v12 = 0;
     if (i32(v10) > 0) {
         for (;;) {
-            int32_t v17 = i32(0x3D81B4);
+            int32_t v17 = paint_save::designs();
             int32_t v25 = i32(v17 + v12 * 0x10404 + 4);
             int32_t v40 = v25 == i32(0x3D81F0) ? 3 : (v25 == i32(0x3D81EC) ? 2 : (v25 == i32(0x3D81E8) ? 1 : (v25 == i32(0x3D81E4) ? 0 : -1)));
             int32_t v41 = v12 + 1;
@@ -4594,7 +4596,7 @@ static void decomp_002D5CF0(void) {
                     v45 = v40 * 4;
                     for (;;) {
                         ++i;
-                        if (i >= i32(i32(0x3D81B4))) break;
+                        if (i >= i32(paint_save::designs())) break;
                     }
                 }
                 call(f_00351F20, 0x2D5DF8, i32(v44 + 0x3D81D4), i32(v45 + 0x3D81D4));
@@ -4602,7 +4604,7 @@ static void decomp_002D5CF0(void) {
                 i32(v45 + 0x3D81E4) = -1;
             }
             v12 = v41;
-            v10 = v12 < i32(i32(0x3D81B4));
+            v10 = v12 < i32(paint_save::designs());
             if (v10 == 0) break;
         }
     }
@@ -4681,21 +4683,21 @@ DECOMP_PORT(002D5FC8, 0)
 
 // PaintForgetDesigns
 static void decomp_002D6088(void) {
-    i32(i32(0x3D81B4)) = 0;
+    i32(paint_save::designs()) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002D6088, kDiffNoResult)
 
 // PaintHasCar
 static void decomp_002D6098(void) {
-    return ret(~i32(0x3D81C4) != 0);
+    return ret(~paint_page::car_picture() != 0);
 }
 DECOMP_PORT(002D6098, 0)
 
 // PaintSetCar
 static void decomp_002D60B0(void) {
     const int32_t self = arg(0);
-    i32(0x3D81C4) = self;
+    paint_page::car_picture() = self;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002D60B0, kDiffNoResult)
@@ -4727,8 +4729,8 @@ DECOMP_PORT(002D60C0, kDiffNoResult)
 static void decomp_002D6160(void) {
     Frame frame(0x20);
     call(f_002DA7E0, 0x2D6174);
-    int32_t v9 = call(f_0012DC30, 0x2D617C, i32(0x3D81B4));
-    i32(0x3D81B4) = 0;
+    int32_t v9 = call(f_0012DC30, 0x2D617C, paint_save::designs());
+    paint_save::designs() = 0;
     return ret(v9);
 }
 DECOMP_PORT(002D6160, kDiffNoResult)
@@ -4738,10 +4740,10 @@ static void decomp_002D6190(void) {
     Frame frame(0x20);
     call(f_002DA810, 0x2D61A4);
     int32_t v12 = call(f_0012E870, 0x2D61B8, 0x41014, 0x41C200 /* "PaintkitSave" */);
-    i32(0x3D81B4) = v12;
+    paint_save::designs() = v12;
     call(f_003A5FD0, 0x2D61D0, v12, 0, 0x41014);
     i32(0x3D81D0) = 0;
-    i32(i32(0x3D81B4)) = 0;
+    i32(paint_save::designs()) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002D6190, kDiffNoResult)
@@ -4760,10 +4762,10 @@ static void decomp_002D6240(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t i = 0;
-    if (i32(i32(0x3D81B4)) > 0) {
+    if (i32(paint_save::designs()) > 0) {
         int32_t v6 = 0;
         for (;;) {
-            int32_t v8 = i32(0x3D81B4);
+            int32_t v8 = paint_save::designs();
             if (i32(v8 + v6 + 4) == self) {
                 i32(b) = i;
                 return ret(1);
@@ -4815,7 +4817,7 @@ static void decomp_002D6348(void) {
     const int32_t self = arg(0);
     call(f_0033EDA8, 0x2D636C, frame.sp, 0x200, 0x100, 5);
     call(f_00348C40, 0x2D6374, frame.sp);
-    call(f_002D7CC8, 0x2D6384, i32(0x3D81BC), frame.sp);
+    call(f_002D7CC8, 0x2D6384, paint_kit::brush(), frame.sp);
     int32_t v24 = call(f_00354E78, 0x2D638C, self);
     call(f_00347810, 0x2D639C, v24, frame.sp);
     if (v24 == 0) {
@@ -4842,7 +4844,7 @@ static void decomp_002D63D8(void) {
             v19 = call(f_00331E48, 0x2D6484, 0x41B760 /* "Can't grab texture!" */);
         } else {
             call(f_002DA338, 0x2D6434, frame.sp);
-            int32_t v33 = i32(0x3D819C);
+            int32_t v33 = paint_kit::decals();
             call_at(i32(i32(v33 + 0x14) + 0x5C), 0x2D645C, v33, frame.sp, b, c, d, e);
             v19 = call(f_00351DB0, 0x2D6464);
             if (self != 0) v19 = call(f_0028D6E8, 0x2D6474, self);
@@ -4863,7 +4865,7 @@ static void decomp_002D64A8(void) {
             v4 = call(f_00331E48, 0x2D6524, 0x41B760 /* "Can't grab texture!" */);
         } else {
             call(f_002DA338, 0x2D64E4, frame.sp);
-            int32_t v20 = i32(0x3D819C);
+            int32_t v20 = paint_kit::decals();
             call_at(i32(i32(v20 + 0x14) + 0x20), 0x2D64FC, v20, frame.sp);
             v4 = call(f_00351DB0, 0x2D6504);
             if (self != 0) v4 = call(f_0028D6E8, 0x2D6514, self);
@@ -4876,7 +4878,7 @@ DECOMP_PORT(002D64A8, 0)
 // PaintCurrentColour
 static void decomp_002D6538(void) {
     Frame frame(0x10);
-    int32_t v5 = i32(i32(0x3D8198) + 0xFC);
+    int32_t v5 = paint_page::spray(paint_page::page());
     int32_t v9 = call_at(i32(i32(v5 + 0x14) + 0x7C), 0x2D655C, v5);
     return ret(call(f_002D61F0, 0x2D6564, v9));
 }
@@ -4924,8 +4926,8 @@ DECOMP_PORT(002D6570, kDiffNoResult)
 // ColorChooserInit
 static void decomp_002D65D8(void) {
     const int32_t self = arg(0);
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0x41C240;
+    page::holder(self) = 0;
+    page::kind(self) = 0x41C240;
     i32(self + 0x18) = 0;
     i32(self + 0x20) = 0;
     i32(self + 0x1C) = 0;
@@ -4944,7 +4946,7 @@ DECOMP_PORT(002D6600, 0)
 static void decomp_002D6608(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v8 = call(f_002E4440, 0x2D6624, i32(0x3D81C4));
+    int32_t v8 = call(f_002E4440, 0x2D6624, paint_page::car_picture());
     int32_t v12 = call(f_0012A460, 0x2D662C, i32(v8 + 4));
     i32(self) = call(f_002D61F0, 0x2D6634, i32(v12 + 0x3C));
     return ret(self);
@@ -5090,7 +5092,7 @@ DECOMP_PORT(002D6890, 0)
 static void decomp_002D68D8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    int32_t v11 = i32(i32(0x3D8198) + 0xF8);
+    int32_t v11 = paint_page::car_view(paint_page::page());
     call_at(i32(i32(v11 + 0x1E8) + 0x1C), 0x2D6910, v11, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
     int32_t v21 = i32(frame.sp + 0xC);
     f32(self + 0x1C) = to_float(i32(frame.sp + 8)) * 0.5f;
@@ -5107,7 +5109,7 @@ static void decomp_002D6960(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     const int32_t e = arg(4);
-    int32_t v23 = i32(i32(0x3D8198) + 0xF8);
+    int32_t v23 = paint_page::car_view(paint_page::page());
     call_at(i32(i32(v23 + 0x1E8) + 0x1C), 0x2D69B8, v23, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
     int32_t v31 = i32(self + 0xEC);
     int32_t v32 = i32(self + 0xF4);
@@ -5151,7 +5153,7 @@ DECOMP_PORT(002D6A50, 0)
 static void decomp_002D6A88(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
-    return ret(call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6AA0, self, i32(self + 0xE4)));
+    return ret(call_at(i32(page::kind(self) + 0x7C), 0x2D6AA0, self, i32(self + 0xE4)));
 }
 DECOMP_PORT(002D6A88, 0)
 
@@ -5161,9 +5163,9 @@ static void decomp_002D6AB0(void) {
     const int32_t self = arg(0);
     int32_t v7;
     if (i32(self + 0xE0) != 0) {
-        v7 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6AE0, self, i32(self + 0xE4));
+        v7 = call_at(i32(page::kind(self) + 0x7C), 0x2D6AE0, self, i32(self + 0xE4));
     } else {
-        v7 = i32(i32(0x3D8198) + 0xF4);
+        v7 = paint_page::base_colour(paint_page::page());
     }
     return ret(call(f_002D61F0, 0x2D6AEC, v7));
 }
@@ -5177,30 +5179,30 @@ static void decomp_002D6AF8(void) {
     int32_t v16;
     int32_t v63;
     int32_t v7 = 0;
-    int32_t v11 = i32(self + 0x14);
+    int32_t v11 = page::kind(self);
     for (;;) {
         v16 = call_at(i32(v11 + 0x7C), 0x2D6B30, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6B4C, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6B4C, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6B68, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6B68, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6B84, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6B84, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6BA0, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6BA0, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6BBC, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6BBC, self, v7);
         if (v16 == b) break;
         ++v7;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6BD8, self, v7);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6BD8, self, v7);
         if (v16 == b) break;
         v63 = v7 + 1;
-        v16 = call_at(i32(i32(self + 0x14) + 0x7C), 0x2D6BF4, self, v63);
+        v16 = call_at(i32(page::kind(self) + 0x7C), 0x2D6BF4, self, v63);
         if (v16 == b) {
             i32(self + 0xE4) = v63;
             return ret(v16);
@@ -5221,7 +5223,7 @@ static void decomp_002D6AF8(void) {
             i32(v16 + 0xA0) = b;
             return ret(v16);
         }
-        v11 = i32(self + 0x14);
+        v11 = page::kind(self);
     }
     i32(self + 0xE4) = v7;
     return ret(v16);
@@ -5259,13 +5261,13 @@ static void decomp_002D6CB8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v107;
-    int32_t v30 = i32(i32(0x3D8198) + 0xF8);
+    int32_t v30 = paint_page::car_view(paint_page::page());
     int32_t v34 = 1;
     call_at(i32(i32(v30 + 0x1E8) + 0x34), 0x2D6D38, v30, 0, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
     int32_t v38 = i32(frame.sp + 0x10);
     int32_t v40 = i32(frame.sp + 0x14);
     call(f_00341258, 0x2D6D64, b, v38, v40, v38 + i32(frame.sp + 8), v40 + i32(frame.sp + 0xC), self + 0x24, i32(frame.sp), i32(frame.sp + 4));
-    int32_t v51 = i32(0x3D8198);
+    int32_t v51 = paint_page::page();
     for (;;) {
         int32_t v55 = i32(v51 + 0xF8);
         call_at(i32(i32(v55 + 0x1E8) + 0x34), 0x2D6D94, v55, v34, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
@@ -5273,7 +5275,7 @@ static void decomp_002D6CB8(void) {
         int32_t v68 = i32(frame.sp + 0x14);
         call(f_00341258, 0x2D6DC0, b, v66, v68, v66 + i32(frame.sp + 8), v68 + i32(frame.sp + 0xC), self + 0x24, i32(frame.sp), i32(frame.sp + 4));
         int32_t v80 = v34 + 1;
-        int32_t v83 = i32(i32(0x3D8198) + 0xF8);
+        int32_t v83 = paint_page::car_view(paint_page::page());
         v34 += 2;
         call_at(i32(i32(v83 + 0x1E8) + 0x34), 0x2D6DF4, v83, v80, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
         int32_t v94 = i32(frame.sp + 0x10);
@@ -5281,7 +5283,7 @@ static void decomp_002D6CB8(void) {
         call(f_00341258, 0x2D6E20, b, v94, v96, v94 + i32(frame.sp + 8), v96 + i32(frame.sp + 0xC), self + 0x24, i32(frame.sp), i32(frame.sp + 4));
         v107 = v34 < 7;
         if (v107 == 0) return ret(v107);
-        v51 = i32(0x3D8198);
+        v51 = paint_page::page();
     }
 }
 DECOMP_PORT(002D6CB8, 0)
@@ -5292,13 +5294,13 @@ static void decomp_002D6E60(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v107;
-    int32_t v30 = i32(i32(0x3D8198) + 0xF8);
+    int32_t v30 = paint_page::car_view(paint_page::page());
     int32_t v34 = 1;
     call_at(i32(i32(v30 + 0x1E8) + 0x34), 0x2D6EE0, v30, 0, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
     int32_t v38 = i32(frame.sp);
     int32_t v40 = i32(frame.sp + 4);
     call(f_00341458, 0x2D6F0C, self + 0x24, v38, v40, v38 + i32(frame.sp + 8), v40 + i32(frame.sp + 0xC), b, i32(frame.sp + 0x10), i32(frame.sp + 0x14));
-    int32_t v51 = i32(0x3D8198);
+    int32_t v51 = paint_page::page();
     for (;;) {
         int32_t v55 = i32(v51 + 0xF8);
         call_at(i32(i32(v55 + 0x1E8) + 0x34), 0x2D6F3C, v55, v34, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
@@ -5306,7 +5308,7 @@ static void decomp_002D6E60(void) {
         int32_t v68 = i32(frame.sp + 4);
         call(f_00341458, 0x2D6F68, self + 0x24, v66, v68, v66 + i32(frame.sp + 8), v68 + i32(frame.sp + 0xC), b, i32(frame.sp + 0x10), i32(frame.sp + 0x14));
         int32_t v80 = v34 + 1;
-        int32_t v83 = i32(i32(0x3D8198) + 0xF8);
+        int32_t v83 = paint_page::car_view(paint_page::page());
         v34 += 2;
         call_at(i32(i32(v83 + 0x1E8) + 0x34), 0x2D6F9C, v83, v80, frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC, frame.sp + 0x10, frame.sp + 0x14);
         int32_t v94 = i32(frame.sp);
@@ -5314,7 +5316,7 @@ static void decomp_002D6E60(void) {
         call(f_00341458, 0x2D6FC8, self + 0x24, v94, v96, v94 + i32(frame.sp + 8), v96 + i32(frame.sp + 0xC), b, i32(frame.sp + 0x10), i32(frame.sp + 0x14));
         v107 = v34 < 7;
         if (v107 == 0) return ret(v107);
-        v51 = i32(0x3D8198);
+        v51 = paint_page::page();
     }
 }
 DECOMP_PORT(002D6E60, 0)
@@ -5323,7 +5325,7 @@ DECOMP_PORT(002D6E60, 0)
 static void decomp_002D7008(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
-    int32_t v8 = call(f_002E4440, 0x2D7024, i32(0x3D81C4));
+    int32_t v8 = call(f_002E4440, 0x2D7024, paint_page::car_picture());
     call(f_003A7068, 0x2D7040, frame.sp, 0x41BC00 /* "%suibig.res/%s-o.cvs" */, 0x41BC18, i32(v8 + 0xC));
     i32(self) = call(f_00348D08, 0x2D7048, frame.sp);
     i32(self + 4) = 0;
@@ -5554,9 +5556,9 @@ static void decomp_002D7308(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v13;
-    int32_t v8 = i32(0x3D8198);
+    int32_t v8 = paint_page::page();
     i32(self + 0x18) = -1;
-    if (i32(v8 + 0xF0) == 0) {
+    if (paint_page::one_colour(v8) == 0) {
         call(f_002CE880, 0x2D734C, v8);
         v13 = self;
     } else {
@@ -5591,9 +5593,9 @@ DECOMP_PORT(002D7360, 0)
 static void decomp_002D73F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    call(f_002979A8, 0x2D7414, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x2D7414, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     int32_t v13 = i32(self + 0x1C);
-    return ret(call(f_002972C0, 0x2D7468, i32(self + 0x20), Num(f32(frame.sp)), Num(f32(frame.sp + 4)), Num(to_float(i32(self + 8))), Num(to_float(i32(self + 0xC))), Num(0.0f), Num(0.0f), Num(to_float(i32(v13 + 8)) * 0.00390625f), Num(to_float(i32(v13 + 0xC)) * 0.015625f)));
+    return ret(call(f_002972C0, 0x2D7468, i32(self + 0x20), Num(f32(frame.sp)), Num(f32(frame.sp + 4)), Num(to_float(page::width(self))), Num(to_float(page::height(self))), Num(0.0f), Num(0.0f), Num(to_float(i32(v13 + 8)) * 0.00390625f), Num(to_float(i32(v13 + 0xC)) * 0.015625f)));
 }
 DECOMP_PORT(002D73F0, 0)
 
@@ -5613,9 +5615,9 @@ DECOMP_PORT(002D7478, 0)
 // ColourBoxInit
 static void decomp_002D74C0(void) {
     const int32_t self = arg(0);
-    i32(self + 0x14) = 0x41C5A0;
+    page::kind(self) = 0x41C5A0;
     i32(self + 0x4C) = -1;
-    i32(self + 0x10) = 0;
+    page::holder(self) = 0;
     i32(self + 0x48) = 0x41C600;
     i32(self + 0x20) = -1;
     i32(self + 0x24) = (int32_t)0xFF00FF00u;
@@ -5634,16 +5636,16 @@ static void decomp_002D7528(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v16;
-    if (i32(self + 0xDC) == 0 && i32(i32(0x3D819C) + 0x350) == 0) {
-        int32_t v12 = i32(self + 0xFC);
+    if (paint_page::is_changed(self) == 0 && i32(paint_kit::decals() + 0x350) == 0) {
+        int32_t v12 = paint_page::spray(self);
         v16 = call_at(i32(i32(v12 + 0x14) + 0x70), 0x2D756C, v12);
         if (v16 == 0) return ret(v16);
     }
     v16 = 1;
     if (call(f_00271D50, 0x2D7588, 0x41B910 /* "Apply" */, 0x41B918 /* "Apply changes?" */, 0) == 0) {
-        i32(self + 0xEC) = 0;
+        paint_page::is_applied(self) = 0;
     } else {
-        i32(self + 0xEC) = v16;
+        paint_page::is_applied(self) = v16;
     }
     return ret(v16);
 }
@@ -5703,7 +5705,7 @@ static void decomp_002D76F8(void) {
     const int32_t d = arg(3);
     const int32_t e = arg(4);
     call(f_002CF138, 0x2D7724, self);
-    int32_t v21 = i32(0x3D819C);
+    int32_t v21 = paint_kit::decals();
     return ret(call_at(i32(i32(v21 + 0x14) + 0x60), 0x2D7748, v21, b, c, d, e));
 }
 DECOMP_PORT(002D76F8, 0)
@@ -5740,7 +5742,7 @@ static void decomp_002D77B8(void) {
     uint64_t v19 = u64(0x41B8E8);
     u64(frame.sp + 0x18) = u64(0x41B8E0);
     u64(frame.sp + 0x20) = v19;
-    if (i32(self + 0xE0) != i32(frame.sp) && i32(self + 0xE8) == 0) {
+    if (paint_page::step(self) != i32(frame.sp) && i32(self + 0xE8) == 0) {
         call(f_00271490, 0x2D7868, i32(frame.sp + 4));
     } else {
         call(f_00271420, 0x2D7858, i32(frame.sp + 4));
@@ -5753,7 +5755,7 @@ static void decomp_002D77B8(void) {
     uint64_t v37 = u64(0x41B8E8);
     u64(frame.sp + 0x18) = u64(0x41B8E0);
     u64(frame.sp + 0x20) = v37;
-    if (i32(self + 0xE0) != i32(frame.sp + 8) && i32(self + 0xE8) == 0) {
+    if (paint_page::step(self) != i32(frame.sp + 8) && i32(self + 0xE8) == 0) {
         call(f_00271490, 0x2D78F0, i32(frame.sp + 0xC));
     } else {
         call(f_00271420, 0x2D78E0, i32(frame.sp + 0xC));
@@ -5766,7 +5768,7 @@ static void decomp_002D77B8(void) {
     uint64_t v54 = u64(0x41B8E8);
     u64(frame.sp + 0x18) = u64(0x41B8E0);
     u64(frame.sp + 0x20) = v54;
-    if (i32(self + 0xE0) != i32(frame.sp + 0x10) && i32(self + 0xE8) == 0) {
+    if (paint_page::step(self) != i32(frame.sp + 0x10) && i32(self + 0xE8) == 0) {
         call(f_00271490, 0x2D7978, i32(frame.sp + 0x14));
     } else {
         call(f_00271420, 0x2D7968, i32(frame.sp + 0x14));
@@ -5779,7 +5781,7 @@ static void decomp_002D77B8(void) {
     uint64_t v71 = u64(0x41B8E8);
     u64(frame.sp + 0x18) = u64(0x41B8E0);
     u64(frame.sp + 0x20) = v71;
-    if (i32(self + 0xE0) != i32(frame.sp + 0x18) && i32(self + 0xE8) == 0) {
+    if (paint_page::step(self) != i32(frame.sp + 0x18) && i32(self + 0xE8) == 0) {
         call(f_00271490, 0x2D7A00, i32(frame.sp + 0x1C));
     } else {
         call(f_00271420, 0x2D79F0, i32(frame.sp + 0x1C));
@@ -5792,7 +5794,7 @@ static void decomp_002D77B8(void) {
     uint64_t v88 = u64(0x41B8E8);
     u64(frame.sp + 0x18) = u64(0x41B8E0);
     u64(frame.sp + 0x20) = v88;
-    if (i32(self + 0xE0) != i32(frame.sp + 0x20) && i32(self + 0xE8) == 0) {
+    if (paint_page::step(self) != i32(frame.sp + 0x20) && i32(self + 0xE8) == 0) {
         v93 = call(f_00271490, 0x2D7A88, i32(frame.sp + 0x24));
     } else {
         v93 = call(f_00271420, 0x2D7A78, i32(frame.sp + 0x24));
@@ -5846,7 +5848,7 @@ static void decomp_002D7AF0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v10 = call(f_002D3668, 0x2D7B10, i32(self + 0x100), b);
-    int32_t v13 = i32(self + 0xFC);
+    int32_t v13 = paint_page::spray(self);
     if (v13 != 0) v10 = call_at(i32(i32(v13 + 0x14) + 0x20), 0x2D7B2C, v13, b);
     return ret(v10);
 }
@@ -5956,8 +5958,8 @@ DECOMP_PORT(002D7BE0, 0)
 static void decomp_002D7C18(void) {
     const int32_t self = arg(0);
     i32(self + 0x58) = -1;
-    i32(self + 0x14) = 0x41C3C0;
-    i32(self + 0x10) = 0;
+    page::kind(self) = 0x41C3C0;
+    page::holder(self) = 0;
     i32(self + 0x5C) = 0;
     i32(self + 0x60) = 0;
     i32(self + 0x64) = 0;
@@ -5977,7 +5979,7 @@ DECOMP_PORT(002D7C48, 0)
 static void decomp_002D7C50(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
-    return ret(call(f_002D61F0, 0x2D7C74, i32(i32(0x3D8198) + i32(self + 0x1C) * 4 + 0x18)));
+    return ret(call(f_002D61F0, 0x2D7C74, i32(paint_page::page() + i32(self + 0x1C) * 4 + 0x18)));
 }
 DECOMP_PORT(002D7C50, 0)
 
@@ -5986,8 +5988,8 @@ static void decomp_002D7C80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     i32(self + 0x18) = b;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0x41C420;
+    page::holder(self) = 0;
+    page::kind(self) = 0x41C420;
     i32(self + 0x1C) = 0;
     return ret(self);
 }
@@ -5995,7 +5997,7 @@ DECOMP_PORT(002D7C80, 0)
 
 // PaintIsStep1
 static void decomp_002D7CA0(void) {
-    return ret(i32(i32(0x3D8198) + 0xE0) == 1);
+    return ret(paint_page::step(paint_page::page()) == 1);
 }
 DECOMP_PORT(002D7CA0, 0)
 
@@ -6026,7 +6028,7 @@ DECOMP_PORT(002D7CC8, kDiffNoResult)
 static void decomp_002D7CE8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
-    call(f_002D7790, 0x2D7D28, i32(0x3D8198), frame.sp + 0x40, frame.sp + 0x44, frame.sp + 0x48, frame.sp + 0x4C);
+    call(f_002D7790, 0x2D7D28, paint_page::page(), frame.sp + 0x40, frame.sp + 0x44, frame.sp + 0x48, frame.sp + 0x4C);
     int32_t v21 = i32(frame.sp + 0x40);
     int32_t v23 = i32(frame.sp + 0x44);
     call(f_00348CC8, 0x2D7D4C, self + 0x164, v21, v23, v21 + i32(frame.sp + 0x48), v23 + i32(frame.sp + 0x4C));
@@ -6246,7 +6248,7 @@ static void decomp_002D7F88(void) {
     Num r890;
     v15 = 0;
     i32(self + 0x188) = 0;
-    call(f_002D7790, 0x2D7FE0, i32(0x3D8198), frame.sp + 0x150, frame.sp + 0x154, frame.sp + 0x158, frame.sp + 0x15C);
+    call(f_002D7790, 0x2D7FE0, paint_page::page(), frame.sp + 0x150, frame.sp + 0x154, frame.sp + 0x158, frame.sp + 0x15C);
     v25 = call(f_0033C2C8, 0x2D7FE8);
     v30 = call(f_003353E8, 0x2D7FF4, frame.sp, v25);
     r33 = f32(frame.sp + 0x10);
@@ -6289,8 +6291,8 @@ static void decomp_002D7F88(void) {
             f32(self + 0x160) = r99 + r95 * (r93 * r98);
             if (0.75f < r85) v61 = 1;
         }
-        call(f_002D7790, 0x2D81D4, i32(0x3D8198), frame.sp + 0x160, frame.sp + 0x164, frame.sp + 0x168, frame.sp + 0x16C);
-        v118 = call(f_002D7768, 0x2D81E4, i32(0x3D8198), frame.sp + 0x170);
+        call(f_002D7790, 0x2D81D4, paint_page::page(), frame.sp + 0x160, frame.sp + 0x164, frame.sp + 0x168, frame.sp + 0x16C);
+        v118 = call(f_002D7768, 0x2D81E4, paint_page::page(), frame.sp + 0x170);
         if (v118 != 0 && v118 != 2) {
             r123 = f32(self + 0x15C);
             r125 = to_float(i32(frame.sp + 0x16C));
@@ -6309,7 +6311,7 @@ static void decomp_002D7F88(void) {
         }
         f32(self + 0x190) = r148;
     }
-    call(f_002D7790, 0x2D82B4, i32(0x3D8198), frame.sp + 0x174, frame.sp + 0x178, frame.sp + 0x17C, frame.sp + 0x180);
+    call(f_002D7790, 0x2D82B4, paint_page::page(), frame.sp + 0x174, frame.sp + 0x178, frame.sp + 0x17C, frame.sp + 0x180);
     v161 = i32(frame.sp + 0x174);
     i32(frame.sp + 0x21C) = self + 0x1B0;
     v163 = i32(frame.sp + 0x178);
@@ -6334,8 +6336,8 @@ static void decomp_002D7F88(void) {
         i32(frame.sp + 0x224) = self + 0xE0;
         v313 = self + 0x30;
     } else {
-        call(f_002D7790, 0x2D83B0, i32(0x3D8198), frame.sp + 0x18C, frame.sp + 0x190, frame.sp + 0x194, frame.sp + 0x198);
-        v228 = call(f_002D7768, 0x2D83C0, i32(0x3D8198), frame.sp + 0x19C);
+        call(f_002D7790, 0x2D83B0, paint_page::page(), frame.sp + 0x18C, frame.sp + 0x190, frame.sp + 0x194, frame.sp + 0x198);
+        v228 = call(f_002D7768, 0x2D83C0, paint_page::page(), frame.sp + 0x19C);
         if (v228 == 1) {
             r296 = f32(self + 0x15C);
             f32(frame.sp + 0x184) = bits(to_int(to_float(i32(frame.sp + 0x18C)) + f32(self + 0x160) + 0.5f));
@@ -6392,7 +6394,7 @@ L2D8570:
         v359 = v355 + v342;
         v360 = v353 - v342;
         v361 = v355 - v342;
-        call(f_002D7790, 0x2D8638, i32(0x3D8198), frame.sp + 0x1A0, frame.sp + 0x1A4, frame.sp + 0x1A8, frame.sp + 0x1AC);
+        call(f_002D7790, 0x2D8638, paint_page::page(), frame.sp + 0x1A0, frame.sp + 0x1A4, frame.sp + 0x1A8, frame.sp + 0x1AC);
         v368 = i32(self + 0x1D4);
         v370 = i32(self + 0x1DC);
         v371 = i32(self + 0x1D8);
@@ -6413,7 +6415,7 @@ L2D8570:
     }
     v400 = i32(i32(frame.sp + 0x224) + 0x24);
     v406 = 1 < v400 ? v400 : 2;
-    call(f_002D7790, 0x2D8700, i32(0x3D8198), frame.sp + 0x1B0, frame.sp + 0x1B4, frame.sp + 0x1B8, frame.sp + 0x1BC);
+    call(f_002D7790, 0x2D8700, paint_page::page(), frame.sp + 0x1B0, frame.sp + 0x1B4, frame.sp + 0x1B8, frame.sp + 0x1BC);
     v412 = i32(frame.sp + 0x1B0);
     i32(frame.sp + 0x228) = self + 0x12C;
     i32(frame.sp + 0x220) = self + 0x12C;
@@ -6482,10 +6484,10 @@ L2D8570:
     }
     v600 = 6;
     if (v595 != 6) {
-        v600 = call(f_002B38C0, 0x2D899C, i32(i32(0x3D8198) + 0xB0));
+        v600 = call(f_002B38C0, 0x2D899C, i32(paint_page::page() + 0xB0));
         if (v600 != 0) {
             v608 = i32(self + 0x158);
-            call(f_002D7790, 0x2D89C0, i32(0x3D8198), frame.sp + 0x1D0, frame.sp + 0x1D4, frame.sp + 0x1D8, frame.sp + 0x1DC);
+            call(f_002D7790, 0x2D89C0, paint_page::page(), frame.sp + 0x1D0, frame.sp + 0x1D4, frame.sp + 0x1D8, frame.sp + 0x1DC);
             v617 = i32(frame.sp + 0x1D0);
             v619 = i32(frame.sp + 0x1D4);
             call(f_00348CC8, 0x2D89E0, self + 0x164, v617, v619, v617 + i32(frame.sp + 0x1D8), v619 + i32(frame.sp + 0x1DC));
@@ -6504,7 +6506,7 @@ L2D8570:
             i32(self + 0x1D4) = v660;
             i32(self + 0x1DC) = v661;
             call(f_002D96D0, 0x2D8A7C, self, v653, v658, v653 + v635, v658 + v637, v657);
-            call(f_002D7790, 0x2D8A98, i32(0x3D8198), frame.sp + 0x1E0, frame.sp + 0x1E4, frame.sp + 0x1E8, frame.sp + 0x1EC);
+            call(f_002D7790, 0x2D8A98, paint_page::page(), frame.sp + 0x1E0, frame.sp + 0x1E4, frame.sp + 0x1E8, frame.sp + 0x1EC);
             v675 = i32(frame.sp + 0x1E0);
             v677 = i32(frame.sp + 0x1E4);
             v682 = v675 + i32(frame.sp + 0x1E8);
@@ -6530,23 +6532,23 @@ L2D8570:
             if (v727 == 0) {
                 call(f_00331DF0, 0x2D8BFC, 0x41B778 /* "PK: SprayControl: Invalid direction %d" */, v608);
             } else if (v608 == 1) {
-                call(f_002CEFA0, 0x2D8B94, i32(0x3D8198), kKeep, 0x3E0000);
+                call(f_002CEFA0, 0x2D8B94, paint_page::page(), kKeep, 0x3E0000);
             } else if (v608 == 2) {
-                call(f_002CEFF0, 0x2D8BA8, i32(0x3D8198), kKeep, kKeep, 0x3E0000);
+                call(f_002CEFF0, 0x2D8BA8, paint_page::page(), kKeep, kKeep, 0x3E0000);
             } else if (v608 == 3) {
-                call(f_002CF040, 0x2D8BBC, i32(0x3D8198));
+                call(f_002CF040, 0x2D8BBC, paint_page::page());
             } else if (v608 == 4) {
-                call(f_002CF090, 0x2D8BD0, i32(0x3D8198));
+                call(f_002CF090, 0x2D8BD0, paint_page::page());
             } else if (v608 == 5) {
-                call(f_002CF0E0, 0x2D8BE4, i32(0x3D8198), 0x3E0000);
+                call(f_002CF0E0, 0x2D8BE4, paint_page::page(), 0x3E0000);
             } else {
-                call(f_002CEF50, 0x2D8B80, i32(0x3D8198), 0x3E0000);
+                call(f_002CEF50, 0x2D8B80, paint_page::page(), 0x3E0000);
             }
             call(f_002D9350, 0x2D8C04, self);
             v791 = i32(i32(frame.sp + 0x224) + 0x24);
             v795 = 1 >= v791 ? 2 : v791;
             if (!(abs(f32(self + 0x198) - f32(self + 0x15C)) <= 1.1920929e-07f) || !(abs(f32(self + 0x19C) - f32(self + 0x160)) <= 1.1920929e-07f)) {
-                call(f_002D7790, 0x2D8C98, i32(0x3D8198), frame.sp + 0x1F0, frame.sp + 0x1F4, frame.sp + 0x1F8, frame.sp + 0x1FC);
+                call(f_002D7790, 0x2D8C98, paint_page::page(), frame.sp + 0x1F0, frame.sp + 0x1F4, frame.sp + 0x1F8, frame.sp + 0x1FC);
                 v818 = i32(frame.sp + 0x1F0);
                 v820 = i32(frame.sp + 0x1F4);
                 call(f_00348CC8, 0x2D8CB8, self + 0x164, v818, v820, v818 + i32(frame.sp + 0x1F8), v820 + i32(frame.sp + 0x1FC));
@@ -6572,8 +6574,8 @@ L2D8570:
                 f32(self + 0x198) = f32(self + 0x15C);
                 f32(self + 0x19C) = f32(self + 0x160);
             }
-            call(f_002D7790, 0x2D8D7C, i32(0x3D8198), frame.sp + 0x208, frame.sp + 0x20C, frame.sp + 0x210, frame.sp + 0x214);
-            v879 = call(f_002D7768, 0x2D8D8C, i32(0x3D8198), frame.sp + 0x218);
+            call(f_002D7790, 0x2D8D7C, paint_page::page(), frame.sp + 0x208, frame.sp + 0x20C, frame.sp + 0x210, frame.sp + 0x214);
+            v879 = call(f_002D7768, 0x2D8D8C, paint_page::page(), frame.sp + 0x218);
             if (v879 != 0 && v879 != 2) {
                 r884 = f32(self + 0x15C);
                 r886 = to_float(i32(frame.sp + 0x214));
@@ -6603,7 +6605,7 @@ static void decomp_002D8E40(void) {
     int32_t v18 = i32(self + 0x104);
     int32_t v23 = 1 >= v18 ? 2 : v18;
     if (!(abs(f32(self + 0x198) - f32(self + 0x15C)) <= 1.1920929e-07f) || !(abs(f32(self + 0x19C) - f32(self + 0x160)) <= 1.1920929e-07f)) {
-        call(f_002D7790, 0x2D8EF0, i32(0x3D8198), frame.sp + 0x40, frame.sp + 0x44, frame.sp + 0x48, frame.sp + 0x4C);
+        call(f_002D7790, 0x2D8EF0, paint_page::page(), frame.sp + 0x40, frame.sp + 0x44, frame.sp + 0x48, frame.sp + 0x4C);
         int32_t v43 = i32(frame.sp + 0x40);
         int32_t v45 = i32(frame.sp + 0x44);
         call(f_00348CC8, 0x2D8F14, self + 0x164, v43, v45, v43 + i32(frame.sp + 0x48), v45 + i32(frame.sp + 0x4C));
@@ -6643,14 +6645,14 @@ static void decomp_002D8E40(void) {
         int32_t v142 = i32(0x3D81A0);
         if (v142 != 0) call(f_0028D6E8, 0x2D9060, v142);
     }
-    call(f_002CE938, 0x2D9080, i32(0x3D8198));
-    call(f_002D7790, 0x2D9098, i32(0x3D8198), frame.sp + 0x58, frame.sp + 0x5C, frame.sp + 0x60, frame.sp + 0x64);
-    int32_t v167 = i32(0x3D8198);
+    call(f_002CE938, 0x2D9080, paint_page::page());
+    call(f_002D7790, 0x2D9098, paint_page::page(), frame.sp + 0x58, frame.sp + 0x5C, frame.sp + 0x60, frame.sp + 0x64);
+    int32_t v167 = paint_page::page();
     Num r168 = f32(frame.sp + 0x64);
     f32(self + 0x15C) = to_float(i32(frame.sp + 0x60)) * 0.5f;
     f32(self + 0x160) = to_float(bits_of(r168)) * 0.5f;
     call(f_002D7790, 0x2D90D0, v167, frame.sp + 0x68, frame.sp + 0x6C, frame.sp + 0x70, frame.sp + 0x74);
-    int32_t v181 = call(f_002D7768, 0x2D90DC, i32(0x3D8198), frame.sp + 0x78);
+    int32_t v181 = call(f_002D7768, 0x2D90DC, paint_page::page(), frame.sp + 0x78);
     if (v181 != 0 && v181 != 2) {
         r186 = f32(self + 0x15C);
         r188 = to_float(i32(frame.sp + 0x74));
@@ -6672,7 +6674,7 @@ static void decomp_002D9168(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C480;
+    page::kind(self) = 0x41C480;
     call(f_0033EE80, 0x2D9194, self + 0x1B0);
     call(f_0033EE80, 0x2D919C, self + 0x12C);
     call(f_0033EE80, 0x2D91A4, self + 0x164);
@@ -6714,13 +6716,13 @@ static void decomp_002D9350(void) {
     Num r42;
     Num r44;
     Num r46;
-    call(f_002D7790, 0x2D938C, i32(0x3D8198), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
+    call(f_002D7790, 0x2D938C, paint_page::page(), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
     int32_t v21 = i32(frame.sp + 0xC);
-    int32_t v25 = i32(0x3D8198);
+    int32_t v25 = paint_page::page();
     f32(self + 0x15C) = to_float(i32(frame.sp + 8)) * 0.5f;
     f32(self + 0x160) = to_float(v21) * 0.5f;
     call(f_002D7790, 0x2D93D4, v25, frame.sp + 0x10, frame.sp + 0x14, frame.sp + 0x18, frame.sp + 0x1C);
-    int32_t v37 = call(f_002D7768, 0x2D93E0, i32(0x3D8198), frame.sp + 0x20);
+    int32_t v37 = call(f_002D7768, 0x2D93E0, paint_page::page(), frame.sp + 0x20);
     if (v37 != 0 && v37 != 2) {
         r42 = f32(self + 0x15C);
         r44 = to_float(i32(frame.sp + 0x1C));
@@ -6749,8 +6751,8 @@ static void decomp_002D9460(void) {
     int32_t v74;
     int32_t v51;
     int32_t v24;
-    call(f_002D7790, 0x2D94A0, i32(0x3D8198), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
-    v24 = call(f_002D7768, 0x2D94AC, i32(0x3D8198), frame.sp + 0x10);
+    call(f_002D7790, 0x2D94A0, paint_page::page(), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
+    v24 = call(f_002D7768, 0x2D94AC, paint_page::page(), frame.sp + 0x10);
     if (v24 != 1) {
         if (v24 >= 2) {
             if (v24 == 2) {
@@ -6805,7 +6807,7 @@ static void decomp_002D96D0(void) {
     const int32_t c = arg(2);
     const int32_t d = arg(3);
     const int32_t e = arg(4);
-    call(f_002D7790, 0x2D971C, i32(0x3D8198), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
+    call(f_002D7790, 0x2D971C, paint_page::page(), frame.sp, frame.sp + 4, frame.sp + 8, frame.sp + 0xC);
     int32_t v27 = i32(self + 0x1D4);
     int32_t v28 = i32(self + 0x1DC);
     int32_t v29 = i32(self + 0x1D8);
@@ -6860,9 +6862,9 @@ static void decomp_002D98A8(void) {
     const int32_t self = arg(0);
     int32_t v19 = (uint32_t)(i32(self + 0x18) + 2) < (uint32_t)2;
     if (v19 == 0) {
-        call(f_002979A8, 0x2D9914, frame.sp + 0x90, frame.sp + 0x94, i32(self), i32(self + 4));
-        Num r52 = f32(frame.sp + 0x90) + to_float(i32(self + 8)) * 0.5f;
-        Num r53 = f32(frame.sp + 0x94) - to_float(i32(self + 0xC)) * 0.5f;
+        call(f_002979A8, 0x2D9914, frame.sp + 0x90, frame.sp + 0x94, page::left(self), page::top(self));
+        Num r52 = f32(frame.sp + 0x90) + to_float(page::width(self)) * 0.5f;
+        Num r53 = f32(frame.sp + 0x94) - to_float(page::height(self)) * 0.5f;
         Num r57 = max(0.0f, min((to_float(i32(self + 0x24)) - 1.0f) / 6.0f, 1.0f)) * 15.0f + 5.0f;
         Num r58 = r53 - r57;
         Num r59 = r52 - r57;
@@ -6931,7 +6933,7 @@ static void decomp_002D9BA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C4E0;
+    page::kind(self) = 0x41C4E0;
     int32_t v9 = i32(self + 0x1C);
     if (v9 != 0) call(f_00349288, 0x2D9BD4, v9);
     int32_t v15 = i32(self + 0x20);
@@ -6963,9 +6965,9 @@ static void decomp_002D9C30(void) {
     int32_t v88;
     int32_t i = 0;
     int32_t v15 = self + 0x18;
-    call(f_002979A8, 0x2D9C98, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
-    Num r42 = (to_float(i32(self + 8)) - 18.0f) * 0.25f;
-    Num r43 = (to_float(i32(self + 0xC)) - 18.0f) * 0.25f;
+    call(f_002979A8, 0x2D9C98, frame.sp, frame.sp + 4, page::left(self), page::top(self));
+    Num r42 = (to_float(page::width(self)) - 18.0f) * 0.25f;
+    Num r43 = (to_float(page::height(self)) - 18.0f) * 0.25f;
     int32_t v46 = 1;
     for (;;) {
         int32_t v50 = (v46 != 0 ? i : i + 3) >> 2;
@@ -7044,7 +7046,7 @@ static void decomp_002D9EB8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C540;
+    page::kind(self) = 0x41C540;
     call(f_002DA200, 0x2D9EE8, self + 0xAC, 2);
     call(f_002DA160, 0x2D9EF4, self + 0x5C, 2);
     return tail(frame, f_001111E8, self, b);
@@ -7060,7 +7062,7 @@ DECOMP_PORT(002D9F10, 0)
 
 // PaintIsStep2
 static void decomp_002D9F18(void) {
-    return ret(i32(i32(0x3D8198) + 0xE0) == 2);
+    return ret(paint_page::step(paint_page::page()) == 2);
 }
 DECOMP_PORT(002D9F18, 0)
 
@@ -7162,10 +7164,10 @@ static void decomp_002DA1A0(void) {
     const int32_t self = arg(0);
     int32_t v23;
     Num r25;
-    call(f_002979A8, 0x2DA1C4, frame.sp, frame.sp + 4, i32(self), i32(self + 4));
+    call(f_002979A8, 0x2DA1C4, frame.sp, frame.sp + 4, page::left(self), page::top(self));
     Num r15 = f32(frame.sp);
     Num r18 = f32(frame.sp + 4);
-    call(f_00297BD0, 0x2DA1F0, i32(self + 0x18), r15, r18, Num(r15 + to_float(i32(self + 8))), Num(r18 - to_float(i32(self + 0xC))), Num(0.0f));
+    call(f_00297BD0, 0x2DA1F0, i32(self + 0x18), r15, r18, Num(r15 + to_float(page::width(self))), Num(r18 - to_float(page::height(self))), Num(0.0f));
     v23 = result();
     r25 = result_f();
     return ret_f(r25, v23);
@@ -7176,7 +7178,7 @@ DECOMP_PORT(002DA1A0, kDiffFloatRet)
 static void decomp_002DA200(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x41C600;
+    page::kind(self) = 0x41C600;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002DA200, 0)
@@ -7453,7 +7455,7 @@ DECOMP_PORT(002DA3D8, 0)
 static void decomp_002DA3E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

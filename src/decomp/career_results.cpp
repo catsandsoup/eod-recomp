@@ -10,6 +10,8 @@
 // Called by: career_counters, town_pages.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_0010AEE0(void), f_0010AFA0(void), f_0010B000(void), f_001111E8(void), f_00119290(void), f_00119428(void), f_0011D750(void);
@@ -3073,7 +3075,7 @@ DECOMP_PORT(0037AB68, 0)
 static void decomp_0037AC30(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42D690;
+    page::kind(self) = 0x42D690;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(0037AC30, 0)
@@ -3176,9 +3178,9 @@ static void decomp_0037AD78(void) {
     int32_t v107;
     int32_t v110;
     int32_t v124;
-    r25 = to_float(i32(0x3DC984)) * 0.5f;
-    r28 = to_float(i32(self)) - to_float(i32(0x3DC980)) * 0.5f;
-    r29 = r25 - to_float(i32(self + 4));
+    r25 = to_float(draw_state::screen_height()) * 0.5f;
+    r28 = to_float(page::left(self)) - to_float(draw_state::screen_width()) * 0.5f;
+    r29 = r25 - to_float(page::top(self));
     if (i32(self + 0xBC) == 0) {
         v36 = i32(self + 0xC4);
         v31 = i32(self + 0xB0);
@@ -3267,7 +3269,7 @@ static void decomp_0037B0B0(void) {
     i32(self + 0xAC) = v12;
     int32_t v19 = i32(self + 0x20);
     i32(self + 0xC4) = 0;
-    Num r21 = to_float(i32(self + 0xC)) / to_float(v12);
+    Num r21 = to_float(page::height(self)) / to_float(v12);
     int32_t v23 = to_int(r21);
     int32_t v24 = v19 < v23;
     i32(self + 0xB0) = v24 == 0 ? v23 : v19;
@@ -3280,7 +3282,7 @@ static void decomp_0037B128(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42D6F0;
+    page::kind(self) = 0x42D6F0;
     call(f_0037AC48, 0x37B150, self);
     i32(0x3E5B8C) = 0;
     return tail(frame, f_001111E8, self, b);
@@ -3386,9 +3388,9 @@ static void decomp_0037B2B0(void) {
     Num r109;
     int32_t v121;
     int32_t v125;
-    r32 = to_float(i32(0x3DC984)) * 0.5f;
-    r34 = r32 - to_float(i32(self + 4));
-    r35 = to_float(i32(self)) - to_float(i32(0x3DC980)) * 0.5f + f32(self + 0x20);
+    r32 = to_float(draw_state::screen_height()) * 0.5f;
+    r34 = r32 - to_float(page::top(self));
+    r35 = to_float(page::left(self)) - to_float(draw_state::screen_width()) * 0.5f + f32(self + 0x20);
     if (i32(self + 0xC4) == 0) {
         v42 = i32(self + 0xCC);
         v37 = i32(self + 0xB8);
@@ -3482,7 +3484,7 @@ static void decomp_0037B5A0(void) {
         }
     }
     i32(self + 0xCC) = 0;
-    Num r44 = to_float(i32(self + 0xC)) / to_float(i32(self + 0xB4));
+    Num r44 = to_float(page::height(self)) / to_float(i32(self + 0xB4));
     int32_t v46 = to_int(r44);
     int32_t v47 = v22 < v46;
     i32(self + 0xB8) = v47 == 0 ? v46 : v22;
@@ -3495,7 +3497,7 @@ static void decomp_0037B688(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42D750;
+    page::kind(self) = 0x42D750;
     call(f_0037B178, 0x37B6B0, self);
     i32(0x3E5B88) = 0;
     return tail(frame, f_001111E8, self, b);
@@ -3556,8 +3558,8 @@ static void decomp_0037B7A0(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    f32(c) = to_float(self) - to_float(i32(0x3DC980)) * 0.5f;
-    Num r18 = to_float(i32(0x3DC984)) * 0.5f - to_float(b);
+    f32(c) = to_float(self) - to_float(draw_state::screen_width()) * 0.5f;
+    Num r18 = to_float(draw_state::screen_height()) * 0.5f - to_float(b);
     f32(d) = r18;
     return ret_f(r18, 0x3E0000);
 }

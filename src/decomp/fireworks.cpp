@@ -10,6 +10,7 @@
 // Called by: texture_effects, effects, water.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/fireworks.h"
 
 extern "C" {
 void f_0010B000(void), f_00119290(void), f_00120C50(void), f_00120C80(void), f_00120DA8(void), f_00125388(void), f_0012DC30(void);
@@ -52,8 +53,8 @@ DECOMP_PORT(003148D0, 0)
 // FireworksStartEffect
 static void decomp_00314960(void) {
     Frame frame(0x90);
-    int32_t v5 = i32(0x3DC114);
-    i32(frame.sp + 0x10) = i32(0x3DC118);
+    int32_t v5 = firework_files::shared();
+    i32(frame.sp + 0x10) = firework_files::of_track();
     i32(frame.sp + 0x14) = v5;
     uint64_t v13 = u64(frame.sp + 0x10);
     u64(frame.sp) = v13;
@@ -1391,10 +1392,10 @@ static void decomp_00316DA8(void) {
     int32_t v114;
     int32_t v59;
     if (call(f_0031A660, 0x316DDC, self) == 0) {
-        if (i32(0x3DC0D8) < 4) {
+        if (firework_files::spewer_count() < 4) {
             v37 = 0;
-            v38 = i32(0x3DC118);
-            i32(frame.sp + 0x10) = i32(0x3DC114);
+            v38 = firework_files::of_track();
+            i32(frame.sp + 0x10) = firework_files::shared();
             i32(frame.sp + 0x14) = v38;
             v41 = frame.sp;
             u64(frame.sp) = u64(frame.sp + 0x10);
@@ -1419,10 +1420,10 @@ static void decomp_00316DA8(void) {
                                 if (call(f_003A7648, 0x316EF4, v89, self) == 0) {
                                     v98 = 0;
                                     if (v59 == 0) goto L316F84;
-                                    call(f_0031A438, 0x316F5C, i32(0x3DC0D4) + i32(0x3DC0D8) * 0x14, v59);
-                                    v114 = i32(0x3DC0D8);
-                                    i32(0x3DC0D8) = v114 + 1;
-                                    v98 = i32(v114 * 0x14 + i32(0x3DC0D4) + 0x10);
+                                    call(f_0031A438, 0x316F5C, firework_files::spewers() + firework_files::spewer_count() * 0x14, v59);
+                                    v114 = firework_files::spewer_count();
+                                    firework_files::spewer_count() = v114 + 1;
+                                    v98 = i32(v114 * 0x14 + firework_files::spewers() + 0x10);
                                     goto L316F94;
                                 }
                             }
@@ -1487,10 +1488,10 @@ static void decomp_00317030(void) {
     int32_t v114;
     int32_t v59;
     if (call(f_0031A268, 0x317064, self) == 0) {
-        if (i32(0x3DC0E4) < 8) {
+        if (firework_files::system_count() < 8) {
             v37 = 0;
-            v38 = i32(0x3DC118);
-            i32(frame.sp + 0x10) = i32(0x3DC114);
+            v38 = firework_files::of_track();
+            i32(frame.sp + 0x10) = firework_files::shared();
             i32(frame.sp + 0x14) = v38;
             v41 = frame.sp;
             u64(frame.sp) = u64(frame.sp + 0x10);
@@ -1515,10 +1516,10 @@ static void decomp_00317030(void) {
                                 if (call(f_003A7648, 0x31717C, v89, self) == 0) {
                                     v98 = 0;
                                     if (v59 == 0) goto L31720C;
-                                    call(f_00317250, 0x3171E4, i32(0x3DC0E0) + i32(0x3DC0E4) * 0x14, v59);
-                                    v114 = i32(0x3DC0E4);
-                                    i32(0x3DC0E4) = v114 + 1;
-                                    v98 = i32(v114 * 0x14 + i32(0x3DC0E0) + 0x10);
+                                    call(f_00317250, 0x3171E4, firework_files::systems() + firework_files::system_count() * 0x14, v59);
+                                    v114 = firework_files::system_count();
+                                    firework_files::system_count() = v114 + 1;
+                                    v98 = i32(v114 * 0x14 + firework_files::systems() + 0x10);
                                     goto L31721C;
                                 }
                             }
@@ -1993,10 +1994,10 @@ static void decomp_00317E08(void) {
     int32_t v114;
     int32_t v59;
     if (call(f_00319CD0, 0x317E3C, self) == 0) {
-        if (i32(0x3DC0F0) < 8) {
+        if (firework_files::list_count() < 8) {
             v37 = 0;
-            v38 = i32(0x3DC118);
-            i32(frame.sp + 0x10) = i32(0x3DC114);
+            v38 = firework_files::of_track();
+            i32(frame.sp + 0x10) = firework_files::shared();
             i32(frame.sp + 0x14) = v38;
             v41 = frame.sp;
             u64(frame.sp) = u64(frame.sp + 0x10);
@@ -2021,10 +2022,10 @@ static void decomp_00317E08(void) {
                                 if (call(f_003A7648, 0x317F54, v89, self) == 0) {
                                     v98 = 0;
                                     if (v59 == 0) goto L317FE0;
-                                    call(f_00318028, 0x317FBC, i32(0x3DC0EC) + i32(0x3DC0F0) * 0x14, v59);
-                                    v114 = i32(0x3DC0F0);
-                                    i32(0x3DC0F0) = v114 + 1;
-                                    v98 = i32(0x3DC0EC) + v114 * 0x14;
+                                    call(f_00318028, 0x317FBC, firework_files::lists() + firework_files::list_count() * 0x14, v59);
+                                    v114 = firework_files::list_count();
+                                    firework_files::list_count() = v114 + 1;
+                                    v98 = firework_files::lists() + v114 * 0x14;
                                     goto L317FF0;
                                 }
                             }
@@ -2160,10 +2161,10 @@ static void decomp_003183C8(void) {
     int32_t v114;
     int32_t v59;
     if (call(f_00319808, 0x3183FC, self) == 0) {
-        if (i32(0x3DC0FC) < 8) {
+        if (firework_files::effect_count() < 8) {
             v37 = 0;
-            v38 = i32(0x3DC118);
-            i32(frame.sp + 0x10) = i32(0x3DC114);
+            v38 = firework_files::of_track();
+            i32(frame.sp + 0x10) = firework_files::shared();
             i32(frame.sp + 0x14) = v38;
             v41 = frame.sp;
             u64(frame.sp) = u64(frame.sp + 0x10);
@@ -2188,10 +2189,10 @@ static void decomp_003183C8(void) {
                                 if (call(f_003A7648, 0x318514, v89, self) == 0) {
                                     v98 = 0;
                                     if (v59 == 0) goto L3185A0;
-                                    call(f_003185E8, 0x31857C, i32(0x3DC0F8) + i32(0x3DC0FC) * 0x78, v59);
-                                    v114 = i32(0x3DC0FC);
-                                    i32(0x3DC0FC) = v114 + 1;
-                                    v98 = i32(0x3DC0F8) + v114 * 0x78;
+                                    call(f_003185E8, 0x31857C, firework_files::effects() + firework_files::effect_count() * 0x78, v59);
+                                    v114 = firework_files::effect_count();
+                                    firework_files::effect_count() = v114 + 1;
+                                    v98 = firework_files::effects() + v114 * 0x78;
                                     goto L3185B0;
                                 }
                             }
@@ -2248,9 +2249,9 @@ static void decomp_003185E8(void) {
         if (i >= 4) break;
     }
     int32_t v79 = i32(b);
-    i32(self + 0x50) = i;
+    firework_effect::list_count(self) = i;
     Num r86 = call_f_at(i32(v79 + 0x24), 0x3186F8, b, 0x422DD0 /* "lifetime" */);
-    f32(self + 0x54) = r86;
+    firework_effect::lifetime(self) = r86;
     if (!(abs(r86) <= 1.1920929e-07f) && !(r86 < 0.0f)) {
         v102 = i32(b);
     } else {
@@ -2259,12 +2260,12 @@ static void decomp_003185E8(void) {
     }
     int32_t v108 = call_at(i32(v102 + 0x54), 0x318764, b, 0x422E20 /* "smoke" */);
     if (v108 == 0) {
-        i32(self + 0x58) = 0;
+        firework_effect::has_smoke(self) = 0;
     } else {
         int32_t v117 = call_at(i32(i32(b) + 0x54), 0x318780, b, 0x422E20 /* "smoke" */);
         call(f_00319710, 0x318790, kKeep, self + 0x5C, v117);
         v108 = 1;
-        i32(self + 0x58) = 1;
+        firework_effect::has_smoke(self) = 1;
     }
     return ret(v108);
 }
@@ -2323,13 +2324,13 @@ static void decomp_00318980(void) {
     const int32_t self = arg(0);
     int32_t v13;
     if (call(f_00318BE0, 0x3189A0, self) != 0) {
-        if (i32(0x3DC108) < 0x10) {
+        if (firework_source::count() < 0x10) {
             int32_t v31 = call_at(i32(i32(self) + 0x14), 0x3189FC, self, 0x422450 /* "effect" */);
             int32_t v35 = call(f_003183C8, 0x318A04, v31);
-            int32_t v39 = i32(0x3DC108);
+            int32_t v39 = firework_source::count();
             if (v35 != 0) {
                 int32_t v47 = i32(i32(self) + 0x34);
-                int32_t v53 = i32(0x3DC104) + v39 * 0x34;
+                int32_t v53 = firework_source::sources() + v39 * 0x34;
                 i32(v53) = v35;
                 call_at(v47, 0x318A50, frame.sp, self, 0x422F80 /* "loc" */, v35);
                 int32_t v59 = i32(frame.sp + 8);
@@ -2357,11 +2358,11 @@ static void decomp_00318980(void) {
                 int32_t v127 = i32(self);
                 i32(v53 + 0x20) = v124;
                 Num r136 = call_f_at(i32(v127 + 0x28), 0x318BA0, self, 0x422E60 /* "delay" */, Num(0.0f));
-                int32_t v137 = i32(0x3DC108);
+                int32_t v137 = firework_source::count();
                 v13 = 1;
                 f32(v53 + 0x2C) = 0.0f;
                 f32(v53 + 0x24) = r136;
-                i32(0x3DC108) = v137 + 1;
+                firework_source::count() = v137 + 1;
                 f32(v53 + 0x28) = 0.0f;
                 i16(v53 + 0x30) = 0;
                 return ret(v13);
@@ -2431,17 +2432,17 @@ static void decomp_00318D00(void) {
     v9 = v7 < 2;
     if (v7 == 1) {
         v9 = 2;
-        if (f32(self + 0x28) <= x0) i16(self + 0x30) = v9;
+        if (firework_source::started(self) <= x0) i16(self + 0x30) = v9;
     } else {
         if (v9 == 0) {
             v9 = 2;
             if (v7 == 2) {
-                if (!(f32(i32(self) + 0x54) <= x0 - f32(self + 0x28))) return tail(frame, f_00318E18, self, x0);
+                if (!(f32(firework_source::effect(self) + 0x54) <= x0 - firework_source::started(self))) return tail(frame, f_00318E18, self, x0);
                 return tail(frame, f_00319290, self);
             }
         } else {
             if (v7 == 0) {
-                v12 = i32(self + 0x20);
+                v12 = firework_source::trigger(self);
                 if (v12 != 0) {
                     v9 = v12 < 3;
                     if (v12 >= 0) {
@@ -2490,9 +2491,9 @@ static void decomp_00318E18(void) {
     int32_t v52;
     int32_t v54;
     v5 = 0;
-    v19 = i32(self);
-    r21 = x0 - f32(self + 0x28);
-    v22 = i32(self + 0x1C);
+    v19 = firework_source::effect(self);
+    r21 = x0 - firework_source::started(self);
+    v22 = firework_source::colour(self);
     r25 = call_f(f_002114B0, 0x318E6C);
     v26 = i32(v19 + 0x50);
     r27 = r21 - r25;
@@ -2527,17 +2528,17 @@ L318F40:
             if (v5 >= v26) break;
         }
     }
-    v67 = i32(self);
+    v67 = firework_source::effect(self);
     v70 = v67 + 0x5C;
     if (i32(v67 + 0x58) != 0) {
-        r71 = f32(self + 0x2C);
+        r71 = firework_source::smoke_due(self);
         r75 = f32(v67 + 0x5C);
         if (1.0f < r71) {
             r71 -= 1.0f;
-            f32(self + 0x2C) = r71;
+            firework_source::smoke_due(self) = r71;
         }
         r76 = r71 + r75;
-        f32(self + 0x2C) = r76;
+        firework_source::smoke_due(self) = r76;
         if (1.0f <= r76) {
             r78 = f32(v70 + 0x18);
             f32(frame.sp) = f32(self + 0x10) * r78;
@@ -2567,7 +2568,7 @@ static void decomp_00319068(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v9 = call(f_003183C8, 0x319084, b);
-    i32(self) = v9;
+    firework_source::effect(self) = v9;
     if (v9 != 0) {
         int32_t v13 = call(f_00211200, 0x31909C, -1);
         f32(frame.sp) = f32(v13 + 0x24) + f32(v13 + 0x18) * 5.0f;
@@ -2587,12 +2588,12 @@ static void decomp_00319068(void) {
         int32_t v59 = i32(frame.sp + 8);
         u64(self + 4) = u64(frame.sp);
         i32(self + 0xC) = v59;
-        i32(self + 0x20) = 0;
-        i32(self + 0x1C) = -1;
+        firework_source::trigger(self) = 0;
+        firework_source::colour(self) = -1;
         v9 = 2;
-        f32(self + 0x28) = call_f(f_002114D0, 0x319184);
+        firework_source::started(self) = call_f(f_002114D0, 0x319184);
         i16(self + 0x30) = 2;
-        i32(self + 0x2C) = 0;
+        firework_source::smoke_due(self) = 0.0f;
     } else {
         i16(self + 0x30) = 0;
     }
@@ -2658,9 +2659,9 @@ static void decomp_003192A0(void) {
     const int32_t self = arg(0);
     int32_t v18;
     Num r8 = call_f(f_002114D0, 0x3192B4);
-    Num r9 = f32(self + 0x24);
+    Num r9 = firework_source::delay(self);
     Num r14 = r8 + r9;
-    f32(self + 0x28) = r14;
+    firework_source::started(self) = r14;
     if (!(abs(r9) <= 1.1920929e-07f)) {
         v18 = 1;
     } else {
@@ -2694,8 +2695,8 @@ DECOMP_PORT(00319308, kDiffNoResult)
 static void decomp_00319388(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x2C) = 0;
-    i32(self + 0x28) = 0;
+    firework_source::smoke_due(self) = 0.0f;
+    firework_source::started(self) = 0.0f;
     i16(self + 0x30) = 0;
     return;
 }
@@ -2706,7 +2707,7 @@ static void decomp_00319398(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
     int32_t v10;
-    int32_t v4 = i32(self + 0x20);
+    int32_t v4 = firework_source::trigger(self);
     if (v4 != 0) {
         if (v4 >= 0) {
             v10 = 1;
@@ -2727,13 +2728,13 @@ static void decomp_003193F0(void) {
     Frame frame(0x50);
     int32_t i = 0;
     Num r11 = call_f(f_002114D0, 0x319414);
-    int32_t v12 = i32(0x3DC108);
+    int32_t v12 = firework_source::count();
     if (v12 > 0) {
         for (;;) {
             int32_t v19 = i * 0x34;
             ++i;
-            call(f_00319308, 0x319440, i32(0x3DC104) + v19, r11);
-            v12 = i < i32(0x3DC108);
+            call(f_00319308, 0x319440, firework_source::sources() + v19, r11);
+            v12 = i < firework_source::count();
             if (v12 == 0) break;
         }
     }
@@ -2744,14 +2745,14 @@ DECOMP_PORT(003193F0, kDiffNoResult)
 // FireworkSourcesReset
 static void decomp_00319470(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC108);
+    int32_t v5 = firework_source::count();
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
             int32_t v14 = i * 0x34;
             ++i;
-            call(f_00319388, 0x3194B4, i32(0x3DC104) + v14);
-            v5 = i < i32(0x3DC108);
+            call(f_00319388, 0x3194B4, firework_source::sources() + v14);
+            v5 = i < firework_source::count();
             if (v5 == 0) break;
         }
     }
@@ -2764,29 +2765,29 @@ static void decomp_003194E0(void) {
     Frame frame(0x40);
     int32_t v25 = result();
     int32_t v23;
-    int32_t v5 = i32(0x3DC104);
+    int32_t v5 = firework_source::sources();
     if (v5 == 0) {
-        i32(0x3DC104) = 0;
+        firework_source::sources() = 0;
     } else {
         int32_t v13 = i32(v5 - 0x10) * 0x34 + v5;
         if (v5 == v13) {
-            v23 = i32(0x3DC104);
+            v23 = firework_source::sources();
         } else {
             int32_t v15 = v13 - 0x34;
             for (;;) {
                 call(f_00318960, 0x31952C, v15, 0);
-                int32_t v22 = i32(0x3DC104) != v15;
+                int32_t v22 = firework_source::sources() != v15;
                 v15 -= 0x34;
                 if (v22 == 0) {
-                    v23 = i32(0x3DC104);
+                    v23 = firework_source::sources();
                     break;
                 }
             }
         }
         v25 = call(f_0012DC38, 0x31954C, v23 - 0x10);
-        i32(0x3DC104) = 0;
+        firework_source::sources() = 0;
     }
-    i32(0x3DC108) = 0;
+    firework_source::count() = 0;
     return ret(v25);
 }
 DECOMP_PORT(003194E0, kDiffNoResult)
@@ -2820,8 +2821,8 @@ static void decomp_00319578(void) {
         v12 -= 8;
         i16(v66 + 0x30) = 0;
         if (v12 == -1) {
-            i32(0x3DC104) = v18 + 0x10;
-            i32(0x3DC108) = 0;
+            firework_source::sources() = v18 + 0x10;
+            firework_source::count() = 0;
             i32(0x3DC10C) = 0;
             return ret(0x3E0000);
         }
@@ -2879,15 +2880,15 @@ static void decomp_00319808(void) {
     int32_t v18;
     int32_t v25;
     int32_t i = 0;
-    if (i32(0x3DC0FC) > 0) {
+    if (firework_files::effect_count() > 0) {
         for (;;) {
             v18 = i * 0x78;
-            if (call(f_003A72D8, 0x319854, self, i32(0x3DC0F8) + v18) == 0) {
-                v25 = i32(0x3DC0F8) + v18;
+            if (call(f_003A72D8, 0x319854, self, firework_files::effects() + v18) == 0) {
+                v25 = firework_files::effects() + v18;
                 return ret(v25);
             }
             ++i;
-            if (i >= i32(0x3DC0FC)) break;
+            if (i >= firework_files::effect_count()) break;
         }
     }
     v25 = 0;
@@ -2900,29 +2901,29 @@ static void decomp_003198A0(void) {
     Frame frame(0x40);
     int32_t v25 = result();
     int32_t v23;
-    int32_t v5 = i32(0x3DC0F8);
+    int32_t v5 = firework_files::effects();
     if (v5 == 0) {
-        i32(0x3DC0F8) = 0;
+        firework_files::effects() = 0;
     } else {
         int32_t v13 = i32(v5 - 0x10) * 0x78 + v5;
         if (v5 == v13) {
-            v23 = i32(0x3DC0F8);
+            v23 = firework_files::effects();
         } else {
             int32_t v15 = v13 - 0x78;
             for (;;) {
                 call(f_003183A0, 0x3198EC, v15, 0);
-                int32_t v22 = i32(0x3DC0F8) != v15;
+                int32_t v22 = firework_files::effects() != v15;
                 v15 -= 0x78;
                 if (v22 == 0) {
-                    v23 = i32(0x3DC0F8);
+                    v23 = firework_files::effects();
                     break;
                 }
             }
         }
         v25 = call(f_0012DC38, 0x31990C, v23 - 0x10);
-        i32(0x3DC0F8) = 0;
+        firework_files::effects() = 0;
     }
-    i32(0x3DC0FC) = 0;
+    firework_files::effect_count() = 0;
     return ret(v25);
 }
 DECOMP_PORT(003198A0, kDiffNoResult)
@@ -2959,8 +2960,8 @@ static void decomp_00319938(void) {
         v23 += 0x1E0;
         call(f_003A5FD0, 0x319A58, v69, 0, 0x1C);
         if (v12 == -1) {
-            i32(0x3DC0F8) = v18 + 0x10;
-            i32(0x3DC0FC) = 0;
+            firework_files::effects() = v18 + 0x10;
+            firework_files::effect_count() = 0;
             i32(0x3DC100) = 0;
             return ret(0x3E0000);
         }
@@ -2997,7 +2998,7 @@ static void decomp_00319AA0(void) {
     call(f_002114B0, 0x319AE8);
     v23 = result();
     r25 = result_f();
-    v26 = i32(self + 0x50);
+    v26 = firework_effect::list_count(self);
     r27 = x0 - r25;
     if (v26 > 0) {
         v30 = self + 0x10;
@@ -3025,7 +3026,7 @@ static void decomp_00319AA0(void) {
             f32(frame.sp + 8) = r55;
             if (v56 == 0) v47 = i32(v48 + 4);
             call_at(i32(v57 + 0x18), 0x319BB0, v53, b, frame.sp, v47, i32(v48 + 0xC));
-            v26 = i32(self + 0x50);
+            v26 = firework_effect::list_count(self);
             ++v19;
 L319BB8:
             v23 = v19 < v26;
@@ -3043,8 +3044,8 @@ static void decomp_00319BF8(void) {
     const int32_t self = arg(0);
     i8(self) = 0;
     call(f_003A5FD0, 0x319C1C, self + 0x10, 0, 0x40);
-    i32(self + 0x50) = 0;
-    i32(self + 0x58) = 0;
+    firework_effect::list_count(self) = 0;
+    firework_effect::has_smoke(self) = 0;
     call(f_003A5FD0, 0x319C34, self + 0x5C, 0, 0x1C);
     return ret(self);
 }
@@ -3087,15 +3088,15 @@ static void decomp_00319CD0(void) {
     int32_t v18;
     int32_t v25;
     int32_t i = 0;
-    if (i32(0x3DC0F0) > 0) {
+    if (firework_files::list_count() > 0) {
         for (;;) {
             v18 = i * 0x14;
-            if (call(f_003A72D8, 0x319D1C, self, i32(0x3DC0EC) + v18) == 0) {
-                v25 = i32(0x3DC0EC) + v18;
+            if (call(f_003A72D8, 0x319D1C, self, firework_files::lists() + v18) == 0) {
+                v25 = firework_files::lists() + v18;
                 return ret(v25);
             }
             ++i;
-            if (i >= i32(0x3DC0F0)) break;
+            if (i >= firework_files::list_count()) break;
         }
     }
     v25 = 0;
@@ -3108,29 +3109,29 @@ static void decomp_00319D68(void) {
     Frame frame(0x40);
     int32_t v25 = result();
     int32_t v23;
-    int32_t v5 = i32(0x3DC0EC);
+    int32_t v5 = firework_files::lists();
     if (v5 == 0) {
-        i32(0x3DC0EC) = 0;
+        firework_files::lists() = 0;
     } else {
         int32_t v13 = i32(v5 - 0x10) * 0x14 + v5;
         if (v5 == v13) {
-            v23 = i32(0x3DC0EC);
+            v23 = firework_files::lists();
         } else {
             int32_t v15 = v13 - 0x14;
             for (;;) {
                 call(f_00317DA0, 0x319DB4, v15, 0);
-                int32_t v22 = i32(0x3DC0EC) != v15;
+                int32_t v22 = firework_files::lists() != v15;
                 v15 -= 0x14;
                 if (v22 == 0) {
-                    v23 = i32(0x3DC0EC);
+                    v23 = firework_files::lists();
                     break;
                 }
             }
         }
         v25 = call(f_0012DC38, 0x319DD4, v23 - 0x10);
-        i32(0x3DC0EC) = 0;
+        firework_files::lists() = 0;
     }
-    i32(0x3DC0F0) = 0;
+    firework_files::list_count() = 0;
     return ret(v25);
 }
 DECOMP_PORT(00319D68, kDiffNoResult)
@@ -3156,8 +3157,8 @@ static void decomp_00319E00(void) {
     i8(v7 + 0x88) = 0;
     i32(v7 + 0x98) = 0;
     i8(v7 + 0x9C) = 0;
-    i32(0x3DC0EC) = v7 + 0x10;
-    i32(0x3DC0F0) = 0;
+    firework_files::lists() = v7 + 0x10;
+    firework_files::list_count() = 0;
     i32(0x3DC0F4) = 0;
     return ret(v7);
 }
@@ -3244,17 +3245,17 @@ DECOMP_PORT(0031A080, kDiffNoResult)
 // FireworkSystemsUpdate2
 static void decomp_0031A100(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC0E4);
+    int32_t v5 = firework_files::system_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x14;
         for (;;) {
-            int32_t v15 = i32(i * v5 + i32(0x3DC0E0) + 0x10);
+            int32_t v15 = i32(i * v5 + firework_files::systems() + 0x10);
             int32_t v16 = i32(v15);
             ++i;
             call_at(i32(v16 + 0x14), 0x31A150, v15, v16);
             v5 = 0x14;
-            if (i >= i32(0x3DC0E4)) break;
+            if (i >= firework_files::system_count()) break;
         }
     }
     return ret(v5);
@@ -3264,17 +3265,17 @@ DECOMP_PORT(0031A100, kDiffNoResult)
 // FireworkSystemsUpdate
 static void decomp_0031A178(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC0E4);
+    int32_t v5 = firework_files::system_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x14;
         for (;;) {
-            int32_t v15 = i32(i * v5 + i32(0x3DC0E0) + 0x10);
+            int32_t v15 = i32(i * v5 + firework_files::systems() + 0x10);
             int32_t v16 = i32(v15);
             ++i;
             call_at(i32(v16 + 0x10), 0x31A1C8, v15, v16);
             v5 = 0x14;
-            if (i >= i32(0x3DC0E4)) break;
+            if (i >= firework_files::system_count()) break;
         }
     }
     return ret(v5);
@@ -3284,17 +3285,17 @@ DECOMP_PORT(0031A178, kDiffNoResult)
 // FireworkSystemsReset
 static void decomp_0031A1F0(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC0E4);
+    int32_t v5 = firework_files::system_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x14;
         for (;;) {
-            int32_t v15 = i32(i * v5 + i32(0x3DC0E0) + 0x10);
+            int32_t v15 = i32(i * v5 + firework_files::systems() + 0x10);
             int32_t v16 = i32(v15);
             ++i;
             call_at(i32(v16 + 0xC), 0x31A240, v15, v16);
             v5 = 0x14;
-            if (i >= i32(0x3DC0E4)) break;
+            if (i >= firework_files::system_count()) break;
         }
     }
     return ret(v5);
@@ -3308,13 +3309,13 @@ static void decomp_0031A268(void) {
     int32_t v18;
     int32_t v28;
     int32_t i = 0;
-    if (i32(0x3DC0E4) > 0) {
+    if (firework_files::system_count() > 0) {
         for (;;) {
             v18 = i * 0x14;
-            int32_t v21 = call(f_003A72D8, 0x31A2B4, self, i32(0x3DC0E0) + v18);
-            int32_t v25 = i32(0x3DC0E4);
+            int32_t v21 = call(f_003A72D8, 0x31A2B4, self, firework_files::systems() + v18);
+            int32_t v25 = firework_files::system_count();
             if (v21 == 0) {
-                v28 = i32(v18 + i32(0x3DC0E0) + 0x10);
+                v28 = i32(v18 + firework_files::systems() + 0x10);
                 return ret(v28);
             }
             ++i;
@@ -3331,29 +3332,29 @@ static void decomp_0031A300(void) {
     Frame frame(0x40);
     int32_t v25 = result();
     int32_t v23;
-    int32_t v5 = i32(0x3DC0E0);
+    int32_t v5 = firework_files::systems();
     if (v5 == 0) {
-        i32(0x3DC0E0) = 0;
+        firework_files::systems() = 0;
     } else {
         int32_t v13 = i32(v5 - 0x10) * 0x14 + v5;
         if (v5 == v13) {
-            v23 = i32(0x3DC0E0);
+            v23 = firework_files::systems();
         } else {
             int32_t v15 = v13 - 0x14;
             for (;;) {
                 call(f_00316FC8, 0x31A34C, v15, 0);
-                int32_t v22 = i32(0x3DC0E0) != v15;
+                int32_t v22 = firework_files::systems() != v15;
                 v15 -= 0x14;
                 if (v22 == 0) {
-                    v23 = i32(0x3DC0E0);
+                    v23 = firework_files::systems();
                     break;
                 }
             }
         }
         v25 = call(f_0012DC38, 0x31A36C, v23 - 0x10);
-        i32(0x3DC0E0) = 0;
+        firework_files::systems() = 0;
     }
-    i32(0x3DC0E4) = 0;
+    firework_files::system_count() = 0;
     return ret(v25);
 }
 DECOMP_PORT(0031A300, kDiffNoResult)
@@ -3379,8 +3380,8 @@ static void decomp_0031A398(void) {
     i8(v7 + 0x88) = 0;
     i32(v7 + 0x98) = 0;
     i8(v7 + 0x9C) = 0;
-    i32(0x3DC0E0) = v7 + 0x10;
-    i32(0x3DC0E4) = 0;
+    firework_files::systems() = v7 + 0x10;
+    firework_files::system_count() = 0;
     i32(0x3DC0E8) = 0;
     return ret(v7);
 }
@@ -3417,16 +3418,16 @@ DECOMP_PORT(0031A438, kDiffNoResult)
 // FireworkSpewersDraw
 static void decomp_0031A4F0(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC0D8);
+    int32_t v5 = firework_files::spewer_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x14;
         for (;;) {
             int32_t v13 = i * v5;
             ++i;
-            call(f_00303160, 0x31A538, i32(v13 + i32(0x3DC0D4) + 0x10));
+            call(f_00303160, 0x31A538, i32(v13 + firework_files::spewers() + 0x10));
             v5 = 0x14;
-            if (i >= i32(0x3DC0D8)) break;
+            if (i >= firework_files::spewer_count()) break;
         }
     }
     return ret(v5);
@@ -3438,16 +3439,16 @@ static void decomp_0031A560(void) {
     Frame frame(0x50);
     int32_t i = 0;
     Num r11 = call_f(f_002114D0, 0x31A584);
-    int32_t v12 = i32(0x3DC0D8);
+    int32_t v12 = firework_files::spewer_count();
     if (v12 > 0) {
         v12 = 0x14;
         for (;;) {
-            int32_t v21 = i32(i * v12 + i32(0x3DC0D4) + 0x10);
+            int32_t v21 = i32(i * v12 + firework_files::spewers() + 0x10);
             int32_t v22 = i32(v21);
             ++i;
             call_at(i32(v22 + 0x14), 0x31A5BC, v21, v22, r11);
             v12 = 0x14;
-            if (i >= i32(0x3DC0D8)) break;
+            if (i >= firework_files::spewer_count()) break;
         }
     }
     return ret(v12);
@@ -3457,17 +3458,17 @@ DECOMP_PORT(0031A560, kDiffNoResult)
 // FireworkSpewersReset
 static void decomp_0031A5E8(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3DC0D8);
+    int32_t v5 = firework_files::spewer_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x14;
         for (;;) {
-            int32_t v15 = i32(i * v5 + i32(0x3DC0D4) + 0x10);
+            int32_t v15 = i32(i * v5 + firework_files::spewers() + 0x10);
             int32_t v16 = i32(v15);
             ++i;
             call_at(i32(v16 + 0xC), 0x31A638, v15, v16);
             v5 = 0x14;
-            if (i >= i32(0x3DC0D8)) break;
+            if (i >= firework_files::spewer_count()) break;
         }
     }
     return ret(v5);
@@ -3481,13 +3482,13 @@ static void decomp_0031A660(void) {
     int32_t v18;
     int32_t v28;
     int32_t i = 0;
-    if (i32(0x3DC0D8) > 0) {
+    if (firework_files::spewer_count() > 0) {
         for (;;) {
             v18 = i * 0x14;
-            int32_t v21 = call(f_003A72D8, 0x31A6AC, self, i32(0x3DC0D4) + v18);
-            int32_t v25 = i32(0x3DC0D8);
+            int32_t v21 = call(f_003A72D8, 0x31A6AC, self, firework_files::spewers() + v18);
+            int32_t v25 = firework_files::spewer_count();
             if (v21 == 0) {
-                v28 = i32(v18 + i32(0x3DC0D4) + 0x10);
+                v28 = i32(v18 + firework_files::spewers() + 0x10);
                 return ret(v28);
             }
             ++i;
@@ -3504,29 +3505,29 @@ static void decomp_0031A6F8(void) {
     Frame frame(0x40);
     int32_t v25 = result();
     int32_t v23;
-    int32_t v5 = i32(0x3DC0D4);
+    int32_t v5 = firework_files::spewers();
     if (v5 == 0) {
-        i32(0x3DC0D4) = 0;
+        firework_files::spewers() = 0;
     } else {
         int32_t v13 = i32(v5 - 0x10) * 0x14 + v5;
         if (v5 == v13) {
-            v23 = i32(0x3DC0D4);
+            v23 = firework_files::spewers();
         } else {
             int32_t v15 = v13 - 0x14;
             for (;;) {
                 call(f_00316D40, 0x31A744, v15, 0);
-                int32_t v22 = i32(0x3DC0D4) != v15;
+                int32_t v22 = firework_files::spewers() != v15;
                 v15 -= 0x14;
                 if (v22 == 0) {
-                    v23 = i32(0x3DC0D4);
+                    v23 = firework_files::spewers();
                     break;
                 }
             }
         }
         v25 = call(f_0012DC38, 0x31A764, v23 - 0x10);
-        i32(0x3DC0D4) = 0;
+        firework_files::spewers() = 0;
     }
-    i32(0x3DC0D8) = 0;
+    firework_files::spewer_count() = 0;
     return ret(v25);
 }
 DECOMP_PORT(0031A6F8, kDiffNoResult)
@@ -3544,8 +3545,8 @@ static void decomp_0031A790(void) {
     i8(v7 + 0x38) = 0;
     i32(v7 + 0x48) = 0;
     i8(v7 + 0x4C) = 0;
-    i32(0x3DC0D4) = v7 + 0x10;
-    i32(0x3DC0D8) = 0;
+    firework_files::spewers() = v7 + 0x10;
+    firework_files::spewer_count() = 0;
     i32(0x3DC0DC) = 0;
     return ret(v7);
 }
@@ -4509,15 +4510,15 @@ static void decomp_0031BB98(void) {
     call(f_00319D68, 0x31BBC4);
     call(f_0031A300, 0x31BBCC);
     int32_t v20 = call(f_0031A6F8, 0x31BBD4);
-    int32_t v23 = i32(0x3DC118);
+    int32_t v23 = firework_files::of_track();
     if (v23 != 0) {
         v20 = call(f_00134D60, 0x31BBE8, v23);
-        i32(0x3DC118) = 0;
+        firework_files::of_track() = 0;
     }
-    int32_t v27 = i32(0x3DC114);
+    int32_t v27 = firework_files::shared();
     if (v27 != 0) {
         v20 = call(f_00134D60, 0x31BC04, v27);
-        i32(0x3DC114) = 0;
+        firework_files::shared() = 0;
     }
     return ret(v20);
 }
@@ -4625,7 +4626,7 @@ DECOMP_PORT(0031BCD0, kDiffNoResult)
 static void decomp_0031BCD8(void) {
     Frame frame(0x50);
     int32_t v2 = 0x3E0000;
-    int32_t v4 = i32(0x3DC118);
+    int32_t v4 = firework_files::of_track();
     if (v4 != 0) {
         int32_t v9 = 0;
         for (;;) {

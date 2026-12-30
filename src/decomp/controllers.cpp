@@ -1,6 +1,7 @@
 // Controllers: buttons, sticks, rumble and which player holds which.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_00134708(void), f_001A6F78(void), f_001A8C30(void), f_001A9018(void), f_001A93B8(void), f_001A9758(void);
@@ -668,8 +669,8 @@ static void decomp_001A8900(void) {
         v97 = frame.sp + 4;
     }
     call(f_00331AB8, 0x1A8A0C, frame.sp, v97, v14);
-    int32_t v104 = i32(0x3DC978);
-    int32_t v106 = i32(0x3DC97C);
+    int32_t v104 = view::screen_width();
+    int32_t v106 = view::screen_height();
     int32_t v111 = (v104 + (int32_t)((uint32_t)v104 >> 0x1F)) >> 1;
     int32_t v112 = i32(frame.sp + 4);
     int32_t v115 = (v106 + (int32_t)((uint32_t)v106 >> 0x1F)) >> 1;

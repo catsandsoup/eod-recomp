@@ -5,6 +5,7 @@
 // Called by: effects, event_objects, scene, race_frame.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_00211318(void), f_0030A608(void), f_0030A7E0(void);
@@ -57,12 +58,12 @@ static void decomp_0030A608(void) {
     Num r60;
     int32_t i = 0;
     int32_t v11 = call(f_0034FC68, 0x30A634);
-    int32_t v14 = i32(0x3DC060);
+    int32_t v14 = static_shadows::count();
     int32_t v16 = i32(v11 + 0x2C);
     u64(frame.sp) = u64(v11 + 0x24);
     i32(frame.sp + 8) = v16;
     if (v14 > 0) {
-        int32_t v18 = i32(0x3DC05C);
+        int32_t v18 = static_shadows::shadows();
         for (;;) {
             int32_t v21 = v18 + i * 0x40;
             Num r26 = f32(frame.sp) - f32(v21 + 0x2C);
@@ -83,13 +84,13 @@ static void decomp_0030A608(void) {
             }
             if (!(abs(r60) <= 1.1920929e-07f)) {
                 call(f_0034C4B0, 0x30A74C, i32(v21), v21 + 8, i32(v21 + 4), r60);
-                v68 = i32(0x3DC060);
+                v68 = static_shadows::count();
             } else {
-                v68 = i32(0x3DC060);
+                v68 = static_shadows::count();
             }
             ++i;
             v11 = i < v68;
-            v18 = i32(0x3DC05C);
+            v18 = static_shadows::shadows();
             if (v11 == 0) break;
         }
     }
@@ -117,10 +118,10 @@ static void decomp_0030A7E0(void) {
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
-    int32_t v5 = i32(0x3DC060);
+    int32_t v5 = static_shadows::count();
     int32_t v18 = v5 < 0x200;
     if (v18 != 0) {
-        int32_t v23 = i32(0x3DC05C) + v5 * 0x40;
+        int32_t v23 = static_shadows::shadows() + v5 * 0x40;
         i32(v23) = call(f_0034CE78, 0x30A834, self);
         i32(v23 + 4) = c;
         uint64_t v29 = u64(b + 8);
@@ -134,10 +135,10 @@ static void decomp_0030A7E0(void) {
         u64(v23 + 0x28) = u64(b + 0x20);
         u64(v23 + 0x30) = v33;
         f32(v23 + 0x3C) = x1;
-        int32_t v34 = i32(0x3DC060);
+        int32_t v34 = static_shadows::count();
         f32(v23 + 0x38) = x0;
         v18 = v34 + 1;
-        i32(0x3DC060) = v18;
+        static_shadows::count() = v18;
     }
     return ret(v18);
 }
@@ -235,31 +236,31 @@ DECOMP_PORT(0030AAA0, kDiffNoResult)
 static void decomp_0030AB08(void) {
     Frame frame(0x40);
     int32_t v18;
-    int32_t v5 = i32(0x3DC060);
+    int32_t v5 = static_shadows::count();
     int32_t i = 0;
     if (v5 <= 0) {
-        v18 = i32(0x3DC05C);
+        v18 = static_shadows::shadows();
     } else {
-        int32_t v10 = i32(0x3DC05C);
+        int32_t v10 = static_shadows::shadows();
         for (;;) {
             int32_t v11 = i * 0x40;
             ++i;
             call(f_0034B968, 0x30AB4C, i32(v11 + v10));
-            v5 = i < i32(0x3DC060);
-            v10 = i32(0x3DC05C);
+            v5 = i < static_shadows::count();
+            v10 = static_shadows::shadows();
             if (v5 == 0) {
-                v18 = i32(0x3DC05C);
+                v18 = static_shadows::shadows();
                 break;
             }
         }
     }
     if (v18 == 0) {
-        i32(0x3DC05C) = 0;
+        static_shadows::shadows() = 0;
     } else {
         v5 = call(f_0012DC38, 0x30AB7C, v18);
-        i32(0x3DC05C) = 0;
+        static_shadows::shadows() = 0;
     }
-    i32(0x3DC060) = 0;
+    static_shadows::count() = 0;
     return ret(v5);
 }
 DECOMP_PORT(0030AB08, kDiffNoResult)
@@ -272,8 +273,8 @@ static void decomp_0030ABA0(void) {
     for (;;) {
         v14 -= 0x20;
         if (v14 == -1) {
-            i32(0x3DC05C) = v9;
-            i32(0x3DC060) = 0;
+            static_shadows::shadows() = v9;
+            static_shadows::count() = 0;
             return ret(0x3E0000);
         }
     }
@@ -291,9 +292,9 @@ DECOMP_PORT(0030AC08, kDiffNoResult)
 static void decomp_0030AC18(void) {
     Frame frame(0x60);
     int32_t v15 = call(f_0012E870, 0x30AC54, 0xB4, 0x421CC8 /* "GroundFireMan" */);
-    i32(0x3DC080) = call(f_00310EA0, 0x30AC60, v15);
+    fire_managers::ground() = call(f_00310EA0, 0x30AC60, v15);
     int32_t v26 = call(f_0012E870, 0x30AC74, 0x104, 0x421CD8 /* "FireBaseMan" */);
-    i32(0x3DC084) = call(f_00310A88, 0x30AC80, v26);
+    fire_managers::cars() = call(f_00310A88, 0x30AC80, v26);
     int32_t v37 = call(f_0012E870, 0x30AC94, 0xC, 0x421CE8 /* "EngineFireMan" */);
     i32(0x3DC088) = call(f_0030B950, 0x30AC9C, v37);
     int32_t v47 = call(f_0012E870, 0x30ACB0, 0x44, 0x421CF8 /* "FuelLeakMan" */);
@@ -302,7 +303,7 @@ static void decomp_0030AC18(void) {
     i32(0x3DC098) = call(f_0030F400, 0x30ACD4, v57);
     int32_t v67 = call(f_0012E870, 0x30ACE8, 4, 0x421D18 /* "MiscFireMan" */);
     i32(0x3DC09C) = call(f_0030F310, 0x30ACF0, v67);
-    call(f_0030D3D0, 0x30AD00, i32(0x3DC094));
+    call(f_0030D3D0, 0x30AD00, fire_managers::objects());
     i32(0x3DC0A0) = 0;
     return ret(0x3E0000);
 }

@@ -5,6 +5,7 @@
 // Called by: flyover, widgets, race_session, voices, race_loop, career_results, widgets_events, career_run.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/music.h"
 
 extern "C" {
 void f_00119290(void), f_0012ED48(void), f_0012EDC0(void), f_0012EF50(void), f_00137750(void), f_00137940(void), f_002688F0(void);
@@ -40,17 +41,17 @@ static void decomp_00268B08(void) {
     }
     int32_t v81 = 1;
     if (!(0.1f < r76)) v81 = 0;
-    i32(0x3D72D4) = v81;
-    Num r83 = f32(0x3D72DC);
-    if (i32(0x3D72D4) == 0) {
+    race_music::speech_was_left() = v81;
+    Num r83 = race_music::loudness();
+    if (race_music::speech_was_left() == 0) {
         r87 = r83 * 0.83f;
     } else {
         r87 = r83 * 0.35f;
     }
-    f32(0x3D72E8) = r87;
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = f32(kRaceClock);
-    i32(0x3D7300) = 0;
+    race_music::fade_to() = r87;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = f32(kRaceClock);
+    race_music::state() = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(00268B08, kDiffNoResult)
@@ -82,53 +83,53 @@ static void decomp_00268CD0(void) {
         }
         v28 = 1;
         if (!(0.5f < r24)) v28 = 0;
-        if ((uint32_t)i32(0x3D7300) < (uint32_t)2) {
-            if (i32(0x3D72D4) == v28) {
+        if ((uint32_t)race_music::state() < (uint32_t)2) {
+            if (race_music::speech_was_left() == v28) {
                 r55 = f32(0x3D72F0);
                 r57 = f32(0x3D7308);
                 if (0.0f <= r55) {
                     if (!(1.8f < r57 - r55) && !(r57 < r55)) {
-                        i32(0x3D72D4) = v28;
+                        race_music::speech_was_left() = v28;
                         goto L268EC4;
                     }
                     if (v28 == 1) {
                         v68 = call_wide(f_003A3CC8, 0x268E48, r55);
                         v73 = call_wide(f_003A3CC8, 0x268E54, Num(f32(0x3D7308)));
-                        call(f_00331E48, 0x268E6C, 0x40F768 /* "rmusic: speech_is_remaining=%d, speech_was_remaining=%d, end" */, 1, i32(0x3D72D4), v68, v73);
+                        call(f_00331E48, 0x268E6C, 0x40F768 /* "rmusic: speech_is_remaining=%d, speech_was_remaining=%d, end" */, 1, race_music::speech_was_left(), v68, v73);
                     }
-                    f32(0x3D72E4) = f32(0x3D72E0);
-                    f32(0x3D72E8) = f32(0x3D72DC) * 0.83f;
-                    f32(0x3D72EC) = f32(kRaceClock);
+                    race_music::fade_from() = race_music::volume();
+                    race_music::fade_to() = race_music::loudness() * 0.83f;
+                    race_music::fade_began() = f32(kRaceClock);
                     f32(0x3D72F0) = -999.0f;
                 }
             } else if (v28 == 0) {
                 f32(0x3D72F0) = f32(0x3D7308);
             } else {
-                f32(0x3D72E8) = f32(0x3D72DC) * 0.35f;
-                f32(0x3D72E4) = f32(0x3D72E0);
-                f32(0x3D72EC) = f32(kRaceClock);
+                race_music::fade_to() = race_music::loudness() * 0.35f;
+                race_music::fade_from() = race_music::volume();
+                race_music::fade_began() = f32(kRaceClock);
                 f32(0x3D72F0) = -999.0f;
             }
         }
-        i32(0x3D72D4) = v28;
+        race_music::speech_was_left() = v28;
 L268EC4:
         call(f_00268A40, 0x268ECC);
-        v102 = i32(0x3D7300);
+        v102 = race_music::state();
         if (v102 != 1) {
             if (v102 >= 2) {
                 if (v102 == 2) {
                     v9 = 0x3D0000;
-                    if (!(f32(0x3D72E0) < 0.03f)) return ret(v9);
+                    if (!(race_music::volume() < 0.03f)) return ret(v9);
                     call(f_002688F0, 0x269048);
                 } else {
-                    v106 = i32(0x3D7300);
+                    v106 = race_music::state();
                     if (v102 != 3) return tail(frame, f_00331DF0, 0x40F7C8 /* "rmusic: I don't know music state %d!" */, v106);
                 }
                 v9 = 0x3D0000;
-                i32(0x3D7300) = i32(0x3D7304);
+                race_music::state() = race_music::asked();
                 return ret(v9);
             }
-            v106 = i32(0x3D7300);
+            v106 = race_music::state();
             if (v102 == 0) {
                 v9 = 0x3D0000;
                 if (!(call_f(f_0012EDC0, 0x268F10, 1) < 0.1f)) return ret(v9);
@@ -136,7 +137,7 @@ L268EC4:
                 r117 = f32(v9 + 0x730C);
                 if (!(1.0f < r116 - r117) && !(r116 < r117)) return ret(v9);
                 v9 = call(f_002688F8, 0x268F6C);
-                i32(0x3D7300) = 1;
+                race_music::state() = 1;
                 i32(0x3D72F4) = v9;
                 return ret(v9);
             }
@@ -150,16 +151,16 @@ L268EC4:
         }
         if (v28 == 0) {
             r174 = 0.83f;
-            r175 = f32(0x3D72DC);
+            r175 = race_music::loudness();
         } else {
             r174 = 0.35f;
-            r175 = f32(0x3D72DC);
+            r175 = race_music::loudness();
         }
-        f32(0x3D72E4) = f32(0x3D72E0);
-        f32(0x3D72E8) = r175 * r174;
-        f32(0x3D72EC) = f32(kRaceClock);
+        race_music::fade_from() = race_music::volume();
+        race_music::fade_to() = r175 * r174;
+        race_music::fade_began() = f32(kRaceClock);
         v9 = 0x1453;
-        i32(0x3D7300) = 0;
+        race_music::state() = 0;
         i32(0x3D72F4) = 0x1453;
     }
     return ret(v9);
@@ -175,10 +176,10 @@ DECOMP_PORT(002690C0, 0)
 
 // RaceMusicFadeOut
 static void decomp_002690E0(void) {
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = f32(kRaceClock);
-    i32(0x3D7300) = 2;
-    i32(0x3D7304) = 3;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = f32(kRaceClock);
+    race_music::state() = 2;
+    race_music::asked() = 3;
     i32(0x3D72E8) = 0;
     return ret(3);
 }
@@ -189,7 +190,7 @@ static void decomp_00269128(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_002688F8, 0x269138);
     i32(0x3D72F4) = v3;
-    i32(0x3D7304) = 1;
+    race_music::asked() = 1;
     return ret(v3);
 }
 DECOMP_PORT(00269128, kDiffNoResult)
@@ -198,7 +199,7 @@ DECOMP_PORT(00269128, kDiffNoResult)
 static void decomp_00269158(void) {
     const int32_t self = arg(0);
     i32(0x3D72F4) = self;
-    i32(0x3D7304) = 1;
+    race_music::asked() = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(00269158, kDiffNoResult)
@@ -217,27 +218,27 @@ static void decomp_00269170(void) {
     }
     int32_t v22 = 1;
     if (!(0.1f < r17)) v22 = 0;
-    i32(0x3D72D4) = v22;
-    if (i32(0x3D72D4) == 0) {
+    race_music::speech_was_left() = v22;
+    if (race_music::speech_was_left() == 0) {
         r28 = 0.83f;
-        r29 = f32(0x3D72DC);
+        r29 = race_music::loudness();
     } else {
         r28 = 0.35f;
-        r29 = f32(0x3D72DC);
+        r29 = race_music::loudness();
     }
-    f32(0x3D72E8) = r29 * r28;
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = f32(kRaceClock);
+    race_music::fade_to() = r29 * r28;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = f32(kRaceClock);
     return ret(0x3D0000);
 }
 DECOMP_PORT(00269170, kDiffNoResult)
 
 // RaceMusicEnd
 static void decomp_00269258(void) {
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = f32(kRaceClock);
-    i32(0x3D7300) = 2;
-    i32(0x3D7304) = 3;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = f32(kRaceClock);
+    race_music::state() = 2;
+    race_music::asked() = 3;
     i32(0x3D72E8) = 0;
     return ret(3);
 }
@@ -259,7 +260,7 @@ DECOMP_PORT(002692A0, 0)
 static void decomp_002692B8(void) {
     const int32_t self = arg(0);
     i32(0x3D72F4) = self;
-    i32(0x3D7304) = 1;
+    race_music::asked() = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002692B8, 0)
@@ -267,10 +268,10 @@ DECOMP_PORT(002692B8, 0)
 // RaceMusicStop
 static void decomp_002692D0(void) {
     Num r4 = f32(kRaceClock);
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = r4;
-    i32(0x3D7300) = 2;
-    i32(0x3D7304) = 3;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = r4;
+    race_music::state() = 2;
+    race_music::asked() = 3;
     i32(0x3D72E8) = 0;
     return ret_f(r4, 3);
 }
@@ -281,7 +282,7 @@ static void decomp_00269318(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_002688F8, 0x269328);
     i32(0x3D72F4) = v3;
-    i32(0x3D7304) = 1;
+    race_music::asked() = 1;
     return ret(v3);
 }
 DECOMP_PORT(00269318, 0)
@@ -290,9 +291,9 @@ DECOMP_PORT(00269318, 0)
 static void decomp_00269348(void) {
     const Num x0 = arg_f(0);
     Num r4 = f32(kRaceClock);
-    f32(0x3D72E8) = x0;
-    f32(0x3D72E4) = f32(0x3D72E0);
-    f32(0x3D72EC) = r4;
+    race_music::fade_to() = x0;
+    race_music::fade_from() = race_music::volume();
+    race_music::fade_began() = r4;
     return ret_f(r4, 0x3D0000);
 }
 DECOMP_PORT(00269348, kDiffFloatRet)

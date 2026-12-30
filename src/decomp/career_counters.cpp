@@ -6,6 +6,7 @@
 // Called by: career_results.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_00120C50(void), f_00120CB0(void), f_00120D10(void), f_00120D40(void), f_0012A220(void);
@@ -112,7 +113,7 @@ static void decomp_0037BB70(void) {
     i32(self + 0x18) = v7;
     if (v7 == 0) call(f_00331E48, 0x37BBA0, 0x42CB68 /* "CoolText couldn't get font %s!" */, i32(self + 0x1C));
     f32(self + 0x3C) = call_f(f_0029E6E0, 0x37BBA8);
-    return tail(frame, f_002979A8, self + 0x24, self + 0x28, i32(self), i32(self + 4));
+    return tail(frame, f_002979A8, self + 0x24, self + 0x28, page::left(self), page::top(self));
 }
 DECOMP_PORT(0037BB70, 0)
 
@@ -120,7 +121,7 @@ DECOMP_PORT(0037BB70, 0)
 static void decomp_0037BBD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42D810;
+    page::kind(self) = 0x42D810;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(0037BBD0, 0)
@@ -271,7 +272,7 @@ static void decomp_0037C058(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42B5E8;
+    page::kind(self) = 0x42B5E8;
     int32_t v9 = i32(self + 0x9C);
     if (v9 != 0) call(f_0029C968, 0x37C08C, v9);
     return tail(frame, f_001111E8, self, b);
@@ -412,7 +413,7 @@ DECOMP_PORT(0037C138, 0)
 static void decomp_0037C140(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }
@@ -1745,10 +1746,10 @@ static void decomp_0037DC38(void) {
     int32_t v124;
     int32_t v125;
     i = 0;
-    v16 = i32(self + 0xC);
+    v16 = page::height(self);
     v23 = i32(self + 0x414);
-    i32(self + 0x18) = i32(self);
-    i32(self + 0x1C) = i32(self + 4);
+    i32(self + 0x18) = page::left(self);
+    i32(self + 0x1C) = page::top(self);
     i32(self + 0x20) = (-1 < v16 ? v16 : v16 + 3) >> 2;
     if (v23 <= 0) {
         v38 = i32(self + 0x414);
@@ -1869,7 +1870,7 @@ static void decomp_0037DF50(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42DD60;
+    page::kind(self) = 0x42DD60;
     i32(0x3E5C10) = 0;
     if (self != -36 && self + 0x24 != self + 0x414) {
         call(f_0037E368, 0x37DF9C, self + 0x318, 0);
@@ -2118,10 +2119,10 @@ static void decomp_0037E3E8(void) {
     int32_t i;
     Num r60;
     v19 = i32(self + 0x28);
-    r23 = to_float(i32(self + 8));
+    r23 = to_float(page::width(self));
     r24 = f32(self + 0xC);
-    r26 = to_float(i32(self)) - 320.0f;
-    r27 = 240.0f - to_float(i32(self + 4));
+    r26 = to_float(page::left(self)) - 320.0f;
+    r27 = 240.0f - to_float(page::top(self));
     if (v19 != 0) {
         v28 = i32(self + 0x2C);
         if (v28 == 0) {
@@ -2187,7 +2188,7 @@ static void decomp_0037E630(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42DDC0;
+    page::kind(self) = 0x42DDC0;
     call(f_0037E3C8, 0x37E658, self);
     return tail(frame, f_001111E8, self, b);
 }
@@ -2455,7 +2456,7 @@ DECOMP_PORT(0037EAE8, 0)
 static void decomp_0037EB18(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x4183F0;
+    page::kind(self) = 0x4183F0;
     i32(self + 0x24) = 1;
     i32(self + 0x18) = 0;
     i32(self + 0x4C) = 0;
@@ -2600,7 +2601,7 @@ DECOMP_PORT(0037EBD8, 0)
 static void decomp_0037EBE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }

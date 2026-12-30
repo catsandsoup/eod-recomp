@@ -7,6 +7,7 @@
 // Native code around it: hle_stream.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -77,8 +78,8 @@ static void decomp_002C1A20(void) {
         int32_t v58 = 1;
         call(f_0034D988, 0x2C1AD4, 3);
         call(f_0034E530, 0x2C1AF8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-        Num r73 = to_float(i32(0x3DC980));
-        Num r76 = to_float(i32(0x3DC984));
+        Num r73 = to_float(draw_state::screen_width());
+        Num r76 = to_float(draw_state::screen_height());
         call(f_0034A0C8, 0x2C1B24, v31, 0, Num(-r73 * 0.5f), Num(r76 * 0.5f), Num(0.0f), r73, r76);
         call(f_0034FC78, 0x2C1B2C);
         call(f_0033EC78, 0x2C1B34);
@@ -89,8 +90,8 @@ static void decomp_002C1A20(void) {
             call(f_0034D8A0, 0x2C1B68, 0, 0, view::screen_width(), view::screen_height());
             call(f_0034D988, 0x2C1B70, 3);
             call(f_0034E530, 0x2C1B94, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-            Num r123 = to_float(i32(0x3DC980));
-            Num r126 = to_float(i32(0x3DC984));
+            Num r123 = to_float(draw_state::screen_width());
+            Num r126 = to_float(draw_state::screen_height());
             call(f_0034A0C8, 0x2C1BC0, v31, 0, Num(-r123 * 0.5f), Num(r126 * 0.5f), Num(0.0f), r123, r126);
             call(f_0034FC78, 0x2C1BC8);
             call(f_0033EC78, 0x2C1BD0);
@@ -99,8 +100,8 @@ static void decomp_002C1A20(void) {
             call(f_0034D8A0, 0x2C1C00, 0, 0, view::screen_width(), view::screen_height());
             call(f_0034D988, 0x2C1C08, 3);
             call(f_0034E530, 0x2C1C2C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-            Num r173 = to_float(i32(0x3DC980));
-            Num r176 = to_float(i32(0x3DC984));
+            Num r173 = to_float(draw_state::screen_width());
+            Num r176 = to_float(draw_state::screen_height());
             call(f_0034A0C8, 0x2C1C58, v31, 0, Num(-r173 * 0.5f), Num(r176 * 0.5f), Num(0.0f), r173, r176);
             call(f_0034FC78, 0x2C1C60);
             call(f_0033EC78, 0x2C1C68);
@@ -266,8 +267,8 @@ static void decomp_002C2188(void) {
     call(f_0034D8A0, 0x2C2214, 0, 0, view::screen_width(), view::screen_height());
     call(f_0034D988, 0x2C221C, 3);
     call(f_0034E530, 0x2C2240, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-    Num r60 = to_float(i32(0x3DC980));
-    Num r63 = to_float(i32(0x3DC984));
+    Num r60 = to_float(draw_state::screen_width());
+    Num r63 = to_float(draw_state::screen_height());
     call(f_0034A0C8, 0x2C226C, v16, 0, Num(-r60 * 0.5f), Num(r63 * 0.5f), Num(0.0f), r60, r63);
     call(f_0034FC78, 0x2C2274);
     call(f_0033EC78, 0x2C227C);
@@ -278,8 +279,8 @@ static void decomp_002C2188(void) {
         call(f_0034D8A0, 0x2C22AC, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x2C22B4, 3);
         call(f_0034E530, 0x2C22D8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-        Num r109 = to_float(i32(0x3DC980));
-        Num r112 = to_float(i32(0x3DC984));
+        Num r109 = to_float(draw_state::screen_width());
+        Num r112 = to_float(draw_state::screen_height());
         call(f_0034A0C8, 0x2C2304, v16, 0, Num(-r109 * 0.5f), Num(r112 * 0.5f), Num(0.0f), r109, r112);
         call(f_0034FC78, 0x2C230C);
         call(f_0033EC78, 0x2C2314);
@@ -288,8 +289,8 @@ static void decomp_002C2188(void) {
         call(f_0034D8A0, 0x2C2340, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x2C2348, 3);
         call(f_0034E530, 0x2C236C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
-        Num r158 = to_float(i32(0x3DC980));
-        Num r161 = to_float(i32(0x3DC984));
+        Num r158 = to_float(draw_state::screen_width());
+        Num r161 = to_float(draw_state::screen_height());
         call(f_0034A0C8, 0x2C2398, v16, 0, Num(-r158 * 0.5f), Num(r161 * 0.5f), Num(0.0f), r158, r161);
         call(f_0034FC78, 0x2C23A0);
         call(f_0033EC78, 0x2C23A8);

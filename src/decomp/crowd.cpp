@@ -7,6 +7,7 @@
 // Called by: race_music, lap_rules, announcer_lines, announcer_events, announcer, race_loop, announcer_facts.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/music.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012ED60(void), f_0012ED68(void), f_0012F3C8(void), f_0012F4F0(void);
@@ -554,12 +555,12 @@ DECOMP_PORT(002688F8, 0)
 static void decomp_00268A40(void) {
     Frame frame(0x20);
     Num r20;
-    Num r2 = f32(0x3D72E8);
-    Num r5 = f32(0x3D72E4);
+    Num r2 = race_music::fade_to();
+    Num r5 = race_music::fade_from();
     Num r9 = 2.0f;
     if (r2 < r5) r9 = 1.0f;
     Num r14 = f32(0x3D7308);
-    Num r15 = f32(0x3D72EC);
+    Num r15 = race_music::fade_began();
     if (r14 < r15) {
         r20 = r2;
     } else {
@@ -570,8 +571,8 @@ static void decomp_00268A40(void) {
             r20 = r2;
         }
     }
-    call(f_0012ED68, 0x268AEC, 1, Num(r20 * f32(0x3D72DC)));
-    f32(0x3D72E0) = r20;
+    call(f_0012ED68, 0x268AEC, 1, Num(r20 * race_music::loudness()));
+    race_music::volume() = r20;
     return ret(0x3D0000);
 }
 DECOMP_PORT(00268A40, kDiffNoResult)

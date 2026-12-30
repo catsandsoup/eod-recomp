@@ -4,6 +4,7 @@
 // Called by: effects, fire.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/fireworks.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC38(void), f_0012E7D0(void), f_001326F8(void), f_00134DD0(void), f_002F00B8(void), f_003110D0(void);
@@ -2182,8 +2183,8 @@ DECOMP_PORT(003147D0, kDiffNoResult)
 // FireworksReadFiles
 static void decomp_003147D8(void) {
     Frame frame(0x20);
-    if (call(f_001326F8, 0x3147F0, i32(0x3DC0C0)) != 0) i32(0x3DC114) = call(f_00134DD0, 0x314800, i32(0x3DC0C0));
-    if (call(f_001326F8, 0x314814, i32(0x3DC0C4)) != 0) i32(0x3DC118) = call(f_00134DD0, 0x314824, i32(0x3DC0C4));
+    if (call(f_001326F8, 0x3147F0, i32(0x3DC0C0)) != 0) firework_files::shared() = call(f_00134DD0, 0x314800, i32(0x3DC0C0));
+    if (call(f_001326F8, 0x314814, i32(0x3DC0C4)) != 0) firework_files::of_track() = call(f_00134DD0, 0x314824, i32(0x3DC0C4));
     call(f_0031A790, 0x314834);
     call(f_0031A398, 0x31483C);
     call(f_00319E00, 0x314844);

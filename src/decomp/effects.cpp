@@ -6,6 +6,7 @@
 // Called by: fire, smoke, debris, particles, skid_marks, race_frame, car_flags, effect_meshes, fireworks.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void);
@@ -265,19 +266,19 @@ static void decomp_002E75C0(void) {
         }
     }
     i32(0x3D9420) = v17;
-    i32(0x3D9424) = call(f_00213260, 0x2E7680);
+    efx_car::racer_count() = call(f_00213260, 0x2E7680);
     int32_t v44 = i32(setup_fix(self + 0x98C));
-    i32(0x3D942C) = 0;
-    i32(0x3D9428) = v44;
+    efx_car::is_in_fast_memory() = 0;
+    efx_car::count() = v44;
     int32_t v48 = call(f_003A5FD0, 0x2E76AC, i32(0x3D9420), 0, v44 * 0x120);
-    int32_t v52 = i32(0x3D9424);
-    if (v52 < i32(0x3D9428)) {
+    int32_t v52 = efx_car::racer_count();
+    if (v52 < efx_car::count()) {
         for (;;) {
             int32_t v60 = v52 * 0x120;
             int32_t v64 = u16(0x406408);
             ++v52;
             v48 = i32(0x3D9420) + v60;
-            int32_t v66 = v52 < i32(0x3D9428);
+            int32_t v66 = v52 < efx_car::count();
             f32(v48 + 0x20) = 1.0f;
             f32(v48) = 1.0f;
             i32(v48 + 4) = 0;
@@ -360,15 +361,15 @@ static void decomp_002E7748(void) {
     int32_t v126;
     int32_t v127;
     v21 = i32(0x3D9420);
-    if ((uint32_t)(i32(0x3D9428) * 0x120) >= (uint32_t)0x4001) {
-        i32(0x3D942C) = 0;
+    if ((uint32_t)(efx_car::count() * 0x120) >= (uint32_t)0x4001) {
+        efx_car::is_in_fast_memory() = 0;
     } else {
         v21 = 0x70000000;
         call(f_0033CA18, 0x2E77A8, 0x41FA00 /* "EfxUpdate" */);
-        i32(0x3D942C) = 1;
+        efx_car::is_in_fast_memory() = 1;
     }
     v31 = 0;
-    if (i32(0x3D9428) > 0) {
+    if (efx_car::count() > 0) {
         for (;;) {
             v33 = call(f_002131D0, 0x2E77D8, v31);
             v41 = i32(v33 + 8);
@@ -503,16 +504,16 @@ static void decomp_002E7748(void) {
                     i32(v21 + 0x60) = v137 != 0 ? (int32_t)i32(frame.sp + 0xC) : v90;
                     v31 = i32(frame.sp + 8);
                     v21 = i32(frame.sp + 4);
-                    if (v31 < i32(0x3D9428)) break;
+                    if (v31 < efx_car::count()) break;
                     goto L2E7B38;
                 }
             }
         }
     }
 L2E7B38:
-    v151 = i32(0x3D942C);
+    v151 = efx_car::is_in_fast_memory();
     if (v151 == 0) return ret(v151);
-    return tail(frame, f_0033C7C8, i32(0x3D9420), 0x70000000, i32(0x3D9428) * 0x120);
+    return tail(frame, f_0033C7C8, i32(0x3D9420), 0x70000000, efx_car::count() * 0x120);
 }
 DECOMP_PORT(002E7748, kDiffNoResult)
 
@@ -557,10 +558,10 @@ DECOMP_PORT(002E7CD0, kDiffNoResult)
 static void decomp_002E7CE0(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
-    if (i32(0x3D942C) != 0) {
+    if (efx_car::is_in_fast_memory() != 0) {
         call(f_0033C6C8, 0x2E7D08);
         v2 = call(f_0033CA08, 0x2E7D10);
-        i32(0x3D942C) = 0;
+        efx_car::is_in_fast_memory() = 0;
     }
     return ret(v2);
 }
@@ -573,9 +574,9 @@ static void decomp_002E7D28(void) {
     int32_t v5 = i32(0x3D9420);
     if (v5 != 0) v8 = call(f_0012DC38, 0x2E7D50, v5);
     i32(0x3D9420) = 0;
-    i32(0x3D942C) = 0;
-    i32(0x3D9428) = 0;
-    i32(0x3D9424) = 0;
+    efx_car::is_in_fast_memory() = 0;
+    efx_car::count() = 0;
+    efx_car::racer_count() = 0;
     return ret(v8);
 }
 DECOMP_PORT(002E7D28, kDiffNoResult)
@@ -955,20 +956,20 @@ DECOMP_PORT(002E8748, 0)
 // EfxCarInfo
 static void decomp_002E8768(void) {
     const int32_t self = arg(0);
-    if (i32(0x3D942C) == 0) return ret(i32(0x3D9420) + self * 0x120);
+    if (efx_car::is_in_fast_memory() == 0) return ret(i32(0x3D9420) + self * 0x120);
     return ret(self * 0x120 + 0x70000000);
 }
 DECOMP_PORT(002E8768, 0)
 
 // EfxCarCount
 static void decomp_002E87A0(void) {
-    return ret(i32(0x3D9428));
+    return ret(efx_car::count());
 }
 DECOMP_PORT(002E87A0, 0)
 
 // EfxRacerCount
 static void decomp_002E87B0(void) {
-    return ret(i32(0x3D9424));
+    return ret(efx_car::racer_count());
 }
 DECOMP_PORT(002E87B0, 0)
 

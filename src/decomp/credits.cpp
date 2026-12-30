@@ -5,6 +5,8 @@
 // Called by: menu_extras, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/draw_state.h"
+#include "layout/career_save.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -21,7 +23,7 @@ static void decomp_002DAAD8(void) {
     Frame frame(0x180);
     int32_t v346;
     int32_t v364;
-    i32(0x4AAF18) = 0;
+    career_lists::credit_line_count() = 0;
     i32(0x4AAF1C) = 0;
     int32_t v15 = 0x4A8F18;
     int32_t v16 = 0x3D81F8;
@@ -37,8 +39,8 @@ static void decomp_002DAAD8(void) {
         v15 += 0x20;
         if (v16 == 0x3D8258) {
             u64(v15) = u64(v16);
-            int32_t v34 = i32(0x4AAF18);
-            i32(0x4AAF18) = v34 + 0xD;
+            int32_t v34 = career_lists::credit_line_count();
+            career_lists::credit_line_count() = v34 + 0xD;
             int32_t v38 = v34 * 8 + 0x4A8F80;
             uint64_t v41 = u64(0x3D8268);
             uint64_t v42 = u64(0x3D8270);
@@ -46,7 +48,7 @@ static void decomp_002DAAD8(void) {
             u64(v38 + 8) = v41;
             u64(v38 + 0x10) = v42;
             u64(v38 + 0x18) = u64(0x3D8278);
-            i32(0x4AAF18) = i32(0x4AAF18) + 4;
+            career_lists::credit_line_count() = career_lists::credit_line_count() + 4;
             int32_t v46 = 0x41E048;
             int32_t v48 = frame.sp;
             for (;;) {
@@ -66,19 +68,19 @@ static void decomp_002DAAD8(void) {
                         int32_t v80 = modulo(call(f_0012F470, 0x2DAD48, 0, 0, 0x64), 0xE) * 0xC + frame.sp;
                         if (i32(v80 + 8) != 1) {
                             i32(v80 + 8) = 1;
-                            call(f_003A5E1C, 0x2DAD80, i32(0x4AAF18) * 8 + 0x4A8F18, i32(v80), i32(v80 + 4));
-                            i32(0x4AAF18) = i32(0x4AAF18) + (int32_t)((uint32_t)i32(v80 + 4) >> 3);
+                            call(f_003A5E1C, 0x2DAD80, career_lists::credit_line_count() * 8 + 0x4A8F18, i32(v80), i32(v80 + 4));
+                            career_lists::credit_line_count() = career_lists::credit_line_count() + (int32_t)((uint32_t)i32(v80 + 4) >> 3);
                             int32_t v94 = v67;
                             if (v94 >= 0xE) {
-                                int32_t v99 = i32(0x4AAF18) * 8 + 0x4A8F18;
+                                int32_t v99 = career_lists::credit_line_count() * 8 + 0x4A8F18;
                                 uint64_t v102 = u64(0x3D8488);
                                 uint64_t v103 = u64(0x3D8490);
                                 u64(v99) = u64(0x3D8480);
                                 u64(v99 + 8) = v102;
                                 u64(v99 + 0x10) = v103;
                                 u64(v99 + 0x18) = u64(0x3D8498);
-                                int32_t v105 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v105 + 4;
+                                int32_t v105 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v105 + 4;
                                 int32_t v108 = v105 * 8 + 0x4A8F38;
                                 uint64_t v112 = u64(0x3D8448);
                                 uint64_t v113 = u64(0x3D8450);
@@ -86,8 +88,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v108 + 8) = v112;
                                 u64(v108 + 0x10) = v113;
                                 u64(v108 + 0x18) = u64(0x3D8458);
-                                int32_t v115 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v115 + 4;
+                                int32_t v115 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v115 + 4;
                                 int32_t v118 = v115 * 8 + 0x4A8F38;
                                 uint64_t v122 = u64(0x3D8468);
                                 uint64_t v123 = u64(0x3D8470);
@@ -95,8 +97,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v118 + 8) = v122;
                                 u64(v118 + 0x10) = v123;
                                 u64(v118 + 0x18) = u64(0x3D8478);
-                                int32_t v125 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v125 + 4;
+                                int32_t v125 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v125 + 4;
                                 int32_t v128 = v125 * 8 + 0x4A8F38;
                                 uint64_t v132 = u64(0x3D84A8);
                                 uint64_t v133 = u64(0x3D84B0);
@@ -104,8 +106,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v128 + 8) = v132;
                                 u64(v128 + 0x10) = v133;
                                 u64(v128 + 0x18) = u64(0x3D84B8);
-                                int32_t v135 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v135 + 4;
+                                int32_t v135 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v135 + 4;
                                 int32_t v139 = 0x3D8560;
                                 int32_t v140 = v135 * 8 + 0x4A8F38;
                                 if (((v140 | 0x3D8560) & 7) == 0) {
@@ -140,8 +142,8 @@ static void decomp_002DAAD8(void) {
                                 uint64_t v155 = u64(v139 + 8);
                                 u64(v140) = u64(v139);
                                 u64(v140 + 8) = v155;
-                                int32_t v157 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v157 + 0x52;
+                                int32_t v157 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v157 + 0x52;
                                 int32_t v161 = v157 * 8 + 0x4A91A8;
                                 int32_t v162 = 0x3D87F0;
                                 if (((v161 | 0x3D87F0) & 7) == 0) {
@@ -174,8 +176,8 @@ static void decomp_002DAAD8(void) {
                                 uint64_t v176 = u64(v162 + 8);
                                 u64(v161) = u64(v162);
                                 u64(v161 + 8) = v176;
-                                int32_t v178 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v178 + 0x42;
+                                int32_t v178 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v178 + 0x42;
                                 int32_t v182 = v178 * 8 + 0x4A9128;
                                 int32_t v183 = 0x3D8A00;
                                 if (((v182 | 0x3D8A00) & 7) == 0) {
@@ -208,8 +210,8 @@ static void decomp_002DAAD8(void) {
                                 uint64_t v197 = u64(v183 + 8);
                                 u64(v182) = u64(v183);
                                 u64(v182 + 8) = v197;
-                                int32_t v199 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v199 + 0x26;
+                                int32_t v199 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v199 + 0x26;
                                 int32_t v203 = v199 * 8 + 0x4A9048;
                                 int32_t v204 = 0x3D8B30;
                                 if (((v203 | 0x3D8B30) & 7) == 0) {
@@ -244,8 +246,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v203) = u64(v204);
                                 u64(v203 + 8) = v218;
                                 u64(v203 + 0x10) = v219;
-                                int32_t v221 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v221 + 0xB;
+                                int32_t v221 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v221 + 0xB;
                                 int32_t v224 = v221 * 8 + 0x4A8F70;
                                 uint64_t v228 = u64(0x3D8B90);
                                 uint64_t v229 = u64(0x3D8B98);
@@ -258,8 +260,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v224 + 0x20) = v231;
                                 u64(v224 + 0x28) = v232;
                                 u64(v224 + 0x30) = u64(0x3D8BB8);
-                                int32_t v234 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v234 + 7;
+                                int32_t v234 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v234 + 7;
                                 int32_t v238 = v234 * 8 + 0x4A8F50;
                                 int32_t v239 = 0x3D8C00;
                                 if (((v238 | 0x3D8C00) & 7) == 0) {
@@ -292,8 +294,8 @@ static void decomp_002DAAD8(void) {
                                 uint64_t v253 = u64(v239 + 8);
                                 u64(v238) = u64(v239);
                                 u64(v238 + 8) = v253;
-                                int32_t v255 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v255 + 0x82;
+                                int32_t v255 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v255 + 0x82;
                                 int32_t v259 = v255 * 8 + 0x4A9328;
                                 int32_t v260 = 0x3D9010;
                                 if (((v259 | 0x3D9010) & 7) == 0) {
@@ -328,8 +330,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v259) = u64(v260);
                                 u64(v259 + 8) = v274;
                                 u64(v259 + 0x10) = v275;
-                                int32_t v277 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v277 + 0x1B;
+                                int32_t v277 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v277 + 0x1B;
                                 uint64_t v280 = 0x41E108;
                                 uint64_t v282 = u64(0x41E110);
                                 uint64_t v283 = u64(0x41E118);
@@ -348,8 +350,8 @@ static void decomp_002DAAD8(void) {
                                 u64(v287 + 0x10) = v290;
                                 u64(v287 + 0x18) = v291;
                                 u64(v287 + 0x20) = u64(frame.sp + 0xD0);
-                                int32_t v293 = i32(0x4AAF18);
-                                i32(0x4AAF18) = v293 + 5;
+                                int32_t v293 = career_lists::credit_line_count();
+                                career_lists::credit_line_count() = v293 + 5;
                                 int32_t v296 = 0x3D84C0;
                                 uint64_t v299 = 0x4B0000;
                                 if ((uint32_t)(v293 + 5) < (uint32_t)0x400) {
@@ -374,7 +376,7 @@ static void decomp_002DAAD8(void) {
                                 }
                                 uint64_t v312 = 0x3E0000;
                                 int32_t v314 = 0x3D8518;
-                                int32_t v316 = i32(0x4AAF18) * 8 + 0x4A8F18;
+                                int32_t v316 = career_lists::credit_line_count() * 8 + 0x4A8F18;
                                 if (((v316 | 0x3D8518) & 7) == 0) {
                                     for (;;) {
                                         v280 = u64(v314);
@@ -406,8 +408,8 @@ static void decomp_002DAAD8(void) {
                                 uint64_t v325 = u64(v314);
                                 u64(v316) = v325;
                                 int32_t v326 = 0x4A8F18;
-                                int32_t v328 = i32(0x4AAF18) + 9;
-                                i32(0x4AAF18) = v328;
+                                int32_t v328 = career_lists::credit_line_count() + 9;
+                                career_lists::credit_line_count() = v328;
                                 if ((uint32_t)v328 >= (uint32_t)0x401) {
                                     call(f_00331DF0, 0x2DB738, 0x41E130 /* "credits: Increase credits table size (%d exceeded %d)!" */, v328, 0x400, v325, v299, 0x4B0000, v280, v312);
                                     v328 = i32(v326 + 0x2000);
@@ -428,7 +430,7 @@ static void decomp_002DAAD8(void) {
                                     }
                                 }
                                 int32_t j = 0;
-                                if (i32(0x4AAF18) > 0) {
+                                if (career_lists::credit_line_count() > 0) {
                                     for (;;) {
                                         int32_t v353 = j * 8;
                                         int32_t v355 = i32(v353 + 0x4A8F18);
@@ -458,7 +460,7 @@ static void decomp_002DAAD8(void) {
                                         }
                                         ++j;
                                         i32(0x4AAF1C) = i32(0x4AAF1C) + v364;
-                                        if (j >= i32(0x4AAF18)) break;
+                                        if (j >= career_lists::credit_line_count()) break;
                                     }
                                 }
                                 return ret(0x4A8F18);
@@ -492,7 +494,7 @@ static void decomp_002DB860(void) {
         int32_t i = 0;
         if (v37 < 0x1E0) {
             v22 = 0;
-            if (i32(0x4AAF18) <= 0) return ret(v22);
+            if (career_lists::credit_line_count() <= 0) return ret(v22);
             for (;;) {
                 int32_t v44 = i * 8;
                 int32_t v46 = i32(v44 + 0x4A8F18);
@@ -526,7 +528,7 @@ static void decomp_002DB860(void) {
                 }
                 v37 += v55;
                 ++i;
-                if (v37 >= 0x1E0 || i >= i32(0x4AAF18)) break;
+                if (v37 >= 0x1E0 || i >= career_lists::credit_line_count()) break;
             }
         }
         v22 = 0;
@@ -679,7 +681,7 @@ static void decomp_002DBB40(void) {
                                         call(f_00331E48, 0x2DBEA0, 0x41E040, 0x41E1F8 /* "credits: no background image" */);
                                     }
                                 } else {
-                                    Num r153 = to_float(i32(0x3DC984));
+                                    Num r153 = to_float(draw_state::screen_height());
                                     int32_t v157 = 0 - v151;
                                     call(f_0034A0C8, 0x2DBE78, v19, 0, Num(to_float((v157 + (int32_t)((uint32_t)v157 >> 0x1F)) >> 1) - 5.0f), Num(r153 * 0.5f + 2.0f), Num(1.0f), Num(to_float(v151) + 11.0f), Num(r153 + 10.0f));
                                 }
@@ -690,11 +692,11 @@ static void decomp_002DBB40(void) {
                                 call(f_00296D98, 0x2DBED0);
                                 if (call(f_002DBA18, 0x2DBED8, frame.sp + 0x140) != 0 || v190 != 0) {
                                     int32_t i = 0;
-                                    if (i32(0x4AAF18) > 0) {
+                                    if (career_lists::credit_line_count() > 0) {
                                         int32_t v216 = 0x4A8F18;
                                         for (;;) {
                                             if (i32(v216) != 4) {
-                                                v222 = i32(0x4AAF18);
+                                                v222 = career_lists::credit_line_count();
                                             } else {
                                                 int32_t v218 = i32(v216 + 4);
                                                 if (v218 == 0) {
@@ -703,7 +705,7 @@ static void decomp_002DBB40(void) {
                                                     call(f_00349288, 0x2DBF28, v218);
                                                     i32(v216 + 4) = 0;
                                                 }
-                                                v222 = i32(0x4AAF18);
+                                                v222 = career_lists::credit_line_count();
                                             }
                                             ++i;
                                             v216 += 8;

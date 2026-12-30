@@ -8,6 +8,7 @@
 // Called by: smoke, particle_systems, textures, fire, fireworks, debris, effects, track_effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/particles.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012F3C8(void), f_0012F470(void);
@@ -3149,12 +3150,12 @@ static void decomp_002F7D68(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420D88;
-    int32_t v10 = i32(self + 0x94);
+    particle_system::methods(self) = 0x420D88;
+    int32_t v10 = particle_system::particles(self);
     if (v10 != 0) call(f_0012DC38, 0x2F7DA0, v10);
-    i32(self + 0x94) = 0;
-    call(f_00351320, 0x2F7DB0, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::particles(self) = 0;
+    call(f_00351320, 0x2F7DB0, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002F7D68, 0)
@@ -3162,7 +3163,7 @@ DECOMP_PORT(002F7D68, 0)
 // RotatingParticlesDraw
 static void decomp_002F7DD8(void) {
     const int32_t self = arg(0);
-    return tail(f_002F2268, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
+    return tail(f_002F2268, particle_system::particles(self), particle_system::count(self), self + 0x78, Num(particle_system::time(self)));
 }
 DECOMP_PORT(002F7DD8, 0)
 
@@ -3171,17 +3172,17 @@ static void decomp_002F7DF0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    if (i32(b) != i32(self + 0x9C)) {
-        call_at(i32(i32(self) + 0x38), 0x2F7E2C, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2F7E40, self, i32(b));
+    if (i32(b) != particle_system::room(self)) {
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2F7E2C, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2F7E40, self, i32(b));
     }
-    call(f_00351320, 0x2F7E48, i32(self + 0x84));
+    call(f_00351320, 0x2F7E48, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -3189,31 +3190,31 @@ static void decomp_002F7DF0(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
     int32_t v75 = call(f_00355290, 0x2F7F7C, i32(self + 0x8C), 0);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     return ret(v75);
 }
 DECOMP_PORT(002F7DF0, 0)
@@ -3223,10 +3224,10 @@ static void decomp_002F7F98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420DC8;
+    particle_system::methods(self) = 0x420DC8;
     int32_t v10 = i32(self + 0x90);
     if (v10 != 0) call(f_0012DC38, 0x2F7FD0, v10);
-    i32(self + 0x90) = 0;
+    particle_system::time(self) = 0.0f;
     call(f_00351320, 0x2F7FE0, i32(self + 0x80));
     i32(self + 0x80) = -1;
     return tail(frame, f_003034F8, self, b);
@@ -3300,7 +3301,7 @@ DECOMP_PORT(002F8008, 0)
 // FadingParticlesDraw
 static void decomp_002F8268(void) {
     const int32_t self = arg(0);
-    return tail(f_002F8008, i32(self + 0x90), i32(self + 0x94), self + 0x74, Num(f32(self + 0x8C)));
+    return tail(f_002F8008, i32(self + 0x90), particle_system::particles(self), self + 0x74, Num(f32(self + 0x8C)));
 }
 DECOMP_PORT(002F8268, 0)
 
@@ -3459,44 +3460,44 @@ static void decomp_002F8618(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    if (i32(b) != i32(self + 0x98)) {
-        call_at(i32(i32(self) + 0x38), 0x2F8654, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2F8668, self, i32(b));
+    if (i32(b) != particle_system::count(self)) {
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2F8654, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2F8668, self, i32(b));
     }
     call(f_00351320, 0x2F8670, i32(self + 0x80));
     Num r32 = f32(b + 8);
     i32(self + 0x80) = -1;
-    f32(self + 8) = r32;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
     int32_t v40 = i32(b + 0x20);
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v47 = i32(b + 0x6C);
     int32_t v49 = i32(b + 0x70);
-    f32(self + 0x30) = f32(b + 0x34);
+    particle_system::turn_chance(self) = f32(b + 0x34);
     i32(self + 0x3C) = v49;
     Num r50 = f32(b + 4);
     i32(self + 0x34) = v47;
     Num r51 = 1.0f / r50;
-    f32(self + 0x44) = r50;
-    f32(self + 0x48) = r51;
-    f32(self + 0x4C) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x50) = f32(b + 0x40);
-    f32(self + 0x54) = f32(b + 0x3C);
-    f32(self + 0x58) = f32(b + 0x44);
-    f32(self + 0x5C) = f32(b + 0x50);
-    f32(self + 0x60) = f32(b + 0x54);
-    f32(self + 0x64) = f32(b + 0x58) * r51;
-    f32(self + 0x68) = f32(b + 0x5C);
-    f32(self + 0x6C) = f32(b + 0x48) * r51;
-    f32(self + 0x70) = f32(b + 0x4C);
-    f32(self + 0x74) = f32(b + 0x48) / f32(b + 4);
+    particle_system::lifetime(self) = r50;
+    particle_system::fall(self) = r51;
+    particle_system::drift(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drag(self) = f32(b + 0x40);
+    particle_system::wind(self) = f32(b + 0x3C);
+    particle_system::alpha_change(self) = f32(b + 0x44);
+    particle_system::alpha_first(self) = f32(b + 0x50);
+    particle_system::bright_change(self) = f32(b + 0x54);
+    particle_system::bright_first(self) = f32(b + 0x58) * r51;
+    particle_system::size_change(self) = f32(b + 0x5C);
+    particle_system::size_first(self) = f32(b + 0x48) * r51;
+    particle_system::turn_change(self) = f32(b + 0x4C);
+    particle_system::turn_first(self) = f32(b + 0x48) / f32(b + 4);
     Num r69 = f32(b + 0x4C);
     i32(self + 0x7C) = 0;
     f32(self + 0x78) = r69;
@@ -3511,12 +3512,12 @@ static void decomp_002F87B0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420E08;
-    int32_t v10 = i32(self + 0x98);
+    particle_system::methods(self) = 0x420E08;
+    int32_t v10 = particle_system::count(self);
     if (v10 != 0) call(f_0012DC38, 0x2F87E8, v10);
-    i32(self + 0x98) = 0;
-    call(f_00351320, 0x2F87F8, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::count(self) = 0;
+    call(f_00351320, 0x2F87F8, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002F87B0, 0)
@@ -3524,7 +3525,7 @@ DECOMP_PORT(002F87B0, 0)
 // DustParticlesDraw
 static void decomp_002F8820(void) {
     const int32_t self = arg(0);
-    return tail(f_002F2020, i32(self + 0x98), i32(self + 0x9C), self + 0x78, Num(f32(self + 0x94)));
+    return tail(f_002F2020, particle_system::count(self), particle_system::room(self), self + 0x78, Num(f32(self + 0x94)));
 }
 DECOMP_PORT(002F8820, 0)
 
@@ -3534,16 +3535,16 @@ static void decomp_002F8838(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0xA0)) {
-        call_at(i32(i32(self) + 0x38), 0x2F8874, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2F8888, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2F8874, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2F8888, self, i32(b));
     }
-    call(f_00351320, 0x2F8890, i32(self + 0x84));
+    call(f_00351320, 0x2F8890, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -3551,32 +3552,32 @@ static void decomp_002F8838(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
     int32_t v75 = call(f_00355290, 0x2F89C4, i32(self + 0x90), 0);
     Num r78 = f32(b + 0x14);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     f32(self + 0x8C) = r78;
     return ret_f(r78, v75);
 }
@@ -3587,12 +3588,12 @@ static void decomp_002F89E8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420E48;
+    particle_system::methods(self) = 0x420E48;
     int32_t v10 = i32(self + 0x168);
     if (v10 != 0) call(f_0012DC38, 0x2F8A20, v10);
     i32(self + 0x168) = 0;
-    call(f_00351320, 0x2F8A30, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    call(f_00351320, 0x2F8A30, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002F89E8, 0)
@@ -4177,16 +4178,16 @@ static void decomp_002F9888(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0x170)) {
-        call_at(i32(i32(self) + 0x38), 0x2F98C4, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2F98D8, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2F98C4, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2F98D8, self, i32(b));
     }
-    call(f_00351320, 0x2F98E0, i32(self + 0x84));
+    call(f_00351320, 0x2F98E0, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -4194,36 +4195,36 @@ static void decomp_002F9888(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
-    i32(self + 0x84) = call(f_00355290, 0x2F9A14, i32(self + 0x160), 0);
+    particle_system::texture(self) = call(f_00355290, 0x2F9A14, i32(self + 0x160), 0);
     f32(self + 0x8C) = 1.0f;
     f32(self + 0x9C) = 1.0f;
     f32(self + 0xAC) = 1.0f;
-    i32(self + 0x90) = 0;
-    i32(self + 0x94) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::particles(self) = 0;
+    particle_system::count(self) = 0;
     i32(self + 0xA0) = 0;
     i32(self + 0xA4) = 0;
     i32(self + 0xA8) = 0;
@@ -4281,12 +4282,12 @@ static void decomp_002F9B30(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420E88;
-    int32_t v10 = i32(self + 0x94);
+    particle_system::methods(self) = 0x420E88;
+    int32_t v10 = particle_system::particles(self);
     if (v10 != 0) call(f_0012DC38, 0x2F9B68, v10);
-    i32(self + 0x94) = 0;
-    call(f_00351320, 0x2F9B78, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::particles(self) = 0;
+    call(f_00351320, 0x2F9B78, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002F9B30, 0)
@@ -4358,7 +4359,7 @@ DECOMP_PORT(002F9BA0, 0)
 // ColorParticlesDraw
 static void decomp_002F9E00(void) {
     const int32_t self = arg(0);
-    return tail(f_002F9BA0, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
+    return tail(f_002F9BA0, particle_system::particles(self), particle_system::count(self), self + 0x78, Num(particle_system::time(self)));
 }
 DECOMP_PORT(002F9E00, 0)
 
@@ -4367,17 +4368,17 @@ static void decomp_002F9E18(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    if (i32(b) != i32(self + 0x9C)) {
-        call_at(i32(i32(self) + 0x38), 0x2F9E54, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2F9E68, self, i32(b));
+    if (i32(b) != particle_system::room(self)) {
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2F9E54, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2F9E68, self, i32(b));
     }
-    call(f_00351320, 0x2F9E70, i32(self + 0x84));
+    call(f_00351320, 0x2F9E70, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -4385,31 +4386,31 @@ static void decomp_002F9E18(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
     int32_t v75 = call(f_00355290, 0x2F9FA4, i32(self + 0x8C), 0);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     return ret(v75);
 }
 DECOMP_PORT(002F9E18, 0)
@@ -4419,12 +4420,12 @@ static void decomp_002F9FC0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420EC8;
-    int32_t v10 = i32(self + 0x9C);
+    particle_system::methods(self) = 0x420EC8;
+    int32_t v10 = particle_system::room(self);
     if (v10 != 0) call(f_0012DC38, 0x2F9FF8, v10);
-    i32(self + 0x9C) = 0;
-    call(f_00351320, 0x2FA008, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::room(self) = 0;
+    call(f_00351320, 0x2FA008, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002F9FC0, 0)
@@ -4432,7 +4433,7 @@ DECOMP_PORT(002F9FC0, 0)
 // NonsquareParticlesDraw
 static void decomp_002FA030(void) {
     const int32_t self = arg(0);
-    return tail(f_002F1B40, i32(self + 0x9C), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
+    return tail(f_002F1B40, particle_system::room(self), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
 }
 DECOMP_PORT(002FA030, 0)
 
@@ -4589,16 +4590,16 @@ static void decomp_002FA3C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0xA4)) {
-        call_at(i32(i32(self) + 0x38), 0x2FA404, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2FA418, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2FA404, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2FA418, self, i32(b));
     }
-    call(f_00351320, 0x2FA420, i32(self + 0x84));
+    call(f_00351320, 0x2FA420, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -4606,36 +4607,36 @@ static void decomp_002FA3C8(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
-    int32_t v75 = call(f_00355290, 0x2FA554, i32(self + 0x94), 0);
+    int32_t v75 = call(f_00355290, 0x2FA554, particle_system::particles(self), 0);
     Num r78 = f32(b + 4);
     Num r79 = f32(b + 0x78);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     Num r80 = r79 / r78;
     f32(self + 0x8C) = r80;
-    f32(self + 0x90) = f32(b + 0x7C);
+    particle_system::time(self) = f32(b + 0x7C);
     return ret_f(r80, v75);
 }
 DECOMP_PORT(002FA3C8, kDiffFloatRet)
@@ -4645,12 +4646,12 @@ static void decomp_002FA588(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420F08;
+    particle_system::methods(self) = 0x420F08;
     int32_t v10 = i32(self + 0x168);
     if (v10 != 0) call(f_0012DC38, 0x2FA5C0, v10);
     i32(self + 0x168) = 0;
-    call(f_00351320, 0x2FA5D0, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    call(f_00351320, 0x2FA5D0, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002FA588, 0)
@@ -5071,16 +5072,16 @@ static void decomp_002FB060(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0x170)) {
-        call_at(i32(i32(self) + 0x38), 0x2FB09C, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2FB0B0, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2FB09C, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2FB0B0, self, i32(b));
     }
-    call(f_00351320, 0x2FB0B8, i32(self + 0x84));
+    call(f_00351320, 0x2FB0B8, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -5088,36 +5089,36 @@ static void decomp_002FB060(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
-    i32(self + 0x84) = call(f_00355290, 0x2FB1EC, i32(self + 0x160), 0);
+    particle_system::texture(self) = call(f_00355290, 0x2FB1EC, i32(self + 0x160), 0);
     f32(self + 0x8C) = 1.0f;
     f32(self + 0x9C) = 1.0f;
     f32(self + 0xAC) = 1.0f;
-    i32(self + 0x90) = 0;
-    i32(self + 0x94) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::particles(self) = 0;
+    particle_system::count(self) = 0;
     i32(self + 0xA0) = 0;
     i32(self + 0xA4) = 0;
     i32(self + 0xA8) = 0;
@@ -5175,12 +5176,12 @@ static void decomp_002FB308(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420F48;
-    int32_t v10 = i32(self + 0x9C);
+    particle_system::methods(self) = 0x420F48;
+    int32_t v10 = particle_system::room(self);
     if (v10 != 0) call(f_0012DC38, 0x2FB340, v10);
-    i32(self + 0x9C) = 0;
-    call(f_00351320, 0x2FB350, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::room(self) = 0;
+    call(f_00351320, 0x2FB350, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002FB308, 0)
@@ -5188,7 +5189,7 @@ DECOMP_PORT(002FB308, 0)
 // AnimatedParticlesDraw
 static void decomp_002FB378(void) {
     const int32_t self = arg(0);
-    return tail(f_002F1890, i32(self + 0x9C), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
+    return tail(f_002F1890, particle_system::room(self), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
 }
 DECOMP_PORT(002FB378, 0)
 
@@ -5345,16 +5346,16 @@ static void decomp_002FB710(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0xA4)) {
-        call_at(i32(i32(self) + 0x38), 0x2FB74C, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2FB760, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2FB74C, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2FB760, self, i32(b));
     }
-    call(f_00351320, 0x2FB768, i32(self + 0x84));
+    call(f_00351320, 0x2FB768, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -5362,30 +5363,30 @@ static void decomp_002FB710(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
-    i32(self + 0x84) = call(f_00355290, 0x2FB89C, i32(self + 0x94), 0);
+    particle_system::texture(self) = call(f_00355290, 0x2FB89C, particle_system::particles(self), 0);
     Num r78 = f32(b + 0x68);
     int32_t v79 = i32(b + 0x6C);
     Num r80 = f32(b + 4);
@@ -5401,12 +5402,12 @@ static void decomp_002FB8E0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420F88;
+    particle_system::methods(self) = 0x420F88;
     int32_t v10 = i32(self + 0xA8);
     if (v10 != 0) call(f_0012DC38, 0x2FB918, v10);
     i32(self + 0xA8) = 0;
-    call(f_00351320, 0x2FB928, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    call(f_00351320, 0x2FB928, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002FB8E0, 0)
@@ -5424,16 +5425,16 @@ static void decomp_002FB968(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     if (i32(b) != i32(self + 0xB0)) {
-        call_at(i32(i32(self) + 0x38), 0x2FB9A4, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2FB9B8, self, i32(b));
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2FB9A4, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2FB9B8, self, i32(b));
     }
-    call(f_00351320, 0x2FB9C0, i32(self + 0x84));
+    call(f_00351320, 0x2FB9C0, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -5441,37 +5442,37 @@ static void decomp_002FB968(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
     int32_t v75 = call(f_00355290, 0x2FBAF4, i32(self + 0xA0), 0);
     Num r78 = f32(b + 0x14);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     f32(self + 0x8C) = r78;
-    i32(self + 0x9C) = 0;
-    i32(self + 0x90) = 0;
-    i32(self + 0x94) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::room(self) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::particles(self) = 0;
+    particle_system::count(self) = 0;
     return ret_f(r78, v75);
 }
 DECOMP_PORT(002FB968, kDiffFloatRet)
@@ -5481,12 +5482,12 @@ static void decomp_002FBB28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self) = 0x420FC8;
-    int32_t v10 = i32(self + 0x94);
+    particle_system::methods(self) = 0x420FC8;
+    int32_t v10 = particle_system::particles(self);
     if (v10 != 0) call(f_0012DC38, 0x2FBB60, v10);
-    i32(self + 0x94) = 0;
-    call(f_00351320, 0x2FBB70, i32(self + 0x84));
-    i32(self + 0x84) = -1;
+    particle_system::particles(self) = 0;
+    call(f_00351320, 0x2FBB70, particle_system::texture(self));
+    particle_system::texture(self) = -1;
     return tail(frame, f_003034F8, self, b);
 }
 DECOMP_PORT(002FBB28, 0)
@@ -5494,7 +5495,7 @@ DECOMP_PORT(002FBB28, 0)
 // StdParticlesDraw
 static void decomp_002FBB98(void) {
     const int32_t self = arg(0);
-    return tail(f_002F8008, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
+    return tail(f_002F8008, particle_system::particles(self), particle_system::count(self), self + 0x78, Num(particle_system::time(self)));
 }
 DECOMP_PORT(002FBB98, 0)
 
@@ -5503,17 +5504,17 @@ static void decomp_002FBBB0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    if (i32(b) != i32(self + 0x9C)) {
-        call_at(i32(i32(self) + 0x38), 0x2FBBEC, self, b);
-        call_at(i32(i32(self) + 0x34), 0x2FBC00, self, i32(b));
+    if (i32(b) != particle_system::room(self)) {
+        call_at(i32(particle_system::methods(self) + 0x38), 0x2FBBEC, self, b);
+        call_at(i32(particle_system::methods(self) + 0x34), 0x2FBC00, self, i32(b));
     }
-    call(f_00351320, 0x2FBC08, i32(self + 0x84));
+    call(f_00351320, 0x2FBC08, particle_system::texture(self));
     Num r32 = f32(b + 8);
-    i32(self + 0x84) = -1;
-    f32(self + 8) = r32;
+    particle_system::texture(self) = -1;
+    particle_system::bursts_per_step(self) = r32;
     int32_t v35 = i32(b + 0xC);
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = v35;
+    particle_system::burst_due(self) = 0.0f;
+    particle_system::per_burst(self) = v35;
     int32_t v38 = i32(b + 0x2C);
     u64(self + 0x14) = u64(b + 0x24);
     i32(self + 0x1C) = v38;
@@ -5521,31 +5522,31 @@ static void decomp_002FBBB0(void) {
     u64(self + 0x20) = u64(b + 0x18);
     i32(self + 0x28) = v40;
     int32_t v45 = i32(b + 0x6C);
-    f32(self + 0x2C) = f32(b + 0x30);
+    particle_system::rise(self) = f32(b + 0x30);
     int32_t v46 = i32(b + 0x70);
     Num r47 = f32(b + 0x34);
     i32(self + 0x34) = v45;
-    f32(self + 0x30) = r47;
+    particle_system::turn_chance(self) = r47;
     i32(self + 0x3C) = v46;
-    f32(self + 0x44) = f32(b + 4);
-    f32(self + 0x48) = f32(b + 0x38) * 9.81f;
-    f32(self + 0x4C) = f32(b + 0x40);
-    f32(self + 0x50) = f32(b + 0x3C);
-    f32(self + 0x54) = f32(b + 0x44);
-    f32(self + 0x58) = f32(b + 0x50) / f32(b + 4);
-    f32(self + 0x5C) = f32(b + 0x54);
-    f32(self + 0x60) = f32(b + 0x58) / f32(b + 4);
-    f32(self + 0x64) = f32(b + 0x5C);
-    f32(self + 0x68) = f32(b + 0x48) / f32(b + 4);
-    f32(self + 0x6C) = f32(b + 0x4C);
-    f32(self + 0x70) = f32(b + 0x60) / f32(b + 4);
-    f32(self + 0x74) = f32(b + 0x64);
+    particle_system::lifetime(self) = f32(b + 4);
+    particle_system::fall(self) = f32(b + 0x38) * 9.81f;
+    particle_system::drift(self) = f32(b + 0x40);
+    particle_system::drag(self) = f32(b + 0x3C);
+    particle_system::wind(self) = f32(b + 0x44);
+    particle_system::alpha_change(self) = f32(b + 0x50) / f32(b + 4);
+    particle_system::alpha_first(self) = f32(b + 0x54);
+    particle_system::bright_change(self) = f32(b + 0x58) / f32(b + 4);
+    particle_system::bright_first(self) = f32(b + 0x5C);
+    particle_system::size_change(self) = f32(b + 0x48) / f32(b + 4);
+    particle_system::size_first(self) = f32(b + 0x4C);
+    particle_system::turn_change(self) = f32(b + 0x60) / f32(b + 4);
+    particle_system::turn_first(self) = f32(b + 0x64);
     f32(self + 0x78) = f32(b + 0x48) / f32(b + 4);
     Num r74 = f32(b + 0x4C);
     i32(self + 0x80) = 0;
     f32(self + 0x7C) = r74;
     int32_t v75 = call(f_00355290, 0x2FBD3C, i32(self + 0x8C), 0);
-    i32(self + 0x84) = v75;
+    particle_system::texture(self) = v75;
     return ret(v75);
 }
 DECOMP_PORT(002FBBB0, 0)
@@ -5992,7 +5993,7 @@ DECOMP_PORT(002FC738, 0)
 // StdParticlesGetType
 static void decomp_002FC740(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FC740, 0)
 
@@ -6005,7 +6006,7 @@ DECOMP_PORT(002FC748, 0)
 // StdParticlesGetCount
 static void decomp_002FC750(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x98));
+    return ret(particle_system::count(self));
 }
 DECOMP_PORT(002FC750, 0)
 
@@ -6013,10 +6014,10 @@ DECOMP_PORT(002FC750, 0)
 static void decomp_002FC758(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
-    i32(b) = i32(self + 0x9C);
-    int32_t v6 = i32(self + 4);
-    int32_t v7 = i32(self + 0x10);
+    Num r3 = particle_system::bursts_per_step(self);
+    i32(b) = particle_system::room(self);
+    int32_t v6 = particle_system::type(self);
+    int32_t v7 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v7;
     i32(b + 0x10) = v6;
@@ -6027,26 +6028,26 @@ static void decomp_002FC758(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v11;
     int32_t v16 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v17 = i32(self + 0x34);
-    Num r18 = f32(self + 0x30);
+    Num r18 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v17;
     f32(b + 0x34) = r18;
     i32(b + 0x70) = v16;
-    Num r19 = f32(self + 0x44);
+    Num r19 = particle_system::lifetime(self);
     f32(b + 4) = r19;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     Num r42 = f32(self + 0x78) * r19;
     f32(b + 0x48) = r42;
     f32(b + 0x4C) = f32(self + 0x7C);
@@ -6058,7 +6059,7 @@ DECOMP_PORT(002FC758, kDiffFloatRet)
 static void decomp_002FC880(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FC880, kDiffFloatRet)
@@ -6071,44 +6072,44 @@ static void decomp_002FC890(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    if (!(f32(self + 0xC) < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+    if (!(particle_system::burst_due(self) < 0.9999999f)) {
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
-            int32_t v29 = i32(self + 0x98);
-            v27 = v29 < i32(self + 0x9C);
+            int32_t v29 = particle_system::count(self);
+            v27 = v29 < particle_system::room(self);
             if (v27 != 0) {
-                int32_t v34 = i32(self + 0x94);
+                int32_t v34 = particle_system::particles(self);
                 for (;;) {
                     ++i;
                     int32_t v37 = v29 * 0x20 + v34;
                     int32_t v39 = i32(b + 8);
                     u64(v37) = u64(b);
                     i32(v37 + 8) = v39;
-                    Num r41 = f32(self + 0x20);
-                    Num r42 = f32(self + 0x2C);
+                    Num r41 = particle_system::spread_x(self);
+                    Num r42 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FC95C, 0, Num(-r41), r41);
-                    f32(v37 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r53 = f32(self + 0x24);
+                    f32(v37 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r53 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FC984, 0, Num(-r53), r53);
-                    f32(v37 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r64 = f32(self + 0x28);
+                    f32(v37 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r64 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FC9AC, 0, Num(-r64), r64);
                     Num r69 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v37 + 0x10) = f32(v37 + 0x10) + x0 * r42;
                     f32(v37 + 0x14) = r69 * r71 + x0 * chance3;
                     f32(v37 + 0x18) = call_f(f_002114D0, 0x2FC9D8);
                     i8(v37 + 0x1C) = call(f_0012F470, 0x2FC9EC, 0, 0, 4);
                     i8(v37 + 0x1E) = 0xFF;
                     i8(v37 + 0x1D) = 0;
-                    v29 = i32(self + 0x98) + 1;
-                    v27 = i < i32(self + 0x10);
-                    i32(self + 0x98) = v29;
+                    v29 = particle_system::count(self) + 1;
+                    v27 = i < particle_system::per_burst(self);
+                    particle_system::count(self) = v29;
                     if (v27 == 0) break;
-                    v27 = v29 < i32(self + 0x9C);
+                    v27 = v29 < particle_system::room(self);
                     if (v27 == 0) break;
-                    v34 = i32(self + 0x94);
+                    v34 = particle_system::particles(self);
                 }
             }
         }
@@ -6124,23 +6125,23 @@ static void decomp_002FCA60(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r11 = x0 - f32(self + 0x90);
-    f32(self + 0x90) = x0;
+    Num r11 = x0 - particle_system::time(self);
+    particle_system::time(self) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x94);
-        int32_t v28 = i32(self + 0x98);
-        Num r30 = f32(self + 0x90);
-        f32(self + 0xC) = r17 + r22;
+        int32_t v27 = particle_system::particles(self);
+        int32_t v28 = particle_system::count(self);
+        Num r30 = particle_system::time(self);
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002FA048, 0x2FCB08, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
-        i32(self + 0x98) = v14;
+        particle_system::count(self) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FCB40, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
             v14 = result();
@@ -6158,8 +6159,8 @@ DECOMP_PORT(002FCA60, 0)
 static void decomp_002FCB68(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x90) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::count(self) = 0;
     return;
 }
 DECOMP_PORT(002FCB68, 0)
@@ -6169,12 +6170,12 @@ static void decomp_002FCB78(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x94);
+    int32_t v6 = particle_system::particles(self);
     if (v6 == 0) {
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FCB9C, v6);
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     }
     return ret(v7);
 }
@@ -6183,7 +6184,7 @@ DECOMP_PORT(002FCB78, 0)
 // SmokeParticlesGetType
 static void decomp_002FCBB0(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FCBB0, 0)
 
@@ -6204,10 +6205,10 @@ DECOMP_PORT(002FCBC0, 0)
 static void decomp_002FCBC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0xB0);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -6218,26 +6219,26 @@ static void decomp_002FCBC8(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x34);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v18;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v17;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r45 = f32(self + 0x8C);
@@ -6250,7 +6251,7 @@ DECOMP_PORT(002FCBC8, kDiffFloatRet)
 static void decomp_002FCD00(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FCD00, kDiffFloatRet)
@@ -6263,9 +6264,9 @@ static void decomp_002FCD10(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    Num r23 = f32(self + 0xC);
+    Num r23 = particle_system::burst_due(self);
     if (!(r23 < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
             int32_t v29 = i32(self + 0xAC);
@@ -6277,27 +6278,27 @@ static void decomp_002FCD10(void) {
                     int32_t v42 = i32(b + 8);
                     u64(v40) = u64(b);
                     i32(v40 + 8) = v42;
-                    Num r44 = f32(self + 0x20);
-                    Num r45 = f32(self + 0x2C);
+                    Num r44 = particle_system::spread_x(self);
+                    Num r45 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FCDE0, 0, Num(-r44), r44);
-                    f32(v40 + 0xC) = f32(c) * f32(self + 0x14) + chance;
-                    Num r55 = f32(self + 0x24);
+                    f32(v40 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + chance;
+                    Num r55 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FCE04, 0, Num(-r55), r55);
-                    f32(v40 + 0x10) = f32(c + 4) * f32(self + 0x18) + chance2;
-                    Num r65 = f32(self + 0x28);
+                    f32(v40 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + chance2;
+                    Num r65 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FCE28, 0, Num(-r65), r65);
                     Num r70 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v40 + 0x10) = f32(v40 + 0x10) + r45;
                     f32(v40 + 0x14) = r70 * r71 + chance3;
                     f32(v40 + 0x18) = call_f(f_002114D0, 0x2FCE4C);
                     i8(v40 + 0x1C) = call(f_0012F470, 0x2FCE60, 0, 0, 4);
                     i8(v40 + 0x1E) = 0xFF;
                     i8(v40 + 0x1D) = 0;
-                    Num r87 = f32(self + 0x30);
+                    Num r87 = particle_system::turn_chance(self);
                     f32(v40 + 0x20) = x0 + call_f(f_0012F3C8, 0x2FCE80, 0, Num(-r87), r87);
                     r23 = call_f(f_0012F3C8, 0x2FCEA0, 0, Num(0.0f), Num(6.283185f));
-                    int32_t v101 = i32(self + 0x10);
+                    int32_t v101 = particle_system::per_burst(self);
                     v29 = i32(self + 0xAC) + 1;
                     f32(v40 + 0x24) = r23;
                     v27 = i < v101;
@@ -6323,17 +6324,17 @@ static void decomp_002FCF08(void) {
     Num r11 = x0 - f32(self + 0xA4);
     f32(self + 0xA4) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
         int32_t v27 = i32(self + 0xA8);
         int32_t v28 = i32(self + 0xAC);
         Num r30 = f32(self + 0xA4);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F10D0, 0x2FCFB0, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0xAC) = v14;
@@ -6379,7 +6380,7 @@ DECOMP_PORT(002FD020, 0)
 // AnimatedParticlesGetType
 static void decomp_002FD058(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FD058, 0)
 
@@ -6400,10 +6401,10 @@ DECOMP_PORT(002FD068, 0)
 static void decomp_002FD070(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0xA4);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -6414,30 +6415,30 @@ static void decomp_002FD070(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x34);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x3C);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v17;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v18;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    Num r30 = f32(self + 0x44);
-    Num r31 = f32(self + 0x60);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    Num r30 = particle_system::lifetime(self);
+    Num r31 = particle_system::bright_change(self);
     int32_t v32 = i32(self + 0x90);
     i32(b + 0x6C) = v32;
     f32(b + 0x58) = r31 * r30;
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r50 = f32(self + 0x8C) * r20 / to_float(v32);
@@ -6450,7 +6451,7 @@ DECOMP_PORT(002FD070, kDiffFloatRet)
 static void decomp_002FD1C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FD1C0, kDiffFloatRet)
@@ -6463,29 +6464,29 @@ static void decomp_002FD1D0(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    if (!(f32(self + 0xC) < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+    if (!(particle_system::burst_due(self) < 0.9999999f)) {
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
             int32_t v29 = i32(self + 0xA0);
             v27 = v29 < i32(self + 0xA4);
             if (v27 != 0) {
                 for (;;) {
-                    int32_t v37 = v29 * 0x20 + i32(self + 0x9C);
+                    int32_t v37 = v29 * 0x20 + particle_system::room(self);
                     int32_t v39 = i32(b + 8);
                     u64(v37) = u64(b);
                     i32(v37 + 8) = v39;
-                    Num r41 = f32(self + 0x20);
-                    Num r42 = f32(self + 0x2C);
+                    Num r41 = particle_system::spread_x(self);
+                    Num r42 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FD294, 0, Num(-r41), r41);
-                    f32(v37 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r53 = f32(self + 0x24);
+                    f32(v37 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r53 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FD2BC, 0, Num(-r53), r53);
-                    f32(v37 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r64 = f32(self + 0x28);
+                    f32(v37 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r64 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FD2E4, 0, Num(-r64), r64);
                     Num r69 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v37 + 0x10) = f32(v37 + 0x10) + x0 * r42;
                     f32(v37 + 0x14) = r69 * r71 + x0 * chance3;
                     f32(v37 + 0x18) = call_f(f_002114D0, 0x2FD310);
@@ -6499,7 +6500,7 @@ static void decomp_002FD1D0(void) {
                     }
                     ++i;
                     int32_t v94 = i32(self + 0xA0);
-                    v27 = i < i32(self + 0x10);
+                    v27 = i < particle_system::per_burst(self);
                     i32(self + 0xA0) = v94 + 1;
                     if (v27 == 0) break;
                     v27 = v94 + 1 < i32(self + 0xA4);
@@ -6523,17 +6524,17 @@ static void decomp_002FD3B8(void) {
     Num r11 = x0 - f32(self + 0x98);
     f32(self + 0x98) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x9C);
+        int32_t v27 = particle_system::room(self);
         int32_t v28 = i32(self + 0xA0);
         Num r30 = f32(self + 0x98);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002FB390, 0x2FD460, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0xA0) = v14;
@@ -6554,7 +6555,7 @@ DECOMP_PORT(002FD3B8, 0)
 static void decomp_002FD4D0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x98) = 0;
+    particle_system::count(self) = 0;
     i32(self + 0xA0) = 0;
     return;
 }
@@ -6565,12 +6566,12 @@ static void decomp_002FD4E0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x9C);
+    int32_t v6 = particle_system::room(self);
     if (v6 == 0) {
-        i32(self + 0x9C) = 0;
+        particle_system::room(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FD504, v6);
-        i32(self + 0x9C) = 0;
+        particle_system::room(self) = 0;
     }
     return ret(v7);
 }
@@ -6579,7 +6580,7 @@ DECOMP_PORT(002FD4E0, 0)
 // BlurredParticlesGetType
 static void decomp_002FD518(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FD518, 0)
 
@@ -6600,10 +6601,10 @@ DECOMP_PORT(002FD528, 0)
 static void decomp_002FD530(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0x170);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -6614,26 +6615,26 @@ static void decomp_002FD530(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x34);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v18;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v17;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r45 = f32(self + 0x15C);
@@ -6646,7 +6647,7 @@ DECOMP_PORT(002FD530, kDiffFloatRet)
 static void decomp_002FD668(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FD668, kDiffFloatRet)
@@ -6659,8 +6660,8 @@ static void decomp_002FD678(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    if (!(f32(self + 0xC) < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+    if (!(particle_system::burst_due(self) < 0.9999999f)) {
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
             int32_t v29 = i32(self + 0x16C);
@@ -6673,17 +6674,17 @@ static void decomp_002FD678(void) {
                     int32_t v39 = i32(b + 8);
                     u64(v37) = u64(b);
                     i32(v37 + 8) = v39;
-                    Num r41 = f32(self + 0x20);
-                    Num r42 = f32(self + 0x2C);
+                    Num r41 = particle_system::spread_x(self);
+                    Num r42 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FD744, 0, Num(-r41), r41);
-                    f32(v37 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r53 = f32(self + 0x24);
+                    f32(v37 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r53 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FD76C, 0, Num(-r53), r53);
-                    f32(v37 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r64 = f32(self + 0x28);
+                    f32(v37 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r64 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FD794, 0, Num(-r64), r64);
                     Num r69 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v37 + 0x10) = f32(v37 + 0x10) + x0 * r42;
                     f32(v37 + 0x14) = r69 * r71 + x0 * chance3;
                     f32(v37 + 0x18) = call_f(f_002114D0, 0x2FD7C0);
@@ -6691,7 +6692,7 @@ static void decomp_002FD678(void) {
                     i8(v37 + 0x1E) = 0xFF;
                     i8(v37 + 0x1D) = 0;
                     v29 = i32(self + 0x16C) + 1;
-                    v27 = i < i32(self + 0x10);
+                    v27 = i < particle_system::per_burst(self);
                     i32(self + 0x16C) = v29;
                     if (v27 == 0) break;
                     v27 = v29 < i32(self + 0x170);
@@ -6715,17 +6716,17 @@ static void decomp_002FD848(void) {
     Num r11 = x0 - f32(self + 0x164);
     f32(self + 0x164) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
         int32_t v27 = i32(self + 0x168);
         int32_t v28 = i32(self + 0x16C);
         Num r30 = f32(self + 0x164);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002FA048, 0x2FD8F0, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0x16C) = v14;
@@ -6771,7 +6772,7 @@ DECOMP_PORT(002FD960, 0)
 // NonsquareParticlesGetType
 static void decomp_002FD998(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FD998, 0)
 
@@ -6792,10 +6793,10 @@ DECOMP_PORT(002FD9A8, 0)
 static void decomp_002FD9B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0xA4);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -6806,31 +6807,31 @@ static void decomp_002FD9B0(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x34);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v18;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v17;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r46 = f32(self + 0x8C) * r20;
     f32(b + 0x78) = r46;
-    f32(b + 0x7C) = f32(self + 0x90);
+    f32(b + 0x7C) = particle_system::time(self);
     return ret_f(r46, v18);
 }
 DECOMP_PORT(002FD9B0, kDiffFloatRet)
@@ -6839,7 +6840,7 @@ DECOMP_PORT(002FD9B0, kDiffFloatRet)
 static void decomp_002FDAF0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FDAF0, kDiffFloatRet)
@@ -6852,31 +6853,31 @@ static void decomp_002FDB00(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    if (!(f32(self + 0xC) < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+    if (!(particle_system::burst_due(self) < 0.9999999f)) {
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
             int32_t v29 = i32(self + 0xA0);
             v27 = v29 < i32(self + 0xA4);
             if (v27 != 0) {
-                int32_t v34 = i32(self + 0x9C);
+                int32_t v34 = particle_system::room(self);
                 for (;;) {
                     ++i;
                     int32_t v37 = v29 * 0x20 + v34;
                     int32_t v39 = i32(b + 8);
                     u64(v37) = u64(b);
                     i32(v37 + 8) = v39;
-                    Num r41 = f32(self + 0x20);
-                    Num r42 = f32(self + 0x2C);
+                    Num r41 = particle_system::spread_x(self);
+                    Num r42 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FDBCC, 0, Num(-r41), r41);
-                    f32(v37 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r53 = f32(self + 0x24);
+                    f32(v37 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r53 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FDBF4, 0, Num(-r53), r53);
-                    f32(v37 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r64 = f32(self + 0x28);
+                    f32(v37 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r64 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FDC1C, 0, Num(-r64), r64);
                     Num r69 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v37 + 0x10) = f32(v37 + 0x10) + x0 * r42;
                     f32(v37 + 0x14) = r69 * r71 + x0 * chance3;
                     f32(v37 + 0x18) = call_f(f_002114D0, 0x2FDC48);
@@ -6884,12 +6885,12 @@ static void decomp_002FDB00(void) {
                     i8(v37 + 0x1E) = 0xFF;
                     i8(v37 + 0x1D) = 0;
                     v29 = i32(self + 0xA0) + 1;
-                    v27 = i < i32(self + 0x10);
+                    v27 = i < particle_system::per_burst(self);
                     i32(self + 0xA0) = v29;
                     if (v27 == 0) break;
                     v27 = v29 < i32(self + 0xA4);
                     if (v27 == 0) break;
-                    v34 = i32(self + 0x9C);
+                    v34 = particle_system::room(self);
                 }
             }
         }
@@ -6908,17 +6909,17 @@ static void decomp_002FDCD0(void) {
     Num r11 = x0 - f32(self + 0x98);
     f32(self + 0x98) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x9C);
+        int32_t v27 = particle_system::room(self);
         int32_t v28 = i32(self + 0xA0);
         Num r30 = f32(self + 0x98);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002FA048, 0x2FDD78, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0xA0) = v14;
@@ -6939,7 +6940,7 @@ DECOMP_PORT(002FDCD0, 0)
 static void decomp_002FDDD8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x98) = 0;
+    particle_system::count(self) = 0;
     i32(self + 0xA0) = 0;
     return;
 }
@@ -6950,12 +6951,12 @@ static void decomp_002FDDE8(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x9C);
+    int32_t v6 = particle_system::room(self);
     if (v6 == 0) {
-        i32(self + 0x9C) = 0;
+        particle_system::room(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FDE0C, v6);
-        i32(self + 0x9C) = 0;
+        particle_system::room(self) = 0;
     }
     return ret(v7);
 }
@@ -6964,7 +6965,7 @@ DECOMP_PORT(002FDDE8, 0)
 // ColorParticlesGetType
 static void decomp_002FDE20(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FDE20, 0)
 
@@ -6977,7 +6978,7 @@ DECOMP_PORT(002FDE28, 0)
 // ColorParticlesGetCount
 static void decomp_002FDE30(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x98));
+    return ret(particle_system::count(self));
 }
 DECOMP_PORT(002FDE30, 0)
 
@@ -6985,10 +6986,10 @@ DECOMP_PORT(002FDE30, 0)
 static void decomp_002FDE38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
-    i32(b) = i32(self + 0x9C);
-    int32_t v6 = i32(self + 4);
-    int32_t v7 = i32(self + 0x10);
+    Num r3 = particle_system::bursts_per_step(self);
+    i32(b) = particle_system::room(self);
+    int32_t v6 = particle_system::type(self);
+    int32_t v7 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v7;
     i32(b + 0x10) = v6;
@@ -6999,26 +7000,26 @@ static void decomp_002FDE38(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v11;
     int32_t v16 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v17 = i32(self + 0x34);
-    Num r18 = f32(self + 0x30);
+    Num r18 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v17;
     f32(b + 0x34) = r18;
     i32(b + 0x70) = v16;
-    Num r19 = f32(self + 0x44);
+    Num r19 = particle_system::lifetime(self);
     f32(b + 4) = r19;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     Num r42 = f32(self + 0x78) * r19;
     f32(b + 0x48) = r42;
     f32(b + 0x4C) = f32(self + 0x7C);
@@ -7030,7 +7031,7 @@ DECOMP_PORT(002FDE38, kDiffFloatRet)
 static void decomp_002FDF60(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FDF60, kDiffFloatRet)
@@ -7044,35 +7045,35 @@ static void decomp_002FDF70(void) {
     const int32_t c = arg(2);
     const int32_t e = arg(4);
     const Num x0 = arg_f(0);
-    Num r25 = f32(self + 0xC);
+    Num r25 = particle_system::burst_due(self);
     i32(frame.sp) = b;
     if (!(r25 < 0.9999999f)) {
-        v28 = i32(self + 0x10);
+        v28 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v28 > 0) {
-            int32_t v30 = i32(self + 0x98);
+            int32_t v30 = particle_system::count(self);
             v28 = self + 8;
-            if (v30 < i32(self + 0x9C)) {
+            if (v30 < particle_system::room(self)) {
                 i32(frame.sp + 4) = v28;
                 i32(frame.sp + 8) = e & 0xFF00;
                 for (;;) {
                     int32_t v43 = i32(frame.sp);
                     ++i;
-                    int32_t v45 = v30 * 0x24 + i32(self + 0x94);
+                    int32_t v45 = v30 * 0x24 + particle_system::particles(self);
                     int32_t v47 = i32(v43 + 8);
                     u64(v45) = u64(v43);
                     i32(v45 + 8) = v47;
-                    Num r50 = f32(self + 0x20);
+                    Num r50 = particle_system::spread_x(self);
                     Num r51 = f32(i32(frame.sp + 4) + 0x24);
                     Num chance = call_f(f_0012F3C8, 0x2FE058, 0, Num(-r50), r50);
-                    f32(v45 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r62 = f32(self + 0x24);
+                    f32(v45 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r62 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FE080, 0, Num(-r62), r62);
-                    f32(v45 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r73 = f32(self + 0x28);
+                    f32(v45 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r73 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FE0A8, 0, Num(-r73), r73);
                     Num r78 = f32(c + 8);
-                    Num r80 = f32(self + 0x1C);
+                    Num r80 = particle_system::keeps_speed_z(self);
                     f32(v45 + 0x10) = f32(v45 + 0x10) + x0 * r51;
                     f32(v45 + 0x14) = r78 * r80 + x0 * chance3;
                     f32(v45 + 0x18) = call_f(f_002114D0, 0x2FE0D4);
@@ -7084,11 +7085,11 @@ static void decomp_002FDF70(void) {
                     i8(v45 + 0x21) = (int32_t)((uint32_t)v95 >> 8);
                     i8(v45 + 0x22) = e & 0xFF;
                     i8(v45 + 0x1D) = 0;
-                    v30 = i32(self + 0x98) + 1;
-                    v28 = i < i32(self + 0x10);
-                    i32(self + 0x98) = v30;
+                    v30 = particle_system::count(self) + 1;
+                    v28 = i < particle_system::per_burst(self);
+                    particle_system::count(self) = v30;
                     if (v28 == 0) break;
-                    v28 = v30 < i32(self + 0x9C);
+                    v28 = v30 < particle_system::room(self);
                     if (v28 == 0) break;
                 }
             }
@@ -7105,23 +7106,23 @@ static void decomp_002FE170(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r11 = x0 - f32(self + 0x90);
-    f32(self + 0x90) = x0;
+    Num r11 = x0 - particle_system::time(self);
+    particle_system::time(self) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x94);
-        int32_t v28 = i32(self + 0x98);
-        Num r30 = f32(self + 0x90);
-        f32(self + 0xC) = r17 + r22;
+        int32_t v27 = particle_system::particles(self);
+        int32_t v28 = particle_system::count(self);
+        Num r30 = particle_system::time(self);
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F94F0, 0x2FE218, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
-        i32(self + 0x98) = v14;
+        particle_system::count(self) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FE250, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
             v14 = result();
@@ -7139,8 +7140,8 @@ DECOMP_PORT(002FE170, 0)
 static void decomp_002FE278(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x90) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::count(self) = 0;
     return;
 }
 DECOMP_PORT(002FE278, 0)
@@ -7150,12 +7151,12 @@ static void decomp_002FE288(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x94);
+    int32_t v6 = particle_system::particles(self);
     if (v6 == 0) {
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FE2AC, v6);
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     }
     return ret(v7);
 }
@@ -7164,7 +7165,7 @@ DECOMP_PORT(002FE288, 0)
 // ColorBlurredParticlesGetType
 static void decomp_002FE2C0(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FE2C0, 0)
 
@@ -7185,10 +7186,10 @@ DECOMP_PORT(002FE2D0, 0)
 static void decomp_002FE2D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0x170);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -7199,26 +7200,26 @@ static void decomp_002FE2D8(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x34);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v18;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v17;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r45 = f32(self + 0x15C);
@@ -7231,7 +7232,7 @@ DECOMP_PORT(002FE2D8, kDiffFloatRet)
 static void decomp_002FE410(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FE410, kDiffFloatRet)
@@ -7245,10 +7246,10 @@ static void decomp_002FE420(void) {
     const int32_t c = arg(2);
     const int32_t e = arg(4);
     const Num x0 = arg_f(0);
-    Num r25 = f32(self + 0xC);
+    Num r25 = particle_system::burst_due(self);
     i32(frame.sp) = b;
     if (!(r25 < 0.9999999f)) {
-        v28 = i32(self + 0x10);
+        v28 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v28 > 0) {
             int32_t v30 = i32(self + 0x16C);
@@ -7263,17 +7264,17 @@ static void decomp_002FE420(void) {
                     int32_t v47 = i32(v43 + 8);
                     u64(v45) = u64(v43);
                     i32(v45 + 8) = v47;
-                    Num r50 = f32(self + 0x20);
+                    Num r50 = particle_system::spread_x(self);
                     Num r51 = f32(i32(frame.sp + 4) + 0x24);
                     Num chance = call_f(f_0012F3C8, 0x2FE508, 0, Num(-r50), r50);
-                    f32(v45 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r62 = f32(self + 0x24);
+                    f32(v45 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r62 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FE530, 0, Num(-r62), r62);
-                    f32(v45 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r73 = f32(self + 0x28);
+                    f32(v45 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r73 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FE558, 0, Num(-r73), r73);
                     Num r78 = f32(c + 8);
-                    Num r80 = f32(self + 0x1C);
+                    Num r80 = particle_system::keeps_speed_z(self);
                     f32(v45 + 0x10) = f32(v45 + 0x10) + x0 * r51;
                     f32(v45 + 0x14) = r78 * r80 + x0 * chance3;
                     f32(v45 + 0x18) = call_f(f_002114D0, 0x2FE584);
@@ -7286,7 +7287,7 @@ static void decomp_002FE420(void) {
                     i8(v45 + 0x22) = e & 0xFF;
                     i8(v45 + 0x1D) = 0;
                     v30 = i32(self + 0x16C) + 1;
-                    v28 = i < i32(self + 0x10);
+                    v28 = i < particle_system::per_burst(self);
                     i32(self + 0x16C) = v30;
                     if (v28 == 0) break;
                     v28 = v30 < i32(self + 0x170);
@@ -7309,17 +7310,17 @@ static void decomp_002FE620(void) {
     Num r11 = x0 - f32(self + 0x164);
     f32(self + 0x164) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
         int32_t v27 = i32(self + 0x168);
         int32_t v28 = i32(self + 0x16C);
         Num r30 = f32(self + 0x164);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F94F0, 0x2FE6C8, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0x16C) = v14;
@@ -7365,7 +7366,7 @@ DECOMP_PORT(002FE738, 0)
 // DustParticlesGetType
 static void decomp_002FE770(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FE770, 0)
 
@@ -7378,7 +7379,7 @@ DECOMP_PORT(002FE778, 0)
 // DustParticlesGetCount
 static void decomp_002FE780(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x9C));
+    return ret(particle_system::room(self));
 }
 DECOMP_PORT(002FE780, 0)
 
@@ -7386,10 +7387,10 @@ DECOMP_PORT(002FE780, 0)
 static void decomp_002FE788(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
+    Num r3 = particle_system::bursts_per_step(self);
     i32(b) = i32(self + 0xA0);
-    int32_t v7 = i32(self + 4);
-    int32_t v8 = i32(self + 0x10);
+    int32_t v7 = particle_system::type(self);
+    int32_t v8 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v8;
     i32(b + 0x10) = v7;
@@ -7400,26 +7401,26 @@ static void decomp_002FE788(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v12;
     int32_t v17 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v18 = i32(self + 0x34);
-    Num r19 = f32(self + 0x30);
+    Num r19 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v18;
     f32(b + 0x34) = r19;
     i32(b + 0x70) = v17;
-    Num r20 = f32(self + 0x44);
+    Num r20 = particle_system::lifetime(self);
     f32(b + 4) = r20;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     f32(b + 0x48) = f32(self + 0x78) * r20;
     f32(b + 0x4C) = f32(self + 0x7C);
     Num r45 = f32(self + 0x8C);
@@ -7432,7 +7433,7 @@ DECOMP_PORT(002FE788, kDiffFloatRet)
 static void decomp_002FE8C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FE8C0, kDiffFloatRet)
@@ -7445,45 +7446,45 @@ static void decomp_002FE8D0(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    Num r23 = f32(self + 0xC);
+    Num r23 = particle_system::burst_due(self);
     if (!(r23 < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
-            int32_t v29 = i32(self + 0x9C);
+            int32_t v29 = particle_system::room(self);
             v27 = v29 < i32(self + 0xA0);
             if (v27 != 0) {
                 for (;;) {
                     ++i;
-                    int32_t v40 = v29 * 0x28 + i32(self + 0x98);
+                    int32_t v40 = v29 * 0x28 + particle_system::count(self);
                     int32_t v42 = i32(b + 8);
                     u64(v40) = u64(b);
                     i32(v40 + 8) = v42;
-                    Num r44 = f32(self + 0x20);
-                    Num r45 = f32(self + 0x2C);
+                    Num r44 = particle_system::spread_x(self);
+                    Num r45 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FE9A0, 0, Num(-r44), r44);
-                    f32(v40 + 0xC) = f32(c) * f32(self + 0x14) + chance;
-                    Num r55 = f32(self + 0x24);
+                    f32(v40 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + chance;
+                    Num r55 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FE9C4, 0, Num(-r55), r55);
-                    f32(v40 + 0x10) = f32(c + 4) * f32(self + 0x18) + chance2;
-                    Num r65 = f32(self + 0x28);
+                    f32(v40 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + chance2;
+                    Num r65 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FE9E8, 0, Num(-r65), r65);
                     Num r70 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v40 + 0x10) = f32(v40 + 0x10) + r45;
                     f32(v40 + 0x14) = r70 * r71 + chance3;
                     f32(v40 + 0x18) = call_f(f_002114D0, 0x2FEA0C);
                     i8(v40 + 0x1C) = call(f_0012F470, 0x2FEA20, 0, 0, 4);
                     i8(v40 + 0x1E) = 0xFF;
                     i8(v40 + 0x1D) = 0;
-                    Num r87 = f32(self + 0x30);
+                    Num r87 = particle_system::turn_chance(self);
                     f32(v40 + 0x20) = x0 + call_f(f_0012F3C8, 0x2FEA40, 0, Num(-r87), r87);
                     r23 = call_f(f_0012F3C8, 0x2FEA60, 0, Num(0.0f), Num(6.283185f));
-                    int32_t v101 = i32(self + 0x10);
-                    v29 = i32(self + 0x9C) + 1;
+                    int32_t v101 = particle_system::per_burst(self);
+                    v29 = particle_system::room(self) + 1;
                     f32(v40 + 0x24) = r23;
                     v27 = i < v101;
-                    i32(self + 0x9C) = v29;
+                    particle_system::room(self) = v29;
                     if (v27 == 0) break;
                     v27 = v29 < i32(self + 0xA0);
                     if (v27 == 0) break;
@@ -7505,20 +7506,20 @@ static void decomp_002FEAC8(void) {
     Num r11 = x0 - f32(self + 0x94);
     f32(self + 0x94) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x98);
-        int32_t v28 = i32(self + 0x9C);
+        int32_t v27 = particle_system::count(self);
+        int32_t v28 = particle_system::room(self);
         Num r30 = f32(self + 0x94);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F10D0, 0x2FEB70, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
-        i32(self + 0x9C) = v14;
+        particle_system::room(self) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FEBA8, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
             v14 = result();
@@ -7536,8 +7537,8 @@ DECOMP_PORT(002FEAC8, 0)
 static void decomp_002FEBD0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x94) = 0;
-    i32(self + 0x9C) = 0;
+    particle_system::particles(self) = 0;
+    particle_system::room(self) = 0;
     return;
 }
 DECOMP_PORT(002FEBD0, 0)
@@ -7547,12 +7548,12 @@ static void decomp_002FEBE0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x98);
+    int32_t v6 = particle_system::count(self);
     if (v6 == 0) {
-        i32(self + 0x98) = 0;
+        particle_system::count(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FEC04, v6);
-        i32(self + 0x98) = 0;
+        particle_system::count(self) = 0;
     }
     return ret(v7);
 }
@@ -7561,7 +7562,7 @@ DECOMP_PORT(002FEBE0, 0)
 // FadingParticlesGetType
 static void decomp_002FEC18(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FEC18, 0)
 
@@ -7574,7 +7575,7 @@ DECOMP_PORT(002FEC20, 0)
 // FadingParticlesGetCount
 static void decomp_002FEC28(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x94));
+    return ret(particle_system::particles(self));
 }
 DECOMP_PORT(002FEC28, 0)
 
@@ -7582,10 +7583,10 @@ DECOMP_PORT(002FEC28, 0)
 static void decomp_002FEC30(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
-    i32(b) = i32(self + 0x98);
-    int32_t v6 = i32(self + 4);
-    int32_t v7 = i32(self + 0x10);
+    Num r3 = particle_system::bursts_per_step(self);
+    i32(b) = particle_system::count(self);
+    int32_t v6 = particle_system::type(self);
+    int32_t v7 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v7;
     i32(b + 0x10) = v6;
@@ -7596,28 +7597,28 @@ static void decomp_002FEC30(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v11;
     int32_t v16 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v17 = i32(self + 0x34);
-    Num r18 = f32(self + 0x30);
+    Num r18 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v17;
     f32(b + 0x34) = r18;
     i32(b + 0x70) = v16;
-    Num r19 = f32(self + 0x44);
+    Num r19 = particle_system::lifetime(self);
     f32(b + 4) = r19;
-    f32(b + 0x38) = f32(self + 0x4C) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x50);
-    f32(b + 0x3C) = f32(self + 0x54);
-    f32(b + 0x44) = f32(self + 0x58);
-    f32(b + 0x50) = f32(self + 0x5C);
-    f32(b + 0x54) = f32(self + 0x60);
-    f32(b + 0x58) = f32(self + 0x64) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x68);
-    f32(b + 0x48) = f32(self + 0x6C) * f32(self + 0x44);
-    Num r34 = f32(self + 0x70);
+    f32(b + 0x38) = particle_system::drift(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drag(self);
+    f32(b + 0x3C) = particle_system::wind(self);
+    f32(b + 0x44) = particle_system::alpha_change(self);
+    f32(b + 0x50) = particle_system::alpha_first(self);
+    f32(b + 0x54) = particle_system::bright_change(self);
+    f32(b + 0x58) = particle_system::bright_first(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::size_change(self);
+    f32(b + 0x48) = particle_system::size_first(self) * particle_system::lifetime(self);
+    Num r34 = particle_system::turn_change(self);
     i32(b + 0x60) = 0;
     f32(b + 0x4C) = r34;
     i32(b + 0x64) = 0;
-    Num r36 = f32(self + 0x74) * r19;
+    Num r36 = particle_system::turn_first(self) * r19;
     f32(b + 0x48) = r36;
     f32(b + 0x4C) = f32(self + 0x78);
     return ret_f(r36, v17);
@@ -7628,7 +7629,7 @@ DECOMP_PORT(002FEC30, kDiffFloatRet)
 static void decomp_002FED40(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FED40, kDiffFloatRet)
@@ -7641,12 +7642,12 @@ static void decomp_002FED50(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    if (!(f32(self + 0xC) < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+    if (!(particle_system::burst_due(self) < 0.9999999f)) {
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
-            int32_t v29 = i32(self + 0x94);
-            v27 = v29 < i32(self + 0x98);
+            int32_t v29 = particle_system::particles(self);
+            v27 = v29 < particle_system::count(self);
             if (v27 != 0) {
                 int32_t v34 = i32(self + 0x90);
                 for (;;) {
@@ -7655,28 +7656,28 @@ static void decomp_002FED50(void) {
                     int32_t v39 = i32(b + 8);
                     u64(v37) = u64(b);
                     i32(v37 + 8) = v39;
-                    Num r41 = f32(self + 0x20);
-                    Num r42 = f32(self + 0x2C);
+                    Num r41 = particle_system::spread_x(self);
+                    Num r42 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FEE1C, 0, Num(-r41), r41);
-                    f32(v37 + 0xC) = f32(c) * f32(self + 0x14) + x0 * chance;
-                    Num r53 = f32(self + 0x24);
+                    f32(v37 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + x0 * chance;
+                    Num r53 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FEE44, 0, Num(-r53), r53);
-                    f32(v37 + 0x10) = f32(c + 4) * f32(self + 0x18) + x0 * chance2;
-                    Num r64 = f32(self + 0x28);
+                    f32(v37 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + x0 * chance2;
+                    Num r64 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FEE6C, 0, Num(-r64), r64);
                     Num r69 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v37 + 0x10) = f32(v37 + 0x10) + x0 * r42;
                     f32(v37 + 0x14) = r69 * r71 + x0 * chance3;
                     f32(v37 + 0x18) = call_f(f_002114D0, 0x2FEE98);
                     i8(v37 + 0x1C) = call(f_0012F470, 0x2FEEAC, 0, 0, 4);
                     i8(v37 + 0x1E) = 0xFF;
                     i8(v37 + 0x1D) = 0;
-                    v29 = i32(self + 0x94) + 1;
-                    v27 = i < i32(self + 0x10);
-                    i32(self + 0x94) = v29;
+                    v29 = particle_system::particles(self) + 1;
+                    v27 = i < particle_system::per_burst(self);
+                    particle_system::particles(self) = v29;
                     if (v27 == 0) break;
-                    v27 = v29 < i32(self + 0x98);
+                    v27 = v29 < particle_system::count(self);
                     if (v27 == 0) break;
                     v34 = i32(self + 0x90);
                 }
@@ -7697,22 +7698,22 @@ static void decomp_002FEF20(void) {
     Num r11 = x0 - f32(self + 0x8C);
     f32(self + 0x8C) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
         int32_t v27 = i32(self + 0x90);
-        int32_t v28 = i32(self + 0x94);
+        int32_t v28 = particle_system::particles(self);
         Num r30 = f32(self + 0x8C);
-        f32(self + 0xC) = r17 + r22;
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F8280, 0x2FEFC8, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
-        i32(self + 0x94) = v14;
+        particle_system::particles(self) = v14;
         if (v14 > 0) {
-            call(f_0039C890, 0x2FF000, Num(0.5f / ((f32(frame.sp) * f32(self + 0x74) + f32(self + 0x78)) * 0.5f)));
+            call(f_0039C890, 0x2FF000, Num(0.5f / ((f32(frame.sp) * particle_system::turn_first(self) + f32(self + 0x78)) * 0.5f)));
             v14 = result();
             r46 = result_f();
             f32(self + 0x7C) = r46 * 1.442695f;
@@ -7729,7 +7730,7 @@ static void decomp_002FF028(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
     i32(self + 0x8C) = 0;
-    i32(self + 0x94) = 0;
+    particle_system::particles(self) = 0;
     return;
 }
 DECOMP_PORT(002FF028, 0)
@@ -7741,10 +7742,10 @@ static void decomp_002FF038(void) {
     const int32_t self = arg(0);
     int32_t v6 = i32(self + 0x90);
     if (v6 == 0) {
-        i32(self + 0x90) = 0;
+        particle_system::time(self) = 0.0f;
     } else {
         v7 = call(f_0012DC38, 0x2FF05C, v6);
-        i32(self + 0x90) = 0;
+        particle_system::time(self) = 0.0f;
     }
     return ret(v7);
 }
@@ -7753,7 +7754,7 @@ DECOMP_PORT(002FF038, 0)
 // RotatingParticlesGetType
 static void decomp_002FF070(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 4));
+    return ret(particle_system::type(self));
 }
 DECOMP_PORT(002FF070, 0)
 
@@ -7766,7 +7767,7 @@ DECOMP_PORT(002FF078, 0)
 // RotatingParticlesGetCount
 static void decomp_002FF080(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x98));
+    return ret(particle_system::count(self));
 }
 DECOMP_PORT(002FF080, 0)
 
@@ -7774,10 +7775,10 @@ DECOMP_PORT(002FF080, 0)
 static void decomp_002FF088(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r3 = f32(self + 8);
-    i32(b) = i32(self + 0x9C);
-    int32_t v6 = i32(self + 4);
-    int32_t v7 = i32(self + 0x10);
+    Num r3 = particle_system::bursts_per_step(self);
+    i32(b) = particle_system::room(self);
+    int32_t v6 = particle_system::type(self);
+    int32_t v7 = particle_system::per_burst(self);
     f32(b + 8) = r3;
     i32(b + 0xC) = v7;
     i32(b + 0x10) = v6;
@@ -7788,26 +7789,26 @@ static void decomp_002FF088(void) {
     u64(b + 0x18) = u64(self + 0x20);
     i32(b + 0x20) = v11;
     int32_t v16 = i32(self + 0x3C);
-    f32(b + 0x30) = f32(self + 0x2C);
+    f32(b + 0x30) = particle_system::rise(self);
     int32_t v17 = i32(self + 0x34);
-    Num r18 = f32(self + 0x30);
+    Num r18 = particle_system::turn_chance(self);
     i32(b + 0x6C) = v17;
     f32(b + 0x34) = r18;
     i32(b + 0x70) = v16;
-    Num r19 = f32(self + 0x44);
+    Num r19 = particle_system::lifetime(self);
     f32(b + 4) = r19;
-    f32(b + 0x38) = f32(self + 0x48) * 0.101936795f;
-    f32(b + 0x40) = f32(self + 0x4C);
-    f32(b + 0x3C) = f32(self + 0x50);
-    f32(b + 0x44) = f32(self + 0x54);
-    f32(b + 0x50) = f32(self + 0x58) * f32(self + 0x44);
-    f32(b + 0x54) = f32(self + 0x5C);
-    f32(b + 0x58) = f32(self + 0x60) * f32(self + 0x44);
-    f32(b + 0x5C) = f32(self + 0x64);
-    f32(b + 0x48) = f32(self + 0x68) * f32(self + 0x44);
-    f32(b + 0x4C) = f32(self + 0x6C);
-    f32(b + 0x60) = f32(self + 0x70) * f32(self + 0x44);
-    f32(b + 0x64) = f32(self + 0x74);
+    f32(b + 0x38) = particle_system::fall(self) * 0.101936795f;
+    f32(b + 0x40) = particle_system::drift(self);
+    f32(b + 0x3C) = particle_system::drag(self);
+    f32(b + 0x44) = particle_system::wind(self);
+    f32(b + 0x50) = particle_system::alpha_change(self) * particle_system::lifetime(self);
+    f32(b + 0x54) = particle_system::alpha_first(self);
+    f32(b + 0x58) = particle_system::bright_change(self) * particle_system::lifetime(self);
+    f32(b + 0x5C) = particle_system::bright_first(self);
+    f32(b + 0x48) = particle_system::size_change(self) * particle_system::lifetime(self);
+    f32(b + 0x4C) = particle_system::size_first(self);
+    f32(b + 0x60) = particle_system::turn_change(self) * particle_system::lifetime(self);
+    f32(b + 0x64) = particle_system::turn_first(self);
     Num r42 = f32(self + 0x78) * r19;
     f32(b + 0x48) = r42;
     f32(b + 0x4C) = f32(self + 0x7C);
@@ -7819,7 +7820,7 @@ DECOMP_PORT(002FF088, kDiffFloatRet)
 static void decomp_002FF1B0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0xC) = 1.0f;
+    particle_system::burst_due(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002FF1B0, kDiffFloatRet)
@@ -7832,47 +7833,47 @@ static void decomp_002FF1C0(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    Num r23 = f32(self + 0xC);
+    Num r23 = particle_system::burst_due(self);
     if (!(r23 < 0.9999999f)) {
-        v27 = i32(self + 0x10);
+        v27 = particle_system::per_burst(self);
         int32_t i = 0;
         if (v27 > 0) {
-            int32_t v29 = i32(self + 0x98);
-            v27 = v29 < i32(self + 0x9C);
+            int32_t v29 = particle_system::count(self);
+            v27 = v29 < particle_system::room(self);
             if (v27 != 0) {
                 for (;;) {
                     ++i;
-                    int32_t v40 = v29 * 0x28 + i32(self + 0x94);
+                    int32_t v40 = v29 * 0x28 + particle_system::particles(self);
                     int32_t v42 = i32(b + 8);
                     u64(v40) = u64(b);
                     i32(v40 + 8) = v42;
-                    Num r44 = f32(self + 0x20);
-                    Num r45 = f32(self + 0x2C);
+                    Num r44 = particle_system::spread_x(self);
+                    Num r45 = particle_system::rise(self);
                     Num chance = call_f(f_0012F3C8, 0x2FF290, 0, Num(-r44), r44);
-                    f32(v40 + 0xC) = f32(c) * f32(self + 0x14) + chance;
-                    Num r55 = f32(self + 0x24);
+                    f32(v40 + 0xC) = f32(c) * particle_system::keeps_speed_x(self) + chance;
+                    Num r55 = particle_system::spread_y(self);
                     Num chance2 = call_f(f_0012F3C8, 0x2FF2B4, 0, Num(-r55), r55);
-                    f32(v40 + 0x10) = f32(c + 4) * f32(self + 0x18) + chance2;
-                    Num r65 = f32(self + 0x28);
+                    f32(v40 + 0x10) = f32(c + 4) * particle_system::keeps_speed_y(self) + chance2;
+                    Num r65 = particle_system::spread_z(self);
                     Num chance3 = call_f(f_0012F3C8, 0x2FF2D8, 0, Num(-r65), r65);
                     Num r70 = f32(c + 8);
-                    Num r71 = f32(self + 0x1C);
+                    Num r71 = particle_system::keeps_speed_z(self);
                     f32(v40 + 0x10) = f32(v40 + 0x10) + r45;
                     f32(v40 + 0x14) = r70 * r71 + chance3;
                     f32(v40 + 0x18) = call_f(f_002114D0, 0x2FF2FC);
                     i8(v40 + 0x1C) = call(f_0012F470, 0x2FF310, 0, 0, 4);
                     i8(v40 + 0x1E) = 0xFF;
                     i8(v40 + 0x1D) = 0;
-                    Num r87 = f32(self + 0x30);
+                    Num r87 = particle_system::turn_chance(self);
                     f32(v40 + 0x20) = x0 + call_f(f_0012F3C8, 0x2FF330, 0, Num(-r87), r87);
                     r23 = call_f(f_0012F3C8, 0x2FF350, 0, Num(0.0f), Num(6.283185f));
-                    int32_t v101 = i32(self + 0x10);
-                    v29 = i32(self + 0x98) + 1;
+                    int32_t v101 = particle_system::per_burst(self);
+                    v29 = particle_system::count(self) + 1;
                     f32(v40 + 0x24) = r23;
                     v27 = i < v101;
-                    i32(self + 0x98) = v29;
+                    particle_system::count(self) = v29;
                     if (v27 == 0) break;
-                    v27 = v29 < i32(self + 0x9C);
+                    v27 = v29 < particle_system::room(self);
                     if (v27 == 0) break;
                 }
             }
@@ -7889,23 +7890,23 @@ static void decomp_002FF3B8(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r11 = x0 - f32(self + 0x90);
-    f32(self + 0x90) = x0;
+    Num r11 = x0 - particle_system::time(self);
+    particle_system::time(self) = x0;
     if (!(abs(r11) <= 1.1920929e-07f)) {
-        Num r17 = f32(self + 0xC);
-        Num r22 = f32(self + 8);
+        Num r17 = particle_system::burst_due(self);
+        Num r22 = particle_system::bursts_per_step(self);
         if (0.9999999f < r17) {
             Num r25 = r17 - 1.0f;
-            f32(self + 0xC) = r25;
+            particle_system::burst_due(self) = r25;
             r17 = r25;
         }
-        int32_t v27 = i32(self + 0x94);
-        int32_t v28 = i32(self + 0x98);
-        Num r30 = f32(self + 0x90);
-        f32(self + 0xC) = r17 + r22;
+        int32_t v27 = particle_system::particles(self);
+        int32_t v28 = particle_system::count(self);
+        Num r30 = particle_system::time(self);
+        particle_system::burst_due(self) = r17 + r22;
         i32(frame.sp) = 0;
         v14 = call(f_002F10D0, 0x2FF460, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
-        i32(self + 0x98) = v14;
+        particle_system::count(self) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FF498, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
             v14 = result();
@@ -7923,8 +7924,8 @@ DECOMP_PORT(002FF3B8, 0)
 static void decomp_002FF4C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x90) = 0;
-    i32(self + 0x98) = 0;
+    particle_system::time(self) = 0.0f;
+    particle_system::count(self) = 0;
     return;
 }
 DECOMP_PORT(002FF4C0, 0)
@@ -7934,12 +7935,12 @@ static void decomp_002FF4D0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x94);
+    int32_t v6 = particle_system::particles(self);
     if (v6 == 0) {
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     } else {
         v7 = call(f_0012DC38, 0x2FF4F4, v6);
-        i32(self + 0x94) = 0;
+        particle_system::particles(self) = 0;
     }
     return ret(v7);
 }
@@ -8161,7 +8162,7 @@ static void decomp_002FF900(void) {
             }
             --v19;
             if (v19 == -1) {
-                i32(self + 0x9C) = b;
+                particle_system::room(self) = b;
                 goto L2FF998;
             }
         }
@@ -8170,10 +8171,10 @@ static void decomp_002FF900(void) {
             if (v19 == -1) break;
         }
     }
-    i32(self + 0x9C) = b;
+    particle_system::room(self) = b;
 L2FF998:
-    i32(self + 0x94) = v18;
-    i32(self + 0x98) = 0;
+    particle_system::particles(self) = v18;
+    particle_system::count(self) = 0;
     return ret(v15);
 }
 DECOMP_PORT(002FF900, 0)
@@ -8201,7 +8202,7 @@ static void decomp_002FF9B8(void) {
             }
             --v16;
             if (v16 == -1) {
-                i32(self + 0x98) = b;
+                particle_system::count(self) = b;
                 goto L2FFA48;
             }
         }
@@ -8210,10 +8211,10 @@ static void decomp_002FF9B8(void) {
             if (v16 == -1) break;
         }
     }
-    i32(self + 0x98) = b;
+    particle_system::count(self) = b;
 L2FFA48:
     i32(self + 0x90) = v15;
-    i32(self + 0x94) = 0;
+    particle_system::particles(self) = 0;
     return ret(v12);
 }
 DECOMP_PORT(002FF9B8, 0)
@@ -8252,8 +8253,8 @@ static void decomp_002FFA68(void) {
     }
     i32(self + 0xA0) = b;
 L2FFB00:
-    i32(self + 0x98) = v18;
-    i32(self + 0x9C) = 0;
+    particle_system::count(self) = v18;
+    particle_system::room(self) = 0;
     return ret(v15);
 }
 DECOMP_PORT(002FFA68, 0)
@@ -8321,7 +8322,7 @@ static void decomp_002FFBD8(void) {
             }
             --v19;
             if (v19 == -1) {
-                i32(self + 0x9C) = b;
+                particle_system::room(self) = b;
                 goto L2FFC70;
             }
         }
@@ -8330,10 +8331,10 @@ static void decomp_002FFBD8(void) {
             if (v19 == -1) break;
         }
     }
-    i32(self + 0x9C) = b;
+    particle_system::room(self) = b;
 L2FFC70:
-    i32(self + 0x94) = v18;
-    i32(self + 0x98) = 0;
+    particle_system::particles(self) = v18;
+    particle_system::count(self) = 0;
     return ret(v15);
 }
 DECOMP_PORT(002FFBD8, 0)
@@ -8372,7 +8373,7 @@ static void decomp_002FFC90(void) {
     }
     i32(self + 0xA4) = b;
 L2FFD20:
-    i32(self + 0x9C) = v15;
+    particle_system::room(self) = v15;
     i32(self + 0xA0) = 0;
     return ret(v12);
 }
@@ -8452,7 +8453,7 @@ static void decomp_002FFDF0(void) {
     }
     i32(self + 0xA4) = b;
 L2FFE80:
-    i32(self + 0x9C) = v15;
+    particle_system::room(self) = v15;
     i32(self + 0xA0) = 0;
     return ret(v12);
 }
@@ -8521,7 +8522,7 @@ static void decomp_002FFF58(void) {
             }
             --v16;
             if (v16 == -1) {
-                i32(self + 0x9C) = b;
+                particle_system::room(self) = b;
                 goto L2FFFE8;
             }
         }
@@ -8530,10 +8531,10 @@ static void decomp_002FFF58(void) {
             if (v16 == -1) break;
         }
     }
-    i32(self + 0x9C) = b;
+    particle_system::room(self) = b;
 L2FFFE8:
-    i32(self + 0x94) = v15;
-    i32(self + 0x98) = 0;
+    particle_system::particles(self) = v15;
+    particle_system::count(self) = 0;
     return ret(v12);
 }
 DECOMP_PORT(002FFF58, 0)
@@ -10749,7 +10750,7 @@ DECOMP_PORT(00302DB8, kDiffFloatRet)
 // GenericParticlesReset
 static void decomp_00302E20(void) {
     Frame frame(0x40);
-    int32_t v5 = i32(0x3D94D4);
+    int32_t v5 = particle_lists::generic_count();
     int32_t i = 0;
     if (v5 > 0) {
         v5 = 0x18;
@@ -10758,7 +10759,7 @@ static void decomp_00302E20(void) {
             ++i;
             call_at(i32(i32(v15) + 0xC), 0x302E70, v15);
             v5 = 0x18;
-            if (i >= i32(0x3D94D4)) break;
+            if (i >= particle_lists::generic_count()) break;
         }
     }
     return ret(v5);
@@ -10770,7 +10771,7 @@ static void decomp_00302E98(void) {
     Frame frame(0x50);
     int32_t i = 0;
     Num r11 = call_f(f_002114D0, 0x302EBC);
-    int32_t v12 = i32(0x3D94D4);
+    int32_t v12 = particle_lists::generic_count();
     if (v12 > 0) {
         v12 = 0x18;
         for (;;) {
@@ -10778,7 +10779,7 @@ static void decomp_00302E98(void) {
             ++i;
             call_at(i32(i32(v21) + 0x14), 0x302EF4, v21, r11);
             v12 = 0x18;
-            if (i >= i32(0x3D94D4)) break;
+            if (i >= particle_lists::generic_count()) break;
         }
     }
     return ret(v12);
@@ -10788,17 +10789,17 @@ DECOMP_PORT(00302E98, kDiffNoResult)
 // GenericParticlesFree
 static void decomp_00302F20(void) {
     Frame frame(0x50);
-    int32_t v5 = i32(0x3D94D4);
+    int32_t v5 = particle_lists::generic_count();
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
             int32_t v15 = i * 0x18;
             i8(v15 + 0x4AE6C8) = 0;
             int32_t v19 = i32(v15 + 0x4AE6D8);
-            int32_t v20 = i32(0x3D94D4);
+            int32_t v20 = particle_lists::generic_count();
             if (v19 != 0) {
                 call_at(i32(i32(v19) + 8), 0x302F88, v19, 3);
-                v20 = i32(0x3D94D4);
+                v20 = particle_lists::generic_count();
             }
             ++i;
             v5 = i < v20;
@@ -10806,7 +10807,7 @@ static void decomp_00302F20(void) {
             if (v5 == 0) break;
         }
     }
-    i32(0x3D94D4) = 0;
+    particle_lists::generic_count() = 0;
     return ret(v5);
 }
 DECOMP_PORT(00302F20, kDiffNoResult)
@@ -10814,7 +10815,7 @@ DECOMP_PORT(00302F20, kDiffNoResult)
 // WeatherParticlesReset
 static void decomp_00302FC0(void) {
     Frame frame(0x10);
-    int32_t v3 = i32(0x3D94D8);
+    int32_t v3 = particle_lists::fading();
     call_at(i32(i32(v3) + 0xC), 0x302FE0, v3);
     int32_t v12 = i32(0x3D94DC);
     int32_t v13 = i32(v12);
@@ -10846,7 +10847,7 @@ DECOMP_PORT(00303018, 0)
 static void decomp_00303028(void) {
     Frame frame(0x20);
     Num r6 = call_f(f_002114D0, 0x30303C);
-    int32_t v9 = i32(0x3D94D8);
+    int32_t v9 = particle_lists::fading();
     call_at(i32(i32(v9) + 0x14), 0x303058, v9, r6);
     int32_t v18 = i32(0x3D94DC);
     int32_t v19 = i32(v18);
@@ -10861,12 +10862,12 @@ static void decomp_00303080(void) {
     int32_t v5 = i32(0x3D94DC);
     if (v5 != 0) v11 = call_at(i32(i32(v5) + 8), 0x3030AC, v5, 3);
     i32(0x3D94DC) = 0;
-    int32_t v15 = i32(0x3D94D8);
+    int32_t v15 = particle_lists::fading();
     if (v15 == 0) {
-        i32(0x3D94D8) = 0;
+        particle_lists::fading() = 0;
     } else {
         v11 = call_at(i32(i32(v15) + 8), 0x3030D0, v15, 3);
-        i32(0x3D94D8) = 0;
+        particle_lists::fading() = 0;
     }
     return ret(v11);
 }
@@ -10917,14 +10918,14 @@ DECOMP_PORT(00303158, 0)
 static void decomp_00303160(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    int32_t v8 = i32(0x3D94E0);
+    int32_t v8 = particle_lists::queued();
     int32_t v10 = v8 * 4;
     if (v8 >= 0x10) {
         call(f_002F00B8, 0x303190);
-        v8 = i32(0x3D94E0);
+        v8 = particle_lists::queued();
         v10 = v8 * 4;
     }
-    i32(0x3D94E0) = v8 + 1;
+    particle_lists::queued() = v8 + 1;
     i32(v10 + 0x4AE788) = self;
     return ret(0x4AE788);
 }
@@ -10936,18 +10937,18 @@ static void decomp_003031C8(void) {
     int32_t i = 0;
     i32(0x3D94D0) = 0;
     call(f_002F0B50, 0x3031F8);
-    int32_t v14 = i32(0x3D94D4);
+    int32_t v14 = particle_lists::generic_count();
     if (v14 <= 0) {
-        i32(0x3D94E0) = 0;
+        particle_lists::queued() = 0;
     } else {
         for (;;) {
             int32_t v23 = i32(i * 0x18 + 0x4AE6D8);
             ++i;
             call_at(i32(i32(v23) + 0x2C), 0x303234, v23);
             call(f_00308560, 0x303240);
-            v14 = i < i32(0x3D94D4);
+            v14 = i < particle_lists::generic_count();
             if (v14 == 0) {
-                i32(0x3D94E0) = 0;
+                particle_lists::queued() = 0;
                 break;
             }
         }
@@ -10960,7 +10961,7 @@ DECOMP_PORT(003031C8, kDiffNoResult)
 static void decomp_00303280(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x30329C, 0x4AE6C8, 0, 0xC0);
-    i32(0x3D94D4) = 0;
+    particle_lists::generic_count() = 0;
     return ret(v7);
 }
 DECOMP_PORT(00303280, kDiffNoResult)
@@ -11236,11 +11237,11 @@ static void decomp_003036C8(void) {
     int32_t v18;
     int32_t v28;
     int32_t i = 0;
-    if (i32(0x3D94D4) > 0) {
+    if (particle_lists::generic_count() > 0) {
         for (;;) {
             v18 = i * 0x18;
             int32_t v23 = call(f_003A7AB8, 0x30371C, self, v18 + 0x4AE6C8, 0x10);
-            int32_t v27 = i32(0x3D94D4);
+            int32_t v27 = particle_lists::generic_count();
             if (v23 == 0) {
                 v28 = v18 + 0x4AE6C8;
                 return ret(v28);

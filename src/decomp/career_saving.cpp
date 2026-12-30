@@ -6,6 +6,7 @@
 // Called by: career_run, career_choice, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/page.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0012DC30(void), f_00270C10(void), f_00271420(void), f_00271490(void), f_00271500(void);
@@ -340,7 +341,7 @@ DECOMP_PORT(00382CB8, 0)
 static void decomp_00382CC0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x42E6C0;
+    page::kind(self) = 0x42E6C0;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(00382CC0, 0)
@@ -349,7 +350,7 @@ DECOMP_PORT(00382CC0, 0)
 static void decomp_00382CD8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x14) = 0x3ED4F8;
+    page::kind(self) = 0x3ED4F8;
     if ((b & 1) == 0) return ret(0x3ED4F8);
     return tail(f_0012DC30, self);
 }
@@ -408,10 +409,10 @@ DECOMP_PORT(00382DE0, kDiffFloatRet)
 static void decomp_00382E08(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v10 = call(f_002979A8, 0x382E2C, self + 0x1C, self + 0x20, i32(self), i32(self + 4));
-    Num r22 = f32(self + 0x20) - to_float(i32(self + 0xC));
+    int32_t v10 = call(f_002979A8, 0x382E2C, self + 0x1C, self + 0x20, page::left(self), page::top(self));
+    Num r22 = f32(self + 0x20) - to_float(page::height(self));
     f32(self + 0x28) = r22;
-    f32(self + 0x24) = f32(self + 0x1C) + to_float(i32(self + 8)) * f32(self + 0x18);
+    f32(self + 0x24) = f32(self + 0x1C) + to_float(page::width(self)) * f32(self + 0x18);
     return ret_f(r22, v10);
 }
 DECOMP_PORT(00382E08, kDiffFloatRet)

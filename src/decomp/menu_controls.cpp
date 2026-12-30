@@ -10,6 +10,7 @@
 // Called by: menu_race, car_viewer, menu_extras.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_00119428(void), f_00137568(void), f_001376A8(void), f_00137750(void), f_001377C0(void), f_00137838(void);
@@ -29,14 +30,14 @@ static void decomp_002A8FB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     call(f_002AADE8, 0x2A8FCC, self);
-    call(f_00137750, 0x2A8FE0, i32(0x3D7534), 0x415860 /* "digital_braking" */, self + 4);
-    call(f_00137750, 0x2A8FF4, i32(0x3D7534), 0x415870 /* "digital_throttle" */, self);
-    call(f_00137750, 0x2A9008, i32(0x3D7534), 0x415888 /* "force_feedback" */, self + 8);
-    call(f_00137940, 0x2A901C, i32(0x3D7534), 0x415898 /* "nonlinear_steering" */, self + 0x10);
-    call(f_00137940, 0x2A9030, i32(0x3D7534), 0x4158B0 /* "steer_dead_spot" */, self + 0xC);
-    call(f_00137940, 0x2A9044, i32(0x3D7534), 0x4158C0 /* "steer_dampening" */, self + 0x14);
-    call(f_00137940, 0x2A9058, i32(0x3D7534), 0x4158D0 /* "throttle_overshoot" */, self + 0x1C);
-    return tail(frame, f_00137940, i32(0x3D7534), 0x4158E8 /* "brake_overshoot" */, self + 0x18);
+    call(f_00137750, 0x2A8FE0, menu_state::save_file(), 0x415860 /* "digital_braking" */, self + 4);
+    call(f_00137750, 0x2A8FF4, menu_state::save_file(), 0x415870 /* "digital_throttle" */, self);
+    call(f_00137750, 0x2A9008, menu_state::save_file(), 0x415888 /* "force_feedback" */, self + 8);
+    call(f_00137940, 0x2A901C, menu_state::save_file(), 0x415898 /* "nonlinear_steering" */, self + 0x10);
+    call(f_00137940, 0x2A9030, menu_state::save_file(), 0x4158B0 /* "steer_dead_spot" */, self + 0xC);
+    call(f_00137940, 0x2A9044, menu_state::save_file(), 0x4158C0 /* "steer_dampening" */, self + 0x14);
+    call(f_00137940, 0x2A9058, menu_state::save_file(), 0x4158D0 /* "throttle_overshoot" */, self + 0x1C);
+    return tail(frame, f_00137940, menu_state::save_file(), 0x4158E8 /* "brake_overshoot" */, self + 0x18);
 }
 DECOMP_PORT(002A8FB0, kDiffNoResult)
 
@@ -44,14 +45,14 @@ DECOMP_PORT(002A8FB0, kDiffNoResult)
 static void decomp_002A9080(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    call(f_001376A8, 0x2A90AC, i32(0x3D7534), 0x415860 /* "digital_braking" */, i32(self + 4));
-    call(f_001376A8, 0x2A90C0, i32(0x3D7534), 0x415870 /* "digital_throttle" */, i32(self));
-    call(f_001376A8, 0x2A90D4, i32(0x3D7534), 0x415888 /* "force_feedback" */, i32(self + 8));
-    call(f_001378A8, 0x2A90E8, i32(0x3D7534), 0x415898 /* "nonlinear_steering" */, Num(f32(self + 0x10)));
-    call(f_001378A8, 0x2A90FC, i32(0x3D7534), 0x4158B0 /* "steer_dead_spot" */, Num(f32(self + 0xC)));
-    call(f_001378A8, 0x2A9110, i32(0x3D7534), 0x4158C0 /* "steer_dampening" */, Num(f32(self + 0x14)));
-    call(f_001378A8, 0x2A9124, i32(0x3D7534), 0x4158D0 /* "throttle_overshoot" */, Num(f32(self + 0x1C)));
-    return tail(frame, f_001378A8, i32(0x3D7534), 0x4158E8 /* "brake_overshoot" */, Num(f32(self + 0x18)));
+    call(f_001376A8, 0x2A90AC, menu_state::save_file(), 0x415860 /* "digital_braking" */, i32(self + 4));
+    call(f_001376A8, 0x2A90C0, menu_state::save_file(), 0x415870 /* "digital_throttle" */, i32(self));
+    call(f_001376A8, 0x2A90D4, menu_state::save_file(), 0x415888 /* "force_feedback" */, i32(self + 8));
+    call(f_001378A8, 0x2A90E8, menu_state::save_file(), 0x415898 /* "nonlinear_steering" */, Num(f32(self + 0x10)));
+    call(f_001378A8, 0x2A90FC, menu_state::save_file(), 0x4158B0 /* "steer_dead_spot" */, Num(f32(self + 0xC)));
+    call(f_001378A8, 0x2A9110, menu_state::save_file(), 0x4158C0 /* "steer_dampening" */, Num(f32(self + 0x14)));
+    call(f_001378A8, 0x2A9124, menu_state::save_file(), 0x4158D0 /* "throttle_overshoot" */, Num(f32(self + 0x1C)));
+    return tail(frame, f_001378A8, menu_state::save_file(), 0x4158E8 /* "brake_overshoot" */, Num(f32(self + 0x18)));
 }
 DECOMP_PORT(002A9080, kDiffNoResult)
 
@@ -622,7 +623,7 @@ static void decomp_002AA408(void) {
     i32(0x4A8190) = self;
     int32_t v7 = i32(self);
     int32_t v11 = call_at(i32(v7 + 0x64), 0x2AA430, self, v7);
-    i32(0x3D7534) = v11;
+    menu_state::save_file() = v11;
     call(f_00137838, 0x2AA450, v11, 0x415D18 /* "controller_layout" */, 0x3D7538);
     int32_t v25 = call(f_00119428, 0x2AA45C, 0);
     return tail(frame, f_003A778C, 0x4A8198, v25);
@@ -640,7 +641,7 @@ DECOMP_PORT(002AA478, kDiffNoResult)
 static void decomp_002AA490(void) {
     Frame frame(0x70);
     int32_t v119;
-    int32_t v7 = i32(0x3D7534);
+    int32_t v7 = menu_state::save_file();
     call(f_001377C0, 0x2AA4D0, v7, 0x415D18 /* "controller_layout" */, i32(0x3D7538));
     call(f_00137568, 0x2AA4E8, v7, 0x415D58 /* "throttle2" */, 0x415D68 /* "JB Up" */);
     call(f_00137568, 0x2AA500, v7, 0x415D70 /* "braking2" */, 0x415D80 /* "JB Down" */);
@@ -719,7 +720,7 @@ DECOMP_PORT(002AA970, 0)
 // ControlsForget
 static void decomp_002AA9C0(void) {
     i32(0x4A8190) = 0;
-    i32(0x3D7534) = 0x13;
+    menu_state::save_file() = 0x13;
     return ret(0x4B0000);
 }
 DECOMP_PORT(002AA9C0, kDiffNoResult)
@@ -782,22 +783,22 @@ DECOMP_PORT(002AAAD0, 0)
 static void decomp_002AAAD8(void) {
     Frame frame(0x60);
     call(f_0013D3A0, 0x2AAAF4);
-    i32(0x3D7534) = 8;
+    menu_state::save_file() = 8;
     call(f_002AA490, 0x2AAB00);
     call(f_002A8FB0, 0x2AAB08, frame.sp);
-    i32(0x3D7534) = 9;
+    menu_state::save_file() = 9;
     call(f_002AA490, 0x2AAB14);
     call(f_002A8FB0, 0x2AAB1C, frame.sp);
-    i32(0x3D7534) = 0xA;
+    menu_state::save_file() = 0xA;
     call(f_002AA490, 0x2AAB28);
     call(f_002A8FB0, 0x2AAB30, frame.sp);
-    i32(0x3D7534) = 0xB;
+    menu_state::save_file() = 0xB;
     call(f_002AA490, 0x2AAB3C);
     call(f_002A8FB0, 0x2AAB44, frame.sp);
-    i32(0x3D7534) = 0xC;
+    menu_state::save_file() = 0xC;
     call(f_002AA490, 0x2AAB50);
     int32_t v47 = call(f_002A8FB0, 0x2AAB58, frame.sp);
-    i32(0x3D7534) = 0x13;
+    menu_state::save_file() = 0x13;
     return ret(v47);
 }
 DECOMP_PORT(002AAAD8, kDiffNoResult)
