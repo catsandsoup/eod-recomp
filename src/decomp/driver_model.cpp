@@ -1798,15 +1798,13 @@ DECOMP_PORT(00237708, kDiffNoResult)
 
 // DronesDraw
 static void decomp_00237750(void) {
-    const int32_t d = arg(3);
-    return tail(f_0023AF50, sound_manager::manager(), kKeep, kKeep, d);
+    return tail(f_0023AF50, sound_manager::manager());
 }
 DECOMP_PORT(00237750, kDiffNoResult)
 
 // DronesDrawShadows
 static void decomp_00237760(void) {
-    const int32_t d = arg(3);
-    return tail(f_0023B360, sound_manager::manager(), kKeep, kKeep, d);
+    return tail(f_0023B360, sound_manager::manager());
 }
 DECOMP_PORT(00237760, kDiffNoResult)
 

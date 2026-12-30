@@ -2585,12 +2585,11 @@ static void decomp_0023AD98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    const int32_t d = arg(3);
     sound_manager::asked_class(self) = c;
     sound_manager::asked_file(self) = b;
     sound_manager::is_answered(self) = 0;
     for (;;) {
-        call(f_00335988, 0x23ADC0, 0x19, kKeep, kKeep, d);
+        call(f_00335988, 0x23ADC0, 0x19);
         if (sound_manager::is_answered(self) != 0) {
             int32_t v17 = sound_manager::answer(self);
             call(f_00335CE8, 0x23ADDC);
@@ -2667,10 +2666,9 @@ DECOMP_PORT(0023AE10, 0)
 static void decomp_0023AF50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     int32_t v10 = 0;
     sound_manager::stops_answering(self) = 1;
-    int32_t v13 = call(f_00335988, 0x23AF80, 0x32, kKeep, kKeep, d);
+    int32_t v13 = call(f_00335988, 0x23AF80, 0x32);
     int32_t v16 = sound_manager::dying_count(self);
     if (v16 > 0) {
         for (;;) {
@@ -2855,10 +2853,9 @@ DECOMP_PORT(0023B208, 0)
 static void decomp_0023B290(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     int32_t v10 = 0;
     sound_manager::stops_answering(self) = 1;
-    int32_t v13 = call(f_00335988, 0x23B2C0, 0x32, kKeep, kKeep, d);
+    int32_t v13 = call(f_00335988, 0x23B2C0, 0x32);
     int32_t v16 = sound_manager::dying_count(self);
     if (v16 > 0) {
         for (;;) {
@@ -2897,11 +2894,10 @@ DECOMP_PORT(0023B330, kDiffFloatRet)
 static void decomp_0023B360(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     int32_t v12;
     sound_manager::waits(self) = 1;
     for (;;) {
-        call(f_00335988, 0x23B380, 0x32, kKeep, kKeep, d);
+        call(f_00335988, 0x23B380, 0x32);
         v12 = sound_manager::waits(self);
         if (v12 == 0) return ret(v12);
     }
