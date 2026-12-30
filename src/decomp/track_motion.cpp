@@ -1668,4 +1668,4 @@ static void decomp_00227A18(void) {
     }
     return ret_f(r16, v10);
 }
-DECOMP_PORT_INSIDE(00227A18, kDiffFloatRet)
+DECOMP_PORT_INSIDE(00227A18, kDiffFloatRet | kDiffNoResult)
