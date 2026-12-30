@@ -28,6 +28,7 @@
 #include <queue>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace open_world_ai {
 namespace {

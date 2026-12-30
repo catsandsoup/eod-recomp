@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../../../src/netplay_hooks.h"
@@ -147,6 +148,8 @@ std::vector<DisplayMode> g_mode_cache;  // platform_list_resolutions
 bool g_mode_cache_valid = false;
 std::atomic<int> g_refresh_hz{-1};  // -1 = not read since the last WM_DISPLAYCHANGE
 
+bool g_focus_lost = false;  // platform_pump stops the controllers' motors: a message can arrive while their lock is held
+
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (overlay_wndproc(h, msg, wp, lp)) return 0;  // the in-game menu
     switch (msg) {
@@ -200,6 +203,10 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSKEYUP:
         g_keys[wp & 255] = false;
         break;
+    case WM_SYSCOMMAND:
+        // Alt or F10 alone would open the window menu, whose own loop stops the game until the next key. Alt+Space still opens it.
+        if ((wp & 0xFFF0) == SC_KEYMENU && lp != ' ') return 0;
+        break;
     case WM_KEYDOWN:
         if ((wp == VK_ESCAPE || wp == VK_F5) && getenv("EOD_EDITOR_MAP_TEST")) {
             g_quit = true;
@@ -225,7 +232,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             ReleaseCapture();
             ClipCursor(nullptr);
             overlay_focus_lost();
-            for (int p = 0; p < 4; ++p) platform_pad_rumble(p, 0, 0);
+            g_focus_lost = true;
         }
         break;
     case WM_KILLFOCUS:
@@ -233,7 +240,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         ReleaseCapture();
         ClipCursor(nullptr);
         overlay_focus_lost();
-        for (int p = 0; p < 4; ++p) platform_pad_rumble(p, 0, 0);
+        g_focus_lost = true;
         return 0;
     }
     return DefWindowProcA(h, msg, wp, lp);
@@ -348,6 +355,7 @@ bool platform_pump() {
         TranslateMessage(&m);
         DispatchMessageA(&m);
     }
+    if (std::exchange(g_focus_lost, false)) for (int p = 0; p < 4; ++p) platform_set_vibration(p, 0, 0);
     if (g_wave) {
         EnterCriticalSection(&g_audio_cs);
         audio_pump();
