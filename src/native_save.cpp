@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,7 +12,13 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <thread>
 #include <unordered_map>
+#if defined(_WIN32)
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "career_upgrades.h"
@@ -180,23 +187,24 @@ bool write_atomic_bytes(const std::string &path, const void *data, size_t size, 
         return false;
     }
     bool ok = (size == 0) || (std::fwrite(data, 1, size, f) == size);
+    if (std::fflush(f) != 0) ok = false;
+#if defined(_WIN32)
+    if (_commit(_fileno(f)) != 0) ok = false;
+#else
+    if (fsync(fileno(f)) != 0) ok = false;  // on the disk before it replaces the old one: a power cut leaves one whole save
+#endif
     if (std::fclose(f) != 0) ok = false;
     if (!ok) {
         fs::remove(host_path(tmp_path), ec);
         err = "failed writing " + tmp_path;
         return false;
     }
-#if defined(_WIN32)
-    // On Windows std::filesystem::rename fails on some filesystems if destination exists?
-    // MoveFileExW via rename on NTFS replaces in C++20 MSVC/libstdc++, but remove on error fallback is unsafe.
-    // std::filesystem::rename in modern Windows C++20 performs atomic Replace/Move.
-#endif
-    fs::rename(host_path(tmp_path), target, ec);
-    if (ec) {
-        ec.clear();
-        fs::remove(target, ec);
-        ec.clear();
+    // Never delete the target to make room: if the second try failed too, both the old and the new save would be gone.
+    // A virus scanner can hold the old file for a moment on Windows, so try a few times.
+    for (int tries = 0; tries < 10; ++tries) {
         fs::rename(host_path(tmp_path), target, ec);
+        if (!ec) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     if (ec) {
         std::error_code rm_ec;

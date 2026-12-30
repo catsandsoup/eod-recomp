@@ -7,6 +7,7 @@
 //   5. Extended garage entries round-trip cleanly through JSON.
 #include "native_save.h"
 
+#undef NDEBUG  // the checks are asserts; a release build would drop them
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -303,6 +304,36 @@ void test_legacy_hscm_auto_migrate_without_iconsys(const fs::path &tmp) {
     std::cout << "PASS: test_legacy_hscm_auto_migrate_without_iconsys\n";
 }
 
+// A save that cannot be put in place leaves what was there alone. An empty folder in the way refuses the rename on every system.
+void test_refused_replace_keeps_what_was_there(const fs::path &tmp) {
+    const fs::path profile = tmp / "refused" / "saves" / "profile.json";
+    fs::create_directories(profile);
+    std::string err;
+    assert(!native_save::write_profile_file(host_path_utf8(profile), native_save::ProfileData{}, err));
+    assert(!err.empty() && fs::exists(profile));
+    std::cout << "PASS: test_refused_replace_keeps_what_was_there\n";
+}
+
+// Half a file (power cut) and an empty one are put aside, never read as a new Career and never deleted.
+void test_cut_off_profile_is_put_aside(const fs::path &tmp) {
+    const fs::path profile = tmp / "cut" / "saves" / "profile.json";
+    std::string err;
+    native_save::ProfileData good;
+    good.has_career = true;
+    good.money = 4321;
+    const std::string text = native_save::serialize_json(good, err);
+    for (const size_t size : {text.size() / 2, size_t{0}}) {
+        fs::create_directories(profile.parent_path());
+        std::ofstream(profile, std::ios::binary) << text.substr(0, size);
+        native_save::ProfileData out;
+        bool quarantined = false;
+        std::string aside;
+        assert(!native_save::read_profile_file(host_path_utf8(profile), out, quarantined, aside, err));
+        assert(quarantined && fs::file_size(host_path(aside)) == size);
+    }
+    std::cout << "PASS: test_cut_off_profile_is_put_aside\n";
+}
+
 }  // namespace
 
 int main() {
@@ -315,6 +346,9 @@ int main() {
     test_human_edit_overrides_binary();
     test_corrupt_json_quarantine(tmp);
     test_legacy_hscm_auto_migrate_without_iconsys(tmp);
+
+    test_refused_replace_keeps_what_was_there(tmp);
+    test_cut_off_profile_is_put_aside(tmp);
 
     fs::remove_all(tmp, ec);
     std::cout << "ALL NativeSave tests PASSED\n";

@@ -1,6 +1,7 @@
 // Exercise the real SPU2 mixer without devices or disc data. Including the
 // implementation keeps the mixer internals out of the production public API.
 #include "../runtime/iop/spu2.cpp"
+#undef NDEBUG  // the checks are asserts; a release build would drop them
 #include <cassert>
 
 bool g_log_enabled[LOG_CAT_COUNT]{};
@@ -84,6 +85,7 @@ int main() {
   // (Core 0/1 Voice 2..23), NOT on Stream Channel 1. It MUST be strictly silent
   // at menu_music_volume=0 even while sfx_volume=100, music_volume=100, and even if in_race=true.
   constexpr uint32_t kMenuSongSsa=0x050000;
+  g_config.menu_music_volume=0;
   assert(sample_voice(0,5,kMenuSongSsa,kMenuSongSsa,false,false,false,false,true)==0);
   assert(sample_voice(1,3,kMenuSongSsa,kMenuSongSsa,false,false,false,true,true)==0);
   // Raising menu_music_volume scales song.sfx proportionally and independently of sfx_volume & music_volume.
