@@ -21,7 +21,7 @@ extern "C" {
 // ---- Recompiled originals (config/hle.txt `wrap` entries) ----
 void f_00119888_orig(void);
 void f_00119F40_orig(void);
-void f_00270C10_orig(void);
+void port_00270C10(void);
 void f_001C31A0_orig(void);
 void f_0023C400_orig(void);
 void f_0023C8D0_orig(void);
@@ -1444,7 +1444,7 @@ extern "C" {
 
 void eod_hud_00119888(void)   { diff_run(0x00119888, decomp_00119888, f_00119888_orig); }
 void eod_hud_00119F40(void)   { diff_run(0x00119F40, decomp_00119F40, f_00119F40_orig); }
-void eod_menu_00270C10(void)  { diff_run(0x00270C10, decomp_00270C10, f_00270C10_orig); }
+void eod_menu_00270C10(void)  { diff_run(0x00270C10, decomp_00270C10, port_00270C10); }
 void eod_cam_001C31A0(void)   { diff_run(0x001C31A0, decomp_001C31A0, f_001C31A0_orig); }
 void eod_audio_0023C400(void) { diff_run(0x0023C400, decomp_0023C400, f_0023C400_orig); }
 void eod_audio_0023C8D0(void) { diff_run(0x0023C8D0, decomp_0023C8D0, f_0023C8D0_orig); }

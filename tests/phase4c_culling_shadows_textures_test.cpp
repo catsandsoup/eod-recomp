@@ -79,7 +79,7 @@ void test_widescreen_frustum_all_assets() {
                 CHECK(std::isfinite(fb.inv_cos_half) && fb.inv_cos_half >= 1.0f);
                 CHECK(std::isfinite(fb.inv_cos_guard_ratio) && fb.inv_cos_guard_ratio > 1.0f);
 
-                // Verify guardband clip ratio 0x4CD384 matches f_0034E530_orig formula
+                // Verify guardband clip ratio 0x4CD384 matches port_0034E530 formula
                 const double half = std::atan(double(fb.tan_half));
                 const double guard_half = std::atan(double(fb.tan_half) * 6.3984375);
                 const float expected_guard_ratio = float(std::cos(half) / std::cos(guard_half));

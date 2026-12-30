@@ -1,6 +1,7 @@
 // What stands on the screen during a race: overlays, countdown, messages, places and boxes.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00101510(void), f_00101618(void), f_00101C00(void), f_00101F18(void), f_001023E0(void), f_00102488(void), f_00102808(void);
@@ -5878,7 +5879,7 @@ static void decomp_0011F1E8(void) {
     if (i32(0x3C4B38) != 0) {
         call(f_0034D5C0, 0x11F264);
         call(f_0033ECB0, 0x11F26C, 0);
-        call(f_0034D8A0, 0x11F288, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x11F288, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034E530, 0x11F2AC, Num(1.0f), Num(1000.0f), Num(1.4398968f));
         call(f_00297A88, 0x11F2B4, frame.sp);
         call(f_0034D7D0, 0x11F2BC, frame.sp);

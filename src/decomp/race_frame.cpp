@@ -1,6 +1,7 @@
 // What happens once a frame of a race, in order.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00118348(void), f_00118800(void), f_00118820(void), f_00119280(void), f_00119290(void), f_0011C148(void), f_0011F1E8(void);
@@ -2338,7 +2339,7 @@ static void decomp_0020F168(void) {
     i32(0x495C9C) = i32(0x495C9C) + 1;
     call(f_00226710, 0x20F1D0);
     call(f_00212988, 0x20F1D8);
-    call(f_0034D8A0, 0x20F1EC, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+    call(f_0034D8A0, 0x20F1EC, 0, 0, view::screen_width(), view::screen_height());
     call(f_0034D988, 0x20F1F4, 3);
     call(f_00353958, 0x20F200, i32(0x3D1A74) < 3);
     if (i32(0x3D1A74) > 0) {
@@ -2351,7 +2352,7 @@ static void decomp_0020F168(void) {
     }
     call(f_00353958, 0x20F240, 1);
     i32(0x3D1A78) = 0;
-    if (i32(0x3D1A74) != 1) call(f_0034D8A0, 0x20F264, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+    if (i32(0x3D1A74) != 1) call(f_0034D8A0, 0x20F264, 0, 0, view::screen_width(), view::screen_height());
     if (b != 0) call_at(b, 0x20F274);
     int32_t v89 = (int32_t)(call(f_003377A8, 0x20F27C) - v25);
     f32(0x3D1AF8) = to_float(v89) * 0.001f;

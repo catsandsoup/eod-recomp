@@ -67,4 +67,17 @@ Decide with the owner:
 Check for each move: `EOD_DIFF` compares guest memory and cannot see moved data. Before moving a type, record reference runs through the accessors (same inputs, same random seed; positions, damage, points, results) and compare after. Then races on three tracks at 24, 80 and 128 cars, split-screen, one online race, and an old save.
 
 ## Findings
-None yet. One line each: question number, answer, evidence.
+One line each: question number, answer, evidence.
+From `0x234000` up (sound, announcer, text, menus, paint, Career, effects, drawing):
+- 1: 76 files outside `src/decomp/` read guest memory. Of this range they use mostly the Career save (`career_upgrades.h`, `hle_career.cpp`), the paint design (`hle_paintkit.cpp`), the text queue, textures and draw lists (`native_world.cpp`, `render_queue.cpp`, `native_texstate.cpp`). Hooks that read a caller's registers: `Shown` / `show_return` in the ports show where.
+- 2, only old room, nothing real behind them. The game stops (`Panic` `331DF0`) past: 256 widget styles, the window and widget-group tables, 24 track effects, 2 ring fires, 256 sounds waiting to be deleted, the part catalogue, the credits table. It prints a line and leaves the thing out past: 256 things that burn, 32 barrels, 4/8/8/8/16 firework spewers, systems, lists, effects and sources, overlapping Eves of one rank. It leaves it out without a word past: 512 fixed shadows, 384 shadow casters, 10 kinds of car with lights. The particle queue draws at once when it holds 16.
+- 2, more: 128 accidents in the announcer's list, 8 particle systems from files, 8 lights on the screen, 6 dares on a page, 8 pages in one saved byte, 4 players picking a car, 99 rank films. Numbers for each: comments tagged `[limit]` in `src/decomp/layout/`.
+- 3, whole copies: the event the announcer talks about (0x20 bytes, `0x3D7220` to `0x4A15A8`), an accident into its facts (0x78, `0x3D6068`), a widget style (0x60), a car's skin and tuning into the garage (`career_save.h`), a design into the paint save (`paint.h`).
+- 3, objects inside objects: widgets inside pages and pages on the stack of the menu function that runs them; a canvas inside a window and the paint shop; a condition and a state of the car inside each owned car. Lists hold addresses of all of these.
+- 3, a later car moves into the slot of a sold one in the garage, so a slot number is no name for a car.
+- 3, save and disc: Career save `0xE7C` bytes tag `Crer` version 2; paint save and `CANV` pictures version 1; ghosts, records and dares in the options file. The byte layout is in `career_save.h`, `paint.h`, `canvas.h`, `menus.h`.
+- 4: the ports of this range run on the game's thread. Other threads see only finished packets, textures and mixed sound. Not checked with a thread checker.
+- 5, stale values the original depends on: `359070` and `2B8280` hand on registers they never set (nobody reads the result); empty virtual functions return what the last call left (`27ACC8`, `27AD28`). A port must not give those a meaning.
+- 5, order: the announcer walks its 540 nodes in table order and the first of the best score speaks; the particle and flare queues draw in the order they were filled.
+- 6: one generator, `RngNextFloat01` / `RngNextRange` / `RngNextSignedFloat` with a stream number. 0 effects, flares, water, drones, particles, some cameras; 1 menus and Career lists; 2 backdrops and cheats; 3 the race AI; 4 race rules, arena, chickens and car set-up; 5 the announcer; 6 cameras, crowd, ground contact. Only 3 and 4 (and 6 through ground contact) can change a race; 0, 1, 2 and 5 may differ between players.
+

@@ -13,7 +13,11 @@ EEState g_ee{};
 uint8_t *g_ram;
 extern "C" {
 void f_0035FC40();
-void f_0035FC40_orig();
+void f_0035FC40_orig(), f_00360BD8_orig(), f_00365618_orig(), f_00365878_orig();
+void port_0035FC40() { f_0035FC40_orig(); }
+void port_00365878() { f_00365878_orig(); }
+void f_00360BD8() { f_00360BD8_orig(); }
+void f_00365618() { f_00365618_orig(); }
 void f_00389500();
 void f_003896E8();
 void f_003B1BD0() { std::abort(); }
@@ -59,7 +63,7 @@ int main() {
                 auto input = g_ee;
                 std::array<uint8_t,256> reference;
                 std::memset(g_ram + packet, 0xa5, reference.size());
-                f_0035FC40_orig();
+                port_0035FC40();
                 const auto count = R[2].ud[0], lo = g_ee.lo.ud[0], hi = g_ee.hi.ud[0];
                 std::memcpy(reference.data(), g_ram + packet, reference.size());
                 g_ee = input;

@@ -28,7 +28,7 @@
 #include "platform/presentation.h"
 #include "vfs/custom_map.h"
 
-extern "C" void f_0034E530_orig();
+extern "C" void port_0034E530();
 extern uint64_t kernel_vblank_count();
 struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 extern LodViewCounts g_lod_view;  // src/hle_lod.cpp
@@ -362,7 +362,7 @@ extern "C" void f_0034E530() {
                      fov_deg, double(xscale), double(base), ee_r32(0x3DD660), ee_r32(0x3DD64C), ee_r32(0x3DD650));
     }
 
-    f_0034E530_orig();
+    port_0034E530();
 
     if (apply_main_3d) {
         // Restore unscaled base FOV at 0x4CD488 so NearFarScale (0x34E4D8) and

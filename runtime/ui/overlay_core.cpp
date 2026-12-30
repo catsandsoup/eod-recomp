@@ -1,3 +1,4 @@
+#include "../core/original_menus.h"
 #include "../../src/play_stats.h"
 #include "../../src/added_car_files.h"
 #include "../../src/mod_tracks.h"
@@ -4338,7 +4339,7 @@ frontend::Input gather_input(bool &toggled) {
         if (f.toggle) { toggled = true; continue; }
         const bool in_gameplay = netplay::session().event_active() ||
             (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
-        if (!g_open && !paint_studio::Studio::instance().is_open() && in_gameplay && (f.pressed & PAD_START) && !(f.held & PAD_SELECT)) {
+        if (!g_open && !paint_studio::Studio::instance().is_open() && in_gameplay && !original_menus_for_test() && (f.pressed & PAD_START) && !(f.held & PAD_SELECT)) {
             if (g_menu) g_menu->set_quick_rail(true);
             toggled = true;
             continue;
@@ -5079,7 +5080,7 @@ void overlay_frame() {
     }
     // The original main menu never stands uncovered: whatever closed the hub there (F1, Back, a failed start), it returns.
     static int uncovered = 0;
-    uncovered = g_available && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
+    uncovered = g_available && !original_menus_for_test() && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
                 session_main_menu_idle() && !netplay::session().event_starting() ? uncovered + 1 : 0;
     if (uncovered >= 3) { uncovered = 0; session_return_to_hub(); }
     if (g_available && g_resumed_invite) {
@@ -5117,6 +5118,7 @@ void overlay_frame() {
     }
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
+    if (original_menus_for_test()) toggled = false;  // Start belongs to the original pause menu
     if (g_pause_asked.exchange(false) && !g_open && g_menu->over_race() && !g_menu->watches_seats()) toggled = true;  // split-screen has its own page for this
     if (!paint_studio::Studio::instance().is_open()) {
         std::string act_id;

@@ -1,6 +1,7 @@
 // The scene of a race: views of the players, options, and what the ground is made of.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00101468(void), f_001120D8(void), f_00115B10(void), f_001185D8(void), f_00119290(void), f_0012E870(void), f_00137750(void);
@@ -700,8 +701,8 @@ static void decomp_00211398(void) {
     const int32_t e = arg(4);
     const int32_t f = arg(5);
     int32_t v5 = b >= 2 ? 2 : 1;
-    int32_t v7 = i32(0x3DC978);
-    int32_t v12 = i32(0x3DC97C);
+    int32_t v7 = view::screen_width();
+    int32_t v12 = view::screen_height();
     int32_t v27 = quotient(v7, quotient(b + v5 - 1, v5)) * modulo(self, quotient(b + v5 - 1, v5));
     i32(c) = v27;
     i32(d) = quotient(v12, v5) * quotient(self, quotient(b + v5 - 1, v5));

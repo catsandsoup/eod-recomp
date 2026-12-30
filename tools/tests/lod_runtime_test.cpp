@@ -43,7 +43,7 @@ extern "C" void port_0020F4A0_cars(VisualCarTraversal *) { std::abort(); }
 extern "C" void port_0021C370_cars(VisualCarTraversal *) { std::abort(); }
 namespace native { bool enabled() { return false; } }
 bool diff_in_original_side() { return false; }
-extern "C" void f_0034E308_orig() { simulate_original(); }
+extern "C" void port_0034E308() { simulate_original(); }
 extern "C" void port_00212B58() { uint32_t u=MEM_LW(0x495d58); std::memcpy(&distance_seen,&u,4); simulate_original(); }
 extern "C" void f_00212B58();
 uint8_t g_scratchpad[0x4000];                     // hle_draw_distance.cpp (DrawDistance off here)

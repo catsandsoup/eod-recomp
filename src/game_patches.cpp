@@ -10,6 +10,7 @@
 //
 // EOD_POKE=addr=value,... (hex, 32-bit words) writes arbitrary words every
 // vblank (testing patches).
+#include "../runtime/core/original_menus.h"
 #include "match_hooks.h"
 #include "../runtime/core/host_file.h"
 #include <atomic>
@@ -191,10 +192,11 @@ void apply_car_looks() {
 
 // The game applies its display mode (at start from its settings, and from the
 // Options screen): the forced mode replaces the one asked for.
+extern "C" void port_0034D328(void);  // src/decomp/view.cpp
 extern "C" void f_0034D328(void) {
     const int aspect = forced_aspect();
     if (aspect >= 0) g_ee.r[4].sd[0] = aspect != 0;
-    f_0034D328_orig();
+    port_0034D328();
     // The retail setter hardcodes 0.75 for all wide modes. Its vertical
     // scale stays 1.0: only retail letterbox mode reduces both axes.
     if (aspect > 0) ee_w32(kAspectScale, fbits(projection_x_scale(aspect)));
@@ -754,7 +756,7 @@ void game_patches_vblank() {
     s_suppressed_pad0_buttons = 0;
     const bool in_unified_gameplay = g_ram &&
         (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
-    if ((netplay_hooks::event_active && netplay_hooks::event_active()) || in_unified_gameplay) {
+    if ((netplay_hooks::event_active && netplay_hooks::event_active()) || (in_unified_gameplay && !original_menus_for_test())) {
         // Suppress native PS2 freeze-pause (PAD_START) during online races and Unified Front-End
         // gameplay; START opens Screen D Quick Pause Rail instead.
         s_suppressed_pad0_buttons |= PAD_START;

@@ -27,8 +27,8 @@
 extern "C" {
 void f_003652A8_orig(void);
 void f_003654E0_orig(void);
-void f_00365308_orig(void);
-void f_00365578_orig(void);
+void port_00365308(void);
+void port_00365578(void);
 }
 
 namespace {
@@ -104,14 +104,14 @@ extern "C" void f_003654E0(void) { diff_run(0x003654E0, blend_select, f_003654E0
 // 0x365308 is a float function (cvt.w.s of bias * 16 - 1000): the original runs, the feed gets the
 // value it stored (its rounding is the EE's own).
 extern "C" void f_00365308(void) {
-    f_00365308_orig();
+    port_00365308();
     publish();
 }
 
 // 0x365578 resets the state block (sel 1, K 0, MXL 1, 0x365308(1.0), dirty 0x1FFFFF): the
 // original runs, the feed gets what it stored.
 extern "C" void f_00365578(void) {
-    f_00365578_orig();
+    port_00365578();
     publish();
 }
 

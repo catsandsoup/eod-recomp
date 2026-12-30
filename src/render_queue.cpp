@@ -49,10 +49,10 @@ void f_0034C9C0_orig(void);
 void f_0034C930_orig(void);
 void f_0034C860_orig(void);
 void f_0034AF98_orig(void);
-void f_0034C828_orig(void);
-void f_0034C8C0_orig(void);
-void f_0034D1F8_orig(void);
-void f_0034D088_orig(void);
+void port_0034C828(void);
+void port_0034C8C0(void);
+void port_0034D1F8(void);
+void port_0034D088(void);
 
 // Called through their public symbols so wrappers (traces, LOD, nested diff checks) still apply.
 void f_0034E308(void);  // FrustumTestSphere(centre*, clip_out*, depth_out*; f12 radius) -> visible
@@ -584,22 +584,22 @@ extern "C" void f_0034CC98(void) { diff_run(0x0034CC98, submit_static, f_0034CC9
 // Retain the generated guest allocation and teardown for Original and D2.
 extern "C" void f_0034D1F8(void) {
     release_adaptive_queues();
-    f_0034D1F8_orig();
+    port_0034D1F8();
 }
 extern "C" void f_0034D088(void) {
     release_adaptive_queues();
-    f_0034D088_orig();
+    port_0034D088();
 }
 extern "C" void f_0034C828(void) {
     if (adaptive_enabled()) {
         reset_adaptive_queues();
         sw(kPoolCount, 0);
     }
-    f_0034C828_orig();
+    port_0034C828();
 }
 extern "C" void f_0034C8C0(void) {
     const bool last_layer = reg64(4) == 9;
-    f_0034C8C0_orig();
+    port_0034C8C0();
     if (last_layer) reset_adaptive_queues();
 }
 

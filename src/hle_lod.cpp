@@ -22,7 +22,7 @@ extern "C" void f_0021C6E0_orig();
 // read by src/hle_camera.cpp (EOD_CAMERA_TRACE)
 struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 LodViewCounts g_lod_view{};
-extern "C" void f_0034E308_orig();
+extern "C" void port_0034E308();
 extern "C" void port_00212B58(void);
 float eod_draw_distance();
 void eod_draw_distance_native_fog(float source);
@@ -319,7 +319,7 @@ extern "C" void f_0034E308() {
     const float radius=g_ee.fpr[12].f;
     float xyz[3]{};
     if (log && ram(centre,12)) for (unsigned i=0;i<3;++i) xyz[i]=loadf(centre+i*4);
-    f_0034E308_orig();
+    port_0034E308();
     if (log) {
         ++lines;
         // Optional native outputs can be unwritten on early rejection: label

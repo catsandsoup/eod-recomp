@@ -24,7 +24,7 @@ void f_0033ECB8_orig(void);
 void f_003653F8_orig(void);
 void f_00365428_orig(void);
 void f_00365540_orig(void);
-void f_00360E18_orig(void);
+void port_00360E18(void);
 }
 
 namespace native_texstate {
@@ -107,7 +107,7 @@ extern "C" void f_00365540(void) { diff_run(0x00365540, render_flags_commit, f_0
 // 200.0 (0x43480000), end 1000.0 (0x447A0000), 0.5 (0x3F000000). The original runs; the feed
 // gets the values it stored.
 extern "C" void f_00360E18(void) {
-    f_00360E18_orig();
+    port_00360E18();
     native::ee_fog_colour(MEM_LW(kFogColour));
     uint32_t u[3] = {MEM_LW(kFogStart), MEM_LW(kFogEnd), MEM_LW(kFogDensity)};
     float f[3];

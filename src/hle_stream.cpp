@@ -10,6 +10,7 @@
 #include "funcs.h"
 #include "mod_cars.h"
 #include "mod_tracks.h"
+extern "C" void port_002C1A20(void), port_002C2188(void);  // src/decomp/
 
 namespace {
 bool env_allows_fast_boot() {
@@ -67,7 +68,7 @@ void f_002C1A20(void) {
         static uint64_t burst_start_us = 0, last_call_us = 0, last_draw_us = 0;
         if (should_skip_progress_draw(burst_start_us, last_call_us, last_draw_us)) return;
     }
-    f_002C1A20_orig();
+    port_002C1A20();
 }
 
 // Front-end/menu archive loading progress callback (0x002C2188):
@@ -76,7 +77,7 @@ void f_002C2188(void) {
         static uint64_t burst_start_us = 0, last_call_us = 0, last_draw_us = 0;
         if (should_skip_progress_draw(burst_start_us, last_call_us, last_draw_us)) return;
     }
-    f_002C2188_orig();
+    port_002C2188();
 }
 
 // TimerGetMs (0x00337718):

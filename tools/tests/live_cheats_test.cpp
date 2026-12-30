@@ -101,7 +101,7 @@ extern "C" void f_001671E8() {}
 bool battle_bots_is_ai_slot(uint32_t) { return false; }
 extern "C" void f_0017DFA8() { g_ee.r[2].ud[0] = 0; }
 extern "C" void f_0034D328();
-extern "C" void f_0034D328_orig() {
+extern "C" void port_0034D328() {
     const uint32_t mode = g_ee.r[4].uw[0];
     MEM_SW(0x3dd660, mode);
     MEM_SW(0x3dd658, mode ? 0x3f400000 : 0x3f800000);

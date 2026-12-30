@@ -515,7 +515,53 @@ What happens past them: "stops" = the game ends with a message, "ignored" = the 
 
 - `0x114CE8`, `0x20E360`, `0x20EBE8` hold patched code inside the original; their ports are written by hand.
 - A port must keep `setup_fix()` wherever the original calls `eod_setup_fix`: it moves the race setup above the original car limit. The parity test does not see it missing.
-- Drawing (`0x210000` up) is to be replaced by native Plume calls, not ported function by function (CLAUDE.md, VU/GS elimination).
+
+From `0x234000` on, everything that is the game's own is C++, except the functions listed here. `src/decomp_score.h` counts each part (`decomp_score` tool), and the head of each file in `src/decomp/` says what it does, which files and settings it reads, its memory, limits, state and callers.
+
+| Part | Range | C++ of all | Fields named | Files in `src/decomp/` |
+|---|---|---|---|---|
+| Radar | `381D40-382380` | 5 of 5 | 36 % | radar |
+| Driver's body | `234470-2377A8` | 16 of 16 | 1 % | driver_model |
+| Sound, crowd, race music | `2377A8-23E7B8`, `267CB8-2694F0` | 288 of 288 | 28 % | sound, voices, crowd, race_music |
+| Announcer | `23E7B8-267CB8` | 608 of 608 | 42 % | announcer, announcer_* |
+| Text, widgets, pictures | `2694F0-2A0CF0` | 1004 of 1004 | 23 % | ui_*, widgets*, dialogs, fonts, pictures, backdrops, drawing_flat |
+| Menus | `2A0CF0-2CDD08`, `2DAAD8-2DC000` | 1089 of 1089 | 12 % | menu_*, car_viewer, records, cheats, loading_screen, unlocks, credits |
+| Paint shop | `2CDD08-2DAAD8` | 363 of 363 | 28 % | paint_shop, custom_cars |
+| Career | `2DC000-2E7000`, `3694D0-381D40`, `382380-388800` | 878 of 878 | 9 % | career_*, town*, dealer, upgrades, bets, car_parts, tutorial, home_challenges, menu_video, effects_career |
+| Effects | `2E7000-30AD28`, `311100-31C2C0`, `327588-32E7F8` | 953 of 955 | 14 % | effects, smoke, debris, skid_marks, particle*, flares, effect_*, flipbooks, car_shadows, texture_effects, fireworks, line_draw, track_effects, track_shadows, fences, car_flags, debug_shapes |
+| Water | `31C2C0-327588` | 82 of 82 | 3 % | water. Never used: nothing calls `0x326188`, which would make it |
+| Drawing | `33EB30-359F60` | 470 of 472 | 24 % | graphics_setup, canvas, images, model_render, view, textures, movie_images, mesh_strips, world_draw, texture_convert |
+| **Not done: packets for the old graphics chip** | `359F60-367020` | 251 of 257 are C++ | 5 % | chip_video, chip_textures, chip_shapes, chip_packets. To be deleted with the chip, not kept; each head says what is drawn and from what data |
+
+"C++ of all" is "matches the original"; "Fields named" is how much is understood, and both have to be told. It is the share of memory accesses (stack left out) in those files that go through a named accessor of `src/decomp/layout/`. Function names: every one from `0x234000` up has one that says what it does, in `config/symbols.txt` and above the port.
+
+### Naming from `0x234000` up
+- Finished: every file in the table above, function names and head of the file; the older ports `decomp_graphics_env`, `decomp_session_eve`, `career_upgrades`, `hle_career`, `native_*`, `render_*`, `hle_stream` were read against the code and need no new names.
+- Field headers in `src/decomp/layout/`: radar, view, model, texture, canvas, draw_state, sound, music, announcer, widget, page, window, menus, car_view, paint, career_save, career_pages, particles, effects, track_effects, fireworks, water.
+- Not named yet, largest first: pages that live on the stack of their menu function (dealer, results, podium, points, players, dares), the parts catalogue and car tables of the Career, particle drawers, flames and exhaust, skid marks, flags on cars, water cells, texture cache.
+- Names that lied and were turned round: 55 "Init" that take an object apart (they put the method table back first, which looks like making one) and 4 "Destroy" that make one. A function that sets the table and tests bit 0 of its second argument is a destructor.
+- Field names are not guesses: a field nobody could explain is `unknown_XX`. Read the writer before trusting a name; `accident_force` looked like seconds until its writer was read.
+
+The score shows 25 more as open in "Text, widgets, pictures" and 1 in "Drawing" (`34656C`): they are second halves of functions the recompiler cut in two, and nothing calls them.
+
+Left original, with the reason:
+- `2EF6E0`: ribbon of a skid mark, runs on the second processor. The drawing is native (`src/native_effects_imm.cpp`).
+- `2EFF68`, `359478`: wait for the chip to finish a transfer. `347364`: one empty word.
+- `35A9A0`, `35AC20`, `35C3F8`, `35EA18`, `35EA70`, `35EA90`: interrupt handlers and switches.
+- Console code, out of scope: `32E7F8-33EB30` (start, memory card, files), `367020-3694D0` (movies, streams), `388800` up (libraries).
+
+Hardly tested by `decomp_parity_test` (a random world seldom reaches their end): announcer 257310, 267188; menus and Career 295370 2955B0 296508 274268 27AEA0 27B078 292890 28CDF0 28D008 28D180 294D68 29FFA8 2C84F0 2C8BB8 2BBDC0 2D3B98 2D6650 2D6748 2DAAD8 2E4560 37C250 37C300 37C8E8 387788 388220; drawing 33FFD8 345E40 3462D0 3465E8 34B818 34B968 34CA70 34CBE8 34CD10 34D088 350210 352D28 352E70 353140 353568 3539B8 353E00 354D90 354EE0 3557D8 355DA8 355E20 355E90 355ED0 356228 356558 356BF8 3591D0; effects 2E7BB8 2EC280 2ECF18 2EF128 2F0B50 2F3060 300728 300828 300B50 300C50 300F78 301078 3013A0 3014A0 3017C8 3018C8 305750 311510 32BF90 32C918; sound 239F18 23A3F8 23A5E0 23A948 23AAF0 23AD98 23B020 23B360 23D1F8 23D3A8 267CB8 267E00 268660; chip 359FC8 35A938 35B278 35C360 35E948 361C98 364A18 3656E0 365A00 365B70 366868.
+
+Faults seen on the way, not fixed here:
+- `src/career_upgrades.h:93` calls garage +0x14 `active_car_idx`; it is "has his first car" and stays 1. `Garage_GetActiveCarIndex()` (`src/play_stats_watch.cpp:182`, `src/hle_paintkit.cpp:334,372,1379`) therefore always means slot 1. The driven slot is `0x4AAFD4`.
+- Copies nobody builds: `src/session_start 2.cpp`, `runtime/ui/dares_page 2.cpp`, `runtime/ui/play_ui 2.cpp`, `tests/session_start_test 2.cpp`.
+
+What the parity test cannot see, and what found it:
+- A callee missing from the argument table (`replace` lines have no original to analyse): `2F10D0` got one value of seven, so particles did not move. `EOD_DIFF` found it.
+- Native hooks that read a caller's private registers or its saved return address. Ports set them with `Shown` / `show_return` (`lang.h`); without it the ground and the cars vanished. When a hook reads `g_ee.r[16]` to `r[23]`, check its callers.
+- Loops that wait for an interrupt need `wait_turn()`; 64-bit writes to chip registers must stay one write.
+- `EOD_DIFF` never ends on a function that waits for a file or runs a menu; leave those out.
+- `EOD_ORIG` with one wide range also turns off older native drawing and is no fair comparison; list only the ports in question.
 
 ## What was checked live (2026-12-30, this Mac, picture seen unless said)
 | Setup | Cars | Result |

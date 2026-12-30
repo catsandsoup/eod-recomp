@@ -27,8 +27,8 @@ bool battle_driver_is_free_cam() {return false;}  // gauges hide only for the fr
 extern "C" void f_00119888();
 extern "C" void f_00119F40();
 extern "C" void f_0011DC30();
-extern "C" void f_00381D40_orig() {}  // minimap/blip originals: not exercised here
-extern "C" void f_00382228_orig() {}
+extern "C" void port_00381D40() {}  // minimap/blip originals: not exercised here
+extern "C" void port_00382228() {}
 extern "C" void port_0011DC30() {
     g_ee.fpr[0].f = readf(0x003c4310 + g_ee.r[4].uw[0]*24 + 8);
     g_ee.r[4].uw[0] *= 24;

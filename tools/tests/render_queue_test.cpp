@@ -193,10 +193,10 @@ extern "C" void f_0034C9C0_orig() { std::abort(); }
 extern "C" void f_0034C930_orig() { std::abort(); }
 extern "C" void f_0034C860_orig() { std::abort(); }
 extern "C" void f_0034AF98_orig() { std::abort(); }
-extern "C" void f_0034C828_orig() { std::abort(); }
-extern "C" void f_0034C8C0_orig() { std::abort(); }
-extern "C" void f_0034D088_orig() { MEM_SW(kPoolPointer, 0); }
-extern "C" void f_0034D1F8_orig() {
+extern "C" void port_0034C828() { std::abort(); }
+extern "C" void port_0034C8C0() { std::abort(); }
+extern "C" void port_0034D088() { MEM_SW(kPoolPointer, 0); }
+extern "C" void port_0034D1F8() {
     MEM_SW(kPoolPointer, kRecordPool + 0x10000);
     std::memset(g_ram + kGuestBuckets, 0, 0x1000);
 }

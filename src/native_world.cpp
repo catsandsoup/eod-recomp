@@ -49,7 +49,7 @@ void f_00223800_orig(void);
 void f_00326168_orig(void);
 void f_00325728_orig(void);
 void f_00325E40_orig(void);
-void f_00326188_orig(void);
+void port_00326188(void);
 void f_00326188(void);
 
 // Called through their public symbols so wrappers (traces, diagnostics, nested diffs) still apply.
@@ -1083,6 +1083,6 @@ extern "C" void f_00326188(void) {
     const int32_t views = lw(0x439858);
     const bool lift = split_parity() && views >= 2;
     if (lift) sw(0x439858, 1);
-    f_00326188_orig();
+    port_00326188();
     if (lift) sw(0x439858, (uint32_t)views);
 }

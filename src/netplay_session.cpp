@@ -5321,7 +5321,7 @@ uint16_t Session::menu_buttons() {
     // Pulse Confirm until the main selection actually exits its input loop.
     if (!netplay_hooks::main_selection_active) return 0;
     // Unified PLAY Hub offline/Career launch while native Main Menu selection loop is already running:
-    // pulse Confirm so f_00270C10_orig() exits and caller 0x002A16D8 dispatches the armed transition.
+    // pulse Confirm so port_00270C10() exits and caller 0x002A16D8 dispatches the armed transition.
     if (session_transition_pending()) {
         const uint32_t c = d.inject_count++;
         return ((c % 6) < 2) ? 0x4000 : 0;

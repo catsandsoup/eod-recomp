@@ -1,6 +1,7 @@
 // hle_movie.cpp - MoviePlay(name): plays data\video\<name>.pss with the
 // ezmpegstr player (libmpeg + IPU).  With EOD_SKIP_MOVIES=1 movies are
 // skipped the same way the game skips them when it is short of memory.
+#include "../runtime/core/original_menus.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -39,7 +40,7 @@ void f_003670C8(void) {
         skip = atoi(env_skip) != 0;
     } else if (editor_test_startup::state().enabled()) {
         skip = true;
-    } else if (!pad_script_frame_exact()) {
+    } else if (!pad_script_frame_exact() && !original_menus_for_test()) {
         skip = g_config.fast_boot && g_config.skip_intros && !g_movie_asked;
     }
     char name[256];
@@ -131,7 +132,7 @@ static void editor_trace_native_publication(unsigned call, const char *where) {
         valid_master ? ee_r32(master + 8) : 0, valid_master ? ee_r32(master + 12) : 0);
 }
 
-void f_0033EC78_orig(void);
+void port_0033EC78(void);
 void f_0033EC78(void) {
     EOD_ZONE_SCOPED_N("ee.frame_wait");
     const bool race_loop = g_ee.r[31].uw[0] == 0x0011412C;
@@ -139,7 +140,7 @@ void f_0033EC78(void) {
     static unsigned traced_calls = 0;
     const unsigned trace_call = trace && race_loop ? ++traced_calls : 0;
     if (trace_call && trace_call <= 160) editor_trace_native_publication(trace_call, "before");
-    f_0033EC78_orig(); // includes 35C3F8: FrameWaitVblank/DrawDone and display publication
+    port_0033EC78(); // includes 35C3F8: FrameWaitVblank/DrawDone and display publication
     if (race_loop) netplay::session().race_frame();
     if (trace_call && trace_call <= 160) editor_trace_native_publication(trace_call, "after");
     if (editor_test_startup::state().enabled() && g_editor_native_frame.frame_published(race_loop)) {

@@ -21,6 +21,7 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "core/original_menus.h"
 #include "funcs.h"
 #include "gs/gs.h"
 #include "hle_showroom.h"
@@ -56,8 +57,8 @@
 #include <vector>
 
 extern "C" {
-void f_002D5760_orig(void);
-void f_0034E8D0_orig(void);
+void port_002D5760(void);
+void port_0034E8D0(void);
 void f_002E2EC8(void);  // CareerGetActiveGarageSlot() -> slot index
 void f_002E2F00(void);  // CareerSetHubExitFlag(int)
 void f_0035C3F8(void);  // FrameWaitVblank (also drives overlay_frame + live_link_pump)
@@ -73,7 +74,7 @@ void f_0034D5C0(void);  // begin render frame
 void f_0034D8A0(void);  // ViewportSet(x, y, w, h)
 void f_0034D988(void);  // RenderLayerMode(2)
 void f_00297A88(void);  // MenuCameraInit(mat48*) -> R=I, t=(0, 0, -365.0f)
-void f_0034E530_orig(void);  // Retail ProjectionSetPerspective(near, far, horizontal fov_rad)
+void port_0034E530(void);  // Retail ProjectionSetPerspective(near, far, horizontal fov_rad)
 void f_0034D7D0(void);  // CameraSetMatrix(mat48*)
 void f_00294D40(void);  // MenuGetCurrentScreen() -> screen* (+0x30 fade alpha)
 void f_002AE250(void);  // model_control::Render(mc*) -> car, wheels, extras, paint.mod bay, shopshad
@@ -458,7 +459,7 @@ void render_paint_garage_3d_frame(uint32_t mc) {
     // viewport. Studio expresses the vertical angle. The retail matrix and
     // native feed apply the aspect correction, so convert exactly once.
     const float horizontal_rad=2.f*std::atan(std::tan(vertical_rad*.5f)*(4.f/3.f));
-    guest_call_f3(f_0034E530_orig, 0.5f, 1000.0f, horizontal_rad);
+    guest_call_f3(port_0034E530, 0.5f, 1000.0f, horizontal_rad);
     guest_call(f_0034D7D0, cam_mat);
     if (patched_alpha || patched_node) {
         guest_call(f_002AE250, mc);
@@ -1081,8 +1082,10 @@ extern "C" void f_002D4698(void) {
 // Because legacy MenuRun's "car_model" widget init is skipped, we trigger model_control's own
 // loader (mc+0x70/0x74 "mid" + f_002AE248 -> f_002AFB18) to load %s.car/low1.mod into mc+0x44
 // and paintkit.res/paint.mod into mc+0x6C without touching mc+0x10 (null widget ptr).
+extern "C" void f_002D5180_orig(void);
 extern "C" void f_002D5180(void) {
     if (!g_ram) return;
+    if (original_menus_for_test()) { f_002D5180_orig(); return; }
 
     sync_studio_game_data_root();
 
@@ -1171,7 +1174,7 @@ extern "C" void f_002D5180(void) {
         }
     }
 
-    LOG(LOG_CORE, "[PAINT_STUDIO] returning to f_002D5760_orig teardown (vehicle_id=%u, slot=%d)", vehicle_id, garage_slot);
+    LOG(LOG_CORE, "[PAINT_STUDIO] returning to port_002D5760 teardown (vehicle_id=%u, slot=%d)", vehicle_id, garage_slot);
 }
 
 // f_002D5760(): wraps retail PaintShopRun so f_002D4278 loads paintkit.res/paint.mod + car,
@@ -1180,7 +1183,7 @@ extern "C" void f_002D5180(void) {
 extern "C" void f_002D5760(void) {
     if (!g_ram) return;
 
-    f_002D5760_orig();
+    port_002D5760();
 
     // Clear Sweeny's Garage reopen & hub-exit flags so returning to CareerRun doesn't auto-reopen.
     ee_w32(kSweenyReopenFlag, 0u);
@@ -1188,7 +1191,7 @@ extern "C" void f_002D5760(void) {
     ee_w32(kCareerAbortFlag, 0u);
     ee_w32(kHubExitPending, 0u);
 
-    // Homebase has been reloaded by f_002DDFB8 inside f_002D5760_orig(); bind newly saved liveries.
+    // Homebase has been reloaded by f_002DDFB8 inside port_002D5760(); bind newly saved liveries.
     eod_paintkit_restore_all();
     LOG(LOG_CORE, "[PAINT_STUDIO] exited retail Paint Garage cleanly to Homebase");
 }
@@ -1199,7 +1202,7 @@ extern "C" void f_0034E8D0(void) {
     if (paint_studio::Studio::instance().is_open() || (g_ram && ee_r32(kTemplateCtrlPtr) != 0u)) {
         g_ee.r[4].ud[0] = 0;
     }
-    f_0034E8D0_orig();
+    port_0034E8D0();
 }
 
 namespace native_garage {

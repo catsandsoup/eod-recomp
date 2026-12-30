@@ -21,7 +21,7 @@
 #include <string>
 
 extern "C" {
-void f_002D58E8_orig(void);
+void port_002D58E8(void);
 void eod_paintkit_restore_all(void);
 }
 
@@ -62,7 +62,7 @@ extern "C" void f_002D58E8(void) {
         }
         std::fprintf(stderr, "[CAREER_EVE] entering Eve %u\n", eve);
         const EEState saved = g_ee;
-        f_002D58E8_orig();
+        port_002D58E8();
         eod_paintkit_restore_all();
         g_ee = saved;
         const EEState saved_eve = g_ee;
@@ -71,7 +71,7 @@ extern "C" void f_002D58E8(void) {
         g_ee = saved_eve;
         std::fprintf(stderr, "[CAREER_EVE] Eve %u returned to the Career driver\n", eve);
     }
-    f_002D58E8_orig();
+    port_002D58E8();
     eod_paintkit_restore_all();
 }
 
