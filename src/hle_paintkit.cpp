@@ -593,6 +593,7 @@ void tick_live_link_inputs() {
 }
 
 bool fill_world_state(eod::live_link::WorldStateSnapshot &out) {
+    if (!g_ram) return false;  // the page that asks for the disc: no game yet
     update_fps_sample();
     const auto &studio = paint_studio::Studio::instance();
     const bool ov_open = overlay_menu_open();

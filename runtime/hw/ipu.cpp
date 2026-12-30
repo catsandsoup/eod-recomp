@@ -886,7 +886,6 @@ void ipu_write32(uint32_t off, uint32_t v) {
         g_ctrl &= ~(CTRL_ECD | CTRL_SCD);
         g_cmd = v;
         uint32_t op = v >> 28;
-        LOG(LOG_HW, "IPU command %08x", v);
         if (op == 0) {  // BCLR
             in_clear();
             g_bp = v & 0x7F;

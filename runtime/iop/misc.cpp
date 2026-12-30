@@ -1,5 +1,6 @@
 // misc.cpp - small IOP services: iopheap, multitap, Logitech USB devices.
 #include <cstring>
+#include <map>
 
 #include "../core/log.h"
 #include "../platform/pad_script.h"
@@ -15,6 +16,26 @@ uint32_t rd32(const uint8_t *p) {
 void wr32(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
 
 bool g_tap_opened;
+
+// Blocks the game took from the heap, and those it gave back. The film player takes the same sizes for every film.
+struct HeapBlock { uint32_t size; bool used; };
+std::map<uint32_t, HeapBlock> g_heap_blocks;
+
+uint32_t heap_take(uint32_t size) {
+    size = (size + 63) & ~63u;
+    auto best = g_heap_blocks.end();
+    for (auto it = g_heap_blocks.begin(); it != g_heap_blocks.end(); ++it)
+        if (!it->second.used && it->second.size >= size && (best == g_heap_blocks.end() || it->second.size < best->second.size)) best = it;
+    if (best == g_heap_blocks.end()) best = g_heap_blocks.emplace(iop_alloc(size), HeapBlock{size, true}).first;
+    best->second.used = true;
+    return best->first;
+}
+bool heap_give_back(uint32_t address) {
+    const auto it = g_heap_blocks.find(address);
+    if (it == g_heap_blocks.end() || !it->second.used) return false;
+    it->second.used = false;
+    return true;
+}
 }  // namespace
 
 bool iop_port_has_multitap(unsigned port) {
@@ -32,14 +53,18 @@ void iop_misc_init() {
         switch (c.fno) {
         case 1: {
             uint32_t size = rd32(buf);
-            uint32_t a = iop_alloc(size);
+            uint32_t a = heap_take(size);
             LOG(LOG_IOP, "AllocIopHeap(%u) = %08x", size, a);
             wr32(buf, a);
             return 4;
         }
-        case 2:
-            wr32(buf, 0);
+        case 2: {
+            const uint32_t a = rd32(buf);
+            const bool known = heap_give_back(a);
+            LOG(LOG_IOP, "FreeIopHeap(%08x)%s", a, known ? "" : ": not a block in use");
+            wr32(buf, known ? 0 : uint32_t(-1));
             return 4;
+        }
         default:
             WARN("iopheap fno %u not implemented", c.fno);
             wr32(buf, 0);
