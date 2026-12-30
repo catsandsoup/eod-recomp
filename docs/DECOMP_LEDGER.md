@@ -321,8 +321,8 @@ A trailer is a full car object from the same setup `0x185470`: mass, engine, gea
 
 ## Next, in this order (2026-12-30)
 Owner rule: any wild setup must work whenever someone builds it, and the setup screen offers only what works. The owner's words for the goal: every function triggered in every type of race and race setup decompiled, so mods are flawless.
-1. The rest of the race code: the functions below `0x210000` that still run in races, then what affects a race in `0x222000`-`0x234000` (moving track objects, weapon balls, object properties). Drawing, sound output, files and console library get native replacements, not ports. The owner has not confirmed this scope in so many words.
-2. Weakly tested ports ("thin" in `eod_decomp_parity_test`): cases that reach their branches.
+1. Done 2026-12-30: every function below `0x234000` is C++ or listed with its reason ("Everything below `0x234000`, part by part"). The rest of the game from `0x234000` up is the other decompile chat's work.
+2. Done 2026-12-30: 14 ports stay hardly tested, listed with the reason in the same section.
 3. Setups, each proven live offline and online: role, side and car model as free choices (50 attacking buses against 150 survivors in Detention, 127 Moth survivors against one human); chain race with 16 people in 8 pairs; a copied Trailer Race where every vehicle is a trailer; 200 cars or an honest limit.
 4. Top difficulty for the retail race AI: dodge traffic, wrecks and chickens, clean line, vengeance, hunt the leader in any mode.
 5. Burn the Hay, redesigned with the owner first.
