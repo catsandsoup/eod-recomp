@@ -21,7 +21,13 @@ int32_t other_car(int32_t at) { return static_cast<int32_t>(eod_visual_car_batch
 void keep_other_car(int32_t at, int32_t car) { eod_visual_car_batch_write(g_cars, static_cast<uint32_t>(at), static_cast<uint32_t>(car)); }
 // The first car draws for all of them; every other one has nothing to do.
 int32_t leaves_drawing(int32_t car) { return static_cast<int32_t>(eod_visual_car_batch_owner_slot(static_cast<uint32_t>(car))); }
-void over(VisualCarTraversal *cars, void (*pass)()) { VisualCarTraversal *const before = g_cars; g_cars = cars; pass(); g_cars = before; }
+// A pass over a list, compared by EOD_DIFF like any other port: the original takes the same list.
+void over(VisualCarTraversal *cars, uint32_t address, void (*pass)(), void (*original)(), unsigned flags) {
+    VisualCarTraversal *const before = g_cars;
+    g_cars = cars;
+    diff_run(address, pass, original, flags);
+    g_cars = before;
+}
 }  // namespace
 
 // VisualCarFrameRender
@@ -396,6 +402,6 @@ static void decomp_0021C370(void) {
 }
 DECOMP_PORT_INSIDE(0021C370, kDiffNoResult)
 
-extern "C" void port_0020F4A0_cars(VisualCarTraversal *cars) { over(cars, decomp_0020F4A0); }
-extern "C" void port_00218E68_cars(VisualCarTraversal *cars) { over(cars, decomp_00218E68); }
-extern "C" void port_0021C370_cars(VisualCarTraversal *cars) { over(cars, decomp_0021C370); }
+extern "C" void port_0020F4A0_cars(VisualCarTraversal *cars) { over(cars, 0x0020F4A0, decomp_0020F4A0, [] { f_0020F4A0_cars(g_cars); }, 0); }
+extern "C" void port_00218E68_cars(VisualCarTraversal *cars) { over(cars, 0x00218E68, decomp_00218E68, [] { f_00218E68_cars(g_cars); }, kDiffNoResult); }
+extern "C" void port_0021C370_cars(VisualCarTraversal *cars) { over(cars, 0x0021C370, decomp_0021C370, [] { f_0021C370_cars(g_cars); }, kDiffNoResult); }

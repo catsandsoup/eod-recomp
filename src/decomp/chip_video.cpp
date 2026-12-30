@@ -1580,7 +1580,7 @@ static void decomp_0035DF78(void) {
     Num r21 = f32(self + 0x30);
     uint64_t v22 = call_wide(f_003A3CC8, 0x35DFC4, Num(2.0f));
     uint64_t v27 = call_wide(f_003A3CC8, 0x35DFD0, r21);
-    int32_t v32 = call(f_0039BFF8, 0x35DFDC, v22, v27);
+    uint64_t v32 = call_wide(f_0039BFF8, 0x35DFDC, v22, v27);
     call(f_003A30D0, 0x35DFE4, v32);
     v36 = result();
     r38 = result_f();

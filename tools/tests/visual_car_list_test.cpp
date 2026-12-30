@@ -101,7 +101,7 @@ static void run_view(uint32_t callback_object) {
     else
         port_00218E68();
     if (compared) {
-        for (auto *calls : {&select, &matrix, &body, &parts}) one_side(*calls);
+        for (auto *calls : {&simple, &select, &matrix, &body, &parts, &queue_ops, &transforms}) one_side(*calls);
         check(wheel_calls % 2 == 0, "original and port draw the same wheels");
         wheel_calls /= 2;
     }
@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
     const bool diff = argc == 2 && std::strcmp(argv[1], "diff") == 0;
     native_renderer = !original;
     compared = diff;
-    check(visual_car_adaptive_enabled() == (!original && !diff), "renderer mode selection");
+    check(visual_car_adaptive_enabled() == !original, "renderer mode selection");
     constexpr size_t ram_size = EE_RAM_SIZE; // the comparison copies all of it
     g_ram = static_cast<uint8_t *>(std::calloc(ram_size, 1));
     check(g_ram, "EE test RAM");
@@ -145,12 +145,12 @@ int main(int argc, char **argv) {
     constexpr uint32_t system_active = kVisualCarSlots + 0x50;
     MEM_SW(system_active, 1);
     std::vector<uint32_t> expected;
-    const uint32_t count = original || diff ? 12 : 28;
+    const uint32_t count = original ? 12 : 28;
     for (uint32_t i = count; i-- > 0;) put_car(i); // registration order differs from slot order
     for (uint32_t i = 0; i < count; ++i) expected.push_back(object(i));
     check_view(expected, object(0));
 
-    if (original || diff) {
+    if (original) {
         eod_visual_car_reset();
         check(MEM_LW(kVisualCarSlots) == object(0), "legacy reset keeps original guest behavior");
         eod_visual_car_unregister(kVisualCarSlots + 4 * 6, object(6));

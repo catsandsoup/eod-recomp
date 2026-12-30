@@ -3235,7 +3235,7 @@ static void decomp_00133568(void) {
         Num r55 = 1.0f / r49;
         uint64_t v56 = call_wide(f_003A3CC8, 0x133678, r49);
         uint64_t v61 = call_wide(f_003A3CC8, 0x133684, r34);
-        int32_t v66 = call(f_0039BEE0, 0x133690, v56, v61);
+        uint64_t v66 = call_wide(f_0039BEE0, 0x133690, v56, v61);
         Num r72 = call_f(f_003A30D0, 0x133698, v66);
         Num r80 = call_f(f_0039BD68, 0x1336A8, Num((1.0f - x0) * r72)) * r55;
         Num r84 = call_f(f_0039BD68, 0x1336B4, Num(x0 * r72)) * r55;

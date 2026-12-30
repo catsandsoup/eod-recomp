@@ -695,7 +695,7 @@ if(BUILD_TESTING)
     add_test(NAME VisualCarListOriginal COMMAND eod_visual_car_list_test original)
     add_test(NAME VisualCarListDiff COMMAND eod_visual_car_list_test diff)
     set_tests_properties(VisualCarListNative VisualCarListOriginal PROPERTIES ENVIRONMENT "EOD_DIFF=")
-    set_tests_properties(VisualCarListDiff PROPERTIES ENVIRONMENT "EOD_DIFF=218E68")
+    set_tests_properties(VisualCarListDiff PROPERTIES ENVIRONMENT "EOD_DIFF=20F4A0,218E68,21C370")
 
     set(EOD_CAREER_GARAGE_TEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/decomp_career_garage_test_gen)
     set(EOD_CAREER_GARAGE_TEST_SOURCES
