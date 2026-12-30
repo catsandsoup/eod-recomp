@@ -1185,6 +1185,12 @@ private:
         while (gone < 5 && seconds_since(t0) < limit) {
             const Json s = command({{"cmd", "race.cars"}});
             const Json &list = s["cars"];
+            if (!list.empty() && where()["screen"] == "results") {  // split-screen: the cars stay behind the result page
+                cars = list.size();
+                wrecked = size_t(std::count_if(list.begin(), list.end(), [](const Json &c) { return c[9].get<bool>(); }));
+                gone = 5;
+                continue;
+            }
             if (list.empty()) {
                 static const std::regex summary(R"(\[results\] summary .*cars=([0-9]+))");
                 std::smatch count;

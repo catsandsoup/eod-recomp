@@ -467,6 +467,16 @@ void davmapGuardCases() {
     f_0012C158();
     require(g_ee.r[2].uw[0] == battle_layout::kMaxCars / 2, "Trailer Race caps driver count to kMaxCars/2");
 
+    // Soccer: two equal teams, so nobody is left without one.
+    ee_w32(contest + 8, 0x18000215);
+    for (uint32_t humans = 1; humans <= 4; ++humans) {
+        ee_w32(0x439858, humans);
+        test_ai_override = 23;
+        g_ee.r[4].ud[0] = contest;
+        f_0012C158();
+        require(g_ee.r[2].uw[0] == ((humans + 24) & ~1u), "Soccer has an even number of cars");
+    }
+
     // 3. Special-chassis events (Gauntlet hearse, Detention bus) fill to the requested grid like any other.
     reset();
     constexpr uint32_t kSpecialType = 0x09002223;

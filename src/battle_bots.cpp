@@ -144,6 +144,8 @@ extern "C" void f_0012C158(void) {
                     humans, remote, override_ai, event_type, battle_layout::kMaxCars),
                 max_drivers);
         }
+        // The referee deals out pairs: an odd last car, a player in split-screen, would be in no team.
+        if (soccer_event && !online) total += total & 1u;
         ret_s32(static_cast<int32_t>(total));
         return;
     }
@@ -156,6 +158,7 @@ extern "C" void f_0012C158(void) {
         } else {
             total = std::min(humans + static_cast<uint32_t>(g_config.offline_ai_bots), max_drivers);
         }
+        if (soccer_event) total += total & 1u;
         ret_s32(static_cast<int32_t>(total));
         return;
     }
