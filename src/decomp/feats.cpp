@@ -1191,6 +1191,48 @@ static void decomp_00205368(void) {
 }
 DECOMP_PORT(00205368, 0)
 
+// FeatsTestAll
+static void decomp_00205388(void) {
+    Frame frame(0xA0);
+    int32_t v12 = 0x3D18E8;
+    int32_t v14 = 0;
+    int32_t v16 = 0x405908;
+    int32_t v18 = 0;
+    for (;;) {
+        int32_t v28 = i32(0x3D18E4);
+        if ((((i32(0x3D18E4) | i32(0x3D18E0)) >> (v18 & 0x1F)) & 1) == 0) {
+            int32_t v32 = call_at(i32(v16 + 4), 0x205408, i32(v12));
+            int32_t v36 = i32(0x3D18E0);
+            if (v32 != 0) {
+                int32_t v37 = 1 << (v18 & 0x1F);
+                int32_t v38 = i32(v16);
+                v14 |= v37;
+                i32(0x3D18E0) = v36 | v37;
+                call(f_00331E48, 0x20542C, 0x4057D8 /* "Feats: Successfully completed feat "%s"!" */, v38);
+            }
+            v28 = i32(0x3D18E4);
+        }
+        int32_t v44 = v18 + 1;
+        int32_t v49 = v16 + 8;
+        if ((((v28 | i32(0x3D18E0)) >> (v44 & 0x1F)) & 1) == 0) {
+            int32_t v53 = call_at(i32(v49 + 4), 0x205458, i32(v12 + 8));
+            int32_t v57 = i32(0x3D18E0);
+            if (v53 != 0) {
+                int32_t v58 = 1 << (v44 & 0x1F);
+                int32_t v59 = i32(v16 + 8);
+                v14 |= v58;
+                i32(0x3D18E0) = v57 | v58;
+                call(f_00331E48, 0x20547C, 0x4057D8 /* "Feats: Successfully completed feat "%s"!" */, v59);
+            }
+        }
+        v18 += 2;
+        v12 += 0x10;
+        v16 += 0x10;
+        if ((uint32_t)v18 >= (uint32_t)8) return ret(v14);
+    }
+}
+DECOMP_PORT_INSIDE(00205388, 0)
+
 static void decomp_002054C8(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_00134D60, 0x2054E0, i32(0x3D1928));

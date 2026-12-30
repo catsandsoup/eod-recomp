@@ -359,7 +359,7 @@ extern "C" void f_001116E0_orig() { ++resolveOriginal; resolvedDescription = arg
 extern "C" void eod_battle_00166B50() { f_00166B50_orig(); }
 extern "C" void eod_battle_00119428() { f_00119428_orig(); }
 extern "C" void eod_battle_001116E0() { f_001116E0_orig(); }
-extern "C" void f_0012AEF0_orig() { ++rosterOriginal; std::memset(&g_ee, 0x11, sizeof(g_ee)); g_ee.r[16].ud[0] = 55; }
+extern "C" void port_0012AEF0() { ++rosterOriginal; std::memset(&g_ee, 0x11, sizeof(g_ee)); g_ee.r[16].ud[0] = 55; }
 void mod_cars_draw_roster(void (*native)(void)) { native(); }  // no added cars
 namespace mod_cars { uint32_t disc_drivers() { return 0; } void assign_field(uint32_t) {} }
 namespace session_catalog { const std::vector<Vehicle> &vehicles() { static const std::vector<Vehicle> none; return none; } std::vector<uint32_t> paints(const std::string &) { return {}; } }

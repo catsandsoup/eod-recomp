@@ -16,35 +16,38 @@ void f_00118090(void), f_00118988(void), f_00118F50(void), f_001191D8(void), f_0
 void f_0011A700(void), f_0011B8C8(void), f_0011B960(void), f_0011C278(void), f_0011C730(void), f_0011C7B0(void), f_0011CE98(void);
 void f_0011D298(void), f_0011D2B8(void), f_0011DB50(void), f_0011DB60(void), f_0011DB88(void), f_0011DBC0(void), f_0011DBE0(void);
 void f_0011DBF0(void), f_0011DC10(void), f_0011DC90(void), f_0011E668(void), f_0011E8C0(void), f_0011F1E8(void), f_0011F430(void);
-void f_0011F8D0(void), f_00120740(void), f_00120C50(void), f_00125388(void), f_00128A90(void), f_0012A460(void), f_0012A508(void);
-void f_0012A560(void), f_0012DC30(void), f_0012DC38(void), f_0012E6D0(void), f_0012E6E0(void), f_0012E7D0(void), f_0012E870(void);
-void f_0012ED60(void), f_0012ED70(void), f_0012EE08(void), f_0012EE40(void), f_00131380(void), f_00131460(void), f_001315D8(void);
-void f_00132548(void), f_00132638(void), f_00132720(void), f_00132798(void), f_00132820(void), f_00132890(void), f_00134620(void);
-void f_00134708(void), f_00134D60(void), f_00134DD0(void), f_001377C0(void), f_00137838(void), f_00138E68(void), f_0013AE50(void);
-void f_0013AE88(void), f_0013D3C8(void), f_0013D3E0(void), f_0013D460(void), f_0013D480(void), f_0013D4B0(void), f_0013DCE0(void);
-void f_0013E070(void), f_0013E1C0(void), f_0013E368(void), f_001741C0(void), f_00175600(void), f_00175648(void), f_00175890(void);
-void f_00175A68(void), f_001766E8(void), f_001766F8(void), f_00176710(void), f_00176768(void), f_00176798(void), f_001767A8(void);
-void f_001B1590(void), f_001BEB70(void), f_001BECA0(void), f_001BF250(void), f_001D41B0(void), f_001D9B60(void), f_001DA0B0(void);
-void f_001F0D68(void), f_001F0D78(void), f_00200C68(void), f_002040F8(void), f_0020EEC0(void), f_0020F168(void), f_0020F798(void);
-void f_00210F98(void), f_00210FB8(void), f_002110A8(void), f_00211160(void), f_00211230(void), f_00211258(void), f_00211378(void);
-void f_00211410(void), f_002114D0(void), f_002114E0(void), f_002114F8(void), f_002116A8(void), f_00213238(void), f_00213260(void);
-void f_00239268(void), f_002392A0(void), f_002392E0(void), f_00239330(void), f_002393A8(void), f_002393B8(void), f_0023BD58(void);
-void f_0023BDE0(void), f_0023BF38(void), f_00268590(void), f_00269428(void), f_0028D640(void), f_0028D6E8(void), f_00297548(void);
-void f_00297A88(void), f_0029C778(void), f_0029C968(void), f_0029CA40(void), f_0029DC10(void), f_0029DC50(void), f_0029DD80(void);
-void f_0029E138(void), f_002A22A0(void), f_002B7610(void), f_002CBCC8(void), f_002CE148(void), f_002CE178(void), f_002CE180(void);
-void f_002CE1D8(void), f_002CE1E0(void), f_002CE1E8(void), f_002DE1F8(void), f_002DE250(void), f_002E2850(void), f_002E2B60(void);
-void f_002E2D28(void), f_002E2F00(void), f_002E6050(void), f_002E6098(void), f_002E60C8(void), f_002E6AD0(void), f_002E6AE8(void);
-void f_002E6B80(void), f_0032EC28(void), f_0032EDA0(void), f_0032EF80(void), f_0032FAB0(void), f_0032FD58(void), f_0032FFE0(void);
-void f_00330030(void), f_003300A8(void), f_003301A8(void), f_003301F0(void), f_00330268(void), f_00330790(void), f_00331BF0(void);
-void f_00331DF0(void), f_00331E48(void), f_00333630(void), f_00333C18(void), f_00335030(void), f_00335110(void), f_00335148(void);
-void f_00335198(void), f_00335278(void), f_00335288(void), f_003353E8(void), f_003356D0(void), f_00335CF8(void), f_00335D00(void);
-void f_00335D08(void), f_00335D10(void), f_00337718(void), f_00338398(void), f_0033C168(void), f_0033C2C8(void), f_0033C4C8(void);
-void f_0033C4D0(void), f_0033C4D8(void), f_0033C4E8(void), f_0033C4F8(void), f_0033EC78(void), f_0033ECB0(void), f_0033FED0(void);
-void f_00348C40(void), f_0034D5C0(void), f_0034D7D0(void), f_0034D8A0(void), f_0034D988(void), f_0034DEC0(void), f_0034DFE0(void);
-void f_0034E120(void), f_0034E198(void), f_0034E530(void), f_0034E7E8(void), f_0034E818(void), f_0034E8D0(void), f_0034F670(void);
-void f_0034FC78(void), f_00351320(void), f_00353140(void), f_00353460(void), f_00354B48(void), f_003697B0(void), f_0036A2C0(void);
-void f_0036A330(void), f_00386C90(void), f_0039C628(void), f_0039C750(void), f_003A3CC8(void), f_003A5CA8(void), f_003A5E1C(void);
-void f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_003A738C(void), f_003A778C(void), f_003A79D8(void);
+void f_0011F8D0(void), f_00120740(void), f_00120C50(void), f_00123958(void), f_00123960(void), f_00125388(void), f_001255A0(void);
+void f_00128A90(void), f_0012A460(void), f_0012A508(void), f_0012A560(void), f_0012DC30(void), f_0012DC38(void), f_0012E6D0(void);
+void f_0012E6E0(void), f_0012E7D0(void), f_0012E870(void), f_0012ED60(void), f_0012ED70(void), f_0012EE08(void), f_0012EE40(void);
+void f_00131380(void), f_00131460(void), f_001315D8(void), f_00132548(void), f_00132638(void), f_00132720(void), f_00132798(void);
+void f_00132820(void), f_00132890(void), f_00134620(void), f_00134708(void), f_00134D60(void), f_00134DD0(void), f_001377C0(void);
+void f_00137838(void), f_00138E68(void), f_0013AE50(void), f_0013AE88(void), f_0013D3C8(void), f_0013D3E0(void), f_0013D460(void);
+void f_0013D480(void), f_0013D4B0(void), f_0013DCE0(void), f_0013E070(void), f_0013E1C0(void), f_0013E368(void), f_001741C0(void);
+void f_00175600(void), f_00175648(void), f_00175890(void), f_00175A68(void), f_001766E8(void), f_001766F8(void), f_00176710(void);
+void f_00176768(void), f_00176798(void), f_001767A8(void), f_001B1590(void), f_001BEB70(void), f_001BECA0(void), f_001BF250(void);
+void f_001D41B0(void), f_001D9B60(void), f_001DA0B0(void), f_001F0D68(void), f_001F0D78(void), f_00200C68(void), f_002040F8(void);
+void f_0020EEC0(void), f_0020F168(void), f_0020F798(void), f_00210F98(void), f_00210FB8(void), f_002110A8(void), f_00211160(void);
+void f_00211230(void), f_00211258(void), f_00211378(void), f_00211410(void), f_002114D0(void), f_002114E0(void), f_002114F8(void);
+void f_002116A8(void), f_00213238(void), f_00213260(void), f_00239268(void), f_002392A0(void), f_002392E0(void), f_00239330(void);
+void f_002393A8(void), f_002393B8(void), f_0023BD58(void), f_0023BDE0(void), f_0023BF38(void), f_00268590(void), f_00269428(void);
+void f_0028D640(void), f_0028D6E8(void), f_00297548(void), f_00297A88(void), f_0029C778(void), f_0029C968(void), f_0029CA40(void);
+void f_0029DC10(void), f_0029DC50(void), f_0029DD80(void), f_0029E138(void), f_002A22A0(void), f_002B7610(void), f_002CBCC8(void);
+void f_002CE148(void), f_002CE178(void), f_002CE180(void), f_002CE1D8(void), f_002CE1E0(void), f_002CE1E8(void), f_002D5760(void);
+void f_002D58E8(void), f_002D6098(void), f_002D60C0(void), f_002DBB40(void), f_002DDC08(void), f_002DDFB8(void), f_002DE108(void);
+void f_002DE1A0(void), f_002DE1F8(void), f_002DE250(void), f_002E2850(void), f_002E2AE8(void), f_002E2B60(void), f_002E2D28(void);
+void f_002E2EF0(void), f_002E2F00(void), f_002E2F28(void), f_002E5038(void), f_002E6050(void), f_002E6098(void), f_002E60C8(void);
+void f_002E6AD0(void), f_002E6AE8(void), f_002E6B80(void), f_0032EC28(void), f_0032EDA0(void), f_0032EF80(void), f_0032FAB0(void);
+void f_0032FD58(void), f_0032FFE0(void), f_00330030(void), f_003300A8(void), f_003301A8(void), f_003301F0(void), f_00330268(void);
+void f_00330790(void), f_00331BF0(void), f_00331DF0(void), f_00331E48(void), f_00333630(void), f_00333C18(void), f_00335030(void);
+void f_00335110(void), f_00335148(void), f_00335198(void), f_00335278(void), f_00335288(void), f_003353E8(void), f_003356D0(void);
+void f_00335CF8(void), f_00335D00(void), f_00335D08(void), f_00335D10(void), f_00337718(void), f_00338398(void), f_0033C168(void);
+void f_0033C2C8(void), f_0033C4C8(void), f_0033C4D0(void), f_0033C4D8(void), f_0033C4E8(void), f_0033C4F8(void), f_0033EC78(void);
+void f_0033ECB0(void), f_0033FED0(void), f_00348C40(void), f_0034D5C0(void), f_0034D7D0(void), f_0034D8A0(void), f_0034D988(void);
+void f_0034DEC0(void), f_0034DFE0(void), f_0034E120(void), f_0034E198(void), f_0034E530(void), f_0034E7E8(void), f_0034E818(void);
+void f_0034E8D0(void), f_0034F670(void), f_0034FC78(void), f_00351320(void), f_00353140(void), f_00353460(void), f_00354B48(void);
+void f_003694D0(void), f_003697B0(void), f_0036A2C0(void), f_0036A330(void), f_00386C90(void), f_0039C628(void), f_0039C750(void);
+void f_003A3CC8(void), f_003A5CA8(void), f_003A5E1C(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_003A738C(void);
+void f_003A778C(void), f_003A79D8(void);
 }
 
 using namespace decomp_lang;
@@ -572,6 +575,43 @@ static void decomp_00112278(void) {
     return tail(f_00351320, self);
 }
 DECOMP_PORT(00112278, kDiffNoResult)
+
+// CareerRun
+static void decomp_00112298(void) {
+    Frame frame(0x20);
+    call(f_001255A0, 0x1122A8);
+    call(f_00123960, 0x1122B0);
+    for (;;) {
+        if (call(f_002DDFB8, 0x1122B8) != 0) {
+            call(f_002D58E8, 0x1122C8);
+            for (;;) {
+                call(f_003694D0, 0x1122D0);
+                int32_t v19 = call(f_002E2EF0, 0x1122D8);
+                if (v19 == 0) {
+                    int32_t v30 = call(f_002E2F28, 0x11230C);
+                    call(f_002DDC08, 0x112314, v30);
+                } else if (call(f_002D6098, 0x1122EC) != 0) {
+                    call(f_002D5760, 0x1122FC);
+                    continue;
+                }
+                call(f_002E2AE8, 0x11231C);
+                if (v19 != 0) {
+                    call(f_002D60C0, 0x11232C);
+                    call(f_002DE108, 0x112334);
+                    break;
+                }
+            }
+        }
+        if (call(f_002DE1A0, 0x11233C) == 0) {
+            call(f_001255A0, 0x11234C);
+            call(f_00123958, 0x112354);
+            int32_t v55 = call(f_002E5038, 0x11235C);
+            if (v55 == 0) return ret(v55);
+            return tail(frame, f_002DBB40);
+        }
+    }
+}
+DECOMP_PORT_INSIDE(00112298, kDiffNoResult)
 
 static void decomp_00112380(void) {
     Frame frame(0x10);

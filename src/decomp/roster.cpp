@@ -4,20 +4,24 @@
 
 extern "C" {
 void f_00119290(void), f_0011B960(void), f_0011C7B0(void), f_0011DC10(void), f_0011DC30(void), f_0011DC70(void), f_0011E010(void);
-void f_00120A78(void), f_001252C0(void), f_00125388(void), f_00128940(void), f_00128958(void), f_00128A30(void), f_00128AF0(void);
-void f_00129210(void), f_00129260(void), f_00129338(void), f_00129558(void), f_00129B30(void), f_00129CD8(void), f_0012A1A0(void);
-void f_0012A220(void), f_0012A270(void), f_0012A280(void), f_0012A2D8(void), f_0012A460(void), f_0012A550(void), f_0012A560(void);
-void f_0012A608(void), f_0012AEF0(void), f_0012BEB8(void), f_0012C0B0(void), f_0012C580(void), f_0012C940(void), f_0012CF00(void);
-void f_0012D028(void), f_0012D3F8(void), f_0012D678(void), f_0012D6D0(void), f_0012DB48(void), f_0012DB78(void), f_0012DC30(void);
-void f_0012DC38(void), f_0012DC50(void), f_0012DC58(void), f_0012DF20(void), f_0012E030(void), f_0012E540(void), f_0012E5E0(void);
-void f_0012E7D0(void), f_0012F4F0(void), f_00131460(void), f_001326F8(void), f_00132720(void), f_00134D60(void), f_00134DD0(void);
-void f_00164050(void), f_00164218(void), f_00164318(void), f_00173C68(void), f_00201728(void), f_0029DC50(void), f_0029DD80(void);
-void f_0029E138(void), f_002CBCC8(void), f_002D5EB0(void), f_002D5FC8(void), f_002DD1C8(void), f_002DE250(void), f_002E03C8(void);
-void f_002E1BB0(void), f_002E27E8(void), f_002E27F0(void), f_002E2EC8(void), f_002E41E0(void), f_002E41F0(void), f_002E4280(void);
-void f_00331DF0(void), f_00331E48(void), f_00335CE0(void), f_00335CE8(void), f_00335CF0(void), f_00337718(void), f_00337820(void);
-void f_00337898(void), f_00338398(void), f_00355290(void), f_0038F858(void), f_0039C750(void), f_003A0C58(void), f_003A3CC8(void);
-void f_003A52C8(void), f_003A5FD0(void), f_003A6130(void), f_003A7068(void), f_003A70E0(void), f_003A72D8(void), f_003A7648(void);
-void f_003A778C(void), f_003A78A0(void), f_003A7C70(void), f_003A9110(void), f_003A9130(void);
+void f_00120A78(void), f_001252C0(void), f_001252F0(void), f_00125388(void), f_00125558(void), f_00128940(void), f_00128958(void);
+void f_00128A30(void), f_00128AF0(void), f_00128BE8(void), f_00128DC0(void), f_00129210(void), f_00129260(void), f_00129338(void);
+void f_00129558(void), f_00129B30(void), f_00129CD8(void), f_00129F50(void), f_00129F88(void), f_0012A1A0(void), f_0012A220(void);
+void f_0012A270(void), f_0012A280(void), f_0012A2D8(void), f_0012A3C0(void), f_0012A450(void), f_0012A460(void), f_0012A508(void);
+void f_0012A550(void), f_0012A560(void), f_0012A608(void), f_0012AEF0(void), f_0012B9B8(void), f_0012BBD8(void), f_0012BEB8(void);
+void f_0012C048(void), f_0012C0B0(void), f_0012C158(void), f_0012C1C0(void), f_0012C1F8(void), f_0012C298(void), f_0012C2F0(void);
+void f_0012C398(void), f_0012C480(void), f_0012C580(void), f_0012C940(void), f_0012CF00(void), f_0012D028(void), f_0012D3F8(void);
+void f_0012D678(void), f_0012D6D0(void), f_0012DB48(void), f_0012DB78(void), f_0012DC30(void), f_0012DC38(void), f_0012DC50(void);
+void f_0012DC58(void), f_0012DF20(void), f_0012E030(void), f_0012E540(void), f_0012E5E0(void), f_0012E7D0(void), f_0012F4F0(void);
+void f_00131460(void), f_001326F8(void), f_00132720(void), f_00134D60(void), f_00134DD0(void), f_00164050(void), f_00164218(void);
+void f_00164318(void), f_00173C68(void), f_00201728(void), f_0029DC50(void), f_0029DD80(void), f_0029E138(void), f_002CBCC8(void);
+void f_002D5EB0(void), f_002D5FC8(void), f_002DD1C8(void), f_002DE250(void), f_002E03C8(void), f_002E1BB0(void), f_002E27E8(void);
+void f_002E27F0(void), f_002E2C20(void), f_002E2EC8(void), f_002E41E0(void), f_002E41F0(void), f_002E4280(void), f_00331DF0(void);
+void f_00331E48(void), f_00335CE0(void), f_00335CE8(void), f_00335CF0(void), f_00337718(void), f_00337820(void), f_00337898(void);
+void f_00338398(void), f_00355290(void), f_0038F858(void), f_0039C750(void), f_003A0C58(void), f_003A3CC8(void), f_003A52C8(void);
+void f_003A5FD0(void), f_003A6130(void), f_003A7068(void), f_003A70E0(void), f_003A72D8(void), f_003A7648(void), f_003A778C(void);
+void f_003A78A0(void), f_003A7C70(void), f_003A9110(void), f_003A9130(void);
+int eod_davmap_human_special(uint32_t);  // battle_bots.cpp: a car kept for the people of Gauntlet or Detention
 }
 
 using namespace decomp_lang;
@@ -1468,6 +1472,507 @@ static void decomp_0012A680(void) {
 }
 DECOMP_PORT_INSIDE(0012A680, kDiffNoResult)
 
+static void decomp_0012A700(void) {
+    const int32_t vehicles = i32(0x439704);
+    // The marks at 0xA00, one for each vehicle, are the last list on the stack; beyond the original's 320 the frame grows.
+    const int32_t more_marks = vehicles > 320 ? static_cast<int32_t>(((vehicles - 320) * 4 + 15) & ~15u) : 0;
+    Frame frame(0x1010 + more_marks);
+    I32 grid = i32(frame.sp + more_marks + 0xF28), eve = i32(frame.sp + more_marks + 0xF2C);
+    grid = arg(0);
+    eve = arg(1);
+    const int32_t marks = frame.sp + 0xA00;
+    const int32_t reserved_for_people = frame.sp + more_marks + 0xF20;
+    const int32_t only_people = reserved_for_people + 4;
+    // Named places on the stack: with absurd numbers the original runs over them, and so does this.
+    I32 people = i32(frame.sp + more_marks + 0xF30);
+    I32 people_cars = i32(frame.sp + more_marks + 0xF34);
+    I32 drivers = i32(frame.sp + more_marks + 0xF38);
+    I32 most_open = i32(frame.sp + more_marks + 0xF3C);
+    I32 specials = i32(frame.sp + more_marks + 0xF40);
+    I32 info = i32(frame.sp + more_marks + 0xF44);
+    I32 wanted = i32(frame.sp + more_marks + 0xF48);
+    I32 nobody_brings_it = i32(frame.sp + more_marks + 0xF4C);
+    I32 computers = i32(frame.sp + more_marks + 0xF50);
+    I32 driver_list = i32(frame.sp + more_marks + 0xF54);
+    I32 spare = i32(frame.sp + more_marks + 0xF58);
+    I32 open = i32(frame.sp + more_marks + 0xF5C);
+    I32 more = i32(frame.sp + more_marks + 0xF60);
+    int32_t roll;
+    int32_t v265;
+    int32_t v14;
+    int32_t v271;
+    int32_t i;
+    int32_t v19;
+    int32_t v279;
+    int32_t v25;
+    int32_t v281;
+    int32_t v286;
+    int32_t v287;
+    int32_t v32;
+    int32_t v289;
+    int32_t v290;
+    int32_t v35;
+    int32_t v36;
+    int32_t v291;
+    int32_t v293;
+    int32_t v41;
+    int32_t v298;
+    int32_t v44;
+    int32_t v301;
+    int32_t v46;
+    int32_t v47;
+    int32_t v303;
+    int32_t v305;
+    int32_t v306;
+    int32_t v307;
+    int32_t v52;
+    int32_t v58;
+    int32_t v315;
+    int32_t v318;
+    int32_t j;
+    int32_t v66;
+    int32_t v321;
+    int32_t v69;
+    int32_t v327;
+    int32_t v73;
+    int32_t v75;
+    int32_t roll2;
+    int32_t v341;
+    int32_t v346;
+    int32_t v92;
+    int32_t v93;
+    int32_t v94;
+    int32_t k;
+    int32_t v96;
+    int32_t v348;
+    int32_t v350;
+    int32_t v353;
+    int32_t v355;
+    int32_t v101;
+    int32_t v102;
+    int32_t v103;
+    int32_t v356;
+    int32_t v105;
+    int32_t v357;
+    int32_t v362;
+    int32_t v368;
+    int32_t v369;
+    int32_t v370;
+    int32_t v117;
+    int32_t v119;
+    int32_t m;
+    int32_t v376;
+    int32_t v122;
+    int32_t v123;
+    int32_t v379;
+    int32_t v384;
+    int32_t v129;
+    int32_t v388;
+    int32_t v389;
+    int32_t v392;
+    int32_t v138;
+    int32_t v394;
+    int32_t v140;
+    int32_t v395;
+    int32_t v142;
+    int32_t v143;
+    int32_t v144;
+    int32_t v396;
+    int32_t v402;
+    int32_t v406;
+    int32_t v152;
+    int32_t v153;
+    int32_t v159;
+    int32_t v163;
+    int32_t v164;
+    int32_t v173;
+    int32_t v178;
+    int32_t v181;
+    int32_t n;
+    int32_t v196;
+    int32_t v203;
+    int32_t v207;
+    int32_t v210;
+    int32_t v211;
+    int32_t v219;
+    int32_t v220;
+    int32_t v224;
+    int32_t v234;
+    int32_t v245;
+    int32_t v246;
+    int32_t v248;
+    int32_t v249;
+    int32_t v251;
+    int32_t v253;
+    int32_t v254;
+    v14 = call(f_002E2C20, 0x12A738, grid);
+    if (v14 == 0) {
+        i = 0;
+        v19 = call(f_0012A270, 0x12A748);
+        people = v19;
+        people_cars = 0;
+        if (v19 <= 0) {
+            driver_list = grid + 4;
+            v32 = eve;
+        } else {
+            driver_list = grid + 4;
+            for (;;) {
+                v25 = call(f_0012C1C0, 0x12A768);
+                ++i;
+                people_cars += v25;
+                if (i >= people) {
+                    v32 = eve;
+                    break;
+                }
+            }
+        }
+        v35 = 0;
+        drivers = 0;
+        v36 = call(f_00125558, 0x12A7A8, v32);
+        most_open = 0;
+        info = v36;
+        specials = 0;
+        v41 = people_cars;
+        if (i32(v36 + 0x70) > 0) {
+            spare = v41 - people;
+            v44 = eve;
+            for (;;) {
+                v47 = call(f_001252F0, 0x12A7D8, v44, v35);
+                v52 = call(f_0012C158, 0x12A7E4, v47);
+                v58 = call(f_0012C398, 0x12A7F4, i32(v47), v52);
+                wanted = v58;
+                i32(reserved_for_people) = 0;
+                i32(only_people) = 0;
+                if (v58 <= 0) {
+                    v73 = v35 + 1;
+                    v46 = 0;
+                    v122 = i32(info + 0x70);
+                    more = drivers < v52;
+                } else {
+                    j = 0;
+                    v66 = call(f_0012C2F0, 0x12A81C, i32(v47), reserved_for_people, only_people);
+                    v69 = 0;
+                    if (specials <= 0) {
+                        v73 = v35 + 1;
+                        more = drivers < v52;
+                    } else {
+                        v73 = v35 + 1;
+                        more = drivers < v52;
+                        v75 = j * 4;
+                        for (;;) {
+                            ++j;
+                            v69 = call(f_003A72D8, 0x12A854, v66, i32(frame.sp + v75)) == 0 ? v69 + 1 : v69;
+                            if (j >= specials) break;
+                            v75 = j * 4;
+                            if (v69 >= wanted) {
+                                v46 = i32(reserved_for_people);
+                                goto L12A894;
+                            }
+                        }
+                    }
+                    v46 = i32(reserved_for_people);
+L12A894:
+                    if (v46 != 0) {
+                        nobody_brings_it = 1;
+                        v92 = 0;
+                        if (people <= 0) {
+                            v93 = v69 + 1;
+                        } else {
+                            v93 = v69 + 1;
+                            for (;;) {
+                                v94 = 0;
+                                k = 0;
+                                v96 = v92 + 1;
+                                for (;;) {
+                                    v101 = k < call(f_0012C1C0, 0x12A8E4);
+                                    v102 = nobody_brings_it;
+                                    if (v101 == 0) break;
+                                    v103 = k;
+                                    if (v94 != 0) break;
+                                    v105 = call(f_0012C298, 0x12A8C8, v92, v103);
+                                    ++k;
+                                    v94 = call(f_003A72D8, 0x12A8D8, v66, v105 + 8) == 0;
+                                }
+                                v92 = v96;
+                                nobody_brings_it = v94 == 0 ? 0 : v102;
+                                if (v92 >= people) {
+                                    v46 = i32(reserved_for_people);
+                                    break;
+                                }
+                            }
+                        }
+                        v69 = nobody_brings_it != 0 ? v93 : v69;
+                    }
+                    v117 = wanted;
+                    v119 = v117 - v69;
+                    if (v69 >= v117) {
+                        v122 = i32(info + 0x70);
+                    } else {
+                        m = 0;
+                        if (v119 <= 0) {
+                            v122 = i32(info + 0x70);
+                        } else {
+                            v122 = i32(info + 0x70);
+                            for (;;) {
+                                v123 = specials;
+                                ++m;
+                                specials += 1;
+                                i32(frame.sp + v123 * 4) = v66;
+                                if (m >= v119) {
+                                    v129 = drivers;
+                                    goto L12A9B0;
+                                }
+                            }
+                        }
+                    }
+                }
+                v129 = drivers;
+L12A9B0:
+                drivers = more != 0 ? v52 : v129;
+                v138 = v52 + spare;
+                if (v46 == 0) {
+                    v142 = wanted;
+                } else {
+                    v140 = wanted;
+                    if (i32(only_people) == 0) {
+                        v143 = v138;
+                        goto L12A9F0;
+                    }
+                    v142 = v140 - people;
+                }
+                v143 = v138 - v142;
+L12A9F0:
+                v144 = most_open;
+                v35 = v73;
+                most_open = v144 < v143 ? v143 : v144;
+                v44 = eve;
+                if (v35 >= v122) break;
+            }
+        }
+        v152 = i32(info + 0x80);
+        v153 = -1;
+        i32(grid) = drivers;
+        v159 = call_at(i32(i32(v152) + 0xC), 0x12AA40, v152, 0x3F0540 /* "rtt_driver" */);
+        v163 = info;
+        if (v159 != 0) {
+            v164 = i32(v163 + 0x80);
+            v153 = call_at(i32(i32(v164) + 0x1C), 0x12AA5C, v164, 0x3F0540 /* "rtt_driver" */);
+            v173 = call(f_00128AF0, 0x12AA68, v153);
+            v178 = call(f_0012BEB8, 0x12AA74, v173, info);
+            v181 = grid;
+            if (v178 == 0) {
+                call(f_00331DF0, 0x12AA94, 0x3F0580 /* "DAVMapMakeForEve: Race to track driver (%d) for %s has wrong" */, v153, info + 0x28);
+                v181 = grid;
+            }
+            i32(v181 + 4) = v153;
+        }
+        n = 0;
+        v196 = i32(grid) - people;
+        computers = v196;
+        call(f_0012B9B8, 0x12AAC8, driver_list, info, v196, v153);
+        v203 = most_open;
+        if (people <= 0) {
+            open = v203 - people_cars;
+            v207 = specials + v203;
+            v220 = v207 < 0x111;
+        } else {
+            open = v203 - people_cars;
+            v207 = specials + v203;
+            for (;;) {
+                v210 = computers + n;
+                v211 = call(f_0012A2D8, 0x12AAF8, n);
+                ++n;
+                v219 = n < people;
+                i32(driver_list + v210 * 4) = i32(v211 + 4);
+                if (v219 == 0) {
+                    v220 = v207 < 0x111;
+                    break;
+                }
+            }
+        }
+        v224 = people_cars;
+        if (v220 == 0) {
+            call(f_00331DF0, 0x12AB60, 0x3F05E8 /* "davmap: Too many chassis requests! (%d requested, %d special" */, v207, specials, most_open, 0x110);
+            v224 = people_cars;
+        }
+        v234 = 0;
+        i32(grid + 0x444) = v224 >= v207 ? v224 : v207;
+L12AC08:
+        for (;;) {
+            if (v234 < call(f_0012A450, 0x12AC10)) {
+                v384 = v234 * 4;
+                v388 = 0;
+                i32(marks + v384) = 0;
+                v389 = call(f_0012A508, 0x12AB9C, v234);
+                v392 = i32(v389 + 4);
+                v394 = v234 + 1;
+                if (people <= 0) {
+                    v234 = v394;
+                } else {
+                    v395 = 0;
+                    for (;;) {
+                        v396 = v388 + 1;
+                        for (;;) {
+                            v402 = v388;
+                            if (v395 >= call(f_0012C1C0, 0x12ABDC)) {
+                                v388 = v396;
+                                v395 = 0;
+                                if (v388 < people) break;
+                                v234 = v394;
+                                goto L12AC08;
+                            }
+                            v406 = call(f_0012C298, 0x12ABC0, v402, v395);
+                            ++v395;
+                            if (v392 == i32(v406 + 4)) i32(marks + v384) = 1;
+                        }
+                    }
+                }
+            } else {
+                v245 = 0;
+                if (specials > 0) {
+                    v246 = grid;
+                    v248 = v245 * 4;
+                    for (;;) {
+                        v249 = 0;
+                        v251 = v248;
+                        v253 = 0;
+                        v254 = call(f_0012A3C0, 0x12AC50, i32(frame.sp + v248));
+                        roll = call(f_0012F4F0, 0x12AC60, 1, v254);
+                        if (v254 <= 0) {
+                            ++v245;
+                            v286 = specials;
+                        } else {
+                            ++v245;
+                            v265 = v249 + roll;
+                            for (;;) {
+                                v271 = call(f_00128BE8, 0x12AC8C, i32(frame.sp + v251), modulo(v265, v254));
+                                if (i32(marks + i32(v271) * 4) != 0) {
+                                    ++v249;
+                                } else {
+                                    v279 = i32(v271 + 4);
+                                    v281 = v246 + v248 + 0x448;
+                                    if (v279 < 0x320) {
+                                        v253 = 1;
+                                        i32(v281) = v279;
+                                        i32(marks + i32(v271) * 4) = 1;
+                                    }
+                                    ++v249;
+                                }
+                                v286 = specials;
+                                if (v249 >= v254) break;
+                                v265 = v249 + roll;
+                                if (v253 != 0) {
+                                    v287 = v245 < v286;
+                                    goto L12ACFC;
+                                }
+                            }
+                        }
+                        v287 = v245 < v286;
+L12ACFC:
+                        if (v253 == 0) {  // every paint of this model is taken: use one again
+                            const uint32_t paints = v254, first = v245 > 0 ? v245 - 1 : 0;
+                            for (uint32_t k = 0; v254 > 0 && k < paints; ++k) {
+                                const int32_t info_of = call(f_00128BE8, 0x12AC8C, i32(frame.sp + v251), static_cast<int32_t>((first + k) % paints));
+                                if (info_of == 0) continue;
+                                const int32_t vehicle = i32(info_of + 4);
+                                i32(v246 + v248 + 0x448) = vehicle;
+                                if (vehicle < 800) break;
+                            }
+                        }
+                        v248 = v245 * 4;
+                        if (v287 == 0) break;
+                    }
+                }
+                v289 = 0;
+                v290 = 0 < open;
+                v291 = 0;
+                if (v290 != 0) {
+                    v293 = driver_list;
+                    if (computers > 0) {
+                        for (;;) {
+                            v298 = call(f_0012A560, 0x12AD38, i32(v293 + v291 * 4));
+                            v301 = i32(v298 + 0x4C);
+                            v303 = marks + v301 * 4;
+                            v305 = specials;
+                            if (i32(v303) == 0) {
+                                v306 = v289 + v305;
+                                v307 = call(f_0012A508, 0x12AD58, v301);
+                                ++v289;
+                                i32(grid + v306 * 4 + 0x448) = i32(v307 + 4);
+                                v315 = open;
+                                i32(v303) = 1;
+                                v290 = v289 < v315;
+                            }
+                            ++v291;
+                            if (v290 == 0) break;
+                            v293 = driver_list;
+                            if (v291 >= computers) break;
+                        }
+                    }
+                }
+                v318 = 0;
+                v14 = call(f_0012A450, 0x12ADA0);
+                v321 = v14;
+                if (v290 != 0) {
+                    v14 = 0x64;
+                    for (;;) {
+                        if (v321 > 0 && v318 >= 20 * v321) {  // more cars than suitable vehicles: they repeat
+                            bool any = false;
+                            for (int32_t k = 0; k < v321; ++k) if (i32(marks + 4 * k) != 0) any = true, i32(marks + 4 * k) = 0;
+                            if (any) v318 = 0;
+                        }
+                        ++v318;
+                        v327 = open;
+                        if (v321 * v14 < v318) call(f_00331DF0, 0x12ADD4, 0x3F0640 /* "davmap: infinite loop (%d) finding %d eligible vehicles (are" */, v318, v327);
+                        roll2 = call(f_0012F4F0, 0x12ADE0, 1, v321);
+                        v341 = call(f_0012A508, 0x12ADEC, roll2);
+                        v346 = marks + roll2 * 4;
+                        v348 = info;
+                        if (i32(v346) == 0) {
+                            v350 = call(f_0012BEB8, 0x12AE0C, v341, v348);
+                            v353 = specials;
+                            if (v350 != 0) {
+                                v355 = i32(v341 + 4);
+                                v356 = v289 + v353;
+                                v357 = grid;
+                                i32(v346) = 1;
+                                ++v289;
+                                i32(v357 + v356 * 4 + 0x448) = v355;
+                                v290 = v289 < open;
+                            }
+                        }
+                        v14 = 0x64;
+                        if (v290 == 0) break;
+                    }
+                }
+                v362 = 0;
+                if (people <= 0) break;
+                v368 = (specials + v289) * 4 + grid + 0x448;
+                v369 = 0;
+                for (;;) {
+                    v370 = v362 + 1;
+                    for (;;) {
+                        v376 = v369;
+                        if (v369 >= call(f_0012C1C0, 0x12AE98)) {
+                            v362 = v370;
+                            v14 = v362 < people;
+                            v369 = 0;
+                            if (v14 != 0) break;
+                            return ret(v14);
+                        }
+                        v379 = call(f_0012C298, 0x12AE80, v362, v376);
+                        ++v369;
+                        i32(v368) = i32(v379 + 4);
+                        v368 += 4;
+                    }
+                }
+            }
+        }
+    }
+    return ret(v14);
+}
+DECOMP_PORT_INSIDE(0012A700, 0)
+
 static void decomp_0012AEE8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1475,6 +1980,667 @@ static void decomp_0012AEE8(void) {
     return tail(f_0012AEF0, self, b, c, 0);
 }
 DECOMP_PORT(0012AEE8, kDiffNoResult)
+
+static void decomp_0012AEF0(void) {
+    Frame frame(0xDF0);
+    I32 grid = i32(frame.sp + 0xCD0), contest = i32(frame.sp + 0xCD4), first_person = i32(frame.sp + 0xCD8);
+    grid = arg(0);
+    contest = arg(1);
+    const int32_t c = arg(2);
+    first_person = arg(3);
+    const int32_t car_used = frame.sp + 0x440;
+    // Named places on the stack: with absurd numbers the original runs over them, and so does this.
+    I32 people = i32(frame.sp + 0xCDC);
+    I32 event = i32(frame.sp + 0xCE0);
+    I32 info = i32(frame.sp + 0xCE4);
+    I32 cars = i32(frame.sp + 0xCE8);
+    I32 rtt_driver = i32(frame.sp + 0xCEC);
+    I32 specials = i32(frame.sp + 0xCF0);
+    I32 found = i32(frame.sp + 0xCF4);
+    I32 open = i32(frame.sp + 0xCF8);
+    I32 place = i32(frame.sp + 0xCFC);
+    I32 special = i32(frame.sp + 0xD00);
+    I32 grid_drivers = i32(frame.sp + 0xD04);
+    I32 eve_drivers = i32(frame.sp + 0xD08);
+    I32 driver_used = i32(frame.sp + 0xD0C);
+    I32 next_special = i32(frame.sp + 0xD10);
+    I32 grid_cars = i32(frame.sp + 0xD14);
+    I32 first_seat = i32(frame.sp + 0xD18);
+    I32 taken = i32(frame.sp + 0xD1C);
+    I32 keep_rank = i32(frame.sp + 0xD20);
+    I32 keep_i = i32(frame.sp + 0xD30);
+    I32 keep_k = i32(frame.sp + 0xD40);
+    int32_t v17;
+    int32_t v25;
+    int32_t v29;
+    int32_t v34;
+    int32_t v44;
+    int32_t v57;
+    int32_t v59;
+    int32_t v63;
+    int32_t v64;
+    int32_t v68;
+    int32_t v76;
+    int32_t v78;
+    int32_t v84;
+    int32_t v87;
+    int32_t v96;
+    int32_t v101;
+    int32_t i;
+    int32_t v113;
+    int32_t v119;
+    int32_t v124;
+    int32_t v128;
+    int32_t v130;
+    int32_t v131;
+    int32_t j;
+    int32_t v137;
+    int32_t v138;
+    int32_t v142;
+    int32_t v145;
+    int32_t v152;
+    int32_t v153;
+    int32_t v154;
+    int32_t v158;
+    int32_t v159;
+    int32_t v161;
+    int32_t v162;
+    int32_t v167;
+    int32_t v171;
+    int32_t v176;
+    int32_t v177;
+    int32_t v179;
+    int32_t k;
+    int32_t v182;
+    int32_t v185;
+    int32_t v186;
+    int32_t v188;
+    int32_t v189;
+    int32_t v193;
+    int32_t v198;
+    int32_t v199;
+    int32_t v201;
+    int32_t v205;
+    int32_t v207;
+    int32_t v208;
+    int32_t v213;
+    int32_t v215;
+    int32_t v220;
+    int32_t v225;
+    int32_t v226;
+    int32_t m;
+    int32_t v232;
+    int32_t v235;
+    int32_t v237;
+    int32_t v257;
+    int32_t v260;
+    int32_t v262;
+    int32_t n;
+    int32_t v264;
+    int32_t v265;
+    int32_t v267;
+    int32_t v275;
+    int32_t v279;
+    int32_t v284;
+    int32_t v285;
+    int32_t v287;
+    int32_t v290;
+    int32_t v291;
+    int32_t v292;
+    int32_t v293;
+    int32_t v294;
+    int32_t v295;
+    int32_t v297;
+    int32_t v302;
+    int32_t v306;
+    int32_t v307;
+    int32_t v310;
+    int32_t v311;
+    int32_t v317;
+    int32_t v322;
+    int32_t v345;
+    int32_t v350;
+    int32_t v359;
+    int32_t v360;
+    int32_t v361;
+    int32_t v363;
+    int32_t v368;
+    int32_t v370;
+    int32_t v375;
+    int32_t v379;
+    int32_t v385;
+    int32_t v395;
+    int32_t v396;
+    int32_t v402;
+    int32_t v410;
+    int32_t v413;
+    int32_t v419;
+    int32_t v422;
+    int32_t v435;
+    int32_t v437;
+    int32_t v445;
+    int32_t v447;
+    int32_t v450;
+    int32_t v451;
+    int32_t v454;
+    int32_t v465;
+    int32_t v470;
+    int32_t v472;
+    int32_t v473;
+    int32_t v481;
+    int32_t v482;
+    int32_t v483;
+    int32_t v491;
+    int32_t v492;
+    int32_t v495;
+    int32_t v498;
+    int32_t v501;
+    int32_t v503;
+    int32_t v504;
+    int32_t v506;
+    int32_t v507;
+    int32_t v508;
+    int32_t v509;
+    int32_t v510;
+    int32_t v511;
+    // Set once the named drivers or their cars have run out and are used again.
+    g_davmap_fallback = 0;
+    g_davmap_last = -1;
+    v17 = call(f_002E2C20, 0x12AF30, grid);
+    if (v17 == 0) {
+        people = call(f_0012A270, 0x12AF40);
+        v25 = call(f_00125388, 0x12AF4C, contest);
+        event = v25;
+        v29 = call(f_00125558, 0x12AF58, i32(v25 + 4));
+        info = v29;
+        v34 = i32(v29 + 0x80);
+        if (call_at(i32(i32(v34) + 0x30), 0x12AF78, v34, 0x3F06C0 /* "home_eve" */, 0) == 0) {
+            v44 = event;
+        } else {
+            v44 = event;
+            if (i32(v44 + 8) == 0x8000226) {
+                v17 = call(f_0012BBD8, 0x12AFA0, grid, c);
+                return ret(v17);
+            }
+        }
+        rtt_driver = -1;
+        cars = call(f_0012C158, 0x12AFB8, v44);
+        v57 = event;
+        v59 = call(f_001252F0, 0x12AFCC, i32(v57 + 4), 0);
+        v63 = contest;
+        v64 = contest;
+        if (i32(v59) == v63) {
+            v68 = i32(info + 0x80);
+            rtt_driver = call_at(i32(i32(v68) + 0x20), 0x12AFFC, v68, 0x3F0540 /* "rtt_driver" */, -1);
+            v64 = contest;
+        }
+        v76 = 0;
+        v78 = call(f_0012C398, 0x12B010, v64, cars);
+        specials = 0;
+        if (v78 > 0) {
+            v84 = contest;
+            for (;;) {
+                v87 = call(f_0012C2F0, 0x12B034, v84, frame.sp + 0xCC0, frame.sp + 0xCC4);
+                if (v76 < people && i32(frame.sp + 0xCC0) != 0) {
+                    ++v76;
+                } else {
+                    if (i32(frame.sp + 0xCC4) == 0) {
+                        ++v76;
+                    } else {
+                        v96 = call(f_0012A270, 0x12B064);
+                        v101 = specials;
+                        if (v96 < cars) {
+                            specials = v101 + 1;
+                            i32(frame.sp + v101 * 4) = v87;
+                        }
+                        ++v76;
+                    }
+                }
+                v84 = contest;
+                if (v76 >= v78) break;
+            }
+        }
+        i = 0;
+        if (i32(c + 0x444) <= 0) {
+            taken = specials + people;
+            v124 = i32(c);
+        } else {
+            taken = specials + people;
+            v113 = i * 4;
+            for (;;) {
+                v119 = car_used + v113;
+                if (call(f_0012C1F8, 0x12B0CC, i32(c + v113 + 0x448)) == 0) {
+                    i32(car_used + v113) = 0;
+                } else {
+                    i32(v119) = 1;
+                }
+                ++i;
+                v113 = i * 4;
+                if (i >= i32(c + 0x444)) {
+                    v124 = i32(c);
+                    break;
+                }
+            }
+        }
+        v128 = 0;
+        if (v124 > 0) {
+            driver_used = frame.sp + 0x880;
+            v130 = driver_used;
+            for (;;) {
+                v131 = v128 * 4;
+                j = 0;
+                i32(v130 + v131) = 0;
+                if (people <= 0) {
+                    v137 = v128 + 1;
+                } else {
+                    v137 = v128 + 1;
+                    eve_drivers = c + 4;
+                    v138 = eve_drivers;
+                    for (;;) {
+                        v142 = call(f_0012A220, 0x12B170, i32(v138 + v131), j);
+                        v145 = driver_used;
+                        if (v142 != 0) i32(v145 + v131) = 1;
+                        ++j;
+                        v138 = eve_drivers;
+                        if (j >= people) {
+                            v124 = i32(c);
+                            break;
+                        }
+                    }
+                }
+                v128 = v137;
+                v130 = driver_used;
+                if (v128 >= v124) break;
+            }
+        }
+        v152 = 0;
+        if (specials > 0) {
+            v153 = i32(c + 0x444);
+            v154 = 0;
+            for (;;) {
+                found = 0;
+                if (v153 <= 0) {
+                    next_special = v152 + 1;
+                } else {
+                    next_special = v152 + 1;
+                    v158 = v154 * 4;
+                    for (;;) {
+                        v159 = car_used + v158;
+                        v161 = i32(c + v158 + 0x448);
+                        keep_i = v152;
+                        v162 = call(f_0012A460, 0x12B1FC, v161);
+                        v152 = keep_i;
+                        if (i32(v159) == 0) {
+                            v167 = v152 * 4;
+                            v171 = call(f_003A72D8, 0x12B220, v162 + 8, i32(frame.sp + v167));
+                            v152 = keep_i;
+                            if (v171 == 0) {
+                                v176 = i32(v162 + 4);
+                                v177 = -1;
+                                found = 1;
+                                i32(grid + v167 + 0x448) = v176;
+                                v179 = 0x7530;
+                                i32(v159) = 1;
+                                k = 0;
+                                v182 = 0;
+                                if (i32(c) <= 0) {
+                                    ++v154;
+                                } else {
+                                    driver_used = frame.sp + 0x880;
+                                    ++v154;
+                                    eve_drivers = c + 4;
+                                    v185 = eve_drivers;
+                                    for (;;) {
+                                        v186 = k * 4;
+                                        v188 = i32(v185 + v186);
+                                        keep_rank = v179;
+                                        keep_i = v152;
+                                        keep_k = v177;
+                                        v189 = call(f_0012A560, 0x12B294, v188);
+                                        v179 = keep_rank;
+                                        v193 = driver_used + v186;
+                                        v152 = keep_i;
+                                        v177 = keep_k;
+                                        if (i32(v193) == 0) {
+                                            if (i32(v189 + 0x4C) != i32(v162)) {
+                                                v201 = i32(v189 + 0x48);
+                                                if (v201 >= v179) {
+                                                    v205 = i32(c);
+                                                    goto L12B308;
+                                                }
+                                                if (i32(v189 + 4) == rtt_driver) {
+                                                    v205 = i32(c);
+                                                    goto L12B308;
+                                                }
+                                                v179 = v201;
+                                                v177 = k;
+                                            } else {
+                                                v198 = grid;
+                                                v182 = 1;
+                                                v199 = i32(v189 + 4);
+                                                i32(v193) = 1;
+                                                i32(v198 + v167 + 4) = v199;
+                                            }
+                                        }
+                                        v205 = i32(c);
+L12B308:
+                                        ++k;
+                                        if (k >= v205) break;
+                                        v185 = eve_drivers;
+                                        if (v182 != 0) break;
+                                    }
+                                }
+                                if (v182 != 0) {
+                                    v153 = i32(c + 0x444);
+                                    goto L12B364;
+                                }
+                                v207 = grid;
+                                v208 = v177 * 4;
+                                v213 = i32(c + v208 + 4);
+                                i32(frame.sp + v208 + 0x490) = 1;
+                                i32(v207 + v167 + 4) = v213;
+                                goto L12B360;
+                            }
+                        }
+                        ++v154;
+L12B360:
+                        v153 = i32(c + 0x444);
+L12B364:
+                        v215 = found;
+                        if (v154 >= v153) break;
+                        v158 = v154 * 4;
+                        if (v215 != 0) {
+                            v152 = next_special;
+                            goto L12B38C;
+                        }
+                    }
+                }
+                v152 = next_special;
+L12B38C:
+                v154 = 0;
+                if (v152 >= specials) break;
+            }
+        }
+        v220 = 0;
+        open = cars - taken;
+        if (rtt_driver != -1) {
+            v225 = i32(c);
+            v226 = -1;
+            m = 0;
+            if (v225 <= 0) {
+                v235 = car_used;
+                driver_used = frame.sp + 0x880;
+                grid_cars = grid + 0x448;
+                v232 = specials * 4;
+                grid_drivers = grid + 4;
+            } else {
+                v232 = specials * 4;
+                driver_used = frame.sp + 0x880;
+                eve_drivers = c + 4;
+                v235 = car_used;
+                grid_cars = grid + 0x448;
+                grid_drivers = grid + 4;
+                v237 = eve_drivers;
+                for (;;) {
+                    v226 = i32(v237 + m * 4) == rtt_driver ? m : v226;
+                    ++m;
+                    if (m >= v225) break;
+                    v237 = eve_drivers;
+                    if (v226 != -1) break;
+                }
+            }
+            call(f_0012A560, 0x12B474, rtt_driver);
+            v257 = call(f_00128AF0, 0x12B47C, rtt_driver);
+            v260 = i32(c + 0x444);
+            v262 = -1;
+            n = 0;
+            if (v260 <= 0) {
+                v265 = v226 * 4;
+            } else {
+                v264 = i32(v257 + 4);
+                v265 = v226 * 4;
+                v267 = n * 4;
+                for (;;) {
+                    v262 = i32(c + v267 + 0x448) == v264 ? n : v262;
+                    ++n;
+                    if (n >= v260) break;
+                    v267 = n * 4;
+                    if (v262 != -1) {
+                        v275 = grid_drivers;
+                        goto L12B4D8;
+                    }
+                }
+            }
+            v275 = grid_drivers;
+L12B4D8:
+            v220 = 1;
+            v279 = driver_used + v265;
+            i32(v275 + v232) = rtt_driver;
+            v284 = i32(v257 + 4);
+            v285 = grid_cars + v232;
+            i32(v279) = 1;
+            i32(v235 + v262 * 4) = 1;
+            i32(v285) = v284;
+        }
+        v287 = v220 < open;
+        if (v287 != 0) {
+            driver_used = frame.sp + 0x880;
+            eve_drivers = c + 4;
+            for (;;) {
+                v290 = i32(c);
+                v291 = -1;
+                v292 = 0x7530;
+                v293 = 0;
+                if (v290 > 0) {
+                    v294 = driver_used;
+                    v295 = eve_drivers;
+                    for (;;) {
+                        v297 = call(f_0012A560, 0x12B558, i32(v295));
+                        v290 = i32(c);
+                        if (i32(v294) == 0) {
+                            v302 = i32(v297 + 0x48);
+                            if (v302 < v292) {
+                                v292 = v302;
+                                v291 = v293;
+                            }
+                        }
+                        ++v293;
+                        v294 += 4;
+                        v295 += 4;
+                        if (v293 >= v290) {
+                            v306 = v291 * 4;
+                            if (v291 == -1) break;
+                            v307 = eve_drivers;
+                            goto L12B63C;
+                        }
+                    }
+                }
+                if (g_davmap_last == v220) {  // the last pass placed nobody: the cars may be used again, by any driver
+                    bool any_car = false;
+                    for (int32_t at = 0; at < i32(c + 0x444); ++at) if (i32(car_used + 4 * at) != 0) any_car = true, i32(car_used + 4 * at) = 0;
+                    if (g_davmap_fallback != 0 && !any_car) break;
+                    g_davmap_fallback = 1;
+                }
+                g_davmap_last = v220;
+                {
+                    bool any_driver = false;
+                    const int32_t computers = v290 - people;
+                    for (int32_t at = 0; at < computers; ++at) if (i32(driver_used + 4 * at) != 0) any_driver = true, i32(driver_used + 4 * at) = 0;
+                    if (any_driver) continue;
+                }
+                v310 = 0;
+                v311 = 0;
+                if (v290 <= 0) {
+                    v306 = -4;
+                    v322 = i32(c);
+                } else {
+                    v306 = -4;
+                    for (;;) {
+                        v317 = v310 * 4;
+                        ++v310;
+                        v311 = i32(driver_used + v317) != 0 ? v311 + 1 : v311;
+                        if (v310 >= v290) {
+                            v322 = i32(c);
+                            break;
+                        }
+                    }
+                }
+                call(f_00331E48, 0x12B610, 0x3F07A8 /* "davmap: Couldn't find best ranked. %d of %d drivers used, be" */, v322, v311, v292, v310, 0x3F0000 /* "driver: Everything is okay.  Verify completed in %2.1f secon" */);
+                call(f_00331E48, 0x12B620, 0x3F07F0 /* "davmap: %d of %d generics added" */, v220, open);
+                call(f_00331E48, 0x12B628, 0x3F0810 /* "davmap: Drivers at Eve:" */);
+                call(f_0012C480, 0x12B630, c);
+                v307 = eve_drivers;
+L12B63C:
+                v345 = call(f_0012A560, 0x12B648, i32(v307 + v306));
+                v350 = call(f_0012A508, 0x12B654, i32(v345 + 0x4C));
+                v359 = 0;
+                const int32_t suits = call(f_0012BEB8, 0x12B664, v350, info);
+                if (g_davmap_fallback != 0 || suits != 0) {
+                    v360 = i32(c + 0x444);
+                    v361 = 0;
+                    if (v360 > 0) {
+                        v363 = v359 * 4;
+                        for (;;) {
+                            const int32_t car = i32(c + v363 + 0x448);
+                            const bool any_will_do = g_davmap_fallback != 0 && i32(car_used + v363) == 0 && eod_davmap_human_special(static_cast<uint32_t>(car)) == 0;
+                            if (car != i32(v350 + 4) && !any_will_do) {
+                                ++v359;
+                            } else {
+                                v368 = car_used + v363;
+                                v361 = 1;
+                                if (i32(v368) == 0) {
+                                    v370 = specials;
+                                    i32(v368) = v361;
+                                    v375 = grid + (v220 + v370) * 4;
+                                    ++v220;
+                                    i32(v375 + 4) = i32(v345 + 4);
+                                    i32(v375 + 0x448) = i32(v350 + 4);
+                                    v360 = i32(c + 0x444);
+                                }
+                                ++v359;
+                            }
+                            v379 = open;
+                            if (v359 >= v360) {
+                                v287 = v220 < v379;
+                                break;
+                            }
+                            v363 = v359 * 4;
+                            if (v361 != 0) {
+                                v287 = v220 < open;
+                                break;
+                            }
+                        }
+                    }
+                }
+                i32(driver_used + v306) = 1;
+                if (v287 == 0) break;
+            }
+        }
+        v385 = 0;
+        if (people > 0) {
+            first_seat = v220 + specials;
+            grid_cars = grid + 0x448;
+            grid_drivers = grid + 4;
+            for (;;) {
+                v395 = people;
+                v396 = first_person + v385;
+                place = (first_seat + v385) * 4;
+                v402 = call(f_0012A2D8, 0x12B774, modulo(v396, v395));
+                i32(grid_drivers + place) = i32(v402 + 4);
+                v410 = call(f_00129F88, 0x12B790, modulo(v396, v395));
+                v413 = contest;
+                if (v410 != 0) {
+                    call(f_00129F50, 0x12B7A0, modulo(v396, v395));
+                    v413 = contest;
+                }
+                v419 = call(f_0012C398, 0x12B7AC, v413, cars);
+                v422 = contest;
+                if (v419 != 0) {
+                    special = call(f_0012C2F0, 0x12B7C0, v422, frame.sp + 0xCC8, frame.sp + 0xCCC);
+                    v435 = v385 + 1;
+                    if (call(f_0012C048, 0x12B7D8, i32(frame.sp + 0xCC8), i32(frame.sp + 0xCCC), cars, v385) == 0) goto L12B88C;
+                    v437 = call(f_0012A280, 0x12B7E8, modulo(v396, v395));
+                    v445 = 0;
+                    if (call(f_003A72D8, 0x12B7F4, v437 + 8, special) != 0) {
+                        v447 = 0;
+                        if (i32(c + 0x444) > 0) {
+                            v435 = v385 + 1;
+                            v450 = v445 * 4;
+                            for (;;) {
+                                v451 = car_used + v450;
+                                v454 = call(f_0012A460, 0x12B828, i32(c + v450 + 0x448));
+                                if (i32(v451) != 0) {
+                                    v470 = i32(c + 0x444);
+                                } else if (call(f_003A72D8, 0x12B844, special, v454 + 8) != 0) {
+                                    v470 = i32(c + 0x444);
+                                } else {
+                                    v465 = i32(v454 + 4);
+                                    i32(v451) = 1;
+                                    call(f_00128DC0, 0x12B860, modulo(v396, v395), v465);
+                                    v447 = 1;
+                                    v470 = i32(c + 0x444);
+                                }
+                                ++v445;
+                                v472 = modulo(v396, v395);
+                                if (v445 >= v470) goto L12B890;
+                                v450 = v445 * 4;
+                                if (v447 != 0) goto L12B890;
+                            }
+                        }
+                    }
+                }
+                v435 = v385 + 1;
+L12B88C:
+                v472 = modulo(v396, v395);
+L12B890:
+                v385 = v435;
+                v473 = call(f_0012A280, 0x12B898, v472);
+                v481 = v385 < people;
+                i32(grid_cars + place) = i32(v473 + 4);
+                if (v481 == 0) break;
+            }
+        }
+        v482 = cars;
+        v483 = grid;
+        i32(v483 + 0x444) = v482;
+        i32(v483) = v482;
+        v17 = i32(event + 8) & 0x8000;
+        if (v17 != 0) {
+            call(f_00331E48, 0x12B8E4, 0x3F0828 /* "davmap: inverting the field for chain racing!" */);
+            v491 = grid;
+            v492 = i32(v491);
+            v17 = (v492 + (int32_t)((uint32_t)v492 >> 0x1F)) >> 1;
+            v495 = 0;
+            if (v17 > 0) {
+                grid_cars = v491 + 0x448;
+                grid_drivers = v491 + 4;
+                v498 = grid_drivers;
+                for (;;) {
+                    v501 = v495 * 4;
+                    v503 = v498 + v501;
+                    v504 = (v492 - v495) * 4 - 4;
+                    v506 = v498 + v504;
+                    v507 = grid_cars + v501;
+                    v508 = i32(v506);
+                    ++v495;
+                    v509 = grid_cars;
+                    i32(v506) = i32(v503);
+                    i32(v503) = v508;
+                    v510 = v509 + v504;
+                    v511 = i32(v510);
+                    i32(v510) = i32(v507);
+                    i32(v507) = v511;
+                    v492 = i32(grid);
+                    v17 = v495 < (v492 + (int32_t)((uint32_t)v492 >> 0x1F)) >> 1;
+                    v498 = grid_drivers;
+                    if (v17 == 0) break;
+                }
+            }
+        }
+    }
+    return ret(v17);
+}
+DECOMP_PORT_INSIDE(0012AEF0, 0)
 
 static void decomp_0012B9B8(void) {
     Frame frame(0x650);

@@ -24,7 +24,7 @@
 
 extern "C" {
 void f_00123B98(void);       // reads one Eve section of an event list into an Eve record and its contest records
-void f_00205388_orig(void);  // the eight feat tests; returns the newly passed ones
+void port_00205388(void);  // the eight feat tests; returns the newly passed ones
 void f_00205230_orig(void);  // marks a feat as done
 void f_002DE250(void);       // a Career is running
 void f_002040E0(void);       // *a0 = hits counted for Crowd Pleaser in this Eve
@@ -272,7 +272,7 @@ void check() {
     const uint32_t shown = ee_r32(kFeatsDone), unlocked = ee_r32(kFeatsUnlocked);
     ee_w32(kFeatsDone, mask());
     ee_w32(kFeatsUnlocked, 0);
-    call(f_00205388_orig);
+    call(port_00205388);
     record(ee_r32(kFeatsDone));
     ee_w32(kFeatsDone, shown | mask());
     ee_w32(kFeatsUnlocked, unlocked);

@@ -937,6 +937,17 @@ static void decomp_00220718(void) {
 }
 DECOMP_PORT(00220718, kDiffNoResult)
 
+// LooseWheelDraw
+static void decomp_00220740(void) {
+    Frame frame(0x30);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    int32_t v8 = i32(self);
+    int32_t v10 = call(f_00220F38, 0x220760, 0);
+    return tail(frame, f_0034BDA8, i32(v8 + 0x28), b, 0, v10);
+}
+DECOMP_PORT_INSIDE(00220740, 0)
+
 // WheelSelectSlowOrFastModel
 static void decomp_00220788(void) {
     Frame frame(0x120);

@@ -21,7 +21,7 @@
 extern "C" {
 void f_0012A620_orig(void);
 void f_0012A680_orig(void);
-void f_0012A700_orig(void);
+void port_0012A700(void);
 void f_0012C898_orig(void);
 void port_00164218(void);
 void f_00111F10_orig(void);
@@ -29,7 +29,7 @@ void f_00112A70_orig(void);
 void f_00112948_orig(void);
 void f_00112A08_orig(void);
 void f_002A7B10_orig(void);
-void f_00112298_orig(void);
+void port_00112298(void);
 void f_002B99C8_orig(void);
 void f_00131460(void);  // open an archive's list
 void f_00132720(void);  // close it
@@ -415,13 +415,13 @@ extern "C" void f_0012A620(void) {  // frees them
     }
     f_0012A620_orig();
 }
-extern "C" void f_0012A700(void) { mod_cars::with_disc_field(f_0012A700_orig); }  // draws a roster for menus and Career
+extern "C" void f_0012A700(void) { mod_cars::with_disc_field(port_0012A700); }  // draws a roster for menus and Career
 void mod_cars_draw_roster(void (*native)(void)) { mod_cars::with_disc_field(native); }
 
 extern "C" void f_00112298(void) {  // all of Career, from its loading to the way back to the main menu
     using namespace mod_cars;
     g_career = true;
-    with_disc_field(f_00112298_orig, false);
+    with_disc_field(port_00112298, false);
     g_career = false;
 }
 

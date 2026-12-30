@@ -6,21 +6,22 @@
 extern "C" {
 void f_001120D8(void), f_00119290(void), f_00120C80(void), f_00125388(void), f_00128AC0(void), f_0012A460(void), f_0012DC30(void);
 void f_0012E870(void), f_0012F3C8(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void), f_00137750(void), f_0013AE88(void);
-void f_001766E8(void), f_001D4DC8(void), f_001D4EC8(void), f_001D9FD8(void), f_001DA018(void), f_00205BD8(void), f_00205EA0(void);
-void f_00206738(void), f_002068C0(void), f_00206B60(void), f_002111D0(void), f_00211200(void), f_002112B8(void), f_002112E8(void);
-void f_00211318(void), f_00211368(void), f_00211420(void), f_002114A8(void), f_00212DF0(void), f_00212E00(void), f_00212E20(void);
-void f_00213140(void), f_00213270(void), f_00213578(void), f_00213E80(void), f_00213E88(void), f_00213F28(void), f_00213FE0(void);
-void f_00217A50(void), f_00217C88(void), f_00217CE0(void), f_00217DF0(void), f_00218038(void), f_00218330(void), f_00218E68(void);
-void f_00219608(void), f_00219C48(void), f_0021A3B0(void), f_0021ABF8(void), f_0021C3C8(void), f_0021CDF8(void), f_0021D0B0(void);
-void f_0021DC18(void), f_0021F228(void), f_0021FD90(void), f_00220698(void), f_00220718(void), f_002214D8(void), f_002216B0(void);
-void f_002266F8(void), f_00226700(void), f_00227950(void), f_00234E28(void), f_00235640(void), f_00235D98(void), f_002DCCE8(void);
-void f_002DCE40(void), f_0030A5F8(void), f_0030A9F0(void), f_0032BC50(void), f_00331DF0(void), f_00331E48(void), f_00337718(void);
-void f_0034B968(void), f_0034BDA8(void), f_0034BF78(void), f_0034CA18(void), f_0034CA70(void), f_0034CB18(void), f_0034CE78(void);
-void f_0034CEF0(void), f_0034D060(void), f_0034D988(void), f_0034DB70(void), f_0034DEC0(void), f_0034DFE0(void), f_0034E530(void);
-void f_0034E880(void), f_0034F570(void), f_0034F5A0(void), f_0034F620(void), f_0034F710(void), f_0034F760(void), f_0034F888(void);
-void f_0034F928(void), f_0034FA48(void), f_0034FA98(void), f_0034FC68(void), f_00351320(void), f_00355290(void), f_0035DF10(void);
-void f_00361708(void), f_00361BC8(void), f_0039BB28(void), f_0039BD68(void), f_0039C628(void), f_0039C750(void), f_003A5FD0(void);
-void f_003A7068(void), f_003A70E0(void), f_003A74B8(void), f_003A778C(void), f_003A7E30(void);
+void f_001766E8(void), f_001D4DC8(void), f_001D4E48(void), f_001D4EC8(void), f_001D4F48(void), f_001D9FD8(void), f_001DA018(void);
+void f_00205BD8(void), f_00205EA0(void), f_00206738(void), f_002068C0(void), f_00206B60(void), f_002111D0(void), f_00211200(void);
+void f_002112B8(void), f_002112E8(void), f_00211318(void), f_00211368(void), f_00211378(void), f_00211420(void), f_002114A8(void);
+void f_00212DF0(void), f_00212E00(void), f_00212E20(void), f_00213140(void), f_00213270(void), f_00213578(void), f_00213E80(void);
+void f_00213E88(void), f_00213F28(void), f_00213FE0(void), f_00217A50(void), f_00217C88(void), f_00217CE0(void), f_00217DF0(void);
+void f_00218038(void), f_00218330(void), f_00218958(void), f_002189C8(void), f_00218E68(void), f_00219608(void), f_00219C48(void);
+void f_0021A378(void), f_0021A3B0(void), f_0021ABF8(void), f_0021C3C8(void), f_0021C660(void), f_0021CDF8(void), f_0021D0B0(void);
+void f_0021DC18(void), f_0021F228(void), f_0021FD90(void), f_00220698(void), f_002206F8(void), f_00220718(void), f_002214D8(void);
+void f_002216B0(void), f_002266F8(void), f_00226700(void), f_00227950(void), f_00234E28(void), f_00235640(void), f_00235D98(void);
+void f_002DCCE8(void), f_002DCE40(void), f_0030A5F8(void), f_0030A9F0(void), f_0032BC50(void), f_00331DF0(void), f_00331E48(void);
+void f_00337718(void), f_0034B968(void), f_0034BDA8(void), f_0034BF78(void), f_0034CA18(void), f_0034CA70(void), f_0034CB18(void);
+void f_0034CE78(void), f_0034CEF0(void), f_0034D060(void), f_0034D988(void), f_0034DB70(void), f_0034DEC0(void), f_0034DFE0(void);
+void f_0034E530(void), f_0034E880(void), f_0034F570(void), f_0034F5A0(void), f_0034F620(void), f_0034F710(void), f_0034F760(void);
+void f_0034F888(void), f_0034F928(void), f_0034FA48(void), f_0034FA98(void), f_0034FC68(void), f_00351320(void), f_00353470(void);
+void f_00355290(void), f_0035DF10(void), f_00361708(void), f_00361BC8(void), f_0039BB28(void), f_0039BD68(void), f_0039C628(void);
+void f_0039C750(void), f_003A5FD0(void), f_003A7068(void), f_003A70E0(void), f_003A74B8(void), f_003A778C(void), f_003A7E30(void);
 }
 
 using namespace decomp_lang;
@@ -472,6 +473,165 @@ static void decomp_00218958(void) {
     return tail(frame, f_00235D98, i32(self + 0x23C), i32(self + 0x3C), v12);
 }
 DECOMP_PORT(00218958, kDiffNoResult)
+
+// VisualCarSubmitModel
+static void decomp_002189C8(void) {
+    Frame frame(0x80);
+    const int32_t self = arg(0);
+    Num r63;
+    int32_t v90;
+    int32_t v123;
+    int32_t v7 = 0;
+    call(f_0034F570, 0x2189FC, Num(f32(self + 0x558)));
+    call(f_0034F5A0, 0x218A04, i32(self + 0x55C));
+    call(f_0021C660, 0x218A10);
+    call(f_0034F760, 0x218A18);
+    call(f_0034DFE0, 0x218A20, 0x80);
+    if (i32(self + 0x200) > 0) {
+        for (;;) {
+            int32_t v36 = i32(self + 0x3C);
+            int32_t i = 0;
+            int32_t v44 = self + v7 * 0xC + 0x204;
+            int32_t v45 = i32(v44);
+            int32_t v52 = i32(v36 + 0x25C) & i32(v44 + 8);
+            int32_t v55 = call(f_0034CA18, 0x218A70, 1, v36 + v45 * 0xC + 0x29C, i32(v44 + 4) - v45);
+            int32_t v58 = i32(self + 0x3C);
+            int32_t v60 = v58;
+            int32_t v62 = v7 + 1;
+            if (i32(v60 + 0xA28) <= 0) {
+                r63 = f32(self + 0x548);
+            } else {
+                r63 = f32(self + 0x548);
+                for (;;) {
+                    int32_t v69 = v60 + i * 0x34 + 0xA2C;
+                    int32_t v70 = i32(v69 + 0x30);
+                    v60 = v58;
+                    if ((v70 & v52) != 0) {
+                        if (!(r63 < 30.0f)) {
+                            call(f_0034BDA8, 0x218B18, i32(i32(self + 0x54C) * 4 + i32(self + 0x21C)), v69, v55, v70);
+                            v90 = i32(v69 + 0x30);
+                        } else {
+                            call(f_0034DEC0, 0x218AD0, 0x400);
+                            call(f_0034BDA8, 0x218AF4, i32(i32(self + 0x54C) * 4 + i32(self + 0x21C)), v69, v55, i32(v69 + 0x30));
+                            v90 = i32(v69 + 0x30);
+                        }
+                        v58 = i32(self + 0x3C);
+                        r63 = f32(self + 0x548);
+                        v52 &= ~v90;
+                        v60 = v58;
+                    }
+                    ++i;
+                    if (i >= i32(v60 + 0xA28)) break;
+                }
+            }
+            if (!(r63 < 30.0f)) {
+                call(f_0034BDA8, 0x218BC0, i32(i32(self + 0x54C) * 4 + i32(self + 0x21C)), self + 4, v55, v52);
+                v123 = i32(self + 0x200);
+            } else {
+                call(f_0034DEC0, 0x218B74, 0x400);
+                call(f_0034BDA8, 0x218B98, i32(i32(self + 0x54C) * 4 + i32(self + 0x21C)), self + 4, v55, v52);
+                v123 = i32(self + 0x200);
+            }
+            v7 = v62;
+            if (v7 >= v123) break;
+        }
+    }
+    call(f_0034F710, 0x218BDC);
+    int32_t v139 = i32(self + 0xF4);
+    if (v139 == -1) return ret(-1);
+    return tail(frame, f_0034BF78, v139, self + 4);
+}
+DECOMP_PORT_INSIDE(002189C8, kDiffNoResult)
+
+// VisualCarSubmitWheelsAndParts
+static void decomp_00218C38(void) {
+    Frame frame(0x60);
+    const int32_t self = arg(0);
+    int32_t v9;
+    int32_t v11;
+    int32_t v13;
+    int32_t v14;
+    int32_t v19;
+    int32_t i;
+    int32_t v71;
+    int32_t v72;
+    int32_t v86;
+    int32_t j;
+    int32_t v93;
+    int32_t v94;
+    v9 = 0;
+    v11 = 1;
+    v13 = 1;
+    v14 = call(f_002112B8, 0x218C6C, -1);
+    v19 = 4;
+    if ((uint32_t)v14 < (uint32_t)0xE) {
+        if (v14 != 0 && v14 != 1 && v14 != 3) {
+            if (v14 == 2) {
+                v9 = 1;
+                v19 = 2;
+                goto L218D44;
+            }
+            if (v14 == 9) {
+                if (i32(0x3CE980) != 0) goto L218CB8;
+            } else {
+                if (v14 == 0xA || v14 == 0xB || v14 == 0xC || v14 == 0xD) {
+                    if (call(f_001D4F48, 0x218CCC) != 0) {
+                        v13 = 0;
+                        v11 = 0;
+                    }
+                    if (call(f_001D4E48, 0x218CE4) != 0) {
+                        v11 = 1;
+                        v9 = 1;
+                    }
+                }
+            }
+            if (v13 == 0) goto L218D44;
+            goto L218CFC;
+        }
+L218CB8:
+        v11 = 0;
+L218D44:
+        call(f_0034F570, 0x218D4C, Num(f32(self + 0x558)));
+        call(f_0034F5A0, 0x218D54, i32(self + 0x55C));
+        goto L218D54;
+    }
+L218CFC:
+    if (call(f_00211378, 0x218D04) == 1) call(f_00353470, 0x218D2C, i32(self + 0x4FC), Num(1.0f), Num(0.01f));
+    call(f_00218958, 0x218D34, self);
+    call(f_002189C8, 0x218D3C, self);
+L218D54:
+    if (v9 == 0) {
+        if (v11 != 0) {
+            v86 = v9 < v19;
+            if (i32(i32(self + 0x54C) * 0x10 + i32(self + 0x220) + 4) != 0) {
+                j = 0;
+                if (v86 != 0) {
+                    for (;;) {
+                        v93 = j * 0x5C;
+                        v94 = j * 4;
+                        ++j;
+                        call(f_00220698, 0x218E04, i32(self + v94 + 0x5E8), Num(f32(i32(self + 0x3C) + v93 + 0xA4)));
+                        if (j >= v19) break;
+                    }
+                }
+            }
+        }
+    } else {
+        i = 0;
+        if (v19 != 0) {
+            for (;;) {
+                v71 = i * 0x5C;
+                v72 = i * 4;
+                ++i;
+                call(f_002206F8, 0x218D94, i32(self + v72 + 0x5E8), Num(f32(i32(self + 0x3C) + v71 + 0xA4)));
+                if (i >= v19) break;
+            }
+        }
+    }
+    if (v9 == 0 && i32(0x3D1C80) == 0) return ret(0x3D0000);
+    return tail(frame, f_0021A378, self);
+}
+DECOMP_PORT_INSIDE(00218C38, kDiffNoResult)
 
 static void decomp_00219560(void) {
     Frame frame(0x30);

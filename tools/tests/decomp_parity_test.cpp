@@ -192,6 +192,7 @@ uint32_t untouched(uint32_t word, size_t calls) {
     const uint64_t h = mix(g_round * 0x9E3779B97F4A7C15ull + word);
     if (uint32_t w = 0; soccer() && soccer_word(word << 2, h, w)) return w;
     if (word - (kDriverTable >> 2) < 128u) return h & 1 ? 0x00200000u + (static_cast<uint32_t>(h >> 32) & 0x000FFFF0u) : 0u;  // cars or nobody
+    if (word == 0x00439704u >> 2) return static_cast<uint32_t>(h % 600);  // number of vehicles: sizes a list on the stack
     // One word in eight changes whenever something was called, as other code would change it.
     return shaped((h >> 20 & 7) == 0 ? mix(h + calls) : h);
 }
@@ -409,6 +410,8 @@ void ee_idle_poll(void) { step(); }  // a loop that waits
 void eod_awards_fix_humans(uint32_t record) { MEM_SW(record + 0x130C, static_cast<uint32_t>(g_round) + 7); }  // leaves a mark: both sides have to call it
 int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) { return static_cast<int32_t>(shaped(mix(g_round + driver * 7ull + static_cast<uint32_t>(rank)))); }
 uint32_t eod_visual_car_slot_read(uint32_t address) { return MEM_LW(address); }
+int32_t g_davmap_fallback = 0, g_davmap_last = -1;
+int eod_davmap_human_special(uint32_t car) { return static_cast<int>(mix(g_round + car) >> 9 & 1); }
 void eod_visual_car_register(uint32_t address, uint32_t object) { MEM_SW(address, object); }
 void eod_visual_car_unregister(uint32_t address, uint32_t object) { MEM_SW(address, object ^ 1u); }  // a mark: both sides have to call it
 void eod_visual_car_reset(void) { MEM_SW(0x003D1C90u, static_cast<uint32_t>(g_round) + 5); }

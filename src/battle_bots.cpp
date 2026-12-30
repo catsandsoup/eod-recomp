@@ -43,7 +43,7 @@ extern "C" {
 void f_00167C70_orig(void);
 void f_00167A88_orig(void);
 void f_001673B8_orig(void);
-void f_0012AEF0_orig(void);
+void port_0012AEF0(void);
 void f_0017DE78(void);
 void f_00227EE8(void);
 void f_002CE180(void);
@@ -511,7 +511,7 @@ extern "C" int eod_davmap_human_special(uint32_t chassis) {
 extern "C" void f_0012AEF0(void) {
     const uint32_t contest = arg_u32(1);
     davmap_contest = contest;
-    mod_cars_draw_roster(f_0012AEF0_orig);
+    mod_cars_draw_roster(port_0012AEF0);
     pending_field = true;
     davmap_contest = 0xFFFFFFFFu;
     mix_seed ^= ee_r32(0x003CDACC) ^ (contest * 0x9E3779B9u);

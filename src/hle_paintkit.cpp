@@ -1699,9 +1699,9 @@ bool install_part(uint32_t key, std::string& error) {
 // Scope the queued submission by VisualCar owner. These two compatibility
 // entry points are called for every actual car body / attached part, including
 // cloned cars that alias geometry handles. The scope never enters guest RAM.
-extern "C" void f_002189C8_orig(void);
-extern "C" void f_00218C38_orig(void);
-extern "C" void f_00220740_orig(void);
+extern "C" void port_002189C8(void);
+extern "C" void port_00218C38(void);
+extern "C" void port_00220740(void);
 namespace {
 // The paint a car shows now: its bound design, or the open editor's unsaved one.
 uint64_t vehicle_appearance(uint32_t owner) {
@@ -1757,6 +1757,6 @@ void native_garage::submit_wheel(uint32_t wheel, void (*submit)(void)) {
     AppearanceScope scope(vehicle_appearance(owner));
     submit();
 }
-extern "C" void f_00220740(void) { native_garage::submit_wheel(g_ee.r[4].uw[0], f_00220740_orig); }
-extern "C" void f_002189C8(void) { submit_vehicle_geometry(f_002189C8_orig); }
-extern "C" void f_00218C38(void) { submit_vehicle_geometry(f_00218C38_orig); }
+extern "C" void f_00220740(void) { native_garage::submit_wheel(g_ee.r[4].uw[0], port_00220740); }
+extern "C" void f_002189C8(void) { submit_vehicle_geometry(port_002189C8); }
+extern "C" void f_00218C38(void) { submit_vehicle_geometry(port_00218C38); }
