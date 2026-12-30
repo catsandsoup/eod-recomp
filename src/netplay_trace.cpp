@@ -237,8 +237,14 @@ extern "C" void f_00189648(void) {
             motion_watch::touched(victim, ee_r32(other + 0x1DC), std::sqrt(strength2));
             // Only a hit that dents hands the car over. Each computer works out leaning and rubbing by itself:
             // handing over on every touch shook the players' cars back and forth for as long as they touched.
-            if (strength2 > 300.f * 300.f)
+            if (strength2 > 300.f * 300.f) {
                 netplay::session().car_contact(victim, static_cast<int32_t>(ee_r32(other + 0x1DC)), other);
+                if (const uint32_t at = R[6].uw[0]; at && !(at & 3) && at <= EE_RAM_SIZE - 12) {
+                    float point[3];
+                    ee_read_block(at, point, sizeof point);
+                    netplay::session().feel_hit(victim, other, v, point);
+                }
+            }
             if (victim == g_settled.car) g_settled.pushed = true;
         }
     }

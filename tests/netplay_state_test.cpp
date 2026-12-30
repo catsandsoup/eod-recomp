@@ -7,6 +7,7 @@
 #include "netplay_wire.h"
 #include "netplay_battle.h"
 #include "netplay_chicken.h"
+#include "netplay_hit.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -297,7 +298,7 @@ int main() {
         };
         const auto off = [](const State &a, const State &b) { return std::hypot(a.pose[6] - b.pose[6], a.pose[8] - b.pose[8]); };
         require(off(extrapolate(bend(0), .2f), bend(12)) < .01f, "a guess turns the car the way it is turning");
-        State ahead = bend(3); take_back_step(ahead, bend(2));
+        State ahead = bend(3); take_back_step(ahead, bend(2), bend(1));
         require(off(ahead, bend(2)) < .001f && std::fabs(ahead.pose[9] - bend(2).pose[9]) < .01f, "a step taken back takes back its turn too");
         for (const float proximity : {0.f, 1.f}) {
             Remote live; State before; float sideways = 0;
@@ -397,6 +398,28 @@ int main() {
         remote.push(2, make(1000, 0, 0, 0, 0));
         require(remote.newest_tick() == 5000, "very old reordered snapshot rejected");
         require(remote.advance().pose[9] == 20, "late snapshot cannot replace current pose");
+    }
+    // a crash only one game had is given to both cars once; one the host met too is left alone
+    {
+        using namespace netplay;
+        hit::Claim told; told.tick = 500; told.own_tick = 503; told.slot = 2; told.partner = 7; told.own = make(10, 4, .3f, 5, 6);
+        told.own_impulse[0] = 4000; told.partner_impulse[0] = -4000; told.speed[2] = 2.5f; told.spin[1] = -.7f; told.point[1] = .6f;
+        Writer w; hit::put(w, told);
+        hit::Claim got; Reader r(w.b.data(), w.b.size());
+        require(hit::get(r, got) && got.partner == 7 && got.own_tick == 503 && got.partner_impulse[0] == -4000 && got.spin[1] == -.7f && std::fabs(got.own.pose[9] - 10) < .01f, "a crash told to the host");
+        told.speed[0] = 80; Writer bad; hit::put(bad, told); Reader b(bad.b.data(), bad.b.size());
+        require(!hit::get(b, got), "no driver throws another car across the map"); told.speed[0] = 0;
+        hit::Desk desk; int given = 0;
+        const auto steps = [&](uint32_t from, uint32_t to) { for (uint32_t t = from; t < to; ++t) { desk.told(told, t); desk.judge(t, [&](const hit::Claim &) { ++given; }); } };
+        steps(503, 503 + hit::kWaitSteps); require(given == 0, "the host waits for its own crash");
+        steps(508, 520); require(given == 1, "a crash told ten times is given once");
+        told.tick = 600; told.own_tick = 601; desk.met(7, 604); steps(603, 640);
+        require(given == 1, "a crash both games had is not given twice");
+        State car = make(0, 0, 0, 0, 0), there = make(1, .5f, .4f, 3, 0);
+        netplay_car::Easing glide; car = glide.begin(car, there);
+        for (int n = 0; n < 5; ++n) glide.step(car);
+        const State end = glide.settled(car);
+        require(std::fabs(end.pose[9] - 1) < .01f && std::fabs(end.pose[2] - there.pose[2]) < .02f, "a glide knows where it ends");
     }
     // writing a puppet updates the physics body record, found through the body table
     {

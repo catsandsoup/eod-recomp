@@ -62,6 +62,7 @@ uint64_t kernel_vblank_count();
 #include "../runtime/platform/trigger_driving_map.h"
 #include "driver_eyes.h"
 #include "netplay_towed.h"
+#include "netplay_hit.h"
 #include "netplay_eve.h"
 #include "last_man.h"
 #include "race_results.h"
@@ -86,6 +87,7 @@ uint64_t kernel_vblank_count();
 #include "decomp_battle_ai.h"
 #include "match_rules.h"
 extern "C" void f_001671E8_orig(void); // BattleMaster::requestRespawn
+extern "C" void f_00189648(void);      // a solved contact: car, impulse, point, 0x6D, other car (netplay_trace.cpp)
 extern "C" void f_001675C0(void);      // BattleMaster::respawn
 extern "C" void f_00166F48(void); // BattleMaster::participantKilled(victim, attacker)
 
@@ -458,6 +460,8 @@ struct Peer {
     }
     DamageFeedback impact_feedback;
     netplay_car::State impact_state;
+    hit::Desk hits;                       // crashes this driver told of
+    netplay_car::Easing told_easing;      // his car on the way from where the host had it to where it crashed
     std::array<uint32_t, kMaxPlayers> bodywork_acks{};
     ChickenChannel chickens;
     struct Driven { netplay_car::State state; uint32_t host_tick = 0; };
@@ -853,6 +857,13 @@ struct Session::Impl {
     uint32_t predicted_impact_at = 0, last_impact_resolution = 0, last_verdict = 0;
     uint64_t prediction_deadline = 0;
     netplay_car::State before_contact;
+    std::array<netplay_car::State, kMaxPlayers> stood;   // the other cars before they were placed for this step
+    // Host: a player's car as the guests are told of it, from his own reports or, in a crash, from this computer's physics.
+    // The two are never quite in the same place: the difference runs out instead of showing as a leap.
+    struct Told { netplay_car::State state; uint32_t tick = 0; bool body = false; netplay_car::Easing glide; };
+    std::map<uint32_t, Told> told;
+    std::map<int, uint32_t> loose;           // guest: cars the own one just hit run in this game's physics until this tick
+    std::vector<hit::Claim> felt, telling;   // guest: this step's crashes of the own car; those the host is being told
     netplay_car::State impact_state;
     std::map<int, uint32_t> puppet_cars;
     std::map<std::string, LanEntry> lan;
@@ -2425,6 +2436,10 @@ struct Session::Impl {
         put_rules(w, match);
     }
     template <typename Predicate> bool all_peers(Predicate pred) const { for (auto &kv : peers) if (kv.second.alive && !pred(kv.second)) return false; return true; }
+    void hits_felt();
+    void tell_hits(const netplay_car::State &own);
+    void judge_hits();
+    int seat_of(uint8_t id) const { for (size_t i = 0; i < roster.size(); ++i) if (roster[i].owner == id) return int(i); return -1; }
     void release_driver(Peer &peer) {
         peer.has_latest = false;
         peer.impact_through = peer.impact_revision = 0;
@@ -2465,7 +2480,22 @@ struct Session::Impl {
                 // Nothing for half a second: say nothing, so observers run their own stall handling.
                 if (latest == p.driven.end() || t - p.latest_at > 500000) continue;
                 s = latest->second.state; age = tick - std::min(tick, latest->second.host_tick);
-            } else if (!netplay_car::read(netplay_car::car_of_slot(i), s)) continue;
+            } else {
+                if (!netplay_car::read(netplay_car::car_of_slot(i), s)) continue;
+                // In a crash, or when nothing comes from him, the host has this car where its driver is now; his own reports are one trip old, and the others count on
+                // that. Sent as it stands, the car leapt that far ahead for them (1.4 m at 100 km/h and a ping of 96) and back after.
+                if (driven) s = netplay_car::extrapolate(s, -.0005f * float(std::min(it->second.route.ms(), 500u)));
+            }
+            if (driven) {
+                const bool body = it->second.impact_through || (car != remote.end() && car->second.stalled());
+                const uint32_t at = tick - age;
+                const auto [last, fresh] = told.try_emplace(i);
+                Told &was = last->second;
+                if (!fresh && was.body != body && at + 5 >= was.tick && at < was.tick + 30 && was.state.warp_gen == s.warp_gen)
+                    was.glide.begin(netplay_car::extrapolate(was.state, float(int32_t(at - was.tick)) / 60.f), s);
+                if (was.glide.active()) { auto run_out = s; was.glide.step(run_out); s = was.glide.short_of(s); }
+                was.state = s; was.tick = at; was.body = body;
+            }
             for (int k = 0; k < 3; ++k) out.position[k] = s.pose[9 + k];
             out.record = snapshot::encode(static_cast<uint8_t>(i), age, s);
             out.valid = true;
@@ -4189,6 +4219,11 @@ void Session::poll() {
                     if (d.completion_mode == EventCompletionMode::Derby && cars[i].state.damage_stage >= 10)
                         d.completion.record(slot, EventFinishState::Totalled, t);
                 }
+            } else if (kind == K_HIT) {
+                hit::Claim claim;
+                if (r.u32() == d.event_id && in_event_ && d.bound && d.go && !d.abort_requested && p.waiting_event != d.event_id && hit::get(r, claim) &&
+                    claim.slot < d.roster.size() && claim.partner < d.roster.size() && d.roster[claim.slot].owner == p.id &&
+                    claim.tick <= d.tick + 60 && d.tick <= claim.tick + 120) p.hits.told(claim, d.tick);
             } else if (kind == K_VOICE) {
                 const auto vr = d.voice.receive(sender, r.p, (size_t)(r.e - r.p));
                 if (vr == netplay::voice::Receive::Accepted) ++d.voice_dbg_rx_ok;
@@ -6497,6 +6532,7 @@ void Session::battle_frame(uint64_t now) {
                         d.impact_received = std::max(d.impact_received, d.impact_applied);
                         d.predicted_impact_at = 0; d.last_impact_resolution = d.tick; d.before_contact = host.spawn;
                         d.impact_easing.stop();
+                        d.felt.clear(); d.telling.clear(); d.loose.clear();
                     }
                     motion_watch::put_back(static_cast<uint32_t>(i));
                     std::fprintf(stderr, "[netplay] Battle respawn applied event=%u slot=%zu death=%u stamp=%u damage=%.4f pos=%.2f,%.2f,%.2f\n",
@@ -6652,7 +6688,7 @@ bool Session::car_contact(uint32_t victim, int32_t other_index, uint32_t other_c
             (victim_slot == d.my_slot || other_slot == d.my_slot)) {
             d.predicted_impact_at = d.tick;
             // One round trip for the host's answer. Longer, and the others see this car run on without its driver.
-            d.prediction_deadline = now_us() + 60000 + std::min(d.host_clock.round_trip_ms(), 400u) * 1100;
+            d.prediction_deadline = now_us() + 60000 + hit::kWaitSteps * 16683 + std::min(d.host_clock.round_trip_ms(), 400u) * 1100;
         }
         return true;
     }
@@ -6672,10 +6708,108 @@ bool Session::car_contact(uint32_t victim, int32_t other_index, uint32_t other_c
     for (int slot : {victim_slot, other_slot}) {
         d.bodywork[slot].capture_until = d.tick + 36;
         const auto peer = d.peers.find(d.roster[slot].owner);
-        if (peer != d.peers.end() && peer->second.alive && d.puppet_cars.count(peer->first))
+        if (peer != d.peers.end() && peer->second.alive && d.puppet_cars.count(peer->first)) {
             peer->second.hand_over(d.tick);
+            peer->second.hits.met(static_cast<uint8_t>(slot == victim_slot ? other_slot : victim_slot), d.tick);
+        }
     }
     return false;
+}
+
+void Session::feel_hit(uint32_t car, uint32_t other_car, const float impulse[3], const float point[3]) {
+    Impl &d = *d_;
+    if (d.role != Impl::Role::Guest || !in_event_ || !d.bound || !d.go || d.my_slot < 0 || d.result_until || host_settles()) return;
+    const uint32_t mine = netplay_car::car_of_slot(d.my_slot);
+    if (!mine || car == other_car || (car != mine && other_car != mine)) return;
+    const uint32_t partner = car == mine ? other_car : car;
+    size_t slot = 0;
+    while (slot < d.roster.size() && netplay_car::car_of_slot(slot) != partner) ++slot;
+    netplay_car::State own;
+    if (slot == d.roster.size() || !netplay_car::read(mine, own)) return;
+    auto claim = std::find_if(d.felt.begin(), d.felt.end(), [&](const hit::Claim &c) { return c.partner == slot; });
+    if (claim == d.felt.end()) {
+        d.felt.emplace_back();
+        claim = d.felt.end() - 1;
+        claim->tick = d.tick; claim->slot = static_cast<uint8_t>(d.my_slot); claim->partner = static_cast<uint8_t>(slot);
+    }
+    const float strength = hit::length(impulse);
+    float *kept = car == mine ? claim->own_impulse : claim->partner_impulse;
+    if (strength > hit::length(kept)) std::copy_n(impulse, 3, kept);
+    if (strength <= claim->strength) return;
+    claim->strength = strength;
+    for (int i = 0; i < 3; ++i) claim->point[i] = point[i] - own.pose[9 + i];
+}
+
+// Guest, after the step: what the crashes of this step did to the other car, before that one goes back to its owner's way.
+void Session::Impl::hits_felt() {
+    for (hit::Claim &c : felt) {
+        netplay_car::State pushed;
+        const auto placed = shown.find(c.partner);
+        if (placed == shown.end() || !netplay_car::read(netplay_car::car_of_slot(c.partner), pushed)) continue;
+        for (int i = 0; i < 3; ++i) { c.speed[i] = pushed.vel[i] - placed->second.vel[i]; c.spin[i] = pushed.ang[i] - placed->second.ang[i]; }
+        if (c.strength < hit::kHard) continue;
+        // The host's word of this crash is a trip away or more. Until then the car it hit goes where it was knocked here: a parked
+        // one stood still for five steps first.
+        if (!loose.count(c.partner)) {
+            netplay_car::take_back_step(pushed, placed->second, stood[size_t(c.partner)]);   // placed one step ahead for the contact, then moved another
+            netplay_car::write(netplay_car::car_of_slot(c.partner), pushed);
+        }
+        loose[c.partner] = tick + hit::kWaitSteps + 2 + uint32_t(std::min(host_clock.round_trip_ms(), 400u) * .06f);
+        const auto old = std::find_if(telling.begin(), telling.end(), [&](const hit::Claim &t) { return t.partner == c.partner && c.tick < t.tick + hit::kPairSteps; });
+        if (old == telling.end()) telling.push_back(c);
+        else if (c.tick <= old->tick + hit::kGrowSteps && c.strength > old->strength) { c.tick = old->tick; *old = c; }
+    }
+    felt.clear();
+}
+void Session::Impl::tell_hits(const netplay_car::State &own) {
+    for (hit::Claim &c : telling) {
+        if (tick > c.tick + hit::kTellSteps) continue;
+        c.own = own; c.own_tick = tick;
+        Writer w; w.u32(event_id); hit::put(w, c);
+        send_to(host_addr, K_HIT, my_id, w);
+    }
+    std::erase_if(telling, [&](const hit::Claim &c) { return tick >= c.tick + hit::kPairSteps; });
+}
+// Host, before the step: crashes a driver had and this computer did not. Both cars get what they got there.
+void Session::Impl::judge_hits() {
+    for (auto &[id, peer] : peers) {
+        if (!peer.alive || !puppet_cars.count(id)) continue;
+        peer.hits.judge(tick, [&, &peer = peer](const hit::Claim &c) {
+            const uint32_t car = netplay_car::car_of_slot(c.slot), partner = netplay_car::car_of_slot(c.partner);
+            netplay_car::State now, other;
+            if (!car || !partner || !netplay_car::read(car, now) || !netplay_car::read(partner, other)) return;
+            const auto there = netplay_car::extrapolate(c.own, float(std::min(tick - std::min(tick, c.own_tick), 30u)) / 60.f);
+            const auto apart = [&](const netplay_car::State &s) { return std::hypot(there.pose[9] - s.pose[9], there.pose[10] - s.pose[10], there.pose[11] - s.pose[11]); };
+            if (apart(now) > hit::kReach || apart(other) > hit::kReach || now.warp_gen != c.own.warp_gen) return;
+            // The game's own answer to a solved contact: damage, points, dents and the hand-over of players' cars.
+            const EEState saved = g_ee;
+            const uint32_t memory = g_ee.r[29].uw[0] - 0x40;
+            g_ee.r[29].ud[0] = memory;
+            const auto touch = [&](uint32_t body, const float impulse[3], uint32_t by) {
+                float point[3];
+                for (int i = 0; i < 3; ++i) point[i] = there.pose[9 + i] + c.point[i];
+                ee_write_block(memory + 0x10, impulse, sizeof point); ee_write_block(memory + 0x20, point, sizeof point);
+                g_ee.r[4].ud[0] = body; g_ee.r[5].ud[0] = memory + 0x10; g_ee.r[6].ud[0] = memory + 0x20;
+                g_ee.r[7].ud[0] = 0x6D; g_ee.r[8].ud[0] = by; g_ee.r[31].ud[0] = 0;
+                f_00189648();
+            };
+            touch(car, c.own_impulse, partner);
+            touch(partner, c.partner_impulse, car);
+            g_ee = saved;
+            peer.hand_over(tick);
+            for (auto &[other_id, p] : peers) if (p.impact_from == tick) p.impact_from = tick - 1;   // pushed where it stood, not placed ahead for it
+            netplay_car::write(car, peer.told_easing.begin(now, there));
+            for (int i = 0; i < 3; ++i) { other.vel[i] += c.speed[i]; other.ang[i] += c.spin[i]; }
+            netplay_car::write(partner, other);
+            std::fprintf(stderr, "[netplay] a crash only its driver met: tick %u, taken over at %u, cars %u and %u, %.1f m/s, %.2f m from where it was here\n",
+                         c.tick, tick, c.slot, c.partner, hit::length(c.speed), apart(now));
+        });
+        if (!peer.told_easing.active()) continue;
+        netplay_car::State body;
+        const uint32_t car = netplay_car::car_of_slot(uint32_t(seat_of(id)));
+        if (peer.impact_through && netplay_car::read(car, body)) { peer.told_easing.step(body); netplay_car::write(car, body); }
+        else peer.told_easing.stop();
+    }
 }
 
 void Session::record_damage_feedback(uint32_t car, float flash, float shake) {
@@ -6765,11 +6899,13 @@ void Session::step_begin() {
         d.last_battle_state = d.last_respawn_request = d.respawn_request = 0;
         d.impact_received = d.impact_applied = 0;
         d.impact_easing.stop();
+        d.felt.clear(); d.telling.clear(); d.loose.clear(); d.told.clear();
         d.predicted_impact_at = d.last_impact_resolution = d.last_verdict = 0;
         for (auto &kv : d.peers) {
             kv.second.battle_respawn_requested = 0;
             kv.second.has_latest = false; kv.second.latest_tick = 0; kv.second.driven.clear(); kv.second.schedule.reset();
             kv.second.impact_through = kv.second.impact_revision = 0;
+            kv.second.hits = {}; kv.second.told_easing.stop();
             kv.second.impact_feedback = {};
         }
         for (uint32_t i = 0; i < d.roster.size(); ++i) {
@@ -7055,6 +7191,8 @@ void Session::step_begin() {
         }
         if (!d.predicted_impact_at) netplay_car::read(netplay_car::car_of_slot(d.my_slot), d.before_contact);
     }
+    d.felt.clear();
+    if (d.role == Impl::Role::Host) d.judge_hits();
     // puppets: place each remote car before the step so contacts see it where its owner has it
     std::array<netplay_car::State, kMaxPlayers> contact_cars;
     std::bitset<kMaxPlayers> contact_seats;
@@ -7078,11 +7216,13 @@ void Session::step_begin() {
                     netplay_car::release_controls(car);
                 else if (peer->second.has_latest)
                     netplay_car::write_controls(car, peer->second.latest);
+                kv.second.pass();
                 continue;  // native bodies keep both sides of the host's collision impulse
             }
         }
         if (kv.second.stalled()) {
             netplay_car::release_controls(car);
+            kv.second.pass();
             continue;  // gravity, ground contact and momentum continue in the native solver
         }
         float proximity = 0.f;
@@ -7097,12 +7237,22 @@ void Session::step_begin() {
                 for (const auto &player : d.lobby_players)
                     if (player.id == owner) { route_rtt += player.ping; break; }
         }
-        if (netplay_car::State native; netplay_car::read(car, native)) kv.second.start_from(native);
+        if (netplay_car::State native; netplay_car::read(car, native)) { kv.second.start_from(native); d.stood[size_t(kv.first)] = native; }
         d.shown[kv.first] = kv.second.advance(g_config.snapshot_buffer_ms, proximity, route_rtt);
+        if (const auto knocked = d.loose.find(kv.first); knocked != d.loose.end()) {
+            netplay_car::State native;
+            const auto apart = [&](int i) { return native.pose[i] - d.shown[kv.first].pose[i]; };   // far off: put back on the track
+            if (d.tick < knocked->second && netplay_car::read(car, native) && std::hypot(apart(9), apart(10), apart(11)) < 8.f) {
+                netplay_car::write_controls(car, d.shown[kv.first]);
+                d.shown[kv.first] = native;
+                continue;
+            }
+            d.loose.erase(knocked);
+        }
         const netplay_car::State &shown = d.shown[kv.first];
         const auto was = [&](int i) { return native_float(car + netplay_car::kPose + 4 * i) - shown.pose[i]; };
         const bool moved_away = std::hypot(was(9), was(10), was(11)) > 8.f;
-        if (moved_away) { netplay_car::set_down(car, shown); find_on_track(kv.first, false); }
+        if (moved_away) { netplay_car::set_down(car, shown); find_on_track(kv.first, false); d.stood[size_t(kv.first)] = shown; }
         else netplay_car::write(car, shown);
         netplay_car::write_condition(car, shown);
     }
@@ -7365,6 +7515,7 @@ void Session::step_end() {
             }
         }
     }
+    d.hits_felt();
     for (auto &kv : d.shown) {
         if (kv.first < 0 || static_cast<size_t>(kv.first) >= d.roster.size()) continue;
         uint32_t car = netplay_car::car_of_slot((uint32_t)kv.first);
@@ -7375,14 +7526,14 @@ void Session::step_end() {
                 // It was placed one step ahead for this contact, then the solver moved it another: take one back.
                 netplay_car::State body;
                 if (peer->second.impact_from == d.tick && netplay_car::read(car, body)) {
-                    netplay_car::take_back_step(body, kv.second);
+                    netplay_car::take_back_step(body, kv.second, d.stood[size_t(kv.first)]);
                     netplay_car::write(car, body);
                 }
                 continue;
             }
         }
         auto remote = d.remote.find(kv.first);
-        if (remote != d.remote.end() && remote->second.stalled()) {
+        if (remote != d.remote.end() && (remote->second.stalled() || d.loose.count(kv.first))) {
             netplay_car::State native;
             if (netplay_car::read(car, native)) remote->second.follow_native(native);
         } else {
@@ -7432,6 +7583,7 @@ void Session::step_end() {
                 static_cast<size_t>(d.my_slot) < d.battle.seats.size())
                 w.u32(d.battle.seats[d.my_slot].spawn_tick);
             d.send_to(d.host_addr, K_SNAP, d.my_id, w);
+            d.tell_hits(s);
         }
     } else {
         const size_t guests = static_cast<size_t>(d.alive_count());
@@ -7445,6 +7597,7 @@ void Session::step_end() {
                     if ((!p.impact_revision || p.impact_revision < p.impact_through) &&
                         netplay_car::read(netplay_car::car_of_slot(i), p.impact_state)) {
                         p.impact_revision = d.tick;
+                        if (p.told_easing.active()) p.impact_state = p.told_easing.settled(p.impact_state);
                         if (netplay_impact_fixture::enabled() || std::getenv("EOD_NETPLAY_TEST_CHICKEN"))
                             std::fprintf(stderr, "[netplay-impact] confirmed event=%u revision=%u slot=%zu vx=%.6f vz=%.6f damage=%.6f stage=%u\n",
                                          d.event_id, p.impact_revision, i, p.impact_state.vel[0], p.impact_state.vel[2],

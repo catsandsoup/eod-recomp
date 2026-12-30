@@ -20,7 +20,7 @@ namespace netplay {
 // 20: variable-sized, losslessly encoded room appearance with explicit baked dimensions.
 // 19: bounded baked room appearances with host verification.
 // 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 29;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 30;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
@@ -70,6 +70,8 @@ constexpr uint8_t K_WATCH = K_LIVE + 1;
 constexpr uint8_t K_MATCH = K_WATCH + 1;
 // Rear driver of a chained pair -> host, and host -> the guest who drives the front car: event u32, tick u32, slot u8, netplay_towed::Pedals.
 constexpr uint8_t K_PEDALS = K_MATCH + 1;
+// Guest -> host: event u32, then a crash of the guest's own car (netplay_hit.h).
+constexpr uint8_t K_HIT = K_PEDALS + 1;
 // Chat from nobody: joined, left, wrecked, won.
 constexpr uint8_t kSystemChat = 254;
 // guest phase, reported in heartbeats

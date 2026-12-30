@@ -47,7 +47,7 @@ void matrix_to_quat(const float rows[9], float q[4]);
 void quat_to_matrix(const float q[4], float rows[9]);
 State lerp(const State &a, const State &b, float t);   // pose slerp, linear elsewhere
 State extrapolate(const State &s, float seconds);       // dead reckoning
-void take_back_step(State &body, const State &placed);  // one world step of the speed and turn it was placed with
+void take_back_step(State &body, const State &placed, const State &before);  // the step it was placed ahead, from where it stood before
 
 // Remote car timeline. Nearby solid cars use bounded prediction for contact; at distance the
 // play-head runs behind the sender. The sender's clock is estimated from its best arrivals, so
@@ -63,6 +63,8 @@ public:
     State begin(const State &now, const State &settled);   // the state to write now: settled speed, unchanged place
     bool active() const { return active_; }
     void step(State &car);
+    State settled(State car) const;   // where the glide will have taken it
+    State short_of(State settled) const;   // where the glide has it now
     void settle();   // the car is right where it is: let the glide run out
     void stop() { *this = {}; }
 private:
@@ -89,8 +91,10 @@ public:
         const float *at = ring_.back().s.pose;
         if (std::hypot(at[9] - s.pose[9], at[10] - s.pose[10], at[11] - s.pose[11]) < 3.f) { follow_native(s); shown_init_ = true; }
     }
-    // The game's own physics moved this car for a while (a crash): go on from there without a jump.
-    void resume(const State &s) { restart_timeline(); steps_since_sample_ = 0; follow_native(s); shown_init_ = true; }
+    void pass() { ++steps_; }                      // a step on which the car was not shown from here: the sender's clock runs on
+    // The game's own physics moved this car for a while (a crash): go on from there without a jump. The clock stays: learnt
+    // again from one packet that came two steps late, the car's place was two steps off for everyone the host tells of it.
+    void resume(const State &s) { ring_.clear(); known_ = head_init_ = false; steps_since_sample_ = 0; follow_native(s); shown_init_ = true; }
     void reset() { restart_timeline(); shown_init_ = false; steps_since_sample_ = 0; warp_gen_init_ = false; warp_gen_ = 0; }
     float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
     // The sender's tick on this machine's step clock, with arrival jitter removed.
