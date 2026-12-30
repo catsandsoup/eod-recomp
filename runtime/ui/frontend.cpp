@@ -1164,6 +1164,7 @@ void Menu::reset_tab(Tab t) {
         break;
     case Tab::Inputs:
         for (int i = 0; i < KEY_COUNT; i++) cfg_.keys[i] = d.keys[i];
+        cfg_.turbo_keys = d.turbo_keys;
         for (int p = 0; p < 2; p++) {
             cfg_.stick_deadzone[p] = d.stick_deadzone[p]; cfg_.stick_outer[p] = d.stick_outer[p]; cfg_.stick_curve[p] = d.stick_curve[p];
             cfg_.trigger_deadzone[p] = d.trigger_deadzone[p]; cfg_.trigger_curve[p] = d.trigger_curve[p];

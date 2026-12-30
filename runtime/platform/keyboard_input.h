@@ -14,7 +14,11 @@ inline Context context(uint32_t title, uint32_t alternate_title, uint32_t game_l
     return game_loop && !modal ? Context::Driving : Context::Menu;
 }
 using Keys = std::array<bool, 256>; // Windows VK codes, shared with config.cpp
-struct Binding { int key; uint16_t button; };
+struct Binding {
+    int key;
+    uint16_t button;
+    bool turbo = false;
+};
 inline bool reserved(int k) {
     return k == 'W' || k == 'A' || k == 'S' || k == 'D' || k == 0x0d || k == 0x1b || k == 0x20 ||
            (k >= 0x25 && k <= 0x28);
@@ -62,12 +66,10 @@ public:
         initialized_ = true;
         HostPadState out;
         out.connected = true;
-        const bool block_reserved = racing || paintkit_active;
-        for (const Binding &b : bindings)
-            if (b.key > 0 && b.key < 256 && keys[b.key] &&
-                (!block_reserved || !(paintkit_active ? reserved_paintkit(b.key) : reserved(b.key))))
-                out.buttons |= b.button;
         if (paintkit_active) {
+            for (const Binding &b : bindings)
+                if (!b.turbo && b.key > 0 && b.key < 256 && keys[b.key] && !reserved_paintkit(b.key))
+                    out.buttons |= b.button;
             // Paintkit nozzle/decal mode: decouple Left Stick (WASD) from D-Pad (Arrows/Q/E).
             out.buttons &= ~(PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
             const bool s_up = keys['W'], s_down = keys['S'], s_left = keys['A'], s_right = keys['D'];
@@ -84,19 +86,27 @@ public:
             if (keys[0x1b]) out.buttons |= PAD_CIRCLE;
             return out;
         }
-        if (racing) {
-            bool up = keys['W'] || keys[0x26], down = keys['S'] || keys[0x28];
-            bool left = keys['A'] || keys[0x25], right = keys['D'] || keys[0x27];
-            if (left != right) out.buttons |= left ? PAD_LEFT : PAD_RIGHT;
-            if (ctx == Context::Driving) {
-                if (up) out.buttons |= PAD_CROSS;
-                if (down || keys[0x20]) out.buttons |= PAD_SQUARE;
-                if (keys[0x1b]) out.buttons |= PAD_START;
-            } else {
-                if (up != down) out.buttons |= up ? PAD_UP : PAD_DOWN;
-                if (keys[0x0d]) out.buttons |= ctx == Context::Title ? PAD_START : PAD_CROSS;
-                if (keys[0x1b]) out.buttons |= PAD_CIRCLE;
+        if (ctx == Context::Driving || !racing) {
+            // Driving uses the player's remappable action bindings directly (zero reserved-key blocking
+            // and zero hardcoded WASD/Space/C overrides), while keeping Escape fixed to Pause.
+            for (const Binding &b : bindings) {
+                if (b.key > 0 && b.key < 256 && keys[b.key]) {
+                    if (b.turbo) out.turbo = true;
+                    else out.buttons |= b.button;
+                }
             }
+            if (ctx == Context::Driving && keys[0x1b]) out.buttons |= PAD_START;
+        } else {
+            // Menu / Title navigation is strictly isolated from driving remaps so rebinding throttle,
+            // brake, steering, reverse, or camera never hijacks menu navigation.
+            const bool up = keys['W'] || keys[0x26], down = keys['S'] || keys[0x28];
+            const bool left = keys['A'] || keys[0x25], right = keys['D'] || keys[0x27];
+            if (left != right) out.buttons |= left ? PAD_LEFT : PAD_RIGHT;
+            if (up != down) out.buttons |= up ? PAD_UP : PAD_DOWN;
+            if (keys[0x0d]) out.buttons |= ctx == Context::Title ? PAD_START : PAD_CROSS;
+            if (keys[0x1b]) out.buttons |= PAD_CIRCLE;
+            if (keys['Q']) out.buttons |= PAD_L1;
+            if (keys['E']) out.buttons |= PAD_R1;
         }
         const bool left = out.buttons & PAD_LEFT, right = out.buttons & PAD_RIGHT;
         const bool up = out.buttons & PAD_UP, down = out.buttons & PAD_DOWN;

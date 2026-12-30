@@ -13,21 +13,28 @@ int main() {
     CHECK(context(0,123,0,456) == Context::Title);
     std::vector<Binding> bindings = {{0x0d,PAD_START},{0x0d,PAD_CROSS},{0x20,PAD_CIRCLE},
                                     {'X',PAD_CROSS},{'Q',PAD_L1},{0x25,PAD_LEFT},{0x27,PAD_RIGHT}};
+    // While driving only the player's own keys count: nothing is fixed but Escape.
+    const std::vector<Binding> bare = bindings;
+    for (const Binding &b : {Binding{'W',PAD_CROSS},{0x26,PAD_CROSS},{'S',PAD_SQUARE},{0x28,PAD_SQUARE},{'A',PAD_LEFT},{'D',PAD_RIGHT},{0x10,0,true}}) bindings.push_back(b);
+    { Mapper m; Keys k{}; k['W']=true; CHECK(m.read(k,Context::Driving,true,bare).buttons==0); }
+    { Mapper m; Keys k{}; k[0x10]=true; const auto now=m.read(k,Context::Driving,true,bindings); CHECK(now.turbo && now.buttons==0); }
+    { Mapper m; Keys k{}; k[0x10]=true; CHECK(!m.read(k,Context::Menu,true,bindings).turbo); }
     auto single = [&](int key, Context c) { Mapper m; Keys k{}; k[key]=true; return m.read(k,c,true,bindings); };
     for (int key : {int('W'),0x26}) CHECK(single(key,Context::Menu).buttons == PAD_UP);
     for (int key : {int('S'),0x28}) CHECK(single(key,Context::Menu).buttons == PAD_DOWN);
     for (int key : {int('W'),0x26}) CHECK(single(key,Context::Driving).buttons == PAD_CROSS);
-    for (int key : {int('S'),0x28,0x20}) CHECK(single(key,Context::Driving).buttons == PAD_SQUARE);
+    for (int key : {int('S'),0x28}) CHECK(single(key,Context::Driving).buttons == PAD_SQUARE);
+    CHECK(single(0x20,Context::Driving).buttons == PAD_CIRCLE);   // whatever the player put there
     CHECK(single(0x0d,Context::Menu).buttons == PAD_CROSS);
     CHECK(single(0x0d,Context::Title).buttons == PAD_START);
-    CHECK(single(0x0d,Context::Driving).buttons == 0);
+    CHECK(single(0x0d,Context::Driving).buttons == (PAD_START | PAD_CROSS));   // both bindings of this list
     CHECK(single(0x1b,Context::Menu).buttons == PAD_CIRCLE);
     CHECK(single(0x1b,Context::Driving).buttons == PAD_START);
     CHECK(single(0x20,Context::Menu).buttons == 0);
     CHECK(single('A',Context::Driving).lx == 0);
     CHECK(single('D',Context::Driving).lx == 255);
     CHECK(single('Q',Context::Driving).buttons == PAD_L1);
-    CHECK(single('X',Context::Menu).buttons == PAD_CROSS);
+    CHECK(single('X',Context::Menu).buttons == 0);   // a driving key does nothing in menus
     Mapper m; Keys k{};
     k['A']=k[0x27]=true;
     auto out=m.read(k,Context::Driving,true,bindings);

@@ -1,4 +1,5 @@
 #include "../display_rect.h"
+#include "../trigger_driving_map.h"
 #include "../../../src/join_link.h"
 #include "../presentation.h"
 #include "../editor_test_startup.h"
@@ -199,6 +200,8 @@ int scancode_to_vk(SDL_Scancode sc) {
     for (int vk = 1; vk < 256; ++vk)
         if (vk_to_scancode(vk) == sc) return vk;
     if (sc == SDL_SCANCODE_RSHIFT) return 0x10;
+    if (sc == SDL_SCANCODE_RCTRL) return 0x11;
+    if (sc == SDL_SCANCODE_RALT) return 0x12;
     if (sc == SDL_SCANCODE_KP_ENTER) return 0x0D;
     return 0;
 }
@@ -225,19 +228,28 @@ void build_key_map() {
         auto sc = vk_to_scancode(vk);
         if (sc != SDL_SCANCODE_UNKNOWN) g_keyboard_scancodes.push_back({vk, sc});
     }
-    for (int k = 0; k < KEY_COUNT; k++) {
-        const std::string &list = g_config.keys[k];
+    g_keyboard_scancodes.push_back({0x10, SDL_SCANCODE_RSHIFT});
+    g_keyboard_scancodes.push_back({0x11, SDL_SCANCODE_RCTRL});
+    g_keyboard_scancodes.push_back({0x12, SDL_SCANCODE_RALT});
+    g_keyboard_scancodes.push_back({0x0D, SDL_SCANCODE_KP_ENTER});
+    const auto append_list = [](const std::string &list, uint16_t button, bool turbo) {
         size_t pos = 0;
         while (pos <= list.size()) {
-            size_t comma = list.find(',', pos);
-            std::string name = list.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
-            int vk = key_code(name);
+            const size_t comma = list.find(',', pos);
+            const std::string name = list.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+            const int vk = key_code(name);
             if (vk > 0 && vk < 256 && vk_to_scancode(vk) != SDL_SCANCODE_UNKNOWN)
-                g_key_map.push_back({vk, pad_key_button(k)});
+                g_key_map.push_back({vk, button, turbo});
             if (comma == std::string::npos) break;
             pos = comma + 1;
         }
-    }
+    };
+    static constexpr int kDrivingSlots[] = {
+        KEY_CROSS, KEY_SQUARE, KEY_CIRCLE, KEY_LEFT, KEY_RIGHT,
+        KEY_R2, KEY_TRIANGLE, KEY_L1, KEY_L2, KEY_SELECT, KEY_START
+    };
+    for (int k : kDrivingSlots) append_list(g_config.keys[k], pad_key_button(k), false);
+    append_list(g_config.turbo_keys, 0, true);
 }
 
 keyboard_input::Context keyboard_context() {
@@ -274,13 +286,13 @@ void read_keyboard(HostPadState *out, keyboard_input::Context ctx) {
 #endif
     if (!embedded_input) {
         const bool *physical = SDL_GetKeyboardState(nullptr);
-        for (const auto &m : g_keyboard_scancodes) keys[m.first] = physical[m.second];
+        for (const auto &m : g_keyboard_scancodes) keys[m.first] = keys[m.first] || physical[m.second];
     }
 #ifndef EOD_DISPLAY_BACKEND_TEST
     if (agent) for (size_t vk = 0; vk < headless_controller::held_keys.down.size(); ++vk) if (headless_controller::held_keys.down[vk]) keys[vk] = true;
 #endif
     const bool paintkit_active = eod_is_paintkit_painting_active();
-    *out = g_keyboard.read(keys, ctx, g_config.keyboard_layout == "racing", g_key_map,
+    *out = g_keyboard.read(keys, ctx, /*racing=*/true, g_key_map,
                            agent || input_focused(), paintkit_active);
     if (g_key_timing_pending && g_key_timing_lines < 256) {
         uint64_t now = SDL_GetTicksNS();
@@ -606,13 +618,13 @@ bool platform_pump() {
             if (!g_headless && !e.key.repeat) {
                 if (e.key.scancode == SDL_SCANCODE_F5) {
                     g_config.cheat_chickens = !g_config.cheat_chickens;
-                    platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+                    platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON ★" : "★ CHICKEN FIGHT: OFF ★");
                     platform_haptic_pulse(0, 150, 1, 180);
                     platform_audio_feedback(g_config.cheat_chickens);
                 } else if (e.key.scancode == SDL_SCANCODE_F6) {
                     g_config.cheat_turbo = !g_config.cheat_turbo;
                     if (g_config.cheat_turbo && g_config.turbo_scale <= 1.0f) g_config.turbo_scale = 1.75f;
-                    platform_show_hud_banner(g_config.cheat_turbo ? "★ TURBO BOOST: ON (Hold L2) ★" : "★ TURBO BOOST: OFF ★");
+                    platform_show_hud_banner(g_config.cheat_turbo ? "★ TURBO BOOST: ON ★" : "★ TURBO BOOST: OFF ★");
                     platform_haptic_pulse(0, 150, 1, 180);
                     platform_audio_feedback(g_config.cheat_turbo);
                 } else if (e.key.scancode == SDL_SCANCODE_F7) {
@@ -932,7 +944,18 @@ void platform_get_pad(int port, HostPadState *out) {
     // Let the same headless controller operate retail garage menus on the
     // gameplay side of the overlay handoff. The capture guard above still wins.
     if ((g_headless || headless_controller::virtual_pads()) &&
-        !(port == sdl_input::keyboard_port() && headless_controller::held_keys.used && headless_controller::tap_queue(port).idle())) headless_controller::poll(port, out);
+        !(port == sdl_input::keyboard_port() && headless_controller::held_keys.used && headless_controller::tap_queue(port).idle())) {
+        HostPadState pad;
+        if (headless_controller::poll(port, &pad)) {
+            if (ctx == keyboard_input::Context::Driving) {   // through the player's button layout, as a real controller
+                const uint8_t lt = pad.pressure[10], rt = pad.pressure[11];
+                pad.buttons &= static_cast<uint16_t>(~(PAD_L2 | PAD_R2));
+                std::fill(std::begin(pad.pressure), std::end(pad.pressure), uint8_t(0));
+                pad_mapping::apply_gamepad_driving_layout(pad, lt, rt, true, g_config.drive_pad, sdl_input::kTriggerDigital);
+            }
+            *out = pad;
+        }
+    }
 #endif
     // EOD_PAD_SCRIPT / EOD_PAD_SCRIPT1 (automated tests) replace the port
     if (!pad_script_state(port, out)) {

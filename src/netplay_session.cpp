@@ -59,6 +59,7 @@ uint64_t kernel_vblank_count();
 #include "netplay_trace.h"
 #include "netplay_referee.h"
 #include "battle_driver.h"
+#include "../runtime/platform/trigger_driving_map.h"
 #include "driver_eyes.h"
 #include "netplay_towed.h"
 #include "netplay_eve.h"
@@ -7166,7 +7167,9 @@ void Session::Impl::rear_step() {
     want = std::clamp(want, -1.f, 1.f) / (1.f + std::max(speed - 10.f, 0.f) * .04f);
     rear_steer += std::clamp(want - rear_steer, -.08f, .08f);
     const auto pressed = [&](uint16_t bit, int k) { return pad.buttons & bit ? (pad.pressure[k] ? float(pad.pressure[k]) / 255.f : 1.f) : 0.f; };
-    netplay_towed::Pedals p{rear_steer, pressed(PAD_CROSS, 6), pressed(PAD_SQUARE, 7), pad.buttons & PAD_R1 ? 1.f : 0.f, (pad.buttons & PAD_TRIANGLE) != 0};
+    netplay_towed::Pedals p{rear_steer, pressed(PAD_CROSS, 6), pressed(PAD_SQUARE, 7),
+                            pad.buttons & pad_mapping::kDriveBit[pad_mapping::DRIVE_HANDBRAKE] ? 1.f : 0.f,
+                            (pad.buttons & pad_mapping::kDriveBit[pad_mapping::DRIVE_REVERSE]) != 0};
     if (p.reverse) p.gas = 1;
     rear_pedals[static_cast<uint8_t>(front)] = {p, tick, now_us()};
     if (tick % 2) return;

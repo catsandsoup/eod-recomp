@@ -777,7 +777,7 @@ FINISH: race_finish {"win":true} plays the event out and returns places and what
 DARES: game_launch {"player_data":false,"race":{"mode":"action","track":"Gilroy","event":"Dare 26: The Gauntlet","car":"Hearse","ai":11}}; names, tracks, cars and grids are in src/special_events.cpp kDares. A win counts only with the dare's own car and at least its cars, laps and drivers. Then race_finish, and game_launch {"restart":true,"keep_data":true} to see that it is still won. Lost events start by name too ("Stunt Man", "Reverse Race").
 DARES ONLINE: on the host click dare, click dare:N (scroll with down until it is listed), enter; both games then show the dare's own car. A win is kept only from the final results. DARES IN SPLIT-SCREEN: controllers 4, Dares page, space, row:players, each controller presses a, controller 1 presses start twice.
 PHOTOS: race_photos {"folder":DIR,"name":"figure8"}. An event picture goes to runtime/ui/pictures/NAME.jpg, 1600 wide; the build adds every file there and runtime/ui/event_pictures.cpp says which event shows it.
-DRIVE: ai_drives:false, then game_pad {"steps":[{"buttons":["a"],"lx":-0.4,"frames":120}]}. game_ui shows the pause page after start.
+DRIVE: ai_drives:false, then game_pad {"steps":[{"rt":1,"lx":-0.4,"frames":120}]}: in a race the buttons go through the player's layout (rt gas, lt brake, b reverse, x handbrake, lb look back, y view, rb chicken, a turbo), and game_key {"key":"w"} drives by keyboard (w a s d, r reverse, space handbrake, c view, q look back, f chicken, shift turbo). game_ui shows the pause page after start.
 PARTY MODES start from the menu: home_card:2, mode, e, e, then preset:2 Tips, 3 Infection, 4 DestructionWare, 5 Fiesta Roulette; track, track:NAME; s starts. Launch with ai_drives:true.
 SPLIT-SCREEN: controllers 2 to 4 and race.humans.
 SPREAD: at least three tracks, 24 to 80 cars, never the same track every run.)"},
@@ -2040,7 +2040,7 @@ void Agent::add_tools() {
              sleep_ms(300);
              // Drive forward at full throttle (a / rt) + steer into the guardrail wall
              const int frames = std::clamp(int(sec * 60.0), 30, 900);
-             const Json pad_args = {{"steps", Json::array({{{"buttons", Json::array({"a"})}, {"rt", 1.0}, {"lx", -0.35}, {"frames", frames}}})}};
+             const Json pad_args = {{"steps", Json::array({{{"rt", 1.0}, {"lx", -0.35}, {"frames", frames}}})}};
              run("game_pad", pad_args);
              const Json cars = command({{"cmd", "race.cars"}});
              double end_x = 0, end_y = 0, end_z = 0, speed = 0;
@@ -2385,7 +2385,7 @@ void Agent::add_tools() {
                  const double yaw = get(a, "yaw", 0.0);
                  command({{"cmd", "car.pose"}, {"car", 0}, {"pos", {sx, sy, sz}}, {"yaw", yaw}, {"vel", {0.0, 0.0, 0.0}}});
                  sleep_ms(200);
-                 run("game_pad", {{"steps", Json::array({{{"buttons", Json::array({"a"})}, {"rt", 1.0}, {"frames", 180}}})}});
+                 run("game_pad", {{"steps", Json::array({{{"rt", 1.0}, {"frames", 180}}})}});
                  const Json cars = command({{"cmd", "race.cars"}});
                  double ey = sy;
                  if (cars.contains("cars") && !cars["cars"].empty() && cars["cars"][0].size() >= 4)

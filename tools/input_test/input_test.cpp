@@ -16,6 +16,7 @@
 #include <iterator>
 
 #include "core/config.h"
+#include "platform/trigger_driving_map.h"
 #include "platform/sdl3/sdl_input.h"
 
 namespace {
@@ -453,12 +454,12 @@ void test_driving_buttons() {  // the set "Triggers": RT gas, LT brake, X handbr
     s = drive(1);
     CHECK(s.buttons == 0 && s.pressure[6] > 0 && s.pressure[6] <= sdl_input::kTriggerDigital, "light RT is light gas without the button");
     set_button(a, SDL_GAMEPAD_BUTTON_SOUTH, true);
-    CHECK(drive(1).pressure[6] == 255, "A, free in this set, stays full gas with light RT");
+    CHECK(drive(1).turbo && !(drive(1).buttons & PAD_CROSS) && drive(1).pressure[6] <= sdl_input::kTriggerDigital, "A is turbo and presses no gas");
     set_button(a, SDL_GAMEPAD_BUTTON_SOUTH, false);
     set_axis(a, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
     set_button(a, SDL_GAMEPAD_BUTTON_WEST, true);
     s = drive(1);
-    CHECK((s.buttons & PAD_R1) && s.pressure[9] == 255 && s.pressure[7] < 160, "X is the handbrake and leaves the brake alone");
+    CHECK((s.buttons & PAD_R2) && s.pressure[11] == 255 && s.pressure[7] < 160, "X is the handbrake and leaves the brake alone");
     set_button(a, SDL_GAMEPAD_BUTTON_WEST, false);
     HostPadState keyboard;
     keyboard.connected = true;
@@ -480,12 +481,12 @@ void test_driving_buttons() {  // the set "Triggers": RT gas, LT brake, X handbr
         return now;
     };
     s = one(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255, "RB fires the weapon");
+    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255 && !s.turbo, "RB fires the weapon and is no turbo");
     s = one(SDL_GAMEPAD_BUTTON_RIGHT_STICK);
-    CHECK(s.buttons == PAD_L2 && s.pressure[10] == 255, "the right stick click, free in this set, fires it too");
+    CHECK(s.buttons == 0 && !s.turbo, "a button without a job does nothing");
     CHECK(one(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER).buttons == PAD_L1, "LB looks back");
     s = one(SDL_GAMEPAD_BUTTON_LEFT_STICK);
-    CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255, "left stick click is R2");
+    CHECK(s.buttons == 0 && !s.turbo, "nor does the left stick click");
     set_button(a, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
@@ -495,15 +496,15 @@ void test_driving_buttons() {  // the set "Triggers": RT gas, LT brake, X handbr
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false);
     set_button(a, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
     // a player's own choice: gas on B, brake on RB; what stood there takes the triggers, as the Controls page swaps them
-    uint16_t before[8];
+    uint16_t before[pad_mapping::DRIVE_COUNT];
     std::copy(std::begin(g_config.drive_pad), std::end(g_config.drive_pad), before);
     g_config.drive_pad[0] = PAD_CIRCLE;
     g_config.drive_pad[1] = PAD_R1;
-    g_config.drive_pad[5] = PAD_R2;
-    g_config.drive_pad[6] = PAD_L2;
+    g_config.drive_pad[pad_mapping::DRIVE_REVERSE] = PAD_R2;
+    g_config.drive_pad[pad_mapping::DRIVE_CHICKEN] = PAD_L2;
     CHECK(one(SDL_GAMEPAD_BUTTON_EAST).buttons == PAD_CROSS, "gas moved to B");
     CHECK(one(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER).buttons & PAD_SQUARE, "brake moved to RB");
-    std::copy(before, before + 8, g_config.drive_pad);
+    std::copy(std::begin(before), std::end(before), g_config.drive_pad);
     set_axis(a, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
     s = read_port(1);
     CHECK(s.buttons == PAD_R2 && s.pressure[11] == 255 && s.pressure[6] == 0, "outside a race the triggers are plain L2 and R2");

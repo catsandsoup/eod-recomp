@@ -499,9 +499,7 @@ class Screens final : public screen_kit::ScreenPage {
                                                        [this](int i) { cfg().button_pictures = i == 1 ? "xbox" : i == 2 ? "playstation" : "auto"; saved(); })}},
 #ifndef _WIN32
                       {"Keyboard", "", {choice("kbport", "Keyboard is for", "Which player uses the keyboard. Automatic: player 1, or player 2 if player 1 has a controller.", {"Automatic", "Nobody", "Player 1", "Player 2"}, c.keyboard_port + 1,
-                                               [this](int i) { cfg().keyboard_port = i - 1; fx_->input_layout = true; saved(); }),
-                                        choice("kblayout", "Key set", "Racing drives with W A S D or the arrows. My own keys uses only the Keyboard keys page.", {"Racing", "My own keys"}, c.keyboard_layout == "racing" ? 0 : 1,
-                                               [this](int i) { cfg().keyboard_layout = i ? "original" : "racing"; fx_->input_layout = true; saved(); })}},
+                                               [this](int i) { cfg().keyboard_port = i - 1; fx_->input_layout = true; saved(); })}},
 #endif
                      },
                      {{"Who has which controller", "", who}, {"Vibration", "", shake}}};
@@ -509,7 +507,10 @@ class Screens final : public screen_kit::ScreenPage {
     }
 
     // ---- Driving buttons ---------------------------------------------------------------------------
-    static constexpr const char *kAction[pad_mapping::DRIVE_COUNT] = {"Gas", "Brake", "Reverse", "Handbrake", "Look back", "Change camera", "Turbo and weapon", "Put me back on the track"};
+    static constexpr const char *kAction[pad_mapping::DRIVE_COUNT] = {
+        "Gas", "Brake / reverse", "Reverse", "Handbrake", "Look back",
+        "Change view", "Shoot chicken", "Turbo", "Put me back on the track"
+    };
     void give(int a, uint16_t bit) {
         auto &map = cfg().drive_pad;
         const uint16_t was = map[a];
@@ -552,7 +553,8 @@ class Screens final : public screen_kit::ScreenPage {
         std::vector<Item> a;
         const auto fixed = [&](const char *id, const char *name, const std::string &where, const char *why) { Item it; it.id = id; it.name = name; it.value = where; it.why = why; a.push_back(it); };
         fixed("steer", "Steer", "Left stick", "Steering stays on the left stick. The D-pad steers too.");
-        static const char *const kIds[] = {"d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"};
+        static const char *const kIds[] = {"d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"};
+        static_assert(std::size(kIds) == pad_mapping::DRIVE_COUNT);
         for (int i = 0; i < pad_mapping::DRIVE_COUNT; ++i) { a.push_back(action(kIds[i], kAction[i], "Press, then press the button you want.", [this, i] { pick_button(i); }, place(cfg().drive_pad[i]))); a.back().quiet = false; }
         fixed("pause", "Pause", place(PAD_START), "Pause always stays here, so you can never lock yourself out.");
         std::vector<std::string> names;
@@ -605,11 +607,25 @@ class Screens final : public screen_kit::ScreenPage {
     }
 
     // ---- Keyboard keys -----------------------------------------------------------------------------
+    static constexpr int kTurboSlot = KEY_COUNT;
     static constexpr struct { int key; const char *id, *name, *help; } kKeys[] = {
-        {KEY_CROSS, "k4", "Gas", ""}, {KEY_SQUARE, "k6", "Brake", ""}, {KEY_TRIANGLE, "k7", "Reverse", ""}, {KEY_LEFT, "k2", "Steer left", ""},
-        {KEY_RIGHT, "k3", "Steer right", ""}, {KEY_R1, "k9", "Handbrake", ""}, {KEY_L1, "k8", "Look back", ""}, {KEY_CIRCLE, "k5", "Change camera", ""},
-        {KEY_L2, "k10", "Turbo and weapon", ""}, {KEY_R2, "k11", "Reverse, second key", ""}, {KEY_SELECT, "k15", "Put me back on the track", ""}, {KEY_START, "k14", "Pause", ""},
-        {KEY_UP, "k0", "Menu up", ""}, {KEY_DOWN, "k1", "Menu down", ""}, {KEY_L3, "k12", "Left stick click", ""}, {KEY_R3, "k13", "Right stick click", ""}};
+        {KEY_CROSS,    "k4",  "Gas", ""},
+        {KEY_SQUARE,   "k6",  "Brake / reverse", ""},
+        {KEY_CIRCLE,   "k5",  "Reverse", ""},
+        {KEY_LEFT,     "k2",  "Steer left", ""},
+        {KEY_RIGHT,    "k3",  "Steer right", ""},
+        {KEY_R2,       "k11", "Handbrake", ""},
+        {KEY_TRIANGLE, "k7",  "Change view", ""},
+        {KEY_L1,       "k8",  "Look back", ""},
+        {KEY_L2,       "k10", "Shoot chicken", ""},
+        {kTurboSlot,   "k16", "Turbo", ""},
+        {KEY_SELECT,   "k15", "Put me back on the track", ""}};
+    std::string &key_slot(int slot) { return slot == kTurboSlot ? cfg().turbo_keys : cfg().keys[slot]; }
+    const std::string &key_slot(int slot) const { return slot == kTurboSlot ? cfg().turbo_keys : cfg().keys[slot]; }
+    static const std::string &default_key_slot(const Config &d, int slot) { return slot == kTurboSlot ? d.turbo_keys : d.keys[slot]; }
+    static bool reserved_system_vk(int vk) {
+        return vk == 0x70 || vk == 0x71 || (vk >= 0x74 && vk <= 0x78) || vk == 0x7A;  // F1, F2, F5-F9, F11
+    }
     static std::vector<std::string> split(const std::string &v) {
         std::vector<std::string> out;
         for (size_t p = 0; p <= v.size();) { const size_t q = std::min(v.find(',', p), v.size()); if (q > p) out.push_back(v.substr(p, q - p)); p = q + 1; }
@@ -619,23 +635,59 @@ class Screens final : public screen_kit::ScreenPage {
     void take_key(const Input &in) {
         if (in.kb_back || in.key == 0x1B || in.click || (in.back && !in.key)) { wait_key_ = -1; sound_ = Sound::Back; return; }
         if (!in.key) return;
+        if (reserved_system_vk(in.key)) {
+            wait_key_ = -1;
+            sound_ = Sound::Error;
+            say(::key_name(in.key) + " is reserved for menu and display shortcuts");
+            return;
+        }
         const int k = std::exchange(wait_key_, -1);
         const std::string name = ::key_name(in.key);
         if (name.empty()) { sound_ = Sound::Error; say("That key cannot be used"); return; }
+        const std::string was = key_slot(k);
+        key_slot(k) = name;
         std::string more;
-        const std::string was = cfg().keys[k];
+        const Config defaults;
+        auto pick_free_fallback = [&](int slot) -> std::string {
+            for (const auto &cand : split(default_key_slot(defaults, slot))) {
+                const int vk = ::key_code(cand);
+                if (vk > 0 && vk != in.key && !config_driving_uses_key(cfg(), vk)) return ::key_name(vk);
+            }
+            for (const auto &cand : split(default_key_slot(defaults, k))) {
+                const int vk = ::key_code(cand);
+                if (vk > 0 && vk != in.key && !config_driving_uses_key(cfg(), vk)) return ::key_name(vk);
+            }
+            static constexpr int kPool[] = {
+                'W', 'S', 'A', 'D', 0x20, 'R', 'C', 'Q', 'F', 0x10, 0x08,
+                'I', 'K', 'J', 'L', 'V', 'B', 'N', 'M', 'G', 'H', 'U', 'O', 'P', 'Z', 'X'
+            };
+            for (int vk : kPool)
+                if (vk != in.key && !config_driving_uses_key(cfg(), vk)) return ::key_name(vk);
+            return "Z";
+        };
         for (const auto &o : kKeys) {
             if (o.key == k) continue;
-            auto list = split(cfg().keys[o.key]);
-            const auto at = std::find(list.begin(), list.end(), name);
+            auto list = split(key_slot(o.key));
+            auto at = std::find_if(list.begin(), list.end(), [&](const std::string &tok) {
+                return ::key_code(tok) == in.key;
+            });
             if (at == list.end()) continue;
             list.erase(at);
             std::string left;
             for (const auto &n : list) left += (left.empty() ? "" : ",") + n;
-            if (left.empty()) { left = was; more = std::string(". ") + o.name + " moved to " + shown(was); }
-            cfg().keys[o.key] = left;
+            if (left.empty()) {
+                // Swap with the previous binding of `k` (minus `in.key`), or fall back to an unused default
+                // so no driving action is ever left disabled.
+                for (const auto &prev : split(was)) {
+                    if (::key_code(prev) != in.key) left += (left.empty() ? "" : ",") + prev;
+                }
+                if (left.empty()) left = pick_free_fallback(o.key);
+                more += std::string(". ") + o.name + " moved to " + shown(left);
+            } else {
+                more += std::string(". ") + o.name + " stays on " + shown(left);
+            }
+            key_slot(o.key) = left;
         }
-        cfg().keys[k] = name;
         fx_->keys = true;
         saved();
         sound_ = Sound::Select;
@@ -646,15 +698,18 @@ class Screens final : public screen_kit::ScreenPage {
         std::vector<Item> a, b;
         for (const auto &k : kKeys) {
             const bool wait = wait_key_ == k.key;
-            Item it = action(k.id, k.name, wait ? "Press the key you want. Esc leaves it as it was." : "Press Enter or click, then press the new key.", [this, k] { wait_key_ = k.key; }, wait ? "Press a key" : shown(cfg().keys[k.key]));
+            Item it = action(k.id, k.name, wait ? "Press the key you want. Esc leaves it as it was." : "Press Enter or click, then press the new key.", [this, k] { wait_key_ = k.key; }, wait ? "Press a key" : shown(key_slot(k.key)));
             it.quiet = false;
-            (a.size() < 8 ? a : b).push_back(it);
+            (a.size() < 6 ? a : b).push_back(it);
         }
-        s.columns = {{{"Driving", "", a}}, {{"Other", "", b}}};
-#ifndef _WIN32
-        if (cfg().keyboard_layout == "racing") s.status = "W A S D and the arrows always drive too";
-#endif
-        s.on[Key::Y] = [this] { ask_reset("Keyboard keys", [this] { const Config d; for (int i = 0; i < KEY_COUNT; ++i) cfg().keys[i] = d.keys[i]; fx_->keys = true; saved(); }); };
+        Item pause_it;
+        pause_it.id = "k14";
+        pause_it.name = "Pause";
+        pause_it.value = "Escape";
+        pause_it.why = "Pause always stays on Escape, so you can never lock yourself out.";
+        b.push_back(pause_it);
+        s.columns = {{{"Driving", "", a}}, {{"Camera and actions", "", b}}};
+        s.on[Key::Y] = [this] { ask_reset("Keyboard keys", [this] { const Config d; for (int i = 0; i < KEY_COUNT; ++i) cfg().keys[i] = d.keys[i]; cfg().turbo_keys = d.turbo_keys; fx_->keys = true; saved(); }); };
         return foot(s);
     }
 
@@ -970,10 +1025,11 @@ class Screens final : public screen_kit::ScreenPage {
         const Done keep = [this] { saved(); };
         if (cheat_ == 0) {
             std::vector<Item> a;
-            const std::string button = place(c.drive_pad[pad_mapping::DRIVE_WEAPON]);
-            a.push_back(prize(mutator::FB_TURBO, "Turbo", ("A burst of speed on " + button + ".").c_str()));
+            const std::string turbo_btn = place(c.drive_pad[pad_mapping::DRIVE_TURBO]);
+            const std::string chicken_btn = place(c.drive_pad[pad_mapping::DRIVE_CHICKEN]);
+            a.push_back(prize(mutator::FB_TURBO, "Turbo", ("A burst of speed on " + turbo_btn + ".").c_str()));
             if (c.cheat_turbo) a.push_back(range("turbo_scale", "Turbo strength", "How hard it pushes.", c.turbo_scale, 1.0f, 4.0f, 0.25f, times, keep));
-            a.push_back(prize(mutator::FB_CHICKEN_STRAIGHT, "Chicken launcher", ("Fires exploding chickens with " + button + ".").c_str()));
+            a.push_back(prize(mutator::FB_CHICKEN_STRAIGHT, "Chicken launcher", ("Fires exploding chickens with " + chicken_btn + ".").c_str()));
             if (c.cheat_chickens) {
                 a.push_back(range("chicken_reload", "Time to reload", "Seconds between chickens.", c.chicken_reload, 0.25f, 10.0f, 0.25f, [](float v) { char b[24]; snprintf(b, sizeof b, "%g s", v); return std::string(b); }, keep));
                 a.push_back(range("chicken_force", "Blast", "How far a chicken throws a car.", c.chicken_force_scale, 0.25f, 8.0f, 0.25f, times, keep));

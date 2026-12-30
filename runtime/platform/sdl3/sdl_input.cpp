@@ -313,6 +313,7 @@ static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused
     uint8_t rt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
     pad_mapping::apply_gamepad_driving_layout(pad, lt, rt, driving, g_config.drive_pad, kTriggerDigital);
     out->buttons |= pad.buttons;
+    out->turbo |= pad.turbo;
     for (int i = 0; i < 12; ++i) out->pressure[i] = std::max(out->pressure[i], pad.pressure[i]);
     // SDL's Y axes point down like the DualShock's (0 = up); a centred stick
     // leaves the keyboard's steering alone when both share a port

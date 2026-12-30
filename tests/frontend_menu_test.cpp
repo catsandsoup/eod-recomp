@@ -328,6 +328,12 @@ int main() {
     {
         const auto keys = look(m);
         CHECK(keys.size() >= 12);
+        // Verify BUG-02 defaults: Brake/reverse = S,Down; Reverse = R (untied from C); Change view = C;
+        // Shoot chicken = F and Turbo = Shift (distinct actions).
+        CHECK(cfg.keys[KEY_CROSS] == "W,Up" && cfg.keys[KEY_SQUARE] == "S,Down");
+        CHECK(cfg.keys[KEY_CIRCLE] == "R" && cfg.keys[KEY_TRIANGLE] == "C");
+        CHECK(cfg.keys[KEY_L2] == "F" && cfg.turbo_keys == "Shift");
+
         const std::string first = keys.empty() ? "" : keys[0].id;
         const Config was = cfg;
         press(m, first);
@@ -339,8 +345,35 @@ int main() {
         int changed = 0;
         for (size_t k = 0; k < std::size(cfg.keys); ++k) changed += cfg.keys[k] != was.keys[k];
         CHECK(fx.keys && m.rebinding() < 0 && changed >= 1 && std::find(std::begin(cfg.keys), std::end(cfg.keys), "J") != std::end(cfg.keys));
+
+        // Explicitly rebind Gas ("k4") to 'I' as well, plus conflict swap & persistence:
+        // rebinding Reverse ("k5", currently "R") onto Change view's key ('C') swaps Change view to "R"
+        // so neither action is ever left disabled, and persists across config_save/load.
+        press(m, "k4");
+        in = none(); in.key = 'I'; fx = m.update(in);
+        CHECK(fx.keys && fx.save && cfg.keys[KEY_CROSS] == "I");
+        press(m, "k5");
+        in = none(); in.key = 'C'; fx = m.update(in);
+        CHECK(fx.keys && fx.save && cfg.keys[KEY_CIRCLE] == "C" && cfg.keys[KEY_TRIANGLE] == "R");
+
+        // Rebind Turbo ("k16") to 'V' and Shoot chicken ("k10") to 'G', verify persistence across restart
+        press(m, "k16");
+        in = none(); in.key = 'V'; m.update(in);
+        press(m, "k10");
+        in = none(); in.key = 'G'; m.update(in);
+        CHECK(cfg.turbo_keys == "V" && cfg.keys[KEY_L2] == "G");
+
+        const fs::path ini_tmp = fs::temp_directory_path() / "eod_bug01_bug02_remap_test.ini";
+        CHECK(config_save(ini_tmp.string(), cfg));
+        Config reloaded;
+        CHECK(config_load(ini_tmp.string(), reloaded));
+        CHECK(reloaded.keys[KEY_CROSS] == "I" && reloaded.keys[KEY_SQUARE] == "J" &&
+              reloaded.keys[KEY_CIRCLE] == "C" && reloaded.keys[KEY_TRIANGLE] == "R");
+        CHECK(reloaded.turbo_keys == "V" && reloaded.keys[KEY_L2] == "G");
+        fs::remove(ini_tmp);
+
         reset_page(m);
-        CHECK(std::equal(std::begin(cfg.keys), std::end(cfg.keys), std::begin(untouched.keys)));
+        CHECK(std::equal(std::begin(cfg.keys), std::end(cfg.keys), std::begin(untouched.keys)) && cfg.turbo_keys == untouched.turbo_keys);
         back(m);
     }
     press(m, "sticks");

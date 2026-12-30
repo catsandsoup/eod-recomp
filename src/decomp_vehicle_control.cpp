@@ -224,6 +224,11 @@ void car_set_damage() {
 // ============================================================================
 // 5. 0x0018F2A8 — HumanDriverUpdate(driver)
 // ============================================================================
+// Turbo has its own button on PC; the original fired it with the weapon button.
+// 0 or 1: turbo is up or held for the driver being updated. -1: as the original.
+// A live EOD_DIFF of this function therefore differs while only one of the two is held.
+int g_human_turbo = -1;
+
 void human_driver_update() {
     const uint32_t drv = reg(4);
     Frame stack_frame(0x210u);
@@ -307,10 +312,14 @@ void human_driver_update() {
     {
         const uint32_t cheats = lwu(kCheatMask);
         if ((cheats & 1u) != 0 && (cheats & 2u) != 0) {
-            const uint32_t input = lwu(drv + 0x3Cu);
-            set(4, (int32_t)input);
-            call_vtable(input, 0x2Cu, 0x0018F4ACu);
-            turbo_active = (reg(2) != 0);
+            if (g_human_turbo >= 0) {
+                turbo_active = g_human_turbo != 0;
+            } else {
+                const uint32_t input = lwu(drv + 0x3Cu);
+                set(4, (int32_t)input);
+                call_vtable(input, 0x2Cu, 0x0018F4ACu);
+                turbo_active = (reg(2) != 0);
+            }
         }
     }
 
@@ -1073,8 +1082,10 @@ extern "C" void decomp_car_can_take_damage(void) {
 extern "C" void decomp_car_set_damage(void) {
     diff_run(0x0018AD20, car_set_damage, f_0018AD20_orig);
 }
-extern "C" void decomp_human_driver_update(void) {
+extern "C" void decomp_human_driver_update(int turbo) {
+    g_human_turbo = turbo;
     diff_run(0x0018F2A8, human_driver_update, f_0018F2A8_orig);
+    g_human_turbo = -1;
 }
 extern "C" void decomp_car_apply_solved_contact(void) {
     diff_run(0x00189648, car_apply_solved_contact, f_00189648_orig);

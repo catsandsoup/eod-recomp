@@ -80,14 +80,18 @@ extern "C" void chicken_explosion_blast_native() { f_0017DA58_orig(); }
 extern "C" void chicken_launch_native() { f_0017E000_orig(); }
 extern "C" void chicken_reload_start_native() { f_0017E4D8_orig(); }
 static int native_driver_calls = 0;
+static uint32_t last_driver_cheats = 0;
+static int last_driver_turbo = -2;
 extern "C" void f_0018F2A8();
 extern "C" void f_0018F2A8_orig() {
     ++native_driver_calls;
-    const uint32_t car = MEM_LW(g_ee.r[4].uw[0] + 0x38);
+    const uint32_t ctrl = g_ee.r[4].uw[0];
+    const uint32_t car = MEM_LW(ctrl + 0x38);
+    last_driver_cheats = MEM_LW(0x003C4190);
     MEM_SW(car + 0x1B6C, 0); // native neutral steering and throttle
     MEM_SW(car + 0x1B70, 0);
 }
-extern "C" void decomp_human_driver_update() { f_0018F2A8_orig(); }
+extern "C" void decomp_human_driver_update(int turbo) { last_driver_turbo = turbo; f_0018F2A8_orig(); }
 extern "C" void f_001A2D20_orig() {}
 extern "C" void port_001B7560() {}
 extern "C" void port_001BB680() {}
@@ -117,7 +121,8 @@ void game_patches_vblank();
 
 // Mock platform hooks
 static HostPadState s_mock_pad{};
-void platform_get_pad(int, HostPadState *out) { *out = s_mock_pad; }
+static int s_mock_port = 0;   // whose controller s_mock_pad is
+void platform_get_pad(int port, HostPadState *out) { *out = port == s_mock_port ? s_mock_pad : HostPadState{}; }
 void platform_get_controller(int, HostPadState *out) { *out = s_mock_pad; }
 static int s_vibration_calls = 0;
 void platform_set_vibration(int, uint8_t, uint8_t) { s_vibration_calls++; }
@@ -335,12 +340,46 @@ int main() {
     MEM_SW(0x20000 + 0x38, 0x10000);
     MEM_SW(0x20000 + 0x3C, 0x30000);
     MEM_SW(0x30000, 0x31000);
+    MEM_SW(0x30000 + 0x08, 0x0044B0A0); // the input object's packet, never a controller number (0x18E4A8)
+    MEM_SW(0x30000 + 0x34, 0);          // player 1
     MEM_SW(0x31000 + 0x2C, 0x123456);
     MEM_SW(0x10000 + 0x84, 0x3F800000); // forward Z=1
     MEM_SW(0x003C4190, 2); // turbo flag without master
+    s_mock_pad = {};
+    s_mock_pad.connected = true;
+    s_mock_pad.turbo = true;
     g_ee.r[4].ud[0] = 0x20000;
     f_0018F2A8();
     check(MEM_LW(0x10000 + 0x10C) == 0, "Turbo scale respects native master gate");
+
+    // BUG-02: In Chaos Mode (0x0B = Master + Turbo + Shoot Chicken), Shoot Chicken NEVER triggers Turbo
+    // and Turbo NEVER triggers Shoot Chicken.
+    g_config.cheat_chickens = true;
+    MEM_SW(0x003C4190, 0x0B);
+    s_mock_pad.turbo = false;
+    s_mock_pad.buttons = PAD_L2;
+    MEM_SW(0x10000 + 0x10C, 0);
+    f_0018F2A8();
+    check(last_driver_turbo == 0 && (last_driver_cheats & 0x09u) == 0x09u, "the chicken button leaves turbo alone");
+    check(MEM_LW(0x10000 + 0x10C) == 0, "the chicken button never pushes the car");
+    s_mock_pad.buttons = 0;
+    s_mock_pad.turbo = true;
+    f_0018F2A8();
+    check(last_driver_turbo == 1 && (last_driver_cheats & 0x0Bu) == 0x0Bu, "turbo reaches the driver and the launcher stays armed");
+    check(MEM_LW(0x10000 + 0x10C) != 0, "turbo pushes the car while held");
+    // Player 2 holds turbo: player 1's car is not pushed, player 2's is.
+    s_mock_port = 1;
+    MEM_SW(0x10000 + 0x10C, 0);
+    f_0018F2A8();
+    check(last_driver_turbo == 0 && MEM_LW(0x10000 + 0x10C) == 0, "another player's turbo does nothing here");
+    MEM_SW(0x30000 + 0x34, 1);
+    f_0018F2A8();
+    check(last_driver_turbo == 1 && MEM_LW(0x10000 + 0x10C) != 0, "player 2's turbo pushes player 2");
+    MEM_SW(0x30000 + 0x34, 0);
+    s_mock_port = 0;
+    check(MEM_LW(0x003C4190) == 0x0B, "Chaos cheat word restored cleanly after separated dispatch");
+
+    s_mock_pad = {};
     std::memset(g_ram, 0, EE_RAM_SIZE);
 
     // ------------------------------------------------------------ 1. Out of the box config

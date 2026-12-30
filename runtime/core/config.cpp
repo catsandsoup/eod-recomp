@@ -16,9 +16,10 @@ Config g_config;
 
 const char *const kPadKeyNames[KEY_COUNT] = {"Up", "Down", "Left", "Right", "Cross", "Circle", "Square", "Triangle",
                                              "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select"};
-const char *const kPadKeyLabels[KEY_COUNT] = {"Up / steer", "Down", "Left / steer left", "Right / steer right",
-                                              "Cross (X)", "Circle", "Square", "Triangle",
-                                              "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select"};
+const char *const kPadKeyLabels[KEY_COUNT] = {"Menu up", "Menu down", "Steer left", "Steer right",
+                                              "Gas", "Reverse", "Brake / reverse", "Change view",
+                                              "Look back", "Unused (R1)", "Shoot chicken", "Handbrake",
+                                              "L3", "R3", "Pause", "Put me back on the track"};
 
 const uint16_t kMenuPadButtons[MENU_ACTION_COUNT] = {0x4000, 0x2000, 0x8000, 0x1000, 0x0400, 0x0800, 0x0100, 0x0200};
 
@@ -50,9 +51,26 @@ Config::Config() {
     detail = "maximum";
     draw_distance = 8.0f;
 #endif
-    static const char *const defaults[KEY_COUNT] = {"Up", "Down", "Left", "Right", "X,Space", "C", "Z", "V",
-                                                    "Q", "E", "A,1", "D,3", "", "", "Enter", "Backspace"};
+    static const char *const defaults[KEY_COUNT] = {
+        "",          // KEY_UP (unused while driving)
+        "",          // KEY_DOWN (unused while driving)
+        "A,Left",    // KEY_LEFT: Steer left
+        "D,Right",   // KEY_RIGHT: Steer right
+        "W,Up",      // KEY_CROSS: Gas
+        "R",         // KEY_CIRCLE: Reverse (instant reverse gear; untied from C)
+        "S,Down",    // KEY_SQUARE: Brake / reverse
+        "C",         // KEY_TRIANGLE: Change view / camera
+        "Q",         // KEY_L1: Look back
+        "",          // KEY_R1: Unused (avoids PS2 alt_reverse fallthrough)
+        "F",         // KEY_L2: Shoot chicken (distinct from Turbo)
+        "Space",     // KEY_R2: Handbrake
+        "",          // KEY_L3
+        "",          // KEY_R3
+        "Escape",    // KEY_START: Pause (fixed)
+        "Backspace"  // KEY_SELECT: Put me back on the track
+    };
     for (int i = 0; i < KEY_COUNT; i++) keys[i] = defaults[i];
+    turbo_keys = "Shift";
 }
 
 namespace {
@@ -69,7 +87,7 @@ const KeyName kKeys[] = {
     {"Numpad3", 0x63}, {"Numpad4", 0x64}, {"Numpad5", 0x65}, {"Numpad6", 0x66}, {"Numpad7", 0x67},
     {"Numpad8", 0x68}, {"Numpad9", 0x69}, {"Multiply", 0x6A}, {"Add", 0x6B}, {"Subtract", 0x6D},
     {"Decimal", 0x6E}, {"Divide", 0x6F}, {"F1", 0x70}, {"F2", 0x71}, {"F3", 0x72}, {"F4", 0x73}, {"F5", 0x74},
-    {"F6", 0x75}, {"F7", 0x76}, {"F8", 0x77}, {"F9", 0x78}, {"F10", 0x79}, {"F12", 0x7B},
+    {"F6", 0x75}, {"F7", 0x76}, {"F8", 0x77}, {"F9", 0x78}, {"F10", 0x79}, {"F11", 0x7A}, {"F12", 0x7B},
     {"Semicolon", 0xBA}, {"Equals", 0xBB}, {"Comma", 0xBC}, {"Minus", 0xBD}, {"Period", 0xBE}, {"Slash", 0xBF},
     {"Backquote", 0xC0}, {"LeftBracket", 0xDB}, {"Backslash", 0xDC}, {"RightBracket", 0xDD}, {"Quote", 0xDE},
 };
@@ -109,6 +127,42 @@ std::string key_name(int code) {
     for (const KeyName &k : kKeys)
         if (k.code == code) return k.name;
     return "";
+}
+
+namespace {
+bool list_has_key(const std::string &list, int vk) {
+    if (vk <= 0) return false;
+    for (size_t p = 0; p <= list.size();) {
+        const size_t q = list.find(',', p);
+        const std::string tok = list.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        if (key_code(tok) == vk) return true;
+        if (q == std::string::npos) break;
+        p = q + 1;
+    }
+    return false;
+}
+bool list_has_any_valid_key(const std::string &list) {
+    for (size_t p = 0; p <= list.size();) {
+        const size_t q = list.find(',', p);
+        const std::string tok = list.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        const int vk = key_code(tok);
+        if (vk > 0 && vk != 0x1B && vk != 0x70 && vk != 0x7A) return true;
+        if (q == std::string::npos) break;
+        p = q + 1;
+    }
+    return false;
+}
+constexpr int kActiveDrivingKeyIndices[] = {
+    KEY_CROSS, KEY_SQUARE, KEY_CIRCLE, KEY_LEFT, KEY_RIGHT,
+    KEY_R2, KEY_TRIANGLE, KEY_L1, KEY_L2, KEY_SELECT
+};
+}  // namespace
+
+bool config_driving_uses_key(const Config &c, int vk) {
+    if (list_has_key(c.turbo_keys, vk)) return true;
+    for (int idx : kActiveDrivingKeyIndices)
+        if (list_has_key(c.keys[idx], vk)) return true;
+    return false;
 }
 
 std::string g_config_path = "eod.ini";
@@ -232,12 +286,59 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "OwnEveTrack")) c.own_eve_track = v;
             else if (ieq(k, "OwnEve")) c.own_eve = v;
             else if (ieq(k, "SpeedInKPH")) c.kph = to_bool(v);
-            else if (ieq(k, "DrivingButtons")) {  // eight different buttons, or none of it
-                unsigned b[8] = {};
-                bool ok = sscanf(v.c_str(), "%u,%u,%u,%u,%u,%u,%u,%u", b, b + 1, b + 2, b + 3, b + 4, b + 5, b + 6, b + 7) == 8;
-                unsigned seen = 0x0008;  // Start always pauses
-                for (unsigned x : b) { ok = ok && x && x <= 0x8000 && !(x & (x - 1)) && !(seen & x); seen |= x; }
-                if (ok) { for (int i = 0; i < 8; ++i) c.drive_pad[i] = (uint16_t)b[i]; face_buttons = false; }
+            else if (ieq(k, "InputDefaults")) input_defaults = atoi(v.c_str());
+            else if (ieq(k, "TurboKey")) c.turbo_keys = v;
+            else if (ieq(k, "DrivingButtons")) {  // nine different buttons (or migrate legacy eight)
+                unsigned b[9] = {};
+                const int cnt = sscanf(v.c_str(), "%u,%u,%u,%u,%u,%u,%u,%u,%u",
+                                       b, b + 1, b + 2, b + 3, b + 4, b + 5, b + 6, b + 7, b + 8);
+                if (cnt == 9) {
+                    bool ok = true;
+                    unsigned seen = 0x0008;  // Start always pauses
+                    for (int i = 0; i < 9; ++i) {
+                        const unsigned x = b[i];
+                        ok = ok && x && x <= 0x8000 && !(x & (x - 1)) && !(seen & x);
+                        seen |= x;
+                    }
+                    if (ok) {
+                        for (int i = 0; i < 9; ++i) c.drive_pad[i] = (uint16_t)b[i];
+                        face_buttons = false;
+                    }
+                } else if (cnt == 8) {
+                    bool ok = true;
+                    unsigned seen = 0x0008;
+                    for (int i = 0; i < 8; ++i) {
+                        const unsigned x = b[i];
+                        ok = ok && x && x <= 0x8000 && !(x & (x - 1)) && !(seen & x);
+                        seen |= x;
+                    }
+                    if (ok) {
+                        static constexpr uint16_t kOldSets[3][8] = {
+                            {0x0200, 0x0100, 0x1000, 0x8000, 0x0400, 0x2000, 0x0800, 0x0001},
+                            {0x4000, 0x8000, 0x1000, 0x0800, 0x0400, 0x2000, 0x0100, 0x0001},
+                            {0x0200, 0x0400, 0x1000, 0x2000, 0x4000, 0x0800, 0x0100, 0x0001},
+                        };
+                        int matched_old = -1;
+                        for (int s = 0; s < 3; ++s) {
+                            bool eq = true;
+                            for (int i = 0; i < 8; ++i) eq = eq && b[i] == kOldSets[s][i];
+                            if (eq) { matched_old = s; break; }
+                        }
+                        if (matched_old >= 0) {
+                            std::copy(std::begin(pad_mapping::kDriveSets[matched_old].pad),
+                                      std::end(pad_mapping::kDriveSets[matched_old].pad), c.drive_pad);
+                        } else {
+                            for (int i = 0; i < 7; ++i) c.drive_pad[i] = (uint16_t)b[i];
+                            c.drive_pad[pad_mapping::DRIVE_RECOVER] = (uint16_t)b[7];
+                            uint16_t turbo_btn = PAD_CROSS;
+                            for (uint16_t cand : pad_mapping::kDriveButtons) {
+                                if (!(seen & cand)) { turbo_btn = cand; break; }
+                            }
+                            c.drive_pad[pad_mapping::DRIVE_TURBO] = turbo_btn;
+                        }
+                        face_buttons = false;
+                    }
+                }
             }
             else if (ieq(k, "P1Deadzone")) c.stick_deadzone[0] = num(0, 50);
             else if (ieq(k, "P2Deadzone")) c.stick_deadzone[1] = num(0, 50);
@@ -252,7 +353,6 @@ bool config_load(const std::string &path, Config &c) {
 #ifndef _WIN32  // SDL3 input options
             else if (ieq(k, "KeyboardPort")) c.keyboard_port = num(-1, 2);
             else if (ieq(k, "ControllerLayout")) face_buttons = ieq(v, "original");
-            else if (ieq(k, "InputDefaults")) input_defaults = atoi(v.c_str());
             else if (ieq(k, "KeyboardLayout") && (ieq(v, "original") || ieq(v, "racing")))
                 c.keyboard_layout = ieq(v, "racing") ? "racing" : "original";
 #endif
@@ -313,6 +413,49 @@ bool config_load(const std::string &path, Config &c) {
     }
     // A file from before DrivingButtons that chose the original controller layout keeps it.
     if (face_buttons && input_defaults >= 2) std::copy(std::begin(pad_mapping::kDriveSets[1].pad), std::end(pad_mapping::kDriveSets[1].pad), c.drive_pad);
+    // Migrate pre-v3 keyboard defaults (which stored legacy PS2 emulator bindings X,Space / C=Circle / A,1=L2 / D,3=R2)
+    // to unified action-based PC driving bindings, and ensure no active driving action boots disabled/empty.
+    if (file_loaded) {
+        const Config defaults;
+        if (input_defaults < 3) {
+            for (int i = 0; i < KEY_COUNT; ++i) c.keys[i] = defaults.keys[i];
+            c.turbo_keys = defaults.turbo_keys;
+        } else {
+            c.keys[KEY_START] = "Escape";
+            c.keys[KEY_R1].clear();
+            c.keys[KEY_UP].clear();
+            c.keys[KEY_DOWN].clear();
+            c.keys[KEY_L3].clear();
+            c.keys[KEY_R3].clear();
+            auto pick_fallback = [&](const std::string &preferred) -> std::string {
+                for (size_t p = 0; p <= preferred.size();) {
+                    const size_t q = preferred.find(',', p);
+                    const std::string tok = trim(preferred.substr(p, q == std::string::npos ? std::string::npos : q - p));
+                    const int vk = key_code(tok);
+                    if (vk > 0 && !config_driving_uses_key(c, vk)) return key_name(vk);
+                    if (q == std::string::npos) break;
+                    p = q + 1;
+                }
+                static constexpr int kFallbackPool[] = {
+                    'W', 'S', 'A', 'D', 0x20, 'R', 'C', 'Q', 'F', 0x10, 0x08,
+                    'I', 'K', 'J', 'L', 'V', 'B', 'N', 'M', 'G', 'H', 'U', 'O', 'P', 'Z', 'X'
+                };
+                for (int vk : kFallbackPool)
+                    if (!config_driving_uses_key(c, vk)) return key_name(vk);
+                return "Z";
+            };
+            for (int idx : kActiveDrivingKeyIndices) {
+                if (!list_has_any_valid_key(c.keys[idx])) {
+                    c.keys[idx].clear();
+                    c.keys[idx] = pick_fallback(defaults.keys[idx]);
+                }
+            }
+            if (!list_has_any_valid_key(c.turbo_keys)) {
+                c.turbo_keys.clear();
+                c.turbo_keys = pick_fallback(defaults.turbo_keys);
+            }
+        }
+    }
     // v1.1.3: Migrate stale R7-poisoned eod.ini files (Look=Remaster/Modern persisted RenderScale=6
     // and FrameSkip=0 from EOD_R7_RELEASE, causing 7-11 FPS stalls on upgrade).
     if (saw_legacy_remaster_look) {
@@ -391,14 +534,15 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "Volume=%d\nMenuMusicVolume=%d\nMusicVolume=%d\n", c.volume, c.menu_music_volume, c.music_volume);
     fprintf(f, "EngineVolume=%d\nSfxVolume=%d\nAnnouncerVolume=%d\n", c.engine_volume, c.sfx_volume, c.announcer_volume);
     fprintf(f, "VoiceVolume=%d\nLowerGameDuringVoice=%d\n", c.voice_volume, c.lower_game_during_voice);
-    fprintf(f, "\n[Input]\n; keyboard keys for each PS2 button, separated by commas\n");
+    fprintf(f, "\n[Input]\n; keyboard driving keys for each action, separated by commas\n");
     for (int i = 0; i < KEY_COUNT; i++) fprintf(f, "%s=%s\n", kPadKeyNames[i], c.keys[i].c_str());
+    fprintf(f, "TurboKey=%s\n", c.turbo_keys.c_str());
 #ifndef _WIN32
     fprintf(f, "KeyboardPort=%d\n", c.keyboard_port);
 #endif
     for (int p = 0; p < 4; ++p) fprintf(f, "P%dVibration=%d\n", p + 1, c.vibration[p] ? 1 : 0);
     fprintf(f, "DrivingButtons=%u", (unsigned)c.drive_pad[0]);
-    for (int i = 1; i < 8; ++i) fprintf(f, ",%u", (unsigned)c.drive_pad[i]);
+    for (int i = 1; i < pad_mapping::DRIVE_COUNT; ++i) fprintf(f, ",%u", (unsigned)c.drive_pad[i]);
     fprintf(f, "\nLobbiesOpenOnly=%d\nLobbiesNoMods=%d\nLobbiesMode=%s\nLobbiesSort=%d\n", c.lobbies_open_only ? 1 : 0, c.lobbies_no_mods ? 1 : 0, c.lobbies_mode.c_str(), c.lobbies_sort);
     fprintf(f, "\nButtonPictures=%s\nSpeedInKPH=%d\nComputerDrivers=%d\nQuickEvents=%d\nOwnEveTrack=%s\nOwnEve=%s\n", c.button_pictures.c_str(), c.kph ? 1 : 0, c.ai_difficulty, c.quick_events, c.own_eve_track.c_str(), c.own_eve.c_str());
     for (int p = 0; p < 2; p++) {
@@ -408,8 +552,8 @@ bool config_save(const std::string &path, const Config &c) {
         fprintf(f, "P%dTriggerDeadzone=%d ; analog gas/brake trigger dead zone, percent\n", p + 1, c.trigger_deadzone[p]);
         fprintf(f, "P%dTriggerCurve=%d   ; 100 = linear trigger travel\n", p + 1, c.trigger_curve[p]);
     }
+    fprintf(f, "InputDefaults=3\n");
 #ifndef _WIN32
-    fprintf(f, "InputDefaults=2\n");
     fprintf(f, "KeyboardLayout=%s\n", c.keyboard_layout.c_str());
 #endif
     fprintf(f, "\n[Gameplay]\n");

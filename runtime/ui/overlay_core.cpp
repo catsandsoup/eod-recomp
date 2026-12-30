@@ -4703,7 +4703,8 @@ bool overlay_key(int vk, bool down) {
         ps_handle_key(vk, down);
         return true;
     }
-    if (down && vk == 0x77) {  // F8 toggles native C++20 World Editor
+    const bool rebinding = g_open && g_menu && g_menu->rebinding() >= 0;
+    if (down && vk == 0x77 && !rebinding) {  // F8 toggles native C++20 World Editor
         eod::editor::toggle();
         return true;
     }
@@ -4742,7 +4743,7 @@ bool overlay_key(int vk, bool down) {
         return true;
     }
     if (!g_open && down && vk == 0x54 && netplay::session().event_active() && !unified_results::active() && !g_ctrl && !g_alt &&
-        std::none_of(std::begin(g_config.keys), std::end(g_config.keys), [](const std::string &k) { return k == "T" || k == "t"; })) {   // unless it drives
+        !config_driving_uses_key(g_config, 'T')) {   // unless T is bound to a driving action
         g_race_chat.key_held = true;
         g_race_chat.on = true;
         play(frontend::Sound::Move);
@@ -4770,10 +4771,10 @@ bool overlay_key(int vk, bool down) {
         g_keys.push_back({vk == 0x70 ? 0x0D : vk, down});
         return true;
     }
-    if (down && vk == 0x70) {
+    if (down && vk == 0x70 && !rebinding) {
         if (!g_context) ensure_context();
         if (g_menu && (g_menu->error_active())) return true;
-        if (g_open) { if (g_menu && g_menu->rebinding() < 0 && !g_menu->editing_text()) g_keys.push_back({0x1B, true}); return true; }  // one step back
+        if (g_open) { if (g_menu && !g_menu->editing_text()) g_keys.push_back({0x1B, true}); return true; }  // one step back
         if (!unified_results::active()) {
             if (g_menu) g_menu->set_quick_rail(in_gameplay);
             open_menu(true);

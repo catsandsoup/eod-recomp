@@ -77,29 +77,74 @@ int main() {
         CHECK(s.pressure[10] == 0);
     }
 
-    // 5. L1 + R1 + R3 graphics chord preserved when graphics_chord == true;
-    //    R3 alone still acts as a secondary PAD_L2 alias; L3 maps to PAD_R2.
+    // 5. L1 + R1 + R3 graphics chord preserved; unbound R3 / L3 have ZERO raw PS2 pad-bit
+    //    fallthrough while driving, and A/Cross (default DRIVE_TURBO in Triggers) sets s.turbo
+    //    with zero PAD_L2 or PAD_CROSS leak.
     {
         HostPadState s{};
         s.buttons = PAD_L1 | PAD_R1 | PAD_R3;
         pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true);
         CHECK((s.buttons & (PAD_L1 | PAD_R1 | PAD_R3)) == (PAD_L1 | PAD_R1 | PAD_R3));
         CHECK((s.buttons & PAD_L2) == 0);
+        CHECK(!s.turbo);
     }
     {
         HostPadState s{};
-        s.buttons = PAD_R3;
+        s.buttons = PAD_R3 | PAD_L3;
         pad_mapping::apply_gamepad_driving_layout(s, 0, 200, true);
         CHECK((s.buttons & PAD_CROSS) != 0 && s.pressure[6] == 200);
-        CHECK((s.buttons & PAD_L2) != 0 && s.pressure[10] == 255);
-        CHECK((s.buttons & PAD_R3) == 0);
+        CHECK((s.buttons & (PAD_L2 | PAD_R2 | PAD_R3 | PAD_L3)) == 0);
+        CHECK(!s.turbo);
     }
     {
-        HostPadState s{};
-        s.buttons = PAD_L3;
-        pad_mapping::apply_gamepad_driving_layout(s, 0, 0, true);
-        CHECK((s.buttons & PAD_R2) != 0 && s.pressure[11] == 255);
-        CHECK((s.buttons & PAD_L3) == 0);
+        // Default Triggers preset: RB/R1 = Shoot Chicken (PAD_L2, turbo=false),
+        // A/Cross = Turbo (turbo=true, PAD_L2=0), B/Circle = Reverse (PAD_CIRCLE, PAD_TRIANGLE=0),
+        // Y/Triangle = Change View (PAD_TRIANGLE, PAD_CIRCLE=0), X/Square = Handbrake (PAD_R2).
+        HostPadState chicken{};
+        chicken.buttons = PAD_R1;
+        pad_mapping::apply_gamepad_driving_layout(chicken, 0, 0, true);
+        CHECK((chicken.buttons & PAD_L2) != 0 && !chicken.turbo);
+
+        HostPadState turbo{};
+        turbo.buttons = PAD_CROSS;
+        pad_mapping::apply_gamepad_driving_layout(turbo, 0, 0, true);
+        CHECK(turbo.turbo && (turbo.buttons & (PAD_L2 | PAD_CROSS)) == 0);
+
+        HostPadState rev{};
+        rev.buttons = PAD_CIRCLE;
+        pad_mapping::apply_gamepad_driving_layout(rev, 0, 0, true);
+        CHECK((rev.buttons & PAD_CIRCLE) != 0 && (rev.buttons & PAD_TRIANGLE) == 0);
+
+        HostPadState cam{};
+        cam.buttons = PAD_TRIANGLE;
+        pad_mapping::apply_gamepad_driving_layout(cam, 0, 0, true);
+        CHECK((cam.buttons & PAD_TRIANGLE) != 0 && (cam.buttons & PAD_CIRCLE) == 0);
+
+        HostPadState hb{};
+        hb.buttons = PAD_SQUARE;
+        pad_mapping::apply_gamepad_driving_layout(hb, 0, 0, true);
+        CHECK((hb.buttons & PAD_R2) != 0 && hb.pressure[11] == 255 && (hb.buttons & PAD_SQUARE) == 0);
+    }
+    {
+        // Custom controller remap: Reverse -> L3, Change View -> R3, Shoot Chicken -> Square, Turbo -> R1
+        uint16_t custom[pad_mapping::DRIVE_COUNT] = {
+            PAD_R2, PAD_L2, PAD_L3, PAD_CIRCLE, PAD_L1, PAD_R3, PAD_SQUARE, PAD_R1, PAD_SELECT
+        };
+        HostPadState s_rev{}; s_rev.buttons = PAD_L3;
+        pad_mapping::apply_gamepad_driving_layout(s_rev, 0, 0, true, custom);
+        CHECK(s_rev.buttons == PAD_CIRCLE && !s_rev.turbo);
+
+        HostPadState s_cam{}; s_cam.buttons = PAD_R3;
+        pad_mapping::apply_gamepad_driving_layout(s_cam, 0, 0, true, custom);
+        CHECK(s_cam.buttons == PAD_TRIANGLE && !s_cam.turbo);
+
+        HostPadState s_chk{}; s_chk.buttons = PAD_SQUARE;
+        pad_mapping::apply_gamepad_driving_layout(s_chk, 0, 0, true, custom);
+        CHECK(s_chk.buttons == PAD_L2 && !s_chk.turbo);
+
+        HostPadState s_trb{}; s_trb.buttons = PAD_R1;
+        pad_mapping::apply_gamepad_driving_layout(s_trb, 0, 0, true, custom);
+        CHECK(s_trb.buttons == 0 && s_trb.turbo);
     }
 
     // 6. Classic PS2 layout (modern == false): LT -> PAD_L2, RT -> PAD_R2, RB/R1 stays PAD_R1.
@@ -253,6 +298,61 @@ int main() {
             CHECK((s.buttons & PAD_CROSS) != 0);
             CHECK(s.pressure[6] == 255);
         }
+    }
+
+    // 11. BUG-01 & BUG-02 keyboard driving action separation & menu isolation:
+    //     - Rebinding Gas/Brake/Steer/Camera/Reverse/Chicken/Turbo to non-default keys (including
+    //       swapping previously-blocked WASD/Space keys) works in Context::Driving with zero
+    //       ghost WASD triggers, zero Reverse/Camera cross-triggering, zero Chicken/Turbo overlap,
+    //       and zero menu-navigation hijacking in Context::Menu.
+    {
+        const std::vector<keyboard_input::Binding> rebound = {
+            {'I', PAD_CROSS, false},     // Gas -> I (W must no longer trigger Gas while driving)
+            {'K', PAD_SQUARE, false},    // Brake/Reverse -> K (S must no longer trigger Brake while driving)
+            {'J', PAD_LEFT, false},      // Steer Left -> J
+            {'L', PAD_RIGHT, false},     // Steer Right -> L
+            {'B', PAD_CIRCLE, false},    // Reverse -> B
+            {'W', PAD_TRIANGLE, false},  // Change View -> W (previously reserved!)
+            {'G', PAD_L2, false},        // Shoot Chicken -> G
+            {0x20, 0, true},             // Turbo -> Space (previously reserved & hardcoded to Brake!)
+        };
+        keyboard_input::Mapper mapper;
+        auto sample = [&](int vk, keyboard_input::Context ctx) {
+            keyboard_input::Keys keys{};
+            keys[vk] = true;
+            return mapper.read(keys, ctx, /*racing=*/true, rebound, /*focused=*/true, /*paintkit_active=*/false);
+        };
+
+        // Driving context: rebound keys fire their exact actions, old defaults do NOT ghost-fire
+        CHECK(sample('I', keyboard_input::Context::Driving).buttons == PAD_CROSS);
+        CHECK(sample('K', keyboard_input::Context::Driving).buttons == PAD_SQUARE);
+        CHECK(sample('J', keyboard_input::Context::Driving).lx == 0);
+        CHECK(sample('L', keyboard_input::Context::Driving).lx == 255);
+        CHECK(sample('S', keyboard_input::Context::Driving).buttons == 0);
+        CHECK(sample('A', keyboard_input::Context::Driving).buttons == 0);
+        CHECK(sample('D', keyboard_input::Context::Driving).buttons == 0);
+        CHECK(sample('C', keyboard_input::Context::Driving).buttons == 0);
+
+        // Reverse ('B') vs Change View ('W'): zero cross-triggering
+        const HostPadState drv_rev = sample('B', keyboard_input::Context::Driving);
+        CHECK(drv_rev.buttons == PAD_CIRCLE && !drv_rev.turbo);
+        const HostPadState drv_cam = sample('W', keyboard_input::Context::Driving);
+        CHECK(drv_cam.buttons == PAD_TRIANGLE && !drv_cam.turbo);
+
+        // Shoot Chicken ('G') vs Turbo (Space): zero cross-triggering or shared PS2 bit
+        const HostPadState drv_chk = sample('G', keyboard_input::Context::Driving);
+        CHECK(drv_chk.buttons == PAD_L2 && !drv_chk.turbo);
+        const HostPadState drv_trb = sample(0x20, keyboard_input::Context::Driving);
+        CHECK(drv_trb.buttons == 0 && drv_trb.turbo);
+
+        // Menu context: W/S/A/D/Enter/Esc still navigate menus cleanly; driving keys I/B/G/Space never hijack menu
+        CHECK(sample('W', keyboard_input::Context::Menu).buttons == PAD_UP);
+        CHECK(sample('S', keyboard_input::Context::Menu).buttons == PAD_DOWN);
+        CHECK(sample(0x0d, keyboard_input::Context::Menu).buttons == PAD_CROSS);
+        CHECK(sample(0x1b, keyboard_input::Context::Menu).buttons == PAD_CIRCLE);
+        CHECK(sample('I', keyboard_input::Context::Menu).buttons == 0);
+        CHECK(sample('B', keyboard_input::Context::Menu).buttons == 0);
+        CHECK(!sample(0x20, keyboard_input::Context::Menu).turbo);
     }
 
     std::printf("%s\n", g_failures ? "FAILED" : "ok");

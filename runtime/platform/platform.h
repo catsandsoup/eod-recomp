@@ -105,6 +105,7 @@ enum PadButton : uint16_t {
 
 struct HostPadState {
     bool connected = false;
+    bool turbo = false;             // dedicated Turbo action (independent of PS2 pad bits / Shoot Chicken)
     uint16_t buttons = 0;           // PadButton bits, 1 = pressed
     uint8_t lx = 128, ly = 128, rx = 128, ry = 128;
     uint8_t pressure[12] = {};      // right,left,up,down,tri,circle,cross,square,L1,R1,L2,R2

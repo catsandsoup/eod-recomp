@@ -240,10 +240,10 @@ bool mac_app_settings() {
         {"Frame skip",std::to_string(g_config.frame_skip)}, {"Audio enabled",std::to_string(g_config.audio)},
         {"Volume (0–100)",std::to_string(g_config.volume)}, {"Keyboard port (-1 auto, 0 off, 1, 2)",std::to_string(g_config.keyboard_port)},
         {"Vibration",std::to_string(g_config.vibration[0])}, {"Memory card folder",g_config.memcard_dir}, {"Disc folder",g_config.data_dir},
-        {"Driving buttons",g_config.drive_pad[pad_mapping::DRIVE_WEAPON]==PAD_R1 ? "modern" : "original"}, {"Keyboard layout",g_config.keyboard_layout}, {"Detail (next launch)",g_config.detail},
+        {"Driving buttons",g_config.drive_pad[pad_mapping::DRIVE_CHICKEN]==PAD_R1 ? "modern" : "original"}, {"Keyboard layout",g_config.keyboard_layout}, {"Detail (next launch)",g_config.detail},
         {"Manual recovery only",std::to_string(g_config.manual_recovery)},
-        {"Chicken fight (L2 fires chickens)",std::to_string(g_config.cheat_chickens)},
-        {"Turbo boost (L2 boosts)",std::to_string(g_config.cheat_turbo)},
+        {"Chicken fight",std::to_string(g_config.cheat_chickens)},
+        {"Turbo boost",std::to_string(g_config.cheat_turbo)},
         {"Single player battle mode",std::to_string(g_config.sp_battle_mode)},
         {"Unlock all out of box",std::to_string(g_config.unlock_all)},
         {"Battle bots (next event)",std::to_string(g_config.battle_bots)},
@@ -288,9 +288,9 @@ bool mac_app_settings() {
             text.stringValue=ns(fields[i].value); input=text;
         }
         if (i==18) input.toolTip=@"Explore without automatic wrong-way, upside-down or off-track countdown resets. SELECT still recovers your car. Applies when you save; AI recovery is unchanged.";
-        if (i==19) input.toolTip=@"Press L2 to fire a chicken; release before firing again. Also toggle live with L1+R1+D-Pad Up or L3+R3.";
+        if (i==19) input.toolTip=@"Fire with the Shoot chicken button; release before firing again. Also toggle live with L1+R1+D-Pad Up or L3+R3.";
         if (i==23) input.toolTip=@"Experimental AI opponents with native weapons and respawns; navigation can stall at obstacles. Applies when starting the next event.";
-        if (i==20) input.toolTip=@"Enables supercharged turbo boost on holding L2. Also toggle live with L1+R1+D-Pad Right.";
+        if (i==20) input.toolTip=@"Hold the Turbo button for a burst of speed. Also toggle live with L1+R1+D-Pad Right.";
         if (i==24) input.toolTip=@"Protects all human players (P1–P4). AI still take damage. Existing damage remains. Applies when saved.";
         input.frame=NSMakeRect(220,y,310,26); [view addSubview:input]; [inputs addObject:input];
     }

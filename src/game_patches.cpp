@@ -423,7 +423,7 @@ extern "C" void f_0017DA58(void) {
 
 // HumanDriver must run for every human, including P2-P4. Its native update
 // owns weapon input, release-to-rearm, shifting, death and countdown handling.
-extern "C" void decomp_human_driver_update(void);  // 0x18F2A8 as readable C++ (src/decomp_vehicle_control.cpp)
+extern "C" void decomp_human_driver_update(int turbo);  // 0x18F2A8 as readable C++ (src/decomp_vehicle_control.cpp)
 extern "C" void f_0018F2A8(void) {
     const uint32_t controller = (uint32_t)g_ee.r[4].ud[0];
     const bool valid = controller && !(controller & 3) && controller <= EE_RAM_SIZE - 0x44;
@@ -447,31 +447,35 @@ extern "C" void f_0018F2A8(void) {
         }
     }
     const auto *pre_slot_st = (car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) ? mutator_hooks::state_for_car(car) : nullptr;
+    // The input object holds its player at +0x34 (0x18E4A8); the same number names the controller on the host.
+    // Only people on this computer have one: online, cars of others are not driven through here.
+    HostPadState pad_st{};
+    if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) < 4)
+        platform_get_pad(static_cast<int>(ee_r32(driver + 0x34)), &pad_st);
+    const bool turbo_held = pad_st.turbo;
+
+    const uint32_t saved_cheats = ee_r32(0x003C4190);
+    uint32_t effective_cheats = saved_cheats;
     if (pre_slot_st) {
-        const uint32_t saved_cheats = ee_r32(0x003C4190);
-        uint32_t masked = saved_cheats & ~0x9Bu;
+        effective_cheats &= ~0x9Bu;
         const uint32_t fb = pre_slot_st->feat_bits;
-        if (fb & mutator::FB_TURBO) masked |= 0x03u;
+        if (fb & mutator::FB_TURBO) effective_cheats |= 0x03u;
         if (fb & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR | mutator::FB_RAIN_CHICKENS)) {
-            masked |= 0x09u;
-            if ((fb & mutator::FB_CHICKEN_MORTAR) == mutator::FB_CHICKEN_MORTAR) masked |= 0x10u;
-            if (fb & mutator::FB_RAIN_CHICKENS) masked |= 0x80u;
+            effective_cheats |= 0x09u;
+            if ((fb & mutator::FB_CHICKEN_MORTAR) == mutator::FB_CHICKEN_MORTAR) effective_cheats |= 0x10u;
+            if (fb & mutator::FB_RAIN_CHICKENS) effective_cheats |= 0x80u;
         } else if (netplay_hooks::rule(netplay_hooks::Chickens, false)) {
             // LOG-002: Keep online Chicken Fight weapon firing enabled even when a preset doesn't set FB_CHICKEN_*.
-            masked |= 0x09u;
+            effective_cheats |= 0x09u;
         }
-        ee_w32(0x003C4190, masked);
-        decomp_human_driver_update();
-        ee_w32(0x003C4190, saved_cheats);
     } else if (netplay_hooks::rule(netplay_hooks::Chickens, false)) {
-        // LOG-002: Ensure native cheat bitmask 0x09 is active during online Chicken Fight so L2 fires instead of looping Arming.
-        const uint32_t saved_cheats = ee_r32(0x003C4190);
-        ee_w32(0x003C4190, saved_cheats | 0x09u);
-        decomp_human_driver_update();
-        ee_w32(0x003C4190, saved_cheats);
-    } else {
-        decomp_human_driver_update();
+        // LOG-002: Ensure native cheat bitmask 0x09 is active during online Chicken Fight so weapon button fires.
+        effective_cheats |= 0x09u;
     }
+
+    if (effective_cheats != saved_cheats) ee_w32(0x003C4190, effective_cheats);
+    decomp_human_driver_update(turbo_held);
+    if (effective_cheats != saved_cheats) ee_w32(0x003C4190, saved_cheats);
     // The contestant table is in starting-grid order. Use the native human
     // input device to identify local pad zero, regardless of grid position.
     if (driver && !(driver & 3) && driver <= EE_RAM_SIZE - 0x38 && ee_r32(driver + 0x34) == 0) {
@@ -502,34 +506,19 @@ extern "C" void f_0018F2A8(void) {
             }
         }
     }
-    if (turbo_allowed && car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000 &&
-        driver && !(driver & 3) && driver <= EE_RAM_SIZE - 4) {
-        uint32_t vtbl = ee_r32(driver);
-        uint32_t is_l2_fn = (vtbl && !(vtbl & 3) && vtbl <= EE_RAM_SIZE - 0x30) ? ee_r32(vtbl + 0x2C) : 0;
-        int l2_pressed = 0;
-        if (is_l2_fn) {
-            EEState saved_ee = g_ee;
-            g_ee.r[4].sd[0] = driver;
-            ee_call(is_l2_fn);
-            l2_pressed = (g_ee.r[2].sd[0] != 0);
-            g_ee = saved_ee;
-        }
-
+    if (turbo_allowed && turbo_held && car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) {
         const uint32_t cheats = ee_r32(0x003C4190);
-        if (l2_pressed) {
-            const float scale = slot_st
-                ? std::max(slot_st->traits.top_speed_scale, 1.25f)
-                : netplay_hooks::tuned(netplay_hooks::TurboStrength, g_config.turbo_scale);
-            // Turbo boost while L2 is held (PHY-002: clamped speed cap + vertical forward projection):
-            if ((slot_st || (cheats & 0x3) == 0x3) && scale > 1.0f) {
-                float fwd[3] = { ee_rf(car + 0x7C), ee_rf(car + 0x80), ee_rf(car + 0x84) };
-                float vel[3] = { ee_rf(car + 0x104), ee_rf(car + 0x108), ee_rf(car + 0x10C) };
-                netplay::impacts::apply_clamped_turbo_boost(vel, fwd, scale, 1.0f / 60.0f);
-                ee_wf(car + 0x104, vel[0]);
-                ee_wf(car + 0x108, vel[1]);
-                ee_wf(car + 0x10C, vel[2]);
-            }
-
+        const float scale = slot_st
+            ? std::max(slot_st->traits.top_speed_scale, 1.25f)
+            : netplay_hooks::tuned(netplay_hooks::TurboStrength, g_config.turbo_scale);
+        // Turbo boost while the dedicated Turbo action is held (PHY-002: clamped speed cap + vertical forward projection):
+        if ((slot_st || (cheats & 0x3) == 0x3) && scale > 1.0f) {
+            float fwd[3] = { ee_rf(car + 0x7C), ee_rf(car + 0x80), ee_rf(car + 0x84) };
+            float vel[3] = { ee_rf(car + 0x104), ee_rf(car + 0x108), ee_rf(car + 0x10C) };
+            netplay::impacts::apply_clamped_turbo_boost(vel, fwd, scale, 1.0f / 60.0f);
+            ee_wf(car + 0x104, vel[0]);
+            ee_wf(car + 0x108, vel[1]);
+            ee_wf(car + 0x10C, vel[2]);
         }
     }
 }
@@ -768,7 +757,7 @@ void game_patches_vblank() {
         s_select_hold_frames++;
         if (s_select_hold_frames == 30) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[HOLD SELECT] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -786,7 +775,7 @@ void game_patches_vblank() {
 
         if (pressed & PAD_UP) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[MOD COMBO] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -794,7 +783,7 @@ void game_patches_vblank() {
         if (pressed & PAD_RIGHT) {
             g_config.cheat_turbo = !g_config.cheat_turbo;
             if (g_config.cheat_turbo && g_config.turbo_scale <= 1.0f) g_config.turbo_scale = 1.75f;
-            platform_show_hud_banner(g_config.cheat_turbo ? "★ TURBO BOOST: ON (Hold L2) ★" : "★ TURBO BOOST: OFF ★");
+            platform_show_hud_banner(g_config.cheat_turbo ? "★ TURBO BOOST: ON ★" : "★ TURBO BOOST: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_turbo);
             LOG(LOG_CORE, "[MOD COMBO] Turbo Boost: %s", g_config.cheat_turbo ? "ON" : "OFF");
@@ -835,7 +824,7 @@ void game_patches_vblank() {
         }
         if (pressed & PAD_SELECT) {
             g_config.cheat_chickens = !g_config.cheat_chickens;
-            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+            platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON ★" : "★ CHICKEN FIGHT: OFF ★");
             platform_haptic_pulse(0, 150, 1, 180);
             platform_audio_feedback(g_config.cheat_chickens);
             LOG(LOG_CORE, "[MOD COMBO L1+R1+SELECT] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");
@@ -854,7 +843,7 @@ void game_patches_vblank() {
     } else if (!online_guest && (pressed & (PAD_L3 | PAD_R3)) && (b & (PAD_L3 | PAD_R3)) == (PAD_L3 | PAD_R3)) {
         s_suppressed_pad0_buttons |= (PAD_L3 | PAD_R3);
         g_config.cheat_chickens = !g_config.cheat_chickens;
-        platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON (Press RB/R1 or L2 to Fire) ★" : "★ CHICKEN FIGHT: OFF ★");
+        platform_show_hud_banner(g_config.cheat_chickens ? "★ CHICKEN FIGHT: ON ★" : "★ CHICKEN FIGHT: OFF ★");
         platform_haptic_pulse(0, 150, 1, 180);
         platform_audio_feedback(g_config.cheat_chickens);
         LOG(LOG_CORE, "[STICK CLICK] Chicken Fight: %s", g_config.cheat_chickens ? "ON" : "OFF");

@@ -481,17 +481,23 @@ bool eod_is_paintkit_painting_active() {
 // keyboard bindings from eod.ini ([Input], comma separated key names)
 void build_key_map() {
     g_key_map.clear();
-    for (int i = 0; i < KEY_COUNT; i++) {
-        const std::string &list = g_config.keys[i];
+    g_keyboard = {};
+    const auto append_list = [](const std::string &list, uint16_t button, bool turbo) {
         size_t p = 0;
         while (p <= list.size()) {
             size_t c = list.find(',', p);
             if (c == std::string::npos) c = list.size();
             int vk = key_code(list.substr(p, c - p));
-            if (vk) g_key_map.push_back({vk, kPadBits[i]});
+            if (vk > 0 && vk < 256) g_key_map.push_back({vk, button, turbo});
             p = c + 1;
         }
-    }
+    };
+    static constexpr int kDrivingSlots[] = {
+        KEY_CROSS, KEY_SQUARE, KEY_CIRCLE, KEY_LEFT, KEY_RIGHT,
+        KEY_R2, KEY_TRIANGLE, KEY_L1, KEY_L2, KEY_SELECT, KEY_START
+    };
+    for (int i : kDrivingSlots) append_list(g_config.keys[i], kPadBits[i], false);
+    append_list(g_config.turbo_keys, 0, true);
 }
 
 void platform_get_pad(int port, HostPadState *out) {
@@ -532,18 +538,11 @@ void platform_get_pad(int port, HostPadState *out) {
         const bool racing_layout = true;
         const bool paintkit_active = eod_is_paintkit_painting_active();
         *out = g_keyboard.read(snap, ctx, racing_layout, g_key_map, focused, paintkit_active);
-        // When driving in racing layout, also allow Q/F for weapon (L2) and R/Shift for reverse (R2)
-        if (!paintkit_active && focused && racing_layout && ctx == keyboard_input::Context::Driving) {
-            if (snap['Q'] || snap['F']) out->buttons |= PAD_L2;
-            if (snap['R'] || snap[VK_SHIFT] || snap[VK_LSHIFT]) out->buttons |= PAD_R2;
-            if (snap['E']) out->buttons |= PAD_R1;
-            if (snap['C']) out->buttons |= PAD_TRIANGLE;
-            if (snap['V']) out->buttons |= PAD_SELECT;
-        }
     }
     if (c.connected) {
         out->connected = true;
         out->buttons |= c.buttons;
+        out->turbo |= c.turbo;
         if (c.lx != 128) out->lx = c.lx;  // (the stick outside its dead zone)
         if (c.ly != 128) out->ly = c.ly;
         out->rx = c.rx;

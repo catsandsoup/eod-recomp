@@ -108,11 +108,12 @@ struct Config {
     bool lower_game_during_voice = true;
     int volume = 100;            // master volume, percent
     bool mono = false;           // both ears hear everything
-    // [Input] keyboard bindings: key names separated by commas (see key_code)
+    // [Input] keyboard driving bindings: key names separated by commas (see key_code)
     std::string keys[KEY_COUNT];
+    std::string turbo_keys = "Shift";  // dedicated Turbo key(s), distinct from Shoot Chicken (keys[KEY_L2])
     bool vibration[4] = {true, true, true, true};  // each player
     // which button does what while driving, by pad_mapping::DriveAction (runtime/platform/trigger_driving_map.h)
-    uint16_t drive_pad[8] = {0x0200, 0x0100, 0x1000, 0x8000, 0x0400, 0x2000, 0x0800, 0x0001};
+    uint16_t drive_pad[9] = {0x0200, 0x0100, 0x2000, 0x8000, 0x0400, 0x1000, 0x0800, 0x4000, 0x0001};
     int quick_events = 1;            // Quick Race: 1 = one race, 3, 5 or 7 = an Eve of that many events
     std::string own_eve_track, own_eve;  // the player's own Eve: its track, and "event|event|event"
     int ai_difficulty = 2;           // computer drivers in Quick Race: 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend
@@ -202,3 +203,4 @@ extern const char *const kPadKeyLabels[KEY_COUNT];  // for the setup UI
 // Keyboard key names <-> Windows virtual-key codes (0 if unknown).
 int key_code(const std::string &name);
 std::string key_name(int code);
+bool config_driving_uses_key(const Config &c, int vk);
