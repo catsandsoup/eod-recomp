@@ -2319,7 +2319,7 @@ void session_race_loop_ended() {
 void session_online_event_over() {
     if (P.net && !g_finish_recorded && dares::find(P.req.event)) record_finish();
 }
-bool session_split_results_ready() { return session_unified_match() && !P.net && P.req.humans > 1 && g_finished_results_ready; }
+bool session_results_ready() { return session_unified_match() && !P.net && g_finished_results_ready; }
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {

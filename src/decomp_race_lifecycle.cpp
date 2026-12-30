@@ -398,7 +398,14 @@ void decomp_00114358(void) {
                 }
             }
         }
-        if (session_split_results_ready()) call(f_0010BBA0, 0x00114620);  // the original skips this step in split-screen
+        // The original takes this step only after "View Replay" on its panel, which our menus replace. Recording stops
+        // first, as above: a replay that starts while it is on wipes what was recorded.
+        if (session_results_ready()) {
+            set(4, 0);
+            call(f_002031F8, 0x00114618);
+            set(4, static_cast<int32_t>(session_ptr));
+            call(f_0010BBA0, 0x00114620);
+        }
 
         if (!retry) break;
 

@@ -58,6 +58,7 @@ void eve_pick_open(const PickScreen &screen) {
     g_pick_answered = g_pick_closing = false;
     g_pick_answer = -1;
 }
+namespace { Replay g_replay; std::vector<Replay::Command> g_replay_asked; bool g_replay_allowed = false; }
 bool eve_pick_active() {
     std::lock_guard<std::mutex> lk(g_mtx);
     return g_pick_active;
@@ -96,7 +97,6 @@ bool eve_pick_take(int &eve) {
     return true;
 }
 
-namespace { Replay g_replay; std::vector<Replay::Command> g_replay_asked; bool g_replay_allowed = false; }
 Replay replay() { std::lock_guard<std::mutex> lk(g_mtx); return g_replay; }
 void replay_do(Replay::Command c) { std::lock_guard<std::mutex> lk(g_mtx); if (g_replay.on && g_replay_asked.size() < 8) g_replay_asked.push_back(c); }
 void replay_begin() { std::lock_guard<std::mutex> lk(g_mtx); g_replay = {.on = true, .playing = true}; g_replay_asked.clear(); }
@@ -132,6 +132,8 @@ void answer(Choice c) {
     if (!g_active) return;
     g_choice = c;
     g_active = false;
+    // The replay counts as on from here: with neither page the menu would show Home and hold the game.
+    if (c == Choice::Replay) { g_replay = {.on = true, .playing = true}; g_replay_asked.clear(); }
 }
 
 Choice take_choice() {

@@ -14,8 +14,8 @@ void f_00211230(void); void f_0020F798(void);                          // the ca
 void f_00177248(void); void f_00177268(void);                          // enter and leave playback
 void f_00175600(void); void f_00175890(void);                          // start and end it
 void f_00106998(void); void f_002114E0(void);
-void f_001766E8(void); void f_00176710(void); void f_001766F8(void); void f_002110C8(void);  // running?, from the start, hold, go on
-void f_002393A8(void); void f_002393B8(void);                          // sound held, sound on
+void f_001766E8(void); void f_00176710(void); void f_001766F8(void); void f_002110C8(void);  // held?, hold, go on, one step
+void f_002393A8(void); void f_002393B8(void);                          // sound on, sound held
 void f_0033C4E8(void); void f_0033C4F8(void);                          // waiting key events
 void f_0020F780(void); void f_0020F768(void);                          // next car, car before
 void f_0034D8A0(void); void f_0034D988(void); void f_0034D5C0(void); void f_0020EEC0(void); void f_001D41B0(void);
@@ -59,7 +59,7 @@ void race_replay_run() {
     call(f_00106998);
     call(f_002114E0);
 
-    bool running = true, cut = false, stop = false;
+    bool held = true, cut = false, stop = false;
     replay_begin();
     while (!stop) {
         const bool ended = int32_t(ee_r32(kFrame)) + 1 >= int32_t(ee_r32(kFrames));
@@ -78,8 +78,8 @@ void race_replay_run() {
         }
         if (ee_r32(kLeave)) stop = true;
         const bool now = call(f_001766E8) != 0;
-        if (now != running) call(now ? f_002393B8 : f_002393A8);
-        running = now;
+        if (now != held) call(now ? f_002393B8 : f_002393A8);
+        held = now;
         if (call(f_0033C4E8)) call(f_0033C4F8);  // key events are not for the replay: the menu has them
 
         const int32_t w = int32_t(ee_r32(kWidth)), h = int32_t(ee_r32(kHeight));
@@ -109,7 +109,7 @@ void race_replay_run() {
         call(f_00335198);
         call(f_0033EC78);
         const int32_t total = std::max(1, int32_t(ee_r32(kFrames)));
-        replay_say({.on = true, .playing = running && !ended, .camera = camera, .slot = call(f_00211230, 0),
+        replay_say({.on = true, .playing = !held && !ended, .camera = camera, .slot = call(f_00211230, 0),
                     .at = std::clamp(float(ee_r32(kFrame)) / float(total), 0.0f, 1.0f)});
     }
     call(f_00175890);
