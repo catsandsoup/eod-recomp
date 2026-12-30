@@ -125,6 +125,7 @@ const SessionRequest *career_warp_request();
 // Resettable Career warp API.
 void career_warp_arm(int place, int eve = -1, int delay_frames = 30);
 void career_warp_clear();
+bool career_hub_menu_open();   // the Career home menu (Drive Around, Save, ...) is on screen
 void career_leave_hub_menu();  // if the Career hub menu is open, answer Drive Around so a pending warp can run
 PendingCareerWarp &career_warp_state();
 
