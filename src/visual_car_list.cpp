@@ -2,10 +2,10 @@
 #include "ee.h"
 #include "render/native_renderer.h"
 
-#include <cstdlib>
 #include <map>
 
 namespace {
+// Not part of an EOD_DIFF snapshot, and need not be: adding, replacing and removing a car twice changes nothing more.
 std::map<uint32_t, uint32_t> overflow_slots;
 
 constexpr uint32_t slot_for_address(uint32_t address) {
@@ -14,12 +14,7 @@ constexpr uint32_t slot_for_address(uint32_t address) {
 }
 
 bool visual_car_adaptive_enabled() {
-    // Differential snapshots restore guest RAM, so they use the guest list alone.
-    static const bool diff_off = [] {
-        const char *diff = std::getenv("EOD_DIFF");
-        return !diff || !*diff;
-    }();
-    return diff_off && native::enabled();
+    return native::enabled();
 }
 
 VisualCarTraversal::VisualCarTraversal(bool batch)
