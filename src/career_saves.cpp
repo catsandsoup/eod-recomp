@@ -12,7 +12,11 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "hle_career.h"
+#include "mutator_hooks.h"
 #include "native_save.h"
+#include "platform/pad_script.h"
+#include "session_start.h"
 
 namespace career_saves {
 namespace {
@@ -174,6 +178,18 @@ bool put_in(const native_save::ProfileData *next, const std::vector<Save> &after
     return true;
 }
 
+// What the player would miss after closing the window: money, cars, parts, rank and Eves. Wear is left out, it changes with every bump.
+uint64_t career_owned() {
+    const uint32_t garage = ee_r32(0x003D9398), results = ee_r32(0x003D9394);  // the live blocks, decomp/layout/career_save.h
+    uint64_t h = 0xCBF29CE484222325ull;
+    const auto add = [&h](uint32_t v) { h = (h ^ v) * 0x100000001B3ull; };
+    for (uint32_t at = 4; at < 0x68; at += 4) add(ee_r32(garage + at));                                      // money to parts
+    for (int slot = 0; slot < 4; ++slot) add(ee_r32(garage + 0x68 + uint32_t(slot) * 0x300));  // which cars
+    add(ee_r32(results));                                                                                    // rank
+    for (uint32_t at = 0x118; at < 0x170; at += 4) add(ee_r32(results + at));                                // Eves and challenges
+    return h;
+}
+
 }  // namespace
 
 const std::vector<Save> &list() {
@@ -254,6 +270,27 @@ bool remove(const std::string &id, std::string &why) {
     std::error_code ec;
     fs::remove(host_path(file_of(id)), ec);
     return true;
+}
+
+void autosave_tick() {
+    static uint64_t saved = 0, seen = 0;
+    static int still = 0;
+    static bool known = false;
+    const EEStateKind st = session_ee_state();
+    if (!g_ram || !ee_r32(0x003D9384) || !ee_r32(0x003D9398) || !ee_r32(0x003D9394) || st == EEStateKind::MainMenu || st == EEStateKind::Boot) { known = false; return; }  // a bet race counts as part of it
+    if (st != EEStateKind::CareerRoam || pad_script_frame_exact()) { still = 0; return; }
+    const uint64_t now = career_owned();
+    if (!known) {
+        known = true;
+        saved = seen = now;
+        if (current().fresh) ++saved;  // a new Career has no file yet
+    }
+    still = now == seen ? still + 1 : 0;
+    seen = now;
+    if (now == saved || still < 90) return;
+    saved = now;
+    std::string message;
+    if (!career_save_now(message)) mutator_hooks::queue_banner("YOUR CAREER COULD NOT BE SAVED. IS THE DISK FULL?", 6000);
 }
 
 }  // namespace career_saves

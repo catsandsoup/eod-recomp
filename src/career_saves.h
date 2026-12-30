@@ -28,4 +28,7 @@ bool copy(const std::string &id, std::string &why);
 bool rename(const std::string &id, const std::string &name, std::string &why);
 bool remove(const std::string &id, std::string &why);  // never the only one
 
+// Every pump of the menus: in the town, saves by itself soon after money, cars, parts, rank or Eves changed.
+void autosave_tick();
+
 }  // namespace career_saves
