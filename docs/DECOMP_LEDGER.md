@@ -561,6 +561,9 @@ What the parity test cannot see, and what found it:
 - Native hooks that read a caller's private registers or its saved return address. Ports set them with `Shown` / `show_return` (`lang.h`); without it the ground and the cars vanished. When a hook reads `g_ee.r[16]` to `r[23]`, check its callers.
 - Loops that wait for an interrupt need `wait_turn()`; 64-bit writes to chip registers must stay one write.
 - `EOD_DIFF` never ends on a function that waits for a file or runs a menu; leave those out.
+- `EOD_DIFF` at 24 cars, 2026-12-31 (c47e5b5): `1DA418` differs only in `0x9A400` to `0x9A440` in a derby. That is the private scratch of `ring_spawn.cpp`: its plan is cached, so the second of the two runs does not write it again. Harmless.
+- OPEN: `22CE00` (places an event object) differs on 4 of 8 calls in the Woodly derby, once each in other races: one float per 0x180 or 0x380 bytes of a new heap block, original about 2e-4, port 0 or `FFBFFFFF`. The random worlds agree (388 rounds), so the cause is in a callee behind `*(object + 0x104) + 0xC`, or memory nobody sets. `22EDC0` and `22EF10` are two of these; `20D658`, `22EC48`, `20D220`, `20D580` are not called in that race. Next: log the target of that call.
+- "unmapped read32", last function `3AFE64`, return address `218D34`: once logged in races with 24 cars, also without `EOD_DIFF` and with the originals from `234470` up (`EOD_ORIG`). A float is used as an address (`406EC270`) and reads as 0. Not from the ports of the upper half; the lower half was not switched back. Reader not found.
 - `EOD_ORIG` with one wide range also turns off older native drawing and is no fair comparison; list only the ports in question.
 
 ## Original menus and Career, walked in the running game (from 2026-12-30)

@@ -15,9 +15,9 @@ Set 2026-12-30 by the owner's order: finish, push to `main`, release. State only
 "Must pass" is the positive test. "Must not happen" is the negative one: try to cause it.
 | # | Area | Must pass | Must not happen | Result |
 |---|---|---|---|---|
-| 1 | Build | clean checkout of `main`: every target builds; all ctests pass | a test skipped, weakened or removed to get there | open |
-| 2 | Parity | `eod_decomp_parity_test 200`: 0 differ | a function left out of the test without a reason in the ledger | open |
-| 3 | Live comparison | `EOD_DIFF`, one race of each family, up to 24 cars: 0 differ | a difference hidden by a new exemption without proof that nothing reads the value | open |
+| 1 | Build | clean checkout of `main`: every target builds; all ctests pass | a test skipped, weakened or removed to get there | 2026-12-31, c47e5b5, Mac: every target builds, 159 of 159 ctests pass. Built in a worktree, not a second clean checkout |
+| 2 | Parity | `eod_decomp_parity_test 200`: 0 differ | a function left out of the test without a reason in the ledger | 2026-12-31, c47e5b5: `DecompParity-1` to `-4` (200 rounds in four parts) 0 differ. `23AD98` and `23B360` were false alarms: `335988` never reads `$a3` (`3A0C58` masks it), its mask is now `0x1` |
+| 3 | Live comparison | `EOD_DIFF`, one race of each family, up to 24 cars: 0 differ | a difference hidden by a new exemption without proof that nothing reads the value | open. 2026-12-31, c47e5b5, 24 or 25 cars, race live: Demolition Derby Woodly 1,542 functions, Survival Baxter 1,484, 2-player Shortcut Race Mankato 1,600. Differ: `22CE00` (open, see ledger); `359070`, `2B8280`, `1DA418` (harmless, see ledger). Other families not run on this commit |
 | 4 | Every mode | starts, plays, ends with right results at 24 or more cars, three tracks | freeze, 0 cars, no ground, wrong winner, original menu on screen | open |
 | 5 | Career | new game, bet race at TJ's Diner, Eve, repair, buy, save, quit, load: all kept | the owner's own save touched; the TJ's Diner freeze | open |
 | 6 | Saves | a copy of a 1.2 save loads; damaged, empty and read-only files give a message | a good save lost or overwritten | open |
