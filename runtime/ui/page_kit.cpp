@@ -445,8 +445,9 @@ void Kit::lamps(int red, bool green, float a, float y) {
 void Kit::start_race(const std::string &title, const std::string &picture, const std::string &line, const std::string &event, bool cover) {
     racing_ = true;
     race_t_ = now_;
-    race_title_ = title; race_pic_ = picture; race_line_ = line; race_tip_ = tip(event);
-    start = {title, picture, line, race_tip_, seconds(), -1, -1, cover};
+    race_title_ = upper(title);  // the big font holds capitals only
+    race_pic_ = picture; race_line_ = line; race_tip_ = tip(event);
+    start = {race_title_, picture, line, race_tip_, seconds(), -1, -1, cover};
 }
 bool cover_up(bool menu, bool live) {
     if (!start.on) return false;
