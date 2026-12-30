@@ -13,6 +13,7 @@
 #include "remaster/scene_bridge.h"
 #include "render/editor_environment.h"
 
+#undef NDEBUG  // the checks are asserts; a release build would drop them
 #include <cassert>
 #include <cmath>
 #include <cstdio>
