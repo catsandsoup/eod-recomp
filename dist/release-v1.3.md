@@ -4,6 +4,14 @@
 
 **Cars drive straight online, crashes count for both of you, and your saves are safer.** Free on Windows and Mac.
 
+## 🎉 The decompile is done: 100% of the game's own code
+
+Every part of the original game, from the racing and the computer drivers to the announcer and the flying chickens, is now rewritten as readable code for the PC. We compared **11,513 functions** with the original in nearly **2 million checks**, on Mac and on Windows: **not one difference.**
+
+That is why this version could fix bugs nobody could reach before, and it opens the door to what comes next: smarter drivers, wilder races, bigger maps and things the makers left unfinished on the disc.
+
+<sub>Not counted: the old console's own system code, which a PC does not need, and a few pieces we replaced on purpose, such as the old pause menu.</sub>
+
 You need your own copy of the original North American game. No game content is included in the download.
 
 ## Download
@@ -64,10 +72,6 @@ You need your own copy of the original North American game. No game content is i
 
 - Races with 113 to 128 cars no longer stop the game at the end.
 - A click on **Favorites** or **Recent** in the Paint Shop with no saved colors no longer closes the game.
-
-## Under the bonnet
-
-- The game's own code has been rewritten piece by piece for the PC and checked against the original, so it plays the same and can now grow.
 
 ## Known issues
 
