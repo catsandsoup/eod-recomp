@@ -225,6 +225,26 @@ struct Paths {
         return out;
     }
 };
+// A late watcher counts his steps from another moment: move them onto the owner's, where the same places come at the same time.
+int64_t match_clock(Paths &here, const Paths &owner) {
+    std::vector<std::pair<int, const Paths::Step *>> marks;   // moving cars, spread over the race
+    for (const auto &[slot, steps] : here.cars) if (owner.cars.count(slot))
+        for (size_t n = 300; n < steps.size(); n += 997) if (std::hypot(steps[n].vel[0], steps[n].vel[2]) > 5) marks.push_back({slot, &steps[n]});
+    if (marks.size() < 20) return 0;
+    int64_t best = 0;
+    double least = 1e18;
+    for (int64_t by = -1800; by <= 1800; ++by) {
+        std::vector<double> off;
+        for (const auto &[slot, s] : marks) {
+            const auto &truth = owner.cars.at(slot);
+            const long n = Paths::at(truth, int64_t(s->tick) + by);
+            off.push_back(n < 0 ? 1e3 : std::hypot(truth[size_t(n)].pos[0] - s->pos[0], truth[size_t(n)].pos[2] - s->pos[2]));
+        }
+        if (const double mid = middle(std::move(off)); mid < least) { least = mid; best = by; }
+    }
+    for (auto &[slot, steps] : here.cars) for (auto &s : steps) s.tick = uint32_t(std::max<int64_t>(0, int64_t(s.tick) + best));
+    return best;
+}
 struct Watched {   // one distance class of one watcher
     std::vector<double> slide, off, turned, behind, error;
     double worst = 0; int worst_slot = -1; uint32_t worst_tick = 0;
@@ -577,6 +597,7 @@ private:
             const fs::path file = host_path(h.folder(p.game)) / "data" / "race_paths.bin";
             if (fs::exists(file, ec)) files.emplace(p.game, Paths(file));
         }
+        for (auto &[game, here] : files) if (game != "host" && here.own < 0 && files.count("host")) report["players"][game]["clock_moved_steps"] = match_clock(here, files.at("host"));
         for (const auto &[game, here] : files) {
             Watched close, far;
             int touched = 0, alone = 0, unfelt = 0;
