@@ -2,7 +2,10 @@
 // own: a word nobody wrote yet is a hash of the round, its address and how many calls were made, shaped like the game's
 // data (pointers, small counts, -1, floats). Callees are never run: each call is recorded with the arguments it takes and
 // answers with another hash. Both sides must return the same registers, make the same calls in the same order and leave
-// the same memory. usage: [rounds per function] [address, or part/parts]
+// the same memory. usage: [rounds per function] [address, or part/parts] [save FILE | load FILE]
+// "save" notes what the test took from the game program (the numbers functions compare with, jump targets, how many values a
+// text asks for) and a checksum of every function's results. "load" runs on a computer without the game and must also arrive
+// at the same checksums: a port and its original could agree with each other there and still differ from the first computer.
 #include "core/diff_harness.h"
 #include "ee.h"
 #include "visual_car_list.h"
@@ -16,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -125,6 +129,50 @@ const std::vector<uint8_t> &program() {
     }();
     return bytes;
 }
+struct Notes {
+    bool save = false, load = false;
+    size_t size = 0;  // of the program
+    std::map<uint32_t, uint32_t> words;
+    std::map<uint32_t, int> takes;
+    std::map<uint32_t, std::vector<uint32_t>> numbers;
+    std::set<uint32_t> floats;
+    std::map<uint32_t, std::pair<uint64_t, uint64_t>> results;  // rounds asked for, checksum
+} g_notes;
+[[noreturn]] void missing(const char *what, uint32_t address) {
+    std::printf("the notes have no %s for %06X\n", what, address);
+    std::exit(1);
+}
+void save_notes(const char *path) {
+    std::ofstream out(path);
+    out << std::hex << "size " << g_notes.size << '\n';
+    for (const auto &[at, w] : g_notes.words) out << "word " << at << ' ' << w << '\n';
+    for (const auto &[at, n] : g_notes.takes) out << "takes " << at << ' ' << n << '\n';
+    for (const uint32_t at : g_notes.floats) out << "float " << at << '\n';
+    for (const auto &[at, list] : g_notes.numbers) {
+        out << "numbers " << at << ' ' << list.size();
+        for (const uint32_t n : list) out << ' ' << n;
+        out << '\n';
+    }
+    for (const auto &[at, r] : g_notes.results) out << "result " << at << ' ' << r.first << ' ' << r.second << '\n';
+}
+void load_notes(const char *path) {
+    std::ifstream in(path);
+    in >> std::hex;
+    uint32_t at = 0, n = 0;
+    for (std::string kind; in >> kind;) {
+        if (kind == "size") in >> g_notes.size;
+        else if (kind == "word") in >> at, in >> g_notes.words[at];
+        else if (kind == "takes") in >> at, in >> g_notes.takes[at];
+        else if (kind == "float") in >> at, g_notes.floats.insert(at);
+        else if (kind == "result") in >> at, in >> g_notes.results[at].first >> g_notes.results[at].second;
+        else if (kind == "numbers") {
+            in >> at >> n;
+            std::vector<uint32_t> &list = g_notes.numbers[at];
+            list.resize(n);
+            for (uint32_t &v : list) in >> v;
+        }
+    }
+}
 // Callees that answer with a double, which fills the whole register.
 const uint32_t kWide[] = {
     0,
@@ -186,7 +234,12 @@ uint32_t untouched(uint32_t word, size_t calls) {
     for (const Table &t : kTables)
         if (word - (t.base >> 2) < t.entries) {
             uint32_t w;
+            if (g_notes.load) {
+                const auto known = g_notes.words.find(word << 2);
+                return known != g_notes.words.end() ? known->second : (missing("jump target", word << 2), 0u);
+            }
             std::memcpy(&w, &program()[(word << 2) - 0x100000u + 0x1000u], 4);
+            if (g_notes.save) g_notes.words[word << 2] = w;
             return w;
         }
     const uint64_t h = mix(g_round * 0x9E3779B97F4A7C15ull + word);
@@ -271,10 +324,16 @@ void write(uint32_t a, T v) {
 
 // A print on the screen takes the text to fill in third and then what the text asks for: the registers after that hold leftovers.
 uint32_t print_takes(uint32_t whole) {
-    const uint32_t at = g_ee.r[6].uw[0] - 0x100000u + 0x1000u;
-    if (g_ee.r[6].uw[0] < 0x3E8000u || at >= program().size()) return whole;
+    const uint32_t text = g_ee.r[6].uw[0], at = text - 0x100000u + 0x1000u;
+    if (text < 0x3E8000u || at >= (g_notes.load ? g_notes.size : program().size())) return whole;
     int takes = 3;
+    if (g_notes.load) {
+        const auto known = g_notes.takes.find(text);
+        if (known == g_notes.takes.end()) missing("text", text);
+        takes = known->second;
+    }
     for (uint32_t i = at; i < program().size() && program()[i] != 0; ++i) if (program()[i] == '%') { if (program()[i + 1] == '%') ++i; else ++takes; }
+    if (g_notes.save) g_notes.takes[text] = takes;
     return whole & ((1u << std::min(takes, 8)) - 1u);
 }
 
@@ -370,8 +429,30 @@ int compare(uint32_t address, bool report) {
     return bad;
 }
 
+// Everything a round is judged by, from either side.
+uint64_t checksum(uint64_t h, const Run &run) {
+    const auto add = [&h](uint64_t v) { h = mix(h * 0x100000001B3ull + v + 1); };
+    for (int r : {2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31}) add(run.after.r[r].ud[0]);
+    if (g_flags & kDiffFloatRet) add(run.after.fpr[0].u);
+    for (int f = 20; f < 32; ++f) add(run.after.fpr[f].u);
+    for (const Call &c : run.calls) {
+        add(c.address);
+        for (int n = 0; n < 17; ++n) if (c.given >> n & 1) add(c.value[n]);
+    }
+    for (uint32_t word : run.memory.written) {
+        const uint32_t a = word << 2;
+        if (!(a < kStack && a + 0x40000u >= kStack)) add(static_cast<uint64_t>(a) << 32 | const_cast<Run &>(run).memory.at(word).value);
+    }
+    return h;
+}
+
 // Numbers worth meeting: the constants in the original's own code, read from the game program.
 std::vector<uint32_t> numbers_of(uint32_t address) {
+    if (g_notes.load) {
+        const auto known = g_notes.numbers.find(address);
+        if (known == g_notes.numbers.end()) missing("numbers", address);
+        return known->second;
+    }
     uint32_t end = address + 0x1000;
     for (const Port &p : kPorts) if (p.address > address) end = std::min(end, p.address);
     std::vector<uint32_t> found;
@@ -475,6 +556,7 @@ void diff_run(uint32_t address, void (*replacement)(void), void (*)(void), unsig
 // Functions whose float result some caller of the original reads. A port of one that is not marked kDiffFloatRet would leave
 // a stale number there, and compare() would never look: a race that runs behind the loading screen, once.
 std::set<uint32_t> float_results() {
+    if (g_notes.load) return g_notes.floats;
     std::set<uint32_t> found;
     for (const auto &file : std::filesystem::directory_iterator(EOD_GAME_CODE)) {
         std::ifstream in(file.path());
@@ -497,10 +579,16 @@ int main(int argc, char **argv) {
     unsigned part = 0, parts = 0;
     if (argc > 2 && std::strchr(argv[2], '/')) std::sscanf(argv[2], "%u/%u", &part, &parts);
     const uint32_t only = argc > 2 && !parts ? static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 16)) : 0;
+    if (argc > 4) {
+        g_notes.save = !std::strcmp(argv[3], "save"), g_notes.load = !std::strcmp(argv[3], "load");
+        if (g_notes.load) load_notes(argv[4]);
+        if (g_notes.save) g_notes.size = program().size();
+    }
     size_t tested = 0;
-    int failed = 0, thin = 0;
+    int failed = 0, thin = 0, elsewhere = 0;
     uint64_t compared = 0;
     const std::set<uint32_t> floats = float_results();
+    g_notes.floats = floats;
     if (floats.empty()) return std::puts("no callers found in " EOD_GAME_CODE), 1;
     for (const Port &port : kPorts) {
         if (only && port.address != only) continue;
@@ -510,6 +598,8 @@ int main(int argc, char **argv) {
         port.entry();
         const std::vector<uint32_t> words = numbers_of(port.address);
         g_words = &words;
+        if (g_notes.save) g_notes.numbers[port.address] = words;
+        uint64_t sum = 0;
         uint64_t good = 0, bad = 0;
         g_under_test = port.address;
         // A function that seldom ends gets more worlds, in which a bad address is memory like any other, until enough of them end.
@@ -527,14 +617,23 @@ int main(int argc, char **argv) {
             if (g_original.gave_up) continue;  // an endless list or a deliberate stop in this random world
             if (g_unfair) continue;
             ++good;
+            sum = checksum(checksum(sum + g_round, g_original), g_port);
             if (g_port.gave_up) { if (++bad == 1) std::printf("  %06X round %llu: the port does not end\n", port.address, static_cast<unsigned long long>(g_round)); }
             else if (compare(port.address, bad == 0)) ++bad;
         }
         compared += good;
+        if (g_notes.save) g_notes.results[port.address] = {rounds, sum};
+        if (g_notes.load) {
+            const auto known = g_notes.results.find(port.address);
+            if (known == g_notes.results.end() || known->second.first != rounds) missing("result of as many rounds", port.address);
+            if (known->second.second != sum) ++elsewhere, std::printf("ELSEWHERE %06X: other results than on the first computer\n", port.address);
+        }
         if (floats.count(port.address) && !(g_flags & kDiffFloatRet)) ++bad, std::printf("  %06X returns a float that a caller reads: mark it kDiffFloatRet\n", port.address);
         if (bad) ++failed, std::printf("FAIL %06X: %llu of %llu rounds differ\n", port.address, static_cast<unsigned long long>(bad), static_cast<unsigned long long>(good));
         else if (good * 20 < rounds) ++thin, std::printf("thin %06X: only %llu rounds end\n", port.address, static_cast<unsigned long long>(good));
     }
     std::printf("%zu functions, %llu comparisons, %d differ, %d hardly tested\n", tested, static_cast<unsigned long long>(compared), failed, thin);
-    return failed || tested == 0 ? 1 : 0;
+    if (g_notes.load) std::printf("%d of them with other results than on the first computer\n", elsewhere);
+    if (g_notes.save) save_notes(argv[4]);
+    return failed || elsewhere || tested == 0 ? 1 : 0;
 }

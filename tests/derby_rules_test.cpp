@@ -1,6 +1,7 @@
 // When a derby is over, played out for every field: with humans, without any, and with nobody left standing.
 #include "derby_rules.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <numeric>
