@@ -17,6 +17,7 @@ void pie_update_split_seat(uint32_t car, uint32_t pad);
 void race_census();
 
 // True when PIE 6-DOF Free Cam is active (EOD_FREE_CAM=1 or pie_live_control.ini free_cam=1 or live_link).
+bool battle_driver_has_camera_view();
 bool battle_driver_is_free_cam();
 
 struct PieLiveControlUpdate {

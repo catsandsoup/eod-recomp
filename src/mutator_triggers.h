@@ -8,6 +8,9 @@
 
 namespace mutator {
 
+// Wrecks a car by the rules of the mode, not by a crash.
+void wreck_car_now(uint32_t car);
+
 class TriggerSystem {
 public:
     struct TickResult {

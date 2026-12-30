@@ -70,7 +70,7 @@ struct Config {
     bool smooth_display = true;      // bilinear filtering when scaling the image to the window
     bool frame_skip = true;          // drop frames when drawing can't keep up (the game keeps its speed)
     bool show_fps = false;           // frame rate in a corner (d3d11 renderer)
-    bool extra_cameras = true;       // include extra chase/rear/overhead/TV views on the camera button
+    bool extra_cameras = false;      // include extra chase/rear/overhead/TV views on the camera button
     // the modern renderer (Windows, d3d11): switched live in the Graphics panel, F9 or L1+R1+R3;
     // its effects in percent of the default look (docs/SCENE_CAPTURE.md "Modern renderer")
     ModernRendererPreference modern_renderer;

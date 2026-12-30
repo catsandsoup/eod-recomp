@@ -23,6 +23,7 @@
 extern "C" {
 void f_001D8F58(void); // Terrain ground-snap pose builder(out_pose, pt_xz, dir_xz)
 void f_00189F50(void); // CarRepair(car)
+extern "C" void car_wreck_now(void);  // src/car_damage.cpp: car in $a0, by whom in $a1
 void f_0017AF80(void); // SceneObjectSetPose(obj, pose_4x3)
 void f_00201848(void); // Reset participant HUD/camera wreck latch(slot)
 void f_002149E8(void); // DetachTrailer(trailer)
@@ -79,6 +80,14 @@ void ee_repair_car(uint32_t car) {
     const EEState saved = g_ee;
     g_ee.r[4].ud[0] = car;
     f_00189F50();
+    g_ee = saved;
+}
+
+void ee_wreck_car(uint32_t car) {
+    const EEState saved = g_ee;
+    g_ee.r[4].ud[0] = car;
+    g_ee.r[5].sd[0] = -1;
+    car_wreck_now();
     g_ee = saved;
 }
 
@@ -237,6 +246,7 @@ struct MutatorNativeBridgeInstaller {
         mutator_hooks::on_offline_world_construct = host_offline_world_construct;
         mutator_hooks::ground_snap_y = ee_ground_snap_y;
         mutator_hooks::native_repair_car = ee_repair_car;
+        mutator_hooks::native_wreck_car = ee_wreck_car;
         mutator_hooks::native_set_car_pose = ee_set_car_pose;
         mutator_hooks::native_reset_slot_hud = ee_reset_slot_hud;
         mutator_hooks::native_detach_trailer = ee_detach_trailer;
