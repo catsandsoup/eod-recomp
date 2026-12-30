@@ -318,11 +318,19 @@ constexpr Cut kCut[] = {
     {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=40;max_cars=10"},
     {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=40;max_cars=14"},
     {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=50;max_cars=8"},
-    {{"Capture the Flag", "capture", 0x18006222, "Take the flag and bring it back. First to the target wins."}, kAllButWelch, "external_table=c_battle;max_cars=8"},
-    {{"King of the Ring", "king_of_ring", 0x18800216, "Stay in the ring to score. Most points wins."}, kAllButWelch, "external_table=c_battle;max_cars=8"},
-    {{"Egg Trailer Race", "egg_trailer_race", 0x3904, "Pull a trailer of eggs. Finish first to win."}, kAllButWelch, "external_table=c_normal_race;laps=30;max_cars=8"},
+    // The disc lists it for split-screen only, with two cars and a start of its own on every track.
+    {{"Capture the Flag", "capture", 0x18006222, "Find the flag, grab it and get away with it. Most points wins."}, kAllButWelch, "external_table=c_capture;max_cars=8"},
     // Not from the disc: its trailer, whip-around and shortcut flags in one type, on the jump course.
     {{"Everything Race", "everything_race", kEverythingRace, "Trailers, jumps and the shortcut, and you turn around every lap. Finish first to win."}, kAllButWelch, "external_table=c_jump_race;laps=30;max_cars=8"},
+};
+
+// Where the flag starts, and the surface where the disc asks for one, as the disc's split-screen lists have them.
+struct FlagStart { const char *track, *settings; };
+constexpr FlagStart kFlagStarts[] = {
+    {"Anoka", "start_point=+0.0, +0.0"}, {"Ashland", "start_point=-303.3, -14.3"}, {"Baxter", "start_point=+0.0, 70.0;opt_terrain=2"},
+    {"Dennison", "start_point=+49.0, +0.0;opt_terrain=6"}, {"Dundas", "start_point=-60.0, +0.0"}, {"Eagan", "start_point=-68.1, -15.6;opt_terrain=2"},
+    {"Gilroy", "start_point=-64.3, +0.0"}, {"Hampton", "start_point=+54.0, -18.0"}, {"Hastings", "start_point=+9.5, +26.5"},
+    {"Kenyon", "start_point=-5.7, -59.1;opt_terrain=6"}, {"Mankato", "start_point=-55.4, +10.2"}, {"Woodly", "start_point=-66.5, +0.0"},
 };
 
 const Cut *cut(const std::string &event) {
@@ -391,7 +399,9 @@ uint32_t write_cut_eve() {
     eve.pairs.emplace_back("time", time);
     eve.pairs.emplace_back("track", stem);
     eod::cooker::KeyValueSection contest{"$0000$contest", "", {{"event_type", g_cut->shown.type}, {"skill_range", ".15"}, {"speed_factor", ".80"}}};
-    const std::string settings = g_cut->settings;
+    std::string settings = g_cut->settings;
+    if (g_cut->shown.type_id == 0x18006222)
+        for (const FlagStart &f : kFlagStarts) if (ieq(g_track, f.track)) settings += std::string(";") + f.settings;
     for (size_t at = 0; at < settings.size();) {
         const size_t end = std::min(settings.find(';', at), settings.size()), eq = settings.find('=', at);
         contest.pairs.emplace_back(settings.substr(at, eq - at), settings.substr(eq + 1, end - eq - 1));

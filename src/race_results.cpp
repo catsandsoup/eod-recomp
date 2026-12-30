@@ -161,6 +161,9 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
         }
         if (arena) e.status = wrecked ? Status::Wrecked : Status::Finished;
         else e.status = finished ? Status::Finished : wrecked ? Status::Wrecked : (aborted ? Status::Quit : Status::Running);
+        // Capture the Flag's referee (src/decomp/capture_the_flag.cpp): +0x802C a 12-byte row per car, flags at +4.
+        if (const uint32_t referee = ee_r32(0x003CF194u); arena && ptr_ok(referee, 0x8860) && ee_r32(referee) == 0x003F7238u && i < ee_r32(referee + 0x8030))
+            if (const uint32_t flags = ee_r32(referee + 0x802C) + i * 12; ptr_ok(flags, 12)) e.flags = (int)ee_r32(flags + 4);
         e.place = have_places ? place[i] : 0;
         rows.push_back(std::move(row));
     }

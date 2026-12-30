@@ -2,6 +2,7 @@
 // The event's own driver keeps the car: it knows the racing line and the job. This takes the wheel for a moment:
 //   to miss a wreck, a chicken or a car that stands in the way, which the original drivers never look for;
 //   to ram whoever hit this car, or the leader, as long as he is in reach.
+// Capture the Flag was made for two people and has no drivers at all: there these play the whole match, at any level.
 // Runs offline and on the host, like every computer driver.
 #include "battle_driver.h"
 #include "battle_layout.h"
@@ -39,6 +40,8 @@ struct State {
     std::array<int, kCars> enemy{};
     std::array<float, kCars> since{}, rest{};
     ai::Ground ground;
+    uint32_t flag = 0;                               // Capture the Flag's referee, while that is the event
+    std::vector<ai::Zone> bases;
 };
 State &S() { static State s; return s; }
 float rf(uint32_t a) { const uint32_t u = ee_r32(a); float f; std::memcpy(&f, &u, 4); return f; }
@@ -48,6 +51,29 @@ bool green() { return (ee_r32(kReferee) ? ee_r32(kStarted) != 0 : rf(kSimTime) >
 uint32_t battle() {
     const uint32_t m = ee_r32(kReferee);
     return in_ram(m, battle_layout::kMasterSize) && ee_r32(m) == battle_layout::kMasterVtable ? m : 0;
+}
+// Capture the Flag: +4 number of bases, +8 where they are; which one has the flag, which one it goes to, and who has it.
+constexpr uint32_t kCaptureVtable = 0x003F7238u, kFlagAt = 0x8054u, kFlagTo = 0x8058u, kFlagCarrier = 0x8050u;
+constexpr float kBase = 6.5f;
+void find_bases(State &s) {
+    const uint32_t m = ee_r32(kReferee);
+    s.flag = in_ram(m, 0x8860u) && ee_r32(m) == kCaptureVtable ? m : 0;
+    s.bases.clear();
+    for (uint32_t i = 0; s.flag && i < std::min(ee_r32(m + 4), 100u); ++i) s.bases.push_back({{rf(m + 8 + 8 * i), rf(m + 12 + 8 * i)}, kBase - 1.5f});
+}
+// Fetch the flag, bring it home, or take it from whoever has it by hitting them.
+ai::Intent flag_order(size_t me) {
+    const State &s = S();
+    ai::Intent order;
+    const int carrier = static_cast<int32_t>(ee_r32(s.flag + kFlagCarrier));
+    if (carrier >= 0 && carrier != static_cast<int>(me)) {
+        order.want = ai::Want::HuntCar;
+        order.car = static_cast<int16_t>(carrier);
+    } else if (const uint32_t base = ee_r32(s.flag + (carrier < 0 ? kFlagAt : kFlagTo)); base < s.bases.size()) {
+        order.want = ai::Want::SeekZone;
+        order.zone = static_cast<uint8_t>(base);
+    }
+    return order;
 }
 // In a race the first on the road who is not home yet, in a battle the one with the most kills, elsewhere the car in the best shape.
 int find_leader() {
@@ -73,7 +99,8 @@ int find_leader() {
 void step() {
     State &s = S();
     const match_rules::Rules &rules = match_rules::active();
-    s.on = (rules.difficulty == 5 || rules.hunt) && !guest() && !match_control::match().on() && green();
+    find_bases(s);
+    s.on = (rules.difficulty == 5 || rules.hunt || s.flag) && !guest() && !match_control::match().on() && green();
     if (!s.on) return;
     const float now = rf(kSimTime);
     if (now < s.now) { s.known = false; s.chosen_at = -1e9f; }
@@ -93,7 +120,7 @@ void step() {
         s.ground.clear();
         driver_eyes::start(s.ground, s.cars);
         for (size_t i = 0; i < kCars; ++i) s.brains[i].reset(static_cast<uint32_t>(i) * 2654435761u + 1), s.enemy[i] = ai::kNobody, s.since[i] = s.rest[i] = -1e9f;
-        std::fprintf(stderr, "[drivers] %s%s\n", rules.difficulty == 5 ? "Legend drivers look out for wrecks and pay back" : "", rules.hunt ? " everybody hunts the leader" : "");
+        std::fprintf(stderr, "[drivers] %s%s%s\n", rules.difficulty == 5 ? "Legend drivers look out for wrecks and pay back" : "", rules.hunt ? " everybody hunts the leader" : "", s.flag ? " they play for the flag" : "");
     }
     driver_eyes::survey(s.ground);
     if (rules.hunt && now - s.chosen_at > 1) { s.chosen_at = now; s.leader = find_leader(); }
@@ -134,7 +161,12 @@ void driven(uint32_t car) {
     if (slot >= static_cast<uint32_t>(s.cars) || s.car[slot] != car || !s.seen[slot].in) return;
     const uint32_t driver = ee_r32(battle_layout::kDriverTable + 4 * slot);
     if (ee_r32(kLaps) && in_ram(driver, 0x48) && ee_r32(driver + 0x34)) return;      // home
-    const ai::World world{s.now, s.seen, s.obstacles, {}, {}, {}, &s.ground};
+    const ai::World world{s.now, s.seen, s.obstacles, s.bases, {}, {}, &s.ground};
+    if (s.flag) {
+        const bool legend = match_rules::active().difficulty == 5;
+        driver_eyes::steer(car, s.brains[slot].think(static_cast<int>(slot), world, flag_order(slot), legend ? kLegend : ai::kHunter));
+        return;
+    }
     if (const int target = prey(slot); target >= 0) {
         ai::Intent hunt;
         hunt.want = ai::Want::HuntCar;

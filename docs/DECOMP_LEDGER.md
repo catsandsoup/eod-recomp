@@ -304,17 +304,20 @@ Owner goal (2026-12-29): the top difficulty dodges traffic, wrecks and chickens,
 - Limits: the retail referees except Battle and Derby keep running beside a match. Lap races have no referee end. A match countdown does not freeze cars and shows a second red count after the game's own, so it is 0 by default. Drivers do not weigh ground surface types.
 
 ### 5 to 8. Every mode: own code 100%
-Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capture the Flag, Soccer, Point-to-Point and the cut events. `Traits` do NOT reach the retail race AI; its tactics and grudges stay as the original has them. No track offers Capture the Flag (`0x18006222`), so it was never raced live.
+Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capture the Flag, Soccer, Point-to-Point and the cut events. `Traits` do NOT reach the retail race AI; its tactics and grudges stay as the original has them. `Traits` reach it through [race_drivers.cpp](../src/race_drivers.cpp) only for Legend, hunt the leader and Capture the Flag.
 
 ### Cars and the race around them
 - `src/decomp/*.cpp`, one file per block; `decomp_score` lists the blocks. Which functions a race runs at all: `config/race_census.txt` (4,080, from races of 23 events).
 - Ports were drafted from the program by a tool and then proven, so many locals still carry numbers (`v34`) instead of names.
 - Proof per port: `eod_decomp_parity_test [rounds] [address]`, original and port side by side in random worlds; then `EOD_DIFF` in live races.
 - Traps the random worlds do not show: a port that forgets a float result (`kDiffFloatRet`), found by a race that hung while loading. `EOD_ORIG=<from>-<to>,...` runs the originals in a range, to halve the way to a faulty port.
+- A port that returns a float but is not marked `kDiffFloatRet` leaves a stale number and compares equal. `0x210FA8` did: every race ran behind the grey LOADING screen while state, frame rate and `EOD_DIFF` all looked right. `eod_decomp_parity_test` now reads the callers in `gen/` and fails such a port. Always look at a picture before believing a frame rate; draws per frame says nothing (2 or 3 in a healthy race).
+- Capture the Flag is on the disc in the split-screen lists only (12 tracks, own `start_point`, layout `c_capture.va0`; `c_battle` overruns its base table). Its referee: +4 bases, +8 their places, +0x8050 carrier, +0x8054 / +0x8058 base that has / wants the flag. It has no computer drivers of its own.
+- King of the Ring has no ring data on the disc (`arena_ring_radius`, `arena_ring_center`) and Egg Trailer Race is a plain trailer race without eggs: neither is offered.
 - Harmless in `EOD_DIFF`: upper half of `$v0` only; `$v0` after a void function (mark `kDiffNoResult`); `0x1378A8` once while loading, where a thread switches inside the comparison.
 
 ## Trailer as a vehicle
-A trailer is a full car object from the same setup `0x185470`: mass, engine, gears, tyres, wheelbase all come from its info. Different: driver kind `0x56`, hitch fields from +0x1C58, collision box 0.762 m shorter in front unless the event has the chain flag `0x8000`. An event record holds kind +0x00, driver +0x68, vehicle +0x6C, flags +0x70. `0x1116E0` appends one `0x56` record per driver. So a drivable trailer is a record of kind `P` or `A` with a trailer's vehicle id. Not tried yet.
+A trailer is a full car object from the same setup `0x185470`: mass, engine, gears, tyres, wheelbase all come from its info. Different: driver kind `0x56`, hitch fields from +0x1C58, collision box 0.762 m shorter in front unless the event has the chain flag `0x8000`. An event record holds kind +0x00, driver +0x68, vehicle +0x6C, flags +0x70. `0x1116E0` appends one `0x56` record per driver. So a drivable trailer is a record of kind `P` or `A` with a trailer's vehicle id. Works offline for people and computers (vehicles 400-413; `car`, `other_car`). A person in one stopped the field picker `0x12A700` ("davmap: infinite loop"): `TrailersPassForCars` in [mod_cars.cpp](../src/mod_cars.cpp) lets it pass for an ordinary car while the field is drawn. Online still refuses trailers (`is_online_driver_choice`).
 
 ## Next, in this order (2026-12-30)
 Owner rule: any wild setup must work whenever someone builds it, and the setup screen offers only what works. The owner's words for the goal: every function triggered in every type of race and race setup decompiled, so mods are flawless.
@@ -355,3 +358,16 @@ Of 13,449 functions 3,918 are C++. Of the 4,080 that ran in races of 23 events 1
 - `0x114CE8` stays original: it holds `eod_setup_enter` / `eod_setup_leave` inside the function. `0x20E360` and `0x20EBE8` too: patch sites. `0x1D31E0` and `0x1185D8` too: they pass leftover registers to print-style functions.
 - A port must keep `setup_fix()` wherever the original calls `eod_setup_fix`: it moves the race setup above the original car limit. The parity test does not see it missing.
 - Drawing (`0x210000` up) is to be replaced by native Plume calls, not ported function by function (CLAUDE.md, VU/GS elimination).
+
+## What was checked live (2026-12-30, this Mac, picture seen unless said)
+| Setup | Cars | Result |
+|---|---|---|
+| Shortcut Race, Hastings | 24 | shows, runs |
+| Detention, Baxter, 50 buses, people hunt | 128 | 120 fps, full speed |
+| Detention, Mankato, 127 Moths against one bus | 128 | 120 fps, played until the bus was wrecked |
+| Gauntlet, Gilroy, 6 hunted Moths | 48 | 120 fps |
+| No Rules Race, Ashland, Legend and hunt the leader | 32 | 120 fps, nobody stuck |
+| No Rules Race, Hastings, everybody a trailer | 32 | 120 fps |
+| Trailer Race, Eagan, trailers pulling trailers; Demolition Derby, Mankato, trailers | 24, 30 | run |
+| Capture the Flag, Gilroy | 24 | computers fetch the flag; 112 fps, low 64 |
+| Not yet: chain pairs, anything online, split-screen, pause, quit, results of every mode, Windows, two computers | | |

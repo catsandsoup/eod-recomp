@@ -348,10 +348,11 @@ class RacePages final : public ScreenPage {
             ImU32 tone = kGrey;
             const bool race = board_.kind == unified_results::Kind::Race;
             if (points_) { right = plural(e.eve_points, "point", "points"); tone = kText; }
+            else if (e.flags >= 0) { right = plural(e.flags, "flag", "flags"); tone = kText; }
             else if (e.status == Status::Wrecked) { right = "Wrecked"; tone = kBad; }
             else if (e.status == Status::Finished && race) { right = clock_text(e.time_s); if (right.empty()) right = "Finished"; tone = kGood; }
             else if (race && !over) right = e.laps >= 0 ? "Lap " + std::to_string(e.laps + 1) : "";
-            else if (over) right = race ? "Did not finish" : "Racing";
+            else if (over && race) right = "Did not finish";
             const float rw = right.empty() ? 0 : fit(kBody, end, y, b.w * 0.4f, col(tone), right, 1);
             const float room = b.w - number - 48 - rw - 24;
             const float car = b.x + number + (b.w - number) * 0.45f;  // one straight column, whatever stands to its right

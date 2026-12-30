@@ -29,6 +29,7 @@ struct Entry {
     float time_s = -1.0f;     // finish time (race classes), < 0 none
     float best_lap_s = -1.0f; // best lap (race classes), < 0 none
     int laps = -1;            // laps completed (race classes), < 0 none
+    int flags = -1;           // Capture the Flag: flags brought home, < 0 other events
     int eve_place = 0;        // Career Eve standing after this event (0 none)
     int eve_points = -1;      // Career Eve points after this event (< 0 none)
 };

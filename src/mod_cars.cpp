@@ -11,6 +11,7 @@
 #include "mods/mod_worker.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -118,13 +119,45 @@ std::vector<const Series *> human_series() {
     return out;
 }
 
+// The field is drawn from the people's own cars, class and model; nobody else drives a trailer, so a person who does
+// would leave it empty (the picker then gives up: "infinite loop finding eligible vehicles"). While it draws, their
+// trailer passes for an ordinary car. The race itself is set up afterwards, from the vehicle number, with the trailer.
+class TrailersPassForCars {
+public:
+    TrailersPassForCars() {
+        const uint32_t vehicles = ee_r32(kVehicleTable), n = ee_r32(kVehicleCount), people = ee_r32(kHumanCount);
+        if (!n || n > 4096 || people > 8 || vehicles + n * kStride >= EE_RAM_SIZE) return;
+        const auto trailer = [&](uint32_t v) { return (ee_r32(v + 0x44) & 1u) != 0; };
+        uint32_t car = 0;
+        for (uint32_t i = 0; i < n && !car; ++i)
+            if (const uint32_t v = vehicles + i * kStride; !trailer(v) && ee_r32(v + 0x40) == 2 && ee_r8(v + 8)) car = v;
+        for (uint32_t h = 0; h < people && car; ++h)
+            for (uint32_t i = 0; i < n; ++i) {
+                const uint32_t v = vehicles + i * kStride;
+                if (ee_r32(v + 4) != ee_r32(kHumans + h * kStride + 4) || !trailer(v)) continue;
+                Kept &k = kept_.emplace_back(Kept{v, {}});
+                std::memcpy(k.bytes.data(), ee_ptr(v), kStride);
+                std::memcpy(ee_ptr(v + 8), ee_ptr(car + 8), kStride - 8);
+            }
+    }
+    ~TrailersPassForCars() { for (const Kept &k : kept_) std::memcpy(ee_ptr(k.at), k.bytes.data(), kStride); }
+    TrailersPassForCars(const TrailersPassForCars &) = delete;
+    TrailersPassForCars &operator=(const TrailersPassForCars &) = delete;
+private:
+    struct Kept { uint32_t at; std::array<uint8_t, kStride> bytes; };
+    std::vector<Kept> kept_;
+};
+
 // Runs `body` with only the disc's cars and drivers in the tables.
 void with_disc_field(void (*body)(void), bool unless_human_drives_added = true) {
     const auto humans = unless_human_drives_added ? human_series() : std::vector<const Series *>();
     const uint32_t nv = ee_r32(kVehicleCount), nd = ee_r32(kDriverCount);
     const bool hide = g_disc_nv && nv > g_disc_nv && std::all_of(humans.begin(), humans.end(), [](const Series *s) { return !s; });
     if (hide) { ee_w32(kVehicleCount, g_disc_nv); ee_w32(kDriverCount, g_disc_nd); }
-    body();
+    {
+        const TrailersPassForCars pass;
+        body();
+    }
     if (hide && ee_r32(kVehicleTable) == layout::kModCarVehicles) { ee_w32(kVehicleCount, nv); ee_w32(kDriverCount, nd); }
 }
 
