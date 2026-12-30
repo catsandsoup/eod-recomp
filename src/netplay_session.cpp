@@ -1336,6 +1336,7 @@ struct Session::Impl {
         return false;
     }
     bool bind_port(uint16_t p) {
+        goodbye.finish();  // it may hold this very port
         fd = (int)socket(AF_INET, SOCK_DGRAM, 0);
         if (fd < 0) return false;
         set_nonblock(fd);
@@ -1482,7 +1483,7 @@ struct Session::Impl {
         std::erase_if(chat_out, [](const ChatSend &line) { return line.left <= 0; });
     }
     void fail_guest_join(std::string message) {
-        if (welcomed) { Writer w; send_to(host_addr, K_LEAVE, my_id, w); }
+        if (welcomed) say_goodbye({{host_addr, framed(K_LEAVE, my_id, {})}});
         last_error = std::move(message);
         role = Role::None;
         event_guest_mask.reset();
@@ -1509,14 +1510,43 @@ struct Session::Impl {
         if (bind(disc_fd, (sockaddr *)&a, sizeof a) != 0) { EOD_CLOSESOCK(disc_fd); disc_fd = -1; }
     }
     void send_to(const sockaddr_in &to, uint8_t kind, uint8_t from, const Writer &body) {
-        if (fd < 0) return;
+        if (fd >= 0) send_bytes(fd, relay, to, framed(kind, from, body));
+    }
+    static std::vector<uint8_t> framed(uint8_t kind, uint8_t from, const Writer &body) {
         Writer w; w.u16(kMagic); w.u8(kind); w.u8(from);
         w.b.insert(w.b.end(), body.b.begin(), body.b.end());
-        if (GarageRelay::relayed(to)) {
-            relay.send(fd, to, w.b);
-            return;
+        return std::move(w.b);
+    }
+    static void send_bytes(int fd, const GarageRelay &relay, const sockaddr_in &to, const std::vector<uint8_t> &bytes) {
+        if (GarageRelay::relayed(to)) relay.send(fd, to, bytes);
+        else sendto(fd, (const char *)bytes.data(), (int)bytes.size(), 0, (const sockaddr *)&to, sizeof to);
+    }
+    // The last words to a lobby. The socket and the relay seat outlive the lobby by 0.3 s to repeat them: said once, they
+    // got lost, or the relay heard "I am gone" first and threw them away, and the others waited 5 s for a "lost connection".
+    struct Goodbye {
+        int fd = -1, left = 0;
+        GarageRelay relay;
+        std::vector<std::pair<sockaddr_in, std::vector<uint8_t>>> words;
+        uint64_t next = 0;
+        void poll(uint64_t t) {
+            if (fd < 0 || t < next) return;
+            if (left-- <= 0) return finish();
+            next = t + 60000;
+            for (const auto &[to, bytes] : words) send_bytes(fd, relay, to, bytes);
         }
-        sendto(fd, (const char *)w.b.data(), (int)w.b.size(), 0, (const sockaddr *)&to, sizeof to);
+        void finish() {
+            if (fd < 0) return;
+            relay.stop(fd);
+            EOD_CLOSESOCK(fd);
+            fd = -1; words.clear();
+        }
+    } goodbye;
+    void say_goodbye(std::vector<std::pair<sockaddr_in, std::vector<uint8_t>>> words) {  // close_game() comes next
+        goodbye.finish();
+        if (fd < 0) return;
+        goodbye.fd = std::exchange(fd, -1); goodbye.relay = std::exchange(relay, GarageRelay{});
+        goodbye.words = std::move(words); goodbye.left = 5; goodbye.next = 0;
+        goodbye.poll(now_us());
     }
     std::string appearance_stem(uint32_t vehicle) const {
         for(const auto& item:session_catalog::vehicles()) if(item.number==vehicle) return item.name;
@@ -2525,7 +2555,7 @@ Session::Session() : d_(new Impl) {
     // Session teardown may release a mounted archive during process shutdown.
     (void)eod::vfs::global_vfs();
 }
-Session::~Session() { if (d_->mic_open) platform_mic_close(); d_->close_game(); if (d_->disc_fd >= 0) EOD_CLOSESOCK(d_->disc_fd); netplay_online::Online::wait_cleanup(2500); }
+Session::~Session() { if (d_->mic_open) platform_mic_close(); d_->goodbye.finish(); d_->close_game(); if (d_->disc_fd >= 0) EOD_CLOSESOCK(d_->disc_fd); netplay_online::Online::wait_cleanup(2500); }
 
 // ====================================================================== UI side
 game_frontend::Snapshot Session::snapshot() const {
@@ -3315,12 +3345,15 @@ void Session::submit(game_frontend::Command c) {
     }
     case K::Cancel: case K::Disconnect: {
         d.pending_join.reset(); d.guest_invite.reset(); d.profile_check.reset();
-        if (d.role == Impl::Role::Guest && d.welcomed) { Writer w; d.send_to(d.host_addr, K_LEAVE, d.my_id, w); }
+        if (d.role == Impl::Role::Guest && d.welcomed) d.say_goodbye({{d.host_addr, Impl::framed(K_LEAVE, d.my_id, {})}});
         if (d.role == Impl::Role::Host) {
-            // The lobby goes on without its host. A guest that misses all three finds out when the host falls silent.
+            // The lobby goes on without its host. A guest that misses them all finds out when the host falls silent.
             d.refresh_succession();
             d.succession.now = true;
-            for (int i = 0; i < 3; ++i) d.send_succession();
+            Writer w; put_succession(w, d.succession);
+            std::vector<std::pair<sockaddr_in, std::vector<uint8_t>>> words;
+            for (const auto &[id, p] : d.peers) if (p.alive) words.emplace_back(p.addr, Impl::framed(K_SUCCESSION, 0, w));
+            d.say_goodbye(std::move(words));
         }
         d.succession = {}; d.swap_at = 0; d.public_lobby = false; d.chat.clear(); d.chat_out.clear();
         d.evening = {};
@@ -3727,6 +3760,7 @@ void Session::poll_move(uint64_t t) {
 
 void Session::poll() {
     Impl &d = *d_;
+    d.goodbye.poll(now_us());
     if (d.abort_requested && g_ram && ee_r32(0x00437BB8) != 0) {
         session_abort_event();
     }

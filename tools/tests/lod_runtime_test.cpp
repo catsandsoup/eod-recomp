@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 EEState g_ee{};
@@ -225,15 +226,15 @@ int main(int argc,char **argv) {
         check(std::memcmp(&distance_seen,&distance,4)==0,"unsupported camera distance passed through");
     }
     check_world_lod(memory, full_tier, draw_factor);
-    char path[]="/tmp/eod-detail-test-XXXXXX"; int fd=mkstemp(path); check(fd>=0,"config temp file"); close(fd);
+    const std::string path=(std::filesystem::temp_directory_path()/("eod-detail-test-"+std::to_string(getpid()))).string();
     for (const char *detail : {"original","high","maximum"}) {
         Config c; c.detail=detail; check(config_save(path,c),"save detail");
         Config loaded; check(config_load(path,loaded) && loaded.detail==detail,"detail round trip");
     }
-    FILE *f=fopen(path,"w"); std::fprintf(f,"[Video]\nDetail=INVALID\n"); fclose(f);
+    FILE *f=fopen(path.c_str(),"w"); check(f!=nullptr,"config temp file"); std::fprintf(f,"[Video]\nDetail=INVALID\n"); fclose(f);
     for (const char *detail : {"original","high","maximum"}) {
         Config c; c.detail=detail; check(config_load(path,c) && c.detail==detail,"an unknown detail changes nothing");
     }
-    unlink(path);
+    std::filesystem::remove(path);
     std::puts("LOD CPU contract passed");
 }

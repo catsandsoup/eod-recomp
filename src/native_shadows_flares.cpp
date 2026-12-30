@@ -563,7 +563,7 @@ void viewport_render_finish_parity() {
 
     const int32_t nviews = lw(kViewCount);
     const int32_t rows = (nviews < 2) ? 1 : 2;
-    const int32_t cols = (nviews + rows - 1) / rows;
+    const int32_t cols = nviews == 0 ? 1 : (nviews + rows - 1) / rows;  // without a view nothing below is used, but a PC stops at a division by 0
     const int32_t vw = lw(kScreenW) / cols;
     const int32_t vh = lw(kScreenH) / rows;
     const int32_t row = view_idx / cols;

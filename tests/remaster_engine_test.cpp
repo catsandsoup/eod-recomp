@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -199,8 +200,8 @@ void test_smooth_normals_and_csm_and_tonemap() {
 void test_asset_registry_injection() {
     auto &reg = remaster::AssetRegistry::instance();
     reg.clear();
-    const std::string tmp_root = "/tmp/eod_remaster_test_assets";
-    std::system(("mkdir -p " + tmp_root + "/car/derby").c_str());
+    const std::string tmp_root = (std::filesystem::temp_directory_path() / "eod_remaster_test_assets").string();
+    std::filesystem::create_directories(tmp_root + "/car/derby");
     {
         std::ofstream obj(tmp_root + "/car/derby/hood.obj");
         obj << "v 0 0 0\nv 2 0 0\nv 0 0 2\nf 1 2 3\n";
