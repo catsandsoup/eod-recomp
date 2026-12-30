@@ -410,7 +410,6 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     out.handbrake = target.handbrake; out.gear = target.gear;
     out.damage = target.damage;
     out.damage_stage = target.damage_stage;
-    { Trace &q = trace[traced++ % 8]; q = {head_, float(ring_.back().tick), ring_.size() > 1 ? float(ring_[ring_.size() - 2].tick) : 0, {target.pose[9], target.pose[11]}, {target.vel[0], target.vel[2]}, {out.pose[9], out.pose[11]}, {fix_vel_[0], fix_vel_[2]}, held}; }
     shown_ = out;
     return shown_;
 }

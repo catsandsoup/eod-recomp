@@ -805,11 +805,9 @@ DECOMP_PORT(0012FEA0, 0)
 
 static void decomp_0012FFB8(void) {
     Frame frame(0x10);
-    const int32_t self = arg(0);
-    const int32_t d = arg(3);
-    if (self != -1) call(f_0032FAA0, 0x12FFD0);
+    if (arg(0) != -1) call(f_0032FAA0, 0x12FFD0);
     i32(0x43A0DC) = 1;
-    return tail(frame, f_00335988, 0x32, kKeep, kKeep, d);
+    return tail(frame, f_00335988, 0x32);
 }
 DECOMP_PORT(0012FFB8, kDiffNoResult)
 

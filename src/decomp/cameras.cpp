@@ -5120,7 +5120,7 @@ L1CC648:
                         u64(b + 0x48) = u64(b + 0xAC);
                         i32(b + 0x50) = v266;
                     } else {
-                        v226 = call(f_00337718, 0x1CC874, kKeep, kKeep, kKeep, v208);
+                        v226 = call(f_00337718, 0x1CC874);
                         v230 = call(f_001766E8, 0x1CC87C);
                         call(f_001C22C8, 0x1CC88C, b + 0x134, v226, v230);
                         r239 = f32(b + 0x144);
@@ -5143,7 +5143,7 @@ L1CC648:
                     if ((u8(v88 + 0x20) & 1) == 0) {
                         v334 = i32(v88 + 0x5C);
                     } else {
-                        v269 = call(f_00337718, 0x1CC944, kKeep, kKeep, kKeep, v266);
+                        v269 = call(f_00337718, 0x1CC944);
                         v273 = call(f_001766E8, 0x1CC94C);
                         r278 = f32(b + 0x84);
                         if (v56 != 0) {

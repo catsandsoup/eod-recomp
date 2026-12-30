@@ -3583,14 +3583,14 @@ static void decomp_00127970(void) {
                 goto L127AB0;
             }
             if (v23 == 3) {
-                v46 = call(f_00337718, 0x127A10, kKeep, kKeep, kKeep, 0x3EF9D8);
+                v46 = call(f_00337718, 0x127A10);
                 v54 = i32(frame.sp);
                 if (modulo(v46, 0x5DC) < 0x2EE) i32(frame.sp) = v54 + 3;
                 v26 = 0x3EF9E8 /* "Back up!" */;
                 goto L127AB0;
             }
             if (v23 == 4) {
-                v35 = call(f_00337718, 0x127A44, kKeep, kKeep, kKeep, 0x3EF9D8);
+                v35 = call(f_00337718, 0x127A44);
                 v43 = i32(frame.sp);
                 if (modulo(v35, 0x5DC) < 0x2EE) i32(frame.sp) = v43 + 3;
                 v26 = 0x3EF9F8 /* "Get back there!" */;

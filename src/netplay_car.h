@@ -94,7 +94,6 @@ public:
     float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
     // The sender's tick on this machine's step clock, with arrival jitter removed.
     uint32_t local_tick(uint32_t sender_tick, uint32_t local_now) const;
-    struct Trace { float head, newest, before, told[2], told_vel[2], shown[2], fix[2]; bool held; } trace[8] = {}; unsigned traced = 0;
     float jitter() const { return jitter_; }       // steps the latest packets came late
     float newest_tick() const { return ring_.empty() ? 0.f : (float)ring_.back().tick; }
 private:

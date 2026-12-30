@@ -660,11 +660,10 @@ DECOMP_PORT(00128ED0, kDiffNoResult)
 
 static void decomp_00129060(void) {
     Frame frame(0xB0);
-    const int32_t d = arg(3);
     int32_t v97;
     int32_t v4 = 1;
     int32_t i = 0;
-    int32_t v13 = call(f_00337718, 0x129090, kKeep, kKeep, kKeep, d);
+    int32_t v13 = call(f_00337718, 0x129090);
     call(f_00331E48, 0x1290A4, 0x3EFF68 /* "driver: Beginning hardcore vehicle verify with %d vehicles" */, i32(0x439704));
     int32_t v24 = v13 + 0xBB8;
     if (i32(0x439704) > 0) {
@@ -2667,8 +2666,7 @@ DECOMP_PORT(0012D728, 0)
 
 static void decomp_0012D730(void) {
     Frame frame(0x10);
-    const int32_t d = arg(3);
-    return ret(call(f_00337718, 0x12D740, kKeep, kKeep, kKeep, d));
+    return ret(call(f_00337718, 0x12D740));
 }
 DECOMP_PORT(0012D730, kDiffNoResult)
 

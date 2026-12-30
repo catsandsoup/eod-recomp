@@ -533,13 +533,14 @@ static void decomp_00171B20(void) {
                                 v240 = i32(0x3CD170);
                                 if (i < i32(v255) - 1) continue;
                             }
-                            if (v252 == 0) break;
+                            if (v252 == 0) goto L171D70;
                             r259 = f32(v42 + 0x44);
                             break;
                         }
                         i32(v53 + 8) = 0;
                         goto L171DA4;
                     }
+L171D70:
                     r259 = call_f(f_0012F3C8, 0x171D90, 3, Num(0.0f), Num(f32(i32(self + 4) + 0x28) * 0.5f));
                     i32(v53 + 8) = 1;
 L171DA4:

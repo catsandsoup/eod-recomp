@@ -7237,12 +7237,6 @@ void Session::Impl::towed_send() {
     for (const auto &kv : peers) if (sees(kv.second)) send_to(kv.second.addr, K_TOWED, 0, w);
 }
 
-void Session::trace_remote(int slot) const {
-    const auto it = d_->remote.find(static_cast<uint8_t>(slot));
-    if (it == d_->remote.end()) return;
-    for (unsigned i = 0; i < 8; ++i) { const auto &q = it->second.trace[(it->second.traced + i) % 8];
-        std::fprintf(stderr, "[trace] slot %d head %.1f newest %.0f before %.0f told %.3f %.3f vel %.1f %.1f shown %.3f %.3f fix %.1f %.1f held %d\n", slot, q.head, q.newest, q.before, q.told[0], q.told[1], q.told_vel[0], q.told_vel[1], q.shown[0], q.shown[1], q.fix[0], q.fix[1], q.held); }
-}
 // After every world step. Host: the score goes out ten times a second. Guest: it is held against the score kept here.
 void Session::Impl::referee_step() {
     const uint32_t type = ee_r32(kNativeEventType);

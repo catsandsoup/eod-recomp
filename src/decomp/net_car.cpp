@@ -158,10 +158,9 @@ DECOMP_PORT(001A30F0, 0)
 static void decomp_001A3118(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     i32(self + 0x1C78) = 0;
     i32(self + 0x20B8) = 4;
-    int32_t v8 = call(f_00337718, 0x1A3138, kKeep, kKeep, kKeep, d);
+    int32_t v8 = call(f_00337718, 0x1A3138);
     f32(frame.sp + 4) = 0.05f;
     f32(frame.sp + 8) = 0.1f;
     f32(frame.sp) = 0.1f;
@@ -285,7 +284,6 @@ DECOMP_PORT(001A33D8, 0)
 static void decomp_001A34B8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     int32_t v12;
     int32_t v18;
     int32_t v23;
@@ -310,7 +308,7 @@ static void decomp_001A34B8(void) {
     int32_t v213;
     i32(self + 0x1D8) = 0;
     v12 = i32(self + 0x1BA8);
-    if (v12 != i32(self + 0x20B8)) i32(self + 0x20BC) = call(f_00337718, 0x1A34FC, kKeep, kKeep, kKeep, d);
+    if (v12 != i32(self + 0x20B8)) i32(self + 0x20BC) = call(f_00337718, 0x1A34FC);
     v18 = call(f_002CE240, 0x1A3508);
     if (i32(self + 0x1C10) <= 0) {
         v41 = call(f_00210F98, 0x1A3574);

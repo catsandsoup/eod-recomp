@@ -1599,9 +1599,8 @@ DECOMP_PORT_INSIDE(00113FF8, kDiffNoResult)
 
 static void decomp_00114020(void) {
     Frame frame(0x70);
-    const int32_t d = arg(3);
     int32_t v111;
-    i32(0x437BC0) = call(f_00337718, 0x114044, kKeep, kKeep, kKeep, d);
+    i32(0x437BC0) = call(f_00337718, 0x114044);
     i32(0x437BA4) = 0;
     i32(0x437BB8) = 1;
     i32(frame.sp) = 0;
@@ -2199,8 +2198,7 @@ static void decomp_00115C08(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    const int32_t d = arg(3);
-    int32_t v13 = call(f_00337718, 0x115C30, kKeep, kKeep, kKeep, d);
+    int32_t v13 = call(f_00337718, 0x115C30);
     int32_t v19 = b & 1;
     if (i32(self + 8) > 0) {
         int32_t v20 = i32(self + 4);
@@ -2580,9 +2578,8 @@ static void decomp_00116910(void) {
     int32_t v17 = result();
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    const int32_t d = arg(3);
     if (!(f32(self) == 0.0f)) {
-        v17 = call(f_00337718, 0x116948, kKeep, kKeep, kKeep, d) - b;
+        v17 = call(f_00337718, 0x116948) - b;
         f32(self) = max(0.0f, f32(self) - to_float(v17) * 0.002f);
     }
     return ret(v17);
@@ -2594,9 +2591,8 @@ static void decomp_00116990(void) {
     int32_t v18 = result();
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    const int32_t d = arg(3);
     if (!(f32(self) == 1.0f)) {
-        v18 = call(f_00337718, 0x1169CC, kKeep, kKeep, kKeep, d) - b;
+        v18 = call(f_00337718, 0x1169CC) - b;
         f32(self) = min(1.0f, f32(self) + to_float(v18) * 0.0025f);
     }
     return ret(v18);
@@ -3935,9 +3931,8 @@ DECOMP_PORT(00118DF8, 0)
 static void decomp_00118E68(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     const Num x0 = arg_f(0);
-    call(f_00337718, 0x118EB0, kKeep, kKeep, kKeep, d);
+    call(f_00337718, 0x118EB0);
     if (i32(kPlayerSlot) != -1 && i32(0x437E30) != 0 && to_int(x0 * 59.939995f + 0.5f) > 0) {
         call(f_00213238, 0x118EE0, self);
         int32_t v34 = call(f_00213238, 0x118EE8, self);

@@ -517,13 +517,12 @@ DECOMP_PORT(00176410, kDiffNoResult)
 static void decomp_001764D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    const int32_t d = arg(3);
     int32_t v26;
     int32_t v10 = 0x3D0000;
     if ((uint32_t)(i32(self + 0xC) - 1) < (uint32_t)2) {
         int32_t v11 = i32(v10 - 0x253C);
         if (v11 != 0) {
-            int32_t v28 = call(f_00337718, 0x17654C, kKeep, kKeep, kKeep, d);
+            int32_t v28 = call(f_00337718, 0x17654C);
             int32_t v35 = v28 - i32(self + 4);
             v10 = 0 < quotient(v35 * 0xFF, 0x2EE);
             int32_t v41 = v10 == 0 ? 0 : quotient(v35 * 0xFF, 0x2EE);
@@ -543,10 +542,9 @@ static void decomp_00176598(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    const int32_t d = arg(3);
     i32(self + 0xC) = 2;
     i32(self + 0x10) = b;
-    int32_t v9 = call(f_00337718, 0x1765B8, kKeep, kKeep, kKeep, d);
+    int32_t v9 = call(f_00337718, 0x1765B8);
     int32_t v14 = i32(kRaceTick);
     i32(self + 8) = 7;
     i32(self + 4) = v9;
@@ -711,12 +709,11 @@ static void decomp_00176888(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    const int32_t d = arg(3);
     int32_t v9;
     Num r11;
     i32(self + 0xC) = 1;
     i32(self + 0x10) = b;
-    call(f_00337718, 0x1768A8, kKeep, kKeep, kKeep, d);
+    call(f_00337718, 0x1768A8);
     v9 = result();
     r11 = result_f();
     int32_t v14 = i32(kRaceTick);
