@@ -94,19 +94,21 @@ void quat_to_matrix(const float q[4], float m[9]) {
     m[3] = 2 * (x * y + z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w);
     m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y);
 }
-// The turn from one pose to another, and a pose turned by it: a small rotation vector in world space.
+// The turn from one pose to another, and a pose turned by it: a small rotation vector in world space. The game's angular
+// velocity is one per second. matrix_to_quat reads the rows as columns, so its quaternion is that of the opposite
+// rotation: a turn goes in on the right and negated. The other way round, cars drove bends sideways.
 static void turn_between(const float from_pose[9], const float to_pose[9], float turn[3]) {
     float a[4], b[4]; matrix_to_quat(from_pose, a); matrix_to_quat(to_pose, b);
     const float s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -2.f : 2.f;
-    turn[0] = s * (-b[3] * a[0] + b[0] * a[3] - b[1] * a[2] + b[2] * a[1]);
-    turn[1] = s * (-b[3] * a[1] + b[0] * a[2] + b[1] * a[3] - b[2] * a[0]);
-    turn[2] = s * (-b[3] * a[2] - b[0] * a[1] + b[1] * a[0] + b[2] * a[3]);
+    turn[0] = s * (b[3] * a[0] - b[0] * a[3] - b[1] * a[2] + b[2] * a[1]);
+    turn[1] = s * (b[3] * a[1] - b[1] * a[3] - b[2] * a[0] + b[0] * a[2]);
+    turn[2] = s * (b[3] * a[2] - b[2] * a[3] - b[0] * a[1] + b[1] * a[0]);
 }
 static void turn_by(float pose[9], const float turn[3]) {
     float q[4]; matrix_to_quat(pose, q);
-    const float x = .5f * turn[0], y = .5f * turn[1], z = .5f * turn[2];
-    const float r[4] = {q[0] + x * q[3] + y * q[2] - z * q[1], q[1] + y * q[3] + z * q[0] - x * q[2],
-                        q[2] + z * q[3] + x * q[1] - y * q[0], q[3] - x * q[0] - y * q[1] - z * q[2]};
+    const float x = -.5f * turn[0], y = -.5f * turn[1], z = -.5f * turn[2];
+    const float r[4] = {q[0] + q[3] * x + q[1] * z - q[2] * y, q[1] + q[3] * y + q[2] * x - q[0] * z,
+                        q[2] + q[3] * z + q[0] * y - q[1] * x, q[3] - q[0] * x - q[1] * y - q[2] * z};
     quat_to_matrix(r, pose);
 }
 static void write_body(uint32_t B, const State &s) {
@@ -185,13 +187,10 @@ State extrapolate(const State &s, float seconds) {
     State o = s;
     // PHY-003: Dampen vertical dead-reckoning velocity so small bumps at 167-483ms RTT
     // never extrapolate remote cars several feet into the air.
-    float q[4]; matrix_to_quat(s.pose, q);
-    // small-angle rotation by angular velocity (world space): q' = q + 0.5 * dt * (0,w) * q
     const auto turned = [&](float dt, float rows[9]) {
-        const float wx = s.ang[0] * dt * .5f, wy = s.ang[1] * dt * .5f, wz = s.ang[2] * dt * .5f;
-        const float nq[4] = {q[0] + wx * q[3] + wy * q[2] - wz * q[1], q[1] + wy * q[3] + wz * q[0] - wx * q[2],
-                             q[2] + wz * q[3] + wx * q[1] - wy * q[0], q[3] - wx * q[0] - wy * q[1] - wz * q[2]};
-        quat_to_matrix(nq, rows);
+        const float turn[3] = {s.ang[0] * dt, s.ang[1] * dt, s.ang[2] * dt};
+        std::copy(s.pose, s.pose + 9, rows);
+        turn_by(rows, turn);
     };
     turned(seconds, o.pose);
     float vx = s.vel[0], vz = s.vel[2];
@@ -340,9 +339,10 @@ float Remote::proximity_to(const State &car) const {
     const float dx = other.pose[9] - car.pose[9], dy = other.pose[10] - car.pose[10];
     const float dz = other.pose[11] - car.pose[11];
     const float squared = dx * dx + dy * dy + dz * dz;
-    if (squared >= 50.f * 50.f) return 0.f;
-    if (squared <= 15.f * 15.f) return 1.f;
-    return (50.f - std::sqrt(squared)) / 35.f;
+    // Guessed ahead, a car is .2 to .3 m from where its owner has it; held back by the buffer it is 3 m behind or more.
+    if (squared >= 120.f * 120.f) return 0.f;
+    if (squared <= 40.f * 40.f) return 1.f;
+    return (120.f - std::sqrt(squared)) / 80.f;
 }
 float Remote::delay_ticks(int buffer_ms) const {
     return std::min(std::max(buffer_ms * .06f, spacing_ + jitter_ + 1.f), 30.f);
