@@ -457,6 +457,7 @@ void acquire(Surface *s, int x0, int y0, int x1, int y1);
 #ifdef EOD_R7_RELEASE
 inline void flush() {}
 inline bool verts_pending() { return false; }
+inline bool pending_draw_covers(uint32_t, uint32_t) { return false; }
 #else
 struct DrawCB {
     float vp_scale[2], vp_offset[2];
@@ -580,6 +581,39 @@ void draw_batch(const DrawState &s, UINT first, UINT count, bool fail_pass) {
     g_stats.draws++;
 }
 
+// Pixels a batch can touch: its vertex bounds clipped to the scissor. False: none.
+bool batch_rect(const DrawState &s, float mx0, float my0, float mx1, float my1, int (&r)[4]) {
+    const int sc = g_scale;
+    r[0] = std::max((int)floorf(mx0) - 1, s.scissor[0] / sc);
+    r[1] = std::max((int)floorf(my0) - 1, s.scissor[1] / sc);
+    r[2] = std::min((int)ceilf(mx1) + 2, s.scissor[2] / sc);
+    r[3] = std::min((int)ceilf(my1) + 2, s.scissor[3] / sc);
+    return r[0] < r[2] && r[1] < r[3];
+}
+
+// true: the queued batch will take a page in [first, first + count) when it is flushed.
+// g_owner does not show that yet, so an upload that trusts g_owner alone would be
+// recorded before the draw and then be painted over by it.
+bool pending_draw_covers(uint32_t first, uint32_t count) {
+    if (g_verts.empty()) return false;
+    float mx0 = 1e9f, my0 = 1e9f, mx1 = -1e9f, my1 = -1e9f;
+    for (const HwVertex &v : g_verts) {
+        mx0 = std::min(mx0, v.x);
+        my0 = std::min(my0, v.y);
+        mx1 = std::max(mx1, v.x);
+        my1 = std::max(my1, v.y);
+    }
+    int r[4];
+    if (!batch_rect(g_state, mx0, my0, mx1, my1, r)) return false;
+    static thread_local std::vector<PageRect> pages; // keeps its capacity
+    pages.clear();
+    surface_pages_rect(g_state.rt, r[0], r[1], r[2], r[3], pages);
+    if (g_state.ds) surface_pages_rect(g_state.ds, r[0], r[1], r[2], r[3], pages);
+    for (const PageRect &p : pages)
+        if ((p.page + kPages - first % kPages) % kPages < count) return true;
+    return false;
+}
+
 void flush() {
     EOD_ZONE("gs.flush");
     if (g_verts.empty())
@@ -622,12 +656,10 @@ void flush() {
             s.depth_key=s.fail_depth_key;
         }
     }
-    int sc = g_scale;
-    int bx0 = std::max((int)floorf(mx0) - 1, s.scissor[0] / sc),
-        by0 = std::max((int)floorf(my0) - 1, s.scissor[1] / sc);
-    int bx1 = std::min((int)ceilf(mx1) + 2, s.scissor[2] / sc), by1 = std::min((int)ceilf(my1) + 2, s.scissor[3] / sc);
-    if (bx0 >= bx1 || by0 >= by1)
+    int box[4];
+    if (!batch_rect(s, mx0, my0, mx1, my1, box))
         return;
+    const int bx0 = box[0], by0 = box[1], bx1 = box[2], by1 = box[3], sc = g_scale;
     acquire(s.rt, bx0, by0, bx1, by1);
     s.rt->version++;
     if (s.ds) {

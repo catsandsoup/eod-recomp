@@ -107,6 +107,7 @@
 #include "../../src/live_link.h"
 #include "../../src/watch_camera.h"
 #include "../../src/netplay_referee.h"
+#include "../../src/event_contract.h"
 #include "../../src/battle_layout.h"
 #include "screen_kit.h"
 extern "C" void f_00176710(void);  // RequestPhysicsPause
@@ -4236,7 +4237,7 @@ struct Idle {
         const uint32_t car = g_ram && slot >= 0 && uint32_t(slot) < battle_layout::kMaxCars ? ee_r32(battle_layout::kParticipantTable + uint32_t(slot) * 4) : 0;
         on = false;
         if (g_ending.now.stage != game_frontend::Ending::Stage::None || !gameplay_runs() || !ee_r32(0x003CDA8C) || !car || (car & 3) || car >= EE_RAM_SIZE - 0x2000 ||
-            netplay_referee::regions(type).empty() || netplay_referee::ended(type)) { since = 0; return; }
+            netplay_referee::regions(type).empty() || events::over()) { since = 0; return; }
         if (!since || touched > since || std::hypot(number(car + 0x104), number(car + 0x10C)) > 8) since = now;
         if (now - since > kAfter && overlay_platform_keys_held()) since = now;  // held down against a wall
         on = now - since > kAfter;

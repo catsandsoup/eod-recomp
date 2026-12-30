@@ -336,14 +336,21 @@ std::uint64_t next_model_serial() {
 }
 
 void load_model_request(const Json &req) {
-    if (!req.contains("asset_key") || !req["asset_key"].is_string() || !req.contains("path") || !req["path"].is_string()) return;
-    std::ifstream file(fs::path(req["path"].get<std::string>()), std::ios::binary | std::ios::ate);
-    const auto size = file ? std::int64_t(file.tellg()) : 0;
-    constexpr std::int64_t kLargest = std::int64_t(1) << 30;
-    if (size <= 0 || size > kLargest) return;
-    std::vector<char> bytes(static_cast<std::size_t>(size));
-    file.seekg(0);
-    if (!file.read(bytes.data(), size)) return;
+    if (!req.contains("asset_key") || !req["asset_key"].is_string()) return;
+    std::vector<char> bytes;
+    if (req.contains("file") && req["file"].is_binary()) {      // from the host of an online match (live_share.h)
+        const auto &sent = req["file"].get_binary();
+        bytes.assign(sent.begin(), sent.end());
+    } else {
+        if (!req.contains("path") || !req["path"].is_string()) return;
+        std::ifstream file(fs::path(req["path"].get<std::string>()), std::ios::binary | std::ios::ate);
+        const auto size = file ? std::int64_t(file.tellg()) : 0;
+        constexpr std::int64_t kLargest = std::int64_t(1) << 30;
+        if (size <= 0 || size > kLargest) return;
+        bytes.resize(static_cast<std::size_t>(size));
+        file.seekg(0);
+        if (!file.read(bytes.data(), size)) return;
+    }
     auto model = read_model_file(bytes);
     if (!model) return;
     std::lock_guard lock(g_cache.mu);

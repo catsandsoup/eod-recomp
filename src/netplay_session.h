@@ -93,6 +93,9 @@ public:
     std::vector<names::Tag> driver_tags();
     void mix_voice(int16_t *stereo, int frames);
     std::vector<std::string> speakers() const;
+    // Edits from the host's Creation Kit (live_share.h). The host has a row for each guest, a guest one for itself.
+    struct Edits { std::string name; uint32_t applied = 0, refused = 0; bool heard = false; std::string problem; };
+    std::vector<Edits> edits(uint32_t &newest) const;
 
 private:
     void battle_frame(uint64_t now);

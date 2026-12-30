@@ -6,6 +6,9 @@
 #include "watch_camera.h"
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 
+#include <algorithm>
+#include "session_start.h"
+
 namespace netplay {
 std::string report_json() {
     using Json = nlohmann::json;
@@ -28,6 +31,10 @@ std::string report_json() {
                            {"files_ready", p.map_ready}, {"download_pct", p.download_pct}, {"waits_for_next_race", p.waiting}});
     out["players"] = std::move(players);
     const auto &e = s.evening;
+    uint32_t newest = 0;
+    Json edits = Json::array();
+    for (const auto &g : session().edits(newest)) edits.push_back({{"name", g.name}, {"applied", g.applied}, {"refused", g.refused}, {"answers", g.heard}, {"problem", g.problem}});
+    out["edits"] = {{"newest", newest}, {"players", edits}};
     Json plan = Json::array(), votes = Json::array(), table = Json::array(), live = Json::array();
     for (const auto &v : e.plan) plan.push_back({{"track", v.track}, {"mode", v.mode}, {"laps", v.laps}, {"cars", cars(v.ai)}});
     for (size_t i = 0; i < e.choices.size(); ++i) votes.push_back({{"track", e.choices[i].track}, {"mode", e.choices[i].mode}, {"votes", i < e.votes.size() ? e.votes[i] : 0}});
@@ -68,5 +75,49 @@ std::string report_json() {
         out["public_lobbies"] = std::move(list);
     }
     return out.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+std::string do_json(const std::string &request) {
+    using Json = nlohmann::json;
+    using K = game_frontend::Command::Kind;
+    const Json r = Json::parse(request, nullptr, false);
+    const auto text = [&](const char *key) { return r.is_object() && r.contains(key) && r[key].is_string() ? r[key].get<std::string>() : std::string(); };
+    const auto fail = [](const std::string &why) { return Json{{"ok", false}, {"error", why}}.dump(-1, ' ', false, Json::error_handler_t::replace); };
+    Session &s = session();
+    const auto submit = [&](K kind, std::string with = {}, bool enabled = false) {
+        game_frontend::Command c{};
+        c.kind = kind; c.text = std::move(with); c.enabled = enabled;
+        s.submit(std::move(c));
+    };
+    const std::string what = text("do");
+    if (what == "host") {
+        if (s.active()) return fail("This game is already in a lobby");
+        submit(K::Host);
+    } else if (what == "join") {
+        if (s.active()) return fail("This game is already in a lobby");
+        const std::string code = text("code");
+        if (code.empty()) return fail("The garage code is missing");
+        submit(code.find('.') != std::string::npos || code.find(':') != std::string::npos ? K::JoinAddress : K::JoinCode, code);
+    } else if (what == "ready") {
+        submit(K::Ready, {}, true);
+    } else if (what == "setup") {
+        if (!s.is_host()) return fail("This game does not host a lobby");
+        if (!session_catalog::ready()) return fail("The game is still loading its tracks");
+        const std::string archive = text("track"), event = text("event");
+        const session_catalog::Track *track = session_catalog::track_for_arena(archive);
+        if (!track) return fail("There is no online race on " + archive);
+        const auto it = std::find_if(track->events.begin(), track->events.end(), [&](const std::string &e) { return e == event; });
+        if (track->events.empty()) return fail("There is no online race on " + archive);
+        submit(K::Option, "event:" + track->name + "|" + (it != track->events.end() ? *it : track->events[0]));
+        for (const char *id : {"ai_bots", "laps"}) if (r.contains(id) && r[id].is_number_integer()) submit(K::Option, "set:" + std::string(id) + ":" + std::to_string(r[id].get<int>()));
+    } else if (what == "start") {
+        if (!s.is_host()) return fail("This game does not host a lobby");
+        submit(K::Start, {}, true);
+        if (!s.last_error().empty()) return fail(s.last_error());
+    } else if (what == "end") {
+        submit(K::EndEvent);
+    } else if (what == "leave") {
+        submit(K::Disconnect);
+    } else return fail("Unknown online command " + what);
+    return R"({"ok":true})";
 }
 }  // namespace netplay

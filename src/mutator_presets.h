@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 namespace mutator {
 
@@ -21,11 +22,13 @@ enum PresetId : uint8_t {
     PRESET_FIESTA_ROULETTE = 5,
     PRESET_RETIRED_2 = 6,   // was Chain Gang; it comes back as a Chain Race with players chained together
     PRESET_CUSTOM_JSON = 7,
-    PRESET_COUNT = 8,
+    PRESET_CROWN_RUN = 8,   // match_events.h: a match by event_rules.h, not a GametypeConfig
+    PRESET_BURN_THE_HAY = 9,   // not offered yet: its other drivers have nothing to do
+    PRESET_COUNT = 10,
 };
 
 inline uint8_t preset_count() { return PRESET_COUNT; }
-inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id != PRESET_RETIRED && id != PRESET_RETIRED_2; }
+inline bool preset_offered(int id) { return id >= 0 && id < PRESET_COUNT && id != PRESET_RETIRED && id != PRESET_RETIRED_2 && id != PRESET_BURN_THE_HAY; }
 
 inline const char *preset_label(uint8_t id) {
     switch (id) {
@@ -35,8 +38,17 @@ inline const char *preset_label(uint8_t id) {
     case PRESET_DESTRUCTIONWARE: return "DestructionWare";
     case PRESET_FIESTA_ROULETTE: return "Fiesta Roulette";
     case PRESET_CUSTOM_JSON:     return "Custom rules";
+    case PRESET_CROWN_RUN:       return "Crown Run";
+    case PRESET_BURN_THE_HAY:    return "Burn the Hay";
     default:                     return "Standard";
     }
+}
+
+// The match of match_events.h a preset stands for; "" for the others.
+inline const char *preset_match(uint8_t id) { return id == PRESET_CROWN_RUN || id == PRESET_BURN_THE_HAY ? preset_label(id) : ""; }
+// Only these tracks have hay.
+inline bool preset_fits(uint8_t id, std::string_view track) {
+    return id != PRESET_BURN_THE_HAY || track == "Mankato" || track == "Gilroy" || track == "Ashland" || track == "Hastings";
 }
 
 inline const char *preset_description(uint8_t id) {
@@ -47,6 +59,8 @@ inline const char *preset_description(uint8_t id) {
     case PRESET_DESTRUCTIONWARE: return "The rules change every 25 seconds.";
     case PRESET_FIESTA_ROULETTE: return "Weapons, gravity and grip change every 20 seconds.";
     case PRESET_CUSTOM_JSON:     return "Your own rules.";
+    case PRESET_CROWN_RUN:       return "Two teams, one crown. Wreck the king to take it, then hold the castle as it moves.";
+    case PRESET_BURN_THE_HAY:    return "Set as much hay on fire as you can in 3 minutes. Starts slow, gets faster as you do well.";
     default:                     return "";
     }
 }

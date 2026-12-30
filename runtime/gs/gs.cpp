@@ -343,7 +343,7 @@ void xfer_data(const uint8_t *p, uint32_t n) {
         if (expected_bytes > 0 && expected_bytes <= 256u * 1024u && n >= expected_bytes) {
             uint32_t first, count;
             page_range(t.dbp, t.dbw, t.dpsm, 0, 0, t.w, t.h, first, count);
-            if (!hw::g_on || hw::native_texture_on_cpu(first, count)) {
+            if (!hw::g_on || hw::native_upload_unordered(first, count)) {
                 const int32_t max_off = t.T->rowB[(t.h - 1) & 2047] + t.T->colB[(t.w - 1) & 2047];
                 if (max_off >= 0 && uint32_t(max_off) + 1u <= kShadowBlocks) {
                     const uint64_t prev_evict = g_shadow_vram.store().evictions();
@@ -1134,7 +1134,7 @@ void apply_texture_upload(const TextureUpload &u, const uint8_t *bytes) {
                 const ShadowUploadMeta meta{u.dbp, u.pitch, u.psm, u.width, u.height, uint32_t(expected_bytes)};
                 uint32_t first, count;
                 page_range(u.dbp, u.pitch, u.psm, 0, 0, u.width, u.height, first, count);
-                if (!hw::g_on || hw::native_texture_on_cpu(first, count)) {
+                if (!hw::g_on || hw::native_upload_unordered(first, count)) {
                     const uint64_t prev_evict = g_shadow_vram.store().evictions();
                     if (g_shadow_vram.store().would_exceed_budget(meta.byte_size))
                         shadow_clut_flush_before_store_clear();
@@ -1189,7 +1189,7 @@ void apply_texture_upload_ref(const TextureUploadRef &ref) {
     if (hw::g_on) {
         uint32_t first, count;
         page_range(u.dbp, u.pitch, u.psm, 0, 0, u.width, u.height, first, count);
-        if (!hw::native_texture_on_cpu(first, count)) {
+        if (!hw::native_upload_unordered(first, count)) {
             apply_texture_upload(u, linear);
             return;
         }
@@ -1810,7 +1810,9 @@ bool shadow_vram_enabled() {
             return false;
         return true;
     }();
-    if (!allow || !native::enabled()) return false;
+    // Only the native GPU renderer reads uploads in linear form. The software rasterizer
+    // samples and draws in gs::vram directly and must get every byte at once.
+    if (!allow || !hw::g_on || !native::enabled()) return false;
 #ifndef EOD_R7_RELEASE
     if (scene_capture::g_on || scene_emit::capture_requested() || (modern::g_on && modern::live())) return false;
 #endif
@@ -2448,6 +2450,9 @@ int gs_replay(const char *path, int repeat) {
         fseek(f, start, SEEK_SET);
         if (fread(cmds.data(), 1, cmds.size(), f) != cmds.size()) { fclose(f); return 1; }
     }
+    // EOD_GS_REPLAY_SCALE=n: internal scale of the replay. The settings file cannot choose one (config_load
+    // keeps it on auto) and there is no window to derive it from, so without this every replay is 1x.
+    if (const char *s = getenv("EOD_GS_REPLAY_SCALE")) g_config.render_scale = std::clamp(atoi(s), 1, kMaxRenderScale);
     if ((g_config.renderer == "d3d11" || g_config.renderer == "warp" || g_config.renderer == "vulkan") && hw::start(false)) fprintf(stderr, "replaying with %s\n",g_config.renderer.c_str());
     int hw = platform_cpu_count();
     int n = hw >= 4 ? hw - 2 : hw == 3 ? 1 : 0;
@@ -2566,6 +2571,7 @@ int gs_replay(const char *path, int repeat) {
         if (const char *dump = getenv("EOD_GS_REPLAY_DUMP")) {  // the GS memory after the replay
             if (hw::g_on)
                 for (uint32_t p = 0; p < kPages; p++) hw::vram_needed(p * 32, 1, PSMCT32, 0, 0, 64, 32);
+            shadow_materialize_pages(0, kPages);  // uploads still held in linear form
             if (FILE *df = fopen(dump, "wb")) {
                 fwrite(vram, 1, kVramSize, df);
                 fclose(df);

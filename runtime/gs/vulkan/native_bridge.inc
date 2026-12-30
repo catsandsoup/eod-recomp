@@ -311,6 +311,19 @@ bool native_texture_on_cpu(uint32_t first, uint32_t count) {
     return true;
 }
 
+// true: an upload to these pages may be kept in linear form without vram_written(). Besides
+// page ownership, nothing still in flight may land on top of it later: no queued draw takes
+// these pages, and no deferred readback still has old GPU blocks to merge into them.
+bool native_upload_unordered(uint32_t first, uint32_t count) {
+    if (!native_texture_on_cpu(first, count)) return false;
+    if (g_deferred_count)
+        for (uint32_t i = 0; i < count && i < kPages; i++) {
+            const auto *d = g_deferred[(first + i) % kPages];
+            if (d && d->pending_blocks) return false;
+        }
+    return !pending_draw_covers(first, count);
+}
+
 bool native_texture_region_on_cpu(const Env &e) {
     const auto coverage = page_coverage(e.tbp, e.tbw, e.tpsm, 0, 0, e.tw, e.th);
     for (uint32_t i = 0; i < coverage.count; ++i) {

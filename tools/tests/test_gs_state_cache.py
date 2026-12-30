@@ -7,8 +7,8 @@ for flag in ('eod','generator','work-dir'): p.add_argument('--'+flag,type=Path,r
 p.add_argument('--scale',type=int,required=True)
 p.add_argument('--optimization',choices=('state','texture-hash'),default='state')
 a=p.parse_args();work=a.work_dir.resolve();work.mkdir(parents=True,exist_ok=True)
-config=work/'settings.ini';config.write_text(f'[Video]\nRenderScale={a.scale}\nAspectRatio=4:3\n')
-env=dict(os.environ,EOD_HEADLESS='1',EOD_MUTE='1',EOD_GS_RASTER='0')
+config=work/'settings.ini';config.write_text('[Video]\nAspectRatio=4:3\n')
+env=dict(os.environ,EOD_HEADLESS='1',EOD_MUTE='1',EOD_GS_RASTER='0',EOD_GS_REPLAY_SCALE=str(a.scale))
 for key in ('EOD_GS_REPLAY_STOP','EOD_GS_REPLAY_TRACE','EOD_GS_DUMP','EOD_SCREENSHOT_SCALE','EOD_SCREENSHOT_WIDTH','EOD_SCREENSHOT_HEIGHT'):env.pop(key,None)
 for case in ('state_cache','alpha_range_rendered','alpha_range_fail_rgb','alpha_range_fail_zb','alpha_range_texture_fail','alpha_range_fail','alpha_range_flat','alpha_range_texture','alpha_range_mixed','alpha_range_mip','alpha_overlap','alpha_depth_strict','alpha_depth_varying'):
     fixture=work/(case+'.gsd');subprocess.run([str(a.generator.resolve()),case,str(fixture)],check=True)

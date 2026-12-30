@@ -41,6 +41,7 @@
 #include "core/memory.h"
 #include "netplay_impact_fixture.h"
 #include "netplay_damage_detail.h"
+#include "match_hooks.h"
 #include "netplay_hooks.h"
 #include "chicken_weapon.h"
 
@@ -497,6 +498,8 @@ void apply_collision_damage() {
         return;
     }
     float now = before;
+    // A match decides how much of it counts (match_control.cpp); without one all of it.
+    const auto counted = [&](float add) { return match_hooks::damage ? match_hooks::damage(other, lw(car + 0x1DC), add) : add; };
     bool impaired = false;
     int64_t v0 = 0;
     const int32_t state = lw(car + 0x1BE8);
@@ -513,7 +516,7 @@ void apply_collision_damage() {
     if (state == 0) {
         v0 = kSurfaceCar;
         if (fcmp_lt(bf(kHardHit), strength)) {
-            const float add = fmin_ps2(cap, fmul_ps2(strength, bf(kDamagePerImpulse)));
+            const float add = counted(fmin_ps2(cap, fmul_ps2(strength, bf(kDamagePerImpulse))));
             const float d = fadd_ps2(before, add);
             sf(car + 0x1BEC, d);
             bool roll = fcmp_lt(bf(kDamaged), d);
@@ -536,7 +539,7 @@ void apply_collision_damage() {
     } else if ((uint32_t)(state - 1) < 4) {
         v0 = kSurfaceCar;
         if (fcmp_lt(bf(kHardHit), strength)) {
-            const float d = fadd_ps2(before, fmin_ps2(cap, fmul_ps2(strength, bf(kDamagePerImpulse))));
+            const float d = fadd_ps2(before, counted(fmin_ps2(cap, fmul_ps2(strength, bf(kDamagePerImpulse)))));
             sf(car + 0x1BEC, d);
             // free roam: a hit by a car at this car keeps it at 0.9 the first time it passes 0.9
             if (surface == kSurfaceCar) {
@@ -582,6 +585,7 @@ void apply_collision_damage() {
     if (netplay_impact_fixture::enabled())
         netplay_impact_fixture::contact(car, other, strength, before, lf(car + 0x1BEC), lwu(car + 0x1BE8));
     const float delta = fsub_ps2(now, before);
+    if (match_hooks::hit && delta > 0) match_hooks::hit(other, lw(car + 0x1DC), delta);
     if (fcmp_lt(bf(kMinDelta), delta)) {
         sf(car + 0x1BF4, fmin_ps2(fadd_ps2(lf(car + 0x1BF4), fmul_ps2(delta, bf(kFlash))), bf(kHalf)));
         if (other >= 0 && other != lw(car + 0x1DC)) {
@@ -845,6 +849,20 @@ void netplay_hooks::apply_damage_feedback(uint32_t car, float flash, float shake
         call(f_001D4B28, 0x18D7C0);
         g_ee = saved;
     }
+}
+
+// A car wrecked by the rules of a match and not by a crash (match_control.cpp): what CarApplyCollisionDamage does at
+// damage 1, without the panels and the tossed wheel. $a0 car, $a1 whose doing, -1 for nobody's.
+extern "C" void car_wreck_now(void) {
+    const uint32_t car = reg(4);
+    const int32_t by = g_ee.r[5].sw[0];
+    if (lwu(car + 0x1BE8) >= 10) return;
+    sf(car + 0x1BEC, bf(kOne));
+    sw(car + 0x1BE8, 10u);
+    set(4, (int32_t)kMsgImpaired), set(5, lw(car + 0x1DC));
+    call(f_00331E48, 0x18D6BC);
+    set(4, lw(car + 0x1DC)), set(5, by);
+    call(f_001DA468, 0x18D6C8);
 }
 
 // called by f_0018CA98 (src/game_patches.cpp) when the invincibility cheat lets the damage through

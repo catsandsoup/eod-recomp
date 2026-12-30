@@ -1,3 +1,4 @@
+#include "match_hooks.h"
 #include "watch_camera.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
@@ -24,7 +25,6 @@
 #include <cstdlib>
 #include <limits>
 
-extern "C" void f_001A2D20_orig();
 extern "C" void f_0017E000();
 extern "C" void f_001671E8();
 namespace {
@@ -511,7 +511,10 @@ void apply_live_car_tuner_and_arcade(uint32_t player_car) {
 }
 } // namespace
 
+void battle_driver_controls(uint32_t car, float steer, float gas, float brake, float handbrake, int gear) { controls(car, steer, gas, brake, handbrake, gear); }
+void battle_driver_fire(uint32_t slot, uint32_t car) { if (const uint32_t iface = chicken_weapon::interface_for(slot)) trigger(iface, car, ee_r32(iface + 4) == 2); }
 void battle_driver_reset(){
+    if (match_hooks::new_world) match_hooks::new_world();
     states={};
     navigation.reset();
     if (open_world_ai::g_reset_hook) open_world_ai::g_reset_hook();
@@ -652,6 +655,7 @@ extern "C" void f_001A2D20(){
     eod_battle_001A2D20();
     if(!valid(updated_car,0x1C34)) return;
     sync_opt_terrain_mask();
+    struct Orders { uint32_t car; ~Orders() { if (match_hooks::driven) match_hooks::driven(car, true); } } orders{updated_car};  // whatever drove it, an order comes after
     if(ee_r32(0x3CF19C)!=0x18000224) return;
     uint32_t master=ee_r32(0x3CF194);
     if(!valid(master,battle_layout::kMasterSize) || ee_r32(master)!=battle_layout::kMasterVtable) return;
@@ -676,13 +680,13 @@ extern "C" void f_001A2D20(){
 
 // Builds the car of the current seat (descriptor at *0x447444). With "AI drives" on, a player's seat (bit 2 of +0xD8)
 // is built with the event's own AI driver, so it races exactly like its opponents; cameras and HUD stay the player's.
-extern "C" void f_001384C0_orig(void);
+extern "C" void port_001384C0(void);
 extern "C" void f_001384C0(void) {
     poll_pie_live_control();
     const uint32_t flags = ee_r32(0x447444) + 0xD8;
     const uint8_t seat = ee_r8(flags);
     const bool replace = g_pie_ctrl.ai_autodrive && (seat & 4);
     if (replace) ee_w8(flags, uint8_t(seat & ~4u));
-    f_001384C0_orig();
+    port_001384C0();
     if (replace) ee_w8(flags, seat);
 }

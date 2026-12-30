@@ -1,8 +1,13 @@
+#undef NDEBUG  // the asserts below are the test, also in a release build
 #include "netplay_hooks.h"
+#include "event_contract.h"
+#include "match_rules.h"
+#include "netplay_event_completion.h"
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 namespace {
 int shared_rules=-1,calls=0;
@@ -10,8 +15,42 @@ int rules(){++calls;return shared_rules;}
 constexpr std::array<netplay_hooks::RaceRule,5> flags={
  netplay_hooks::Turbo,netplay_hooks::Chickens,netplay_hooks::Invincible,
  netplay_hooks::Durability,netplay_hooks::ManualRecovery};
+// The retail event list 0x3C3A70 in its own order, with what each event has always been online and in the rules menu.
+void contracts(){
+ using enum events::Online;
+ using G=match_rules::ModeRuleGroup;
+ struct Known{uint32_t type;events::Online online;G rules;};
+ constexpr Known retail[]={
+  {0x00002110,Race,G::Race},{0x00002B02,Race,G::Race},{0x00008125,Race,G::Race},{0x00003904,Race,G::Race},
+  {0x01002105,Race,G::Race},{0x01002906,Race,G::Race},{0x00042108,Race,G::Race},{0x02002109,Race,G::Race},
+  {0x0001210A,Race,G::Race},{0x0010210B,Race,G::Race},{0x0002210C,Race,G::Race},{0x0020210D,Race,G::Race},
+  {0x0000210E,Race,G::Race},{0x0100210F,Race,G::Race},{0x00402112,Race,G::Race},{0x08882213,Native,G::Derby},
+  {0x00004214,Native,G::Gauntlet},{0x18000215,Native,G::Soccer},{0x18800216,Native,G::Derby},{0x08000217,Native,G::Race},
+  {0x00082118,LastMan,G::Race},{0x00042119,Race,G::Race},{0x0880421A,Native,G::Wrangling},{0x1800421C,Native,G::Derby},
+  {0x1880221E,Derby,G::Derby},{0x0000011F,Race,G::Race},{0x18802220,Native,G::Derby},{0x18802221,Native,G::Derby},
+  {0x18006222,Native,G::CaptureFlag},{0x09002223,Native,G::Detention},{0x18000224,Battle,G::Battle},
+  {0x08000226,Native,G::Race},{0x00000127,Native,G::Race}};
+ const auto check=[](bool ok,uint32_t type,const char*what){if(!ok){std::fprintf(stderr,"event %08x: %s\n",type,what);std::exit(1);}};
+ for(const auto&k:retail){
+  const auto*c=events::find(k.type);
+  check(c&&&events::of(k.type)==c,k.type,"has no contract");
+  check(netplay::event_completion_mode(k.type)==k.online,k.type,"closes differently online");
+  check(match_rules::classify_mode("",k.type)==k.rules,k.type,"offers other rules");
+  check(&events::of(k.type&0xFFu)==c,k.type,"is not found by its number");
+ }
+ for(const auto&c:events::kContracts){
+  check(c.name&&*c.name&&int(c.start)&&int(c.out)&&int(c.finish)&&int(c.order),c.type,"contract has an empty part");
+  // 0x1D99A8 builds a referee for these two bits only: everything else is a race for laps.
+  check((c.referee!=events::Referee::None)==bool(c.type&0x600u),c.type,"lap race and referee are mixed up");
+  if(c.referee==events::Referee::None)check(c.start==events::Start::Grid,c.type,"a lap race starts on the grid");
+  for(const auto&o:events::kContracts)check(&o==&c||(o.type&0xFFu)!=(c.type&0xFFu),c.type,"shares its number");
+ }
+ check(!events::find(0x12345678)&&events::of(0x12345678).name,0x12345678,"unknown events still get rules");
+ check(netplay::event_completion_mode(0x12345678)==Native,0x12345678,"unknown events are left to the game");
+}
 }
 int main(){
+ contracts();
  using namespace netplay_hooks;
  // Disconnected hooks and an explicitly offline session preserve preferences.
  for(bool personal:{false,true})for(auto flag:flags)assert(rule(flag,personal)==personal);

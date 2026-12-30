@@ -3,6 +3,7 @@
 //   EOD_FUNC_CENSUS=<path>          count every generated guest function entry (f_00XXXXXX)
 //   EOD_FUNC_CENSUS_START_VB=<n>    zero the counts at vblank n (exclude boot / load noise)
 //   EOD_FUNC_CENSUS_FRAMES=<n>      write the dump n vblanks after the start and stop counting
+//   EOD_FUNC_CENSUS_RACES=1         count only from the start of a race's setup to the end of its results
 //   EOD_FUNC_CENSUS_LABEL=<text>    free-form label written in the dump header
 //
 // The dump is "0x00XXXXXX <count>" lines sorted by count (descending), then address,
@@ -21,3 +22,4 @@ inline void func_census_vblank(uint64_t vblank) {
 }
 // Writes the dump now (idempotent; also run at exit).
 void func_census_flush();
+void func_census_race(bool begins);  // the outermost race setup frame opens or closes (src/race_setup.cpp)

@@ -8,6 +8,7 @@
 //   targets      multi-target modes (Gauntlet hearses, Detention buses, Wrangling quarries, Soccer balls):
 //                0 = GAME DEFAULT, -1 = ALL VS 1 (single target), 1..kMaxTargets = N targets
 #pragma once
+#include "event_contract.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -139,30 +140,20 @@ inline ModeRuleGroup classify_mode(std::string_view event_name, uint32_t event_t
     // Non-standard mutator presets (1..7) use party/custom rules rather than retail event settings.
     if (preset_id != 0) return ModeRuleGroup::PartyPreset;
 
-    // Prefer exact retail event_type low-byte classification when available.
     if (event_type_code != 0) {
-        switch (event_type_code & 0xFFu) {
-        case 36: return ModeRuleGroup::Battle;       // 0x18000224 Battle
-        case 20: return ModeRuleGroup::Gauntlet;     // Gauntlet
-        case 35: return ModeRuleGroup::Detention;    // 0x09002223 Detention
-        case 34: return ModeRuleGroup::CaptureFlag;  // Capture the Flag (Downtown)
-        case 26: return ModeRuleGroup::Wrangling;    // Wrangling / Wrangler
-        case 21: return ModeRuleGroup::Soccer;       // Soccer
-        case 1:
-        case 3:
-        case 7:
-        case 17:
-        case 19:
-        case 22:
-        case 27:
-        case 28:
-        case 29:
-        case 30: // 0x1880221E Demolition Derby
-        case 32:
-        case 33:
+        switch (events::of(event_type_code).referee) {
+        case events::Referee::Battle: return ModeRuleGroup::Battle;
+        case events::Referee::Gauntlet: return ModeRuleGroup::Gauntlet;
+        case events::Referee::Detention: return ModeRuleGroup::Detention;
+        case events::Referee::Capture: return ModeRuleGroup::CaptureFlag;
+        case events::Referee::Wrangling: return ModeRuleGroup::Wrangling;
+        case events::Referee::Soccer: return ModeRuleGroup::Soccer;
+        case events::Referee::Derby: case events::Referee::OldDerby: case events::Referee::RedRover:
+        case events::Referee::King: case events::Referee::Survival: case events::Referee::Jump:
             return ModeRuleGroup::Derby;
-        default:
-            return ModeRuleGroup::Race;
+        case events::Referee::None: case events::Referee::Trailer: case events::Referee::PointToPoint: case events::Referee::FreeRoam:
+            // Stunt Man runs on a clock, not on laps.
+            return events::of(event_type_code).finish == events::Finish::Clock ? ModeRuleGroup::Derby : ModeRuleGroup::Race;
         }
     }
 

@@ -23,6 +23,7 @@ struct GuestOps {
     void (*pause_audio)() = nullptr;
     void (*resume_audio)() = nullptr;
     void (*set_live_ctrl)(const PieLiveControlUpdate &u) = nullptr;
+    std::string (*match_command)(const std::string &json) = nullptr;   // src/match_control.h
     PieLiveControlUpdate (*get_live_ctrl)() = nullptr;
     void (*set_free_cam_pose)(const float pos[3], const float *yaw, const float *pitch) = nullptr;
 };
@@ -112,6 +113,7 @@ struct WorldBridgeOps {
     void (*tick_inputs)() = nullptr;
     UiTreeFn get_ui_tree = nullptr;
     std::string (*online_state)() = nullptr;  // JSON, src/netplay_report.cpp
+    std::string (*online_do)(const std::string &json) = nullptr;  // {"ok","error"}, src/netplay_report.cpp
 };
 
 void set_guest_ops(const GuestOps &ops);

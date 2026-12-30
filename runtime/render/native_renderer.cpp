@@ -5396,7 +5396,10 @@ void finalize(const PreparedWorldStrip *strip = nullptr) {
     std::memcpy(pc.ambient, g_cur.colour_b, 16);
     // Water and flare immediate packets use ITOP 0x200. VU1 0x04C0 takes
     // their alpha from each vertex's STQ.z, as emitted by 0x361708.
-    pc.ambient[3] = (kind == KIND_WATER || kind == KIND_FLARE) ? -1.0f : (float)(g_cur.itop & 0xFF);
+    // Particles, sprites and strips fade one by one too: with the first one's alpha for all, a fire flashed on and off
+    // each time its oldest flame died.
+    const bool own_alpha = kind == KIND_WATER || kind == KIND_FLARE || kind == KIND_PARTICLE || kind == KIND_SPRITE || kind == KIND_IMMEDIATE;
+    pc.ambient[3] = own_alpha ? -1.0f : (float)(g_cur.itop & 0xFF);
     // q17 (setup 0x0000): h = -normalize(M^T (camera forward + light)), the car highlight's half vector
     {
         double h[3], len = 0;

@@ -146,7 +146,7 @@ int main() {
     ee_w32(0x494D34, wheel);
     ee_w32(0x494D3C, frozen);
     ee_w32(0x3CE548, 1);
-    ee_w32(0x3CE4F8, car);
+    ee_w32(battle_layout::kCarObjList, car);
     ee_w32(car + 0x25C, model);
     ee_w32(model + 0x1C, 2);
     store(model + 0x3C, {-1, -.5, -1});
@@ -164,6 +164,7 @@ int main() {
     };
     auto& vfs = eod::vfs::global_vfs();
     CHECK(vfs.mount(eod::vfs::Layer::EphemeralPie, ".", "", map));
+    map->replace_retail_spawns = false;  // a map laid over the retail track: both grounds count
     step({0, 0, 0}, {6, 0, 1}, {30, 0, 5}, {0, 3.3f, 0});
     CHECK(near(load(sample)[1], 3) && ee_r32(material) == 6);
     CHECK(near(load(body)[0], 1.999f) && near(load(body)[2], 1));
@@ -178,6 +179,15 @@ int main() {
     step({0, 0, 0}, {0, 5, 0}, {0, 30, 0}, {11, 2, 1});
     CHECK(near(load(body)[1], 2.499f) && near(load(body + 0x50)[1], 0));
     CHECK(near(load(sample)[1], 1.5f) && near(load(normal)[0], -.5f / std::sqrt(1.25f)));
+    // A map that replaces the track: the retail ground underneath must never hold a wheel.
+    map->replace_retail_spawns = true;
+    base_hit = true;
+    base_height = 4;
+    step({0, 0, 0}, {0, 0, 0}, {}, {0, 4.1f, 0});
+    CHECK(near(load(sample)[1], 3) && ee_r32(material) == 6);
+    step({0, 0, 0}, {0, 0, 0}, {}, {-20, 4.1f, 0});  // off the edge of the map
+    CHECK(g_ee.r[2].ud[0] == 0 && near(load(sample)[1], 4.1f));
+    base_hit = false;
     ee_w32(frozen, 1);
     step({0, 0, 0}, {6, 0, 0}, {30, 0, 0}, {30, 10, 10});
     CHECK(near(load(body)[0], 6) && g_ee.r[2].ud[0] == 0);
@@ -224,7 +234,8 @@ int main() {
     for (uint32_t i = 0; i < n128; ++i) {
         const uint32_t bi = mbodies + i * 0xB0;
         const uint32_t ci = mcars + i * 0x300;
-        if (i < 20) ee_w32(0x3CE4F8 + i * 4, ci);
+        // Half the grid is found through the object list, half through the participant table fallback.
+        ee_w32(battle_layout::kCarObjList + i * 4, i % 64 < 32 ? ci : 0);
         ee_w32(battle_layout::kParticipantTable + i * 4, ci);
         ee_w32(ci + 0x25C, model);
         ee_w32(mfrozen + i * 4, 0);
@@ -239,7 +250,7 @@ int main() {
     probe = {0, 3.3f, 0};
     f_001DE7B0();
     active_multi_cars = 0;
-    for (uint32_t idx : {0u, 20u, 64u, n128 - 1}) {
+    for (uint32_t idx : {0u, 20u, 40u, 64u, n128 - 1}) {
         const uint32_t bi = mbodies + idx * 0xB0;
         CHECK(near(load(bi)[0], 1.999f) && near(load(bi)[2], 1));
     }

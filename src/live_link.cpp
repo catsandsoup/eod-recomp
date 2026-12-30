@@ -24,6 +24,7 @@
 #include "../tools/editor/third_party/nlohmann/json.hpp"
 #include "live_car_grab.h"
 #include "live_edit.h"
+#include "live_share.h"
 #include "live_link.h"
 #include "editor/editor_mcp_bridge.h"
 #include "battle_layout.h"
@@ -725,6 +726,8 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
     }
 
     if (Json reply; eod::live_edit::handle(cmd, req, reply)) {
+        // Everybody in an online match sees what the host's Creation Kit changed.
+        if (reply.value("ok", false) || reply.value("applied", 0) > 0) eod::live_share::journal().add(req);
         Json r = make_base_reply(req, reply.value("ok", false));
         r.update(reply);
         if (r.contains("error")) r["err"] = r["error"];
@@ -1384,6 +1387,14 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         return;
     }
 
+    if (cmd.starts_with("match.")) {   // rules, roles and orders of a match: src/match_script.h has the words
+        Json r = make_base_reply(req, true);
+        if (ops.match_command) r.update(Json::parse(ops.match_command(req.dump())));
+        else r["ok"] = false;
+        finish_req(pr, std::move(r));
+        return;
+    }
+
     if (cmd == "race.cars") {  // every car's motion in one frame; line progress is worked out by the caller
         Json arr = Json::array();
         const uint32_t n = g_ram ? std::min<uint32_t>(ee_r32(kAddrCarCountPhys), battle_layout::kMaxCars) : 0u;
@@ -1576,6 +1587,14 @@ void execute_on_ee(const std::shared_ptr<PendingReq> &pr) {
         Json r = make_base_reply(req, true);
         if (fn) r["online"] = Json::parse(fn(), nullptr, false);
         else r = make_err_reply(req, "Online play is not available here");
+        finish_req(pr, std::move(r));
+        return;
+    }
+
+    if (cmd == "online.do") {
+        const auto fn = eod::live_link::world_bridge_ops().online_do;
+        const Json done = fn ? Json::parse(fn(req.dump()), nullptr, false) : Json{{"ok", false}, {"error", "Online play is not available here"}};
+        Json r = done.value("ok", false) ? make_base_reply(req, true) : make_err_reply(req, done.value("error", "The lobby did not answer"));
         finish_req(pr, std::move(r));
         return;
     }

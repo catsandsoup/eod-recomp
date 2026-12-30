@@ -3,6 +3,7 @@
 // unwinding is dropped when a shallower one leaves.
 #include "battle_layout.h"
 
+#include "core/func_census.h"
 #include "core/log.h"
 #include "ee.h"
 
@@ -24,12 +25,14 @@ void eod_setup_enter(uint32_t wd) {
     // Frames left without their epilogue (stack reset) sit below a new one at the same depth or above.
     while (g_setup_live_n && g_setup_live[g_setup_live_n - 1] <= wd) --g_setup_live_n;
     if (getenv("EOD_SETUP_TRACE")) WARN("race setup: enter %08X (n=%u)", wd, g_setup_live_n);
+    func_census_race(true);
     if (g_setup_live_n < EOD_SETUP_MAX_LIVE) g_setup_live[g_setup_live_n++] = wd;
     else WARN("race setup: more than %u nested owner frames", EOD_SETUP_MAX_LIVE);
 }
 
 void eod_setup_leave(uint32_t wd) {
     while (g_setup_live_n && g_setup_live[g_setup_live_n - 1] <= wd) --g_setup_live_n;
+    if (!g_setup_live_n) func_census_race(false);
 }
 }
 
