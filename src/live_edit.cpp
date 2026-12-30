@@ -1,9 +1,12 @@
+#include <optional>
 // live_edit.cpp - see live_edit.h.
 #include "live_edit.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <chrono>
+#include <map>
 #include <cmath>
 #include <filesystem>
 #include <mutex>
@@ -61,6 +64,13 @@ struct Scene {
     TrackObjects track;                                                  // of the active track
     std::uint64_t generation = ~0ull;
     Placed ghost;
+    // Plants, markings and roads the editor keeps in lists of its own: by name, replaced as a whole.
+    struct Group {
+        std::vector<Placed> items;
+        bool solid = false;
+    };
+    std::map<std::string, Group> groups;
+    std::chrono::steady_clock::time_point collision_due = std::chrono::steady_clock::time_point::max();
     bool collision_dirty = false;
     bool used = false;           // an editor has asked for something
 } g_scene;
@@ -91,6 +101,11 @@ void publish_instances() {
     };
     for (const auto &[id, p] : g_scene.placed) add(id, p, false);
     add(0, g_scene.ghost, true);
+    for (const auto &[name, g] : g_scene.groups)
+        for (const auto &p : g.items) {
+            add(0, p, false);
+            list->back().solid = g.solid;
+        }
     for (const auto &p : g_terrain.pieces()) {
         const auto *o = g_scene.track.of_object(p.object);
         if (!o || o->changed || o->gone) continue;
@@ -168,7 +183,9 @@ View current_view();
 // and raised ground go away with the object they belong to.
 void rebuild_collision() {
     g_scene.collision_dirty = false;
+    g_scene.collision_due = std::chrono::steady_clock::time_point::max();
     std::vector<std::vector<float>> leaving;     // triangles of moved and removed objects, where they were
+    std::vector<Mat4> places;                    // where moved and removed walls and trailers stood
     std::vector<std::vector<float>> staying;     // and of the untouched ones around them
     std::vector<physics::MapPoint> points;
     std::vector<std::uint32_t> indices;
@@ -182,7 +199,7 @@ void rebuild_collision() {
         for (const auto i : tri) indices.push_back(first + i + offset);
     };
     for (const auto &i : *instances()) {
-        if (i.ghost) continue;
+        if (i.ghost || !i.solid) continue;
         for (std::size_t k = 0; k < i.model->mesh.parts.size(); ++k) {
             if (i.model->shadow[k]) continue;
             const auto &p = i.model->mesh.parts[k];
@@ -216,9 +233,10 @@ void rebuild_collision() {
         };
         std::vector<A::Aabb> around;
         for (const auto &o : g_scene.track.all()) {
-            const bool physical = o.kind == TrackKind::Breakable;
+            const bool physical = o.physical();
             if (!o.changed && !o.gone) continue;
-            if (!physical) {
+            if (o.fixed) places.push_back(o.seat);
+            if (!physical && !o.fixed) {
                 const auto &mesh = leaving.emplace_back(triangles(o));
                 A::Aabb b{{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
                 for (std::size_t i = 0; i < mesh.size(); ++i) b.min[i % 3] = std::min(b.min[i % 3], mesh[i] - 1), b.max[i % 3] = std::max(b.max[i % 3], mesh[i] + 1);
@@ -228,7 +246,7 @@ void rebuild_collision() {
             const auto &model = w->models[w->model_ids[o.object]];
             for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
                 const auto &p = w->mesh_parts[k];
-                add(verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count), 0, multiply(o.change, o.original));
+                add(verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count), 0, multiply(o.change, o.seat));
             }
         }
         const std::uint32_t events = current_view().event_mask;
@@ -243,7 +261,7 @@ void rebuild_collision() {
     }
     for (int i = 0; i < 8; ++i)
         for (int k = 0; k < 3; ++k) box[i].p[k] = i >> k & 1 ? .5f : -.5f;
-    for (const Mat4 &wall : game::remove_disc_collision(leaving, staying)) add(box, kBoxFaces, 0, wall);
+    for (const Mat4 &wall : game::remove_disc_collision(leaving, staying, places)) add(box, kBoxFaces, 0, wall);
     auto next = std::make_shared<physics::CustomMapCollision>();
     physics::set_live_collision(next->build(points, indices) ? next : nullptr);
 }
@@ -311,6 +329,33 @@ Json put_entities(const Json &list) {
     const bool ok = applied == list.size();
     Json r = {{"ok", ok}, {"applied", applied}, {"failed", list.size() - applied}, {"problems", problems}};
     if (!ok) r["error"] = problems[0]["error"];
+    return r;
+}
+
+// {"group","solid","items":[{"asset_key","transform"}]}: everything in one group; none removes it.
+Json set_group(const Json &req) {
+    if (!req.contains("group") || !req["group"].is_string() || !req.contains("items") || !req["items"].is_array()) return fail("group.set needs a group and its items");
+    Scene::Group next;
+    next.solid = req.contains("solid") && req["solid"].is_boolean() && req["solid"].get<bool>();
+    Json problems = Json::array();
+    for (const auto &j : req["items"]) {
+        Placed p;
+        const std::string key = j.is_object() && j.contains("asset_key") && j["asset_key"].is_string() ? j["asset_key"].get<std::string>() : "";
+        std::string why;
+        if (!j.is_object() || !j.contains("transform") || !read_transform(j["transform"], p.transform)) why = "The position is not valid";
+        else if (!(p.model = model_for(key))) why = "The game has no model for " + key;
+        if (why.empty()) next.items.push_back(std::move(p));
+        else if (std::none_of(problems.begin(), problems.end(), [&](const Json &x) { return x["error"] == why; }) && problems.size() < 32) problems.push_back({{"error", why}});
+    }
+    const auto name = req["group"].get<std::string>();
+    const auto was = g_scene.groups.find(name);
+    if (next.solid || (was != g_scene.groups.end() && was->second.solid))
+        g_scene.collision_due = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);      // once the brush rests
+    const auto applied = next.items.size(), asked = req["items"].size();
+    if (next.items.empty()) g_scene.groups.erase(name);
+    else g_scene.groups[name] = std::move(next);
+    Json r = {{"ok", applied == asked}, {"applied", applied}, {"failed", asked - applied}, {"problems", problems}};
+    if (applied != asked) r["error"] = problems[0]["error"];
     return r;
 }
 
@@ -456,14 +501,15 @@ bool ray_mesh(const float o[3], const float d[3], const Mat4 &m, std::span<const
     return any;
 }
 
-Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_mask, const std::unordered_set<std::uint64_t> &skip) {
+Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_mask, const std::unordered_set<std::uint64_t> &skip,
+         bool ground_only = false) {
     Hit hit;
     hit.t = limit;
     const auto placed = instances();
     std::unordered_set<std::uint32_t> replaced;
     for (const auto &i : *placed) {
         if (i.replaces != kNone) replaced.insert(i.replaces);
-        if (i.ghost || i.paint || (i.id && skip.contains(i.id)) || !ray_box(o, d, i.bounds, hit.t)) continue;
+        if (i.ghost || i.paint || (ground_only && i.replaces == kNone) || (i.id && skip.contains(i.id)) || !ray_box(o, d, i.bounds, hit.t)) continue;
         for (const auto &p : i.model->mesh.parts)
             if (ray_mesh(o, d, i.world, std::span(i.model->mesh.vertices).subspan(p.base_vertex, p.vertex_count),
                          std::span(i.model->mesh.indices).subspan(p.first_index, p.index_count), hit))
@@ -476,6 +522,7 @@ Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_ma
         for (std::uint32_t i = 0; i < w->object_count(); ++i) {
             const auto *thing = g_scene.track.of_object(i);
             if (!thing || thing->object != i || replaced.contains(i) || !g_scene.track.present(*w, *thing, event_mask)) continue;
+            if (ground_only && (thing->changed || thing->gone || !g_terrain.is_ground(*w, *thing))) continue;
             const auto &model = w->models[w->model_ids[i]];
             const bool turns = core::turns_to_camera(model.subtype);
             if (!ray_box(o, d, turns ? core::facing_bounds(w->world_aabbs[i]) : w->world_aabbs[i], hit.t)) continue;
@@ -514,7 +561,8 @@ bool picture_ray(const View &view, float u, float v, float o[3], float d[3]) {
     return true;
 }
 
-// {"uv":[x,y]} picks under a point of the picture; {"origin","dir"} casts any ray.
+// {"uv":[x,y]} picks under a point of the picture; {"origin","dir"} casts any ray. "ground":true sees
+// nothing but the ground.
 Json raycast(const Json &req) {
     const View view = current_view();
     float o[3], d[3];
@@ -538,7 +586,8 @@ Json raycast(const Json &req) {
     if (req.contains("ignore") && req["ignore"].is_array())
         for (const auto &i : req["ignore"])
             if (i.is_number_integer()) skip.insert(i.get<std::uint64_t>());
-    const Hit hit = cast(o, d, 20000.f, view.event_mask, skip);
+    const bool ground_only = req.contains("ground") && req["ground"].is_boolean() && req["ground"].get<bool>();
+    const Hit hit = cast(o, d, 20000.f, view.event_mask, skip, ground_only);
     Json r = {{"ok", true}, {"hit", hit.t < 20000.f}, {"origin", {o[0], o[1], o[2]}}, {"dir", {d[0], d[1], d[2]}}, {"view", view_json(view)}};
     if (hit.t < 20000.f) {
         r["pos"] = {o[0] + d[0] * hit.t, o[1] + d[1] * hit.t, o[2] + d[2] * hit.t};
@@ -572,10 +621,10 @@ Json scene_objects() {
         Json j = {{"number", o.number}, {"kind", kind}, {"name", std::string(w->str(model.name))}, {"subtype", model.subtype},
                   {"model_offset", model.source_offset}, {"transform", o.home.m},
                   {"min", w->world_aabbs[o.object].min}, {"max", w->world_aabbs[o.object].max},
-                  {"in_race", o.gone || o.kind == TrackKind::Display || g_scene.track.present(*w, o, mask)}, {"placed", g_scene.track.placed(*w, o)}};
+                  {"fixed", o.fixed}, {"in_race", o.gone || o.kind == TrackKind::Display || g_scene.track.present(*w, o, mask)}, {"placed", g_scene.track.placed(*w, o)}};
         list.push_back(std::move(j));
     }
-    return {{"ok", true}, {"track", std::string(w->name())}, {"objects", std::move(list)},
+    return {{"ok", true}, {"track", std::string(w->name())}, {"objects", std::move(list)}, {"unlisted", g_scene.track.unlisted()},
             {"walls_removed", game::removed_disc_collision().walls}, {"ground_removed", game::removed_disc_collision().ground}};
 }
 
@@ -595,17 +644,105 @@ Json entity_bounds(const Json &req) {
 }
 
 // {"points":[x,z,x,z,...]}: the drivable ground under each point, null where there is none.
+// The ground one sees around a set of points. It lies a few centimetres off the ground cars drive on.
+class SeenGround {
+public:
+    SeenGround(const core::TrackWorld &w, const Json &points) {
+        A::Aabb area{{FLT_MAX, -FLT_MAX, FLT_MAX}, {-FLT_MAX, FLT_MAX, -FLT_MAX}};
+        for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+            const int k = i % 2 ? 2 : 0;
+            area.min[k] = std::min(area.min[k], points[i].get<float>()), area.max[k] = std::max(area.max[k], points[i].get<float>());
+        }
+        const auto near = [&](const A::Aabb &b) {
+            return b.min[0] <= area.max[0] && b.max[0] >= area.min[0] && b.min[2] <= area.max[2] && b.max[2] >= area.min[2];
+        };
+        const auto add = [&](const Mat4 &at, std::span<const A::Vertex> verts, std::span<const std::uint32_t> tris) {
+            for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
+                Tri t;
+                A::Aabb b{{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
+                for (int v = 0; v < 3; ++v)
+                    for (int r = 0; r < 3; ++r) {
+                        const float *p = verts[tris[i + std::size_t(v)]].p;
+                        t.p[v][r] = at.m[r] * p[0] + at.m[4 + r] * p[1] + at.m[8 + r] * p[2] + at.m[12 + r];
+                        b.min[r] = std::min(b.min[r], t.p[v][r]), b.max[r] = std::max(b.max[r], t.p[v][r]);
+                    }
+                if (!near(b)) continue;
+                const auto from = [&](int k) { return cell(std::max(b.min[k], area.min[k])); };
+                const auto to = [&](int k) { return cell(std::min(b.max[k], area.max[k])); };
+                for (int x = from(0); x <= to(0); ++x)
+                    for (int z = from(2); z <= to(2); ++z) cells_[key(x, z)].push_back(std::uint32_t(tris_.size()));
+                tris_.push_back(t);
+            }
+        };
+        std::unordered_set<std::uint32_t> replaced;
+        const auto placed = instances();
+        for (const auto &i : *placed) {
+            if (i.replaces != kNone) replaced.insert(i.replaces);
+            if (i.ghost || i.paint || i.replaces == kNone || !near(i.bounds)) continue;
+            for (const auto &p : i.model->mesh.parts)
+                add(i.world, std::span(i.model->mesh.vertices).subspan(p.base_vertex, p.vertex_count), std::span(i.model->mesh.indices).subspan(p.first_index, p.index_count));
+        }
+        const auto verts = w.file().get<A::Vertex>(A::Section::Vertices);
+        const auto tris = w.file().get<std::uint32_t>(A::Section::Indices);
+        for (const auto &o : g_scene.track.all()) {
+            if (o.changed || o.gone || replaced.contains(o.object) || !near(w.world_aabbs[o.object]) || !g_terrain.is_ground(w, o)) continue;
+            const auto &model = w.models[w.model_ids[o.object]];
+            for (std::uint32_t k = model.first_part; k < model.first_part + model.part_count; ++k) {
+                const auto &p = w.mesh_parts[k];
+                add(w.world_matrices[o.object], verts.subspan(p.base_vertex, p.vertex_count), tris.subspan(p.first_index, p.index_count));
+            }
+        }
+    }
+    // The highest ground below `top`.
+    bool at(float x, float top, float z, float &y, float normal[3]) const {
+        const auto it = cells_.find(key(cell(x), cell(z)));
+        if (it == cells_.end()) return false;
+        bool found = false;
+        for (const auto i : it->second) {
+            const auto &p = tris_[i].p;
+            const float ax = p[1][0] - p[0][0], az = p[1][2] - p[0][2], bx = p[2][0] - p[0][0], bz = p[2][2] - p[0][2];
+            const float area = ax * bz - az * bx;
+            if (std::fabs(area) < 1e-6f) continue;
+            const float u = ((x - p[0][0]) * bz - (z - p[0][2]) * bx) / area, v = (ax * (z - p[0][2]) - az * (x - p[0][0])) / area;
+            if (u < -1e-4f || v < -1e-4f || u + v > 1.0001f) continue;
+            const float ay = p[1][1] - p[0][1], by = p[2][1] - p[0][1], h = p[0][1] + u * ay + v * by;
+            if (h > top || (found && h <= y)) continue;
+            float n[3] = {ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
+            const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), s = n[1] < 0 ? -1 / len : 1 / len;
+            for (int k = 0; k < 3; ++k) normal[k] = n[k] * s;
+            y = h, found = true;
+        }
+        return found;
+    }
+
+private:
+    struct Tri { float p[3][3]; };
+    static int cell(float v) { return int(std::floor(v / 4.f)); }
+    static std::uint64_t key(int x, int z) { return std::uint64_t(std::uint32_t(x)) << 32 | std::uint32_t(z); }
+    std::vector<Tri> tris_;
+    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> cells_;
+};
+
+// {"points":[x,z,...],"from_y","seen"}: heights below `from_y`. "seen" asks for the ground in the
+// picture where there is one, instead of the one cars drive on.
 Json ground(const Json &req) {
     const auto *w = engine::active_track();
     if (!w) return fail("No track is loaded");
-    if (!req.contains("points") || !req["points"].is_array() || req["points"].size() > 16384) return fail("world.ground needs up to 8192 points");
+    if (!req.contains("points") || !req["points"].is_array() || req["points"].size() > 131072) return fail("world.ground needs up to 65536 points");
     const float from = req.contains("from_y") && req["from_y"].is_number() ? req["from_y"].get<float>() : FLT_MAX;
     Json heights = Json::array(), normals = Json::array();
     const auto &pts = req["points"];
+    for (const auto &p : pts)
+        if (!p.is_number() || !(std::fabs(p.get<float>()) < 1e6f)) return fail("A point is not a real place");
+    std::optional<SeenGround> seen;
+    if (req.contains("seen") && req["seen"].is_boolean() && req["seen"].get<bool>()) seen.emplace(*w, pts);
     for (std::size_t i = 0; i + 1 < pts.size(); i += 2) {
         core::RayHit hit;
         const float top = from == FLT_MAX ? 4000.f : from;
-        if (ground_ray(*w, pts[i].get<float>(), top, pts[i + 1].get<float>(), top + 4000.f, hit)) {
+        if (float y, n[3]; seen && seen->at(pts[i].get<float>(), top, pts[i + 1].get<float>(), y, n)) {
+            heights.push_back(y);
+            normals.push_back({n[0], n[1], n[2]});
+        } else if (ground_ray(*w, pts[i].get<float>(), top, pts[i + 1].get<float>(), top + 4000.f, hit)) {
             const float s = hit.normal.y < 0 ? -1.f : 1.f;
             heights.push_back(top - hit.t);
             normals.push_back({hit.normal.x * s, hit.normal.y * s, hit.normal.z * s});
@@ -717,6 +854,8 @@ void prepare(const Json &req) {
         if (e.is_object() && e.contains("asset_key") && e["asset_key"].is_string() && !e.contains("retail_object"))
             model_for(e["asset_key"].get<std::string>());
     };
+    if (cmd == "group.set" && req.contains("items") && req["items"].is_array())
+        for (const auto &e : req["items"]) want(e);
     if (req.contains("entity")) want(req["entity"]);
     if (req.contains("entities") && req["entities"].is_array())
         for (const auto &e : req["entities"]) want(e);
@@ -760,6 +899,12 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
         reply = {{"ok", true}, {"removed", removed}};
     } else if (cmd == "scene.resync") {
         reply = resync(req);
+    } else if (cmd == "group.set") {
+        solid = false;
+        reply = set_group(req);
+    } else if (cmd == "group.clear") {
+        g_scene.groups.clear();
+        reply = {{"ok", true}};
     } else if (cmd.rfind("terrain.", 0) == 0) {
         solid = false;
         reply = g_terrain.request(cmd, req);
@@ -804,6 +949,7 @@ void tick() {
         g_scene.track.refresh(*w);
         if (g_terrain.rebuild(*w, g_scene.track)) publish_instances();
     }
+    if (std::chrono::steady_clock::now() >= g_scene.collision_due) g_scene.collision_dirty = true;
     if (!game::disc_collision_intact()) g_scene.collision_dirty = true;
     if (g_scene.collision_dirty) rebuild_collision();
 }

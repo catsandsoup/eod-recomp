@@ -1489,7 +1489,7 @@ JobResult cook_track(const Disc &disc, const fs::path &trk_path, const uint8_t s
                 }
             }
             if (mit != model_by_key.end()) {
-                    const bool standing = ob->type != "wall" && ob->type != "animation" && ob->type != "sound" && ob->type != "gfx";
+                    const bool standing = ob->type != "animation" && ob->type != "sound" && ob->type != "gfx";
                     raise(m, ob->drop ? *ob->drop : !standing ? 0.f : kRestGap - models[mit->second].lo[1]);
                     for (int k = 0; k < 3; ++k) pos[k] = m.m[k * 4 + 3];
                 SceneObject o{};

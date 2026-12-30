@@ -69,8 +69,9 @@ void clear_display_edits() {}
 const Drawn *last_drawn(std::uint32_t) { return nullptr; }
 std::uint32_t frame() { return 0; }
 std::vector<Breakable> breakables() { return {}; }
+void place_fixed(std::uint32_t, const core::Mat4 &) {}
 void place_breakable(std::uint32_t, const core::Mat4 &) {}
-std::vector<core::Mat4> remove_disc_collision(const std::vector<std::vector<float>> &, const std::vector<std::vector<float>> &) { return {}; }
+std::vector<core::Mat4> remove_disc_collision(const std::vector<std::vector<float>> &, const std::vector<std::vector<float>> &, const std::vector<core::Mat4> &) { return {}; }
 bool disc_collision_intact() { return true; }
 RemovedCollision removed_disc_collision() { return {}; }
 }
@@ -749,6 +750,12 @@ int main(int argc, char **argv) {
             CHECK(!ask({{"cmd", "terrain.load"}, {"path", "/nowhere"}}).value("ok", true));
             CHECK(!ask({{"cmd", "terrain.dance"}}).value("ok", true));
             CHECK(ask({{"cmd", "terrain.clear"}}).value("ok", false) && !current());
+            // Groups: one bad item is named, the others stay out of the scene list.
+            CHECK(ask({{"cmd", "group.set"}, {"group", "foliage"}, {"items", Json::array()}}).value("ok", false));
+            CHECK(!ask({{"cmd", "group.set"}, {"group", "foliage"}}).value("ok", true));
+            const Json lost = ask({{"cmd", "group.set"}, {"group", "foliage"}, {"items", {{{"asset_key", "univ/TRK/NOWHERE/graf_0x10"}, {"transform", {1, 2}}}, 7}}});
+            CHECK(!lost.value("ok", true) && lost.value("failed", 0) == 2 && lost.value("applied", 9) == 0);
+            CHECK(ask({{"cmd", "group.clear"}}).value("ok", false));
         }
 
         // 11. ui.click

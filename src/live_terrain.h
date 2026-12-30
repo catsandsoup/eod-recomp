@@ -28,6 +28,7 @@ public:
     bool rebuild(const core::TrackWorld &w, const TrackObjects &track);
     void track_changed();                     // another track: every piece has to be made again
     const std::vector<GroundPiece> &pieces() const { return pieces_; }
+    bool is_ground(const core::TrackWorld &w, const TrackObject &o);
 
 private:
     struct Layer {
@@ -36,7 +37,6 @@ private:
         float tile = 8;
     };
     void touch(float x0, float z0, float x1, float z1);
-    bool is_ground(const core::TrackWorld &w, const TrackObject &o);
     GroundPiece redraw(const core::TrackWorld &w, const TrackObject &o, const terrain::Shape &s) const;
 
     std::vector<GroundPiece> pieces_;

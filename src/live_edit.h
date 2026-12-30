@@ -38,6 +38,7 @@ struct Instance {
     bool ghost = false;                // placement preview: see-through, not solid, not pickable
     std::uint32_t replaces = assets::kInvalid;   // the object of the cooked track this is drawn instead of
     bool paint = false;                // a painted layer over the ground, drawn after all of it
+    bool solid = true;
 };
 
 // What the last main view drew: world point p lands on the picture at

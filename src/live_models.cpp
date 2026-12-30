@@ -348,7 +348,9 @@ void load_model_request(const Json &req) {
     if (!model) return;
     std::lock_guard lock(g_cache.mu);
     model->serial = g_cache.next_serial++;
-    g_cache.models[req["asset_key"].get<std::string>()] = std::move(model);
+    const auto key = req["asset_key"].get<std::string>();
+    model->brief = key.starts_with("gen/");      // markings and roads, made again with every change
+    g_cache.models[key] = std::move(model);
 }
 
 Json model_reply(const Json &req) {

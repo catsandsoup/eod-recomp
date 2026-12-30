@@ -5,6 +5,7 @@
 //  - Display   flags, banners, drones and placed signs: the game's own display objects, through
 //              RenderQueueSubmitModel (0x34BDA8) and RenderQueueSubmitWorldModel (0x34CC98).
 //  - Breakable cones, tyres, fences, boxes: physical objects in the 'OBST' part of the phob list.
+//    Concrete walls, trailers and tanks come from the same event files but stand still: `fixed`.
 //
 // The Creation Kit names an object by one number: the disc offset of its model, or
 // kByRecord | record for a model that is placed several times, or kByEvent | n for a breakable.
@@ -28,9 +29,12 @@ struct TrackObject {
     std::uint32_t object = 0;          // in the cooked track
     std::uint32_t phob = 0;            // breakables: the live physical object, 0 while there is none
     core::Mat4 original{};             // cooked mesh -> world, as the disc has it
+    core::Mat4 seat{};                 // where the game really has a fixed one; else `original`
     core::Mat4 home{};                 // the same place for an object with its origin at its base
     core::Mat4 change{};               // what the editor did to it: world -> world
     bool changed = false, gone = false;
+    bool fixed = false;                // a breakable kind that never moves by itself
+    bool physical() const { return kind == TrackKind::Breakable && !fixed; }
 };
 
 core::Mat4 multiply(const core::Mat4 &a, const core::Mat4 &b);
@@ -56,10 +60,14 @@ public:
     // On screen in the race that is running now.
     bool present(const core::TrackWorld &w, const TrackObject &o, std::uint32_t event_mask) const;
 
+    // Things the race has standing around that are missing from this list.
+    std::size_t unlisted() const { return unlisted_; }
+
 private:
     void pair_breakables(const std::vector<game::Breakable> &live);
     std::vector<TrackObject> objects_;
     std::unordered_map<std::uint32_t, std::size_t> by_number_, by_object_;
+    std::size_t unlisted_ = 0;
     std::uint64_t paired_ = 0;         // which set of physical objects the breakables are paired with
 };
 
@@ -83,13 +91,17 @@ struct Breakable {                     // one physical object
     core::Mat4 spawn{};                // where the disc puts it
     core::Mat4 rest{};                 // where the game puts it when a race starts
     core::Mat4 pose{};                 // where it is
+    bool fixed = false;                // `phob` is the drawn object of a wall or trailer
 };
 std::vector<Breakable> breakables();
+void place_fixed(std::uint32_t object, const core::Mat4 &pose);          // with its shadow
 void place_breakable(std::uint32_t phob, const core::Mat4 &pose);       // at rest, before the next picture
 // Takes away the disc's walls and ground that belong to these triangles (9 floats each), undoing the
 // previous call. A wall also shared with one of `staying` stays.
+// `places`: where moved or removed fixed objects stood.
 // Returns what is left of walls that were only partly theirs: unit cube -> world.
-std::vector<core::Mat4> remove_disc_collision(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying);
+std::vector<core::Mat4> remove_disc_collision(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying,
+                                              const std::vector<core::Mat4> &places = {});
 bool disc_collision_intact();          // false once the game has loaded its collision again
 struct RemovedCollision {
     std::uint32_t walls = 0, ground = 0;

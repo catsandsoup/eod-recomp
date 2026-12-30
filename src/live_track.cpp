@@ -96,7 +96,7 @@ void TrackObjects::clear() {
     objects_.clear();
     by_number_.clear();
     by_object_.clear();
-    paired_ = 0;
+    paired_ = 0, unlisted_ = 0;
     game::clear_display_edits();
 }
 
@@ -124,7 +124,7 @@ void TrackObjects::adopt(core::TrackWorld &w) {
             o.number = repeated ? kByRecord | cold.record_offset : cold.model_offset;
         }
         const auto &b = model.local_bounds;
-        o.original = original[i];
+        o.original = o.seat = original[i];
         o.home = multiply(o.original, shift(.5f * (b.min[0] + b.max[0]), b.min[1], .5f * (b.min[2] + b.max[2])));
         o.change = kIdentity;
         if (prop) {
@@ -163,7 +163,7 @@ void TrackObjects::apply(core::TrackWorld &w, TrackObject &o, const Mat4 *transf
     o.changed = !same(o.change, kIdentity);
     if (!o.changed) o.change = kIdentity;
     o.gone = gone;
-    set_world(w, o.object, multiply(o.change, o.original));
+    set_world(w, o.object, multiply(o.change, o.seat));
     {
         std::unique_lock lock(world_mutex());
         w.set_deleted(o.object, gone);
@@ -189,10 +189,13 @@ void TrackObjects::pair_breakables(const std::vector<game::Breakable> &live) {
     for (std::size_t i = 0; i < objects_.size(); ++i) {
         auto &o = objects_[i];
         if (o.kind != TrackKind::Breakable) continue;
-        o.phob = 0;
+        o.phob = 0, o.fixed = false;
         for (std::size_t p = 0; p < live.size(); ++p) {
-            const float d = distance2(live[p].spawn.m + 12, o.original.m + 12);
-            if (d < .05f * .05f) matches.push_back({d, i, p});
+            const float *a = live[p].spawn.m + 12, *b = o.original.m + 12;
+            const float d = distance2(a, b), *up = live[p].spawn.m + 4;
+            const float above = (a[0] - b[0]) * up[0] + (a[1] - b[1]) * up[1] + (a[2] - b[2]) * up[2];
+            // Tracks converted before December 2026 have concrete walls and tanks too low by up to half their height.
+            if (d < .05f * .05f || (live[p].fixed && above > 0 && above < 2.f && d - above * above < .05f * .05f)) matches.push_back({d, i, p});
         }
     }
     std::sort(matches.begin(), matches.end(), [](const Match &a, const Match &b) {
@@ -200,7 +203,10 @@ void TrackObjects::pair_breakables(const std::vector<game::Breakable> &live) {
     });
     std::unordered_set<std::size_t> taken;
     for (const auto &m : matches)
-        if (!objects_[m.object].phob && taken.insert(m.phob).second) objects_[m.object].phob = live[m.phob].phob;
+        if (!objects_[m.object].phob && taken.insert(m.phob).second) 
+            objects_[m.object].phob = live[m.phob].phob, objects_[m.object].fixed = live[m.phob].fixed,
+            objects_[m.object].seat = live[m.phob].fixed ? live[m.phob].spawn : objects_[m.object].original;
+    unlisted_ = live.size() - taken.size();
 }
 
 void TrackObjects::refresh(core::TrackWorld &w) {
@@ -233,9 +239,9 @@ void TrackObjects::refresh(core::TrackWorld &w) {
             // Below -500 the game leaves a physical object alone: that is where it parks its own.
             if (o.gone || scenery) rest.m[13] = -600.f;
             if (!same(rest, b.rest)) {
-                game::place_breakable(o.phob, rest);
+                (o.fixed ? game::place_fixed : game::place_breakable)(o.phob, rest);
             } else if (Mat4 back; !scenery && !o.gone && inverse(b.spawn, back)) {
-                const Mat4 now = multiply(multiply(b.pose, back), o.original);
+                const Mat4 now = multiply(multiply(b.pose, back), o.seat);
                 if (!same(now, w.world_matrices[o.object])) set_world(w, o.object, now);
             }
         }

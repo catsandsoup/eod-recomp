@@ -27,6 +27,9 @@ constexpr std::uint32_t kPhobCount = 0x447408, kPhobBase = 0x447404;
 constexpr std::uint32_t kObstacle = 0x4F425354;                          // 'OBST' at phob +0x0C
 constexpr std::uint32_t kRecordPose = 0x18, kPose = 0x34, kRest = 0x1DC, kAwake = 0x210;
 constexpr std::uint32_t kScol = 0x3D2098, kSolids[2] = {0x4473FC, 0x447400};
+// Walls, trailers and tanks: two lists of {model, pose, how to draw, next}; their shadows in a table.
+constexpr std::uint32_t kFixed[2] = {0x3D2138, 0x3D213C}, kFixedPose = 4, kFixedNext = 0x38, kFixedSize = 0x3C;
+constexpr std::uint32_t kShadowCount = 0x3DC060, kShadows = 0x3DC05C, kShadowSize = 0x40, kShadowPose = 8;
 constexpr std::uint32_t kBox = 0x424F5820, kTube = 0x54554245, kSolidSize = 0x108;
 
 bool ram(std::uint32_t a, std::uint32_t size) { return g_ram && a && !(a & 3) && a < EE_RAM_SIZE && size <= EE_RAM_SIZE - a; }
@@ -53,6 +56,8 @@ struct Sphere {
 std::unordered_map<std::uint32_t, Sphere> g_spheres;
 std::unordered_map<std::uint32_t, Drawn> g_drawn;
 std::unordered_map<std::uint32_t, Mat4> g_place;                         // phob -> new resting pose
+struct FixedPlace { Mat4 spawn{}, now{}; };
+std::unordered_map<std::uint32_t, FixedPlace> g_fixed;                   // by the drawn object
 std::uint32_t g_frame = 0;
 bool g_displaying = false, g_submitting = false;
 
@@ -151,7 +156,13 @@ void patch(std::uint32_t at, float value) {
 // a fence, a barrier or a building. What runs along a removed object goes, unless something that is
 // `staying` is there too (the fence on top of a barrier). A wall that goes on past it keeps the rest,
 // returned as boxes (unit cube -> world).
-void remove_walls(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying, std::vector<Mat4> &rest) {
+// `places` are fixed objects: each brought a solid of its own that stands exactly where it does.
+bool stands_at(const Mat4 &a, const Mat4 &b) {
+    for (int k = 0; k < 15; ++k)
+        if (std::fabs(a.m[k] - b.m[k]) > (k < 12 ? .002f : .05f)) return false;
+    return true;
+}
+void remove_walls(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying, const std::vector<Mat4> &places, std::vector<Mat4> &rest) {
     struct Box { float low[3], high[3]; };
     const auto boxes = [](const std::vector<std::vector<float>> &list) {
         std::vector<Box> out;
@@ -203,6 +214,11 @@ void remove_walls(const std::vector<std::vector<float>> &meshes, const std::vect
             const std::uint32_t at = first + i * kSolidSize, shape = ee_r32(at + 0x38);
             if (shape != kBox && shape != kTube) continue;
             const Mat4 m = read_pose(at);
+            if (std::any_of(places.begin(), places.end(), [&](const Mat4 &p) { return stands_at(m, p); })) {
+                patch(at + 0x28, m.m[13] - 10000.f);
+                ++g_removed.walls;
+                continue;
+            }
             float half[3] = {ee_float(at + 0x60), ee_float(at + 0x64), ee_float(at + 0x68)};
             if (shape == kTube) half[2] = half[1], half[1] = half[0];
             int up = 0;
@@ -311,11 +327,33 @@ std::vector<Breakable> breakables() {
         if (!ram(record, 0x48)) continue;
         out.push_back({phob, read_pose(record + kRecordPose), read_pose(phob + kRest), read_pose(phob + kPose)});
     }
+    std::unordered_map<std::uint32_t, FixedPlace> seen;
+    for (const std::uint32_t list : kFixed)
+        for (std::uint32_t at = ee_r32(list); ram(at, kFixedSize) && seen.size() < 8192 && !seen.contains(at); at = ee_r32(at + kFixedNext)) {
+            const Mat4 now = read_pose(at + kFixedPose);
+            const auto known = g_fixed.find(at);
+            // A place this editor did not write: the game has just loaded the object.
+            const bool fresh = known == g_fixed.end() || std::memcmp(&known->second.now, &now, sizeof now) != 0;
+            const auto &p = seen[at] = fresh ? FixedPlace{now, now} : known->second;
+            out.push_back({at, p.spawn, p.now, p.now, true});
+        }
+    g_fixed = std::move(seen);
     return out;
+}
+void place_fixed(std::uint32_t object, const Mat4 &pose) {
+    const auto it = g_fixed.find(object);
+    if (it == g_fixed.end() || !ram(object, kFixedSize)) return;
+    const std::uint32_t count = ee_r32(kShadowCount), first = ee_r32(kShadows);
+    if (count <= 512 && ram(first, count * kShadowSize))
+        for (std::uint32_t at = first + kShadowPose, i = 0; i < count; ++i, at += kShadowSize)
+            if (const Mat4 m = read_pose(at); !std::memcmp(&m, &it->second.now, sizeof m)) write_pose(at, pose);
+    write_pose(object + kFixedPose, pose);
+    it->second.now = read_pose(object + kFixedPose);
 }
 void place_breakable(std::uint32_t phob, const Mat4 &pose) { g_place[phob] = pose; }
 
-std::vector<Mat4> remove_disc_collision(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying) {
+std::vector<Mat4> remove_disc_collision(const std::vector<std::vector<float>> &meshes, const std::vector<std::vector<float>> &staying,
+                                        const std::vector<Mat4> &places) {
     if (!g_ram) return {};     // still on the setup screen: no track yet
     // Newest first, and only where the game has not loaded something else since.
     for (auto p = g_patches.rbegin(); p != g_patches.rend(); ++p)
@@ -323,7 +361,7 @@ std::vector<Mat4> remove_disc_collision(const std::vector<std::vector<float>> &m
     g_patches.clear();
     g_removed = {};
     std::vector<Mat4> rest;
-    remove_walls(meshes, staying, rest);
+    remove_walls(meshes, staying, places, rest);
     for (const auto &mesh : meshes) lower_ground(mesh);
     return rest;
 }
