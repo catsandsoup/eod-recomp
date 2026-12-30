@@ -47,6 +47,7 @@ void matrix_to_quat(const float rows[9], float q[4]);
 void quat_to_matrix(const float q[4], float rows[9]);
 State lerp(const State &a, const State &b, float t);   // pose slerp, linear elsewhere
 State extrapolate(const State &s, float seconds);       // dead reckoning
+void take_back_step(State &body, const State &placed);  // one world step of the speed and turn it was placed with
 
 // Remote car timeline. Nearby solid cars use bounded prediction for contact; at distance the
 // play-head runs behind the sender. The sender's clock is estimated from its best arrivals, so

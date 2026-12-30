@@ -297,6 +297,8 @@ int main() {
         };
         const auto off = [](const State &a, const State &b) { return std::hypot(a.pose[6] - b.pose[6], a.pose[8] - b.pose[8]); };
         require(off(extrapolate(bend(0), .2f), bend(12)) < .01f, "a guess turns the car the way it is turning");
+        State ahead = bend(3); take_back_step(ahead, bend(2));
+        require(off(ahead, bend(2)) < .001f && std::fabs(ahead.pose[9] - bend(2).pose[9]) < .01f, "a step taken back takes back its turn too");
         for (const float proximity : {0.f, 1.f}) {
             Remote live; State before; float sideways = 0;
             for (uint32_t t = 0; t < 600; ++t) {

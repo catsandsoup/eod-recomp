@@ -7375,7 +7375,7 @@ void Session::step_end() {
                 // It was placed one step ahead for this contact, then the solver moved it another: take one back.
                 netplay_car::State body;
                 if (peer->second.impact_from == d.tick && netplay_car::read(car, body)) {
-                    for (int k = 0; k < 3; ++k) body.pose[9 + k] -= kv.second.vel[k] / 60.f;
+                    netplay_car::take_back_step(body, kv.second);
                     netplay_car::write(car, body);
                 }
                 continue;

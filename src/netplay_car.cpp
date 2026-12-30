@@ -212,6 +212,11 @@ State extrapolate(const State &s, float seconds) {
     return o;
 }
 
+void take_back_step(State &body, const State &placed) {
+    float turn[3];
+    for (int k = 0; k < 3; ++k) { body.pose[9 + k] -= placed.vel[k] / 60.f; turn[k] = -placed.ang[k] / 60.f; }
+    turn_by(body.pose, turn);
+}
 bool same_outcome(const State &now, const State &settled) {
     const float speed = std::hypot(now.vel[0], now.vel[2]);
     const float dx = settled.pose[9] - now.pose[9], dy = settled.pose[10] - now.pose[10], dz = settled.pose[11] - now.pose[11];
