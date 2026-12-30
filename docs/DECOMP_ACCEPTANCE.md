@@ -1,0 +1,32 @@
+# Decompile and release: goals and acceptance
+Set 2026-12-30 by the owner's order: finish, push to `main`, release. State only what a run has shown; add date, commit and evidence. `open` until then. A failed row blocks the release unless marked "later".
+
+## Goals
+| Goal | State |
+|---|---|
+| Every game function outside the console's system code is C++ | both halves merged 2db2c81; recount open |
+| Every one agrees with the original on random worlds | open on the merged build |
+| Every one seen running in the real game, or listed with the reason why not | open: 3,782 of 11,506 in the old census |
+| Every one named and described | upper half named; lower half in work |
+| All on `main` | open |
+| Released for Windows | open |
+
+## Acceptance
+"Must pass" is the positive test. "Must not happen" is the negative one: try to cause it.
+| # | Area | Must pass | Must not happen | Result |
+|---|---|---|---|---|
+| 1 | Build | clean checkout of `main`: every target builds; all ctests pass | a test skipped, weakened or removed to get there | open |
+| 2 | Parity | `eod_decomp_parity_test 200`: 0 differ | a function left out of the test without a reason in the ledger | open |
+| 3 | Live comparison | `EOD_DIFF`, one race of each family, up to 24 cars: 0 differ | a difference hidden by a new exemption without proof that nothing reads the value | open |
+| 4 | Every mode | starts, plays, ends with right results at 24 or more cars, three tracks | freeze, 0 cars, no ground, wrong winner, original menu on screen | open |
+| 5 | Career | new game, bet race at TJ's Diner, Eve, repair, buy, save, quit, load: all kept | the owner's own save touched; the TJ's Diner freeze | open |
+| 6 | Saves | a copy of a 1.2 save loads; damaged, empty and read-only files give a message | a good save lost or overwritten | open |
+| 7 | Split-screen | 2, 3 and 4 players: lap race, derby, team mode, pause, one quits, results | a view black, frozen or steering another player's car | open |
+| 8 | Online | `online_qa` lap race and derby, good and bad connection, 24 to 80 cars; guest leaves, host leaves | freeze, guest left behind, different results on two games | open |
+| 9 | Movies, replays, sound | each movie plays and can be skipped; a replay ends like its race; music and announcer heard | hang when a file is missing | open; ears needed |
+| 10 | Speed | race at 1080p with 24 cars: 60 fps or more and 0.98 or more of real time | slower than 1.2 on the same race | open |
+| 11 | Windows | packed game starts on a real Windows machine and reaches the menu; its own checksum matches | missing DLL, crash report, console window | open; a real player's PC still needed |
+| 12 | Upgrade | saves, settings, paint and mods of 1.2 are still there | different online versions race together without a message | open |
+
+## Later, by the owner's decision
+Cars sideways on corners online; new minimap; wild setups and game creator; memory layout (`MEMORY_LAYOUT.md`); remaster; Creation Kit.
