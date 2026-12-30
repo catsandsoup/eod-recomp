@@ -11,7 +11,7 @@ int main() {
         (L"eod-library-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
     const auto first = scratch / L"release-1";
     const auto second = scratch / L"release-2";
-    const auto library = scratch / host_path(u8"Bibliothèque; 車");
+    const auto library = scratch / host_path("Bibliothèque; 車");
     const auto support = scratch / L"profile";
     _wputenv_s(L"EOD_APP_SUPPORT", support.c_str());
     _wputenv_s(L"EOD_CONFIG_PATH", L"");
