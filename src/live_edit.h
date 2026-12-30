@@ -27,6 +27,7 @@ struct Model {
     float base[3]{};                   // mesh point that sits at the entity origin
     std::vector<bool> shadow;          // by mesh part: a shadow painted on the ground, not solid
     std::uint64_t serial = 0;          // unique for the life of the process (GPU cache key)
+    bool brief = false;                // replaced again and again while a brush moves; free it at once
 };
 
 struct Instance {
@@ -35,6 +36,8 @@ struct Instance {
     core::Mat4 world{};                // mesh -> world
     assets::Aabb bounds{};             // world
     bool ghost = false;                // placement preview: see-through, not solid, not pickable
+    std::uint32_t replaces = assets::kInvalid;   // the object of the cooked track this is drawn instead of
+    bool paint = false;                // a painted layer over the ground, drawn after all of it
 };
 
 // What the last main view drew: world point p lands on the picture at

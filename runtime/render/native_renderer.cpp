@@ -6780,15 +6780,17 @@ void draw_cooked_world(const WorldSubmission &cmd) {
 
     // Creation Kit objects: upload new models before the pass begins and drop unused ones.
     const auto live = room ? nullptr : eod::live_edit::instances();
+    std::unordered_set<uint32_t> redrawn;   // ground the editor changed: drawn from `live` instead
     if (live) {
         for (const auto &i : *live) {
+            if (i.replaces != eod::assets::kInvalid) redrawn.insert(i.replaces);
             auto &slot = g_r.live_models[i.model->serial];
             slot.model = i.model;
             slot.last_use = g_r.vb;
             ensure_cooked_track_gpu(world, gen, &i.model->mesh, &slot.gpu);
         }
         std::erase_if(g_r.live_models, [](auto &m) {
-            if (g_r.vb - m.second.last_use < 600) return false;
+            if (g_r.vb - m.second.last_use < (m.second.model->brief ? 4u : 600u)) return false;
             retire_cooked_gpu(m.second.gpu);
             return true;
         });
@@ -6936,7 +6938,7 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     {
         EOD_TRACE_ZONE("cooked_world_frustum_cull");
         for (size_t i = 0; i < n_obj; ++i) {
-            if (!world->object_alive(i)) continue;
+            if (!world->object_alive(i) || (!redrawn.empty() && redrawn.contains(uint32_t(i)))) continue;
             const bool as_scenery = world->edit_flags[i] & eod::core::EDIT_DRAW_STATIC;
             if (!as_scenery && i < world->cold.size()) {
                 const auto &cold = world->cold[i];
@@ -7170,12 +7172,14 @@ void draw_cooked_world(const WorldSubmission &cmd) {
 
     // Creation Kit objects, model by model. A ghost is the see-through preview under the cursor.
     if (live && !live->empty()) {
-        std::unordered_map<uint64_t, std::vector<const eod::live_edit::Instance *>> by_model;
+        // Redrawn ground first and in the track's own order: its layers lie on top of one another.
+        std::map<std::pair<uint32_t, uint64_t>, std::vector<const eod::live_edit::Instance *>> by_model;
         for (const auto &i : *live) {
             if (cooked_culled(frustum, i.bounds) || (i.ghost && !blend_pass)) continue;
-            by_model[(i.model->serial << 1) | uint64_t(i.ghost)].push_back(&i);
+            by_model[{i.paint ? eod::assets::kInvalid - 1 : i.replaces, (i.model->serial << 1) | uint64_t(i.ghost)}].push_back(&i);
         }
-        for (const auto &[key, list] : by_model) {
+        for (const auto &[order, list] : by_model) {
+            const uint64_t key = order.second;
             const auto it = g_r.live_models.find(key >> 1);
             if (it == g_r.live_models.end() || !it->second.gpu.vb || !it->second.gpu.ib) continue;
             auto &gpu = it->second.gpu;
@@ -7191,10 +7195,11 @@ void draw_cooked_world(const WorldSubmission &cmd) {
                 const uint32_t mode = M_TME | (cut ? M_TCC | M_ATE | (5u << M_ATST_SHIFT) | M_AFAIL_DISCARD : blend ? M_TCC : 0u);
                 const uint32_t pipe = ghost || blend ? pipe_blend : glow ? pipe_add : pipe_opaque;
                 for (uint32_t i = 0; i < list.size(); ++i)
-                    gpu.draws.push_back({tex, i, p, pipe, tex, mode, cut ? (ghost ? 40u : 192u) : 0u, 0});
+                    gpu.draws.push_back({tex, i, p, pipe, tex, mode, cut ? (ghost ? 40u : 192u) : 0u,
+                                         it->second.model->brief && pipe == pipe_opaque ? std::min(mesh.parts[p].reserved, 7u) : 0u});
             }
             if (!gpu.draws.empty())
-                record_draws(gpu, mesh.parts, [&](uint32_t i) { return list[i]->world.m; }, ghost ? 72.0f : 128.0f);
+                record_draws(gpu, mesh.parts, [&](uint32_t i) { return list[i]->world.m; }, list[0]->paint ? -1.0f : ghost ? 72.0f : 128.0f);   // -1: each corner has its own
         }
     }
     // Creation Kit lines come last, over the finished track but behind whatever is in front of them.

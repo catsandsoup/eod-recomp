@@ -330,6 +330,11 @@ std::shared_ptr<Model> read_model_file(const std::vector<char> &bytes) {
 
 } // namespace
 
+std::uint64_t next_model_serial() {
+    std::lock_guard lock(g_cache.mu);
+    return g_cache.next_serial++;
+}
+
 void load_model_request(const Json &req) {
     if (!req.contains("asset_key") || !req["asset_key"].is_string() || !req.contains("path") || !req["path"].is_string()) return;
     std::ifstream file(fs::path(req["path"].get<std::string>()), std::ios::binary | std::ios::ate);

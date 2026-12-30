@@ -35,6 +35,7 @@
 #include "../src/netplay_trace.h"
 #include "core/memory.h"
 #include "vfs/custom_map.h"
+#include "terrain_shape.h"
 
 #include <atomic>
 #include <chrono>
@@ -710,6 +711,45 @@ int main(int argc, char **argv) {
         CHECK(s_world.last_tap_btn == "escape" && s_world.last_tap_frames == 6);
         Json r_tap_bad = rpc(cli, {{"id", 26}, {"cmd", "input.tap"}, {"button", "invalid_btn"}});
         CHECK(!r_tap_bad.value("ok", true));
+
+        // The ground: sculpted, painted and cut out, and nothing at all from a bad request.
+        {
+            using eod::terrain::current;
+            const auto ask = [&](Json j) { j["id"] = 60; return rpc(cli, j); };
+            const Json flat = {{"cmd", "terrain.patch"}, {"x", 0}, {"z", 0}, {"w", 1}, {"h", 1}, {"heights", 1.0}};
+            CHECK(!ask(flat).value("ok", true));                       // no ground yet
+            CHECK(!ask({{"cmd", "terrain.new"}, {"n", 0}, {"extent", 8}}).value("ok", true));
+            CHECK(!ask({{"cmd", "terrain.new"}, {"n", 1u << 20}, {"extent", 8}}).value("ok", true));
+            CHECK(!ask({{"cmd", "terrain.new"}, {"n", 8}, {"extent", -8}}).value("ok", true));
+            CHECK(ask({{"cmd", "terrain.new"}, {"n", 8}, {"extent", 8}}).value("ok", false));
+            CHECK(current() && current()->raised(0, 0) == 0 && current()->surface_at(0, 0) == eod::terrain::kUnpainted);
+            // Two cells of 2 m: a ramp that rises 4 m along x.
+            CHECK(ask({{"cmd", "terrain.patch"}, {"patches", {{{"x", 4}, {"z", 4}, {"w", 2}, {"h", 1}, {"heights", {0, 2, 4, 0, 2, 4}},
+                                                               {"surface", 6}, {"strength", {255, 100}}},
+                                                              {{"x", 0}, {"z", 0}, {"w", 1}, {"h", 1}, {"holes", 1}}}}}).value("ok", false));
+            float slope[2];
+            CHECK(nearf(current()->raised(1, 1, slope), 1) && nearf(slope[0], 1) && nearf(slope[1], 0));
+            CHECK(nearf(current()->raised(3, 0.5f), 3) && current()->raised(100, 0) == 0);
+            CHECK(current()->surface_at(1, 1) == 6 && current()->surface_at(3, 1) == eod::terrain::kUnpainted);   // thin paint
+            CHECK(current()->open(-7, -7) && !current()->open(1, 1) && !current()->open(-9, 0));
+            float up[3] = {0, 1, 0};
+            current()->lean(1, 1, up);
+            CHECK(nearf(up[0], -std::sqrt(.5f)) && nearf(up[1], std::sqrt(.5f)));
+            const auto before = current();
+            const auto refused = [&](const char *key, Json value) {
+                Json bad = flat;
+                bad[key] = std::move(value);
+                CHECK(!ask(bad).value("ok", true));
+                CHECK(current() == before);
+            };
+            refused("x", 8), refused("w", 9), refused("w", 0), refused("z", -1), refused("heights", {1, 2, 3}), refused("heights", nullptr);
+            refused("heights", {1, 2, "3", 4}), refused("surface", 256), refused("holes", {1, 1}), refused("strength", -1);
+            CHECK(!ask({{"cmd", "terrain.patch"}, {"patches", {flat, {{"x", 99}}}}}).value("ok", true));
+            CHECK(current() == before);                                // the good half is not applied either
+            CHECK(!ask({{"cmd", "terrain.load"}, {"path", "/nowhere"}}).value("ok", true));
+            CHECK(!ask({{"cmd", "terrain.dance"}}).value("ok", true));
+            CHECK(ask({{"cmd", "terrain.clear"}}).value("ok", false) && !current());
+        }
 
         // 11. ui.click
         Json r_click = rpc(cli, {{"id", 27}, {"cmd", "ui.click"}, {"x", 640}, {"y", 360}, {"button", "right"}});

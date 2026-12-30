@@ -4,6 +4,7 @@
 #include "core/memory.h"
 #include "decomp_physics_collision.h"
 #include "netplay_hooks.h"
+#include "terrain_shape.h"
 #include "vfs/custom_map.h"
 #include <algorithm>
 #include <cmath>
@@ -174,14 +175,41 @@ static void wheel_ground_track() {
     }
 }
 
-// The track's own ground, then anything the Creation Kit has put on top of it.
+// The track's own ground, as sculpted and painted in the Creation Kit.
+static void wheel_ground_shaped() {
+    const auto shape = eod::terrain::current();
+    if (!shape) return wheel_ground_track();
+    const uint32_t sample = g_ee.r[5].uw[0], normal = g_ee.r[6].uw[0], material = g_ee.r[7].uw[0];
+    const P at = point(sample);
+    // Look from where this point would be over the ground before it was changed.
+    const float raised = shape->raised(at[0], at[2]);
+    if (raised != 0) write_point(sample, {at[0], at[1] - raised, at[2]});
+    wheel_ground_track();
+    if (shape->open(at[0], at[2])) {
+        g_ee.r[2].sd[0] = 0;
+        write_point(sample, at);
+        return;
+    }
+    if (!g_ee.r[2].ud[0]) {
+        if (raised != 0) write_point(sample, at);
+        return;
+    }
+    P found = point(sample), up = point(normal);
+    found[1] += raised;
+    shape->lean(at[0], at[2], up.data());
+    write_point(sample, found);
+    write_point(normal, up);
+    if (const auto code = shape->surface_at(at[0], at[2]); code != eod::terrain::kUnpainted) ee_w32(material, code);
+}
+
+// The ground, then anything the Creation Kit has put on top of it.
 extern "C" void f_00212500() {
     const auto live = eod::physics::live_collision();
-    if (!live) return wheel_ground_track();
+    if (!live) return wheel_ground_shaped();
     const uint32_t sample = g_ee.r[5].uw[0], normal = g_ee.r[6].uw[0], material = g_ee.r[7].uw[0];
     P top = point(sample);
     top[1] += .5f;  // a wheel that has just sunk into a ramp still finds its surface
-    wheel_ground_track();
+    wheel_ground_shaped();
     const float below = g_ee.r[2].ud[0] ? point(sample)[1] : top[1] - 10.f;
     MapContact contact;
     if (!live->ground(top, below, contact)) return;

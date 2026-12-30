@@ -13,6 +13,7 @@
 #include "core/engine.h"
 #include "custom_map_collision.h"
 #include "live_models.h"
+#include "live_terrain.h"
 #include "live_track.h"
 
 namespace eod::live_edit {
@@ -63,6 +64,7 @@ struct Scene {
     bool collision_dirty = false;
     bool used = false;           // an editor has asked for something
 } g_scene;
+LiveTerrain g_terrain;
 
 std::mutex g_publish_mu;
 std::shared_ptr<const InstanceList> g_instances = std::make_shared<InstanceList>();
@@ -80,7 +82,7 @@ Mat4 mesh_to_world(const Mat4 &t, const float base[3]) {
 
 void publish_instances() {
     auto list = std::make_shared<InstanceList>();
-    list->reserve(g_scene.placed.size() + 1);
+    list->reserve(g_scene.placed.size() + g_terrain.pieces().size() + 1);
     auto add = [&](std::uint64_t id, const Placed &p, bool ghost) {
         if (!p.model || !p.visible) return;
         Instance i{id, p.model, mesh_to_world(p.transform, p.model->base), {}, ghost};
@@ -89,6 +91,15 @@ void publish_instances() {
     };
     for (const auto &[id, p] : g_scene.placed) add(id, p, false);
     add(0, g_scene.ghost, true);
+    for (const auto &p : g_terrain.pieces()) {
+        const auto *o = g_scene.track.of_object(p.object);
+        if (!o || o->changed || o->gone) continue;
+        const auto owner = g_scene.entity_of.find(o->number);
+        const std::uint64_t id = owner == g_scene.entity_of.end() ? 0 : owner->second;
+        static constexpr Mat4 kHere{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+        list->push_back({id, p.model, kHere, p.model->bounds, false, p.object});
+        if (p.paint) list->push_back({id, p.paint, kHere, p.paint->bounds, false, p.object, true});
+    }
     std::lock_guard lock(g_publish_mu);
     g_instances = std::move(list);
 }
@@ -143,6 +154,7 @@ void adopt_track() {
     g_scene.collision_dirty = true;
     publish_marks(std::make_shared<Marks>());   // they name objects of the track that just went away
     g_track_edges.clear();
+    g_terrain.track_changed();
     auto *w = track();
     if (!w) return;
     g_scene.track.adopt(*w);
@@ -447,12 +459,15 @@ bool ray_mesh(const float o[3], const float d[3], const Mat4 &m, std::span<const
 Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_mask, const std::unordered_set<std::uint64_t> &skip) {
     Hit hit;
     hit.t = limit;
-    for (const auto &i : *instances()) {
-        if (i.ghost || skip.contains(i.id) || !ray_box(o, d, i.bounds, hit.t)) continue;
+    const auto placed = instances();
+    std::unordered_set<std::uint32_t> replaced;
+    for (const auto &i : *placed) {
+        if (i.replaces != kNone) replaced.insert(i.replaces);
+        if (i.ghost || i.paint || (i.id && skip.contains(i.id)) || !ray_box(o, d, i.bounds, hit.t)) continue;
         for (const auto &p : i.model->mesh.parts)
             if (ray_mesh(o, d, i.world, std::span(i.model->mesh.vertices).subspan(p.base_vertex, p.vertex_count),
                          std::span(i.model->mesh.indices).subspan(p.first_index, p.index_count), hit))
-                hit.entity = i.id, hit.object = kNone;
+                hit.entity = i.id, hit.object = i.replaces;
     }
     if (const auto *w = engine::active_track()) {
         const auto verts = w->file().get<A::Vertex>(A::Section::Vertices);
@@ -460,7 +475,7 @@ Hit cast(const float o[3], const float d[3], float limit, std::uint32_t event_ma
         const View view = current_view();
         for (std::uint32_t i = 0; i < w->object_count(); ++i) {
             const auto *thing = g_scene.track.of_object(i);
-            if (!thing || thing->object != i || !g_scene.track.present(*w, *thing, event_mask)) continue;
+            if (!thing || thing->object != i || replaced.contains(i) || !g_scene.track.present(*w, *thing, event_mask)) continue;
             const auto &model = w->models[w->model_ids[i]];
             const bool turns = core::turns_to_camera(model.subtype);
             if (!ray_box(o, d, turns ? core::facing_bounds(w->world_aabbs[i]) : w->world_aabbs[i], hit.t)) continue;
@@ -539,7 +554,7 @@ Json raycast(const Json &req) {
             const float x = o[0] + d[0] * hit.t, y = o[1] + d[1] * hit.t, z = o[2] + d[2] * hit.t;
             core::RayHit floor;
             r["is_ground"] = std::min(box.max[0] - box.min[0], box.max[2] - box.min[2]) > 6.f && hit.normal[1] > .5f &&
-                             core::raycast_collision(w, {x, y + .4f, z}, {0, -1, 0}, .8f, floor);
+                             ground_ray(w, x, y + .4f, z, .8f, floor);
         }
     }
     return r;
@@ -570,7 +585,7 @@ Json entity_bounds(const Json &req) {
     const assets::Aabb *box = nullptr;
     const auto list = instances();
     for (const auto &i : *list)
-        if (i.id == id && !i.ghost) box = &i.bounds;
+        if (i.id == id && !i.ghost && !i.paint) box = &i.bounds;
     const auto *w = engine::active_track();
     if (const auto it = g_scene.existing_ids.find(id); !box && w && it != g_scene.existing_ids.end())
         for (const auto &o : g_scene.track.all())
@@ -590,8 +605,7 @@ Json ground(const Json &req) {
     for (std::size_t i = 0; i + 1 < pts.size(); i += 2) {
         core::RayHit hit;
         const float top = from == FLT_MAX ? 4000.f : from;
-        const core::Vec3 o{pts[i].get<float>(), top, pts[i + 1].get<float>()};
-        if (core::raycast_collision(*w, o, {0, -1, 0}, top + 4000.f, hit)) {
+        if (ground_ray(*w, pts[i].get<float>(), top, pts[i + 1].get<float>(), top + 4000.f, hit)) {
             const float s = hit.normal.y < 0 ? -1.f : 1.f;
             heights.push_back(top - hit.t);
             normals.push_back({hit.normal.x * s, hit.normal.y * s, hit.normal.z * s});
@@ -646,7 +660,7 @@ Json set_marks(const Json &req) {
             }
             core::RayHit hit;
             constexpr float kReach = 30.f;
-            if (drape && w && core::raycast_collision(*w, {p[0], p[1] + kReach, p[2]}, {0, -1, 0}, 2 * kReach, hit)) p[1] += kReach - hit.t + .03f;
+            if (drape && w && ground_ray(*w, p[0], p[1] + kReach, p[2], 2 * kReach, hit)) p[1] += kReach - hit.t + .03f;
             line.points.push_back(p);
         }
         next->lines.push_back(std::move(line));
@@ -720,7 +734,7 @@ bool aim(float u, float v, Aim &out) {
 bool ground_below(const float p[3], float &y) {
     const auto *w = engine::active_track();
     core::RayHit hit;
-    if (!w || !core::raycast_collision(*w, {p[0], p[1], p[2]}, {0, -1, 0}, 4000.f, hit)) return false;
+    if (!w || !ground_ray(*w, p[0], p[1], p[2], 4000.f, hit)) return false;
     y = p[1] - hit.t;
     return true;
 }
@@ -746,6 +760,10 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
         reply = {{"ok", true}, {"removed", removed}};
     } else if (cmd == "scene.resync") {
         reply = resync(req);
+    } else if (cmd.rfind("terrain.", 0) == 0) {
+        solid = false;
+        reply = g_terrain.request(cmd, req);
+        if (const auto *w = engine::active_track()) g_terrain.rebuild(*w, g_scene.track);
     } else if (cmd == "entity.preview") {
         // The object under the cursor before it is placed; no asset_key clears it.
         solid = false;
@@ -782,7 +800,10 @@ bool handle(const std::string &cmd, const Json &req, Json &reply) {
 void tick() {
     if (g_scene.generation != engine::active_generation()) adopt_track();
     if (!g_scene.used) return;           // an ordinary race, without an editor
-    if (auto *w = track()) g_scene.track.refresh(*w);
+    if (auto *w = track()) {
+        g_scene.track.refresh(*w);
+        if (g_terrain.rebuild(*w, g_scene.track)) publish_instances();
+    }
     if (!game::disc_collision_intact()) g_scene.collision_dirty = true;
     if (g_scene.collision_dirty) rebuild_collision();
 }
