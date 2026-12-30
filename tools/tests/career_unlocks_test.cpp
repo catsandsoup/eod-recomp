@@ -115,7 +115,7 @@ extern "C" void port_0036E9C0() {
     s_buyscreen_orig_calls++;
     if (s_buyscreen_hook) s_buyscreen_hook();
 }
-extern "C" void f_002DFDF8_orig() { g_ee.r[2].sd[0] = 0x01; }
+extern "C" void f_002DFDF8_orig() { g_ee.r[2].sd[0] = (int32_t)MEM_LW(0x004AAF88 + 4 * g_ee.r[4].uw[0]); }  // parts of a class, as the original reads it
 extern "C" void f_002DED18_orig() { g_ee.r[2].sd[0] = 4; }
 extern "C" void f_002E1BB0_orig() { g_ee.r[2].sd[0] = 4; }
 extern "C" void f_002E1BC0_orig() { g_ee.r[2].sd[0] = 1; }
@@ -430,8 +430,10 @@ int main() {
 
     // 2. Universal Parts: class unlock
     g_config.career_universal_parts = true;
+    MEM_SW(0x004AAF88 + 4, 3);
+    g_ee.r[4].uw[0] = 1;
     f_002DFDF8();
-    check(g_ee.r[2].sd[0] == (int64_t)(int32_t)0xFFFFFFFF, "UniversalParts returns 0xFFFFFFFF universal mask");
+    check(g_ee.r[2].sd[0] == 3, "the Auto Shop's list has every part of the car's class, also with UniversalParts");
     check(eod::AutoShopIsPartCompatible(0, 15) && eod::AutoShopIsPartCompatible(2, 5), "any part compatible with any class");
 
     // 3. Valuation & depreciation

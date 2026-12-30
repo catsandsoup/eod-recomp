@@ -667,29 +667,11 @@ bool Garage_LoadExtendedSlots(const std::string& save_dir) {
 // HLE C-Linkage Export Functions & Wrappers
 // =============================================================================
 
-// f_002DFDF8: Class Compatibility Bitmask Lookup
-// Replaced/wrapped to allow universal part fitting across all car classes
-extern "C" void f_002DFDF8(void) {
-    if (g_config.career_universal_parts) {
-        // Return universal bitmask (all parts compatible)
-        g_ee.r[2].sd[0] = (int64_t)(int32_t)0xFFFFFFFF;
-        return;
-    }
-    decomp_career_part_compat_mask();
-}
+// f_002DFDF8: how many parts the catalog has for a class (3, 3, 3, 0). The Auto Shop counts its list with it.
+extern "C" void f_002DFDF8(void) { decomp_career_part_compat_mask(); }
 
-// f_002DED18: AutoShop Part Purchase & Validation
-// Intercepts purchase to enable multi-stage upgrades, category swapping, and refunds
-extern "C" void f_002DED18(void) {
-    if (g_config.career_multistage_upgrades) {
-        const uint32_t part_key = g_ee.r[4].uw[0];
-        const uint32_t car_idx  = g_ee.r[5].uw[0];
-        const int32_t result = eod::AutoShopPurchasePartWithMultiStage(car_idx, part_key);
-        g_ee.r[2].sd[0] = (int64_t)result;
-        return;
-    }
-    decomp_career_validate_part_purchase();
-}
+// f_002DED18: buys a part in the Auto Shop: price of the car's class, money, installed part and tuning.
+extern "C" void f_002DED18(void) { decomp_career_validate_part_purchase(); }
 
 // f_002E1BB0: CareerGetGarageCarCount
 // Intercepted to return extended garage count when expansion is enabled
