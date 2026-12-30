@@ -596,6 +596,72 @@
 0012DDB8 MemAlloc [V]  # Stack/pool allocator alloc(pool, size, name); asserts "Out of memory (requested=%d, available=%d)" -> docs/INDEX.md
 0012DEC8 MemPoolGetAvailable [I]  # Returns available bytes in memory pool -> docs/INDEX.md
 0012DF20 Roster_12DF20 [I]  # src/decomp/roster.cpp; uses "MemFree: bad cookie at %x", "MemFree: overrun: footer cookie corrupti", "MemFree: underrun: header cookie corrupt"
+0012E030 GameFile_12E030 [I]  # src/decomp/game_files.cpp; uses "==================== Alloc Dump ========", "MemDump fails %x", "internal"
+0012E210 GameFile_12E210 [I]  # src/decomp/game_files.cpp; uses "LightStackAllocator: Max alloc %dK/%dK"
+0012E248 GameFile_12E248 [I]  # src/decomp/game_files.cpp; uses "Lite Allocator, using %dK/%dK"
+0012E280 GameFile_12E280 [I]  # src/decomp/game_files.cpp
+0012E2B0 GameFile_12E2B0 [I]  # src/decomp/game_files.cpp
+0012E2F0 GameFile_12E2F0 [I]  # src/decomp/game_files.cpp
+0012E348 GameFile_12E348 [I]  # src/decomp/game_files.cpp
+0012E390 GameFile_12E390 [I]  # src/decomp/game_files.cpp; uses "LightStackAlloc: Out of room for %s:%dK"
+0012E480 GameFile_12E480 [I]  # src/decomp/game_files.cpp; uses "internal"
+0012E4E8 GameFile_12E4E8 [I]  # src/decomp/game_files.cpp
+0012E500 GameFile_12E500 [I]  # src/decomp/game_files.cpp
+0012E540 GameFile_12E540 [I]  # src/decomp/game_files.cpp; uses "MemVerifyAll fails %x"
+0012E5D8 GameFile_12E5D8 [I]  # src/decomp/game_files.cpp
+0012E5E0 GameFile_12E5E0 [I]  # src/decomp/game_files.cpp
+0012E600 GameFile_12E600 [I]  # src/decomp/game_files.cpp; uses "Do not use malloc()"
+0012E628 GameFile_12E628 [I]  # src/decomp/game_files.cpp
+0012E630 GameFile_12E630 [I]  # src/decomp/game_files.cpp
+0012E698 GameFile_12E698 [I]  # src/decomp/game_files.cpp
+0012E6C0 GameFile_12E6C0 [I]  # src/decomp/game_files.cpp
+0012E6D0 GameFile_12E6D0 [I]  # src/decomp/game_files.cpp
+0012E6E0 GameFile_12E6E0 [I]  # src/decomp/game_files.cpp
+0012E6F0 GameFile_12E6F0 [I]  # src/decomp/game_files.cpp; uses "new called with no name! (size == %d", "<unknown>", "MemAlloc(%s): Subsystem is disabled."
+0012E7D0 GameFile_12E7D0 [I]  # src/decomp/game_files.cpp; uses "MemAlloc(%s): Subsystem is disabled."
+0012E870 GameFile_12E870 [I]  # src/decomp/game_files.cpp; uses "MemAlloc(%s): Subsystem is disabled."
+0012E910 GameFile_12E910 [I]  # src/decomp/game_files.cpp; uses "MemAlloc(%s): Subsystem is disabled."
+0012E9B0 GameFile_12E9B0 [I]  # src/decomp/game_files.cpp; uses "MemAlloc(%s): Subsystem is disabled."
+0012EA50 GameFile_12EA50 [I]  # src/decomp/game_files.cpp
+0012EA60 GameFile_12EA60 [I]  # src/decomp/game_files.cpp
+0012EA98 GameFile_12EA98 [I]  # src/decomp/game_files.cpp
+0012EAB8 GameFile_12EAB8 [I]  # src/decomp/game_files.cpp; uses "internal"
+0012EB28 GameFile_12EB28 [I]  # src/decomp/game_files.cpp
+0012EB30 GameFile_12EB30 [I]  # src/decomp/game_files.cpp
+0012EB38 GameFile_12EB38 [I]  # src/decomp/game_files.cpp
+0012EB60 GameFile_12EB60 [I]  # src/decomp/game_files.cpp
+0012EB68 GameFile_12EB68 [I]  # src/decomp/game_files.cpp
+0012EBC0 GameFile_12EBC0 [I]  # src/decomp/game_files.cpp
+0012EBD8 GameFile_12EBD8 [I]  # src/decomp/game_files.cpp
+0012EBE0 GameFile_12EBE0 [I]  # src/decomp/game_files.cpp
+0012EBE8 GameFile_12EBE8 [I]  # src/decomp/game_files.cpp; uses "internal"
+0012EC58 GameFile_12EC58 [I]  # src/decomp/game_files.cpp
+0012EC60 GameFile_12EC60 [I]  # src/decomp/game_files.cpp
+0012EC68 GameFile_12EC68 [I]  # src/decomp/game_files.cpp
+0012EC70 GameFile_12EC70 [I]  # src/decomp/game_files.cpp
+0012ECA0 GameFile_12ECA0 [I]  # src/decomp/game_files.cpp
+0012ECC0 GameFile_12ECC0 [I]  # src/decomp/game_files.cpp
+0012ED10 GameFile_12ED10 [I]  # src/decomp/game_files.cpp
+0012ED18 GameFile_12ED18 [I]  # src/decomp/game_files.cpp
+0012ED20 GameFile_12ED20 [I]  # src/decomp/game_files.cpp
+0012ED28 GameFile_12ED28 [I]  # src/decomp/game_files.cpp
+0012ED30 GameFile_12ED30 [I]  # src/decomp/game_files.cpp
+0012ED40 GameFile_12ED40 [I]  # src/decomp/game_files.cpp
+0012ED48 GameFile_12ED48 [I]  # src/decomp/game_files.cpp
+0012ED60 GameFile_12ED60 [I]  # src/decomp/game_files.cpp
+0012ED68 GameFile_12ED68 [I]  # src/decomp/game_files.cpp
+0012ED70 GameFile_12ED70 [I]  # src/decomp/game_files.cpp
+0012EDA0 GameFile_12EDA0 [I]  # src/decomp/game_files.cpp
+0012EDC0 GameFile_12EDC0 [I]  # src/decomp/game_files.cpp
+0012EDF8 GameFile_12EDF8 [I]  # src/decomp/game_files.cpp
+0012EE00 GameFile_12EE00 [I]  # src/decomp/game_files.cpp
+0012EE08 GameFile_12EE08 [I]  # src/decomp/game_files.cpp; uses "SpuQueueUnloadBank!"
+0012EE40 GameFile_12EE40 [I]  # src/decomp/game_files.cpp; uses "SpuQueueLoadBank!", "%s.bnk"
+0012EE90 GameFile_12EE90 [I]  # src/decomp/game_files.cpp; uses "+SpuQueueBegin"
+0012EEC8 GameFile_12EEC8 [I]  # src/decomp/game_files.cpp
+0012EEF0 GameFile_12EEF0 [I]  # src/decomp/game_files.cpp
+0012EF10 GameFile_12EF10 [I]  # src/decomp/game_files.cpp
+0012EF30 GameFile_12EF30 [I]  # src/decomp/game_files.cpp
 0012EF50 Random_12EF50 [I]  # src/decomp/random.cpp
 0012EF68 Random_12EF68 [I]  # src/decomp/random.cpp
 0012F288 Random_12F288 [I]  # src/decomp/random.cpp
@@ -625,7 +691,112 @@
 0012FCB8 Random_12FCB8 [I]  # src/decomp/random.cpp
 0012FCF0 Random_12FCF0 [I]  # src/decomp/random.cpp
 0012FD28 Random_12FD28 [I]  # src/decomp/random.cpp
+0012FD30 GameFile_12FD30 [I]  # src/decomp/game_files.cpp
+0012FD48 GameFile_12FD48 [I]  # src/decomp/game_files.cpp
+0012FD50 GameFile_12FD50 [I]  # src/decomp/game_files.cpp
+0012FD60 GameFile_12FD60 [I]  # src/decomp/game_files.cpp
+0012FD70 GameFile_12FD70 [I]  # src/decomp/game_files.cpp
+0012FD88 GameFile_12FD88 [I]  # src/decomp/game_files.cpp
+0012FD90 GameFile_12FD90 [I]  # src/decomp/game_files.cpp
+0012FDA8 GameFile_12FDA8 [I]  # src/decomp/game_files.cpp
+0012FDE8 GameFile_12FDE8 [I]  # src/decomp/game_files.cpp; uses "ResourceStream::pool"
+0012FE78 GameFile_12FE78 [I]  # src/decomp/game_files.cpp; uses "res: bad alignment (0x%x) "%s""
+0012FEA0 GameFile_12FEA0 [I]  # src/decomp/game_files.cpp; uses "res: bad set header on %s: bad file size", "res: bad set header on %s: bad set heade", "res: bad set header on %s: bad header si"
+0012FFB8 GameFile_12FFB8 [I]  # src/decomp/game_files.cpp
+0012FFF0 GameFile_12FFF0 [I]  # src/decomp/game_files.cpp
+0012FFF8 GameFile_12FFF8 [I]  # src/decomp/game_files.cpp; uses "toc fixup"
+00130170 GameFile_130170 [I]  # src/decomp/game_files.cpp; uses "res:ResourceSetNode", "toc fixup", "check_all_resident_crcs"
+00130490 GameFile_130490 [I]  # src/decomp/game_files.cpp; uses "res:ResourceSetNode"
+00130740 GameFile_130740 [I]  # src/decomp/game_files.cpp; uses "%s%.*s\\%s", "%s%s"
+00130980 GameFile_130980 [I]  # src/decomp/game_files.cpp; uses "+load_resource_set(%s) %s"
+00130A50 GameFile_130A50 [I]  # src/decomp/game_files.cpp
+00130AD0 GameFile_130AD0 [I]  # src/decomp/game_files.cpp
+00130C30 GameFile_130C30 [I]  # src/decomp/game_files.cpp; uses "res: crc failure on extraction: %s", "extracted res"
+00130D90 GameFile_130D90 [I]  # src/decomp/game_files.cpp; uses "res: ResourceGet("%s"): Expected type 0x", "ResourceGet", "res: Can't make %s resident."
+00130F38 GameFile_130F38 [I]  # src/decomp/game_files.cpp; uses "ResourceSetUnload("%s"): "%s" still used", ".trk", "uitrack.trk"
+00131050 GameFile_131050 [I]  # src/decomp/game_files.cpp
+00131110 GameFile_131110 [I]  # src/decomp/game_files.cpp; uses "Someone tried to forget "%s" too many ti", "res: a toc with independent memory could"
+00131260 GameFile_131260 [I]  # src/decomp/game_files.cpp; uses "get_resource_set(%s): BAD READ, retrying", "Can't load resource set "%s""
+00131370 GameFile_131370 [I]  # src/decomp/game_files.cpp
+00131380 GameFile_131380 [I]  # src/decomp/game_files.cpp; uses "ResourceSetReload: %s is not resident", "ResourceSetReload: %s reloaded ok.", "ResourceSetReload: %s: outstanding refs "
+00131460 GameFile_131460 [I]  # src/decomp/game_files.cpp
+00131470 GameFile_131470 [I]  # src/decomp/game_files.cpp; uses "res: set never unloaded: %s with %d refs", "ResourceEnd: sets remain loaded.", "res: extractable set remains loaded: %s"
+001315D0 GameFile_1315D0 [I]  # src/decomp/game_files.cpp
+001315D8 GameFile_1315D8 [I]  # src/decomp/game_files.cpp
+001316A8 GameFile_1316A8 [I]  # src/decomp/game_files.cpp; uses "%s%.*s\\%s", "%s%s"
+001317E8 GameFile_1317E8 [I]  # src/decomp/game_files.cpp; uses "%s%.*s\\%s", "%s%s"
+00131928 GameFile_131928 [I]  # src/decomp/game_files.cpp; uses "ResourceStream: Bad crc on %s", "ResourceStreamLoad(%s): resource already"
+00131AA8 GameFile_131AA8 [I]  # src/decomp/game_files.cpp
+00131B10 GameFile_131B10 [I]  # src/decomp/game_files.cpp
+00131BE0 GameFile_131BE0 [I]  # src/decomp/game_files.cpp; uses "ResourceGetStream: type mismatch (0x%x !", "ResourceStream::pool"
+00131E00 GameFile_131E00 [I]  # src/decomp/game_files.cpp
+00131E88 GameFile_131E88 [I]  # src/decomp/game_files.cpp; uses "ResourceStreamLoad(%s): resource already"
+001320A8 GameFile_1320A8 [I]  # src/decomp/game_files.cpp
+001320C8 GameFile_1320C8 [I]  # src/decomp/game_files.cpp
+00132110 GameFile_132110 [I]  # src/decomp/game_files.cpp
+00132200 GameFile_132200 [I]  # src/decomp/game_files.cpp
+00132208 GameFile_132208 [I]  # src/decomp/game_files.cpp; uses "resbuf", "resbufb"
+00132298 GameFile_132298 [I]  # src/decomp/game_files.cpp
+001322E0 GameFile_1322E0 [I]  # src/decomp/game_files.cpp; uses "ResourceStreamLoad(%s): resource already"
+001323B0 GameFile_1323B0 [I]  # src/decomp/game_files.cpp
 001323E8 ResLoadAsset [V]  # Loads asset from mounted .car/.trk/.res archive into memory pool -> docs/LOD_CULLING_INVESTIGATION.md
+001324F0 GameFile_1324F0 [I]  # src/decomp/game_files.cpp
+00132500 GameFile_132500 [I]  # src/decomp/game_files.cpp; uses "res:unknown"
+00132528 GameFile_132528 [I]  # src/decomp/game_files.cpp
+00132548 GameFile_132548 [I]  # src/decomp/game_files.cpp
+00132568 GameFile_132568 [I]  # src/decomp/game_files.cpp
+00132638 GameFile_132638 [I]  # src/decomp/game_files.cpp; uses "ResourceGet(%s): BAD READ, retrying"
+001326F8 GameFile_1326F8 [I]  # src/decomp/game_files.cpp
+00132720 GameFile_132720 [I]  # src/decomp/game_files.cpp
+00132798 GameFile_132798 [I]  # src/decomp/game_files.cpp
+00132820 GameFile_132820 [I]  # src/decomp/game_files.cpp
+00132890 GameFile_132890 [I]  # src/decomp/game_files.cpp
+001328D0 GameFile_1328D0 [I]  # src/decomp/game_files.cpp
+00132948 GameFile_132948 [I]  # src/decomp/game_files.cpp
+001329A8 GameFile_1329A8 [I]  # src/decomp/game_files.cpp
+001329F0 GameFile_1329F0 [I]  # src/decomp/game_files.cpp
+00132A50 GameFile_132A50 [I]  # src/decomp/game_files.cpp; uses "ResourceStream::pool"
+00132AE0 GameFile_132AE0 [I]  # src/decomp/game_files.cpp
+00132B08 GameFile_132B08 [I]  # src/decomp/game_files.cpp
+00132B58 GameFile_132B58 [I]  # src/decomp/game_files.cpp; uses "res: extracted resource memory not freed"
+00132C18 GameFile_132C18 [I]  # src/decomp/game_files.cpp
+00132C20 GameFile_132C20 [I]  # src/decomp/game_files.cpp
+00132C40 GameFile_132C40 [I]  # src/decomp/game_files.cpp
+00132D28 GameFile_132D28 [I]  # src/decomp/game_files.cpp
+00132E60 GameFile_132E60 [I]  # src/decomp/game_files.cpp
+00132E88 GameFile_132E88 [I]  # src/decomp/game_files.cpp
+00132E90 GameFile_132E90 [I]  # src/decomp/game_files.cpp
+00132E98 GameFile_132E98 [I]  # src/decomp/game_files.cpp; uses "Can't find string table %s", "Wrong string table version %x (expecting"
+00132F18 GameFile_132F18 [I]  # src/decomp/game_files.cpp
+00132F30 GameFile_132F30 [I]  # src/decomp/game_files.cpp
+00132F48 GameFile_132F48 [I]  # src/decomp/game_files.cpp
+00132F68 GameFile_132F68 [I]  # src/decomp/game_files.cpp
+00132FA8 GameFile_132FA8 [I]  # src/decomp/game_files.cpp
+00133020 GameFile_133020 [I]  # src/decomp/game_files.cpp
+001330A8 GameFile_1330A8 [I]  # src/decomp/game_files.cpp
+00133118 GameFile_133118 [I]  # src/decomp/game_files.cpp
+00133188 GameFile_133188 [I]  # src/decomp/game_files.cpp
+001331F8 GameFile_1331F8 [I]  # src/decomp/game_files.cpp
+00133298 GameFile_133298 [I]  # src/decomp/game_files.cpp
+00133308 GameFile_133308 [I]  # src/decomp/game_files.cpp
+00133378 GameFile_133378 [I]  # src/decomp/game_files.cpp
+00133398 GameFile_133398 [I]  # src/decomp/game_files.cpp
+001333B8 GameFile_1333B8 [I]  # src/decomp/game_files.cpp
+001333C0 GameFile_1333C0 [I]  # src/decomp/game_files.cpp
+001333C8 GameFile_1333C8 [I]  # src/decomp/game_files.cpp
+001333D8 GameFile_1333D8 [I]  # src/decomp/game_files.cpp
+001333E0 GameFile_1333E0 [I]  # src/decomp/game_files.cpp
+00133410 GameFile_133410 [I]  # src/decomp/game_files.cpp
+00133440 GameFile_133440 [I]  # src/decomp/game_files.cpp; uses "MemStreamPtr"
+00133480 GameFile_133480 [I]  # src/decomp/game_files.cpp; uses "MemStream"
+001334E0 GameFile_1334E0 [I]  # src/decomp/game_files.cpp
+00133508 GameFile_133508 [I]  # src/decomp/game_files.cpp
+00133568 GameFile_133568 [I]  # src/decomp/game_files.cpp
+001337D0 GameFile_1337D0 [I]  # src/decomp/game_files.cpp
+001337F0 GameFile_1337F0 [I]  # src/decomp/game_files.cpp
+00133A30 GameFile_133A30 [I]  # src/decomp/game_files.cpp
+00133A50 GameFile_133A50 [I]  # src/decomp/game_files.cpp
+00133B30 GameFile_133B30 [I]  # src/decomp/game_files.cpp; uses "s_dist", "name", "conv"
 00134048 Terrain_134048 [I]  # src/decomp/terrain.cpp; uses "*locale.res/usenglish_lang.lng", "res/usenglish_lang.lng", "glish_lang.lng"
 00134278 Terrain_134278 [I]  # src/decomp/terrain.cpp; uses "%d/%d/%d"
 001342A8 Terrain_1342A8 [I]  # src/decomp/terrain.cpp; uses "Can't load %s", "Bad version on %s"
