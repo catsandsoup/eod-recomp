@@ -221,7 +221,8 @@ bool config_load(const std::string &path, Config &c) {
             else if (ieq(k, "SmoothDisplay")) c.smooth_display = to_bool(v);
             else if (ieq(k, "FrameSkip")) c.frame_skip = to_bool(v);
             else if (ieq(k, "ShowFps")) c.show_fps = to_bool(v);
-            else if (ieq(k, "ExtraCameras")) c.extra_cameras = to_bool(v);
+            // ExtraCameras, the old name, is not read: the old default wrote it as 1 for everyone.
+            else if (ieq(k, "MoreCameraViews")) c.extra_cameras = to_bool(v);
             else if (ieq(k, "Look") && (ieq(v, "Classic") || ieq(v, "Modern") || ieq(v, "Remaster"))) {
                 // v1.1.3: Remaster/Modern graphics stripped; coerce legacy Look=Remaster/Modern to Classic.
                 if (ieq(v, "Remaster") || ieq(v, "Modern")) saw_legacy_remaster_look = true;
@@ -492,7 +493,7 @@ bool config_save(const std::string &path, const Config &c) {
     fprintf(f, "Detail=%s\n", c.detail.c_str());
     if (c.draw_distance != 1.0f) fprintf(f, "DrawDistance=%g\n", double(c.draw_distance));
     fprintf(f, "Fov=%d                 ; 3D camera field of view in degrees (60..120, default 75)\n", c.fov);
-    fprintf(f, "ExtraCameras=%d        ; 1: include extra chase/rear/overhead/TV views on the camera button\n", c.extra_cameras ? 1 : 0);
+    fprintf(f, "MoreCameraViews=%d     ; 1: include extra chase/rear/overhead/TV views on the camera button\n", c.extra_cameras ? 1 : 0);
 #ifdef _WIN32
     fprintf(f, "Renderer=%s        ; vulkan, d3d11, software or warp (Direct3D 11 without the graphics driver)\n", c.renderer.c_str());
 #else

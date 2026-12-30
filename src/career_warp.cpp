@@ -61,7 +61,8 @@ extern "C" void f_0016FE48(void) {
         }
     }
     static int after = -1;
-    if (warp.active && warp.target_place >= 0 && warp.target_place < kCareerPlaces) {
+    // While the home menu is open its answer still has to put the car on the drive (0x16F480), so the jump comes after.
+    if (warp.active && !career_hub_menu_open() && warp.target_place >= 0 && warp.target_place < kCareerPlaces) {
         ++warp.frames_elapsed;
         if (warp.frames_elapsed >= warp.delay_frames && ee_r32(kHome)) {
             const int place = warp.target_place;

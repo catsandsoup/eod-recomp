@@ -105,6 +105,20 @@ extern "C" void f_001151B0(void) {
     ee_w32(view_ptr, next);
     g_ee.r[2].ud[0] = 1;
 }
+// With the extra views switched off no player keeps one: each goes back to the last original view he had
+// (Chase if there was none). A watched race, the free camera and the editor pick their own views.
+static void drop_extra_views() {
+    if (g_config.extra_cameras) return;
+    static uint32_t original[4] = {5, 5, 5, 5};
+    for (uint32_t port = 0; port < 4; ++port) {
+        const uint32_t at = 0x3C411C + 0x1C * port, view = ee_r32(at);
+        if (view <= 5 && view != 3) { original[port] = view; continue; }
+        if (view < 6 || view > 9) continue;
+        if (port == 0 && (watch_camera::on() || battle_driver_has_camera_view())) continue;
+        ee_w32(at, original[port]);
+        ee_w32(0x3C4130 + 0x1C * port, original[port]);
+    }
+}
 static void camera_keys() {
     static std::vector<std::pair<uint64_t, uint32_t>> keys = [] {
         std::vector<std::pair<uint64_t, uint32_t>> k;
@@ -317,6 +331,7 @@ extern "C" void eod_camera_set_free_pose(const float pos[3], const float *yaw, c
 // Live 3D FOV, widescreen frustum guard, and shadow/LOD scale compensation.
 extern "C" void f_0034E530() {
     static const bool trace = std::getenv("EOD_CAMERA_TRACE") != nullptr;
+    drop_extra_views();
     if (trace) camera_view_trace();
     if (trace) camera_keys();
 

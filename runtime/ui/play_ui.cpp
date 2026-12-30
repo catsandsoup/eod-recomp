@@ -338,7 +338,7 @@ class Play final : public HubPage, page_kit::Kit {
         const bool race = view_ == View::Race;
         laid_ = {W_, text_};
         cols_ = race ? 5 : std::clamp(int((W_ - 168) / (344 * (1 + (text_ - 1) * 0.6f))), 2, 8);
-        if (view_ == View::Home && cols_ == 5 && text_ < 1.05f) cols_ = 6;  // all six tiles in one row
+        if (view_ == View::Home && cols_ >= 4 && text_ < 1.05f) cols_ = 6;  // all six tiles in one row
         shelf_top_ = race ? 492 : 556 + 60 * std::max(0.0f, text_ - 1);
         row_gap_ = race ? 12 : 26;
         const float words = race ? 0 : 23 + 68 * text_;
@@ -394,7 +394,8 @@ class Play final : public HubPage, page_kit::Kit {
                      {.id = "home_card:5", .name = "Dares and Feats", .note = std::to_string(dares::won_count()) + " of 26 dares won", .picture = dare_picture(), .card = 5},
                      {.id = "home_card:2", .name = "Quick Race", .note = "1 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
-                     {.id = "home_card:4", .name = "Settings", .note = "Picture, sound", .picture = "menu:settings", .card = 4}});
+                     {.id = "home_card:4", .name = "Settings", .note = "Picture, sound", .picture = "menu:settings", .card = 4},
+                     {.id = "quit_game", .name = "Quit game", .note = "Close the game", .picture = "menu:Gilroy", .card = 6}});
         } else if (view_ == View::Race) {
             const int n = m.rules_changed();
             Cell ai = number_cell("play_ai");
@@ -667,6 +668,11 @@ class Play final : public HubPage, page_kit::Kit {
         sound_ = Sound::Select;
         press_t_ = now_;
         Menu &m = *menu_;
+        if (view_ == View::Home && c.id == "quit_game") {
+            const bool lobby = m.in_online_game();
+            open({.title = "Quit game?", .text = lobby ? "You leave the lobby." : "", .options = {{"Cancel", "", {}}, {"Quit", "", [this] { menu_->quit_game(); }, true}}, .back = "Cancel"});
+            return;
+        }
         if (view_ == View::Home) { m.activate_home_card(c.card, *fx_); return; }
         if (view_ == View::Pick) {
             const bool cars = sub_ == Sub::CarBrowser, tracks = sub_ == Sub::MapBrowser, save = items_[size_t(c.item)].is_save_new;
