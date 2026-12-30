@@ -38,7 +38,7 @@ inline bool operator<=(Num a, Num b) { return fcmp_le(a.v, b.v); }
 inline bool operator>=(Num a, Num b) { return fcmp_le(b.v, a.v); }
 inline bool operator==(Num a, Num b) { return fcmp_eq(a.v, b.v); }
 inline bool operator!=(Num a, Num b) { return !fcmp_eq(a.v, b.v); }
-inline uint32_t bits_of(Num n) { uint32_t u; std::memcpy(&u, &n.v, 4); return u; }
+inline int32_t bits_of(Num n) { int32_t u;  /* signed, like every whole number here */ std::memcpy(&u, &n.v, 4); return u; }
 inline Num bits(uint32_t u) { float f; std::memcpy(&f, &u, 4); return f; }
 inline Num operator-(Num a) { return bits(bits_of(a) ^ 0x80000000u); }  // flips the sign, also of 0
 inline Num abs(Num a) { return bits(bits_of(a) & 0x7FFFFFFFu); }
@@ -54,13 +54,30 @@ inline int32_t mulh(int32_t a, int32_t b) { return static_cast<int32_t>((static_
 inline int32_t mulhu(int32_t a, int32_t b) { return static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(a)) * static_cast<uint32_t>(b)) >> 32); }
 
 // ---- game memory: i32(object + offset) reads and assigns ----
-inline uint64_t load64(uint32_t a) { return MEM_LW(a) | static_cast<uint64_t>(MEM_LW(a + 4u)) << 32; }  // at any multiple of 4
-inline void store64(uint32_t a, uint64_t v) { MEM_SW(a, static_cast<uint32_t>(v)); MEM_SW(a + 4u, static_cast<uint32_t>(v >> 32)); }
+// A chip register is read and written whole; only pairs at an odd multiple of 4 go in two halves.
+inline uint64_t load64(uint32_t a) { if (!(a & 7u)) return MEM_LD(a); return MEM_LW(a) | static_cast<uint64_t>(MEM_LW(a + 4u)) << 32; }
+inline void store64(uint32_t a, uint64_t v) { if (!(a & 7u)) return MEM_SD(a, v); MEM_SW(a, static_cast<uint32_t>(v)); MEM_SW(a + 4u, static_cast<uint32_t>(v >> 32)); }
 inline R128 load128(uint32_t a) { R128 v; MEM_LQ(a, &v); return v; }
 // Four words put together: low_halves(third, low_words(second, first)). A lone word is spread over 64 bits with its sign.
-inline R128 low_words(int32_t second, int32_t first) { R128 v; v.sd[0] = first; v.sd[1] = second; std::swap(v.uw[1], v.uw[2]); return v; }
-inline R128 low_halves(int32_t third, const R128 &low) { R128 v = low; v.sd[1] = third; return v; }
-inline R128 low_halves(const R128 &high, const R128 &low) { R128 v = low; v.ud[1] = high.ud[0]; return v; }
+inline int64_t half(int32_t v) { return v; }
+inline int64_t half(uint32_t v) { return static_cast<int32_t>(v); }
+inline int64_t half(uint64_t v) { return static_cast<int64_t>(v); }
+inline int64_t half(const R128 &v) { return v.sd[0]; }
+template <class High, class Low>
+R128 low_words(const High &high, const Low &low) { R128 v; v.sd[0] = half(low); v.sd[1] = half(high); std::swap(v.uw[1], v.uw[2]); return v; }
+template <class High, class Low>
+R128 low_halves(const High &high, const Low &low) { R128 v; v.sd[0] = half(low); v.sd[1] = half(high); return v; }
+// A pixel laid over another by its own alpha (the top byte). The alpha that comes out means nothing: callers keep the old one.
+inline int32_t laid_over(uint32_t top, int32_t below) {
+    const uint32_t alpha = top >> 24;
+    uint32_t out = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        const uint32_t sum = (static_cast<uint32_t>(below) >> shift & 0xFFu) * (alpha ^ 0xFFu) + (top >> shift & 0xFFu) * alpha;
+        out |= ((sum >> 8) + (sum >> 15) & 0xFFu) << shift;
+    }
+    return static_cast<int32_t>(out);
+}
+inline R128 words_right(R128 v, int32_t bits) { for (uint32_t &w : v.uw) w >>= bits; return v; }  // four numbers at once
 template <class T, class Load, class Store>
 struct Cell {
     uint32_t at;
@@ -84,6 +101,7 @@ DECOMP_CELL(I8, i8, int32_t, static_cast<int8_t>(MEM_LB(a)), MEM_SB(a, static_ca
 DECOMP_CELL(U8, u8, int32_t, static_cast<uint8_t>(MEM_LB(a)), MEM_SB(a, static_cast<uint8_t>(v)))
 DECOMP_CELL(F32, f32, Num, bits(MEM_LW(a)), MEM_SW(a, bits_of(v)))
 DECOMP_CELL(U64, u64, uint64_t, load64(a), store64(a, v))
+inline uint64_t u32(int32_t a) { return MEM_LW(a); }  // without its sign, for 64-bit packets
 DECOMP_CELL(Q128, q128, R128, load128(a), MEM_SQ(a, &v))
 #undef DECOMP_CELL
 // Comparisons and sums of two cells: the operands convert, C++ only needs to be told to which type.
@@ -105,6 +123,7 @@ inline int32_t result() { return g_ee.r[2].sw[0]; }
 inline int32_t result_hi() { return g_ee.r[3].sw[0]; }
 inline Num result_f() { return g_ee.fpr[0].f; }
 inline void ret(int32_t v) { g_ee.r[2].sd[0] = v; }
+inline void ret(uint32_t v) { ret(static_cast<int32_t>(v)); }
 inline void ret(uint64_t v) { g_ee.r[2].ud[0] = v; }
 inline void ret(const R128 &v) { g_ee.r[2] = v; }
 inline void ret_f(Num v) { g_ee.fpr[0].f = v.v; }
@@ -132,6 +151,8 @@ inline void put(Slots &s, Num v) { s.real_given(); g_ee.fpr[12 + s.real++].f = v
 void put(Slots &, float) = delete;  // would arrive as a whole number
 inline void put(Slots &s, F32 v) { put(s, static_cast<Num>(v)); }
 inline void put(Slots &s, int32_t v) { s.whole_given(); g_ee.r[kFirstArg + s.whole++].sd[0] = v; }
+inline void put(Slots &s, uint32_t v) { put(s, static_cast<int32_t>(v)); }
+inline void put(Slots &s, const R128 &v) { s.whole_given(); g_ee.r[kFirstArg + s.whole++] = v; }  // four words in one register
 inline void put(Slots &s, uint64_t v) { s.whole_given(); g_ee.r[kFirstArg + s.whole++].ud[0] = v; }  // a pair of floats travels in one register
 inline void put(Slots &s, U64 v) { put(s, static_cast<uint64_t>(v)); }
 template <class... A>
@@ -180,6 +201,44 @@ void tail_at(const Frame &frame, int32_t fn, A... a) { detail::args(a...); frame
 inline int32_t setup_fix(int32_t a) { return static_cast<int32_t>(eod_setup_fix(static_cast<uint32_t>(a))); }
 // How much of a race setup to clear: `native` bytes, more when it is one of those that grew with the grid.
 inline int32_t setup_bytes(uint32_t setup, int32_t native) { return native + (eod_setup_is_wd(setup) ? static_cast<int32_t>(EOD_SETUP_GROWTH) : 0); }
+// Native drawing code around some calls (src/render_trace.cpp, native_texture_upload.cpp, native_effects_imm.cpp,
+// arcade_mod_badges.cpp) looks up a value of the caller where the original kept it: register n. It is there while this lives.
+struct Shown {
+    int reg;
+    uint64_t before;
+    explicit Shown(int n) : reg(n), before(g_ee.r[n].ud[0]) {}
+    Shown(int n, int32_t v) : Shown(n) { *this = v; }
+    ~Shown() { g_ee.r[reg].ud[0] = before; }
+    void operator=(int32_t v) { g_ee.r[reg].sd[0] = v; }
+    Shown(const Shown &) = delete;
+    Shown &operator=(const Shown &) = delete;
+};
+struct ShownNum {
+    int reg;
+    uint32_t before;
+    ShownNum(int n, Num v) : reg(n), before(g_ee.fpr[n].u) { g_ee.fpr[n].f = v.v; }
+    ~ShownNum() { g_ee.fpr[reg].u = before; }
+    ShownNum(const ShownNum &) = delete;
+    ShownNum &operator=(const ShownNum &) = delete;
+};
+// The same for the place a function was called from, which it kept in its frame.
+inline void show_return(const Frame &frame, int32_t at) {
+#ifndef DECOMP_PARITY_TEST  // the test drops a round in which a port touches a place of saved registers
+    i32(frame.sp + at) = static_cast<int32_t>(frame.home);
+#else
+    (void)frame, (void)at;
+#endif
+}
+// One turn of a loop that waits for something an interrupt changes: lets the next interrupt in.
+inline void wait_turn() { ee_idle_poll(); }
+// The function keeps a race setup at the bottom of its stack frame: while it lives, setup_fix() knows it.
+struct SetupOwner {
+    uint32_t setup;
+    explicit SetupOwner(int32_t at) : setup(static_cast<uint32_t>(at)) { eod_setup_enter(setup); }
+    ~SetupOwner() { eod_setup_leave(setup); }
+    SetupOwner(const SetupOwner &) = delete;
+    SetupOwner &operator=(const SetupOwner &) = delete;
+};
 inline int32_t at_most(uint32_t n, int32_t most) { return static_cast<int32_t>(n) > most ? most : static_cast<int32_t>(n); }
 // The drawn car behind an entry of the original table of twenty; cars past it live in src/visual_car_list.cpp.
 inline int32_t visual_car(int32_t entry) { return static_cast<int32_t>(eod_visual_car_slot_read(static_cast<uint32_t>(entry))); }

@@ -16,6 +16,46 @@ void f_003A7C70(void);
 
 using namespace decomp_lang;
 
+static void decomp_001E6E90(void) {
+    Frame frame(0x40);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    int32_t v11 = c * 0x14;
+    i32(self + 4) = b;
+    i32(self + 8) = c;
+    i32(self + 0xC) = d;
+    int32_t v27 = call(f_0012E7D0, 0x1E6EE0, b * 0x28 + v11 + d * 0x14, 0x400F30 /* "psys_mem" */);
+    int32_t v34 = b * 0xC;
+    f32(self + 0x40) = 0.016666668f;
+    i32(self + 0x2C) = 0;
+    int32_t v44 = v27 + v34;
+    f32(self + 0x30) = -9.81f;
+    i32(self + 0x20) = v44;
+    int32_t v46 = v44 + v34;
+    i32(self + 0x34) = 0;
+    i32(self + 0x24) = v46;
+    int32_t v48 = v46 + v34;
+    i32(self + 0x28) = v48;
+    int32_t v51 = v48 + b * 4;
+    i32(self + 0x50) = 0;
+    i32(self + 0x38) = v51;
+    f32(self + 0x54) = 1.0f;
+    i32(self + 0x58) = 0;
+    i32(self + 0x44) = 0;
+    i32(self + 0x3C) = v51 + v11;
+    i32(self) = v27;
+    i32(self + 0x1C) = v27;
+    i32(self + 0x10) = 0;
+    i32(self + 0x14) = 0;
+    i32(self + 0x18) = 0;
+    i32(self + 0x4C) = 0;
+    i32(self + 0x48) = 0;
+    return ret_f(1.0f, self);
+}
+DECOMP_PORT(001E6E90, kDiffFloatRet)
+
 static void decomp_001E6FA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);

@@ -219,8 +219,12 @@ static events::Referee s_built = events::Referee::None;
 extern "C" {
 void f_00166438_orig(void);
 void f_00166460_orig(void);
+void f_0016FD88_orig(void);
+void f_0016FDB0_orig(void);
 void f_00166438(void) { f_00166438_orig(); }
 void f_00166460(void) { f_00166460_orig(); }
+void f_0016FD88(void) { f_0016FD88_orig(); }
+void f_0016FDB0(void) { f_0016FDB0_orig(); }
 }
 #define REFEREES(X) \
     X(RedRover, , 00141870, 00141868) X(Soccer, 0014B1F0, 0014ED10, 0014ECF0) \

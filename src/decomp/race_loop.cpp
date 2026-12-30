@@ -1743,6 +1743,258 @@ static void decomp_00114CE0(void) {
 }
 DECOMP_PORT(00114CE0, 0)
 
+static void decomp_00114CE8(void) {
+    Frame frame(0x3D80);
+    const SetupOwner setup(frame.sp);
+    const int32_t self = arg(0);
+    int32_t v129;
+    int32_t v13;
+    int32_t v15;
+    int32_t v16;
+    int32_t v19;
+    uint64_t v21;
+    uint64_t v22;
+    uint64_t v23;
+    uint64_t v26;
+    uint64_t v27;
+    uint64_t v28;
+    uint64_t v30;
+    uint64_t v31;
+    int32_t v34;
+    int32_t v40;
+    int32_t v43;
+    int32_t v44;
+    int32_t v45;
+    int32_t v46;
+    uint64_t v52;
+    uint64_t v53;
+    uint64_t v54;
+    uint64_t v57;
+    uint64_t v58;
+    uint64_t v59;
+    uint64_t v61;
+    uint64_t v62;
+    int32_t v65;
+    int32_t i;
+    int32_t v72;
+    int32_t v75;
+    int32_t v77;
+    int32_t v78;
+    uint64_t v83;
+    uint64_t v84;
+    uint64_t v85;
+    uint64_t v88;
+    uint64_t v89;
+    uint64_t v90;
+    uint64_t v92;
+    uint64_t v93;
+    int32_t v97;
+    int32_t v98;
+    uint64_t v104;
+    uint64_t v105;
+    uint64_t v106;
+    uint64_t v108;
+    uint64_t v109;
+    uint64_t v110;
+    uint64_t v112;
+    uint64_t v113;
+    int32_t v119;
+    int32_t v123;
+    call(f_00331E48, 0x114D0C, 0x3EDB58 /* "Testing..." */);
+    v13 = frame.sp;
+    v15 = self;
+    if ((self & 7) == 0) {
+        v16 = i32(setup_fix(self + 0x98C));
+        v19 = frame.sp + 0x3C80;
+        for (;;) {
+            v26 = u64(v15 + 8);
+            v27 = u64(v15 + 0x10);
+            v28 = u64(v15 + 0x18);
+            u64(v13) = u64(v15);
+            u64(v13 + 8) = v26;
+            u64(v13 + 0x10) = v27;
+            u64(v13 + 0x18) = v28;
+            v15 += 0x20;
+            v13 += 0x20;
+            if (v15 == setup_fix(self + 0x9C0)) break;
+        }
+    } else {
+        v16 = i32(setup_fix(self + 0x98C));
+        v19 = frame.sp + 0x3C80;
+        for (;;) {
+            v21 = u64(v15 + 8);
+            v22 = u64(v15 + 0x10);
+            v23 = u64(v15 + 0x18);
+            u64(v13) = u64(v15);
+            u64(v13 + 8) = v21;
+            u64(v13 + 0x10) = v22;
+            u64(v13 + 0x18) = v23;
+            v15 += 0x20;
+            v13 += 0x20;
+            if (v15 == setup_fix(self + 0x9C0)) break;
+        }
+    }
+    v30 = u64(v15 + 8);
+    v31 = u64(v15 + 0x10);
+    u64(v13) = u64(v15);
+    u64(v13 + 8) = v30;
+    u64(v13 + 0x10) = v31;
+    v34 = 0;
+    i32(frame.sp + 0x3C50) = 0xC8;
+    i32(frame.sp + 0x3C2C) = 1;
+    i32(frame.sp + 0x3C48) = 0;
+    if (v16 > 0) {
+        for (;;) {
+            v40 = v34 * 0x78;
+            v43 = v34 + 1;
+            if (i32(self + v40 + 0x2C) == 0x50) {
+                v44 = v40 + self;
+                v45 = frame.sp + 0x2C;
+                v46 = v44 + 0x2C;
+                v43 = v34 + 1;
+                if (((v46 | v45) & 7) == 0) {
+                    for (;;) {
+                        v57 = u64(v46 + 8);
+                        v58 = u64(v46 + 0x10);
+                        v59 = u64(v46 + 0x18);
+                        u64(v45) = u64(v46);
+                        u64(v45 + 8) = v57;
+                        u64(v45 + 0x10) = v58;
+                        u64(v45 + 0x18) = v59;
+                        v46 += 0x20;
+                        v45 += 0x20;
+                        if (v46 == v44 + 0x8C) break;
+                    }
+                } else {
+                    for (;;) {
+                        v52 = u64(v46 + 8);
+                        v53 = u64(v46 + 0x10);
+                        v54 = u64(v46 + 0x18);
+                        u64(v45) = u64(v46);
+                        u64(v45 + 8) = v52;
+                        u64(v45 + 0x10) = v53;
+                        u64(v45 + 0x18) = v54;
+                        v46 += 0x20;
+                        v45 += 0x20;
+                        if (v46 == v44 + 0x8C) break;
+                    }
+                }
+                v61 = u64(v46 + 8);
+                v62 = u64(v46 + 0x10);
+                u64(v45) = u64(v46);
+                u64(v45 + 8) = v61;
+                u64(v45 + 0x10) = v62;
+            }
+            v34 = v43;
+            if (v34 >= v16) break;
+        }
+    }
+    v65 = v19;
+    if (i32(frame.sp + 0x3C54) != 0) {
+        i32(frame.sp + 0x3C48) = 0;
+        i = 0;
+        if (v16 > 0) {
+            for (;;) {
+                v72 = i * 0x78;
+                ++i;
+                if (i32(self + v72 + 0x2C) == 0x53) {
+                    v75 = v72 + self;
+                    v77 = frame.sp + 0xA4;
+                    v78 = v75 + 0x2C;
+                    i32(frame.sp + 0x3C2C) = 2;
+                    if (((v78 | v77) & 7) == 0) {
+                        for (;;) {
+                            v88 = u64(v78 + 8);
+                            v89 = u64(v78 + 0x10);
+                            v90 = u64(v78 + 0x18);
+                            u64(v77) = u64(v78);
+                            u64(v77 + 8) = v88;
+                            u64(v77 + 0x10) = v89;
+                            u64(v77 + 0x18) = v90;
+                            v78 += 0x20;
+                            v77 += 0x20;
+                            if (v78 == v75 + 0x8C) break;
+                        }
+                    } else {
+                        for (;;) {
+                            v83 = u64(v78 + 8);
+                            v84 = u64(v78 + 0x10);
+                            v85 = u64(v78 + 0x18);
+                            u64(v77) = u64(v78);
+                            u64(v77 + 8) = v83;
+                            u64(v77 + 0x10) = v84;
+                            u64(v77 + 0x18) = v85;
+                            v78 += 0x20;
+                            v77 += 0x20;
+                            if (v78 == v75 + 0x8C) break;
+                        }
+                    }
+                    v92 = u64(v78 + 8);
+                    v93 = u64(v78 + 0x10);
+                    u64(v77) = u64(v78);
+                    u64(v77 + 8) = v92;
+                    u64(v77 + 0x10) = v93;
+                    break;
+                }
+                if (i >= v16) break;
+            }
+        }
+        v97 = frame.sp + 0xA4;
+        if (i32(frame.sp + 0x3C2C) < 2) {
+            v98 = self + 0x2C;
+            if (((v98 | v97) & 7) == 0) {
+                for (;;) {
+                    v108 = u64(v98 + 8);
+                    v109 = u64(v98 + 0x10);
+                    v110 = u64(v98 + 0x18);
+                    u64(v97) = u64(v98);
+                    u64(v97 + 8) = v108;
+                    u64(v97 + 0x10) = v109;
+                    u64(v97 + 0x18) = v110;
+                    v98 += 0x20;
+                    v97 += 0x20;
+                    if (v98 == self + 0x8C) break;
+                }
+            } else {
+                for (;;) {
+                    v104 = u64(v98 + 8);
+                    v105 = u64(v98 + 0x10);
+                    v106 = u64(v98 + 0x18);
+                    u64(v97) = u64(v98);
+                    u64(v97 + 8) = v104;
+                    u64(v97 + 0x10) = v105;
+                    u64(v97 + 0x18) = v106;
+                    v98 += 0x20;
+                    v97 += 0x20;
+                    if (v98 == self + 0x8C) break;
+                }
+            }
+            v112 = u64(v98 + 8);
+            v113 = u64(v98 + 0x10);
+            u64(v97) = u64(v98);
+            u64(v97 + 8) = v112;
+            u64(v97 + 0x10) = v113;
+            i32(frame.sp + 0xA4) = 0x53;
+            i32(frame.sp + 0x3C2C) = 2;
+        }
+        v65 = v19;
+    }
+    v119 = call(f_003353E8, 0x115168, v65, 0);
+    v123 = i32(frame.sp + 0x3CB8);
+    if (v119 != 0) {
+        if (v123 != 0 && i32(frame.sp + 0x3CBC) != 0) {
+            i32(0x437BA8) = 0;
+            goto L115188;
+        }
+    }
+    i32(0x437BA8) = 1;
+L115188:
+    v129 = call(f_00114860, 0x115194, frame.sp);
+    i32(0x437BA8) = 0;
+    return ret(v129);
+}
+DECOMP_PORT(00114CE8, kDiffNoResult)
+
 static void decomp_001151B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3575,6 +3827,89 @@ L118590:
     return ret(v127);
 }
 DECOMP_PORT(00118348, kDiffNoResult)
+
+static void decomp_001185D8(void) {
+    Frame frame(0x1A0);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    int32_t v32;
+    int32_t v35;
+    uint64_t v68;
+    uint64_t v69;
+    uint64_t v75;
+    int32_t v3 = i32(kPlayerSlot);
+    int32_t v7 = -1;
+    if (v3 != -1) {
+        int32_t v22 = v3 * 0x78 + self;
+        int32_t v23 = b * 0x78 + self;
+        i32(0x437E2C) = i8(v23 + 0x44) == 0;
+        int32_t v27 = call(f_00118F50, 0x118634, frame.sp);
+        int32_t v31 = i32(frame.sp);
+        if (v27 == 0) {
+            int32_t v62 = v23;
+            int32_t v64 = v22;
+            if (((v22 | v23) & 7) == 0) {
+                v32 = v23 + 4;
+                v35 = v23 + 0x44;
+                for (;;) {
+                    uint64_t v72 = u64(v64 + 8);
+                    v68 = u64(v64 + 0x10);
+                    v69 = u64(v64 + 0x18);
+                    u64(v62) = u64(v64);
+                    u64(v62 + 8) = v72;
+                    u64(v62 + 0x10) = v68;
+                    u64(v62 + 0x18) = v69;
+                    v64 += 0x20;
+                    v62 += 0x20;
+                    if (v64 == v22 + 0x60) break;
+                }
+            } else {
+                v32 = v23 + 4;
+                v35 = v23 + 0x44;
+                for (;;) {
+                    uint64_t v67 = u64(v64 + 8);
+                    v68 = u64(v64 + 0x10);
+                    v69 = u64(v64 + 0x18);
+                    u64(v62) = u64(v64);
+                    u64(v62 + 8) = v67;
+                    u64(v62 + 0x10) = v68;
+                    u64(v62 + 0x18) = v69;
+                    v64 += 0x20;
+                    v62 += 0x20;
+                    if (v64 == v22 + 0x60) break;
+                }
+            }
+            uint64_t v74 = u64(v64 + 8);
+            v75 = u64(v64 + 0x10);
+            u64(v62) = u64(v64);
+            u64(v62 + 8) = v74;
+            u64(v62 + 0x10) = v75;
+        } else {
+            v32 = v23 + 4;
+            i32(v23) = v31;
+            v35 = v23 + 0x44;
+            call(f_003A778C, 0x118654, v32, frame.sp + 4);
+            call(f_003A778C, 0x118660, v35, frame.sp + 0x44);
+            int32_t v46 = u8(frame.sp + 0x12D);
+            int32_t v47 = u8(frame.sp + 0x12E);
+            int32_t v48 = i32(frame.sp + 0x128);
+            i8(v23 + 0x70) = u8(frame.sp + 0x12C);
+            i8(v23 + 0x71) = v46;
+            i8(v23 + 0x72) = v47;
+            i32(v23 + 0x68) = v48;
+            if (i32(0x437E38) != 0) {
+                int32_t v52 = call(f_0012A560, 0x118698, v48);
+                call(f_003A778C, 0x1186A4, v32, v52 + 8);
+            }
+        }
+        i32(v23) = 0x53;
+        call(f_00119238, 0x1187C8);
+        v7 = i32(0x437E2C);
+        if (v7 != 0) v7 = call(f_00112CC8, 0x1187DC, v35);
+    }
+    return ret(v7);
+}
+DECOMP_PORT(001185D8, kDiffNoResult)
 
 static void decomp_00118800(void) {
     if (i32(0x437E34) == 0) return ret(0x430000);

@@ -19,7 +19,6 @@
 
 extern "C" void f_0021ABF8_orig();
 extern "C" void f_0021C6E0_orig();
-extern "C" void f_00218E68_orig();
 // read by src/hle_camera.cpp (EOD_CAMERA_TRACE)
 struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 LodViewCounts g_lod_view{};
@@ -259,7 +258,7 @@ extern "C" void f_0021C6E0() {
 extern "C" void f_00218E68() {
     sync_all_car_lods_if_needed();
     if (visual_car_adaptive_enabled() && eod_visual_car_batch_owner_slot(arg_u32(0))) {
-        f_00218E68_orig();
+        port_00218E68();
         return;
     }
     VisualCarTraversal cars(true);
@@ -272,9 +271,9 @@ extern "C" void f_00218E68() {
     }
     const uint32_t pool_before=ee_r32(0x4C96C8);  // draw record count (0x34B140 pool, 0x4C96C8)
     if (cars.adaptive())
-        f_00218E68_cars(&cars);
+        port_00218E68_cars(&cars);
     else
-        f_00218E68_orig();
+        port_00218E68();
     pin_car_hires_mip0_textures(cars);
     if (log) {
         ++lines;

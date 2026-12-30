@@ -3,14 +3,19 @@
 #include "port.h"
 
 extern "C" {
-void f_00101468(void), f_001120D8(void), f_00115B10(void), f_001185D8(void), f_0012E870(void), f_00137750(void), f_0020FA08(void);
-void f_0020FA98(void), f_0020FD48(void), f_002111D0(void), f_00211378(void), f_002117F8(void), f_00212788(void), f_00212B58(void);
-void f_00212C68(void), f_00212D98(void), f_00212E50(void), f_00212E60(void), f_00212F18(void), f_00213750(void), f_00214AE0(void);
-void f_00214B30(void), f_00214C98(void), f_00215790(void), f_00217220(void), f_00217240(void), f_002173B0(void), f_0021C290(void);
-void f_00220EC0(void), f_002277A8(void), f_002277C0(void), f_00227830(void), f_00227878(void), f_00227950(void), f_00227A18(void);
-void f_0022DBF0(void), f_00230D88(void), f_002DD868(void), f_002DD8A0(void), f_002E2E80(void), f_002E7208(void), f_002E89B8(void);
-void f_0030AA68(void), f_00331E48(void), f_00337718(void), f_0033ECB8(void), f_0034B818(void), f_0034E530(void), f_0034E820(void);
-void f_0034E848(void), f_0034FB58(void), f_003A2900(void), f_003A2BA8(void), f_003A2E78(void), f_003A3BC8(void), f_003A5FD0(void);
+void f_00101468(void), f_001120D8(void), f_00115B10(void), f_001185D8(void), f_00119290(void), f_0012E870(void), f_00137750(void);
+void f_001766E8(void), f_001766F8(void), f_00176710(void), f_00179B30(void), f_0020E7C0(void), f_0020FA08(void), f_0020FA98(void);
+void f_0020FD48(void), f_00210E50(void), f_00210E90(void), f_002111D0(void), f_00211378(void), f_00211768(void), f_002117F8(void);
+void f_00212788(void), f_00212B58(void), f_00212C68(void), f_00212C88(void), f_00212D98(void), f_00212E50(void), f_00212E60(void);
+void f_00212F18(void), f_00213750(void), f_00214AE0(void), f_00214B30(void), f_00214C98(void), f_00214D20(void), f_00215790(void);
+void f_00217220(void), f_00217240(void), f_002173B0(void), f_0021C290(void), f_00220EC0(void), f_002277A8(void), f_002277C0(void);
+void f_00227830(void), f_00227878(void), f_00227950(void), f_00227A18(void), f_0022DBF0(void), f_00230D88(void), f_002DD780(void);
+void f_002DD868(void), f_002DD8A0(void), f_002E2E80(void), f_002E7208(void), f_002E89B8(void), f_0030AA68(void), f_0032EF80(void);
+void f_0032F118(void), f_00330268(void), f_00330390(void), f_00330790(void), f_00331DF0(void), f_00331E48(void), f_00337718(void);
+void f_0033ECB8(void), f_0034B818(void), f_0034D7D0(void), f_0034D8A0(void), f_0034D988(void), f_0034DB70(void), f_0034DFE0(void);
+void f_0034E0F0(void), f_0034E530(void), f_0034E820(void), f_0034E848(void), f_0034F710(void), f_0034F760(void), f_0034F888(void);
+void f_0034F8D0(void), f_0034FB58(void), f_0039BB28(void), f_0039BD68(void), f_003A2900(void), f_003A2BA8(void), f_003A2E78(void);
+void f_003A3BC8(void), f_003A5FD0(void), f_003A7068(void);
 }
 
 using namespace decomp_lang;
@@ -167,6 +172,233 @@ static void decomp_002100C0(void) {
 }
 DECOMP_PORT(002100C0, kDiffNoResult)
 
+static void decomp_002105F8(void) {
+    Frame frame(0x110);
+    int32_t v6 = i32(0x3D1A84);
+    if (v6 != -2) {
+        call(f_0034F760, 0x21063C);
+        call(f_0034DFE0, 0x21064C, 2);
+        i32(0x3D1A88) = 1;
+        call(f_0034E0F0, 0x210660, i32(0x3D1A84));
+        call(f_0034D8A0, 0x210674, 0, 0, 0x100, 0x100);
+        call(f_0034D988, 0x21067C, 3);
+        call(f_0034E530, 0x2106A4, Num(0.1f), Num(1000.0f), Num(1.9198624f));
+        i32(0x3D1A78) = 0;
+        int32_t v55 = i32(0x495C48);
+        uint64_t v61 = u64(v55 + 0xC);
+        uint64_t v62 = u64(v55 + 0x14);
+        uint64_t v63 = u64(v55 + 0x1C);
+        u64(frame.sp) = u64(v55 + 4);
+        u64(frame.sp + 8) = v61;
+        u64(frame.sp + 0x10) = v62;
+        u64(frame.sp + 0x18) = v63;
+        uint64_t v65 = u64(v55 + 0x2C);
+        u64(frame.sp + 0x20) = u64(v55 + 0x24);
+        u64(frame.sp + 0x28) = v65;
+        f32(frame.sp + 0x34) = 3.1415927f;
+        i32(frame.sp + 0x30) = 0;
+        i32(frame.sp + 0x38) = 0;
+        Num r67 = f32(frame.sp + 0x30);
+        Num r69 = f32(frame.sp + 0x38);
+        Num r72 = call_f(f_0039BB28, 0x210748, Num(3.1415927f));
+        Num r77 = call_f(f_0039BD68, 0x210754, Num(3.1415927f));
+        f32(frame.sp + 0x40) = r72;
+        f32(frame.sp + 0x44) = r69;
+        f32(frame.sp + 0x4C) = r69;
+        f32(frame.sp + 0x48) = -r77;
+        f32(frame.sp + 0x50) = 1.0f;
+        f32(frame.sp + 0x60) = r72;
+        f32(frame.sp + 0x54) = r69;
+        f32(frame.sp + 0x5C) = r69;
+        f32(frame.sp + 0x58) = r77;
+        Num r82 = call_f(f_0039BB28, 0x210784, r67);
+        Num r87 = call_f(f_0039BD68, 0x210790, r67);
+        f32(frame.sp + 0x90) = r82;
+        f32(frame.sp + 0x70) = 1.0f;
+        f32(frame.sp + 0x74) = r69;
+        f32(frame.sp + 0x78) = r69;
+        f32(frame.sp + 0x7C) = r69;
+        f32(frame.sp + 0x80) = r82;
+        f32(frame.sp + 0x88) = r69;
+        f32(frame.sp + 0x8C) = -r87;
+        f32(frame.sp + 0x84) = r87;
+        Num r90 = f32(frame.sp + 0x40);
+        Num r91 = f32(frame.sp + 0x78);
+        Num r92 = f32(frame.sp + 0x80);
+        Num r93 = f32(frame.sp + 0x84);
+        Num r94 = f32(frame.sp + 0x74);
+        Num r95 = f32(frame.sp + 0x7C);
+        Num r96 = f32(frame.sp + 0x4C);
+        Num r97 = f32(frame.sp + 0x58);
+        Num r98 = f32(frame.sp + 0x88);
+        Num r102 = f32(frame.sp + 0x8C);
+        Num r106 = f32(frame.sp + 0x90);
+        Num r110 = f32(frame.sp + 0x50);
+        Num r111 = f32(frame.sp + 0x5C);
+        Num r112 = f32(frame.sp + 0x44);
+        Num r113 = f32(frame.sp + 0x48);
+        Num r117 = f32(frame.sp + 0x54);
+        Num r121 = f32(frame.sp + 0x60);
+        f32(frame.sp + 0x40) = r90 * 1.0f + r96 * r94 + r97 * r91;
+        f32(frame.sp + 0x4C) = r90 * r95 + r96 * r92 + r97 * r93;
+        f32(frame.sp + 0x58) = r90 * r98 + r96 * r102 + r97 * r106;
+        f32(frame.sp + 0x44) = r112 * 1.0f + r110 * r94 + r111 * r91;
+        f32(frame.sp + 0x50) = r112 * r95 + r110 * r92 + r111 * r93;
+        f32(frame.sp + 0x5C) = r112 * r98 + r110 * r102 + r111 * r106;
+        f32(frame.sp + 0x48) = r113 * 1.0f + r117 * r94 + r121 * r91;
+        f32(frame.sp + 0x54) = r113 * r95 + r117 * r92 + r121 * r93;
+        f32(frame.sp + 0x60) = r113 * r98 + r117 * r102 + r121 * r106;
+        Num r136 = call_f(f_0039BB28, 0x210894, r69);
+        Num r141 = call_f(f_0039BD68, 0x2108A0, r69);
+        f32(frame.sp + 0x70) = r136;
+        f32(frame.sp + 0x80) = r136;
+        f32(frame.sp + 0x8C) = r69;
+        f32(frame.sp + 0x78) = r69;
+        f32(frame.sp + 0x84) = r69;
+        f32(frame.sp + 0x88) = r69;
+        f32(frame.sp + 0x74) = r141;
+        f32(frame.sp + 0x7C) = -r141;
+        f32(frame.sp + 0x90) = 1.0f;
+        Num r144 = f32(frame.sp + 0x74);
+        Num r145 = f32(frame.sp + 0x40);
+        Num r146 = f32(frame.sp + 0x78);
+        Num r147 = f32(frame.sp + 0x80);
+        Num r148 = f32(frame.sp + 0x84);
+        Num r149 = f32(frame.sp + 0x70);
+        Num r150 = f32(frame.sp + 0x7C);
+        Num r151 = f32(frame.sp + 0x4C);
+        Num r152 = f32(frame.sp + 0x58);
+        Num r153 = f32(frame.sp + 0x8C);
+        Num r156 = r145 * r150 + r151 * r147 + r152 * r148;
+        Num r157 = f32(frame.sp + 0x88);
+        Num r163 = r145 * r157 + r151 * r153 + r152 * 1.0f;
+        Num r164 = f32(frame.sp + 0x50);
+        Num r165 = f32(frame.sp + 0x5C);
+        Num r166 = f32(frame.sp + 0x44);
+        Num r169 = r166 * r157 + r164 * r153 + r165 * 1.0f;
+        Num r172 = r166 * r149 + r164 * r144 + r165 * r146;
+        Num r173 = f32(frame.sp + 0x48);
+        Num r176 = r166 * r150 + r164 * r147 + r165 * r148;
+        Num r177 = f32(frame.sp + 0x54);
+        Num r178 = f32(frame.sp + 0x60);
+        Num r181 = r173 * r149 + r177 * r144 + r178 * r146;
+        f32(frame.sp + 0x40) = r145 * r149 + r151 * r144 + r152 * r146;
+        Num r184 = r173 * r150 + r177 * r147 + r178 * r148;
+        f32(frame.sp + 0x58) = r163;
+        f32(frame.sp + 0x5C) = r169;
+        Num r187 = r173 * r157 + r177 * r153 + r178 * 1.0f;
+        f32(frame.sp + 0x4C) = r156;
+        f32(frame.sp + 0x44) = r172;
+        f32(frame.sp + 0x50) = r176;
+        f32(frame.sp + 0x48) = r181;
+        f32(frame.sp + 0x54) = r184;
+        f32(frame.sp + 0x60) = r187;
+        Num r190 = f32(frame.sp);
+        Num r191 = f32(frame.sp + 0xC);
+        Num r192 = f32(frame.sp + 0x18);
+        Num r193 = f32(frame.sp + 4);
+        Num r196 = r190 * r163 + r191 * r169 + r192 * r187;
+        Num r197 = f32(frame.sp + 0x10);
+        Num r199 = f32(frame.sp + 0x1C);
+        Num r205 = r193 * r163 + r197 * r169 + r199 * r187;
+        Num r206 = f32(frame.sp + 8);
+        Num r207 = f32(frame.sp + 0x14);
+        Num r209 = f32(frame.sp + 0x20);
+        Num r215 = r206 * r163 + r207 * r169 + r209 * r187;
+        Num r216 = f32(frame.sp + 0x40);
+        f32(frame.sp + 0xC) = r190 * r156 + r191 * r176 + r192 * r184;
+        f32(frame.sp + 0x10) = r193 * r156 + r197 * r176 + r199 * r184;
+        f32(frame.sp + 0x14) = r206 * r156 + r207 * r176 + r209 * r184;
+        f32(frame.sp + 0x24) = f32(frame.sp + 0x24) + r196 * -2.0f;
+        f32(frame.sp) = -(r190 * r216 + r191 * r172 + r192 * r181);
+        f32(frame.sp + 4) = -(r193 * r216 + r197 * r172 + r199 * r181);
+        f32(frame.sp + 8) = -(r206 * r216 + r207 * r172 + r209 * r181);
+        f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + r205 * -2.0f;
+        f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + r215 * -2.0f;
+        f32(frame.sp + 0x18) = r196;
+        f32(frame.sp + 0x1C) = r205;
+        f32(frame.sp + 0x20) = r215;
+        call(f_0034D7D0, 0x210AA0, frame.sp);
+        call(f_00212C88, 0x210AA8);
+        call(f_0034E0F0, 0x210AB0, -2);
+        v6 = call(f_0034F710, 0x210AB8);
+    }
+    return ret(v6);
+}
+DECOMP_PORT(002105F8, 0)
+
+static void decomp_00210AE8(void) {
+    Frame frame(0x100);
+    i32(frame.sp + 4) = 0;
+    f32(frame.sp) = 1.0f;
+    f32(frame.sp + 0x10) = 1.0f;
+    f32(frame.sp + 0x20) = 1.0f;
+    i32(frame.sp + 8) = 0;
+    i32(frame.sp + 0xC) = 0;
+    i32(frame.sp + 0x14) = 0;
+    i32(frame.sp + 0x18) = 0;
+    i32(frame.sp + 0x1C) = 0;
+    i32(frame.sp + 0x24) = 0;
+    i32(frame.sp + 0x2C) = 0;
+    i32(frame.sp + 0x28) = 0;
+    f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) - 4.0f;
+    call(f_0034D8A0, 0x210B58, 0, 0, 0x100, 0x100);
+    call(f_0034D988, 0x210B60, 3);
+    call(f_0034D7D0, 0x210B68, frame.sp);
+    call(f_0034F8D0, 0x210B74, i32(0x3D1A84));
+    int32_t v39 = i32(0x4063E8);
+    u64(frame.sp + 0xD0) = u64(0x4063E0);
+    i32(frame.sp + 0xD8) = v39;
+    f32(frame.sp + 0x30) = -3.0f;
+    f32(frame.sp + 0x34) = 2.0f;
+    i32(frame.sp + 0x40) = -1;
+    i32(frame.sp + 0x44) = (int32_t)0xFF000000u;
+    i32(frame.sp + 0x38) = 0;
+    i32(frame.sp + 0x48) = 0;
+    i32(frame.sp + 0x4C) = 0;
+    u64(frame.sp + 0x50) = u64(frame.sp + 0x30);
+    u64(frame.sp + 0x58) = u64(frame.sp + 0x38);
+    u64(frame.sp + 0x60) = u64(frame.sp + 0x40);
+    u64(frame.sp + 0x68) = u64(frame.sp + 0x48);
+    u64(frame.sp + 0x70) = u64(frame.sp + 0x30);
+    u64(frame.sp + 0x78) = u64(frame.sp + 0x38);
+    u64(frame.sp + 0x80) = u64(frame.sp + 0x40);
+    u64(frame.sp + 0x88) = u64(frame.sp + 0x48);
+    f32(frame.sp + 0x88) = 1.0f;
+    f32(frame.sp + 0x70) = 3.0f;
+    u64(frame.sp + 0x90) = u64(frame.sp + 0x30);
+    u64(frame.sp + 0x98) = u64(frame.sp + 0x38);
+    u64(frame.sp + 0xA0) = u64(frame.sp + 0x40);
+    u64(frame.sp + 0xA8) = u64(frame.sp + 0x48);
+    f32(frame.sp + 0xAC) = 1.0f;
+    f32(frame.sp + 0x94) = -2.0f;
+    u64(frame.sp + 0xB0) = u64(frame.sp + 0x90);
+    u64(frame.sp + 0xB8) = u64(frame.sp + 0x98);
+    u64(frame.sp + 0xC0) = u64(frame.sp + 0xA0);
+    u64(frame.sp + 0xC8) = u64(frame.sp + 0xA8);
+    f32(frame.sp + 0xC8) = 1.0f;
+    f32(frame.sp + 0xB0) = 3.0f;
+    call(f_0034DB70, 0x210D10, frame.sp + 0x50, kKeep, frame.sp + 0xD0, 6);
+    return ret(call(f_0034F888, 0x210D18));
+}
+DECOMP_PORT(00210AE8, 0)
+
+static void decomp_00210D28(void) {
+    Frame frame(0x30);
+    call(f_00119290, 0x210D4C, 0x495C40);
+    Num r16 = f32(0x3F0FF4);
+    i32(0x495C38) = (int32_t)0xFFFF0000u;
+    f32(0x495C2C) = 0.78539824f;
+    f32(0x495C30) = r16;
+    i32(0x495C28) = 0x7F000000;
+    f32(0x495C34) = r16;
+    call(f_003A5FD0, 0x210DA0, 0x9B000, 0, 0x3C78);
+    i32(0x9B000) = 6;
+    i32(0x9B004) = 0x9D8;
+    return ret(0x9D8);
+}
+DECOMP_PORT(00210D28, 0)
+
 static void decomp_00210DC8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -204,6 +436,37 @@ static void decomp_00210E50(void) {
     return ret(self);
 }
 DECOMP_PORT(00210E50, 0)
+
+static void decomp_00210E90(void) {
+    const int32_t self = arg(0);
+    int32_t v1 = i32(self);
+    int32_t v3 = 0;
+    if (v1 == 6 || v1 == 4) v3 = i32(self + 4) == 0x9D8;
+    return ret(v3);
+}
+DECOMP_PORT(00210E90, 0)
+
+static void decomp_00210EC0(void) {
+    Frame frame(0x20);
+    const int32_t self = arg(0);
+    int32_t v11;
+    int32_t v6 = i32(0x3D1A98);
+    int32_t v7 = 0x3D1A98;
+    for (;;) {
+        if (v6 == 0) break;
+        if (i32(v7 + 4) == self) {
+            v11 = v7;
+            if (v6 != 0) return ret(v11);
+            break;
+        }
+        v7 += 0xC;
+        v6 = i32(v7);
+    }
+    call(f_00331DF0, 0x210F0C, 0x406338 /* "world: Can't map CarType %d" */, self);
+    v11 = v7;
+    return ret(v11);
+}
+DECOMP_PORT(00210EC0, 0)
 
 static void decomp_00210F20(void) {
     Frame frame(0x10);
@@ -243,10 +506,52 @@ static void decomp_00210FB8(void) {
 }
 DECOMP_PORT(00210FB8, 0)
 
+static void decomp_00210FD8(void) {
+    Frame frame(0x20);
+    const int32_t self = arg(0);
+    int32_t v4 = 0;
+    if (call(f_00211768, 0x210FEC, self) != 0) v4 = i32(0x495C78) != 0;
+    return ret(v4);
+}
+DECOMP_PORT(00210FD8, 0)
+
+static void decomp_00211010(void) {
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    int32_t v2 = i32(0x3DC978);
+    Num r18 = to_float(quotient(v2 * 0xEE, 0x280)) * 1.07f;
+    i32(self) = v2 - to_int(r18);
+    i32(b) = 0x40;
+    i32(c) = quotient(i32(0x3DC978) * 0xEE, 0x280);
+    int32_t v32 = i32(0x3DC97C);
+    i32(d) = quotient(v32, 0xA);
+    return ret_f(r18, quotient(v32, 0xA));
+}
+DECOMP_PORT(00211010, kDiffFloatRet)
+
 static void decomp_00211098(void) {
     return ret(i32(0x9B008));
 }
 DECOMP_PORT(00211098, 0)
+
+static void decomp_002110A8(void) {
+    i32(0x495C60) = 0;
+    return ret(0x490000);
+}
+DECOMP_PORT(002110A8, kDiffNoResult)
+
+static void decomp_002110B8(void) {
+    return ret(i32(0x495C60));
+}
+DECOMP_PORT(002110B8, 0)
+
+static void decomp_002110C8(void) {
+    i32(0x495C60) = 1;
+    return ret(1);
+}
+DECOMP_PORT(002110C8, kDiffNoResult)
 
 static void decomp_002110D8(void) {
     const int32_t self = arg(0);
@@ -261,6 +566,16 @@ static void decomp_002110D8(void) {
     return ret(v9);
 }
 DECOMP_PORT(002110D8, 0)
+
+static void decomp_00211128(void) {
+    const int32_t self = arg(0);
+    int32_t v2 = i32(0x495CAC);
+    int32_t v5 = v2 * 4 + i32(0x495CB4);
+    i32(v5) = self;
+    i32(0x495CAC) = v2 + 1;
+    return ret(v5);
+}
+DECOMP_PORT(00211128, 0)
 
 static void decomp_00211150(void) {
     return ret(0x9EC30);
@@ -365,6 +680,18 @@ static void decomp_00211378(void) {
 }
 DECOMP_PORT(00211378, 0)
 
+static void decomp_00211388(void) {
+    // reads register 2 on entry: v0
+    return;
+}
+DECOMP_PORT(00211388, 0)
+
+static void decomp_00211390(void) {
+    // reads register 2 on entry: v0
+    return;
+}
+DECOMP_PORT(00211390, 0)
+
 static void decomp_00211398(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -383,6 +710,11 @@ static void decomp_00211398(void) {
     return ret(v27);
 }
 DECOMP_PORT(00211398, kDiffNoResult)
+
+static void decomp_00211400(void) {
+    return ret(i32(0x495C90));
+}
+DECOMP_PORT(00211400, 0)
 
 static void decomp_00211410(void) {
     return ret(i32(0x495C48) + 0x10D0);
@@ -415,21 +747,49 @@ static void decomp_00211460(void) {
 }
 DECOMP_PORT(00211460, kDiffNoResult)
 
+static void decomp_00211498(void) {
+    return ret(i32(0x495C70));
+}
+DECOMP_PORT(00211498, 0)
+
+static void decomp_002114A8(void) {
+    return ret(-1);
+}
+DECOMP_PORT(002114A8, 0)
+
 static void decomp_002114B0(void) {
     return ret_f(f32(0x495C94), 0x490000);
 }
 DECOMP_PORT(002114B0, kDiffFloatRet)
+
+static void decomp_002114C0(void) {
+    return ret(i32(0x495C9C));
+}
+DECOMP_PORT(002114C0, 0)
 
 static void decomp_002114D0(void) {
     return ret_f(f32(i32(0x495C48)), 0x490000);
 }
 DECOMP_PORT(002114D0, kDiffFloatRet | kDiffNoResult)
 
+static void decomp_002114E0(void) {
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    i32(self * 4 + 0x495C78) = b;
+    return ret(0x495C78);
+}
+DECOMP_PORT(002114E0, kDiffNoResult)
+
 static void decomp_002114F8(void) {
     const int32_t self = arg(0);
     return ret(i32(self * 4 + 0x495C78));
 }
 DECOMP_PORT(002114F8, 0)
+
+static void decomp_00211510(void) {
+    return ret(1);
+}
+DECOMP_PORT(00211510, 0)
 
 static void decomp_00211518(void) {
     Frame frame(0x40);
@@ -459,6 +819,87 @@ static void decomp_00211590(void) {
     return ret(v7);
 }
 DECOMP_PORT(00211590, kDiffNoResult)
+
+static void decomp_002115C0(void) {
+    Frame frame(0x20);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    int32_t v14 = 0;
+    if (call(f_00330390, 0x2115E0, b, self, 0x3C78) != 0) {
+        v14 = 1;
+        if (call(f_00210E90, 0x2115F0, self) == 0) {
+            v14 = 0;
+        } else {
+            i32(setup_fix(self + 0x9D4)) = 0;
+        }
+    }
+    return ret(v14);
+}
+DECOMP_PORT(002115C0, 0)
+
+static void decomp_00211618(void) {
+    Frame frame(0x40);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    call(f_00210E50, 0x211638, self, kKeep, c);
+    int32_t v16 = call(f_0032F118, 0x211644, b);
+    i32(setup_fix(self + 0x9D8)) = v16;
+    if (v16 != -1 && (call(f_00330390, 0x21165C, v16, self, 0x3C78) == 0 || call(f_00210E90, 0x21166C, self) == 0)) {
+        call(f_00330790, 0x21167C, setup_fix(self + 0x9D8));
+        i32(setup_fix(self + 0x9D8)) = -1;
+    }
+    i32(setup_fix(self + 0x9D4)) = 1;
+    return ret(self);
+}
+DECOMP_PORT(00211618, kDiffNoResult)
+
+static void decomp_002116A8(void) {
+    Frame frame(0x30);
+    const int32_t self = arg(0);
+    int32_t v4 = 0;
+    int32_t v6 = call(f_0032EF80, 0x2116BC, self);
+    i32(frame.sp) = v6;
+    if (v6 != -1) {
+        int32_t v10 = call(f_001766E8, 0x2116D0);
+        if (v10 == 0) call(f_00176710, 0x2116E4);
+        call(f_00330268, 0x2116F8, i32(frame.sp), 0x9B000, 0x3C78);
+        call(f_00179B30, 0x211700, i32(frame.sp));
+        int32_t v29 = frame.sp;
+        if (v10 == 0) {
+            call(f_001766F8, 0x211710);
+            v29 = frame.sp;
+        }
+        v4 = 1;
+        call(f_00330790, 0x21171C, v29);
+    }
+    return ret(v4);
+}
+DECOMP_PORT(002116A8, kDiffNoResult)
+
+static void decomp_00211730(void) {
+    return ret(i32(0x495C90));
+}
+DECOMP_PORT(00211730, 0)
+
+static void decomp_00211740(void) {
+    Frame frame(0x10);
+    call(f_0020E7C0, 0x211750, 0);
+    i32(0x495C90) = 0;
+    return ret(0x490000);
+}
+DECOMP_PORT(00211740, kDiffNoResult)
+
+static void decomp_00211768(void) {
+    const int32_t self = arg(0);
+    int32_t v2 = self;
+    if (self < 0) v2 = i32(0x3D1A78);
+    int32_t v13 = 0;
+    int32_t v17 = i32(i32(0x495C48) + v2 * 0xE4 + 0x38);
+    if (i32(self * 4 + 0x495C78) > 0 && (v17 == 0 || v17 == 2 || v17 == 1 || v17 == 4 || v17 == 5)) v13 = 1;
+    return ret(v13);
+}
+DECOMP_PORT(00211768, 0)
 
 static void decomp_002117E8(void) {
     const int32_t self = arg(0);
@@ -538,6 +979,65 @@ static void decomp_002117F8(void) {
     return ret(v82);
 }
 DECOMP_PORT(002117F8, 0)
+
+static void decomp_002119F8(void) {
+    Frame frame(0x10);
+    return ret(call(f_00119290, 0x211A0C, 0x495D40));
+}
+DECOMP_PORT(002119F8, 0)
+
+static void decomp_00211A18(void) {
+    Frame frame(0x40);
+    call(f_003A7068, 0x211A54, 0x495CC0, 0x406428 /* "%d slow, %d scratch" */, i32(0x3D1AFC), i32(0x3D1B00));
+    int32_t v19 = i32(0x3D1B00);
+    i32(0x3D1AFC) = 0;
+    i32(0x3D1B00) = 0;
+    i32(0x3D1B04) = i32(0x3D1B04) + v19;
+    return ret(0x495CC0);
+}
+DECOMP_PORT(00211A18, 0)
+
+static void decomp_00211A90(void) {
+    Frame frame(0xA0);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const Num x0 = arg_f(0);
+    const Num x1 = arg_f(1);
+    int32_t v47;
+    int32_t v3 = i32(0x3D1AFC);
+    f32(self) = x0;
+    f32(self + 8) = x1;
+    i32(0x3D1AFC) = v3 + 1;
+    i16(frame.sp) = -1;
+    i16(frame.sp + 0x10) = -1;
+    if (call(f_00227950, 0x211AEC, self, b, c, frame.sp + 0x10) == 0) {
+        i16(frame.sp + 0x10) = -1;
+        v47 = 0;
+    } else {
+        int32_t v27 = call(f_00227830, 0x211AFC, frame.sp + 0x10);
+        int32_t v31 = call(f_00217220, 0x211B04);
+        Num r35 = f32(self + 4);
+        int32_t v36 = i32(c);
+        int32_t v40 = i32(b + 8);
+        u64(frame.sp + 0x20) = u64(b);
+        i32(frame.sp + 0x28) = v40;
+        if (call(f_00217240, 0x211B38, v27 & v31, self, b, c) == 0) {
+            f32(self + 4) = r35;
+        } else {
+            v47 = 1;
+            if (r35 < f32(self + 4)) return ret(v47);
+            f32(self + 4) = r35;
+        }
+        int32_t v49 = i32(frame.sp + 0x28);
+        u64(b) = u64(frame.sp + 0x20);
+        i32(b + 8) = v49;
+        i32(c) = v36;
+        v47 = 1;
+    }
+    return ret(v47);
+}
+DECOMP_PORT(00211A90, 0)
 
 static void decomp_00211BA8(void) {
     Frame frame(0xA0);
@@ -642,6 +1142,84 @@ static void decomp_00211D88(void) {
 }
 DECOMP_PORT(00211D88, kDiffFloatRet | kDiffNoResult)
 
+static void decomp_00211E58(void) {
+    Frame frame(0x80);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    const Num x0 = arg_f(0);
+    const Num x1 = arg_f(1);
+    int32_t v47;
+    int32_t v18 = i16(self);
+    f32(b) = x0;
+    f32(b + 8) = x1;
+    i16(frame.sp) = v18;
+    if (call(f_00227950, 0x211EA8, b, c, d, frame.sp) == 0) {
+        i16(frame.sp) = v18;
+        v47 = 0;
+    } else {
+        int32_t v27 = call(f_00227830, 0x211EB8, frame.sp);
+        int32_t v31 = call(f_00217220, 0x211EC0);
+        Num r35 = f32(b + 4);
+        int32_t v36 = i32(d);
+        int32_t v40 = i32(c + 8);
+        u64(frame.sp + 0x10) = u64(c);
+        i32(frame.sp + 0x18) = v40;
+        if (call(f_00217240, 0x211EF4, v27 & v31, b, c, d) == 0) {
+            f32(b + 4) = r35;
+        } else {
+            v47 = 1;
+            if (r35 < f32(b + 4)) return ret(v47);
+            f32(b + 4) = r35;
+        }
+        int32_t v49 = i32(frame.sp + 0x18);
+        u64(c) = u64(frame.sp + 0x10);
+        i32(c + 8) = v49;
+        i32(d) = v36;
+        v47 = 1;
+    }
+    return ret(v47);
+}
+DECOMP_PORT(00211E58, 0)
+
+static void decomp_00211F60(void) {
+    Frame frame(0x80);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    int32_t v45;
+    int32_t v18 = i16(self);
+    i16(frame.sp) = v18;
+    if (call(f_00227950, 0x211FA8, b, c, d, frame.sp) == 0) {
+        i16(frame.sp) = v18;
+        v45 = 0;
+    } else {
+        int32_t v25 = call(f_00227830, 0x211FB8, frame.sp);
+        int32_t v29 = call(f_00217220, 0x211FC0);
+        Num r33 = f32(b + 4);
+        int32_t v34 = i32(d);
+        int32_t v38 = i32(c + 8);
+        u64(frame.sp + 0x10) = u64(c);
+        i32(frame.sp + 0x18) = v38;
+        if (call(f_00217240, 0x211FF4, v25 & v29, b, c, d) == 0) {
+            f32(b + 4) = r33;
+        } else {
+            v45 = 1;
+            if (r33 < f32(b + 4)) return ret(v45);
+            f32(b + 4) = r33;
+        }
+        int32_t v47 = i32(frame.sp + 0x18);
+        u64(c) = u64(frame.sp + 0x10);
+        i32(c + 8) = v47;
+        i32(d) = v34;
+        v45 = 1;
+    }
+    return ret(v45);
+}
+DECOMP_PORT(00211F60, 0)
+
 static void decomp_00212060(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -673,6 +1251,35 @@ static void decomp_00212060(void) {
     return ret(v36);
 }
 DECOMP_PORT(00212060, 0)
+
+static void decomp_00212118(void) {
+    Frame frame(0x60);
+    const int32_t self = arg(0);
+    const Num x0 = arg_f(0);
+    const Num x1 = arg_f(1);
+    const int32_t part = i16(self);
+    f32(frame.sp + 0x10) = x0;
+    i16(frame.sp) = part;
+    f32(frame.sp + 0x14) = x1;
+    int32_t top = -1;
+    // The ground under a point, or the top of something that stands on it there.
+    Num ground = call_f(f_00227A18, 0x212154, frame.sp + 0x10, frame.sp);
+    if (i16(frame.sp) == -1) {
+        i16(frame.sp) = part;
+    } else {
+        f32(frame.sp + 0x20) = x0;
+        f32(frame.sp + 0x24) = ground;
+        f32(frame.sp + 0x28) = x1;
+        const int32_t here = call(f_00227830, 0x212174, frame.sp);
+        const int32_t mask = here & call(f_00217220, 0x21217C);
+        ground = f32(frame.sp + 0x24);
+        top = call(f_002173B0, 0x21218C, mask, frame.sp + 0x20);
+        if (top != 0 && ground < f32(frame.sp + 0x24)) return ret_f(f32(frame.sp + 0x24), top);
+        f32(frame.sp + 0x24) = ground;
+    }
+    return ret_f(ground, top);
+}
+DECOMP_PORT(00212118, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_002121D0(void) {
     Frame frame(0x80);
@@ -819,6 +1426,36 @@ static void decomp_00212600(void) {
 }
 DECOMP_PORT(00212600, 0)
 
+static void decomp_002126C0(void) {
+    Frame frame(0x60);
+    const int32_t self = arg(0);
+    const Num x0 = arg_f(0);
+    const Num x1 = arg_f(1);
+    int32_t v14 = i16(self);
+    f32(frame.sp) = x0;
+    f32(frame.sp + 4) = x1;
+    Num r18 = call_f(f_00227A18, 0x2126FC, frame.sp, self);
+    int32_t v20 = -1;
+    if (i16(self) == -1) {
+        i16(self) = v14;
+    } else {
+        f32(frame.sp + 0x10) = x0;
+        f32(frame.sp + 0x14) = r18;
+        f32(frame.sp + 0x18) = x1;
+        int32_t v22 = call(f_00227830, 0x21271C, self);
+        int32_t v26 = call(f_00217220, 0x212724);
+        Num r29 = f32(frame.sp + 0x14);
+        v20 = call(f_002173B0, 0x212734, v22 & v26, frame.sp + 0x10);
+        r18 = f32(frame.sp + 0x14);
+        if (v20 == 0 || !(r29 < r18)) {
+            f32(frame.sp + 0x14) = r29;
+            r18 = r29;
+        }
+    }
+    return ret_f(r18, v20);
+}
+DECOMP_PORT(002126C0, kDiffFloatRet | kDiffNoResult)
+
 static void decomp_00212778(void) {
     const int32_t self = arg(0);
     i16(self) = -1;
@@ -883,6 +1520,11 @@ static void decomp_002129D0(void) {
 }
 DECOMP_PORT(002129D0, kDiffNoResult)
 
+static void decomp_00212AB8(void) {
+    return tail(f_00214AE0);
+}
+DECOMP_PORT(00212AB8, 0)
+
 static void decomp_00212AC0(void) {
     return tail(f_00215790);
 }
@@ -920,11 +1562,65 @@ static void decomp_00212C68(void) {
 }
 DECOMP_PORT(00212C68, kDiffNoResult)
 
+static void decomp_00212C88(void) {
+    return tail(f_00214D20);
+}
+DECOMP_PORT(00212C88, kDiffNoResult)
+
+static void decomp_00212C90(void) {
+    Frame frame(0x40);
+    const int32_t self = arg(0);
+    int32_t v5 = self < 2;
+    Num r13 = call_f(f_002111D0, 0x212CB4, -1);
+    if (v5 == 0) {
+        call(f_00212C68, 0x212CC4, r13);
+        call(f_00214C98, 0x212CCC);
+    }
+    int32_t v23 = call(f_00212B58, 0x212CD4, r13);
+    if (v5 != 0) return ret(v23);
+    return tail(frame, f_00230D88);
+}
+DECOMP_PORT(00212C90, kDiffNoResult)
+
+static void decomp_00212D08(void) {
+    Frame frame(0x30);
+    Num r10 = call_f(f_002111D0, 0x212D24, -1);
+    call(f_00212C68, 0x212D30, r10);
+    call(f_00214C98, 0x212D38);
+    call(f_00212B58, 0x212D40, r10);
+    return tail(frame, f_00230D88);
+}
+DECOMP_PORT(00212D08, kDiffNoResult)
+
+static void decomp_00212D58(void) {
+    Frame frame(0x10);
+    Num r6 = call_f(f_002111D0, 0x212D68, -1);
+    return tail(frame, f_00212B58, r6);
+}
+DECOMP_PORT(00212D58, kDiffNoResult)
+
+static void decomp_00212D78(void) {
+    Frame frame(0x10);
+    return ret(call(f_00119290, 0x212D8C, 0x495D48));
+}
+DECOMP_PORT(00212D78, 0)
+
 static void decomp_00212D98(void) {
     f32(0x3D1B10) = 1.0733776f;
     return ret(0x3D0000);
 }
 DECOMP_PORT(00212D98, kDiffNoResult)
+
+// DrawDistanceGetFar
+static void decomp_00212DB0(void) {
+    return ret_f(f32(0x495D58), 0x490000);
+}
+DECOMP_PORT(00212DB0, kDiffFloatRet)
+
+static void decomp_00212DC0(void) {
+    return ret_f(f32(0x495D58), 0x490000);
+}
+DECOMP_PORT(00212DC0, kDiffFloatRet)
 
 static void decomp_00212DD0(void) {
     if (i32(0x3D1B0C) == 0) return ret(i32(0x495D64));
@@ -943,10 +1639,27 @@ static void decomp_00212E00(void) {
 }
 DECOMP_PORT(00212E00, 0)
 
+static void decomp_00212E10(void) {
+    return ret(i32(0x495D68));
+}
+DECOMP_PORT(00212E10, 0)
+
 static void decomp_00212E20(void) {
     return ret(i32(0x3D1B0C));
 }
 DECOMP_PORT(00212E20, 0)
+
+static void decomp_00212E30(void) {
+    i32(0x3D1B0C) = 0;
+    return ret(0x3D0000);
+}
+DECOMP_PORT(00212E30, 0)
+
+static void decomp_00212E40(void) {
+    i32(0x3D1B0C) = 1;
+    return ret(1);
+}
+DECOMP_PORT(00212E40, kDiffNoResult)
 
 static void decomp_00212E50(void) {
     const int32_t self = arg(0);
@@ -982,6 +1695,11 @@ static void decomp_00212F08(void) {
 }
 DECOMP_PORT(00212F08, kDiffNoResult)
 
+static void decomp_00212F10(void) {
+    return tail(f_002DD780);
+}
+DECOMP_PORT(00212F10, kDiffNoResult)
+
 static void decomp_00212F18(void) {
     Frame frame(0x30);
     int32_t v40;
@@ -1000,6 +1718,12 @@ static void decomp_00212F18(void) {
     return tail(frame, f_002E2E80, v40);
 }
 DECOMP_PORT(00212F18, kDiffNoResult)
+
+static void decomp_00212FC0(void) {
+    Frame frame(0x10);
+    return ret(call(f_00119290, 0x212FD4, 0x495D70));
+}
+DECOMP_PORT(00212FC0, 0)
 
 static void decomp_00212FE0(void) {
     const int32_t self = arg(0);

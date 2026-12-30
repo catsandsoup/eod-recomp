@@ -136,21 +136,18 @@ extern "C" void eod_visual_car_batch_write(VisualCarTraversal *cars, uint32_t ad
         MEM_SW(address, object);
 }
 
-extern "C" void f_0020F4A0_orig();
-extern "C" void f_0021C370_orig();
-
 extern "C" void f_0020F4A0() {
     VisualCarTraversal cars;
     if (cars.adaptive())
-        f_0020F4A0_cars(&cars);
+        port_0020F4A0_cars(&cars);
     else
-        f_0020F4A0_orig();
+        port_0020F4A0();
 }
 
 extern "C" void f_0021C370() {
     VisualCarTraversal cars;
     if (cars.adaptive())
-        f_0021C370_cars(&cars);
+        port_0021C370_cars(&cars);
     else
-        f_0021C370_orig();
+        port_0021C370();
 }

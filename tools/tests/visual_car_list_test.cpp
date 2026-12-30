@@ -1,4 +1,4 @@
-// Uses the recompiled 0x20F4A0, 0x218E68 and 0x21C370 consumers. Stubs record
+// Uses the passes of src/decomp/car_passes.cpp (0x20F4A0, 0x218E68, 0x21C370). Stubs record
 // their calls at the model, wheel, transform and queue boundaries.
 #include "ee.h"
 #include "visual_car_list.h"
@@ -12,6 +12,11 @@
 EEState g_ee{};
 uint8_t *g_ram;
 volatile int g_ee_irq_pending;
+int g_ee_irq_hold;
+uint8_t g_scratchpad[0x4000];
+VUState g_vu0{};
+extern "C" { uint32_t *g_ee_census = nullptr; }
+uint64_t platform_time_us() { return 0; }
 static unsigned current_player;
 static bool native_renderer = true;
 static unsigned wheel_calls;
@@ -21,7 +26,6 @@ static std::vector<uint32_t> queue_ops, transforms;
 extern "C" {
 void f_0020F4A0();
 void f_0021C370();
-void f_00218E68_orig();
 void ee_service_interrupts() { std::abort(); }
 uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 uint64_t ee_read64_slow(uint32_t) { std::abort(); }
@@ -87,9 +91,9 @@ static void run_view(uint32_t callback_object) {
     R[4].ud[0] = callback_object;
     VisualCarTraversal cars(true);
     if (cars.adaptive())
-        f_00218E68_cars(&cars);
+        port_00218E68_cars(&cars);
     else
-        f_00218E68_orig();
+        port_00218E68();
     check(queue_ops == std::vector<uint32_t>{0, 1, 2}, "one open and two flushes");
     check(R[29].ud[0] == 0x700000 && R[31].ud[0] == 0xCAFE00, "stack and RA restored");
     for (unsigned i = 16; i <= 23; ++i)

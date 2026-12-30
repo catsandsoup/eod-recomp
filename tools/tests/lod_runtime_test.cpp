@@ -35,12 +35,12 @@ extern "C" void f_0021C6E0_orig() { simulate_original(); }
 void diff_run(uint32_t, void (*)(), void (*original)(), unsigned) { original(); }
 void diff_add_exit_report(void (*)()) {}
 void eod_visual_car_select_lod_index() { std::abort(); }
-extern "C" void f_00218E68_orig() { simulate_original(); }
-extern "C" void f_0020F4A0_orig() { std::abort(); }
-extern "C" void f_0021C370_orig() { std::abort(); }
-extern "C" void f_00218E68_cars(VisualCarTraversal *) { std::abort(); }
-extern "C" void f_0020F4A0_cars(VisualCarTraversal *) { std::abort(); }
-extern "C" void f_0021C370_cars(VisualCarTraversal *) { std::abort(); }
+extern "C" void port_00218E68() { simulate_original(); }
+extern "C" void port_0020F4A0() { std::abort(); }
+extern "C" void port_0021C370() { std::abort(); }
+extern "C" void port_00218E68_cars(VisualCarTraversal *) { std::abort(); }
+extern "C" void port_0020F4A0_cars(VisualCarTraversal *) { std::abort(); }
+extern "C" void port_0021C370_cars(VisualCarTraversal *) { std::abort(); }
 namespace native { bool enabled() { return false; } }
 bool diff_in_original_side() { return false; }
 extern "C" void f_0034E308_orig() { simulate_original(); }

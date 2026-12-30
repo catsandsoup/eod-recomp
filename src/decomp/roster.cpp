@@ -3,21 +3,21 @@
 #include "port.h"
 
 extern "C" {
-void f_00128AF0(void), f_0012A550(void), f_0012A608(void), f_0012BEB8(void), f_0012C0B0(void), f_0012F4F0(void);
 void f_00119290(void), f_0011B960(void), f_0011C7B0(void), f_0011DC10(void), f_0011DC30(void), f_0011DC70(void), f_0011E010(void);
-void f_00120A78(void), f_001252C0(void), f_00125388(void), f_00128940(void), f_00128958(void), f_00128A30(void), f_00129210(void);
-void f_00129260(void), f_00129338(void), f_00129558(void), f_00129B30(void), f_00129CD8(void), f_0012A1A0(void), f_0012A220(void);
-void f_0012A270(void), f_0012A280(void), f_0012A2D8(void), f_0012A460(void), f_0012A560(void), f_0012AEF0(void), f_0012C580(void);
-void f_0012C940(void), f_0012CF00(void), f_0012D028(void), f_0012D3F8(void), f_0012D678(void), f_0012D6D0(void), f_0012DB48(void);
-void f_0012DB78(void), f_0012DC30(void), f_0012DC38(void), f_0012DC50(void), f_0012DC58(void), f_0012DF20(void), f_0012E030(void);
-void f_0012E540(void), f_0012E5E0(void), f_0012E7D0(void), f_00131460(void), f_001326F8(void), f_00132720(void), f_00134D60(void);
-void f_00134DD0(void), f_00164050(void), f_00164218(void), f_00164318(void), f_00173C68(void), f_00201728(void), f_0029DC50(void);
-void f_0029DD80(void), f_0029E138(void), f_002CBCC8(void), f_002D5EB0(void), f_002D5FC8(void), f_002DD1C8(void), f_002DE250(void);
-void f_002E03C8(void), f_002E1BB0(void), f_002E27E8(void), f_002E27F0(void), f_002E2EC8(void), f_002E41E0(void), f_002E41F0(void);
-void f_002E4280(void), f_00331DF0(void), f_00331E48(void), f_00335CE0(void), f_00335CE8(void), f_00335CF0(void), f_00337718(void);
-void f_00337820(void), f_00337898(void), f_00338398(void), f_00355290(void), f_0038F858(void), f_0039C750(void), f_003A0C58(void);
-void f_003A3CC8(void), f_003A52C8(void), f_003A5FD0(void), f_003A6130(void), f_003A7068(void), f_003A70E0(void), f_003A72D8(void);
-void f_003A7648(void), f_003A778C(void), f_003A78A0(void), f_003A7C70(void), f_003A9110(void), f_003A9130(void);
+void f_00120A78(void), f_001252C0(void), f_00125388(void), f_00128940(void), f_00128958(void), f_00128A30(void), f_00128AF0(void);
+void f_00129210(void), f_00129260(void), f_00129338(void), f_00129558(void), f_00129B30(void), f_00129CD8(void), f_0012A1A0(void);
+void f_0012A220(void), f_0012A270(void), f_0012A280(void), f_0012A2D8(void), f_0012A460(void), f_0012A550(void), f_0012A560(void);
+void f_0012A608(void), f_0012AEF0(void), f_0012BEB8(void), f_0012C0B0(void), f_0012C580(void), f_0012C940(void), f_0012CF00(void);
+void f_0012D028(void), f_0012D3F8(void), f_0012D678(void), f_0012D6D0(void), f_0012DB48(void), f_0012DB78(void), f_0012DC30(void);
+void f_0012DC38(void), f_0012DC50(void), f_0012DC58(void), f_0012DF20(void), f_0012E030(void), f_0012E540(void), f_0012E5E0(void);
+void f_0012E7D0(void), f_0012F4F0(void), f_00131460(void), f_001326F8(void), f_00132720(void), f_00134D60(void), f_00134DD0(void);
+void f_00164050(void), f_00164218(void), f_00164318(void), f_00173C68(void), f_00201728(void), f_0029DC50(void), f_0029DD80(void);
+void f_0029E138(void), f_002CBCC8(void), f_002D5EB0(void), f_002D5FC8(void), f_002DD1C8(void), f_002DE250(void), f_002E03C8(void);
+void f_002E1BB0(void), f_002E27E8(void), f_002E27F0(void), f_002E2EC8(void), f_002E41E0(void), f_002E41F0(void), f_002E4280(void);
+void f_00331DF0(void), f_00331E48(void), f_00335CE0(void), f_00335CE8(void), f_00335CF0(void), f_00337718(void), f_00337820(void);
+void f_00337898(void), f_00338398(void), f_00355290(void), f_0038F858(void), f_0039C750(void), f_003A0C58(void), f_003A3CC8(void);
+void f_003A52C8(void), f_003A5FD0(void), f_003A6130(void), f_003A7068(void), f_003A70E0(void), f_003A72D8(void), f_003A7648(void);
+void f_003A778C(void), f_003A78A0(void), f_003A7C70(void), f_003A9110(void), f_003A9130(void);
 }
 
 using namespace decomp_lang;

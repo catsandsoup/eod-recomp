@@ -689,8 +689,8 @@ if(BUILD_TESTING)
     set_tests_properties(NativeTextureUploadProducer PROPERTIES ENVIRONMENT "EOD_NATIVE_TEXTURE_UPLOAD=1")
 
     add_executable(eod_visual_car_list_test tools/tests/visual_car_list_test.cpp
-      src/visual_car_list.cpp ${EOD_VISUAL_CAR_TEST_SOURCES})
-    target_include_directories(eod_visual_car_list_test PRIVATE runtime runtime/include)
+      src/visual_car_list.cpp src/decomp/car_passes.cpp runtime/core/diff_harness.cpp runtime/core/mmi.c ${EOD_VISUAL_CAR_TEST_SOURCES})
+    target_include_directories(eod_visual_car_list_test PRIVATE runtime runtime/include src)
     add_test(NAME VisualCarListNative COMMAND eod_visual_car_list_test)
     add_test(NAME VisualCarListOriginal COMMAND eod_visual_car_list_test original)
     add_test(NAME VisualCarListDiff COMMAND eod_visual_car_list_test diff)
