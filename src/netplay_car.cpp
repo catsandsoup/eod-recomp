@@ -319,9 +319,12 @@ State Remote::sample(float tick) const {
                 const float h = span / 60.f, t2 = t * t, t3 = t2 * t;
                 for (int i = 0; i < 3; ++i) {
                     const float a = prev->s.pose[9 + i], b = e.s.pose[9 + i];
-                    // Skip a gap the velocities do not explain, such as a hard hit in between.
-                    if (std::fabs(b - a - .5f * h * (prev->s.vel[i] + e.s.vel[i])) > .5f) continue;
+                    // The speed is always that of the way shown. Halfway between two reports it would otherwise belong to a hit
+                    // that has not happened yet: a standing car had speed, and the spring in advance() fought it.
+                    // Straight on through a gap the velocities do not explain, such as a hard hit in between.
+                    if (std::fabs(b - a - .5f * h * (prev->s.vel[i] + e.s.vel[i])) > .5f) { o.vel[i] = (b - a) / h; continue; }
                     o.pose[9 + i] = a + (b - a) * (3 * t2 - 2 * t3) + h * (prev->s.vel[i] * (t3 - 2 * t2 + t) + e.s.vel[i] * (t3 - t2));
+                    o.vel[i] = (b - a) * 6 * (t - t2) / h + prev->s.vel[i] * (3 * t2 - 4 * t + 1) + e.s.vel[i] * (3 * t2 - 2 * t);
                 }
             }
             return o;
@@ -378,11 +381,15 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     // spring at every size of error: a gain that changed with the distance made cars shake by a centimetre and a degree.
     constexpr float kDt = 1.f / 60.f;
     const bool held = stalled() || head_ - float(ring_.back().tick) >= kExtrapolateMax;   // the target stands still from here on
+    // Between two reports the way is known: a sudden change of speed there is a hit, and it shows as one. Only past the
+    // newest report is it a guess, and what the next report corrects is smoothed.
+    const bool known = !held && head_ <= float(ring_.back().tick), hit = known && known_;
+    known_ = known;
     State moved = shown_;
     for (int i = 0; i < 3; ++i) {
-        // A new snapshot corrects the speed in one step: hand the jump to the spring, so the car changes speed smoothly.
+        // A corrected guess: hand the jump to the spring, so the car changes speed smoothly.
         const float vel = held ? 0.f : target.vel[i], ang = held ? 0.f : target.ang[i];
-        fix_vel_[i] += path_vel_[i] - vel; fix_turn_[i] += path_turn_[i] - ang;
+        if (!hit) { fix_vel_[i] += path_vel_[i] - vel; fix_turn_[i] += path_turn_[i] - ang; }
         moved.vel[i] = path_vel_[i] = vel; moved.ang[i] = path_turn_[i] = ang;
     }
     State out = extrapolate(moved, kDt);
@@ -403,6 +410,7 @@ State Remote::advance(int buffer_ms, float proximity, unsigned rtt_ms) {
     out.handbrake = target.handbrake; out.gear = target.gear;
     out.damage = target.damage;
     out.damage_stage = target.damage_stage;
+    { Trace &q = trace[traced++ % 8]; q = {head_, float(ring_.back().tick), ring_.size() > 1 ? float(ring_[ring_.size() - 2].tick) : 0, {target.pose[9], target.pose[11]}, {target.vel[0], target.vel[2]}, {out.pose[9], out.pose[11]}, {fix_vel_[0], fix_vel_[2]}, held}; }
     shown_ = out;
     return shown_;
 }

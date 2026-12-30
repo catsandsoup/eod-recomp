@@ -310,6 +310,9 @@ static void step() {
             }
             l.still = speed > 3.f && moved < .2f * speed / 60.f ? l.still + 1 : 0;
             c.frozen += l.still == 4;   // one step is a car meeting a wall
+            if (l.still == 4) fprintf(stderr, "[motion] frozen slot %d tick %u %s speed %.1f moved %.3f at %.1f %.1f %.1f up %.2f vel %.1f %.1f %.1f was %.3f %.3f\n", int(slot), tick, c.remote ? "remote" : "own",
+                speed, moved * 60.f, s.pose[9], s.pose[10], s.pose[11], s.pose[4], s.vel[0], s.vel[1], s.vel[2], std::hypot(l.x[0] - l.x[1], l.z[0] - l.z[1]) * 60.f, std::hypot(l.x[1] - l.x[2], l.z[1] - l.z[2]) * 60.f);
+            if (l.still == 4) netplay::session().trace_remote(int(slot));
             c.turn_hops += turn_hop > kTurnHop;
             c.worst_turn = std::max(c.worst_turn, turn_hop);
         }

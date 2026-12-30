@@ -1057,7 +1057,9 @@ struct Session::Impl {
         if (spectator) for (size_t i = 0; i < roster.size(); ++i) if (roster[i].rear == my_id) return int(i);
         return -1;
     }
+    bool drives_rear() const { const int front = rear_slot(); return front >= 0 && drives(size_t(front)); }
     void rear_step();
+    void hear_chain(uint8_t kind, Reader &r, uint8_t sender, uint64_t t, bool in_event);
     bool rear_drives(uint32_t car);
     uint32_t watch_tick = 0; float watch_clock = 0;   // the host's race when it let us in
     int seat = -1;                              // the car on this computer's controller: my_slot, or the host's for a watcher
@@ -1065,7 +1067,7 @@ struct Session::Impl {
     int watch_step = 0; uint64_t watch_moved = 0;
     int watching = -1;   // the car the camera follows after the finish
     bool can_ask_to_watch(bool in_event) const { return role == Role::Guest && !in_event && !pending_start && !abort_requested && waiting_event && waiting_event == event_id && !watch_wanted && maps.offer.hash == maps.verified && guest_mods.ready(); }
-    bool can_watch(bool in_event) const { return in_event && bound && go && !abort_requested && !result_until && local_finish != EventFinishState::Active; }
+    bool can_watch(bool in_event) const { return in_event && bound && go && !abort_requested && !result_until && local_finish != EventFinishState::Active && !drives_rear(); }
     bool phase_ending(bool in_event) const { return in_event && bound && go; }
     void describe_ending(game_frontend::Ending &out) const;
     void sync_voice() {
@@ -1401,7 +1403,7 @@ struct Session::Impl {
             return "AI Driver " + std::to_string(slot + 1);
         }
         const std::string front = person(owner), behind = roster[slot].rear == 0xFF ? std::string{} : person(roster[slot].rear);
-        return behind.empty() ? front : front + " + " + behind;
+        return behind.empty() ? front : front.empty() ? behind : front + " + " + behind;   // the one in front left
     }
     std::string person(uint8_t id) const {
         if (role == Role::Host) { if (!id) return name; const auto it = peers.find(id); return it != peers.end() ? it->second.name : std::string{}; }
@@ -3955,7 +3957,9 @@ void Session::poll() {
             auto it = d.peers.find(sender);
             if (it == d.peers.end() || !it->second.alive || !same_addr(it->second.addr, from)) continue;
             Peer &p = it->second;
-            if(kind==design_offer::kRequest){
+            if (kind == K_TOWED || kind == K_PEDALS) {
+                if (p.waiting_event != d.event_id || p.rear) d.hear_chain(kind, r, sender, t, in_event_);
+            } else if(kind==design_offer::kRequest){
                 design_offer::Offer offer;
                 if(!in_event_&&!d.pending_start&&p.phase==P_LOBBY&&design_offer::get(r,offer)&&offer.sender==p.id)
                     d.enqueue_design_delivery(std::move(offer),p.identity,t);
@@ -4728,26 +4732,8 @@ void Session::poll() {
                     if (car.state != EventFinishState::Active || !driver || (driver & 3) || driver > EE_RAM_SIZE - 0x44 || car.laps >= laps) continue;
                     if (ee_r32(driver + 0x40) < car.laps + 1u) ee_w32(driver + 0x40, car.laps + 1u);
                 }
-            } else if (kind == K_TOWED) {
-                const uint32_t id = r.u32(), tick = r.u32();
-                if (!r.ok || id != d.event_id || !in_event_ || !d.bound || !d.go || d.abort_requested) continue;
-                while (r.p < r.e) {
-                    netplay_towed::Row row;
-                    if (!netplay_towed::get(r, row) || row.slot >= d.roster.size() || (sender != 0 && d.roster[row.slot].owner != sender)) break;
-                    if (int(row.slot) != d.my_slot || d.role == Impl::Role::Guest) d.towed_follower.hear(tick, row);
-                }
-            } else if (kind == K_PEDALS) {
-                const uint32_t id = r.u32(), tick = r.u32(), slot = r.u8();
-                netplay_towed::Pedals pedals;
-                if (!netplay_towed::get(r, pedals) || r.p != r.e || id != d.event_id || !in_event_ || !d.bound || !d.go || d.abort_requested || slot >= d.roster.size() ||
-                    (sender != 0 && d.roster[slot].rear != sender)) continue;
-                Impl::Rear &rear = d.rear_pedals[static_cast<uint8_t>(slot)];
-                if (rear.at && tick <= rear.tick && t - rear.at < netplay_towed::kPedalsLastUs) continue;
-                rear = {pedals, tick, t};
-                if (d.role == Impl::Role::Host) if (const auto front = d.peers.find(d.roster[slot].owner); front != d.peers.end() && front->second.alive && front->second.waiting_event != d.event_id) {
-                    Writer w; w.u32(id); w.u32(tick); w.u8(slot); netplay_towed::put(w, pedals);
-                    d.send_to(front->second.addr, K_PEDALS, 0, w);
-                }
+            } else if (kind == K_TOWED || kind == K_PEDALS) {
+                d.hear_chain(kind, r, sender, t, in_event_);
             } else if (kind == K_REFEREE) {
                 const uint32_t id = r.u32(), tick = r.u32(), total = r.u16(), page = r.u8();
                 if (!r.ok || sender != 0 || id != d.event_id || !in_event_ || !d.bound || !d.go || d.abort_requested || d.result_until) continue;
@@ -5488,6 +5474,7 @@ std::string Session::strip() const {
         return d_->role == Impl::Role::None ? "Leaving the event..." : "Returning to the lobby...";
     if (!d_->strip.empty()) return d_->strip;
     if (!in_event_ || event_results()) return {};
+    if (d_->drives_rear() && !d_->finish_countdown) return {};   // no car of his own, but he races
     if (const eve::State &s = d_->evening.state; d_->go && (s.stage == eve::Stage::Waiting || s.stage == eve::Stage::Starting)) {
         if (s.stage == eve::Stage::Starting) return "The race starts now";
         if (!s.deadline_ms) return "Waiting for players";
@@ -5731,10 +5718,19 @@ void Session::Impl::send_live(uint64_t t) {
     if (!go || !bound || t < live_next) return;
     live_next = t + 1000000;
     if (std::none_of(peers.begin(), peers.end(), [&](const auto &kv) { return kv.second.alive && kv.second.waiting_event == event_id; })) return;
-    Writer w; w.u32(event_id); w.u8(uint32_t(roster.size())); w.u8(std::min(ee_r32(0x0048501C), 255u));
-    const size_t rows = std::min(standings.size(), kLiveRows);
+    Writer w; w.u32(event_id); w.u8(uint32_t(roster.size())); w.u8(ranks_on_track() ? std::min(ee_r32(0x0048501C), 255u) : 0);
+    // An event without places on the track has no order: people first, then who is still in. The list also lets them watch.
+    std::vector<Standing> cars = standings;
+    if (cars.empty()) {
+        for (size_t i = 0; i < roster.size(); ++i) { Standing car{}; car.slot = uint8_t(i); car.state = native_outcome(uint32_t(i), completion_mode); cars.push_back(car); }
+        std::stable_sort(cars.begin(), cars.end(), [&](const Standing &a, const Standing &b) {
+            const auto key = [&](const Standing &c) { return (roster[c.slot].owner == 0xFF ? 2 : 0) + (c.state != EventFinishState::Active); };
+            return key(a) < key(b);
+        });
+    }
+    const size_t rows = std::min(cars.size(), kLiveRows);
     w.u8(uint32_t(rows));
-    for (size_t i = 0; i < rows; ++i) { w.str(driver_name_of(standings[i].slot), kMaxResultName); w.u8(standings[i].laps); w.u8(uint32_t(standings[i].state)); }
+    for (size_t i = 0; i < rows; ++i) { w.str(driver_name_of(cars[i].slot), kMaxResultName); w.u8(cars[i].laps); w.u8(uint32_t(cars[i].state)); }
     for (const auto &[id, p] : peers) if (p.alive && p.waiting_event == event_id) send_to(p.addr, K_LIVE, 0, w);
 }
 // The game gives the computer drivers new names for every race; an Eve keeps those of its first, on every screen.
@@ -5823,6 +5819,7 @@ void Session::Impl::describe_ending(game_frontend::Ending &out) const {
     out.watching_slot = watching;
     out.watching_name = watching >= 0 ? driver_name_of(static_cast<uint8_t>(watching)) : std::string{};
     out.spectator = spectator;
+    out.rear_of = drives_rear() ? rear_slot() : -1;
     out.skip_votes = skip_votes; out.skip_needed = skip_needed;
     const auto seconds = [&](uint64_t until) { return until > now ? (until - now) / 1e6f : 0.f; };
     if (abort_requested) out.stage = Stage::Returning;
@@ -5830,7 +5827,7 @@ void Session::Impl::describe_ending(game_frontend::Ending &out) const {
         out.stage = result_until <= now + kReturningUs ? Stage::Returning : Stage::Results;
         out.seconds_left = seconds(result_until);
         out.next = "Back to the lobby";
-    } else if (local_finish != EventFinishState::Active) {
+    } else if (local_finish != EventFinishState::Active && !drives_rear()) {
         out.stage = Stage::IFinished;
         out.seconds_left = finish_countdown ? seconds(finish_countdown) : -1.f;
         out.next = "Results";
@@ -6224,7 +6221,12 @@ void Session::race_frame() {
     if (const int front = d.rear_slot(); front >= 0 && d.drives(front)) {   // his own car, behind the others in the car table
         d.watch_step = 0; d.watching = front;
         for (const auto &link : d.towed) if (int(link.slot) == front) for (uint32_t k = 0; k < battle_layout::kParticipantWords; ++k)
-            if (ee_r32(battle_layout::kParticipantTable + 4 * k) == link.car) { ee_w32(0x0048CB80 + 0x20, k); break; }
+            if (ee_r32(battle_layout::kParticipantTable + 4 * k) == link.car) {
+                ee_w32(0x0048CB80 + 0x20, k);
+                // His dashboard: laps, place, time and warnings (record +0xC to the name at +0xB8) are the pair's; a pulled car has none.
+                if (const uint32_t info = ee_r32(0x00495D80)) for (uint32_t at = 0xC; at < 0xB8; at += 4) ee_w32(info + k * 0x12C + at, ee_r32(info + uint32_t(front) * 0x12C + at));
+                break;
+            }
     } else if (d.spectator && (d.watching < 0 || !d.drives(d.watching)) && !d.watch_step && now - d.watch_moved > 4000000) d.watch_step = 1;
     if (const int step = std::exchange(d.watch_step, 0)) { d.watch(step); d.watch_moved = now; }
     watch_camera::run(d.can_watch(true), d.spectator);
@@ -7176,6 +7178,30 @@ void Session::Impl::rear_step() {
     Writer w; w.u32(event_id); w.u32(tick); w.u8(static_cast<uint32_t>(front)); netplay_towed::put(w, p);
     send_to(host_addr, K_PEDALS, my_id, w);
 }
+// Both sides hear about chains: a guest from the host (sender 0), the host from the guest whose pair or pedals they are.
+void Session::Impl::hear_chain(uint8_t kind, Reader &r, uint8_t sender, uint64_t t, bool in_event) {
+    const uint32_t id = r.u32(), sent = r.u32();
+    if (!r.ok || id != event_id || !in_event || !bound || !go || abort_requested) return;
+    if (kind == K_TOWED) {
+        while (r.p < r.e) {
+            netplay_towed::Row row;
+            if (!netplay_towed::get(r, row) || row.slot >= roster.size() || (sender != 0 && roster[row.slot].owner != sender)) return;
+            if (int(row.slot) != my_slot || role == Role::Guest) towed_follower.hear(sent, row);
+        }
+        return;
+    }
+    const uint32_t slot = r.u8();
+    netplay_towed::Pedals pedals;
+    if (!netplay_towed::get(r, pedals) || r.p != r.e || slot >= roster.size() || (sender != 0 && roster[slot].rear != sender)) return;
+    Rear &rear = rear_pedals[static_cast<uint8_t>(slot)];
+    if (rear.at && sent <= rear.tick && t - rear.at < netplay_towed::kPedalsLastUs) return;
+    rear = {pedals, sent, t};
+    if (role != Role::Host) return;
+    if (const auto front = peers.find(roster[slot].owner); front != peers.end() && front->second.alive && front->second.waiting_event != event_id) {
+        Writer w; w.u32(id); w.u32(sent); w.u8(slot); netplay_towed::put(w, pedals);
+        send_to(front->second.addr, K_PEDALS, 0, w);
+    }
+}
 bool Session::Impl::rear_drives(uint32_t car) {
     if (rear_pedals.empty()) return false;
     for (const auto &link : towed) if (link.car == car) {
@@ -7211,6 +7237,12 @@ void Session::Impl::towed_send() {
     for (const auto &kv : peers) if (sees(kv.second)) send_to(kv.second.addr, K_TOWED, 0, w);
 }
 
+void Session::trace_remote(int slot) const {
+    const auto it = d_->remote.find(static_cast<uint8_t>(slot));
+    if (it == d_->remote.end()) return;
+    for (unsigned i = 0; i < 8; ++i) { const auto &q = it->second.trace[(it->second.traced + i) % 8];
+        std::fprintf(stderr, "[trace] slot %d head %.1f newest %.0f before %.0f told %.3f %.3f vel %.1f %.1f shown %.3f %.3f fix %.1f %.1f held %d\n", slot, q.head, q.newest, q.before, q.told[0], q.told[1], q.told_vel[0], q.told_vel[1], q.shown[0], q.shown[1], q.fix[0], q.fix[1], q.held); }
+}
 // After every world step. Host: the score goes out ten times a second. Guest: it is held against the score kept here.
 void Session::Impl::referee_step() {
     const uint32_t type = ee_r32(kNativeEventType);

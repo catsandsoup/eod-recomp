@@ -47,6 +47,7 @@ struct Ending {
     int watching_slot = -1;           // the car the camera follows, -1 = my own
     std::string watching_name;
     bool can_watch = false;           // Command::WatchNext
+    int rear_of = -1;                 // chain race for pairs: drives the car behind this one
     int skip_votes = 0, skip_needed = 0;   // Command::SkipResults
     std::string next;                 // what follows
     bool spectator = false;           // came to watch: has no car in this race

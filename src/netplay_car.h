@@ -94,6 +94,7 @@ public:
     float delay_ticks(int buffer_ms) const;        // how far a distant car is shown behind its sender
     // The sender's tick on this machine's step clock, with arrival jitter removed.
     uint32_t local_tick(uint32_t sender_tick, uint32_t local_now) const;
+    struct Trace { float head, newest, before, told[2], told_vel[2], shown[2], fix[2]; bool held; } trace[8] = {}; unsigned traced = 0;
     float jitter() const { return jitter_; }       // steps the latest packets came late
     float newest_tick() const { return ring_.empty() ? 0.f : (float)ring_.back().tick; }
 private:
@@ -103,6 +104,7 @@ private:
     uint32_t steps_ = 0;                           // local world steps, the clock arrivals are measured on
     float offset_ = 0, jitter_ = 0, spacing_ = 2;  // sender tick minus local step; lateness; gap between snapshots
     unsigned steps_since_sample_ = 0;
+    bool known_ = false;                           // the last step lay between two reports
     bool head_init_ = false, shown_init_ = false, clock_ = false;
     bool warp_gen_init_ = false;
     uint8_t warp_gen_ = 0;
@@ -112,7 +114,7 @@ private:
     void rest_springs() {
         for (int i = 0; i < 3; ++i) { fix_vel_[i] = fix_turn_[i] = 0; path_vel_[i] = shown_.vel[i]; path_turn_[i] = shown_.ang[i]; }
     }
-    void restart_timeline() { ring_.clear(); head_init_ = clock_ = false; jitter_ = 0; spacing_ = 2; }
+    void restart_timeline() { ring_.clear(); known_ = head_init_ = clock_ = false; jitter_ = 0; spacing_ = 2; }
     State sample(float tick) const;
 };
 }  // namespace netplay_car

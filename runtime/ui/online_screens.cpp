@@ -973,8 +973,8 @@ class Online final : public ScreenPage {
         for (int i = 0; i < n; ++i) {
             const auto &c = e.live[size_t(i)];
             const float y = top.y + head + row * (float(i) + 0.5f);
-            const float right = fit(kBody, b.x + b.w - 24, y, b.w * 0.3f, c.finished ? kGood : kGrey, c.finished ? "Finished" : c.out ? "Out" : plural(c.laps, "lap", "laps"), 1);
-            fit(kStrong, b.x + 28, y, b.w - right - 80, kText, std::to_string(i + 1) + "  " + c.name);
+            const float right = fit(kBody, b.x + b.w - 24, y, b.w * 0.3f, c.finished ? kGood : kGrey, c.finished ? "Finished" : c.out ? "Out" : e.live_laps ? plural(c.laps, "lap", "laps") : "In", 1);
+            fit(kStrong, b.x + 28, y, b.w - right - 80, kText, (e.live_laps ? std::to_string(i + 1) + "  " : "") + c.name);
         }
         if (talk) chat_under(b, top, row, head);
     }

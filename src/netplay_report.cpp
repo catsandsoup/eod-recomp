@@ -18,6 +18,7 @@ std::string report_json() {
                 {"public", s.public_lobby}, {"friends_only", s.friends_only}, {"password", !s.password.empty() || s.password_kept}, {"locked", s.room_locked}, {"late_join", s.late_join}};
     out["cars"] = cars(s.lobby_ai_count);
     out["can_watch"] = s.can_watch;
+    if (s.ending.rear_of >= 0) out["rear_of"] = s.ending.rear_of;   // the front car of the pair
     if (s.ending.can_watch) out["watching"] = {{"spectator", s.ending.spectator}, {"slot", s.ending.watching_slot}, {"camera", watch_camera::name()}, {"still_racing", s.ending.still_racing}};
     Json rules = Json::object();
     for (const auto &o : s.options) rules[o.id] = o.value;

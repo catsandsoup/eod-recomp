@@ -85,6 +85,7 @@ public:
     int own_slot() const;                         // the grid seat of the driver here, -1 outside an event
     float results_seconds_left() const;
     int host_seat() const;
+    void trace_remote(int slot) const;
     bool rear_drives(uint32_t car);                             // the host's own car, -1 when it has none
     bool player_seat(uint32_t slot) const;             // a person drives this car, on whichever computer
     int last_man_out(uint32_t slot) const;             // netplay_hooks::last_man_out

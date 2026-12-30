@@ -1,7 +1,9 @@
-// The hardest computer drivers (Legend) in every event, and drivers told to hunt whoever leads (match_rules::Rules).
+// What a better computer driver does (Veteran, Champ, Legend) in every event, and drivers told to hunt whoever leads (match_rules::Rules).
 // The event's own driver keeps the car: it knows the racing line and the job. This takes the wheel for a moment:
 //   to miss a wreck, a chicken or a car that stands in the way, which the original drivers never look for;
 //   to ram whoever hit this car, or the leader, as long as he is in reach.
+// Rookie and Pro drive as the game made them. A Veteran sees trouble late and lets a hit go; a Champ sees it in time and pays
+// back for a short while; a Legend looks furthest and forgets nothing.
 // Capture the Flag was made for two people and has no drivers at all: there these play the whole match, at any level.
 // Runs offline and on the host, like every computer driver.
 #include "battle_driver.h"
@@ -25,7 +27,9 @@ namespace race_drivers {
 namespace {
 constexpr uint32_t kSimTime = 0x003CDACCu, kReferee = 0x003CF194u, kStarted = 0x003CF198u, kLaps = 0x0048501Cu, kGateA = 0x0044744Cu, kGateB = 0x00447454u;
 constexpr size_t kCars = battle_layout::kMaxCars;
-constexpr ai::Traits kLegend{0.85f, 0.45f, 0.55f, 1.0f, 1.0f};
+constexpr ai::Traits kLevel[] = {{0.6f, 0.5f, 0.5f, 0.4f, 0.0f}, {0.7f, 0.45f, 0.5f, 0.75f, 0.35f}, {0.85f, 0.45f, 0.55f, 1.0f, 1.0f}};
+// Veteran 3, Champ 4, Legend 5; null: the event's own drivers do as they always did.
+const ai::Traits *level() { const int d = match_rules::active().difficulty; return d >= 3 && d <= 5 ? &kLevel[d - 3] : nullptr; }
 constexpr float kPatience = 7, kRest = 4;            // seconds after one enemy, and back in the race
 constexpr float kNear = 45;                          // metres a race driver leaves his line for
 
@@ -100,7 +104,7 @@ void step() {
     State &s = S();
     const match_rules::Rules &rules = match_rules::active();
     find_bases(s);
-    s.on = (rules.difficulty == 5 || rules.hunt || s.flag) && !guest() && !match_control::match().on() && green();
+    s.on = (level() || rules.hunt || s.flag) && !guest() && !match_control::match().on() && green();
     if (!s.on) return;
     const float now = rf(kSimTime);
     if (now < s.now) { s.known = false; s.chosen_at = -1e9f; }
@@ -120,7 +124,7 @@ void step() {
         s.ground.clear();
         driver_eyes::start(s.ground, s.cars);
         for (size_t i = 0; i < kCars; ++i) s.brains[i].reset(static_cast<uint32_t>(i) * 2654435761u + 1), s.enemy[i] = ai::kNobody, s.since[i] = s.rest[i] = -1e9f;
-        std::fprintf(stderr, "[drivers] %s%s%s\n", rules.difficulty == 5 ? "Legend drivers look out for wrecks and pay back" : "", rules.hunt ? " everybody hunts the leader" : "", s.flag ? " they play for the flag" : "");
+        std::fprintf(stderr, "[drivers] %s%s%s\n", rules.difficulty == 5 ? "Legend drivers look out for wrecks and pay back" : rules.difficulty == 4 ? "Champ drivers look out for wrecks and pay back for a while" : rules.difficulty == 3 ? "Veteran drivers look out for wrecks" : "", rules.hunt ? " everybody hunts the leader" : "", s.flag ? " they play for the flag" : "");
     }
     driver_eyes::survey(s.ground);
     if (rules.hunt && now - s.chosen_at > 1) { s.chosen_at = now; s.leader = find_leader(); }
@@ -128,11 +132,12 @@ void step() {
 
 void hit(int by, int victim, float damage) {
     State &s = S();
-    if (!s.on || match_rules::active().difficulty != 5 || by < 0 || by >= s.cars || victim < 0 || victim >= s.cars || by == victim) return;
+    const ai::Traits *t = level();
+    if (!s.on || !t || t->grudge_memory <= 0 || by < 0 || by >= s.cars || victim < 0 || victim >= s.cars || by == victim) return;
     ai::Brain &b = s.brains[static_cast<size_t>(victim)];
-    b.hit_by(by, std::min(damage * 8, 1.0f), s.now, kLegend);
+    b.hit_by(by, std::min(damage * 8, 1.0f), s.now, *t);
     int &enemy = s.enemy[static_cast<size_t>(victim)];
-    if (enemy == ai::kNobody || b.grudge(by, s.now, kLegend) >= b.grudge(enemy, s.now, kLegend)) enemy = by;
+    if (enemy == ai::kNobody || b.grudge(by, s.now, *t) >= b.grudge(enemy, s.now, *t)) enemy = by;
 }
 
 // Whom this car goes for right now.
@@ -146,11 +151,12 @@ int prey(size_t me) {
         return !laps || (d < reach && to.x * f.x + to.z * f.z > -0.3f * d && (!s.ground.ready() || s.ground.straight(s.seen[me].at, s.seen[static_cast<size_t>(who)].at, 1.0f)));
     };
     if (match_rules::active().hunt && in_reach(s.leader, kNear * 1.4f)) return s.leader;
-    if (match_rules::active().difficulty != 5 || battle() || s.now < s.rest[me]) return ai::kNobody;
+    const ai::Traits *t = level();
+    if (!t || t->grudge_memory <= 0 || battle() || s.now < s.rest[me]) return ai::kNobody;
     const int enemy = s.enemy[me];
-    if (enemy == ai::kNobody || s.brains[me].grudge(enemy, s.now, kLegend) < 0.15f || !in_reach(enemy, kNear)) { s.since[me] = -1e9f; return ai::kNobody; }
+    if (enemy == ai::kNobody || s.brains[me].grudge(enemy, s.now, *t) < 0.15f || !in_reach(enemy, kNear)) { s.since[me] = -1e9f; return ai::kNobody; }
     if (s.since[me] < 0) s.since[me] = s.now;
-    if (s.now - s.since[me] > kPatience) { s.rest[me] = s.now + kRest; s.since[me] = -1e9f; return ai::kNobody; }
+    if (s.now - s.since[me] > kPatience * t->aggression / kLevel[2].aggression) { s.rest[me] = s.now + kRest; s.since[me] = -1e9f; return ai::kNobody; }
     return enemy;
 }
 
@@ -163,22 +169,22 @@ void driven(uint32_t car) {
     if (ee_r32(kLaps) && in_ram(driver, 0x48) && ee_r32(driver + 0x34)) return;      // home
     const ai::World world{s.now, s.seen, s.obstacles, s.bases, {}, {}, &s.ground};
     if (s.flag) {
-        const bool legend = match_rules::active().difficulty == 5;
-        driver_eyes::steer(car, s.brains[slot].think(static_cast<int>(slot), world, flag_order(slot), legend ? kLegend : ai::kHunter));
+        driver_eyes::steer(car, s.brains[slot].think(static_cast<int>(slot), world, flag_order(slot), level() ? *level() : ai::kHunter));
         return;
     }
     if (const int target = prey(slot); target >= 0) {
         ai::Intent hunt;
         hunt.want = ai::Want::HuntCar;
         hunt.car = static_cast<int16_t>(target);
-        const ai::Controls c = s.brains[slot].think(static_cast<int>(slot), world, hunt, kLegend);
+        const ai::Controls c = s.brains[slot].think(static_cast<int>(slot), world, hunt, level() ? *level() : ai::kHunter);
         driver_eyes::steer(car, c);
         if (c.fire) battle_driver_fire(slot, car);
         return;
     }
-    if (match_rules::active().difficulty != 5) return;
+    const ai::Traits *t = level();
+    if (!t) return;
     const float wheel = driver_eyes::wheel(car);
-    const ai::Dodge d = ai::dodge(static_cast<int>(slot), world, wheel, kLegend);
+    const ai::Dodge d = ai::dodge(static_cast<int>(slot), world, wheel, *t);
     if (d.steer != wheel) driver_eyes::set_wheel(car, d.steer);
     if (d.brake > 0) driver_eyes::brake(car, d.brake);
 }

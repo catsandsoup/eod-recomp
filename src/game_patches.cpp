@@ -506,6 +506,15 @@ extern "C" void f_0018F2A8(void) {
             }
         }
     }
+    {
+        static const bool trace = getenv("EOD_CHEAT_TRACE") != nullptr;
+        static uint32_t held_by = 0;
+        if (trace && turbo_held != (held_by == car)) {
+            held_by = turbo_held ? car : 0;
+            LOG(LOG_CORE, "[CHEAT] turbo %s car=%08x allowed=%d own_rules=%d cheats=%08x fwd=%.1f", turbo_held ? "held" : "up", car, turbo_allowed, slot_st != nullptr,
+                ee_r32(0x003C4190), ee_rf(car + 0x104) * ee_rf(car + 0x7C) + ee_rf(car + 0x10C) * ee_rf(car + 0x84));
+        }
+    }
     if (turbo_allowed && turbo_held && car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) {
         const uint32_t cheats = ee_r32(0x003C4190);
         const float scale = slot_st
