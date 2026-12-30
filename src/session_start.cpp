@@ -2268,6 +2268,12 @@ static void record_finish() {
 
 extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
+    if (original_menus_for_test()) {
+        static bool ready = false;
+        const bool now = ee_r32(arg_u32(0) + 0x280) != 0;  // it takes Accept once every line is counted up
+        if (now && !ready) std::fprintf(stderr, "[MENU_RUN] opens caller=001039b0\n");
+        ready = now;
+    }
     if (original_menus_for_test() || (!session_unified_match() && !career)) { f_001039B0_orig(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
     if (!career && !P.net && !g_unwind_active && match_hooks::goes_on && match_hooks::goes_on()) return;
@@ -2317,6 +2323,7 @@ bool session_split_results_ready() { return session_unified_match() && !P.net &&
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
+    if (original_menus_for_test()) std::fprintf(stderr, "[MENU_RUN] opens caller=0010bba0\n");
     if (original_menus_for_test() || (!session_unified_match() && !career_eve_contest())) { f_0010BBA0_orig(); return; }
     if (!g_finished_results_ready || P.net) { log("post-race screen 0x10BBA0 skipped"); return; }
     // Our own results page, with the race still loaded behind it: that is what the replay needs.

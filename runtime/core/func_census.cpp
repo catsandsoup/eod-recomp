@@ -27,7 +27,7 @@ Census *g_state = nullptr;
 void write_dump() {
     Census &c = *g_state;
     if (c.written || !g_ee_census) return;
-    c.written = !c.races;
+    c.written = !c.races && c.frames;
     std::vector<std::pair<uint32_t, uint64_t>> rows;
     for (uint32_t i = 0; i < kSlots; i++) {
         const uint64_t n = c.races ? c.in_races[i] + (c.before.empty() ? 0u : g_ee_census[i] - c.before[i]) : g_ee_census[i];
@@ -48,12 +48,12 @@ void write_dump() {
                  (unsigned long long)c.last_vb, (unsigned long long)measured, rows.size());
     for (const auto &r : rows) std::fprintf(f, "0x%08X %llu\n", r.first, (unsigned long long)r.second);
     std::fclose(f);
-    if (!c.races) std::fprintf(stderr, "[census] %zu functions over %llu vblanks -> %s\n", rows.size(),
+    if (c.written) std::fprintf(stderr, "[census] %zu functions over %llu vblanks -> %s\n", rows.size(),
                  (unsigned long long)measured, c.path.c_str());
 }
 
 void at_exit() {
-    if (!g_state->races || g_state->started) func_census_flush();  // the launcher inherits the setting and never runs a race
+    if (g_state->started) func_census_flush();  // the launcher inherits the setting and never runs a race
 }
 
 uint64_t env_u64(const char *name) {
@@ -103,7 +103,7 @@ void func_census_vblank_slow(uint64_t vb) {
         if (!c.before.empty() && vb % 600 == 0) write_dump();
         return;
     }
-    if (c.frames && vb - c.first_vb >= c.frames) write_dump();
+    if (c.frames ? vb - c.first_vb >= c.frames : vb % 600 == 0) write_dump();
 }
 
 void func_census_race(bool begins) {
