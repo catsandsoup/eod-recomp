@@ -314,7 +314,7 @@ Wrangling, Survival, Red Rover, lap dares, Trailer, Chain, race AI, Battle, Capt
 - A port that returns a float but is not marked `kDiffFloatRet` leaves a stale number and compares equal. `0x210FA8` did: every race ran behind the grey LOADING screen while state, frame rate and `EOD_DIFF` all looked right. `eod_decomp_parity_test` now reads the callers in `gen/` and fails such a port. Always look at a picture before believing a frame rate; draws per frame says nothing (2 or 3 in a healthy race).
 - Capture the Flag is on the disc in the split-screen lists only (12 tracks, own `start_point`, layout `c_capture.va0`; `c_battle` overruns its base table). Its referee: +4 bases, +8 their places, +0x8050 carrier, +0x8054 / +0x8058 base that has / wants the flag. It has no computer drivers of its own.
 - King of the Ring has no ring data on the disc (`arena_ring_radius`, `arena_ring_center`) and Egg Trailer Race is a plain trailer race without eggs: neither is offered.
-- Harmless in `EOD_DIFF`: upper half of `$v0` only; `$v0` after a void function (mark `kDiffNoResult`); `0x1378A8` once while loading, where a thread switches inside the comparison.
+- Harmless in `EOD_DIFF`: upper half of `$v0` only; `$v0` after a void function (mark `kDiffNoResult`); allocating functions before 2026-12-30, when the memory pools under the stack were not put back between the two runs. A function that waits for the disc or a frame can never end inside a comparison: leave it and its callers out (`12EE40`, `132568`, `33BF98`, `33ACB8`).
 
 ## Trailer as a vehicle
 A trailer is a full car object from the same setup `0x185470`: mass, engine, gears, tyres, wheelbase all come from its info. Different: driver kind `0x56`, hitch fields from +0x1C58, collision box 0.762 m shorter in front unless the event has the chain flag `0x8000`. An event record holds kind +0x00, driver +0x68, vehicle +0x6C, flags +0x70. `0x1116E0` appends one `0x56` record per driver. So a drivable trailer is a record of kind `P` or `A` with a trailer's vehicle id. Works offline for people and computers (vehicles 400-413; `car`, `other_car`). A person in one stopped the field picker `0x12A700` ("davmap: infinite loop"): `TrailersPassForCars` in [mod_cars.cpp](../src/mod_cars.cpp) lets it pass for an ordinary car while the field is drawn. Online still refuses trailers (`is_online_driver_choice`).
@@ -343,19 +343,175 @@ Owner rule: any wild setup must work whenever someone builds it, and the setup s
 ## Burn the Hay: parked
 `PRESET_BURN_THE_HAY` is built but `preset_offered` hides it. The owner saw it on 2026-12-30: the other drivers circle and do nothing, and it feels thrown together. Cause: all farmers have `survive_passive` or `hunt_role`, no `ai::Want` knows about hay. Wanted: hay to set on fire with chickens and by touch, 3 minutes, builds keyboard control. Needs a design the owner agrees to, drivers with a real job (burn hay, guard hay), and play through the game MCP. Never proven: a chicken lighting hay, a run by keyboard that lights any (`game_key` holds keys while driving since this change; one unfinished script run scored 0).
 
-## What is still original code
-Of 13,449 functions 3,918 are C++. Of the 4,080 that ran in races of 23 events 1,861 are; 226 of the rest lie below `0x210000`, the game code.
+## Everything below `0x234000`, part by part
+All 5,709 functions of the game's own code are readable C++ (5,698) or listed here (11). One file per part in `src/decomp/`; 223 more stand in `src/decomp_*.cpp`, `src/car_damage.cpp`, `src/debris_pool.cpp`, `src/mmo_entity_pools.cpp`, `src/event_contract.cpp` (`grep "^<address>" config/hle.txt` names the file).
 
-| Range | Still original | What |
+**Stay original, on purpose**
+| Address | What | Why |
 |---|---|---|
-| `0x100000`-`0x110000` | 242 of 247 | program start, main loop and pads |
-| `0x118000`-`0x138000` | 385 of 774 | setup, Eves, roster, track loading |
-| `0x1E0000`-`0x210000` | 189 of 441 | cars' looks, awards, career |
-| `0x210000`-`0x308000` | nearly all | drawing, effects, menus, camera shake, sound |
-| `0x308000`-`0x320000` | 271 of 385 | effects around fire |
-| `0x320000`-`0x3C0000` | nearly all | console library: maths, files, sound, threads |
+| `100000`, `100008`, `100178`, `100220` | first instructions of the program | clear registers and memory, console system calls; `kernel_run` starts there |
+| `12D1B0`, `12D2C8`, `12D6D0` | the developers' stopwatch (`prof:`) | reads the console processor's counters; shows nothing in the game |
+| `1DCFE0`, `1E0830` | wait for the drawing chip | goes away with the old drawing |
+| `1DF0B0`, `1DF7A8` | developers' tests ("+collide_test", "v/vo") | nothing in the game calls them |
 
-- `0x114CE8` stays original: it holds `eod_setup_enter` / `eod_setup_leave` inside the function. `0x20E360` and `0x20EBE8` too: patch sites. `0x1D31E0` and `0x1185D8` too: they pass leftover registers to print-style functions.
+`116558` (original in-race menu) is replaced by the new Pause, not ported.
+
+**Hardly tested (14).** Random worlds cannot finish these; reason and other proof:
+- Never end, by design: `100CE8` (bad disc picture), `100F40` (developers' paint screen).
+- Developers' picture and falling-body tests with loops over whole pictures, never called: `209178`, `2096C0`, `20A170`, `20AE08`, `1E4610`.
+- Wait for another function to change a state: `175470`, `175550`, `175758` (physics thread at race start and end; run in every live race).
+- Need long real lists: `13D550` (racing line from `.val`), `13AF48` (gaps between cars), `1DF480` (heights of a ground grid), `1E3168` (panel shapes). A few worlds end and agree; the rest is proven only by live races.
+
+**Parts.** "Keeps state in" are the globals a part writes most. "Called by" lists files with the most calls; "pointers only" means through method tables. Files are inside the archives of the disc (`common.res`, `race.res`, `<track>.trk`, `<car>.car`); a mod's folder is read the same way.
+
+| File | Addresses | What | Data files it names | Keeps state in | Called by |
+|---|---|---|---|---|---|
+| `app` | 100218-101488 | Program start: archives, services and the order everything is set up and shut down in. | `genesis.res` `uibig.res` `uimem.res` `common.res` `race.res` `logos.pss` `badmedia.img` | 433088 3D9370 3D818C 3C3A57 | ai_racing_line race_loop race_session scene track_motion |
+| `race_screens` | 101510-107E28 11B028-11F9C0 | What stands on the screen during a race: overlays, countdown, messages, places and boxes. | `finalpos2.art` `finalpos.art` `finalfnt.gtx` `impactol.gtx` `humanist.gtx` `ceventframe.art` `outerframe.art` | 3C41B8 433328 433338 3C4244 | soccer race_loop eves jump_events replay_screens |
+| `event_list` | 107E38-109570 | The lists of tracks and events: tracks.val and events.val, and what an entry holds. | `events.val` `tracks.val` `*.trk` `c-%s%d%s.img` | 436CE0 436CEC 436CE8 436CE4 | event_names app replay_screens |
+| `event_names` | 1095A0-10B830 | Names and records: which event type and which track a name stands for. | - | 3C39D4 434800 434804 434810 | replay_screens event_list game_files eves cameras |
+| `replay_screens` | 10B858-110FF8 | Replays: buttons, the analysis page, loading, saving, and the map of a track (track.val). | `*.rpl` `replayps.art` `Replay2.lyt` `replay.rpl` `jwheel.stp` `jdetent.stp` `shift.img` | 437AA0 437AFC 3C3C60 3C3C5C | pointers only |
+| `race_loop` | 111000-11ACC0 | The loop a race runs in: pause, finish, pit stalls and the ghost car. | `racesnd.res` `uibig.res` `race.res` `%s.trk` `track.val` `%s.car` `%sstate/%s.ste` | 437BA4 3C39D4 437BA0 437C00 | eves replay_screens race_screens ai_racing_line race_frame |
+| `eves` | 11F9E8-127DE8 | Eves and their contests: what is on offer, in which order, and what comes next. | `flags-bl.art` `flags-ch.art` `flags-wh.art` `flags-gr.art` `flags-yl.art` `race_info.art` `stoplight.art` | 3C4BF8 3C4BEC 3C4BE8 4394F0 | race_screens ai_skill flyover race_loop awards |
+| `roster` | 128090-12DF20 | Who takes part: drivers, their cars, points and prizes. | `ct.res` `*%s/%s.tex` `%s%d.tex` `dirt.val` `buycar.val` `car_stats.val` `common.res/unlock.val` | 439700 439704 3CBF40 439F58 | race_loop game_files ai_racing_line eves race_screens |
+| `game_files` | 12E030-12EF30 12FD30-133B30 | The files of the game: archives, what is loaded from them, and the memory it is loaded into. | `%s.bnk` `uitrack.trk` | 3CCFB8 3CCFB4 3CC458 43A0DC | race_loop app interlude ai_tactics race_frame |
+| `random` | 12EF50-12FD28 | Random numbers of the game and the pools small objects come from. | - | - | ai_tactics cameras race_frame arena game_files |
+| `terrain` | 134048-1379C0 | The ground of a track: surfaces, heights and sections. | `*locale.res/usenglish_lang.lng` `res/usenglish_lang.lng` `*locale.res/usenglish_units.val` `res/usenglish_units.val` | 446C68 43A620 43A624 3CD00C | player_controls controllers event_list replay_screens car_setup |
+| `ai_racing_line` | 137A68-13EDA0 | Race AI: centre and racing lines of a track, and the distances between cars along them. | `%s.val` `ModfySet.res` `TruckSet.res` `Paint256.res` `HobbySet.res` | 3CD100 3CD180 3CD1B4 446D48 | ai_tactics ai_driver lap_rules race_loop gauntlet |
+| `line_table` | 13EEF0 | Numbers read off a racing line. | - | - | arena |
+| `arena` | 13F1E8-145AD0 | Demolition Derby, Push-Off, Knock-Out and Red Rover: rules, ring-outs and the drivers of the arena. | - | 446D84 446D78 446D9C 446D8C | king_of_the_ring point_to_point soccer survival ai_racing_line |
+| `jump_events` | 145B78-147648 | Jump for Dough and Accuracy Jump, two events that were cut from the menus. | - | 446DC4 446DA8 446DC8 446DB4 | referee |
+| `gauntlet` | 1476C8-14A1C8 | Gauntlet: hunters, blockades, the hunted car and the screen texts. | - | 3CD588 446DE4 446DD8 446DFC | dares ai_tactics flagpole lap_rules point_to_point |
+| `soccer` | 14A240-150FC8 | Soccer: ball, goals, teams and their drivers. | - | 3CD5B0 3CD5B8 3CD5B4 446E88 | referee ai_look_ahead ai_racing_line cameras |
+| `referee` | 1511F0-151C50 1D9290-1DAE28 | The referee every event with rules of its own is built on, and the start positions. | `*%s.trk/%s.va0` | 3CF1A0 48E394 3CD650 48E390 | race_screens home_town jump_events king_of_the_ring arena |
+| `point_to_point` | 151D08-157AA0 | Point-to-Point: checkpoints, routes and their drivers. | - | 3CD6C8 3CD6CC 3CD6D0 3CD6D4 | ai_racing_line lap_rules referee |
+| `king_of_the_ring` | 157AA8-159578 | King of the Ring, an event the original game never offers. | - | 3CD728 3CD724 3CD720 3CD72C | ai_racing_line referee |
+| `wrangling` | 159590-15B978 | Wrangling: the quarry, the wranglers and the rounds. | - | 446F2C 446F24 446F20 446F28 | ai_racing_line |
+| `stunt_man` | 15BBE8-15D8C8 | Stunt Man, cut from the menus and restored. | - | 446F44 446F3C 446F38 446F40 | referee ai_racing_line jump_events |
+| `ai_skill` | 15D9A0-160698 | Race AI: difficulty, speed factors, catch-up (catchup.val) and track exceptions. | `catchup.val` | 3CD75C 3CD750 3CD87C 3CD874 | ai_racing_line console ai_driver lap_rules ai_look_ahead |
+| `survival` | 1606A0-163288 | Survival: the save circles, the timer and the drivers. | `p2ptarg.tex` | 3CD8A0 447024 447020 44701C | ai_racing_line referee |
+| `ai_look_ahead` | 1633B0-164318 | Race AI: how far a driver looks along the line and where it leaves it (lineinfo.val). | `lineinfo.val` `carclass.val` | 3CD8CC 3CD8A8 3CD8D0 3CD8B0 | ai_racing_line eves roster |
+| `capture_the_flag` | 164358-165C78 | Capture the Flag: flags, bases and the drivers. | - | 447050 44704C 447048 447054 | pointers only |
+| `battle` | 166B00-167FE0 | Battle: kills, respawns and the ranking. | - | 3C4190 447084 44707C 447078 | referee |
+| `ai_tactics` | 167FF0-16EF50 | Race AI: who a driver goes after and how. The Director, grudges (VengeanceTG), chase chains and the tactics | - | 3CD9F8 3CD954 3CD950 3CD9F4 | lap_rules |
+| `home_town` | 16EF58-170FE0 | The town of the Career as a place to drive in: gates, entrances, cars for sale and other drivers. | - | 3CDA00 3CDA04 4470E0 4470DC | ai_racing_line referee |
+| `dares` | 171030-172F80 | Stop-and-Go and Whip Around: the stops, the turns and their screen texts. | `interlude.art` `impactol.gtx` | 3CDA28 3CDA24 3CDA80 3CDA78 | home_town ai_tactics race_session challenges event_props |
+| `challenges` | 173118-1746A8 175220 | Challenges on the road in Career. | - | 3CDA7C 3CDA24 3CDA28 3CDA34 | eves ai_driver race_screens ai_skill ground_contact |
+| `hitches` | 174A80-174D88 1ADA40-1ADFD8 1DB158-1DB398 | Trailers and chains: what holds two cars together, and the races built on it. | - | 483E1C 483E18 483E20 48E39C | awards race_session world |
+| `race_session` | 175468-177400 | A race from loading to the results: phases, the clock, messages and physics settings. | `track.sol` | 3CDA9C 3CDAC8 4472C8 4473FC | race_loop lap_rules flyover ground_contact race_frame |
+| `world` | 178378-179F40 | The world of a race: its moving things, the physics steps and the participants. | - | 447444 4473C8 4473CC 4473D0 | race_session home_town referee lap_rules bodies |
+| `bodies` | 17A490-17DD38 | Moving bodies: pose, forces, impulses and the contacts between them. | - | 3CE3EC 3CE3E8 3CE3F0 44AD08 | obstacles tyres collision_shapes hitches panels |
+| `chicken_flight` | 17E968-17F530 | The chicken: its flight, its rain and what is left after it bursts. | - | - | pointers only |
+| `player_controls` | 17F5D0-183FB0 | What a controller does to a car: dead spots, overshoot and speed of wheel and pedals. | - | 3CE4BC 44AD70 44AD50 44AD54 | race_session car_setup human_driver |
+| `car_setup` | 184098-187BC8 | What a car is built from: engine, gears, driver aids, wheels and collision shapes. | - | 3CE548 3CE4F0 3CE4D8 44AD70 | net_car player_controls tyres collision_shapes race_session |
+| `car_step` | 187BE8 | One physics step of every car: springs, tyres, drive, brakes and the forces of what it touches. | - | - | pointers only |
+| `car` | 188FB0-18DBF8 | A car in a race: controls, damage, wreck state, panels and return to the track. | - | 3CE4E4 44AE58 44AE50 44AE4C | arena flyover king_of_the_ring point_to_point soccer |
+| `human_driver` | 18E280-1919E0 | The human driver: controls, shifting and the switch between player, AI and replay. | - | 3CE698 3CE564 482560 3CE55C | car_step replay_screens |
+| `ai_driver` | 1919E8-198D08 | Race AI: passing, moving out of the way, pedals and steering wheel. | - | 4826F8 48270C 3CE7A4 4826FC | arena ai_racing_line home_town king_of_the_ring point_to_point |
+| `collision_shapes` | 198D10-1A2CA0 | Collision shapes and how they meet the ground, each other and a car. | - | 3CE7B4 482728 482724 482730 | obstacles track_objects car_setup cameras net_car |
+| `net_car` | 1A2E10-1A63F8 | The original network car. | - | 3CE7C8 3CE7CC 4827E4 4827E0 | world controllers ai_driver ai_racing_line human_driver |
+| `controllers` | 1A6558-1A9F60 | Controllers: buttons, sticks, rumble and which player holds which. | - | 483DE0 483DF0 483DE8 3CE7D0 | player_controls obstacles car_setup net_car world |
+| `obstacles` | 1AA038-1AD4F0 1AE088-1AFEB0 | Things on the track that are not cars: posts, barrels, balls, horses, and what they do when hit. | - | 3CE8E4 3CE7D8 3CE8EC 48493C | player_controls car_setup race_session race_results bodies |
+| `race_results` | 1B0018-1B0FD8 | Lap times, results and records of a race. | - | 48493C 484938 484948 483E88 | lap_rules tyres ai_skill obstacles race_frame |
+| `tyres` | 1B11C8-1B3EC8 | Tyre grip, tyre wear and wheels that came off. | - | 484E50 483E8C 484940 3CE90C | ai_skill lap_rules obstacles race_results race_session |
+| `lap_rules` | 1B4060-1BC3F8 | Lap races: race state of every car, lap crossings, finishing order, recovery. | - | 485284 4852A0 485080 485090 | feats ai_driver race_session ai_tactics gauntlet |
+| `collisions` | 1BC488-1BDFE0 | Which pairs can meet, and the sound of it. | - | 3CE928 4853B4 4853B8 | lap_rules collision_shapes race_session |
+| `track_tree` | 1BE050-1C0D60 | A track cut into boxes, to find quickly what is near a car. | - | 4853E4 3CE930 4853E0 4853CC | replay_screens lap_rules collisions race_session race_loop |
+| `track_objects` | 1C1240-1C1F68 | Static objects of a track, sorted for a quick search. | - | 485630 485634 | event_objects track_tree |
+| `cameras` | 1C2110-1D1E08 | Cameras: chase, trackside, replay and the ones a race opens with. | `camera2.val` `camera3.val` | 3CE9C4 3CE9D4 48D27C 48D28C | race_frame race_session race_screens track_tree |
+| `race_frame` | 1D2BF0-1D5FA8 20E198-20F2D8 213120-213FE8 | What happens once a frame of a race, in order. | `qcamera3.qrs` `qcamera3.val` `damage.tex` | 495240 495244 495C90 495248 | replay_screens race_screens cameras race_loop car_looks |
+| `ground_contact` | 1D6008-1D8F58 | Spotter calls and setting things down on the ground. | - | 48E22C 48E228 48E204 48E224 | referee human_driver arena point_to_point flyover |
+| `flagpole` | 1DB428-1DCFD8 | Flagpole Race: the pole and who went round it. | - | 3CF208 3CF1F8 48E3B8 48E3B0 | ai_tactics hitches |
+| `car_masses` | 1DD050-1DF480 | Masses, springs and constants the car solver works with. | - | 494D28 494D1C 494D2C 494D30 | car_setup collision_shapes |
+| `panels` | 1E0558-1E3F88 | Doors, hoods and lids: hinges, tearing off and lying about. | - | 494D30 494D08 494D28 494D2C | car_masses collision_shapes car_step ragdoll_test car |
+| `ragdoll_test` | 1E4610 | The developers' test of a driver's body falling. | `guy2.mod` | - | pointers only |
+| `driver_body` | 1E6A70-1E6E40 205A58-206ED8 20C800-20D118 | Joints, loose particles and poses: hoods, doors and the body of a driver. | - | 495178 494DA8 | xray car_looks ragdoll_test car_setup animation |
+| `flyover` | 1E6E90-1E9E78 | What is shown before a race: the script of pictures, words and camera places. | `intrlude.val` | 494F1C 494F30 494F28 494F24 | interlude_editor race_session awards car_step |
+| `interlude_editor` | 1EA5E8-1EBDD8 | The developers' editor for the scenes before a race. | `qintrlud.qrs` `qintrlud.val` | 3CF2EC 3CF9DC 3CF308 3CF7C4 | pointers only |
+| `interlude` | 1EBE78-1F0348 | The short scenes before a race. | `intrlude.txt` | 3CF234 3CF9DC 3CF2EC 3CF4B0 | interlude_editor awards |
+| `awards` | 1F03F0-202FB0 | Awards after a race: what is counted for each of them, and who gets which. | `intrlude.val` `titles.val` `awards.val` | 3D17FC 3CF9DC 3CF2EC 3CF4B0 | arena interlude_editor race_screens eves feats |
+| `feats` | 203150-205A50 | Style points during a race, feats and their prizes. | `popupfnt.gtx` `common.res/feats.val` | 3D18B0 3D1814 3D18C0 3D18C8 | race_session race_screens eves lap_rules human_driver |
+| `car_shadows` | 206F90-2081F8 | Shadows under cars: the box around a body and its outline on the ground. | - | 495180 | race_frame interlude collision_shapes ragdoll_test app |
+| `picture_tools` | 208230-20B078 | Tests of the developers, and pictures cut down to few colours. | `sphere.mod` | 3D1A60 3D1964 3D1A64 3D1960 | app |
+| `fonts` | 20B198-20B870 | Letters: fonts and lines of text. | - | - | pointers only |
+| `animation` | 20B8D0-20DE68 | Movement of figures from files (.an0): frames, buffers and poses. | - | 3D1A68 | event_objects |
+| `car_passes` | 20F4A0 218E68 21C370 | The passes over every car that is drawn: level of detail and light, moving parts, and what goes to the draw list. | - | - | event_props race_frame |
+| `event_props` | 20F508-20FA98 | What an event sets on a track: stop signs and the flagpole. | `flagpole.mod` | 495CAC 495CB0 | replay_screens scene race_loop |
+| `scene` | 2100C0-212FE0 | The scene of a race: views of the players, options, and what the ground is made of. | `socball.mod` `socshad.mod` | 495CAC 495CB0 3D1AFC 3D1B0C | replay_screens fire race_loop eves race_screens |
+| `display_lists` | 214060-214D20 | What is drawn, in which order: lists of models and the passes over them. | `cenvmap.tex` `envskyn.tex` `envsky.tex` `envroadn.tex` `envroad.tex` `envsky.mod` | 3D1BC0 3D1C18 3D1B2C 3D1B28 | scene event_objects race_frame |
+| `space_tree` | 215658-2165D0 | A set of triangles cut by planes: finding what a line or a ball touches. | - | 496218 3C39D4 3D1C34 3D1C3C | display_lists track_space event_objects |
+| `track_space` | 216A80-217A28 | A track cut into rooms: which part of it a point lies in. | - | 3D1C68 3D1C6C 3D1C50 496210 | scene event_objects space_tree |
+| `car_looks` | 217A50-21CAD8 | How a car looks: gauges, damage, glass, smoke and its parts (VisualCar). | `%s.car/lod_hi.val` `%s.car/lod%s.val` `%s1.tex` `%s.car/%s%d.mod` `%sb.mod` `01c.tex` `template01c.tex` | 3D1C8C 3CE980 496270 49626C | car_passes scene weapon_models fire |
+| `world_events` | 21CAE0-21CD90 21F140 | Who is told when something happens in the world of a race. | - | 3D1DFC | race_frame fire |
+| `xray` | 21CDF8-21DF20 | The see-through view of a car: springs, shafts and shocks. | `spin_l.mod` `spin_r.mod` | - | car_looks |
+| `console` | 21DF40-21F0E8 | The developers' console: typed commands and named values. | - | 49646C 3D1CE0 3D1DFC 496468 | race_frame |
+| `wheel_looks` | 21F190-2219A0 | How wheels look: classes, sizes, dirt, and wheels that came off. | `%s%d.mod` `%s1.mod` `%s.val` | 3D1E0C 3D1E08 496470 496484 | car_looks console car_passes scene track_things |
+| `object_kinds` | 2219E0-221FF8 | Kinds of objects a track can hold, by name. | `turn.tex` | - | track_motion |
+| `track_things` | 222060-223F98 | Things a track file can hold besides solid objects: flares, effects, water, scoreboards, rotators, named points, sun, sky, fog and light. | - | - | drones cloth scoreboards track_motion |
+| `scoreboards` | 224300-224558 | Scoreboards on a track: finding their digits and showing places on them. | - | - | track_things |
+| `sun_shadow` | 224728-224878 | The direction of the sun, and the shadow it throws on the ground. | - | - | track_things |
+| `wobble` | 224E10-2251D8 | Objects of a track that wobble when a car hits them (WobbleObject). | - | - | drones track_motion track_things cloth scoreboards |
+| `track_motion` | 225330-227A18 | Parts of a track that wobble or move, and the light and height of its ground. | `health.mod` | 4964D0 4964D8 4964DC 3D2098 | scene race_frame car_looks chicken_flight event_objects |
+| `weapon_models` | 227A90-228230 | The chicken a car carries and throws. | `sphere.mod` `boomchik.mod` | 3D2098 3D20F8 3D209C 4964E8 | track_motion event_objects |
+| `cloth` | 228238-22C0F0 | Cloth: flags, banners and fabric that hang from anchors and move in the wind. | - | 3D2130 3D2134 3D211C 3D2120 | race_frame event_objects |
+| `event_objects` | 22C0F8-230DC8 | Objects an event puts on a track (obstacle.val): what they are made of, weigh, sound like and burn like. | `def_objects.val` `c_career_win.val` `c_eve_win.va0` `race.res/obstacle.val` `%s.trk/obstacle.val` `track.bsc` `track.bsp` | 3D21A0 3D217C 3D2188 3D216C | race_frame event_props scene |
+| `drones` | 230E20-234468 | Drones: things that travel along a path on a track. | - | 3D21B0 3D21AC 496530 | pointers only |
+
+### Value files: which words each reader knows
+`.val` files are text: named groups of `name value`. A word not listed here is ignored by the original. Vectors are three numbers.
+
+| File | Read by | Words |
+|---|---|---|
+| `tracks.val` | `event_list` | `track name longname legal_string leagues`; at most 40 tracks |
+| `events.val` | `event_list` | `event name event_type event_id max_cars league track time date miles laps name2 hardcore_enabled`; at most 80 events |
+| `track.val` (in a `.trk`) | `replay_screens`, `race_loop`, `ai_racing_line`, `lap_rules` | map: `scale origin yaw`; pits and start: `greenflag_lon flag_offset rtt_greenflag_lon rtt_pack_lon pit_over pit_side pit_side_2 line_basename max_pack_size yellow_flags can_pit actual_length_miles`; rules: `shortcut_check_lon pitlane_penalty1 pitlane_penalty2` |
+| `lineinfo.val` (track) | `ai_look_ahead` | `lineinfo default min_lookahead max_lookahead min_lookahead_m min_t max_t min_dist curv_dist curv_t exit_path exceptions lookahead` |
+| track exceptions | `ai_skill` | `exception on_lon off_lon on_t moveout passout width push_sensitivity rightwall lookahead_f checks` |
+| `catchup.val` | `ai_skill` | `compare_car_pct begin_t effect_t speed_factor rtt_speed_factor`; without the file there is no catch-up |
+| skill | `ai_skill` | `easy_skill_range skill_range power_factor_hp_effect start_power_factor power_fade_interval pushpass_factor moveout_factor` |
+| AI drivers | `ai_driver` | `moveout_timer_f yellow_moveout_f moveout_factor pushout_factor min_temperance pass_hys_min pass_hys_max min_hangout max_hangout push_lat_sens force_ytc_on` |
+| `carclass.val` | `ai_look_ahead` | `chassis` and its lines |
+| driver and vehicle lists | `roster` | `driver vehicle name number sample rank chassis texture_name body_style (chevy pontiac ford dodge) body_color is_trailer display_number is_demo_car`; name 63 letters, texture name and number have limits too and stop the game when broken |
+| `car_stats.val`, `buycar.val`, `dirt.val`, `unlock.val` | `roster` | `car_stats speed handling durability`; `schedule type points track car` |
+| car set-up | `car_setup`, `player_controls` | `steer_/throttle_/brake_` with `dead_spot`, `overshoot`, `speed`; `nonlinear_steering force_feedback speed_sens_steering` |
+| tyres | `tyres` | `magic_b..e frict_load1/k1/load2/k2 stiff_load1/c1/load2/c2 camber_stiff camber_peak camber_grip long_stiff long_frict ref_width` |
+| `lod*.val` (car) | `car_looks` | gauges `speedometer tachometer oil_pressure_gauge oil_temp_gauge water_temp_gauge volt_gauge fuel_gauge shift_light` with `offset axis min scale val1 val2`; parts `model tex shadow mirror neck butt wheel hood shifter siren xray_model wheel_class`; bones `first_bone last_bone group_mask` |
+| wheel classes | `wheel_looks` | `base slow_remap fast_remap dimensions tire_diameter rim_diameter width lod dist` |
+| `obstacle.val`, `def_objects.val` | `event_objects` | place: `frame64 origin local_frame drop_height shortcut_side`; look: `model shadow composite extend_dist cutoff_dist anim anim_model anim_stream looped`; body: `mass surf_type friction rad hit wid len phys_model inner_rad ring_rad bottom_rad top_rad rolling_linear_decel_g`; effect: `flammable fire_flags flashing fabric effect sound volume` |
+| cloth (in a mesh table) | `cloth` | `offset color col_density row_density anchor flag career_win rigid gravity wind drag random_wind texture` |
+| paths | `drones` | `pool start init finish loop interval_min interval_max` |
+| `checkpnt` | `point_to_point` | `path start_mod end_mod speed min_radius max_radius min_lookahead max_lookahead finish_speed go_directly_dist repath_thresh curvature_dist curvature_scale laps placer_help placer_dist gate_race` |
+| arenas | `referee`, `arena`, `survival`, `king_of_the_ring` | `arena_place_a arena_place_b arenabnd damage_factor ai_count`; `attacker_start points safe_bound`; `arena_ring_radius arena_ring_center` |
+| jumps | `jump_events`, `stunt_man` | `jump_start jump_stop targets target circle value takeoff_1 takeoff_2 legal_landing good_landing stunt_dir time_limit ai_awesome_time ai_terrible_time bound_list car_start_loc car_start_dir` |
+| home town | `home_town` | `home junkyard sold_car maltshop entrances gate_positions gate1_start gate2_start paintshop` |
+| `camera2.val`, `camera3.val` | `cameras` | `camera_count cam location_x/y/z fov new_fov type ex_1..3 radius group event start_long end_long rumble region_sphere namedcam` |
+| `intrlude.val` | `flyover` | `interlude_name duration action_list type origin fov dir accel sample speech text title who where spacing order speed overlap immediate` |
+| `titles.val`, `awards.val`, `feats.val` | `awards`, `feats` | `title type name award desc`; `feat value prize name friendly_name desc` |
+
+### Limits of the original
+What happens past them: "stops" = the game ends with a message, "ignored" = the rest is left out. Values raised since stand in `src/battle_layout.h` and `src/mmo_entity_pools.cpp`; `EOD_DIFF` runs with the original ones.
+
+| What | Most | Where |
+|---|---|---|
+| Tracks / events in the lists | 40 / 80, stops | `event_list` |
+| Static objects on a track | 1,024, stops | `track_objects` |
+| Moving parts of a track: kinds, objects in a group | 32 / 128, stops | `track_motion` |
+| Effect sources / rotators / cross-faders / water on a track | 32 / 16 / 48 / 1, stops | `track_things` |
+| Cloth: uniform / non-uniform / by hand | 32 / 8 / 4 | `cloth` |
+| Paths for drones / curved paths / drones / pools / objects in a pool | 6 / 4 / 32 (64 on curved) / 8 / 8 (16 on curved) | `drones` |
+| Jump targets / save circles / alarms | 16 / 8 / 64 | `jump_events`, `survival`, `referee` |
+| Events in the scene before a race | 64 | `flyover` |
+| Spotter phrases waiting | 16, ignored | `ground_contact` |
+| Cars drawn from the original's slots | 20; more in `VisualCarTraversal` | `car_passes`, `src/visual_car_list.cpp` |
+| Vehicles while drawing lots for a grid | 320 marks; the list grows with the roster | `roster` `12A700` |
+| Special models asked for in one Eve | `kChassisCapacity` | `roster` `12A700` |
+
+### Who gets which car and driver (for race setups)
+- `12A700` makes the list of an Eve (`DAVMap`: count, drivers, count of cars, cars): special models of every contest first, then cars of the drivers, then random suitable ones, then the people's cars. With too few paints or vehicles they repeat.
+- `12AEF0` picks one contest's grid from that list: special models at the front (hearse, bus), then the race-to-track driver, then the best-ranked drivers whose car is free, people last. In a chain race it turns the order round. When drivers or cars run out they are used again and any driver takes any free car, except one kept for people (`eod_davmap_human_special`).
+- `11F9E8` starts an Eve and `120128` goes to its next contest: both copy the list to `0xA0000`, load the models (`0xBA000`), and make the results tracker for the kind of Eve (`0x4394F0`: 0 places, 1 unordered, 2 results do not count). A tracker holds 30 drivers.
+
+- `0x114CE8`, `0x20E360`, `0x20EBE8` hold patched code inside the original; their ports are written by hand.
 - A port must keep `setup_fix()` wherever the original calls `eod_setup_fix`: it moves the race setup above the original car limit. The parity test does not see it missing.
 - Drawing (`0x210000` up) is to be replaced by native Plume calls, not ported function by function (CLAUDE.md, VU/GS elimination).
 
