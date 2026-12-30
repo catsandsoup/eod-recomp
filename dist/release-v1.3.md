@@ -32,6 +32,7 @@ You need your own copy of the original North American game. No game content is i
 - **Pick the sides and cars** in Gauntlet, Detention and other hunts. Both now run until every hearse or bus is settled.
 - **Capture the Flag** with computer drivers, and **Soccer** with up to 64 cars on each side.
 - **Derbies start in rings** with room for every car.
+- **Trailers can be your car.**
 
 ## Controls
 
@@ -43,7 +44,7 @@ You need your own copy of the original North American game. No game content is i
 ## Career and saves
 
 - **Safer saves.** A new save only replaces the old one once it is completely written. If the computer loses power, you still have a whole save.
-- A damaged save is put aside, never deleted.
+- A damaged save is put aside, never deleted, and the game tells you.
 - Season standings show the right Eve, and rivals you can wreck for good are back.
 
 ## Under the bonnet
@@ -55,6 +56,7 @@ You need your own copy of the original North American game. No game content is i
 - On a slow connection, other cars can jump a few centimetres now and then.
 - A player who leaves an online race is shown as "lost connection".
 - A new lobby starts as **By code**. To show it in the public list, open the **Lobby** tab and set **Who can join** to **Everyone**.
+- The back panels of some cars, such as the Hearse and the bus, can shake a little while you drive.
 - Older graphics cards can stutter in big crashes at very high resolutions. Lower **Resolution** in **Settings, Picture**.
 
 Found something? [Tell us here](https://github.com/catsandsoup/eod-recomp/issues).
