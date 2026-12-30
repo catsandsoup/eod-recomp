@@ -212,9 +212,9 @@ State extrapolate(const State &s, float seconds) {
     return o;
 }
 
-void take_back_step(State &body, const State &placed) {
-    float turn[3];
-    for (int k = 0; k < 3; ++k) { body.pose[9 + k] -= placed.vel[k] / 60.f; turn[k] = -placed.ang[k] / 60.f; }
+void take_back_step(State &body, const State &placed, const State &before) {
+    float turn[3]; turn_between(placed.pose, before.pose, turn);
+    for (int k = 0; k < 3; ++k) body.pose[9 + k] += before.pose[9 + k] - placed.pose[9 + k];
     turn_by(body.pose, turn);
 }
 bool same_outcome(const State &now, const State &settled) {
@@ -241,6 +241,17 @@ State Easing::begin(const State &now, const State &settled) {
     State out = settled;
     std::copy(now.pose, now.pose + 12, out.pose);
     return out;
+}
+State Easing::settled(State car) const {
+    for (int i = 0; i < 3; ++i) car.pose[9 + i] += left_[i];
+    turn_by(car.pose, left_ + 3);
+    return car;
+}
+State Easing::short_of(State settled) const {
+    const float back[3] = {-left_[3], -left_[4], -left_[5]};
+    for (int i = 0; i < 3; ++i) settled.pose[9 + i] -= left_[i];
+    turn_by(settled.pose, back);
+    return settled;
 }
 void Easing::settle() { std::fill(left_, left_ + 6, 0.f); }
 void Easing::step(State &car) {

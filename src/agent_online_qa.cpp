@@ -202,6 +202,16 @@ struct Paths {
         if (way < 8 * 4 / 60. || way > 8) return {};
         return std::remainder(nose(v[size_t(n)]) - std::atan2(x, z), 6.283185307179586);
     }
+    // The hardest change of speed in one step: what a crash did to this car.
+    double jolt(int slot, int64_t from, int64_t to) const {
+        const auto it = cars.find(slot);
+        double most = 0;
+        if (it != cars.end()) for (size_t n = 1; n < it->second.size() && it->second[n].tick <= to; ++n) {
+            const Step &a = it->second[n - 1], &b = it->second[n];
+            if (b.tick >= from && b.tick == a.tick + 1) most = std::max(most, double(std::hypot(b.vel[0] - a.vel[0], b.vel[1] - a.vel[1], b.vel[2] - a.vel[2])));
+        }
+        return most;
+    }
     // Ticks at which two cars touched, a new one after half a second without.
     std::vector<uint32_t> touches(int a, int b, float least) const {
         std::vector<uint32_t> out;
@@ -569,8 +579,8 @@ private:
         }
         for (const auto &[game, here] : files) {
             Watched close, far;
-            int touched = 0, alone = 0;
-            Json only = Json::array();
+            int touched = 0, alone = 0, unfelt = 0;
+            Json only = Json::array(), lost = Json::array();
             for (const auto &[slot, steps] : here.cars) {
                 if (here.drives(slot)) continue;
                 const auto owner = std::find_if(files.begin(), files.end(), [&](const auto &f) { return f.second.drives(slot); });
@@ -583,13 +593,19 @@ private:
                         ++touched;
                         if (std::any_of(there.begin(), there.end(), [&](uint32_t u) { return u + 60 > t && u < t + 60; })) continue;
                         ++alone;
+                        // The host's answer to a crash reaches a driver without a touch of its own. A crash nobody told the other driver of is a fault.
+                        if (owner->second.jolt(slot, int64_t(t) - 40, int64_t(t) + 40) < .3 * here.jolt(slot, t, int64_t(t) + 3)) {
+                            ++unfelt;
+                            if (lost.size() < 6) lost.push_back({{"tick", t}, {"cars", {mine, slot}}});
+                        }
                         if (only.size() < 6) only.push_back({{"tick", t}, {"cars", {mine, slot}}});
                     }
                 }
             }
-            Json out = {{"far", far.tell()}, {"hard_hits", touched}, {"hits_only_here", alone}, {"only_here", only}};
+            Json out = {{"far", far.tell()}, {"hard_hits", touched}, {"hits_only_here", alone}, {"only_here", only}, {"hits_the_other_never_felt", unfelt}, {"never_felt", lost}};
             if (!close.slide.empty()) out["close"] = close.tell();
             report["players"][game]["ways"] = out;
+            if (unfelt > std::max(1., touched * .02)) problem(game + " saw " + std::to_string(unfelt) + " of " + std::to_string(touched) + " hard crashes that did nothing to the other car in its driver's game");
             for (const auto &[what, w] : {std::pair{"close to him", &close}, std::pair{"far away", &far}}) {
                 if (w->slide.size() < 600) continue;
                 const double share = 100. * double(std::count_if(w->slide.begin(), w->slide.end(), [](double v) { return v > kSideways; })) / double(w->slide.size());
