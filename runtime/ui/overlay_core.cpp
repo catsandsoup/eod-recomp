@@ -5063,6 +5063,7 @@ void overlay_frame() {
     } frame_clock{poll_t0, menu_trace};
     netplay::session().poll();   // network pump: every vblank, also with the menu closed or headless
     session_unwind_watchdog_tick();
+    career_autosave_tick();
     native_garage::tick();
     {
         std::string banner_text;

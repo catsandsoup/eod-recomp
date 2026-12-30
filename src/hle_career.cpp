@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core/config.h"
+#include "career_saves.h"
 #include "career_upgrades.h"
 #include "core/cpu.h"
 #include "core/eodsave.h"
@@ -28,7 +29,9 @@
 #include "hle_showroom.h"
 #include "mutator_hooks.h"
 #include "native_save.h"
+#include "platform/pad_script.h"
 #include "platform/platform.h"
+#include "session_start.h"
 
 extern "C" {
 void port_002E0F10(void);
@@ -939,6 +942,39 @@ bool career_save_now(std::string &message) {
         (int32_t)ee_r32(ee_r32(kCareer) + 0x84), native_save::profile_path().c_str());
     message = "Career saved.";
     return true;
+}
+
+// What the player would miss after closing the window: money, cars, parts, rank and Eves. Wear is left out, it changes with every bump.
+static uint64_t career_owned() {
+    const uint32_t garage = ee_r32(0x003D9398), results = ee_r32(0x003D9394);  // the live blocks, decomp/layout/career_save.h
+    uint64_t h = 0xCBF29CE484222325ull;
+    const auto add = [&h](uint32_t v) { h = (h ^ v) * 0x100000001B3ull; };
+    for (uint32_t at = 4; at < 0x68; at += 4) add(ee_r32(garage + at));                                      // money to parts
+    for (int slot = 0; slot < kNativeGarageSlots; ++slot) add(ee_r32(garage + 0x68 + uint32_t(slot) * 0x300));  // which cars
+    add(ee_r32(results));                                                                                    // rank
+    for (uint32_t at = 0x118; at < 0x170; at += 4) add(ee_r32(results + at));                                // Eves and challenges
+    return h;
+}
+
+void career_autosave_tick() {
+    static uint64_t saved = 0, seen = 0;
+    static int still = 0;
+    static bool known = false;
+    const EEStateKind st = session_ee_state();
+    if (!g_ram || !ee_r32(kCareer) || !ee_r32(0x003D9398) || !ee_r32(0x003D9394) || st == EEStateKind::MainMenu || st == EEStateKind::Boot) { known = false; return; }  // a bet race counts as part of it
+    if (st != EEStateKind::CareerRoam || pad_script_frame_exact()) { still = 0; return; }
+    const uint64_t now = career_owned();
+    if (!known) {
+        known = true;
+        saved = seen = now;
+        if (career_saves::current().fresh) ++saved;  // a new Career has no file yet
+    }
+    still = now == seen ? still + 1 : 0;
+    seen = now;
+    if (now == saved || still < 90) return;
+    saved = now;
+    std::string message;
+    if (!career_save_now(message)) mutator_hooks::queue_banner("YOUR CAREER COULD NOT BE SAVED. IS THE DISK FULL?", 6000);
 }
 
 // 0x00338588 MemCardSystemCheckSpace: native PC/macOS saves have no PS2 card space check.
