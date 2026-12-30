@@ -12,6 +12,7 @@
 #include "../../src/field_plan.h"
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
+#include "../../src/native_save.h"
 #include "../../src/special_events.h"
 #include "event_pictures.h"
 #include "menu_pictures.h"
@@ -175,6 +176,8 @@ class Play final : public HubPage, page_kit::Kit {
         sound_ = Sound::None;
         areas_ok_ = true;
         sync();
+        if (view_ == View::Home && !dialog_open_)
+            if (const std::string why = native_save::take_load_problem(); !why.empty()) open({.title = "Your save could not be loaded", .text = why, .options = {{.label = "OK"}}});
         if (racing_) {
             if (now_ - race_t_ > 0.45f) { racing_ = false; menu.press(split() ? "launch_split" : "launch_solo", fx); }
         } else if (dialog_open_) dialog_input(in);

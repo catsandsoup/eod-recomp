@@ -14,6 +14,7 @@
 #include <sstream>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #if defined(_WIN32)
 #include <io.h>
 #else
@@ -67,6 +68,8 @@ constexpr uint32_t kSaveMaxSections = (0x90u - 0x18u) / 0xCu;
 #endif
 
 std::string g_user_data_root_override;
+std::string g_load_problem;
+bool g_unread = false;  // a save is there that the game could not read: it must not be written over
 
 inline void log_save(const char *msg) {
 #ifndef EOD_NATIVE_SAVE_HOST_ONLY
@@ -1001,6 +1004,8 @@ bool load_or_migrate_profile(const std::string &profile_file, const std::string 
     return false;
 }
 
+std::string take_load_problem() { return std::exchange(g_load_problem, {}); }
+
 bool has_valid_save() {
 #ifdef EOD_NATIVE_SAVE_HOST_ONLY
     return false;
@@ -1060,11 +1065,17 @@ bool load_into_ee() {
     bool quarantined = false;
     std::string err;
     if (!load_or_migrate_profile(profile_path(), legacy_save_path(), profile, migrated, quarantined, err)) {
+        std::error_code ec;
+        g_unread = !quarantined && fs::exists(host_path(profile_path()), ec);
+        if (quarantined) g_load_problem = "It was damaged, so the game starts without it. The damaged file was kept in the saves folder.";
+        else if (g_unread) g_load_problem = "The game was not allowed to read it, so it starts without it. The file will be kept.";
         if (!quarantined) {
             LOG(LOG_CORE, "[SAVE] no valid profile loaded (%s)", err.c_str());
         }
         return false;
     }
+
+    g_unread = false;
 
     // Apply human-edited top-level fields onto decoded section buffers BEFORE copying to EE RAM.
     apply_human_overrides(profile);
@@ -1182,6 +1193,12 @@ bool save_from_ee() {
     for (auto it=bindings.begin();it!=bindings.end();++it)
         if (career_binding(it.key()) && it.value().is_object()) owned[it.key()]=it.value();
     profile.paint_bindings_json=owned.dump();
+    std::string kept;
+    if (g_unread && fs::exists(host_path(profile_path()), ec) && !quarantine_corrupt_file(profile_path(), kept)) {
+        LOG(LOG_CORE, "[SAVE] not saved: the save that is there could be neither read nor put aside");
+        return false;
+    }
+    g_unread = false;
     if (!write_profile_file(profile_path(), profile, err)) {
         LOG(LOG_CORE, "[SAVE] failed to write profile.json: %s", err.c_str());
         return false;

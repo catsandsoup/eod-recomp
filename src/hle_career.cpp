@@ -26,6 +26,7 @@
 #include "funcs.h"
 #include "hle_career.h"
 #include "hle_showroom.h"
+#include "mutator_hooks.h"
 #include "native_save.h"
 #include "platform/platform.h"
 
@@ -972,6 +973,7 @@ extern "C" void f_00338850(void) {
 // 0x00338F88 MemCardSave: snapshot EE sections and extended garage into native JSON profile.
 extern "C" void f_00338F88(void) {
     const bool ok = native_save::save_from_ee();
+    if (!ok) mutator_hooks::queue_banner("YOUR GAME COULD NOT BE SAVED. IS THE DISK FULL?", 6000);
     ee_w32(kMcNoSpaceFlag, 0);
     if (ok) {
         ee_w32(kMcEnabledFlag, 1);
