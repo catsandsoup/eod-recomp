@@ -7649,7 +7649,7 @@
 002CD590 MenuDoPadSetup [I]  # src/decomp/menu_extras.cpp; uses "controller", "vibration", "units"
 002CD828 MenuDoVibration [I]  # src/decomp/menu_extras.cpp; uses "force_feedback", "Configuring %s:", "#vib"
 002CDB08 PadSettingsProfileOf [I]  # src/decomp/menu_extras.cpp
-002CDD08 VibrationMenuLoop [I]  # src/decomp/paint_shop.cpp; uses "units", "#vib", "vibration.lyt"
+002CDD08 UnitsMenuLoop [I]  # src/decomp/paint_shop.cpp; uses "units", "#vib", "vibration.lyt"
 002CDF80 VibrationMenuHideGroup [I]  # src/decomp/paint_shop.cpp
 002CDF88 PaintShopStaticInit [I]  # src/decomp/paint_shop.cpp
 002CDFD8 VibrationMenuAccept [I]  # src/decomp/paint_shop.cpp

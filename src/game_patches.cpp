@@ -10,6 +10,7 @@
 //
 // EOD_POKE=addr=value,... (hex, 32-bit words) writes arbitrary words every
 // vblank (testing patches).
+#include "../runtime/core/original_menus.h"
 #include "match_hooks.h"
 #include "../runtime/core/host_file.h"
 #include <atomic>
@@ -746,7 +747,7 @@ void game_patches_vblank() {
     s_suppressed_pad0_buttons = 0;
     const bool in_unified_gameplay = g_ram &&
         (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0);
-    if ((netplay_hooks::event_active && netplay_hooks::event_active()) || in_unified_gameplay) {
+    if ((netplay_hooks::event_active && netplay_hooks::event_active()) || (in_unified_gameplay && !original_menus_for_test())) {
         // Suppress native PS2 freeze-pause (PAD_START) during online races and Unified Front-End
         // gameplay; START opens Screen D Quick Pause Rail instead.
         s_suppressed_pad0_buttons |= PAD_START;

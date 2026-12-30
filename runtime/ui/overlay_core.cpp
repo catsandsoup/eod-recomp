@@ -4339,7 +4339,7 @@ frontend::Input gather_input(bool &toggled) {
         if (f.toggle) { toggled = true; continue; }
         const bool in_gameplay = netplay::session().event_active() ||
             (g_ram && (ee_r32(0x00437BB8) != 0 || ee_r32(0x003CDA04) != 0));
-        if (!g_open && !paint_studio::Studio::instance().is_open() && in_gameplay && (f.pressed & PAD_START) && !(f.held & PAD_SELECT)) {
+        if (!g_open && !paint_studio::Studio::instance().is_open() && in_gameplay && !original_menus_for_test() && (f.pressed & PAD_START) && !(f.held & PAD_SELECT)) {
             if (g_menu) g_menu->set_quick_rail(true);
             toggled = true;
             continue;
@@ -5118,6 +5118,7 @@ void overlay_frame() {
     }
     bool toggled = false;
     frontend::Input in = gather_input(toggled);
+    if (original_menus_for_test()) toggled = false;  // Start belongs to the original pause menu
     if (g_pause_asked.exchange(false) && !g_open && g_menu->over_race() && !g_menu->watches_seats()) toggled = true;  // split-screen has its own page for this
     if (!paint_studio::Studio::instance().is_open()) {
         std::string act_id;

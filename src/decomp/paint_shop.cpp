@@ -54,7 +54,7 @@ void f_003A7068(void), f_003A70E0(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
-// VibrationMenuLoop
+// UnitsMenuLoop
 static void decomp_002CDD08(void) {
     Frame frame(0x170);
     i32(frame.sp + 0x110) = 0;

@@ -1,3 +1,4 @@
+#include "core/original_menus.h"
 #include "../display_rect.h"
 #include "../trigger_driving_map.h"
 #include "../../../src/join_link.h"
@@ -256,6 +257,7 @@ keyboard_input::Context keyboard_context() {
     auto word = [](uint32_t address) { uint32_t v = 0; if (g_ram) memcpy(&v, g_ram + address, sizeof v); return v; };
     uint32_t title = word(0x003D7BB8), alternate = word(0x003D7BBC);
     uint32_t race = word(0x00437BB8), modal = word(0x004A1AD4);
+    if (original_menus_for_test()) modal |= word(0x00437BF8) | word(0x003CDAC4);  // the pause menu and the result panel
     auto ctx = keyboard_input::context(title, alternate, race, modal);
     static int last = -1;
     if (sdl_input::log_enabled() && int(ctx) != last) {
