@@ -244,7 +244,7 @@ void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)()) {
     for (const auto &tail : tails) ee_write_block(tail.address, tail.original.data(), tail.original.size());
 }
 
-extern "C" void f_002A8EF0_orig();
+extern "C" void port_002A8EF0();
 
 extern "C" void f_002A8EF0() {
     const uint32_t caller = g_ee.r[31].uw[0];
@@ -256,5 +256,5 @@ extern "C" void f_002A8EF0() {
                 append_badge(widget + 0x6A, 0x22);
         }
     }
-    f_002A8EF0_orig();
+    port_002A8EF0();
 }

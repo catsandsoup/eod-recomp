@@ -20,7 +20,7 @@ extern "C" void f_001326F8(){
  ++probes;check(!std::strcmp((char*)g_ram+name,expected_probe.c_str()),"probe actual optional fast filename");
  std::memset(&g_ee,0x77,sizeof g_ee);g_ee.r[2].uw[0]=resident?1:0;
 }
-extern "C" void f_0034CEF0_orig(){
+extern "C" void port_0034CEF0(){
  ++calls;seen=(char*)g_ram+arg_u32(0);
  check(!std::memcmp(&g_ee,&before,sizeof g_ee),"probe must preserve all native input registers");
  std::memset(&g_ee,0xa5,sizeof g_ee);after=g_ee;g_ram[0x200]=0x42;

@@ -30,16 +30,16 @@
 #include "platform/platform.h"
 
 extern "C" {
-void f_002E0F10_orig(void);
-void f_002E5758_orig(void);
+void port_002E0F10(void);
+void port_002E5758(void);
 void decomp_car_can_take_damage(void);  // 0x18AAD0 as readable C++ (src/decomp_vehicle_control.cpp)
 void f_001741C0_orig(void);
 void decomp_car_set_throttle(void);     // 0x18AA70 as readable C++ (src/decomp_vehicle_control.cpp)
 void decomp_car_set_brake(void);        // 0x18AA68 as readable C++ (src/decomp_vehicle_control.cpp)
-void f_003702F0_orig(void);
-void f_00370608_orig(void);
-void f_0036E9C0_orig(void);
-void f_003698E8_orig(void);
+void port_003702F0(void);
+void port_00370608(void);
+void port_0036E9C0(void);
+void port_003698E8(void);
 void f_0016FF70_orig(void);
 void f_0012BEB8_orig(void);
 }
@@ -336,7 +336,7 @@ extern "C" void f_003702F0(void) {
         ee_w32(kMenuDone, 1);
     }
     s_queued_page_delta = 0;
-    f_003702F0_orig();
+    port_003702F0();
 }
 
 // DealerBuySelected: the trade / pay flow for the highlighted car. A page turn is not a purchase.
@@ -346,13 +346,13 @@ extern "C" void f_00370608(void) {
         g_ee.r[2].ud[0] = 0;
         return;
     }
-    f_00370608_orig();
+    port_00370608();
 }
 
 // dealer Buy screen: pass-through to native MenuRun loop without stack tampering
 extern "C" void f_0036E9C0(void) {
     s_buyscreen_active = true;
-    f_0036E9C0_orig();
+    port_0036E9C0();
     s_buyscreen_active = false;
 }
 
@@ -361,7 +361,7 @@ extern "C" void f_0036E9C0(void) {
 // (*0x3CBEE0, 0x54-byte records, +4 id; count *0x439700), as the native build does for the lot cars.
 extern "C" void f_003698E8(void) {
     const uint32_t map = g_ee.r[4].uw[0];
-    f_003698E8_orig();
+    port_003698E8();
     s_lot.clear();
     s_lot_parked = 0;
     constexpr uint32_t kDavmapChassisCount = 0x7Cu + battle_layout::kDavmapShift;
@@ -500,7 +500,7 @@ extern "C" void f_002E5200(void) {
 // challenge asks for; none is asked for with OpenCareer. Records are 0x44 bytes at a2.
 extern "C" void f_002E5758(void) {
     const uint32_t count = g_ee.r[4].uw[0], base = g_ee.r[6].uw[0], max = g_ee.r[7].uw[0];
-    f_002E5758_orig();
+    port_002E5758();
     if (!g_config.career_open || !sane(count, 4) || !sane(base, 0x44)) return;
     const uint32_t n = ee_r32(count);
     if (n > max || n > 256) return;
@@ -544,7 +544,7 @@ static void can_damage_probe() {
 extern "C" void f_002E0F10(void) {
     static const bool probe = std::getenv("EOD_CAREER_TRACE") != nullptr;
     if (probe && g_ee.r[31].uw[0] == 0x170DDC) can_damage_probe();
-    f_002E0F10_orig();
+    port_002E0F10();
     if (!g_config.career_rank || (int32_t)g_ee.r[2].sd[0] != 1) return;
     static const uint32_t kDisplay[] = {0x36A7AC, 0x36A7B4, 0x36AD54, 0x36AD5C, 0x36B11C, 0x36B124, 0x36B780, 0x36B788,
                                         0x36BC7C, 0x36BC84, 0x36C858, 0x36C860, 0x382DA8, 0x382DB0, 0x383164, 0x38316C,
@@ -860,10 +860,10 @@ int unified_pick(const unified_results::PickScreen &screen) {
     return id;
 }
 
-extern "C" void f_003711E8_orig(void);
+extern "C" void port_003711E8(void);
 extern "C" void f_003711E8(void) {
     // Owner override (docs/128_CAR_ACCEPTANCE.md + 2026-12-26): offline Career runs retail ChooseEve natively.
-    f_003711E8_orig();
+    port_003711E8();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

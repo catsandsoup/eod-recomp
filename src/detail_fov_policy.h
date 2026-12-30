@@ -187,7 +187,7 @@ inline FrustumBounds compute_frustum_bounds(float tan_wide, float edge_margin) {
     const double tc = std::min(t0 * m, max_tan);
     const double half = std::atan(tc);
     const double c = std::max(std::cos(half), 1e-4);
-    // Exact guardband clip ratio from f_0034E530_orig (0x40CCC000 = 6.3984375f):
+    // Exact guardband clip ratio from port_0034E530 (0x40CCC000 = 6.3984375f):
     // 0x4CD384 = (1 / cos(atan(tc * 6.3984375))) / (1 / cos(half)) = cos(half) / cos(guard_half).
     const double guard_half = std::atan(tc * 6.3984375);
     const double c_guard = std::max(std::cos(guard_half), 1e-5);

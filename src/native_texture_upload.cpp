@@ -7,9 +7,9 @@
 #include <mutex>
 #include <unordered_map>
 
-extern "C" void f_0035FC40_orig();
+extern "C" void port_0035FC40();
 extern "C" void f_003896E8_orig();
-extern "C" void f_00365878_orig();
+extern "C" void port_00365878();
 
 namespace gs {
 namespace {
@@ -34,14 +34,14 @@ void build_texture_upload() {
     case 2: psm = 2; bpp = 16; break;
     case 4: psm = 0x13; bpp = 8; break;
     case 8: psm = 0x14; bpp = 4; break;
-    default: return f_0035FC40_orig();
+    default: return port_0035FC40();
     }
     const uint64_t bits = uint64_t(width) * height * bpp;
     const uint32_t qwc = uint32_t(((bits >> 3) + 15) >> 4);
     if (!packet || (packet & 15) || packet > EE_RAM_SIZE - sizeof(UploadChain) ||
         !width || width > 4095 || !height || height > 4095 || !qwc || qwc > 0x7fff ||
         (source & 15) || source > EE_RAM_SIZE - qwc * 16)
-        return f_0035FC40_orig();
+        return port_0035FC40();
 
     const TextureUpload upload{source, qwc, uint16_t(R[5].uw[0] & 0x3fff),
         uint16_t(width), uint16_t(height), uint16_t(R[10].uw[0] & 0x7ff),
@@ -107,8 +107,8 @@ bool find_texture_upload(uint32_t packet, const uint8_t *guest, TextureUpload &o
 } // namespace gs
 
 extern "C" void f_0035FC40() {
-    if (!gs::native_texture_uploads_enabled() || diff_in_original_side()) return f_0035FC40_orig();
-    diff_run(0x0035FC40, gs::build_texture_upload, f_0035FC40_orig);
+    if (!gs::native_texture_uploads_enabled() || diff_in_original_side()) return port_0035FC40();
+    diff_run(0x0035FC40, gs::build_texture_upload, port_0035FC40);
 }
 
 // 0x35B060 clears all 4 MiB through sixteen real copies of its 256 KiB
@@ -137,11 +137,11 @@ extern "C" void f_003896E8() {
 // The finalizer appends CNT(1)/EOP at the active bank cursor before sealing
 // the DMA list. DMA can consume the other bank later in a different frame.
 extern "C" void f_00365878() {
-    if (!gs::native_texture_uploads_enabled() || diff_in_original_side()) return f_00365878_orig();
+    if (!gs::native_texture_uploads_enabled() || diff_in_original_side()) return port_00365878();
     const uint32_t manager = MEM_LW(0x3e597c);
-    if (!manager || manager > EE_RAM_SIZE - 44) return f_00365878_orig();
+    if (!manager || manager > EE_RAM_SIZE - 44) return port_00365878();
     const uint32_t bank = MEM_LW(manager + 40);
-    if (bank > 1) return f_00365878_orig();
+    if (bank > 1) return port_00365878();
     const uint32_t desc = manager + bank * 20;
     const uint32_t base = MEM_LW(desc + 4), used = MEM_LW(desc + 8), capacity = MEM_LW(desc + 16);
     const uint64_t tag = uint64_t(base) + uint64_t(used) * 16;
@@ -149,5 +149,5 @@ extern "C" void f_00365878() {
         std::lock_guard<std::mutex> lock(gs::recipes_mutex);
         gs::fences[uint32_t(tag)] = {false, true};
     }
-    f_00365878_orig();
+    port_00365878();
 }

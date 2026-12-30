@@ -873,7 +873,8 @@ if(BUILD_TESTING)
         list(APPEND EOD_PORT_ORIGINALS ${EOD_PORT_TEST_GEN}/${name})
       endif()
     endforeach()
-    string(REPLACE ";" "," EOD_PORT_ONLY "${EOD_PORT_ADDRESSES}")
+    # Second halves of three originals the recompiler cut in two: the first half runs on into them.
+    string(REPLACE ";" "," EOD_PORT_ONLY "${EOD_PORT_ADDRESSES};293128;297838;34656C")
     add_custom_command(OUTPUT ${EOD_PORT_ORIGINALS}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py --only ${EOD_PORT_ONLY} --out ${EOD_PORT_TEST_GEN}
       DEPENDS ${EOD_VISUAL_CAR_TEST_INPUTS} ${CMAKE_SOURCE_DIR}/build/functions.json

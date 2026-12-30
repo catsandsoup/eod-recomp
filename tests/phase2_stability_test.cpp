@@ -42,17 +42,17 @@ extern "C" void f_0011DC30_orig() {}
 extern "C" uint32_t ee_read32_slow(uint32_t) { return 0; }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) {}
 
-// Captured observations from f_00381D40_orig / f_00382228_orig during wrapper tests
+// Captured observations from port_00381D40 / port_00382228 during wrapper tests
 static float g_seen_fwd_x = 0.0f, g_seen_fwd_z = 0.0f;
 static std::vector<std::pair<float, float>> g_seen_blips;
 static std::vector<std::pair<float, float>> g_inject_blips;
 static float g_inject_half = 9.0f;
 
-extern "C" void f_00382228_orig() {
+extern "C" void port_00382228() {
     g_seen_blips.emplace_back(g_ee.fpr[12].f, g_ee.fpr[13].f);
 }
 
-extern "C" void f_00381D40_orig() {
+extern "C" void port_00381D40() {
     const uint32_t mat = g_ee.r[5].uw[0];
     uint32_t bx = ee_r32(mat + 24u), bz = ee_r32(mat + 32u);
     std::memcpy(&g_seen_fwd_x, &bx, 4);
@@ -301,7 +301,7 @@ void test_live_minimap_wrapper_rollover_and_clamping() {
 
     f_00381D40();
 
-    // Verify rollover-safe unit XZ forward was passed to f_00381D40_orig
+    // Verify rollover-safe unit XZ forward was passed to port_00381D40
     CHECK(std::isfinite(g_seen_fwd_x) && std::isfinite(g_seen_fwd_z));
     const float flen = std::sqrt(g_seen_fwd_x * g_seen_fwd_x + g_seen_fwd_z * g_seen_fwd_z);
     CHECK(std::fabs(flen - 1.0f) < 1e-4f);

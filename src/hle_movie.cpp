@@ -131,7 +131,7 @@ static void editor_trace_native_publication(unsigned call, const char *where) {
         valid_master ? ee_r32(master + 8) : 0, valid_master ? ee_r32(master + 12) : 0);
 }
 
-void f_0033EC78_orig(void);
+void port_0033EC78(void);
 void f_0033EC78(void) {
     EOD_ZONE_SCOPED_N("ee.frame_wait");
     const bool race_loop = g_ee.r[31].uw[0] == 0x0011412C;
@@ -139,7 +139,7 @@ void f_0033EC78(void) {
     static unsigned traced_calls = 0;
     const unsigned trace_call = trace && race_loop ? ++traced_calls : 0;
     if (trace_call && trace_call <= 160) editor_trace_native_publication(trace_call, "before");
-    f_0033EC78_orig(); // includes 35C3F8: FrameWaitVblank/DrawDone and display publication
+    port_0033EC78(); // includes 35C3F8: FrameWaitVblank/DrawDone and display publication
     if (race_loop) netplay::session().race_frame();
     if (trace_call && trace_call <= 160) editor_trace_native_publication(trace_call, "after");
     if (editor_test_startup::state().enabled() && g_editor_native_frame.frame_published(race_loop)) {

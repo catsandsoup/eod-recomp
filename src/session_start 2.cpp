@@ -52,11 +52,11 @@
 #include <vector>
 
 extern "C" {
-void f_002A1298_orig(void);
-void f_002BEC08_orig(void);
-void f_002A75E0_orig(void);
-void f_002C7340_orig(void);
-void f_00270C10_orig(void);
+void port_002A1298(void);
+void port_002BEC08(void);
+void port_002A75E0(void);
+void port_002C7340(void);
+void port_00270C10(void);
 }
 extern uint64_t kernel_vblank_count();
 void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)());
@@ -1330,7 +1330,7 @@ extern "C" void f_002BEC08(void) {
         return;
     }
     netplay_hooks::title_screen = true;
-    f_002BEC08_orig();
+    port_002BEC08();
     netplay_hooks::title_screen = false;
 }
 
@@ -1404,7 +1404,7 @@ extern "C" void f_002A1298(void) {
         log("main menu reached -> Unified UI hub");
         g_hub_arrival_handler();
     }
-    f_002A1298_orig();
+    port_002A1298();
     if (netplay_hooks::menu_leave) netplay_hooks::menu_leave();
 }
 
@@ -1630,7 +1630,7 @@ extern "C" void f_002A75E0(void) {
     }
     if (P.armed && P.net) {
         const uint32_t number_ptr = arg_u32(0);
-        f_002A75E0_orig();
+        port_002A75E0();
         if (g_ee.r[2].uw[0] && !P.car_done) {
             P.car_done = true;
             if (netplay_hooks::car_chosen) netplay_hooks::car_chosen(ee_r32(number_ptr));
@@ -1645,7 +1645,7 @@ extern "C" void f_002A75E0(void) {
         ret_s32(1);
         return;
     }
-    f_002A75E0_orig();
+    port_002A75E0();
 }
 
 // Head-to-head join/car screen: (i32 *players, i32 cars[]). Answered once with the requested human count.
@@ -1764,7 +1764,7 @@ extern "C" void f_002C7340(void) {
         const uint32_t eve_ptr = arg_u32(0), aux_ptr = arg_u32(1), options = arg_u32(2);
         std::string track;
         if (netplay_hooks::is_host && netplay_hooks::is_host()) {
-            f_002C7340_orig();
+            port_002C7340();
             if (g_ee.r[2].uw[0]) {
                 P.track_done = true;
                 P.eve = ee_r32(eve_ptr);
@@ -1801,7 +1801,7 @@ extern "C" void f_002C7340(void) {
                              P.req.track.c_str(), reason);
                 P.armed = false;
                 const uint32_t eve_ptr = arg_u32(0);
-                f_002C7340_orig();
+                port_002C7340();
                 if (g_ee.r[2].uw[0] && eve_ptr) {
                     const std::string picked = eve_track_name(ee_r32(eve_ptr));
                     if (!picked.empty()) request_world(picked);
@@ -1821,7 +1821,7 @@ extern "C" void f_002C7340(void) {
         return;
     }
     const uint32_t eve_ptr = arg_u32(0);
-    f_002C7340_orig();
+    port_002C7340();
     if (g_ee.r[2].uw[0] && eve_ptr) {
         const std::string picked = eve_track_name(ee_r32(eve_ptr));
         if (!picked.empty()) request_world(picked);

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <csetjmp>
 #include <cstdio>
 #include <cstdlib>
@@ -24,7 +25,9 @@ uint8_t *g_ram = nullptr;
 uint8_t g_scratchpad[0x4000] = {};
 volatile int g_ee_irq_pending = 1;  // the original reports every turn of a loop
 int g_ee_irq_hold = 0;
-extern "C" { uint32_t g_setup_live_n = 0; uint32_t g_setup_live[EOD_SETUP_MAX_LIVE]; }  // no race setup is alive here
+extern "C" { uint32_t g_setup_live_n = 0; uint32_t g_setup_live[EOD_SETUP_MAX_LIVE]; }
+extern "C" void eod_setup_enter(uint32_t setup) { if (g_setup_live_n < EOD_SETUP_MAX_LIVE) g_setup_live[g_setup_live_n++] = setup; }
+extern "C" void eod_setup_leave(uint32_t) { if (g_setup_live_n) --g_setup_live_n; }
 
 extern "C" {
 #define DECLARE(address, whole, real) void f_##address(void);
@@ -242,18 +245,24 @@ void write(uint32_t a, T v) {
         std::memcpy(&bits, &v, sizeof v);
         for (const uint64_t home : g_homes) if (bits == home && home != 0 && !parked(a >> 2)) { g_parked.push_back(a >> 2); if (sizeof(T) == 8) g_parked.push_back((a >> 2) + 1); break; }
     }
+    // An unaligned copy puts its neighbours back as they were. That must not pin a word that changes with the calls.
+    const auto put_back = [](uint32_t word, uint32_t value) {
+        const bool stack = word < (kStack >> 2) && word + 0x1000u >= (kStack >> 2);
+        return !stack && g_run->memory.at(word).stamp != g_run->memory.stamp && value == untouched(word, g_run->calls.size());
+    };
     if (sizeof(T) >= 4 && a % 4 == 0) {
         uint32_t w[2] = {};
         std::memcpy(w, &v, sizeof v);
-        store(a >> 2, w[0]);
-        if (sizeof(T) == 8) store((a >> 2) + 1, w[1]);
+        if (!put_back(a >> 2, w[0])) store(a >> 2, w[0]);
+        if (sizeof(T) == 8 && !put_back((a >> 2) + 1, w[1])) store((a >> 2) + 1, w[1]);
         return;
     }
     uint8_t b[sizeof(T)];
     std::memcpy(b, &v, sizeof v);
     for (uint32_t i = 0; i < sizeof(T); ++i) {
         const uint32_t word = (a + i) >> 2, shift = (a + i) % 4 * 8;
-        store(word, (load(word) & ~(0xFFu << shift)) | static_cast<uint32_t>(b[i]) << shift);
+        const uint32_t all = (load(word) & ~(0xFFu << shift)) | static_cast<uint32_t>(b[i]) << shift;
+        if (!put_back(word, all)) store(word, all);
     }
 }
 
@@ -294,6 +303,7 @@ void begin(Run &run, uint64_t round) {
     run.calls.clear();
     run.gave_up = false;
     std::memset(&g_ee, 0, sizeof g_ee);
+    g_setup_live_n = 0;
     for (int r = 1; r < 32; ++r) g_ee.r[r].sd[0] = static_cast<int32_t>(shaped(mix(round * 77 + r)));
     for (int r = 4; r < 8; ++r) if (mix(round * 3 + r) % 3) g_ee.r[r].sd[0] = 0x00200000 + (mix(round * 5 + r) & 0xFFFF0);
     for (int f = 0; f < 32; ++f) g_ee.fpr[f].f = static_cast<float>(static_cast<int32_t>(mix(round * 131 + f) % 4001) - 2000) / (round & 1 ? 2000.0f : 20.0f);
@@ -383,9 +393,36 @@ void ee_write32_slow(uint32_t a, uint32_t v) { write(a, v); }
 void ee_write64_slow(uint32_t a, uint64_t v) { write(a, v); }
 void ee_write128_slow(uint32_t a, const R128 *v) { for (int i = 0; i < 4; ++i) write(a + i * 4, v->uw[i]); }
 void ee_service_interrupts(void) { step(); }
+void ee_idle_poll(void) { step(); }  // a loop that waits
 void eod_awards_fix_humans(uint32_t record) { MEM_SW(record + 0x130C, static_cast<uint32_t>(g_round) + 7); }  // leaves a mark: both sides have to call it
 int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) { return static_cast<int32_t>(shaped(mix(g_round + driver * 7ull + static_cast<uint32_t>(rank)))); }
 uint32_t eod_visual_car_slot_read(uint32_t address) { return MEM_LW(address); }
+uint32_t eod_model_instance_table(uint32_t record, uint32_t proto, uint32_t inst, uint32_t baked) { return shaped(mix(g_round + record + proto * 3ull + inst * 7ull + baked)); }
+void eod_model_instance_release(uint32_t record) { MEM_SW(record + 0x10u, static_cast<uint32_t>(g_round) + 9); }
+void eod_matrix_seed_camera_row(void) { g_vu0.vf[0] = VUReg{}; g_vu0.vf[0].f[3] = 1.0f; g_vu0.vf[1] = g_vu0.vf[0]; }
+// The few vector instructions the originals use outside vector programs: add, subtract, multiply (whole or by one lane), clip, move.
+void vu0_macro(uint32_t w) {
+    const uint32_t op = w & 63u, wide = (w >> 6 & 31u) << 2 | (w & 3u), lanes = w >> 21 & 15u;
+    VUReg &to = g_vu0.vf[op >= 60 ? w >> 16 & 31u : w >> 6 & 31u];
+    g_vu0.vf[0] = VUReg{}; g_vu0.vf[0].f[3] = 1.0f;
+    const VUReg a = g_vu0.vf[w >> 11 & 31u], b = g_vu0.vf[w >> 16 & 31u];
+    if (op >= 60 && (wide == 0x2F || wide == 0x30)) return;  // nothing, wait
+    if (op >= 60 && wide == 0x1F) {
+        const float most = std::fabs(b.f[3]);
+        uint32_t flags = 0;
+        for (int i = 0; i < 3; ++i) flags |= (fcmp_lt(most, a.f[i]) ? 1u : 0u) << i * 2 | (fcmp_lt(a.f[i], -most) ? 2u : 0u) << i * 2;
+        g_vu0.clip = (g_vu0.clip << 6 | flags) & 0xFFFFFFu;
+        return;
+    }
+    const bool move = op >= 60 && wide == 0x33;
+    if (!move && !(op < 8 || (op >= 0x18 && op < 0x1C) || op == 0x28 || op == 0x2A || op == 0x2C)) std::abort();
+    for (int i = 0; i < 4; ++i) {
+        if (!(lanes >> (3 - i) & 1u)) continue;
+        const float y = op < 0x1C ? b.f[op & 3u] : b.f[i];
+        to.f[i] = move ? a.f[i] : op < 4 || op == 0x28 ? fadd_ps2(a.f[i], y) : op < 8 || op == 0x2C ? fsub_ps2(a.f[i], y) : fmul_ps2(a.f[i], y);
+    }
+}
+uint32_t vu0_cfc2(int reg) { return reg == 18 ? g_vu0.clip : (std::abort(), 0u); }
 void ee_break(uint32_t, uint32_t) { std::longjmp(g_out, 1); }
 void ee_call(uint32_t target) {
     answer(target, 0xFF, 0xFF);

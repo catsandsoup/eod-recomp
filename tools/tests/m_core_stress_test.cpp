@@ -78,7 +78,7 @@ extern "C" void f_0018CA98_orig() {}
 extern "C" void f_001B5840_orig() {}
 extern "C" void f_0017DA58_orig() {}
 extern "C" void f_0018F2A8_orig() {}
-extern "C" void f_0034D328_orig() {}
+extern "C" void port_0034D328() {}
 
 extern "C" void f_00179A08() {
     uint32_t car_idx = (uint32_t)g_ee.r[4].sd[0];

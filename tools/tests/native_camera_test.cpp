@@ -26,7 +26,7 @@ struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 LodViewCounts g_lod_view{};
 
 extern "C" void f_0034E530();
-extern "C" void f_0034E530_orig() { g_ee.r[2].ud[1]++; }
+extern "C" void port_0034E530() { g_ee.r[2].ud[1]++; }
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
 static void check(bool ok, const char *why) {

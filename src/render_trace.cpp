@@ -30,7 +30,7 @@ extern void (*g_vu1_start_hook)(uint32_t addr);  // runtime/vu/vif.cpp
 extern uint32_t g_vif1_dma_tag;                  // runtime/hw/hw.cpp: DMA tag VIF1 is reading
 
 extern "C" {
-void f_0035BBD0_orig(void);
+void port_0035BBD0(void);
 void f_0034C9C0_orig(void);  // FrameBegin
 void f_0034C930_orig(void);  // flush layers 0..8
 void f_0034C860_orig(void);  // flush layer 9 and reset the pool
@@ -39,10 +39,10 @@ void f_0034BDA8_orig(void);  // queue (model, m, material, flags)
 void f_0034BF90_orig(void);  // queue without material (model, m, layer)
 void eod_r4_0034C208(void);  // projected shadow (src/native_shadows_flares.cpp)
 void eod_r4_0034C4B0(void);  // projected shadow (layer mask, src/native_shadows_flares.cpp)
-void f_0035CB88_orig(void);  // emit one batch
+void port_0035CB88(void);  // emit one batch
 void f_0035B3D0_orig(void);  // camera packet (VU1 q1..16)
 void eod_env_0035B3D0(void);  // readable camera packet (src/decomp_graphics_env.cpp; EOD_DIFF)
-void f_0035CD28_orig(void);  // matrix packet (TOPS+0..6)
+void port_0035CD28(void);  // matrix packet (TOPS+0..6)
 void eod_r4_0035D298(void);  // shadow batch emit (src/native_shadows_flares.cpp)
 void f_0034B140_orig(void);  // append a model's batches to the queue (from 0x34BDA8 and 0x34CC98)
 void f_00366C88_orig(void);  // PacketReserveTop(qwc), packet manager *(0x3E5978)
@@ -334,7 +334,7 @@ extern "C" void f_0034C4B0(void) {
 }
 
 extern "C" void f_0035CB88(void) {
-    if (!g_on) return f_0035CB88_orig();
+    if (!g_on) return port_0035CB88();
     tick();
     g_c.batch++;
     const Ctx ctx("batch");
@@ -342,7 +342,7 @@ extern "C" void f_0035CB88(void) {
         g_c.batch_outside++;
         std::fprintf(stderr, "[rtrace] vb %llu batch emitted outside a flush: ra %08x batch %08x\n", VB, ra(), arg(0));
     }
-    f_0035CB88_orig();
+    port_0035CB88();
 }
 
 extern "C" void f_0035B3D0(void) {
@@ -357,11 +357,11 @@ extern "C" void f_0035B3D0(void) {
 }
 
 extern "C" void f_0035CD28(void) {
-    if (!g_on) return f_0035CD28_orig();
+    if (!g_on) return port_0035CD28();
     tick();
     g_c.mat++;
     const Ctx ctx("matrix");
-    f_0035CD28_orig();
+    port_0035CD28();
 }
 
 extern "C" void f_0035D298(void) {
@@ -476,13 +476,13 @@ extern "C" void f_0035BBD0() {
     const uint32_t addr = arg(0), caller = ra();
     if (!native::enabled() || !native::display_copy_enabled() || diff_in_original_side() ||
         caller != 0x0035e978 || !addr)
-        return f_0035BBD0_orig();
+        return port_0035BBD0();
     int32_t fix = static_cast<int32_t>(MEM_LW(0x3E57FC));
     if (static_cast<int32_t>(MEM_LW(0x3E57A4)) > 0 && fix > 16)
         fix = 16;
     const native::DisplayCopy copy{(MEM_LW(0x3E57F8) << 5) & 0x3fe0,
                                   static_cast<uint32_t>(fix) & 0xff, caller};
-    f_0035BBD0_orig();  // retain the original packet, EE return value and countdown
+    port_0035BBD0();  // retain the original packet, EE return value and countdown
     if (g_ee.r[2].uw[0] == native::kDisplayCopyDirectQwc + 1)
         native::ee_tag_display_copy(addr & 0x0fffffffu, copy);  // EE RAM alias to VIF DMA address
 }
@@ -556,9 +556,9 @@ void build_bootstrap_quad() {
 }
 }  // namespace
 
-extern "C" void f_0035BE08_orig();
+extern "C" void port_0035BE08();
 extern "C" void f_0035BE08() {
     if (ra() != 0x35e994 || (arg(0) & 0x0fffffffu) != native::kBootstrapQuadDmaTag)
-        return f_0035BE08_orig();
-    diff_run(0x0035be08, build_bootstrap_quad, f_0035BE08_orig);
+        return port_0035BE08();
+    diff_run(0x0035be08, build_bootstrap_quad, port_0035BE08);
 }

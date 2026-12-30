@@ -31,7 +31,7 @@
 #include <vector>
 
 extern "C" {
-void f_0034C9F8_orig(void);
+void port_0034C9F8(void);
 void f_0035DBD8_orig(void);
 void f_0035A810_orig(void);
 void f_00366C88(void);  // PacketReserve(qwc) -> host-visible guest pointer or 0
@@ -174,7 +174,7 @@ void freeze_pose() {
 
 extern "C" void f_0034C9F8(void) {
     if (kFreezeAt != ~0ull) freeze_pose();
-    f_0034C9F8_orig();  // a tail call to 0x35DBD8
+    port_0034C9F8();  // a tail call to 0x35DBD8
 }
 
 extern "C" void f_0035DBD8(void) { diff_run(0x0035DBD8, f_0035DBD8_new, f_0035DBD8_orig); }

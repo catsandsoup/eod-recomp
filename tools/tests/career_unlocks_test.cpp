@@ -46,8 +46,8 @@ extern "C" void f_002E2420() {}
 extern "C" void f_00171110() {}
 extern "C" void f_001D94D8() {}
 extern "C" void f_0016FF70_orig() {}
-extern "C" void f_003698E8_orig() {}
-extern "C" void f_003711E8_orig() {}
+extern "C" void port_003698E8() {}
+extern "C" void port_003711E8() {}
 extern "C" void f_002E2C20(void);
 
 extern "C" uint32_t ee_read32_slow(uint32_t) { std::abort(); }
@@ -83,8 +83,8 @@ extern "C" void eod_cam_001C31A0() { f_001C31A0_orig(); }
 extern "C" void f_001D2DC8_orig() {}
 extern "C" void f_002E5200_orig() { s_orig_calls[0]++; g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002E6C78_orig() { s_orig_calls[1]++; g_ee.r[2].sd[0] = s_orig_result; }
-extern "C" void f_002E0F10_orig() { s_orig_calls[2]++; g_ee.r[2].sd[0] = MEM_LW(MEM_LW(0x3D9394)); }
-extern "C" void f_002E5758_orig() { s_orig_calls[3]++; }
+extern "C" void port_002E0F10() { s_orig_calls[2]++; g_ee.r[2].sd[0] = MEM_LW(MEM_LW(0x3D9394)); }
+extern "C" void port_002E5758() { s_orig_calls[3]++; }
 extern "C" void f_002E3BC8_orig() { s_orig_calls[4]++; g_ee.r[2].sd[0] = 123; }
 extern "C" void f_002E3E70_orig() { s_orig_calls[4]++; g_ee.r[2].sd[0] = 54; }
 extern "C" void f_002E35F0_orig() {
@@ -106,12 +106,12 @@ extern "C" void decomp_career_update_rank_after_eve(void) { f_002E6C78_orig(); }
 extern "C" void decomp_career_calc_depreciation(void) { f_002E3BC8_orig(); }
 extern "C" void decomp_career_get_used_value(void) { f_002E3E70_orig(); }
 static int s_info_calls;
-extern "C" void f_003702F0_orig() { s_info_calls++; }
-extern "C" void f_00370608_orig() {}
+extern "C" void port_003702F0() { s_info_calls++; }
+extern "C" void port_00370608() {}
 #include <functional>
 static int s_buyscreen_orig_calls;
 static std::function<void()> s_buyscreen_hook;
-extern "C" void f_0036E9C0_orig() {
+extern "C" void port_0036E9C0() {
     s_buyscreen_orig_calls++;
     if (s_buyscreen_hook) s_buyscreen_hook();
 }

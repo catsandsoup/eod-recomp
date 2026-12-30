@@ -61,9 +61,9 @@ void gs_overlay_redraw();  // runtime/gs/gs.cpp: the menu over the last picture
 void overlay_ask_pause();  // runtime/ui/overlay.h
 
 extern "C" {
-void f_002A1298_orig(void);
-void f_002BEC08_orig(void);
-void f_00270C10_orig(void);
+void port_002A1298(void);
+void port_002BEC08(void);
+void port_00270C10(void);
 }
 extern uint64_t kernel_vblank_count();
 void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)());
@@ -1376,7 +1376,7 @@ extern "C" void f_002BEC08(void) {
         return;
     }
     netplay_hooks::title_screen = true;
-    f_002BEC08_orig();
+    port_002BEC08();
     netplay_hooks::title_screen = false;
 }
 
@@ -1450,7 +1450,7 @@ extern "C" void f_002A1298(void) {
         log("main menu reached -> Unified UI hub");
         g_hub_arrival_handler();
     }
-    f_002A1298_orig();
+    port_002A1298();
     if (netplay_hooks::menu_leave) netplay_hooks::menu_leave();
 }
 

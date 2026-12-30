@@ -191,10 +191,11 @@ void apply_car_looks() {
 
 // The game applies its display mode (at start from its settings, and from the
 // Options screen): the forced mode replaces the one asked for.
+extern "C" void port_0034D328(void);  // src/decomp/view.cpp
 extern "C" void f_0034D328(void) {
     const int aspect = forced_aspect();
     if (aspect >= 0) g_ee.r[4].sd[0] = aspect != 0;
-    f_0034D328_orig();
+    port_0034D328();
     // The retail setter hardcodes 0.75 for all wide modes. Its vertical
     // scale stays 1.0: only retail letterbox mode reduces both axes.
     if (aspect > 0) ee_w32(kAspectScale, fbits(projection_x_scale(aspect)));

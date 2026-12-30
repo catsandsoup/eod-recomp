@@ -25,7 +25,7 @@ extern "C" uint8_t ee_read8_slow(uint32_t) { std::abort(); }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) { std::abort(); }
 extern "C" void ee_write8_slow(uint32_t, uint8_t) { std::abort(); }
 extern "C" void *ee_ptr(uint32_t address) { return address < EE_RAM_SIZE ? g_ram + address : nullptr; }
-extern "C" void f_002A8EF0_orig() { ee_w32(g_ee.r[4].uw[0] + 4, g_ee.r[5].uw[0]); }
+extern "C" void port_002A8EF0() { ee_w32(g_ee.r[4].uw[0] + 4, g_ee.r[5].uw[0]); }
 
 bool platform_find_file(const char *root, const char *rel, char *out, size_t size) {
     auto path = host_path(root);

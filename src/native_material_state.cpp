@@ -6,8 +6,8 @@
 #include <mutex>
 #include <unordered_map>
 
-extern "C" void f_0035F9A0_orig();
-extern "C" void f_00361F80_orig();
+extern "C" void port_0035F9A0();
+extern "C" void port_00361F80();
 
 namespace gs {
 namespace {
@@ -158,7 +158,7 @@ extern "C" void f_0035F9A0() {
     const bool capture = gs::material_state_enabled() && !diff_in_original_side() &&
                          packet && !(packet & 15) && packet <= EE_RAM_SIZE - 112;
     const auto state = capture ? gs::texture_bind() : gs::MaterialState{};
-    f_0035F9A0_orig();
+    port_0035F9A0();
     if (capture) {
         std::lock_guard<std::mutex> lock(gs::recipe_mutex);
         if (state.fields) gs::recipes[packet] = state;
@@ -178,5 +178,5 @@ extern "C" void f_00361F80() {
         if (state.fields) gs::recipes[packet + 16] = state;
         else gs::recipes.erase(packet + 16);
     }
-    f_00361F80_orig();
+    port_00361F80();
 }

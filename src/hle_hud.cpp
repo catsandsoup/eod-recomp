@@ -10,8 +10,8 @@
 #include "battle_driver.h"
 #include "decomp_hud_audio_cam.h"
 extern "C" void f_0011DC30_orig();
-extern "C" void f_00381D40_orig();
-extern "C" void f_00382228_orig();
+extern "C" void port_00381D40();
+extern "C" void port_00382228();
 int eod_presentation_aspect();
 namespace {
 float read_float(uint32_t address) {
@@ -238,7 +238,7 @@ extern "C" void f_00381D40() {
     g_active_minimap_box = {std::isfinite(x0) && std::isfinite(y0) && std::isfinite(w) && std::isfinite(h) &&
                                 w > 0.0f && h > 0.0f,
                             x0, y0, w, h};
-    f_00381D40_orig();
+    port_00381D40();
     g_active_minimap_box = prev_box;
 
     if (patched_fwd) {
@@ -261,5 +261,5 @@ extern "C" void f_00382228() {
         g_ee.fpr[12].f = cx;
         g_ee.fpr[13].f = cy;
     }
-    f_00382228_orig();
+    port_00382228();
 }
