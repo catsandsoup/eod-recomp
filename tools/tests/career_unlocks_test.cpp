@@ -167,8 +167,10 @@ int main() {
 
     // ---- gate table
     g_config = Config{};
-    check(g_config.career_money && g_config.career_rank && g_config.career_open && g_config.career_all_cars &&
-          g_config.career_free_swap && g_config.career_killable, "every Career unlock is on by default");
+    check(!g_config.career_money && !g_config.career_rank && !g_config.career_open && !g_config.career_all_cars &&
+          !g_config.career_free_swap && !g_config.career_killable, "every Career cheat is off by default");
+    g_config.career_money = g_config.career_rank = g_config.career_open = g_config.career_all_cars =
+        g_config.career_free_swap = g_config.career_killable = true;
     MEM_SW(0x41EFF8, 79); MEM_SW(0x41EFFC, 49); MEM_SW(0x41F000, 0);
     career_vblank(0);
     check(MEM_LW(0x41EFF8) == 99 && MEM_LW(0x41EFFC) == 99 && MEM_LW(0x41F000) == 0, "gates open, champion lock-out kept");

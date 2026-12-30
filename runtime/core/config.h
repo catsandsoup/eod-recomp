@@ -156,8 +156,8 @@ struct Config {
     std::string nickname; // empty chooses a new callsign for each online session
     int snapshot_buffer_ms = 100;
     // [Cheats & Gameplay Mods]
-    bool unlock_all = true;            // unlock all cars, tracks, dares, and feats out of the box
-    bool career_cheats = true;         // allow cheats in career mode (master cheat flag)
+    bool unlock_all = false;           // unlock all cars, tracks, dares, and feats
+    bool career_cheats = false;        // allow cheats in career mode (master cheat flag)
     bool cheat_turbo = false;          // turbo boost active on L2
     bool cheat_chickens = false;       // chicken fight active on L2
     uint32_t feat_prizes = 0;          // feat prizes switched on, bits of mutator::FeatBits (turbo and chickens have their own switches)
@@ -170,13 +170,13 @@ struct Config {
     bool sp_battle_mode = true;        // inject Battle Mode into single player action menus with AI
     int offline_gametype = 0;          // 0 = Standard (Vanilla), 1..7 = offline Mutator preset
     int offline_ai_bots = 0;           // 0 = Auto (event default), 1..kMaxCars-1 = explicit offline AI bots
-    // Career unlocks (docs/CAREER_UNLOCKS.md); all on out of the box, each live in the MODS tab
-    bool career_money = true;          // Career money never below a floor (raise-to-floor on an idle frame)
-    bool career_rank = true;           // Career rank held at the top (stored 1, shown 1st) without ending the Career
-    bool career_open = true;           // every shop, upgrade, time challenge, Troy's Place and Eve open from the start
-    bool career_all_cars = true;       // the dealer pages through every car (Phantom and the Cup car included)
-    bool career_free_swap = true;      // selling or trading a car refunds its full price
-    bool career_killable = true;       // highway and Malt Shop challengers in Career free roam can be wrecked
+    // Career cheats. Everything on the Cheats page is off until the player switches it on (owner, 2026-12-31).
+    bool career_money = false;         // Career money never below a floor (raise-to-floor on an idle frame)
+    bool career_rank = false;          // Career rank held at the top (stored 1, shown 1st) without ending the Career
+    bool career_open = false;          // every shop, upgrade, time challenge, Troy's Place and Eve open from the start
+    bool career_all_cars = false;      // the dealer pages through every car (Phantom and the Cup car included)
+    bool career_free_swap = false;     // selling or trading a car refunds its full price
+    bool career_killable = false;      // highway and Malt Shop challengers in Career free roam can be wrecked
     bool career_universal_parts = true; // allow any engine, turbo, or suspension part on any chassis
     bool career_multistage_upgrades = true; // multi-stage tuning (stages 1-5, aero, brakes) with auto-swap refunds
     bool career_garage_expansion = true; // expand garage from 4 to 16 slots with UI pagination

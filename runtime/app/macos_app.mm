@@ -137,14 +137,7 @@ bool mac_app_select_mods(bool headless, std::string *problem) {
     const bool require_integrated = [[[NSBundle mainBundle] infoDictionary][@"EODIntegratedContentOptional"] isEqual:@NO];
     if (!require_integrated) return true;
     std::string why;
-    bool loaded = false;
-    if (activate_integrated(&why, false, &loaded)) {
-        // Everything lockable is unlocked by default in the player path, whatever eod.ini says; the
-        // stored file is not rewritten. EOD_UNLOCK_ALL stays an explicit override. The native
-        // mechanism (src/game_patches.cpp) writes global prize/feat/track flags, so Career shares them.
-        if (loaded && !getenv("EOD_UNLOCK_ALL")) g_config.unlock_all = true;
-        return true;
-    }
+    if (activate_integrated(&why, false, nullptr)) return true;
     fprintf(stderr, "Integrated content: %s\n", why.c_str());
     if (problem) {  // shown in-game by the front end (runtime/ui) instead of a Cocoa alert
         *problem = why + "\n\nEve of Destruction will not start with only part of the game. Reinstall or restore the app, "

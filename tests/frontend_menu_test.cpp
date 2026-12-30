@@ -407,7 +407,12 @@ int main() {
     in = none(); in.next_tab = true; m.update(in);
     CHECK(m.nav_index() == 6);
     for (const char *id : {"unlock", "career_cheats", "cu_money", "cu_rank", "cu_open", "cu_cars", "cu_swap", "cu_kill"}) CHECK(shows(m, id));
-    CHECK(cfg.career_money && cfg.career_rank && cfg.career_open && cfg.career_all_cars && cfg.career_free_swap && cfg.career_killable);
+    {   // every cheat is off until the player switches it on
+        const Config d;
+        CHECK(!d.unlock_all && !d.career_cheats && !d.career_money && !d.career_rank && !d.career_open && !d.career_all_cars && !d.career_free_swap && !d.career_killable &&
+              !d.cheat_turbo && !d.cheat_chickens && !d.cheat_invincible && !d.feat_prizes);
+    }
+    for (Config *c : {&cfg, &heard}) c->career_money = c->career_rank = c->career_open = c->career_all_cars = c->career_free_swap = c->career_killable = true;
     m.clear_dirty();
     press(m, "cu_money"); CHECK(m.dirty());
     press(m, "cu_swap"); press(m, "cu_kill");
@@ -427,7 +432,7 @@ int main() {
         CHECK(old.voice_volume == 100 && old.lower_game_during_voice && old.menu_music_volume == 10 && old.music_volume == 35 && old.engine_volume == 100 && old.sfx_volume == 100 && old.announcer_volume == 100 && old.volume == 70);
     }
     fx = reset_page(m);
-    CHECK(fx.save && cfg.career_money && cfg.career_free_swap && cfg.career_killable && !cfg.cheat_chickens && !cfg.cheat_turbo);
+    CHECK(fx.save && !cfg.career_money && !cfg.career_rank && !cfg.career_open && !cfg.career_all_cars && !cfg.career_free_swap && !cfg.career_killable && !cfg.cheat_chickens && !cfg.cheat_turbo);
 
     // Mod settings over a real library (legacy folders convert on open)
     fs::create_directories(root / "a_music");

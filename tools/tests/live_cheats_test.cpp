@@ -384,15 +384,20 @@ int main() {
 
     // ------------------------------------------------------------ 1. Out of the box config
     Config cfg_default;
-    check(cfg_default.unlock_all == true, "unlock_all is true out of the box");
-    check(cfg_default.career_cheats == true, "career_cheats is true out of the box");
+    check(!cfg_default.unlock_all, "unlock_all is off out of the box");
+    check(!cfg_default.career_cheats, "career_cheats is off out of the box");
     check(cfg_default.sp_battle_mode == true, "sp_battle_mode is true out of the box");
     check(cfg_default.turbo_scale > 1.0f, "turbo_scale is enhanced out of the box");
     check(cfg_default.chicken_force_scale == 1.0f, "default chicken blast force preserves native behavior");
     check(cfg_default.chicken_radius_scale == 1.0f, "default chicken blast radius preserves native behavior");
 
-    // ------------------------------------------------------------ 2. Feats out of the box
+    // ------------------------------------------------------------ 2. Nothing opens by itself; "Unlock everything" opens all
     g_config = cfg_default;
+    MEM_SW(0x003CBF48, 2);
+    game_patches_vblank();
+    check(MEM_LW(0x003CBF58) == 0 && MEM_LW(0x003CBF68) == 0 && MEM_LW(0x003D18E0) == 0 && MEM_LW(0x003D18E4) == 0,
+          "Tracks, vehicles and feats stay locked by default");
+    g_config.unlock_all = g_config.career_cheats = true;
     MEM_SW(0x003CBF48, 2);
     MEM_SW(0x003CBF4C, 0x11111111); // type
     MEM_SW(0x003CBF50, 0x22222222); // name
@@ -406,12 +411,12 @@ int main() {
     MEM_SW(0x003D8184, 0x87654321);
     game_patches_vblank();
     check(MEM_LW(0x003CBF58) == 1 && MEM_LW(0x003CBF68) == 1,
-          "Default UnlockAll opens native points-gated tracks and vehicles");
+          "UnlockAll opens native points-gated tracks and vehicles");
     check(MEM_LW(0x003CBF4C) == 0x11111111 && MEM_LW(0x003CBF50) == 0x22222222 &&
           MEM_LW(0x003CBF54) == 70000 && MEM_LW(0x003CBF78) == 0xAABBCCDD,
           "UnlockAll preserves native type/name/threshold and unused rows");
-    check(MEM_LW(0x003D18E0) == 0xFFFFFFFF, "0x003D18E0 feats bitmask unlocked out of the box");
-    check(MEM_LW(0x003D18E4) == 0xFFFFFFFF, "0x003D18E4 feat cheats bitmask unlocked out of the box");
+    check(MEM_LW(0x003D18E0) == 0xFFFFFFFF, "0x003D18E0 feats bitmask unlocked");
+    check(MEM_LW(0x003D18E4) == 0xFFFFFFFF, "0x003D18E4 feat cheats bitmask unlocked");
 
     check(((MEM_LW(0x003D18E0) | MEM_LW(0x003D18E4)) & (1u << 7)) != 0,
           "Native Home until_career_done visibility feat is available");

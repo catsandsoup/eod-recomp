@@ -25,9 +25,10 @@ You need your own copy of the original North American game. No game content is i
 
 **Mac:** open the file and drag the game to **Applications**. If macOS blocks it, open **System Settings, Privacy & Security** and click **Open Anyway**.
 
-**Updating?** Your saves, settings, paint and mods are kept. Two things to know:
+**Updating?** Your saves, settings, paint and mods are kept. Three things to know:
 
 - **Everyone in an online lobby needs 1.3.** If a friend still has 1.2, the game says so and nobody joins by mistake.
+- **All cheats are off at first now**, "Unlock everything" too. If you played 1.2, your old choices are kept, and there they were on: look at the **Cheats** page if you want a fair Career.
 - **The keyboard keys are new.** If you had chosen your own keys, set them once more in **Settings, Controls**. Controller buttons are kept.
 
 ## Online
