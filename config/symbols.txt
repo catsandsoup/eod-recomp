@@ -592,6 +592,7 @@
 0011F9C0 RaceScreen_11F9C0 [I]  # src/decomp/race_screens.cpp
 0011F9E8 Eve_11F9E8 [I]  # src/decomp/eves.cpp
 0011FEE8 Eve_11FEE8 [I]  # src/decomp/eves.cpp
+00120128 Eve_120128 [I]  # src/decomp/eves.cpp; next contest: new results tracker, chassis models of the new grid
 00120650 EventSetupSelectInitial [V]  # Per-event setup screen initial contest selection; wrapped by EOD_DIRECT_START -> docs/INDEX.md
 00120740 Eve_120740 [I]  # src/decomp/eves.cpp; uses "Heatman: Warning: empty results.  No con"
 001207A8 Eve_1207A8 [I]  # src/decomp/eves.cpp
@@ -5262,21 +5263,131 @@
 00221F28 ObjectKind_221F28 [I]  # src/decomp/object_kinds.cpp; uses "Generic"
 00221F60 ObjectKind_221F60 [I]  # src/decomp/object_kinds.cpp
 00221FF8 ObjectKind_221FF8 [I]  # src/decomp/object_kinds.cpp; uses "mlfto"
+00222060 TrackThing_222060 [I]  # src/decomp/track_things.cpp
+00222128 TrackThing_222128 [I]  # src/decomp/track_things.cpp
+00222130 TrackThing_222130 [I]  # src/decomp/track_things.cpp
+00222138 TrackThing_222138 [I]  # src/decomp/track_things.cpp
+00222140 TrackThing_222140 [I]  # src/decomp/track_things.cpp
+00222148 TrackThing_222148 [I]  # src/decomp/track_things.cpp; uses "trackmod: only %d effect sources are all", "trackmod: invalid effects type %d"
+00222328 TrackThing_222328 [I]  # src/decomp/track_things.cpp
+00222330 TrackThing_222330 [I]  # src/decomp/track_things.cpp
+002223C0 TrackThing_2223C0 [I]  # src/decomp/track_things.cpp; uses "trackmod: only one body of water is allo", "waterMLO"
+00222470 TrackThing_222470 [I]  # src/decomp/track_things.cpp
+00222478 TrackThing_222478 [I]  # src/decomp/track_things.cpp
+00222480 TrackThing_222480 [I]  # src/decomp/track_things.cpp
+00222488 TrackThing_222488 [I]  # src/decomp/track_things.cpp
+002224A0 TrackThing_2224A0 [I]  # src/decomp/track_things.cpp
+002224A8 TrackThing_2224A8 [I]  # src/decomp/track_things.cpp
+002224B0 TrackThing_2224B0 [I]  # src/decomp/track_things.cpp
+002224B8 TrackThing_2224B8 [I]  # src/decomp/track_things.cpp
 002224C0 FlareSourceInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00222508 TrackThing_222508 [I]  # src/decomp/track_things.cpp
+00222510 TrackThing_222510 [I]  # src/decomp/track_things.cpp
+00222518 TrackThing_222518 [I]  # src/decomp/track_things.cpp; uses "xfaderMLO", "trackmod: exceeded xfader limit!"
+00222698 TrackThing_222698 [I]  # src/decomp/track_things.cpp
+00222700 TrackThing_222700 [I]  # src/decomp/track_things.cpp
+00222710 TrackThing_222710 [I]  # src/decomp/track_things.cpp
+00222718 TrackThing_222718 [I]  # src/decomp/track_things.cpp
+00222730 TrackThing_222730 [I]  # src/decomp/track_things.cpp
+002227A8 TrackThing_2227A8 [I]  # src/decomp/track_things.cpp; uses "leader board MLO", "Invalid leader board section id: %d", "Leaderboards can only have one static mo"
+00222AA8 TrackThing_222AA8 [I]  # src/decomp/track_things.cpp
+00222AC8 TrackThing_222AC8 [I]  # src/decomp/track_things.cpp
+00222CA8 TrackThing_222CA8 [I]  # src/decomp/track_things.cpp
+00222CB8 TrackThing_222CB8 [I]  # src/decomp/track_things.cpp
+00222CC0 TrackThing_222CC0 [I]  # src/decomp/track_things.cpp
+00222CD8 TrackThing_222CD8 [I]  # src/decomp/track_things.cpp
+00222D08 TrackThing_222D08 [I]  # src/decomp/track_things.cpp
+00222D50 TrackThing_222D50 [I]  # src/decomp/track_things.cpp
+00222E20 TrackThing_222E20 [I]  # src/decomp/track_things.cpp
+00222ED0 TrackThing_222ED0 [I]  # src/decomp/track_things.cpp
+00222EE8 TrackThing_222EE8 [I]  # src/decomp/track_things.cpp
+00223008 TrackThing_223008 [I]  # src/decomp/track_things.cpp
+00223090 TrackThing_223090 [I]  # src/decomp/track_things.cpp
+002230F8 TrackThing_2230F8 [I]  # src/decomp/track_things.cpp
+00223110 TrackThing_223110 [I]  # src/decomp/track_things.cpp
+00223118 TrackThing_223118 [I]  # src/decomp/track_things.cpp
+00223120 TrackThing_223120 [I]  # src/decomp/track_things.cpp
+00223128 TrackThing_223128 [I]  # src/decomp/track_things.cpp
+00223190 TrackThing_223190 [I]  # src/decomp/track_things.cpp
+002231D0 TrackThing_2231D0 [I]  # src/decomp/track_things.cpp
+002231D8 TrackThing_2231D8 [I]  # src/decomp/track_things.cpp; uses "mlro", "rotator tab", "trackmod: exceeded rotator limit"
+00223300 TrackThing_223300 [I]  # src/decomp/track_things.cpp
+00223348 TrackThing_223348 [I]  # src/decomp/track_things.cpp
+00223350 TrackThing_223350 [I]  # src/decomp/track_things.cpp
+00223358 TrackThing_223358 [I]  # src/decomp/track_things.cpp; uses "NamedPointTMH: shouldn't draw!"
+00223368 TrackThing_223368 [I]  # src/decomp/track_things.cpp
+00223370 TrackThing_223370 [I]  # src/decomp/track_things.cpp; uses "named point: "%s", (%f,%f,%f)"
+00223458 TrackThing_223458 [I]  # src/decomp/track_things.cpp
+00223460 TrackThing_223460 [I]  # src/decomp/track_things.cpp
+00223478 TrackThing_223478 [I]  # src/decomp/track_things.cpp; uses "FogColorTMH: shouldn't draw!"
 00223488 FogColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 002234E0 FogColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002234F8 TrackThing_2234F8 [I]  # src/decomp/track_things.cpp
+00223510 TrackThing_223510 [I]  # src/decomp/track_things.cpp; uses "SunIntensityTMH: shouldn't draw!"
 00223520 SunIntensityApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 00223548 SunIntensityInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+002235A8 TrackThing_2235A8 [I]  # src/decomp/track_things.cpp
+002235B0 TrackThing_2235B0 [I]  # src/decomp/track_things.cpp
+002235C8 TrackThing_2235C8 [I]  # src/decomp/track_things.cpp; uses "ShadowColorTMH: shouldn't draw!"
 002235D8 ShadowColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 002235F8 ShadowColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223610 TrackThing_223610 [I]  # src/decomp/track_things.cpp
+00223628 TrackThing_223628 [I]  # src/decomp/track_things.cpp; uses "AmbientColorTMH: shouldn't draw!"
 00223638 AmbientColorApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 00223678 AmbientColorInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223690 TrackThing_223690 [I]  # src/decomp/track_things.cpp
 002236A8 SunDraw [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 002236B0 SunApply [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 002237D8 SunInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 00223800 SkyDestroy [I]  # SkyDestroy (vtable 0x408318 slot 2) -> docs/NATIVE_RENDERER.md
+00223850 TrackThing_223850 [I]  # src/decomp/track_things.cpp
 00223858 SkyDraw [I]  # SkyDraw: dome parts through the draw queue -> docs/NATIVE_RENDERER.md
 00223A50 SkyInit [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
+00223A58 TrackThing_223A58 [I]  # src/decomp/track_things.cpp
+00223A70 TrackThing_223A70 [I]  # src/decomp/track_things.cpp
+00223AB8 TrackThing_223AB8 [I]  # src/decomp/track_things.cpp
+00223B00 TrackThing_223B00 [I]  # src/decomp/track_things.cpp
+00223B68 TrackThing_223B68 [I]  # src/decomp/track_things.cpp
+00223B70 TrackThing_223B70 [I]  # src/decomp/track_things.cpp
+00223BC0 TrackThing_223BC0 [I]  # src/decomp/track_things.cpp
+00223C00 TrackThing_223C00 [I]  # src/decomp/track_things.cpp
+00223C48 TrackThing_223C48 [I]  # src/decomp/track_things.cpp
+00223C50 TrackThing_223C50 [I]  # src/decomp/track_things.cpp
+00223C90 TrackThing_223C90 [I]  # src/decomp/track_things.cpp
+00223C98 TrackThing_223C98 [I]  # src/decomp/track_things.cpp
+00223CC8 TrackThing_223CC8 [I]  # src/decomp/track_things.cpp
+00223CD0 TrackThing_223CD0 [I]  # src/decomp/track_things.cpp
+00223CD8 TrackThing_223CD8 [I]  # src/decomp/track_things.cpp
+00223CE0 TrackThing_223CE0 [I]  # src/decomp/track_things.cpp
+00223CE8 TrackThing_223CE8 [I]  # src/decomp/track_things.cpp
+00223CF0 TrackThing_223CF0 [I]  # src/decomp/track_things.cpp
+00223CF8 TrackThing_223CF8 [I]  # src/decomp/track_things.cpp
+00223D00 TrackThing_223D00 [I]  # src/decomp/track_things.cpp
+00223D28 TrackThing_223D28 [I]  # src/decomp/track_things.cpp
+00223DF8 TrackThing_223DF8 [I]  # src/decomp/track_things.cpp
+00223E00 TrackThing_223E00 [I]  # src/decomp/track_things.cpp
+00223E38 TrackThing_223E38 [I]  # src/decomp/track_things.cpp
+00223E40 TrackThing_223E40 [I]  # src/decomp/track_things.cpp
+00223E48 TrackThing_223E48 [I]  # src/decomp/track_things.cpp
+00223F88 TrackThing_223F88 [I]  # src/decomp/track_things.cpp
+00223F90 TrackThing_223F90 [I]  # src/decomp/track_things.cpp
+00223F98 TrackThing_223F98 [I]  # src/decomp/track_things.cpp
+00224300 Scoreboard_224300 [I]  # src/decomp/scoreboards.cpp
+00224308 Scoreboard_224308 [I]  # src/decomp/scoreboards.cpp
+00224328 Scoreboard_224328 [I]  # src/decomp/scoreboards.cpp; uses "Leader board doesn't have a static model"
+00224380 Scoreboard_224380 [I]  # src/decomp/scoreboards.cpp
+002243E0 Scoreboard_2243E0 [I]  # src/decomp/scoreboards.cpp
+002243F0 Scoreboard_2243F0 [I]  # src/decomp/scoreboards.cpp
+00224558 Scoreboard_224558 [I]  # src/decomp/scoreboards.cpp
+00224728 SunShadow_224728 [I]  # src/decomp/sun_shadow.cpp
+00224778 SunShadow_224778 [I]  # src/decomp/sun_shadow.cpp; uses "trackmod: bad sun direction (%0.2f,%0.2f"
+00224878 SunShadow_224878 [I]  # src/decomp/sun_shadow.cpp
+00224E10 Wobble_224E10 [I]  # src/decomp/wobble.cpp
+00224E18 Wobble_224E18 [I]  # src/decomp/wobble.cpp
+00224E20 Wobble_224E20 [I]  # src/decomp/wobble.cpp
+00224E48 Wobble_224E48 [I]  # src/decomp/wobble.cpp; uses "WobbleObject"
+00224FA8 Wobble_224FA8 [I]  # src/decomp/wobble.cpp; uses "WobbleObject"
+002251D8 Wobble_2251D8 [I]  # src/decomp/wobble.cpp; uses "WobbleObject"
 00225330 TrackMotion_225330 [I]  # src/decomp/track_motion.cpp; uses "WobbleObject"
 00225450 TrackMotion_225450 [I]  # src/decomp/track_motion.cpp; uses "WobbleObject"
 002256A8 TrackMotion_2256A8 [I]  # src/decomp/track_motion.cpp; uses "WobbleObject"
@@ -5363,6 +5474,81 @@
 00228220 WeaponModel_228220 [I]  # src/decomp/weapon_models.cpp
 00228228 WeaponModel_228228 [I]  # src/decomp/weapon_models.cpp
 00228230 WeaponModel_228230 [I]  # src/decomp/weapon_models.cpp
+00228238 Cloth_228238 [I]  # src/decomp/cloth.cpp; uses "UniformFabricMan", "NonUniformFabricMan", "ManualFabricMan"
+00228300 Cloth_228300 [I]  # src/decomp/cloth.cpp
+002283C0 Cloth_2283C0 [I]  # src/decomp/cloth.cpp
+002283D0 Cloth_2283D0 [I]  # src/decomp/cloth.cpp
+002283E0 Cloth_2283E0 [I]  # src/decomp/cloth.cpp; uses "mesh: could not find table %s"
+00228440 Cloth_228440 [I]  # src/decomp/cloth.cpp; uses "offset", "color"
+002286E8 Cloth_2286E8 [I]  # src/decomp/cloth.cpp; uses "mesh: table %s is missing corner geometr", "col_density", "row_density"
+00228950 Cloth_228950 [I]  # src/decomp/cloth.cpp; uses "fabric sticks"
+00228B50 Cloth_228B50 [I]  # src/decomp/cloth.cpp; uses "mesh: invalid anchor style %d", "fabric anchors"
+00228EC0 Cloth_228EC0 [I]  # src/decomp/cloth.cpp; uses "fabric verts", "fabric draw tab"
+00229650 Cloth_229650 [I]  # src/decomp/cloth.cpp
+00229968 Cloth_229968 [I]  # src/decomp/cloth.cpp
+002299B0 Cloth_2299B0 [I]  # src/decomp/cloth.cpp
+00229A08 Cloth_229A08 [I]  # src/decomp/cloth.cpp
+00229B30 Cloth_229B30 [I]  # src/decomp/cloth.cpp
+00229CE8 Cloth_229CE8 [I]  # src/decomp/cloth.cpp
+00229D80 Cloth_229D80 [I]  # src/decomp/cloth.cpp
+0022A030 Cloth_22A030 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded uniform fabric limit", "anchor", "mesh: invalid anchor style %s"
+0022A298 Cloth_22A298 [I]  # src/decomp/cloth.cpp
+0022A330 Cloth_22A330 [I]  # src/decomp/cloth.cpp
+0022A6B0 Cloth_22A6B0 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded non-uniform fabric limit", "anchor", "mesh: invalid anchor style %s"
+0022A948 Cloth_22A948 [I]  # src/decomp/cloth.cpp
+0022A9E0 Cloth_22A9E0 [I]  # src/decomp/cloth.cpp
+0022AC30 Cloth_22AC30 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded manual fabric limit", "flag", "career_win"
+0022AEF0 Cloth_22AEF0 [I]  # src/decomp/cloth.cpp
+0022AF00 Cloth_22AF00 [I]  # src/decomp/cloth.cpp
+0022AF10 Cloth_22AF10 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded uniform fabric limit"
+0022B100 Cloth_22B100 [I]  # src/decomp/cloth.cpp; uses "uniformfabricMLO"
+0022B188 Cloth_22B188 [I]  # src/decomp/cloth.cpp; uses "nonuniformMLO", "mesh: exceeded non-uniform fabric limit"
+0022B3F0 Cloth_22B3F0 [I]  # src/decomp/cloth.cpp; uses "col_density", "row_density"
+0022B690 Cloth_22B690 [I]  # src/decomp/cloth.cpp; uses "mesh: could not find table %s", "flag", "career_win"
+0022B970 Cloth_22B970 [I]  # src/decomp/cloth.cpp
+0022B980 Cloth_22B980 [I]  # src/decomp/cloth.cpp
+0022B9A0 Cloth_22B9A0 [I]  # src/decomp/cloth.cpp; uses "FabricTMH"
+0022B9D8 Cloth_22B9D8 [I]  # src/decomp/cloth.cpp
+0022B9E0 Cloth_22B9E0 [I]  # src/decomp/cloth.cpp
+0022B9E8 Cloth_22B9E8 [I]  # src/decomp/cloth.cpp; uses "OldFlagTMH"
+0022BA20 Cloth_22BA20 [I]  # src/decomp/cloth.cpp
+0022BA30 Cloth_22BA30 [I]  # src/decomp/cloth.cpp
+0022BA38 Cloth_22BA38 [I]  # src/decomp/cloth.cpp; uses "OldBannerTMH"
+0022BA70 Cloth_22BA70 [I]  # src/decomp/cloth.cpp
+0022BA78 Cloth_22BA78 [I]  # src/decomp/cloth.cpp
+0022BA80 Cloth_22BA80 [I]  # src/decomp/cloth.cpp
+0022BAF8 Cloth_22BAF8 [I]  # src/decomp/cloth.cpp
+0022BB70 Cloth_22BB70 [I]  # src/decomp/cloth.cpp
+0022BBD0 Cloth_22BBD0 [I]  # src/decomp/cloth.cpp
+0022BC08 Cloth_22BC08 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded non-uniform fabric limit"
+0022BD10 Cloth_22BD10 [I]  # src/decomp/cloth.cpp
+0022BD88 Cloth_22BD88 [I]  # src/decomp/cloth.cpp
+0022BDC0 Cloth_22BDC0 [I]  # src/decomp/cloth.cpp; uses "mesh: exceeded uniform fabric limit"
+0022BE98 Cloth_22BE98 [I]  # src/decomp/cloth.cpp
+0022BF10 Cloth_22BF10 [I]  # src/decomp/cloth.cpp
+0022BF48 Cloth_22BF48 [I]  # src/decomp/cloth.cpp
+0022BFE0 Cloth_22BFE0 [I]  # src/decomp/cloth.cpp
+0022BFE8 Cloth_22BFE8 [I]  # src/decomp/cloth.cpp
+0022BFF0 Cloth_22BFF0 [I]  # src/decomp/cloth.cpp
+0022BFF8 Cloth_22BFF8 [I]  # src/decomp/cloth.cpp
+0022C000 Cloth_22C000 [I]  # src/decomp/cloth.cpp
+0022C008 Cloth_22C008 [I]  # src/decomp/cloth.cpp
+0022C010 Cloth_22C010 [I]  # src/decomp/cloth.cpp
+0022C018 Cloth_22C018 [I]  # src/decomp/cloth.cpp
+0022C020 Cloth_22C020 [I]  # src/decomp/cloth.cpp
+0022C028 Cloth_22C028 [I]  # src/decomp/cloth.cpp
+0022C030 Cloth_22C030 [I]  # src/decomp/cloth.cpp
+0022C060 Cloth_22C060 [I]  # src/decomp/cloth.cpp
+0022C068 Cloth_22C068 [I]  # src/decomp/cloth.cpp
+0022C070 Cloth_22C070 [I]  # src/decomp/cloth.cpp
+0022C078 Cloth_22C078 [I]  # src/decomp/cloth.cpp
+0022C080 Cloth_22C080 [I]  # src/decomp/cloth.cpp
+0022C0A8 Cloth_22C0A8 [I]  # src/decomp/cloth.cpp
+0022C0D0 Cloth_22C0D0 [I]  # src/decomp/cloth.cpp
+0022C0D8 Cloth_22C0D8 [I]  # src/decomp/cloth.cpp
+0022C0E0 Cloth_22C0E0 [I]  # src/decomp/cloth.cpp
+0022C0E8 Cloth_22C0E8 [I]  # src/decomp/cloth.cpp
+0022C0F0 Cloth_22C0F0 [I]  # src/decomp/cloth.cpp
 0022C0F8 EventObject_22C0F8 [I]  # src/decomp/event_objects.cpp
 0022C1E8 EventObject_22C1E8 [I]  # src/decomp/event_objects.cpp; uses "unfloat_frame64", "frame64", "basis_x"
 0022C4E8 EventObject_22C4E8 [I]  # src/decomp/event_objects.cpp; uses "local_frame", "frame64", "basis_x"

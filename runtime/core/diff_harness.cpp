@@ -102,8 +102,9 @@ struct Snapshot {
         vu0_mem.assign(g_vu0.mem, g_vu0.mem + g_vu0.mem_mask + 1);
         std::memcpy(spr, g_scratchpad, sizeof spr);
         low.assign(g_ram, g_ram + ram_low);
-        // dead stack below $sp may be scribbled; keep 256 KB under it so it is restored
-        stack_from = sp >= 0x40000 ? (sp - 0x40000) & ~0xFu : 0;
+        // The raised memory pools lie just under the stack: keep 8 MB, or a second run starts from the first one's pools.
+        constexpr uint32_t kUnderStack = 8u << 20;
+        stack_from = sp >= kUnderStack ? (sp - kUnderStack) & ~0xFu : 0;
         if (stack_from < ram_low) stack_from = ram_low;
         stack.assign(g_ram + stack_from, g_ram + EE_RAM_SIZE);
     }

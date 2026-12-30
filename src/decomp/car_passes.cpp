@@ -373,7 +373,7 @@ L2194A8:
     }
     return ret(v11);
 }
-DECOMP_PORT_INSIDE(00218E68, 0)
+DECOMP_PORT_INSIDE(00218E68, kDiffNoResult)
 
 // VisualCarUpdateTransforms
 static void decomp_0021C370(void) {

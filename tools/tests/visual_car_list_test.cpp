@@ -20,6 +20,7 @@ uint64_t platform_time_us() { return 0; }
 static unsigned current_player;
 static bool native_renderer = true;
 static unsigned wheel_calls;
+static bool compared;  // EOD_DIFF: the original runs first, then the port
 static std::vector<uint32_t> simple, select, body, matrix, parts;
 static std::vector<uint32_t> queue_ops, transforms;
 
@@ -72,6 +73,11 @@ static void put_car(uint32_t slot) {
     MEM_SW(o + 0x554, 0x3f800000);
     eod_visual_car_register(kVisualCarSlots + 4 * slot, o);
 }
+static void one_side(std::vector<uint32_t> &calls) {
+    const auto half = calls.begin() + static_cast<std::ptrdiff_t>(calls.size() / 2);
+    check(calls.size() % 2 == 0 && std::equal(calls.begin(), half, half), "original and port make the same calls");
+    calls.erase(half, calls.end());
+}
 static void run_view(uint32_t callback_object) {
     simple.clear();
     select.clear();
@@ -94,6 +100,11 @@ static void run_view(uint32_t callback_object) {
         port_00218E68_cars(&cars);
     else
         port_00218E68();
+    if (compared) {
+        for (auto *calls : {&select, &matrix, &body, &parts}) one_side(*calls);
+        check(wheel_calls % 2 == 0, "original and port draw the same wheels");
+        wheel_calls /= 2;
+    }
     check(queue_ops == std::vector<uint32_t>{0, 1, 2}, "one open and two flushes");
     check(R[29].ud[0] == 0x700000 && R[31].ud[0] == 0xCAFE00, "stack and RA restored");
     for (unsigned i = 16; i <= 23; ++i)
@@ -123,10 +134,14 @@ int main(int argc, char **argv) {
     const bool original = argc == 2 && std::strcmp(argv[1], "original") == 0;
     const bool diff = argc == 2 && std::strcmp(argv[1], "diff") == 0;
     native_renderer = !original;
+    compared = diff;
     check(visual_car_adaptive_enabled() == (!original && !diff), "renderer mode selection");
-    constexpr size_t ram_size = 16 * 1024 * 1024;
+    constexpr size_t ram_size = EE_RAM_SIZE; // the comparison copies all of it
     g_ram = static_cast<uint8_t *>(std::calloc(ram_size, 1));
     check(g_ram, "EE test RAM");
+    static uint8_t vector_memory[0x1000];
+    g_vu0.mem = vector_memory;
+    g_vu0.mem_mask = sizeof vector_memory - 1;
     constexpr uint32_t system_active = kVisualCarSlots + 0x50;
     MEM_SW(system_active, 1);
     std::vector<uint32_t> expected;
